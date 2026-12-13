@@ -425,9 +425,9 @@ Counts, computed from the rows below: 426 carry a guard, 223 derived, 203 proxim
 | F20-HOTEXIT-TAB | run_f01_f22.sh | 1088 | manual | - | FRESH_RC (proximity) |
 | F20-HOTEXIT-TAB | run_f01_f22.sh | 1090 | asserting | - | FRESH_RC (proximity) |
 | F20-HOTEXIT-TAB-CTL | run_f01_f22.sh | 1092 | control | - | FRESH_RC (proximity) |
-| F20-ROTATE-RESUME | rotate_rows.sh | 245 | asserting | - | KP (proximity) |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 292 | asserting | - | FRESH_RC (proximity) |
-| F20-ROTATE-RESUME-TAB-CTL | rotate_rows.sh | 294 | control | - | FRESH_RC (proximity) |
+| F20-ROTATE-RESUME | rotate_rows.sh | 278 | asserting | - | KP (proximity) |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 327 | asserting | - | FRESH_RC (proximity) |
+| F20-ROTATE-RESUME-TAB-CTL | rotate_rows.sh | 329 | control | - | FRESH_RC (proximity) |
 | F20-SETTINGS-RESTORE | run_f01_f22.sh | 939 | asserting | - | TQB1 (proximity) |
 | F21-ABI | run_f01_f22.sh | 813 | asserting | - | FRESH_RC (proximity) |
 | F21-LOGTAG | run_f01_f22.sh | 811 | asserting | - | FRESH_RC (proximity) |
@@ -593,16 +593,20 @@ Counts, computed from the rows below: 426 carry a guard, 223 derived, 203 proxim
 | KPINSET-IME | stack_restore_rows.sh | 294 | asserting | - | - |
 | KPINSET-IME-VIS | stack_restore_rows.sh | 299 | manual | - | - |
 | KPINSET-IME-VIS | stack_restore_rows.sh | 301 | manual | - | - |
-| L1 | landscape_rows.sh | 160 | asserting | - | - |
-| L2 | landscape_rows.sh | 166 | asserting | - | - |
-| L3 | landscape_rows.sh | 171 | asserting | - | - |
-| L3b | landscape_rows.sh | 176 | asserting | - | - |
-| L4 | landscape_rows.sh | 180 | manual | - | - |
-| L5 | landscape_rows.sh | 186 | asserting | - | - |
-| L6 | landscape_rows.sh | 195 | asserting | - | - |
-| L7 | landscape_rows.sh | 201 | asserting | - | - |
-| L8 | landscape_rows.sh | 212 | asserting | - | - |
-| L9 | landscape_rows.sh | 216 | asserting | - | - |
+| L1 | landscape_rows.sh | 174 | manual | - | - |
+| L1 | landscape_rows.sh | 176 | asserting | - | - |
+| L2 | landscape_rows.sh | 184 | manual | - | - |
+| L2 | landscape_rows.sh | 186 | asserting | - | - |
+| L3 | landscape_rows.sh | 192 | asserting | - | - |
+| L3b | landscape_rows.sh | 197 | asserting | - | - |
+| L4 | landscape_rows.sh | 201 | manual | - | - |
+| L5 | landscape_rows.sh | 208 | manual | - | - |
+| L5 | landscape_rows.sh | 210 | asserting | - | - |
+| L6 | landscape_rows.sh | 220 | asserting | - | - |
+| L7 | landscape_rows.sh | 226 | asserting | - | - |
+| L8 | landscape_rows.sh | 237 | asserting | - | - |
+| L9 | landscape_rows.sh | 242 | manual | - | - |
+| L9 | landscape_rows.sh | 244 | asserting | - | - |
 | LINK0 | qa_touch.sh | 684 | asserting | - | - |
 | LINK0b | qa_touch.sh | 688 | asserting | - | - |
 | LINK0c | qa_touch.sh | 692 | asserting | - | - |

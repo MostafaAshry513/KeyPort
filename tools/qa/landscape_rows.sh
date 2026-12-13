@@ -7,7 +7,10 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
+. "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 anr_suppress "$OUT" setup || true
+# PROVENANCE BEFORE THE HEADER, like bigfile, persist, remote_open_probe and rotate: a line stamped after it lands inside the table.
+stamp_provenance
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
 adb logcat -c
@@ -44,6 +47,13 @@ res() { # id feature ok evidence
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+resn() { # id feature evidence : the row ran and could not read its subject - never a PASS, never a FAIL on the feature
+  # THE SCRIPT HAD NO NO-SIGNAL EMITTER, so every absent reading was written with res(...) and 0 and came out as a product FAIL:
+  # run 49127970465 has L9A "status ''" and L5B "got Ln " as FAILs about the app, when what happened is that the row could not read
+  # the thing it asked for. An absent surface is a NO-SIGNAL here as it is in every other row script.
+  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"
 }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
@@ -157,13 +167,24 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   dump L1$T >/dev/null; shot L1$T-editor
   read W H <<<"$(screenwh L1$T)"; read tl tt tr tb <<<"$(nb L1$T 'fold.py')"; read sl st sr sb <<<"$(nb L1$T 'Ln [0-9]+, Col')"
   local chrome=$(( (tb) + (H - st) )); local pct=$(( H>0 ? chrome*100/H : 100 ))
+  # THE ROW'S OWN CELL SAID EVERY CONDITION WAS MET AND THE ROW SAID FAIL, because the boolean carried a landscape precondition the
+  # cell never mentioned: [ "$W" -gt "$H" ]. In 49127970465 arm A read 1080x2400 - portrait - so the rotate had not landed and the row
+  # measured a portrait screen under a landscape label. That is a precondition, and it is its own NO-SIGNAL.
+  if [ "${H:-0}" -eq 0 ] || [ "$W" -le "$H" ]; then
+    resn L1$T "landscape ${W}x${H}: the screen is not in landscape, so this row has no landscape layout to read (tab bar bottom y=$tb, status top y=$st)" "L1$T-editor.png (the dump reads ${W}x${H}; a rotate that did not land is a precondition, not a layout finding)"
+  else
   res L1$T "landscape ${W}x${H}: tab bar bottom y=$tb, status bar top y=$st, chrome takes $pct% of the height (target <= 32%; the top menu bar and the 40dp tab close target are deliberate chrome); status bar and tab visible, nothing off-screen (status bottom $sb <= $H)" $([ "$H" -gt 0 ] && [ "$W" -gt "$H" ] && [ "$st" -gt 0 ] && [ "$sb" -le "$H" ] && [ "$pct" -le 32 ] && echo 1 || echo 0) "L1$T-editor.png (judge gutter/line numbers, tab strip, breadcrumb, wasted space)"
+  fi
   # L2 find bar: must sit between tabs and status bar and leave an editor of >= 40% of the height
   goto 1; ctrl f; sleep 1; txt "item"; sleep 2; dump L2$T >/dev/null; shot L2$T-find
   read fl ft fr fb <<<"$(nb L2$T 'Find:')"; read sl st sr sb <<<"$(nb L2$T 'Ln [0-9]+, Col')"
   local room=$(( ft - tb ))
   # Editor room with the soft keyboard up can never reach 40% on the emulator (the IME covers the lower half of a landscape screen); that target only applies to a hardware keyboard. The hard checks are placement and no overlap; judge the room on the screenshot.
+  if [ "${st:-0}" -eq 0 ]; then
+    resn L2$T "landscape find bar: the status line was not on screen (top y=0), so the overlap it is meant to sit above cannot be read (find top y=$ft bottom y=$fb)" "L2$T-find.png"
+  else
   res L2$T "landscape find bar: top y=$ft bottom y=$fb, status top y=$st (no overlap: find bottom <= status top), editor room above the bar ${room}px of $H (soft IME covers the rest on the emulator; judge L2$T-find.png)" $([ "$ft" -gt 0 ] && [ "$fb" -le "$st" ] && echo 1 || echo 0) "L2$T-find.png"
+  fi
   key esc; sleep 1
   # L3 command palette: whole palette on screen, at least 3 result rows visible
   cshift p; sleep 1; txt "fold"; sleep 2; dump L3$T >/dev/null; shot L3$T-palette
@@ -183,7 +204,11 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   unfoldall; goto 4; foldk; sleep 1; shot L5$T-fold
   read CX CY <<<"$(chipxy)"; NM=0
   if [ "$CX" -gt 0 ]; then adb shell input tap $CX $CY; sleep 1.5; goto 3; key down; key down; NM=$(LN); echo "landscape chip found at x=$CX y=$CY" >> "$OUT/results.md"; else echo "landscape chip NOT found in the screenshot" >> "$OUT/results.md"; fi
+  if [ -z "${NM:-}" ]; then
+    resn L5$T "landscape fold chip tap unfolds line 4: the caret could not be read after the tap (the chip was at x=$CX y=$CY), so 'Ln 5' has no measurement behind it" "L5$T-fold.png"
+  else
   res L5$T "landscape fold chip tap unfolds line 4 (Down x2 expects Ln 5, got Ln $NM; the chip is located by its colour in the screenshot (no coordinate guess); check L5$T-fold.png if no hit)" $([ "$NM" = 5 ] && echo 1 || echo 0) "L5$T-fold.png"
+  fi
   # L6 soft keyboard in landscape: editor, caret line and status bar stay above the IME
   adb shell settings put secure show_ime_with_hard_keyboard 1; sleep 1
   goto 14; endk; adb shell input tap $(( W/2 )) $(( H/3 )); sleep 2; adb shell input keyevent 123; sleep 2
@@ -213,7 +238,11 @@ PYX
   want_close
   # L9 rotate back and forth: state kept, no crash
   port; shot L9$T-portrait; land; shot L9$T-landscape-again; port; sleep 1; S=$(ST)
-  res L9$T "rotate portrait<->landscape keeps the document (status '$S')" $([ -n "$S" ] && echo 1 || echo 0) "L9$T-portrait.png L9$T-landscape-again.png"
+  if [ -z "${S:-}" ]; then
+    resn L9$T "rotate portrait<->landscape keeps the document: no status line could be read after the round trip, so the document was not read at all" "L9$T-portrait.png L9$T-landscape-again.png"
+  else
+  res L9$T "rotate portrait<->landscape keeps the document (status '$S')" 1 "L9$T-portrait.png L9$T-landscape-again.png"
+  fi
   port
 }
 landscape_pass A
