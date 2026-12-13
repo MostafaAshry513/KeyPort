@@ -15,7 +15,12 @@
 # THE KEYS ARE NOT A PHYSICAL KEYBOARD. adb-injected keyevents are input EVIDENCE for this workflow; a real external
 # keyboard on a real phone is a separate claim this row does not make.
 #
-# Usage: land_keyboard_flow.sh app-debug.apk outdir
+# TWO MODES, AND THE ROW SAYS WHICH ONE IT IS. LAND_OPEN=keys (default) is the claim this milestone is about: the folder
+# and the file are opened by injected keys only. LAND_OPEN=tap opens the folder with taps as SETUP, for the build where the
+# system picker cannot be entered by keys at all, so the rest of the workflow can still be measured - and the KFLOW-OPEN
+# row then states in its own feature cell that the open was taps, so no reader can mistake it for the keyboard claim.
+#
+# Usage: [LAND_OPEN=tap] land_keyboard_flow.sh app-debug.apk outdir
 set -u
 APK=$1; OUT=${2:-land-flow-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; OUT=$(realpath "$OUT")
@@ -259,6 +264,23 @@ run_flow() {
 
   # ---- 1. project and file, by keys ----------------------------------------------------------------
   STAGE=0
+  if [ "$OPENMODE" = tap ]; then
+    # SETUP, NOT EVIDENCE: the picker cannot be entered by keys on this build, so the folder is opened the way a person
+    # would with a finger, and only the stages after it are the keyboard claim.
+    cshift 43; sleep 3
+    probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
+    xml picker-open present 'USE THIS FOLDER' || { blocked picker 'Ctrl+Shift+O did not reach the folder picker'; return 1; }
+    if ! xml picker-open present "$project"; then
+      control_tap picker-doc Documents || { blocked picker 'the tap on Documents did not land (see picker-doc.xml)'; return 1; }
+      sleep 1
+    fi
+    control_tap picker-folder "$project" || { blocked picker "the tap on $project did not land (see picker-folder.xml)"; return 1; }
+    sleep 1
+    control_tap picker-use 'USE THIS FOLDER' || { blocked picker 'the tap on USE THIS FOLDER did not land (see picker-use.xml)'; return 1; }
+    sleep 2
+    probe picker-confirm || { blocked picker-confirm "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
+    if xml picker-confirm present 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
+  else
   # THE FOLDER IS NAMED, NOT NAVIGATED TO. The system picker cannot be entered by keys (runs 49064311635 and
   # 49065932247: three key kinds, 24 presses each from untouched pickers, focus never leaving its own button), so this
   # path types the folder into KeyPort and lets the app open the picker inside it. Everything from there is keys.
@@ -269,22 +291,21 @@ run_flow() {
   xml palette-typed present 'File: Open Folder at Path' || { blocked palette 'the command "File: Open Folder at Path" is not in the palette (this build does not carry it)'; return 1; }
   key $ENTER; sleep 2
   probe folder-prompt || { blocked prompt "no readable hierarchy after Enter on the command: $PROBE_WHY"; return 1; }
-  # THE PROMPT RENDERS AS ONE NODE: "<label>: <preset>", so the label is read as a substring, not as a whole cell.
+  # THE PROMPT RENDERS AS TWO NODES: "<label>: " and the path itself.
   xml folder-prompt contains 'Folder path:' || { blocked prompt 'Enter on the command did not open the Folder path prompt (see folder-prompt.xml)'; return 1; }
-  # THE FIELD IS PRESET WITH THE LAST FOLDER (or /storage/emulated/0/Documents on a fresh install), so the keystrokes
-  # complete that path instead of replacing it - and the row asserts the whole path before Enter, not the suffix typed.
   type_text '/KpFlow'; sleep 1
   probe folder-path || { blocked prompt "no readable hierarchy after typing the folder name: $PROBE_WHY"; return 1; }
-  # THE LABEL AND THE QUERY ARE TWO NODES ("Folder path: " then the path itself), so the reading is the path as the
-  # screen holds it, next to the label that says which prompt it is.
   xml folder-path contains 'Folder path:' || { blocked prompt 'the prompt label is gone after typing (see folder-path.xml)'; return 1; }
   xml folder-path contains "$fspath" || { blocked prompt "the prompt does not hold $fspath (see folder-path.xml)"; return 1; }
   key $ENTER; sleep 3
   probe picker-open || { blocked picker "no readable hierarchy after Enter on the path: $PROBE_WHY"; return 1; }
   xml picker-open present 'USE THIS FOLDER' || { blocked picker 'Enter on the path did not reach the folder picker'; return 1; }
   xml picker-open present "$project" || { blocked picker "the picker opened at its own root, not inside $project: EXTRA_INITIAL_URI was not honoured (see picker-open.xml, picker-open.window.txt)"; return 1; }
-  # INSIDE MEANS THE FOLDER'S OWN CONTENTS ARE ON SCREEN. The breadcrumb alone would also match a Recent row, so the
-  # fixture file has to be listed: a picker opened at the folder shows what the folder holds.
+  choose picker-use 'USE THIS FOLDER' tab || { blocked picker-use "$CHOOSE_WHY (see picker-use-*.focus.txt)"; return 1; }
+  enter_default picker-confirm ALLOW || choose picker-confirm-tab ALLOW tab || { blocked picker-confirm 'the system confirmation dialog was not dismissed by keys (see picker-confirm*.focus.txt)'; return 1; }
+  fi
+  sleep 2; probe project || { blocked project "no readable hierarchy after the folder was granted: $PROBE_WHY"; return 1; }
+  xml project present "$file" || { blocked project "$file did not appear in the KeyPort tree after the folder was granted"; return 1; }
   xml picker-open present "$file" || { blocked picker-inside "the picker shows $project but not $file, so it is not inside it (see picker-open.xml)"; return 1; }
   choose picker-use 'USE THIS FOLDER' tab || { blocked picker-use "$CHOOSE_WHY (see picker-use-*.focus.txt)"; return 1; }
   enter_default picker-confirm ALLOW || choose picker-confirm-tab ALLOW tab || { blocked picker-confirm 'the system confirmation dialog was not dismissed by keys (see picker-confirm*.focus.txt)'; return 1; }
