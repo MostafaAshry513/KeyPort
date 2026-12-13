@@ -37,6 +37,10 @@ alive() { adb shell pidof $PKG >/dev/null; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/type_verified.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/term_verified.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
+. "$(cd "$(dirname "$0")" && pwd)/lib/panel.inc.sh"   # ensure_panel: Ctrl+J is a toggle, so the terminal is read before the chord is pressed
+for _fn in ensure_panel ensure_hidden; do
+  declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so lib/panel.inc.sh was not sourced" >&2; exit 3; }
+done
 # resn: a row that cannot yet tell old code from new. Tallied with MANUAL, never PASS; evidence starts with NO-SIGNAL.
 # resn is resm under a second name: same verdict column (MANUAL unless the app died or crashed);
 # the only difference is that the evidence is prefixed NO-SIGNAL. It is not a stronger or weaker row.
@@ -411,7 +415,17 @@ fresh clear; sleep 2; pickfolder; tapt fs-o0 '^[Nn][Oo][Tt] [Nn][Oo][Ww]$' >/dev
 pickfolder; texts fs-o1 >/dev/null; FSO1=$(grep -c 'Allow all files access?' "$OUT/fs-o1.xml")
 res GAP-FS-PROMPT-ONCE "first pick showed no leftover dialog after Not now ($FSO0, expect 0); picking the folder again shows no second dialog (title nodes $FSO1, expect 0, the app asks once)" $([ "$FSO0" = 0 ] && [ "$FSO1" = 0 ] && echo 1 || echo 0) "fs-o0.xml fs-o1.xml"
 # 4 DENIED: Not now was chosen above, so there is no grant. The terminal opens and the banner explains the empty folder.
-ctrl j; sleep 5; texts fs-d0 >/dev/null
+# THE PRESS READS THE PANEL FIRST. Ctrl+J is a pure toggle (MainActivity.togglePanel, :2678): a press made while the panel is
+# already up closes it, and then every reading from here to the end of the drawer/overlap stretch describes a screen with no
+# terminal - a harness fault wearing a product verdict on GAP-FS-DENIED. ensure_panel presses only when the panel is proven
+# down. When it cannot prove one, nothing is pressed, the row the press served says so, and the stretch stops rather than
+# judging rows that would have nothing to read.
+ensure_panel gap-fs-denied 4 || {
+  resn GAP-FS-DENIED "no grant: the terminal opens (header node 1+), the banner says 'read and write shared storage' and its link opens the system screen" "" "the terminal panel could not be brought up, so no terminal was opened and the rows that read one here were not measured: ${PANEL_WHY:-see panel.txt}"
+  printf 'stopped at GAP-FS-DENIED (nosignal): the terminal panel state could not be proven, so nothing was pressed and the terminal rows below it were not measured\n' > "$OUT/stop.txt"
+  exit 4
+}
+texts fs-d0 >/dev/null
 FSALIVE=$(alive && echo 1 || echo 0); FSTERM=$(grep -c 'Terminal [0-9]/[0-9]' "$OUT/fs-d0.xml"); FSBAN=$(grep -c 'read and write shared storage' "$OUT/fs-d0.xml"); FSBOLD=$(grep -c 'the terminal needs All files access (permission)' "$OUT/fs-d0.xml"); FSLNK=$(grep -c 'text="Allow all files access"' "$OUT/fs-d0.xml"); shot gap-fs-denied
 tapt fs-d1 '^Allow all files access$' >/dev/null 2>&1; sleep 3; FSDS=$(topact | grep -ci settings); adb shell input keyevent 4; sleep 2
 res GAP-FS-DENIED "no grant: the terminal opens (header nodes $FSTERM, expect 1+), the app is alive ($FSALIVE, expect 1), the banner says 'read and write shared storage' ($FSBAN, expect 1), the old 'the terminal needs All files access (permission)' is gone ($FSBOLD, expect 0), and the link matched anchored case-sensitive as exactly 'Allow all files access' ($FSLNK, expect 1) is tappable and opens the system screen ($FSDS, expect 1)" $([ "${FSTERM:-0}" -ge 1 ] && [ "$FSALIVE" = 1 ] && [ "$FSBAN" = 1 ] && [ "$FSBOLD" = 0 ] && [ "$FSLNK" = 1 ] && [ "$FSDS" = 1 ] && echo 1 || echo 0) "fs-d0.xml gap-fs-denied.png"

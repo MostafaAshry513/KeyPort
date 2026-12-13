@@ -5,6 +5,16 @@
 # feature failures, with working SSH/SFTP/fixtures, and the live arm passes. No fake LSP server.
 APK=$(realpath "$1"); ROOT=$(mkdir -p "${2:-kotlin-out}" && realpath "${2:-kotlin-out}")
 PKG=app.keyport.ide
+# BOTH LIBS, BECAUSE THIS SCRIPT CALLS INTO THEM. sshkey_authorize is called at the R12-KT-PRE row and this file sourced
+# neither library, so the call was 127, SSHKEY_PUB was empty and the row has been failing for a harness reason inside
+# qa-multi's lsp group. lib/sshkey.inc.sh presses no chord without reading the panel and its panel helpers live in
+# lib/panel.inc.sh, so the two are sourced together - and asserted, because an include that landed and a call that resolves
+# are different facts (the skipaf bug of run 49084523868). Before the first device interaction below, not after it.
+. "$(dirname "$0")/lib/panel.inc.sh"
+. "$(dirname "$0")/lib/sshkey.inc.sh"
+for _fn in ensure_panel ensure_hidden sshkey_authorize; do
+  declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so a lib was not sourced" >&2; exit 3; }
+done
 adb wait-for-device; adb root; adb wait-for-device
 # The source starts logcat and defines helpers, then returns before its TS/Go setup.
 R12_HELPERS_ONLY=1 source "$(dirname "$0")/r12_rows.sh" "$APK" "$ROOT/setup"

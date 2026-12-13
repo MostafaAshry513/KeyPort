@@ -39,6 +39,10 @@ status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 alive() { adb shell pidof $PKG >/dev/null; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
+. "$(cd "$(dirname "$0")" && pwd)/lib/panel.inc.sh"   # ensure_panel/ensure_hidden: Ctrl+J is a toggle, so no chord is pressed before the state is read
+for _fn in ensure_panel ensure_hidden; do
+  declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so lib/panel.inc.sh was not sourced" >&2; exit 3; }
+done
 frame() { shot "$1"
   if [ -s "$OUT/$1.png" ]; then resm "$2" "$3 (REQUIRED frame $1.png)" 1 "$1.png"
   else res "$2" "$3 (REQUIRED frame $1.png missing)" 0 "no frame captured"; fi; }
@@ -141,8 +145,10 @@ res W08-SETTINGS-CLOSED "Esc closes the Settings screen (Close settings nodes $W
 # W09 fling/drag-back is covered by GAP-FLING-DRAG in the gap_rows job (red on main, green on the fix); no separate walk row.
 PF=/data/data/$PKG/files/kp_in
 adb shell "run-as $PKG rm -f files/kp_in" 2>/dev/null
-ctrl j; sleep 6; line "cat > $PF"; sleep 2; line ctl; sleep 1.5
-# ctrl j already raises the keyboard; a tap at (1200,700) with it up lands on the Gboard "g" key and types a stray g
+if ensure_panel gw-w10 4; then
+  line "cat > $PF"; sleep 2; line ctl; sleep 1.5
+# the panel is up (ensure_panel above, which presses only when it is down); a tap at (1200,700) with the keyboard up lands on
+# the Gboard "g" key and types a stray g
 imeup || { adb shell input tap 1200 700; sleep 2; }; U1=$(imeup && echo up || echo down)
 frame W10-terminal-ime W10 "the terminal with the keyboard up: prompt and output readable, nothing clipped by the keyboard (borderline: with the keyboard up only about 4 prompt rows are left and the editor is hidden)"
 dump w10b >/dev/null; W10H=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/w10b.xml" | wc -l); W10B=$(grep -o 'Folders look empty\|Allow all files access' "$OUT/w10b.xml" | wc -l)
@@ -158,6 +164,14 @@ if [ "$PCTL" != 1 ] || [ "$PEND" != 1 ]; then
 else
   PMID=$(printf '%s\n' "$PIN" | sed -n '/^ctl$/,/^end$/p' | grep -c '^$')
   res W10-PTY-NONEWLINE "positive control green (ctl x$PCTL, end x$PEND reached the PTY through cat); keyboard up/down/up/down = $U1/$U2/$U3/$U4 (expect up/down/up/down); empty lines between ctl and end = $PMID (expect 0, each is a newline the toggle sent to the shell)" $([ "$U1" = up ] && [ "$U2" = down ] && [ "$U3" = up ] && [ "$U4" = down ] && [ "$PMID" = 0 ] && echo 1 || echo 0) "pty-in.txt W10-terminal-ime.png"
+fi
+else
+  # NO CHORD WAS PRESSED AND NOTHING WAS MEASURED. Ctrl+J is a pure toggle (MainActivity.togglePanel, :2678), so a press made
+  # while the panel is already up closes it and both rows below would describe a screen with no terminal - a harness fault
+  # wearing a product verdict. The helper reads the panel and presses only when it is down; when it cannot prove one, the rows
+  # say so and the walk goes on.
+  resn W10-BANNER-IME "terminal open, project folder open with access missing, keyboard up (expect up): the terminal header is up (expect 1+) and the all-files banner is hidden so the pane keeps its rows (banner nodes, expect 0)" "" "the terminal panel could not be brought up, so the terminal this row reads was never opened: ${PANEL_WHY:-see panel.txt}"
+  resn W10-PTY-NONEWLINE "positive control: typed 'ctl' and 'end' must both reach cat's file (ctl x1, end x1) before the keyboard toggle says anything" "" "the terminal panel could not be brought up, so nothing was typed into a terminal and the keyboard toggle was never measured: ${PANEL_WHY:-see panel.txt}"
 fi
 tapt cterm '^Close terminal$'; sleep 1; adb shell input tap 1200 400; sleep 1; texts w11a >/dev/null; TM=$(nodes w11a 'Terminal 1/1')
 res W11-TERMINAL-CLOSED "the terminal panel is closed and focus is in the editor before the find bar opens (terminal header nodes $TM, expect 0); with the terminal focused Ctrl+F belongs to the shell" $([ "$TM" = 0 ] && echo 1 || echo 0) "w11a.xml"

@@ -26,16 +26,45 @@ resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 ROWS=(RD-SWITCH RD-RESTART RD-DIRTY)
-FEAT=(
- 'keys: the project root moves to the child folder (the precondition for the two rows below)'
- 'the chosen root is restored with the folder after the app is killed and started again'
- 'a switch is refused while a tab has unsaved edits, and the root does not move')
+# KEYED BY ROW ID, NOT BY POSITION: a caption that is addressed by index is a caption that can describe
+# another row's feature after a reordering, which is exactly how run 49090027599's TERM-NEWROOT green came to print
+# TERM-CONTINUES's sentence.
+declare -A FEAT=(
+ ['RD-SWITCH']='keys: the project root moves to the child folder (the precondition for the two rows below)'
+ ['RD-RESTART']='the chosen root is restored with the folder after the app is killed and started again'
+ ['RD-DIRTY']='a switch is refused while a tab has unsaved edits, and the root does not move'
+)
+# A ROW MUST BE EMITTED WITH ITS OWN SENTENCE, NOT WITH WHATEVER SITS AT ITS INDEX. Run 49090027599 shipped TERM-NEWROOT's
+# PASS carrying TERM-CONTINUES's sentence because the rows were addressed by position. The captions are keyed by row id, so a
+# wrong pairing cannot be written; caption_selftest refuses to start if the two lists disagree at all, and caption_audit reads
+# the finished ledger and names any row that was not written against its own sentence.
+caption_selftest() {
+  local r k bad=0
+  for r in "${ROWS[@]}"; do
+    [ -n "${FEAT[$r]:-}" ] || { printf 'FATAL: row %s has no caption of its own\n' "$r" >&2; bad=1; }
+  done
+  for k in "${!FEAT[@]}"; do
+    case " ${ROWS[*]} " in *" $k "*) ;; *) printf 'FATAL: caption %s belongs to no row in ROWS\n' "$k" >&2; bad=1 ;; esac
+  done
+  [ "$bad" = 0 ] || exit 3
+}
+caption_audit() {
+  local r bad=0
+  : > "$OUT/caption-audit.txt"
+  for r in "${ROWS[@]}"; do
+    grep -F -- "| $r | ${FEAT[$r]} |" "$OUT/results.md" >/dev/null 2>&1 \
+      || { printf 'caption audit: row %s was not emitted with its own caption\n' "$r" >> "$OUT/caption-audit.txt"; bad=1; }
+  done
+  [ "$bad" = 0 ] && printf 'caption audit: every row was emitted with its own sentence\n' >> "$OUT/caption-audit.txt"
+  return 0
+}
+caption_selftest
 STAGE=0
 blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
   crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
   printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee "$OUT/stop.txt"
-  if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" "$why"; fi
-  for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do resn "${ROWS[$i]}" "${FEAT[$i]}" "not run: the session stopped at $1"; done
+  if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why"; fi
+  for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: the session stopped at $1"; done
   return 1; }
 PROBE_WHY=""
 probe() { local name=$1 i=0
@@ -74,7 +103,7 @@ run_flow() {
   adb shell settings put global animator_duration_scale 0
   { adb shell wm size; adb shell wm density; } > "$OUT/geometry.txt" 2>&1
   adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
-  LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true' EXIT
+  LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true; caption_audit' EXIT
   anr_suppress "$OUT" setup || true
   local dir=/sdcard/Documents/KpFlow
   local sub=$dir/sub
@@ -104,7 +133,7 @@ run_flow() {
   xml_has switched 'inner.py' || { blocked switch 'the tree does not show inner.py after the switch (see switched.xml)' fail; return 1; }
   if xml_has switched 'flow.py'; then blocked switch 'the tree still shows the parent file flow.py (switched.xml)' fail; return 1; fi
   frame switched
-  res RD-SWITCH "${FEAT[0]}" 1 "list-root.xml list-in.xml switched.xml switched.png"
+  res RD-SWITCH "${FEAT['RD-SWITCH']}" 1 "list-root.xml list-in.xml switched.xml switched.png"
 
   # ---- the chosen root survives a kill --------------------------------------------------------------
   STAGE=1
@@ -114,7 +143,7 @@ run_flow() {
   xml_has restart 'inner.py' || { blocked restart 'after the restart the tree does not show inner.py, so the chosen root was not restored (restart.xml)' fail; return 1; }
   if xml_has restart 'flow.py'; then blocked restart 'the tree shows the parent file flow.py after the restart, so the restored root is the granted root, not the chosen one (restart.xml)' fail; return 1; fi
   frame restart
-  res RD-RESTART "${FEAT[1]}" 1 "restart.xml restart.png (am force-stop then am start, no picker)"
+  res RD-RESTART "${FEAT['RD-RESTART']}" 1 "restart.xml restart.png (am force-stop then am start, no picker)"
 
   # ---- a switch is refused while a tab has unsaved edits ----------------------------------------------
   STAGE=2
@@ -133,7 +162,7 @@ run_flow() {
   xml_has dirty-after 'Save or close unsaved files first' || { blocked dirty 'no refusal was shown for a switch with an unsaved tab (dirty-after.xml)' fail; return 1; }
   xml_has dirty-after 'inner.py' || { blocked dirty 'the tree no longer shows inner.py, so the root moved despite the refusal (dirty-after.xml)' fail; return 1; }
   frame dirty
-  res RD-DIRTY "${FEAT[2]}" 1 "dirty-after.xml dirty.png (the refusal text and the unchanged root in the same screen)"
+  res RD-DIRTY "${FEAT['RD-DIRTY']}" 1 "dirty-after.xml dirty.png (the refusal text and the unchanged root in the same screen)"
   return 0
 }
 run_flow

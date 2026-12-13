@@ -39,28 +39,58 @@ ctrl() { adb shell input keycombination $CTRL "$1"; }
 cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
 type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 alive() { adb shell pidof "$PKG" >/dev/null; }
+dev_now() { adb shell date +%s 2>/dev/null | tr -d '\r'; }
+term_total() { # dump name : the terminal COUNT from the header ("Terminal 2/2  shell (ash)" -> 2), empty when there is none
+  grep -o 'Terminal [0-9][0-9]*/[0-9][0-9]*' "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's#.*/##' | tr -d '\r'; }
 tapt() { return 1; }
 frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
 resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 ROWS=(TERM-EXPLICIT TERM-CONTINUES TERM-NEWROOT)
-FEAT=(
- 'a root switch with a terminal already open says on screen that terminals keep the folder they started in, and names the chord that opens one in the folder the project moved to - without naming a path for the running shell, which the app cannot check'
- 'a command already running in the local shell is still running after the root switch, so the switch neither kills the session nor interrupts its work'
- 'a terminal opened after the switch starts in the child folder, so a new session follows the root')
+# THE CAPTION IS KEYED BY THE ROW ID, NOT BY ITS POSITION. Run 49090027599 shipped TERM-NEWROOT's PASS carrying TERM-CONTINUES's
+# sentence because the rows were addressed by index (FEAT[2] after a reordering), so a green described a feature it had not
+# measured. Keyed by id, that pairing cannot be written, and caption_selftest refuses to start if the two lists disagree.
+declare -A FEAT=(
+ ['TERM-EXPLICIT']='a root switch with a terminal already open says on screen that terminals keep the folder they started in, and names the chord that opens one in the folder the project moved to - without naming a path for the running shell, which the app cannot check'
+ ['TERM-CONTINUES']='a command already running in the local shell is still running after the root switch, so the switch neither kills the session nor interrupts its work'
+ ['TERM-NEWROOT']='a terminal opened after the switch starts in the child folder, so a new session follows the root'
+)
 STAGE=0
 blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
   crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
   printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee "$OUT/stop.txt"
-  if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" "$why"; fi
-  for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do resn "${ROWS[$i]}" "${FEAT[$i]}" "not run: the session stopped at $1"; done
+  if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why"; fi
+  for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: the session stopped at $1"; done
   return 1; }
+# A ROW MUST BE EMITTED WITH ITS OWN SENTENCE. caption_selftest runs before any device work; caption_audit reads the finished
+# ledger and fails loudly in caption-audit.txt if any row was written against a caption that is not its own.
+caption_selftest() {
+  local r k bad=0
+  for r in "${ROWS[@]}"; do
+    [ -n "${FEAT[$r]:-}" ] || { printf 'FATAL: row %s has no caption of its own\n' "$r" >&2; bad=1; }
+  done
+  for k in "${!FEAT[@]}"; do
+    case " ${ROWS[*]} " in *" $k "*) ;; *) printf 'FATAL: caption %s belongs to no row in ROWS\n' "$k" >&2; bad=1 ;; esac
+  done
+  [ "$bad" = 0 ] || exit 3
+}
+caption_audit() {
+  local r bad=0
+  : > "$OUT/caption-audit.txt"
+  for r in "${ROWS[@]}"; do
+    grep -F -- "| $r | ${FEAT[$r]} |" "$OUT/results.md" >/dev/null 2>&1 \
+      || { printf 'caption audit: row %s was not emitted with its own caption\n' "$r" >> "$OUT/caption-audit.txt"; bad=1; }
+  done
+  [ "$bad" = 0 ] && printf 'caption audit: every row was emitted with its own sentence\n' >> "$OUT/caption-audit.txt"
+  return 0
+}
+caption_selftest
 blocked_all() { # why : every row NO-SIGNAL, in order, for a precondition that stops the block before the switch
   local why=$1 i
   frame "stopped-pre"
   printf 'Stopped before the switch (nosignal): %s\n' "$why" | tee "$OUT/stop.txt"
-  for i in "${!ROWS[@]}"; do resn "${ROWS[$i]}" "${FEAT[$i]}" "not run: $why"; done
+  for i in "${!ROWS[@]}"; do resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: $why"; done
   return 1
 }
 PROBE_WHY=""
@@ -151,7 +181,7 @@ run_flow() {
   adb shell settings put global animator_duration_scale 0
   { adb shell wm size; adb shell wm density; } > "$OUT/geometry.txt" 2>&1
   adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
-  LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true' EXIT
+  LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true; caption_audit' EXIT
   anr_suppress "$OUT" setup || true
   local dir=/sdcard/Documents/KpFlow
   local sub=$dir/sub
@@ -190,10 +220,16 @@ run_flow() {
   dev_cmd "echo SUBMITOK > $W" "$W" 8 || { blocked_all "the shell did not execute a submitted command in this session (no $W appeared), so nothing here can tell a dropped Enter from a shell that does not run"; return 1; }
   { printf 'submit_witness=%s\n' "$(dev_read "$W")"; } >> "$OUT/paths.txt"
   adb shell rm -f "$A2" >/dev/null 2>&1
+  # WHEN THE COMMAND STARTED, ON THE DEVICE'S OWN CLOCK. The prompt-return half of this row is a duration claim - 45 seconds of
+  # sleep either ran or it did not - so it is measured as a duration against the same clock that stamps the switch and the
+  # prompt, not as an iteration count on the host. Stamped after the Enter has landed, so the delta can only understate how
+  # long the command ran, which is the direction that makes the check stricter.
   vline "sleep 45" || { blocked_all "the long command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
+  local SUB_T; SUB_T=$(dev_now)
+  { printf 'submit_epoch=%s\n' "${SUB_T:-none}"; } >> "$OUT/paths.txt"
   # HOW LONG THE SWITCH TOOK IS PART OF THE MEASUREMENT. A switch already spends 15-25 s and a dump retry adds up to 12 s, so
   # a switch that outlasts the 45 s sleep lets the queued line run immediately and the row would report a kill it never saw.
-  local SW_T0; SW_T0=$(date +%s)
+  local SW_T0; SW_T0=$(dev_now)
 
   # ---- the switch, by keys -----------------------------------------------------------------------------
   ensure_hidden pane-hidden 4 || { blocked_all "the panel could not be proven hidden, so the picker cannot be driven over it: ${PANEL_WHY:-see panel.txt}"; return 1; }
@@ -209,7 +245,7 @@ run_flow() {
   probe switched || { blocked switch "no readable hierarchy after the switch: $PROBE_WHY"; return 1; }
   xml_has switched 'inner.py' || { blocked switch 'the tree does not show inner.py after the switch (switched.xml)' fail; return 1; }
   if xml_has switched 'flow.py'; then blocked switch 'the tree still shows the parent file flow.py, so the root did not move (switched.xml)' fail; return 1; fi
-  local SW_T1 SW_SEC; SW_T1=$(date +%s); SW_SEC=$((SW_T1 - SW_T0))
+  local SW_T1 SW_SEC; SW_T1=$(dev_now); SW_SEC=$((SW_T1 - SW_T0))
   { printf 'switch_seconds=%s\n' "$SW_SEC"; } >> "$OUT/paths.txt"
   frame switched
 
@@ -231,7 +267,7 @@ run_flow() {
   { printf 'screen_text=%s\n' "$SCREEN_TXT"; } >> "$OUT/events.txt"
   [ "${CWD_EV:-0}" -ge 1 ] || { blocked explicit 'the switch recorded no term.cwd event, so nothing on this run says what it did to the running terminal (events.txt switched.xml)' fail; return 1; }
   grep -q 'started in' "$OUT/term-cwd-event.txt" || { blocked explicit "the term.cwd event does not carry the sentence about terminals keeping their folder: $(cut -c1-160 "$OUT/term-cwd-event.txt")" fail; return 1; }
-  res TERM-EXPLICIT "${FEAT[0]}" 1 "events.txt term-cwd-event.txt switched.xml (the app logged id=term.cwd with the sentence; the status line text was ${SCREEN_TXT} in the dump)"
+  res TERM-EXPLICIT "${FEAT['TERM-EXPLICIT']}" 1 "events.txt term-cwd-event.txt switched.xml (the app logged id=term.cwd with the sentence; the status line text was ${SCREEN_TXT} in the dump)"
 
   # ---- TERM-CONTINUES: the command was still running when the root moved -------------------------------------------
   STAGE=1
@@ -257,30 +293,59 @@ run_flow() {
       return 1 ;;
   esac
   # AND IT FINISHES NORMALLY: the prompt comes back on its own, which is the other half of "the switch did not interrupt it".
-  local PR=no n=0
+  local PR=no n=0 PR_T PR_DELTA PR_WAIT CLAUSE TOL=3
   while [ "$n" -lt 60 ]; do
     n=$((n+1)); idle_wait pane-idle 1 && { PR=yes; break; }; sleep 1
   done
-  { printf 'prompt_returned=%s\nwaited_seconds=%s\n' "$PR" "$n"; } >> "$OUT/paths.txt"
+  PR_T=$(dev_now)
+  PR_DELTA=$((PR_T - ${SUB_T:-$PR_T})); PR_WAIT=$((PR_T - ${SW_T1:-$PR_T}))
+  # THE CLAUSE HAS A NUMBER BEHIND IT OR IT IS NOT WRITTEN. "the command finished on its own" means the 45 s sleep ran to its
+  # end: the prompt cannot have come back before 45 s minus a 3 s tolerance for the shell reading its own input. Measured from
+  # the submit stamp, so a switch that was slow cannot buy the clause. When the number does not support it, the row still
+  # stands on the input line - which is what it can see - and the withheld clause is written down instead of assumed.
+  if [ "$PR_DELTA" -ge $((45 - TOL)) ]; then
+    CLAUSE="the prompt came back ${PR_DELTA}s after the submit, so the 45s command ran to its end"
+  else
+    CLAUSE="the prompt came back only ${PR_DELTA}s after the submit, before the 45s command could have finished, so this run does NOT claim the command finished on its own"
+  fi
+  { printf 'prompt_returned=%s\nwaited_seconds=%s\nswitch_end_epoch=%s\nprompt_return_epoch=%s\nprompt_return_delta=%s\nprompt_wait_after_switch=%s\ncommand_finished_on_its_own=%s\n' \
+      "$PR" "$n" "${SW_T1:-none}" "${PR_T:-none}" "$PR_DELTA" "$PR_WAIT" "$([ "$PR_DELTA" -ge $((45 - TOL)) ] && echo yes || echo no)"; } >> "$OUT/paths.txt"
   if [ "$PR" = no ]; then
     blocked continues 'the shell never came back to a bare prompt within 60s, so the running command did not finish after the switch (paths.txt)' fail
     return 1
   fi
   # THE LIMIT IS IN THE ROW, NOT IN A COMMENT: the input line says a command was running when the root moved. It cannot say
   # the session was preserved - a replaced session would show the same line - so a green does not claim that.
-  res TERM-CONTINUES "${FEAT[1]}" 1 "paths.txt (the input line held the running command after a switch that took ${SW_SEC}s, and the prompt came back ${n}s later; this does not prove the session was preserved - a replaced session would look the same)"
+  res TERM-CONTINUES "${FEAT['TERM-CONTINUES']}" 1 "paths.txt (the input line held the running command ${SW_SEC}s after the root moved; ${CLAUSE}; this does not prove the session was preserved - a replaced session would look the same)"
 
   # ---- TERM-NEWROOT: a terminal opened after the switch starts in the child folder ------------------------
   STAGE=2
+  # THE SECOND TERMINAL HAS TO BE PROVEN TO EXIST BEFORE ITS pwd MEANS ANYTHING. wait_pane only needs A TerminalPane node, and
+  # the terminal already on screen satisfies that while sitting at a prompt, so a chord that opened nothing would send pwd to
+  # the OLD shell and the row would report the old shell's directory as what a new terminal opens in - a product claim
+  # manufactured by a harness fault. The header carries the count ("Terminal 2/2  shell (ash)" in run 49090027599's
+  # pane-new.xml, "Terminal 1/1" in pane-open2.xml), so the count before the chord and after it is the discriminator, and the
+  # header is already how gate_walk.sh reads this.
+  probe before-newterm || { blocked newterm "no readable hierarchy before Ctrl+Shift+\`: $PROBE_WHY"; return 1; }
+  local NBEFORE; NBEFORE=$(term_total before-newterm)
+  [ -n "$NBEFORE" ] || { blocked newterm "the terminal header was not readable before the chord (before-newterm.xml), so this run cannot tell whether a second terminal opened"; return 1; }
   cshift $BACKTICK; sleep 3
+  probe after-newterm || { blocked newterm "no readable hierarchy after Ctrl+Shift+\`: $PROBE_WHY"; return 1; }
+  local NAFTER; NAFTER=$(term_total after-newterm)
+  { printf 'terminals_before=%s\nterminals_after=%s\n' "$NBEFORE" "${NAFTER:-none}"; } > "$OUT/newterm.txt"
+  [ -n "$NAFTER" ] || { blocked newterm "the terminal header was not readable after Ctrl+Shift+\` (after-newterm.xml), so this run cannot tell whether a second terminal opened"; return 1; }
+  if [ "$NAFTER" -le "$NBEFORE" ]; then
+    blocked newterm "Ctrl+Shift+\` opened no second terminal: the header reads Terminal x/$NAFTER after the chord against x/$NBEFORE before it, so a pwd typed now would go to the terminal that was already on screen and this run cannot say what a new one opens in (before-newterm.xml after-newterm.xml newterm.txt)"
+    return 1
+  fi
   wait_pane pane-new 12 || { blocked newterm "no TerminalPane node appeared within 12s of Ctrl+Shift+\` (see pane-new.xml)"; return 1; }
   idle_wait new-open 15 || { blocked newterm "the new terminal did not reach a prompt (see new-open.xml)"; return 1; }
   dev_cmd "pwd > $N" "$N" 8 || { blocked newterm "the new terminal never wrote $N, so its starting directory is unknown" fail; return 1; }
   local np; np=$(dev_read "$N")
-  { printf 'new_terminal_pwd=%s\n' "$np"; } > "$OUT/newterm.txt"
+  { printf 'new_terminal_pwd=%s\n' "$np"; } >> "$OUT/newterm.txt"
   frame newterm
   case "$np" in
-    */KpFlow/sub) res TERM-NEWROOT "${FEAT[2]}" 1 "paths.txt newterm.txt (pwd in the new terminal: $np)" ;;
+    */KpFlow/sub) res TERM-NEWROOT "${FEAT['TERM-NEWROOT']}" 1 "paths.txt newterm.txt (the header went from $NBEFORE to $NAFTER terminals, so a second one opened; pwd in it: $np)" ;;
     '') blocked newterm "the new terminal wrote nothing to $N, so it did not answer (newterm.txt)" fail; return 1 ;;
     *)  blocked newterm "a terminal opened after the switch starts in $np, not in the child folder the project is on (newterm.txt)" fail; return 1 ;;
   esac

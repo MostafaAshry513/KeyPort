@@ -65,10 +65,38 @@ resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 ROWS=(SUB-OPEN SUB-SWITCH)
-FEAT=(
- 'setup: the granted folder was opened with taps (first authorization is not solved) and the tree shows it'
- 'keys: File: Open Subfolder, Enter on the child folder, Enter on its Use this folder row - the project root moves'
+# KEYED BY ROW ID, NOT BY POSITION: a caption that is addressed by index is a caption that can describe
+# another row's feature after a reordering, which is exactly how run 49090027599's TERM-NEWROOT green came to print
+# TERM-CONTINUES's sentence.
+declare -A FEAT=(
+ ['SUB-OPEN']='setup: the granted folder was opened with taps (first authorization is not solved) and the tree shows it'
+ ['SUB-SWITCH']='keys: File: Open Subfolder, Enter on the child folder, Enter on its Use this folder row - the project root moves'
 )
+# A ROW MUST BE EMITTED WITH ITS OWN SENTENCE, NOT WITH WHATEVER SITS AT ITS INDEX. Run 49090027599 shipped TERM-NEWROOT's
+# PASS carrying TERM-CONTINUES's sentence because the rows were addressed by position. The captions are keyed by row id, so a
+# wrong pairing cannot be written; caption_selftest refuses to start if the two lists disagree at all, and caption_audit reads
+# the finished ledger and names any row that was not written against its own sentence.
+caption_selftest() {
+  local r k bad=0
+  for r in "${ROWS[@]}"; do
+    [ -n "${FEAT[$r]:-}" ] || { printf 'FATAL: row %s has no caption of its own\n' "$r" >&2; bad=1; }
+  done
+  for k in "${!FEAT[@]}"; do
+    case " ${ROWS[*]} " in *" $k "*) ;; *) printf 'FATAL: caption %s belongs to no row in ROWS\n' "$k" >&2; bad=1 ;; esac
+  done
+  [ "$bad" = 0 ] || exit 3
+}
+caption_audit() {
+  local r bad=0
+  : > "$OUT/caption-audit.txt"
+  for r in "${ROWS[@]}"; do
+    grep -F -- "| $r | ${FEAT[$r]} |" "$OUT/results.md" >/dev/null 2>&1 \
+      || { printf 'caption audit: row %s was not emitted with its own caption\n' "$r" >> "$OUT/caption-audit.txt"; bad=1; }
+  done
+  [ "$bad" = 0 ] && printf 'caption audit: every row was emitted with its own sentence\n' >> "$OUT/caption-audit.txt"
+  return 0
+}
+caption_selftest
 STAGE=0
 blocked() { # $1 = stage name, $2 = why, $3 = fail|nosignal (default nosignal) : this stage's own verdict, then the rest
   # A WRONG RESULT AND AN UNREADABLE SCREEN ARE DIFFERENT FINDINGS. This emitter used to write NO-SIGNAL for the stage that
@@ -80,12 +108,12 @@ blocked() { # $1 = stage name, $2 = why, $3 = fail|nosignal (default nosignal) :
   crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
   printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee "$OUT/stop.txt"
   if [ "$v" = fail ]; then
-    res "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" 0 "$why"
+    res "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" 0 "$why"
   else
-    resn "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" "$why"
+    resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why"
   fi
   for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do
-    resn "${ROWS[$i]}" "${FEAT[$i]}" "not run: the session stopped at $1"
+    resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: the session stopped at $1"
   done
   return 1
 }
@@ -175,7 +203,7 @@ run_flow() {
   { adb shell wm size; adb shell wm density; } > "$OUT/geometry.txt" 2>&1
   grep -q 'Override size: 2400x1080' "$OUT/geometry.txt" || { echo "geometry not applied" >&2; return 1; }
   adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
-  LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true' EXIT
+  LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true; caption_audit' EXIT
   anr_suppress "$OUT" setup || true
   # ONE ASSIGNMENT PER LINE: `local a=1 b=$a` expands $a BEFORE local runs, and under set -u that ends the script.
   local dir=/sdcard/Documents/KpFlow
@@ -202,7 +230,7 @@ run_flow() {
   probe opened || { blocked project "no readable hierarchy after the grant: $PROBE_WHY"; return 1; }
   xml_has opened 'flow.py' || { blocked project 'flow.py did not appear in the tree after the grant (see opened.xml)' fail; return 1; }
   frame opened
-  res SUB-OPEN "${FEAT[0]}" 1 "geometry.txt opened.xml opened.png (taps: Ctrl+Shift+O, Documents, KpFlow, USE THIS FOLDER, ALLOW)"
+  res SUB-OPEN "${FEAT['SUB-OPEN']}" 1 "geometry.txt opened.xml opened.png (taps: Ctrl+Shift+O, Documents, KpFlow, USE THIS FOLDER, ALLOW)"
 
   # ---- the switch, by keys --------------------------------------------------------------------------
   STAGE=1
@@ -224,7 +252,7 @@ run_flow() {
   xml_has switched 'inner.py' || { blocked switch 'the tree does not show inner.py after the switch (see switched.xml)' fail; return 1; }
   if xml_has switched 'flow.py'; then blocked switch 'the tree still shows the parent folder file flow.py, so the project root did not move (switched.xml)' fail; return 1; fi
   frame switched
-  res SUB-SWITCH "${FEAT[1]}" 1 "list-root.xml list-child.xml list-in.xml switched.xml switched.png (keys: Ctrl+Shift+P, the command, Down, Enter, Enter)"
+  res SUB-SWITCH "${FEAT['SUB-SWITCH']}" 1 "list-root.xml list-child.xml list-in.xml switched.xml switched.png (keys: Ctrl+Shift+P, the command, Down, Enter, Enter)"
   return 0
 }
 run_flow
