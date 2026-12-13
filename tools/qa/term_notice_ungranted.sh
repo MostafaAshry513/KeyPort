@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+# THE NOTICE IN THE STATE A FRESH USER IS IN: no all-files access.
+#
+# startShell takes the project path only when it is a directory the app can see, and projectFsPath() answers null when the
+# path is not a directory - which is what happens without MANAGE_EXTERNAL_STORAGE, because the app cannot look inside
+# /storage/emulated/0 at all. The notice must then stop promising a folder: "opens a new one" without "in /<folder>".
+#
+# THE APPOp IS REMOVED WHILE THE PROJECT IS OPEN, and that is deliberate. A device that never held it cannot open a folder
+# in the first place - the app answers its own all-files page instead of the picker, which is the state first authorization
+# is still unsolved for - so the switch this row needs cannot be reached from there. Removing the appop at runtime puts the
+# app in the same condition for the question the row asks: all-files access not held at the moment of the switch.
+#
+# The folder is opened with taps as SETUP: first authorization is not solved and this script does not claim it.
+#
+# Usage: term_notice_ungranted.sh app-debug.apk outdir
+set -u
+APK=$1; OUT=${2:-notice-ungranted-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; OUT=$(realpath "$OUT")
+HERE=$(cd "$(dirname "$0")" && pwd)
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
+. "$HERE/lib/anr.inc.sh"
+. "$HERE/lib/ready.inc.sh"
+. "$HERE/lib/dump.inc.sh"
+. "$HERE/lib/row_cells.inc.sh"
+. "$HERE/lib/storage.inc.sh"
+CTRL=113; SHIFT=59; ENTER=66; DOWN=20
+key() { case "$1" in enter) set -- 66 ;; tab) set -- 61 ;; del) set -- 67 ;; escape) set -- 111 ;; esac; adb shell input keyevent "$1"; }
+ctrl() { adb shell input keycombination $CTRL "$1"; }
+cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
+type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+alive() { adb shell pidof "$PKG" >/dev/null; }
+tapt() { return 1; }
+frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
+resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
+ROWS=(TERM-NOTICE-UNGRANTED)
+FEAT=('with all-files access removed while a project is open, a root switch says terminals keep their folder and offers a new one without naming a folder the new terminal would not open in')
+STAGE=0
+blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
+  crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
+  printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee "$OUT/stop.txt"
+  if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" "$why"; fi
+  return 1; }
+PROBE_WHY=""
+probe() { # a dump of the screen, with the platform dumper's own failure answered by a compressed retry
+  local name=$1 dev=${FRESH_DEVICE_PATH:-/sdcard/u.xml} t0 t1 msg rc i=0
+  PROBE_WHY=""
+  while [ "$i" -lt 3 ]; do
+    i=$((i+1))
+    if _fresh_dump "$name"; then return 0; fi
+    PROBE_WHY="${_FRESH_DUMP_WHY:-no reason recorded}"; sleep 1
+  done
+  rm -f "$OUT/$name.xml"; adb shell rm -f "$dev" >/dev/null 2>&1
+  t0=$(adb shell date +%s 2>/dev/null | tr -d '\r')
+  msg=$(adb shell uiautomator dump --compressed "$dev" 2>&1); rc=$?
+  if [ "$rc" -eq 0 ]; then
+    adb exec-out cat "$dev" > "$OUT/$name.xml" 2>/dev/null
+    if [ -s "$OUT/$name.xml" ] && grep -q '<hierarchy' "$OUT/$name.xml"; then
+      t1=$(adb shell stat -c %Y "$dev" 2>/dev/null | tr -d '\r')
+      if [ -n "$t0" ] && [ -n "$t1" ] && [ "$t1" -ge "$t0" ] 2>/dev/null; then return 0; fi
+      PROBE_WHY="$PROBE_WHY; the compressed dump is older than the request"
+    else PROBE_WHY="$PROBE_WHY; the compressed dump came back without a hierarchy"; fi
+  else PROBE_WHY="$PROBE_WHY; the compressed dump failed (exit $rc): $(printf '%s' "$msg" | tr -d '\r' | head -1)"; fi
+  return 1
+}
+xml_has() { grep -q -- "$2" "$OUT/$1.xml" 2>/dev/null; }
+control_tap() { local name=$1 label=$2 xy
+  probe "$name" || return 2
+  xy=$(python3 - "$OUT/$name.xml" "$label" <<'PYC'
+import sys, re
+x = open(sys.argv[1], errors='ignore').read()
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    t = (re.search(' text="([^"]*)"', n) or [None, ''])[1]
+    d = (re.search('content-desc="([^"]*)"', n) or [None, ''])[1]
+    if sys.argv[2] not in (t, d):
+        continue
+    b = (re.search('bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n) or None)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    print('%d %d' % ((x1 + x2) // 2, (y1 + y2) // 2)); raise SystemExit(0)
+raise SystemExit(1)
+PYC
+)
+  [ -n "$xy" ] || return 1
+  adb shell input tap $xy; sleep 1.5; return 0
+}
+skipaf() { # 0 when no dialog is up or it is gone afterwards; 1 only when it is still there
+  probe af 2>/dev/null || return 0
+  xml_has af 'Allow all files access' || return 0
+  if control_tap afn 'NOT NOW'; then sleep 2; else adb shell input keyevent 4; sleep 2; fi
+  probe af2 2>/dev/null || return 0
+  if xml_has af2 'Allow all files access'; then SKIPAF_WHY="the all-files dialog is still up after NOT NOW and Back"; return 1; fi
+  printf 'setup: the all-files dialog was dismissed\n' >> "$OUT/setup.txt"
+  return 0
+}
+run_flow() {
+  adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
+  adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
+  adb shell settings put global window_animation_scale 0
+  adb shell settings put global transition_animation_scale 0
+  adb shell settings put global animator_duration_scale 0
+  { adb shell wm size; adb shell wm density; } > "$OUT/geometry.txt" 2>&1
+  adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+  LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true' EXIT
+  anr_suppress "$OUT" setup || true
+  local dir=/sdcard/Documents/KpFlow
+  local sub=$dir/sub
+  adb shell mkdir -p "$sub" >/dev/null
+  printf 'outer = 1\n' > "$OUT/outer.txt"; printf 'inner = 7\n' > "$OUT/inner.txt"
+  adb push "$OUT/outer.txt" "$dir/flow.py" >/dev/null; adb push "$OUT/inner.txt" "$sub/inner.py" >/dev/null
+  fresh clear || { blocked start "${FRESH_FAILED:-cold start did not report a reason}"; return 1; }
+  adb shell am force-stop "$PKG" >/dev/null 2>&1; sleep 1
+  { printf 'appops after clear: %s\n' "$(storage_grant)"; } >> "$OUT/setup.txt"
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 4
+
+  skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
+  cshift 43; sleep 3
+  probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
+  if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land ($PROBE_WHY)"; return 1; }; sleep 1; fi
+  control_tap picker-folder KpFlow || { blocked picker 'the tap on KpFlow did not land'; return 1; }; sleep 1
+  control_tap picker-use 'USE THIS FOLDER' || { blocked picker 'the tap on USE THIS FOLDER did not land'; return 1; }; sleep 2
+  probe picker-confirm || { blocked picker-confirm "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
+  if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
+
+  # ---- a terminal, so the switch has one to talk about ---------------------------------------------------
+  skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
+  ctrl 38; sleep 2
+  probe pane-open || { blocked open "no readable hierarchy after Ctrl+J: $PROBE_WHY"; return 1; }
+
+  # ---- the state the row is about: all-files access removed ---------------------------------------------
+  adb shell appops set "$PKG" MANAGE_EXTERNAL_STORAGE deny >/dev/null 2>&1
+  local AFTER; AFTER=$(adb shell appops get "$PKG" MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r' | grep -m1 MANAGE_EXTERNAL_STORAGE)
+  { printf 'appops at the switch: %s\n' "${AFTER:-nothing}"; } >> "$OUT/setup.txt"
+  case "$AFTER" in
+    *deny*) : ;;
+    *) blocked ungrant "the appop could not be removed (it reads back '${AFTER:-nothing}'), so this run is not in the state the row is about (setup.txt)"; return 1 ;;
+  esac
+  ctrl 38; sleep 1
+
+  # ---- the switch, by keys -------------------------------------------------------------------------------
+  cshift 44; sleep 2
+  type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 2
+  probe list-root || { blocked switch "no readable hierarchy after the command: $PROBE_WHY"; return 1; }
+  xml_has list-root 'sub/' || { blocked switch 'the folder list does not show "sub/" (see list-root.xml)' fail; return 1; }
+  key $DOWN; sleep 0.5; key $ENTER; sleep 1.5
+  probe list-in || { blocked switch "no readable hierarchy inside the child: $PROBE_WHY"; return 1; }
+  xml_has list-in 'Use this folder: /sub' || { blocked switch 'the picker is not inside sub/ (list-in.xml)' fail; return 1; }
+  key $ENTER; sleep 2
+  probe switched || { blocked switch "no readable hierarchy after the switch: $PROBE_WHY"; return 1; }
+  xml_has switched 'inner.py' || { blocked switch 'the tree does not show inner.py after the switch, so the switch did not happen and the notice was never asked for (switched.xml)' fail; return 1; }
+
+  # ---- the notice, read from the app's own event ---------------------------------------------------------
+  local LSP_N EV
+  LSP_N=$(grep -c 'KeyPortLsp' "$OUT/logcat-full.txt" 2>/dev/null)
+  { printf 'keyportlsp_lines=%s\n' "${LSP_N:-0}"; } > "$OUT/events.txt"
+  [ "${LSP_N:-0}" -ge 1 ] || { blocked notice "the logcat capture holds no KeyPortLsp line at all, so the app's own status channel was not captured and this run cannot read the notice either way (events.txt)"; return 1; }
+  EV=$(grep -m1 'id=term.cwd' "$OUT/logcat-full.txt" 2>/dev/null)
+  printf '%s\n' "$EV" > "$OUT/term-cwd-event.txt"
+  [ -n "$EV" ] || { blocked notice 'the switch recorded no term.cwd event, so nothing on this run says what it told the user about terminals (events.txt switched.xml)' fail; return 1; }
+  frame notice
+  if printf '%s' "$EV" | grep -q 'opens a new one in /'; then
+    blocked notice "the notice still names a folder while all-files access is not held, so it promises a directory the new terminal will not open in: $(printf '%s' "$EV" | cut -c1-200) (term-cwd-event.txt)" fail
+    return 1
+  fi
+  printf '%s' "$EV" | grep -q 'opens a new one' || { blocked notice "the term.cwd event does not offer a new terminal at all: $(printf '%s' "$EV" | cut -c1-200) (term-cwd-event.txt)" fail; return 1; }
+  res TERM-NOTICE-UNGRANTED "${FEAT[0]}" 1 "setup.txt events.txt term-cwd-event.txt switched.xml (the appop read back as deny at the switch, and the notice offers a new terminal without naming a folder)"
+  return 0
+}
+run_flow
