@@ -97,13 +97,21 @@ caption_audit() {
 }
 caption_selftest
 STAGE=0
+# A ROW ID IS WRITTEN ONCE: the same guard persist_rows.sh carries, so a row recorded out of order can never be emitted twice.
+WROTE=" "
+mark_written() { WROTE="$WROTE$1 "; }
+written() { case "$WROTE" in *" $1 "*) return 0 ;; esac; return 1; }
 blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
   crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
   # tee -a, NOT tee: with the continuation below there can be several stops in one session, and an overwriting tee kept only the
   # last one - which loses the first cause, usually the one that matters.
   printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee -a "$OUT/stop.txt"
   if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why"; fi
-  for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: the session stopped at $1"; done
+  mark_written "${ROWS[$STAGE]}"
+  for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do
+    written "${ROWS[$i]}" && continue
+    resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: the session stopped at $1"; mark_written "${ROWS[$i]}"
+  done
   return 1; }
 # A ROW THAT CANNOT MEASURE BECAUSE THE PRODUCT HAS NOT SPOKEN YET IS NOT A SESSION THAT ENDED. blocked() still ends the session:
 # a missing dump, a dead device, an open that did not happen or a picker that did not land is every row's problem, not one row's.
@@ -114,6 +122,7 @@ waiting() { frame "waiting-${1}"; local why="$2"
   crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
   printf 'Waiting at %s (nosignal): %s\n' "$1" "$why" | tee -a "$OUT/stop.txt"
   resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why"
+  mark_written "${ROWS[$STAGE]}"
   CONTINUED_FROM="$1"
   return 0; }
 # A ROW THAT RUNS AFTER A WAITED ONE SAYS SO: without the note a later PASS reads as if the session ran straight through.

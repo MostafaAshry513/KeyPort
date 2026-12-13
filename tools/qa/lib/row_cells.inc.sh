@@ -63,7 +63,11 @@ res() { # id feature ok evidence
   # THE SAME RULE AS resn BELOW: a device that is gone is not an app that died. Run 49091197253 lost emulator-5554 mid-run and its
   # row was written FAIL with NO-SIGNAL evidence. When adb cannot see the device the row keeps the verdict its measurement gave; the
   # app-death and crash checks only run against a reachable device.
-  if adb get-state >/dev/null 2>&1; then
+  # ROW_EXPECT_DEAD=1 IS THE ONE EXEMPTION, AND IT IS FOR A ROW THAT RECORDS THE DEATH ITSELF. The override below is what caught
+  # run 49091197253's vanished emulator and what turns a real app death into a red, so it stays for every asserting row. But
+  # PERSIST-KILL-KIND is written immediately after `am force-stop`, so the app is dead by design there and the check reads its own
+  # cause as a failure - run 49101011184's only FAIL row. The flag is set around that one emitter and nowhere else.
+  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
     alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
     crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   fi
@@ -77,7 +81,9 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
     row_flatten "$FRESH_FAILED"; local e0=$ROWCELL
     echo "| $i0 | $f0 | NO-SIGNAL | $e0 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL"; row_window_close; return
   fi
-  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  local r=MANUAL
+  # ROW_EXPECT_DEAD=1 for a recording row written while the app is meant to be dead (see the note in res above).
+  [ "${ROW_EXPECT_DEAD:-0}" = 1 ] || { alive || r=FAIL; crashed && r=FAIL; }
   if ! row_evidence_missing "$4"; then
     set -- "$1" "$2" "$3" "$4 [evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty]"
   fi
