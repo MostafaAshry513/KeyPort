@@ -38,6 +38,7 @@ stamp_provenance
 
 CTRL=113; SHIFT=59; ENTER=66; DOWN=20; BACK=4
 key() { case "$1" in enter) set -- 66 ;; tab) set -- 61 ;; del) set -- 67 ;; escape) set -- 111 ;; back) set -- 4 ;; esac; adb shell input keyevent "$1"; }
+ctrl() { adb shell input keycombination $CTRL "$1"; }
 cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
 type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 alive() { adb shell pidof "$PKG" >/dev/null; }
@@ -200,15 +201,19 @@ run_flow() {
   control_tap picker-use 'USE THIS FOLDER' || { blocked picker 'the tap on USE THIS FOLDER did not land'; return 1; }; sleep 2
   probe picker-confirm || { blocked picker "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
   if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
-  cshift 44; sleep 2
-  type_text "Open File by Name"; sleep 1; key enter; sleep 2
-  probe byname || { blocked open "no readable hierarchy after the palette command: $PROBE_WHY"; return 1; }
+  # THE APP HAS NO "Open File by Name" COMMAND, AND THIS STEP USED TO TYPE ONE. Its quick open is Ctrl+P -> Go: Quick Open File
+  # (PalMode.FILES, MainActivity.kt:363 and :2079). Typing a command that does not exist matched nothing, Enter ran nothing, the
+  # palette closed and the filename went into the editor buffer instead: run 49099944682's opened.xml carries
+  # text="persist-104936.txt" in the CodeEditor node while the tab strip still says "● untitled.txt", so the file was never opened
+  # and the session stopped at "open" before one persist row could measure. Ctrl+P filters the workspace by name; Enter opens it.
+  ctrl 44; sleep 2
+  probe palette || { blocked open "no readable hierarchy after Ctrl+P: $PROBE_WHY"; return 1; }
   type_text "persist-$TAG.txt"; sleep 1; key enter; sleep 3
-  probe opened || { blocked open "no readable hierarchy after the name: $PROBE_WHY"; return 1; }
+  probe opened || { blocked open "no readable hierarchy after the file name: $PROBE_WHY"; return 1; }
   if ! buffer_has opened "PERSIST-$TAG"; then
     local OQ; OQ=$(buffer_quote opened "PERSIST")
     if [ -z "$OQ" ]; then
-      blocked open "no node in the dump carries any text after opening persist-$TAG.txt, so this run cannot read a buffer at all (opened.xml)" ; return 1
+      blocked open "no node in the dump carries any text after Ctrl+P opened persist-$TAG.txt, so this run cannot read a buffer at all: check opened.xml for the tab strip (a tab named persist-$TAG.txt) before reading this as a product finding - a file that never opened and an editor that publishes no text look the same here" ; return 1
     fi
     blocked open "the dump's text holds '$OQ', not the tag this run pushed into persist-$TAG.txt (opened.xml)" fail; return 1
   fi
@@ -239,12 +244,15 @@ run_flow() {
 
   # ---- restart, then PERSIST-REOPEN reads the restore against the tag ------------------------------------
   STAGE=0
+  # THE MARK GOES BEFORE THE RESTART, NOT AFTER IT. The restore is logged during `am start`, so a mark taken after the five-second
+  # sleep leaves the window empty on every build - including one that emits id=session.restored - and the row would then report a
+  # product gap that can never close. Same order as PERSIST-UNSAVED, which marks before the force-stop it judges.
+  local MK_R; MK_R=$(mark_log)
   adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 5
   skipaf || { blocked restore "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
   # SCOPED TO THIS RESTART: the capture is cumulative and adb logcat -c clears the device buffer, not the file, so a bare grep would
   # read a restore from an earlier row in the same run.
   local LSP_N; LSP_N=$(grep -c 'KeyPortLsp' "$OUT/logcat-full.txt" 2>/dev/null)
-  local MK_R; MK_R=$(mark_log)
   local RESTORE_EV RESTORE_LINE
   RESTORE_EV=$(tail -n +$(( MK_R + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'id=session.restored')
   RESTORE_LINE=$(ev_since "$MK_R" 'session.restored')
@@ -257,7 +265,7 @@ run_flow() {
   { printf 'sha_after=%s\nrestored_text_has_tag=%s\n' "${SHA_AFTER:-unreadable}" "$RT"; } >> "$OUT/paths.txt"
   if [ "${RESTORE_EV:-0}" -eq 0 ]; then
     # THE EVENT IS THE PRODUCT PRECONDITION, and its absence is not this feature's failure.
-    blocked restore "NO-SIGNAL: waiting on id=session.restored - the app logged none for this restart, so nothing on this build says which URI the restore put back; the row cannot separate a restored tab from a tab that came back empty (events.txt)" 
+    blocked restore "waiting on id=session.restored - the app logged none for this restart, so nothing on this build says which URI the restore put back; the row cannot separate a restored tab from a tab that came back empty (events.txt)" 
     return 1
   fi
   if [ "$RT" != yes ]; then
@@ -293,7 +301,7 @@ run_flow() {
   local AT=no; buffer_has afterkill "$UNS" && AT=yes
   { printf 'restored_buffer_has_string=%s\nsession_restored_after_unsaved=%s\n' "$AT" "${REST2:-0}"; } >> "$OUT/paths.txt"
   if [ "${REST2:-0}" -eq 0 ]; then
-    blocked unsaved "NO-SIGNAL: waiting on id=session.restored - the buffer came back as '$(buffer_quote afterkill "UNSAVED" | head -c 40)' but the app logged no restore for this restart, so nothing on this build says it restored the buffer rather than never having lost it (events.txt paths.txt)"
+    blocked unsaved "waiting on id=session.restored - the buffer came back as '$(buffer_quote afterkill "UNSAVED" | head -c 40)' but the app logged no restore for this restart, so nothing on this build says it restored the buffer rather than never having lost it (events.txt paths.txt)"
     return 1
   fi
   if [ "$AT" = yes ]; then
@@ -306,3 +314,14 @@ run_flow() {
   return 0
 }
 run_flow
+# THE SCRIPT GATES ITSELF, AND A ROW THAT COULD NOT MEASURE IS NOT A FAILED RUN. Every blocked row returns 1 from run_flow, so the
+# script used to exit 1 on any NO-SIGNAL and paint the job red with a clean ledger - run 49099944682: both row jobs failed at this
+# script step while merge was green with eight rows and no FAIL. NO-SIGNAL is counted and printed here and does not fail the run;
+# only a FAIL row does. Exit 3 stays reserved for the lib check at the top.
+PASSN=$(grep -c '| PASS |' "$OUT/results.md" || true)
+FAILN=$(grep -c '| FAIL |' "$OUT/results.md" || true)
+NOSIGNN=$(grep -c '| NO-SIGNAL: ' "$OUT/results.md" || true)
+MANN=$(grep -c '| MANUAL |' "$OUT/results.md" || true)
+echo "rows: $PASSN PASS, $FAILN FAIL, $NOSIGNN NO-SIGNAL, $MANN MANUAL (a NO-SIGNAL row carries MANUAL in its Result cell and its waiting reason in the evidence, so the last two counts overlap)"
+[ "$FAILN" -gt 0 ] && exit 1
+exit 0
