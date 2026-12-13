@@ -14,9 +14,19 @@ class TreeRow(val entry: Entry, val depth: Int) {
     var expanded by mutableStateOf(false)
 }
 
-/** An opened folder (Storage Access Framework tree). Needs no storage permission. */
-class Workspace(private val context: Context, val treeUri: Uri) {
-    val rootDocId: String = DocumentsContract.getTreeDocumentId(treeUri)
+/**
+ * An opened folder (Storage Access Framework tree). Needs no storage permission.
+ *
+ * THE ROOT CAN BE A SUBFOLDER OF THE GRANTED TREE. Every URI here is built "using tree" from [treeUri], so a docId that
+ * sits inside the granted tree is read and written under the grant the user already gave - no new permission, no second
+ * picker. [rootDocId] is the folder this workspace treats as its root, and [grantedRootDocId] stays the tree's own root
+ * so a caller can tell the two apart (the picker can only ever grant the latter).
+ */
+class Workspace(private val context: Context, val treeUri: Uri, rootOverride: String? = null) {
+    val rootDocId: String = rootOverride ?: DocumentsContract.getTreeDocumentId(treeUri)
+    val grantedRootDocId: String = DocumentsContract.getTreeDocumentId(treeUri)
+    /** True when this workspace's root is the folder the user granted, not a subfolder of it. */
+    val atGrantedRoot: Boolean get() = rootDocId == grantedRootDocId
     val name: String = rootDocId.substringAfterLast(':').substringAfterLast('/').ifEmpty { "Folder" }
     val rows = mutableStateListOf<TreeRow>()
 
