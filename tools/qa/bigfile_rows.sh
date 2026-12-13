@@ -250,17 +250,25 @@ key_window() { # mark : code:action:focus for every key the app logged after the
 key_digits() { # mark : how many digit key-downs (0..9 = codes 7..16) the app logged
   tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep 'dpad-key code=' | tr -d '\r' \
     | grep -cE 'dpad-key code=(7|8|9|10|11|12|13|14|15|16) action=0'; }
+key_digit_goto() { # mark : digit key-downs the app logged while focus was on the go-to bar
+  tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep 'dpad-key code=' | tr -d '\r' \
+    | grep -E 'dpad-key code=(7|8|9|10|11|12|13|14|15|16) action=0' | grep -c 'focus=GOTO'; }
+# THE DOCUMENT'S LINE COUNT, FROM THE APP'S OWN DRAW: KpEditor logs perf: drawmarks lines=<text.lineCount> on every draw, so the last
+# one before the submit is the editor's lineCount at that moment. Recorded beside Ln so a clamped target can be told from a lost one
+# without a reader having to assume the range.
+last_line_count() { grep -o 'perf: drawmarks lines=[0-9]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1 | cut -d= -f2; }
+ime_shown() { adb shell dumpsys input_method 2>/dev/null | grep -o 'mInputShown=[a-z]*' | head -1 | cut -d= -f2; }
 key_enter() { # mark : how many ENTER key-downs (code 66) the app logged
   tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep 'dpad-key code=' | tr -d '\r' \
     | grep -c 'dpad-key code=66 action=0'; }
 # THE VERDICT IS THE KEYS', NOT THE KEYBOARD'S. QA's three cases, in the row's own words.
 goto_cause_cell() {
   case "$KCAUSE" in
-    unlogged) printf 'its goto field held %s while the app logged no digit key line (keys seen: %s), so the digits reached it by a path its key log does not cover - recorded, and the jump still did not happen' "'$PRE_FIELD'" "${KEYW:-none}" ;;
-    ours)     printf 'the app logged no digit key line in this window (keys seen: %s), so the keystrokes never reached it - the harness, not the app' "${KEYW:-none}" ;;
+    ours)     printf 'the app logged no digit key line in this window and its goto field did not hold the number (keys seen: %s, field %s), so the keystrokes never reached it - the harness, not the app' "${KEYW:-none}" "'${PRE_FIELD:-}'" ;;
+    notfocus) printf 'the app logged the digits but not at the go-to bar (keys seen: %s), so this row never got its field focused - the harness, not the app' "${KEYW:-none}" ;;
     noenter)  printf 'the app logged the digits (keys seen: %s) but no ENTER key line, so the submit never reached it - the harness, not the app' "${KEYW:-none}" ;;
-    dropped)  printf 'the app logged the digits (keys seen: %s) and the goto field was empty at the dump, so it took the digits in the unicodeChar arm and dropped them - a product finding' "${KEYW:-none}" ;;
-    lostjump) printf 'the app logged all four keys (keys seen: %s) with its own goto field holding %s, and the caret never moved: barKey ENTER-arm closes the prompt and loses the number - a product finding' "${KEYW:-none}" "'$PRE_FIELD'" ;;
+    dropped)  printf 'the app logged the digits at the go-to bar (keys seen: %s) and its goto field was empty at the dump, so the digits reached the bar and did not stay in it - a product finding' "${KEYW:-none}" ;;
+    lostjump) printf 'the number was in the app own goto field (%s) and the caret never moved: the barKey ENTER arm closes the prompt and loses it - a product finding (keys seen: %s; the IME bridge writes gotoText with no dpad-key line, so a key-less field that holds the number is the bridge path working, not a gap in the log)' "'$PRE_FIELD'" "${KEYW:-none}" ;;
   esac; }
 goto_cause_product() { case "$KCAUSE" in dropped|lostjump) return 0 ;; *) return 1 ;; esac; }
 goto_stop() { # $1 = the measurement that failed; writes the row and returns 1
@@ -430,42 +438,72 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   if xml_has gotoline 'Find: '; then
     waiting scroll "the Ctrl+G chord opened the find bar ('Find: ' in gotoline.xml), so the number below would have been a search term and no jump could happen - the chord, not the app"
   else
-  # THE GOTO FIELD ACCEPTS DIGITS ONLY (MainActivity.kt:3031-3035), so the typed number cannot leak a character into the buffer.
-  # TWO MEASUREMENTS, AND THE FIRST ONE IS THE PRODUCT QUESTION. Run 49110700312's prompt was up with its field and its "(Enter go)"
-  # and the document never moved. So the row asks twice: hardware Enter first - a keyboard-first IDE that does not take Enter in its
-  # own field is a defect, not a harness problem - and then the app's own affordance, tapped, as a second measurement beside it. The
-  # tap never replaces the Enter; both are recorded and the row says which one moved the caret.
-  local METHOD JUMPED="" PRE_PROMPT=no PRE_FIELD="" PRE_FOCUS="" PRE_LN="" PRE_IME="" POST_PROMPT=no POST_IME="" LN_AFTER=""
-  local KCAUSE="" KEYW="" KDIG=0 KENTER=0
-  for METHOD in enter tap; do
-    local MK; MK=$(mark_log)             # this attempt's own mark: the keys read below are the ones this attempt sent
-    control_tap "gotofield-$METHOD" 'Enter go' >/dev/null 2>&1 || true
-    type_text "400"; sleep 1
-    probe "preenter-$METHOD" || continue
-    goto_prompt_present "preenter-$METHOD" && PRE_PROMPT=yes
-    PRE_FIELD=$(field_text "preenter-$METHOD"); PRE_FOCUS=$(field_focused "preenter-$METHOD")
-    PRE_LN=$(sfield "$(status_fields "$(status_line "preenter-$METHOD")")" ln)
-    PRE_IME=$(ime_state)
-    if [ "$METHOD" = enter ]; then key enter; else control_tap "gotogo-$METHOD" '(Enter go)' >/dev/null 2>&1 || true; fi
-    sleep 3
-    probe "postenter-$METHOD" || continue
-    POST_PROMPT=no; goto_prompt_present "postenter-$METHOD" && POST_PROMPT=yes
-    POST_IME=$(ime_state)
-    LN_AFTER=$(sfield "$(status_fields "$(status_line "postenter-$METHOD")")" ln)
-    KEYW=$(key_window "$MK"); KDIG=$(key_digits "$MK"); KENTER=$(key_enter "$MK")
-    { printf 'goto_method=%s\ngoto_field_text=%s\ngoto_field_focused=%s\ngoto_ln_before=%s\ngoto_ime_before=%s\ngoto_prompt_after=%s\ngoto_ime_after=%s\ngoto_ln_after=%s\ngoto_keys=%s\ngoto_digit_keydowns=%s\ngoto_enter_keydowns=%s\n' \
-        "$METHOD" "$PRE_FIELD" "$PRE_FOCUS" "${PRE_LN:-}" "$PRE_IME" "$POST_PROMPT" "$POST_IME" "${LN_AFTER:-}" "$KEYW" "$KDIG" "$KENTER" >> "$OUT/paths.txt"; }
-    [ "${LN_AFTER:-}" = 400 ] && { JUMPED=$METHOD; break; }
-  done
+  # THE GOTO FIELD ACCEPTS DIGITS ONLY (barKey's GOTO arm filters unicodeChar to '0'..'9'), so a stray character cannot leak into
+  # the buffer. ATTEMPT ONE IS THE PRODUCT QUESTION: hardware Enter in the app's own go-to field. A keyboard-first IDE that does not
+  # take Enter there is a defect, and this attempt is what decides the row.
+  local JUMPED="" PRE_PROMPT=no PRE_FIELD="" PRE_FOCUS="" PRE_LN="" PRE_IME="" POST_PROMPT=no POST_IME="" LN_AFTER=""
+  local KCAUSE="" KEYW="" KDIG=0 KENTER=0 KDIGG=0 LINE_COUNT=""
+  local MK; MK=$(mark_log)             # this attempt's own mark: the keys read below are the ones this attempt sent
+  type_text "400"; sleep 1
+  probe preenter || { blocked scroll "no readable hierarchy after typing the line number: $PROBE_WHY"; return 1; }
+  goto_prompt_present preenter && PRE_PROMPT=yes
+  PRE_FIELD=$(field_text preenter); PRE_FOCUS=$(field_focused preenter)
+  PRE_LN=$(sfield "$(status_fields "$(status_line preenter)")" ln)
+  PRE_IME=$(ime_state); LINE_COUNT=$(last_line_count)
+  key enter; sleep 3
+  probe postenter || { blocked scroll "no readable hierarchy after the Enter: $PROBE_WHY"; return 1; }
+  goto_prompt_present postenter && POST_PROMPT=yes
+  POST_IME=$(ime_state)
+  LN_AFTER=$(sfield "$(status_fields "$(status_line postenter)")" ln)
+  KEYW=$(key_window "$MK"); KDIG=$(key_digits "$MK"); KENTER=$(key_enter "$MK"); KDIGG=$(key_digit_goto "$MK")
+  { printf 'goto_attempt=enter\ngoto_field_text=%s\ngoto_field_focused=%s\ngoto_line_count=%s\ngoto_ln_before=%s\ngoto_ime_before=%s\ngoto_prompt_after=%s\ngoto_ime_after=%s\ngoto_ln_after=%s\ngoto_keys=%s\ngoto_digit_keydowns=%s\ngoto_digit_keydowns_at_goto=%s\ngoto_enter_keydowns=%s\n' \
+      "$PRE_FIELD" "$PRE_FOCUS" "${LINE_COUNT:-}" "${PRE_LN:-}" "$PRE_IME" "$POST_PROMPT" "$POST_IME" "${LN_AFTER:-}" "$KEYW" "$KDIG" "$KDIGG" "$KENTER" >> "$OUT/paths.txt"; }
+  [ "${LN_AFTER:-}" = 400 ] && JUMPED=enter
+  # WHICH OF QA'S CASES THIS IS, from the keys and the field, and written whether or not the jump landed.
+  if [ "${KDIG:-0}" -eq 0 ]; then
+    case "$PRE_FIELD" in *400*) KCAUSE=lostjump ;; *) KCAUSE=ours ;; esac
+  elif [ "${KENTER:-0}" -eq 0 ]; then KCAUSE=noenter
+  else
+    case "$PRE_FIELD" in
+      *400*) KCAUSE=lostjump ;;
+      "") if [ "${KDIGG:-0}" -gt 0 ]; then KCAUSE=dropped; else KCAUSE=notfocus; fi ;;
+      *) KCAUSE=ours ;;
+    esac
+  fi
+  # ATTEMPT TWO IS RECORDED, NOT SCORED. The "(Enter go)" label is a plain Text with no clickable modifier, so tapping it moves
+  # nothing (QA read the handler); the path a person on a phone actually takes is the IME's own Enter key, which reaches barKey as a
+  # synthesized event through ImeBridge.onEnter -> imeKey, with no dpad-key line. Recorded beside attempt one, never instead of it.
+  local AT2=unmeasured AT2_WHY="attempt one moved the caret, so there was nothing left to ask" AT2_X="" AT2_Y="" F2A="" F2B="" LN2="" P2=no IME2=""
+  if [ -z "$JUMPED" ]; then
+    ctrl 35; sleep 1
+    if probe goline2; then
+      type_text "400"; sleep 1
+      if probe preime; then
+        F2A=$(field_text preime); IME2=$(ime_shown)
+        if [ "$IME2" = true ]; then
+          AT2_X=$((2400*95/100)); AT2_Y=$((1080*94/100))   # the action key sits at the bottom-right of the soft keyboard
+          adb shell input tap "$AT2_X" "$AT2_Y" >/dev/null 2>&1
+          sleep 3
+          if probe postime; then
+            F2B=$(field_text postime); goto_prompt_present postime && P2=yes
+            LN2=$(sfield "$(status_fields "$(status_line postime)")" ln)
+            if [ "${F2B:-}" != "${F2A:-}" ]; then AT2_WHY="the tap typed into the field ('$F2A' -> '$F2B'), so it hit a key and not the action key"
+            elif [ "$P2" = no ] && [ "${LN2:-}" = 400 ]; then AT2=measured; AT2_WHY="the IME Enter closed the bar and moved the caret to Ln 400"
+            elif [ "$P2" = yes ]; then AT2_WHY="the prompt was still up after the tap, so the tap did not reach the action key"
+            else AT2_WHY="the prompt closed but the status line reads '$(status_line postime)' (Ln=${LN2:-none}), so the tap neither typed nor jumped cleanly"; fi
+          else AT2_WHY="no readable hierarchy after the tap: $PROBE_WHY"; fi
+        else AT2_WHY="the soft keyboard was not up (mInputShown=$IME2), so there was no IME action key to tap - no blind tap was sent into the document"; fi
+      else AT2_WHY="no readable hierarchy after typing the number again: $PROBE_WHY"; fi
+    else AT2_WHY="no readable hierarchy after Ctrl+G: $PROBE_WHY"; fi
+    key escape; sleep 1          # close the bar if it is still up, so the document stays where attempt one left the caret
+  fi
+  { printf 'goto_attempt2=%s\ngoto_attempt2_why=%s\ngoto_attempt2_tap=%s,%s\ngoto_attempt2_ime_shown=%s\ngoto_attempt2_field_before=%s\ngoto_attempt2_field_after=%s\ngoto_attempt2_prompt_after=%s\ngoto_attempt2_ln=%s\n' \
+      "$AT2" "$AT2_WHY" "$AT2_X" "$AT2_Y" "$IME2" "$F2A" "$F2B" "$P2" "${LN2:-}" >> "$OUT/paths.txt"; }
   # THE DUMP MUST CARRY A SURFACE. Run 49106352784's scrolled dump held neither a status line nor an editor node because it was taken
   # while the IME was closing and the editor was resizing, so the row read a screen that was mid-transition. Three attempts, a second
   # apart, each dump required to carry an editor node or a status line; on exhaustion the row says what every dump lacked and quotes
   # the logcat line that explains it.
   local ATT=0 SURF=no SURF_WHY=""
-  # WHICH OF QA'S THREE CASES THIS ATTEMPT IS, written whether or not the jump landed so a later row can read the keys too.
-  if [ "${KDIG:-0}" -eq 0 ]; then case "$PRE_FIELD" in *400*) KCAUSE=unlogged ;; *) KCAUSE=ours ;; esac
-  elif [ "${KENTER:-0}" -eq 0 ]; then KCAUSE=noenter
-  else case "$PRE_FIELD" in *400*) KCAUSE=lostjump ;; "") KCAUSE=dropped ;; *) KCAUSE=ours ;; esac; fi
   { printf 'goto_cause=%s\ngoto_cause_product=%s\n' "$KCAUSE" "$(goto_cause_product && echo yes || echo no)" >> "$OUT/paths.txt"; }
   if [ -n "$JUMPED" ]; then cp "$OUT/postenter-$JUMPED.xml" "$OUT/scrolled.xml" 2>/dev/null; SURF=yes; fi
   while [ "$SURF" != yes ] && [ "$ATT" -lt 3 ]; do
@@ -497,12 +535,12 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   if [ -n "$S1" ]; then
   # jumpToLine CLAMPS TO THE LAST LINE (MainActivity.kt:3027-3030), so a miss reads Ln 500 rather than "no change" - name that case.
   if [ "${LN:-}" = 500 ]; then
-    goto_stop "the status line reads Ln 500, the fixture's last line, so the go-to-line target was clamped"; return 1
+    goto_stop "the status line reads Ln 500 and the app's own draw reports ${LINE_COUNT:-an unread number of} lines in this document, so the target was clamped to the last line rather than lost"; return 1
   fi
   buffer_has scrolled "line 400 " || { goto_stop "the dump after go-to-line holds no editor text carrying 'line 400 ' and the status line reads '${S1:-no status line}' (Ln=${LN:-none}), so the far line was not drawn"; return 1; }
   [ "${LN:-}" = 400 ] || { goto_stop "the editor text holds line 400 but the status line reads '${S1:-no status line}', not Ln 400"; return 1; }
   tab_open scrolled "scroll-$TAG.txt" || { blocked scroll "the tab no longer names scroll-$TAG.txt after the jump (scrolled.xml)" fail; return 1; }
-  res BIG-SCROLL "${FEAT['BIG-SCROLL']}" 1 "paths.txt scrolled.xml (the editor holds 'line 400 ', the status line reads '$S1', and the tab names scroll-$TAG.txt)$(cont_note)$(id_note "$MKS" 'file.window')"
+  res BIG-SCROLL "${FEAT['BIG-SCROLL']}" 1 "paths.txt scrolled.xml (the editor holds 'line 400 ', the status line reads '$S1' in a document the app draws as ${LINE_COUNT:-?} lines, the goto field held '$PRE_FIELD', and the tab names scroll-$TAG.txt)$(cont_note)$(id_note "$MKS" 'file.window')"
   fi
   fi
   fi
