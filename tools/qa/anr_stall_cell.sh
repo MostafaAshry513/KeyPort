@@ -153,7 +153,26 @@ STOPF=$REPLAY.stop; rm -f "$STOPF"
 anr_stall_watch "$MARK" "$ANR_TRIGGER_FRAMES" "$REPLAY" "$ANR_WATCH_MAX_FIRES" 300 "$STOPF" &
 W=$!
 stdbuf -oL adb shell monkey -p $PKG -s $ANR_SEED -v --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 \
-  --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$REPLAY/monkey-stall.txt" 2>&1 || true
+  --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$REPLAY/monkey-stall.txt" 2>&1 &
+MK=$!
+# THE REPLAY HAS TO BE DRIVING THE OPEN DOCUMENT, AND THE CELL ASKS RATHER THAN ASSUMES. `monkey -p` sends a launch intent
+# first; MainActivity is launchMode=singleTask, which is why that launch should bring the open tab forward instead of
+# replacing it - but a cell that read a cold start and reported a stall would be measuring the wrong session and calling it
+# green, so the tab is confirmed from the screen a few seconds into the stream. The dump is itself a perturbation of those
+# seconds, and the evidence says so rather than leaving a reader to wonder what the dump did to the numbers.
+REPLAY_TAB=no; REPLAY_TAB_WHY=""; REPLAY_TAB_AT=0
+for i in 1 2 3; do
+  sleep 1
+  REPLAY_TAB_AT=$i
+  if dump_to replay-tab; then
+    if grep -qF "$FIX" "$OUT/replay-tab.xml"; then REPLAY_TAB=yes; REPLAY_TAB_WHY=""; break; fi
+    REPLAY_TAB_WHY="the dump taken ${i}s into the replay carries no node naming $FIX"
+  else
+    REPLAY_TAB_WHY="no readable hierarchy ${i}s into the replay: $(dump_reason)"
+  fi
+done
+say "replay tab check at ${REPLAY_TAB_AT}s: $REPLAY_TAB${REPLAY_TAB_WHY:+ ($REPLAY_TAB_WHY)}"
+wait "$MK" 2>/dev/null || true
 sleep 2
 : > "$STOPF"; wait "$W" 2>/dev/null || true
 eval "$(anr_stall_end "$REPLAY")"
@@ -169,6 +188,14 @@ else
 fi
 CELL_REP="$CELL_REP; the stream injected $CELL_INJ of $MONKEY_EVENTS events on seed ${ANR_SEED}; the framework's dispatch-timeout line $( [ -n "$CELL_FWLINE" ] && echo "appeared in the window: $CELL_FWLINE" || echo "did not appear in the replay window" )"
 say "replay: $CELL_REP"
+# A REPLAY THAT DID NOT RUN AGAINST THE OPEN DOCUMENT IS NOT THIS ROW'S READING. The stall numbers above were measured, but
+# in a session the cell did not mean to build, so they are reported as what they are - no reading of the trigger - rather
+# than as a quiet or a caught stall. This is the load rule one step further in: the cell has to establish its own
+# precondition, not just attempt it.
+if [ "$REPLAY_TAB" != yes ]; then
+  give_up "the replay did not run against the open document (${REPLAY_TAB_WHY:-no reason recorded}), so this leg measured a different session; the replay read: $CELL_REP"
+fi
+CELL_REP="$CELL_REP; the tab was confirmed from a dump taken ${REPLAY_TAB_AT}s into the stream, which perturbs those seconds"
 
 # ---- WHICH BUILD SHAPE CARRIES THE PER-KEY LOG, READ FROM THE CELL'S OWN STREAM ---------------------
 # A leg that finds no key lines has two possible causes and they must not print the same words: the app took no keys, or
