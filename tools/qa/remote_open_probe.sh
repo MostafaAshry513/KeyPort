@@ -63,6 +63,9 @@ caption_audit() {
   return 0
 }
 caption_selftest
+# THE SET A CELL MAY STAND ON. Without this the probe kept the old token rule, and run 49109478633's REMOTE-LIST redded on the remote
+# path its own evidence names - the fact the row reports, not an output this run failed to write.
+ROW_OUTPUTS="results.md paths.txt stop.txt keyport_ssh.xml remote-pal.xml remote-pal-typed.xml remote-open.xml"
 STAGE=0
 PROBE_WHY=""
 probe() { local name=$1 i=0
@@ -236,13 +239,28 @@ PYK
 
   # ---- REMOTE-LIST: does the app's own remote quick open see the seeded file? ----------------------------
   STAGE=1
-  probe editor-ready 2>/dev/null || true
+  # THE TERMINAL OWNS THE KEYBOARD, AND Alt+P IS AN EDITOR CHORD. Run 49109478633 sent Alt+P while the terminal had focus: the screen
+  # stayed the terminal, the filename was typed into the shell, and the row would have passed on the echo of its own keystrokes. The
+  # app's own way out is Ctrl+P, which the terminal's key handler turns into a focus move to the editor (MainActivity.kt:4521).
+  ctrl 44; sleep 2
+  probe editor-focus || { prow REMOTE-LIST 0 "no readable hierarchy after Ctrl+P left the terminal: $PROBE_WHY"; STAGE=2; prow REMOTE-OPEN 0 "not run: the editor never took focus"; return 1; }
   alt 44; sleep 3                                          # Alt+P: Remote: Quick Open File (PalMode.RFILES)
   probe remote-pal || { prow REMOTE-LIST 0 "no readable hierarchy after Alt+P: $PROBE_WHY"; STAGE=2; prow REMOTE-OPEN 0 "not run: the remote palette did not come up"; return 1; }
   frame remote-pal
+  # THE PALETTE MUST BE UP, AND THE TERMINAL MUST BE GONE: a dump that still carries the terminal pane's header is a dump where the
+  # chord never left the terminal, whatever text it holds.
+  if buffer_has remote-pal "Terminal 1/1"; then
+    prow REMOTE-LIST 0 "Alt+P did not open the remote palette: the dump still carries the terminal pane header 'Terminal 1/1', so the chord went to the terminal (remote-pal.xml)"
+    STAGE=2; prow REMOTE-OPEN 0 "not run: the remote palette never came up"
+    return 1
+  fi
   type_text "crlf-$TAG.txt"; sleep 2
   probe remote-pal-typed || { prow REMOTE-LIST 0 "no readable hierarchy after typing the remote name: $PROBE_WHY"; STAGE=2; prow REMOTE-OPEN 0 "not run: the remote palette could not be read after the name"; return 1; }
-  if buffer_has remote-pal-typed "crlf-$TAG.txt"; then
+  if buffer_has remote-pal-typed "Terminal 1/1"; then
+    prow REMOTE-LIST 0 "the dump after typing the name is the terminal again ('Terminal 1/1'), so the palette closed and the name went into the shell (remote-pal-typed.xml)"
+    STAGE=2; prow REMOTE-OPEN 0 "not run: the name was typed into the terminal, not a palette"
+    return 1
+  elif buffer_has remote-pal-typed "crlf-$TAG.txt"; then
     prow REMOTE-LIST 1 "remote-pal-typed.xml (the remote quick open lists crlf-$TAG.txt, the file seeded at $RF)"
   else
     prow REMOTE-LIST 0 "the remote quick open does not list crlf-$TAG.txt after the name was typed (remote-pal-typed.xml) - either the palette is not listing the runner's /home/qa or the connection is not the one the shell opened"

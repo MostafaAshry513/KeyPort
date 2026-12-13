@@ -111,10 +111,9 @@ blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
   # last one - which loses the first cause, usually the one that matters.
   printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee -a "$OUT/stop.txt"
   if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why"; fi
-  mark_written "${ROWS[$STAGE]}"
   for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do
     written "${ROWS[$i]}" && continue
-    resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: the session stopped at $1"; mark_written "${ROWS[$i]}"
+    resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: the session stopped at $1"
   done
   return 1; }
 # A ROW THAT CANNOT MEASURE BECAUSE THE PRODUCT HAS NOT SPOKEN YET IS NOT A SESSION THAT ENDED. blocked() still ends the session:
@@ -128,7 +127,6 @@ waiting() { frame "waiting-${1}"; local why="$2"
   # A ROW THAT WAITS AFTER AN EARLIER WAIT SAYS SO TOO: only the res emitters appended the note, so in run 49102343422 every row
   # in both ledgers waited and no cell could carry it. CONTINUED_FROM still holds the earlier stage here - it is replaced below.
   resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why$(cont_note)"
-  mark_written "${ROWS[$STAGE]}"
   CONTINUED_FROM="$1"
   return 0; }
 # A ROW THAT RUNS AFTER A WAITED ONE SAYS SO: without the note a later PASS reads as if the session ran straight through.
@@ -140,7 +138,7 @@ blocked_all() { local why=$1 i
 resn() { local r=MANUAL
   if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed && r=FAIL; fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
-  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; mark_written "$1"; row_window_close; }
 
 PROBE_WHY=""
 probe() { local name=$1 i=0
@@ -405,6 +403,9 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   local S1 F1 LN
   S1=$(status_line scrolled); F1=$(status_fields "$S1"); LN=$(sfield "$F1" ln)
   { printf 'scroll_status_line_after=%s\nscroll_ln=%s\n' "$S1" "${LN:-}" >> "$OUT/paths.txt"; }
+  # A SURFACE IS NOT ALWAYS BOTH SURFACES: run 49109478633's first attempt carried an editor node and no status line, and the row then
+  # fell through its own if and wrote nothing at all. An absent status line here is NO-SIGNAL with that reason, never silence.
+  [ -n "$S1" ] || { waiting scroll "the dump after the jump carries an editor node but no status line, so this row cannot read the caret's line (scrolled.xml)"; }
   if [ -n "$S1" ]; then
   # jumpToLine CLAMPS TO THE LAST LINE (MainActivity.kt:3027-3030), so a miss reads Ln 500 rather than "no change" - name that case.
   if [ "${LN:-}" = 500 ]; then
@@ -561,6 +562,16 @@ PYB
   fi
   fi
   fi
+  # A LEDGER THAT IS SHORTER THAN ITS ROWS IS A SILENT LOSS. Every branch above either writes its row or waits; if one falls through -
+  # as BIG-SCROLL's did in run 49109478633, where an empty status line left nothing in the else - the row is written here as a FAIL
+  # saying so, so the merge's no-FAIL check sees it and the population is never quietly short.
+  local WRITTEN_N=0 r
+  for r in "${ROWS[@]}"; do written "$r" && WRITTEN_N=$((WRITTEN_N+1)); done
+  for r in "${ROWS[@]}"; do
+    written "$r" && continue
+    res "$r" "${FEAT[$r]}" 0 "this row was never written: its code path fell through before any verdict, so nothing here was measured"
+  done
+  { printf 'rows_declared=%s\nrows_written=%s\n' "${#ROWS[@]}" "$WRITTEN_N"; } >> "$OUT/paths.txt"
   return 0
 }
 run_flow

@@ -55,6 +55,11 @@ row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma 
 
 row_flatten() { ROWCELL=${1//|//}; ROWCELL=${ROWCELL//$'\n'/ }; }
 
+# EVERY EMITTER MARKS ITS OWN ROW. A script that wants the written-ids set defines mark_written after sourcing this file; one that
+# does not gets this no-op. The writers call it themselves so the guarantee stops depending on each call site remembering to, which is
+# how run 49109478633 lost a row: a branch fell through and nothing noticed.
+mark_written() { :; }
+
 res() { # id feature ok evidence
   # A ROW AFTER A COLD START THAT NEVER ARRIVED HAS NO READING. fresh() sets FRESH_FAILED when it gives up, and this turns
   # it into NO-SIGNAL rather than a verdict about a screen that was never ready - the caller does not have to remember to
@@ -63,7 +68,7 @@ res() { # id feature ok evidence
     row_flatten "$1"; local i0=$ROWCELL
     row_flatten "$2"; local f0=$ROWCELL
     row_flatten "$FRESH_FAILED"; local e0=$ROWCELL
-    echo "| $i0 | $f0 | NO-SIGNAL | $e0 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL"; row_window_close; return
+    echo "| $i0 | $f0 | NO-SIGNAL | $e0 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL"; mark_written "$1"; row_window_close; return
   fi
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   # THE EVIDENCE IS CHECKED BEFORE THE VERDICT IS WRITTEN. A row cannot stand on a file that does not exist, whatever its measurement
@@ -83,14 +88,14 @@ res() { # id feature ok evidence
     crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
-  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; mark_written "$1"; row_window_close; }
 
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death.
   if [ -n "${FRESH_FAILED:-}" ]; then
     row_flatten "$1"; local i0=$ROWCELL
     row_flatten "$2"; local f0=$ROWCELL
     row_flatten "$FRESH_FAILED"; local e0=$ROWCELL
-    echo "| $i0 | $f0 | NO-SIGNAL | $e0 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL"; row_window_close; return
+    echo "| $i0 | $f0 | NO-SIGNAL | $e0 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL"; mark_written "$1"; row_window_close; return
   fi
   local r=MANUAL
   # ROW_EXPECT_DEAD=1 for a recording row written while the app is meant to be dead (see the note in res above).
@@ -99,7 +104,7 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
     set -- "$1" "$2" "$3" "$4 [evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty]"
   fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
-  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; mark_written "$1"; row_window_close; }
 
 # THE WINDOW IS CLOSED BY THE EMITTER. See lib/row_window.inc.sh: ROWLOG is where crashed() starts reading, and a row that
 # writes without closing it hands the next row the whole log, which is run 48225957126.
