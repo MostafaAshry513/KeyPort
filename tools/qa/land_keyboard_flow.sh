@@ -168,7 +168,10 @@ probe_dump() { # $1 = dump name : 0 with a certified dump, 1 with PROBE_WHY sayi
   printf 'attempts 1..%d failed: %s\n' "$PROBE_ATTEMPTS" "$PROBE_WHY" > "$OUT/$name.attempts.txt"
   return 1
 }
-probe() { probe_dump "$1" || return 2; focus_nodes "$1"; targets_nodes "$1"; }
+probe() { probe_dump "$1" || return 2; focus_nodes "$1"; targets_nodes "$1"; focus_window "$1"; }
+focus_window() { # which window has INPUT focus - the picker's own dump does not say, and a key that never reaches it is not a key that was refused
+  adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | tr -d '\r' > "$OUT/$1.window.txt" 2>/dev/null
+}
 shot_hash() { adb exec-out screencap -p 2>/dev/null | md5sum | cut -c1-12; }
 
 # ONE PASS IS ONE KIND OF KEY, FROM ONE STARTING STATE. Run 49062567949 pressed TAB twenty-four times and focus never left
@@ -222,6 +225,20 @@ enter_default() { # a dialog with a default button: Enter, then say whether the 
   key $ENTER; sleep 2
   probe "$stage-post" || return 2
   xml "$stage-post" present "$label" && return 1 || return 0
+}
+picker_keys_control() { # CONTROL: Enter on whatever the picker reports as focused, then look for the dialog that button opens
+  probe pk-keys-pre || return 2
+  local before after
+  before=$(grep -c 'New folder' "$OUT/pk-keys-pre.targets.txt" 2>/dev/null)
+  key $ENTER; sleep 2
+  probe pk-keys-post || return 2
+  after=$(grep -c 'New folder' "$OUT/pk-keys-post.targets.txt" 2>/dev/null)
+  PK_KEYS_WHY="before: $(head -2 "$OUT/pk-keys-pre.focus.txt" | tr '\n' ';'); after Enter: $(head -3 "$OUT/pk-keys-post.focus.txt" | tr '\n' ';'); 'New folder' rows $before -> $after; window: $(tr '\n' ' ' < "$OUT/pk-keys-pre.window.txt" 2>/dev/null | cut -c1-160)"
+  if [ "${after:-0}" -gt "${before:-0}" ]; then
+    PK_KEYS_OK=1; key $BACK; sleep 1.5; return 0
+  fi
+  PK_KEYS_OK=0
+  return 1
 }
 control_tap() { # a CONTROL, not the workflow: tap the labelled node. Only the picker control uses this.
   local name=$1 label=$2 xy
@@ -284,13 +301,26 @@ run_flow() {
   if xml picker-open present "$project"; then
     resn KFLOW-PICKER-CONTROL "control (one tap, not the workflow): does the picker reach its folder rows by keys once it is in list view" \
       "not run: the picker already showed $project when it opened, so no folder move was needed"
+    resn KFLOW-PICKER-KEYS "control (not the workflow): does the picker react to an injected key at all" \
+      "not run: the picker already showed $project when it opened, so no key pass had to be judged"
   else
     choose picker-documents Documents down tab right; prc=$?
     if [ "$prc" = 0 ]; then
       resn KFLOW-PICKER-CONTROL "control (one tap, not the workflow): does the picker reach its folder rows by keys once it is in list view" \
         "not run: the keyboard passes reached Documents on the untouched picker, so there was nothing for the control to separate"
+      resn KFLOW-PICKER-KEYS "control (not the workflow): does the picker react to an injected key at all" \
+        "not run: the keyboard passes reached Documents on the untouched picker, so there was no failed pass for the control to explain"
     else
       cwhy="the keyboard passes did not reach Documents: $CHOOSE_WHY"
+      PK_KEYS_OK=""; PK_KEYS_WHY=""
+      if picker_keys_control; then
+        res KFLOW-PICKER-KEYS "control (not the workflow): the picker does react to an injected key - Enter on its focused button opens that button's own dialog, so the keys reach the window and the passes above failed to move focus, not to arrive" 1 \
+          "pk-keys-pre.xml pk-keys-post.xml pk-keys-pre.focus.txt pk-keys-post.focus.txt pk-keys-pre.window.txt ($(printf '%s' "$PK_KEYS_WHY" | cut -c1-200))"
+      else
+        resn KFLOW-PICKER-KEYS "control (not the workflow): does the picker react to an injected key at all" \
+          "Enter on the button the picker itself reports as focused produced no dialog, so this run cannot say the passes measured the picker's own key handling: $PK_KEYS_WHY"
+        cwhy="$cwhy; the Enter control did not show the picker reacting to a key either ($PK_KEYS_WHY)"
+      fi
       if control_tap picker-control-list 'List view' && try_pass $TAB tab Documents picker-control-tab; then
         res KFLOW-PICKER-CONTROL "control (one tap, not the workflow): with the picker in list view the same tab pass reaches the folder rows" 1 \
           "picker-control-list.xml picker-control-tab-*.xml picker-control-tab-*.focus.txt picker-control-tab-*.targets.txt (the tap is the control's setup, not the workflow's open)"
