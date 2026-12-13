@@ -18,7 +18,10 @@ on:
         description: "Named script group (see the prep step) or none to use the scripts input"
         default: 'none'
         type: choice
-        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret']
+        # EVERY GROUP IN THE PREP TABLE IS LISTED HERE. A choice input rejects a value it does not list, so a group the
+        # table knows and this list does not is a group no dispatch can name - the same unreachable-script shape wf_lint
+        # exists to catch, one layer out. The two lists are one edit.
+        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'cert', 'term', 'termb', 'probe', 'persist', 'bigfile']
       scripts:
         description: Space-separated QA scripts under tools/qa, each runs in its own parallel job (max 4); ignored when group is not none
         required: true
@@ -97,6 +100,22 @@ jobs:
               # go red - cost a full run each time. The split fixture travels with them because R06-UNDO reads the
               # very buffers the caret row derives its expected columns from.
               'caret': ['caret_rows.sh'],
+              # THE MILESTONE'S OWN NINE ROWS, in one dispatch: SUB-OPEN and SUB-SWITCH from subfolder_switch.sh,
+              # SUB-BACK from subfolder_back_to_root.sh, RD-SWITCH/RD-RESTART/RD-DIRTY from subfolder_restart_dirty.sh,
+              # TERM-EXPLICIT/TERM-CONTINUES/TERM-NEWROOT from term_newroot_explicit.sh. They were dispatched by name
+              # through the free-form scripts input, which nothing in the tree records, so the population a certificate
+              # covers could not be reproduced from the repository and wf_lint counted all four scripts unreachable.
+              'cert': ['subfolder_switch.sh', 'subfolder_back_to_root.sh', 'subfolder_restart_dirty.sh',
+                       'term_newroot_explicit.sh'],
+              # The rest of the terminal family, split to the four-script limit: reachable by dispatch only otherwise.
+              'term': ['term_cwd_identity.sh', 'term_pane_facts.sh', 'terminal_exec_probe.sh'],
+              'termb': ['term_notice_ungranted.sh', 'terminal_switch_control.sh', 'land_keyboard_flow.sh'],
+              # A probe with no rows of its own: named so a dispatch can run it and so wf_lint can see it is reachable.
+              'probe': ['picker_initial_uri_probe.sh'],
+              # The persistence and large-file arms, each its own group so a solo pass can run one at a time - which is
+              # how they are dispatched today, by name through the scripts input that nothing records.
+              'persist': ['persist_rows.sh'],
+              'bigfile': ['bigfile_rows.sh'],
           }
           g=os.environ.get('GROUP','none')
           if g != 'none':
