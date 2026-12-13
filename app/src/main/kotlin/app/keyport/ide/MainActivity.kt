@@ -1422,6 +1422,20 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                                     .onGloballyPositioned { statusTop = it.positionInRoot().y.toInt() },
                                 maxLines = 1,
                             )
+                            // THE THIRD RENDERER, FOR THE STATE THE OTHER TWO BOTH SKIP. The status line draws only if
+                            // (!showTerm && !squeezed) and the terminal pane only if (showTerm), so a message set while the
+                            // window is squeezed has no renderer at all - and that is not hypothetical: run 49142011471
+                            // switched the root with the pane hidden and the window squeezed (layout ... squeeze=1 term=0),
+                            // and its dump carried no status-line node at all, so the notice the app had just spoken was
+                            // invisible. TERM-EXPLICIT is that notice. This strip draws whenever a message is set and
+                            // neither renderer above is up, so the squeezed state cannot swallow it; it appears only when
+                            // statusMsg is non-empty, which is why every row that dumps with no message is unaffected.
+                            if (squeezed && statusMsg.isNotEmpty()) Text(
+                                text = statusMsg,
+                                color = Pal.text2, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
+                                modifier = Modifier.fillMaxWidth().background(Pal.panel)
+                                    .padding(horizontal = 8.dp, vertical = 1.dp),
+                            )
                         }
                         // The status bar is not composed while the terminal fills the column, so the floating
                         // panel must not pad for the position it had before.
