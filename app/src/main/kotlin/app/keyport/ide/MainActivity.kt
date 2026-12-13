@@ -345,6 +345,13 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Cmd("File: Save As", "Ctrl+Shift+S") { save(true) },
         Cmd("File: Open File", "Ctrl+O") { openLauncher.launch(arrayOf("*/*")) },
         Cmd("File: Open Folder", "Ctrl+Shift+O") { folderLauncher.launch(null) },
+        // THE SYSTEM PICKER'S FOLDER LIST CANNOT BE ENTERED BY KEYS. Measured on the emulator at 2400x1080/density 420:
+        // TAB, DPAD_DOWN and DPAD_RIGHT, 24 presses each from three freshly opened pickers, never put focus on a folder
+        // tile, while a control proved the keys do reach that window (Enter on the button the picker itself reported as
+        // focused opened its New folder dialog). Opening the picker AT the folder leaves only its own USE THIS FOLDER
+        // button to reach, which is the kind of control the keys did reach - so a path typed here gives a keyboard-only
+        // open without changing the SAF grant the project already uses.
+        Cmd("File: Open Folder at Path", "") { openFolderAtPathPrompt() },
         Cmd("File: New File", "Ctrl+N") { newDoc() },
         Cmd("File: Close File", "Ctrl+W") { closeActive() },
         Cmd("View: Toggle Sidebar", "Ctrl+B") { toggleSidebar() },
@@ -2688,6 +2695,45 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private fun focusTree() {
         sidebar = true; sidePanel = SidePanel.EXPLORER   // the tree lives in the Explorer panel: another open panel would hide it while keys still reach it
         if (workspace == null && !(showRemoteTree && remoteTree != null)) folderLauncher.launch(null) else goFocus(Focus.TREE)
+    }
+
+    /** Ask for a folder path and open the picker inside it, so the only control left to reach is USE THIS FOLDER. */
+    private fun openFolderAtPathPrompt() {
+        val preset = projectFsPath() ?: prefs.getString("folder_path", null) ?: "/storage/emulated/0/Documents"
+        promptInput("Folder path", preset) { p -> openFolderAtPath(p) }
+    }
+
+    /**
+     * The tree URI for a path on the shared volume, or null when the path is not on it. The external storage provider
+     * names that volume "primary", so /storage/emulated/0/Documents/KpFlow is primary:Documents/KpFlow.
+     */
+    private fun treeUriForPath(path: String): Uri? {
+        val p = path.trim().trimEnd('/')
+        val rel = when {
+            p == "/storage/emulated/0" || p == "/sdcard" -> ""
+            p.startsWith("/storage/emulated/0/") -> p.removePrefix("/storage/emulated/0/")
+            p.startsWith("/sdcard/") -> p.removePrefix("/sdcard/")
+            else -> return null
+        }
+        if (rel.isNotEmpty() && rel.split('/').any { it == ".." || it.isEmpty() }) return null
+        val docId = if (rel.isEmpty()) "primary:" else "primary:$rel"
+        return runCatching {
+            android.provider.DocumentsContract.buildTreeDocumentUri("com.android.externalstorage.documents", docId)
+        }.getOrNull()
+    }
+
+    private fun openFolderAtPath(path: String) {
+        val p = path.trim()
+        if (p.isEmpty()) { say("folder.nopath", "No path given"); return }
+        val uri = treeUriForPath(p)
+        if (uri == null) {
+            say("folder.notshared", "Only shared storage is opened here (/storage/emulated/0 or /sdcard): $p")
+            return
+        }
+        prefs.edit().putString("folder_path", p).apply()
+        // The picker opens inside the folder; the project still comes back through the SAF callback, so the grant is the
+        // same persistable permission every other open takes and nothing about the workspace changes.
+        runCatching { folderLauncher.launch(uri) }.onFailure { say("folder.nopicker", "The folder picker could not open at $p") }
     }
 
     private fun openFolder(uri: Uri, remember: Boolean) {
