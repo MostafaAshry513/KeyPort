@@ -67,7 +67,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 | F20 hot exit, restore, rotate | kill and restore, background, rotate | y | y | - | F20-SETTINGS-RESTORE, F20-ROTATE-RESUME, F20-ROTATE-RESUME-TAB, F20-ROTATE-RESUME-TAB-CTL, F20-HOTEXIT, F20-HOTEXIT-TAB, F20-HOTEXIT-TAB-CTL, EF24, EF24-pre, EF24-CTL, EF24-hot, HF2, HF3, MA09, PERSIST-REOPEN, PERSIST-UNSAVED, PERSIST-KILL-KIND |
 | F21 emulator build, logcat | install, KeyPort tag lines | y | - | - | F21-LOGTAG, F21-ABI |
 | F22 CI and release | every push builds, gate runs | - | - | - | build.yml, qa-gate.yml |
-| R01a large file policy | 2 MB light mode, 12 MB read-only; the viewer's drawn first lines are a MANUAL row over the screenshot, because a 1 MB text node is not in the dump | y | - | - | R01-SAF-2MB, R01-SAF-12MB, R01-SAF-12MB-TEXT, R01-SAF-OPEN, BIG-CAP, BIG-SCROLL, BIG-NO-EDIT |
+| R01a large file policy | 2 MB light mode, 12 MB read-only; the viewer's drawn first lines are a MANUAL row over the screenshot, because a 1 MB text node is not in the dump | y | - | - | R01-SAF-2MB, R01-SAF-12MB, R01-SAF-12MB-TEXT, R01-SAF-OPEN, BIG-CAP, BIG-SCROLL, BIG-NO-EDIT, EXTERNAL-CHANGE |
 | R01b windowed viewer | Ctrl+G in a 12 MB file | y | - | - | R01B-GOTO, R01B-MODE, R01B-TRUNC, R01B-SCROLL, R01B-FIND, R01B-TAIL, R01B-REFUSED |
 | R02 completion popup, signature | signature bar for len( | y | - | - | F16 (signature row) |
 | R03 tree file operations | n / Shift+N / F2 / Delete / c / r, recents | y | - | y | TREE (tap); T03-COLLIDE, T03-COPY, T03-DEL, T03-DELCANCEL, T03-DELDIR, T03-NEW, T03-NEWFOLDER, T03-OPEN, T03-RECENT, T03-REFRESH, T03-RENAME, T03-VISUAL (kbd ops asserted on disk + dump; toasts judged in frames) |
@@ -150,7 +150,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F20 hot exit, restore, rotate: 17 ids, 22 emissions
 - F21 emulator build, logcat: 2 ids, 2 emissions
 - F22 CI and release: 0 ids, 0 emissions
-- R01a large file policy: 7 ids, 12 emissions
+- R01a large file policy: 8 ids, 13 emissions
 - R01b windowed viewer: 7 ids, 14 emissions
 - R02 completion popup, signature: 1 id, 1 emission
 - R03 tree file operations: 13 ids, 15 emissions
@@ -174,7 +174,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - UX2 bars and menu bar: 16 ids, 21 emissions
 - GAP scroll behaviour (`gap_rows.sh`): 4 ids, 12 emissions
 
-- bigfile_rows.sh: 4 of 4 ids named
+- bigfile_rows.sh: 5 of 5 ids named
 - bracket_rows.sh: 5 of 14 ids named; unlisted: BRACKET-AUTOCLOSE, BRACKET-ENCLOSE, BRACKET-ENTER, BRACKET-FIXTURE, BRACKET-NOSTRING, BRACKET-ONECHAR, BRACKET-PLAINCLOSE, BRACKET-SOFTKEY-HAND, BRACKET-SURROUND
 - caret_rows.sh: 31 of 31 ids named
 - f13_grammar_rows.sh: 2 of 4 ids named; unlisted: F13BROKEN, F13CTL
@@ -215,5 +215,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 31 scripts emit ids no feature row touches at all (249 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, debug_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, picker_initial_uri_probe.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 46 feature rows naming 368 ids in 694 emissions; the scripts emit 790 ids in 1231 emissions, so 422 ids are named by no feature row and are listed by script above.
+Counted at this tree: 46 feature rows naming 369 ids in 695 emissions; the scripts emit 791 ids in 1232 emissions, so 422 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->

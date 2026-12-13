@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 430 carry a guard, 224 derived, 206 proximity (48%), and 0 of the proximity rows name the default the row does read. Of the derived rows, 67 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1231 rows below, 431 name a step, 28 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 772 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1232 rows below, 432 name a step, 28 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 772 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -137,11 +137,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BC4 | breadcrumb_rows.sh | 139 | asserting | - | - | - |
 | BC5 | breadcrumb_rows.sh | 154 | asserting | - | - | - |
 | BCPRE | breadcrumb_rows.sh | 119 | asserting | - | - | - |
-| BIG-CAP | bigfile_rows.sh | 495 | asserting | - | BIG_SIZE | R01a |
-| BIG-NO-EDIT | bigfile_rows.sh | 747 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 654 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 671 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 676 | asserting | - | - | R01a |
+| BIG-CAP | bigfile_rows.sh | 563 | asserting | - | BIG_SIZE | R01a |
+| BIG-NO-EDIT | bigfile_rows.sh | 815 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 722 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 739 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 744 | asserting | - | - | R01a |
 | BOOT | r12_rows.sh | 110 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 138 | asserting | - | BOOT_ROWS (proximity) | - |
 | BRACKET-AUTOCLOSE | bracket_rows.sh | 249 | asserting | - | - | - |
@@ -256,12 +256,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | EF24-pre | qa_features.sh | 113 | asserting | - | - | - |
 | EF25 | qa_features.sh | 125 | asserting | - | - | - |
 | EF26 | qa_features.sh | 127 | asserting | - | - | - |
-| ENC-ROUNDTRIP | bigfile_rows.sh | 828 | asserting | - | - | F19 |
+| ENC-ROUNDTRIP | bigfile_rows.sh | 896 | asserting | - | - | F19 |
 | ENV-ADB | lib/env_precondition.inc.sh | 65 | asserting | - | - | - |
 | ENV-APP | lib/env_precondition.inc.sh | 83 | asserting | - | - | - |
 | ENV-KVM | lib/env_precondition.inc.sh | 49 | asserting | - | - | - |
 | ENV-SSHD | lib/env_precondition.inc.sh | 96 | asserting | - | - | - |
 | ERR-SHOWN | term_pane_facts.sh | 246 | asserting | - | - | F06 |
+| EXTERNAL-CHANGE | bigfile_rows.sh | 503 | asserting | - | - | R01a |
 | F01-CLEAN-START | run_f01_f22.sh | 804 | manual | - | FRESH_RC | F01 |
 | F01-CLEAN-START | run_f01_f22.sh | 806 | asserting | - | FRESH_RC (proximity) | F01 |
 | F01-CLOSETAB | run_f01_f22.sh | 841 | asserting | - | - | F01 |
