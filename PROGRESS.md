@@ -2,20 +2,24 @@
 
 Updated: 2026-12-13
 
-**This file is not the bar.** No percentage is printed, because none can be computed yet: the bar is per
-criterion, and the reader that joins a row's declared criteria to a certifying run's ledger is not wired.
-Until it is, this file names what is true and lists what is claimed.
+**The bar, computed from declared criteria and a certifying run's own ledger.**
 
-The denominator: 42 steps in `ROADMAP.md`'s table, summing to 100.0.
+- denominator: 42 steps in ROADMAP.md, weights summing to 100.0 (tools/weights.py's own numbers)
+- R18 (1.0 of 100.0): 8 declared clause(s), ledger run 49155431960
+    [x] SUB-OPEN -> PASS
+    [x] SUB-SWITCH -> PASS
+    [x] SUB-BACK -> PASS
+    [x] RD-SWITCH, RD-RESTART -> PASS
+    [x] RD-DIRTY -> PASS
+    [x] TERM-EXPLICIT -> PASS
+    [x] TERM-CONTINUES -> PASS
+    [x] TERM-NEWROOT -> PASS
+    R18: 8 of 8 clauses covered -> 1.0 of 100.0
+- instrument: 1.0 of 100.0 - the weight of steps whose every declared clause has a passing asserting row
+- attested: 0.0 - steps whose clauses are manual-only by their own declaration (none on this tree)
+- claimed and not re-earned: 20 steps, 54.5 points: F01, F03, F04, F05, F09, F10, F11, F15, F16, F18, F19, F21, R01b, R02, R05, R06, R07, R08, R09, R12
 
-- Certified by a certifying run: **R18**, weight 1.0 of 100.0 (1.0% of the bar). **R18 is Verified by this run.**
-
-Claimed and not re-earned (20 steps, 54.5 points): F01, F03, F04, F05, F09, F10, F11, F15, F16, F18, F19, F21, R01b, R02, R05, R06, R07, R08, R09, R12
-
-Those marks cite runs from 2026-11-29 and 2026-12-04 on a tree that no longer exists. They are listed so a
-reader sees them and counted nowhere: re-earning one means a certifying run on the current build whose rows
-assert every criterion the step declares.
-
+Notes below the generated block are hand-written and kept by this script:
 
 kp-rtl (R15 part 1): RtlScreenshotTest renders Arabic and mixed Arabic/Latin lines and checks edit commands and caret offsets on them; build.yml keeps the unit-test screenshots as an artifact (unit-screenshots). Build run 46757980671 green. Screenshot reviewed: Arabic letters join and shape correctly, mixed lines keep Latin runs left-to-right and Arabic runs right-to-left, numerals and quotes sit in the right place. Not yet checked on a device: caret movement and selection across direction changes with the arrow keys, and Arabic through the soft keyboard in the palette and find bars.
 

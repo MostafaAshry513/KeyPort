@@ -1,0 +1,25 @@
+# Row verdicts for run 49155431960, extracted from that run's own artifacts.
+# build: product 4879dcb48dd643851e6eeb28cc0015c757486bb0, build run 49145691289, harness 137361490ce4593f6523657a91890da2f42e8416, run 49155431960
+# sources: results.md (job artifact x16694215643), multi-results.md (job artifact x16693857611)
+# id	verdict	source
+SUB-OPEN	PASS	results.md
+SUB-SWITCH	PASS	results.md
+SUB-BACK	PASS	multi-results.md
+RD-SWITCH	PASS	multi-results.md
+RD-RESTART	PASS	multi-results.md
+RD-DIRTY	PASS	multi-results.md
+TERM-EXPLICIT	PASS	multi-results.md
+TERM-CONTINUES	PASS	multi-results.md
+TERM-NEWROOT	PASS	multi-results.md
+PERSIST-KILL-KIND	MANUAL	multi-results.md
+PERSIST-REOPEN	PASS	multi-results.md
+PERSIST-UNSAVED	PASS	multi-results.md
+BIG-CAP	PASS	multi-results.md
+BIG-SCROLL	PASS	multi-results.md
+BIG-NO-EDIT	PASS	multi-results.md
+ENC-ROUNDTRIP	PASS	multi-results.md
+ENV-KVM	PASS	multi-results.md
+ENV-ADB	PASS	multi-results.md
+F20-ROTATE-RESUME	PASS	multi-results.md
+F20-ROTATE-RESUME-TAB	PASS	multi-results.md
+F20-ROTATE-RESUME-TAB-CTL	PASS	multi-results.md
