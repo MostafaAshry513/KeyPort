@@ -51,47 +51,47 @@ For each step three things are estimated (full table in `tools/effort.csv`, the 
 
 Effort = days x (1 + 0.2 x (risk - 1)) x (1 + 0.1 x (test - 1)). Weight = effort / total effort x 100, one decimal, summing to 100.
 Estimates are judgment, not measurements. If a step turns out harder or easier, edit `tools/effort.csv`, run `python3 tools/weights.py` and the table is rewritten.
-Total weighted effort: 281.2 units.
+Total weighted effort: 289.9 units.
 
 | ID | Days | Risk | Test | Effort | Weight | Why |
 |---|---|---|---|---|---|---|
 | F01 | 6 | 3 | 3 | 10.1 | 3.5 | Editor widget integration, SAF persistence, tab lifecycle, undo stacks; everything depends on it |
-| F02 | 4 | 2 | 2 | 5.3 | 1.9 | TextMate grammars + theme mapping; visual checking per language |
-| F03 | 4 | 2 | 2 | 5.3 | 1.9 | Tree UI, keyboard nav, fuzzy ranker, large folders |
+| F02 | 4 | 2 | 2 | 5.3 | 1.8 | TextMate grammars + theme mapping; visual checking per language |
+| F03 | 4 | 2 | 2 | 5.3 | 1.8 | Tree UI, keyboard nav, fuzzy ranker, large folders |
 | F04 | 3 | 2 | 2 | 4.0 | 1.4 | Search UI over Sora searcher; regex and undo semantics |
 | F05 | 6 | 3 | 3 | 10.1 | 3.5 | Embedded Python runtime (Chaquopy) packaging, jedi, threading, startup cost |
-| F06 | 10 | 3 | 3 | 16.8 | 5.9 | Terminal emulator + SSH channel + Keystore key vault + host pinning + IME/key mapping; security-sensitive |
+| F06 | 10 | 3 | 3 | 16.8 | 5.8 | Terminal emulator + SSH channel + Keystore key vault + host pinning + IME/key mapping; security-sensitive |
 | F07 | 5 | 2 | 2 | 6.6 | 2.3 | SFTP browse/edit/save, conflict detection, error paths |
 | F08 | 2 | 1 | 1 | 2.0 | 0.7 | Palette list over existing commands |
 | F09 | 3 | 2 | 2 | 4.0 | 1.4 | Folder walk + remote grep, result navigation |
 | F10 | 3 | 2 | 2 | 4.0 | 1.4 | Many small edit commands; each must be one undo step |
 | F11 | 3 | 2 | 2 | 4.0 | 1.4 | Background linting, squiggles, problem list |
-| F12 | 3 | 1 | 2 | 3.3 | 1.2 | Wraps git over exec; output display only |
+| F12 | 3 | 1 | 2 | 3.3 | 1.1 | Wraps git over exec; output display only |
 | F13 | 2 | 1 | 1 | 2.0 | 0.7 | Add grammar files + registration |
-| F14 | 10 | 3 | 3 | 16.8 | 5.9 | LSP client over stdio in embedded Python: init, sync, hover, rename, refs, restart |
+| F14 | 10 | 3 | 3 | 16.8 | 5.8 | LSP client over stdio in embedded Python: init, sync, hover, rename, refs, restart |
 | F15 | 3 | 2 | 2 | 4.0 | 1.4 | Tab-stop session state machine bound to editor |
-| F16 | 3 | 1 | 1 | 3.0 | 1.1 | Markdown renderer view |
+| F16 | 3 | 1 | 1 | 3.0 | 1.0 | Markdown renderer view |
 | F17 | 2 | 1 | 1 | 2.0 | 0.7 | JSON settings store + live apply |
 | F18 | 2 | 1 | 1 | 2.0 | 0.7 | Bracket matcher + regex outlines |
 | F19 | 3 | 2 | 3 | 4.3 | 1.5 | Charset/BOM/EOL detection and byte-exact round trips |
 | F20 | 2 | 2 | 2 | 2.6 | 0.9 | Lifecycle save/restore of dirty and untitled tabs |
-| F21 | 1 | 1 | 1 | 1.0 | 0.4 | ABI + log lines |
+| F21 | 1 | 1 | 1 | 1.0 | 0.3 | ABI + log lines |
 | F22 | 4 | 2 | 1 | 4.8 | 1.7 | CI workflow, release flow, docs |
 | R01a | 2 | 2 | 2 | 2.6 | 0.9 | Size policy, light mode, 2 MB read-only preview for huge files, remote encoding/CRLF byte-exact |
 | R01b | 3 | 2 | 3 | 4.3 | 1.5 | Windowed read-only viewer over a sparse line index: scroll, go to line, find, tail; no whole-file load |
 | R02 | 6 | 3 | 3 | 10.1 | 3.5 | Popup UI over Sora, async LSP completion, interplay with snippets and jedi, key capture |
-| R03 | 3 | 1 | 2 | 3.3 | 1.2 | Tree create/rename/delete via SAF, recent lists |
-| R04 | 4 | 2 | 2 | 5.3 | 1.9 | Second tree backend (SFTP), shared UI, lazy loading |
+| R03 | 3 | 1 | 2 | 3.3 | 1.1 | Tree create/rename/delete via SAF, recent lists |
+| R04 | 4 | 2 | 2 | 5.3 | 1.8 | Second tree backend (SFTP), shared UI, lazy loading |
 | R05 | 7 | 3 | 3 | 11.8 | 4.1 | Multiple emulator sessions, selection model, scrollback search, reconnect state machine |
-| R06 | 10 | 3 | 3 | 16.8 | 5.9 | Two editor instances, shared documents, focus model, layout and session restore |
-| R07 | 14 | 3 | 3 | 23.5 | 8.3 | Sora has no multi-cursor: needs input pipeline, selection model, undo; maybe fork |
+| R06 | 10 | 3 | 3 | 16.8 | 5.8 | Two editor instances, shared documents, focus model, layout and session restore |
+| R07 | 14 | 3 | 3 | 23.5 | 7.8 | Sora has no multi-cursor: needs input pipeline, selection model, undo; maybe fork |
 | R08 | 6 | 3 | 3 | 10.1 | 3.5 | Re-route every shortcut through one table; any slip regresses existing keys |
 | R09 | 3 | 2 | 2 | 4.0 | 1.4 | Preview list, multi-file edit with undo safety, local and remote |
-| R10 | 4 | 2 | 2 | 5.3 | 1.9 | Task definitions, terminal integration, error link parsing |
-| R11 | 8 | 2 | 3 | 11.5 | 4.1 | Index/staging over exec, diff gutter, blame, branches; many repo states to test |
-| R12 | 12 | 3 | 3 | 20.2 | 7.1 | Language servers on server tunneled over SSH, framing, install states, per-language quirks |
-| R13 | 6 | 2 | 2 | 7.9 | 2.8 | Folding ranges in Sora, breadcrumb from outline |
-| R14 | 4 | 2 | 2 | 5.3 | 1.9 | pdb in terminal, breakpoint toggle, key wiring |
+| R10 | 4 | 2 | 2 | 5.3 | 1.8 | Task definitions, terminal integration, error link parsing |
+| R11 | 8 | 2 | 3 | 11.5 | 4.0 | Index/staging over exec, diff gutter, blame, branches; many repo states to test |
+| R12 | 12 | 3 | 3 | 20.2 | 7.0 | Language servers on server tunneled over SSH, framing, install states, per-language quirks |
+| R13 | 6 | 2 | 2 | 7.9 | 2.7 | Folding ranges in Sora, breadcrumb from outline |
+| R14 | 4 | 2 | 2 | 5.3 | 1.8 | pdb in terminal, breakpoint toggle, key wiring |
 | R15 | 6 | 3 | 3 | 10.1 | 3.5 | RTL/bidi in editor, IME composing, tablet and split-screen layouts |
 | R16 | 6 | 2 | 3 | 8.6 | 3.0 | Profiling, startup, memory, ANR fixes across all areas |
 | R17 | 4 | 2 | 3 | 5.8 | 2.0 | Real-use walkthrough on his phone, bug fixing, sign-off |
@@ -103,45 +103,46 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | ID | Step | Weight | Built | Verified |
 |---|---|---|---|---|
 | F01 | Native editor, tabs, open/save via SAF | 3.5 | v0.1 | v0.28.4, QA 2026-11-29 run 46250973478 |
-| F02 | Syntax highlighting, 4 themes | 1.9 | v0.2 | - |
-| F03 | File tree, quick open (fuzzy) | 1.9 | v0.3 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| F02 | Syntax highlighting, 4 themes | 1.8 | v0.2 | - |
+| F03 | File tree, quick open (fuzzy) | 1.8 | v0.3 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F04 | Find / replace / go to line | 1.4 | v0.4 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F05 | Python completion (jedi) | 3.5 | v0.5 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| F06 | Terminal + SSH key login, pinned host key | 5.9 | v0.6 | - |
+| F06 | Terminal + SSH key login, pinned host key | 5.8 | v0.6 | - |
 | F07 | SFTP browse / edit / save remote files | 2.3 | v0.8 | - |
 | F08 | Command palette | 0.7 | v0.7 | - |
 | F09 | Find in files (local) and grep on server | 1.4 | v0.10 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F10 | Line commands, Ctrl+D, wrap, zoom | 1.4 | v0.9 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F11 | Diagnostics (pyflakes, JSON, brackets) + Problems list | 1.4 | v0.10 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| F12 | Git on the VPS: status, diff, commit, pull, push, log | 1.2 | v0.10 | - |
+| F12 | Git on the VPS: status, diff, commit, pull, push, log | 1.1 | v0.10 | - |
 | F13 | Extra language grammars | 0.7 | v0.10 | - |
-| F14 | Python LSP: hover, definition, references, rename, outline, format | 5.9 | v0.14 | - |
+| F14 | Python LSP: hover, definition, references, rename, outline, format | 5.8 | v0.14 | - |
 | F15 | Snippets with tab stops | 1.4 | v0.11 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| F16 | Markdown preview | 1.1 | v0.11 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| F16 | Markdown preview | 1.0 | v0.11 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F17 | settings.json tab with live apply | 0.7 | v0.15 | - |
 | F18 | Bracket jump, outline for all languages | 0.7 | v0.15 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F19 | Encoding and CRLF safety | 1.5 | v0.16 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F20 | Hot exit, session restore, autosave | 0.9 | v0.12 | - |
-| F21 | Emulator build (x86_64) and logcat hooks | 0.4 | v0.17 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| F21 | Emulator build (x86_64) and logcat hooks | 0.3 | v0.17 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F22 | CI, release flow, license, docs | 1.7 | v0.11 | - |
 | R01a | Large file policy, light mode, capped preview, remote encoding | 0.9 | v0.18 | - |
 | R01b | Windowed viewer for files over 8 MB | 1.5 | v0.19 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | R02 | LSP completion popup and signature help | 3.5 | v0.20 | v0.28.1, QA 2026-11-29 run 46239739273; ACCEPT-ROTATE-POPUP-RETRIGGER verified in run 47233731881 (merged_flip_rows 14 PASS / 3 MANUAL / 0 FAIL; saved-file deltas 'A.' +1 and 'A.mro' +1 in both directions) |
-| R03 | Local tree file operations, recent files and folders | 1.2 | v0.21 | - |
-| R04 | Remote folder in sidebar tree with create / rename / delete | 1.9 | v0.22 | - |
+| R03 | Local tree file operations, recent files and folders | 1.1 | v0.21 | - |
+| R04 | Remote folder in sidebar tree with create / rename / delete | 1.8 | v0.22 | - |
 | R05 | Multiple terminals, selection, search, auto reconnect | 4.1 | v0.23 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| R06 | Split editor (side by side) | 5.9 | v0.24 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| R07 | Multi-cursor | 8.3 | v0.25 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| R06 | Split editor (side by side) | 5.8 | v0.24 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| R07 | Multi-cursor | 7.8 | v0.25 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | R08 | Keymap dispatcher and user keybindings.json | 3.5 | v0.26 | v0.28.3, QA 2026-11-29 run 46247751206 |
 | R09 | Replace in files, regex search | 1.4 | v0.27 | v0.28.1, QA 2026-11-29 run 46242639519 |
-| R10 | Tasks and run configs | 1.9 | v0.28 | - |
-| R11 | Git depth: stage/unstage, gutter marks, blame, branches | 4.1 | v0.29.1, gutter marks and git panel (kp-gutter c67b0ad, build 46917344532; GIT-WRAP-CLIP run 46954008721); stage/unstage, blame and branches not built | - |
-| R12 | LSP for TypeScript, Go, Kotlin over SSH | 7.1 | v0.28.5 | v0.28.5, QA 2026-12-04 r12_rows run 47231171922 (9/9 PASS, build 47231060456 @ cafe2b0; Kotlin leg unproven) |
-| R13 | Code folding and breadcrumbs | 2.8 | v0.29.1, folding (FoldState, FoldingLayout, fold_rows FOLD0-FOLD14, gate 47283176958 20 PASS); breadcrumb (Breadcrumb.kt) has no asserting row | - |
-| R14 | Debugging basics | 1.9 | v0.29.1, pdb key routing (DebugKeys) and breakpoint toggle (F9, KpEditor.drawBreakpoints); no device row | - |
+| R10 | Tasks and run configs | 1.8 | v0.28 | - |
+| R11 | Git depth: stage/unstage, gutter marks, blame, branches | 4.0 | v0.29.1, gutter marks and git panel (kp-gutter c67b0ad, build 46917344532; GIT-WRAP-CLIP run 46954008721); stage/unstage, blame and branches not built | - |
+| R12 | LSP for TypeScript, Go, Kotlin over SSH | 7.0 | v0.28.5 | v0.28.5, QA 2026-12-04 r12_rows run 47231171922 (9/9 PASS, build 47231060456 @ cafe2b0; Kotlin leg unproven) |
+| R13 | Code folding and breadcrumbs | 2.7 | v0.29.1, folding (FoldState, FoldingLayout, fold_rows FOLD0-FOLD14, gate 47283176958 20 PASS); breadcrumb (Breadcrumb.kt) has no asserting row | - |
+| R14 | Debugging basics | 1.8 | v0.29.1, pdb key routing (DebugKeys) and breakpoint toggle (F9, KpEditor.drawBreakpoints); no device row | - |
 | R15 | Arabic text, RTL, IME, tablet and foldable layout | 3.5 | v0.29.1, arabic_ime_rows run 47294583416 (AR-SOFTKEY-HAND manual) and tablet_rows run 47284656267 | - |
 | R16 | Performance and stability pass | 3.0 | - | - |
 | R17 | Final acceptance | 2.0 | - | - |
+| R18 | Keyboard-first landscape workflow on one build | 2.0 | feat/open-subfolder (unmerged) | - |
 
 `python3 tools/progress.py` recomputes PROGRESS.md from this table.
 
@@ -159,12 +160,12 @@ Acceptance:
 - Ctrl+N new tab, Ctrl+W closes, dirty tab needs a second Ctrl+W to discard
 - Ctrl+Tab / Alt+1..9 switch tabs; closing the last tab leaves an empty tab
 
-### F02 Syntax highlighting, 4 themes (1.9 points)
+### F02 Syntax highlighting, 4 themes (1.8 points)
 Acceptance:
 - Python, Kotlin, Java, JS, JSON, XML, HTML, CSS, Markdown, Shell are coloured
 - Ctrl+Alt+T cycles 4 themes and the choice survives restart
 
-### F03 File tree, quick open (fuzzy) (1.9 points)
+### F03 File tree, quick open (fuzzy) (1.8 points)
 Acceptance:
 - Ctrl+Shift+O picks a folder; Ctrl+B shows tree; arrows/Enter expand and open
 - Ctrl+P finds a file by fuzzy name in a 5000-file folder in under 1 s
@@ -180,7 +181,7 @@ Acceptance:
 - Typing `os.pa` in a .py tab offers path completions within 2 s of the runtime being ready
 - No crash if the runtime is still starting
 
-### F06 Terminal + SSH key login, pinned host key (5.9 points)
+### F06 Terminal + SSH key login, pinned host key (5.8 points)
 Acceptance:
 - `key` prints and copies a public key; the private key never appears in logs or UI
 - `ssh user@host` with the key opens a shell; typing, Ctrl+C, arrows, vim/htop render
@@ -215,7 +216,7 @@ Acceptance:
 - Ctrl+Shift+M lists problems; Enter jumps to the line
 - Fixing the error clears the squiggle
 
-### F12 Git on the VPS: status, diff, commit, pull, push, log (1.2 points)
+### F12 Git on the VPS: status, diff, commit, pull, push, log (1.1 points)
 Acceptance:
 - Ctrl+Shift+G shows branch and changed files for the browsed server folder; Enter shows the diff
 - Commit, pull, push, log commands show their output in a tab
@@ -224,7 +225,7 @@ Acceptance:
 Acceptance:
 - C, C++, Go, Rust, TypeScript, YAML, TOML, SQL, Dockerfile files are coloured (visual check per language)
 
-### F14 Python LSP: hover, definition, references, rename, outline, format (5.9 points)
+### F14 Python LSP: hover, definition, references, rename, outline, format (5.8 points)
 Acceptance:
 - Alt+H hover shows docs; F12 jumps to a definition in the same file; Shift+F12 lists references
 - F2 renames a local symbol; Alt+O lists symbols; Alt+Shift+F formats (black)
@@ -235,7 +236,7 @@ Acceptance:
 - `def`+Tab expands; Tab/Shift+Tab move between stops; Esc ends the session
 - Switching tab or closing cancels the session
 
-### F16 Markdown preview (1.1 points)
+### F16 Markdown preview (1.0 points)
 Acceptance:
 - Ctrl+Shift+V renders headings, lists, code blocks, tables, links; Esc returns
 
@@ -261,7 +262,7 @@ Acceptance:
 - Kill the app with unsaved untitled and edited tabs; they return on next start
 - Autosave toggle saves local files when the app goes to background
 
-### F21 Emulator build (x86_64) and logcat hooks (0.4 points)
+### F21 Emulator build (x86_64) and logcat hooks (0.3 points)
 Acceptance:
 - APK installs on an x86_64 emulator; logcat tag KeyPort shows python/lsp/ssh/sftp lines
 
@@ -291,14 +292,14 @@ Acceptance:
 - Popup and signature bar never block typing, never fire in strings or comments incorrectly enough to crash, and coexist with snippets (Tab) and the hover bar
 - No key is swallowed when the popup is closed
 
-### R03 Local tree file operations, recent files and folders (1.2 points)
+### R03 Local tree file operations, recent files and folders (1.1 points)
 Acceptance:
 - In the tree (Ctrl+Shift+E to focus): n new file, Shift+N new folder, F2 rename, Delete delete (type y to confirm), c copy relative path, r refresh; all by keyboard, tree refreshes keeping expanded folders
 - Renaming a file that is open updates its tab; deleting an open file keeps the tab text and says so
 - Ctrl+E lists the last 20 files, "Go: Recent Folders" in the palette lists the last 20 folders; picking one opens it
 - Unsaved-tab hot copy is written to a temp file and renamed (no window where the copy is missing)
 
-### R04 Remote folder in sidebar tree with create / rename / delete (1.9 points)
+### R04 Remote folder in sidebar tree with create / rename / delete (1.8 points)
 Acceptance:
 - Alt+E (or palette) shows the server folder (last browsed with Ctrl+Shift+R, else the home folder) in the sidebar; Alt+E again returns to the local tree
 - Up/Down, Right expand, Left collapse or go to parent, Enter opens a file in a tab or toggles a folder
@@ -314,7 +315,7 @@ Acceptance:
 - After an SSH connection drops, the terminal says so and Enter reconnects to the same target; typing 'ssh' still works
 - Normal typing, Ctrl+C, Shift+PgUp/PgDn scroll, Ctrl+Shift+V paste still work in every terminal
 
-### R06 Split editor (side by side) (5.9 points)
+### R06 Split editor (side by side) (5.8 points)
 Acceptance:
 - Ctrl+\ splits the editor: the current file shows in a second pane (side by side on wide screens, stacked on narrow ones); Ctrl+\ again closes the second pane
 - Ctrl+1 and Ctrl+2 move focus between panes; the focused pane has a blue border; tab switching, opening files, Ctrl+S and every edit command act on the focused pane
@@ -322,7 +323,7 @@ Acceptance:
 - Closing the tab shown in the other pane closes the split; no crash on rotate or on toggling the split repeatedly
 - Not in this step: restoring the split after the app is killed (the open tabs are restored, the split is not)
 
-### R07 Multi-cursor (8.3 points)
+### R07 Multi-cursor (7.8 points)
 Acceptance:
 - Ctrl+Alt+Down/Up adds a cursor on the next/previous line; Ctrl+D adds the next occurrence as a real cursor
 - Typing, deleting, paste, undo act on all cursors; Esc returns to one
@@ -337,26 +338,26 @@ Acceptance:
 - Find in files accepts regex and case options; replace across files with a preview list and one-step confirm
 - Works for local and server folders; skips binary and huge files
 
-### R10 Tasks and run configs (1.9 points)
+### R10 Tasks and run configs (1.8 points)
 Acceptance:
 - A tasks file (or palette) runs a command in the terminal in the project folder; `Run current file` for .py/.js/.sh
 - Output errors of the form file:line link back to the file
 
-### R11 Git depth: stage/unstage, gutter marks, blame, branches (4.1 points)
+### R11 Git depth: stage/unstage, gutter marks, blame, branches (4.0 points)
 Acceptance:
 - Stage and unstage files, commit staged; switch and create branches
 - Gutter marks for added/changed/deleted lines in the open server file; blame for the current line
 
-### R12 LSP for TypeScript, Go, Kotlin over SSH (7.1 points)
+### R12 LSP for TypeScript, Go, Kotlin over SSH (7.0 points)
 Acceptance:
 - A language server running on the VPS is reached over an SSH channel; hover, definition, diagnostics work for at least TypeScript and Go
 - Missing server shows a clear message with the install command
 
-### R13 Code folding and breadcrumbs (2.8 points)
+### R13 Code folding and breadcrumbs (2.7 points)
 Acceptance:
 - Fold/unfold blocks by keyboard (Ctrl+Shift+[ and ]); breadcrumbs show the current symbol path
 
-### R14 Debugging basics (1.9 points)
+### R14 Debugging basics (1.8 points)
 Acceptance:
 - Run a Python file under pdb in the terminal with breakpoint toggle (F9) and step keys wired to the terminal
 
@@ -389,3 +390,23 @@ These are facts about the code as of this commit. They do not change any Verifie
 - Terminal copy mode: Ctrl+Shift+M (Ctrl+Shift+Space can be taken by the keyboard's input-method switch) or palette "Terminal: Copy mode"; a toast confirms the copy. Long-press select is still not implemented.
 - Split editor opens the same document in both panes (shared text), so typing shows in both on purpose.
 - Find bar (s8): the first search from the caret now selects the first match at or after it (reads 1/n); short windows use a compact find bar, hide the tab strip while find/go-to is open with the keyboard up, and show a compact status line. Touch-typing into the terminal right after tapping it is handed over by the editor's keyboard connection while the keyboard re-attaches. All unit-tested only; not verified on a device.
+
+### R18 Keyboard-first landscape workflow on one build (2.0 points)
+
+The first step of the plan he approved, and until this row existed the table had no line for it, so the first step of the plan
+could never earn a point however well it was measured.
+
+Acceptance criteria, each one asserted by a row that fails on a broken build:
+- the project folder is opened and the tree shows it, with the picker driven by keys (SUB-OPEN)
+- File: Open Subfolder moves the project root into the child folder (SUB-SWITCH); the granted root is a keyboard destination in
+  the picker and choosing it moves the project back without a new grant and without the system picker (SUB-BACK); the chosen root
+  is restored with the folder after the app is killed and started again (RD-SWITCH, RD-RESTART)
+- a switch is refused while a tab has unsaved edits and the root does not move (RD-DIRTY, witness the app's own folder.dirty event)
+- a switch with a terminal already open says on screen that terminals keep the folder they started in and names the chord that
+  opens one in the new root, without naming a path for the running shell (TERM-EXPLICIT)
+- a command already running in the local shell is still running after the switch (TERM-CONTINUES), and a terminal opened after
+  the switch starts in the child folder (TERM-NEWROOT)
+
+All nine rows must pass on ONE build for the step to count, and that build must also carry the regression suite. Rows that
+evidence no step are not assigned one: none of the nine is charged to F03, R03 or F20, because no written criterion of those says
+the project root moves.
