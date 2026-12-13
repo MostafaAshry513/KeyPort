@@ -504,9 +504,16 @@ PYB
     *) blocked roundtrip "the saved bytes differ from 'one z inserted after the BOM' - a CRLF was normalised or the file changed elsewhere ($BYTES_VERDICT) (paths.txt before.bin after.bin)" fail; return 1 ;;
   esac
   # THE MIXED FIELD IS THE STRONGEST ENCODING WITNESS AVAILABLE: a save that leaves mixed line endings behind says so on the status
-  # line, and it must not be there after this one.
+  # line, and it must not be there after this one. AN ABSENT LINE AFTER THE SAVE IS NO-SIGNAL, NOT A FAIL: sfield returns empty for a
+  # line that was never rendered, and empty is not "no", so the old check would red this row with "the status line reads '' with
+  # (mixed) in it" - a rendering state manufactured into a product finding. The byte comparison above has already carried the row's
+  # main claim; the encoding field is the second witness, and losing it is a NO-SIGNAL on that witness.
+  if [ -z "$SA" ]; then
+    waiting roundtrip "the dump after the save carries no status line, so this row cannot read the saved file's encoding; the byte comparison passed ($BYTES_VERDICT), so only the encoding field is unread (saved-crlf.xml paths.txt)"
+  else
   [ "$(sfield "$(status_fields "$SA")" mixed)" = no ] || { blocked roundtrip "the status line after the save reads '$SA' with (mixed) in it, so the saved file holds mixed line endings (paths.txt)" fail; return 1; }
   res ENC-ROUNDTRIP "${FEAT['ENC-ROUNDTRIP']}" 1 "paths.txt before.bin after.bin (the app opened the file as '$SC', the saved bytes are the old bytes with one 'z' after the three BOM bytes - the BOM still first and the CRLF count unchanged - and the status line after the save reads '$SA')$(cont_note)$(id_note "$MKV" 'file.saved')"
+  fi
   fi
   fi
   return 0
