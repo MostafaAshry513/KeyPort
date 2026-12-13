@@ -381,7 +381,7 @@ elif [ "$SETTLED" = no ]; then
   row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the caret could not be read from a settled screen: $SETTLE_WHY; before the rotate the welcome overlay was up: $TWELCOME_UP and the editor's status line was drawn: $TEDITOR_DRAWN (paths.txt)"
 elif [ "$(status_candidates s16t)" -eq 0 ]; then
   # THE SAME RULE AS ITS SIBLING: no status line is no reading, and it does not say the editor is gone.
-  row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the resumed dump carries no 'Ln n, Col n' at all, so this row has no caret to read (s16t.xml)"
+  row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the resumed dump carries no 'Ln n, Col n' at all, so this row has no caret to read: the settled dump is $(rot_state s16t) with $(grep -c '<node ' "$OUT/s16t.xml" 2>/dev/null || echo '?') node line(s) and no status line - the editor may be there without its status row drawn, and that is not something this row can tell apart from an editor that is gone (s16t.xml)"
 elif [ "$(status_candidates s16t)" -gt 1 ]; then
   # THE SAME RULE AS ITS SIBLING, from the same reader: several candidates is a dump that cannot say which caret is the
   # editor's, so it is NO-SIGNAL with the candidates named rather than a reading picked out of a list.

@@ -53,6 +53,9 @@ frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
 dev_now() { adb shell date +%s 2>/dev/null | tr -d '\r'; }
 dev_sha() { adb shell "sha256sum '$1' 2>/dev/null" | tr -d '\r' | awk '{print $1}'; }
 dev_size() { adb shell "stat -c %s '$1' 2>/dev/null" | tr -d '\r'; }
+# THE FILE'S OWN STAMP, for the one claim a log line cannot make: that the write happened. -c %Y is seconds, and a save inside
+# the same second would read as no movement, which is why the sentence drops to the log-only claim rather than failing.
+dev_mtime() { adb shell "stat -c %Y '$1' 2>/dev/null" | tr -d '\r'; }
 # THE CAPTURE IS CUMULATIVE AND adb logcat -c DOES NOT TRUNCATE IT. The file is opened once and every row appends to it, so a bare
 # `grep -m1 id=X` reads the FIRST match in the whole run. Every read below is scoped to a mark taken immediately before the action
 # it judges.
@@ -466,10 +469,16 @@ row_external() {
   # ARM 3 FIRST: NOTHING CHANGED OUTSIDE, SO THE SAVE MUST LAND. This is the arm that catches a guard that cannot allow - a
   # length baseline read at the wrong moment, or compared after the write, refuses every save while both refusing arms below
   # still pass. A wall is a worse failure than a hole: a hole loses one edit silently, a wall loses the habit of trusting the app.
-  local MK3 OK3 REF3 A3=no
+  local MK3 OK3 REF3 A3=no M_BEFORE M_AFTER
+  # THE LOG LINE IS THE GUARD'S WORD, NOT THE WRITE. A guard that logged ok and wrote nothing passes on the log alone, so the
+  # file's own mtime from the device is read before and after: a content check would not settle it, because arm 3 saves with no
+  # edits and the bytes may legitimately be identical. When the device cannot report a stamp the sentence drops to what the log
+  # alone can defend - "the guard allowed the save" - rather than claiming the file moved.
+  M_BEFORE=$(dev_mtime "$EXT1")
   MK3=$(mark_log)
   ctrl 47; sleep 3                       # Ctrl+S
   OK3=$(grep_since "$MK3" 'op=save result=ok'); REF3=$(grep_since "$MK3" 'why=changed-on-disk')
+  M_AFTER=$(dev_mtime "$EXT1")
   [ -n "$OK3" ] && [ -z "$REF3" ] && A3=yes
 
   # ARM 2: THE FILE CHANGED IN PLACE WITH ITS LENGTH UNCHANGED, so only the hash can see it. The refusal has to name both
@@ -482,7 +491,11 @@ row_external() {
   REF2=$(grep_since "$MK2" 'why=changed-on-disk')
   R2L=$(ev_field "$REF2" recordedFileLength); R2D=$(ev_field "$REF2" diskFileLength)
   R2H=$(ev_field "$REF2" recordedHash); R2DH=$(ev_field "$REF2" diskHash)
-  [ -n "$REF2" ] && [ -n "$R2L" ] && [ "$R2L" = "$R2D" ] && [ -n "$R2H" ] && [ "$R2H" != "$R2DH" ] && [ "$S2" != "$S0" ] && A2=yes
+  # THE NUMBERS MUST BE THE ROW'S OWN READINGS, not two arbitrary values: the length it recorded has to be the length this row
+  # measured before the rewrite, the length it found has to be the length it measured after, and the disk hash has to be the hash
+  # of the bytes it wrote. Without these ties a guard printing any two different hashes with equal lengths would pass.
+  [ -n "$REF2" ] && [ "$R2L" = "$L0" ] && [ "$R2L" = "$R2D" ] && [ "$R2D" = "$L2" ] && [ -n "$R2H" ] && [ "$R2H" != "$R2DH" ] \
+    && [ "$R2DH" = "$S2" ] && [ "$S2" != "$S0" ] && A2=yes
 
   # ARM 1: THE FILE GREW PAST THE CAP WHILE ITS TAB WAS OPEN - the case a window-shaped hash cannot see, on a second fixture so
   # this arm's baseline is its own. The refusal must name the length it recorded and the longer length it found.
@@ -496,11 +509,16 @@ row_external() {
   ctrl 47; sleep 3
   REF1=$(grep_since "$MK1" 'why=changed-on-disk')
   R1L=$(ev_field "$REF1" recordedFileLength); R1D=$(ev_field "$REF1" diskFileLength)
-  case "${R1L:-}:${R1D:-}" in *[!0-9:]*) : ;; *) [ -n "$REF1" ] && [ "$R1D" -gt "$R1L" ] && [ "$R1L" = "$L1BEFORE" ] && A1=yes ;; esac
-  { printf 'ext_arm_allow=%s\next_arm_hash=%s\next_arm_length=%s\next_len_before=%s\next_len_after=%s\next_refused_len=%s\next_refused_disklen=%s\next_refused_hash=%s\next_refused_diskhash=%s\n' \
-      "$A3" "$A2" "$A1" "${L1BEFORE:-none}" "${L1AFTER:-none}" "${R1L:-none}" "${R1D:-none}" "${R2H:-none}" "${R2DH:-none}" >> "$OUT/paths.txt"; }
+  case "${R1L:-}:${R1D:-}" in *[!0-9:]*) : ;; *) [ -n "$REF1" ] && [ "$R1D" -gt "$R1L" ] && [ "$R1L" = "$L1BEFORE" ] \
+    && [ "$R1D" = "$L1AFTER" ] && A1=yes ;; esac
+  { printf 'ext_arm_allow=%s\next_arm_hash=%s\next_arm_length=%s\next_len_before=%s\next_len_after=%s\next_refused_len=%s\next_refused_disklen=%s\next_refused_hash=%s\next_refused_diskhash=%s\next_mtime_before=%s\next_mtime_after=%s\n' \
+      "$A3" "$A2" "$A1" "${L1BEFORE:-none}" "${L1AFTER:-none}" "${R1L:-none}" "${R1D:-none}" "${R2H:-none}" "${R2DH:-none}" "${M_BEFORE:-unknown}" "${M_AFTER:-unknown}" >> "$OUT/paths.txt"; }
   if [ "$A3$A2$A1" = yesyesyes ]; then
-    res EXTERNAL-CHANGE "${FEAT['EXTERNAL-CHANGE']}" 1 "paths.txt saved-ext1.xml changed-ext1.xml grown-ext2.xml (nothing changed and the save landed: '$OK3'; a byte rewritten inside the window with the length unchanged refused and named both hashes '$R2H' -> '$R2DH' with both lengths $R2L; the second file grown from ${L1BEFORE:-?} to ${L1AFTER:-?} bytes refused and named the length it recorded $R1L against the length it found $R1D. What this row does not measure: a truncated tab, which never reaches the guard because it is read-only - saving a window would truncate the rest of the file)$(cont_note)"
+    local ALLOW_CLAIM="the guard allowed the save: '$OK3'"
+    case "${M_BEFORE:-}:${M_AFTER:-}" in *[!0-9:]*) ALLOW_CLAIM="the guard allowed the save and the device reported no file stamp, so this row cannot say the write landed: '$OK3'" ;;
+      *) [ "$M_AFTER" -gt "$M_BEFORE" ] && ALLOW_CLAIM="the save landed: '$OK3' and the file's mtime moved $M_BEFORE -> $M_AFTER" \
+           || ALLOW_CLAIM="the guard allowed the save but the file's mtime did not move ($M_BEFORE -> $M_AFTER), so the guard's ok line is all this arm has: '$OK3'" ;; esac
+    res EXTERNAL-CHANGE "${FEAT['EXTERNAL-CHANGE']}" 1 "paths.txt saved-ext1.xml changed-ext1.xml grown-ext2.xml ($ALLOW_CLAIM; a byte rewritten inside the window with the length unchanged refused and named both hashes '$R2H' -> '$R2DH' with both lengths $R2L; the second file grown from ${L1BEFORE:-?} to ${L1AFTER:-?} bytes refused and named the length it recorded $R1L against the length it found $R1D. What this row does not measure: a truncated tab, which never reaches the guard because it is read-only - saving a window would truncate the rest of the file)$(cont_note)"
   else
     blocked external "the guard answered $A3/A2/A1 for allow/in-place/grown (paths.txt: recorded '$R1L' found '$R1D' for the grown file ${L1BEFORE:-?} -> ${L1AFTER:-?}, hashes '$R2H' -> '$R2DH' with lengths '$R2L'/'$R2D' for the in-place change, and the unchanged save line '$OK3')" fail
   fi
