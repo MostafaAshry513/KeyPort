@@ -280,7 +280,7 @@ run_flow() {
   { printf 'new_terminal_pwd=%s\n' "$np"; } > "$OUT/newterm.txt"
   frame newterm
   case "$np" in
-    */KpFlow/sub) res TERM-NEWROOT "${FEAT[1]}" 1 "paths.txt newterm.txt (pwd in the new terminal: $np)" ;;
+    */KpFlow/sub) res TERM-NEWROOT "${FEAT[2]}" 1 "paths.txt newterm.txt (pwd in the new terminal: $np)" ;;
     '') blocked newterm "the new terminal wrote nothing to $N, so it did not answer (newterm.txt)" fail; return 1 ;;
     *)  blocked newterm "a terminal opened after the switch starts in $np, not in the child folder the project is on (newterm.txt)" fail; return 1 ;;
   esac
