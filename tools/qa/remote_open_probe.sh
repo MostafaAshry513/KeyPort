@@ -194,9 +194,15 @@ run_flow() {
   probe term-key || true
   type_text "key"; sleep 1; key enter; sleep 3
   probe key-cmd || true
-  adb shell run-as $PKG cat /data/data/$PKG/shared_prefs/keyport_ssh.xml > "$OUT/keyport_ssh.xml" 2>/dev/null
-  local PUBKEY
-  PUBKEY=$(python3 - "$OUT/keyport_ssh.xml" <<'PYK'
+  # THE KEY IS NOT THERE THE INSTANT `key` RETURNS: SshVault.kt:34 says generation is "Slow (several seconds): call off the main
+  # thread" - RSA 3072 through JSch - and run 49110700312 read the pref while the terminal still said "No key yet, generating...",
+  # so pubkey_found=no meant "not yet", not "unreachable". Five reads three seconds apart, and the attempt that succeeded is
+  # recorded, so an absent key is a finding and a slow one is not.
+  local PUBKEY="" PK_ATT=0 PK_OK=""
+  while [ "$PK_ATT" -lt 5 ]; do
+    PK_ATT=$((PK_ATT+1))
+    adb shell run-as $PKG cat /data/data/$PKG/shared_prefs/keyport_ssh.xml > "$OUT/keyport_ssh.xml" 2>/dev/null
+    PUBKEY=$(python3 - "$OUT/keyport_ssh.xml" <<'PYK'
 import sys, re, html
 try:
     x = open(sys.argv[1], errors='ignore').read()
@@ -206,7 +212,10 @@ m = re.search(r'<string name="pub">([^<]*)</string>', x)
 print(html.unescape(m.group(1)).strip() if m else '')
 PYK
 )
-  { printf 'pubkey_found=%s\npubkey_head=%s\n' "$([ -n "$PUBKEY" ] && echo yes || echo no)" "$(printf '%s' "$PUBKEY" | cut -c1-60)" >> "$OUT/paths.txt"; }
+    [ -n "$PUBKEY" ] && { PK_OK=$PK_ATT; break; }
+    sleep 3
+  done
+  { printf 'pubkey_found=%s\npubkey_attempt=%s\npubkey_head=%s\n' "$([ -n "$PUBKEY" ] && echo yes || echo no)" "${PK_OK:-none of 5}" "$(printf '%s' "$PUBKEY" | cut -c1-60)" >> "$OUT/paths.txt"; }
   if [ -n "$PUBKEY" ]; then
     sudo mkdir -p /home/qa/.ssh 2>/dev/null
     printf '%s\n' "$PUBKEY" | sudo tee -a /home/qa/.ssh/authorized_keys >/dev/null 2>&1 \
