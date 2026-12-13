@@ -38,10 +38,14 @@ frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
 resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
-ROWS=(CWD-AFTER SESSION-SAME)
+# SESSION-SAME COMES FIRST. Run 49083752483 answered the cwd question (pwd said the granted root both times) and then stopped
+# before the session row could be emitted, although its own before.txt and after.txt both carry pid 6645 - the answer was in
+# the evidence and the ledger did not show it. The row that identifies the process now goes first, so a directory that did not
+# move is always accompanied by the fact that it was the same shell.
+ROWS=(SESSION-SAME CWD-AFTER)
 FEAT=(
- 'after the keyboard root switch the shell runs in the child folder: pwd, redirected to a device file, names that folder'
- 'the shell that answers after the terminal is hidden and shown again is the same process, so a directory that did not move is this session not moving and not a new shell starting somewhere else')
+ 'the shell that answers after the terminal is hidden and shown again is the same process, so a directory that did not move is this session not moving and not a new shell starting somewhere else'
+ 'after the keyboard root switch the shell runs in the child folder: pwd, redirected to a device file, names that folder')
 STAGE=0
 blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
   crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
@@ -191,34 +195,37 @@ run_flow() {
   if xml_has switched 'flow.py'; then blocked switch 'the tree still shows the parent file flow.py, so the root did not move (switched.xml)' fail; return 1; fi
   frame switched
 
-  # ---- the shell's own answer, after the switch --------------------------------------------------------
+
   STAGE=0
   ctrl 38; sleep 2
   wait_pane pane-open2 12 || { blocked after "no TerminalPane node appeared within 12s of showing the panel again (see pane-open2.xml)"; return 1; }
   dev_cmd "pwd > $PA" "$PA" 8 || { blocked after "the shell never wrote $PA after the switch, so where it runs there is unknown (pane-open2.xml)" fail; return 1; }
   dev_cmd "echo \$\$ > $IA" "$IA" 8 || true
   { printf 'pwd_after=%s\npid_after=%s\n' "$(dev_read "$PA")" "$(dev_read "$IA")" ; } > "$OUT/after.txt"
-  local pa; pa=$(dev_read "$PA")
   frame after
+
+  # ---- SESSION-SAME FIRST: is the shell that answered the same process? ---------------------------------
+  STAGE=0
+  local ib ia
+  ib=$(dev_read "$IB"); ia=$(dev_read "$IA")
+  if [ -z "$ia" ]; then
+    blocked session "the shell did not write its process id after the switch, so this run cannot tell a new shell from the same one (after.txt)"; return 1
+  fi
+  if [ "$ib" = "$ia" ]; then
+    res SESSION-SAME "${FEAT[0]}" 1 "before.txt after.txt (same pid $ib before and after the switch)"
+  else
+    blocked session "the shell answering after the switch is a different process (pid $ib before, $ia after), so its directory is a new session starting directory, not one that moved (before.txt after.txt)" fail; return 1
+  fi
+
+  # ---- CWD-AFTER: where does that shell say it is? ------------------------------------------------------
+  STAGE=1
+  local pa; pa=$(dev_read "$PA")
   case "$pa" in
-    */KpFlow/sub) res CWD-AFTER "${FEAT[0]}" 1 "paths.txt before.txt after.txt (pwd after the switch: $pa)" ;;
+    */KpFlow/sub) res CWD-AFTER "${FEAT[1]}" 1 "paths.txt before.txt after.txt (pwd after the switch: $pa)" ;;
     */KpFlow)     blocked after "the shell runs in the granted root, not in the child folder: pwd after the switch says $pa (after.txt)" fail; return 1 ;;
     '')           blocked after "pwd wrote nothing to $PA, so the shell did not answer after the switch (after.txt)" fail; return 1 ;;
     *)            blocked after "the shell runs in a directory that is neither the child folder nor the granted root: pwd says $pa (after.txt)" fail; return 1 ;;
   esac
-
-  # ---- same process or a new one ------------------------------------------------------------------------
-  STAGE=1
-  local ib ia
-  ib=$(dev_read "$IB"); ia=$(dev_read "$IA")
-  if [ -z "$ia" ]; then
-    blocked session "the shell did not write its process id after the switch, so this run cannot tell a new shell from the same one (after.txt)" ; return 1
-  fi
-  if [ "$ib" = "$ia" ]; then
-    res SESSION-SAME "${FEAT[1]}" 1 "before.txt after.txt (same pid $ib before and after the switch)"
-  else
-    blocked session "the shell answering after the switch is a different process (pid $ib before, $ia after), so its directory is a new session's starting directory, not one that moved (before.txt after.txt)" fail; return 1
-  fi
   return 0
 }
 run_flow
