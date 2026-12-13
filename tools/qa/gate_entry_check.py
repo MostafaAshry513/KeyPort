@@ -126,6 +126,7 @@ ARROWS = [
 ]
 
 import argparse
+import contextlib
 import datetime
 import hashlib
 import io
@@ -440,7 +441,7 @@ def parse_results(text):
     shape of green this check exists to refuse.
     """
     out = {"pass": 0, "manual": 0, "fail": 0, "no_signal": 0, "invalid": 0, "precondition": 0,
-           "no_signal_ids": [], "fail_ids": [], "invalid_ids": [], "precondition_ids": []}
+           "no_signal_ids": [], "fail_ids": [], "invalid_ids": [], "precondition_ids": [], "ids": []}
     for line in (text or "").splitlines():
         line = line.strip()
         if not line.startswith("|"):
@@ -456,6 +457,10 @@ def parse_results(text):
             continue
         if not rid or rid.lower() == "id" or set(rid) <= set("-: "):
             continue
+        # EVERY ROW ID THE LEDGER WROTE, whatever its status. Post mode compares this set with the ids the script
+        # declares in the tree: a run that wrote a different set measured a different script, and "no FAIL row" over the
+        # wrong set of rows is the same green as no row at all.
+        out["ids"].append(rid)
         ev = evidence.upper()
         if ev.startswith("NO-SIGNAL"):
             out["no_signal"] += 1
@@ -724,7 +729,7 @@ def fmt_rows(r):
 
 def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, product_at=None,
           legacy=LEGACY_GATE_BASIS, digest_at=None, sources_at=None, ledger_at=None, ids_at=None, today=None,
-          build_at=None):
+          build_at=None, freshness=True):
     at_commit = at_commit or hash_at_commit
     digest_at = digest_at or row_ids_at_commit
     sources_at = sources_at or sources_at_commit
@@ -937,9 +942,14 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
         elif want and ran and want != ran:
             problems.append("%s records sha256 %s but the file at run_commit %s is %s: the entry certifies bytes that "
                             "never ran" % (s, str(want)[:12], str(commit)[:12], ran[:12]))
+        # WHEN THE CHECK IS A PRE-CONDITION, A MOVED FILE IS A FAILURE; WHEN IT IS A POST-CONDITION IT IS A FINDING.
+        # The comparison is the same and the line is the same; what changes is only whether it can stop the run before the
+        # rows exist. In pre mode (freshness=False) the member is reported stale and the check exits 0, because the run
+        # that would refresh the entry is the run this check was blocking - see POST MODE at the foot of this file.
         if want and got and want != got:
-            problems.append("%s is %s in the tree but %s passed: the gate would run a file that has never passed, so "
-                            "re-pass it on a solo dispatch and record that run" % (s, got[:12], str(want)[:12]))
+            if freshness:
+                problems.append("%s is %s in the tree but %s passed: the gate would run a file that has never passed, so "
+                                "re-pass it on a solo dispatch and record that run" % (s, got[:12], str(want)[:12]))
             stale_rows.append(('file', s, got[:12], str(want)[:12], s))
         # THE CLOSURE IS COMPARED TO THE TREE TOO, NOT ONLY TO THE RUN. Until this existed a shared library could change
         # under a member and its entry still held: the script hash was checked against the tree and the closure only
@@ -951,10 +961,11 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
         if tree_src is not None and e.get("sources_sha256"):
             moved = closure_moved(e.get("sources") or [], tree_src)
             if moved is not None:
-                problems.append("%s's closure is %s in the tree but %s passed, and the file(s) that moved are %s: a file "
-                                "this row runs has changed since it passed, so re-pass it and record that run"
-                                % (s, sources_hash(tree_src)[:12], str(e.get("sources_sha256"))[:12],
-                                   ', '.join(moved) or 'not the same set'))
+                if freshness:
+                    problems.append("%s's closure is %s in the tree but %s passed, and the file(s) that moved are %s: a "
+                                    "file this row runs has changed since it passed, so re-pass it and record that run"
+                                    % (s, sources_hash(tree_src)[:12], str(e.get("sources_sha256"))[:12],
+                                       ', '.join(moved) or 'not the same set'))
                 stale_rows.append(('closure', s, sources_hash(tree_src)[:12], str(e.get("sources_sha256"))[:12],
                                    ', '.join(moved) or 'not the same set'))
         # TWO CLOSURES, BOTH STATED. An entry can legitimately certify a closure the tree has since widened - a helper
@@ -1096,6 +1107,216 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
             continue
         print("  " + p, file=out)
     return 1 if problems else 0
+
+
+# =====================================================================================================================
+# POST MODE: THE ENTRY CHECK AS A POST-CONDITION ON THE RUN
+#
+# The check above is a PRE-CONDITION. `rows` declares needs: [gate-entry], and gate-entry fails when a member's bytes or
+# closure moved. The only way to refresh an entry is a run on the new bytes that writes the ledger the entry cites, and
+# that run is the rows job the failed entry check will not let start. After any lib/*.inc.sh change the gate is locked
+# out of its own refresh, which cost a failed run and a four-run manual workaround.
+#
+# Post mode breaks that loop without weakening the rule. The members run and write their own ledgers, and this then
+# verifies the entries against the tree AND against that run: fresh, re-certified by this run, stale, or unreadable. A
+# script whose bytes moved is still stale until its entry is edited; what changes is that the run which supplies the
+# evidence can happen, and the paste-ready entry block comes from the run that actually measured the rows.
+#
+# NOTHING HERE IS A BYPASS. There is no --skip, no --allow-stale, no label and no input that makes the check advisory.
+# The one new input is the run it verifies against, and a missing, cancelled or unreadable run is not-certifiable rather
+# than green. The default mode stays pre, so every existing caller keeps its behaviour.
+POST_GREEN, POST_RED, POST_NOT_CERTIFIABLE = 0, 1, 4
+
+
+def post_check(workflow, path, scripts_dir=SCRIPTS, run=None, out=sys.stdout, ledger_at=None, build_at=None,
+               rows_result=None, run_commit=None, today=None, sources_at=None, declared_at=None, product_at=None,
+               sha_of=None):
+    """Verify every gate entry against the tree and against one run's own ledgers.
+
+    Returns POST_GREEN (0), POST_RED (1) or POST_NOT_CERTIFIABLE (4). What is wrong with the record is red; what this run
+    could not supply is not-certifiable; neither invents a product FAIL.
+    """
+    ledger_at = ledger_at or github_ledger
+    build_at = build_at or github_build_record
+    sources_at = sources_at or sources_at_commit
+    declared_at = declared_at or declared_ids_at_commit
+    product_at = product_at or product_tree_at
+    sha_of = sha_of or sha256_of
+    today = today or datetime.date.today().isoformat()
+    run_commit = run_commit or os.environ.get("GITHUB_SHA")
+
+    def say(line):
+        print(line, file=out)
+
+    # A CANCELLED ROWS JOB SUPPLIES NOTHING, and a job that is missing must never read as a pass. This exits before the
+    # per-script work because there is no evidence to weigh, not because the entries were found to hold.
+    if str(rows_result or "").strip().lower() == "cancelled":
+        say("gate-entry-post: NOT-CERTIFIABLE this run's rows job was cancelled, so it wrote no ledger for any entry to "
+            "be verified against: the entries are unverified, not refreshed, and this run cannot certify the gate")
+        return POST_NOT_CERTIFIABLE
+    if not run:
+        say("gate-entry-post: NOT-CERTIFIABLE no run was named, so there is no evidence to verify the entries against")
+        return POST_NOT_CERTIFIABLE
+
+    scripts = gate_scripts(workflow)
+    entries, err = load_entries(path)
+    if err:
+        say("gate-entry-post: RED " + err)
+        return POST_RED
+    by, malformed = {}, []
+    for e in entries:
+        if not isinstance(e, dict) or not e.get("script"):
+            malformed.append(repr(e))
+            continue
+        by[e["script"]] = e
+
+    # THE BUILD THIS RUN RECORDED, READ ONCE. An entry names the APK its rows were measured against; the run records which
+    # one it installed, in one place. A run that never said cannot certify anything, and that is not-certifiable rather
+    # than stale - it is the evidence that is missing, not the entry that is wrong.
+    try:
+        rec = build_at(run)
+        rec_err = None
+    except BuildRecordUnavailable as ex:
+        rec = None
+        rec_err = str(ex)
+
+    fresh, recert, stale, unread, deferred, nc = [], [], [], [], [], []
+    for s in scripts:
+        e = by.get(s)
+        if e is None:
+            unread.append((s, "in the gate and has no entry: pass it on a solo dispatch on a known build, or record it "
+                              "deferred with the run that showed it cannot be driven"))
+            continue
+        d = e.get("deferred")
+        if d is not None:
+            rb = str(d.get("review_by") or "")
+            if not re.match(r"^\d{4}-\d{2}-\d{2}$", rb):
+                unread.append((s, "deferred with no review-by date: a deferral nobody revisits is a deleted row with "
+                                  "extra steps"))
+            elif rb < today:
+                unread.append((s, "deferred with a review date of %s that has passed (today is %s): the deferral is due "
+                                  "to be looked at again" % (rb, today)))
+            else:
+                deferred.append((s, rb, d.get("run")))
+            continue
+        # AN ENTRY THAT NEVER CERTIFIED A PASS CANNOT REFRESH ONE. The pre check refuses a row that is not PASS
+        # (`without measuring anything`), and a post mode that skipped it would take an entry that records MANUAL or
+        # NO-SIGNAL, find a moved file, and print a paste block built on a pass nobody ever measured.
+        if e.get("row") and e.get("row") != "PASS":
+            unread.append((s, "records row %r, so it certifies no measured pass: re-pass it before any entry is edited"
+                              % e.get("row")))
+            continue
+        if not e.get("passing_run") or not e.get("script_sha256"):
+            unread.append((s, "an entry that cannot be read: no passing_run or no script_sha256"))
+            continue
+        tree_file = os.path.join(scripts_dir, s)
+        got = sha_of(tree_file)
+        if got is None:
+            unread.append((s, "the gate runs it and %s holds no such file" % scripts_dir))
+            continue
+        tree_src = sources_at("HEAD", s)
+        tree_ids = declared_at("HEAD", s)
+        tree_digest = row_ids_digest(open(tree_file, encoding="utf-8").read())[0]
+        moved = []
+        if str(e["script_sha256"]) != got:
+            moved.append("script moved (%s -> %s)" % (str(e["script_sha256"])[:8], got[:8]))
+        if e.get("sources_sha256") and tree_src is not None:
+            m = closure_moved(e.get("sources") or [], tree_src)
+            if m is not None:
+                moved.append("closure moved: %s (%s -> %s)"
+                             % (", ".join(m) or "not the same set", str(e.get("sources_sha256"))[:8],
+                                sources_hash(tree_src)[:8]))
+        if not moved:
+            # FRESH BY BYTES, BUT THE ROW SET IS ITS OWN CLAIM. A script can keep its hash and change what it declares
+            # only through an entry that recorded a different set, so a digest that disagrees is a stale entry too.
+            if e.get("row_ids_sha256") and str(e["row_ids_sha256"]) != tree_digest:
+                stale.append((s, ["row set moved (%s -> %s)" % (str(e["row_ids_sha256"])[:8], tree_digest[:8])],
+                              ["the entry certifies a different set of rows from the one the script declares"]))
+            else:
+                fresh.append(s)
+            continue
+        # THE BYTES MOVED. This run's own ledger decides whether it supplies the evidence to edit the entry from.
+        try:
+            led = ledger_at(run, s)
+        except LedgerUnavailable as ex:
+            nc.append((s, moved, "its ledger in this run cannot be read (%s)" % ex))
+            continue
+        why = []
+        if not led["pass"]:
+            why.append("the ledger has no PASS row")
+        if led["fail"]:
+            why.append("%d FAIL row(s) (%s)" % (led["fail"], ", ".join(led["fail_ids"])))
+        if led["invalid"] or led["precondition"]:
+            why.append("%d INVALID and %d PRECONDITION row(s) (%s)"
+                       % (led["invalid"], led["precondition"],
+                          ", ".join(led["invalid_ids"] + led["precondition_ids"])))
+        if tree_ids is not None:
+            wrote = list(led.get("ids") or [])
+            extra = [i for i in wrote if i not in tree_ids]
+            absent = [i for i in tree_ids if i not in wrote]
+            if extra or absent:
+                why.append("the row set differs from the tree's: %d id(s) in the ledger, %d in the tree (%s)"
+                           % (len(wrote), len(tree_ids), ", ".join((extra + absent)[:6])))
+        if not run_commit:
+            why.append("the commit this run checked out is not known, so the entry could not say which bytes ran")
+        if rec_err:
+            why.append("the build this run tested cannot be read (%s)" % rec_err)
+        elif int(rec.get("build") or 0) != int(e.get("build_run") or 0):
+            why.append("it tested build %s, not the entry's %s" % (rec.get("build"), e.get("build_run")))
+        elif e.get("product_tree"):
+            pt = product_at(rec.get("sha")) if rec.get("sha") else None
+            if pt is None:
+                why.append("the product tree of build %s's commit (%s) cannot be resolved here"
+                           % (rec.get("build"), str(rec.get("sha"))[:8]))
+            elif str(e["product_tree"]) != pt:
+                why.append("it tested product tree %s, not the entry's %s" % (pt[:8], str(e["product_tree"])[:8]))
+        if why:
+            # A run that could not be read is not the same as a run that measured a red row. The first is this run's
+            # evidence missing; the second is a regression to investigate before anything is re-certified.
+            if rec_err and len(why) == 1 and why[0].startswith("the build this run tested cannot be read"):
+                nc.append((s, moved, why[0]))
+            else:
+                stale.append((s, moved, why))
+        else:
+            recert.append((s, moved, led, rec, tree_src, tree_digest, e.get("passing_run")))
+
+    for s in fresh:
+        say("gate-entry-post: FRESH %s - its bytes and closure are the entry's, nothing to refresh" % s)
+    for s, rb, r in deferred:
+        say("gate-entry-post: DEFERRED %s - %s, review by %s" % (s, r, rb))
+    for s, moved, why in stale:
+        say("gate-entry-post: STALE %s - %s; this run does not re-certify it: %s"
+            % (s, "; ".join(moved), "; ".join(why)))
+    for s, moved, led, rec, tree_src, tree_digest, prev in recert:
+        say("gate-entry-post: STALE %s - %s; this run re-certifies it: %d PASS row(s), %d row ids match, build %s / tree %s"
+            % (s, "; ".join(moved), led["pass"], len(led.get("ids") or []), rec.get("build"),
+               str(rec.get("sha"))[:8]))
+    for s, moved, reason in nc:
+        say("gate-entry-post: NOT-CERTIFIABLE %s - %s; this run supplies no evidence for it: %s"
+            % (s, "; ".join(moved), reason))
+    for s, why in unread:
+        say("gate-entry-post: UNREADABLE %s - %s" % (s, why))
+    for e in malformed:
+        say("gate-entry-post: RED an entry is not an object with a script: %s" % e)
+    # THE PASTE BLOCK IS PRINTED ONLY FOR A SCRIPT THIS RUN MEASURED. A stale script with no evidence prints its stale
+    # line and no block at all, so nobody can copy an entry out of a run that did not measure the rows it would certify.
+    for s, moved, led, rec, tree_src, tree_digest, prev in recert:
+        block = {"script": s, "basis": "gate-same-rows", "row": "PASS", "passing_run": int(run),
+                 "build_run": int(rec.get("build")), "run_commit": run_commit,
+                 "product_tree": product_at(rec.get("sha")),
+                 "script_sha256": sha_of(os.path.join(scripts_dir, s)),
+                 "sources": [{"path": p, "blob": b} for p, b in (tree_src or [])],
+                 "sources_sha256": sources_hash(tree_src) if tree_src is not None else None,
+                 "row_ids_sha256": tree_digest, "same_rows_as": int(prev) if prev else None, "date": today}
+        say("gate-entry-post: paste into %s:" % path)
+        say("  " + json.dumps(block))
+    say("gate-entry-post: %d fresh, %d re-certified by this run, %d stale, %d unreadable, %d deferred, %d with no "
+        "evidence in run %s" % (len(fresh), len(recert), len(stale), len(unread), len(deferred), len(nc), run))
+    if unread or stale or malformed:
+        return POST_RED
+    if nc:
+        return POST_NOT_CERTIFIABLE
+    return POST_GREEN
 
 
 SELFTEST_WF = """jobs:
@@ -1409,6 +1630,10 @@ def self_test():
         "product tree not a hash", "pass not traced", "build the run did not test", "no build record",
     ])
     fails = 0
+    # THE TOTAL COUNTS EVERY ASSERTION THIS RUN MAKES, NOT ONLY THE TABLE. It printed "52 of 52" while six ad-hoc
+    # assertions ran outside `cases` and appeared in neither number - a total that leaves out the checks it is a total
+    # of, which is the shape this suite exists to refuse. `extra` counts those; the table's own length is `cases`.
+    extra = 0
     import io
     for name, path, kw, want in cases:
         buf = io.StringIO()
@@ -1452,6 +1677,7 @@ def self_test():
     # reported on whatever case ran last and a WRONG case anywhere else was printed and never counted: the self-test
     # said "45 of 45 cases as expected" over three lines that read WRONG. A check that cannot reach its subject, in the
     # certifier's own self-test.
+    extra += 1
     if got_hits != want_hits:
         print("FAIL interpreter paths: expected %s, got %s" % (want_hits, got_hits))
         fails += 1
@@ -1468,6 +1694,10 @@ def self_test():
         ("two roots are refused", ["results.md", "other/results.md", "results.md"], None),
         ("one root alone", ["results.md"], "results.md"),
     ]
+    # ONE LINE PER ASSERTION IS THE INVARIANT THE TOTAL COUNTS: this block prints one line for its four sub-cases,
+    # so it adds one, the same way each ad-hoc block above does. A total that mixes lines and sub-cases is a number
+    # nobody can check against the log.
+    extra += 1
     pick_bad = 0
     for name, names, want in pick_cases:
         try:
@@ -1482,10 +1712,96 @@ def self_test():
     else:
         print("PASS the ledger reader takes the archive's own results.md over a nested run's, and refuses an archive "
               "with no root ledger or two of them")
+    # THE PRE-CONDITION NO LONGER FAILS ON A MOVED FILE, AND THE POST-CONDITION IS WHAT TURNS IT RED. Three cases, and
+    # the first two must fail on the code before POST MODE existed: a check that passes on the old code proves nothing
+    # about the new one.
+    #
+    # (1) PRE MODE, a script whose bytes the tree has moved: exit 0, and the STALE line still names the member. The run
+    # that would refresh the entry is the run this check used to block, so in pre mode the finding is reported and not
+    # fatal.
+    pre_entries = write("pre_moved.json", [entry("a_rows.sh", run_commit="c0", script_sha256="e" * 64,
+                                                 product_tree=trees["c0"]), entry("b_rows.sh")])
+    buf = io.StringIO()
+    got = check(wf, pre_entries, scripts_dir=sd, out=buf, at_commit=at_commit, digest_at=digest_at,
+                product_at=product_at, sources_at=sources_at, ledger_at=ledger_at, ids_at=gap_ids_at,
+                build_at=build_at, today="2026-12-11", freshness=False)
+    body = buf.getvalue()
+    extra += 1
+    if got != 0 or "STALE a_rows.sh" not in body:
+        print("FAIL pre mode on a moved script: expected exit 0 and a STALE line, got exit %d and %r" % (got, body))
+        fails += 1
+    else:
+        print("PASS pre mode reports a moved script as stale and exits 0, so the run that refreshes it can start")
+
+    # (2) POST MODE, the same moved script, and this run's ledger carries a FAIL row: exit 1, not re-certified, and no
+    # paste block - nobody may copy an entry out of a run that measured a red row.
+    def post_products(sha):
+        return trees["c1"] if str(sha) == "f" * 40 else trees.get(str(sha))
+    post_entries = write("post_fail.json", [entry("a_rows.sh", script_sha256="1" * 64), entry("b_rows.sh")])
+    buf = io.StringIO()
+    got = post_check(wf, post_entries, scripts_dir=sd, run="3", out=buf, ledger_at=ledger_at, build_at=build_at,
+                     run_commit="c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
+                     product_at=post_products)
+    body = buf.getvalue()
+    extra += 1
+    if got != POST_RED or "does not re-certify it" not in body or "paste into" in body:
+        print("FAIL post mode over a FAIL-row run: expected exit 1, no paste block, got exit %d and %r" % (got, body))
+        fails += 1
+    else:
+        print("PASS post mode refuses to re-certify a moved script from a run whose ledger carries a FAIL row")
+
+    # (3) POST MODE WITH NO RUN: exit 4, because a check that cannot reach its evidence is not-certifiable and never
+    # green. This is the one input that could turn the post-condition into a pass by omission.
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        got = main(["--mode", "post", "--workflow", wf, "--file", post_entries, "--scripts", sd])
+    extra += 1
+    if got != POST_NOT_CERTIFIABLE:
+        print("FAIL post mode with no run: expected exit 4, got %d (%r)" % (got, buf.getvalue()))
+        fails += 1
+    else:
+        print("PASS post mode with no run is not-certifiable (exit 4), never green")
+
+    # (4) POST MODE, the same moved script and a run that did measure it: exit 0, and the paste block is printed with
+    # the tree's bytes and this run's id, so the refresh is a copy rather than a derivation.
+    def clean_ledger(run, script):
+        return {"pass": 2, "manual": 0, "fail": 0, "no_signal": 0, "invalid": 0, "precondition": 0,
+                "ids": ["A1", "A2"], "no_signal_ids": [], "fail_ids": [], "invalid_ids": [],
+                "precondition_ids": []}
+    buf = io.StringIO()
+    got = post_check(wf, post_entries, scripts_dir=sd, run="1", out=buf, ledger_at=clean_ledger, build_at=build_at,
+                     run_commit="c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
+                     product_at=post_products)
+    body = buf.getvalue()
+    extra += 1
+    if got != POST_GREEN or "re-certifies it" not in body or "paste into" not in body or '"passing_run": 1' not in body:
+        print("FAIL post mode over a re-certifying run: expected exit 0 and a paste block, got exit %d and %r"
+              % (got, body))
+        fails += 1
+    else:
+        print("PASS post mode re-certifies a moved script from the run that measured it and prints the paste block")
+
+    # (5) POST MODE over an entry whose row is not PASS: exit 1 and no paste block. The pre check already refuses such
+    # an entry; a post mode that skipped it would build a paste block on a pass nobody measured.
+    row_entries = write("post_row.json", [entry("a_rows.sh", script_sha256="1" * 64, row="MANUAL"),
+                                          entry("b_rows.sh")])
+    buf = io.StringIO()
+    got = post_check(wf, row_entries, scripts_dir=sd, run="1", out=buf, ledger_at=clean_ledger, build_at=build_at,
+                     run_commit="c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
+                     product_at=post_products)
+    body = buf.getvalue()
+    extra += 1
+    if got != POST_RED or "records row 'MANUAL'" not in body or "paste into" in body:
+        print("FAIL post mode over a non-PASS entry: expected exit 1 and no paste block, got exit %d and %r"
+              % (got, body))
+        fails += 1
+    else:
+        print("PASS post mode refuses an entry whose row is not PASS, and prints no paste block for it")
+
     if fails:
-        print("gate_entry_check self-test: %d of %d case(s) wrong" % (fails, len(cases)))
+        print("gate_entry_check self-test: %d of %d case(s) wrong" % (fails, len(cases) + extra))
         return 1
-    print("gate_entry_check self-test: %d of %d cases as expected" % (len(cases), len(cases)))
+    print("gate_entry_check self-test: %d of %d cases as expected" % (len(cases) + extra, len(cases) + extra))
     return 0
 
 
@@ -1509,6 +1825,18 @@ def main(argv):
     ap.add_argument("--print-ledger", nargs=2, metavar=("RUN", "SCRIPT"),
                     help="print the rows summary one run's results artifact holds; the entry derives this itself, so "
                          "this is for reading, and for an entry that already carries a block to compare against")
+    ap.add_argument("--mode", default="pre", choices=("pre", "post"),
+                    help="pre (the default): the tree-consistency check that runs before the rows job. post: verify the "
+                         "entries against the tree AND against one run's own ledgers, so a moved file fails the run "
+                         "instead of locking the run out - see POST MODE at the foot of this file")
+    ap.add_argument("--run", default=None,
+                    help="with --mode post, the run whose ledgers are the evidence a moved script is re-certified by")
+    ap.add_argument("--rows-result", default=None,
+                    help="with --mode post, the rows job's result (needs.rows.result): a cancelled rows job is "
+                         "not-certifiable, never green")
+    ap.add_argument("--run-commit", default=None,
+                    help="with --mode post, the commit this run checked out (default: GITHUB_SHA); an entry cannot "
+                         "record bytes nobody named")
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
@@ -1551,7 +1879,13 @@ def main(argv):
         build_at = build_record_from_dir(a.build_log_dir)
     else:
         build_at = None
-    return check(a.workflow, a.file, a.scripts, ledger_at=fetcher, build_at=build_at)
+    if a.mode == "post":
+        return post_check(a.workflow, a.file, a.scripts, run=a.run, ledger_at=fetcher, build_at=build_at,
+                          rows_result=a.rows_result, run_commit=a.run_commit)
+    # PRE MODE NO LONGER FAILS ON A MOVED FILE OR CLOSURE. It reports the staleness and exits 0, because the run that
+    # would refresh the entry is the run this check was blocking; the post job is what turns it red, with that run's
+    # ledgers in hand.
+    return check(a.workflow, a.file, a.scripts, ledger_at=fetcher, build_at=build_at, freshness=False)
 
 
 if __name__ == "__main__":
