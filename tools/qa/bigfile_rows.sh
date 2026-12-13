@@ -415,10 +415,12 @@ run_flow() {
   adb push "$OUT/crlf.txt" "$CRLF" >/dev/null
   local BIG_SIZE SCROLL_SIZE; BIG_SIZE=$(dev_size "$BIG"); SCROLL_SIZE=$(dev_size "$SCROLL")
   { printf 'big_size=%s\nscroll_size=%s\ncrlf_sha=%s\n' "${BIG_SIZE:-unreadable}" "${SCROLL_SIZE:-unreadable}" "$(dev_sha "$CRLF")"; } >> "$OUT/paths.txt"
-  fresh clear || { blocked start "${FRESH_FAILED:-cold start did not report a reason}"; return 1; }
+  # PRE-ROWS FAILURES ARE THE WHOLE SESSION'S, NOT ONE ROW'S: blocked() here would write ROWS[STAGE] with STAGE still 0, so BIG-CAP
+  # would carry a row that measured nothing while rows_reached stayed 0, and the gate would name the wrong population.
+  fresh clear || { blocked_all "cold start failed: ${FRESH_FAILED:-cold start did not report a reason}"; return 1; }
   adb shell am force-stop "$PKG" >/dev/null 2>&1; sleep 1
   adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 4
-  skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
+  skipaf || { blocked_all "the all-files dialog could not be dismissed: ${SKIPAF_WHY:-no reason recorded}"; return 1; }
   cshift 43; sleep 3
   probe picker-open || { blocked_all "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
   if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked_all 'the tap on Documents did not land'; return 1; }; sleep 1; fi
@@ -463,6 +465,9 @@ coverage_gate() {
   return 0
 }
 
+# THE ROW FUNCTIONS READ run_flow's LOCALS - TAG, BIG, SCROLL, CTRLFILE, CRLF, BIG_SIZE, SCROLL_SIZE - and that works only by bash's
+# dynamic scoping, i.e. only because run_flow calls them. A row called from anywhere else would read them empty and, with no set -u on
+# them, silently measure the wrong paths; if a row ever needs to run outside run_flow, pass those in rather than let it inherit them.
 row_cap() {
   enter_row 0 || return 1
   local SHA_BEFORE; SHA_BEFORE=$(dev_sha "$BIG")
@@ -829,10 +834,9 @@ PYB
 
 run_flow || true
 coverage_gate
-# THE SCRIPT GATES ITSELF, AND A ROW THAT COULD NOT MEASURE IS NOT A FAILED RUN. Every blocked row returns 1 from run_flow, so this
-# script used to exit 1 on any NO-SIGNAL and paint the job red with a clean ledger - run 49099944682 failed at this step with
-# BIG-CAP waiting and no FAIL row anywhere. NO-SIGNAL is counted and printed and does not fail the run; only a FAIL row does. Exit 3
-# stays reserved for the lib check at the top.
+# THE SCRIPT GATES ITSELF, AND A ROW THAT COULD NOT MEASURE IS NOT A FAILED RUN. A blocked row returns from its own row function now,
+# so the ledger stays whole; what this tail counts is what was written. NO-SIGNAL is counted and printed and does not fail the run;
+# only a FAIL row does, and a coverage red fails it as not certifiable. Exit 3 stays reserved for the lib check at the top.
 PASSN=$(grep -c '| PASS |' "$OUT/results.md" || true)
 FAILN=$(grep -c '| FAIL |' "$OUT/results.md" || true)
 NOSIGNN=$(grep -c '| NO-SIGNAL: ' "$OUT/results.md" || true)
