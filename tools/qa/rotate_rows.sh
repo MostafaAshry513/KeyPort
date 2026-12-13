@@ -111,11 +111,33 @@ restore_branch() { # $1 = first logcat line; the app's own restore decisions in 
 # of the editor; while the soft keyboard is up it is not in the hierarchy at all - the same thing BIG-SCROLL hit (run 49114321897)
 # and fixed the same way: dismiss the keyboard with BACK only when mInputShown says it is up, so nothing else is pressed, then read.
 ime_shown() { adb shell dumpsys input_method 2>/dev/null | grep -o 'mInputShown=[a-z]*' | head -1 | cut -d= -f2; }
-dismiss_ime() { # nothing is pressed unless the IME says it is up: BACK on a screen with no keyboard navigates the app
+dismiss_ime() { # [dump name] : 0 when the app is still on screen afterwards, 1 when the press left it (IME_BACK_WHY says what)
+  # BACK IS NOT GUARDED BY THE APP. MainActivity has no onBackPressed and no BACK arm for EDITOR focus - the BACK handlers are in the
+  # palette, the bars, the menu and the terminal - so a BACK that reaches the editor falls through to super.dispatchKeyEvent and
+  # FINISHES THE ACTIVITY. The dismissal is safe only because the IME is up and no bar owns the keyboard, and mInputShown can lie.
+  # So the press is followed by one dump and one grep: the root node's package decides whether the app is still there. Without this
+  # the row read a launcher screen as an empty caret and wrote a product FAIL for its own keystroke.
+  IME_BACK_WHY=""
   local up; up=$(ime_shown)
-  [ "$up" = true ] || { printf 'ime_dismissed=no (%s)\n' "${up:-unreadable}" >> "$OUT/paths.txt"; return 0; }
+  if [ "$up" != true ]; then printf 'ime_dismissed=no (%s)\n' "${up:-unreadable}" >> "$OUT/paths.txt"; return 0; fi
   adb shell input keyevent 4; sleep 2
   printf 'ime_dismissed=yes\n' >> "$OUT/paths.txt"
+  local name=${1:-imeafter} tabs ed pkg
+  if dump "$name"; then
+    pkg=$(grep -o 'package="[^"]*"' "$OUT/$name.xml" 2>/dev/null | head -1 | cut -d'"' -f2)
+    tabs=$(grep -o 'text="[^"]*"' "$OUT/$name.xml" 2>/dev/null | grep -ci untitled)
+    ed=no; grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/$name.xml" 2>/dev/null && ed=yes
+    printf 'ime_after_dump=%s\nime_after_package=%s\nime_after_tabs=%s\nime_after_editor=%s\n' \
+      "$name" "${pkg:-unreadable}" "${tabs:-0}" "$ed" >> "$OUT/paths.txt"
+    if [ "$pkg" != "app.keyport.ide" ]; then
+      IME_BACK_WHY="the dismissal's BACK left the app: the root node's package is ${pkg:-unreadable}, not app.keyport.ide, so the activity was finished and there is no caret to read"
+      printf 'ime_back_why=%s\n' "$IME_BACK_WHY" >> "$OUT/paths.txt"
+      return 1
+    fi
+    return 0
+  fi
+  printf 'ime_after_dump=%s\nime_after_package=unreadable\nime_after_tabs=unknown\nime_after_editor=unknown\n' "$name" >> "$OUT/paths.txt"
+  return 0
 }
 # THE FOUR PROOFS, one definition each, so both rows and the control read the caret the same way.
 # 1. THE ROTATION HAPPENED. The dump carries rotation="N" on its root and a bounds rectangle; a row that never rotated, or
@@ -164,7 +186,7 @@ rotate_ok() { # status, expected column
 # the cleared start left a doc-less editor, the typing was adopted or lost (F20DIAG, run 48340840561: one of four characters
 # adopted, buffer empty) and this row could only report NO-SIGNAL. Either way the verdict below is about rotate + resume.
 fresh clear; FRESH_RC=$?; WD=0; dismiss_welcome s15w || WD=1; adb shell input tap 400 600; sleep 2; txt "keep"; sleep 1
-dismiss_ime
+dismiss_ime s15postime || true
 # THE PRECONDITION IS THE WORD IN THE BUFFER, read before anything rotates. "Col 5" is the caret after four characters,
 # so a buffer that never received them reports Col 1 and the row used to call that a lost cursor. Same shape as F04.
 texts s15pre >/dev/null; KPW=$(edit_reached s15pre keep 5); KP=1; [ "$WD" = 1 ] && KPW="the Welcome screen could not be dismissed"
@@ -197,7 +219,7 @@ esac
 adb shell settings put system user_rotation 0; sleep 3
 adb shell input keyevent 3; sleep 15; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
 # PROOF 3: the caret comes from a dump taken after the next draw, not from a sleep that happens to end.
-dismiss_ime
+dismiss_ime s16postime || true
 SETTLE_MARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
 # S IS SET ONLY WHEN THE SETTLED DUMP LANDED: an empty S keeps a stale screen out of the cell, and the guard below reads it as
 # the NO-SIGNAL it is rather than as a status line the row happened to see earlier.
@@ -214,6 +236,8 @@ elif [ "${KP:-0}" -eq 0 ]; then
   row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the editor was not reached before the rotation (s15pre): $KPW; so the resume had nothing to keep; status after resume $S; untitled tab nodes on screen then: ${T15:-?}; the app's restore branches in this window: $(restore_branch "$F20MARK")"
 elif [ "$ROT_OK" != yes ]; then
   row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the screen never turned, so this row has no rotate to read: $ROT_WHY (s15land paths.txt)"
+elif [ -n "${IME_BACK_WHY:-}" ]; then
+  row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "$IME_BACK_WHY (paths.txt)"
 elif [ "$SETTLED" != yes ]; then
   row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the caret could not be read from a settled screen: $SETTLE_WHY; before the rotate the welcome overlay was up: $WELCOME_UP and the editor's status line was drawn: $EDITOR_DRAWN (paths.txt)"
 else
@@ -224,7 +248,7 @@ fi
 
 f20tab_hotexit_ok() { [ "${1:-0}" -ge 1 ] && echo 1 || echo 0; }                  # $1 nodes holding the text after the restart
 fresh clear; FRESH_RC=$?; WD3=0; dismiss_welcome s15tw || WD3=1; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "keep"; sleep 1
-dismiss_ime
+dismiss_ime s15tpostime || true
 texts s15tpre >/dev/null; KTW=$(edit_reached s15tpre keep 5); [ "$WD3" = 1 ] && KTW="the Welcome screen could not be dismissed"
 TPRE_CARET=$(status s15tpre); TPRE_COL=$(printf '%s' "$TPRE_CARET" | grep -o 'Col [0-9]*' | grep -o '[0-9]*')
 TPRE_LINES=$(grep -o 'perf: drawmarks lines=[0-9]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1 | cut -d= -f2)
@@ -245,7 +269,7 @@ esac
 { printf 'rotate_tab_land_state=%s\nrotate_tab_rot_ok=%s\nrotate_tab_rot_why=%s\n' "${TLAND:-none}" "$TROT_OK" "$TROT_WHY" >> "$OUT/paths.txt"; }
 adb shell settings put system user_rotation 0; sleep 3
 adb shell input keyevent 3; sleep 15; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
-dismiss_ime
+dismiss_ime s16tpostime || true
 TSETTLE_MARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
 ST=""
 settle_dump "$TSETTLE_MARK" s16t && ST=$(status s16t)
@@ -260,6 +284,8 @@ elif [ -n "$KTW" ]; then
   row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the editor was not reached before the rotation (s15tpre): $KTW; so the resume had nothing to keep; status after resume $ST"
 elif [ "$TROT_OK" != yes ]; then
   row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the screen never turned, so this row has no rotate to read: $TROT_WHY (s15tland paths.txt)"
+elif [ -n "${IME_BACK_WHY:-}" ]; then
+  row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "$IME_BACK_WHY (paths.txt)"
 elif [ "$SETTLED" != yes ]; then
   row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the caret could not be read from a settled screen: $SETTLE_WHY; before the rotate the welcome overlay was up: $TWELCOME_UP and the editor's status line was drawn: $TEDITOR_DRAWN (paths.txt)"
 else

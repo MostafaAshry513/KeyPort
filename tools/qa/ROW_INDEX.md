@@ -425,9 +425,9 @@ Counts, computed from the rows below: 426 carry a guard, 223 derived, 203 proxim
 | F20-HOTEXIT-TAB | run_f01_f22.sh | 1088 | manual | - | FRESH_RC (proximity) |
 | F20-HOTEXIT-TAB | run_f01_f22.sh | 1090 | asserting | - | FRESH_RC (proximity) |
 | F20-HOTEXIT-TAB-CTL | run_f01_f22.sh | 1092 | control | - | FRESH_RC (proximity) |
-| F20-ROTATE-RESUME | rotate_rows.sh | 198 | asserting | - | KP (proximity) |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 239 | asserting | - | FRESH_RC (proximity) |
-| F20-ROTATE-RESUME-TAB-CTL | rotate_rows.sh | 241 | control | - | FRESH_RC (proximity) |
+| F20-ROTATE-RESUME | rotate_rows.sh | 245 | asserting | - | KP (proximity) |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 292 | asserting | - | FRESH_RC (proximity) |
+| F20-ROTATE-RESUME-TAB-CTL | rotate_rows.sh | 294 | control | - | FRESH_RC (proximity) |
 | F20-SETTINGS-RESTORE | run_f01_f22.sh | 939 | asserting | - | TQB1 (proximity) |
 | F21-ABI | run_f01_f22.sh | 813 | asserting | - | FRESH_RC (proximity) |
 | F21-LOGTAG | run_f01_f22.sh | 811 | asserting | - | FRESH_RC (proximity) |
