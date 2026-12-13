@@ -99,7 +99,7 @@ caption_selftest
 # without claiming this run wrote it, while a declared dump that is missing still reds the row.
 # THE SET A CELL MAY STAND ON, which is every dump this script can name in evidence - not every file it writes (the stopped-*.png and
 # waiting-*.png frames are diagnostics nothing cites). A cell that names a file outside this list is prose and is not checked.
-ROW_OUTPUTS="results.md paths.txt stop.txt caption-audit.txt opened-big.xml opened-scroll.xml scrolled.xml opened-noedit.xml afterkey.xml opened-ctrl.xml ctrl-key.xml opened-crlf.xml typed-crlf.xml saved-crlf.xml before.bin after.bin gotoline.xml pal-opened-big.xml pal-opened-scroll.xml pal-opened-noedit.xml pal-opened-crlif.xml af.xml af2.xml picker-open.xml picker-doc.xml picker-folder.xml picker-use.xml picker-confirm.xml picker-allow.xml"
+ROW_OUTPUTS="results.md paths.txt stop.txt caption-audit.txt opened-big.xml opened-scroll.xml scrolled.xml scrolled1.xml scrolled2.xml scrolled3.xml opened-noedit.xml afterkey.xml opened-ctrl.xml ctrl-key.xml opened-crlf.xml typed-crlf.xml saved-crlf.xml before.bin after.bin gotoline.xml pal-opened-big.xml pal-opened-scroll.xml pal-opened-noedit.xml pal-opened-crlif.xml af.xml af2.xml picker-open.xml picker-doc.xml picker-folder.xml picker-use.xml picker-confirm.xml picker-allow.xml"
 STAGE=0
 # A ROW ID IS WRITTEN ONCE: the same guard persist_rows.sh carries, so a row recorded out of order can never be emitted twice.
 WROTE=" "
@@ -230,11 +230,14 @@ for m in re.finditer(NODE, x):
     t = re.search(' text="([^"]*)"', n); d = re.search('content-desc="([^"]*)"', n)
     t = html.unescape(t.group(1)) if t else ''
     d = html.unescape(d.group(1)) if d else ''
-    if d == 'Close tab ' + name:
+    # THE MARKED NODE IS NOT NECESSARILY THE FIRST ONE: the tree panel lists a file before the
+    # tab strip does, unmarked, so answering at the first match said "no" about a document the
+    # app itself was showing as modified. Every node is read, and the marker wins wherever it is.
+    if t == '\u25cf ' + name:
+        print('yes'); raise SystemExit(0)
+    if d == 'Close tab ' + name or t == name:
         seen = True
-    if t in (name, '\u25cf ' + name):
-        print('yes' if t.startswith('\u25cf ') else 'no'); raise SystemExit(0)
-print('absent')
+print('no' if seen else 'absent')
 PYM
 }
 # THE EDITOR'S TEXT IS EXPOSED FOR A NORMAL DOCUMENT AND NOT FOR A CAPPED PREVIEW (verified: the capped dump has no editor node at
@@ -375,11 +378,31 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   else
   # THE GOTO FIELD ACCEPTS DIGITS ONLY (MainActivity.kt:3031-3035), so the typed number cannot leak a character into the buffer.
   type_text "19000"; sleep 1; key enter; sleep 3
-  probe scrolled || { blocked scroll "no readable hierarchy after the line number: $PROBE_WHY"; return 1; }
+  # THE DUMP MUST CARRY A SURFACE. Run 49106352784's scrolled dump held neither a status line nor an editor node because it was taken
+  # while the IME was closing and the editor was resizing, so the row read a screen that was mid-transition. Three attempts, a second
+  # apart, each dump required to carry an editor node or a status line; on exhaustion the row says what every dump lacked and quotes
+  # the logcat line that explains it.
+  local ATT=0 SURF=no SURF_WHY=""
+  while [ "$ATT" -lt 3 ]; do
+    ATT=$((ATT+1))
+    if probe "scrolled$ATT"; then
+      if [ -n "$(status_line "scrolled$ATT")" ] || grep -q 'CodeEditor' "$OUT/scrolled$ATT.xml" 2>/dev/null; then
+        cp "$OUT/scrolled$ATT.xml" "$OUT/scrolled.xml"; SURF=yes; break
+      fi
+      SURF_WHY="${SURF_WHY}attempt$ATT carried neither a status line nor an editor node; "
+    else
+      SURF_WHY="${SURF_WHY}attempt$ATT had no readable hierarchy (${PROBE_WHY:-no reason}); "
+    fi
+    sleep 1
+  done
+  { printf 'scroll_surface_attempts=%s\nscroll_surface_why=%s\n' "$ATT" "${SURF_WHY:-none}"; } >> "$OUT/paths.txt"
+  if [ "$SURF" != yes ]; then
+    local IME; IME=$(grep_since "$MKS" 'settings-ime|sticky-rows')
+    waiting scroll "three dumps after the jump carried no surface - $SURF_WHY the logcat at this point holds '$(printf '%s' "$IME" | cut -c1-160)' (paths.txt logcat-full.txt)"
+  else
   local S1 F1 LN
   S1=$(status_line scrolled); F1=$(status_fields "$S1"); LN=$(sfield "$F1" ln)
   { printf 'scroll_status_line_after=%s\nscroll_ln=%s\n' "$S1" "${LN:-}" >> "$OUT/paths.txt"; }
-  [ -n "$S1" ] || { waiting scroll "the dump after the jump carries no status line at all, so this row cannot read the caret's line (scrolled.xml)"; }
   if [ -n "$S1" ]; then
   # jumpToLine CLAMPS TO THE LAST LINE (MainActivity.kt:3027-3030), so a miss reads Ln 20000 rather than "no change" - name that case.
   if [ "${LN:-}" = 20000 ]; then
@@ -389,6 +412,7 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   [ "${LN:-}" = 19000 ] || { blocked scroll "the editor text holds line 19000 but the status line reads '${S1:-no status line}', not Ln 19000 (paths.txt)" fail; return 1; }
   tab_open scrolled "scroll-$TAG.txt" || { blocked scroll "the tab no longer names scroll-$TAG.txt after the jump (scrolled.xml)" fail; return 1; }
   res BIG-SCROLL "${FEAT['BIG-SCROLL']}" 1 "paths.txt scrolled.xml (the editor holds 'line 19000 ', the status line reads '$S1', and the tab names scroll-$TAG.txt)$(cont_note)$(id_note "$MKS" 'file.window')"
+  fi
   fi
   fi
   fi
@@ -442,12 +466,18 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   [ "$CTRL_TAB0" != yes ] || { blocked noedit "the control document's tab already carries the modified marker before the keystroke (opened-ctrl.xml), so the control could pass without the keystroke doing anything"; return 1; }
   type_text "z"; sleep 1
   probe ctrl-key || { blocked noedit "no readable hierarchy after the control keystroke: $PROBE_WHY"; return 1; }
-  local BUF1 CTRL_MARK CTRL_OK=no
+  local BUF1 CTRL_MARK CTRL_OK=no BUF_STATE
   BUF1=$(editor_text ctrl-key); CTRL_MARK=$(tab_modified ctrl-key "ctrl-$TAG.txt")
-  [ "$BUF1" != "$BUF0" ] && CTRL_OK=yes
+  # AN ABSENT EDITOR NODE IS NOT A READING. In run 49106352784's ctrl-key.xml there is no CodeEditor node at all, so the comparison was
+  # two empty strings and the row recorded "buffer changed: no" about a document the app was showing as modified. The marker reader
+  # carries this control now; the buffer comparison is recorded as unreadable rather than as a negative.
+  if [ -z "$BUF0" ] || [ -z "$BUF1" ]; then BUF_STATE=unreadable
+  elif [ "$BUF1" != "$BUF0" ]; then BUF_STATE=yes
+  else BUF_STATE=no; fi
+  [ "$BUF_STATE" = yes ] && CTRL_OK=yes
   [ "$CTRL_MARK" = yes ] && CTRL_OK=yes
-  { printf 'ctrl_tab_marker=%s\nctrl_buffer_changed=%s\n' "${CTRL_MARK:-unknown}" "$([ "$BUF1" != "$BUF0" ] && echo yes || echo no)"; } >> "$OUT/paths.txt"
-  [ "$CTRL_OK" = yes ] || { blocked noedit "the control's keystroke did not modify the editable document ctrl-$TAG.txt (tab marker '${CTRL_MARK:-unknown}', buffer changed: $([ "$BUF1" != "$BUF0" ] && echo yes || echo no)), so the keystroke mechanism is broken and the refusal above was not what this run saw (ctrl-key.xml)" fail; return 1; }
+  { printf 'ctrl_tab_marker=%s\nctrl_buffer_changed=%s\n' "${CTRL_MARK:-unknown}" "$BUF_STATE"; } >> "$OUT/paths.txt"
+  [ "$CTRL_OK" = yes ] || { blocked noedit "the control's keystroke did not modify the editable document ctrl-$TAG.txt (tab marker '${CTRL_MARK:-unknown}', buffer: $BUF_STATE), so the keystroke mechanism is broken and the refusal above was not what this run saw (ctrl-key.xml)" fail; return 1; }
   res BIG-NO-EDIT "${FEAT['BIG-NO-EDIT']}" 1 "paths.txt afterkey.xml ctrl-key.xml (the z is logged as dpad-key code=54 action=0 with focus=EDITOR edFocus=true primary=true, the status line is unchanged at '$SN0', the tab shows no modified marker, the file's sha256 is unchanged at $SHA_NOW, and the same keystroke modified ctrl-$TAG.txt)$(cont_note)$(id_note "$MKK" 'file.readonly')"
   fi
   fi

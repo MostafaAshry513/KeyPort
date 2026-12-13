@@ -48,6 +48,17 @@ EXPECT = [
     # A dump from a state where no document had focus carries no status line at all. This is
     # the answer the empty-line gate depends on, so it is pinned here.
     ('persist-untitled', 'status_line', [], ''),
+    # Two dumps from run 49106352784, kept because each one caught a reader answering
+    # plausibly and wrongly. In ctrl-key-tree-first the tree panel lists the file unmarked
+    # BEFORE the tab lists it marked, so a first-match reader says "no" about a document the
+    # app itself says is modified. scrolled-no-surfaces is a dump taken during the keyboard
+    # transition: chrome and two tabs, no editor node, no status line - a state a reader must
+    # not mistake for a document.
+    ('ctrl-key-tree-first', 'tab_modified', ['ctrl-115958.txt'], 'yes'),
+    ('ctrl-key-tree-first', 'editor_text', [], ''),
+    ('ctrl-key-tree-first', 'status_line', [],
+     'Plain text, no grammar for .txt  Ln 1, Col 2  UTF-8  LF'),
+    ('scrolled-no-surfaces', 'status_line', [], ''),
 ]
 
 READERS = ['status_line', 'status_fields', 'sfield', 'tab_open', 'tab_modified', 'editor_text']
