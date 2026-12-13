@@ -51,7 +51,7 @@ For each step three things are estimated (full table in `tools/effort.csv`, the 
 
 Effort = days x (1 + 0.2 x (risk - 1)) x (1 + 0.1 x (test - 1)). Weight = effort / total effort x 100, one decimal, summing to 100.
 Estimates are judgment, not measurements. If a step turns out harder or easier, edit `tools/effort.csv`, run `python3 tools/weights.py` and the table is rewritten.
-Total weighted effort: 289.9 units.
+Total weighted effort: 288.24 units.
 
 | ID | Days | Risk | Test | Effort | Weight | Why |
 |---|---|---|---|---|---|---|
@@ -84,7 +84,7 @@ Total weighted effort: 289.9 units.
 | R04 | 4 | 2 | 2 | 5.3 | 1.8 | Second tree backend (SFTP), shared UI, lazy loading |
 | R05 | 7 | 3 | 3 | 11.8 | 4.1 | Multiple emulator sessions, selection model, scrollback search, reconnect state machine |
 | R06 | 10 | 3 | 3 | 16.8 | 5.8 | Two editor instances, shared documents, focus model, layout and session restore |
-| R07 | 14 | 3 | 3 | 23.5 | 7.8 | Sora has no multi-cursor: needs input pipeline, selection model, undo; maybe fork |
+| R07 | 14 | 3 | 3 | 23.5 | 8.4 | Sora has no multi-cursor: needs input pipeline, selection model, undo; maybe fork |
 | R08 | 6 | 3 | 3 | 10.1 | 3.5 | Re-route every shortcut through one table; any slip regresses existing keys |
 | R09 | 3 | 2 | 2 | 4.0 | 1.4 | Preview list, multi-file edit with undo safety, local and remote |
 | R10 | 4 | 2 | 2 | 5.3 | 1.8 | Task definitions, terminal integration, error link parsing |
@@ -131,7 +131,7 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | R04 | Remote folder in sidebar tree with create / rename / delete | 1.8 | v0.22 | - |
 | R05 | Multiple terminals, selection, search, auto reconnect | 4.1 | v0.23 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | R06 | Split editor (side by side) | 5.8 | v0.24 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| R07 | Multi-cursor | 7.8 | v0.25 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| R07 | Multi-cursor | 8.4 | v0.25 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | R08 | Keymap dispatcher and user keybindings.json | 3.5 | v0.26 | v0.28.3, QA 2026-11-29 run 46247751206 |
 | R09 | Replace in files, regex search | 1.4 | v0.27 | v0.28.1, QA 2026-11-29 run 46242639519 |
 | R10 | Tasks and run configs | 1.8 | v0.28 | - |
@@ -142,7 +142,8 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | R15 | Arabic text, RTL, IME, tablet and foldable layout | 3.5 | v0.29.1, arabic_ime_rows run 47294583416 (AR-SOFTKEY-HAND manual) and tablet_rows run 47284656267 | - |
 | R16 | Performance and stability pass | 3.0 | - | - |
 | R17 | Final acceptance | 2.0 | - | - |
-| R18 | Keyboard-first landscape workflow on one build | 2.0 | feat/open-subfolder (unmerged) | - |
+| R18 | Keyboard-first landscape workflow on one build | 1.0 | feat/open-subfolder (unmerged) | - |
+| R19 | First authorization by finger, and a physical keyboard | 0.4 | feat/open-subfolder (unmerged) | - |
 
 `python3 tools/progress.py` recomputes PROGRESS.md from this table.
 
@@ -323,7 +324,7 @@ Acceptance:
 - Closing the tab shown in the other pane closes the split; no crash on rotate or on toggling the split repeatedly
 - Not in this step: restoring the split after the app is killed (the open tabs are restored, the split is not)
 
-### R07 Multi-cursor (7.8 points)
+### R07 Multi-cursor (8.4 points)
 Acceptance:
 - Ctrl+Alt+Down/Up adds a cursor on the next/previous line; Ctrl+D adds the next occurrence as a real cursor
 - Typing, deleting, paste, undo act on all cursors; Esc returns to one
@@ -391,13 +392,13 @@ These are facts about the code as of this commit. They do not change any Verifie
 - Split editor opens the same document in both panes (shared text), so typing shows in both on purpose.
 - Find bar (s8): the first search from the caret now selects the first match at or after it (reads 1/n); short windows use a compact find bar, hide the tab strip while find/go-to is open with the keyboard up, and show a compact status line. Touch-typing into the terminal right after tapping it is handed over by the editor's keyboard connection while the keyboard re-attaches. All unit-tested only; not verified on a device.
 
-### R18 Keyboard-first landscape workflow on one build (2.0 points)
+### R18 Keyboard-first landscape workflow on one build (1.0 points)
 
-The first step of the plan he approved, and until this row existed the table had no line for it, so the first step of the plan
-could never earn a point however well it was measured.
+The first step of the plan he approved. Until this row existed the table had no line for it, so the first step of the plan could
+never earn a point however well it was measured.
 
-Acceptance criteria, each one asserted by a row that fails on a broken build:
-- the project folder is opened and the tree shows it, with the picker driven by keys (SUB-OPEN)
+Acceptance criteria, each one asserted by a row that fails on a broken build, all nine on ONE build:
+- the project folder is open and the tree shows it, with the picker driven by keys (SUB-OPEN)
 - File: Open Subfolder moves the project root into the child folder (SUB-SWITCH); the granted root is a keyboard destination in
   the picker and choosing it moves the project back without a new grant and without the system picker (SUB-BACK); the chosen root
   is restored with the folder after the app is killed and started again (RD-SWITCH, RD-RESTART)
@@ -407,6 +408,19 @@ Acceptance criteria, each one asserted by a row that fails on a broken build:
 - a command already running in the local shell is still running after the switch (TERM-CONTINUES), and a terminal opened after
   the switch starts in the child folder (TERM-NEWROOT)
 
-All nine rows must pass on ONE build for the step to count, and that build must also carry the regression suite. Rows that
-evidence no step are not assigned one: none of the nine is charged to F03, R03 or F20, because no written criterion of those says
-the project root moves.
+WHAT IS NOT IN THIS STEP, and is not thereby dropped: the criteria above are exactly what those nine rows assert. The folder grant
+made with a finger and the workflow repeated on a physical keyboard are NOT among them, because no row here measures either - the
+emulator has no finger and no Bluetooth keyboard. They are R19, unverified, with their own weight, so that this step cannot certify
+more than the feature does.
+
+### R19 First authorization by finger, and a physical keyboard (0.4 points)
+
+Unverified, and it cannot be verified by the emulator: the emulator cannot tap a system picker with a finger and has no Bluetooth
+keyboard. It is written down so that the difference between what R18 proves and what he actually needs is a line in this table
+rather than a silence.
+
+Acceptance criteria, to be measured on his phone:
+- the granted folder is opened for the first time by finger through the system picker, with no adb appops pre-grant and no run-as
+- every R18 leg is repeated on a physical keyboard over Bluetooth: open, switch root, back to root, restart, the dirty refusal, the
+  terminal notice, the running command, the new terminal's root
+- the R18 rows and these agree: a leg that passes in the emulator and fails on the phone is a defect in this step, not in R18
