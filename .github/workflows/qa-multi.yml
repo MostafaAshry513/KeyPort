@@ -365,8 +365,11 @@ jobs:
           # the reason "waiting on id=<id>"; that is the right status (four statuses, no fifth), but a ledger of five NO-SIGNAL rows
           # reads as five unexplained holes unless the merge says what they are waiting for. This line never reads PASS or FAIL.
           if [ -f multi-results.md ]; then
-            waiting=$(grep -o 'waiting on id=[A-Za-z0-9_.]*' multi-results.md | sed 's/waiting on id=//' | sort | uniq -c | sort -rn | awk '{printf "%s (%s)%s", $2, $1, (NR>1 ? ", " : "")}')
-            n=$(grep -c 'waiting on id=' multi-results.md)
+            # GREP EXITS 1 WHEN NOTHING MATCHES, AND THIS STEP RUNS UNDER -e. The first run whose rows were all
+            # measured and none waiting redded here instead of passing: grep found no "waiting on id=" and the
+            # assignment aborted the step. `|| true` is not decoration - the empty case is the good case.
+            waiting=$(grep -o 'waiting on id=[A-Za-z0-9_.]*' multi-results.md | sed 's/waiting on id=//' | sort | uniq -c | sort -rn | awk '{printf "%s (%s)%s", $2, $1, (NR>1 ? ", " : "")}' || true)
+            n=$(grep -c 'waiting on id=' multi-results.md || true)
             if [ "${n:-0}" -gt 0 ]; then
               echo "" >> "$GITHUB_STEP_SUMMARY"
               echo "$n row(s) waiting on product events: $waiting" >> "$GITHUB_STEP_SUMMARY"
