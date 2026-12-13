@@ -91,10 +91,9 @@ blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
   # last one - which loses the first cause, usually the one that matters.
   printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee -a "$OUT/stop.txt"
   if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why"; fi
-  mark_written "${ROWS[$STAGE]}"
   for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do
     written "${ROWS[$i]}" && continue
-    resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: the session stopped at $1"; mark_written "${ROWS[$i]}"
+    resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: the session stopped at $1"
   done
   return 1; }
 # A ROW THAT CANNOT MEASURE BECAUSE THE PRODUCT HAS NOT SPOKEN YET IS NOT A SESSION THAT ENDED. blocked() still ends the session:
@@ -108,7 +107,6 @@ waiting() { frame "waiting-${1}"; local why="$2"
   # A ROW THAT WAITS AFTER AN EARLIER WAIT SAYS SO TOO: only the res emitters appended the note, so in run 49102343422 every row
   # in both ledgers waited and no cell could carry it. CONTINUED_FROM still holds the earlier stage here - it is replaced below.
   resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why$(cont_note)"
-  mark_written "${ROWS[$STAGE]}"
   CONTINUED_FROM="$1"
   return 0; }
 # A ROW THAT RUNS AFTER A WAITED ONE SAYS SO: without the note a later PASS reads as if the session ran straight through.
@@ -122,7 +120,7 @@ resn() { local r=MANUAL
   # ROW_EXPECT_DEAD=1 exempts a recording row written while the app is meant to be dead - see the note in lib/row_cells.inc.sh.
   if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed && r=FAIL; fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
-  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; mark_written "$1"; row_window_close; }
 
 PROBE_WHY=""
 probe() { local name=$1 i=0
@@ -282,11 +280,9 @@ run_flow() {
     resn PERSIST-KILL-KIND "${FEAT['PERSIST-KILL-KIND']}" "the logcat window holds neither a force-stop line nor an OS kill line for $PKG, so this run cannot say which kill it did (paths.txt)"
     # MARKED WRITTEN IN BOTH BRANCHES: without this a later block at STAGE=0 walks the not-run loop over indices 1..2 and re-emits
     # this id, which is the duplicate the written-ids set exists to close.
-    mark_written PERSIST-KILL-KIND
   else
     # NEVER PASS: it is a recorded fact about the run, and its sentence carries the limit PERSIST-REOPEN inherits.
     ROW_EXPECT_DEAD=1 resm PERSIST-KILL-KIND "${FEAT['PERSIST-KILL-KIND']}" 1 "paths.txt (kill_kind=$KILL_KIND, line: $(printf '%s' "$KILL_LINE" | cut -c1-120)); a restore after $KILL_KIND proves less than a restore after an OS kill, and PERSIST-REOPEN is read with that limit"
-    mark_written PERSIST-KILL-KIND
   fi
 
   # ---- restart, then PERSIST-REOPEN reads the restore against the tag ------------------------------------
@@ -356,6 +352,16 @@ run_flow() {
   else
     blocked unsaved "the buffer came back holding '$(buffer_quote afterkill "UNSAVED" | head -c 60)' rather than the unsaved string this run typed; note that an untitled tab has no file, so the disk check above does not apply to it and this row reads the buffer, not a file (afterkill.xml paths.txt)" fail; return 1
   fi
+  # A LEDGER THAT IS SHORTER THAN ITS ROWS IS A SILENT LOSS. Every branch above either writes its row or waits; if one falls through -
+  # as BIG-SCROLL's did in run 49109478633, where an empty status line left nothing in the else - the row is written here as a FAIL
+  # saying so, so the merge's no-FAIL check sees it and the population is never quietly short.
+  local WRITTEN_N=0 r
+  for r in "${ROWS[@]}"; do written "$r" && WRITTEN_N=$((WRITTEN_N+1)); done
+  for r in "${ROWS[@]}"; do
+    written "$r" && continue
+    res "$r" "${FEAT[$r]}" 0 "this row was never written: its code path fell through before any verdict, so nothing here was measured"
+  done
+  { printf 'rows_declared=%s\nrows_written=%s\n' "${#ROWS[@]}" "$WRITTEN_N"; } >> "$OUT/paths.txt"
   return 0
 }
 run_flow

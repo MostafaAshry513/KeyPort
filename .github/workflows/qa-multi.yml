@@ -339,6 +339,17 @@ jobs:
                   if l.startswith('| ') and not l.startswith('| Step |') and not l.startswith('| --- |'):
                       out.append(l); n+=1
                       if '| FAIL |' in l: bad+=1
+              # A LEDGER SHORTER THAN ITS ROWS IS A SILENT LOSS, so the merge compares the population the script declared with the rows
+              # it wrote. A script that falls through a branch writes a FAIL row for the id it never reached, and this catches the case
+              # where even that did not happen.
+              pp=f'parts/multi-{s}/paths.txt'
+              if os.path.exists(pp):
+                  d=w=None
+                  for pl in open(pp,errors='replace'):
+                      if pl.startswith('rows_declared='): d=pl.strip().split('=',1)[1]
+                      elif pl.startswith('rows_written='): w=pl.strip().split('=',1)[1]
+                  if d and w and d!=w:
+                      out.append(f'| MULTI | {s} wrote {w} of the {d} rows it declares | FAIL | the ledger is shorter than its population, so a row was lost rather than measured |'); bad+=1
               if n==0:
                   # THE ROW SAYS WHAT WAS SEEN, NOT A CAUSE IT CANNOT SEE. "wrote no rows" read as a broken script, and
                   # the ids the population check then named as missing were never reached, let alone lost. An arm that
