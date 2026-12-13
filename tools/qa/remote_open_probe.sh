@@ -128,9 +128,16 @@ for m in re.finditer(NODE, x):
     if not d:
         continue
     v = html.unescape(d.group(1))
-    # ONLY A TERMINAL'S TEXT IS A TERMINAL'S TEXT: the longest content-desc on a screen with no terminal is a tab's "Close tab ..."
-    # label, which would read as the shell's output in an evidence cell. The pane carries a shell line or a prompt.
-    if not (('shell' in v.lower()) or ('$' in v) or ('#' in v)):
+    # AN EXCLUSION TEST, NOT AN INCLUSION ONE. An inclusion test ('shell', '$', '#') excludes exactly the states this reader exists to
+    # diagnose: a stalled connect shows "The authenticity of host ... can't be established ... (yes/no)?", "qa@10.0.2.2's password:"
+    # or "Permission denied (publickey,password)", and none of those carries any of those characters. So the two known non-terminal
+    # long descriptions on these screens are excluded by name - a tab's "Close tab ..." label and the status line, which carries
+    # " Ln " and "Col " - and the longest of what remains is the pane.
+    if v.startswith('Close tab '):
+        continue
+    if (' Ln ' in v) and ('Col ' in v):
+        continue
+    if v == 'Code editor':
         continue
     if len(v) > len(best):
         best = v
