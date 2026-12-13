@@ -1,16 +1,21 @@
 # KeyPort progress
 
-Updated: 2026-12-06
+Updated: 2026-12-13
 
-**Verified (the real bar): [###########---------] 55%** (R12: TypeScript and Go verified, Kotlin leg unproven)
+**This file is not the bar.** No percentage is printed, because none can be computed yet: the bar is per
+criterion, and the reader that joins a row's declared criteria to a certifying run's ledger is not wired.
+Until it is, this file names what is true and lists what is claimed.
 
-Built but not yet verified by QA: [########------------] 40%
+The denominator: 42 steps in `ROADMAP.md`'s table, summing to 100.0.
 
-Verified steps: F01, F03, F04, F05, F09, F10, F11, F15, F16, F18, F19, F21, R01b, R02, R05, R06, R07, R08, R09, R12
+- Certified by a certifying run: **R18**, weight 1.0 of 100.0 (1.0% of the bar). **R18 is Verified by this run.**
 
-Built, waiting for QA: F02, F06, F07, F08, F12, F13, F14, F17, F20, F22, R01a, R03, R04, R10, R11, R13, R14, R15
+Claimed and not re-earned (20 steps, 54.5 points): F01, F03, F04, F05, F09, F10, F11, F15, F16, F18, F19, F21, R01b, R02, R05, R06, R07, R08, R09, R12
 
-Not started: R16, R17
+Those marks cite runs from 2026-11-29 and 2026-12-04 on a tree that no longer exists. They are listed so a
+reader sees them and counted nowhere: re-earning one means a certifying run on the current build whose rows
+assert every criterion the step declares.
+
 
 kp-rtl (R15 part 1): RtlScreenshotTest renders Arabic and mixed Arabic/Latin lines and checks edit commands and caret offsets on them; build.yml keeps the unit-test screenshots as an artifact (unit-screenshots). Build run 46757980671 green. Screenshot reviewed: Arabic letters join and shape correctly, mixed lines keep Latin runs left-to-right and Arabic runs right-to-left, numerals and quotes sit in the right place. Not yet checked on a device: caret movement and selection across direction changes with the arrow keys, and Arabic through the soft keyboard in the palette and find bars.
 
