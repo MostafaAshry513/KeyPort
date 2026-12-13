@@ -297,7 +297,8 @@ Not covered:
 Scope, and the sentence this entry exists for: **R18 is Verified by this run.** R18's acceptance criteria are the nine
 step-1 rows; all nine have a passing asserting row in this one ledger, on one build, with step 2's rows in the same
 ledger and no FAIL row anywhere in it. R18 therefore earns its 1.0 point and the bar reads 1.0 of 100 - one step of 41,
-on a build that exists. Step 1: the granted folder is opened with taps on the app's own first-authorization flow
+on a build that exists. The exact share is 0.9992 over the 288.24 denominator (eff 2.88 x 100 / 288.24, printed 1.0);
+entry 5 carries that arithmetic in full. Step 1: the granted folder is opened with taps on the app's own first-authorization flow
 (SUB-OPEN); the project root moves to a child folder by keyboard alone (SUB-SWITCH); from a subfolder the granted root is
 a keyboard destination in the picker and choosing it moves the project back with no new grant and no system picker
 (SUB-BACK); the root moves to the child (RD-SWITCH), is restored with its folder after an `am force-stop` and a fresh
@@ -313,9 +314,9 @@ TERM-EXPLICIT, certified on the screen: one node in `switched.xml` carries both 
 in" and the chord "Ctrl+Shift+", read from the dump taken after the switch's Enter and before any further key, and it
 names no path for the running shell (`notice_verdict=ok`, `notice_on_screen=yes`; the app's own event line reads
 `event_line=present` and is corroboration of which site spoke, not the witness). This supersedes entry 5's exclusion of
-TERM-EXPLICIT: that run's build had no renderer for a message set while the window was squeezed, the product was fixed in
-`4879dcb4` by drawing it in the terminal pane and then in a strip above the editor when neither the pane nor the status
-line is up, and this run is the first to measure the sentence on screen. Entry 3's correction stands as the history of
+TERM-EXPLICIT: that run's build had no renderer for a message set while the window was squeezed, the product was fixed across two
+commits - `dc01ffba` (the terminal pane draws the message) and `4879dcb4` (a strip above the editor for the squeezed state
+where neither the pane nor the status line is up) - and this run is the first to measure the sentence on screen. Entry 3's correction stands as the history of
 the earlier witness.
 
 Limits:
@@ -335,7 +336,9 @@ Limits:
   action=0` at 19:54:20.392, and every ACTION_DOWN clears `statusMsg` (`dispatchKeyEvent`), so the row's own keypress
   cleared the message before it dumped. The verdict does not read that field - it comes from `folder_dirty_events=1`, no
   `folder.same`, and the tree still holding `inner.py` - so nothing in this entry turns on it. The fix is the row's: take
-  the dump immediately after the refused Enter, before any further key, which is the rule TERM-EXPLICIT follows.
+  the dump immediately after the refused Enter, before any further key, which is the rule TERM-EXPLICIT follows. The row also
+  does not record the layout values (`squeeze=1 term=0`) beside `screen_text`, so its cell will keep reading "no" and a later
+  reader will re-open this question; recording them is a row change owed, not a certificate change.
 - Population, read from each leg's own output rather than from the merge, which does not carry these lines:
   subfolder_switch 2 of 2, subfolder_back_to_root 1 of 1, subfolder_restart_dirty 3 of 3, term_newroot_explicit 3 of 3,
   persist_rows 3 of 3, bigfile_rows 4 of 4, rotate_rows 3 of 3 - 19 declared rows, plus ENV-KVM and ENV-ADB which the
