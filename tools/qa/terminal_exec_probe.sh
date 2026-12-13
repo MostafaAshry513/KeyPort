@@ -194,7 +194,7 @@ run_flow() {
   # ---- 0. the witness: does a typed command run and write at all, with no shared folder in the question -----------
   STAGE=0
   skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
-  ensure_panel pane-open 4 || { blocked open "no TerminalPane node appeared after four Ctrl+J checks, so the panel never came up (panel.txt)"; return 1; }
+  ensure_panel pane-open 4 || { blocked open "the panel could not be brought up: ${PANEL_WHY:-see panel.txt}"; return 1; }
   wait_pane pane-open 12 || { blocked witness "no TerminalPane node appeared within 12s of Ctrl+J, so there was no terminal to read (see pane-open.xml)"; return 1; }
   idle_wait tep-open 15; local irc=$?
   [ "$irc" != 0 ] && { blocked witness "the terminal pane could not be read after Ctrl+J (idle_wait exit $irc), so nothing here says whether the shell answered"; return 1; }
@@ -268,7 +268,7 @@ run_flow() {
   clear_path "$S2" || { blocked sub "a leftover $S2 was still on the device after rm"; return 1; }
   { printf 'cwd_sub_child_absent_before=yes\ncwd_sub_root_absent_before=yes\n'; } >> "$OUT/paths.txt"
   skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
-  ensure_panel pane-open 4 || { blocked open "no TerminalPane node appeared after four Ctrl+J checks, so the panel never came up (panel.txt)"; return 1; }
+  ensure_panel pane-open 4 || { blocked open "the panel could not be brought up: ${PANEL_WHY:-see panel.txt}"; return 1; }
   wait_pane pane-open2 12 || { blocked sub "no TerminalPane node appeared within 12s of reopening the terminal (see pane-open2.xml)"; return 1; }
   idle_wait tep-open2 15; irc=$?
   [ "$irc" != 0 ] && { blocked sub "the terminal pane could not be read after reopening it (idle_wait exit $irc)"; return 1; }

@@ -90,8 +90,10 @@ apply() { # sb doc term split ovl fold
   # lib/panel.inc.sh when the sourcing script has it; without it the old chords stay, unchanged, rather than silently doing
   # nothing.
   case $term in
-    panel) if declare -F ensure_panel >/dev/null 2>&1; then ensure_panel qm-panel 3 || true; else kc $CTRL $GRAVE; fi ;;
-    two)   if declare -F ensure_panel >/dev/null 2>&1; then ensure_panel qm-panel 3 || true; kc $CTRL $SHIFT $GRAVE; else kc $CTRL $GRAVE; kc $CTRL $SHIFT $GRAVE; fi ;;
+    panel) ensure_panel qm-panel 3 || echo "qm: the terminal panel was not proven up for the panel) cell (panel.txt)" >> "$OUT/panel.txt" ;;
+    # A CELL THAT COULD NOT PROVE THE PANEL UP DOES NOT PRESS THE SECOND CHORD. Ctrl+Shift+` opens another terminal and only
+    # means "two" once one is proven open; pressing it on an unreadable screen is the blind press this migration removes.
+    two)   ensure_panel qm-panel 3 && kc $CTRL $SHIFT $GRAVE || echo "qm: the terminal panel was not proven up, so the two) cell pressed nothing (panel.txt)" >> "$OUT/panel.txt" ;;
   esac; sleep 2
   [ "$split" = on ] && kc $CTRL $BSLASH
   if [ "$fold" = folded ]; then [ "$term" != none ] && kc $CTRL 8; key 111 2>/dev/null; kc $CTRL $MHOME; kc $CTRL $SHIFT $LBR; fi   # Ctrl+1 focus editor pane (best effort), caret to top, fold

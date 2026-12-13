@@ -219,7 +219,7 @@ run_flow() {
 
   # ---- the terminal cwd follows the root ------------------------------------------------------------
   STAGE=2
-  ensure_panel pane-open 4 || { blocked switch "no TerminalPane node after four Ctrl+J checks (panel.txt)"; return 1; }
+  ensure_panel pane-open 4 || { blocked switch "the panel could not be brought up: ${PANEL_WHY:-see panel.txt}"; return 1; }
   idle_wait sub-term 15; local irc=$?
   [ "$irc" != 0 ] && { blocked cwd "the terminal did not reach a prompt (exit $irc; see sub-term.xml)"; return 1; }
   # THE READING IS A FILE THAT ONLY THE CHILD FOLDER HOLDS, read by a relative path: it can only answer if the shell's cwd
@@ -239,7 +239,7 @@ run_flow() {
 
   # ---- the chosen root survives a restart -----------------------------------------------------------
   STAGE=3
-  ensure_hidden pane-hidden 4 || { blocked switch "the terminal panel could not be hidden (panel.txt)"; return 1; }
+  ensure_hidden pane-hidden 4 || { blocked switch "the panel could not be proven hidden: ${PANEL_WHY:-see panel.txt}"; return 1; }
   adb shell am force-stop "$PKG"; sleep 1
   adb shell am start -n "$PKG/.MainActivity" >/dev/null; sleep 4
   probe restart || { blocked restart "no readable hierarchy after the restart: $PROBE_WHY"; return 1; }

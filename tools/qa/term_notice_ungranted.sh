@@ -137,7 +137,7 @@ run_flow() {
 
   # ---- a terminal, so the switch has one to talk about ---------------------------------------------------
   skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
-  ensure_panel pane-open 4 || { blocked open "no TerminalPane node appeared after four Ctrl+J checks, so the panel never came up (panel.txt)"; return 1; }
+  ensure_panel pane-open 4 || { blocked open "the panel could not be brought up: ${PANEL_WHY:-see panel.txt}"; return 1; }
   probe pane-open || { blocked open "no readable hierarchy after Ctrl+J: $PROBE_WHY"; return 1; }
 
   # ---- the state the row is about: all-files access removed ---------------------------------------------
