@@ -36,6 +36,11 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> 
 CTRL=113; ALT=57; ENTER=66
 key() { case "$1" in enter) set -- 66 ;; tab) set -- 61 ;; escape) set -- 111 ;; back) set -- 4 ;; esac; adb shell input keyevent "$1"; }
 alt() { adb shell input keycombination $ALT "$1"; }
+# `ctrl` WAS CALLED AND NEVER DEFINED. REMOTE-LIST sent `ctrl 44` to leave the terminal for the editor (MainActivity.kt:4521), the
+# shell printed "command not found", the block carried on, and the dump showed the terminal because nothing had been pressed - which
+# the row then reported as "the chord went to the terminal", a cause it had never established. Run 49114321897's REMOTE-LIST and
+# REMOTE-OPEN are NO-SIGNAL for this reason, not for the app's.
+ctrl() { adb shell input keycombination $CTRL "$1"; }
 type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 alive() { adb shell pidof "$PKG" >/dev/null; }
 frame() { adb exec-out screencap -p > "$OUT/$1.png"; }

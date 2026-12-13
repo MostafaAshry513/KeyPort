@@ -82,6 +82,13 @@ jobs:
       matrix: ${{ steps.m.outputs.matrix }}
       scripts: ${{ steps.m.outputs.scripts }}
     steps:
+      # THE SAME STATIC CHECK THE GATE RUNS, HERE, SO A SCRIPT THAT LANDS THROUGH THIS WORKFLOW IS NOT THE ONE PATH NOTHING CHECKS.
+      # A helper called and never defined does not FAIL: the shell prints command not found, the row is never written, and the run
+      # looks shorter instead of wrong (remote_open_probe.sh's `ctrl 44`, which meant Alt+P was never pressed at all).
+      - name: Every helper a QA script calls is defined in it or in its closure
+        run: |
+          python3 tools/qa/helper_defs_check.py --self-test
+          python3 tools/qa/helper_defs_check.py --scripts tools/qa
       - id: m
         run: |
           python3 - <<'PYM' >> "$GITHUB_OUTPUT"
