@@ -124,6 +124,14 @@ Not covered:
 - The persistence, large-file, rotate and SSH rows certified by the two entries above, on their own harness shas.
 - Any row not named above, on any sha other than the one this entry names.
 
+Correction, 2026-12-13 19:06 (QA ruling, run 49135269894): TERM-EXPLICIT was certified above on the app's own event-log line,
+and that witness cannot carry the claim. The row's feature is that the app says on screen that terminals keep the folder they
+started in; `say(id, msg)` sets `statusMsg` and logs the id (MainActivity.kt:312-320), and the only renderer of `statusMsg` is
+the status line, drawn only `if (!showTerm && !squeezed)` (:1402-1404). With a terminal open - the only situation that sentence
+is about - the status line is not drawn, so the notice never reaches the screen. This entry therefore does not certify
+TERM-EXPLICIT: read it as eight step-1 rows plus the terminal-continuation and new-root rows, not nine. The row re-earns its
+place when the product shows the notice and the row asserts it in the dump.
+
 ---
 
 ## 2026-12-13 - run 49132999390
@@ -191,3 +199,68 @@ Not covered:
 - Remote list and remote open, and the subfolder and terminal rows: not part of this run. They are certified, where they are
   certified, by the entries above on their own harness shas.
 - Any row not named above, on any sha other than the one this entry names.
+
+---
+
+## 2026-12-13 - run 49135269894
+
+- Product: `940374620158a1fab4c8365a241dd9e69eb60d4b`, build run `49086083751`
+- Harness: `28e8b39eb49bb226b7d6f969e2328ba0c3e87742` (branch `qa/land-keyboard-flow`), group `cert2`
+- Ledgers: `multi-subfolder_switch.sh`, `multi-subfolder_back_to_root.sh`, `multi-subfolder_restart_dirty.sh`,
+  `multi-term_newroot_explicit.sh`, `multi-persist_rows.sh`, `multi-bigfile_rows.sh`, `multi-rotate_rows.sh` from this run
+- Rows in the merge: 21 - 20 PASS and 1 MANUAL, 0 FAIL, no NO-SIGNAL row. All ten jobs of the run are success.
+- Certified set: 19 PASS rows - 16 product rows, ENV-KVM and ENV-ADB as the run's preconditions, and
+  F20-ROTATE-RESUME-TAB-CTL as the control that proves the rotate verdict refuses a lost cursor, a wrong column and a
+  missing measured column. The control certifies the verdict, not the app.
+- Two rows are not certified and are named under Not covered: PERSIST-KILL-KIND, MANUAL by design, and TERM-EXPLICIT, which
+  the ledger wrote PASS and this entry reads as MANUAL for the reason in the first limit below.
+
+Scope: the milestone's step 1 and step 2 hold together in one run on one build. Step 1: the granted folder is opened with taps
+on the app's own first-authorization flow (SUB-OPEN); the project root moves to a child folder by keyboard alone (SUB-SWITCH);
+from a subfolder the granted root is a keyboard destination in the picker and choosing it moves the project back with no new
+grant and no system picker (SUB-BACK); the root moves to the child (RD-SWITCH), is restored with its folder after an
+`am force-stop` and a fresh start (RD-RESTART), and a switch is refused while a tab has unsaved edits with the root left
+where it was (RD-DIRTY); a command already running in the local shell survives the switch and runs to its end (TERM-CONTINUES:
+`DONE` written 46s after the submit, through a switch that took 27s, with every pre-existing shell still present, `143` -> `143`);
+and a terminal opened after the switch starts in the child folder (TERM-NEWROOT: `pwd` reads
+`/storage/emulated/0/Documents/KpFlow/sub`). Step 2, on the same build and harness: the persistence, large-file, encoding and
+rotate/resume rows of the entries above hold again (PERSIST-REOPEN, PERSIST-UNSAVED, BIG-CAP, BIG-SCROLL, BIG-NO-EDIT,
+ENC-ROUNDTRIP, F20-ROTATE-RESUME, F20-ROTATE-RESUME-TAB).
+
+This is the first entry that certifies step 2 alongside step 1. What the bar's rule tests is coexistence - that a step's rows
+survive being run with the earlier steps - and the one row that failed to hold up here, TERM-EXPLICIT, fails the same way in
+step 1's alone run, so it is not an interference effect and it does not weaken the pairing.
+
+Limits:
+
+- TERM-EXPLICIT is not certified, and this is a product finding rather than a row defect. The ledger wrote PASS on the app's own
+  event-log line (`id=term.cwd` carrying the sentence) and recorded that the status line text was not in the dump. QA traced the
+  reason: `say(id, msg)` sets `statusMsg` and logs the id (MainActivity.kt:312-320), and the only renderer of `statusMsg` is the
+  status line, drawn only `if (!showTerm && !squeezed)` (:1402-1404). With a terminal open - the only situation that sentence is
+  about - the status line is not drawn, so the notice never reaches the screen. The same defect is recorded as a correction on
+  entry 3, where TERM-EXPLICIT was certified on the same witness.
+- RD-DIRTY's cell says the same about the refusal text ("the refusal text was no in the dump") and RD-DIRTY stays certified: its
+  claim is that the switch is refused and the root does not move, both measured (the app logged `id=folder.dirty` with the
+  refusal sentence and no `folder.same`, and the tree still carries `inner.py`). The missing screen text belongs to the product
+  finding above, not against that row.
+- Geometry: 2400x1080 at density 420, set and asserted by all four step-1 scripts. `geometry.txt` is identical in all four
+  artifacts - `Physical size: 1080x2400 / Override size: 2400x1080 / Physical density: 420` - and the run's own log shows the
+  override applied before the script started (`adb shell wm size 2400x1080; adb shell wm density 420` ... then
+  `Override size: 2400x1080`). This entry makes a geometry claim and no rotation claim: none of these nine rows calls `land()`
+  or `port()`, and the rotate rows here are F20's background-and-resume pair, not a layout claim at another orientation.
+- The restore rows were proven after `am force-stop`, a cold process restart. They do not cover an LMK kill or a death under
+  memory pressure, and PERSIST-KILL-KIND (MANUAL by design) is the fact behind this limit: the kill it recorded was
+  `am force-stop`.
+- Population, per script, read from each job's own output: subfolder_switch 2 of 2, subfolder_back_to_root 1 of 1,
+  subfolder_restart_dirty 3 of 3, term_newroot_explicit 3 of 3, persist_rows 3 of 3, bigfile_rows 4 of 4, rotate_rows 3 of 3 -
+  19 declared rows, plus ENV-KVM and ENV-ADB which the workflow writes, which is the 21 in the merge.
+
+Not covered:
+
+- TERM-EXPLICIT: the on-screen notice is not rendered while a terminal is open (the product finding above). The row needs the
+  product to show it and the row to assert it in the dump, taken before any further key, because `statusMsg` is cleared on the
+  next ACTION_DOWN (:1946). The invariant to match is "Terminals keep the folder they started in".
+- PERSIST-KILL-KIND is a recorded fact, not a certified row.
+- The landscape rows: certified by entry 4 for run 49132999390 and not part of this run. Two entries never both cover landscape;
+  entry 4 is the one that does, and this entry makes no layout claim at either geometry.
+- Remote list and remote open, and any other row not named above, on any sha other than the one this entry names.
