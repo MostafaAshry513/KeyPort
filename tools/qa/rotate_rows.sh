@@ -67,6 +67,20 @@ PYT
 }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return $?; adb shell input tap $xy; sleep 1.5; return 0; }
 alive() { adb shell pidof $PKG >/dev/null || { sleep 2; adb shell pidof $PKG >/dev/null; }; }
+# THE SOURCED EMITTER'S CONTRACT IS FOUR ARGUMENTS: lib/rows.inc.sh's resn is `resn ID FEATURE OK EVIDENCE`, OK is ignored and the
+# evidence is $4. The row bodies came from run_f01_f22.sh, whose local resn is the three-argument form, so every reason landed in $3
+# and every row came out "NO-SIGNAL:" with nothing after it (run 49118021544 wrote both rotate rows that way). The calls below use
+# the four-argument form, and this preflight refuses to run rather than write a reasonless row if the sourced emitter changes.
+declare -f resn | grep -q 'NO-SIGNAL: \$4' || { echo "FATAL: the sourced resn does not write its fourth argument as the reason" >&2; exit 3; }
+# AND NO ROW IS EVER WRITTEN WITH AN EMPTY REASON. A reasonless NO-SIGNAL reads like a measurement that produced nothing, when what
+# happened is that the row's own read never ran: run 49118021544 wrote both rotate rows as "NO-SIGNAL:" with nothing after it, and
+# nothing in the ledger could say which guard had fired. row_ns is the only way these rows write a NO-SIGNAL, and it supplies a
+# reason when the caller has none.
+row_ns() { # id feature reason
+  local why=${3:-}
+  [ -n "$why" ] || why="the row's own read never ran: its guard fired without a reason, which is the harness's, not the app's"
+  resn "$1" "$2" "" "$why"
+}
 
 edit_reached() { # $1 = dump name, $2 = the typed word, $3 = the caret column it leaves
   local f="$OUT/$1.xml" st; st=$(status "$1")
@@ -172,13 +186,13 @@ if [ "${FRESH_RC:-0}" != 0 ]; then
   # A COLD START THAT NEVER ARRIVED IS NOT A VERDICT ABOUT THE PRODUCT. The library's fresh() returns 1 with the wait in
   # FRESH_SECONDS and the dump count in FRESH_ITERATIONS; a row that reads the screen after that is reading a screen that
   # was never ready, so it refuses and names the wait instead of printing whatever was there as a PASS or a FAIL.
-  resn F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the app never reached the editor in ${FRESH_SECONDS:-?}s over ${FRESH_ITERATIONS:-?} dump(s) (the cold-start wait is the library's ${FRESH_TIMEOUT:-90}s deadline), so this row has no reading of the resume"
+  row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the app never reached the editor in ${FRESH_SECONDS:-?}s over ${FRESH_ITERATIONS:-?} dump(s) (the cold-start wait is the library's ${FRESH_TIMEOUT:-90}s deadline), so this row has no reading of the resume"
 elif [ "${KP:-0}" -eq 0 ]; then
-  resn F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the editor was not reached before the rotation (s15pre): $KPW; so the resume had nothing to keep; status after resume $S; untitled tab nodes on screen then: ${T15:-?}; the app's restore branches in this window: $(restore_branch "$F20MARK")"
+  row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the editor was not reached before the rotation (s15pre): $KPW; so the resume had nothing to keep; status after resume $S; untitled tab nodes on screen then: ${T15:-?}; the app's restore branches in this window: $(restore_branch "$F20MARK")"
 elif [ "$ROT_OK" != yes ]; then
-  resn F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the screen never turned, so this row has no rotate to read: $ROT_WHY (s15land paths.txt)"
+  row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the screen never turned, so this row has no rotate to read: $ROT_WHY (s15land paths.txt)"
 elif [ "$SETTLED" != yes ]; then
-  resn F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the caret could not be read from a settled screen: $SETTLE_WHY, so the status line '${S:-none}' is not a reading of the caret after the resume (paths.txt)"
+  row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the caret could not be read from a settled screen: $SETTLE_WHY, so the status line '${S:-none}' is not a reading of the caret after the resume (paths.txt)"
 else
   ok=$(rotate_ok "$S" "$PRE_COL")
   res F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" $ok "the caret was '$PRE_CARET' before the rotate (${PRE_LINE_COUNT:-?} lines drawn) and '$S' after the resume, compared column to column against the measured $PRE_COL; $ROT_WHY; the caret was read from a settled dump ($SETTLE_WHY); untitled tab nodes on screen then: ${T15:-?}; the app's config-change and restore branches in this window: $(restore_branch "$F20MARK"))"
@@ -214,13 +228,13 @@ if [ "${FRESH_RC:-0}" != 0 ]; then
   # A COLD START THAT NEVER ARRIVED IS NOT A VERDICT ABOUT THE PRODUCT. The library's fresh() returns 1 with the wait in
   # FRESH_SECONDS and the dump count in FRESH_ITERATIONS; a row that reads the screen after that is reading a screen that
   # was never ready, so it refuses and names the wait instead of printing whatever was there as a PASS or a FAIL.
-  resn F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the app never reached the editor in ${FRESH_SECONDS:-?}s over ${FRESH_ITERATIONS:-?} dump(s) (the cold-start wait is the library's ${FRESH_TIMEOUT:-90}s deadline), so this row has no reading of the resume"
+  row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the app never reached the editor in ${FRESH_SECONDS:-?}s over ${FRESH_ITERATIONS:-?} dump(s) (the cold-start wait is the library's ${FRESH_TIMEOUT:-90}s deadline), so this row has no reading of the resume"
 elif [ -n "$KTW" ]; then
-  resn F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the editor was not reached before the rotation (s15tpre): $KTW; so the resume had nothing to keep; status after resume $ST"
+  row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the editor was not reached before the rotation (s15tpre): $KTW; so the resume had nothing to keep; status after resume $ST"
 elif [ "$TROT_OK" != yes ]; then
-  resn F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the screen never turned, so this row has no rotate to read: $TROT_WHY (s15tland paths.txt)"
+  row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the screen never turned, so this row has no rotate to read: $TROT_WHY (s15tland paths.txt)"
 elif [ "$SETTLED" != yes ]; then
-  resn F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the caret could not be read from a settled screen: $SETTLE_WHY, so the status line '${ST:-none}' is not a reading of the caret after the resume (paths.txt)"
+  row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the caret could not be read from a settled screen: $SETTLE_WHY, so the status line '${ST:-none}' is not a reading of the caret after the resume (paths.txt)"
 else
   res F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" $(rotate_ok "$ST" "$TPRE_COL") "the caret was '$TPRE_CARET' before the rotate (${TPRE_LINES:-?} lines drawn) and '$ST' after the resume, compared column to column against the measured $TPRE_COL; $TROT_WHY; the caret was read from a settled dump ($SETTLE_WHY); the word was in the buffer before rotating (s15tpre.xml)"
 fi

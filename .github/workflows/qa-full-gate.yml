@@ -48,6 +48,15 @@ jobs:
         run: |
           python3 tools/qa/gate_entry_check.py --self-test
           python3 tools/qa/gate_entry_check.py
+      # EVERY HELPER A SCRIPT CALLS MUST BE DEFINED IN IT OR IN SOMETHING IT SOURCES. bash -n cannot see an undefined command -
+      # it is a runtime error - so a mechanical move that drops four definitions costs a whole device run before anyone knows
+      # (rotate_rows.sh, run 49116567116: tapt, alive, res and a rotation rule). helper_defs_check.py already stated this rule
+      # and was wired into apply_patch.sh only, so a script landing by any other path was never checked. It is static and takes
+      # a couple of seconds; here it runs on every gate, whatever path the tree arrived by.
+      - name: Every helper a QA script calls is defined in it or in its closure
+        run: |
+          python3 tools/qa/helper_defs_check.py --self-test
+          python3 tools/qa/helper_defs_check.py --scripts tools/qa
       # A member the aggregate never reads is a member whose rows are never counted, which is how ime_overlay_rows.sh
       # came to be in the gate and absent from its table.
       - name: The aggregate pins every job this gate runs

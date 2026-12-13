@@ -15,7 +15,7 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 434 carry a guard, 226 derived, 208 proximity (48%), and 0 of the proximity rows name the default the row does read. Of the derived rows, 68 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+Counts, computed from the rows below: 426 carry a guard, 223 derived, 203 proximity (48%), and 0 of the proximity rows name the default the row does read. Of the derived rows, 68 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
 
 | Row | Script | Line | Kind | Mutation | Guard |
 | --- | --- | --- | --- | --- | --- |
@@ -425,17 +425,9 @@ Counts, computed from the rows below: 434 carry a guard, 226 derived, 208 proxim
 | F20-HOTEXIT-TAB | run_f01_f22.sh | 1088 | manual | - | FRESH_RC (proximity) |
 | F20-HOTEXIT-TAB | run_f01_f22.sh | 1090 | asserting | - | FRESH_RC (proximity) |
 | F20-HOTEXIT-TAB-CTL | run_f01_f22.sh | 1092 | control | - | FRESH_RC (proximity) |
-| F20-ROTATE-RESUME | rotate_rows.sh | 175 | manual | - | FRESH_RC |
-| F20-ROTATE-RESUME | rotate_rows.sh | 177 | manual | - | KP |
-| F20-ROTATE-RESUME | rotate_rows.sh | 179 | manual | - | KP (proximity) |
-| F20-ROTATE-RESUME | rotate_rows.sh | 181 | manual | - | KP (proximity) |
-| F20-ROTATE-RESUME | rotate_rows.sh | 184 | asserting | - | KP (proximity) |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 217 | manual | - | FRESH_RC |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 219 | manual | - | FRESH_RC (proximity) |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 221 | manual | - | FRESH_RC (proximity) |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 223 | manual | - | FRESH_RC (proximity) |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 225 | asserting | - | FRESH_RC (proximity) |
-| F20-ROTATE-RESUME-TAB-CTL | rotate_rows.sh | 227 | control | - | FRESH_RC (proximity) |
+| F20-ROTATE-RESUME | rotate_rows.sh | 198 | asserting | - | KP (proximity) |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 239 | asserting | - | FRESH_RC (proximity) |
+| F20-ROTATE-RESUME-TAB-CTL | rotate_rows.sh | 241 | control | - | FRESH_RC (proximity) |
 | F20-SETTINGS-RESTORE | run_f01_f22.sh | 939 | asserting | - | TQB1 (proximity) |
 | F21-ABI | run_f01_f22.sh | 813 | asserting | - | FRESH_RC (proximity) |
 | F21-LOGTAG | run_f01_f22.sh | 811 | asserting | - | FRESH_RC (proximity) |
