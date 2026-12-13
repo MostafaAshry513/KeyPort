@@ -267,6 +267,8 @@ Limits:
   the 42 steps as they stand sum to about 101.4. The file does not yet hold the denominator this arithmetic uses, and
   that gap is fixed by putting both new steps into `tools/effort.csv` and into ROADMAP's table and recomputing every
   weight against 288.24 - not by changing a number here.
+  CORRECTED AT `2a49009f`: R18 and R19 are in `tools/effort.csv` and in ROADMAP.md's table, every weight is recomputed
+  against 288.24, and the 42 rows now sum to 100.0.
 - Population, per script, read from each job's own output: subfolder_switch 2 of 2, subfolder_back_to_root 1 of 1,
   subfolder_restart_dirty 3 of 3, term_newroot_explicit 3 of 3, persist_rows 3 of 3, bigfile_rows 4 of 4, rotate_rows 3 of 3 -
   19 declared rows, plus ENV-KVM and ENV-ADB which the workflow writes, which is the 21 in the merge.
