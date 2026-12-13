@@ -1,4 +1,6 @@
 # KeyPort roadmap
+| R18 | 2 | 2 | 3 | 2.9 | 1.0 | Keyboard-first landscape workflow on one build: a palette command, switchRoot, a tree reload, a dirty guard, the notice and a persisted root - the picker and SAF already exist |
+| R19 | 1 | 1 | 3 | 1.2 | 0.4 | First authorization by finger and a physical keyboard: the SAF folder grant done by a finger on his phone, and every row of R18 repeated on a Bluetooth keyboard - the emulator can measure neither |
 
 Goal: a keyboard-first native Android editor that is close to VS Code for daily work on a VPS, driven from a phone with a Bluetooth keyboard.
 The whole project is worth 100 points. Every step has a weight and written acceptance criteria. The v0.28.3 QA run (46247751206) separately verified the 28d active-tab scroll path for Ctrl+N; the tree-open tab-scroll path remains unverified pending a corrected QA interaction.
@@ -143,7 +145,7 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | R16 | Performance and stability pass | 3.0 | - | - |
 | R17 | Final acceptance | 2.0 | - | - |
 | R18 | Keyboard-first landscape workflow on one build | 1.0 | feat/open-subfolder (unmerged) | - |
-| R19 | First authorization by finger, and a physical keyboard | 0.4 | feat/open-subfolder (unmerged) | - |
+| R19 | First authorization by finger, and a physical keyboard | 0.4 | - | - |
 
 `python3 tools/progress.py` recomputes PROGRESS.md from this table.
 
