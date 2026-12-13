@@ -78,7 +78,7 @@ caption_audit() {
 caption_selftest
 STAGE=0
 blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
-  crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
+  crashed && why="$why; $(crash_note)"
   printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee "$OUT/stop.txt"
   if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why"; fi
   return 1; }

@@ -86,7 +86,7 @@ WROTE=" "
 mark_written() { WROTE="$WROTE$1 "; }
 written() { case "$WROTE" in *" $1 "*) return 0 ;; esac; return 1; }
 blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
-  crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
+  crashed && why="$why; $(crash_note)"
   # tee -a, NOT tee: with the continuation below there can be several stops in one session, and an overwriting tee kept only the
   # last one - which loses the first cause, usually the one that matters.
   printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee -a "$OUT/stop.txt"
@@ -102,7 +102,7 @@ blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
 # precondition from nothing (own alive check, own buffer, own read).
 CONTINUED_FROM=""
 waiting() { frame "waiting-${1}"; local why="$2"
-  crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
+  crashed && why="$why; $(crash_note)"
   printf 'Waiting at %s (nosignal): %s\n' "$1" "$why" | tee -a "$OUT/stop.txt"
   # A ROW THAT WAITS AFTER AN EARLIER WAIT SAYS SO TOO: only the res emitters appended the note, so in run 49102343422 every row
   # in both ledgers waited and no cell could carry it. CONTINUED_FROM still holds the earlier stage here - it is replaced below.

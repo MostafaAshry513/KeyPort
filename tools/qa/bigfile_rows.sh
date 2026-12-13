@@ -112,7 +112,7 @@ written() { case "$WROTE" in *" $1 "*) return 0 ;; esac; return 1; }
 # Every row establishes its own precondition from nothing (own alive check, own open with its own proof, own mark), so a block in
 # one row is not a reason to lose the rows behind it.
 blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal}
-  crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
+  crashed && why="$why; $(crash_note)"
   printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee -a "$OUT/stop.txt"
   if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why"; fi
   CONTINUED_FROM="$1"
@@ -144,7 +144,7 @@ enter_row() { STAGE=$1; ROWS_REACHED=$((ROWS_REACHED + 1)); printf 'row_entered=
 # precondition from nothing (own alive check, own open with its own proof, own mark).
 CONTINUED_FROM=""
 waiting() { frame "waiting-${1}"; local why="$2"
-  crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
+  crashed && why="$why; $(crash_note)"
   printf 'Waiting at %s (nosignal): %s\n' "$1" "$why" | tee -a "$OUT/stop.txt"
   # A ROW THAT WAITS AFTER AN EARLIER WAIT SAYS SO TOO: only the res emitters appended the note, so in run 49102343422 every row
   # in both ledgers waited and no cell could carry it. CONTINUED_FROM still holds the earlier stage here - it is replaced below.
