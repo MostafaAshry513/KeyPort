@@ -80,7 +80,10 @@ PYR
 #    row waits for the next one after its own mark and dumps after it. No new draw inside the wait is a NO-SIGNAL on this read,
 #    never a verdict - the caret may well be right on a screen the row could not read.
 SETTLED=no SETTLE_WHY=""
-settle_dump() { # dump name : wait for a draw the row has not seen, then dump; SETTLED/SETTLE_WHY say what happened
+settle_dump() { # mark, dump name : wait for a draw the row has not seen, then dump; SETTLED/SETTLE_WHY say what happened
+  # SETTLED IS CLEARED HERE, NOT AT DEFINITION. It was set once at the top of the file, so row one's success left it yes and row
+  # two's failure could not clear it: the TAB row would then skip its own settled guard and read a dump that never landed.
+  SETTLED=no; SETTLE_WHY=""
   local mark=$1 name=$2 i before after
   before=$(grep -c 'perf: drawmarks lines=' "$OUT/logcat-full.txt" 2>/dev/null || true); before=${before:-0}
   for i in 1 2 3 4 5; do
@@ -120,7 +123,7 @@ adb shell settings put system user_rotation 1; sleep 3; shot 15-landscape
 # PROOF 1: the rotation is a reading, not an assumption. rotation="1" with the dimensions swapped is what says the screen this
 # row is about actually turned, and it is read while the device is still in landscape.
 dump s15land; LAND=$(rot_state s15land)
-ROT_OK=no; ROT_WHY="the dump after the rotate reads '${LAND:-none}'"
+ROT_OK=no; ROT_WHY="before the rotate the screen read '${PRE_ROT:-none}' and after it read '${LAND:-none}'"
 case "$LAND" in "1 "*) LW=${LAND#1 }; LW=${LW%x*}; LH=${LAND##*x}
   case "$PRE_ROT" in "0 "*) PW=${PRE_ROT#0 }; PW=${PW%x*}; PH=${PRE_ROT##*x}
     [ "$LW" -gt "$LH" ] && [ "$PW" -lt "$PH" ] && { ROT_OK=yes; ROT_WHY="rotation=1 and ${PW}x${PH} -> ${LW}x${LH}"; } ;;
@@ -131,7 +134,10 @@ adb shell settings put system user_rotation 0; sleep 3
 adb shell input keyevent 3; sleep 15; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
 # PROOF 3: the caret comes from a dump taken after the next draw, not from a sleep that happens to end.
 SETTLE_MARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
-settle_dump "$SETTLE_MARK" s16 && S=$(status s16) || S=$(status s16)
+# S IS SET ONLY WHEN THE SETTLED DUMP LANDED: an empty S keeps a stale screen out of the cell, and the guard below reads it as
+# the NO-SIGNAL it is rather than as a status line the row happened to see earlier.
+S=""
+settle_dump "$SETTLE_MARK" s16 && S=$(status s16)
 shot 16-resumed
 { printf 'rotate_settled=%s\nrotate_settle_why=%s\nrotate_resumed_caret=%s\n' "$SETTLED" "${SETTLE_WHY:-none}" "${S:-none}" >> "$OUT/paths.txt"; }
 if [ "${FRESH_RC:-0}" != 0 ]; then
@@ -162,7 +168,7 @@ TPRE_ROT=$(rot_state s15tpre)
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1; sleep 3; shot 15t-landscape
 dump s15tland; TLAND=$(rot_state s15tland)
-TROT_OK=no; TROT_WHY="the dump after the rotate reads '${TLAND:-none}'"
+TROT_OK=no; TROT_WHY="before the rotate the screen read '${TPRE_ROT:-none}' and after it read '${TLAND:-none}'"
 case "$TLAND" in "1 "*) TLW=${TLAND#1 }; TLW=${TLW%x*}; TLH=${TLAND##*x}
   case "$TPRE_ROT" in "0 "*) TPW=${TPRE_ROT#0 }; TPW=${TPW%x*}; TPH=${TPRE_ROT##*x}
     [ "$TLW" -gt "$TLH" ] && [ "$TPW" -lt "$TPH" ] && { TROT_OK=yes; TROT_WHY="rotation=1 and ${TPW}x${TPH} -> ${TLW}x${TLH}"; } ;;
@@ -172,7 +178,8 @@ esac
 adb shell settings put system user_rotation 0; sleep 3
 adb shell input keyevent 3; sleep 15; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
 TSETTLE_MARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
-settle_dump "$TSETTLE_MARK" s16t && ST=$(status s16t) || ST=$(status s16t)
+ST=""
+settle_dump "$TSETTLE_MARK" s16t && ST=$(status s16t)
 shot 16t-resumed
 { printf 'rotate_tab_settled=%s\nrotate_tab_settle_why=%s\nrotate_tab_resumed_caret=%s\n' "$SETTLED" "${SETTLE_WHY:-none}" "${ST:-none}" >> "$OUT/paths.txt"; }
 if [ "${FRESH_RC:-0}" != 0 ]; then

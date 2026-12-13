@@ -359,12 +359,17 @@ jobs:
                   # stops early writes its rows now (r12_kotlin_rows.sh flush_rows), so a ledger with no row in it is an
                   # arm that died before its first row; either way the evidence is in that arm's own artifact.
                   out.append(f'| MULTI | {s} stopped before writing any row | FAIL | results.md carries the header only, so no row from this arm was measured; its dumps, logcat and probe window are in the multi-{s} artifact |'); bad+=1
+          # THE LEDGER POINTS AT THE CERTIFICATE, AND ONLY AT IT. The certificate carries the scope and the limits in its own
+          # words; this line is what makes a ledger readable without a second document being remembered.
+          out.append('')
+          out.append('scope and limits: tools/qa/CERTIFICATE.md, entry %s' % os.environ.get('RUN_ID',''))
           open('multi-results.md','w').write('\n'.join(out)+'\n')
           print('\n'.join(out))
           sys.exit(1 if bad else 0)
           PYU
         env:
           SCRIPTS: ${{ needs.prep.outputs.scripts }}
+          RUN_ID: ${{ github.run_id }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
