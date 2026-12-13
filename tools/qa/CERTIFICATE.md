@@ -11,6 +11,12 @@ edited.
 Each entry carries: the date, the run id, the product sha with its build run id, the harness sha, the certified row ids, one
 sentence of scope, the limits as bullets, and what the certificate does not cover as bullets.
 
+**How a row's status is decided, so a judge note cannot stand in for a verdict.** A row whose verdict is computed from the dump
+is PASS or FAIL, and it may also invite a human look: its cell says "optional look". A row whose claim has no computed verdict is
+MANUAL, and its cell says "required judgement". The word REQUIRED never appears in a PASS cell. Run 49132999390 had L7 written as
+PASS with "REQUIRED screenshot judgment" in its cell, and what L7 computes is only that KeyPort is in the foreground: it would
+have been a PASS with the popup missing, clipped or under the keyboard.
+
 ---
 
 ## 2026-12-13 - run 49114321897
@@ -125,11 +131,15 @@ Not covered:
 - Product: `940374620158a1fab4c8365a241dd9e69eb60d4b`, build run `49086083751`
 - Harness: `880447194fb86603be8b9a33a7ad21349d826ca1` (branch `qa/land-keyboard-flow`)
 - Ledgers: `multi-landscape_rows.sh`, `multi-persist_rows.sh`, `multi-bigfile_rows.sh`, `multi-rotate_rows.sh` from this run
-- Rows in the merge: 32 - 25 PASS and 7 MANUAL, 0 FAIL. ENV-KVM and ENV-ADB are the run's preconditions, counted in the 25.
-- Certified rows, all PASS in this run: L1A, L1B, L3A, L3B, L3bA, L3bB, L6A, L6B, L7A, L7B, L8A, L8B, L9A, L9B,
+- Rows in the merge: 32 - 23 PASS and 9 MANUAL, 0 FAIL. ENV-KVM and ENV-ADB are the run's preconditions, counted in the 23.
+- Certified rows, all PASS in this run: L1A, L1B, L3A, L3B, L3bA, L3bB, L6A, L6B, L8A, L8B, L9A, L9B,
   PERSIST-REOPEN, PERSIST-UNSAVED, BIG-CAP, BIG-SCROLL, BIG-NO-EDIT, ENC-ROUNDTRIP, F20-ROTATE-RESUME,
   F20-ROTATE-RESUME-TAB. F20-ROTATE-RESUME-TAB-CTL passed as the control that proves the rotate verdict refuses a lost
   cursor, a wrong column and a missing measured column; it certifies the verdict, not the app.
+- The nine MANUAL rows are L2A, L2B, L4A, L4B, L5A, L5B, L7A, L7B and PERSIST-KILL-KIND: L2A, L2B, L5A and L5B carry
+  NO-SIGNAL evidence, and L4A, L4B, L7A, L7B and KILL-KIND are judgement rows. L7A and L7B are MANUAL and not PASS: the row's
+  verdict is a foreground check, so it says nothing about whether the popup is on screen, and QA ruled it out of the certified
+  set for that reason.
 
 Scope: the app's landscape layout holds at two geometries it sets and proves it reached - 2400x1080 at density 420 and
 1604x720 at density 280 - with the tab bar, status bar and chrome inside the window and nothing off-screen (L1A chrome 20%,
@@ -137,8 +147,8 @@ status bottom 1014 <= 1080; L1B chrome 28%, status bottom 676 <= 720); the palet
 or more result rows at both (L3A 5 rows, L3B 11), and scrolls with the keyboard up while leaving rows out of view (L3bA 3
 rows left, L3bB 2); the file tree ends where the app's own layout rule puts it, read from the app's `layout` line and the
 tree's measured right edge (L8A w=914dp panel=255dp rail=46, expected 790, measured 772 of 2400; L8B w=917dp panel=256dp,
-expected 528, measured 516 of 1604); the soft keyboard and the completion popup stay inside the window at both sizes (L6A,
-L6B, L7A, L7B); and a document survives a full portrait-landscape-portrait round trip at both sizes, `Ln 15, Col 4` read on
+expected 528, measured 516 of 1604); the soft keyboard is shown with the status line either hidden or inside the top 70% of
+the window at both sizes (L6A, L6B); and a document survives a full portrait-landscape-portrait round trip at both sizes, `Ln 15, Col 4` read on
 either side (L9A, L9B). Alongside them, on the same build and harness: the persistence, large-file and encoding rows of the
 two entries above (PERSIST-REOPEN, PERSIST-UNSAVED, BIG-CAP, BIG-SCROLL, BIG-NO-EDIT, ENC-ROUNDTRIP) and the rotate/resume
 rows (F20-ROTATE-RESUME, F20-ROTATE-RESUME-TAB) hold again on this sha.
@@ -158,9 +168,10 @@ Limits:
 - The restore rows were proven after `am force-stop`, a cold process restart. They do not cover an LMK kill or a death under
   memory pressure, and PERSIST-KILL-KIND (MANUAL by design) is the fact behind this limit: the kill it recorded was
   `am force-stop`.
-- Four PASS cells carry a note inviting a screenshot look - L3A/L3B "judge clipped list, keyboard overlap", L6A/L6B "JUDGE:
-  editor area still usable", L7A/L7B "REQUIRED screenshot judgment". Their assertion is the measured bounds in the cell, and
-  the note is an invitation, not a condition. L4A and L4B are MANUAL for the opposite reason: a screenshot is all they have.
+- Four PASS cells also invite a look a human may take - L3A/L3B "judge clipped list, keyboard overlap", L6A/L6B "JUDGE:
+  editor area still usable" - and their verdicts do not depend on it: L3 asserts the palette's input node is on screen with at
+  least three result rows visible, L6 asserts the IME is shown and the status line hidden or its top under 70% of the height,
+  both read from the dump. L4A, L4B, L7A and L7B are MANUAL because there is no computed verdict behind them at all.
 - The landscape job's population step reads `20 row(s) written, 0 FAIL` and `row population: 10 of 10 row ids the index
   declares have a row`. Before `88044719` that instrument could not pass on this script at all - it paired the declared
   `L1` with nothing and reddened a green ledger - so an earlier landscape dispatch's red job colour was the checker, not
@@ -172,6 +183,10 @@ Not covered:
   is meant to sit above could not be read, and the caret could not be read after the fold chip tap, so `Ln 5` has no
   measurement behind it.
 - L4A and L4B: MANUAL, awaiting the screenshot judgement of pane widths, divider, tab strip per pane and gutter clipping.
+- L7A and L7B: MANUAL, and the completion popup's on-screen placement is unmeasured in this run. The row computed a verdict from
+  KeyPort being in the foreground and nothing else, so a popup missing, clipped or under the keyboard would still have read PASS.
+  It needs a computed verdict - the popup node's bounds inside the editor area and above the keyboard, with at least one
+  completion item visible - before it can be certified.
 - PERSIST-KILL-KIND is a recorded fact, not a certified row.
 - Remote list and remote open, and the subfolder and terminal rows: not part of this run. They are certified, where they are
   certified, by the entries above on their own harness shas.
