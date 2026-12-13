@@ -10,11 +10,11 @@
 # is recovered at the next check. Both record what they FOUND rather than what they assumed, in $OUT/panel.txt.
 #
 # Needs: OUT, dump (lib/dump.inc.sh), pane_state (lib/term_verified.inc.sh), adb.
-panel_up() { # name : 0 when the dump carries a TerminalPane node
-  # TWO READERS, ONE ANSWER. A script that already sources lib/dump.inc.sh gets the freshness-checked dump; one that does
-  # not falls back to a plain uiautomator dump, which is enough for a state probe that is retried anyway. Both answer the
-  # same question - is a terminal on this screen - by looking for the pane node rather than by asking what the last chord
-  # was supposed to do.
+panel_state3() { # name : 0 the panel is up, 1 it is not, 2 the screen could not be read
+  # THREE ANSWERS, BECAUSE TWO MERGE A HOLE INTO A FACT. A dump that failed or was killed leaves no file, and a grep over a
+  # missing file answers "no pane" - identical to a genuinely hidden panel. In the ensure_hidden direction that would return
+  # success without having read a screen, and the caller would then drive the picker over a panel that may still be up. This
+  # is the same three-answer shape tv_term_idle uses for the shell's input line.
   if declare -F dump >/dev/null 2>&1; then
     dump "$1" >/dev/null 2>&1
   else
@@ -22,29 +22,41 @@ panel_up() { # name : 0 when the dump carries a TerminalPane node
     adb shell uiautomator dump /sdcard/panel.xml >/dev/null 2>&1
     adb exec-out cat /sdcard/panel.xml > "$OUT/$1.xml" 2>/dev/null
   fi
-  grep -q 'TerminalPane' "$OUT/$1.xml" 2>/dev/null
-}
-ensure_panel() { # name [tries] : 0 when the terminal panel is on screen
-  local name=$1 tries=${2:-4} i=0
-  while [ "$i" -lt "$tries" ]; do
-    i=$((i+1))
-    if panel_up "$name"; then printf 'panel: up on check %s (no chord pressed)\n' "$i" >> "$OUT/panel.txt"; return 0; fi
-    printf 'panel: not on screen on check %s, pressing Ctrl+J\n' "$i" >> "$OUT/panel.txt"
-    adb shell input keycombination 113 38
-    sleep 2
-  done
-  printf 'panel: still not on screen after %s checks\n' "$tries" >> "$OUT/panel.txt"
+  [ -s "$OUT/$1.xml" ] || return 2
+  grep -q '<hierarchy' "$OUT/$1.xml" 2>/dev/null || return 2
+  grep -q 'TerminalPane' "$OUT/$1.xml" 2>/dev/null && return 0
   return 1
 }
-ensure_hidden() { # name [tries] : 0 when no TerminalPane node is on screen
-  local name=$1 tries=${2:-4} i=0
+panel_up() { panel_state3 "$1" && return 0; return 1; }
+ensure_panel() { # name [tries] : 0 when the terminal panel is on screen
+  local name=$1 tries=${2:-4} i=0 rc
   while [ "$i" -lt "$tries" ]; do
     i=$((i+1))
-    if ! panel_up "$name"; then printf 'panel: hidden on check %s (no chord pressed)\n' "$i" >> "$OUT/panel.txt"; return 0; fi
-    printf 'panel: on screen on check %s, pressing Ctrl+J to hide it\n' "$i" >> "$OUT/panel.txt"
-    adb shell input keycombination 113 38
-    sleep 2
+    panel_state3 "$name"; rc=$?
+    case "$rc" in
+      0) printf 'panel: up on check %s (no chord pressed)\n' "$i" >> "$OUT/panel.txt"; return 0 ;;
+      2) printf 'panel: screen unreadable on check %s\n' "$i" >> "$OUT/panel.txt" ;;
+      *) printf 'panel: not on screen on check %s, pressing Ctrl+J\n' "$i" >> "$OUT/panel.txt"
+         adb shell input keycombination 113 38; sleep 2 ;;
+    esac
+    sleep 1
   done
-  printf 'panel: still on screen after %s checks\n' "$tries" >> "$OUT/panel.txt"
+  printf 'panel: not up after %s checks\n' "$tries" >> "$OUT/panel.txt"
+  return 1
+}
+ensure_hidden() { # name [tries] : 0 when the panel is provably not on screen
+  local name=$1 tries=${2:-4} i=0 rc
+  while [ "$i" -lt "$tries" ]; do
+    i=$((i+1))
+    panel_state3 "$name"; rc=$?
+    case "$rc" in
+      1) printf 'panel: hidden on check %s (no chord pressed)\n' "$i" >> "$OUT/panel.txt"; return 0 ;;
+      2) printf 'panel: screen unreadable on check %s, so the panel state is unknown\n' "$i" >> "$OUT/panel.txt" ;;
+      *) printf 'panel: on screen on check %s, pressing Ctrl+J to hide it\n' "$i" >> "$OUT/panel.txt"
+         adb shell input keycombination 113 38; sleep 2 ;;
+    esac
+    sleep 1
+  done
+  printf 'panel: could not be shown hidden after %s checks\n' "$tries" >> "$OUT/panel.txt"
   return 1
 }

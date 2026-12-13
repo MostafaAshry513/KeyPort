@@ -15,6 +15,14 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 . "$HERE/lib/chrome_budget.inc.sh"   # the chrome budget in dp, one definition for every row that asserts it
+
+# PROVE THE CALL, NOT JUST THE INCLUDE. An undefined helper returns 127, and a guard written as `ensure_panel ... || blocked`
+# then reports a panel state for a function that does not exist - the skipaf bug of run 49084523868, one layer up. This stops
+# the run before any row if the include did not land.
+for _fn in ensure_panel ensure_hidden; do
+  declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so lib/panel.inc.sh was not sourced" >&2; exit 3; }
+done
+
 anr_suppress "$OUT" setup || true
 # A result that cannot name its build is not evidence. Until 2026-12-08 a matrix artifact held no build id at all: the
 # only record of which APK a cell measured was the dispatch call, so run 47963929913's landscape reds could not even be
@@ -77,7 +85,14 @@ apply() { # sb doc term split ovl fold
     tabs3) for k in 1 2 3; do kc $CTRL 42; txt "def f$k():"; key 66; txt "    x = $k"; key 66; txt "    return x"; key 66; done ;;
   esac
   [ "$sb" = open ] && kc $CTRL 30                # Ctrl+Shift+E opens the explorer sidebar
-  case $term in panel) kc $CTRL $GRAVE ;; two) kc $CTRL $GRAVE; kc $CTRL $SHIFT $GRAVE ;; esac; sleep 2
+  # THE PANEL STATE IS READ, NOT COUNTED. Ctrl+` and Ctrl+Shift+` both toggle the terminal (MainActivity.kt:2038-2041), so a
+  # matrix cell that presses them blind inherits whatever state the cell before it left. ensure_panel/ensure_hidden come from
+  # lib/panel.inc.sh when the sourcing script has it; without it the old chords stay, unchanged, rather than silently doing
+  # nothing.
+  case $term in
+    panel) if declare -F ensure_panel >/dev/null 2>&1; then ensure_panel qm-panel 3 || true; else kc $CTRL $GRAVE; fi ;;
+    two)   if declare -F ensure_panel >/dev/null 2>&1; then ensure_panel qm-panel 3 || true; kc $CTRL $SHIFT $GRAVE; else kc $CTRL $GRAVE; kc $CTRL $SHIFT $GRAVE; fi ;;
+  esac; sleep 2
   [ "$split" = on ] && kc $CTRL $BSLASH
   if [ "$fold" = folded ]; then [ "$term" != none ] && kc $CTRL 8; key 111 2>/dev/null; kc $CTRL $MHOME; kc $CTRL $SHIFT $LBR; fi   # Ctrl+1 focus editor pane (best effort), caret to top, fold
   case $ovl in
