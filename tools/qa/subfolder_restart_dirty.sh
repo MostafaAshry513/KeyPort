@@ -9,7 +9,7 @@ set -u
 APK=$1; OUT=${2:-subfolder-rd-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
-printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
+: > "$OUT/results.md"    # the ledger file exists before the provenance stamp appends to it
 . "$HERE/lib/anr.inc.sh"
 . "$HERE/lib/ready.inc.sh"
 . "$HERE/lib/row_cells.inc.sh"
@@ -18,6 +18,9 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 # silently missing from a ledger that then looks complete.
 declare -F stamp_provenance >/dev/null || { echo "FATAL: stamp_provenance is not defined, so lib/provenance.inc.sh was not sourced" >&2; exit 3; }
 stamp_provenance
+# THE HEADER GOES AFTER THE STAMP: written first, the stamp landed between the separator row and the first data row, which
+# ends the markdown table and orphans every row below it.
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 
 CTRL=113; SHIFT=59; ENTER=66; DOWN=20
 key() { case "$1" in enter) set -- 66 ;; tab) set -- 61 ;; del) set -- 67 ;; escape) set -- 111 ;; esac; adb shell input keyevent "$1"; }
