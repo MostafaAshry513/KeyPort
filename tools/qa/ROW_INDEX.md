@@ -426,9 +426,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F20-HOTEXIT-TAB | run_f01_f22.sh | 1098 | manual | - | FRESH_RC (proximity) | F20 |
 | F20-HOTEXIT-TAB | run_f01_f22.sh | 1100 | asserting | - | FRESH_RC (proximity) | F20 |
 | F20-HOTEXIT-TAB-CTL | run_f01_f22.sh | 1102 | control | - | FRESH_RC (proximity) | F20 |
-| F20-ROTATE-RESUME | rotate_rows.sh | 302 | asserting | - | KP (proximity) | F20 |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 351 | asserting | - | FRESH_RC (proximity) | F20 |
-| F20-ROTATE-RESUME-TAB-CTL | rotate_rows.sh | 353 | control | - | FRESH_RC (proximity) | F20 |
+| F20-ROTATE-RESUME | rotate_rows.sh | 315 | asserting | - | KP (proximity) | F20 |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 368 | asserting | - | FRESH_RC (proximity) | F20 |
+| F20-ROTATE-RESUME-TAB-CTL | rotate_rows.sh | 370 | control | - | FRESH_RC (proximity) | F20 |
 | F20-SETTINGS-RESTORE | run_f01_f22.sh | 949 | asserting | - | TQB1 (proximity) | F20 |
 | F21-ABI | run_f01_f22.sh | 823 | asserting | - | FRESH_RC (proximity) | F21 |
 | F21-LOGTAG | run_f01_f22.sh | 821 | asserting | - | FRESH_RC (proximity) | F21 |
