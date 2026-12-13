@@ -144,9 +144,13 @@ anr_suppress() { # <out-dir> [tag]
 # tool's own record, a dumpsys line captured into logcat, another process's message about this app - set CRASH_KIND=anr and
 # the row reported an ANR the framework never declared. The pattern now requires the emitting tag, which is the only thing
 # that makes the line the framework's verdict about this package.
-# THE PATTERN IS BUILT INSIDE crashed(), NOT BY A HELPER BESIDE IT: row_window_selftest.sh extracts crashed() out of this
-# file and sources it alone, so a function that calls a sibling would run there with the sibling undefined - and an empty
-# pattern matches every line, which is a reader that reports an ANR on any log at all.
+# THE PATTERN HAS ONE HOME AND EVERY READER ASKS FOR IT, so a count and a verdict cannot disagree about what an ANR is.
+# row_window_selftest.sh extracts BOTH this function and crashed() and sources them together, because a reader extracted
+# without the function it calls ran with an empty pattern - which matches every line and reports an ANR on any log at all.
+anr_frame_re() { # the extended regex for THIS app's own ANR line: the framework's tag, then the package, then a boundary
+  local esc=${PKG//./\\.}
+  printf '(ActivityManager|ActivityTaskManager)[^:]*: ANR in %s([ (:]|$)' "$esc"
+}
 
 crash_note() {
   case "${CRASH_KIND:-unknown}" in
@@ -165,8 +169,8 @@ crashed() { # 0 when the app under test died inside THIS ROW'S window
   local from=$(( ${ROWLOG:-0} + 1 )) w
   w=$(tail -n +"$from" "${OUT:-}/logcat-full.txt" 2>/dev/null)
   [ -n "$w" ] || return 1
-  local esc=${PKG//./\\.}
-  local anre="(ActivityManager|ActivityTaskManager)[^:]*: ANR in $esc([ (:]|$)"
+  local anre; anre=$(anr_frame_re)
+  [ -n "$anre" ] || { CRASH_KIND=unknown; return 1; }   # no pattern, no reading: never an empty grep
   if printf '%s\n' "$w" | grep -A3 "FATAL EXCEPTION" | grep -q "Process: $PKG" \
      || printf '%s\n' "$w" | grep -qE "$anre" \
      || printf '%s\n' "$w" | grep -q "Cmdline: $PKG\$"; then

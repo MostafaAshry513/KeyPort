@@ -34,16 +34,17 @@ PKG=app.keyport.ide
 python3 - "$HERE/lib/anr.inc.sh" > "$tmp/crashed.sh" <<'PY'
 import sys, re
 s = open(sys.argv[1], errors="replace").read()
-i = re.search(r'^crashed\(\)\s*\{', s, re.M).start()
-d = 0
-for j in range(s.index("{", i), len(s)):
-    if s[j] == "{": d += 1
-    elif s[j] == "}":
-        d -= 1
-        if d == 0:
-            print(s[i:j+1]); break
+for name in ('anr_frame_re', 'crashed'):
+    i = re.search(r'^' + name + r'\(\)\s*\{', s, re.M).start()
+    d = 0
+    for j in range(s.index("{", i), len(s)):
+        if s[j] == "{": d += 1
+        elif s[j] == "}":
+            d -= 1
+            if d == 0:
+                print(s[i:j+1]); break
 PY
-[ -s "$tmp/crashed.sh" ] || { echo "row_window_selftest: could not extract crashed() from lib/anr.inc.sh"; exit 1; }
+[ -s "$tmp/crashed.sh" ] || { echo "row_window_selftest: could not extract anr_frame_re() and crashed() from lib/anr.inc.sh"; exit 1; }
 
 # THE PRE-PATCH READER, extracted from a file that still carries one and renamed, so both can be sourced together and
 # compared on the same log. Extracted rather than sourced: that file also carries rows, and its own res() would run.
