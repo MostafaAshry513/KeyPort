@@ -100,7 +100,7 @@ caption_selftest
 # without claiming this run wrote it, while a declared dump that is missing still reds the row.
 # THE SET A CELL MAY STAND ON, which is every dump this script can name in evidence - not every file it writes (the stopped-*.png and
 # waiting-*.png frames are diagnostics nothing cites). A cell that names a file outside this list is prose and is not checked.
-ROW_OUTPUTS="results.md paths.txt stop.txt caption-audit.txt opened-big.xml opened-scroll.xml scrolled.xml scrolled1.xml scrolled2.xml scrolled3.xml preenter.xml postenter.xml afterime.xml goline2.xml preime.xml postime.xml opened-noedit.xml afterkey.xml opened-ctrl.xml ctrl-key.xml opened-crlf.xml typed-crlf.xml saved-crlf.xml before.bin after.bin gotoline.xml pal-opened-big.xml pal-opened-scroll.xml pal-opened-noedit.xml pal-opened-crlf.xml af.xml af2.xml picker-open.xml picker-doc.xml picker-folder.xml picker-use.xml picker-confirm.xml picker-allow.xml"
+ROW_OUTPUTS="results.md paths.txt stop.txt caption-audit.txt opened-big.xml opened-scroll.xml scrolled.xml scrolled1.xml scrolled2.xml scrolled3.xml preenter.xml postenter.xml afterime.xml goline2.xml preime.xml postime.xml opened-noedit.xml afterkey.xml afn.xml opened-ctrl.xml ctrl-key.xml opened-crlf.xml typed-crlf.xml saved-crlf.xml before.bin after.bin gotoline.xml pal-opened-big.xml pal-opened-scroll.xml pal-opened-noedit.xml pal-opened-crlf.xml af.xml af2.xml picker-open.xml picker-doc.xml picker-folder.xml picker-use.xml picker-confirm.xml picker-allow.xml"
 STAGE=0
 # A ROW ID IS WRITTEN ONCE: the same guard persist_rows.sh carries, so a row recorded out of order can never be emitted twice.
 WROTE=" "
@@ -571,8 +571,8 @@ row_scroll() {
   # TWO WITNESSES THAT THE CARET MOVED: the status line's Ln, and the drawn target line in the editor. A run whose keyboard keeps
   # the status line out of the hierarchy still saw the jump, and a row that called that a lost jump would red a true PASS.
   local JUMP_WITNESS="" STATUS_STALE=no
-  if [ "${LN_AFTER:-}" = 400 ]; then JUMPED=enter; JUMP_WITNESS="the status line reads Ln 400"
-  elif [ "$TARGET_DRAWN" = yes ]; then JUMPED=enter; JUMP_WITNESS="the editor draws 'line 400 ' and the status line was not in the hierarchy"; fi
+  if [ "${LN_AFTER:-}" = 400 ]; then JUMPED=enter; JUMP_WITNESS="the status line, Ln 400"
+  elif [ "$TARGET_DRAWN" = yes ]; then JUMPED=enter; JUMP_WITNESS="the drawn target line, with the status line absent because the bar's keyboard covered it"; fi
   { printf 'goto_jump_witness=%s\n' "${JUMP_WITNESS:-none}" >> "$OUT/paths.txt"; }
   # WHICH OF QA'S CASES THIS IS, from the keys and the field, and written whether or not the jump landed.
   if [ -n "$JUMPED" ]; then KCAUSE=jumped
