@@ -36,8 +36,13 @@ res() { # id feature ok evidence
     echo "| $i0 | $f0 | NO-SIGNAL | $e0 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL"; row_window_close; return
   fi
   local r=PASS; [ "$3" = 1 ] || r=FAIL
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  # THE SAME RULE AS resn BELOW: a device that is gone is not an app that died. Run 49091197253 lost emulator-5554 mid-run and its
+  # row was written FAIL with NO-SIGNAL evidence. When adb cannot see the device the row keeps the verdict its measurement gave; the
+  # app-death and crash checks only run against a reachable device.
+  if adb get-state >/dev/null 2>&1; then
+    alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+    crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 
