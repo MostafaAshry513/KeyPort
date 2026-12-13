@@ -115,13 +115,16 @@ dev_cmd() { # command line, the absolute file it writes, seconds per attempt
   done
   return 1
 }
-skipaf() {
+skipaf() { # 0 when no dialog is up or it is gone afterwards; 1 only when it is still there
   probe af 2>/dev/null || return 0
-  if xml_has af 'Allow all files access'; then
-    control_tap afn 'NOT NOW' || return 1
-    sleep 2
-    printf 'setup: the all-files dialog was up and was dismissed with NOT NOW\n' >> "$OUT/setup.txt"
-  fi
+  xml_has af 'Allow all files access' || return 0
+  # THE BUTTON IS TAPPED WHEN IT IS THERE AND BACK DISMISSES IT WHEN IT IS NOT. Run 49084523868 reported "the dialog is up
+  # and the tap on NOT NOW did not land" while its own stop screenshot is the Welcome screen with no dialog: the function it
+  # called was not defined in that script at all, so the guard fired on a command that does not exist.
+  if control_tap afn 'NOT NOW'; then sleep 2; else adb shell input keyevent 4; sleep 2; fi
+  probe af2 2>/dev/null || return 0
+  if xml_has af2 'Allow all files access'; then SKIPAF_WHY="the all-files dialog is still up after NOT NOW and Back"; return 1; fi
+  printf 'setup: the all-files dialog was dismissed\n' >> "$OUT/setup.txt"
   return 0
 }
 run_flow() {
@@ -147,7 +150,7 @@ run_flow() {
   { printf 'appops after clear: %s\n' "$(storage_grant)"; } >> "$OUT/setup.txt"
   adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 4
 
-  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
+  skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
   cshift 43; sleep 3
   probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
   if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land ($PROBE_WHY)"; return 1; }; sleep 1; fi
@@ -158,7 +161,7 @@ run_flow() {
 
   # ---- a terminal open BEFORE the switch, with a command already running in it --------------------------
   STAGE=0
-  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
+  skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
   ctrl 38; sleep 2
   wait_pane pane-open 12 || { blocked open "no TerminalPane node appeared within 12s of Ctrl+J (see pane-open.xml)"; return 1; }
   idle_wait tep-open 15 || { blocked open "the terminal did not reach a prompt after Ctrl+J (see tep-open.xml)"; return 1; }

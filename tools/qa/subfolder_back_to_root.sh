@@ -112,6 +112,18 @@ for i, (_, v) in enumerate(rows):
 raise SystemExit(1)
 PYIDX
 }
+skipaf() { # 0 when no dialog is up or it is gone afterwards; 1 only when it is still there
+  probe af 2>/dev/null || return 0
+  xml_has af 'Allow all files access' || return 0
+  # THE BUTTON IS TAPPED WHEN IT IS THERE AND BACK DISMISSES IT WHEN IT IS NOT. Run 49084523868 reported "the dialog is up
+  # and the tap on NOT NOW did not land" while its own stop screenshot is the Welcome screen with no dialog: the function it
+  # called was not defined in that script at all, so the guard fired on a command that does not exist.
+  if control_tap afn 'NOT NOW'; then sleep 2; else adb shell input keyevent 4; sleep 2; fi
+  probe af2 2>/dev/null || return 0
+  if xml_has af2 'Allow all files access'; then SKIPAF_WHY="the all-files dialog is still up after NOT NOW and Back"; return 1; fi
+  printf 'setup: the all-files dialog was dismissed\n' >> "$OUT/setup.txt"
+  return 0
+}
 run_flow() {
   adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
   adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
@@ -140,7 +152,7 @@ run_flow() {
   adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 4
 
   # ---- the granted root, opened with taps as SETUP ---------------------------------------------------
-  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
+  skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
   cshift 43; sleep 3
   probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
   if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land ($PROBE_WHY)"; return 1; }; sleep 1; fi
@@ -150,7 +162,7 @@ run_flow() {
   if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
 
   # ---- one folder down, by keys (the state this row starts from) --------------------------------------
-  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
+  skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
   cshift 44; sleep 2
   type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 2
   probe list-root || { blocked switch "no readable hierarchy after the command: $PROBE_WHY"; return 1; }
@@ -164,7 +176,7 @@ run_flow() {
   if xml_has switched 'flow.py'; then blocked switch 'the tree still shows the parent file flow.py, so the project is not in sub/ and this row has no starting point (switched.xml)' fail; return 1; fi
 
   # ---- the way back, by keys -------------------------------------------------------------------------
-  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
+  skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
   cshift 44; sleep 2
   type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 2
   probe back-list || { blocked back "no readable hierarchy after the command: $PROBE_WHY"; return 1; }
