@@ -259,8 +259,14 @@ Limits:
   (1 + 0.1(3-1)) = 2.88, weight = 2.88 x 100 / 288.24 = 0.9992, printed 1.0. The guard that hides the notice (`if (!showTerm &&
   !squeezed)`) dates from `63e89999` on 2026-12-02, before every build the bar has ever been computed from, so the notice has
   never been on screen with a terminal open on any build: the mark goes because a criterion was never met, not because work was
-  lost, and the gap is one row wide. The denominator is 288.24 over 42 rows, which is what `tools/weights.py` sums from
-  `tools/effort.csv` and what ROADMAP.md prints; 284.16 was the 40-row total from before R18 and R19 existed.
+  lost, and the gap is one row wide. The denominator is 288.24 over 42 rows, and it is a hand-built number rather than a
+  file's total: 284.16 is what `tools/weights.py` sums from `tools/effort.csv`, which holds 40 rows - F01 to F22, R01a,
+  R01b, R02 to R17 - and neither R18 nor R19; 288.24 is that 284.16 plus R18's own 2.88 plus 1.20 for R19, and the 1.20
+  appears in no file, being inferred from the 0.4 points R19's share comes to. ROADMAP.md prints neither total: it has no
+  R18 and no R19 row at all, and the 40 rows it does carry still sum to exactly 100.0 against the 284.16 denominator, so
+  the 42 steps as they stand sum to about 101.4. The file does not yet hold the denominator this arithmetic uses, and
+  that gap is fixed by putting both new steps into `tools/effort.csv` and into ROADMAP's table and recomputing every
+  weight against 288.24 - not by changing a number here.
 - Population, per script, read from each job's own output: subfolder_switch 2 of 2, subfolder_back_to_root 1 of 1,
   subfolder_restart_dirty 3 of 3, term_newroot_explicit 3 of 3, persist_rows 3 of 3, bigfile_rows 4 of 4, rotate_rows 3 of 3 -
   19 declared rows, plus ENV-KVM and ENV-ADB which the workflow writes, which is the 21 in the merge.
