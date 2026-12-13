@@ -143,6 +143,20 @@ crashed() { # 0 when the app under test died inside THIS ROW'S window
      || printf '%s\n' "$w" | grep -q "Cmdline: $PKG\$"; then
     CRASH_AT=$(printf '%s\n' "$w" | grep -m1 -E "FATAL EXCEPTION|ANR in $PKG|Cmdline: $PKG\$" | awk '{print $1" "$2}')
     WIN_AT=$(printf '%s\n' "$w" | head -1 | awk '{print $1" "$2}')
+    # WHAT KIND OF DEATH IT WAS, AND WHY, because the three are not one thing and the callers said "a crash or ANR" as if
+    # they were: an ANR is the system declaring the app unresponsive after a measured wait, a FATAL EXCEPTION is the app
+    # dying, and a bare Cmdline line is a native crash. An ANR with a reason is not a crash, and a row that calls it one
+    # sends a reader to the wrong place. CRASH_WHY carries the system's own sentence for the ANR case.
+    if printf '%s\n' "$w" | grep -q "ANR in $PKG"; then
+      CRASH_KIND=anr
+      CRASH_WHY=$(printf '%s\n' "$w" | grep -A2 -m1 "ANR in $PKG" | tr '\n' ' ' | cut -c1-240)
+    elif printf '%s\n' "$w" | grep -A3 "FATAL EXCEPTION" | grep -q "Process: $PKG"; then
+      CRASH_KIND=exception
+      CRASH_WHY=$(printf '%s\n' "$w" | grep -A3 -m1 "FATAL EXCEPTION" | tr '\n' ' ' | cut -c1-240)
+    else
+      CRASH_KIND=native
+      CRASH_WHY=$(printf '%s\n' "$w" | grep -m1 "Cmdline: $PKG" | tr '\n' ' ' | cut -c1-240)
+    fi
     if [ "$(type -t anr_capture_once 2>/dev/null)" = function ]; then anr_capture_once "$from"; fi
     return 0
   fi
