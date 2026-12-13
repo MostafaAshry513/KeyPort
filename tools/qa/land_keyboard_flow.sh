@@ -226,18 +226,24 @@ enter_default() { # a dialog with a default button: Enter, then say whether the 
   probe "$stage-post" || return 2
   xml "$stage-post" present "$label" && return 1 || return 0
 }
-picker_keys_control() { # CONTROL: Enter on whatever the picker reports as focused, then look for the dialog that button opens
+picker_keys_control() { # CONTROL: Enter on whatever the picker reports as focused, then read what that produced
+  # THE READING IS THE DIALOG'S OWN CONTROLS, NOT THE WORDS 'New folder'. The first version counted the phrase before and
+  # after and read 1 -> 1 because the toolbar button already carries it, so a picker that DID answer the key (its New
+  # folder dialog came up with the Folder name field focused) was recorded as one that ignored it. The field and the two
+  # dialog buttons exist only inside the dialog.
   probe pk-keys-pre || return 2
   local before after
-  before=$(grep -c 'New folder' "$OUT/pk-keys-pre.targets.txt" 2>/dev/null)
+  before=$(grep -cE 'EditText.*Folder name|\| CANCEL$|\| OK$' "$OUT/pk-keys-pre.targets.txt" 2>/dev/null)
   key $ENTER; sleep 2
   probe pk-keys-post || return 2
-  after=$(grep -c 'New folder' "$OUT/pk-keys-post.targets.txt" 2>/dev/null)
-  PK_KEYS_WHY="before: $(head -2 "$OUT/pk-keys-pre.focus.txt" | tr '\n' ';'); after Enter: $(head -3 "$OUT/pk-keys-post.focus.txt" | tr '\n' ';'); 'New folder' rows $before -> $after; window: $(tr '\n' ' ' < "$OUT/pk-keys-pre.window.txt" 2>/dev/null | cut -c1-160)"
-  if [ "${after:-0}" -gt "${before:-0}" ]; then
-    PK_KEYS_OK=1; key $BACK; sleep 1.5; return 0
-  fi
+  after=$(grep -cE 'EditText.*Folder name|\| CANCEL$|\| OK$' "$OUT/pk-keys-post.targets.txt" 2>/dev/null)
+  PK_KEYS_WHY="before Enter: $(head -1 "$OUT/pk-keys-pre.focus.txt" | tr -d '\n'); after Enter: $(head -1 "$OUT/pk-keys-post.focus.txt" | tr -d '\n'); dialog nodes $before -> $after; window: $(grep -o 'mCurrentFocus=[^ ]* [^ ]* [^}]*' "$OUT/pk-keys-pre.window.txt" 2>/dev/null | head -1)"
   PK_KEYS_OK=0
+  if [ "${after:-0}" -gt "${before:-0}" ]; then PK_KEYS_OK=1; fi
+  # THE DIALOG MUST NOT BE LEFT UP: the next control reads the same screen, and a modal in front of it would be read as
+  # the picker refusing a tap it never received.
+  if xml pk-keys-post present 'CANCEL'; then key $BACK; sleep 1.5; probe pk-keys-back >/dev/null 2>&1; fi
+  [ "$PK_KEYS_OK" = 1 ] && return 0
   return 1
 }
 control_tap() { # a CONTROL, not the workflow: tap the labelled node. Only the picker control uses this.
@@ -321,9 +327,18 @@ run_flow() {
           "Enter on the button the picker itself reports as focused produced no dialog, so this run cannot say the passes measured the picker's own key handling: $PK_KEYS_WHY"
         cwhy="$cwhy; the Enter control did not show the picker reacting to a key either ($PK_KEYS_WHY)"
       fi
-      if control_tap picker-control-list 'List view' && try_pass $TAB tab Documents picker-control-tab; then
+      CHOOSE_WHY=""
+      if control_tap picker-control-list 'List view'; then
+        if try_pass $TAB tab Documents picker-control-tab; then ctl=0; else ctl=1; fi
+      else
+        ctl=2; CHOOSE_WHY="the List view control could not be set up: its button was not on the screen or its tap did not land (picker-control-list.xml)"
+      fi
+      if [ "${ctl:-1}" = 0 ]; then
         res KFLOW-PICKER-CONTROL "control (one tap, not the workflow): with the picker in list view the same tab pass reaches the folder rows" 1 \
           "picker-control-list.xml picker-control-tab-*.xml picker-control-tab-*.focus.txt picker-control-tab-*.targets.txt (the tap is the control's setup, not the workflow's open)"
+      elif [ "${ctl:-1}" = 2 ]; then
+        resn KFLOW-PICKER-CONTROL "control (one tap, not the workflow): does the picker reach its folder rows by keys once it is in list view" \
+          "$CHOOSE_WHY"
       else
         resn KFLOW-PICKER-CONTROL "control (one tap, not the workflow): does the picker reach its folder rows by keys once it is in list view" \
           "the control ran and did not reach the folder rows either: ${CHOOSE_WHY:-no reason recorded} (picker-control-list.xml, picker-control-tab-*.xml)"
