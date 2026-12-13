@@ -1,0 +1,34 @@
+# Payload sites that carry no declaration yet: each line is a debt with a name on it, not a pass.
+#
+# THE RULE IS ASYMMETRIC, and it is asymmetric because the two risks are not the same size.
+#
+#   THE LIST MAY NOT GROW. A new payload site must be declared from the start: either a recording under fixtures/ with
+#   its one-line .assert, or `# PAYLOAD kind=synthetic assumption="<one sentence>"` above the block. Adding a line here to
+#   excuse a new site is the failure this lint exists to prevent, so the count for a file that is already listed may only
+#   go down, and a file that is not listed may not join.
+#
+#   THE LIST MUST SHRINK, and every removal names the proof in the same commit: the site, its declaration, and for a
+#   recorded payload the build id and row in its .assert. A count that silently stays put reads as progress when nothing
+#   was done; a count that drops without a declaration reads as a deletion.
+#
+# WHY A COUNT AND NOT A LIST OF SITES. Line numbers move, so a baseline of "file:line" entries would red on every edit
+# and teach the reader to regenerate it. A per-file count reds only when a file grows a new undeclared payload, which is
+# the event that matters, and the lint prints the exact sites when it does.
+#
+# THE POPULATION TODAY: 38 sites in 10 files, 0 recorded, 38 undeclared. No recordings exist in the tree yet - the
+# fixtures directory is empty until the fix owner records dumps against a build - so every payload below is a model of
+# the device written by whoever wrote the test. The retrofit is one sentence each.
+#
+# The first census said 30 and was wrong: it counted only lines carrying an emission verb (printf, echo), so a screen
+# fixture written as `SCREEN=$'keyport$ echo TXT1OK1\nTXT1OK1'` was invisible unless the payload text happened to contain
+# the word echo. A payload is any device-shaped string, assigned or emitted, and the census now keys on the string.
+1 tools/qa/bracket_selftest.sh
+2 tools/qa/dump_selftest.sh
+3 tools/qa/fresh_certified_selftest.sh
+2 tools/qa/menubar_seen_selftest.sh
+1 tools/qa/picker_selftest.py
+5 tools/qa/pty_texts_selftest.sh
+4 tools/qa/pty_vline_selftest.sh
+7 tools/qa/python_lsp_selftest.sh
+3 tools/qa/qatouch_nocontrol_selftest.sh
+10 tools/qa/term_text_selftest.sh

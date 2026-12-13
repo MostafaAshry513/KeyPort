@@ -1,0 +1,518 @@
+#!/usr/bin/env python3
+"""No fixture may state a device fact it did not get from a recording.
+
+WHY A LINT AND NOT A CONVENTION
+  Three device-red rows were host-green on 2026-12-12 because each reader was written against a model of the input and
+  then tested by a fixture built from the same model: a prompt strip that assumed a space after the dollar sign, a flip
+  set that only knew ==/!=/-eq/-ne, and an include resolver that could not see a $HERE/ prefix. In each case the only
+  thing that could disagree was the device. A convention cannot catch that, because the person writing the fixture is the
+  person who believes the model; a lint can, because it asks a question the author cannot answer from their own head:
+  where did these bytes come from?
+
+THE TWO LEGAL PAYLOADS
+  RECORDED. A file under fixtures/ with a one-line sidecar `<name>.assert` naming the build, the row it came from, the
+  reader that must extract something from it, and the exact string that reader must return. The equality check runs the
+  reader against the bytes and compares, so a reader whose model disagrees reds on the recording instead of on a device.
+  The build id is what makes a stale recording visible as a stale build rather than as a green.
+
+  SYNTHETIC. A payload a test builds itself, declared with one sentence naming the assumption it encodes:
+
+      # PAYLOAD kind=synthetic assumption="the device draws the idle line as 'keyport$' with no trailing space (run 48962848476)"
+
+  Synthetic stays allowed: most payloads test logic rather than rendering. It has to say so, and the sentence is a
+  required field rather than a checkbox, because "synthetic" with no sentence is a form to fill rather than a fact to
+  review.
+
+TERMINAL GEOMETRY COMES FROM THE CAPTURE, NEVER FROM THE FIXTURE AUTHOR
+  The pty fixture rendered one long line, so it could never wrap the way the device wraps at about 48 columns, and it went
+  on passing while seven rows were unmeasured (PTY0b, PTY2, GT5, HF4, PTY5, PTY6, PTY8 - run 48969726021). A payload that
+  a wrapping row depends on must therefore declare `wrap=required width=<n>`, where n is the width the capture states or
+  the widest line the device's own dump carries, and the payload must actually wrap. A payload that declares wrap=required
+  but does not wrap reports its row UNMEASURED - never a pass, and never a green that says "the reader handled the wrap".
+
+USAGE
+  fixture_lint.py                       lint the tree, compare the undeclared count with the baseline
+  fixture_lint.py --report              the population, split by kind, with the undeclared sites listed
+  fixture_lint.py --check               also run the equality check for every recorded payload
+  fixture_lint.py --baseline PATH       the retrofit baseline (default tools/qa/fixture_baseline.txt)
+  fixture_lint.py --root DIR            lint a different tree (the self-test uses this)
+  fixture_lint.py --self-test           prove each rule can red, on a tree built to break it
+"""
+
+import argparse
+import os
+import re
+import shlex
+import subprocess
+import sys
+
+DEVICE_MARKERS = re.compile(r'<hierarchy|content-desc="|<\?xml|KeyPortLsp|keyport\$')
+SELFTEST_NAME = re.compile(r'(_selftest\.sh|_selftest\.py|_test\.sh|_test\.py)$')
+# A line that EMITS device-shaped bytes is a payload site; a line that MATCHES them is a reader.
+EMITS = re.compile(r'printf|echo |cat > |write\(|\.write\(|>>>')
+READER_LINE = re.compile(r'^\s*(#|grep|\[\[|\[ |if |assert |re\.search|xml_has|texts|res )')
+# A payload is also a device-shaped string assigned to a variable (SCREEN=$'keyport$ ...'), which carries no emission
+# verb at all: keying the census on printf/echo undercounted exactly the screen fixtures, and matched the word 'echo'
+# when it happened to sit inside the payload text.
+ASSIGN = re.compile(r'^\s*[A-Za-z_][A-Za-z0-9_]*=\$?[\'"]')
+HEREDOC = re.compile(r"<<-?\s*'?([A-Za-z_][A-Za-z0-9_]*)'?")
+TRIPLE = re.compile(r'^(\s*)[rRbBuU]?("""|\'\'\')')
+DECL = re.compile(r'#\s*PAYLOAD\b(.*)$')
+KV = re.compile(r'(\w+)=("([^"]*)"|\'([^\']*)\'|(\S+))')
+
+REQUIRED_RECORDED = ('build', 'buildrun', 'row', 'reader', 'expect')
+PLACEHOLDERS = ('todo', 'tbd', 'fixme', 'xxx', '?', 'unknown')
+
+# A reader is named, never quoted from a data file: the tool owns the command it runs, the payload is only stdin.
+ADAPTERS = {
+    # the pane's logical input line, exactly what the terminal rows compare against
+    'pane_input_line': ('tools/qa/lib/term_verified.inc.sh', 'strip_prompt', 'pane_desc'),
+    # the pane node's whole content-desc, unescaped - the bytes a reader that takes the pane text sees
+    'pane_desc': ('tools/qa/lib/term_verified.inc.sh', 'printf', 'pane_desc'),
+}
+
+
+def parse_decl(text):
+    """`kind=synthetic assumption="..."` -> {'kind': 'synthetic', 'assumption': '...'}"""
+    out = {}
+    for m in KV.finditer(text):
+        out[m.group(1)] = m.group(3) if m.group(3) is not None else (
+            m.group(4) if m.group(4) is not None else m.group(5))
+    return out
+
+
+def unescape_desc(xml_text):
+    """The TerminalPane content-desc as the app rendered it: &#10; is a newline inside the attribute."""
+    m = re.search(r'class="[^"]*TerminalPane"[^>]*content-desc="([^"]*)"', xml_text)
+    if not m:
+        m = re.search(r'content-desc="([^"]*)"[^>]*class="[^"]*TerminalPane"', xml_text)
+    if not m:
+        return None
+    return (m.group(1).replace('&#10;', '\n').replace('&quot;', '"')
+            .replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&'))
+
+
+class Site:
+    def __init__(self, path, line, kind, decl, body, sidecar=None):
+        self.path = path
+        self.line = line
+        self.kind = kind          # 'heredoc' | 'triple' | 'file'
+        self.decl = decl or {}
+        self.body = body
+        self.sidecar = sidecar
+
+    @property
+    def id(self):
+        return '%s:%s' % (self.path, self.line)
+
+    @property
+    def declared(self):
+        return bool(self.decl)
+
+    @property
+    def payload_kind(self):
+        return self.decl.get('kind', '')
+
+
+def scan_tree(root):
+    """Every payload site: a block in a host self-test that emits device-shaped bytes, or a file under fixtures/."""
+    sites = []
+    for base, _dirs, files in os.walk(os.path.join(root, 'tools', 'qa')):
+        for name in sorted(files):
+            path = os.path.join(base, name)
+            rel = os.path.relpath(path, root)
+            under_fixtures = rel.startswith('tools/qa/fixtures' + os.sep)
+            if under_fixtures:
+                if name.endswith('.assert'):
+                    continue
+                side = path + '.assert'
+                side = side if os.path.exists(side) else None
+                sites.append(Site(rel, 1, 'file', read_sidecar(side) if side else {}, read(path), side))
+                continue
+            if not SELFTEST_NAME.search(name):
+                continue
+            text = read(path)
+            lines = text.split('\n')
+            i = 0
+            while i < len(lines):
+                m = HEREDOC.search(lines[i])
+                if m:
+                    tag = m.group(1)
+                    j = i + 1
+                    body = []
+                    while j < len(lines) and lines[j].strip() != tag:
+                        body.append(lines[j])
+                        j += 1
+                    if body and DEVICE_MARKERS.search('\n'.join(body)):
+                        sites.append(Site(rel, i + 1, 'heredoc', declaration_above(lines, i),
+                                          '\n'.join(body)))
+                    i = j + 1
+                    continue
+                t = TRIPLE.match(lines[i])
+                if t:
+                    q = t.group(2)
+                    j = i + 1
+                    body = []
+                    while j < len(lines) and q not in lines[j]:
+                        body.append(lines[j])
+                        j += 1
+                    if body and DEVICE_MARKERS.search('\n'.join(body)):
+                        sites.append(Site(rel, i + 1, 'triple', declaration_above(lines, i),
+                                          '\n'.join(body)))
+                    i = j + 1
+                    continue
+                if (DEVICE_MARKERS.search(lines[i]) and (EMITS.search(lines[i]) or ASSIGN.search(lines[i]))
+                        and not READER_LINE.search(lines[i])):
+                    sites.append(Site(rel, i + 1, 'line', declaration_above(lines, i), lines[i]))
+                i += 1
+    return sites
+
+
+def read(path):
+    with open(path, encoding='utf-8', errors='replace') as fh:
+        return fh.read()
+
+
+def declaration_above(lines, i):
+    """The nearest '# PAYLOAD' comment above line i, allowing other comment lines in between but no code."""
+    j = i - 1
+    while j >= 0:
+        s = lines[j].strip()
+        m = DECL.search(lines[j])
+        if m:
+            return parse_decl(m.group(1))
+        if s == '' or s.startswith('#'):
+            j -= 1
+            continue
+        break
+    return {}
+
+
+def read_sidecar(path):
+    """One line, fields as kind=value. A sidecar with a second non-comment line is an error, not a merge."""
+    lines = [l for l in read(path).split('\n') if l.strip() and not l.strip().startswith('#')]
+    if len(lines) != 1:
+        return {'_error': 'the assertion file must be exactly one line, found %d' % len(lines)}
+    return parse_decl(lines[0])
+
+
+def visible_len(line):
+    """The width a terminal spends on a line: its characters, with no terminal control sequences counted."""
+    return len(re.sub(r'\x1b\[[0-9;]*m', '', line))
+
+
+def geometry(site):
+    """(status, detail) for the geometry rule. status: 'ok' | 'unmeasured' | 'error'."""
+    if site.decl.get('wrap') != 'required':
+        return 'ok', ''
+    width = site.decl.get('width', '')
+    if not re.fullmatch(r'\d+', str(width)) or int(width) < 10:
+        return 'error', 'wrap=required needs width=<n> from the capture, got %r' % width
+    text = site.body or ''
+    rendered = unescape_desc(text)
+    if rendered is not None:
+        text = rendered          # a dump wraps in the attribute, not in the XML source
+    longest = max([visible_len(l) for l in text.split('\n')] or [0])
+    if longest < int(width) - 1:
+        return 'unmeasured', ('declares wrap=required width=%s but its longest line is %d, so it never wraps: '
+                              'the row that depends on the wrap is UNMEASURED' % (width, longest))
+    return 'ok', ''
+
+
+def validate(site):
+    """Every rule except the equality check. Returns a list of (code, message)."""
+    problems = []
+    if not site.declared:
+        if site.kind == 'file':
+            problems.append(('assertion', 'a payload under fixtures/ needs a one-line .assert beside it naming the '
+                                          'build, the row, the reader and the expected extraction'))
+        else:
+            problems.append(('undeclared', 'no "# PAYLOAD kind=..." declaration above this payload'))
+        return problems
+    kind = site.payload_kind
+    if kind not in ('synthetic', 'recorded'):
+        problems.append(('kind', 'kind must be synthetic or recorded, got %r' % kind))
+        return problems
+    if site.decl.get('_error'):
+        problems.append(('sidecar', site.decl['_error']))
+    if kind == 'synthetic':
+        if site.kind == 'file':
+            problems.append(('synthetic-file',
+                             'a payload under fixtures/ must be recorded: a file that stands in for a device artifact '
+                             'is either bytes a device produced or it is not a fixture'))
+        sentence = (site.decl.get('assumption') or '').strip()
+        if not sentence:
+            problems.append(('assumption', 'synthetic needs assumption="<one sentence naming the assumption>"'))
+        else:
+            low = sentence.lower()
+            if len(sentence.split()) < 6:
+                problems.append(('assumption', 'the assumption is %d words, too short to name an assumption: %r'
+                                 % (len(sentence.split()), sentence)))
+            for bad in PLACEHOLDERS:
+                if bad in low:
+                    problems.append(('assumption', 'the assumption carries the placeholder %r: %r' % (bad, sentence)))
+            if 'width' in site.decl:
+                if not re.search(r'(run\s*\d{8,}|capture|dump)', low):
+                    problems.append(('width-source',
+                                     'width=%s must come from the capture, so the assumption must name it '
+                                     '(a run id, a capture or a dump): %r' % (site.decl['width'], sentence)))
+    else:  # recorded
+        if site.kind != 'file':
+            problems.append(('recorded-inline',
+                             'a recorded payload must be a file under fixtures/ with a one-line .assert beside it, '
+                             'not a block inside a test'))
+        if not site.sidecar:
+            problems.append(('assertion', 'a recorded payload needs a one-line .assert beside it'))
+        for field in REQUIRED_RECORDED:
+            if not site.decl.get(field):
+                problems.append(('field', 'recorded payload is missing %s=' % field))
+        if site.decl.get('reader') and site.decl['reader'] not in ADAPTERS:
+            problems.append(('reader', 'unknown reader %r (known: %s)'
+                             % (site.decl['reader'], ', '.join(sorted(ADAPTERS)))))
+        build = site.decl.get('build', '')
+        if build and not re.fullmatch(r'[0-9a-f]{7,40}', build):
+            problems.append(('build', 'build must be a product sha, got %r' % build))
+    status, detail = geometry(site)
+    if status == 'error':
+        problems.append(('geometry', detail))
+    return problems
+
+
+def equality(site, root):
+    """Run the declared reader against the recorded bytes and compare with expect. Returns (ok, got, why)."""
+    name = site.decl.get('reader')
+    if name not in ADAPTERS:
+        return False, '', 'unknown reader %r' % name
+    lib, func, mode = ADAPTERS[name]
+    if mode == 'pane_desc':
+        text = unescape_desc(site.body or '')
+        if text is None:
+            return False, '', 'the payload carries no TerminalPane content-desc'
+    else:
+        text = site.body or ''
+    script = '. "$1"; shift; %s "$@"' % func
+    try:
+        proc = subprocess.run(['bash', '-c', script, '_', os.path.join(root, lib), text],
+                              capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, '', 'the reader could not be run: %s' % exc
+    if proc.returncode != 0:
+        return False, proc.stdout, 'the reader exited %d: %s' % (proc.returncode, proc.stderr.strip()[:200])
+    return proc.stdout == site.decl.get('expect', ''), proc.stdout, ''
+
+
+def baseline(path):
+    """The retrofit debt: one '<count> <file>' line per test with undeclared payloads."""
+    out = {}
+    if not os.path.exists(path):
+        return out
+    for line in read(path).split('\n'):
+        line = line.strip()
+        if not line or line.startswith('#'):
+            continue
+        parts = line.split(None, 1)
+        if len(parts) == 2 and parts[0].isdigit():
+            out[parts[1]] = int(parts[0])
+    return out
+
+
+def run(root, base_path, do_check, report):
+    sites = scan_tree(root)
+    problems = []
+    unmeasured = []
+    undeclared_by_file = {}
+    kinds = {'synthetic': 0, 'recorded': 0, 'none': 0}
+    for site in sites:
+        kinds[site.payload_kind or 'none'] += 1
+        if not site.declared and site.kind != 'file':
+            undeclared_by_file[site.path] = undeclared_by_file.get(site.path, 0) + 1
+            continue
+        for code, msg in validate(site):
+            problems.append((site.id, code, msg))
+        status, detail = geometry(site)
+        if status == 'unmeasured':
+            unmeasured.append((site.id, site.decl.get('row', '?'), detail))
+        if do_check and site.payload_kind == 'recorded':
+            ok, got, why = equality(site, root)
+            if not ok:
+                problems.append((site.id, 'equality',
+                                 'the reader %r returned %r, the assertion says %r%s'
+                                 % (site.decl.get('reader'), got, site.decl.get('expect'),
+                                    (' (%s)' % why) if why else '')))
+    base = baseline(base_path)
+    grown = []
+    for path, count in sorted(undeclared_by_file.items()):
+        allowed = base.get(path, 0)
+        if count > allowed:
+            grown.append((path, allowed, count))
+    for path, allowed in base.items():
+        if allowed and path not in undeclared_by_file:
+            grown.append((path, allowed, 0))  # a debt paid: the baseline must come down in the same commit
+
+    if report:
+        print('payload sites: %d in %d files' % (len(sites), len({s.path for s in sites})))
+        print('  synthetic: %d   recorded: %d   undeclared: %d'
+              % (kinds['synthetic'], kinds['recorded'], kinds['none']))
+        print('  declared with wrap=required: %d'
+              % len([s for s in sites if s.decl.get('wrap') == 'required']))
+        for path, count in sorted(undeclared_by_file.items()):
+            print('  debt %3d  %s' % (count, path))
+        for sid, row, detail in unmeasured:
+            print('  UNMEASURED row=%s  %s  %s' % (row, sid, detail))
+    for sid, code, msg in problems:
+        print('RED %-14s %s  %s' % (code, sid, msg))
+    for path, allowed, count in grown:
+        print('RED %-14s %s  baseline %d, now %d (the debt may only shrink, and a new file may not join it)'
+              % ('baseline', path, allowed, count))
+    if problems or grown:
+        print('fixture_lint: %d finding(s)' % (len(problems) + len(grown)))
+        return 1
+    print('fixture_lint: clean (%d payload sites, %d synthetic, %d recorded, baseline debt %d)'
+          % (len(sites), kinds['synthetic'], kinds['recorded'], sum(base.values())))
+    return 0
+
+
+SELFTEST_TREE = {
+    'tools/qa/fixture_lint.py': '',
+    'tools/qa/lib/term_verified.inc.sh': 'strip_prompt() { printf "%s" "$1"; }\n',
+    'tools/qa/fixtures/rec/pty0b.xml': (
+        '<hierarchy><node class="app.keyport.ide.TerminalPane" text="" '
+        'content-desc="KeyPort shell: BusyBox ash&#10;keyport$ echo first > /sdcard/Download/pty0&#10;b.txt" '
+        'bounds="[0,0][1,1]" /></hierarchy>\n'),
+    'tools/qa/fixtures/rec/pty0b.xml.assert': (
+        'kind=recorded build=94037462 buildrun=49086083751 row=PTY0b reader=pane_input_line '
+        'expect="echo first > /sdcard/Download/pty0b.txt" width=48 wrap=required\n'),
+    'tools/qa/fixtures/rec/stale.xml': (
+        '<hierarchy><node class="app.keyport.ide.TerminalPane" content-desc="keyport$" /></hierarchy>\n'),
+    'tools/qa/fixtures/rec/wrong.xml': (
+        '<hierarchy><node class="app.keyport.ide.TerminalPane" content-desc="KeyPort shell&#10;keyport$ echo hi" />'
+        '</hierarchy>\n'),
+    'tools/qa/fixtures/rec/wrong.xml.assert': (
+        'kind=recorded build=65eb56bb buildrun=1 row=PTY0b reader=pane_input_line expect="echo hi"\n'),
+    'tools/qa/fixtures/rec/incomplete.xml': (
+        '<hierarchy><node class="app.keyport.ide.TerminalPane" content-desc="keyport$" /></hierarchy>\n'),
+    'tools/qa/fixtures/rec/incomplete.xml.assert': (
+        'kind=recorded build=65eb56bb buildrun=1 reader=pane_input_line expect="keyport$"\n'),
+    'tools/qa/fixtures/rec/nosidecar.xml': (
+        '<hierarchy><node class="app.keyport.ide.TerminalPane" content-desc="keyport$" /></hierarchy>\n'),
+    'tools/qa/synthetic_ok_selftest.sh': (
+        '#!/usr/bin/env bash\n'
+        '# PAYLOAD kind=synthetic assumption="the device draws the idle line as keyport$ with no trailing space (run 48962848476)"\n'
+        'cat > "$OUT/pane.xml" <<\'XML\'\n'
+        '<hierarchy><node class="app.keyport.ide.TerminalPane" content-desc="keyport$" /></hierarchy>\n'
+        'XML\n'),
+    # an ASSIGNED payload, which the first census could not see: no emission verb anywhere on the line
+    'tools/qa/assigned_selftest.sh': (
+        '#!/usr/bin/env bash\n'
+        'SCREEN=$\'keyport$ echo TXT1OK1\\nTXT1OK1\'\n'),
+    'tools/qa/assigned_ok_selftest.sh': (
+        '#!/usr/bin/env bash\n'
+        '# PAYLOAD kind=synthetic assumption="the device draws the echoed command then its output, with the marker redrawn after it (run 48962848476)"\n'
+        'SCREEN=$\'keyport$ echo TXT1OK1\\nTXT1OK1\'\n'),
+    'tools/qa/synthetic_bare_selftest.sh': (
+        '#!/usr/bin/env bash\n'
+        'cat > "$OUT/pane.xml" <<\'XML\'\n'
+        '<hierarchy><node class="app.keyport.ide.TerminalPane" content-desc="keyport$" /></hierarchy>\n'
+        'XML\n'),
+    'tools/qa/synthetic_noreason_selftest.sh': (
+        '#!/usr/bin/env bash\n'
+        '# PAYLOAD kind=synthetic assumption="TODO"\n'
+        'cat > "$OUT/pane.xml" <<\'XML\'\n'
+        '<hierarchy><node class="app.keyport.ide.TerminalPane" content-desc="keyport$" /></hierarchy>\n'
+        'XML\n'),
+    'tools/qa/synthetic_width_selftest.sh': (
+        '#!/usr/bin/env bash\n'
+        '# PAYLOAD kind=synthetic width=48 assumption="a terminal with one short line"\n'
+        'cat > "$OUT/pane.xml" <<\'XML\'\n'
+        '<hierarchy><node class="app.keyport.ide.TerminalPane" content-desc="keyport$" /></hierarchy>\n'
+        'XML\n'),
+    'tools/qa/synthetic_nowrap_selftest.sh': (
+        '#!/usr/bin/env bash\n'
+        '# PAYLOAD kind=synthetic wrap=required width=48 assumption="one long line, deliberately not wrapped"\n'
+        'cat > "$OUT/pane.xml" <<\'XML\'\n'
+        '<hierarchy><node class="app.keyport.ide.TerminalPane" content-desc="keyport$ echo short" /></hierarchy>\n'
+        'XML\n'),
+}
+
+
+def self_test():
+    """Every rule reds on a tree built to break it, and the clean parts of the same tree stay green."""
+    import tempfile
+    fails = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        for rel, text in SELFTEST_TREE.items():
+            path = os.path.join(tmp, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'w', encoding='utf-8') as fh:
+                fh.write(text)
+        base = os.path.join(tmp, 'baseline.txt')
+        with open(base, 'w', encoding='utf-8') as fh:
+            fh.write('# retrofit debt\n1 tools/qa/synthetic_bare_selftest.sh\n')
+
+        def expect(name, want_codes, do_check=False, base_path=None):
+            base_path = base_path or base
+            nonlocal fails
+            proc = subprocess.run([sys.executable, os.path.abspath(__file__), '--root', tmp,
+                                   '--baseline', base_path] + (['--check'] if do_check else []),
+                                  capture_output=True, text=True)
+            out = proc.stdout
+            missing = [c for c in want_codes if ('RED %-14s' % c) not in out and ('RED %s' % c) not in out]
+            ok = not missing
+            print(('  PASS  ' if ok else '  FAIL  ') + name + ('' if ok else '   [missing %s]\n%s' % (missing, out)))
+            if not ok:
+                fails += 1
+
+        expect('a recording whose reader disagrees with its assertion reds (equality)', ['equality'], do_check=True)
+        expect('a recorded payload with no .assert reds', ['assertion'])
+        expect('a recorded payload missing row= reds', ['field'])
+        expect('a complete recording whose reader agrees stays green', [])
+        empty = os.path.join(tmp, 'baseline_empty.txt')
+        with open(empty, 'w', encoding='utf-8') as fh:
+            fh.write('# no debt allowed\n')
+        expect('a synthetic payload with no declaration reds as growth', ['baseline'], base_path=empty)
+        expect('a synthetic payload whose sentence is a placeholder reds', ['assumption'])
+        expect('a width with no capture named reds', ['width-source'])
+        expect('a wrap=required payload that never wraps reports UNMEASURED', [])
+        expect('a synthetic payload with a real sentence stays green', [])
+        expect('an ASSIGNED payload with no declaration reds as growth', ['baseline'], base_path=empty)
+        expect('an assigned payload with a declaration stays green', [])
+        # and the UNMEASURED line must be printed for the unwrapped payload
+        proc = subprocess.run([sys.executable, os.path.abspath(__file__), '--root', tmp,
+                               '--baseline', base, '--report'], capture_output=True, text=True)
+        if 'UNMEASURED' in proc.stdout and 'synthetic_nowrap_selftest.sh' in proc.stdout:
+            print('  PASS  the unwrapped payload is reported UNMEASURED, not passed')
+        else:
+            print('  FAIL  the unwrapped payload was not reported UNMEASURED\n' + proc.stdout)
+            fails += 1
+        # a baseline that is larger than the debt is itself a finding: the debt must come down in the same commit
+        base2 = os.path.join(tmp, 'baseline2.txt')
+        with open(base2, 'w', encoding='utf-8') as fh:
+            fh.write('5 tools/qa/synthetic_bare_selftest.sh\n1 tools/qa/gone_selftest.sh\n')
+        proc = subprocess.run([sys.executable, os.path.abspath(__file__), '--root', tmp, '--baseline', base2],
+                              capture_output=True, text=True)
+        if 'RED baseline' in proc.stdout:
+            print('  PASS  a baseline above the real debt reds (the debt must shrink in the same commit)')
+        else:
+            print('  FAIL  a stale baseline stayed green\n' + proc.stdout)
+            fails += 1
+    print('fixture_lint self-test: %s' % ('PASS' if fails == 0 else '%d FAIL' % fails))
+    return 0 if fails == 0 else 1
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description='no fixture may state a device fact it did not get from a recording')
+    ap.add_argument('--root', default='.')
+    ap.add_argument('--baseline', default=None)
+    ap.add_argument('--check', action='store_true', help='also run the equality check for every recorded payload')
+    ap.add_argument('--report', action='store_true')
+    ap.add_argument('--self-test', action='store_true')
+    args = ap.parse_args(argv)
+    if args.self_test:
+        return self_test()
+    root = os.path.abspath(args.root)
+    base = args.baseline or os.path.join(root, 'tools/qa/fixture_baseline.txt')
+    return run(root, base, args.check, args.report)
+
+
+if __name__ == '__main__':
+    sys.exit(main())
