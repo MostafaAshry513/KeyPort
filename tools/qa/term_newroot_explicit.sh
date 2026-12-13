@@ -182,6 +182,9 @@ run_flow() {
   { printf 'submit_witness=%s\n' "$(dev_read "$W")"; } >> "$OUT/paths.txt"
   adb shell rm -f "$A2" >/dev/null 2>&1
   vline "sleep 45" || { blocked_all "the long command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
+  # HOW LONG THE SWITCH TOOK IS PART OF THE MEASUREMENT. A switch already spends 15-25 s and a dump retry adds up to 12 s, so
+  # a switch that outlasts the 45 s sleep lets the queued line run immediately and the row would report a kill it never saw.
+  local SW_T0; SW_T0=$(date +%s)
 
   # ---- the switch, by keys -----------------------------------------------------------------------------
   ctrl 38; sleep 1
@@ -197,6 +200,8 @@ run_flow() {
   probe switched || { blocked switch "no readable hierarchy after the switch: $PROBE_WHY"; return 1; }
   xml_has switched 'inner.py' || { blocked switch 'the tree does not show inner.py after the switch (switched.xml)' fail; return 1; }
   if xml_has switched 'flow.py'; then blocked switch 'the tree still shows the parent file flow.py, so the root did not move (switched.xml)' fail; return 1; fi
+  local SW_T1 SW_SEC; SW_T1=$(date +%s); SW_SEC=$((SW_T1 - SW_T0))
+  { printf 'switch_seconds=%s\n' "$SW_SEC"; } >> "$OUT/paths.txt"
   frame switched
 
   # ---- TERM-EXPLICIT: the screen says what happened to the running terminal ------------------------------
@@ -233,15 +238,22 @@ run_flow() {
     done
   fi
   { printf 'queued_command_ran_immediately=%s\nqueued_command_ran_later=%s\nwaited_seconds=%s\n' "$EARLY" "$LATE" "$n"; } >> "$OUT/paths.txt"
+  if [ "$EARLY" = yes ] && [ "${SW_SEC:-0}" -ge 40 ]; then
+    blocked continues "the switch took ${SW_SEC}s, as long as the 45s sleep, so the command had finished before the root moved and this run cannot tell a killed command from one that simply ended (paths.txt)"
+    return 1
+  fi
   if [ "$EARLY" = yes ]; then
-    blocked continues 'the shell was free two seconds after the switch, so the command that was running when the root moved was no longer running (paths.txt)' fail
+    blocked continues "the shell was free two seconds after a switch that took ${SW_SEC}s, so the command that was running when the root moved was no longer running (paths.txt)" fail
     return 1
   fi
   if [ "$LATE" = no ]; then
     blocked continues 'the queued command never ran within 60s, so the shell did not come back to its prompt after the switch (paths.txt)' fail
     return 1
   fi
-  res TERM-CONTINUES "${FEAT[1]}" 1 "paths.txt (the queued command waited ${n}s and then ran, so the long command was still running when the switch completed and finished normally afterwards)"
+  # THE LIMIT IS IN THE ROW, NOT IN A COMMENT: a queued line that runs after the switch cannot tell a killed command from a
+  # replaced session, so a green here says the command was still running when the root moved - not that the session was
+  # preserved. Do not widen it.
+  res TERM-CONTINUES "${FEAT[1]}" 1 "paths.txt (the queued command waited ${n}s and then ran, with switch_seconds=${SW_SEC}; the command was still running when the root moved. This does not prove the session was preserved - a replaced session would queue the same line the same way)"
 
   # ---- TERM-NEWROOT: a terminal opened after the switch starts in the child folder ------------------------
   STAGE=2
