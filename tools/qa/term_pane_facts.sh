@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# THREE FACTS ABOUT THIS TERMINAL PANE, read from the pane itself, after a project folder is open.
+#
+# WHY. Run 49079360483's control leg stopped on the granted root, before any root switch, with the pane showing
+#   keyport$ cat flow.py
+#   keyport$
+#   keyport$
+# - the command echoed, the prompt came back, and nothing else was drawn. On the same build and the same emulator a
+# fresh session draws stdout normally: PTY0a shows "keyport$ echo hi" followed by "hi". So the silence is not the pane's
+# general ability to draw. Three separable questions remain, and this probe asks each one on its own line:
+#   PWD-SHOWN  where the shell actually is (stdout, one line)
+#   LS-SHOWN   what it lists there, which is the same fact from the other side
+#   ERR-SHOWN  whether a failing command's message reaches the pane at all, because a cwd that is not the project root
+#              would make 'cat flow.py' fail with a message, and a pane that does not draw stderr would show nothing
+# This probe states what it sees. It does not decide the cwd row and it does not call the silence a rendering defect.
+#
+# The folder is opened with taps as SETUP: first authorization is not solved and this script does not claim it.
+#
+# Usage: term_pane_facts.sh app-debug.apk outdir
+set -u
+APK=$1; OUT=${2:-pane-facts-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; OUT=$(realpath "$OUT")
+HERE=$(cd "$(dirname "$0")" && pwd)
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
+. "$HERE/lib/anr.inc.sh"
+. "$HERE/lib/ready.inc.sh"
+. "$HERE/lib/dump.inc.sh"
+. "$HERE/lib/row_cells.inc.sh"
+. "$HERE/lib/text_attrs.inc.sh"
+. "$HERE/lib/type_verified.inc.sh"
+. "$HERE/lib/term_verified.inc.sh"
+CTRL=113; SHIFT=59; ENTER=66; DOWN=20
+key() { case "$1" in enter) set -- 66 ;; tab) set -- 61 ;; del) set -- 67 ;; escape) set -- 111 ;; esac; adb shell input keyevent "$1"; }
+ctrl() { adb shell input keycombination $CTRL "$1"; }
+cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
+type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+alive() { adb shell pidof "$PKG" >/dev/null; }
+tapt() { return 1; }
+frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
+resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
+ROWS=(PWD-SHOWN LS-SHOWN ERR-SHOWN)
+FEAT=(
+ 'the shell says where it is: pwd prints an absolute path in the pane after a project folder is open'
+ 'the shell lists what it sees: ls prints the folder contents in the pane'
+ 'a failing command message reaches the pane: cat of a name that does not exist draws its error line')
+STAGE=0
+blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
+  crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
+  printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee "$OUT/stop.txt"
+  if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" "$why"; fi
+  for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do resn "${ROWS[$i]}" "${FEAT[$i]}" "not run: the session stopped at $1"; done
+  return 1; }
+PROBE_WHY=""
+probe() { local name=$1 i=0
+  PROBE_WHY=""
+  while [ "$i" -lt 3 ]; do i=$((i+1)); if _fresh_dump "$name"; then return 0; fi; PROBE_WHY="${_FRESH_DUMP_WHY:-no reason}"; sleep 1; done
+  return 1; }
+xml_has() { grep -q -- "$2" "$OUT/$1.xml" 2>/dev/null; }
+control_tap() { local name=$1 label=$2 xy
+  probe "$name" || return 2
+  xy=$(python3 - "$OUT/$name.xml" "$label" <<'PYC'
+import sys, re
+x = open(sys.argv[1], errors='ignore').read()
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    t = (re.search(' text="([^"]*)"', n) or [None, ''])[1]
+    d = (re.search('content-desc="([^"]*)"', n) or [None, ''])[1]
+    if sys.argv[2] not in (t, d):
+        continue
+    b = (re.search('bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n) or None)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    print('%d %d' % ((x1 + x2) // 2, (y1 + y2) // 2)); raise SystemExit(0)
+raise SystemExit(1)
+PYC
+)
+  [ -n "$xy" ] || return 1
+  adb shell input tap $xy; sleep 1.5; return 0
+}
+# THE PANE'S OWN TEXT, WRITTEN TO A FILE SO THE ROW CAN BE READ WITHOUT TRUSTING THE JUDGEMENT THAT MADE IT.
+pane_to_file() { # name
+  dump "$1" >/dev/null 2>&1
+  pane_state "$1"
+  printf '%s\n' "$PANE_TEXT" > "$OUT/$1.pane.txt"
+  PANE_CLASS
+}
+run_flow() {
+  adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
+  adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
+  adb shell settings put global window_animation_scale 0
+  adb shell settings put global transition_animation_scale 0
+  adb shell settings put global animator_duration_scale 0
+  { adb shell wm size; adb shell wm density; } > "$OUT/geometry.txt" 2>&1
+  adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+  LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true' EXIT
+  anr_suppress "$OUT" setup || true
+  local dir=/sdcard/Documents/KpFlow
+  local sub=$dir/sub
+  adb shell mkdir -p "$sub" >/dev/null
+  printf 'outer = 1\n' > "$OUT/outer.txt"; printf 'inner = 7\n' > "$OUT/inner.txt"
+  adb push "$OUT/outer.txt" "$dir/flow.py" >/dev/null; adb push "$OUT/inner.txt" "$sub/inner.py" >/dev/null
+  fresh clear || { blocked start "${FRESH_FAILED:-cold start did not report a reason}"; return 1; }
+
+  cshift 43; sleep 3
+  probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
+  if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land ($PROBE_WHY)"; return 1; }; sleep 1; fi
+  control_tap picker-folder KpFlow || { blocked picker 'the tap on KpFlow did not land'; return 1; }; sleep 1
+  control_tap picker-use 'USE THIS FOLDER' || { blocked picker 'the tap on USE THIS FOLDER did not land'; return 1; }; sleep 2
+  probe picker-confirm || { blocked picker-confirm "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
+  if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
+
+  ctrl 38; sleep 2
+  idle_wait pane-open 15; local irc=$?
+  [ "$irc" != 0 ] && { blocked open "the terminal pane could not be read after Ctrl+J (idle_wait exit $irc)"; return 1; }
+
+  # ---- 1. pwd -----------------------------------------------------------------------------------------
+  STAGE=0
+  vline "pwd" || { blocked pwd "the command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
+  sleep 2
+  pane_to_file pwd >/dev/null
+  frame pwd
+  local pathline
+  pathline=$(grep -o '/[^ ]*' "$OUT/pwd.pane.txt" | grep -v '^/dev/pts' | head -1)
+  if [ -z "$pathline" ]; then
+    blocked pwd "pwd drew no absolute path in the pane: the pane holds '$(tr '\n' '|' < "$OUT/pwd.pane.txt" | cut -c1-200)' (pwd.pane.txt)" fail
+    return 1
+  fi
+  res PWD-SHOWN "${FEAT[0]}" 1 "pwd.pane.txt pwd.png (the pane drew '${pathline}' after the command)"
+
+  # ---- 2. ls ------------------------------------------------------------------------------------------
+  STAGE=1
+  vline "ls" || { blocked ls "the command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
+  sleep 2
+  pane_to_file ls >/dev/null
+  frame ls
+  if ! grep -q 'flow.py\|inner.py' "$OUT/ls.pane.txt"; then
+    blocked ls "ls drew neither flow.py nor inner.py in the pane: the pane holds '$(tr '\n' '|' < "$OUT/ls.pane.txt" | cut -c1-200)' (ls.pane.txt)" fail
+    return 1
+  fi
+  res LS-SHOWN "${FEAT[1]}" 1 "ls.pane.txt ls.png (the pane listed the folder contents)"
+
+  # ---- 3. a failing command's message ------------------------------------------------------------------
+  STAGE=2
+  vline "cat nosuchname-xyz" || { blocked err "the command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
+  sleep 2
+  pane_to_file err >/dev/null
+  frame err
+  if ! grep -qi 'no such file\|not found\|cannot' "$OUT/err.pane.txt"; then
+    blocked err "a command that must fail drew no message in the pane: the pane holds '$(tr '\n' '|' < "$OUT/err.pane.txt" | cut -c1-200)' (err.pane.txt)" fail
+    return 1
+  fi
+  res ERR-SHOWN "${FEAT[2]}" 1 "err.pane.txt err.png (the failing command's message was drawn)"
+  return 0
+}
+run_flow
