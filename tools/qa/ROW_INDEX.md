@@ -15,7 +15,7 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 430 carry a guard, 224 derived, 206 proximity (48%), and 0 of the proximity rows name the default the row does read. Of the derived rows, 67 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+Counts, computed from the rows below: 429 carry a guard, 224 derived, 205 proximity (48%), and 0 of the proximity rows name the default the row does read. Of the derived rows, 67 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
 The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1232 rows below, 432 name a step, 28 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 772 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
@@ -427,9 +427,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F20-HOTEXIT-TAB | run_f01_f22.sh | 1098 | manual | - | FRESH_RC (proximity) | F20 |
 | F20-HOTEXIT-TAB | run_f01_f22.sh | 1100 | asserting | - | FRESH_RC (proximity) | F20 |
 | F20-HOTEXIT-TAB-CTL | run_f01_f22.sh | 1102 | control | - | FRESH_RC (proximity) | F20 |
-| F20-ROTATE-RESUME | rotate_rows.sh | 315 | asserting | - | KP (proximity) | F20 |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 368 | asserting | - | FRESH_RC (proximity) | F20 |
-| F20-ROTATE-RESUME-TAB-CTL | rotate_rows.sh | 370 | control | - | FRESH_RC (proximity) | F20 |
+| F20-ROTATE-RESUME | rotate_rows.sh | 334 | asserting | - | - | F20 |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 390 | asserting | - | FRESH_RC (proximity) | F20 |
+| F20-ROTATE-RESUME-TAB-CTL | rotate_rows.sh | 392 | control | - | FRESH_RC (proximity) | F20 |
 | F20-SETTINGS-RESTORE | run_f01_f22.sh | 949 | asserting | - | TQB1 (proximity) | F20 |
 | F21-ABI | run_f01_f22.sh | 823 | asserting | - | FRESH_RC (proximity) | F21 |
 | F21-LOGTAG | run_f01_f22.sh | 821 | asserting | - | FRESH_RC (proximity) | F21 |

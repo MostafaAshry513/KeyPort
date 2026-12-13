@@ -163,18 +163,29 @@ config_changes() { # $1 = first logcat line : the system's own config changes in
 # HOW MANY CARE T READINGS THE RESUMED DUMP OFFERS. A dump holding two "Ln n, Col n" strings can be read as the wrong one,
 # and a lost caret and a mis-read screen are the two things this row exists to tell apart (run 48851744194 could not).
 status_candidates_list() { # dump name : the "Ln n, Col n" strings themselves, comma separated
+  # A MISSING OR UNREADABLE DUMP MUST NOT RAISE INSIDE A COMPARISON: without this the python error went to the row's own
+  # output and an empty count made `[ "" -gt 1 ]` print "integer expression expected" and evaluate false, so an unreadable
+  # dump fell through to the reading path and reded the product for a screen nobody read.
+  [ -r "$OUT/$1.xml" ] || { echo 'none'; return 0; }
   python3 - "$OUT/$1.xml" <<'PYL'
 import re, sys
 x = open(sys.argv[1], errors='ignore').read()
 print(', '.join(re.findall(r'Ln \d+, Col \d+', x)) or 'none')
 PYL
 }
-status_candidates() { # dump name : how many "Ln n, Col n" strings the dump holds
-  python3 - "$OUT/$1.xml" <<'PYC'
+status_candidates() { # dump name : how many "Ln n, Col n" strings the dump holds, 0 when it cannot be read
+  local n
+  [ -r "$OUT/$1.xml" ] || { echo 0; return 0; }
+  n=$(python3 - "$OUT/$1.xml" 2>/dev/null <<'PYC'
 import re, sys
-x = open(sys.argv[1], errors='ignore').read()
+try:
+    x = open(sys.argv[1], errors='ignore').read()
+except Exception:
+    print(0); raise SystemExit
 print(len(re.findall(r'Ln \d+, Col \d+', x)))
 PYC
+)
+  case "${n:-}" in ''|*[!0-9]*) echo 0 ;; *) echo "$n" ;; esac
 }
 # THE FOUR PROOFS, one definition each, so both rows and the control read the caret the same way.
 # 1. THE ROTATION HAPPENED. The dump carries rotation="N" on its root and a bounds rectangle; a row that never rotated, or
@@ -301,6 +312,14 @@ elif [ -n "${IME_BACK_WHY:-}" ]; then
   row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/caret with the activity not recreated" "$IME_BACK_WHY (paths.txt)"
 elif [ "$SETTLED" = no ]; then
   row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/caret with the activity not recreated" "the caret could not be read from a settled screen: $SETTLE_WHY; the resumed dump s16 itself reads '$(rot_state s16)' and holds $(status_candidates s16) 'Ln n, Col n' candidate(s), so a screen with no candidate is a reading that was never there and one with several is one this row may have read wrongly; before the rotate the welcome overlay was up: $WELCOME_UP and the editor's status line was drawn: $EDITOR_DRAWN (paths.txt)"
+elif [ "$(status_candidates s16)" -eq 0 ]; then
+  # ZERO IS THE LIKELY LANDSCAPE READING, NOT A PRODUCT RED: the status line is not drawn in a short window - that is why
+  # L2A/L2B went NO-SIGNAL in entry 4 - and settle_dump proves a draw or a proven rotation without ever asking for a status
+  # line. Without this branch the chain fell through to the reading, rotate_ok('') returned 0, and the row printed "the
+  # caret was '' after the resume" as a FAIL on a screen that carried no reading at all.
+  # IT DOES NOT SAY THE EDITOR IS GONE. If that should ever be a FAIL it needs its own witness - no editor node in the dump -
+  # rather than being inferred from a missing status line.
+  row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/caret with the activity not recreated" "the resumed dump carries no 'Ln n, Col n' at all, so this row has no caret to read: the settled dump is $(rot_state s16) with $(grep -c '<node ' "$OUT/s16.xml" 2>/dev/null || echo '?') node line(s) and no status line - the editor may be there without its status row drawn, and that is not something this row can tell apart from an editor that is gone (s16.xml)"
 elif [ "$(status_candidates s16)" -gt 1 ]; then
   # THE INSTRUMENT NAMED A DOUBT AND THEN ANSWERED IT ANYWAY. Printing the candidate count beside a reading the row took
   # from a dump holding several is the same shape as an empty dump printed as a product red: the row says it may have read
@@ -360,6 +379,9 @@ elif [ -n "${IME_BACK_WHY:-}" ]; then
   row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "$IME_BACK_WHY (paths.txt)"
 elif [ "$SETTLED" = no ]; then
   row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the caret could not be read from a settled screen: $SETTLE_WHY; before the rotate the welcome overlay was up: $TWELCOME_UP and the editor's status line was drawn: $TEDITOR_DRAWN (paths.txt)"
+elif [ "$(status_candidates s16t)" -eq 0 ]; then
+  # THE SAME RULE AS ITS SIBLING: no status line is no reading, and it does not say the editor is gone.
+  row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the resumed dump carries no 'Ln n, Col n' at all, so this row has no caret to read (s16t.xml)"
 elif [ "$(status_candidates s16t)" -gt 1 ]; then
   # THE SAME RULE AS ITS SIBLING, from the same reader: several candidates is a dump that cannot say which caret is the
   # editor's, so it is NO-SIGNAL with the candidates named rather than a reading picked out of a list.
