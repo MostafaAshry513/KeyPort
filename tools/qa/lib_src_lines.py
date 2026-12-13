@@ -31,7 +31,55 @@ PREFIXES = ('$HERE', '${HERE}', '$(dirname "$0")', '$(dirname "${BASH_SOURCE[0]}
 
 # THE KEYWORD IS THE FIRST WORD ON THE LINE, and `source` is a word: `sourced=1` is an assignment, not a source line, and
 # `\s+` after the alternation is what tells them apart.
-_LINE = re.compile(r'(?m)^\s*(?:\.|source)\s+(.+?)\s*(?:#.*)?$')
+# THE KEYWORD NEED NOT BE THE LINE'S FIRST WORD. `R12_HELPERS_ONLY=1 source "$(dirname "$0")/r12_rows.sh" "$APK" ...` is
+# a source line - the env prefix is part of the command - and a reader that required the keyword first reported the file it
+# sources as unknown, which is how r12_kotlin_rows.sh's whole include chain went unjudged. The tree already documents this
+# class at pty_vline_selftest.sh:79-83, where the fix changed the line and left the reader blind.
+_ENV_PREFIX = r'(?:[A-Za-z_][A-Za-z0-9_]*=\S*[^\S\n]+)*'
+# HORIZONTAL WHITESPACE ONLY: `\s` matches a newline, and a pattern that crosses lines reads an assignment on
+# one line plus a source line on the next as a single env-prefixed source line - reporting the wrong line number,
+# which is the one thing a red has to get right.
+_LINE = re.compile(r'(?m)^[^\S\n]*' + _ENV_PREFIX + r'(?:\.|source)[^\S\n]+(\S.*)$')
+
+
+def _first_word(text):
+    """The first shell word of `text`, quotes and substitutions kept whole.
+
+    THE PATH IS A WORD, NOT A RUN OF NON-SPACE CHARACTERS. $(dirname "$0") contains a space, so taking the first non-space
+    run reads `$(dirname` and resolves nothing; a per-form regex is the same mistake one level up. This reads to the first
+    unquoted, unparenthesised whitespace, which is where the shell ends the word - and it stops there, so a source line that
+    carries arguments (`. "$HERE/pty_rows.sh" placeholder-apk "$OUT"`) yields the path and ignores the rest.
+    """
+    out, stack, i, n = [], [], 0, len(text or '')
+    while i < n:
+        c = text[i]
+        if stack:
+            top = stack[-1]
+            out.append(c)
+            if top == 'dq' and c == '"':
+                stack.pop()
+            elif top == 'sq' and c == "'":
+                stack.pop()
+            elif isinstance(top, tuple):
+                if c == '(':
+                    stack[-1] = ('paren', top[1] + 1)
+                elif c == ')':
+                    if top[1] == 1:
+                        stack.pop()
+                    else:
+                        stack[-1] = ('paren', top[1] - 1)
+            i += 1
+            continue
+        if c in ' \t':
+            break
+        if c == '"':
+            stack.append('dq'); out.append(c); i += 1; continue
+        if c == "'":
+            stack.append('sq'); out.append(c); i += 1; continue
+        if c == '$' and i + 1 < n and text[i + 1] == '(':
+            stack.append(('paren', 1)); out.append('$('); i += 2; continue
+        out.append(c); i += 1
+    return ''.join(out)
 
 
 def _split_prefix(raw):
@@ -62,7 +110,7 @@ def iter_sources(src):
     """(line_number, prefix, path_relative_to_the_sourcing_file) for every source line, in order."""
     out = []
     for m in _LINE.finditer(src or ''):
-        prefix, rest = _split_prefix(m.group(1).strip())
+        prefix, rest = _split_prefix(_first_word(m.group(1).strip()))
         if prefix is None:
             continue
         out.append((src[:m.start()].count('\n') + 1, prefix, rest))
@@ -96,6 +144,20 @@ def self_test():
             src = '%s "%s/lib/x.inc.sh"\n' % (kw, pre)
             case('the %r keyword with the %s prefix is a source line' % (kw, pre),
                  resolves_to(src, 'lib/x.inc.sh') == [1], (src, iter_sources(src)))
+    # THE TWO FORMS THAT WERE INVISIBLE: an env prefix before the keyword, and a source line carrying arguments. Both are
+    # correct shell and both resolve to the library; a reader that misses them reports a file that sources a lib as never
+    # sourcing it, which is the false red this resolver exists to end.
+    # THE COMPARISON SITS ON ONE LINE IN EACH OF THESE, and that is not cosmetic: the per-case operator flips a compare
+    # node and reports the line it starts on, so a comparison written across two lines is a flip the operator cannot
+    # confirm landed - it reported this very case as a no-op and the subject as unmeasured.
+    env_prefixed = resolves_to('R12_HELPERS_ONLY=1 source "$(dirname "$0")/r12_rows.sh" "$APK" "$ROOT/setup"\n',
+                               'r12_rows.sh')
+    case('an env-prefixed source line is a source line', env_prefixed == [1], env_prefixed)
+    with_args = resolves_to('. "$HERE/pty_rows.sh" placeholder-apk "$OUT"\n', 'pty_rows.sh')
+    case('a source line with arguments resolves to its path and ignores the arguments', with_args == [1], with_args)
+    first = _first_word('"$(dirname "$0")/r12_rows.sh" "$APK"')
+    case('the path is a word, not a run of non-space characters', first == '"$(dirname "$0")/r12_rows.sh"', first)
+
     # A BARE PATH AND A COMMENT AFTER IT are both ordinary in this tree.
     case('an unquoted path with a trailing comment resolves',
          resolves_to('source $HERE/lib/x.inc.sh   # the helper\n', 'lib/x.inc.sh') == [1])
