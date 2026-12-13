@@ -7,6 +7,17 @@
 # WHAT THIS DOES NOT CLAIM: first authorization. The grant still comes from the picker, by a finger, once.
 #
 # Usage: subfolder_switch.sh app-debug.apk outdir
+# REMOVED 2026-12-13, three rows, each because another row owns its subject on the same build:
+#   SUB-CWD     asserted that a running terminal shell follows a root switch. Run 49083752483 measured that it never did: pwd
+#               said /storage/emulated/0/Documents/KpFlow before the switch and after it, with the same process id 6645 both
+#               times. That is not an expectation the product changed, it is one it never met. TERM-CONTINUES and
+#               TERM-EXPLICIT measure the subject now, in term_newroot_explicit.sh on the same build.
+#   SUB-RESTART and SUB-DIRTY were this script's first versions of the restart and dirty-refusal rows. Both were rewritten in
+#               subfolder_restart_dirty.sh after their navigation was measured wrong: the dirty one re-picked the folder the
+#               project was already on, so it could not have been refused (run 49079409992), and the restart one carried no
+#               assertion that the restored root was the CHILD rather than the granted root. RD-RESTART and RD-DIRTY own those
+#               subjects, with the app's own folder.dirty event as the refusal witness.
+# What is left here is what this script alone measures: SUB-OPEN and SUB-SWITCH.
 set -u
 APK=$1; OUT=${2:-subfolder-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; OUT=$(realpath "$OUT")
@@ -53,13 +64,11 @@ frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
 resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
-ROWS=(SUB-OPEN SUB-SWITCH SUB-CWD SUB-RESTART SUB-DIRTY)
+ROWS=(SUB-OPEN SUB-SWITCH)
 FEAT=(
  'setup: the granted folder was opened with taps (first authorization is not solved) and the tree shows it'
  'keys: File: Open Subfolder, Enter on the child folder, Enter on its Use this folder row - the project root moves'
- 'keys: the terminal cwd is the new root, and a read-only command reads a file that only that folder holds'
- 'the chosen root is restored with the folder after the app is killed and started again'
- 'a switch is refused while a tab has unsaved edits, and the root does not move')
+)
 STAGE=0
 blocked() { # $1 = stage name, $2 = why, $3 = fail|nosignal (default nosignal) : this stage's own verdict, then the rest
   # A WRONG RESULT AND AN UNREADABLE SCREEN ARE DIFFERENT FINDINGS. This emitter used to write NO-SIGNAL for the stage that
@@ -216,61 +225,6 @@ run_flow() {
   if xml_has switched 'flow.py'; then blocked switch 'the tree still shows the parent folder file flow.py, so the project root did not move (switched.xml)' fail; return 1; fi
   frame switched
   res SUB-SWITCH "${FEAT[1]}" 1 "list-root.xml list-child.xml list-in.xml switched.xml switched.png (keys: Ctrl+Shift+P, the command, Down, Enter, Enter)"
-
-  # ---- the terminal cwd follows the root ------------------------------------------------------------
-  STAGE=2
-  ensure_panel pane-open 4 || { blocked switch "the panel could not be brought up: ${PANEL_WHY:-see panel.txt}"; return 1; }
-  idle_wait sub-term 15; local irc=$?
-  [ "$irc" != 0 ] && { blocked cwd "the terminal did not reach a prompt (exit $irc; see sub-term.xml)"; return 1; }
-  # THE READING IS A FILE THAT ONLY THE CHILD FOLDER HOLDS, read by a relative path: it can only answer if the shell's cwd
-  # is that folder. pwd is recorded beside it as the explicit statement of the same fact, but a shell that prints nothing
-  # for pwd must not turn a correct cwd into a red - the file is the stronger witness and it is read first.
-  vline "cat inner.py" || { blocked cwd "the cat command never reached the shell: ${TV_WHY:-no reason}"; return 1; }
-  wait_line 'inner = 7' 12 cat || { blocked cwd "the pane never drew a line reading exactly 'inner = 7' within 12s, so a relative path did not resolve inside the child folder - the shell's cwd is not the new root (cat.txt, pane attribute ${PANE_CLASS:-none})" fail; return 1; }
-  vline "pwd" || { blocked cwd "the pwd command never reached the shell: ${TV_WHY:-no reason}"; return 1; }
-  wait_line "$fspath" 12 pwd || { : ; }
-  PWDSEEN=$(grep -E '^/' "$OUT/pwd.txt" 2>/dev/null | tail -1)
-  frame cwd
-  if [ -n "$PWDSEEN" ] && [ "$PWDSEEN" != "$fspath" ]; then
-    blocked cwd "pwd printed $PWDSEEN while the project root is $fspath (see pwd.txt)" fail
-    return 1
-  fi
-  res SUB-CWD "${FEAT[2]}" 1 "sub-cat.xml sub-pwd.xml cat.txt pwd.txt cwd.png (cat inner.py printed 'inner = 7' from a relative path; pwd said ${PWDSEEN:-nothing})"
-
-  # ---- the chosen root survives a restart -----------------------------------------------------------
-  STAGE=3
-  ensure_hidden pane-hidden 4 || { blocked switch "the panel could not be proven hidden: ${PANEL_WHY:-see panel.txt}"; return 1; }
-  adb shell am force-stop "$PKG"; sleep 1
-  adb shell am start -n "$PKG/.MainActivity" >/dev/null; sleep 4
-  probe restart || { blocked restart "no readable hierarchy after the restart: $PROBE_WHY"; return 1; }
-  xml_has restart 'inner.py' || { blocked restart 'after the restart the tree does not show inner.py, so the chosen root was not restored (see restart.xml)' fail; return 1; }
-  if xml_has restart 'flow.py'; then blocked restart 'the tree shows the parent file flow.py after the restart, so the restored root is the granted root, not the chosen one (restart.xml)' fail; return 1; fi
-  frame restart
-  res SUB-RESTART "${FEAT[3]}" 1 "restart.xml restart.png (am force-stop then am start, no picker)"
-
-  # ---- a switch is refused while a tab has unsaved edits ----------------------------------------------
-  STAGE=4
-  cshift 33; sleep 1; key 123; sleep 0.5; key $ENTER; sleep 2      # Ctrl+Shift+E, last row, Enter: open inner.py
-  probe dirty-open || { blocked dirty "no readable hierarchy after opening the file: $PROBE_WHY"; return 1; }
-  type_text 'x'; sleep 1                                            # a character that is never saved
-  cshift 44; sleep 2
-  type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 2
-  probe dirty-list || { blocked dirty "no readable hierarchy after the command: $PROBE_WHY"; return 1; }
-  key $ENTER; sleep 2                                               # the first row is "Use this folder: /sub" - a no-op
-  # go up one level and ask for the parent: that WOULD move the root, and the tab is dirty
-  probe dirty-list2 || { blocked dirty "no readable hierarchy after the no-op switch: $PROBE_WHY"; return 1; }
-  if xml_has dirty-list2 '../'; then
-    key $DOWN; key $DOWN; sleep 0.5                                  # from "Use this folder: /sub" down to "../"
-    probe dirty-up || { blocked dirty "no readable hierarchy on the parent row: $PROBE_WHY"; return 1; }
-    key $ENTER; sleep 1.5
-    probe dirty-parent || { blocked dirty "no readable hierarchy in the parent list: $PROBE_WHY"; return 1; }
-    key $ENTER; sleep 2                                              # "Use this folder: /" -> refused
-  fi
-  probe dirty-after || { blocked dirty "no readable hierarchy after the refused switch: $PROBE_WHY"; return 1; }
-  xml_has dirty-after 'Save or close unsaved files first' || { blocked dirty 'no refusal was shown for a switch with an unsaved tab (see dirty-after.xml)' fail; return 1; }
-  xml_has dirty-after 'inner.py' || { blocked dirty 'the tree no longer shows inner.py, so the root moved despite the refusal (dirty-after.xml)' fail; return 1; }
-  frame dirty
-  res SUB-DIRTY "${FEAT[4]}" 1 "dirty-after.xml dirty.png (the refusal text and the unchanged root in the same screen)"
   return 0
 }
 run_flow
