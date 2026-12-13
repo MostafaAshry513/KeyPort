@@ -371,10 +371,11 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # THE EXIT CODE IS CARRIED TO THE AGGREGATE, because a job result cannot tell red from not-certifiable: both are
-    # `failure`, and they are different findings with different fixes. The aggregate reads this output, not the edge.
+    # THE VERDICT TOKEN IS CARRIED TO THE AGGREGATE, because a job result cannot tell red from not-certifiable: both are
+    # `failure`, and they are different findings with different fixes. It is the word the checker decided and printed -
+    # green, stale or not-certifiable - not an exit code, so the aggregate prints a meaning instead of re-deriving one.
     outputs:
-      verdict: ${{ steps.post.outputs.code }}
+      verdict: ${{ steps.post.outputs.verdict }}
     steps:
       # FULL HISTORY: an entry resolves the product tree of the build it cites with `git show <commit>:app/`, and that
       # commit belongs to the build, not to this branch - at depth 1 the comparison degrades instead of failing.
@@ -400,7 +401,12 @@ jobs:
           cat /tmp/post.log
           # THE SAME LINES GO INTO THE STEP SUMMARY, so the entry a run has to refresh is readable without the log.
           { printf '\n### gate-entry-post (exit %s)\n\n```\n' "$rc"; cat /tmp/post.log; printf '```\n'; } >> "$GITHUB_STEP_SUMMARY"
-          echo "code=$rc" >> "$GITHUB_OUTPUT"
+          # THE TOKEN, READ BACK FROM WHAT THE CHECKER PRINTED rather than rebuilt here: one source of truth. It is
+          # written before the exit, so it exists whether the checker exited 0, 1 or 4 - and if it printed none (a
+          # crash before the verdict), the output stays empty and the aggregate says "reported nothing at all" instead
+          # of accusing an entry.
+          V=$(sed -n 's/^gate-entry-post: verdict=//p' /tmp/post.log | tail -1)
+          echo "verdict=${V}" >> "$GITHUB_OUTPUT"
           exit $rc
 
   apk-static:
@@ -492,8 +498,13 @@ jobs:
           HOST: ${{ needs.host-checks.result }}
           SELFTEST: ${{ needs.self-tests-can-fail.result }}
           CANDIDATE: ${{ needs.one-candidate-or-refusal.result }}
-          POST: ${{ needs.gate-entry-post.result }}
-          POSTCODE: ${{ needs.gate-entry-post.outputs.verdict }}
+          # POST IS THE VERDICT TOKEN AND POSTRESULT IS THE JOB RESULT; neither is trusted alone, and the two are
+          # compared below. THE UNTESTED LEG IS THIS ONE: whether Actions populates a failed job's outputs is a reading
+          # of the docs that no run has exercised yet. If it does not, POST arrives empty and the "" arm prints "the
+          # entry post-check reported nothing at all" - a red that points at the cause rather than at an entry. The
+          # first gate that shows that sentence is telling you which leg is untested, not that an entry is stale.
+          POST: ${{ needs.gate-entry-post.outputs.verdict }}
+          POSTRESULT: ${{ needs.gate-entry-post.result }}
         run: |
           EXPECTED="gate_walk.sh gap_rows.sh bracket_rows.sh bar_clipboard_rows.sh pal_rail_rows.sh merged_flip_rows.sh completion_ime_rows.sh pty_rows.sh ime_overlay_rows.sh arabic_ime_rows.sh tablet_rows.sh qa_touch.sh caret_rows.sh apk-static"
           out=aggregate.md; BAD=0
@@ -635,15 +646,20 @@ jobs:
           # same finding - 1 is an entry this run does not re-certify, 4 is this run's own evidence missing - and only
           # one of them means somebody has an entry to refresh.
           case "${POST:-}" in
-            success) POPSUM="$POPSUM gate-entry-post:ok" ;;
-            "") POPSUM="$POPSUM gate-entry-post:missing"; BAD=1; printf '\nGATE-ENTRY-POST: the entry post-check reported nothing at all - it did not run, or the aggregate no longer needs it. Silence is not a pass.\n\n' >> $out ;;
-            *)
-              if [ "${POSTCODE:-}" = 4 ]; then
-                POPSUM="$POPSUM gate-entry-post:not-certifiable"; BAD=1; printf '\nGATE-ENTRY-POST: %s - not certifiable: this run could not supply the evidence a moved entry would be refreshed from (no ledger for a member, a ledger with no row lines, an absent build-guard line, or a cancelled rows job). The rows above keep their measured results and no entry was re-certified.\n\n' "$POST" >> $out
-              else
-                POPSUM="$POPSUM gate-entry-post:failed"; BAD=1; printf '\nGATE-ENTRY-POST: %s - an entry is stale against this tree and this run does not re-certify it, so the table above measures a tree whose entries have not been earned\n\n' "$POST" >> $out
-              fi ;;
+            green) POPSUM="$POPSUM gate-entry-post:ok" ;;
+            "") POPSUM="$POPSUM gate-entry-post:missing"; BAD=1; printf '\nGATE-ENTRY-POST: the entry post-check reported nothing at all - it did not run, or it could not publish its verdict. Silence is not a pass.\n\n' >> $out ;;
+            stale) POPSUM="$POPSUM gate-entry-post:stale"; BAD=1; printf '\nGATE-ENTRY-POST: %s - an entry is stale against this tree and this run does not re-certify it, so the table above measures a tree whose entries have not been earned\n\n' "$POSTRESULT" >> $out ;;
+            not-certifiable) POPSUM="$POPSUM gate-entry-post:not-certifiable"; BAD=1; printf '\nGATE-ENTRY-POST: not certifiable - this run could not supply the evidence a moved entry would be refreshed from (its own ledgers, the build-guard line, or the run id). No entry was re-certified, and this is not a claim that an entry is stale.\n\n' >> $out ;;
+            *) POPSUM="$POPSUM gate-entry-post:failed"; BAD=1; printf '\nGATE-ENTRY-POST: %s - the post-check ended in a verdict this aggregate does not know, so nothing here says whether the entries hold\n\n' "$POST" >> $out ;;
           esac
+          # A GREEN JOB WITH A RED TOKEN IS THE SHAPE THIS WHOLE CHANGE EXISTS TO STOP, so the two are compared instead
+          # of one being preferred. Either half disagreeing with the other reds, and says which half said what.
+          if [ "${POST:-}" = green ] && [ "${POSTRESULT:-}" != success ]; then
+            POPSUM="$POPSUM gate-entry-post:contradiction"; BAD=1; printf '\nGATE-ENTRY-POST: the token says green and the job result is %s - the two disagree, so neither is trusted here\n\n' "${POSTRESULT:-missing}" >> $out
+          fi
+          if [ -n "${POST:-}" ] && [ "${POST:-}" != green ] && [ "${POSTRESULT:-}" = success ]; then
+            POPSUM="$POPSUM gate-entry-post:contradiction"; BAD=1; printf '\nGATE-ENTRY-POST: the job result is success and the token is %s - a green job with a red token is exactly the shape this check exists to stop\n\n' "$POST" >> $out
+          fi
           printf '\nW14-REGRESSION: %s. Every pinned job carries every row its script declares (nested population:%s). MANUAL and NO-SIGNAL rows never roll up to PASS; they are listed per job above. The MANUAL column counts a NO-SIGNAL row as well - resn() writes one as MANUAL and puts "NO-SIGNAL: " at the front of its evidence, so that row is counted in both that column and the NO-SIGNAL one - and an entry that counts manual and no_signal separately adds up to this MANUAL column, not to the one beside it.\n' "$([ $BAD = 0 ] && echo 'every pinned job present, same build, zero FAIL' || echo FAIL)" "$POPSUM" >> $out
           # THE AGGREGATE POINTS AT THE CERTIFICATE TOO. The multi ledger carries the line; this table is what a reader opens
           # first, and it carried none. Same wording, after a blank line, no pipe, so nothing that parses the table is disturbed.

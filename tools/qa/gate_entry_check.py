@@ -1126,6 +1126,7 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
 # The one new input is the run it verifies against, and a missing, cancelled or unreadable run is not-certifiable rather
 # than green. The default mode stays pre, so every existing caller keeps its behaviour.
 POST_GREEN, POST_RED, POST_NOT_CERTIFIABLE = 0, 1, 4
+POST_TOKEN = {POST_GREEN: "green", POST_RED: "stale", POST_NOT_CERTIFIABLE: "not-certifiable"}
 
 
 def post_check(workflow, path, scripts_dir=SCRIPTS, run=None, out=sys.stdout, ledger_at=None, build_at=None,
@@ -1148,21 +1149,33 @@ def post_check(workflow, path, scripts_dir=SCRIPTS, run=None, out=sys.stdout, le
     def say(line):
         print(line, file=out)
 
+    def done(code):
+        """Print the verdict token this run decided, then return the exit code it goes with.
+
+        THE TOKEN IS WHAT THE AGGREGATE READS, AND IT IS THE VERDICT, NOT A NUMBER. A job result is `success` or
+        `failure` and cannot tell stale from not-certifiable - both are exit 1 and 4, both `failure` - so the run
+        publishes the word the checker decided and the aggregate prints it rather than re-deriving a meaning from a
+        code in YAML. One source of truth, printed unchanged. The line is emitted on every path, including the early
+        exits, because a token that only appears when everything worked is a token the aggregate has to interpret.
+        """
+        say("gate-entry-post: verdict=%s" % POST_TOKEN[code])
+        return code
+
     # A CANCELLED ROWS JOB SUPPLIES NOTHING, and a job that is missing must never read as a pass. This exits before the
     # per-script work because there is no evidence to weigh, not because the entries were found to hold.
     if str(rows_result or "").strip().lower() == "cancelled":
         say("gate-entry-post: NOT-CERTIFIABLE this run's rows job was cancelled, so it wrote no ledger for any entry to "
             "be verified against: the entries are unverified, not refreshed, and this run cannot certify the gate")
-        return POST_NOT_CERTIFIABLE
+        return done(POST_NOT_CERTIFIABLE)
     if not run:
         say("gate-entry-post: NOT-CERTIFIABLE no run was named, so there is no evidence to verify the entries against")
-        return POST_NOT_CERTIFIABLE
+        return done(POST_NOT_CERTIFIABLE)
 
     scripts = gate_scripts(workflow)
     entries, err = load_entries(path)
     if err:
         say("gate-entry-post: RED " + err)
-        return POST_RED
+        return done(POST_RED)
     by, malformed = {}, []
     for e in entries:
         if not isinstance(e, dict) or not e.get("script"):
@@ -1313,10 +1326,10 @@ def post_check(workflow, path, scripts_dir=SCRIPTS, run=None, out=sys.stdout, le
     say("gate-entry-post: %d fresh, %d re-certified by this run, %d stale, %d unreadable, %d deferred, %d with no "
         "evidence in run %s" % (len(fresh), len(recert), len(stale), len(unread), len(deferred), len(nc), run))
     if unread or stale or malformed:
-        return POST_RED
+        return done(POST_RED)
     if nc:
-        return POST_NOT_CERTIFIABLE
-    return POST_GREEN
+        return done(POST_NOT_CERTIFIABLE)
+    return done(POST_GREEN)
 
 
 SELFTEST_WF = """jobs:
@@ -1797,6 +1810,58 @@ def self_test():
         fails += 1
     else:
         print("PASS post mode refuses an entry whose row is not PASS, and prints no paste block for it")
+
+    # THE TOKEN IS WHAT THE AGGREGATE READS, SO IT IS PROVED ON EVERY PATH, not only on the one that passed. A token
+    # that appeared only when everything worked would be a token the aggregate has to interpret, which is the second
+    # place for the meaning to live that the token exists to remove.
+    def token_of(buf):
+        return re.findall(r"^gate-entry-post: verdict=(\S+)$", buf.getvalue(), re.M)
+
+    buf = io.StringIO()
+    got = post_check(wf, post_entries, scripts_dir=sd, run="1", out=buf, ledger_at=clean_ledger, build_at=build_at,
+                     run_commit="c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
+                     product_at=post_products)
+    extra += 1
+    if got != POST_GREEN or token_of(buf) != ["green"]:
+        print("FAIL the green path: expected exit 0 and verdict=green, got %d and %r" % (got, token_of(buf)))
+        fails += 1
+    else:
+        print("PASS the green path publishes verdict=green beside exit 0")
+    buf = io.StringIO()
+    got = post_check(wf, post_entries, scripts_dir=sd, run="3", out=buf, ledger_at=ledger_at, build_at=build_at,
+                     run_commit="c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
+                     product_at=post_products)
+    extra += 1
+    if got != POST_RED or token_of(buf) != ["stale"]:
+        print("FAIL the stale path: expected exit 1 and verdict=stale, got %d and %r" % (got, token_of(buf)))
+        fails += 1
+    else:
+        print("PASS the stale path publishes verdict=stale beside exit 1")
+    buf = io.StringIO()
+    got = post_check(wf, post_entries, scripts_dir=sd, run=None, out=buf, build_at=build_at, run_commit="c1",
+                     today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at, product_at=post_products)
+    extra += 1
+    if got != POST_NOT_CERTIFIABLE or token_of(buf) != ["not-certifiable"]:
+        print("FAIL the not-certifiable path: expected exit 4 and verdict=not-certifiable, got %d and %r"
+              % (got, token_of(buf)))
+        fails += 1
+    else:
+        print("PASS the not-certifiable path publishes verdict=not-certifiable beside exit 4")
+
+    # A CANCELLED ROWS JOB SUPPLIES NOTHING, and it must arrive as not-certifiable rather than as an entry that went
+    # stale: the spec's acceptance names this case, and the token is what carries it past a job result that says only
+    # "failure" for both.
+    buf = io.StringIO()
+    got = post_check(wf, post_entries, scripts_dir=sd, run="1", rows_result="cancelled", out=buf, build_at=build_at,
+                     run_commit="c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
+                     product_at=post_products)
+    extra += 1
+    if got != POST_NOT_CERTIFIABLE or token_of(buf) != ["not-certifiable"] or "cancelled" not in buf.getvalue():
+        print("FAIL a cancelled rows job: expected exit 4, verdict=not-certifiable and the cancellation named, got %d "
+              "and %r" % (got, buf.getvalue()))
+        fails += 1
+    else:
+        print("PASS a cancelled rows job is not-certifiable and says so, never stale and never green")
 
     if fails:
         print("gate_entry_check self-test: %d of %d case(s) wrong" % (fails, len(cases) + extra))
