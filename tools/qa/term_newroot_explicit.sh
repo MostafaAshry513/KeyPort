@@ -40,8 +40,24 @@ cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
 type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 alive() { adb shell pidof "$PKG" >/dev/null; }
 dev_now() { adb shell date +%s 2>/dev/null | tr -d '\r'; }
-sh_pids() { # the pids of the app's shells, sorted, comma-joined; empty when ps could not be read
-  adb shell ps -A -o USER,PID,NAME 2>/dev/null | tr -d '\r' | awk '$3=="sh"{print $2}' | sort -n | tr '\n' ',' ; }
+sh_pids() { # the app's shells, one pid per line, sorted; empty when ps could not be read
+  adb shell ps -A -o USER,PID,NAME 2>/dev/null | tr -d '\r' | awk '$3=="sh"{print $2}' | sort -n ; }
+pid_relation() { # before-set, after-set : sets PID_REL to yes (every old shell still exists), no (none of them does) or unknown
+  # SETS, NOT STRING EQUALITY. Comma-joined sets compared as strings flip to "different" the moment a second process named sh
+  # appears on either side - a leftover terminal from another leg, or the app running sh -c for its own file work - and every
+  # branch then claims the session was replaced. The question is only whether the shells that existed before the switch still
+  # exist after it, and anything short of a clean answer is unknown rather than a fact about the product.
+  local b=$1 a=$2 p all_in=yes any_in=no
+  PID_REL=unknown
+  [ -n "$b" ] && [ -n "$a" ] || return 0
+  for p in $b; do
+    if printf '%s\n' "$a" | grep -qx "$p"; then any_in=yes; else all_in=no; fi
+  done
+  if [ "$all_in" = yes ]; then PID_REL=yes
+  elif [ "$any_in" = no ]; then PID_REL=no
+  else PID_REL=unknown
+  fi
+}
 term_total() { # dump name : the terminal COUNT from the header ("Terminal 2/2  shell (ash)" -> 2), empty when there is none
   grep -o 'Terminal [0-9][0-9]*/[0-9][0-9]*' "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's#.*/##' | tr -d '\r'; }
 tapt() { return 1; }
@@ -306,32 +322,29 @@ run_flow() {
   { printf 'continued_file_written=%s\ncontinued_file_delta=%s\n' "$CONT_OK" "$CONT_DELTA"; } >> "$OUT/paths.txt"
   # THE PID IS THE SECOND WITNESS, AND IT IS ONLY READ WHEN ps ANSWERED: an unreadable ps is not a changed process.
   local PID_SAME=unknown
-  if [ -n "${PID_BEFORE:-}" ] && [ -n "${PID_AFTER:-}" ]; then
-    if [ "$PID_BEFORE" = "$PID_AFTER" ]; then PID_SAME=yes; else PID_SAME=no; fi
-  fi
-  { printf 'shell_pid_same=%s\n' "$PID_SAME"; } >> "$OUT/paths.txt"
+  pid_relation "${PID_BEFORE:-}" "${PID_AFTER:-}"; PID_SAME=$PID_REL
+  { printf 'shell_pid_same=%s\nshell_pids_before_count=%s\nshell_pids_after_count=%s\n' "$PID_SAME" "$(printf '%s' "${PID_BEFORE:-}" | grep -c . )" "$(printf '%s' "${PID_AFTER:-}" | grep -c . )"; } >> "$OUT/paths.txt"
   case "$CONT_OK" in
     yes)
       # THE COMMAND RAN TO ITS END THROUGH THE SWITCH - the strongest form of this row's claim, and it needs no reading of the
-      # input line at all.
-      [ "$PID_SAME" = no ] && { blocked continues "the command's file appeared ${CONT_DELTA}s after the submit, but the shell is a different process after the switch (pids '${PID_BEFORE}' -> '${PID_AFTER}'), so the file was written by a new session and this run cannot say the old one survived (paths.txt)" fail; return 1; }
-      res TERM-CONTINUES "${FEAT['TERM-CONTINUES']}" 1 "paths.txt ($CONT holds DONE, written ${CONT_DELTA}s after the submit, so the 45s command ran to its end through a switch that took ${SW_SEC}s; shell pids '${PID_BEFORE}' -> '${PID_AFTER}', ${PID_SAME} same)"
+      # input line at all. The pid sentence is the qualifier: if the shell changed, the file cannot be attributed to the session
+      # that was running when the root moved.
+      case "$PID_SAME" in
+        no) blocked continues "the command's file appeared ${CONT_DELTA}s after the submit, but the shell changed across the switch (pids '${PID_BEFORE}' -> '${PID_AFTER}'), so the file cannot be attributed to the session that was running when the root moved (paths.txt)" fail; return 1 ;;
+        yes) res TERM-CONTINUES "${FEAT['TERM-CONTINUES']}" 1 "paths.txt ($CONT holds DONE, written ${CONT_DELTA}s after the submit, so the 45s command ran to its end through a switch that took ${SW_SEC}s; every shell that existed before the switch is still there after it: '${PID_BEFORE//$'\n'/ }' -> '${PID_AFTER//$'\n'/ }')" ;;
+        *) res TERM-CONTINUES "${FEAT['TERM-CONTINUES']}" 1 "paths.txt ($CONT holds DONE, written ${CONT_DELTA}s after the submit, so the 45s command ran to its end through a switch that took ${SW_SEC}s; the pids were not readable on one side or the other ('${PID_BEFORE//$'\n'/ }' -> '${PID_AFTER//$'\n'/ }'), so this run cannot say whether the shell changed and does not claim it)" ;;
+      esac
       CONT_DONE=1 ;;
     no)
       case "$RUNLINE" in
-        "") if [ "$PID_SAME" = no ]; then
-              blocked continues "the session was replaced: the shell is a different process after the switch (pids '${PID_BEFORE}' -> '${PID_AFTER}'), the input line is a bare prompt and $CONT was never written, so the command that was running when the root moved was gone with the old session (paths.txt)" fail
-              return 1
-            fi
-            blocked continues "the command was interrupted: the shell is the same process (pids '${PID_BEFORE}' -> '${PID_AFTER}'), the input line is a bare prompt and $CONT was never written, so the 45s command did not run to its end - the pane transcript is the record of how it ended (paths.txt pane-idle.xml)" fail
-            return 1 ;;
-        "sleep 45"*)
-            if [ "$PID_SAME" = no ]; then
-              blocked continues "the session was replaced: the shell is a different process after the switch (pids '${PID_BEFORE}' -> '${PID_AFTER}'), and although the input line still read '${RUNLINE}' the command's file was never written, so the command was gone with the old session (paths.txt)" fail
-              return 1
-            fi
-            blocked continues "the command was interrupted: the shell is the same process (pids '${PID_BEFORE}' -> '${PID_AFTER}'), the input line still read '${RUNLINE}', but $CONT was never written within 75s of the submit, so the 45s command did not run to its end (paths.txt pane-idle.xml)" fail
-            return 1 ;;
+        ""|"sleep 45"*)
+          # THREE ANSWERS, AND UNKNOWN IS NOT THE PRODUCT'S. When ps could not be read the row says so and stops: it cannot tell
+          # a replaced session from an interrupted command, and printing either one as fact is what this fix removes.
+          case "$PID_SAME" in
+            no) blocked continues "the session was replaced: none of the shells that existed before the switch exists after it (pids '${PID_BEFORE//$'\n'/ }' -> '${PID_AFTER//$'\n'/ }'), the input line read '${RUNLINE}' and $CONT was never written, so the command that was running when the root moved was gone with the old session (paths.txt)" fail; return 1 ;;
+            yes) blocked continues "the command was interrupted: every shell that existed before the switch still exists (pids '${PID_BEFORE//$'\n'/ }' -> '${PID_AFTER//$'\n'/ }'), the input line read '${RUNLINE}' and $CONT was never written within 75s of the submit, so the 45s command did not run to its end (paths.txt pane-idle.xml)" fail; return 1 ;;
+            *) blocked continues "the pids could not be read ('${PID_BEFORE//$'\n'/ }' -> '${PID_AFTER//$'\n'/ }'), so this run cannot tell a replaced session from an interrupted command; the input line read '${RUNLINE}' and $CONT was never written (paths.txt)" ; return 1 ;;
+          esac ;;
         *) blocked continues "the input line after the switch holds '${RUNLINE}' and $CONT was never written within 75s, so this run cannot say what state the shell is in (paths.txt)" ; return 1 ;;
       esac ;;
   esac
@@ -361,7 +374,7 @@ run_flow() {
   fi
   # THE LIMIT IS IN THE ROW, NOT IN A COMMENT: the input line says a command was running when the root moved. It cannot say
   # the session was preserved - a replaced session would show the same line - so a green does not claim that.
-  res TERM-CONTINUES "${FEAT['TERM-CONTINUES']}" 1 "paths.txt (the input line held the running command ${SW_SEC}s after the root moved; ${CLAUSE}; shell pids '${PID_BEFORE}' -> '${PID_AFTER}', ${PID_SAME} same; this does not prove the session was preserved - a replaced session would look the same)"
+  res TERM-CONTINUES "${FEAT['TERM-CONTINUES']}" 1 "paths.txt (the input line held the running command ${SW_SEC}s after the root moved; ${CLAUSE}; every shell that existed before the switch is still there after it (${PID_SAME}), and this still does not prove the session was preserved - a replaced session would look the same)"
   fi
 
   # ---- TERM-NEWROOT: a terminal opened after the switch starts in the child folder ------------------------
