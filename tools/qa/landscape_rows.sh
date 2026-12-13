@@ -320,11 +320,22 @@ PYX
   fi
   want_close
   # L9 rotate back and forth: state kept, no crash
-  port; shot L9$T-portrait; land; shot L9$T-landscape-again; port; sleep 1; S=$(ST)
-  if [ -z "${S:-}" ]; then
+  # THE ROW WHOSE SUBJECT IS THE ROTATION WAS THE ONE ROW THAT DID NOT CHECK ITS ROTATIONS. `port; shot; land; shot; port`
+  # ignored all three returns, so a screen that would not turn still produced a status line and the row could PASS a
+  # "rotate portrait<->landscape keeps the document" claim without a rotation having happened - the defect the pass guard
+  # removes, one level down and inside the row it is about. Each turn is checked and named, and paths.txt already carries
+  # the rotation value that produced each screen.
+  L9BAD=
+  port || L9BAD="portrait (port_rotation=${PORT_ROT:-unrecorded})"
+  [ -n "$L9BAD" ] || { shot L9$T-portrait; land || L9BAD="landscape (land_rotation=${LAND_ROT:-unrecorded})"; }
+  [ -n "$L9BAD" ] || { shot L9$T-landscape-again; port || L9BAD="back to portrait (port_rotation=${PORT_ROT:-unrecorded})"; }
+  [ -n "$L9BAD" ] || { sleep 1; S=$(ST); }
+  if [ -n "${L9BAD:-}" ]; then
+    resn L9$T "rotate portrait<->landscape keeps the document: the screen would not turn to $L9BAD, so no round trip happened and the document was not read on either side (paths.txt)" "L9$T-portrait.png L9$T-landscape-again.png paths.txt"
+  elif [ -z "${S:-}" ]; then
     resn L9$T "rotate portrait<->landscape keeps the document: no status line could be read after the round trip, so the document was not read at all" "L9$T-portrait.png L9$T-landscape-again.png"
   else
-  res L9$T "rotate portrait<->landscape keeps the document (status '$S')" 1 "L9$T-portrait.png L9$T-landscape-again.png"
+  res L9$T "rotate portrait<->landscape keeps the document (status '$S'; port_rotation=${PORT_ROT:-unrecorded}, land_rotation=${LAND_ROT:-unrecorded})" 1 "L9$T-portrait.png L9$T-landscape-again.png"
   fi
   port
 }
