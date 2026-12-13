@@ -337,12 +337,22 @@ Limits:
   :18.427, `dirty-after.xml` written at :24); there is no ACTION_DOWN between the two - the next key, `dpad-key code=66
   action=0`, is at 19:54:20.392, AFTER the dump; there is no later `op=status` line, so no second `say()` replaced the
   sentence; and the last layout line before the dump reads `squeeze=1 term=0`, the state in which the strip above the
-  editor is the renderer. So the message was set, a renderer applied, and the text was still not in the dump. The verdict
+  editor is the renderer. So the message was set and the layout was the state in which the strip above the editor is
+  the renderer, and the text was still not in the dump. The verdict
   does not read that field - it comes from `folder_dirty_events=1`, no `folder.same`, and the tree still holding
   `inner.py` - so nothing this entry certifies turns on it, but by QA's own test (no key, no later say) this is a
-  product-side question and it is recorded as open rather than as a product finding: the mechanism is not traced, and the
-  row records neither the layout values nor a dump of the strip, so the next step is to record both beside `screen_text`
-  and re-read it on the next run.
+  product-side question and it is recorded as open rather than as a product finding.
+  WHICH PRODUCT-SIDE QUESTION IT IS, the row's own log already answers on this run. The `layout ...` line comes from a
+  `LaunchedEffect` keyed on the eight geometry values - width, height, side, panel, split, term, squeeze, chrome - and not
+  on `statusMsg`, so it re-emits when a new composition launches and does not re-emit for a message-driven recomposition.
+  Between the refusal at 19:54:16.721 and the dump there are ZERO such lines; the last one before them is 19:54:05.374
+  `squeeze=1 term=0`. So the composition holding the message was the one already live, no activity was recreated (a
+  recreation would have launched the effect again and logged), and `statusMsg` - a plain `mutableStateOf` field on the
+  activity, not saveable state - was not lost with an instance. That leaves the strip itself: the message set, its own
+  condition `squeezed && statusMsg.isNotEmpty()` true, and no node for it in the dump 1.7s later. QA has closed the other
+  way out of this paragraph: the strip is not inside the `oneRow`/else chrome branch, so a squeezed landscape window with
+  one chrome row does not skip it. The row records neither the layout values nor a dump of the strip, so the next reading
+  is what settles why the text did not reach the dump: record both beside `screen_text` and re-read it on the next run.
 - Population, read from each leg's own output rather than from the merge, which does not carry these lines:
   subfolder_switch 2 of 2, subfolder_back_to_root 1 of 1, subfolder_restart_dirty 3 of 3, term_newroot_explicit 3 of 3,
   persist_rows 3 of 3, bigfile_rows 4 of 4, rotate_rows 3 of 3 - 19 declared rows, plus ENV-KVM and ENV-ADB which the
