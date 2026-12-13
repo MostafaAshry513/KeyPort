@@ -32,12 +32,21 @@ def _attrs(node, name):
 
 
 def old_root(text):
-    """The fixture path the node names, when it names one for the running shell, else None."""
+    """The fixture path the node names, when it names one for the running shell, else None.
+
+    THE BOUNDARY IS A PATH COMPONENT, NOT A SLASH, and the rule this replaces had both answers backwards. It asked
+    whether the character after the root was a slash: a path that CONTINUED past the root
+    (/sdcard/Documents/KpFlow/project) was not flagged, and a token that merely started with the root
+    (/sdcard/Documents/KpFlowx) was. The first is inside the old root - the very thing the row says the app cannot check
+    - and the second is a different folder that merely shares a prefix. So a match ends at a path component boundary:
+    what follows must not continue the name (a letter, digit, '_', '-' or '.'), and a slash after it means a path INSIDE
+    the old root and counts.
+    """
     for p in OLD_ROOTS:
         i = text.find(p)
         while i >= 0:
             j = i + len(p)
-            if j >= len(text) or text[j] != '/':
+            if j >= len(text) or not (text[j].isalnum() or text[j] in '_-.'):
                 return p
             i = text.find(p, j)
     return None
@@ -84,18 +93,19 @@ def self_test():
     case('the old root named as a whole path is names-a-path',
          verdict('<hierarchy><node text="%s, Ctrl+Shift+T, /sdcard/Documents/KpFlow"/></hierarchy>' % SENTENCE)
          == 'names-a-path:/sdcard/Documents/KpFlow')
-    # THE BOUNDARY IS THE SHIPPED ONE, kept rather than quietly widened: a path that CONTINUES past the old root
-    # (/sdcard/Documents/KpFlow/project) is not flagged, because the rule returns a root only when the match ends there or
-    # is followed by something other than a slash. Widening it would change what a row that already certified asserts, so
-    # it is reported as a finding for QA instead of edited here.
-    case('a path continuing past the old root is not flagged - the shipped boundary, unchanged',
-         verdict('<hierarchy><node text="%s Ctrl+Shift+T /sdcard/Documents/KpFlow/project"/></hierarchy>' % SENTENCE) == 'ok')
-    # THE RULE MATCHES THE STRING, NOT A PATH BOUNDARY: a token that merely starts with the old root and continues with
-    # a non-slash character is flagged too. Recorded so the next reader knows it is deliberate and shipped, not an
-    # oversight in the extraction.
-    case('a token that starts with the old root and continues past it without a slash is flagged',
-         verdict('<hierarchy><node text="%s Ctrl+Shift+T /sdcard/Documents/KpFlowx"/></hierarchy>' % SENTENCE)
+    # THE BOUNDARY WAS WIDENED ON 2026-12-14, AND THESE THREE CASES ARE THE WIDENING. The shipped rule flagged a token
+    # that only started with the root and left a path inside it alone, which is the pair of answers the row cannot live
+    # with: the row's sentence is about a path for the running shell, and /sdcard/Documents/KpFlow/project is one while
+    # /sdcard/Documents/KpFlowx is not. Re-read against the certified TERM-EXPLICIT dump of run 49155431960 before the
+    # change landed: that notice reads "...opens a new one in /sub" and names no KpFlow path at all, so the certified
+    # verdict is ok under both rules and nothing certified moves (CERTIFICATE.md, entry 6).
+    case('a path INSIDE the old root is flagged - the boundary is a path component, not a slash',
+         verdict('<hierarchy><node text="%s Ctrl+Shift+T /sdcard/Documents/KpFlow/project"/></hierarchy>' % SENTENCE)
          == 'names-a-path:/sdcard/Documents/KpFlow')
+    case('a sibling whose name only starts with the old root is not the old root',
+         verdict('<hierarchy><node text="%s Ctrl+Shift+T /sdcard/Documents/KpFlowx"/></hierarchy>' % SENTENCE) == 'ok')
+    case('nor is a sibling that continues the name with a dot',
+         verdict('<hierarchy><node text="%s Ctrl+Shift+T /sdcard/Documents/KpFlow.bak"/></hierarchy>' % SENTENCE) == 'ok')
     case('content-desc carries the sentence as text does',
          verdict('<hierarchy><node content-desc="%s Ctrl+Shift+T"/></hierarchy>' % SENTENCE) == 'ok')
     print('notice_verdict self-test: %d case(s) wrong' % bad)

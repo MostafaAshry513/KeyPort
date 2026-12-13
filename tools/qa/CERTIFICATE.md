@@ -332,6 +332,19 @@ commits - `dc01ffba` (the terminal pane draws the message) and `4879dcb4` (a str
 where neither the pane nor the status line is up) - and this run is the first to measure the sentence on screen. Entry 3's correction stands as the history of
 the earlier witness.
 
+TERM-EXPLICIT RE-READ, 2026-12-14, under a widened rule - and which rule read it: `tools/qa/lib/notice_verdict.py` at
+`4842aa2d`'s successor (the commit that carries this paragraph) asks whether the character after the old root continues the
+path component, where the rule this entry was certified under asked whether it was a slash. The two rules disagree in both
+directions - a path inside the root (`/sdcard/Documents/KpFlow/project`) is now flagged, a sibling that only shares the
+prefix (`/sdcard/Documents/KpFlowx`) is not - so the certified row was read again rather than assumed. Against the same
+artifact this entry stands on, cited so that a reader who was not there can fetch it and check the bytes: run
+49155431960, artifact id `16694047412`, artifact name `multi-term_newroot_explicit.sh`, path inside the archive
+`switched.xml`, 16,785 bytes, md5 `79a704481f2a0e64f659abebcbccd94c`. That artifact, that path, those bytes - the notice's
+one node in it reads "Terminals keep the folder they started in; Ctrl+Shift+`
+opens a new one in /sub": it names `/sub`, not the old root, and carries no `KpFlow` at all. `notice_verdict=ok` under both
+rules, so this entry's verdict is unchanged and the widening moved nothing certified. The rule is named here because a
+later reader cannot tell from the row's evidence which boundary produced its `ok`.
+
 Limits:
 
 - Geometry: 2400x1080 at density 420, set and asserted by all four step-1 scripts. This entry makes a geometry claim and no
