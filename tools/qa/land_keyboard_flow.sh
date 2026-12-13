@@ -56,8 +56,12 @@ resn() { # id feature why : NO-SIGNAL, the same emitter gate_walk carries (MANUA
 # not measure them: a ledger that shrinks reads as "nothing to report" and hides the stop. ROWS is the declaration the
 # population check compares against, and blocked() walks it from the stage that stopped.
 ROWS=(KFLOW-OPEN KFLOW-SAVE KFLOW-TERM KFLOW-RETURN KFLOW-GRANT)
+# THE MODE IS IN THE TREE, NOT IN THE ENVIRONMENT: the workflow runs `bash tools/qa/<script> apk out` with no way to pass a
+# variable, so the file next to this script says which open the session uses. No file means the strict, keys-only mode.
+OPENMODE=${LAND_OPEN:-$(cat "$(dirname "$0")/land_open_mode" 2>/dev/null | tr -d '[:space:]')}
+OPENMODE=${OPENMODE:-keys}
 FEAT=(
- 'landscape: folder picker, project and file selected with injected keys only, no touch on the open path'
+ "landscape: folder and file opened with $(if [ "$OPENMODE" = tap ]; then echo 'TAPS AS SETUP - this build cannot open by keys, so this row is NOT the keyboard claim'; else echo 'injected keys only, no touch on the open path'; fi)"
  'landscape: a keyboard edit and Ctrl+S write exactly the expected bytes to the selected project file'
  'landscape: Ctrl+J, the command echo read back before Enter, and cat flow.py printing the saved line in the visible pane'
  'landscape: Ctrl+J returns focus to the editor, a new keystroke lands in the document and saves'
