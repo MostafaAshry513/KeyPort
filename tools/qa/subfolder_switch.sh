@@ -120,7 +120,10 @@ run_flow() {
   adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
   LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true' EXIT
   anr_suppress "$OUT" setup || true
-  local dir=/sdcard/Documents/KpFlow sub=$dir/sub fspath=/storage/emulated/0/Documents/KpFlow/sub
+  # ONE ASSIGNMENT PER LINE: `local a=1 b=$a` expands $a BEFORE local runs, and under set -u that ends the script.
+  local dir=/sdcard/Documents/KpFlow
+  local sub=$dir/sub
+  local fspath=/storage/emulated/0/Documents/KpFlow/sub
   adb shell mkdir -p "$sub" >/dev/null
   printf 'outer = 1\n' > "$OUT/outer.txt"; printf 'inner = 7\n' > "$OUT/inner.txt"
   adb push "$OUT/outer.txt" "$dir/flow.py" >/dev/null; adb push "$OUT/inner.txt" "$sub/inner.py" >/dev/null
