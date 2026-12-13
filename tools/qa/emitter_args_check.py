@@ -347,7 +347,13 @@ def arity_resolved(path, src, name, inc=None, cache=None, seen=None):
     for dep in sourced_files(path, src):
         if os.path.abspath(dep) in seen:
             continue
-        got = arity_resolved(dep, load(dep, cache), name, inc, cache, seen)
+        # THE INCLUDER MAP IS NOT FOR THE CLOSURE. A sourced lib can call functions from itself, from its own sources,
+        # or from the script that included it - never from a SIBLING of that script. Passing inc down meant that for a
+        # dependency with no definition of its own the recursion fell to the includers leg, which for a lib is every
+        # script that sources it, and a three-argument resn in an unrelated sibling won by last-definition-wins over the
+        # lib's four-argument one. That is what made this check red rotate_rows.sh:97 while arity_resolved(..., inc=None)
+        # read the correct 4. The includer leg stays available where it is meaningful, at the top level.
+        got = arity_resolved(dep, load(dep, cache), name, None, cache, seen)
         if got is not None:
             found = got      # last definition wins, as it does when the shell sources them in order
     if found is not None:
@@ -356,7 +362,7 @@ def arity_resolved(path, src, name, inc=None, cache=None, seen=None):
     for parent in (inc or {}).get(os.path.abspath(path), []):
         if os.path.abspath(parent) in seen:
             continue
-        got = arity_resolved(parent, load(parent, cache), name, inc, cache, seen)
+        got = arity_resolved(parent, load(parent, cache), name, None, cache, seen)
         if got is not None:
             answers.add(got)
     return answers.pop() if len(answers) == 1 else None
@@ -472,6 +478,38 @@ if res G-CONT "a call continued onto the next line" \\
         ok = False
     else:
         print("PASS a commented-out emitter line is not a call site")
+    # A SIBLING'S DEFINITION MUST NOT JUDGE ANOTHER SIBLING'S CALL. Two scripts source the same lib; one defines its own
+    # three-argument resn, the other calls the lib's four-argument one. The includers map for a lib is every script that
+    # sources it, so passing that map into the closure recursion let the sibling's 3 win by last-definition-wins - which is
+    # exactly how this check came to red rotate_rows.sh:97 while the same call read 4 without the map. The existing cases
+    # never modelled a name defined in several siblings with different arities, which is why the check passed while the
+    # tree red.
+    import tempfile
+    import shutil
+    td = tempfile.mkdtemp()
+    try:
+        os.makedirs(os.path.join(td, 'lib'))
+        open(os.path.join(td, 'lib', 'rows.inc.sh'), 'w').write(
+            'resn() { echo "| $1 | $2 | MANUAL | NO-SIGNAL: $4 |"; }\n')
+        open(os.path.join(td, 'a_rows.sh'), 'w').write(
+            '. lib/rows.inc.sh\nresn() { echo "| $1 | $2 | MANUAL | $3 |"; }\nresn A1 f ok\n')
+        open(os.path.join(td, 'b_rows.sh'), 'w').write(
+            '. lib/rows.inc.sh\nresn B1 f ok "why it measured nothing"\n')
+        cache = {}
+        inc = includers(td, cache)
+        got_a = arity_resolved(os.path.join(td, 'a_rows.sh'), load(os.path.join(td, 'a_rows.sh'), cache), 'resn',
+                               inc, cache)
+        got_b = arity_resolved(os.path.join(td, 'b_rows.sh'), load(os.path.join(td, 'b_rows.sh'), cache), 'resn',
+                               inc, cache)
+        if (got_a, got_b) != (3, 4):
+            print("FAIL a sibling judged another sibling's call: own=%r from-the-shared-lib=%r, want (3, 4)"
+                  % (got_a, got_b))
+            ok = False
+        else:
+            print("PASS a script's own definition wins for itself and a sibling's definition does not judge a call that "
+                  "reaches the shared lib's four-argument version")
+    finally:
+        shutil.rmtree(td, ignore_errors=True)
     # THE COUNT IS NOT THE SLOT. Patch 23 inserted the missing flag right after the id, so the call had four arguments
     # and the row would have read "| BRACKET-JUMP-CHANNEL | 1 | MANUAL | <evidence> |" with the feature text gone.
     sample2 = """resm() { # id feature ok evidence
