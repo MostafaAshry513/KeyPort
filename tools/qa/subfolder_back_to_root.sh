@@ -83,10 +83,12 @@ PY
 }
 # THE ROW IS READ BEFORE ENTER IS PRESSED. A blind Down would press whatever happens to be focused, and this row's whole
 # claim is that a specific destination exists and that choosing it works.
-# THE ROW IS COUNTED, NOT CHASED. The palette does not publish a focused or selected node (run 49083755531's reader got
-# 'nothing' on every attempt), but its rows sit in the dump in screen order, and the sequence that descends into a child
-# in the other scripts proves one Down moves from the input to the second row. So the destination's index is read from the
-# dump and exactly that many Downs are pressed; the index is printed with the row.
+# THE ROW IS COUNTED, NOT CHASED, AND THE COUNT IS THE CODE'S. The palette publishes no focused or selected node (run
+# 49083755531 read 'nothing' on every attempt), so the index comes from the dump in screen order. The key sequence is fixed
+# by MainActivity: showList sets paletteSel = 0, and paletteKey's DPAD_DOWN is `paletteSel = (paletteSel + 1)`
+# (MainActivity.kt:4620), so the Nth row is reached with N Downs and row 0 is the one Enter already acts on when the query
+# field has focus. A destination at index 0 therefore takes no Down at all, which this script states rather than leaves to
+# a comment.
 row_index() { # dump name, label prefix : prints the 0-based index of the first row whose text starts with the label
   python3 - "$OUT/$1.xml" "$2" <<'PYIDX'
 import html, re, sys
@@ -183,6 +185,7 @@ run_flow() {
   xml_has back-list 'Use this folder: /sub' || { blocked back 'the picker did not open on sub/, so the list this row reads is not the one it means (back-list.xml)' fail; return 1; }
   xml_has back-list 'Back to project root: /KpFlow' || { blocked back 'the picker offers no way back to the granted root from sub/ (back-list.xml)' fail; return 1; }
   local idx; idx=$(row_index back-list 'Back to project root') || { blocked back 'the granted-root row is not among the picker rows this dump holds (back-list.xml)' fail; return 1; }
+  # idx Downs: see the contract above. At idx 0 the query field already points at row 0 and Enter runs it.
   local i=0
   while [ "$i" -lt "$idx" ]; do i=$((i+1)); key $DOWN; sleep 0.5; done
   { printf 'destination_row_index=%s\n' "$idx"; } >> "$OUT/paths.txt"
