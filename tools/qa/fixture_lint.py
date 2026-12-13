@@ -316,8 +316,20 @@ def baseline(path):
     return out
 
 
-def run(root, base_path, do_check, report):
+def run(root, base_path, do_check, report, allow_empty=False):
+    # A CENSUS THAT FOUND NOTHING IS NOT A CLEAN TREE. Run from tools/qa, the old code found no payload site, printed
+    # "clean (0 payload sites ...)" and exited 0 - a lint passing for the reason it exists to catch. Two answers: a root
+    # with no tools/qa under it says so, and a real root with no sites needs --allow-empty.
+    qa_dir = os.path.join(root, 'tools', 'qa')
+    if not os.path.isdir(qa_dir):
+        print('fixture_lint: no tools/qa under %s, so there is nothing to census here - run from the repo root or pass '
+              '--root <repo>' % root)
+        return 2
     sites = scan_tree(root)
+    if not sites and not allow_empty:
+        print('fixture_lint: the census found no payload site under %s - that is a finding about the scan, not a clean '
+              'tree; pass --allow-empty if the tree really has none' % qa_dir)
+        return 2
     problems = []
     unmeasured = []
     undeclared_by_file = {}
@@ -484,6 +496,24 @@ def self_test():
         else:
             print('  FAIL  the unwrapped payload was not reported UNMEASURED\n' + proc.stdout)
             fails += 1
+        # the empty-census guards: a wrong root and a root with nothing to census both exit non-zero
+        proc = subprocess.run([sys.executable, os.path.abspath(__file__), '--root', os.path.join(tmp, 'tools', 'qa')],
+                              capture_output=True, text=True)
+        if proc.returncode == 2 and 'no tools/qa under' in proc.stdout:
+            print('  PASS  a root that is not a repo root exits 2 and says why')
+        else:
+            print('  FAIL  a wrong root did not diagnose itself\n' + proc.stdout + proc.stderr)
+            fails += 1
+        empty = os.path.join(tmp, 'empty')
+        os.makedirs(os.path.join(empty, 'tools', 'qa'), exist_ok=True)
+        proc = subprocess.run([sys.executable, os.path.abspath(__file__), '--root', empty], capture_output=True, text=True)
+        ok = proc.returncode == 2 and 'found no payload site' in proc.stdout
+        proc2 = subprocess.run([sys.executable, os.path.abspath(__file__), '--root', empty, '--allow-empty'],
+                               capture_output=True, text=True)
+        ok = ok and proc2.returncode == 0
+        print(('  PASS  ' if ok else '  FAIL  ') + 'an empty census exits 2 unless --allow-empty, which exits 0')
+        if not ok:
+            fails += 1
         # a baseline that is larger than the debt is itself a finding: the debt must come down in the same commit
         base2 = os.path.join(tmp, 'baseline2.txt')
         with open(base2, 'w', encoding='utf-8') as fh:
@@ -505,13 +535,14 @@ def main(argv=None):
     ap.add_argument('--baseline', default=None)
     ap.add_argument('--check', action='store_true', help='also run the equality check for every recorded payload')
     ap.add_argument('--report', action='store_true')
+    ap.add_argument('--allow-empty', action='store_true', help='accept a tree with no payload site at all')
     ap.add_argument('--self-test', action='store_true')
     args = ap.parse_args(argv)
     if args.self_test:
         return self_test()
     root = os.path.abspath(args.root)
     base = args.baseline or os.path.join(root, 'tools/qa/fixture_baseline.txt')
-    return run(root, base, args.check, args.report)
+    return run(root, base, args.check, args.report, args.allow_empty)
 
 
 if __name__ == '__main__':
