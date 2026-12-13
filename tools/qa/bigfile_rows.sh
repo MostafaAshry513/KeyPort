@@ -569,7 +569,7 @@ PYB
   for r in "${ROWS[@]}"; do written "$r" && WRITTEN_N=$((WRITTEN_N+1)); done
   for r in "${ROWS[@]}"; do
     written "$r" && continue
-    res "$r" "${FEAT[$r]}" 0 "this row was never written: its code path fell through before any verdict, so nothing here was measured"
+    res "$r" "${FEAT[$r]}" 0 "HARNESS: this row was never written - its code path fell through before any verdict, so nothing here was measured. Not a product finding."
   done
   { printf 'rows_declared=%s\nrows_written=%s\n' "${#ROWS[@]}" "$WRITTEN_N"; } >> "$OUT/paths.txt"
   return 0
