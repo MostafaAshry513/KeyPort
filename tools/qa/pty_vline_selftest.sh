@@ -14,11 +14,13 @@ MODE="$OUT/mode"; echo exact > "$MODE"
 # THE PROMPT IS A PARAMETER BECAUSE THE DEVICE HAS MORE THAN ONE SHAPE OF IT. The fake used to hardcode 'keyport$' plus a
 # space and nothing else, which is how a fixture that always had a space after the marker went on passing while the
 # device, which has no space when nothing has been typed, refused every converted row on run 48962848476.
+# PAYLOAD kind=synthetic assumption="the device draws the idle prompt as the bare marker 'keyport$' with no trailing space and nothing after it (run 48962848476's PTY0b.xml, which refused all eight converted rows because the old strip needed the space)"
 PROMPT="$OUT/prompt"; printf '%s' 'keyport$' > "$PROMPT"
 
 # A FAKE DEVICE: `input text` appends what the terminal echoes (which the mode can corrupt), a dump renders the pane node
 # with the current input line in content-desc and text="" - the shape run 48951416345's PTY0b.xml had - and every other
 # adb call is a no-op that succeeds.
+# PAYLOAD kind=synthetic assumption="the pane publishes its whole screen in content-desc with an empty text attribute, wraps at 48 columns, and ends an idle line at the marker with no trailing space - width 48 and the wrap from run 48969726021's PTY0b.xml, the idle line from run 48962848476; this payload is a program, so the lint can require this sentence but cannot measure its geometry"
 cat > "$OUT/bin/adb" <<'FAKE'
 #!/usr/bin/env bash
 mode=$(cat "$MODE"); state="$STATE"; tries="$OUT/tries"
@@ -86,6 +88,7 @@ cases=0
 check() { if [ "$2" = 1 ]; then printf '  PASS  %s\n' "$1"; else printf '  FAIL  %s   [%s]\n' "$1" "${3:-}"; fails=$((fails+1)); fi; cases=$((cases+1)); }
 sab() { [ "${SABOTAGE:-0}" = 1 ] && echo 0 || echo "$1"; }
 
+# PAYLOAD kind=synthetic assumption="the fixture's default prompt is the device's idle shape, the bare marker with nothing after it, so every case starts where a real shell starts"
 reset() { : > "$STATE"; rm -f "$OUT/tries"; echo "$1" > "$MODE"; printf '%s' "${2:-keyport$}" > "$PROMPT"; }
 
 # 0. THE STATE EVERY vline() CALL STARTS FROM: a shell sitting at a fresh prompt, which the device renders as 'keyport$'
@@ -179,6 +182,7 @@ check 'a command holding $HOME comes back whole' "$(sab "$ok")" "rc=$rc attempt=
 # 0i. A COMMAND HOLDING A QUOTED '#', asked of the reader rather than of the transport: tv_send strips single quotes before
 #     adb sees them, so the line is fed to strip_prompt directly. A greedy strip would cut at that '#' and the input line
 #     would read as '.
+# PAYLOAD kind=synthetic assumption="a line holding a quoted '#' is asked of the reader directly rather than typed, because the transport strips single quotes before adb sees them; the case is about the strip, not about how the device renders that command"
 got=$(strip_prompt "keyport$ echo '#'"); want="echo '#'"
 { [ "$got" = "$want" ]; } && ok=1 || ok=0
 check "a command holding a quoted # is not cut at the #" "$ok" "got=[$got]"

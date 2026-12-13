@@ -13,6 +13,7 @@ ok() { # name want got
 bad() { # name pattern got : the verdict must fail and say why
   case "$3" in *"$2"*) P=$((P+1)); echo "PASS $1 ($3)";; *) F=$((F+1)); echo "FAIL $1: want a failure mentioning <$2>, got <$3>";; esac
 }
+# PAYLOAD kind=synthetic assumption="a KeyPortLsp line reaches the reader in threadtime form as 'I/KeyPortLsp( 4242): <body>' and the reader keys on the body's op= and result= fields rather than on the pid or the timestamp, because a pid that changes per device would break a reader that parsed it"
 L() { echo "I/KeyPortLsp( 4242): $1"; }
 
 J=$(L 'op=bracket result=jumped caret0=8:5 word=- uri=file:///sdcard/Documents/kpproj/br.js detail=at=9:9')

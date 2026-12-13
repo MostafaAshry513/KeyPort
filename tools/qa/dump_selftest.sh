@@ -19,6 +19,7 @@ trap 'rm -rf "$tmp"' EXIT
 INC=tools/qa/lib/dump.inc.sh
 [ -f "$INC" ] || { echo "dump_selftest: $INC is missing"; exit 2; }
 
+# PAYLOAD kind=synthetic assumption="adb's uiautomator dump writes the screen to /sdcard/u.xml and exec-out cat returns it, and the device path is the last argument of rm, test and stat alike - this is the adb contract the shipped code calls, not a screen any capture carries"
 cat > "$tmp/adb" <<'FAKE'
 #!/usr/bin/env bash
 # fake adb: /sdcard/u.xml maps to $FAKE_STATE/u.xml; the device path is the last argument of rm, test and stat alike.
@@ -77,6 +78,7 @@ run() { # mode name [hidekb]
 prep() { # name
   mkdir -p "$tmp/state-$1"
   # every case starts with a stale screen already on the device, because that is the state the defect reads
+# PAYLOAD kind=synthetic assumption="a dump left on the device before a force-stop is still there afterwards, an hour old, because the defect this library guards is a reader that accepts a screen the app did not write in this run"
   printf '<hierarchy rotation="0"><node text="STALE FROM BEFORE THE KILL"/></hierarchy>' > "$tmp/state-$1/u.xml"
   touch -d '1 hour ago' "$tmp/state-$1/u.xml"
 }

@@ -15,20 +15,19 @@
 # and teach the reader to regenerate it. A per-file count reds only when a file grows a new undeclared payload, which is
 # the event that matters, and the lint prints the exact sites when it does.
 #
-# THE POPULATION TODAY: 38 sites in 10 files, 0 recorded, 38 undeclared. No recordings exist in the tree yet - the
+# THE POPULATION TODAY: 38 sites in 10 files, 19 declared synthetic, 19 undeclared.
+# PAID 2026-12-13: pty_vline_selftest 4, pty_texts_selftest 5, term_text_selftest 10 - every site in those three
+# now carries its own sentence, so their lines are gone from this list rather than reduced. No recordings exist in the tree yet - the
 # fixtures directory is empty until the fix owner records dumps against a build - so every payload below is a model of
 # the device written by whoever wrote the test. The retrofit is one sentence each.
 #
-# The first census said 30 and was wrong: it counted only lines carrying an emission verb (printf, echo), so a screen
-# fixture written as `SCREEN=$'keyport$ echo TXT1OK1\nTXT1OK1'` was invisible unless the payload text happened to contain
-# the word echo. A payload is any device-shaped string, assigned or emitted, and the census now keys on the string.
-1 tools/qa/bracket_selftest.sh
-2 tools/qa/dump_selftest.sh
-3 tools/qa/fresh_certified_selftest.sh
-2 tools/qa/menubar_seen_selftest.sh
-1 tools/qa/picker_selftest.py
-5 tools/qa/pty_texts_selftest.sh
-4 tools/qa/pty_vline_selftest.sh
-7 tools/qa/python_lsp_selftest.sh
-3 tools/qa/qatouch_nocontrol_selftest.sh
-10 tools/qa/term_text_selftest.sh
+# THE POPULATION TODAY: 38 sites in 10 files, all 38 declared synthetic, 0 recorded, 0 undeclared - the retrofit is
+# complete and this file carries no entries.
+#
+# PAID 2026-12-13, in two commits' worth of sentences, each site naming the assumption it encodes: pty_vline_selftest 4,
+# pty_texts_selftest 5, term_text_selftest 11, bracket_selftest 1, dump_selftest 2, fresh_certified_selftest 3,
+# menubar_seen_selftest 2, picker_selftest 1, python_lsp_selftest 7, qatouch_nocontrol_selftest 3. The proof that each
+# line is removable is the declaration above the site, in the same commit; the lint counts them, so a removed line without
+# a declaration would come straight back as growth.
+#
+# A FILE MAY NOT JOIN THIS LIST. The list is empty and stays empty: a new payload is declared from the start.
