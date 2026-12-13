@@ -322,32 +322,11 @@ run_flow() {
   # app ever drew the notice twice the second copy is not read; and the two paths it refuses are this row's own fixture root
   # (/sdcard/Documents/KpFlow and its /storage/emulated/0 form), so if the fixture root moves this absence check stops being able
   # to fire. That is a property of the row, not a claim about arbitrary paths.
-  NOTICE=$(python3 - "$OUT/switched.xml" <<'PYX'
-import re,sys
-x=open(sys.argv[1],errors='ignore').read()
-def attrs(n,a):
-    m=re.search(a+r'="([^"]*)"',n); return m.group(1) if m else ''
-nodes=[m.group(0) for m in re.finditer(r'<node [^>]*>',x)]
-txt=[t for t in [attrs(n,'text') for n in nodes]+[attrs(n,'content-desc') for n in nodes] if t]
-SENT='Terminals keep the folder they started in'
-sent=[t for t in txt if SENT in t]
-both=[t for t in sent if 'Ctrl+Shift' in t]
-def old_root(t):
-    for p in ('/sdcard/Documents/KpFlow','/storage/emulated/0/Documents/KpFlow'):
-        i=t.find(p)
-        while i>=0:
-            j=i+len(p)
-            if j>=len(t) or t[j]!='/':
-                return p
-            i=t.find(p,j)
-    return None
-if not sent: print('sentence-missing')
-elif not [t for t in txt if 'Ctrl+Shift' in t]: print('chord-missing')
-elif not both: print('different-nodes')
-elif old_root(both[0]): print('names-a-path:'+old_root(both[0]))
-else: print('ok')
-PYX
-)
+  NOTICE=$(python3 "$HERE/lib/notice_verdict.py" "$OUT/switched.xml")
+  # THE READER IS A FILE NOW (tools/qa/lib/notice_verdict.py) with its own self-test, because the only way to know what
+  # an inline reader did with an empty dump was to run a device - and it got that case wrong: a dump that parsed and held
+  # no <node> at all printed sentence-missing, a PRODUCT red on a dump that measured nothing. It now prints no-nodes and
+  # the arm below sends it to NO-SIGNAL (QA, review of run 49135269894's row).
   # ONE FIELD, ONE MEANING. It used to be screen_text=yes on the names-a-path arm as well, so events.txt read "the sentence was on
   # screen" beside a FAIL and the two could be read as disagreeing. It is yes only when the whole criterion holds; notice_verdict
   # carries the detail.
@@ -357,6 +336,7 @@ PYX
   # cell says which one it was instead of "the notice was not on screen".
   case "$NOTICE" in
     ok) : ;;
+    no-nodes) blocked explicit "the dump holds no node at all, so this row measured nothing: switched.xml parsed and carried zero <node> elements - an unreadable dump is NO-SIGNAL, not a product red (notice_verdict=$NOTICE; the app's event line for the switch: $EVENT_LINE)" ;;
     sentence-missing) blocked explicit "the screen did not carry the notice: switched.xml holds no node with 'Terminals keep the folder they started in', so the sentence this feature is about never reached the user (notice_verdict=$NOTICE; the app's event line for the switch: $EVENT_LINE; the dump is taken after the switch's Enter and before any further key)" fail; return 1 ;;
     chord-missing) blocked explicit "the notice is on screen and names no chord: switched.xml carries the sentence and no 'Ctrl+Shift+' in any node, so the row cannot say the app names how to open a terminal in the new root (notice_verdict=$NOTICE)" fail; return 1 ;;
     different-nodes) blocked explicit "the sentence and the chord are both on screen but not in the same node, so nothing says they are one notice: the sentence is in one node and 'Ctrl+Shift+' in another (notice_verdict=$NOTICE)" fail; return 1 ;;
