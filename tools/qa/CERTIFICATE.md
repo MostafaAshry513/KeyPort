@@ -53,6 +53,7 @@ Not covered:
 - Product: `940374620158a1fab4c8365a241dd9e69eb60d4b`, build run `49086083751`
 - Harness: `ec3c245b1ab5172a272fba16fb87e1efa4757c09` (branch `qa/land-keyboard-flow`)
 - Ledgers: `multi-persist_rows.sh`, `multi-bigfile_rows.sh`, `multi-rotate_rows.sh` from this run
+- Rows in the merge: 12 - 11 PASS and 1 MANUAL, 0 FAIL. ENV-KVM and ENV-ADB are the run's preconditions, counted in the 11.
 - Certified rows, all PASS in this run: PERSIST-REOPEN, PERSIST-UNSAVED, BIG-CAP, BIG-SCROLL, BIG-NO-EDIT, ENC-ROUNDTRIP,
   F20-ROTATE-RESUME, F20-ROTATE-RESUME-TAB. F20-ROTATE-RESUME-TAB-CTL passed as the control that proves the rotate verdict
   refuses a lost cursor, a wrong column and a missing measured column; it certifies the verdict, not the app.
@@ -60,9 +61,10 @@ Not covered:
 Scope: the app keeps a file's content and a never-saved buffer's text across a process restart; a file larger than the 1 MiB cap
 opens as a stated capped preview that refuses an edit and is not rewritten; a line nine screens into a 501-line document under the
 cap is reached by keyboard and reported by the status line; a CRLF+BOM file edited by one character and saved is byte-exact except
-for that character; and a document rotated to landscape, backgrounded and resumed comes back with its text and its caret in the
-column it had - `Ln 1, Col 5` measured before the rotate and after the resume, in a 501-line document, with `rotation=1` and
-2400x1080 -> 1080x2400 recorded as the proof the screen turned.
+for that character; and a one-line buffer holding a typed word, rotated 90 degrees to portrait, backgrounded and resumed comes back
+with its text and its caret in the column it had - `Ln 1, Col 5` measured before the rotate and after the resume, with `rotation=1`
+and 2400x1080 -> 1080x2400 recorded as the proof the screen turned. The run's own preconditions, ENV-KVM and ENV-ADB, are harness
+rows, not product rows: they say the device had KVM and adb answered before any row ran.
 
 Limits:
 
