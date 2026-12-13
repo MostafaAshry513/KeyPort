@@ -103,6 +103,17 @@ printf '01:02:03 E ActivityManager: ANR in %s\n' "\$PKG" >> "\$OUT/logcat-full.t
 resn R-WIN-4B "the row that saw the ANR" 0 "the ANR is inside this row's window" >/dev/null
 crashed_old; echo "CASE4 \$?"
 
+# CASE 5: THE ANR MUST BE THE FRAMEWORK'S OWN SUBJECT. A line that merely quotes the same words - another tag's record, a
+# dumpsys line captured into logcat, a tool mentioning this app's ANR - is not the framework declaring this app unresponsive,
+# and a reader that matches the bare string reports an ANR nobody declared.
+printf 'earlier row\n' > "\$OUT/logcat-full.txt"
+ROWLOG=0
+printf '01:02:03 I SomeTool: recorded ANR in %s at some point\n' "\$PKG" >> "\$OUT/logcat-full.txt"
+crashed; echo "CASE5 \$?"
+printf '01:02:04 E ActivityManager: ANR in %s (app.keyport.ide/.MainActivity)\n' "\$PKG" >> "\$OUT/logcat-full.txt"
+ROWLOG=1
+crashed; echo "CASE6 \$?"
+
 # CASE 3: the same rows written by an emitter that does not close the window (the pre-patch emitter).
 old_resn() { echo "| \$1 | \$2 | MANUAL | NO-SIGNAL: \$4 |" >> "\$OUT/results.md"; }
 printf 'earlier row\nearlier row\n' > "\$OUT/logcat-full.txt"
@@ -131,6 +142,14 @@ esac
 case "$(val CASE4)" in
   0) ok "the pre-patch reader still fails the row after an ANR that was already behind the cursor - the defect, in the code kp-170 removed" ;;
   *) bad "the pre-patch reader did not reproduce the defect, so the window cases above prove nothing" ;;
+esac
+case "$(val CASE5)" in
+  1) ok "a line that only QUOTES the ANR words is not the framework declaring this app unresponsive" ;;
+  *) bad "a non-framework line mentioning 'ANR in <pkg>' was read as an ANR: the reader does not prove what it matched" ;;
+esac
+case "$(val CASE6)" in
+  0) ok "the framework's own ANR line for this app is still seen after the tightening" ;;
+  *) bad "the tightened reader no longer sees the framework's own ANR line, so it would miss every real ANR" ;;
 esac
 case "$(val CASE3)" in
   0) ok "an emitter that does not close the cursor leaves the next row failed by an ANR from before it - run 48225957126 in four lines" ;;
