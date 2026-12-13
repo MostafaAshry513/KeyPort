@@ -61,6 +61,9 @@ import html,re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
 for m in re.finditer(r'<node [^>]*>',x):
     n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    # The dump is XML, so a label the screen shows as "Edit: Line Endings -> CRLF" arrives as "-&gt;". Match against
+    # the UNESCAPED text: a pattern written the way the screen shows it is the only kind a reader can check by looking,
+    # and a pattern written against the escaping fails silently - the tap does not happen and the row reports NO-SIGNAL.
     tt = html.unescape(t.group(1)) if t else None
     dd = html.unescape(d.group(1)) if d else None
     if b and ((tt and pat.search(tt)) or (dd and pat.search(dd))):
