@@ -295,9 +295,15 @@ run_flow() {
 
   # ---- TERM-EXPLICIT: the screen says what happened to the running terminal ------------------------------
   STAGE=0
-  # THE APP'S OWN EVENT IS THE WITNESS. say() writes a status line that the dump does not always carry - the same rendering
-  # that made RD-DIRTY read FAIL in run 49084525563 - so the row reads the event the app logs with its id, and the screen
-  # text is only a second guard that is reported when it is there.
+  # THE SCREEN IS THE CLAIM. This row used to witness it with the app's own event-log line and report the screen text as a
+  # second guard: "the status line text was no in the dump" sat inside a PASS, which is a row certifying a claim about the
+  # screen with something that is not the screen. The reason it was written that way was a real product defect - the status
+  # line has no renderer while the terminal is open, so the notice could not reach the screen at all (run 49135269894,
+  # withdrawn from the certificate for it). The product now draws the message in the terminal pane (dc01ffba), so the dump
+  # is required, and the event line stays as corroboration of which site spoke.
+  # THE DUMP IS TAKEN IN THE RIGHT WINDOW. statusMsg is cleared on the next ACTION_DOWN, so the only dump that can carry the
+  # notice is the one taken after the switch's own Enter and before any further key - which is switched.xml, probed three
+  # lines into the switch above, with nothing sent in between.
   local LSP_N CWD_EV SCREEN_TXT
   # AN EMPTY CAPTURE IS NOT AN APP THAT SAID NOTHING. If logcat holds no KeyPortLsp line at all, the channel was not captured
   # and the row has no witness either way; that is NO-SIGNAL, and it is checked before the absence of the one line is read.
@@ -311,7 +317,14 @@ run_flow() {
   { printf 'screen_text=%s\n' "$SCREEN_TXT"; } >> "$OUT/events.txt"
   [ "${CWD_EV:-0}" -ge 1 ] || { blocked explicit 'the switch recorded no term.cwd event, so nothing on this run says what it did to the running terminal (events.txt switched.xml)' fail; return 1; }
   grep -q 'started in' "$OUT/term-cwd-event.txt" || { blocked explicit "the term.cwd event does not carry the sentence about terminals keeping their folder: $(cut -c1-160 "$OUT/term-cwd-event.txt")" fail; return 1; }
-  res TERM-EXPLICIT "${FEAT['TERM-EXPLICIT']}" 1 "events.txt term-cwd-event.txt switched.xml (the app logged id=term.cwd with the sentence; the status line text was ${SCREEN_TXT} in the dump)"
+  # THE SENTENCE AND THE CHORD, BOTH ON SCREEN. The feature is that the app says it and names the chord that opens a new
+  # terminal in the folder the project moved to, so both have to be in the dump the user would have been looking at.
+  local CHORD_TXT
+  xml_has switched 'Ctrl+Shift+' && CHORD_TXT=yes || CHORD_TXT=no
+  { printf 'screen_chord=%s\n' "$CHORD_TXT"; } >> "$OUT/events.txt"
+  [ "$SCREEN_TXT" = yes ] || { blocked explicit "the app logged the notice but the screen did not carry it: switched.xml holds no node with 'Terminals keep the folder they started in', so the sentence this feature is about never reached the user (screen_text=$SCREEN_TXT, dump taken after the switch's Enter and before any further key)" fail; return 1; }
+  [ "$CHORD_TXT" = yes ] || { blocked explicit "the notice is on screen but does not name the chord: switched.xml carries the sentence and no 'Ctrl+Shift+' anywhere, so the row cannot say the app names how to open a terminal in the new root (screen_chord=$CHORD_TXT)" fail; return 1; }
+  res TERM-EXPLICIT "${FEAT['TERM-EXPLICIT']}" 1 "events.txt term-cwd-event.txt switched.xml (switched.xml carries the sentence on screen - 'Terminals keep the folder they started in' - and names the chord 'Ctrl+Shift+', read from the dump taken after the switch's Enter and before any further key; the app also logged id=term.cwd with the same sentence, which says which site spoke)"
 
   # ---- TERM-CONTINUES: the command was still running when the root moved -------------------------------------------
   STAGE=1

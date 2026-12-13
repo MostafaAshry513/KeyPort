@@ -1113,13 +1113,13 @@ Counts, computed from the rows below: 431 carry a guard, 225 derived, 206 proxim
 | TEP-CWD-ROOT | terminal_exec_probe.sh | 245 | asserting | - | - |
 | TEP-CWD-SUB | terminal_exec_probe.sh | 291 | asserting | - | - |
 | TEP-WITNESS | terminal_exec_probe.sh | 221 | asserting | - | - |
-| TERM-CONTINUES | term_newroot_explicit.sh | 346 | asserting | - | SUB_T (proximity) |
-| TERM-CONTINUES | term_newroot_explicit.sh | 347 | asserting | - | SUB_T (proximity) |
+| TERM-CONTINUES | term_newroot_explicit.sh | 359 | asserting | - | SUB_T (proximity) |
+| TERM-CONTINUES | term_newroot_explicit.sh | 360 | asserting | - | SUB_T (proximity) |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 158 | manual | - | - |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 160 | control | - | - |
-| TERM-EXPLICIT | term_newroot_explicit.sh | 314 | asserting | - | CWD_EV |
+| TERM-EXPLICIT | term_newroot_explicit.sh | 327 | asserting | - | CWD_EV |
 | TERM-FS-READ | term_probe_rows.sh | 142 | asserting | - | - |
-| TERM-NEWROOT | term_newroot_explicit.sh | 397 | asserting | - | - |
+| TERM-NEWROOT | term_newroot_explicit.sh | 410 | asserting | - | - |
 | TERM-NOTICE-UNGRANTED | term_notice_ungranted.sh | 185 | asserting | - | LSP_N (proximity) |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 149 | manual | - | - |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 150 | asserting | - | - |
