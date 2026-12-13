@@ -15,6 +15,17 @@ A step counts toward the bar only when it is **Verified**. QA must have tested:
 Built-but-untested steps appear in the "Built" number, never in the progress bar. If a later release breaks a verified step, that step loses its mark until QA re-runs it.
 A step is not Verified by code review or by "it compiles". It needs a run on an emulator or a real device, with logcat checked for crashes.
 
+## What the Verified column means today
+
+The 20 marks in that column are claims from runs on 2026-11-29 and 2026-12-04 against a tree that no longer exists, eighteen of
+them the same run 46239739273, and none of them has been re-earned since the 2026-12-08 retraction. They stay in the table as
+history, not as progress. `python3 tools/progress.py` prints the bar they imply, 54.9 of 100, and that number is a record of what
+was believed then rather than a measurement of the tree being built now.
+
+A mark is re-earned only by a run on the current build that meets the rule above, and a step without such a run does not count,
+however long its mark has sat in that column. Read the bar as an upper bound until the gate has run the step's own rows on the
+build being certified.
+
 ## Regression suite
 
 Run before marking any step Verified. Items map to the steps above.
