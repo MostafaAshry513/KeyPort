@@ -111,17 +111,6 @@ blocked_all() { local why=$1 i
   frame "stopped-pre"; printf 'Stopped before the rows (nosignal): %s\n' "$why" | tee -a "$OUT/stop.txt"
   for i in "${!ROWS[@]}"; do resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: $why"; done
   return 1; }
-# A ROW THAT CANNOT MEASURE BECAUSE THE PRODUCT HAS NOT SPOKEN YET IS NOT A SESSION THAT ENDED. blocked() still ends the session,
-# because a missing dump, a dead device or an open that did not happen leaves nothing behind it worth measuring. waiting() records
-# the row as NO-SIGNAL with its reason and returns 0 so the next row runs - and the next row re-establishes its own precondition
-# (its own open, its own read) rather than inheriting this one's. The reason keeps the `waiting on id=<id>` prefix so the merge
-# step's grouped line stays exact.
-waiting() { frame "waiting-${1}"; local why="$2"
-  crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
-  printf 'Waiting at %s (nosignal): %s\n' "$1" "$why" | tee -a "$OUT/stop.txt"
-  resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why"
-  return 0; }
-
 resn() { local r=MANUAL
   # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED (run 49091197253 wrote FAIL with NO-SIGNAL evidence when emulator-5554 vanished).
   # ROW_EXPECT_DEAD=1 exempts a recording row written while the app is meant to be dead - see the note in lib/row_cells.inc.sh.
