@@ -74,7 +74,9 @@ caption_audit() {
 }
 caption_selftest
 # THE FILES THIS SCRIPT WRITES - see row_evidence_missing: only these are checked, so a cell may name the device file it reports on.
-ROW_OUTPUTS="results.md paths.txt stop.txt events.txt restore-event.txt restore-event-unsaved.txt opened.xml restored.xml typed.xml afterkill.xml"
+# THE SET A CELL MAY STAND ON - every dump this script can name in evidence, not every file it writes (the stopped-*.png frames are
+# diagnostics nothing cites). A cell that names a file outside this list is prose and is not checked.
+ROW_OUTPUTS="results.md paths.txt stop.txt caption-audit.txt events.txt restore-event.txt restore-event-unsaved.txt opened.xml restored.xml typed.xml afterkill.xml newfile.xml palette.xml af.xml af2.xml picker-open.xml picker-doc.xml picker-folder.xml picker-use.xml picker-confirm.xml picker-allow.xml"
 STAGE=0
 # A ROW ID IS WRITTEN ONCE. KILL-KIND is emitted before the restart it is read with, so STAGE goes 2 and then back to 0, and
 # blocked()'s not-run loop re-emitted indices 1 and 2 - run 49101011184's ledger carried PERSIST-KILL-KIND twice, once as the FAIL
