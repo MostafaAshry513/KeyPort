@@ -6,7 +6,10 @@ actually assert something on a device; MANUAL rows are screenshot judgements and
 as verified.
 
 A feature row declares which row asserts which acceptance criterion, clause by clause, in its Checks cell:
-`clause text [ID, ID]; clause text [ID]`. A clause a human signs rather than a row asserts is written
+`clause text [ID, ID]; clause text [ID]`. A cell with NO bracket anywhere declares no criteria at all - it is a plain
+list of ids, and an author who meant to declare criteria has written a row that claims nothing. Inside a cell that
+does have clauses, a segment holding nothing but ids is the row's own id list, and it is the population the clauses
+are checked against: every declared id must be named by exactly one clause. A clause a human signs rather than a row asserts is written
 `[MANUAL: ID]`: it is satisfied only by a MANUAL row in a certifying run's ledger, and its step's weight lands in a
 separate attested subtotal that is never added to the instrument total. A clause that mixes the two is reported
 unmeasured and counted in neither, because the sum of a measurement and a signature is not a measurement.
