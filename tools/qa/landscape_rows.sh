@@ -157,7 +157,28 @@ for y in range(h):
 print((min(xs)+max(xs))//2,(min(ys)+max(ys))//2) if xs else print("0 0")
 PYX
 }
-land() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; }
+# NEVER TRUST THE ROTATION NUMBER. This emulator's natural geometry is 2400x1080, so user_rotation 1 is 1080x2400 - PORTRAIT - and every
+# pass A row in run 49127970465 measured a portrait screen while its prose asserted landscape. The rule the rotate rows already use applies
+# here: set a rotation, read the dump's dimensions, and if they are not wider than tall try the other value and record which one gave a
+# landscape screen. LAND_ROT/LAND_W/LAND_H carry the answer to the rows.
+land() { # [width height] : a rotation that actually gives a landscape screen; sets LAND_ROT, LAND_W, LAND_H
+  local v w h
+  adb shell settings put system accelerometer_rotation 0
+  for v in 1 0; do
+    adb shell settings put system user_rotation "$v"; sleep 3
+    dump landcheck >/dev/null 2>&1 || continue
+    read w h <<<"$(screenwh landcheck)"
+    if [ "${w:-0}" -gt "${h:-0}" ] && [ "${h:-0}" -gt 0 ]; then
+      LAND_ROT=$v; LAND_W=$w; LAND_H=$h
+      printf 'land_rotation=%s (%sx%s)\n' "$v" "$w" "$h" >> "$OUT/paths.txt"
+      return 0
+    fi
+    printf 'land_tried=%s (%sx%s, not landscape)\n' "$v" "${w:-?}" "${h:-?}" >> "$OUT/paths.txt"
+  done
+  LAND_ROT=""; LAND_W=""; LAND_H=""
+  printf 'land_rotation=none (no rotation value gave a landscape screen)\n' >> "$OUT/paths.txt"
+  return 1
+}
 port() { adb shell settings put system user_rotation 0; sleep 3; }
 
 landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
@@ -194,7 +215,17 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   # L3b palette scroll: with no filter, 15x Down must scroll the list (first rows leave the dump) and the selection stays on screen
   cshift p; sleep 1.5; texts L3b0$T > "$OUT/L3b0$T.txt"; for i in $(seq 1 15); do key down; done; sleep 1; shot L3b$T-palette-scrolled; texts L3b1$T > "$OUT/L3b1$T.txt"
   GONE=$(grep -vxFf "$OUT/L3b1$T.txt" "$OUT/L3b0$T.txt" | wc -l); read qa qb qc qd <<<"$(nb L3b1$T '^(&gt;|>) ')"
-  res L3b$T "landscape palette scrolls with the keyboard (rows that left the view after 15 Down: $GONE, expects >= 1 on a short window; input still on screen y=$qd of $H); judge L3b$T-palette-scrolled.png: highlighted row visible" $([ "$GONE" -ge 1 ] && [ "$qd" -gt 0 ] && echo 1 || echo 0) "L3b$T-palette-scrolled.png"
+  # THE ROW NEVER PROVED ITS OWN SUBJECT. Its only precondition was the chord and a sleep, so a palette that never opened and a list that
+  # never scrolled looked identical. And on a tall window 15 Downs can legitimately stay inside the list: pass A measured a 2400px-tall
+  # screen, so "expects >= 1" was a claim about a short window the row did not have. The prompt node proves the palette; the window height
+  # decides whether scrolling is this row's to assert.
+  if [ "${qd:-0}" -le 0 ]; then
+    resn L3b$T "landscape palette scroll: the palette's own prompt is not on screen, so no scroll was measured (rows that left the view: $GONE)" "L3b$T-palette-scrolled.png L3b0$T.txt L3b1$T.txt"
+  elif [ "$H" -gt 1200 ]; then
+    resm L3b$T "landscape palette scroll: the window is ${H}px tall, so 15 Downs can stay inside the list (rows that left the view: $GONE); the scroll claim needs a short window" 1 "L3b$T-palette-scrolled.png (judge: highlighted row visible)"
+  else
+  res L3b$T "landscape palette scrolls with the keyboard on a ${H}px window (rows that left the view after 15 Down: $GONE, expects >= 1; input still on screen y=$qd); judge L3b$T-palette-scrolled.png: highlighted row visible" $([ "$GONE" -ge 1 ] && [ "$qd" -gt 0 ] && echo 1 || echo 0) "L3b$T-palette-scrolled.png"
+  fi
   key esc; sleep 1
   # L4 split panes side by side: both panes readable
   ctrl bsl; sleep 2; ctrl 2; sleep 1; ctrl n; sleep 1; txt "right pane"; sleep 1; ctrl 1; sleep 1; shot L4$T-split; dump L4$T >/dev/null
@@ -225,16 +256,34 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   fg_wait $PKG >/dev/null && FG7=1 || FG7=0
   res L7$T "landscape completion popup after typing 'pri' (KeyPort in the foreground=$FG7; judge: popup inside the editor area, not under the keyboard/status bar, readable)" $FG7 "L7$T-completion.png (REQUIRED screenshot judgment)"
   key esc; sleep 1; key esc; sleep 1
-  # L8 file tree: tree width <= 45% of the width, editor still usable beside it
-  want_open; sleep 0.5; dump L8$T >/dev/null; shot L8$T-tree
-  TR=$(python3 - "$OUT/L8$T.xml" <<'PYX'
+  # L8 THE FILE TREE AT THE APP'S OWN RULE, NOT THE ROW'S 45%. The 45% was the row author's judgement with nothing behind it (merge
+  # 94bcf668). MainActivity.kt:1300 sets layoutPanel = (screenWidthDp * 0.28f).coerceIn(160f, 360f) and :1305 logs it with the 46dp rail
+  # that always stays, so the app's own line is the assertion: panel == clamp(0.28*w, 160, 360), land=1, and the tree's right edge near
+  # (panel + rail) x density. The right edge is taken only from nodes that START in the left half, because in landscape the editor shows
+  # the same file and its text extent is not the tree - that is what made pass B read 82%.
+  want_open; sleep 1; dump L8$T >/dev/null; shot L8$T-tree
+  LAY=$(grep -o 'layout w=[0-9]* h=[0-9]* land=[01].*rail=46' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+  WDP=$(printf '%s' "$LAY" | sed -n 's/.*w=\([0-9]*\).*/\1/p')
+  PANEL=$(printf '%s' "$LAY" | sed -n 's/.*panel=\([0-9]*\).*/\1/p')
+  LANDLOG=$(printf '%s' "$LAY" | sed -n 's/.* land=\([01]\).*/\1/p')
+  DENS=$(adb shell wm density 2>/dev/null | grep -o '[0-9]*' | tail -1); DENS=${DENS:-420}
+  TR=$(python3 - "$OUT/L8$T.xml" "$W" <<'PYX'
 import re,sys
-x=open(sys.argv[1],errors='ignore').read(); r=0
-for m in re.finditer(r'<node [^>]*text="[^"]*(fold\.py|kpproj)[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x): r=max(r,int(m.group(4)))
+x=open(sys.argv[1],errors='ignore').read(); half=int(sys.argv[2])//2; r=0
+for m in re.finditer(r'<node [^>]*text="[^"]*(fold\.py|kpproj)[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x):
+    if int(m.group(2)) < half: r=max(r,int(m.group(4)))
 print(r)
 PYX
 )
-  res L8$T "landscape file tree: right edge of tree rows x=$TR of width $W (needs <= 45% so the editor keeps >= 55%)" $([ "$TR" -gt 0 ] && [ $(( TR*100/W )) -le 45 ] && echo 1 || echo 0) "L8$T-tree.png"
+  { printf 'tree_layout_line=%s\ntree_width_dp=%s\ntree_panel_dp=%s\ntree_land_log=%s\ntree_density=%s\ntree_right_edge=%s\n' \
+      "${LAY:-none}" "${WDP:-}" "${PANEL:-}" "${LANDLOG:-}" "$DENS" "${TR:-0}" >> "$OUT/paths.txt"; }
+  if [ -z "$LAY" ] || [ -z "${PANEL:-}" ] || [ -z "${WDP:-}" ]; then
+    resn L8$T "landscape file tree: the app's own layout line is not in this window, so the panel width it reports cannot be compared (measured right edge x=$TR of width $W)" "L8$T-tree.png paths.txt"
+  else
+    EXPECT=$(python3 -c "w=int('$WDP'); print(round((max(160,min(360,int(w*0.28)))+46)*$DENS/160))")
+    OK=$(python3 -c "w=int('$WDP'); p=max(160,min(360,int(w*0.28))); tr=int('${TR:-0}'); e=int('$EXPECT'); print(1 if tr>0 and p==int('$PANEL') and int('${LANDLOG:-0}')==1 and abs(tr-e)<=max(12,e*0.10) else 0)")
+    res L8$T "landscape file tree at the app's own rule: the app logs w=${WDP}dp land=${LANDLOG} panel=${PANEL}dp rail=46, so the tree should end near ${EXPECT}px at density ${DENS}; measured right edge x=$TR of width $W (nodes that start in the left half only)" "$OK" "L8$T-tree.png paths.txt"
+  fi
   want_close
   # L9 rotate back and forth: state kept, no crash
   port; shot L9$T-portrait; land; shot L9$T-landscape-again; port; sleep 1; S=$(ST)

@@ -15,7 +15,7 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 426 carry a guard, 223 derived, 203 proximity (48%), and 0 of the proximity rows name the default the row does read. Of the derived rows, 68 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+Counts, computed from the rows below: 430 carry a guard, 225 derived, 205 proximity (48%), and 0 of the proximity rows name the default the row does read. Of the derived rows, 68 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
 
 | Row | Script | Line | Kind | Mutation | Guard |
 | --- | --- | --- | --- | --- | --- |
@@ -593,20 +593,23 @@ Counts, computed from the rows below: 426 carry a guard, 223 derived, 203 proxim
 | KPINSET-IME | stack_restore_rows.sh | 294 | asserting | - | - |
 | KPINSET-IME-VIS | stack_restore_rows.sh | 299 | manual | - | - |
 | KPINSET-IME-VIS | stack_restore_rows.sh | 301 | manual | - | - |
-| L1 | landscape_rows.sh | 174 | manual | - | - |
-| L1 | landscape_rows.sh | 176 | asserting | - | - |
-| L2 | landscape_rows.sh | 184 | manual | - | - |
-| L2 | landscape_rows.sh | 186 | asserting | - | - |
-| L3 | landscape_rows.sh | 192 | asserting | - | - |
-| L3b | landscape_rows.sh | 197 | asserting | - | - |
-| L4 | landscape_rows.sh | 201 | manual | - | - |
-| L5 | landscape_rows.sh | 208 | manual | - | - |
-| L5 | landscape_rows.sh | 210 | asserting | - | - |
-| L6 | landscape_rows.sh | 220 | asserting | - | - |
-| L7 | landscape_rows.sh | 226 | asserting | - | - |
-| L8 | landscape_rows.sh | 237 | asserting | - | - |
-| L9 | landscape_rows.sh | 242 | manual | - | - |
-| L9 | landscape_rows.sh | 244 | asserting | - | - |
+| L1 | landscape_rows.sh | 195 | manual | - | - |
+| L1 | landscape_rows.sh | 197 | asserting | - | - |
+| L2 | landscape_rows.sh | 205 | manual | - | - |
+| L2 | landscape_rows.sh | 207 | asserting | - | - |
+| L3 | landscape_rows.sh | 213 | asserting | - | - |
+| L3b | landscape_rows.sh | 223 | manual | - | - |
+| L3b | landscape_rows.sh | 225 | manual | - | - |
+| L3b | landscape_rows.sh | 227 | asserting | - | - |
+| L4 | landscape_rows.sh | 232 | manual | - | - |
+| L5 | landscape_rows.sh | 239 | manual | - | - |
+| L5 | landscape_rows.sh | 241 | asserting | - | - |
+| L6 | landscape_rows.sh | 251 | asserting | - | - |
+| L7 | landscape_rows.sh | 257 | asserting | - | - |
+| L8 | landscape_rows.sh | 281 | manual | - | TR |
+| L8 | landscape_rows.sh | 285 | asserting | - | LANDLOG |
+| L9 | landscape_rows.sh | 291 | manual | - | LANDLOG (proximity) |
+| L9 | landscape_rows.sh | 293 | asserting | - | LANDLOG (proximity) |
 | LINK0 | qa_touch.sh | 684 | asserting | - | - |
 | LINK0b | qa_touch.sh | 688 | asserting | - | - |
 | LINK0c | qa_touch.sh | 692 | asserting | - | - |
