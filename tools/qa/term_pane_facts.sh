@@ -54,10 +54,30 @@ blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
   for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do resn "${ROWS[$i]}" "${FEAT[$i]}" "not run: the session stopped at $1"; done
   return 1; }
 PROBE_WHY=""
-probe() { local name=$1 i=0
+probe() { # a dump of the screen, with the platform dumper's own failure answered by a compressed retry
+  # Run 49082777730 stopped at the picker with "the dump command failed (exit 137)" and no hierarchy at all: uiautomator
+  # itself dies on the documents picker's tree, and three plain retries cannot help. --compressed drops the per-node
+  # attributes and usually gets the screen. This is the same fallback subfolder_switch.sh carries.
+  local name=$1 dev=${FRESH_DEVICE_PATH:-/sdcard/u.xml} t0 t1 msg rc i=0
   PROBE_WHY=""
-  while [ "$i" -lt 3 ]; do i=$((i+1)); if _fresh_dump "$name"; then return 0; fi; PROBE_WHY="${_FRESH_DUMP_WHY:-no reason}"; sleep 1; done
-  return 1; }
+  while [ "$i" -lt 3 ]; do
+    i=$((i+1))
+    if _fresh_dump "$name"; then return 0; fi
+    PROBE_WHY="${_FRESH_DUMP_WHY:-no reason recorded}"; sleep 1
+  done
+  rm -f "$OUT/$name.xml"; adb shell rm -f "$dev" >/dev/null 2>&1
+  t0=$(adb shell date +%s 2>/dev/null | tr -d '\r')
+  msg=$(adb shell uiautomator dump --compressed "$dev" 2>&1); rc=$?
+  if [ "$rc" -eq 0 ]; then
+    adb exec-out cat "$dev" > "$OUT/$name.xml" 2>/dev/null
+    if [ -s "$OUT/$name.xml" ] && grep -q '<hierarchy' "$OUT/$name.xml"; then
+      t1=$(adb shell stat -c %Y "$dev" 2>/dev/null | tr -d '\r')
+      if [ -n "$t0" ] && [ -n "$t1" ] && [ "$t1" -ge "$t0" ] 2>/dev/null; then return 0; fi
+      PROBE_WHY="$PROBE_WHY; the compressed dump is older than the request"
+    else PROBE_WHY="$PROBE_WHY; the compressed dump came back without a hierarchy"; fi
+  else PROBE_WHY="$PROBE_WHY; the compressed dump failed (exit $rc): $(printf '%s' "$msg" | tr -d '\r' | head -1)"; fi
+  return 1
+}
 xml_has() { grep -q -- "$2" "$OUT/$1.xml" 2>/dev/null; }
 control_tap() { local name=$1 label=$2 xy
   probe "$name" || return 2
