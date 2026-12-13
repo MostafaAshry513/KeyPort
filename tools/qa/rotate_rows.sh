@@ -154,8 +154,13 @@ texts s15pre >/dev/null; KPW=$(edit_reached s15pre keep 5); KP=1; [ "$WD" = 1 ] 
 PRE_CARET=$(status s15pre); PRE_COL=$(printf '%s' "$PRE_CARET" | grep -o 'Col [0-9]*' | grep -o '[0-9]*')
 PRE_LINE_COUNT=$(grep -o 'perf: drawmarks lines=[0-9]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1 | cut -d= -f2)
 PRE_ROT=$(rot_state s15pre)
-{ printf 'rotate_pre_caret=%s\nrotate_pre_col=%s\nrotate_pre_lines=%s\nrotate_pre_state=%s\n' \
-    "${PRE_CARET:-none}" "${PRE_COL:-none}" "${PRE_LINE_COUNT:-none}" "${PRE_ROT:-none}" >> "$OUT/paths.txt"; }; [ -n "$KPW" ] && KP=0
+# THE TWO FIELDS THAT SAY WHY A ROW HAS NO MEASUREMENT. Two runs were spent inferring "the welcome overlay was still up" from a
+# dump after the fact; whether the overlay is present and whether the editor drew its status line are recorded here, in their own
+# fields, so the report names one or the other instead of reconstructing it.
+WELCOME_UP=no; grep -q "Don.t show this again" "$OUT/s15pre.xml" 2>/dev/null && WELCOME_UP=yes
+EDITOR_DRAWN=no; [ -n "${PRE_CARET:-}" ] && EDITOR_DRAWN=yes
+{ printf 'rotate_pre_caret=%s\nrotate_pre_col=%s\nrotate_pre_lines=%s\nrotate_pre_state=%s\nrotate_welcome_up=%s\nrotate_editor_drawn=%s\n' \
+    "${PRE_CARET:-none}" "${PRE_COL:-none}" "${PRE_LINE_COUNT:-none}" "${PRE_ROT:-none}" "$WELCOME_UP" "$EDITOR_DRAWN" >> "$OUT/paths.txt"; }; [ -n "$KPW" ] && KP=0
 T15=$(texts s15pre | grep -ci untitled)
 F20MARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')   # this row's own window, for the restore branches below
 adb shell settings put system accelerometer_rotation 0
@@ -192,7 +197,7 @@ elif [ "${KP:-0}" -eq 0 ]; then
 elif [ "$ROT_OK" != yes ]; then
   row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the screen never turned, so this row has no rotate to read: $ROT_WHY (s15land paths.txt)"
 elif [ "$SETTLED" != yes ]; then
-  row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the caret could not be read from a settled screen: $SETTLE_WHY, so the status line '${S:-none}' is not a reading of the caret after the resume (paths.txt)"
+  row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the caret could not be read from a settled screen: $SETTLE_WHY; before the rotate the welcome overlay was up: $WELCOME_UP and the editor's status line was drawn: $EDITOR_DRAWN (paths.txt)"
 else
   ok=$(rotate_ok "$S" "$PRE_COL")
   res F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" $ok "the caret was '$PRE_CARET' before the rotate (${PRE_LINE_COUNT:-?} lines drawn) and '$S' after the resume, compared column to column against the measured $PRE_COL; $ROT_WHY; the caret was read from a settled dump ($SETTLE_WHY); untitled tab nodes on screen then: ${T15:-?}; the app's config-change and restore branches in this window: $(restore_branch "$F20MARK"))"
@@ -205,8 +210,10 @@ texts s15tpre >/dev/null; KTW=$(edit_reached s15tpre keep 5); [ "$WD3" = 1 ] && 
 TPRE_CARET=$(status s15tpre); TPRE_COL=$(printf '%s' "$TPRE_CARET" | grep -o 'Col [0-9]*' | grep -o '[0-9]*')
 TPRE_LINES=$(grep -o 'perf: drawmarks lines=[0-9]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1 | cut -d= -f2)
 TPRE_ROT=$(rot_state s15tpre)
-{ printf 'rotate_tab_pre_caret=%s\nrotate_tab_pre_col=%s\nrotate_tab_pre_lines=%s\nrotate_tab_pre_state=%s\n' \
-    "${TPRE_CARET:-none}" "${TPRE_COL:-none}" "${TPRE_LINES:-none}" "${TPRE_ROT:-none}" >> "$OUT/paths.txt"; }
+TWELCOME_UP=no; grep -q "Don.t show this again" "$OUT/s15tpre.xml" 2>/dev/null && TWELCOME_UP=yes
+TEDITOR_DRAWN=no; [ -n "${TPRE_CARET:-}" ] && TEDITOR_DRAWN=yes
+{ printf 'rotate_tab_pre_caret=%s\nrotate_tab_pre_col=%s\nrotate_tab_pre_lines=%s\nrotate_tab_pre_state=%s\nrotate_tab_welcome_up=%s\nrotate_tab_editor_drawn=%s\n' \
+    "${TPRE_CARET:-none}" "${TPRE_COL:-none}" "${TPRE_LINES:-none}" "${TPRE_ROT:-none}" "$TWELCOME_UP" "$TEDITOR_DRAWN" >> "$OUT/paths.txt"; }
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1; sleep 3; shot 15t-landscape
 dump s15tland; TLAND=$(rot_state s15tland)
@@ -234,7 +241,7 @@ elif [ -n "$KTW" ]; then
 elif [ "$TROT_OK" != yes ]; then
   row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the screen never turned, so this row has no rotate to read: $TROT_WHY (s15tland paths.txt)"
 elif [ "$SETTLED" != yes ]; then
-  row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the caret could not be read from a settled screen: $SETTLE_WHY, so the status line '${ST:-none}' is not a reading of the caret after the resume (paths.txt)"
+  row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the caret could not be read from a settled screen: $SETTLE_WHY; before the rotate the welcome overlay was up: $TWELCOME_UP and the editor's status line was drawn: $TEDITOR_DRAWN (paths.txt)"
 else
   res F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" $(rotate_ok "$ST" "$TPRE_COL") "the caret was '$TPRE_CARET' before the rotate (${TPRE_LINES:-?} lines drawn) and '$ST' after the resume, compared column to column against the measured $TPRE_COL; $TROT_WHY; the caret was read from a settled dump ($SETTLE_WHY); the word was in the buffer before rotating (s15tpre.xml)"
 fi

@@ -85,6 +85,10 @@ jobs:
       # THE SAME STATIC CHECK THE GATE RUNS, HERE, SO A SCRIPT THAT LANDS THROUGH THIS WORKFLOW IS NOT THE ONE PATH NOTHING CHECKS.
       # A helper called and never defined does not FAIL: the shell prints command not found, the row is never written, and the run
       # looks shorter instead of wrong (remote_open_probe.sh's `ctrl 44`, which meant Alt+P was never pressed at all).
+      # THE PREP JOB HAD NO CHECKOUT, because it only computed a matrix. A step that reads tools/qa needs the tree, and without
+      # this one the step ran on an empty workspace: "can't open file .../tools/qa/helper_defs_check.py", prep exited 2, and run
+      # 49119366127 produced no rows at all. The checkout is the fix, not a workaround - the check has to see the tree it judges.
+      - uses: actions/checkout@v4
       - name: Every helper a QA script calls is defined in it or in its closure
         run: |
           python3 tools/qa/helper_defs_check.py --self-test
