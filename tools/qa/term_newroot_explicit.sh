@@ -40,6 +40,8 @@ cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
 type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 alive() { adb shell pidof "$PKG" >/dev/null; }
 dev_now() { adb shell date +%s 2>/dev/null | tr -d '\r'; }
+sh_pids() { # the pids of the app's shells, sorted, comma-joined; empty when ps could not be read
+  adb shell ps -A -o USER,PID,NAME 2>/dev/null | tr -d '\r' | awk '$3=="sh"{print $2}' | sort -n | tr '\n' ',' ; }
 term_total() { # dump name : the terminal COUNT from the header ("Terminal 2/2  shell (ash)" -> 2), empty when there is none
   grep -o 'Terminal [0-9][0-9]*/[0-9][0-9]*' "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's#.*/##' | tr -d '\r'; }
 tapt() { return 1; }
@@ -230,9 +232,17 @@ run_flow() {
   # sleep either ran or it did not - so it is measured as a duration against the same clock that stamps the switch and the
   # prompt, not as an iteration count on the host. Stamped after the Enter has landed, so the delta can only understate how
   # long the command ran, which is the direction that makes the check stricter.
-  vline "sleep 45" || { blocked_all "the long command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
+  # THE COMMAND LEAVES A FILE BEHIND WHEN IT FINISHES, AND THE SHELL'S PID IS READ ON BOTH SIDES. A bare sleep could only be
+  # observed as "still on the input line", which is the same picture a replaced session gives once it draws a prompt - the shape
+  # that redded this row twice in runs 49093695487 and 49094568327 with the input line empty after a 29 s switch, when 45 s of
+  # sleep cannot have finished. With a file and a pid the two mechanisms separate: a replaced session never writes the file and
+  # shows a different pid; an interrupted command never writes it either but keeps the pid and shows the interrupt in the pane.
+  local CONT=$sub/continued-$TAG.txt
+  adb shell rm -f "$CONT" >/dev/null 2>&1
+  local PID_BEFORE; PID_BEFORE=$(sh_pids)
+  vline "sleep 45 && echo DONE > $CONT" || { blocked_all "the long command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
   local SUB_T; SUB_T=$(dev_now)
-  { printf 'submit_epoch=%s\n' "${SUB_T:-none}"; } >> "$OUT/paths.txt"
+  { printf 'submit_epoch=%s\ncontinued_file=%s\nshell_pids_before=%s\n' "${SUB_T:-none}" "$CONT" "${PID_BEFORE:-unreadable}"; } >> "$OUT/paths.txt"
   # HOW LONG THE SWITCH TOOK IS PART OF THE MEASUREMENT. A switch already spends 15-25 s and a dump retry adds up to 12 s, so
   # a switch that outlasts the 45 s sleep lets the queued line run immediately and the row would report a kill it never saw.
   local SW_T0; SW_T0=$(dev_now)
@@ -283,22 +293,51 @@ run_flow() {
   # line already holds foreign text (49088923827, "the fixture holds text the caller did not type ('sleep 45')").
   ensure_panel pane-open2 4 || { blocked continues "the panel could not be brought up: ${PANEL_WHY:-see panel.txt}"; return 1; }
   local RUNLINE; RUNLINE=$(strip_prompt "$PANE_TEXT")
-  { printf 'input_line_after_switch=%s\n' "$RUNLINE"; } >> "$OUT/paths.txt"
-  case "$RUNLINE" in
-    "sleep 45")
-      : ;;
-    "")
-      if [ "${SW_SEC:-0}" -ge 40 ]; then
-        blocked continues "the switch took ${SW_SEC}s, as long as the 45s sleep, and the shell was back at a bare prompt when it was read, so the command had finished before the root moved and this run cannot tell a killed command from one that simply ended (paths.txt)"
-        return 1
-      fi
-      blocked continues "the shell was back at a bare prompt after a switch that took ${SW_SEC}s, so the command that was running when the root moved was no longer running (paths.txt)" fail
-      return 1 ;;
-    *)
-      blocked continues "the input line after the switch holds '${RUNLINE}', which is neither the running command nor a bare prompt, so this run cannot say what state the shell is in (paths.txt)"
-      return 1 ;;
+  local PID_AFTER; PID_AFTER=$(sh_pids)
+  { printf 'input_line_after_switch=%s\nshell_pids_after=%s\n' "$RUNLINE" "${PID_AFTER:-unreadable}"; } >> "$OUT/paths.txt"
+  # THE FILE IS POLLED FROM THE SUBMIT, NOT FROM THE SWITCH: the question is whether the command that was running when the root
+  # moved ran to its end, and the clock for that starts when it was submitted.
+  local CONT_OK=no cn=0 CONT_DELTA=none CONT_DONE=0
+  while [ "$cn" -lt 75 ]; do
+    cn=$((cn+1))
+    if dev_has "$CONT"; then CONT_OK=yes; CONT_DELTA=$(( $(dev_now) - ${SUB_T:-0} )); break; fi
+    sleep 1
+  done
+  { printf 'continued_file_written=%s\ncontinued_file_delta=%s\n' "$CONT_OK" "$CONT_DELTA"; } >> "$OUT/paths.txt"
+  # THE PID IS THE SECOND WITNESS, AND IT IS ONLY READ WHEN ps ANSWERED: an unreadable ps is not a changed process.
+  local PID_SAME=unknown
+  if [ -n "${PID_BEFORE:-}" ] && [ -n "${PID_AFTER:-}" ]; then
+    if [ "$PID_BEFORE" = "$PID_AFTER" ]; then PID_SAME=yes; else PID_SAME=no; fi
+  fi
+  { printf 'shell_pid_same=%s\n' "$PID_SAME"; } >> "$OUT/paths.txt"
+  case "$CONT_OK" in
+    yes)
+      # THE COMMAND RAN TO ITS END THROUGH THE SWITCH - the strongest form of this row's claim, and it needs no reading of the
+      # input line at all.
+      [ "$PID_SAME" = no ] && { blocked continues "the command's file appeared ${CONT_DELTA}s after the submit, but the shell is a different process after the switch (pids '${PID_BEFORE}' -> '${PID_AFTER}'), so the file was written by a new session and this run cannot say the old one survived (paths.txt)" fail; return 1; }
+      res TERM-CONTINUES "${FEAT['TERM-CONTINUES']}" 1 "paths.txt ($CONT holds DONE, written ${CONT_DELTA}s after the submit, so the 45s command ran to its end through a switch that took ${SW_SEC}s; shell pids '${PID_BEFORE}' -> '${PID_AFTER}', ${PID_SAME} same)"
+      CONT_DONE=1 ;;
+    no)
+      case "$RUNLINE" in
+        "") if [ "$PID_SAME" = no ]; then
+              blocked continues "the session was replaced: the shell is a different process after the switch (pids '${PID_BEFORE}' -> '${PID_AFTER}'), the input line is a bare prompt and $CONT was never written, so the command that was running when the root moved was gone with the old session (paths.txt)" fail
+              return 1
+            fi
+            blocked continues "the command was interrupted: the shell is the same process (pids '${PID_BEFORE}' -> '${PID_AFTER}'), the input line is a bare prompt and $CONT was never written, so the 45s command did not run to its end - the pane transcript is the record of how it ended (paths.txt pane-idle.xml)" fail
+            return 1 ;;
+        "sleep 45"*)
+            if [ "$PID_SAME" = no ]; then
+              blocked continues "the session was replaced: the shell is a different process after the switch (pids '${PID_BEFORE}' -> '${PID_AFTER}'), and although the input line still read '${RUNLINE}' the command's file was never written, so the command was gone with the old session (paths.txt)" fail
+              return 1
+            fi
+            blocked continues "the command was interrupted: the shell is the same process (pids '${PID_BEFORE}' -> '${PID_AFTER}'), the input line still read '${RUNLINE}', but $CONT was never written within 75s of the submit, so the 45s command did not run to its end (paths.txt pane-idle.xml)" fail
+            return 1 ;;
+        *) blocked continues "the input line after the switch holds '${RUNLINE}' and $CONT was never written within 75s, so this run cannot say what state the shell is in (paths.txt)" ; return 1 ;;
+      esac ;;
   esac
-  # AND IT FINISHES NORMALLY: the prompt comes back on its own, which is the other half of "the switch did not interrupt it".
+  # AND IT FINISHES NORMALLY. Reached only when the command was still on the input line and the file had not appeared yet; when
+  # the file already answered the question (CONT_DONE=1) the prompt is back by definition and the stage goes on to TERM-NEWROOT.
+  if [ "${CONT_DONE:-0}" = 0 ]; then
   local PR=no n=0 PR_T PR_DELTA PR_WAIT CLAUSE TOL=3
   while [ "$n" -lt 60 ]; do
     n=$((n+1)); idle_wait pane-idle 1 && { PR=yes; break; }; sleep 1
@@ -322,7 +361,8 @@ run_flow() {
   fi
   # THE LIMIT IS IN THE ROW, NOT IN A COMMENT: the input line says a command was running when the root moved. It cannot say
   # the session was preserved - a replaced session would show the same line - so a green does not claim that.
-  res TERM-CONTINUES "${FEAT['TERM-CONTINUES']}" 1 "paths.txt (the input line held the running command ${SW_SEC}s after the root moved; ${CLAUSE}; this does not prove the session was preserved - a replaced session would look the same)"
+  res TERM-CONTINUES "${FEAT['TERM-CONTINUES']}" 1 "paths.txt (the input line held the running command ${SW_SEC}s after the root moved; ${CLAUSE}; shell pids '${PID_BEFORE}' -> '${PID_AFTER}', ${PID_SAME} same; this does not prove the session was preserved - a replaced session would look the same)"
+  fi
 
   # ---- TERM-NEWROOT: a terminal opened after the switch starts in the child folder ------------------------
   STAGE=2
