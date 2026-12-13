@@ -19,7 +19,20 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 . "$HERE/lib/type_verified.inc.sh"
 . "$HERE/lib/term_verified.inc.sh"
 CTRL=113; SHIFT=59; TAB=61; ENTER=66; DOWN=20; BACK=4
-key() { adb shell input keyevent "$1"; }
+# THE SHARED TERMINAL HELPERS PRESS "enter" BY NAME, and `adb shell input keyevent enter` is not a key Android knows:
+# KeyEvent.keyCodeFromString wants KEYCODE_ENTER or ENTER, so a lowercase name becomes KEYCODE_UNKNOWN and the app logs
+# code=0 - run 49076372990 typed "cat inner.py" and never submitted it, which is why the pane showed the command line and
+# no output for twelve seconds. This maps the names the helpers use and passes numeric codes straight through.
+key() {
+  case "$1" in
+    enter) set -- 66 ;;
+    tab) set -- 61 ;;
+    del|backspace) set -- 67 ;;
+    escape|esc) set -- 111 ;;
+    space) set -- 62 ;;
+  esac
+  adb shell input keyevent "$1"
+}
 ctrl() { adb shell input keycombination $CTRL "$1"; }
 cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
 type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
