@@ -47,23 +47,26 @@ status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 # `tapt` lib/ready.inc.sh's fresh() could not dismiss the welcome overlay ("tapt: command not found", so no editor was ever
 # reached), and without `res` from lib/row_cells.inc.sh the rows wrote nothing at all and the exit tail flushed them empty.
 # That is what run 49116567116 measured: two FAILs and an empty reason on both rotate rows, from the harness, not the app.
+# CARRIED VERBATIM FROM run_f01_f22.sh:703, INCLUDING THE dump_to CALL. The first version of this file reimplemented it and
+# dropped that line, so tap_text read a dump file that did not exist yet (dismiss_welcome asks for "s15w_w1", a name nothing has
+# written), returned 1, and every tap through tapt failed without touching the device - which is why the Welcome overlay was still
+# up at s15pre in runs 49118021544 and 49120331192 and the rotate rows had no editor to measure. A helper is carried or it is
+# rewritten, not paraphrased.
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
-  local f="$OUT/$1.xml"; [ -s "$f" ] || { echo 0; return 1; }
-  python3 - "$f" "$2" <<'PYT'
-import sys, re
-x = open(sys.argv[1], errors='ignore').read(); pat = re.compile(sys.argv[2])
-NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
-for m in re.finditer(NODE, x):
-    n = m.group(0)
-    t = re.search(' text="([^"]*)"', n); d = re.search('content-desc="([^"]*)"', n)
-    val = (t.group(1) if t else '') + ' ' + (d.group(1) if d else '')
-    if pat.search(val):
-        b = re.search('bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
-        if not b: continue
-        x1, y1, x2, y2 = (int(g) for g in b.groups())
-        print('%d %d' % ((x1 + x2) // 2, (y1 + y2) // 2)); raise SystemExit
-raise SystemExit(1)
-PYT
+  # rc 2 means the dump could not be certified, and that is a PRECONDITION rather than a tap that missed: reporting
+  # "the command did not take" when the screen was never read sends the next reader to the palette for nothing.
+  dump_to "$1" || return 2
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import html,re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    tt = html.unescape(t.group(1)) if t else None
+    dd = html.unescape(d.group(1)) if d else None
+    if b and ((tt and pat.search(tt)) or (dd and pat.search(dd))):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
 }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return $?; adb shell input tap $xy; sleep 1.5; return 0; }
 alive() { adb shell pidof $PKG >/dev/null || { sleep 2; adb shell pidof $PKG >/dev/null; }; }
