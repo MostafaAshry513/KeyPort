@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
-# The ANR-STALL precondition clause must appear when a leg fired nothing and must not appear when it fired. Two cases,
-# one switch, so the harness can red it: with SABOTAGE=1 the clause is printed for a leg that did fire.
+# The ANR-STALL cell's own facts, proved on the host, because neither can be proved on a device.
+#
+# TWO SUBJECTS. First the precondition clause: it must appear when a leg fired nothing and must not appear when it fired,
+# and a missing reading must print as missing rather than as a zero. Second the capture: the path and the line count both
+# follow ANR_LOG when a cell sets it and fall back to the run's stream when a row shares it, because a cell that read a
+# file nobody was writing would report a quiet window it never watched.
+#
+# SABOTAGE=1 makes the clause print for a leg that did fire and makes a cell's own stream answer with the run's path, so
+# the harness can red this self-test rather than take its word.
 set -u
 . "$(dirname "$0")/lib/anr_stall_cell.inc.sh"
-fails=0
-chk() { if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1 (want '$3', got '$2')"; fails=$((fails+1)); fi; }
+fails=0; cases=0
+chk() { cases=$((cases+1)); if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1 (want '$3', got '$2')"; fails=$((fails+1)); fi; }
 
 fired=$(anr_stall_pre 3 150 17 2 88)
 quiet=$(anr_stall_pre 0 150 17 2 88)
@@ -17,5 +24,31 @@ chk "and says the trigger had nothing to fire on" "$(echo "$quiet" | grep -c 'no
 chk "a missing reading is printed as a missing reading, not a zero" "$(anr_stall_pre 0 150 '' '' '')" \
     "the armed leg never met its precondition - no stall of this app passed 150 frames in its ?s window (? stall(s) seen, largest none frames), so the trigger had nothing to fire on; "
 
-if [ "$fails" -eq 0 ]; then echo "anr_stall_cell: 5 cases, 5 PASS"; else echo "anr_stall_cell: $fails FAIL"; fi
+# ---- THE CAPTURE IS THE CELL'S --------------------------------------------------------------------------------------
+# Three readings of one question: which file does this code read? The run's stream and the cell's own stream have to be
+# distinguishable here, or the device scripts can disagree about it and nothing on the host notices.
+T=/tmp/anr_cell_selftest.$$
+mkdir -p "$T/bin"
+printf 'a\nb\nc\n' > "$T/logcat-full.txt"          # the run's stream, three lines
+printf 'a\nb\nc\nd\ne\n' > "$T/cell.txt"           # the cell's own stream, five
+row_path=$(OUT="$T" anr_log_path)
+cell_path=$(ANR_LOG="$T/cell.txt" OUT="$T" anr_log_path)
+cell_lines=$(ANR_LOG="$T/cell.txt" OUT="$T" anr_log_lines)
+if [ "${SABOTAGE:-0}" = 1 ]; then cell_path=$row_path; cell_lines=3; fi
+chk "a row that shares the run's stream reads the run's file" "$row_path" "$T/logcat-full.txt"
+chk "a cell that starts its own stream reads its own file" "$cell_path" "$T/cell.txt"
+chk "the line count comes from the cell's file, not from the run's" "$cell_lines" "5"
+# AND THE STREAM IT STARTS IS THE ONE IT READS: a stand-in adb writes three lines into the file the cell names, and the
+# cell's own line count must be those three. Without this case a cell could start a capture into one path and mark
+# windows in another, which is the same defect one level down.
+cat > "$T/bin/adb" <<'SH'
+#!/bin/sh
+i=0; while [ $i -lt 3 ]; do i=$((i+1)); echo "captured $i"; done
+SH
+chmod +x "$T/bin/adb"
+cap=$( ( PATH="$T/bin:$PATH"; anr_log_start "$T/cap.txt"; sleep 0.8; n=$(anr_log_lines); anr_log_stop; printf '%s' "$n" ) )
+chk "a cell that starts a capture reads what it captured" "$cap" "3"
+rm -rf "$T"
+
+if [ "$fails" -eq 0 ]; then echo "anr_stall_cell: $cases cases, $cases PASS"; else echo "anr_stall_cell: $cases cases, $((cases-fails)) PASS, $fails FAIL"; fi
 exit $((fails > 0))

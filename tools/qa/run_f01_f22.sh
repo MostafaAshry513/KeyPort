@@ -2427,7 +2427,7 @@ SAMPLE_LOG="$OUT/anr-sample-log.txt"; : > "$SAMPLE_LOG"
 # anr-sample-log.txt at zero bytes with no anr-sampleN directory: the sampler had been enabled, had taken no point at all,
 # and nothing in the arm directory said which step it stopped at. A zero-byte log is not a measurement.
 slog() { printf '%s\n' "$*" >> "$SAMPLE_LOG"; }
-main_top() { awk '/^"main"/{f=1;c=0;next} f&&c<5{c++; if ($0 ~ /( at | - )/) {gsub(/^ +/,""); print substr($0,1,110); exit}}' "$1" 2>/dev/null; }
+# main_top lives in lib/anr_stall_cell.inc.sh now: it reads the stack the cell pulled, so the cell has to reach it.
 SPID=$(adb shell pidof $PKG 2>/dev/null | tr -d '\r' | awk '{print $1}')
 [ -n "$SPID" ] || SPID=$(adb shell ps -A 2>/dev/null | tr -d '\r' | awk -v p="$PKG" '$NF==p{print $2; exit}')
 [ -n "$SPID" ] || SPID=$(adb shell ps 2>/dev/null | tr -d '\r' | awk -v p="$PKG" '$NF==p{print $2; exit}')

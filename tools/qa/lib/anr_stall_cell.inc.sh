@@ -46,6 +46,34 @@ ANR_SEED=1796819447468
 ANR_TRIGGER_FRAMES=150        # about 2505ms at 16.7ms a frame: the half-budget bar, in the unit Choreographer prints
 ANR_TRIGGER_OFF_FRAMES=999999 # out of reach by construction, so the second leg's silence is the trigger's doing
 ANR_WATCH_MAX_FIRES=2         # a dump stops the world, so two per stream and no more
+
+# THE CELL OWNS ITS CAPTURE. Every read of the stream goes through anr_log_path(), and every window mark is a line count
+# of that same file. The path used to be spelled "$OUT/logcat-full.txt" in five places, which made the stream the
+# caller's business: a cell run on its own would have read a file nobody was writing, and a row that invoked a cell would
+# have read the run's stream while the cell wrote another - two readers of one file, from the other side. A cell sets
+# ANR_LOG before it starts anything; a row that shares the run's stream leaves it unset and reads the run's file.
+ANR_LOG=""
+anr_log_path() { printf '%s' "${ANR_LOG:-${OUT:-}/logcat-full.txt}"; }
+anr_log_lines() { local n; n=$(wc -l < "$(anr_log_path)" 2>/dev/null | tr -d ' '); printf '%s' "${n:-0}"; }
+# THE CELL STARTS THE STREAM IT READS, AND IT DOES NOT CLEAR THE DEVICE BUFFER. `adb logcat -c` would cut a run's stream at
+# whatever moment another row's crash window depends on it; the cell's own file therefore begins with the buffer's
+# backlog, which costs lines and never a mark, because every mark is a line count of this same file.
+anr_log_start() { # $1 = the file this cell will read
+  ANR_LOG=$1
+  mkdir -p "$(dirname "$ANR_LOG")"
+  : > "$ANR_LOG"
+  adb logcat -v threadtime > "$ANR_LOG" 2>/dev/null &
+  ANR_LOG_PID=$!
+}
+anr_log_stop() {
+  [ -n "${ANR_LOG_PID:-}" ] && { kill "$ANR_LOG_PID" 2>/dev/null; wait "$ANR_LOG_PID" 2>/dev/null || true; }
+  ANR_LOG_PID=""
+  return 0
+}
+# THE DUMP'S OWN READER, MOVED HERE WITH THE CELL. It reads the stack the cell pulled, so it is the cell's business which
+# lines count as the main thread's top frame; it stood in run_f01_f22.sh, where a cell could not reach it.
+main_top() { awk '/^"main"/{f=1;c=0;next} f&&c<5{c++; if ($0 ~ /( at | - )/) {gsub(/^ +/,""); print substr($0,1,110); exit}}' "$1" 2>/dev/null; }
+
 anr_stall_dump() { # $1 = a trigger record (json), $2 = the arm directory: dump the pid the trigger named, or say why not
   local rec=$1 dir=$2 pid at frames trig n live krc prc f dmp="" top
   pid=$(printf '%s' "$rec" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("pid") or "")' 2>/dev/null)
@@ -79,7 +107,7 @@ anr_stall_dump() { # $1 = a trigger record (json), $2 = the arm directory: dump 
 anr_stall_watch() { # $1 from-line $2 frames $3 dir $4 max fires $5 seconds $6 stop file: watch, and dump on every fire
   local mark=$1 thr=$2 dir=$3 maxf=$4 secs=$5 stop=${6:-} wp seen=0 total
   mkdir -p "$dir"; : > "$dir/raw.jsonl"; : > "$dir/dumps.log"
-  python3 "${ANR_STALLWATCH:-$(dirname "$0")/anr_stallwatch.py}" --log "$OUT/logcat-full.txt" --from "$mark" \
+  python3 "${ANR_STALLWATCH:-$(dirname "$0")/anr_stallwatch.py}" --log "$(anr_log_path)" --from "$mark" \
     --frames "$thr" --pkg "$PKG" --pid "${APID:-}" --max-fires "$maxf" --timeout "$secs" --stalls \
     > "$dir/raw.jsonl" 2> "$dir/watch.err" &
   wp=$!
@@ -130,7 +158,7 @@ PYE
   # records the watcher wrote with their line numbers, restricted to [freeze, resume], and compares the app's own log
   # gap across the freeze against the hold the leg applied.
   if [ -n "${FRZ_MARK0:-}" ]; then
-    eval "$(python3 "$(dirname "$0")/anr_window.py" --logcat "$OUT/logcat-full.txt" --raw "$1/raw.jsonl" \
+    eval "$(python3 "$(dirname "$0")/anr_window.py" --logcat "$(anr_log_path)" --raw "$1/raw.jsonl" \
       --pid "${FRZ_PID:-}" --hold-ms "${FRZ_HOLD_MS:-0}" --mark0 "${FRZ_MARK0:--1}" --mark1 "${FRZ_MARK1:--1}" \
       --tolerance-ms 1000 2>/dev/null || true)"
   else
@@ -143,10 +171,12 @@ anr_key_seen() { # $1 = this leg's logcat line mark: "<count> <pid of the last k
   # the app's frame loop was still warming, so a 3000ms hold reported 72 frames and a 4000ms hold 67 - while the one leg
   # that froze a process already handling keys reported 240 frames, about 4008ms, which is the hold to 8ms. A pid resolved
   # from the line that proves the app is taking input cannot be stale, and the count is the precondition.
-  tail -n +"$(( ${1:-0} + 1 ))" "$OUT/logcat-full.txt" 2>/dev/null \
+  tail -n +"$(( ${1:-0} + 1 ))" "$(anr_log_path)" 2>/dev/null \
     | grep "KeyPort : dpad-key" | awk '{c++; p=$3} END{print c+0, p}'
 }
 anr_stall_leg() { # $1 frames, $2 dir, $3 label, $4 freeze ms, $5 lead s: freeze the app while it is drawing, watched
+  # THE LEG'S OWN SENTENCES GO TO THE CELL'S ROW LOG. A row aggregates its legs into "$ARM/row.log"; a cell that runs
+  # one leg alone has no ARM, so the sentence lands in the leg's own directory instead of nowhere.
   # THE FREEZE HAS TO LAND ON A RUNNING FRAME LOOP. Run 48923376838 froze the app 0.6s into a cold start and the app
   # reported 58 frames - the ordinary startup stall, not the 3000ms it was held for - because at that moment its frame
   # loop was not yet running and there was no pending frame to be late. So this waits for the editor and keeps frames
@@ -155,7 +185,7 @@ anr_stall_leg() { # $1 frames, $2 dir, $3 label, $4 freeze ms, $5 lead s: freeze
   WATCH_MISSING=1; WATCH_SECS=""; WATCH_FIRES=""; WATCH_STALLS=""; WATCH_MAXF=""; WATCH_MAXMS=""; WATCH_MAXPID=""; WATCH_MAXAT=""
   rm -rf "$dir"; mkdir -p "$dir"
   adb shell am force-stop $PKG >/dev/null 2>&1
-  mark=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' '); mark=${mark:-0}
+  mark=$(anr_log_lines)
   stopf="$dir.stop"; rm -f "$stopf"
   anr_stall_watch "$mark" "$thr" "$dir" "$ANR_WATCH_MAX_FIRES" 60 "$stopf" &
   W=$!
@@ -176,18 +206,18 @@ anr_stall_leg() { # $1 frames, $2 dir, $3 label, $4 freeze ms, $5 lead s: freeze
   apid=$lp
   APID=$apid
   if [ -z "$apid" ]; then
-    printf '%s: the app logged %s key line(s) in 12s of a key burst, so its frame loop was never shown to be taking input and no freeze was applied - this leg measured nothing\n' "$label" "${n:-0}" >> "$ARM/row.log"
+    printf '%s: the app logged %s key line(s) in 12s of a key burst, so its frame loop was never shown to be taking input and no freeze was applied - this leg measured nothing\n' "$label" "${n:-0}" >> "${ARM:-$dir}/row.log"
   else
     # THE WINDOW THE LEG OPENS, IN LOG LINES. Everything the frame source reports outside [freeze, resume] belongs to
     # some other moment - run 48949309334 printed the pre-freeze startup jank as the stall its 3000ms hold produced.
     FRZ_PID=$apid; FRZ_HOLD_MS=$freeze
-    FRZ_MARK0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' '); FRZ_MARK0=${FRZ_MARK0:-0}
+    FRZ_MARK0=$(anr_log_lines)
     adb shell kill -STOP "$apid" >/dev/null 2>&1; srs=$?
     sleep $(( freeze / 1000 ))
-    FRZ_MARK1=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' '); FRZ_MARK1=${FRZ_MARK1:-0}
+    FRZ_MARK1=$(anr_log_lines)
     adb shell kill -CONT "$apid" >/dev/null 2>&1
     printf '%s: the app had logged %s key line(s) before the freeze and pid %s is the one that logged them; froze it for %sms (kill -STOP exit %s), then resumed it\n' \
-      "$label" "${n:-0}" "$apid" "$freeze" "${srs:-?}" >> "$ARM/row.log"
+      "$label" "${n:-0}" "$apid" "$freeze" "${srs:-?}" >> "${ARM:-$dir}/row.log"
   fi
   sleep 2
   : > "$stopf"; wait "$W" 2>/dev/null || true; wait "$B" 2>/dev/null || true
