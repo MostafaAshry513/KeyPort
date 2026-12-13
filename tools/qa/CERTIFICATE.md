@@ -117,3 +117,62 @@ Not covered:
 - Any rotation, layout, or landscape-reflow claim: those are `landscape_rows.sh` rows and are not in this run.
 - The persistence, large-file, rotate and SSH rows certified by the two entries above, on their own harness shas.
 - Any row not named above, on any sha other than the one this entry names.
+
+---
+
+## 2026-12-13 - run 49132999390
+
+- Product: `940374620158a1fab4c8365a241dd9e69eb60d4b`, build run `49086083751`
+- Harness: `880447194fb86603be8b9a33a7ad21349d826ca1` (branch `qa/land-keyboard-flow`)
+- Ledgers: `multi-landscape_rows.sh`, `multi-persist_rows.sh`, `multi-bigfile_rows.sh`, `multi-rotate_rows.sh` from this run
+- Rows in the merge: 32 - 25 PASS and 7 MANUAL, 0 FAIL. ENV-KVM and ENV-ADB are the run's preconditions, counted in the 25.
+- Certified rows, all PASS in this run: L1A, L1B, L3A, L3B, L3bA, L3bB, L6A, L6B, L7A, L7B, L8A, L8B, L9A, L9B,
+  PERSIST-REOPEN, PERSIST-UNSAVED, BIG-CAP, BIG-SCROLL, BIG-NO-EDIT, ENC-ROUNDTRIP, F20-ROTATE-RESUME,
+  F20-ROTATE-RESUME-TAB. F20-ROTATE-RESUME-TAB-CTL passed as the control that proves the rotate verdict refuses a lost
+  cursor, a wrong column and a missing measured column; it certifies the verdict, not the app.
+
+Scope: the app's landscape layout holds at two geometries it sets and proves it reached - 2400x1080 at density 420 and
+1604x720 at density 280 - with the tab bar, status bar and chrome inside the window and nothing off-screen (L1A chrome 20%,
+status bottom 1014 <= 1080; L1B chrome 28%, status bottom 676 <= 720); the palette opens with its input on screen and three
+or more result rows at both (L3A 5 rows, L3B 11), and scrolls with the keyboard up while leaving rows out of view (L3bA 3
+rows left, L3bB 2); the file tree ends where the app's own layout rule puts it, read from the app's `layout` line and the
+tree's measured right edge (L8A w=914dp panel=255dp rail=46, expected 790, measured 772 of 2400; L8B w=917dp panel=256dp,
+expected 528, measured 516 of 1604); the soft keyboard and the completion popup stay inside the window at both sizes (L6A,
+L6B, L7A, L7B); and a document survives a full portrait-landscape-portrait round trip at both sizes, `Ln 15, Col 4` read on
+either side (L9A, L9B). Alongside them, on the same build and harness: the persistence, large-file and encoding rows of the
+two entries above (PERSIST-REOPEN, PERSIST-UNSAVED, BIG-CAP, BIG-SCROLL, BIG-NO-EDIT, ENC-ROUNDTRIP) and the rotate/resume
+rows (F20-ROTATE-RESUME, F20-ROTATE-RESUME-TAB) hold again on this sha.
+
+Limits:
+
+- The harness is `88044719`. The branch tip is `373038c4`, which differs from it by one file and seven lines - a docstring in
+  `tools/qa/row_population_check.py` - so the row scripts and the checker's behaviour are identical and this entry names the
+  sha the run checked out rather than the tip.
+- Geometry is an input the scripts control and now prove: `landscape_rows.sh` sets 2400x1080/420 for pass A and
+  720x1604/280 for pass B, refuses when the override does not apply (`geometry.txt` carries `Physical size: 1080x2400 /
+  Override size: 2400x1080 / Physical density: 420`), and `land()`/`port()` set a rotation, read the dump's dimensions, and
+  flip if the screen did not turn. `paths.txt` keeps the attempts (`land_tried=1 (1080x2400, not landscape)` then
+  `land_rotation=0 (2400x1080)`; `port_tried=0 (2400x1080, not portrait)` then `port_rotation=1 (1080x2400)`), and L9A and
+  L9B quote the values that produced their screens (`port_rotation=1, land_rotation=0` and `port_rotation=0,
+  land_rotation=1`). A layout at another size, density or API level is a different claim and needs its own entry.
+- The restore rows were proven after `am force-stop`, a cold process restart. They do not cover an LMK kill or a death under
+  memory pressure, and PERSIST-KILL-KIND (MANUAL by design) is the fact behind this limit: the kill it recorded was
+  `am force-stop`.
+- Four PASS cells carry a note inviting a screenshot look - L3A/L3B "judge clipped list, keyboard overlap", L6A/L6B "JUDGE:
+  editor area still usable", L7A/L7B "REQUIRED screenshot judgment". Their assertion is the measured bounds in the cell, and
+  the note is an invitation, not a condition. L4A and L4B are MANUAL for the opposite reason: a screenshot is all they have.
+- The landscape job's population step reads `20 row(s) written, 0 FAIL` and `row population: 10 of 10 row ids the index
+  declares have a row`. Before `88044719` that instrument could not pass on this script at all - it paired the declared
+  `L1` with nothing and reddened a green ledger - so an earlier landscape dispatch's red job colour was the checker, not
+  the product.
+
+Not covered:
+
+- L2A, L2B, L5A, L5B: NO-SIGNAL in this run. The status line was not on screen for the find bar (top y=0), so the overlap it
+  is meant to sit above could not be read, and the caret could not be read after the fold chip tap, so `Ln 5` has no
+  measurement behind it.
+- L4A and L4B: MANUAL, awaiting the screenshot judgement of pane widths, divider, tab strip per pane and gutter clipping.
+- PERSIST-KILL-KIND is a recorded fact, not a certified row.
+- Remote list and remote open, and the subfolder and terminal rows: not part of this run. They are certified, where they are
+  certified, by the entries above on their own harness shas.
+- Any row not named above, on any sha other than the one this entry names.
