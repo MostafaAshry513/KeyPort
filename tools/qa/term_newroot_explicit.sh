@@ -313,18 +313,54 @@ run_flow() {
   CWD_EV=$(grep -c 'id=term.cwd' "$OUT/logcat-full.txt" 2>/dev/null)
   { printf 'term_cwd_events=%s\n' "${CWD_EV:-0}"; } >> "$OUT/events.txt"
   grep -m1 'id=term.cwd' "$OUT/logcat-full.txt" 2>/dev/null > "$OUT/term-cwd-event.txt"
-  xml_has switched 'Terminals keep the folder they started in' && SCREEN_TXT=yes || SCREEN_TXT=no
+  # THE THREE PARTS OF THE CRITERION, READ FROM ONE NODE. The sentence, the chord and the absence of a path for the running
+  # shell are one claim about one piece of text, so a guard that greps the whole dump would pass on a shortcut-list row
+  # anywhere on that screen while the notice named no chord (QA: honest today, one added hint away from a false pass). The
+  # old root's path is the thing the app must not name - it can see where a shell STARTED and cannot know where it is now -
+  # while naming the folder the project moved to is allowed, so a path is only a failure when it is the old root itself and
+  # not a prefix of the new one.
+  NOTICE=$(python3 - "$OUT/switched.xml" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read()
+def attrs(n,a):
+    m=re.search(a+r'="([^"]*)"',n); return m.group(1) if m else ''
+nodes=[m.group(0) for m in re.finditer(r'<node [^>]*>',x)]
+txt=[t for t in [attrs(n,'text') for n in nodes]+[attrs(n,'content-desc') for n in nodes] if t]
+SENT='Terminals keep the folder they started in'
+sent=[t for t in txt if SENT in t]
+both=[t for t in sent if 'Ctrl+Shift' in t]
+def old_root(t):
+    for p in ('/sdcard/Documents/KpFlow','/storage/emulated/0/Documents/KpFlow'):
+        i=t.find(p)
+        while i>=0:
+            j=i+len(p)
+            if j>=len(t) or t[j]!='/':
+                return p
+            i=t.find(p,j)
+    return None
+if not sent: print('sentence-missing')
+elif not [t for t in txt if 'Ctrl+Shift' in t]: print('chord-missing')
+elif not both: print('different-nodes')
+elif old_root(both[0]): print('names-a-path:'+old_root(both[0]))
+else: print('ok')
+PYX
+)
+  { printf 'notice_verdict=%s\n' "$NOTICE"; } >> "$OUT/events.txt"
+  SCREEN_TXT=no; case "$NOTICE" in ok|names-a-path:*) SCREEN_TXT=yes ;; esac
   { printf 'screen_text=%s\n' "$SCREEN_TXT"; } >> "$OUT/events.txt"
   [ "${CWD_EV:-0}" -ge 1 ] || { blocked explicit 'the switch recorded no term.cwd event, so nothing on this run says what it did to the running terminal (events.txt switched.xml)' fail; return 1; }
   grep -q 'started in' "$OUT/term-cwd-event.txt" || { blocked explicit "the term.cwd event does not carry the sentence about terminals keeping their folder: $(cut -c1-160 "$OUT/term-cwd-event.txt")" fail; return 1; }
-  # THE SENTENCE AND THE CHORD, BOTH ON SCREEN. The feature is that the app says it and names the chord that opens a new
-  # terminal in the folder the project moved to, so both have to be in the dump the user would have been looking at.
-  local CHORD_TXT
-  xml_has switched 'Ctrl+Shift+' && CHORD_TXT=yes || CHORD_TXT=no
-  { printf 'screen_chord=%s\n' "$CHORD_TXT"; } >> "$OUT/events.txt"
-  [ "$SCREEN_TXT" = yes ] || { blocked explicit "the app logged the notice but the screen did not carry it: switched.xml holds no node with 'Terminals keep the folder they started in', so the sentence this feature is about never reached the user (screen_text=$SCREEN_TXT, dump taken after the switch's Enter and before any further key)" fail; return 1; }
-  [ "$CHORD_TXT" = yes ] || { blocked explicit "the notice is on screen but does not name the chord: switched.xml carries the sentence and no 'Ctrl+Shift+' anywhere, so the row cannot say the app names how to open a terminal in the new root (screen_chord=$CHORD_TXT)" fail; return 1; }
-  res TERM-EXPLICIT "${FEAT['TERM-EXPLICIT']}" 1 "events.txt term-cwd-event.txt switched.xml (switched.xml carries the sentence on screen - 'Terminals keep the folder they started in' - and names the chord 'Ctrl+Shift+', read from the dump taken after the switch's Enter and before any further key; the app also logged id=term.cwd with the same sentence, which says which site spoke)"
+  # ONE RED NAMES ITS OWN ASSERTION. Four ways this criterion can fail and they send a reader to four different places, so
+  # the cell says which one it was instead of "the notice was not on screen".
+  case "$NOTICE" in
+    ok) : ;;
+    sentence-missing) blocked explicit "the app logged the notice but the screen did not carry it: switched.xml holds no node with 'Terminals keep the folder they started in', so the sentence this feature is about never reached the user (notice_verdict=$NOTICE; the dump is taken after the switch's Enter and before any further key)" fail; return 1 ;;
+    chord-missing) blocked explicit "the notice is on screen and names no chord: switched.xml carries the sentence and no 'Ctrl+Shift+' in any node, so the row cannot say the app names how to open a terminal in the new root (notice_verdict=$NOTICE)" fail; return 1 ;;
+    different-nodes) blocked explicit "the sentence and the chord are both on screen but not in the same node, so nothing says they are one notice: the sentence is in one node and 'Ctrl+Shift+' in another (notice_verdict=$NOTICE)" fail; return 1 ;;
+    names-a-path:*) blocked explicit "the notice names a path for the running shell, which the app cannot check: the node carrying the sentence also carries ${NOTICE#names-a-path:} (notice_verdict=$NOTICE)" fail; return 1 ;;
+    *) blocked explicit "the notice could not be read out of switched.xml at all (notice_verdict=$NOTICE)" ; return 1 ;;
+  esac
+  res TERM-EXPLICIT "${FEAT['TERM-EXPLICIT']}" 1 "events.txt term-cwd-event.txt switched.xml (one node in switched.xml carries both 'Terminals keep the folder they started in' and the chord 'Ctrl+Shift+', read from the dump taken after the switch's Enter and before any further key, and it names no path for the running shell - notice_verdict=$NOTICE; the app also logged id=term.cwd with the same sentence, which says which site spoke)"
 
   # ---- TERM-CONTINUES: the command was still running when the root moved -------------------------------------------
   STAGE=1

@@ -129,8 +129,8 @@ and that witness cannot carry the claim. The row's feature is that the app says 
 started in; `say(id, msg)` sets `statusMsg` and logs the id (MainActivity.kt:312-320), and the only renderer of `statusMsg` is
 the status line, drawn only `if (!showTerm && !squeezed)` (:1402-1404). With a terminal open - the only situation that sentence
 is about - the status line is not drawn, so the notice never reaches the screen. This entry therefore does not certify
-TERM-EXPLICIT: read it as eight step-1 rows plus the terminal-continuation and new-root rows, not nine. The row re-earns its
-place when the product shows the notice and the row asserts it in the dump.
+TERM-EXPLICIT: read it as eight step-1 rows (the six folder and root rows plus TERM-CONTINUES and TERM-NEWROOT), not nine. The
+row re-earns its place when the product shows the notice and the row asserts it in the dump.
 
 ---
 
