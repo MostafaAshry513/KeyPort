@@ -83,48 +83,35 @@ PY
 }
 # THE ROW IS READ BEFORE ENTER IS PRESSED. A blind Down would press whatever happens to be focused, and this row's whole
 # claim is that a specific destination exists and that choosing it works.
-focus_row_like() { # dump name, label prefix
-  local name=$1 want=$2 i=0 cur
-  while [ "$i" -lt 6 ]; do
-    i=$((i+1))
-    probe "$name" || { FOCUS_WHY="$PROBE_WHY"; return 2; }
-    cur=$(focused_row "$name") || cur=""
-    case "$cur" in
-      "$want"*) FOCUS_CUR="$cur"; return 0 ;;
-    esac
-    key $DOWN; sleep 0.6
-  done
-  FOCUS_CUR="$cur"
-  return 1
+# THE ROW IS COUNTED, NOT CHASED. The palette does not publish a focused or selected node (run 49083755531's reader got
+# 'nothing' on every attempt), but its rows sit in the dump in screen order, and the sequence that descends into a child
+# in the other scripts proves one Down moves from the input to the second row. So the destination's index is read from the
+# dump and exactly that many Downs are pressed; the index is printed with the row.
+row_index() { # dump name, label prefix : prints the 0-based index of the first row whose text starts with the label
+  python3 - "$OUT/$1.xml" "$2" <<'PYIDX'
+import html, re, sys
+try:
+    x = open(sys.argv[1], errors='ignore').read()
+except OSError:
+    raise SystemExit(1)
+rows = []
+for m in re.finditer(r'<node\b[^>]*>', x):
+    n = m.group(0)
+    t = re.search(r'\btext="([^"]*)"', n)
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if not t or not b:
+        continue
+    v = html.unescape(t.group(1)).strip()
+    if v.startswith('Use this folder:') or v.startswith('Back to project root:') or v.endswith('/'):
+        rows.append((int(b.group(2)), v))
+rows.sort()
+for i, (_, v) in enumerate(rows):
+    if v.startswith(sys.argv[2]):
+        print(i)
+        raise SystemExit(0)
+raise SystemExit(1)
+PYIDX
 }
-# THE PANEL TAKES A MOMENT TO APPEAR, AND A PANE THAT IS NOT THERE YET IS NOT A SHELL THAT DID NOT ANSWER. idle_wait returns
-# 2 on the first read that finds no TerminalPane node, so it has to be given a panel to read first (run 49081180751 read
-# the all-files dialog instead of a terminal).
-wait_pane() { # name, seconds : 0 when a TerminalPane node published text
-  local name=$1 n=${2:-12} i=0
-  while [ "$i" -lt "$n" ]; do
-    i=$((i+1))
-    dump "$name" >/dev/null 2>&1
-    pane_state "$name"
-    case "$PANE_CLASS" in text|content-desc) return 0 ;; esac
-    sleep 1
-  done
-  return 1
-}
-
-# THE APP'S OWN ALL-FILES DIALOG, DISMISSED AS SETUP AND NEVER ANSWERED WITH ITS ALLOW - the same convention the other
-# fixtures in this tree use (arabic_ime_rows.sh, gap_rows.sh, caret_rows.sh). It appears when the app first needs a real
-# path, which is after the fixture has started, so it is checked before each chord that needs the app rather than once.
-skipaf() {
-  probe af 2>/dev/null || return 0
-  if xml_has af 'Allow all files access'; then
-    control_tap afn 'NOT NOW' || return 1
-    sleep 2
-    printf 'setup: the all-files dialog was up and was dismissed with NOT NOW\n' >> "$OUT/setup.txt"
-  fi
-  return 0
-}
-
 run_flow() {
   adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
   adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
@@ -183,9 +170,10 @@ run_flow() {
   probe back-list || { blocked back "no readable hierarchy after the command: $PROBE_WHY"; return 1; }
   xml_has back-list 'Use this folder: /sub' || { blocked back 'the picker did not open on sub/, so the list this row reads is not the one it means (back-list.xml)' fail; return 1; }
   xml_has back-list 'Back to project root: /KpFlow' || { blocked back 'the picker offers no way back to the granted root from sub/ (back-list.xml)' fail; return 1; }
-  focus_row_like back-list 'Back to project root'; local frc=$?
-  [ "$frc" = 2 ] && { blocked back "no readable hierarchy while moving to the destination: ${FOCUS_WHY:-no reason}"; return 1; }
-  [ "$frc" = 1 ] && { blocked back "the picker never put focus on the granted-root row; the focused row read '${FOCUS_CUR:-nothing}' (back-list.xml)" fail; return 1; }
+  local idx; idx=$(row_index back-list 'Back to project root') || { blocked back 'the granted-root row is not among the picker rows this dump holds (back-list.xml)' fail; return 1; }
+  local i=0
+  while [ "$i" -lt "$idx" ]; do i=$((i+1)); key $DOWN; sleep 0.5; done
+  { printf 'destination_row_index=%s\n' "$idx"; } >> "$OUT/paths.txt"
   key $ENTER; sleep 2
   probe back-after || { blocked back "no readable hierarchy after choosing the destination: $PROBE_WHY"; return 1; }
   frame back
