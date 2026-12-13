@@ -99,6 +99,8 @@ TARGETS = {
     # fixture linter (every rule in SELFTEST_TREE is a red it has to produce).
     # The shared source-line resolver: every case asks it whether a line is a source line, so the helper under test is the
     # one that answers.
+    # The step map's whole job is turning a Checks cell into criterion-to-ids pairs, so that is the helper its cases drive.
+    'step_map.py':                  ('step_of_id', 6),
     'lib_src_lines.py':             ('resolves_to', 10),
     'reader_lint.py':               ('lint', 3),
     'fixture_lint.py':              ('validate', 0),

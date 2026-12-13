@@ -41,7 +41,13 @@ SCRIPT_LINE = re.compile(r'^- ([^:]+): (\d+) of (\d+) ids named(?:; unlisted: (.
 
 def checks_ids(cell):
     """The row ids a Checks cell names, by the same rules doc_rows_check reads the whole file with."""
-    cell = re.sub(r'\([^)]*\)', ' ', cell)          # a parenthetical note is prose, not an id
+    # A PARENTHETICAL THAT NAMES ROW IDS IS NAMING THEM. Stripping every parenthetical as "prose" was right for
+    # "(toasts judged in frames)" and wrong for the form R18 now uses to declare its criteria clause by clause - each
+    # clause followed by the id that asserts it in brackets - so the nine ids the certified step rests on read as unlisted
+    # in a cell that names every one of them. A group with no row id in it is still dropped.
+    cell = re.sub(r'\(([^)]*)\)',
+                  lambda m: (' ' + m.group(1) + ' ')
+                  if any(d.is_id(t.rstrip(':')) for t in m.group(1).split()) else ' ', cell)
     out = []
     for part in re.split(r'[,+/]| and | or ', cell):
         for piece in part.split():
