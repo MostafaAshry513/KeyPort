@@ -17,8 +17,8 @@ A step is not Verified by code review or by "it compiles". It needs a run on an 
 
 ## What the Verified column means today
 
-The 20 marks in that column are claims from runs on 2026-11-29 and 2026-12-04 against a tree that no longer exists, eighteen of
-them the same run 46239739273, and none of them has been re-earned since the 2026-12-08 retraction. They stay in the table as
+The 20 marks in that column are claims from runs on 2026-11-29 and 2026-12-04 against a tree that no longer exists, sixteen of them
+the same run 46239739273, and none of them has been re-earned since the 2026-12-08 retraction. They stay in the table as
 history, not as progress. `python3 tools/progress.py` prints the bar they imply, 54.9 of 100, and that number is a record of what
 was believed then rather than a measurement of the tree being built now.
 
