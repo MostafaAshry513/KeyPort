@@ -1957,7 +1957,7 @@ if [ "$MODE_PASS" -eq 0 ]; then
   resn R01B-FIND-FLOOR "12 MB viewer: a find count the finder stopped counting is shown as a floor ('n/N+'), not as a total it did not compute" "R01B-MODE did not pass in this run, so there was no 12 MB tab and no find count to read; R01B-MODE's own line is in results.md"
 else
 ctrl f; sleep 1
-ANRC0=$(adb logcat -d 2>/dev/null | grep -c "ANR in $PKG" || true)
+ANRC0=$(adb logcat -d 2>/dev/null | grep -cE "$(anr_frame_re)" || true)
 TF0=$(date +%s)
 txt "l"; sleep 1; shot 92e-big12-find-answer; texts s92e >/dev/null
 TF1=$(date +%s)
@@ -1965,7 +1965,7 @@ FBAR=$(grep -o 'text="[^"]*\[aa\][^"]*"' "$OUT/s92e.xml" 2>/dev/null | head -1 |
 FBC=$(printf '%s' "$FBAR" | grep -oE '[0-9]+/[0-9]+\+?' | head -1)
 # An ANR is declared 5s after the block starts, so the count is read again once it would have been declared.
 sleep 8
-ANRC1=$(adb logcat -d 2>/dev/null | grep -c "ANR in $PKG" || true)
+ANRC1=$(adb logcat -d 2>/dev/null | grep -cE "$(anr_frame_re)" || true)
 ANRD=$(( ${ANRC1:-0} - ${ANRC0:-0} ))
 if [ -z "$FBAR" ]; then
   resn R01B-FIND-ANSWER "12 MB viewer: one character typed into the find bar over the loaded window is answered" "the find bar is not on the screen after the character was typed (s92e), so there is no count to read; new ANR of app.keyport.ide since this row's own baseline: $ANRD (${ANRC0:-none} -> ${ANRC1:-none}); see 92e-big12-find-answer.png"
@@ -2333,10 +2333,10 @@ res TABS-NEW-IN-VIEW "tab strip: Ctrl+N at the end keeps the new tab in view (vi
 # MONKEY_EVENTS, MONKEY_THROTTLE, ANR_SEED and the ANR_TRIGGER_* constants have ONE owner: lib/anr_stall_cell.inc.sh,
 # sourced at the top of this file. They are not restated here, because two definitions of one number is a suite where the
 # last writer wins and nothing says so.
-ANR_PRE=$(adb logcat -d 2>/dev/null | grep -c "ANR in $PKG" || true)
+ANR_PRE=$(adb logcat -d 2>/dev/null | grep -cE "$(anr_frame_re)" || true)   # the same pattern the verdict uses
 fresh; adb shell monkey -p $PKG --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$OUT/monkey.txt" 2>&1
 adb logcat -d -v threadtime > "$OUT/logcat-monkey.txt" 2>/dev/null || true
-ANR_POST=$(grep -c "ANR in $PKG" "$OUT/logcat-monkey.txt" 2>/dev/null || true); ANRN=$(( ${ANR_POST:-0} - ${ANR_PRE:-0} ))
+ANR_POST=$(grep -cE "$(anr_frame_re)" "$OUT/logcat-monkey.txt" 2>/dev/null || true); ANRN=$(( ${ANR_POST:-0} - ${ANR_PRE:-0} ))
 # Monkey reports a dead system two ways - a "CRASH:" line and "System appears to have crashed at event N of M using seed S" -
 # and the second is what run 48192680555 printed when the app ANR'd. Both are a red, and the seed is the reproduction: the
 # same event stream replays with -s.
@@ -2346,7 +2346,7 @@ AT=$(grep -o 'crashed at event [0-9]*' "$OUT/monkey.txt" | grep -o '[0-9]*$' | h
 ANRW=""; TRACES=""
 if [ "$ANRN" -gt 0 ]; then
   ok=0
-  ANRW=$(grep -m1 "ANR in $PKG" "$OUT/logcat-monkey.txt" | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-260)
+  ANRW=$(grep -m1E "$(anr_frame_re)" "$OUT/logcat-monkey.txt" | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-260)
   # The trace, before the runner that holds it is destroyed. Root was taken once at the top of the run and only on the
   # emulator (DEVROOT): on hardware /data/anr belongs to the user's device and is not ours to pull.
   if [ "$DEVROOT" = yes ]; then
@@ -2388,7 +2388,7 @@ fi; shot 18-after-monkey
 # not survive before. A replay that stops short for any other reason is NO-SIGNAL: the stream never reached the point
 # under test. Non-recurrence on its own is not a fix and this row does not treat it as one - it says the seed did not
 # reach the block, which is a fact about this run, not about the code path.
-ANR_PRE2=$(adb logcat -d 2>/dev/null | grep -c "ANR in $PKG" || true)
+ANR_PRE2=$(adb logcat -d 2>/dev/null | grep -cE "$(anr_frame_re)" || true)
 # PASS 1, UNPERTURBED, THEN PASS 2 UNDER THE SAMPLER. The defect reproduces in roughly one run in three, and a SIGQUIT
 # dump stops the world, so a sampler on the only pass could hide the very ANR it exists to explain. The clean pass runs
 # first with nothing attached to the app: if the ANR fires here its /data/anr trace is the genuine one, which is the only
@@ -2399,13 +2399,13 @@ ANR_PRE2=$(adb logcat -d 2>/dev/null | grep -c "ANR in $PKG" || true)
 fresh
 adb shell monkey -p $PKG -s $ANR_SEED --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$OUT/monkey-seed-clean.txt" 2>&1
 adb logcat -d -v threadtime > "$OUT/logcat-seed-clean.txt" 2>/dev/null || true
-ANR_CC=$(grep -c "ANR in $PKG" "$OUT/logcat-seed-clean.txt" 2>/dev/null || true); ANR_C=$(( ${ANR_CC:-0} - ${ANR_PRE2:-0} ))
+ANR_CC=$(grep -cE "$(anr_frame_re)" "$OUT/logcat-seed-clean.txt" 2>/dev/null || true); ANR_C=$(( ${ANR_CC:-0} - ${ANR_PRE2:-0} ))
 INJC=$(grep -o 'Events injected: [0-9]*' "$OUT/monkey-seed-clean.txt" | grep -o '[0-9]*$' | head -1)
 SEEDC=$(grep -o 'using seed [0-9]*' "$OUT/monkey-seed-clean.txt" | grep -o '[0-9]*$' | head -1)
 ATC=$(grep -o 'crashed at event [0-9]*' "$OUT/monkey-seed-clean.txt" | grep -o '[0-9]*$' | head -1)
 TRSC=""; ANRWC=""
 if [ "$ANR_C" -gt 0 ]; then
-  ANRWC=$(grep -m1 "ANR in $PKG" "$OUT/logcat-seed-clean.txt" | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-220)
+  ANRWC=$(grep -m1E "$(anr_frame_re)" "$OUT/logcat-seed-clean.txt" | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-220)
   if [ "$DEVROOT" = yes ]; then
     mkdir -p "$OUT/anr-clean"; adb pull /data/anr/. "$OUT/anr-clean" >/dev/null 2>&1 || true
     TRSC=$(ls "$OUT/anr-clean" 2>/dev/null | tr '\n' ' ')
@@ -2525,13 +2525,13 @@ if [ -z "$SAMPLE_WHY" ] && [ "$SAMPLES" -lt 3 ]; then
 fi
 adb logcat -d -v threadtime > "$OUT/logcat-seed.txt" 2>/dev/null || true
 
-ANR_P2=$(grep -c "ANR in $PKG" "$OUT/logcat-seed.txt" 2>/dev/null || true); ANRS=$(( ${ANR_P2:-0} - ${ANR_CC:-0} ))
+ANR_P2=$(grep -cE "$(anr_frame_re)" "$OUT/logcat-seed.txt" 2>/dev/null || true); ANRS=$(( ${ANR_P2:-0} - ${ANR_CC:-0} ))
 INJS=$(grep -o 'Events injected: [0-9]*' "$OUT/monkey-seed.txt" | grep -o '[0-9]*$' | head -1)
 SEEDS=$(grep -o 'using seed [0-9]*' "$OUT/monkey-seed.txt" | grep -o '[0-9]*$' | head -1)
 ATS=$(grep -o 'crashed at event [0-9]*' "$OUT/monkey-seed.txt" | grep -o '[0-9]*$' | head -1)
 TRS=""; ANRWS=""
 if [ "$ANRS" -gt 0 ]; then
-  ANRWS=$(grep -m1 "ANR in $PKG" "$OUT/logcat-seed.txt" | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-260)
+  ANRWS=$(grep -m1E "$(anr_frame_re)" "$OUT/logcat-seed.txt" | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-260)
   if [ "$DEVROOT" = yes ]; then
     mkdir -p "$OUT/anr-seed"; adb pull /data/anr/. "$OUT/anr-seed" >/dev/null 2>&1 || true
     TRS=$(ls "$OUT/anr-seed" 2>/dev/null | tr '\n' ' ')
