@@ -16,6 +16,11 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
 . "$HERE/lib/anr.inc.sh"
 . "$HERE/lib/ready.inc.sh"
+# term_verified.inc.sh reads the terminal node through dump(), and ready.inc.sh deliberately does NOT define one. Run
+# 49079835794 stopped at TEP-EXEC with "the terminal did not reach a prompt (exit 2)" while its logcat shows the shell
+# starting ("term: shell started ok=true after=387"): the pane was never readable because nothing wrote tep-open.xml -
+# dump was an undefined command, and a missing dump is not a terminal that has not answered.
+. "$HERE/lib/dump.inc.sh"
 . "$HERE/lib/row_cells.inc.sh"
 . "$HERE/lib/text_attrs.inc.sh"
 . "$HERE/lib/type_verified.inc.sh"

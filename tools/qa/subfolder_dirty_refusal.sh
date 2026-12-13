@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# IS A ROOT SWITCH REFUSED WHILE A TAB HAS UNSAVED EDITS, and does the root stay where it was.
+#
+# WHY THIS IS A SEPARATE SCRIPT. Run 49079409992 reported RD-DIRTY as FAIL, and its own dumps show the row was never
+# exercised. At the top of the picker the list held exactly one row, "Use this folder: /sub", because subfolderPicker adds
+# "../" only once it has descended into a child (MainActivity: `if (parentDocId != null) rows.add(PRow("../" ...))`).
+# dirty-list.xml and dirty-parent-row.xml are byte-identical: Down moved nothing, Enter re-picked the folder the project
+# was already on, and switchRoot returned early on `docId == ws.rootDocId` -> "Already the project folder". No switch was
+# attempted, so nothing could have been refused. That finding belongs to the script, not to the product.
+#
+# This version makes the switch real: it dirties a file on the GRANTED ROOT, walks the picker down into sub/, and picks
+# that folder, so the row's action is a genuine root move with an unsaved tab open. It reads the palette back before every
+# key, so a changed layout fails loudly instead of pressing Enter on whatever happens to be focused.
+#
+# The folder is opened with taps as SETUP: first authorization is not solved and this script does not claim it.
+#
+# Usage: subfolder_dirty_refusal.sh app-debug.apk outdir
+set -u
+APK=$1; OUT=${2:-dirty-refusal-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; OUT=$(realpath "$OUT")
+HERE=$(cd "$(dirname "$0")" && pwd)
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
+. "$HERE/lib/anr.inc.sh"
+. "$HERE/lib/ready.inc.sh"
+. "$HERE/lib/row_cells.inc.sh"
+CTRL=113; SHIFT=59; ENTER=66; DOWN=20; HOME=122
+key() { case "$1" in enter) set -- 66 ;; tab) set -- 61 ;; del) set -- 67 ;; escape) set -- 111 ;; end) set -- 123 ;; home) set -- 122 ;; esac; adb shell input keyevent "$1"; }
+ctrl() { adb shell input keycombination $CTRL "$1"; }
+cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
+type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+alive() { adb shell pidof "$PKG" >/dev/null; }
+tapt() { return 1; }
+frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
+resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
+ROWS=(RD-DIRTY)
+FEAT=('a switch is refused while a tab has unsaved edits, and the root does not move')
+STAGE=0
+blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
+  crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
+  printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee "$OUT/stop.txt"
+  if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" "$why"; fi
+  return 1; }
+PROBE_WHY=""
+probe() { local name=$1 i=0
+  PROBE_WHY=""
+  while [ "$i" -lt 3 ]; do i=$((i+1)); if _fresh_dump "$name"; then return 0; fi; PROBE_WHY="${_FRESH_DUMP_WHY:-no reason}"; sleep 1; done
+  return 1; }
+xml_has() { grep -q -- "$2" "$OUT/$1.xml" 2>/dev/null; }
+control_tap() { local name=$1 label=$2 xy
+  probe "$name" || return 2
+  xy=$(python3 - "$OUT/$name.xml" "$label" <<'PYC'
+import sys, re
+x = open(sys.argv[1], errors='ignore').read()
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    t = (re.search(' text="([^"]*)"', n) or [None, ''])[1]
+    d = (re.search('content-desc="([^"]*)"', n) or [None, ''])[1]
+    if sys.argv[2] not in (t, d):
+        continue
+    b = (re.search('bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n) or None)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    print('%d %d' % ((x1 + x2) // 2, (y1 + y2) // 2)); raise SystemExit(0)
+raise SystemExit(1)
+PYC
+)
+  [ -n "$xy" ] || return 1
+  adb shell input tap $xy; sleep 1.5; return 0
+}
+# THE FOCUSED ROW IS READ, NEVER ASSUMED. The tree's selection is what Enter acts on, and a row count that changed with
+# the fixture would otherwise turn into an Enter on the wrong row.
+focused_row() { python3 - "$OUT/$1.xml" <<'PY'
+import re, sys
+x = open(sys.argv[1], errors='ignore').read()
+for m in re.finditer(r'<node[^>]*>', x):
+    n = m.group(0)
+    if 'focused="true"' not in n and 'selected="true"' not in n:
+        continue
+    t = (re.search(' text="([^"]*)"', n) or [None, ''])[1].strip()
+    d = (re.search('content-desc="([^"]*)"', n) or [None, ''])[1].strip()
+    if t or d:
+        print(t or d)
+        raise SystemExit(0)
+raise SystemExit(1)
+PY
+}
+focus_tree_row() { # the exact label the explorer must have focused; walks from the first row with the arrow keys
+  local want=$1 i=0 cur
+  key home; sleep 0.8
+  while [ "$i" -lt 10 ]; do
+    i=$((i+1))
+    probe ftree || { FTREE_WHY="$PROBE_WHY"; return 2; }
+    cur=$(focused_row ftree) || cur=""
+    [ "$cur" = "$want" ] && return 0
+    key $DOWN; sleep 0.6
+  done
+  FTREE_LAST="$cur"
+  return 1
+}
+run_flow() {
+  adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
+  adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
+  adb shell settings put global window_animation_scale 0
+  adb shell settings put global transition_animation_scale 0
+  adb shell settings put global animator_duration_scale 0
+  { adb shell wm size; adb shell wm density; } > "$OUT/geometry.txt" 2>&1
+  adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+  LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true' EXIT
+  anr_suppress "$OUT" setup || true
+  local dir=/sdcard/Documents/KpFlow
+  local sub=$dir/sub
+  adb shell mkdir -p "$sub" >/dev/null
+  printf 'outer = 1\n' > "$OUT/outer.txt"; printf 'inner = 7\n' > "$OUT/inner.txt"
+  adb push "$OUT/outer.txt" "$dir/flow.py" >/dev/null; adb push "$OUT/inner.txt" "$sub/inner.py" >/dev/null
+  fresh clear || { blocked start "${FRESH_FAILED:-cold start did not report a reason}"; return 1; }
+
+  # ---- the granted root, opened with taps as SETUP ---------------------------------------------------
+  cshift 43; sleep 3
+  probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
+  if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land ($PROBE_WHY)"; return 1; }; sleep 1; fi
+  control_tap picker-folder KpFlow || { blocked picker 'the tap on KpFlow did not land'; return 1; }; sleep 1
+  control_tap picker-use 'USE THIS FOLDER' || { blocked picker 'the tap on USE THIS FOLDER did not land'; return 1; }; sleep 2
+  probe picker-confirm || { blocked picker-confirm "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
+  if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
+
+  # ---- a file on the granted root with an unsaved edit ------------------------------------------------
+  cshift 33; sleep 1
+  focus_tree_row 'flow.py'; local frc=$?
+  [ "$frc" = 2 ] && { blocked open "no readable hierarchy while looking for flow.py in the tree: ${FTREE_WHY:-no reason}"; return 1; }
+  [ "$frc" = 1 ] && { blocked open "the explorer never put keyboard focus on flow.py; the last focused row read '${FTREE_LAST:-nothing}' (ftree.xml)" fail; return 1; }
+  key $ENTER; sleep 2
+  probe dirty-open || { blocked open "no readable hierarchy after opening flow.py: $PROBE_WHY"; return 1; }
+  xml_has dirty-open 'outer = 1' || { blocked open 'flow.py did not open: the editor shows no "outer = 1" (dirty-open.xml)' fail; return 1; }
+  type_text 'x'; sleep 1
+  probe dirty-tab || { blocked open "no readable hierarchy after typing into flow.py: $PROBE_WHY"; return 1; }
+  xml_has dirty-tab '&#9679; flow.py' || xml_has dirty-tab '● flow.py' || { blocked open 'the tab strip shows no unsaved marker after typing, so there is no dirty tab to refuse against (dirty-tab.xml)' fail; return 1; }
+
+  # ---- the switch that has to be refused --------------------------------------------------------------
+  cshift 44; sleep 2
+  type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 2
+  probe dirty-list || { blocked list "no readable hierarchy after the command: $PROBE_WHY"; return 1; }
+  xml_has dirty-list 'Use this folder: /KpFlow' || { blocked list 'the picker did not list the granted root row, so the command did not open where the row needs it (dirty-list.xml)' fail; return 1; }
+  xml_has dirty-list 'sub/' || { blocked list 'the picker does not list sub/ (dirty-list.xml)' fail; return 1; }
+  key $DOWN; sleep 0.5; key $ENTER; sleep 1.5
+  probe dirty-in || { blocked list "no readable hierarchy inside sub/: $PROBE_WHY"; return 1; }
+  xml_has dirty-in 'Use this folder: /sub' || { blocked list 'the picker is not inside sub/, so the switch this row needs cannot be made (dirty-in.xml)' fail; return 1; }
+  key $ENTER; sleep 2
+  probe dirty-after || { blocked after "no readable hierarchy after the refused switch: $PROBE_WHY"; return 1; }
+  frame dirty
+  if xml_has dirty-after 'Close palette'; then blocked after 'the palette is still open after Enter, so the row action was never invoked and nothing was refused (dirty-after.xml)'; return 1; fi
+  xml_has dirty-after 'Save or close unsaved files first' || { blocked after 'Enter closed the palette and no refusal was shown for a switch with an unsaved tab (dirty-after.xml)' fail; return 1; }
+  xml_has dirty-after 'flow.py' || { blocked after 'the tree no longer shows flow.py, so the root moved despite the refusal (dirty-after.xml)' fail; return 1; }
+  if xml_has dirty-after 'inner.py'; then blocked after 'the tree shows inner.py, so the root moved to sub/ despite the unsaved tab (dirty-after.xml)' fail; return 1; fi
+  res RD-DIRTY "${FEAT[0]}" 1 "dirty-after.xml dirty.png (the refusal text and the unchanged root in the same screen)"
+  return 0
+}
+run_flow
