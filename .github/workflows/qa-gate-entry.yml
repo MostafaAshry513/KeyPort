@@ -1,0 +1,78 @@
+name: Gate entry check
+
+# THE CHEAP ENTRY JOB ON ITS OWN, SO A STALE ENTRY IS A ONE-MINUTE REFRESH RATHER THAN A WHOLE GATE. It calls the same
+# script the full gate calls, so there is one definition of the rule and not two.
+#
+#   mode: pre    the tree-consistency check the full gate runs before its rows job (default).
+#   mode: post   verify every entry against the tree AND against one run's own ledgers. Each script comes out fresh,
+#                re-certified by that run (with the paste-ready entry block printed from that run's ledger), stale, or
+#                unreadable. This is the refresh: paste the block, commit, dispatch this again against the same run.
+#
+# NOTHING HERE MAKES THE CHECK ADVISORY. There is no skip input; the one input is the run it verifies against, and a
+# missing or unreadable run is not-certifiable (exit 4), never green.
+permissions:
+  contents: read
+  actions: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'pre = tree consistency; post = verify the entries against a run'
+        required: true
+        default: 'pre'
+        type: choice
+        options: ['pre', 'post']
+      run:
+        description: 'Run id whose ledgers the entries are verified against (required for post)'
+        required: false
+        default: ''
+
+jobs:
+  entry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # POST MODE HASHES THE TREE THAT RUN TESTED, NOT THIS DISPATCH'S BRANCH. An entry records the bytes that ran, and
+      # a refresh dispatched from a newer commit would otherwise write an entry for a tree the run never saw. The run's
+      # own record says which commit it checked out, so that is where the value comes from - never typed.
+      - name: The commit that run checked out
+        if: inputs.mode == 'post'
+        id: run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -z "${{ inputs.run }}" ]; then
+            echo "post mode needs a run id: the entries are verified against a run, and a missing run is not-certifiable rather than green" >&2
+            exit 4
+          fi
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${{ inputs.run }}" --jq .head_sha)
+          if [ -z "$sha" ] || [ "$sha" = "null" ]; then
+            echo "run ${{ inputs.run }} did not report the commit it checked out, so its tree cannot be hashed" >&2
+            exit 4
+          fi
+          echo "commit=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          # FULL HISTORY, because the check resolves a script's closure and the entry's run_commit with `git show`.
+          fetch-depth: 0
+          ref: ${{ inputs.mode == 'post' && steps.run.outputs.commit || github.ref }}
+      # ONE STEP, because the token is what makes the check able to read a ledger at all: env_reads_check refuses a
+      # step that runs this script without GITHUB_TOKEN mapped, and the self-test runs the same script.
+      - name: The entries
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          python3 tools/qa/gate_entry_check.py --self-test > /tmp/entry.log 2>&1
+          st=$?
+          if [ "${{ inputs.mode }}" = "post" ]; then
+            python3 tools/qa/gate_entry_check.py --mode post --run "${{ inputs.run }}" \
+              --run-commit "${{ steps.run.outputs.commit }}" >> /tmp/entry.log 2>&1
+          else
+            python3 tools/qa/gate_entry_check.py >> /tmp/entry.log 2>&1
+          fi
+          rc=$?
+          [ "$st" = 0 ] || rc=$st
+          { printf '\n### gate entry check (exit %s)\n\n```\n' "$rc"; cat /tmp/entry.log; printf '```\n'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
