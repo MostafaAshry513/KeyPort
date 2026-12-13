@@ -136,6 +136,11 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | R18 | Keyboard-first landscape workflow on one build | 1.0 | feat/open-subfolder (unmerged) | - |
 | R19 | First authorization by finger, and a physical keyboard | 0.4 | - | - |
 
+**The 20 steps marked verified in the table above are 2026-11-29 and 2026-12-04 claims, not re-earned since the Dec 8
+retraction.** They cite runs on a tree that no longer exists, and a step counts only when a certifying run on the
+current build has a row asserting every criterion the step declares - so those 20 marks are listed, not counted. On
+this tree one step is certified: R18, at `tools/qa/CERTIFICATE.md` entry for run 49155431960.
+
 `python3 tools/progress.py` recomputes PROGRESS.md from this table.
 
 ## Order of the remaining steps
