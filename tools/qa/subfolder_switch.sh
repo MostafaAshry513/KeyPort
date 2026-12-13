@@ -29,9 +29,15 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 . "$HERE/lib/text_attrs.inc.sh"
 . "$HERE/lib/type_verified.inc.sh"
 . "$HERE/lib/term_verified.inc.sh"
+. "$HERE/lib/provenance.inc.sh"  # stamp_provenance: the ledger names the build it measured
 # NO panel.inc.sh HERE. This script pressed no Ctrl+J after the SUB-CWD row was retired, so the include and its prove-the-call
 # guard were left proving a call that no longer exists - the mirror of the bug they were added for. A guard with no subject is
 # worse than no guard: the next script copies it and believes the panel is checked. Removed with the row that needed it.
+
+# PROVE THE CALL, NOT JUST THE INCLUDE (run 49084523868's lesson): a helper that does not exist returns 127 and the stamp would be
+# silently missing from a ledger that then looks complete.
+declare -F stamp_provenance >/dev/null || { echo "FATAL: stamp_provenance is not defined, so lib/provenance.inc.sh was not sourced" >&2; exit 3; }
+stamp_provenance
 
 CTRL=113; SHIFT=59; TAB=61; ENTER=66; DOWN=20; BACK=4
 # THE SHARED TERMINAL HELPERS PRESS "enter" BY NAME, and `adb shell input keyevent enter` is not a key Android knows:

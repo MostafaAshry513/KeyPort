@@ -25,6 +25,7 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 . "$HERE/lib/text_attrs.inc.sh"
 . "$HERE/lib/type_verified.inc.sh"
 . "$HERE/lib/term_verified.inc.sh"
+. "$HERE/lib/provenance.inc.sh"  # stamp_provenance: the ledger names the build it measured
 
 # PROVE THE CALL, NOT JUST THE INCLUDE. An undefined helper returns 127, and a guard written as `ensure_panel ... || blocked`
 # then reports a panel state for a function that does not exist - the skipaf bug of run 49084523868, one layer up. This stops
@@ -32,6 +33,11 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 for _fn in ensure_panel ensure_hidden; do
   declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so lib/panel.inc.sh was not sourced" >&2; exit 3; }
 done
+
+# PROVE THE CALL, NOT JUST THE INCLUDE (run 49084523868's lesson): a helper that does not exist returns 127 and the stamp would be
+# silently missing from a ledger that then looks complete.
+declare -F stamp_provenance >/dev/null || { echo "FATAL: stamp_provenance is not defined, so lib/provenance.inc.sh was not sourced" >&2; exit 3; }
+stamp_provenance
 
 CTRL=113; SHIFT=59; ENTER=66; DOWN=20; BACKTICK=68
 key() { case "$1" in enter) set -- 66 ;; tab) set -- 61 ;; del) set -- 67 ;; escape) set -- 111 ;; esac; adb shell input keyevent "$1"; }
