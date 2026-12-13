@@ -15,7 +15,7 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 430 carry a guard, 225 derived, 205 proximity (48%), and 0 of the proximity rows name the default the row does read. Of the derived rows, 68 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+Counts, computed from the rows below: 431 carry a guard, 225 derived, 206 proximity (48%), and 0 of the proximity rows name the default the row does read. Of the derived rows, 68 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
 
 | Row | Script | Line | Kind | Mutation | Guard |
 | --- | --- | --- | --- | --- | --- |
@@ -608,8 +608,9 @@ Counts, computed from the rows below: 430 carry a guard, 225 derived, 205 proxim
 | L7 | landscape_rows.sh | 291 | asserting | - | - |
 | L8 | landscape_rows.sh | 315 | manual | - | TR |
 | L8 | landscape_rows.sh | 319 | asserting | - | LANDLOG |
-| L9 | landscape_rows.sh | 325 | manual | - | LANDLOG (proximity) |
-| L9 | landscape_rows.sh | 327 | asserting | - | LANDLOG (proximity) |
+| L9 | landscape_rows.sh | 334 | manual | - | LANDLOG (proximity) |
+| L9 | landscape_rows.sh | 336 | manual | - | LANDLOG (proximity) |
+| L9 | landscape_rows.sh | 338 | asserting | - | LANDLOG (proximity) |
 | LINK0 | qa_touch.sh | 684 | asserting | - | - |
 | LINK0b | qa_touch.sh | 688 | asserting | - | - |
 | LINK0c | qa_touch.sh | 692 | asserting | - | - |
