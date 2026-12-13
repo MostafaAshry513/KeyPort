@@ -23,7 +23,7 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 CTRL=113; SHIFT=59; TAB=61; ENTER=66; BACK=4
 key() { adb shell input keyevent "$1"; }
 alive() { true; }                       # the subject here is the system picker, not the app under test
-crashed() { return 1; }
+# NO LOCAL crashed(). It was a stub returning 1 - a local copy of a shared predicate that always said "the app did not crash" and shadowed the one reader in lib/anr.inc.sh, which is the drift anr_reader_check.py exists to find. Nothing in this probe called it; the lib is sourced above, so the shared definition is the only one in scope.
 tapt() { return 1; }
 resn() { local r=MANUAL
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL

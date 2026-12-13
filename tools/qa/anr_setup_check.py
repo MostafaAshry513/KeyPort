@@ -35,7 +35,11 @@ HELPER = os.path.join("lib", "anr.inc.sh")
 # `am instrument`, so it was outside this rule and on 2026-12-08 it failed twice in a row on the launcher's ANR dialog
 # (runs 48023401164 and 48025569748, both dumping root=android with the dialog's own labels).
 STARTS_APP = re.compile(r"am\s+start[^\n]*MainActivity|am\s+instrument\b")
-SOURCES = re.compile(r"^\s*\.\s+\"?\$\(dirname \"\$0\"\)/lib/anr\.inc\.sh", re.M)
+# BOTH SOURCE FORMS ARE SOURCING. This matched only `. "$(dirname "$0")/lib/anr.inc.sh"`, so the eleven scripts
+# that write `. "$HERE/lib/anr.inc.sh"` - every one of them defining HERE from the same dirname two lines above -
+# were reported as never sourcing the lib while doing exactly that, and a reader following the message would have
+# added a second include to please a regex. A check that cannot see a correct script reports a red nobody can fix.
+SOURCES = re.compile(r"^\s*\.\s+\"?(?:\$\(dirname \"\$0\"\)|\$HERE|\$\{HERE\})/lib/anr\.inc\.sh", re.M)
 CALLS = re.compile(r"^\s*anr_suppress\b", re.M)
 SETS_SETTING = re.compile(r"settings\s+put\s+global\s+hide_error_dialogs")
 
@@ -94,6 +98,13 @@ def self_test():
         ("clean", {HELPER: SELFTEST_HELPER,
                    "a.sh": '. "$(dirname "$0")/lib/anr.inc.sh"\nanr_suppress "$OUT" setup || true\n'
                            'adb shell am start -n $PKG/.MainActivity\n'}, 0),
+        # THE FORM ELEVEN SCRIPTS ACTUALLY WRITE. This case is the regression for the regex that only knew the
+        # $(dirname "$0") form and so reported those eleven as never sourcing a lib they source on the line after HERE is
+        # set from the same dirname.
+        ("the $HERE form is sourcing too", {HELPER: SELFTEST_HELPER,
+                                            "a.sh": 'HERE=$(cd "$(dirname "$0")" && pwd)\n'
+                                                    '. "$HERE/lib/anr.inc.sh"\nanr_suppress "$OUT" setup || true\n'
+                                                    'adb shell am start -n $PKG/.MainActivity\n'}, 0),
         ("no source line", {HELPER: SELFTEST_HELPER,
                             "a.sh": 'adb shell am start -n $PKG/.MainActivity\n'}, 1),
         ("sources but never calls", {HELPER: SELFTEST_HELPER,
