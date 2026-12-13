@@ -244,6 +244,13 @@ def unsatisfied(declared, written):
     0 FAIL and its job was red on "0 of 10 row ids the index declares have a row" - an instrument that could not pass,
     reddening a green ledger, which is the shape this whole day has been removing. A suffix of one to three LETTERS is a
     tag; a suffix that starts with a digit is not, so L1 still cannot claim L10.
+
+    THE ORDER BELOW IS LOAD-BEARING, NOT TIDINESS. Allowing a bare letter tail means one declared id can be a prefix of
+    another in the same script, and 31 such pairs exist in 12 of the 122 scripts here (ACCEPT-Z/ACCEPT-ZZ, D06/D06P,
+    PTY0/PTY0a|b|f, PY2/PY2N, L3/L3b). What stops a longer id's row from being consumed by the shorter declaration is
+    the longest-declaration-first sort and the `used` set beside it. Sorting this ascending, or dropping `used`, silently
+    lets L3 take L3b's row and report the script complete with L3b unmeasured - so change the order only together with a
+    self-test that shows both rows still needed.
     """
     used, missing = set(), []
     for d in sorted(declared, key=len, reverse=True):
