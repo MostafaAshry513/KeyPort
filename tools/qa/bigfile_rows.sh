@@ -328,7 +328,7 @@ run_flow() {
   FIX_MB=$(python3 -c 'import sys; print("%.3f" % (int(sys.argv[1])/1048576))' "${BIG_SIZE:-0}")
   python3 -c 'import sys
 loaded=int(sys.argv[1]); size=int(sys.argv[2]); fix=float(sys.argv[3])
-sys.exit(0 if (loaded < size and abs(size-fix) <= 1.0) else 1)' "$LOADED" "$SIZE_MB" "$FIX_MB" \
+sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' "$LOADED" "$SIZE_MB" "$FIX_MB" \
     || { blocked cap "the status line says first $LOADED of $SIZE_MB MB for a ${BIG_SIZE}-byte fixture (${FIX_MB} MB), so either the whole file loaded or the size does not match the file (paths.txt)" fail; return 1; }
   [ "$(dev_sha "$BIG")" = "${SHA_BEFORE:-x}" ] || { blocked cap "the file's bytes changed while it was only opened ($SHA_BEFORE -> $(dev_sha "$BIG")) (paths.txt)" fail; return 1; }
   res BIG-CAP "${FEAT['BIG-CAP']}" 1 "opened-big.xml paths.txt (the status line reads '$S' for a ${BIG_SIZE}-byte fixture, the tab names big-$TAG.txt, and the file's sha256 is unchanged at $SHA_BEFORE)$(cont_note)$(id_note "$MK" 'file.capped')"
@@ -356,10 +356,10 @@ sys.exit(0 if (loaded < size and abs(size-fix) <= 1.0) else 1)' "$LOADED" "$SIZE
   S1=$(status_line scrolled); F1=$(status_fields "$S1"); LN=$(sfield "$F1" ln)
   { printf 'scroll_status_line_after=%s\nscroll_ln=%s\n' "$S1" "${LN:-}" >> "$OUT/paths.txt"; }
   # jumpToLine CLAMPS TO THE LAST LINE (MainActivity.kt:3027-3030), so a miss reads Ln 20000 rather than "no change" - name that case.
-  if [ -n "$LN" ] && [ "$LN" = 20000 ] && [ "$LN" != 19000 ]; then
+  if [ "${LN:-}" = 20000 ]; then
     blocked scroll "the status line reads Ln 20000, the fixture's last line, so the go-to-line target was clamped: the chord or the number did not land (paths.txt)" fail; return 1
   fi
-  buffer_has scrolled "line 19000 " || { blocked scroll "the dump after go-to-line holds no editor text carrying 'line 19000 ', so the far line was not drawn (scrolled.xml)" fail; return 1; }
+  buffer_has scrolled "line 19000 " || { blocked scroll "the dump after go-to-line holds no editor text carrying 'line 19000 ' and the status line reads '${S1:-no status line}' (Ln=${LN:-none}), so the far line was not drawn - a Ln other than 19000 is the number not taking (scrolled.xml paths.txt)" fail; return 1; }
   [ "${LN:-}" = 19000 ] || { blocked scroll "the editor text holds line 19000 but the status line reads '${S1:-no status line}', not Ln 19000 (paths.txt)" fail; return 1; }
   tab_open scrolled "scroll-$TAG.txt" || { blocked scroll "the tab no longer names scroll-$TAG.txt after the jump (scrolled.xml)" fail; return 1; }
   res BIG-SCROLL "${FEAT['BIG-SCROLL']}" 1 "paths.txt scrolled.xml (the editor holds 'line 19000 ', the status line reads '$S1', and the tab names scroll-$TAG.txt)$(cont_note)$(id_note "$MKS" 'file.window')"
@@ -384,10 +384,15 @@ sys.exit(0 if (loaded < size and abs(size-fix) <= 1.0) else 1)' "$LOADED" "$SIZE
   local KEY_LINE; KEY_LINE=$(grep_since "$MKK" 'dpad-key code=54 action=0')
   { printf 'noedit_key_line=%s\nnoedit_sha_before=%s\nnoedit_tab_before=%s\n' "$(printf '%s' "$KEY_LINE" | cut -c1-160)" "${SHA_NOW:-unreadable}" "${TAB0:-unknown}"; } >> "$OUT/paths.txt"
   [ -n "$KEY_LINE" ] || { blocked noedit "the window after the keystroke holds no dpad-key code=54 action=0 line, so this run cannot prove the z reached the app (paths.txt)"; return 1; }
+  # THE GATE SKIPS THIS ROW, NOT THE SESSION: returning from run_flow here would leave ENC-ROUNDTRIP unwritten and unlisted, and a
+  # missing row is invisible to the merge's no-FAIL check - worse than a NO-SIGNAL.
   case "$KEY_LINE" in
-    *focus=EDITOR*edFocus=true*primary=true*) : ;;
-    *) waiting noedit "waiting on the keystroke reaching the editor - the z landed on '$KEY_LINE', whose focus fields are not focus=EDITOR edFocus=true primary=true, so a refusal and a dropped key look alike here (paths.txt)"; return 0 ;;
+    *focus=EDITOR*edFocus=true*primary=true*) local KEY_OK=1 ;;
+    *) local KEY_OK=0 ;;
   esac
+  if [ "$KEY_OK" = 0 ]; then
+    waiting noedit "waiting on the keystroke reaching the editor - the z landed on '$KEY_LINE', whose focus fields are not focus=EDITOR edFocus=true primary=true, so a refusal and a dropped key look alike here (paths.txt)"
+  else
   local SN1 TAB1
   SN1=$(status_line afterkey); TAB1=$(tab_modified afterkey "big-$TAG.txt")
   { printf 'noedit_status_after=%s\nnoedit_tab_after=%s\n' "$SN1" "${TAB1:-unknown}"; } >> "$OUT/paths.txt"
@@ -398,7 +403,9 @@ sys.exit(0 if (loaded < size and abs(size-fix) <= 1.0) else 1)' "$LOADED" "$SIZE
   # and "keys never work in this app" are the same observation.
   open_by_name "ctrl-$TAG.txt" opened-ctrl || { blocked noedit "no readable hierarchy after opening the control document ctrl-$TAG.txt: $PROBE_WHY"; return 1; }
   tab_open opened-ctrl "ctrl-$TAG.txt" || { blocked noedit "no tab names ctrl-$TAG.txt, so the control document did not open (opened-ctrl.xml)"; return 1; }
-  local BUF0; BUF0=$(editor_text opened-ctrl)
+  local BUF0 CTRL_TAB0; BUF0=$(editor_text opened-ctrl); CTRL_TAB0=$(tab_modified opened-ctrl "ctrl-$TAG.txt")
+  # A MARKER ALREADY THERE WOULD SATISFY THE OR VACUOUSLY, so the control's own before-state is asserted first.
+  [ "$CTRL_TAB0" != yes ] || { blocked noedit "the control document's tab already carries the modified marker before the keystroke (opened-ctrl.xml), so the control could pass without the keystroke doing anything"; return 1; }
   type_text "z"; sleep 1
   probe ctrl-key || { blocked noedit "no readable hierarchy after the control keystroke: $PROBE_WHY"; return 1; }
   local BUF1 CTRL_MARK CTRL_OK=no
@@ -408,6 +415,7 @@ sys.exit(0 if (loaded < size and abs(size-fix) <= 1.0) else 1)' "$LOADED" "$SIZE
   { printf 'ctrl_tab_marker=%s\nctrl_buffer_changed=%s\n' "${CTRL_MARK:-unknown}" "$([ "$BUF1" != "$BUF0" ] && echo yes || echo no)"; } >> "$OUT/paths.txt"
   [ "$CTRL_OK" = yes ] || { blocked noedit "the control's keystroke did not modify the editable document ctrl-$TAG.txt (tab marker '${CTRL_MARK:-unknown}', buffer changed: $([ "$BUF1" != "$BUF0" ] && echo yes || echo no)), so the keystroke mechanism is broken and the refusal above was not what this run saw (ctrl-key.xml)" fail; return 1; }
   res BIG-NO-EDIT "${FEAT['BIG-NO-EDIT']}" 1 "paths.txt afterkey.xml ctrl-key.xml (the z is logged as dpad-key code=54 action=0 with focus=EDITOR edFocus=true primary=true, the status line is unchanged at '$SN0', the tab shows no modified marker, the file's sha256 is unchanged at $SHA_NOW, and the same keystroke modified ctrl-$TAG.txt)$(cont_note)$(id_note "$MKK" 'file.readonly')"
+  fi
 
   # ---- ENC-ROUNDTRIP -------------------------------------------------------------------------------------
   STAGE=3
@@ -426,13 +434,21 @@ sys.exit(0 if (loaded < size and abs(size-fix) <= 1.0) else 1)' "$LOADED" "$SIZE
   [ "$(sfield "$SCF" ln)" = 1 ] && [ "$(sfield "$SCF" col)" = 1 ] || { blocked roundtrip "the caret is not at Ln 1, Col 1 on open ('$SC'), so a typed character would not land where this row expects it (paths.txt)"; return 1; }
   adb exec-out cat "$CRLF" > "$OUT/before.bin" 2>/dev/null
   local B_BEFORE; B_BEFORE=$(sha256sum "$OUT/before.bin" | awk '{print $1}')
+  local BUF_CRLF; BUF_CRLF=$(editor_text opened-crlf)
   local MKV; MKV=$(mark_log)
   type_text "z"; sleep 1
   probe typed-crlf || { blocked roundtrip "no readable hierarchy after the keystroke: $PROBE_WHY"; return 1; }
-  local TM; TM=$(tab_modified typed-crlf "crlf-$TAG.txt")
+  local TM TM2
+  TM=$(tab_modified typed-crlf "crlf-$TAG.txt")
+  local BUF_T; BUF_T=$(editor_text typed-crlf)
+  # DID THE EDIT LAND AT ALL? A dropped z leaves after == before and the byte verdict would red the row as "a CRLF was normalised" -
+  # a false red for a harness reason, on the row whose whole point is byte exactness. So the edit is gated first.
+  if [ "$TM" != yes ] && [ "$BUF_T" = "${BUF_CRLF:-}" ]; then
+    waiting roundtrip "waiting on the edit landing - the tab shows marker '$TM' and the editor text did not change after typing z, so the save below would compare two identical files and read as a product fault (typed-crlf.xml paths.txt)"
+  else
   ctrl 47; sleep 3                       # Ctrl+S: save
   probe saved-crlf || { blocked roundtrip "no readable hierarchy after Ctrl+S: $PROBE_WHY"; return 1; }
-  local TM2 SA
+  local SA
   TM2=$(tab_modified saved-crlf "crlf-$TAG.txt"); SA=$(status_line saved-crlf)
   adb exec-out cat "$CRLF" > "$OUT/after.bin" 2>/dev/null
   local B_AFTER; B_AFTER=$(sha256sum "$OUT/after.bin" | awk '{print $1}')
@@ -466,6 +482,7 @@ PYB
   # line, and it must not be there after this one.
   [ "$(sfield "$(status_fields "$SA")" mixed)" = no ] || { blocked roundtrip "the status line after the save reads '$SA' with (mixed) in it, so the saved file holds mixed line endings (paths.txt)" fail; return 1; }
   res ENC-ROUNDTRIP "${FEAT['ENC-ROUNDTRIP']}" 1 "paths.txt before.bin after.bin (the app opened the file as '$SC', the saved bytes are the old bytes with one 'z' after the three BOM bytes - the BOM still first and the CRLF count unchanged - and the status line after the save reads '$SA')$(cont_note)$(id_note "$MKV" 'file.saved')"
+  fi
   return 0
 }
 run_flow
