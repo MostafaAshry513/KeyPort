@@ -172,7 +172,11 @@ run_flow() {
   # SECOND, the long command is retyped once if its process does not appear, and a second miss is NO-SIGNAL rather than a
   # verdict: the same keystroke path is in play and this row exists to see whether the SWITCH kills a running command.
   local W=$dir/submit-$TAG.txt
-  dev_cmd "echo SUBMITOK > $W" "$W" 8 || { blocked run "the shell did not execute a submitted command in this session, so nothing here can tell a dropped Enter from a shell that does not run (submit witness)" fail; return 1; }
+  # THE SHORT WITNESS IS A PRECONDITION, SO ITS FAILURE IS NO-SIGNAL. This row's subject is whether the switch kills a
+  # running command; TEP-WITNESS already owns "the shell does not execute what was submitted" as its own observation, and
+  # folding that finding in here would report a product defect under a row that never asked the question. The observation is
+  # still stated in the verdict so it is on the record.
+  dev_cmd "echo SUBMITOK > $W" "$W" 8 || { blocked run "the shell did not execute a submitted command in this session (no $W appeared), so whether the switch kills a running command is not measured here; that observation belongs to the execution row, not this one (paths.txt)"; return 1; }
   { printf 'submit_witness=%s\n' "$(dev_read "$W")"; } >> "$OUT/paths.txt"
   local SB=0 try=0
   while [ "$try" -lt 2 ]; do
