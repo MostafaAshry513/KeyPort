@@ -236,6 +236,11 @@ jobs:
         # asked, print what it got, then run the row script.
         env:
           QA_GEOMETRY: ${{ inputs.geometry || 'default' }}
+          # THE LEDGER NAMES ITS OWN BUILD (lib/provenance.inc.sh). Without these two the row job can only know the harness sha from
+          # GITHUB_SHA, and a results.md then says nothing about which product commit or which build run it measured - the reason a
+          # certificate had to be checked against sixteen hand-forwarded artifacts on 2026-12-13.
+          QA_PRODUCT_SHA: ${{ inputs.product_sha }}
+          QA_BUILD_RUN_ID: ${{ inputs.build_run_id }}
         with:
           api-level: ${{ inputs.api_level || '34' }}
           arch: x86_64
