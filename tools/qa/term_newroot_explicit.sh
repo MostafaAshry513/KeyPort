@@ -348,34 +348,12 @@ run_flow() {
         *) blocked continues "the input line after the switch holds '${RUNLINE}' and $CONT was never written within 75s, so this run cannot say what state the shell is in (paths.txt)" ; return 1 ;;
       esac ;;
   esac
-  # AND IT FINISHES NORMALLY. Reached only when the command was still on the input line and the file had not appeared yet; when
-  # the file already answered the question (CONT_DONE=1) the prompt is back by definition and the stage goes on to TERM-NEWROOT.
-  if [ "${CONT_DONE:-0}" = 0 ]; then
-  local PR=no n=0 PR_T PR_DELTA PR_WAIT CLAUSE TOL=3
-  while [ "$n" -lt 60 ]; do
-    n=$((n+1)); idle_wait pane-idle 1 && { PR=yes; break; }; sleep 1
-  done
-  PR_T=$(dev_now)
-  PR_DELTA=$((PR_T - ${SUB_T:-$PR_T})); PR_WAIT=$((PR_T - ${SW_T1:-$PR_T}))
-  # THE CLAUSE HAS A NUMBER BEHIND IT OR IT IS NOT WRITTEN. "the command finished on its own" means the 45 s sleep ran to its
-  # end: the prompt cannot have come back before 45 s minus a 3 s tolerance for the shell reading its own input. Measured from
-  # the submit stamp, so a switch that was slow cannot buy the clause. When the number does not support it, the row still
-  # stands on the input line - which is what it can see - and the withheld clause is written down instead of assumed.
-  if [ "$PR_DELTA" -ge $((45 - TOL)) ]; then
-    CLAUSE="the prompt came back ${PR_DELTA}s after the submit, so the 45s command ran to its end"
-  else
-    CLAUSE="the prompt came back only ${PR_DELTA}s after the submit, before the 45s command could have finished, so this run does NOT claim the command finished on its own"
-  fi
-  { printf 'prompt_returned=%s\nwaited_seconds=%s\nswitch_end_epoch=%s\nprompt_return_epoch=%s\nprompt_return_delta=%s\nprompt_wait_after_switch=%s\ncommand_finished_on_its_own=%s\n' \
-      "$PR" "$n" "${SW_T1:-none}" "${PR_T:-none}" "$PR_DELTA" "$PR_WAIT" "$([ "$PR_DELTA" -ge $((45 - TOL)) ] && echo yes || echo no)"; } >> "$OUT/paths.txt"
-  if [ "$PR" = no ]; then
-    blocked continues 'the shell never came back to a bare prompt within 60s, so the running command did not finish after the switch (paths.txt)' fail
-    return 1
-  fi
-  # THE LIMIT IS IN THE ROW, NOT IN A COMMENT: the input line says a command was running when the root moved. It cannot say
-  # the session was preserved - a replaced session would show the same line - so a green does not claim that.
-  res TERM-CONTINUES "${FEAT['TERM-CONTINUES']}" 1 "paths.txt (the input line held the running command ${SW_SEC}s after the root moved; ${CLAUSE}; every shell that existed before the switch is still there after it (${PID_SAME}), and this still does not prove the session was preserved - a replaced session would look the same)"
-  fi
+  # NO PROMPT-RETURN CLAUSE LIVES HERE ANY MORE. This block waited for the prompt and let the row claim "the command finished on its
+  # own" from a duration. The file the command writes answers that question directly - it exists only if the command ran to its end -
+  # and the block became unreachable when the file branch was added: it ran only when CONT_DONE=0, and every path with CONT_DONE=0
+  # returns above. An unreachable FAIL branch ("the shell never came back to a bare prompt within 60s") is exactly what the next row
+  # copies, so it is deleted rather than left looking like a measurement. What it measured is in paths.txt as continued_file_written
+  # and continued_file_delta.
 
   # ---- TERM-NEWROOT: a terminal opened after the switch starts in the child folder ------------------------
   STAGE=2
