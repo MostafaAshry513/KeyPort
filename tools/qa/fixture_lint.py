@@ -525,7 +525,12 @@ def self_test():
         else:
             print('  FAIL  a stale baseline stayed green\n' + proc.stdout)
             fails += 1
-    print('fixture_lint self-test: %s' % ('PASS' if fails == 0 else '%d FAIL' % fails))
+    # THE SUMMARY LINE STATES THE COUNT AND NOTHING ELSE. It read `'PASS' if fails == 0 else '%d FAIL' % fails`, so a
+    # flip of that comparison printed "0 FAIL" while the return beside it still exited 0 - a line that looks like a
+    # verdict, disagreeing with the verdict. The mutation harness read it as a case whose failure nothing counted, which
+    # is the shape it exists to find; here the count was right and the sentence was wrong. The exit below is the verdict,
+    # and it is the only place the count is compared.
+    print('fixture_lint self-test: %d case(s) wrong' % fails)
     return 0 if fails == 0 else 1
 
 
