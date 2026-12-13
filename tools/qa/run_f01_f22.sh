@@ -2564,8 +2564,8 @@ else
 fi
 ANRROW=0
 
-# THE ANR-STALL CELL IS A LIBRARY NOW: the row below and tools/qa/anr_stall_cell.sh run the same code.
-. "$HERE/lib/anr_stall.inc.sh"
+# THE ANR-STALL CELL IS A LIBRARY NOW (lib/anr_stall_cell.inc.sh, sourced at the top of this file): the row below and
+# tools/qa/anr_stall_cell.sh run the same code.
 
 anr_stall_row() {
   local ARM="$OUT/anr-stall" mark rep stopf on off ondump offdump W
