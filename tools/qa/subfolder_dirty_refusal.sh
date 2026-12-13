@@ -138,6 +138,11 @@ run_flow() {
   type_text 'x'; sleep 1
   probe dirty-tab || { blocked open "no readable hierarchy after typing into flow.py: $PROBE_WHY"; return 1; }
   xml_has dirty-tab '&#9679; flow.py' || xml_has dirty-tab '● flow.py' || { blocked open 'the tab strip shows no unsaved marker after typing, so there is no dirty tab to refuse against (dirty-tab.xml)' fail; return 1; }
+  # THE DIRTY STATE IS READ IN TWO PLACES, NOT INFERRED FROM THE TAB MARKER ALONE: the editor's own text has to hold the
+  # character that was typed, and the tree has to show the folder the project is on now, so the switch this row attempts
+  # is a move from that folder into sub/ and not a repeat of the folder already in use.
+  xml_has dirty-tab 'xouter = 1' || { blocked open 'the editor text does not hold the typed character, so no unsaved change was made and there is nothing for a refusal to protect (dirty-tab.xml)' fail; return 1; }
+  xml_has dirty-tab 'KpFlow' || { blocked open 'the tree does not show KpFlow as the folder the project is on, so the switch this row attempts cannot be shown to be a real move (dirty-tab.xml)' fail; return 1; }
 
   # ---- the switch that has to be refused --------------------------------------------------------------
   cshift 44; sleep 2
@@ -148,6 +153,7 @@ run_flow() {
   key $DOWN; sleep 0.5; key $ENTER; sleep 1.5
   probe dirty-in || { blocked list "no readable hierarchy inside sub/: $PROBE_WHY"; return 1; }
   xml_has dirty-in 'Use this folder: /sub' || { blocked list 'the picker is not inside sub/, so the switch this row needs cannot be made (dirty-in.xml)' fail; return 1; }
+  xml_has dirty-in 'KpFlow' || { blocked list 'the tree no longer shows KpFlow before the switch was attempted, so the root moved earlier in this run and the refusal below would be measured against the wrong starting point (dirty-in.xml)' fail; return 1; }
   key $ENTER; sleep 2
   probe dirty-after || { blocked after "no readable hierarchy after the refused switch: $PROBE_WHY"; return 1; }
   frame dirty

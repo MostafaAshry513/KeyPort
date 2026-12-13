@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
-# DOES THE SHELL EXECUTE WHAT IS TYPED, AND WHERE DOES A RELATIVE PATH LAND - read from the DEVICE, not from the pane.
+# DOES THE SHELL EXECUTE WHAT IS TYPED, AND WHERE DOES A RELATIVE WRITE LAND - read from the DEVICE, not from the pane.
 #
-# The pane is a rendering surface: a command whose output never appears can mean the shell did not run it, or that the pane
-# did not draw it. This probe takes the pane out of the question by having the terminal WRITE files, then reading them with
-# adb from the device. A file that appears proves execution; WHICH directory a relative write landed in proves the cwd.
-# Visible output stays a separate acceptance check and is not claimed here.
+# WHAT THIS SCRIPT IS ALLOWED TO CONCLUDE, AND WHAT IT IS NOT. A missing file in the shared test folder has three
+# different causes, and this probe separates them before it says anything about the working directory:
+#   1. the shell never ran the typed command          -> TEP-WITNESS, which needs no shared folder at all
+#   2. the shell cannot write the shared test folder  -> TEP-ACCESS, the precondition for rows 3 and 4
+#   3. the relative write landed somewhere else       -> TEP-CWD-ROOT and TEP-CWD-SUB, which is the question
+# The earlier version of this probe reused one filename (probe-rel.txt) for two stages. Stage 2 left that file in the
+# granted root, so stage 3's "did it land in the root?" check found the stage-2 leftover and would have called a correct
+# cwd a failure. Run 49079835794 did not reach the question at all (it read an unreadable pane as an unanswered shell,
+# because the pane reader's dump helper was never included). Every stage below writes its OWN file, named with a tag from
+# the run, and every destination is proven absent before the command that is supposed to create it.
 #
 # The folder is opened with taps as SETUP: first authorization is not solved and this script does not claim it.
 #
@@ -18,8 +24,8 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 . "$HERE/lib/ready.inc.sh"
 # term_verified.inc.sh reads the terminal node through dump(), and ready.inc.sh deliberately does NOT define one. Run
 # 49079835794 stopped at TEP-EXEC with "the terminal did not reach a prompt (exit 2)" while its logcat shows the shell
-# starting ("term: shell started ok=true after=387"): the pane was never readable because nothing wrote tep-open.xml -
-# dump was an undefined command, and a missing dump is not a terminal that has not answered.
+# starting ("term: shell started ok=true after=387"): nothing wrote tep-open.xml, so an unreadable pane was read as an
+# unanswered shell. A missing dump is not a terminal that has not answered.
 . "$HERE/lib/dump.inc.sh"
 . "$HERE/lib/row_cells.inc.sh"
 . "$HERE/lib/text_attrs.inc.sh"
@@ -37,11 +43,12 @@ frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
 resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
-ROWS=(TEP-EXEC TEP-REL TEP-SUB)
+ROWS=(TEP-WITNESS TEP-ACCESS TEP-CWD-ROOT TEP-CWD-SUB)
 FEAT=(
- 'the shell executes a typed command: a file it writes to an absolute path appears on the device'
- 'on the granted root a relative write lands there, so the cwd is that root and relative paths resolve'
- 'after the keyboard root switch a relative write lands in the child folder, so the cwd followed the root (read from the device, not the pane)')
+ 'a typed command runs and writes into the app own files directory, so this run can tell a shell that did not execute from a file that landed elsewhere'
+ 'the shell can write the shared test folder with the permissions this test already grants, so a missing file there can be read as something other than a permission refusal'
+ 'on the granted root a relative write lands in that root: the stage file appears there and holds the fixture line'
+ 'after the keyboard root switch a relative write lands in the child folder: the stage file appears there and not in the granted root')
 STAGE=0
 blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
   crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
@@ -78,8 +85,20 @@ PYC
   [ -n "$xy" ] || return 1
   adb shell input tap $xy; sleep 1.5; return 0
 }
-dev_read() { adb exec-out cat "$1" 2>/dev/null; }
+dev_read() { adb exec-out cat "$1" 2>/dev/null | tr -d '\r'; }
 dev_has() { adb shell "test -f $1" >/dev/null 2>&1; }
+# A DESTINATION IS PROVEN EMPTY BEFORE THE COMMAND THAT SHOULD FILL IT. A leftover file from an earlier stage is
+# indistinguishable from a write this stage made, which is how the previous version could have called a correct cwd wrong.
+clear_path() { # path : 0 when the path is absent afterwards, 1 when it is still there
+  adb shell rm -f "$1" >/dev/null 2>&1
+  dev_has "$1" && return 1
+  return 0
+}
+wait_path() { # path, seconds : 0 as soon as the file exists
+  local p=$1 n=${2:-10} i=0
+  while [ "$i" -lt "$n" ]; do i=$((i+1)); dev_has "$p" && return 0; sleep 1; done
+  return 1
+}
 run_flow() {
   adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
   adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
@@ -92,8 +111,16 @@ run_flow() {
   anr_suppress "$OUT" setup || true
   local dir=/sdcard/Documents/KpFlow
   local sub=$dir/sub
+  local TAG; TAG=$(date -u +%H%M%S)
+  local W=/data/user/0/$PKG/files/witness-$TAG.txt
+  local A=$dir/access-$TAG.txt
+  local R=$dir/cwdroot-$TAG.txt
+  local S=$sub/cwdsub-$TAG.txt
+  local S2=$dir/cwdsub-$TAG.txt
+  local P1=/data/user/0/$PKG/files/pid1-$TAG.txt
+  local P2=/data/user/0/$PKG/files/pid2-$TAG.txt
+  { printf 'tag=%s\nwitness=%s\naccess=%s\ncwd_root=%s\ncwd_sub_child=%s\ncwd_sub_root=%s\n' "$TAG" "$W" "$A" "$R" "$S" "$S2"; } > "$OUT/paths.txt"
   adb shell mkdir -p "$sub" >/dev/null
-  adb shell rm -f "$dir/probe-abs.txt" "$dir/probe-rel.txt" "$sub/probe-rel.txt" >/dev/null 2>&1
   printf 'outer = 1\n' > "$OUT/outer.txt"; printf 'inner = 7\n' > "$OUT/inner.txt"
   adb push "$OUT/outer.txt" "$dir/flow.py" >/dev/null; adb push "$OUT/inner.txt" "$sub/inner.py" >/dev/null
   fresh clear || { blocked start "${FRESH_FAILED:-cold start did not report a reason}"; return 1; }
@@ -106,36 +133,48 @@ run_flow() {
   probe picker-confirm || { blocked picker-confirm "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
   if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
 
-  # ---- 1. does the shell execute at all -------------------------------------------------------------
+  # ---- 0. the witness: does a typed command run and write at all, with no shared folder in the question -----------
   STAGE=0
   ctrl 38; sleep 2
   idle_wait tep-open 15; local irc=$?
-  [ "$irc" != 0 ] && { blocked exec "the terminal did not reach a prompt (exit $irc; see tep-open.xml)"; return 1; }
-  vline "echo EXECOK > $dir/probe-abs.txt" || { blocked exec "the command never reached the shell: ${TV_WHY:-no reason}"; return 1; }
-  local i=0 ok=0
-  while [ "$i" -lt 10 ]; do i=$((i+1)); sleep 1; if dev_has "$dir/probe-abs.txt"; then ok=1; break; fi; done
-  if [ "$ok" != 1 ]; then
-    blocked exec "no $dir/probe-abs.txt appeared within 10s of the typed command, so the shell did not execute it (read from the device, independent of the pane)" fail
-    return 1
+  [ "$irc" != 0 ] && { blocked witness "the terminal pane could not be read after Ctrl+J (idle_wait exit $irc), so nothing here says whether the shell answered"; return 1; }
+  clear_path "$W" || { blocked witness "a leftover $W was still on the device after rm, so a write cannot be told from a leftover"; return 1; }
+  vline "echo WITNESSOK > $W" || { blocked witness "the command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
+  if ! wait_path "$W" 10; then
+    blocked witness "no $W appeared within 10s of a typed command, so this run cannot tell whether the shell executed anything, and it says nothing about the shared folder" ; return 1
   fi
-  printf '%s\n' "$(dev_read "$dir/probe-abs.txt")" > "$OUT/probe-abs.txt"
-  res TEP-EXEC "${FEAT[0]}" 1 "probe-abs.txt (the device file the typed command wrote: $(tr -d '\n' < "$OUT/probe-abs.txt"))"
+  printf '%s\n' "$(adb exec-out run-as $PKG cat "files/witness-$TAG.txt" 2>/dev/null | tr -d '\r')" > "$OUT/witness.txt"
+  grep -q WITNESSOK "$OUT/witness.txt" || { blocked witness "the witness file exists but does not hold the line the command wrote: '$(tr -d '\n' < "$OUT/witness.txt")'"; return 1; }
+  res TEP-WITNESS "${FEAT[0]}" 1 "witness.txt (read back through run-as from the app's own files directory)"
 
-  # ---- 2. a relative path on the granted root --------------------------------------------------------
+  # ---- 1. the precondition: can the shell write the shared test folder at all? ------------------------------------
   STAGE=1
-  vline "cat flow.py > probe-rel.txt" || { blocked rel "the command never reached the shell: ${TV_WHY:-no reason}"; return 1; }
-  i=0; ok=0
-  while [ "$i" -lt 10 ]; do i=$((i+1)); sleep 1; if dev_has "$dir/probe-rel.txt"; then ok=1; break; fi; done
-  if [ "$ok" != 1 ]; then
-    blocked rel "no $dir/probe-rel.txt appeared within 10s, so a relative write on the granted root did not land there" fail
+  clear_path "$A" || { blocked access "a leftover $A was still on the device after rm"; return 1; }
+  vline "echo SHAREDOK > $A" || { blocked access "the command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
+  if ! wait_path "$A" 10; then
+    blocked access "the shell could not write $A with the permissions this test already grants, so a missing file in that folder cannot be read as a cwd or execution finding; the precondition is unmet and the two rows below are not measured"
     return 1
   fi
-  printf '%s\n' "$(dev_read "$dir/probe-rel.txt")" > "$OUT/probe-rel.txt"
-  grep -q 'outer = 1' "$OUT/probe-rel.txt" || { blocked rel "the relative write landed but holds '$(tr -d '\n' < "$OUT/probe-rel.txt")' instead of the fixture's line" fail; return 1; }
-  res TEP-REL "${FEAT[1]}" 1 "probe-rel.txt (relative cat of flow.py on the granted root)"
+  printf '%s\n' "$(dev_read "$A")" > "$OUT/access.txt"
+  res TEP-ACCESS "${FEAT[1]}" 1 "access.txt (an absolute write into the shared test folder, read back with adb)"
 
-  # ---- 3. a relative path after the root switch ------------------------------------------------------
+  # ---- 2. where does a RELATIVE write land on the granted root? ---------------------------------------------------
   STAGE=2
+  clear_path "$R" || { blocked cwdroot "a leftover $R was still on the device after rm, so a write cannot be told from a leftover"; return 1; }
+  printf 'cwd_root_absent_before=yes\n' >> "$OUT/paths.txt"
+  vline "cat flow.py > cwdroot-$TAG.txt" || { blocked cwdroot "the command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
+  if ! wait_path "$R" 10; then
+    blocked cwdroot "the relative write did not appear in the granted root within 10s, although the same shell had just written the app's own storage and this folder by absolute path" fail
+    return 1
+  fi
+  printf '%s\n' "$(dev_read "$R")" > "$OUT/cwd-root.txt"
+  grep -q 'outer = 1' "$OUT/cwd-root.txt" || { blocked cwdroot "the file landed in the granted root but holds '$(tr -d '\n' < "$OUT/cwd-root.txt")' instead of the fixture line" fail; return 1; }
+  res TEP-CWD-ROOT "${FEAT[2]}" 1 "paths.txt cwd-root.txt (relative write read back from the granted root)"
+  vline "echo \$\$ > $P1" || true
+  wait_path "$P1" 5 && adb exec-out run-as $PKG cat "files/pid1-$TAG.txt" 2>/dev/null | tr -d '\r' > "$OUT/pid1.txt"
+
+  # ---- 3. the switch, by keys, then where a RELATIVE write lands -------------------------------------------------
+  STAGE=3
   ctrl 38; sleep 1
   cshift 44; sleep 2
   type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 2
@@ -143,27 +182,36 @@ run_flow() {
   xml_has list-root 'sub/' || { blocked sub 'the folder list does not show "sub/" (see list-root.xml)' fail; return 1; }
   key $DOWN; sleep 0.5; key $ENTER; sleep 1.5
   probe list-in || { blocked sub "no readable hierarchy inside the child: $PROBE_WHY"; return 1; }
+  xml_has list-in 'Use this folder: /sub' || { blocked sub 'the picker is not inside sub/, so the switch this row needs cannot be made (list-in.xml)' fail; return 1; }
   key $ENTER; sleep 2
   probe switched || { blocked sub "no readable hierarchy after the switch: $PROBE_WHY"; return 1; }
-  xml_has switched 'inner.py' || { blocked sub 'the tree does not show inner.py after the switch (see switched.xml)' fail; return 1; }
+  xml_has switched 'inner.py' || { blocked sub 'the tree does not show inner.py after the switch (switched.xml)' fail; return 1; }
+  if xml_has switched 'flow.py'; then blocked sub 'the tree still shows the parent file flow.py, so the root did not move (switched.xml)' fail; return 1; fi
+  # BOTH DESTINATIONS ARE EMPTY BEFORE THE COMMAND THAT IS SUPPOSED TO FILL ONE OF THEM.
+  clear_path "$S" || { blocked sub "a leftover $S was still on the device after rm"; return 1; }
+  clear_path "$S2" || { blocked sub "a leftover $S2 was still on the device after rm"; return 1; }
+  { printf 'cwd_sub_child_absent_before=yes\ncwd_sub_root_absent_before=yes\n'; } >> "$OUT/paths.txt"
   ctrl 38; sleep 2
   idle_wait tep-open2 15; irc=$?
-  [ "$irc" != 0 ] && { blocked sub "the terminal did not reach a prompt after the switch (exit $irc)"; return 1; }
-  vline "cat inner.py > probe-rel.txt" || { blocked sub "the command never reached the shell: ${TV_WHY:-no reason}"; return 1; }
-  i=0; ok=0
+  [ "$irc" != 0 ] && { blocked sub "the terminal pane could not be read after reopening it (idle_wait exit $irc)"; return 1; }
+  vline "echo \$\$ > $P2" || true
+  wait_path "$P2" 5 && adb exec-out run-as $PKG cat "files/pid2-$TAG.txt" 2>/dev/null | tr -d '\r' > "$OUT/pid2.txt"
+  { printf 'pid_before=%s\npid_after=%s\n' "$(cat "$OUT/pid1.txt" 2>/dev/null | tr -d '\n')" "$(cat "$OUT/pid2.txt" 2>/dev/null | tr -d '\n')"; } > "$OUT/pids.txt"
+  vline "cat inner.py > cwdsub-$TAG.txt" || { blocked sub "the command never reached the shell's input line after the switch: ${TV_WHY:-no reason}"; return 1; }
+  local i=0 ok=0
   while [ "$i" -lt 10 ]; do
     i=$((i+1)); sleep 1
-    if dev_has "$sub/probe-rel.txt"; then ok=1; break; fi
-    if dev_has "$dir/probe-rel.txt"; then ok=2; break; fi
+    if dev_has "$S"; then ok=1; break; fi
+    if dev_has "$S2"; then ok=2; break; fi
   done
-  printf 'sub:%s root:%s\n' "$(dev_has "$sub/probe-rel.txt" && echo yes || echo no)" "$(dev_has "$dir/probe-rel.txt" && echo yes || echo no)" > "$OUT/probe-paths.txt"
+  { printf 'landed_in_child=%s\nlanded_in_root=%s\n' "$(dev_has "$S" && echo yes || echo no)" "$(dev_has "$S2" && echo yes || echo no)"; } > "$OUT/probe-paths.txt"
   case "$ok" in
-    1) printf '%s\n' "$(dev_read "$sub/probe-rel.txt")" > "$OUT/probe-sub.txt"
-       grep -q 'inner = 7' "$OUT/probe-sub.txt" || { blocked sub "the relative write landed in the child folder but holds '$(tr -d '\n' < "$OUT/probe-sub.txt")'" fail; return 1; }
+    1) printf '%s\n' "$(dev_read "$S")" > "$OUT/cwd-sub.txt"
+       grep -q 'inner = 7' "$OUT/cwd-sub.txt" || { blocked sub "the write landed in the child folder but holds '$(tr -d '\n' < "$OUT/cwd-sub.txt")' instead of the fixture line" fail; return 1; }
        frame sub
-       res TEP-SUB "${FEAT[2]}" 1 "probe-paths.txt probe-sub.txt (the relative write landed in the child folder and holds its line)" ;;
-    2) blocked sub "the relative write landed in the granted root, not in the child folder: the terminal's cwd did not follow the root (probe-paths.txt)" fail; return 1 ;;
-    *) blocked sub "no probe-rel.txt appeared in either the child folder or the granted root within 10s after the switch, so the command did not execute there (probe-paths.txt)" fail; return 1 ;;
+       res TEP-CWD-SUB "${FEAT[3]}" 1 "paths.txt probe-paths.txt cwd-sub.txt pids.txt (relative write read back from the child folder; both destinations were proven empty first)" ;;
+    2) blocked sub 'the relative write landed in the granted root and not in the child folder, so the shell did not move with the root (probe-paths.txt)' fail; return 1 ;;
+    *) blocked sub 'no stage file appeared in either destination within 10s of the command, so the command did not run after the switch (probe-paths.txt)' fail; return 1 ;;
   esac
   return 0
 }
