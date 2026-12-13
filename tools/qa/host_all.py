@@ -89,6 +89,10 @@ CHECKS = [
     ('doc and row check', [PY, 'tools/qa/doc_rows_check.py', '--doc', 'tools/qa/QA_MATRIX.md',
                            '--scripts', 'tools/qa', '--direction', 'both'], {}),
     ('matrix counts', [PY, 'tools/qa/matrix_counts.py', '--check'], {}),
+    # THE BAR'S READER IS CHECKED HERE BECAUSE NOTHING ELSE RUNS IT: progress.py computes the number the user reads, and
+    # its self-test is the only thing that proves it can refuse a clause, a control, an unmeasured row and a weightless
+    # step rather than printing a total that looks right.
+    ('progress self-test', [PY, 'tools/progress.py', '--self-test'], {}),
     ('focus bound', bash('python3 tools/qa/focus_bound_check.py --self-test && python3 tools/qa/focus_bound_check.py'), {}),
     ('doc citations', bash('python3 tools/qa/doc_citations.py --self-test && python3 tools/qa/doc_citations.py'), {}),
     ('control leg subjects', bash('python3 tools/qa/control_legs_check.py --self-test && python3 tools/qa/control_legs_check.py'), {}),

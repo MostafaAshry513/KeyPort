@@ -304,8 +304,9 @@ Not covered:
 
 Scope, and the sentence this entry exists for: **R18 is Verified by this run.** R18's acceptance criteria are the nine
 step-1 rows; all nine have a passing asserting row in this one ledger, on one build, with step 2's rows in the same
-ledger and no FAIL row anywhere in it. R18 therefore earns its 1.0 point and the bar reads 1.0 of 100 - one step of 41,
-on a build that exists. The exact share is 0.9992 over the 288.24 denominator (eff 2.88 x 100 / 288.24, printed 1.0);
+ledger and no FAIL row anywhere in it. R18 therefore earns its 1.0 point and the bar reads 1.0 of 100 - one step of 42,
+on a build that exists. The 42 is the table's own population after R18 and R19 entered it at `7c8b341c`; the 41 was
+written when the table held 40 steps plus R18 and R19 outside it. The exact share is 0.9992 over the 288.24 denominator (eff 2.88 x 100 / 288.24, printed 1.0);
 entry 5 carries that arithmetic in full. Step 1: the granted folder is opened with taps on the app's own first-authorization flow
 (SUB-OPEN); the project root moves to a child folder by keyboard alone (SUB-SWITCH); from a subfolder the granted root is
 a keyboard destination in the picker and choosing it moves the project back with no new grant and no system picker

@@ -69,6 +69,11 @@ def criterion_pairs(checks):
     step each one answers, and that is reported as a cell with no criterion-level declaration rather than read as one
     criterion holding every id.
 
+    TWO REPORTS, TWO BRANCHES, and they are not interchangeable: "did not parse" fires when no bracket in the cell parses
+    at all (an id in a bracket that never closed), while "a clause names no id" fires per clause once the cell is a
+    declaration. A cell that holds one valid claim and one unclosed bracket reds as the latter; both reds are correct and
+    only the wording differs, so a reader must not read them as the same branch.
+
     THE PROBLEMS ARE THE TOTALLITY CHECKS, and they are what makes a declared step as trustworthy as it looks: a clause with
     no id, an id in two clauses of the same row, and a bracketed group that holds no row id at all. Without them a
     declaration is exactly as free as a guess.
