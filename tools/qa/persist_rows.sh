@@ -73,6 +73,8 @@ caption_audit() {
   return 0
 }
 caption_selftest
+# THE FILES THIS SCRIPT WRITES - see row_evidence_missing: only these are checked, so a cell may name the device file it reports on.
+ROW_OUTPUTS="results.md paths.txt stop.txt events.txt restore-event.txt restore-event-unsaved.txt opened.xml restored.xml typed.xml afterkill.xml"
 STAGE=0
 # A ROW ID IS WRITTEN ONCE. KILL-KIND is emitted before the restart it is read with, so STAGE goes 2 and then back to 0, and
 # blocked()'s not-run loop re-emitted indices 1 and 2 - run 49101011184's ledger carried PERSIST-KILL-KIND twice, once as the FAIL

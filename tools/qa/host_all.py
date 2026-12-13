@@ -37,6 +37,10 @@ CHECKS = [
     # a check added here is in the pre-push pass for free; its self-test proves the derivation cannot skip one.
     ('pre-push derives its subjects from this registry', [PY, 'tools/qa/prepush.py', '--self-test'], {}),
     ('wf_lint', [PY, 'tools/qa/wf_lint.py'], {}),
+    # THE SCREEN READERS ARE PINNED TO REAL DUMPS. Every BIG and ENC row's verdict comes from a reader that parses what the app
+    # rendered, so a wording change anywhere reds this check here instead of a device run - the shape the empty status line taught.
+    ('reader lint', [PY, 'tools/qa/reader_lint.py'], {}),
+    ('reader lint self-test', [PY, 'tools/qa/reader_lint.py', '--self-test'], {}),
     ('fixture lint self-test', [PY, 'tools/qa/fixture_lint.py', '--self-test'], {}),
     ('fixture lint', [PY, 'tools/qa/fixture_lint.py', '--check'], {}),
     ('wf_lint self-test', [PY, 'tools/qa/wf_lint.py', '--self-test'], {}),
