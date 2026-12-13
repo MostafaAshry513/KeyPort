@@ -170,6 +170,12 @@ run_flow() {
   # NINETY SECONDS, NOT FORTY: about 15-25 s pass from this line to the post-switch check and the poll adds up to 12 s more,
   # so a 40 s command can finish before the switch does and the row would red as a kill it never measured.
   vline "sleep 90" || { blocked run "the long command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
+  # ENTER HAS TO BE WITNESSED, NOT ASSUMED. vline proves the text was on the input line before the key was pressed, and a
+  # dropped Enter leaves exactly that text sitting there. An empty input line is what the shell draws once it has taken the
+  # line, so that - not the process list - is the witness that a command was submitted at all.
+  idle_wait run-submitted 5; local SIRC=$?
+  { printf 'input_line_empty_after_enter=%s\n' "$SIRC"; } >> "$OUT/paths.txt"
+  [ "$SIRC" = 0 ] || { blocked run "the typed command is still on the shell's input line (idle_wait exit $SIRC), so Enter was not accepted and no command was running to preserve (run-submitted.xml)"; return 1; }
   sleep 1
   local SB
   SB=$(adb shell "ps -A -o PID,ARGS" 2>/dev/null | tr -d '\r' | grep -c 'sleep 90')
@@ -197,9 +203,14 @@ run_flow() {
   # THE APP'S OWN EVENT IS THE WITNESS. say() writes a status line that the dump does not always carry - the same rendering
   # that made RD-DIRTY read FAIL in run 49084525563 - so the row reads the event the app logs with its id, and the screen
   # text is only a second guard that is reported when it is there.
-  local CWD_EV SCREEN_TXT
+  local LSP_N CWD_EV SCREEN_TXT
+  # AN EMPTY CAPTURE IS NOT AN APP THAT SAID NOTHING. If logcat holds no KeyPortLsp line at all, the channel was not captured
+  # and the row has no witness either way; that is NO-SIGNAL, and it is checked before the absence of the one line is read.
+  LSP_N=$(grep -c 'KeyPortLsp' "$OUT/logcat-full.txt" 2>/dev/null)
+  { printf 'keyportlsp_lines=%s\n' "${LSP_N:-0}"; } > "$OUT/events.txt"
+  [ "${LSP_N:-0}" -ge 1 ] || { blocked explicit "the logcat capture holds no KeyPortLsp line at all, so the app's own status channel was not captured and this run cannot read the notice either way (events.txt)"; return 1; }
   CWD_EV=$(grep -c 'id=term.cwd' "$OUT/logcat-full.txt" 2>/dev/null)
-  { printf 'term_cwd_events=%s\n' "${CWD_EV:-0}"; } > "$OUT/events.txt"
+  { printf 'term_cwd_events=%s\n' "${CWD_EV:-0}"; } >> "$OUT/events.txt"
   grep -m1 'id=term.cwd' "$OUT/logcat-full.txt" 2>/dev/null > "$OUT/term-cwd-event.txt"
   xml_has switched 'Terminals keep the folder they started in' && SCREEN_TXT=yes || SCREEN_TXT=no
   { printf 'screen_text=%s\n' "$SCREEN_TXT"; } >> "$OUT/events.txt"
