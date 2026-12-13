@@ -148,6 +148,27 @@ dismiss_ime() { # [dump name] : 0 when the app is still on screen afterwards, 1 
   printf 'ime_after_dump=%s\nime_after_package=unreadable\nime_after_tabs=unknown\nime_after_editor=unknown\n' "$name" >> "$OUT/paths.txt"
   return 0
 }
+# THE ATTRIBUTION HALF THAT ALWAYS READ NONE. restore_branch() greps the APP's own "restore branch=" lines, and the label
+# beside it claimed "config-change and restore branches" - but this app declares configChanges for orientation and screenSize
+# in its manifest, so a rotation never recreates the activity and no restore branch is ever logged. The half that would say
+# WHY was missing the witness the SYSTEM writes: ActivityTaskManager logs "Config changes=" with the new orientation on the
+# very same window. Both are printed now, each under its own name, because one says what the app did and the other says what
+# the system did to it.
+config_changes() { # $1 = first logcat line : the system's own config changes in this row's window
+  local n last
+  n=$(tail -n +"$(($1+1))" "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'Config changes=')
+  last=$(tail -n +"$(($1+1))" "$OUT/logcat-full.txt" 2>/dev/null | grep -o 'Config changes=[0-9]* {[^}]*}' | tail -1 | grep -oE ' (port|land) ' | tr -d ' ')
+  printf '%s%s' "${n:-0}" "${last:+ (last $last)}"
+}
+# HOW MANY CARE T READINGS THE RESUMED DUMP OFFERS. A dump holding two "Ln n, Col n" strings can be read as the wrong one,
+# and a lost caret and a mis-read screen are the two things this row exists to tell apart (run 48851744194 could not).
+status_candidates() { # dump name : how many "Ln n, Col n" strings the dump holds
+  python3 - "$OUT/$1.xml" <<'PYC'
+import re, sys
+x = open(sys.argv[1], errors='ignore').read()
+print(len(re.findall(r'Ln \d+, Col \d+', x)))
+PYC
+}
 # THE FOUR PROOFS, one definition each, so both rows and the control read the caret the same way.
 # 1. THE ROTATION HAPPENED. The dump carries rotation="N" on its root and a bounds rectangle; a row that never rotated, or
 # rotated and rotated back before the dump, would otherwise compare two portrait screens and call the caret kept.
@@ -264,18 +285,21 @@ if [ "${FRESH_RC:-0}" != 0 ]; then
   # A COLD START THAT NEVER ARRIVED IS NOT A VERDICT ABOUT THE PRODUCT. The library's fresh() returns 1 with the wait in
   # FRESH_SECONDS and the dump count in FRESH_ITERATIONS; a row that reads the screen after that is reading a screen that
   # was never ready, so it refuses and names the wait instead of printing whatever was there as a PASS or a FAIL.
-  row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the app never reached the editor in ${FRESH_SECONDS:-?}s over ${FRESH_ITERATIONS:-?} dump(s) (the cold-start wait is the library's ${FRESH_TIMEOUT:-90}s deadline), so this row has no reading of the resume"
+  row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/caret with the activity not recreated" "the app never reached the editor in ${FRESH_SECONDS:-?}s over ${FRESH_ITERATIONS:-?} dump(s) (the cold-start wait is the library's ${FRESH_TIMEOUT:-90}s deadline), so this row has no reading of the resume"
 elif [ "${KP:-0}" -eq 0 ]; then
-  row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the editor was not reached before the rotation (s15pre): $KPW; so the resume had nothing to keep; status after resume $S; untitled tab nodes on screen then: ${T15:-?}; the app's restore branches in this window: $(restore_branch "$F20MARK")"
+  row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/caret with the activity not recreated" "the editor was not reached before the rotation (s15pre): $KPW; so the resume had nothing to keep; status after resume $S; untitled tab nodes on screen then: ${T15:-?}; the app's restore branches in this window: $(restore_branch "$F20MARK")"
 elif [ "$ROT_OK" != yes ]; then
-  row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the screen never turned, so this row has no rotate to read: $ROT_WHY (s15land paths.txt)"
+  row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/caret with the activity not recreated" "the screen never turned, so this row has no rotate to read: $ROT_WHY (s15land paths.txt)"
 elif [ -n "${IME_BACK_WHY:-}" ]; then
-  row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "$IME_BACK_WHY (paths.txt)"
+  row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/caret with the activity not recreated" "$IME_BACK_WHY (paths.txt)"
 elif [ "$SETTLED" = no ]; then
-  row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the caret could not be read from a settled screen: $SETTLE_WHY; before the rotate the welcome overlay was up: $WELCOME_UP and the editor's status line was drawn: $EDITOR_DRAWN (paths.txt)"
+  row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/caret with the activity not recreated" "the caret could not be read from a settled screen: $SETTLE_WHY; the resumed dump s16 itself reads '$(rot_state s16)' and holds $(status_candidates s16) 'Ln n, Col n' candidate(s), so a screen with no candidate is a reading that was never there and one with several is one this row may have read wrongly; before the rotate the welcome overlay was up: $WELCOME_UP and the editor's status line was drawn: $EDITOR_DRAWN (paths.txt)"
 else
   ok=$(rotate_ok "$S" "$PRE_COL")
-  res F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" $ok "the caret was '$PRE_CARET' before the rotate (${PRE_LINE_COUNT:-?} lines drawn) and '$S' after the resume, compared column to column against the measured $PRE_COL; $ROT_WHY; the caret was read from a settled dump ($SETTLE_WHY); untitled tab nodes on screen then: ${T15:-?}; the app's config-change and restore branches in this window: $(restore_branch "$F20MARK"))"
+  # WHAT THIS ROW MEASURES, in its own words: the caret on the SAME activity across a config change the system applied in
+  # place. It is not a measurement of a recreated activity's restore path - this app declares orientation and screenSize in
+  # configChanges, so no restore branch runs - and the sentence says which of the two it read instead of implying both.
+  res F20-ROTATE-RESUME "rotate + background + resume keeps text/caret with the activity not recreated" $ok "the caret was '$PRE_CARET' before the rotate (${PRE_LINE_COUNT:-?} lines drawn) and '$S' after the resume, compared column to column against the measured $PRE_COL; the resumed dump s16 reads '$(rot_state s16)' and holds $(status_candidates s16) 'Ln n, Col n' candidate(s); $ROT_WHY; the caret was read from a settled dump ($SETTLE_WHY); untitled tab nodes on screen then: ${T15:-?}; the system's config changes in this window: $(config_changes "$F20MARK") and the app's own restore branches: $(restore_branch "$F20MARK") - no restore branch is expected here, because the activity is not recreated and this row therefore measures the in-place path rather than a restore"
 fi
 
 
