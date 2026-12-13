@@ -39,7 +39,11 @@ STARTS_APP = re.compile(r"am\s+start[^\n]*MainActivity|am\s+instrument\b")
 # that write `. "$HERE/lib/anr.inc.sh"` - every one of them defining HERE from the same dirname two lines above -
 # were reported as never sourcing the lib while doing exactly that, and a reader following the message would have
 # added a second include to please a regex. A check that cannot see a correct script reports a red nobody can fix.
-SOURCES = re.compile(r"^\s*\.\s+\"?(?:\$\(dirname \"\$0\"\)|\$HERE|\$\{HERE\})/lib/anr\.inc\.sh", re.M)
+# THE SOURCE LINE IS NOT THIS FILE'S BUSINESS ANY MORE. One resolver, lib_src_lines.py, knows the dot form and the
+# `source` keyword and the four prefixes the tree writes; a private regex here is how this check reported eleven
+# correct scripts as never sourcing the library they source.
+import lib_src_lines
+HELPER_REL = "lib/anr.inc.sh"
 CALLS = re.compile(r"^\s*anr_suppress\b", re.M)
 SETS_SETTING = re.compile(r"settings\s+put\s+global\s+hide_error_dialogs")
 
@@ -71,7 +75,7 @@ def check(scripts_dir=HERE, out=sys.stdout):
         if not STARTS_APP.search(text):
             continue
         starters += 1
-        if not SOURCES.search(text):
+        if not lib_src_lines.sources(text, HELPER_REL):
             problems.append("%s starts the app and does not source %s: a launcher ANR dialog can sit on top of every "
                             "row it judges" % (name, HELPER))
         elif not CALLS.search(text):

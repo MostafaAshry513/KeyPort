@@ -97,6 +97,9 @@ TARGETS = {
     # where the case reads it even though self_test never calls it in-process. The declared name is the function every
     # case goes through: lint() for the reader pinner (three cases, each a whole corpus read) and validate() for the
     # fixture linter (every rule in SELFTEST_TREE is a red it has to produce).
+    # The shared source-line resolver: every case asks it whether a line is a source line, so the helper under test is the
+    # one that answers.
+    'lib_src_lines.py':             ('resolves_to', 10),
     'reader_lint.py':               ('lint', 3),
     'fixture_lint.py':              ('validate', 0),
 }
