@@ -5,6 +5,11 @@ WHY IT IS A FILE AND NOT A HEREDOC. The reader was inline in term_newroot_explic
 with an empty dump was to run a device. It has four verdicts plus one it was missing - a dump that parsed but held no node
 at all printed sentence-missing, a PRODUCT red on a dump that measured nothing (QA, review of run 49135269894's row).
 
+IT NEVER PARSES THE XML. It regexes `<node [^>]*>` out of the text, so a dump with a malformed prologue, a stray
+attribute or a truncated tail still yields whatever nodes are there, and a parse error cannot be mistaken for a verdict.
+That is safe for this row in both directions: it cannot fail to read a dump that holds the notice, and a dump it cannot read
+at all falls to no-nodes and NO-SIGNAL rather than to a red.
+
 VERDICTS
   no-nodes          the dump holds no <node> element. NO-SIGNAL, never a red: nothing was read.
   sentence-missing  nodes were read and none carries the sentence this feature is about.
