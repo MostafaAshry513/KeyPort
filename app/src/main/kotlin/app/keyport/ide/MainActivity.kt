@@ -2735,8 +2735,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (docId == ws.rootDocId) { say("folder.same", "Already the project folder"); goFocus(Focus.TREE); return }
         val dirty = dirtyNames()
         if (dirty.isNotEmpty()) {
-            // A ROOT SWITCH DOES NOT TOUCH OPEN TABS, but their save targets and the terminal's cwd do move under them.
-            // Refusing while anything is unsaved keeps every byte where the user put it.
+            // A ROOT SWITCH DOES NOT TOUCH OPEN TABS, but their save targets move under them: an unsaved edit made in the
+            // old folder would be written into the new one. Refusing while anything is unsaved keeps every byte where the
+            // user put it. The terminal is not part of this reason - a running shell keeps its own directory, see below.
             say("folder.dirty", "Save or close unsaved files first: " + dirty.joinToString(", ")); goFocus(Focus.EDITOR); return
         }
         if (linkHostLazy.isInitialized() && linkHost.running) {
@@ -2751,6 +2752,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         prefs.edit().putString("tree_root", docId).apply()
         goFocus(Focus.TREE)
         toast("Project folder: /" + (if (path.isEmpty()) next.name else path))
+        // A RUNNING SHELL KEEPS ITS OWN DIRECTORY, and it is not moved here: moving it would mean typing a cd into whatever
+        // the user has half-written, and killing the session to restart it would throw their work away. It is not labelled
+        // with a path either - the shell may have changed directory itself and the app can only see where it STARTED, so
+        // naming a path would be a claim it cannot check. What the switch can say is true and useful: the folder the
+        // project moved to, and the chord that starts a shell there.
+        if (terms.any { it.linkCwd().isNotEmpty() }) {
+            say("term.cwd", "Terminals keep the folder they started in; Ctrl+Shift+` opens a new one in /" + (if (path.isEmpty()) next.name else path))
+        }
     }
 
     private fun openFolder(uri: Uri, remember: Boolean) {
