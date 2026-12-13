@@ -14,12 +14,22 @@ head=$(git rev-parse HEAD)
 git cat-file -e "$sha^{commit}" || { echo "push_sha: REFUSED - $sha is not a commit here" >&2; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "push_sha: REFUSED - working tree is dirty; commit or stash first" >&2; exit 1; }
 echo "push_sha: pushing $sha -> refs/heads/$branch (HEAD is $head)"
-# HTTP/1.1, AND THE ERROR THAT MADE IT NECESSARY IS NOT ABOUT AUTHORITY. On 2026-12-14 four pushes in a row through this
-# script failed with "remote: Repository not found." while the same push with -c http.version=HTTP/1.1 succeeded on its
-# first attempt, and nothing about the token or the repository had changed between them: the API answered 200 for the repo
-# with permissions admin/push/pull and x-oauth-scopes "repo", curl to the receive-pack endpoint with basic auth answered
-# 200, and an anonymous request answered 401 "No anonymous write access." - so the repository was there and this account
-# could write to it. Git over HTTP/2 reuses one multiplexed connection; forcing HTTP/1.1 makes each request its own
-# connection, and that is what cleared it. Keep this flag, and keep the sentence: a push that reports "not found" here is
-# not evidence of a permission problem.
-git -c http.version=HTTP/1.1 push "$url" "$sha:refs/heads/$branch" || { echo "push_sha: push failed" >&2; exit 1; }
+# A PUSH THAT REPORTS "remote: Repository not found." HERE IS NOT EVIDENCE ABOUT AUTHORITY, AND IT IS NOT FIXED BY THE
+# HTTP VERSION. On 2026-12-14 this host failed eight pushes across twenty minutes with that message, and while it was
+# happening the API answered 200 for the repository with permissions admin/push/pull and x-oauth-scopes "repo", curl to
+# the receive-pack endpoint with basic auth answered 200, and an anonymous request answered 401 "No anonymous write
+# access." - so the repository existed and this account could write to it. The same push then succeeded on the default
+# path, failed again on -c http.version=HTTP/1.1, and succeeded again on it: the fault comes and goes in bursts and the
+# HTTP version is not the variable. What the evidence does not support is reading that message as a permission problem,
+# which is why it is written down here rather than only in a report.
+#
+# SO THE PUSH IS RETRIED, AND THE RETRY IS SAFE: the sha guard above has already run, and pushing the same commit to the
+# same ref twice is idempotent - the second attempt either lands it or the same refusal comes back and this exits 1.
+attempt=1
+while :; do
+  git push "$url" "$sha:refs/heads/$branch" && break
+  if [ "$attempt" -ge 6 ]; then echo "push_sha: push failed on all $attempt attempt(s)" >&2; exit 1; fi
+  attempt=$((attempt+1))
+  echo "push_sha: attempt $attempt, after a failed one - the message above is this host's network and not the guard" >&2
+  sleep 4
+done
