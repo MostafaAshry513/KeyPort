@@ -28,7 +28,7 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 . "$HERE/lib/type_verified.inc.sh"  # tv_type: the typed line is read back before Enter
 . "$HERE/lib/term_verified.inc.sh"  # vline/pane_state: the terminal's own input line and pane
 
-CTRL=113; SHIFT=59; TAB=61; ENTER=66; DOWN=20; DEL=67; MOVE_END=123
+CTRL=113; SHIFT=59; TAB=61; ENTER=66; DOWN=20; RIGHT=22; BACK=4; DEL=67; MOVE_END=123
 key() { adb shell input keyevent "$1"; }
 ctrl() { adb shell input keycombination $CTRL "$1"; }
 cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
@@ -84,6 +84,27 @@ for n in root.iter('node'):
     out.append('%s | %s' % (n.get('class'), ' / '.join(lbl)[:160]))
 open(sys.argv[2], 'w').write('\n'.join(out) + ('\n' if out else 'no node reports focused=true\n'))
 PY
+}
+targets_nodes() { # every node that carries a label, with the flags that decide whether a key can reach it
+  python3 - "$OUT/$1.xml" "$OUT/$1.targets.txt" <<'PYT'
+import sys, re
+try:
+    x = open(sys.argv[1], errors='ignore').read()
+except OSError:
+    open(sys.argv[2], 'w').write('the dump was never written\n'); raise SystemExit(0)
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+out = []
+for i, m in enumerate(re.finditer(NODE, x)):
+    n = m.group(0)
+    g = lambda a: (re.search(' ' + a + '="([^"]*)"', n) or [None, ''])[1]
+    label = g('text') or g('content-desc')
+    if not label:
+        continue
+    out.append('%3d %-22s focusable=%-5s clickable=%-5s focused=%-5s selected=%-5s %s | %s'
+               % (i, g('class').split('.')[-1], g('focusable'), g('clickable'), g('focused'), g('selected'),
+                  g('bounds'), label[:70]))
+open(sys.argv[2], 'w').write('\n'.join(out) + ('\n' if out else 'no labelled nodes\n'))
+PYT
 }
 xml() { # dump, query, optional exact argument
   python3 - "$OUT/$1.xml" "$2" "${3:-}" <<'PY'
@@ -147,25 +168,51 @@ probe_dump() { # $1 = dump name : 0 with a certified dump, 1 with PROBE_WHY sayi
   printf 'attempts 1..%d failed: %s\n' "$PROBE_ATTEMPTS" "$PROBE_WHY" > "$OUT/$name.attempts.txt"
   return 1
 }
-probe() { probe_dump "$1" || return 2; focus_nodes "$1"; }
+probe() { probe_dump "$1" || return 2; focus_nodes "$1"; targets_nodes "$1"; }
+shot_hash() { adb exec-out screencap -p 2>/dev/null | md5sum | cut -c1-12; }
+
+# ONE PASS IS ONE KIND OF KEY, FROM ONE STARTING STATE. Run 49062567949 pressed TAB twenty-four times and focus never left
+# the picker's CREATE NEW FOLDER button; the pass after it then pressed DPAD_DOWN twenty-four times FROM THAT SAME BUTTON,
+# so the second pass never tested what a person's first key would do on a picker nobody had touched. Each pass here starts
+# from a freshly opened picker, and every move records whether the SCREEN changed as well as what the tree says has focus -
+# a highlight that moves without the tree reporting it is a different finding from a key that does nothing.
+try_pass() { # $1 = key code, $2 = move name, $3 = label, $4 = stage : 0 found (Enter sent), 1 not found, 2 could not read
+  local k=$1 move=$2 label=$3 stage=$4 i h0 h1 mv
+  for i in $(seq 1 24); do
+    if ! probe "$stage-$i"; then
+      CHOOSE_WHY="the screen could not be read after $i move(s) of the $move pass (the reader's own words are in $stage-$i.attempts.txt): ${PROBE_WHY:-no reason recorded}"
+      return 2
+    fi
+    if xml "$stage-$i" focus "$label"; then key $ENTER; sleep 1; return 0; fi
+    h0=$(shot_hash); key "$k"; sleep 0.4; h1=$(shot_hash)
+    if [ "$h0" = "$h1" ]; then mv=no; else mv=yes; fi
+    printf 'before=%s after=%s moved=%s\n' "$h0" "$h1" "$mv" > "$OUT/$stage-$i.pix.txt"
+  done
+  CHOOSE_WHY="no node carrying '$label' reported focus or selection in 24 $move moves, and every dump in the pass was certified"
+  return 1
+}
+reopen_picker() { # BACK out, then Ctrl+Shift+O again: the next pass starts from the same state as the first
+  key $BACK; sleep 1.5
+  probe reopen-back >/dev/null 2>&1
+  if xml reopen-back present 'USE THIS FOLDER'; then return 0; fi
+  cshift 43; sleep 3
+  probe reopen || return 2
+  xml reopen present 'USE THIS FOLDER' || return 1
+}
 CHOOSE_WHY=""
-choose() { # $1 = stage, $2 = label, $3.. = move keys to try (tab / down) : Enter on the node that reports focus
-  local stage=$1 label=$2 move i
+choose() { # $1 = stage, $2 = label, $3.. = passes in order (down tab right) : Enter on the node that carries the label
+  local stage=$1 label=$2 pass first=1 k rc
   CHOOSE_WHY=""
   shift 2
-  for move in "$@"; do
-    for i in $(seq 1 24); do
-      if ! probe "$stage-$move-$i"; then
-        CHOOSE_WHY="the screen could not be read after $i move(s) of the $move pass (the reader's own words are in $stage-$move-$i.attempts.txt): ${PROBE_WHY:-no reason recorded}"
-        return 2
-      fi
-      if xml "$stage-$move-$i" focus "$label"; then
-        key $ENTER; sleep 1; return 0
-      fi
-      key "$([ "$move" = down ] && echo $DOWN || echo $TAB)"; sleep 0.3
-    done
+  for pass in "$@"; do
+    if [ "$first" = 1 ]; then first=0; else
+      reopen_picker || { CHOOSE_WHY="the picker could not be reopened for the $pass pass, so that pass was never run"; return 2; }
+    fi
+    case "$pass" in down) k=$DOWN ;; right) k=$RIGHT ;; *) k=$TAB ;; esac
+    try_pass "$k" "$pass" "$label" "$stage-$pass"; rc=$?
+    [ "$rc" = 0 ] && return 0
+    [ "$rc" = 2 ] && return 2
   done
-  CHOOSE_WHY="no node carrying '$label' reported focus or selection in 24 moves of each pass ($*), and every dump in the passes was certified"
   return 1
 }
 enter_default() { # a dialog with a default button: Enter, then say whether the dialog is gone
@@ -175,6 +222,30 @@ enter_default() { # a dialog with a default button: Enter, then say whether the 
   key $ENTER; sleep 2
   probe "$stage-post" || return 2
   xml "$stage-post" present "$label" && return 1 || return 0
+}
+control_tap() { # a CONTROL, not the workflow: tap the labelled node. Only the picker control uses this.
+  local name=$1 label=$2 xy
+  probe "$name" || return 2
+  xy=$(python3 - "$OUT/$name.xml" "$label" <<'PYC'
+import sys, re
+x = open(sys.argv[1], errors='ignore').read()
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    t = (re.search(' text="([^"]*)"', n) or [None, ''])[1]
+    d = (re.search('content-desc="([^"]*)"', n) or [None, ''])[1]
+    if sys.argv[2] not in (t, d):
+        continue
+    b = (re.search('bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n) or None)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    print('%d %d' % ((x1 + x2) // 2, (y1 + y2) // 2)); raise SystemExit(0)
+raise SystemExit(1)
+PYC
+)
+  [ -n "$xy" ] || return 1
+  adb shell input tap $xy; sleep 1.5; return 0
 }
 edit_digit() { # $1 = the digit that replaces the last character of the single-line document
   key $MOVE_END; sleep 0.4; key $DEL; sleep 0.4; key "$1"; sleep 0.4; ctrl 47; sleep 2
@@ -205,14 +276,38 @@ run_flow() {
   cshift 43; sleep 3                    # Ctrl+Shift+O -> File: Open Folder -> the system folder picker
   probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
   xml picker-open present 'USE THIS FOLDER' || { blocked picker 'Ctrl+Shift+O did not reach the folder picker (no USE THIS FOLDER node)'; return 1; }
-  if ! xml picker-open present "$project"; then
-    choose picker-documents Documents tab down || { blocked picker-documents "$CHOOSE_WHY (see picker-documents-*.focus.txt)"; return 1; }
+  # THE CONTROL IS ALWAYS IN THE LEDGER. When the keyboard passes reach the folder rows there is nothing to control, and the
+  # row says so as NO-SIGNAL rather than disappearing - a ledger that shrinks when a branch is not taken reads as "nothing
+  # to report". When the passes fail, one tap on the picker's own List view toggle plus the same tab pass separates "keys
+  # cannot reach the grid" from "keys cannot reach this picker at all". It is never part of the workflow.
+  local cwhy="" prc=0
+  if xml picker-open present "$project"; then
+    resn KFLOW-PICKER-CONTROL "control (one tap, not the workflow): does the picker reach its folder rows by keys once it is in list view" \
+      "not run: the picker already showed $project when it opened, so no folder move was needed"
+  else
+    choose picker-documents Documents down tab right; prc=$?
+    if [ "$prc" = 0 ]; then
+      resn KFLOW-PICKER-CONTROL "control (one tap, not the workflow): does the picker reach its folder rows by keys once it is in list view" \
+        "not run: the keyboard passes reached Documents on the untouched picker, so there was nothing for the control to separate"
+    else
+      cwhy="the keyboard passes did not reach Documents: $CHOOSE_WHY"
+      if control_tap picker-control-list 'List view' && try_pass $TAB tab Documents picker-control-tab; then
+        res KFLOW-PICKER-CONTROL "control (one tap, not the workflow): with the picker in list view the same tab pass reaches the folder rows" 1 \
+          "picker-control-list.xml picker-control-tab-*.xml picker-control-tab-*.focus.txt picker-control-tab-*.targets.txt (the tap is the control's setup, not the workflow's open)"
+      else
+        resn KFLOW-PICKER-CONTROL "control (one tap, not the workflow): does the picker reach its folder rows by keys once it is in list view" \
+          "the control ran and did not reach the folder rows either: ${CHOOSE_WHY:-no reason recorded} (picker-control-list.xml, picker-control-tab-*.xml)"
+        cwhy="$cwhy; with the picker switched to list view by one tap, the same tab pass did not reach the folder rows either: ${CHOOSE_WHY:-no reason recorded}"
+      fi
+      blocked picker-documents "$cwhy"
+      return 1
+    fi
   fi
-  choose picker-project "$project" tab down || { blocked picker-project "$CHOOSE_WHY (see picker-project-*.focus.txt)"; return 1; }
+  choose picker-project "$project" down tab || { blocked picker-project "$CHOOSE_WHY (see picker-project-*.focus.txt)"; return 1; }
   probe picker-inside || { blocked picker-inside "no readable hierarchy inside the project folder: $PROBE_WHY"; return 1; }
   xml picker-inside present "$file" || { blocked picker-inside "the fixture $file is not listed inside $project"; return 1; }
-  choose picker-use 'USE THIS FOLDER' tab down || { blocked picker-use "$CHOOSE_WHY (see picker-use-*.focus.txt)"; return 1; }
-  enter_default picker-confirm ALLOW || choose picker-confirm-tab ALLOW tab down || { blocked picker-confirm 'the system confirmation dialog was not dismissed by keys (see picker-confirm*.focus.txt)'; return 1; }
+  choose picker-use 'USE THIS FOLDER' down tab || { blocked picker-use "$CHOOSE_WHY (see picker-use-*.focus.txt)"; return 1; }
+  enter_default picker-confirm ALLOW || choose picker-confirm-tab ALLOW down tab || { blocked picker-confirm 'the system confirmation dialog was not dismissed by keys (see picker-confirm*.focus.txt)'; return 1; }
   sleep 2; probe project || { blocked project "no readable hierarchy after the folder was granted: $PROBE_WHY"; return 1; }
   xml project present "$file" || { blocked project "$file did not appear in the KeyPort tree after the folder was granted"; return 1; }
   cshift 33; sleep 2                    # Ctrl+Shift+E -> Explorer, focus in the tree
