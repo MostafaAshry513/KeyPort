@@ -1,0 +1,199 @@
+#!/usr/bin/env bash
+# Keyboard switching inside a folder the user already granted. The folder itself is opened with taps as SETUP (the system
+# picker cannot be entered by keys - measured, and it does not open at a named folder either), and every step after it is
+# keys: the command, the folder list, the switch, the terminal's cwd, the file operations, the restore across a restart,
+# and the refusal while a tab has unsaved edits.
+#
+# WHAT THIS DOES NOT CLAIM: first authorization. The grant still comes from the picker, by a finger, once.
+#
+# Usage: subfolder_switch.sh app-debug.apk outdir
+set -u
+APK=$1; OUT=${2:-subfolder-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; OUT=$(realpath "$OUT")
+HERE=$(cd "$(dirname "$0")" && pwd)
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
+. "$HERE/lib/anr.inc.sh"
+. "$HERE/lib/ready.inc.sh"
+. "$HERE/lib/row_cells.inc.sh"
+. "$HERE/lib/text_attrs.inc.sh"
+. "$HERE/lib/type_verified.inc.sh"
+. "$HERE/lib/term_verified.inc.sh"
+CTRL=113; SHIFT=59; TAB=61; ENTER=66; DOWN=20; BACK=4
+key() { adb shell input keyevent "$1"; }
+ctrl() { adb shell input keycombination $CTRL "$1"; }
+cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
+type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+dump() { _fresh_dump "$1"; }
+alive() { adb shell pidof "$PKG" >/dev/null; }
+storage_grant() { adb shell appops set "$PKG" MANAGE_EXTERNAL_STORAGE allow; }
+tapt() { return 1; }
+frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
+resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
+ROWS=(SUB-OPEN SUB-SWITCH SUB-CWD SUB-RESTART SUB-DIRTY)
+FEAT=(
+ 'setup: the granted folder was opened with taps (first authorization is not solved) and the tree shows it'
+ 'keys: File: Open Subfolder, Enter on the child folder, Enter on its Use this folder row - the project root moves'
+ 'keys: the terminal cwd is the new root, and a read-only command reads a file that only that folder holds'
+ 'the chosen root is restored with the folder after the app is killed and started again'
+ 'a switch is refused while a tab has unsaved edits, and the root does not move')
+STAGE=0
+blocked() { frame "stopped-${1}"
+  local why="$2" i
+  crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
+  printf 'Stopped at %s: %s\n' "$1" "$why" | tee "$OUT/stop.txt"
+  for i in $(seq "$STAGE" $((${#ROWS[@]} - 1))); do resn "${ROWS[$i]}" "${FEAT[$i]}" "the session stopped before this stage - stopped at $1: $why"; done
+  return 1; }
+probe() { _fresh_dump "$1" || { PROBE_WHY="${_FRESH_DUMP_WHY:-no reason}"; return 1; }; }
+xml_has() { grep -q -- "$2" "$OUT/$1.xml" 2>/dev/null; }
+control_tap() { # SETUP ONLY: locate the labelled node and tap its centre
+  local name=$1 label=$2 xy
+  probe "$name" || return 2
+  xy=$(python3 - "$OUT/$name.xml" "$label" <<'PYC'
+import sys, re
+x = open(sys.argv[1], errors='ignore').read()
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    t = (re.search(' text="([^"]*)"', n) or [None, ''])[1]
+    d = (re.search('content-desc="([^"]*)"', n) or [None, ''])[1]
+    if sys.argv[2] not in (t, d):
+        continue
+    b = (re.search('bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n) or None)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    print('%d %d' % ((x1 + x2) // 2, (y1 + y2) // 2)); raise SystemExit(0)
+raise SystemExit(1)
+PYC
+)
+  [ -n "$xy" ] || return 1
+  adb shell input tap $xy; sleep 1.5; return 0
+}
+palette_row() { # $1 = dump, $2 = exact row label : prints the row index among the palette's labelled nodes
+  python3 - "$OUT/$1.xml" "$2" <<'PYR'
+import sys, re
+x = open(sys.argv[1], errors='ignore').read()
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+want = sys.argv[2]
+for i, m in enumerate(re.finditer(NODE, x)):
+    n = m.group(0)
+    t = (re.search(' text="([^"]*)"', n) or [None, ''])[1]
+    if t == want:
+        print(i); raise SystemExit(0)
+raise SystemExit(1)
+PYR
+}
+run_flow() {
+  adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
+  adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
+  adb shell settings put global window_animation_scale 0
+  adb shell settings put global transition_animation_scale 0
+  adb shell settings put global animator_duration_scale 0
+  { adb shell wm size; adb shell wm density; } > "$OUT/geometry.txt" 2>&1
+  grep -q 'Override size: 2400x1080' "$OUT/geometry.txt" || { echo "geometry not applied" >&2; return 1; }
+  adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+  LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true' EXIT
+  anr_suppress "$OUT" setup || true
+  local dir=/sdcard/Documents/KpFlow sub=$dir/sub fspath=/storage/emulated/0/Documents/KpFlow/sub
+  adb shell mkdir -p "$sub" >/dev/null
+  printf 'outer = 1\n' > "$OUT/outer.txt"; printf 'inner = 7\n' > "$OUT/inner.txt"
+  adb push "$OUT/outer.txt" "$dir/flow.py" >/dev/null; adb push "$OUT/inner.txt" "$sub/inner.py" >/dev/null
+  printf 'inner = 8\n' > "$OUT/inner-expected.txt"
+  fresh clear || { blocked start "${FRESH_FAILED:-cold start did not report a reason}"; return 1; }
+
+  # ---- setup: the folder, by taps (first authorization is not solved) -------------------------------
+  STAGE=0
+  cshift 43; sleep 3
+  probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
+  xml_has picker-open 'USE THIS FOLDER' || { blocked picker 'Ctrl+Shift+O did not reach the folder picker'; return 1; }
+  if ! xml_has picker-open 'KpFlow'; then
+    control_tap picker-doc Documents || { blocked picker 'the tap on Documents did not land'; return 1; }; sleep 1
+  fi
+  control_tap picker-folder KpFlow || { blocked picker 'the tap on KpFlow did not land'; return 1; }; sleep 1
+  control_tap picker-use 'USE THIS FOLDER' || { blocked picker 'the tap on USE THIS FOLDER did not land'; return 1; }; sleep 2
+  probe picker-confirm || { blocked picker-confirm "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
+  if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
+  probe opened || { blocked project "no readable hierarchy after the grant: $PROBE_WHY"; return 1; }
+  xml_has opened 'flow.py' || { blocked project 'flow.py did not appear in the tree after the grant (see opened.xml)'; return 1; }
+  frame opened
+  res SUB-OPEN "${FEAT[0]}" 1 "geometry.txt opened.xml opened.png (taps: Ctrl+Shift+O, Documents, KpFlow, USE THIS FOLDER, ALLOW)"
+
+  # ---- the switch, by keys --------------------------------------------------------------------------
+  STAGE=1
+  cshift 44; sleep 2
+  probe list-command || { blocked switch "no readable hierarchy after Ctrl+Shift+P: $PROBE_WHY"; return 1; }
+  type_text 'File: Open Subfolder'; sleep 1
+  probe list-typed || { blocked switch "no readable hierarchy after typing the command: $PROBE_WHY"; return 1; }
+  xml_has list-typed 'File: Open Subfolder' || { blocked switch 'the command "File: Open Subfolder" is not in the palette (this build does not carry it)'; return 1; }
+  key $ENTER; sleep 2
+  probe list-root || { blocked switch "no readable hierarchy after Enter on the command: $PROBE_WHY"; return 1; }
+  xml_has list-root 'sub/' || { blocked switch 'the folder list does not show the child folder "sub/" (see list-root.xml)'; return 1; }
+  key $DOWN; sleep 0.5                      # from "Use this folder: /KpFlow" to the first child row
+  probe list-child || { blocked switch "no readable hierarchy after moving to the child row: $PROBE_WHY"; return 1; }
+  key $ENTER; sleep 1.5                     # stay=true: descend into sub
+  probe list-in || { blocked switch "no readable hierarchy inside the child: $PROBE_WHY"; return 1; }
+  xml_has list-in 'Use this folder: /sub' || { blocked switch 'the list did not descend into "sub" (no "Use this folder: /sub" row; see list-in.xml)'; return 1; }
+  key $ENTER; sleep 2                       # the first row makes it the project root
+  probe switched || { blocked switch "no readable hierarchy after the switch: $PROBE_WHY"; return 1; }
+  xml_has switched 'inner.py' || { blocked switch 'the tree does not show inner.py after the switch (see switched.xml)'; return 1; }
+  if xml_has switched 'flow.py'; then blocked switch 'the tree still shows the parent folder file flow.py, so the project root did not move'; return 1; fi
+  frame switched
+  res SUB-SWITCH "${FEAT[1]}" 1 "list-root.xml list-child.xml list-in.xml switched.xml switched.png (keys: Ctrl+Shift+P, the command, Down, Enter, Enter)"
+
+  # ---- the terminal cwd follows the root ------------------------------------------------------------
+  STAGE=2
+  ctrl 38; sleep 2
+  idle_wait sub-term 15; local irc=$?
+  [ "$irc" != 0 ] && { blocked cwd "the terminal did not reach a prompt (exit $irc; see sub-term.xml)"; return 1; }
+  vline "pwd" || { blocked cwd "the command never reached the shell: ${TV_WHY:-no reason}"; return 1; }
+  idle_wait sub-pwd 15; irc=$?
+  [ "$irc" != 0 ] && { blocked cwd "the shell did not return to a prompt after pwd (exit $irc)"; return 1; }
+  pane_state sub-pwd; printf '%s\n' "$PANE_TEXT" > "$OUT/pwd.txt"
+  grep -Fxq "$fspath" "$OUT/pwd.txt" || { blocked cwd "pwd printed no line reading exactly $fspath (pane attribute ${PANE_CLASS:-none}; pwd.txt)"; return 1; }
+  vline "cat inner.py" || { blocked cwd "the cat command never reached the shell: ${TV_WHY:-no reason}"; return 1; }
+  idle_wait sub-cat 15; irc=$?
+  [ "$irc" != 0 ] && { blocked cwd "the shell did not return to a prompt after cat (exit $irc)"; return 1; }
+  pane_state sub-cat; printf '%s\n' "$PANE_TEXT" > "$OUT/cat.txt"
+  grep -Fxq 'inner = 7' "$OUT/cat.txt" || { blocked cwd "the pane holds no line reading exactly 'inner = 7' (cat.txt)"; return 1; }
+  frame cwd
+  res SUB-CWD "${FEAT[2]}" 1 "sub-pwd.xml sub-cat.xml pwd.txt cat.txt cwd.png"
+
+  # ---- the chosen root survives a restart -----------------------------------------------------------
+  STAGE=3
+  ctrl 38; sleep 1
+  adb shell am force-stop "$PKG"; sleep 1
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null; sleep 4
+  probe restart || { blocked restart "no readable hierarchy after the restart: $PROBE_WHY"; return 1; }
+  xml_has restart 'inner.py' || { blocked restart 'after the restart the tree does not show inner.py, so the chosen root was not restored (see restart.xml)'; return 1; }
+  if xml_has restart 'flow.py'; then blocked restart 'the tree shows the parent file flow.py after the restart, so the restored root is the granted root, not the chosen one'; return 1; fi
+  frame restart
+  res SUB-RESTART "${FEAT[3]}" 1 "restart.xml restart.png (am force-stop then am start, no picker)"
+
+  # ---- a switch is refused while a tab has unsaved edits ----------------------------------------------
+  STAGE=4
+  cshift 33; sleep 1; key 123; sleep 0.5; key $ENTER; sleep 2      # Ctrl+Shift+E, last row, Enter: open inner.py
+  probe dirty-open || { blocked dirty "no readable hierarchy after opening the file: $PROBE_WHY"; return 1; }
+  type_text 'x'; sleep 1                                            # a character that is never saved
+  cshift 44; sleep 2
+  type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 2
+  probe dirty-list || { blocked dirty "no readable hierarchy after the command: $PROBE_WHY"; return 1; }
+  key $ENTER; sleep 2                                               # the first row is "Use this folder: /sub" - a no-op
+  # go up one level and ask for the parent: that WOULD move the root, and the tab is dirty
+  probe dirty-list2 || { blocked dirty "no readable hierarchy after the no-op switch: $PROBE_WHY"; return 1; }
+  if xml_has dirty-list2 '../'; then
+    key $DOWN; key $DOWN; sleep 0.5                                  # from "Use this folder: /sub" down to "../"
+    probe dirty-up || { blocked dirty "no readable hierarchy on the parent row: $PROBE_WHY"; return 1; }
+    key $ENTER; sleep 1.5
+    probe dirty-parent || { blocked dirty "no readable hierarchy in the parent list: $PROBE_WHY"; return 1; }
+    key $ENTER; sleep 2                                              # "Use this folder: /" -> refused
+  fi
+  probe dirty-after || { blocked dirty "no readable hierarchy after the refused switch: $PROBE_WHY"; return 1; }
+  xml_has dirty-after 'Save or close unsaved files first' || { blocked dirty 'no refusal was shown for a switch with an unsaved tab (see dirty-after.xml)'; return 1; }
+  xml_has dirty-after 'inner.py' || { blocked dirty 'the tree no longer shows inner.py, so the root moved despite the refusal'; return 1; }
+  frame dirty
+  res SUB-DIRTY "${FEAT[4]}" 1 "dirty-after.xml dirty.png (the refusal text and the unchanged root in the same screen)"
+  return 0
+}
+run_flow
