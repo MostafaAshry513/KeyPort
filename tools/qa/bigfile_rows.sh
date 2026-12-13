@@ -72,6 +72,7 @@ id_note() { # mark, id : hardening - the event, recorded when present and never 
   local l; l=$(ev_since "$1" "$2"); [ -z "$l" ] || printf '; id=%s %s' "$2" "$(printf '%s' "$l" | cut -c1-120)"; }
 
 ROWS=(BIG-CAP BIG-SCROLL BIG-NO-EDIT ENC-ROUNDTRIP)
+COVERAGE=green
 # KEYED BY ROW ID, NOT BY POSITION: a caption addressed by index is a caption that can describe another row's feature after a
 # reordering, which is how run 49090027599's TERM-NEWROOT green came to print TERM-CONTINUES's sentence.
 declare -A FEAT=(
@@ -105,16 +106,34 @@ STAGE=0
 WROTE=" "
 mark_written() { WROTE="$WROTE$1 "; }
 written() { case "$WROTE" in *" $1 "*) return 0 ;; esac; return 1; }
-blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
+# A BLOCKED ROW WRITES ITS ROW AND THE SCRIPT CARRIES ON. Run 49112533874 wrote 2 rows of 4 because a NO-SIGNAL row ended the
+# script: BIG-NO-EDIT and ENC-ROUNDTRIP never ran, and the coverage they would have measured was lost to one row's missing dump.
+# Every row establishes its own precondition from nothing (own alive check, own open with its own proof, own mark), so a block in
+# one row is not a reason to lose the rows behind it.
+blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal}
   crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
-  # tee -a, NOT tee: with the continuation below there can be several stops in one session, and an overwriting tee kept only the
-  # last one - which loses the first cause, usually the one that matters.
   printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee -a "$OUT/stop.txt"
   if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why"; fi
+  CONTINUED_FROM="$1"
+  return 0; }
+# ONLY A HARD ABORT ENDS THE SCRIPT: the device is gone, or nothing on it can be read at all. It says so in paths.txt and stop.txt,
+# and it writes every row it never reached, so a hard abort can never look like a short ledger with no explanation.
+aborted() { local row=$1 why=$2 i
+  printf 'Aborted at %s: %s\n' "$row" "$why" | tee -a "$OUT/stop.txt"
+  { printf 'aborted=%s %s\n' "$row" "$why"; } >> "$OUT/paths.txt"
+  resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "hard abort at $row: $why"
   for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do
     written "${ROWS[$i]}" && continue
-    resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: the session stopped at $1"
+    resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: the script aborted at $row: $why"
   done
+  return 1; }
+# ROWS REACHED IS COUNTED AT THE ROW'S ENTRY, BEFORE IT MEASURES ANYTHING, so a row that is entered and never writes is visible as
+# reached > written instead of disappearing into the population check.
+ROWS_REACHED=0
+enter_row() { STAGE=$1; ROWS_REACHED=$((ROWS_REACHED + 1)); printf 'row_entered=%s\n' "${ROWS[$1]}" >> "$OUT/paths.txt"
+  # THE DEVICE GOING AWAY IS THE ONE HARD ABORT A ROW ENTRY CAN SEE, and it is the only thing here that stops the script.
+  adb get-state >/dev/null 2>&1 && return 0
+  aborted "${ROWS[$1]}" "adb get-state failed at this row's entry: the device is gone"
   return 1; }
 # A ROW THAT CANNOT MEASURE BECAUSE THE PRODUCT HAS NOT SPOKEN YET IS NOT A SESSION THAT ENDED. blocked() still ends the session:
 # a missing dump, a dead device, an open that did not happen or a picker that did not land is every row's problem, not one row's.
@@ -133,6 +152,7 @@ waiting() { frame "waiting-${1}"; local why="$2"
 cont_note() { [ -z "$CONTINUED_FROM" ] || printf ' (continued past the block at %s)' "$CONTINUED_FROM"; }
 blocked_all() { local why=$1 i
   frame "stopped-pre"; printf 'Stopped before the rows (nosignal): %s\n' "$why" | tee -a "$OUT/stop.txt"
+  { printf 'aborted=pre-rows %s\n' "$why"; } >> "$OUT/paths.txt"
   for i in "${!ROWS[@]}"; do resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: $why"; done
   return 1; }
 resn() { local r=MANUAL
@@ -405,7 +425,7 @@ run_flow() {
   if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked_all 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
 
   # ---- BIG-CAP -------------------------------------------------------------------------------------------
-  STAGE=0
+  enter_row 0 || return 1
   local SHA_BEFORE; SHA_BEFORE=$(dev_sha "$BIG")
   local MK; MK=$(mark_log)                 # the capture is cumulative; the window is taken before the open it judges
   open_by_name "big-$TAG.txt" opened-big || { blocked cap "no readable hierarchy after Ctrl+P: $PROBE_WHY"; return 1; }
@@ -432,7 +452,7 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   fi
 
   # ---- BIG-SCROLL ----------------------------------------------------------------------------------------
-  STAGE=1
+  enter_row 1 || return 1
   # ITS OWN PRECONDITION FROM NOTHING: this row can run after another row waited or passed, so it does its own alive check, its own
   # open with its own proof, and takes its own mark.
   alive && ! crashed || { blocked scroll "the app is not alive at this row's own turn, or a crash/ANR is in this window, so this row has no reading of its own (paths.txt)" fail; return 1; }
@@ -502,7 +522,7 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
       "$PRE_FIELD" "$PRE_HINT" "$PRE_FOCUS" "${LINE_COUNT:-}" "${PRE_LN:-}" "$PRE_IME" "$POST_PROMPT" "$POST_IME" "${LN_AFTER:-}" "$KEYW" "$KDIG" "$KDIGG" "$KENTER" >> "$OUT/paths.txt"; }
   # TWO WITNESSES THAT THE CARET MOVED: the status line's Ln, and the drawn target line in the editor. A run whose keyboard keeps
   # the status line out of the hierarchy still saw the jump, and a row that called that a lost jump would red a true PASS.
-  local JUMP_WITNESS=""
+  local JUMP_WITNESS="" STATUS_STALE=no COVERAGE=green
   if [ "${LN_AFTER:-}" = 400 ]; then JUMPED=enter; JUMP_WITNESS="the status line reads Ln 400"
   elif [ "$TARGET_DRAWN" = yes ]; then JUMPED=enter; JUMP_WITNESS="the editor draws 'line 400 ' and the status line was not in the hierarchy"; fi
   { printf 'goto_jump_witness=%s\n' "${JUMP_WITNESS:-none}" >> "$OUT/paths.txt"; }
@@ -583,7 +603,7 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
     if [ -n "$JUMPED" ] && [ "$TARGET_DRAWN" = yes ]; then
       buffer_has scrolled "line 400 " || { goto_stop "the dump after go-to-line holds no editor text carrying 'line 400 '"; return 1; }
       tab_open scrolled "scroll-$TAG.txt" || { blocked scroll "the tab no longer names scroll-$TAG.txt after the jump (scrolled.xml)" fail; return 1; }
-      res BIG-SCROLL "${FEAT['BIG-SCROLL']}" 1 "paths.txt scrolled.xml (the editor draws 'line 400 ', the goto field held '$PRE_FIELD', the app draws this document as ${LINE_COUNT:-?} lines, and the tab names scroll-$TAG.txt; the jump is witnessed by $JUMP_WITNESS)$(cont_note)$(id_note "$MKS" 'file.window')"
+      res BIG-SCROLL "${FEAT['BIG-SCROLL']}" 1 "paths.txt scrolled.xml (the Enter reached the go-to bar and the app's ENTER arm ran - the key window reads 66:0:GOTO then 66:1:EDITOR, the focus flip that only that arm makes - the goto field held '$PRE_FIELD', the editor draws 'line 400 ' in a document the app draws as ${LINE_COUNT:-?} lines, the tab names scroll-$TAG.txt, and the status line is absent because the bar's keyboard covered it. The drawn target witnesses the viewport, not the caret: it stands in for the caret only in a row like this one where nothing else can scroll, and a row that flings or jumps by search must not accept it alone)$(cont_note)$(id_note "$MKS" 'file.window')"
     else
       goto_stop "no dump after the submit carries a status line, so this row cannot read the caret's line (field '$PRE_FIELD' focused=$PRE_FOCUS, prompt ${PRE_PROMPT} before and ${POST_PROMPT} after, keyboard '$PRE_IME' then '$POST_IME', keyboard dismissed=${IME_DISMISSED}, the editor ${TARGET_DRAWN} carries 'line 400 ')"; return 1
     fi
@@ -593,6 +613,16 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
     goto_stop "the status line reads Ln 500 and the app's own draw reports ${LINE_COUNT:-an unread number of} lines in this document, so the target was clamped to the last line rather than lost"; return 1
   fi
   buffer_has scrolled "line 400 " || { goto_stop "the dump after go-to-line holds no editor text carrying 'line 400 ' and the status line reads '${S1:-no status line}' (Ln=${LN:-none}), so the far line was not drawn"; return 1; }
+  # PRECEDENCE: a readable status line wins; the drawn target is the fallback when it is absent or hidden; and a DISAGREEMENT is its
+  # own case, not a tiebreak. Ln 500 stays the clamp, because a clamped target means the number in the field was not 400 at all.
+  if [ "${LN:-}" != 400 ] && [ "$TARGET_DRAWN" = yes ] && [ "${LN:-}" != 500 ]; then
+    STATUS_STALE=yes
+    { printf 'goto_status_stale=yes\ngoto_status_line_ln=%s\ngoto_editor_has_target=yes\n' "${LN:-}" >> "$OUT/paths.txt"; }
+  fi
+  if [ "$STATUS_STALE" = yes ]; then
+    res BIG-SCROLL "${FEAT['BIG-SCROLL']}" 1 "paths.txt scrolled.xml (the Enter reached the go-to bar and the app's ENTER arm ran - 66:0:GOTO then 66:1:EDITOR - the goto field held '$PRE_FIELD', the editor draws 'line 400 ' in a document the app draws as ${LINE_COUNT:-?} lines, and the status line reads '$S1' (Ln=${LN:-none}): the viewport is the proof that the caret moved and the status line did not follow it, which goes to QA as its own finding against syncCaretStatus rather than as a lost jump. The drawn target witnesses the viewport, not the caret)$(cont_note)$(id_note "$MKS" 'file.window')"
+    return 0
+  fi
   [ "${LN:-}" = 400 ] || { goto_stop "the editor text holds line 400 but the status line reads '${S1:-no status line}', not Ln 400"; return 1; }
   tab_open scrolled "scroll-$TAG.txt" || { blocked scroll "the tab no longer names scroll-$TAG.txt after the jump (scrolled.xml)" fail; return 1; }
   res BIG-SCROLL "${FEAT['BIG-SCROLL']}" 1 "paths.txt scrolled.xml (the editor holds 'line 400 ', the status line reads '$S1' in a document the app draws as ${LINE_COUNT:-?} lines, the goto field held '$PRE_FIELD', and the tab names scroll-$TAG.txt; the jump is witnessed by $JUMP_WITNESS)$(cont_note)$(id_note "$MKS" 'file.window')"
@@ -602,7 +632,7 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   fi
 
   # ---- BIG-NO-EDIT ---------------------------------------------------------------------------------------
-  STAGE=2
+  enter_row 2 || return 1
   alive && ! crashed || { blocked noedit "the app is not alive at this row's own turn, or a crash/ANR is in this window, so this row has no reading of its own (paths.txt)" fail; return 1; }
   open_by_name "big-$TAG.txt" opened-noedit || { blocked noedit "no readable hierarchy after opening big-$TAG.txt: $PROBE_WHY"; return 1; }
   tab_open opened-noedit "big-$TAG.txt" || { blocked noedit "no tab names big-$TAG.txt, so this row has no capped preview to refuse an edit (opened-noedit.xml)"; return 1; }
@@ -667,7 +697,7 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   fi
 
   # ---- ENC-ROUNDTRIP -------------------------------------------------------------------------------------
-  STAGE=3
+  enter_row 3 || return 1
   alive && ! crashed || { blocked roundtrip "the app is not alive at this row's own turn, or a crash/ANR is in this window, so this row has no reading of its own (paths.txt)" fail; return 1; }
   open_by_name "crlf-$TAG.txt" opened-crlf || { blocked roundtrip "no readable hierarchy after opening crlf-$TAG.txt: $PROBE_WHY"; return 1; }
   tab_open opened-crlf "crlf-$TAG.txt" || { blocked roundtrip "no tab names crlf-$TAG.txt, so the file did not open (opened-crlf.xml)"; return 1; }
@@ -748,11 +778,20 @@ PYB
   # saying so, so the merge's no-FAIL check sees it and the population is never quietly short.
   local WRITTEN_N=0 r
   for r in "${ROWS[@]}"; do written "$r" && WRITTEN_N=$((WRITTEN_N+1)); done
-  for r in "${ROWS[@]}"; do
-    written "$r" && continue
-    res "$r" "${FEAT[$r]}" 0 "HARNESS: this row was never written - its code path fell through before any verdict, so nothing here was measured. Not a product finding."
-  done
-  { printf 'rows_declared=%s\nrows_written=%s\n' "${#ROWS[@]}" "$WRITTEN_N"; } >> "$OUT/paths.txt"
+  # A ROW THAT WAS ENTERED AND NEVER WROTE IS A CODE DEFECT, AND IT IS NAMED RATHER THAN MANUFACTURED INTO A VERDICT: the row keeps
+  # no cell of its own (nothing was measured in it), and the coverage gate below reds the run by name.
+  local FELL=""
+  for r in "${ROWS[@]}"; do written "$r" || FELL="$FELL $r"; done
+  { printf 'rows_declared=%s\nrows_reached=%s\nrows_written=%s\n' "${#ROWS[@]}" "$ROWS_REACHED" "$WRITTEN_N"; } >> "$OUT/paths.txt"
+  # THE THREE COUNTERS, AND WHAT EACH MISMATCH MEANS. A coverage red is never a product FAIL: it sets the run's conclusion to not
+  # certifiable and leaves the product rows exactly as they were measured.
+  local DECL=${#ROWS[@]} COV=green WHY=""
+  if [ "$WRITTEN_N" -eq "$DECL" ]; then COV=green
+  elif [ "$ROWS_REACHED" -eq "$WRITTEN_N" ]; then COV=red; WHY="the script stopped before entering the rest: declared $DECL, reached $ROWS_REACHED, written $WRITTEN_N; never entered:$FELL"
+  else COV=red; WHY="a row was entered and never wrote a row: declared $DECL, reached $ROWS_REACHED, written $WRITTEN_N; entered and never written:$FELL"; fi
+  { printf 'coverage=%s\n' "$COV"; } >> "$OUT/paths.txt"
+  [ "$COV" = green ] || { printf 'coverage RED (not certifiable, no product finding): %s\n' "$WHY" | tee -a "$OUT/stop.txt"; printf 'not_certifiable=%s\n' "$WHY" >> "$OUT/paths.txt"; }
+  COVERAGE=$COV
   return 0
 }
 run_flow
@@ -766,4 +805,10 @@ NOSIGNN=$(grep -c '| NO-SIGNAL: ' "$OUT/results.md" || true)
 MANN=$(grep -c '| MANUAL |' "$OUT/results.md" || true)
 echo "rows: $PASSN PASS, $FAILN FAIL, $NOSIGNN NO-SIGNAL, $MANN MANUAL (a NO-SIGNAL row carries MANUAL in its Result cell and its waiting reason in the evidence, so the last two counts overlap)"
 [ "$FAILN" -gt 0 ] && exit 1
+# A COVERAGE RED IS NOT A PRODUCT FAIL AND IT IS NOT A GREEN JOB EITHER: the ledger keeps every row it measured, and the job colour
+# says the run cannot certify. The merge's no-FAIL check never sees a manufactured FAIL from here.
+if [ "${COVERAGE:-green}" != green ]; then
+  echo "coverage: NOT CERTIFIABLE - the rows this run measured stand as written, and the run is short of its own declaration (paths.txt stop.txt)"
+  exit 1
+fi
 exit 0
