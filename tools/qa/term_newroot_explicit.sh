@@ -226,6 +226,10 @@ run_flow() {
 
   # ---- TERM-CONTINUES: the shell was still busy with it when the switch completed, and it ran afterwards ---------------
   STAGE=1
+  # THE PANEL WAS HIDDEN FOR THE SWITCH, SO IT IS SHOWN AGAIN BEFORE ANYTHING IS TYPED. Run 49088257596 typed into a hidden
+  # panel and its reader said exactly that: "the dump carries no TerminalPane node, so the screen was never readable".
+  ctrl 38; sleep 2
+  wait_pane pane-open2 12 || { blocked continues "no TerminalPane node appeared within 12s of showing the panel again, so there was no terminal to type into (pane-open2.xml)"; return 1; }
   # A COMMAND QUEUED BEHIND THE LONG ONE. If the switch killed the running command, the shell is free at once and this line
   # executes immediately; if the command is still running, the line waits and its file appears only when the sleep ends.
   vline "echo AFTER > $A2" || { blocked continues "the queued command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
