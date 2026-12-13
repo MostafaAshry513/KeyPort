@@ -26,18 +26,27 @@ chk() { # name expected actual
 }
 
 # A screen as the node returns it, one line per row.
+# PAYLOAD kind=synthetic assumption="the device draws one command per line as the echoed command then its output, and redraws the bare marker 'keyport$' after each one with no space after it and nothing after it when idle (run 48962848476's PTY0b.xml)"
 SCREEN=$'keyport$ echo TXT1OK1\nTXT1OK1\nkeyport$ echo TXT2A\nTXT2A\nkeyport$ echo TXT2B\nTXT2B\nkeyport$ echo TXT2C\nTXT2C\nkeyport$ '
+# PAYLOAD kind=synthetic assumption="three commands print in the order they were typed, which is the order a reader that only counts occurrences must also see"
 ORDERED=$'keyport$ echo TXT2A\nTXT2A\nkeyport$ echo TXT2B\nTXT2B\nkeyport$ echo TXT2C\nTXT2C\nkeyport$ '
+# PAYLOAD kind=synthetic assumption="the same three outputs arrive in reverse order, the screen a reader that counts occurrences without reading order would wrongly pass"
 UNORDERED=$'keyport$ echo TXT2C\nTXT2C\nkeyport$ echo TXT2B\nTXT2B\nkeyport$ echo TXT2A\nTXT2A\nkeyport$ '
+# PAYLOAD kind=synthetic assumption="a cleared pane is the bare marker with nothing after it, and the case is the transition from a marker to a bare prompt rather than an absence: the row's own negative case is the empty screen that never held a marker (tt3_ok's non-empty check), so this payload must be the screen that did hold one"
 CLEARED=$'keyport$ '
+# PAYLOAD kind=synthetic assumption="one command and its output with the prompt redrawn is the smallest screen on which a marker from an earlier command is still visible"
 STALE=$'keyport$ echo TXT3MARK\nTXT3MARK\nkeyport$ '
 # The key row counts 'Public key (copied)', the header line, not 'ssh-rsa': two prints overflow a 24-row
 # screen and the first print's prefix scrolls away (run 47713520357), so the fixtures carry one header per print.
+# PAYLOAD kind=synthetic assumption="two prints of the public key overflow a 24-row screen and the first print's prefix scrolls away (run 47713520357), so each print carries its own header line and the row counts headers rather than keys; the 24-row screen height comes from the pane's own height, not from a capture"
 KEYTWICE=$'keyport$ key\nPublic key (copied). Append it to ~/.ssh/authorized_keys on the server:\nssh-rsa AAAAB3Nza test\nkeyport$ key\nPublic key (copied). Append it to ~/.ssh/authorized_keys on the server:\nssh-rsa AAAAB3Nza test\nkeyport$ '
+# PAYLOAD kind=synthetic assumption="one print of the public key fits the screen and appears once, the shape the key row counts when nothing has scrolled; the 24-row screen height comes from the pane's own height, not from a capture"
 KEYONCE=$'keyport$ key\nPublic key (copied). Append it to ~/.ssh/authorized_keys on the server:\nssh-rsa AAAAB3Nza test\nkeyport$ '
 # The screen as the node returns it: each line as the row typed it, then as the shell printed it. The echo matters to
 # the counts - TXT5's newest-line check needs two occurrences because the marker appears in the command as well.
+# PAYLOAD kind=synthetic assumption="the screen holds the last 24 commands and their outputs, 178..200, because a terminal keeps a screen rather than a scrollback - the number comes from the pane's own height, not from a capture"
 VISIBLE=$(python3 -c "print('\n'.join('keyport$ echo L%03d\nL%03d' % (i, i) for i in range(178,201)))")
+# PAYLOAD kind=synthetic assumption="the scrollback holds every line L001..L200, so a reader that reads the transcript instead of the screen finds a line the screen has already lost"
 TRANSCRIPT=$(python3 -c "print('\n'.join('L%03d' % i for i in range(1,201)))")
 
 echo "== node present: every row must pass =="
@@ -45,6 +54,7 @@ echo "== node present: every row must pass =="
 WANT_TT=1; if [ "${SABOTAGE:-0}" = 1 ]; then WANT_TT=9; fi
 chk "TXT0 the node carries the row's marker"      "$WANT_TT" "$(tt0_ok "$SCREEN" TXT1OK1)"
 chk "TXT0 text but not this row's marker"        0 "$(tt0_ok "$SCREEN" TXT0OK9)"
+# PAYLOAD kind=synthetic assumption="a marker that was only echoed and never printed is one line holding 'keyport$ echo TXT0OK9' with no output under it, the shape a shell that never ran the command leaves"
 chk "TXT0 the marker only echoed, never printed" 0 "$(tt0_ok "$'keyport$ echo TXT0OK9'" TXT0OK9)"
 chk "TXT1 the marker appears as exactly one line" 1 "$(tt1_ok "$SCREEN" TXT1OK1)"
 chk "TXT2 three outputs, once each, in order"    1 "$(tt2_ok "$ORDERED" TXT2A TXT2B TXT2C)"
@@ -73,6 +83,7 @@ chk "TXT4 the shell answered as a shell"         1 "$(tt4_live "$KEYTWICE")"
 chk "TXT4 a dead session answers as the toy"     0 "$(tt4_live "$KEYTWICE"$'\nUnknown command: key. Type help.')"
 chk "TXT5 the whole transcript, not the screen"  0 "$(tt5_ok "$TRANSCRIPT" L200 L001)"
 chk "TXT5 screen-sized but the old line is there" 0 "$(tt5_ok "$(printf '%s\n' "$VISIBLE" L001)" L200 L001)"
+# PAYLOAD kind=synthetic assumption="the newest output line is glued to the next prompt on one line ('L200  keyport$'), which is how the device renders a prompt appended to a line that did not end in a newline"
 chk "TXT5 the newest line glued to the next prompt" 1 "$(tt5_ok "$(printf '%s\n' "$VISIBLE" | sed 's/^L200$/L200  keyport$/')" L200 L001)"
 chk "TXT5 the oldest line glued onto another line" 0 "$(tt5_ok "$(printf '%s\n' "$VISIBLE" | sed '1s/$/ L001/')" L200 L001)"
 

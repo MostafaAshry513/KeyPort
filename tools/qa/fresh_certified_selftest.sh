@@ -24,6 +24,7 @@ export PKG FRESH_TIMEOUT
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"
 
 fake() { # $1 = ok | fail
+# PAYLOAD kind=synthetic assumption="a cold start writes its first screen to /sdcard/u.xml and a dump that times out leaves the previous file in place rather than emptying it, so the failing mode returns a stale screen and not nothing - the shape a device has when uiautomator gives up"
   cat > "$OUT/bin/adb" <<FAKE
 #!/usr/bin/env bash
 mode=$1
@@ -48,6 +49,7 @@ check() { if [ "$2" = 1 ]; then printf '  PASS  %s\n' "$1"; else printf '  FAIL 
 sab() { [ "${SABOTAGE:-0}" = 1 ] && echo 0 || echo "$1"; }
 
 # the previous screen, on disk before anything starts: the editor's status line from before the restart
+# PAYLOAD kind=synthetic assumption="the editor's status line reads 'Ln 1, Col 1' before any document is open, which is the text a stale screen carries and a fresh one cannot be confused with"
 stale_screen() { printf '%s' '<hierarchy><node text="Ln 1, Col 1" content-desc="" bounds="[0,0][1,1]" /></hierarchy>' > "$OUT/u.xml"; rm -f "$OUT/dumps"; }
 
 world() { # $1 = ok|fail : fresh library, fresh state, run fresh() once
@@ -76,6 +78,7 @@ check 'control: the old texts-based wait answers on the same stale fixture' "$ol
 
 # 3. A MEMBER'S OWN dump() CANNOT REACH THE WAIT: with a local dump that always "succeeds", the failed device still fails.
 fake fail; stale_screen; rm -f "$OUT/boot.xml"
+# PAYLOAD kind=synthetic assumption="a member script that defines its own dump() always succeeds, so the payload is a dump that answers while the device failed; the case asserts the library does not consult the member's version"
 ( PATH="$OUT/bin:$PATH"; dump() { printf '%s' '<hierarchy><node text="Ln 1, Col 1" /></hierarchy>'; }; fresh ) >/dev/null 2>&1; rc=$?
 check "a member's own dump() cannot make the wait uncertified" "$([ $rc = 1 ] && echo 1 || echo 0)" "rc=$rc"
 

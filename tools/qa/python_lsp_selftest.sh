@@ -116,6 +116,7 @@ chk "PY7 answered but no warm-up in logcat"     0 "$(py7_ok 0 no)"
 TMPD=$(mktemp -d)
 xmlbuf() { # out-file  text -> a dump shaped like uiautomator's, one CodeEditor node carrying that text
   printf '%s' "$2" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' | sed -e ':a' -e 'N' -e '$!ba' -e 's/\n/\&#10;/g' > "$TMPD/buf"
+# PAYLOAD kind=synthetic assumption="a uiautomator dump renders the editor's whole buffer in one CodeEditor node's text attribute with newlines as &#10;, and the shipped reader must depend on no other attribute of that node"
   { printf '%s' "<?xml version='1.0' encoding='UTF-8'?><hierarchy rotation=\"0\"><node index=\"0\" text='"
     cat "$TMPD/buf"
     printf '%s\n' "' resource-id=\"\" class=\"io.github.rosemoe.sora.widget.CodeEditor\" />"
@@ -131,6 +132,7 @@ printf '%s\n' "$FMT_SHORT" > "$TMPD/fix"
 xmlbuf "$TMPD/on.xml" "$FMT_SHORT"
 xmlbuf "$TMPD/off.xml" "$SRC"
 xmlbuf "$TMPD/nl.xml" "$FMT_SHORT"$'\n'
+# PAYLOAD kind=synthetic assumption="a dump with no CodeEditor node at all is the screen a device shows when the editor is not focused, and it must read as no subject rather than as an empty buffer"
 printf '%s\n' "<hierarchy><node text='● pylsp.py' /></hierarchy>" > "$TMPD/none.xml"
 chk "subject: the buffer is the fixture"         1 "$(subject_of "$TMPD/on.xml" "$TMPD/fix" | cut -d' ' -f1)"
 chk "subject: the tab still holds PY6's document" 0 "$(subject_of "$TMPD/off.xml" "$TMPD/fix" | cut -d' ' -f1)"
@@ -154,13 +156,18 @@ chk "row: a NO-SIGNAL row is not a pass"         0 "$ROWPASS"
 
 # THE SAVE'S OWN RECORD. These are the cases that make save_ok able to go red: a row that measures bytes and
 # claims a save has to fail when the log says the save was refused, and fail when the log says nothing at all.
+# PAYLOAD kind=synthetic assumption="the window holds this document's own two save events by id - KeyPortLsp op=save result=begin file=pylsp.py followed by result=ok carrying wrote=236 - because save_ok keys on the op= and result= ids, not on the screen"
 LOG_OK=$'12-07 07:00:00.000  1234  1234 I KeyPortLsp: op=save result=begin file=pylsp.py bytes=236 hash=99 uri=content://d/1\n12-07 07:00:00.140  1234  1234 I KeyPortLsp: op=save result=ok file=pylsp.py bytes=236 hash=99 uri=content://d/1 wrote=236 buffer=236/99'
+# PAYLOAD kind=synthetic assumption="the same two events with the outcome line reading result=refused, the case a bytes-only check would pass and an event-keyed one must fail"
 LOG_REFUSED=$'12-07 07:00:00.000  1234  1234 I KeyPortLsp: op=save result=begin file=pylsp.py bytes=236 hash=99 uri=content://d/1\n12-07 07:00:00.020  1234  1234 I KeyPortLsp: op=save result=refused file=pylsp.py bytes=236 hash=99 uri=content://d/1 why=changed-on-disk'
 # the same capture with its outcome line taken out: the write never reported back
+# PAYLOAD kind=synthetic assumption="the same capture with its outcome event removed, so the write never reported back: the row must report NO-SIGNAL rather than pass on the begin line alone"
 LOG_STRIPPED=$'12-07 07:00:00.000  1234  1234 I KeyPortLsp: op=save result=begin file=pylsp.py bytes=236 hash=99 uri=content://d/1'
 # a capture with every save line taken out: the Ctrl+S never reached the save path
+# PAYLOAD kind=synthetic assumption="a window holding only KeyPortLsp op=rename result=ok and no op=save event at all, the shape a Ctrl+S that never reached the save path leaves"
 LOG_NO_SAVE=$'12-07 07:00:00.000  1234  1234 I KeyPortLsp: op=rename result=ok caret0=1:4 word=greet uri=content://d/1'
 # a save of another document in the same window is not this row's evidence
+# PAYLOAD kind=synthetic assumption="a save of another document in the same window (op=save result=ok file=notes.py), which is not this row's evidence and must not be counted as one"
 LOG_OTHER=$'12-07 07:00:00.140  1234  1234 I KeyPortLsp: op=save result=ok file=notes.py bytes=9 hash=7 uri=content://d/2 wrote=9 buffer=9/7'
 chk "save: begin+ok is a save"                   1 "$(save_ok "$LOG_OK" pylsp.py | cut -d' ' -f1)"
 chk "  (and it carries the write's own numbers)" 1 "$(save_ok "$LOG_OK" pylsp.py | grep -c 'wrote=236')"

@@ -14,6 +14,7 @@ sab() { [ "${SABOTAGE:-0}" = 1 ] && echo 0 || echo "$1"; }
 check() { # name, ok(1/0), detail
   if [ "$2" = 1 ]; then printf '  PASS  %s\n' "$1"; else printf '  FAIL  %s   [%s]\n' "$1" "${3:-}"; fails=$((fails+1)); fi
 }
+# PAYLOAD kind=synthetic assumption="transcribed from run 48951416345's PTY0b.xml: the pane publishes its whole screen in content-desc with an empty text attribute, the input line wrapped at 48 columns, and the idle marker with no trailing space"
 cat > "$OUT/pty0b.xml" <<'XML'
 <?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
 <hierarchy rotation="0">
@@ -55,7 +56,7 @@ head -1 "$OUT/counts.textsrc.txt" | grep -q 'mode=both text=2 content-desc=2 bot
 check 'the sidecar states mode, per-attribute counts and the disagreement count' "$ok" "$(head -1 "$OUT/counts.textsrc.txt")"
 
 # 7-9. THE TERMINAL NODE, BY CLASS. caret_rows' term_text() reads this, and it is the case that was wrong in the field: the
-#      node's screen is in content-desc with text="" and the old reader reported a terminal that drew nothing.
+#      node's screen is in content-desc with an empty text attribute and the old reader reported a terminal that drew nothing.
 v=$(text_attrs_node "$OUT/pty0b.xml" app.keyport.ide.TerminalPane "$OUT/term.attr"); rc=$?
 { [ "$rc" = 0 ] && printf '%s' "$v" | grep -q 'keyport\$ echo first' && [ "$(cat "$OUT/term.attr")" = content-desc ]; } && ok=1 || ok=0
 check 'the terminal node is read from content-desc, and the attribute is named' "$ok" "rc=$rc attr=$(cat "$OUT/term.attr" 2>/dev/null)"
@@ -64,6 +65,7 @@ v=$(text_attrs_node "$OUT/pty0b.xml" 'no.such.Class' "$OUT/none.attr"); rc=$?
 { [ "$rc" = 1 ] && [ -z "$v" ]; } && ok=1 || ok=0
 check 'a class that is not on the screen returns 1, so the caller can say NO-SIGNAL' "$ok" "rc=$rc"
 
+# PAYLOAD kind=synthetic assumption="the same pane with its line in text and an empty content-desc - the other legal shape; no capture of this pane carries it yet, so a reader must resolve either attribute rather than the one this fixture happens to use"
 cat > "$OUT/textonly.xml" <<'XML'
 <hierarchy><node text="keyport$ ls" content-desc="" class="app.keyport.ide.TerminalPane" /></hierarchy>
 XML
@@ -73,6 +75,7 @@ check 'a node that publishes text is read from text, and the attribute is named'
 
 # 10-11. ABSENT IS NOT EMPTY, and the counts say who resolved what. A node with no text attribute at all is a different
 #        finding from one that published an empty string, and a row reading descriptions must show it in its own cell.
+# PAYLOAD kind=synthetic assumption="one node with no text attribute at all beside one that published an empty text attribute, the absent-versus-empty distinction, which no capture of this pane carries yet"
 cat > "$OUT/absent.xml" <<'XML'
 <hierarchy><node content-desc="shell screen" class="app.keyport.ide.TerminalPane" /><node text="" content-desc="d2" class="X" /></hierarchy>
 XML
@@ -84,6 +87,7 @@ v=$(text_attrs_node "$OUT/absent.xml" 'X' "$OUT/e.attr"); a=$(cat "$OUT/e.attr")
 { [ "$v" = d2 ] && [ "$a" = content-desc ]; } && ok=1 || ok=0
 check 'a node with text="" and a description is resolved by content-desc and says so' "$ok" "attr=$a"
 
+# PAYLOAD kind=synthetic assumption="a TerminalPane with neither text nor content-desc, the node the device draws before the shell has printed anything; modelled, not captured"
 cat > "$OUT/bare.xml" <<'XML'
 <hierarchy><node bounds="[0,0][1,1]" class="app.keyport.ide.TerminalPane" /></hierarchy>
 XML
@@ -94,6 +98,7 @@ check 'a node carrying neither attribute reports absent, not empty' "$ok" "attr=
 # 12. A '>' INSIDE AN ATTRIBUTE IS NOT THE END OF THE NODE. `<node [^>]*>` stops inside a content-desc holding a shell
 #     redirect, and the node then parses as if it carried nothing - which is how the terminal read as empty with its screen
 #     on the node. This is the case that would have caught it.
+# PAYLOAD kind=synthetic assumption="the pane's content-desc holds a shell redirect '>', which run 48951416345's dump carries in the command line and which a `<node [^>]*>` pattern stops inside"
 cat > "$OUT/gt.xml" <<'XML'
 <hierarchy><node class="app.keyport.ide.TerminalPane" text="" content-desc="keyport$ echo a > /sdcard/Download/x" bounds="[0,0][1,1]" /></hierarchy>
 XML

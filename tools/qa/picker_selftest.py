@@ -184,6 +184,7 @@ if argv[:1] == ["exec-out"]:
         sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\n")
         sys.exit(0)
 sys.exit(0)
+# PAYLOAD kind=synthetic assumption="the fake adb is a program that answers 'screencap' with a PNG header and exits 0 for every other call, because the picker code under test needs only those two answers; no device capture is involved and none is claimed"
 '''
 
 
