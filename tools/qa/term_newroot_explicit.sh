@@ -167,9 +167,14 @@ run_flow() {
   idle_wait tep-open 15 || { blocked open "the terminal did not reach a prompt after Ctrl+J (see tep-open.xml)"; return 1; }
   # A COMMAND THAT IS STILL RUNNING WHEN THE ROOT MOVES. `sleep 40` carries no shell metacharacter, so nothing here depends
   # on how the typing path quotes them, and the device's own process list is what says whether it survived the switch.
-  vline "sleep 40" || { blocked run "the long command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
+  # NINETY SECONDS, NOT FORTY: about 15-25 s pass from this line to the post-switch check and the poll adds up to 12 s more,
+  # so a 40 s command can finish before the switch does and the row would red as a kill it never measured.
+  vline "sleep 90" || { blocked run "the long command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
   sleep 1
-  { printf 'sleep_before_switch=%s\n' "$(adb shell "ps -A -o PID,ARGS" 2>/dev/null | tr -d '\r' | grep -c 'sleep 40')"; } >> "$OUT/paths.txt"
+  local SB
+  SB=$(adb shell "ps -A -o PID,ARGS" 2>/dev/null | tr -d '\r' | grep -c 'sleep 90')
+  { printf 'sleep_before_switch=%s\n' "$SB"; } >> "$OUT/paths.txt"
+  [ "${SB:-0}" -ge 1 ] || { blocked run "the command was typed and submitted but no sleep 90 process is in the device process list, so this run has no running command to preserve (paths.txt)" fail; return 1; }
 
   # ---- the switch, by keys -----------------------------------------------------------------------------
   ctrl 38; sleep 1
@@ -189,25 +194,31 @@ run_flow() {
 
   # ---- TERM-EXPLICIT: the screen says what happened to the running terminal ------------------------------
   STAGE=0
-  if xml_has switched 'Terminals keep the folder they started in'; then
-    res TERM-EXPLICIT "${FEAT[0]}" 1 "switched.xml switched.png (the status line says terminals keep the folder they started in and names the chord for a new one)"
-  else
-    blocked explicit 'the switch does not say what happened to the running terminal: no such line is on screen (switched.xml)' fail
-    return 1
-  fi
+  # THE APP'S OWN EVENT IS THE WITNESS. say() writes a status line that the dump does not always carry - the same rendering
+  # that made RD-DIRTY read FAIL in run 49084525563 - so the row reads the event the app logs with its id, and the screen
+  # text is only a second guard that is reported when it is there.
+  local CWD_EV SCREEN_TXT
+  CWD_EV=$(grep -c 'id=term.cwd' "$OUT/logcat-full.txt" 2>/dev/null)
+  { printf 'term_cwd_events=%s\n' "${CWD_EV:-0}"; } > "$OUT/events.txt"
+  grep -m1 'id=term.cwd' "$OUT/logcat-full.txt" 2>/dev/null > "$OUT/term-cwd-event.txt"
+  xml_has switched 'Terminals keep the folder they started in' && SCREEN_TXT=yes || SCREEN_TXT=no
+  { printf 'screen_text=%s\n' "$SCREEN_TXT"; } >> "$OUT/events.txt"
+  [ "${CWD_EV:-0}" -ge 1 ] || { blocked explicit 'the switch recorded no term.cwd event, so nothing on this run says what it did to the running terminal (events.txt switched.xml)' fail; return 1; }
+  grep -q 'started in' "$OUT/term-cwd-event.txt" || { blocked explicit "the term.cwd event does not carry the sentence about terminals keeping their folder: $(cut -c1-160 "$OUT/term-cwd-event.txt")" fail; return 1; }
+  res TERM-EXPLICIT "${FEAT[0]}" 1 "events.txt term-cwd-event.txt switched.xml (the app logged id=term.cwd with the sentence; the status line text was ${SCREEN_TXT} in the dump)"
 
   # ---- TERM-CONTINUES: the command that was running is still running ------------------------------------
   STAGE=1
   local n=0 alive_n=0
   while [ "$n" -lt 12 ]; do
     n=$((n+1))
-    alive_n=$(adb shell "ps -A -o PID,ARGS" 2>/dev/null | tr -d '\r' | grep -c 'sleep 40')
+    alive_n=$(adb shell "ps -A -o PID,ARGS" 2>/dev/null | tr -d '\r' | grep -c 'sleep 90')
     [ "$alive_n" -ge 1 ] && break
     sleep 1
   done
   { printf 'sleep_after_switch=%s\n' "$alive_n"; } >> "$OUT/paths.txt"
   if [ "$alive_n" -ge 1 ]; then
-    res TERM-CONTINUES "${FEAT[1]}" 1 "paths.txt (the sleep 40 process is in the device process list after the switch)"
+    res TERM-CONTINUES "${FEAT[1]}" 1 "paths.txt (the sleep 90 process is in the device process list after the switch)"
   else
     blocked continues 'the command that was running before the switch is gone from the device process list afterwards, so the switch interrupted or killed it (paths.txt)' fail
     return 1
