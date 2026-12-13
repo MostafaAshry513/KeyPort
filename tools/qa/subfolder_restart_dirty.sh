@@ -153,6 +153,8 @@ run_flow() {
 
   # ---- a switch is refused while a tab has unsaved edits ----------------------------------------------
   STAGE=2
+  # THE WINDOW IS MARKED BEFORE THE LEG, so "exactly one folder.dirty" is a claim about this switch and not about the run.
+  DMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
   cshift 33; sleep 1; key 123; sleep 0.5; key $ENTER; sleep 2      # explorer, last row (inner.py), Enter
   probe dirty-open || { blocked dirty "no readable hierarchy after opening the file: $PROBE_WHY"; return 1; }
   type_text 'x'; sleep 1                                            # a character that is never saved
@@ -165,10 +167,29 @@ run_flow() {
   probe dirty-parent || { blocked dirty "no readable hierarchy in the parent list: $PROBE_WHY"; return 1; }
   key $ENTER; sleep 2                                               # "Use this folder: /" - refused while dirty
   probe dirty-after || { blocked dirty "no readable hierarchy after the refused switch: $PROBE_WHY"; return 1; }
-  xml_has dirty-after 'Save or close unsaved files first' || { blocked dirty 'no refusal was shown for a switch with an unsaved tab (dirty-after.xml)' fail; return 1; }
+  # THE APP'S OWN EVENT IS THE WITNESS, AND THE SCREEN IS NOT. This row asserted the refusal sentence was in the accessibility
+  # dump. Run 49093695487's dirty-after.xml carries no such text while logcat carries
+  #   I KeyPortLsp: op=status result=said id=folder.dirty detail=Save or close unsaved files first: inner.py
+  # so the row read FAIL on a product that refused the switch and held the root - the same rendering defect that made RD-DIRTY
+  # read FAIL in run 49084525563, where the fix went into a second copy of this row (subfolder_dirty_refusal.sh) that has since
+  # been deleted, which is why a row called green came back red for a reader fault.
+  local LSP_N DIRTY_EV SAME_EV SCREEN_TXT
+  LSP_N=$(tail -n +$(( ${DMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'KeyPortLsp')
+  DIRTY_EV=$(tail -n +$(( ${DMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'id=folder.dirty')
+  SAME_EV=$(tail -n +$(( ${DMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'id=folder.same')
+  tail -n +$(( ${DMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -m1 'id=folder.dirty' > "$OUT/dirty-event.txt"
+  SCREEN_TXT=no; xml_has dirty-after 'Save or close unsaved files first' && SCREEN_TXT=yes
+  { printf 'keyportlsp_lines=%s\nfolder_dirty_events=%s\nfolder_same_events=%s\nscreen_text=%s\n' "${LSP_N:-0}" "${DIRTY_EV:-0}" "${SAME_EV:-0}" "$SCREEN_TXT"; } > "$OUT/events.txt"
+  # AN EMPTY CAPTURE IS NOT AN APP THAT SAID NOTHING: with no KeyPortLsp line the channel was not captured and the row has no
+  # witness either way, so it is NO-SIGNAL and that is checked before the absence of the event is read.
+  [ "${LSP_N:-0}" -ge 1 ] || { blocked dirty "the logcat window holds no KeyPortLsp line at all, so the app's own status channel was not captured and this run cannot read the refusal either way (events.txt)"; return 1; }
+  [ "${DIRTY_EV:-0}" -eq 1 ] || { blocked dirty "the window holds ${DIRTY_EV:-0} folder.dirty event(s), not exactly one, so nothing on this run says the app refused this switch (events.txt)" fail; return 1; }
+  [ "${SAME_EV:-0}" -eq 0 ] || { blocked dirty "the window also holds ${SAME_EV:-0} folder.same event(s), so the switch was reported as a no-op rather than refused (events.txt)" fail; return 1; }
+  grep -q 'Save or close unsaved files first' "$OUT/dirty-event.txt" || { blocked dirty "the folder.dirty event does not carry the refusal sentence: $(cut -c1-160 "$OUT/dirty-event.txt")" fail; return 1; }
+  # THE UNCHANGED ROOT IS A REQUIRED SECOND ASSERTION, not a nicety: an event alone would pass a switch that said no and moved anyway.
   xml_has dirty-after 'inner.py' || { blocked dirty 'the tree no longer shows inner.py, so the root moved despite the refusal (dirty-after.xml)' fail; return 1; }
   frame dirty
-  res RD-DIRTY "${FEAT['RD-DIRTY']}" 1 "dirty-after.xml dirty.png (the refusal text and the unchanged root in the same screen)"
+  res RD-DIRTY "${FEAT['RD-DIRTY']}" 1 "events.txt dirty-event.txt dirty-after.xml dirty.png (the app logged id=folder.dirty carrying the refusal sentence and no folder.same; the tree still carries inner.py, so the root did not move; the refusal text was ${SCREEN_TXT} in the dump)"
   return 0
 }
 run_flow
