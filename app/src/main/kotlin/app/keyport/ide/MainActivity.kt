@@ -345,6 +345,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Cmd("File: Save As", "Ctrl+Shift+S") { save(true) },
         Cmd("File: Open File", "Ctrl+O") { openLauncher.launch(arrayOf("*/*")) },
         Cmd("File: Open Folder", "Ctrl+Shift+O") { folderLauncher.launch(null) },
+        // KEYBOARD SWITCHING INSIDE THE GRANTED FOLDER. The system picker's folder list cannot be entered by keys
+        // (measured), but a subfolder of a tree the user already granted needs no picker at all: every URI is built
+        // "using tree", so this only moves the workspace's root docId and takes no new permission.
+        Cmd("File: Open Subfolder", "") { subfolderPicker() },
         Cmd("File: New File", "Ctrl+N") { newDoc() },
         Cmd("File: Close File", "Ctrl+W") { closeActive() },
         Cmd("View: Toggle Sidebar", "Ctrl+B") { toggleSidebar() },
@@ -1231,6 +1235,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         })
         restoreSession()
         prefs.getString("tree", null)?.let { runCatching { openFolder(Uri.parse(it), remember = false) } }
+        // THE CHOSEN ROOT IS RESTORED WITH THE FOLDER, not instead of it: the tree URI carries the grant, the root docId
+        // only says which folder inside it the project was. A root that no longer exists leaves the workspace empty rather
+        // than opening something else, and the tree says so with its own list error.
+        prefs.getString("tree_root", null)?.let { r ->
+            workspace?.let { ws -> if (r != ws.rootDocId) runCatching { Workspace(this, ws.treeUri, r).also { it.loadRoot(); workspace = it } } }
+        }
 
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
@@ -2231,7 +2241,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         /** Walk the open SAF folder segment by segment; null when any segment is missing. */
         private fun walk(path: String): Entry? {
             val ws = workspace ?: return null
-            var docId = android.provider.DocumentsContract.getTreeDocumentId(ws.treeUri)
+            var docId = ws.rootDocId
             var parentPath = ""
             var found: Entry? = null
             for (seg in path.split('/')) {
@@ -2247,7 +2257,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             return when {
                 ws != null -> runCatching {
                     val (docId, parentPath) = if (path.isEmpty())
-                        android.provider.DocumentsContract.getTreeDocumentId(ws.treeUri) to ""
+                        ws.rootDocId to ""
                     else {
                         val e = walk(path) ?: return "!no such folder: $path"
                         if (!e.isDir) return "!not a folder: $path"
@@ -2298,7 +2308,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     val uri = runCatching {
                         walk(path)?.takeIf { !it.isDir }?.uri ?: run {
                             val parent = if (parentPath.isEmpty())
-                                android.provider.DocumentsContract.getTreeDocumentId(ws.treeUri)
+                                ws.rootDocId
                             else (walk(parentPath)?.takeIf { it.isDir } ?: return "!no such folder in $path").docId
                             ws.create(parent, segs.last(), false) ?: return "!cannot create $path"
                         }
@@ -2598,7 +2608,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     /** The open local project's real path, when it lives on primary/shared storage (SAF tree URI decode). */
     private fun projectFsPath(): String? {
         val ws = workspace ?: return null
-        val docId = runCatching { android.provider.DocumentsContract.getTreeDocumentId(ws.treeUri) }.getOrNull() ?: return null
+        val docId = runCatching { ws.rootDocId }.getOrNull() ?: return null
         val i = docId.indexOf(':')
         if (i < 0) return null
         val base = when (docId.substring(0, i)) { "primary" -> "/storage/emulated/0"; "home" -> "/storage/emulated/0/Documents"; else -> return null }
@@ -2690,6 +2700,53 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (workspace == null && !(showRemoteTree && remoteTree != null)) folderLauncher.launch(null) else goFocus(Focus.TREE)
     }
 
+    /** Folder names with unsaved edits: the tab's bytes belong to the file it came from, so a root switch waits for them. */
+    private fun dirtyNames(): List<String> = docs.filter { it.dirty }.map { it.name }
+
+    /**
+     * Keyboard-only project switching inside the granted folder. Lists the subfolders of [docId] (the workspace root on
+     * the first call), Enter descends, the first row makes the folder the project root, ".." walks back up - and ".." is
+     * only offered when there is a parent INSIDE the grant, so this can never climb above what the user granted.
+     */
+    private fun subfolderPicker(docId: String? = null, path: String = "", parentDocId: String? = null, parentPath: String = "") {
+        val ws = workspace ?: run { say("folder.none", "No folder open. Ctrl+Shift+O opens one"); return }
+        val root = docId ?: ws.rootDocId
+        Thread {
+            val kids = runCatching { ws.list(root, path).filter { it.isDir } }.getOrDefault(emptyList())
+            runOnUiThread {
+                if (workspace !== ws) return@runOnUiThread   // the project changed while this list was loading
+                val rows = ArrayList<PRow>()
+                rows.add(PRow("Use this folder: /" + (if (path.isEmpty()) ws.name else path)) { switchRoot(ws, root, path) })
+                for (e in kids) rows.add(PRow(e.name + "/", stay = true) { subfolderPicker(e.docId, e.path, root, path) })
+                if (parentDocId != null) rows.add(PRow("../", stay = true) { subfolderPicker(parentDocId, parentPath) })
+                showList(rows, "Subfolders of /" + (if (path.isEmpty()) ws.name else path) + "  -  Enter opens, the first row makes it the project")
+            }
+        }.start()
+    }
+
+    /** Move the workspace root to [docId], a folder inside the same granted tree. Takes no new permission. */
+    private fun switchRoot(ws: Workspace, docId: String, path: String) {
+        if (docId == ws.rootDocId) { say("folder.same", "Already the project folder"); goFocus(Focus.TREE); return }
+        val dirty = dirtyNames()
+        if (dirty.isNotEmpty()) {
+            // A ROOT SWITCH DOES NOT TOUCH OPEN TABS, but their save targets and the terminal's cwd do move under them.
+            // Refusing while anything is unsaved keeps every byte where the user put it.
+            say("folder.dirty", "Save or close unsaved files first: " + dirty.joinToString(", ")); goFocus(Focus.EDITOR); return
+        }
+        if (linkHostLazy.isInitialized() && linkHost.running) {
+            // A LINKED DEVICE IS READING THIS PROJECT. Moving the root under it would change what its file operations mean
+            // without telling it, so the switch waits until the room is closed.
+            say("folder.linked", "A device is linked to this project. Close the link before switching folders"); goFocus(Focus.EDITOR); return
+        }
+        val next = Workspace(this, ws.treeUri, docId)
+        next.loadRoot()
+        workspace = next
+        sidebar = true
+        prefs.edit().putString("tree_root", docId).apply()
+        goFocus(Focus.TREE)
+        toast("Project folder: /" + (if (path.isEmpty()) next.name else path))
+    }
+
     private fun openFolder(uri: Uri, remember: Boolean) {
         try {
             contentResolver.takePersistableUriPermission(
@@ -2704,7 +2761,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         sidebar = true
         window.decorView.post { maybeAskAllFiles(false) }
         if (remember) {
-            prefs.edit().putString("tree", uri.toString()).apply()
+            prefs.edit().putString("tree", uri.toString()).putString("tree_root", null).apply()
             goFocus(Focus.TREE)
         }
     }
