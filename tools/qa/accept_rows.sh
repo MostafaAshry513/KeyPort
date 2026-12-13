@@ -7,6 +7,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 . "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
+. "$(dirname "$0")/lib/panel.inc.sh"   # ensure_panel/ensure_hidden: the panel is a toggle, so read it
 . "$(dirname "$0")/lib/count.inc.sh"   # a read that failed is not a 0: dev_count/xml_count leave the variable empty and name the file
 # THE COLD START IS THE LIBRARY'S NOW (kp-184), AND THAT MOVES THIS FILE'S TIMING, NOT ITS VERDICTS. The wait was thirty
 # dumps with a one-second sleep each - about sixty seconds when nothing goes wrong - and it is now bounded by the clock
@@ -15,6 +16,14 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 # tapt 'Wait|Close app|OK'. So a runtime compared across this commit is a shorter wait on a slow start and the same wait
 # on a fast one, and no row's verdict should differ; a row that does is a finding, not housekeeping.
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail (kp-184)
+
+# THE HELPERS THIS SCRIPT'S SSHKEY ROUTES NEED. lib/sshkey.inc.sh reads the terminal panel state through ensure_panel /
+# ensure_hidden instead of pressing Ctrl+J and Ctrl+` blind, so the lib and the assertion have to be here, at top level,
+# before the first device interaction. A missing include is exit 3, never a blind press.
+for _fn in ensure_panel ensure_hidden; do
+  declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so lib/panel.inc.sh was not sourced" >&2; exit 3; }
+done
+
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device

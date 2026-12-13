@@ -27,6 +27,7 @@ panel_state3() { # name : 0 the panel is up, 1 it is not, 2 the screen could not
   grep -q 'TerminalPane' "$OUT/$1.xml" 2>/dev/null && return 0
   return 1
 }
+PANEL_LAST=""; PANEL_WHY=""
 panel_up() { panel_state3 "$1" && return 0; return 1; }
 ensure_panel() { # name [tries] : 0 when the terminal panel is on screen
   local name=$1 tries=${2:-4} i=0 rc
@@ -34,14 +35,15 @@ ensure_panel() { # name [tries] : 0 when the terminal panel is on screen
     i=$((i+1))
     panel_state3 "$name"; rc=$?
     case "$rc" in
-      0) printf 'panel: up on check %s (no chord pressed)\n' "$i" >> "$OUT/panel.txt"; return 0 ;;
-      2) printf 'panel: screen unreadable on check %s\n' "$i" >> "$OUT/panel.txt" ;;
-      *) printf 'panel: not on screen on check %s, pressing Ctrl+J\n' "$i" >> "$OUT/panel.txt"
+      0) PANEL_LAST=up; printf 'panel: up on check %s (no chord pressed)\n' "$i" >> "$OUT/panel.txt"; return 0 ;;
+      2) PANEL_LAST=unreadable; printf 'panel: screen unreadable on check %s\n' "$i" >> "$OUT/panel.txt" ;;
+      *) PANEL_LAST=not-up; printf 'panel: not on screen on check %s, pressing Ctrl+J\n' "$i" >> "$OUT/panel.txt"
          adb shell input keycombination 113 38; sleep 2 ;;
     esac
     sleep 1
   done
   printf 'panel: not up after %s checks\n' "$tries" >> "$OUT/panel.txt"
+  PANEL_WHY="not up after $tries checks (last read: ${PANEL_LAST:-unknown})"
   return 1
 }
 ensure_hidden() { # name [tries] : 0 when the panel is provably not on screen
@@ -50,13 +52,14 @@ ensure_hidden() { # name [tries] : 0 when the panel is provably not on screen
     i=$((i+1))
     panel_state3 "$name"; rc=$?
     case "$rc" in
-      1) printf 'panel: hidden on check %s (no chord pressed)\n' "$i" >> "$OUT/panel.txt"; return 0 ;;
-      2) printf 'panel: screen unreadable on check %s, so the panel state is unknown\n' "$i" >> "$OUT/panel.txt" ;;
-      *) printf 'panel: on screen on check %s, pressing Ctrl+J to hide it\n' "$i" >> "$OUT/panel.txt"
+      1) PANEL_LAST=hidden; printf 'panel: hidden on check %s (no chord pressed)\n' "$i" >> "$OUT/panel.txt"; return 0 ;;
+      2) PANEL_LAST=unreadable; printf 'panel: screen unreadable on check %s, so the panel state is unknown\n' "$i" >> "$OUT/panel.txt" ;;
+      *) PANEL_LAST=up; printf 'panel: on screen on check %s, pressing Ctrl+J to hide it\n' "$i" >> "$OUT/panel.txt"
          adb shell input keycombination 113 38; sleep 2 ;;
     esac
     sleep 1
   done
-  printf 'panel: could not be shown hidden after %s checks\n' "$tries" >> "$OUT/panel.txt"
+  printf 'panel: could not be hidden after %s checks\n' "$tries" >> "$OUT/panel.txt"
+  PANEL_WHY="not proven hidden after $tries checks (last read: ${PANEL_LAST:-unknown})"
   return 1
 }

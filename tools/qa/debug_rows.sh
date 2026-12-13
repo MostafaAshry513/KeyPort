@@ -28,6 +28,15 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 # is whether the old verdict was the dialog, which a run answers and this comment cannot. The wait is clock-bounded now
 # rather than forty dumps, so runtimes either side of this commit are not comparable.
 . "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
+. "$(dirname "$0")/lib/panel.inc.sh"   # ensure_panel/ensure_hidden: the panel is a toggle, so read it
+
+# THE HELPERS THIS SCRIPT'S SSHKEY ROUTES NEED. lib/sshkey.inc.sh reads the terminal panel state through ensure_panel /
+# ensure_hidden instead of pressing Ctrl+J and Ctrl+` blind, so the lib and the assertion have to be here, at top level,
+# before the first device interaction. A missing include is exit 3, never a blind press.
+for _fn in ensure_panel ensure_hidden; do
+  declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so lib/panel.inc.sh was not sourced" >&2; exit 3; }
+done
+
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 $ADB wait-for-device

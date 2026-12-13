@@ -16,6 +16,15 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 # ANR pattern was already tapt 'Wait|Close app|OK'. The wait is clock-bounded rather than thirty dumps, so runtimes either
 # side of this commit are not comparable; no row's verdict should differ, and a row that does is a finding.
 . "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
+. "$(dirname "$0")/lib/panel.inc.sh"   # ensure_panel/ensure_hidden: the panel is a toggle, so read it
+
+# THE HELPERS THIS SCRIPT'S SSHKEY ROUTES NEED. lib/sshkey.inc.sh reads the terminal panel state through ensure_panel /
+# ensure_hidden instead of pressing Ctrl+J and Ctrl+` blind, so the lib and the assertion have to be here, at top level,
+# before the first device interaction. A missing include is exit 3, never a blind press.
+for _fn in ensure_panel ensure_hidden; do
+  declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so lib/panel.inc.sh was not sourced" >&2; exit 3; }
+done
+
 anr_suppress "$OUT" setup || true
 printf '| Frame | What it shows | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
