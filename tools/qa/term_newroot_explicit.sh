@@ -47,6 +47,13 @@ blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
   if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" "$why"; fi
   for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do resn "${ROWS[$i]}" "${FEAT[$i]}" "not run: the session stopped at $1"; done
   return 1; }
+blocked_all() { # why : every row NO-SIGNAL, in order, for a precondition that stops the block before the switch
+  local why=$1 i
+  frame "stopped-pre"
+  printf 'Stopped before the switch (nosignal): %s\n' "$why" | tee "$OUT/stop.txt"
+  for i in "${!ROWS[@]}"; do resn "${ROWS[$i]}" "${FEAT[$i]}" "not run: $why"; done
+  return 1
+}
 PROBE_WHY=""
 probe() { # a dump of the screen, with the platform dumper's own failure answered by a compressed retry
   local name=$1 dev=${FRESH_DEVICE_PATH:-/sdcard/u.xml} t0 t1 msg rc i=0
@@ -165,30 +172,16 @@ run_flow() {
   ctrl 38; sleep 2
   wait_pane pane-open 12 || { blocked open "no TerminalPane node appeared within 12s of Ctrl+J (see pane-open.xml)"; return 1; }
   idle_wait tep-open 15 || { blocked open "the terminal did not reach a prompt after Ctrl+J (see tep-open.xml)"; return 1; }
-  # A COMMAND THAT IS STILL RUNNING WHEN THE ROOT MOVES, and two witnesses before it can mean anything.
-  # FIRST, THE SUBMISSION PATH IS PROVEN IN THIS SESSION with a command whose effect is on the device: run 49086687881
-  # stopped here because the empty-input-line test cannot work for a long command - while `sleep 90` runs there is no new
-  # prompt to be empty, and the last prompt line still reads "sleep 90", which is a submitted command, not a stuck one.
-  # SECOND, the long command is retyped once if its process does not appear, and a second miss is NO-SIGNAL rather than a
-  # verdict: the same keystroke path is in play and this row exists to see whether the SWITCH kills a running command.
+  # A COMMAND THAT IS STILL RUNNING WHEN THE ROOT MOVES. THE PROCESS LIST CANNOT SEE IT: this shell is BusyBox ash built
+  # with the standalone shell, so `sleep 90` runs inside the shell process and `ps -A` shows no sleep at all - run 49087537160
+  # proved the submission works (submit_witness=SUBMITOK) and still counted zero, twice. What the shell's own state shows
+  # instead is whether it is free: a command typed while the long one runs cannot execute until that one finishes.
   local W=$dir/submit-$TAG.txt
-  # THE SHORT WITNESS IS A PRECONDITION, SO ITS FAILURE IS NO-SIGNAL. This row's subject is whether the switch kills a
-  # running command; TEP-WITNESS already owns "the shell does not execute what was submitted" as its own observation, and
-  # folding that finding in here would report a product defect under a row that never asked the question. The observation is
-  # still stated in the verdict so it is on the record.
-  dev_cmd "echo SUBMITOK > $W" "$W" 8 || { blocked run "the shell did not execute a submitted command in this session (no $W appeared), so whether the switch kills a running command is not measured here; that observation belongs to the execution row, not this one (paths.txt)"; return 1; }
+  local A2=$dir/after-$TAG.txt
+  dev_cmd "echo SUBMITOK > $W" "$W" 8 || { blocked_all "the shell did not execute a submitted command in this session (no $W appeared), so nothing here can tell a dropped Enter from a shell that does not run"; return 1; }
   { printf 'submit_witness=%s\n' "$(dev_read "$W")"; } >> "$OUT/paths.txt"
-  local SB=0 try=0
-  while [ "$try" -lt 2 ]; do
-    try=$((try+1))
-    vline "sleep 90" || { sleep 2; continue; }
-    sleep 1
-    SB=$(adb shell "ps -A -o PID,ARGS" 2>/dev/null | tr -d '\r' | grep -c 'sleep 90')
-    [ "${SB:-0}" -ge 1 ] && break
-    sleep 2
-  done
-  { printf 'sleep_before_switch=%s\n' "${SB:-0}"; } >> "$OUT/paths.txt"
-  [ "${SB:-0}" -ge 1 ] || { blocked run "a submitted command runs in this session, but no sleep 90 process appeared after two attempts, so the row cannot tell whether the long command started (paths.txt)"; return 1; }
+  adb shell rm -f "$A2" >/dev/null 2>&1
+  vline "sleep 45" || { blocked_all "the long command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
 
   # ---- the switch, by keys -----------------------------------------------------------------------------
   ctrl 38; sleep 1
@@ -226,22 +219,29 @@ run_flow() {
   grep -q 'started in' "$OUT/term-cwd-event.txt" || { blocked explicit "the term.cwd event does not carry the sentence about terminals keeping their folder: $(cut -c1-160 "$OUT/term-cwd-event.txt")" fail; return 1; }
   res TERM-EXPLICIT "${FEAT[0]}" 1 "events.txt term-cwd-event.txt switched.xml (the app logged id=term.cwd with the sentence; the status line text was ${SCREEN_TXT} in the dump)"
 
-  # ---- TERM-CONTINUES: the command that was running is still running ------------------------------------
+  # ---- TERM-CONTINUES: the shell was still busy with it when the switch completed, and it ran afterwards ---------------
   STAGE=1
-  local n=0 alive_n=0
-  while [ "$n" -lt 12 ]; do
-    n=$((n+1))
-    alive_n=$(adb shell "ps -A -o PID,ARGS" 2>/dev/null | tr -d '\r' | grep -c 'sleep 90')
-    [ "$alive_n" -ge 1 ] && break
-    sleep 1
-  done
-  { printf 'sleep_after_switch=%s\n' "$alive_n"; } >> "$OUT/paths.txt"
-  if [ "$alive_n" -ge 1 ]; then
-    res TERM-CONTINUES "${FEAT[1]}" 1 "paths.txt (the sleep 90 process is in the device process list after the switch)"
-  else
-    blocked continues 'the command that was running before the switch is gone from the device process list afterwards, so the switch interrupted or killed it (paths.txt)' fail
+  # A COMMAND QUEUED BEHIND THE LONG ONE. If the switch killed the running command, the shell is free at once and this line
+  # executes immediately; if the command is still running, the line waits and its file appears only when the sleep ends.
+  vline "echo AFTER > $A2" || { blocked continues "the queued command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
+  sleep 2
+  local EARLY=no LATE=no n=0
+  dev_has "$A2" && EARLY=yes
+  if [ "$EARLY" = no ]; then
+    while [ "$n" -lt 60 ]; do
+      n=$((n+1)); dev_has "$A2" && { LATE=yes; break; }; sleep 1
+    done
+  fi
+  { printf 'queued_command_ran_immediately=%s\nqueued_command_ran_later=%s\nwaited_seconds=%s\n' "$EARLY" "$LATE" "$n"; } >> "$OUT/paths.txt"
+  if [ "$EARLY" = yes ]; then
+    blocked continues 'the shell was free two seconds after the switch, so the command that was running when the root moved was no longer running (paths.txt)' fail
     return 1
   fi
+  if [ "$LATE" = no ]; then
+    blocked continues 'the queued command never ran within 60s, so the shell did not come back to its prompt after the switch (paths.txt)' fail
+    return 1
+  fi
+  res TERM-CONTINUES "${FEAT[1]}" 1 "paths.txt (the queued command waited ${n}s and then ran, so the long command was still running when the switch completed and finished normally afterwards)"
 
   # ---- TERM-NEWROOT: a terminal opened after the switch starts in the child folder ------------------------
   STAGE=2
