@@ -28,8 +28,8 @@ echo "push_sha: pushing $sha -> refs/heads/$branch (HEAD is $head)"
 attempt=1
 while :; do
   git push "$url" "$sha:refs/heads/$branch" && break
-  if [ "$attempt" -ge 6 ]; then echo "push_sha: push failed on all $attempt attempt(s)" >&2; exit 1; fi
+  if [ "$attempt" -ge 12 ]; then echo "push_sha: push failed on all $attempt attempt(s)" >&2; exit 1; fi
   attempt=$((attempt+1))
   echo "push_sha: attempt $attempt, after a failed one - the message above is this host's network and not the guard" >&2
-  sleep 4
+  sleep 5
 done
