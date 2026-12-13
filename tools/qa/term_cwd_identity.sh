@@ -1,0 +1,224 @@
+#!/usr/bin/env bash
+# WHERE IS THE SHELL AFTER THE ROOT SWITCH, AND IS IT THE SAME SHELL.
+#
+# Run 49082779305 got through its controls and measured this: TEP-WITNESS PASS, TEP-ACCESS PASS, TEP-CWD-ROOT PASS (a
+# relative write on the granted root landed there and held the fixture line), then TEP-CWD-SUB FAIL - after the keyboard
+# root switch the relative write landed in the granted root, not in sub/. Two readings fit that, and they are different
+# findings: the same shell never changed directory, or a new shell started in the granted root. That run could not tell
+# them apart, because the pid it tried to read after the switch never arrived (pids.txt: pid_before=6320, pid_after empty).
+#
+# This script asks the shell itself, in writing, on the device: `pwd` and `$$` are redirected to absolute paths that adb
+# can read, before and after the switch. Nothing here is read from the pane, which after a hide/show can hold the previous
+# session's text (run 49082779305's pane-open2.xml ends at the pid1 command while the later command still executed).
+#
+# The folder is opened with taps as SETUP: first authorization is not solved and this script does not claim it.
+#
+# Usage: term_cwd_identity.sh app-debug.apk outdir
+set -u
+APK=$1; OUT=${2:-cwd-identity-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; OUT=$(realpath "$OUT")
+HERE=$(cd "$(dirname "$0")" && pwd)
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
+. "$HERE/lib/anr.inc.sh"
+. "$HERE/lib/ready.inc.sh"
+. "$HERE/lib/dump.inc.sh"
+. "$HERE/lib/row_cells.inc.sh"
+. "$HERE/lib/storage.inc.sh"
+. "$HERE/lib/text_attrs.inc.sh"
+. "$HERE/lib/type_verified.inc.sh"
+. "$HERE/lib/term_verified.inc.sh"
+CTRL=113; SHIFT=59; ENTER=66; DOWN=20
+key() { case "$1" in enter) set -- 66 ;; tab) set -- 61 ;; del) set -- 67 ;; escape) set -- 111 ;; esac; adb shell input keyevent "$1"; }
+ctrl() { adb shell input keycombination $CTRL "$1"; }
+cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
+type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+alive() { adb shell pidof "$PKG" >/dev/null; }
+tapt() { return 1; }
+frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
+resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
+ROWS=(CWD-AFTER SESSION-SAME)
+FEAT=(
+ 'after the keyboard root switch the shell runs in the child folder: pwd, redirected to a device file, names that folder'
+ 'the shell that answers after the terminal is hidden and shown again is the same process, so a directory that did not move is this session not moving and not a new shell starting somewhere else')
+STAGE=0
+blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
+  crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
+  printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee "$OUT/stop.txt"
+  if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" "$why"; fi
+  for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do resn "${ROWS[$i]}" "${FEAT[$i]}" "not run: the session stopped at $1"; done
+  return 1; }
+PROBE_WHY=""
+probe() { # a dump of the screen, with the platform dumper's own failure answered by a compressed retry
+  local name=$1 dev=${FRESH_DEVICE_PATH:-/sdcard/u.xml} t0 t1 msg rc i=0
+  PROBE_WHY=""
+  while [ "$i" -lt 3 ]; do
+    i=$((i+1))
+    if _fresh_dump "$name"; then return 0; fi
+    PROBE_WHY="${_FRESH_DUMP_WHY:-no reason recorded}"; sleep 1
+  done
+  rm -f "$OUT/$name.xml"; adb shell rm -f "$dev" >/dev/null 2>&1
+  t0=$(adb shell date +%s 2>/dev/null | tr -d '\r')
+  msg=$(adb shell uiautomator dump --compressed "$dev" 2>&1); rc=$?
+  if [ "$rc" -eq 0 ]; then
+    adb exec-out cat "$dev" > "$OUT/$name.xml" 2>/dev/null
+    if [ -s "$OUT/$name.xml" ] && grep -q '<hierarchy' "$OUT/$name.xml"; then
+      t1=$(adb shell stat -c %Y "$dev" 2>/dev/null | tr -d '\r')
+      if [ -n "$t0" ] && [ -n "$t1" ] && [ "$t1" -ge "$t0" ] 2>/dev/null; then return 0; fi
+      PROBE_WHY="$PROBE_WHY; the compressed dump is older than the request"
+    else PROBE_WHY="$PROBE_WHY; the compressed dump came back without a hierarchy"; fi
+  else PROBE_WHY="$PROBE_WHY; the compressed dump failed (exit $rc): $(printf '%s' "$msg" | tr -d '\r' | head -1)"; fi
+  return 1
+}
+xml_has() { grep -q -- "$2" "$OUT/$1.xml" 2>/dev/null; }
+control_tap() { local name=$1 label=$2 xy
+  probe "$name" || return 2
+  xy=$(python3 - "$OUT/$name.xml" "$label" <<'PYC'
+import sys, re
+x = open(sys.argv[1], errors='ignore').read()
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    t = (re.search(' text="([^"]*)"', n) or [None, ''])[1]
+    d = (re.search('content-desc="([^"]*)"', n) or [None, ''])[1]
+    if sys.argv[2] not in (t, d):
+        continue
+    b = (re.search('bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n) or None)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    print('%d %d' % ((x1 + x2) // 2, (y1 + y2) // 2)); raise SystemExit(0)
+raise SystemExit(1)
+PYC
+)
+  [ -n "$xy" ] || return 1
+  adb shell input tap $xy; sleep 1.5; return 0
+}
+dev_read() { adb exec-out cat "$1" 2>/dev/null | tr -d '\r'; }
+dev_has() { adb shell "test -f $1" >/dev/null 2>&1; }
+wait_pane() { local name=$1 n=${2:-12} i=0
+  while [ "$i" -lt "$n" ]; do
+    i=$((i+1)); dump "$name" >/dev/null 2>&1; pane_state "$name"
+    case "$PANE_CLASS" in text|content-desc) return 0 ;; esac
+    sleep 1
+  done
+  return 1; }
+# THE COMMAND IS RETYPED, NOT ASSUMED. After the panel is shown again the pane can still hold the previous text, so vline's
+# read-back can fail on a shell that is perfectly able to run the command; three attempts with the device file as the
+# answer is what makes a miss a miss.
+dev_cmd() { # command line, the absolute file it writes, seconds per attempt
+  local cmd=$1 f=$2 n=${3:-8} try=0 i
+  while [ "$try" -lt 3 ]; do
+    try=$((try+1))
+    adb shell rm -f "$f" >/dev/null 2>&1
+    if vline "$cmd"; then
+      i=0
+      while [ "$i" -lt "$n" ]; do i=$((i+1)); dev_has "$f" && return 0; sleep 1; done
+    fi
+    sleep 2
+  done
+  return 1
+}
+skipaf() {
+  probe af 2>/dev/null || return 0
+  if xml_has af 'Allow all files access'; then
+    control_tap afn 'NOT NOW' || return 1
+    sleep 2
+    printf 'setup: the all-files dialog was up and was dismissed with NOT NOW\n' >> "$OUT/setup.txt"
+  fi
+  return 0
+}
+run_flow() {
+  adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
+  adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
+  adb shell settings put global window_animation_scale 0
+  adb shell settings put global transition_animation_scale 0
+  adb shell settings put global animator_duration_scale 0
+  { adb shell wm size; adb shell wm density; } > "$OUT/geometry.txt" 2>&1
+  adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+  LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true' EXIT
+  anr_suppress "$OUT" setup || true
+  local dir=/sdcard/Documents/KpFlow
+  local sub=$dir/sub
+  local TAG; TAG=$(date -u +%H%M%S)
+  local PB=$dir/pwd-before-$TAG.txt
+  local PA=$dir/pwd-after-$TAG.txt
+  local IB=$dir/pid-before-$TAG.txt
+  local IA=$dir/pid-after-$TAG.txt
+  { printf 'tag=%s\npwd_before=%s\npwd_after=%s\npid_before=%s\npid_after=%s\n' "$TAG" "$PB" "$PA" "$IB" "$IA"; } > "$OUT/paths.txt"
+  adb shell mkdir -p "$sub" >/dev/null
+  printf 'outer = 1\n' > "$OUT/outer.txt"; printf 'inner = 7\n' > "$OUT/inner.txt"
+  adb push "$OUT/outer.txt" "$dir/flow.py" >/dev/null; adb push "$OUT/inner.txt" "$sub/inner.py" >/dev/null
+  fresh clear || { blocked start "${FRESH_FAILED:-cold start did not report a reason}"; return 1; }
+  adb shell am force-stop "$PKG" >/dev/null 2>&1; sleep 1
+  { printf 'appops after clear: %s\n' "$(storage_grant)"; } >> "$OUT/setup.txt"
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 4
+
+  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
+  cshift 43; sleep 3
+  probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
+  if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land ($PROBE_WHY)"; return 1; }; sleep 1; fi
+  control_tap picker-folder KpFlow || { blocked picker 'the tap on KpFlow did not land'; return 1; }; sleep 1
+  control_tap picker-use 'USE THIS FOLDER' || { blocked picker 'the tap on USE THIS FOLDER did not land'; return 1; }; sleep 2
+  probe picker-confirm || { blocked picker-confirm "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
+  if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
+
+  # ---- the shell's own answer, before the switch -------------------------------------------------------
+  STAGE=0
+  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
+  ctrl 38; sleep 2
+  wait_pane pane-open 12 || { blocked open "no TerminalPane node appeared within 12s of Ctrl+J, so there was no terminal to read (see pane-open.xml)"; return 1; }
+  idle_wait tep-open 15 || { blocked open "the terminal did not reach a prompt after Ctrl+J (see tep-open.xml)"; return 1; }
+  dev_cmd "pwd > $PB" "$PB" 8 || { blocked before "the shell never wrote $PB, so it did not run a command on the granted root"; return 1; }
+  dev_cmd "echo \$\$ > $IB" "$IB" 8 || { blocked before "the shell never wrote $IB, so its process id on the granted root is unknown"; return 1; }
+  { printf 'pwd_before=%s\npid_before=%s\n' "$(dev_read "$PB")" "$(dev_read "$IB")"; } > "$OUT/before.txt"
+
+  # ---- the switch, by keys -----------------------------------------------------------------------------
+  STAGE=0
+  ctrl 38; sleep 1
+  skipaf || { blocked switch "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
+  cshift 44; sleep 2
+  type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 2
+  probe list-root || { blocked switch "no readable hierarchy after the command: $PROBE_WHY"; return 1; }
+  xml_has list-root 'sub/' || { blocked switch 'the folder list does not show "sub/" (see list-root.xml)' fail; return 1; }
+  key $DOWN; sleep 0.5; key $ENTER; sleep 1.5
+  probe list-in || { blocked switch "no readable hierarchy inside the child: $PROBE_WHY"; return 1; }
+  xml_has list-in 'Use this folder: /sub' || { blocked switch 'the picker is not inside sub/ (list-in.xml)' fail; return 1; }
+  key $ENTER; sleep 2
+  probe switched || { blocked switch "no readable hierarchy after the switch: $PROBE_WHY"; return 1; }
+  xml_has switched 'inner.py' || { blocked switch 'the tree does not show inner.py after the switch (switched.xml)' fail; return 1; }
+  if xml_has switched 'flow.py'; then blocked switch 'the tree still shows the parent file flow.py, so the root did not move (switched.xml)' fail; return 1; fi
+  frame switched
+
+  # ---- the shell's own answer, after the switch --------------------------------------------------------
+  STAGE=0
+  ctrl 38; sleep 2
+  wait_pane pane-open2 12 || { blocked after "no TerminalPane node appeared within 12s of showing the panel again (see pane-open2.xml)"; return 1; }
+  dev_cmd "pwd > $PA" "$PA" 8 || { blocked after "the shell never wrote $PA after the switch, so where it runs there is unknown (pane-open2.xml)" fail; return 1; }
+  dev_cmd "echo \$\$ > $IA" "$IA" 8 || true
+  { printf 'pwd_after=%s\npid_after=%s\n' "$(dev_read "$PA")" "$(dev_read "$IA")" ; } > "$OUT/after.txt"
+  local pa; pa=$(dev_read "$PA")
+  frame after
+  case "$pa" in
+    */KpFlow/sub) res CWD-AFTER "${FEAT[0]}" 1 "paths.txt before.txt after.txt (pwd after the switch: $pa)" ;;
+    */KpFlow)     blocked after "the shell runs in the granted root, not in the child folder: pwd after the switch says $pa (after.txt)" fail; return 1 ;;
+    '')           blocked after "pwd wrote nothing to $PA, so the shell did not answer after the switch (after.txt)" fail; return 1 ;;
+    *)            blocked after "the shell runs in a directory that is neither the child folder nor the granted root: pwd says $pa (after.txt)" fail; return 1 ;;
+  esac
+
+  # ---- same process or a new one ------------------------------------------------------------------------
+  STAGE=1
+  local ib ia
+  ib=$(dev_read "$IB"); ia=$(dev_read "$IA")
+  if [ -z "$ia" ]; then
+    blocked session "the shell did not write its process id after the switch, so this run cannot tell a new shell from the same one (after.txt)" ; return 1
+  fi
+  if [ "$ib" = "$ia" ]; then
+    res SESSION-SAME "${FEAT[1]}" 1 "before.txt after.txt (same pid $ib before and after the switch)"
+  else
+    blocked session "the shell answering after the switch is a different process (pid $ib before, $ia after), so its directory is a new session's starting directory, not one that moved (before.txt after.txt)" fail; return 1
+  fi
+  return 0
+}
+run_flow
