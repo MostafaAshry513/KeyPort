@@ -159,6 +159,13 @@ run_flow() {
   frame dirty
   if xml_has dirty-after 'Close palette'; then blocked after 'the palette is still open after Enter, so the row action was never invoked and nothing was refused (dirty-after.xml)'; return 1; fi
   xml_has dirty-after 'Save or close unsaved files first' || { blocked after 'Enter closed the palette and no refusal was shown for a switch with an unsaved tab (dirty-after.xml)' fail; return 1; }
+  # THE APP HAS TWO STATUS LINES THAT LOOK ALIKE FROM A DISTANCE, and only one of them is the refusal this row is about.
+  # Choosing the folder the project is already on says "Already the project folder" and moves nothing; that is what the
+  # earlier run actually did, and reading it as protection is how a no-op became a FAIL. The refusal has to be the status
+  # the screen carries, and the same screen has to still hold the edit and still mark the tab unsaved.
+  if xml_has dirty-after 'Already the project folder'; then blocked after 'the status line says the folder was already the project folder, so the switch was a same-folder no-op and this row says nothing about a refusal (dirty-after.xml)' fail; return 1; fi
+  xml_has dirty-after 'xouter = 1' || { blocked after 'the edit is no longer in the editor, so the refusal did not preserve it (dirty-after.xml)' fail; return 1; }
+  xml_has dirty-after '&#9679; flow.py' || xml_has dirty-after '● flow.py' || { blocked after 'the tab no longer shows an unsaved marker after the refusal (dirty-after.xml)' fail; return 1; }
   xml_has dirty-after 'flow.py' || { blocked after 'the tree no longer shows flow.py, so the root moved despite the refusal (dirty-after.xml)' fail; return 1; }
   if xml_has dirty-after 'inner.py'; then blocked after 'the tree shows inner.py, so the root moved to sub/ despite the unsaved tab (dirty-after.xml)' fail; return 1; fi
   res RD-DIRTY "${FEAT[0]}" 1 "dirty-after.xml dirty.png (the refusal text and the unchanged root in the same screen)"
