@@ -93,6 +93,9 @@ CHECKS = [
     # its self-test is the only thing that proves it can refuse a clause, a control, an unmeasured row and a weightless
     # step rather than printing a total that looks right.
     ('progress self-test', [PY, 'tools/progress.py', '--self-test'], {}),
+    # A NEW ROW MUST DECLARE A STEP. The rows no step evidences are a baseline, not a licence: this reds and names an id
+    # that arrived unclaimed, so the count cannot grow one row at a time under totals that look unchanged.
+    ('step declarations', [PY, 'tools/qa/step_map.py', '--check'], {}),
     ('focus bound', bash('python3 tools/qa/focus_bound_check.py --self-test && python3 tools/qa/focus_bound_check.py'), {}),
     ('doc citations', bash('python3 tools/qa/doc_citations.py --self-test && python3 tools/qa/doc_citations.py'), {}),
     ('control leg subjects', bash('python3 tools/qa/control_legs_check.py --self-test && python3 tools/qa/control_legs_check.py'), {}),

@@ -183,6 +183,9 @@ def self_test():
          any('did not parse' in p for p in criterion_pairs('clause one [SUB-OPEN')[1]))
     case('a clause with two ids is one criterion holding both', pairs[1][1] == ['RD-SWITCH', 'RD-RESTART'], pairs)
     case('the criterion text is what precedes its group', 'clause two' in pairs[1][0], pairs)
+    case('a baseline comparison names an id that arrived unclaimed',
+         check_unclaimed({'A', 'B'}, {'A'})[0] == ['B'])
+    case('a baseline comparison reports an id that became claimed', check_unclaimed({'A'}, {'A', 'B'})[1] == ['B'])
     case('a plain id list declares no criterion', criterion_pairs(rows[1][2]) == ([], []), rows[1][2])
     case('a literal bracket in prose is not a claim', criterion_pairs('Ctrl+Shift+[ ] and s$U(p[q]r)') == ([], []))
     case('a bracket in prose cannot smuggle an id into a clause',
@@ -205,9 +208,65 @@ def self_test():
     return 0 if fails == 0 else 1
 
 
+INDEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ROW_INDEX.md')
+BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'step_baseline.txt')
+
+
+def unclaimed_from_index(path=INDEX):
+    """{id} for every row of ROW_INDEX.md whose Step cell is '-' - the rows no feature row claims.
+
+    A NEW ROW MUST DECLARE A STEP. The count of rows no step evidences is a baseline, not a licence: this returns the set
+    so --check can red and name an id that arrived unclaimed, the same rule matrix_counts applies to a script's unlisted
+    ids. Without it the 772 '-' rows could grow one row at a time and every total would keep reading as if nothing had
+    been added.
+    """
+    out = set()
+    if not os.path.exists(path):
+        return None
+    for line in open(path, encoding='utf-8'):
+        if not line.startswith('|'):
+            continue
+        cells = [c.strip() for c in line.strip().strip('|').split('|')]
+        if len(cells) < 7 or cells[0] in ('Row',) or set(cells[0]) <= set('-: '):
+            continue
+        if cells[-1] == '-':
+            out.add(cells[0])
+    return out
+
+
+def baseline_read(path=BASELINE):
+    if not os.path.exists(path):
+        return set()
+    return {l.strip() for l in open(path, encoding='utf-8') if l.strip() and not l.startswith('#')}
+
+
+def check_unclaimed(now, was):
+    """(new ids, gone ids) - what a baseline comparison reports, so a red names the row that arrived unclaimed."""
+    return sorted(now - was), sorted(was - now)
+
+
 def main(argv):
     if '--self-test' in argv:
         return self_test()
+    if '--check' in argv or '--accept' in argv:
+        now = unclaimed_from_index()
+        if now is None:
+            print('step check: no ROW_INDEX.md to read - NO-SIGNAL, nothing was checked')
+            return 2
+        if '--accept' in argv:
+            open(BASELINE, 'w', encoding='utf-8').write(
+                '# ids no feature row claims, as of the tree that wrote this file. A row that arrives unclaimed reds\n'
+                '# step_map.py --check and has to be either declared in a feature row or added here on purpose.\n'
+                + '\n'.join(sorted(now)) + '\n')
+            print('step check: baseline written with %d unclaimed id(s)' % len(now))
+            return 0
+        new, gone = check_unclaimed(now, baseline_read())
+        print('step check: %d unclaimed id(s) against a baseline of %d' % (len(now), len(baseline_read())))
+        for i in new:
+            print('  NEW UNCLAIMED %-28s no feature row claims this id' % i)
+        for i in gone:
+            print('  now claimed   %-28s the baseline may drop it (--accept)' % i)
+        return 1 if new else 0
     text = open(MATRIX, encoding='utf-8').read()
     import tempfile
     with tempfile.NamedTemporaryFile('w', suffix='.md', delete=False, encoding='utf-8') as f:
