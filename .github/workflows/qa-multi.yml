@@ -148,10 +148,17 @@ jobs:
               if g not in GROUPS:
                   sys.exit('unknown group %r, known: %s' % (g, ' '.join(sorted(GROUPS))))
               s=GROUPS[g]
+              # THE FOUR-SCRIPT CAP IS ON THE FREE-FORM INPUT, NOT ON A GROUP. It exists so a hand-typed list cannot become
+              # a population nobody can reproduce from the tree - which is exactly what a group fixes, so applying it to a
+              # group caps the thing the group is for. Run 49135071126 died here ('scripts must be 1-4 plain *.sh names')
+              # with group=cert2 and seven scripts, and the run then reported a green merge over zero rows: two holes, one
+              # cause. max-parallel: 4 already bounds how many emulators run at once, and a matrix of seven is two waves.
+              if not s or any('/' in x or not x.endswith('.sh') for x in s):
+                  sys.exit('group %r must be a non-empty list of plain *.sh names' % g)
           else:
               s=[x for x in os.environ.get('SCRIPTS','').split() if x]
-          if not s or len(s)>4 or any('/' in x or not x.endswith('.sh') for x in s):
-              sys.exit('scripts must be 1-4 plain *.sh names')
+              if not s or len(s)>4 or any('/' in x or not x.endswith('.sh') for x in s):
+                  sys.exit('scripts must be 1-4 plain *.sh names')
           print('matrix='+json.dumps(s))
           print('scripts='+' '.join(s))
           sys.stderr.write('GROUP=%s -> %s\n' % (g, ' '.join(s)))
