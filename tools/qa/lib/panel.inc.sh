@@ -25,6 +25,12 @@ panel_state3() { # name : 0 the panel is up, 1 it is not, 2 the screen could not
   [ -s "$OUT/$1.xml" ] || return 2
   grep -q '<hierarchy' "$OUT/$1.xml" 2>/dev/null || return 2
   grep -q 'TerminalPane' "$OUT/$1.xml" 2>/dev/null && return 0
+  # THE HEADER IS THE SECOND READING, AND ON A SPLIT SCREEN IT IS THE ONLY ONE. 48445505345's 27t.xml carries no TerminalPane
+  # node while a terminal is plainly on screen, and a state reader that can only see the node calls that "not up" - in
+  # ensure_panel it presses Ctrl+J, which CLOSES the terminal that was already there, and the loop then oscillates. The pane
+  # header ("Terminal 1/1  shell (ash)") is drawn exactly when a terminal is on screen and is absent when the panel is hidden
+  # (run 49090027599: pane-open.xml 1/1, pane-new.xml 2/2, pane-hidden.xml none), so it answers the same question.
+  grep -q 'Terminal [0-9][0-9]*/[0-9][0-9]*' "$OUT/$1.xml" 2>/dev/null && return 0
   return 1
 }
 PANEL_LAST=""; PANEL_WHY=""

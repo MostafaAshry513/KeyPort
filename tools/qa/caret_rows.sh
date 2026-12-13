@@ -41,6 +41,10 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/ready.inc.sh"
 . "$(dirname "$0")/lib/split.inc.sh"
 . "$(dirname "$0")/lib/type_verified.inc.sh"   # F08-RUN types 200 characters; the helper proves they arrived before the row judges the palette
+. "$(dirname "$0")/lib/panel.inc.sh"   # ensure_panel: Ctrl+J is a toggle, so the terminal is read before the chord is pressed
+for _fn in ensure_panel ensure_hidden; do
+  declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so lib/panel.inc.sh was not sourced" >&2; exit 3; }
+done
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -1007,7 +1011,9 @@ elif [ -z "$S26" ]; then
 else
   res R06-TOGGLE-RAPID "Ctrl+\\ x10 quickly (no crash/ANR)" 1 "$PN editor pane(s) after ten toggles, status $S26, no crash in logcat"
 fi
-tmark; ctrl j; sleep 1; line "echo SPLIT_TERM"; sleep 2; shot 27-split-term; dump 27t >/dev/null
+tmark
+if ensure_panel cr-27t 4; then
+  line "echo SPLIT_TERM"; sleep 2; shot 27-split-term; dump 27t >/dev/null
 # THE TERMINAL HAS TO ANSWER, NOT JUST EXIST. "see 27-split-term.png" was a hardcoded 1: green on a build whose terminal
 # drew nothing, because a pane on screen with no text is not an answer. The pane's accessibility node holds the visible
 # rows, and the shell's own output is a row that is exactly SPLIT_TERM - term_out_line refuses the echoed command line,
@@ -1040,6 +1046,11 @@ else
   else
     res R06-TERMINAL "terminal works with split on" 0 "the shell answered '${TFILE:-nothing}' instead of SPLIT_TERM in $AF/qa-split-term.txt (terminal text: '$(printf '%s' "$TT" | tail -n 3 | tr '\n' '|')'; ${TSAY}; 27-split-term.png is the visual record)"
   fi
+fi
+else
+  # NO CHORD PRESSED, NO PRODUCT VERDICT. Ctrl+J toggles, so a press made with the panel already up closes it and every reading
+  # in this block would describe a screen with no terminal. The helper presses only when the panel is proven down.
+  resn R06-TERMINAL "terminal works with split on" "the terminal panel could not be brought up, so no terminal was opened and nothing was typed into one: ${PANEL_WHY:-see panel.txt}"
 fi
 
 # --------------------------------------------------------------------------------------------------------

@@ -30,12 +30,42 @@ resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 ROWS=(SUB-BACK)
-FEAT=('from a subfolder the granted root is a keyboard destination in the picker, and choosing it moves the project back without a new grant and without the system picker')
+# KEYED BY ROW ID, NOT BY POSITION: a caption that is addressed by index is a caption that can describe
+# another row's feature after a reordering, which is exactly how run 49090027599's TERM-NEWROOT green came to print
+# TERM-CONTINUES's sentence.
+declare -A FEAT=(
+ ['SUB-BACK']='from a subfolder the granted root is a keyboard destination in the picker, and choosing it moves the project back without a new grant and without the system picker'
+)
+# A ROW MUST BE EMITTED WITH ITS OWN SENTENCE, NOT WITH WHATEVER SITS AT ITS INDEX. Run 49090027599 shipped TERM-NEWROOT's
+# PASS carrying TERM-CONTINUES's sentence because the rows were addressed by position. The captions are keyed by row id, so a
+# wrong pairing cannot be written; caption_selftest refuses to start if the two lists disagree at all, and caption_audit reads
+# the finished ledger and names any row that was not written against its own sentence.
+caption_selftest() {
+  local r k bad=0
+  for r in "${ROWS[@]}"; do
+    [ -n "${FEAT[$r]:-}" ] || { printf 'FATAL: row %s has no caption of its own\n' "$r" >&2; bad=1; }
+  done
+  for k in "${!FEAT[@]}"; do
+    case " ${ROWS[*]} " in *" $k "*) ;; *) printf 'FATAL: caption %s belongs to no row in ROWS\n' "$k" >&2; bad=1 ;; esac
+  done
+  [ "$bad" = 0 ] || exit 3
+}
+caption_audit() {
+  local r bad=0
+  : > "$OUT/caption-audit.txt"
+  for r in "${ROWS[@]}"; do
+    grep -F -- "| $r | ${FEAT[$r]} |" "$OUT/results.md" >/dev/null 2>&1 \
+      || { printf 'caption audit: row %s was not emitted with its own caption\n' "$r" >> "$OUT/caption-audit.txt"; bad=1; }
+  done
+  [ "$bad" = 0 ] && printf 'caption audit: every row was emitted with its own sentence\n' >> "$OUT/caption-audit.txt"
+  return 0
+}
+caption_selftest
 STAGE=0
 blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
   crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
   printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee "$OUT/stop.txt"
-  if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" "$why"; fi
+  if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why"; fi
   return 1; }
 PROBE_WHY=""
 probe() { local name=$1 i=0
@@ -134,7 +164,7 @@ run_flow() {
   adb shell settings put global animator_duration_scale 0
   { adb shell wm size; adb shell wm density; } > "$OUT/geometry.txt" 2>&1
   adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
-  LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true' EXIT
+  LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true; caption_audit' EXIT
   anr_suppress "$OUT" setup || true
   local dir=/sdcard/Documents/KpFlow
   local sub=$dir/sub
@@ -196,7 +226,7 @@ run_flow() {
   xml_has back-after 'KpFlow' || { blocked back 'the tree does not show KpFlow after choosing the destination, so the project did not return to the granted root (back-after.xml)' fail; return 1; }
   xml_has back-after 'flow.py' || { blocked back 'the tree does not show the granted root own file flow.py, so the project did not return to the granted root (back-after.xml)' fail; return 1; }
   if xml_has back-after 'inner.py'; then blocked back 'the tree still shows the child file inner.py, so the project is still in sub/ (back-after.xml)' fail; return 1; fi
-  res SUB-BACK "${FEAT[0]}" 1 "back-list.xml back-after.xml back.png (the destination listed from sub/, and the granted root's own files after choosing it)"
+  res SUB-BACK "${FEAT['SUB-BACK']}" 1 "back-list.xml back-after.xml back.png (the destination listed from sub/, and the granted root's own files after choosing it)"
   return 0
 }
 run_flow
