@@ -99,7 +99,7 @@ caption_selftest
 # without claiming this run wrote it, while a declared dump that is missing still reds the row.
 # THE SET A CELL MAY STAND ON, which is every dump this script can name in evidence - not every file it writes (the stopped-*.png and
 # waiting-*.png frames are diagnostics nothing cites). A cell that names a file outside this list is prose and is not checked.
-ROW_OUTPUTS="results.md paths.txt stop.txt caption-audit.txt opened-big.xml opened-scroll.xml scrolled.xml scrolled1.xml scrolled2.xml scrolled3.xml opened-noedit.xml afterkey.xml opened-ctrl.xml ctrl-key.xml opened-crlf.xml typed-crlf.xml saved-crlf.xml before.bin after.bin gotoline.xml pal-opened-big.xml pal-opened-scroll.xml pal-opened-noedit.xml pal-opened-crlf.xml af.xml af2.xml picker-open.xml picker-doc.xml picker-folder.xml picker-use.xml picker-confirm.xml picker-allow.xml"
+ROW_OUTPUTS="results.md paths.txt stop.txt caption-audit.txt opened-big.xml opened-scroll.xml scrolled.xml scrolled1.xml scrolled2.xml scrolled3.xml preenter-enter.xml preenter-tap.xml postenter-enter.xml postenter-tap.xml gotofield-enter.xml gotofield-tap.xml gotogo-enter.xml gotogo-tap.xml opened-noedit.xml afterkey.xml opened-ctrl.xml ctrl-key.xml opened-crlf.xml typed-crlf.xml saved-crlf.xml before.bin after.bin gotoline.xml pal-opened-big.xml pal-opened-scroll.xml pal-opened-noedit.xml pal-opened-crlf.xml af.xml af2.xml picker-open.xml picker-doc.xml picker-folder.xml picker-use.xml picker-confirm.xml picker-allow.xml"
 STAGE=0
 # A ROW ID IS WRITTEN ONCE: the same guard persist_rows.sh carries, so a row recorded out of order can never be emitted twice.
 WROTE=" "
@@ -214,6 +214,60 @@ sfield() { # status fields, key : the value
 }
 # WHICH FILE IS OPEN IS THE TAB, AND THE TAB'S NAME LIVES IN ITS CONTENT-DESC: "Close tab <name>".
 tab_open() { grep -q "content-desc=\"Close tab $2\"" "$OUT/$1.xml" 2>/dev/null; }
+# IS THE GOTO PROMPT UP? Its field is labelled "Go to line: " and its affordance "(Enter go)", so a dump says which state the screen
+# was in - a prompt that is still up means the Enter never submitted, and a prompt that is gone with no status line means something
+# else closed it. The two readings decide whether a missing jump is the harness or the app.
+goto_prompt_present() { grep -q -e 'Go to line' -e '(Enter go)' "$OUT/$1.xml" 2>/dev/null; }
+# THE FIELD'S OWN TEXT AND FOCUS: the goto input draws its caret as a block and its hint as "(Enter go)", so the node that carries
+# either is the field, and its text says whether the typed number landed there.
+field_node() { # dump : the goto field node's text and focused attribute, as text<TAB>focused
+  python3 - "$OUT/$1.xml" <<'PYF'
+import sys, re, html
+x = open(sys.argv[1], errors='ignore').read()
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    t = re.search(' text="([^"]*)"', n)
+    t = html.unescape(t.group(1)) if t else ''
+    if ('\u2588' in t) or ('Enter go' in t):
+        f = re.search(' focused="([^"]*)"', n)
+        print((t + '\t' + (f.group(1) if f else '?')))
+        raise SystemExit(0)
+PYF
+}
+field_text() { field_node "$1" | cut -f1; }
+field_focused() { field_node "$1" | cut -f2; }
+# WAS THE SOFT KEYBOARD UP? A keyboard over the bottom of the app is the most likely reason a status line that was there before is
+# missing at dump time, so both dumps record it and the row can say which.
+ime_state() { adb shell dumpsys input_method 2>/dev/null | grep -E 'mInputShown|mServedView' | tr -d '\r' | tr '\n' ' ' | cut -c1-160; }
+# WHAT THE APP ITSELF SAW OF THE KEYSTROKES. The digits arrive by the unicodeChar arm, not by the ENTER arm, and barKey's ENTER arm
+# closes the prompt and calls goFocus(FOCUS.EDITOR) before it looks at the number - so a closed prompt with no jump says nothing about
+# where the digits went. dispatchKeyEvent logs every key it receives with its focus (MainActivity.kt:1960); the window after this
+# row's own mark is the only honest place to read it, and the row writes which of QA's three cases it saw.
+key_window() { # mark : code:action:focus for every key the app logged after the mark
+  tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep 'dpad-key code=' | tr -d '\r' \
+    | sed -E 's/.*dpad-key code=([0-9-]+) action=([0-9]+) focus=([A-Za-z]+).*/\1:\2:\3/' | paste -sd, -; }
+key_digits() { # mark : how many digit key-downs (0..9 = codes 7..16) the app logged
+  tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep 'dpad-key code=' | tr -d '\r' \
+    | grep -cE 'dpad-key code=(7|8|9|10|11|12|13|14|15|16) action=0'; }
+key_enter() { # mark : how many ENTER key-downs (code 66) the app logged
+  tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep 'dpad-key code=' | tr -d '\r' \
+    | grep -c 'dpad-key code=66 action=0'; }
+# THE VERDICT IS THE KEYS', NOT THE KEYBOARD'S. QA's three cases, in the row's own words.
+goto_cause_cell() {
+  case "$KCAUSE" in
+    unlogged) printf 'its goto field held %s while the app logged no digit key line (keys seen: %s), so the digits reached it by a path its key log does not cover - recorded, and the jump still did not happen' "'$PRE_FIELD'" "${KEYW:-none}" ;;
+    ours)     printf 'the app logged no digit key line in this window (keys seen: %s), so the keystrokes never reached it - the harness, not the app' "${KEYW:-none}" ;;
+    noenter)  printf 'the app logged the digits (keys seen: %s) but no ENTER key line, so the submit never reached it - the harness, not the app' "${KEYW:-none}" ;;
+    dropped)  printf 'the app logged the digits (keys seen: %s) and the goto field was empty at the dump, so it took the digits in the unicodeChar arm and dropped them - a product finding' "${KEYW:-none}" ;;
+    lostjump) printf 'the app logged all four keys (keys seen: %s) with its own goto field holding %s, and the caret never moved: barKey ENTER-arm closes the prompt and loses the number - a product finding' "${KEYW:-none}" "'$PRE_FIELD'" ;;
+  esac; }
+goto_cause_product() { case "$KCAUSE" in dropped|lostjump) return 0 ;; *) return 1 ;; esac; }
+goto_stop() { # $1 = the measurement that failed; writes the row and returns 1
+  local WHY; WHY=$(goto_cause_cell)
+  if goto_cause_product; then blocked scroll "$1: $WHY (paths.txt, logcat-full.txt)" fail
+  else waiting scroll "$1: $WHY (paths.txt, logcat-full.txt)"; fi
+  return 1; }
 # THE MODIFIED MARKER IS A PREFIX ON THE TAB'S TEXT NODE, NOT IN THE CONTENT-DESC. Prints yes, no, or absent when the strip does not
 # expose a text node for that tab at all - and an absent node drops the witness rather than failing on it.
 tab_modified() {
@@ -377,13 +431,44 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
     waiting scroll "the Ctrl+G chord opened the find bar ('Find: ' in gotoline.xml), so the number below would have been a search term and no jump could happen - the chord, not the app"
   else
   # THE GOTO FIELD ACCEPTS DIGITS ONLY (MainActivity.kt:3031-3035), so the typed number cannot leak a character into the buffer.
-  type_text "400"; sleep 1; key enter; sleep 3
+  # TWO MEASUREMENTS, AND THE FIRST ONE IS THE PRODUCT QUESTION. Run 49110700312's prompt was up with its field and its "(Enter go)"
+  # and the document never moved. So the row asks twice: hardware Enter first - a keyboard-first IDE that does not take Enter in its
+  # own field is a defect, not a harness problem - and then the app's own affordance, tapped, as a second measurement beside it. The
+  # tap never replaces the Enter; both are recorded and the row says which one moved the caret.
+  local METHOD JUMPED="" PRE_PROMPT=no PRE_FIELD="" PRE_FOCUS="" PRE_LN="" PRE_IME="" POST_PROMPT=no POST_IME="" LN_AFTER=""
+  local KCAUSE="" KEYW="" KDIG=0 KENTER=0
+  for METHOD in enter tap; do
+    local MK; MK=$(mark_log)             # this attempt's own mark: the keys read below are the ones this attempt sent
+    control_tap "gotofield-$METHOD" 'Enter go' >/dev/null 2>&1 || true
+    type_text "400"; sleep 1
+    probe "preenter-$METHOD" || continue
+    goto_prompt_present "preenter-$METHOD" && PRE_PROMPT=yes
+    PRE_FIELD=$(field_text "preenter-$METHOD"); PRE_FOCUS=$(field_focused "preenter-$METHOD")
+    PRE_LN=$(sfield "$(status_fields "$(status_line "preenter-$METHOD")")" ln)
+    PRE_IME=$(ime_state)
+    if [ "$METHOD" = enter ]; then key enter; else control_tap "gotogo-$METHOD" '(Enter go)' >/dev/null 2>&1 || true; fi
+    sleep 3
+    probe "postenter-$METHOD" || continue
+    POST_PROMPT=no; goto_prompt_present "postenter-$METHOD" && POST_PROMPT=yes
+    POST_IME=$(ime_state)
+    LN_AFTER=$(sfield "$(status_fields "$(status_line "postenter-$METHOD")")" ln)
+    KEYW=$(key_window "$MK"); KDIG=$(key_digits "$MK"); KENTER=$(key_enter "$MK")
+    { printf 'goto_method=%s\ngoto_field_text=%s\ngoto_field_focused=%s\ngoto_ln_before=%s\ngoto_ime_before=%s\ngoto_prompt_after=%s\ngoto_ime_after=%s\ngoto_ln_after=%s\ngoto_keys=%s\ngoto_digit_keydowns=%s\ngoto_enter_keydowns=%s\n' \
+        "$METHOD" "$PRE_FIELD" "$PRE_FOCUS" "${PRE_LN:-}" "$PRE_IME" "$POST_PROMPT" "$POST_IME" "${LN_AFTER:-}" "$KEYW" "$KDIG" "$KENTER" >> "$OUT/paths.txt"; }
+    [ "${LN_AFTER:-}" = 400 ] && { JUMPED=$METHOD; break; }
+  done
   # THE DUMP MUST CARRY A SURFACE. Run 49106352784's scrolled dump held neither a status line nor an editor node because it was taken
   # while the IME was closing and the editor was resizing, so the row read a screen that was mid-transition. Three attempts, a second
   # apart, each dump required to carry an editor node or a status line; on exhaustion the row says what every dump lacked and quotes
   # the logcat line that explains it.
   local ATT=0 SURF=no SURF_WHY=""
-  while [ "$ATT" -lt 3 ]; do
+  # WHICH OF QA'S THREE CASES THIS ATTEMPT IS, written whether or not the jump landed so a later row can read the keys too.
+  if [ "${KDIG:-0}" -eq 0 ]; then case "$PRE_FIELD" in *400*) KCAUSE=unlogged ;; *) KCAUSE=ours ;; esac
+  elif [ "${KENTER:-0}" -eq 0 ]; then KCAUSE=noenter
+  else case "$PRE_FIELD" in *400*) KCAUSE=lostjump ;; "") KCAUSE=dropped ;; *) KCAUSE=ours ;; esac; fi
+  { printf 'goto_cause=%s\ngoto_cause_product=%s\n' "$KCAUSE" "$(goto_cause_product && echo yes || echo no)" >> "$OUT/paths.txt"; }
+  if [ -n "$JUMPED" ]; then cp "$OUT/postenter-$JUMPED.xml" "$OUT/scrolled.xml" 2>/dev/null; SURF=yes; fi
+  while [ "$SURF" != yes ] && [ "$ATT" -lt 3 ]; do
     ATT=$((ATT+1))
     if probe "scrolled$ATT"; then
       if [ -n "$(status_line "scrolled$ATT")" ] || grep -q 'CodeEditor' "$OUT/scrolled$ATT.xml" 2>/dev/null; then
@@ -395,24 +480,27 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
     fi
     sleep 1
   done
-  { printf 'scroll_surface_attempts=%s\nscroll_surface_why=%s\n' "$ATT" "${SURF_WHY:-none}"; } >> "$OUT/paths.txt"
+  local POST_PROMPT=no
+  goto_prompt_present scrolled && POST_PROMPT=yes
+  { printf 'scroll_surface_attempts=%s\nscroll_surface_why=%s\ngoto_prompt_after_enter=%s\n' "$ATT" "${SURF_WHY:-none}" "$POST_PROMPT" >> "$OUT/paths.txt"; }
   if [ "$SURF" != yes ]; then
-    local IME; IME=$(grep_since "$MKS" 'settings-ime|sticky-rows')
-    waiting scroll "three dumps after the jump carried no surface - $SURF_WHY the logcat at this point holds '$(printf '%s' "$IME" | cut -c1-160)' (paths.txt logcat-full.txt)"
+    goto_stop "three dumps after the jump carried no surface - $SURF_WHY the goto prompt was ${PRE_PROMPT} before the submit and ${POST_PROMPT} after it"
   else
   local S1 F1 LN
   S1=$(status_line scrolled); F1=$(status_fields "$S1"); LN=$(sfield "$F1" ln)
   { printf 'scroll_status_line_after=%s\nscroll_ln=%s\n' "$S1" "${LN:-}" >> "$OUT/paths.txt"; }
   # A SURFACE IS NOT ALWAYS BOTH SURFACES: run 49109478633's first attempt carried an editor node and no status line, and the row then
   # fell through its own if and wrote nothing at all. An absent status line here is NO-SIGNAL with that reason, never silence.
-  [ -n "$S1" ] || { waiting scroll "the dump after the jump carries an editor node but no status line, so this row cannot read the caret's line (scrolled.xml)"; }
+  if [ -z "$S1" ]; then
+    goto_stop "the dump after the submit carries an editor node but no status line, so this row cannot read the caret's line (field '$PRE_FIELD' focused=$PRE_FOCUS, prompt ${PRE_PROMPT} before and ${POST_PROMPT} after, keyboard '$PRE_IME' then '$POST_IME')"; return 1
+  fi
   if [ -n "$S1" ]; then
   # jumpToLine CLAMPS TO THE LAST LINE (MainActivity.kt:3027-3030), so a miss reads Ln 500 rather than "no change" - name that case.
   if [ "${LN:-}" = 500 ]; then
-    blocked scroll "the status line reads Ln 500, the fixture's last line, so the go-to-line target was clamped: the chord or the number did not land (paths.txt)" fail; return 1
+    goto_stop "the status line reads Ln 500, the fixture's last line, so the go-to-line target was clamped"; return 1
   fi
-  buffer_has scrolled "line 400 " || { blocked scroll "the dump after go-to-line holds no editor text carrying 'line 400 ' and the status line reads '${S1:-no status line}' (Ln=${LN:-none}), so the far line was not drawn - a Ln other than 400 is the number not taking (scrolled.xml paths.txt)" fail; return 1; }
-  [ "${LN:-}" = 400 ] || { blocked scroll "the editor text holds line 400 but the status line reads '${S1:-no status line}', not Ln 400 (paths.txt)" fail; return 1; }
+  buffer_has scrolled "line 400 " || { goto_stop "the dump after go-to-line holds no editor text carrying 'line 400 ' and the status line reads '${S1:-no status line}' (Ln=${LN:-none}), so the far line was not drawn"; return 1; }
+  [ "${LN:-}" = 400 ] || { goto_stop "the editor text holds line 400 but the status line reads '${S1:-no status line}', not Ln 400"; return 1; }
   tab_open scrolled "scroll-$TAG.txt" || { blocked scroll "the tab no longer names scroll-$TAG.txt after the jump (scrolled.xml)" fail; return 1; }
   res BIG-SCROLL "${FEAT['BIG-SCROLL']}" 1 "paths.txt scrolled.xml (the editor holds 'line 400 ', the status line reads '$S1', and the tab names scroll-$TAG.txt)$(cont_note)$(id_note "$MKS" 'file.window')"
   fi
