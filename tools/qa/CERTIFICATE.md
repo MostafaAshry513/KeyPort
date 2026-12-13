@@ -331,14 +331,18 @@ Limits:
   with its own 0.4 points rather than a split of R18's criteria.
 - Both the product (`4879dcb4` on `feat/open-subfolder`) and the criteria (`28f45d18`, same branch) are unmerged. This
   certificate is about a build no release contains yet.
-- RD-DIRTY's cell still reads "the refusal text was no in the dump", and that is a fact about this run's row rather than
-  about the app: between the refusal (`id=folder.dirty` at 19:54:16.721) and the dump, logcat carries a `dpad-key code=66
-  action=0` at 19:54:20.392, and every ACTION_DOWN clears `statusMsg` (`dispatchKeyEvent`), so the row's own keypress
-  cleared the message before it dumped. The verdict does not read that field - it comes from `folder_dirty_events=1`, no
-  `folder.same`, and the tree still holding `inner.py` - so nothing in this entry turns on it. The fix is the row's: take
-  the dump immediately after the refused Enter, before any further key, which is the rule TERM-EXPLICIT follows. The row also
-  does not record the layout values (`squeeze=1 term=0`) beside `screen_text`, so its cell will keep reading "no" and a later
-  reader will re-open this question; recording them is a row change owed, not a certificate change.
+- RD-DIRTY's cell still reads "the refusal text was no in the dump", and on this run that is NOT the row clearing its own
+  evidence - it is an absence this entry does not explain. The sequence, from the row's own logcat and the dump's file
+  time: the refusal is said at 19:54:16.721; the accessibility dump is taken at 19:54:18.427 (uiautomator launcher at
+  :18.427, `dirty-after.xml` written at :24); there is no ACTION_DOWN between the two - the next key, `dpad-key code=66
+  action=0`, is at 19:54:20.392, AFTER the dump; there is no later `op=status` line, so no second `say()` replaced the
+  sentence; and the last layout line before the dump reads `squeeze=1 term=0`, the state in which the strip above the
+  editor is the renderer. So the message was set, a renderer applied, and the text was still not in the dump. The verdict
+  does not read that field - it comes from `folder_dirty_events=1`, no `folder.same`, and the tree still holding
+  `inner.py` - so nothing this entry certifies turns on it, but by QA's own test (no key, no later say) this is a
+  product-side question and it is recorded as open rather than as a product finding: the mechanism is not traced, and the
+  row records neither the layout values nor a dump of the strip, so the next step is to record both beside `screen_text`
+  and re-read it on the next run.
 - Population, read from each leg's own output rather than from the merge, which does not carry these lines:
   subfolder_switch 2 of 2, subfolder_back_to_root 1 of 1, subfolder_restart_dirty 3 of 3, term_newroot_explicit 3 of 3,
   persist_rows 3 of 3, bigfile_rows 4 of 4, rotate_rows 3 of 3 - 19 declared rows, plus ENV-KVM and ENV-ADB which the
