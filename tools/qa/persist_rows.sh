@@ -74,13 +74,24 @@ caption_audit() {
 }
 caption_selftest
 STAGE=0
+# A ROW ID IS WRITTEN ONCE. KILL-KIND is emitted before the restart it is read with, so STAGE goes 2 and then back to 0, and
+# blocked()'s not-run loop re-emitted indices 1 and 2 - run 49101011184's ledger carried PERSIST-KILL-KIND twice, once as the FAIL
+# above and once as "not run". Every emitter marks its id here and the not-run loop skips what has already been written, which also
+# protects the next row that has to be recorded out of order.
+WROTE=" "
+mark_written() { WROTE="$WROTE$1 "; }
+written() { case "$WROTE" in *" $1 "*) return 0 ;; esac; return 1; }
 blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
   crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
   # tee -a, NOT tee: with the continuation below there can be several stops in one session, and an overwriting tee kept only the
   # last one - which loses the first cause, usually the one that matters.
   printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee -a "$OUT/stop.txt"
   if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why"; fi
-  for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: the session stopped at $1"; done
+  mark_written "${ROWS[$STAGE]}"
+  for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do
+    written "${ROWS[$i]}" && continue
+    resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: the session stopped at $1"; mark_written "${ROWS[$i]}"
+  done
   return 1; }
 # A ROW THAT CANNOT MEASURE BECAUSE THE PRODUCT HAS NOT SPOKEN YET IS NOT A SESSION THAT ENDED. blocked() still ends the session:
 # a missing dump, a dead device or an open that did not happen is every row's problem, not one row's. waiting() records the row as
@@ -91,6 +102,7 @@ waiting() { frame "waiting-${1}"; local why="$2"
   crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
   printf 'Waiting at %s (nosignal): %s\n' "$1" "$why" | tee -a "$OUT/stop.txt"
   resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why"
+  mark_written "${ROWS[$STAGE]}"
   CONTINUED_FROM="$1"
   return 0; }
 # A ROW THAT RUNS AFTER A WAITED ONE SAYS SO: without the note a later PASS reads as if the session ran straight through.
@@ -112,7 +124,8 @@ waiting() { frame "waiting-${1}"; local why="$2"
 
 resn() { local r=MANUAL
   # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED (run 49091197253 wrote FAIL with NO-SIGNAL evidence when emulator-5554 vanished).
-  if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed && r=FAIL; fi
+  # ROW_EXPECT_DEAD=1 exempts a recording row written while the app is meant to be dead - see the note in lib/row_cells.inc.sh.
+  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed && r=FAIL; fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 
@@ -267,7 +280,8 @@ run_flow() {
     resn PERSIST-KILL-KIND "${FEAT['PERSIST-KILL-KIND']}" "the logcat window holds neither a force-stop line nor an OS kill line for $PKG, so this run cannot say which kill it did (paths.txt)"
   else
     # NEVER PASS: it is a recorded fact about the run, and its sentence carries the limit PERSIST-REOPEN inherits.
-    resm PERSIST-KILL-KIND "${FEAT['PERSIST-KILL-KIND']}" 1 "paths.txt (kill_kind=$KILL_KIND, line: $(printf '%s' "$KILL_LINE" | cut -c1-120)); a restore after $KILL_KIND proves less than a restore after an OS kill, and PERSIST-REOPEN is read with that limit"
+    ROW_EXPECT_DEAD=1 resm PERSIST-KILL-KIND "${FEAT['PERSIST-KILL-KIND']}" 1 "paths.txt (kill_kind=$KILL_KIND, line: $(printf '%s' "$KILL_LINE" | cut -c1-120)); a restore after $KILL_KIND proves less than a restore after an OS kill, and PERSIST-REOPEN is read with that limit"
+    mark_written PERSIST-KILL-KIND
   fi
 
   # ---- restart, then PERSIST-REOPEN reads the restore against the tag ------------------------------------
