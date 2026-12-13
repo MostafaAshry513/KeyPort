@@ -352,7 +352,7 @@ run_flow() {
 
   # ---- 3. the terminal: echo read back, then visible output of the same file ------------------------
   STAGE=2
-  ctrl 38; sleep 2                      # Ctrl+J: panel opens, focus moves to the terminal
+  ensure_panel pane-open 4 || { blocked run "no TerminalPane node after four Ctrl+J checks (panel.txt)"; return 1; }
   idle_wait tvopen 15; local irc=$?
   [ "$irc" = 2 ] && { blocked terminal-open "the terminal pane could not be read: $(pane_unreadable_why tvopen)"; return 1; }
   [ "$irc" = 1 ] && { blocked terminal-open 'the shell showed no empty prompt within 15s of Ctrl+J (see tvopen.xml)'; return 1; }
@@ -372,7 +372,7 @@ run_flow() {
 
   # ---- 4. back to the editor, and a new keystroke lands in the document -----------------------------
   STAGE=3
-  ctrl 38; sleep 2                      # Ctrl+J with the terminal focused: panel closes, focus returns to the editor
+  ensure_hidden pane-hidden 4 || { blocked run "the terminal panel could not be hidden (panel.txt)"; return 1; }
   edit_digit 10                         # KEYCODE_3: value = 2 -> value = 3
   probe returned || { blocked return "no readable hierarchy after the return to the editor: $PROBE_WHY"; return 1; }
   adb exec-out cat "$dir/$file" > "$OUT/returned.txt"
