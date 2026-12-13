@@ -99,11 +99,26 @@ def clause_state(ids, verdicts):
                                        if verdicts.get(i) != 'PASS'), 0)
 
 
+def manual_clause_state(ids, verdicts):
+    """(state, ok) for a clause a human signs: a MANUAL row in the ledger satisfies it, nothing else does.
+
+    A PASS cannot satisfy a manual-only clause, because the declaration says no row asserts it; if a PASS is present the
+    clause still counts only when a MANUAL row is there too, and the line says so rather than quietly upgrading a
+    signature into a measurement.
+    """
+    missing = [i for i in ids if verdicts.get(i) != 'MANUAL']
+    if not missing:
+        return 'MANUAL (signed)', 1
+    return ('attested but unsigned: ' + ', '.join('%s=%s' % (i, verdicts.get(i) or 'absent') for i in missing), 0)
+
+
 def compute(weights, certified, declared, get_ledger, total):
     """(lines, instrument, attested) - the arithmetic, with every input a parameter so it can be tested."""
     lines = []
     instrument = 0.0
     attested = 0.0
+    attested_steps = []
+    instrument_steps = []
     for step in sorted(certified):
         run = certified[step]
         v = get_ledger(run)
@@ -121,18 +136,38 @@ def compute(weights, certified, declared, get_ledger, total):
         _name, (clauses, problems) = declared[step]
         w = weights[step]
         covered = 0
+        manual_flags = [bool(c[2]) for c in clauses]
         lines.append('%s (%s of %s): %d declared clause(s), ledger run %s' % (step, w, total, len(clauses), run))
-        for text, ids in clauses:
-            state, ok = clause_state(ids, v)
+        for text, ids, manual in clauses:
+            state, ok = manual_clause_state(ids, v) if manual else clause_state(ids, v)
             covered += ok
-            lines.append('    [%s] %s -> %s' % ('x' if ok else ' ', ', '.join(ids), state))
+            lines.append('    [%s] %s -> %s%s' % ('x' if ok else ' ', ', '.join(ids), state,
+                                                  '   (manual-only by declaration)' if manual else ''))
         for pr in problems:
             lines.append('    DECLARATION PROBLEM: %s' % pr)
+        # THREE OUTCOMES, NEVER A SPLIT. All clauses manual-only and signed -> the weight is attested; none manual-only and
+        # every clause asserted -> the weight is instrument; anything in between is reported unmeasured with the reason and
+        # counted in NEITHER subtotal. The tempting version splits the weight between the two, and a reader who sees a step
+        # split will add the halves and believe the sum - and the sum of a measurement and a signature is not a measurement.
+        if clauses and all(manual_flags):
+            complete = covered == len(clauses) and not problems
+            lines.append('    %s: %d of %d manual-only clause(s) signed -> %s of %s attested'
+                         % (step, covered, len(clauses), w if complete else 0.0, total))
+            if complete:
+                attested += w
+                attested_steps.append(step)
+            continue
+        if any(manual_flags):
+            lines.append('    %s: MIXED declaration - %d manual-only clause(s) and %d instrument clause(s). Reported'
+                         ' unmeasured with this reason and counted in NEITHER subtotal: "some of it is attested" is not a'
+                         ' category.' % (step, sum(manual_flags), len(manual_flags) - sum(manual_flags)))
+            continue
         complete = bool(clauses) and covered == len(clauses) and not problems
         lines.append('    %s: %d of %d clauses covered -> %s of %s'
                      % (step, covered, len(clauses), w if complete else 0.0, total))
         if complete:
             instrument += w
+            instrument_steps.append(step)
     for step in sorted(declared):
         if step in weights or step in certified:
             continue
@@ -140,7 +175,7 @@ def compute(weights, certified, declared, get_ledger, total):
         if clauses:
             lines.append('no weight for %s: %d declared clause(s) and no weight in the effort table'
                          % (step, len(clauses)))
-    return lines, instrument, attested
+    return lines, instrument, attested, instrument_steps, attested_steps
 
 
 def self_test():
@@ -164,32 +199,53 @@ def self_test():
     case('a control-only clause has no asserting id', clause_state(['D-ONE-CTL'], v) == ('no asserting id - controls only', 0))
     case('a control never satisfies a clause it shares with a failing id',
          clause_state(['B-ONE', 'D-ONE-CTL'], v) == ('FAIL: B-ONE', 0))
-    declared = {'R18': ('r18', ([('c1', ['A-ONE']), ('c2', ['A-TWO'])], [])),
-                'R19': ('r19', ([('c1', ['C-ONE'])], [])),
-                'R20': ('r20', ([('c1', ['A-ONE'])], ['a clause names no id: x']))}
-    lines, inst, att = compute({'R18': 1.0}, {'R18': 'RUN'}, declared, lambda r: v, 100.0)
+    declared = {'R18': ('r18', ([('c1', ['A-ONE'], False), ('c2', ['A-TWO'], False)], [])),
+                'R19': ('r19', ([('c1', ['C-ONE'], False)], [])),
+                'R20': ('r20', ([('c1', ['A-ONE'], False)], ['a clause names no id: x']))}
+    lines, inst, att, _is, _as = compute({'R18': 1.0}, {'R18': 'RUN'}, declared, lambda r: v, 100.0)
     case('a step with every clause covered earns its weight', inst == 1.0, lines)
     case('the instrument total is the weight, not a fraction of the clauses', inst == 1.0, inst)
-    lines, inst, _ = compute({'R18': 1.0}, {'R18': 'RUN'}, declared, lambda r: {'A-ONE': 'PASS'}, 100.0)
+    lines, inst, _a, _i, _s = compute({'R18': 1.0}, {'R18': 'RUN'}, declared, lambda r: {'A-ONE': 'PASS'}, 100.0)
     case('one uncovered clause zeroes the step', inst == 0.0, lines)
     case('the uncovered clause is printed with the id that was not measured',
          any('A-TWO=absent' in l for l in lines), lines)
-    lines, inst, _ = compute({'R18': 1.0}, {'R18': 'RUN'}, declared, lambda r: None, 100.0)
+    lines, inst, _a, _i, _s = compute({'R18': 1.0}, {'R18': 'RUN'}, declared, lambda r: None, 100.0)
     case('a missing ledger is unmeasured and counted nowhere',
          inst == 0.0 and any('no ledger file' in l for l in lines), lines)
-    lines, inst, _ = compute({}, {'R18': 'RUN'}, declared, lambda r: v, 100.0)
+    lines, inst, _a, _i, _s = compute({}, {'R18': 'RUN'}, declared, lambda r: v, 100.0)
     case('a step with declared ids and no weight is named, not dropped and not zero',
          any('NO WEIGHT for R18' in l for l in lines) and inst == 0.0, lines)
-    lines, inst, _ = compute({'R18': 1.0}, {'R18': 'RUN'}, {'R18': ('r18', ([('c1', ['A-ONE'])], ['broken']))},
+    lines, inst, _a, _i, _s = compute({'R18': 1.0}, {'R18': 'RUN'}, {'R18': ('r18', ([('c1', ['A-ONE'], False)], ['broken']))},
                              lambda r: v, 100.0)
     case('a declaration problem zeroes the step even when every clause passes', inst == 0.0, lines)
-    lines, inst, _ = compute({'R19': 0.4}, {}, declared, lambda r: v, 100.0)
+    lines, inst, _a, _i, _s = compute({'R19': 0.4}, {}, declared, lambda r: v, 100.0)
     case('a declared step with no weight is named from the declaration side, weightless and uncertified alike',
          any('no weight for R18' in l for l in lines), lines)
     case('a declared step that has a weight is not named as weightless', not any('no weight for R19' in l for l in lines))
     case('a step whose clauses are all controls earns nothing',
-         compute({'R18': 1.0}, {'R18': 'RUN'}, {'R18': ('r18', ([('c1', ['D-ONE-CTL'])], []))},
+         compute({'R18': 1.0}, {'R18': 'RUN'}, {'R18': ('r18', ([('c1', ['D-ONE-CTL'], False)], []))},
                  lambda r: v, 100.0)[1] == 0.0)
+    # THE ATTESTED PATH, in the three worlds QA asked for. Before this it was a constant 0.0 that no declaration could
+    # ever move, so a manual-only step would have vanished from both subtotals.
+    man = {'R19': ('r19', ([('his phone grants it', ['SIGNED-1'], True)], []))}
+    signed = {'SIGNED-1': 'MANUAL'}
+    lines, inst, att, _i, _s = compute({'R19': 0.4}, {'R19': 'RUN'}, man, lambda r: signed, 100.0)
+    case('a manual-only clause signed by a MANUAL row earns its weight into attested', att == 0.4, lines)
+    case('the same step adds nothing to the instrument total', inst == 0.0, lines)
+    case('the signed clause prints as MANUAL, not as a pass',
+         any('MANUAL (signed)' in l for l in lines), lines)
+    lines, inst, att, _i, _s = compute({'R19': 0.4}, {'R19': 'RUN'}, man, lambda r: {}, 100.0)
+    case('a manual-only clause with no MANUAL row in the ledger earns nothing and names the id',
+         att == 0.0 and any('SIGNED-1=absent' in l for l in lines), lines)
+    lines, inst, att, _i, _s = compute({'R19': 0.4}, {'R19': 'RUN'}, man, lambda r: {'SIGNED-1': 'PASS'}, 100.0)
+    case('a PASS cannot satisfy a manual-only clause - a signature is not a measurement', att == 0.0, lines)
+    mixed = {'R19': ('r19', ([('his phone grants it', ['SIGNED-1'], True), ('a row asserts this', ['A-ONE'], False)], []))}
+    lines, inst, att, _i, _s = compute({'R19': 0.4}, {'R19': 'RUN'}, mixed,
+                                       lambda r: {'SIGNED-1': 'MANUAL', 'A-ONE': 'PASS'}, 100.0)
+    case('a mixed declaration earns nothing into attested', att == 0.0, lines)
+    case('a mixed declaration earns nothing into instrument either', inst == 0.0, lines)
+    case('a mixed declaration reports as unmeasured with the reason',
+         any('MIXED declaration' in l and 'NEITHER subtotal' in l for l in lines), lines)
     print('progress self-test: %d case(s) wrong' % bad)
     return 1 if bad else 0
 
@@ -209,12 +265,15 @@ def main(argv):
             cache[run] = ledger(run)
         return cache[run]
 
-    lines, instrument, attested = compute(weights, certified, declared, get_ledger, total)
+    lines, instrument, attested, instrument_steps, attested_steps = compute(weights, certified, declared, get_ledger, total)
     head = ['denominator: %d steps in ROADMAP.md, weights summing to %s (tools/weights.py\'s own numbers)'
             % (len(rows), total)]
-    tail = ['instrument: %s of %s - the weight of steps whose every declared clause has a passing asserting row'
-            % (round(instrument, 1), total),
-            'attested: %s - steps whose clauses are manual-only by their own declaration (none on this tree)' % attested]
+    tail = ['instrument: %s of %s - the weight of steps whose every declared clause has a passing asserting row (%s)'
+            % (round(instrument, 1), total, ', '.join(instrument_steps) or 'no step'),
+            'attested: %s of %s - steps whose every clause is manual-only by declaration and signed by a MANUAL row (%s)'
+            % (round(attested, 1), total,
+               ', '.join(attested_steps) if attested_steps else
+               'no step declares a manual-only clause, so the category exists and is empty')]
     marked = [r for r in rows if r[4] not in ('-', '') and r[0] not in certified]
     tail.append('claimed and not re-earned: %d steps, %s points: %s'
                 % (len(marked), round(sum(r[2] for r in marked), 1), ', '.join(r[0] for r in marked) or 'none'))

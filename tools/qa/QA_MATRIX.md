@@ -5,6 +5,13 @@ criteria) plus the touch behaviours the user reported on s4. The row IDs are the
 actually assert something on a device; MANUAL rows are screenshot judgements and never count
 as verified.
 
+A feature row declares which row asserts which acceptance criterion, clause by clause, in its Checks cell:
+`clause text [ID, ID]; clause text [ID]`. A clause a human signs rather than a row asserts is written
+`[MANUAL: ID]`: it is satisfied only by a MANUAL row in a certifying run's ledger, and its step's weight lands in a
+separate attested subtotal that is never added to the instrument total. A clause that mixes the two is reported
+unmeasured and counted in neither, because the sum of a measurement and a signature is not a measurement.
+`tools/qa/step_map.py` reads this, `tools/progress.py` computes the bar from it, and ROW_INDEX carries the lookup.
+
 Legend: kbd = hardware keys through adb, touch = finger input (Maestro or adb tap/swipe),
 sh = shell/ssh side effects, visual = screenshot judgement only.
 

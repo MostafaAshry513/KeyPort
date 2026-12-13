@@ -15,8 +15,8 @@ Updated: 2026-12-13
     [x] TERM-CONTINUES -> PASS
     [x] TERM-NEWROOT -> PASS
     R18: 8 of 8 clauses covered -> 1.0 of 100.0
-- instrument: 1.0 of 100.0 - the weight of steps whose every declared clause has a passing asserting row
-- attested: 0.0 - steps whose clauses are manual-only by their own declaration (none on this tree)
+- instrument: 1.0 of 100.0 - the weight of steps whose every declared clause has a passing asserting row (R18)
+- attested: 0.0 of 100.0 - steps whose every clause is manual-only by declaration and signed by a MANUAL row (no step declares a manual-only clause, so the category exists and is empty)
 - claimed and not re-earned: 20 steps, 54.5 points: F01, F03, F04, F05, F09, F10, F11, F15, F16, F18, F19, F21, R01b, R02, R05, R06, R07, R08, R09, R12
 
 Notes below the generated block are hand-written and kept by this script:
