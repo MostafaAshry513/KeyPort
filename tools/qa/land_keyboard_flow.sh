@@ -92,7 +92,7 @@ STAGE=0
 blocked() { # $1 = stage name, $2 = why : writes a NO-SIGNAL row for this stage and every stage after it, then stops
   frame "stopped-${1}"
   local why="$2" i
-  crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
+  crashed && why="$why; $(crash_note)"
   printf 'Stopped at %s: %s\n' "$1" "$why" | tee "$OUT/stop.txt"
   for i in $(seq "$STAGE" $((${#ROWS[@]} - 1))); do
     resn "${ROWS[$i]}" "${FEAT[$i]}" "the session stopped before this stage - stopped at $1: $why"

@@ -57,7 +57,7 @@ FEAT=(
  'a failing command message reaches the pane: cat of a name that does not exist draws its error line')
 STAGE=0
 blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
-  crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
+  crashed && why="$why; $(crash_note)"
   printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee "$OUT/stop.txt"
   if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" "$why"; fi
   for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do resn "${ROWS[$i]}" "${FEAT[$i]}" "not run: the session stopped at $1"; done

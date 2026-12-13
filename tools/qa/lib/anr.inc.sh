@@ -134,6 +134,24 @@ anr_suppress() { # <out-dir> [tag]
 # WHY THE CAPTURE IS CALLED FROM HERE. The first crash of a run is when the ANR trace has to be pulled, and the row that
 # saw it is the only place that knows the window it began in. A script that carries no anr_capture_once gets the verdict
 # and no capture, which is the old behaviour for every script that had none.
+# ONE SENTENCE, ONE COPY, because fourteen scripts printed their own and all fourteen said "a crash or ANR of <pkg>" as if
+# the three deaths were one thing. An ANR is the system declaring the app unresponsive after a measured wait and carries the
+# system's own reason; an uncaught exception carries a stack; a native death carries a cmdline. A row that calls an ANR a
+# crash sends a reader looking for a trace that does not exist, and the 5000 ms wait is the reading either way - what changes
+# is the noun and the sentence beside it, never the verdict.
+crash_note() {
+  case "${CRASH_KIND:-unknown}" in
+    anr) printf 'the system declared %s unresponsive in this window at %s - an ANR, not a crash: %s (the window began at %s)' \
+           "${PKG:-the app}" "${CRASH_AT:-unknown}" "${CRASH_WHY:-no reason line in the window}" "${WIN_AT:-unknown}" ;;
+    exception) printf '%s died of an uncaught exception in this window at %s: %s (the window began at %s)' \
+           "${PKG:-the app}" "${CRASH_AT:-unknown}" "${CRASH_WHY:-no stack line in the window}" "${WIN_AT:-unknown}" ;;
+    native) printf "%s's native process died in this window at %s: %s (the window began at %s)" \
+           "${PKG:-the app}" "${CRASH_AT:-unknown}" "${CRASH_WHY:-no cmdline line in the window}" "${WIN_AT:-unknown}" ;;
+    *) printf '%s died in this window at %s and the log did not say which way (the window began at %s)' \
+           "${PKG:-the app}" "${CRASH_AT:-unknown}" "${WIN_AT:-unknown}" ;;
+  esac
+}
+
 crashed() { # 0 when the app under test died inside THIS ROW'S window
   local from=$(( ${ROWLOG:-0} + 1 )) w
   w=$(tail -n +"$from" "${OUT:-}/logcat-full.txt" 2>/dev/null)

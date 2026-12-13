@@ -194,14 +194,7 @@ resrem() { # id feature evidence : THE APP'S TASK WAS TAKEN AWAY, WHICH IS NOT T
   # AN ANR IS NOT A CRASH, AND THE ROW SAYS WHICH IT SAW. The verdict does not move - a death in this row's window is a
   # FAIL either way - but the noun does, and the ANR's own reason travels with it, so a reader is not sent looking for a
   # stack trace when the system's sentence was "Input dispatching timed out ... Waited 5000ms for KeyEvent".
-  if crashed; then r=FAIL
-    case "${CRASH_KIND:-unknown}" in
-      anr) ev="$ev; the system declared the app unresponsive in this row's window at ${CRASH_AT:-unknown} - an ANR, not a crash: ${CRASH_WHY:-no reason line in the window} (the window began at ${WIN_AT:-unknown})" ;;
-      exception) ev="$ev; the app died of an uncaught exception in this row's window at ${CRASH_AT:-unknown}: ${CRASH_WHY:-no stack line in the window} (the window began at ${WIN_AT:-unknown})" ;;
-      native) ev="$ev; the app's native process died in this row's window at ${CRASH_AT:-unknown}: ${CRASH_WHY:-no cmdline line in the window} (the window began at ${WIN_AT:-unknown})" ;;
-      *) ev="$ev; the app died in this row's window at ${CRASH_AT:-unknown} and the log did not say which way (the window began at ${WIN_AT:-unknown})" ;;
-    esac
-  fi
+  if crashed; then r=FAIL; ev="$ev; $(crash_note)"; fi
   echo "| $1 | $2 | $r | $ev |" >> "$OUT/results.md"; echo "$1 $r $ev"; ROWLOG=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
 }
 setting_value() { # $1 = dump name, $2 = the label : the value the Settings overlay renders after that label
