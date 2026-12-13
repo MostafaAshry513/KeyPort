@@ -212,6 +212,18 @@ LEAD_WORDS = ("if", "then", "else", "elif", "do", "while", "until", "!", "time")
 ENV_PREFIX = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
 
+# A REDIRECTION IS NOT AN ARGUMENT. `resn R-WIN-4A "the row before the ANR" 0 "two lines of log" >/dev/null` passes four
+# arguments and two tokens that the shell consumes as a redirection; counting them made five correct call sites in
+# row_window_selftest.sh read as "more arguments than its emitter reads". They were invisible until the shared source-line
+# resolver reached that file's `. "$HERE/lib/rows.inc.sh"`, which is the one good thing about a false red: it was there all
+# along and nothing was looking.
+_REDIRECT = re.compile(r'^\d*(?:>>?|<<?|>&|&>|\|)|^&>')
+
+
+def _is_redirect(word):
+    return bool(_REDIRECT.match(word))
+
+
 def call_sites(src):
     """(line number, emitter, argument count) for every call site, with continuations joined and comments skipped.
 
@@ -247,7 +259,7 @@ def call_sites(src):
             args = words[k + 1:]
             cut = len(args)
             for j, a in enumerate(args):
-                if a in SEPARATORS:
+                if a in SEPARATORS or _is_redirect(a):
                     cut = j
                     break
             out.append((start, words[k], cut, args[0] if args else "", args[:cut]))
@@ -280,24 +292,13 @@ def sourced_files(path, src):
     # THE QUOTED PATH CAN CONTAIN QUOTES: `. "$(dirname "$0")/lib/x.inc.sh"` is how this tree writes it, and a
     # [^"]+ group stops at the inner quote and matches a path that does not exist. Read to the end of the line and
     # strip one surrounding pair of quotes instead.
-    for m in re.finditer(r'(?m)^\s*\.\s+(.+?)\s*(?:#.*)?$', src):
-        raw = m.group(1).strip()
-        if len(raw) >= 2 and raw[0] == '"' and raw[-1] == '"':
-            raw = raw[1:-1]
-        # ANY LEADING COMMAND SUBSTITUTION IS THE SCRIPT'S OWN DIRECTORY. The tree writes three forms -
-        # $(dirname "$0")/x, $(cd "$(dirname "$0")" && pwd)/x and $(cd $(dirname "$0") && pwd)/x - and a pattern per
-        # form is a pattern that misses the fourth. Find the balanced close instead and replace the whole prefix.
-        if raw.startswith('$('):
-            depth = 0
-            for i, ch in enumerate(raw):
-                if ch == '(':
-                    depth += 1
-                elif ch == ')':
-                    depth -= 1
-                    if depth == 0:
-                        raw = '.' + raw[i + 1:]
-                        break
-        cand = os.path.normpath(os.path.join(os.path.dirname(path), raw))
+    # ONE RESOLVER, NOT A PRIVATE REGEX. This held its own idea of a source line - the dot form only, with its own
+    # command-substitution handling - while anr_setup_check held a different one, and in one evening the two produced false
+    # reds on the same construct. lib_src_lines.py knows the dot form and the `source` keyword and the four prefixes the
+    # tree writes; the resolution below is unchanged: every prefix means the sourcing file's own directory.
+    import lib_src_lines
+    for _line, _prefix, rest in lib_src_lines.iter_sources(src):
+        cand = os.path.normpath(os.path.join(os.path.dirname(path), rest))
         if os.path.isfile(cand) and cand not in out:
             out.append(cand)
     return out
@@ -449,6 +450,8 @@ resn C-OK "a full precondition" "it measured nothing"
 resm D-OK "a manual row" 1 "see 58-big12.png"
 resm E-SHORT "a manual row with three arguments" "this went to \\$3"
 res F-MULTI "a call whose last argument is a command substitution" $([ 1 = 1 ] && echo 1 || echo 0) "evidence"
+resn H-REDIR "a call whose output is redirected" 0 "evidence" >/dev/null
+resn I-REDIR-SPACED "a redirect with a space before its target" 0 "evidence" > /dev/null
 if res G-CONT "a call continued onto the next line" \\
    1 "evidence"; then :; fi
 """
