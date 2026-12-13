@@ -254,9 +254,6 @@ run_flow() {
 
   # ---- 1. project and file, by keys ----------------------------------------------------------------
   STAGE=0
-  cshift 43; sleep 3                    # Ctrl+Shift+O -> File: Open Folder -> the system folder picker
-  probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
-  xml picker-open present 'USE THIS FOLDER' || { blocked picker 'Ctrl+Shift+O did not reach the folder picker (no USE THIS FOLDER node)'; return 1; }
   # THE FOLDER IS NAMED, NOT NAVIGATED TO. The system picker cannot be entered by keys (runs 49064311635 and
   # 49065932247: three key kinds, 24 presses each from untouched pickers, focus never leaving its own button), so this
   # path types the folder into KeyPort and lets the app open the picker inside it. Everything from there is keys.
@@ -277,11 +274,11 @@ run_flow() {
   probe picker-open || { blocked picker "no readable hierarchy after Enter on the path: $PROBE_WHY"; return 1; }
   xml picker-open present 'USE THIS FOLDER' || { blocked picker 'Enter on the path did not reach the folder picker'; return 1; }
   xml picker-open present "$project" || { blocked picker "the picker opened at its own root, not inside $project: EXTRA_INITIAL_URI was not honoured (see picker-open.xml, picker-open.window.txt)"; return 1; }
-  choose picker-project "$project" down tab || { blocked picker-project "$CHOOSE_WHY (see picker-project-*.focus.txt)"; return 1; }
-  probe picker-inside || { blocked picker-inside "no readable hierarchy inside the project folder: $PROBE_WHY"; return 1; }
-  xml picker-inside present "$file" || { blocked picker-inside "the fixture $file is not listed inside $project"; return 1; }
-  choose picker-use 'USE THIS FOLDER' down tab || { blocked picker-use "$CHOOSE_WHY (see picker-use-*.focus.txt)"; return 1; }
-  enter_default picker-confirm ALLOW || choose picker-confirm-tab ALLOW down tab || { blocked picker-confirm 'the system confirmation dialog was not dismissed by keys (see picker-confirm*.focus.txt)'; return 1; }
+  # INSIDE MEANS THE FOLDER'S OWN CONTENTS ARE ON SCREEN. The breadcrumb alone would also match a Recent row, so the
+  # fixture file has to be listed: a picker opened at the folder shows what the folder holds.
+  xml picker-open present "$file" || { blocked picker-inside "the picker shows $project but not $file, so it is not inside it (see picker-open.xml)"; return 1; }
+  choose picker-use 'USE THIS FOLDER' tab || { blocked picker-use "$CHOOSE_WHY (see picker-use-*.focus.txt)"; return 1; }
+  enter_default picker-confirm ALLOW || choose picker-confirm-tab ALLOW tab || { blocked picker-confirm 'the system confirmation dialog was not dismissed by keys (see picker-confirm*.focus.txt)'; return 1; }
   sleep 2; probe project || { blocked project "no readable hierarchy after the folder was granted: $PROBE_WHY"; return 1; }
   xml project present "$file" || { blocked project "$file did not appear in the KeyPort tree after the folder was granted"; return 1; }
   cshift 33; sleep 2                    # Ctrl+Shift+E -> Explorer, focus in the tree
