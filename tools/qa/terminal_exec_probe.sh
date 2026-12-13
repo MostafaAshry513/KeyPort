@@ -106,6 +106,21 @@ wait_path() { # path, seconds : 0 as soon as the file exists
   while [ "$i" -lt "$n" ]; do i=$((i+1)); dev_has "$p" && return 0; sleep 1; done
   return 1
 }
+# THE PANEL TAKES A MOMENT TO APPEAR, AND A PANE THAT IS NOT THERE YET IS NOT A SHELL THAT DID NOT ANSWER. idle_wait returns
+# 2 on the first read that finds no TerminalPane node, so it has to be given a panel to read first (run 49081180751 read
+# the all-files dialog instead of a terminal).
+wait_pane() { # name, seconds : 0 when a TerminalPane node published text
+  local name=$1 n=${2:-12} i=0
+  while [ "$i" -lt "$n" ]; do
+    i=$((i+1))
+    dump "$name" >/dev/null 2>&1
+    pane_state "$name"
+    case "$PANE_CLASS" in text|content-desc) return 0 ;; esac
+    sleep 1
+  done
+  return 1
+}
+
 run_flow() {
   adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
   adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
@@ -132,6 +147,20 @@ run_flow() {
   adb push "$OUT/outer.txt" "$dir/flow.py" >/dev/null; adb push "$OUT/inner.txt" "$sub/inner.py" >/dev/null
   fresh clear || { blocked start "${FRESH_FAILED:-cold start did not report a reason}"; return 1; }
 
+  # THE APP ASKS FOR ALL FILES ACCESS ONCE, AND THAT DIALOG SITS ON TOP OF EVERYTHING. It ate Ctrl+J in run 49081180751
+  # (logcat holds no "term:" line at all, and the dump is the dialog) and it held keyboard focus on its own button in run
+  # 49080988725 ('NOT NOW' focused). `fresh clear` wipes the appop the tests set, so it is set again afterwards and the app
+  # is restarted to start in that state rather than raising the dialog over the first chord. If the dialog is still up it is
+  # dismissed as SETUP and recorded: the appop, not the tap, is what this test grants.
+  storage_grant
+  adb shell am force-stop "$PKG" >/dev/null 2>&1; sleep 1
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 4
+  if probe setup-screen && xml_has setup-screen 'Allow all files access'; then
+    control_tap setup-dismiss 'NOT NOW' || { blocked setup 'the all-files-access dialog is up and the tap on NOT NOW did not land'; return 1; }
+    sleep 2
+    printf 'setup: the all-files-access dialog was up and was dismissed with NOT NOW; the appop was already set\n' >> "$OUT/setup.txt"
+  fi
+
   cshift 43; sleep 3
   probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
   if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land ($PROBE_WHY)"; return 1; }; sleep 1; fi
@@ -143,9 +172,17 @@ run_flow() {
   # ---- 0. the witness: does a typed command run and write at all, with no shared folder in the question -----------
   STAGE=0
   ctrl 38; sleep 2
+  wait_pane pane-open 12 || { blocked witness "no TerminalPane node appeared within 12s of Ctrl+J, so there was no terminal to read (see pane-open.xml)"; return 1; }
   idle_wait tep-open 15; local irc=$?
   [ "$irc" != 0 ] && { blocked witness "the terminal pane could not be read after Ctrl+J (idle_wait exit $irc), so nothing here says whether the shell answered"; return 1; }
   adb shell run-as "$PKG" true >/dev/null 2>&1 || { blocked witness "run-as does not work for $PKG on this device, so the app's own files directory cannot be read and the witness cannot be measured this way"; return 1; }
+  # A KNOWN-PRESENT FILE FIRST, AND THE RAW RESULT OF THE CHECK. Existence was being asked as the adb shell user while the
+  # content was read as the app, so a refusal could read as absence. run-as creates this file with the app identity and the
+  # check that follows has to find it; the raw command output is kept so an access error cannot be read as absence.
+  adb shell run-as "$PKG" sh -c "echo PRESENT > files/control-$TAG.txt" >/dev/null 2>&1
+  { adb shell "run-as $PKG test -f files/control-$TAG.txt; echo rc=\$?" 2>&1 | tr -d '\r'; } > "$OUT/access-check.txt"
+  grep -q 'rc=0' "$OUT/access-check.txt" || { blocked witness "the identity this check uses cannot see a file it just created with the app identity, so absence cannot be told from an access error (access-check.txt)"; return 1; }
+  app_rm "files/control-$TAG.txt"
   app_rm "files/witness-$TAG.txt"
   app_has "files/witness-$TAG.txt" && { blocked witness "a leftover files/witness-$TAG.txt was still in the app's storage after rm, so a write cannot be told from a leftover"; return 1; }
   vline "echo WITNESSOK > $W" || { blocked witness "the command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
@@ -203,6 +240,7 @@ run_flow() {
   clear_path "$S2" || { blocked sub "a leftover $S2 was still on the device after rm"; return 1; }
   { printf 'cwd_sub_child_absent_before=yes\ncwd_sub_root_absent_before=yes\n'; } >> "$OUT/paths.txt"
   ctrl 38; sleep 2
+  wait_pane pane-open2 12 || { blocked sub "no TerminalPane node appeared within 12s of reopening the terminal (see pane-open2.xml)"; return 1; }
   idle_wait tep-open2 15; irc=$?
   [ "$irc" != 0 ] && { blocked sub "the terminal pane could not be read after reopening it (idle_wait exit $irc)"; return 1; }
   app_rm "files/pid2-$TAG.txt"

@@ -96,6 +96,21 @@ focus_row_like() { # dump name, label prefix
   FOCUS_CUR="$cur"
   return 1
 }
+# THE PANEL TAKES A MOMENT TO APPEAR, AND A PANE THAT IS NOT THERE YET IS NOT A SHELL THAT DID NOT ANSWER. idle_wait returns
+# 2 on the first read that finds no TerminalPane node, so it has to be given a panel to read first (run 49081180751 read
+# the all-files dialog instead of a terminal).
+wait_pane() { # name, seconds : 0 when a TerminalPane node published text
+  local name=$1 n=${2:-12} i=0
+  while [ "$i" -lt "$n" ]; do
+    i=$((i+1))
+    dump "$name" >/dev/null 2>&1
+    pane_state "$name"
+    case "$PANE_CLASS" in text|content-desc) return 0 ;; esac
+    sleep 1
+  done
+  return 1
+}
+
 run_flow() {
   adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
   adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
@@ -112,6 +127,20 @@ run_flow() {
   printf 'outer = 1\n' > "$OUT/outer.txt"; printf 'inner = 7\n' > "$OUT/inner.txt"
   adb push "$OUT/outer.txt" "$dir/flow.py" >/dev/null; adb push "$OUT/inner.txt" "$sub/inner.py" >/dev/null
   fresh clear || { blocked start "${FRESH_FAILED:-cold start did not report a reason}"; return 1; }
+
+  # THE APP ASKS FOR ALL FILES ACCESS ONCE, AND THAT DIALOG SITS ON TOP OF EVERYTHING. It ate Ctrl+J in run 49081180751
+  # (logcat holds no "term:" line at all, and the dump is the dialog) and it held keyboard focus on its own button in run
+  # 49080988725 ('NOT NOW' focused). `fresh clear` wipes the appop the tests set, so it is set again afterwards and the app
+  # is restarted to start in that state rather than raising the dialog over the first chord. If the dialog is still up it is
+  # dismissed as SETUP and recorded: the appop, not the tap, is what this test grants.
+  storage_grant
+  adb shell am force-stop "$PKG" >/dev/null 2>&1; sleep 1
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 4
+  if probe setup-screen && xml_has setup-screen 'Allow all files access'; then
+    control_tap setup-dismiss 'NOT NOW' || { blocked setup 'the all-files-access dialog is up and the tap on NOT NOW did not land'; return 1; }
+    sleep 2
+    printf 'setup: the all-files-access dialog was up and was dismissed with NOT NOW; the appop was already set\n' >> "$OUT/setup.txt"
+  fi
 
   # ---- the granted root, opened with taps as SETUP ---------------------------------------------------
   cshift 43; sleep 3

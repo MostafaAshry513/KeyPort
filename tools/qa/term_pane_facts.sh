@@ -88,6 +88,37 @@ pane_to_file() { # name
   printf '%s\n' "$PANE_TEXT" > "$OUT/$1.pane.txt"
   PANE_CLASS
 }
+# THE PANEL TAKES A MOMENT TO APPEAR, AND A PANE THAT IS NOT THERE YET IS NOT A SHELL THAT DID NOT ANSWER. idle_wait returns
+# 2 on the first read that finds no TerminalPane node, so it has to be given a panel to read first (run 49081180751 read
+# the all-files dialog instead of a terminal).
+wait_pane() { # name, seconds : 0 when a TerminalPane node published text
+  local name=$1 n=${2:-12} i=0
+  while [ "$i" -lt "$n" ]; do
+    i=$((i+1))
+    dump "$name" >/dev/null 2>&1
+    pane_state "$name"
+    case "$PANE_CLASS" in text|content-desc) return 0 ;; esac
+    sleep 1
+  done
+  return 1
+}
+
+# A FIXED SNAPSHOT IS NOT A MEASUREMENT: the pane draws when it draws, so every fact below is polled for, bounded, and the
+# last pane text is kept whatever the outcome so a miss can be read rather than guessed at.
+wait_pane_pattern() { # name, basic-regex, seconds : 0 when the pane published a line matching
+  local name=$1 pat=$2 n=${3:-12} i=0
+  while [ "$i" -lt "$n" ]; do
+    i=$((i+1))
+    dump "$name" >/dev/null 2>&1
+    pane_state "$name"
+    case "$PANE_CLASS" in
+      text|content-desc) printf '%s\n' "$PANE_TEXT" > "$OUT/$name.pane.txt"; printf '%s' "$PANE_TEXT" | grep -q -- "$pat" && return 0 ;;
+    esac
+    sleep 1
+  done
+  return 1
+}
+
 run_flow() {
   adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
   adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
@@ -105,6 +136,20 @@ run_flow() {
   adb push "$OUT/outer.txt" "$dir/flow.py" >/dev/null; adb push "$OUT/inner.txt" "$sub/inner.py" >/dev/null
   fresh clear || { blocked start "${FRESH_FAILED:-cold start did not report a reason}"; return 1; }
 
+  # THE APP ASKS FOR ALL FILES ACCESS ONCE, AND THAT DIALOG SITS ON TOP OF EVERYTHING. It ate Ctrl+J in run 49081180751
+  # (logcat holds no "term:" line at all, and the dump is the dialog) and it held keyboard focus on its own button in run
+  # 49080988725 ('NOT NOW' focused). `fresh clear` wipes the appop the tests set, so it is set again afterwards and the app
+  # is restarted to start in that state rather than raising the dialog over the first chord. If the dialog is still up it is
+  # dismissed as SETUP and recorded: the appop, not the tap, is what this test grants.
+  storage_grant
+  adb shell am force-stop "$PKG" >/dev/null 2>&1; sleep 1
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 4
+  if probe setup-screen && xml_has setup-screen 'Allow all files access'; then
+    control_tap setup-dismiss 'NOT NOW' || { blocked setup 'the all-files-access dialog is up and the tap on NOT NOW did not land'; return 1; }
+    sleep 2
+    printf 'setup: the all-files-access dialog was up and was dismissed with NOT NOW; the appop was already set\n' >> "$OUT/setup.txt"
+  fi
+
   cshift 43; sleep 3
   probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
   if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land ($PROBE_WHY)"; return 1; }; sleep 1; fi
@@ -114,14 +159,15 @@ run_flow() {
   if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
 
   ctrl 38; sleep 2
+  wait_pane pane-open 12 || { blocked open "no TerminalPane node appeared within 12s of Ctrl+J, so there was no terminal to read (see pane-open.xml)"; return 1; }
   idle_wait pane-open 15; local irc=$?
   [ "$irc" != 0 ] && { blocked open "the terminal pane could not be read after Ctrl+J (idle_wait exit $irc)"; return 1; }
 
   # ---- 1. pwd -----------------------------------------------------------------------------------------
   STAGE=0
   vline "pwd" || { blocked pwd "the command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
-  sleep 2
-  pane_to_file pwd >/dev/null
+  wait_pane_pattern pwd '^/[^d]' 12 || true
+  [ -s "$OUT/pwd.pane.txt" ] || pane_to_file pwd >/dev/null
   frame pwd
   local pathline
   pathline=$(grep -o '/[^ ]*' "$OUT/pwd.pane.txt" | grep -v '^/dev/pts' | head -1)
@@ -134,8 +180,8 @@ run_flow() {
   # ---- 2. ls ------------------------------------------------------------------------------------------
   STAGE=1
   vline "ls" || { blocked ls "the command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
-  sleep 2
-  pane_to_file ls >/dev/null
+  wait_pane_pattern ls 'flow.py\|inner.py' 12 || true
+  [ -s "$OUT/ls.pane.txt" ] || pane_to_file ls >/dev/null
   frame ls
   if ! grep -q 'flow.py\|inner.py' "$OUT/ls.pane.txt"; then
     blocked ls "ls drew neither flow.py nor inner.py in the pane: the pane holds '$(tr '\n' '|' < "$OUT/ls.pane.txt" | cut -c1-200)' (ls.pane.txt)" fail
@@ -146,8 +192,8 @@ run_flow() {
   # ---- 3. a failing command's message ------------------------------------------------------------------
   STAGE=2
   vline "cat nosuchname-xyz" || { blocked err "the command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
-  sleep 2
-  pane_to_file err >/dev/null
+  wait_pane_pattern err 'No such file\|no such file\|not found\|Not found\|cannot\|Cannot' 12 || true
+  [ -s "$OUT/err.pane.txt" ] || pane_to_file err >/dev/null
   frame err
   if ! grep -qi 'no such file\|not found\|cannot' "$OUT/err.pane.txt"; then
     blocked err "a command that must fail drew no message in the pane: the pane holds '$(tr '\n' '|' < "$OUT/err.pane.txt" | cut -c1-200)' (err.pane.txt)" fail
