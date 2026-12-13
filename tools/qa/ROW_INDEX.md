@@ -137,11 +137,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BC4 | breadcrumb_rows.sh | 139 | asserting | - | - | - |
 | BC5 | breadcrumb_rows.sh | 154 | asserting | - | - | - |
 | BCPRE | breadcrumb_rows.sh | 119 | asserting | - | - | - |
-| BIG-CAP | bigfile_rows.sh | 581 | asserting | - | BIG_SIZE | R01a |
-| BIG-NO-EDIT | bigfile_rows.sh | 833 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 740 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 757 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 762 | asserting | - | - | R01a |
+| BIG-CAP | bigfile_rows.sh | 600 | asserting | - | BIG_SIZE | R01a |
+| BIG-NO-EDIT | bigfile_rows.sh | 852 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 759 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 776 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 781 | asserting | - | - | R01a |
 | BOOT | r12_rows.sh | 110 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 138 | asserting | - | BOOT_ROWS (proximity) | - |
 | BRACKET-AUTOCLOSE | bracket_rows.sh | 249 | asserting | - | - | - |
@@ -256,13 +256,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | EF24-pre | qa_features.sh | 113 | asserting | - | - | - |
 | EF25 | qa_features.sh | 125 | asserting | - | - | - |
 | EF26 | qa_features.sh | 127 | asserting | - | - | - |
-| ENC-ROUNDTRIP | bigfile_rows.sh | 914 | asserting | - | - | F19 |
+| ENC-ROUNDTRIP | bigfile_rows.sh | 933 | asserting | - | - | F19 |
 | ENV-ADB | lib/env_precondition.inc.sh | 65 | asserting | - | - | - |
 | ENV-APP | lib/env_precondition.inc.sh | 83 | asserting | - | - | - |
 | ENV-KVM | lib/env_precondition.inc.sh | 49 | asserting | - | - | - |
 | ENV-SSHD | lib/env_precondition.inc.sh | 96 | asserting | - | - | - |
 | ERR-SHOWN | term_pane_facts.sh | 246 | asserting | - | - | F06 |
-| EXTERNAL-CHANGE | bigfile_rows.sh | 521 | asserting | - | - | R01a |
+| EXTERNAL-CHANGE | bigfile_rows.sh | 540 | asserting | - | - | R01a |
 | F01-CLEAN-START | run_f01_f22.sh | 797 | manual | - | FRESH_RC | F01 |
 | F01-CLEAN-START | run_f01_f22.sh | 799 | asserting | - | FRESH_RC (proximity) | F01 |
 | F01-CLOSETAB | run_f01_f22.sh | 834 | asserting | - | - | F01 |
