@@ -207,6 +207,46 @@ probe_dump() { # $1 = dump name : 0 with a certified dump, 1 with PROBE_WHY sayi
   return 1
 }
 probe() { probe_dump "$1" || return 2; focus_nodes "$1"; targets_nodes "$1"; focus_window "$1"; }
+
+# control_tap NAME LABEL : tap the node whose text or content-desc is exactly LABEL. 0 tapped, 1 no node carries the label,
+# 2 the screen could not be read. The reason is in CONTROL_TAP_WHY and appended to $OUT/control-tap.txt.
+# IT WAS MISSING FROM THIS SCRIPT and called four times in the picker setup below, so on a device each call was
+# command-not-found and the guard behind it reported "the tap on Documents did not land" - the setup leg of every LAND row
+# failing with a message that blamed the tap for a helper that was never there. Ten other QA scripts carry this helper.
+control_tap() {
+  local name=$1 label=$2 xy rc
+  CONTROL_TAP_WHY=""
+  probe "$name"; rc=$?
+  if [ "$rc" != 0 ]; then
+    CONTROL_TAP_WHY="the screen could not be read before the tap on '$label' (${PROBE_WHY:-see $name.xml})"
+    printf '%s: %s\n' "$name" "$CONTROL_TAP_WHY" >> "$OUT/control-tap.txt"; return 2
+  fi
+  xy=$(python3 - "$OUT/$name.xml" "$label" <<'PYC'
+import sys, re
+x = open(sys.argv[1], errors='ignore').read()
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    t = (re.search(' text="([^"]*)"', n) or [None, ''])[1]
+    d = (re.search('content-desc="([^"]*)"', n) or [None, ''])[1]
+    if sys.argv[2] not in (t, d):
+        continue
+    b = (re.search('bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n) or None)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    print('%d %d' % ((x1 + x2) // 2, (y1 + y2) // 2)); raise SystemExit(0)
+raise SystemExit(1)
+PYC
+)
+  if [ -z "$xy" ]; then
+    CONTROL_TAP_WHY="no node on screen is labelled '$label' ($name.xml)"
+    printf '%s: %s\n' "$name" "$CONTROL_TAP_WHY" >> "$OUT/control-tap.txt"; return 1
+  fi
+  adb shell input tap $xy; sleep 1.5
+  printf '%s: tapped %s at %s\n' "$name" "'$label'" "$xy" >> "$OUT/control-tap.txt"
+  return 0
+}
 focus_window() { # which window has INPUT focus - the picker's own dump does not say, and a key that never reaches it is not a key that was refused
   adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | tr -d '\r' > "$OUT/$1.window.txt" 2>/dev/null
 }

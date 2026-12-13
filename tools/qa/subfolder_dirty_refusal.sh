@@ -24,6 +24,17 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 . "$HERE/lib/ready.inc.sh"
 . "$HERE/lib/row_cells.inc.sh"
 . "$HERE/lib/storage.inc.sh"
+# THE LIBS ITS OWN CALLS NEED. wait_pane below calls dump and pane_state, and this script sourced neither lib/dump.inc.sh nor
+# lib/term_verified.inc.sh - so on a device both were command-not-found and the wait that guards the panel reported a shell
+# that never answered. pane_state reads the node through text_attrs_node, and vline (unused here, defined in the same lib) types
+# through type_verified, so the whole chain is sourced rather than the first link of it.
+. "$HERE/lib/dump.inc.sh"
+. "$HERE/lib/text_attrs.inc.sh"
+. "$HERE/lib/type_verified.inc.sh"
+. "$HERE/lib/term_verified.inc.sh"
+for _fn in dump pane_state; do
+  declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so a lib was not sourced" >&2; exit 3; }
+done
 CTRL=113; SHIFT=59; ENTER=66; DOWN=20; HOME=122
 key() { case "$1" in enter) set -- 66 ;; tab) set -- 61 ;; del) set -- 67 ;; escape) set -- 111 ;; end) set -- 123 ;; home) set -- 122 ;; esac; adb shell input keyevent "$1"; }
 ctrl() { adb shell input keycombination $CTRL "$1"; }
