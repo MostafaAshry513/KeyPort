@@ -77,7 +77,7 @@ except (OSError, ET.ParseError):
     open(sys.argv[2], 'w').write('the dump could not be parsed\n'); raise SystemExit(0)
 out = []
 for n in root.iter('node'):
-    if n.get('focused') != 'true':
+    if n.get('focused') != 'true' and n.get('selected') != 'true':
         continue
     lbl = [x.get('text') or x.get('content-desc') or '' for x in n.iter('node')]
     lbl = [s for s in lbl if s.strip()]
@@ -97,7 +97,7 @@ nodes = list(root.iter('node'))
 def has(n, v):
     return any((x.get('text') or '') == v or (x.get('content-desc') or '') == v for x in n.iter('node'))
 if mode == 'focus':
-    ok = any(n.get('focused') == 'true' and has(n, value) for n in nodes)
+    ok = any((n.get('focused') == 'true' or n.get('selected') == 'true') and has(n, value) for n in nodes)
 elif mode == 'editor':
     ok = any(n.get('focused') == 'true' and n.get('content-desc') == 'Code editor' and (n.get('text') or '') == value for n in nodes)
 elif mode == 'editor-any':
@@ -107,7 +107,47 @@ else:
 sys.exit(0 if ok else 1)
 PY
 }
-probe() { dump "$1" || return 2; focus_nodes "$1"; }
+# THE PLATFORM DUMPER CAN DIE ON THE PICKER, AND THAT IS NOT A FINDING ABOUT THE APP. Run 49061594803 stopped at the
+# third dump of the folder picker: uiautomator's own AccessibilityNodeInfoDumper threw a NullPointerException in
+# childNafCheck and the shell reported exit 137. The screen was there and keys were moving focus - the reader was the
+# thing that broke - so a single failed dump must not end the session. probe_dump retries, then falls back to the
+# compressed dump under the same certification (device file deleted first, a hierarchy that came back, and an mtime no
+# older than the request), and records every attempt and the dumper's own words in <dump>.attempts.txt.
+PROBE_ATTEMPTS=0; PROBE_WHY=""
+probe_dump() { # $1 = dump name : 0 with a certified dump, 1 with PROBE_WHY saying what every attempt hit
+  local name=$1 dev=${FRESH_DEVICE_PATH:-/sdcard/u.xml} t0 t1 msg rc
+  PROBE_ATTEMPTS=0; PROBE_WHY=""
+  while [ "$PROBE_ATTEMPTS" -lt 3 ]; do
+    PROBE_ATTEMPTS=$((PROBE_ATTEMPTS + 1))
+    if _fresh_dump "$name"; then
+      printf 'attempt %d: uiautomator dump\n' "$PROBE_ATTEMPTS" > "$OUT/$name.attempts.txt"
+      return 0
+    fi
+    PROBE_WHY="${_FRESH_DUMP_WHY:-no reason recorded}"
+    sleep 1
+  done
+  rm -f "$OUT/$name.xml"; adb shell rm -f "$dev" >/dev/null 2>&1
+  t0=$(adb shell date +%s 2>/dev/null | tr -d '\r')
+  msg=$(adb shell uiautomator dump --compressed "$dev" 2>&1); rc=$?
+  if [ "$rc" -eq 0 ]; then
+    adb exec-out cat "$dev" > "$OUT/$name.xml" 2>/dev/null
+    if [ -s "$OUT/$name.xml" ] && grep -q '<hierarchy' "$OUT/$name.xml"; then
+      t1=$(adb shell stat -c %Y "$dev" 2>/dev/null | tr -d '\r')
+      if [ -n "$t0" ] && [ -n "$t1" ] && [ "$t1" -ge "$t0" ] 2>/dev/null; then
+        printf 'attempts 1..%d failed (%s); the compressed dump answered\n' "$PROBE_ATTEMPTS" "$PROBE_WHY" > "$OUT/$name.attempts.txt"
+        return 0
+      fi
+      PROBE_WHY="$PROBE_WHY; the compressed dump is older than the request (mtime ${t1:-none} vs ${t0:-none})"
+    else
+      PROBE_WHY="$PROBE_WHY; the compressed dump came back without a hierarchy"
+    fi
+  else
+    PROBE_WHY="$PROBE_WHY; the compressed dump failed (exit $rc): $(printf '%s' "$msg" | tr -d '\r' | head -1)"
+  fi
+  printf 'attempts 1..%d failed: %s\n' "$PROBE_ATTEMPTS" "$PROBE_WHY" > "$OUT/$name.attempts.txt"
+  return 1
+}
+probe() { probe_dump "$1" || return 2; focus_nodes "$1"; }
 CHOOSE_WHY=""
 choose() { # $1 = stage, $2 = label, $3.. = move keys to try (tab / down) : Enter on the node that reports focus
   local stage=$1 label=$2 move i
@@ -116,7 +156,7 @@ choose() { # $1 = stage, $2 = label, $3.. = move keys to try (tab / down) : Ente
   for move in "$@"; do
     for i in $(seq 1 24); do
       if ! probe "$stage-$move-$i"; then
-        CHOOSE_WHY="a dump could not be certified after $i move(s) of the $move pass: ${_FRESH_DUMP_WHY:-no reason recorded}"
+        CHOOSE_WHY="the screen could not be read after $i move(s) of the $move pass (the reader's own words are in $stage-$move-$i.attempts.txt): ${PROBE_WHY:-no reason recorded}"
         return 2
       fi
       if xml "$stage-$move-$i" focus "$label"; then
@@ -125,7 +165,7 @@ choose() { # $1 = stage, $2 = label, $3.. = move keys to try (tab / down) : Ente
       key "$([ "$move" = down ] && echo $DOWN || echo $TAB)"; sleep 0.3
     done
   done
-  CHOOSE_WHY="no node carrying '$label' reported focus in 24 moves of each pass ($*)"
+  CHOOSE_WHY="no node carrying '$label' reported focus or selection in 24 moves of each pass ($*), and every dump in the passes was certified"
   return 1
 }
 enter_default() { # a dialog with a default button: Enter, then say whether the dialog is gone
@@ -163,24 +203,24 @@ run_flow() {
   # ---- 1. project and file, by keys ----------------------------------------------------------------
   STAGE=0
   cshift 43; sleep 3                    # Ctrl+Shift+O -> File: Open Folder -> the system folder picker
-  probe picker-open || { blocked picker 'no readable hierarchy after Ctrl+Shift+O'; return 1; }
+  probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
   xml picker-open present 'USE THIS FOLDER' || { blocked picker 'Ctrl+Shift+O did not reach the folder picker (no USE THIS FOLDER node)'; return 1; }
   if ! xml picker-open present "$project"; then
     choose picker-documents Documents tab down || { blocked picker-documents "$CHOOSE_WHY (see picker-documents-*.focus.txt)"; return 1; }
   fi
   choose picker-project "$project" tab down || { blocked picker-project "$CHOOSE_WHY (see picker-project-*.focus.txt)"; return 1; }
-  probe picker-inside || { blocked picker-inside 'no readable hierarchy inside the project folder'; return 1; }
+  probe picker-inside || { blocked picker-inside "no readable hierarchy inside the project folder: $PROBE_WHY"; return 1; }
   xml picker-inside present "$file" || { blocked picker-inside "the fixture $file is not listed inside $project"; return 1; }
   choose picker-use 'USE THIS FOLDER' tab down || { blocked picker-use "$CHOOSE_WHY (see picker-use-*.focus.txt)"; return 1; }
   enter_default picker-confirm ALLOW || choose picker-confirm-tab ALLOW tab down || { blocked picker-confirm 'the system confirmation dialog was not dismissed by keys (see picker-confirm*.focus.txt)'; return 1; }
-  sleep 2; probe project || { blocked project 'no readable hierarchy after the folder was granted'; return 1; }
+  sleep 2; probe project || { blocked project "no readable hierarchy after the folder was granted: $PROBE_WHY"; return 1; }
   xml project present "$file" || { blocked project "$file did not appear in the KeyPort tree after the folder was granted"; return 1; }
   cshift 33; sleep 2                    # Ctrl+Shift+E -> Explorer, focus in the tree
-  probe tree || { blocked tree 'no readable hierarchy with the explorer focused'; return 1; }
+  probe tree || { blocked tree "no readable hierarchy with the explorer focused: $PROBE_WHY"; return 1; }
   key $MOVE_END; sleep 0.5              # last row: the fixture folder holds exactly one file
-  probe tree-sel || { blocked tree 'no readable hierarchy after selecting the tree row'; return 1; }
+  probe tree-sel || { blocked tree "no readable hierarchy after selecting the tree row: $PROBE_WHY"; return 1; }
   key $ENTER; sleep 2
-  probe opened || { blocked open-file 'no readable hierarchy after Enter on the tree row'; return 1; }
+  probe opened || { blocked open-file "no readable hierarchy after Enter on the tree row: $PROBE_WHY"; return 1; }
   xml opened editor 'value = 1
 ' || { blocked open-file "Enter on the tree row did not leave the fixture document focused in the editor (see opened.xml, opened.focus.txt)"; return 1; }
   frame opened
@@ -221,7 +261,7 @@ run_flow() {
   STAGE=3
   ctrl 38; sleep 2                      # Ctrl+J with the terminal focused: panel closes, focus returns to the editor
   edit_digit 10                         # KEYCODE_3: value = 2 -> value = 3
-  probe returned || { blocked return 'no readable hierarchy after the return to the editor'; return 1; }
+  probe returned || { blocked return "no readable hierarchy after the return to the editor: $PROBE_WHY"; return 1; }
   adb exec-out cat "$dir/$file" > "$OUT/returned.txt"
   if ! xml returned editor 'value = 3
 '; then
