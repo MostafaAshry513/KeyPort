@@ -99,7 +99,7 @@ caption_selftest
 # without claiming this run wrote it, while a declared dump that is missing still reds the row.
 # THE SET A CELL MAY STAND ON, which is every dump this script can name in evidence - not every file it writes (the stopped-*.png and
 # waiting-*.png frames are diagnostics nothing cites). A cell that names a file outside this list is prose and is not checked.
-ROW_OUTPUTS="results.md paths.txt stop.txt caption-audit.txt opened-big.xml opened-scroll.xml scrolled.xml scrolled1.xml scrolled2.xml scrolled3.xml opened-noedit.xml afterkey.xml opened-ctrl.xml ctrl-key.xml opened-crlf.xml typed-crlf.xml saved-crlf.xml before.bin after.bin gotoline.xml pal-opened-big.xml pal-opened-scroll.xml pal-opened-noedit.xml pal-opened-crlif.xml af.xml af2.xml picker-open.xml picker-doc.xml picker-folder.xml picker-use.xml picker-confirm.xml picker-allow.xml"
+ROW_OUTPUTS="results.md paths.txt stop.txt caption-audit.txt opened-big.xml opened-scroll.xml scrolled.xml scrolled1.xml scrolled2.xml scrolled3.xml opened-noedit.xml afterkey.xml opened-ctrl.xml ctrl-key.xml opened-crlf.xml typed-crlf.xml saved-crlf.xml before.bin after.bin gotoline.xml pal-opened-big.xml pal-opened-scroll.xml pal-opened-noedit.xml pal-opened-crlf.xml af.xml af2.xml picker-open.xml picker-doc.xml picker-folder.xml picker-use.xml picker-confirm.xml picker-allow.xml"
 STAGE=0
 # A ROW ID IS WRITTEN ONCE: the same guard persist_rows.sh carries, so a row recorded out of order can never be emitted twice.
 WROTE=" "
