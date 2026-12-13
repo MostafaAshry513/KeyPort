@@ -80,6 +80,23 @@ probe() { # $1 = dump name
   return 1
 }
 xml_has() { grep -q -- "$2" "$OUT/$1.xml" 2>/dev/null; }
+wait_line() { # $1 = the exact line, $2 = seconds, $3 = dump prefix : polls the pane until that line is drawn
+  # THE PANE IS READ BEFORE THE SHELL HAS PRINTED. idle_wait returns as soon as the input line is empty, which is true the
+  # moment the prompt is redrawn after Enter - so a single read can catch the screen between the echo and the output, and
+  # cat.txt from run 49075588641 shows exactly that: banner, prompt, echoed command, prompt, no output line. The output was
+  # not missing from the product; the reader did not wait for it.
+  local want=$1 secs=${2:-12} prefix=$3 i
+  sleep 1
+  for i in $(seq 1 "$secs"); do
+    if probe "$prefix-$i"; then
+      pane_state "$prefix-$i"
+      printf '%s\n' "$PANE_TEXT" > "$OUT/$prefix.txt"
+      printf '%s\n' "$PANE_TEXT" | grep -Fxq "$want" && return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
 control_tap() { # SETUP ONLY: locate the labelled node and tap its centre
   local name=$1 label=$2 xy
   probe "$name" || return 2
@@ -187,15 +204,10 @@ run_flow() {
   # is that folder. pwd is recorded beside it as the explicit statement of the same fact, but a shell that prints nothing
   # for pwd must not turn a correct cwd into a red - the file is the stronger witness and it is read first.
   vline "cat inner.py" || { blocked cwd "the cat command never reached the shell: ${TV_WHY:-no reason}"; return 1; }
-  idle_wait sub-cat 15; irc=$?
-  [ "$irc" != 0 ] && { blocked cwd "the shell did not return to a prompt after cat (exit $irc)"; return 1; }
-  pane_state sub-cat; printf '%s\n' "$PANE_TEXT" > "$OUT/cat.txt"
-  grep -Fxq 'inner = 7' "$OUT/cat.txt" || { blocked cwd "the pane holds no line reading exactly 'inner = 7', so a relative path did not resolve inside the child folder - the shell's cwd is not the new root (cat.txt, pane attribute ${PANE_CLASS:-none})" fail; return 1; }
+  wait_line 'inner = 7' 12 cat || { blocked cwd "the pane never drew a line reading exactly 'inner = 7' within 12s, so a relative path did not resolve inside the child folder - the shell's cwd is not the new root (cat.txt, pane attribute ${PANE_CLASS:-none})" fail; return 1; }
   vline "pwd" || { blocked cwd "the pwd command never reached the shell: ${TV_WHY:-no reason}"; return 1; }
-  idle_wait sub-pwd 15; irc=$?
-  [ "$irc" != 0 ] && { blocked cwd "the shell did not return to a prompt after pwd (exit $irc)"; return 1; }
-  pane_state sub-pwd; printf '%s\n' "$PANE_TEXT" > "$OUT/pwd.txt"
-  PWDSEEN=$(grep -E '^/' "$OUT/pwd.txt" | tail -1)
+  wait_line "$fspath" 12 pwd || { : ; }
+  PWDSEEN=$(grep -E '^/' "$OUT/pwd.txt" 2>/dev/null | tail -1)
   frame cwd
   if [ -n "$PWDSEEN" ] && [ "$PWDSEEN" != "$fspath" ]; then
     blocked cwd "pwd printed $PWDSEEN while the project root is $fspath (see pwd.txt)" fail
