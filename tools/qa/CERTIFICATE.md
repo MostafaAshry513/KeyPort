@@ -24,14 +24,17 @@ sentence of scope, the limits as bullets, and what the certificate does not cove
 Scope: the app keeps a file's content and a never-saved buffer's text across a process restart, a file larger than the 1 MiB
 cap opens as a stated capped preview that refuses an edit and is not rewritten, a line nine screens into a 501-line document
 under the cap is reached by keyboard and reported by the status line, a CRLF+BOM file edited by one character and saved is
-byte-exact except for that character, and the app opens a shell to the runner.
+byte-exact except for that character, and the app opens a shell to the runner - the SSH shell premise REMOTE-SSH measures,
+which this certificate covers as a measurement and not as a persistence or large-file claim.
 
 Limits:
 
 - The restore was proven after `am force-stop`, a cold process restart. Neither PERSIST-REOPEN nor PERSIST-UNSAVED covers an
   LMK kill or a death under memory pressure, and the rows do not claim it: their own evidence names `am force-stop`.
-- The certificate covers persistence and large-file behaviour only. It says nothing about rotate, and nothing about the remote
-  list or remote open: REMOTE-LIST and REMOTE-OPEN were NO-SIGNAL in this run.
+- The certificate covers persistence, large-file behaviour and the SSH shell premise, and nothing else. It says nothing about
+  rotate, and nothing about the remote list or remote open: REMOTE-LIST and REMOTE-OPEN were NO-SIGNAL in this run.
+- PERSIST-KILL-KIND is MANUAL by design and is not a certified row: it is the fact behind the force-stop limit above, and the
+  kill it recorded in this run was `am force-stop`.
 - The three-counter coverage gate (rows_declared, rows_reached, rows_written) exists in `bigfile_rows.sh` only. The persist and
   probe halves stand on written == declared by inspection of their ledgers, not on a gate they do not have.
 

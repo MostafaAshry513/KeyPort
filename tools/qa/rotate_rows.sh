@@ -20,7 +20,8 @@ APK=$1; OUT=${2:-rotate-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
 . "$(dirname "$0")/lib/precondition.inc.sh"   # precondition_unmet: a row that could not see its subject is NO-SIGNAL
-. "$(dirname "$0")/lib/rows.inc.sh"           # res/resn: the row emitters, one definition
+. "$(dirname "$0")/lib/rows.inc.sh"           # resn(): the NO-SIGNAL emitter, one definition
+. "$(dirname "$0")/lib/row_cells.inc.sh"      # res(): the row emitter and its cell escaping, one definition
 . "$(dirname "$0")/lib/storage.inc.sh"        # the all-files grant, put back with the clear
 . "$(dirname "$0")/lib/ready.inc.sh"          # fresh(): the cold start, bounded by time and able to fail
 . "$(dirname "$0")/lib/dump.inc.sh"           # dump()/dump_reason()
@@ -41,6 +42,31 @@ txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; slee
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
+# THE THREE HELPERS THE SPLIT DROPPED, CARRIED VERBATIM FROM run_f01_f22.sh. Their absence is not cosmetic: without `alive`,
+# lib/rows.inc.sh's resn turned every NO-SIGNAL into a FAIL ("alive: command not found" made the app read as dead), without
+# `tapt` lib/ready.inc.sh's fresh() could not dismiss the welcome overlay ("tapt: command not found", so no editor was ever
+# reached), and without `res` from lib/row_cells.inc.sh the rows wrote nothing at all and the exit tail flushed them empty.
+# That is what run 49116567116 measured: two FAILs and an empty reason on both rotate rows, from the harness, not the app.
+tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
+  local f="$OUT/$1.xml"; [ -s "$f" ] || { echo 0; return 1; }
+  python3 - "$f" "$2" <<'PYT'
+import sys, re
+x = open(sys.argv[1], errors='ignore').read(); pat = re.compile(sys.argv[2])
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    t = re.search(' text="([^"]*)"', n); d = re.search('content-desc="([^"]*)"', n)
+    val = (t.group(1) if t else '') + ' ' + (d.group(1) if d else '')
+    if pat.search(val):
+        b = re.search('bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+        if not b: continue
+        x1, y1, x2, y2 = (int(g) for g in b.groups())
+        print('%d %d' % ((x1 + x2) // 2, (y1 + y2) // 2)); raise SystemExit
+raise SystemExit(1)
+PYT
+}
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return $?; adb shell input tap $xy; sleep 1.5; return 0; }
+alive() { adb shell pidof $PKG >/dev/null || { sleep 2; adb shell pidof $PKG >/dev/null; }; }
 
 edit_reached() { # $1 = dump name, $2 = the typed word, $3 = the caret column it leaves
   local f="$OUT/$1.xml" st; st=$(status "$1")
@@ -124,9 +150,11 @@ adb shell settings put system user_rotation 1; sleep 3; shot 15-landscape
 # row is about actually turned, and it is read while the device is still in landscape.
 dump s15land; LAND=$(rot_state s15land)
 ROT_OK=no; ROT_WHY="before the rotate the screen read '${PRE_ROT:-none}' and after it read '${LAND:-none}'"
+# THE DIMENSIONS MUST SWAP, NOT GET WIDER: this device's natural geometry is 2400x1080, so "wider than tall after the rotate"
+# is backwards here and refused a rotation that had happened (run 49116567116: 0 2400x1080 -> 1 1080x2400, read as ROT_OK=no).
 case "$LAND" in "1 "*) LW=${LAND#1 }; LW=${LW%x*}; LH=${LAND##*x}
   case "$PRE_ROT" in "0 "*) PW=${PRE_ROT#0 }; PW=${PW%x*}; PH=${PRE_ROT##*x}
-    [ "$LW" -gt "$LH" ] && [ "$PW" -lt "$PH" ] && { ROT_OK=yes; ROT_WHY="rotation=1 and ${PW}x${PH} -> ${LW}x${LH}"; } ;;
+    [ "$LW" = "$PH" ] && [ "$LH" = "$PW" ] && { ROT_OK=yes; ROT_WHY="rotation=1 and ${PW}x${PH} -> ${LW}x${LH}, the dimensions swapped"; } ;;
   esac ;;
 esac
 { printf 'rotate_land_state=%s\nrotate_rot_ok=%s\nrotate_rot_why=%s\n' "${LAND:-none}" "$ROT_OK" "$ROT_WHY" >> "$OUT/paths.txt"; }
@@ -171,7 +199,7 @@ dump s15tland; TLAND=$(rot_state s15tland)
 TROT_OK=no; TROT_WHY="before the rotate the screen read '${TPRE_ROT:-none}' and after it read '${TLAND:-none}'"
 case "$TLAND" in "1 "*) TLW=${TLAND#1 }; TLW=${TLW%x*}; TLH=${TLAND##*x}
   case "$TPRE_ROT" in "0 "*) TPW=${TPRE_ROT#0 }; TPW=${TPW%x*}; TPH=${TPRE_ROT##*x}
-    [ "$TLW" -gt "$TLH" ] && [ "$TPW" -lt "$TPH" ] && { TROT_OK=yes; TROT_WHY="rotation=1 and ${TPW}x${TPH} -> ${TLW}x${TLH}"; } ;;
+    [ "$TLW" = "$TPH" ] && [ "$TLH" = "$TPW" ] && { TROT_OK=yes; TROT_WHY="rotation=1 and ${TPW}x${TPH} -> ${TLW}x${TLH}, the dimensions swapped"; } ;;
   esac ;;
 esac
 { printf 'rotate_tab_land_state=%s\nrotate_tab_rot_ok=%s\nrotate_tab_rot_why=%s\n' "${TLAND:-none}" "$TROT_OK" "$TROT_WHY" >> "$OUT/paths.txt"; }
