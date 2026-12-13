@@ -210,6 +210,34 @@ def flip_candidates(src):
     return out
 
 
+def compare_segments(src):
+    """The source segment of every Compare node inside self_test, in ast.walk order.
+
+    THE INDEX IS THE FLIP'S IDENTITY. A flip is confirmed by re-parsing the mutated file and comparing the segment at the
+    same index, which is correct for a comparison whose operator sits on a later line - the case the old guard got wrong by
+    reading the node's START line and comparing that one line's text, so the named line was untouched, the guard fired, and
+    the whole subject went unmeasured.
+    """
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return []
+    fn = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'self_test'), None)
+    if fn is None:
+        return []
+    return [ast.get_source_segment(src, n) or '' for n in ast.walk(fn) if isinstance(n, ast.Compare)]
+
+
+def first_changed_line(before_seg, after_seg):
+    """(before, after) for the first line of the two segments that differs - a two-line flip must not record two identical
+    strings, which reads in a ledger like a no-op."""
+    bl, al = before_seg.splitlines(), after_seg.splitlines()
+    for i in range(min(len(bl), len(al))):
+        if bl[i] != al[i]:
+            return bl[i].strip(), al[i].strip()
+    return (bl[0].strip() if bl else ''), (al[0].strip() if al else '')
+
+
 def check_python(path):
     """Every case the subject declares must be able to fail ON ITS OWN, and a flip that changes nothing is not a case.
 
@@ -239,7 +267,7 @@ def check_python(path):
     base_lines = set(out.splitlines())
     stem = os.path.basename(path)[:-3]
     mut = os.path.join(QA, '_mut_%s.py' % stem)
-    suspects, silent, red = [], 0, []
+    suspects, silent, red, unmeasured = [], 0, [], []
     try:
         for line, seg, mutated in cands:
             with open(mut, 'w') as f:
@@ -252,11 +280,26 @@ def check_python(path):
             if landed != mutated:
                 return False, ('line %d: the mutated copy on disk is not what was written, so this subject was not '
                                'measured: %s' % (line, seg)), None
-            before = src.splitlines()[line - 1].strip()
-            after = landed.splitlines()[line - 1].strip()
+            # THE FLIP IS CONFIRMED BY THE NODE'S OWN SEGMENT, not by the line it starts on. A comparison whose operator
+            # sits on a later line leaves the start line untouched; the old guard read that line, saw no change, and voided
+            # the whole subject - twenty good cases going dark because one spans a line break. Comparing the whole source
+            # would be the other extreme: it stops proving the flip landed on the node it names rather than on an earlier
+            # identical operator elsewhere in the file.
+            # ONE TEXTUAL FLIP CAN TOUCH TWO SEGMENTS when the flipped comparison is nested inside another one, so the
+            # requirement is that the comparison COUNT is unchanged and that at least one segment changed - not that
+            # exactly one did. The attribution itself is not in doubt: the mutated text is built at the node's own absolute
+            # offset, and `landed != mutated` above already proves the file on disk is that text and not a stale copy.
+            bsegs, asegs = compare_segments(src), compare_segments(landed)
+            changed = [i for i, (a, b) in enumerate(zip(bsegs, asegs)) if a != b]
+            if len(bsegs) != len(asegs) or not changed:
+                unmeasured.append((line, 'the mutated copy differs in %d comparison(s) of %d, so the flip cannot be '
+                                         'attributed to the node it names' % (len(changed), len(bsegs))))
+                continue
+            before, after = first_changed_line(bsegs[changed[0]], asegs[changed[0]])
             if before == after:
-                return False, ('line %d: the substitution did not change the line it names (%s), so the flip is a '
-                               'no-op and the subject was not measured' % (line, before)), None
+                unmeasured.append((line, 'the comparison at this node is unchanged in the mutated copy, so the flip is a '
+                                         'no-op'))
+                continue
             rc2, out2 = run(py_command(mut))
             if rc2 != 0:
                 red.append('line %d: %s -> %s' % (line, before[:60], after[:60]))
@@ -270,6 +313,13 @@ def check_python(path):
     finally:
         if os.path.exists(mut):
             os.remove(mut)
+    # A CASE THAT COULD NOT BE ATTRIBUTED IS REPORTED, AND IT DOES NOT VOID THE OTHERS. The subject is unmeasured if any
+    # case was, because a partial walk is not a proof - but the cases that did run are reported above, so a reader can see
+    # what was and was not proved instead of a single line that says nothing ran.
+    if unmeasured:
+        return False, ('%d of %d case(s) were not measured: %s'
+                       % (len(unmeasured), len(cands),
+                          '; '.join('line %d: %s' % u for u in unmeasured[:4]))), None
     reviewed = reviewed_cosmetics(path)
     open_suspects = [(l, s, o) for (l, s, o) in suspects if l not in reviewed]
     # THE LIST ONLY SHRINKS: an entry that is no longer a suspect is a stale exemption, and a stale exemption is how a
@@ -642,6 +692,22 @@ exit 0
     g2 = enumeration_gaps(set(), {'a.py'})
     cases.append((len(g2) == 1 and g2[0][0] == 'no-harness' and 'not there' in g2[0][2],
                   'a subject with no harness behind it is a gap naming it (%r)' % (g2,)))
+
+    # A COMPARISON WHOSE OPERATOR IS ON A LATER LINE IS STILL A FLIP THAT LANDED. The guard read the compare node's start
+    # line and compared that line's text, so this subject came back unmeasured while its case was perfectly flippable.
+    multiline = subject('multiline.py', '''import sys
+def self_test():
+    ok = (1 + 1
+          == 2)
+    print('ok' if ok else 'WRONG')
+    return 0 if ok else 1
+if __name__ == '__main__':
+    sys.exit(self_test())
+''')
+    ok_ml, why_ml, _n = check_python(multiline)
+    cases.append((ok_ml and 'all 1 case(s) red' in _n,
+                  'a comparison whose operator is on a later line is measured rather than voiding the subject (%r %r)'
+                  % (why_ml, _n)))
 
     # THE HELPER OPERATOR'S COPY IS THE SAME HAZARD AS THE CASE OPERATOR'S. Both prefixes are cleaned and both are
     # skipped as subjects; the shared list is what makes one edit cover both, so it is asserted on both sides.
