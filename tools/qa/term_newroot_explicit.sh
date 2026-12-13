@@ -224,40 +224,43 @@ run_flow() {
   grep -q 'started in' "$OUT/term-cwd-event.txt" || { blocked explicit "the term.cwd event does not carry the sentence about terminals keeping their folder: $(cut -c1-160 "$OUT/term-cwd-event.txt")" fail; return 1; }
   res TERM-EXPLICIT "${FEAT[0]}" 1 "events.txt term-cwd-event.txt switched.xml (the app logged id=term.cwd with the sentence; the status line text was ${SCREEN_TXT} in the dump)"
 
-  # ---- TERM-CONTINUES: the shell was still busy with it when the switch completed, and it ran afterwards ---------------
+  # ---- TERM-CONTINUES: the command was still running when the root moved -------------------------------------------
   STAGE=1
-  # THE PANEL WAS HIDDEN FOR THE SWITCH, SO IT IS SHOWN AGAIN BEFORE ANYTHING IS TYPED. Run 49088257596 typed into a hidden
-  # panel and its reader said exactly that: "the dump carries no TerminalPane node, so the screen was never readable".
+  # THE PANE ITSELF IS THE WITNESS, AND IT NEEDS NO TYPING. While a command runs the terminal's input line holds that command
+  # and no new prompt is drawn, so the line after the last prompt marker is the running command. Two earlier attempts failed
+  # on this: the process list cannot see a BusyBox builtin (49087537160) and typing a second command is refused because the
+  # line already holds foreign text (49088923827, "the fixture holds text the caller did not type ('sleep 45')").
   ctrl 38; sleep 2
-  wait_pane pane-open2 12 || { blocked continues "no TerminalPane node appeared within 12s of showing the panel again, so there was no terminal to type into (pane-open2.xml)"; return 1; }
-  # A COMMAND QUEUED BEHIND THE LONG ONE. If the switch killed the running command, the shell is free at once and this line
-  # executes immediately; if the command is still running, the line waits and its file appears only when the sleep ends.
-  vline "echo AFTER > $A2" || { blocked continues "the queued command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
-  sleep 2
-  local EARLY=no LATE=no n=0
-  dev_has "$A2" && EARLY=yes
-  if [ "$EARLY" = no ]; then
-    while [ "$n" -lt 60 ]; do
-      n=$((n+1)); dev_has "$A2" && { LATE=yes; break; }; sleep 1
-    done
-  fi
-  { printf 'queued_command_ran_immediately=%s\nqueued_command_ran_later=%s\nwaited_seconds=%s\n' "$EARLY" "$LATE" "$n"; } >> "$OUT/paths.txt"
-  if [ "$EARLY" = yes ] && [ "${SW_SEC:-0}" -ge 40 ]; then
-    blocked continues "the switch took ${SW_SEC}s, as long as the 45s sleep, so the command had finished before the root moved and this run cannot tell a killed command from one that simply ended (paths.txt)"
+  wait_pane pane-open2 12 || { blocked continues "no TerminalPane node appeared within 12s of showing the panel again, so there was no terminal to read (pane-open2.xml)"; return 1; }
+  local RUNLINE; RUNLINE=$(strip_prompt "$PANE_TEXT")
+  { printf 'input_line_after_switch=%s\n' "$RUNLINE"; } >> "$OUT/paths.txt"
+  case "$RUNLINE" in
+    "sleep 45")
+      : ;;
+    "")
+      if [ "${SW_SEC:-0}" -ge 40 ]; then
+        blocked continues "the switch took ${SW_SEC}s, as long as the 45s sleep, and the shell was back at a bare prompt when it was read, so the command had finished before the root moved and this run cannot tell a killed command from one that simply ended (paths.txt)"
+        return 1
+      fi
+      blocked continues "the shell was back at a bare prompt after a switch that took ${SW_SEC}s, so the command that was running when the root moved was no longer running (paths.txt)" fail
+      return 1 ;;
+    *)
+      blocked continues "the input line after the switch holds '${RUNLINE}', which is neither the running command nor a bare prompt, so this run cannot say what state the shell is in (paths.txt)"
+      return 1 ;;
+  esac
+  # AND IT FINISHES NORMALLY: the prompt comes back on its own, which is the other half of "the switch did not interrupt it".
+  local PR=no n=0
+  while [ "$n" -lt 60 ]; do
+    n=$((n+1)); idle_wait pane-idle 1 && { PR=yes; break; }; sleep 1
+  done
+  { printf 'prompt_returned=%s\nwaited_seconds=%s\n' "$PR" "$n"; } >> "$OUT/paths.txt"
+  if [ "$PR" = no ]; then
+    blocked continues 'the shell never came back to a bare prompt within 60s, so the running command did not finish after the switch (paths.txt)' fail
     return 1
   fi
-  if [ "$EARLY" = yes ]; then
-    blocked continues "the shell was free two seconds after a switch that took ${SW_SEC}s, so the command that was running when the root moved was no longer running (paths.txt)" fail
-    return 1
-  fi
-  if [ "$LATE" = no ]; then
-    blocked continues 'the queued command never ran within 60s, so the shell did not come back to its prompt after the switch (paths.txt)' fail
-    return 1
-  fi
-  # THE LIMIT IS IN THE ROW, NOT IN A COMMENT: a queued line that runs after the switch cannot tell a killed command from a
-  # replaced session, so a green here says the command was still running when the root moved - not that the session was
-  # preserved. Do not widen it.
-  res TERM-CONTINUES "${FEAT[1]}" 1 "paths.txt (the queued command waited ${n}s and then ran, with switch_seconds=${SW_SEC}; the command was still running when the root moved. This does not prove the session was preserved - a replaced session would queue the same line the same way)"
+  # THE LIMIT IS IN THE ROW, NOT IN A COMMENT: the input line says a command was running when the root moved. It cannot say
+  # the session was preserved - a replaced session would show the same line - so a green does not claim that.
+  res TERM-CONTINUES "${FEAT[1]}" 1 "paths.txt (the input line held the running command after a switch that took ${SW_SEC}s, and the prompt came back ${n}s later; this does not prove the session was preserved - a replaced session would look the same)"
 
   # ---- TERM-NEWROOT: a terminal opened after the switch starts in the child folder ------------------------
   STAGE=2
