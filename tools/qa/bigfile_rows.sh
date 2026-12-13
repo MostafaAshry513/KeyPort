@@ -83,7 +83,7 @@ declare -A FEAT=(
  ['BIG-SCROLL']='a line far past the first screen of a document under the cap can be reached by keyboard, is drawn, and the app status line reports the caret at that line'
  ['BIG-NO-EDIT']='a capped preview refuses an edit after the keystroke is proven to have reached the editor, the tab gains no modified marker and the bytes are unchanged, while the same keystroke modifies an editable document'
  ['ENC-ROUNDTRIP']='a CRLF+BOM file edited by one character and saved is byte-exact except for that character - the BOM is still first and every CRLF is still there'
- ['EXTERNAL-CHANGE']='a save notices that the file changed outside the app and names the two readings it compared - the length it recorded against the length it found when the file grew, the window hash it held against the one it read when the file changed in place - and allows the save when nothing changed at all'
+ ['EXTERNAL-CHANGE']='a save notices that the file changed outside the app and names the two readings it compared - the length it recorded against the length it found when the file grew, the window hash it held against the one it read when the file changed in place - allows the save when nothing changed at all, and writes an edit that was made in the buffer'
 )
 caption_selftest() {
   local r k bad=0
@@ -405,7 +405,9 @@ run_flow() {
   # A tab's baseline is the file as it was when the tab read it, so each arm gets a document whose baseline is its own.
   local EXT1=$dir/ext1-$TAG.txt
   local EXT2=$dir/ext2-$TAG.txt
-  { printf 'tag=%s\nbig=%s\nscroll=%s\nctrl=%s\ncrlf=%s\next1=%s\next2=%s\n' "$TAG" "$BIG" "$SCROLL" "$CTRLFILE" "$CRLF" "$EXT1" "$EXT2"; } > "$OUT/paths.txt"
+  # THE ARM THAT PROVES A SAVE WRITES needs a document whose buffer can be edited, so it gets its own copy too.
+  local EXT3=$dir/ext3-$TAG.txt
+  { printf 'tag=%s\nbig=%s\nscroll=%s\nctrl=%s\ncrlf=%s\next1=%s\next2=%s\next3=%s\n' "$TAG" "$BIG" "$SCROLL" "$CTRLFILE" "$CRLF" "$EXT1" "$EXT2" "$EXT3"; } > "$OUT/paths.txt"
   adb shell mkdir -p "$dir" >/dev/null
   # A 14 MB file of numbered lines, with the run's tag on the LAST line: over the 1 MiB cap (LargeFileStrategy.NORMAL_MAX_BYTES,
   # 1L shl 20) so the app must open it as a capped preview.
@@ -418,7 +420,7 @@ run_flow() {
   # first screen holds about 45 lines, so 400 is nine screens down - far past the first window and small enough to be dumped.
   adb shell "awk 'BEGIN{for(i=1;i<=500;i++) printf \"line %d %s\\n\", i, \"xxxxxxxxxxxxxxxxxxxxxxxx\"}' > '$SCROLL'" >/dev/null 2>&1
   adb shell "cp '$SCROLL' '$CTRLFILE'" >/dev/null 2>&1
-  adb shell "cp '$SCROLL' '$EXT1'; cp '$SCROLL' '$EXT2'" >/dev/null 2>&1
+  adb shell "cp '$SCROLL' '$EXT1'; cp '$SCROLL' '$EXT2'; cp '$SCROLL' '$EXT3'" >/dev/null 2>&1
   # A CRLF file with a BOM: the round trip that keeps the text but not the bytes is exactly what a screen-based row cannot see.
   printf '\xef\xbb\xbfalpha-%s\r\nbeta\r\ngamma\r\n' "$TAG" > "$OUT/crlf.txt"
   adb push "$OUT/crlf.txt" "$CRLF" >/dev/null
@@ -511,16 +513,33 @@ row_external() {
   R1L=$(ev_field "$REF1" recordedFileLength); R1D=$(ev_field "$REF1" diskFileLength)
   case "${R1L:-}:${R1D:-}" in *[!0-9:]*) : ;; *) [ -n "$REF1" ] && [ "$R1D" -gt "$R1L" ] && [ "$R1L" = "$L1BEFORE" ] \
     && [ "$R1D" = "$L1AFTER" ] && A1=yes ;; esac
-  { printf 'ext_arm_allow=%s\next_arm_hash=%s\next_arm_length=%s\next_len_before=%s\next_len_after=%s\next_refused_len=%s\next_refused_disklen=%s\next_refused_hash=%s\next_refused_diskhash=%s\next_mtime_before=%s\next_mtime_after=%s\n' \
-      "$A3" "$A2" "$A1" "${L1BEFORE:-none}" "${L1AFTER:-none}" "${R1L:-none}" "${R1D:-none}" "${R2H:-none}" "${R2DH:-none}" "${M_BEFORE:-unknown}" "${M_AFTER:-unknown}" >> "$OUT/paths.txt"; }
-  if [ "$A3$A2$A1" = yesyesyes ]; then
-    local ALLOW_CLAIM="the guard allowed the save: '$OK3'"
-    case "${M_BEFORE:-}:${M_AFTER:-}" in *[!0-9:]*) ALLOW_CLAIM="the guard allowed the save and the device reported no file stamp, so this row cannot say the write landed: '$OK3'" ;;
-      *) [ "$M_AFTER" -gt "$M_BEFORE" ] && ALLOW_CLAIM="the save landed: '$OK3' and the file's mtime moved $M_BEFORE -> $M_AFTER" \
-           || ALLOW_CLAIM="the guard allowed the save but the file's mtime did not move ($M_BEFORE -> $M_AFTER), so the guard's ok line is all this arm has: '$OK3'" ;; esac
-    res EXTERNAL-CHANGE "${FEAT['EXTERNAL-CHANGE']}" 1 "paths.txt saved-ext1.xml changed-ext1.xml grown-ext2.xml ($ALLOW_CLAIM; a byte rewritten inside the window with the length unchanged refused and named both hashes '$R2H' -> '$R2DH' with both lengths $R2L; the second file grown from ${L1BEFORE:-?} to ${L1AFTER:-?} bytes refused and named the length it recorded $R1L against the length it found $R1D. What this row does not measure: a truncated tab, which never reaches the guard because it is read-only - saving a window would truncate the rest of the file)$(cont_note)"
+  # ARM 4: THE BUFFER IS DIRTY, SO A SAVE THAT DOES NOT WRITE IS WRONG. Type one character, Ctrl+S, and require the file's
+  # CONTENT on the device to change - not merely its stamp. This is the arm that separates "the guard allowed the save" from
+  # "the save happened", and it cannot false-red on a no-op because there is an edit to write.
+  open_by_name "ext3-$TAG.txt" opened-ext3 || { blocked external "no readable hierarchy after opening ext3-$TAG.txt: $PROBE_WHY"; return 1; }
+  tab_open opened-ext3 "ext3-$TAG.txt" || { blocked external "no tab names ext3-$TAG.txt, so the third fixture did not open (opened-ext3.xml)"; return 1; }
+  buffer_has opened-ext3 "line 1 " || { blocked external "the dump holds no text from the third fixture, so the editor did not take it (opened-ext3.xml)"; return 1; }
+  local S3A S3B MK4 OK4 REF4 A4=no
+  S3A=$(dev_sha "$EXT3")
+  type_text "z"; sleep 1
+  MK4=$(mark_log)
+  ctrl 47; sleep 3
+  OK4=$(grep_since "$MK4" 'op=save result=ok'); REF4=$(grep_since "$MK4" 'why=changed-on-disk')
+  S3B=$(dev_sha "$EXT3")
+  [ -n "$OK4" ] && [ -z "$REF4" ] && [ -n "$S3A" ] && [ -n "$S3B" ] && [ "$S3A" != "$S3B" ] && A4=yes
+
+  { printf 'ext_arm_allow=%s\next_arm_hash=%s\next_arm_length=%s\next_arm_writes=%s\next_len_before=%s\next_len_after=%s\next_refused_len=%s\next_refused_disklen=%s\next_refused_hash=%s\next_refused_diskhash=%s\next_mtime_before=%s\next_mtime_after=%s\next_written_sha_before=%s\next_written_sha_after=%s\n' \
+      "$A3" "$A2" "$A1" "$A4" "${L1BEFORE:-none}" "${L1AFTER:-none}" "${R1L:-none}" "${R1D:-none}" "${R2H:-none}" "${R2DH:-none}" "${M_BEFORE:-unknown}" "${M_AFTER:-unknown}" "${S3A:-none}" "${S3B:-none}" >> "$OUT/paths.txt"; }
+  if [ "$A3$A2$A1$A4" = yesyesyesyes ]; then
+    # THIS ARM'S CLAIM IS THE GUARD'S, NOT THE DISK'S: it presses Ctrl+S with no edits, and a legitimate no-op save may
+    # write nothing, so requiring the stamp to move here would red a correct app (QA, review of 1159c430). The mtime is
+    # reported beside it as what the arm saw; the arm that proves a save WRITES is the fourth one, where the buffer is dirty
+    # and a save that does not write is unambiguously wrong.
+    local ALLOW_CLAIM="the guard allowed the save: '$OK3' (the file's mtime was ${M_BEFORE:-unknown} -> ${M_AFTER:-unknown})"
+
+    res EXTERNAL-CHANGE "${FEAT['EXTERNAL-CHANGE']}" 1 "paths.txt saved-ext1.xml changed-ext1.xml grown-ext2.xml written-ext3.xml ($ALLOW_CLAIM; a typed character in a third fixture was written, the file's sha changing $S3A -> $S3B; a byte rewritten inside the window with the length unchanged refused and named both hashes '$R2H' -> '$R2DH' with both lengths $R2L; the second file grown from ${L1BEFORE:-?} to ${L1AFTER:-?} bytes refused and named the length it recorded $R1L against the length it found $R1D. What this row does not measure: a truncated tab, which never reaches the guard because it is read-only - saving a window would truncate the rest of the file)$(cont_note)"
   else
-    blocked external "the guard answered $A3/A2/A1 for allow/in-place/grown (paths.txt: recorded '$R1L' found '$R1D' for the grown file ${L1BEFORE:-?} -> ${L1AFTER:-?}, hashes '$R2H' -> '$R2DH' with lengths '$R2L'/'$R2D' for the in-place change, and the unchanged save line '$OK3')" fail
+    blocked external "the guard answered $A3/A2/A1/$A4 for allow/in-place/grown/writes (the write arm: sha ${S3A:-none} -> ${S3B:-none}, ok line '${OK4:-none}', refusal '${REF4:-none}'; the grown file: recorded '$R1L' found '$R1D' for ${L1BEFORE:-?} -> ${L1AFTER:-?}; the in-place change: hashes '$R2H' -> '$R2DH' with lengths '$R2L'/'$R2D'; the unchanged save: '$OK3')" fail
   fi
   return 0
 }
