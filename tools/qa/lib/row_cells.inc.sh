@@ -74,7 +74,7 @@ res() { # id feature ok evidence
   # THE EVIDENCE IS CHECKED BEFORE THE VERDICT IS WRITTEN. A row cannot stand on a file that does not exist, whatever its measurement
   # said, and the FAIL says which names are missing so the fault is the cell's rather than the product's.
   if ! row_evidence_missing "$4"; then
-    r=FAIL; set -- "$1" "$2" 0 "$4 [evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty]"
+    r=FAIL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty. Not a product finding.]"
   fi
   # THE SAME RULE AS resn BELOW: a device that is gone is not an app that died. Run 49091197253 lost emulator-5554 mid-run and its
   # row was written FAIL with NO-SIGNAL evidence. When adb cannot see the device the row keeps the verdict its measurement gave; the
@@ -101,7 +101,7 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   # ROW_EXPECT_DEAD=1 for a recording row written while the app is meant to be dead (see the note in res above).
   [ "${ROW_EXPECT_DEAD:-0}" = 1 ] || { alive || r=FAIL; crashed && r=FAIL; }
   if ! row_evidence_missing "$4"; then
-    set -- "$1" "$2" "$3" "$4 [evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty]"
+    set -- "$1" "$2" "$3" "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty. Not a product finding.]"
   fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; mark_written "$1"; row_window_close; }
