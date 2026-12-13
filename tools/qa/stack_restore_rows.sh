@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # KeyPort ime-restore2 stack gate: Settings close restores the IME (editor and terminal), completion popup after Settings, KPINSET-IME, accept guards.
 # Usage: stack_restore_rows.sh app-debug.apk outdir
+# THE TOGGLE IS THE SUBJECT HERE: the Ctrl+` presses below are the subject of the IME-restore rows (one of them measures
+# "on the unfixed tree this RE-OPENS the pane"), so they stay as presses and are not migrated to a state helper.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger

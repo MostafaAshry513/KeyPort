@@ -4,6 +4,8 @@
 # Needs the throwaway sshd on the runner (qa@10.0.2.2, never the user's VPS) and the git repo /home/qa/diffdemo
 # that .github/workflows/qa-diff.yml prepares: HEAD committed, worktree edited. Frames land in $OUT, and every
 # frame also gets an assertion in $OUT/results.md from the uiautomator dump, so a frame that never opened fails.
+# THE TOGGLE IS THE SUBJECT HERE: grave() at the bottom presses Ctrl+` to measure the terminal toggle itself, not to reach
+# a state. Row D-panel/TT-style frames are what judge it; a migration to ensure_panel/ensure_hidden would remove the subject.
 APK=$1; OUT=${2:-diff-out}; PKG=app.keyport.ide; export KP_PKG=$PKG
 . "$(dirname "$0")/lib_cell.sh"   # cell(): one definition of the table-cell sanitiser, shared with preview_rows.sh
 mkdir -p "$OUT"; : > "$OUT/results.md"
