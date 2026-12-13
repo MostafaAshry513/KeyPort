@@ -206,6 +206,9 @@ Not covered:
 
 - Product: `940374620158a1fab4c8365a241dd9e69eb60d4b`, build run `49086083751`
 - Harness: `28e8b39eb49bb226b7d6f969e2328ba0c3e87742` (branch `qa/land-keyboard-flow`), group `cert2`
+- Criteria source for the step this run is measured against: `ROADMAP.md` at `28f45d18` on `feat/open-subfolder`. R18 and R19
+  exist only there - the file on `origin/main` (`65eb56bb`) and on this harness branch do not carry them - so a reader who opens
+  ROADMAP.md on main will not find the step this entry is about.
 - Ledgers: `multi-subfolder_switch.sh`, `multi-subfolder_back_to_root.sh`, `multi-subfolder_restart_dirty.sh`,
   `multi-term_newroot_explicit.sh`, `multi-persist_rows.sh`, `multi-bigfile_rows.sh`, `multi-rotate_rows.sh` from this run
 - Rows in the merge: 21 - 20 PASS and 1 MANUAL, 0 FAIL, no NO-SIGNAL row. All ten jobs of the run are success.
@@ -251,6 +254,13 @@ Limits:
 - The restore rows were proven after `am force-stop`, a cold process restart. They do not cover an LMK kill or a death under
   memory pressure, and PERSIST-KILL-KIND (MANUAL by design) is the fact behind this limit: the kill it recorded was
   `am force-stop`.
+- WHAT THIS ENTRY DOES NOT DO IS EARN R18. R18's acceptance criteria are the nine step-1 rows, and one of them, TERM-EXPLICIT,
+  is not certified here, so the step is not Verified and contributes 0.0 of its 1.0 points: eff = 2 x (1 + 0.2(2-1)) x
+  (1 + 0.1(3-1)) = 2.88, weight = 2.88 x 100 / 288.24 = 0.9992, printed 1.0. The guard that hides the notice (`if (!showTerm &&
+  !squeezed)`) dates from `63e89999` on 2026-12-02, before every build the bar has ever been computed from, so the notice has
+  never been on screen with a terminal open on any build: the mark goes because a criterion was never met, not because work was
+  lost, and the gap is one row wide. The denominator is 288.24 over 42 rows, which is what `tools/weights.py` sums from
+  `tools/effort.csv` and what ROADMAP.md prints; 284.16 was the 40-row total from before R18 and R19 existed.
 - Population, per script, read from each job's own output: subfolder_switch 2 of 2, subfolder_back_to_root 1 of 1,
   subfolder_restart_dirty 3 of 3, term_newroot_explicit 3 of 3, persist_rows 3 of 3, bigfile_rows 4 of 4, rotate_rows 3 of 3 -
   19 declared rows, plus ENV-KVM and ENV-ADB which the workflow writes, which is the 21 in the merge.
