@@ -362,8 +362,18 @@ jobs:
       # red for the right reason, which is the only thing that makes its green mean anything.
       - name: Unit test census (decides the build)
         if: always()
+        # THE VERDICT GOES TO THE LOG AS WELL AS THE SUMMARY, and it is a tee rather than a redirect so the summary keeps
+        # exactly what it kept before: if this reporter has a bug, the artifact a person already reads is no worse than it
+        # was today. Run 49171444058 is why - the build reded on the test count and `gh run view --log-failed` printed the
+        # script, the env dump and "Process completed with exit code 1" and not one line of the verdict, so the cause had
+        # to be reconstructed from the workflow and the diff. A gate that decides the build should say why in the log the
+        # person opens when it reds.
+        #
+        # NOT A FILE AND TWO CATS: with `set -e`, a non-zero exit from the census would skip both cats, so the verdict
+        # would be missing from exactly the runs that failed. The process substitution's status is ignored and the step's
+        # status stays the census's own, which is what decides the build.
         run: |
-          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY' > >(tee -a "$GITHUB_STEP_SUMMARY")
           import glob, os, sys, xml.etree.ElementTree as ET
           # NO EXPECTED FAILURES. The four that used to be listed here were recovered by the in-loop flush in
           # kp-arm-idleflush2 (91bc543, run 47704711124) and are green. EXPECTED is empty rather than deleted because the
