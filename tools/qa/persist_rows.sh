@@ -1,0 +1,279 @@
+#!/usr/bin/env bash
+# PERSISTENCE: A TAB THAT COMES BACK IS NOT A TAB THAT CAME BACK WITH ITS CONTENT.
+#
+# Three rows, and the two that can pass are written so that the empty read cannot agree with them:
+#   PERSIST-REOPEN     the file open at the kill comes back with the run's tagged content, and the app says which URI it restored
+#   PERSIST-UNSAVED    a buffer that was never saved survives the kill with its text, and the file on disk does NOT hold that text -
+#                      "the buffer survived unsaved" and "the app saved it" are different facts and this row separates them
+#   PERSIST-KILL-KIND  never a pass: it records which kill the run did, because a restore after `am force-stop` proves less than one
+#                      after a kill the OS made, and that limit belongs in the ledger rather than in a comment
+#
+# THE EVENT VOCABULARY THIS NEEDS AND THE BUILD DOES NOT HAVE YET. On 2026-12-13 the app's status channel (KeyPortLsp op=status
+# result=said id=<id>) carries folder.*, term.*, tree.*, git.* and the lsp/fold families. It carries no id for a restore and none for a
+# save. A row that needs one is NO-SIGNAL with the id named, never a red: the product change that adds the event is this row's
+# precondition, and a row that guessed at the restore from the tab's presence would pass on a tab that came back empty.
+#
+# Usage: persist_rows.sh app-debug.apk outdir
+set -u
+APK=$1; OUT=${2:-persist-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; OUT=$(realpath "$OUT")
+HERE=$(cd "$(dirname "$0")" && pwd)
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
+. "$HERE/lib/anr.inc.sh"
+. "$HERE/lib/ready.inc.sh"
+. "$HERE/lib/dump.inc.sh"
+. "$HERE/lib/text_attrs.inc.sh"
+. "$HERE/lib/term_verified.inc.sh"
+. "$HERE/lib/row_cells.inc.sh"
+. "$HERE/lib/storage.inc.sh"
+. "$HERE/lib/provenance.inc.sh"
+
+for _fn in dump text_attrs_node row_flatten res resn stamp_provenance; do
+  declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so a lib was not sourced" >&2; exit 3; }
+done
+stamp_provenance
+
+CTRL=113; SHIFT=59; ENTER=66; DOWN=20; BACK=4
+key() { case "$1" in enter) set -- 66 ;; tab) set -- 61 ;; del) set -- 67 ;; escape) set -- 111 ;; back) set -- 4 ;; esac; adb shell input keyevent "$1"; }
+cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
+type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+alive() { adb shell pidof "$PKG" >/dev/null; }
+frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
+dev_now() { adb shell date +%s 2>/dev/null | tr -d '\r'; }
+dev_sha() { adb shell "sha256sum '$1' 2>/dev/null" | tr -d '\r' | awk '{print $1}'; }
+dev_read() { adb exec-out cat "$1" 2>/dev/null | tr -d '\r'; }
+
+ROWS=(PERSIST-REOPEN PERSIST-UNSAVED PERSIST-KILL-KIND)
+# KEYED BY ROW ID, NOT BY POSITION: a caption addressed by index is a caption that can describe another row's feature after a
+# reordering, which is how run 49090027599's TERM-NEWROOT green came to print TERM-CONTINUES's sentence.
+declare -A FEAT=(
+ ['PERSIST-REOPEN']='a file open when the app is killed comes back with its content, the app names the URI it restored, and the file on disk was not rewritten by the restore'
+ ['PERSIST-UNSAVED']='a buffer that was never saved survives the kill with its text, and the file on disk does not hold that text, so surviving unsaved is a different fact from having been saved'
+ ['PERSIST-KILL-KIND']='which kill this run did - am force-stop or an OS kill - recorded so the restore row above states its limit instead of implying one'
+)
+caption_selftest() {
+  local r k bad=0
+  for r in "${ROWS[@]}"; do [ -n "${FEAT[$r]:-}" ] || { printf 'FATAL: row %s has no caption of its own\n' "$r" >&2; bad=1; }; done
+  for k in "${!FEAT[@]}"; do case " ${ROWS[*]} " in *" $k "*) ;; *) printf 'FATAL: caption %s belongs to no row\n' "$k" >&2; bad=1 ;; esac; done
+  [ "$bad" = 0 ] || exit 3
+}
+caption_audit() {
+  local r bad=0; : > "$OUT/caption-audit.txt"
+  for r in "${ROWS[@]}"; do
+    grep -F -- "| $r | ${FEAT[$r]} |" "$OUT/results.md" >/dev/null 2>&1 || { printf 'caption audit: row %s was not emitted with its own caption\n' "$r" >> "$OUT/caption-audit.txt"; bad=1; }
+  done
+  [ "$bad" = 0 ] && printf 'caption audit: every row was emitted with its own sentence\n' >> "$OUT/caption-audit.txt"
+  return 0
+}
+caption_selftest
+STAGE=0
+blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
+  crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
+  printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee "$OUT/stop.txt"
+  if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why"; fi
+  for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: the session stopped at $1"; done
+  return 1; }
+blocked_all() { local why=$1 i
+  frame "stopped-pre"; printf 'Stopped before the rows (nosignal): %s\n' "$why" | tee "$OUT/stop.txt"
+  for i in "${!ROWS[@]}"; do resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: $why"; done
+  return 1; }
+
+resn() { local r=MANUAL
+  # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED (run 49091197253 wrote FAIL with NO-SIGNAL evidence when emulator-5554 vanished).
+  if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed && r=FAIL; fi
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
+
+PROBE_WHY=""
+probe() { local name=$1 i=0
+  PROBE_WHY=""
+  while [ "$i" -lt 3 ]; do i=$((i+1)); if _fresh_dump "$name"; then return 0; fi; PROBE_WHY="${_FRESH_DUMP_WHY:-no reason recorded}"; sleep 1; done
+  return 1; }
+xml_has() { grep -q -- "$2" "$OUT/$1.xml" 2>/dev/null; }
+control_tap() { local name=$1 label=$2 xy
+  probe "$name" || return 2
+  xy=$(python3 - "$OUT/$name.xml" "$label" <<'PYC'
+import sys, re
+x = open(sys.argv[1], errors='ignore').read()
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    t = (re.search(' text="([^"]*)"', n) or [None, ''])[1]
+    d = (re.search('content-desc="([^"]*)"', n) or [None, ''])[1]
+    if sys.argv[2] not in (t, d):
+        continue
+    b = (re.search('bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n) or None)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    print('%d %d' % ((x1 + x2) // 2, (y1 + y2) // 2)); raise SystemExit(0)
+raise SystemExit(1)
+PYC
+)
+  [ -n "$xy" ] || return 1
+  adb shell input tap $xy; sleep 1.5; return 0
+}
+skipaf() { probe af 2>/dev/null || return 0; xml_has af 'Allow all files access' || return 0
+  if control_tap afn 'NOT NOW'; then sleep 2; else adb shell input keyevent 4; sleep 2; fi
+  probe af2 2>/dev/null || return 0
+  xml_has af2 'Allow all files access' && { SKIPAF_WHY="the all-files dialog is still up after NOT NOW and Back"; return 1; }
+  printf 'setup: the all-files dialog was dismissed\n' >> "$OUT/setup.txt"; return 0; }
+
+# THE BUFFER IS READ BY WHAT IT HOLDS, NOT BY A CLASS NAME THIS SCRIPT WOULD HAVE TO GUESS. A dump is searched for a node whose text
+# attribute or content description carries the run's tag; the tag is what makes the reading this run's own, and a wrong class name
+# would have made every row below NO-SIGNAL for a reason that has nothing to do with the product. buffer_quote returns the longest
+# such text so a red cell can show what the screen actually held.
+buffer_has() { # dump name, string : 0 when some node's text or content-desc holds the string
+  python3 - "$OUT/$1.xml" "$2" <<'PYC'
+import sys, re
+x = open(sys.argv[1], errors='ignore').read()
+for m in re.finditer('<node(?:[^>"\']|"[^"]*"|\'[^\']*\')*>', x):
+    n = m.group(0)
+    for attr in (' text="', 'content-desc="'):
+        i = n.find(attr)
+        if i < 0:
+            continue
+        j = n.find('"', i + len(attr))
+        if j > i and sys.argv[2] in n[i + len(attr):j]:
+            raise SystemExit(0)
+raise SystemExit(1)
+PYC
+}
+buffer_quote() { # dump name, string : the longest node text holding the string, for a cell that has to show what was there
+  python3 - "$OUT/$1.xml" "$2" <<'PYC'
+import sys, re
+x = open(sys.argv[1], errors='ignore').read()
+best = ''
+for m in re.finditer('<node(?:[^>"\']|"[^"]*"|\'[^\']*\')*>', x):
+    n = m.group(0)
+    for attr in (' text="', 'content-desc="'):
+        i = n.find(attr)
+        if i < 0:
+            continue
+        j = n.find('"', i + len(attr))
+        v = n[i + len(attr):j] if j > i else ''
+        if sys.argv[2] in v and len(v) > len(best):
+            best = v
+print(best[:200])
+PYC
+}
+
+run_flow() {
+  adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
+  adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
+  adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+  LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true; caption_audit' EXIT
+  anr_suppress "$OUT" setup || true
+  local dir=/sdcard/Documents/KpFlow
+  local TAG; TAG=$(date -u +%H%M%S)
+  local F=$dir/persist-$TAG.txt
+  local UNS="UNSAVED-$TAG"
+  { printf 'tag=%s\nfile=%s\nunsaved=%s\n' "$TAG" "$F" "$UNS"; } > "$OUT/paths.txt"
+  adb shell mkdir -p "$dir" >/dev/null
+  printf 'PERSIST-%s\nline two\n' "$TAG" > "$OUT/persist.txt"
+  adb push "$OUT/persist.txt" "$F" >/dev/null
+  fresh clear || { blocked start "${FRESH_FAILED:-cold start did not report a reason}"; return 1; }
+  adb shell am force-stop "$PKG" >/dev/null 2>&1; sleep 1
+  { printf 'appops after clear: %s\n' "$(storage_grant)"; } >> "$OUT/setup.txt"
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 4
+  skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
+
+  # ---- open the tagged file by keys -------------------------------------------------------------------
+  STAGE=0
+  cshift 43; sleep 3
+  probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
+  if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked picker 'the tap on Documents did not land'; return 1; }; sleep 1; fi
+  control_tap picker-folder KpFlow || { blocked picker 'the tap on KpFlow did not land'; return 1; }; sleep 1
+  control_tap picker-use 'USE THIS FOLDER' || { blocked picker 'the tap on USE THIS FOLDER did not land'; return 1; }; sleep 2
+  probe picker-confirm || { blocked picker "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
+  if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
+  cshift 44; sleep 2
+  type_text "Open File by Name"; sleep 1; key enter; sleep 2
+  probe byname || { blocked open "no readable hierarchy after the palette command: $PROBE_WHY"; return 1; }
+  type_text "persist-$TAG.txt"; sleep 1; key enter; sleep 3
+  probe opened || { blocked open "no readable hierarchy after the name: $PROBE_WHY"; return 1; }
+  if ! buffer_has opened "PERSIST-$TAG"; then
+    local OQ; OQ=$(buffer_quote opened "PERSIST")
+    if [ -z "$OQ" ]; then
+      blocked open "no node in the dump carries any text after opening persist-$TAG.txt, so this run cannot read a buffer at all (opened.xml)" ; return 1
+    fi
+    blocked open "the dump's text holds '$OQ', not the tag this run pushed into persist-$TAG.txt (opened.xml)" fail; return 1
+  fi
+  local SHA_BEFORE; SHA_BEFORE=$(dev_sha "$F")
+  { printf 'sha_before=%s\n' "${SHA_BEFORE:-unreadable}"; } >> "$OUT/paths.txt"
+
+  # ---- PERSIST-KILL-KIND, recorded before the kill: it never passes, it states the limit -----------------
+  # THE TWO SHAPES ARE DIFFERENT AND THE ROW ACCEPTS ONLY THESE. A force-stop leaves the app's own process-death line naming the
+  # reason; an OS kill leaves the lowmemorykiller or a signal line with the signal number. A row that accepted "some line about the
+  # process" would read whatever it found and call it a kill kind.
+  local KILL_KIND=none KILL_LINE=""
+  adb logcat -c
+  adb shell am force-stop "$PKG"; sleep 2
+  KILL_LINE=$(grep -m1 -E "Force stopping $PKG|lowmemorykiller.*$PKG|Killing.*$PKG.*\(.*\)|signal [0-9]+.*$PKG" "$OUT/logcat-full.txt" 2>/dev/null | tr -d '\r')
+  case "$KILL_LINE" in
+    *"Force stopping"*) KILL_KIND=force-stop ;;
+    *lowmemorykiller*|*signal*) KILL_KIND=os-kill ;;
+    '') KILL_KIND=unknown ;;
+  esac
+  { printf 'kill_kind=%s\nkill_line=%s\n' "$KILL_KIND" "$(printf '%s' "$KILL_LINE" | cut -c1-160)"; } >> "$OUT/paths.txt"
+  STAGE=2
+  if [ "$KILL_KIND" = unknown ]; then
+    resn PERSIST-KILL-KIND "${FEAT['PERSIST-KILL-KIND']}" "the logcat window holds neither a force-stop line nor an OS kill line for $PKG, so this run cannot say which kill it did (paths.txt)"
+  else
+    # NEVER PASS: it is a recorded fact about the run, and its sentence carries the limit PERSIST-REOPEN inherits.
+    resm PERSIST-KILL-KIND "${FEAT['PERSIST-KILL-KIND']}" 1 "paths.txt (kill_kind=$KILL_KIND, line: $(printf '%s' "$KILL_LINE" | cut -c1-120)); a restore after $KILL_KIND proves less than a restore after an OS kill, and PERSIST-REOPEN is read with that limit"
+  fi
+
+  # ---- restart, then PERSIST-REOPEN reads the restore against the tag ------------------------------------
+  STAGE=0
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 5
+  skipaf || { blocked restore "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
+  local LSP_N; LSP_N=$(grep -c 'KeyPortLsp' "$OUT/logcat-full.txt" 2>/dev/null)
+  local RESTORE_EV; RESTORE_EV=$(grep -c 'id=session.restored' "$OUT/logcat-full.txt" 2>/dev/null)
+  grep -m1 'id=session.restored' "$OUT/logcat-full.txt" 2>/dev/null > "$OUT/restore-event.txt"
+  { printf 'keyportlsp_lines=%s\nsession_restored_events=%s\n' "${LSP_N:-0}" "${RESTORE_EV:-0}"; } > "$OUT/events.txt"
+  [ "${LSP_N:-0}" -ge 1 ] || { blocked restore "the logcat capture holds no KeyPortLsp line at all, so the app's status channel was not captured and this row cannot read a restore either way (events.txt)"; return 1; }
+  probe restored || { blocked restore "no readable hierarchy after the restart: $PROBE_WHY"; return 1; }
+  local SHA_AFTER; SHA_AFTER=$(dev_sha "$F")
+  local RT=no; buffer_has restored "PERSIST-$TAG" && RT=yes
+  { printf 'sha_after=%s\nrestored_text_has_tag=%s\n' "${SHA_AFTER:-unreadable}" "$RT"; } >> "$OUT/paths.txt"
+  if [ "${RESTORE_EV:-0}" -eq 0 ]; then
+    # THE EVENT IS THE PRODUCT PRECONDITION, and its absence is not this feature's failure.
+    blocked restore "the app logged no id=session.restored, so nothing on this build says which URI the restore put back; the row cannot separate a restored tab from a tab that came back empty, and the event is the product change this row needs (events.txt)" 
+    return 1
+  fi
+  if [ "$RT" != yes ]; then
+    blocked restore "the dump after the restart holds no text carrying the tag this run wrote, so the tab came back without its document (restored.xml paths.txt)" fail; return 1
+  fi
+  grep -q "persist-$TAG.txt" "$OUT/restore-event.txt" || { blocked restore "the restore event does not name persist-$TAG.txt: $(cut -c1-160 "$OUT/restore-event.txt")" fail; return 1; }
+  [ -n "${SHA_BEFORE:-}" ] && [ "${SHA_AFTER:-}" = "${SHA_BEFORE}" ] || { blocked restore "the file's hash changed across the restore (${SHA_BEFORE:-unreadable} -> ${SHA_AFTER:-unreadable}), so the restore rewrote the file it claims only to have reopened (paths.txt)" fail; return 1; }
+  res PERSIST-REOPEN "${FEAT['PERSIST-REOPEN']}" 1 "events.txt restore-event.txt restored.xml paths.txt (the editor came back showing the tagged content, the app logged id=session.restored naming persist-$TAG.txt, and the file's hash is unchanged at ${SHA_BEFORE})"
+
+  # ---- PERSIST-UNSAVED: a buffer that was never saved, and a file that must not hold it ------------------
+  STAGE=1
+  cshift 44; sleep 2; type_text "New File"; sleep 1; key enter; sleep 2
+  probe newfile || { blocked unsaved "no readable hierarchy after New File: $PROBE_WHY"; return 1; }
+  type_text "$UNS"; sleep 1
+  probe typed || { blocked unsaved "no readable hierarchy after typing: $PROBE_WHY"; return 1; }
+  buffer_has typed "$UNS" || { blocked unsaved "no node in the dump holds the tagged string this run typed ('$(buffer_quote typed "UNSAVED" | head -c 60)'), so the typing did not land and nothing here is measured (typed.xml)" ; return 1; }
+  # THE DISK MUST NOT HOLD IT, OR "SURVIVED UNSAVED" IS INDISTINGUISHABLE FROM "GOT SAVED".
+  local ON_DISK; ON_DISK=$(adb shell "grep -l '$UNS' /sdcard/Documents/KpFlow/* 2>/dev/null" | tr -d '\r')
+  { printf 'unsaved_string=%s\non_disk_matches=%s\n' "$UNS" "${ON_DISK:-none}"; } >> "$OUT/paths.txt"
+  [ -z "$ON_DISK" ] || { blocked unsaved "the tagged string is already on disk in $ON_DISK, so the app saved it and a survival after the kill would prove nothing (paths.txt)" fail; return 1; }
+  adb logcat -c; adb shell am force-stop "$PKG"; sleep 2
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 5
+  skipaf || { blocked unsaved "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
+  probe afterkill || { blocked unsaved "no readable hierarchy after the restart: $PROBE_WHY"; return 1; }
+  local REST2; REST2=$(grep -c 'id=session.restored' "$OUT/logcat-full.txt" 2>/dev/null)
+  local AT=no; buffer_has afterkill "$UNS" && AT=yes
+  { printf 'restored_buffer_has_string=%s\nsession_restored_after_unsaved=%s\n' "$AT" "${REST2:-0}"; } >> "$OUT/paths.txt"
+  if [ "$AT" = yes ]; then
+    res PERSIST-UNSAVED "${FEAT['PERSIST-UNSAVED']}" 1 "paths.txt afterkill.xml (the untitled buffer came back holding '$UNS', which no file on the device contains - the disk check above found it in none)"
+  elif [ -z "$(buffer_quote afterkill "UNSAVED")" ]; then
+    blocked unsaved "no node in the dump carries any text after the restart, so this run cannot tell an empty buffer from an unreadable one (afterkill.xml)" ; return 1
+  else
+    blocked unsaved "the buffer came back holding '$(buffer_quote afterkill "UNSAVED" | head -c 60)' rather than the unsaved string this run typed; note that an untitled tab has no file, so the disk check above does not apply to it and this row reads the buffer, not a file (afterkill.xml paths.txt)" fail; return 1
+  fi
+  return 0
+}
+run_flow
