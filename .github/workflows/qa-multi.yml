@@ -358,6 +358,13 @@ jobs:
           want=os.environ['SCRIPTS'].split()
           out=['| Step | Feature | Result | Evidence |','| --- | --- | --- | --- |']
           bad=0
+          # A MERGE OVER NO SCRIPTS IS A GREEN OVER NOTHING. Run 49135071126's prep failed, so this job was handed an empty
+          # list, looped over nothing, and exited 0 with a table holding a header and the certificate line: the run was red
+          # because prep failed, and the merge - the job whose whole purpose is to say what the run measured - said success.
+          # Every other shape of "nothing was measured" is a red here; an empty list is the extreme case of it.
+          if not want:
+              out.append('| MULTI | this run carried no scripts | FAIL | the prep step produced no script list, so nothing was merged and this merge certifies nothing; the failure is in prep, and its own log says why |')
+              bad+=1
           for s in want:
               rp=f'parts/multi-{s}/results.md'
               if not os.path.exists(rp):
