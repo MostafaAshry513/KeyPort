@@ -593,23 +593,23 @@ Counts, computed from the rows below: 430 carry a guard, 225 derived, 205 proxim
 | KPINSET-IME | stack_restore_rows.sh | 294 | asserting | - | - |
 | KPINSET-IME-VIS | stack_restore_rows.sh | 299 | manual | - | - |
 | KPINSET-IME-VIS | stack_restore_rows.sh | 301 | manual | - | - |
-| L1 | landscape_rows.sh | 201 | manual | - | - |
-| L1 | landscape_rows.sh | 203 | asserting | - | - |
-| L2 | landscape_rows.sh | 211 | manual | - | - |
-| L2 | landscape_rows.sh | 213 | asserting | - | - |
-| L3 | landscape_rows.sh | 219 | asserting | - | - |
-| L3b | landscape_rows.sh | 229 | manual | - | - |
-| L3b | landscape_rows.sh | 231 | manual | - | - |
-| L3b | landscape_rows.sh | 233 | asserting | - | - |
-| L4 | landscape_rows.sh | 238 | manual | - | - |
-| L5 | landscape_rows.sh | 245 | manual | - | - |
-| L5 | landscape_rows.sh | 247 | asserting | - | - |
-| L6 | landscape_rows.sh | 257 | asserting | - | - |
-| L7 | landscape_rows.sh | 263 | asserting | - | - |
-| L8 | landscape_rows.sh | 287 | manual | - | TR |
-| L8 | landscape_rows.sh | 291 | asserting | - | LANDLOG |
-| L9 | landscape_rows.sh | 297 | manual | - | LANDLOG (proximity) |
-| L9 | landscape_rows.sh | 299 | asserting | - | LANDLOG (proximity) |
+| L1 | landscape_rows.sh | 229 | manual | - | - |
+| L1 | landscape_rows.sh | 231 | asserting | - | - |
+| L2 | landscape_rows.sh | 239 | manual | - | - |
+| L2 | landscape_rows.sh | 241 | asserting | - | - |
+| L3 | landscape_rows.sh | 247 | asserting | - | - |
+| L3b | landscape_rows.sh | 257 | manual | - | - |
+| L3b | landscape_rows.sh | 259 | manual | - | - |
+| L3b | landscape_rows.sh | 261 | asserting | - | - |
+| L4 | landscape_rows.sh | 266 | manual | - | - |
+| L5 | landscape_rows.sh | 273 | manual | - | - |
+| L5 | landscape_rows.sh | 275 | asserting | - | - |
+| L6 | landscape_rows.sh | 285 | asserting | - | - |
+| L7 | landscape_rows.sh | 291 | asserting | - | - |
+| L8 | landscape_rows.sh | 315 | manual | - | TR |
+| L8 | landscape_rows.sh | 319 | asserting | - | LANDLOG |
+| L9 | landscape_rows.sh | 325 | manual | - | LANDLOG (proximity) |
+| L9 | landscape_rows.sh | 327 | asserting | - | LANDLOG (proximity) |
 | LINK0 | qa_touch.sh | 684 | asserting | - | - |
 | LINK0b | qa_touch.sh | 688 | asserting | - | - |
 | LINK0c | qa_touch.sh | 692 | asserting | - | - |

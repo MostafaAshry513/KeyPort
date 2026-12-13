@@ -185,11 +185,39 @@ land() { # [width height] : a rotation that actually gives a landscape screen; s
   printf 'land_rotation=none (no rotation value gave a landscape screen)\n' >> "$OUT/paths.txt"
   return 1
 }
-port() { adb shell settings put system user_rotation 0; sleep 3; }
+# port() HAD THE SAME DEFECT land() JUST LOST: a fixed user_rotation 0 is landscape on this override, so "portrait" was a name and not a
+# reading. Same loop, opposite test: set, read the dump, flip if it is not taller than wide, record which value did it.
+port() { # sets PORT_ROT
+  local v w h
+  adb shell settings put accelerometer_rotation 0
+  for v in 0 1; do
+    adb shell settings put system user_rotation "$v"; sleep 3
+    dump portcheck >/dev/null 2>&1 || continue
+    read w h <<<"$(screenwh portcheck)"
+    if [ "${h:-0}" -gt "${w:-0}" ] && [ "${w:-0}" -gt 0 ]; then
+      PORT_ROT=$v
+      printf 'port_rotation=%s (%sx%s)\n' "$v" "$w" "$h" >> "$OUT/paths.txt"
+      return 0
+    fi
+    printf 'port_tried=%s (%sx%s, not portrait)\n' "$v" "${w:-?}" "${h:-?}" >> "$OUT/paths.txt"
+  done
+  PORT_ROT=""
+  printf 'port_rotation=none (no rotation value gave a portrait screen)\n' >> "$OUT/paths.txt"
+  return 1
+}
 
 landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   local T=$1
-  land; adb shell input keyevent 111; sleep 1
+  # A PASS THAT COULD NOT TURN IS NOT A PASS THAT MEASURED A LAYOUT. Without this the nine rows ran anyway, L1 failed on its own
+  # [ "$W" -gt "$H" ] and the ledger carried a harness failure as a product FAIL - the shape this whole day has been removing.
+  if ! land; then
+    local id
+    for id in L1 L2 L3 L3b L4 L5 L6 L7 L8 L9; do
+      resn "$id$T" "landscape pass $T: the screen could not be turned" "no rotation value gave a landscape screen, so this pass has no landscape layout to read (paths.txt land_rotation)"
+    done
+    return
+  fi
+  adb shell input keyevent 111; sleep 1
   # L1 editor with gutter, tabs and status bar: chrome must leave most of the height to the editor
   dump L1$T >/dev/null; shot L1$T-editor
   read W H <<<"$(screenwh L1$T)"; read tl tt tr tb <<<"$(nb L1$T 'fold.py')"; read sl st sr sb <<<"$(nb L1$T 'Ln [0-9]+, Col')"
@@ -200,7 +228,7 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   if [ "${H:-0}" -eq 0 ] || [ "$W" -le "$H" ]; then
     resn L1$T "landscape ${W}x${H}: the screen is not in landscape, so this row has no landscape layout to read (tab bar bottom y=$tb, status top y=$st)" "L1$T-editor.png (the dump reads ${W}x${H}; a rotate that did not land is a precondition, not a layout finding)"
   else
-  res L1$T "landscape ${W}x${H}: tab bar bottom y=$tb, status bar top y=$st, chrome takes $pct% of the height (target <= 32%; the top menu bar and the 40dp tab close target are deliberate chrome); status bar and tab visible, nothing off-screen (status bottom $sb <= $H)" $([ "$H" -gt 0 ] && [ "$W" -gt "$H" ] && [ "$st" -gt 0 ] && [ "$sb" -le "$H" ] && [ "$pct" -le 32 ] && echo 1 || echo 0) "L1$T-editor.png (judge gutter/line numbers, tab strip, breadcrumb, wasted space)"
+  res L1$T "landscape ${W}x${H} (land_rotation=${LAND_ROT:-unrecorded}, the value the dump confirmed): tab bar bottom y=$tb, status bar top y=$st, chrome takes $pct% of the height (target <= 32%; the top menu bar and the 40dp tab close target are deliberate chrome); status bar and tab visible, nothing off-screen (status bottom $sb <= $H)" $([ "$H" -gt 0 ] && [ "$W" -gt "$H" ] && [ "$st" -gt 0 ] && [ "$sb" -le "$H" ] && [ "$pct" -le 32 ] && echo 1 || echo 0) "L1$T-editor.png (judge gutter/line numbers, tab strip, breadcrumb, wasted space)"
   fi
   # L2 find bar: must sit between tabs and status bar and leave an editor of >= 40% of the height
   goto 1; ctrl f; sleep 1; txt "item"; sleep 2; dump L2$T >/dev/null; shot L2$T-find
