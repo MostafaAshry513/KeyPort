@@ -27,13 +27,15 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/dump.inc.sh"           # dump()/dump_reason()
 . "$(dirname "$0")/lib/provenance.inc.sh"     # stamp_provenance: the ledger names the build it measured, in its own words
 anr_suppress "$OUT" setup || true
-printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
-# THE ROWS CARRY THEIR OWN PROVENANCE. Without this the product sha, build run and harness sha for the certified rotate rows
-# existed only in the certificate entry and in no ledger of the run that measured them.
+# THE ROWS CARRY THEIR OWN PROVENANCE, AND IT GOES BEFORE THE HEADER. Without it the product sha, build run and harness sha for the
+# certified rotate rows existed only in the certificate entry and in no ledger of the run that measured them - and stamped after the
+# header the line lands between the table's header and its first row, which is the defect that broke the merge earlier today.
+# bigfile_rows.sh, persist_rows.sh and remote_open_probe.sh all stamp before their header for the same reason.
 for _fn in res resn stamp_provenance; do
   declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so a lib was not sourced" >&2; exit 3; }
 done
 stamp_provenance
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
 adb install -r -t "$APK" >/dev/null
 adb logcat -c
