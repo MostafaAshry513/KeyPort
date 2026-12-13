@@ -68,6 +68,16 @@ def no_step_rows(path=MATRIX):
     return [name for name, _checks in matrix_counts.feature_rows(path) if not STEP_RE.match(name)]
 
 
+def declared_ids(cell):
+    """The row's own id list: the ids in its Checks cell that are NOT inside a bracketed clause.
+
+    THIS IS THE POPULATION THE CLAUSES MUST COVER. Without it a row could declare an id, write clauses that name every id
+    but that one, and the step would count - which is the failure mode the whole declaration exists to remove, arriving
+    through the one member of the population nothing compared.
+    """
+    return ID_RE.findall(GROUP_RE.sub(' ', cell or ''))
+
+
 def criterion_pairs(checks):
     """([(criterion_text, [ids])], [problems]) for the bracketed claims in one Checks cell.
 
@@ -100,6 +110,11 @@ def criterion_pairs(checks):
     for seg in cell.split(';'):
         groups = [g for g in GROUP_RE.finditer(seg) if ID_ONLY_RE.match(g.group(1).strip())]
         if not groups:
+            # A SEGMENT THAT HOLDS NOTHING BUT IDS IS THE ROW'S OWN ID LIST, not a clause that forgot its bracket: the
+            # cell writes "SUB-OPEN, SUB-BACK; clause [SUB-OPEN]; clause [SUB-BACK]", and the list is the population the
+            # fourth problem compares the clauses against.
+            if ID_ONLY_RE.match(seg.strip()):
+                continue
             if seg.strip():
                 problems.append('a clause names no id: %r' % seg.strip()[:80])
             continue
@@ -112,6 +127,18 @@ def criterion_pairs(checks):
             problems.append('a bracketed group holds no row id: %r' % groups[0].group(0)[:60])
             continue
         clauses.append((seg[:groups[0].start()].strip(' ,;'), ids, manual))
+    # THE FOURTH PROBLEM, and the only one that needs a population the clauses do not supply: a row that carries an id
+    # list must have every id in that list named by exactly one clause. Both directions are checked, and both are gated on
+    # the row HAVING a list - a row that declares no ids at all is a different finding with its own name, and firing this
+    # against it would bury the real ones.
+    declared = declared_ids(cell)
+    if declared:
+        named = {i for _t, ids, _m in clauses for i in ids}
+        for i in declared:
+            if i not in named:
+                problems.append('the row declares %s and no clause names it' % i)
+        for i in sorted(named - set(declared)):
+            problems.append('a clause names %s, which the row\'s own id list does not' % i)
     seen = {}
     for text, ids, _manual in clauses:
         for i in ids:
@@ -198,6 +225,19 @@ def self_test():
          criterion_pairs('his phone grants it [MANUAL: SUB-OPEN]')[0] == [('his phone grants it', ['SUB-OPEN'], True)])
     case('an ordinary clause is not marked manual-only',
          criterion_pairs('a clause [SUB-OPEN]')[0][0][2] is False)
+    # BOTH DIRECTIONS OF THE FOURTH PROBLEM, and the gate that keeps it quiet on a row with no list of its own.
+    case('an id the row declares and no clause names is a problem naming the id',
+         criterion_pairs('SUB-OPEN, SUB-BACK; a [SUB-OPEN]')[1]
+         == ['the row declares SUB-BACK and no clause names it'],
+         criterion_pairs('SUB-OPEN, SUB-BACK; a [SUB-OPEN]')[1])
+    case('naming it in a clause clears the problem with the rest of the cell untouched',
+         criterion_pairs('SUB-OPEN, SUB-BACK; a [SUB-OPEN]; b [SUB-BACK]')[1] == [],
+         criterion_pairs('SUB-OPEN, SUB-BACK; a [SUB-OPEN]; b [SUB-BACK]')[1])
+    case('a clause naming an id the row list does not is the same class, said the other way',
+         criterion_pairs('SUB-OPEN; a [SUB-OPEN]; b [SUB-BACK]')[1]
+         == ['a clause names SUB-BACK, which the row\'s own id list does not'])
+    case('the fourth problem does not fire on a row that declares no id list at all',
+         criterion_pairs('a [SUB-OPEN]; b [SUB-BACK]')[1] == [])
     case('a plain id list declares no criterion', criterion_pairs(rows[1][2]) == ([], []), rows[1][2])
     case('a literal bracket in prose is not a claim', criterion_pairs('Ctrl+Shift+[ ] and s$U(p[q]r)') == ([], []))
     case('a bracket in prose cannot smuggle an id into a clause',
