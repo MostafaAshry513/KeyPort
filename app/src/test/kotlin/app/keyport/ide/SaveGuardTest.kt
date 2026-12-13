@@ -47,6 +47,28 @@ class SaveGuardTest {
         assertEquals(ExternalChange.Verdict.REFUSE, ExternalChange.decide("aa", 2, 10L, "aa", 3, 10L))
     }
 
+    @Test fun aFileThatGrewPastTheWindowIsAConflictEvenThoughTheWindowIsTheSame() {
+        // THE OVER-CAP TAB. Its hash and size are of the first window, so an edit past that window leaves both unchanged
+        // and the guard said SAVE: the next Ctrl+S wrote over someone else's change. The file's length is the one reading
+        // a truncated tab can take that covers the part it does not show.
+        assertEquals(ExternalChange.Verdict.REFUSE, ExternalChange.decide("aa", 2, 10L, "aa", 2, 10L, 4096L, 8192L))
+        // and the other way round: a file that shrank below the window is a change too, not a save
+        assertEquals(ExternalChange.Verdict.REFUSE, ExternalChange.decide("aa", 2, 10L, "aa", 2, 10L, 8192L, 4096L))
+    }
+
+    @Test fun anUnchangedFileStillSavesWhenTheLengthIsKnown() {
+        // THE ARM THAT CATCHES A WALL. A length baseline read at the wrong moment, or compared after the write, refuses
+        // every save; both refusing arms above still pass in that world. This one does not.
+        assertEquals(ExternalChange.Verdict.SAVE, ExternalChange.decide("aa", 2, 10L, "aa", 2, 10L, 4096L, 4096L))
+    }
+
+    @Test fun anUnknownLengthFallsBackToTheHashRuleUnchanged() {
+        // a tab restored from a store written before the length existed, or a provider that hides its size
+        assertEquals(ExternalChange.Verdict.SAVE, ExternalChange.decide("aa", 2, 10L, "aa", 2, 10L, 0L, 0L))
+        assertEquals(ExternalChange.Verdict.SAVE, ExternalChange.decide("aa", 2, 10L, "aa", 2, 10L, 4096L, 0L))
+        assertEquals(ExternalChange.Verdict.REFUSE, ExternalChange.decide("aa", 2, 10L, "bb", 2, 10L, 0L, 0L))
+    }
+
     @Test fun anUnknownHashWithAStampThatMovedIsAsk() {
         // neither side can be vouched for: the store predates the hash, the read failed, or the tab is remote
         assertEquals(ExternalChange.Verdict.ASK, ExternalChange.decide(null, 0, 10L, "bb", 2, 11L))
