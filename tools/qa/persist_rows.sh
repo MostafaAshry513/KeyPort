@@ -18,7 +18,7 @@ set -u
 APK=$1; OUT=${2:-persist-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
-printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
+: > "$OUT/results.md"    # the ledger file exists before the provenance stamp appends to it
 . "$HERE/lib/anr.inc.sh"
 . "$HERE/lib/ready.inc.sh"
 . "$HERE/lib/dump.inc.sh"
@@ -35,6 +35,9 @@ for _fn in dump text_attrs_node row_flatten res stamp_provenance; do
   declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so a lib was not sourced" >&2; exit 3; }
 done
 stamp_provenance
+# THE HEADER GOES AFTER THE STAMP. Written first, the stamp landed between the separator row and the first data row, which ends
+# the markdown table and orphans every row below it (the merge's line parser still found them, which is why nothing went red).
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 
 CTRL=113; SHIFT=59; ENTER=66; DOWN=20; BACK=4
 key() { case "$1" in enter) set -- 66 ;; tab) set -- 61 ;; del) set -- 67 ;; escape) set -- 111 ;; back) set -- 4 ;; esac; adb shell input keyevent "$1"; }
@@ -73,14 +76,39 @@ caption_selftest
 STAGE=0
 blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
   crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
-  printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee "$OUT/stop.txt"
+  # tee -a, NOT tee: with the continuation below there can be several stops in one session, and an overwriting tee kept only the
+  # last one - which loses the first cause, usually the one that matters.
+  printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee -a "$OUT/stop.txt"
   if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why"; fi
   for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: the session stopped at $1"; done
   return 1; }
+# A ROW THAT CANNOT MEASURE BECAUSE THE PRODUCT HAS NOT SPOKEN YET IS NOT A SESSION THAT ENDED. blocked() still ends the session:
+# a missing dump, a dead device or an open that did not happen is every row's problem, not one row's. waiting() records the row as
+# NO-SIGNAL with its `waiting on id=<id>` reason and returns 0, so the next row runs - and the next row establishes its own
+# precondition from nothing (own alive check, own buffer, own read).
+CONTINUED_FROM=""
+waiting() { frame "waiting-${1}"; local why="$2"
+  crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
+  printf 'Waiting at %s (nosignal): %s\n' "$1" "$why" | tee -a "$OUT/stop.txt"
+  resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why"
+  CONTINUED_FROM="$1"
+  return 0; }
+# A ROW THAT RUNS AFTER A WAITED ONE SAYS SO: without the note a later PASS reads as if the session ran straight through.
+cont_note() { [ -z "$CONTINUED_FROM" ] || printf ' (continued past the block at %s)' "$CONTINUED_FROM"; }
 blocked_all() { local why=$1 i
-  frame "stopped-pre"; printf 'Stopped before the rows (nosignal): %s\n' "$why" | tee "$OUT/stop.txt"
+  frame "stopped-pre"; printf 'Stopped before the rows (nosignal): %s\n' "$why" | tee -a "$OUT/stop.txt"
   for i in "${!ROWS[@]}"; do resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: $why"; done
   return 1; }
+# A ROW THAT CANNOT MEASURE BECAUSE THE PRODUCT HAS NOT SPOKEN YET IS NOT A SESSION THAT ENDED. blocked() still ends the session,
+# because a missing dump, a dead device or an open that did not happen leaves nothing behind it worth measuring. waiting() records
+# the row as NO-SIGNAL with its reason and returns 0 so the next row runs - and the next row re-establishes its own precondition
+# (its own open, its own read) rather than inheriting this one's. The reason keeps the `waiting on id=<id>` prefix so the merge
+# step's grouped line stays exact.
+waiting() { frame "waiting-${1}"; local why="$2"
+  crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
+  printf 'Waiting at %s (nosignal): %s\n' "$1" "$why" | tee -a "$OUT/stop.txt"
+  resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why"
+  return 0; }
 
 resn() { local r=MANUAL
   # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED (run 49091197253 wrote FAIL with NO-SIGNAL evidence when emulator-5554 vanished).
@@ -264,21 +292,27 @@ run_flow() {
   local RT=no; buffer_has restored "PERSIST-$TAG" && RT=yes
   { printf 'sha_after=%s\nrestored_text_has_tag=%s\n' "${SHA_AFTER:-unreadable}" "$RT"; } >> "$OUT/paths.txt"
   if [ "${RESTORE_EV:-0}" -eq 0 ]; then
-    # THE EVENT IS THE PRODUCT PRECONDITION, and its absence is not this feature's failure.
-    blocked restore "waiting on id=session.restored - the app logged none for this restart, so nothing on this build says which URI the restore put back; the row cannot separate a restored tab from a tab that came back empty (events.txt)" 
-    return 1
+    # THE EVENT IS THE PRODUCT PRECONDITION, and its absence is not this feature's failure: the row waits and PERSIST-UNSAVED
+    # still runs, on its own new buffer, its own kill and its own read.
+    waiting restore "waiting on id=session.restored - the app logged none for this restart, so nothing on this build says which URI the restore put back; the row cannot separate a restored tab from a tab that came back empty (events.txt)"
+  else
+    if [ "$RT" != yes ]; then
+      blocked restore "the dump after the restart holds no text carrying the tag this run wrote, so the tab came back without its document (restored.xml paths.txt)" fail; return 1
+    fi
+    grep -q "persist-$TAG.txt" "$OUT/restore-event.txt" || { blocked restore "the restore event does not name persist-$TAG.txt: $(cut -c1-160 "$OUT/restore-event.txt")" fail; return 1; }
+    [ -n "${SHA_BEFORE:-}" ] && [ "${SHA_AFTER:-}" = "${SHA_BEFORE}" ] || { blocked restore "the file's hash changed across the restore (${SHA_BEFORE:-unreadable} -> ${SHA_AFTER:-unreadable}), so the restore rewrote the file it claims only to have reopened (paths.txt)" fail; return 1; }
+    res PERSIST-REOPEN "${FEAT['PERSIST-REOPEN']}" 1 "events.txt restore-event.txt restored.xml paths.txt (the editor came back showing the tagged content, the app logged id=session.restored naming persist-$TAG.txt, and the file's hash is unchanged at ${SHA_BEFORE})"
   fi
-  if [ "$RT" != yes ]; then
-    blocked restore "the dump after the restart holds no text carrying the tag this run wrote, so the tab came back without its document (restored.xml paths.txt)" fail; return 1
-  fi
-  grep -q "persist-$TAG.txt" "$OUT/restore-event.txt" || { blocked restore "the restore event does not name persist-$TAG.txt: $(cut -c1-160 "$OUT/restore-event.txt")" fail; return 1; }
-  [ -n "${SHA_BEFORE:-}" ] && [ "${SHA_AFTER:-}" = "${SHA_BEFORE}" ] || { blocked restore "the file's hash changed across the restore (${SHA_BEFORE:-unreadable} -> ${SHA_AFTER:-unreadable}), so the restore rewrote the file it claims only to have reopened (paths.txt)" fail; return 1; }
-  res PERSIST-REOPEN "${FEAT['PERSIST-REOPEN']}" 1 "events.txt restore-event.txt restored.xml paths.txt (the editor came back showing the tagged content, the app logged id=session.restored naming persist-$TAG.txt, and the file's hash is unchanged at ${SHA_BEFORE})"
 
   # ---- PERSIST-UNSAVED: a buffer that was never saved, and a file that must not hold it ------------------
   STAGE=1
-  cshift 44; sleep 2; type_text "New File"; sleep 1; key enter; sleep 2
-  probe newfile || { blocked unsaved "no readable hierarchy after New File: $PROBE_WHY"; return 1; }
+  # ITS OWN PRECONDITION: this row can run after PERSIST-REOPEN waited on a missing restore event, so it starts from its own alive
+  # check and makes its own document below. It reads no buffer an earlier row established.
+  alive && ! crashed || { blocked unsaved "the app is not alive at this row's own turn, or a crash/ANR is in this window, so this row has no reading of its own (paths.txt)" fail; return 1; }
+  # CTRL+N IS File: New File (MainActivity.kt:352). The palette name "New File" only worked by fuzzy match, and this row must
+  # not inherit the previous row's focus or its buffer: it makes its own document here.
+  ctrl 42; sleep 2
+  probe newfile || { blocked unsaved "no readable hierarchy after Ctrl+N: $PROBE_WHY"; return 1; }
   type_text "$UNS"; sleep 1
   probe typed || { blocked unsaved "no readable hierarchy after typing: $PROBE_WHY"; return 1; }
   buffer_has typed "$UNS" || { blocked unsaved "no node in the dump holds the tagged string this run typed ('$(buffer_quote typed "UNSAVED" | head -c 60)'), so the typing did not land and nothing here is measured (typed.xml)" ; return 1; }
@@ -301,11 +335,9 @@ run_flow() {
   local AT=no; buffer_has afterkill "$UNS" && AT=yes
   { printf 'restored_buffer_has_string=%s\nsession_restored_after_unsaved=%s\n' "$AT" "${REST2:-0}"; } >> "$OUT/paths.txt"
   if [ "${REST2:-0}" -eq 0 ]; then
-    blocked unsaved "waiting on id=session.restored - the buffer came back as '$(buffer_quote afterkill "UNSAVED" | head -c 40)' but the app logged no restore for this restart, so nothing on this build says it restored the buffer rather than never having lost it (events.txt paths.txt)"
-    return 1
-  fi
-  if [ "$AT" = yes ]; then
-    res PERSIST-UNSAVED "${FEAT['PERSIST-UNSAVED']}" 1 "paths.txt afterkill.xml restore-event-unsaved.txt (the untitled buffer came back holding '$UNS', which no file under /sdcard/Documents/KpFlow contains - the disk check above found it in none - and the app logged id=session.restored for this restart)"
+    waiting unsaved "waiting on id=session.restored - the buffer came back as '$(buffer_quote afterkill "UNSAVED" | head -c 40)' but the app logged no restore for this restart, so nothing on this build says it restored the buffer rather than never having lost it (events.txt paths.txt)"
+  elif [ "$AT" = yes ]; then
+    res PERSIST-UNSAVED "${FEAT['PERSIST-UNSAVED']}" 1 "paths.txt afterkill.xml restore-event-unsaved.txt (the untitled buffer came back holding '$UNS', which no file under /sdcard/Documents/KpFlow contains - the disk check above found it in none - and the app logged id=session.restored for this restart)$(cont_note)"
   elif [ -z "$(buffer_quote afterkill "UNSAVED")" ]; then
     blocked unsaved "no node in the dump carries any text after the restart, so this run cannot tell an empty buffer from an unreadable one (afterkill.xml)" ; return 1
   else
