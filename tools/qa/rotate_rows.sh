@@ -158,11 +158,11 @@ PYR
 #    row waits for the next one after its own mark and dumps after it. No new draw inside the wait is a NO-SIGNAL on this read,
 #    never a verdict - the caret may well be right on a screen the row could not read.
 SETTLED=no SETTLE_WHY=""
-settle_dump() { # mark, dump name : wait for a draw the row has not seen, then dump; SETTLED/SETTLE_WHY say what happened
+settle_dump() { # mark, dump name, pre-rotate state : wait for a draw, else require the dump to prove the turn
   # SETTLED IS CLEARED HERE, NOT AT DEFINITION. It was set once at the top of the file, so row one's success left it yes and row
   # two's failure could not clear it: the TAB row would then skip its own settled guard and read a dump that never landed.
   SETTLED=no; SETTLE_WHY=""
-  local mark=$1 name=$2 i before after
+  local mark=$1 name=$2 pre=${3:-} i before after
   before=$(grep -c 'perf: drawmarks lines=' "$OUT/logcat-full.txt" 2>/dev/null || true); before=${before:-0}
   for i in $(seq 1 15); do
     sleep 1
@@ -172,15 +172,26 @@ settle_dump() { # mark, dump name : wait for a draw the row has not seen, then d
       SETTLE_WHY="the draw arrived but the dump failed ($(dump_reason))"; return 1
     fi
   done
-  # NO DRAW IN FIFTEEN SECONDS IS A STABLE SCREEN, NOT AN UNREADABLE ONE. The app draws on change, so a screen that has not drawn
-  # since the last draw is the frame that draw produced - the rule's purpose is to keep the row from reading mid-transition, and a
-  # screen with no transition is not mid-anything. Runs 49122878697 and 49123565204 split on this: the TAB row got a draw and
-  # measured (Ln 1, Col 5), the other three attempts got none and were refused. The dump is taken and the reason says which case it
-  # was, so a reader can tell a drawn-and-settled read from a stable-and-settled one.
+  # NO DRAW IS NOT PERMISSION TO READ THE OLD FRAME. A rotation is a layout change, so the app must redraw; if no drawmark arrives
+  # the honest reading is that it did not relayout, which is a product finding or an unreadable row, never a settled frame. The one
+  # other witness is the dump itself proving the transition it is waiting for: rotation=1 with the bounds swapped against the state
+  # before the rotate. That keeps the proof intact - a settled read can never be a pre-transition frame - and unblocks a row where
+  # the emulator does not emit a draw for a relayout it has already done.
   if dump "$name"; then
-    SETTLED=stable
-    SETTLE_WHY="no draw in fifteen seconds, so the screen is the frame the last draw left (drawmarks stayed ${before})"
-    return 0
+    local st; st=$(rot_state "$name")
+    case "$st" in "1 "*)
+      local w=${st#1 }; local ww=${w%x*} wh=${w##*x}
+      case "$pre" in "0 "*)
+        local pw=${pre#0 }; local pww=${pw%x*} pph=${pw##*x}
+        if [ "$ww" = "$pph" ] && [ "$wh" = "$pww" ]; then
+          SETTLED=rotation
+          SETTLE_WHY="no draw, and the dump itself proves the turn: rotation=1 and ${pww}x${pph} -> ${ww}x${wh}"
+          return 0
+        fi ;;
+      esac ;;
+    esac
+    SETTLE_WHY="no draw and the screen has not turned (dump reads '${st:-none}', before the rotate '${pre:-none}')"
+    return 1
   fi
   SETTLE_WHY="no draw in fifteen seconds and the dump failed ($(dump_reason))"
   return 1
@@ -226,7 +237,9 @@ case "$LAND" in "1 "*) LW=${LAND#1 }; LW=${LW%x*}; LH=${LAND##*x}
   esac ;;
 esac
 { printf 'rotate_land_state=%s\nrotate_rot_ok=%s\nrotate_rot_why=%s\n' "${LAND:-none}" "$ROT_OK" "$ROT_WHY" >> "$OUT/paths.txt"; }
-adb shell settings put system user_rotation 0; sleep 3
+# THE RESUME HAPPENS WHILE THE DEVICE IS STILL ROTATED, so the resumed dump is the turned screen and carries its own witness that
+# it is a post-rotate frame. Restoring the rotation first would leave the resumed dump portrait and the only proof it was taken after
+# the turn would be a drawmark that the emulator sometimes does not emit. The device is put back after the read.
 adb shell input keyevent 3; sleep 15; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
 # PROOF 3: the caret comes from a dump taken after the next draw, not from a sleep that happens to end.
 dismiss_ime s16postime || true
@@ -234,7 +247,8 @@ SETTLE_MARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
 # S IS SET ONLY WHEN THE SETTLED DUMP LANDED: an empty S keeps a stale screen out of the cell, and the guard below reads it as
 # the NO-SIGNAL it is rather than as a status line the row happened to see earlier.
 S=""
-settle_dump "$SETTLE_MARK" s16 && S=$(status s16)
+settle_dump "$SETTLE_MARK" s16 "$PRE_ROT" && S=$(status s16)
+adb shell settings put system user_rotation 0; sleep 2   # the device is restored after the read, not before it
 shot 16-resumed
 { printf 'rotate_settled=%s\nrotate_settle_why=%s\nrotate_resumed_caret=%s\n' "$SETTLED" "${SETTLE_WHY:-none}" "${S:-none}" >> "$OUT/paths.txt"; }
 if [ "${FRESH_RC:-0}" != 0 ]; then
@@ -277,12 +291,14 @@ case "$TLAND" in "1 "*) TLW=${TLAND#1 }; TLW=${TLW%x*}; TLH=${TLAND##*x}
   esac ;;
 esac
 { printf 'rotate_tab_land_state=%s\nrotate_tab_rot_ok=%s\nrotate_tab_rot_why=%s\n' "${TLAND:-none}" "$TROT_OK" "$TROT_WHY" >> "$OUT/paths.txt"; }
-adb shell settings put system user_rotation 0; sleep 3
+# THE TAB ROW RESUMES WHILE STILL ROTATED, for the same reason as its sibling: the resumed dump then carries the turn as its own
+# witness instead of depending on a drawmark the emulator may not emit.
 adb shell input keyevent 3; sleep 15; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
 dismiss_ime s16tpostime || true
 TSETTLE_MARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
 ST=""
-settle_dump "$TSETTLE_MARK" s16t && ST=$(status s16t)
+settle_dump "$TSETTLE_MARK" s16t "$TPRE_ROT" && ST=$(status s16t)
+adb shell settings put system user_rotation 0; sleep 2
 shot 16t-resumed
 { printf 'rotate_tab_settled=%s\nrotate_tab_settle_why=%s\nrotate_tab_resumed_caret=%s\n' "$SETTLED" "${SETTLE_WHY:-none}" "${ST:-none}" >> "$OUT/paths.txt"; }
 if [ "${FRESH_RC:-0}" != 0 ]; then
