@@ -139,6 +139,15 @@ anr_suppress() { # <out-dir> [tag]
 # system's own reason; an uncaught exception carries a stack; a native death carries a cmdline. A row that calls an ANR a
 # crash sends a reader looking for a trace that does not exist, and the 5000 ms wait is the reading either way - what changes
 # is the noun and the sentence beside it, never the verdict.
+# THE ANR MUST BE THE FRAMEWORK'S OWN SUBJECT, NOT A MENTION OF THE PACKAGE. The reader matched the bare string "ANR in
+# <pkg>" anywhere in the window, which a matcher that does not prove what it matched: any line quoting the same words - a
+# tool's own record, a dumpsys line captured into logcat, another process's message about this app - set CRASH_KIND=anr and
+# the row reported an ANR the framework never declared. The pattern now requires the emitting tag, which is the only thing
+# that makes the line the framework's verdict about this package.
+# THE PATTERN IS BUILT INSIDE crashed(), NOT BY A HELPER BESIDE IT: row_window_selftest.sh extracts crashed() out of this
+# file and sources it alone, so a function that calls a sibling would run there with the sibling undefined - and an empty
+# pattern matches every line, which is a reader that reports an ANR on any log at all.
+
 crash_note() {
   case "${CRASH_KIND:-unknown}" in
     anr) printf 'the system declared %s unresponsive in this window at %s - an ANR, not a crash: %s (the window began at %s)' \
@@ -156,18 +165,20 @@ crashed() { # 0 when the app under test died inside THIS ROW'S window
   local from=$(( ${ROWLOG:-0} + 1 )) w
   w=$(tail -n +"$from" "${OUT:-}/logcat-full.txt" 2>/dev/null)
   [ -n "$w" ] || return 1
+  local esc=${PKG//./\\.}
+  local anre="(ActivityManager|ActivityTaskManager)[^:]*: ANR in $esc([ (:]|$)"
   if printf '%s\n' "$w" | grep -A3 "FATAL EXCEPTION" | grep -q "Process: $PKG" \
-     || printf '%s\n' "$w" | grep -q "ANR in $PKG" \
+     || printf '%s\n' "$w" | grep -qE "$anre" \
      || printf '%s\n' "$w" | grep -q "Cmdline: $PKG\$"; then
-    CRASH_AT=$(printf '%s\n' "$w" | grep -m1 -E "FATAL EXCEPTION|ANR in $PKG|Cmdline: $PKG\$" | awk '{print $1" "$2}')
+    CRASH_AT=$(printf '%s\n' "$w" | grep -m1 -E "FATAL EXCEPTION|$anre|Cmdline: $PKG\$" | awk '{print $1" "$2}')
     WIN_AT=$(printf '%s\n' "$w" | head -1 | awk '{print $1" "$2}')
     # WHAT KIND OF DEATH IT WAS, AND WHY, because the three are not one thing and the callers said "a crash or ANR" as if
     # they were: an ANR is the system declaring the app unresponsive after a measured wait, a FATAL EXCEPTION is the app
     # dying, and a bare Cmdline line is a native crash. An ANR with a reason is not a crash, and a row that calls it one
     # sends a reader to the wrong place. CRASH_WHY carries the system's own sentence for the ANR case.
-    if printf '%s\n' "$w" | grep -q "ANR in $PKG"; then
+    if printf '%s\n' "$w" | grep -qE "$anre"; then
       CRASH_KIND=anr
-      CRASH_WHY=$(printf '%s\n' "$w" | grep -A2 -m1 "ANR in $PKG" | tr '\n' ' ' | cut -c1-240)
+      CRASH_WHY=$(printf '%s\n' "$w" | grep -A2 -m1 -E "$anre" | tr '\n' ' ' | cut -c1-240)
     elif printf '%s\n' "$w" | grep -A3 "FATAL EXCEPTION" | grep -q "Process: $PKG"; then
       CRASH_KIND=exception
       CRASH_WHY=$(printf '%s\n' "$w" | grep -A3 -m1 "FATAL EXCEPTION" | tr '\n' ' ' | cut -c1-240)
