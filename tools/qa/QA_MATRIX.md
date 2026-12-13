@@ -166,7 +166,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - R13 folding, breadcrumbs: 3 ids, 4 emissions
 - R14 debugging: 0 ids, 0 emissions
 - R15 Arabic, IME, tablet, foldable: 44 ids, 50 emissions
-- R16 performance and stability: 17 ids, 40 emissions
+- R16 performance and stability: 17 ids, 41 emissions
 - R17 final acceptance: 0 ids, 0 emissions
 - R18 keyboard-first landscape workflow on one build: 9 ids, 10 emissions
 - R19 first authorization by finger, and a physical keyboard: 0 ids, 0 emissions
@@ -215,5 +215,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 31 scripts emit ids no feature row touches at all (249 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, debug_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, picker_initial_uri_probe.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 46 feature rows naming 369 ids in 695 emissions; the scripts emit 791 ids in 1232 emissions, so 422 ids are named by no feature row and are listed by script above.
+Counted at this tree: 46 feature rows naming 369 ids in 696 emissions; the scripts emit 791 ids in 1233 emissions, so 422 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->

@@ -2565,86 +2565,44 @@ else
 fi
 ANRROW=0
 
-# THE ANR-STALL CELL IS A LIBRARY NOW (lib/anr_stall_cell.inc.sh, sourced at the top of this file): the row below and
-# tools/qa/anr_stall_cell.sh run the same code.
-
+# THE ROW INVOKES THE CELL (tools/qa/anr_stall_cell.sh) AND PRINTS WHAT IT MEASURED.
+#
+# THREE CONSEQUENCES OF THAT MOVE, DECLARED HERE SO THE NEXT READER DOES NOT HAVE TO DIFF TWO RUNS TO FIND THEM:
+#
+# 1. THE WINDOW AND THE COST CHANGE. This row used to ride the app the run happened to have, whatever state forty earlier
+#    rows had left it in, and it paid for two freezes and one replay. It now pays for an install, three cold starts, a
+#    12.8 MB fixture pushed to the device, two document opens, and the same two freezes and replay - in the cell's own
+#    logcat, about ten minutes of a run. The row's line in results.md arrives later for that reason.
+# 2. THE MEANING CHANGES. Green here no longer means "the trigger worked in the session this run was in"; it means "the
+#    trigger worked in a session the cell built" - installed APK, cold start, the 12 MB document the defect was seen with
+#    open in a tab, replayed on ANR_SEED. That is a narrower claim about the app and a wider one about the harness, so the
+#    row's evidence says which session it was instead of leaving the reader to assume the warm one.
+# 3. A LOAD THAT CANNOT BE BUILT STOPS THE ROW AND IS REPORTED, NOT RETRIED. If the APK will not install, the editor never
+#    comes up, or the 12 MB document will not open, the cell writes NO-SIGNAL naming the precondition it missed and the
+#    row prints that. It does not fall back to the run's app, and a quiet replay from such a cell is never evidence about
+#    the defect.
 anr_stall_row() {
-  local ARM="$OUT/anr-stall" mark rep stopf on off ondump offdump W
-  # WHICH BUILD SHAPE CARRIES THE PER-KEY LOG, IN THIS ROW TOO. A leg that finds no key lines has two possible causes and
-  # they must not print the same words: the app took no keys, or this APK cannot log them. ANR-INDUCE already carries this
-  # sentence for that reason; ANR-STALL now depends on the key log for its freeze precondition, so it carries it as well.
-  local KLSHAPE
-  if grep -q 'key-log=all' "$OUT/logcat-full.txt" 2>/dev/null; then
-    KLSHAPE="this build writes the per-key line for every key (key-log=all in its own startup log)"
-  else
-    KLSHAPE="this build writes the per-key line for the DPAD pair only (no key-log=all line in its log), so a key other than DPAD_DOWN or DPAD_UP has no line in it"
-  fi
-  local REPLAY_DUMPS=0 INJ=0 fwline="" mainf="" FREEZE=3000 LEAD=1.5 RETRY=""
+  local ARM="$OUT/anr-stall"
   dump_last_consume; SAF_REASON=""; SAF_RESET=""; SAF12=""
-  rm -rf "$ARM"; mkdir -p "$ARM"; : > "$ARM/row.log"
-  # ---- LEG 1: the trigger armed, and a freeze under a running frame loop that must fire it and produce a stack
-  anr_stall_leg "$ANR_TRIGGER_FRAMES" "$ARM/ctl-on" "leg 1 (trigger armed at $ANR_TRIGGER_FRAMES frames, 3000ms freeze)" 3000 1.5
-  ondump=$(grep -c "carries this app's stack" "$ARM/ctl-on/dumps.log" 2>/dev/null || true); ondump=${ondump:-0}
-  on="${WATCH_FIRES:-?} fire(s) in ${WATCH_SECS:-?}s, ${WATCH_STALLS:-?} app stall(s) seen, largest ${WATCH_MAXF:-none} frames (about ${WATCH_MAXMS:-none}ms) on pid ${WATCH_MAXPID:-none} at ${WATCH_MAXAT:-none}, $ondump dump(s) carrying this app's stack"
-  [ "$ondump" -gt 0 ] && on="$on; $(grep -m1 "carries this app's stack" "$ARM/ctl-on/dumps.log" | cut -c1-340)"
-  # A PROVOCATION THAT PRODUCES NOTHING IS RETRIED ONCE, HARDER, AND THE CELL SAYS WHICH ATTEMPT IT READ. One attempt
-  # that misses is a fact about the load, not about the trigger; the retry is a longer hold with the burst already warm,
-  # and leg 2 then uses the same numbers so the pair still differs in the trigger alone.
-  if [ "$ondump" -eq 0 ]; then
-    RETRY="; the first attempt fired nothing, so it was retried with a 4000ms hold under a 3s-warm key burst"
-    anr_stall_leg "$ANR_TRIGGER_FRAMES" "$ARM/ctl-on2" "leg 1 retry (4000ms hold, 3s-warm burst)" 4000 3
-    ondump=$(grep -c "carries this app's stack" "$ARM/ctl-on2/dumps.log" 2>/dev/null || true); ondump=${ondump:-0}
-    on="retry: ${WATCH_FIRES:-?} fire(s) in ${WATCH_SECS:-?}s, ${WATCH_STALLS:-?} app stall(s) seen, largest ${WATCH_MAXF:-none} frames (about ${WATCH_MAXMS:-none}ms) on pid ${WATCH_MAXPID:-none} at ${WATCH_MAXAT:-none}, $ondump dump(s) carrying this app's stack (first attempt: $on)"
-    [ "$ondump" -gt 0 ] && on="$on; $(grep -m1 "carries this app's stack" "$ARM/ctl-on2/dumps.log" | cut -c1-340)"
-    FREEZE=4000; LEAD=3
-  fi
-  # A LEG THAT NEVER FIRED SAYS WHY, IN ONE CLAUSE, AND NAMES THE PRECONDITION IT MISSED. The clause is produced by the
-  # same value that decides it (anr_stall_pre returns it only when the fire count is zero), so it cannot appear beside a
-  # leg that fired, and it is computed before leg 2 so it cannot borrow leg 2's numbers. Proved on the host by
-  # anr_stall_cell_selftest.sh, which calls the function with the counter at 0 and at 3.
-  local pre
-  pre=$(anr_stall_pre "${WATCH_FIRES:-0}" "$ANR_TRIGGER_FRAMES" "${WATCH_SECS:-?}" "${WATCH_STALLS:-?}" "${WATCH_MAXF:-none}")
-  # ---- LEG 2: the same freeze with the trigger out of reach, which must produce no dump while still reporting the stall
-  anr_stall_leg "$ANR_TRIGGER_OFF_FRAMES" "$ARM/ctl-off" "leg 2 (trigger out of reach at $ANR_TRIGGER_OFF_FRAMES frames, ${FREEZE}ms freeze)" "$FREEZE" "$LEAD"
-  offdump=$(grep -c "carries this app's stack" "$ARM/ctl-off/dumps.log" 2>/dev/null || true); offdump=${offdump:-0}
-  off="$offdump dump(s) with the trigger at $ANR_TRIGGER_OFF_FRAMES frames under the same ${FREEZE}ms hold, while the watcher still saw ${WATCH_STALLS:-?} app stall(s), largest ${WATCH_MAXF:-none} frames (about ${WATCH_MAXMS:-none}ms) on pid ${WATCH_MAXPID:-none}"
-  # ---- LEG 3: the replay with the trigger armed, so a stall over the bar is dumped while it is happening
-  adb shell am force-stop $PKG >/dev/null 2>&1
-  mark=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' '); mark=${mark:-0}
-  stopf="$ARM/replay.stop"; rm -f "$stopf"
-  anr_stall_watch "$mark" "$ANR_TRIGGER_FRAMES" "$ARM/replay" "$ANR_WATCH_MAX_FIRES" 300 "$stopf" &
-  W=$!
-  stdbuf -oL adb shell monkey -p $PKG -s $ANR_SEED -v --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 \
-    --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$ARM/monkey-stall.txt" 2>&1 || true
-  sleep 2
-  : > "$stopf"; wait "$W" 2>/dev/null || true
-  eval "$(anr_stall_end "$ARM/replay")"
-  REPLAY_DUMPS=$(grep -c "carries this app's stack" "$ARM/replay/dumps.log" 2>/dev/null || true); REPLAY_DUMPS=${REPLAY_DUMPS:-0}
-  INJ=$(grep -o 'Events injected: [0-9]*' "$ARM/monkey-stall.txt" 2>/dev/null | grep -o '[0-9]*$' | head -1); INJ=${INJ:-0}
-  fwline=$(grep -m1 "Input dispatching timed out" "$ARM/replay/raw.jsonl" 2>/dev/null | cut -c1-200)
-  if [ "$REPLAY_DUMPS" -gt 0 ]; then
-    mainf=$(grep -m1 "main thread:" "$ARM/replay/dumps.log" | sed 's/.*main thread: //' | cut -c1-160)
-    rep="the replay caught it: ${WATCH_FIRES:-?} trigger(s) over $ANR_TRIGGER_FRAMES frames and $REPLAY_DUMPS dump(s) carrying this app's stack (${mainf:-the dump read no main frame}); $(grep -m1 "trigger " "$ARM/replay/dumps.log" | cut -c1-300)"
-  else
-    rep="no stall of this app reached $ANR_TRIGGER_FRAMES frames (about 2505ms) in ${WATCH_SECS:-?}s of replay, so no dump was taken; the largest app stall the watcher saw was ${WATCH_MAXF:-none} frames (about ${WATCH_MAXMS:-none}ms) on pid ${WATCH_MAXPID:-none} at ${WATCH_MAXAT:-none}, ${WATCH_STALLS:-?} app stall(s) in the window"
-  fi
-  rep="$rep; the stream injected $INJ of $MONKEY_EVENTS events on seed ${ANR_SEED}; the framework's dispatch-timeout line $( [ -n "$fwline" ] && echo "appeared in the window: $fwline" || echo "did not appear in the replay window" )"
-  # THE ROW ASSERTS THE TRIGGER PATH, NOT THE ABSENCE OF THE DEFECT. Green means the instrument can take the dump it exists
-  # to take, proved both ways in this run; what the replay found is in the cell, and a caught stall is named there with its
-  # stack. A replay that catches nothing is a reading about this stream, never a verdict about the defect.
-  # A HOLD THE FRAME SOURCE CANNOT ACCOUNT FOR IS NOT A QUIET READING. Run 48949309334 held the app for 3000ms, the
-  # app's log gap proved 3035ms, and the cell printed 58 frames of pre-freeze jank as the hold's stall. When the two
-  # disagree the row says so and stops - the number it would otherwise print belongs to a window it did not open.
-  if [ "${WIN_SELFCHECK:-ok}" != ok ]; then
-    resn ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" "the frame source cannot account for the hold this leg applied, so this leg has no reading of the trigger: ${WIN_SELFCHECK}; the armed leg read $on; the out-of-reach leg read $off; $KLSHAPE"
+  rm -rf "$ARM"; mkdir -p "$ARM"
+  # THE CELL'S EXIT STATUS IS NOT THE VERDICT: it exits 0 whenever it wrote one, because a NO-SIGNAL is a reading. A
+  # non-zero exit is a cell that crashed or was killed, and that is the one case this row cannot read at all.
+  if ! bash "$(dirname "$0")/anr_stall_cell.sh" "$APK" "$ARM"; then
+    resn ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" "the cell did not finish, so this row has no reading of the trigger at all (its own log is anr-stall/cell.log and its capture anr-stall/logcat-cell.txt)"
     return
   fi
-  if [ "$ondump" -gt 0 ] && [ "$offdump" -eq 0 ] && [ -n "${WATCH_MAXF:-}" ]; then
-    res ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" 1 "the trigger was proved both ways in this run: a ${FREEZE}ms freeze with the editor up and frames running fired it ($on), and the same hold with the trigger at $ANR_TRIGGER_OFF_FRAMES frames produced $off, so the trigger and not the freeze is what takes the dump. $rep${RETRY}; $KLSHAPE; the legs' own records are anr-stall/ctl-on, anr-stall/ctl-off and anr-stall/replay (raw.jsonl, dumps.log, monkey-stall.txt, row.log)"
+  if [ ! -s "$ARM/cell.env" ]; then
+    resn ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" "the cell finished without writing a verdict (anr-stall/cell.env is missing or empty), so this row has no reading of the trigger"
+    return
+  fi
+  . "$ARM/cell.env"
+  if [ "${CELL_VERDICT:-}" = PASS ]; then
+    res ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" 1 "the trigger was proved both ways in a session the cell built: ${CELL_LOAD}. $CELL_ON; and the same hold with the trigger at $ANR_TRIGGER_OFF_FRAMES frames produced $CELL_OFF, so the trigger and not the freeze is what takes the dump. $CELL_REP; $CELL_KLSHAPE; the legs' own records are anr-stall/ctl-on, anr-stall/ctl-off and anr-stall/replay (raw.jsonl, dumps.log, monkey-stall.txt, row.log), and the cell's own stream is anr-stall/logcat-cell.txt"
   else
-    resn ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" "the trigger path is not proved in this run, so a quiet replay is not evidence about the defect: ${pre}the armed leg read $on; the out-of-reach leg read $off (both legs must hold - the first says the dump happens, the second says it happens because of the trigger); $rep${RETRY}; $KLSHAPE"
+    resn ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" "${CELL_REASON}${CELL_KLSHAPE:+ $CELL_KLSHAPE.} The session was built here rather than inherited: ${CELL_LOAD}. The replay read: $CELL_REP"
   fi
 }
+
 ANRROW=1
 anr_stall_row
 ANRROW=0
