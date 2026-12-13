@@ -169,13 +169,15 @@ run_flow() {
 
   # ---- a file on the granted root with an unsaved edit ------------------------------------------------
   skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
+  # THE FILE IS OPENED WITH THE END KEY, THE WAY THE EARLIER RD RUNS DID. The tree does not publish a focused row (run
+  # 49083753975 read 'Code editor' for every step), so a walk that presses Down until a focused node matches cannot tell
+  # where it is. The last row of the granted root is flow.py (directories sort first, so sub then flow.py) and the editor
+  # content is what proves the right file opened.
+  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
   cshift 33; sleep 1
-  focus_tree_row 'flow.py'; local frc=$?
-  [ "$frc" = 2 ] && { blocked open "no readable hierarchy while looking for flow.py in the tree: ${FTREE_WHY:-no reason}"; return 1; }
-  [ "$frc" = 1 ] && { blocked open "the explorer never put keyboard focus on flow.py; the last focused row read '${FTREE_LAST:-nothing}' (ftree.xml)" fail; return 1; }
-  key $ENTER; sleep 2
-  probe dirty-open || { blocked open "no readable hierarchy after opening flow.py: $PROBE_WHY"; return 1; }
-  xml_has dirty-open 'outer = 1' || { blocked open 'flow.py did not open: the editor shows no "outer = 1" (dirty-open.xml)' fail; return 1; }
+  key end; sleep 0.6; key $ENTER; sleep 2
+  probe dirty-open || { blocked open "no readable hierarchy after opening the last tree row: $PROBE_WHY"; return 1; }
+  xml_has dirty-open 'outer = 1' || { blocked open 'the last tree row did not open flow.py: the editor shows no "outer = 1" (dirty-open.xml)' fail; return 1; }
   type_text 'x'; sleep 1
   probe dirty-tab || { blocked open "no readable hierarchy after typing into flow.py: $PROBE_WHY"; return 1; }
   xml_has dirty-tab '&#9679; flow.py' || xml_has dirty-tab '● flow.py' || { blocked open 'the tab strip shows no unsaved marker after typing, so there is no dirty tab to refuse against (dirty-tab.xml)' fail; return 1; }
