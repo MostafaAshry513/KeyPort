@@ -321,8 +321,14 @@ run_flow() {
   tab_open opened-big "big-$TAG.txt" || { blocked cap "no tab names big-$TAG.txt after the quick open, so the file did not open and the cap is not measured (opened-big.xml)"; return 1; }
   local S F RO_MODE LOADED SIZE_MB FIX_MB
   S=$(status_line opened-big); F=$(status_fields "$S")
-  RO_MODE=$(sfield "$F" readonly); LOADED=$(sfield "$F" loaded); SIZE_MB=$(sfield "$F" size)
   { printf 'big_status_line=%s\nbig_status_fields=%s\n' "$S" "$(printf '%s' "$F" | tr '\n' ' ')"; } >> "$OUT/paths.txt"
+  # NO STATUS LINE AT ALL IS NO-SIGNAL, NOT A FAIL. A dump with no " Ln , Col " node is a rendering state - no document had focus -
+  # not a claim by the app, and reading it as "the field's wording changed" names the wrong cause for the wrong verdict. A status
+  # line that IS present and lacks the field stays a FAIL, because then the app did say something else.
+  if [ -z "$S" ]; then
+    waiting cap "the dump carries no status line at all, so this row cannot read the view's state (opened-big.xml)"
+  else
+  RO_MODE=$(sfield "$F" readonly); LOADED=$(sfield "$F" loaded); SIZE_MB=$(sfield "$F" size)
   # A CHANGED WORDING IS A CHANGE IN WHAT THE APP SAYS: this branch is a FAIL, not a NO-SIGNAL.
   [ "$RO_MODE" = yes ] && [ -n "$LOADED" ] && [ -n "$SIZE_MB" ] || { blocked cap "the status line does not carry the capped-open field 'read-only, first N of M MB': '$S' (opened-big.xml) - the app showed the whole file, or the field's wording changed" fail; return 1; }
   FIX_MB=$(python3 -c 'import sys; print("%.3f" % (int(sys.argv[1])/1048576))' "${BIG_SIZE:-0}")
@@ -332,6 +338,7 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
     || { blocked cap "the status line says first $LOADED of $SIZE_MB MB for a ${BIG_SIZE}-byte fixture (${FIX_MB} MB), so either the whole file loaded or the size does not match the file (paths.txt)" fail; return 1; }
   [ "$(dev_sha "$BIG")" = "${SHA_BEFORE:-x}" ] || { blocked cap "the file's bytes changed while it was only opened ($SHA_BEFORE -> $(dev_sha "$BIG")) (paths.txt)" fail; return 1; }
   res BIG-CAP "${FEAT['BIG-CAP']}" 1 "opened-big.xml paths.txt (the status line reads '$S' for a ${BIG_SIZE}-byte fixture, the tab names big-$TAG.txt, and the file's sha256 is unchanged at $SHA_BEFORE)$(cont_note)$(id_note "$MK" 'file.capped')"
+  fi
 
   # ---- BIG-SCROLL ----------------------------------------------------------------------------------------
   STAGE=1
@@ -343,6 +350,11 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   local S0 F0
   S0=$(status_line opened-scroll); F0=$(status_fields "$S0")
   { printf 'scroll_status_line=%s\nscroll_status_fields=%s\n' "$S0" "$(printf '%s' "$F0" | tr '\n' ' ')"; } >> "$OUT/paths.txt"
+  # NO STATUS LINE IS NO-SIGNAL, NOT A FAIL (see the same split in BIG-CAP): a dump with no status line cannot say whether this
+  # document is capped or editable, and that is the fixture's whole precondition.
+  if [ -z "$S0" ]; then
+    waiting scroll "the dump carries no status line at all, so this row cannot tell whether scroll-$TAG.txt opened under the cap (opened-scroll.xml)"
+  else
   # THE FIXTURE MUST BE UNDER THE CAP, OR THE ROW IS TESTING THE CAP AND NOT THE SCROLL: a read-only status line here is a fixture
   # fault, not a product finding.
   case "$S0" in *read-only*) blocked scroll "the status line already says read-only for a ${SCROLL_SIZE}-byte fixture, so this document is over the cap and cannot test an editable scroll: '$S0' (paths.txt) - a fixture fault, not a product finding"; return 1 ;; esac
@@ -355,6 +367,8 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   local S1 F1 LN
   S1=$(status_line scrolled); F1=$(status_fields "$S1"); LN=$(sfield "$F1" ln)
   { printf 'scroll_status_line_after=%s\nscroll_ln=%s\n' "$S1" "${LN:-}" >> "$OUT/paths.txt"; }
+  [ -n "$S1" ] || { waiting scroll "the dump after the jump carries no status line at all, so this row cannot read the caret's line (scrolled.xml)"; }
+  if [ -n "$S1" ]; then
   # jumpToLine CLAMPS TO THE LAST LINE (MainActivity.kt:3027-3030), so a miss reads Ln 20000 rather than "no change" - name that case.
   if [ "${LN:-}" = 20000 ]; then
     blocked scroll "the status line reads Ln 20000, the fixture's last line, so the go-to-line target was clamped: the chord or the number did not land (paths.txt)" fail; return 1
@@ -363,6 +377,8 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   [ "${LN:-}" = 19000 ] || { blocked scroll "the editor text holds line 19000 but the status line reads '${S1:-no status line}', not Ln 19000 (paths.txt)" fail; return 1; }
   tab_open scrolled "scroll-$TAG.txt" || { blocked scroll "the tab no longer names scroll-$TAG.txt after the jump (scrolled.xml)" fail; return 1; }
   res BIG-SCROLL "${FEAT['BIG-SCROLL']}" 1 "paths.txt scrolled.xml (the editor holds 'line 19000 ', the status line reads '$S1', and the tab names scroll-$TAG.txt)$(cont_note)$(id_note "$MKS" 'file.window')"
+  fi
+  fi
 
   # ---- BIG-NO-EDIT ---------------------------------------------------------------------------------------
   STAGE=2
@@ -372,6 +388,9 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   local SN0 SN0F SHA_NOW TAB0
   SN0=$(status_line opened-noedit); SN0F=$(status_fields "$SN0")
   { printf 'noedit_status_before=%s\n' "$SN0"; } >> "$OUT/paths.txt"
+  # NO GATE ON AN ABSENT STATUS LINE HERE: the case below is a plain blocked() with no fail, so an absent line is already NO-SIGNAL
+  # ("the status line does not say read-only") and the row does not red for a rendering state. The line AFTER the keystroke is gated,
+  # because comparing an absent line to a present one would read as "the status line changed".
   case "$SN0" in *read-only*) : ;; *) blocked noedit "the status line does not say read-only for big-$TAG.txt: '$SN0' (opened-noedit.xml) - without a capped preview there is nothing to refuse"; return 1 ;; esac
   SHA_NOW=$(dev_sha "$BIG"); TAB0=$(tab_modified opened-noedit "big-$TAG.txt")
   local MKK; MKK=$(mark_log)             # the key proof is read only after the keystroke it judges, and matched by its own code
@@ -395,6 +414,8 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   else
   local SN1 TAB1
   SN1=$(status_line afterkey); TAB1=$(tab_modified afterkey "big-$TAG.txt")
+  [ -n "$SN1" ] || { waiting noedit "the dump after the keystroke carries no status line at all, so this row cannot compare the view's state before and after (afterkey.xml)"; }
+  if [ -n "$SN1" ]; then
   { printf 'noedit_status_after=%s\nnoedit_tab_after=%s\n' "$SN1" "${TAB1:-unknown}"; } >> "$OUT/paths.txt"
   [ "$SN1" = "$SN0" ] || { blocked noedit "the status line changed across a keystroke the app refused: '$SN0' -> '$SN1' (paths.txt)" fail; return 1; }
   case "$TAB1" in yes) blocked noedit "the capped file's tab gained the modified marker, so the app took an edit it did not write (afterkey.xml)" fail; return 1 ;; esac
@@ -416,6 +437,7 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   [ "$CTRL_OK" = yes ] || { blocked noedit "the control's keystroke did not modify the editable document ctrl-$TAG.txt (tab marker '${CTRL_MARK:-unknown}', buffer changed: $([ "$BUF1" != "$BUF0" ] && echo yes || echo no)), so the keystroke mechanism is broken and the refusal above was not what this run saw (ctrl-key.xml)" fail; return 1; }
   res BIG-NO-EDIT "${FEAT['BIG-NO-EDIT']}" 1 "paths.txt afterkey.xml ctrl-key.xml (the z is logged as dpad-key code=54 action=0 with focus=EDITOR edFocus=true primary=true, the status line is unchanged at '$SN0', the tab shows no modified marker, the file's sha256 is unchanged at $SHA_NOW, and the same keystroke modified ctrl-$TAG.txt)$(cont_note)$(id_note "$MKK" 'file.readonly')"
   fi
+  fi
 
   # ---- ENC-ROUNDTRIP -------------------------------------------------------------------------------------
   STAGE=3
@@ -426,6 +448,9 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   local SC SCF
   SC=$(status_line opened-crlf); SCF=$(status_fields "$SC")
   { printf 'crlf_status_line=%s\ncrlf_status_fields=%s\n' "$SC" "$(printf '%s' "$SCF" | tr '\n' ' ')"; } >> "$OUT/paths.txt"
+  if [ -z "$SC" ]; then
+    waiting roundtrip "the dump carries no status line at all, so this row cannot read the file's encoding or the caret it types at (opened-crlf.xml)"
+  else
   # THE ENCODING IS THE LEAD, NOT A DETAIL: a CRLF+BOM file whose status line says LF or shows no BOM is a product finding, and the
   # row records the exact string so the finding is readable.
   case "$SC" in *CRLF*) : ;; *) blocked roundtrip "the status line for a CRLF+BOM file reads '$SC' and not CRLF, so the app did not decode the file's line endings as CRLF (paths.txt)" fail; return 1 ;; esac
@@ -482,6 +507,7 @@ PYB
   # line, and it must not be there after this one.
   [ "$(sfield "$(status_fields "$SA")" mixed)" = no ] || { blocked roundtrip "the status line after the save reads '$SA' with (mixed) in it, so the saved file holds mixed line endings (paths.txt)" fail; return 1; }
   res ENC-ROUNDTRIP "${FEAT['ENC-ROUNDTRIP']}" 1 "paths.txt before.bin after.bin (the app opened the file as '$SC', the saved bytes are the old bytes with one 'z' after the three BOM bytes - the BOM still first and the CRLF count unchanged - and the status line after the save reads '$SA')$(cont_note)$(id_note "$MKV" 'file.saved')"
+  fi
   fi
   return 0
 }
