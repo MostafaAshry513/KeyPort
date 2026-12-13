@@ -545,7 +545,7 @@ row_external() {
 
     res EXTERNAL-CHANGE "${FEAT['EXTERNAL-CHANGE']}" 1 "paths.txt saved-ext1.xml changed-ext1.xml grown-ext2.xml written-ext3.xml ($ALLOW_CLAIM; a typed character in a third fixture was written, the file's sha changing $S3A -> $S3B; a byte rewritten inside the window with the length unchanged refused and named both hashes '$R2H' -> '$R2DH' with both lengths $R2L; the second file grown from ${L1BEFORE:-?} to ${L1AFTER:-?} bytes refused and named the length it recorded $R1L against the length it found $R1D. What this row does not measure: a truncated tab, which never reaches the guard because it is read-only - saving a window would truncate the rest of the file)$(cont_note)"
   else
-    blocked external "the guard answered $A3/A2/A1/$A4 for allow/in-place/grown/writes (the write arm: sha ${S3A:-none} -> ${S3B:-none}, ok line '${OK4:-none}', refusal '${REF4:-none}'; the grown file: recorded '$R1L' found '$R1D' for ${L1BEFORE:-?} -> ${L1AFTER:-?}; the in-place change: hashes '$R2H' -> '$R2DH' with lengths '$R2L'/'$R2D'; the unchanged save: '$OK3')" fail
+    blocked external "the guard answered $A3/A2/A1/$A4 for allow/in-place/grown/writes (the write arm: sha ${S3A:-none} -> ${S3B:-none}, ok line '${OK4:-none}', refusal '${REF4:-none}'; the grown file: recorded '$R1L' found '$R1D' for ${L1BEFORE:-?} -> ${L1AFTER:-?}; the in-place change: hashes '$R2H' -> '$R2DH' with lengths '$R2L'/'$R2D'; the unchanged save: '$OK3' with the file's sha ${S0:-none} -> ${S3X:-none})" fail
   fi
   return 0
 }
