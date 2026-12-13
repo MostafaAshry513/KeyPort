@@ -35,10 +35,11 @@ frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
 resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
-ROWS=(TERM-EXPLICIT TERM-NEWROOT)
+ROWS=(TERM-EXPLICIT TERM-CONTINUES TERM-NEWROOT)
 FEAT=(
- 'a root switch with a terminal already open says on screen that the terminal stays in the folder it started in'
- 'a terminal opened after the switch starts in the child folder, so the new session follows the root')
+ 'a root switch with a terminal already open says on screen that terminals keep the folder they started in, and names the chord that opens one in the folder the project moved to - without naming a path for the running shell, which the app cannot check'
+ 'a command already running in the local shell is still running after the root switch, so the switch neither kills the session nor interrupts its work'
+ 'a terminal opened after the switch starts in the child folder, so a new session follows the root')
 STAGE=0
 blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
   crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
@@ -155,12 +156,17 @@ run_flow() {
   probe picker-confirm || { blocked picker-confirm "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
   if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
 
-  # ---- a terminal open BEFORE the switch ---------------------------------------------------------------
+  # ---- a terminal open BEFORE the switch, with a command already running in it --------------------------
   STAGE=0
   skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
   ctrl 38; sleep 2
   wait_pane pane-open 12 || { blocked open "no TerminalPane node appeared within 12s of Ctrl+J (see pane-open.xml)"; return 1; }
   idle_wait tep-open 15 || { blocked open "the terminal did not reach a prompt after Ctrl+J (see tep-open.xml)"; return 1; }
+  # A COMMAND THAT IS STILL RUNNING WHEN THE ROOT MOVES. `sleep 40` carries no shell metacharacter, so nothing here depends
+  # on how the typing path quotes them, and the device's own process list is what says whether it survived the switch.
+  vline "sleep 40" || { blocked run "the long command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
+  sleep 1
+  { printf 'sleep_before_switch=%s\n' "$(adb shell "ps -A -o PID,ARGS" 2>/dev/null | tr -d '\r' | grep -c 'sleep 40')"; } >> "$OUT/paths.txt"
 
   # ---- the switch, by keys -----------------------------------------------------------------------------
   ctrl 38; sleep 1
@@ -179,15 +185,33 @@ run_flow() {
   frame switched
 
   # ---- TERM-EXPLICIT: the screen says what happened to the running terminal ------------------------------
-  if xml_has switched 'Terminal stays in'; then
-    res TERM-EXPLICIT "${FEAT[0]}" 1 "switched.xml switched.png (the status line names the folder the running terminal stays in)"
+  STAGE=0
+  if xml_has switched 'Terminals keep the folder they started in'; then
+    res TERM-EXPLICIT "${FEAT[0]}" 1 "switched.xml switched.png (the status line says terminals keep the folder they started in and names the chord for a new one)"
   else
-    blocked explicit 'the switch does not say where the running terminal is: no line about the terminal staying in its folder is on screen (switched.xml)' fail
+    blocked explicit 'the switch does not say what happened to the running terminal: no such line is on screen (switched.xml)' fail
+    return 1
+  fi
+
+  # ---- TERM-CONTINUES: the command that was running is still running ------------------------------------
+  STAGE=1
+  local n=0 alive_n=0
+  while [ "$n" -lt 12 ]; do
+    n=$((n+1))
+    alive_n=$(adb shell "ps -A -o PID,ARGS" 2>/dev/null | tr -d '\r' | grep -c 'sleep 40')
+    [ "$alive_n" -ge 1 ] && break
+    sleep 1
+  done
+  { printf 'sleep_after_switch=%s\n' "$alive_n"; } >> "$OUT/paths.txt"
+  if [ "$alive_n" -ge 1 ]; then
+    res TERM-CONTINUES "${FEAT[1]}" 1 "paths.txt (the sleep 40 process is in the device process list after the switch)"
+  else
+    blocked continues 'the command that was running before the switch is gone from the device process list afterwards, so the switch interrupted or killed it (paths.txt)' fail
     return 1
   fi
 
   # ---- TERM-NEWROOT: a terminal opened after the switch starts in the child folder ------------------------
-  STAGE=1
+  STAGE=2
   cshift $BACKTICK; sleep 3
   wait_pane pane-new 12 || { blocked newterm "no TerminalPane node appeared within 12s of Ctrl+Shift+\` (see pane-new.xml)"; return 1; }
   idle_wait new-open 15 || { blocked newterm "the new terminal did not reach a prompt (see new-open.xml)"; return 1; }
