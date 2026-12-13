@@ -10,11 +10,19 @@
 # is recovered at the next check. Both record what they FOUND rather than what they assumed, in $OUT/panel.txt.
 #
 # Needs: OUT, dump (lib/dump.inc.sh), pane_state (lib/term_verified.inc.sh), adb.
-panel_up() { # name : 0 when a TerminalPane node published text
-  dump "$1" >/dev/null 2>&1
-  pane_state "$1"
-  case "$PANE_CLASS" in text|content-desc) return 0 ;; esac
-  return 1
+panel_up() { # name : 0 when the dump carries a TerminalPane node
+  # TWO READERS, ONE ANSWER. A script that already sources lib/dump.inc.sh gets the freshness-checked dump; one that does
+  # not falls back to a plain uiautomator dump, which is enough for a state probe that is retried anyway. Both answer the
+  # same question - is a terminal on this screen - by looking for the pane node rather than by asking what the last chord
+  # was supposed to do.
+  if declare -F dump >/dev/null 2>&1; then
+    dump "$1" >/dev/null 2>&1
+  else
+    adb shell rm -f /sdcard/panel.xml >/dev/null 2>&1
+    adb shell uiautomator dump /sdcard/panel.xml >/dev/null 2>&1
+    adb exec-out cat /sdcard/panel.xml > "$OUT/$1.xml" 2>/dev/null
+  fi
+  grep -q 'TerminalPane' "$OUT/$1.xml" 2>/dev/null
 }
 ensure_panel() { # name [tries] : 0 when the terminal panel is on screen
   local name=$1 tries=${2:-4} i=0
