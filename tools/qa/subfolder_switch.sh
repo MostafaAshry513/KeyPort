@@ -29,14 +29,9 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 . "$HERE/lib/text_attrs.inc.sh"
 . "$HERE/lib/type_verified.inc.sh"
 . "$HERE/lib/term_verified.inc.sh"
-. "$HERE/lib/panel.inc.sh"
-
-# PROVE THE CALL, NOT JUST THE INCLUDE. An undefined helper returns 127, and a guard written as `ensure_panel ... || blocked`
-# then reports a panel state for a function that does not exist - the skipaf bug of run 49084523868, one layer up. This stops
-# the run before any row if the include did not land.
-for _fn in ensure_panel ensure_hidden; do
-  declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so lib/panel.inc.sh was not sourced" >&2; exit 3; }
-done
+# NO panel.inc.sh HERE. This script pressed no Ctrl+J after the SUB-CWD row was retired, so the include and its prove-the-call
+# guard were left proving a call that no longer exists - the mirror of the bug they were added for. A guard with no subject is
+# worse than no guard: the next script copies it and believes the panel is checked. Removed with the row that needed it.
 
 CTRL=113; SHIFT=59; TAB=61; ENTER=66; DOWN=20; BACK=4
 # THE SHARED TERMINAL HELPERS PRESS "enter" BY NAME, and `adb shell input keyevent enter` is not a key Android knows:
@@ -145,23 +140,8 @@ probe() { # $1 = dump name
   return 1
 }
 xml_has() { grep -q -- "$2" "$OUT/$1.xml" 2>/dev/null; }
-wait_line() { # $1 = the exact line, $2 = seconds, $3 = dump prefix : polls the pane until that line is drawn
-  # THE PANE IS READ BEFORE THE SHELL HAS PRINTED. idle_wait returns as soon as the input line is empty, which is true the
-  # moment the prompt is redrawn after Enter - so a single read can catch the screen between the echo and the output, and
-  # cat.txt from run 49075588641 shows exactly that: banner, prompt, echoed command, prompt, no output line. The output was
-  # not missing from the product; the reader did not wait for it.
-  local want=$1 secs=${2:-12} prefix=$3 i
-  sleep 1
-  for i in $(seq 1 "$secs"); do
-    if probe "$prefix-$i"; then
-      pane_state "$prefix-$i"
-      printf '%s\n' "$PANE_TEXT" > "$OUT/$prefix.txt"
-      printf '%s\n' "$PANE_TEXT" | grep -Fxq "$want" && return 0
-    fi
-    sleep 1
-  done
-  return 1
-}
+# wait_line() lived here and had no callers after SUB-CWD was retired (it polled the pane for an exact line, which only that row
+# read). Removed rather than left for a script to find and trust.
 control_tap() { # SETUP ONLY: locate the labelled node and tap its centre
   local name=$1 label=$2 xy
   probe "$name" || return 2
