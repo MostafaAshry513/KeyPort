@@ -23,6 +23,25 @@
 #                        subshells per row.
 #   res / resm           the two writers ten members carried, with the three cells flattened at assembly.
 
+# EVERY FILE A CELL NAMES MUST EXIST, AND BE NON-EMPTY, WHEN THE VERDICT IS WRITTEN. A row whose evidence names a file it never wrote
+# is not evidence: on 2026-12-13 the nine-row certificate was checked against sixteen artifacts by hand partly because an evidence cell
+# is a free-text string that nothing verifies. This gate reads the names back. A token with a slash is a device path (or a path inside
+# the app) and is skipped; a token with a glob is a family of files and is skipped; a token that looks like a ledger file must be a
+# non-empty file in $OUT or the row is not allowed to stand on it.
+row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma list, returns 0 when nothing is missing
+  local tok
+  ROW_EVIDENCE_MISSING=""
+  for tok in $1; do
+    case "$tok" in
+      */*) continue ;;
+      *'*'*) continue ;;
+      *.xml|*.png|*.txt|*.md|*.raw|*.json)
+        [ -s "${OUT:-}/$tok" ] || ROW_EVIDENCE_MISSING="${ROW_EVIDENCE_MISSING}${ROW_EVIDENCE_MISSING:+, }$tok" ;;
+    esac
+  done
+  [ -z "$ROW_EVIDENCE_MISSING" ]
+}
+
 row_flatten() { ROWCELL=${1//|//}; ROWCELL=${ROWCELL//$'\n'/ }; }
 
 res() { # id feature ok evidence
@@ -36,6 +55,11 @@ res() { # id feature ok evidence
     echo "| $i0 | $f0 | NO-SIGNAL | $e0 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL"; row_window_close; return
   fi
   local r=PASS; [ "$3" = 1 ] || r=FAIL
+  # THE EVIDENCE IS CHECKED BEFORE THE VERDICT IS WRITTEN. A row cannot stand on a file that does not exist, whatever its measurement
+  # said, and the FAIL says which names are missing so the fault is the cell's rather than the product's.
+  if ! row_evidence_missing "$4"; then
+    r=FAIL; set -- "$1" "$2" 0 "$4 [evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty]"
+  fi
   # THE SAME RULE AS resn BELOW: a device that is gone is not an app that died. Run 49091197253 lost emulator-5554 mid-run and its
   # row was written FAIL with NO-SIGNAL evidence. When adb cannot see the device the row keeps the verdict its measurement gave; the
   # app-death and crash checks only run against a reachable device.
@@ -54,6 +78,9 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
     echo "| $i0 | $f0 | NO-SIGNAL | $e0 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL"; row_window_close; return
   fi
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  if ! row_evidence_missing "$4"; then
+    set -- "$1" "$2" "$3" "$4 [evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty]"
+  fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 
