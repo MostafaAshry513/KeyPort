@@ -28,16 +28,27 @@
 # is a free-text string that nothing verifies. This gate reads the names back. A token with a slash is a device path (or a path inside
 # the app) and is skipped; a token with a glob is a family of files and is skipped; a token that looks like a ledger file must be a
 # non-empty file in $OUT or the row is not allowed to stand on it.
+# PUNCTUATION IS NOT PART OF A FILE NAME, AND PROSE IS NOT A CLAIM THAT THIS RUN WROTE A FILE. Two false reds on 2026-12-13 came from
+# the opposite readings: "(scrolled.xml" was read as a file name with a bracket in it, and a device path big-<tag>.txt named in a cell
+# - the fact the row was reporting - was read as an output this run should have written. So a token is stripped of everything that is
+# not a name character at both ends before it is matched, and when a script declares ROW_OUTPUTS the gate checks only those names: a
+# file mentioned in prose is not a claim, while a declared dump that is missing still reds the row.
 row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma list, returns 0 when nothing is missing
-  local tok
+  local tok t
   ROW_EVIDENCE_MISSING=""
   for tok in $1; do
-    case "$tok" in
+    t=$(printf '%s' "$tok" | sed 's/^[^A-Za-z0-9_.-]*//; s/[^A-Za-z0-9_.-]*$//')
+    [ -n "$t" ] || continue
+    case "$t" in
       */*) continue ;;
       *'*'*) continue ;;
-      *.xml|*.png|*.txt|*.md|*.raw|*.json)
-        [ -s "${OUT:-}/$tok" ] || ROW_EVIDENCE_MISSING="${ROW_EVIDENCE_MISSING}${ROW_EVIDENCE_MISSING:+, }$tok" ;;
+      *.xml|*.png|*.txt|*.md|*.raw|*.json) ;;
+      *) continue ;;
     esac
+    if [ -n "${ROW_OUTPUTS:-}" ]; then
+      case " $ROW_OUTPUTS " in *" $t "*) ;; *) continue ;; esac
+    fi
+    [ -s "${OUT:-}/$t" ] || ROW_EVIDENCE_MISSING="${ROW_EVIDENCE_MISSING}${ROW_EVIDENCE_MISSING:+, }$t"
   done
   [ -z "$ROW_EVIDENCE_MISSING" ]
 }

@@ -115,6 +115,24 @@ raise SystemExit(1)
 PYB
 }
 tab_open() { grep -q "content-desc=\"Close tab $2\"" "$OUT/$1.xml" 2>/dev/null; }
+# WHAT THE TERMINAL IS SHOWING, for the timeout case: the terminal pane publishes its visible region in content-desc (TerminalPane),
+# so a connect that never opens a shell can say whether it waited on a host-key question, a password, or nothing at all.
+terminal_text() { # dump name : the longest content-desc on the screen
+  python3 - "$OUT/$1.xml" <<'PYT'
+import sys, re, html
+x = open(sys.argv[1], errors='ignore').read()
+NODE = "<node(?:[^>"']|"[^"]*"|'[^']*')*>"
+best = ''
+for m in re.finditer(NODE, x):
+    d = re.search('content-desc="([^"]*)"', m.group(0))
+    if not d:
+        continue
+    v = html.unescape(d.group(1))
+    if len(v) > len(best):
+        best = v
+print(best[:400])
+PYT
+}
 # A PROBE ROW: PASS when the witness holds, NO-SIGNAL with the reason when it does not. Never FAIL.
 prow() { # id, ok(1/0), evidence
   if [ "$2" = 1 ]; then res "$1" "${FEAT[$1]}" 1 "$3"; else resn "$1" "${FEAT[$1]}" "$3"; fi
@@ -163,7 +181,13 @@ run_flow() {
     prow REMOTE-SSH 1 "paths.txt (the app's terminal logged 'ssh: shell open' after connecting to qa@10.0.2.2: $(printf '%s' "$SSH_LINE" | cut -c1-120))"
   else
     local ANY; ANY=$(grep_since "$MKS" 'KeyPort : ssh')
-    prow REMOTE-SSH 0 "no 'ssh: shell open' line after the connect to qa@10.0.2.2; the window holds '$(printf '%s' "$ANY" | cut -c1-120)' (paths.txt logcat-full.txt) - a precondition of every SFTP row, not a finding about a row"
+    # THE TIMEOUT SAYS WHAT IT WAS WAITING FOR. A connect to the runner's own sshd should finish in a second or two, so ten seconds of
+    # "connecting" is more likely a prompt than slowness - a host-key question or a password. The terminal's visible text goes into the
+    # evidence so the next reader does not have to guess.
+    probe ssh-window 2>/dev/null || true
+    local TERM_TXT; TERM_TXT=$(terminal_text ssh-window 2>/dev/null | tr '\n' ' ')
+    { printf 'ssh_window_terminal=%s\n' "$(printf '%s' "$TERM_TXT" | cut -c1-300)"; } >> "$OUT/paths.txt"
+    prow REMOTE-SSH 0 "no 'ssh: shell open' line after the connect to qa@10.0.2.2; the window holds '$(printf '%s' "$ANY" | cut -c1-120)' and the terminal was showing '$(printf '%s' "$TERM_TXT" | cut -c1-200)' (paths.txt ssh-window.xml logcat-full.txt) - a precondition of every SFTP row, not a finding about a row"
     STAGE=1; prow REMOTE-LIST 0 "not run: the shell never opened, so the remote palette has nothing to list"
     STAGE=2; prow REMOTE-OPEN 0 "not run: the shell never opened, so there is no remote file to open"
     return 1

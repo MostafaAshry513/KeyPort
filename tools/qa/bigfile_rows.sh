@@ -95,6 +95,9 @@ caption_audit() {
   return 0
 }
 caption_selftest
+# THE FILES THIS SCRIPT WRITES. row_evidence_missing checks these and only these, so a cell may name a device path or a prose file
+# without claiming this run wrote it, while a declared dump that is missing still reds the row.
+ROW_OUTPUTS="results.md paths.txt stop.txt opened-big.xml opened-scroll.xml scrolled.xml opened-noedit.xml afterkey.xml opened-ctrl.xml ctrl-key.xml opened-crlf.xml typed-crlf.xml saved-crlf.xml before.bin after.bin"
 STAGE=0
 # A ROW ID IS WRITTEN ONCE: the same guard persist_rows.sh carries, so a row recorded out of order can never be emitted twice.
 WROTE=" "
@@ -359,8 +362,15 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   # fault, not a product finding.
   case "$S0" in *read-only*) blocked scroll "the status line already says read-only for a ${SCROLL_SIZE}-byte fixture, so this document is over the cap and cannot test an editable scroll: '$S0' (paths.txt) - a fixture fault, not a product finding"; return 1 ;; esac
   local MKS; MKS=$(mark_log)            # this row's own mark, after its own open
-  ctrl 34; sleep 1                      # Ctrl+G: Go: Go to Line (MainActivity.kt:375)
+  # KEYCODE_G IS 35, NOT 34 (34 is F). This row sent 34 for four runs with a comment that said Ctrl+G, and run 49104647581's dump
+  # is the find bar with the number typed into it as a search term - no jump, and no status line because the bar was up.
+  ctrl 35; sleep 1                      # Ctrl+G: Go: Go to Line (MainActivity.kt:375, :2086)
   probe gotoline || { blocked scroll "no readable hierarchy after Ctrl+G: $PROBE_WHY"; return 1; }
+  # AND THE CHORD MUST HAVE OPENED THE GOTO FIELD: a find bar here means the chord was wrong, which is a harness fault, not a jump
+  # that missed - NO-SIGNAL with the label quoted.
+  if xml_has gotoline 'Find: '; then
+    waiting scroll "the Ctrl+G chord opened the find bar ('Find: ' in gotoline.xml), so the number below would have been a search term and no jump could happen - the chord, not the app"
+  else
   # THE GOTO FIELD ACCEPTS DIGITS ONLY (MainActivity.kt:3031-3035), so the typed number cannot leak a character into the buffer.
   type_text "19000"; sleep 1; key enter; sleep 3
   probe scrolled || { blocked scroll "no readable hierarchy after the line number: $PROBE_WHY"; return 1; }
@@ -377,6 +387,7 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   [ "${LN:-}" = 19000 ] || { blocked scroll "the editor text holds line 19000 but the status line reads '${S1:-no status line}', not Ln 19000 (paths.txt)" fail; return 1; }
   tab_open scrolled "scroll-$TAG.txt" || { blocked scroll "the tab no longer names scroll-$TAG.txt after the jump (scrolled.xml)" fail; return 1; }
   res BIG-SCROLL "${FEAT['BIG-SCROLL']}" 1 "paths.txt scrolled.xml (the editor holds 'line 19000 ', the status line reads '$S1', and the tab names scroll-$TAG.txt)$(cont_note)$(id_note "$MKS" 'file.window')"
+  fi
   fi
   fi
 
