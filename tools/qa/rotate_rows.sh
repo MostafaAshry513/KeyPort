@@ -107,6 +107,16 @@ restore_branch() { # $1 = first logcat line; the app's own restore decisions in 
   w=$(tail -n +"$(($1+1))" "$OUT/logcat-full.txt" 2>/dev/null | grep -o "restore branch=[a-z-]*" | sort | uniq -c | awk '{n=$1; $1=""; sub(/^ /,""); printf "%s x%s, ", $0, n}' | sed 's/, $//')
   echo "${w:-none}"
 }
+# THE KEYBOARD COVERS THE STATUS LINE, and that is why this row kept reading "none" for the caret. The status line is the bottom row
+# of the editor; while the soft keyboard is up it is not in the hierarchy at all - the same thing BIG-SCROLL hit (run 49114321897)
+# and fixed the same way: dismiss the keyboard with BACK only when mInputShown says it is up, so nothing else is pressed, then read.
+ime_shown() { adb shell dumpsys input_method 2>/dev/null | grep -o 'mInputShown=[a-z]*' | head -1 | cut -d= -f2; }
+dismiss_ime() { # nothing is pressed unless the IME says it is up: BACK on a screen with no keyboard navigates the app
+  local up; up=$(ime_shown)
+  [ "$up" = true ] || { printf 'ime_dismissed=no (%s)\n' "${up:-unreadable}" >> "$OUT/paths.txt"; return 0; }
+  adb shell input keyevent 4; sleep 2
+  printf 'ime_dismissed=yes\n' >> "$OUT/paths.txt"
+}
 # THE FOUR PROOFS, one definition each, so both rows and the control read the caret the same way.
 # 1. THE ROTATION HAPPENED. The dump carries rotation="N" on its root and a bounds rectangle; a row that never rotated, or
 # rotated and rotated back before the dump, would otherwise compare two portrait screens and call the caret kept.
@@ -154,6 +164,7 @@ rotate_ok() { # status, expected column
 # the cleared start left a doc-less editor, the typing was adopted or lost (F20DIAG, run 48340840561: one of four characters
 # adopted, buffer empty) and this row could only report NO-SIGNAL. Either way the verdict below is about rotate + resume.
 fresh clear; FRESH_RC=$?; WD=0; dismiss_welcome s15w || WD=1; adb shell input tap 400 600; sleep 2; txt "keep"; sleep 1
+dismiss_ime
 # THE PRECONDITION IS THE WORD IN THE BUFFER, read before anything rotates. "Col 5" is the caret after four characters,
 # so a buffer that never received them reports Col 1 and the row used to call that a lost cursor. Same shape as F04.
 texts s15pre >/dev/null; KPW=$(edit_reached s15pre keep 5); KP=1; [ "$WD" = 1 ] && KPW="the Welcome screen could not be dismissed"
@@ -186,6 +197,7 @@ esac
 adb shell settings put system user_rotation 0; sleep 3
 adb shell input keyevent 3; sleep 15; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
 # PROOF 3: the caret comes from a dump taken after the next draw, not from a sleep that happens to end.
+dismiss_ime
 SETTLE_MARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
 # S IS SET ONLY WHEN THE SETTLED DUMP LANDED: an empty S keeps a stale screen out of the cell, and the guard below reads it as
 # the NO-SIGNAL it is rather than as a status line the row happened to see earlier.
@@ -212,6 +224,7 @@ fi
 
 f20tab_hotexit_ok() { [ "${1:-0}" -ge 1 ] && echo 1 || echo 0; }                  # $1 nodes holding the text after the restart
 fresh clear; FRESH_RC=$?; WD3=0; dismiss_welcome s15tw || WD3=1; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "keep"; sleep 1
+dismiss_ime
 texts s15tpre >/dev/null; KTW=$(edit_reached s15tpre keep 5); [ "$WD3" = 1 ] && KTW="the Welcome screen could not be dismissed"
 TPRE_CARET=$(status s15tpre); TPRE_COL=$(printf '%s' "$TPRE_CARET" | grep -o 'Col [0-9]*' | grep -o '[0-9]*')
 TPRE_LINES=$(grep -o 'perf: drawmarks lines=[0-9]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1 | cut -d= -f2)
@@ -232,6 +245,7 @@ esac
 { printf 'rotate_tab_land_state=%s\nrotate_tab_rot_ok=%s\nrotate_tab_rot_why=%s\n' "${TLAND:-none}" "$TROT_OK" "$TROT_WHY" >> "$OUT/paths.txt"; }
 adb shell settings put system user_rotation 0; sleep 3
 adb shell input keyevent 3; sleep 15; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
+dismiss_ime
 TSETTLE_MARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
 ST=""
 settle_dump "$TSETTLE_MARK" s16t && ST=$(status s16t)
