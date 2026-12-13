@@ -1,0 +1,236 @@
+#!/usr/bin/env bash
+# One landscape session, one APK: open a project folder and a file with injected keys only, make a known edit, save it,
+# prove the saved bytes, run a read-only project command in the terminal and read its output off the pane, then come back
+# to the editor and prove a new keystroke lands in the document.
+#
+# WHY THIS SCRIPT EXISTS. The gate measures the parts apart: landscape_rows.sh rotates and measures LAYOUT, pty_rows.sh
+# proves commands, and the local open/save rows live in run_f01_f22.sh on a different build. No run rotates and then does
+# the work, so the workflow a person actually does - rotate the phone, open the project, edit, save, run a command, get
+# back to the text - was never one continuous measurement. This is that one session.
+#
+# WHAT IS EVIDENCE AND WHAT IS PROVISIONING. Pushing the fixture, granting the app all-files access and setting the
+# geometry are setup, not UI evidence. Every interaction after the cold start is an injected KEY: this script defines
+# tapt() as a refusal, so a path that needs a touch cannot silently take one - it stops and says where.
+#
+# THE KEYS ARE NOT A PHYSICAL KEYBOARD. adb-injected keyevents are input EVIDENCE for this workflow; a real external
+# keyboard on a real phone is a separate claim this row does not make.
+#
+# Usage: land_keyboard_flow.sh app-debug.apk outdir
+set -u
+APK=$1; OUT=${2:-land-flow-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; OUT=$(realpath "$OUT")
+HERE=$(cd "$(dirname "$0")" && pwd)
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
+. "$HERE/lib/anr.inc.sh"
+. "$HERE/lib/ready.inc.sh"          # fresh(): the cold start, and it can fail
+. "$HERE/lib/row_cells.inc.sh"      # res/resm, flattened cells, and the row window
+. "$HERE/lib/text_attrs.inc.sh"     # the one reader of text vs content-desc
+. "$HERE/lib/type_verified.inc.sh"  # tv_type: the typed line is read back before Enter
+. "$HERE/lib/term_verified.inc.sh"  # vline/pane_state: the terminal's own input line and pane
+
+CTRL=113; SHIFT=59; TAB=61; ENTER=66; DOWN=20; DEL=67; MOVE_END=123
+key() { adb shell input keyevent "$1"; }
+ctrl() { adb shell input keycombination $CTRL "$1"; }
+cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
+dump() { _fresh_dump "$1"; }
+alive() { adb shell pidof "$PKG" >/dev/null; }
+storage_grant() { adb shell appops set "$PKG" MANAGE_EXTERNAL_STORAGE allow; }
+# NO TOUCH FALLBACK. A tap would measure a different workflow than the one this row claims, so the helper that would tap
+# refuses and the row stops where the keyboard path stopped instead of completing the flow by finger.
+tapt() { return 1; }
+frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
+resn() { # id feature why : NO-SIGNAL, the same emitter gate_walk carries (MANUAL unless the app died or crashed)
+  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL
+  row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close
+}
+
+# EVERY ROW THIS SCRIPT DECLARES. A session that stops at stage 2 must still write a row for stages 3 and 4, saying it did
+# not measure them: a ledger that shrinks reads as "nothing to report" and hides the stop. ROWS is the declaration the
+# population check compares against, and blocked() walks it from the stage that stopped.
+ROWS=(KFLOW-OPEN KFLOW-SAVE KFLOW-TERM KFLOW-RETURN)
+FEAT=(
+ 'landscape: folder picker, project and file selected with injected keys only, no touch on the open path'
+ 'landscape: a keyboard edit and Ctrl+S write exactly the expected bytes to the selected project file'
+ 'landscape: Ctrl+J, the command echo read back before Enter, and cat flow.py printing the saved line in the visible pane'
+ 'landscape: Ctrl+J returns focus to the editor, a new keystroke lands in the document and saves')
+STAGE=0
+blocked() { # $1 = stage name, $2 = why : writes a NO-SIGNAL row for this stage and every stage after it, then stops
+  frame "stopped-${1}"
+  local why="$2" i
+  crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
+  printf 'Stopped at %s: %s\n' "$1" "$why" | tee "$OUT/stop.txt"
+  for i in $(seq "$STAGE" $((${#ROWS[@]} - 1))); do
+    resn "${ROWS[$i]}" "${FEAT[$i]}" "the session stopped before this stage - stopped at $1: $why"
+  done
+  return 1
+}
+
+# THE FOCUS INVENTORY IS EVIDENCE. When a keyboard path stops, the question is always "what had focus?", and a cell that
+# only says "focus never reached X" cannot answer it. Every probe writes the focused nodes' own text to <dump>.focus.txt.
+focus_nodes() { python3 - "$OUT/$1.xml" "$OUT/$1.focus.txt" <<'PY'
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except (OSError, ET.ParseError):
+    open(sys.argv[2], 'w').write('the dump could not be parsed\n'); raise SystemExit(0)
+out = []
+for n in root.iter('node'):
+    if n.get('focused') != 'true':
+        continue
+    lbl = [x.get('text') or x.get('content-desc') or '' for x in n.iter('node')]
+    lbl = [s for s in lbl if s.strip()]
+    out.append('%s | %s' % (n.get('class'), ' / '.join(lbl)[:160]))
+open(sys.argv[2], 'w').write('\n'.join(out) + ('\n' if out else 'no node reports focused=true\n'))
+PY
+}
+xml() { # dump, query, optional exact argument
+  python3 - "$OUT/$1.xml" "$2" "${3:-}" <<'PY'
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except (OSError, ET.ParseError):
+    sys.exit(2)
+mode, value = sys.argv[2:]
+nodes = list(root.iter('node'))
+def has(n, v):
+    return any((x.get('text') or '') == v or (x.get('content-desc') or '') == v for x in n.iter('node'))
+if mode == 'focus':
+    ok = any(n.get('focused') == 'true' and has(n, value) for n in nodes)
+elif mode == 'editor':
+    ok = any(n.get('focused') == 'true' and n.get('content-desc') == 'Code editor' and (n.get('text') or '') == value for n in nodes)
+elif mode == 'editor-any':
+    ok = any(n.get('content-desc') == 'Code editor' and (n.get('text') or '') == value for n in nodes)
+else:
+    ok = any(has(n, value) for n in nodes)
+sys.exit(0 if ok else 1)
+PY
+}
+probe() { dump "$1" || return 2; focus_nodes "$1"; }
+CHOOSE_WHY=""
+choose() { # $1 = stage, $2 = label, $3.. = move keys to try (tab / down) : Enter on the node that reports focus
+  local stage=$1 label=$2 move i
+  CHOOSE_WHY=""
+  shift 2
+  for move in "$@"; do
+    for i in $(seq 1 24); do
+      if ! probe "$stage-$move-$i"; then
+        CHOOSE_WHY="a dump could not be certified after $i move(s) of the $move pass: ${_FRESH_DUMP_WHY:-no reason recorded}"
+        return 2
+      fi
+      if xml "$stage-$move-$i" focus "$label"; then
+        key $ENTER; sleep 1; return 0
+      fi
+      key "$([ "$move" = down ] && echo $DOWN || echo $TAB)"; sleep 0.3
+    done
+  done
+  CHOOSE_WHY="no node carrying '$label' reported focus in 24 moves of each pass ($*)"
+  return 1
+}
+enter_default() { # a dialog with a default button: Enter, then say whether the dialog is gone
+  local stage=$1 label=$2
+  probe "$stage-pre" || return 2
+  xml "$stage-pre" present "$label" || return 1
+  key $ENTER; sleep 2
+  probe "$stage-post" || return 2
+  xml "$stage-post" present "$label" && return 1 || return 0
+}
+edit_digit() { # $1 = the digit that replaces the last character of the single-line document
+  key $MOVE_END; sleep 0.4; key $DEL; sleep 0.4; key "$1"; sleep 0.4; ctrl 47; sleep 2
+}
+run_flow() {
+  adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
+  adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
+  adb shell settings put global window_animation_scale 0
+  adb shell settings put global transition_animation_scale 0
+  adb shell settings put global animator_duration_scale 0
+  { adb shell wm size; adb shell wm density; } > "$OUT/geometry.txt" 2>&1
+  grep -q 'Override size: 2400x1080' "$OUT/geometry.txt" || { echo "geometry was not applied: $(tr '\n' ' ' < "$OUT/geometry.txt")" >&2; return 1; }
+  adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+  LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true' EXIT
+  anr_suppress "$OUT" setup || true
+  # THE FIXTURE IS ONE LINE, so "the last character of the line" is a known place: value = 1 -> value = 2 -> value = 3.
+  printf 'value = 1\n' > "$OUT/initial.txt"
+  printf 'value = 2\n' > "$OUT/saved-expected.txt"
+  printf 'value = 3\n' > "$OUT/return-expected.txt"
+  local dir=/sdcard/Documents/KpFlow project=KpFlow file=flow.py
+  adb shell mkdir -p "$dir" >/dev/null && adb push "$OUT/initial.txt" "$dir/$file" >/dev/null || return 1
+  adb exec-out cat "$dir/$file" > "$OUT/fixture-on-device.txt"
+
+  fresh clear || { blocked start "${FRESH_FAILED:-the cold start did not report a reason}"; return 1; }
+
+  # ---- 1. project and file, by keys ----------------------------------------------------------------
+  STAGE=0
+  cshift 43; sleep 3                    # Ctrl+Shift+O -> File: Open Folder -> the system folder picker
+  probe picker-open || { blocked picker 'no readable hierarchy after Ctrl+Shift+O'; return 1; }
+  xml picker-open present 'USE THIS FOLDER' || { blocked picker 'Ctrl+Shift+O did not reach the folder picker (no USE THIS FOLDER node)'; return 1; }
+  if ! xml picker-open present "$project"; then
+    choose picker-documents Documents tab down || { blocked picker-documents "$CHOOSE_WHY (see picker-documents-*.focus.txt)"; return 1; }
+  fi
+  choose picker-project "$project" tab down || { blocked picker-project "$CHOOSE_WHY (see picker-project-*.focus.txt)"; return 1; }
+  probe picker-inside || { blocked picker-inside 'no readable hierarchy inside the project folder'; return 1; }
+  xml picker-inside present "$file" || { blocked picker-inside "the fixture $file is not listed inside $project"; return 1; }
+  choose picker-use 'USE THIS FOLDER' tab down || { blocked picker-use "$CHOOSE_WHY (see picker-use-*.focus.txt)"; return 1; }
+  enter_default picker-confirm ALLOW || choose picker-confirm-tab ALLOW tab down || { blocked picker-confirm 'the system confirmation dialog was not dismissed by keys (see picker-confirm*.focus.txt)'; return 1; }
+  sleep 2; probe project || { blocked project 'no readable hierarchy after the folder was granted'; return 1; }
+  xml project present "$file" || { blocked project "$file did not appear in the KeyPort tree after the folder was granted"; return 1; }
+  cshift 33; sleep 2                    # Ctrl+Shift+E -> Explorer, focus in the tree
+  probe tree || { blocked tree 'no readable hierarchy with the explorer focused'; return 1; }
+  key $MOVE_END; sleep 0.5              # last row: the fixture folder holds exactly one file
+  probe tree-sel || { blocked tree 'no readable hierarchy after selecting the tree row'; return 1; }
+  key $ENTER; sleep 2
+  probe opened || { blocked open-file 'no readable hierarchy after Enter on the tree row'; return 1; }
+  xml opened editor 'value = 1
+' || { blocked open-file "Enter on the tree row did not leave the fixture document focused in the editor (see opened.xml, opened.focus.txt)"; return 1; }
+  frame opened
+  res KFLOW-OPEN "${FEAT[0]}" 1 "geometry.txt picker-open.xml picker-documents-*.xml picker-project-*.xml picker-use-*.xml project.xml tree-sel.xml opened.xml opened.png opened.focus.txt (keys only: Ctrl+Shift+O, Ctrl+Shift+E, Enter)"
+
+  # ---- 2. a known edit, saved, proved by bytes ----------------------------------------------------
+  STAGE=1
+  edit_digit 9                          # KEYCODE_2: value = 1 -> value = 2
+  adb exec-out cat "$dir/$file" > "$OUT/saved.txt"
+  if ! cmp -s "$OUT/saved-expected.txt" "$OUT/saved.txt"; then
+    blocked save "after the keyboard edit and Ctrl+S the device copy is $(od -An -c "$OUT/saved.txt" | tr -s ' ') and not the expected $(od -An -c "$OUT/saved-expected.txt" | tr -s ' ')"
+    return 1
+  fi
+  frame saved
+  res KFLOW-SAVE "${FEAT[1]}" 1 "saved.txt saved-expected.txt saved.png (device bytes read back with adb exec-out cat, compared with cmp)"
+
+  # ---- 3. the terminal: echo read back, then visible output of the same file ------------------------
+  STAGE=2
+  ctrl 38; sleep 2                      # Ctrl+J: panel opens, focus moves to the terminal
+  idle_wait tvopen 15; local irc=$?
+  [ "$irc" = 2 ] && { blocked terminal-open "the terminal pane could not be read: $(pane_unreadable_why tvopen)"; return 1; }
+  [ "$irc" = 1 ] && { blocked terminal-open 'the shell showed no empty prompt within 15s of Ctrl+J (see tvopen.xml)'; return 1; }
+  vline "cat $file" || { blocked terminal-echo "the command never reached the shell's input line: ${TV_WHY:-no reason recorded} (the line held '${TV_LAST:-nothing}')"; return 1; }
+  idle_wait tvout 15; irc=$?
+  [ "$irc" = 2 ] && { blocked terminal-output "the terminal pane could not be read after the command: $(pane_unreadable_why tvout)"; return 1; }
+  [ "$irc" = 1 ] && { blocked terminal-output 'the shell did not return to a prompt within 15s of the command (see tvout.xml)'; return 1; }
+  pane_state tvout; printf '%s\n' "$PANE_TEXT" > "$OUT/terminal.txt"
+  # THE OUTPUT MUST BE THE FILE'S CONTENT, NOT THE COMMAND. The echo of 'cat flow.py' cannot contain 'value = 2', so a
+  # line that reads exactly that is the shell's output of the saved bytes.
+  if ! grep -Fxq 'value = 2' "$OUT/terminal.txt"; then
+    blocked terminal-output "the visible pane holds no line reading exactly 'value = 2' after the command (pane attribute ${PANE_CLASS:-none}, last line '${PANE_LAST:-empty}'; terminal.txt)"
+    return 1
+  fi
+  frame terminal
+  res KFLOW-TERM "${FEAT[2]}" 1 "tvopen.xml tvout.xml terminal.txt terminal.png (echo verified before Enter; output read from the pane's ${PANE_CLASS} attribute)"
+
+  # ---- 4. back to the editor, and a new keystroke lands in the document -----------------------------
+  STAGE=3
+  ctrl 38; sleep 2                      # Ctrl+J with the terminal focused: panel closes, focus returns to the editor
+  edit_digit 10                         # KEYCODE_3: value = 2 -> value = 3
+  probe returned || { blocked return 'no readable hierarchy after the return to the editor'; return 1; }
+  adb exec-out cat "$dir/$file" > "$OUT/returned.txt"
+  if ! xml returned editor 'value = 3
+'; then
+    blocked return "the editor is not focused on the document holding 'value = 3' after Ctrl+J and a keystroke (see returned.xml, returned.focus.txt) - the keystroke did not land in the editor"
+    return 1
+  fi
+  cmp -s "$OUT/return-expected.txt" "$OUT/returned.txt" || { blocked return "the editor showed the new text but the device copy is $(od -An -c "$OUT/returned.txt" | tr -s ' '), not the expected bytes"; return 1; }
+  frame returned
+  res KFLOW-RETURN "${FEAT[3]}" 1 "returned.xml returned.focus.txt returned.txt return-expected.txt returned.png"
+  return 0
+}
+run_flow
