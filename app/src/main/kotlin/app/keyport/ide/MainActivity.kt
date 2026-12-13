@@ -1336,6 +1336,19 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                                     KpIconButton(KpIcons.EXPAND_MORE, 16.dp, "Hide terminal panel", Modifier.padding(horizontal = 4.dp)) { togglePanel() }
                                     KpIconButton(KpIcons.CLOSE, 16.dp, "Close terminal", Modifier) { closeTerminal() }
                                 }
+                                // THE STATUS MESSAGE HAS NO RENDERER WHILE THE TERMINAL IS OPEN, and the one notice that is about
+                                // the terminal is said exactly then: "Terminals keep the folder they started in" is spoken by the root
+                                // switch when a terminal is already open, and the status line below is drawn only if
+                                // (!showTerm && !squeezed) - so the sentence never reached the screen (TERM-EXPLICIT, run 49135269894,
+                                // where the dump did not carry it and only the app's own log line did). It is drawn here instead, in
+                                // the pane the user is looking at, and it stays in the a11y tree until the next keystroke clears
+                                // statusMsg in dispatchKeyEvent - so a row can assert it in a dump taken before any further key.
+                                if (statusMsg.isNotEmpty()) Text(
+                                    text = statusMsg,
+                                    color = Pal.text2, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 2,
+                                    modifier = Modifier.fillMaxWidth().background(Pal.panel)
+                                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                                )
                                 if (AllFilesAccess.bannerVisible(android.os.Build.VERSION.SDK_INT, allFilesOk, projectFsPath(), imeShown)) {
                                     AllFilesBanner(cfg.screenWidthDp, { maybeAskAllFiles(true) })
                                 }
