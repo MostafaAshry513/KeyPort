@@ -593,23 +593,23 @@ Counts, computed from the rows below: 430 carry a guard, 225 derived, 205 proxim
 | KPINSET-IME | stack_restore_rows.sh | 294 | asserting | - | - |
 | KPINSET-IME-VIS | stack_restore_rows.sh | 299 | manual | - | - |
 | KPINSET-IME-VIS | stack_restore_rows.sh | 301 | manual | - | - |
-| L1 | landscape_rows.sh | 195 | manual | - | - |
-| L1 | landscape_rows.sh | 197 | asserting | - | - |
-| L2 | landscape_rows.sh | 205 | manual | - | - |
-| L2 | landscape_rows.sh | 207 | asserting | - | - |
-| L3 | landscape_rows.sh | 213 | asserting | - | - |
-| L3b | landscape_rows.sh | 223 | manual | - | - |
-| L3b | landscape_rows.sh | 225 | manual | - | - |
-| L3b | landscape_rows.sh | 227 | asserting | - | - |
-| L4 | landscape_rows.sh | 232 | manual | - | - |
-| L5 | landscape_rows.sh | 239 | manual | - | - |
-| L5 | landscape_rows.sh | 241 | asserting | - | - |
-| L6 | landscape_rows.sh | 251 | asserting | - | - |
-| L7 | landscape_rows.sh | 257 | asserting | - | - |
-| L8 | landscape_rows.sh | 281 | manual | - | TR |
-| L8 | landscape_rows.sh | 285 | asserting | - | LANDLOG |
-| L9 | landscape_rows.sh | 291 | manual | - | LANDLOG (proximity) |
-| L9 | landscape_rows.sh | 293 | asserting | - | LANDLOG (proximity) |
+| L1 | landscape_rows.sh | 201 | manual | - | - |
+| L1 | landscape_rows.sh | 203 | asserting | - | - |
+| L2 | landscape_rows.sh | 211 | manual | - | - |
+| L2 | landscape_rows.sh | 213 | asserting | - | - |
+| L3 | landscape_rows.sh | 219 | asserting | - | - |
+| L3b | landscape_rows.sh | 229 | manual | - | - |
+| L3b | landscape_rows.sh | 231 | manual | - | - |
+| L3b | landscape_rows.sh | 233 | asserting | - | - |
+| L4 | landscape_rows.sh | 238 | manual | - | - |
+| L5 | landscape_rows.sh | 245 | manual | - | - |
+| L5 | landscape_rows.sh | 247 | asserting | - | - |
+| L6 | landscape_rows.sh | 257 | asserting | - | - |
+| L7 | landscape_rows.sh | 263 | asserting | - | - |
+| L8 | landscape_rows.sh | 287 | manual | - | TR |
+| L8 | landscape_rows.sh | 291 | asserting | - | LANDLOG |
+| L9 | landscape_rows.sh | 297 | manual | - | LANDLOG (proximity) |
+| L9 | landscape_rows.sh | 299 | asserting | - | LANDLOG (proximity) |
 | LINK0 | qa_touch.sh | 684 | asserting | - | - |
 | LINK0b | qa_touch.sh | 688 | asserting | - | - |
 | LINK0c | qa_touch.sh | 692 | asserting | - | - |
@@ -1009,9 +1009,9 @@ Counts, computed from the rows below: 430 carry a guard, 225 derived, 205 proxim
 | R16a-TREE-SCROLL | r16_rows.sh | 238 | asserting | - | - |
 | R16a-TREE-SCROLL | r16_rows.sh | 241 | asserting | - | - |
 | R16a-TREE-SCROLL-CTL | r16_rows.sh | 243 | control | - | - |
-| RD-DIRTY | subfolder_restart_dirty.sh | 201 | asserting | - | SAME_EV |
-| RD-RESTART | subfolder_restart_dirty.sh | 161 | asserting | - | - |
-| RD-SWITCH | subfolder_restart_dirty.sh | 151 | asserting | - | - |
+| RD-DIRTY | subfolder_restart_dirty.sh | 204 | asserting | - | SAME_EV |
+| RD-RESTART | subfolder_restart_dirty.sh | 164 | asserting | - | - |
+| RD-SWITCH | subfolder_restart_dirty.sh | 154 | asserting | - | - |
 | RESULT | preview_scale.sh | 67 | asserting | - | - |
 | RESULT | preview_scale.sh | 219 | asserting | - | - |
 | RESULT | preview_scale.sh | 224 | asserting | - | - |
@@ -1072,7 +1072,7 @@ Counts, computed from the rows below: 430 carry a guard, 225 derived, 205 proxim
 | SPISO | split_rows.sh | 163 | asserting | - | - |
 | SPLIT-FOLD-14 | split_rows.sh | 190 | asserting | - | - |
 | SPLIT-FOLD-15 | split_rows.sh | 194 | asserting | - | - |
-| SUB-BACK | subfolder_back_to_root.sh | 244 | asserting | - | - |
+| SUB-BACK | subfolder_back_to_root.sh | 247 | asserting | - | - |
 | SUB-OPEN | subfolder_switch.sh | 228 | asserting | - | - |
 | SUB-SWITCH | subfolder_switch.sh | 250 | asserting | - | - |
 | T03-COLLIDE | tree_rows.sh | 117 | asserting | - | OPKG |
@@ -1112,13 +1112,13 @@ Counts, computed from the rows below: 430 carry a guard, 225 derived, 205 proxim
 | TEP-CWD-ROOT | terminal_exec_probe.sh | 245 | asserting | - | - |
 | TEP-CWD-SUB | terminal_exec_probe.sh | 291 | asserting | - | - |
 | TEP-WITNESS | terminal_exec_probe.sh | 221 | asserting | - | - |
-| TERM-CONTINUES | term_newroot_explicit.sh | 343 | asserting | - | SUB_T (proximity) |
-| TERM-CONTINUES | term_newroot_explicit.sh | 344 | asserting | - | SUB_T (proximity) |
+| TERM-CONTINUES | term_newroot_explicit.sh | 346 | asserting | - | SUB_T (proximity) |
+| TERM-CONTINUES | term_newroot_explicit.sh | 347 | asserting | - | SUB_T (proximity) |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 158 | manual | - | - |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 160 | control | - | - |
-| TERM-EXPLICIT | term_newroot_explicit.sh | 311 | asserting | - | CWD_EV |
+| TERM-EXPLICIT | term_newroot_explicit.sh | 314 | asserting | - | CWD_EV |
 | TERM-FS-READ | term_probe_rows.sh | 142 | asserting | - | - |
-| TERM-NEWROOT | term_newroot_explicit.sh | 394 | asserting | - | - |
+| TERM-NEWROOT | term_newroot_explicit.sh | 397 | asserting | - | - |
 | TERM-NOTICE-UNGRANTED | term_notice_ungranted.sh | 185 | asserting | - | LSP_N (proximity) |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 149 | manual | - | - |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 150 | asserting | - | - |

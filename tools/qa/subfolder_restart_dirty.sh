@@ -117,6 +117,9 @@ run_flow() {
   adb shell settings put global transition_animation_scale 0
   adb shell settings put global animator_duration_scale 0
   { adb shell wm size; adb shell wm density; } > "$OUT/geometry.txt" 2>&1
+  # THE GEOMETRY IS ASSERTED, NOT JUST RECORDED. subfolder_switch.sh refuses to run when the override did not apply; the other three
+  # wrote geometry.txt and never read it back, so a device that ignored the size would have carried on and measured something else.
+  grep -q 'Override size: 2400x1080' "$OUT/geometry.txt" || { echo "geometry not applied: $OUT/geometry.txt does not carry Override size: 2400x1080" >&2; return 1; }
   adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
   LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true; caption_audit' EXIT
   anr_suppress "$OUT" setup || true

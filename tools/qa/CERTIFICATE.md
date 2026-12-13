@@ -84,3 +84,36 @@ Not covered:
   an undefined `ctrl`, so Alt+P was never pressed - fixed in `6316323a`, and they are unmeasured until a run measures them.
 - The SSH shell premise is not in this entry; it is certified by run 49114321897 above.
 - Any row not named above, on any sha other than the two this entry names.
+
+---
+
+## 2026-12-13 - run 49096547463
+
+- Product: `940374620158a1fab4c8365a241dd9e69eb60d4b`, build run `49086083751`
+- Harness: `db4908ad59e148242b03170a9be70983b2b47977` (branch `qa/land-keyboard-flow`)
+- Ledgers: `multi-subfolder_switch.sh`, `multi-subfolder_back_to_root.sh`, `multi-subfolder_restart_dirty.sh`,
+  `multi-term_newroot_explicit.sh` from this run
+- Certified rows, all PASS in this run: SUB-OPEN, SUB-SWITCH, SUB-BACK, RD-SWITCH, RD-RESTART, RD-DIRTY, TERM-EXPLICIT,
+  TERM-CONTINUES, TERM-NEWROOT
+
+Scope: at 2400x1080 density 420 - the size these four scripts set themselves and record in `geometry.txt`, not a property inherited
+from the device, whose own size is 1080x2400 - the app opens a granted folder with taps on its own first-authorization flow, switches
+between a subfolder and its root without losing the document, comes back to the root from the subfolder, restores a switch and a
+dirty buffer across a restart, and takes explicit terminal input that starts a session in the project root, continues it, and opens a
+new root.
+
+Limits:
+
+- The geometry is an input under the scripts' control, and in this run only `subfolder_switch.sh` refused to run when the override
+  did not apply (`geometry.txt` must carry `Override size: 2400x1080`, and SUB-OPEN cites that file). The other three wrote
+  `geometry.txt` and never read it back; they assert it from the commit after this entry, so a later run's geometry claim is stronger
+  than this one's and this entry says so rather than implying it.
+- The restore rows were proven after `am force-stop`; RD-RESTART does not cover an LMK kill or a death under memory pressure.
+- These nine rows never call `land()` and make no rotation claim. The landscape adjective that once described this step named the
+  geometry, not a row, and this entry replaces it with the number.
+
+Not covered:
+
+- Any rotation, layout, or landscape-reflow claim: those are `landscape_rows.sh` rows and are not in this run.
+- The persistence, large-file, rotate and SSH rows certified by the two entries above, on their own harness shas.
+- Any row not named above, on any sha other than the one this entry names.

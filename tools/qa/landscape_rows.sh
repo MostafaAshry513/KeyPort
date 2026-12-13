@@ -79,6 +79,12 @@ fg_wait() { # $1 = package or class fragment expected in foreground; retries up 
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+# THE GEOMETRY IS AN INPUT THIS SCRIPT SETS, the way step 1's four scripts do, not a property it inherits from whatever the workflow
+# left behind. Pass A used to inherit the dispatch geometry and then rotate it, which is how a portrait screen came to be labelled
+# landscape. Set, record, refuse if the override did not apply - and only then let land() verify the turn from the dump.
+adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
+{ adb shell wm size; adb shell wm density; } > "$OUT/geometry.txt" 2>&1
+grep -q 'Override size: 2400x1080' "$OUT/geometry.txt" || { echo "geometry not applied: $OUT/geometry.txt does not carry Override size: 2400x1080" >&2; exit 3; }
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
 
