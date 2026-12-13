@@ -369,6 +369,33 @@ def tree_harnesses(qa=None):
     return out
 
 
+def exclusion_gaps(qa=None, exclusions=None):
+    """(name, why) for every name the walk excludes that is not a harness on the tree.
+
+    AN EXCLUSION THAT HAS ROTTED IS AN EXEMPTION. Keeping the walk's own exclusion in code rather than in the baseline is
+    right - not running itself is not debt and can never be paid off - but a constant in code can go on naming a file that
+    was renamed or deleted, and then the enumeration is not excluding anything at all and nothing says so. This is the one
+    assertion that keeps the exclusion honest, and it is driven on fixtures in the self-test.
+    """
+    qa = qa or QA
+    exclusions = HARNESS_SELF_EXCLUSION if exclusions is None else exclusions
+    out = []
+    for name in sorted(exclusions):
+        p = os.path.join(qa, name)
+        if not os.path.exists(p):
+            out.append((name, 'is excluded from the walk and is not on the tree, so the exclusion excludes nothing'))
+            continue
+        try:
+            src = open(p, errors='replace').read()
+        except OSError:
+            out.append((name, 'is excluded from the walk and cannot be read, so the exclusion was not checked'))
+            continue
+        if not re.search(r'^def self_test\s*\(', src, re.M):
+            out.append((name, 'is excluded from the walk and holds no self_test, so it is not a harness the walk needs '
+                              'protecting from'))
+    return out
+
+
 def enumeration_gaps(harnesses, walked):
     """(kind, name, why) for every harness with no subject and every subject with no harness.
 
@@ -595,6 +622,18 @@ exit 0
     cases.append((sorted(read) == ['a_selftest.sh', 'harness_a.py'],
                   'the tree reading finds a python harness and a shell harness and excludes the walk itself (%r)'
                   % (sorted(read),)))
+    # THE EXCLUSION IS CHECKED TOO: an exclusion naming a file that is gone, or a file with no self_test in it, is an
+    # exemption nobody is reviewing. Driven on the same fixture directory, which holds the walk's own name.
+    cases.append((exclusion_gaps(os.path.join(tmp, 'enumqa'), {HARNESS_SELF: 'fixture'}) == [],
+                  'an exclusion naming a harness that is on the tree is not a gap'))
+    g3 = exclusion_gaps(os.path.join(tmp, 'enumqa'), {'no_such_harness.py': 'fixture'})
+    cases.append((len(g3) == 1 and 'excludes nothing' in g3[0][1],
+                  'an exclusion naming a file that is not on the tree is a gap naming it (%r)' % (g3,)))
+    open(os.path.join(tmp, 'enumqa', 'not_a_harness.py'), 'w').write('x = 1\n')
+    g4 = exclusion_gaps(os.path.join(tmp, 'enumqa'), {'not_a_harness.py': 'fixture'})
+    cases.append((len(g4) == 1 and 'holds no self_test' in g4[0][1],
+                  'an exclusion naming a file with no self_test is a gap naming it (%r)' % (g4,)))
+
     cases.append((enumeration_gaps({'a.py': 'python'}, {'a.py'}) == [],
                   'a harness with a subject and a subject with a harness is not a gap'))
     g1 = enumeration_gaps({'a.py': 'python'}, set())
@@ -838,8 +877,11 @@ def main(argv):
     for kind, name, why in gaps:
         bad += 1
         print('  %-9s %-33s %s' % ('UNWALKED' if kind == 'unwalked' else 'NO-HARNESS', name, why))
-    print('enumeration: %d harness(es) on the tree, %d subject(s) walked, %d gap(s)'
-          % (len(harnesses), len(walked), len(gaps)))
+    for name, why in exclusion_gaps():
+        bad += 1
+        print('  EXCLUSION %-33s %s' % (name, why))
+    print('enumeration: %d harness(es) on the tree, %d subject(s) walked, %d gap(s), %d exclusion(s) checked'
+          % (len(harnesses), len(walked), len(gaps), len(HARNESS_SELF_EXCLUSION)))
     unbroken = []
     flipped_names = []
     for kind, path in subs:
