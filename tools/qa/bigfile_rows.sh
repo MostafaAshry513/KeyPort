@@ -471,7 +471,7 @@ row_external() {
   # ARM 3 FIRST: NOTHING CHANGED OUTSIDE, SO THE SAVE MUST LAND. This is the arm that catches a guard that cannot allow - a
   # length baseline read at the wrong moment, or compared after the write, refuses every save while both refusing arms below
   # still pass. A wall is a worse failure than a hole: a hole loses one edit silently, a wall loses the habit of trusting the app.
-  local MK3 OK3 REF3 A3=no M_BEFORE M_AFTER
+  local MK3 OK3 REF3 A3=no M_BEFORE M_AFTER S3X
   # THE LOG LINE IS THE GUARD'S WORD, NOT THE WRITE. A guard that logged ok and wrote nothing passes on the log alone, so the
   # file's own mtime from the device is read before and after: a content check would not settle it, because arm 3 saves with no
   # edits and the bytes may legitimately be identical. When the device cannot report a stamp the sentence drops to what the log
@@ -481,7 +481,13 @@ row_external() {
   ctrl 47; sleep 3                       # Ctrl+S
   OK3=$(grep_since "$MK3" 'op=save result=ok'); REF3=$(grep_since "$MK3" 'why=changed-on-disk')
   M_AFTER=$(dev_mtime "$EXT1")
-  [ -n "$OK3" ] && [ -z "$REF3" ] && A3=yes
+  S3X=$(dev_sha "$EXT1")
+  # THE BYTES, NOT ONLY THE STAMP, AND IT IS ARM 2'S FACT AS WELL AS THIS ARM'S. Arms 2 and 3 share EXT1, and arm 2's
+  # baseline L0/S0 is taken BEFORE this save - so if the app ever normalised the file on a no-op save (line endings, a
+  # trailing newline), S0 would be stale and arm 2 would read a refusal that is not about its own in-place byte. Requiring
+  # the sha to be unchanged here turns this arm from "the guard allowed the save" into "the guard allowed the save and the
+  # bytes did not change", which is exactly the fact the next arm stands on.
+  [ -n "$OK3" ] && [ -z "$REF3" ] && [ -n "$S3X" ] && [ "$S3X" = "$S0" ] && A3=yes
 
   # ARM 2: THE FILE CHANGED IN PLACE WITH ITS LENGTH UNCHANGED, so only the hash can see it. The refusal has to name both
   # hashes and show the lengths equal, which is what tells a hash refusal from a length refusal.
@@ -535,7 +541,7 @@ row_external() {
     # write nothing, so requiring the stamp to move here would red a correct app (QA, review of 1159c430). The mtime is
     # reported beside it as what the arm saw; the arm that proves a save WRITES is the fourth one, where the buffer is dirty
     # and a save that does not write is unambiguously wrong.
-    local ALLOW_CLAIM="the guard allowed the save: '$OK3' (the file's mtime was ${M_BEFORE:-unknown} -> ${M_AFTER:-unknown})"
+    local ALLOW_CLAIM="the guard allowed the save and the bytes did not change: '$OK3' (sha ${S0:-unknown} before, ${S3X:-unknown} after; the file's mtime was ${M_BEFORE:-unknown} -> ${M_AFTER:-unknown})"
 
     res EXTERNAL-CHANGE "${FEAT['EXTERNAL-CHANGE']}" 1 "paths.txt saved-ext1.xml changed-ext1.xml grown-ext2.xml written-ext3.xml ($ALLOW_CLAIM; a typed character in a third fixture was written, the file's sha changing $S3A -> $S3B; a byte rewritten inside the window with the length unchanged refused and named both hashes '$R2H' -> '$R2DH' with both lengths $R2L; the second file grown from ${L1BEFORE:-?} to ${L1AFTER:-?} bytes refused and named the length it recorded $R1L against the length it found $R1D. What this row does not measure: a truncated tab, which never reaches the guard because it is read-only - saving a window would truncate the rest of the file)$(cont_note)"
   else
