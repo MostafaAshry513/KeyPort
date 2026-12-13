@@ -304,10 +304,25 @@ fi
 # empty.
 base_tree=$(mktemp -d)
 git archive "$base" | tar -x -C "$base_tree" || { rollback; echo "apply_patch: REFUSED - could not read the base tree $base to compare helper definitions; rolled back" >&2; exit 1; }
-defects() { python3 tools/qa/helper_defs_check.py --scripts tools/qa 2>/dev/null | grep ' calls ' | sort; }
+# A CHECKER WHOSE EXIT STATUS IS NOT READ IS A CHECKER THAT REPORTS SUCCESS WHEN IT FAILS TO RUN. Both functions below
+# discarded stderr and the status, so a checker that could not look printed nothing and the landing went on to say "adds no
+# undefined call" - the same shape as a row written with an empty reason and a flag that is never reset. The status is read
+# now: 0 clean and 1 with hits are results, and anything else is a checker that could not look, which refuses the landing.
+CHECKER_WHY=""
+defects() { local out st
+  out=$(python3 tools/qa/helper_defs_check.py --scripts tools/qa 2>&1); st=$?
+  case $st in
+    0|1) printf '%s\n' "$out" | grep ' calls ' | sort ;;
+    *) CHECKER_WHY="helper_defs_check exited $st: $(printf '%s' "$out" | tail -2 | tr '\n' ' ')" ;;
+  esac; }
 before=$(mktemp); after=$(mktemp)
 ( cd "$base_tree" && defects ) > "$before"
-defects > "$after"
+[ -n "$CHECKER_WHY" ] || defects > "$after"
+if [ -n "$CHECKER_WHY" ]; then
+  rollback
+  echo "apply_patch: REFUSED - the helper-definition check could not run ($CHECKER_WHY); rolled back to $base" >&2
+  exit 1
+fi
 new_defects=$(comm -13 "$before" "$after")
 if [ -n "$new_defects" ]; then
   rollback
@@ -323,10 +338,20 @@ echo "apply_patch: helper_defs_check adds no undefined call against $base"
 # unassigned_reads_check.py states that rule, and the landing refuses any read a patch adds that nothing in the script or
 # its libs assigns. The tree carries reviewed ones already (the baseline names each), so like helper_defs the comparison
 # is against the base tree rather than against empty, and it reads the raw hits so the baseline cannot hide a new one.
-reads_defects() { python3 tools/qa/unassigned_reads_check.py --scripts "$1" --list 2>/dev/null | sort; }
+reads_defects() { local out st
+  out=$(python3 tools/qa/unassigned_reads_check.py --scripts "$1" --list 2>&1); st=$?
+  case $st in
+    0|1) printf '%s\n' "$out" | sort ;;
+    *) CHECKER_WHY="unassigned_reads_check exited $st: $(printf '%s' "$out" | tail -2 | tr '\n' ' ')" ;;
+  esac; }
 base_reads=$(mktemp); after_reads=$(mktemp)
 reads_defects "$base_tree/tools/qa" > "$base_reads"
-reads_defects tools/qa > "$after_reads"
+[ -n "$CHECKER_WHY" ] || reads_defects tools/qa > "$after_reads"
+if [ -n "$CHECKER_WHY" ]; then
+  rollback
+  echo "apply_patch: REFUSED - the unassigned-read check could not run ($CHECKER_WHY); rolled back to $base" >&2
+  exit 1
+fi
 new_reads=$(comm -13 "$base_reads" "$after_reads")
 rm -f "$base_reads" "$after_reads"
 rm -rf "$base_tree"
