@@ -52,7 +52,7 @@ def checks_ids(cell):
     for part in re.split(r'[,+/]| and | or ', cell):
         for piece in part.split():
             for t in d.expand(piece):
-                t = t.rstrip(':')
+                t = t.strip('[];').rstrip(':')
                 i = d.is_id(t)
                 if i:
                     out.append(i)
@@ -64,8 +64,13 @@ def checks_ids(cell):
     return keep
 
 
-def features(doc):
-    """(feature name, ids named) for every table row of the matrix, never the generated section's own rows."""
+def feature_rows(doc):
+    """(feature name, checks cell) for every table row of the matrix, never the generated section's own rows.
+
+    THE ONE READER OF THIS TABLE. step_map.py imports this rather than parsing the same file a second way, because two
+    readers of one file disagreeing about what is in it is the defect that produced 43 rows in one tool and 46 in another
+    for the same table: this counts every feature row, and only the rows whose name is a roadmap step can carry a step.
+    """
     out = []
     inside = False
     for line in open(doc, encoding='utf-8', errors='replace'):
@@ -84,8 +89,13 @@ def features(doc):
         checks = cells[-1]
         if checks.lower() in ('checks', '') or set(checks) <= set('-: '):
             continue
-        out.append((cells[0], checks_ids(checks)))
+        out.append((cells[0], checks))
     return out
+
+
+def features(doc):
+    """(feature name, ids named) for every table row of the matrix, never the generated section's own rows."""
+    return [(name, checks_ids(checks)) for name, checks in feature_rows(doc)]
 
 
 def render(doc, rows):

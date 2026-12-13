@@ -23,50 +23,89 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import matrix_counts  # the one reader of the feature table; see its feature_rows docstring
+
 MATRIX = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'QA_MATRIX.md')
 
 # A ROW ID: an upper-case token with at least one hyphenated part. Anchored so a bare word in prose is not one.
 ID_RE = re.compile(r'\b([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)\b')
-# A CRITERION'S IDS ARE THE PARENTHESISED GROUP AFTER IT. The cell writes "clause text (ID, ID)", so the group is the
-# claim and the text before it is the criterion it asserts.
-GROUP_RE = re.compile(r'\(([^()]*)\)')
+# A CRITERION'S IDS ARE THE BRACKETED GROUP AFTER IT, and the clauses are separated by semicolons:
+#   "clause text [SUB-OPEN]; clause text [RD-SWITCH, RD-RESTART]; ..."
+# A parenthetical group was tried first and could not work: R18's clause text itself contains commas and parentheses, and
+# its id group was not at the end of the clause ("RD-SWITCH is the leg that moves the root before the kill, RD-RESTART the
+# restore"), so anything splitting on commas or a trailing parenthesis mis-joins clauses.
+GROUP_RE = re.compile(r'\[([^\[\]]*)\]')
+# A GROUP IS A CLAIM ONLY WHEN IT HOLDS NOTHING BUT ROW IDS AND COMMAS. Two rows of this matrix are ABOUT literal
+# brackets ("Ctrl+Shift+[ ]" on F13, "the 's' of s$U(p[q]r)" on F18), so a bracket in prose must not be read as a claim:
+# without this, prose brackets became clauses and their contents were searched for ids.
+ID_ONLY_RE = re.compile(r'^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+(?:\s*,\s*[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)*$')
 STEP_RE = re.compile(r'^([FR]\d{1,2}[a-z]?)\b')
 
 
-def feature_rows(text):
-    """(step, name, checks_cell) for every row of the matrix table, in file order."""
+def feature_rows(path=MATRIX):
+    """(step, name, checks_cell) for every feature row that names a roadmap step, in file order.
+
+    Rows that name no step are not dropped: no_step_rows() reports them, so the population this tool used is printed
+    beside the one matrix_counts prints.
+    """
     out = []
-    for line in (text or '').splitlines():
-        if not line.startswith('|') or set(line) <= set('|-: '):
-            continue
-        parts = [p.strip() for p in line.split('|')]
-        if len(parts) < 8:
-            continue
-        name, checks = parts[1], parts[6]
+    for name, checks in matrix_counts.feature_rows(path):
         m = STEP_RE.match(name)
-        if not m:
-            continue
-        out.append((m.group(1), name, checks))
+        if m:
+            out.append((m.group(1), name, checks))
     return out
 
 
+def no_step_rows(path=MATRIX):
+    """Feature rows whose name is not a roadmap step: real rows, carrying no step claim."""
+    return [name for name, _checks in matrix_counts.feature_rows(path) if not STEP_RE.match(name)]
+
+
 def criterion_pairs(checks):
-    """[(criterion_text, [ids])] for the parenthesised claims in one Checks cell.
+    """([(criterion_text, [ids])], [problems]) for the bracketed claims in one Checks cell.
 
     A cell that is a plain list of ids has no criteria in it: it names what the row asserts but not which clause of which
     step each one answers, and that is reported as a cell with no criterion-level declaration rather than read as one
     criterion holding every id.
+
+    THE PROBLEMS ARE THE TOTALLITY CHECKS, and they are what makes a declared step as trustworthy as it looks: a clause with
+    no id, an id in two clauses of the same row, and a bracketed group that holds no row id at all. Without them a
+    declaration is exactly as free as a guess.
     """
-    out = []
-    pos = 0
-    for m in GROUP_RE.finditer(checks or ''):
-        ids = ID_RE.findall(m.group(1))
-        if not ids:
-            pos = m.end()
+    cell = checks or ''
+    # A CELL WITH NO BRACKETS IS NOT TRYING TO DECLARE A CRITERION - it is a plain list of ids, and reporting "a clause
+    # names no id" against every one of the 40 rows that use that form would bury the real findings.
+    if '[' not in cell:
+        return [], []
+    claims = [g for g in GROUP_RE.finditer(cell) if ID_ONLY_RE.match(g.group(1).strip())]
+    if not claims:
+        # NOT A DECLARATION. Unless it is an id in a bracket that never closed, which is reported rather than dropped.
+        broken = re.search(r'\[\s*([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)[^\]]*$', cell)
+        if broken:
+            return [], ['the cell carries a bracketed id that did not parse as a clause: %r' % cell[:80]]
+        return [], []
+    clauses, problems = [], []
+    for seg in cell.split(';'):
+        groups = [g for g in GROUP_RE.finditer(seg) if ID_ONLY_RE.match(g.group(1).strip())]
+        if not groups:
+            if seg.strip():
+                problems.append('a clause names no id: %r' % seg.strip()[:80])
             continue
-        out.append((checks[pos:m.start()].strip(' ,;'), ids))
-        pos = m.end()
-    return out
+        if len(groups) > 1:
+            problems.append('a clause carries more than one bracketed group: %r' % seg.strip()[:80])
+        ids = ID_RE.findall(groups[0].group(1))
+        if not ids:
+            problems.append('a bracketed group holds no row id: %r' % groups[0].group(0)[:60])
+            continue
+        clauses.append((seg[:groups[0].start()].strip(' ,;'), ids))
+    seen = {}
+    for text, ids in clauses:
+        for i in ids:
+            if i in seen:
+                problems.append('the id %s appears in two clauses: %r and %r' % (i, seen[i][:40], text[:40]))
+            seen[i] = text
+    return clauses, problems
 
 
 def step_of_id(rows):
@@ -80,7 +119,7 @@ def step_of_id(rows):
     """
     crit_claims, list_claims = {}, {}
     for step, _name, checks in rows:
-        pairs = criterion_pairs(checks)
+        pairs, _problems = criterion_pairs(checks)
         for _crit, ids in pairs:
             for i in ids:
                 crit_claims.setdefault(i, set()).add(step)
@@ -105,7 +144,7 @@ def criteria_of_step(rows, step):
     out = []
     for s, _name, checks in rows:
         if s == step:
-            out.extend(criterion_pairs(checks))
+            out.extend(criterion_pairs(checks)[0])
     return out
 
 
@@ -119,22 +158,39 @@ def self_test():
             fails += 1
 
     text = ('| Row | What | kbd | touch | sh | Checks |\n| --- | --- | --- | --- | --- | --- |\n'
-            '| R18 the step | what it does | y | - | y | clause one (SUB-OPEN), clause two (RD-SWITCH, RD-RESTART), clause three (TERM-NEWROOT) |\n'
+            '| R18 the step | what it does | y | - | y | clause one [SUB-OPEN]; clause two [RD-SWITCH, RD-RESTART]; clause three [TERM-NEWROOT] |\n'
             '| F06 terminal | ids only | y | - | - | PWD-SHOWN, LS-SHOWN |\n')
-    rows = feature_rows(text)
+    import tempfile
+    with tempfile.NamedTemporaryFile('w', suffix='.md', delete=False, encoding='utf-8') as f:
+        f.write(text)
+        tmp = f.name
+    rows = feature_rows(tmp)
     case('the table is read by row name, with its Checks cell', [r[0] for r in rows] == ['R18', 'F06'], rows)
-    pairs = criterion_pairs(rows[0][2])
+    pairs, probs = criterion_pairs(rows[0][2])
     case('a clause with one id is one criterion', pairs[0][1] == ['SUB-OPEN'], pairs)
+    case('a well-formed cell raises no totality problem', probs == [], probs)
+    case('a clause with no id is a problem, not a silent gap',
+         criterion_pairs('clause one [SUB-OPEN]; clause two with no id')[1][0].startswith('a clause names no id'))
+    case('an id in two clauses is a problem naming it',
+         any('appears in two clauses' in p for p in criterion_pairs('a [SUB-OPEN]; b [SUB-OPEN]')[1]))
+    case('a bracket that holds no row id is prose, not a defect', criterion_pairs('a [not an id]') == ([], []))
+    case('brackets that do not parse are reported apart from no declaration',
+         any('did not parse' in p for p in criterion_pairs('clause one [SUB-OPEN')[1]))
     case('a clause with two ids is one criterion holding both', pairs[1][1] == ['RD-SWITCH', 'RD-RESTART'], pairs)
     case('the criterion text is what precedes its group', 'clause two' in pairs[1][0], pairs)
-    case('a plain id list declares no criterion', criterion_pairs(rows[1][2]) == [], rows[1][2])
+    case('a plain id list declares no criterion', criterion_pairs(rows[1][2]) == ([], []), rows[1][2])
+    case('a literal bracket in prose is not a claim', criterion_pairs('Ctrl+Shift+[ ] and s$U(p[q]r)') == ([], []))
+    case('a bracket in prose cannot smuggle an id into a clause',
+         criterion_pairs('a clause [SUB-OPEN] then s$U(p[q]r) [RD-DIRTY]')[0][0][1] == ['SUB-OPEN'])
+    case('an unclosed bracket holding an id is reported, not dropped',
+         any('did not parse' in p for p in criterion_pairs('clause one [SUB-OPEN')[1]))
     claims, conflicts, ambiguous = step_of_id(rows)
     case('an id is claimed by the step whose clause names it', claims.get('TERM-NEWROOT') == {'R18'}, claims)
     case('an id in a plain list is still claimed, by that row', claims.get('PWD-SHOWN') == {'F06'}, claims)
     case('one id under two different steps at criterion level is a conflict naming both',
-         step_of_id([('R18', 'a', 'x (SUB-OPEN)'), ('F06', 'b', 'y (SUB-OPEN)')])[1] == [('SUB-OPEN', ['F06', 'R18'])])
+         step_of_id([('R18', 'a', 'x [SUB-OPEN]'), ('F06', 'b', 'y [SUB-OPEN]')])[1] == [('SUB-OPEN', ['F06', 'R18'])])
     case('the same id under the same step twice is not a conflict',
-         step_of_id([('R18', 'a', 'x (SUB-OPEN)'), ('R18', 'b', 'y (SUB-OPEN)')])[1] == [])
+         step_of_id([('R18', 'a', 'x [SUB-OPEN]'), ('R18', 'b', 'y [SUB-OPEN]')])[1] == [])
     case('the same id in plain lists under two steps is ambiguous, not a conflict',
          step_of_id([('F07', 'a', 'SUB-OPEN'), ('F09', 'b', 'SUB-OPEN')])
          == ({}, [], [('SUB-OPEN', ['F07', 'F09'])]),
@@ -148,7 +204,11 @@ def main(argv):
     if '--self-test' in argv:
         return self_test()
     text = open(MATRIX, encoding='utf-8').read()
-    rows = feature_rows(text)
+    import tempfile
+    with tempfile.NamedTemporaryFile('w', suffix='.md', delete=False, encoding='utf-8') as f:
+        f.write(text)
+        tmp = f.name
+    rows = feature_rows(tmp)
     if '--step' in argv:
         step = argv[argv.index('--step') + 1]
         crit = criteria_of_step(rows, step)
@@ -158,7 +218,12 @@ def main(argv):
             print('%s declares no criterion-level ids in its Checks cell' % step)
         return 0
     claims, conflicts, ambiguous = step_of_id(rows)
-    print('step map: %d feature row(s), %d id(s) claimed, %d criterion-level conflict(s), %d ambiguous list id(s)'
+    # WHICH ROW SET THIS SUMMED, because matrix_counts prints 46 for the same table and the two numbers must never be
+    # quoted against each other: it counts every feature row, and only a row whose name is a roadmap step can carry one.
+    no_step = no_step_rows(MATRIX)
+    print('row set: %d feature rows in QA_MATRIX.md (matrix_counts.py\'s reader); %d name a roadmap step, %d name none: %s'
+          % (len(rows) + len(no_step), len(rows), len(no_step), ', '.join(no_step)))
+    print('step map: %d step row(s), %d id(s) claimed, %d criterion-level conflict(s), %d ambiguous list id(s)'
           % (len(rows), len(claims), len(conflicts), len(ambiguous)))
     for i, steps in conflicts:
         print('  CONFLICT %-24s claimed at criterion level by %s' % (i, ' and '.join(steps)))
