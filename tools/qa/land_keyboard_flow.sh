@@ -121,6 +121,11 @@ def has(n, v):
     return any((x.get('text') or '') == v or (x.get('content-desc') or '') == v for x in n.iter('node'))
 if mode == 'focus':
     ok = any((n.get('focused') == 'true' or n.get('selected') == 'true') and has(n, value) for n in nodes)
+elif mode == 'contains':
+    try:
+        ok = value in open(sys.argv[1], errors='ignore').read()
+    except OSError:
+        ok = False
 elif mode == 'editor':
     ok = any(n.get('focused') == 'true' and n.get('content-desc') == 'Code editor' and (n.get('text') or '') == value for n in nodes)
 elif mode == 'editor-any':
@@ -264,12 +269,13 @@ run_flow() {
   xml palette-typed present 'File: Open Folder at Path' || { blocked palette 'the command "File: Open Folder at Path" is not in the palette (this build does not carry it)'; return 1; }
   key $ENTER; sleep 2
   probe folder-prompt || { blocked prompt "no readable hierarchy after Enter on the command: $PROBE_WHY"; return 1; }
-  xml folder-prompt present 'Folder path' || { blocked prompt 'Enter on the command did not open the Folder path prompt'; return 1; }
+  # THE PROMPT RENDERS AS ONE NODE: "<label>: <preset>", so the label is read as a substring, not as a whole cell.
+  xml folder-prompt contains 'Folder path:' || { blocked prompt 'Enter on the command did not open the Folder path prompt (see folder-prompt.xml)'; return 1; }
   # THE FIELD IS PRESET WITH THE LAST FOLDER (or /storage/emulated/0/Documents on a fresh install), so the keystrokes
   # complete that path instead of replacing it - and the row asserts the whole path before Enter, not the suffix typed.
   type_text '/KpFlow'; sleep 1
   probe folder-path || { blocked prompt "no readable hierarchy after typing the folder name: $PROBE_WHY"; return 1; }
-  xml folder-path present "$fspath" || { blocked prompt "the prompt does not hold $fspath (see folder-path.xml)"; return 1; }
+  xml folder-path contains "Folder path: $fspath" || { blocked prompt "the prompt does not hold 'Folder path: $fspath' (see folder-path.xml)"; return 1; }
   key $ENTER; sleep 3
   probe picker-open || { blocked picker "no readable hierarchy after Enter on the path: $PROBE_WHY"; return 1; }
   xml picker-open present 'USE THIS FOLDER' || { blocked picker 'Enter on the path did not reach the folder picker'; return 1; }
