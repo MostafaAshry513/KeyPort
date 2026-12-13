@@ -45,3 +45,40 @@ Not covered:
 - Remote list and remote open, both NO-SIGNAL here: Alt+P does not open the remote palette from the terminal, which QA reads as
   the terminal owning every Alt chord by design; the fix is a Ctrl+Shift+R route inside the pane, a separate step.
 - Any row not named above, on any sha other than the two this entry names.
+
+---
+
+## 2026-12-13 - run 49126079703
+
+- Product: `940374620158a1fab4c8365a241dd9e69eb60d4b`, build run `49086083751`
+- Harness: `ec3c245b1ab5172a272fba16fb87e1efa4757c09` (branch `qa/land-keyboard-flow`)
+- Ledgers: `multi-persist_rows.sh`, `multi-bigfile_rows.sh`, `multi-rotate_rows.sh` from this run
+- Certified rows, all PASS in this run: PERSIST-REOPEN, PERSIST-UNSAVED, BIG-CAP, BIG-SCROLL, BIG-NO-EDIT, ENC-ROUNDTRIP,
+  F20-ROTATE-RESUME, F20-ROTATE-RESUME-TAB. F20-ROTATE-RESUME-TAB-CTL passed as the control that proves the rotate verdict
+  refuses a lost cursor, a wrong column and a missing measured column; it certifies the verdict, not the app.
+
+Scope: the app keeps a file's content and a never-saved buffer's text across a process restart; a file larger than the 1 MiB cap
+opens as a stated capped preview that refuses an edit and is not rewritten; a line nine screens into a 501-line document under the
+cap is reached by keyboard and reported by the status line; a CRLF+BOM file edited by one character and saved is byte-exact except
+for that character; and a document rotated to landscape, backgrounded and resumed comes back with its text and its caret in the
+column it had - `Ln 1, Col 5` measured before the rotate and after the resume, in a 501-line document, with `rotation=1` and
+2400x1080 -> 1080x2400 recorded as the proof the screen turned.
+
+Limits:
+
+- The restore was proven after `am force-stop`, a cold process restart. PERSIST-REOPEN and PERSIST-UNSAVED do not cover an LMK kill
+  or a death under memory pressure, and PERSIST-KILL-KIND (MANUAL by design) is the fact behind this limit: the kill it recorded was
+  `am force-stop`.
+- The rotate rows ran at gate_walk geometry - 2400x1080 at density 420 on the API 34 emulator. A rotate at another size, density or
+  API level is a different claim and needs its own entry.
+- Both rotate rows settled on a real draw after their own mark (`drawmarks 3 -> 4` and `7 -> 8`), not on the fallback witness. The
+  row accepts either a drawmark or the dump proving the turn; this entry rests on the stronger one.
+- The three-counter coverage gate (rows_declared, rows_reached, rows_written) exists in `bigfile_rows.sh` only, and this run's
+  coverage was green 4/4/4. The persist and rotate halves stand on written == declared by inspection of their ledgers.
+
+Not covered:
+
+- Remote list and remote open: not part of this run. REMOTE-LIST and REMOTE-OPEN are NO-SIGNAL on a harness cause - the probe called
+  an undefined `ctrl`, so Alt+P was never pressed - fixed in `6316323a`, and they are unmeasured until a run measures them.
+- The SSH shell premise is not in this entry; it is certified by run 49114321897 above.
+- Any row not named above, on any sha other than the two this entry names.
