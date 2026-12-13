@@ -21,7 +21,7 @@ on:
         # EVERY GROUP IN THE PREP TABLE IS LISTED HERE. A choice input rejects a value it does not list, so a group the
         # table knows and this list does not is a group no dispatch can name - the same unreachable-script shape wf_lint
         # exists to catch, one layer out. The two lists are one edit.
-        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'cert', 'term', 'termb', 'probe', 'persist', 'bigfile', 'remote', 'rotate']
+        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'cert', 'cert2', 'term', 'termb', 'probe', 'persist', 'bigfile', 'remote', 'rotate']
       scripts:
         description: Space-separated QA scripts under tools/qa, each runs in its own parallel job (max 4); ignored when group is not none
         required: true
@@ -118,6 +118,14 @@ jobs:
               # covers could not be reproduced from the repository and wf_lint counted all four scripts unreachable.
               'cert': ['subfolder_switch.sh', 'subfolder_back_to_root.sh', 'subfolder_restart_dirty.sh',
                        'term_newroot_explicit.sh'],
+              # STEP 1 AND STEP 2 IN ONE RUN, which is the pairing no dispatch has produced yet: the nine SUB/RD/TERM rows
+              # of the milestone and the persist, bigfile and rotate rows of the step-2 certificate, one build guard, one
+              # harness sha, its own entry. Run 49132999390 certified the landscape rows beside step 2, but step 1's
+              # certificate rests on the nine rows that run does not carry, so "step 2 tested with step 1" still had no
+              # evidence. Seven scripts exceed the free-form scripts input's four, and a group records the population in the
+              # tree, which is the reason the cert group exists at all.
+              'cert2': ['subfolder_switch.sh', 'subfolder_back_to_root.sh', 'subfolder_restart_dirty.sh',
+                        'term_newroot_explicit.sh', 'persist_rows.sh', 'bigfile_rows.sh', 'rotate_rows.sh'],
               # The rest of the terminal family, split to the four-script limit: reachable by dispatch only otherwise.
               'term': ['term_cwd_identity.sh', 'term_pane_facts.sh', 'terminal_exec_probe.sh'],
               'termb': ['term_notice_ungranted.sh', 'terminal_switch_control.sh', 'land_keyboard_flow.sh'],
