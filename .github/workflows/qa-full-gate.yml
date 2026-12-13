@@ -565,6 +565,9 @@ jobs:
             *) POPSUM="$POPSUM one-candidate-or-refusal:failed"; BAD=1; printf '\nONE-CANDIDATE-OR-REFUSAL: %s - a reader in this tree picks one of several candidates without refusing, so a row may be measuring a file nobody chose\n\n' "${CANDIDATE:-missing}" >> $out ;;
           esac
           printf '\nW14-REGRESSION: %s. Every pinned job carries every row its script declares (nested population:%s). MANUAL and NO-SIGNAL rows never roll up to PASS; they are listed per job above. The MANUAL column counts a NO-SIGNAL row as well - resn() writes one as MANUAL and puts "NO-SIGNAL: " at the front of its evidence, so that row is counted in both that column and the NO-SIGNAL one - and an entry that counts manual and no_signal separately adds up to this MANUAL column, not to the one beside it.\n' "$([ $BAD = 0 ] && echo 'every pinned job present, same build, zero FAIL' || echo FAIL)" "$POPSUM" >> $out
+          # THE AGGREGATE POINTS AT THE CERTIFICATE TOO. The multi ledger carries the line; this table is what a reader opens
+          # first, and it carried none. Same wording, after a blank line, no pipe, so nothing that parses the table is disturbed.
+          printf '\nscope and limits: tools/qa/CERTIFICATE.md, entry %s\n' "$GITHUB_RUN_ID" >> $out
           cat $out; cat $out >> "$GITHUB_STEP_SUMMARY"
           [ $BAD = 0 ]
       # THE TABLE'S NUMBER, READ BY A FILE THAT DOES NOT TRUST IT. Every number in this gate's cert line comes from the
