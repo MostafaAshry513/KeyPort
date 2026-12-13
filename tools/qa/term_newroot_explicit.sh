@@ -304,21 +304,24 @@ run_flow() {
   # THE DUMP IS TAKEN IN THE RIGHT WINDOW. statusMsg is cleared on the next ACTION_DOWN, so the only dump that can carry the
   # notice is the one taken after the switch's own Enter and before any further key - which is switched.xml, probed three
   # lines into the switch above, with nothing sent in between.
-  local LSP_N CWD_EV SCREEN_TXT
-  # AN EMPTY CAPTURE IS NOT AN APP THAT SAID NOTHING. If logcat holds no KeyPortLsp line at all, the channel was not captured
-  # and the row has no witness either way; that is NO-SIGNAL, and it is checked before the absence of the one line is read.
+  local LSP_N CWD_EV NOTICE NOTICE_ON_SCREEN EVENT_LINE
+  # THE APP'S LOG IS A FIELD, NOT A GATE. The criterion is that the app says it ON SCREEN, so the screen decides the verdict and
+  # the event line only says which site spoke. Until this was fixed the log was read first: a build that drew the notice and did
+  # not log it went FAIL with "the switch recorded no term.cwd event", a false red on the exact case the row exists to measure
+  # (QA, review of a980a4c1). The same coupling one step softer sat on the KeyPortLsp capture, which made the row NO-SIGNAL on a
+  # build where the screen carried the notice and logging was off - both are reported fields now, and neither can stop the row.
   LSP_N=$(grep -c 'KeyPortLsp' "$OUT/logcat-full.txt" 2>/dev/null)
-  { printf 'keyportlsp_lines=%s\n' "${LSP_N:-0}"; } > "$OUT/events.txt"
-  [ "${LSP_N:-0}" -ge 1 ] || { blocked explicit "the logcat capture holds no KeyPortLsp line at all, so the app's own status channel was not captured and this run cannot read the notice either way (events.txt)"; return 1; }
   CWD_EV=$(grep -c 'id=term.cwd' "$OUT/logcat-full.txt" 2>/dev/null)
-  { printf 'term_cwd_events=%s\n' "${CWD_EV:-0}"; } >> "$OUT/events.txt"
   grep -m1 'id=term.cwd' "$OUT/logcat-full.txt" 2>/dev/null > "$OUT/term-cwd-event.txt"
+  EVENT_LINE=absent; [ "${CWD_EV:-0}" -ge 1 ] && EVENT_LINE=present
+  { printf 'keyportlsp_lines=%s\nterm_cwd_events=%s\nevent_line=%s\n' "${LSP_N:-0}" "${CWD_EV:-0}" "$EVENT_LINE"; } > "$OUT/events.txt"
   # THE THREE PARTS OF THE CRITERION, READ FROM ONE NODE. The sentence, the chord and the absence of a path for the running
   # shell are one claim about one piece of text, so a guard that greps the whole dump would pass on a shortcut-list row
-  # anywhere on that screen while the notice named no chord (QA: honest today, one added hint away from a false pass). The
-  # old root's path is the thing the app must not name - it can see where a shell STARTED and cannot know where it is now -
-  # while naming the folder the project moved to is allowed, so a path is only a failure when it is the old root itself and
-  # not a prefix of the new one.
+  # anywhere on that screen while the notice named no chord (QA: honest today, one added hint away from a false pass).
+  # WHAT THIS READER DOES NOT DO, so nobody reads more into a green: it checks the FIRST node that carries the sentence, so if the
+  # app ever drew the notice twice the second copy is not read; and the two paths it refuses are this row's own fixture root
+  # (/sdcard/Documents/KpFlow and its /storage/emulated/0 form), so if the fixture root moves this absence check stops being able
+  # to fire. That is a property of the row, not a claim about arbitrary paths.
   NOTICE=$(python3 - "$OUT/switched.xml" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read()
@@ -345,22 +348,22 @@ elif old_root(both[0]): print('names-a-path:'+old_root(both[0]))
 else: print('ok')
 PYX
 )
-  { printf 'notice_verdict=%s\n' "$NOTICE"; } >> "$OUT/events.txt"
-  SCREEN_TXT=no; case "$NOTICE" in ok|names-a-path:*) SCREEN_TXT=yes ;; esac
-  { printf 'screen_text=%s\n' "$SCREEN_TXT"; } >> "$OUT/events.txt"
-  [ "${CWD_EV:-0}" -ge 1 ] || { blocked explicit 'the switch recorded no term.cwd event, so nothing on this run says what it did to the running terminal (events.txt switched.xml)' fail; return 1; }
-  grep -q 'started in' "$OUT/term-cwd-event.txt" || { blocked explicit "the term.cwd event does not carry the sentence about terminals keeping their folder: $(cut -c1-160 "$OUT/term-cwd-event.txt")" fail; return 1; }
-  # ONE RED NAMES ITS OWN ASSERTION. Four ways this criterion can fail and they send a reader to four different places, so
-  # the cell says which one it was instead of "the notice was not on screen".
+  # ONE FIELD, ONE MEANING. It used to be screen_text=yes on the names-a-path arm as well, so events.txt read "the sentence was on
+  # screen" beside a FAIL and the two could be read as disagreeing. It is yes only when the whole criterion holds; notice_verdict
+  # carries the detail.
+  NOTICE_ON_SCREEN=no; [ "$NOTICE" = ok ] && NOTICE_ON_SCREEN=yes
+  { printf 'notice_verdict=%s\nnotice_on_screen=%s\n' "$NOTICE" "$NOTICE_ON_SCREEN"; } >> "$OUT/events.txt"
+  # ONE RED NAMES ITS OWN ASSERTION. Four ways this criterion can fail and they send a reader to four different places, so the
+  # cell says which one it was instead of "the notice was not on screen".
   case "$NOTICE" in
     ok) : ;;
-    sentence-missing) blocked explicit "the app logged the notice but the screen did not carry it: switched.xml holds no node with 'Terminals keep the folder they started in', so the sentence this feature is about never reached the user (notice_verdict=$NOTICE; the dump is taken after the switch's Enter and before any further key)" fail; return 1 ;;
+    sentence-missing) blocked explicit "the screen did not carry the notice: switched.xml holds no node with 'Terminals keep the folder they started in', so the sentence this feature is about never reached the user (notice_verdict=$NOTICE; the app's event line for the switch: $EVENT_LINE; the dump is taken after the switch's Enter and before any further key)" fail; return 1 ;;
     chord-missing) blocked explicit "the notice is on screen and names no chord: switched.xml carries the sentence and no 'Ctrl+Shift+' in any node, so the row cannot say the app names how to open a terminal in the new root (notice_verdict=$NOTICE)" fail; return 1 ;;
     different-nodes) blocked explicit "the sentence and the chord are both on screen but not in the same node, so nothing says they are one notice: the sentence is in one node and 'Ctrl+Shift+' in another (notice_verdict=$NOTICE)" fail; return 1 ;;
     names-a-path:*) blocked explicit "the notice names a path for the running shell, which the app cannot check: the node carrying the sentence also carries ${NOTICE#names-a-path:} (notice_verdict=$NOTICE)" fail; return 1 ;;
     *) blocked explicit "the notice could not be read out of switched.xml at all (notice_verdict=$NOTICE)" ; return 1 ;;
   esac
-  res TERM-EXPLICIT "${FEAT['TERM-EXPLICIT']}" 1 "events.txt term-cwd-event.txt switched.xml (one node in switched.xml carries both 'Terminals keep the folder they started in' and the chord 'Ctrl+Shift+', read from the dump taken after the switch's Enter and before any further key, and it names no path for the running shell - notice_verdict=$NOTICE; the app also logged id=term.cwd with the same sentence, which says which site spoke)"
+  res TERM-EXPLICIT "${FEAT['TERM-EXPLICIT']}" 1 "events.txt term-cwd-event.txt switched.xml (one node in switched.xml carries both 'Terminals keep the folder they started in' and the chord 'Ctrl+Shift+', read from the dump taken after the switch's Enter and before any further key, and it names no path for the running shell - notice_verdict=$NOTICE; the app's own event line for the switch: $EVENT_LINE, which says which site spoke and not what the user saw)"
 
   # ---- TERM-CONTINUES: the command was still running when the root moved -------------------------------------------
   STAGE=1

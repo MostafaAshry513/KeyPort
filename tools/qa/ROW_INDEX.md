@@ -15,7 +15,7 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 431 carry a guard, 224 derived, 207 proximity (48%), and 0 of the proximity rows name the default the row does read. Of the derived rows, 67 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+Counts, computed from the rows below: 430 carry a guard, 224 derived, 206 proximity (48%), and 0 of the proximity rows name the default the row does read. Of the derived rows, 67 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
 
 | Row | Script | Line | Kind | Mutation | Guard |
 | --- | --- | --- | --- | --- | --- |
@@ -1113,13 +1113,13 @@ Counts, computed from the rows below: 431 carry a guard, 224 derived, 207 proxim
 | TEP-CWD-ROOT | terminal_exec_probe.sh | 245 | asserting | - | - |
 | TEP-CWD-SUB | terminal_exec_probe.sh | 291 | asserting | - | - |
 | TEP-WITNESS | terminal_exec_probe.sh | 221 | asserting | - | - |
-| TERM-CONTINUES | term_newroot_explicit.sh | 395 | asserting | - | SUB_T (proximity) |
-| TERM-CONTINUES | term_newroot_explicit.sh | 396 | asserting | - | SUB_T (proximity) |
+| TERM-CONTINUES | term_newroot_explicit.sh | 398 | asserting | - | SUB_T (proximity) |
+| TERM-CONTINUES | term_newroot_explicit.sh | 399 | asserting | - | SUB_T (proximity) |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 158 | manual | - | - |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 160 | control | - | - |
-| TERM-EXPLICIT | term_newroot_explicit.sh | 363 | asserting | - | CWD_EV (proximity) |
+| TERM-EXPLICIT | term_newroot_explicit.sh | 366 | asserting | - | - |
 | TERM-FS-READ | term_probe_rows.sh | 142 | asserting | - | - |
-| TERM-NEWROOT | term_newroot_explicit.sh | 446 | asserting | - | - |
+| TERM-NEWROOT | term_newroot_explicit.sh | 449 | asserting | - | - |
 | TERM-NOTICE-UNGRANTED | term_notice_ungranted.sh | 185 | asserting | - | LSP_N (proximity) |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 149 | manual | - | - |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 150 | asserting | - | - |
