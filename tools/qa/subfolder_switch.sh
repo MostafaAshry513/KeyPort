@@ -39,16 +39,25 @@ FEAT=(
  'the chosen root is restored with the folder after the app is killed and started again'
  'a switch is refused while a tab has unsaved edits, and the root does not move')
 STAGE=0
-blocked() { frame "stopped-${1}"
-  local why="$2" i
+blocked() { # $1 = stage name, $2 = why, $3 = fail|nosignal (default nosignal) : this stage's own verdict, then the rest
+  # A WRONG RESULT AND AN UNREADABLE SCREEN ARE DIFFERENT FINDINGS. This emitter used to write NO-SIGNAL for the stage that
+  # stopped, which put "the shell printed no such line" and "the pane could not be read" in the same column - the collapse
+  # QA flagged on this run. The caller now says which one it observed: fail writes a FAIL row carrying the reading,
+  # nosignal writes NO-SIGNAL and names what could not be read. Only the stages AFTER it are unmeasured by definition.
+  frame "stopped-${1}"
+  local why="$2" v=${3:-nosignal} i
   crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
-  printf 'Stopped at %s: %s\n' "$1" "$why" | tee "$OUT/stop.txt"
-  for i in $(seq "$STAGE" $((${#ROWS[@]} - 1))); do resn "${ROWS[$i]}" "${FEAT[$i]}" "the session stopped before this stage - stopped at $1: $why"; done
-  return 1; }
-# THE PLATFORM DUMPER CAN DIE ON THE PICKER (a NullPointerException inside its own AccessibilityNodeInfoDumper, seen in
-# run 49073502621), and a reader that breaks is not a finding about the app: retry, then fall back to the compressed dump
-# under the same certification, and keep the dumper's own words for the cell.
-PROBE_WHY=""
+  printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee "$OUT/stop.txt"
+  if [ "$v" = fail ]; then
+    res "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" 0 "$why"
+  else
+    resn "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" "$why"
+  fi
+  for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do
+    resn "${ROWS[$i]}" "${FEAT[$i]}" "not run: the session stopped at $1"
+  done
+  return 1
+}
 probe() { # $1 = dump name
   local name=$1 dev=${FRESH_DEVICE_PATH:-/sdcard/u.xml} t0 t1 msg rc i=0
   PROBE_WHY=""
@@ -143,7 +152,7 @@ run_flow() {
   probe picker-confirm || { blocked picker-confirm "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
   if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
   probe opened || { blocked project "no readable hierarchy after the grant: $PROBE_WHY"; return 1; }
-  xml_has opened 'flow.py' || { blocked project 'flow.py did not appear in the tree after the grant (see opened.xml)'; return 1; }
+  xml_has opened 'flow.py' || { blocked project 'flow.py did not appear in the tree after the grant (see opened.xml)' fail; return 1; }
   frame opened
   res SUB-OPEN "${FEAT[0]}" 1 "geometry.txt opened.xml opened.png (taps: Ctrl+Shift+O, Documents, KpFlow, USE THIS FOLDER, ALLOW)"
 
@@ -153,19 +162,19 @@ run_flow() {
   probe list-command || { blocked switch "no readable hierarchy after Ctrl+Shift+P: $PROBE_WHY"; return 1; }
   type_text 'File: Open Subfolder'; sleep 1
   probe list-typed || { blocked switch "no readable hierarchy after typing the command: $PROBE_WHY"; return 1; }
-  xml_has list-typed 'File: Open Subfolder' || { blocked switch 'the command "File: Open Subfolder" is not in the palette (this build does not carry it)'; return 1; }
+  xml_has list-typed 'File: Open Subfolder' || { blocked switch 'the palette does not list the command "File: Open Subfolder" on this build (see list-typed.xml)' fail; return 1; }
   key $ENTER; sleep 2
   probe list-root || { blocked switch "no readable hierarchy after Enter on the command: $PROBE_WHY"; return 1; }
-  xml_has list-root 'sub/' || { blocked switch 'the folder list does not show the child folder "sub/" (see list-root.xml)'; return 1; }
+  xml_has list-root 'sub/' || { blocked switch 'the folder list does not show the child folder "sub/" (see list-root.xml)' fail; return 1; }
   key $DOWN; sleep 0.5                      # from "Use this folder: /KpFlow" to the first child row
   probe list-child || { blocked switch "no readable hierarchy after moving to the child row: $PROBE_WHY"; return 1; }
   key $ENTER; sleep 1.5                     # stay=true: descend into sub
   probe list-in || { blocked switch "no readable hierarchy inside the child: $PROBE_WHY"; return 1; }
-  xml_has list-in 'Use this folder: /sub' || { blocked switch 'the list did not descend into "sub" (no "Use this folder: /sub" row; see list-in.xml)'; return 1; }
+  xml_has list-in 'Use this folder: /sub' || { blocked switch 'the list did not descend into "sub" (no "Use this folder: /sub" row; see list-in.xml)' fail; return 1; }
   key $ENTER; sleep 2                       # the first row makes it the project root
   probe switched || { blocked switch "no readable hierarchy after the switch: $PROBE_WHY"; return 1; }
-  xml_has switched 'inner.py' || { blocked switch 'the tree does not show inner.py after the switch (see switched.xml)'; return 1; }
-  if xml_has switched 'flow.py'; then blocked switch 'the tree still shows the parent folder file flow.py, so the project root did not move'; return 1; fi
+  xml_has switched 'inner.py' || { blocked switch 'the tree does not show inner.py after the switch (see switched.xml)' fail; return 1; }
+  if xml_has switched 'flow.py'; then blocked switch 'the tree still shows the parent folder file flow.py, so the project root did not move (switched.xml)' fail; return 1; fi
   frame switched
   res SUB-SWITCH "${FEAT[1]}" 1 "list-root.xml list-child.xml list-in.xml switched.xml switched.png (keys: Ctrl+Shift+P, the command, Down, Enter, Enter)"
 
@@ -181,7 +190,7 @@ run_flow() {
   idle_wait sub-cat 15; irc=$?
   [ "$irc" != 0 ] && { blocked cwd "the shell did not return to a prompt after cat (exit $irc)"; return 1; }
   pane_state sub-cat; printf '%s\n' "$PANE_TEXT" > "$OUT/cat.txt"
-  grep -Fxq 'inner = 7' "$OUT/cat.txt" || { blocked cwd "the pane holds no line reading exactly 'inner = 7', so a relative path did not resolve inside the child folder (cwd may still be the granted root; cat.txt)"; return 1; }
+  grep -Fxq 'inner = 7' "$OUT/cat.txt" || { blocked cwd "the pane holds no line reading exactly 'inner = 7', so a relative path did not resolve inside the child folder - the shell's cwd is not the new root (cat.txt, pane attribute ${PANE_CLASS:-none})" fail; return 1; }
   vline "pwd" || { blocked cwd "the pwd command never reached the shell: ${TV_WHY:-no reason}"; return 1; }
   idle_wait sub-pwd 15; irc=$?
   [ "$irc" != 0 ] && { blocked cwd "the shell did not return to a prompt after pwd (exit $irc)"; return 1; }
@@ -189,7 +198,7 @@ run_flow() {
   PWDSEEN=$(grep -E '^/' "$OUT/pwd.txt" | tail -1)
   frame cwd
   if [ -n "$PWDSEEN" ] && [ "$PWDSEEN" != "$fspath" ]; then
-    blocked cwd "pwd printed $PWDSEEN while the project root is $fspath (see pwd.txt)"
+    blocked cwd "pwd printed $PWDSEEN while the project root is $fspath (see pwd.txt)" fail
     return 1
   fi
   res SUB-CWD "${FEAT[2]}" 1 "sub-cat.xml sub-pwd.xml cat.txt pwd.txt cwd.png (cat inner.py printed 'inner = 7' from a relative path; pwd said ${PWDSEEN:-nothing})"
@@ -200,8 +209,8 @@ run_flow() {
   adb shell am force-stop "$PKG"; sleep 1
   adb shell am start -n "$PKG/.MainActivity" >/dev/null; sleep 4
   probe restart || { blocked restart "no readable hierarchy after the restart: $PROBE_WHY"; return 1; }
-  xml_has restart 'inner.py' || { blocked restart 'after the restart the tree does not show inner.py, so the chosen root was not restored (see restart.xml)'; return 1; }
-  if xml_has restart 'flow.py'; then blocked restart 'the tree shows the parent file flow.py after the restart, so the restored root is the granted root, not the chosen one'; return 1; fi
+  xml_has restart 'inner.py' || { blocked restart 'after the restart the tree does not show inner.py, so the chosen root was not restored (see restart.xml)' fail; return 1; }
+  if xml_has restart 'flow.py'; then blocked restart 'the tree shows the parent file flow.py after the restart, so the restored root is the granted root, not the chosen one (restart.xml)' fail; return 1; fi
   frame restart
   res SUB-RESTART "${FEAT[3]}" 1 "restart.xml restart.png (am force-stop then am start, no picker)"
 
@@ -224,8 +233,8 @@ run_flow() {
     key $ENTER; sleep 2                                              # "Use this folder: /" -> refused
   fi
   probe dirty-after || { blocked dirty "no readable hierarchy after the refused switch: $PROBE_WHY"; return 1; }
-  xml_has dirty-after 'Save or close unsaved files first' || { blocked dirty 'no refusal was shown for a switch with an unsaved tab (see dirty-after.xml)'; return 1; }
-  xml_has dirty-after 'inner.py' || { blocked dirty 'the tree no longer shows inner.py, so the root moved despite the refusal'; return 1; }
+  xml_has dirty-after 'Save or close unsaved files first' || { blocked dirty 'no refusal was shown for a switch with an unsaved tab (see dirty-after.xml)' fail; return 1; }
+  xml_has dirty-after 'inner.py' || { blocked dirty 'the tree no longer shows inner.py, so the root moved despite the refusal (dirty-after.xml)' fail; return 1; }
   frame dirty
   res SUB-DIRTY "${FEAT[4]}" 1 "dirty-after.xml dirty.png (the refusal text and the unchanged root in the same screen)"
   return 0
