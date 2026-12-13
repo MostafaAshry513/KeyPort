@@ -275,7 +275,10 @@ run_flow() {
   # complete that path instead of replacing it - and the row asserts the whole path before Enter, not the suffix typed.
   type_text '/KpFlow'; sleep 1
   probe folder-path || { blocked prompt "no readable hierarchy after typing the folder name: $PROBE_WHY"; return 1; }
-  xml folder-path contains "Folder path: $fspath" || { blocked prompt "the prompt does not hold 'Folder path: $fspath' (see folder-path.xml)"; return 1; }
+  # THE LABEL AND THE QUERY ARE TWO NODES ("Folder path: " then the path itself), so the reading is the path as the
+  # screen holds it, next to the label that says which prompt it is.
+  xml folder-path contains 'Folder path:' || { blocked prompt 'the prompt label is gone after typing (see folder-path.xml)'; return 1; }
+  xml folder-path contains "$fspath" || { blocked prompt "the prompt does not hold $fspath (see folder-path.xml)"; return 1; }
   key $ENTER; sleep 3
   probe picker-open || { blocked picker "no readable hierarchy after Enter on the path: $PROBE_WHY"; return 1; }
   xml picker-open present 'USE THIS FOLDER' || { blocked picker 'Enter on the path did not reach the folder picker'; return 1; }
