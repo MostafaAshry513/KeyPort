@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 429 carry a guard, 224 derived, 205 proximity (48%), and 0 of the proximity rows name the default the row does read. Of the derived rows, 67 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1232 rows below, 432 name a step, 28 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 772 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 426 carry a guard, 224 derived, 202 proximity (47%), and 0 of the proximity rows name the default the row does read. Of the derived rows, 67 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1233 rows below, 433 name a step, 28 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 772 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -97,9 +97,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ANR-REPLAY | run_f01_f22.sh | 2552 | manual | - | INJS | R16 |
 | ANR-SAMPLE | run_f01_f22.sh | 2562 | manual | - | INJS | R16 |
 | ANR-SAMPLE | run_f01_f22.sh | 2564 | asserting | - | ANR_C | R16 |
-| ANR-STALL | run_f01_f22.sh | 2639 | manual | - | INJ (proximity) | R16 |
-| ANR-STALL | run_f01_f22.sh | 2643 | asserting | - | INJ (proximity) | R16 |
-| ANR-STALL | run_f01_f22.sh | 2645 | manual | - | INJ (proximity) | R16 |
+| ANR-STALL | run_f01_f22.sh | 2591 | manual | - | - | R16 |
+| ANR-STALL | run_f01_f22.sh | 2595 | manual | - | - | R16 |
+| ANR-STALL | run_f01_f22.sh | 2600 | asserting | - | - | R16 |
+| ANR-STALL | run_f01_f22.sh | 2602 | manual | - | - | R16 |
 | ANR-TRACE | run_f01_f22.sh | 313 | manual | - | - | R16 |
 | ANR-TRACE | run_f01_f22.sh | 334 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
 | ANR-TRACE | run_f01_f22.sh | 335 | manual | - | ANR_TRACE_OLDER (proximity) | R16 |
