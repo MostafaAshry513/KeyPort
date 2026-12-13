@@ -39,7 +39,13 @@ GROUP_RE = re.compile(r'\[([^\[\]]*)\]')
 # A GROUP IS A CLAIM ONLY WHEN IT HOLDS NOTHING BUT ROW IDS AND COMMAS. Two rows of this matrix are ABOUT literal
 # brackets ("Ctrl+Shift+[ ]" on F13, "the 's' of s$U(p[q]r)" on F18), so a bracket in prose must not be read as a claim:
 # without this, prose brackets became clauses and their contents were searched for ids.
-ID_ONLY_RE = re.compile(r'^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+(?:\s*,\s*[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)*$')
+ID_ONLY_RE = re.compile(r'^(?:MANUAL:\s*)?[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+(?:\s*,\s*[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)*$')
+# A CLAUSE A HUMAN SIGNS RATHER THAN A ROW ASSERTS IS DECLARED "MANUAL:" INSIDE ITS OWN BRACKET, and nothing else marks it:
+#   "his phone shows the folder granted by one finger [MANUAL: R19-GRANT]"
+# A clause declared manual-only is satisfied by a MANUAL row in the ledger and lands in a separate attested subtotal, never
+# in the instrument one. A prose sentence saying "manual only" would be read by nothing, which is how R19's row carried no
+# ids at all: the declaration has to be machine-readable or it is a comment.
+MANUAL_PREFIX = 'MANUAL:'
 STEP_RE = re.compile(r'^([FR]\d{1,2}[a-z]?)\b')
 
 
@@ -99,13 +105,15 @@ def criterion_pairs(checks):
             continue
         if len(groups) > 1:
             problems.append('a clause carries more than one bracketed group: %r' % seg.strip()[:80])
-        ids = ID_RE.findall(groups[0].group(1))
+        group = groups[0].group(1).strip()
+        manual = group.startswith(MANUAL_PREFIX)
+        ids = ID_RE.findall(group[len(MANUAL_PREFIX):] if manual else group)
         if not ids:
             problems.append('a bracketed group holds no row id: %r' % groups[0].group(0)[:60])
             continue
-        clauses.append((seg[:groups[0].start()].strip(' ,;'), ids))
+        clauses.append((seg[:groups[0].start()].strip(' ,;'), ids, manual))
     seen = {}
-    for text, ids in clauses:
+    for text, ids, _manual in clauses:
         for i in ids:
             if i in seen:
                 problems.append('the id %s appears in two clauses: %r and %r' % (i, seen[i][:40], text[:40]))
@@ -125,7 +133,7 @@ def step_of_id(rows):
     crit_claims, list_claims = {}, {}
     for step, _name, checks in rows:
         pairs, _problems = criterion_pairs(checks)
-        for _crit, ids in pairs:
+        for _crit, ids, _manual in pairs:
             for i in ids:
                 crit_claims.setdefault(i, set()).add(step)
         if not pairs:
@@ -186,6 +194,10 @@ def self_test():
     case('a baseline comparison names an id that arrived unclaimed',
          check_unclaimed({'A', 'B'}, {'A'})[0] == ['B'])
     case('a baseline comparison reports an id that became claimed', check_unclaimed({'A'}, {'A', 'B'})[1] == ['B'])
+    case('a MANUAL: clause is marked as manual-only, not read as an ordinary claim',
+         criterion_pairs('his phone grants it [MANUAL: SUB-OPEN]')[0] == [('his phone grants it', ['SUB-OPEN'], True)])
+    case('an ordinary clause is not marked manual-only',
+         criterion_pairs('a clause [SUB-OPEN]')[0][0][2] is False)
     case('a plain id list declares no criterion', criterion_pairs(rows[1][2]) == ([], []), rows[1][2])
     case('a literal bracket in prose is not a claim', criterion_pairs('Ctrl+Shift+[ ] and s$U(p[q]r)') == ([], []))
     case('a bracket in prose cannot smuggle an id into a clause',
@@ -276,8 +288,9 @@ def main(argv):
     if '--step' in argv:
         step = argv[argv.index('--step') + 1]
         crit = criteria_of_step(rows, step)
-        for c, ids in crit:
-            print('%-12s %s -> %s' % (step, c[:90] or '(no criterion text)', ', '.join(ids)))
+        for c, ids, manual in crit:
+            print('%-12s %s -> %s%s' % (step, c[:90] or '(no criterion text)', ', '.join(ids),
+                                        '   [manual-only: satisfied by a MANUAL row, attested]' if manual else ''))
         if not crit:
             print('%s declares no criterion-level ids in its Checks cell' % step)
         return 0
