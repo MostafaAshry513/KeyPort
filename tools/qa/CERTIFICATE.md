@@ -274,3 +274,79 @@ Not covered:
 - The landscape rows: certified by entry 4 for run 49132999390 and not part of this run. Two entries never both cover landscape;
   entry 4 is the one that does, and this entry makes no layout claim at either geometry.
 - Remote list and remote open, and any other row not named above, on any sha other than the one this entry names.
+
+---
+
+## 2026-12-13 - run 49155431960
+
+- Product: `4879dcb48dd643851e6eeb28cc0015c757486bb0`, build run `49145691289`
+- Harness: `137361490ce4593f6523657a91890da2f42e8416` (branch `qa/land-keyboard-flow`), group `cert2`
+- Ledgers, per script from this run: `multi-subfolder_switch.sh`, `multi-subfolder_back_to_root.sh`,
+  `multi-subfolder_restart_dirty.sh`, `multi-term_newroot_explicit.sh`, `multi-persist_rows.sh`,
+  `multi-bigfile_rows.sh`, `multi-rotate_rows.sh`
+- Rows in the merge: 21 - 20 PASS and 1 MANUAL, 0 FAIL, no NO-SIGNAL row. All ten jobs of the run are success.
+- Certified set: 20 PASS rows - 17 product rows, ENV-KVM and ENV-ADB as the run's preconditions, and
+  F20-ROTATE-RESUME-TAB-CTL as the control that certifies the verdict rather than the app. The 17 product rows are
+  SUB-OPEN, SUB-SWITCH, SUB-BACK, RD-SWITCH, RD-RESTART, RD-DIRTY, TERM-EXPLICIT, TERM-CONTINUES, TERM-NEWROOT,
+  PERSIST-REOPEN, PERSIST-UNSAVED, BIG-CAP, BIG-SCROLL, BIG-NO-EDIT, ENC-ROUNDTRIP, F20-ROTATE-RESUME and
+  F20-ROTATE-RESUME-TAB.
+- Criteria source for the step this run certifies: `ROADMAP.md` at `28f45d18` on `feat/open-subfolder`. R18 and R19 exist
+  only there - not on `origin/main` (`65eb56bb`) and not on this harness branch - so a reader who opens ROADMAP.md on
+  main will not find the step this entry is about.
+
+Scope, and the sentence this entry exists for: **R18 is Verified by this run.** R18's acceptance criteria are the nine
+step-1 rows; all nine have a passing asserting row in this one ledger, on one build, with step 2's rows in the same
+ledger and no FAIL row anywhere in it. R18 therefore earns its 1.0 point and the bar reads 1.0 of 100 - one step of 41,
+on a build that exists. Step 1: the granted folder is opened with taps on the app's own first-authorization flow
+(SUB-OPEN); the project root moves to a child folder by keyboard alone (SUB-SWITCH); from a subfolder the granted root is
+a keyboard destination in the picker and choosing it moves the project back with no new grant and no system picker
+(SUB-BACK); the root moves to the child (RD-SWITCH), is restored with its folder after an `am force-stop` and a fresh
+start (RD-RESTART), and a switch is refused while a tab has unsaved edits with the root left where it was (RD-DIRTY); a
+root switch with a terminal already open says on screen that terminals keep the folder they started in and names the
+chord, naming no path for the running shell (TERM-EXPLICIT); a command already running in the local shell survives the
+switch and runs to its end (TERM-CONTINUES); and a terminal opened after the switch starts in the child folder
+(TERM-NEWROOT). Step 2, in the same run: the persistence, large-file, encoding and rotate/resume rows hold again
+(PERSIST-REOPEN, PERSIST-UNSAVED, BIG-CAP, BIG-SCROLL, BIG-NO-EDIT, ENC-ROUNDTRIP, F20-ROTATE-RESUME,
+F20-ROTATE-RESUME-TAB).
+
+TERM-EXPLICIT, certified on the screen: one node in `switched.xml` carries both "Terminals keep the folder they started
+in" and the chord "Ctrl+Shift+", read from the dump taken after the switch's Enter and before any further key, and it
+names no path for the running shell (`notice_verdict=ok`, `notice_on_screen=yes`; the app's own event line reads
+`event_line=present` and is corroboration of which site spoke, not the witness). This supersedes entry 5's exclusion of
+TERM-EXPLICIT: that run's build had no renderer for a message set while the window was squeezed, the product was fixed in
+`4879dcb4` by drawing it in the terminal pane and then in a strip above the editor when neither the pane nor the status
+line is up, and this run is the first to measure the sentence on screen. Entry 3's correction stands as the history of
+the earlier witness.
+
+Limits:
+
+- Geometry: 2400x1080 at density 420, set and asserted by all four step-1 scripts. This entry makes a geometry claim and no
+  rotation claim; the rotate rows here are F20's background-and-resume pair, not a layout claim at another orientation.
+- The restore rows were proven after `am force-stop`, a cold process restart. They do not cover an LMK kill or a death
+  under memory pressure, and PERSIST-KILL-KIND (MANUAL by design) is the fact behind this limit: the kill it recorded was
+  `am force-stop`.
+- R19 is unmeasured and cannot be measured here: the folder grant made with a finger on the user's phone and every R18 leg
+  repeated on a physical Bluetooth keyboard. The emulator has no finger and no keyboard, which is why R19 is its own step
+  with its own 0.4 points rather than a split of R18's criteria.
+- Both the product (`4879dcb4` on `feat/open-subfolder`) and the criteria (`28f45d18`, same branch) are unmerged. This
+  certificate is about a build no release contains yet.
+- RD-DIRTY's cell still reads "the refusal text was no in the dump", and that is a fact about this run's row rather than
+  about the app: between the refusal (`id=folder.dirty` at 19:54:16.721) and the dump, logcat carries a `dpad-key code=66
+  action=0` at 19:54:20.392, and every ACTION_DOWN clears `statusMsg` (`dispatchKeyEvent`), so the row's own keypress
+  cleared the message before it dumped. The verdict does not read that field - it comes from `folder_dirty_events=1`, no
+  `folder.same`, and the tree still holding `inner.py` - so nothing in this entry turns on it. The fix is the row's: take
+  the dump immediately after the refused Enter, before any further key, which is the rule TERM-EXPLICIT follows.
+- Population, read from each leg's own output rather than from the merge, which does not carry these lines:
+  subfolder_switch 2 of 2, subfolder_back_to_root 1 of 1, subfolder_restart_dirty 3 of 3, term_newroot_explicit 3 of 3,
+  persist_rows 3 of 3, bigfile_rows 4 of 4, rotate_rows 3 of 3 - 19 declared rows, plus ENV-KVM and ENV-ADB which the
+  workflow writes, which is the 21 in the merge.
+- Not citable, and not cited: run 49140668415 (harness `a980a4c1`) and run 49142011471 (harness `13736149` on product
+  `dc01ffba`, TERM-EXPLICIT FAIL). The second is the history of why `4879dcb4` exists; this entry is the run that
+  measured.
+
+Not covered:
+
+- The landscape rows: certified by entry 4 for run 49132999390 on harness `88044719`, and not part of this run. This entry
+  makes no layout claim at either geometry, and two entries never both cover landscape.
+- PERSIST-KILL-KIND is a recorded fact, not a certified row.
+- Remote list and remote open, and any other row not named above, on any sha other than the ones this entry names.
