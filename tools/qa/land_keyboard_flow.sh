@@ -31,6 +31,7 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 CTRL=113; SHIFT=59; TAB=61; ENTER=66; DOWN=20; RIGHT=22; BACK=4; DEL=67; MOVE_END=123
 key() { adb shell input keyevent "$1"; }
 ctrl() { adb shell input keycombination $CTRL "$1"; }
+type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
 dump() { _fresh_dump "$1"; }
 alive() { adb shell pidof "$PKG" >/dev/null; }
@@ -49,12 +50,13 @@ resn() { # id feature why : NO-SIGNAL, the same emitter gate_walk carries (MANUA
 # EVERY ROW THIS SCRIPT DECLARES. A session that stops at stage 2 must still write a row for stages 3 and 4, saying it did
 # not measure them: a ledger that shrinks reads as "nothing to report" and hides the stop. ROWS is the declaration the
 # population check compares against, and blocked() walks it from the stage that stopped.
-ROWS=(KFLOW-OPEN KFLOW-SAVE KFLOW-TERM KFLOW-RETURN)
+ROWS=(KFLOW-OPEN KFLOW-SAVE KFLOW-TERM KFLOW-RETURN KFLOW-GRANT)
 FEAT=(
  'landscape: folder picker, project and file selected with injected keys only, no touch on the open path'
  'landscape: a keyboard edit and Ctrl+S write exactly the expected bytes to the selected project file'
  'landscape: Ctrl+J, the command echo read back before Enter, and cat flow.py printing the saved line in the visible pane'
- 'landscape: Ctrl+J returns focus to the editor, a new keystroke lands in the document and saves')
+ 'landscape: Ctrl+J returns focus to the editor, a new keystroke lands in the document and saves'
+ 'the folder the picker confirmed is held as a persisted grant: the project and the saved bytes come back after the app is killed and restarted, with no picker')
 STAGE=0
 blocked() { # $1 = stage name, $2 = why : writes a NO-SIGNAL row for this stage and every stage after it, then stops
   frame "stopped-${1}"
@@ -226,50 +228,6 @@ enter_default() { # a dialog with a default button: Enter, then say whether the 
   probe "$stage-post" || return 2
   xml "$stage-post" present "$label" && return 1 || return 0
 }
-picker_keys_control() { # CONTROL: Enter on whatever the picker reports as focused, then read what that produced
-  # THE READING IS THE DIALOG'S OWN CONTROLS, NOT THE WORDS 'New folder'. The first version counted the phrase before and
-  # after and read 1 -> 1 because the toolbar button already carries it, so a picker that DID answer the key (its New
-  # folder dialog came up with the Folder name field focused) was recorded as one that ignored it. The field and the two
-  # dialog buttons exist only inside the dialog.
-  probe pk-keys-pre || return 2
-  local before after
-  before=$(grep -cE 'EditText.*Folder name|\| CANCEL$|\| OK$' "$OUT/pk-keys-pre.targets.txt" 2>/dev/null)
-  key $ENTER; sleep 2
-  probe pk-keys-post || return 2
-  after=$(grep -cE 'EditText.*Folder name|\| CANCEL$|\| OK$' "$OUT/pk-keys-post.targets.txt" 2>/dev/null)
-  PK_KEYS_WHY="before Enter: $(head -1 "$OUT/pk-keys-pre.focus.txt" | tr -d '\n'); after Enter: $(head -1 "$OUT/pk-keys-post.focus.txt" | tr -d '\n'); dialog nodes $before -> $after; window: $(grep -o 'mCurrentFocus=[^ ]* [^ ]* [^}]*' "$OUT/pk-keys-pre.window.txt" 2>/dev/null | head -1)"
-  PK_KEYS_OK=0
-  if [ "${after:-0}" -gt "${before:-0}" ]; then PK_KEYS_OK=1; fi
-  # THE DIALOG MUST NOT BE LEFT UP: the next control reads the same screen, and a modal in front of it would be read as
-  # the picker refusing a tap it never received.
-  if xml pk-keys-post present 'CANCEL'; then key $BACK; sleep 1.5; probe pk-keys-back >/dev/null 2>&1; fi
-  [ "$PK_KEYS_OK" = 1 ] && return 0
-  return 1
-}
-control_tap() { # a CONTROL, not the workflow: tap the labelled node. Only the picker control uses this.
-  local name=$1 label=$2 xy
-  probe "$name" || return 2
-  xy=$(python3 - "$OUT/$name.xml" "$label" <<'PYC'
-import sys, re
-x = open(sys.argv[1], errors='ignore').read()
-NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
-for m in re.finditer(NODE, x):
-    n = m.group(0)
-    t = (re.search(' text="([^"]*)"', n) or [None, ''])[1]
-    d = (re.search('content-desc="([^"]*)"', n) or [None, ''])[1]
-    if sys.argv[2] not in (t, d):
-        continue
-    b = (re.search('bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n) or None)
-    if not b:
-        continue
-    x1, y1, x2, y2 = map(int, b.groups())
-    print('%d %d' % ((x1 + x2) // 2, (y1 + y2) // 2)); raise SystemExit(0)
-raise SystemExit(1)
-PYC
-)
-  [ -n "$xy" ] || return 1
-  adb shell input tap $xy; sleep 1.5; return 0
-}
 edit_digit() { # $1 = the digit that replaces the last character of the single-line document
   key $MOVE_END; sleep 0.4; key $DEL; sleep 0.4; key "$1"; sleep 0.4; ctrl 47; sleep 2
 }
@@ -288,7 +246,7 @@ run_flow() {
   printf 'value = 1\n' > "$OUT/initial.txt"
   printf 'value = 2\n' > "$OUT/saved-expected.txt"
   printf 'value = 3\n' > "$OUT/return-expected.txt"
-  local dir=/sdcard/Documents/KpFlow project=KpFlow file=flow.py
+  local dir=/sdcard/Documents/KpFlow fspath=/storage/emulated/0/Documents/KpFlow project=KpFlow file=flow.py
   adb shell mkdir -p "$dir" >/dev/null && adb push "$OUT/initial.txt" "$dir/$file" >/dev/null || return 1
   adb exec-out cat "$dir/$file" > "$OUT/fixture-on-device.txt"
 
@@ -299,55 +257,26 @@ run_flow() {
   cshift 43; sleep 3                    # Ctrl+Shift+O -> File: Open Folder -> the system folder picker
   probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
   xml picker-open present 'USE THIS FOLDER' || { blocked picker 'Ctrl+Shift+O did not reach the folder picker (no USE THIS FOLDER node)'; return 1; }
-  # THE CONTROL IS ALWAYS IN THE LEDGER. When the keyboard passes reach the folder rows there is nothing to control, and the
-  # row says so as NO-SIGNAL rather than disappearing - a ledger that shrinks when a branch is not taken reads as "nothing
-  # to report". When the passes fail, one tap on the picker's own List view toggle plus the same tab pass separates "keys
-  # cannot reach the grid" from "keys cannot reach this picker at all". It is never part of the workflow.
-  local cwhy="" prc=0
-  if xml picker-open present "$project"; then
-    resn KFLOW-PICKER-CONTROL "control (one tap, not the workflow): does the picker reach its folder rows by keys once it is in list view" \
-      "not run: the picker already showed $project when it opened, so no folder move was needed"
-    resn KFLOW-PICKER-KEYS "control (not the workflow): does the picker react to an injected key at all" \
-      "not run: the picker already showed $project when it opened, so no key pass had to be judged"
-  else
-    choose picker-documents Documents down tab right; prc=$?
-    if [ "$prc" = 0 ]; then
-      resn KFLOW-PICKER-CONTROL "control (one tap, not the workflow): does the picker reach its folder rows by keys once it is in list view" \
-        "not run: the keyboard passes reached Documents on the untouched picker, so there was nothing for the control to separate"
-      resn KFLOW-PICKER-KEYS "control (not the workflow): does the picker react to an injected key at all" \
-        "not run: the keyboard passes reached Documents on the untouched picker, so there was no failed pass for the control to explain"
-    else
-      cwhy="the keyboard passes did not reach Documents: $CHOOSE_WHY"
-      PK_KEYS_OK=""; PK_KEYS_WHY=""
-      if picker_keys_control; then
-        res KFLOW-PICKER-KEYS "control (not the workflow): the picker does react to an injected key - Enter on its focused button opens that button's own dialog, so the keys reach the window and the passes above failed to move focus, not to arrive" 1 \
-          "pk-keys-pre.xml pk-keys-post.xml pk-keys-pre.focus.txt pk-keys-post.focus.txt pk-keys-pre.window.txt ($(printf '%s' "$PK_KEYS_WHY" | cut -c1-200))"
-      else
-        resn KFLOW-PICKER-KEYS "control (not the workflow): does the picker react to an injected key at all" \
-          "Enter on the button the picker itself reports as focused produced no dialog, so this run cannot say the passes measured the picker's own key handling: $PK_KEYS_WHY"
-        cwhy="$cwhy; the Enter control did not show the picker reacting to a key either ($PK_KEYS_WHY)"
-      fi
-      CHOOSE_WHY=""
-      if control_tap picker-control-list 'List view'; then
-        if try_pass $TAB tab Documents picker-control-tab; then ctl=0; else ctl=1; fi
-      else
-        ctl=2; CHOOSE_WHY="the List view control could not be set up: its button was not on the screen or its tap did not land (picker-control-list.xml)"
-      fi
-      if [ "${ctl:-1}" = 0 ]; then
-        res KFLOW-PICKER-CONTROL "control (one tap, not the workflow): with the picker in list view the same tab pass reaches the folder rows" 1 \
-          "picker-control-list.xml picker-control-tab-*.xml picker-control-tab-*.focus.txt picker-control-tab-*.targets.txt (the tap is the control's setup, not the workflow's open)"
-      elif [ "${ctl:-1}" = 2 ]; then
-        resn KFLOW-PICKER-CONTROL "control (one tap, not the workflow): does the picker reach its folder rows by keys once it is in list view" \
-          "$CHOOSE_WHY"
-      else
-        resn KFLOW-PICKER-CONTROL "control (one tap, not the workflow): does the picker reach its folder rows by keys once it is in list view" \
-          "the control ran and did not reach the folder rows either: ${CHOOSE_WHY:-no reason recorded} (picker-control-list.xml, picker-control-tab-*.xml)"
-        cwhy="$cwhy; with the picker switched to list view by one tap, the same tab pass did not reach the folder rows either: ${CHOOSE_WHY:-no reason recorded}"
-      fi
-      blocked picker-documents "$cwhy"
-      return 1
-    fi
-  fi
+  # THE FOLDER IS NAMED, NOT NAVIGATED TO. The system picker cannot be entered by keys (runs 49064311635 and
+  # 49065932247: three key kinds, 24 presses each from untouched pickers, focus never leaving its own button), so this
+  # path types the folder into KeyPort and lets the app open the picker inside it. Everything from there is keys.
+  cshift 44; sleep 2                    # Ctrl+Shift+P: the command palette, commands mode
+  probe palette-open || { blocked palette "no readable hierarchy after Ctrl+Shift+P: $PROBE_WHY"; return 1; }
+  type_text 'File: Open Folder at Path'; sleep 1
+  probe palette-typed || { blocked palette "no readable hierarchy after typing the command name: $PROBE_WHY"; return 1; }
+  xml palette-typed present 'File: Open Folder at Path' || { blocked palette 'the command "File: Open Folder at Path" is not in the palette (this build does not carry it)'; return 1; }
+  key $ENTER; sleep 2
+  probe folder-prompt || { blocked prompt "no readable hierarchy after Enter on the command: $PROBE_WHY"; return 1; }
+  xml folder-prompt present 'Folder path' || { blocked prompt 'Enter on the command did not open the Folder path prompt'; return 1; }
+  # THE FIELD IS PRESET WITH THE LAST FOLDER (or /storage/emulated/0/Documents on a fresh install), so the keystrokes
+  # complete that path instead of replacing it - and the row asserts the whole path before Enter, not the suffix typed.
+  type_text '/KpFlow'; sleep 1
+  probe folder-path || { blocked prompt "no readable hierarchy after typing the folder name: $PROBE_WHY"; return 1; }
+  xml folder-path present "$fspath" || { blocked prompt "the prompt does not hold $fspath (see folder-path.xml)"; return 1; }
+  key $ENTER; sleep 3
+  probe picker-open || { blocked picker "no readable hierarchy after Enter on the path: $PROBE_WHY"; return 1; }
+  xml picker-open present 'USE THIS FOLDER' || { blocked picker 'Enter on the path did not reach the folder picker'; return 1; }
+  xml picker-open present "$project" || { blocked picker "the picker opened at its own root, not inside $project: EXTRA_INITIAL_URI was not honoured (see picker-open.xml, picker-open.window.txt)"; return 1; }
   choose picker-project "$project" down tab || { blocked picker-project "$CHOOSE_WHY (see picker-project-*.focus.txt)"; return 1; }
   probe picker-inside || { blocked picker-inside "no readable hierarchy inside the project folder: $PROBE_WHY"; return 1; }
   xml picker-inside present "$file" || { blocked picker-inside "the fixture $file is not listed inside $project"; return 1; }
@@ -411,6 +340,24 @@ run_flow() {
   cmp -s "$OUT/return-expected.txt" "$OUT/returned.txt" || { blocked return "the editor showed the new text but the device copy is $(od -An -c "$OUT/returned.txt" | tr -s ' '), not the expected bytes"; return 1; }
   frame returned
   res KFLOW-RETURN "${FEAT[3]}" 1 "returned.xml returned.focus.txt returned.txt return-expected.txt returned.png"
+
+  # ---- 5. the grant is a persisted permission, not a transition ------------------------------------
+  # A PICKER THAT CLOSED IS NOT A PERMISSION THAT PERSISTS. The folder is taken with takePersistableUriPermission, so the
+  # reading is the state AFTER the process is gone: the app is killed, started again, and the project has to come back
+  # from the saved tree URI with no picker in sight, listing the fixture file and holding the bytes the last save wrote.
+  STAGE=4
+  adb shell dumpsys activity uri-permissions 2>/dev/null | grep -i -B2 -A6 'app.keyport.ide' > "$OUT/uri-permissions.txt" 2>/dev/null
+  adb shell am force-stop "$PKG"; sleep 1
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null; sleep 4
+  probe restart || { blocked restart "no readable hierarchy after the restart: $PROBE_WHY"; return 1; }
+  adb exec-out cat "$dir/$file" > "$OUT/restart-bytes.txt"
+  if ! xml restart present "$file"; then
+    blocked restart "after the restart the tree does not list $file, so the folder the picker confirmed is not held as a persisted grant (see restart.xml, uri-permissions.txt)"
+    return 1
+  fi
+  cmp -s "$OUT/return-expected.txt" "$OUT/restart-bytes.txt" || { blocked restart "the tree came back but the device bytes are $(od -An -c "$OUT/restart-bytes.txt" | tr -s ' ') instead of the saved $(od -An -c "$OUT/return-expected.txt" | tr -s ' ')"; return 1; }
+  frame restart
+  res KFLOW-GRANT "${FEAT[4]}" 1 "restart.xml restart-bytes.txt return-expected.txt uri-permissions.txt restart.png (the project came back from the saved tree URI after am force-stop)"
   return 0
 }
 run_flow
