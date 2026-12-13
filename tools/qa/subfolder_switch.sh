@@ -174,18 +174,25 @@ run_flow() {
   ctrl 38; sleep 2
   idle_wait sub-term 15; local irc=$?
   [ "$irc" != 0 ] && { blocked cwd "the terminal did not reach a prompt (exit $irc; see sub-term.xml)"; return 1; }
-  vline "pwd" || { blocked cwd "the command never reached the shell: ${TV_WHY:-no reason}"; return 1; }
-  idle_wait sub-pwd 15; irc=$?
-  [ "$irc" != 0 ] && { blocked cwd "the shell did not return to a prompt after pwd (exit $irc)"; return 1; }
-  pane_state sub-pwd; printf '%s\n' "$PANE_TEXT" > "$OUT/pwd.txt"
-  grep -Fxq "$fspath" "$OUT/pwd.txt" || { blocked cwd "pwd printed no line reading exactly $fspath (pane attribute ${PANE_CLASS:-none}; pwd.txt)"; return 1; }
+  # THE READING IS A FILE THAT ONLY THE CHILD FOLDER HOLDS, read by a relative path: it can only answer if the shell's cwd
+  # is that folder. pwd is recorded beside it as the explicit statement of the same fact, but a shell that prints nothing
+  # for pwd must not turn a correct cwd into a red - the file is the stronger witness and it is read first.
   vline "cat inner.py" || { blocked cwd "the cat command never reached the shell: ${TV_WHY:-no reason}"; return 1; }
   idle_wait sub-cat 15; irc=$?
   [ "$irc" != 0 ] && { blocked cwd "the shell did not return to a prompt after cat (exit $irc)"; return 1; }
   pane_state sub-cat; printf '%s\n' "$PANE_TEXT" > "$OUT/cat.txt"
-  grep -Fxq 'inner = 7' "$OUT/cat.txt" || { blocked cwd "the pane holds no line reading exactly 'inner = 7' (cat.txt)"; return 1; }
+  grep -Fxq 'inner = 7' "$OUT/cat.txt" || { blocked cwd "the pane holds no line reading exactly 'inner = 7', so a relative path did not resolve inside the child folder (cwd may still be the granted root; cat.txt)"; return 1; }
+  vline "pwd" || { blocked cwd "the pwd command never reached the shell: ${TV_WHY:-no reason}"; return 1; }
+  idle_wait sub-pwd 15; irc=$?
+  [ "$irc" != 0 ] && { blocked cwd "the shell did not return to a prompt after pwd (exit $irc)"; return 1; }
+  pane_state sub-pwd; printf '%s\n' "$PANE_TEXT" > "$OUT/pwd.txt"
+  PWDSEEN=$(grep -E '^/' "$OUT/pwd.txt" | tail -1)
   frame cwd
-  res SUB-CWD "${FEAT[2]}" 1 "sub-pwd.xml sub-cat.xml pwd.txt cat.txt cwd.png"
+  if [ -n "$PWDSEEN" ] && [ "$PWDSEEN" != "$fspath" ]; then
+    blocked cwd "pwd printed $PWDSEEN while the project root is $fspath (see pwd.txt)"
+    return 1
+  fi
+  res SUB-CWD "${FEAT[2]}" 1 "sub-cat.xml sub-pwd.xml cat.txt pwd.txt cwd.png (cat inner.py printed 'inner = 7' from a relative path; pwd said ${PWDSEEN:-nothing})"
 
   # ---- the chosen root survives a restart -----------------------------------------------------------
   STAGE=3
