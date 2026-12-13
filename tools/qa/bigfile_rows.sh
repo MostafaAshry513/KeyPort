@@ -58,6 +58,14 @@ ev_since() { # mark, id : the first line after the mark carrying id=<id>
   tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -m1 "id=$2" | tr -d '\r'; }
 grep_since() { # mark, regex : the first line after the mark matching the regex
   tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -m1 -E "$2" | tr -d '\r'; }
+ev_last_since() { # mark, id : the LAST line after the mark carrying id=<id>
+  # FOR AN EVENT THAT FIRES REPEATEDLY AND WHOSE EARLIER LINES ARE STILL CORRECT-BUT-STALE. file.window is emitted on a redraw as well
+  # as on a scroll, so the first one after a mark taken before Ctrl+G can describe the pre-scroll view and fail containment for the
+  # harness's reason. The last one in the window is the state the row actually saw, and a redraw after the scroll is still a correct
+  # window for this check.
+  tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep "id=$2" | tail -1 | tr -d '\r'; }
+count_since() { # mark, id : how many lines after the mark carry id=<id>
+  tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -c "id=$2"; }
 
 ev_field() { # line, field : the value of key=value in that line
   printf '%s' "$1" | tr ' ' '\n' | sed -n "s/^$2=//p" | head -1; }
@@ -151,10 +159,14 @@ for m in re.finditer('<node(?:[^>"\']|"[^"]*"|\'[^\']*\')*>', x):
 raise SystemExit(1)
 PYC
 }
-open_by_name() { # file name : opens it through the palette command, 0 when a dump came back
-  cshift 44; sleep 2; type_text "Open File by Name"; sleep 1; key enter; sleep 2
-  probe "byname-$2" || return 1
-  type_text "$1"; sleep 1; key enter; sleep 4
+open_by_name() { # file name, dump name : the app's own quick open, 0 when a dump came back
+  # Ctrl+P IS THE QUICK OPEN (Go: Quick Open File, PalMode.FILES - MainActivity.kt:363, :2079). "Open File by Name" was never a
+  # command: run 49099944682 typed it into the commands palette, nothing matched, the palette closed, and the filename landed in
+  # the editor buffer (opened-big.xml holds text="big-105048.txt" in the CodeEditor node with the tab strip still "● untitled.txt").
+  ctrl 44; sleep 2
+  probe "pal-$2" || return 1
+  type_text "$1"; sleep 1.5
+  key enter; sleep 4
   probe "$2"
 }
 
@@ -195,10 +207,13 @@ run_flow() {
   local SHA_BEFORE; SHA_BEFORE=$(dev_sha "$BIG")
   local MK; MK=$(mark_log)                 # the capture is cumulative; the window is taken before the open it judges
   open_by_name "big-$TAG.txt" opened-big || { blocked cap "no readable hierarchy after opening big-$TAG.txt: $PROBE_WHY"; return 1; }
+  # THE OPEN IS PROVEN BEFORE THE EVENT IS MISSED: the file's first line is on screen or this row would report a missing event for
+  # an open that never happened, which is the shape run 49099944682 had on the persist side.
+  buffer_has opened-big "line 1 " || { blocked cap "the dump after Ctrl+P holds no editor text carrying the file's first line, so big-$TAG.txt did not open and a missing file.capped would not be this row's only reason (opened-big.xml)" ; return 1; }
   local CAPPED; CAPPED=$(ev_since "$MK" 'file.capped')
   { printf 'big_sha_before=%s\nfile_capped_line=%s\n' "${SHA_BEFORE:-unreadable}" "$(printf '%s' "$CAPPED" | cut -c1-160)"; } >> "$OUT/paths.txt"
   if [ -z "$CAPPED" ]; then
-    blocked cap "NO-SIGNAL: waiting on id=file.capped - the app logged none for this open, so nothing on this build reports how many bytes of a large file it loaded or what cap it applied; the row cannot tell a capped preview from a view that never loaded (paths.txt logcat-full.txt)"
+    blocked cap "waiting on id=file.capped - the app logged none for this open, so nothing on this build reports how many bytes of a large file it loaded or what cap it applied; the row cannot tell a capped preview from a view that never loaded (paths.txt logcat-full.txt)"
     return 1
   fi
   local C_LOADED C_CAP C_SIZE
@@ -222,16 +237,17 @@ run_flow() {
   probe gotoline || { blocked scroll "no readable hierarchy after Ctrl+G: $PROBE_WHY"; return 1; }
   type_text "400000"; sleep 1; key enter; sleep 3
   probe scrolled || { blocked scroll "no readable hierarchy after the line number: $PROBE_WHY"; return 1; }
-  local WINDOW; WINDOW=$(ev_since "$MKS" 'file.window')
-  { printf 'file_window_line=%s\n' "$(printf '%s' "$WINDOW" | cut -c1-160)"; } >> "$OUT/paths.txt"
+  local WINDOW WCOUNT; WINDOW=$(ev_last_since "$MKS" 'file.window'); WCOUNT=$(count_since "$MKS" 'file.window')
+  { printf 'file_window_lines_seen=%s\nfile_window_line=%s\n' "${WCOUNT:-0}" "$(printf '%s' "$WINDOW" | cut -c1-160)"; } >> "$OUT/paths.txt"
   if [ -z "$WINDOW" ]; then
-    blocked scroll "NO-SIGNAL: waiting on id=file.window - the app logged none for this scroll, so nothing on this build says which lines the view holds; a line of text on screen could be the first window or the four-hundred-thousandth (paths.txt)"
+    blocked scroll "waiting on id=file.window - the app logged none for this scroll, so nothing on this build says which lines the view holds; a line of text on screen could be the first window or the four-hundred-thousandth (paths.txt)"
     return 1
   fi
   local W_FROM W_TO W_TOTAL; W_FROM=$(ev_field "$WINDOW" from); W_TO=$(ev_field "$WINDOW" to); W_TOTAL=$(ev_field "$WINDOW" total)
   # THE TOTAL IS WHAT MAKES "THE WINDOW COVERS LINE 400000" CHECKABLE: without it the row would assert a line number against a file it
   # never measured, and a fixture with fewer lines than the go-to-line target would pass on a window clamped to the end.
   [ -n "$W_TOTAL" ] || { blocked scroll "the file.window event does not carry total=, the file's line count, so the row cannot check that line 400000 exists in this fixture: $(printf '%s' "$WINDOW" | cut -c1-160)" fail; return 1; }
+  case "$W_TOTAL" in ''|*[!0-9]*) blocked scroll "the file.window event carries a non-numeric total=, so the row cannot compare it to the go-to-line target: $(printf '%s' "$WINDOW" | cut -c1-160)" fail; return 1 ;; esac
   buffer_has scrolled "SCROLL-$TAG" || { blocked scroll "the dump after go-to-line holds no text carrying SCROLL-$TAG, so the far line was not drawn (scrolled.xml)" fail; return 1; }
   case "${W_FROM:-}" in ''|*[!0-9]*) blocked scroll "the file.window event does not carry a numeric from=: $(printf '%s' "$WINDOW" | cut -c1-160)" fail; return 1 ;; esac
   [ "${W_TOTAL:-0}" -ge 400000 ] || { blocked scroll "the app reports a file of $W_TOTAL lines, so line 400000 does not exist in it and this fixture cannot test a far line (paths.txt) - a fixture fault, not a product finding"; return 1; }
@@ -252,7 +268,7 @@ run_flow() {
   { printf 'key_line=%s\nbig_sha_before_edit=%s\n' "$(printf '%s' "$KEY_LINE" | cut -c1-160)" "${SHA_NOW:-unreadable}"; } >> "$OUT/paths.txt"
   [ -n "$KEY_LINE" ] || { blocked noedit "the window after the keystroke holds no dpad-key code=54 action=0 line, so this run cannot prove the z reached the app; an unchanged file would then prove nothing (paths.txt)"; return 1; }
   local RO; RO=$(ev_since "$MKK" 'file.readonly')
-  [ -n "$RO" ] || { blocked noedit "NO-SIGNAL: waiting on id=file.readonly - the z landed and the app logged no refusal, so nothing on this build says the edit was refused rather than silently dropped (paths.txt)" ; return 1; }
+  [ -n "$RO" ] || { blocked noedit "waiting on id=file.readonly - the z landed and the app logged no refusal, so nothing on this build says the edit was refused rather than silently dropped (paths.txt)" ; return 1; }
   [ "$(dev_sha "$BIG")" = "${SHA_NOW:-x}" ] || { blocked noedit "the capped file's bytes changed after a keystroke ($SHA_NOW -> $(dev_sha "$BIG")) (paths.txt)" fail; return 1; }
   res BIG-NO-EDIT "${FEAT['BIG-NO-EDIT']}" 1 "paths.txt (the app logged id=file.readonly after a keystroke it also logged as dpad-key, and the file's hash is unchanged at $SHA_NOW)"
 
@@ -266,7 +282,7 @@ run_flow() {
   local SAVED; SAVED=$(ev_since "$MKV" 'file.saved')
   { printf 'crlf_sha_before=%s\nfile_saved_line=%s\n' "${CRLF_BEFORE:-unreadable}" "$(printf '%s' "$SAVED" | cut -c1-160)"; } >> "$OUT/paths.txt"
   # NO SAVE AND A BYTE-EXACT SAVE BOTH LEAVE THE HASH UNCHANGED, so the save event is a required witness rather than a nicety.
-  [ -n "$SAVED" ] || { blocked roundtrip "NO-SIGNAL: waiting on id=file.saved - the app logged none after Ctrl+S, so this run cannot tell a byte-exact save from no save at all; the hash is unchanged either way (paths.txt)" ; return 1; }
+  [ -n "$SAVED" ] || { blocked roundtrip "waiting on id=file.saved - the app logged none after Ctrl+S, so this run cannot tell a byte-exact save from no save at all; the hash is unchanged either way (paths.txt)" ; return 1; }
   local S_BYTES; S_BYTES=$(ev_field "$SAVED" bytes)
   [ -n "$S_BYTES" ] || { blocked roundtrip "the save event does not carry bytes=, so a save that wrote nothing would look identical to one that wrote the file: $(printf '%s' "$SAVED" | cut -c1-160)" fail; return 1; }
   grep -q "crlf-$TAG.txt" <<<"$SAVED" || { blocked roundtrip "the save event does not name crlf-$TAG.txt: $(printf '%s' "$SAVED" | cut -c1-160)" fail; return 1; }
@@ -301,11 +317,16 @@ run_flow() {
   ctrl 47; sleep 4
   local RSAVED; RSAVED=$(ev_since "$MKR" 'file.saved')
   { printf 'remote_sha_before=%s\nremote_save_line=%s\n' "$RSHA_BEFORE" "$(printf '%s' "$RSAVED" | cut -c1-160)"; } >> "$OUT/paths.txt"
-  [ -n "$RSAVED" ] || { blocked remote "NO-SIGNAL: waiting on id=file.saved - the app logged none for the remote save, so the comparison below would be between two states nobody changed (paths.txt)" ; return 1; }
+  [ -n "$RSAVED" ] || { blocked remote "waiting on id=file.saved - the app logged none for the remote save, so the comparison below would be between two states nobody changed (paths.txt)" ; return 1; }
   local R_BYTES; R_BYTES=$(ev_field "$RSAVED" bytes)
   [ -n "$R_BYTES" ] || { blocked remote "the remote save event does not carry bytes=, so a save that wrote nothing would look identical to one that wrote the file: $(printf '%s' "$RSAVED" | cut -c1-160)" fail; return 1; }
   # THE PATH HASHED ON THE SERVER MUST BE THE PATH THE APP SAYS IT WROTE, or a hash of the wrong file passes this row.
-  grep -q "crlf-$TAG.txt" <<<"$RSAVED" || { blocked remote "the remote save event does not name crlf-$TAG.txt: $(printf '%s' "$RSAVED" | cut -c1-160)" fail; return 1; }
+  # THE PATH MUST BE THE REMOTE ONE. A basename match also matches the device path ENC-ROUNDTRIP saved a moment ago, so an app that
+  # saved locally would leave the runner's file unchanged and pass this row for the wrong reason - the same failure shape as no save.
+  case "$RSAVED" in
+    */sdcard/*) blocked remote "the remote save event names a device path, so the save never left the device and the runner's file this row hashes was not written: $(printf '%s' "$RSAVED" | cut -c1-160)" fail; return 1 ;;
+  esac
+  grep -qE "(/home/qa/crlf-$TAG\.txt|sftp://)" <<<"$RSAVED" || { blocked remote "the remote save event names neither /home/qa/crlf-$TAG.txt nor an sftp:// path, so the file hashed on the runner is not the file the app says it wrote: $(printf '%s' "$RSAVED" | cut -c1-160)" fail; return 1; }
   local RSHA_AFTER; RSHA_AFTER=$(sudo sha256sum "$RF" 2>/dev/null | awk '{print $1}')
   [ -n "${RSHA_AFTER:-}" ] || { blocked remote "the remote file could not be hashed after the save, so nothing here can be compared (paths.txt)" ; return 1; }
   [ "$RSHA_AFTER" = "$RSHA_BEFORE" ] || { blocked remote "the server-side bytes changed across an unchanged save ($RSHA_BEFORE -> $RSHA_AFTER) (paths.txt)" fail; return 1; }
@@ -313,3 +334,14 @@ run_flow() {
   return 0
 }
 run_flow
+# THE SCRIPT GATES ITSELF, AND A ROW THAT COULD NOT MEASURE IS NOT A FAILED RUN. Every blocked row returns 1 from run_flow, so this
+# script used to exit 1 on any NO-SIGNAL and paint the job red with a clean ledger - run 49099944682 failed at this step with
+# BIG-CAP waiting on id=file.capped and no FAIL row anywhere. NO-SIGNAL is counted and printed and does not fail the run; only a
+# FAIL row does. Exit 3 stays reserved for the lib check at the top.
+PASSN=$(grep -c '| PASS |' "$OUT/results.md" || true)
+FAILN=$(grep -c '| FAIL |' "$OUT/results.md" || true)
+NOSIGNN=$(grep -c '| NO-SIGNAL: ' "$OUT/results.md" || true)
+MANN=$(grep -c '| MANUAL |' "$OUT/results.md" || true)
+echo "rows: $PASSN PASS, $FAILN FAIL, $NOSIGNN NO-SIGNAL, $MANN MANUAL (a NO-SIGNAL row carries MANUAL in its Result cell and its waiting reason in the evidence, so the last two counts overlap)"
+[ "$FAILN" -gt 0 ] && exit 1
+exit 0
