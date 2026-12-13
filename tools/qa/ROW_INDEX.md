@@ -97,9 +97,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ANR-REPLAY | run_f01_f22.sh | 2551 | manual | - | INJS | R16 |
 | ANR-SAMPLE | run_f01_f22.sh | 2561 | manual | - | INJS | R16 |
 | ANR-SAMPLE | run_f01_f22.sh | 2563 | asserting | - | ANR_C | R16 |
-| ANR-STALL | run_f01_f22.sh | 2801 | manual | - | INJ (proximity) | R16 |
-| ANR-STALL | run_f01_f22.sh | 2805 | asserting | - | INJ (proximity) | R16 |
-| ANR-STALL | run_f01_f22.sh | 2807 | manual | - | INJ (proximity) | R16 |
+| ANR-STALL | run_f01_f22.sh | 2638 | manual | - | INJ (proximity) | R16 |
+| ANR-STALL | run_f01_f22.sh | 2642 | asserting | - | INJ (proximity) | R16 |
+| ANR-STALL | run_f01_f22.sh | 2644 | manual | - | INJ (proximity) | R16 |
 | ANR-TRACE | run_f01_f22.sh | 313 | manual | - | - | R16 |
 | ANR-TRACE | run_f01_f22.sh | 334 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
 | ANR-TRACE | run_f01_f22.sh | 335 | manual | - | ANR_TRACE_OLDER (proximity) | R16 |
