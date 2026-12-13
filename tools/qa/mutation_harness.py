@@ -336,6 +336,56 @@ def baseline_unactionable(debt=None, subs=None):
     return out
 
 
+# THE WALK DOES NOT RUN ITSELF, AND IT SAYS SO. Its default mode flips a case by running the subject with SABOTAGE=1 and
+# never edits a byte, so mutating its own source would prove nothing about what it checks; it is covered by its own
+# --self-test. Named here so the enumeration below can account for the one file it excludes.
+HARNESS_SELF_EXCLUSION = {HARNESS_SELF: 'the walk does not run itself; it is covered by its own --self-test'}
+
+
+def tree_harnesses(qa=None):
+    """Every harness the tree holds, by name, read from the tree rather than from subjects().
+
+    INDEPENDENT BY CONSTRUCTION, ON PURPOSE. subjects() is what the walk visits; this is what the tree contains. If both
+    read the same list, a harness the walk misses is a harness this cannot see either, and the check would be green over
+    exactly the gap it exists to find - the shape that let a self-test which could not fail sit in the tree for weeks.
+    """
+    qa = qa or QA
+    out = {}
+    for p in sorted(glob.glob(os.path.join(qa, '*.py'))):
+        name = os.path.basename(p)
+        if name == HARNESS_SELF or is_operator_copy(name):
+            continue
+        try:
+            src = open(p, errors='replace').read()
+        except OSError:
+            continue
+        if re.search(r'^def self_test\s*\(', src, re.M):
+            out[name] = 'python'
+    for p in sorted(glob.glob(os.path.join(qa, '*_selftest.sh'))):
+        name = os.path.basename(p)
+        if is_operator_copy(name):
+            continue
+        out[name] = 'shell'
+    return out
+
+
+def enumeration_gaps(harnesses, walked):
+    """(kind, name, why) for every harness with no subject and every subject with no harness.
+
+    Pure over its two arguments so the self-test can drive it on fixtures instead of on the tree.
+    """
+    out = []
+    for name in sorted(harnesses):
+        if name not in walked:
+            out.append(('unwalked', name, 'is a harness on the tree and the walk never visits it, so nothing ever asks '
+                                          'it to fail'))
+    for name in sorted(walked):
+        if name not in harnesses:
+            out.append(('no-harness', name, 'is walked as a subject and the tree holds no harness by that name, so the '
+                                            'walk is measuring something that is not there'))
+    return out
+
+
 def head_source(rel):
     """The named file's bytes at HEAD, or (None, why it could not be read).
 
@@ -532,6 +582,27 @@ exit 0
     dead_sh = subject('dead_selftest.sh', 'echo "all cases pass"\nexit 0\n', shell=True)
     ok, why, _ = check_shell(dead_sh)
     cases.append((not ok and 'no sabotage switch' in why, 'a shell subject with no switch is a finding (%r)' % why))
+
+    # THE ENUMERATION MUST BE ABLE TO SEE BOTH DIRECTIONS, or it is the same silence one level up: a harness the walk
+    # never visits, and a subject with no harness behind it. Driven on fixtures, and on a fixture DIRECTORY for
+    # tree_harnesses so the tree reading is proved too rather than assumed.
+    os.makedirs(os.path.join(tmp, 'enumqa'))
+    open(os.path.join(tmp, 'enumqa', 'harness_a.py'), 'w').write('def self_test():\n    return 0\n')
+    open(os.path.join(tmp, 'enumqa', 'plain.py'), 'w').write('x = 1\n')
+    open(os.path.join(tmp, 'enumqa', 'a_selftest.sh'), 'w').write('echo hi\n')
+    open(os.path.join(tmp, 'enumqa', HARNESS_SELF), 'w').write('def self_test():\n    return 0\n')
+    read = tree_harnesses(os.path.join(tmp, 'enumqa'))
+    cases.append((sorted(read) == ['a_selftest.sh', 'harness_a.py'],
+                  'the tree reading finds a python harness and a shell harness and excludes the walk itself (%r)'
+                  % (sorted(read),)))
+    cases.append((enumeration_gaps({'a.py': 'python'}, {'a.py'}) == [],
+                  'a harness with a subject and a subject with a harness is not a gap'))
+    g1 = enumeration_gaps({'a.py': 'python'}, set())
+    cases.append((len(g1) == 1 and g1[0][0] == 'unwalked' and 'ever asks it to fail' in g1[0][2],
+                  'a harness the walk never visits is a gap naming it (%r)' % (g1,)))
+    g2 = enumeration_gaps(set(), {'a.py'})
+    cases.append((len(g2) == 1 and g2[0][0] == 'no-harness' and 'not there' in g2[0][2],
+                  'a subject with no harness behind it is a gap naming it (%r)' % (g2,)))
 
     # THE HELPER OPERATOR'S COPY IS THE SAME HAZARD AS THE CASE OPERATOR'S. Both prefixes are cleaned and both are
     # skipped as subjects; the shared list is what makes one edit cover both, so it is asserted on both sides.
@@ -757,6 +828,18 @@ def main(argv):
         for n, why in declarations_vs_head():
             bad += 1
             print('  HEAD     %-34s %s' % (n, why))
+    # THE ENUMERATION, BEFORE THE WALK AND WHATEVER THE FILTER SAYS. The sweep proves that every subject it reaches can
+    # fail; this proves it reaches every harness there is. Without it a new self-test can join the tree unvisited and
+    # nothing notices - which is how the file this harness exists for rotted in place. --only narrows what is walked,
+    # never what the enumeration may claim.
+    harnesses = tree_harnesses()
+    walked = {os.path.basename(p) for _k, p in subjects()}
+    gaps = enumeration_gaps(harnesses, walked)
+    for kind, name, why in gaps:
+        bad += 1
+        print('  %-9s %-33s %s' % ('UNWALKED' if kind == 'unwalked' else 'NO-HARNESS', name, why))
+    print('enumeration: %d harness(es) on the tree, %d subject(s) walked, %d gap(s)'
+          % (len(harnesses), len(walked), len(gaps)))
     unbroken = []
     flipped_names = []
     for kind, path in subs:
