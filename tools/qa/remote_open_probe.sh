@@ -121,16 +121,20 @@ terminal_text() { # dump name : the longest content-desc on the screen
   python3 - "$OUT/$1.xml" <<'PYT'
 import sys, re, html
 x = open(sys.argv[1], errors='ignore').read()
-NODE = "<node(?:[^>"']|"[^"]*"|'[^']*')*>"
+NODE = "<node(?:[^>\"\x27]|\"[^\"]*\"|\x27[^\x27]*\x27)*>"
 best = ''
 for m in re.finditer(NODE, x):
     d = re.search('content-desc="([^"]*)"', m.group(0))
     if not d:
         continue
     v = html.unescape(d.group(1))
+    # ONLY A TERMINAL'S TEXT IS A TERMINAL'S TEXT: the longest content-desc on a screen with no terminal is a tab's "Close tab ..."
+    # label, which would read as the shell's output in an evidence cell. The pane carries a shell line or a prompt.
+    if not (('shell' in v.lower()) or ('$' in v) or ('#' in v)):
+        continue
     if len(v) > len(best):
         best = v
-print(best[:400])
+print(best[:400] if best else '(no terminal text on this screen)')
 PYT
 }
 # A PROBE ROW: PASS when the witness holds, NO-SIGNAL with the reason when it does not. Never FAIL.
