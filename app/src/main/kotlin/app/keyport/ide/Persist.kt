@@ -222,7 +222,24 @@ object ExternalChange {
     fun decide(
         recordedHash: String?, recordedSize: Int, recordedMtime: Long,
         currentHash: String?, currentSize: Int, currentMtime: Long,
+        // THE FILE'S LENGTH, BESIDE THE WINDOW'S HASH, AND CHECKED FIRST BECAUSE IT IS THE FACT A PERSON CAN READ: "the
+        // file is now 14.2 MB, it was 900 KB when you opened it" says what happened, while a hash mismatch says only that
+        // something did. It is also cheaper than the hash and cannot be made stale by when a provider stamps the file.
+        //
+        // A TRUNCATED TAB NEVER REACHES THIS PATH, and that is deliberate rather than an oversight: LargeOpen.prepare()
+        // sets the policy to editable=false when the file was cut (LargeOpen.kt:39-40), LargeOpen.apply() copies it to
+        // doc.readOnly (LargeOpen.kt:49), and save() returns at MainActivity.kt:4958 with "Read-only: ..." before the
+        // guard is asked anything. So this length protects the case that CAN reach here - a tab opened while the file
+        // fit, whose file then grows past the cap, shrinks, or is edited by someone else while the tab is open - and a
+        // truncated tab is protected by being read-only, because saving a window would truncate the rest of the file.
+        //
+        // 0 on either side means unknown (a tab restored from a store written before this existed, or a provider that
+        // hides its size), and unknown falls through to the hash comparison unchanged.
+        recordedFileLength: Long = 0, currentFileLength: Long = 0,
     ): Verdict {
+        if (recordedFileLength > 0 && currentFileLength > 0 && recordedFileLength != currentFileLength) {
+            return Verdict.REFUSE
+        }
         if (recordedHash != null && currentHash != null) {
             return if (recordedHash == currentHash && recordedSize == currentSize) Verdict.SAVE else Verdict.REFUSE
         }

@@ -4926,7 +4926,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     docs.add(Doc(uri, name, text).also { LargeOpen.apply(it, pr); it.diskMtime = diskMtimeOf(uri)
                         // What the tab last saw on disk: the guard's baseline is these bytes, so a file the app opens
                         // and never writes is not an unknown case - it is the bytes it read.
-                        it.contentHash = ContentHash.of(bytes); it.contentSize = bytes.size })
+                        it.contentHash = ContentHash.of(bytes); it.contentSize = bytes.size; it.fileLength = size })
                     recordRecent("recent_files", uri)
                     prefs.edit().putString("recent_names", RecentNames.put(prefs.getString("recent_names", null), uri.toString(), name)).apply()
                     active = docs.size - 1
@@ -5012,6 +5012,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         val recordedMtime = doc.diskMtime
         val recordedHash = doc.contentHash
         val recordedSize = doc.contentSize
+        val recordedFileLength = doc.fileLength
         // The write truncates the target first: make sure a recoverable copy of the text is on disk before it starts.
         // It runs before the guard decides, so a refused save still leaves the user's text recoverable.
         saveHot(true)
@@ -5037,7 +5038,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             val currentHash = currentBytes?.let { ContentHash.of(it) }
             val currentSize = currentBytes?.size ?: 0
             val diskNow = diskMtimeOf(uri)
-            val verdict = ExternalChange.decide(recordedHash, recordedSize, recordedMtime, currentHash, currentSize, diskNow)
+            // THE FILE'S OWN LENGTH, BESIDE THE WINDOW IT SHOWS. readCapped above returns the same first window the tab
+            // loaded, so for a file over the cap the hash and size above are both blind past it; the descriptor's length
+            // is not. Read here, BEFORE the write, so a length compared after it cannot refuse every save.
+            val diskLength = runCatching {
+                contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: 0L
+            }.getOrNull() ?: 0L
+            val verdict = ExternalChange.decide(recordedHash, recordedSize, recordedMtime, currentHash, currentSize, diskNow,
+                recordedFileLength, diskLength)
             if (verdict != ExternalChange.Verdict.SAVE && !doc.overwriteArmed) {
                 // The whole refusal on one line: the two mtimes, the two hashes and the two sizes, so the next refusal
                 // can be diagnosed from the log alone rather than from a re-run.
@@ -5045,8 +5053,13 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     " recordedMtime=" + recordedMtime + " diskMtime=" + diskNow +
                     " recordedHash=" + (recordedHash ?: "unknown") + " diskHash=" + (currentHash ?: "unknown") +
                     " recordedSize=" + recordedSize + " diskSize=" + (if (currentBytes != null) currentSize.toString() else "unknown") +
+                    " recordedFileLength=" + recordedFileLength + " diskFileLength=" + diskLength +
                     " verdict=" + verdict.name.lowercase() + " why=changed-on-disk")
-                runOnUiThread { if (!auto) { doc.overwriteArmed = true; toast("${doc.name} changed on disk. Save again to overwrite it") } }
+                // THE REFUSAL NAMES THE TWO READINGS IT COMPARED, in the log and on screen. "changed on disk" alone leaves
+                // the next person unable to tell a real edit from a stale baseline, and the lengths are what say which.
+                runOnUiThread { if (!auto) { doc.overwriteArmed = true
+                    toast("${doc.name} changed on disk (" + (if (recordedFileLength > 0) "$recordedFileLength" else "?") +
+                          " -> " + (if (diskLength > 0) "$diskLength" else "?") + " bytes). Save again to overwrite it") } }
                 return@Runnable
             }
             try {
@@ -5067,6 +5080,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     // line ending or a charset that is not UTF-8.
                     doc.contentHash = ContentHash.of(bytes)
                     doc.contentSize = bytes.size
+                    // The length baseline moves with the write, or the next save compares the file it just wrote against
+                    // the length it had before, and every save after an edit that changed the length would refuse.
+                    doc.fileLength = (back?.size?.toLong() ?: bytes.size.toLong())
                     // The same values as the refusal line, so a refusal's numbers have something to be compared
                     // against: recordedMtime and diskMtime are the pair the guard saw, wroteMtime is what the file
                     // reports after this write, and wroteHash is the bytes this save actually wrote.
@@ -5124,7 +5140,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     val size = (runCatching { contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull()?.takeIf { it > 0 }) ?: bytes.size.toLong()
                     val prepared = LargeOpen.prepare(bytes, size) ?: continue
                     loaded.add(Doc(uri, displayName(uri), prepared.text).also { LargeOpen.apply(it, prepared); it.diskMtime = diskMtimeOf(uri)
-                        it.contentHash = ContentHash.of(bytes); it.contentSize = bytes.size })
+                        it.contentHash = ContentHash.of(bytes); it.contentSize = bytes.size; it.fileLength = size })
                 } catch (_: Exception) {
                 }
             }
