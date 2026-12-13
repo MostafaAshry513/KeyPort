@@ -89,6 +89,10 @@ DECLARED_OPTIONAL = {
     ("palette_chord_check.py", "SABOTAGE"): (
         "a switch that replaces the check with one that finds nothing, so its redcheck can prove the check can go red; "
         "a workflow that set it would turn a real run into a deliberate pass"),
+    ("emit_cost_check.py", "SABOTAGE"): (
+        "a switch that makes the compare function pass everything, so its redcheck can prove the comparison can go red; "
+        "a workflow that set it would turn a real cost check into a deliberate pass. Unmapped on purpose, which is why "
+        "the two steps that run it (qa-host.yml's host suite and the full gate's host-checks) are not defects"),
     ("ledger_collect.py", "SABOTAGE"): (
         "a switch for the collector's own redcheck, compared against '1'; a workflow that set it would turn a real "
         "collection run into a deliberate failure"),
