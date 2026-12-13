@@ -28,7 +28,10 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 . "$HERE/lib/storage.inc.sh"
 . "$HERE/lib/provenance.inc.sh"
 
-for _fn in dump text_attrs_node row_flatten res resn stamp_provenance; do
+# resn IS NOT IN THIS LIST: it is defined below in this script, and checking for it before its own definition is what exited both
+# scripts at 12:41 (job 151032968947, "FATAL: resn is not defined, so a lib was not sourced"). Only the lib-provided helpers are
+# checked here; the script's own writers are proven by being defined before the first row.
+for _fn in dump text_attrs_node row_flatten res stamp_provenance; do
   declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so a lib was not sourced" >&2; exit 3; }
 done
 stamp_provenance
@@ -123,6 +126,16 @@ skipaf() { probe af 2>/dev/null || return 0; xml_has af 'Allow all files access'
 # attribute or content description carries the run's tag; the tag is what makes the reading this run's own, and a wrong class name
 # would have made every row below NO-SIGNAL for a reason that has nothing to do with the product. buffer_quote returns the longest
 # such text so a red cell can show what the screen actually held.
+# THE CAPTURE IS CUMULATIVE AND adb logcat -c DOES NOT TRUNCATE IT. The file is opened once and every row appends to it, so a bare
+# `grep -m1 id=X` reads the FIRST match in the whole run - which on 2026-12-13 made BIG-NO-EDIT's key proof match BIG-SCROLL's Ctrl+G,
+# ENC-REMOTE's save witness match ENC-ROUNDTRIP's save of the same filename, and BIG-SCROLL's window match BIG-CAP's open. Every read
+# below is scoped to a mark taken immediately before the action it judges.
+mark_log() { wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' '; }
+ev_since() { # mark, id : the first line after the mark carrying id=<id>
+  tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -m1 "id=$2" | tr -d '\r'; }
+grep_since() { # mark, regex : the first line after the mark matching the regex
+  tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -m1 -E "$2" | tr -d '\r'; }
+
 buffer_has() { # dump name, string : 0 when some node's text or content-desc holds the string
   python3 - "$OUT/$1.xml" "$2" <<'PYC'
 import sys, re
@@ -228,9 +241,14 @@ run_flow() {
   STAGE=0
   adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 5
   skipaf || { blocked restore "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
+  # SCOPED TO THIS RESTART: the capture is cumulative and adb logcat -c clears the device buffer, not the file, so a bare grep would
+  # read a restore from an earlier row in the same run.
   local LSP_N; LSP_N=$(grep -c 'KeyPortLsp' "$OUT/logcat-full.txt" 2>/dev/null)
-  local RESTORE_EV; RESTORE_EV=$(grep -c 'id=session.restored' "$OUT/logcat-full.txt" 2>/dev/null)
-  grep -m1 'id=session.restored' "$OUT/logcat-full.txt" 2>/dev/null > "$OUT/restore-event.txt"
+  local MK_R; MK_R=$(mark_log)
+  local RESTORE_EV RESTORE_LINE
+  RESTORE_EV=$(tail -n +$(( MK_R + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'id=session.restored')
+  RESTORE_LINE=$(ev_since "$MK_R" 'session.restored')
+  printf '%s\n' "$RESTORE_LINE" > "$OUT/restore-event.txt"
   { printf 'keyportlsp_lines=%s\nsession_restored_events=%s\n' "${LSP_N:-0}" "${RESTORE_EV:-0}"; } > "$OUT/events.txt"
   [ "${LSP_N:-0}" -ge 1 ] || { blocked restore "the logcat capture holds no KeyPortLsp line at all, so the app's status channel was not captured and this row cannot read a restore either way (events.txt)"; return 1; }
   probe restored || { blocked restore "no readable hierarchy after the restart: $PROBE_WHY"; return 1; }
@@ -239,7 +257,7 @@ run_flow() {
   { printf 'sha_after=%s\nrestored_text_has_tag=%s\n' "${SHA_AFTER:-unreadable}" "$RT"; } >> "$OUT/paths.txt"
   if [ "${RESTORE_EV:-0}" -eq 0 ]; then
     # THE EVENT IS THE PRODUCT PRECONDITION, and its absence is not this feature's failure.
-    blocked restore "the app logged no id=session.restored, so nothing on this build says which URI the restore put back; the row cannot separate a restored tab from a tab that came back empty, and the event is the product change this row needs (events.txt)" 
+    blocked restore "NO-SIGNAL: waiting on id=session.restored - the app logged none for this restart, so nothing on this build says which URI the restore put back; the row cannot separate a restored tab from a tab that came back empty (events.txt)" 
     return 1
   fi
   if [ "$RT" != yes ]; then
@@ -257,18 +275,29 @@ run_flow() {
   probe typed || { blocked unsaved "no readable hierarchy after typing: $PROBE_WHY"; return 1; }
   buffer_has typed "$UNS" || { blocked unsaved "no node in the dump holds the tagged string this run typed ('$(buffer_quote typed "UNSAVED" | head -c 60)'), so the typing did not land and nothing here is measured (typed.xml)" ; return 1; }
   # THE DISK MUST NOT HOLD IT, OR "SURVIVED UNSAVED" IS INDISTINGUISHABLE FROM "GOT SAVED".
-  local ON_DISK; ON_DISK=$(adb shell "grep -l '$UNS' /sdcard/Documents/KpFlow/* 2>/dev/null" | tr -d '\r')
+  # THE SEARCH IS THE WHOLE PROJECT TREE, and the sentence below is written to that scope: a single-directory grep would let a save
+  # into a subfolder pass as "never written".
+  local ON_DISK; ON_DISK=$(adb shell "grep -rl '$UNS' /sdcard/Documents/KpFlow 2>/dev/null" | tr -d '\r')
   { printf 'unsaved_string=%s\non_disk_matches=%s\n' "$UNS" "${ON_DISK:-none}"; } >> "$OUT/paths.txt"
   [ -z "$ON_DISK" ] || { blocked unsaved "the tagged string is already on disk in $ON_DISK, so the app saved it and a survival after the kill would prove nothing (paths.txt)" fail; return 1; }
-  adb logcat -c; adb shell am force-stop "$PKG"; sleep 2
+  local MK_U; MK_U=$(mark_log)
+  adb shell am force-stop "$PKG"; sleep 2
   adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 5
   skipaf || { blocked unsaved "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
   probe afterkill || { blocked unsaved "no readable hierarchy after the restart: $PROBE_WHY"; return 1; }
-  local REST2; REST2=$(grep -c 'id=session.restored' "$OUT/logcat-full.txt" 2>/dev/null)
+  # THE RESTORE EVENT IS REQUIRED HERE TOO, AND SCOPED: the count used to include PERSIST-REOPEN's restore and was never read, which
+  # is a number in a file that nothing judged. Now it decides whether this row can speak at all.
+  local REST2 REST2_LINE; REST2=$(tail -n +$(( MK_U + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'id=session.restored')
+  REST2_LINE=$(ev_since "$MK_U" 'session.restored')
+  printf '%s\n' "$REST2_LINE" > "$OUT/restore-event-unsaved.txt"
   local AT=no; buffer_has afterkill "$UNS" && AT=yes
   { printf 'restored_buffer_has_string=%s\nsession_restored_after_unsaved=%s\n' "$AT" "${REST2:-0}"; } >> "$OUT/paths.txt"
+  if [ "${REST2:-0}" -eq 0 ]; then
+    blocked unsaved "NO-SIGNAL: waiting on id=session.restored - the buffer came back as '$(buffer_quote afterkill "UNSAVED" | head -c 40)' but the app logged no restore for this restart, so nothing on this build says it restored the buffer rather than never having lost it (events.txt paths.txt)"
+    return 1
+  fi
   if [ "$AT" = yes ]; then
-    res PERSIST-UNSAVED "${FEAT['PERSIST-UNSAVED']}" 1 "paths.txt afterkill.xml (the untitled buffer came back holding '$UNS', which no file on the device contains - the disk check above found it in none)"
+    res PERSIST-UNSAVED "${FEAT['PERSIST-UNSAVED']}" 1 "paths.txt afterkill.xml restore-event-unsaved.txt (the untitled buffer came back holding '$UNS', which no file under /sdcard/Documents/KpFlow contains - the disk check above found it in none - and the app logged id=session.restored for this restart)"
   elif [ -z "$(buffer_quote afterkill "UNSAVED")" ]; then
     blocked unsaved "no node in the dump carries any text after the restart, so this run cannot tell an empty buffer from an unreadable one (afterkill.xml)" ; return 1
   else

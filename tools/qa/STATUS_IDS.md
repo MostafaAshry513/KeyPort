@@ -46,3 +46,8 @@ next person has to read the code to find, and one that will be duplicated by acc
 
 A row that needs to know the line is being written at all checks `channel=ready`, which the app logs once at
 startup on the same tag. Without it, "no id appeared" cannot be told apart from "this APK has no instrumentation".
+| session.restored | MainActivity (restore path) | **REQUIRED, NOT YET EMITTED.** One line per restored tab, `uri=<the URI it put back>`. A restore that puts back one of three tabs must be visible as one line, not a summary count. Read by PERSIST-REOPEN and PERSIST-UNSAVED. |
+| file.saved | MainActivity save path | **REQUIRED, NOT YET EMITTED.** `path=<the path written> bytes=<n>`. Without `bytes=` a save that wrote nothing is indistinguishable from one that wrote the file, and the hash is unchanged in both cases. Read by ENC-ROUNDTRIP and ENC-REMOTE. |
+| file.capped | MainActivity open path | **REQUIRED, NOT YET EMITTED.** `loaded=<n> cap=<n> size=<n>`, all three required: `size=` is what makes "loaded == cap" a claim that can fail. Read by BIG-CAP. |
+| file.window | MainActivity window/viewer path | **REQUIRED, NOT YET EMITTED.** `from=<first line> to=<last line> total=<file's line count>`. Without `total=` a go-to-line target cannot be checked against a file that has that many lines. Read by BIG-SCROLL. |
+| file.readonly | MainActivity edit path | **REQUIRED, NOT YET EMITTED.** `path=<the file refused>`. Read by BIG-NO-EDIT, after the keystroke is proven to have landed by the `dpad-key` line. |

@@ -33,7 +33,8 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 . "$HERE/lib/storage.inc.sh"
 . "$HERE/lib/provenance.inc.sh"
 
-for _fn in dump row_flatten res resn stamp_provenance; do
+# resn IS NOT IN THIS LIST: it is defined below in this script (see the note in persist_rows.sh, same failure at 12:41).
+for _fn in dump row_flatten res stamp_provenance; do
   declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so a lib was not sourced" >&2; exit 3; }
 done
 stamp_provenance
@@ -48,8 +49,16 @@ frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
 dev_now() { adb shell date +%s 2>/dev/null | tr -d '\r'; }
 dev_sha() { adb shell "sha256sum '$1' 2>/dev/null" | tr -d '\r' | awk '{print $1}'; }
 dev_size() { adb shell "stat -c %s '$1' 2>/dev/null" | tr -d '\r'; }
-ev_id() { # id : the first status line carrying that id, from the whole capture
-  grep -m1 "id=$1" "$OUT/logcat-full.txt" 2>/dev/null | tr -d '\r'; }
+# THE CAPTURE IS CUMULATIVE AND adb logcat -c DOES NOT TRUNCATE IT. The file is opened once and every row appends to it, so a bare
+# `grep -m1 id=X` reads the FIRST match in the whole run - which on 2026-12-13 made BIG-NO-EDIT's key proof match BIG-SCROLL's Ctrl+G,
+# ENC-REMOTE's save witness match ENC-ROUNDTRIP's save of the same filename, and BIG-SCROLL's window match BIG-CAP's open. Every read
+# below is scoped to a mark taken immediately before the action it judges.
+mark_log() { wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' '; }
+ev_since() { # mark, id : the first line after the mark carrying id=<id>
+  tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -m1 "id=$2" | tr -d '\r'; }
+grep_since() { # mark, regex : the first line after the mark matching the regex
+  tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -m1 -E "$2" | tr -d '\r'; }
+
 ev_field() { # line, field : the value of key=value in that line
   printf '%s' "$1" | tr ' ' '\n' | sed -n "s/^$2=//p" | head -1; }
 
@@ -184,16 +193,17 @@ run_flow() {
   # ---- BIG-CAP -------------------------------------------------------------------------------------------
   STAGE=0
   local SHA_BEFORE; SHA_BEFORE=$(dev_sha "$BIG")
+  local MK; MK=$(mark_log)                 # the capture is cumulative; the window is taken before the open it judges
   open_by_name "big-$TAG.txt" opened-big || { blocked cap "no readable hierarchy after opening big-$TAG.txt: $PROBE_WHY"; return 1; }
-  local CAPPED; CAPPED=$(ev_id 'file.capped')
+  local CAPPED; CAPPED=$(ev_since "$MK" 'file.capped')
   { printf 'big_sha_before=%s\nfile_capped_line=%s\n' "${SHA_BEFORE:-unreadable}" "$(printf '%s' "$CAPPED" | cut -c1-160)"; } >> "$OUT/paths.txt"
   if [ -z "$CAPPED" ]; then
-    blocked cap "the app logged no id=file.capped, so nothing on this build reports how many bytes of a large file it loaded or what cap it applied; the row cannot tell a capped preview from a view that never loaded, and that event is the product change this row needs (paths.txt logcat-full.txt)"
+    blocked cap "NO-SIGNAL: waiting on id=file.capped - the app logged none for this open, so nothing on this build reports how many bytes of a large file it loaded or what cap it applied; the row cannot tell a capped preview from a view that never loaded (paths.txt logcat-full.txt)"
     return 1
   fi
   local C_LOADED C_CAP C_SIZE
   C_LOADED=$(ev_field "$CAPPED" loaded); C_CAP=$(ev_field "$CAPPED" cap); C_SIZE=$(ev_field "$CAPPED" size)
-  [ -n "$C_LOADED" ] && [ -n "$C_CAP" ] || { blocked cap "the file.capped event does not carry both loaded= and cap=: $(printf '%s' "$CAPPED" | cut -c1-160)" fail; return 1; }
+  [ -n "$C_LOADED" ] && [ -n "$C_CAP" ] && [ -n "$C_SIZE" ] || { blocked cap "the file.capped event does not carry loaded=, cap= and size= - all three are required, because without size= the cap cannot be checked against the file: $(printf '%s' "$CAPPED" | cut -c1-160)" fail; return 1; }
   # THE FIXTURE MUST BE ABLE TO FAIL THIS ROW: a file at or under the cap makes "loaded == cap" true whether the cap works or not.
   if [ -z "${BIG_SIZE:-}" ] || [ "${BIG_SIZE:-0}" -le "$C_CAP" ] 2>/dev/null; then
     blocked cap "the fixture is ${BIG_SIZE:-unreadable} bytes and the app's cap is $C_CAP, so the file does not exceed the cap and this row could pass without the cap doing anything (paths.txt) - a fixture fault, not a product finding"
@@ -207,35 +217,42 @@ run_flow() {
   STAGE=1
   # GO TO A LINE FAR PAST THE WINDOW, and require the app's own window report to say the line is inside it: the pair is what separates
   # "did not scroll" from "scrolled and drew nothing".
+  local MKS; MKS=$(mark_log)            # scoped before the chord: the first file.window in the capture is BIG-CAP's open
   ctrl 34; sleep 1                      # Ctrl+G: go to line
   probe gotoline || { blocked scroll "no readable hierarchy after Ctrl+G: $PROBE_WHY"; return 1; }
   type_text "400000"; sleep 1; key enter; sleep 3
   probe scrolled || { blocked scroll "no readable hierarchy after the line number: $PROBE_WHY"; return 1; }
-  local WINDOW; WINDOW=$(ev_id 'file.window')
+  local WINDOW; WINDOW=$(ev_since "$MKS" 'file.window')
   { printf 'file_window_line=%s\n' "$(printf '%s' "$WINDOW" | cut -c1-160)"; } >> "$OUT/paths.txt"
   if [ -z "$WINDOW" ]; then
-    blocked scroll "the app logged no id=file.window, so nothing on this build says which lines the view holds; a line of text on screen could be the first window or the four-hundred-thousandth and the row cannot tell (paths.txt)"
+    blocked scroll "NO-SIGNAL: waiting on id=file.window - the app logged none for this scroll, so nothing on this build says which lines the view holds; a line of text on screen could be the first window or the four-hundred-thousandth (paths.txt)"
     return 1
   fi
-  local W_FROM W_TO; W_FROM=$(ev_field "$WINDOW" from); W_TO=$(ev_field "$WINDOW" to)
+  local W_FROM W_TO W_TOTAL; W_FROM=$(ev_field "$WINDOW" from); W_TO=$(ev_field "$WINDOW" to); W_TOTAL=$(ev_field "$WINDOW" total)
+  # THE TOTAL IS WHAT MAKES "THE WINDOW COVERS LINE 400000" CHECKABLE: without it the row would assert a line number against a file it
+  # never measured, and a fixture with fewer lines than the go-to-line target would pass on a window clamped to the end.
+  [ -n "$W_TOTAL" ] || { blocked scroll "the file.window event does not carry total=, the file's line count, so the row cannot check that line 400000 exists in this fixture: $(printf '%s' "$WINDOW" | cut -c1-160)" fail; return 1; }
   buffer_has scrolled "SCROLL-$TAG" || { blocked scroll "the dump after go-to-line holds no text carrying SCROLL-$TAG, so the far line was not drawn (scrolled.xml)" fail; return 1; }
   case "${W_FROM:-}" in ''|*[!0-9]*) blocked scroll "the file.window event does not carry a numeric from=: $(printf '%s' "$WINDOW" | cut -c1-160)" fail; return 1 ;; esac
-  [ "$W_FROM" -le 400000 ] && [ "${W_TO:-0}" -ge 400000 ] || { blocked scroll "the far line is on screen but the app's window says lines $W_FROM to $W_TO, which do not contain 400000 (paths.txt)" fail; return 1; }
-  res BIG-SCROLL "${FEAT['BIG-SCROLL']}" 1 "paths.txt scrolled.xml (the tag line SCROLL-$TAG is on screen and the app's window covers lines $W_FROM to $W_TO)"
+  [ "${W_TOTAL:-0}" -ge 400000 ] || { blocked scroll "the app reports a file of $W_TOTAL lines, so line 400000 does not exist in it and this fixture cannot test a far line (paths.txt) - a fixture fault, not a product finding"; return 1; }
+  [ "$W_FROM" -le 400000 ] && [ "${W_TO:-0}" -ge 400000 ] || { blocked scroll "the far line is on screen but the app's window says lines $W_FROM to $W_TO of $W_TOTAL, which do not contain 400000 (paths.txt)" fail; return 1; }
+  res BIG-SCROLL "${FEAT['BIG-SCROLL']}" 1 "paths.txt scrolled.xml (the tag line SCROLL-$TAG is on screen and the app's window covers lines $W_FROM to $W_TO of $W_TOTAL)"
 
   # ---- BIG-NO-EDIT ---------------------------------------------------------------------------------------
   STAGE=2
   local SHA_NOW; SHA_NOW=$(dev_sha "$BIG")
-  adb logcat -c
+  local MKK; MKK=$(mark_log)             # the key proof is read only after the keystroke it judges, and matched by its own code
   type_text "z"; sleep 1
   probe afterkey || { blocked noedit "no readable hierarchy after the keystroke: $PROBE_WHY"; return 1; }
-  # THE KEYSTROKE MUST BE PROVEN TO HAVE LANDED before a refusal or an unchanged hash means anything: the app's own dpad-key line, or
-  # its caret report. Without one, "the file did not change" also holds for a key that never arrived.
-  local KEY_LINE; KEY_LINE=$(grep -m1 'dpad-key code=' "$OUT/logcat-full.txt" 2>/dev/null | tr -d '\r')
+  # THE KEYSTROKE MUST BE PROVEN TO HAVE LANDED before a refusal or an unchanged hash means anything. The app logs every key inside
+  # dispatchKeyEvent (MainActivity.kt:1950), so `input text z` does log a line - but a bare grep for any dpad-key line matched the
+  # Ctrl+G and the 400000 of the row above in run 49099114414's review, so the match is the z's own code (54, ACTION_DOWN) inside
+  # the window that starts at the mark.
+  local KEY_LINE; KEY_LINE=$(grep_since "$MKK" 'dpad-key code=54 action=0')
   { printf 'key_line=%s\nbig_sha_before_edit=%s\n' "$(printf '%s' "$KEY_LINE" | cut -c1-160)" "${SHA_NOW:-unreadable}"; } >> "$OUT/paths.txt"
-  [ -n "$KEY_LINE" ] || { blocked noedit "the logcat window holds no dpad-key line, so this run cannot prove the keystroke reached the app; an unchanged file would then prove nothing (paths.txt)"; return 1; }
-  local RO; RO=$(ev_id 'file.readonly')
-  [ -n "$RO" ] || { blocked noedit "the keystroke landed and the app logged no id=file.readonly, so nothing on this build says the edit was refused rather than silently dropped (paths.txt)" fail; return 1; }
+  [ -n "$KEY_LINE" ] || { blocked noedit "the window after the keystroke holds no dpad-key code=54 action=0 line, so this run cannot prove the z reached the app; an unchanged file would then prove nothing (paths.txt)"; return 1; }
+  local RO; RO=$(ev_since "$MKK" 'file.readonly')
+  [ -n "$RO" ] || { blocked noedit "NO-SIGNAL: waiting on id=file.readonly - the z landed and the app logged no refusal, so nothing on this build says the edit was refused rather than silently dropped (paths.txt)" ; return 1; }
   [ "$(dev_sha "$BIG")" = "${SHA_NOW:-x}" ] || { blocked noedit "the capped file's bytes changed after a keystroke ($SHA_NOW -> $(dev_sha "$BIG")) (paths.txt)" fail; return 1; }
   res BIG-NO-EDIT "${FEAT['BIG-NO-EDIT']}" 1 "paths.txt (the app logged id=file.readonly after a keystroke it also logged as dpad-key, and the file's hash is unchanged at $SHA_NOW)"
 
@@ -244,41 +261,55 @@ run_flow() {
   local CRLF_BEFORE; CRLF_BEFORE=$(dev_sha "$CRLF")
   open_by_name "crlf-$TAG.txt" opened-crlf || { blocked roundtrip "no readable hierarchy after opening crlf-$TAG.txt: $PROBE_WHY"; return 1; }
   buffer_has opened-crlf "alpha-$TAG" || { blocked roundtrip "the dump holds no text carrying alpha-$TAG, so the file did not open and the round trip is not measured (opened-crlf.xml)"; return 1; }
-  adb logcat -c
+  local MKV; MKV=$(mark_log)
   ctrl 47; sleep 3                       # Ctrl+S: save
-  local SAVED; SAVED=$(ev_id 'file.saved')
+  local SAVED; SAVED=$(ev_since "$MKV" 'file.saved')
   { printf 'crlf_sha_before=%s\nfile_saved_line=%s\n' "${CRLF_BEFORE:-unreadable}" "$(printf '%s' "$SAVED" | cut -c1-160)"; } >> "$OUT/paths.txt"
   # NO SAVE AND A BYTE-EXACT SAVE BOTH LEAVE THE HASH UNCHANGED, so the save event is a required witness rather than a nicety.
-  [ -n "$SAVED" ] || { blocked roundtrip "the app logged no id=file.saved after Ctrl+S, so this run cannot tell a byte-exact save from no save at all - the hash is unchanged either way (paths.txt)" fail; return 1; }
+  [ -n "$SAVED" ] || { blocked roundtrip "NO-SIGNAL: waiting on id=file.saved - the app logged none after Ctrl+S, so this run cannot tell a byte-exact save from no save at all; the hash is unchanged either way (paths.txt)" ; return 1; }
+  local S_BYTES; S_BYTES=$(ev_field "$SAVED" bytes)
+  [ -n "$S_BYTES" ] || { blocked roundtrip "the save event does not carry bytes=, so a save that wrote nothing would look identical to one that wrote the file: $(printf '%s' "$SAVED" | cut -c1-160)" fail; return 1; }
   grep -q "crlf-$TAG.txt" <<<"$SAVED" || { blocked roundtrip "the save event does not name crlf-$TAG.txt: $(printf '%s' "$SAVED" | cut -c1-160)" fail; return 1; }
   [ "$(dev_sha "$CRLF")" = "${CRLF_BEFORE:-x}" ] || { blocked roundtrip "the CRLF+BOM file's bytes changed across an unchanged save ($CRLF_BEFORE -> $(dev_sha "$CRLF")), so the round trip is not byte-exact (paths.txt)" fail; return 1; }
-  res ENC-ROUNDTRIP "${FEAT['ENC-ROUNDTRIP']}" 1 "paths.txt (the app logged id=file.saved naming crlf-$TAG.txt, and the device sha256 is unchanged at $CRLF_BEFORE - BOM and CRLFs intact)"
+  res ENC-ROUNDTRIP "${FEAT['ENC-ROUNDTRIP']}" 1 "paths.txt (the app logged id=file.saved naming crlf-$TAG.txt and writing $S_BYTES bytes, and the device sha256 is unchanged at $CRLF_BEFORE - BOM and CRLFs intact)"
 
   # ---- ENC-REMOTE ----------------------------------------------------------------------------------------
   STAGE=4
-  # THE SFTP FIXTURE IS A PRECONDITION, NOT A PASS: qa-multi starts sshd only for the scripts that need it. Without it the row says so.
-  if ! command -v ssh >/dev/null 2>&1 || ! ssh -o BatchMode=yes -o ConnectTimeout=5 qa@10.0.2.2 true >/dev/null 2>&1; then
-    blocked remote "the SFTP fixture was not reachable from this run (qa@10.0.2.2 over ssh), so the remote round trip was not measured - this is a precondition of the row, not a finding about the app"
+  # THE SERVER IS THE RUNNER, AND THE ROW HASHES IT AS A LOCAL FILE. qa-multi.yml starts sshd on the runner and 10.0.2.2 is the
+  # emulator's alias for its host, so an ssh from the runner to 10.0.2.2 reaches nothing (or, worse, another machine on the runner's
+  # network) - the row would then hash a file the app never wrote. The tagged file is seeded on the runner here and hashed with sudo,
+  # and the app reaches it from inside the emulator at 10.0.2.2, which is the direction that actually exists.
+  local RF=/home/qa/crlf-$TAG.txt
+  if [ ! -d /home/qa ]; then
+    blocked remote "the runner has no /home/qa, so the SFTP fixture this row needs is not set up in this workflow - a precondition of the row, not a finding about the app"
     return 1
   fi
-  local RSHA_BEFORE; RSHA_BEFORE=$(ssh -o BatchMode=yes qa@10.0.2.2 "sha256sum ~/crlf-$TAG.txt 2>/dev/null" | awk '{print $1}')
-  [ -n "${RSHA_BEFORE:-}" ] || { blocked remote "the remote fixture file ~/crlf-$TAG.txt could not be hashed on the server before the round trip, so the comparison has no baseline (paths.txt)" ; return 1; }
+  printf '\xef\xbb\xbfalpha-%s\r\nbeta\r\ngamma\r\n' "$TAG" > "$OUT/remote-crlf.txt"
+  sudo cp "$OUT/remote-crlf.txt" "$RF" 2>/dev/null && sudo chown qa:qa "$RF" 2>/dev/null || {
+    blocked remote "the tagged fixture file $RF could not be seeded on the runner (sudo cp failed), so the remote round trip has no baseline - a precondition of the row"
+    return 1
+  }
+  local RSHA_BEFORE; RSHA_BEFORE=$(sudo sha256sum "$RF" 2>/dev/null | awk '{print $1}')
+  [ -n "${RSHA_BEFORE:-}" ] || { blocked remote "the seeded fixture $RF could not be hashed on the runner, so the comparison has no baseline (paths.txt)" ; return 1; }
   cshift 44; sleep 2; type_text "Terminal: SSH connect"; sleep 1; key enter; sleep 2
   type_text "qa@10.0.2.2"; sleep 1; key enter; sleep 8
   probe ssh-open || { blocked remote "no readable hierarchy after the SSH connect: $PROBE_WHY"; return 1; }
-  adb logcat -c
+  local MKR; MKR=$(mark_log)
   open_by_name "crlf-$TAG.txt" opened-remote || { blocked remote "no readable hierarchy after opening the remote file: $PROBE_WHY"; return 1; }
   buffer_has opened-remote "alpha-$TAG" || { blocked remote "the dump holds no text carrying alpha-$TAG for the remote file, so it did not open (opened-remote.xml)" fail; return 1; }
+  MKR=$(mark_log)                        # re-marked after the open: only a save that happens from here counts for this row
   ctrl 47; sleep 4
-  local RSAVED; RSAVED=$(ev_id 'file.saved')
+  local RSAVED; RSAVED=$(ev_since "$MKR" 'file.saved')
   { printf 'remote_sha_before=%s\nremote_save_line=%s\n' "$RSHA_BEFORE" "$(printf '%s' "$RSAVED" | cut -c1-160)"; } >> "$OUT/paths.txt"
-  [ -n "$RSAVED" ] || { blocked remote "the app logged no id=file.saved for the remote save, so the comparison below would be between two states nobody changed (paths.txt)" fail; return 1; }
+  [ -n "$RSAVED" ] || { blocked remote "NO-SIGNAL: waiting on id=file.saved - the app logged none for the remote save, so the comparison below would be between two states nobody changed (paths.txt)" ; return 1; }
+  local R_BYTES; R_BYTES=$(ev_field "$RSAVED" bytes)
+  [ -n "$R_BYTES" ] || { blocked remote "the remote save event does not carry bytes=, so a save that wrote nothing would look identical to one that wrote the file: $(printf '%s' "$RSAVED" | cut -c1-160)" fail; return 1; }
   # THE PATH HASHED ON THE SERVER MUST BE THE PATH THE APP SAYS IT WROTE, or a hash of the wrong file passes this row.
   grep -q "crlf-$TAG.txt" <<<"$RSAVED" || { blocked remote "the remote save event does not name crlf-$TAG.txt: $(printf '%s' "$RSAVED" | cut -c1-160)" fail; return 1; }
-  local RSHA_AFTER; RSHA_AFTER=$(ssh -o BatchMode=yes qa@10.0.2.2 "sha256sum ~/crlf-$TAG.txt 2>/dev/null" | awk '{print $1}')
+  local RSHA_AFTER; RSHA_AFTER=$(sudo sha256sum "$RF" 2>/dev/null | awk '{print $1}')
   [ -n "${RSHA_AFTER:-}" ] || { blocked remote "the remote file could not be hashed after the save, so nothing here can be compared (paths.txt)" ; return 1; }
   [ "$RSHA_AFTER" = "$RSHA_BEFORE" ] || { blocked remote "the server-side bytes changed across an unchanged save ($RSHA_BEFORE -> $RSHA_AFTER) (paths.txt)" fail; return 1; }
-  res ENC-REMOTE "${FEAT['ENC-REMOTE']}" 1 "paths.txt (the app logged id=file.saved naming crlf-$TAG.txt, and the server-side sha256 of the same path is unchanged at $RSHA_BEFORE)"
+  res ENC-REMOTE "${FEAT['ENC-REMOTE']}" 1 "paths.txt (the app logged id=file.saved naming crlf-$TAG.txt and writing $R_BYTES bytes, and the sha256 of $RF on the runner is unchanged at $RSHA_BEFORE)"
   return 0
 }
 run_flow

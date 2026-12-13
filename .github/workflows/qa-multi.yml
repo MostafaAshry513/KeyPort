@@ -338,6 +338,17 @@ jobs:
         if: always()
         run: |
           { echo '## KeyPort multi-script QA'; echo; cat multi-results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
+          # WHAT THE ROWS ARE WAITING ON, IN ONE LINE. A row that needs a status id the product does not emit yet is NO-SIGNAL with
+          # the reason "waiting on id=<id>"; that is the right status (four statuses, no fifth), but a ledger of five NO-SIGNAL rows
+          # reads as five unexplained holes unless the merge says what they are waiting for. This line never reads PASS or FAIL.
+          if [ -f multi-results.md ]; then
+            waiting=$(grep -o 'waiting on id=[A-Za-z0-9_.]*' multi-results.md | sed 's/waiting on id=//' | sort | uniq -c | sort -rn | awk '{printf "%s (%s)%s", $2, $1, (NR>1 ? ", " : "")}')
+            n=$(grep -c 'waiting on id=' multi-results.md)
+            if [ "${n:-0}" -gt 0 ]; then
+              echo "" >> "$GITHUB_STEP_SUMMARY"
+              echo "$n row(s) waiting on product events: $waiting" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
 
       - name: Build verdict (the build may have still been running when the rows started)
         if: always()
