@@ -45,7 +45,31 @@ blocked() { frame "stopped-${1}"
   printf 'Stopped at %s: %s\n' "$1" "$why" | tee "$OUT/stop.txt"
   for i in $(seq "$STAGE" $((${#ROWS[@]} - 1))); do resn "${ROWS[$i]}" "${FEAT[$i]}" "the session stopped before this stage - stopped at $1: $why"; done
   return 1; }
-probe() { _fresh_dump "$1" || { PROBE_WHY="${_FRESH_DUMP_WHY:-no reason}"; return 1; }; }
+# THE PLATFORM DUMPER CAN DIE ON THE PICKER (a NullPointerException inside its own AccessibilityNodeInfoDumper, seen in
+# run 49073502621), and a reader that breaks is not a finding about the app: retry, then fall back to the compressed dump
+# under the same certification, and keep the dumper's own words for the cell.
+PROBE_WHY=""
+probe() { # $1 = dump name
+  local name=$1 dev=${FRESH_DEVICE_PATH:-/sdcard/u.xml} t0 t1 msg rc i=0
+  PROBE_WHY=""
+  while [ "$i" -lt 3 ]; do
+    i=$((i+1))
+    if _fresh_dump "$name"; then return 0; fi
+    PROBE_WHY="${_FRESH_DUMP_WHY:-no reason recorded}"; sleep 1
+  done
+  rm -f "$OUT/$name.xml"; adb shell rm -f "$dev" >/dev/null 2>&1
+  t0=$(adb shell date +%s 2>/dev/null | tr -d '\r')
+  msg=$(adb shell uiautomator dump --compressed "$dev" 2>&1); rc=$?
+  if [ "$rc" -eq 0 ]; then
+    adb exec-out cat "$dev" > "$OUT/$name.xml" 2>/dev/null
+    if [ -s "$OUT/$name.xml" ] && grep -q '<hierarchy' "$OUT/$name.xml"; then
+      t1=$(adb shell stat -c %Y "$dev" 2>/dev/null | tr -d '\r')
+      if [ -n "$t0" ] && [ -n "$t1" ] && [ "$t1" -ge "$t0" ] 2>/dev/null; then return 0; fi
+      PROBE_WHY="$PROBE_WHY; the compressed dump is older than the request"
+    else PROBE_WHY="$PROBE_WHY; the compressed dump came back without a hierarchy"; fi
+  else PROBE_WHY="$PROBE_WHY; the compressed dump failed (exit $rc): $(printf '%s' "$msg" | tr -d '\r' | head -1)"; fi
+  return 1
+}
 xml_has() { grep -q -- "$2" "$OUT/$1.xml" 2>/dev/null; }
 control_tap() { # SETUP ONLY: locate the labelled node and tap its centre
   local name=$1 label=$2 xy
@@ -109,7 +133,7 @@ run_flow() {
   probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
   xml_has picker-open 'USE THIS FOLDER' || { blocked picker 'Ctrl+Shift+O did not reach the folder picker'; return 1; }
   if ! xml_has picker-open 'KpFlow'; then
-    control_tap picker-doc Documents || { blocked picker 'the tap on Documents did not land'; return 1; }; sleep 1
+    control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land (reader: $PROBE_WHY; see picker-doc.xml)"; return 1; }; sleep 1
   fi
   control_tap picker-folder KpFlow || { blocked picker 'the tap on KpFlow did not land'; return 1; }; sleep 1
   control_tap picker-use 'USE THIS FOLDER' || { blocked picker 'the tap on USE THIS FOLDER did not land'; return 1; }; sleep 2
