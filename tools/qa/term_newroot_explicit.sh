@@ -231,8 +231,7 @@ run_flow() {
   # and no new prompt is drawn, so the line after the last prompt marker is the running command. Two earlier attempts failed
   # on this: the process list cannot see a BusyBox builtin (49087537160) and typing a second command is refused because the
   # line already holds foreign text (49088923827, "the fixture holds text the caller did not type ('sleep 45')").
-  ensure_panel pane-open 4 || { blocked open "no TerminalPane node appeared after four Ctrl+J checks, so the panel never came up (panel.txt)"; return 1; }
-  wait_pane pane-open2 12 || { blocked continues "no TerminalPane node appeared within 12s of showing the panel again, so there was no terminal to read (pane-open2.xml)"; return 1; }
+  ensure_panel pane-open2 4 || { blocked continues "no TerminalPane node appeared after four Ctrl+J checks, so the panel never came back (panel.txt)"; return 1; }
   local RUNLINE; RUNLINE=$(strip_prompt "$PANE_TEXT")
   { printf 'input_line_after_switch=%s\n' "$RUNLINE"; } >> "$OUT/paths.txt"
   case "$RUNLINE" in
