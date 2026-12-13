@@ -1050,39 +1050,6 @@ else
   line "exit"; sleep 2
 fi
 
-# F20: rotate, background, resume
-restore_branch() { # $1 = first logcat line; the app's own restore decisions in this row's window, compacted
-  # THE CARET'S FATE HAS A WITNESS THE ROW WAS NOT ASKING. On run 48851744194 the text survived rotate + background + resume
-  # and the caret came back at column 1 (1 of 8 runs), and the artifact could not say which restore path did it while the app
-  # had already logged the path. The branches are printed beside the reading, so the next occurrence names its own.
-  local w
-  w=$(tail -n +"$(($1+1))" "$OUT/logcat-full.txt" 2>/dev/null | grep -o "restore branch=[a-z-]*" | sort | uniq -c | awk '{n=$1; $1=""; sub(/^ /,""); printf "%s x%s, ", $0, n}' | sed 's/, $//')
-  echo "${w:-none}"
-}
-# WHICH TAB THE WORD LANDS IN DEPENDS ON THE BUILD, AND THE ROW NOW SAYS WHICH IT SAW. On kp-f20-fix a start with "Don't
-# show this again" opens an empty untitled tab, so the tap and the four characters go into that tab. On the builds before it
-# the cleared start left a doc-less editor, the typing was adopted or lost (F20DIAG, run 48340840561: one of four characters
-# adopted, buffer empty) and this row could only report NO-SIGNAL. Either way the verdict below is about rotate + resume.
-fresh clear; FRESH_RC=$?; WD=0; dismiss_welcome s15w || WD=1; adb shell input tap 400 600; sleep 2; txt "keep"; sleep 1
-# THE PRECONDITION IS THE WORD IN THE BUFFER, read before anything rotates. "Col 5" is the caret after four characters,
-# so a buffer that never received them reports Col 1 and the row used to call that a lost cursor. Same shape as F04.
-texts s15pre >/dev/null; KPW=$(edit_reached s15pre keep 5); KP=1; [ "$WD" = 1 ] && KPW="the Welcome screen could not be dismissed"; [ -n "$KPW" ] && KP=0
-T15=$(texts s15pre | grep -ci untitled)
-F20MARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')   # this row's own window, for the restore branches below
-adb shell settings put system accelerometer_rotation 0
-adb shell settings put system user_rotation 1; sleep 3; shot 15-landscape; adb shell settings put system user_rotation 0; sleep 3
-adb shell input keyevent 3; sleep 15; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3; S=$(status s16); shot 16-resumed
-if [ "${FRESH_RC:-0}" != 0 ]; then
-  # A COLD START THAT NEVER ARRIVED IS NOT A VERDICT ABOUT THE PRODUCT. The library's fresh() returns 1 with the wait in
-  # FRESH_SECONDS and the dump count in FRESH_ITERATIONS; a row that reads the screen after that is reading a screen that
-  # was never ready, so it refuses and names the wait instead of printing whatever was there as a PASS or a FAIL.
-  resn F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the app never reached the editor in ${FRESH_SECONDS:-?}s over ${FRESH_ITERATIONS:-?} dump(s) (the cold-start wait is the library's ${FRESH_TIMEOUT:-90}s deadline), so this row has no reading of the resume"
-elif [ "${KP:-0}" -eq 0 ]; then
-  resn F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the editor was not reached before the rotation (s15pre): $KPW; so the resume had nothing to keep; status after resume $S; untitled tab nodes on screen then: ${T15:-?}; the app's restore branches in this window: $(restore_branch "$F20MARK")"
-else
-  ok=0; echo "$S" | grep -q "Col 5" && ok=1; res F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" $ok "$S (the word was in the buffer before rotating; untitled tab nodes on screen then: ${T15:-?}; the app's restore branches in this window: $(restore_branch "$F20MARK"))"
-fi
-
 # F20: hot exit, unsaved text survives a kill
 # Same build difference as the rotation row above: on kp-f20-fix the typing goes into the untitled tab the start opened,
 # and on the earlier builds it went into a doc-less editor that lost it.
@@ -1108,24 +1075,6 @@ fi
 # or a hot exit to keep. The originals stay as they are (NO-SIGNAL is the right thing for them to say), and these twins open a tab with
 # Ctrl+N first, so a red here is rotate-resume / hot exit and a green here with the originals NO-SIGNAL isolates the no-tab typing.
 # The verdicts are functions so the CTL rows can be fed evidence that is wrong and must come out 0.
-f20tab_rotate_ok() { printf '%s' "$1" | grep -q 'Col 5' && echo 1 || echo 0; }   # $1 status after the resume
-f20tab_hotexit_ok() { [ "${1:-0}" -ge 1 ] && echo 1 || echo 0; }                  # $1 nodes holding the text after the restart
-fresh clear; FRESH_RC=$?; WD3=0; dismiss_welcome s15tw || WD3=1; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "keep"; sleep 1
-texts s15tpre >/dev/null; KTW=$(edit_reached s15tpre keep 5); [ "$WD3" = 1 ] && KTW="the Welcome screen could not be dismissed"
-adb shell settings put system accelerometer_rotation 0
-adb shell settings put system user_rotation 1; sleep 3; shot 15t-landscape; adb shell settings put system user_rotation 0; sleep 3
-adb shell input keyevent 3; sleep 15; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3; ST=$(status s16t); shot 16t-resumed
-if [ "${FRESH_RC:-0}" != 0 ]; then
-  # A COLD START THAT NEVER ARRIVED IS NOT A VERDICT ABOUT THE PRODUCT. The library's fresh() returns 1 with the wait in
-  # FRESH_SECONDS and the dump count in FRESH_ITERATIONS; a row that reads the screen after that is reading a screen that
-  # was never ready, so it refuses and names the wait instead of printing whatever was there as a PASS or a FAIL.
-  resn F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the app never reached the editor in ${FRESH_SECONDS:-?}s over ${FRESH_ITERATIONS:-?} dump(s) (the cold-start wait is the library's ${FRESH_TIMEOUT:-90}s deadline), so this row has no reading of the resume"
-elif [ -n "$KTW" ]; then
-  resn F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the editor was not reached before the rotation (s15tpre): $KTW; so the resume had nothing to keep; status after resume $ST"
-else
-  res F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" $(f20tab_rotate_ok "$ST") "$ST (the word was in the buffer before rotating, s15tpre.xml)"
-fi
-res F20-ROTATE-RESUME-TAB-CTL "the F20-ROTATE-RESUME-TAB verdict refuses a lost cursor and a wrong column" $([ "$(f20tab_rotate_ok 'Ln 1, Col 1')" = 0 ] && [ "$(f20tab_rotate_ok 'Ln 1, Col 6')" = 0 ] && [ "$(f20tab_rotate_ok '')" = 0 ] && [ "$(f20tab_rotate_ok 'Ln 1, Col 5')" = 1 ] && echo 1 || echo 0) "Col 1 -> 0, Col 6 -> 0, none -> 0, Col 5 -> 1"
 fresh clear; FRESH_RC=$?; WD4=0; dismiss_welcome s17tw || WD4=1; ctrl n; sleep 1; adb shell input tap 400 600; sleep 1; txt "unsaved_text"; sleep 7
 texts s17tpre >/dev/null; HTX=$(edit_reached s17tpre unsaved_text 13); [ "$WD4" = 1 ] && HTX="the Welcome screen could not be dismissed"
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 10; ST2=$(status s17t); shot 17t-hotexit

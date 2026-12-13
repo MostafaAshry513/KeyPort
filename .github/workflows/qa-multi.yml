@@ -21,7 +21,7 @@ on:
         # EVERY GROUP IN THE PREP TABLE IS LISTED HERE. A choice input rejects a value it does not list, so a group the
         # table knows and this list does not is a group no dispatch can name - the same unreachable-script shape wf_lint
         # exists to catch, one layer out. The two lists are one edit.
-        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'cert', 'term', 'termb', 'probe', 'persist', 'bigfile', 'remote']
+        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'cert', 'term', 'termb', 'probe', 'persist', 'bigfile', 'remote', 'rotate']
       scripts:
         description: Space-separated QA scripts under tools/qa, each runs in its own parallel job (max 4); ignored when group is not none
         required: true
@@ -120,6 +120,9 @@ jobs:
               # remote open, and it stops there. ENC-REMOTE stays unwritten until this is green, because a round-trip row whose
               # setup has never run is a row nobody can read.
               'remote': ['remote_open_probe.sh'],
+              # THE F20 ROTATE ROWS, split out of run_f01_f22.sh for the reason paste and caret were: that script has no row
+              # filter, so the step-2 certificate would have carried its other 112 rows and cost an hour to ask about a rotate.
+              'rotate': ['rotate_rows.sh'],
           }
           g=os.environ.get('GROUP','none')
           if g != 'none':
