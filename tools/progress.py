@@ -244,6 +244,13 @@ def self_test():
                                        lambda r: {'SIGNED-1': 'MANUAL', 'A-ONE': 'PASS'}, 100.0)
     case('a mixed declaration earns nothing into attested', att == 0.0, lines)
     case('a mixed declaration earns nothing into instrument either', inst == 0.0, lines)
+    # THE FOURTH DECLARATION PROBLEM ZEROES AN ATTESTED STEP THROUGH THE PATH THAT ALREADY EXISTS.
+    manbad = {'R19': ('r19', ([('his phone grants it', ['SIGNED-1'], True)],
+                              ['the row declares SIGNED-2 and no clause names it']))}
+    blines, binst, batt, _bi, _bs = compute({'R19': 0.4}, {'R19': 'RUN'}, manbad, lambda r: signed, 100.0)
+    case('an attested step with a declaration problem earns nothing', batt == 0.0, blines)
+    case('and the problem is printed on the step it belongs to',
+         any('DECLARATION PROBLEM' in l and 'SIGNED-2' in l for l in blines), blines)
     case('a mixed declaration reports as unmeasured with the reason',
          any('MIXED declaration' in l and 'NEITHER subtotal' in l for l in lines), lines)
     print('progress self-test: %d case(s) wrong' % bad)
@@ -270,7 +277,8 @@ def main(argv):
             % (len(rows), total)]
     tail = ['instrument: %s of %s - the weight of steps whose every declared clause has a passing asserting row (%s)'
             % (round(instrument, 1), total, ', '.join(instrument_steps) or 'no step'),
-            'attested: %s of %s - steps whose every clause is manual-only by declaration and signed by a MANUAL row (%s)'
+            'attested: %s of %s - steps whose every clause is manual-only by declaration and signed by a MANUAL row,'
+            ' no date recorded on this tree (%s)'
             % (round(attested, 1), total,
                ', '.join(attested_steps) if attested_steps else
                'no step declares a manual-only clause, so the category exists and is empty')]
