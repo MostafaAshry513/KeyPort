@@ -23,6 +23,7 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 . "$HERE/lib/anr.inc.sh"
 . "$HERE/lib/ready.inc.sh"
 . "$HERE/lib/row_cells.inc.sh"
+. "$HERE/lib/storage.inc.sh"
 CTRL=113; SHIFT=59; ENTER=66; DOWN=20; HOME=122
 key() { case "$1" in enter) set -- 66 ;; tab) set -- 61 ;; del) set -- 67 ;; escape) set -- 111 ;; end) set -- 123 ;; home) set -- 122 ;; esac; adb shell input keyevent "$1"; }
 ctrl() { adb shell input keycombination $CTRL "$1"; }
@@ -116,6 +117,19 @@ wait_pane() { # name, seconds : 0 when a TerminalPane node published text
   return 1
 }
 
+# THE APP'S OWN ALL-FILES DIALOG, DISMISSED AS SETUP AND NEVER ANSWERED WITH ITS ALLOW - the same convention the other
+# fixtures in this tree use (arabic_ime_rows.sh, gap_rows.sh, caret_rows.sh). It appears when the app first needs a real
+# path, which is after the fixture has started, so it is checked before each chord that needs the app rather than once.
+skipaf() {
+  probe af 2>/dev/null || return 0
+  if xml_has af 'Allow all files access'; then
+    control_tap afn 'NOT NOW' || return 1
+    sleep 2
+    printf 'setup: the all-files dialog was up and was dismissed with NOT NOW\n' >> "$OUT/setup.txt"
+  fi
+  return 0
+}
+
 run_flow() {
   adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
   adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
@@ -133,21 +147,18 @@ run_flow() {
   adb push "$OUT/outer.txt" "$dir/flow.py" >/dev/null; adb push "$OUT/inner.txt" "$sub/inner.py" >/dev/null
   fresh clear || { blocked start "${FRESH_FAILED:-cold start did not report a reason}"; return 1; }
 
-  # THE APP ASKS FOR ALL FILES ACCESS ONCE, AND THAT DIALOG SITS ON TOP OF EVERYTHING. It ate Ctrl+J in run 49081180751
-  # (logcat holds no "term:" line at all, and the dump is the dialog) and it held keyboard focus on its own button in run
-  # 49080988725 ('NOT NOW' focused). `fresh clear` wipes the appop the tests set, so it is set again afterwards and the app
-  # is restarted to start in that state rather than raising the dialog over the first chord. If the dialog is still up it is
-  # dismissed as SETUP and recorded: the appop, not the tap, is what this test grants.
-  storage_grant
+  # THE ALL-FILES GRANT GOES IN AFTER THE CLEAR AND BEFORE THE APP STARTS. `pm clear` revokes the appop, and without it the
+  # app answers its own first real-path need with an "Allow all files access?" dialog that sits on top of everything: it
+  # ate Ctrl+J in run 49081874697 (no terminal at all) and held focus on its own button in 49081876267. This is the one
+  # place in this script where the clear and the grant happen, and the read-back is kept so an appop that did not land is
+  # visible in setup.txt instead of being guessed at.
   adb shell am force-stop "$PKG" >/dev/null 2>&1; sleep 1
+  { printf 'appops after clear: %s
+' "$(storage_grant)"; } >> "$OUT/setup.txt"
   adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 4
-  if probe setup-screen && xml_has setup-screen 'Allow all files access'; then
-    control_tap setup-dismiss 'NOT NOW' || { blocked setup 'the all-files-access dialog is up and the tap on NOT NOW did not land'; return 1; }
-    sleep 2
-    printf 'setup: the all-files-access dialog was up and was dismissed with NOT NOW; the appop was already set\n' >> "$OUT/setup.txt"
-  fi
 
   # ---- the granted root, opened with taps as SETUP ---------------------------------------------------
+  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
   cshift 43; sleep 3
   probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
   if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land ($PROBE_WHY)"; return 1; }; sleep 1; fi
@@ -157,6 +168,7 @@ run_flow() {
   if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
 
   # ---- a file on the granted root with an unsaved edit ------------------------------------------------
+  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
   cshift 33; sleep 1
   focus_tree_row 'flow.py'; local frc=$?
   [ "$frc" = 2 ] && { blocked open "no readable hierarchy while looking for flow.py in the tree: ${FTREE_WHY:-no reason}"; return 1; }
@@ -174,6 +186,7 @@ run_flow() {
   xml_has dirty-tab 'KpFlow' || { blocked open 'the tree does not show KpFlow as the folder the project is on, so the switch this row attempts cannot be shown to be a real move (dirty-tab.xml)' fail; return 1; }
 
   # ---- the switch that has to be refused --------------------------------------------------------------
+  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
   cshift 44; sleep 2
   type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 2
   probe dirty-list || { blocked list "no readable hierarchy after the command: $PROBE_WHY"; return 1; }

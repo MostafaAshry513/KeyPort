@@ -28,6 +28,7 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 # unanswered shell. A missing dump is not a terminal that has not answered.
 . "$HERE/lib/dump.inc.sh"
 . "$HERE/lib/row_cells.inc.sh"
+. "$HERE/lib/storage.inc.sh"
 . "$HERE/lib/text_attrs.inc.sh"
 . "$HERE/lib/type_verified.inc.sh"
 . "$HERE/lib/term_verified.inc.sh"
@@ -37,7 +38,6 @@ ctrl() { adb shell input keycombination $CTRL "$1"; }
 cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
 type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 alive() { adb shell pidof "$PKG" >/dev/null; }
-storage_grant() { adb shell appops set "$PKG" MANAGE_EXTERNAL_STORAGE allow; }
 tapt() { return 1; }
 frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
 resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
@@ -121,6 +121,19 @@ wait_pane() { # name, seconds : 0 when a TerminalPane node published text
   return 1
 }
 
+# THE APP'S OWN ALL-FILES DIALOG, DISMISSED AS SETUP AND NEVER ANSWERED WITH ITS ALLOW - the same convention the other
+# fixtures in this tree use (arabic_ime_rows.sh, gap_rows.sh, caret_rows.sh). It appears when the app first needs a real
+# path, which is after the fixture has started, so it is checked before each chord that needs the app rather than once.
+skipaf() {
+  probe af 2>/dev/null || return 0
+  if xml_has af 'Allow all files access'; then
+    control_tap afn 'NOT NOW' || return 1
+    sleep 2
+    printf 'setup: the all-files dialog was up and was dismissed with NOT NOW\n' >> "$OUT/setup.txt"
+  fi
+  return 0
+}
+
 run_flow() {
   adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
   adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
@@ -147,20 +160,17 @@ run_flow() {
   adb push "$OUT/outer.txt" "$dir/flow.py" >/dev/null; adb push "$OUT/inner.txt" "$sub/inner.py" >/dev/null
   fresh clear || { blocked start "${FRESH_FAILED:-cold start did not report a reason}"; return 1; }
 
-  # THE APP ASKS FOR ALL FILES ACCESS ONCE, AND THAT DIALOG SITS ON TOP OF EVERYTHING. It ate Ctrl+J in run 49081180751
-  # (logcat holds no "term:" line at all, and the dump is the dialog) and it held keyboard focus on its own button in run
-  # 49080988725 ('NOT NOW' focused). `fresh clear` wipes the appop the tests set, so it is set again afterwards and the app
-  # is restarted to start in that state rather than raising the dialog over the first chord. If the dialog is still up it is
-  # dismissed as SETUP and recorded: the appop, not the tap, is what this test grants.
-  storage_grant
+  # THE ALL-FILES GRANT GOES IN AFTER THE CLEAR AND BEFORE THE APP STARTS. `pm clear` revokes the appop, and without it the
+  # app answers its own first real-path need with an "Allow all files access?" dialog that sits on top of everything: it
+  # ate Ctrl+J in run 49081874697 (no terminal at all) and held focus on its own button in 49081876267. This is the one
+  # place in this script where the clear and the grant happen, and the read-back is kept so an appop that did not land is
+  # visible in setup.txt instead of being guessed at.
   adb shell am force-stop "$PKG" >/dev/null 2>&1; sleep 1
+  { printf 'appops after clear: %s
+' "$(storage_grant)"; } >> "$OUT/setup.txt"
   adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 4
-  if probe setup-screen && xml_has setup-screen 'Allow all files access'; then
-    control_tap setup-dismiss 'NOT NOW' || { blocked setup 'the all-files-access dialog is up and the tap on NOT NOW did not land'; return 1; }
-    sleep 2
-    printf 'setup: the all-files-access dialog was up and was dismissed with NOT NOW; the appop was already set\n' >> "$OUT/setup.txt"
-  fi
 
+  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
   cshift 43; sleep 3
   probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
   if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land ($PROBE_WHY)"; return 1; }; sleep 1; fi
@@ -171,6 +181,7 @@ run_flow() {
 
   # ---- 0. the witness: does a typed command run and write at all, with no shared folder in the question -----------
   STAGE=0
+  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
   ctrl 38; sleep 2
   wait_pane pane-open 12 || { blocked witness "no TerminalPane node appeared within 12s of Ctrl+J, so there was no terminal to read (see pane-open.xml)"; return 1; }
   idle_wait tep-open 15; local irc=$?
@@ -179,7 +190,10 @@ run_flow() {
   # A KNOWN-PRESENT FILE FIRST, AND THE RAW RESULT OF THE CHECK. Existence was being asked as the adb shell user while the
   # content was read as the app, so a refusal could read as absence. run-as creates this file with the app identity and the
   # check that follows has to find it; the raw command output is kept so an access error cannot be read as absence.
-  adb shell run-as "$PKG" sh -c "echo PRESENT > files/control-$TAG.txt" >/dev/null 2>&1
+  # THE REDIRECT HAS TO HAPPEN INSIDE THE APP-IDENTITY SHELL. Written as `run-as $PKG sh -c "echo ... > f"` the device
+  # shell applies the redirect as the adb user, the write is refused, and the check below then reads "absent" for a file
+  # that was never created (run 49081873072, access-check.txt "rc=1" with no error).
+  adb shell "run-as $PKG sh -c 'echo PRESENT > files/control-$TAG.txt'" >/dev/null 2>&1
   { adb shell "run-as $PKG test -f files/control-$TAG.txt; echo rc=\$?" 2>&1 | tr -d '\r'; } > "$OUT/access-check.txt"
   grep -q 'rc=0' "$OUT/access-check.txt" || { blocked witness "the identity this check uses cannot see a file it just created with the app identity, so absence cannot be told from an access error (access-check.txt)"; return 1; }
   app_rm "files/control-$TAG.txt"
@@ -223,7 +237,9 @@ run_flow() {
 
   # ---- 3. the switch, by keys, then where a RELATIVE write lands -------------------------------------------------
   STAGE=3
+  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
   ctrl 38; sleep 1
+  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
   cshift 44; sleep 2
   type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 2
   probe list-root || { blocked sub "no readable hierarchy after the command: $PROBE_WHY"; return 1; }
@@ -239,6 +255,7 @@ run_flow() {
   clear_path "$S" || { blocked sub "a leftover $S was still on the device after rm"; return 1; }
   clear_path "$S2" || { blocked sub "a leftover $S2 was still on the device after rm"; return 1; }
   { printf 'cwd_sub_child_absent_before=yes\ncwd_sub_root_absent_before=yes\n'; } >> "$OUT/paths.txt"
+  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
   ctrl 38; sleep 2
   wait_pane pane-open2 12 || { blocked sub "no TerminalPane node appeared within 12s of reopening the terminal (see pane-open2.xml)"; return 1; }
   idle_wait tep-open2 15; irc=$?
