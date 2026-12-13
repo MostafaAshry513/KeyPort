@@ -7,7 +7,7 @@
 # the setup in three steps and stops. It cannot prove the premise that matters most - that a save goes back through the same URI -
 # only the round trip can; the probe exists so the round trip, when it is written, is not unread for a setup reason nobody tested.
 #
-# THE REMOTE OPEN IS Alt+P, NOT Ctrl+P. MainActivity.kt:381 is Cmd("Remote: Quick Open File", "Alt+P") { openPalette(PalMode.RFILES) },
+# THE REMOTE OPEN IS Alt+P, NOT Ctrl+P. MainActivity.kt:377 is Cmd("Remote: Quick Open File", "Alt+P") { openPalette(PalMode.RFILES) },
 # and :2103/:2127 are the Alt branches that open RFILES. Ctrl+P opens PalMode.FILES, which lists LOCAL files, so a remote name typed
 # into it lands nowhere. This probe uses Alt+P and nothing else for the remote side.
 #

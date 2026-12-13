@@ -276,6 +276,9 @@ run_flow() {
   STAGE=2
   if [ "$KILL_KIND" = unknown ]; then
     resn PERSIST-KILL-KIND "${FEAT['PERSIST-KILL-KIND']}" "the logcat window holds neither a force-stop line nor an OS kill line for $PKG, so this run cannot say which kill it did (paths.txt)"
+    # MARKED WRITTEN IN BOTH BRANCHES: without this a later block at STAGE=0 walks the not-run loop over indices 1..2 and re-emits
+    # this id, which is the duplicate the written-ids set exists to close.
+    mark_written PERSIST-KILL-KIND
   else
     # NEVER PASS: it is a recorded fact about the run, and its sentence carries the limit PERSIST-REOPEN inherits.
     ROW_EXPECT_DEAD=1 resm PERSIST-KILL-KIND "${FEAT['PERSIST-KILL-KIND']}" 1 "paths.txt (kill_kind=$KILL_KIND, line: $(printf '%s' "$KILL_LINE" | cut -c1-120)); a restore after $KILL_KIND proves less than a restore after an OS kill, and PERSIST-REOPEN is read with that limit"
