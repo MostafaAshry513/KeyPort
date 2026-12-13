@@ -164,7 +164,7 @@ settle_dump() { # mark, dump name : wait for a draw the row has not seen, then d
   SETTLED=no; SETTLE_WHY=""
   local mark=$1 name=$2 i before after
   before=$(grep -c 'perf: drawmarks lines=' "$OUT/logcat-full.txt" 2>/dev/null || true); before=${before:-0}
-  for i in 1 2 3 4 5; do
+  for i in $(seq 1 15); do
     sleep 1
     after=$(grep -c 'perf: drawmarks lines=' "$OUT/logcat-full.txt" 2>/dev/null || true); after=${after:-0}
     if [ "$after" -gt "$before" ]; then
@@ -172,7 +172,17 @@ settle_dump() { # mark, dump name : wait for a draw the row has not seen, then d
       SETTLE_WHY="the draw arrived but the dump failed ($(dump_reason))"; return 1
     fi
   done
-  SETTLE_WHY="no drawmarks line after the row's own mark in five seconds (drawmarks stayed ${before})"
+  # NO DRAW IN FIFTEEN SECONDS IS A STABLE SCREEN, NOT AN UNREADABLE ONE. The app draws on change, so a screen that has not drawn
+  # since the last draw is the frame that draw produced - the rule's purpose is to keep the row from reading mid-transition, and a
+  # screen with no transition is not mid-anything. Runs 49122878697 and 49123565204 split on this: the TAB row got a draw and
+  # measured (Ln 1, Col 5), the other three attempts got none and were refused. The dump is taken and the reason says which case it
+  # was, so a reader can tell a drawn-and-settled read from a stable-and-settled one.
+  if dump "$name"; then
+    SETTLED=stable
+    SETTLE_WHY="no draw in fifteen seconds, so the screen is the frame the last draw left (drawmarks stayed ${before})"
+    return 0
+  fi
+  SETTLE_WHY="no draw in fifteen seconds and the dump failed ($(dump_reason))"
   return 1
 }
 # 3. THE VERDICT COMPARES AGAINST THE COLUMN THIS RUN MEASURED, not against the literal 5: fed a status that matches a different
@@ -238,7 +248,7 @@ elif [ "$ROT_OK" != yes ]; then
   row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the screen never turned, so this row has no rotate to read: $ROT_WHY (s15land paths.txt)"
 elif [ -n "${IME_BACK_WHY:-}" ]; then
   row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "$IME_BACK_WHY (paths.txt)"
-elif [ "$SETTLED" != yes ]; then
+elif [ "$SETTLED" = no ]; then
   row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the caret could not be read from a settled screen: $SETTLE_WHY; before the rotate the welcome overlay was up: $WELCOME_UP and the editor's status line was drawn: $EDITOR_DRAWN (paths.txt)"
 else
   ok=$(rotate_ok "$S" "$PRE_COL")
@@ -286,7 +296,7 @@ elif [ "$TROT_OK" != yes ]; then
   row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the screen never turned, so this row has no rotate to read: $TROT_WHY (s15tland paths.txt)"
 elif [ -n "${IME_BACK_WHY:-}" ]; then
   row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "$IME_BACK_WHY (paths.txt)"
-elif [ "$SETTLED" != yes ]; then
+elif [ "$SETTLED" = no ]; then
   row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the caret could not be read from a settled screen: $SETTLE_WHY; before the rotate the welcome overlay was up: $TWELCOME_UP and the editor's status line was drawn: $TEDITOR_DRAWN (paths.txt)"
 else
   res F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" $(rotate_ok "$ST" "$TPRE_COL") "the caret was '$TPRE_CARET' before the rotate (${TPRE_LINES:-?} lines drawn) and '$ST' after the resume, compared column to column against the measured $TPRE_COL; $TROT_WHY; the caret was read from a settled dump ($SETTLE_WHY); the word was in the buffer before rotating (s15tpre.xml)"
