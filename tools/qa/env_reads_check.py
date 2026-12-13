@@ -276,6 +276,17 @@ def check_workflow(path, root=".", out=sys.stdout):
                     problems.append("%s: %s %s, so whether the step that runs it satisfies that read cannot be "
                                     "decided here" % (path, os.path.basename(script), b))
                 for var in sorted(required):
+                    # A DECLARED OPTIONAL READ THAT IS MAPPED IS A DEFECT, NOT A SATISFIED READ. The declaration says the
+                    # workflow must NOT map this switch - SABOTAGE turns a real check into a deliberate pass, or a
+                    # collector into a deliberate failure - and until this branch existed the declaration was consulted
+                    # only where the mapping was absent. Anyone who mapped it later got a green and a comment quietly
+                    # disagreeing with the tree, which is the silent-green shape this file exists to catch.
+                    declared_mapped = DECLARED_OPTIONAL.get((os.path.basename(script), var))
+                    if declared_mapped and var in reachable:
+                        problems.append("%s: job %s, step %r maps %s for %s, which is declared optional here and must "
+                                        "not be mapped: %s"
+                                        % (path, job_name, step_name, var, os.path.basename(script), declared_mapped))
+                        continue
                     if var in PROVIDED_BY_ACTIONS or var in reachable:
                         continue
                     group = next((g for g in ALTERNATIVES if var in g), None)
@@ -368,6 +379,11 @@ _case("a computed key", _wf([("check", _RUN, None)]),
       'import os\nk = "GITHUB_" + "TOKEN"\nT = os.environ.get(k)\n', 1, ["through a key it computes"])
 _case("iterating the environment", _wf([("check", _RUN, None)]),
       'import os\nfor k in os.environ.items():\n    pass\n', 1, ["iterates os.environ"])
+_case("a declared optional read that IS mapped is a defect",
+      _wf([("check", "python3 tools/qa/emit_cost_check.py", "SABOTAGE")]),
+      'import os\nS = os.environ.get("SABOTAGE")\n', 1,
+      ["maps SABOTAGE for emit_cost_check.py, which is declared optional here and must not be mapped"],
+      script_name="emit_cost_check.py"),
 _case("a declared optional read", _wf([("check", "python3 tools/qa/ledger_collect.py", None)]),
       'import os\nS = os.environ.get("SABOTAGE")\n', 0, [], want_notes=1, script_name="ledger_collect.py")
 _case("a script that is not there", _wf([("check", "python3 tools/qa/missing.py", None)]), _READS_TOKEN, 1,
