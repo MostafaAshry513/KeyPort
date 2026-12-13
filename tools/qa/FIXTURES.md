@@ -35,6 +35,20 @@ cat > "$OUT/pane.xml" <<'XML'
 XML
 ```
 
+### Why the census keys on the bytes, not on how they are written
+
+The first version of this lint counted a payload only where a line carried an emission verb - `printf`, `echo`, `cat >` -
+and it reported 30 where the real population was 38. A screen fixture written as
+
+```sh
+SCREEN=$'keyport$ echo TXT1OK1\nTXT1OK1'
+```
+
+carries no verb at all, so it was invisible; the same scanner also counted a payload twice whenever the word `echo`
+happened to sit inside the payload text, which is why one file looked like seven sites and is really ten. A payload is any
+device-shaped string, assigned or emitted. If you extend this lint, key the census on the bytes; keying it on syntax makes
+the count a fact about how the fixture was written rather than about what it claims.
+
 Synthetic stays allowed, because most payloads test logic rather than rendering. It has to say so. The sentence is a
 required field rather than a checkbox: `synthetic` with no sentence is a form to fill, not a fact to review. The lint
 refuses a sentence shorter than six words, one carrying a placeholder (`TODO`, `TBD`, `FIXME`, `?`), and one that names
@@ -58,6 +72,14 @@ wrap=required width=<n>
   wrap reports its row **UNMEASURED**. Never a pass, and never a green that says the reader handled the wrap.
 * A synthetic payload may declare `width=` only when its assumption sentence names the source: a run id, a capture or a
   dump. A width with no capture behind it is a number the author invented.
+
+### A payload that is a program, not bytes
+
+Some payloads are not text at all: `pty_vline_selftest.sh` builds a fake `adb` that renders its pane at run time. For
+those the lint can require the sentence but cannot measure the geometry, because there is no static text to measure. So
+the sentence is mandatory **with content** there: it must carry the wrap width and the run that proved it, and it must say
+that the geometry is unmeasurable. `wrap=required width=<n>` stays enforced where the bytes are static - a recorded dump,
+a file payload.
 
 ## The lint
 
