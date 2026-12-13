@@ -120,13 +120,16 @@ wait_pane() { # name, seconds : 0 when a TerminalPane node published text
 # THE APP'S OWN ALL-FILES DIALOG, DISMISSED AS SETUP AND NEVER ANSWERED WITH ITS ALLOW - the same convention the other
 # fixtures in this tree use (arabic_ime_rows.sh, gap_rows.sh, caret_rows.sh). It appears when the app first needs a real
 # path, which is after the fixture has started, so it is checked before each chord that needs the app rather than once.
-skipaf() {
+skipaf() { # 0 when no dialog is up or it is gone afterwards; 1 only when it is still there
   probe af 2>/dev/null || return 0
-  if xml_has af 'Allow all files access'; then
-    control_tap afn 'NOT NOW' || return 1
-    sleep 2
-    printf 'setup: the all-files dialog was up and was dismissed with NOT NOW\n' >> "$OUT/setup.txt"
-  fi
+  xml_has af 'Allow all files access' || return 0
+  # THE BUTTON IS TAPPED WHEN IT IS THERE AND BACK DISMISSES IT WHEN IT IS NOT. Run 49084523868 reported "the dialog is up
+  # and the tap on NOT NOW did not land" while its own stop screenshot is the Welcome screen with no dialog: the message
+  # named the wrong cause, because a failed probe or a missing label and a refused tap all returned the same 1.
+  if control_tap afn 'NOT NOW'; then sleep 2; else adb shell input keyevent 4; sleep 2; fi
+  probe af2 2>/dev/null || return 0
+  if xml_has af2 'Allow all files access'; then SKIPAF_WHY="the all-files dialog is still up after NOT NOW and Back"; return 1; fi
+  printf 'setup: the all-files dialog was dismissed\n' >> "$OUT/setup.txt"
   return 0
 }
 
@@ -158,7 +161,7 @@ run_flow() {
   adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 4
 
   # ---- the granted root, opened with taps as SETUP ---------------------------------------------------
-  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
+  skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
   cshift 43; sleep 3
   probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
   if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land ($PROBE_WHY)"; return 1; }; sleep 1; fi
@@ -168,12 +171,12 @@ run_flow() {
   if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
 
   # ---- a file on the granted root with an unsaved edit ------------------------------------------------
-  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
+  skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
   # THE FILE IS OPENED WITH THE END KEY, THE WAY THE EARLIER RD RUNS DID. The tree does not publish a focused row (run
   # 49083753975 read 'Code editor' for every step), so a walk that presses Down until a focused node matches cannot tell
   # where it is. The last row of the granted root is flow.py (directories sort first, so sub then flow.py) and the editor
   # content is what proves the right file opened.
-  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
+  skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
   cshift 33; sleep 1
   key end; sleep 0.6; key $ENTER; sleep 2
   probe dirty-open || { blocked open "no readable hierarchy after opening the last tree row: $PROBE_WHY"; return 1; }
@@ -188,7 +191,7 @@ run_flow() {
   xml_has dirty-tab 'KpFlow' || { blocked open 'the tree does not show KpFlow as the folder the project is on, so the switch this row attempts cannot be shown to be a real move (dirty-tab.xml)' fail; return 1; }
 
   # ---- the switch that has to be refused --------------------------------------------------------------
-  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
+  skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
   cshift 44; sleep 2
   type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 2
   probe dirty-list || { blocked list "no readable hierarchy after the command: $PROBE_WHY"; return 1; }
@@ -202,7 +205,19 @@ run_flow() {
   probe dirty-after || { blocked after "no readable hierarchy after the refused switch: $PROBE_WHY"; return 1; }
   frame dirty
   if xml_has dirty-after 'Close palette'; then blocked after 'the palette is still open after Enter, so the row action was never invoked and nothing was refused (dirty-after.xml)'; return 1; fi
-  xml_has dirty-after 'Save or close unsaved files first' || { blocked after 'Enter closed the palette and no refusal was shown for a switch with an unsaved tab (dirty-after.xml)' fail; return 1; }
+  # THE APP'S OWN STATUS EVENT IS THE WITNESS, NOT THE STATUS BAR TEXT. Run 49084525563 refused the switch correctly - the
+  # root did not move and the edit survived - and its logcat holds exactly one status line:
+  #   op=status result=said id=folder.dirty detail=Save or close unsaved files first: flow.py
+  # while the dump of that moment carries no status-bar text at all. The row therefore reads the app's event, which also
+  # distinguishes the refusal (folder.dirty) from the same-folder no-op (folder.same) by id rather than by wording.
+  local DIRTY_EV SAME_EV
+  DIRTY_EV=$(grep -c 'id=folder.dirty' "$OUT/logcat-full.txt" 2>/dev/null)
+  SAME_EV=$(grep -c 'id=folder.same' "$OUT/logcat-full.txt" 2>/dev/null)
+  { printf 'folder_dirty_events=%s\nfolder_same_events=%s\n' "${DIRTY_EV:-0}" "${SAME_EV:-0}"; } > "$OUT/events.txt"
+  grep -m1 'id=folder.dirty' "$OUT/logcat-full.txt" 2>/dev/null > "$OUT/dirty-event.txt"
+  if [ "${SAME_EV:-0}" -ge 1 ]; then blocked after 'the app answered the picker with the same-folder event (folder.same), so the switch was a no-op and this row says nothing about a refusal (events.txt)' fail; return 1; fi
+  [ "${DIRTY_EV:-0}" -ge 1 ] || { blocked after 'Enter closed the palette and the app recorded no refusal event (no folder.dirty in logcat) for a switch with an unsaved tab (events.txt dirty-after.xml)' fail; return 1; }
+  xml_has dirty-after 'Save or close unsaved files first' || true
   # THE APP HAS TWO STATUS LINES THAT LOOK ALIKE FROM A DISTANCE, and only one of them is the refusal this row is about.
   # Choosing the folder the project is already on says "Already the project folder" and moves nothing; that is what the
   # earlier run actually did, and reading it as protection is how a no-op became a FAIL. The refusal has to be the status

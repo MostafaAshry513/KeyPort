@@ -124,13 +124,16 @@ wait_pane() { # name, seconds : 0 when a TerminalPane node published text
 # THE APP'S OWN ALL-FILES DIALOG, DISMISSED AS SETUP AND NEVER ANSWERED WITH ITS ALLOW - the same convention the other
 # fixtures in this tree use (arabic_ime_rows.sh, gap_rows.sh, caret_rows.sh). It appears when the app first needs a real
 # path, which is after the fixture has started, so it is checked before each chord that needs the app rather than once.
-skipaf() {
+skipaf() { # 0 when no dialog is up or it is gone afterwards; 1 only when it is still there
   probe af 2>/dev/null || return 0
-  if xml_has af 'Allow all files access'; then
-    control_tap afn 'NOT NOW' || return 1
-    sleep 2
-    printf 'setup: the all-files dialog was up and was dismissed with NOT NOW\n' >> "$OUT/setup.txt"
-  fi
+  xml_has af 'Allow all files access' || return 0
+  # THE BUTTON IS TAPPED WHEN IT IS THERE AND BACK DISMISSES IT WHEN IT IS NOT. Run 49084523868 reported "the dialog is up
+  # and the tap on NOT NOW did not land" while its own stop screenshot is the Welcome screen with no dialog: the message
+  # named the wrong cause, because a failed probe or a missing label and a refused tap all returned the same 1.
+  if control_tap afn 'NOT NOW'; then sleep 2; else adb shell input keyevent 4; sleep 2; fi
+  probe af2 2>/dev/null || return 0
+  if xml_has af2 'Allow all files access'; then SKIPAF_WHY="the all-files dialog is still up after NOT NOW and Back"; return 1; fi
+  printf 'setup: the all-files dialog was dismissed\n' >> "$OUT/setup.txt"
   return 0
 }
 
@@ -170,7 +173,7 @@ run_flow() {
 ' "$(storage_grant)"; } >> "$OUT/setup.txt"
   adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 4
 
-  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
+  skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
   cshift 43; sleep 3
   probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
   if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land ($PROBE_WHY)"; return 1; }; sleep 1; fi
@@ -181,7 +184,7 @@ run_flow() {
 
   # ---- 0. the witness: does a typed command run and write at all, with no shared folder in the question -----------
   STAGE=0
-  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
+  skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
   ctrl 38; sleep 2
   wait_pane pane-open 12 || { blocked witness "no TerminalPane node appeared within 12s of Ctrl+J, so there was no terminal to read (see pane-open.xml)"; return 1; }
   idle_wait tep-open 15; local irc=$?
@@ -237,9 +240,9 @@ run_flow() {
 
   # ---- 3. the switch, by keys, then where a RELATIVE write lands -------------------------------------------------
   STAGE=3
-  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
+  skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
   ctrl 38; sleep 1
-  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
+  skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
   cshift 44; sleep 2
   type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 2
   probe list-root || { blocked sub "no readable hierarchy after the command: $PROBE_WHY"; return 1; }
@@ -255,7 +258,7 @@ run_flow() {
   clear_path "$S" || { blocked sub "a leftover $S was still on the device after rm"; return 1; }
   clear_path "$S2" || { blocked sub "a leftover $S2 was still on the device after rm"; return 1; }
   { printf 'cwd_sub_child_absent_before=yes\ncwd_sub_root_absent_before=yes\n'; } >> "$OUT/paths.txt"
-  skipaf || { blocked setup "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
+  skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
   ctrl 38; sleep 2
   wait_pane pane-open2 12 || { blocked sub "no TerminalPane node appeared within 12s of reopening the terminal (see pane-open2.xml)"; return 1; }
   idle_wait tep-open2 15; irc=$?
