@@ -2,6 +2,8 @@
 # KeyPort code-folding QA rows SPLIT rows SP1-SP5 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
+# THE TOGGLE IS THE SUBJECT HERE: the Ctrl+` press in the SH1 block is part of the split/focus row it belongs to, not a way
+# of reaching a state; the same script also uses ensure_panel/ensure_hidden where a state is all it needs.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger

@@ -2,6 +2,8 @@
 # KeyPort touch / IME / implicit-VIEW rows (audit #71). Needs a root AVD with hw.keyboard=no. Usage: qa_touch.sh app-debug.apk out-dir
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
+# THE TOGGLE IS THE SUBJECT HERE: the Ctrl+` presses below measure the terminal toggle (GT5c-ctrl-backtick and the focus
+# rows that follow it), they are not a way of reaching a state. Read by a state helper they would stop measuring the chord.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
