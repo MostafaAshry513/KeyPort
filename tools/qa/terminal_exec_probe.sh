@@ -87,6 +87,13 @@ PYC
 }
 dev_read() { adb exec-out cat "$1" 2>/dev/null | tr -d '\r'; }
 dev_has() { adb shell "test -f $1" >/dev/null 2>&1; }
+# THE APP'S OWN FILES DIRECTORY IS MODE 0700, so `adb shell test -f /data/user/0/<pkg>/files/x` is refused and reads as
+# "the file is not there" whatever the app wrote. Run 49080802799 stopped at TEP-WITNESS on exactly that: the check could
+# not see a directory it was never allowed to look at. These go through run-as, which is what can see it.
+app_has() { adb shell run-as "$PKG" test -f "$1" >/dev/null 2>&1; }
+app_read() { adb exec-out run-as "$PKG" cat "$1" 2>/dev/null | tr -d '\r'; }
+app_rm() { adb shell run-as "$PKG" rm -f "$1" >/dev/null 2>&1; }
+wait_app() { local p=$1 n=${2:-10} i=0; while [ "$i" -lt "$n" ]; do i=$((i+1)); app_has "$p" && return 0; sleep 1; done; return 1; }
 # A DESTINATION IS PROVEN EMPTY BEFORE THE COMMAND THAT SHOULD FILL IT. A leftover file from an earlier stage is
 # indistinguishable from a write this stage made, which is how the previous version could have called a correct cwd wrong.
 clear_path() { # path : 0 when the path is absent afterwards, 1 when it is still there
@@ -138,12 +145,15 @@ run_flow() {
   ctrl 38; sleep 2
   idle_wait tep-open 15; local irc=$?
   [ "$irc" != 0 ] && { blocked witness "the terminal pane could not be read after Ctrl+J (idle_wait exit $irc), so nothing here says whether the shell answered"; return 1; }
-  clear_path "$W" || { blocked witness "a leftover $W was still on the device after rm, so a write cannot be told from a leftover"; return 1; }
+  adb shell run-as "$PKG" true >/dev/null 2>&1 || { blocked witness "run-as does not work for $PKG on this device, so the app's own files directory cannot be read and the witness cannot be measured this way"; return 1; }
+  app_rm "files/witness-$TAG.txt"
+  app_has "files/witness-$TAG.txt" && { blocked witness "a leftover files/witness-$TAG.txt was still in the app's storage after rm, so a write cannot be told from a leftover"; return 1; }
   vline "echo WITNESSOK > $W" || { blocked witness "the command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
-  if ! wait_path "$W" 10; then
-    blocked witness "no $W appeared within 10s of a typed command, so this run cannot tell whether the shell executed anything, and it says nothing about the shared folder" ; return 1
+  if ! wait_app "files/witness-$TAG.txt" 10; then
+    blocked witness "no files/witness-$TAG.txt appeared in the app's own storage within 10s of a typed command (checked through run-as), so this run cannot tell whether the shell executed anything, and it says nothing about the shared folder"
+    return 1
   fi
-  printf '%s\n' "$(adb exec-out run-as $PKG cat "files/witness-$TAG.txt" 2>/dev/null | tr -d '\r')" > "$OUT/witness.txt"
+  printf '%s\n' "$(app_read "files/witness-$TAG.txt")" > "$OUT/witness.txt"
   grep -q WITNESSOK "$OUT/witness.txt" || { blocked witness "the witness file exists but does not hold the line the command wrote: '$(tr -d '\n' < "$OUT/witness.txt")'"; return 1; }
   res TEP-WITNESS "${FEAT[0]}" 1 "witness.txt (read back through run-as from the app's own files directory)"
 
@@ -170,8 +180,9 @@ run_flow() {
   printf '%s\n' "$(dev_read "$R")" > "$OUT/cwd-root.txt"
   grep -q 'outer = 1' "$OUT/cwd-root.txt" || { blocked cwdroot "the file landed in the granted root but holds '$(tr -d '\n' < "$OUT/cwd-root.txt")' instead of the fixture line" fail; return 1; }
   res TEP-CWD-ROOT "${FEAT[2]}" 1 "paths.txt cwd-root.txt (relative write read back from the granted root)"
+  app_rm "files/pid1-$TAG.txt"
   vline "echo \$\$ > $P1" || true
-  wait_path "$P1" 5 && adb exec-out run-as $PKG cat "files/pid1-$TAG.txt" 2>/dev/null | tr -d '\r' > "$OUT/pid1.txt"
+  wait_app "files/pid1-$TAG.txt" 5 && app_read "files/pid1-$TAG.txt" > "$OUT/pid1.txt"
 
   # ---- 3. the switch, by keys, then where a RELATIVE write lands -------------------------------------------------
   STAGE=3
@@ -194,8 +205,9 @@ run_flow() {
   ctrl 38; sleep 2
   idle_wait tep-open2 15; irc=$?
   [ "$irc" != 0 ] && { blocked sub "the terminal pane could not be read after reopening it (idle_wait exit $irc)"; return 1; }
+  app_rm "files/pid2-$TAG.txt"
   vline "echo \$\$ > $P2" || true
-  wait_path "$P2" 5 && adb exec-out run-as $PKG cat "files/pid2-$TAG.txt" 2>/dev/null | tr -d '\r' > "$OUT/pid2.txt"
+  wait_app "files/pid2-$TAG.txt" 5 && app_read "files/pid2-$TAG.txt" > "$OUT/pid2.txt"
   { printf 'pid_before=%s\npid_after=%s\n' "$(cat "$OUT/pid1.txt" 2>/dev/null | tr -d '\n')" "$(cat "$OUT/pid2.txt" 2>/dev/null | tr -d '\n')"; } > "$OUT/pids.txt"
   vline "cat inner.py > cwdsub-$TAG.txt" || { blocked sub "the command never reached the shell's input line after the switch: ${TV_WHY:-no reason}"; return 1; }
   local i=0 ok=0
