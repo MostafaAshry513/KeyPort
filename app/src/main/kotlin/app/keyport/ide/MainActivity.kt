@@ -2717,6 +2717,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 if (workspace !== ws) return@runOnUiThread   // the project changed while this list was loading
                 val rows = ArrayList<PRow>()
                 rows.add(PRow("Use this folder: /" + (if (path.isEmpty()) ws.name else path)) { switchRoot(ws, root, path) })
+                // A CHILD FOLDER IS A ONE-WAY TRIP WITHOUT THIS. The picker opens at the folder the project is on, so from
+                // sub/ its top list held one row - "Use this folder: /sub" - and nothing else to press (run 49079409992,
+                // dirty-list.xml). The system picker cannot help: it can only hand out the granted tree, and it opens
+                // wherever it likes. This row is the way back with no new grant and no second picker: the same tree, the
+                // same grant, the folder the user originally opened.
+                if (!ws.atGrantedRoot) rows.add(PRow("Back to project root: /" + ws.grantedName) { switchRoot(ws, ws.grantedRootDocId, "") })
                 for (e in kids) rows.add(PRow(e.name + "/", stay = true) { subfolderPicker(e.docId, e.path, root, path) })
                 if (parentDocId != null) rows.add(PRow("../", stay = true) { subfolderPicker(parentDocId, parentPath) })
                 showList(rows, "Subfolders of /" + (if (path.isEmpty()) ws.name else path) + "  -  Enter opens, the first row makes it the project")
