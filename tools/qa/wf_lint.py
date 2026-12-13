@@ -230,6 +230,113 @@ def _reach_self_test():
     return failed
 
 
+def _groups_table_keys(text):
+    """The group names in a workflow's prep step GROUPS = { ... } table.
+
+    The table lives inside an inline `python3 - <<'PYM'` heredoc, so it is read as text: find the
+    assignment and walk the braces. A YAML parse cannot see it, which is why the two lists this
+    check compares live in two different languages in the same file.
+    """
+    i = text.find('GROUPS = {')
+    if i < 0:
+        return None
+    i = text.find('{', i)
+    depth = 0
+    for j in range(i, len(text)):
+        c = text[j]
+        if c == '{':
+            depth += 1
+        elif c == '}':
+            depth -= 1
+            if depth == 0:
+                body = text[i + 1:j]
+                return re.findall(r"""['"]([A-Za-z0-9_]+)['"]\s*:""", body)
+    return None
+
+
+def _dispatch_group_options(text):
+    """The workflow_dispatch group input's options list, or None when the file has no such input."""
+    if yaml is None:
+        return None
+    try:
+        doc = yaml.safe_load(text)
+    except Exception:
+        return None
+    if not isinstance(doc, dict):
+        return None
+    on = doc.get('on', doc.get(True))
+    if not isinstance(on, dict):
+        return None
+    wd = on.get('workflow_dispatch')
+    if not isinstance(wd, dict):
+        return None
+    g = ((wd.get('inputs') or {}).get('group') or {})
+    opts = g.get('options')
+    return list(opts) if isinstance(opts, list) else None
+
+
+def group_pairing_defects(root='.'):
+    """A group the table knows and the dispatch cannot name - or the other way round.
+
+    A choice input rejects a value it does not list, so a group in the prep table but not in the
+    options list is a group no dispatch can name: the same unreachable shape unreachable_defects()
+    exists to catch, one layer out. The reverse is a dispatch that fails at the prep step with
+    'unknown group'. Neither shows up in a reachability census, because the scripts are named.
+    """
+    bad = []
+    for p in sorted(glob.glob(os.path.join(root, '.github', 'workflows', '*.yml'))):
+        text = open(p, encoding='utf-8', errors='replace').read()
+        keys = _groups_table_keys(text)
+        if keys is None:
+            continue
+        opts = _dispatch_group_options(text)
+        rel = os.path.relpath(p, root)
+        if opts is None:
+            bad.append('%s: a GROUPS table with %d group(s) but no workflow_dispatch group input, so none of them '
+                       'can be named' % (rel, len(keys)))
+            continue
+        for k in keys:
+            if k not in opts:
+                bad.append('%s: group %r is in the prep table but not in the workflow_dispatch group options, so no '
+                           'dispatch can name it' % (rel, k))
+        for o in opts:
+            if o == 'none':
+                continue
+            if o not in keys:
+                bad.append('%s: group option %r is dispatchable but the prep table has no such group, so that '
+                           'dispatch fails with unknown group' % (rel, o))
+    return bad
+
+
+def _group_pairing_self_test():
+    """Three files that differ only in whether the two group lists agree."""
+    import shutil
+    import tempfile
+    head = ('on:\n  workflow_dispatch:\n    inputs:\n      group:\n        type: choice\n'
+            '        options: [%s]\n')
+    body = ('jobs:\n  prep:\n    steps:\n      - run: |\n          python3 - <<\'PYM\'\n'
+            '          GROUPS = {\n%s          }\n          PYM\n')
+    cases = [
+        ('agreeing lists', 'none, a, b', "              'a': ['x.sh'],\n              'b': ['y.sh'],\n", 0),
+        ('table has a group the options lack', 'none, a', "              'a': ['x.sh'],\n              'b': ['y.sh'],\n", 1),
+        ('options name a group the table lacks', 'none, a, c', "              'a': ['x.sh'],\n", 1),
+    ]
+    failed = 0
+    for name, opts, groups, want in cases:
+        root = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(root, '.github', 'workflows'))
+            open(os.path.join(root, '.github', 'workflows', 'w.yml'), 'w').write(head % opts + body % groups)
+            got = len(group_pairing_defects(root))
+            ok = got == want
+            print('%-40s %d defect(s) (expected %d)' % (name, got, want))
+            if not ok:
+                failed += 1
+        finally:
+            shutil.rmtree(root)
+    return failed
+
+
 def self_test():
     cases = [
         ('clean file', 'on: push\njobs:\n  a:\n    steps:\n      - run: echo hi\n', False),
@@ -246,7 +353,8 @@ def self_test():
         if not ok:
             failed += 1
     failed += _reach_self_test()
-    print('%d cases, %d failed' % (len(cases) + 2, failed))
+    failed += _group_pairing_self_test()
+    print('%d failed across the cases above' % failed)
     return 0 if failed == 0 else 2
 
 
@@ -272,6 +380,12 @@ def main(argv):
         if unreachable:
             bad += 1
         print('tools/qa reachability: %d defect(s)' % len(unreachable))
+        pairing = group_pairing_defects('.')
+        for d in pairing:
+            print(d)
+        if pairing:
+            bad += 1
+        print('workflow group pairing: %d defect(s)' % len(pairing))
     print('%d files, %d with defects' % (len(paths), bad))
     return 0 if bad == 0 else 1
 
