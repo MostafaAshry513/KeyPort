@@ -71,7 +71,7 @@ ev_field() { # line, field : the value of key=value in that line
 id_note() { # mark, id : hardening - the event, recorded when present and never a gate
   local l; l=$(ev_since "$1" "$2"); [ -z "$l" ] || printf '; id=%s %s' "$2" "$(printf '%s' "$l" | cut -c1-120)"; }
 
-ROWS=(BIG-CAP BIG-SCROLL BIG-NO-EDIT ENC-ROUNDTRIP)
+ROWS=(BIG-CAP BIG-SCROLL BIG-NO-EDIT ENC-ROUNDTRIP EXTERNAL-CHANGE)
 COVERAGE=green
 # KEYED BY ROW ID, NOT BY POSITION: a caption addressed by index is a caption that can describe another row's feature after a
 # reordering, which is how run 49090027599's TERM-NEWROOT green came to print TERM-CONTINUES's sentence.
@@ -80,6 +80,7 @@ declare -A FEAT=(
  ['BIG-SCROLL']='a line far past the first screen of a document under the cap can be reached by keyboard, is drawn, and the app status line reports the caret at that line'
  ['BIG-NO-EDIT']='a capped preview refuses an edit after the keystroke is proven to have reached the editor, the tab gains no modified marker and the bytes are unchanged, while the same keystroke modifies an editable document'
  ['ENC-ROUNDTRIP']='a CRLF+BOM file edited by one character and saved is byte-exact except for that character - the BOM is still first and every CRLF is still there'
+ ['EXTERNAL-CHANGE']='a save notices that the file changed outside the app and names the two readings it compared - the length it recorded against the length it found when the file grew, the window hash it held against the one it read when the file changed in place - and allows the save when nothing changed at all'
 )
 caption_selftest() {
   local r k bad=0
@@ -397,7 +398,11 @@ run_flow() {
   local SCROLL=$dir/scroll-$TAG.txt
   local CTRLFILE=$dir/ctrl-$TAG.txt
   local CRLF=$dir/crlf-$TAG.txt
-  { printf 'tag=%s\nbig=%s\nscroll=%s\nctrl=%s\ncrlf=%s\n' "$TAG" "$BIG" "$SCROLL" "$CTRLFILE" "$CRLF"; } > "$OUT/paths.txt"
+  # THE SAVE GUARD'S TWO BASELINES: one copy for the arms that must not change the file's length, one for the arm that must.
+  # A tab's baseline is the file as it was when the tab read it, so each arm gets a document whose baseline is its own.
+  local EXT1=$dir/ext1-$TAG.txt
+  local EXT2=$dir/ext2-$TAG.txt
+  { printf 'tag=%s\nbig=%s\nscroll=%s\nctrl=%s\ncrlf=%s\next1=%s\next2=%s\n' "$TAG" "$BIG" "$SCROLL" "$CTRLFILE" "$CRLF" "$EXT1" "$EXT2"; } > "$OUT/paths.txt"
   adb shell mkdir -p "$dir" >/dev/null
   # A 14 MB file of numbered lines, with the run's tag on the LAST line: over the 1 MiB cap (LargeFileStrategy.NORMAL_MAX_BYTES,
   # 1L shl 20) so the app must open it as a capped preview.
@@ -410,6 +415,7 @@ run_flow() {
   # first screen holds about 45 lines, so 400 is nine screens down - far past the first window and small enough to be dumped.
   adb shell "awk 'BEGIN{for(i=1;i<=500;i++) printf \"line %d %s\\n\", i, \"xxxxxxxxxxxxxxxxxxxxxxxx\"}' > '$SCROLL'" >/dev/null 2>&1
   adb shell "cp '$SCROLL' '$CTRLFILE'" >/dev/null 2>&1
+  adb shell "cp '$SCROLL' '$EXT1'; cp '$SCROLL' '$EXT2'" >/dev/null 2>&1
   # A CRLF file with a BOM: the round trip that keeps the text but not the bytes is exactly what a screen-based row cannot see.
   printf '\xef\xbb\xbfalpha-%s\r\nbeta\r\ngamma\r\n' "$TAG" > "$OUT/crlf.txt"
   adb push "$OUT/crlf.txt" "$CRLF" >/dev/null
@@ -436,6 +442,68 @@ run_flow() {
   row_cap;      [ -z "$ABORTED" ] && row_scroll
   [ -z "$ABORTED" ] && row_noedit
   [ -z "$ABORTED" ] && row_roundtrip
+  [ -z "$ABORTED" ] && row_external
+  return 0
+}
+
+# THE SAVE GUARD, IN THE THREE WAYS IT CAN ANSWER, ON DOCUMENTS IT CAN ACTUALLY REACH.
+#
+# WHAT IS NOT TESTED HERE, and why that is right rather than an omission: a TRUNCATED tab never reaches the guard. A file
+# over the cap opens read-only (LargeOpen.prepare sets editable=false for a cut file, LargeOpen.apply copies it to
+# doc.readOnly), and save() returns with "Read-only: ..." before the guard is asked anything - deliberately, because saving a
+# window would truncate the rest of the file. The guard therefore protects the case below: a tab opened while the file FIT,
+# whose file then changes outside the app. If a future change makes a truncated window editable, this row's third arm is the
+# one that will notice the guard is now on a path it was never measured on.
+row_external() {
+  enter_row 4 || return 1
+  alive && ! crashed || { blocked external "the app is not alive at this row's own turn, or a crash/ANR is in this window, so this row has no reading of its own (paths.txt)" fail; return 1; }
+  local L0 S0; L0=$(dev_size "$EXT1"); S0=$(dev_sha "$EXT1")
+  case "${L0:-}" in ''|*[!0-9]*) blocked external "the fixture's length could not be read from the device ('${L0:-none}'), so there is no baseline to compare a save against (paths.txt)"; return 1 ;; esac
+  open_by_name "ext1-$TAG.txt" opened-ext1 || { blocked external "no readable hierarchy after opening ext1-$TAG.txt: $PROBE_WHY"; return 1; }
+  tab_open opened-ext1 "ext1-$TAG.txt" || { blocked external "no tab names ext1-$TAG.txt, so the file did not open and the guard is not measured (opened-ext1.xml)"; return 1; }
+  buffer_has opened-ext1 "line 1 " || { blocked external "the dump holds no text from the file, so the editor did not take it (opened-ext1.xml)"; return 1; }
+
+  # ARM 3 FIRST: NOTHING CHANGED OUTSIDE, SO THE SAVE MUST LAND. This is the arm that catches a guard that cannot allow - a
+  # length baseline read at the wrong moment, or compared after the write, refuses every save while both refusing arms below
+  # still pass. A wall is a worse failure than a hole: a hole loses one edit silently, a wall loses the habit of trusting the app.
+  local MK3 OK3 REF3 A3=no
+  MK3=$(mark_log)
+  ctrl 47; sleep 3                       # Ctrl+S
+  OK3=$(grep_since "$MK3" 'op=save result=ok'); REF3=$(grep_since "$MK3" 'why=changed-on-disk')
+  [ -n "$OK3" ] && [ -z "$REF3" ] && A3=yes
+
+  # ARM 2: THE FILE CHANGED IN PLACE WITH ITS LENGTH UNCHANGED, so only the hash can see it. The refusal has to name both
+  # hashes and show the lengths equal, which is what tells a hash refusal from a length refusal.
+  adb shell "printf 'Q' | dd of='$EXT1' bs=1 seek=10 conv=notrunc" >/dev/null 2>&1
+  local L2 S2; L2=$(dev_size "$EXT1"); S2=$(dev_sha "$EXT1")
+  local MK2 REF2 R2L R2D R2H R2DH A2=no
+  MK2=$(mark_log)
+  ctrl 47; sleep 3
+  REF2=$(grep_since "$MK2" 'why=changed-on-disk')
+  R2L=$(ev_field "$REF2" recordedFileLength); R2D=$(ev_field "$REF2" diskFileLength)
+  R2H=$(ev_field "$REF2" recordedHash); R2DH=$(ev_field "$REF2" diskHash)
+  [ -n "$REF2" ] && [ -n "$R2L" ] && [ "$R2L" = "$R2D" ] && [ -n "$R2H" ] && [ "$R2H" != "$R2DH" ] && [ "$S2" != "$S0" ] && A2=yes
+
+  # ARM 1: THE FILE GREW PAST THE CAP WHILE ITS TAB WAS OPEN - the case a window-shaped hash cannot see, on a second fixture so
+  # this arm's baseline is its own. The refusal must name the length it recorded and the longer length it found.
+  open_by_name "ext2-$TAG.txt" opened-ext2 || { blocked external "no readable hierarchy after opening ext2-$TAG.txt: $PROBE_WHY"; return 1; }
+  tab_open opened-ext2 "ext2-$TAG.txt" || { blocked external "no tab names ext2-$TAG.txt, so the second fixture did not open (opened-ext2.xml)"; return 1; }
+  local L1BEFORE; L1BEFORE=$(dev_size "$EXT2")
+  adb shell "dd if=/dev/zero bs=1024 count=1100 2>/dev/null | tr '\\0' 'y' >> '$EXT2'" >/dev/null 2>&1
+  local L1AFTER; L1AFTER=$(dev_size "$EXT2")
+  local MK1 REF1 R1L R1D A1=no
+  MK1=$(mark_log)
+  ctrl 47; sleep 3
+  REF1=$(grep_since "$MK1" 'why=changed-on-disk')
+  R1L=$(ev_field "$REF1" recordedFileLength); R1D=$(ev_field "$REF1" diskFileLength)
+  case "${R1L:-}:${R1D:-}" in *[!0-9:]*) : ;; *) [ -n "$REF1" ] && [ "$R1D" -gt "$R1L" ] && [ "$R1L" = "$L1BEFORE" ] && A1=yes ;; esac
+  { printf 'ext_arm_allow=%s\next_arm_hash=%s\next_arm_length=%s\next_len_before=%s\next_len_after=%s\next_refused_len=%s\next_refused_disklen=%s\next_refused_hash=%s\next_refused_diskhash=%s\n' \
+      "$A3" "$A2" "$A1" "${L1BEFORE:-none}" "${L1AFTER:-none}" "${R1L:-none}" "${R1D:-none}" "${R2H:-none}" "${R2DH:-none}" >> "$OUT/paths.txt"; }
+  if [ "$A3$A2$A1" = yesyesyes ]; then
+    res EXTERNAL-CHANGE "${FEAT['EXTERNAL-CHANGE']}" 1 "paths.txt saved-ext1.xml changed-ext1.xml grown-ext2.xml (nothing changed and the save landed: '$OK3'; a byte rewritten inside the window with the length unchanged refused and named both hashes '$R2H' -> '$R2DH' with both lengths $R2L; the second file grown from ${L1BEFORE:-?} to ${L1AFTER:-?} bytes refused and named the length it recorded $R1L against the length it found $R1D. What this row does not measure: a truncated tab, which never reaches the guard because it is read-only - saving a window would truncate the rest of the file)$(cont_note)"
+  else
+    blocked external "the guard answered $A3/A2/A1 for allow/in-place/grown (paths.txt: recorded '$R1L' found '$R1D' for the grown file ${L1BEFORE:-?} -> ${L1AFTER:-?}, hashes '$R2H' -> '$R2DH' with lengths '$R2L'/'$R2D' for the in-place change, and the unchanged save line '$OK3')" fail
+  fi
   return 0
 }
 
