@@ -21,6 +21,7 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 . "$HERE/lib/anr.inc.sh"
 . "$HERE/lib/ready.inc.sh"
 . "$HERE/lib/dump.inc.sh"
+. "$HERE/lib/panel.inc.sh"
 . "$HERE/lib/row_cells.inc.sh"
 . "$HERE/lib/storage.inc.sh"
 CTRL=113; SHIFT=59; ENTER=66; DOWN=20
@@ -128,7 +129,7 @@ run_flow() {
 
   # ---- a terminal, so the switch has one to talk about ---------------------------------------------------
   skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
-  ctrl 38; sleep 2
+  ensure_panel pane-open 4 || { blocked open "no TerminalPane node appeared after four Ctrl+J checks, so the panel never came up (panel.txt)"; return 1; }
   probe pane-open || { blocked open "no readable hierarchy after Ctrl+J: $PROBE_WHY"; return 1; }
 
   # ---- the state the row is about: all-files access removed ---------------------------------------------
@@ -139,7 +140,7 @@ run_flow() {
     *deny*) : ;;
     *) blocked ungrant "the appop could not be removed (it reads back '${AFTER:-nothing}'), so this run is not in the state the row is about (setup.txt)"; return 1 ;;
   esac
-  ctrl 38; sleep 1
+  ensure_hidden pane-hidden 4 || { blocked switch "the terminal panel could not be hidden, and the picker cannot be driven over it (panel.txt)"; return 1; }
 
   # ---- the switch, by keys -------------------------------------------------------------------------------
   cshift 44; sleep 2

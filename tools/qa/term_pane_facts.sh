@@ -25,6 +25,7 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 . "$HERE/lib/anr.inc.sh"
 . "$HERE/lib/ready.inc.sh"
 . "$HERE/lib/dump.inc.sh"
+. "$HERE/lib/panel.inc.sh"
 . "$HERE/lib/row_cells.inc.sh"
 . "$HERE/lib/storage.inc.sh"
 . "$HERE/lib/text_attrs.inc.sh"
@@ -193,7 +194,7 @@ run_flow() {
   if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
 
   skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
-  ctrl 38; sleep 2
+  ensure_panel pane-open 4 || { blocked open "no TerminalPane node appeared after four Ctrl+J checks, so the panel never came up (panel.txt)"; return 1; }
   wait_pane pane-open 12 || { blocked open "no TerminalPane node appeared within 12s of Ctrl+J, so there was no terminal to read (see pane-open.xml)"; return 1; }
   idle_wait pane-open 15; local irc=$?
   [ "$irc" != 0 ] && { blocked open "the terminal pane could not be read after Ctrl+J (idle_wait exit $irc)"; return 1; }
