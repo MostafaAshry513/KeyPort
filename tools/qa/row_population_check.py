@@ -238,6 +238,12 @@ def unsatisfied(declared, written):
     """Declared ids with no row. A row may carry a suffix on a declared id: a script that builds the id by
     concatenation (`res L1$T`) declares L1 and writes L1-PORT. Each declared id still needs its own row, and
     the longest declaration claims the row first, so one row cannot satisfy two declarations.
+
+    THE TAG A SCRIPT CONCATENATES NEED NOT BE SEPARATED. landscape_rows.sh declares L1 and writes L1A and L1B, one per
+    pass, and the separator rule read all ten of its declared ids as never reached: run 49131414464 wrote 20 rows with
+    0 FAIL and its job was red on "0 of 10 row ids the index declares have a row" - an instrument that could not pass,
+    reddening a green ledger, which is the shape this whole day has been removing. A suffix of one to three LETTERS is a
+    tag; a suffix that starts with a digit is not, so L1 still cannot claim L10.
     """
     used, missing = set(), []
     for d in sorted(declared, key=len, reverse=True):
@@ -245,7 +251,7 @@ def unsatisfied(declared, written):
         for w in sorted(written, key=len, reverse=True):
             if w in used:
                 continue
-            if w == d or (w.startswith(d) and w[len(d)] in '-._:'):
+            if w == d or (w.startswith(d) and (w[len(d)] in '-._:' or re.match(r'^[A-Za-z]{1,3}$', w[len(d):]))):
                 hit = w
                 break
         if hit is None:
@@ -307,8 +313,13 @@ def check_index(script, results, excepted=None):
     written = set(ledger_ids(results))
     missing = unsatisfied(declared, written)
     extra = sorted(written - set(declared))
+    # THE HEADER COUNTS WHAT THE RULE COUNTED. It said "0 of 10 row ids the index declares have a row" over a ledger
+    # whose ten declared ids all had one, because it intersected the raw sets and a templated id (L1 against L1A) is never
+    # equal to the row it produces. The count is now the pairing the red line uses: declared ids minus the ones with no
+    # row. A header that disagrees with the verdict under it is the same defect as a row that reports PASS over a
+    # subject it could not reach.
     print('row population: %d of %d row ids the index declares have a row in %s'
-          % (len(declared & written), len(declared), results))
+          % (len(declared) - len(missing), len(declared), results))
     print('  declared by: the index (doc_rows_check on this script), %d id(s); %d written that the index does not carry'
           % (len(declared), len(written - set(declared))))
     if extra:
@@ -575,13 +586,23 @@ resl L2 "f" 0 "e"
                            '| c1 | s | PASS | clean | p |\n| c2 | s | PASS | clean | p |\n| c3 | s | PASS | clean | p |\n')
     open(cshort, 'w').write('| Case | State | Result | Findings | Shot |\n| --- | --- | --- | --- | --- |\n'
                             '| c1 | s | PASS | clean | p |\n')
-    suf, sufshort = os.path.join(px, 'suffix.md'), os.path.join(px, 'suffixshort.md')
+    suf, sufshort, sufbare = (os.path.join(px, 'suffix.md'), os.path.join(px, 'suffixshort.md'),
+                              os.path.join(px, 'suffixbare.md'))
     open(suf, 'w').write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n'
                          '| I1-A | one | PASS | e |\n| I2-B | two | PASS | e |\n')
     open(sufshort, 'w').write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n'
                               '| I1-A | one | PASS | e |\n| I1-C | one | PASS | e |\n')
+    # A TAG CONCATENATED WITH NO SEPARATOR, which is what landscape_rows.sh does with $T. Run 49131414464 wrote 20 rows,
+    # 0 FAIL, and this check read all ten declared ids as never reached because L1A does not start with "L1-".
+    open(sufbare, 'w').write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n'
+                             '| I1A | one | PASS | e |\n| I2B | two | PASS | e |\n')
+    sufdigit = os.path.join(px, 'suffixdigit.md')
+    open(sufdigit, 'w').write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n'
+                              '| I10 | one | PASS | e |\n| I2 | two | PASS | e |\n')
     for label, got, want in (
         ('an id built by concatenation matches its row', check_index(isp, suf), 0),
+        ('a tag with no separator is a suffix too', check_index(isp, sufbare), 0),
+        ('a digit suffix is not a tag, so I1 cannot claim I10', check_index(isp, sufdigit), 1),
         ('two rows on one declaration do not stand in for two declarations', check_index(isp, sufshort), 1),
         ('every id the index declares has a row', check_index(isp, ifull), 0),
         ('an index id with no row is a red', check_index(isp, ishort), 1),
