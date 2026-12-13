@@ -2758,15 +2758,15 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         // naming a path would be a claim it cannot check. What the switch can say is true and useful: the folder the
         // project moved to, and the chord that starts a shell there.
         if (terms.any { it.linkCwd().isNotEmpty() }) {
-            // THE FOLDER IS ONLY PROMISED WHEN A NEW SHELL CAN ACTUALLY START THERE. startShell takes the project path only
-            // when it is a directory the app can see and otherwise falls back to the app home (TerminalPane.startShell), so
-            // without all-files access a user would be told a new terminal opens in a folder it will not open in. That is
-            // exactly the state a fresh user is in while keyboard-only folder authorization is still unsolved, so the path
-            // is left out of the sentence rather than promised and broken.
+            // THE FOLDER IS ONLY PROMISED WHEN A NEW SHELL CAN ACTUALLY START THERE, and the test is the pane's own:
+            // startShell takes projectPathProvider() only when it is a directory, and projectFsPath() answers null for a
+            // tree on a volume that is not primary or home as well as for a path that is not a directory. So all-files
+            // access alone does not make the promise true - a project on an SD card keeps it false - and the notice asks
+            // the same question the shell will ask instead of a nearby one.
             val where = if (path.isEmpty()) next.name else path
             say(
                 "term.cwd",
-                if (allFilesGranted()) "Terminals keep the folder they started in; Ctrl+Shift+` opens a new one in /$where"
+                if (projectFsPath() != null) "Terminals keep the folder they started in; Ctrl+Shift+` opens a new one in /$where"
                 else "Terminals keep the folder they started in; Ctrl+Shift+` opens a new one",
             )
         }
