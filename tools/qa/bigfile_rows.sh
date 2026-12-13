@@ -222,20 +222,33 @@ goto_prompt_present() { grep -q -e 'Go to line' -e '(Enter go)' "$OUT/$1.xml" 2>
 # either is the field, and its text says whether the typed number landed there.
 # THE TYPED NUMBER IS ITS OWN NODE. Run 49112533874's pre-submit dump carried text="400" beside the caret-and-hint node
 # text="█   (Enter go)", and a reader that only knew the hint node reported an empty field for a field that held the number.
-field_node() { # dump : the goto field's value (digits, else the caret/hint node), its focused state, and the hint node
+# THE TYPED NUMBER IS ITS OWN NODE, ON THE HINT'S ROW. Run 49112533874's pre-submit dump carried text="400" beside the
+# caret-and-hint node text="█   (Enter go)". A first-match over the whole dump would take a gutter number or a counter before it
+# ever reached the field, so the value node is the digit-only node whose row matches the hint's and which sits to its left.
+field_node() { # dump : the goto field's value, its focused state, and the hint node
   python3 - "$OUT/$1.xml" <<'PYF'
 import sys, re, html
 x = open(sys.argv[1], errors='ignore').read()
 NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+def bounds(n):
+    m = re.search('bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    return tuple(int(g) for g in m.groups()) if m else None
 nodes = []
 for m in re.finditer(NODE, x):
     n = m.group(0)
     t = re.search(' text="([^"]*)"', n)
     f = re.search(' focused="([^"]*)"', n)
-    nodes.append((html.unescape(t.group(1)) if t else '', f.group(1) if f else '?'))
-digits = [x for x in nodes if x[0].strip().isdigit()]
-hint   = [x for x in nodes if ('\u2588' in x[0]) or ('Enter go' in x[0])]
-val, foc = (digits[0] if digits else (hint[0] if hint else ('', '?')))
+    nodes.append((html.unescape(t.group(1)) if t else '', f.group(1) if f else '?', bounds(n)))
+hint = [n for n in nodes if ('\u2588' in n[0]) or ('Enter go' in n[0])]
+val, foc = ('', '?')
+if hint:
+    ht, hf, hb = hint[0]
+    foc = hf
+    if hb:
+        row = [n for n in nodes if n[0].strip().isdigit() and n[2]
+               and abs(n[2][1] - hb[1]) <= 8 and n[2][2] <= hb[0]]
+        if row:
+            val = row[-1][0].strip()
 print('\t'.join([val, foc, hint[0][0] if hint else '']))
 PYF
 }
@@ -467,33 +480,40 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   # 'line 400 ') held no status line at all, because the go-to bar's keyboard was still up over the bottom row. So the row
   # dismisses the keyboard - BACK, only when the IME is actually shown, so nothing else is pressed - and dumps again before it
   # is allowed to call the status line absent.
-  local POSTDUMP=postenter IME_DISMISSED=no IME_AFTER_DISMISS="" TARGET_DRAWN=no
-  if [ -z "$(status_line postenter)" ]; then
-    grep -q 'line 400 ' "$OUT/postenter.xml" 2>/dev/null && TARGET_DRAWN=yes
-    if [ "$(ime_shown)" = true ]; then
-      key back; sleep 2; IME_DISMISSED=yes
-      if probe afterime; then
-        POSTDUMP=afterime; IME_AFTER_DISMISS=$(ime_shown)
-        LN_AFTER=$(sfield "$(status_fields "$(status_line afterime)")" ln)
-        POST_PROMPT=no; goto_prompt_present afterime && POST_PROMPT=yes
-        grep -q 'line 400 ' "$OUT/afterime.xml" 2>/dev/null && TARGET_DRAWN=yes
-      fi
+  # THE DISMISS NEVER SPEAKS FOR THE PROMPT. barKey's GOTO arm maps BACK and ESCAPE to goFocus(FOCUS.EDITOR) at :3025, so a BACK
+  # sent while the bar is still up closes the bar itself - and goto_prompt_after is the one fact the verdict hangs on. So the prompt
+  # state is read once, from the dump after the Enter, and the dismiss records its own fields. The BACK is skipped when that dump
+  # still shows the bar, because there it cannot dismiss a keyboard without closing the bar too.
+  local POSTDUMP=postenter IME_DISMISSED=no IME_AFTER_DISMISS="" TARGET_DRAWN=no PROMPT_AFTER_DISMISS=""
+  grep -q 'line 400 ' "$OUT/postenter.xml" 2>/dev/null && TARGET_DRAWN=yes
+  if [ -z "$(status_line postenter)" ] && [ "$POST_PROMPT" = no ] && [ "$(ime_shown)" = true ]; then
+    key back; sleep 2; IME_DISMISSED=yes
+    if probe afterime; then
+      POSTDUMP=afterime; IME_AFTER_DISMISS=$(ime_shown)
+      LN_AFTER=$(sfield "$(status_fields "$(status_line afterime)")" ln)
+      PROMPT_AFTER_DISMISS=no; goto_prompt_present afterime && PROMPT_AFTER_DISMISS=yes
+      grep -q 'line 400 ' "$OUT/afterime.xml" 2>/dev/null && TARGET_DRAWN=yes
     fi
-    { printf 'goto_ime_dismissed=%s\ngoto_ime_shown_after_dismiss=%s\ngoto_editor_has_target=%s\ngoto_ln_after=%s\n' \
-        "$IME_DISMISSED" "${IME_AFTER_DISMISS:-}" "$TARGET_DRAWN" "${LN_AFTER:-}" >> "$OUT/paths.txt"; }
   fi
+  { printf 'goto_ime_dismissed=%s\ngoto_ime_shown_after_dismiss=%s\ngoto_prompt_after_dismiss=%s\ngoto_editor_has_target=%s\ngoto_ln_after=%s\n' \
+      "$IME_DISMISSED" "${IME_AFTER_DISMISS:-}" "${PROMPT_AFTER_DISMISS:-}" "$TARGET_DRAWN" "${LN_AFTER:-}" >> "$OUT/paths.txt"; }
   KEYW=$(key_window "$MK"); KDIG=$(key_digits "$MK"); KENTER=$(key_enter "$MK"); KDIGG=$(key_digit_goto "$MK")
   { printf 'goto_attempt=enter\ngoto_field_text=%s\ngoto_field_hint=%s\ngoto_field_focused=%s\ngoto_line_count=%s\ngoto_ln_before=%s\ngoto_ime_before=%s\ngoto_prompt_after=%s\ngoto_ime_after=%s\ngoto_ln_after=%s\ngoto_keys=%s\ngoto_digit_keydowns=%s\ngoto_digit_keydowns_at_goto=%s\ngoto_enter_keydowns=%s\n' \
       "$PRE_FIELD" "$PRE_HINT" "$PRE_FOCUS" "${LINE_COUNT:-}" "${PRE_LN:-}" "$PRE_IME" "$POST_PROMPT" "$POST_IME" "${LN_AFTER:-}" "$KEYW" "$KDIG" "$KDIGG" "$KENTER" >> "$OUT/paths.txt"; }
-  [ "${LN_AFTER:-}" = 400 ] && JUMPED=enter
+  # TWO WITNESSES THAT THE CARET MOVED: the status line's Ln, and the drawn target line in the editor. A run whose keyboard keeps
+  # the status line out of the hierarchy still saw the jump, and a row that called that a lost jump would red a true PASS.
+  local JUMP_WITNESS=""
+  if [ "${LN_AFTER:-}" = 400 ]; then JUMPED=enter; JUMP_WITNESS="the status line reads Ln 400"
+  elif [ "$TARGET_DRAWN" = yes ]; then JUMPED=enter; JUMP_WITNESS="the editor draws 'line 400 ' and the status line was not in the hierarchy"; fi
+  { printf 'goto_jump_witness=%s\n' "${JUMP_WITNESS:-none}" >> "$OUT/paths.txt"; }
   # WHICH OF QA'S CASES THIS IS, from the keys and the field, and written whether or not the jump landed.
   if [ -n "$JUMPED" ]; then KCAUSE=jumped
   elif [ "${KDIG:-0}" -eq 0 ]; then
-    case "$PRE_FIELD" in *400*) KCAUSE=lostjump ;; *) KCAUSE=ours ;; esac
+    case "$PRE_FIELD" in 400) KCAUSE=lostjump ;; *) KCAUSE=ours ;; esac
   elif [ "${KENTER:-0}" -eq 0 ]; then KCAUSE=noenter
   else
     case "$PRE_FIELD" in
-      *400*) KCAUSE=lostjump ;;
+      400) KCAUSE=lostjump ;;
       "") if [ "${KDIGG:-0}" -gt 0 ]; then KCAUSE=dropped; else KCAUSE=notfocus; fi ;;
       *) KCAUSE=ours ;;
     esac
@@ -558,9 +578,16 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   # A SURFACE IS NOT ALWAYS BOTH SURFACES: run 49109478633's first attempt carried an editor node and no status line, and the row then
   # fell through its own if and wrote nothing at all. An absent status line here is NO-SIGNAL with that reason, never silence.
   if [ -z "$S1" ]; then
-    goto_stop "no dump after the submit carries a status line, so this row cannot read the caret's line (field '$PRE_FIELD' focused=$PRE_FOCUS, prompt ${PRE_PROMPT} before and ${POST_PROMPT} after, keyboard '$PRE_IME' then '$POST_IME', keyboard dismissed=${IME_DISMISSED}, the editor ${TARGET_DRAWN} carries 'line 400 ')"; return 1
-  fi
-  if [ -n "$S1" ]; then
+    # THE DRAWN TARGET IS A WITNESS ON ITS OWN (see goto_jump_witness): the row states the jump it saw and names the witness, and
+    # every check below that needs a status line is skipped rather than read off an absent one.
+    if [ -n "$JUMPED" ] && [ "$TARGET_DRAWN" = yes ]; then
+      buffer_has scrolled "line 400 " || { goto_stop "the dump after go-to-line holds no editor text carrying 'line 400 '"; return 1; }
+      tab_open scrolled "scroll-$TAG.txt" || { blocked scroll "the tab no longer names scroll-$TAG.txt after the jump (scrolled.xml)" fail; return 1; }
+      res BIG-SCROLL "${FEAT['BIG-SCROLL']}" 1 "paths.txt scrolled.xml (the editor draws 'line 400 ', the goto field held '$PRE_FIELD', the app draws this document as ${LINE_COUNT:-?} lines, and the tab names scroll-$TAG.txt; the jump is witnessed by $JUMP_WITNESS)$(cont_note)$(id_note "$MKS" 'file.window')"
+    else
+      goto_stop "no dump after the submit carries a status line, so this row cannot read the caret's line (field '$PRE_FIELD' focused=$PRE_FOCUS, prompt ${PRE_PROMPT} before and ${POST_PROMPT} after, keyboard '$PRE_IME' then '$POST_IME', keyboard dismissed=${IME_DISMISSED}, the editor ${TARGET_DRAWN} carries 'line 400 ')"; return 1
+    fi
+  else
   # jumpToLine CLAMPS TO THE LAST LINE (MainActivity.kt:3027-3030), so a miss reads Ln 500 rather than "no change" - name that case.
   if [ "${LN:-}" = 500 ]; then
     goto_stop "the status line reads Ln 500 and the app's own draw reports ${LINE_COUNT:-an unread number of} lines in this document, so the target was clamped to the last line rather than lost"; return 1
@@ -568,7 +595,7 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   buffer_has scrolled "line 400 " || { goto_stop "the dump after go-to-line holds no editor text carrying 'line 400 ' and the status line reads '${S1:-no status line}' (Ln=${LN:-none}), so the far line was not drawn"; return 1; }
   [ "${LN:-}" = 400 ] || { goto_stop "the editor text holds line 400 but the status line reads '${S1:-no status line}', not Ln 400"; return 1; }
   tab_open scrolled "scroll-$TAG.txt" || { blocked scroll "the tab no longer names scroll-$TAG.txt after the jump (scrolled.xml)" fail; return 1; }
-  res BIG-SCROLL "${FEAT['BIG-SCROLL']}" 1 "paths.txt scrolled.xml (the editor holds 'line 400 ', the status line reads '$S1' in a document the app draws as ${LINE_COUNT:-?} lines, the goto field held '$PRE_FIELD', and the tab names scroll-$TAG.txt)$(cont_note)$(id_note "$MKS" 'file.window')"
+  res BIG-SCROLL "${FEAT['BIG-SCROLL']}" 1 "paths.txt scrolled.xml (the editor holds 'line 400 ', the status line reads '$S1' in a document the app draws as ${LINE_COUNT:-?} lines, the goto field held '$PRE_FIELD', and the tab names scroll-$TAG.txt; the jump is witnessed by $JUMP_WITNESS)$(cont_note)$(id_note "$MKS" 'file.window')"
   fi
   fi
   fi
