@@ -425,17 +425,17 @@ Counts, computed from the rows below: 434 carry a guard, 226 derived, 208 proxim
 | F20-HOTEXIT-TAB | run_f01_f22.sh | 1088 | manual | - | FRESH_RC (proximity) |
 | F20-HOTEXIT-TAB | run_f01_f22.sh | 1090 | asserting | - | FRESH_RC (proximity) |
 | F20-HOTEXIT-TAB-CTL | run_f01_f22.sh | 1092 | control | - | FRESH_RC (proximity) |
-| F20-ROTATE-RESUME | rotate_rows.sh | 141 | manual | - | FRESH_RC |
-| F20-ROTATE-RESUME | rotate_rows.sh | 143 | manual | - | KP |
-| F20-ROTATE-RESUME | rotate_rows.sh | 145 | manual | - | KP (proximity) |
-| F20-ROTATE-RESUME | rotate_rows.sh | 147 | manual | - | KP (proximity) |
-| F20-ROTATE-RESUME | rotate_rows.sh | 150 | asserting | - | KP (proximity) |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 182 | manual | - | FRESH_RC |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 184 | manual | - | FRESH_RC (proximity) |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 186 | manual | - | FRESH_RC (proximity) |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 188 | manual | - | FRESH_RC (proximity) |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 190 | asserting | - | FRESH_RC (proximity) |
-| F20-ROTATE-RESUME-TAB-CTL | rotate_rows.sh | 192 | control | - | FRESH_RC (proximity) |
+| F20-ROTATE-RESUME | rotate_rows.sh | 147 | manual | - | FRESH_RC |
+| F20-ROTATE-RESUME | rotate_rows.sh | 149 | manual | - | KP |
+| F20-ROTATE-RESUME | rotate_rows.sh | 151 | manual | - | KP (proximity) |
+| F20-ROTATE-RESUME | rotate_rows.sh | 153 | manual | - | KP (proximity) |
+| F20-ROTATE-RESUME | rotate_rows.sh | 156 | asserting | - | KP (proximity) |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 189 | manual | - | FRESH_RC |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 191 | manual | - | FRESH_RC (proximity) |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 193 | manual | - | FRESH_RC (proximity) |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 195 | manual | - | FRESH_RC (proximity) |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 197 | asserting | - | FRESH_RC (proximity) |
+| F20-ROTATE-RESUME-TAB-CTL | rotate_rows.sh | 199 | control | - | FRESH_RC (proximity) |
 | F20-SETTINGS-RESTORE | run_f01_f22.sh | 939 | asserting | - | TQB1 (proximity) |
 | F21-ABI | run_f01_f22.sh | 813 | asserting | - | FRESH_RC (proximity) |
 | F21-LOGTAG | run_f01_f22.sh | 811 | asserting | - | FRESH_RC (proximity) |
