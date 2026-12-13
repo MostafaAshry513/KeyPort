@@ -256,13 +256,30 @@ def call_sites(src):
                 k += 1
             if k >= len(words) or words[k] not in EMITTERS:
                 continue
-            args = words[k + 1:]
-            cut = len(args)
-            for j, a in enumerate(args):
-                if a in SEPARATORS or _is_redirect(a):
-                    cut = j
+            # A REDIRECTION IS SKIPPED WITH ITS TARGET, NOT TREATED AS THE END OF THE COMMAND. Stopping at the first
+            # redirection token was right for `resn ... 4 args >/dev/null` and wrong for two other shapes the shell
+            # accepts: `2>/dev/null` splits into a digit plus the operator, so the digit counted as an argument, and
+            # `resn >/dev/null R ...` counted zero because the stop came before any argument. Skipping the redirection
+            # and the word after it is what the shell does with both.
+            rest = words[k + 1:]
+            args, j = [], 0
+            while j < len(rest):
+                a = rest[j]
+                if a in SEPARATORS:
                     break
-            out.append((start, words[k], cut, args[0] if args else "", args[:cut]))
+                if re.fullmatch(r"\d+", a) and j + 1 < len(rest) and _is_redirect(rest[j + 1]):
+                    j += 2
+                    if j < len(rest) and not _is_redirect(rest[j]) and rest[j] not in SEPARATORS:
+                        j += 1
+                    continue
+                if _is_redirect(a):
+                    j += 1
+                    if j < len(rest) and not _is_redirect(rest[j]) and rest[j] not in SEPARATORS:
+                        j += 1
+                    continue
+                args.append(a)
+                j += 1
+            out.append((start, words[k], len(args), args[0] if args else "", args))
         i += 1
     return out
 
@@ -452,6 +469,8 @@ resm E-SHORT "a manual row with three arguments" "this went to \\$3"
 res F-MULTI "a call whose last argument is a command substitution" $([ 1 = 1 ] && echo 1 || echo 0) "evidence"
 resn H-REDIR "a call whose output is redirected" 0 "evidence" >/dev/null
 resn I-REDIR-SPACED "a redirect with a space before its target" 0 "evidence" > /dev/null
+resn J-REDIR-FD "a numbered redirect" 0 "evidence" 2>/dev/null
+resn >/dev/null K-REDIR-LEAD "a redirect before the arguments" 0 "evidence"
 if res G-CONT "a call continued onto the next line" \\
    1 "evidence"; then :; fi
 """
