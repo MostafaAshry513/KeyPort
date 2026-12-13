@@ -60,14 +60,19 @@ sshkey_authorize() {
     # Route A, the palette command that generates the key on first use (TerminalPane.showSshKey -> showKey). The
     # Ctrl+` closes the panel it opens, which is the state every call site was written against.
     _sshkey_pal "Terminal: Show SSH Public Key"; sleep 6
-    _sshkey_adb shell input keycombination $_SSHKEY_K_CTRL $_SSHKEY_K_GRAVE; sleep 1
+    # THE PANEL STATE IS READ, NOT ASSUMED. Ctrl+` toggles the terminal (MainActivity.kt:2038-2041), and the old line pressed it
+    # because "that is the state every call site was written against" - an assumption written down. The palette command may or
+    # may not have opened the panel, so the state is read and the chord pressed only when it is wrong.
+    if declare -F ensure_hidden >/dev/null 2>&1; then ensure_hidden sshkey-panel 3 || true; else _sshkey_adb shell input keycombination $_SSHKEY_K_CTRL $_SSHKEY_K_GRAVE; fi
+    sleep 1
     SSHKEY_PUB=$(_sshkey_waitpub 40 2) || SSHKEY_PUB=""
     [ -n "$SSHKEY_PUB" ] && SSHKEY_ROUTE=palette
   fi
   if [ -z "$SSHKEY_PUB" ]; then
     # Route B: the app's own instruction when a server refuses the key - run 'key' in the terminal. This is the route
     # that survives a palette selection that never reached showSshKey, which is what the dbg-key frame shows.
-    _sshkey_adb shell input keycombination $_SSHKEY_K_CTRL $_SSHKEY_K_J; sleep 2
+    if declare -F ensure_panel >/dev/null 2>&1; then ensure_panel sshkey-term 3 || true; else _sshkey_adb shell input keycombination $_SSHKEY_K_CTRL $_SSHKEY_K_J; fi
+    sleep 2
     _sshkey_adb shell input text 'key'; sleep 1
     _sshkey_adb shell input keyevent $_SSHKEY_K_ENTER; sleep 8
     SSHKEY_PUB=$(_sshkey_waitpub 40 2) || SSHKEY_PUB=""

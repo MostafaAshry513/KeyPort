@@ -32,6 +32,15 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 . "$HERE/lib/text_attrs.inc.sh"     # the one reader of text vs content-desc
 . "$HERE/lib/type_verified.inc.sh"  # tv_type: the typed line is read back before Enter
 . "$HERE/lib/term_verified.inc.sh"  # vline/pane_state: the terminal's own input line and pane
+. "$HERE/lib/panel.inc.sh"          # ensure_panel/ensure_hidden: Ctrl+J is a toggle, so read the state
+
+# PROVE THE CALL, NOT JUST THE INCLUDE. An undefined helper returns 127, and a guard written as `ensure_panel ... || blocked`
+# then reports a panel state for a function that does not exist - the skipaf bug of run 49084523868, one layer up. This stops
+# the run before any row if the include did not land.
+for _fn in ensure_panel ensure_hidden; do
+  declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so lib/panel.inc.sh was not sourced" >&2; exit 3; }
+done
+
 
 CTRL=113; SHIFT=59; TAB=61; ENTER=66; DOWN=20; RIGHT=22; BACK=4; DEL=67; MOVE_END=123
 # THE SHARED TERMINAL HELPERS PRESS "enter" BY NAME, and `adb shell input keyevent enter` is not a key Android knows:
