@@ -182,6 +182,36 @@ run_flow() {
   adb shell am force-stop "$PKG" >/dev/null 2>&1; sleep 1
   adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 4
   skipaf || true
+  # THE APP'S OWN PUBLIC KEY, FROM ITS OWN STORAGE. Run 49107999817's terminal showed the connect reaching the runner, the host key
+  # pinned and then "Failed: Auth fail for methods 'publickey,password'" - the app's key was not in the runner's authorized_keys. It
+  # does not have to be scraped off the screen: SshVault stores the public key as the plaintext pref "pub" in keyport_ssh.xml
+  # (SshVault.kt:15,:32), and the build is app-debug so run-as can read it. A terminal first, so the identity exists, then the pref,
+  # then the append.
+  adb shell input keycombination $CTRL 59 68; sleep 2      # Ctrl+Shift+` : Terminal: New Terminal
+  probe term-key || true
+  type_text "key"; sleep 1; key enter; sleep 3
+  probe key-cmd || true
+  adb shell run-as $PKG cat /data/data/$PKG/shared_prefs/keyport_ssh.xml > "$OUT/keyport_ssh.xml" 2>/dev/null
+  local PUBKEY
+  PUBKEY=$(python3 - "$OUT/keyport_ssh.xml" <<'PYK'
+import sys, re, html
+try:
+    x = open(sys.argv[1], errors='ignore').read()
+except OSError:
+    raise SystemExit(0)
+m = re.search(r'<string name="pub">([^<]*)</string>', x)
+print(html.unescape(m.group(1)).strip() if m else '')
+PYK
+)
+  { printf 'pubkey_found=%s\npubkey_head=%s\n' "$([ -n "$PUBKEY" ] && echo yes || echo no)" "$(printf '%s' "$PUBKEY" | cut -c1-60)" >> "$OUT/paths.txt"; }
+  if [ -n "$PUBKEY" ]; then
+    sudo mkdir -p /home/qa/.ssh 2>/dev/null
+    printf '%s\n' "$PUBKEY" | sudo tee -a /home/qa/.ssh/authorized_keys >/dev/null 2>&1 \
+      && sudo chown -R qa:qa /home/qa/.ssh 2>/dev/null && sudo chmod 700 /home/qa/.ssh 2>/dev/null \
+      && sudo chmod 600 /home/qa/.ssh/authorized_keys 2>/dev/null \
+      && echo 'pubkey appended to /home/qa/.ssh/authorized_keys' >> "$OUT/paths.txt" \
+      || echo 'pubkey append FAILED' >> "$OUT/paths.txt"
+  fi
   local MKS; MKS=$(mark_log)
   adb shell input keycombination $CTRL 59 44; sleep 2      # Ctrl+Shift+P: the commands palette
   type_text "Terminal: SSH connect"; sleep 1; key enter; sleep 2

@@ -298,11 +298,13 @@ run_flow() {
   # A 14 MB file of numbered lines, with the run's tag on the LAST line: over the 1 MiB cap (LargeFileStrategy.NORMAL_MAX_BYTES,
   # 1L shl 20) so the app must open it as a capped preview.
   adb shell "awk 'BEGIN{for(i=1;i<400000;i++) printf \"line %d %s\\n\", i, \"xxxxxxxxxxxxxxxxxxxxxxxx\"; printf \"SCROLL-$TAG\\n\"}' > '$BIG'" >/dev/null 2>&1
-  # THE UNDER-CAP DOCUMENT, AND ITS EDITABLE TWIN. 20000 lines of "line <n> " + 24 x's is 708894 bytes, 35.44 bytes a line, so it
-  # opens uncapped and editable; line 19000 begins at byte 672858, well inside a 1 MiB prefix. The old row asked for line 400000,
-  # which a 1 MiB capped view cannot hold (28554 lines). ctrl-<tag>.txt is a byte copy used by BIG-NO-EDIT's control, so the
-  # control's keystroke cannot modify the file BIG-SCROLL measures.
-  adb shell "awk 'BEGIN{for(i=1;i<=20000;i++) printf \"line %d %s\\n\", i, \"xxxxxxxxxxxxxxxxxxxxxxxx\"}' > '$SCROLL'" >/dev/null 2>&1
+  # THE UNDER-CAP DOCUMENT, AND ITS EDITABLE TWIN, SIZED TO THE DUMP RATHER THAN TO THE CAP. The editor publishes its whole text as ONE
+  # accessibility node, and LargeOpen.kt:11-13 says what that costs: "a 2 MB single node is not something the dump tool can walk (it
+  # dies in AccessibilityNodeInfoDumper.childNafCheck)". Run 49107999817's 708894-byte fixture opened in NORMAL mode - its status line
+  # read "Ln 1, Col 1  UTF-8  LF" with no read-only field - and still published no editor node, so the row's witness never existed.
+  # 500 lines of "line <n> " + 24 x's is 16892 bytes, 33.8 bytes a line, and line 400 begins at byte 13458: at 2400x1080/420dpi the
+  # first screen holds about 45 lines, so 400 is nine screens down - far past the first window and small enough to be dumped.
+  adb shell "awk 'BEGIN{for(i=1;i<=500;i++) printf \"line %d %s\\n\", i, \"xxxxxxxxxxxxxxxxxxxxxxxx\"}' > '$SCROLL'" >/dev/null 2>&1
   adb shell "cp '$SCROLL' '$CTRLFILE'" >/dev/null 2>&1
   # A CRLF file with a BOM: the round trip that keeps the text but not the bytes is exactly what a screen-based row cannot see.
   printf '\xef\xbb\xbfalpha-%s\r\nbeta\r\ngamma\r\n' "$TAG" > "$OUT/crlf.txt"
@@ -377,7 +379,7 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
     waiting scroll "the Ctrl+G chord opened the find bar ('Find: ' in gotoline.xml), so the number below would have been a search term and no jump could happen - the chord, not the app"
   else
   # THE GOTO FIELD ACCEPTS DIGITS ONLY (MainActivity.kt:3031-3035), so the typed number cannot leak a character into the buffer.
-  type_text "19000"; sleep 1; key enter; sleep 3
+  type_text "400"; sleep 1; key enter; sleep 3
   # THE DUMP MUST CARRY A SURFACE. Run 49106352784's scrolled dump held neither a status line nor an editor node because it was taken
   # while the IME was closing and the editor was resizing, so the row read a screen that was mid-transition. Three attempts, a second
   # apart, each dump required to carry an editor node or a status line; on exhaustion the row says what every dump lacked and quotes
@@ -404,14 +406,14 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   S1=$(status_line scrolled); F1=$(status_fields "$S1"); LN=$(sfield "$F1" ln)
   { printf 'scroll_status_line_after=%s\nscroll_ln=%s\n' "$S1" "${LN:-}" >> "$OUT/paths.txt"; }
   if [ -n "$S1" ]; then
-  # jumpToLine CLAMPS TO THE LAST LINE (MainActivity.kt:3027-3030), so a miss reads Ln 20000 rather than "no change" - name that case.
-  if [ "${LN:-}" = 20000 ]; then
-    blocked scroll "the status line reads Ln 20000, the fixture's last line, so the go-to-line target was clamped: the chord or the number did not land (paths.txt)" fail; return 1
+  # jumpToLine CLAMPS TO THE LAST LINE (MainActivity.kt:3027-3030), so a miss reads Ln 500 rather than "no change" - name that case.
+  if [ "${LN:-}" = 500 ]; then
+    blocked scroll "the status line reads Ln 500, the fixture's last line, so the go-to-line target was clamped: the chord or the number did not land (paths.txt)" fail; return 1
   fi
-  buffer_has scrolled "line 19000 " || { blocked scroll "the dump after go-to-line holds no editor text carrying 'line 19000 ' and the status line reads '${S1:-no status line}' (Ln=${LN:-none}), so the far line was not drawn - a Ln other than 19000 is the number not taking (scrolled.xml paths.txt)" fail; return 1; }
-  [ "${LN:-}" = 19000 ] || { blocked scroll "the editor text holds line 19000 but the status line reads '${S1:-no status line}', not Ln 19000 (paths.txt)" fail; return 1; }
+  buffer_has scrolled "line 400 " || { blocked scroll "the dump after go-to-line holds no editor text carrying 'line 400 ' and the status line reads '${S1:-no status line}' (Ln=${LN:-none}), so the far line was not drawn - a Ln other than 400 is the number not taking (scrolled.xml paths.txt)" fail; return 1; }
+  [ "${LN:-}" = 400 ] || { blocked scroll "the editor text holds line 400 but the status line reads '${S1:-no status line}', not Ln 400 (paths.txt)" fail; return 1; }
   tab_open scrolled "scroll-$TAG.txt" || { blocked scroll "the tab no longer names scroll-$TAG.txt after the jump (scrolled.xml)" fail; return 1; }
-  res BIG-SCROLL "${FEAT['BIG-SCROLL']}" 1 "paths.txt scrolled.xml (the editor holds 'line 19000 ', the status line reads '$S1', and the tab names scroll-$TAG.txt)$(cont_note)$(id_note "$MKS" 'file.window')"
+  res BIG-SCROLL "${FEAT['BIG-SCROLL']}" 1 "paths.txt scrolled.xml (the editor holds 'line 400 ', the status line reads '$S1', and the tab names scroll-$TAG.txt)$(cont_note)$(id_note "$MKS" 'file.window')"
   fi
   fi
   fi
