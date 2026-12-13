@@ -144,6 +144,10 @@ row re-earns its place when the product shows the notice and the row asserts it 
   PERSIST-REOPEN, PERSIST-UNSAVED, BIG-CAP, BIG-SCROLL, BIG-NO-EDIT, ENC-ROUNDTRIP, F20-ROTATE-RESUME,
   F20-ROTATE-RESUME-TAB. F20-ROTATE-RESUME-TAB-CTL passed as the control that proves the rotate verdict refuses a lost
   cursor, a wrong column and a missing measured column; it certifies the verdict, not the app.
+- WHAT THE TWO ROTATE ROWS MEASURE, because their captions used to imply more: the in-place config-change path, not a
+  restore path. The manifest declares orientation and screenSize in configChanges, so a rotation never recreates the
+  activity and no restore branch is ever logged; the row prints the system's own "Config changes=" line as the witness of
+  the change and the app's restore branches beside it, and no restore branch is the expected reading rather than a miss.
 - The nine MANUAL rows are L2A, L2B, L4A, L4B, L5A, L5B, L7A, L7B and PERSIST-KILL-KIND: L2A, L2B, L5A and L5B carry
   NO-SIGNAL evidence, and L4A, L4B, L7A, L7B and KILL-KIND are judgement rows. L7A and L7B are MANUAL and not PASS: the row's
   verdict is a foreground check, so it says nothing about whether the popup is on screen, and QA ruled it out of the certified

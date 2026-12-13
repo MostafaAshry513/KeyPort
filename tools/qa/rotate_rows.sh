@@ -162,6 +162,13 @@ config_changes() { # $1 = first logcat line : the system's own config changes in
 }
 # HOW MANY CARE T READINGS THE RESUMED DUMP OFFERS. A dump holding two "Ln n, Col n" strings can be read as the wrong one,
 # and a lost caret and a mis-read screen are the two things this row exists to tell apart (run 48851744194 could not).
+status_candidates_list() { # dump name : the "Ln n, Col n" strings themselves, comma separated
+  python3 - "$OUT/$1.xml" <<'PYL'
+import re, sys
+x = open(sys.argv[1], errors='ignore').read()
+print(', '.join(re.findall(r'Ln \d+, Col \d+', x)) or 'none')
+PYL
+}
 status_candidates() { # dump name : how many "Ln n, Col n" strings the dump holds
   python3 - "$OUT/$1.xml" <<'PYC'
 import re, sys
@@ -294,6 +301,12 @@ elif [ -n "${IME_BACK_WHY:-}" ]; then
   row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/caret with the activity not recreated" "$IME_BACK_WHY (paths.txt)"
 elif [ "$SETTLED" = no ]; then
   row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/caret with the activity not recreated" "the caret could not be read from a settled screen: $SETTLE_WHY; the resumed dump s16 itself reads '$(rot_state s16)' and holds $(status_candidates s16) 'Ln n, Col n' candidate(s), so a screen with no candidate is a reading that was never there and one with several is one this row may have read wrongly; before the rotate the welcome overlay was up: $WELCOME_UP and the editor's status line was drawn: $EDITOR_DRAWN (paths.txt)"
+elif [ "$(status_candidates s16)" -gt 1 ]; then
+  # THE INSTRUMENT NAMED A DOUBT AND THEN ANSWERED IT ANYWAY. Printing the candidate count beside a reading the row took
+  # from a dump holding several is the same shape as an empty dump printed as a product red: the row says it may have read
+  # the wrong one and then reads it. A dump with more than one "Ln n, Col n" cannot say which is the editor's caret, so this
+  # is NO-SIGNAL with the candidates named - not a pass, not a fail, and not a guess between them.
+  row_ns F20-ROTATE-RESUME "rotate + background + resume keeps text/caret with the activity not recreated" "the resumed dump holds $(status_candidates s16) 'Ln n, Col n' candidates ($(status_candidates_list s16)), so this row cannot tell which one is the editor's caret - a lost caret and a screen read from the wrong node look the same here, and the count does not make it able to pick (s16.xml)"
 else
   ok=$(rotate_ok "$S" "$PRE_COL")
   # WHAT THIS ROW MEASURES, in its own words: the caret on the SAME activity across a config change the system applied in
@@ -347,6 +360,10 @@ elif [ -n "${IME_BACK_WHY:-}" ]; then
   row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "$IME_BACK_WHY (paths.txt)"
 elif [ "$SETTLED" = no ]; then
   row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the caret could not be read from a settled screen: $SETTLE_WHY; before the rotate the welcome overlay was up: $TWELCOME_UP and the editor's status line was drawn: $TEDITOR_DRAWN (paths.txt)"
+elif [ "$(status_candidates s16t)" -gt 1 ]; then
+  # THE SAME RULE AS ITS SIBLING, from the same reader: several candidates is a dump that cannot say which caret is the
+  # editor's, so it is NO-SIGNAL with the candidates named rather than a reading picked out of a list.
+  row_ns F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the resumed dump holds $(status_candidates s16t) 'Ln n, Col n' candidates ($(status_candidates_list s16t)), so this row cannot tell which one is the editor's caret (s16t.xml)"
 else
   res F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" $(rotate_ok "$ST" "$TPRE_COL") "the caret was '$TPRE_CARET' before the rotate (${TPRE_LINES:-?} lines drawn) and '$ST' after the resume, compared column to column against the measured $TPRE_COL; $TROT_WHY; the caret was read from a settled dump ($SETTLE_WHY); the word was in the buffer before rotating (s15tpre.xml)"
 fi
