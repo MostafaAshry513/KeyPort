@@ -119,6 +119,7 @@ blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal}
 # ONLY A HARD ABORT ENDS THE SCRIPT: the device is gone, or nothing on it can be read at all. It says so in paths.txt and stop.txt,
 # and it writes every row it never reached, so a hard abort can never look like a short ledger with no explanation.
 aborted() { local row=$1 why=$2 i
+  ABORTED=$row
   printf 'Aborted at %s: %s\n' "$row" "$why" | tee -a "$OUT/stop.txt"
   { printf 'aborted=%s %s\n' "$row" "$why"; } >> "$OUT/paths.txt"
   resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "hard abort at $row: $why"
@@ -130,6 +131,7 @@ aborted() { local row=$1 why=$2 i
 # ROWS REACHED IS COUNTED AT THE ROW'S ENTRY, BEFORE IT MEASURES ANYTHING, so a row that is entered and never writes is visible as
 # reached > written instead of disappearing into the population check.
 ROWS_REACHED=0
+ABORTED=""
 enter_row() { STAGE=$1; ROWS_REACHED=$((ROWS_REACHED + 1)); printf 'row_entered=%s\n' "${ROWS[$1]}" >> "$OUT/paths.txt"
   # THE DEVICE GOING AWAY IS THE ONE HARD ABORT A ROW ENTRY CAN SEE, and it is the only thing here that stops the script.
   adb get-state >/dev/null 2>&1 && return 0
@@ -151,6 +153,7 @@ waiting() { frame "waiting-${1}"; local why="$2"
 # A ROW THAT RUNS AFTER A WAITED ONE SAYS SO: without the note a later PASS reads as if the session ran straight through.
 cont_note() { [ -z "$CONTINUED_FROM" ] || printf ' (continued past the block at %s)' "$CONTINUED_FROM"; }
 blocked_all() { local why=$1 i
+  ABORTED=pre-rows
   frame "stopped-pre"; printf 'Stopped before the rows (nosignal): %s\n' "$why" | tee -a "$OUT/stop.txt"
   { printf 'aborted=pre-rows %s\n' "$why"; } >> "$OUT/paths.txt"
   for i in "${!ROWS[@]}"; do resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: $why"; done
@@ -425,6 +428,42 @@ run_flow() {
   if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked_all 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
 
   # ---- BIG-CAP -------------------------------------------------------------------------------------------
+  # EVERY ROW IS ITS OWN FUNCTION, SO A BLOCKED ROW ENDS ITSELF AND NOT THE SCRIPT: a `return` inside a row returns
+  # from that row. blocked() writes the row; only aborted() sets ABORTED, and the rows behind an abort are written as
+  # not run and the script stops there.
+  row_cap;      [ -z "$ABORTED" ] && row_scroll
+  [ -z "$ABORTED" ] && row_noedit
+  [ -z "$ABORTED" ] && row_roundtrip
+  return 0
+}
+
+coverage_gate() {
+  # A LEDGER THAT IS SHORTER THAN ITS ROWS IS A SILENT LOSS. Every branch above either writes its row or waits; if one falls through -
+  # as BIG-SCROLL's did in run 49109478633, where an empty status line left nothing in the else - the row is written here as a FAIL
+  # saying so, so the merge's no-FAIL check sees it and the population is never quietly short.
+  local WRITTEN_N=0 r
+  for r in "${ROWS[@]}"; do written "$r" && WRITTEN_N=$((WRITTEN_N+1)); done
+  # A ROW THAT WAS ENTERED AND NEVER WROTE IS A CODE DEFECT, AND IT IS NAMED RATHER THAN MANUFACTURED INTO A VERDICT: the row keeps
+  # no cell of its own (nothing was measured in it), and the coverage gate below reds the run by name.
+  local FELL=""
+  for r in "${ROWS[@]}"; do written "$r" || FELL="$FELL $r"; done
+  { printf 'rows_declared=%s\nrows_reached=%s\nrows_written=%s\n' "${#ROWS[@]}" "$ROWS_REACHED" "$WRITTEN_N"; } >> "$OUT/paths.txt"
+  # THE THREE COUNTERS, AND WHAT EACH MISMATCH MEANS. A coverage red is never a product FAIL: it sets the run's conclusion to not
+  # certifiable and leaves the product rows exactly as they were measured.
+  local DECL=${#ROWS[@]} COV=green WHY=""
+  # AN ABORT WRITES THE ROWS IT NEVER REACHED, so written can equal declared while nothing was measured in them: the abort is its own
+  # red, named by the row it stopped at, and it is never reported as green coverage.
+  if [ -n "${ABORTED:-}" ]; then COV=red; WHY="the script aborted at ${ABORTED}: declared $DECL, reached $ROWS_REACHED, written $WRITTEN_N, and the rows written after the abort measured nothing"
+  elif [ "$WRITTEN_N" -eq "$DECL" ]; then COV=green
+  elif [ "$ROWS_REACHED" -eq "$WRITTEN_N" ]; then COV=red; WHY="the script stopped before entering the rest: declared $DECL, reached $ROWS_REACHED, written $WRITTEN_N; never entered:$FELL"
+  else COV=red; WHY="a row was entered and never wrote a row: declared $DECL, reached $ROWS_REACHED, written $WRITTEN_N; entered and never written:$FELL"; fi
+  { printf 'coverage=%s\n' "$COV"; } >> "$OUT/paths.txt"
+  [ "$COV" = green ] || { printf 'coverage RED (not certifiable, no product finding): %s\n' "$WHY" | tee -a "$OUT/stop.txt"; printf 'not_certifiable=%s\n' "$WHY" >> "$OUT/paths.txt"; }
+  COVERAGE=$COV
+  return 0
+}
+
+row_cap() {
   enter_row 0 || return 1
   local SHA_BEFORE; SHA_BEFORE=$(dev_sha "$BIG")
   local MK; MK=$(mark_log)                 # the capture is cumulative; the window is taken before the open it judges
@@ -452,6 +491,10 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   fi
 
   # ---- BIG-SCROLL ----------------------------------------------------------------------------------------
+  return 0
+}
+
+row_scroll() {
   enter_row 1 || return 1
   # ITS OWN PRECONDITION FROM NOTHING: this row can run after another row waited or passed, so it does its own alive check, its own
   # open with its own proof, and takes its own mark.
@@ -522,7 +565,7 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
       "$PRE_FIELD" "$PRE_HINT" "$PRE_FOCUS" "${LINE_COUNT:-}" "${PRE_LN:-}" "$PRE_IME" "$POST_PROMPT" "$POST_IME" "${LN_AFTER:-}" "$KEYW" "$KDIG" "$KDIGG" "$KENTER" >> "$OUT/paths.txt"; }
   # TWO WITNESSES THAT THE CARET MOVED: the status line's Ln, and the drawn target line in the editor. A run whose keyboard keeps
   # the status line out of the hierarchy still saw the jump, and a row that called that a lost jump would red a true PASS.
-  local JUMP_WITNESS="" STATUS_STALE=no COVERAGE=green
+  local JUMP_WITNESS="" STATUS_STALE=no
   if [ "${LN_AFTER:-}" = 400 ]; then JUMPED=enter; JUMP_WITNESS="the status line reads Ln 400"
   elif [ "$TARGET_DRAWN" = yes ]; then JUMPED=enter; JUMP_WITNESS="the editor draws 'line 400 ' and the status line was not in the hierarchy"; fi
   { printf 'goto_jump_witness=%s\n' "${JUMP_WITNESS:-none}" >> "$OUT/paths.txt"; }
@@ -632,6 +675,10 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   fi
 
   # ---- BIG-NO-EDIT ---------------------------------------------------------------------------------------
+  return 0
+}
+
+row_noedit() {
   enter_row 2 || return 1
   alive && ! crashed || { blocked noedit "the app is not alive at this row's own turn, or a crash/ANR is in this window, so this row has no reading of its own (paths.txt)" fail; return 1; }
   open_by_name "big-$TAG.txt" opened-noedit || { blocked noedit "no readable hierarchy after opening big-$TAG.txt: $PROBE_WHY"; return 1; }
@@ -697,6 +744,10 @@ sys.exit(0 if (loaded >= 1 and loaded < size and abs(size-fix) <= 1.0) else 1)' 
   fi
 
   # ---- ENC-ROUNDTRIP -------------------------------------------------------------------------------------
+  return 0
+}
+
+row_roundtrip() {
   enter_row 3 || return 1
   alive && ! crashed || { blocked roundtrip "the app is not alive at this row's own turn, or a crash/ANR is in this window, so this row has no reading of its own (paths.txt)" fail; return 1; }
   open_by_name "crlf-$TAG.txt" opened-crlf || { blocked roundtrip "no readable hierarchy after opening crlf-$TAG.txt: $PROBE_WHY"; return 1; }
@@ -773,28 +824,11 @@ PYB
   fi
   fi
   fi
-  # A LEDGER THAT IS SHORTER THAN ITS ROWS IS A SILENT LOSS. Every branch above either writes its row or waits; if one falls through -
-  # as BIG-SCROLL's did in run 49109478633, where an empty status line left nothing in the else - the row is written here as a FAIL
-  # saying so, so the merge's no-FAIL check sees it and the population is never quietly short.
-  local WRITTEN_N=0 r
-  for r in "${ROWS[@]}"; do written "$r" && WRITTEN_N=$((WRITTEN_N+1)); done
-  # A ROW THAT WAS ENTERED AND NEVER WROTE IS A CODE DEFECT, AND IT IS NAMED RATHER THAN MANUFACTURED INTO A VERDICT: the row keeps
-  # no cell of its own (nothing was measured in it), and the coverage gate below reds the run by name.
-  local FELL=""
-  for r in "${ROWS[@]}"; do written "$r" || FELL="$FELL $r"; done
-  { printf 'rows_declared=%s\nrows_reached=%s\nrows_written=%s\n' "${#ROWS[@]}" "$ROWS_REACHED" "$WRITTEN_N"; } >> "$OUT/paths.txt"
-  # THE THREE COUNTERS, AND WHAT EACH MISMATCH MEANS. A coverage red is never a product FAIL: it sets the run's conclusion to not
-  # certifiable and leaves the product rows exactly as they were measured.
-  local DECL=${#ROWS[@]} COV=green WHY=""
-  if [ "$WRITTEN_N" -eq "$DECL" ]; then COV=green
-  elif [ "$ROWS_REACHED" -eq "$WRITTEN_N" ]; then COV=red; WHY="the script stopped before entering the rest: declared $DECL, reached $ROWS_REACHED, written $WRITTEN_N; never entered:$FELL"
-  else COV=red; WHY="a row was entered and never wrote a row: declared $DECL, reached $ROWS_REACHED, written $WRITTEN_N; entered and never written:$FELL"; fi
-  { printf 'coverage=%s\n' "$COV"; } >> "$OUT/paths.txt"
-  [ "$COV" = green ] || { printf 'coverage RED (not certifiable, no product finding): %s\n' "$WHY" | tee -a "$OUT/stop.txt"; printf 'not_certifiable=%s\n' "$WHY" >> "$OUT/paths.txt"; }
-  COVERAGE=$COV
   return 0
 }
-run_flow
+
+run_flow || true
+coverage_gate
 # THE SCRIPT GATES ITSELF, AND A ROW THAT COULD NOT MEASURE IS NOT A FAILED RUN. Every blocked row returns 1 from run_flow, so this
 # script used to exit 1 on any NO-SIGNAL and paint the job red with a clean ledger - run 49099944682 failed at this step with
 # BIG-CAP waiting and no FAIL row anywhere. NO-SIGNAL is counted and printed and does not fail the run; only a FAIL row does. Exit 3
