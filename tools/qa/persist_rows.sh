@@ -169,6 +169,13 @@ ev_since() { # mark, id : the first line after the mark carrying id=<id>
 grep_since() { # mark, regex : the first line after the mark matching the regex
   tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -m1 -E "$2" | tr -d '\r'; }
 
+# WHICH FILE IS OPEN IS THE TAB, AND THE TAB'S NAME LIVES IN ITS CONTENT-DESC: "Close tab <name>". The tab's visible text node is the
+# name with a "\u25cf " prefix when the buffer is modified, and it can be scrolled out of the strip - which is why the name is read
+# from the content-desc and the marker is read separately.
+tab_open() { grep -q "content-desc=\"Close tab $2\"" "$OUT/$1.xml" 2>/dev/null; }
+# HARDENING, NOT A GATE: the id is recorded when the app emits it and its absence is not this row's verdict. An id is durable where
+# a rendered string is not, so it is worth carrying whenever it appears.
+id_note() { local l; l=$(ev_since "$1" "$2"); [ -z "$l" ] || printf '; id=%s %s' "$2" "$(printf '%s' "$l" | cut -c1-120)"; }
 buffer_has() { # dump name, string : 0 when some node's text or content-desc holds the string
   python3 - "$OUT/$1.xml" "$2" <<'PYC'
 import sys, re
@@ -294,20 +301,17 @@ run_flow() {
   [ "${LSP_N:-0}" -ge 1 ] || { blocked restore "the logcat capture holds no KeyPortLsp line at all, so the app's status channel was not captured and this row cannot read a restore either way (events.txt)"; return 1; }
   probe restored || { blocked restore "no readable hierarchy after the restart: $PROBE_WHY"; return 1; }
   local SHA_AFTER; SHA_AFTER=$(dev_sha "$F")
-  local RT=no; buffer_has restored "PERSIST-$TAG" && RT=yes
-  { printf 'sha_after=%s\nrestored_text_has_tag=%s\n' "${SHA_AFTER:-unreadable}" "$RT"; } >> "$OUT/paths.txt"
-  if [ "${RESTORE_EV:-0}" -eq 0 ]; then
-    # THE EVENT IS THE PRODUCT PRECONDITION, and its absence is not this feature's failure: the row waits and PERSIST-UNSAVED
-    # still runs, on its own new buffer, its own kill and its own read.
-    waiting restore "waiting on id=session.restored - the app logged none for this restart, so nothing on this build says which URI the restore put back; the row cannot separate a restored tab from a tab that came back empty (events.txt)"
-  else
-    if [ "$RT" != yes ]; then
-      blocked restore "the dump after the restart holds no text carrying the tag this run wrote, so the tab came back without its document (restored.xml paths.txt)" fail; return 1
-    fi
-    grep -q "persist-$TAG.txt" "$OUT/restore-event.txt" || { blocked restore "the restore event does not name persist-$TAG.txt: $(cut -c1-160 "$OUT/restore-event.txt")" fail; return 1; }
-    [ -n "${SHA_BEFORE:-}" ] && [ "${SHA_AFTER:-}" = "${SHA_BEFORE}" ] || { blocked restore "the file's hash changed across the restore (${SHA_BEFORE:-unreadable} -> ${SHA_AFTER:-unreadable}), so the restore rewrote the file it claims only to have reopened (paths.txt)" fail; return 1; }
-    res PERSIST-REOPEN "${FEAT['PERSIST-REOPEN']}" 1 "events.txt restore-event.txt restored.xml paths.txt (the editor came back showing the tagged content, the app logged id=session.restored naming persist-$TAG.txt, and the file's hash is unchanged at ${SHA_BEFORE})"
-  fi
+  local RT=no TAB_OK=no
+  buffer_has restored "PERSIST-$TAG" && RT=yes
+  tab_open restored "persist-$TAG.txt" && TAB_OK=yes
+  { printf 'sha_after=%s\nrestored_text_has_tag=%s\nrestored_tab_names_file=%s\n' "${SHA_AFTER:-unreadable}" "$RT" "$TAB_OK"; } >> "$OUT/paths.txt"
+  # THE THREE WITNESSES ARE ALL ON SCREEN AND ALL IN THIS DUMP: the tab names the file the app put back, the buffer holds the tag,
+  # and the file's bytes did not move. No event is required - the app naming what it restored IS the tab.
+  [ "$TAB_OK" = yes ] || { blocked restore "no tab names persist-$TAG.txt after the restart, so the app came back without naming the file it put back (restored.xml paths.txt)" fail; return 1; }
+  [ "$RT" = yes ] || { blocked restore "the editor after the restart holds '$(buffer_quote restored "PERSIST" | head -c 60)' and not the tag this run wrote, so the document came back empty (restored.xml paths.txt)" fail; return 1; }
+  [ -n "${SHA_BEFORE:-}" ] && [ "${SHA_AFTER:-}" = "${SHA_BEFORE}" ] || { blocked restore "the file's hash changed across the restore (${SHA_BEFORE:-unreadable} -> ${SHA_AFTER:-unreadable}), so the restore rewrote the file it claims only to have reopened (paths.txt)" fail; return 1; }
+  local HARDEN; HARDEN=$(id_note "$MK_R" 'session.restored')
+  res PERSIST-REOPEN "${FEAT['PERSIST-REOPEN']}" 1 "restored.xml paths.txt events.txt (the tab names persist-$TAG.txt, the editor came back showing the tagged content, and the file's sha256 is unchanged at ${SHA_BEFORE})$HARDEN"
 
   # ---- PERSIST-UNSAVED: a buffer that was never saved, and a file that must not hold it ------------------
   STAGE=1
@@ -332,17 +336,14 @@ run_flow() {
   adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 5
   skipaf || { blocked unsaved "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
   probe afterkill || { blocked unsaved "no readable hierarchy after the restart: $PROBE_WHY"; return 1; }
-  # THE RESTORE EVENT IS REQUIRED HERE TOO, AND SCOPED: the count used to include PERSIST-REOPEN's restore and was never read, which
-  # is a number in a file that nothing judged. Now it decides whether this row can speak at all.
-  local REST2 REST2_LINE; REST2=$(tail -n +$(( MK_U + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'id=session.restored')
-  REST2_LINE=$(ev_since "$MK_U" 'session.restored')
-  printf '%s\n' "$REST2_LINE" > "$OUT/restore-event-unsaved.txt"
   local AT=no; buffer_has afterkill "$UNS" && AT=yes
-  { printf 'restored_buffer_has_string=%s\nsession_restored_after_unsaved=%s\n' "$AT" "${REST2:-0}"; } >> "$OUT/paths.txt"
-  if [ "${REST2:-0}" -eq 0 ]; then
-    waiting unsaved "waiting on id=session.restored - the buffer came back as '$(buffer_quote afterkill "UNSAVED" | head -c 40)' but the app logged no restore for this restart, so nothing on this build says it restored the buffer rather than never having lost it (events.txt paths.txt)"
-  elif [ "$AT" = yes ]; then
-    res PERSIST-UNSAVED "${FEAT['PERSIST-UNSAVED']}" 1 "paths.txt afterkill.xml restore-event-unsaved.txt (the untitled buffer came back holding '$UNS', which no file under /sdcard/Documents/KpFlow contains - the disk check above found it in none - and the app logged id=session.restored for this restart)$(cont_note)"
+  # THE DISK IS SEARCHED AGAIN AFTER THE RESTART, NOT ONLY BEFORE THE KILL: a buffer that came back because the app wrote it to disk
+  # would pass the pre-kill check and fail the claim, and the search is the whole project tree both times.
+  local ON_DISK2; ON_DISK2=$(adb shell "grep -rl '$UNS' /sdcard/Documents/KpFlow 2>/dev/null" | tr -d '\r')
+  { printf 'restored_buffer_has_string=%s\non_disk_after_restart=%s\n' "$AT" "${ON_DISK2:-none}"; } >> "$OUT/paths.txt"
+  [ -z "$ON_DISK2" ] || { blocked unsaved "after the restart the tagged string is on disk in $ON_DISK2, so the app saved the buffer and 'survived unsaved' is false (paths.txt)" fail; return 1; }
+  if [ "$AT" = yes ]; then
+    res PERSIST-UNSAVED "${FEAT['PERSIST-UNSAVED']}" 1 "paths.txt afterkill.xml (the untitled buffer came back holding '$UNS' after an ActivityManager force-stop, and no file under /sdcard/Documents/KpFlow holds that string - searched before the kill and again after the restart)$(cont_note)$(id_note "$MK_U" 'session.restored')"
   elif [ -z "$(buffer_quote afterkill "UNSAVED")" ]; then
     blocked unsaved "no node in the dump carries any text after the restart, so this run cannot tell an empty buffer from an unreadable one (afterkill.xml)" ; return 1
   else

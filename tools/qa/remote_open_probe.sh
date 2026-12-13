@@ -1,0 +1,208 @@
+#!/usr/bin/env bash
+# REMOTE OPEN PROBE: does the SFTP premise ENC-REMOTE stands on exist at all?
+#
+# WHY THIS EXISTS. ENC-REMOTE was written against a setup no run has ever demonstrated: that the runner's sshd answers the emulator
+# at 10.0.2.2, that the app's remote quick open lists a file seeded on the runner, and that the app can open it. Run 49099944682's
+# attempt never got there (it stopped at the cap), and a row whose setup has never run is a row that cannot be read. This probe proves
+# the setup in three steps and stops. It cannot prove the premise that matters most - that a save goes back through the same URI -
+# only the round trip can; the probe exists so the round trip, when it is written, is not unread for a setup reason nobody tested.
+#
+# THE REMOTE OPEN IS Alt+P, NOT Ctrl+P. MainActivity.kt:381 is Cmd("Remote: Quick Open File", "Alt+P") { openPalette(PalMode.RFILES) },
+# and :2103/:2127 are the Alt branches that open RFILES. Ctrl+P opens PalMode.FILES, which lists LOCAL files, so a remote name typed
+# into it lands nowhere. This probe uses Alt+P and nothing else for the remote side.
+#
+# A PROBE HAS NO VERDICTS. Each step is PASS when its witness holds and NO-SIGNAL when it does not, with the reason: a probe that
+# reds a run for a missing premise is the defect it exists to prevent.
+#
+# Usage: remote_open_probe.sh app-debug.apk outdir
+set -u
+APK=$1; OUT=${2:-remote-probe-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; OUT=$(realpath "$OUT")
+HERE=$(cd "$(dirname "$0")" && pwd)
+: > "$OUT/results.md"
+. "$HERE/lib/anr.inc.sh"
+. "$HERE/lib/ready.inc.sh"
+. "$HERE/lib/dump.inc.sh"
+. "$HERE/lib/text_attrs.inc.sh"
+. "$HERE/lib/row_cells.inc.sh"
+. "$HERE/lib/storage.inc.sh"
+. "$HERE/lib/provenance.inc.sh"
+for _fn in dump row_flatten res stamp_provenance; do
+  declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so a lib was not sourced" >&2; exit 3; }
+done
+stamp_provenance
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+
+CTRL=113; ALT=57; ENTER=66
+key() { case "$1" in enter) set -- 66 ;; tab) set -- 61 ;; escape) set -- 111 ;; back) set -- 4 ;; esac; adb shell input keyevent "$1"; }
+alt() { adb shell input keycombination $ALT "$1"; }
+type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+alive() { adb shell pidof "$PKG" >/dev/null; }
+frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
+mark_log() { wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' '; }
+grep_since() { tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -m1 -E "$2" | tr -d '\r'; }
+
+ROWS=(REMOTE-SSH REMOTE-LIST REMOTE-OPEN)
+declare -A FEAT=(
+ ['REMOTE-SSH']='the runner answers the emulator: the app opens a shell to qa@10.0.2.2 and its terminal reports the shell open - the premise every SFTP row stands on'
+ ['REMOTE-LIST']='the file seeded on the runner is visible to the app own remote quick open (Alt+P, the RFILES palette)'
+ ['REMOTE-OPEN']='the remote file opens in the editor and shows the tag this run seeded on the runner'
+)
+caption_selftest() {
+  local r k bad=0
+  for r in "${ROWS[@]}"; do [ -n "${FEAT[$r]:-}" ] || { printf 'FATAL: row %s has no caption of its own\n' "$r" >&2; bad=1; }; done
+  for k in "${!FEAT[@]}"; do case " ${ROWS[*]} " in *" $k "*) ;; *) printf 'FATAL: caption %s belongs to no row\n' "$k" >&2; bad=1 ;; esac; done
+  [ "$bad" = 0 ] || exit 3
+}
+caption_audit() {
+  local r bad=0; : > "$OUT/caption-audit.txt"
+  for r in "${ROWS[@]}"; do
+    grep -F -- "| $r | ${FEAT[$r]} |" "$OUT/results.md" >/dev/null 2>&1 || { printf 'caption audit: row %s was not emitted with its own caption\n' "$r" >> "$OUT/caption-audit.txt"; bad=1; }
+  done
+  [ "$bad" = 0 ] && printf 'caption audit: every row was emitted with its own sentence\n' >> "$OUT/caption-audit.txt"
+  return 0
+}
+caption_selftest
+STAGE=0
+PROBE_WHY=""
+probe() { local name=$1 i=0
+  PROBE_WHY=""
+  while [ "$i" -lt 3 ]; do i=$((i+1)); if _fresh_dump "$name"; then return 0; fi; PROBE_WHY="${_FRESH_DUMP_WHY:-no reason recorded}"; sleep 1; done
+  return 1; }
+xml_has() { grep -q -- "$2" "$OUT/$1.xml" 2>/dev/null; }
+control_tap() { local name=$1 label=$2 xy
+  probe "$name" || return 2
+  xy=$(python3 - "$OUT/$name.xml" "$label" <<'PYC'
+import sys, re
+x = open(sys.argv[1], errors='ignore').read()
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    t = (re.search(' text="([^"]*)"', n) or [None, ''])[1]
+    d = (re.search('content-desc="([^"]*)"', n) or [None, ''])[1]
+    if sys.argv[2] not in (t, d):
+        continue
+    b = (re.search('bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n) or None)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    print('%d %d' % ((x1 + x2) // 2, (y1 + y2) // 2)); raise SystemExit(0)
+raise SystemExit(1)
+PYC
+)
+  [ -n "$xy" ] || return 1
+  adb shell input tap $xy; sleep 1.5; return 0
+}
+skipaf() { probe af 2>/dev/null || return 0; xml_has af 'Allow all files access' || return 0
+  if control_tap afn 'NOT NOW'; then sleep 2; else adb shell input keyevent 4; sleep 2; fi
+  probe af2 2>/dev/null || return 0
+  xml_has af2 'Allow all files access' && { SKIPAF_WHY="the all-files dialog is still up after NOT NOW and Back"; return 1; }
+  return 0; }
+buffer_has() { # dump name, string
+  python3 - "$OUT/$1.xml" "$2" <<'PYB'
+import sys, re
+x = open(sys.argv[1], errors='ignore').read()
+for m in re.finditer('<node(?:[^>"\']|"[^"]*"|\'[^\']*\')*>', x):
+    n = m.group(0)
+    for attr in (' text="', 'content-desc="'):
+        i = n.find(attr)
+        if i < 0:
+            continue
+        j = n.find('"', i + len(attr))
+        if j > i and sys.argv[2] in n[i + len(attr):j]:
+            raise SystemExit(0)
+raise SystemExit(1)
+PYB
+}
+tab_open() { grep -q "content-desc=\"Close tab $2\"" "$OUT/$1.xml" 2>/dev/null; }
+# A PROBE ROW: PASS when the witness holds, NO-SIGNAL with the reason when it does not. Never FAIL.
+prow() { # id, ok(1/0), evidence
+  if [ "$2" = 1 ]; then res "$1" "${FEAT[$1]}" 1 "$3"; else resn "$1" "${FEAT[$1]}" "$3"; fi
+}
+resn() { local r=MANUAL
+  if adb get-state >/dev/null 2>&1; then alive || r=FAIL; fi
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
+
+run_flow() {
+  adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
+  adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
+  adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+  LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true; caption_audit' EXIT
+  anr_suppress "$OUT" setup || true
+  local TAG; TAG=$(date -u +%H%M%S)
+  local RF=/home/qa/crlf-$TAG.txt
+  { printf 'tag=%s\nremote=%s\n' "$TAG" "$RF"; } > "$OUT/paths.txt"
+
+  # ---- REMOTE-SSH: is there a server at the other end at all? --------------------------------------------
+  STAGE=0
+  if [ ! -d /home/qa ]; then
+    frame "stopped-pre"
+    for i in "${!ROWS[@]}"; do resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: the runner has no /home/qa, so the SFTP fixture this probe needs is not set up in this workflow"; done
+    return 1
+  fi
+  printf '\xef\xbb\xbfalpha-%s\r\nbeta\r\ngamma\r\n' "$TAG" > "$OUT/remote-crlf.txt"
+  sudo cp "$OUT/remote-crlf.txt" "$RF" 2>/dev/null && sudo chown qa:qa "$RF" 2>/dev/null || {
+    frame "stopped-pre"
+    for i in "${!ROWS[@]}"; do resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: the tagged fixture $RF could not be seeded on the runner (sudo cp failed)"; done
+    return 1
+  }
+  local RSHA; RSHA=$(sudo sha256sum "$RF" 2>/dev/null | awk '{print $1}')
+  { printf 'remote_sha=%s\n' "${RSHA:-unreadable}"; } >> "$OUT/paths.txt"
+  fresh clear || { frame "stopped-pre"; for i in "${!ROWS[@]}"; do resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: ${FRESH_FAILED:-cold start did not report a reason}"; done; return 1; }
+  adb shell am force-stop "$PKG" >/dev/null 2>&1; sleep 1
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 4
+  skipaf || true
+  local MKS; MKS=$(mark_log)
+  adb shell input keycombination $CTRL 59 44; sleep 2      # Ctrl+Shift+P: the commands palette
+  type_text "Terminal: SSH connect"; sleep 1; key enter; sleep 2
+  type_text "qa@10.0.2.2"; sleep 1; key enter; sleep 10
+  local SSH_LINE; SSH_LINE=$(grep_since "$MKS" 'ssh: shell open')
+  { printf 'ssh_line=%s\n' "$(printf '%s' "$SSH_LINE" | cut -c1-160)"; } >> "$OUT/paths.txt"
+  if [ -n "$SSH_LINE" ]; then
+    prow REMOTE-SSH 1 "paths.txt (the app's terminal logged 'ssh: shell open' after connecting to qa@10.0.2.2: $(printf '%s' "$SSH_LINE" | cut -c1-120))"
+  else
+    local ANY; ANY=$(grep_since "$MKS" 'KeyPort : ssh')
+    prow REMOTE-SSH 0 "no 'ssh: shell open' line after the connect to qa@10.0.2.2; the window holds '$(printf '%s' "$ANY" | cut -c1-120)' (paths.txt logcat-full.txt) - a precondition of every SFTP row, not a finding about a row"
+    STAGE=1; prow REMOTE-LIST 0 "not run: the shell never opened, so the remote palette has nothing to list"
+    STAGE=2; prow REMOTE-OPEN 0 "not run: the shell never opened, so there is no remote file to open"
+    return 1
+  fi
+
+  # ---- REMOTE-LIST: does the app's own remote quick open see the seeded file? ----------------------------
+  STAGE=1
+  probe editor-ready 2>/dev/null || true
+  alt 44; sleep 3                                          # Alt+P: Remote: Quick Open File (PalMode.RFILES)
+  probe remote-pal || { prow REMOTE-LIST 0 "no readable hierarchy after Alt+P: $PROBE_WHY"; STAGE=2; prow REMOTE-OPEN 0 "not run: the remote palette did not come up"; return 1; }
+  frame remote-pal
+  type_text "crlf-$TAG.txt"; sleep 2
+  probe remote-pal-typed || { prow REMOTE-LIST 0 "no readable hierarchy after typing the remote name: $PROBE_WHY"; STAGE=2; prow REMOTE-OPEN 0 "not run: the remote palette could not be read after the name"; return 1; }
+  if buffer_has remote-pal-typed "crlf-$TAG.txt"; then
+    prow REMOTE-LIST 1 "remote-pal-typed.xml (the remote quick open lists crlf-$TAG.txt, the file seeded at $RF)"
+  else
+    prow REMOTE-LIST 0 "the remote quick open does not list crlf-$TAG.txt after the name was typed (remote-pal-typed.xml) - either the palette is not listing the runner's /home/qa or the connection is not the one the shell opened"
+    STAGE=2; prow REMOTE-OPEN 0 "not run: the remote file was not listed"
+    return 1
+  fi
+
+  # ---- REMOTE-OPEN: does it open, and does the buffer hold the seeded tag? -------------------------------
+  STAGE=2
+  key enter; sleep 5
+  probe remote-open || { prow REMOTE-OPEN 0 "no readable hierarchy after opening the remote file: $PROBE_WHY"; return 1; }
+  local TOK=no; buffer_has remote-open "alpha-$TAG" && TOK=yes
+  local TABOK=no; tab_open remote-open "crlf-$TAG.txt" && TABOK=yes
+  { printf 'remote_open_tag=%s\nremote_open_tab=%s\n' "$TOK" "$TABOK"; } >> "$OUT/paths.txt"
+  if [ "$TOK" = yes ] && [ "$TABOK" = yes ]; then
+    prow REMOTE-OPEN 1 "remote-open.xml paths.txt (the tab names crlf-$TAG.txt and the editor shows alpha-$TAG, so the remote file opened over the shell)"
+  else
+    prow REMOTE-OPEN 0 "the remote open left tag=$TOK tab=$TABOK (remote-open.xml paths.txt) - the file did not come back from the runner, so the round trip has no premise yet"
+  fi
+  return 0
+}
+run_flow
+# A PROBE GATES NOTHING: it prints what it saw and exits 0 unless a lib was missing. A missing premise is a NO-SIGNAL row, not a red
+# build - that is the whole reason this file exists rather than a fifth row inside bigfile_rows.sh.
+PASSN=$(grep -c '| PASS |' "$OUT/results.md" || true)
+NOSIGNN=$(grep -c '| NO-SIGNAL: ' "$OUT/results.md" || true)
+echo "probe rows: $PASSN PASS, $NOSIGNN NO-SIGNAL"
+exit 0

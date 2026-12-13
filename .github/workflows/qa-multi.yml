@@ -21,7 +21,7 @@ on:
         # EVERY GROUP IN THE PREP TABLE IS LISTED HERE. A choice input rejects a value it does not list, so a group the
         # table knows and this list does not is a group no dispatch can name - the same unreachable-script shape wf_lint
         # exists to catch, one layer out. The two lists are one edit.
-        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'cert', 'term', 'termb', 'probe', 'persist', 'bigfile']
+        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'cert', 'term', 'termb', 'probe', 'persist', 'bigfile', 'remote']
       scripts:
         description: Space-separated QA scripts under tools/qa, each runs in its own parallel job (max 4); ignored when group is not none
         required: true
@@ -116,6 +116,10 @@ jobs:
               # how they are dispatched today, by name through the scripts input that nothing records.
               'persist': ['persist_rows.sh'],
               'bigfile': ['bigfile_rows.sh'],
+              # THE SFTP PREMISE, as a probe rather than a row: it proves the shell to the runner, the remote quick open and the
+              # remote open, and it stops there. ENC-REMOTE stays unwritten until this is green, because a round-trip row whose
+              # setup has never run is a row nobody can read.
+              'remote': ['remote_open_probe.sh'],
           }
           g=os.environ.get('GROUP','none')
           if g != 'none':
