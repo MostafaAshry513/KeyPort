@@ -456,6 +456,30 @@ def _read_guard(lines, text, helpers, guards, ln, assigned):
     return best
 
 
+def step_lookup():
+    """{id: (cell, kind)} for the Step column: the step a row evidences, read from its feature row's declaration.
+
+    A LOOKUP, NOT A GUESS. step_map reads each feature row's declared clauses; an id claimed by exactly one step gets
+    that step, an id claimed by two at criterion level gets both and says CONFLICT (0 today), an id that appears only in
+    the plain id lists of several rows gets no step at all and says so with the rows that name it, and an id no feature
+    row names gets "-". The Guard column's 206 "(proximity)" cells are the counter-example: those are a rule's guess, and
+    a guessed step would be exactly as free.
+    """
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import step_map
+    rows = step_map.feature_rows()
+    claims, conflicts, ambiguous = step_map.step_of_id(rows)
+    out = {}
+    for i, steps in claims.items():
+        if len(steps) > 1:
+            out[i] = ('CONFLICT: ' + ' and '.join(sorted(steps)), 'conflict')
+        else:
+            out[i] = (next(iter(steps)), 'step')
+    for i, steps in ambiguous:
+        out[i] = ('ambiguous (%s)' % ', '.join(sorted(steps)), 'ambiguous')
+    return out
+
+
 def render_index(rows):
     guarded = derived = proximity = named = broad_only = 0
     for k in sorted(rows):
@@ -496,15 +520,28 @@ def render_index(rows):
             ' proximity for those, and that count is the size of the tightening this label is waiting on.')
            % (guarded, derived, proximity, (100.0 * proximity / guarded) if guarded else 0.0, named, broad_only),
            '',
-           '| Row | Script | Line | Kind | Mutation | Guard |',
-           '| --- | --- | --- | --- | --- | --- |']
+           '| Row | Script | Line | Kind | Mutation | Guard | Step |',
+           '| --- | --- | --- | --- | --- | --- | --- |']
+    steps = step_lookup()
+    counts = {'step': 0, 'ambiguous': 0, 'conflict': 0, 'none': 0}
     body = []
     for k in sorted(rows):
         for d in rows[k]:
             g = d['guard'] or '-'
             if d.get('guard_basis') == 'proximity':
                 g += ' (proximity; the row reads %s)' % d['guard_read'] if d.get('guard_read') else ' (proximity)'
-            body.append('| %s | %s | %d | %s | %s | %s |' % (k, d['script'], d['line'], d['kind'], d['mutation'] or '-', g))
+            cell, kind = steps.get(k, ('-', 'none'))
+            counts[kind] = counts.get(kind, 0) + 1
+            body.append('| %s | %s | %d | %s | %s | %s | %s |'
+                        % (k, d['script'], d['line'], d['kind'], d['mutation'] or '-', g, cell))
+    # THE STEP COLUMN'S OWN COUNTS, computed from the cells below it and stated in the header.
+    hdr.insert(-3, 'The Step column is a lookup: the step whose feature row declares this id as the asserting row for one'
+                   ' of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the %d rows below, %d name a'
+                   ' step, %d say ambiguous with the rows that name the id and no step, %d say CONFLICT, and %d are "-"'
+                   ' because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to'
+                   ' the nearest step.'
+                   % (sum(counts.values()), counts.get('step', 0), counts.get('ambiguous', 0), counts.get('conflict', 0),
+                      counts.get('none', 0)))
     return '\n'.join(hdr + body) + '\n'
 
 
