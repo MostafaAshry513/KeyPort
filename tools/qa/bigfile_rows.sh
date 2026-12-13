@@ -121,7 +121,9 @@ CONTINUED_FROM=""
 waiting() { frame "waiting-${1}"; local why="$2"
   crashed && why="$why; a crash or ANR of $PKG is in this window at ${CRASH_AT:-unknown}"
   printf 'Waiting at %s (nosignal): %s\n' "$1" "$why" | tee -a "$OUT/stop.txt"
-  resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why"
+  # A ROW THAT WAITS AFTER AN EARLIER WAIT SAYS SO TOO: only the res emitters appended the note, so in run 49102343422 every row
+  # in both ledgers waited and no cell could carry it. CONTINUED_FROM still holds the earlier stage here - it is replaced below.
+  resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why$(cont_note)"
   mark_written "${ROWS[$STAGE]}"
   CONTINUED_FROM="$1"
   return 0; }
