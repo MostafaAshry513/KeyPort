@@ -36,6 +36,13 @@ anr_stall_pre() {
 # with the trigger out of reach must produce no dump while the watcher still reports the same stall. One leg alone proves
 # nothing: a sampler that fires on everything passes the first, a sampler that fires on nothing passes the second, and the
 # pair is what says the trigger is the thing taking the dump.
+# ONE OWNER FOR THE NUMBERS THE REPLAYS SHARE. These four are read by three monkey command lines and by the leg that
+# watches them - the unseeded stream, the seeded clean pass and the seeded verbose pass are three experiments and stay
+# three command lines, but a second definition of any of these numbers would let the last writer win with nothing saying so.
+# MONKEY_EVENTS and MONKEY_THROTTLE are the stream's shape, ANR_SEED the stream the defect was seen on.
+MONKEY_EVENTS=1000
+MONKEY_THROTTLE=300
+ANR_SEED=1796819447468
 ANR_TRIGGER_FRAMES=150        # about 2505ms at 16.7ms a frame: the half-budget bar, in the unit Choreographer prints
 ANR_TRIGGER_OFF_FRAMES=999999 # out of reach by construction, so the second leg's silence is the trigger's doing
 ANR_WATCH_MAX_FIRES=2         # a dump stops the world, so two per stream and no more

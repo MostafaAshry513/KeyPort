@@ -2330,7 +2330,9 @@ res TABS-NEW-IN-VIEW "tab strip: Ctrl+N at the end keeps the new tab in view (vi
 # open, and the row wrote "crash in logcat", which is a crash it never saw. So: the count of ANRs of THIS app is taken
 # before and after, the row fails on a new one, the reason is quoted, and the trace Android wrote to /data/anr is pulled
 # while the emulator still has it - the runner is destroyed when the job ends, so a trace not pulled here is lost.
-MONKEY_EVENTS=1000; MONKEY_THROTTLE=300
+# MONKEY_EVENTS, MONKEY_THROTTLE, ANR_SEED and the ANR_TRIGGER_* constants have ONE owner: lib/anr_stall_cell.inc.sh,
+# sourced at the top of this file. They are not restated here, because two definitions of one number is a suite where the
+# last writer wins and nothing says so.
 ANR_PRE=$(adb logcat -d 2>/dev/null | grep -c "ANR in $PKG" || true)
 fresh; adb shell monkey -p $PKG --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$OUT/monkey.txt" 2>&1
 adb logcat -d -v threadtime > "$OUT/logcat-monkey.txt" 2>/dev/null || true
@@ -2386,7 +2388,6 @@ fi; shot 18-after-monkey
 # not survive before. A replay that stops short for any other reason is NO-SIGNAL: the stream never reached the point
 # under test. Non-recurrence on its own is not a fix and this row does not treat it as one - it says the seed did not
 # reach the block, which is a fact about this run, not about the code path.
-ANR_SEED=1796819447468
 ANR_PRE2=$(adb logcat -d 2>/dev/null | grep -c "ANR in $PKG" || true)
 # PASS 1, UNPERTURBED, THEN PASS 2 UNDER THE SAMPLER. The defect reproduces in roughly one run in three, and a SIGQUIT
 # dump stops the world, so a sampler on the only pass could hide the very ANR it exists to explain. The clean pass runs
