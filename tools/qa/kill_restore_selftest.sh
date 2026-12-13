@@ -103,8 +103,23 @@ if [ "$(sab "$ok")" = 1 ]; then
   say PASS "killed mid-walk with SIG$SIG; the worktree is byte-identical to HEAD"
   exit 0
 fi
-say FAIL "killed mid-walk with SIG$SIG and the worktree was left changed"
-printf '%s\n' "$after" | sed 's/^/       /'
-printf '       %s is %s, HEAD has %s\n' "$subject" "${now_sum:0:16}" "${head_sum:0:16}"
+# THE VERDICT IS A CONJUNCTION, SO THE FAILURE HAS TO SAY WHICH HALF FAILED. It read "the worktree was left changed"
+# for all three ways this can go wrong, and two of them do not leave the status changed: bytes that differ from HEAD
+# while `git status --porcelain -uno` prints nothing (a restore that wrote the wrong content, or a mode-only difference
+# git reports elsewhere), and the SABOTAGE case, where nothing is wrong at all and the switch asked for this verdict.
+# A FAIL that accuses the tree of a change the next line shows as empty is the shape that teaches a reader to skip the
+# column. Each branch now prints only what it measured.
+if [ -n "$after" ]; then
+  say FAIL "killed mid-walk with SIG$SIG and the worktree was left changed:"
+  printf '%s\n' "$after" | sed 's/^/       /'
+  printf '       %s is %s, HEAD has %s\n' "$subject" "${now_sum:0:16}" "${head_sum:0:16}"
+elif [ "$now_sum" != "$head_sum" ]; then
+  say FAIL "killed mid-walk with SIG$SIG; git reports no change but $subject is not HEAD's bytes"
+  printf '       %s is %s, HEAD has %s\n' "$subject" "${now_sum:0:16}" "${head_sum:0:16}"
+else
+  say FAIL "killed mid-walk with SIG$SIG and the worktree is byte-identical to HEAD; this verdict came from SABOTAGE=1"
+fi
+# The status read is `-uno`, so it never saw an untracked file: a copy the walk left behind is not what this asserts,
+# and mutation_harness.py's clean_leftovers() is what removes those at the next entry.
 git -C "$repo" checkout -- . 2>/dev/null && say NOTE "restored the worktree so this test can be re-run"
 exit 1

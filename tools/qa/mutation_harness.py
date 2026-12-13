@@ -91,23 +91,39 @@ def install_traps():
             pass
 
 
+# THE OPERATOR WRITES TWO KINDS OF COPY, AND BOTH ARE THE SAME HAZARD. The case operator writes _mut_<stem>.py and the
+# helper operator writes _hmut_<stem>.py, each beside the file it is attacking, each removed in a finally - which a
+# SIGKILL, a runner timeout or a killed CI step never reaches. This tuple is the only place the prefixes are named:
+# clean_leftovers removes them and subjects() skips them, so one edit covers both halves of the rule. Until 13 Dec it
+# held only _mut_, and the helper operator's copies were invisible to both: not removed at entry, and counted as
+# subjects the walk cannot flip, which is the same self-poisoning the _mut_ rule was written for.
+OPERATOR_COPY_PREFIXES = ('_mut_', '_hmut_')
+
+
+def is_operator_copy(name):
+    """True for a file the operator wrote beside a subject, whatever kind of operator it was."""
+    return os.path.basename(name).startswith(OPERATOR_COPY_PREFIXES)
+
+
 def clean_leftovers(qa=None):
     """Delete the operator's own copies left behind by an interrupted pass, and say which.
 
-    SKIPPING THE PREFIX IS NOT ENOUGH. A killed pass leaves _mut_<stem>.py beside the file it was attacking; the skip
-    stops the next run from counting it as a subject, but the file is still in the tree, and the next instrument that
-    walks the tree - a lint counting definitions, a doc index, a citation check - reports a finding about a file nobody
-    wrote. So a run starts by removing them. It only ever removes the operator's own prefix, never a subject.
+    SKIPPING THE PREFIX IS NOT ENOUGH. A killed pass leaves _mut_<stem>.py or _hmut_<stem>.py beside the file it was
+    attacking; the skip stops the next run from counting it as a subject, but the file is still in the tree, and the
+    next instrument that walks the tree - a lint counting definitions, a doc index, a citation check - reports a
+    finding about a file nobody wrote. So a run starts by removing them. It only ever removes the operator's own
+    prefixes, never a subject.
     """
     qa = qa or QA
     gone = []
-    for p in sorted(glob.glob(os.path.join(qa, '_mut_*'))):
-        try:
-            os.remove(p)
-            gone.append(os.path.basename(p))
-        except OSError:
-            pass
-    return gone
+    for pre in OPERATOR_COPY_PREFIXES:
+        for p in sorted(glob.glob(os.path.join(qa, pre + '*'))):
+            try:
+                os.remove(p)
+                gone.append(os.path.basename(p))
+            except OSError:
+                pass
+    return sorted(gone)
 
 
 def subjects():
@@ -115,11 +131,12 @@ def subjects():
     for p in sorted(glob.glob(os.path.join(QA, '*.py'))):
         if os.path.basename(p) == os.path.basename(__file__):
             continue
-        # A COPY OF A SUBJECT IS NOT A SUBJECT. The operator writes _mut_<stem>.py beside the file it is attacking and
-        # removes it when it is done - but an interrupted pass leaves one behind, and the next run then counts it as a
-        # NEW subject it cannot flip, redding on its own leftovers (which is exactly what happened at 11:16 after a run
-        # was killed mid-pass). Skipping the prefix makes a killed run harmless instead of poisoning the next one.
-        if os.path.basename(p).startswith('_mut_'):
+        # A COPY OF A SUBJECT IS NOT A SUBJECT. The operator writes _mut_<stem>.py or _hmut_<stem>.py beside the file
+        # it is attacking and removes it when it is done - but an interrupted pass leaves one behind, and the next run
+        # then counts it as a NEW subject it cannot flip, redding on its own leftovers (which is exactly what happened
+        # at 11:16 after a run was killed mid-pass). Skipping the prefixes makes a killed run harmless instead of
+        # poisoning the next one.
+        if is_operator_copy(p):
             continue
         try:
             src = open(p, errors='replace').read()
@@ -319,6 +336,62 @@ def baseline_unactionable(debt=None, subs=None):
     return out
 
 
+def head_source(rel):
+    """The named file's bytes at HEAD, or (None, why it could not be read).
+
+    The declaration table is a claim about the committed tree, so it is checked there rather than against whatever the
+    worktree happens to hold: a local edit that renames a helper would otherwise validate a declaration the commit does
+    not support, and the walk would then measure a subject that is not the one the branch ships.
+    """
+    root = os.path.dirname(os.path.dirname(QA))
+    try:
+        p = subprocess.run(['git', '-C', root, 'show', 'HEAD:%s' % os.path.relpath(os.path.join(QA, rel), root)],
+                           capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return None, 'git could not be run (%s)' % e
+    if p.returncode != 0:
+        msg = (p.stderr or p.stdout or '').strip().splitlines()
+        return None, (msg[-1] if msg else 'git show exited %d' % p.returncode)
+    return p.stdout, ''
+
+
+def decl_mismatches(decls, kinds, read):
+    """(subject, why) for every declaration that does not match the subject it names.
+
+    decls is {subject: declaration}, kinds is {subject: 'python'|'shell'}, and read(name) returns (text, why) with text
+    None when the name cannot be read. Pure over its arguments so the self-test can drive it on fixtures rather than on
+    this tree, and so an unreadable subject is a finding instead of a pass.
+    """
+    out = []
+    for name in sorted(decls):
+        if name not in kinds:
+            continue                  # not walked here; declarations_outside_the_walk() owns that finding
+        decl = decls[name]
+        if not isinstance(decl, (tuple, list)) or not decl:
+            out.append((name, 'declares nothing, so there is no target to break'))
+            continue
+        target = decl[0]
+        src, why = read(name)
+        if src is None:
+            out.append((name, 'cannot be read at HEAD (%s), so its declaration was not checked' % why))
+            continue
+        if kinds[name] == 'python':
+            if not re.search(r'^def %s\s*\(' % re.escape(target), src, re.M):
+                out.append((name, 'declares %s(), which is not a function in the subject at HEAD' % target))
+        else:
+            tsrc, twhy = read(target)
+            if tsrc is None:
+                out.append((name, 'declares %s, which cannot be read at HEAD (%s)' % (target, twhy)))
+    return out
+
+
+def declarations_vs_head():
+    """Every declaration, checked against the subject at HEAD, before the walk starts."""
+    import helper_targets
+    kinds = {os.path.basename(p): k for k, p in subjects()}
+    return decl_mismatches(helper_targets.TARGETS, kinds, head_source)
+
+
 def helper_debt():
     """The helpers the harness knows it cannot break yet, by name, each one a subject that has not said what it looks at.
 
@@ -459,6 +532,43 @@ exit 0
     dead_sh = subject('dead_selftest.sh', 'echo "all cases pass"\nexit 0\n', shell=True)
     ok, why, _ = check_shell(dead_sh)
     cases.append((not ok and 'no sabotage switch' in why, 'a shell subject with no switch is a finding (%r)' % why))
+
+    # THE HELPER OPERATOR'S COPY IS THE SAME HAZARD AS THE CASE OPERATOR'S. Both prefixes are cleaned and both are
+    # skipped as subjects; the shared list is what makes one edit cover both, so it is asserted on both sides.
+    os.makedirs(os.path.join(tmp, 'cleanqa2'))
+    for n in ('_mut_real_rows.py', '_hmut_real_rows.py', 'real_rows.py'):
+        open(os.path.join(tmp, 'cleanqa2', n), 'w').write('x = 1\n')
+    gone2 = clean_leftovers(os.path.join(tmp, 'cleanqa2'))
+    cases.append((gone2 == ['_hmut_real_rows.py', '_mut_real_rows.py']
+                  and os.path.exists(os.path.join(tmp, 'cleanqa2', 'real_rows.py')),
+                  'both operator prefixes are removed at entry and the subject beside them is not (%r)' % (gone2,)))
+    cases.append((is_operator_copy('_hmut_rows.py') and is_operator_copy('_mut_rows.py')
+                  and not is_operator_copy('rows.py') and not is_operator_copy('rows_hmut_.py'),
+                  'a helper copy is an operator copy, and a subject whose name merely contains the prefix is not'))
+
+    # A DECLARATION IS CHECKED AGAINST HEAD BEFORE THE WALK, AND THAT CHECK MUST BE ABLE TO FAIL. Five cases on fixtures:
+    # a matching declaration, a python target the subject no longer has, a shell path that is not there, a subject that
+    # cannot be read at all, and a declaration for a subject this walk never visits (the outside-the-walk finding owns
+    # that one, so it must not be reported twice).
+    fkinds = {'a.py': 'python', 'b_selftest.sh': 'shell'}
+    fsrc = {'a.py': 'def helper():\n    return 1\n', 'b_selftest.sh': 'source lib/inc.sh\n', 'lib/inc.sh': 'x=1\n'}
+
+    def fread(name):
+        return (fsrc[name], '') if name in fsrc else (None, 'no such path at HEAD')
+    cases.append((decl_mismatches({'a.py': ('helper', 2), 'b_selftest.sh': ('lib/inc.sh', 'the predicate')},
+                                  fkinds, fread) == [],
+                  'a declaration that matches the subject at HEAD is not a finding'))
+    m1 = decl_mismatches({'a.py': ('helper_v2', 2)}, fkinds, fread)
+    cases.append((len(m1) == 1 and 'helper_v2()' in m1[0][1],
+                  'a declared function the subject does not have at HEAD is a finding naming it (%r)' % (m1,)))
+    m2 = decl_mismatches({'b_selftest.sh': ('lib/gone.inc.sh', 'why')}, fkinds, fread)
+    cases.append((len(m2) == 1 and 'lib/gone.inc.sh' in m2[0][1],
+                  'a declared shell target that is not at HEAD is a finding naming it (%r)' % (m2,)))
+    m3 = decl_mismatches({'a.py': ('helper', 2)}, {'a.py': 'python'}, lambda n: (None, 'not at HEAD'))
+    cases.append((len(m3) == 1 and 'cannot be read' in m3[0][1],
+                  'a subject that cannot be read at HEAD is a finding, never a pass (%r)' % (m3,)))
+    cases.append((decl_mismatches({'z.py': ('h', 1)}, {'a.py': 'python'}, fread) == [],
+                  'a declaration for a subject this walk never visits is left to the outside-the-walk finding'))
 
     # A DECLARATION THAT CANNOT ACT IS A FINDING, AND THE BASELINE IS NOT AN EXCUSE FOR IT. f19_dumpfail_selftest.sh sat
     # inside a green run declaring lib/consume.inc.sh, which is not on the tree, because the baseline carried it as debt
@@ -638,6 +748,15 @@ def main(argv):
     bad = 0
     why_of = {}
     debt = helper_debt() if helper_mode else set()
+    if helper_mode:
+        # CHECKED AT START, AGAINST HEAD, BEFORE ANY SUBJECT IS WALKED. A declaration that has drifted from the subject
+        # it names - a helper renamed, a sourced path moved - otherwise surfaces minutes later as "no invertible
+        # comparison inside the declared helper", which reads as a fact about the subject when it is a fact about this
+        # table. Reported once, by name, and counted whatever the filter says, for the same reason the baseline check
+        # covers the full subject set: --only narrows what is walked, never what a declaration may claim.
+        for n, why in declarations_vs_head():
+            bad += 1
+            print('  HEAD     %-34s %s' % (n, why))
     unbroken = []
     flipped_names = []
     for kind, path in subs:
