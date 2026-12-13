@@ -78,11 +78,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-ZZ | accept_rows.sh | 226 | asserting | - | - | - |
 | AF-FIRSTOPEN | r03_tab_rows.sh | 150 | asserting | - | - | - |
 | AF-FIRSTOPEN-EXPLAIN | r03_tab_rows.sh | 196 | asserting | - | - | - |
-| ALL | run_f01_f22.sh | 2370 | asserting | - | ANRN | - |
-| ALL | run_f01_f22.sh | 2372 | asserting | - | ANRN (proximity) | - |
+| ALL | run_f01_f22.sh | 2372 | asserting | - | ANRN | - |
 | ALL | run_f01_f22.sh | 2374 | asserting | - | ANRN (proximity) | - |
 | ALL | run_f01_f22.sh | 2376 | asserting | - | ANRN (proximity) | - |
 | ALL | run_f01_f22.sh | 2378 | asserting | - | ANRN (proximity) | - |
+| ALL | run_f01_f22.sh | 2380 | asserting | - | ANRN (proximity) | - |
 | ANR-INDUCE | run_f01_f22.sh | 546 | manual | - | - | R16 |
 | ANR-INDUCE | run_f01_f22.sh | 548 | manual | - | - | R16 |
 | ANR-INDUCE | run_f01_f22.sh | 564 | manual | - | - | R16 |
@@ -92,14 +92,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ANR-INDUCE | run_f01_f22.sh | 688 | manual | - | - | R16 |
 | ANR-INDUCE | run_f01_f22.sh | 690 | manual | - | - | R16 |
 | ANR-INDUCE | run_f01_f22.sh | 699 | manual | - | - | R16 |
-| ANR-REPLAY | run_f01_f22.sh | 2547 | asserting | - | ANR_C | R16 |
-| ANR-REPLAY | run_f01_f22.sh | 2549 | asserting | - | INJS | R16 |
-| ANR-REPLAY | run_f01_f22.sh | 2551 | manual | - | INJS | R16 |
-| ANR-SAMPLE | run_f01_f22.sh | 2561 | manual | - | INJS | R16 |
-| ANR-SAMPLE | run_f01_f22.sh | 2563 | asserting | - | ANR_C | R16 |
-| ANR-STALL | run_f01_f22.sh | 2638 | manual | - | INJ (proximity) | R16 |
-| ANR-STALL | run_f01_f22.sh | 2642 | asserting | - | INJ (proximity) | R16 |
-| ANR-STALL | run_f01_f22.sh | 2644 | manual | - | INJ (proximity) | R16 |
+| ANR-REPLAY | run_f01_f22.sh | 2548 | asserting | - | ANR_C | R16 |
+| ANR-REPLAY | run_f01_f22.sh | 2550 | asserting | - | INJS | R16 |
+| ANR-REPLAY | run_f01_f22.sh | 2552 | manual | - | INJS | R16 |
+| ANR-SAMPLE | run_f01_f22.sh | 2562 | manual | - | INJS | R16 |
+| ANR-SAMPLE | run_f01_f22.sh | 2564 | asserting | - | ANR_C | R16 |
+| ANR-STALL | run_f01_f22.sh | 2639 | manual | - | INJ (proximity) | R16 |
+| ANR-STALL | run_f01_f22.sh | 2643 | asserting | - | INJ (proximity) | R16 |
+| ANR-STALL | run_f01_f22.sh | 2645 | manual | - | INJ (proximity) | R16 |
 | ANR-TRACE | run_f01_f22.sh | 313 | manual | - | - | R16 |
 | ANR-TRACE | run_f01_f22.sh | 334 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
 | ANR-TRACE | run_f01_f22.sh | 335 | manual | - | ANR_TRACE_OLDER (proximity) | R16 |
@@ -137,11 +137,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BC4 | breadcrumb_rows.sh | 139 | asserting | - | - | - |
 | BC5 | breadcrumb_rows.sh | 154 | asserting | - | - | - |
 | BCPRE | breadcrumb_rows.sh | 119 | asserting | - | - | - |
-| BIG-CAP | bigfile_rows.sh | 600 | asserting | - | BIG_SIZE | R01a |
-| BIG-NO-EDIT | bigfile_rows.sh | 852 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 759 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 776 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 781 | asserting | - | - | R01a |
+| BIG-CAP | bigfile_rows.sh | 606 | asserting | - | BIG_SIZE | R01a |
+| BIG-NO-EDIT | bigfile_rows.sh | 858 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 765 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 782 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 787 | asserting | - | - | R01a |
 | BOOT | r12_rows.sh | 110 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 138 | asserting | - | BOOT_ROWS (proximity) | - |
 | BRACKET-AUTOCLOSE | bracket_rows.sh | 249 | asserting | - | - | - |
@@ -256,13 +256,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | EF24-pre | qa_features.sh | 113 | asserting | - | - | - |
 | EF25 | qa_features.sh | 125 | asserting | - | - | - |
 | EF26 | qa_features.sh | 127 | asserting | - | - | - |
-| ENC-ROUNDTRIP | bigfile_rows.sh | 933 | asserting | - | - | F19 |
+| ENC-ROUNDTRIP | bigfile_rows.sh | 939 | asserting | - | - | F19 |
 | ENV-ADB | lib/env_precondition.inc.sh | 65 | asserting | - | - | - |
 | ENV-APP | lib/env_precondition.inc.sh | 83 | asserting | - | - | - |
 | ENV-KVM | lib/env_precondition.inc.sh | 49 | asserting | - | - | - |
 | ENV-SSHD | lib/env_precondition.inc.sh | 96 | asserting | - | - | - |
 | ERR-SHOWN | term_pane_facts.sh | 246 | asserting | - | - | F06 |
-| EXTERNAL-CHANGE | bigfile_rows.sh | 540 | asserting | - | - | R01a |
+| EXTERNAL-CHANGE | bigfile_rows.sh | 546 | asserting | - | - | R01a |
 | F01-CLEAN-START | run_f01_f22.sh | 797 | manual | - | FRESH_RC | F01 |
 | F01-CLEAN-START | run_f01_f22.sh | 799 | asserting | - | FRESH_RC (proximity) | F01 |
 | F01-CLOSETAB | run_f01_f22.sh | 834 | asserting | - | - | F01 |
