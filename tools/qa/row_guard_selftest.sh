@@ -29,6 +29,10 @@ run_case() { # name alive-body
   { printf 'set -uo pipefail\ncd %q\n' "$QA"
     printf '. ./lib/row_cell_text.inc.sh\n. ./lib/anr.inc.sh\n. ./lib/row_cells.inc.sh\n'
     printf 'printf "| Step | Feature | Result | Evidence |\\n| --- | --- | --- | --- |\\n" >> "$OUT/results.md"\n'
+    # SABOTAGE=1 PUTS THE PRE-PATCH GUARD BACK (bedd45d1's parent: `alive && return 1`, every failure read as a dead app). The
+    # missing-helper case must then read FAIL "app not running" and this self-test must go red; a self-test that stays green
+    # with the defect restored proves nothing, which is the rule the gate's self-tests-can-fail job enforces.
+    [ "${SABOTAGE:-0}" = 1 ] && printf 'row_guard_fail() { alive && return 1; ROW_GUARD_WHY="app not running"; return 0; }\n'
     printf '%s\n' "$body"
     printf 'res GUARD-1 "a row that measured something" %s "text: onetwothree"\n' "${3:-0}"
   } > "$d/$name/driver.sh"
@@ -64,6 +68,26 @@ if [ "$missing" = "$dead" ]; then
 else
   say PASS "the missing-helper row and the dead-app row differ"
 fi
+
+# A row whose own cell says "HARNESS: not a product finding" is NO-SIGNAL, not FAIL (GAP-TERM-BASIC, gate 49368943197).
+mkdir -p "$d/evid"
+{ printf 'set -uo pipefail\ncd %q\n' "$QA"
+  printf '. ./lib/row_cell_text.inc.sh\n. ./lib/anr.inc.sh\n. ./lib/row_cells.inc.sh\n'
+  printf 'printf "| Step | Feature | Result | Evidence |\\n| --- | --- | --- | --- |\\n" >> "$OUT/results.md"\n'
+  printf 'alive() { return 0; }\n'
+  printf 'res EVID-1 "measured fail, evidence file never written" 0 "echo wrote nothing; kp-sh.txt"\n'
+  printf 'res EVID-2 "measured pass, evidence file never written" 1 "all good; kp-ok.txt"\n'
+} > "$d/evid/driver.sh"
+OUT="$d/evid" ROWLOG=0 bash "$d/evid/driver.sh" >/dev/null 2>&1
+e1=$(grep 'EVID-1' "$d/evid/results.md"); e2=$(grep 'EVID-2' "$d/evid/results.md")
+case "$e1" in
+  *'| NO-SIGNAL |'*'HARNESS:'*'measurement said FAIL'*) say PASS "a harness-tagged missing-evidence row is NO-SIGNAL and keeps its measured FAIL in the cell" ;;
+  *) say FAIL "a row that disowns itself as a harness fault was not written NO-SIGNAL: $e1"; fails=$((fails+1)) ;;
+esac
+case "$e2" in
+  *'| NO-SIGNAL |'*'HARNESS:'*) say PASS "a PASS that rests on a missing file is NO-SIGNAL" ;;
+  *) say FAIL "a PASS resting on a missing file was not NO-SIGNAL: $e2"; fails=$((fails+1)) ;;
+esac
 
 mkdir -p "$d/post"
 printf '0\n' > "$d/post/logcat.txt"

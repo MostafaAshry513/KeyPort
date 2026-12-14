@@ -163,7 +163,13 @@ res() { # id feature ok evidence
   # THE EVIDENCE IS CHECKED BEFORE THE VERDICT IS WRITTEN. A row cannot stand on a file that does not exist, whatever its measurement
   # said, and the FAIL says which names are missing so the fault is the cell's rather than the product's.
   if ! row_evidence_missing "$4"; then
-    r=FAIL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty. Not a product finding.]"
+    # A ROW WHOSE OWN CELL SAYS "HARNESS: NOT A PRODUCT FINDING" MUST NOT BE WRITTEN FAIL. Gate 49368943197 wrote GAP-TERM-BASIC FAIL
+    # beside exactly that sentence: the measurement said fail, the evidence files that would show why were never written, and
+    # the row reddened the gate as a product failure it had itself disowned. It is NO-SIGNAL now, the measurement's own verdict
+    # stays in the cell so nothing is hidden, and an undeclared NO-SIGNAL still reds through the allowance check.
+    local measured=$r
+    [ "$r" = PASS ] && measured="PASS (a row cannot stand on a file that does not exist)"
+    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
   fi
   # THE SAME RULE AS resn BELOW: a device that is gone is not an app that died. Run 49091197253 lost emulator-5554 mid-run and its
   # row was written FAIL with NO-SIGNAL evidence. When adb cannot see the device the row keeps the verdict its measurement gave; the

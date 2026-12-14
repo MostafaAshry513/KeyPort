@@ -915,6 +915,18 @@ def main(argv):
     if '--self-test' in argv:
         return self_test()
     subs = subjects()
+    if '--switches' in argv:
+        # THE CHEAP HALF OF THE SABOTAGE WALK, FOR THE PRE-PUSH PASS. The walk takes about five minutes and cannot run inside a
+        # push; what it found twice in one day (row_guard_selftest.sh, and the 2026-12-12 arrivals) was a shell self-test with no
+        # sabotage switch at all, which is a fact a grep can read in a second. It does not run the subjects and does not prove
+        # a switch works; it only refuses a self-test that has none.
+        missing = [os.path.basename(path) for kind, path in ((x[0], x[1]) for x in subs)
+                   if kind == 'shell' and not any(v in open(path, errors='replace').read() for v in ('SABOTAGE', 'VIOLATION'))]
+        for m in missing:
+            print('no sabotage switch: %s has no case that can be flipped' % m)
+        print('sabotage switches: %d shell self-test(s) checked, %d without a switch'
+              % (len([1 for x in subs if x[0] == 'shell']), len(missing)))
+        return 1 if missing else 0
     helper_mode = '--helper' in argv
     if '--kind' in argv:
         want_kind = argv[argv.index('--kind') + 1]
