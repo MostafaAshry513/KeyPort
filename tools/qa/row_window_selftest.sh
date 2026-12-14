@@ -90,9 +90,9 @@ printf 'earlier row\nearlier row\n' > "\$OUT/logcat-full.txt"
 ROWLOG=0
 resn R-WIN-2A "the row before the ANR" 0 "two lines of log behind it, no ANR yet" >/dev/null
 printf '01:02:03 E ActivityManager: ANR in %s\n' "\$PKG" >> "\$OUT/logcat-full.txt"
-crashed; echo "CASE2A \$?"
+crashed "\$ROWLOG"; echo "CASE2A \$?"
 resn R-WIN-2B "the row that saw the ANR" 0 "the ANR is inside this row's window" >/dev/null
-crashed; echo "CASE2B \$?"
+crashed "\$ROWLOG"; echo "CASE2B \$?"
 
 # CASE 4: THE PRE-PATCH READER ON THE SAME LOG. It ignores the cursor, so the ANR the row before it already saw is still
 # in front of it and a row that measured nothing wrong is failed anyway. This is the defect, in code that was in the tree
@@ -110,10 +110,10 @@ crashed_old; echo "CASE4 \$?"
 printf 'earlier row\n' > "\$OUT/logcat-full.txt"
 ROWLOG=0
 printf '01:02:03 I SomeTool: recorded ANR in %s at some point\n' "\$PKG" >> "\$OUT/logcat-full.txt"
-crashed; echo "CASE5 \$?"
+crashed "\$ROWLOG"; echo "CASE5 \$?"
 printf '01:02:04 E ActivityManager: ANR in %s (app.keyport.ide/.MainActivity)\n' "\$PKG" >> "\$OUT/logcat-full.txt"
 ROWLOG=1
-crashed; echo "CASE6 \$?"
+crashed "\$ROWLOG"; echo "CASE6 \$?"
 
 # CASE 3: the same rows written by an emitter that does not close the window (the pre-patch emitter).
 old_resn() { echo "| \$1 | \$2 | MANUAL | NO-SIGNAL: \$4 |" >> "\$OUT/results.md"; }
@@ -122,7 +122,7 @@ ROWLOG=0
 old_resn R-OLD-1 "the row that saw the ANR" 0 "written by an emitter that does not close the window"
 printf '01:02:03 E ActivityManager: ANR in %s\n' "\$PKG" >> "\$OUT/logcat-full.txt"
 printf 'later row\n' >> "\$OUT/logcat-full.txt"
-crashed; echo "CASE3 \$?"
+crashed "\$ROWLOG"; echo "CASE3 \$?"
 H
 
 bash "$tmp/harness.sh" > "$tmp/result.txt" 2>&1 || { cat "$tmp/result.txt"; echo "row_window_selftest: the harness itself failed to run"; exit 1; }

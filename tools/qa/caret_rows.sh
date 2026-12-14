@@ -263,7 +263,7 @@ res() { # id feature ok evidence
     alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
     # THE CRASH HAS TO BE IN THIS ROW'S WINDOW, AND THE EVIDENCE HAS TO SAY WHEN. A bare "crash in logcat" cannot be told
     # from a crash three rows earlier; the time and the window's start make the claim checkable against the log.
-    crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat at ${CRASH_AT:-unknown}, inside this row's window (which began at ${WIN_AT:-unknown}); $4"; }
+    crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat at ${CRASH_AT:-unknown}, inside this row's window (which began at ${WIN_AT:-unknown}); $4"; }
   fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; ROWLOG=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
 }
@@ -283,7 +283,7 @@ resn() { # id feature evidence : PRECONDITION. The row ran and could not reach t
   # place a crash can be seen before ROWLOG moves past it: without this call a NO-SIGNAL row swallows the first ANR of the
   # run, the next row's window starts after it, and ANR-TRACE then reports "no crash or ANR was seen" in a run whose log
   # carries one - the same defect shape as the ALL baseline, one row smaller.
-  crashed >/dev/null 2>&1 || true
+  crashed "${ROWLOG:-}" >/dev/null 2>&1 || true
   local r=MANUAL a=yes; alive || { a=no; dump_last_ok || a="unknown (pidof failed while the dump was failing)"; }
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3 (app alive at row end: $a)"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; ROWLOG=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
 }

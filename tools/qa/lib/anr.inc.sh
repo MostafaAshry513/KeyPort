@@ -165,8 +165,18 @@ crash_note() {
   esac
 }
 
-crashed() { # 0 when the app under test died inside THIS ROW'S window
-  local from=$(( ${ROWLOG:-0} + 1 )) w
+crashed() { # $1 = the window start (the log's length when the previous row ended). REQUIRED: no default, no fallback.
+  # WHY IT IS AN ARGUMENT AND NOT ${ROWLOG:-0}. A default of zero is the whole capture, which is the defect this reader
+  # was written to remove: a row that never set a cursor read every earlier row's crashes as its own. With the window
+  # required, a caller either names the line it is entitled to read from or gets CRASH_KIND=nowindow and a reader that
+  # read nothing - so the mistake shows up as a row that says it could not measure, not as a red on the wrong row.
+  local win=${1:-} from w
+  CRASH_KIND=""; CRASH_WHY=""; CRASH_AT=""; WIN_AT=""
+  case "$win" in
+    '')      CRASH_KIND=nowindow; CRASH_WHY="the caller named no window, so this reader has no lines it may call this row's"; return 1 ;;
+    *[!0-9]*) CRASH_KIND=nowindow; CRASH_WHY="the window '$win' is not a line number"; return 1 ;;
+  esac
+  from=$(( win + 1 ))
   w=$(tail -n +"$from" "${OUT:-}/logcat-full.txt" 2>/dev/null)
   [ -n "$w" ] || return 1
   local anre; anre=$(anr_frame_re)

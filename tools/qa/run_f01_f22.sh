@@ -176,12 +176,12 @@ res() { # id feature ok evidence
     alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
     # THE CRASH HAS TO BE IN THIS ROW'S WINDOW, AND THE EVIDENCE HAS TO SAY WHEN. A bare "crash in logcat" cannot be told
     # from a crash three rows earlier; the time and the window's start make the claim checkable against the log.
-    crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat at ${CRASH_AT:-unknown}, inside this row's window (which began at ${WIN_AT:-unknown}); $4"; }
+    crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat at ${CRASH_AT:-unknown}, inside this row's window (which began at ${WIN_AT:-unknown}); $4"; }
   fi
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; ROWLOG=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
 }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
-  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; ROWLOG=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
 }
 resrem() { # id feature evidence : THE APP'S TASK WAS TAKEN AWAY, WHICH IS NOT THE APP DYING.
@@ -194,7 +194,7 @@ resrem() { # id feature evidence : THE APP'S TASK WAS TAKEN AWAY, WHICH IS NOT T
   # AN ANR IS NOT A CRASH, AND THE ROW SAYS WHICH IT SAW. The verdict does not move - a death in this row's window is a
   # FAIL either way - but the noun does, and the ANR's own reason travels with it, so a reader is not sent looking for a
   # stack trace when the system's sentence was "Input dispatching timed out ... Waited 5000ms for KeyEvent".
-  if crashed; then r=FAIL; ev="$ev; $(crash_note)"; fi
+  if crashed "${ROWLOG:-}"; then r=FAIL; ev="$ev; $(crash_note)"; fi
   echo "| $1 | $2 | $r | $ev |" >> "$OUT/results.md"; echo "$1 $r $ev"; ROWLOG=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
 }
 setting_value() { # $1 = dump name, $2 = the label : the value the Settings overlay renders after that label
@@ -250,7 +250,7 @@ resn() { # id feature evidence : PRECONDITION. The row ran and could not reach t
   # place a crash can be seen before ROWLOG moves past it: without this call a NO-SIGNAL row swallows the first ANR of the
   # run, the next row's window starts after it, and ANR-TRACE then reports "no crash or ANR was seen" in a run whose log
   # carries one - the same defect shape as the ALL baseline, one row smaller.
-  crashed >/dev/null 2>&1 || true
+  crashed "${ROWLOG:-}" >/dev/null 2>&1 || true
   local r=MANUAL a=yes; alive || { a=no; dump_last_ok || a="unknown (pidof failed while the dump was failing)"; }
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; ROWLOG=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
 }
@@ -659,7 +659,7 @@ PYX
     adb shell input keyevent 20 >/dev/null 2>&1; adb shell input keyevent 20 >/dev/null 2>&1; sleep 8
     w=$(tail -n +"$((mark2+1))" "$OUT/logcat-full.txt" 2>/dev/null)
     if printf '%s\n' "$w" | grep -q 'Input dispatching timed out'; then timedout=1; fi
-    crashed || true    # an ANR here is this row's subject, not its verdict, and the capture fires on this line
+    crashed "${ROWLOG:-}" || true    # an ANR here is this row's subject, not its verdict, and the capture fires on this line
   fi
   read -r stallpid stalln forpid forms forname <<< "$(anr_stall_read "$mark" "$APID")"
   if [ "$stallpid" = "-" ] || [ "$stalln" = 0 ]; then
@@ -2340,9 +2340,9 @@ ANR_POST=$(grep -cE "$(anr_frame_re)" "$OUT/logcat-monkey.txt" 2>/dev/null || tr
 # Monkey reports a dead system two ways - a "CRASH:" line and "System appears to have crashed at event N of M using seed S" -
 # and the second is what run 48192680555 printed when the app ANR'd. Both are a red, and the seed is the reproduction: the
 # same event stream replays with -s.
-ok=1; grep -qE "CRASH:|System appears to have crashed|Monkey aborted" "$OUT/monkey.txt" && ok=0
+ok=1; grep -qE "CRASH:|System appears to have crashed "${ROWLOG:-}"|Monkey aborted" "$OUT/monkey.txt" && ok=0
 SEED=$(grep -o 'using seed [0-9]*' "$OUT/monkey.txt" | grep -o '[0-9]*$' | head -1)
-AT=$(grep -o 'crashed at event [0-9]*' "$OUT/monkey.txt" | grep -o '[0-9]*$' | head -1)
+AT=$(grep -o 'crashed "${ROWLOG:-}" at event [0-9]*' "$OUT/monkey.txt" | grep -o '[0-9]*$' | head -1)
 ANRW=""; TRACES=""
 if [ "$ANRN" -gt 0 ]; then
   ok=0
@@ -2361,7 +2361,7 @@ INJ=$(grep -o 'Events injected: [0-9]*' "$OUT/monkey.txt" | grep -o '[0-9]*$' | 
 # showed a fault in. A task the system removed is its own state (reported MANUAL, never PASS); a FATAL or an ANR stays a
 # FAIL; and a process that is gone with nothing in the log to explain it stays a FAIL, because that is a death with no
 # cause and this row will not invent one for it.
-MCR=$(grep -m1 -E "CRASH:|System appears to have crashed|Monkey aborted" "$OUT/monkey.txt" 2>/dev/null | cut -c1-220)
+MCR=$(grep -m1 -E "CRASH:|System appears to have crashed "${ROWLOG:-}"|Monkey aborted" "$OUT/monkey.txt" 2>/dev/null | cut -c1-220)
 MRM=""; MFAT=""; MONKEY_END=alive
 if ! alive; then
   MRM=$(grep -m1 -E "(Removing task|remove task|Force removing|Force stopping|Killing).*$PKG|$PKG.*(Removing task|remove task|Force removing|Force stopping|Killing)" "$OUT/logcat-monkey.txt" 2>/dev/null | cut -c1-220)
@@ -2402,7 +2402,7 @@ adb logcat -d -v threadtime > "$OUT/logcat-seed-clean.txt" 2>/dev/null || true
 ANR_CC=$(grep -cE "$(anr_frame_re)" "$OUT/logcat-seed-clean.txt" 2>/dev/null || true); ANR_C=$(( ${ANR_CC:-0} - ${ANR_PRE2:-0} ))
 INJC=$(grep -o 'Events injected: [0-9]*' "$OUT/monkey-seed-clean.txt" | grep -o '[0-9]*$' | head -1)
 SEEDC=$(grep -o 'using seed [0-9]*' "$OUT/monkey-seed-clean.txt" | grep -o '[0-9]*$' | head -1)
-ATC=$(grep -o 'crashed at event [0-9]*' "$OUT/monkey-seed-clean.txt" | grep -o '[0-9]*$' | head -1)
+ATC=$(grep -o 'crashed "${ROWLOG:-}" at event [0-9]*' "$OUT/monkey-seed-clean.txt" | grep -o '[0-9]*$' | head -1)
 TRSC=""; ANRWC=""
 if [ "$ANR_C" -gt 0 ]; then
   ANRWC=$(grep -m1E "$(anr_frame_re)" "$OUT/logcat-seed-clean.txt" | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-220)
@@ -2528,7 +2528,7 @@ adb logcat -d -v threadtime > "$OUT/logcat-seed.txt" 2>/dev/null || true
 ANR_P2=$(grep -cE "$(anr_frame_re)" "$OUT/logcat-seed.txt" 2>/dev/null || true); ANRS=$(( ${ANR_P2:-0} - ${ANR_CC:-0} ))
 INJS=$(grep -o 'Events injected: [0-9]*' "$OUT/monkey-seed.txt" | grep -o '[0-9]*$' | head -1)
 SEEDS=$(grep -o 'using seed [0-9]*' "$OUT/monkey-seed.txt" | grep -o '[0-9]*$' | head -1)
-ATS=$(grep -o 'crashed at event [0-9]*' "$OUT/monkey-seed.txt" | grep -o '[0-9]*$' | head -1)
+ATS=$(grep -o 'crashed "${ROWLOG:-}" at event [0-9]*' "$OUT/monkey-seed.txt" | grep -o '[0-9]*$' | head -1)
 TRS=""; ANRWS=""
 if [ "$ANRS" -gt 0 ]; then
   ANRWS=$(grep -m1E "$(anr_frame_re)" "$OUT/logcat-seed.txt" | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-260)

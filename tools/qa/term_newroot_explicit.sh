@@ -77,7 +77,7 @@ resn() { local r=MANUAL
   # lost emulator wore a product verdict. The device is checked first, so a missing device leaves the row as NO-SIGNAL and only a
   # reachable device can red it. (The same body is carried by about fifty scripts; the sweep is a separate change, and these five
   # plus lib/row_cells.inc.sh are the ones this run's rows and the run that produced the contradiction go through.)
-  if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed && r=FAIL; fi
+  if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 ROWS=(TERM-EXPLICIT TERM-CONTINUES TERM-NEWROOT)
@@ -91,7 +91,7 @@ declare -A FEAT=(
 )
 STAGE=0
 blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
-  crashed && why="$why; $(crash_note)"
+  crashed "${ROWLOG:-}" && why="$why; $(crash_note)"
   printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee "$OUT/stop.txt"
   if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why"; fi
   for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: the session stopped at $1"; done

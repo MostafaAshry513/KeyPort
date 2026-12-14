@@ -41,7 +41,7 @@ sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 resn() { # id feature evidence : NO-SIGNAL. The row's subject was not in this run, so it measured nothing and
   # says so in the Result column rather than in a note beside a verdict: a note is invisible to every count that
   # reads this table. Never a PASS, never a verdict on the feature.
-  local r=NO-SIGNAL; alive || r=FAIL; crashed && r=FAIL
+  local r=NO-SIGNAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$3"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r"; }
 railprobe() { # dump basename -> "N winh items": how many of the rail's six labels are drawn in the rail column
   # (x0<160, which is what separates them from the menu bar's own Settings/Search/Run/Git), the app window's usable

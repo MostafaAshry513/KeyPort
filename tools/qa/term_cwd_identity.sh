@@ -44,7 +44,7 @@ type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; 
 alive() { adb shell pidof "$PKG" >/dev/null; }
 tapt() { return 1; }
 frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
-resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+resn() { local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 # SESSION-SAME COMES FIRST. Run 49083752483 answered the cwd question (pwd said the granted root both times) and then stopped
@@ -57,7 +57,7 @@ FEAT=(
  'after the keyboard root switch the shell runs in the child folder: pwd, redirected to a device file, names that folder')
 STAGE=0
 blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
-  crashed && why="$why; $(crash_note)"
+  crashed "${ROWLOG:-}" && why="$why; $(crash_note)"
   printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee "$OUT/stop.txt"
   if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[$STAGE]}" "$why"; fi
   for i in $(seq $((STAGE + 1)) $((${#ROWS[@]} - 1))); do resn "${ROWS[$i]}" "${FEAT[$i]}" "not run: the session stopped at $1"; done

@@ -17,7 +17,9 @@
 #   resn ID FEATURE OK EVIDENCE   writes the row with status MANUAL and the evidence prefixed "NO-SIGNAL: ". MANUAL is
 #   never a PASS and control_assert does not count it; OK is ignored so a row can swap res and resn without rewriting its
 #   argument list. A dead or crashed app is still a FAIL, because that is a measurement.
-resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+resn() { local r=MANUAL; alive || r=FAIL
+  if crashed "${ROWLOG:-}"; then r=FAIL
+  elif [ "${CRASH_KIND:-}" = nowindow ]; then set -- "$1" "$2" "$3" "$4 [HARNESS: no log window, so the crash check read nothing: ${CRASH_WHY}]"; fi
   echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 
 # THE WINDOW IS CLOSED BY THE EMITTER, so a script cannot write a row and leave the next one looking at the whole log.

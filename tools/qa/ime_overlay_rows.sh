@@ -67,7 +67,7 @@ row() { # id feature verdict evidence
   # its row with no question about the process, so an ANR or a fatal in KeyPort during the instrumentation was invisible
   # and the row still reported whatever the test printed. The shared reader (lib/anr.inc.sh) is asked here, over the
   # window the emitter closed after the previous row, and a crash turns the row into FAIL with the time it happened.
-  if [ "$3" != FAIL ] && crashed; then
+  if [ "$3" != FAIL ] && crashed "${ROWLOG:-}"; then
     set -- "$1" "$2" FAIL "$4 (the app under test died in this row's window: crash at ${CRASH_AT:-unknown}, window began at ${WIN_AT:-unknown})"
   fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
