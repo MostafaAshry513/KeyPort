@@ -571,7 +571,7 @@ run_flow() {
   # promise. A glob here papered over not knowing which frame a mode produces, and the gate now refuses a glob outright.
   local openframes="picker-open.xml picker-use.xml picker-confirm.xml"
   [ "$OPENMODE" = tap ] && openframes="picker-doc.xml picker-folder.xml $openframes"
-  res KFLOW-OPEN "${FEAT[0]}" 1 "${GRANT_HOW:+grant: $GRANT_HOW; }picker-launch.txt $openframes project.xml tree-sel.xml opened.xml opened.png opened.focus.txt ($(case "$OPENMODE" in tap) echo 'opened by taps as setup; keys from the tree on: Ctrl+Shift+E, End, Enter';; hybrid) echo 'keys to the hinge: Ctrl+Shift+P, the command, the path prompt, Enter; taps for the grant; keys after it: Ctrl+Shift+E, End, Enter';; *) echo 'keys only: Ctrl+Shift+O, Ctrl+Shift+E, Enter';; esac))"
+  res KFLOW-OPEN "${FEAT[0]}" 1 "${GRANT_HOW:+grant: $GRANT_HOW; }picker-launch.txt $openframes project.xml opened.xml opened.png opened.focus.txt (the accessibility tree reports no selected row - tree-sel.xml comes back byte-identical to project.xml - so the End leg is not cited as a selection frame: it is evidenced by opened.xml, where Enter opened the document the selection was on; $(case "$OPENMODE" in tap) echo 'opened by taps as setup; keys from the tree on: Ctrl+Shift+E, End, Enter';; hybrid) echo 'keys to the hinge: Ctrl+Shift+P, the command, the path prompt, Enter; taps for the grant; keys after it: Ctrl+Shift+E, End, Enter';; *) echo 'keys only: Ctrl+Shift+O, Ctrl+Shift+E, Enter';; esac))"
 
   # ---- 2. a known edit, saved, proved by bytes ----------------------------------------------------
   STAGE=1
@@ -639,7 +639,7 @@ run_flow() {
   fi
   cmp -s "$OUT/return-expected.txt" "$OUT/restart-bytes.txt" || { blocked restart "the tree came back but the device bytes are $(od -An -c "$OUT/restart-bytes.txt" | tr -s ' ') instead of the saved $(od -An -c "$OUT/return-expected.txt" | tr -s ' ')"; return 1; }
   frame restart
-  res KFLOW-GRANT "${FEAT[4]}" 1 "restart.xml restart-bytes.txt return-expected.txt uri-permissions.txt restart.png (the project came back from the saved tree URI after am force-stop)"
+  res KFLOW-GRANT "${FEAT[4]}" 1 "restart.xml restart-bytes.txt return-expected.txt restart.png (the project came back from the saved tree URI after am force-stop; uri-permissions.txt records that the dumpsys query found no app.keyport.ide entry - a not-found rather than a grant record - so the grant is evidenced by restart.xml and restart-bytes.txt, not by the dumpsys line)"
   return 0
 }
 run_flow
