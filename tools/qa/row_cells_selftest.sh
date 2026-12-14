@@ -303,6 +303,25 @@ p_noalive=$(grep '^| V2 ' "$nd/results.md" 2>/dev/null | head -1)
 check "a script with no alive reader gets the third state, not a death (row: ${p_noalive:-missing})" \
   '[ "$p_noalive" = "| V2 | a feature | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: unknown (no alive reader in this script)) |" ]'
 
+# A GLOB IS NOT A CITATION. This gate used to skip any token containing '*', so a cell naming picker-folder*.xml passed
+# whether or not a byte was written, and a cell made only of globs passed against an empty output directory - the gate
+# that exists to catch an unbacked evidence cell was itself satisfiable by saying less. Three cases, and the middle one is
+# the control that matters: a glob that DOES match a real file is still refused, because the rule is "name the file",
+# not "expand the glob".
+gd=$(mktemp -d)
+printf 'x\n' > "$gd/real.xml"
+check "an evidence cell naming a file the run wrote passes" \
+  'OUT="$gd"; . "$INC_ABS"; row_evidence_missing "real.xml"'
+check "an evidence cell whose only token is a glob matching NOTHING fails, and says why" \
+  'OUT="$gd"; . "$INC_ABS"; ! row_evidence_missing "nothing*.xml" && case "$ROW_EVIDENCE_MISSING" in *"a glob is not a citation"*) true;; *) false;; esac'
+check "a glob that matches a real file is still refused - the rule is name the file, not expand the glob" \
+  'OUT="$gd"; . "$INC_ABS"; ! row_evidence_missing "real*.xml"'
+check "a '*' inside prose is not a filename glob and does not red the row" \
+  'OUT="$gd"; . "$INC_ABS"; ATT=3; row_evidence_missing "the panel opened and still held 0 problem rows after $ATT attempt(s), ~$((ATT*6))s of waiting"'
+check "an evidence cell naming a file the run did not write still fails" \
+  'OUT="$gd"; . "$INC_ABS"; ! row_evidence_missing "absent.xml"'
+rm -rf "$gd"
+
 echo "row_cells_selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ] || exit 1
 exit 0

@@ -47,12 +47,23 @@ CRASH_WHY=${CRASH_WHY:-}
 row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma list, returns 0 when nothing is missing
   local tok t
   ROW_EVIDENCE_MISSING=""
+  ROW_EVIDENCE_GLOBS=""
   for tok in $1; do
     t=$(printf '%s' "$tok" | sed 's/^[^A-Za-z0-9_.-]*//; s/[^A-Za-z0-9_.-]*$//')
     [ -n "$t" ] || continue
     case "$t" in
       */*) continue ;;
-      *'*'*) continue ;;
+      # A GLOB IS NOT A CITATION, AND IT USED TO BE A FREE PASS. This line was `*'*'*) continue`, so a cell naming
+      # picker-folder*.xml was skipped whether or not one byte was written, and a cell made only of globs would have
+      # passed against an empty output directory - the same defect as a check satisfied by the thing it exists to rule
+      # out, sitting inside the gate that is supposed to catch it. It is now a failure with its own reason: the cell has
+      # to name the file the run wrote. Across this tree exactly one cell used a glob, so the cost of the rule is one
+      # cell saying what it meant.
+      # ONLY A FILENAME GLOB IS REFUSED. A '*' inside prose - "~$((ATT*6))s", a wildcard in a sentence - is not a claim
+      # about a file, and refusing it would red a row for the way it worded its evidence. A token that carries a '*' AND
+      # ends in one of the extensions below is a glob over this run's outputs, and that is what may not stand.
+      *'*'*.xml|*'*'*.png|*'*'*.txt|*'*'*.md|*'*'*.raw|*'*'*.json)
+        ROW_EVIDENCE_GLOBS="${ROW_EVIDENCE_GLOBS}${ROW_EVIDENCE_GLOBS:+, }$t"; continue ;;
       *.xml|*.png|*.txt|*.md|*.raw|*.json) ;;
       *) continue ;;
     esac
@@ -61,6 +72,9 @@ row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma 
     fi
     [ -s "${OUT:-}/$t" ] || ROW_EVIDENCE_MISSING="${ROW_EVIDENCE_MISSING}${ROW_EVIDENCE_MISSING:+, }$t"
   done
+  # THE GLOB TOKENS ARE ADDED TO THE MISSING LIST SO THE ROW FAILS AND THE CELL NAMES THEM, and the count travels so a
+  # reader can see how many tokens were refused rather than only which files were absent.
+  [ -z "$ROW_EVIDENCE_GLOBS" ] || ROW_EVIDENCE_MISSING="${ROW_EVIDENCE_MISSING}${ROW_EVIDENCE_MISSING:+, }${ROW_EVIDENCE_GLOBS} (a glob is not a citation: name the file this run wrote)"
   [ -z "$ROW_EVIDENCE_MISSING" ]
 }
 
