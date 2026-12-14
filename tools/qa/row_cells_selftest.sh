@@ -173,6 +173,26 @@ reach_row=$(grep '^| REACH ' "$lostdir/results.md" 2>/dev/null | head -1)
 check "resm with NO device keeps MANUAL, not FAIL (row: ${lost_row:-missing})" 'printf "%s" "$lost_row" | grep -q "| MANUAL |"'
 check "resm with a device and a dead app is still FAIL (row: ${reach_row:-missing})" 'printf "%s" "$reach_row" | grep -q "| FAIL |"'
 
+# THE SAME PIPED-CELL CASE, THROUGH resn. rows.inc.sh's NO-SIGNAL emitter wrote its four cells raw, so a '|' or a newline
+# in a feature or evidence string split the row - and 25 of the emitter copies it replaces flatten. The sanitiser now lives
+# in lib/row_cell_text.inc.sh, which both writer libraries source, and this case is the proof for the second of them.
+ndir="$tmp/resn"; mkdir -p "$ndir"; : > "$ndir/results.md"; : > "$ndir/logcat-full.txt"
+cat > "$ndir/run.sh" <<'EOS'
+set -u
+OUT="$1"
+. "tools/qa/lib/rows.inc.sh"
+adb() { return 0; }
+alive() { return 0; }
+crashed() { return 1; }
+resn N1 "a feature" 0 "captured | pipe"
+resn N2 "a feature" 0 "$(printf 'captured\nnewline')"
+EOS
+( cd "$(pwd)" && bash "$ndir/run.sh" "$ndir" >/dev/null 2>&1 )
+n_nf=$(awk -F'|' '/^\| N1 /{print NF}' "$ndir/results.md" | head -1)
+n_lines=$(grep -c '' "$ndir/results.md" 2>/dev/null || true)
+check "resn flattens a piped cell (N1 has ${n_nf:-0} fields, expect 6)" '[ "${n_nf:-0}" = 6 ]'
+check "resn flattens a newline (two calls wrote ${n_lines:-0} line(s), expect 2)" '[ "${n_lines:-0}" = 2 ]'
+
 echo "row_cells_selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ] || exit 1
 exit 0

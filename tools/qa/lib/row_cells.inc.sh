@@ -64,7 +64,9 @@ row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma 
   [ -z "$ROW_EVIDENCE_MISSING" ]
 }
 
-row_flatten() { ROWCELL=${1//|//}; ROWCELL=${ROWCELL//$'\n'/ }; }
+# row_flatten() LIVES IN row_cell_text.inc.sh, because rows.inc.sh's resn needs the same sanitiser and must not
+# inherit res() and resm() to get it. Sourced here so every script that sources this file keeps the function.
+. "$(dirname "${BASH_SOURCE[0]}")/row_cell_text.inc.sh"
 
 # EVERY EMITTER MARKS ITS OWN ROW. A script that wants the written-ids set defines mark_written after sourcing this file; one that
 # does not gets this no-op. The writers call it themselves so the guarantee stops depending on each call site remembering to, which is
@@ -74,8 +76,7 @@ mark_written() { :; }
 # FRESH_FAILED IS THE READER'S NAME AND A CALLER MAY NOT HAVE SOURCED ready.inc.sh. res() and resm() both turn a cold start
 # that never arrived into NO-SIGNAL by reading it, and unassigned_reads_check is right that a script sourcing this file
 # without lib/ready.inc.sh reads a name nothing assigns. The answer is the same ruling rows.inc.sh already carries for
-# CRASH_WHY (rows.inc.sh:31): say here that the name is optional, rather than make every caller adopt a reader it does not
-# otherwise need. Every read of it is inside a [ -n "${FRESH_FAILED:-}" ] test, so the default changes no behaviour.
+# CRASH_WHY: say here that the name is optional, rather than make every caller adopt a reader it does not otherwise need.
 FRESH_FAILED=${FRESH_FAILED:-}
 
 res() { # id feature ok evidence
