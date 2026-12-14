@@ -212,6 +212,11 @@ CHECKS = [
     # alive(), the driver defined nothing by that name, and the fault surfaced only inside a 20-minute device job as six
     # FAIL rows reading "app not running" over evidence of a live editor. This reads the driver's closure instead, and its
     # baseline is debt: the tree holds 585 accepted findings today, so what reds here is a NEW dependency going missing.
+    # THE REDCHECK RAN ONLY INSIDE THE GATE'S gate-entry JOB, AND A SPLIT MOVED A ROW OUT FROM UNDER IT. e99e586d moved the R07 rows
+    # to r07_rows.sh; closure_redcheck.sh kept grepping the monolith and printed "DRIFT: not in run_f01_f22.sh" for a row that was
+    # alive, which redded run 49360027994's gate-entry job - the first place anything ran it. It needs no device (0.1s), so the
+    # pre-push pass runs it too, and the next split that moves a row it mirrors reds before a push instead of inside a gate.
+    ('closure redcheck', ['bash', 'tools/qa/closure_redcheck.sh'], {}),
     ('lib closure check', [PY, 'tools/qa/lib_closure_check.py'], {}),
     ('lib closure check self-test', [PY, 'tools/qa/lib_closure_check.py', '--self-test'], {}),
     # THE RUN-TIME HALF, AND IT NEEDS NO DEVICE. adb is stubbed on PATH, so the three cases that decided run 49340527279 -

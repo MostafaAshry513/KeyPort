@@ -782,7 +782,7 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
             continue
         # A PASSED ENTRY: every field has to hold, and the row's own text is the evidence, not the run's colour.
         for field in ("passing_run", "build_run", "run_commit", "date", "basis", "row", "script_sha256",
-                     "product_tree", "sources", "sources_sha256"):
+                     "product_tree", "product_commit", "sources", "sources_sha256"):
             if not e.get(field):
                 problems.append("%s has no %s, so its pass cannot be traced to a row on a build" % (s, field))
         if e.get("row") and e["row"] != "PASS":
@@ -1058,10 +1058,21 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
         pt = e.get("product_tree")
         if pt and not re.match(r"^[0-9a-f]{40}$", str(pt)):
             problems.append("%s records product_tree %r, which is not a git tree hash" % (s, pt))
-        ran_tree = product_at(commit) if commit else None
+        # THE PRODUCT IS THE BUILD'S COMMIT, NOT THE HARNESS COMMIT. product_tree used to be compared with app/ at run_commit,
+        # which is the commit the HARNESS ran from; a run tests a build of another commit (product_sha), so on 2026-12-14 all
+        # fourteen entries recorded 372ce83a (the harness commit's app/) for a build of 0f648853 whose app/ is 332fa165. The
+        # check agreed with itself and nothing could see it until a closure move forced a refresh. product_commit is the
+        # build guard's recorded sha of the build the run installed (the refresh writes it from rec.sha, never from an input).
+        pc = e.get("product_commit")
+        if pc and not re.match(r"^[0-9a-f]{40}$", str(pc)):
+            problems.append("%s records product_commit %r, which is not a commit hash" % (s, pc))
+        ran_tree = product_at(pc) if pc and re.match(r"^[0-9a-f]{40}$", str(pc)) else None
+        if pc and pt and ran_tree is None:
+            problems.append("%s names product_commit %s, which does not resolve here, so its product tree cannot be checked"
+                            % (s, str(pc)[:12]))
         if pt and ran_tree and str(pt) != ran_tree:
-            problems.append("%s records product tree %s but app/ at run_commit %s is %s: the row was measured against "
-                            "different product bytes" % (s, str(pt)[:12], str(commit)[:12], ran_tree[:12]))
+            problems.append("%s records product tree %s but app/ at product_commit %s is %s: the row was measured against "
+                            "different product bytes" % (s, str(pt)[:12], str(pc)[:12], ran_tree[:12]))
         # THE APK THE ENTRY NAMES HAS TO BE THE ONE THE RUN RECORDED. Every other field is compared with the tree or
         # with the run's artifact; build_run was taken on trust, so an entry could name the build of the commit the
         # run was about while the run had installed a build of another product commit, and stay green. The run records
@@ -1390,7 +1401,7 @@ def post_check(workflow, path, scripts_dir=SCRIPTS, run=None, out=sys.stdout, le
     for s, moved, led, rec, tree_src, tree_digest, prev in recert:
         block = {"script": s, "basis": "gate-same-rows", "row": "PASS", "passing_run": int(run),
                  "build_run": int(rec.get("build")), "run_commit": run_commit,
-                 "product_tree": product_at(rec.get("sha")),
+                 "product_tree": product_at(rec.get("sha")), "product_commit": rec.get("sha"),
                  "script_sha256": sha_of(os.path.join(scripts_dir, s)),
                  "sources": [{"path": p, "blob": b} for p, b in (tree_src or [])],
                  "sources_sha256": sources_hash(tree_src) if tree_src is not None else None,
@@ -1487,7 +1498,7 @@ def self_test():
 
     # The product tree each fixture commit holds. c1 is the product every fixture entry records; c0 is a different
     # product, the way a product commit lands under a green row.
-    trees = {"c1": "a" * 40, "c0": "b" * 40}
+    trees = {"c1": "a" * 40, "c0": "b" * 40, "e" * 40: "a" * 40, "d" * 40: "c" * 40, "9" * 40: "b" * 40}
 
     def product_at(commit):
         return trees.get(str(commit))
@@ -1536,7 +1547,7 @@ def self_test():
         base = {"script": script, "passing_run": 1, "build_run": 2, "run_commit": "c1", "date": "2026-12-08",
                 "basis": "solo", "solo_jobs": 1, "row": "PASS", "script_sha256": sha[script],
                 "rows": {"pass": 3, "manual": 1, "fail": 0, "no_signal": 0},
-                "product_tree": trees["c1"],
+                "product_tree": trees["c1"], "product_commit": "e" * 40,
                 "sources": [{"path": q, "blob": b} for q, b in src_of(script)],
                 "sources_sha256": sources_hash(src_of(script))}
         base.update(kw)
@@ -1612,6 +1623,13 @@ def self_test():
         ("no product tree", write("noprod.json", [entry("a_rows.sh", product_tree=None), entry("b_rows.sh")]), {}, 1),
         ("product is not the run's", write("wrongprod.json", [entry("a_rows.sh", product_tree=trees["c0"]),
                                                               entry("b_rows.sh")]), {}, 1),
+        # THE HARNESS COMMIT IS NOT THE PRODUCT. Run_commit c1 holds app/ aaaa; the build under test was commit dddd, whose
+        # app/ is cccc. An entry naming the PRODUCT's tree passes; one naming the HARNESS's reds. 49360027994 is this case.
+        ("harness differs from product, field names the product", write("prodok.json", [entry("a_rows.sh", product_commit="d" * 40,
+                                                                  product_tree="c" * 40), entry("b_rows.sh")]), {}, 0),
+        ("harness differs from product, field names the harness", write("prodharness.json", [entry("a_rows.sh", product_commit="d" * 40,
+                                                                  product_tree=trees["c1"]), entry("b_rows.sh")]), {}, 1),
+        ("no product commit", write("nopc.json", [entry("a_rows.sh", product_commit=None), entry("b_rows.sh")]), {}, 1),
         ("product tree not a hash", write("badprod.json", [entry("a_rows.sh", product_tree="07d7d3a3"),
                                                            entry("b_rows.sh")]), {}, 1),
         # THE LEDGER. The entry's rows summary is compared with the artifact the run uploaded, and an artifact that
@@ -1807,7 +1825,7 @@ def self_test():
     # that would refresh the entry is the run this check used to block, so in pre mode the finding is reported and not
     # fatal.
     pre_entries = write("pre_moved.json", [entry("a_rows.sh", run_commit="c0", script_sha256="e" * 64,
-                                                 product_tree=trees["c0"]), entry("b_rows.sh")])
+                                                 product_tree=trees["c0"], product_commit="9" * 40), entry("b_rows.sh")])
     buf = io.StringIO()
     got = check(wf, pre_entries, scripts_dir=sd, out=buf, at_commit=at_commit, digest_at=digest_at,
                 product_at=product_at, sources_at=sources_at, ledger_at=ledger_at, ids_at=gap_ids_at,
