@@ -1,0 +1,1 @@
+kind=recorded build=940374620158a1fab4c8365a241dd9e69eb60d4b buildrun=49086083751 harness=8ac14dbc2c2888344090af4eb14cf614ed2a8685 run=49106352784 member=scrolled.xml artifact=multi-bigfile_rows.sh row=BIG-SCROLL reader=status_line expect_empty=yes
