@@ -240,6 +240,13 @@ esac
 # ---- THE TRIGGER, PROVED BOTH WAYS, ON THE LEGS THAT DO NOT NEED THE LOAD ---------------------------
 # Legs 1 and 2 restart the app (anr_stall_leg force-stops it), which closes the tab - so they prove the trigger on an
 # editor with frames running, which is all they ever needed, and the load is rebuilt for the replay below.
+# WHAT THE ARMED LEG'S LARGEST-STALL FIGURE IS, AND WHAT IT IS NOT. The leg applies a 3000ms SIGSTOP on purpose and the
+# watcher reads the app's own "Skipped N frames!" lines around it, so the number is how much skipped-frame work the app
+# reported while frozen and recovering - not how long its main thread took to dispatch an input. A number that can exceed
+# the perturbation that produced it (run 49210650347 reported 244 frames, about 4075ms, against a 3000ms freeze) is
+# measuring where the freeze landed and what the app did afterwards. So 244 on product 3ddc544b and 118 on 5281d068 are
+# NOT a product comparison and must not be put in a sentence about input-dispatch latency; the leg exists to prove the
+# trigger fires, and that is the only claim it carries.
 ARM=$OUT/anr-stall; rm -rf "$ARM"; mkdir -p "$ARM"; : > "$ARM/row.log"
 anr_stall_leg "$ANR_TRIGGER_FRAMES" "$ARM/ctl-on" "leg 1 (trigger armed at $ANR_TRIGGER_FRAMES frames, 3000ms freeze)" 3000 1.5
 ondump=$(grep -c "carries this app's stack" "$ARM/ctl-on/dumps.log" 2>/dev/null || true); ondump=${ondump:-0}
