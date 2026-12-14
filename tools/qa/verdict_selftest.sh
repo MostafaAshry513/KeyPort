@@ -172,6 +172,13 @@ gate nosig "$tmp/decl_old.sh"
 check 'a declaration whose allowance EXPIRED buys nothing: exit 2' \
       '[ "$rc" = 2 ] && grep -q "expired on 2020-01-01" "$tmp/nosig/out.txt"' nosig
 
+# A MIXED RUN TAKES THE FAIL'S COLOUR. One FAIL row and one undeclared NO-SIGNAL row: the exit is 1, not 2. The FAIL is a
+# positive finding about the product; NO-SIGNAL is a finding about the instrument. A job that exits 2 here would read as
+# "measured nothing" and a reader would move on past a row that failed the build.
+case_dir mixed;    row mixed t_pass; row mixed t_fail; row mixed t_nosignal; gate mixed
+check 'a run holding a FAIL row and an undeclared NO-SIGNAL row exits 1: the FAIL wins the colour' \
+      '[ "$rc" = 1 ] && grep -q "The FAIL wins the colour" "$tmp/mixed/out.txt" && grep -q "NO-SIGNAL:" "$tmp/mixed/out.txt"' mixed
+
 case_dir manual;   row manual t_manual;  gate manual
 check 'a run of nothing but MANUAL rows exits 2' '[ "$rc" = 2 ] && grep -q "no PASS row" "$tmp/manual/out.txt"' manual
 
