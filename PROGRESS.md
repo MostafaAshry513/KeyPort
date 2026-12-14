@@ -1,10 +1,16 @@
 # KeyPort progress
 
-Updated: 2026-12-13
+Updated: 2026-12-14
 
 **The bar, computed from declared criteria and a certifying run's own ledger.**
 
 - denominator: 42 steps in ROADMAP.md, weights summing to 100.0 (tools/weights.py's own numbers)
+- F03 (1.8 of 100.0): 4 declared clause(s), ledger run 49273363230
+    [x] KFLOW-OPEN -> PASS
+    [x] KFLOW-SAVE -> PASS
+    [x] KFLOW-RETURN -> PASS
+    [x] KFLOW-GRANT -> PASS
+    F03: 4 of 4 clauses covered -> 1.8 of 100.0
 - R18 (1.0 of 100.0): 8 declared clause(s), ledger run 49155431960
     [x] SUB-OPEN -> PASS
     [x] SUB-SWITCH -> PASS
@@ -15,9 +21,9 @@ Updated: 2026-12-13
     [x] TERM-CONTINUES -> PASS
     [x] TERM-NEWROOT -> PASS
     R18: 8 of 8 clauses covered -> 1.0 of 100.0
-- instrument: 1.0 of 100.0 - the weight of steps whose every declared clause has a passing asserting row (R18)
+- instrument: 2.8 of 100.0 - the weight of steps whose every declared clause has a passing asserting row (F03, R18)
 - attested: 0.0 of 100.0 - steps whose every clause is manual-only by declaration and signed by a MANUAL row, no date recorded on this tree (no step declares a manual-only clause, so the category exists and is empty)
-- claimed and not re-earned: 20 steps, 54.5 points: F01, F03, F04, F05, F09, F10, F11, F15, F16, F18, F19, F21, R01b, R02, R05, R06, R07, R08, R09, R12
+- claimed and not re-earned: 19 steps, 52.7 points: F01, F04, F05, F09, F10, F11, F15, F16, F18, F19, F21, R01b, R02, R05, R06, R07, R08, R09, R12
 
 Notes below the generated block are hand-written and kept by this script:
 
