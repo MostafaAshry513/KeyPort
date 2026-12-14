@@ -25,13 +25,18 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/storage.inc.sh"        # the all-files grant, put back with the clear
 . "$(dirname "$0")/lib/ready.inc.sh"          # fresh(): the cold start, bounded by time and able to fail
 . "$(dirname "$0")/lib/dump.inc.sh"           # dump()/dump_reason()
+. "$(dirname "$0")/lib/text_attrs.inc.sh"   # text_attrs_tap: the one reader of a dump node (tap_text calls it)
 . "$(dirname "$0")/lib/provenance.inc.sh"     # stamp_provenance: the ledger names the build it measured, in its own words
 anr_suppress "$OUT" setup || true
 # THE ROWS CARRY THEIR OWN PROVENANCE, AND IT GOES BEFORE THE HEADER. Without it the product sha, build run and harness sha for the
 # certified rotate rows existed only in the certificate entry and in no ledger of the run that measured them - and stamped after the
 # header the line lands between the table's header and its first row, which is the defect that broke the merge earlier today.
 # bigfile_rows.sh, persist_rows.sh and remote_open_probe.sh all stamp before their header for the same reason.
-for _fn in res resn stamp_provenance; do
+# A HELPER THE SCRIPT CALLS HAS TO BE DEFINED BEFORE A ROW RUNS. text_attrs_tap was called at :71 and its lib was never
+# sourced, so a rotate run that reached that line died with "command not found" after the dump - a broken row that reads as
+# a product problem. `bash -n` cannot see an unbound function and neither could any gate here; the preflight turns it into a
+# start-up failure that names the missing helper.
+for _fn in res resn stamp_provenance text_attrs_tap; do
   declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so a lib was not sourced" >&2; exit 3; }
 done
 stamp_provenance
