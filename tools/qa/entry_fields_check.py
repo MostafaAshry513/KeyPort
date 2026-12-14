@@ -88,13 +88,18 @@ def problems_for(entry, repo, read_file=None):
             if h != entry['script_sha256']:
                 out.append('%s records script_sha256 %s but tools/qa/%s hashes to %s: the entry names bytes the tree '
                            'does not have' % (script, str(entry['script_sha256'])[:12], script, h[:12]))
-    commit = str(entry.get('run_commit') or '')
-    if commit and entry.get('product_tree'):
+    # THE PRODUCT IS THE BUILD'S COMMIT (product_commit), NOT THE HARNESS COMMIT (run_commit): a run installs a build of another
+    # commit, so app/ at run_commit is a fact about the harness branch. The second offline reader of this field now agrees with
+    # gate_entry_check's, which is the point: two readers of one field that disagreed is how 14 entries held the wrong tree.
+    commit = str(entry.get('product_commit') or '')
+    if entry.get('product_tree') and not commit:
+        out.append('%s records a product_tree and no product_commit, so the tree it names cannot be checked' % script)
+    elif commit and entry.get('product_tree'):
         tree = git(repo, 'rev-parse', '%s:app' % commit)
         if tree is None:
-            out.append('%s names run_commit %s, which does not resolve here' % (script, commit))
+            out.append('%s names product_commit %s, which does not resolve here' % (script, commit))
         elif tree != entry['product_tree']:
-            out.append('%s records product_tree %s but app/ at run_commit %s is %s'
+            out.append('%s records product_tree %s but app/ at product_commit %s is %s'
                        % (script, str(entry['product_tree'])[:12], commit, tree[:12]))
     return out
 
