@@ -639,7 +639,7 @@ run_flow() {
   fi
   cmp -s "$OUT/return-expected.txt" "$OUT/restart-bytes.txt" || { blocked restart "the tree came back but the device bytes are $(od -An -c "$OUT/restart-bytes.txt" | tr -s ' ') instead of the saved $(od -An -c "$OUT/return-expected.txt" | tr -s ' ')"; return 1; }
   frame restart
-  res KFLOW-GRANT "${FEAT[4]}" 1 "restart.xml restart-bytes.txt return-expected.txt restart.png (the project came back from the saved tree URI after am force-stop; uri-permissions.txt records that the dumpsys query found no app.keyport.ide entry - a not-found rather than a grant record - so the grant is evidenced by restart.xml and restart-bytes.txt, not by the dumpsys line)"
+  res KFLOW-GRANT "${FEAT[4]}" 1 "restart.xml restart-bytes.txt return-expected.txt restart.png (the project came back from the saved tree URI after am force-stop; the dumpsys query found no app.keyport.ide entry - a not-found rather than a grant record - so the grant is evidenced by restart.xml and restart-bytes.txt, not by that line)"
   return 0
 }
 run_flow

@@ -170,8 +170,13 @@ drift 'elif [ "${INJS:-0}" -ge "$MONKEY_EVENTS" ] && [ "${INJC:-0}" -ge "$MONKEY
 drift 'resn ANR-REPLAY'
 # THE EVENT COUNT IS READ, NOT COPIED. The row judges both passes against MONKEY_EVENTS, so a model carrying its own 1000
 # would drift the day that constant moves - the same way the condition text did.
-EVENTS=$(sed -n 's/^MONKEY_EVENTS=\([0-9][0-9]*\).*/\1/p' "$ROWS" | head -1)
-if [ -z "${EVENTS:-}" ]; then echo "DRIFT: run_f01_f22.sh has no MONKEY_EVENTS=<n> assignment, so the replay model has no count to judge against"; fail=1; EVENTS=1000; fi
+# THE CONSTANT HAS ONE OWNER AND IT MOVED: commit 06ccd829 ("anr stall: one owner for the replay's numbers") put
+# MONKEY_EVENTS, MONKEY_THROTTLE, ANR_SEED and the ANR_TRIGGER_* constants in lib/anr_stall_cell.inc.sh, and this reader
+# kept looking in the row script - so the gate reded with "run_f01_f22.sh has no MONKEY_EVENTS=<n> assignment" on a tree
+# where the assignment exists, one file over. A reader that follows a move is not the same as a reader that tolerates a
+# missing value: the drift is still reported, and now it names both places it looked.
+EVENTS=$(sed -n 's/^MONKEY_EVENTS=\([0-9][0-9]*\).*/\1/p' "$ROWS" "$(dirname "$ROWS")/lib/anr_stall_cell.inc.sh" 2>/dev/null | head -1)
+if [ -z "${EVENTS:-}" ]; then echo "DRIFT: neither run_f01_f22.sh nor lib/anr_stall_cell.inc.sh assigns MONKEY_EVENTS=<n>, so the replay model has no count to judge against"; fail=1; EVENTS=1000; fi
 # The row's three arms, in the order the row decides them: an ANR in either pass is red, green needs BOTH passes to have
 # injected the whole stream, and a stream that stopped short is NO-SIGNAL. NO-SIGNAL is not a verdict, so the third arm is
 # asserted as "the model refuses to pass it" rather than counted as a red - a leg that can only pass would be the very
