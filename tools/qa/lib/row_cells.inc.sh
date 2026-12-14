@@ -117,7 +117,10 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   fi
   local r=MANUAL
   # ROW_EXPECT_DEAD=1 for a recording row written while the app is meant to be dead (see the note in res above).
-  if [ "${ROW_EXPECT_DEAD:-0}" != 1 ]; then
+  # AND A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, the same rule res and lib/rows.inc.sh's resn already carry: run
+  # 49091197253 lost emulator-5554 mid-run and its row was written FAIL with NO-SIGNAL evidence. resm was guarded only by
+  # ROW_EXPECT_DEAD, so a lost device still produced a product-looking red through this body.
+  if [ "${ROW_EXPECT_DEAD:-0}" != 1 ] && adb get-state >/dev/null 2>&1; then
     alive || r=FAIL
     if crashed "${ROWLOG:-}"; then r=FAIL
     elif [ "${CRASH_KIND:-}" = nowindow ]; then r=NO-SIGNAL; set -- "$1" "$2" "$3" "NO-SIGNAL: this row's crash check had no log window (${CRASH_WHY}); $4"; fi
