@@ -26,13 +26,13 @@ APK=$1; OUT=${2:-land-flow-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
-. "$HERE/lib/anr.inc.sh"
-. "$HERE/lib/ready.inc.sh"          # fresh(): the cold start, and it can fail
-. "$HERE/lib/row_cells.inc.sh"      # res/resm, flattened cells, and the row window
-. "$HERE/lib/text_attrs.inc.sh"     # the one reader of text vs content-desc
-. "$HERE/lib/type_verified.inc.sh"  # tv_type: the typed line is read back before Enter
-. "$HERE/lib/term_verified.inc.sh"  # vline/pane_state: the terminal's own input line and pane
-. "$HERE/lib/panel.inc.sh"          # ensure_panel/ensure_hidden: Ctrl+J is a toggle, so read the state
+. "$(dirname "$0")/lib/anr.inc.sh"
+. "$(dirname "$0")/lib/ready.inc.sh"          # fresh(): the cold start, and it can fail
+. "$(dirname "$0")/lib/row_cells.inc.sh"      # res/resm, flattened cells, and the row window
+. "$(dirname "$0")/lib/text_attrs.inc.sh"     # the one reader of text vs content-desc
+. "$(dirname "$0")/lib/type_verified.inc.sh"  # tv_type: the typed line is read back before Enter
+. "$(dirname "$0")/lib/term_verified.inc.sh"  # vline/pane_state: the terminal's own input line and pane
+. "$(dirname "$0")/lib/panel.inc.sh"          # ensure_panel/ensure_hidden: Ctrl+J is a toggle, so read the state
 
 
 CTRL=113; SHIFT=59; TAB=61; ENTER=66; DOWN=20; RIGHT=22; BACK=4; DEL=67; MOVE_END=123
@@ -73,7 +73,11 @@ resn() { # id feature why : NO-SIGNAL, the same emitter gate_walk carries (MANUA
 ROWS=(KFLOW-OPEN KFLOW-SAVE KFLOW-TERM KFLOW-RETURN KFLOW-GRANT)
 # THE MODE IS IN THE TREE, NOT IN THE ENVIRONMENT: the workflow runs `bash tools/qa/<script> apk out` with no way to pass a
 # variable, so the file next to this script says which open the session uses. No file means the strict, keys-only mode.
-OPENMODE=${LAND_OPEN:-$(cat "$(dirname "$0")/land_open_mode" 2>/dev/null | tr -d '[:space:]')}
+# THE MODE IS A SOURCED CONSTANT, NOT A FILE READ WITH cat. The closure walk follows `.`/source, interpreter
+# paths and adb push; a mode read with cat sat outside it, so flipping that one word changed what this row
+# asserts without moving any entry's closure or script hash. LAND_OPEN still overrides it for a probe dispatch.
+. "$(dirname "$0")/lib/land_open_mode.inc.sh"
+OPENMODE=${LAND_OPEN:-$LAND_OPEN_MODE}
 OPENMODE=${OPENMODE:-keys}
 FEAT=(
  "landscape: folder and file opened with $(case "$OPENMODE" in tap) echo 'TAPS AS SETUP - the picker cannot be ENTERED by keys on this emulator image (runs 49064311635, 49065932247), so this row is not the keyboard claim';; hybrid) echo 'the picker opened INSIDE the folder by injected keys only - the initial-URI hinge - and the grant step is TAP AS SETUP because the same image cannot be navigated by keys';; *) echo 'injected keys only, no touch on the open path';; esac)"
@@ -649,4 +653,4 @@ run_flow
 # does not drive the exit at all (GATE 20: the code reports measurement, not findings; the job's row gate is what turns
 # a FAIL row into a red job). The member's whole vocabulary is 0 = measured and 2 = not measured; a finding is the
 # ledger's and the job gate's, never this process's exit.
-. "$(cd "$(dirname "$0")" && pwd)/lib/exit_tail.inc.sh"
+. "$(dirname "$0")/lib/exit_tail.inc.sh"
