@@ -207,6 +207,17 @@ CHECKS = [
         'python3 tools/qa/helper_defs_check.py --self-test\n'
         'python3 tools/qa/helper_defs_check.py --scripts tools/qa '
         '--baseline tools/qa/helper_defs_baseline.txt'), {}),
+    # THE BLINDNESS IN THE CHECK ABOVE IS THE POINT OF THIS ONE. helper_defs_check reads one script at a time, and on
+    # 2026-12-14 that was exactly right and exactly useless: r07_rows.sh sourced lib/row_cells.inc.sh, the lib called
+    # alive(), the driver defined nothing by that name, and the fault surfaced only inside a 20-minute device job as six
+    # FAIL rows reading "app not running" over evidence of a live editor. This reads the driver's closure instead, and its
+    # baseline is debt: the tree holds 585 accepted findings today, so what reds here is a NEW dependency going missing.
+    ('lib closure check', [PY, 'tools/qa/lib_closure_check.py'], {}),
+    ('lib closure check self-test', [PY, 'tools/qa/lib_closure_check.py', '--self-test'], {}),
+    # THE RUN-TIME HALF, AND IT NEEDS NO DEVICE. adb is stubbed on PATH, so the three cases that decided run 49340527279 -
+    # helper missing, app dead, app alive - cost a second here instead of a twenty-minute emulator job, and the case that
+    # reds is the one where a missing helper and a dead app write the same row.
+    ('row guard self-test', ['bash', 'tools/qa/row_guard_selftest.sh'], {}),
     # THE TWIN OF THE CHECK ABOVE, AND IT WAS IN NO LIST EITHER. helper_defs_check catches a call with no definition
     # behind it; unassigned_reads_check catches a name that is read and nothing assigns, which is how caret_rows.sh sent
     # `input keycombination 113` for every Ctrl chord across three runs with no red anywhere in this suite. apply_patch.sh
