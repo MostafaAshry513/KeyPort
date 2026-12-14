@@ -49,7 +49,8 @@ Total weighted effort: 281.2 units.
 | F03 | 4 | 2 | 2 | 5.3 | 1.8 | Tree UI, keyboard nav, fuzzy ranker, large folders |
 | F04 | 3 | 2 | 2 | 4.0 | 1.4 | Search UI over Sora searcher; regex and undo semantics |
 | F05 | 6 | 3 | 3 | 10.1 | 3.5 | Embedded Python runtime (Chaquopy) packaging, jedi, threading, startup cost |
-| F06 | 10 | 3 | 3 | 16.8 | 5.8 | Terminal emulator + SSH channel + Keystore key vault + host pinning + IME/key mapping; security-sensitive |
+| F06 | 9.5 | 3 | 3 | 16.0 | 5.5 | Terminal emulator + SSH channel + Keystore key vault + host pinning + IME/key mapping; security-sensitive |
+| F06b | 0.5 | 1 | 1 | 0.5 | 0.2 | The frame judgements on F06's terminal rows - today only GT8 (font and size readable). Split off so a required judgement cannot make the measurable part of F06 uncountable: a step carrying one manual clause is mixed, and a mixed step earns nothing under the rule that the bar counts only what a row asserted. |
 | F07 | 5 | 2 | 2 | 6.6 | 2.3 | SFTP browse/edit/save, conflict detection, error paths |
 | F08 | 2 | 1 | 1 | 2.0 | 0.7 | Palette list over existing commands |
 | F09 | 3 | 2 | 2 | 4.0 | 1.4 | Folder walk + remote grep, result navigation |
@@ -79,7 +80,7 @@ Total weighted effort: 281.2 units.
 | R10 | 4 | 2 | 2 | 5.3 | 1.8 | Task definitions, terminal integration, error link parsing |
 | R11 | 8 | 2 | 3 | 11.5 | 4.0 | Index/staging over exec, diff gutter, blame, branches; many repo states to test |
 | R12 | 12 | 3 | 3 | 20.2 | 7.0 | Language servers on server tunneled over SSH, framing, install states, per-language quirks |
-| R13 | 6 | 2 | 2 | 7.9 | 2.7 | Folding ranges in Sora, breadcrumb from outline |
+| R13 | 6 | 2 | 2 | 7.9 | 2.8 | Folding ranges in Sora, breadcrumb from outline |
 | R14 | 4 | 2 | 2 | 5.3 | 1.8 | pdb in terminal, breakpoint toggle, key wiring |
 | R15 | 6 | 3 | 3 | 10.1 | 3.5 | RTL/bidi in editor, IME composing, tablet and split-screen layouts |
 | R16 | 6 | 2 | 3 | 8.6 | 3.0 | Profiling, startup, memory, ANR fixes across all areas |
@@ -98,7 +99,8 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | F03 | File tree, quick open (fuzzy) | 1.8 | v0.3 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F04 | Find / replace / go to line | 1.4 | v0.4 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F05 | Python completion (jedi) | 3.5 | v0.5 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| F06 | Terminal + SSH key login, pinned host key | 5.8 | v0.6 | - |
+| F06 | Terminal + SSH key login, pinned host key | 5.5 | v0.6 | - |
+| F06b | Terminal frame judgement (font and size readable) | 0.2 | v0.6 | - |
 | F07 | SFTP browse / edit / save remote files | 2.3 | v0.8 | - |
 | F08 | Command palette | 0.7 | v0.7 | - |
 | F09 | Find in files (local) and grep on server | 1.4 | v0.10 | v0.28.1, QA 2026-11-29 run 46239739273 |
@@ -178,7 +180,13 @@ Acceptance:
 - Typing `os.pa` in a .py tab offers path completions within 2 s of the runtime being ready
 - No crash if the runtime is still starting
 
-### F06 Terminal + SSH key login, pinned host key (5.8 points)
+### F06b Terminal frame judgement (0.2 points)
+Acceptance:
+- The terminal's font and size are readable on the frame the run captures: monospace, the editor's scale, no clipped glyphs (GT8, a required judgement)
+
+Why it is its own step: a step that carries one manual clause is a mixed declaration, and a mixed declaration is counted in neither subtotal - so one judgement row would hold all of F06's measurable clauses at zero. The judgement is a real acceptance criterion and keeps its own weight. It is not, and never becomes, part of the instrument total.
+
+### F06 Terminal + SSH key login, pinned host key (5.5 points)
 Acceptance:
 - `key` prints and copies a public key; the private key never appears in logs or UI
 - `ssh user@host` with the key opens a shell; typing, Ctrl+C, arrows, vim/htop render
@@ -350,7 +358,7 @@ Acceptance:
 - A language server running on the VPS is reached over an SSH channel; hover, definition, diagnostics work for at least TypeScript and Go
 - Missing server shows a clear message with the install command
 
-### R13 Code folding and breadcrumbs (2.7 points)
+### R13 Code folding and breadcrumbs (2.8 points)
 Acceptance:
 - Fold/unfold blocks by keyboard (Ctrl+Shift+[ and ]); breadcrumbs show the current symbol path
 

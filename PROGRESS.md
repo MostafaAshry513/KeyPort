@@ -4,7 +4,7 @@ Updated: 2026-12-14
 
 **The bar, computed from declared criteria and a certifying run's own ledger.**
 
-- denominator: 42 steps in ROADMAP.md, weights summing to 100.0 (tools/weights.py's own numbers)
+- denominator: 43 steps in ROADMAP.md, weights summing to 100.0 (tools/weights.py's own numbers)
 - F03 (1.8 of 100.0): 4 declared clause(s), ledger run 49273363230
     [x] KFLOW-OPEN -> PASS
     [x] KFLOW-SAVE -> PASS

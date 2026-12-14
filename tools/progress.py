@@ -34,7 +34,10 @@ CERT = os.path.join(HERE, 'qa', 'CERTIFICATE.md')
 LEDGERS = os.path.join(HERE, 'qa', 'ledgers')
 PROGRESS = os.path.join(ROOT, 'PROGRESS.md')
 STATUS_RE = re.compile(r'^\| ([FR]\d+[ab]?) \| ([^|]*) \| ([\d.]+) \| ([^|]*) \| ([^|]*) \|$')
-EFFORT_RE = re.compile(r'^\| ([FR]\d+[ab]?) \| (\d+) \| (\d+) \| (\d+) \| ([\d.]+) \| ([\d.]+) \|')
+# DAYS CAN BE HALF A DAY: F06b is 0.5, the frame judgement carved off F06. The int shape here silently dropped every
+# row whose days were not whole, which took 5.7 points out of the denominator (100.0 -> 94.3) and made every weight in
+# the bar a share of a total the plan does not have.
+EFFORT_RE = re.compile(r'^\| ([FR]\d+[ab]?) \| ([\d.]+) \| (\d+) \| (\d+) \| ([\d.]+) \| ([\d.]+) \|')
 
 
 def status_rows():
