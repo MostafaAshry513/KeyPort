@@ -1,0 +1,8 @@
+# Row ids a gate member DECLARES but does not write in gate mode, with who computes each instead. One line per id:
+#   <script> <row-id> aggregator          the gate's aggregate step prints the verdict line (qa-full-gate.yml printf '<row-id>: ...')
+#   <script> <row-id> job:<other-script>  another pinned gate job carries the evidence (that script is in the gate matrix)
+# THIS FILE IS CHECKED, NOT TRUSTED. tools/qa/aggregator_check.py reds when an id here is not in the workflow's --except list
+# for that script, when the workflow excepts an id this file does not name, when an 'aggregator' id has no printed verdict line,
+# or when a 'job:' script is not in the gate matrix. The gate-entry refresh excuses an id ONLY if it is named here.
+gate_walk.sh W14-REGRESSION aggregator
+gate_walk.sh W13-GAP-ROWS job:gap_rows.sh

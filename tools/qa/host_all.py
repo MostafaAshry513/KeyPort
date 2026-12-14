@@ -217,6 +217,9 @@ CHECKS = [
     # alive, which redded run 49360027994's gate-entry job - the first place anything ran it. It needs no device (0.1s), so the
     # pre-push pass runs it too, and the next split that moves a row it mirrors reds before a push instead of inside a gate.
     ('closure redcheck', ['bash', 'tools/qa/closure_redcheck.sh'], {}),
+    # THE REFRESH'S EXCUSE LIST IS READ AGAINST THE WORKFLOW THAT DOES THE COMPUTING, in both directions, so it cannot become a hand-list.
+    ('aggregator-computed ids match the workflow', [PY, 'tools/qa/aggregator_check.py'], {}),
+    ('aggregator-computed ids self-test', [PY, 'tools/qa/aggregator_check.py', '--self-test'], {}),
     # THE SABOTAGE WALK FOUND THIS TWICE IN ONE DAY AND PREPUSH CANNOT RUN THE WALK (about five minutes). The part of it that
     # caught both is a grep: a shell self-test with no sabotage switch. That half runs here in about a second.
     ('every shell self-test has a sabotage switch', [PY, 'tools/qa/mutation_harness.py', '--switches'], {}),
