@@ -143,7 +143,15 @@ keys_open_to_picker() {
   # at the prompt. The discriminating fact is the palette's own empty-result marker, so the check asserts that marker is
   # ABSENT and the row is present. Either one alone can be satisfied by the wrong thing.
   xml palette-typed present 'No command' && { blocked palette 'the palette has no command matching "File: Open Folder at Path" - its own "No command" row is in the frame - so this build does not carry the command the keys path needs (see palette-typed.xml)'; return 1; }
-  palette_has_command palette-typed 'File: Open Folder at Path' || { blocked palette 'the palette shows no RESULT ROW for "File: Open Folder at Path" - a node carries the string, but it is the typed query in the input row and not a command (see palette-typed.xml)'; return 1; }
+  palette_has_command palette-typed 'File: Open Folder at Path'; _pal=$?
+  if [ "$_pal" != 0 ]; then
+    if [ "$_pal" = 2 ]; then
+      blocked palette "the palette frame carries no input row at all (no node whose text starts with '>'), so the command row could not be looked for - this is not the palette this script expects (see palette-typed.xml)"
+    else
+      blocked palette 'the palette shows no RESULT ROW for "File: Open Folder at Path" - a node carries the string, but it is the typed query in the input row and not a command (see palette-typed.xml)'
+    fi
+    return 1
+  fi
   key $ENTER; sleep 2
   probe folder-prompt || { blocked prompt "no readable hierarchy after Enter on the command: $PROBE_WHY"; return 1; }
   # THE PROMPT RENDERS AS TWO NODES: "<label>: " and the path itself.
@@ -186,9 +194,9 @@ for m in NODE.finditer(x):
     b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
     if b:
         nodes.append((t, tuple(map(int, b.groups()))))
-inp = [b for t, b in nodes if t.strip() in ('>', '&gt;')]
+inp = [b for t, b in nodes if t.strip().startswith('>') or t.strip().startswith('&gt;')]
 if not inp:
-    sys.exit(1)
+    sys.exit(2)                       # no input row in this frame at all: the caller says so in its own words
 iy2 = inp[0][3]
 # THE RESULT ROW IS PADDED. The app renders a command row with the shortcut column appended, so its text attribute
 # carries trailing spaces ("File: Open Folder at Path    " in run 49235610248's own frame). Both sides are stripped, and
@@ -207,6 +215,12 @@ PY
 # assertion still passed, because the doubled path contains the right one as a prefix - and the run then blocked at the
 # hinge with a product-looking "EXTRA_INITIAL_URI was honoured to the parent at best". So the field is cleared before
 # typing, and this reads the field's own row and requires it to EQUAL the expected path.
+#
+# THE RULE BOTH THIS AND palette_has_command FOLLOW, because a UI dump breaks string equality in two specific ways: EVERY
+# text comparison strips both sides (the dump pads a row with the adjacent column's whitespace), and EVERY lookup that can
+# fail names the element it failed to find (a message that blames the wrong element costs a full dispatch to diagnose).
+# palette_has_command strips because a result row carries the shortcut column; this strips because the field may carry
+# the same padding, and it is cheaper than finding out on a device.
 field_exact() { # $1 = dump name, $2 = the label as rendered, $3 = the expected value
   python3 - "$OUT/$1.xml" "$2" "$3" <<'PY'
 import re, sys
@@ -226,7 +240,7 @@ if not lab:
 y1, y2 = lab[0][1], lab[0][3]
 for t, b in rows:
     if b[1] < y2 and b[3] > y1:       # the same vertical band as the label: the field's own row
-        if t == want:
+        if t.strip() == want.strip():
             sys.exit(0)
 sys.exit(1)
 PY
