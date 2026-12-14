@@ -111,7 +111,7 @@ resl() { # id feature marker ran evidence
   v=$(link_verdict "$3" "$4")
   if [ "$v" = MANUAL ]; then
     r=MANUAL; app_guard || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
-    row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $5"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; win_advance; row_window_close; return
+    precondition_row "$1" "$2" "$5" "$r"; return
   fi
   r=PASS; [ "$v" = PASS ] || r=FAIL
   app_guard || { r=FAIL; set -- "$1" "$2" "$3" "$4" "the app was launched in this row's window and is not running at its verdict; $5"; }
@@ -135,12 +135,12 @@ res() { # id feature ok evidence
 # resn is resm under a second name: same verdict column (MANUAL unless the app died or crashed);
 # the only difference is that the evidence is prefixed NO-SIGNAL. It is not a stronger or weaker row.
 resn() { local r=MANUAL; app_guard || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
-  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $4"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; win_advance; row_window_close; }
+  precondition_row "$1" "$2" "$4" "$r"; }
 # resnc: a NO-SIGNAL the harness caused, where the flow never got as far as asking the app for anything. A dead
 # process here says nothing about the product - KeyPort was never launched - so it must not turn the row red, while a
 # crash in logcat still does. MANUAL, and never a pass: NO-SIGNAL rows are not verified by anything.
 resnc() { local r=MANUAL; crashed "${ROWLOG:-}" && r=FAIL
-  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; win_advance; row_window_close; }
+  precondition_row "$1" "$2" "$3" "$r"; }
 termresize_ok() { # $1 ARMED lines the trap wrote, $2 W lines : 1 = few enough, 0 = a storm, 2 = nothing to judge
   # A ZERO ONLY MEANS "NOTHING RESIZED" IF THE TRAP WAS ARMED. The row counts SIGWINCH lines a trap appends to a file,
   # and 0 is both what a working trap with no resizes writes and what a trap that never armed writes - a shell that
@@ -173,6 +173,7 @@ logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" &
 # seconds under GMS spam on this image (19,116 lines in 40s in gate 47824214907), so a count taken from it can lose
 # the line it is counting and a row whose verdict is "this line exists" would red for the buffer, not the app.
 . "$(dirname "$0")/lib/logcount.inc.sh"   # logmark / logcount / logcount_whole; a count without a mark refuses
+. "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL rows, one shape
 # EVERY ROW READS ITS OWN WINDOW, NOT THE WHOLE RUN. A verdict used to read the whole streaming capture and a live pidof, so
 # evidence from outside the row could decide it: on the qa_touch solo that blocked the merge, TV1 and TV5 came back FAIL with
 # "app not running" for a process the suite's own `pm clear; force-stop` setup had stopped before the row began, and the launch
@@ -181,6 +182,7 @@ logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" &
 # counts are the ones its own row wrote.
 WIN_MARK=$(logmark)
 win_advance() { WIN_MARK=$(logmark); row_window_close; }   # the shared crashed() reads ROWLOG: close both
+precondition_close() { win_advance; }   # this script moves its own log mark as well as the window
 winlines() { # <pattern>: matching lines since the previous verdict; always a number, because REFUSED cannot satisfy -ge
   local n; n=$(logcount "$1" "${WIN_MARK:-0}")
   case $n in ''|*[!0-9]*) echo 0;; *) echo "$n";; esac; }

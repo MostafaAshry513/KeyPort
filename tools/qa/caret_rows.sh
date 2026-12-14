@@ -37,6 +37,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/env_precondition.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"   # text_attrs_node(): the terminal node's screen, and which attribute it came from
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten() only: THIS FILE KEEPS ITS OWN res() (line 241) and resn() (line 276), defined after this source line, so a later definition wins and the include's writers are never called here
+. "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the row that could not reach its subject
 . "$(dirname "$0")/lib/dump.inc.sh"
 . "$(dirname "$0")/lib/ready.inc.sh"
 . "$(dirname "$0")/lib/split.inc.sh"
@@ -284,8 +285,10 @@ resn() { # id feature evidence : PRECONDITION. The row ran and could not reach t
   # run, the next row's window starts after it, and ANR-TRACE then reports "no crash or ANR was seen" in a run whose log
   # carries one - the same defect shape as the ALL baseline, one row smaller.
   crashed "${ROWLOG:-}" >/dev/null 2>&1 || true
-  local r=MANUAL a=yes; alive || { a=no; dump_last_ok || a="unknown (pidof failed while the dump was failing)"; }
-  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3 (app alive at row end: $a)"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; ROWLOG=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' '); row_window_close
+  local a=yes; alive || { a=no; dump_last_ok || a="unknown (pidof failed while the dump was failing)"; }
+  # THE ROW SHAPE IS SHARED, THE SENTENCE IS THIS SCRIPT'S. "(app alive at row end: ...)" is caret_rows' own reading and it
+  # stays in the reason; precondition_row() adds the NO-SIGNAL prefix and closes the window, as this body did by hand.
+  precondition_row "$1" "$2" "$3 (app alive at row end: $a)"
 }
 
 anr_capture_once() { # $1 = the log line this row's window starts at

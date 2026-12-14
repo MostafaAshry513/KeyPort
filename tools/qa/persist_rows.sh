@@ -25,6 +25,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib/text_attrs.inc.sh"
 . "$HERE/lib/term_verified.inc.sh"
 . "$HERE/lib/row_cells.inc.sh"
+. "$HERE/lib/row_precondition.inc.sh"   # precondition_row(): the waiting/blocked rows, one shape
 . "$HERE/lib/storage.inc.sh"
 . "$HERE/lib/provenance.inc.sh"
 
@@ -119,8 +120,7 @@ resn() { local r=MANUAL
   # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED (run 49091197253 wrote FAIL with NO-SIGNAL evidence when emulator-5554 vanished).
   # ROW_EXPECT_DEAD=1 exempts a recording row written while the app is meant to be dead - see the note in lib/row_cells.inc.sh.
   if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
-  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; mark_written "$1"; row_window_close; }
+  precondition_row "$1" "$2" "$3" "$r"; }
 
 PROBE_WHY=""
 probe() { local name=$1 i=0
