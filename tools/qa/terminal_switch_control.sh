@@ -161,3 +161,9 @@ run_flow() {
   return 0
 }
 run_flow
+
+# THE RUN'S EXIT COMES FROM lib/exit_tail.inc.sh, SOURCED LAST. This script used to end at run_flow and exit 0 whatever
+# its ledger held: a NO-SIGNAL row was written and the run was green, which is the one thing a row that measured nothing
+# must never be. The tail is sourced after run_flow so every row is written before it judges, and it is one line because
+# the policy lives in one file: NO-SIGNAL (unbought), INVALID, PRECONDITION and a run with no PASS row exit 2 here.
+. "$(cd "$(dirname "$0")" && pwd)/lib/exit_tail.inc.sh"
