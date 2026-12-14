@@ -47,7 +47,6 @@ doc_rows_check_selftest.sh
 dump_anchor_lint.py
 dump_selftest.sh
 env_precondition_selftest.sh
-evidence_cell_lint.py
 f13_grammar_selftest.sh
 first_of_many_check.py
 fresh_def_lint.py
