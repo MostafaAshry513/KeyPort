@@ -6,6 +6,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 anr_suppress "$OUT" setup || true
@@ -45,11 +46,11 @@ res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
   local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
@@ -181,7 +182,7 @@ imeup_wait() { for i in 1 2 3 4 5 6; do imeup && { echo yes; return; }; sleep 1;
 # resn is resm under a second name (fling_probe.sh:43): same MANUAL verdict column, evidence prefixed NO-SIGNAL. This
 # script's helper set stops at res/resm, so it carries its own copy rather than borrowing a name that is not there.
 resn() { local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
-  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
+  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 # THE FIXTURE HAS TO PROVE sp.py IS THE DOCUMENT IN FRONT BEFORE ANY ROW TYPES INTO IT. Run 48368408618 typed into a
 # screen where sp.py had never become the active tab: ASP-WARMUP read 'Ln 1, Col 1' - the one-line untitled doc a
 # cleared start opens, which has no language scope so no completion can appear - and the rows after it read no status at

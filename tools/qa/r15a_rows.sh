@@ -5,6 +5,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 anr_suppress "$OUT" setup || true
@@ -35,11 +36,11 @@ res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
   local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
@@ -110,7 +111,7 @@ viewopen view3.py text/x-python; texts v4 >/dev/null; shot 303-view-py
 PYS=$(grep -c 'Python' $OUT/v4.xml)
 res R15a-PYSTATUS "VIEW view3.py shows Python status (nodes $PYS)" $([ "$PYS" -ge 1 ] && echo 1 || echo 0) "303-view-py.png"
 # R15a-1f: file:// URI (older senders); report only, Android 14 may refuse without the storage grant
-adb shell am start -a android.intent.action.VIEW -d "file://$D/view2.txt" -t text/plain -n $PKG/.MainActivity >> "$OUT/am-start.log" 2>&1; sleep 1.5; shot 304a-view-file-uri-early; sleep 3; shot 304-view-file-uri; alive && echo "| R15a | file:// VIEW did not crash the app | PASS | 304-view-file-uri.png |" >> "$OUT/results.md" || echo "| R15a | file:// VIEW did not crash the app | FAIL | app died |" >> "$OUT/results.md"
+adb shell am start -a android.intent.action.VIEW -d "file://$D/view2.txt" -t text/plain -n $PKG/.MainActivity >> "$OUT/am-start.log" 2>&1; sleep 1.5; shot 304a-view-file-uri-early; sleep 3; shot 304-view-file-uri; alive && echo "| R15a | file:// VIEW did not crash the app | PASS | 304-view-file-uri.png |" >> "$OUT/results.md" || echo "| R15a | file:// VIEW did not crash the app | FAIL | app died |" >> "$OUT/results.md"; row_window_close
 resm R15a-BACK "back from VIEW works: Ctrl+W closes extra tabs without exiting" 1 "app alive"
 
 # R15a-2: Arabic text, wrap on/off, RTL rows (screenshot-judged). Opened through the same VIEW path.

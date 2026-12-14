@@ -19,6 +19,13 @@ WHAT IT CHECKS, AND WHAT IT DOES NOT YET
   in anr_reader_baseline.txt and each line is named debt, not a silence. The check reds in BOTH directions: a copy in a
   file that is not on the list, and a listed file that no longer carries one, so the list can only shrink.
 
+  AND THE WINDOW IT READS HAS TO BE CLOSED BY THE ROW THAT READ IT. crashed() takes the window as an argument, so a
+  script that calls it with "${ROWLOG:-}" must source the row window lib and must close the cursor on every row it writes
+  itself. Without the close the cursor never moves and the next row reads this row's crash as its own - the defect the
+  window exists to remove - and without the source ROWLOG is empty, so the reader gets no window and reads nothing at all.
+  That second shape is silent: the row passes, because crashed() returns 1 when it read nothing. The dominant-body batch
+  (bf6c2093) shipped exactly that, and this check is what caught it.
+
 USAGE
   python3 tools/qa/anr_reader_check.py --scripts tools/qa
   python3 tools/qa/anr_reader_check.py --self-test
@@ -45,7 +52,7 @@ def load_baseline(root):
 def scan(root):
     """(definitions, findings): every file defining crashed(), and every reason that is a finding."""
     defs, bad = [], []
-    for path in sorted(glob.glob(os.path.join(root, '*.sh')) + glob.glob(os.path.join(root, 'lib', '*.sh'))):
+    for path in sorted(glob.glob(os.path.join(root, '**', '*.sh'), recursive=True)):
         try:
             text = open(path, errors='replace').read()
         except OSError:
@@ -64,6 +71,57 @@ def scan(root):
     for rel in sorted(base - set(defs)):
         bad.append((rel, 'is on the baseline but no longer defines crashed(): take the line out, the list only shrinks'))
     return defs, bad
+
+
+WINDOW_BASELINE = 'anr_window_baseline.txt'
+WINDOW_CALL = re.compile(r'crashed\s+"\$\{ROWLOG:-\}"')
+WINDOW_SRC = ('row_window.inc.sh', 'lib/rows.inc.sh', 'lib/row_cells.inc.sh')
+ROWWRITE = re.compile(r'>> "\$(?:OUT/results\.md|R|RES)"')
+ROWCELL = re.compile(r'echo "\| |printf \'\| \$|printf \'\| %s')
+
+
+def load_window_baseline(root):
+    path = os.path.join(root, WINDOW_BASELINE)
+    if not os.path.exists(path):
+        return set()
+    return {l.strip() for l in open(path) if l.strip() and not l.startswith('#')}
+
+
+def scan_windows(root):
+    """(findings): a script that reads a window must source it and must close it on every row it writes itself.
+
+    The files that already did this before the migration are listed in anr_window_baseline.txt: their windows never
+    advance, or advance at points their own code chose, and changing that moves verdicts, so it is named debt and not a
+    silent fix here. Like the reader baseline, the list only shrinks - a listed file that is clean is a finding."""
+    bad = []
+    for path in sorted(glob.glob(os.path.join(root, '*.sh')) + glob.glob(os.path.join(root, '*', '*.sh'))):
+        rel = os.path.relpath(path, root)
+        if rel.endswith('_selftest.sh') or rel.startswith('lib' + os.sep):
+            continue
+        try:
+            text = open(path, errors='replace').read()
+        except OSError:
+            continue
+        if not WINDOW_CALL.search(text):
+            continue
+        if DEF.search(text):
+            continue    # it defines its own reader, which ignores the argument: that debt is the baseline's finding, not this one
+        if not any(w in text for w in WINDOW_SRC):
+            bad.append((rel, 'calls crashed with a window but never sources the row window, so ROWLOG is empty and the '
+                              'reader gets no window at all - every row would pass having read nothing'))
+        for n, line in enumerate(text.split('\n'), 1):
+            if '| --- |' in line or 'exit 1' in line or '| while' in line:
+                continue    # a table header, a row written as the script leaves, or a row written in a subshell pipeline
+            if ROWWRITE.search(line) and ROWCELL.search(line) and 'row_window_close' not in line:
+                bad.append((rel, 'line %d writes a row without closing the window, so the next row reads this row\'s '
+                                 'crash as its own' % n))
+    base = load_window_baseline(root)
+    listed = {rel for rel, _ in bad}
+    kept = [(rel, why) for rel, why in bad if rel not in base]
+    for rel in sorted(base - listed):
+        kept.append((rel, 'is on the window baseline but closes every row it writes now: take the line out, the list '
+                          'only shrinks'))
+    return kept
 
 
 def self_test():
@@ -101,6 +159,20 @@ def self_test():
     cases.append(([b[0] for b in bad] == ['a_rows.sh'] and 'no longer defines' in bad[0][1],
                   'a listed file that stopped carrying one is reported, so the list only shrinks (bad %r)' % (bad,)))
 
+    # THE WINDOW INVARIANT
+    defs, bad = build({OWNER: OWN, 'a_rows.sh': '. lib/row_window.inc.sh\ncrashed "${ROWLOG:-}" && echo hi\n'
+                                        'echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; row_window_close\n'})
+    cases.append((scan_windows(root) == [], 'a caller that sources the window and closes its row is clean (%r)' % (scan_windows(root),)))
+
+    defs, bad = build({OWNER: OWN, 'a_rows.sh': '. lib/row_window.inc.sh\ncrashed "${ROWLOG:-}" && echo hi\n'
+                                        'echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"\n'})
+    cases.append(([b[0] for b in scan_windows(root)] == ['a_rows.sh'] and 'without closing' in scan_windows(root)[0][1],
+                  'a row written without the close is named (%r)' % (scan_windows(root),)))
+
+    defs, bad = build({OWNER: OWN, 'a_rows.sh': 'crashed "${ROWLOG:-}" && echo hi\n'})
+    cases.append(([b[0] for b in scan_windows(root)] == ['a_rows.sh'] and 'never sources' in scan_windows(root)[0][1],
+                  'a caller that never sources the window is named (%r)' % (scan_windows(root),)))
+
     shutil.rmtree(root)
     bad_n = 0
     for ok, label in cases:
@@ -117,6 +189,7 @@ def main(argv):
     if '--scripts' in argv:
         root = argv[argv.index('--scripts') + 1]
     defs, bad = scan(root)
+    bad += scan_windows(root)
     print('crashed() defined in %d file(s); shared reader in %s' % (len(defs), OWNER))
     if not bad:
         print('anr reader: one definition, no copy outside the baseline')

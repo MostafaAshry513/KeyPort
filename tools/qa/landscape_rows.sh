@@ -5,6 +5,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
@@ -41,18 +42,18 @@ res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 resn() { # id feature evidence : the row ran and could not read its subject - never a PASS, never a FAIL on the feature
   # THE SCRIPT HAD NO NO-SIGNAL EMITTER, so every absent reading was written with res(...) and 0 and came out as a product FAIL:
   # run 49127970465 has L9A "status ''" and L5B "got Ln " as FAILs about the app, when what happened is that the row could not read
   # the thing it asked for. An absent surface is a NO-SIGNAL here as it is in every other row script.
   local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
-  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close
 }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
   local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
@@ -276,7 +277,7 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   read sl st sr sb <<<"$(nb L6$T 'Ln [0-9]+, Col')"
   local imeh=$(adb shell dumpsys window | grep -iE "InputMethod.*frame|mImeInsets|ime.*Rect" | head -3 | tr '\n' ' ')
   local hidden=0; [ "$st" -eq 0 ] && hidden=1
-  if [ "$IME" != "mInputShown=true" ]; then echo "| L6$T | landscape soft keyboard: NOT RUN, the AVD shows no soft keyboard (hardware keyboard attached; set hw.keyboard=no in the AVD config.ini) ($IME) | SKIP | L6$T-keyboard.png |" >> "$OUT/results.md"; echo "L6$T SKIP"; else
+  if [ "$IME" != "mInputShown=true" ]; then echo "| L6$T | landscape soft keyboard: NOT RUN, the AVD shows no soft keyboard (hardware keyboard attached; set hw.keyboard=no in the AVD config.ini) ($IME) | SKIP | L6$T-keyboard.png |" >> "$OUT/results.md"; echo "L6$T SKIP"; row_window_close; else
   res L6$T "landscape soft keyboard ($IME): 31a hides the app status line while the keyboard is up on short windows (hidden=$hidden is expected there; status top y=$st of $H if shown must stay < 70%); app alive and keyboard shown. $imeh" $([ "$IME" = "mInputShown=true" ] && { [ "$hidden" = 1 ] || [ $(( st*100/H )) -lt 70 ]; } && echo 1 || echo 0) "L6$T-keyboard.png (JUDGE: editor area still usable, caret line visible above the keyboard, no strip-only editor)"
   fi
   [ "$IME" = "mInputShown=true" ] && { adb shell input keyevent 4; sleep 1; }; adb shell settings put secure show_ime_with_hard_keyboard 0; backtofront

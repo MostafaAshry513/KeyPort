@@ -1,0 +1,20 @@
+# Scripts that read the shared crashed() with a window but do not close the cursor on every row they write.
+#
+# WHAT IS WRONG WITH THEM. crashed() reads from ROWLOG to the end of the log. A row that writes itself without calling
+# row_window_close leaves the cursor where it was, so the next row's window still contains the row before it - a smaller
+# version of the defect the window exists to remove. Where the file has a stated design of its own (qa_touch.sh's
+# win_advance closes both the window and its own marker at points the rows choose) that design is why this is a list and
+# not a patch: changing when the cursor moves moves verdicts, and a verdict change belongs in a commit that says which
+# rows it checked.
+#
+# EACH LINE IS NAMED DEBT, NOT A SILENCE. The check reds in both directions: a finding in a file that is not listed, and
+# a listed file that is clean. So the list can only shrink.
+bracket_rows.sh
+caret_rows.sh
+gap_rows.sh
+gate_walk.sh
+merged_flip_rows.sh
+pal_rail_rows.sh
+qa_touch.sh
+r12_kotlin_rows.sh
+run_f01_f22.sh
