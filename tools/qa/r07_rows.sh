@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# KeyPort multi-cursor rows. Usage: r07_rows.sh app-debug.apk outdir
+#
+# WHY THIS IS ITS OWN SCRIPT. These six rows lived in run_f01_f22.sh, which has no row filter and cannot finish inside a
+# job timeout: run 49279658779 was still walking it at 45 minutes and was cancelled, so the rows were unreachable by any
+# member and the step they evidence could not be measured at any price. Here they cost minutes, and their own solo wall is
+# the number that says whether the move worked.
+#
+# THE ROWS MOVED, THEY WERE NOT COPIED. A copy would pay twice in every gate and would break the declared population in
+# row_population_check, which is the reason paste_rows.sh and caret_rows.sh give for the same move. Grepping
+# run_f01_f22.sh for any id below returns nothing.
+#
+# WHAT THEY MEASURE, AND WHY THE SIX TRAVEL TOGETHER. R07-MULTI-TYPE puts a caret on four lines and types one character;
+# R07-MULTI-UNDO requires that one Ctrl+Z undoes all four insertions; R07-BACKSPACE requires that Backspace at column 0 with
+# three carets still leaves all four lines in the document; R07-ESC requires that Esc leaves ONE caret, proved by typing and
+# counting the characters that land; R07-CTRL-D and its undo require that Ctrl+D on a word selects the next occurrence three
+# times, that typing replaces all three at once, and that one Ctrl+Z restores them. Each row reads the state the one before
+# it left on screen - R07-ESC's document is R07-BACKSPACE's - so cutting any of them out would leave the rest measuring a
+# screen nobody set up.
+#
+# THE FIXTURE PLUMBING IS THIS SCRIPT'S OWN, the way every row driver in this tree carries its own: row_population_check
+# reads the emitters out of the script that writes the ledger. res() comes from lib/row_cells.inc.sh, resn() from
+# lib/rows.inc.sh, fresh() from lib/ready.inc.sh, and the key table is run_f01_f22.sh:35 byte for byte, asserted below
+# against the keys these rows actually press.
+APK=$1; OUT=${2:-r07-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+. "$(dirname "$0")/lib/anr.inc.sh"
+. "$(dirname "$0")/lib/row_cells.inc.sh"
+. "$(dirname "$0")/lib/rows.inc.sh"
+. "$(dirname "$0")/lib/dump.inc.sh"
+. "$(dirname "$0")/lib/ready.inc.sh"
+anr_suppress "$OUT" setup || true
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+
+CTRL=113; SHIFT=59; ALT=57
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
+# A KEY TABLE THAT CANNOT BE READ IS A FIXTURE THAT CANNOT MEASURE: the table is asserted against the keys these rows
+# press before any row runs, so a move that drops an entry stops the script with a named cause instead of a ledger of
+# chords that never fired.
+for _k in n z d del esc down; do
+  [ -n "${K[$_k]:-}" ] || { echo "r07_rows: the key table has no '$_k', so a chord using it would send a modifier and no key; refusing to run rows that cannot measure" >&2; exit 2; }
+done
+
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+line()  { txt "$1"; key enter; }
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+
+# R07 multi-cursor
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; line "one"; line "two"; line "three"; txt "four"
+adb shell input keycombination $CTRL 122; sleep 1         # Ctrl+Home
+calt down; calt down; calt down; txt "x"; sleep 1; shot 70-multi; texts s70 >/dev/null
+M=$(grep -c 'xone.*xtwo.*xthree.*xfour' $OUT/s70.xml)
+res R07-MULTI-TYPE "Ctrl+Alt+Down x3 then type x puts x at column 1 of all 4 lines" $([ "$M" -gt 0 ] && echo 1 || echo 0) "matching nodes: $M"
+ctrl z; sleep 1; texts s71 >/dev/null; U=$(grep -c 'xone\|xtwo' $OUT/s71.xml); U2=$(grep -c 'one.*two.*three.*four' $OUT/s71.xml)
+res R07-MULTI-UNDO "Ctrl+Z undoes the multi-cursor typing in one step" $([ "$U" = 0 ] && [ "$U2" -gt 0 ] && echo 1 || echo 0) "x nodes after undo $U, original nodes $U2"
+adb shell input keycombination $CTRL 122; calt down; calt down; key del; sleep 1; shot 72-bs; texts s72 >/dev/null
+BS1=$(grep -c 'one' $OUT/s72.xml); BS4=$(grep -c 'four' $OUT/s72.xml)
+res R07-BACKSPACE "Backspace at col 0 with three carets: the document still holds all four lines (one nodes $BS1, four nodes $BS4)" $([ "$BS1" -gt 0 ] && [ "$BS4" -gt 0 ] && echo 1 || echo 0) "text: $(grep -o 'one[^"]*four' $OUT/s72.xml | head -1 | cut -c1-80)"
+key esc; txt "z"; sleep 1; texts s73 >/dev/null
+# The property is that Esc left one caret, so one keystroke edits one place. Counting the z characters in the document
+# says that without betting on which line the surviving caret sits on - the Backspace row above joins the lines, so a
+# line number here was a bet on a neighbouring row's state, not on the feature.
+ZT=$(grep -o 'text="[^"]*"' "$OUT/s73.xml" | grep -o 'z' | wc -l | tr -d ' ')
+ZDOC=$(grep -o 'text="[^"]*z[^"]*"' "$OUT/s73.xml" | head -1 | cut -c1-60)
+res R07-ESC "Esc leaves multi-cursor: typing then edits one place only (z characters in the document: $ZT, expect 1)" $([ "$ZT" = 1 ] && echo 1 || echo 0) "document node: $ZDOC; see 73 dump"
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "foo bar foo baz foo"
+adb shell input keycombination $CTRL 122; ctrl d; ctrl d; ctrl d; txt "q"; sleep 1; shot 74-ctrld; texts s74 >/dev/null
+D=$(grep -c 'q bar q baz q' $OUT/s74.xml); res R07-CTRL-D "Ctrl+D x3 on a word then type replaces all 3 occurrences" $([ "$D" -gt 0 ] && echo 1 || echo 0) "nodes: $D"
+ctrl z; sleep 1; texts s75 >/dev/null; D2=$(grep -c 'foo bar foo baz foo' $OUT/s75.xml)
+res R07-CTRL-D-UNDO "Ctrl+Z after Ctrl+D replace restores in one step" $([ "$D2" -gt 0 ] && echo 1 || echo 0) "nodes: $D2"
