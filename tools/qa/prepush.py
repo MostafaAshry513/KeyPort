@@ -22,6 +22,7 @@ PROVED
 """
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import host_all
@@ -56,6 +57,81 @@ def missing(drop=None):
     return [n for n in reg if n not in d]
 
 
+# A RESUMED PASS IS A RECORDED PASS, AND THE RECORD IS THE TREE'S. The pass is four to five minutes and a single command
+# in the sandbox that runs it is capped at about two, so without this the refusal can never be satisfied and nothing can be
+# pushed at all. The terms that make a cache here safe rather than a way past a red:
+#
+#  - KEYED TO THE WHOLE TREE AND INVALIDATED WHOLESALE. The key is the tree hash of the working tree (git stash create,
+#    which writes a tree object without touching the working tree, or HEAD when the tree is clean) plus a hash of this
+#    pass's own identity: the registry's labels and this file's bytes. One file changed, or one check added, and the whole
+#    record is void - partial invalidation is how a cache starts lying.
+#  - STORED OUTSIDE THE TREE. A record inside the repo would change the tree hash it is keyed to and invalidate itself
+#    every run, which looks like it works and does nothing.
+#  - A SKIP NEVER READS AS A PASS. The summary always prints how many ran and how many were skipped, and at which tree.
+#  - ONLY GREEN SUBJECTS ARE RECORDED, and a record naming a subject the registry no longer holds is ignored.
+RECORD = os.path.join(os.path.expanduser('~'), '.cache', 'keyport-prepush-record.json')
+
+
+def _git(root, *args):
+    import subprocess
+    try:
+        return subprocess.check_output(['git', '-C', root] + list(args), text=True,
+                                       stderr=subprocess.DEVNULL).strip()
+    except Exception:
+        return ''
+
+
+def tree_id(root=None):
+    """The whole working tree as one object: uncommitted changes included, nothing written."""
+    root = root or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    sha = _git(root, 'stash', 'create')
+    return sha or _git(root, 'rev-parse', 'HEAD')
+
+
+def pass_id():
+    """This pass's own identity: the registry it will run and the bytes that run it."""
+    import hashlib
+    h = hashlib.sha256()
+    for label in registry():
+        h.update(label.encode('utf-8') + b'\n')
+    h.update(open(os.path.abspath(__file__), 'rb').read())
+    return h.hexdigest()
+
+
+def load_record(path=None, tree=None, pid=None):
+    """The subjects recorded green at exactly this tree and this pass, or {} when the record does not apply."""
+    import json
+    path = path or RECORD
+    tree = tree if tree is not None else tree_id()
+    pid = pid if pid is not None else pass_id()
+    try:
+        rec = json.load(open(path, encoding='utf-8'))
+    except Exception:
+        return {}
+    if rec.get('tree') != tree or rec.get('pass') != pid:
+        return {}
+    known = set(registry())
+    return {k: v for k, v in (rec.get('green') or {}).items() if k in known}
+
+
+def save_record(green, path=None, tree=None, pid=None):
+    """Write the green set for this tree and pass. Never called with a subject that did not run green here."""
+    import json
+    path = path or RECORD
+    unknown = [k for k in green if k not in registry()]
+    if unknown:
+        raise ValueError('refusing to record a subject the registry does not hold: %s' % ', '.join(sorted(unknown)))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    rec = {'tree': tree if tree is not None else tree_id(),
+           'pass': pid if pid is not None else pass_id(),
+           'green': dict(green)}
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(rec, f, indent=1, sort_keys=True)
+    os.replace(tmp, path)
+    return path
+
+
 def self_test():
     reg = registry()
     cases = [
@@ -83,6 +159,28 @@ def self_test():
                   'one red subject exits non-zero and is named (the shape a tail -1 lost)'))
     cases.append((out.count('PASS  ') == 1 and out.count('FAIL  ') == 1,
                   'a red subject does not turn the others green or hide them'))
+    # THE RESUME RECORD, FOUR WAYS IT MUST REFUSE TO BE TRUSTED - a cache in the refusal path earns its place only if the
+    # ways it can lie are tested, not the way it works.
+    import json as _json
+    import tempfile as _tf
+    rec = os.path.join(_tf.mkdtemp(prefix='prepush-record-'), 'record.json')
+    save_record({reg[0]: 'then'}, rec, tree='TREE_A', pid='PASS_A')
+    cases.append((load_record(rec, tree='TREE_A', pid='PASS_A') == {reg[0]: 'then'},
+                  'a record written for this tree and this pass is read back'))
+    cases.append((load_record(rec, tree='TREE_B', pid='PASS_A') == {},
+                  'a changed tree invalidates the whole record, not one subject'))
+    cases.append((load_record(rec, tree='TREE_A', pid='PASS_B') == {},
+                  'a changed pass invalidates the whole record, so a new check is never skipped by an older record'))
+    _json.dump({'tree': 'TREE_A', 'pass': 'PASS_A', 'green': {reg[0]: 'then', 'no_such_subject.py': 'then'}},
+               open(rec, 'w', encoding='utf-8'))
+    cases.append((load_record(rec, tree='TREE_A', pid='PASS_A') == {reg[0]: 'then'},
+                  'a record naming a subject the registry no longer holds is ignored, not trusted'))
+    try:
+        save_record({'no_such_subject.py': 'now'}, rec, tree='TREE_A', pid='PASS_A')
+        refused = False
+    except ValueError:
+        refused = True
+    cases.append((refused, 'a green record cannot be produced for a subject that never ran here'))
     failed = 0
     for ok, label in cases:
         print(('  ok   ' if ok else '  FAIL ') + label)
@@ -106,7 +204,7 @@ def chunk(reg, start=None):
     return reg[i:], i
 
 
-def summary(names=None, runner=None):
+def summary(names=None, runner=None, path=None):
     """Run each subject and print ONE LINE per subject with its verdict - nothing else to read or misread.
 
     WHY. On 2026-12-12 a red went out because a check's output was piped through `tail -1`: the last line of a failure
@@ -121,8 +219,18 @@ def summary(names=None, runner=None):
     import contextlib
     names = names if names is not None else derived()
     run = runner or (lambda n: host_all.main(['--only', n]))
+    # A RECORDED GREEN IS SKIPPED AND SAID SO. A fake runner is the self-test's and never reads or writes the record, so a
+    # test can neither be satisfied by a real machine's record nor leave one behind.
+    tree, pid = (tree_id(), pass_id()) if runner is None else ('self-test', 'self-test')
+    done = load_record(path, tree, pid) if runner is None else {}
+    green = dict(done)
+    skipped = 0
     red = []
     for n in names:
+        if n in done:
+            print('SKIP  ' + n + '  (green at tree %s, recorded %s)' % (tree[:12], done[n]), flush=True)
+            skipped += 1
+            continue
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             rc = run(n)
@@ -133,8 +241,17 @@ def summary(names=None, runner=None):
             red.append(n)
             for line in buf.getvalue().rstrip().splitlines()[-40:]:
                 print('      ' + line, flush=True)
-    print('prepush: %d subject(s), %d passed, %d red%s'
-          % (len(names), len(names) - len(red), len(red), (': ' + ', '.join(red)) if red else ''))
+        else:
+            green[n] = time.strftime('%Y-%m-%dT%H:%M:%S')
+            if runner is None:
+                # WRITTEN AFTER EACH GREEN SUBJECT, because a pass that is killed by a wall keeps what it proved.
+                save_record(green, path, tree, pid)
+    print('prepush: %d subject(s): %d ran, %d skipped at tree %s, %d red%s'
+          % (len(names), len(names) - skipped - len(red), skipped, tree[:12], len(red),
+             (': ' + ', '.join(red)) if red else ''))
+    if skipped:
+        print('prepush: the %d skipped subject(s) were measured green at this exact tree and this exact pass; they were '
+              'not measured in this run' % skipped)
     return 1 if red else 0
 
 
