@@ -34,6 +34,7 @@
 APK=$1; OUT=${2:-r05-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -57,22 +58,20 @@ shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 alive() { $ADB shell pidof $PKG >/dev/null; }
-crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
-  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
-  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0; return 1; }
+
 res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 resn() { # id feature evidence : PRECONDITION. The row ran and could not reach the feature; never a PASS, never a FAIL on the feature.
   # The app's state goes into the evidence, as in f19_pair_rows.sh: a NO-SIGNAL that ends with the app gone is a different
   # finding from one that ends with it running. A death is a finding and stays FAIL; a reach failure is not measured and
   # is what makes this script exit 2.
   local r=MANUAL a=yes
   alive || { a=no; r=FAIL; }
-  crashed && r=FAIL
+  crashed "${ROWLOG:-}" && r=FAIL
   [ "$r" = MANUAL ] && NOTMEASURED=1
-  echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL: $3"; }
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL: $3"; row_window_close; }
 row() { # $1 id $2 feature $3 ok $4 evidence : the control build writes the SAME verdict the steps produced.
   # It used to invert it here, so the control leg could only ever show PASS and COPYCTL was checking a constant.
   # A raw status is the only kind the assert can judge: R05-SEL-CTRL goes FAIL on the mutated build because the

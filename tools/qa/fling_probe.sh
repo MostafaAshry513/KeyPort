@@ -40,19 +40,17 @@ shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 alive() { adb shell pidof $PKG >/dev/null; }
-crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
-  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
-  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0; return 1; }
+
 res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 # resn: a row that cannot yet tell old code from new. Tallied with MANUAL, never PASS; evidence starts with NO-SIGNAL.
 # resn is resm under a second name: same verdict column (MANUAL unless the app died or crashed);
 # the only difference is that the evidence is prefixed NO-SIGNAL. It is not a stronger or weaker row.
 . "$(dirname "$0")/lib/rows.inc.sh"   # the NO-SIGNAL emitter, moved out of this file so a script with no copy can call it
-resm() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+resm() { local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 tap_text() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
@@ -153,7 +151,7 @@ for i,r in enumerate(rows):
     if d: last=d
 PYX
 echo "imeup in (c): $IMEC" >> "$OUT/results.md"
-echo "| FLING-PROBE | gestures b (end/top overscroll, rapid), a (thumb drag), c (ime up); reversals.txt lists direction changes | MANUAL | reversals.txt, fl-*.png, logcat-full.txt |" >> "$OUT/results.md"
+echo "| FLING-PROBE | gestures b (end/top overscroll, rapid), a (thumb drag), c (ime up); reversals.txt lists direction changes | MANUAL | reversals.txt, fl-*.png, logcat-full.txt |" >> "$OUT/results.md"; row_window_close
 restorewm
 cat "$OUT/results.md" "$OUT/reversals.txt" | head -80
 kill $LCPID 2>/dev/null

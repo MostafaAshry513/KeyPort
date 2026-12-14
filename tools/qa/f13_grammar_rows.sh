@@ -43,6 +43,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 # COULD MOVE: a dialog left on screen used to be read as whatever came next, and the library dismisses it and restarts the
 # app. A row that changes across this commit is a question for a run, not for this comment.
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -71,9 +72,7 @@ PYX
 }
 tapt()  { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
 alive() { $ADB shell pidof $PKG >/dev/null; }
-crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
-  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
-  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0; return 1; }
+
 # ---- row predicates: pure, so f13_grammar_selftest.sh can run them on synthetic logcat ----
 f13_ok() { # tab  log-line  scope  -> the app resolved that scope for the file it opened
   { [ -n "$1" ] && [ "$2" = "tm: $3 -> resolved" ]; } && echo 1 || echo 0; }
@@ -99,8 +98,8 @@ ENTRIES=$(python3 -c "import json,sys;print(len(json.load(open(sys.argv[1]))['la
 
 res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 ROWN=0; ROWPASS=0
 row() { ROWN=$((ROWN+1)); [ "$3" = 1 ] && ROWPASS=$((ROWPASS+1))
   if [ "${GRAMMAR_OFF:-0}" = 1 ]; then

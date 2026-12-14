@@ -13,6 +13,7 @@ APK=$1; OUT=${2:-matrix-out}; SCREEN=${3:-portrait411}; EXTRA=${4:-8}; SEED=${5:
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 . "$HERE/lib/chrome_budget.inc.sh"   # the chrome budget in dp, one definition for every row that asserts it
 
@@ -57,8 +58,7 @@ for n in ET.parse(sys.argv[1]).iter('node'):
 print(best)
 PYX
 }
-crashed() { grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
-  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0; grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0; return 1; }
+
 screen_setup() {
   adb shell wm size reset >/dev/null; adb shell wm density reset >/dev/null
   # auto-rotate off first, then lock the rotation: a land screen that quietly stays portrait is not landscape evidence
@@ -122,7 +122,7 @@ while read -r -u 3 sb doc term split ovl fold; do
   note=
   r=PASS
   alive || { r=FAIL; f="app not running; $f"; }
-  crashed && { r=FAIL; f="crash/ANR in logcat; $f"; }
+  crashed "${ROWLOG:-}" && { r=FAIL; f="crash/ANR in logcat; $f"; }
   [ -n "$f" ] && [ "$r" = PASS ] && r=FAIL
   # a land screen that stayed portrait is not landscape evidence, whatever the case asserted
   case $SCREEN in land*)
@@ -187,7 +187,7 @@ while read -r -u 3 sb doc term split ovl fold; do
   [ "$r" = FAIL ] && fails=$((fails+1))
   [ "$r" = NO-SIGNAL ] && nosig=$((nosig+1))
   ev=${f:-clean}; [ -n "${note:-}" ] && ev="$ev; $note"
-  echo "| $id | $state | $r | $ev | $id.png |" >> "$OUT/results.md"; echo "$id $r $state $ev"
+  echo "| $id | $state | $r | $ev | $id.png |" >> "$OUT/results.md"; echo "$id $r $state $ev"; row_window_close
   cleanup
 done 3< "$OUT/cases.txt"
 
@@ -200,7 +200,7 @@ case $SCREEN in phone360|narrow270|portrait411)
     if ! grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/SB1b.xml"; then r=FAIL; f="SB1b dump has no editor status bar (empty dump or editor still covered): a missing sidebar header proves nothing"; elif grep -q 'No folder\|Ctrl+Shift+O to open a folder' "$OUT/SB1b.xml"; then r=FAIL; f="sidebar still open after tapping the editor area (no outside-tap dismiss)"; else r=PASS; f=clean; fi
   else r=FAIL; f="sidebar did not open with Ctrl+B"; fi
   [ "$r" = FAIL ] && fails=$((fails+1))
-  echo "| SB1-$SCREEN | sidebar outside-tap dismiss | $r | $f | SB1b-after-tap.png |" >> "$OUT/results.md";;
+  echo "| SB1-$SCREEN | sidebar outside-tap dismiss | $r | $f | SB1b-after-tap.png |" >> "$OUT/results.md"; row_window_close ;;
 esac
 kill $LCPID 2>/dev/null
 adb shell wm size reset >/dev/null; adb shell wm density reset >/dev/null; adb shell wm user-rotation free >/dev/null 2>&1; adb shell settings put system user_rotation 0
@@ -212,7 +212,7 @@ want=$(wc -l < "$OUT/cases.txt")
 # declarations for every other runner, and here to the case list, which is this runner's population.
 if ! pmsg=$(python3 "$HERE/row_population_check.py" --cases "$OUT/cases.txt" --results "$OUT/results.md"); then
   echo "$pmsg"
-  echo "| $SCREEN-CASE-COUNT | every case in the list has a row | FAIL | the case list has $want cases and this run did not write a row for each; $pmsg | - |" >> "$OUT/results.md"
+  echo "| $SCREEN-CASE-COUNT | every case in the list has a row | FAIL | the case list has $want cases and this run did not write a row for each; $pmsg | - |" >> "$OUT/results.md"; row_window_close
   fails=$((fails+1))
 fi
 echo "matrix $SCREEN: build=$BUILD seed=$SEED, $n of $want cases, $fails FAIL, $nosig NO-SIGNAL (a NO-SIGNAL row is never a PASS)" | tee -a "$OUT/header.txt"

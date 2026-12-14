@@ -30,6 +30,7 @@
 APK=$1; OUT=${2:-paste-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
+. "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 # THE COLD START IS THE LIBRARY'S NOW (kp-203), AND THREE THINGS CHANGED WITH IT. This file's own fresh() had no
 # storage_grant step (it never sourced lib/storage.inc.sh, and the library only calls the grant when the name exists,
 # so nothing is gained or lost here), no ANR dismissal (gained: a stalled dialog no longer eats the whole wait), and
@@ -144,18 +145,15 @@ print(' ||| '.join(v.replace('\n', '\u23ce') for v in t))
 PYX
 }
 alive() { adb shell pidof $PKG >/dev/null || { sleep 2; adb shell pidof $PKG >/dev/null; }; }
-crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
-  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
-  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
-  return 1; }
+
 res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 resn() { # id feature evidence : the row could not reach its subject; never a PASS, never a FAIL on the feature
   local r=MANUAL a=yes; alive || a=no
-  echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 
 # THE APK HAS TO BE ON THE DEVICE BEFORE THE ROW OPENS IT. A leg whose APK did not install has measured nothing, and the
 # row below would be reading the previous build's screen or no screen at all, so the failure is a row of its own here and
