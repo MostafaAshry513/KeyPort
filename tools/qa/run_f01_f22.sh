@@ -2596,6 +2596,11 @@ anr_stall_row() {
     return
   fi
   . "$ARM/cell.env"
+  # THE CELL'S KEYS ARE READ BELOW, SO THEY ARE SET BEFORE THE FILE THAT MAY NOT CARRY THEM. cell.env is written by the
+  # cell at runtime, which unassigned_reads_check.py cannot see; a cell.env missing a key should read empty rather than
+  # unset, and an empty key in the sentence below is a fact about the cell rather than a broken expansion.
+  CELL_VERDICT=${CELL_VERDICT:-}; CELL_LOAD=${CELL_LOAD:-}; CELL_ON=${CELL_ON:-}; CELL_OFF=${CELL_OFF:-}
+  CELL_REP=${CELL_REP:-}; CELL_KLSHAPE=${CELL_KLSHAPE:-}; CELL_REASON=${CELL_REASON:-}
   if [ "${CELL_VERDICT:-}" = PASS ]; then
     res ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" 1 "the trigger was proved both ways in a session the cell built: ${CELL_LOAD}. $CELL_ON; and the same hold with the trigger at $ANR_TRIGGER_OFF_FRAMES frames produced $CELL_OFF, so the trigger and not the freeze is what takes the dump. $CELL_REP; $CELL_KLSHAPE; the legs' own records are anr-stall/ctl-on, anr-stall/ctl-off and anr-stall/replay (raw.jsonl, dumps.log, monkey-stall.txt, row.log), and the cell's own stream is anr-stall/logcat-full.txt"
   else
