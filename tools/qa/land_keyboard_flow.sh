@@ -565,8 +565,12 @@ run_flow() {
   # THE CELL NAMES THE FRAMES THIS MODE WRITES. picker-doc.xml is the Documents tap's own frame and hybrid never taps
   # Documents, so citing it unconditionally failed the row on an evidence file the mode cannot produce - run 49238755487
   # recorded KFLOW-OPEN as FAIL for exactly that, with the gate's own "[HARNESS: ... Not a product finding]" beside it.
-  local openframes="geometry.txt picker-open.xml picker-folder*.xml picker-use*.xml picker-confirm*.xml"
-  [ "$OPENMODE" = tap ] && openframes="picker-doc.xml $openframes"
+  # THE CELL NAMES THE FRAMES THIS MODE WRITES, AND NAMES THEM - NOT A GLOB. picker-doc.xml is the Documents tap's frame
+  # and picker-folder.xml the folder row's, and hybrid takes neither tap on its expected branch; picker-open.xml,
+  # picker-use.xml and picker-confirm.xml are written on every branch of every mode, so those are the three the cell can
+  # promise. A glob here papered over not knowing which frame a mode produces, and the gate now refuses a glob outright.
+  local openframes="picker-open.xml picker-use.xml picker-confirm.xml"
+  [ "$OPENMODE" = tap ] && openframes="picker-doc.xml picker-folder.xml $openframes"
   res KFLOW-OPEN "${FEAT[0]}" 1 "${GRANT_HOW:+grant: $GRANT_HOW; }picker-launch.txt $openframes project.xml tree-sel.xml opened.xml opened.png opened.focus.txt ($(case "$OPENMODE" in tap) echo 'opened by taps as setup; keys from the tree on: Ctrl+Shift+E, End, Enter';; hybrid) echo 'keys to the hinge: Ctrl+Shift+P, the command, the path prompt, Enter; taps for the grant; keys after it: Ctrl+Shift+E, End, Enter';; *) echo 'keys only: Ctrl+Shift+O, Ctrl+Shift+E, Enter';; esac))"
 
   # ---- 2. a known edit, saved, proved by bytes ----------------------------------------------------
