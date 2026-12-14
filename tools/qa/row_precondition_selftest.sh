@@ -51,25 +51,14 @@ check "fold_mc_rows writes MANUAL NO-SIGNAL with its own sentence (row: ${fold_r
   '[ "$fold_row" = "| SP15 | a feature | MANUAL | NO-SIGNAL: no document was open in the fixture (the project did not open), so this row measured nothing; see sp15.png |" ]'
 check "and it is still one row of six fields" '[ "$(awk -F"|" "/^\\| SP15 /{print NF}" "$d/results.md")" = 6 ]'
 
-# ---- 2. caret_rows' resn: the same shape, its own app-state reading --------------------------------------------------
-d="$tmp/caret"; mkdir -p "$d"; : > "$d/results.md"; : > "$d/logcat-full.txt"
-body=$(extract tools/qa/caret_rows.sh resn) || body=""
-check "caret_rows' resn is the one in the file and it goes through precondition_row" 'printf "%s" "$body" | grep -q "precondition_row"'
-printf '%s\n' "$body" > "$d/body.sh"
-cat > "$d/run.sh" <<EOS
-set -u
-OUT="$d"
-. tools/qa/lib/row_precondition.inc.sh
-alive() { return 0; }
-dump_last_ok() { return 0; }
-crashed() { return 1; }
-. "$d/body.sh"
-resn C1 "a feature" "the picker did not open"
-EOS
-bash "$d/run.sh" >/dev/null 2>&1
-caret_row=$(grep '^| C1 ' "$d/results.md" 2>/dev/null | head -1)
-check "caret_rows keeps '(app alive at row end: yes)' in its own reason (row: ${caret_row:-missing})" \
-  '[ "$caret_row" = "| C1 | a feature | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: yes) |" ]'
+# ---- 2. caret_rows: its rows go through the shared emitter, and it defines none of its own -----------------------------
+# This case used to extract caret_rows' resn and assert its sentence. That body is gone (it now calls lib/rows.inc.sh's resn,
+# which does the same work and two things more), so the case asserts the property that replaced it: the file defines no resn
+# and sources the library that provides one. A fixture that kept extracting the old body would fail for the wrong reason.
+caret_defines=$(grep -c '^resn()' tools/qa/caret_rows.sh || true)
+caret_sources=$(grep -c '^[[:space:]]*\..*lib/rows.inc.sh' tools/qa/caret_rows.sh || true)
+check "caret_rows defines no resn of its own (found ${caret_defines:-0})" '[ "${caret_defines:-0}" = 0 ]'
+check "and it sources lib/rows.inc.sh, which provides one (found ${caret_sources:-0})" '[ "${caret_sources:-0}" = 1 ]'
 
 # ---- 3. qa_touch's resn and resnc: MANUAL, and a harness-caused crash still reds --------------------------------------
 d="$tmp/touch"; mkdir -p "$d"; : > "$d/results.md"; : > "$d/logcat-full.txt"

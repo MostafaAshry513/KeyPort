@@ -127,10 +127,10 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R05-CLOSE: run_f01_f22.sh:1162
 - R05-SWITCH: run_f01_f22.sh:1158
 - R06-FOCUS: r06_focus_rows.sh:138, r06_focus_rows.sh:141
-- R06-SPLIT-MIRROR: caret_rows.sh:835, caret_rows.sh:837, caret_rows.sh:839, caret_rows.sh:841, caret_rows.sh:843, caret_rows.sh:845, caret_rows.sh:847, caret_rows.sh:849
-- R06-TERMINAL: caret_rows.sh:1034, caret_rows.sh:1049, caret_rows.sh:1051, caret_rows.sh:1053, caret_rows.sh:1059
-- R06-TYPE-LEFT: caret_rows.sh:1185, caret_rows.sh:1187, caret_rows.sh:1189
-- R06-TYPE-RIGHT: caret_rows.sh:1177, caret_rows.sh:1179, caret_rows.sh:1181
+- R06-SPLIT-MIRROR: caret_rows.sh:823, caret_rows.sh:825, caret_rows.sh:827, caret_rows.sh:829, caret_rows.sh:831, caret_rows.sh:833, caret_rows.sh:835, caret_rows.sh:837
+- R06-TERMINAL: caret_rows.sh:1022, caret_rows.sh:1037, caret_rows.sh:1039, caret_rows.sh:1041, caret_rows.sh:1047
+- R06-TYPE-LEFT: caret_rows.sh:1173, caret_rows.sh:1175, caret_rows.sh:1177
+- R06-TYPE-RIGHT: caret_rows.sh:1165, caret_rows.sh:1167, caret_rows.sh:1169
 - R08-KEYBINDINGS: run_f01_f22.sh:2242
 - R08-USER-BINDING: run_f01_f22.sh:2249
 - R09-REPLACE: run_f01_f22.sh:2229, run_f01_f22.sh:2229
