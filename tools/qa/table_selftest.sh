@@ -128,9 +128,14 @@ mkdir -p "$tmp/res/results-bb_rows.sh"; bb_complete; run_block; find_pop_col
 # SABOTAGE=1 makes this case's condition false, so mutation_harness.py can prove the file is able to fail.
 [ "${SABOTAGE:-0}" != 1 ] && [ "$RC" -eq 0 ] && ok "case 3: two complete members exit 0" || nok "case 3: two complete members exited $RC"
 if [ "$have_pop" = 1 ]; then
+  # THE POPULATION PREFIX AND THE ASSERTING-COUNT SUFFIX ARE ASSERTED SEPARATELY, ON PURPOSE. Pinning the whole cell
+  # reds this case the next time the cell carries one more dimension - which is exactly what happened when the POP cell
+  # grew "(4 PASS)" - and the failure then reads like a population defect when it is a format defect. The prefix says
+  # the member wrote every row it declared; the suffix says how many of those rows assert rather than sit MANUAL.
   for j in aa_rows.sh bb_rows.sh; do
     p=$(cell "$j" "$pop_col")
-    case "$p" in "OK 4 of 4") ok "case 3: $j reads '$p'";; *) nok "case 3: $j reads '$p', not 'OK 4 of 4'";; esac
+    case "$p" in "OK 4 of 4"*) ok "case 3: $j's population reads '$p'";; *) nok "case 3: $j's population reads '$p', not 'OK 4 of 4...'";; esac
+    case "$p" in *"(4 PASS)") ok "case 3: $j's POP cell carries the asserting count '(4 PASS)'";; *) nok "case 3: $j's POP cell reads '$p', whose asserting count is not '(4 PASS)'";; esac
   done
 else
   ok "case 3: the completeness direction does not depend on the POP cell"
