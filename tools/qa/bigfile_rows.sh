@@ -115,7 +115,7 @@ written() { case "$WROTE" in *" $1 "*) return 0 ;; esac; return 1; }
 # Every row establishes its own precondition from nothing (own alive check, own open with its own proof, own mark), so a block in
 # one row is not a reason to lose the rows behind it.
 blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal}
-  crashed && why="$why; $(crash_note)"
+  crashed "${ROWLOG:-}" && why="$why; $(crash_note)"
   printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee -a "$OUT/stop.txt"
   if [ "$v" = fail ]; then res "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" 0 "$why"; else resn "${ROWS[$STAGE]}" "${FEAT[${ROWS[$STAGE]}]}" "$why"; fi
   CONTINUED_FROM="$1"
@@ -147,7 +147,7 @@ enter_row() { STAGE=$1; ROWS_REACHED=$((ROWS_REACHED + 1)); printf 'row_entered=
 # precondition from nothing (own alive check, own open with its own proof, own mark).
 CONTINUED_FROM=""
 waiting() { frame "waiting-${1}"; local why="$2"
-  crashed && why="$why; $(crash_note)"
+  crashed "${ROWLOG:-}" && why="$why; $(crash_note)"
   printf 'Waiting at %s (nosignal): %s\n' "$1" "$why" | tee -a "$OUT/stop.txt"
   # A ROW THAT WAITS AFTER AN EARLIER WAIT SAYS SO TOO: only the res emitters appended the note, so in run 49102343422 every row
   # in both ledgers waited and no cell could carry it. CONTINUED_FROM still holds the earlier stage here - it is replaced below.
@@ -163,7 +163,7 @@ blocked_all() { local why=$1 i
   for i in "${!ROWS[@]}"; do resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: $why"; done
   return 1; }
 resn() { local r=MANUAL
-  if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed && r=FAIL; fi
+  if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; mark_written "$1"; row_window_close; }
 
@@ -460,7 +460,7 @@ run_flow() {
 # one that will notice the guard is now on a path it was never measured on.
 row_external() {
   enter_row 4 || return 1
-  alive && ! crashed || { blocked external "the app is not alive at this row's own turn, or a crash/ANR is in this window, so this row has no reading of its own (paths.txt)" fail; return 1; }
+  alive && ! crashed "${ROWLOG:-}" || { blocked external "the app is not alive at this row's own turn, or a crash/ANR is in this window, so this row has no reading of its own (paths.txt)" fail; return 1; }
   local L0 S0; L0=$(dev_size "$EXT1"); S0=$(dev_sha "$EXT1")
   case "${L0:-}" in ''|*[!0-9]*) blocked external "the fixture's length could not be read from the device ('${L0:-none}'), so there is no baseline to compare a save against (paths.txt)"; return 1 ;; esac
   open_by_name "ext1-$TAG.txt" opened-ext1 || { blocked external "no readable hierarchy after opening ext1-$TAG.txt: $PROBE_WHY"; return 1; }
@@ -613,7 +613,7 @@ row_scroll() {
   enter_row 1 || return 1
   # ITS OWN PRECONDITION FROM NOTHING: this row can run after another row waited or passed, so it does its own alive check, its own
   # open with its own proof, and takes its own mark.
-  alive && ! crashed || { blocked scroll "the app is not alive at this row's own turn, or a crash/ANR is in this window, so this row has no reading of its own (paths.txt)" fail; return 1; }
+  alive && ! crashed "${ROWLOG:-}" || { blocked scroll "the app is not alive at this row's own turn, or a crash/ANR is in this window, so this row has no reading of its own (paths.txt)" fail; return 1; }
   open_by_name "scroll-$TAG.txt" opened-scroll || { blocked scroll "no readable hierarchy after opening scroll-$TAG.txt: $PROBE_WHY"; return 1; }
   tab_open opened-scroll "scroll-$TAG.txt" || { blocked scroll "no tab names scroll-$TAG.txt, so the document did not open (opened-scroll.xml)"; return 1; }
   local S0 F0
@@ -795,7 +795,7 @@ row_scroll() {
 
 row_noedit() {
   enter_row 2 || return 1
-  alive && ! crashed || { blocked noedit "the app is not alive at this row's own turn, or a crash/ANR is in this window, so this row has no reading of its own (paths.txt)" fail; return 1; }
+  alive && ! crashed "${ROWLOG:-}" || { blocked noedit "the app is not alive at this row's own turn, or a crash/ANR is in this window, so this row has no reading of its own (paths.txt)" fail; return 1; }
   open_by_name "big-$TAG.txt" opened-noedit || { blocked noedit "no readable hierarchy after opening big-$TAG.txt: $PROBE_WHY"; return 1; }
   tab_open opened-noedit "big-$TAG.txt" || { blocked noedit "no tab names big-$TAG.txt, so this row has no capped preview to refuse an edit (opened-noedit.xml)"; return 1; }
   local SN0 SN0F SHA_NOW TAB0
@@ -864,7 +864,7 @@ row_noedit() {
 
 row_roundtrip() {
   enter_row 3 || return 1
-  alive && ! crashed || { blocked roundtrip "the app is not alive at this row's own turn, or a crash/ANR is in this window, so this row has no reading of its own (paths.txt)" fail; return 1; }
+  alive && ! crashed "${ROWLOG:-}" || { blocked roundtrip "the app is not alive at this row's own turn, or a crash/ANR is in this window, so this row has no reading of its own (paths.txt)" fail; return 1; }
   open_by_name "crlf-$TAG.txt" opened-crlf || { blocked roundtrip "no readable hierarchy after opening crlf-$TAG.txt: $PROBE_WHY"; return 1; }
   tab_open opened-crlf "crlf-$TAG.txt" || { blocked roundtrip "no tab names crlf-$TAG.txt, so the file did not open (opened-crlf.xml)"; return 1; }
   buffer_has opened-crlf "alpha-$TAG" || { blocked roundtrip "the dump holds no text carrying alpha-$TAG, so the file did not open (opened-crlf.xml)"; return 1; }

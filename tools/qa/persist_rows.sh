@@ -86,7 +86,7 @@ WROTE=" "
 mark_written() { WROTE="$WROTE$1 "; }
 written() { case "$WROTE" in *" $1 "*) return 0 ;; esac; return 1; }
 blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
-  crashed && why="$why; $(crash_note)"
+  crashed "${ROWLOG:-}" && why="$why; $(crash_note)"
   # tee -a, NOT tee: with the continuation below there can be several stops in one session, and an overwriting tee kept only the
   # last one - which loses the first cause, usually the one that matters.
   printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee -a "$OUT/stop.txt"
@@ -102,7 +102,7 @@ blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
 # precondition from nothing (own alive check, own buffer, own read).
 CONTINUED_FROM=""
 waiting() { frame "waiting-${1}"; local why="$2"
-  crashed && why="$why; $(crash_note)"
+  crashed "${ROWLOG:-}" && why="$why; $(crash_note)"
   printf 'Waiting at %s (nosignal): %s\n' "$1" "$why" | tee -a "$OUT/stop.txt"
   # A ROW THAT WAITS AFTER AN EARLIER WAIT SAYS SO TOO: only the res emitters appended the note, so in run 49102343422 every row
   # in both ledgers waited and no cell could carry it. CONTINUED_FROM still holds the earlier stage here - it is replaced below.
@@ -118,7 +118,7 @@ blocked_all() { local why=$1 i
 resn() { local r=MANUAL
   # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED (run 49091197253 wrote FAIL with NO-SIGNAL evidence when emulator-5554 vanished).
   # ROW_EXPECT_DEAD=1 exempts a recording row written while the app is meant to be dead - see the note in lib/row_cells.inc.sh.
-  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed && r=FAIL; fi
+  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; mark_written "$1"; row_window_close; }
 
@@ -319,7 +319,7 @@ run_flow() {
   STAGE=1
   # ITS OWN PRECONDITION: this row can run after PERSIST-REOPEN waited on a missing restore event, so it starts from its own alive
   # check and makes its own document below. It reads no buffer an earlier row established.
-  alive && ! crashed || { blocked unsaved "the app is not alive at this row's own turn, or a crash/ANR is in this window, so this row has no reading of its own (paths.txt)" fail; return 1; }
+  alive && ! crashed "${ROWLOG:-}" || { blocked unsaved "the app is not alive at this row's own turn, or a crash/ANR is in this window, so this row has no reading of its own (paths.txt)" fail; return 1; }
   # CTRL+N IS File: New File (MainActivity.kt:352). The palette name "New File" only worked by fuzzy match, and this row must
   # not inherit the previous row's focus or its buffer: it makes its own document here.
   ctrl 42; sleep 2

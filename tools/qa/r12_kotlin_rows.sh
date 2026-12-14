@@ -20,6 +20,7 @@ adb wait-for-device; adb root; adb wait-for-device
 R12_HELPERS_ONLY=1 source "$(dirname "$0")/r12_rows.sh" "$APK" "$ROOT/setup"
 . "$(dirname "$0")/lib/count.inc.sh"   # a read that failed is not a 0: xml_count leaves the variable empty and names the dump
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail
+. "$(dirname "$0")/lib/row_window.inc.sh"   # ROWLOG: crashed() now requires the window, and this file keeps its own resn()
 trap 'flush_rows; kill "$LCPID" 2>/dev/null || true; if [ -f /home/qa/.local/bin/kotlin-language-server.disabled ]; then sudo mv /home/qa/.local/bin/kotlin-language-server.disabled /home/qa/.local/bin/kotlin-language-server; fi' EXIT
 adb install -r -t "$APK" > "$ROOT/install.log" 2>&1 || exit 2
 for setting in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global "$setting" 0; done
@@ -50,7 +51,7 @@ ALL_OK=1
 launches() { wc -l < /home/qa/kotlin-launches.log 2>/dev/null || echo 0; }
 # resn is resm under a second name (fling_probe.sh:43): same MANUAL column, evidence prefixed NO-SIGNAL. r12_rows.sh's
 # helper set stops at res/resm, so this driver carries its own copy rather than borrowing a name that is not there.
-resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+resn() { local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
   echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
 # A server that ran and died writes launches and leaves its reason on stderr (no JVM, wrong class file), which looks
 # exactly like a product red from the row's side. Carry the last line with the verdict so the next run says which.

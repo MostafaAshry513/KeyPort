@@ -81,7 +81,7 @@ echo "geometry: $(adb shell wm size | tr -d '\r\n') | $(adb shell wm density | t
 # ---- node helpers (uiautomator text/content-desc, bounds) and the px sampler used by the node rows ----------
 # resn is resm under a second name: same verdict column (MANUAL unless the app died or crashed);
 # the only difference is that the evidence is prefixed NO-SIGNAL. It is not a stronger or weaker row.
-resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+resn() { local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $4"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
 px() { python3 - "$OUT/$1.raw" "$2" "$3" <<'PYX'
 import struct,sys

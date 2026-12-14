@@ -30,7 +30,7 @@ alive() { adb shell pidof $PKG >/dev/null; }
 resn() { # id feature why : the row could not reach its subject; never a PASS, never a FAIL on the feature
   # lib/rows.inc.sh carries this for the non-gated scripts and row_cells.inc.sh carries res() and resm(); this file needs
   # the NO-SIGNAL writer for the injection case and does not source rows.inc.sh, so the contract is repeated here.
-  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$3"; local e=$ROWCELL
   echo "| $i | $f | $r | NO-SIGNAL: $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"

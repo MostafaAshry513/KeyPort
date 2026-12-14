@@ -67,8 +67,8 @@ storage_grant() { adb shell appops set "$PKG" MANAGE_EXTERNAL_STORAGE allow; }
 # refuses and the row stops where the keyboard path stopped instead of completing the flow by finger.
 tapt() { return 1; }
 frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
-resn() { # id feature why : NO-SIGNAL, the same emitter gate_walk carries (MANUAL unless the app died or crashed)
-  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+resn() { # id feature why : NO-SIGNAL, the same emitter gate_walk carries (MANUAL unless the app died or crashed "${ROWLOG:-}")
+  local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL
   row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close
@@ -92,7 +92,7 @@ STAGE=0
 blocked() { # $1 = stage name, $2 = why : writes a NO-SIGNAL row for this stage and every stage after it, then stops
   frame "stopped-${1}"
   local why="$2" i
-  crashed && why="$why; $(crash_note)"
+  crashed "${ROWLOG:-}" && why="$why; $(crash_note)"
   printf 'Stopped at %s: %s\n' "$1" "$why" | tee "$OUT/stop.txt"
   for i in $(seq "$STAGE" $((${#ROWS[@]} - 1))); do
     resn "${ROWS[$i]}" "${FEAT[$i]}" "the session stopped before this stage - stopped at $1: $why"

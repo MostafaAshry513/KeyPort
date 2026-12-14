@@ -44,7 +44,7 @@ done
 # resn: a row that cannot yet tell old code from new. Tallied with MANUAL, never PASS; evidence starts with NO-SIGNAL.
 # resn is resm under a second name: same verdict column (MANUAL unless the app died or crashed);
 # the only difference is that the evidence is prefixed NO-SIGNAL. It is not a stronger or weaker row.
-resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+resn() { local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $4"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
 
 tap_text() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
@@ -599,7 +599,7 @@ FSREVD="grant revoked at runtime: fs-cat2 holds ${FSREVZ:-no} byte(s) (read exit
 # counts this line as ALLOW; without it the gate reds on a NO-SIGNAL row that is already recorded and dated.
 # no-signal allowed: GAP-FS-REVOKE - an empty fs-cat2 with no control token is not a reading of the revoke, so the row refuses instead of reading it. Allowance until 2026-12-18
 FSREVE="fs-cat2.txt fs-cat2.read.txt fs-ctl2.txt fs-revoke-pid.txt"
-if [ "$FSA2" = 0 ] || crashed; then
+if [ "$FSA2" = 0 ] || crashed "${ROWLOG:-}"; then
   res GAP-FS-REVOKE "the revoke did not leave the app alive: $FSREVD" 0 "$FSREVE"
 elif [ "${FSREVH:-0}" -ge 1 ]; then
   res GAP-FS-REVOKE "$FSREVD" 0 "$FSREVE"

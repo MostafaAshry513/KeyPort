@@ -85,7 +85,14 @@ res() { # id feature ok evidence
   # cause as a failure - run 49101011184's only FAIL row. The flag is set around that one emitter and nowhere else.
   if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
     alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-    crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+    # NO WINDOW IS NO-SIGNAL, NOT FAIL. FAIL asserts the app crashed; a row whose reader was given no window has no grounds
+    # for that claim, and a status naming something the instrument did not measure is the defect this whole sequence is
+    # about. The reason names what was missing so the row is fixable rather than merely quiet.
+    if crashed "${ROWLOG:-}"; then
+      r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"
+    elif [ "${CRASH_KIND:-}" = nowindow ]; then
+      r=NO-SIGNAL; set -- "$1" "$2" 0 "NO-SIGNAL: this row's crash check had no log window (${CRASH_WHY}); $4"
+    fi
   fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; mark_written "$1"; row_window_close; }
@@ -99,7 +106,11 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   fi
   local r=MANUAL
   # ROW_EXPECT_DEAD=1 for a recording row written while the app is meant to be dead (see the note in res above).
-  [ "${ROW_EXPECT_DEAD:-0}" = 1 ] || { alive || r=FAIL; crashed && r=FAIL; }
+  if [ "${ROW_EXPECT_DEAD:-0}" != 1 ]; then
+    alive || r=FAIL
+    if crashed "${ROWLOG:-}"; then r=FAIL
+    elif [ "${CRASH_KIND:-}" = nowindow ]; then r=NO-SIGNAL; set -- "$1" "$2" "$3" "NO-SIGNAL: this row's crash check had no log window (${CRASH_WHY}); $4"; fi
+  fi
   if ! row_evidence_missing "$4"; then
     set -- "$1" "$2" "$3" "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty. Not a product finding.]"
   fi
