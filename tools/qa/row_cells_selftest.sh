@@ -295,6 +295,21 @@ check "a crash in the row's window: MANUAL, and the crash is in the evidence (ro
   '[ "$p_crash" = "| V1 | a feature | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: yes); a crash was in this row'"'"'s window |" ]'
 check "a crash check with no window: MANUAL and the row says so (row: ${p_nowin:-missing})" \
   'printf "%s" "$p_nowin" | grep -q "the crash check had no log window (the reader was given no window)"'
+# NO alive READER IS NOT A DEATH. `! alive` on a script that never defined it is a command-not-found that returns true, so an
+# unguarded call writes a false death certificate into the cell.
+nd="$pdir/noalive"; mkdir -p "$nd"; : > "$nd/results.md"; : > "$nd/logcat-full.txt"
+cat > "$nd/run.sh" <<EOS
+set -u
+OUT="$nd"
+. tools/qa/lib/rows.inc.sh
+adb() { return 0; }
+crashed() { return 1; }
+resn V2 "a feature" "the picker did not open"
+EOS
+bash "$nd/run.sh" >/dev/null 2>&1
+p_noalive=$(grep '^| V2 ' "$nd/results.md" 2>/dev/null | head -1)
+check "a script with no alive reader gets the third state, not a death (row: ${p_noalive:-missing})" \
+  '[ "$p_noalive" = "| V2 | a feature | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: unknown (no alive reader in this script)) |" ]'
 
 echo "row_cells_selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ] || exit 1

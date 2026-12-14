@@ -57,7 +57,12 @@ resn() { local r=MANUAL
   # ANR-TRACE then reports "no crash or ANR was seen" in a run whose log carries one.
   local a=yes note=""
   if adb get-state >/dev/null 2>&1; then
-    if ! alive; then
+    # alive IS GUARDED LIKE THE OTHER TWO READERS, and it matters more than they do: `! alive` on a script that never defined
+    # it is a command-not-found that returns true, so an unguarded call would write "app alive at row end: no" - a false death
+    # certificate, the worst thing this cell can be wrong about. A script with no alive reader gets the third state instead.
+    if ! declare -F alive >/dev/null; then
+      a="unknown (no alive reader in this script)"
+    elif ! alive; then
       a=no
       if declare -F dump_last_ok >/dev/null && ! dump_last_ok; then a="unknown (pidof failed while the dump was failing)"; fi
     fi
