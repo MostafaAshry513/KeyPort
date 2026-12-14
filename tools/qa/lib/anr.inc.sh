@@ -82,6 +82,19 @@ anr_suppress() { # <out-dir> [tag]
     v=$($AD shell settings get global hide_error_dialogs 2>/dev/null | tr -d '\r')
     tries=$((tries+1))
   done
+  # THE OS KILLS THE APP'S SHELL CHILDREN UNLESS PHANTOM-PROCESS MONITORING IS OFF. Gate 49368943197's gap_rows lost its busybox
+  # shell twice to "Process PhantomProcessRecord ... died / received signal 9" (logcat-full.txt 19:16:16 and 19:21:36): typed
+  # text then hit the app's toy prompt, GAP-TERM-BASIC wrote FAIL and GAP-PTY-IME and GAP-FS-REVOKE could not measure. The
+  # setting is device-wide and every member calls this helper, so it is set once here and READ BACK, and the result is written
+  # beside the ledger (device-setup.txt) and printed, so a run says whether it ran with the monitor off.
+  local pp_before pp_after
+  pp_before=$($AD shell settings get global settings_enable_monitor_phantom_procs 2>/dev/null | tr -d '\r')
+  $AD shell settings put global settings_enable_monitor_phantom_procs false >/dev/null 2>&1
+  pp_after=$($AD shell settings get global settings_enable_monitor_phantom_procs 2>/dev/null | tr -d '\r')
+  if [ -n "$out" ]; then
+    echo "settings_enable_monitor_phantom_procs: was '${pp_before:-unset}', set false, read back '${pp_after:-unset}'" >> "$out/device-setup.txt"
+  fi
+  echo "device setup: settings_enable_monitor_phantom_procs was '${pp_before:-unset}', read back '${pp_after:-unset}' after setting false"
   # One dump to say whether a dialog is on screen right now. A dialog that is already up is not suppressed by the
   # setting - the setting stops new ones - so its owner is read and it is dismissed here by Wait, and the ledger says
   # which dialog it was.
