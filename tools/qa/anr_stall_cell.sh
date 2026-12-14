@@ -182,7 +182,7 @@ try_view() { # $1 = uri, $2 = the route's name; returns 0 when the dump names th
       # THE OPEN IS THE DOCUMENT, NOT ITS NAME - lib/anr_stall_cell.inc.sh owns the test and says why it changed.
       OPEN_SIGNAL=$(anr_stall_open_signal "$OUT/opened12.xml" "$FIX" "$FSIZE")
       if [ -n "$OPEN_SIGNAL" ]; then OPEN_ROUTE="$2"; OPEN_WHY=""; return 0; fi
-      OPEN_WHY="$(anr_stall_open_why "$OUT/opened12.xml" "$FIX"); $(anr_stall_capped_note "$OUT/opened12.xml" "$FSIZE"); after the open by $2 (am start said: $(tr '\n' ' ' < "$OUT/am-start.log" | cut -c1-200))"
+      OPEN_WHY="$(anr_stall_open_why "$OUT/opened12.xml" "$FIX" "$FSIZE"); after the open by $2 (am start said: $(tr '\n' ' ' < "$OUT/am-start.log" | cut -c1-200))"
     else
       OPEN_WHY="no readable hierarchy after the VIEW intent by $2: $(dump_reason)"
     fi
@@ -296,7 +296,7 @@ for i in 1 2 3; do
   REPLAY_TAB_AT=$i
   if dump_to replay-tab; then
     if [ -n "$(anr_stall_open_signal "$OUT/replay-tab.xml" "$FIX" "$FSIZE")" ]; then REPLAY_TAB=yes; REPLAY_TAB_WHY=""; break; fi
-    REPLAY_TAB_WHY="$(anr_stall_open_why "$OUT/replay-tab.xml" "$FIX"), ${i}s into the replay"
+    REPLAY_TAB_WHY="$(anr_stall_open_why "$OUT/replay-tab.xml" "$FIX" "$FSIZE"), ${i}s into the replay"
   else
     REPLAY_TAB_WHY="no readable hierarchy ${i}s into the replay: $(dump_reason)"
   fi

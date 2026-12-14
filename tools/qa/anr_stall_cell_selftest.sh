@@ -88,7 +88,7 @@ chk "the document's own first line is an open" "$(anr_stall_open_signal "$TO/ope
 chk "a tab naming it with no dialog is the weaker open" "$(anr_stall_open_signal "$TO/open-name.xml" "$FIXNAME")" "name"
 chk "a screen with neither is not an open" "$(anr_stall_open_signal "$TO/nothing.xml" "$FIXNAME")" ""
 chk "the why clause names the dialog when the dialog is what is there" "$(anr_stall_open_why "$TO/fail.xml" "$FIXNAME" | grep -c 'failure dialog')" "1"
-chk "and the why clause names the missing signals when there is no dialog" "$(anr_stall_open_why "$TO/nothing.xml" "$FIXNAME" | grep -c 'neither the document')" "1"
+chk "and the why clause names the missing signals when there is no dialog" "$(anr_stall_open_why "$TO/nothing.xml" "$FIXNAME" 14688890 | grep -c 'none of the three open signals')" "1"
 # A CAPPED TAB'S STATUS LINE IS THE STRONGEST SIGNAL, AND IT IS THE ONLY ONE THIS CELL'S OWN FIXTURE CAN PRODUCE: the
 # fixture is 14 MB, so it opens as a capped preview, and a capped preview has no editor node in the dump at all
 # (bigfile_rows.sh:351-352). The size the app reports is compared with the fixture's size, so a fixture change is a
@@ -109,6 +109,10 @@ chk "and the same dump against a fixture of a different size is not an open" "$(
 chk "the mismatch is reported as what was read beside what was expected" "$(anr_stall_capped_note "$TO/capped.xml" 15728640)" "read 'read-only, first 1 of 14 MB', expected 'of 15 MB'"
 chk "a name in a text node is not a tab" "$(anr_stall_open_signal "$TO/recent.xml" "$FIXNAME" "")" ""
 chk "and the app's own tab chrome is what makes it one" "$(anr_stall_open_signal "$TO/open-name.xml" "$FIXNAME" "")" "name"
+# THE WRAPPER HAS TO BE ABLE TO SEE THE STRONGEST SIGNAL, or it answers on the two weakest and looks like it checked all
+# three - the false positive this file exists to remove, waiting for a caller.
+chk "the ok wrapper accepts a capped tab when it is given the size" "$(anr_stall_open_ok "$TO/capped.xml" "$FIXNAME" "$FSIZE_CAP" && echo yes || echo no)" "yes"
+chk "and the why clause names all three signals it tried" "$(anr_stall_open_why "$TO/nothing.xml" "$FIXNAME" "$FSIZE_CAP" | grep -c 'capped status line')" "1"
 rm -rf "$TO"
 
 if [ "$fails" -eq 0 ]; then echo "anr_stall_cell: $cases cases, $cases PASS"; else echo "anr_stall_cell: $cases cases, $((cases-fails)) PASS, $fails FAIL"; fi
