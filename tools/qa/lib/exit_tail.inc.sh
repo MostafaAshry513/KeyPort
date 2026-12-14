@@ -48,15 +48,14 @@ if grep -q "| INVALID |" "$OUT/results.md"; then echo "QA INVALID rows (no scree
 # never printed its status line, or sshd was not listening. It is not a product failure and it is not a pass - the run
 # was never in a position to judge the build - so it exits 2 like the other "measured nothing" classes.
 if grep -q "PRECONDITION:" "$OUT/results.md"; then echo "QA PRECONDITION rows (the harness never reached the subject, so these rows measured nothing):"; grep "PRECONDITION:" "$OUT/results.md"; bad=2; fi
-# A RED ROW WINS THE COLOUR. When this run holds a FAIL row AND a class that measured nothing, the exit is 1, not 2: a
-# FAIL is a positive finding - that row ran and the product failed it - while NO-SIGNAL is a finding about the instrument,
-# and a job that exits 2 invites a reader to file the run as "measured nothing" and move on. The reverse cannot happen:
-# the NO-SIGNAL rows are still printed above and still in the ledger with their own state. This order was never chosen
-# before - the tail simply exited 2 on the way to any FAIL test - and it is a decision about what the colour means, so it
-# is written here rather than left to the order of two ifs.
+# THE CODE REPORTS MEASUREMENT, NOT FINDINGS, AND A FAIL DOES NOT DRIVE IT. This branch used to exit 1 when a FAIL row sat
+# beside rows that measured nothing, on the reasoning that a red is a positive finding and silence is not. That is wrong one
+# layer out: if a FAIL drives the member's code here, it drives it in every case, and GATE 20 falls with it - a mutation leg
+# asks for a red row and a script that exits 1 kills its own job before control_assert can rule. The member's exit says
+# whether the instrument measured; the FAIL is reported by the ledger, by this line, and by the aggregate, which is where the
+# product's verdict is judged. So both facts are printed and the code stays 2.
 if [ "$bad" = 2 ] && grep -q "| FAIL |" "$OUT/results.md"; then
-  echo "QA: this run holds a FAIL row and rows that measured nothing (both listed above). The FAIL wins the colour: exit 1, so the job reads as a failed row rather than as a run that measured nothing."
-  exit 1
+  echo "QA: this run holds a FAIL row AND rows that measured nothing (both listed above). The exit is 2 because the code reports measurement, not findings: the FAIL is in the ledger and the aggregate reds on it, and no FAIL row is excused by this line."
 fi
 [ "$bad" = 0 ] || exit 2
 # A run that consists of nothing but MANUAL and NO-CONTROL rows cannot prove anything, whatever its exit status would
