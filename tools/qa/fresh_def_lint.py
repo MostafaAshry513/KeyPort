@@ -208,11 +208,22 @@ def scan(root):
                 # Only the names in the LIST the comment opens with - before the first colon - are a claim about what
                 # the include provides. A comment that goes on to say the file keeps its own res() is describing the
                 # file correctly, and a check that reds on it would teach people to delete the explanation.
+                # THE CLAIM IS THE FIRST CLAUSE, and a clause ends at a ':' OR a ';'. The ':' was there from the start,
+                # because a comment names its list and then explains it. The ';' was missing, and a comment with no colon
+                # at all - "# row_flatten(), resm(); the asserting rows here call res_guarded(), which is this file's own
+                # reader" - had its disclaimer read as part of the claim, so the lint redded a file that describes itself
+                # correctly. That is the failure its own docstring warns about: a check that reds on an explanation teaches
+                # people to delete the explanation, or to phrase the comment for the parser. A ';' cannot hide a real claim
+                # here because a real claim is a list of names and names are separated by commas.
+                def first_clause(t):
+                    return re.split(r'[:;]', t, 1)[0]
+
                 def names(t):
-                    return HELPER.findall(t.split('#', 1)[1].split(':', 1)[0]) if '#' in t else []
+                    return HELPER.findall(first_clause(t.split('#', 1)[1])) if '#' in t else []
                 claimed = names(tail)
                 if not claimed and n < len(lines) and lines[n].lstrip().startswith('#'):
-                    claimed = HELPER.findall(lines[n].split(':', 1)[0])
+                    nxt = lines[n]
+                    claimed = HELPER.findall(first_clause(nxt.split('#', 1)[1] if '#' in nxt else nxt))
                 for name in claimed:
                     if name in d and d[name] > n:
                         bad.append('%s:%d: the comment says %s comes from %s, but the file defines %s() itself at %d, '
@@ -280,6 +291,22 @@ def self_test():
         '. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), res(), resm()\n')
     bad, _ = scan(d)
     cases.append(('a true comment is green', not bad))
+    # 6b. THE COLONLESS DISCLAIMER, the shape caret_rows.sh:42 had on 2026-12-14: the comment names a helper the file
+    # defines itself, inside a second clause that says it is the file's own reader. The claim list ends at the first clause
+    # boundary, ':' or ';', so this is green - a lint that reds on an explanation teaches people to delete the explanation.
+    open(os.path.join(d, 'tools/qa/m_rows.sh'), 'w').write(
+        '. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), resm(); the asserting rows here call '
+        'res_guarded(), which is this file\'s own reader and not a copy of res()\n'
+        'res_guarded() { :; }\n')
+    bad, _ = scan(d)
+    cases.append(('a colonless disclaimer after a ; does not red', not bad))
+    # 6c. CONTROL: the same names without the disclaimer clause must still red, or the ';' rule would let a real claim escape.
+    open(os.path.join(d, 'tools/qa/m_rows.sh'), 'w').write(
+        '. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), res()\n'
+        'res() { :; }\n')
+    bad, _ = scan(d)
+    cases.append(('CONTROL: the same claim with no disclaimer clause still reds',
+                  any('describes a file that does not exist' in b for b in bad)))
     # 7. a stub is not a cold start: a fixture's `fresh() { :; }` runs nothing, so it cannot return a wrong 0.
     d = fixture({'lib/ready.inc.sh': lib, 'stub_rows.sh': 'fresh()       { :; }\n'})
     bad, stale = scan(d)
