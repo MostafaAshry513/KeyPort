@@ -23,6 +23,16 @@ cd "$(dirname "$0")/../.." || exit 2
 # at 8f09dbdf.
 # THE WALL CAN KILL THIS SCRIPT ITSELF, so it says the same thing the pass would: an unfinished pass is not a verdict.
 trap 'echo "push: INCOMPLETE - the offline pass was stopped before it finished, so it has no verdict on this tree. Nothing was pushed and nothing failed: run the push again and the pass resumes where it stopped." >&2; exit 3' TERM INT
+# THE INSTRUMENT'S OWN MUTATION IS NOT A CHANGE ANYBODY WROTE. 017ca5f0 committed lib/ready.inc.sh with the harness's
+# -ne -> -eq flip in it because `git add -A` swept a killed pass's mutation into the commit; ready.inc.sh is sourced by every
+# member, so a gate on that tree would have measured an inverted readiness predicate. The prepush refusal catches a mutation
+# sitting uncommitted in the tree and caught nothing here, because it was already committed. This checks the shape instead:
+# a declared helper target whose worktree copy, or whose net change over the range being pushed, is exactly one flipped
+# comparison operator.
+if ! python3 tools/qa/committed_mutation_check.py; then
+  echo "push: RED - this tree carries the mutation harness's own edit to a helper, named above; nothing was pushed." >&2
+  exit 1
+fi
 # THREE OUTCOMES, BECAUSE A REFUSAL THAT MEANS TWO THINGS MEANS NOTHING. RED is a verdict about the tree; INCOMPLETE is
 # the pass running out of wall with nothing failed, and the next push resumes it. They used to share an exit code, so
 # "push refused" could not be told apart from "the tree is bad".
