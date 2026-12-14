@@ -79,6 +79,19 @@ mark_written() { :; }
 # CRASH_WHY: say here that the name is optional, rather than make every caller adopt a reader it does not otherwise need.
 FRESH_FAILED=${FRESH_FAILED:-}
 
+# TWO HALVES OF THE GUARD ARE NOT ABOUT THE ROW'S OWN FACTS, so they are hooks rather than conditions baked into the writers.
+# A script may define either one after sourcing this file; the defaults reproduce what these writers did before the hooks.
+#
+# row_guard_fail   0 = red this row and use ROW_GUARD_WHY as its sentence; 1 = the guard has nothing to say.
+#                  The default is the app-liveness check these writers have always carried. qa_touch's is app_guard:
+#                  "the app was launched in this row's window and is gone" is a measurement, while an app that was never
+#                  running here is the harness's business, and a shared emitter without this hook could only choose one.
+# row_post_write   the step after the row is written. The default closes the shared window (ROWLOG is where crashed()
+#                  starts reading). A script that keeps a second cursor of its own - qa_touch's win_advance moves WIN_MARK
+#                  as well, and every winlines() count reads it - needs this one instead.
+row_guard_fail() { alive && return 1; ROW_GUARD_WHY="app not running"; return 0; }
+row_post_write() { row_window_close; }
+
 res() { # id feature ok evidence
   # A ROW AFTER A COLD START THAT NEVER ARRIVED HAS NO READING. fresh() sets FRESH_FAILED when it gives up, and this turns
   # it into NO-SIGNAL rather than a verdict about a screen that was never ready - the caller does not have to remember to
@@ -87,7 +100,7 @@ res() { # id feature ok evidence
     row_flatten "$1"; local i0=$ROWCELL
     row_flatten "$2"; local f0=$ROWCELL
     row_flatten "$FRESH_FAILED"; local e0=$ROWCELL
-    echo "| $i0 | $f0 | NO-SIGNAL | $e0 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL"; mark_written "$1"; row_window_close; return
+    echo "| $i0 | $f0 | NO-SIGNAL | $e0 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL"; mark_written "$1"; row_post_write; return
   fi
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   # THE EVIDENCE IS CHECKED BEFORE THE VERDICT IS WRITTEN. A row cannot stand on a file that does not exist, whatever its measurement
@@ -103,7 +116,7 @@ res() { # id feature ok evidence
   # PERSIST-KILL-KIND is written immediately after `am force-stop`, so the app is dead by design there and the check reads its own
   # cause as a failure - run 49101011184's only FAIL row. The flag is set around that one emitter and nowhere else.
   if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
-    alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+    if row_guard_fail; then r=FAIL; set -- "$1" "$2" 0 "${ROW_GUARD_WHY}; $4"; fi
     # NO WINDOW IS NO-SIGNAL, NOT FAIL. FAIL asserts the app crashed; a row whose reader was given no window has no grounds
     # for that claim, and a status naming something the instrument did not measure is the defect this whole sequence is
     # about. The reason names what was missing so the row is fixable rather than merely quiet.
@@ -114,14 +127,14 @@ res() { # id feature ok evidence
     fi
   fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
-  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; mark_written "$1"; row_window_close; }
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; mark_written "$1"; row_post_write; }
 
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death.
   if [ -n "${FRESH_FAILED:-}" ]; then
     row_flatten "$1"; local i0=$ROWCELL
     row_flatten "$2"; local f0=$ROWCELL
     row_flatten "$FRESH_FAILED"; local e0=$ROWCELL
-    echo "| $i0 | $f0 | NO-SIGNAL | $e0 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL"; mark_written "$1"; row_window_close; return
+    echo "| $i0 | $f0 | NO-SIGNAL | $e0 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL"; mark_written "$1"; row_post_write; return
   fi
   local r=MANUAL
   # ROW_EXPECT_DEAD=1 for a recording row written while the app is meant to be dead (see the note in res above).
@@ -129,7 +142,7 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   # 49091197253 lost emulator-5554 mid-run and its row was written FAIL with NO-SIGNAL evidence. resm was guarded only by
   # ROW_EXPECT_DEAD, so a lost device still produced a product-looking red through this body.
   if [ "${ROW_EXPECT_DEAD:-0}" != 1 ] && adb get-state >/dev/null 2>&1; then
-    alive || r=FAIL
+    row_guard_fail && r=FAIL
     if crashed "${ROWLOG:-}"; then r=FAIL
     elif [ "${CRASH_KIND:-}" = nowindow ]; then r=NO-SIGNAL; set -- "$1" "$2" "$3" "NO-SIGNAL: this row's crash check had no log window (${CRASH_WHY}); $4"; fi
   fi
@@ -137,7 +150,7 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
     set -- "$1" "$2" "$3" "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty. Not a product finding.]"
   fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
-  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; mark_written "$1"; row_window_close; }
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; mark_written "$1"; row_post_write; }
 
 # THE WINDOW IS CLOSED BY THE EMITTER. See lib/row_window.inc.sh: ROWLOG is where crashed() starts reading, and a row that
 # writes without closing it hands the next row the whole log, which is run 48225957126.

@@ -228,6 +228,35 @@ check "a 4-argument call with an EMPTY evidence cell does not fall into the 3-ar
 a1_out=$(grep -c "^A1 MANUAL NO-SIGNAL$" "$adir/stdout.txt" 2>/dev/null || true)
 check "and its stdout line is the one the copies write (A1 MANUAL NO-SIGNAL: ${a1_out:-0} match(es))" '[ "${a1_out:-0}" = 1 ]'
 
+# THE TWO HOOKS, both directions: the default reproduces what the writers did before them, and a caller's hook runs instead.
+hdir="$tmp/hooks"; mkdir -p "$hdir"; : > "$hdir/results.md"; printf 'a\nb\nc\n' > "$hdir/logcat-full.txt"
+cat > "$hdir/run.sh" <<'EOS'
+set -u
+OUT="$1"
+. "tools/qa/lib/row_cells.inc.sh"
+adb() { return 0; }
+crashed() { return 1; }
+alive() { return 1; }              # the app is not running: the default guard has something to say
+res D1 "a feature" 1 "no evidence file named"
+printf 'default_close=%s\n' "${ROWLOG:-unset}" >> "$OUT/seen.txt"
+row_guard_fail() { ROW_GUARD_WHY="the app was launched in this row's window and is not running at its verdict"; return 0; }
+res D2 "a feature" 1 "no evidence file named"
+row_post_write() { echo "own" >> "$OUT/post.txt"; }
+res D3 "a feature" 1 "no evidence file named"
+printf 'after_own=%s\n' "${ROWLOG:-unset}" >> "$OUT/seen.txt"
+EOS
+( cd "$(pwd)" && bash "$hdir/run.sh" "$hdir" > "$hdir/stdout.txt" 2>&1 )
+d1=$(grep '^| D1 ' "$hdir/results.md" 2>/dev/null | head -1)
+d2=$(grep '^| D2 ' "$hdir/results.md" 2>/dev/null | head -1)
+check "the default guard writes today's sentence (row: ${d1:-missing})" \
+  'printf "%s" "$d1" | grep -q "| FAIL | app not running; no evidence file named |"'
+check "a caller's row_guard_fail writes its own sentence (row: ${d2:-missing})" \
+  'printf "%s" "$d2" | grep -q "| FAIL | the app was launched in this row.s window and is not running at its verdict; no evidence file named |"'
+check "the default post-write closes the window (seen: $(tr '\n' ' ' < "$hdir/seen.txt" 2>/dev/null))" \
+  'grep -q "default_close=3" "$hdir/seen.txt"'
+check "a caller's row_post_write runs instead, and the window is left where it was (own ran: $(wc -l < "$hdir/post.txt" 2>/dev/null | tr -d " "))" \
+  '[ "$(wc -l < "$hdir/post.txt" 2>/dev/null | tr -d " ")" = 1 ] && grep -q "after_own=3" "$hdir/seen.txt"'
+
 echo "row_cells_selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ] || exit 1
 exit 0
