@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 422 carry a guard, 220 derived, 202 proximity (48%), and 14 of the proximity rows name the default the row does read. Of the derived rows, 66 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1230 rows below, 434 name a step, 28 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 768 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 426 carry a guard, 224 derived, 202 proximity (47%), and 14 of the proximity rows name the default the row does read. Of the derived rows, 67 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1234 rows below, 434 name a step, 28 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 772 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1169,15 +1169,19 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TT6 | qa_touch.sh | 476 | asserting | - | B6 | - |
 | TV0 | qa_touch.sh | 297 | asserting | - | - | - |
 | TV1 | qa_touch.sh | 302 | asserting | - | LAUNCHED | - |
+| TV1 | qa_touch.sh | 303 | manual | - | LAUNCHED | - |
 | TV1 | qa_touch.sh | 304 | asserting | - | TAP_SENT | - |
 | TV1d | qa_touch.sh | 358 | asserting | - | TAP_SENT (proximity) | - |
 | TV2 | qa_touch.sh | 325 | asserting | - | CHOOSER_STUCK | - |
+| TV2 | qa_touch.sh | 326 | manual | - | LAUNCHED | - |
 | TV2 | qa_touch.sh | 327 | asserting | - | TAP_SENT | - |
 | TV3 | qa_touch.sh | 332 | asserting | - | TAP_SENT | - |
+| TV3 | qa_touch.sh | 333 | manual | - | LAUNCHED | - |
 | TV3 | qa_touch.sh | 334 | asserting | - | TAP_SENT | - |
 | TV3d | qa_touch.sh | 368 | asserting | - | N1D | - |
 | TV4 | qa_touch.sh | 350 | manual | - | TAP_SENT (proximity) | - |
 | TV4 | qa_touch.sh | 351 | manual | - | TAP_SENT (proximity) | - |
+| TV5 | qa_touch.sh | 317 | manual | - | LAUNCHED | - |
 | TV5 | qa_touch.sh | 318 | asserting | - | CHOOSER_STUCK | - |
 | TV5 | qa_touch.sh | 319 | asserting | - | CHOOSER_STUCK | - |
 | TV5d | qa_touch.sh | 364 | manual | - | N1D | - |

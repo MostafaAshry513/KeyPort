@@ -146,9 +146,9 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - TABS-NEW-IN-VIEW: run_f01_f22.sh:2324
 - TREE: run_f01_f22.sh:2291, run_f01_f22.sh:2321
 - TT5: qa_touch.sh:472
-- TV1: qa_touch.sh:302, qa_touch.sh:304
-- TV2: qa_touch.sh:325, qa_touch.sh:327
-- TV3: qa_touch.sh:332, qa_touch.sh:334
+- TV1: qa_touch.sh:302, qa_touch.sh:303, qa_touch.sh:304
+- TV2: qa_touch.sh:325, qa_touch.sh:326, qa_touch.sh:327
+- TV3: qa_touch.sh:332, qa_touch.sh:333, qa_touch.sh:334
 - TV4: qa_touch.sh:350, qa_touch.sh:351
-- TV5: qa_touch.sh:318, qa_touch.sh:319
+- TV5: qa_touch.sh:317, qa_touch.sh:318, qa_touch.sh:319
 <!-- END ROW COORDINATES -->
