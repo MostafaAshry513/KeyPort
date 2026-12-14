@@ -639,7 +639,14 @@ def main():
         # by a killed landing. emit_cost_check.py ratchets this line's time against the last accepted one.
         _t0 = _time.monotonic()
         srows, fixtures, defects = script_rows(a.scripts)
-        open(a.emit_index, 'w').write(render_index(srows))
+        # RENDER BEFORE YOU OPEN THE TARGET, BECAUSE THE TARGET IS AN INPUT. `open(path, 'w')` runs before the argument
+        # to write() is evaluated, so the file is truncated first and render_index then runs against an EMPTY
+        # ROW_INDEX.md - which step_map reads for the Step column. Emitting to a temp path produced 513 rows naming a
+        # step and emitting in place produced 466, every time, from the same tree: the generator was corrupting the
+        # input it renders from, and then the checker called the file it had just written stale. That is why "ROW_INDEX
+        # is fresh" kept reding on trees whose rows were fine.
+        rendered = render_index(srows)
+        open(a.emit_index, 'w').write(rendered)
         _dt = _time.monotonic() - _t0
         print('wrote %s: %d rows, %d manual, %d control in %.2fs'
               % (a.emit_index, len(srows),
@@ -663,7 +670,13 @@ def main():
     idx_path = a.index or os.path.join(a.scripts, 'ROW_INDEX.md')
     stale = False
     if os.path.exists(idx_path):   # read for ids, and compared against a fresh render for freshness
-        inv.update(inventory_ids(idx_path))
+        # THE TARGET IS NOT AN INPUT. When this run is writing the index, reading the file it is about to overwrite feeds
+        # the OLD file's inventory into the new render, so writing in place never converges: `--emit-index ROW_INDEX.md`
+        # produced 466 rows naming a step where an emit to a temp path produced 513, and every checker then called the
+        # file stale. The inventory is for the freshness comparison, not for the render, so it is read only when this run
+        # is not the one writing the file.
+        if not getattr(a, 'emit_index', None):
+            inv.update(inventory_ids(idx_path))
         on_disk = open(idx_path, errors='ignore').read().rstrip('\n')
         if on_disk != render_index(srows).rstrip('\n'):
             stale = True
