@@ -13,6 +13,13 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 2
 [ "$#" -ge 1 ] || { echo "usage: tools/qa/push.sh <remote-url> [branch]" >&2; exit 2; }
+# THE OFFLINE SET FIRST, BECAUSE THREE GATES ON 2026-12-14 WERE DISPATCHED ON TREES THAT FAILED A CHECK RUNNING LOCALLY IN
+# UNDER A SECOND. preflight.sh names its own set and its own residue; derived_tables.sh is the table half and runs inside it,
+# but it is also checked here by name so a stale table is refused in the words that say how to fix it.
+if ! bash tools/qa/preflight.sh; then
+  echo "push: REFUSED - an offline check reds; nothing was pushed. A gate would find it at the cost of a dispatch." >&2
+  exit 1
+fi
 if ! bash tools/qa/derived_tables.sh --check; then
   echo "push: REFUSED - a derived table is stale; nothing was pushed. Regenerate with tools/qa/derived_tables.sh --stage" >&2
   exit 1
