@@ -788,6 +788,80 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
         if e.get("row") and e["row"] != "PASS":
             problems.append("%s records row %r: only a PASS row may be entered, and a NO-SIGNAL dispatch exits green "
                             "without measuring anything" % (s, e["row"]))
+        # THE THREE FIELDS THAT SAY WHAT THE BYTES MEANT, not only which bytes they were.
+        #
+        # (i) MODE. The closure proves the bytes; it does not prove the claim they made. This row measures the KEYS
+        # path or the TAP-AS-SETUP path depending on one word in lib/land_open_mode.inc.sh, and until that word was
+        # sourced it sat outside the closure entirely. An entry names the mode it ran under and the check reads the
+        # mode at run_commit: a claim recorded from memory is exactly what this file exists to replace.
+        mode = e.get("mode")
+        if mode is not None:
+            if not isinstance(mode, dict) or not mode.get("open_mode"):
+                problems.append("%s has a mode field with no open_mode: name the mode the row ran under" % s)
+            else:
+                src = sources_at_commit(e.get("run_commit") or "", s)
+                blob = dict(src or []).get("tools/qa/lib/land_open_mode.inc.sh")
+                if src is None or blob is None:
+                    problems.append("%s names mode %r but its closure has no lib/land_open_mode.inc.sh at %s, so the "
+                                    "mode it ran under is not in the bytes it certifies"
+                                    % (s, mode.get("open_mode"), e.get("run_commit")))
+                else:
+                    body = subprocess.run(["git", "-C", ROOT, "show", "%s:tools/qa/lib/land_open_mode.inc.sh"
+                                           % e.get("run_commit")], stdout=subprocess.PIPE,
+                                          stderr=subprocess.DEVNULL).stdout.decode("utf-8", "replace")
+                    m = re.search(r"^LAND_OPEN_MODE=([A-Za-z-]+)", body, re.M)
+                    tree_mode = m.group(1) if m else None
+                    if tree_mode != mode.get("open_mode"):
+                        problems.append("%s records mode %r but lib/land_open_mode.inc.sh at %s says %r: the entry's "
+                                        "claim and the certified bytes disagree"
+                                        % (s, mode.get("open_mode"), e.get("run_commit"), tree_mode))
+        # (ii) POPULATION. A green entry resting on a ledger that never printed how many rows it wrote is the same shape
+        # as every defect this morning: the number is real and the population behind it is unstated. written must equal
+        # the ids the script declares at run_commit and the FAIL count must be zero, so a partial ledger cannot certify.
+        pop = e.get("population")
+        if pop is not None:
+            if not isinstance(pop, dict) or not all(isinstance(pop.get(k), int) for k in ("written", "fail")):
+                problems.append("%s has a population field without integer written and fail" % s)
+            else:
+                # THE TWO NUMBERS ARE THE JOB'S OWN, AND THEY HAVE TO AGREE WITH EACH OTHER AND WITH THE SCRIPT.
+                # declared is the M in "row population: N of M row ids the index declares have a row", and written is
+                # the N: a ledger that wrote fewer rows than its own population line declares measured less than it
+                # claims. The script's declared ids are the ceiling - a population cannot exceed what the script
+                # declares - and the index's count is smaller than the script's when some ids are MANUAL or control
+                # rows, which the population check does not count. Comparing written to the script's raw count would
+                # therefore red a correct run (gate_walk emits 17 ids and its population line says 15 of 15), so the
+                # script is the ceiling and the population line is the claim.
+                # THREE NUMBERS, AND THEY ARE NOT THE SAME NUMBER. written is the results file's own count ("34
+                # row(s) written"), declared is the M in "row population: 31 of 31 row ids the index declares", and
+                # matched is the N: the rows the index declares that actually have a row. written is larger than the
+                # other two whenever a script also writes MANUAL or control rows, which the population check does not
+                # count - caret_rows.sh writes 34 rows and its population line reads 31 of 31. So the invariants are
+                # matched == declared (a declared row with no row in the ledger is the hole this field exists for) and
+                # written >= declared (a ledger cannot write fewer rows than it matched) - never written == declared,
+                # which would red a correct run.
+                for k in ("written", "fail", "declared", "matched"):
+                    if not isinstance(pop.get(k), int):
+                        problems.append("%s has a population field without an integer %s" % (s, k))
+                if all(isinstance(pop.get(k), int) for k in ("written", "fail", "declared", "matched")):
+                    if pop["matched"] != pop["declared"]:
+                        problems.append("%s records %d of %d declared row ids present: a declared row with no row in "
+                                        "the ledger is a row that did not run"
+                                        % (s, pop["matched"], pop["declared"]))
+                    if pop["written"] < pop["declared"]:
+                        problems.append("%s records %d row(s) written but %d declared: a ledger that wrote fewer rows "
+                                        "than it declares measured less than it claims"
+                                        % (s, pop["written"], pop["declared"]))
+                # THERE IS NO CEILING, and the two cases that taught me so are both in this tree. caret_rows.sh
+                # declares 31 asserting ids and writes 34 rows (three controls). gate_walk.sh declares 17 and writes 28,
+                # because a SOLO dispatch of the cumulative walk runs the nested row scripts inside the same job and
+                # their rows land in the same results file - the full gate runs it with GATE_WALK_ONLY and computes
+                # those two legs in separate jobs. So written is a count of rows, declared is a count of asserting ids
+                # the index knows, and the only claims that hold are the population line's own (matched == declared)
+                # and fail == 0. Comparing written to anything else reds a correct run, which is the defect this whole
+                # field exists to avoid.
+                if pop.get("fail"):
+                    problems.append("%s records %d FAIL row(s) in its population: a run with a red row is not a pass"
+                                    % (s, pop["fail"]))
         basis = e.get("basis")
         if basis and basis not in ("gate", "solo", "gate-same-rows"):
             problems.append("%s has basis %r, which is not 'gate', 'solo' or 'gate-same-rows'" % (s, basis))
