@@ -517,10 +517,10 @@ run_flow() {
   return 0
 }
 run_flow
-run_flow
 # THE RUN'S EXIT COMES FROM THE LEDGER, NOT FROM run_flow's RETURN VALUE. run_flow returns 1 for a stopped stage, a
 # red row and a setup failure alike, and qa-multi.yml reads exit 1 as a product failure; the tail derives the status
 # from results.md instead - NO-SIGNAL (unbought), INVALID, PRECONDITION and a run with no PASS row exit 2, a FAIL row
 # does not drive the exit at all (GATE 20: the code reports measurement, not findings; the job's row gate is what turns
-# a FAIL row into a red job).
+# a FAIL row into a red job). The member's whole vocabulary is 0 = measured and 2 = not measured; a finding is the
+# ledger's and the job gate's, never this process's exit.
 . "$(cd "$(dirname "$0")" && pwd)/lib/exit_tail.inc.sh"
