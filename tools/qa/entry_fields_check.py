@@ -18,6 +18,29 @@ WHAT IT CHECKS, per entry
   product_tree     equals the git tree of app/ at run_commit
   run_commit       resolves in this repository
 
+WHAT SHAPE THIS IS, AND WHICH OF TODAY'S FOUR FAILURES IT ACTUALLY COVERS
+  Four things went out of agreement on 2026-12-14 and the question is whether they are one class. They are two classes and a
+  third thing, and saying which is which is the point of this paragraph:
+
+  1. sources_sha256 left at its old value when the closure blobs were recomputed. THIS FILE. The rule is: a field that
+     summarizes other fields in the same record must equal a recomputation of the parts it names, checked where the record
+     is written. It generalizes to any summary field whose parts are in the record, which is why it is a rule and not a
+     patch - and it is the one this file implements.
+  2. ROW_INDEX rendered against its own truncated target, then called stale. NOT THIS FILE, and not the same rule: the
+     generator read the file it was writing, so the parts themselves were wrong when the summary was computed. The rule it
+     needs is "a generator must not read its own output", and there is no check for it - it is fixed at the source (render
+     before open) and a future generator can repeat it.
+  3. The population cell reading "OK 5 of 5" beside a FAIL verdict. NOT THIS FILE and not a recomputation at all: the cell
+     was TRUE and incomplete. The rule is "a summary must carry every dimension a reader needs to judge it", and it is
+     enforced at the two call sites that know the verdicts, not in the checker that is verdict-blind by design.
+  4. A derived table pushed without regeneration. THIS FILE'S RULE, different mechanism: the record's summary (the tables)
+     must equal a recomputation of its parts (the scripts and the matrix), and the recomputation is derived_tables.sh,
+     called from push.sh. Same rule as 1, applied to a different record.
+
+  So: one rule covers 1 and 4 and would cover any summary field whose parts sit beside it; 2 is a generator reading its own
+  output and has no check; 3 is completeness rather than agreement and is enforced where the verdict is known. Three shapes,
+  not one, and the two this file does not cover are named above rather than assumed handled.
+
 USAGE
   python3 tools/qa/entry_fields_check.py [--entries FILE] [--repo DIR]
   python3 tools/qa/entry_fields_check.py --self-test
