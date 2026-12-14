@@ -53,6 +53,42 @@ ANR_WATCH_MAX_FIRES=2         # a dump stops the world, so two per stream and no
 # have read the run's stream while the cell wrote another - two readers of one file, from the other side. A cell sets
 # ANR_LOG before it starts anything; a row that shares the run's stream leaves it unset and reads the run's file.
 ANR_LOG=""
+# THE OPEN IS THE DOCUMENT, NOT ITS NAME. Run 49196018108 recorded an open that never happened: the cell accepted an open
+# with `grep -qF "$FIX" opened12.xml` - the fixture's name anywhere in the dump - and the app's own failure dialog puts the
+# URI in its message (MainActivity.kt:4946-4950: an AlertDialog titled "Cannot open file" whose message is
+# "$msg\n\n${uri}\n(${e.javaClass.simpleName})"). So the EACCES failure wrote the fixture's name onto the screen, the grep
+# matched, try_view returned success, and CELL_LOAD said the document opened. The check was satisfiable by the thing it
+# exists to rule out, which is the third time tonight this tree has found that shape.
+#
+# WHAT REPLACES IT. The failure dialog is the negative and it wins outright: a dump carrying it is never an open, whatever
+# else it carries. With that excluded, the document's own text is the positive - an opened capped window shows the
+# fixture's first line, "line of text 0 abcdefghijklmnop" - and the filename is accepted only as the weaker second signal,
+# because r15a_rows.sh:89 waits for a filename in a dump after a VIEW and its rows pass, while whether the editor's content
+# reaches a uiautomator dump is not yet proved here and a false negative would cost a dispatch. Which signal answered is
+# reported to the row, so the next artifact says whether the content test can be tightened to the only signal.
+#
+# USAGE: sig=$(anr_stall_open_signal "$dump" "$FIX"); [ -n "$sig" ] && ... ; anr_stall_open_ok "$dump" "$FIX" && ...
+ANR_OPEN_TEXT='line of text 0 abcdefghijklmnop'
+ANR_OPEN_FAIL='Cannot open file'
+anr_stall_open_signal() { # $1 = a dump, $2 = the name a tab would carry; prints text, name, or nothing
+  local f=${1:-} name=${2:-}
+  [ -n "$f" ] && [ -f "$f" ] || { printf ''; return 0; }
+  grep -qF "$ANR_OPEN_FAIL" "$f" && { printf ''; return 0; }
+  if grep -qF "$ANR_OPEN_TEXT" "$f"; then printf 'text'; return 0; fi
+  if [ -n "$name" ] && grep -qF "$name" "$f"; then printf 'name'; return 0; fi
+  printf ''
+}
+anr_stall_open_ok() { [ -n "$(anr_stall_open_signal "${1:-}" "${2:-}")" ]; }
+anr_stall_open_why() { # $1 = a dump, $2 = the name: one clause naming what the dump shows instead of an open document
+  local f=${1:-} name=${2:-} n
+  if [ -n "$f" ] && [ -f "$f" ] && grep -qF "$ANR_OPEN_FAIL" "$f"; then
+    printf 'the app put its own failure dialog on the screen (%s)' "$ANR_OPEN_FAIL"
+    return 0
+  fi
+  n=$(grep -c 'text="[^"]' "$f" 2>/dev/null); n=${n:-0}
+  printf 'the dump carries neither the document'"'"'s own first line nor a tab naming %s (the screen had %s text node(s))' "${name:-the fixture}" "$n"
+}
+
 anr_log_path() { printf '%s' "${ANR_LOG:-${OUT:-}/logcat-full.txt}"; }
 anr_log_lines() { local n; n=$(wc -l < "$(anr_log_path)" 2>/dev/null | tr -d ' '); printf '%s' "${n:-0}"; }
 # THE CELL STARTS THE STREAM IT READS, AND IT DOES NOT CLEAR THE DEVICE BUFFER. `adb logcat -c` would cut a run's stream at
