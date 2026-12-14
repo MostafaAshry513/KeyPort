@@ -234,6 +234,10 @@ CHECKS = [
     # swapped key ('sl' for 'ls'); one bounded retry, marked in the cell and counted in the summary, is the fix. This
     # fixture drives all four outcomes with vline stubbed, and a retry that quietly reads as a clean pass reds here.
     ('vline retry self-test', ['bash', 'tools/qa/vline_retry_selftest.sh'], {}),
+    # THE GUARD THAT PASSED EXACTLY IN THE CASE IT WAS WRITTEN FOR. idle_wait reads an empty input line as idle, and the
+    # toy prompt "keyport$ " strips to empty, so a dead pane passed it. shell_assert reads the terminal header and the
+    # pane node, both from recordings in fixtures/shell_assert/, and the fixture goes red with the old behaviour restored.
+    ('shell assert self-test', ['bash', 'tools/qa/shell_assert_selftest.sh'], {}),
     # THE TWIN OF THE CHECK ABOVE, AND IT WAS IN NO LIST EITHER. helper_defs_check catches a call with no definition
     # behind it; unassigned_reads_check catches a name that is read and nothing assigns, which is how caret_rows.sh sent
     # `input keycombination 113` for every Ctrl chord across three runs with no red anywhere in this suite. apply_patch.sh

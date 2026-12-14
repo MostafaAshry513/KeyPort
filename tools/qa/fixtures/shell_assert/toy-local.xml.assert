@@ -1,0 +1,1 @@
+kind=recorded build=0f648853fd774201e8ac6420025cb756e9416342 buildrun=49237876535 run=49382005346 member=t9.xml artifact=results-pty_rows.sh row=unattributed reader=pane_desc expect="keyport$" note="trimmed to the header node and the pane node; the header node in the same file reads Terminal 1/1  local, the state this guard exists for, and no row cites t9.xml by name"

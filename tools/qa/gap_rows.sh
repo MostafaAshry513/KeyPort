@@ -37,6 +37,7 @@ alive() { adb shell pidof $PKG >/dev/null; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/type_verified.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/term_verified.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/vline_retry.inc.sh"   # vline_retry: one bounded retry for a typed line, with both attempts named
+. "$(cd "$(dirname "$0")" && pwd)/lib/shell_assert.inc.sh"   # shell_assert: the header and pane prove a shell, not an empty input line
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 . "$(cd "$(dirname "$0")" && pwd)/lib/panel.inc.sh"   # ensure_panel: Ctrl+J is a toggle, so the terminal is read before the chord is pressed
 for _fn in ensure_panel ensure_hidden; do
@@ -341,21 +342,34 @@ fi
 # ---- GAP-TERM-BASIC: the shell exists, runs commands, and the scrollback scrolls (his Nov 29 terminal report) --
 # He found: no bash (ash only), no re-focus by touch, no scroll. The shell writes proofs into the app's own files dir.
 tapterm() { imeup || adb shell input tap 1200 700; }; tapterm; sleep 2
-# THE SHELL IS ASSERTED BEFORE ANYTHING IS TYPED INTO IT. Gate 49368943197 lost the app's busybox shell to the OS (signal 9) and
-# this row found out from two empty files and wrote FAIL for a fault of the device. The pane must show a shell prompt first;
-# when it does not, the row says so with NO-SIGNAL evidence, the way GAP-FS-READ reports input that did not arrive.
-idle_wait tb-shell 10; TBSH=$?
+# THE SHELL IS ASSERTED BEFORE ANYTHING IS TYPED INTO IT, AND AN EMPTY INPUT LINE IS NOT THE TEST. Gate 49368943197 lost the
+# app's busybox shell to the OS (signal 9) and this row found out from two empty files and wrote FAIL for a fault of the
+# device. idle_wait alone does not catch that state: the toy prompt "keyport$ " strips to the empty string, so a dead pane
+# reads idle. shell_assert reads the header and the pane node instead, both proven in this repo's own recordings (see
+# lib/shell_assert.inc.sh), and keeps idle_wait as the readiness condition after them.
+shell_assert tb-shell 3; TBSH=$?
 if [ "$TBSH" != 0 ]; then
   shot gap-term-basic
-  resn GAP-TERM-BASIC "the shell ran a command line typed through the keyboard, the scrollback scrolls, a touch focuses the terminal" 0 "NO-SIGNAL: no shell prompt on the terminal pane before typing (idle_wait exit $TBSH: 1 never reached a prompt, 2 pane unreadable), so nothing was typed and the shell was not measured; tb-shell.xml gap-term-basic.png"
+  resn GAP-TERM-BASIC "the shell ran a command line typed through the keyboard, the scrollback scrolls, a touch focuses the terminal" 0 "cause: $SHELL_CAUSE; the terminal header read '$SHELL_HDR' and the pane node '$SHELL_PANE' in $SHELL_DUMP.xml, so nothing was typed and the shell was not measured; $SHELL_DUMP.xml gap-term-basic.png"
 else
   adb shell "run-as $PKG rm -f files/kp_sh files/kp_ok" 2>/dev/null
-  line 'echo hi > /data/data/'$PKG'/files/kp_sh; ls /system > /dev/null && echo OK > /data/data/'$PKG'/files/kp_ok'; sleep 3
+  TB_LINE='echo hi > /data/data/'$PKG'/files/kp_sh; ls /system > /dev/null && echo OK > /data/data/'$PKG'/files/kp_ok'
+  if vline_retry "$TB_LINE" 'ctrl c'; then sleep 3; TB_RETRY="$VR_NOTE"
+  else
+    shot gap-term-basic
+    resn GAP-TERM-BASIC "the shell ran a command line typed through the keyboard, the scrollback scrolls, a touch focuses the terminal" 0 "cause: input did not match, so the shell line was never issued$VR_NOTE; kp-sh.txt kp-ok.txt gap-term-basic.png"
+    TB_SKIP=1
+  fi
+fi
+if [ "${TBSH:-1}" = 0 ] && [ "${TB_SKIP:-0}" = 0 ]; then
+  [ -z "${TB_RETRY:-}" ] || RETRY_PASS=$((RETRY_PASS+1))
+  TB_NOTE=""; [ -z "${TB_RETRY:-}" ] || TB_NOTE=" $TB_RETRY."
+  [ -z "${TB_RETRY:-}" ] || echo "GAP-TERM-BASIC: $TB_RETRY" >> "$OUT/fs-read-input.txt"
   SH=$(adb shell "run-as $PKG cat files/kp_sh" 2>/dev/null | tee "$OUT/kp-sh.txt" | tr -d '\r\n\000'); OKS=$(adb shell "run-as $PKG cat files/kp_ok" 2>/dev/null | tee "$OUT/kp-ok.txt" | tr -d '\r\n')
   hideime; line "seq 1 400"; sleep 3; hideime
   raw tb0; adb shell input swipe 1400 300 1400 900 80; sleep 1; raw tb1; TBD=$(diffraw tb0 tb1)
   adb shell input tap 1200 700; sleep 2; TBI=$(imeup && echo up || echo down); adb shell input keyevent 4; sleep 1.5; shot gap-term-basic
-  res GAP-TERM-BASIC "the shell ran a command line typed through the keyboard (echo wrote '$SH', expect hi; ls ran: '$OKS', expect OK); after 400 lines of output a downward swipe moves the scrollback (frame difference $TBD, expect >= 0.05); a touch on the terminal focuses it and raises the keyboard ($TBI, expect up). Font face is not asserted here (visual, MANUAL)" $([ "$SH" = hi ] && [ "$OKS" = OK ] && python3 -c "import sys; sys.exit(0 if float('$TBD')>=0.05 else 1)" && [ "$TBI" = up ] && echo 1 || echo 0) "gap-term-basic.png; kp-sh.txt kp-ok.txt"
+  res GAP-TERM-BASIC "the shell ran a command line typed through the keyboard (echo wrote '$SH', expect hi; ls ran: '$OKS', expect OK); after 400 lines of output a downward swipe moves the scrollback (frame difference $TBD, expect >= 0.05); a touch on the terminal focuses it and raises the keyboard ($TBI, expect up). Font face is not asserted here (visual, MANUAL)$TB_NOTE" $([ "$SH" = hi ] && [ "$OKS" = OK ] && python3 -c "import sys; sys.exit(0 if float('$TBD')>=0.05 else 1)" && [ "$TBI" = up ] && echo 1 || echo 0) "gap-term-basic.png; kp-sh.txt kp-ok.txt"
 fi
 
 # ---- state-changing rows last: they leave the app on Welcome or the terminal, so no later row may depend on fl.py being open ----
@@ -596,7 +610,7 @@ sleep 3; hideime; adb shell "run-as $PKG rm -f files/fs_cat2 files/fs_ctl2" 2>/d
 # ok=true" twice, "term: preparing shell" twice). The line was typed into a process that had never started a shell, so
 # the control token could not appear and the row went NO-SIGNAL without saying why. It says why now, and it types only
 # into a pane that shows a prompt, the way GAP-TERM-BASIC does.
-idle_wait rev-shell 10; FSRVSH=$?
+shell_assert rev-shell 3; FSRVSH=$?
 FSRVNOTE=""
 if [ "$FSRVSH" != 0 ]; then
   adb shell pidof $PKG > "$OUT/fs-revoke-pid.txt" 2>&1
@@ -607,7 +621,7 @@ if [ "$FSRVSH" != 0 ]; then
     *)        FSRVPT="pid $FSRVP" ;;
   esac
   shot gap-fs-revoke-noshell
-  resn GAP-FS-REVOKE "the revoke was not measured: nothing was typed, because the terminal pane showed no shell prompt" 0 "cause: no shell prompt before typing (idle_wait exit $FSRVSH: 1 never reached a prompt, 2 the pane could not be read); the app after the revoke is $FSRVPT, and a revoke can restart it - a process that has never opened the terminal has no shell to read with; rev-shell.xml gap-fs-revoke-noshell.png fs-revoke-pid.txt"
+  resn GAP-FS-REVOKE "the revoke was not measured: nothing was typed, because the terminal pane showed no shell prompt" 0 "cause: $SHELL_CAUSE; the terminal header read '$SHELL_HDR' and the pane node '$SHELL_PANE' in $SHELL_DUMP.xml; the app after the revoke is $FSRVPT, and a revoke can restart it - a process that has never opened the terminal has no shell to read with; $SHELL_DUMP.xml gap-fs-revoke-noshell.png fs-revoke-pid.txt"
   FSRVSKIP=1
 else
   FSRVSKIP=0
