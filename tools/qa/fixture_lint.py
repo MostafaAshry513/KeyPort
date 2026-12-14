@@ -276,9 +276,17 @@ def validate(site):
                              'not a block inside a test'))
         if not site.sidecar:
             problems.append(('assertion', 'a recorded payload needs a one-line .assert beside it'))
+        # AN EMPTY ANSWER IS AN ANSWER. scrolled-no-surfaces is kept because the screen carried NO status line, so the
+        # extraction the row depends on is the empty string - and `expect=` cannot say that, because absent and empty are
+        # the same token. expect_empty=yes says it, and it may not be combined with expect=.
+        empty_expect = site.decl.get('expect_empty') == 'yes'
         for field in REQUIRED_RECORDED:
+            if field == 'expect' and empty_expect:
+                continue
             if not site.decl.get(field):
                 problems.append(('field', 'recorded payload is missing %s=' % field))
+        if empty_expect and site.decl.get('expect'):
+            problems.append(('field', 'expect= and expect_empty=yes contradict each other: drop one'))
         spec = ADAPTERS.get(site.decl.get('reader') or '', {})
         if spec.get('needs_arg') and not site.decl.get('arg'):
             problems.append(('arg', 'the reader %r takes a second argument (%s); name it with arg='
@@ -360,7 +368,7 @@ def screen_equality(site, root, spec):
         if proc.returncode != 0:
             return False, proc.stdout, 'the reader exited %d: %s' % (proc.returncode, proc.stderr.strip()[:200])
         got = proc.stdout[:-1] if proc.stdout.endswith('\n') else proc.stdout
-        want = site.decl.get('expect', '')
+        want = '' if site.decl.get('expect_empty') == 'yes' else site.decl.get('expect', '')
         return got == want, got, ''
     except (OSError, subprocess.SubprocessError) as exc:
         return False, '', 'the reader could not be run: %s' % exc
@@ -496,6 +504,9 @@ SELFTEST_TREE = {
     'tools/qa/fixtures/dumps/screen-wrong.xml.assert': (
         'kind=recorded build=94037462 buildrun=49086083751 row=BIG-CAP reader=status_line '
         'expect="Plain text  Ln 1, Col 2"\n'),
+    'tools/qa/fixtures/dumps/screen-empty-wrong.xml': '<hierarchy><node content-desc="a status line" /></hierarchy>\n',
+    'tools/qa/fixtures/dumps/screen-empty-wrong.xml.assert': (
+        'kind=recorded build=94037462 buildrun=49086083751 row=BIG-SCROLL reader=status_line expect_empty=yes\n'),
     'tools/qa/fixtures/dumps/screen-arg.xml': '<hierarchy><node content-desc="big.txt" /></hierarchy>\n',
     'tools/qa/fixtures/dumps/screen-arg.xml.assert': (
         'kind=recorded build=94037462 buildrun=49086083751 row=BIG-CAP reader=tab_modified expect=yes\n'),
@@ -571,6 +582,8 @@ def self_test():
         expect('a recording whose reader disagrees with its assertion reds (equality)', ['equality'], do_check=True)
         expect('a SCREEN reader whose answer disagrees with the recording reds (equality)', ['equality'], do_check=True)
         expect('a screen reader that takes a second argument and is given none reds', ['arg'])
+        expect('a recording that says the answer is EMPTY, against a reader that answers, reds (equality)', ['equality'],
+               do_check=True)
         expect('a recorded payload with no .assert reds', ['assertion'])
         expect('a recorded payload missing row= reds', ['field'])
         expect('a complete recording whose reader agrees stays green', [])
