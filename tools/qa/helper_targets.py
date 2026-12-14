@@ -25,9 +25,11 @@ USAGE  read by mutation_harness.py --helper
 TARGETS = {
     # ---- python: the helper its self_test calls most, and how many times it is called there
     'aggregate_counts.py':          ('aggregate', 5),
-    # The entry-fields check exists because a field nobody looked at reded a gate: the helper its self_test leans on is the
-    # one that hashes a sources list, so breaking that rule has to red the fixture.
-    'entry_fields_check.py':        ('sources_hash', 2),
+    # The entry-fields check exists because a field nobody looked at reded a gate. Its target is problems_for and not
+    # sources_hash: the hash helper is a pure sha256 with no comparison in it for an operator to invert, so a declaration
+    # pointing at it can never be flipped and the walk reported the fixture as unable to fail. problems_for is what the
+    # self_test actually leans on (seven calls) and it holds the rule under test - "the list and the hash disagree".
+    'entry_fields_check.py':        ('problems_for', 7),
     'aggregate_expected_check.py':  ('check', 1),
     'allowance_check.py':           ('check', 2),
     'allowance_entry_check.py':     ('check', 2),
@@ -42,6 +44,9 @@ TARGETS = {
     # whether the leg's own hold is accounted for, so breaking window_report has to red the fixture.
     'anr_window.py':                ('window_report', 2),
     'cold_start_split.py':          ('split', 11),
+    # The declaration readers' one shared decision is which reader disagrees with which: every case asks
+    # reader_problems() whether a cell's plain list and its clauses name the same ids, so breaking that has to red it.
+    'declaration_check.py':         ('reader_problems', 7),
     'control_legs_check.py':        ('check', 6),
     'control_matrix.py':            ('check', 7),
     'doc_citations.py':             ('check_doc', 11),
@@ -60,6 +65,10 @@ TARGETS = {
     'host_all.py':                  ('run_checks', 1),
     'hotenc_bytes.py':              ('check_file', 4),
     'ledger_collect.py':            ('parse_rows', 10),
+    # The ledger generator's parser is what its self-test drives: every case reads the rows it returns from a results
+    # table, so breaking that parse has to red the fixture. Its self-test also had to learn to red at all - it returned
+    # 0 when exactly one case failed, so no flip could be seen through its exit status.
+    'ledger_from_artifacts.py':     ('rows_from_results', 1),
     'manual_guard.py':              ('manual_ids', 1),
     'matrix_counts.py':             ('blessed', 1),
     'mutation_harness.py':          ('run', 2),

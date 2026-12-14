@@ -132,7 +132,7 @@ def write(rows, out, run, build, harness, product):
     return n, counts
 
 
-def self_test():
+def self_test(inject_fail=False):
     fails = 0
 
     def case(name, ok, detail=''):
@@ -150,13 +150,28 @@ def self_test():
     case('the header and the separator are not rows', len(rows) == 3, rows)
     case('the verdict is the file\'s own', [r[1] for r in rows] == ['PASS', 'MANUAL', 'PASS'], rows)
     case('no id is normalized onto another', len({r[0] for r in rows}) == 3, rows)
+    # THE EXIT STATUS IS ITSELF UNDER TEST, IN ITS OWN PROCESS. Every case above proves a rule about a row; none of them
+    # proves that a wrong rule reaches the exit status, and that gap is exactly what shipped: this file exited 0 while
+    # printing a failing case, so the mutation harness could not see a flipped comparison through it and reported NO FLIP.
+    # A case asserting a helper's return value would repeat the mistake, so this one runs the real program with one case
+    # forced to fail and requires the real exit code to be 1.
+    if not inject_fail:
+        import subprocess
+        rc = subprocess.call([sys.executable, os.path.abspath(__file__), '--self-test', '--fail-on-purpose'],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        case('a failing case reaches the exit status: --self-test --fail-on-purpose exits 1', rc == 1, 'exit %r' % rc)
+    if inject_fail:
+        case('a case that fails on purpose, so the exit status has something to carry', False, 'injected')
     print('ledger_from_artifacts self-test: %d case(s) wrong' % fails)
-    return 0 if fails == 1 or fails == 0 else 1
+    # A SELF-TEST THAT CANNOT RED IS THE DEFECT THE MUTATION HARNESS EXISTS TO FIND, and this one was it: the line read
+    # `return 0 if fails == 1 or fails == 0 else 1`, so a flipped comparison - which makes exactly one case fail - still
+    # exited 0 and the harness reported NO FLIP for this subject. Any failed case is a failure.
+    return 1 if fails else 0
 
 
 def main(argv):
     if '--self-test' in argv:
-        return 0 if self_test() == 0 else 1
+        return 0 if self_test(inject_fail='--fail-on-purpose' in argv) == 0 else 1
     args = dict(zip(argv[::2], argv[1::2]))
     out = args.get('--out')
     if not out:

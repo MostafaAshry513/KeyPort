@@ -14,9 +14,14 @@ set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 2
 [ "$#" -ge 1 ] || { echo "usage: tools/qa/push.sh <remote-url> [branch]" >&2; exit 2; }
 # THE OFFLINE SET FIRST, BECAUSE THREE GATES ON 2026-12-14 WERE DISPATCHED ON TREES THAT FAILED A CHECK RUNNING LOCALLY IN
-# UNDER A SECOND. preflight.sh names its own set and its own residue; derived_tables.sh is the table half and runs inside it,
-# but it is also checked here by name so a stale table is refused in the words that say how to fix it.
-if ! bash tools/qa/preflight.sh; then
+# UNDER A SECOND. THE SET IS DERIVED, NOT LISTED. This used to call preflight.sh, a hand-written list of ten checks; it
+# missed table_selftest.sh, and it carried a label called "row-precondition" that ran the ledger generator's self-test
+# while row_precondition_selftest.sh - the file that redded gate #78 that morning - was in no list at all, so a reader
+# checking the list saw the name and concluded it was covered. prepush.py imports host_all and runs ITS registry, the one
+# the host job itself runs, and refuses if the set it is about to run is smaller than that registry, so a check added to
+# the gate is here the moment it is added. The 66 checks the old list did not cover take 59 seconds together, measured
+# at 8f09dbdf.
+if ! python3 tools/qa/prepush.py --summary; then
   echo "push: REFUSED - an offline check reds; nothing was pushed. A gate would find it at the cost of a dispatch." >&2
   exit 1
 fi
