@@ -44,11 +44,6 @@ want_open()  { tree_open || { ctrl b; sleep 1; }; return 0; }
 want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 alive() { adb shell pidof $PKG >/dev/null; }
-crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
-  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
-  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
-  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
-  return 1; }
 helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 # NO DOCUMENT, NO READING. FIXTURE-OPEN sets DOCW when the project never opened; the guard lives in the emitter so no row
@@ -60,19 +55,19 @@ res() { # id feature ok evidence
   fi
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
   if [ -n "${DOCW:-}" ]; then
     echo "| $1 | $2 | MANUAL | NO-SIGNAL: no document was open in the fixture ($DOCW), so this row measured nothing; $4 |" >> "$OUT/results.md"; echo "$1 MANUAL NO-SIGNAL"; return
   fi
-  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
 # resn is resm under a second name: same verdict column (MANUAL unless the app died or crashed);
 # the only difference is that the evidence is prefixed NO-SIGNAL. It is not a stronger or weaker row.
-resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+resn() { local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
   echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
 . "$(dirname "$0")/gitwrap_perf_pred.sh"   # the wrap/git perf verdicts, tested in gitwrap_perf_selftest.sh
 yn() { if "$@"; then echo 1; else echo 0; fi; }

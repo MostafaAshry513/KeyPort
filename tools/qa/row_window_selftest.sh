@@ -46,22 +46,27 @@ for name in ('anr_frame_re', 'crashed'):
 PY
 [ -s "$tmp/crashed.sh" ] || { echo "row_window_selftest: could not extract anr_frame_re() and crashed() from lib/anr.inc.sh"; exit 1; }
 
-# THE PRE-PATCH READER, extracted from a file that still carries one and renamed, so both can be sourced together and
-# compared on the same log. Extracted rather than sourced: that file also carries rows, and its own res() would run.
-OLD_READER="$HERE/accept_rows.sh"
-python3 - "$OLD_READER" > "$tmp/crashed_old.sh" <<'PYX'
-import sys, re
-s = open(sys.argv[1], errors="replace").read()
-i = re.search(r'^crashed\(\)\s*\{', s, re.M).start()
-d = 0
-for j in range(s.index("{", i), len(s)):
-    if s[j] == "{": d += 1
-    elif s[j] == "}":
-        d -= 1
-        if d == 0:
-            print(re.sub(r'^crashed\(\)', 'crashed_old()', s[i:j+1], count=1, flags=re.M)); break
-PYX
-[ -s "$tmp/crashed_old.sh" ] || { echo "row_window_selftest: could not extract the pre-patch reader from $OLD_READER"; exit 1; }
+# THE PRE-PATCH READER, CARRIED HERE RATHER THAN BORROWED FROM A LIVE SCRIPT. It used to be extracted from
+# accept_rows.sh, which was the point: the defect was demonstrated on a file that shipped it. The migration removes
+# those files, so the old reader is a recorded fixture now - accept_rows.sh's crashed() as it stood at f67ce1bc, the
+# commit before the dominant family moved - and this self-test keeps reproducing the defect it removed.
+# PAYLOAD kind=synthetic assumption="crashed() as 41 scripts defined it before the migration: the whole capture, no window, no CRASH_KIND (accept_rows.sh at f67ce1bc)"
+cat > "$tmp/crashed_old.sh" <<'OLDC'
+crashed_old(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
+  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
+  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
+  return 1; }
+helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
+sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
+res() { # id feature ok evidence
+  local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+OLDC
+[ -s "$tmp/crashed_old.sh" ] || { echo "row_window_selftest: the recorded pre-patch reader did not land in $tmp"; exit 1; }
 
 # The harness. Its rows go through the real emitters; it prints what the outer script asserts on, one line per case.
 cat > "$tmp/harness.sh" <<H
