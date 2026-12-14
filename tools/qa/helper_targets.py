@@ -46,6 +46,9 @@ TARGETS = {
     'cold_start_split.py':          ('split', 11),
     # The declaration readers' one shared decision is which reader disagrees with which: every case asks
     # reader_problems() whether a cell's plain list and its clauses name the same ids, so breaking that has to red it.
+    # The flip detector is the whole rule of the guard added after 017ca5f0: every case asks flip_of() whether two texts
+    # differ by exactly one comparison operator, so breaking that comparison has to red the fixture.
+    'committed_mutation_check.py':  ('flip_of', 2),
     'declaration_check.py':         ('reader_problems', 7),
     'control_legs_check.py':        ('check', 6),
     'control_matrix.py':            ('check', 7),
