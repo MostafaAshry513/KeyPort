@@ -23,7 +23,16 @@
 CRASH_WHY=${CRASH_WHY:-}
 . "$(dirname "${BASH_SOURCE[0]}")/row_cell_text.inc.sh"   # row_flatten: the cells are flattened at assembly
 
+mark_written() { :; }
+
 resn() { local r=MANUAL
+  # THE 3-ARGUMENT FORM IS AN ARITY, NOT A GUESS FROM AN EMPTY CELL. Of the copies this emitter replaces, 35 are called as
+  # `resn ID FEATURE REASON` - their own third argument is the reason - while this body takes ID FEATURE OK EVIDENCE and
+  # ignores OK. Deleting one of those onto this emitter without this line would put the reason in the ignored slot and write
+  # "NO-SIGNAL: " with nothing after it: a row that says it measured nothing and will not say why, which is the state the
+  # review target for the deletion batch exists to catch. So a missing fourth argument means the third one is the reason,
+  # and an empty fourth argument stays an empty evidence cell - the two are told apart by arity, not by emptiness.
+  [ $# -ge 4 ] || set -- "$1" "$2" 0 "$3"
   # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED. This ran `alive || r=FAIL` unguarded, so a lost emulator wrote FAIL on a
   # row whose own evidence begins NO-SIGNAL - run 49091197253's shape, still live in the shared writer eight scripts source.
   # It matters more now than when it was found: the exit tail gives a FAIL row the colour over the rows that measured
@@ -41,7 +50,7 @@ resn() { local r=MANUAL
   row_flatten "$1"; local i=$ROWCELL
   row_flatten "$2"; local f=$ROWCELL
   row_flatten "NO-SIGNAL: $4"; local e=$ROWCELL
-  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; mark_written "$1"; row_window_close; }
 
 # THE WINDOW IS CLOSED BY THE EMITTER, so a script cannot write a row and leave the next one looking at the whole log.
 . "$(dirname "${BASH_SOURCE[0]}")/row_window.inc.sh"

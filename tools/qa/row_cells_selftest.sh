@@ -193,6 +193,41 @@ n_lines=$(grep -c '' "$ndir/results.md" 2>/dev/null || true)
 check "resn flattens a piped cell (N1 has ${n_nf:-0} fields, expect 6)" '[ "${n_nf:-0}" = 6 ]'
 check "resn flattens a newline (two calls wrote ${n_lines:-0} line(s), expect 2)" '[ "${n_lines:-0}" = 2 ]'
 
+# THE 3-ARGUMENT FORM AND mark_written, which the deletion batch needs before 35 plain resn copies can go. A copy called as
+# `resn ID FEATURE REASON` must not land its reason in the ignored OK slot and write a NO-SIGNAL row with no reason.
+adir="$tmp/arity"; mkdir -p "$adir"; : > "$adir/results.md"; : > "$adir/logcat-full.txt"
+cat > "$adir/run.sh" <<'EOS'
+set -u
+OUT="$1"
+. "tools/qa/lib/rows.inc.sh"
+adb() { return 0; }
+alive() { return 0; }
+crashed() { return 1; }
+WROTE=""
+mark_written() { WROTE="$WROTE$1 "; }
+resn A1 "a feature" "the picker did not open"
+resn A2 "a feature" 0 "the dump failed"
+resn A3 "a feature" 0 ""
+printf '%s' "$WROTE" > "$OUT/wrote.txt"
+EOS
+( cd "$(pwd)" && bash "$adir/run.sh" "$adir" > "$adir/stdout.txt" 2>&1 )
+a1=$(grep '^| A1 ' "$adir/results.md" 2>/dev/null | head -1)
+a2=$(grep '^| A2 ' "$adir/results.md" 2>/dev/null | head -1)
+check "resn in its 3-argument form puts the reason in the evidence cell (row: ${a1:-missing})" \
+  '[ "$a1" = "| A1 | a feature | MANUAL | NO-SIGNAL: the picker did not open |" ]'
+check "and the 4-argument form still reads its evidence from the fourth (row: ${a2:-missing})" \
+  '[ "$a2" = "| A2 | a feature | MANUAL | NO-SIGNAL: the dump failed |" ]'
+check "resn reaches the script's own mark_written (wrote: $(cat "$adir/wrote.txt" 2>/dev/null))" \
+  '[ "$(cat "$adir/wrote.txt" 2>/dev/null)" = "A1 A2 A3 " ]'
+# THE OVERLOAD MUST NOT SWALLOW AN EMPTY CELL. A 4-argument call whose evidence is empty is a 4-argument call: $# decides the
+# form, never the content of a cell. If this fell into the 3-argument branch the row would read "NO-SIGNAL: 0" - the reason
+# slot filled with the ignored OK value - which is the "NO-SIGNAL with no reason" failure arriving through an overload.
+a3=$(grep '^| A3 ' "$adir/results.md" 2>/dev/null | head -1)
+check "a 4-argument call with an EMPTY evidence cell does not fall into the 3-argument branch (row: ${a3:-missing})" \
+  '[ "$a3" = "| A3 | a feature | MANUAL | NO-SIGNAL:  |" ]'
+a1_out=$(grep -c "^A1 MANUAL NO-SIGNAL$" "$adir/stdout.txt" 2>/dev/null || true)
+check "and its stdout line is the one the copies write (A1 MANUAL NO-SIGNAL: ${a1_out:-0} match(es))" '[ "${a1_out:-0}" = 1 ]'
+
 echo "row_cells_selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ] || exit 1
 exit 0
