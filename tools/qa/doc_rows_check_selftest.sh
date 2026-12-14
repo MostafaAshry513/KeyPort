@@ -203,6 +203,17 @@ printf 'res CNT1 "d" 1 "e"\n' > "$d/rows.sh"
 ck "no generated section: exit" 1 "$(mc "$d")"
 ck "no generated section: it says so" 0 "$(mcnamed 'no generated section')"
 
+# A BARE ACRONYM IS NOT A ROW ID, AND A WORD ID STILL IS. The rule is that an id carries a digit, a hyphen, or a name
+# in the reader's WORD_IDS list. This fixture is the defect that produced it: a clause in prose says "the launch's own
+# document URI", the reader took URI for a row id, and both directions reded on a correct tree. TREE is the control -
+# a real row id with no digit and no hyphen - so the fixture fails if the rule is tightened into uselessness.
+d=$OUT/acronym; mkdir -p "$d"
+printf '| Feature | x | kbd | touch | sh | Checks |\n| --- | --- | --- | --- | --- | --- |\n| thing | a | y | - | - | the picker opens from the launch'"'"'s own document URI and lists flow.py, ACR-OPEN, ACR-TREE, TREE |\n' > "$d/doc.md"
+printf '%s\n' 'res ACR-OPEN "d" 1 "e"' 'res ACR-TREE "d" 1 "e"' 'res TREE "d" 1 "e"' > "$d/rows.sh"
+ck "a prose acronym is not a doc id: doc direction" 0 "$(run "$d" doc)"
+ck "a prose acronym is not a doc id: rows direction" 0 "$(run "$d" rows)"
+ck "the acronym is named as an orphan if it is read as one" 1 "$(named 'URI ')"
+
 echo
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ] || exit 1
