@@ -148,10 +148,11 @@ keys_open_to_picker() {
   probe folder-prompt || { blocked prompt "no readable hierarchy after Enter on the command: $PROBE_WHY"; return 1; }
   # THE PROMPT RENDERS AS TWO NODES: "<label>: " and the path itself.
   xml folder-prompt contains 'Folder path:' || { blocked prompt 'Enter on the command did not open the Folder path prompt (see folder-prompt.xml)'; return 1; }
-  type_text '/KpFlow'; sleep 1
-  probe folder-path || { blocked prompt "no readable hierarchy after typing the folder name: $PROBE_WHY"; return 1; }
+  clear_prompt_field
+  type_text "$fspath"; sleep 1
+  probe folder-path || { blocked prompt "no readable hierarchy after typing the folder path: $PROBE_WHY"; return 1; }
   xml folder-path contains 'Folder path:' || { blocked prompt 'the prompt label is gone after typing (see folder-path.xml)'; return 1; }
-  xml folder-path contains "$fspath" || { blocked prompt "the prompt does not hold $fspath (see folder-path.xml)"; return 1; }
+  field_exact folder-path 'Folder path:' "$fspath" || { blocked prompt "the Folder path field does not read exactly $fspath (see folder-path.xml): the field opens prefilled with the app's preset, this script clears it and types the absolute path, so a mismatch here is the entry and not the product"; return 1; }
   key $ENTER; sleep 3
   probe picker-open || { blocked picker "no readable hierarchy after Enter on the path: $PROBE_WHY"; return 1; }
   xml picker-open present 'USE THIS FOLDER' || { blocked picker 'Enter on the path did not reach the folder picker'; return 1; }
@@ -194,6 +195,45 @@ for t, b in nodes:
         sys.exit(0)
 sys.exit(1)
 PY
+}
+
+# THE FIELD OPENS PREFILLED, SO "contains" CANNOT TELL A RIGHT PATH FROM A DOUBLED ONE. promptInput sets query = preset
+# (MainActivity.kt:4234) with preset = projectFsPath() ?: prefs["folder_path"] ?: "/storage/emulated/0/Documents"
+# (:2701-2703), and this script used to append "/KpFlow" to it and assert only that the full path appeared SOMEWHERE in
+# the frame. On a fresh install that passed by luck; with any other preset the field read .../KpFlow/KpFlow and the
+# assertion still passed, because the doubled path contains the right one as a prefix - and the run then blocked at the
+# hinge with a product-looking "EXTRA_INITIAL_URI was honoured to the parent at best". So the field is cleared before
+# typing, and this reads the field's own row and requires it to EQUAL the expected path.
+field_exact() { # $1 = dump name, $2 = the label as rendered, $3 = the expected value
+  python3 - "$OUT/$1.xml" "$2" "$3" <<'PY'
+import re, sys
+x = open(sys.argv[1], errors='ignore').read()
+label, want = sys.argv[2].strip(), sys.argv[3]
+NODE = re.compile(r"<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>")
+rows = []
+for m in NODE.finditer(x):
+    n = m.group(0)
+    t = (re.search(r' text="([^"]*)"', n) or [None, ''])[1]
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if b:
+        rows.append((t, tuple(map(int, b.groups()))))
+lab = [b for t, b in rows if t.strip() == label]
+if not lab:
+    sys.exit(2)                       # the label is not in the frame: nothing was read, and that is not a pass
+y1, y2 = lab[0][1], lab[0][3]
+for t, b in rows:
+    if b[1] < y2 and b[3] > y1:       # the same vertical band as the label: the field's own row
+        if t == want:
+            sys.exit(0)
+sys.exit(1)
+PY
+}
+
+# THE PRESET HAS TO GO BEFORE ANYTHING IS TYPED. One adb call runs the whole clear on the device, because sixty separate
+# keyevent calls take ten seconds and this is setup, not evidence.
+clear_prompt_field() {
+  key $MOVE_END
+  adb shell 'for i in $(seq 1 60); do input keyevent 67; done' >/dev/null 2>&1
 }
 
 stop_before_app() { # $1 = why
