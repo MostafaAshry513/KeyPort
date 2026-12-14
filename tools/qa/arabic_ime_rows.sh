@@ -67,7 +67,6 @@ landof() {
 }
 rotstate() { echo "$(landof) dens=$(adb shell wm density | tr -d '\r' | tr '\n' ' ') rotation=$(adb shell settings get system user_rotation | tr -d '\r') ime=$(imeup && echo up || echo down)"; }
 alive() { adb shell pidof $PKG >/dev/null; }
-helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly

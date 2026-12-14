@@ -37,7 +37,6 @@ desc()  { grep -o 'content-desc="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sed 's/cont
 marker(){ desc "$1" | grep -qiE "$2" && echo 1 || echo 0; }          # 1 = the node is in the dump
 lnof()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }             # the line the caret is on
 alive() { adb shell pidof $PKG >/dev/null; }
-helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL

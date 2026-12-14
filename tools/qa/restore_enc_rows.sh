@@ -79,7 +79,6 @@ PYE
 measure() { python3 "$HERE/hotenc_bytes.py" --file "$1" --marker "$2" --expect "$3" 2>&1; }
 
 alive() { adb shell pidof $PKG >/dev/null; }
-helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 res() { # id feature ok evidence
   # A row that could not read its screen has no reading of the feature: dump.inc.sh records the last dump's outcome, and

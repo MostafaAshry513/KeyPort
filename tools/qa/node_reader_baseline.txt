@@ -27,6 +27,8 @@ ime_dbg.sh 1  # rides next run touch
 landscape_rows.sh 2  # rides next run touch
 layout_check.py 1  # rides next run touch
 lib/anr.inc.sh 1  # rides next run touch
+lib/notice_verdict.py 2  # baseline-with-reason: one real parse (the reader IS this regex, and it says why a parser must not turn a malformed dump into a verdict) and one module-docstring line that QUOTES the pattern while explaining why it does not parse
+
 maestro/run_maestro.sh 1  # rides next run touch
 menubar_seen.py 1  # rides next run touch
 merged_flip_rows.sh 1  # rides next run touch

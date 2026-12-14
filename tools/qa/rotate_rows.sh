@@ -61,24 +61,14 @@ status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 # written), returned 1, and every tap through tapt failed without touching the device - which is why the Welcome overlay was still
 # up at s15pre in runs 49118021544 and 49120331192 and the rotate rows had no editor to measure. A helper is carried or it is
 # rewritten, not paraphrased.
-tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
+tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echoes "x y" when tapped
   # rc 2 means the dump could not be certified, and that is a PRECONDITION rather than a tap that missed: reporting
   # "the command did not take" when the screen was never read sends the next reader to the palette for nothing.
+  # THE NODE PARSE IS NOT HERE ANY MORE. It was this file's own copy, stopping at the first '>', and a node whose label
+  # holds one parsed as if it carried none. lib/text_attrs.inc.sh answers it now, with the quote-aware match, and this
+  # function keeps only its own part: which dump to read, and that an uncertified dump is a precondition failure.
   dump_to "$1" || return 2
-  python3 - "$OUT/$1.xml" "$2" <<'PYX'
-import html,re,sys
-x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-    # The dump is XML, so a label the screen shows as "Edit: Line Endings -> CRLF" arrives as "-&gt;". Match against
-    # the UNESCAPED text: a pattern written the way the screen shows it is the only kind a reader can check by looking,
-    # and a pattern written against the escaping fails silently - the tap does not happen and the row reports NO-SIGNAL.
-    tt = html.unescape(t.group(1)) if t else None
-    dd = html.unescape(d.group(1)) if d else None
-    if b and ((tt and pat.search(tt)) or (dd and pat.search(dd))):
-        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
-sys.exit(1)
-PYX
+  text_attrs_tap "$OUT/$1.xml" "$2"
 }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return $?; adb shell input tap $xy; sleep 1.5; return 0; }
 alive() { adb shell pidof $PKG >/dev/null || { sleep 2; adb shell pidof $PKG >/dev/null; }; }

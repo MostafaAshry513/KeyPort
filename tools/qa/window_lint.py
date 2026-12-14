@@ -70,22 +70,51 @@ WINDOW = re.compile(r"tail\s+-[nc]\s*\+|tail\s+-n\s*\+|sed\s+-n\b|head\s+-n\s*-|
                     r"|\blogcount\b|\bsince_mark\b|\brow_window\b|\$\{?(MARK|TMARK|from|FROM|CURSOR|CURS|START_LINE)\b")
 
 
+WRITE_INTO = re.compile(r'>>?\s*"?\$?\{?OUT\}?/logcat-full\.txt')
+READ_OF = re.compile(r'\b(cat|grep|tail|head|awk|sed|wc|logcount|since_mark)\b[^|]*logcat-full\.txt'
+                     r'|logcat-full\.txt[^|]*\|')
+
+
 def segments(line):
     return SEG_SPLIT.split(line)
+
+
+def heredoc_lines(lines):
+    """{line numbers inside a quoted heredoc body}: fixture text a script carries, not a read the script makes."""
+    inside, tag, out = False, None, set()
+    for n, line in enumerate(lines, 1):
+        if inside:
+            if line.strip() == tag:
+                inside, tag = False, None
+            else:
+                out.add(n)
+            continue
+        m = re.search(r"<<-?\s*'?([A-Za-z_][A-Za-z0-9_]*)'?", line)
+        if m:
+            inside, tag = True, m.group(1)
+    return out
 
 
 def unwindowed(text):
     """[(line number, segment)] for every crash/liveness read of the capture with no window in it."""
     out = []
-    for n, line in enumerate(text.splitlines(), 1):
-        if line.lstrip().startswith("#") or not CAPTURE.search(line):
+    lines = text.splitlines()
+    body = heredoc_lines(lines)
+    for n, line in enumerate(lines, 1):
+        if line.lstrip().startswith("#") or not CAPTURE.search(line) or n in body:
             continue
         for seg in segments(line):
             # A SEGMENT WITH NO WINDOW TOKEN IN IT IS THE FINDING. Written as a count rather than `not ... search(...)`
             # because that is the shape a reader of this file can see, and a mutation harness flipping it has to be able
             # to make this helper answer wrongly - which `not` gave it no way to do.
-            if CAPTURE.search(seg) and CRASH.search(seg) and len(WINDOW.findall(seg)) == 0:
-                out.append((n, seg.strip()))
+            if not (CAPTURE.search(seg) and CRASH.search(seg) and len(WINDOW.findall(seg)) == 0):
+                continue
+            # A WRITER IS NOT A READER. Five hits in row_window_selftest.sh were printf appends into the capture - the
+            # fixture's own ANR lines - and the baseline recorded them as unwindowed reads. A segment that redirects
+            # into the capture and never reads from it is writing the log, so it has no window to take.
+            if WRITE_INTO.search(seg) and not READ_OF.search(seg):
+                continue
+            out.append((n, seg.strip()))
     return out
 
 
@@ -108,6 +137,24 @@ def scan(root):
     return found
 
 
+def string_literal_lines(text):
+    """{line numbers inside a STRING token}: a docstring or a heredoc body a .py file carries, not a parse it makes.
+
+    WHY tokenize AND NOT A QUOTE COUNT. The first cut tracked triple quotes by hand and desynced: picker_selftest.py's
+    node_at() is a real parse of a simulated dump, and it stopped being counted - a linter that hides a copy is worse than
+    one that misses it. tokenize gives the exact spans, so a docstring is skipped because Python says it is a string and a
+    regex in code is counted because Python says it is code."""
+    import io, tokenize
+    out = set()
+    try:
+        for tok in tokenize.generate_tokens(io.StringIO(text).readline):
+            if tok.type == tokenize.STRING:
+                out.update(range(tok.start[0], tok.end[0] + 1))
+    except (tokenize.TokenError, IndentationError, SyntaxError):
+        return out
+    return out
+
+
 def scan_nodes(root):
     """{file: [line numbers]} for every copy of the truncating node pattern outside the shared reader."""
     qa = os.path.join(root, "tools", "qa")
@@ -126,8 +173,14 @@ def scan_nodes(root):
                 text = open(p, errors="replace").read()
             except OSError:
                 continue
+            # NO LITERAL SKIPPING HERE, AND THE TWO ATTEMPTS AT IT ARE WHY. A regex IS a string literal, so tokenizing
+            # marks the very code line that holds the pattern (viewer_fit.py:10 came back "skipped"), and a heredoc body
+            # in a .sh file is usually an inline python reader - code, not fixture text - so skipping heredocs took the
+            # count from 76 to 0. Both cuts hid real copies, which is worse than the prose this rule counts: a .py
+            # docstring that QUOTES the pattern is recorded as a baseline entry with its reason instead.
+            literals = set()
             hits = [n for n, line in enumerate(text.splitlines(), 1)
-                    if not line.lstrip().startswith("#") and NODE_COPY.search(line)]
+                    if not line.lstrip().startswith("#") and n not in literals and NODE_COPY.search(line)]
             if hits:
                 found[rel] = hits
     return found
@@ -216,13 +269,18 @@ def run(root, baseline_path=BASELINE, list_only=False, node_baseline=NODE_BASELI
         print("::error file=tools/qa/%s::the baseline says %d unwindowed read(s) and the file now has %d - update the "
               "entry, so the list keeps meaning something" % (f, listed, now))
     total = sum(len(h) for h in found.values())
-    if grew or shrank:
+    rule1 = 1 if (grew or shrank) else 0
+    if rule1:
         print("window: %d unwindowed read(s) in %d file(s), %d new, %d baseline entr(ies) that no longer match"
               % (total, len(found), sum(len(h) for _, h in grew), len(shrank)))
-        return 1
-    print("window: %d unwindowed crash/liveness read(s) in %d file(s), every one a named entry in the baseline; "
-          "no new one" % (total, len(found)))
-    return run_nodes(root, node_baseline, list_only)
+    else:
+        print("window: %d unwindowed crash/liveness read(s) in %d file(s), every one a named entry in the baseline; "
+              "no new one" % (total, len(found)))
+    # RULE 2 RUNS WHETHER RULE 1 REDS OR NOT. It used to be reached only on a clean rule 1, so a red on rule 1 hid
+    # every copy of the truncating node parse - one check behind another, which is how a red can be true and useless at
+    # the same time. The exit status is the worst of the two, decided at the end.
+    rule2 = run_nodes(root, node_baseline, list_only)
+    return 1 if (rule1 or rule2) else 0
 
 
 def self_test():
