@@ -372,6 +372,11 @@ jobs:
         # NOT A FILE AND TWO CATS: with `set -e`, a non-zero exit from the census would skip both cats, so the verdict
         # would be missing from exactly the runs that failed. The process substitution's status is ignored and the step's
         # status stays the census's own, which is what decides the build.
+        #
+        # TEE IS ASYNCHRONOUS, and that is the one thing to watch if this block ever prints a long list: the process
+        # substitution is a separate process, so a census with hundreds of lines could race the step's exit and lose its
+        # tail in the summary. Five runs with a handful of lines lost nothing (QA). If it ever grows, the fix is a wait or
+        # a trailing sleep inside the step, not a different shape - the tee is what makes the summary and the log agree.
         run: |
           python3 - <<'PY' > >(tee -a "$GITHUB_STEP_SUMMARY")
           import glob, os, sys, xml.etree.ElementTree as ET
