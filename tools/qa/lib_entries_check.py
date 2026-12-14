@@ -6,14 +6,22 @@ WHY. bedd45d1 edited lib/row_cells.inc.sh, which every gate member sources, and 
 ("closure moved: tools/qa/lib/row_cells.inc.sh"): a one-line guard fix had un-certified the whole gate, nobody had been told,
 and it was found 22 minutes into a run. The arithmetic is a lookup in gate_entry.json, so it is done here, offline.
 
-WHAT IT CHECKS. For each commit in the range that changes a file under tools/qa/lib/, count the gate entries whose recorded
-sources list names that file (the closure each entry certified). The commit message must contain "moves N gate entries" (or
-"entry") with N equal to that count. N = 0 is a legitimate thing to write and is required to be written. An editing commit that
-says nothing, or says the wrong number, is refused with the count it should have stated.
+WHAT IT CHECKS. For each commit in the range that changes a file under tools/qa/lib/ OR a gate member's own script, count
+the gate entries it moves - the entries whose recorded sources name a changed lib file, plus the entry whose recorded
+script_sha256 no longer matches the script this commit writes. The commit message must contain "moves N gate entries" (or
+"entry") with N equal to that count. N = 0 is a legitimate thing to write and is required to be written. An editing commit
+that says nothing, or says the wrong number, is refused with the count it should have stated.
+
+WHY THE SCRIPT'S OWN BYTES ARE IN THE SAME COUNT. entry_fields_check reds a tree whose member script no longer hashes to its
+entry's script_sha256, and that check is a pre-push subject, so a script edit could not be pushed at all: the entry can only
+be refreshed from a run that measured the new bytes, and the run needs the bytes on the remote. One count, one statement,
+one enforcement point - gate-entry-post still refuses to certify a stale entry - is the way out that does not make any
+check advisory. The statement makes the cost visible before the push; it never makes the entry fresh.
 
 WHAT IT DOES NOT DO. It does not check that the entries are refreshed in the same commit: a refresh needs a gate run that
 measured the new bytes, so it cannot be in the same commit as the edit. It makes the cost visible before the push.
 """
+import hashlib
 import json
 import os
 import re
@@ -43,23 +51,81 @@ def moved_count(paths, entries):
     return sum(1 for e in entries if any(s.get('path') in paths for s in (e.get('sources') or [])))
 
 
-def findings(rng, root=None):
-    out = []
+def script_blob(rev, script, root=None):
+    """sha256 of tools/qa/<script> as that commit wrote it, or None when the commit has no such file."""
+    raw = subprocess.run(['git', '-C', root or ROOT, 'show', '%s:tools/qa/%s' % (rev, script)],
+                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
+    return hashlib.sha256(raw).hexdigest() if raw else None
+
+
+SABOTAGE = os.environ.get('SABOTAGE') == '1'
+
+
+def moved_for_commit(rev, files, parent_entries, root=None):
+    """the set of gate entries this commit moves: lib closure plus the entries whose own script bytes it changes."""
+    moved = set()
+    # ANY FILE AN ENTRY'S OWN SOURCES NAME MOVES THAT ENTRY - not only the ones under tools/qa/lib/. gap_rows.sh is in
+    # gate_walk.sh's sources as well as its own, so editing it moves TWO entries, and a rule keyed on the lib prefix would
+    # have said one. The sources list is the recorded closure; it is what to read.
+    tracked = set()
+    for f in files:
+        if any(s.get('path') == f for e in parent_entries for s in (e.get('sources') or [])):
+            tracked.add(f)
+    if tracked:
+        for e in parent_entries:
+            if any(s.get('path') in tracked for s in (e.get('sources') or [])):
+                moved.add(e.get('script'))
+    for f in files:
+        if SABOTAGE:   # SABOTAGE=1: a member's own bytes stop moving its entry, which is the defect this rule covers
+            break
+        if not (f.startswith('tools/qa/') and f.endswith(('.sh', '.py'))):
+            continue
+        name = os.path.basename(f)
+        e = next((x for x in parent_entries if x.get('script') == name), None)
+        if not e:
+            continue
+        blob = script_blob(rev, name, root)
+        if blob and blob != e.get('script_sha256'):
+            moved.add(name)
+    return moved
+
+
+def announced_scripts(rng, root=None):
+    """the scripts the range announces as moved - ({scripts}, findings). Empty when the range states nothing or lies."""
+    found = findings(rng, root=root)
+    if found:
+        return set(), found
+    out = set()
     for rev in git('rev-list', '--reverse', rng, root=root).split():
-        files = [f for f in git('diff-tree', '--no-commit-id', '--name-only', '-r', rev, root=root).split()
-                 if f.startswith('tools/qa/lib/')]
+        files = git('diff-tree', '--no-commit-id', '--name-only', '-r', rev, root=root).split()
         if not files:
             continue
         parent_entries = entries_at(rev + '^', root=root) or entries_at(rev, root=root)
-        want = set(files)
-        touched = moved_count(want, parent_entries)
+        out |= moved_for_commit(rev, files, parent_entries, root=root)
+    return out, []
+
+
+def findings(rng, root=None):
+    out = []
+    for rev in git('rev-list', '--reverse', rng, root=root).split():
+        files = git('diff-tree', '--no-commit-id', '--name-only', '-r', rev, root=root).split()
+        libs = [f for f in files if f.startswith('tools/qa/lib/')]
+        scripts = [f for f in files if f.startswith('tools/qa/') and f.endswith(('.sh', '.py'))]
+        if not libs and not scripts:
+            continue
+        parent_entries = entries_at(rev + '^', root=root) or entries_at(rev, root=root)
+        moved = moved_for_commit(rev, files, parent_entries, root=root)
+        touched = len(moved)
+        what = ', '.join(sorted(libs + scripts))
         msg = git('log', '-1', '--format=%B', rev, root=root)
         m = MSG_RE.search(msg)
         if not m:
-            out.append('%s edits %s and its message does not say how many gate entries it moves; it moves %d. Write '
-                       '"moves %d gate entries" in the message.' % (rev[:8], ', '.join(sorted(want)), touched, touched))
+            out.append('%s edits %s and its message does not say how many gate entries it moves; it moves %d (%s). Write '
+                       '"moves %d gate entries" in the message.'
+                       % (rev[:8], what, touched, ', '.join(sorted(moved)) or 'no entry', touched))
         elif int(m.group(1)) != touched:
-            out.append('%s says it moves %s gate entries but %s moves %d' % (rev[:8], m.group(1), ', '.join(sorted(want)), touched))
+            out.append('%s says it moves %s gate entries but %s moves %d (%s)'
+                       % (rev[:8], m.group(1), what, touched, ', '.join(sorted(moved)) or 'no entry'))
     return out
 
 
@@ -76,6 +142,17 @@ def self_test():
                {'script': 'b.sh', 'sources': [{'path': 'tools/qa/lib/x.inc.sh'}, {'path': 'tools/qa/lib/y.inc.sh'}]}],
               open(os.path.join(d, 'tools/qa/gate_entry.json'), 'w'))
     open(os.path.join(d, 'tools/qa/lib/x.inc.sh'), 'w').write('1\n')
+    # A GATE MEMBER'S OWN BYTES: a.sh and b.sh are members with a recorded script_sha256, so editing one moves its entry.
+    open(os.path.join(d, 'tools/qa/a.sh'), 'w').write('echo a\n')
+    open(os.path.join(d, 'tools/qa/b.sh'), 'w').write('echo b\n')
+    ents = json.load(open(os.path.join(d, 'tools/qa/gate_entry.json')))
+    # b.sh's closure names a.sh: a member script can sit in another member's sources, and then editing it moves two.
+    for e in ents:
+        if e['script'] == 'b.sh':
+            e['sources'] = e['sources'] + [{'path': 'tools/qa/a.sh'}]
+    for e in ents:
+        e['script_sha256'] = hashlib.sha256(open(os.path.join(d, 'tools/qa', e['script']), 'rb').read()).hexdigest()
+    json.dump(ents, open(os.path.join(d, 'tools/qa/gate_entry.json'), 'w'))
     open(os.path.join(d, 'tools/qa/lib/y.inc.sh'), 'w').write('1\n')
     sh('add', '-A'); sh('commit', '-q', '-m', 'base')
     fails = 0
@@ -94,6 +171,22 @@ def self_test():
     case('a lib edit stating the right count passes', edit('x.inc.sh', 'tweak\n\nMoves 2 gate entries') == [])
     case('a lib edit stating the wrong count is refused', len(edit('x.inc.sh', 'tweak\n\nMoves 1 gate entry')) == 1)
     case('a lib no entry sources must still say 0', edit('z.inc.sh', 'new lib\n\nmoves 0 gate entries') == [])
+    def edit_script(msg):
+        open(os.path.join(d, 'tools/qa/a.sh'), 'a').write('echo more\n')
+        sh('add', '-A'); sh('commit', '-q', '-m', msg)
+        return findings('HEAD~1..HEAD', root=d)
+    case('a member script edit that says nothing is refused with the count', len(edit_script('row fix')) == 1)
+    case('a member script edit stating the right count passes', edit_script('row fix\n\nmoves 2 gate entries') == [])
+    case('a member script edit stating too low a count is refused',
+         len(edit_script('row fix\n\nmoves 1 gate entries')) == 1)
+    case('a member script edit stating too high a count is refused',
+         len(edit_script('row fix\n\nmoves 3 gate entries')) == 1)
+    ann = announced_scripts('HEAD~3..HEAD~2', root=d)
+    case('the announced set names the member whose bytes moved AND the entry that sources it',
+         ann[0] == {'a.sh', 'b.sh'} and ann[1] == [])
+    lying = announced_scripts('HEAD~4..HEAD', root=d)
+    case('a range holding a commit whose count is wrong announces nothing',
+         lying[0] == set() and lying[1] != [])
     open(os.path.join(d, 'other.txt'), 'w').write('o\n'); sh('add', '-A'); sh('commit', '-q', '-m', 'not a lib')
     case('a commit that touches no lib is not asked', findings('HEAD~1..HEAD', root=d) == [])
     print('lib_entries_check self-test: %d case(s) wrong' % fails)

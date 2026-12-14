@@ -68,8 +68,13 @@ def git(repo, *args):
         return None
 
 
-def problems_for(entry, repo, read_file=None):
-    """[problem] for one entry, from the tree alone. read_file(path) -> bytes, injected so the self-test can fake it."""
+def problems_for(entry, repo, read_file=None, stale_ok=None):
+    """[problem] for one entry, from the tree alone. read_file(path) -> bytes, injected so the self-test can fake it.
+
+    stale_ok is the set of scripts whose moved bytes a push ANNOUNCED ("moves N gate entries", N derived by
+    lib_entries_check). Those entries are reported as STALE and named, never quietly passed: the caller prints them. Any
+    other mismatch stays a problem, so an announcement cannot cover a stale entry it did not name.
+    """
     out = []
     script = entry.get('script') or ''
     pairs = [(s.get('path', ''), s.get('blob', '')) for s in entry.get('sources', [])]
@@ -86,8 +91,13 @@ def problems_for(entry, repo, read_file=None):
         else:
             h = hashlib.sha256(data).hexdigest()
             if h != entry['script_sha256']:
-                out.append('%s records script_sha256 %s but tools/qa/%s hashes to %s: the entry names bytes the tree '
-                           'does not have' % (script, str(entry['script_sha256'])[:12], script, h[:12]))
+                if script in (stale_ok or ()):
+                    out.append('STALE %s records script_sha256 %s and tools/qa/%s now hashes to %s: announced as moved '
+                               'by this push, refreshed only by a run on these bytes'
+                               % (script, str(entry['script_sha256'])[:12], script, h[:12]))
+                else:
+                    out.append('%s records script_sha256 %s but tools/qa/%s hashes to %s: the entry names bytes the tree '
+                               'does not have' % (script, str(entry['script_sha256'])[:12], script, h[:12]))
     # THE PRODUCT IS THE BUILD'S COMMIT (product_commit), NOT THE HARNESS COMMIT (run_commit): a run installs a build of another
     # commit, so app/ at run_commit is a fact about the harness branch. The second offline reader of this field now agrees with
     # gate_entry_check's, which is the point: two readers of one field that disagreed is how 14 entries held the wrong tree.
@@ -104,12 +114,23 @@ def problems_for(entry, repo, read_file=None):
     return out
 
 
-def run(entries_path, repo):
+def run(entries_path, repo, stale_ok=None):
     doc = json.load(open(entries_path, encoding='utf-8'))
     out = []
     for e in doc.get('entries', []):
-        out += problems_for(e, repo)
+        out += problems_for(e, repo, stale_ok=stale_ok)
     return out
+
+
+def announced_stale(rng, repo=None):
+    """(scripts, refusal) for a range: the scripts it announces as moved, or the reasons the announcement does not hold.
+
+    ONE IMPLEMENTATION, NOT TWO: the count and the announcement are lib_entries_check's, the same reader the push already
+    runs, so the number in the commit message and the set this check tolerates cannot disagree.
+    """
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import lib_entries_check
+    return lib_entries_check.announced_scripts(rng, root=repo)
 
 
 def self_test():
@@ -136,6 +157,15 @@ def self_test():
          problems_for(bad2, '/nonexistent', read_file=lambda p: b'body'))
     case('an entry with no sources and no hashes is quiet',
          problems_for({'script': 'x.sh'}, '/nonexistent') == [])
+    # THE ANNOUNCED STALE SET: reported, named, and never quietly passed - and it covers only the scripts it names.
+    st = problems_for(bad2, '/nonexistent', read_file=lambda p: b'body', stale_ok={'x.sh'})
+    case('an announced move is reported as STALE and named',
+         len(st) == 1 and st[0].startswith('STALE ') and 'x.sh' in st[0], st)
+    case('an announced move is not counted as a problem',
+         not any('names bytes the tree' in p for p in st), st)
+    other = problems_for(dict(bad2, script='y.sh'), '/nonexistent', read_file=lambda p: b'body', stale_ok={'x.sh'})
+    case('a stale entry the announcement does not name is still a problem',
+         any('names bytes the tree' in p for p in other), other)
     print('entry_fields_check self-test: %d case(s) wrong' % fails)
     return 0 if fails == 0 else 1
 
@@ -145,14 +175,25 @@ def main(argv):
     ap.add_argument('--entries', default=os.path.join(HERE, 'gate_entry.json'))
     ap.add_argument('--repo', default=ROOT)
     ap.add_argument('--self-test', action='store_true')
+    ap.add_argument('--pushed-range', default=os.environ.get('KP_PUSHED_RANGE'),
+                    help='the range a push is adding; a member it announces as moved is reported STALE, not failed')
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
-    probs = run(a.entries, a.repo)
+    stale_ok, refusal = (set(), [])
+    if a.pushed_range:
+        stale_ok, refusal = announced_stale(a.pushed_range, a.repo)
+    for r in refusal:
+        print('ENTRY: ' + r)
+    probs = [p for p in run(a.entries, a.repo, stale_ok) if not p.startswith('STALE ')]
+    stales = [p for p in run(a.entries, a.repo, stale_ok) if p.startswith('STALE ')]
     for p in probs:
         print('ENTRY: ' + p)
-    print('entry fields check: %d problem(s)' % len(probs))
-    return 0 if not probs else 1
+    for p in stales:
+        print('STALE: ' + p[6:])
+    print('entry fields check: %d problem(s), %d entry(ies) stale%s'
+          % (len(probs), len(stales), (' and announced in ' + a.pushed_range) if a.pushed_range else ''))
+    return 0 if not probs and not refusal else 1
 
 
 if __name__ == '__main__':
