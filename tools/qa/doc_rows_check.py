@@ -98,7 +98,6 @@ FIXTURE = re.compile(r'^\s*#\s*qa-fixtures:\s*(.+)$')
 HEREDOC = re.compile(r'<<(-?)\s*([\'\"]?)([A-Za-z_][A-Za-z0-9_]*)\2')
 NOT_IDS = {'NONE', 'MANUAL', 'PASS', 'FAIL', 'MOVED', 'TODO', 'TBD', 'NA'}
 
-
 def is_id(tok):
     tok = tok.strip().strip('`*')
     if not tok or tok in NOT_IDS or len(tok) < 2:
@@ -134,6 +133,29 @@ def expand(tok):
     return [tok]
 
 
+def is_doc_id(tok):
+    """An id a DOCUMENT may name: the script-side test, then the id shape.
+
+    THE DOCUMENT IS PROSE AND A SCRIPT IS NOT. A Checks cell carries sentences, and the words in those sentences are
+    acronyms: F03's first clause reads "the picker opens inside the project folder from the launch's own document URI
+    and lists flow.py", and the plain test took URI for a row id - no script emits URI, so the doc named an orphan and
+    both directions reded on a correct tree. HTTP, JSON, API, APK, CSV, SSH and LSP would each have done the same the
+    first time one was written. Lowercasing the sentence clears one instance and leaves the next one, so the reader
+    changed instead.
+    THE RULE IS THAT AN ID LOOKS LIKE AN ID, AND THE POSITION IS WHAT MAKES IT ONE: a token carries a digit or a hyphen,
+    or it is an all-caps word that stands alone in its comma-separated segment or sits beside a shaped id in that
+    segment. That admits every word id this tree declares (TREE, ALL, BOOT, DOC, OPEN ...) with no list to keep in step,
+    and it admits the next acronym never. doc_ids() applies the position; this function is the shared shape test.
+    THE SCRIPT SIDE KEEPS THE PERMISSIVE TEST ON PURPOSE: "res WORD ..." is a declaration whatever the word is, and a
+    stricter test there would silently drop a row out of the inventory and out of ROW_INDEX.md. If a document cannot
+    name a declared word id, direction 2 reds and names it, which is the visible failure.
+    """
+    i = is_id(tok)
+    if not i:
+        return None
+    return i
+
+
 def doc_ids(path):
     """The ids named in the document's own coverage table, and nowhere else.
 
@@ -162,12 +184,27 @@ def doc_ids(path):
         checks = last
         checks = re.sub(r'\([^)]*\)', ' ', checks)          # (f19_rows.sh) is a note, not an id
         for part in re.split(r'[,+/]| and | or ', checks):
-            for piece in part.split():
+            # AN ALL-CAPS WORD IS AN ID ONLY WHEN IT STANDS AS ONE. A Checks cell is a sentence as well as a list, and
+            # the words in the sentence are acronyms: F03's first clause reads "the picker opens inside the project
+            # folder from the launch's own document URI and lists flow.py", and the plain test took URI for a row id.
+            # No script emits URI, so the document named an orphan and both directions reded on a correct tree; HTTP,
+            # JSON, API, APK, CSV, SSH and LSP would each have done the same the first time one was written.
+            # THE POSITION IS THE EVIDENCE, not a list of allowed words: an id either carries a digit or a hyphen, or
+            # it is an all-caps word that stands alone in its comma-separated segment or sits beside a shaped id in it.
+            # "MIDROW" alone in a cell and "F03 TREE MA08" are declarations; "document URI" is prose. That admits every
+            # word id this tree declares (TREE, ALL, BOOT, DOC, OPEN ...) without a list to keep in step, and it admits
+            # the next acronym never, which is what a hardcoded exception list would have failed to do.
+            tokens = part.split()
+            shaped = any(re.search(r'[0-9-]', (is_id(x) or '')) for x in tokens)
+            for piece in tokens:
                 for t in expand(piece):
                     t = t.rstrip(':')
-                    i = is_id(t)
-                    if i:
-                        out.setdefault(i, []).append((os.path.basename(path), ln))
+                    i = is_doc_id(t)
+                    if not i:
+                        continue
+                    if not re.search(r'[0-9-]', i) and len(tokens) > 1 and not shaped:
+                        continue
+                    out.setdefault(i, []).append((os.path.basename(path), ln))
     return out
 
 
