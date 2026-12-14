@@ -5,6 +5,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the NO-SIGNAL emitter, capture-never-judge
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 anr_suppress "$OUT" setup || true
@@ -58,7 +59,11 @@ adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 1
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 18
 for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
 
-resn() { echo "| $1 | $2 | MANUAL | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL $3"; }   # PRECONDITION: the row could not reach its subject; never a PASS, never a FAIL on the feature; row_window_close
+# resn IS NOT DEFINED HERE. lib/rows.inc.sh provides it, and it does what this body did and one thing more: it
+# writes the app's state at the row's end and any crash in the row's window into the evidence, which is the reading
+# this body left to the reader to infer. The verdict is unchanged - this file's rows were MANUAL on every path and
+# stay MANUAL - and the only difference on the four paths is that clause.
+   # PRECONDITION: the row could not reach its subject; never a PASS, never a FAIL on the feature; row_window_close
 # THE APP'S OWN PROMPT AND THE SYSTEM SETTINGS PAGE ARE NOT THE PICKER. After the grant KeyPort raises "Allow all files access?"
 # over the opened folder; the 'ALLOW' tap this loop makes for the picker's own dialog is the same label, and on the next try it
 # opens the system All files access page and the script sat there (run 48313065421: "folder never opened"). The prompt is answered

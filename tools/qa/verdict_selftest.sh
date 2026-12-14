@@ -49,7 +49,7 @@ if ! grep -q '^# EXIT STATUS\.' "$TAILSRC"; then
   # necessarily the tail: the harness rows are sourced near the top, so picking the first source line by position
   # reads a file that never had a verdict in it.
   TAILSRC=''
-  for inc in $(sed -n 's|^\. "\$(cd "\$(dirname "\$0")" && pwd)/lib/\([A-Za-z0-9_.-]*\)"$|tools/qa/lib/\1|p' "$SRC"); do
+  for inc in $(sed -n 's|^\. .*/lib/\([A-Za-z0-9_.-]*\.inc\.sh\).*|tools/qa/lib/\1|p' "$SRC"); do
     [ -f "$inc" ] && grep -q '^# EXIT STATUS\.' "$inc" && { TAILSRC=$inc; break; }
   done
   [ -n "$TAILSRC" ] || TAILSRC=$SRC
@@ -66,16 +66,49 @@ if ! grep -q '^exit 0' "$tmp/gate.sh"; then
 fi
 
 # The row writers and the proof helpers, taken from the files themselves rather than retyped.
+#
+# A WRITER THAT HAS MOVED IS SOURCED, NOT MISSED. run_f01_f22.sh no longer defines resn: it sources lib/rows.inc.sh, the
+# shared emitter, and the deletion of its copy is the point of that change. Reading only the script went blind on the
+# third writer and exited 2, which is the reader reporting a change instead of following it. So each writer is looked up
+# in the script first and then in the includes the script sources, and when it lives in an include this harness sources
+# that include rather than carrying a copy: the test still runs the code that actually runs, which is the reason it
+# extracts anything at all. A writer found in neither place is a real failure and still exits 2.
 fn() { awk -v f="$1" 'index($0, f "()") == 1 {on=1} on {print} on && /^}$/ {exit}' "$2"; }
-{ fn res "$SRC"; fn resm "$SRC"; fn resn "$SRC"; } > "$tmp/rows.sh"
-if [ "$(grep -c '^}' "$tmp/rows.sh")" -ne 3 ]; then
-  echo "verdict_selftest: could not read res/resm/resn out of $SRC"
+# Every include the script sources, in the order it sources them: the comment after each source line is not part of the
+# path, and two of the lines use a different cd form, so the name is taken from the path's lib/ segment rather than from
+# the exact quoting around it.
+INC_LIST=$(sed -n 's|^\. .*/lib/\([A-Za-z0-9_.-]*\.inc\.sh\).*|tools/qa/lib/\1|p' "$SRC")
+: > "$tmp/rows.sh"
+missing=''
+for w in res resm resn; do
+  if fn "$w" "$SRC" | grep -q "^$w()"; then
+    fn "$w" "$SRC" >> "$tmp/rows.sh"
+  else
+    prov=''
+    for inc in $INC_LIST; do
+      [ -f "$inc" ] && grep -q "^$w()" "$inc" && { prov=$inc; break; }
+    done
+    if [ -n "$prov" ]; then
+      printf '. "%s"\n' "$prov" >> "$tmp/rows.sh"
+      echo "verdict_selftest: $w is not in $SRC; sourcing $prov, which defines it"
+    else
+      missing="$missing $w"
+    fi
+  fi
+done
+if [ -n "$missing" ]; then
+  echo "verdict_selftest: could not read$missing out of $SRC nor out of the includes it sources"
   exit 2
 fi
 
 cat > "$tmp/harness.sh" <<'H'
 alive() { return 0; }
 crashed() { return 1; }
+# adb IS STUBBED AS A PRESENT DEVICE, because the shared emitter asks it whether the row ended with a device at all: with no
+# adb on the fixture host the answer is "the device was gone", the row says its app's state could not be read, and
+# allowance_check correctly refuses to buy it - so every case about the allowance table would fail for a reason that has
+# nothing to do with allowances. A fixture states the device it assumes instead of inheriting the host's.
+adb() { [ "$1" = get-state ] && { echo device; return 0; }; return 0; }
 # dump_last_ok() is the probe the emitters consult before judging a screen (lib/dump.inc.sh): it reads what the device's
 # last dump did. A fixture takes no dump, which on a real run reads as "no failed dump", so the probe answers that - and
 # t_dumpfail below turns it on, so the guard is exercised here rather than only in a run that happens to break.
@@ -84,6 +117,7 @@ dump_last_name()   { echo sFIXTURE; }
 dump_last_reason() { echo 'the dump command failed: ERROR: could not get idle state.'; }
 . "$ROWS"
 . "$INC"
+. "$(dirname "$INC")/lib/row_window.inc.sh"   # row_window_close: the writers call it after every row
 t_pass()     { res F01 'a feature' 1 'marker abc present in the saved bytes'; }
 t_fail()     { res F01 'a feature' 0 'expected abc, found xyz'; }
 t_nosignal() { resn F19 'the row could not reach the command' 'PRECONDITION NOT ESTABLISHED: the palette never opened'; }

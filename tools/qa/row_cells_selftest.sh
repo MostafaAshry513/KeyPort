@@ -208,10 +208,6 @@ mark_written() { WROTE="$WROTE$1 "; }
 resn A1 "a feature" "the picker did not open"
 resn A2 "a feature" 0 "the dump failed"
 resn A3 "a feature" 0 ""
-resn_note() { echo " (continued past the block at B)"; }
-resn A4 "a feature" "the picker did not open"
-resn_note() { :; }
-resn A5 "a feature" "the picker did not open"
 printf '%s' "$WROTE" > "$OUT/wrote.txt"
 EOS
 ( cd "$(pwd)" && bash "$adir/run.sh" "$adir" > "$adir/stdout.txt" 2>&1 )
@@ -222,7 +218,7 @@ check "resn in its 3-argument form puts the reason in the evidence cell (row: ${
 check "and the 4-argument form still reads its evidence from the fourth (row: ${a2:-missing})" \
   '[ "$a2" = "| A2 | a feature | MANUAL | NO-SIGNAL: the dump failed (app alive at row end: yes) |" ]'
 check "resn reaches the script's own mark_written (wrote: $(cat "$adir/wrote.txt" 2>/dev/null))" \
-  '[ "$(cat "$adir/wrote.txt" 2>/dev/null)" = "A1 A2 A3 A4 A5 " ]'
+  '[ "$(cat "$adir/wrote.txt" 2>/dev/null)" = "A1 A2 A3 " ]'
 # THE OVERLOAD MUST NOT SWALLOW AN EMPTY CELL. A 4-argument call whose evidence is empty is a 4-argument call: $# decides the
 # form, never the content of a cell. If this fell into the 3-argument branch the row would read "NO-SIGNAL: 0" - the reason
 # slot filled with the ignored OK value - which is the "NO-SIGNAL with no reason" failure arriving through an overload.
@@ -233,10 +229,6 @@ a1_out=$(grep -c "^A1 MANUAL NO-SIGNAL$" "$adir/stdout.txt" 2>/dev/null || true)
 check "and its stdout line is the one the copies write (A1 MANUAL NO-SIGNAL: ${a1_out:-0} match(es))" '[ "${a1_out:-0}" = 1 ]'
 a4=$(grep '^| A4 ' "$adir/results.md" 2>/dev/null | head -1)
 a5=$(grep '^| A5 ' "$adir/results.md" 2>/dev/null | head -1)
-check "a caller's resn_note lands INSIDE the evidence cell, after the app state (row: ${a4:-missing})" \
-  '[ "$a4" = "| A4 | a feature | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: yes) (continued past the block at B) |" ]'
-check "and with the default note nothing is added beyond the emitter's own state (row: ${a5:-missing})" \
-  '[ "$a5" = "| A5 | a feature | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: yes) |" ]'
 
 # THE TWO HOOKS, both directions: the default reproduces what the writers did before them, and a caller's hook runs instead.
 hdir="$tmp/hooks"; mkdir -p "$hdir"; : > "$hdir/results.md"; printf 'a\nb\nc\n' > "$hdir/logcat-full.txt"

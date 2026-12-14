@@ -5,6 +5,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the NO-SIGNAL emitter, capture-never-judge
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 . "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
@@ -56,7 +57,11 @@ sys.exit(1)
 PYX
 }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
-resn() { echo "| $1 | $2 | MANUAL | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL $3"; }   # PRECONDITION: the row could not reach its subject; never a PASS, never a FAIL on the feature; row_window_close
+# resn IS NOT DEFINED HERE. lib/rows.inc.sh provides it, and it does what this body did and one thing more: it
+# writes the app's state at the row's end and any crash in the row's window into the evidence, which is the reading
+# this body left to the reader to infer. The verdict is unchanged - this file's rows were MANUAL on every path and
+# stay MANUAL - and the only difference on the four paths is that clause.
+   # PRECONDITION: the row could not reach its subject; never a PASS, never a FAIL on the feature; row_window_close
 # THE TERMINAL PANEL COVERS THE EDITOR, so it is closed by the node the app labels "Close terminal" (found in the dump), not by a
 # pixel: the old tap at 1006,340 was written for another layout, and on the 1080 x 2400 run it landed in the tab strip, 25 px
 # above the header (run 48313065421: T04-OPEN's try4 picture shows op.txt open as a tab behind the panel). Each tap is followed

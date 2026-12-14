@@ -5,6 +5,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the NO-SIGNAL emitter, capture-never-judge
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/anr_stall_cell.inc.sh"   # the clause a leg that never fired owes its reader
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
@@ -235,25 +236,11 @@ folder_gate() { # $1 = row id, $2 = feature : 0 when the project is open, else N
   resn "$1" "$2" "the project never opened, so nothing below was measured - $why (refusal nodes: ${REF:-0}, project files in the tree: ${PROJ:-0}, see 93-folder.png)"
   return 1
 }
-resn() { # id feature evidence : PRECONDITION. The row ran and could not reach the feature; never a PASS, never a FAIL on the feature.
-  # The app's state goes into the evidence: a NO-SIGNAL that ends with the app gone is a different finding from one that
-  # ends with it running, and without the reading nobody can tell which one they are looking at.
-  # But a failed pidof is only a death certificate when the screen was readable. In 48167159951 both failed together - the
-  # dumper crashed and adb dropped calls under the load - and "app not running" was written about a live process. So when
-  # the row's own dump also failed, the app's state is unknown here, not dead.
-  # A ROW THAT COULD NOT REACH ITS SUBJECT WRITES NO-SIGNAL AND NOTHING ELSE. This wrote FAIL when the app was dead and the
-  # screen was readable, and forced FAIL on any crash anywhere in the run's log - which in run 48225957126 turned five
-  # NO-SIGNAL rows into product FAILs about a drawer that never opened: F03, F09-FIND-FILES, R09-REPLACE, TABS-NINTH and
-  # TREE. The app's state stays in the evidence; it no longer decides the verdict, and the crash test is not run at all,
-  # because a row that measured nothing has no reading of the feature to be red about.
-  # THE CAPTURE MUST FIRE EVEN WHEN THIS ROW WRITES NO-SIGNAL. This row does not judge the app, but its window is the last
-  # place a crash can be seen before ROWLOG moves past it: without this call a NO-SIGNAL row swallows the first ANR of the
-  # run, the next row's window starts after it, and ANR-TRACE then reports "no crash or ANR was seen" in a run whose log
-  # carries one - the same defect shape as the ALL baseline, one row smaller.
-  crashed "${ROWLOG:-}" >/dev/null 2>&1 || true
-  local r=MANUAL a=yes; alive || { a=no; dump_last_ok || a="unknown (pidof failed while the dump was failing)"; }
-  echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close
-}
+# resn IS NOT DEFINED HERE. lib/rows.inc.sh provides it, and it does what this body did and one thing more: it
+# writes the app's state at the row's end and any crash in the row's window into the evidence, which is the reading
+# this body left to the reader to infer. The verdict is unchanged - this file's rows were MANUAL on every path and
+# stay MANUAL - and the only difference on the four paths is that clause.
+
 anr_capture_once() { # $1 = the log line this row's window starts at
   # THE TRACE WAS NEVER PULLED IN THE RUN THAT ANRED. /data/anr is read only by ALL and ANR-REPLAY, and only when they see
   # an ANR newer than their own baseline - and both run at the end, after the monkey stream. Run 48225957126 ANRed at
