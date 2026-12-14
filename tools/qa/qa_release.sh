@@ -10,6 +10,7 @@ if [ $# -le 3 ] && [ ! -f "$OLD" ] && [ -f apk-old/app-debug.apk ]; then OUT=${2
 # WHICH APK IS THE RELEASE ONE. This took the first of apk-rel/*.apk, so a directory holding two would have had one of
 # them measured with no sign of the choice in any row. pick_one refuses and names both instead.
 . "$(dirname "$0")/lib/pick.inc.sh"
+. "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 if [ -z "$REL" ]; then
   REL=$(pick_one "apk-rel/*.apk" $(ls -1 apk-rel/*.apk 2>/dev/null)) || { _rc=$?; [ "$_rc" = 2 ] && exit 2; REL=; }
 fi
@@ -20,7 +21,7 @@ anr_suppress "$OUT" setup || true
 printf '| ID | Env | Check | Result | Evidence |\n| --- | --- | --- | --- | --- |\n' > "$OUT/results.md"
 fails=0
 r() { # id check result evidence
-  [ "$3" = FAIL ] && fails=$((fails+1)); echo "| $1 | $LBL | $2 | $3 | $4 |" >> "$OUT/results.md"; echo "$1 $3 $4"; }
+  [ "$3" = FAIL ] && fails=$((fails+1)); echo "| $1 | $LBL | $2 | $3 | $4 |" >> "$OUT/results.md"; echo "$1 $3 $4"; row_window_close; }
 LBL=STATIC
 python3 "$HERE/apk_check.py" "$NEW" ${OLD:+"$OLD"} ${REL:+"$REL"} | while IFS='|' read -r id res ev; do echo "| $id | STATIC | packaging | $res | $ev |" >> "$OUT/results.md"; done
 grep -q '| FAIL |' "$OUT/results.md" && fails=$((fails+1))
@@ -34,7 +35,7 @@ dump() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out 
 txt() { adb shell "input text '${1// /%s}'"; sleep 0.8; }
 kc() { adb shell input keycombination "$@"; sleep 0.9; }
 alive() { adb shell pidof $PKG >/dev/null; }
-crashed() { grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" || grep -q "ANR in $PKG" "$OUT/logcat-full.txt"; }
+
 boot() { adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 40); do sleep 1; dump boot; grep -qE 'Ln [0-9]+, Col|Start typing' "$OUT/boot.xml" && return 0; done; return 1; }
 # ---- BACKUP: before any install that could replace data, copy the app's private files off the device (debuggable build: run-as)
@@ -46,7 +47,7 @@ else
   adb shell pm list packages | grep -q "$PKG" && backup pre-fresh >/dev/null
   adb uninstall $PKG >/dev/null 2>&1; o=$(adb install -t "$NEW" 2>&1 | tail -1)
   boot; ok=$?; shot R-FRESH
-  [ $ok = 0 ] && alive && ! crashed && r R-FRESH "fresh install + first launch (editor or Welcome visible)" PASS "install: $o" || r R-FRESH "fresh install + first launch" FAIL "install: $o; boot=$ok alive=$(alive && echo y || echo n)"
+  [ $ok = 0 ] && alive && ! crashed "${ROWLOG:-}" && r R-FRESH "fresh install + first launch (editor or Welcome visible)" PASS "install: $o" || r R-FRESH "fresh install + first launch" FAIL "install: $o; boot=$ok alive=$(alive && echo y || echo n)"
 fi
 # ---- 3 UPGRADE: OLD -> NEW in place, no uninstall
 if [ -n "$OLD" ] && [ -f "$OLD" ]; then
@@ -66,7 +67,7 @@ if [ -n "$OLD" ] && [ -f "$OLD" ]; then
     p=$(adb shell run-as $PKG cat files/upgrade_probe.txt 2>/dev/null | grep -c upgrade_probe)
     [ "$p" -ge 1 ] && r R-UPG1 "in-place upgrade keeps app files/settings (probe file survived)" PASS "install: $o" || r R-UPG1 "in-place upgrade keeps app files" FAIL "probe file gone after install -r"
     grep -q 'UPG_MARK_123' "$OUT/R-UPG-after.xml" && r R-UPG2 "unsaved text restored after upgrade" PASS "UPG_MARK_123 in dump" || r R-UPG2 "unsaved text restored after upgrade" FAIL "UPG_MARK_123 not in the dump (see R-UPG-after.png and backup-pre-upgrade.tar)"
-    alive && ! crashed && r R-UPG3 "no crash after upgrade launch" PASS "" || r R-UPG3 "no crash after upgrade launch" FAIL "see logcat"
+    alive && ! crashed "${ROWLOG:-}" && r R-UPG3 "no crash after upgrade launch" PASS "" || r R-UPG3 "no crash after upgrade launch" FAIL "see logcat"
   else
     r R-UPG1 "in-place upgrade" FAIL "install -r failed: $o. DO NOT uninstall: user data is in backup-pre-upgrade.tar; fix signature/versionCode continuity first"
   fi
@@ -77,7 +78,7 @@ if [ -n "$REL" ] && [ -f "$REL" ]; then
   if echo "$o" | grep -q Success; then
     r R-REL1 "release APK installs over the debug APK in place (same cert)" PASS "install: $o"
     adb shell dumpsys package $PKG | grep -m1 -q 'DEBUGGABLE' && r R-REL2 "installed release build is not debuggable" FAIL "DEBUGGABLE flag present" || r R-REL2 "installed release build is not debuggable" PASS "no DEBUGGABLE flag in dumpsys"
-    boot && alive && ! crashed && r R-REL3 "release build starts, no crash" PASS "" || r R-REL3 "release build starts, no crash" FAIL "boot failed or crash, see logcat"
+    boot && alive && ! crashed "${ROWLOG:-}" && r R-REL3 "release build starts, no crash" PASS "" || r R-REL3 "release build starts, no crash" FAIL "boot failed or crash, see logcat"
     shot R-REL-after
   else r R-REL1 "release APK installs over the debug APK" FAIL "install: $o"; fi
 fi
