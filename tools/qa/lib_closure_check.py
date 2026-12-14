@@ -123,6 +123,10 @@ def self_test():
     case('a driver that does not is named, with the lib and the helper',
          [g for g in got if g[0] == 'b.sh'] == [('b.sh', 'x.inc.sh', 'helper_a')])
     case('an external command is never a finding', not [g for g in got if g[2] in ('grep', 'adb', 'python3')])
+    # THE BASELINE'S OWN GUARD: a file that declares a size it does not hold, or declares none, must red rather than pass.
+    case('a baseline with no declared count reds', baseline_problem({('a', 'b', 'c')}, None) is not None)
+    case('a baseline holding more than it declares reds', baseline_problem({('a', 'b', 'c')}, 0) is not None)
+    case('a baseline holding exactly what it declares is quiet', baseline_problem({('a', 'b', 'c')}, 1) is None)
     print('lib_closure_check self-test: %d case(s) wrong' % fails)
     return 1 if fails else 0
 
@@ -131,14 +135,34 @@ BASELINE = os.path.join(ROOT, 'lib_closure_baseline.txt')
 
 
 def load_baseline():
+    """The accepted findings, and the count the file declares for itself.
+
+    A BASELINE THAT IS REGENERATED IS A CHECK THAT HAS STOPPED CHECKING. The file states its own size, and a size that does not
+    match the lines reds: adding a finding means editing that number in the same commit, where a reader sees it and the commit
+    message can say which finding it accepts and why. Without this, `--write-baseline` quietly absorbs the next defect.
+    """
     if not os.path.exists(BASELINE):
-        return set()
+        return set(), None
     out = set()
+    declared = None
     for line in open(BASELINE, encoding='utf-8'):
+        if line.startswith('# count:'):
+            declared = int(line.split(':', 1)[1].strip())
+            continue
         line = line.split('#', 1)[0].strip()
         if line:
             out.add(tuple(line.split('\t')))
-    return out
+    return out, declared
+
+
+def baseline_problem(base, declared):
+    """None when the baseline states its own size and holds exactly that many findings."""
+    if declared is None:
+        return 'the baseline states no "# count:" line, so nothing stops it growing silently'
+    if declared != len(base):
+        return ('the baseline declares %d finding(s) and holds %d; a baseline whose size is not asserted is a check that '
+                'has stopped checking' % (declared, len(base)))
+    return None
 
 
 def main(argv):
@@ -150,11 +174,16 @@ def main(argv):
             fh.write('# Accepted lib-closure findings, one "driver\tlib\thelper" per line. A LINE HERE IS DEBT, NOT A PASS:\n')
             fh.write('# the helper really is called by a lib that driver sources and really is defined nowhere in its closure.\n')
             fh.write('# Remove lines as the tree is cleaned up. Never add a line to make a new failure quiet - fix the driver.\n')
+            fh.write('# count: %d\n' % len(set(got)))
             for d, l, h in sorted(set(got)):
                 fh.write('%s\t%s\t%s\n' % (d, l, h))
         print('lib closure: baseline written with %d finding(s)' % len(set(got)))
         return 0
-    base = load_baseline()
+    base, declared = load_baseline()
+    problem = baseline_problem(base, declared)
+    if problem:
+        print('lib closure: RED - ' + problem)
+        return 1
     new = [g for g in got if g not in base]
     for driver, lib, helper in new:
         print("lib closure: NEW - %s sources lib/%s, which calls %s(), and %s() is defined nowhere in that driver's closure"
