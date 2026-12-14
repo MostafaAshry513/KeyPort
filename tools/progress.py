@@ -60,6 +60,45 @@ def effort_weights():
     return out
 
 
+def effort_rows(path=None):
+    """[step id] for every row of ROADMAP.md's effort table - the table weights are derived from."""
+    out = []
+    for line in open(path or ROADMAP, encoding='utf-8'):
+        m = EFFORT_RE.match(line)
+        if m:
+            out.append(m.group(1))
+    return out
+
+
+def denominator_problems(weights, rows, efforts):
+    """[problem] for every way the denominator can be wrong, with both numbers named when they disagree.
+
+    A WRONG DENOMINATOR IS THE WORST NUMBER IN THIS FILE. Every weight in the bar is a share of it, so one missing row
+    changes every figure at once - and on 2026-12-14 EFFORT_RE dropped the rows whose days were not whole and printed
+    "43 steps, weights summing to 94.3" in the same voice as a right one, with no red. The three ways it goes wrong are
+    checked here rather than trusted: the weights sum, every status row has a weight, and the two tables name the same
+    steps.
+    """
+    out = []
+    total = round(sum(weights.values()), 1)
+    if abs(total - 100.0) > 0.05:
+        out.append("the status table's weights sum to %s, not 100.0 - every weight in the bar is a share of that total"
+                   % total)
+    missing = [r[0] for r in rows if r[0] not in weights]
+    if missing:
+        out.append('%d step(s) in the status table have no weight: %s' % (len(missing), ', '.join(missing[:8])))
+    if len(efforts) != len(rows):
+        out.append('the effort table holds %d row(s) and the status table %d - one of them is missing a step'
+                   % (len(efforts), len(rows)))
+    only_effort = sorted(set(efforts) - {r[0] for r in rows})
+    only_status = sorted({r[0] for r in rows} - set(efforts))
+    if only_effort:
+        out.append('the effort table names step(s) the status table does not: %s' % ', '.join(only_effort[:8]))
+    if only_status:
+        out.append('the status table names step(s) the effort table does not: %s' % ', '.join(only_status[:8]))
+    return out
+
+
 def certifying_runs():
     """{step: run id} for every step CERTIFICATE.md certifies, read from the entry that says so."""
     text = open(CERT, encoding='utf-8').read() if os.path.exists(CERT) else ''
@@ -275,6 +314,7 @@ def main(argv):
             cache[run] = ledger(run)
         return cache[run]
 
+    denom = denominator_problems(weights, rows, effort_rows())
     lines, instrument, attested, instrument_steps, attested_steps = compute(weights, certified, declared, get_ledger, total)
     head = ['denominator: %d steps in ROADMAP.md, weights summing to %s (tools/weights.py\'s own numbers)'
             % (len(rows), total)]
@@ -290,6 +330,10 @@ def main(argv):
                 % (len(marked), round(sum(r[2] for r in marked), 1), ', '.join(r[0] for r in marked) or 'none'))
     body = ['# KeyPort progress', '', 'Updated: ' + datetime.date.today().isoformat(), '',
             '**The bar, computed from declared criteria and a certifying run\'s own ledger.**', '']
+    # THE DENOMINATOR ASSERTED BEFORE THE BAR IS QUOTED. A red here says the figure below is computed over a total the
+    # plan does not have, which is worse than no figure: it reads exactly like a right one.
+    if denom:
+        body += ['- DENOMINATOR RED - the bar below is not quotable until this is fixed:'] + ['    ' + d for d in denom]
     body += ['- ' + l if not l.startswith('    ') else l for l in head + lines + tail]
     kept = []
     if os.path.exists(PROGRESS):
@@ -304,7 +348,7 @@ def main(argv):
     text = '\n'.join(body).rstrip() + '\n'
     open(PROGRESS, 'w', encoding='utf-8').write(text)
     print(text)
-    return 0
+    return 1 if denom else 0
 
 
 if __name__ == '__main__':

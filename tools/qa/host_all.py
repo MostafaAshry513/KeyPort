@@ -36,6 +36,18 @@ CHECKS = [
     # THE PRE-PUSH PASS IS THE HOST'S OWN SET OR IT IS NOTHING. prepush.py derives its subjects from this registry, so
     # a check added here is in the pre-push pass for free; its self-test proves the derivation cannot skip one.
     ('pre-push derives its subjects from this registry', [PY, 'tools/qa/prepush.py', '--self-test'], {}),
+    # THE DECLARATION READERS AND THE DENOMINATOR. Three readers failed silently in one pass on 2026-12-14 - hyphen-less ids,
+    # two readers of one Checks cell disagreeing, and non-integer days dropped from the denominator - so the guard is an
+    # equality between two readers rather than a fourth fix to either. The cell that declares ids and answers none of them
+    # is COUNTED here, not failed: that is the declaration pass in progress, and a red that means "work in progress" is a
+    # red people learn to ignore.
+    ('declaration check', [PY, 'tools/qa/declaration_check.py'], {}),
+    ('declaration check self-test', [PY, 'tools/qa/declaration_check.py', '--self-test'], {}),
+    # THE LEDGER A CERTIFICATE CITES MUST BE REPRODUCIBLE BY SOMEONE WHO WAS NOT THERE. This is the generator: the one-off
+    # extract that wrote 249 rows for a run that wrote 262 kept ids with ^[A-Z0-9][A-Z0-9_-]*$ and dropped every lowercase
+    # suffix. The self-test is what the gate can run (the fetch needs a token, and a check that needs one must say so
+    # rather than pass quietly).
+    ('ledger from artifacts self-test', [PY, 'tools/qa/ledger_from_artifacts.py', '--self-test'], {}),
     ('wf_lint', [PY, 'tools/qa/wf_lint.py'], {}),
     # THE SCREEN READERS ARE PINNED TO REAL DUMPS. Every BIG and ENC row's verdict comes from a reader that parses what the app
     # rendered, so a wording change anywhere reds this check here instead of a device run - the shape the empty status line taught.
