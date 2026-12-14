@@ -77,8 +77,7 @@ ROWS=(KFLOW-OPEN KFLOW-SAVE KFLOW-TERM KFLOW-RETURN KFLOW-GRANT)
 # paths and adb push; a mode read with cat sat outside it, so flipping that one word changed what this row
 # asserts without moving any entry's closure or script hash. LAND_OPEN still overrides it for a probe dispatch.
 . "$(dirname "$0")/lib/land_open_mode.inc.sh"
-OPENMODE=${LAND_OPEN:-$LAND_OPEN_MODE}
-OPENMODE=${OPENMODE:-keys}
+OPENMODE=${LAND_OPEN:-${LAND_OPEN_MODE:-}}   # required: see the refusal after stop_before_app, below
 FEAT=(
  "landscape: folder and file opened with $(case "$OPENMODE" in tap) echo 'TAPS AS SETUP - the picker cannot be ENTERED by keys on this emulator image (runs 49064311635, 49065932247), so this row is not the keyboard claim';; hybrid) echo 'the picker opened INSIDE the folder by injected keys only - the initial-URI hinge - and the grant step is TAP AS SETUP because the same image cannot be navigated by keys';; *) echo 'injected keys only, no touch on the open path';; esac)"
  'landscape: a keyboard edit and Ctrl+S write exactly the expected bytes to the selected project file'
@@ -276,6 +275,20 @@ stop_before_app() { # $1 = why
   done
   exit 2
 }
+
+# A MISSING MODE CONSTANT IS A REFUSAL, NOT A DEFAULT. Until today an empty LAND_OPEN_MODE fell back to `keys`, so a tree
+# whose lib/land_open_mode.inc.sh had been deleted - 8c3b79ef did exactly that, and went in broken - still ran, still
+# measured, and wrote PASS rows whose feature cell claimed a mode the tree no longer declared. The row then measured a
+# different claim from the one its entry was certified under, and nothing anywhere said so. It goes through
+# stop_before_app so the ledger shape is the established one for "measured nothing": every row written NO-SIGNAL with the
+# reason, and exit 2.
+if [ -z "$OPENMODE" ]; then
+  # AND THE ROW MUST NOT CLAIM A MODE IT DOES NOT HAVE: FEAT[0] is written from $OPENMODE by the case below, so with no
+  # mode it fell to the "keys only" branch and the row would say "injected keys only" for a run that refused to measure
+  # anything. The cell says what happened instead.
+  FEAT[0]="(this row's feature cell is written from the open mode, and this tree declares none)"
+  stop_before_app "lib/land_open_mode.inc.sh declares no LAND_OPEN_MODE and LAND_OPEN is unset, so this run cannot say which open path it measures"
+fi
 
 # PROVE THE CALL, NOT JUST THE INCLUDE. An undefined helper returns 127, and a guard written as `ensure_panel ... || blocked`
 # then reports a panel state for a function that does not exist - the skipaf bug of run 49084523868, one layer up. This stops
