@@ -5,6 +5,13 @@
 # This used to regenerate ROW_INDEX only, which is why QA_MATRIX's ROW COUNTS block went stale twice in one day and reded
 # four host labels on a tip whose rows were fine. The work now lives in tools/qa/derived_tables.sh so the hook, the
 # pre-push hook and CI all run the same thing.
+#
+# IT DOES NOT FIRE EVERYWHERE, AND A READER SIX MONTHS FROM NOW SHOULD NOT ASSUME IT DOES. A git command given
+# `-c core.hooksPath=/dev/null` on its own command line ignores this directory entirely, and a command-line value beats
+# the repo's own config: `git config --show-origin --get-all core.hooksPath` then prints "command line: /dev/null" above
+# the repo's ".githooks". That is how three stale-table commits left a sandbox whose hooks looked installed. Where that
+# override is in force, tools/qa/push.sh is what refuses the push - it runs the same check and is the only way a push
+# leaves - and where it is not, this hook and pre-push are the belt.
 set -euo pipefail
 if git diff --cached --name-only | grep -qE '^(tools/qa/|ROADMAP\.md|tools/effort\.csv)'; then
   bash tools/qa/derived_tables.sh --stage
