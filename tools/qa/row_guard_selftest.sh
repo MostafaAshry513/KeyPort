@@ -89,6 +89,16 @@ case "$e2" in
   *) say FAIL "a PASS resting on a missing file was not NO-SIGNAL: $e2"; fails=$((fails+1)) ;;
 esac
 
+# The shared setup turns phantom-process monitoring off and says so (gate 49368943197: the OS SIGKILLed the app's shell twice).
+mkdir -p "$d/setup"; printf '#!/bin/sh\necho "$@" >> %s/setup/adb.calls\nexit 0\n' "$d" > "$d/setup/adb"; chmod +x "$d/setup/adb"
+ADB="$d/setup/adb" OUT="$d/setup" bash -c '. ./lib/anr.inc.sh; anr_suppress "$OUT" setup' >/dev/null 2>&1
+if grep -q 'settings put global settings_enable_monitor_phantom_procs false' "$d/setup/adb.calls" 2>/dev/null \
+   && grep -q 'settings_enable_monitor_phantom_procs' "$d/setup/device-setup.txt" 2>/dev/null; then
+  say PASS "shared setup turns phantom-process monitoring off and records it in device-setup.txt"
+else
+  say FAIL "shared setup did not set phantom-process monitoring or did not record it"; fails=$((fails+1))
+fi
+
 mkdir -p "$d/post"
 printf '0\n' > "$d/post/logcat.txt"
 { printf 'set -uo pipefail\ncd %q\n' "$QA"

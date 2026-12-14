@@ -340,13 +340,22 @@ fi
 # ---- GAP-TERM-BASIC: the shell exists, runs commands, and the scrollback scrolls (his Nov 29 terminal report) --
 # He found: no bash (ash only), no re-focus by touch, no scroll. The shell writes proofs into the app's own files dir.
 tapterm() { imeup || adb shell input tap 1200 700; }; tapterm; sleep 2
-adb shell "run-as $PKG rm -f files/kp_sh files/kp_ok" 2>/dev/null
-line 'echo hi > /data/data/'$PKG'/files/kp_sh; ls /system > /dev/null && echo OK > /data/data/'$PKG'/files/kp_ok'; sleep 3
-SH=$(adb shell "run-as $PKG cat files/kp_sh" 2>/dev/null | tee "$OUT/kp-sh.txt" | tr -d '\r\n\000'); OKS=$(adb shell "run-as $PKG cat files/kp_ok" 2>/dev/null | tee "$OUT/kp-ok.txt" | tr -d '\r\n')
-hideime; line "seq 1 400"; sleep 3; hideime
-raw tb0; adb shell input swipe 1400 300 1400 900 80; sleep 1; raw tb1; TBD=$(diffraw tb0 tb1)
-adb shell input tap 1200 700; sleep 2; TBI=$(imeup && echo up || echo down); adb shell input keyevent 4; sleep 1.5; shot gap-term-basic
-res GAP-TERM-BASIC "the shell ran a command line typed through the keyboard (echo wrote '$SH', expect hi; ls ran: '$OKS', expect OK); after 400 lines of output a downward swipe moves the scrollback (frame difference $TBD, expect >= 0.05); a touch on the terminal focuses it and raises the keyboard ($TBI, expect up). Font face is not asserted here (visual, MANUAL)" $([ "$SH" = hi ] && [ "$OKS" = OK ] && python3 -c "import sys; sys.exit(0 if float('$TBD')>=0.05 else 1)" && [ "$TBI" = up ] && echo 1 || echo 0) "gap-term-basic.png; kp-sh.txt kp-ok.txt"
+# THE SHELL IS ASSERTED BEFORE ANYTHING IS TYPED INTO IT. Gate 49368943197 lost the app's busybox shell to the OS (signal 9) and
+# this row found out from two empty files and wrote FAIL for a fault of the device. The pane must show a shell prompt first;
+# when it does not, the row says so with NO-SIGNAL evidence, the way GAP-FS-READ reports input that did not arrive.
+idle_wait tb-shell 10; TBSH=$?
+if [ "$TBSH" != 0 ]; then
+  shot gap-term-basic
+  resn GAP-TERM-BASIC "the shell ran a command line typed through the keyboard, the scrollback scrolls, a touch focuses the terminal" 0 "NO-SIGNAL: no shell prompt on the terminal pane before typing (idle_wait exit $TBSH: 1 never reached a prompt, 2 pane unreadable), so nothing was typed and the shell was not measured; tb-shell.xml gap-term-basic.png"
+else
+  adb shell "run-as $PKG rm -f files/kp_sh files/kp_ok" 2>/dev/null
+  line 'echo hi > /data/data/'$PKG'/files/kp_sh; ls /system > /dev/null && echo OK > /data/data/'$PKG'/files/kp_ok'; sleep 3
+  SH=$(adb shell "run-as $PKG cat files/kp_sh" 2>/dev/null | tee "$OUT/kp-sh.txt" | tr -d '\r\n\000'); OKS=$(adb shell "run-as $PKG cat files/kp_ok" 2>/dev/null | tee "$OUT/kp-ok.txt" | tr -d '\r\n')
+  hideime; line "seq 1 400"; sleep 3; hideime
+  raw tb0; adb shell input swipe 1400 300 1400 900 80; sleep 1; raw tb1; TBD=$(diffraw tb0 tb1)
+  adb shell input tap 1200 700; sleep 2; TBI=$(imeup && echo up || echo down); adb shell input keyevent 4; sleep 1.5; shot gap-term-basic
+  res GAP-TERM-BASIC "the shell ran a command line typed through the keyboard (echo wrote '$SH', expect hi; ls ran: '$OKS', expect OK); after 400 lines of output a downward swipe moves the scrollback (frame difference $TBD, expect >= 0.05); a touch on the terminal focuses it and raises the keyboard ($TBI, expect up). Font face is not asserted here (visual, MANUAL)" $([ "$SH" = hi ] && [ "$OKS" = OK ] && python3 -c "import sys; sys.exit(0 if float('$TBD')>=0.05 else 1)" && [ "$TBI" = up ] && echo 1 || echo 0) "gap-term-basic.png; kp-sh.txt kp-ok.txt"
+fi
 
 # ---- state-changing rows last: they leave the app on Welcome or the terminal, so no later row may depend on fl.py being open ----
 # ---- GAP-WELCOME-RELAUNCH-*: Mostafa's rule (15:57): Welcome shows again after a restart unless "Don't show this again" was saved;
