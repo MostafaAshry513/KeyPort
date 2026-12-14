@@ -143,7 +143,7 @@ keys_open_to_picker() {
   # at the prompt. The discriminating fact is the palette's own empty-result marker, so the check asserts that marker is
   # ABSENT and the row is present. Either one alone can be satisfied by the wrong thing.
   xml palette-typed present 'No command' && { blocked palette 'the palette has no command matching "File: Open Folder at Path" - its own "No command" row is in the frame - so this build does not carry the command the keys path needs (see palette-typed.xml)'; return 1; }
-  xml palette-typed present 'File: Open Folder at Path' || { blocked palette 'the command "File: Open Folder at Path" is not in the palette (see palette-typed.xml)'; return 1; }
+  palette_has_command palette-typed 'File: Open Folder at Path' || { blocked palette 'the palette shows no RESULT ROW for "File: Open Folder at Path" - a node carries the string, but it is the typed query in the input row and not a command (see palette-typed.xml)'; return 1; }
   key $ENTER; sleep 2
   probe folder-prompt || { blocked prompt "no readable hierarchy after Enter on the command: $PROBE_WHY"; return 1; }
   # THE PROMPT RENDERS AS TWO NODES: "<label>: " and the path itself.
@@ -163,6 +163,37 @@ keys_open_to_picker() {
   xml picker-open present "$project" || { blocked picker "the picker opened at its own root, not inside $project: EXTRA_INITIAL_URI was not honoured (see picker-open.xml, picker-open.window.txt)"; return 1; }
   xml picker-open present "$file" || { blocked picker "the picker opened at $project's PARENT, not inside it: its own first frame lists the folder but not $file, so EXTRA_INITIAL_URI was honoured to the parent at best (see picker-open.xml, picker-open.window.txt)"; return 1; }
   return 0
+}
+
+# IS THE COMMAND A RESULT ROW, OR IS IT THE QUERY ECHO? `xml present` matches any node whose text or content-desc equals
+# the value, and the palette renders the typed query as a node of its own - so `present 'File: Open Folder at Path'` is
+# satisfied by the string this script just typed. Run 49233335254 passed that line on a build whose palette printed "No
+# command" underneath it, and the next assertion then blamed the prompt. Blocking on "No command" narrows that hole but
+# does not close it: a fuzzy match to some other command removes the marker and leaves the echo to satisfy the row check.
+# A result row is BELOW the input row; the echo sits in it. This compares the two nodes' vertical bounds, so the answer
+# comes from the frame's geometry rather than from the string being present somewhere in it.
+palette_has_command() { # $1 = dump name, $2 = command label
+  python3 - "$OUT/$1.xml" "$2" <<'PY'
+import re, sys
+x = open(sys.argv[1], errors='ignore').read()
+label = sys.argv[2]
+NODE = re.compile(r"<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>")
+nodes = []
+for m in NODE.finditer(x):
+    n = m.group(0)
+    t = (re.search(r' text="([^"]*)"', n) or [None, ''])[1]
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if b:
+        nodes.append((t, tuple(map(int, b.groups()))))
+inp = [b for t, b in nodes if t.strip() in ('>', '&gt;')]
+if not inp:
+    sys.exit(1)
+iy2 = inp[0][3]
+for t, b in nodes:
+    if t == label and b[1] >= iy2:
+        sys.exit(0)
+sys.exit(1)
+PY
 }
 
 stop_before_app() { # $1 = why
