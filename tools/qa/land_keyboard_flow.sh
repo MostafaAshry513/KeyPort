@@ -190,8 +190,11 @@ inp = [b for t, b in nodes if t.strip() in ('>', '&gt;')]
 if not inp:
     sys.exit(1)
 iy2 = inp[0][3]
+# THE RESULT ROW IS PADDED. The app renders a command row with the shortcut column appended, so its text attribute
+# carries trailing spaces ("File: Open Folder at Path    " in run 49235610248's own frame). Both sides are stripped, and
+# the band test is what keeps the echo out - the echo matches exactly and sits IN the input row.
 for t, b in nodes:
-    if t == label and b[1] >= iy2:
+    if t.strip() == label.strip() and b[1] >= iy2:
         sys.exit(0)
 sys.exit(1)
 PY
