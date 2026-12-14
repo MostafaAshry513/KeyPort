@@ -1,0 +1,7 @@
+<!-- TRIMMED FROM A RECORDING: run 49407280567 (solo gap_rows.sh on 2f4e7219), artifact multi-gap_rows.sh,
+     file tb-shell-3.xml. The header node and the pane node are verbatim; the pane content-desc is cut at its first
+     line. This is the live pane WITH history that the first version of the guard called unreadable. -->
+<hierarchy>
+<node index="0" text="Terminal 1/1  shell (ash)" resource-id="" class="android.widget.TextView" package="app.keyport.ide" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[142,100][2032,163]" />
+<node index="0" text="" resource-id="" class="app.keyport.ide.TerminalPane" package="app.keyport.ide" content-desc="keyport$ cat &gt; /data/data/app.keyport.ide/files/kp_in" checkable="false" checked="false" clickable="false" enabled="true" focusable="true" focused="true" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[121,178][2400,391]" />
+</hierarchy>
