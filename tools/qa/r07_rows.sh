@@ -25,6 +25,7 @@
 APK=$1; OUT=${2:-r07-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
+. "$(dirname "$0")/lib/row_window.inc.sh"   # row_window_close(): row_cells.inc.sh's row_post_write calls it, so a driver that does not source it fails the same way alive() did
 . "$(dirname "$0")/lib/row_cells.inc.sh"
 . "$(dirname "$0")/lib/rows.inc.sh"
 . "$(dirname "$0")/lib/dump.inc.sh"
@@ -50,6 +51,13 @@ for _k in n z d del esc down; do
   [ -n "${K[$_k]:-}" ] || { echo "r07_rows: the key table has no '$_k', so a chord using it would send a modifier and no key; refusing to run rows that cannot measure" >&2; exit 2; }
 done
 
+# THE POST-WRITE GUARD ASKS WHETHER THE APP IS STILL THERE, and it asks through alive(), which every driver in this tree
+# defines for itself because row_cells.inc.sh's row_guard_fail() calls it. This script was cut from the monolith without it,
+# and the second dispatch (run 49340527279) is what that looks like: every row came back FAIL "app not running" with the
+# evidence showing the row HAD measured something - "text: onetwothree&#10;four" - because the guard was failing on
+# `alive: command not found` rather than on a dead app. A guard that cannot find its own subject reads exactly like a
+# product failure, which is why the sentence it writes has to be true.
+alive() { adb shell pidof $PKG >/dev/null || { sleep 2; adb shell pidof $PKG >/dev/null; }; }   # one failed pidof is not a death certificate: adb can drop a call under load, and the row must not read that as a crash
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
 key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
