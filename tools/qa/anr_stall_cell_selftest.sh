@@ -50,5 +50,41 @@ cap=$( ( PATH="$T/bin:$PATH"; anr_log_start "$T/cap.txt"; sleep 0.8; n=$(anr_log
 chk "a cell that starts a capture reads what it captured" "$cap" "3"
 rm -rf "$T"
 
+# ---- THE OPEN IS THE DOCUMENT, NOT ITS NAME -------------------------------------------------------------------------
+# THE WORLD THE INSTRUMENT FAILED IN, and the only case that would have caught it. Run 49196018108's dump carried the
+# fixture's name inside the app's own failure dialog - MainActivity.kt:4946-4950 renders "Cannot open file" with the URI
+# in the message - and the old test, `grep -qF "$FIX"`, matched it: the row said the document opened when the screen said
+# it had not. The first case below is that dump, and it must not satisfy the open; the second states, as a fact about the
+# old test rather than an opinion, that the old test called it one.
+TO=/tmp/anr_cell_open_selftest.$$
+mkdir -p "$TO"
+FIXNAME=big12-anrcell.txt
+cat > "$TO/fail.xml" <<XML
+<?xml version='1.0' encoding='UTF-8'?>
+<hierarchy><node text="Cannot open file" class="android.widget.TextView" /><node text="Open failed: /sdcard/Download/$FIXNAME: open failed: EACCES (Permission denied)" class="android.widget.TextView" /><node text="/sdcard/Download/$FIXNAME" class="android.widget.TextView" /></hierarchy>
+XML
+cat > "$TO/open-text.xml" <<XML
+<?xml version='1.0' encoding='UTF-8'?>
+<hierarchy><node text="$FIXNAME" class="android.widget.TextView" /><node text="line of text 0 abcdefghijklmnop" class="android.view.View" /></hierarchy>
+XML
+cat > "$TO/open-name.xml" <<XML
+<?xml version='1.0' encoding='UTF-8'?>
+<hierarchy><node text="$FIXNAME" class="android.widget.TextView" /></hierarchy>
+XML
+cat > "$TO/nothing.xml" <<XML
+<?xml version='1.0' encoding='UTF-8'?>
+<hierarchy><node text="untitled.txt" class="android.widget.TextView" /></hierarchy>
+XML
+# SABOTAGE turns the failing dump into an opened one, which is exactly the confusion the cases exist to stop.
+if [ "${SABOTAGE:-0}" = 1 ]; then cp "$TO/open-text.xml" "$TO/fail.xml"; fi
+chk "a dump naming the file only inside the failure dialog is not an open" "$(anr_stall_open_signal "$TO/fail.xml" "$FIXNAME")" ""
+chk "and the old name-only test would have called that same dump an open" "$(grep -qF "$FIXNAME" "$TO/fail.xml" && echo open || echo closed)" "open"
+chk "the document's own first line is an open" "$(anr_stall_open_signal "$TO/open-text.xml" "$FIXNAME")" "text"
+chk "a tab naming it with no dialog is the weaker open" "$(anr_stall_open_signal "$TO/open-name.xml" "$FIXNAME")" "name"
+chk "a screen with neither is not an open" "$(anr_stall_open_signal "$TO/nothing.xml" "$FIXNAME")" ""
+chk "the why clause names the dialog when the dialog is what is there" "$(anr_stall_open_why "$TO/fail.xml" "$FIXNAME" | grep -c 'failure dialog')" "1"
+chk "and the why clause names the missing signals when there is no dialog" "$(anr_stall_open_why "$TO/nothing.xml" "$FIXNAME" | grep -c 'neither the document')" "1"
+rm -rf "$TO"
+
 if [ "$fails" -eq 0 ]; then echo "anr_stall_cell: $cases cases, $cases PASS"; else echo "anr_stall_cell: $cases cases, $((cases-fails)) PASS, $fails FAIL"; fi
 exit $((fails > 0))

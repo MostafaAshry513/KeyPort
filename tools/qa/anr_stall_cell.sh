@@ -113,6 +113,14 @@ fi
 DIAG="adb: $ROOT_STATE (before the request: ${ADB_UID_BEFORE:-unknown})"
 say "$DIAG"
 
+# CORRECTION TO THE COMMIT BODY ABOVE (54a20444), WHICH SAID "nine scripts run adb root". That was a file count from
+# `grep -l`, and one of the nine files it found - apply_patch.sh:337 - names adb root only in a comment. The census is a
+# list, not a number: `git grep -n -E '^[^#]*adb root' 063a1aec -- tools/qa` gives ten lines in eight files, and
+# caret_rows.sh:66 is an echo that reports the value rather than setting it, so the real invocations at that commit are
+# nine, in eight files: caret_rows.sh:59, preview_scale.sh:73 and :178, qa_matrix.sh:34, qa_touch.sh:216,
+# r12_kotlin_rows.sh:18, r15a_rows.sh:14, run_f01_f22.sh:34, tablet_rows.sh:72. This file adds one at :104, and :108/:111
+# are strings rather than invocations, so the census at the commit that carries this note is ten in nine.
+
 # ---- THE CAPTURE IS THE CELL'S, AND IT STARTS BEFORE THE INSTALL -----------------------------------
 # THE FILE IS NAMED WHAT THE REST OF THE TREE READS. anr_log_path() is the one owner of the path, but two other readers
 # spell the name themselves - crashed() and row_window.inc.sh both look for ${OUT}/logcat-full.txt - so a capture called
@@ -127,6 +135,14 @@ if ! adb install -r -t "$APK" >> "$OUT/cell.log" 2>&1; then
   give_up "the APK could not be installed ($(tail -1 "$OUT/cell.log" | cut -c1-200)), so no session could be built"
 fi
 say "installed: $APK"
+# DECLARING THE PERMISSION IS NOT HOLDING IT. Run 49196018108 opened the fixture by file:// as root and the app answered
+# "Open failed: ... EACCES (Permission denied)" - MANAGE_EXTERNAL_STORAGE is declared in AndroidManifest.xml:7, and on this
+# image the app still did not have all-files access. The grant is an appop and it is recorded rather than assumed: the
+# value is read back and it rides the row, so a fourth run either has the grant or says it does not.
+APPOPS_OUT=$(adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow 2>&1 | tr -d '\r')
+APPOPS_READ=$(adb shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>&1 | tr -d '\r' | sed 's/^MANAGE_EXTERNAL_STORAGE:[[:space:]]*//' | head -1)
+DIAG="$DIAG; MANAGE_EXTERNAL_STORAGE: ${APPOPS_READ:-unreadable}${APPOPS_OUT:+ (set said: $APPOPS_OUT)}"
+say "appops: MANAGE_EXTERNAL_STORAGE read back as '${APPOPS_READ:-unreadable}'${APPOPS_OUT:+; set said '$APPOPS_OUT'}"
 adb shell settings put global window_animation_scale 0 >/dev/null 2>&1
 adb shell settings put global transition_animation_scale 0 >/dev/null 2>&1
 adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1
@@ -155,7 +171,7 @@ DIAG="$DIAG; fixture on device: ${DEVFSIZE:-unreadable} bytes"
 # r15a_rows.sh:82 and fixed in this cell by the adb root above. The picker walk R01-SAF-12MB uses is another row's
 # machinery - a cell that drove it would be the second reader of it.
 try_view() { # $1 = uri, $2 = the route's name; returns 0 when the dump names the fixture, and OPEN_ROUTE says which way
-  local u="$1" i n
+  local u="$1" i
   say "open: trying $2 - VIEW $u -t text/plain --grant-read-uri-permission -n $PKG/.MainActivity"
   : > "$OUT/am-start.log"
   adb shell am start -a android.intent.action.VIEW -d "$u" -t text/plain --grant-read-uri-permission -n $PKG/.MainActivity \
@@ -163,9 +179,10 @@ try_view() { # $1 = uri, $2 = the route's name; returns 0 when the dump names th
   for i in $(seq 1 15); do
     sleep 1
     if dump_to opened12; then
-      grep -qF "$FIX" "$OUT/opened12.xml" && { OPEN_ROUTE="$2"; OPEN_WHY=""; return 0; }
-      n=$(grep -c 'text="[^"]' "$OUT/opened12.xml" 2>/dev/null); n=${n:-0}
-      OPEN_WHY="the dump carries no node naming $FIX after the open by $2 (the screen had $n text node(s); am start said: $(tr '\n' ' ' < "$OUT/am-start.log" | cut -c1-200))"
+      # THE OPEN IS THE DOCUMENT, NOT ITS NAME - lib/anr_stall_cell.inc.sh owns the test and says why it changed.
+      OPEN_SIGNAL=$(anr_stall_open_signal "$OUT/opened12.xml" "$FIX")
+      if [ -n "$OPEN_SIGNAL" ]; then OPEN_ROUTE="$2"; OPEN_WHY=""; return 0; fi
+      OPEN_WHY="$(anr_stall_open_why "$OUT/opened12.xml" "$FIX") after the open by $2 (am start said: $(tr '\n' ' ' < "$OUT/am-start.log" | cut -c1-200))"
     else
       OPEN_WHY="no readable hierarchy after the VIEW intent by $2: $(dump_reason)"
     fi
@@ -174,7 +191,7 @@ try_view() { # $1 = uri, $2 = the route's name; returns 0 when the dump names th
 }
 open12() { # opens the fixture into a tab; returns 1 with OPEN_WHY set
   local id u i
-  OPEN_WHY=""; OPEN_ROUTE=""
+  OPEN_WHY=""; OPEN_ROUTE=""; OPEN_SIGNAL=""
   # FILE:// FIRST, BECAUSE IT ASKS NOBODY FOR PERMISSION. The app takes ACTION_VIEW/ACTION_EDIT and hands the data to
   # openUri (MainActivity.kt:1168-1172), openUri reads through ContentResolver (:4889, :4904, :4909) which handles the
   # file scheme, and r15a_rows.sh:118 already sends a file:// VIEW to this same component. The app declares
@@ -208,7 +225,14 @@ open12() { # opens the fixture into a tab; returns 1 with OPEN_WHY set
 fresh || give_up "the app never reached the editor, so the session the defect was seen in could not be built: ${FRESH_FAILED:-no reason recorded}"
 open12 || give_up "the 12 MB document did not open (${OPEN_WHY:-no reason recorded}), so the session the defect was seen in could not be built; the replay is not run"
 say "load: cold start, then $FIX open in a tab - the session the ANR was seen in"
-CELL_LOAD="the session was built here rather than inherited: the APK was installed, the app cold-started, and $FIX ($FSIZE bytes) opened in a tab before the stream started"
+# CELL_LOAD IS DERIVED FROM THE TEST THAT PASSED, NOT NARRATED FROM THE INTENT. Run 49196018108 wrote "opened in a tab"
+# over a dump that said "Cannot open file"; a sentence a reader would quote has to be the same fact the open was accepted
+# on, so it names which signal answered and where that signal was read.
+if [ "${OPEN_SIGNAL:-}" = text ]; then
+  CELL_LOAD="the session was built here rather than inherited: the APK was installed, the app cold-started, and $FIX ($FSIZE bytes) is open in a tab before the stream started - confirmed from $OUT/opened12.xml by the document's own first line, with no failure dialog on screen"
+else
+  CELL_LOAD="the session was built here rather than inherited: the APK was installed, the app cold-started, and $FIX ($FSIZE bytes) is open in a tab before the stream started - confirmed from $OUT/opened12.xml by a tab naming it and by the absence of the app's failure dialog, because this dump did not carry the document's own text"
+fi
 
 # ---- THE TRIGGER, PROVED BOTH WAYS, ON THE LEGS THAT DO NOT NEED THE LOAD ---------------------------
 # Legs 1 and 2 restart the app (anr_stall_leg force-stops it), which closes the tab - so they prove the trigger on an
@@ -261,8 +285,8 @@ for i in 1 2 3; do
   sleep 1
   REPLAY_TAB_AT=$i
   if dump_to replay-tab; then
-    if grep -qF "$FIX" "$OUT/replay-tab.xml"; then REPLAY_TAB=yes; REPLAY_TAB_WHY=""; break; fi
-    REPLAY_TAB_WHY="the dump taken ${i}s into the replay carries no node naming $FIX"
+    if [ -n "$(anr_stall_open_signal "$OUT/replay-tab.xml" "$FIX")" ]; then REPLAY_TAB=yes; REPLAY_TAB_WHY=""; break; fi
+    REPLAY_TAB_WHY="$(anr_stall_open_why "$OUT/replay-tab.xml" "$FIX"), ${i}s into the replay"
   else
     REPLAY_TAB_WHY="no readable hierarchy ${i}s into the replay: $(dump_reason)"
   fi
