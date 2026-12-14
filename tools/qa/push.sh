@@ -45,10 +45,16 @@ if [ "$#" -ge 2 ]; then
 else
   rng="origin/main..HEAD"
 fi
+# THE RANGE IS PASSED ON, NOT REPEATED. A commit that edits a gate member's own script moves that entry, and the entry can
+# only be refreshed by a run on the new bytes - so the offline field check reports an ANNOUNCED move as STALE (named and
+# counted) instead of refusing the push, and the count it must match is derived by the same reader that just ran above.
+# The gate's own host-checks job runs that check with no range, so there an unannounced move is still a hard red, and
+# gate-entry-post remains the enforcer that refuses to certify a stale entry.
 if ! python3 tools/qa/lib_entries_check.py --range "$rng"; then
-  echo "push: REFUSED - a commit in $rng edits a lib file and does not state how many gate entries it moves (above); nothing was pushed." >&2
+  echo "push: REFUSED - a commit in $rng edits a lib file or a gate member's script and does not state how many gate entries it moves (above); nothing was pushed." >&2
   exit 1
 fi
+export KP_PUSHED_RANGE="$rng"
 python3 tools/qa/prepush.py --summary
 rc=$?
 case "$rc" in
