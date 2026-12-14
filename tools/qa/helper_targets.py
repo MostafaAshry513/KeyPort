@@ -49,6 +49,7 @@ TARGETS = {
     # The flip detector is the whole rule of the guard added after 017ca5f0: every case asks flip_of() whether two texts
     # differ by exactly one comparison operator, so breaking that comparison has to red the fixture.
     'committed_mutation_check.py':  ('flip_of', 2),
+    'lib_closure_check.py':         ('baseline_problem', 3),
     'declaration_check.py':         ('reader_problems', 7),
     'control_legs_check.py':        ('check', 6),
     'control_matrix.py':            ('check', 7),
@@ -104,6 +105,7 @@ TARGETS = {
     # reds - which is the bug the fixture exists to catch, so the declaration is aimed at the defect rather than beside it.
     'check_root_selftest.sh':       ('helper_defs_check.py', 'the check that must read its own tree from any directory'),
     'row_window_selftest.sh':       ('lib/anr.inc.sh', 'the shared crash reader it extracts and drives'),
+    'row_guard_selftest.sh':        ('lib/row_cells.inc.sh', 'the row guard and emitter it sources and drives with adb stubbed'),
     # The precondition row shape and its overridable close: the fixture extracts four callers' own bodies and drives them
     # through precondition_row, so breaking it has to red the fixture.
     'row_precondition_selftest.sh': ('lib/row_precondition.inc.sh', 'the row a script writes when it could not reach its subject, driven through four callers own bodies'),
