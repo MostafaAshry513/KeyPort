@@ -142,6 +142,7 @@ APK=$1; OUT=${2:-term-text-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
 # ask. That is what makes `dump_to NAME || ...` below mean something, and it is why this script no longer defines a dump
 # of its own.
 . "$(dirname "$0")/lib/dump.inc.sh"
+. "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
@@ -170,8 +171,7 @@ rmf()   { for f in "$@"; do adb shell rm -f "/sdcard/Download/$f"; done; }
 rdp()   { adb exec-out run-as $PKG cat "files/$1" 2>/dev/null | tr -d '\r'; }   # the shell's HOME is filesDir
 rmp()   { for f in "$@"; do adb shell run-as $PKG rm -f "files/$f" >/dev/null 2>&1; done; }
 alive() { adb shell pidof $PKG >/dev/null; }
-crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
-  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0; return 1; }
+
 res()   { # a row that could not read its screen has no reading of the feature: dump.inc.sh records the last dump's
   # outcome, and counting zero nodes off an empty file is not the product's answer (run 48167159951).
   local dn why; dn=$(dump_last_name); why=$(dump_last_reason)
@@ -181,19 +181,19 @@ res()   { # a row that could not read its screen has no reading of the feature: 
   fi
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 resn() { # id what reason -> the row measured nothing; this is NOT a product failure and NOT a pass
   # MANUAL in the verdict column with 'NO-SIGNAL: ...' at the front of the evidence is the shape tools/qa's own resn()
   # writes (bracket_rows.sh, gap_rows.sh, fling_probe.sh). This script writes the verdict the harness already writes
   # rather than a fourth one: a second name for one verdict is how a ledger counts the same row twice.
-  local r=MANUAL; alive || { dump_last_ok && r=FAIL; }; crashed && r=FAIL
-  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL: $3"; }
+  local r=MANUAL; alive || { dump_last_ok && r=FAIL; }; crashed "${ROWLOG:-}" && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL: $3"; row_window_close; }
 resx() { # id what dumpname reason -> the screen was never obtained
   # INVALID IS ITS OWN VERDICT: a condition never seen is NO-SIGNAL, a screen never obtained is INVALID, and neither is
   # green. It is not a product failure either, so the rows that did read a screen keep the verdicts they earned.
-  local r=INVALID; alive || r=FAIL; crashed && r=FAIL
-  echo "| $1 | $2 | $r | INVALID: the dump $3 could not be certified - $4 |" >> "$OUT/results.md"; echo "$1 $r $3 $4"; }
+  local r=INVALID; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
+  echo "| $1 | $2 | $r | INVALID: the dump $3 could not be certified - $4 |" >> "$OUT/results.md"; echo "$1 $r $3 $4"; row_window_close; }
 rowdump() { # id dumpname what -> the pane's text on stdout, or the row written INVALID and a non-zero status
   local id=$1 name=$2 what=$3 t
   dump_row "$id"
@@ -371,7 +371,7 @@ kill $LCPID 2>/dev/null
 # cannot be told apart from a full pass.
 MISSING=0
 for r in $ROWS; do
-  grep -q "| $r |" "$OUT/results.md" || { echo "| $r | declared, never written | SKIP | the run ended before this row; see the rows above it |" >> "$OUT/results.md"; MISSING=$((MISSING+1)); }
+  grep -q "| $r |" "$OUT/results.md" || { echo "| $r | declared, never written | SKIP | the run ended before this row; see the rows above it |" >> "$OUT/results.md"; MISSING=$((MISSING+1)); row_window_close; }
 done
 { echo; echo "Declared rows: $(echo $ROWS | wc -w); written: $(tt_written "$OUT/results.md"); skipped: $MISSING; invalid: $(grep -c '| INVALID |' "$OUT/results.md" || true)"; } >> "$OUT/results.md"
 # THE INVALID ROWS ARE NAMED, NOT COUNTED. A count tells a reader the run is not green; it does not tell them which

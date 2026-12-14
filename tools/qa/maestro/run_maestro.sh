@@ -13,6 +13,8 @@ OUT=${2:-maestro-out}
 PKG=app.keyport.ide
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$(cd "$(dirname "$0")" && pwd)/../lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
+. "$(cd "$(dirname "$0")" && pwd)/../lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(cd "$(dirname "$0")" && pwd)/../lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 FLOWS=$HERE/flows
 mkdir -p "$OUT/shots" "$OUT/junit"
 mkdir -p "$OUT/junit" "$OUT/shots"
@@ -37,15 +39,14 @@ dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out
 texts() { dump "$1"; grep -o 'text="[^"]*"' "$OUT/$1.xml" | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 alive() { adb shell pidof $PKG >/dev/null; }
-crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
-  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0; return 1; }
+
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 res()   { local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$R"; echo "$1 $r $4"; }
-resm()  { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
-  echo "| $1 | $2 | $r | $4 |" >> "$R"; echo "$1 $r $4"; }
+  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$R"; echo "$1 $r $4"; row_window_close; }
+resm()  { local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$R"; echo "$1 $r $4"; row_window_close; }
 flow()  { local id=$1 f=$2
   ( cd "$HERE" && maestro test --format JUNIT --output "$OUTABS/junit/$id.xml" \
       --test-output-dir "$OUTABS/shots/$id" --flatten-debug-output "$FLOWS/$f" ) > "$OUT/$id.log" 2>&1
