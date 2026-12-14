@@ -393,3 +393,70 @@ Not covered:
   makes no layout claim at either geometry, and two entries never both cover landscape.
 - PERSIST-KILL-KIND is a recorded fact, not a certified row.
 - Remote list and remote open, and any other row not named above, on any sha other than the ones this entry names.
+
+---
+
+## 2026-12-14 - run 49273363230
+
+- Product: `0f648853fd774201e8ac6420025cb756e9416342` - the tip of `main` when this run was dispatched, and `origin/main`
+  still reads it. Build run `49237876535`.
+- Harness: `e7637392300fcd921ad8fcfbc704441d52aab99c` (branch `qa/land-keyboard-flow`).
+- The run: 22 jobs, all success, 22m16s (`2026-12-14T11:14:31Z` to `11:36:47Z`), attempt 1. Fifteen EXPECTED members: the
+  fourteen row scripts, `apk-static` as an inline job, and the four checks - `gate-entry`, `host-checks`,
+  `self-tests-can-fail`, `one-candidate-or-refusal` - plus `gate-entry-post` and `aggregate`.
+- Ledgers: the fifteen `results-*` artifacts of this run, collected into `tools/qa/ledgers/49273363230.tsv`; the aggregate is
+  artifact `16746865855`.
+- Certified rows, all PASS in this run: KFLOW-OPEN, KFLOW-SAVE, KFLOW-TERM, KFLOW-RETURN, KFLOW-GRANT.
+
+**F03 is Verified by this run.**
+
+Scope: on one build, a folder and a file are opened with the picker opened inside the project folder from the launch's own
+document URI and navigated by injected keys, a keyboard edit and Ctrl+S write exactly the expected bytes to the selected
+project file, Ctrl+J returns focus to the editor and a new keystroke lands and saves, and the folder the picker confirmed is
+held as a persisted grant so the project and its saved bytes come back after `am force-stop` with no picker. The grant
+itself is taps in this run and the row says so.
+
+What the run wrote, counted from the fifteen ledgers rather than from the aggregate: 262 rows - 223 PASS, 39 MANUAL,
+0 FAIL. The aggregate's own table agrees row for row (PASS 223, MANUAL 39, every member `OK n of n`). MANUAL and NO-SIGNAL
+never roll up to PASS, and the MANUAL column counts a NO-SIGNAL row as well because `resn()` writes one as MANUAL with
+"NO-SIGNAL: " at the front of its evidence.
+
+**Which rows carry weight and which do not.** F03 is the only step on this tree whose Checks cell declares criterion-level
+claims that this run's rows answer: four clauses, KFLOW-OPEN, KFLOW-SAVE, KFLOW-RETURN, KFLOW-GRANT, all four PASS. KFLOW-TERM
+is a fifth PASS row of the flow script and no clause of F03, so it certifies a row and adds no weight. The other 218 PASS
+rows in this run belong to steps whose cells are plain lists of ids (F06 among them, forty ids and no bracket), and a plain
+list declares what a row asserts but not which clause of which step it answers - so those rows are certified here as rows and
+counted nowhere in the instrument. That is the declaration gap, not a measurement gap, and it is the next thing to close.
+
+Limits:
+
+- Geometry: landscape, the emulator geometry this harness sets and asserts. This entry makes no rotation claim and no
+  portrait claim.
+- The grant leg was proven after `am force-stop`, a cold process restart. It does not cover an LMK kill or a death under
+  memory pressure.
+- The persisted grant is evidenced by `restart.xml` and `restart-bytes.txt`, NOT by a `dumpsys` grant record: the query for
+  `app.keyport.ide` returned not-found, which is an absence and not a refusal. A reader who wants the grant's own record will
+  not find it in this run.
+- The End leg of the picker navigation is not cited as a selection frame: the frame taken after End came back byte-identical
+  to the one before it, so the selection is evidenced by `opened.xml`, where Enter opened the document the selection was on.
+- The open mode is `hybrid` and is named in the gate entry's `mode` field for this member only. **A null `mode` on the other
+  thirteen entries is not "unknown mode": it means the mode rule does not apply to that member.** Only the flow script has an
+  open mode to declare, and reading a null there as a missing fact would invent a question the harness does not have.
+- The population in each gate entry is three numbers and they are not an equality. `written` counts the rows in the results
+  file, `declared` counts the ids the index declares, and `matched` counts the declared ids found in the file. The invariants
+  are `matched == declared` and `written >= declared`; `written` exceeds `declared` legitimately through control rows and
+  nested legs. On this tree caret_rows is 34/31 and gate_walk is 28/17 for exactly that reason, and an earlier rule that
+  required `written == declared` would have redded both. **Do not "fix" this back to an equality.**
+
+History this entry depends on and does not inherit from: commit `8c3b79ef` was committed broken - it deleted
+`land_open_mode` from the flow script without the library that replaces it, and the entry for it would have passed a check
+that never ran the mode. `e2073167` restored it as `tools/qa/lib/land_open_mode.inc.sh` plus the source line, and the closure
+walk then resolved thirteen files. The fourteen solo runs and this gate all ran at or after `e2073167`; nothing here rests on
+the broken commit.
+
+Not covered:
+
+- Any step other than F03. The 218 PASS rows named above certify rows, not weight, because no step declares them as clauses.
+- `gap_rows.sh`'s one NO-SIGNAL row (GAP-FS-REVOKE, MANUAL, `review_by 2026-12-21`): the run could not read its own probe.
+  That is a harness read failure and it is recorded as a gap in the gate entry, not as a product finding.
+- The product's behaviour at any sha other than `0f648853`. The harness sha names the scripts, not the app.
