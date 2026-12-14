@@ -5,7 +5,7 @@ Updated: 2026-12-14
 **The bar, computed from declared criteria and a certifying run's own ledger.**
 
 - denominator: 43 steps in ROADMAP.md, weights summing to 100.0 (tools/weights.py's own numbers)
-- F03 (1.8 of 100.0): 4 declared clause(s), ledger run 49273363230
+- F03 (1.8 of 100.0): 4 declared clause(s), ledger run 49389014918
     [x] KFLOW-OPEN -> PASS
     [x] KFLOW-SAVE -> PASS
     [x] KFLOW-RETURN -> PASS
@@ -21,7 +21,7 @@ Updated: 2026-12-14
     [x] TERM-CONTINUES -> PASS
     [x] TERM-NEWROOT -> PASS
     R18: 8 of 8 clauses covered -> 1.0 of 100.0
-- instrument: 2.8 of 100.0 - the weight of steps whose every declared clause has a passing asserting row (F03, R18)
+- instrument: 2.8 of 100.0 - the weight of steps whose every declared clause has a passing asserting row (F03, R18); R18 was measured on product 4879dcb48dd643851e6eeb28cc0015c757486bb0 (run 49155431960) - not the product this certificate names (0f648853), so this total mixes two builds and is not a figure about one
 - attested: 0.0 of 100.0 - steps whose every clause is manual-only by declaration and signed by a MANUAL row, no date recorded on this tree (no step declares a manual-only clause, so the category exists and is empty)
 - claimed and not re-earned: 19 steps, 52.7 points: F01, F04, F05, F09, F10, F11, F15, F16, F18, F19, F21, R01b, R02, R05, R06, R07, R08, R09, R12
 

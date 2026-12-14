@@ -109,6 +109,50 @@ def certifying_runs():
     return out
 
 
+def ledger_product(run):
+    """the product sha a run's own ledger header names, or None when it names none."""
+    path = os.path.join(LEDGERS, '%s.tsv' % run)
+    if not run or not os.path.exists(path):
+        return None
+    for line in open(path, encoding='utf-8'):
+        m = re.match(r'# build: product ([0-9a-f]{7,40}),', line)
+        if m:
+            return m.group(1)
+    return None
+
+
+def certified_product():
+    """the product the newest CERTIFICATE.md entry names, or None."""
+    text = open(CERT, encoding='utf-8').read() if os.path.exists(CERT) else ''
+    entries = re.findall(r'^## .*?$.*?(?=^## |\Z)', text, re.M | re.S)
+    for e in reversed(entries):
+        m = re.search(r'Product: `([0-9a-f]{7,40})`', e)
+        if m:
+            return m.group(1)
+    return None
+
+
+def other_product_note(steps, certified, product_of, cert_product):
+    """A sentence naming every counted step whose ledger was measured on a DIFFERENT product, or ''.
+
+    THE INSTRUMENT TOTAL IS A SUM ACROSS BUILDS AND IT READ LIKE A FIGURE ABOUT ONE. R18's 1.0 was measured on product
+    4879dcb4, which is not an ancestor of main and is not on the build anyone installs, while F03's 1.8 is on the
+    certificate's product. Printed as a bare "2.8 of 100.0" the total was read as one build's score. The rule that a
+    number carries its tree cannot be remembered at every place the number is printed, so the printer says it.
+    """
+    if not cert_product:
+        return ''
+    out = []
+    for s in steps:
+        p = product_of(certified.get(s))
+        if p and not (cert_product.startswith(p) or p.startswith(cert_product)):
+            out.append('%s was measured on product %s (run %s)' % (s, p, certified.get(s)))
+    if not out:
+        return ''
+    return ('; '.join(out) + ' - not the product this certificate names (%s), so this total mixes two builds and is not a'
+            ' figure about one' % cert_product[:8])
+
+
 def ledger(run):
     """{id: verdict} for one run's own row artifacts, or None when no ledger file exists."""
     path = os.path.join(LEDGERS, '%s.tsv' % run)
@@ -295,6 +339,15 @@ def self_test():
          any('DECLARATION PROBLEM' in l and 'SIGNED-2' in l for l in blines), blines)
     case('a mixed declaration reports as unmeasured with the reason',
          any('MIXED declaration' in l and 'NEITHER subtotal' in l for l in lines), lines)
+    # THE MIXED-PRODUCT NOTE, in both directions: a counted step measured elsewhere is named with its product, and a
+    # total whose counted steps are all on this product says nothing extra.
+    prods = {'RUN1': '4879dcb4', 'RUN2': '0f648853'}
+    note = other_product_note(['R18', 'F03'], {'R18': 'RUN1', 'F03': 'RUN2'}, lambda r: prods.get(r), '0f648853fd77')
+    case('a counted step measured on another product is named with that product',
+         'R18 was measured on product 4879dcb4' in note and 'F03 was measured' not in note, note)
+    case('and the note says the total is not a figure about one build', 'mixes two builds' in note, note)
+    case('a total whose counted steps are all on this product carries no note',
+         other_product_note(['F03'], {'F03': 'RUN2'}, lambda r: prods.get(r), '0f648853fd77') == '')
     print('progress self-test: %d case(s) wrong' % bad)
     return 1 if bad else 0
 
@@ -318,8 +371,10 @@ def main(argv):
     lines, instrument, attested, instrument_steps, attested_steps = compute(weights, certified, declared, get_ledger, total)
     head = ['denominator: %d steps in ROADMAP.md, weights summing to %s (tools/weights.py\'s own numbers)'
             % (len(rows), total)]
-    tail = ['instrument: %s of %s - the weight of steps whose every declared clause has a passing asserting row (%s)'
-            % (round(instrument, 1), total, ', '.join(instrument_steps) or 'no step'),
+    mix = other_product_note(instrument_steps, certified, ledger_product, certified_product())
+    tail = ['instrument: %s of %s - the weight of steps whose every declared clause has a passing asserting row (%s)%s'
+            % (round(instrument, 1), total, ', '.join(instrument_steps) or 'no step',
+               ('; ' + mix) if mix else ''),
             'attested: %s of %s - steps whose every clause is manual-only by declaration and signed by a MANUAL row,'
             ' no date recorded on this tree (%s)'
             % (round(attested, 1), total,
