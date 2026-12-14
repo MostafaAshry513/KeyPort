@@ -122,14 +122,32 @@ def run(entries_path, repo, stale_ok=None):
     return out
 
 
-def announced_stale(rng, repo=None):
-    """(scripts, refusal) for a range: the scripts it announces as moved, or the reasons the announcement does not hold.
+def announced_stale(rng, repo=None, entries=None):
+    """(scripts, refusal): the scripts ANNOUNCED as moved since each stale entry was last refreshed, or the reasons an
+    announcement does not hold.
 
-    ONE IMPLEMENTATION, NOT TWO: the count and the announcement are lib_entries_check's, the same reader the push already
-    runs, so the number in the commit message and the set this check tolerates cannot disagree.
+    THE ANNOUNCEMENT IS A PROPERTY OF THE HISTORY, NOT OF ONE PUSH. The first version read only the range a push was adding,
+    so an entry announced by the commit that moved it went back to blocking the very next push - and the edit that has to
+    land before the solo run could not land at all. The range that matters for an entry is from the commit it names
+    (run_commit) to HEAD: that is where a commit has to have said, in its own message, how many entries it moves.
+
+    ONE IMPLEMENTATION, NOT TWO: the count and the announcement are lib_entries_check's, the same reader the push runs, so
+    the number in the commit message and the set this check tolerates cannot disagree.
     """
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import lib_entries_check
+    out, refusal = set(), []
+    for e in entries or []:
+        script = e.get('script') or ''
+        rc = str(e.get('run_commit') or '')
+        if not script or not rc:
+            continue
+        moved, found = lib_entries_check.announced_scripts('%s..HEAD' % rc, root=repo)
+        refusal += found
+        if script in moved:
+            out.add(script)
+    if out:
+        return out, refusal
     return lib_entries_check.announced_scripts(rng, root=repo)
 
 
@@ -182,7 +200,8 @@ def main(argv):
         return self_test()
     stale_ok, refusal = (set(), [])
     if a.pushed_range:
-        stale_ok, refusal = announced_stale(a.pushed_range, a.repo)
+        doc = json.load(open(a.entries, encoding='utf-8'))
+        stale_ok, refusal = announced_stale(a.pushed_range, a.repo, doc.get('entries', []))
     for r in refusal:
         print('ENTRY: ' + r)
     probs = [p for p in run(a.entries, a.repo, stale_ok) if not p.startswith('STALE ')]
