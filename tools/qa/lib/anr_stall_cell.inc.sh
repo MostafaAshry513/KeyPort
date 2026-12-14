@@ -70,12 +70,49 @@ ANR_LOG=""
 # USAGE: sig=$(anr_stall_open_signal "$dump" "$FIX"); [ -n "$sig" ] && ... ; anr_stall_open_ok "$dump" "$FIX" && ...
 ANR_OPEN_TEXT='line of text 0 abcdefghijklmnop'
 ANR_OPEN_FAIL='Cannot open file'
-anr_stall_open_signal() { # $1 = a dump, $2 = the name a tab would carry; prints text, name, or nothing
-  local f=${1:-} name=${2:-}
+# A CAPPED TAB STATES ITS OWN CONDITION, AND THAT IS THE STRONGEST SIGNAL AVAILABLE FOR THIS CELL'S OWN FIXTURE.
+# The fixture is 14 MB, so it opens as a capped preview - and a capped preview has no editor node in the dump at all
+# (bigfile_rows.sh:351-352, verified there), which is why the content signal above can never fire for it. What a capped
+# tab does publish is its status line: LargeOpen.kt:42 composes "read-only, first ${VIEW_BYTES shr 20} of
+# ${fullSize shr 20} MB", bigfile_rows.sh:4-5 records the same string from a run ("read-only, first 1 of 14 MB"), and 34
+# recorded dumps on this tree carry it. So the size the app reports is compared with the size of the fixture this cell
+# just built: a match is the document saying what it is, and a mismatch is a fixture change showing up as a mismatch
+# rather than as a signal that quietly stopped firing.
+ANR_OPEN_CAPPED='read-only, first '
+anr_stall_capped_read() { # $1 = a dump: the status line's "read-only, first N of M MB", or nothing
+  local f=${1:-}
+  [ -n "$f" ] && [ -f "$f" ] || { printf ''; return 0; }
+  grep -o 'read-only, first [0-9][0-9]* of [0-9][0-9]* MB' "$f" | head -1
+}
+anr_stall_capped_size() { # $1 = the status string: the M in "of M MB", or nothing
+  printf '%s' "${1:-}" | sed -n 's/.* of \([0-9][0-9]*\) MB$/\1/p'
+}
+anr_stall_capped_ok() { # $1 = a dump, $2 = the fixture's size in bytes: true when the status line names that size
+  local got m
+  got=$(anr_stall_capped_read "${1:-}")
+  [ -n "$got" ] || return 1
+  m=$(anr_stall_capped_size "$got")
+  [ -n "$m" ] && [ "$m" = "$(( ${2:-0} >> 20 ))" ]
+}
+anr_stall_capped_note() { # $1 = a dump, $2 = the fixture's size in bytes: what was read beside what was expected
+  local got
+  got=$(anr_stall_capped_read "${1:-}")
+  if [ -n "$got" ]; then
+    printf "read '%s', expected 'of %s MB'" "$got" "$(( ${2:-0} >> 20 ))"
+  else
+    printf "read no capped status line, expected 'read-only, first N of %s MB'" "$(( ${2:-0} >> 20 ))"
+  fi
+}
+anr_stall_open_signal() { # $1 = dump, $2 = the tab name, $3 = the fixture's size in bytes; prints status, text, name, or nothing
+  local f=${1:-} name=${2:-} size=${3:-}
   [ -n "$f" ] && [ -f "$f" ] || { printf ''; return 0; }
   grep -qF "$ANR_OPEN_FAIL" "$f" && { printf ''; return 0; }
+  if [ -n "$size" ] && anr_stall_capped_ok "$f" "$size"; then printf 'status'; return 0; fi
   if grep -qF "$ANR_OPEN_TEXT" "$f"; then printf 'text'; return 0; fi
-  if [ -n "$name" ] && grep -qF "$name" "$f"; then printf 'name'; return 0; fi
+  # THE WEAKEST SIGNAL IS THE APP'S OWN TAB CHROME, NOT THE NAME ANYWHERE ON SCREEN. dump.inc.sh's tab_open reads
+  # "Close tab <name>" out of the dump, which a recent-files list or a picker cannot satisfy; before this, any node on
+  # screen carrying the name counted, and that hole was named in the report that asked for this tightening.
+  if [ -n "$name" ] && tab_open "$f" "$name"; then printf 'name'; return 0; fi
   printf ''
 }
 anr_stall_open_ok() { [ -n "$(anr_stall_open_signal "${1:-}" "${2:-}")" ]; }

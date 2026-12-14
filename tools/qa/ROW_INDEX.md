@@ -139,11 +139,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BC4 | breadcrumb_rows.sh | 139 | asserting | - | - | - |
 | BC5 | breadcrumb_rows.sh | 154 | asserting | - | - | - |
 | BCPRE | breadcrumb_rows.sh | 119 | asserting | - | - | - |
-| BIG-CAP | bigfile_rows.sh | 606 | asserting | - | BIG_SIZE | R01a |
-| BIG-NO-EDIT | bigfile_rows.sh | 858 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 765 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 782 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 787 | asserting | - | - | R01a |
+| BIG-CAP | bigfile_rows.sh | 605 | asserting | - | BIG_SIZE | R01a |
+| BIG-NO-EDIT | bigfile_rows.sh | 857 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 764 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 781 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 786 | asserting | - | - | R01a |
 | BOOT | r12_rows.sh | 110 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 138 | asserting | - | BOOT_ROWS (proximity) | - |
 | BRACKET-AUTOCLOSE | bracket_rows.sh | 249 | asserting | - | - | - |
@@ -258,13 +258,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | EF24-pre | qa_features.sh | 113 | asserting | - | - | - |
 | EF25 | qa_features.sh | 125 | asserting | - | - | - |
 | EF26 | qa_features.sh | 127 | asserting | - | - | - |
-| ENC-ROUNDTRIP | bigfile_rows.sh | 939 | asserting | - | - | F19 |
+| ENC-ROUNDTRIP | bigfile_rows.sh | 938 | asserting | - | - | F19 |
 | ENV-ADB | lib/env_precondition.inc.sh | 65 | asserting | - | - | - |
 | ENV-APP | lib/env_precondition.inc.sh | 83 | asserting | - | - | - |
 | ENV-KVM | lib/env_precondition.inc.sh | 49 | asserting | - | - | - |
 | ENV-SSHD | lib/env_precondition.inc.sh | 96 | asserting | - | - | - |
 | ERR-SHOWN | term_pane_facts.sh | 246 | asserting | - | - | F06 |
-| EXTERNAL-CHANGE | bigfile_rows.sh | 546 | asserting | - | - | R01a |
+| EXTERNAL-CHANGE | bigfile_rows.sh | 545 | asserting | - | - | R01a |
 | F01-CLEAN-START | run_f01_f22.sh | 797 | manual | - | FRESH_RC | F01 |
 | F01-CLEAN-START | run_f01_f22.sh | 799 | asserting | - | FRESH_RC (proximity) | F01 |
 | F01-CLOSETAB | run_f01_f22.sh | 834 | asserting | - | - | F01 |
@@ -673,10 +673,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PANEL-ROUTE | r11a_hunk_rows.sh | 194 | manual | - | - | - |
 | PANEL-ROUTE | r11a_hunk_rows.sh | 196 | asserting | - | - | - |
 | PANEL-STAGE | r11a_hunk_rows.sh | 202 | asserting | - | - | - |
-| PERSIST-KILL-KIND | persist_rows.sh | 280 | manual | - | - | F20 |
-| PERSIST-KILL-KIND | persist_rows.sh | 285 | manual | - | - | F20 |
-| PERSIST-REOPEN | persist_rows.sh | 317 | asserting | - | LSP_N | F20 |
-| PERSIST-UNSAVED | persist_rows.sh | 349 | asserting | - | - | F20 |
+| PERSIST-KILL-KIND | persist_rows.sh | 279 | manual | - | - | F20 |
+| PERSIST-KILL-KIND | persist_rows.sh | 284 | manual | - | - | F20 |
+| PERSIST-REOPEN | persist_rows.sh | 316 | asserting | - | LSP_N | F20 |
+| PERSIST-UNSAVED | persist_rows.sh | 348 | asserting | - | - | F20 |
 | PICKER-URI-ENTER | picker_initial_uri_probe.sh | 87 | manual | - | - | - |
 | PICKER-URI-ENTER | picker_initial_uri_probe.sh | 96 | manual | - | - | - |
 | PICKER-URI-ENTER | picker_initial_uri_probe.sh | 102 | manual | - | - | - |

@@ -10,6 +10,7 @@
 # the harness can red this self-test rather than take its word.
 set -u
 . "$(dirname "$0")/lib/anr_stall_cell.inc.sh"
+. "$(dirname "$0")/lib/dump.inc.sh"   # tab_open lives with the other dump readers
 fails=0; cases=0
 chk() { cases=$((cases+1)); if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1 (want '$3', got '$2')"; fails=$((fails+1)); fi; }
 
@@ -72,7 +73,7 @@ XML
 # PAYLOAD kind=synthetic assumption="a tab's title reaches the dump as a text node, which is what r15a_rows.sh:89 waits for after a VIEW"
 cat > "$TO/open-name.xml" <<XML
 <?xml version='1.0' encoding='UTF-8'?>
-<hierarchy><node text="$FIXNAME" class="android.widget.TextView" /></hierarchy>
+<hierarchy><node text="$FIXNAME" content-desc="Close tab $FIXNAME" class="android.widget.TextView" /></hierarchy>
 XML
 # PAYLOAD kind=synthetic assumption="an idle KeyPort screen shows untitled.txt and no editor text, as the 492 recorded dumps on this tree show"
 cat > "$TO/nothing.xml" <<XML
@@ -88,6 +89,26 @@ chk "a tab naming it with no dialog is the weaker open" "$(anr_stall_open_signal
 chk "a screen with neither is not an open" "$(anr_stall_open_signal "$TO/nothing.xml" "$FIXNAME")" ""
 chk "the why clause names the dialog when the dialog is what is there" "$(anr_stall_open_why "$TO/fail.xml" "$FIXNAME" | grep -c 'failure dialog')" "1"
 chk "and the why clause names the missing signals when there is no dialog" "$(anr_stall_open_why "$TO/nothing.xml" "$FIXNAME" | grep -c 'neither the document')" "1"
+# A CAPPED TAB'S STATUS LINE IS THE STRONGEST SIGNAL, AND IT IS THE ONLY ONE THIS CELL'S OWN FIXTURE CAN PRODUCE: the
+# fixture is 14 MB, so it opens as a capped preview, and a capped preview has no editor node in the dump at all
+# (bigfile_rows.sh:351-352). The size the app reports is compared with the fixture's size, so a fixture change is a
+# mismatch rather than a signal that quietly stopped firing.
+# PAYLOAD kind=synthetic assumption="a capped tab publishes 'read-only, first 1 of 14 MB' on its status line, as 34 recorded dumps in this tree carry it (LargeOpen.kt:42)"
+cat > "$TO/capped.xml" <<XML
+<?xml version='1.0' encoding='UTF-8'?>
+<hierarchy><node text="Plain text, no grammar for .txt  Ln 1, Col 1  read-only, first 1 of 14 MB  UTF-8  LF" class="android.widget.TextView" /></hierarchy>
+XML
+# PAYLOAD kind=synthetic assumption="a screen can name the fixture without it being open - a recent-files list - so a name in a text node is not a tab"
+cat > "$TO/recent.xml" <<XML
+<?xml version='1.0' encoding='UTF-8'?>
+<hierarchy><node text="$FIXNAME" class="android.widget.TextView" /></hierarchy>
+XML
+FSIZE_CAP=14688890
+chk "a capped tab's status line naming the fixture's size is an open" "$(anr_stall_open_signal "$TO/capped.xml" "$FIXNAME" "$FSIZE_CAP")" "status"
+chk "and the same dump against a fixture of a different size is not an open" "$(anr_stall_open_signal "$TO/capped.xml" "$FIXNAME" 15728640)" ""
+chk "the mismatch is reported as what was read beside what was expected" "$(anr_stall_capped_note "$TO/capped.xml" 15728640)" "read 'read-only, first 1 of 14 MB', expected 'of 15 MB'"
+chk "a name in a text node is not a tab" "$(anr_stall_open_signal "$TO/recent.xml" "$FIXNAME" "")" ""
+chk "and the app's own tab chrome is what makes it one" "$(anr_stall_open_signal "$TO/open-name.xml" "$FIXNAME" "")" "name"
 rm -rf "$TO"
 
 if [ "$fails" -eq 0 ]; then echo "anr_stall_cell: $cases cases, $cases PASS"; else echo "anr_stall_cell: $cases cases, $((cases-fails)) PASS, $fails FAIL"; fi

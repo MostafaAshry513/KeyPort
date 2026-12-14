@@ -240,7 +240,6 @@ sfield() { # status fields, key : the value
   printf '%s\n' "$1" | sed -n "s/^$2=//p" | head -1
 }
 # WHICH FILE IS OPEN IS THE TAB, AND THE TAB'S NAME LIVES IN ITS CONTENT-DESC: "Close tab <name>".
-tab_open() { grep -q "content-desc=\"Close tab $2\"" "$OUT/$1.xml" 2>/dev/null; }
 # IS THE GOTO PROMPT UP? Its field is labelled "Go to line: " and its affordance "(Enter go)", so a dump says which state the screen
 # was in - a prompt that is still up means the Enter never submitted, and a prompt that is gone with no status line means something
 # else closed it. The two readings decide whether a missing jump is the harness or the app.

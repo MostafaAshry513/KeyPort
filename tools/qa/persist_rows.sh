@@ -174,7 +174,6 @@ grep_since() { # mark, regex : the first line after the mark matching the regex
 # WHICH FILE IS OPEN IS THE TAB, AND THE TAB'S NAME LIVES IN ITS CONTENT-DESC: "Close tab <name>". The tab's visible text node is the
 # name with a "\u25cf " prefix when the buffer is modified, and it can be scrolled out of the strip - which is why the name is read
 # from the content-desc and the marker is read separately.
-tab_open() { grep -q "content-desc=\"Close tab $2\"" "$OUT/$1.xml" 2>/dev/null; }
 # HARDENING, NOT A GATE: the id is recorded when the app emits it and its absence is not this row's verdict. An id is durable where
 # a rendered string is not, so it is worth carrying whenever it appears.
 id_note() { local l; l=$(ev_since "$1" "$2"); [ -z "$l" ] || printf '; id=%s %s' "$2" "$(printf '%s' "$l" | cut -c1-120)"; }
