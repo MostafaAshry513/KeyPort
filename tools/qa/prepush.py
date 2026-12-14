@@ -61,7 +61,7 @@ def missing(drop=None):
 # because the wall killed it both used to exit non-zero, so "push refused" said nothing about the tree. The outcomes are
 # PASS (0), RED (1) and INCOMPLETE (3): RED names the subject and is a verdict about the tree, INCOMPLETE says how many
 # subjects were recorded and that the next attempt resumes, and it never reads like a failure.
-STATE = {'tree': '', 'total': 0, 'done': 0, 'red': []}
+STATE = {'tree': '', 'total': 0, 'done': 0, 'red': [], 'current': '', 'index': 0, 'started': 0.0}
 
 
 def _incomplete(signum, frame):
@@ -70,6 +70,10 @@ def _incomplete(signum, frame):
     print('\nprepush: INCOMPLETE - the pass did not finish: %d of %d subject(s) recorded at tree %s, %d remaining. '
           'This is NOT a verdict about the tree: no subject has failed, the pass simply ran out of wall. Run it again '
           'and it resumes where this one stopped.' % (done, total, STATE['tree'], max(0, total - done)), flush=True)
+    if STATE.get('current'):
+        print('prepush: stopped inside subject %d of %d, "%s", which had been running %ds when the call ended - a slow subject, '
+              'not a wedge, if that number is under its known wall; run it again and it is recorded once it finishes inside a call.'
+              % (STATE['index'], total, STATE['current'], int(time.time() - STATE['started'])), flush=True)
     raise SystemExit(3)
 
 
@@ -392,8 +396,10 @@ def summary(names=None, runner=None, path=None):
             skipped += 1
             continue
         buf = io.StringIO()
+        STATE['current'], STATE['index'], STATE['started'] = n, names.index(n) + 1, time.time()
         with contextlib.redirect_stdout(buf):
             rc = run(n)
+        STATE['current'] = ''
         # FLUSHED PER LINE. A piped run buffers, so a pass that is interrupted - or one whose output is being read
         # while it runs - shows nothing at all until it exits, which is the same "no reading" shape as a silent check.
         print(('PASS  ' if rc == 0 else 'FAIL  ') + n + ('' if rc == 0 else '  (exit %d)' % rc), flush=True)
