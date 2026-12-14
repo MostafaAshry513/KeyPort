@@ -1,41 +1,19 @@
-# Scripts that source a gated emitter (lib/row_cells.inc.sh or lib/rows.inc.sh) and then define their own res/resn/resm
-# at top level, so the local definition wins and the evidence gate never runs in that script. "<file> <emitter>".
+# Emitter pairs this check reds on: a script that sources the file which PROVIDES an emitter, and then defines its own.
 #
-# EACH LINE IS NAMED DEBT AND THE LIST ONLY SHRINKS. A shadowed pair that is not here reds, and a pair here that is gone
-# reds too. Deleting the copy is what moves a line; nothing else does, and a file that stops shadowing moves into the plain
-# bucket of the copy census in the same commit, which is progress even though the plain number rises.
+# Format: <script> <emitter>   # what moves it - one reviewed line per pair, and a line that stops shadowing is red.
 #
-# WHAT IS NOT HERE, because it is not debt: a REDIRECT (an indented, conditional override routing rows to the shared
-# emitter - fold_rows.sh:221 is the only one) and a FIXTURE EMITTER (a definition inside a quoted heredoc in
-# host_gate_selftest.sh, table_selftest.sh or row_window_selftest.sh). The check knows both by rule, not by baseline.
-# row_window_selftest.sh's res() is the fixture emitter that the earlier census counted as a shadowed copy: the shadowed
-# population is 24 files / 29 pairs, not 25 / 30.
-bigfile_rows.sh resn  # rides the batch
-bracket_rows.sh resn  # rides the batch
-caret_rows.sh res  # rides the batch
-caret_rows.sh resn  # rides the batch
-fling_probe.sh res  # rides the batch
-fling_probe.sh resm  # rides the batch
-fold_mc_rows.sh res  # rides the batch
-fold_mc_rows.sh resm  # rides the batch
-gap_rows.sh resn  # rides the batch
-gate_walk.sh resn  # rides the batch
-land_keyboard_flow.sh resn  # rides the batch
-merged_flip_rows.sh resn  # rides the batch
-pal_rail_rows.sh resn  # rides the batch
-persist_rows.sh resn  # rides the batch
-picker_initial_uri_probe.sh resn  # rides the batch
-pty_rows.sh resn  # rides the batch
-qa_touch.sh res  # rides the batch
-qa_touch.sh resm  # rides the batch
-qa_touch.sh resn  # rides the batch
-remote_open_probe.sh resn  # rides the batch
-subfolder_back_to_root.sh resn  # rides the batch
-subfolder_restart_dirty.sh resn  # rides the batch
-subfolder_switch.sh resn  # rides the batch
-term_cwd_identity.sh resn  # rides the batch
-term_newroot_explicit.sh resn  # rides the batch
-term_notice_ungranted.sh resn  # rides the batch
-term_pane_facts.sh resn  # rides the batch
-terminal_exec_probe.sh resn  # rides the batch
-terminal_switch_control.sh resn  # rides the batch
+# WHY THIS LIST IS THREE AND NOT TWENTY-NINE. The first version of this check reddened any script that sourced ANY gated lib
+# and then defined its own res, resn or resm, and it counted 29 pairs across 24 files. Twenty-six of those shadowed nothing:
+# the two libraries do not provide the same emitters (lib/row_cells.inc.sh provides res and resm, lib/rows.inc.sh provides
+# resn), so a file that sourced one and defined the other's emitter replaced nothing at all. Those 26 did not move because
+# anything was fixed - they moved because the check was wrong about them. They are now counted as plain copies (116 of them,
+# 119 pairs in all), and plain copies are the deletion batch's business rather than a defect of this check.
+#
+# pty_rows.sh's resn is one of the 26, not one of the true shadows: it sources lib/row_cells.inc.sh only, and its own
+# comment (pty_rows.sh:32) says so - "does not source rows.inc.sh, so the contract is repeated here". The provider rule
+# makes that file's resn a plain copy, and this list says three rather than four for that reason.
+#
+# The three below are real: the file sources the provider, and the later definition wins over it.
+caret_rows.sh res   # sources row_cells.inc.sh at :39 and defines its own res at :237, which is later
+qa_touch.sh res   # sources row_cells.inc.sh at :11 and defines its own res at :128
+qa_touch.sh resm   # and its own resm at :213
