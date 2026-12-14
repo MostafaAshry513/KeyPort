@@ -16,6 +16,7 @@
 APK=$1; OUT=${2:-r06-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -57,8 +58,8 @@ print(-1, -1)
 PYX
 }
 resn() { # id feature evidence : PRECONDITION. The row ran and could not measure; never a pass, never a FAIL.
-  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
-  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
+  local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 tap_text() { dump "$1" >/dev/null
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
@@ -73,13 +74,11 @@ PYX
 }
 tapt()  { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
 alive() { $ADB shell pidof $PKG >/dev/null; }
-crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
-  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
-  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0; return 1; }
+
 res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 row() { if [ "${FOCUS_OFF:-0}" = 1 ]; then
     if [ "$3" = 1 ]; then res "$1-CTRL" "$2 [control build: focus does not move]" 0 "$4"; else res "$1-CTRL" "$2 [control build: focus does not move]" 1 "$4"; fi
   else res "$1" "$2" "$3" "$4"; fi; }

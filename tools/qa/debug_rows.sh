@@ -19,6 +19,7 @@ APK=$1; OUT=${2:-dbg-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 MARK=/home/qa/dbgm; FIX=/home/qa/dbg.py
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 # THE COLD START IS THE LIBRARY'S NOW (kp-188), AND THIS FILE'S SHAPE DIFFERED IN TWO WAYS. It called $ADB rather than
 # adb, and the library calls adb: this script sets ADB for its own commands and the app-start steps now use the plain
@@ -59,16 +60,14 @@ status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
 stlnr() { local v=""; for i in 1 2 3; do v=$(stln "$1"); [ -n "$v" ] && break; sleep 1; done; echo "$v"; }
 alive() { $ADB shell pidof $PKG >/dev/null; }
-crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
-  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
-  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0; return 1; }
+
 res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
-resn() { echo "| $1 | $2 | MANUAL | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL $3"; }   # PRECONDITION: the row could not reach its subject; never a PASS, never a FAIL on the feature
+resn() { echo "| $1 | $2 | MANUAL | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL $3"; }   # PRECONDITION: the row could not reach its subject; never a PASS, never a FAIL on the feature; row_window_close
 # THE FILE IS PROVEN OPEN BEFORE F9 IS JUDGED. Run 48313065421's dbg1-start picture shows only the Welcome tab: no dbg.py, so no F9 had
 # a line to land on and pdb never started, and DBG1/DBG2 reported FAIL for a window with no document in it. The tab strip is read
 # (a node 'dbg.py', optionally with the modified dot) and so is the caret line; a file that did not open is retried once.

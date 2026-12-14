@@ -6,6 +6,7 @@
 APK=$1; OUT=${2:-viewer-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"; : > "$OUT/bdfit.txt"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 anr_suppress "$OUT" setup || true
 printf '| Row | What it shows | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -17,17 +18,13 @@ CTRL=113
 declare -A K=([o]=43 [g]=35)
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 alive() { adb shell pidof $PKG >/dev/null; }
-crashed(){
-  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
-  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
-  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
-  return 1; }
+
 dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 tap_text() {
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   python3 - "$OUT/$1.xml" "$2" <<'PYX'

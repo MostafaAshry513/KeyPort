@@ -231,15 +231,15 @@ PYX
 # GATE 22 takes of a leg whose instrument was missing, applied one level down. It is written in the status cell so
 # control_assert.py counts it, and with 'NO-SIGNAL: ' in the evidence cell so this script's own exit-2 gate sees it.
 nosig() { # id feature why
-  echo "| $1 | $2 | NO-SIGNAL | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL $3"
+  echo "| $1 | $2 | NO-SIGNAL | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL $3"; row_window_close
 }
 
 res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   [ "${SUBJECT:-1}" = 0 ] && { nosig "$1" "$2" "$SUBJECT_WHY"; return; }
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 ROWN=0; ROWPASS=0
 # A row whose precondition fails has not tested anything: the caret is not on an identifier, the palette
@@ -248,7 +248,7 @@ ROWN=0; ROWPASS=0
 # means the row did not apply to this build. PRECONDITION says the row ran, its setup did not hold, and
 # the row therefore says nothing about the feature.
 precond() { # id feature why
-  echo "| $1 | $2 | PRECONDITION | $3 |" >> "$OUT/results.md"; echo "$1 PRECONDITION $3"; }
+  echo "| $1 | $2 | PRECONDITION | $3 |" >> "$OUT/results.md"; echo "$1 PRECONDITION $3"; row_window_close; }
 
 row() { # id feature ok evidence
   ROWN=$((ROWN+1)); [ "${SUBJECT:-1}" = 1 ] && [ "$3" = 1 ] && ROWPASS=$((ROWPASS+1))
@@ -265,6 +265,7 @@ APK=$1; OUT=${2:-lsp-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 FIX=/tmp/pylsp_fixture.py
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -308,9 +309,7 @@ PYX
 }
 tapt()  { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
 alive() { $ADB shell pidof $PKG >/dev/null; }
-crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
-  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
-  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0; return 1; }
+
 goto()  { ctrl g; txt "$1"; key enter; sleep 1; }
 tapup() { $ADB shell input tap 400 600; sleep 2; }
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
@@ -326,11 +325,9 @@ def greet(name):
     """Say hello to name."""
     return "hi " + name
 
-
 def main():
     print(greet("world"))
     greet("again")
-
 
 x = 1 + 2
 PYF
@@ -339,11 +336,9 @@ def greet(name):
     """Say hello to name."""
     return "hi " + name
 
-
 def main():
     print(greet("world"))
     greet("again")
-
 
 x=1+2
 PYF

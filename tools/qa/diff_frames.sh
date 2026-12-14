@@ -10,6 +10,7 @@ APK=$1; OUT=${2:-diff-out}; PKG=app.keyport.ide; export KP_PKG=$PKG
 . "$(dirname "$0")/lib_cell.sh"   # cell(): one definition of the table-cell sanitiser, shared with preview_rows.sh
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 # THE COLD START IS THE LIBRARY'S NOW (kp-190), AND THIS FILE'S SHAPE DIFFERED IN TWO WAYS. It waited by dumping through
 # its own dump/has helpers where the library waits on texts; and it accepted only the status bar, not the Welcome panel.
@@ -51,15 +52,11 @@ shot()  { hidekb; adb exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { hidekb; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
 has()   { grep -q "$1" "$OUT/$2.xml"; }
 alive() { adb shell pidof $PKG >/dev/null; }
-crashed(){
-  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
-  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
-  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
-  return 1; }
+
 res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $(cell "$4") |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $(cell "$4") |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 tap_text() {
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
@@ -155,7 +152,7 @@ while [ "$DTRY" -lt 2 ] && [ "$DV" = NOSIGNAL ]; do
   ALTDTXT=$(sudo cat /home/qa/altd.txt 2>/dev/null | tr -d '\r\n')
   # A crash or a dead app during the row is the row's own failure, so it can never be excused as NO-SIGNAL.
   if ! alive; then DV=FAIL; ALTDTXT="$ALTDTXT (the app was not running when the row finished)"; break; fi
-  if crashed; then DV=FAIL; ALTDTXT="$ALTDTXT (a crash is in logcat)"; break; fi
+  if crashed "${ROWLOG:-}"; then DV=FAIL; ALTDTXT="$ALTDTXT (a crash is in logcat)"; break; fi
   if has 'working tree vs HEAD' dterm; then DV=FAIL
   elif [ "$ALTDTXT" = alpha ]; then DV=PASS
   elif [ "$ALTDTXT" = "alpha beta" ]; then DV=FAIL
@@ -165,7 +162,7 @@ DDET="frame dterm-altd.png; attempts $DTRY; pane open: $(has 'working tree vs HE
 case "$DV" in
   PASS) res DTERM "NO-CONTROL guard: Alt+D in the terminal is readline kill-word, the shell ran 'echo alpha' and no pane opened" 1 "$DDET" ;;
   FAIL) res DTERM "NO-CONTROL guard: Alt+D in the terminal is readline kill-word, the shell ran 'echo alpha' and no pane opened" 0 "$DDET" ;;
-  *) echo "| DTERM | NO-CONTROL guard: Alt+D in the terminal is kill-word | NO-SIGNAL | the typed line did not reach the shell intact in $DTRY attempts, so the chord was not tested; $DDET |" >> "$OUT/results.md"; echo "DTERM NO-SIGNAL" ;;
+  *) echo "| DTERM | NO-CONTROL guard: Alt+D in the terminal is kill-word | NO-SIGNAL | the typed line did not reach the shell intact in $DTRY attempts, so the chord was not tested; $DDET |" >> "$OUT/results.md"; echo "DTERM NO-SIGNAL" ; row_window_close ;;
 esac
 line exit; sleep 2
 palcmd "Terminal: Close Terminal"; sleep 2
@@ -297,7 +294,7 @@ fitrows() { uirows "$OUT/$1.xml" fit; }
 # sp->px is not linear on Android 14+ (nonlinear font scaling), so floor(18.sp) at 1.3 or 1.5 must be read from the
 # dump pitch, not computed from the scale. INFO rows are never PASS.
 envinfo() { local ev; ev="sdk $(adb shell getprop ro.build.version.sdk | tr -d '\r'), font_scale $(adb shell settings get system font_scale | tr -d '\r'), $(uirows "$OUT/$2.xml" geom | tr -d '\r' | sed 's/^/header_bottom footer_top L pitch n: /')"
-  echo "| ENV-$1 | density $(adb shell wm density | tr -d '\r' | tr '\n' ' ')| INFO | $(cell "$ev") |" >> "$OUT/results.md"; }
+  echo "| ENV-$1 | density $(adb shell wm density | tr -d '\r' | tr '\n' ' ')| INFO | $(cell "$ev") |" >> "$OUT/results.md"; row_window_close; }
 openfile scroll.txt; diffopen rh10-rows
 envinfo 1.0 rh10-rows
 N10=$(nrows rh10-rows)
@@ -348,7 +345,7 @@ if [ -f "$BASEF" ]; then
   if [ "$RB10" -le 0 ]; then CHROME=0; CTNOTE="; content box not found in the dump, so the chrome comparison cannot run"; fi
   res DLAND "landscape chrome is unchanged against the baseline dump, measured from the app's own content edges (header bottom from the content top, footer top up from the content bottom, both within 2 px) and at 1.0, 1.3 and 1.5 the drawn rows n == floor(L / P); the list height is not compared because it shrinks with any top inset" $([ "$CHROME" = 1 ] && [ "$GOK" = 1 ] && has 'Esc close' rh10-rows && has 'Ctrl+R refresh' rh10-rows && echo 1 || echo 0) "header bottom $HBR from the content top (absolute $HB10, content top $CT10, content bottom $RB10) vs baseline $BHB; footer top $BOTR up from the content bottom vs baseline $BOTB; list $L10 not compared; status bar pinned hidden: $PINOK ($PIN), systemui nodes in the dump: $SYSB$CTNOTE; $GEOMTXT"
 else
-  echo "| DLAND | landscape chrome unchanged against a baseline dump, measured from the app's own content edges, and n == floor(L / P) at 1.0, 1.3 and 1.5 | MANUAL | $(cell "no tools/qa/diff_land_baseline.txt, so the chrome comparison did not run; geometry: $([ "$GOK" = 1 ] && echo ok || echo WRONG); $GEOMTXT") |" >> "$OUT/results.md"; echo "DLAND MANUAL no baseline"
+  echo "| DLAND | landscape chrome unchanged against a baseline dump, measured from the app's own content edges, and n == floor(L / P) at 1.0, 1.3 and 1.5 | MANUAL | $(cell "no tools/qa/diff_land_baseline.txt, so the chrome comparison did not run; geometry: $([ "$GOK" = 1 ] && echo ok || echo WRONG); $GEOMTXT") |" >> "$OUT/results.md"; echo "DLAND MANUAL no baseline"; row_window_close
 fi
 key esc; sleep 1
 adb shell settings put system font_scale 1.0; sleep 4
@@ -418,7 +415,7 @@ if [ "${DJN:-0}" -lt 4 ] || [ "${DJN:-0}" -ge "${DJFULL:-0}" ]; then
   # Nothing was measured: either the jump left a full window (j has nothing to clamp) or fewer than 4 rows (the last change
   # sits on the last line, so the jump parks on a window too short to compare). A guard with no red control, never PASS and
   # never FAIL; j after a change jump is covered by the device walk. Verified on 5ca8bff and 289c1ea: 2 rows, identical.
-  echo "| DJSTEP | j after a change jump steps one row | NO-SIGNAL | guard, no red control: the jump to the last change left $DJN rows of $DJFULL, too few or a full window, so the fixture cannot tell the builds apart; covered by the device walk only |" >> "$OUT/results.md"; echo "DJSTEP NO-SIGNAL"
+  echo "| DJSTEP | j after a change jump steps one row | NO-SIGNAL | guard, no red control: the jump to the last change left $DJN rows of $DJFULL, too few or a full window, so the fixture cannot tell the builds apart; covered by the device walk only |" >> "$OUT/results.md"; echo "DJSTEP NO-SIGNAL"; row_window_close
 else
 res DJSTEP "after n jumps a change into the last window, one j moves the top down by exactly one row (never back up)" ${JV%% *} "frames dj0-jump.png, dj1-step.png; ${JV#* }; compared on row text; window $DJN of $DJFULL rows at the jump"
 fi
