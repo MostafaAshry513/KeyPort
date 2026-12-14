@@ -349,6 +349,19 @@ jobs:
             echo "this job is red because its rows are red: the row gate and the job colour agree"
             exit 1
           fi
+          # A LEDGER WITH ROWS AND NO PASS ROW MEASURED NOTHING, AND IT IS A RED HERE. A script refused before it reached
+          # the app writes one NO-SIGNAL row per id it declares (land_keyboard_flow's stop_before_app does exactly that),
+          # so the two checks above both pass - five rows, no FAIL - and this job goes green while the aggregate reds it
+          # for five NO-SIGNAL rows with no allowance. That is a job colour disagreeing with the verdict beside it, which
+          # is the same defect as the FAIL rows this step was added for. The refusing script cannot say so itself: its
+          # exit is 2, which means "measured nothing" rather than "failed", so the red belongs here.
+          passes=$(grep -c '| PASS |' "$f" || true)
+          echo "$f: $passes PASS row(s)"
+          if [ "$passes" = 0 ]; then
+            grep '^| ' "$f" | grep -v -e '^| Step |' -e '^| --- |'
+            echo "0 PASS row(s): every row in this ledger measured nothing"
+            exit 1
+          fi
           # And the population: a job that wrote fewer rows than its script declares measured less than it claims.
           python3 tools/qa/row_population_check.py --index --script tools/qa/${{ matrix.script }} --results split-out/results.md
 

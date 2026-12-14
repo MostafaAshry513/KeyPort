@@ -597,6 +597,14 @@ jobs:
               if python3 tools/qa/row_population_check.py --index --script "tools/qa/$j" --results "$f" $EX > "/tmp/pop-$j.txt" 2>&1; then
                 POP=$(sed -n 's/^row population: \([0-9][0-9]*\) of \([0-9][0-9]*\) .*/OK \1 of \2/p' "/tmp/pop-$j.txt" | tail -1)
                 [ -n "$POP" ] || POP="OK"
+                # THE POPULATION CHECK IS VERDICT-BLIND BY DESIGN, SO IT MUST NOT BE THE ONLY SUMMARY A READER SEES.
+                # A member refused before it reached the app writes one NO-SIGNAL row per declared id, and the check
+                # says "5 of 5" while the Verdict cell beside it says FAIL - so a reader quoting the population column
+                # reads a refused flow as a complete one. The asserting count is carried into the cell here rather
+                # than taught to row_population_check.py: the two call sites already know the verdicts and the checker
+                # should not learn them.
+                PASSES=$(grep -c '| PASS |' "$f" || true)
+                POP="$POP ($PASSES PASS)"
               else
                 POP=$(sed -n 's/^row population: \([0-9][0-9]*\) of \([0-9][0-9]*\) .*/SHORT \1 of \2/p' "/tmp/pop-$j.txt" | tail -1)
                 [ -n "$POP" ] || POP="SHORT (the comparison did not run)"
