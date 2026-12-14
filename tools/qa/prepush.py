@@ -57,6 +57,22 @@ def missing(drop=None):
     return [n for n in reg if n not in d]
 
 
+# THREE OUTCOMES, BECAUSE TWO CANNOT BE TOLD APART. A pass that ends because a subject failed and a pass that ends
+# because the wall killed it both used to exit non-zero, so "push refused" said nothing about the tree. The outcomes are
+# PASS (0), RED (1) and INCOMPLETE (3): RED names the subject and is a verdict about the tree, INCOMPLETE says how many
+# subjects were recorded and that the next attempt resumes, and it never reads like a failure.
+STATE = {'tree': '', 'total': 0, 'done': 0, 'red': []}
+
+
+def _incomplete(signum, frame):
+    """The wall arrived before the pass finished. Say which, and say it is not a verdict."""
+    done, total = STATE['done'], STATE['total']
+    print('\nprepush: INCOMPLETE - the pass did not finish: %d of %d subject(s) recorded at tree %s, %d remaining. '
+          'This is NOT a verdict about the tree: no subject has failed, the pass simply ran out of wall. Run it again '
+          'and it resumes where this one stopped.' % (done, total, STATE['tree'], max(0, total - done)), flush=True)
+    raise SystemExit(3)
+
+
 # A RESUMED PASS IS A RECORDED PASS, AND THE RECORD IS THE TREE'S. The pass is four to five minutes and a single command
 # in the sandbox that runs it is capped at about two, so without this the refusal can never be satisfied and nothing can be
 # pushed at all. The terms that make a cache here safe rather than a way past a red:
@@ -262,6 +278,7 @@ def summary(names=None, runner=None, path=None):
     # A RECORDED GREEN IS SKIPPED AND SAID SO. A fake runner is the self-test's and never reads or writes the record, so a
     # test can neither be satisfied by a real machine's record nor leave one behind.
     tree, pid = (tree_id(), pass_id()) if runner is None else ('self-test', 'self-test')
+    STATE.update(tree=tree, total=len(names), done=0, red=[])
     done = load_record(path, tree, pid) if runner is None else {}
     green = dict(done)
     skipped = 0
@@ -282,6 +299,7 @@ def summary(names=None, runner=None, path=None):
             for line in buf.getvalue().rstrip().splitlines()[-40:]:
                 print('      ' + line, flush=True)
         else:
+            STATE['done'] = len(green)
             green[n] = time.strftime('%Y-%m-%dT%H:%M:%S')
             if runner is None:
                 # WRITTEN AFTER EACH GREEN SUBJECT, because a pass that is killed by a wall keeps what it proved.
@@ -302,6 +320,8 @@ def summary(names=None, runner=None, path=None):
             except OSError:
                 pass
             return 1
+    STATE['done'] = len(green)
+    STATE['red'] = list(red)
     print('prepush: %d subject(s): %d ran, %d skipped at tree %s, %d red%s'
           % (len(names), len(names) - skipped - len(red), skipped, tree, len(red),
              (': ' + ', '.join(red)) if red else ''))
@@ -372,6 +392,8 @@ def main(argv):
             return 1
         print('prepush: regenerating the tree changed nothing, so it agrees with itself; running every check')
     if '--summary' in argv:
+        import signal
+        signal.signal(signal.SIGTERM, _incomplete)
         gone = missing()
         if gone:
             print('prepush: RED - %d subject(s) in host_all.CHECKS would not run here: %s'
