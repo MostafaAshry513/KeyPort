@@ -34,13 +34,6 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 . "$HERE/lib/term_verified.inc.sh"  # vline/pane_state: the terminal's own input line and pane
 . "$HERE/lib/panel.inc.sh"          # ensure_panel/ensure_hidden: Ctrl+J is a toggle, so read the state
 
-# PROVE THE CALL, NOT JUST THE INCLUDE. An undefined helper returns 127, and a guard written as `ensure_panel ... || blocked`
-# then reports a panel state for a function that does not exist - the skipaf bug of run 49084523868, one layer up. This stops
-# the run before any row if the include did not land.
-for _fn in ensure_panel ensure_hidden; do
-  declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so lib/panel.inc.sh was not sourced" >&2; exit 3; }
-done
-
 
 CTRL=113; SHIFT=59; TAB=61; ENTER=66; DOWN=20; RIGHT=22; BACK=4; DEL=67; MOVE_END=123
 # THE SHARED TERMINAL HELPERS PRESS "enter" BY NAME, and `adb shell input keyevent enter` is not a key Android knows:
@@ -119,19 +112,19 @@ grant_by_tap() {
     GRANT_HOW="the picker was already inside $project (picker-open.xml lists $file); the grant below is taps"
   elif xml picker-open present "$project"; then
     GRANT_HOW="the picker was at the parent listing (picker-open.xml); tapped the $project row (picker-folder.xml), then USE THIS FOLDER and ALLOW"
-    control_tap picker-folder "$project" || { blocked picker "the tap on $project did not land (see picker-folder.xml)"; return 1; }
+    control_tap picker-folder "$project" || { blocked picker "the tap on $project could not be made: $CONTROL_TAP_WHY (see picker-folder.xml)"; return 1; }
     sleep 1
   else
     GRANT_HOW="the picker was at the volume root (picker-open.xml); tapped Documents then the $project row (picker-folder.xml), then USE THIS FOLDER and ALLOW"
-    control_tap picker-doc Documents || { blocked picker 'the tap on Documents did not land (see picker-folder.xml, the frame that shows the Documents listing)'; return 1; }
+    control_tap picker-doc Documents || { blocked picker "the tap on Documents could not be made: $CONTROL_TAP_WHY (see picker-doc.xml, the frame the tap was read from)"; return 1; }
     sleep 1
-    control_tap picker-folder "$project" || { blocked picker "the tap on $project did not land (see picker-folder.xml)"; return 1; }
+    control_tap picker-folder "$project" || { blocked picker "the tap on $project could not be made: $CONTROL_TAP_WHY (see picker-folder.xml)"; return 1; }
     sleep 1
   fi
-  control_tap picker-use 'USE THIS FOLDER' || { blocked picker "the tap on USE THIS FOLDER did not land (see picker-use.xml)"; return 1; }
+  control_tap picker-use 'USE THIS FOLDER' || { blocked picker "the tap on USE THIS FOLDER could not be made: $CONTROL_TAP_WHY (see picker-use.xml)"; return 1; }
   sleep 2
   probe picker-confirm || { blocked picker-confirm "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
-  if xml picker-confirm present 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
+  if xml picker-confirm present 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm "the tap on ALLOW could not be made: $CONTROL_TAP_WHY (see picker-allow.xml, the frame the tap was read from)"; return 1; }; sleep 3; fi
   return 0
 }
 
@@ -156,7 +149,13 @@ keys_open_to_picker() {
   key $ENTER; sleep 3
   probe picker-open || { blocked picker "no readable hierarchy after Enter on the path: $PROBE_WHY"; return 1; }
   xml picker-open present 'USE THIS FOLDER' || { blocked picker 'Enter on the path did not reach the folder picker'; return 1; }
+  # THE HINGE NEEDS TWO ASSERTIONS, AND THE SECOND IS THE DISCRIMINATING ONE. "$project" is true one level ABOVE the
+  # folder too: the Documents listing holds a KpFlow row (picker-folder.xml from run 49230464401 does), so a URI honoured
+  # only to the parent would satisfy it, grant_by_tap would then take its parent branch, tap the folder row, and the row
+  # would pass a claim it never tested. $file is visible only from inside the folder, so that is what the initial-URI
+  # claim rests on; "$project" stays for the label and for the reader.
   xml picker-open present "$project" || { blocked picker "the picker opened at its own root, not inside $project: EXTRA_INITIAL_URI was not honoured (see picker-open.xml, picker-open.window.txt)"; return 1; }
+  xml picker-open present "$file" || { blocked picker "the picker opened at $project's PARENT, not inside it: its own first frame lists the folder but not $file, so EXTRA_INITIAL_URI was honoured to the parent at best (see picker-open.xml, picker-open.window.txt)"; return 1; }
   return 0
 }
 
@@ -168,6 +167,14 @@ stop_before_app() { # $1 = why
   done
   exit 2
 }
+
+# PROVE THE CALL, NOT JUST THE INCLUDE. An undefined helper returns 127, and a guard written as `ensure_panel ... || blocked`
+# then reports a panel state for a function that does not exist - the skipaf bug of run 49084523868, one layer up. This stops
+# the run before any row if the include did not land, and it exits 2 rather than 3: a missing include means the script
+# measured nothing, which is the one other status the member's vocabulary has, and stop_before_app says so in the ledger.
+for _fn in ensure_panel ensure_hidden resn; do
+  declare -F "$_fn" >/dev/null || stop_before_app "$_fn is not defined, so the include that provides it was not sourced"
+done
 
 STAGE=0
 blocked() { # $1 = stage name, $2 = why : writes a NO-SIGNAL row for this stage and every stage after it, then stops
@@ -449,7 +456,7 @@ run_flow() {
   xml opened editor 'value = 1
 ' || { blocked open-file "Enter on the tree row did not leave the fixture document focused in the editor (see opened.xml, opened.focus.txt)"; return 1; }
   frame opened
-  res KFLOW-OPEN "${FEAT[0]}" 1 "${GRANT_HOW:+grant: $GRANT_HOW; }geometry.txt picker-open.xml picker-folder*.xml picker-use*.xml picker-confirm*.xml project.xml tree-sel.xml opened.xml opened.png opened.focus.txt ($(case "$OPENMODE" in tap) echo 'opened by taps as setup; keys from the tree on: Ctrl+Shift+E, End, Enter';; hybrid) echo 'keys to the hinge: Ctrl+Shift+P, the command, the path prompt, Enter; taps for the grant; keys after it: Ctrl+Shift+E, End, Enter';; *) echo 'keys only: Ctrl+Shift+O, Ctrl+Shift+E, Enter';; esac))"
+  res KFLOW-OPEN "${FEAT[0]}" 1 "${GRANT_HOW:+grant: $GRANT_HOW; }geometry.txt picker-open.xml picker-doc.xml picker-folder*.xml picker-use*.xml picker-confirm*.xml project.xml tree-sel.xml opened.xml opened.png opened.focus.txt ($(case "$OPENMODE" in tap) echo 'opened by taps as setup; keys from the tree on: Ctrl+Shift+E, End, Enter';; hybrid) echo 'keys to the hinge: Ctrl+Shift+P, the command, the path prompt, Enter; taps for the grant; keys after it: Ctrl+Shift+E, End, Enter';; *) echo 'keys only: Ctrl+Shift+O, Ctrl+Shift+E, Enter';; esac))"
 
   # ---- 2. a known edit, saved, proved by bytes ----------------------------------------------------
   STAGE=1
