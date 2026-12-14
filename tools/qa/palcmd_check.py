@@ -172,7 +172,13 @@ def rank(query, names):
 # ---- inputs -----------------------------------------------------------------
 CMD_RE = re.compile(r'\bCmd\("((?:[^"\\]|\\.)*)"')
 # helpers that type a query into the command palette and press Enter
-CALL_RE = re.compile(r'(?m)^(?!\s*#).*?\b(palcmd|pal|palette_cmd)\s+"([^"]*)"')
+# THE NAME MUST BE THE WHOLE WORD, NOT THE END OF ONE. `\bpal` also matches the "pal" inside a hyphenated token, and
+# remote_open_probe.sh:265 reads `if buffer_has remote-pal "Terminal 1/1"; then` - an assertion about a dump, not a query
+# typed into the palette. The word boundary read that assertion as a pal call with the query "Terminal 1/1", which no
+# palette query can be, and the check reded the gate-entry job with "types 'Terminal 1/1' with no declared target": a
+# red about a reader, not about a script and not about the product. The lookbehind admits a call after a space, a
+# semicolon, a pipe, && or the start of a line, and refuses one that ends a hyphenated or dotted name.
+CALL_RE = re.compile(r'(?m)^(?!\s*#).*?(?<![\w.-])(palcmd|pal|palette_cmd)\s+"([^"]*)"')
 DEF_RE = re.compile(r'^\s*(palcmd|pal|palette_cmd)\s*\(\s*\)')
 SCRIPT_EXCLUDE = {"fold_open_probe.sh"}  # a probe build's script, not a gate row
 
@@ -313,6 +319,18 @@ def self_test():
          [], {("s.sh", "Show Welcome"): "File: Show Welcome"})
     case("a target that is not a command is a problem", True,
          [("s.sh", "Settings: Open Settings", 1)], {("s.sh", "Settings: Open Settings"): "Settings: Open Settings Now"})
+    # THE READER'S OWN CASE, driven on a real file because the defect was in the regex and not in validate(): a
+    # hyphenated token that ENDS in "pal" is not a pal call. remote_open_probe.sh:265 asserts on a dump with
+    # `buffer_has remote-pal "Terminal 1/1"`, and reading that as a typed query reded the gate-entry job.
+    import tempfile
+    d = tempfile.mkdtemp()
+    os.makedirs(os.path.join(d, 'tools', 'qa'), exist_ok=True)
+    open(os.path.join(d, 'tools', 'qa', 'hyphen.sh'), 'w').write(
+        'if buffer_has remote-pal "Terminal 1/1"; then\n  echo no\nfi\n'
+        'pal "Settings: Open Settings"\n')
+    lit, _var = calls(d)
+    cases.append(("a hyphenated name ending in pal is not a palette call, and the real call after it is",
+                  lit == [('hyphen.sh', 'Settings: Open Settings', 4)], lit))
     ok = sum(1 for _, good, _ in cases if good)
     for name, good, bad in cases:
         print("  %s %s%s" % ("ok  " if good else "FAIL", name, "" if good else " -> " + "; ".join(bad)))
