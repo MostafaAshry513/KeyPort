@@ -520,17 +520,17 @@ been seen green is the family this file is about.
 - ENV-APP: lib/env_precondition.inc.sh:83
 - ENV-KVM: lib/env_precondition.inc.sh:49
 - ENV-SSHD: lib/env_precondition.inc.sh:96
-- F06-FOCUS: run_f01_f22.sh:976
-- F07-SFTP-SAVE: run_f01_f22.sh:1557
-- F12-REMOTE-CRLF: run_f01_f22.sh:1574
-- F12-REMOTE-END: run_f01_f22.sh:1564
-- F12-REMOTE-TYPE: run_f01_f22.sh:1570
-- F19-WIN1252: run_f01_f22.sh:1901
+- F06-FOCUS: run_f01_f22.sh:963
+- F07-SFTP-SAVE: run_f01_f22.sh:1544
+- F12-REMOTE-CRLF: run_f01_f22.sh:1561
+- F12-REMOTE-END: run_f01_f22.sh:1551
+- F12-REMOTE-TYPE: run_f01_f22.sh:1557
+- F19-WIN1252: run_f01_f22.sh:1888
 - GIT-WRAP-PERF: split_rows.sh:285, split_rows.sh:287
 - PY4: python_lsp_rows.sh:506
 - PY6: python_lsp_rows.sh:536
 - PY6C: python_lsp_rows.sh:553, python_lsp_selftest.sh:150, python_lsp_selftest.sh:154
 - R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:426, restore_enc_rows.sh:431, restore_enc_rows.sh:437, restore_enc_rows.sh:440, restore_enc_rows.sh:459, restore_enc_rows.sh:462, restore_enc_rows.sh:465, restore_enc_rows.sh:468, restore_enc_rows.sh:492, restore_enc_rows.sh:496, restore_enc_rows.sh:498
-- R09-REPLACE: run_f01_f22.sh:2229, run_f01_f22.sh:2229
+- R09-REPLACE: run_f01_f22.sh:2216
 - W14-REGRESSION: gate_walk.sh:271
 <!-- END ROW COORDINATES -->

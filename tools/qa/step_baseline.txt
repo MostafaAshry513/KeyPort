@@ -256,6 +256,14 @@ HF3
 HF4
 HF5
 HF6
+# PREVIEW_SCALE.SH'S STEP IDS ARE HERE FOR THE SAME REASON BOOT, DOC AND RESULT ARE (below and above): no feature row
+# touches preview_scale.sh, so its step ids are carried by the index, not by a row. Its step rows go through prereq() ->
+# row(), and until the forwarding rule made row() an emitter this reader could only see the ids someone had written
+# literally somewhere it could read - which is why BOOT, DOC and RESULT were listed and IDENTITY, INSTALL, OPEN and
+# PREFLIGHT were invisible in a file that has written them since 8b6e5c26. They are not new rows; they are rows this
+# reader can now see, which is the same sentence as the twelve.
+# IDENTITY: preview_scale.sh:177, the APK identity line (name, size, sha, version) - INFO, and the run's subject.
+IDENTITY
 IM-OVERLAY
 IME-KEYS
 IME-MC
@@ -265,6 +273,8 @@ IME-STALE-HIDE
 IME-STALE-KBKEYS
 IME-STALE-TYPE
 IME-TAB
+# INSTALL: preview_scale.sh:173, the APK install step, FAIL when adb install fails
+INSTALL
 KB
 L1
 L2
@@ -309,6 +319,8 @@ MC-SCROLL
 NAV1
 NAV2
 NAV3
+# OPEN: preview_scale.sh:201-203, the fixture open step
+OPEN
 PALETTE-COMMIT-ROW
 PALETTE-ENTRY
 PALETTE-ROUTE
@@ -323,6 +335,8 @@ PANEL-STAGE
 PICKER-URI-ENTER
 PICKER-URI-OPEN
 PICKER-URI-USE
+# PREFLIGHT: preview_scale.sh:61-63, the APK-is-readable gate before any adb call
+PREFLIGHT
 PREREQ-SSH
 PTY0
 PTY0a
