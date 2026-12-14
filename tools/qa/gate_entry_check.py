@@ -137,6 +137,9 @@ import subprocess
 import sys
 import shutil
 import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import aggregator_check
 import urllib.error
 import urllib.request
 import zipfile
@@ -1216,7 +1219,7 @@ POST_TOKEN = {POST_GREEN: "green", POST_RED: "stale", POST_NOT_CERTIFIABLE: "not
 
 def post_check(workflow, path, scripts_dir=SCRIPTS, run=None, out=sys.stdout, ledger_at=None, build_at=None,
                rows_result=None, run_commit=None, today=None, sources_at=None, declared_at=None, product_at=None,
-               sha_of=None):
+               sha_of=None, excused_at=None):
     """Verify every gate entry against the tree and against one run's own ledgers.
 
     Returns POST_GREEN (0), POST_RED (1) or POST_NOT_CERTIFIABLE (4). What is wrong with the record is red; what this run
@@ -1226,6 +1229,7 @@ def post_check(workflow, path, scripts_dir=SCRIPTS, run=None, out=sys.stdout, le
     build_at = build_at or github_build_record
     sources_at = sources_at or sources_at_commit
     declared_at = declared_at or declared_ids_at_commit
+    excused_at = excused_at or aggregator_check.excused
     product_at = product_at or product_tree_at
     sha_of = sha_of or sha256_of
     today = today or datetime.date.today().isoformat()
@@ -1351,7 +1355,10 @@ def post_check(workflow, path, scripts_dir=SCRIPTS, run=None, out=sys.stdout, le
         if tree_ids is not None:
             wrote = list(led.get("ids") or [])
             extra = [i for i in wrote if i not in tree_ids]
-            absent = [i for i in tree_ids if i not in wrote]
+            # An id the script declares but gate mode leaves to ANOTHER computer (the aggregator's verdict line, or another pinned
+            # job) is excused only if tools/qa/aggregator_computed.txt names it, and aggregator_check.py has already read that file
+            # against the workflow. A declared id missing from the ledger for any other reason still refuses.
+            absent = [i for i in tree_ids if i not in wrote and i not in excused_at(s)]
             # THE INVARIANT IS matched == declared AND written >= declared, the one the population check already holds: a gate
             # job writes more than its script declares (in-gate setup rows, nested legs, controls), so EXTRA ids in the ledger
             # are not a reason to refuse. A declared id MISSING from the ledger is: the run did not measure a row the entry
@@ -1897,6 +1904,18 @@ def self_test():
 
     def short_ledger(run, script):
         d = clean_ledger(run, script); d["ids"] = ["A1", "SETUP-1"]; return d
+    # (4c) AN EXCUSED ID. The ledger lacks declared A2; it is excused only when the aggregator table names it.
+    for name, exc, want_green in (("a missing id the table excuses", lambda sc: {"A2"}, True),
+                                  ("a missing id the table does not name", lambda sc: set(), False)):
+        buf = io.StringIO()
+        got = post_check(wf, post_entries, scripts_dir=sd, run="1", out=buf, ledger_at=short_ledger, build_at=build_at,
+                         run_commit="c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
+                         product_at=post_products, excused_at=exc)
+        body = buf.getvalue()
+        extra += 1
+        ok = (got == POST_GREEN and "paste into" in body) if want_green else (got != POST_GREEN and "missing declared" in body)
+        print(("PASS" if ok else "FAIL") + " excused-id rule: %s -> %s" % (name, "re-certified" if want_green else "refused"))
+        fails += 0 if ok else 1
     for name, led_fn, want_green in (("extra ids", extra_ledger, True), ("a missing declared id", short_ledger, False)):
         buf = io.StringIO()
         got = post_check(wf, post_entries, scripts_dir=sd, run="1", out=buf, ledger_at=led_fn, build_at=build_at,

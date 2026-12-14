@@ -51,6 +51,7 @@ TARGETS = {
     'committed_mutation_check.py':  ('flip_of', 2),
     'lib_closure_check.py':         ('baseline_problem', 3),
     'lib_entries_check.py':         ('findings', 7),
+    'aggregator_check.py':          ('problems', 6),
     'declaration_check.py':         ('reader_problems', 7),
     'control_legs_check.py':        ('check', 6),
     'control_matrix.py':            ('check', 7),
