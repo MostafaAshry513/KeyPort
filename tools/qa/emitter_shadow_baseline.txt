@@ -2,7 +2,7 @@
 #
 # Format: <script> <emitter>   # what moves it - one reviewed line per pair, and a line that stops shadowing is red.
 #
-# WHY THIS LIST IS THREE AND NOT TWENTY-NINE. The first version of this check reddened any script that sourced ANY gated lib
+# WHY THIS LIST WAS THREE AND NOT TWENTY-NINE (it is empty now - see the note at the end, which corrects this paragraph). The first version of this check reddened any script that sourced ANY gated lib
 # and then defined its own res, resn or resm, and it counted 29 pairs across 24 files. Twenty-six of those shadowed nothing:
 # the two libraries do not provide the same emitters (lib/row_cells.inc.sh provides res and resm, lib/rows.inc.sh provides
 # resn), so a file that sourced one and defined the other's emitter replaced nothing at all. Those 26 did not move because
@@ -11,11 +11,13 @@
 #
 # pty_rows.sh's resn is one of the 26, not one of the true shadows: it sources lib/row_cells.inc.sh only, and its own
 # comment (pty_rows.sh:32) says so - "does not source rows.inc.sh, so the contract is repeated here". The provider rule
-# makes that file's resn a plain copy, and this list says three rather than four for that reason.
+# makes that file's resn a plain copy, and the list said three rather than four for that reason.
 #
-# The one below is real: the file sources the provider, and the later definition wins over it.
+# NO ENTRY IS REAL ANY MORE, and the list is empty rather than deleted: a shadow that reappears has to be a reviewed line here,
+# and a line left behind for a pair that no longer exists reds. The last one was caret_rows.sh res, renamed to res_guarded in
+# d-A3 - the file still sources row_cells.inc.sh, but what it defines is a different reader with its own name, so nothing is
+# shadowed and the check stays absolute with no exception.
 #
 # qa_touch.sh res and resm were here until d-A2. They are gone because the definitions are gone - the two things that
 # file reads differently (app_guard, win_advance) are the shared writers' hooks now - not because this list was edited
 # to match a count. An entry left behind for a pair that no longer exists reds, which is how these two were found.
-caret_rows.sh res   # sources row_cells.inc.sh at :39 and defines its own res at :237, which is later

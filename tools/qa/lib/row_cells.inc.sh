@@ -89,6 +89,10 @@ FRESH_FAILED=${FRESH_FAILED:-}
 # row_post_write   the step after the row is written. The default closes the shared window (ROWLOG is where crashed()
 #                  starts reading). A script that keeps a second cursor of its own - qa_touch's win_advance moves WIN_MARK
 #                  as well, and every winlines() count reads it - needs this one instead.
+# ROW_GUARD_WHY IS THE HOOK'S SENTENCE AND A CALLER MAY NOT SET IT: same rule as CRASH_WHY a few lines above. A script that
+# defines row_guard_fail, returns 0 and forgets to write the reason would otherwise die on an unbound name under set -u -
+# which several scripts in this tree run under - instead of writing a row.
+ROW_GUARD_WHY=${ROW_GUARD_WHY:-}
 row_guard_fail() { alive && return 1; ROW_GUARD_WHY="app not running"; return 0; }
 row_post_write() { row_window_close; }
 
