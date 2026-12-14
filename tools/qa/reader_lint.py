@@ -30,6 +30,10 @@ USAGE
 """
 import os, re, shutil, subprocess, sys, tempfile
 
+# THE TABLE NAMES THE FILE EACH READER LIVES IN, because a reader that moves is not a broken contract - fe3528aa moved
+# tab_open into lib/dump.inc.sh and deleted the copy in bigfile_rows.sh, which was the point of that commit, and a single
+# SCRIPT pin then reported the reader "gone" and took this lint red for a change it should have followed. A list of one
+# file per reader is maintained by the same edit that moves the reader; a single pin is maintained by remembering.
 SCRIPT = os.path.join('tools', 'qa', 'bigfile_rows.sh')
 CORPUS = os.path.join('tools', 'qa', 'fixtures', 'dumps')
 
@@ -62,6 +66,10 @@ EXPECT = [
 ]
 
 READERS = ['status_line', 'status_fields', 'sfield', 'tab_open', 'tab_modified', 'editor_text']
+# WHERE EACH READER LIVES. A name not listed here is looked for in SCRIPT, so the table stays one line per moved reader.
+READER_FILE = {
+    'tab_open': os.path.join('tools', 'qa', 'lib', 'dump.inc.sh'),
+}
 
 
 def _function(text, name):
@@ -97,13 +105,17 @@ def lint(root='.', dump_dir=None):
     corpus = dump_dir or os.path.join(root, CORPUS)
     if not os.path.exists(script):
         return ['%s: no such file, so no reader was checked' % SCRIPT]
-    text = open(script, encoding='utf-8', errors='replace').read()
     bad = []
     bodies = []
     for name in READERS:
-        body = _function(text, name)
+        rel = READER_FILE.get(name, SCRIPT)
+        path = os.path.join(root, rel)
+        if not os.path.exists(path):
+            bad.append('%s: the file the reader %r lives in is missing, so no reader was checked' % (rel, name))
+            continue
+        body = _function(open(path, encoding='utf-8', errors='replace').read(), name)
         if body is None:
-            bad.append('%s: the reader %r is gone; a rename is a change to the contract the rows rely on' % (SCRIPT, name))
+            bad.append('%s: the reader %r is gone; a rename is a change to the contract the rows rely on' % (rel, name))
         else:
             bodies.append(body)
     if bad:
@@ -143,6 +155,9 @@ def self_test():
     try:
         os.makedirs(os.path.join(root, 'tools', 'qa', 'fixtures', 'dumps'))
         shutil.copy(SCRIPT, os.path.join(root, SCRIPT))
+        for rel in sorted(set(READER_FILE.values())):
+            os.makedirs(os.path.join(root, os.path.dirname(rel)), exist_ok=True)
+            shutil.copy(rel, os.path.join(root, rel))
         for d in os.listdir(CORPUS):
             shutil.copy(os.path.join(CORPUS, d), os.path.join(root, CORPUS, d))
         clean = lint(root)
@@ -158,7 +173,8 @@ def self_test():
         print('%-46s %d defect(s) (expected at least one on status_line)' % ('one word of the status line changed', len(red)))
         if not ok:
             failed += 1
-        # A reader renamed in the script is a contract change.
+        # A reader renamed in the file it lives in is a contract change. tab_modified still lives in SCRIPT, so this case
+        # keeps pointing there; a case for a moved reader would rename it in READER_FILE's entry.
         q = os.path.join(root, SCRIPT)
         t = open(q, encoding='utf-8', errors='replace').read()
         open(q, 'w', encoding='utf-8').write(t.replace('tab_modified()', 'tab_dirty()', 1))
