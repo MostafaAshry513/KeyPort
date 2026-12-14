@@ -35,28 +35,23 @@ want_open()  { tree_open || { ctrl b; sleep 1; }; return 0; }
 want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 alive() { adb shell pidof $PKG >/dev/null; }
-crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
-  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
-  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
-  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
-  return 1; }
 helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
 resn() { # id feature evidence : the row ran and could not read its subject - never a PASS, never a FAIL on the feature
   # THE SCRIPT HAD NO NO-SIGNAL EMITTER, so every absent reading was written with res(...) and 0 and came out as a product FAIL:
   # run 49127970465 has L9A "status ''" and L5B "got Ln " as FAILs about the app, when what happened is that the row could not read
   # the thing it asked for. An absent surface is a NO-SIGNAL here as it is in every other row script.
-  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"
 }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
-  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }

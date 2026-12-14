@@ -45,26 +45,21 @@ status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # 
 # its own "alpha: 1" cannot match this: only a popup row is a short node that starts with the member name.
 popup_up(){ texts "$1" >/dev/null 2>&1; grep -qE 'text="alpha[^"]{0,20}"' "$OUT/$1.xml"; }
 alive() { adb shell pidof $PKG >/dev/null; }
-crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
-  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
-  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
-  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
-  return 1; }
 helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
 # resn: a row whose subject was not in this run. MANUAL unless the app died, evidence prefixed NO-SIGNAL, so it is
 # never a PASS and never a verdict on the feature. Three arguments, the arity the tree's default is checked against;
 # this script's helper set stops at res/resm and nothing it sources defines resn.
-resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+resn() { local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
-  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
@@ -204,7 +199,7 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
     if grep -q 'Esc closes' $OUT/tsk.xml && ! grep -q 'Loading' $OUT/tsk.xml; then HOV2=1; break; fi
     if grep -q 'Language server failed to start' $OUT/tsk.xml; then HOV2=2; break; fi
     sleep 3; done
-  alive && A=yes || A=no; crashed && C=yes || C=no; shot ts-after-kill
+  alive && A=yes || A=no; crashed "${ROWLOG:-}" && C=yes || C=no; shot ts-after-kill
   PIDA=$(pgrep -f typescript-language-server | sort -n | tr '\n' ',')
   res TS-RESTART "pkill typescript-language-server (pid before=$PIDB right-after-kill='$PIDK' after-restart=$PIDA - the kill is proven by the pid list, not a frame), then Alt+H: hover answered again after a transparent restart (state $HOV2: 1=answer, 2=clean failure text; app alive $A, crash $C), no hang (bounded 75s poll)" $([ -n "$HOV2" ] && [ -n "$PIDB" ] && [ -z "$PIDK" ] && [ -n "$PIDA" ] && [ "$PIDB" != "$PIDA" ] && [ "$A" = yes ] && [ "$C" = no ] && echo 1 || echo 0) "see ts-after-kill.png (a start-error toast would show in this frame)"
   # TS-RESTART-COMPLETE: after the restart, completion must work with no edit-wait - type a char, then foo. right away and frame; the members must come from the completion path's own sync (a restarted server has no copy of the text)
