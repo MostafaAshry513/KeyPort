@@ -112,36 +112,36 @@ resl() { # id feature marker ran evidence
   v=$(link_verdict "$3" "$4")
   if [ "$v" = MANUAL ]; then
     r=MANUAL; app_guard || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
-    row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $5"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; win_advance; return
+    row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $5"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; win_advance; row_window_close; return
   fi
   r=PASS; [ "$v" = PASS ] || r=FAIL
   app_guard || { r=FAIL; set -- "$1" "$2" "$3" "$4" "the app was launched in this row's window and is not running at its verdict; $5"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" "$3" "$4" "a crash in this row's logcat window; $5"; }
-  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$5"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $5"; win_advance
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$5"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $5"; win_advance; row_window_close
 }
 # resq: a row whose subject is outside the app's process - a package-manager query, a file on disk - so it is judged on
 # its own terms. res() would turn it FAIL when KeyPort is not running, which is a false red about a question the app was
 # never asked. It is still a real assertion: PASS or FAIL from the guard alone, never MANUAL.
 resq() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
-  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; win_advance
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; win_advance; row_window_close
 }
 res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   app_guard || { r=FAIL; set -- "$1" "$2" 0 "the app was launched in this row's window and is not running at its verdict; $4"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "a crash in this row's logcat window; $4"; }
-  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; win_advance
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; win_advance; row_window_close
 }
 # resn: a row whose guard failed, so it says nothing this run. Tallied with MANUAL, never PASS; evidence starts with NO-SIGNAL.
 # resn is resm under a second name: same verdict column (MANUAL unless the app died or crashed);
 # the only difference is that the evidence is prefixed NO-SIGNAL. It is not a stronger or weaker row.
 resn() { local r=MANUAL; app_guard || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
-  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $4"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; win_advance; }
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $4"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; win_advance; row_window_close; }
 # resnc: a NO-SIGNAL the harness caused, where the flow never got as far as asking the app for anything. A dead
 # process here says nothing about the product - KeyPort was never launched - so it must not turn the row red, while a
 # crash in logcat still does. MANUAL, and never a pass: NO-SIGNAL rows are not verified by anything.
 resnc() { local r=MANUAL; crashed "${ROWLOG:-}" && r=FAIL
-  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; win_advance; }
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; win_advance; row_window_close; }
 termresize_ok() { # $1 ARMED lines the trap wrote, $2 W lines : 1 = few enough, 0 = a storm, 2 = nothing to judge
   # A ZERO ONLY MEANS "NOTHING RESIZED" IF THE TRAP WAS ARMED. The row counts SIGWINCH lines a trap appends to a file,
   # and 0 is both what a working trap with no resizes writes and what a trap that never armed writes - a shell that
@@ -211,7 +211,7 @@ fg_wait() { # $1 = package or class fragment expected in foreground; retries up 
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
   local r=MANUAL; app_guard || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
-  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; win_advance
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; win_advance; row_window_close
 }
 adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
 # adb root restarts adbd and ends the logcat capture started above (the touch job logcat-full.txt came out empty): capture again, appending
