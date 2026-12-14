@@ -355,7 +355,7 @@ viewdoc() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/nul
   { echo "--- viewdoc $1"; grep -F ' KeyPort ' "$OUT/logcat-full.txt"; } >> "$OUT/keyport-logcat.txt" 2>&1; }
 adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1; viewdoc tv1d; texts tv1d >/dev/null; shot TV1d
 N=$(grep -c 'tadl.txt' "$OUT/tv1d.xml"); D1=$(grep -c 'Cannot open file' "$OUT/tv1d.xml"); N1D=$N
-res TV1d "VIEW from the Files app (real read grant): tab tadl.txt present ($N), no 'Cannot open file' dialog ($D1, expect 0)" $([ "$N" -ge 1 ] && [ "$D1" = 0 ] && echo 1 || echo 0) "tv1d.xml TV1d.png TV1d-files.png keyport-logcat.txt"
+res TV1d "VIEW from the Files app (real read grant): tab tadl.txt present ($N), no 'Cannot open file' dialog ($D1, expect 0)" $([ "$N" -ge 1 ] && [ "$D1" = 0 ] && echo 1 || echo 0) "tv1d.xml TV1d.png tv1d-files.png keyport-logcat.txt"
 # TV5d judges the same surface as TV5 (the Ctrl+E palette, not a welcome screen that the product never restores).
 ctrl w; ctrl e
 T5W=0; for i in $(seq 1 10); do sleep 1; texts tv5d >/dev/null; grep -q 'content-desc="Close palette"' "$OUT/tv5d.xml" && { T5W=$i; break; }; done
@@ -576,7 +576,7 @@ for i in 1 2 3 4 5 6; do
 done
 [ -n "$MBY" ] && { adb shell input swipe 200 "$MBY" 1000 "$MBY" 300; sleep 1; }   # back, so MB2 can tap File
 cat $MBD > "$OUT/mb1u.xml" 2>/dev/null
-res MB1 "top menu bar shows all menu groups across its scroll ($MBV; $MBS swipes along the bar's own y=${MBY:-unknown}, union of $(echo $MBD | wc -w) dumps)" $([ "$MBR" = 0 ] && [ -n "$MBY" ] && echo 1 || echo 0) "mb1.xml mb1_*.xml, union in mb1u.xml"
+res MB1 "top menu bar shows all menu groups across its scroll ($MBV; $MBS swipes along the bar's own y=${MBY:-unknown}, union of $(echo $MBD | wc -w) dumps)" $([ "$MBR" = 0 ] && [ -n "$MBY" ] && echo 1 || echo 0) "mb1.xml, union in mb1u.xml"
 # MB2: File menu lists commands with their shortcuts; tapping New File adds a tab
 tapt mb2a '^File$'; sleep 1; shot MB2-file-menu
 texts mb2b >/dev/null
@@ -608,7 +608,7 @@ adb shell input keyevent 136; sleep 1
 raw nav1b; P1=$(borderblue nav1b ${TH[1]} ${TH[2]} ${TH[3]})
 adb shell input keyevent 136; sleep 1; raw nav1c; P2=$(borderblue nav1c ${TH[1]} ${TH[2]} ${TH[3]})
 P3=0; if [ "${P2:-0}" -le 3 ]; then adb shell input keyevent 136; sleep 1; raw nav1d; P3=$(borderblue nav1d ${TH[1]} ${TH[2]} ${TH[3]}); fi
-res NAV1 "F6 moves focus out of the terminal (blue border $P0 -> $P1, expect >=4 then <=3) and cycles back to it within 3 presses ($P2/$P3; header node $NV0, expect 1)" $([ "$NV0" = 1 ] && [ "${P0:-0}" -ge 4 ] && [ "${P1:-9}" -le 3 ] && { [ "${P2:-0}" -ge 4 ] || [ "${P3:-0}" -ge 4 ]; } && echo 1 || echo 0) "nav1b.xml nav1a.raw nav1b.raw nav1c.raw"
+res NAV1 "F6 moves focus out of the terminal (blue border $P0 -> $P1, expect >=4 then <=3) and cycles back to it within 3 presses ($P2/$P3; header node $NV0, expect 1)" $([ "$NV0" = 1 ] && [ "${P0:-0}" -ge 4 ] && [ "${P1:-9}" -le 3 ] && { [ "${P2:-0}" -ge 4 ] || [ "${P3:-0}" -ge 4 ]; } && echo 1 || echo 0) "nav1a.xml nav1a.raw nav1b.raw nav1c.raw"
 # NAV2: the View menu's part-navigation entry, found by bounded scrolling instead of by hoping it is above the
 # fold. Portrait used to report NO-SIGNAL when the entry sat below one swipe, which let a skip hide a real
 # question; the search is bounded at 4 swipes and portrait and landscape now fail alike. No red control exists
