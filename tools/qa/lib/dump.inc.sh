@@ -99,6 +99,20 @@ dump_last_reason() { cut -f3 "${DUMP_LAST:-${OUT:-}/last-dump.txt}" 2>/dev/null;
 # judges from a log line and takes no dump of its own inherits the previous row's failure and reads as unmeasured
 # (fix owner's review of patch 08). The direction was safe - it could only turn a PASS into NO-SIGNAL - but a row that
 # was never broken should not look it.
+# WHICH FILE IS OPEN IS THE TAB, AND THE TAB'S NAME LIVES IN ITS CONTENT-DESC: "Close tab <name>".
+# ONE OWNER FOR FOUR CALLERS. This test was copied verbatim into bigfile_rows.sh:243, persist_rows.sh:177 and
+# remote_open_probe.sh:125, and the ANR cell needed a fifth copy - which is the shape this tree keeps paying for: two
+# implementations of one question, and nothing that makes them agree. It is a dump reader, so it lives beside the other
+# dump readers, and every caller already sources this file.
+# LIMIT, stated rather than hidden: the name is matched inside a quoted content-desc, so a fixture name carrying a quote
+# or an XML-escapable character would not match. The four names in the tree are plain; a name that is not would need
+# unescaping here rather than a special case at the call site.
+tab_open() { # $1 = a dump name (resolved under $OUT) or a path to a .xml; $2 = the tab's name
+  local f=${1:-}
+  case "$f" in *.xml) ;; *) f="${OUT:-}/$f.xml" ;; esac
+  grep -q "content-desc=\"Close tab $2\"" "$f" 2>/dev/null
+}
+
 dump_last_consume() { : > "${DUMP_LAST:-${OUT:-}/last-dump.txt}" 2>/dev/null; }
 
 _dump_log() { # name outcome attempts

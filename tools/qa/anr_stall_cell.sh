@@ -180,9 +180,9 @@ try_view() { # $1 = uri, $2 = the route's name; returns 0 when the dump names th
     sleep 1
     if dump_to opened12; then
       # THE OPEN IS THE DOCUMENT, NOT ITS NAME - lib/anr_stall_cell.inc.sh owns the test and says why it changed.
-      OPEN_SIGNAL=$(anr_stall_open_signal "$OUT/opened12.xml" "$FIX")
+      OPEN_SIGNAL=$(anr_stall_open_signal "$OUT/opened12.xml" "$FIX" "$FSIZE")
       if [ -n "$OPEN_SIGNAL" ]; then OPEN_ROUTE="$2"; OPEN_WHY=""; return 0; fi
-      OPEN_WHY="$(anr_stall_open_why "$OUT/opened12.xml" "$FIX") after the open by $2 (am start said: $(tr '\n' ' ' < "$OUT/am-start.log" | cut -c1-200))"
+      OPEN_WHY="$(anr_stall_open_why "$OUT/opened12.xml" "$FIX"); $(anr_stall_capped_note "$OUT/opened12.xml" "$FSIZE"); after the open by $2 (am start said: $(tr '\n' ' ' < "$OUT/am-start.log" | cut -c1-200))"
     else
       OPEN_WHY="no readable hierarchy after the VIEW intent by $2: $(dump_reason)"
     fi
@@ -228,11 +228,14 @@ say "load: cold start, then $FIX open in a tab - the session the ANR was seen in
 # CELL_LOAD IS DERIVED FROM THE TEST THAT PASSED, NOT NARRATED FROM THE INTENT. Run 49196018108 wrote "opened in a tab"
 # over a dump that said "Cannot open file"; a sentence a reader would quote has to be the same fact the open was accepted
 # on, so it names which signal answered and where that signal was read.
-if [ "${OPEN_SIGNAL:-}" = text ]; then
-  CELL_LOAD="the session was built here rather than inherited: the APK was installed, the app cold-started, and $FIX ($FSIZE bytes) is open in a tab before the stream started - confirmed from $OUT/opened12.xml by the document's own first line, with no failure dialog on screen"
-else
-  CELL_LOAD="the session was built here rather than inherited: the APK was installed, the app cold-started, and $FIX ($FSIZE bytes) is open in a tab before the stream started - confirmed from $OUT/opened12.xml by a tab naming it and by the absence of the app's failure dialog, because this dump did not carry the document's own text"
-fi
+# WHICH SIGNAL ANSWERED IS PART OF THE SENTENCE, because the three are not equally strong: a capped status line is the
+# document reporting its own size, the editor's text is the document's own bytes, and a tab is the app's chrome. A reader
+# quoting this row should be able to see which one it stands on.
+case "${OPEN_SIGNAL:-}" in
+  status) CELL_LOAD="the session was built here rather than inherited: the APK was installed, the app cold-started, and $FIX ($FSIZE bytes) is open as a capped tab before the stream started - confirmed from $OUT/opened12.xml by the app's own status line ($(anr_stall_capped_read "$OUT/opened12.xml")), with no failure dialog on screen" ;;
+  text)   CELL_LOAD="the session was built here rather than inherited: the APK was installed, the app cold-started, and $FIX ($FSIZE bytes) is open in a tab before the stream started - confirmed from $OUT/opened12.xml by the document's own first line, with no failure dialog on screen" ;;
+  *)      CELL_LOAD="the session was built here rather than inherited: the APK was installed, the app cold-started, and $FIX ($FSIZE bytes) is open in a tab before the stream started - confirmed from $OUT/opened12.xml by the app's own tab chrome (\"Close tab $FIX\") and by the absence of the failure dialog, which is the weakest of the three signals and is reported as such ($(anr_stall_capped_note "$OUT/opened12.xml" "$FSIZE"))" ;;
+esac
 
 # ---- THE TRIGGER, PROVED BOTH WAYS, ON THE LEGS THAT DO NOT NEED THE LOAD ---------------------------
 # Legs 1 and 2 restart the app (anr_stall_leg force-stops it), which closes the tab - so they prove the trigger on an
@@ -285,7 +288,7 @@ for i in 1 2 3; do
   sleep 1
   REPLAY_TAB_AT=$i
   if dump_to replay-tab; then
-    if [ -n "$(anr_stall_open_signal "$OUT/replay-tab.xml" "$FIX")" ]; then REPLAY_TAB=yes; REPLAY_TAB_WHY=""; break; fi
+    if [ -n "$(anr_stall_open_signal "$OUT/replay-tab.xml" "$FIX" "$FSIZE")" ]; then REPLAY_TAB=yes; REPLAY_TAB_WHY=""; break; fi
     REPLAY_TAB_WHY="$(anr_stall_open_why "$OUT/replay-tab.xml" "$FIX"), ${i}s into the replay"
   else
     REPLAY_TAB_WHY="no readable hierarchy ${i}s into the replay: $(dump_reason)"

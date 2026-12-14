@@ -122,7 +122,6 @@ for m in re.finditer('<node(?:[^>"\']|"[^"]*"|\'[^\']*\')*>', x):
 raise SystemExit(1)
 PYB
 }
-tab_open() { grep -q "content-desc=\"Close tab $2\"" "$OUT/$1.xml" 2>/dev/null; }
 # WHAT THE TERMINAL IS SHOWING, for the timeout case: the terminal pane publishes its visible region in content-desc (TerminalPane),
 # so a connect that never opens a shell can say whether it waited on a host-key question, a password, or nothing at all.
 terminal_text() { # dump name : the longest content-desc on the screen
