@@ -22,9 +22,18 @@
 # about that, and the answer is not to make every caller adopt the reader: it is to say here that the name is optional.
 CRASH_WHY=${CRASH_WHY:-}
 
-resn() { local r=MANUAL; alive || r=FAIL
-  if crashed "${ROWLOG:-}"; then r=FAIL
-  elif [ "${CRASH_KIND:-}" = nowindow ]; then set -- "$1" "$2" "$3" "$4 [HARNESS: no log window, so the crash check read nothing: ${CRASH_WHY}]"; fi
+resn() { local r=MANUAL
+  # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED. This ran `alive || r=FAIL` unguarded, so a lost emulator wrote FAIL on a
+  # row whose own evidence begins NO-SIGNAL - run 49091197253's shape, still live in the shared writer eight scripts source.
+  # It matters more now than when it was found: the exit tail gives a FAIL row the colour over the rows that measured
+  # nothing, so an unguarded emitter turning a lost device into a FAIL would make a run that lost its device report a
+  # product failure. The app-death and crash checks only run against a device adb can still see, which is what res() in
+  # lib/row_cells.inc.sh already does.
+  if adb get-state >/dev/null 2>&1; then
+    alive || r=FAIL
+    if crashed "${ROWLOG:-}"; then r=FAIL
+    elif [ "${CRASH_KIND:-}" = nowindow ]; then set -- "$1" "$2" "$3" "$4 [HARNESS: no log window, so the crash check read nothing: ${CRASH_WHY}]"; fi
+  fi
   echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 
 # THE WINDOW IS CLOSED BY THE EMITTER, so a script cannot write a row and leave the next one looking at the whole log.
