@@ -36,6 +36,7 @@ alive() { adb shell pidof $PKG >/dev/null; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/type_verified.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/term_verified.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/vline_retry.inc.sh"   # vline_retry: one bounded retry for a typed line, with both attempts named
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 . "$(cd "$(dirname "$0")" && pwd)/lib/panel.inc.sh"   # ensure_panel: Ctrl+J is a toggle, so the terminal is read before the chord is pressed
 for _fn in ensure_panel ensure_hidden; do
@@ -340,13 +341,22 @@ fi
 # ---- GAP-TERM-BASIC: the shell exists, runs commands, and the scrollback scrolls (his Nov 29 terminal report) --
 # He found: no bash (ash only), no re-focus by touch, no scroll. The shell writes proofs into the app's own files dir.
 tapterm() { imeup || adb shell input tap 1200 700; }; tapterm; sleep 2
-adb shell "run-as $PKG rm -f files/kp_sh files/kp_ok" 2>/dev/null
-line 'echo hi > /data/data/'$PKG'/files/kp_sh; ls /system > /dev/null && echo OK > /data/data/'$PKG'/files/kp_ok'; sleep 3
-SH=$(adb shell "run-as $PKG cat files/kp_sh" 2>/dev/null | tee "$OUT/kp-sh.txt" | tr -d '\r\n\000'); OKS=$(adb shell "run-as $PKG cat files/kp_ok" 2>/dev/null | tee "$OUT/kp-ok.txt" | tr -d '\r\n')
-hideime; line "seq 1 400"; sleep 3; hideime
-raw tb0; adb shell input swipe 1400 300 1400 900 80; sleep 1; raw tb1; TBD=$(diffraw tb0 tb1)
-adb shell input tap 1200 700; sleep 2; TBI=$(imeup && echo up || echo down); adb shell input keyevent 4; sleep 1.5; shot gap-term-basic
-res GAP-TERM-BASIC "the shell ran a command line typed through the keyboard (echo wrote '$SH', expect hi; ls ran: '$OKS', expect OK); after 400 lines of output a downward swipe moves the scrollback (frame difference $TBD, expect >= 0.05); a touch on the terminal focuses it and raises the keyboard ($TBI, expect up). Font face is not asserted here (visual, MANUAL)" $([ "$SH" = hi ] && [ "$OKS" = OK ] && python3 -c "import sys; sys.exit(0 if float('$TBD')>=0.05 else 1)" && [ "$TBI" = up ] && echo 1 || echo 0) "gap-term-basic.png; kp-sh.txt kp-ok.txt"
+# THE SHELL IS ASSERTED BEFORE ANYTHING IS TYPED INTO IT. Gate 49368943197 lost the app's busybox shell to the OS (signal 9) and
+# this row found out from two empty files and wrote FAIL for a fault of the device. The pane must show a shell prompt first;
+# when it does not, the row says so with NO-SIGNAL evidence, the way GAP-FS-READ reports input that did not arrive.
+idle_wait tb-shell 10; TBSH=$?
+if [ "$TBSH" != 0 ]; then
+  shot gap-term-basic
+  resn GAP-TERM-BASIC "the shell ran a command line typed through the keyboard, the scrollback scrolls, a touch focuses the terminal" 0 "NO-SIGNAL: no shell prompt on the terminal pane before typing (idle_wait exit $TBSH: 1 never reached a prompt, 2 pane unreadable), so nothing was typed and the shell was not measured; tb-shell.xml gap-term-basic.png"
+else
+  adb shell "run-as $PKG rm -f files/kp_sh files/kp_ok" 2>/dev/null
+  line 'echo hi > /data/data/'$PKG'/files/kp_sh; ls /system > /dev/null && echo OK > /data/data/'$PKG'/files/kp_ok'; sleep 3
+  SH=$(adb shell "run-as $PKG cat files/kp_sh" 2>/dev/null | tee "$OUT/kp-sh.txt" | tr -d '\r\n\000'); OKS=$(adb shell "run-as $PKG cat files/kp_ok" 2>/dev/null | tee "$OUT/kp-ok.txt" | tr -d '\r\n')
+  hideime; line "seq 1 400"; sleep 3; hideime
+  raw tb0; adb shell input swipe 1400 300 1400 900 80; sleep 1; raw tb1; TBD=$(diffraw tb0 tb1)
+  adb shell input tap 1200 700; sleep 2; TBI=$(imeup && echo up || echo down); adb shell input keyevent 4; sleep 1.5; shot gap-term-basic
+  res GAP-TERM-BASIC "the shell ran a command line typed through the keyboard (echo wrote '$SH', expect hi; ls ran: '$OKS', expect OK); after 400 lines of output a downward swipe moves the scrollback (frame difference $TBD, expect >= 0.05); a touch on the terminal focuses it and raises the keyboard ($TBI, expect up). Font face is not asserted here (visual, MANUAL)" $([ "$SH" = hi ] && [ "$OKS" = OK ] && python3 -c "import sys; sys.exit(0 if float('$TBD')>=0.05 else 1)" && [ "$TBI" = up ] && echo 1 || echo 0) "gap-term-basic.png; kp-sh.txt kp-ok.txt"
+fi
 
 # ---- state-changing rows last: they leave the app on Welcome or the terminal, so no later row may depend on fl.py being open ----
 # ---- GAP-WELCOME-RELAUNCH-*: Mostafa's rule (15:57): Welcome shows again after a restart unless "Don't show this again" was saved;
@@ -507,19 +517,26 @@ adb shell "run-as $PKG rm -f files/fs_ls files/fs_cat" 2>/dev/null
 # solo 48988210479 ran `s` instead of `ls` while cat successfully read it. That was a false storage FAIL.
 # The pane's echo is the control for EACH actual command. Verify before Enter, not with a second typed echo
 # that could arrive even while the command did not. Keep each line short enough for the terminal to show it.
-FS_INPUT_OK=1; FS_INPUT_NOTE=""; FSCAT=0
+# ONE RETRY, AND IT SHOWS. Run 49376692343 typed "ls ..." and the terminal's input line held "sl ..." - a swapped key
+# on the injection path - and tv_type's refusal to send on top of foreign text left the row with one attempt and a
+# NO-SIGNAL. vline_retry discards the partial line and types the same line once more, names both attempts in the cell and
+# counts the row in the summary; two mismatches stay NO-SIGNAL. It runs before Enter, so the row's own measurement still
+# happens once, on a line the terminal held. See lib/vline_retry.inc.sh for why the discard is required.
+RETRY_PASS=0; FS_INPUT_OK=1; FS_INPUT_NOTE=""; FSCAT=0; FS_RETRY_CELL=""
 for leg in ls cat; do
   case "$leg" in
     ls) FS_WANT="ls $FSD > /data/data/$PKG/files/fs_ls 2>&1" ;;
     cat) FS_WANT="cat $FSD/$FSF > /data/data/$PKG/files/fs_cat 2>&1" ;;
   esac
-  if vline "$FS_WANT"; then
+  if vline_retry "$FS_WANT" 'ctrl c'; then
     sleep 3
+    [ -z "$VR_NOTE" ] || FS_RETRY_CELL="$FS_RETRY_CELL $leg: $VR_NOTE."
   else
-    FS_INPUT_OK=0; FS_INPUT_NOTE="sent '$FS_WANT'; terminal received '${TV_LAST:-<empty or unreadable>}' ($TV_WHY)"
+    FS_INPUT_OK=0; FS_INPUT_NOTE="$VR_NOTE"
     ctrl c  # discard the unsubmitted partial command before the revoke path uses this terminal
   fi
-  printf '%s sent=%s\nreceived=%s\nreason=%s\n' "$leg" "$FS_WANT" "$TV_LAST" "$TV_WHY" >> "$OUT/fs-read-input.txt"
+  printf '%s attempts=%s sent=%s\n' "$leg" "$VR_COUNT" "$FS_WANT" >> "$OUT/fs-read-input.txt"
+  printf '  attempt sentence: %s\n' "${VR_NOTE:-<the first attempt delivered the line>}" >> "$OUT/fs-read-input.txt"
   [ ! -f "$OUT/tvterm.xml" ] || mv "$OUT/tvterm.xml" "$OUT/fs-read-$leg.xml"
   [ "$FS_INPUT_OK" = 1 ] || break
 done
@@ -531,9 +548,12 @@ if [ "$FS_INPUT_OK" = 1 ]; then
   adb shell "run-as $PKG cat files/fs_ls" > "$OUT/fs_ls.txt" 2>&1 || true; adb shell "run-as $PKG cat files/fs_cat" > "$OUT/fs_cat.txt" 2>&1 || true
   FSLS=$(grep -c "$FSF" "$OUT/fs_ls.txt" || true); FSCAT=$(grep -c fsprobe-content "$OUT/fs_cat.txt" || true)
   FSLSH=$(tr '\n' ' ' < "$OUT/fs_ls.txt" | cut -c1-120)
-  res GAP-FS-READ "after all-files access is granted: ls in the project folder lists $FSF (found $FSLS, expect 1) and cat reads its content (found $FSCAT, expect 1); ls said: '${FSLSH}'" $([ "${FSLS:-0}" = 1 ] && [ "${FSCAT:-0}" = 1 ] && echo 1 || echo 0) "fs_ls.txt fs_cat.txt; fs-read-input.txt; fs-read-ls.xml fs-read-cat.xml"
+  res GAP-FS-READ "after all-files access is granted: ls in the project folder lists $FSF (found $FSLS, expect 1) and cat reads its content (found $FSCAT, expect 1); ls said: '${FSLSH}'$FS_RETRY_CELL" $([ "${FSLS:-0}" = 1 ] && [ "${FSCAT:-0}" = 1 ] && echo 1 || echo 0) "fs_ls.txt fs_cat.txt; fs-read-input.txt; fs-read-ls.xml fs-read-cat.xml"
+  # A ROW THAT NEEDED THE RETRY IS COUNTED, NOT HIDDEN: the summary prints the count even when it is zero, so a run whose
+  # summary carries no number is a run from a script that could not count, not a run with no retries.
+  [ -z "$FS_RETRY_CELL" ] || RETRY_PASS=$((RETRY_PASS+1))
 else
-  resn GAP-FS-READ "terminal input did not match; storage was not measured" 0 "$FS_INPUT_NOTE; fs-read-input.txt; fs-read-ls.xml fs-read-cat.xml when captured"
+  resn GAP-FS-READ "terminal input did not match on $VR_COUNT attempt(s); storage was not measured" 0 "$FS_INPUT_NOTE; fs-read-input.txt; fs-read-ls.xml fs-read-cat.xml when captured"
 fi
 # 3b BANNER-GRANTED: access granted and the folder open (READ above proves the folder is readable): the terminal shows no banner and no Allow link. Waits for the terminal header first so a missing node cannot pass by timing.
 FSBH=0; for k in 1 2 3 4 5 6; do texts fsb >/dev/null; FSBH=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/fsb.xml" | wc -l); [ "$FSBH" -ge 1 ] && break; sleep 1; done
@@ -571,7 +591,31 @@ elif [ "$FSBOK" = 1 ]; then resm GAP-FS-BANNER-GRANTED "$FSBD" 1 "NO-CONTROL: gr
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE deny; sleep 3
 alive || adb shell am start -n $PKG/.MainActivity >/dev/null
 sleep 3; hideime; adb shell "run-as $PKG rm -f files/fs_cat2 files/fs_ctl2" 2>/dev/null
-line "cat $FSD/$FSF > /data/data/$PKG/files/fs_cat2 2>&1; echo KREV-CTL > /data/data/$PKG/files/fs_ctl2"; sleep 3
+# THE REVOKE RESTARTS THE APP, AND A FRESH PROCESS HAS NO SHELL UNTIL THE TERMINAL IS OPENED. Gate 49382005346's own
+# numbers: fs-revoke-pid.txt 12179, while the two shells this run started are pids 8408 and 10376 ("term: shell started
+# ok=true" twice, "term: preparing shell" twice). The line was typed into a process that had never started a shell, so
+# the control token could not appear and the row went NO-SIGNAL without saying why. It says why now, and it types only
+# into a pane that shows a prompt, the way GAP-TERM-BASIC does.
+idle_wait rev-shell 10; FSRVSH=$?
+FSRVNOTE=""
+if [ "$FSRVSH" != 0 ]; then
+  adb shell pidof $PKG > "$OUT/fs-revoke-pid.txt" 2>&1
+  FSRVP=$(tr -d ' \r\n' < "$OUT/fs-revoke-pid.txt")
+  case "$FSRVP" in
+    '')       FSRVPT="no pid: the process was restarted or is gone" ;;
+    *[!0-9]*) FSRVPT="pidof did not return a pid (see fs-revoke-pid.txt)" ;;
+    *)        FSRVPT="pid $FSRVP" ;;
+  esac
+  shot gap-fs-revoke-noshell
+  resn GAP-FS-REVOKE "the revoke was not measured: nothing was typed, because the terminal pane showed no shell prompt" 0 "cause: no shell prompt before typing (idle_wait exit $FSRVSH: 1 never reached a prompt, 2 the pane could not be read); the app after the revoke is $FSRVPT, and a revoke can restart it - a process that has never opened the terminal has no shell to read with; rev-shell.xml gap-fs-revoke-noshell.png fs-revoke-pid.txt"
+  FSRVSKIP=1
+else
+  FSRVSKIP=0
+  FSRVLINE="cat $FSD/$FSF > /data/data/$PKG/files/fs_cat2 2>&1; echo KREV-CTL > /data/data/$PKG/files/fs_ctl2"
+  if vline_retry "$FSRVLINE" 'ctrl c'; then FSRVIN=1; [ -z "$VR_NOTE" ] || FSRVNOTE=" $VR_NOTE."; sleep 3
+  else FSRVIN=0; FSRVNOTE=" $VR_NOTE"; sleep 1; fi
+fi
+if [ "$FSRVSKIP" = 0 ]; then
 FSREVC=$(adb shell "run-as $PKG cat files/fs_cat2" 2>/dev/null); FSREVRC=$?
 printf '%s' "$FSREVC" > "$OUT/fs-cat2.txt"
 FSREVZ=$(adb shell "run-as $PKG wc -c files/fs_cat2" 2>/dev/null | awk 'NR==1{print $1}' | tr -dc '0-9')
@@ -590,7 +634,7 @@ esac
 FSA2=$(alive && echo 1 || echo 0)
 FSREVH=$(printf '%s' "$FSREVC" | grep -c fsprobe-content || true)
 FSREVS=$(printf '%s' "$FSREVC" | tr '\n|' '  ' | cut -c1-120)   # pipes stripped: this text goes into a pipe-delimited cell, and one pipe from the device would shift every column for both readers
-FSREVD="grant revoked at runtime: fs-cat2 holds ${FSREVZ:-no} byte(s) (read exit $FSREVRC) and $FSREVH line(s) of the probe content (expect 0); it said '${FSREVS}' (a permission error is the expected reading); the same typed line left the control token $FSCTL time(s) (1 the line ran, 0 it never did); the app is alive afterwards ($FSA2, expect 1, $FSPIDT; the system may restart the process on revoke, a restart is not a failure, a crash dialog is)"
+FSREVD="grant revoked at runtime: fs-cat2 holds ${FSREVZ:-no} byte(s) (read exit $FSREVRC) and $FSREVH line(s) of the probe content (expect 0); it said '${FSREVS}' (a permission error is the expected reading); the same typed line left the control token $FSCTL time(s) (1 the line ran, 0 it never did); the app is alive afterwards ($FSA2, expect 1, $FSPIDT; the system may restart the process on revoke, a restart is not a failure, a crash dialog is)$FSRVNOTE"
 # THE REVOKE ROW BELOW CAN LEGITIMATELY MEASURE NOTHING, AND THE GATE HAS TO BE ABLE TO SEE THAT. An empty fs-cat2
 # with no control token after the revoke is not a reading of the revoke - run 48708627795 came back with device wc
 # none and the control token 0 times, and the row refused rather than read it. The same gap is the entry's
@@ -601,21 +645,26 @@ FSREVD="grant revoked at runtime: fs-cat2 holds ${FSREVZ:-no} byte(s) (read exit
 FSREVE="fs-cat2.txt fs-cat2.read.txt fs-ctl2.txt fs-revoke-pid.txt"
 if [ "$FSA2" = 0 ] || crashed "${ROWLOG:-}"; then
   res GAP-FS-REVOKE "the revoke did not leave the app alive: $FSREVD" 0 "$FSREVE"
+elif [ "$FSRVIN" != 1 ]; then
+  resn GAP-FS-REVOKE "the revoke was not measured: the typed line never reached the terminal" 0 "cause: input did not match, so the read was never issued$FSRVNOTE; fs-cat2.txt fs-cat2.read.txt fs-ctl2.txt fs-revoke-pid.txt"
 elif [ "${FSREVH:-0}" -ge 1 ]; then
   res GAP-FS-REVOKE "$FSREVD" 0 "$FSREVE"
 elif [ "${FSREVZ:-0}" -ge 1 ]; then
   res GAP-FS-REVOKE "$FSREVD" 1 "$FSREVE"
+  # A revoke row that needed the retry is counted like the read row: the input path was flaky and the cell says so.
+  [ -z "$FSRVNOTE" ] || RETRY_PASS=$((RETRY_PASS+1))
 else
   resn GAP-FS-REVOKE "the revoke was not measured: fs-cat2 is empty, so this run says nothing about it; $FSREVD" 0 \
     "fs-cat2 is empty (device wc ${FSREVZ:-none}, transport ${#FSREVC} bytes) and the control token arrived $FSCTL time(s); $FSREVE"
 fi
+fi   # end of the branch that types at all: FSRVSKIP=1 already wrote its NO-SIGNAL above
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE default >/dev/null 2>&1; adb shell rm -f $FSD/$FSF
 
 echo "geo end: $(adb shell wm size | tr -d '\r' | tr '\n' ' ')" >> "$OUT/geo.txt"
 restorewm
 cat "$OUT/results.md"
 P=$(grep -c '| PASS |' "$OUT/results.md"); M=$(grep -c '| MANUAL |' "$OUT/results.md"); F=$(grep -c '| FAIL |' "$OUT/results.md")
-echo "gap_rows: $((P+M+F)) rows, $P PASS / $M MANUAL / $F FAIL" | tee -a "$OUT/results.md"
+echo "gap_rows: $((P+M+F)) rows, $P PASS / $M MANUAL / $F FAIL, ${RETRY_PASS:-0} rows passed on retry" | tee -a "$OUT/results.md"
 kill $LCPID 2>/dev/null
 # THE RUN'S OWN REFUSALS COME FROM THE SHARED TAIL, AND THIS SCRIPT KEPT NONE OF THEM. It carried its own summary tail -
 # a row count and `[ "$F" -eq 0 ]` - so a NO-SIGNAL row left the exit at 0 and the solo job went green over a run that

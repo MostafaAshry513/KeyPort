@@ -230,6 +230,10 @@ CHECKS = [
     # helper missing, app dead, app alive - cost a second here instead of a twenty-minute emulator job, and the case that
     # reds is the one where a missing helper and a dead app write the same row.
     ('row guard self-test', ['bash', 'tools/qa/row_guard_selftest.sh'], {}),
+    # THE RETRY THAT MADE A NO-SIGNAL ROW MEASURABLE HAS TO BE ABLE TO LIE. Run 49376692343's GAP-FS-READ was lost to a
+    # swapped key ('sl' for 'ls'); one bounded retry, marked in the cell and counted in the summary, is the fix. This
+    # fixture drives all four outcomes with vline stubbed, and a retry that quietly reads as a clean pass reds here.
+    ('vline retry self-test', ['bash', 'tools/qa/vline_retry_selftest.sh'], {}),
     # THE TWIN OF THE CHECK ABOVE, AND IT WAS IN NO LIST EITHER. helper_defs_check catches a call with no definition
     # behind it; unassigned_reads_check catches a name that is read and nothing assigns, which is how caret_rows.sh sent
     # `input keycombination 113` for every Ctrl chord across three runs with no red anywhere in this suite. apply_patch.sh
