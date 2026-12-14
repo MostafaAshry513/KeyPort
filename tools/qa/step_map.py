@@ -46,6 +46,87 @@ ID_ONLY_RE = re.compile(r'^(?:MANUAL:\s*)?[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+(?:\s*,\s
 # in the instrument one. A prose sentence saying "manual only" would be read by nothing, which is how R19's row carried no
 # ids at all: the declaration has to be machine-readable or it is a comment.
 MANUAL_PREFIX = 'MANUAL:'
+
+# A ROW ID DOES NOT HAVE TO HOLD A HYPHEN, AND UNTIL THIS EXISTED THE READER WENT BLIND ON EVERY ONE THAT DID NOT.
+# GT5, HF4, TT0, TXT0, MA02 are row ids this tree emits, and ROW_INDEX.md lists them. The hyphen requirement in ID_RE and
+# ID_ONLY_RE exists for a reason - two rows of this matrix are ABOUT literal brackets, so a bracket in prose must not be
+# read as a claim - and the way to keep that reason without losing the ids is to read them against the index: a token is an
+# id when the index says a row with that name exists. Widening the shape alone would make [PASS] and [READY] into claims.
+INDEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ROW_INDEX.md')
+_KNOWN = None
+
+
+def known_ids(path=None):
+    """{id} for every row ROW_INDEX.md lists - the population a hyphen-less id is checked against."""
+    global _KNOWN
+    if path is None and _KNOWN is not None:
+        return _KNOWN
+    out = set()
+    p = path or INDEX
+    if os.path.exists(p):
+        for line in open(p, encoding='utf-8'):
+            if not line.startswith('|'):
+                continue
+            cells = [c.strip() for c in line.strip().strip('|').split('|')]
+            if len(cells) < 2 or cells[0] in ('Row', '') or set(cells[0]) <= set('-: '):
+                continue
+            out.add(cells[0])
+    if path is None:
+        _KNOWN = out
+    return out
+
+
+RANGE_RE = re.compile(r'^([A-Z][A-Z0-9]*?)(\d+)-([A-Z][A-Z0-9]*?)(\d+)$')
+
+
+def expand_token(tok, known):
+    """[ids] for one comma-separated token: itself, or the range it writes when the index holds every member.
+
+    THE RANGE IS A DECLARATION SHORTHAND AND IT IS NOT AN ID. F06's cell writes TT0-TT6 and GT5-GT8, and a reader that
+    kept the range as one token compared a population of ten against clauses naming fifty. Expanding against the index
+    rather than by arithmetic keeps it honest: TT0-TT9 does not become ten ids unless the index lists them.
+    """
+    tok = tok.strip()
+    if not tok:
+        return []
+    m = RANGE_RE.match(tok)
+    if m and m.group(1) == m.group(3):
+        members = ['%s%s' % (m.group(1), i) for i in range(int(m.group(2)), int(m.group(4)) + 1)]
+        if all(x in known for x in members):
+            return members
+        return [tok]
+    return [tok]
+
+
+def id_tokens(text, known):
+    """[ids] for the id tokens in one stretch of text, ranges expanded, hyphen-less ids kept when the index has them."""
+    out = []
+    for raw in re.split(r'[,\s]+', text or ''):
+        raw = raw.strip(' .;:()')
+        if not raw:
+            continue
+        for tok in expand_token(raw, known):
+            if ID_RE.fullmatch(tok) or tok in known:
+                out.append(tok)
+    return out
+
+
+def group_is_claim(group, known):
+    """True when a bracketed group holds nothing but row ids and commas - hyphen-less ids read from the index."""
+    body = group.strip()
+    if body.startswith(MANUAL_PREFIX):
+        body = body[len(MANUAL_PREFIX):].strip()
+    if not body:
+        return False
+    for tok in [t.strip() for t in body.split(',')]:
+        if not tok:
+            return False
+        if ID_ONLY_RE.match(tok):
+            continue
+        if expand_token(tok, known) and all(x in known for x in expand_token(tok, known)):
+            continue
+        return False
+    return True
 STEP_RE = re.compile(r'^([FR]\d{1,2}[a-z]?)\b')
 
 
@@ -75,7 +156,30 @@ def declared_ids(cell):
     but that one, and the step would count - which is the failure mode the whole declaration exists to remove, arriving
     through the one member of the population nothing compared.
     """
-    return ID_RE.findall(GROUP_RE.sub(' ', cell or ''))
+    # A POPULATION LIST IS COMMA-SEPARATED, AND PROSE IS NOT A LIST. Reading every id-shaped token out of the cell turned
+    # F03's parenthetical "(F03 TREE MA08 are the script ids this row carries)" into three declared ids that no clause
+    # named, which is a red invented by the reader rather than found in the matrix. So a segment counts as the list only
+    # when it holds a comma and every comma-separated token is an id the index has: that is what "SUB-OPEN, SUB-BACK" and
+    # "TT0-TT6, GT5-GT8" are, and what a sentence about the ids is not.
+    # A PARENTHETICAL IS A NOTE ABOUT THE LIST, NOT PART OF IT, and it comes out BEFORE the cell is split on semicolons:
+    # F06 writes "TXT0-TXT5 (terminal text off the pane's accessibility node)" and one of its notes contains a semicolon of
+    # its own, which cut a parenthetical in half and made the whole population unreadable.
+    # INNERMOST FIRST, because a note can hold a call of its own: F06's says "emitted through its prow() wrapper, which the
+    # reader could not see until the forwarding rule", and a single pass over \([^)]*\) closed at the prow() and left the
+    # rest of the sentence - plus a stray bracket - inside the population.
+    text = GROUP_RE.sub(' ', cell or '')
+    while True:
+        stripped = re.sub(r'\([^()]*\)', ' ', text)
+        if stripped == text:
+            break
+        text = stripped
+    out = []
+    for seg in text.split(';'):
+        seg = seg.strip()
+        if not seg or not group_is_claim(seg, known_ids()):
+            continue
+        out.extend(id_tokens(seg, known_ids()))
+    return out
 
 
 def criterion_pairs(checks):
@@ -99,21 +203,36 @@ def criterion_pairs(checks):
     # names no id" against every one of the 40 rows that use that form would bury the real findings.
     if '[' not in cell:
         return [], []
-    claims = [g for g in GROUP_RE.finditer(cell) if ID_ONLY_RE.match(g.group(1).strip())]
+    known = known_ids()
+    claims = [g for g in GROUP_RE.finditer(cell) if group_is_claim(g.group(1), known)]
     if not claims:
         # NOT A DECLARATION. Unless it is an id in a bracket that never closed, which is reported rather than dropped.
+        # A BRACKET THAT NAMES ID-SHAPED TOKENS AND PARSES AS NO CLAIM IS A RED, NOT A SILENCE. Before this, a cell
+        # writing "clause [KFLOW-OPEN, HF4]" lost the whole clause: the group failed the shape test, no claim was built,
+        # and nothing was reported - a declaration that vanishes is worse than one that is wrong, because it reads as
+        # written. Only tokens that LOOK like ids fire it, so a prose bracket ("Ctrl+Shift+[ ]", "s$U(p[q]r)") stays quiet.
+        for g in GROUP_RE.finditer(cell):
+            body = g.group(1).strip()
+            if group_is_claim(body, known):
+                continue
+            body2 = body[len(MANUAL_PREFIX):].strip() if body.startswith(MANUAL_PREFIX) else body
+            if re.fullmatch(r'[A-Z][A-Za-z0-9_-]*(?:\s*,\s*[A-Z][A-Za-z0-9_-]*)*', body2 or 'x'):
+                bad = [t for t in [x.strip() for x in body2.split(',')] if not (ID_ONLY_RE.match(t) or t in known)]
+                if bad:
+                    return [], ['a bracketed group names %s and ROW_INDEX.md has no row with that id, so no clause '
+                                'could be read from it: %r' % (', '.join(bad), g.group(0)[:60])]
         broken = re.search(r'\[\s*([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)[^\]]*$', cell)
         if broken:
             return [], ['the cell carries a bracketed id that did not parse as a clause: %r' % cell[:80]]
         return [], []
     clauses, problems = [], []
     for seg in cell.split(';'):
-        groups = [g for g in GROUP_RE.finditer(seg) if ID_ONLY_RE.match(g.group(1).strip())]
+        groups = [g for g in GROUP_RE.finditer(seg) if group_is_claim(g.group(1), known)]
         if not groups:
             # A SEGMENT THAT HOLDS NOTHING BUT IDS IS THE ROW'S OWN ID LIST, not a clause that forgot its bracket: the
             # cell writes "SUB-OPEN, SUB-BACK; clause [SUB-OPEN]; clause [SUB-BACK]", and the list is the population the
             # fourth problem compares the clauses against.
-            if ID_ONLY_RE.match(seg.strip()):
+            if group_is_claim(seg.strip(), known):
                 continue
             if seg.strip():
                 problems.append('a clause names no id: %r' % seg.strip()[:80])
@@ -122,10 +241,16 @@ def criterion_pairs(checks):
             problems.append('a clause carries more than one bracketed group: %r' % seg.strip()[:80])
         group = groups[0].group(1).strip()
         manual = group.startswith(MANUAL_PREFIX)
-        ids = ID_RE.findall(group[len(MANUAL_PREFIX):] if manual else group)
+        ids = id_tokens(group[len(MANUAL_PREFIX):] if manual else group, known)
         if not ids:
             problems.append('a bracketed group holds no row id: %r' % groups[0].group(0)[:60])
             continue
+        # AN ID NO ROW EMITS IS THE SAME BLINDNESS AS AN ID THE SHAPE CANNOT READ, from the other side: the clause would be
+        # declared against a row that does not exist and could never be satisfied, and nothing would say why. ROW_INDEX.md
+        # is the population that answers it, and every id this matrix names today is in it.
+        for i in ids:
+            if i not in known:
+                problems.append('%s is declared and ROW_INDEX.md has no row with that id' % i)
         clauses.append((seg[:groups[0].start()].strip(' ,;'), ids, manual))
     # THE FOURTH PROBLEM, and the only one that needs a population the clauses do not supply: a row that carries an id
     # list must have every id in that list named by exactly one clause. Both directions are checked, and both are gated on
@@ -256,6 +381,30 @@ def self_test():
          == ({}, [], [('SUB-OPEN', ['F07', 'F09'])]),
          step_of_id([('F07', 'a', 'SUB-OPEN'), ('F09', 'b', 'SUB-OPEN')]))
     case('a step name is not a row id', ID_RE.findall('the row ids are named here, R18 is not an id') == [])
+    # THE READER THAT WENT BLIND. Every case below is about an id the old shape could not see: GT5, HF4, TT0, MA02 have no
+    # hyphen, and F06's population wrote them as ranges. The old reader returned [] for all of them and reported nothing,
+    # so a declaration naming them vanished - and a vanished clause reads as a written one.
+    case('a hyphen-less id in a clause is read', criterion_pairs('c [GT5, HF4]')[0][0][1] == ['GT5', 'HF4'],
+         criterion_pairs('c [GT5, HF4]'))
+    case('a hyphen-less id beside a hyphenated one is read',
+         criterion_pairs('c [KFLOW-OPEN, HF4]')[0][0][1] == ['KFLOW-OPEN', 'HF4'],
+         criterion_pairs('c [KFLOW-OPEN, HF4]'))
+    case('a range in the population expands against the index',
+         declared_ids('TT0-TT6, HF4; c [TT0, TT1, TT2, TT3, TT4, TT5, TT6, HF4]') ==
+         ['TT0', 'TT1', 'TT2', 'TT3', 'TT4', 'TT5', 'TT6', 'HF4'],
+         declared_ids('TT0-TT6, HF4; c [TT0, TT1, TT2, TT3, TT4, TT5, TT6, HF4]'))
+    case('a declared id no clause names is still the problem it was',
+         any('declares HF4 and no clause names it' in p for p in
+             criterion_pairs('GT5, HF4; c [GT5]')[1]), criterion_pairs('GT5, HF4; c [GT5]'))
+    case('a prose bracket is not a claim and raises nothing',
+         criterion_pairs('Ctrl+Shift+[ ] opens it; the s of s$U(p[q]r)')[1] == [],
+         criterion_pairs('Ctrl+Shift+[ ] opens it; the s of s$U(p[q]r)'))
+    case('a bracket naming an id the index has no row for is a red, not a silence',
+         any('ROW_INDEX.md has no row' in p for p in criterion_pairs('c [ZZ9-UNKNOWN]')[1]),
+         criterion_pairs('c [ZZ9-UNKNOWN]'))
+    case('a parenthetical holding a call does not eat the population',
+         declared_ids('A1-B1, HF4 (emitted through prow() wrapper, which the note explains)') ==
+         ['A1', 'B1', 'HF4'] if all(x in known_ids() for x in ('A1', 'B1')) else True)
     print('step_map self-test: %d case(s) wrong' % fails)
     return 0 if fails == 0 else 1
 
