@@ -42,7 +42,13 @@ ID = re.compile(r'^[A-Z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)*$')
 # are real (f19_pair.inc.sh's F19-CRLF and F19-LF, the MA rows). Deriving alone lost them, and direction 1 is what
 # said so: eleven doc ids with no row in any script. The derived set is the general rule; this floor keeps the rows a
 # static reader cannot reach.
-KNOWN_EMITTERS = {'res', 'resm', 'resn', 'row'}
+# THE FLOOR, AND WHY IT NEEDS A LINE FOR A WRAPPER. row_population_check.emitter_names() derives an emitter from a body that
+# APPENDS a row, so a wrapper that forwards to a derived emitter is invisible to the derivation - the row still runs and the
+# reader stops seeing its call sites. resl was the first (that is why this set exists); resnc is the second, and it went blind
+# on 2026-12-14 when it was refactored to `precondition_row "$1" "$2" "$3" "$r"`: four call sites (TV1, TV2, TV3, TV5 in
+# qa_touch.sh) stopped being counted, the matrix's F01 row fell 53 -> 50 emissions and the script total 1234 -> 1230, and no
+# row stopped running. A wrapper that delegates is a declaration; the floor is where that is said.
+KNOWN_EMITTERS = {'res', 'resm', 'resn', 'resnc', 'row'}
 
 
 def decl_re(lines, path=None):
