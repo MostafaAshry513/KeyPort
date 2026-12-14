@@ -538,6 +538,11 @@ run_flow() {
   fi
   # THE PICKER IS NOT THE APP'S TREE. Read the app's own focus first, so a picker left up by the grant cannot make the next
   # assertion read as "$file did not appear in the KeyPort tree" - a product-looking red for a UI state.
+  # THE APP'S OWN LINE ABOUT THE LAUNCH IS EVIDENCE, AND A LINE BURIED IN A 4 MB UNFILTERED LOG IS ONE NOBODY READS WHEN
+  # THE RUN IS RED. openFolderAtPath logs the path, the tree URI, the URI it actually launched, isTreeUri() for both and
+  # the document id (MainActivity.kt), and that line is the only place the "was the extra set, and did the picker refuse
+  # it" question can be answered. Filtered capture of the app's tag, cited in KFLOW-OPEN's cell beside the frames.
+  adb logcat -d -s KeyPort:I > "$OUT/picker-launch.txt" 2>/dev/null || true
   app_foreground || { blocked project "the folder picker is still the focused window after the grant, so the app's tree was never read (see project.window.txt)"; return 1; }
   sleep 2; probe project || { blocked project "no readable hierarchy after the folder was granted: $PROBE_WHY"; return 1; }
   xml project present "$file" || { blocked project "$file did not appear in the KeyPort tree after the folder was granted"; return 1; }
@@ -550,7 +555,7 @@ run_flow() {
   xml opened editor 'value = 1
 ' || { blocked open-file "Enter on the tree row did not leave the fixture document focused in the editor (see opened.xml, opened.focus.txt)"; return 1; }
   frame opened
-  res KFLOW-OPEN "${FEAT[0]}" 1 "${GRANT_HOW:+grant: $GRANT_HOW; }geometry.txt picker-open.xml picker-doc.xml picker-folder*.xml picker-use*.xml picker-confirm*.xml project.xml tree-sel.xml opened.xml opened.png opened.focus.txt ($(case "$OPENMODE" in tap) echo 'opened by taps as setup; keys from the tree on: Ctrl+Shift+E, End, Enter';; hybrid) echo 'keys to the hinge: Ctrl+Shift+P, the command, the path prompt, Enter; taps for the grant; keys after it: Ctrl+Shift+E, End, Enter';; *) echo 'keys only: Ctrl+Shift+O, Ctrl+Shift+E, Enter';; esac))"
+  res KFLOW-OPEN "${FEAT[0]}" 1 "${GRANT_HOW:+grant: $GRANT_HOW; }picker-launch.txt geometry.txt picker-open.xml picker-doc.xml picker-folder*.xml picker-use*.xml picker-confirm*.xml project.xml tree-sel.xml opened.xml opened.png opened.focus.txt ($(case "$OPENMODE" in tap) echo 'opened by taps as setup; keys from the tree on: Ctrl+Shift+E, End, Enter';; hybrid) echo 'keys to the hinge: Ctrl+Shift+P, the command, the path prompt, Enter; taps for the grant; keys after it: Ctrl+Shift+E, End, Enter';; *) echo 'keys only: Ctrl+Shift+O, Ctrl+Shift+E, Enter';; esac))"
 
   # ---- 2. a known edit, saved, proved by bytes ----------------------------------------------------
   STAGE=1
