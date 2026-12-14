@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# A PUSH WHOSE DERIVED TABLES ARE STALE IS REFUSED HERE, before it costs a gate. The same check the host job runs, in
+# the one place that can still stop it for free.
+set -euo pipefail
+bash tools/qa/derived_tables.sh --check
