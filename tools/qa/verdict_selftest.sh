@@ -172,12 +172,14 @@ gate nosig "$tmp/decl_old.sh"
 check 'a declaration whose allowance EXPIRED buys nothing: exit 2' \
       '[ "$rc" = 2 ] && grep -q "expired on 2020-01-01" "$tmp/nosig/out.txt"' nosig
 
-# A MIXED RUN TAKES THE FAIL'S COLOUR. One FAIL row and one undeclared NO-SIGNAL row: the exit is 1, not 2. The FAIL is a
-# positive finding about the product; NO-SIGNAL is a finding about the instrument. A job that exits 2 here would read as
-# "measured nothing" and a reader would move on past a row that failed the build.
+# A MIXED RUN EXITS 2 AND SAYS BOTH FACTS. One PASS row, one FAIL row, one undeclared NO-SIGNAL row: the code is 2, because
+# the member's exit reports whether the instrument measured and not what it found - a FAIL that drove the code would drive it
+# in the declared case too, and GATE 20 (a mutation leg has to be able to ask for a red row) would fall with it. What the
+# tail owes the reader is both facts on the same screen: the FAIL row, the NO-SIGNAL row, and the line that says which one
+# the code is reporting.
 case_dir mixed;    row mixed t_pass; row mixed t_fail; row mixed t_nosignal; gate mixed
-check 'a run holding a FAIL row and an undeclared NO-SIGNAL row exits 1: the FAIL wins the colour' \
-      '[ "$rc" = 1 ] && grep -q "The FAIL wins the colour" "$tmp/mixed/out.txt" && grep -q "NO-SIGNAL:" "$tmp/mixed/out.txt"' mixed
+check 'a run holding a FAIL row and an undeclared NO-SIGNAL row exits 2, prints both, and says the code reports measurement' \
+      '[ "$rc" = 2 ] && grep -q "the code reports measurement, not findings" "$tmp/mixed/out.txt" && grep -q "NO-SIGNAL:" "$tmp/mixed/out.txt" && grep -q "| FAIL |" "$tmp/mixed/results.md"' mixed
 
 case_dir manual;   row manual t_manual;  gate manual
 check 'a run of nothing but MANUAL rows exits 2' '[ "$rc" = 2 ] && grep -q "no PASS row" "$tmp/manual/out.txt"' manual
