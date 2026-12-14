@@ -217,6 +217,7 @@ CHECKS = [
     # alive, which redded run 49360027994's gate-entry job - the first place anything ran it. It needs no device (0.1s), so the
     # pre-push pass runs it too, and the next split that moves a row it mirrors reds before a push instead of inside a gate.
     ('closure redcheck', ['bash', 'tools/qa/closure_redcheck.sh'], {}),
+    ('lib edits state the entries they move self-test', [PY, 'tools/qa/lib_entries_check.py', '--self-test'], {}),
     ('lib closure check', [PY, 'tools/qa/lib_closure_check.py'], {}),
     ('lib closure check self-test', [PY, 'tools/qa/lib_closure_check.py', '--self-test'], {}),
     # THE RUN-TIME HALF, AND IT NEEDS NO DEVICE. adb is stubbed on PATH, so the three cases that decided run 49340527279 -

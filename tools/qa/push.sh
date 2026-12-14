@@ -36,6 +36,19 @@ fi
 # THREE OUTCOMES, BECAUSE A REFUSAL THAT MEANS TWO THINGS MEANS NOTHING. RED is a verdict about the tree; INCOMPLETE is
 # the pass running out of wall with nothing failed, and the next push resumes it. They used to share an exit code, so
 # "push refused" could not be told apart from "the tree is bad".
+# A LIB EDIT UN-CERTIFIES EVERY GATE ENTRY THAT SOURCES IT, AND THE COMMIT HAS TO SAY HOW MANY. bedd45d1 touched
+# lib/row_cells.inc.sh and run 49360027994 found fourteen entries stale 22 minutes in. The range is what this push adds to
+# the remote branch ($2), taken from the remote's own answer; a branch the remote does not have yet is checked against main.
+if [ "$#" -ge 2 ]; then
+  base=$(git ls-remote "$1" "refs/heads/$2" 2>/dev/null | cut -f1)
+  if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then rng="$base..HEAD"; else rng="origin/main..HEAD"; fi
+else
+  rng="origin/main..HEAD"
+fi
+if ! python3 tools/qa/lib_entries_check.py --range "$rng"; then
+  echo "push: REFUSED - a commit in $rng edits a lib file and does not state how many gate entries it moves (above); nothing was pushed." >&2
+  exit 1
+fi
 python3 tools/qa/prepush.py --summary
 rc=$?
 case "$rc" in
