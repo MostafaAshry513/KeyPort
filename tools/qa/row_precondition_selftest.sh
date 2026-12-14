@@ -35,6 +35,11 @@ d="$tmp/fold"; mkdir -p "$d"; : > "$d/results.md"; : > "$d/logcat-full.txt"
 body=$(extract tools/qa/fold_mc_rows.sh res) || body=""
 check "fold_mc_rows' res is the one in the file and it goes through precondition_row" 'printf "%s" "$body" | grep -q "precondition_row"'
 printf '%s\n' "$body" > "$d/body.sh"
+# SABOTAGE=1 RESTORES THE SHAPE THIS FILE EXISTS TO CATCH: the caller's own sentence is replaced by a different one,
+# so the row the library writes is no longer the caller's and the assertion below must go red. The mutation harness
+# needs every self-test to have a case that can be flipped - without one its green says nothing, which is what
+# "no sabotage switch: this self-test has no case that can be flipped" reported for this file on run 49271441383.
+DOCW_SABOTAGE=""; [ "${SABOTAGE:-0}" = 1 ] && DOCW_SABOTAGE="a sentence that is not the caller's"
 cat > "$d/run.sh" <<EOS
 set -u
 OUT="$d"
@@ -42,7 +47,7 @@ OUT="$d"
 alive() { return 0; }
 crashed() { return 1; }
 . "$d/body.sh"
-DOCW="the project did not open"
+DOCW="${DOCW_SABOTAGE:-the project did not open}"
 res SP15 "a feature" 1 "see sp15.png"
 EOS
 bash "$d/run.sh" >/dev/null 2>&1
