@@ -259,13 +259,23 @@ row() { # id feature ok evidence
   res "$1" "$2" "$3" "$4"
 }
 
+# THE WINDOW LIB IS SOURCED ABOVE THE EARLY RETURN. The predicates above call row_window_close and the source
+# line used to sit below this return, so predicate-only mode - the mode python_lsp_selftest.sh uses - wrote each
+# row and then died on "row_window_close: command not found", twice per run, while the label still reported PASS
+# because the ledger rows were correct. A lib that only defines a function needs nothing from the run, so it
+# belongs where every mode that calls it can see it.
+# THE WINDOW LIB IS SOURCED ABOVE THE EARLY RETURN. The predicates above call row_window_close and the source line
+# used to sit below this return, so predicate-only mode - the mode python_lsp_selftest.sh uses - wrote each row and then
+# died on "row_window_close: command not found", twice per run, while the label still reported PASS because the ledger
+# rows were correct. A lib that only defines a function needs nothing from the run, so it belongs where every mode that
+# calls it can see it.
+. "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 if [ "${LSP_PREDICATES_ONLY:-0}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
 
 APK=$1; OUT=${2:-lsp-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 FIX=/tmp/pylsp_fixture.py
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
-. "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
