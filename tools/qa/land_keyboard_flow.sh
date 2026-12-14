@@ -137,7 +137,13 @@ keys_open_to_picker() {
   probe palette-open || { blocked palette "no readable hierarchy after Ctrl+Shift+P: $PROBE_WHY"; return 1; }
   type_text 'File: Open Folder at Path'; sleep 1
   probe palette-typed || { blocked palette "no readable hierarchy after typing the command name: $PROBE_WHY"; return 1; }
-  xml palette-typed present 'File: Open Folder at Path' || { blocked palette 'the command "File: Open Folder at Path" is not in the palette (this build does not carry it)'; return 1; }
+  # A PALETTE THAT ECHOES THE QUERY IS NOT A PALETTE THAT HAS THE COMMAND. The typed text is itself a node in the
+  # palette's input row, so `present 'File: Open Folder at Path'` is satisfied by the query and not by a command: run
+  # 49233335254 passed this line on a build whose palette printed "No command" underneath it, and stopped one step later
+  # at the prompt. The discriminating fact is the palette's own empty-result marker, so the check asserts that marker is
+  # ABSENT and the row is present. Either one alone can be satisfied by the wrong thing.
+  xml palette-typed present 'No command' && { blocked palette 'the palette has no command matching "File: Open Folder at Path" - its own "No command" row is in the frame - so this build does not carry the command the keys path needs (see palette-typed.xml)'; return 1; }
+  xml palette-typed present 'File: Open Folder at Path' || { blocked palette 'the command "File: Open Folder at Path" is not in the palette (see palette-typed.xml)'; return 1; }
   key $ENTER; sleep 2
   probe folder-prompt || { blocked prompt "no readable hierarchy after Enter on the command: $PROBE_WHY"; return 1; }
   # THE PROMPT RENDERS AS TWO NODES: "<label>: " and the path itself.
