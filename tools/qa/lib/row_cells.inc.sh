@@ -71,6 +71,13 @@ row_flatten() { ROWCELL=${1//|//}; ROWCELL=${ROWCELL//$'\n'/ }; }
 # how run 49109478633 lost a row: a branch fell through and nothing noticed.
 mark_written() { :; }
 
+# FRESH_FAILED IS THE READER'S NAME AND A CALLER MAY NOT HAVE SOURCED ready.inc.sh. res() and resm() both turn a cold start
+# that never arrived into NO-SIGNAL by reading it, and unassigned_reads_check is right that a script sourcing this file
+# without lib/ready.inc.sh reads a name nothing assigns. The answer is the same ruling rows.inc.sh already carries for
+# CRASH_WHY (rows.inc.sh:31): say here that the name is optional, rather than make every caller adopt a reader it does not
+# otherwise need. Every read of it is inside a [ -n "${FRESH_FAILED:-}" ] test, so the default changes no behaviour.
+FRESH_FAILED=${FRESH_FAILED:-}
+
 res() { # id feature ok evidence
   # A ROW AFTER A COLD START THAT NEVER ARRIVED HAS NO READING. fresh() sets FRESH_FAILED when it gives up, and this turns
   # it into NO-SIGNAL rather than a verdict about a screen that was never ready - the caller does not have to remember to
