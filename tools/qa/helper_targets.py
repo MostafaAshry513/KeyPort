@@ -50,7 +50,7 @@ TARGETS = {
     # differ by exactly one comparison operator, so breaking that comparison has to red the fixture.
     'committed_mutation_check.py':  ('flip_of', 2),
     'lib_closure_check.py':         ('baseline_problem', 3),
-    'lib_entries_check.py':         ('moved_count', 2),
+    'lib_entries_check.py':         ('findings', 7),
     'declaration_check.py':         ('reader_problems', 7),
     'control_legs_check.py':        ('check', 6),
     'control_matrix.py':            ('check', 7),
