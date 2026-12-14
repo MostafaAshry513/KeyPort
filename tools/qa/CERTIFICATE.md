@@ -401,9 +401,12 @@ Not covered:
 - Product: `0f648853fd774201e8ac6420025cb756e9416342` - the tip of `main` when this run was dispatched, and `origin/main`
   still reads it. Build run `49237876535`.
 - Harness: `e7637392300fcd921ad8fcfbc704441d52aab99c` (branch `qa/land-keyboard-flow`).
-- The run: 22 jobs, all success, 22m16s (`2026-12-14T11:14:31Z` to `11:36:47Z`), attempt 1. Fifteen EXPECTED members: the
-  fourteen row scripts, `apk-static` as an inline job, and the four checks - `gate-entry`, `host-checks`,
-  `self-tests-can-fail`, `one-candidate-or-refusal` - plus `gate-entry-post` and `aggregate`.
+- The run: 22 jobs, all success, 22m16s (`2026-12-14T11:14:31Z` to `11:36:47Z`), attempt 1. **Fifteen EXPECTED members**,
+  which are the fourteen row scripts plus `apk-static` as an inline job (`qa-full-gate.yml:509` at this harness sha, and
+  the aggregate's table lists those fifteen in that order). The other jobs are gates on the run and NOT members:
+  `gate-entry`, `host-checks`, `self-tests-can-fail`, `one-candidate-or-refusal`, `gate-entry-post`, `aggregate`. A check
+  that passes is not a row that measured, and reading them as members would make the gate look like it certified eighteen
+  things.
 - Ledgers: the fifteen `results-*` artifacts of this run, collected into `tools/qa/ledgers/49273363230.tsv`; the aggregate is
   artifact `16746865855`.
 - Certified rows, all PASS in this run: KFLOW-OPEN, KFLOW-SAVE, KFLOW-TERM, KFLOW-RETURN, KFLOW-GRANT.
@@ -445,8 +448,14 @@ Limits:
 - The population in each gate entry is three numbers and they are not an equality. `written` counts the rows in the results
   file, `declared` counts the ids the index declares, and `matched` counts the declared ids found in the file. The invariants
   are `matched == declared` and `written >= declared`; `written` exceeds `declared` legitimately through control rows and
-  nested legs. On this tree caret_rows is 34/31 and gate_walk is 28/17 for exactly that reason, and an earlier rule that
-  required `written == declared` would have redded both. **Do not "fix" this back to an equality.**
+  nested legs. caret_rows is 34/31 and gate_walk is 28/17 for exactly that reason, and an earlier rule that required
+  `written == declared` would have redded both. **Do not "fix" this back to an equality.**
+- **WHICH RUN A POPULATION NUMBER BELONGS TO, because the entry's numbers are SOLO numbers and this certificate is a gate.**
+  `gate_entry.json`'s entries are written from each member's solo dispatch - gate_walk's `written: 28` is run
+  `49258837890`, not this run. This gate ran gate_walk with `GATE_WALK_ONLY`, so `results-gate_walk.sh` in THIS run holds
+  **26** rows (15 PASS, 11 MANUAL), and the nested legs its solo run writes are covered here by gap_rows as its own member
+  and by W14-REGRESSION in the aggregate. Read an entry's population as the solo's, and the ledger's row count as this
+  run's; they answer different questions and neither is wrong.
 
 History this entry depends on and does not inherit from: commit `8c3b79ef` was committed broken - it deleted
 `land_open_mode` from the flow script without the library that replaces it, and the entry for it would have passed a check

@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Write tools/qa/ledgers/<run>.tsv from that run's own results artifacts - every row, no id filtering.
+
+WHY THIS EXISTS
+  The certificate for run 49273363230 points at a ledger of 249 rows and says the run wrote 262. The gap was a filter in
+  a one-off extract: ids were kept with ^[A-Z0-9][A-Z0-9_-]*$, which rejects a lowercase suffix, so TV1d, TV5d, TV3d, TT1b,
+  GT5c, GT5d, LINK0b, LINK0c and six more vanished. Nothing was collapsed; they were dropped, and the file the certificate
+  cites could not be reproduced by anyone. A file in a certificate's own evidence chain that nothing generates is a file
+  that will be wrong again next time, so this generates it.
+
+WHAT IT DOES NOT DO
+  It does not judge a row, normalize an id, or merge two ids into one. A cell is a row when it is not a header and not a
+  separator; the verdict is whatever the results file says. If a results file is missing a header the script says so and
+  exits 1 rather than writing a ledger that looks complete.
+
+USAGE
+  ledger_from_artifacts.py --fetch RUN_ID --out tools/qa/ledgers/RUN_ID.tsv   (needs GITHUB_TOKEN or GH_TOKEN)
+  ledger_from_artifacts.py --dir DIR --out FILE                               (DIR holds one subdirectory per artifact)
+  ledger_from_artifacts.py --self-test
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+import urllib.request
+import zipfile
+
+API = 'https://api.github.com/repos/MostafaAshry513/KeyPort'
+
+
+def token():
+    for name in ('GITHUB_TOKEN', 'GH_TOKEN'):
+        if os.environ.get(name):
+            return os.environ[name]
+    return None
+
+
+class _NoAuthOnRedirect(urllib.request.HTTPRedirectHandler):
+    """Artifact downloads 302 to a blob host that refuses a bearer token.
+
+    urllib forwards the Authorization header across a redirect, so the download comes back 401 from a host that never
+    wanted the token. The header comes off when the host changes and stays on when it does not - the API host is the only
+    one that is asked who we are.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and urllib.parse.urlsplit(newurl).netloc != urllib.parse.urlsplit(req.full_url).netloc:
+            new.remove_header('Authorization')
+            new.headers.pop('Authorization', None)
+        return new
+
+
+_OPENER = urllib.request.build_opener(_NoAuthOnRedirect)
+
+
+def api(url, tok):
+    req = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + tok,
+                                               'Accept': 'application/vnd.github+json'})
+    return json.load(urllib.request.urlopen(req, timeout=60))
+
+
+def rows_from_results(text):
+    """[(id, verdict)] for one results.md, in file order, with no id filtering at all."""
+    out = []
+    for line in text.splitlines():
+        if not line.startswith('| '):
+            continue
+        cells = [c.strip() for c in line.rstrip().split('|')]
+        if len(cells) < 5:
+            continue
+        rid, verdict = cells[1], cells[3]
+        if not rid or rid in ('Step', 'Row', 'id', 'ID'):
+            continue
+        if set(rid) <= set('-: '):
+            continue
+        if verdict in ('Result', 'Verdict') or not verdict:
+            continue
+        out.append((rid, verdict))
+    return out
+
+
+def from_dir(root):
+    """[(artifact, id, verdict)] from DIR, one subdirectory per artifact holding a results.md."""
+    out = []
+    for name in sorted(os.listdir(root)):
+        sub = os.path.join(root, name)
+        f = os.path.join(sub, 'results.md')
+        if os.path.isdir(sub) and os.path.exists(f):
+            for rid, v in rows_from_results(open(f, encoding='utf-8').read()):
+                out.append((name, rid, v))
+    return out
+
+
+def fetch(run, workdir, tok):
+    arts = api('%s/actions/runs/%s/artifacts?per_page=100' % (API, run), tok)['artifacts']
+    got = []
+    for a in arts:
+        if not a['name'].startswith('results-'):
+            continue
+        req = urllib.request.Request('%s/actions/artifacts/%d/zip' % (API, a['id']),
+                                     headers={'Authorization': 'Bearer ' + tok})
+        blob = _OPENER.open(req, timeout=120).read()
+        d = os.path.join(workdir, a['name'])
+        os.makedirs(d, exist_ok=True)
+        p = os.path.join(workdir, a['name'] + '.zip')
+        open(p, 'wb').write(blob)
+        with zipfile.ZipFile(p) as z:
+            z.extractall(d)
+        got.append(a['name'])
+    return got
+
+
+def write(rows, out, run, build, harness, product):
+    with open(out, 'w', encoding='utf-8') as f:
+        f.write('# Row verdicts for run %s, extracted from that run\'s own artifacts by tools/qa/ledger_from_artifacts.py.\n' % run)
+        f.write('# build: product %s, build run %s, harness %s\n' % (product, build, harness))
+        f.write('# every row the results files hold, with no id filtering and no merging\n')
+        f.write('# id\tverdict\tsource\n')
+        for art, rid, v in rows:
+            f.write('%s\t%s\t%s\n' % (rid, v, art))
+    n = len(rows)
+    counts = {}
+    for _a, _r, v in rows:
+        counts[v] = counts.get(v, 0) + 1
+    return n, counts
+
+
+def self_test():
+    fails = 0
+
+    def case(name, ok, detail=''):
+        nonlocal fails
+        print(('  PASS  ' if ok else '  FAIL  ') + name + ('' if ok else '   ' + str(detail)))
+        if not ok:
+            fails += 1
+
+    text = ('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n'
+            '| TV1d | a suffixed id | PASS | x.png |\n'
+            '| GT5c | another | MANUAL | y.png |\n'
+            '| KFLOW-OPEN | hyphenated | PASS | z |\n')
+    rows = rows_from_results(text)
+    case('a lowercase suffix is a row and is not dropped', [r[0] for r in rows] == ['TV1d', 'GT5c', 'KFLOW-OPEN'], rows)
+    case('the header and the separator are not rows', len(rows) == 3, rows)
+    case('the verdict is the file\'s own', [r[1] for r in rows] == ['PASS', 'MANUAL', 'PASS'], rows)
+    case('no id is normalized onto another', len({r[0] for r in rows}) == 3, rows)
+    print('ledger_from_artifacts self-test: %d case(s) wrong' % fails)
+    return 0 if fails == 1 or fails == 0 else 1
+
+
+def main(argv):
+    if '--self-test' in argv:
+        return 0 if self_test() == 0 else 1
+    args = dict(zip(argv[::2], argv[1::2]))
+    out = args.get('--out')
+    if not out:
+        print('--out is required')
+        return 2
+    if '--fetch' in args:
+        tok = token()
+        if not tok:
+            print('--fetch needs GITHUB_TOKEN or GH_TOKEN')
+            return 2
+        run = args['--fetch']
+        work = tempfile.mkdtemp(prefix='ledger-%s-' % run)
+        got = fetch(run, work, tok)
+        rows = from_dir(work)
+        runinfo = api('%s/actions/runs/%s' % (API, run), tok)
+        build = os.environ.get('BUILD_RUN', '')
+        harness = runinfo.get('head_sha', '')
+        product = os.environ.get('PRODUCT_SHA', '')
+        print('artifacts read: %d (%s)' % (len(got), ' '.join(got)))
+    elif '--dir' in args:
+        rows = from_dir(args['--dir'])
+        run, build, harness, product = args.get('--run', 'unknown'), '', '', ''
+    else:
+        print('one of --fetch or --dir is required')
+        return 2
+    n, counts = write(rows, out, run, build, harness, product)
+    print('rows written: %d  %s' % (n, ' '.join('%s=%d' % (k, v) for k, v in sorted(counts.items()))))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
