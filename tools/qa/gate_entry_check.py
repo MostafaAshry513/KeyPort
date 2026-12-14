@@ -1352,9 +1352,13 @@ def post_check(workflow, path, scripts_dir=SCRIPTS, run=None, out=sys.stdout, le
             wrote = list(led.get("ids") or [])
             extra = [i for i in wrote if i not in tree_ids]
             absent = [i for i in tree_ids if i not in wrote]
-            if extra or absent:
-                why.append("the row set differs from the tree's: %d id(s) in the ledger, %d in the tree (%s)"
-                           % (len(wrote), len(tree_ids), ", ".join((extra + absent)[:6])))
+            # THE INVARIANT IS matched == declared AND written >= declared, the one the population check already holds: a gate
+            # job writes more than its script declares (in-gate setup rows, nested legs, controls), so EXTRA ids in the ledger
+            # are not a reason to refuse. A declared id MISSING from the ledger is: the run did not measure a row the entry
+            # would certify. Run 49368943197 refused gate_walk (26 written, 17 declared) and caret (34, 31) on extras alone.
+            if absent:
+                why.append("the ledger is missing declared row id(s): %d written, %d declared, absent: %s"
+                           % (len(wrote), len(tree_ids), ", ".join(absent[:6])))
         if not run_commit:
             why.append("the commit this run checked out is not known, so the entry could not say which bytes ran")
         if rec_err:
@@ -1885,6 +1889,27 @@ def self_test():
         fails += 1
     else:
         print("PASS post mode re-certifies a moved script from the run that measured it and prints the paste block")
+
+    # (4b) THE ROW-SET RULE, BOTH DIRECTIONS. matched == declared and written >= declared re-certifies: a ledger holding the
+    # declared A1, A2 plus in-gate setup rows is what every gate member writes. A ledger missing a declared id must not.
+    def extra_ledger(run, script):
+        d = clean_ledger(run, script); d["ids"] = ["A1", "A2", "SETUP-1", "ENV-ADB"]; return d
+
+    def short_ledger(run, script):
+        d = clean_ledger(run, script); d["ids"] = ["A1", "SETUP-1"]; return d
+    for name, led_fn, want_green in (("extra ids", extra_ledger, True), ("a missing declared id", short_ledger, False)):
+        buf = io.StringIO()
+        got = post_check(wf, post_entries, scripts_dir=sd, run="1", out=buf, ledger_at=led_fn, build_at=build_at,
+                         run_commit="c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
+                         product_at=post_products)
+        body = buf.getvalue()
+        extra += 1
+        ok = (got == POST_GREEN and "paste into" in body) if want_green else (got != POST_GREEN and "paste into" not in body and "missing declared" in body)
+        if not ok:
+            print("FAIL row-set rule, %s: expected %s, got exit %d and %r" % (name, "re-certified" if want_green else "refused", got, body))
+            fails += 1
+        else:
+            print("PASS row-set rule: %s -> %s" % (name, "re-certified" if want_green else "refused naming the missing id"))
 
     # (5) POST MODE over an entry whose row is not PASS: exit 1 and no paste block. The pre check already refuses such
     # an entry; a post mode that skipped it would build a paste block on a pass nobody measured.
