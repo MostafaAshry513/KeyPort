@@ -25,6 +25,9 @@ USAGE  read by mutation_harness.py --helper
 TARGETS = {
     # ---- python: the helper its self_test calls most, and how many times it is called there
     'aggregate_counts.py':          ('aggregate', 5),
+    # The entry-fields check exists because a field nobody looked at reded a gate: the helper its self_test leans on is the
+    # one that hashes a sources list, so breaking that rule has to red the fixture.
+    'entry_fields_check.py':        ('sources_hash', 2),
     'aggregate_expected_check.py':  ('check', 1),
     'allowance_check.py':           ('check', 2),
     'allowance_entry_check.py':     ('check', 2),
