@@ -7,6 +7,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -38,7 +39,7 @@ res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 resn() { # id feature evidence : NO-SIGNAL. The row's subject was not in this run, so it measured nothing:
   # never a PASS, never a verdict on the feature. Its status is the word NO-SIGNAL so control_assert cannot count
@@ -46,11 +47,11 @@ resn() { # id feature evidence : NO-SIGNAL. The row's subject was not in this ru
   # fixture fallback below calls resn - commit 0481dfe shipped that fallback calling an undefined command, so the
   # fallback wrote no row at all (rc 127 per row, no set -e, twenty shell errors and an empty ledger).
   local r=NO-SIGNAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
-  echo "| $1 | $2 | $r | $3 |" >> "$OUT/results.md"; echo "$1 $r"
+  echo "| $1 | $2 | $r | $3 |" >> "$OUT/results.md"; echo "$1 $r"; row_window_close
 }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
   local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 logwait() { local n=$(( ${2:-40} * 3 )); for i in $(seq 1 $n); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 0.3; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
