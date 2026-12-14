@@ -5,28 +5,36 @@
 # dead pane. That is the check passing exactly in the case it exists to catch. QA demonstrated it: strip_prompt "keyport$ "
 # prints empty.
 #
-# WHAT SEPARATES THE TWO STATES, AND THE RECORDING THAT SHOWS IT. Two dumps of gate 49382005346's own pty_rows artifact hold
-# the two states side by side, and both discriminators below are read off them rather than invented:
-#   t9.xml        header text "Terminal 1/1  local"        pane content-desc "keyport$"
-#   pty6idle.xml  header text "Terminal 1/1  shell (ash)"  pane content-desc "KeyPort shell: BusyBox ash, tty /dev/pts/0..."
-# The fixtures in tools/qa/fixtures/shell_assert/ are those two dumps trimmed to the two nodes, with the source named in the
-# file header. The "local" state is therefore proven to publish itself in a dump, which the screenshots alone did not show.
+# THE HEADER DECIDES AND THE PANE NEVER VETOES IT. The pane's contentDescription is TerminalPane's visibleText() - the
+# visible region of the buffer with trailing blanks dropped, no banner and no marker - so it cannot answer "is a shell
+# running?" on its own: a toy pane that has taken commands reads "keyport$ echo hi ... Unknown command: echo ...", and a
+# live shell after `clear` reads exactly "keyport$". Both readings exist, in opposite states. The header is app state, and
+# it takes exactly two forms in this repo's recordings: "Terminal 1/1  local" (the toy prompt) and "Terminal 1/1  shell
+# (ash)" (a live PTY). The pane text is kept in SHELL_PANE as evidence for the cell and decides nothing.
 #
 # CONTRACT
 #   shell_assert <dump-prefix> [tries]      tries defaults to 3
-#     0  header and pane both say a shell is running, AND the input line reached a prompt
+#     0  the header says a shell is running AND the input line reached a prompt
 #     1  no shell was proven: SHELL_CAUSE says which, SHELL_HDR / SHELL_PANE hold what was read
-#     2  neither node could be read at all
-#   SHELL_STATE  live | local | no-prompt | unreadable
+#     2  a node was present but published nothing that can be read
+#   SHELL_STATE  live | local | absent | no-prompt | unreadable
 #   SHELL_CAUSE  the sentence a NO-SIGNAL cell quotes, naming the cause rather than the symptom:
-#                "terminal header reads 'local', so no shell is running"
-#                "the terminal pane holds only the toy prompt 'keyport$'"
-#                "no shell prompt before typing (idle_wait exit N)"
-#                "terminal header and pane unreadable"
+#                "no terminal header or pane in the dump"                     (the post-revoke state: no terminal at all)
+#                "the terminal header reads 'local', so the toy prompt is showing"
+#                "no shell prompt before typing (idle_wait exit N)"            (live, but not ready)
+#                "the terminal header reads 'X', which is neither a shell nor the toy prompt"
+#                "a terminal pane node published nothing and no header node was found"
 #   SHELL_HDR, SHELL_PANE, SHELL_DUMP  what the verdict came from, for the evidence cell
 #
-# THE PROMPT IS THE SECOND CONDITION, NEVER THE FIRST. A live header proves the app started a shell; it does not prove the
-# shell is ready for input, so idle_wait still runs after it - and only after it.
+# THE DEVICE FACT THE ABSENT CASE RESTS ON, so a later change re-derives it instead of inheriting it: today a killed shell
+# leaves NO terminal in the dump, because the product prints nothing when there is no shell
+# (todo-01M9V29X2RNK9FQ7WWQ3NKVQRP). If that fix ever retains the last shell's text, an absent header would stop meaning
+# "no terminal" and this rule must be re-derived.
+#
+# THE FIXTURES ARE RECORDINGS. tools/qa/fixtures/shell_assert/ holds gate 49382005346's t9.xml (header "local", pane
+# "keyport$"), its pty6idle.xml (header "shell (ash)", pane "KeyPort shell: BusyBox ash..."), and run 49407280567's
+# tb-shell-3.xml (header "shell (ash)", pane "keyport$ cat > ..." with history). Each is trimmed to two nodes and names its
+# source run and file in its own header.
 shell_header() { # $1 = dump name; the terminal header text, nothing when there is none
   grep -o 'text="Terminal [^"]*"' "${OUT:-.}/$1.xml" 2>/dev/null | head -1 | sed 's/^text="//;s/"$//'
 }
@@ -39,7 +47,8 @@ shell_pane_desc() { # $1 = dump name; the terminal pane's contentDescription, no
 
 shell_assert() { # $1 = dump-prefix, $2 = tries
   local tag="${1:-shell-assert}" tries="${2:-3}" i=1 hdr="" pane="" rc=0
-  SHELL_STATE="unreadable"; SHELL_CAUSE="terminal header and pane unreadable"; SHELL_HDR=""; SHELL_PANE=""; SHELL_DUMP=""
+  SHELL_STATE="unreadable"; SHELL_CAUSE="a terminal pane node published nothing and no header node was found"
+  SHELL_HDR=""; SHELL_PANE=""; SHELL_DUMP=""
   # SABOTAGE=1 PUTS THE DEFECT BACK: the empty input line decides and neither node is read. The fixture must then go red on
   # the toy-prompt case, because a guard that cannot be broken cannot be shown to work.
   if [ "${SABOTAGE:-0}" = 1 ]; then
@@ -54,21 +63,24 @@ shell_assert() { # $1 = dump-prefix, $2 = tries
     SHELL_HDR="$hdr"; SHELL_PANE="$pane"; SHELL_DUMP="$tag-$i"
     case "$hdr" in
       *'shell ('*) SHELL_STATE="live" ;;
-      *'local'*)   SHELL_STATE="local"; SHELL_CAUSE="terminal header reads 'local', so no shell is running" ;;
-      *)           SHELL_STATE="unreadable" ;;
-    esac
-    # THE PANE AGREES OR THE ANSWER IS NO. A header that says shell with a pane holding only the toy prompt is the state
-    # this guard exists for, and reading one node alone would pass it.
-    case "$pane" in
-      'keyport$')      SHELL_STATE="local"; SHELL_CAUSE="the terminal pane holds only the toy prompt 'keyport\$'" ;;
-      'KeyPort shell:'*) : ;;
-      *) if [ "$SHELL_STATE" = live ]; then SHELL_STATE="unreadable"; fi ;;
+      *'local'*)   SHELL_STATE="local"; SHELL_CAUSE="the terminal header reads 'local', so the toy prompt is showing" ;;
+      '')          if [ -z "$pane" ]; then
+                     SHELL_STATE="absent"; SHELL_CAUSE="no terminal header or pane in the dump"
+                   else
+                     SHELL_STATE="unreadable"; SHELL_CAUSE="a terminal pane node published nothing and no header node was found"
+                   fi ;;
+      *)           SHELL_STATE="unreadable"; SHELL_CAUSE="the terminal header reads '$hdr', which is neither a shell nor the toy prompt" ;;
     esac
     [ "$SHELL_STATE" = live ] && break
     [ "$SHELL_STATE" = local ] && break
     i=$((i+1)); [ "$i" -le "$tries" ] && sleep 1
   done
-  [ "$SHELL_STATE" = live ] || { [ "$SHELL_STATE" = local ] && return 1 || return 2; }
+  case "$SHELL_STATE" in
+    live) : ;;
+    local|absent) return 1 ;;
+    *) return 2 ;;
+  esac
+  # THE PROMPT IS THE SECOND CONDITION: a header that says shell proves the app started one, not that it is ready for input.
   idle_wait "$tag-idle" 10; rc=$?
   [ "$rc" = 0 ] && return 0
   SHELL_STATE="no-prompt"; SHELL_CAUSE="no shell prompt before typing (idle_wait exit $rc)"; SHELL_DUMP="$tag-idle"
