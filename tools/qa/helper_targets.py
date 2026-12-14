@@ -47,6 +47,9 @@ TARGETS = {
     # duration sits within the factor of its baseline, so inverting that comparison has to red the fixture.
     'emit_cost_check.py':           ('verdict', 6),
     'emitter_args_check.py':        ('arity_of', 4),
+    # The pair decision is what this self_test drives: every case builds a tree and asks run() whether a definition
+    # shadows the provider its file sources, so breaking that comparison has to red the fixture.
+    'emitter_shadow_check.py':      ('classify', 12),
     'env_reads_check.py':           ('check_workflow', 1),
     'evidence_cell_lint.py':        ('run', 2),
     'gate_entry_check.py':          ('sources_hash', 3),
@@ -86,6 +89,9 @@ TARGETS = {
     # reds - which is the bug the fixture exists to catch, so the declaration is aimed at the defect rather than beside it.
     'check_root_selftest.sh':       ('helper_defs_check.py', 'the check that must read its own tree from any directory'),
     'row_window_selftest.sh':       ('lib/anr.inc.sh', 'the shared crash reader it extracts and drives'),
+    # The precondition row shape and its overridable close: the fixture extracts four callers' own bodies and drives them
+    # through precondition_row, so breaking it has to red the fixture.
+    'row_precondition_selftest.sh': ('lib/row_precondition.inc.sh', 'the row a script writes when it could not reach its subject, driven through four callers own bodies'),
     'anr_stall_cell_selftest.sh':   ('lib/anr_stall_cell.inc.sh', 'the clause an anr-stall leg that never fired owes its reader'),
     'ready_clock_selftest.sh':      ('lib/ready.inc.sh', 'the clock every cold-start step is measured with'),
     # prepush's self_test is the derivation guard: the helper it calls most is missing(), the one that names a subject a
