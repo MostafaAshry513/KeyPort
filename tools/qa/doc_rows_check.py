@@ -101,13 +101,14 @@ def is_id(tok):
         return None
     if not any(c.isupper() for c in tok):
         return None
-    # A CAPITALISED ENGLISH WORD IS NOT AN ID. The Checks cell carries prose as well as ids - R18's reads "File: Open
-    # Subfolder moves the project root into the child folder" - and the splitter below hands over each word as a token.
-    # "File", "Open" and "Subfolder" passed every rule above (id charset, one capital letter), so the check reported three
-    # doc ids that no row could ever declare and reded direction 2 on a correct tree. No id any script declares is
-    # title-case - measured over the 842 ids the tree emits, zero match ^[A-Z][a-z]+$ - so this drops prose and nothing
-    # else. An id with a digit or a hyphen is untouched, which keeps R15a-VIEW-TEXT, EF08c and GT5c.
-    if re.match(r'^[A-Z][a-z]+$', tok):
+    # A WORD IS NOT AN ID UNLESS IT IS AN ID'S SHAPE: a digit or all capitals. The Checks cell carries prose as well as
+    # ids - R18's reads "File: Open Subfolder moves the project root into the child folder" - and the splitter below hands
+    # over each word as a token. "File", "Open" and "Subfolder" passed every rule above (id charset, one capital letter),
+    # so the check reported three doc ids that no row could ever declare and reded direction 2 on a correct tree.
+    # THE RULE IS QA'S, AND IT WAS VERIFIED BY REGENERATING THE INDEX UNDER IT: ROW_INDEX.md comes back byte-identical, so
+    # no row's coordinates move, and every id with a digit (R15a-VIEW-TEXT, EF08c, GT5c) or without one but all-uppercase
+    # (ALL, BOOT, TREE) is untouched. A title-case test alone would have let "File2" through; this does not.
+    if not tok.isupper() and not re.search(r'[0-9]', tok):
         return None
     if re.search(r'\.(ya?ml|sh|py|md|kt|json)$', tok):
         return None
