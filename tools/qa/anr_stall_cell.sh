@@ -24,6 +24,12 @@ mkdir -p "$OUT"; : > "$OUT/cell.log"
 . "$(dirname "$0")/lib/ready.inc.sh"
 . "$(dirname "$0")/lib/anr_stall_cell.inc.sh"
 . "$(dirname "$0")/lib/dump.inc.sh"
+# THE CELL WRITES ITS OWN ROW, through the one implementation of that emitter this tree has. Run 49183159009 stopped at
+# setup with a real reason in cell.env and the run reported "split-out/results.md was absent" - so the outcome a reader
+# saw was a missing file rather than the reason, which is the defect class this project keeps removing. A cell that runs
+# alone has to look like every other script that runs alone: a results.md with a header and one row in it.
+. "$(dirname "$0")/lib/rows.inc.sh"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
 
 CELL_VERDICT=NO-SIGNAL; CELL_REASON=""; CELL_ON=""; CELL_OFF=""; CELL_REP=""; CELL_PRE=""; CELL_LOAD=""
 CELL_KLSHAPE=""; CELL_DUMPS=0; CELL_REPLAY_DUMPS=0; CELL_INJ=0; CELL_FWLINE=""; CELL_WATCH_SELFCHECK=""
@@ -35,9 +41,27 @@ write_env() { # %q so the row can source this file: a value with a quote in it i
     done; } > "$OUT/cell.env"
 }
 say() { printf '%s\n' "$*" >> "$OUT/cell.log"; }
+# THE ROW CARRIES THE REASON, WHICHEVER WAY THE CELL ENDED. A PASS row is written here rather than through an emitter
+# because this cell's pass sentence is its own; the NO-SIGNAL path goes through lib/rows.inc.sh's resn, which is the same
+# emitter the driver's rows use, so a NO-SIGNAL reads the same wherever it was produced. When the driver invokes the cell
+# this file lands in the arm directory beside the cell's other artifacts, which is where a reader of that arm would look
+# for it anyway.
+write_row() {
+  local feat="a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost"
+  # THE WINDOW CURSOR READS THIS FILE, so it exists even when the cell gave up before starting a capture: row_window.inc.sh
+  # opens ${OUT}/logcat-full.txt unconditionally, and on the paths that stop at a precondition the shell printed "No such
+  # file or directory" onto stderr for a run that had nothing to say there. An empty file is the truthful state - no lines
+  # were captured - and it costs the cursor nothing.
+  : >> "$OUT/logcat-full.txt" 2>/dev/null || true
+  case "${CELL_VERDICT:-NO-SIGNAL}" in
+    PASS) printf '| ANR-STALL | %s | PASS | the trigger was proved both ways in a session the cell built: %s. %s; and the same hold with the trigger at %s frames produced %s. %s; %s |\n' \
+            "$feat" "$CELL_LOAD" "$CELL_ON" "$ANR_TRIGGER_OFF_FRAMES" "$CELL_OFF" "$CELL_REP" "$CELL_KLSHAPE" >> "$OUT/results.md" ;;
+    *)    resn ANR-STALL "$feat" 0 "${CELL_REASON:-the cell ended without a reason} The session was built here rather than inherited: ${CELL_LOAD:-nothing was built before the cell stopped}. The replay read: ${CELL_REP:-the replay did not run}" ;;
+  esac
+}
 # THE CAPTURE ENDS ON EVERY PATH, INCLUDING THE ONES THAT GIVE UP: a logcat left running outlives the cell and writes into
-# a file the next cell may read.
-trap 'write_env; anr_log_stop' EXIT
+# a file the next cell may read. The row is written here too, so no path can end without one.
+trap 'write_env; write_row; anr_log_stop' EXIT
 # A CELL THAT BUILT THE SESSION HAS NO BUSINESS TAPPING THROUGH A CRASH NOTICE IT IS ABOUT TO REPORT. fresh() calls tapt to
 # clear an "isn't responding" dialog; here that refusal is deliberate, and the reason fresh() then gives names the dialog.
 tapt() { return 1; }
@@ -45,6 +69,11 @@ tapt() { return 1; }
 # cell needs it because anr_stall_leg waits for the editor through it.
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 dev_size() { adb shell "wc -c < '$1'" 2>/dev/null | tr -d '\r '; }
+# alive(): lib/rows.inc.sh's resn asks whether the app is still up before it calls a row MANUAL, and alive is one of the
+# helpers every driver defines for itself rather than one a lib owns. Without it the shell printed "alive: command not
+# found" and resn fell through to FAIL - a NO-SIGNAL row reported as a measurement, which is the one thing that status
+# must never be.
+alive() { adb shell pidof $PKG >/dev/null 2>&1; }
 
 give_up() { # $1 = why the session could not be built: no reading of the trigger, and the reason is the cell's own
   CELL_VERDICT=NO-SIGNAL; CELL_REASON=$1
@@ -60,8 +89,12 @@ STATE=$(adb get-state 2>/dev/null | tr -d '\r')
 [ "$STATE" = device ] || give_up "no device in state 'device' (adb reported '${STATE:-nothing}'), so no session could be built"
 
 # ---- THE CAPTURE IS THE CELL'S, AND IT STARTS BEFORE THE INSTALL -----------------------------------
-anr_log_start "$OUT/logcat-cell.txt"
-say "capture: $OUT/logcat-cell.txt, the cell's own logcat, started before the install; the device buffer was not cleared"
+# THE FILE IS NAMED WHAT THE REST OF THE TREE READS. anr_log_path() is the one owner of the path, but two other readers
+# spell the name themselves - crashed() and row_window.inc.sh both look for ${OUT}/logcat-full.txt - so a capture called
+# anything else leaves them reading a file that is not there. Inside the cell's own directory, logcat-full.txt IS the
+# cell's stream, and the directory is what makes it the cell's.
+anr_log_start "$OUT/logcat-full.txt"
+say "capture: $OUT/logcat-full.txt, the cell's own logcat, started before the install; the device buffer was not cleared"
 anr_suppress "$OUT" cell || true
 
 # ---- THE BUILD --------------------------------------------------------------------------------------
@@ -75,8 +108,9 @@ adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1
 
 # ---- THE FIXTURE: 12 MB, THE SIZE THE DEFECT WAS SEEN WITH -----------------------------------------
 # Run 48192680555's ANR was an input-dispatch timeout with a 12 MB tab open, so the replay drives a session with one open.
-# The generator is the one R01-SAF-12MB already uses: 400000 lines of "line of text <n> abcdefghijklmnop", about 12.8 MB,
-# over the 1 MiB cap so the app opens it as its capped read-only window - the state the tab was in when the ANR happened.
+# The generator is the one R01-SAF-12MB already uses: 400000 lines of "line of text <n> abcdefghijklmnop", which measured
+# 14,688,890 bytes on the device in run 49183159009 - over the 1 MiB cap, so the app opens it as its capped read-only
+# window, the state the tab was in when the ANR happened.
 FIX=big12-anrcell.txt; DIR=/sdcard/Download
 python3 -c "open('/tmp/$FIX','w').write(''.join('line of text %d abcdefghijklmnop\n'%i for i in range(400000)))"
 FSIZE=$(wc -c < "/tmp/$FIX" | tr -d ' ')
@@ -92,20 +126,35 @@ say "fixture: $DIR/$FIX, $FSIZE bytes on the host and $DEVFSIZE on the device"
 # read grant: shell cannot grant an externalstorage DocumentsProvider URI (run 46278341734, r15a_rows.sh:82), and the
 # picker walk that R01-SAF-12MB uses is another row's machinery - a cell that drove it would be the second reader of it.
 open12() { # opens the fixture into a tab; returns 1 with OPEN_WHY set
-  local id u i
-  OPEN_WHY=""
-  id=$(adb shell content query --uri content://media/external/file --projection _id \
-        --where "_data=\\'$DIR/$FIX\\'" 2>/dev/null | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2)
-  if [ -n "$id" ]; then u="content://media/external/file/$id"
-  else u="content://com.android.externalstorage.documents/document/primary%3ADownload%2F$FIX"; fi
-  say "open: VIEW $u -t text/plain --grant-read-uri-permission -n $PKG/.MainActivity"
+  local id u i n
+  OPEN_WHY=""; OPEN_ROUTE=""
+  # THE MEDIA ROW IS NOT THERE THE INSTANT THE FILE LANDS, and the first execution proved it: run 49183159009 built and
+  # pushed the fixture and then queried MediaStore immediately, got nothing, fell back to the documents URI - which shell
+  # cannot grant, the failure recorded at r15a_rows.sh:82 - and the document never opened. The scan is asynchronous; the
+  # broadcast asks for it and nothing waits for it. So the query polls, and the route it took is named in the reason
+  # either way.
+  for i in $(seq 1 20); do
+    id=$(adb shell content query --uri content://media/external/file --projection _id \
+          --where "_data=\\'$DIR/$FIX\\'" 2>/dev/null | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2)
+    [ -n "$id" ] && break
+    sleep 1
+  done
+  if [ -n "$id" ]; then u="content://media/external/file/$id"; OPEN_ROUTE="a MediaStore row ($id) after ${i}s"
+  else u="content://com.android.externalstorage.documents/document/primary%3ADownload%2F$FIX"
+       OPEN_ROUTE="the documents URI, because no MediaStore row named the fixture after 20s"; fi
+  say "open: route $OPEN_ROUTE; VIEW $u -t text/plain --grant-read-uri-permission -n $PKG/.MainActivity"
+  : > "$OUT/am-start.log"
   adb shell am start -a android.intent.action.VIEW -d "$u" -t text/plain --grant-read-uri-permission -n $PKG/.MainActivity \
     >> "$OUT/am-start.log" 2>&1
   for i in $(seq 1 15); do
     sleep 1
-    dump_to opened12 || { OPEN_WHY="no readable hierarchy after the VIEW intent: $(dump_reason)"; continue; }
-    grep -qF "$FIX" "$OUT/opened12.xml" && { OPEN_WHY=""; return 0; }
-    OPEN_WHY="the dump carries no node naming $FIX, so the document did not open"
+    if dump_to opened12; then
+      grep -qF "$FIX" "$OUT/opened12.xml" && { OPEN_WHY=""; return 0; }
+      n=$(grep -c 'text="[^"]' "$OUT/opened12.xml" 2>/dev/null); n=${n:-0}
+      OPEN_WHY="the dump carries no node naming $FIX, so the document did not open (the open went by $OPEN_ROUTE; the screen had $n text node(s); am start said: $(tr '\n' ' ' < "$OUT/am-start.log" | cut -c1-200))"
+    else
+      OPEN_WHY="no readable hierarchy after the VIEW intent: $(dump_reason)"
+    fi
   done
   return 1
 }

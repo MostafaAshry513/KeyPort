@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 426 carry a guard, 224 derived, 202 proximity (47%), and 0 of the proximity rows name the default the row does read. Of the derived rows, 67 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1233 rows below, 433 name a step, 28 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 772 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1234 rows below, 434 name a step, 28 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 772 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -97,6 +97,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ANR-REPLAY | run_f01_f22.sh | 2552 | manual | - | INJS | R16 |
 | ANR-SAMPLE | run_f01_f22.sh | 2562 | manual | - | INJS | R16 |
 | ANR-SAMPLE | run_f01_f22.sh | 2564 | asserting | - | ANR_C | R16 |
+| ANR-STALL | anr_stall_cell.sh | 59 | manual | - | - | R16 |
 | ANR-STALL | run_f01_f22.sh | 2591 | manual | - | - | R16 |
 | ANR-STALL | run_f01_f22.sh | 2595 | manual | - | - | R16 |
 | ANR-STALL | run_f01_f22.sh | 2600 | asserting | - | - | R16 |

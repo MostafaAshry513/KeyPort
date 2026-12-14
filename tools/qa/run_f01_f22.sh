@@ -2597,7 +2597,7 @@ anr_stall_row() {
   fi
   . "$ARM/cell.env"
   if [ "${CELL_VERDICT:-}" = PASS ]; then
-    res ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" 1 "the trigger was proved both ways in a session the cell built: ${CELL_LOAD}. $CELL_ON; and the same hold with the trigger at $ANR_TRIGGER_OFF_FRAMES frames produced $CELL_OFF, so the trigger and not the freeze is what takes the dump. $CELL_REP; $CELL_KLSHAPE; the legs' own records are anr-stall/ctl-on, anr-stall/ctl-off and anr-stall/replay (raw.jsonl, dumps.log, monkey-stall.txt, row.log), and the cell's own stream is anr-stall/logcat-cell.txt"
+    res ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" 1 "the trigger was proved both ways in a session the cell built: ${CELL_LOAD}. $CELL_ON; and the same hold with the trigger at $ANR_TRIGGER_OFF_FRAMES frames produced $CELL_OFF, so the trigger and not the freeze is what takes the dump. $CELL_REP; $CELL_KLSHAPE; the legs' own records are anr-stall/ctl-on, anr-stall/ctl-off and anr-stall/replay (raw.jsonl, dumps.log, monkey-stall.txt, row.log), and the cell's own stream is anr-stall/logcat-full.txt"
   else
     resn ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" "${CELL_REASON}${CELL_KLSHAPE:+ $CELL_KLSHAPE.} The session was built here rather than inherited: ${CELL_LOAD}. The replay read: $CELL_REP"
   fi
