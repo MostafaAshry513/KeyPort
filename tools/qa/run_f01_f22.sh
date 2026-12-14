@@ -5,6 +5,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
+. "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/anr_stall_cell.inc.sh"   # the clause a leg that never fired owes its reader
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 . "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
@@ -178,11 +179,11 @@ res() { # id feature ok evidence
     # from a crash three rows earlier; the time and the window's start make the claim checkable against the log.
     crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat at ${CRASH_AT:-unknown}, inside this row's window (which began at ${WIN_AT:-unknown}); $4"; }
   fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; ROWLOG=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
   local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; ROWLOG=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 resrem() { # id feature evidence : THE APP'S TASK WAS TAKEN AWAY, WHICH IS NOT THE APP DYING.
   # Run 48340840561's ALL row injected 1000 of 1000 events, monkey reported no crash and the log names the task being
@@ -195,7 +196,7 @@ resrem() { # id feature evidence : THE APP'S TASK WAS TAKEN AWAY, WHICH IS NOT T
   # FAIL either way - but the noun does, and the ANR's own reason travels with it, so a reader is not sent looking for a
   # stack trace when the system's sentence was "Input dispatching timed out ... Waited 5000ms for KeyEvent".
   if crashed "${ROWLOG:-}"; then r=FAIL; ev="$ev; $(crash_note)"; fi
-  echo "| $1 | $2 | $r | $ev |" >> "$OUT/results.md"; echo "$1 $r $ev"; ROWLOG=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
+  echo "| $1 | $2 | $r | $ev |" >> "$OUT/results.md"; echo "$1 $r $ev"; row_window_close
 }
 setting_value() { # $1 = dump name, $2 = the label : the value the Settings overlay renders after that label
   # Settings renders a label node and a value node ("Word wrap" then ON/OFF, "Font size" then 14), so the value is the
@@ -252,7 +253,7 @@ resn() { # id feature evidence : PRECONDITION. The row ran and could not reach t
   # carries one - the same defect shape as the ALL baseline, one row smaller.
   crashed "${ROWLOG:-}" >/dev/null 2>&1 || true
   local r=MANUAL a=yes; alive || { a=no; dump_last_ok || a="unknown (pidof failed while the dump was failing)"; }
-  echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; ROWLOG=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close
 }
 anr_capture_once() { # $1 = the log line this row's window starts at
   # THE TRACE WAS NEVER PULLED IN THE RUN THAT ANRED. /data/anr is read only by ALL and ANR-REPLAY, and only when they see

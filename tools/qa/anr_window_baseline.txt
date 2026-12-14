@@ -9,12 +9,3 @@
 #
 # EACH LINE IS NAMED DEBT, NOT A SILENCE. The check reds in both directions: a finding in a file that is not listed, and
 # a listed file that is clean. So the list can only shrink.
-bracket_rows.sh
-caret_rows.sh
-gap_rows.sh
-gate_walk.sh
-merged_flip_rows.sh
-pal_rail_rows.sh
-qa_touch.sh
-r12_kotlin_rows.sh
-run_f01_f22.sh
