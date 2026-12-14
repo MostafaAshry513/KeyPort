@@ -2733,7 +2733,23 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         prefs.edit().putString("folder_path", p).apply()
         // The picker opens inside the folder; the project still comes back through the SAF callback, so the grant is the
         // same persistable permission every other open takes and nothing about the workspace changes.
-        runCatching { folderLauncher.launch(uri) }.onFailure { say("folder.nopicker", "The folder picker could not open at $p") }
+        //
+        // A DOCUMENT URI INSIDE THE TREE, NOT THE TREE URI. EXTRA_INITIAL_URI is documented for a document URI, and a
+        // picker handed a tree URI may quietly fall back to its own root - which is exactly what the landscape flow's
+        // first hinge reading saw on 568243d0: the path prompt held /storage/emulated/0/Documents/KpFlow and the picker
+        // still opened at the volume root with "Can't use this folder". Both this change and the log line below are one
+        // commit and neither proves the other: the log says what was passed and what the picker did with it, and a green
+        // run does not establish that the URI form was the cause.
+        val launchUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(
+            uri, android.provider.DocumentsContract.getTreeDocumentId(uri))
+        // THE ONLY PLACE THIS QUESTION CAN BE ANSWERED. The flow already captures logcat, so this line travels with the
+        // evidence: the path, the tree URI, the URI actually launched, whether each is a tree URI, and the id the picker
+        // is being asked to open.
+        android.util.Log.i("KeyPort", "openFolderAtPath path=$p tree=$uri launching=$launchUri " +
+            "treeIsTree=${android.provider.DocumentsContract.isTreeUri(uri)} " +
+            "launchIsTree=${android.provider.DocumentsContract.isTreeUri(launchUri)} " +
+            "launchId=${android.provider.DocumentsContract.getDocumentId(launchUri)}")
+        runCatching { folderLauncher.launch(launchUri) }.onFailure { say("folder.nopicker", "The folder picker could not open at $p") }
     }
 
     private fun openFolder(uri: Uri, remember: Boolean) {
