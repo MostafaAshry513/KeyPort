@@ -97,6 +97,18 @@ def _git(root, *args):
         return ''
 
 
+# ONE SUBJECT CANNOT BE MEASURED HERE, AND IT IS NAMED RATHER THAN DROPPED. The sabotage walk runs every self-test in
+# sabotage mode and takes about five minutes - longer than the command wall that runs this pass - so it can never finish
+# here, and while it is in the set the pass can never complete either, which means no push can ever be satisfied. It is not
+# dropped: it is excluded by name with the reason, it is counted in the summary as NOT MEASURED HERE, and the gate's
+# self-tests-can-fail job runs it. A stale entry - a name the registry no longer holds - is a red, so this list cannot
+# outlive its subjects.
+UNMEASURABLE_HERE = {
+    'every self-test can fail': 'the sabotage walk takes about five minutes, longer than the command wall that runs this '
+                                'pass; the gate self-tests-can-fail job runs it',
+}
+
+
 def clear_harness_debris(root=None):
     """Remove the operator copies an interrupted mutation run left behind, BEFORE the tree id is computed.
 
@@ -353,11 +365,21 @@ def summary(names=None, runner=None, path=None):
             return 1
     tree, pid = (tree_id(), pass_id()) if runner is None else ('self-test', 'self-test')
     STATE.update(tree=tree, total=len(names), done=0, red=[])
+    if runner is None:
+        stale = sorted(set(UNMEASURABLE_HERE) - set(registry()))
+        if stale:
+            print('prepush: RED - %s is excluded from this pass by name and the registry no longer holds it, so the '
+                  'exclusion excludes nothing' % ', '.join(stale))
+            return 1
+        for label, why in sorted(UNMEASURABLE_HERE.items()):
+            print('prepush: NOT MEASURED HERE - %s: %s' % (label, why), flush=True)
     done = load_record(path, tree, pid) if runner is None else {}
     green = dict(done)
     skipped = 0
     red = []
     for n in names:
+        if runner is None and n in UNMEASURABLE_HERE:
+            continue
         if n in done:
             print('SKIP  ' + n + '  (green at tree %s, recorded %s)' % (tree, done[n]), flush=True)
             skipped += 1
@@ -396,8 +418,10 @@ def summary(names=None, runner=None, path=None):
             return 1
     STATE['done'] = len(green)
     STATE['red'] = list(red)
-    print('prepush: %d subject(s): %d ran, %d skipped at tree %s, %d red%s'
-          % (len(names), len(names) - skipped - len(red), skipped, tree, len(red),
+    unmeasured = len(UNMEASURABLE_HERE) if runner is None else 0
+    print('prepush: %d subject(s): %d ran, %d skipped at tree %s, %d not measured here (%s), %d red%s'
+          % (len(names), len(names) - skipped - len(red) - unmeasured, skipped, tree, unmeasured,
+             ', '.join(sorted(UNMEASURABLE_HERE)) if unmeasured else 'none', len(red),
              (': ' + ', '.join(red)) if red else ''))
     if skipped:
         print('prepush: the %d skipped subject(s) were measured green at this exact tree and this exact pass; they were '
