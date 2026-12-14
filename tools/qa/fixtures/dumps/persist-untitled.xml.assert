@@ -1,0 +1,1 @@
+kind=recorded provenance=unrecorded row=PERSIST-REOPEN reader=editor_text expect="persist-104936.txt" note="a device session on 13 December 2026 whose run was never recorded; the tab name persist-104936.txt is the only timestamp there is, and its bytes match no member of any artifact this tree can reach"

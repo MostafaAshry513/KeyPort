@@ -280,8 +280,19 @@ def validate(site):
         # extraction the row depends on is the empty string - and `expect=` cannot say that, because absent and empty are
         # the same token. expect_empty=yes says it, and it may not be combined with expect=.
         empty_expect = site.decl.get('expect_empty') == 'yes'
+        # PROVENANCE IS TOTAL: A RECORDING EITHER NAMES ITS BUILD OR SAYS ITS BUILD WAS NEVER RECORDED. The two dumps below
+        # came from a device session on 13 December whose run nobody wrote down, and a dump carries no build id of its own,
+        # so there is no value to put in build= - but a sidecar with the field left blank is indistinguishable from one
+        # nobody checked. provenance=unrecorded plus the note that says what is known is the third state, and it is stated
+        # rather than implied: "provenance not recorded" and "provenance not checked" are different facts about a fixture.
+        unrecorded = site.decl.get('provenance') == 'unrecorded'
+        if unrecorded and not site.decl.get('note'):
+            problems.append(('provenance', 'provenance=unrecorded must carry note="<what is known instead>": the tab name, '
+                                           'the date, and that no artifact member matched'))
         for field in REQUIRED_RECORDED:
             if field == 'expect' and empty_expect:
+                continue
+            if field in ('build', 'buildrun') and unrecorded:
                 continue
             if not site.decl.get(field):
                 problems.append(('field', 'recorded payload is missing %s=' % field))
@@ -367,7 +378,9 @@ def screen_equality(site, root, spec):
         proc = subprocess.run(['bash', run], capture_output=True, text=True, timeout=60)
         if proc.returncode != 0:
             return False, proc.stdout, 'the reader exited %d: %s' % (proc.returncode, proc.stderr.strip()[:200])
-        got = proc.stdout[:-1] if proc.stdout.endswith('\n') else proc.stdout
+        # THE RECORDED ANSWER IS THE EXTRACTION, NOT THE ECHO. A shell function that prints a line adds a newline, so one
+        # trailing newline is the transport rather than the answer - trailing blank lines are stripped, and nothing else is.
+        got = proc.stdout.rstrip('\n')
         want = '' if site.decl.get('expect_empty') == 'yes' else site.decl.get('expect', '')
         return got == want, got, ''
     except (OSError, subprocess.SubprocessError) as exc:
