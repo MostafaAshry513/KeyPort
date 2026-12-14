@@ -804,11 +804,11 @@
    "script": "land_keyboard_flow.sh",
    "basis": "solo",
    "row": "PASS",
-   "passing_run": 49257810911,
+   "passing_run": 49280790307,
    "build_run": 49237876535,
    "date": "2026-12-14",
-   "script_sha256": "1096d8ee6e99ac2196a831b618271e2ac24e256073f9a6dc53fd2053c99d88b5",
-   "run_commit": "e2073167",
+   "script_sha256": "137ce9307dcd89f1d9bc99af6ae7a2c19db60037e55b24df221e0b52218475c6",
+   "run_commit": "f83348bf",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -817,7 +817,7 @@
     },
     {
      "path": "tools/qa/land_keyboard_flow.sh",
-     "blob": "94bde04550f32a5c2978574b50eb599ed1d42069"
+     "blob": "081527c9c354bf7f5774aa1240db782f5118d38b"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
