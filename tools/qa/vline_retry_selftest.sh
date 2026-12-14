@@ -94,7 +94,7 @@ fi
 # started a shell (pid 12179; the two shells were 8408 and 10376) and said only "fs-cat2 is empty". It has to assert the
 # pane first, name its cause, and type through the verified line.
 rev_ok=1
-for want in 'idle_wait rev-shell' 'vline_retry "$FSRVLINE"' 'cause: no shell prompt before typing' 'cause: input did not match'; do
+for want in 'shell_assert rev-shell' 'vline_retry "$FSRVLINE"' 'cause: $SHELL_CAUSE' 'cause: input did not match'; do
   grep -qF "$want" gap_rows.sh || { say FAIL "gap_rows.sh does not carry: $want"; fails=$((fails+1)); rev_ok=0; }
 done
 [ "$rev_ok" = 1 ] && say PASS "GAP-FS-REVOKE asserts the shell before typing, names its cause, and types through vline_retry"

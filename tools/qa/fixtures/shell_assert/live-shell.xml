@@ -1,0 +1,6 @@
+<!-- TRIMMED FROM A RECORDING, NOT INVENTED: gate 49382005346, artifact results-pty_rows.sh, file pty6idle.xml.
+     Only the terminal header node and the terminal pane node are kept, and the pane node's content-desc is cut at its first line; nothing else was edited. -->
+<hierarchy>
+<node index="0" text="Terminal 1/1  shell (ash)" resource-id="" class="android.widget.TextView" package="app.keyport.ide" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[142,310][712,373]" />
+<node index="0" text="" resource-id="" class="app.keyport.ide.TerminalPane" package="app.keyport.ide" content-desc="KeyPort shell: BusyBox ash, tty /dev/pts/0" checkable="false" checked="false" clickable="false" enabled="true" focusable="true" focused="true" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[121,388][1080,1514]" />
+</hierarchy>

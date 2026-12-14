@@ -111,6 +111,7 @@ TARGETS = {
     # The one bounded retry on a typed terminal line: the discard branch is the whole design, so a flip of the test that
     # decides whether a retry may run at all has to red the fixture that drives both branches.
     'vline_retry_selftest.sh':      ('lib/vline_retry.inc.sh', 'the retry helper it drives with vline and the discard stubbed'),
+    'shell_assert_selftest.sh':     ('lib/shell_assert.inc.sh', 'the shell guard it drives with the two recorded dumps as fixtures'),
     # The precondition row shape and its overridable close: the fixture extracts four callers' own bodies and drives them
     # through precondition_row, so breaking it has to red the fixture.
     'row_precondition_selftest.sh': ('lib/row_precondition.inc.sh', 'the row a script writes when it could not reach its subject, driven through four callers own bodies'),
