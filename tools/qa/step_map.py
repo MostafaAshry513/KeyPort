@@ -232,7 +232,17 @@ def criterion_pairs(checks):
             # A SEGMENT THAT HOLDS NOTHING BUT IDS IS THE ROW'S OWN ID LIST, not a clause that forgot its bracket: the
             # cell writes "SUB-OPEN, SUB-BACK; clause [SUB-OPEN]; clause [SUB-BACK]", and the list is the population the
             # fourth problem compares the clauses against.
-            if group_is_claim(seg.strip(), known):
+            # THE ROW'S OWN LIST CAN CARRY A NOTE, and the note is not a clause: F06 writes "TXT0-TXT5 (terminal text off
+            # the pane's accessibility node)". Stripped here the same way declared_ids strips it, so the two readers agree
+            # about which segment is the population - otherwise the list reds as "a clause names no id" in one and is read
+            # as 50 ids in the other.
+            bare = seg.strip()
+            while True:
+                nxt = re.sub(r'\([^()]*\)', ' ', bare)
+                if nxt == bare:
+                    break
+                bare = nxt
+            if group_is_claim(bare.strip(), known):
                 continue
             if seg.strip():
                 problems.append('a clause names no id: %r' % seg.strip()[:80])
