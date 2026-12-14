@@ -41,23 +41,37 @@ resn() { local r=MANUAL
   # review target for the deletion batch exists to catch. So a missing fourth argument means the third one is the reason,
   # and an empty fourth argument stays an empty evidence cell - the two are told apart by arity, not by emptiness.
   [ $# -ge 4 ] || set -- "$1" "$2" 0 "$3"
-  # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED. This ran `alive || r=FAIL` unguarded, so a lost emulator wrote FAIL on a
-  # row whose own evidence begins NO-SIGNAL - run 49091197253's shape, still live in the shared writer eight scripts source.
-  # It matters more now than when it was found: the exit tail gives a FAIL row the colour over the rows that measured
-  # nothing, so an unguarded emitter turning a lost device into a FAIL would make a run that lost its device report a
-  # product failure. The app-death and crash checks only run against a device adb can still see, which is what res() in
-  # lib/row_cells.inc.sh already does.
+  # CAPTURE, NEVER JUDGE. A row that could not reach its subject has no reading of the feature, so it has nothing to be red
+  # about: the verdict stays MANUAL on every path, and what happened to the app goes into the evidence where a reader can see
+  # it. This body used to turn a dead app and a crash in the row's window into FAIL, which is the defect caret_rows' resn
+  # names from run 48225957126 - five NO-SIGNAL rows became product FAILs about a drawer that never opened - and paste_rows
+  # settled the same way. A FAIL whose own evidence begins NO-SIGNAL is a product verdict on a feature nobody measured.
+  #
+  # IT NEVER STOPS SAYING, which is the other half: the app's state and any crash in this row's window are computed HERE, not
+  # left to each caller, because a caller that forgets them turns this row into a silence. The three states are caret_rows'
+  # three: alive, gone, and unknown when the row's own dump also failed - a failed pidof is only a death certificate when the
+  # screen was readable (run 48167159951 wrote "app not running" about a live process).
+  #
+  # AND THE CRASH IS STILL CAPTURED FOR THE READER THAT NEEDS IT. crashed() is called on every path so an ANR inside this
+  # row's window is seen before ROWLOG moves past it; without that call a NO-SIGNAL row swallows the first ANR of the run and
+  # ANR-TRACE then reports "no crash or ANR was seen" in a run whose log carries one.
+  local a=yes note=""
   if adb get-state >/dev/null 2>&1; then
-    alive || r=FAIL
-    if crashed "${ROWLOG:-}"; then r=FAIL
-    elif [ "${CRASH_KIND:-}" = nowindow ]; then set -- "$1" "$2" "$3" "$4 [HARNESS: no log window, so the crash check read nothing: ${CRASH_WHY}]"; fi
+    if ! alive; then
+      a=no
+      if declare -F dump_last_ok >/dev/null && ! dump_last_ok; then a="unknown (pidof failed while the dump was failing)"; fi
+    fi
+    if declare -F crashed >/dev/null && crashed "${ROWLOG:-}"; then
+      note="; a crash was in this row's window"
+    elif [ "${CRASH_KIND:-}" = nowindow ]; then
+      note="; the crash check had no log window (${CRASH_WHY:-no reason recorded})"
+    fi
+  else
+    a="unknown (the device was gone when this row ended)"
   fi
-  # THE CELLS ARE FLATTENED AT ASSEMBLY, as row_cells' res and resm flatten theirs. This emitter wrote its four cells raw,
-  # so a '|' or a newline in a feature or evidence string split the row - and 25 of the copies it replaces flatten. The
-  # sanitiser is its own file precisely so this library can have it without inheriting res() and resm().
   row_flatten "$1"; local i=$ROWCELL
   row_flatten "$2"; local f=$ROWCELL
-  row_flatten "NO-SIGNAL: $4$(resn_note)"; local e=$ROWCELL
+  row_flatten "NO-SIGNAL: $4 (app alive at row end: $a)$note$(resn_note)"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; mark_written "$1"; row_window_close; }
 
 # THE WINDOW IS CLOSED BY THE EMITTER, so a script cannot write a row and leave the next one looking at the whole log.
