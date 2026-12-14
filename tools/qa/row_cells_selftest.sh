@@ -208,7 +208,7 @@ mark_written() { WROTE="$WROTE$1 "; }
 resn A1 "a feature" "the picker did not open"
 resn A2 "a feature" 0 "the dump failed"
 resn A3 "a feature" 0 ""
-resn_note() { echo " (app alive at row end: yes)"; }
+resn_note() { echo " (continued past the block at B)"; }
 resn A4 "a feature" "the picker did not open"
 resn_note() { :; }
 resn A5 "a feature" "the picker did not open"
@@ -218,9 +218,9 @@ EOS
 a1=$(grep '^| A1 ' "$adir/results.md" 2>/dev/null | head -1)
 a2=$(grep '^| A2 ' "$adir/results.md" 2>/dev/null | head -1)
 check "resn in its 3-argument form puts the reason in the evidence cell (row: ${a1:-missing})" \
-  '[ "$a1" = "| A1 | a feature | MANUAL | NO-SIGNAL: the picker did not open |" ]'
+  '[ "$a1" = "| A1 | a feature | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: yes) |" ]'
 check "and the 4-argument form still reads its evidence from the fourth (row: ${a2:-missing})" \
-  '[ "$a2" = "| A2 | a feature | MANUAL | NO-SIGNAL: the dump failed |" ]'
+  '[ "$a2" = "| A2 | a feature | MANUAL | NO-SIGNAL: the dump failed (app alive at row end: yes) |" ]'
 check "resn reaches the script's own mark_written (wrote: $(cat "$adir/wrote.txt" 2>/dev/null))" \
   '[ "$(cat "$adir/wrote.txt" 2>/dev/null)" = "A1 A2 A3 A4 A5 " ]'
 # THE OVERLOAD MUST NOT SWALLOW AN EMPTY CELL. A 4-argument call whose evidence is empty is a 4-argument call: $# decides the
@@ -228,15 +228,15 @@ check "resn reaches the script's own mark_written (wrote: $(cat "$adir/wrote.txt
 # slot filled with the ignored OK value - which is the "NO-SIGNAL with no reason" failure arriving through an overload.
 a3=$(grep '^| A3 ' "$adir/results.md" 2>/dev/null | head -1)
 check "a 4-argument call with an EMPTY evidence cell does not fall into the 3-argument branch (row: ${a3:-missing})" \
-  '[ "$a3" = "| A3 | a feature | MANUAL | NO-SIGNAL:  |" ]'
+  '[ "$a3" = "| A3 | a feature | MANUAL | NO-SIGNAL:  (app alive at row end: yes) |" ]'
 a1_out=$(grep -c "^A1 MANUAL NO-SIGNAL$" "$adir/stdout.txt" 2>/dev/null || true)
 check "and its stdout line is the one the copies write (A1 MANUAL NO-SIGNAL: ${a1_out:-0} match(es))" '[ "${a1_out:-0}" = 1 ]'
 a4=$(grep '^| A4 ' "$adir/results.md" 2>/dev/null | head -1)
 a5=$(grep '^| A5 ' "$adir/results.md" 2>/dev/null | head -1)
-check "a caller's resn_note lands INSIDE the evidence cell (row: ${a4:-missing})" \
-  '[ "$a4" = "| A4 | a feature | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: yes) |" ]'
-check "and with the default note the row is byte-identical to what it was before the hook (row: ${a5:-missing})" \
-  '[ "$a5" = "| A5 | a feature | MANUAL | NO-SIGNAL: the picker did not open |" ]'
+check "a caller's resn_note lands INSIDE the evidence cell, after the app state (row: ${a4:-missing})" \
+  '[ "$a4" = "| A4 | a feature | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: yes) (continued past the block at B) |" ]'
+check "and with the default note nothing is added beyond the emitter's own state (row: ${a5:-missing})" \
+  '[ "$a5" = "| A5 | a feature | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: yes) |" ]'
 
 # THE TWO HOOKS, both directions: the default reproduces what the writers did before them, and a caller's hook runs instead.
 hdir="$tmp/hooks"; mkdir -p "$hdir"; : > "$hdir/results.md"; printf 'a\nb\nc\n' > "$hdir/logcat-full.txt"
@@ -266,6 +266,35 @@ check "the default post-write closes the window (seen: $(tr '\n' ' ' < "$hdir/se
   'grep -q "default_close=3" "$hdir/seen.txt"'
 check "a caller's row_post_write runs instead, and the window is left where it was (own ran: $(wc -l < "$hdir/post.txt" 2>/dev/null | tr -d " "))" \
   '[ "$(wc -l < "$hdir/post.txt" 2>/dev/null | tr -d " ")" = 1 ] && grep -q "after_own=3" "$hdir/seen.txt"'
+
+# CAPTURE, NEVER JUDGE: the four paths, each row shown rather than asserted. A comparison on the alive path alone is a check
+# satisfiable by the thing it exists to rule out - it is exactly how paste_rows' deletion was reported IDENTICAL on
+# 2026-12-14 while three paths differed.
+pdir="$tmp/paths"; mkdir -p "$pdir"
+path_row() { # tag, alive_rc, adb_rc, crash_rc, kind
+  local tag=$1 arc=$2 dbrc=$3 crc=$4 kind=${5:-}; local d="$pdir/$tag"; mkdir -p "$d"; : > "$d/results.md"; : > "$d/logcat-full.txt"
+  cat > "$d/run.sh" <<EOS
+set -u
+OUT="$d"
+. tools/qa/lib/rows.inc.sh
+adb() { return $dbrc; }
+alive() { return $arc; }
+crashed() { return $crc; }
+CRASH_KIND="$kind"; CRASH_WHY="the reader was given no window"
+resn V1 "a feature" "the picker did not open"
+EOS
+  bash "$d/run.sh" >/dev/null 2>&1; grep '^| V1 ' "$d/results.md" | head -1; }
+p_alive=$(path_row alive 0 0 1); p_dead=$(path_row dead 1 0 1); p_gone=$(path_row gone 0 1 1); p_crash=$(path_row crash 0 0 0); p_nowin=$(path_row nowin 0 0 1 nowindow)
+check "alive: MANUAL, state in the evidence (row: ${p_alive:-missing})" \
+  '[ "$p_alive" = "| V1 | a feature | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: yes) |" ]'
+check "app dead on a visible device: still MANUAL, and the death is in the evidence (row: ${p_dead:-missing})" \
+  '[ "$p_dead" = "| V1 | a feature | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: no) |" ]'
+check "device gone: MANUAL and the row says the device was gone (row: ${p_gone:-missing})" \
+  '[ "$p_gone" = "| V1 | a feature | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: unknown (the device was gone when this row ended)) |" ]'
+check "a crash in the row's window: MANUAL, and the crash is in the evidence (row: ${p_crash:-missing})" \
+  '[ "$p_crash" = "| V1 | a feature | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: yes); a crash was in this row'"'"'s window |" ]'
+check "a crash check with no window: MANUAL and the row says so (row: ${p_nowin:-missing})" \
+  'printf "%s" "$p_nowin" | grep -q "the crash check had no log window (the reader was given no window)"'
 
 echo "row_cells_selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ] || exit 1
