@@ -1616,30 +1616,10 @@ res F09-TREE-RESTORE "closing the palette opened from the tree puts the caret ba
 # the caret it has to keep are the same question the split block above answers, and the four typing rows share
 # their fixture.
 
-# R07 multi-cursor
-fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; line "one"; line "two"; line "three"; txt "four"
-adb shell input keycombination $CTRL 122; sleep 1         # Ctrl+Home
-calt down; calt down; calt down; txt "x"; sleep 1; shot 70-multi; texts s70 >/dev/null
-M=$(grep -c 'xone.*xtwo.*xthree.*xfour' $OUT/s70.xml)
-res R07-MULTI-TYPE "Ctrl+Alt+Down x3 then type x puts x at column 1 of all 4 lines" $([ "$M" -gt 0 ] && echo 1 || echo 0) "matching nodes: $M"
-ctrl z; sleep 1; texts s71 >/dev/null; U=$(grep -c 'xone\|xtwo' $OUT/s71.xml); U2=$(grep -c 'one.*two.*three.*four' $OUT/s71.xml)
-res R07-MULTI-UNDO "Ctrl+Z undoes the multi-cursor typing in one step" $([ "$U" = 0 ] && [ "$U2" -gt 0 ] && echo 1 || echo 0) "x nodes after undo $U, original nodes $U2"
-adb shell input keycombination $CTRL 122; calt down; calt down; key del; sleep 1; shot 72-bs; texts s72 >/dev/null
-BS1=$(grep -c 'one' $OUT/s72.xml); BS4=$(grep -c 'four' $OUT/s72.xml)
-res R07-BACKSPACE "Backspace at col 0 with three carets: the document still holds all four lines (one nodes $BS1, four nodes $BS4)" $([ "$BS1" -gt 0 ] && [ "$BS4" -gt 0 ] && echo 1 || echo 0) "text: $(grep -o 'one[^"]*four' $OUT/s72.xml | head -1 | cut -c1-80)"
-key esc; txt "z"; sleep 1; texts s73 >/dev/null
-# The property is that Esc left one caret, so one keystroke edits one place. Counting the z characters in the document
-# says that without betting on which line the surviving caret sits on - the Backspace row above joins the lines, so a
-# line number here was a bet on a neighbouring row's state, not on the feature.
-ZT=$(grep -o 'text="[^"]*"' "$OUT/s73.xml" | grep -o 'z' | wc -l | tr -d ' ')
-ZDOC=$(grep -o 'text="[^"]*z[^"]*"' "$OUT/s73.xml" | head -1 | cut -c1-60)
-res R07-ESC "Esc leaves multi-cursor: typing then edits one place only (z characters in the document: $ZT, expect 1)" $([ "$ZT" = 1 ] && echo 1 || echo 0) "document node: $ZDOC; see 73 dump"
-fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "foo bar foo baz foo"
-adb shell input keycombination $CTRL 122; ctrl d; ctrl d; ctrl d; txt "q"; sleep 1; shot 74-ctrld; texts s74 >/dev/null
-D=$(grep -c 'q bar q baz q' $OUT/s74.xml); res R07-CTRL-D "Ctrl+D x3 on a word then type replaces all 3 occurrences" $([ "$D" -gt 0 ] && echo 1 || echo 0) "nodes: $D"
-ctrl z; sleep 1; texts s75 >/dev/null; D2=$(grep -c 'foo bar foo baz foo' $OUT/s75.xml)
-res R07-CTRL-D-UNDO "Ctrl+Z after Ctrl+D replace restores in one step" $([ "$D2" -gt 0 ] && echo 1 || echo 0) "nodes: $D2"
-
+# R07 MULTI-CURSOR MOVED OUT to tools/qa/r07_rows.sh (group 'r07'). Six rows - MULTI-TYPE, MULTI-UNDO, BACKSPACE,
+# ESC, CTRL-D, CTRL-D-UNDO - and they move rather than copy: this script cannot finish inside a job timeout (run
+# 49279658779 was still walking it at 45 minutes and was cancelled), so every row that stays here is unreachable by
+# any member.
 # F10 SAF picker: Ctrl+O, pick saf_test.txt
 printf 'saf hello\n' > /tmp/saf_test.txt; adb push /tmp/saf_test.txt /sdcard/Download/saf_test.txt >/dev/null
 saf_open saf_test.txt 3; shot 60-saf-opened; SF=$(texts s60 | grep -c 'saf hello\|saf_test.txt')

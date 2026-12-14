@@ -193,13 +193,14 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - qa_features.sh: 20 of 36 ids named; unlisted: EF03b, EF04, EF08, EF08c, EF08e, EF08s, EF08t, EF08u, EF08x, EF11, EF15, EF16, EF25, EF26, RT5, RT6
 - qa_touch.sh: 21 of 76 ids named; unlisted: AB1, AB2, AB3, AB4, AB5, CLOSE1, DIRTY1, GT1, GT2, GT4, GT5c, GT5d, GUEST0, GUEST1, HF0, HF1, HF5, HF6, LINK0, LINK0b, LINK0c, LINK1, LINK10, LINK2, LINK3, LINK4, LINK5, LINK6, LINK7, LINK8, LINK9, MB2, MB3-CLOSE, MB3-OPEN, NAV1, NAV2, NAV3, QP1, SB1, SB2, SET1, SET2, SET3, TA1, TA2, TABX1, TT1b, TV0, TV1d, TV3d, TV4, TV5, TV5d, WEL1, WELROW1
 - r04_rows.sh: 12 of 12 ids named
+- r07_rows.sh: 6 of 6 ids named
 - r12_kotlin_rows.sh: 4 of 4 ids named
 - r12_rows.sh: 11 of 13 ids named; unlisted: BOOT, WELCOME-TAB
 - r15a_rows.sh: 11 of 11 ids named
 - r16_rows.sh: 12 of 12 ids named
 - remote_open_probe.sh: 3 of 3 ids named
 - rotate_rows.sh: 3 of 3 ids named
-- run_f01_f22.sh: 98 of 112 ids named; unlisted: ALL, F01-WELCOME-CLOSE, F04-FIND-REQUERY, F07-SFTP-LIST, F07-SFTP-SAVE, F09-FROM-TREE, F09-TREE-RESTORE, F19-LOCAL-CRLF, F19-WIN1252, PREREQ-SSH, R01B-FIND-ANSWER, R01B-FIND-FLOOR, R01a, R04
+- run_f01_f22.sh: 92 of 106 ids named; unlisted: ALL, F01-WELCOME-CLOSE, F04-FIND-REQUERY, F07-SFTP-LIST, F07-SFTP-SAVE, F09-FROM-TREE, F09-TREE-RESTORE, F19-LOCAL-CRLF, F19-WIN1252, PREREQ-SSH, R01B-FIND-ANSWER, R01B-FIND-FLOOR, R01a, R04
 - split_rows.sh: 4 of 32 ids named; unlisted: GIT-SCROLL, GIT-WRAP, GIT-WRAP-CLIP, GIT-WRAP-PERF, GIT-WRAP-PERF-1000, GIT-WRAP-PERF-ABS, GIT-WRAP-PERF-CTRL, GIT-WRAP-PERF-FLOOR, SH-1-key, SH-1-ssh, SH-2, SHIM, SP1, SP10, SP11, SP12, SP12pre, SP13, SP16, SP2, SP3, SP4, SP4b, SP5, SP6, SP8, SP9, SPISO
 - stack_restore_rows.sh: 17 of 17 ids named
 - subfolder_back_to_root.sh: 1 of 1 ids named
