@@ -892,8 +892,13 @@ def check_helper(kind, path):
             if rc2 != 0:
                 line = original[:m.start()].count('\n') + 1
                 return True, '', '%s: line %d %s -> %s' % (target, line, m.group(1).strip(), new.strip())
-        return False, ('breaking %s left the subject green at every comparison in it: the fixture is not reading what it '
-                       'claims' % target), None
+        # WHAT THIS MESSAGE MAY AND MAY NOT SAY. It reports what the operator did: it found nothing to flip in the declared
+        # target, so it never ran the subject against a semantic break. "The fixture is not reading what it claims" is a
+        # conclusion it cannot reach - on 2026-12-14 a subject reported this way turned out to read its target correctly
+        # when the target was broken by hand (dropping the "NO-SIGNAL: " prefix redded 6 of its 16 cases). Naming the
+        # operator's blindness as the fixture's defect is how a sound fixture gets rewritten to satisfy a check.
+        return False, ('no comparison inside the declared target %s for this operator to flip, so the subject was not run '
+                       'against a semantic break; whether the fixture reads the target is not established here' % target), None
     finally:
         with open(target_path, 'w') as f:
             f.write(original)

@@ -268,28 +268,28 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F01-CLEAN-START | run_f01_f22.sh | 797 | manual | - | FRESH_RC | F01 |
 | F01-CLEAN-START | run_f01_f22.sh | 799 | asserting | - | FRESH_RC (proximity) | F01 |
 | F01-CLOSETAB | run_f01_f22.sh | 834 | asserting | - | - | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 250 | manual | - | - | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 252 | manual | - | - | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 258 | manual | - | NE | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 262 | manual | - | NE (proximity) | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 270 | manual | - | NE (proximity) | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 260 | manual | - | - | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 262 | manual | - | - | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 268 | manual | - | NE | F01 |
 | F01-LASTTAB-EMPTY | paste_rows.sh | 272 | manual | - | NE (proximity) | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 282 | manual | - | NEC | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 284 | asserting | - | NEC | F01 |
-| F01-LASTTAB-EMPTY-CTL | paste_rows.sh | 290 | control | - | NEC (proximity) | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 280 | manual | - | NE (proximity) | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 282 | manual | - | NE (proximity) | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 292 | manual | - | NEC | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 294 | asserting | - | NEC | F01 |
+| F01-LASTTAB-EMPTY-CTL | paste_rows.sh | 300 | control | - | NEC (proximity) | F01 |
 | F01-LASTTAB-NOTE | run_f01_f22.sh | 889 | manual | - | NT1 | F01 |
 | F01-LASTTAB-NOTE | run_f01_f22.sh | 891 | asserting | - | NT1 (proximity) | F01 |
 | F01-LASTTAB-NOTE | run_f01_f22.sh | 893 | manual | - | NT1 (proximity) | F01 |
 | F01-LASTTAB-NOTE-CTL | run_f01_f22.sh | 895 | control | - | NT1 (proximity) | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 181 | manual | - | - | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 189 | manual | - | NT9 | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 195 | manual | - | NT9 (proximity) | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 197 | manual | - | NT9 (proximity) | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 199 | manual | - | NT9 (proximity) | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 203 | manual | - | NTP | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 215 | manual | - | NTF | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 220 | asserting | - | NTF (proximity) | F01 |
-| F01-LASTTAB-PASTE-CTL | paste_rows.sh | 226 | control | - | NTF (proximity) | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 191 | manual | - | - | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 199 | manual | - | NT9 | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 205 | manual | - | NT9 (proximity) | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 207 | manual | - | NT9 (proximity) | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 209 | manual | - | NT9 (proximity) | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 213 | manual | - | NTP | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 225 | manual | - | NTF | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 230 | asserting | - | NTF (proximity) | F01 |
+| F01-LASTTAB-PASTE-CTL | paste_rows.sh | 236 | control | - | NTF (proximity) | F01 |
 | F01-LASTTAB-REFUSE | run_f01_f22.sh | 851 | manual | - | FRESH_RC | F01 |
 | F01-LASTTAB-REFUSE | run_f01_f22.sh | 853 | manual | - | FRESH_RC (proximity) | F01 |
 | F01-LASTTAB-REFUSE | run_f01_f22.sh | 855 | manual | - | NT1 | F01 |
