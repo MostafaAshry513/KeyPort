@@ -39,6 +39,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 # give up at ~30s can now take up to 90s; the two NO-SIGNAL reasons below read FRESH_FAILED, which states the
 # seconds and the dump count actually spent, rather than the "30 s" they used to hard-code.
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the NO-SIGNAL emitter, with this file's resn_note as its reading
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -151,9 +152,9 @@ res() { # id feature ok evidence
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
-resn() { # id feature evidence : the row could not reach its subject; never a PASS, never a FAIL on the feature
-  local r=MANUAL a=yes; alive || a=no
-  echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
+# resn IS NOT DEFINED HERE. lib/rows.inc.sh provides it; the app-alive reading this file used to write by hand is its
+# resn_note hook, defined below, so the row is unchanged in every cell.
+resn_note() { local a=yes; alive || a=no; echo " (app alive at row end: $a)"; }
 
 # THE APK HAS TO BE ON THE DEVICE BEFORE THE ROW OPENS IT. A leg whose APK did not install has measured nothing, and the
 # row below would be reading the previous build's screen or no screen at all, so the failure is a row of its own here and
