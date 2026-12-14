@@ -97,6 +97,32 @@ def _git(root, *args):
         return ''
 
 
+def clear_harness_debris(root=None):
+    """Remove the operator copies an interrupted mutation run left behind, BEFORE the tree id is computed.
+
+    THE WEDGE THIS AVOIDS. The harness cleans its own copies at entry, which is inside the pass; the tree id is computed
+    before the pass; so a killed pass left debris that the NEXT pass keyed on, and every pass after that started at
+    subject 1 against a tree id nothing would ever reproduce. A refusal alone would have made that permanent, because the
+    thing that clears the debris lives behind the pass the refusal stops. So prepush clears what it can PROVE is debris -
+    a file named exactly as the operator generates them - and prints every path it removed rather than doing it quietly.
+    A file that merely carries the prefix somewhere in its name is not provable and is not touched: it is reported with
+    the command that would clear it.
+    """
+    import mutation_harness
+    root = root or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    gone = mutation_harness.clean_leftovers(os.path.join(root, 'tools', 'qa'))
+    unprovable = []
+    for line in _git(root, 'status', '--porcelain', '-uall').splitlines():
+        if not line.startswith('?? '):
+            continue
+        rel = line[3:].strip()
+        base = os.path.basename(rel)
+        if (not base.startswith(mutation_harness.OPERATOR_COPY_PREFIXES)
+                and any(pre in base for pre in mutation_harness.OPERATOR_COPY_PREFIXES)):
+            unprovable.append(rel)
+    return gone, unprovable
+
+
 def tree_id(root=None):
     """The whole working tree as one id: tracked changes AND untracked files, nothing written.
 
@@ -277,6 +303,16 @@ def summary(names=None, runner=None, path=None):
     run = runner or (lambda n: host_all.main(['--only', n]))
     # A RECORDED GREEN IS SKIPPED AND SAID SO. A fake runner is the self-test's and never reads or writes the record, so a
     # test can neither be satisfied by a real machine's record nor leave one behind.
+    if runner is None:
+        gone, unprovable = clear_harness_debris()
+        if gone:
+            print('prepush: removed %d file(s) an interrupted mutation run left behind, so the tree id describes the '
+                  'tree rather than the debris: %s' % (len(gone), ', '.join('tools/qa/' + g for g in gone)), flush=True)
+        if unprovable:
+            print('prepush: RED - %s carr(ies) a harness prefix but is not a name the harness generates, so it is not '
+                  'cleared here' % ', '.join(unprovable))
+            print('prepush: clear it with: rm %s' % ' '.join(unprovable))
+            return 1
     tree, pid = (tree_id(), pass_id()) if runner is None else ('self-test', 'self-test')
     STATE.update(tree=tree, total=len(names), done=0, red=[])
     done = load_record(path, tree, pid) if runner is None else {}
