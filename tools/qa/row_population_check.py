@@ -174,6 +174,13 @@ def _forwards(body, names):
 
     "$1" IS THE TEST, not "calls an emitter": a helper that passes a computed id, a different argument or a literal is not
     declaring the caller's row, and counting it would put rows in the index that no call site writes.
+
+    AND A WRAPPER THAT EMITS "$1" PLUS A LITERAL SUFFIX IS NOT A DECLARATION HERE EITHER. Three scripts emit a control id that
+    way - f13_grammar_rows.sh:105, r05_copy_rows.sh:79, r06_focus_rows.sh all write "$1-CTRL" through a suffixing helper - and
+    those ids are real in a control ledger and declared nowhere in this one. Nothing reds, because qa-control-builds.yml runs
+    the script and then control_assert.py and never runs this check: a control id is judged by control_assert against the
+    mutation it exists to catch, and the population reader never sees that ledger. Two populations that deliberately do not
+    meet. Extending this rule to suffixes would make this reader invent rows for another reader's ledger.
     """
     for line in body:
         if line.lstrip().startswith('#'):

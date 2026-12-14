@@ -40,6 +40,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/env_precondition.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"   # text_attrs_node(): the terminal node's screen, and which attribute it came from
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), resm(), and the row_guard_fail / row_post_write defaults; the asserting rows here call res_guarded(), which is this file's own reader and not a copy of res()
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the NO-SIGNAL emitter, capture-never-judge
 . "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the row that could not reach its subject
 . "$(dirname "$0")/lib/dump.inc.sh"
 . "$(dirname "$0")/lib/ready.inc.sh"
@@ -272,27 +273,14 @@ res_guarded() { # id feature ok evidence
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; ROWLOG=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' '); row_window_close
 }
 
-resn() { # id feature evidence : PRECONDITION. The row ran and could not reach the feature; never a PASS, never a FAIL on the feature.
-  # The app's state goes into the evidence: a NO-SIGNAL that ends with the app gone is a different finding from one that
-  # ends with it running, and without the reading nobody can tell which one they are looking at.
-  # But a failed pidof is only a death certificate when the screen was readable. In 48167159951 both failed together - the
-  # dumper crashed and adb dropped calls under the load - and "app not running" was written about a live process. So when
-  # the row's own dump also failed, the app's state is unknown here, not dead.
-  # A ROW THAT COULD NOT REACH ITS SUBJECT WRITES NO-SIGNAL AND NOTHING ELSE. This wrote FAIL when the app was dead and the
-  # screen was readable, and forced FAIL on any crash anywhere in the run's log - which in run 48225957126 turned five
-  # NO-SIGNAL rows into product FAILs about a drawer that never opened: F03, F09-FIND-FILES, R09-REPLACE, TABS-NINTH and
-  # TREE. The app's state stays in the evidence; it no longer decides the verdict, and the crash test is not run at all,
-  # because a row that measured nothing has no reading of the feature to be red about.
-  # THE CAPTURE MUST FIRE EVEN WHEN THIS ROW WRITES NO-SIGNAL. This row does not judge the app, but its window is the last
-  # place a crash can be seen before ROWLOG moves past it: without this call a NO-SIGNAL row swallows the first ANR of the
-  # run, the next row's window starts after it, and ANR-TRACE then reports "no crash or ANR was seen" in a run whose log
-  # carries one - the same defect shape as the ALL baseline, one row smaller.
-  crashed "${ROWLOG:-}" >/dev/null 2>&1 || true
-  local a=yes; alive || { a=no; dump_last_ok || a="unknown (pidof failed while the dump was failing)"; }
-  # THE ROW SHAPE IS SHARED, THE SENTENCE IS THIS SCRIPT'S. "(app alive at row end: ...)" is caret_rows' own reading and it
-  # stays in the reason; precondition_row() adds the NO-SIGNAL prefix and closes the window, as this body did by hand.
-  precondition_row "$1" "$2" "$3 (app alive at row end: $a)"
-}
+# resn IS NOT DEFINED HERE. lib/rows.inc.sh provides it, and it does everything this body did and two things more, both of
+# them on paths this body read differently:
+#   the app's state is computed with the device's own state in it - a device that is gone is "unknown (the device was gone
+#   when this row ended)" rather than "app alive at row end: no", which is a death certificate for a phone that was unplugged;
+#   and a crash inside the row's window is not only captured for ANR-TRACE, it is written into the evidence.
+# The rule this body argued for - run 48225957126, five NO-SIGNAL rows turned into product FAILs about a drawer that never
+# opened, so the app's state stays in the evidence and never decides the verdict - is the emitter's rule now. A copy of it
+# here would be the older behaviour waiting to be restored by whoever deletes it next.
 
 anr_capture_once() { # $1 = the log line this row's window starts at
   # THE TRACE WAS NEVER PULLED IN THE RUN THAT ANRED. /data/anr is read only by ALL and ANR-REPLAY, and only when they see
