@@ -332,8 +332,8 @@ commits - `dc01ffba` (the terminal pane draws the message) and `4879dcb4` (a str
 where neither the pane nor the status line is up) - and this run is the first to measure the sentence on screen. Entry 3's correction stands as the history of
 the earlier witness.
 
-TERM-EXPLICIT RE-READ, 2026-12-14, under a widened rule - and which rule read it: `tools/qa/lib/notice_verdict.py` at
-`4842aa2d`'s successor (the commit that carries this paragraph) asks whether the character after the old root continues the
+TERM-EXPLICIT RE-READ, 2026-12-14, under a widened rule - and which rule read it: `tools/qa/lib/notice_verdict.py` as of commit
+`87b5178e` asks whether the character after the old root continues the
 path component, where the rule this entry was certified under asked whether it was a slash. The two rules disagree in both
 directions - a path inside the root (`/sdcard/Documents/KpFlow/project`) is now flagged, a sibling that only shares the
 prefix (`/sdcard/Documents/KpFlowx`) is not - so the certified row was read again rather than assumed. Against the same
