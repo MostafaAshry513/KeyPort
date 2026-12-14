@@ -1,0 +1,9 @@
+# Row verdicts for run 49251556371, extracted from that run's own artifacts.
+# build: product 0f648853fd774201e8ac6420025cb756e9416342, build run 49237876535, harness 4616906db18a0a68fa0ebc4d660295f8d5d3a0b9, run 49251556371
+# sources: multi-results.md (job artifact 16733402997), rows evidence in artifact 16733528109
+# id	verdict	source
+KFLOW-OPEN	PASS	multi-results.md
+KFLOW-SAVE	PASS	multi-results.md
+KFLOW-TERM	PASS	multi-results.md
+KFLOW-RETURN	PASS	multi-results.md
+KFLOW-GRANT	PASS	multi-results.md
