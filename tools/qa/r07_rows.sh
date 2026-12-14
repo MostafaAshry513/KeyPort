@@ -29,7 +29,11 @@
 APK=$1; OUT=${2:-r07-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
-. "$(dirname "$0")/lib/row_window.inc.sh"   # row_window_close(): row_cells.inc.sh's row_post_write calls it, so a driver that does not source it fails the same way alive() did
+# BELT AND BRACES, NOT A FIX: lib/row_cells.inc.sh:175 already sources lib/row_window.inc.sh at file scope, so this line
+# changes nothing today and r07 never lacked row_window_close. It stays only so the dependency is visible where the driver
+# states its other ones; the real rule is the one alive() taught - a driver must SUPPLY the helpers the libs call and do not
+# define themselves, and lib_closure_check.py now reads that out of the tree instead of trusting a reader to remember it.
+. "$(dirname "$0")/lib/row_window.inc.sh"
 . "$(dirname "$0")/lib/row_cells.inc.sh"
 . "$(dirname "$0")/lib/rows.inc.sh"
 . "$(dirname "$0")/lib/dump.inc.sh"

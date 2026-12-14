@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Every helper a sourced lib calls must be defined somewhere in the driver's closure.
+
+WHY THIS EXISTS. On 2026-12-14 r07_rows.sh sourced lib/row_cells.inc.sh and did not define alive(), which row_cells'
+row_guard_fail() calls. Bash answered "alive: command not found" at run time, inside a 20-minute device job, and the guard
+read the failure as a dead app: six rows that had typed into a live editor were written FAIL "app not running".
+helper_defs_check could not see it and was right not to - its rule is per script, and the call lives in the lib.
+
+WHAT IT COMPUTES. The universe of helper names is every function defined anywhere under tools/qa. A call in a lib only
+counts as a finding when the name IS a function somewhere in the tree (so `adb`, `grep` and `python3` never appear) and is
+NOT defined in the closure of the driver that sources that lib - the driver itself plus every lib it sources, followed
+transitively through the libs' own source lines.
+
+WHAT IT DOES NOT DO. It does not judge whether the driver's definition is the RIGHT one, only that the name resolves. It also
+does not model functions defined inside conditionals: a definition is `name() {` at the start of a line, which is the shape
+this tree uses.
+"""
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = HERE
+DEF_RE = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)\(\)', re.M)
+# A call is a name in COMMAND POSITION after comments and quoted strings are gone: start of line, after a separator, after a
+# shell keyword that opens a command, or inside a substitution. Prose in comments and text in strings are the noise this
+# avoids - without that, "one", "row" and "written" appear thousands of times and the check is worthless.
+CALL_RE = re.compile(r'(?:^|[;&|({]|\b(?:then|do|else|elif|if|while|until|!))\s*\$?\(?\s*([a-z][a-z0-9_]*)\b')
+STRING_RE = re.compile(r"'[^']*'|\"[^\"]*\"")
+SRC_RE = re.compile(r'^\s*\.\s+"?\$\(dirname "\$0"\)/(lib/[^"]+)"?', re.M)
+SRC_ANY = re.compile(r'^\s*\.\s+"?\$\(dirname "\$\{?BASH_SOURCE\[0\]\}?"\)/(lib/[^"]+)"?', re.M)
+
+
+def read(p):
+    return open(p, encoding='utf-8', errors='replace').read()
+
+
+def definitions(path):
+    return set(DEF_RE.findall(read(path)))
+
+
+def commands(path):
+    """The names this file invokes in command position, with comments and quoted strings removed."""
+    out = set()
+    for line in read(path).splitlines():
+        line = re.sub(r'(^|\s)#.*$', '', line)
+        line = STRING_RE.sub(' ', line)
+        out |= set(CALL_RE.findall(line))
+    return out
+
+
+def sources_of(path):
+    t = read(path)
+    out = set(SRC_RE.findall(t)) | set(SRC_ANY.findall(t))
+    return {os.path.basename(p) for p in out}
+
+
+def lib_path(name):
+    return os.path.join(ROOT, 'lib', name)
+
+
+def closure_of(driver):
+    """Every name the driver can call: its own definitions plus those of every lib it reaches."""
+    names = definitions(driver)
+    seen = set()
+    todo = [lib_path(n) for n in sources_of(driver)]
+    while todo:
+        p = todo.pop()
+        if p in seen or not os.path.exists(p):
+            continue
+        seen.add(p)
+        names |= definitions(p)
+        todo.extend(lib_path(n) for n in sources_of(p))
+    return names, seen
+
+
+def findings():
+    # THE UNIVERSE IS DRIVER-DEFINED HELPERS, not every function in the tree. A helper a lib expects the driver to supply is
+    # one some driver defines; names that only a lib defines are already in every closure that sources it, and names that
+    # shadow real commands (a driver-local adb() or sleep() wrapper) are the tree's business, not a missing dependency.
+    universe = set()
+    for f in os.listdir(ROOT):
+        if f.endswith('.sh'):
+            universe |= definitions(os.path.join(ROOT, f))
+    out = []
+    for f in sorted(os.listdir(ROOT)):
+        if not f.endswith('.sh'):
+            continue
+        driver = os.path.join(ROOT, f)
+        names, libs = closure_of(driver)
+        own = definitions(driver)
+        for lp in sorted(libs):
+            # The rule: a lib's call must be satisfied by the lib's own closure or by the driver. What neither defines is a
+            # name bash resolves at run time - the "command not found" that started this.
+            for call in sorted(commands(lp)):
+                if call in universe and call not in names and call not in own:
+                    out.append((f, os.path.basename(lp), call))
+    return out
+
+
+def self_test():
+    import tempfile
+    fails = 0
+
+    def case(name, ok):
+        nonlocal fails
+        print(('  PASS  ' if ok else '  FAIL  ') + name)
+        if not ok:
+            fails += 1
+
+    d = tempfile.mkdtemp()
+    os.makedirs(os.path.join(d, 'lib'))
+    open(os.path.join(d, 'lib', 'x.inc.sh'), 'w').write('use() { helper_a; }\n')
+    open(os.path.join(d, 'a.sh'), 'w').write('. "$(dirname "$0")/lib/x.inc.sh"\nhelper_a() { :; }\n')
+    open(os.path.join(d, 'b.sh'), 'w').write('. "$(dirname "$0")/lib/x.inc.sh"\n')
+    global ROOT
+    was, ROOT = ROOT, d
+    try:
+        got = findings()
+    finally:
+        ROOT = was
+    case('a driver that defines the helper the lib calls is quiet', not [g for g in got if g[0] == 'a.sh'])
+    case('a driver that does not is named, with the lib and the helper',
+         [g for g in got if g[0] == 'b.sh'] == [('b.sh', 'x.inc.sh', 'helper_a')])
+    case('an external command is never a finding', not [g for g in got if g[2] in ('grep', 'adb', 'python3')])
+    print('lib_closure_check self-test: %d case(s) wrong' % fails)
+    return 1 if fails else 0
+
+
+BASELINE = os.path.join(ROOT, 'lib_closure_baseline.txt')
+
+
+def load_baseline():
+    if not os.path.exists(BASELINE):
+        return set()
+    out = set()
+    for line in open(BASELINE, encoding='utf-8'):
+        line = line.split('#', 1)[0].strip()
+        if line:
+            out.add(tuple(line.split('\t')))
+    return out
+
+
+def main(argv):
+    if '--self-test' in argv:
+        return self_test()
+    got = findings()
+    if '--write-baseline' in argv:
+        with open(BASELINE, 'w', encoding='utf-8') as fh:
+            fh.write('# Accepted lib-closure findings, one "driver\tlib\thelper" per line. A LINE HERE IS DEBT, NOT A PASS:\n')
+            fh.write('# the helper really is called by a lib that driver sources and really is defined nowhere in its closure.\n')
+            fh.write('# Remove lines as the tree is cleaned up. Never add a line to make a new failure quiet - fix the driver.\n')
+            for d, l, h in sorted(set(got)):
+                fh.write('%s\t%s\t%s\n' % (d, l, h))
+        print('lib closure: baseline written with %d finding(s)' % len(set(got)))
+        return 0
+    base = load_baseline()
+    new = [g for g in got if g not in base]
+    for driver, lib, helper in new:
+        print("lib closure: NEW - %s sources lib/%s, which calls %s(), and %s() is defined nowhere in that driver's closure"
+              % (driver, lib, helper, helper))
+    print('lib closure: %d finding(s), %d new, baseline accepts %d' % (len(got), len(new), len(base)))
+    return 1 if new else 0
+    for driver, lib, helper in got:
+        print("lib closure: %s sources lib/%s, which calls %s(), and %s() is defined nowhere in that driver's closure"
+              % (driver, lib, helper, helper))
+    print('lib closure: %d finding(s) over %d driver(s)'
+          % (len(got), len([f for f in os.listdir(ROOT) if f.endswith('.sh')])))
+    return 1 if got else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

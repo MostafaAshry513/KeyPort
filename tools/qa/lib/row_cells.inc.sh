@@ -107,8 +107,40 @@ FRESH_FAILED=${FRESH_FAILED:-}
 # defines row_guard_fail, returns 0 and forgets to write the reason would otherwise die on an unbound name under set -u -
 # which several scripts in this tree run under - instead of writing a row.
 ROW_GUARD_WHY=${ROW_GUARD_WHY:-}
-row_guard_fail() { alive && return 1; ROW_GUARD_WHY="app not running"; return 0; }
-row_post_write() { row_window_close; }
+# A GUARD THAT CANNOT RUN ITS OWN CHECK MUST NOT REPORT ON ITS SUBJECT. On 2026-12-14 r07_rows.sh did not define alive(), so
+# bash answered "alive: command not found" (status 127), `&&` short-circuited, and the guard wrote the sentence a dead app
+# writes: six rows that had typed into a live editor were published FAIL "app not running" over evidence showing the editor
+# responding - run 49340527279. QA reproduced it offline and measured the two cases side by side: a missing helper and a
+# genuinely dead app produced BYTE-IDENTICAL rows, so the ledger could not tell an instrument fault from a product fault.
+# BASH ALREADY DISTINGUISHED THEM AND THE CODE THREW IT AWAY. 127 is "that name does not resolve", which is the driver never
+# supplying a helper its lib calls; any other non-zero status is the app not being there. The sentence names the DRIVER and
+# the HELPER, so a reader opens the right file, and res/resm write NO-SIGNAL for it instead of FAIL.
+row_guard_fail() {
+  local rc=0
+  alive || rc=$?
+  if [ "$rc" = 127 ]; then
+    ROW_GUARD_WHY="harness: $(basename "$0") does not define alive(), so the guard cannot tell a dead app from a missing helper"
+    return 0
+  fi
+  [ "$rc" = 0 ] && return 1
+  ROW_GUARD_WHY="app not running"; return 0
+}
+
+row_post_write() {
+  # A MISSING HELPER HERE IS SILENT RATHER THAN WRONG, AND SILENCE IS WORSE. row_window_close() ends the logcat window that
+  # crashed() reads; a driver that never supplied it got "row_window_close: command not found" on stderr, no window closed,
+  # and not one row changed colour - nothing red, nothing said. It is said once per run, on stderr and in a file beside the
+  # ledger, so a run whose window never closed is visible without reading bash's own noise.
+  if ! declare -F row_window_close >/dev/null 2>&1; then
+    if [ -z "${ROW_POST_WRITE_SAID:-}" ]; then
+      ROW_POST_WRITE_SAID=1
+      printf '%s\n' "harness: $(basename "$0") does not define row_window_close(), so no row's log window was closed and this run's crash checks read a window that never ends" >&2
+      printf '%s\n' "harness: $(basename "$0") does not define row_window_close()" >> "${OUT:-.}/harness-faults.txt" 2>/dev/null || true
+    fi
+    return 0
+  fi
+  row_window_close
+}
 
 res() { # id feature ok evidence
   # A ROW AFTER A COLD START THAT NEVER ARRIVED HAS NO READING. fresh() sets FRESH_FAILED when it gives up, and this turns
@@ -121,6 +153,13 @@ res() { # id feature ok evidence
     echo "| $i0 | $f0 | NO-SIGNAL | $e0 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL"; mark_written "$1"; row_post_write; return
   fi
   local r=PASS; [ "$3" = 1 ] || r=FAIL
+  # THE GENERAL NET UNDER THE GUARD: a row whose evidence carries the shell's own fault sentence is an instrument fault, not a
+  # product verdict. Bash carries on after a missing command, so the fault surfaces as whatever the row happened to conclude -
+  # "app not running" was one, and there will be others. The sentence is unambiguous and it is already in the cell.
+  case "$4" in
+    *"command not found"*|*"unbound variable"*)
+      r=NO-SIGNAL; set -- "$1" "$2" 0 "NO-SIGNAL: the row's own evidence carries a shell fault (${4}), so this is an instrument fault and not a verdict about the app" ;;
+  esac
   # THE EVIDENCE IS CHECKED BEFORE THE VERDICT IS WRITTEN. A row cannot stand on a file that does not exist, whatever its measurement
   # said, and the FAIL says which names are missing so the fault is the cell's rather than the product's.
   if ! row_evidence_missing "$4"; then
@@ -134,7 +173,12 @@ res() { # id feature ok evidence
   # PERSIST-KILL-KIND is written immediately after `am force-stop`, so the app is dead by design there and the check reads its own
   # cause as a failure - run 49101011184's only FAIL row. The flag is set around that one emitter and nowhere else.
   if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
-    if row_guard_fail; then r=FAIL; set -- "$1" "$2" 0 "${ROW_GUARD_WHY}; $4"; fi
+    if row_guard_fail; then
+      case "$ROW_GUARD_WHY" in
+        harness:*) r=NO-SIGNAL; set -- "$1" "$2" 0 "NO-SIGNAL: ${ROW_GUARD_WHY}; $4" ;;
+        *) r=FAIL; set -- "$1" "$2" 0 "${ROW_GUARD_WHY}; $4" ;;
+      esac
+    fi
     # NO WINDOW IS NO-SIGNAL, NOT FAIL. FAIL asserts the app crashed; a row whose reader was given no window has no grounds
     # for that claim, and a status naming something the instrument did not measure is the defect this whole sequence is
     # about. The reason names what was missing so the row is fixable rather than merely quiet.
@@ -160,7 +204,12 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   # 49091197253 lost emulator-5554 mid-run and its row was written FAIL with NO-SIGNAL evidence. resm was guarded only by
   # ROW_EXPECT_DEAD, so a lost device still produced a product-looking red through this body.
   if [ "${ROW_EXPECT_DEAD:-0}" != 1 ] && adb get-state >/dev/null 2>&1; then
-    row_guard_fail && r=FAIL
+    if row_guard_fail; then
+      case "$ROW_GUARD_WHY" in
+        harness:*) r=NO-SIGNAL; set -- "$1" "$2" "$3" "NO-SIGNAL: ${ROW_GUARD_WHY}; $4" ;;
+        *) r=FAIL ;;
+      esac
+    fi
     if crashed "${ROWLOG:-}"; then r=FAIL
     elif [ "${CRASH_KIND:-}" = nowindow ]; then r=NO-SIGNAL; set -- "$1" "$2" "$3" "NO-SIGNAL: this row's crash check had no log window (${CRASH_WHY}); $4"; fi
   fi
