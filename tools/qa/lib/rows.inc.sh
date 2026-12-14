@@ -25,6 +25,14 @@ CRASH_WHY=${CRASH_WHY:-}
 
 mark_written() { :; }
 
+# A CALLER'S OWN READING OF THE APP AT THE END OF THE ROW GOES INSIDE THE EVIDENCE CELL, not after the row. Four scripts
+# invented the same sentence independently - "(app alive at row end: yes/no/unknown)" - and it is a reading rather than
+# decoration: a NO-SIGNAL that ends with the app gone is a different finding from one that ends with it running, and without
+# it nobody can tell which they are looking at. The default is empty, so the callers that carry no reading write exactly the
+# row they wrote before this hook existed; a caller that has one defines resn_note after sourcing this file and its text is
+# appended to the reason, inside the cell, where the pipe-delimited row cannot be split by it.
+resn_note() { :; }
+
 resn() { local r=MANUAL
   # THE 3-ARGUMENT FORM IS AN ARITY, NOT A GUESS FROM AN EMPTY CELL. Of the copies this emitter replaces, 35 are called as
   # `resn ID FEATURE REASON` - their own third argument is the reason - while this body takes ID FEATURE OK EVIDENCE and
@@ -49,7 +57,7 @@ resn() { local r=MANUAL
   # sanitiser is its own file precisely so this library can have it without inheriting res() and resm().
   row_flatten "$1"; local i=$ROWCELL
   row_flatten "$2"; local f=$ROWCELL
-  row_flatten "NO-SIGNAL: $4"; local e=$ROWCELL
+  row_flatten "NO-SIGNAL: $4$(resn_note)"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; mark_written "$1"; row_window_close; }
 
 # THE WINDOW IS CLOSED BY THE EMITTER, so a script cannot write a row and leave the next one looking at the whole log.
