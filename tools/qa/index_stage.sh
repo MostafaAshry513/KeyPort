@@ -24,6 +24,13 @@ if [ "$mode" = --check ]; then
     exit 1
   fi
   echo "ROW_INDEX.md is fresh"
+  # THE READ PATH CHECKS WHAT THE WRITE PATH CHECKS. This branch regenerated the index, diffed it, and stopped there - so
+  # "index_stage.sh --check" came back green on a tree where doc_rows_check --direction both was red, and a gate list
+  # quoting that line as evidence about the row documentation was quoting a check that never looked at the documentation.
+  # The write path below has run the full check all along, because the staged index is a claim about the tree; the two
+  # paths agree now. QA raised it while tracing the two host_all reds and did not propose it as a fix for either.
+  python3 tools/qa/doc_rows_check.py --doc tools/qa/QA_MATRIX.md --scripts tools/qa --direction both --quiet
+  echo "index_stage --check: ROW_INDEX.md is fresh and doc_rows_check --direction both is clean"
   exit 0
 fi
 python3 tools/qa/doc_rows_check.py --scripts tools/qa --emit-index tools/qa/ROW_INDEX.md
