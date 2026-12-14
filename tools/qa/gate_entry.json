@@ -4,18 +4,17 @@
   {
    "script": "gate_walk.sh",
    "basis": "solo",
-   "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48991799361,
-   "build_run": 48980478214,
-   "date": "2026-12-12",
-   "script_sha256": "22e9ce2f82d2a6ff5e82303c82022946b6107cea8a8d6e69c859440f1ccd4d25",
-   "run_commit": "0a1d4e0b",
+   "passing_run": 49258837890,
+   "build_run": 49237876535,
+   "date": "2026-12-14",
+   "script_sha256": "7175d1f2f8f392bc3f36d728e1d136cad6687039118622f806f937439538295c",
+   "run_commit": "e2073167",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
      "path": "tools/qa/bracket_rows.sh",
-     "blob": "a68c6b1d134c433239e9f95a59624c855878e6ee"
+     "blob": "bd42f549c364434339e0dd2b28bfb2ef9cd7ed18"
     },
     {
      "path": "tools/qa/cold_start_split.py",
@@ -23,23 +22,31 @@
     },
     {
      "path": "tools/qa/gap_rows.sh",
-     "blob": "988e54ecb064602ba62b8d6b8fa3739b0a8dd1cf"
+     "blob": "8715aeffe6b89ba21efaffc260d4557da7216f11"
     },
     {
      "path": "tools/qa/gate_walk.sh",
-     "blob": "9979a0bee4c41d3a4b38c2130bf22227e5031f1c"
+     "blob": "ecc81ac919012d808acee0c8a2b51b4123cd97e7"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
-     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+     "blob": "d82137e043ad78a4b43f094b799df1817027fd34"
+    },
+    {
+     "path": "tools/qa/lib/panel.inc.sh",
+     "blob": "039468235ee04a8a65d84add3e800fa46c713d1a"
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
      "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
      "path": "tools/qa/lib/row_cells.inc.sh",
-     "blob": "6facb7794fe1021d542c2fa611ee2b3b07aabf2d"
+     "blob": "93685ce0fc441c5c33f071bd085a2a6235206b24"
     },
     {
      "path": "tools/qa/lib/row_window.inc.sh",
@@ -55,7 +62,7 @@
     },
     {
      "path": "tools/qa/lib/text_attrs.inc.sh",
-     "blob": "4d9b442c72ab611a33040aaf76f9bf50907691b0"
+     "blob": "95790935e6721108d22783e73da7a2ab9b4b579c"
     },
     {
      "path": "tools/qa/lib/type_verified.inc.sh",
@@ -67,49 +74,39 @@
     },
     {
      "path": "tools/qa/pal_rail_rows.sh",
-     "blob": "79abe256e0abd04a8486e4a7f1e3e21b978dcd7b"
+     "blob": "d0eb3560127fc6db6871ff6ebf4608af4cef1716"
     },
     {
      "path": "tools/qa/pty_rows.sh",
-     "blob": "94e335ad18e880f84833f3179b7b5c6d94ed6308"
+     "blob": "c7061f797ae1bec95c1c87024792e1005d8e4a9b"
     },
     {
      "path": "tools/qa/row_population_check.py",
-     "blob": "87a28604907b5f2b8f9812136dd209ac89aec88e"
+     "blob": "d0ae146a0491fb7b41415829a6554060fdc877eb"
     },
     {
      "path": "tools/qa/tablet_rows.sh",
-     "blob": "6def95c59e3878081f4eac642b8134062315d43c"
+     "blob": "602d204ef5931ce2f1219b36faf77e12f28dfc97"
     }
    ],
-   "sources_sha256": "008f1d42a4400c3b76c569713cdbf661a8a7378d8a76e3098c9775b57abb2d16",
-   "rows": {
-    "pass": 17,
-    "manual": 11,
+   "sources_sha256": "39b036fd73ccc6bc041230302b0d29c142b3d36a47551fb5a37ccbfce678dfab",
+   "population": {
+    "written": 28,
     "fail": 0,
-    "no_signal": 0,
-    "invalid": 0,
-    "precondition": 0,
-    "no_signal_ids": [],
-    "fail_ids": [],
-    "invalid_ids": [],
-    "precondition_ids": []
+    "declared": 17,
+    "matched": 17
    },
-   "run_sources_sha256": "008f1d42a4400c3b76c569713cdbf661a8a7378d8a76e3098c9775b57abb2d16",
-   "run_closure_delta": "Refreshed from single-script qa-multi run 48991799361 on build 48980478214. The run used the verified terminal-input branch tree; the entry-only refresh does not change that execution closure."
+   "solo_jobs": 1
   },
   {
-   "review_by": "2026-12-18",
-   "gap_note": "GAP-FS-REVOKE is still the one question this run did not answer: after the all-files grant was revoked, fs-cat2 came back empty (device wc none, transport 0 bytes) and the control token arrived 0 times, so the row refused to read an empty capture as a successful revoke - run 48725838529, 17:01 in the rows job. The revoke path is uncovered until a run lands that capture; nothing in this entry counts it as covered. The script now declares the tolerance where the gate reads it (gap_rows.sh:561, `# no-signal allowed: GAP-FS-REVOKE`), on this entry's own date, so the aggregate's NS>0/AL=0 red lifts because the gap is named and dated, not because the rule moved. The ledger's own footer counts 6 MANUAL because it counts a NO-SIGNAL row as MANUAL: this entry's rows.manual is 5 with GAP-FS-REVOKE counted under no_signal, so the 6 and the 5 are the same run read two ways, not a disagreement between the artifact and the entry.",
    "script": "gap_rows.sh",
    "basis": "solo",
-   "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48991795160,
-   "build_run": 48980478214,
-   "date": "2026-12-12",
-   "script_sha256": "d1ec08071fedd6b020e3db07094a08c8702b155fef53e7be30810693969d998a",
-   "run_commit": "0a1d4e0b",
+   "passing_run": 49258844506,
+   "build_run": 49237876535,
+   "date": "2026-12-14",
+   "script_sha256": "34f0458872df7b5554138e89c2aab03bf3780aa5acfdf8885267cef5959122e2",
+   "run_commit": "e2073167",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -118,19 +115,27 @@
     },
     {
      "path": "tools/qa/gap_rows.sh",
-     "blob": "988e54ecb064602ba62b8d6b8fa3739b0a8dd1cf"
+     "blob": "8715aeffe6b89ba21efaffc260d4557da7216f11"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
-     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+     "blob": "d82137e043ad78a4b43f094b799df1817027fd34"
+    },
+    {
+     "path": "tools/qa/lib/panel.inc.sh",
+     "blob": "039468235ee04a8a65d84add3e800fa46c713d1a"
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
      "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
      "path": "tools/qa/lib/row_cells.inc.sh",
-     "blob": "6facb7794fe1021d542c2fa611ee2b3b07aabf2d"
+     "blob": "93685ce0fc441c5c33f071bd085a2a6235206b24"
     },
     {
      "path": "tools/qa/lib/row_window.inc.sh",
@@ -142,46 +147,38 @@
     },
     {
      "path": "tools/qa/lib/text_attrs.inc.sh",
-     "blob": "4d9b442c72ab611a33040aaf76f9bf50907691b0"
+     "blob": "95790935e6721108d22783e73da7a2ab9b4b579c"
     },
     {
      "path": "tools/qa/lib/type_verified.inc.sh",
      "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
     }
    ],
-   "sources_sha256": "8b85dc64dd9ce21cf767fa06d9b5fb0d57a6f6015050c8426160717aac338e55",
-   "rows": {
-    "pass": 24,
-    "manual": 5,
+   "sources_sha256": "f6a047d5c43e90466f35a93423d350c30aa7ec6adf13d5db1d756164a21f6291",
+   "population": {
+    "written": 30,
     "fail": 0,
-    "no_signal": 1,
-    "invalid": 0,
-    "precondition": 0,
-    "no_signal_ids": [
-     "GAP-FS-REVOKE"
-    ],
-    "fail_ids": [],
-    "invalid_ids": [],
-    "precondition_ids": []
+    "declared": 30,
+    "matched": 30
    },
-   "run_sources_sha256": "8b85dc64dd9ce21cf767fa06d9b5fb0d57a6f6015050c8426160717aac338e55",
-   "run_closure_delta": "Refreshed from single-script qa-multi run 48991795160 on build 48980478214. The run used the verified terminal-input branch tree; the entry-only refresh does not change that execution closure."
+   "solo_jobs": 1,
+   "gap_note": "GAP-FS-REVOKE has no asserting row in this run",
+   "review_by": "2026-12-21"
   },
   {
    "script": "bracket_rows.sh",
    "basis": "solo",
-   "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48962831077,
-   "build_run": 48961910894,
-   "date": "2026-12-12",
-   "script_sha256": "8a8cd3a0ed9af56f0f43f66a0b4d20014a45a6010e56e22478ebf7e69ed2df1c",
-   "run_commit": "1f8aebd4",
+   "passing_run": 49258851637,
+   "build_run": 49237876535,
+   "date": "2026-12-14",
+   "script_sha256": "ef4c67d9c7d01e3761a0023756d099654436037b021a0cabacbfcbb23bd4a218",
+   "run_commit": "e2073167",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
      "path": "tools/qa/bracket_rows.sh",
-     "blob": "a68c6b1d134c433239e9f95a59624c855878e6ee"
+     "blob": "bd42f549c364434339e0dd2b28bfb2ef9cd7ed18"
     },
     {
      "path": "tools/qa/cold_start_split.py",
@@ -189,15 +186,19 @@
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
-     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+     "blob": "d82137e043ad78a4b43f094b799df1817027fd34"
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
      "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
      "path": "tools/qa/lib/row_cells.inc.sh",
-     "blob": "6facb7794fe1021d542c2fa611ee2b3b07aabf2d"
+     "blob": "93685ce0fc441c5c33f071bd085a2a6235206b24"
     },
     {
      "path": "tools/qa/lib/row_window.inc.sh",
@@ -208,37 +209,29 @@
      "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     }
    ],
-   "sources_sha256": "34bba237340d90395529d231d466c4bfac2d130107c639b4604d82cafee0bf71",
-   "rows": {
-    "pass": 12,
-    "manual": 2,
+   "sources_sha256": "dd7bb198c8eec3a194a02a654c7e81b6cde62c1361a7d57abe0a593b6e5b6e6d",
+   "population": {
+    "written": 14,
     "fail": 0,
-    "no_signal": 0,
-    "invalid": 0,
-    "precondition": 0,
-    "no_signal_ids": [],
-    "fail_ids": [],
-    "invalid_ids": [],
-    "precondition_ids": []
+    "declared": 14,
+    "matched": 14
    },
-   "run_sources_sha256": "34bba237340d90395529d231d466c4bfac2d130107c639b4604d82cafee0bf71",
-   "run_closure_delta": "refreshed from the single-script qa-multi run 48962831077 for this script on build 48961910894, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
+   "solo_jobs": 1
   },
   {
    "script": "bar_clipboard_rows.sh",
    "basis": "solo",
-   "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48962834317,
-   "build_run": 48961910894,
-   "date": "2026-12-12",
-   "script_sha256": "65b86546f30daa2a35ef6600ac17891811c7dca551713fe0257b2aa6b526cd2d",
-   "run_commit": "1f8aebd4",
+   "passing_run": 49258858179,
+   "build_run": 49237876535,
+   "date": "2026-12-14",
+   "script_sha256": "525d486b3a1db9815a4d4193babe88571348e1c4f96c15a9f417542a6140475f",
+   "run_commit": "e2073167",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
      "path": "tools/qa/bar_clipboard_rows.sh",
-     "blob": "5c66c161e6fab78ce5da5fa82d7af7b9295ed89b"
+     "blob": "1d5895a921d22ed6d28522349ef92bfc9fec89da"
     },
     {
      "path": "tools/qa/cold_start_split.py",
@@ -246,15 +239,19 @@
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
-     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+     "blob": "d82137e043ad78a4b43f094b799df1817027fd34"
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
      "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
      "path": "tools/qa/lib/row_cells.inc.sh",
-     "blob": "6facb7794fe1021d542c2fa611ee2b3b07aabf2d"
+     "blob": "93685ce0fc441c5c33f071bd085a2a6235206b24"
     },
     {
      "path": "tools/qa/lib/row_window.inc.sh",
@@ -265,32 +262,24 @@
      "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     }
    ],
-   "sources_sha256": "7e92ba05f2a6aa22b02b0780a9740ee61c0e02f8a1215af673302f102c319c60",
-   "rows": {
-    "pass": 10,
-    "manual": 1,
+   "sources_sha256": "60ccbc4c848a56207ff1e1e01138e79dec8c5694a6145eff149ee5b70ca35fab",
+   "population": {
+    "written": 11,
     "fail": 0,
-    "no_signal": 0,
-    "invalid": 0,
-    "precondition": 0,
-    "no_signal_ids": [],
-    "fail_ids": [],
-    "invalid_ids": [],
-    "precondition_ids": []
+    "declared": 11,
+    "matched": 11
    },
-   "run_sources_sha256": "7e92ba05f2a6aa22b02b0780a9740ee61c0e02f8a1215af673302f102c319c60",
-   "run_closure_delta": "refreshed from the single-script qa-multi run 48962834317 for this script on build 48961910894, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
+   "solo_jobs": 1
   },
   {
    "script": "pal_rail_rows.sh",
    "basis": "solo",
-   "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48962837623,
-   "build_run": 48961910894,
-   "date": "2026-12-12",
-   "script_sha256": "b3f7af20b0c368615829e3726af2b5547d180055c08ad5af4983401cbc11386f",
-   "run_commit": "1f8aebd4",
+   "passing_run": 49258864872,
+   "build_run": 49237876535,
+   "date": "2026-12-14",
+   "script_sha256": "ad847bf33a6c575f71e9aa731ed294940862835883f5dd8193449fbd88476a95",
+   "run_commit": "e2073167",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -299,15 +288,19 @@
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
-     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+     "blob": "d82137e043ad78a4b43f094b799df1817027fd34"
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
      "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
      "path": "tools/qa/lib/row_cells.inc.sh",
-     "blob": "6facb7794fe1021d542c2fa611ee2b3b07aabf2d"
+     "blob": "93685ce0fc441c5c33f071bd085a2a6235206b24"
     },
     {
      "path": "tools/qa/lib/row_window.inc.sh",
@@ -315,35 +308,27 @@
     },
     {
      "path": "tools/qa/pal_rail_rows.sh",
-     "blob": "79abe256e0abd04a8486e4a7f1e3e21b978dcd7b"
+     "blob": "d0eb3560127fc6db6871ff6ebf4608af4cef1716"
     }
    ],
-   "sources_sha256": "fee71ed7e33a70fb3f701af775e7aea3b1a93be68fb349f0fa86e7ddaebdca53",
-   "rows": {
-    "pass": 3,
-    "manual": 0,
+   "sources_sha256": "8ea59dc8984a8102155e5f506fb430cc822799c10e3e48d97a9473cb1b85834a",
+   "population": {
+    "written": 3,
     "fail": 0,
-    "no_signal": 0,
-    "invalid": 0,
-    "precondition": 0,
-    "no_signal_ids": [],
-    "fail_ids": [],
-    "invalid_ids": [],
-    "precondition_ids": []
+    "declared": 3,
+    "matched": 3
    },
-   "run_sources_sha256": "fee71ed7e33a70fb3f701af775e7aea3b1a93be68fb349f0fa86e7ddaebdca53",
-   "run_closure_delta": "refreshed from the single-script qa-multi run 48962837623 for this script on build 48961910894, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
+   "solo_jobs": 1
   },
   {
    "script": "merged_flip_rows.sh",
    "basis": "solo",
-   "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48962841154,
-   "build_run": 48961910894,
-   "date": "2026-12-12",
-   "script_sha256": "d7ac2f00660b1e805c4cb22d8e02c93cfba45a7d7ba06d116fefb4a6837dd2ab",
-   "run_commit": "1f8aebd4",
+   "passing_run": 49258871634,
+   "build_run": 49237876535,
+   "date": "2026-12-14",
+   "script_sha256": "bc5f733f31996648fc6c89bc6f4a49c6b2c1afa29a7cc284bdcc5003a3dcd9c1",
+   "run_commit": "e2073167",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -352,7 +337,7 @@
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
-     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+     "blob": "d82137e043ad78a4b43f094b799df1817027fd34"
     },
     {
      "path": "tools/qa/lib/count.inc.sh",
@@ -363,8 +348,12 @@
      "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
      "path": "tools/qa/lib/row_cells.inc.sh",
-     "blob": "6facb7794fe1021d542c2fa611ee2b3b07aabf2d"
+     "blob": "93685ce0fc441c5c33f071bd085a2a6235206b24"
     },
     {
      "path": "tools/qa/lib/row_window.inc.sh",
@@ -376,35 +365,27 @@
     },
     {
      "path": "tools/qa/merged_flip_rows.sh",
-     "blob": "9f658533150df402e67894c83e524fe3c9543225"
+     "blob": "be68d0669d5e97e05faff6e4c4c069c9b3d70d6e"
     }
    ],
-   "sources_sha256": "91ca16a035f3829d9ab5744cb14f5a940ee445cf5d234c4eca70d74839b97cfc",
-   "rows": {
-    "pass": 8,
-    "manual": 1,
+   "sources_sha256": "0acd7910ca8267a4864176c61310f25b3be5b37a38b41992f2998e70990ed92a",
+   "population": {
+    "written": 9,
     "fail": 0,
-    "no_signal": 0,
-    "invalid": 0,
-    "precondition": 0,
-    "no_signal_ids": [],
-    "fail_ids": [],
-    "invalid_ids": [],
-    "precondition_ids": []
+    "declared": 9,
+    "matched": 9
    },
-   "run_sources_sha256": "91ca16a035f3829d9ab5744cb14f5a940ee445cf5d234c4eca70d74839b97cfc",
-   "run_closure_delta": "refreshed from the single-script qa-multi run 48962841154 for this script on build 48961910894, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
+   "solo_jobs": 1
   },
   {
    "script": "completion_ime_rows.sh",
    "basis": "solo",
-   "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48962844661,
-   "build_run": 48961910894,
-   "date": "2026-12-12",
-   "script_sha256": "7073d6db8f85bb34421a7f3bc0080681ac1ea9a74b5641dfc6ba58197744e3da",
-   "run_commit": "1f8aebd4",
+   "passing_run": 49258878974,
+   "build_run": 49237876535,
+   "date": "2026-12-14",
+   "script_sha256": "545cb32b2306b9f0cb839f24804f690616b8f74acf9371841a0b23f5f4eec136",
+   "run_commit": "e2073167",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -413,19 +394,23 @@
     },
     {
      "path": "tools/qa/completion_ime_rows.sh",
-     "blob": "69e4f5eddd4246b178ba2d070d96e9b3200b5c2a"
+     "blob": "826041f2c5994b33ae5b0e65918f65c7a27545b3"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
-     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+     "blob": "d82137e043ad78a4b43f094b799df1817027fd34"
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
      "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
      "path": "tools/qa/lib/row_cells.inc.sh",
-     "blob": "6facb7794fe1021d542c2fa611ee2b3b07aabf2d"
+     "blob": "93685ce0fc441c5c33f071bd085a2a6235206b24"
     },
     {
      "path": "tools/qa/lib/row_window.inc.sh",
@@ -436,33 +421,24 @@
      "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     }
    ],
-   "sources_sha256": "785a5c15367b126c6feda5de526f7936c9780a0e5f9cfb76eae72b802cce63d3",
-   "rows": {
-    "pass": 8,
-    "manual": 2,
+   "sources_sha256": "f0c9706926fcac56b96e5113d66b72bbb46ff8935f060f38feee908abb609253",
+   "population": {
+    "written": 10,
     "fail": 0,
-    "no_signal": 0,
-    "invalid": 0,
-    "precondition": 0,
-    "no_signal_ids": [],
-    "fail_ids": [],
-    "invalid_ids": [],
-    "precondition_ids": []
+    "declared": 10,
+    "matched": 10
    },
-   "run_sources_sha256": "785a5c15367b126c6feda5de526f7936c9780a0e5f9cfb76eae72b802cce63d3",
-   "run_closure_delta": "refreshed from the single-script qa-multi run 48962844661 for this script on build 48961910894, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
+   "solo_jobs": 1
   },
   {
-   "note": "A failed transport read still reds the product row. These rows have no NO-SIGNAL branch, so a red PTY1, PTY2, GT5, HF4, PTY5, PTY6, PTY8, PTY11-REOPEN, PTY12-PALETTE or PTY12-GIT whose dev-<name>.txt.read.txt records a non-zero exit is not a product finding: it is a read that never arrived, and dev-<name>.txt says so in the first line. Making them NO-SIGNAL needs a declaration per row and would red the aggregate, which is a design change.",
    "script": "pty_rows.sh",
    "basis": "solo",
-   "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48991797317,
-   "build_run": 48980478214,
-   "date": "2026-12-12",
-   "script_sha256": "a1932d9f2e1ded7214ce058ace89d9544cf6095d0a2b1aa7d84972a727e89aa3",
-   "run_commit": "0a1d4e0b",
+   "passing_run": 49258885726,
+   "build_run": 49237876535,
+   "date": "2026-12-14",
+   "script_sha256": "3f1328d184f1749183a2d71abe9567058daea0d89c3dd74eaad300de3a057f83",
+   "run_commit": "e2073167",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -471,15 +447,19 @@
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
-     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+     "blob": "d82137e043ad78a4b43f094b799df1817027fd34"
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
      "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
      "path": "tools/qa/lib/row_cells.inc.sh",
-     "blob": "6facb7794fe1021d542c2fa611ee2b3b07aabf2d"
+     "blob": "93685ce0fc441c5c33f071bd085a2a6235206b24"
     },
     {
      "path": "tools/qa/lib/row_window.inc.sh",
@@ -491,7 +471,7 @@
     },
     {
      "path": "tools/qa/lib/text_attrs.inc.sh",
-     "blob": "4d9b442c72ab611a33040aaf76f9bf50907691b0"
+     "blob": "95790935e6721108d22783e73da7a2ab9b4b579c"
     },
     {
      "path": "tools/qa/lib/type_verified.inc.sh",
@@ -499,40 +479,73 @@
     },
     {
      "path": "tools/qa/pty_rows.sh",
-     "blob": "94e335ad18e880f84833f3179b7b5c6d94ed6308"
+     "blob": "c7061f797ae1bec95c1c87024792e1005d8e4a9b"
     }
    ],
-   "sources_sha256": "e8db3463b38984617bc1a5140d4d1fc86303150126dbe8d1cb7901c62f01df12",
-   "rows": {
-    "pass": 16,
-    "manual": 5,
+   "sources_sha256": "e32fde2e8ab281a068db727d2a8fca0ebdb40d83e41e721db636824ac1b9e77c",
+   "population": {
+    "written": 21,
     "fail": 0,
-    "no_signal": 0,
-    "invalid": 0,
-    "precondition": 0,
-    "no_signal_ids": [],
-    "fail_ids": [],
-    "invalid_ids": [],
-    "precondition_ids": []
+    "declared": 21,
+    "matched": 21
    },
-   "run_sources_sha256": "e8db3463b38984617bc1a5140d4d1fc86303150126dbe8d1cb7901c62f01df12",
-   "run_closure_delta": "Refreshed from single-script qa-multi run 48991797317 on build 48980478214. The run used the verified terminal-input branch tree; the entry-only refresh does not change that execution closure."
+   "solo_jobs": 1
+  },
+  {
+   "script": "ime_overlay_rows.sh",
+   "basis": "solo",
+   "row": "PASS",
+   "passing_run": 49258892384,
+   "build_run": 49237876535,
+   "date": "2026-12-14",
+   "script_sha256": "c04a73a06dae79f363d4c3e9406db894ca5891daca32a86004d86fd03eda3a13",
+   "run_commit": "e2073167",
+   "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
+   "sources": [
+    {
+     "path": "tools/qa/ime_overlay_rows.sh",
+     "blob": "1fe248e83b669eaf1cdb6257d5c7918705b905b1"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "d82137e043ad78a4b43f094b799df1817027fd34"
+    },
+    {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "93685ce0fc441c5c33f071bd085a2a6235206b24"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    }
+   ],
+   "sources_sha256": "a19e9a648047a100543d816f6cedcd5bbf71f4887a701b97b9ac0774183a8234",
+   "population": {
+    "written": 1,
+    "fail": 0,
+    "declared": 1,
+    "matched": 1
+   },
+   "solo_jobs": 1
   },
   {
    "script": "arabic_ime_rows.sh",
    "basis": "solo",
-   "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48962855139,
-   "build_run": 48961910894,
-   "date": "2026-12-12",
-   "script_sha256": "39770b350dc5d7e394682586cf81046ba9ff9bcaec699e87420babc454268386",
-   "run_commit": "1f8aebd4",
+   "passing_run": 49258898725,
+   "build_run": 49237876535,
+   "date": "2026-12-14",
+   "script_sha256": "38c3f795577d23018e5dffc97a8250e7d26d46b3ee7c2971ac03fb87b06a9fc0",
+   "run_commit": "e2073167",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
      "path": "tools/qa/arabic_ime_rows.sh",
-     "blob": "5a06dcdd4eb80fc66e1bc7055b4822a5ae5be523"
+     "blob": "144bfa04aecbf2af5ea71052b6579e4db3ccf193"
     },
     {
      "path": "tools/qa/cold_start_split.py",
@@ -540,15 +553,19 @@
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
-     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+     "blob": "d82137e043ad78a4b43f094b799df1817027fd34"
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
      "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
      "path": "tools/qa/lib/row_cells.inc.sh",
-     "blob": "6facb7794fe1021d542c2fa611ee2b3b07aabf2d"
+     "blob": "93685ce0fc441c5c33f071bd085a2a6235206b24"
     },
     {
      "path": "tools/qa/lib/row_window.inc.sh",
@@ -559,32 +576,24 @@
      "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     }
    ],
-   "sources_sha256": "51fa4643bebaaaf8ff578c459ec26fbc3d1a2af7b970a73028d033b7abb0ef06",
-   "rows": {
-    "pass": 4,
-    "manual": 2,
+   "sources_sha256": "962de32bc344c4c5234514fd400075b28e46cade0591b927c1238a75860efdd3",
+   "population": {
+    "written": 6,
     "fail": 0,
-    "no_signal": 0,
-    "invalid": 0,
-    "precondition": 0,
-    "no_signal_ids": [],
-    "fail_ids": [],
-    "invalid_ids": [],
-    "precondition_ids": []
+    "declared": 6,
+    "matched": 6
    },
-   "run_sources_sha256": "51fa4643bebaaaf8ff578c459ec26fbc3d1a2af7b970a73028d033b7abb0ef06",
-   "run_closure_delta": "refreshed from the single-script qa-multi run 48962855139 for this script on build 48961910894, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
+   "solo_jobs": 1
   },
   {
    "script": "tablet_rows.sh",
    "basis": "solo",
-   "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48962858003,
-   "build_run": 48961910894,
-   "date": "2026-12-12",
-   "script_sha256": "68856e6fce60a9b3da94231302355a4535ec25526adc866423454d1d693e01fc",
-   "run_commit": "1f8aebd4",
+   "passing_run": 49258905196,
+   "build_run": 49237876535,
+   "date": "2026-12-14",
+   "script_sha256": "dd95ae2af1f0ef47dcc790518f7108bb56ce63a7e2beaedf56a1d6e54c044c3d",
+   "run_commit": "e2073167",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -593,15 +602,19 @@
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
-     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+     "blob": "d82137e043ad78a4b43f094b799df1817027fd34"
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
      "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
      "path": "tools/qa/lib/row_cells.inc.sh",
-     "blob": "6facb7794fe1021d542c2fa611ee2b3b07aabf2d"
+     "blob": "93685ce0fc441c5c33f071bd085a2a6235206b24"
     },
     {
      "path": "tools/qa/lib/row_window.inc.sh",
@@ -613,35 +626,27 @@
     },
     {
      "path": "tools/qa/tablet_rows.sh",
-     "blob": "6def95c59e3878081f4eac642b8134062315d43c"
+     "blob": "602d204ef5931ce2f1219b36faf77e12f28dfc97"
     }
    ],
-   "sources_sha256": "dc3250b4433aa15d53ce4b67728f0cc9a16effce0b4e56cd811bf012e521181f",
-   "rows": {
-    "pass": 11,
-    "manual": 4,
+   "sources_sha256": "44aac672955dcf720687d4630e16981694271520211a6736ab7eef7d03b6b1b2",
+   "population": {
+    "written": 15,
     "fail": 0,
-    "no_signal": 0,
-    "invalid": 0,
-    "precondition": 0,
-    "no_signal_ids": [],
-    "fail_ids": [],
-    "invalid_ids": [],
-    "precondition_ids": []
+    "declared": 15,
+    "matched": 15
    },
-   "run_sources_sha256": "dc3250b4433aa15d53ce4b67728f0cc9a16effce0b4e56cd811bf012e521181f",
-   "run_closure_delta": "refreshed from the single-script qa-multi run 48962858003 for this script on build 48961910894, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
+   "solo_jobs": 1
   },
   {
    "script": "qa_touch.sh",
    "basis": "solo",
-   "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48962861201,
-   "build_run": 48961910894,
-   "date": "2026-12-12",
-   "script_sha256": "0dcf0c3911d8f6bde12c2be51ebbda2fc337c55d9c59de6b0cc5846bc3a195fa",
-   "run_commit": "1f8aebd4",
+   "passing_run": 49258911541,
+   "build_run": 49237876535,
+   "date": "2026-12-14",
+   "script_sha256": "a80dbdefc36d579581c730656414085a4a5638b70de7924ac682bcdce408a196",
+   "run_commit": "e2073167",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -650,7 +655,7 @@
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
-     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+     "blob": "d82137e043ad78a4b43f094b799df1817027fd34"
     },
     {
      "path": "tools/qa/lib/logcount.inc.sh",
@@ -661,8 +666,16 @@
      "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
      "path": "tools/qa/lib/row_cells.inc.sh",
-     "blob": "6facb7794fe1021d542c2fa611ee2b3b07aabf2d"
+     "blob": "93685ce0fc441c5c33f071bd085a2a6235206b24"
+    },
+    {
+     "path": "tools/qa/lib/row_precondition.inc.sh",
+     "blob": "83ae02a99a22cac105bb13805a66f1a6bd35aabe"
     },
     {
      "path": "tools/qa/lib/row_window.inc.sh",
@@ -678,93 +691,40 @@
     },
     {
      "path": "tools/qa/qa_touch.sh",
-     "blob": "dddf48caded669b2329cfae9fe4263974e5cb753"
+     "blob": "a1cf044ba2efaffeef9eeb8b8852e10e6e913bc3"
     },
     {
      "path": "tools/qa/qatouch_nocontrol_selftest.sh",
-     "blob": "128c55365cfc0257fb39b0eec0f128a14bdc4a05"
+     "blob": "c0bf358f6f54dc1cfe0819741f1ef1ac7aeeab13"
     },
     {
      "path": "tools/qa/qatouch_pred.sh",
      "blob": "e9cc02c8358dad9eb5f2a213dc3c6f534270bd03"
     }
    ],
-   "sources_sha256": "5fc2cafdd202563b97419d073632fc053f891b726560121979a7021d3cf3d48e",
-   "rows": {
-    "pass": 72,
-    "manual": 4,
+   "sources_sha256": "9941a39d459e73e59cb5471233c05c82a4a0b8f36dfba8a153d6518a8e4f7c74",
+   "population": {
+    "written": 76,
     "fail": 0,
-    "no_signal": 0,
-    "invalid": 0,
-    "precondition": 0,
-    "no_signal_ids": [],
-    "fail_ids": [],
-    "invalid_ids": [],
-    "precondition_ids": []
+    "declared": 76,
+    "matched": 76
    },
-   "run_sources_sha256": "5fc2cafdd202563b97419d073632fc053f891b726560121979a7021d3cf3d48e",
-   "run_closure_delta": "refreshed from the single-script qa-multi run 48962861201 for this script on build 48961910894, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
+   "solo_jobs": 1
   },
   {
-   "script": "ime_overlay_rows.sh",
-   "basis": "solo",
-   "solo_jobs": 1,
-   "row": "PASS",
-   "passing_run": 48951416345,
-   "build_run": 48950991069,
-   "date": "2026-12-12",
-   "script_sha256": "95b9dfaab9da3d521003cb8e888b8cca86c197b25933dbecddb3b479fba6c0ec",
-   "run_commit": "d3014043",
-   "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
-   "sources": [
-    {
-     "path": "tools/qa/ime_overlay_rows.sh",
-     "blob": "710ca88d17536e70f8b0ee845b855c8974085154"
-    },
-    {
-     "path": "tools/qa/lib/anr.inc.sh",
-     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
-    },
-    {
-     "path": "tools/qa/lib/row_cells.inc.sh",
-     "blob": "6facb7794fe1021d542c2fa611ee2b3b07aabf2d"
-    },
-    {
-     "path": "tools/qa/lib/row_window.inc.sh",
-     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
-    }
-   ],
-   "sources_sha256": "e6ebdf548982631fa5dd95bfcfe25b984b842c3f76fe99c70d2e49133be875ce",
-   "rows": {
-    "pass": 1,
-    "manual": 0,
-    "fail": 0,
-    "no_signal": 0,
-    "no_signal_ids": [],
-    "fail_ids": [],
-    "invalid_ids": [],
-    "precondition_ids": []
-   },
-   "run_sources_sha256": "e6ebdf548982631fa5dd95bfcfe25b984b842c3f76fe99c70d2e49133be875ce",
-   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 4-file closure by the checker of that morning; the same commit is 4 files under the closure-follows-execution rule, the difference being nothing, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
-  },
-  {
-   "scope_note": "REFRESHED for kp-183, which changed what these two rows measure: each cold-type leg now computes its own split and speaks only for itself. Run 48949307754 is a solo dispatch of this script alone on 5fa6c3bc, where caret_rows.sh is the tree's bytes; the closure moved with the change, so sources_sha256 is ce6651041585. THE SPLIT NOW EXISTS IN BOTH CELLS and both compose: COLD-TYPE-WAIT reads force-stop 0s.231, clear 1s.797, storage_grant 0s.431, am_start -1s.447, boot 7s.441, sum 9s.347 against the printed total 9s.351 (difference 0s.004, tolerance 0s.050), and COLD-TYPE-NOWAIT reads force-stop 0s.095, clear 1s.825, storage_grant 0s.042, am_start 0s.172, boot 8s.651, sum 10s.785 against 10s.789. \"cold start not split\" is gone from both. ONE ANOMALY IS RECORDED HERE AND NOT EXPLAINED: COLD-TYPE-WAIT's am_start is NEGATIVE, -1s.447, while the other leg's is 0s.172. The parts still compose into the total, so the composition check passes, but a negative part means that leg's am_start reference was taken after the step it bounds. This entry certifies the row's shape, not that number, and the row does not claim the negative is meaningful. COLD-TYPE-NOWAIT is MANUAL and not counted as covered: it is the observation the two legs are read against. ANR-SAMPLE still lives in run_f01_f22.sh, outside this gate, and nothing here speaks for it.",
-   "debt_note": "One threshold in this script is still looser than the row it judges, and this entry does not claim otherwise. caret_rows.sh's R06-TOGGLE-RAPID accepts any pane count in the 1..2 band and reds only 0 or 3+, so ten toggles that end on a single pane pass as ten toggles that worked - it proves the panes did not multiply or vanish, not that the toggle kept its parity. The r06_mirror_ok sentence is gone (kp-154 made it false) and the reset read is not a debt: kp-158 added r06_reset_ok with R06-RESET-CTL over five readings, and a reset that fails is NO-SIGNAL rather than FAIL because the reset is a precondition, which reds the aggregate on its own with no allowance behind it.",
    "script": "caret_rows.sh",
    "basis": "solo",
-   "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48969737574,
-   "build_run": 48968329913,
-   "date": "2026-12-12",
-   "script_sha256": "492d76a7c0f84be64538a1c731a1e3eddf3d7ff3690d51f3dd267475bbcfcfd6",
-   "run_commit": "f7c4e8d7",
+   "passing_run": 49258917910,
+   "build_run": 49237876535,
+   "date": "2026-12-14",
+   "script_sha256": "321ad32fc85d447b4e5b40395137f57cd6b89cb29475c49ffe831d314218725a",
+   "run_commit": "e2073167",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
      "path": "tools/qa/caret_rows.sh",
-     "blob": "37cb4aae781e3a7f53548889b83142d9a128467d"
+     "blob": "b51fdfd0ef9393720b035ac3709f8414e54d775c"
     },
     {
      "path": "tools/qa/cold_start_split.py",
@@ -772,15 +732,19 @@
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
-     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+     "blob": "d82137e043ad78a4b43f094b799df1817027fd34"
     },
     {
      "path": "tools/qa/lib/dump.inc.sh",
-     "blob": "462e98cd6479ef05d84b0612366b69e36ea41755"
+     "blob": "2adc130253d79efaaceec95828535ed23ea6955f"
     },
     {
      "path": "tools/qa/lib/env_precondition.inc.sh",
      "blob": "8f0ca9da86b389b9368217d346bbcbe96648aeb7"
+    },
+    {
+     "path": "tools/qa/lib/panel.inc.sh",
+     "blob": "039468235ee04a8a65d84add3e800fa46c713d1a"
     },
     {
      "path": "tools/qa/lib/precondition.inc.sh",
@@ -791,12 +755,24 @@
      "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
      "path": "tools/qa/lib/row_cells.inc.sh",
-     "blob": "6facb7794fe1021d542c2fa611ee2b3b07aabf2d"
+     "blob": "93685ce0fc441c5c33f071bd085a2a6235206b24"
+    },
+    {
+     "path": "tools/qa/lib/row_precondition.inc.sh",
+     "blob": "83ae02a99a22cac105bb13805a66f1a6bd35aabe"
     },
     {
      "path": "tools/qa/lib/row_window.inc.sh",
      "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/rows.inc.sh",
+     "blob": "2e7fa50145f2803b21256afa92af3ecdc6b826fd"
     },
     {
      "path": "tools/qa/lib/split.inc.sh",
@@ -808,28 +784,97 @@
     },
     {
      "path": "tools/qa/lib/text_attrs.inc.sh",
-     "blob": "4d9b442c72ab611a33040aaf76f9bf50907691b0"
+     "blob": "95790935e6721108d22783e73da7a2ab9b4b579c"
     },
     {
      "path": "tools/qa/lib/type_verified.inc.sh",
      "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
     }
    ],
-   "sources_sha256": "e77d98a21e42ab45135c2e8f539020a58624046ceb0245568a669d49cae4c574",
-   "rows": {
-    "pass": 33,
-    "manual": 1,
+   "sources_sha256": "8641f7026d34766479a7b9deeea58a62cdc308179fb2d6b3ebc0f3a1b4cb2f79",
+   "population": {
+    "written": 34,
     "fail": 0,
-    "no_signal": 0,
-    "invalid": 0,
-    "precondition": 0,
-    "no_signal_ids": [],
-    "fail_ids": [],
-    "invalid_ids": [],
-    "precondition_ids": []
+    "declared": 31,
+    "matched": 31
    },
-   "run_sources_sha256": "e77d98a21e42ab45135c2e8f539020a58624046ceb0245568a669d49cae4c574",
-   "run_closure_delta": "refreshed from the single-script qa-multi run 48969737574 for this script on build 48968329913, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
+   "solo_jobs": 1
+  },
+  {
+   "script": "land_keyboard_flow.sh",
+   "basis": "solo",
+   "row": "PASS",
+   "passing_run": 49257810911,
+   "build_run": 49237876535,
+   "date": "2026-12-14",
+   "script_sha256": "1096d8ee6e99ac2196a831b618271e2ac24e256073f9a6dc53fd2053c99d88b5",
+   "run_commit": "e2073167",
+   "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
+   "sources": [
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
+    {
+     "path": "tools/qa/land_keyboard_flow.sh",
+     "blob": "94bde04550f32a5c2978574b50eb599ed1d42069"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "d82137e043ad78a4b43f094b799df1817027fd34"
+    },
+    {
+     "path": "tools/qa/lib/exit_tail.inc.sh",
+     "blob": "08f9c51dc0e23c8c55262cd728f6bf6053dc108a"
+    },
+    {
+     "path": "tools/qa/lib/land_open_mode.inc.sh",
+     "blob": "b36eea478291586867b4d8fa559ad5834c360162"
+    },
+    {
+     "path": "tools/qa/lib/panel.inc.sh",
+     "blob": "039468235ee04a8a65d84add3e800fa46c713d1a"
+    },
+    {
+     "path": "tools/qa/lib/ready.inc.sh",
+     "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
+    },
+    {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "93685ce0fc441c5c33f071bd085a2a6235206b24"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/term_verified.inc.sh",
+     "blob": "c9c826e06611609835aca553e5e4944753956490"
+    },
+    {
+     "path": "tools/qa/lib/text_attrs.inc.sh",
+     "blob": "95790935e6721108d22783e73da7a2ab9b4b579c"
+    },
+    {
+     "path": "tools/qa/lib/type_verified.inc.sh",
+     "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
+    }
+   ],
+   "sources_sha256": "601749b50190ebd45f53de19c76fd7059d33af06e53c5168dd01db73e2a77d88",
+   "population": {
+    "written": 5,
+    "fail": 0,
+    "declared": 5,
+    "matched": 5
+   },
+   "solo_jobs": 1,
+   "mode": {
+    "open_mode": "hybrid"
+   }
   }
  ]
 }
