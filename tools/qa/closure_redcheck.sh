@@ -23,8 +23,12 @@ drift() { # the row text this leg mirrors, and where in run_f01_f22.sh it still 
   # the row itself carries - so that a leg matching some other part of the script cannot pass at all. Until then,
   # 'drift ok (line N)' means "found somewhere in the script", and a reader who needs to know whether N is the row's own
   # line has to look at it.
-  local hits; hits=$(grep -nF -- "$1" "$ROWS" | cut -d: -f1 | head -3 | tr '\n' ' ' | sed 's/ *$//')
-  [ -n "$hits" ] || { echo "DRIFT: not in run_f01_f22.sh: $1"; fail=1; return; }
+  # $2 NAMES THE FILE WHEN THE ROW MOVED OUT OF THE MONOLITH. The R07 rows left run_f01_f22.sh in e99e586d and this leg kept
+  # grepping the monolith, so run 49360027994 redded REDCHECK with "DRIFT: not in run_f01_f22.sh" for a row that was alive and
+  # green in r07_rows.sh. The default stays the monolith, so a leg that does not name a file cannot silently follow a row.
+  local src=${2:-$ROWS}
+  local hits; hits=$(grep -nF -- "$1" "$src" | cut -d: -f1 | head -3 | tr '\n' ' ' | sed 's/ *$//')
+  [ -n "$hits" ] || { echo "DRIFT: not in $(basename "$src"): $1"; fail=1; return; }
   printf '  drift ok  %s  (line %s)\n' "$1" "$hits"
 }
 row() { # label want ok
@@ -40,7 +44,7 @@ echo "R07 Esc - mutation: drop ed.clearExtras(), so the four carets stay live an
 # in R07-ESC: same property - Esc leaves one caret, so one keystroke edits one place - read from the document instead of
 # from two status zones. The leg follows the assertion the row makes now. It is not a deleted line: the property is in the
 # product and still has a row.
-drift '[ "$ZT" = 1 ]'
+drift '[ "$ZT" = 1 ]' "$(dirname "$ROWS")/r07_rows.sh"
 ZT=1; ok=0; [ "$ZT" = 1 ] && ok=1; row "R07 correct build" PASS $ok
 ZT=4; ok=0; [ "$ZT" = 1 ] && ok=1; row "R07 mutated build (4 live carets)" FAIL $ok
 ZT=2; ok=0; [ "$ZT" = 1 ] && ok=1; row "R07 mutated build (Esc cleared only two of four carets)" FAIL $ok
