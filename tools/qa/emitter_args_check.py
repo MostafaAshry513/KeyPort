@@ -80,6 +80,42 @@ def arity_of(src, name):
     return max(refs) if refs else None
 
 
+# THE EMITTER'S OWN ARITY DISPATCH IS PART OF ITS CONTRACT. lib/rows.inc.sh's resn takes ID FEATURE OK EVIDENCE and
+# opens with `[ $# -ge 4 ] || set -- "$1" "$2" 0 "$3"`, because 35 of the copies it replaces are called as
+# `resn ID FEATURE REASON` - their own third argument is the reason, and the fourth is not passed at all. Deleting those
+# copies onto the shared emitter is the point of the migration, so 151 call sites in this tree are three arguments to a
+# definition that reads four, and every one of them is correct. A check that reads only the highest $N calls all 151
+# wrong: its rule is narrower than the emitter's documented contract, which is the same shape as the readers that went
+# blind tonight. So the dispatch is read from the body, and the lowest count it accepts is what a short call is judged by.
+DISPATCH = re.compile(r"\[\s*\$#\s+-ge\s+([1-9])\s*\]\s*\|\|\s*set\s+--")
+
+
+def dispatch_of(src, name):
+    """The lowest argument count this emitter's own body accepts, or None when it accepts only its full arity.
+
+    The pattern is not enough on its own: `[ $# -ge 4 ] || set -- ...` could shift anything anywhere. The set line must
+    name exactly the full arity of words and put the (N-1)th positional in the LAST one, which is the shift this
+    contract describes - a missing fourth argument means the third one is the reason. A body that shifts something else
+    is not a dispatch this check understands, and it is left judged by its full arity rather than guessed at.
+    """
+    body = _body(src, name)
+    if body is None:
+        return None
+    m = DISPATCH.search(body)
+    if not m:
+        return None
+    n = int(m.group(1))
+    if n < 2:
+        return None
+    line = body[m.end():].split("\n", 1)[0]
+    words = line.split()
+    if len(words) != n:
+        return None
+    if not re.search(r"\$[{(]?%d(?![0-9])" % (n - 1), words[-1]):
+        return None
+    return n - 1
+
+
 def feature_slot(src, name):
     """Which argument the emitter prints in the ledger's Feature column, read from its own emitted row.
 
@@ -351,14 +387,17 @@ def includers(root, cache=None):
 
 
 def arity_resolved(path, src, name, inc=None, cache=None, seen=None):
-    """The arity this script's calls are actually judged by: its own definition, else an include's, else an includer's.
+    """(full arity, lowest accepted) for the calls this script makes: its own definition, else an include's, else an
+    includer's.
 
-    Two includes that disagree leave the site unjudged rather than picking one, because picking one would judge the
-    call by a definition the shell may never have sourced.
+    The two travel together because they are one fact about one body: a definition that reads four arguments and shifts
+    a missing last one accepts three, and a caller judged by the first number alone is judged by a rule the emitter does
+    not have. Two includes that disagree leave the site unjudged rather than picking one, because picking one would
+    judge the call by a definition the shell may never have sourced.
     """
     a = arity_of(src, name)
     if a is not None:
-        return a
+        return (a, dispatch_of(src, name) or a)
     seen = seen if seen is not None else set()
     seen.add(os.path.abspath(path))
     found = None
@@ -396,11 +435,13 @@ def scan(root):
         except OSError:
             continue
         arity = {name: arity_resolved(path, src, name, inc, cache) for name in EMITTERS}
+        want_of = {name: (pair[0] if pair else None) for name, pair in arity.items()}
+        low_of = {name: (pair[1] if pair else None) for name, pair in arity.items()}
         slot = {name: feature_slot(src, name) for name in EMITTERS}
         for line, name, argc, row_id, args in call_sites(src):
-            want = arity.get(name)
+            want = want_of.get(name)
             rows.append((os.path.relpath(path, root), line, name, argc, want, row_id))
-            if want is not None and argc < want:
+            if want is not None and argc < low_of[name]:
                 defects.append((os.path.relpath(path, root), line, name, argc, want, row_id))
                 continue      # a short call is already red; its slots are not where they look
             if want is not None and argc > want:
@@ -494,6 +535,55 @@ if res G-CONT "a call continued onto the next line" \\
         ok = False
     else:
         print("PASS arity is read from each script's own definition, not assumed")
+    # THE DISPATCH IS THE EMITTER'S CONTRACT, AND A LINT THAT IGNORES IT CALLS CORRECT CALLS WRONG. lib/rows.inc.sh's
+    # resn reads four arguments and opens with `[ $# -ge 4 ] || set -- "$1" "$2" 0 "$3"`, so three arguments are a
+    # documented call - the third is the reason and the shift puts it in the evidence slot. 151 call sites in this tree
+    # are that shape, and they were correct before the migration and after it. The control matters as much as the case: a
+    # dispatch-aware lint that accepts anything shorter would be worse than the one that reds wrongly.
+    import tempfile
+    import shutil
+    tdir3 = tempfile.mkdtemp(prefix="emitter-dispatch-")
+    try:
+        with open(os.path.join(tdir3, "rows.inc.sh"), "w") as f:
+            f.write('resn() { local r=MANUAL\n'
+                    '  [ $# -ge 4 ] || set -- "$1" "$2" 0 "$3"\n'
+                    '  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; }\n'
+                    'res() { echo "| $1 | $2 | $3 | $4 |" >> "$OUT/results.md"; }\n')
+        with open(os.path.join(tdir3, "caller.sh"), "w") as f:
+            f.write('. "$(dirname "$0")/rows.inc.sh"\n'
+                    'resn D-3ARGS "the reason is in the third slot" "the picker never opened"\n'
+                    'resn D-4ARGS "a full call" 0 "the picker never opened"\n'
+                    'resn D-EMPTY4 "a full call with an empty evidence cell" 0 ""\n'
+                    'resn D-2ARGS "one argument short of the dispatch"\n'
+                    'res D-NODISPATCH "res does not shift, so three is short" "the evidence went into the ok slot"\n')
+        drows, ddef, _dflags, dextra = scan(tdir3)
+        dgot = {r[5] for r in ddef} | {r[5] for r in dextra}
+        if dgot == {"D-2ARGS", "D-NODISPATCH"}:
+            print("PASS a three-argument call to an emitter that shifts a missing last argument is not short, one "
+                  "argument below the dispatch is red, and an emitter without the dispatch still needs its full arity")
+        else:
+            print("FAIL the dispatch case: expected D-2ARGS and D-NODISPATCH red, got %s" % sorted(dgot))
+            ok = False
+        argc_of = {}
+        for _p, _l, _n, argc, _w, rid in drows:
+            argc_of[rid] = argc
+        if argc_of.get("D-EMPTY4") != 4:
+            print("FAIL the empty fourth argument was counted as %r argument(s) - $# decides the form, not the content "
+                  "of a cell" % argc_of.get("D-EMPTY4"))
+            ok = False
+        else:
+            print("PASS an empty fourth argument counts as four arguments: the form is decided by $#, not by the "
+                  "content of a cell")
+        body_disp = dispatch_of(open(os.path.join(tdir3, "rows.inc.sh")).read(), "resn")
+        body_plain = dispatch_of(open(os.path.join(tdir3, "rows.inc.sh")).read(), "res")
+        if (body_disp, body_plain) != (3, None):
+            print("FAIL dispatch_of read %r for the shifting emitter and %r for the plain one, want (3, None)"
+                  % (body_disp, body_plain))
+            ok = False
+        else:
+            print("PASS the dispatch's floor is read from the body that shifts, and a body that does not shift has none")
+    finally:
+        shutil.rmtree(tdir3, ignore_errors=True)
     # a call site inside a comment is not a call site
     if any(l == 2 for l, _n, _a, _i, _x in rows):
         print("FAIL a commented-out emitter line was counted as a call site")
@@ -523,7 +613,7 @@ if res G-CONT "a call continued onto the next line" \\
                                inc, cache)
         got_b = arity_resolved(os.path.join(td, 'b_rows.sh'), load(os.path.join(td, 'b_rows.sh'), cache), 'resn',
                                inc, cache)
-        if (got_a, got_b) != (3, 4):
+        if (got_a, got_b) != ((3, 3), (4, 4)):
             print("FAIL a sibling judged another sibling's call: own=%r from-the-shared-lib=%r, want (3, 4)"
                   % (got_a, got_b))
             ok = False
