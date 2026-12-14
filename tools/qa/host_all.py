@@ -75,6 +75,10 @@ CHECKS = [
     # A ROW'S CELLS ARE PIPE-DELIMITED AND BOTH READERS SPLIT ON PIPES. Every writer of every gate member is fed a
     # cell with a pipe and a cell with a newline, and the pre-patch writer is fed the same two as a control.
     ('row cells stay in their columns', bash('bash tools/qa/row_cells_selftest.sh'), {}),
+    # A ROW THAT COULD NOT REACH ITS SUBJECT IS ONE SHAPE WITH THE CALLER'S OWN SENTENCE. This fixture drives the four callers'
+    # bodies as they are written in their own files, so a caller that drifts back to an inline row fails here rather than in
+    # a run. It is wired because nothing invoked it: wf_lint reported it as unreachable from 2bb978a2 until this line.
+    ('the precondition row is one shape', bash('bash tools/qa/row_precondition_selftest.sh'), {}),
     # A CHECK THAT JUDGES THIS TREE FROM ONE DIRECTORY HAS NOT SAID WHAT THIS TREE CONTAINS. Four checks took every
     # path as relative to the caller's directory, so from tools/qa - where every other self-test in that directory is
     # run from - they scanned nothing and printed a clean sentence with exit status 0, and from anywhere else they
