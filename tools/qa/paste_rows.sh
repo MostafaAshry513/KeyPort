@@ -30,6 +30,7 @@
 APK=$1; OUT=${2:-paste-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the NO-SIGNAL emitter, capture-never-judge
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 # THE COLD START IS THE LIBRARY'S NOW (kp-203), AND THREE THINGS CHANGED WITH IT. This file's own fresh() had no
 # storage_grant step (it never sourced lib/storage.inc.sh, and the library only calls the grant when the name exists,
@@ -151,20 +152,11 @@ res() { # id feature ok evidence
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
-# THIS FILE KEEPS ITS OWN resn, AND THE REASON IS ITS VERDICT, NOT ITS SENTENCE. Its rule is capture-not-judge: the app's
-# state goes into the evidence and never decides the result, because a row that measured nothing has no reading of the feature
-# to be red about. lib/rows.inc.sh's resn still judges - a dead app on a visible device writes FAIL, and a crash anywhere in
-# the row's window writes FAIL - so deleting this body onto it would not be a cleanup: it would spread the older behaviour to
-# one more script. Measured on 2026-12-14 before this comment was written, on the three paths that differ:
-#   app dead on a visible device   here MANUAL  / shared FAIL
-#   a crash in the row's window    here MANUAL  / shared FAIL
-#   a crash check with no window   here no suffix / shared appends a [HARNESS: no log window ...] clause
-# caret_rows.sh's resn settled the same question in run 48225957126: it captures the crash for ANR-TRACE with
-# `crashed "${ROWLOG:-}" >/dev/null 2>&1 || true` and does not judge with it. When the shared emitter adopts that, this body
-# can go; until then it stays, and its sentence is the one the shared resn_note hook carries.
-resn() { # id feature evidence : the row could not reach its subject; never a PASS, never a FAIL on the feature
-  local r=MANUAL a=yes; alive || a=no
-  echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
+# resn IS NOT DEFINED HERE. lib/rows.inc.sh provides it, and it does what this body did and one thing more: it
+# writes the app's state at the row's end and any crash in the row's window into the evidence, which is the reading
+# this body left to the reader to infer. The verdict is unchanged - this file's rows were MANUAL on every path and
+# stay MANUAL - and the only difference on the four paths is that clause.
+
 
 # THE APK HAS TO BE ON THE DEVICE BEFORE THE ROW OPENS IT. A leg whose APK did not install has measured nothing, and the
 # row below would be reading the previous build's screen or no screen at all, so the failure is a row of its own here and

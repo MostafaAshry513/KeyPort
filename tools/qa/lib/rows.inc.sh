@@ -25,13 +25,11 @@ CRASH_WHY=${CRASH_WHY:-}
 
 mark_written() { :; }
 
-# A CALLER'S OWN READING OF THE APP AT THE END OF THE ROW GOES INSIDE THE EVIDENCE CELL, not after the row. Four scripts
-# invented the same sentence independently - "(app alive at row end: yes/no/unknown)" - and it is a reading rather than
-# decoration: a NO-SIGNAL that ends with the app gone is a different finding from one that ends with it running, and without
-# it nobody can tell which they are looking at. The default is empty, so the callers that carry no reading write exactly the
-# row they wrote before this hook existed; a caller that has one defines resn_note after sourcing this file and its text is
-# appended to the reason, inside the cell, where the pipe-delimited row cannot be split by it.
-resn_note() { :; }
+# resn_note() WAS HERE AND HAS NO CALLER. It let a script append its own reading of the app to the evidence; the
+# emitter now computes the app's state itself (alive / gone / unknown), which is what the four scripts that had
+# invented the sentence by hand needed, and paste_rows - the only caller it ever had - deleted its body onto the
+# emitter instead. An unused hook is a guess about the future; if a caller ever needs more than the state, it comes
+# back with that caller.
 
 resn() { local r=MANUAL
   # THE 3-ARGUMENT FORM IS AN ARITY, NOT A GUESS FROM AN EMPTY CELL. Of the copies this emitter replaces, 35 are called as
@@ -76,7 +74,7 @@ resn() { local r=MANUAL
   fi
   row_flatten "$1"; local i=$ROWCELL
   row_flatten "$2"; local f=$ROWCELL
-  row_flatten "NO-SIGNAL: $4 (app alive at row end: $a)$note$(resn_note)"; local e=$ROWCELL
+  row_flatten "NO-SIGNAL: $4 (app alive at row end: $a)$note"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; mark_written "$1"; row_window_close; }
 
 # THE WINDOW IS CLOSED BY THE EMITTER, so a script cannot write a row and leave the next one looking at the whole log.
