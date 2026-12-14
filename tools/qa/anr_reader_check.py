@@ -76,6 +76,8 @@ def scan(root):
 WINDOW_BASELINE = 'anr_window_baseline.txt'
 WINDOW_CALL = re.compile(r'crashed\s+"\$\{ROWLOG:-\}"')
 WINDOW_SRC = ('row_window.inc.sh', 'lib/rows.inc.sh', 'lib/row_cells.inc.sh')
+# the line that actually sources one of them: a leading dot and the file, on a line that is not a comment
+SOURCE_LINE = re.compile(r'^\s*\.\s+.*(?:' + '|'.join(re.escape(w) for w in WINDOW_SRC) + r')')
 ROWWRITE = re.compile(r'>> "\$(?:OUT/results\.md|R|RES)"')
 ROWCELL = re.compile(r'echo "\| |printf \'\| \$|printf \'\| %s')
 
@@ -105,8 +107,20 @@ def scan_windows(root):
         if not WINDOW_CALL.search(text):
             continue
         if DEF.search(text):
-            continue    # it defines its own reader, which ignores the argument: that debt is the baseline's finding, not this one
-        if not any(w in text for w in WINDOW_SRC):
+            # IT DEFINES ITS OWN READER, WHICH IGNORES THE ARGUMENT: that debt is the reader baseline's finding, not this
+            # one. THE HOLE THIS SKIP LEAVES, and it is the same shape as the defects this checker exists to catch: after
+            # the migration the skip covers exactly one file, preview_scale.sh, and that file is on the reader baseline,
+            # so nothing is hidden today. The moment a NEW script defines its own crashed() and calls it with a window,
+            # this skip hides it - the definition satisfies DEF and the call satisfies nothing. Closing the hole means
+            # scanning call sites in every script and reporting a file whose own definition takes a window it ignores;
+            # until then the reader baseline is what has to notice, and it only notices definitions.
+            continue
+        # A SOURCE LINE, NOT A MENTION OF ONE. This was `any(w in text ...)`, a substring search over the whole file
+        # including comments - so a script that only TALKED about lib/rows.inc.sh passed a check whose whole job is to
+        # find scripts that never sourced it. Measured at d6d8e7f8: 63 scripts call crashed with a window, all 63 have a
+        # real source line, none pass only by a mention. The rule was sound in fact and one comment away from unsound in
+        # form, which is the defect this migration exists to remove arriving inside the check that removes it.
+        if not any(SOURCE_LINE.search(line) for line in text.split('\n') if not line.lstrip().startswith('#')):
             bad.append((rel, 'calls crashed with a window but never sources the row window, so ROWLOG is empty and the '
                               'reader gets no window at all - every row would pass having read nothing'))
         for n, line in enumerate(text.split('\n'), 1):
@@ -172,6 +186,13 @@ def self_test():
     defs, bad = build({OWNER: OWN, 'a_rows.sh': 'crashed "${ROWLOG:-}" && echo hi\n'})
     cases.append(([b[0] for b in scan_windows(root)] == ['a_rows.sh'] and 'never sources' in scan_windows(root)[0][1],
                   'a caller that never sources the window is named (%r)' % (scan_windows(root),)))
+
+    # A COMMENT IS NOT A SOURCE LINE: the case that makes this check unable to be satisfied by prose
+    defs, bad = build({OWNER: OWN, 'a_rows.sh': '# this script used to source lib/rows.inc.sh, which sources the window\n'
+                                        'crashed "${ROWLOG:-}" && echo hi\n'
+                                        'echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; row_window_close\n'})
+    cases.append(([b[0] for b in scan_windows(root)] == ['a_rows.sh'] and 'never sources' in scan_windows(root)[0][1],
+                  'a script whose only mention of the window lib is a COMMENT is still named (%r)' % (scan_windows(root),)))
 
     shutil.rmtree(root)
     bad_n = 0
