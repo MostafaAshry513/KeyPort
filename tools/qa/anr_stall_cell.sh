@@ -75,9 +75,14 @@ dev_size() { adb shell "wc -c < '$1'" 2>/dev/null | tr -d '\r '; }
 # must never be.
 alive() { adb shell pidof $PKG >/dev/null 2>&1; }
 
+# DIAG IS THE CELL'S OWN DEVICE STATE, AND IT RIDES ON EVERY GIVE-UP REASON. Run 49194877368 gave up saying the
+# documents URI was refused, and the artifact could not answer the two questions that mattered next - what uid am start
+# was running as, and whether MediaStore ever had a row for the fixture. A third failure should answer them in the row
+# rather than cost another dispatch.
+DIAG=""
 give_up() { # $1 = why the session could not be built: no reading of the trigger, and the reason is the cell's own
-  CELL_VERDICT=NO-SIGNAL; CELL_REASON=$1
-  say "NO-SIGNAL: $1"
+  CELL_VERDICT=NO-SIGNAL; CELL_REASON="$1${DIAG:+ [$DIAG]}"
+  say "NO-SIGNAL: $1${DIAG:+ [$DIAG]}"
   exit 0
 }
 
@@ -87,6 +92,26 @@ command -v adb >/dev/null 2>&1 || give_up "adb is not on this host, so no sessio
 adb wait-for-device >/dev/null 2>&1
 STATE=$(adb get-state 2>/dev/null | tr -d '\r')
 [ "$STATE" = device ] || give_up "no device in state 'device' (adb reported '${STATE:-nothing}'), so no session could be built"
+
+# ---- ROOT, BEFORE THE CAPTURE, BECAUSE THE SHELL UID CANNOT GRANT THE URI THE OPEN NEEDS ----------------
+# THE EXCEPTION THIS FIXES IS IN THE RECORD: run 49194877368 opened by the documents URI and am start threw a
+# SecurityException - shell UID 2000 cannot grant an externalstorage DocumentsProvider URI. This tree has had the answer
+# since r15a's third revision and says so at r15a_rows.sh:13-14: the CI emulator images are userdebug, so `am start` can
+# run as root, and `adb root` restarts adbd - which is why it has to happen BEFORE any capture is started, in the same
+# order r15a uses (root, wait-for-device, then logcat). Nine scripts in this tree do this; the cell was the one that did
+# not, so it inherited the URI logic without the thing that makes the URI grantable.
+ADB_UID_BEFORE=$(adb shell id 2>/dev/null | tr -d '\r')
+ROOT_OUT=$(adb root 2>&1 | tr -d '\r')
+if printf '%s' "$ROOT_OUT" | grep -qi 'cannot run as root'; then
+  # A PRODUCTION BUILD CANNOT DO THIS, AND THE CELL SAYS SO RATHER THAN LETTING THE NEXT GRANT FAIL SILENTLY. The file://
+  # route below needs no grant at all, so the open still has a way through; the fallbacks behind it do not.
+  ROOT_STATE="adb root refused (${ROOT_OUT:-no output}); am start runs as ${ADB_UID_BEFORE:-an unknown uid}"
+else
+  adb wait-for-device >/dev/null 2>&1; sleep 3
+  ROOT_STATE="adb root requested; am start runs as $(adb shell id 2>/dev/null | tr -d '\r')"
+fi
+DIAG="adb: $ROOT_STATE (before the request: ${ADB_UID_BEFORE:-unknown})"
+say "$DIAG"
 
 # ---- THE CAPTURE IS THE CELL'S, AND IT STARTS BEFORE THE INSTALL -----------------------------------
 # THE FILE IS NAMED WHAT THE REST OF THE TREE READS. anr_log_path() is the one owner of the path, but two other readers
@@ -119,15 +144,44 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file
 DEVFSIZE=$(dev_size "$DIR/$FIX")
 [ "$DEVFSIZE" = "$FSIZE" ] || give_up "the fixture on the device is ${DEVFSIZE:-unreadable} bytes and the one built on the host is $FSIZE, so the document this cell would open is not the one it made"
 say "fixture: $DIR/$FIX, $FSIZE bytes on the host and $DEVFSIZE on the device"
+MEDIA_ROWS="not queried"
+DIAG="$DIAG; fixture on device: ${DEVFSIZE:-unreadable} bytes"
 
 # ---- THE LOAD, BUILT BEFORE ANY TRIGGER LEG IS SPENT -----------------------------------------------
 # If the session cannot be built there is nothing to prove a trigger against, so the open is attempted first and the cell
-# stops here rather than after two freezes. The open goes through the VIEW intent with a MediaStore URI and an explicit
-# read grant: shell cannot grant an externalstorage DocumentsProvider URI (run 46278341734, r15a_rows.sh:82), and the
-# picker walk that R01-SAF-12MB uses is another row's machinery - a cell that drove it would be the second reader of it.
+# stops here rather than after two freezes. Three routes, tried in the order that asks the fewest other parties: a file://
+# URI, which asks nobody (the app reads the path itself under MANAGE_EXTERNAL_STORAGE); a MediaStore row, which shell can
+# read and grant; and the documents URI, which shell can only grant when am start runs as root - the failure recorded at
+# r15a_rows.sh:82 and fixed in this cell by the adb root above. The picker walk R01-SAF-12MB uses is another row's
+# machinery - a cell that drove it would be the second reader of it.
+try_view() { # $1 = uri, $2 = the route's name; returns 0 when the dump names the fixture, and OPEN_ROUTE says which way
+  local u="$1" i n
+  say "open: trying $2 - VIEW $u -t text/plain --grant-read-uri-permission -n $PKG/.MainActivity"
+  : > "$OUT/am-start.log"
+  adb shell am start -a android.intent.action.VIEW -d "$u" -t text/plain --grant-read-uri-permission -n $PKG/.MainActivity \
+    >> "$OUT/am-start.log" 2>&1
+  for i in $(seq 1 15); do
+    sleep 1
+    if dump_to opened12; then
+      grep -qF "$FIX" "$OUT/opened12.xml" && { OPEN_ROUTE="$2"; OPEN_WHY=""; return 0; }
+      n=$(grep -c 'text="[^"]' "$OUT/opened12.xml" 2>/dev/null); n=${n:-0}
+      OPEN_WHY="the dump carries no node naming $FIX after the open by $2 (the screen had $n text node(s); am start said: $(tr '\n' ' ' < "$OUT/am-start.log" | cut -c1-200))"
+    else
+      OPEN_WHY="no readable hierarchy after the VIEW intent by $2: $(dump_reason)"
+    fi
+  done
+  return 1
+}
 open12() { # opens the fixture into a tab; returns 1 with OPEN_WHY set
-  local id u i n
+  local id u i
   OPEN_WHY=""; OPEN_ROUTE=""
+  # FILE:// FIRST, BECAUSE IT ASKS NOBODY FOR PERMISSION. The app takes ACTION_VIEW/ACTION_EDIT and hands the data to
+  # openUri (MainActivity.kt:1168-1172), openUri reads through ContentResolver (:4889, :4904, :4909) which handles the
+  # file scheme, and r15a_rows.sh:118 already sends a file:// VIEW to this same component. The app declares
+  # MANAGE_EXTERNAL_STORAGE (AndroidManifest.xml:7), so it can read the path itself: no MediaStore row, no URI grant, no
+  # scanner to wait for. That is the difference between removing the dependency and racing it.
+  if try_view "file://$DIR/$FIX" "a file:// URI to $DIR/$FIX, which needs no grant from anyone"; then return 0; fi
+  local why_file="$OPEN_WHY"
   # THE MEDIA ROW IS NOT THERE THE INSTANT THE FILE LANDS, and the first execution proved it: run 49183159009 built and
   # pushed the fixture and then queried MediaStore immediately, got nothing, fell back to the documents URI - which shell
   # cannot grant, the failure recorded at r15a_rows.sh:82 - and the document never opened. The scan is asynchronous; the
@@ -139,23 +193,16 @@ open12() { # opens the fixture into a tab; returns 1 with OPEN_WHY set
     [ -n "$id" ] && break
     sleep 1
   done
-  if [ -n "$id" ]; then u="content://media/external/file/$id"; OPEN_ROUTE="a MediaStore row ($id) after ${i}s"
-  else u="content://com.android.externalstorage.documents/document/primary%3ADownload%2F$FIX"
-       OPEN_ROUTE="the documents URI, because no MediaStore row named the fixture after 20s"; fi
-  say "open: route $OPEN_ROUTE; VIEW $u -t text/plain --grant-read-uri-permission -n $PKG/.MainActivity"
-  : > "$OUT/am-start.log"
-  adb shell am start -a android.intent.action.VIEW -d "$u" -t text/plain --grant-read-uri-permission -n $PKG/.MainActivity \
-    >> "$OUT/am-start.log" 2>&1
-  for i in $(seq 1 15); do
-    sleep 1
-    if dump_to opened12; then
-      grep -qF "$FIX" "$OUT/opened12.xml" && { OPEN_WHY=""; return 0; }
-      n=$(grep -c 'text="[^"]' "$OUT/opened12.xml" 2>/dev/null); n=${n:-0}
-      OPEN_WHY="the dump carries no node naming $FIX, so the document did not open (the open went by $OPEN_ROUTE; the screen had $n text node(s); am start said: $(tr '\n' ' ' < "$OUT/am-start.log" | cut -c1-200))"
-    else
-      OPEN_WHY="no readable hierarchy after the VIEW intent: $(dump_reason)"
-    fi
-  done
+  MEDIA_ROWS="$([ -n "$id" ] && echo "1 row (_id=$id) after ${i}s" || echo "no row after 20s")"
+  DIAG="$DIAG; MediaStore rows naming $FIX: $MEDIA_ROWS"
+  if [ -n "$id" ]; then
+    u="content://media/external/file/$id"
+    try_view "$u" "a MediaStore row ($id) after ${i}s" && return 0
+  else
+    u="content://com.android.externalstorage.documents/document/primary%3ADownload%2F$FIX"
+    try_view "$u" "the documents URI, because no MediaStore row named the fixture after 20s" && return 0
+  fi
+  OPEN_WHY="$why_file; then $OPEN_WHY"
   return 1
 }
 fresh || give_up "the app never reached the editor, so the session the defect was seen in could not be built: ${FRESH_FAILED:-no reason recorded}"
