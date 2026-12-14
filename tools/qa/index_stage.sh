@@ -30,7 +30,17 @@ if [ "$mode" = --check ]; then
   # The write path below has run the full check all along, because the staged index is a claim about the tree; the two
   # paths agree now. QA raised it while tracing the two host_all reds and did not propose it as a fix for either.
   python3 tools/qa/doc_rows_check.py --doc tools/qa/QA_MATRIX.md --scripts tools/qa --direction both --quiet
-  echo "index_stage --check: ROW_INDEX.md is fresh and doc_rows_check --direction both is clean"
+  # ONE COMMAND OWNS EVERY GENERATED COORDINATE BLOCK. There are two owners of one fact - this script regenerates
+  # ROW_INDEX.md, doc_citations.py regenerates the blocks in GATE.md and FEATURE_COVERAGE.md - and a commit can satisfy one
+  # and forget the other. It did, twice in one hour: index_stage --check was rc 0 on ce3a3052 while doc_citations was rc 1
+  # on the same tree, which is the proof that one check cannot stand in for the other. Both are asked here now, so "I ran
+  # the index check" means every coordinate block is fresh.
+  if ! python3 tools/qa/doc_citations.py >/dev/null; then
+    echo "the generated coordinates blocks are stale: run python3 tools/qa/doc_citations.py --emit and commit the result"
+    python3 tools/qa/doc_citations.py || true
+    exit 1
+  fi
+  echo "index_stage --check: ROW_INDEX.md is fresh, doc_rows_check --direction both is clean, and the generated coordinates blocks are fresh"
   exit 0
 fi
 python3 tools/qa/doc_rows_check.py --scripts tools/qa --emit-index tools/qa/ROW_INDEX.md
@@ -44,3 +54,13 @@ fi
 # checks job runs, so a green line from this script means the index it wrote is the one CI accepts.
 python3 tools/qa/doc_rows_check.py --doc tools/qa/QA_MATRIX.md --scripts tools/qa --direction both --quiet
 echo "index_stage: doc_rows_check --direction both clean"
+# AND THE OTHER GENERATED BLOCKS, written by the same command that writes the index, for the same reason.
+python3 tools/qa/doc_citations.py --emit >/dev/null || { echo "index_stage: doc_citations --emit failed"; exit 1; }
+git add -- tools/qa/GATE.md tools/qa/FEATURE_COVERAGE.md
+if git diff --cached --quiet -- tools/qa/GATE.md tools/qa/FEATURE_COVERAGE.md; then
+  echo "index_stage: the generated coordinates blocks were already fresh"
+else
+  echo "index_stage: staged the generated coordinates blocks ($(git diff --cached --numstat -- tools/qa/GATE.md tools/qa/FEATURE_COVERAGE.md | awk '{print "+"$1" -"$2}' | paste -sd' '))"
+fi
+python3 tools/qa/doc_citations.py >/dev/null || { echo "index_stage: the blocks it just wrote do not check clean"; exit 1; }
+echo "index_stage: the generated coordinates blocks are fresh"
