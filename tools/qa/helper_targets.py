@@ -108,6 +108,9 @@ TARGETS = {
     'check_root_selftest.sh':       ('helper_defs_check.py', 'the check that must read its own tree from any directory'),
     'row_window_selftest.sh':       ('lib/anr.inc.sh', 'the shared crash reader it extracts and drives'),
     'row_guard_selftest.sh':        ('lib/row_cells.inc.sh', 'the row guard and emitter it sources and drives with adb stubbed'),
+    # The one bounded retry on a typed terminal line: the discard branch is the whole design, so a flip of the test that
+    # decides whether a retry may run at all has to red the fixture that drives both branches.
+    'vline_retry_selftest.sh':      ('lib/vline_retry.inc.sh', 'the retry helper it drives with vline and the discard stubbed'),
     # The precondition row shape and its overridable close: the fixture extracts four callers' own bodies and drives them
     # through precondition_row, so breaking it has to red the fixture.
     'row_precondition_selftest.sh': ('lib/row_precondition.inc.sh', 'the row a script writes when it could not reach its subject, driven through four callers own bodies'),
