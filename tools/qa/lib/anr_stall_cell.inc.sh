@@ -67,7 +67,9 @@ ANR_LOG=""
 # reaches a uiautomator dump is not yet proved here and a false negative would cost a dispatch. Which signal answered is
 # reported to the row, so the next artifact says whether the content test can be tightened to the only signal.
 #
-# USAGE: sig=$(anr_stall_open_signal "$dump" "$FIX"); [ -n "$sig" ] && ... ; anr_stall_open_ok "$dump" "$FIX" && ...
+# USAGE: sig=$(anr_stall_open_signal "$dump" "$FIX" "$FSIZE"); [ -n "$sig" ] && ... ; anr_stall_open_ok "$dump" "$FIX" "$FSIZE" && ...
+# The third argument is the fixture size in bytes and is what lets the status line answer; a two-argument call silently
+# skips the strongest signal, which is why both real call sites pass $FSIZE.
 ANR_OPEN_TEXT='line of text 0 abcdefghijklmnop'
 ANR_OPEN_FAIL='Cannot open file'
 # A CAPPED TAB STATES ITS OWN CONDITION, AND THAT IS THE STRONGEST SIGNAL AVAILABLE FOR THIS CELL'S OWN FIXTURE.
@@ -115,15 +117,20 @@ anr_stall_open_signal() { # $1 = dump, $2 = the tab name, $3 = the fixture's siz
   if [ -n "$name" ] && tab_open "$f" "$name"; then printf 'name'; return 0; fi
   printf ''
 }
-anr_stall_open_ok() { [ -n "$(anr_stall_open_signal "${1:-}" "${2:-}")" ]; }
-anr_stall_open_why() { # $1 = a dump, $2 = the name: one clause naming what the dump shows instead of an open document
+anr_stall_open_ok() { # $1 = dump, $2 = the tab name, $3 = the fixture's size in bytes; true when any signal answers
+  # THE SIZE IS NOT OPTIONAL HERE EVEN THOUGH A CALLER MAY PASS IT EMPTY, because a wrapper that cannot see the status
+  # line answers on the two weakest signals and looks like it checked all three - the same shape as the false positive
+  # this file was rewritten to remove, waiting for a caller.
+  [ -n "$(anr_stall_open_signal "${1:-}" "${2:-}" "${3:-}")" ]
+}
+anr_stall_open_why() { # $1 = a dump, $2 = the name, $3 = the fixture bytes: one clause naming what the dump shows instead of an open
   local f=${1:-} name=${2:-} n
   if [ -n "$f" ] && [ -f "$f" ] && grep -qF "$ANR_OPEN_FAIL" "$f"; then
     printf 'the app put its own failure dialog on the screen (%s)' "$ANR_OPEN_FAIL"
     return 0
   fi
   n=$(grep -c 'text="[^"]' "$f" 2>/dev/null); n=${n:-0}
-  printf 'the dump carries neither the document'"'"'s own first line nor a tab naming %s (the screen had %s text node(s))' "${name:-the fixture}" "$n"
+  printf 'the dump carries none of the three open signals - not a capped status line naming the fixture (%s), not the document'"'"'s own first line, not a tab naming %s (the screen had %s text node(s))' "$(anr_stall_capped_note "$f" "${3:-0}")" "${name:-the fixture}" "$n"
 }
 
 anr_log_path() { printf '%s' "${ANR_LOG:-${OUT:-}/logcat-full.txt}"; }
