@@ -82,10 +82,30 @@ def _git(root, *args):
 
 
 def tree_id(root=None):
-    """The whole working tree as one object: uncommitted changes included, nothing written."""
+    """The whole working tree as one id: tracked changes AND untracked files, nothing written.
+
+    `git stash create` SEES TRACKED MODIFICATIONS ONLY. An untracked file is not in the tree it writes, and today's work
+    has produced untracked fixtures - a new check is untracked until it is added - so keying on the stash alone would let
+    the record skip a subject whose script arrived as an untracked file. That is the hole that turns this cache into a way
+    past a red tree. So the id is the stash tree (or HEAD when nothing tracked changed) plus a hash of the porcelain
+    listing and the bytes of every untracked file: an untracked file appearing, changing or vanishing changes the id.
+    The result is checkable by a person - the first 40 characters are a real object in this repo, either HEAD or the tree
+    `git stash create` writes - which is why the skip line prints it whole rather than truncated.
+    """
+    import hashlib
     root = root or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    sha = _git(root, 'stash', 'create')
-    return sha or _git(root, 'rev-parse', 'HEAD')
+    base = _git(root, 'stash', 'create') or _git(root, 'rev-parse', 'HEAD')
+    listing = _git(root, 'status', '--porcelain', '-uall')
+    h = hashlib.sha256()
+    h.update(listing.encode('utf-8'))
+    for line in listing.splitlines():
+        if line.startswith('?? '):
+            rel = line[3:].strip()
+            try:
+                h.update(open(os.path.join(root, rel), 'rb').read())
+            except OSError:
+                h.update(b'<unreadable>')
+    return '%s-%s' % (base, h.hexdigest()[:12])
 
 
 def pass_id():
@@ -181,6 +201,26 @@ def self_test():
     except ValueError:
         refused = True
     cases.append((refused, 'a green record cannot be produced for a subject that never ran here'))
+    # AN UNTRACKED FILE IS PART OF THE TREE, AND `git stash create` DOES NOT SEE IT. A new check is untracked until it is
+    # added, so a record keyed on the stash alone would skip a subject whose fixture arrived untracked - the hole that turns
+    # this cache into a way past a red tree. Proven on a real repository rather than by argument.
+    repo = _tf.mkdtemp(prefix='prepush-untracked-')
+    _git(repo, 'init', '-q')
+    open(os.path.join(repo, 'a.txt'), 'w', encoding='utf-8').write('a')
+    _git(repo, 'add', 'a.txt')
+    _git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'a')
+    t_clean = tree_id(repo)
+    open(os.path.join(repo, 'new_check.py'), 'w', encoding='utf-8').write('print(1)')
+    t_untracked = tree_id(repo)
+    open(os.path.join(repo, 'new_check.py'), 'w', encoding='utf-8').write('print(2)')
+    t_changed = tree_id(repo)
+    cases.append((t_untracked != t_clean and t_changed != t_untracked,
+                  'an untracked file, and a change inside one, change the tree id (the stash sees neither)'))
+    save_record({reg[0]: 'then'}, rec, tree=t_clean, pid='PASS_A')
+    cases.append((load_record(rec, tree=t_untracked, pid='PASS_A') == {},
+                  'a record made before an untracked fixture existed is not read after it appears'))
+    cases.append((load_record(rec, tree=t_clean, pid='PASS_A') == {reg[0]: 'then'},
+                  'the same record still reads when the tree is back to what it was measured at'))
     failed = 0
     for ok, label in cases:
         print(('  ok   ' if ok else '  FAIL ') + label)
@@ -228,7 +268,7 @@ def summary(names=None, runner=None, path=None):
     red = []
     for n in names:
         if n in done:
-            print('SKIP  ' + n + '  (green at tree %s, recorded %s)' % (tree[:12], done[n]), flush=True)
+            print('SKIP  ' + n + '  (green at tree %s, recorded %s)' % (tree, done[n]), flush=True)
             skipped += 1
             continue
         buf = io.StringIO()
@@ -247,7 +287,7 @@ def summary(names=None, runner=None, path=None):
                 # WRITTEN AFTER EACH GREEN SUBJECT, because a pass that is killed by a wall keeps what it proved.
                 save_record(green, path, tree, pid)
     print('prepush: %d subject(s): %d ran, %d skipped at tree %s, %d red%s'
-          % (len(names), len(names) - skipped - len(red), skipped, tree[:12], len(red),
+          % (len(names), len(names) - skipped - len(red), skipped, tree, len(red),
              (': ' + ', '.join(red)) if red else ''))
     if skipped:
         print('prepush: the %d skipped subject(s) were measured green at this exact tree and this exact pass; they were '
