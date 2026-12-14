@@ -17,6 +17,11 @@
 #   resn ID FEATURE OK EVIDENCE   writes the row with status MANUAL and the evidence prefixed "NO-SIGNAL: ". MANUAL is
 #   never a PASS and control_assert does not count it; OK is ignored so a row can swap res and resn without rewriting its
 #   argument list. A dead or crashed app is still a FAIL, because that is a measurement.
+# CRASH_WHY IS THE READER'S WORD AND A CALLER MAY NOT HAVE SOURCED THE READER. This file puts it in a cell's evidence, so a
+# script that sources this emitter without lib/anr.inc.sh would expand an unset name - unassigned_reads_check.py is right
+# about that, and the answer is not to make every caller adopt the reader: it is to say here that the name is optional.
+CRASH_WHY=${CRASH_WHY:-}
+
 resn() { local r=MANUAL; alive || r=FAIL
   if crashed "${ROWLOG:-}"; then r=FAIL
   elif [ "${CRASH_KIND:-}" = nowindow ]; then set -- "$1" "$2" "$3" "$4 [HARNESS: no log window, so the crash check read nothing: ${CRASH_WHY}]"; fi

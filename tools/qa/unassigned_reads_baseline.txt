@@ -17,5 +17,4 @@ tools/qa/gap_rows.sh|ANDROID_HOME|gap_rows.sh:388   # env: read by os.path.expan
 tools/qa/gap_rows.sh|ANDROID_SDK_ROOT|gap_rows.sh:388   # env: same heredoc
 tools/qa/qa_guest2.sh|ANDROID_HOME|qa_guest2.sh:69   # env: the SDK path the emulator is run from
 tools/qa/qa_touch.sh|QA_GEOM|qa_touch.sh:13,qa_touch.sh:13   # guarded: [ -n "$QA_GEOM" ] then used, so empty keeps the default geometry
-tools/qa/r12_kotlin_rows.sh|SSHKEY_PUB|r12_kotlin_rows.sh:155   # helper: set by the key step this script calls; flagged for review, not called a defect
 tools/qa/rt_mc_decide.sh|SEL_RGB|rt_mc_decide.sh:21,rt_mc_decide.sh:21   # guarded: [ -n "$SEL_RGB" ] picks the colour or falls through to the default

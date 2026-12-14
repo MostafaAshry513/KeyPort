@@ -100,8 +100,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ANR-STALL | anr_stall_cell.sh | 59 | manual | - | - | R16 |
 | ANR-STALL | run_f01_f22.sh | 2591 | manual | - | - | R16 |
 | ANR-STALL | run_f01_f22.sh | 2595 | manual | - | - | R16 |
-| ANR-STALL | run_f01_f22.sh | 2600 | asserting | - | - | R16 |
-| ANR-STALL | run_f01_f22.sh | 2602 | manual | - | - | R16 |
+| ANR-STALL | run_f01_f22.sh | 2605 | asserting | - | - | R16 |
+| ANR-STALL | run_f01_f22.sh | 2607 | manual | - | - | R16 |
 | ANR-TRACE | run_f01_f22.sh | 313 | manual | - | - | R16 |
 | ANR-TRACE | run_f01_f22.sh | 334 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
 | ANR-TRACE | run_f01_f22.sh | 335 | manual | - | ANR_TRACE_OLDER (proximity) | R16 |

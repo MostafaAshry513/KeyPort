@@ -33,6 +33,17 @@
 # - the fact the row was reporting - was read as an output this run should have written. So a token is stripped of everything that is
 # not a name character at both ends before it is matched, and when a script declares ROW_OUTPUTS the gate checks only those names: a
 # file mentioned in prose is not a claim, while a declared dump that is missing still reds the row.
+# ROW_OUTPUTS IS OPTIONAL, SO THE LIB SAYS SO. :49 reads $ROW_OUTPUTS inside `[ -n "${ROW_OUTPUTS:-}" ]`, and the guard
+# above a read is the lib stating that a caller may not set it - but unassigned_reads_check.py can only see a default on the
+# same line, so it reported the read in every one of the thirty-odd scripts that source this file: one line, 26 findings.
+# Declaring the default here makes the lib's intent checkable instead of implicit, and clears all 26 without touching a row.
+ROW_OUTPUTS=${ROW_OUTPUTS:-}
+
+# CRASH_WHY IS THE READER'S WORD AND A CALLER MAY NOT HAVE SOURCED THE READER. This file puts it in a cell's evidence, so a
+# script that sources this emitter without lib/anr.inc.sh would expand an unset name - unassigned_reads_check.py is right
+# about that, and the answer is not to make every caller adopt the reader: it is to say here that the name is optional.
+CRASH_WHY=${CRASH_WHY:-}
+
 row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma list, returns 0 when nothing is missing
   local tok t
   ROW_EVIDENCE_MISSING=""

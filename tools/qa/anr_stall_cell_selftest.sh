@@ -9,6 +9,10 @@
 # SABOTAGE=1 makes the clause print for a leg that did fire and makes a cell's own stream answer with the run's path, so
 # the harness can red this self-test rather than take its word.
 set -u
+# THE LIB BELOW READS $PKG (anr_stall_cell.inc.sh:97,103,111,187,192) and this self-test never set it, so a
+# dump case added here would build a pattern around an empty package name and match any dump at all. Set it to the package
+# the rows use, once, before the lib is sourced.
+PKG=${PKG:-app.keyport.ide}
 . "$(dirname "$0")/lib/anr_stall_cell.inc.sh"
 . "$(dirname "$0")/lib/dump.inc.sh"   # tab_open lives with the other dump readers
 fails=0; cases=0
