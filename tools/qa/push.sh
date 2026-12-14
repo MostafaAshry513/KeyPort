@@ -21,10 +21,22 @@ cd "$(dirname "$0")/../.." || exit 2
 # the host job itself runs, and refuses if the set it is about to run is smaller than that registry, so a check added to
 # the gate is here the moment it is added. The 66 checks the old list did not cover take 59 seconds together, measured
 # at 8f09dbdf.
-if ! python3 tools/qa/prepush.py --summary; then
-  echo "push: REFUSED - an offline check reds; nothing was pushed. A gate would find it at the cost of a dispatch." >&2
-  exit 1
-fi
+# THE WALL CAN KILL THIS SCRIPT ITSELF, so it says the same thing the pass would: an unfinished pass is not a verdict.
+trap 'echo "push: INCOMPLETE - the offline pass was stopped before it finished, so it has no verdict on this tree. Nothing was pushed and nothing failed: run the push again and the pass resumes where it stopped." >&2; exit 3' TERM INT
+# THREE OUTCOMES, BECAUSE A REFUSAL THAT MEANS TWO THINGS MEANS NOTHING. RED is a verdict about the tree; INCOMPLETE is
+# the pass running out of wall with nothing failed, and the next push resumes it. They used to share an exit code, so
+# "push refused" could not be told apart from "the tree is bad".
+python3 tools/qa/prepush.py --summary
+rc=$?
+case "$rc" in
+  0) : ;;
+  1) echo "push: RED - a subject above failed, which is a verdict about this tree; nothing was pushed. A gate would find it at the cost of a dispatch." >&2
+     exit 1 ;;
+  3) echo "push: INCOMPLETE - the offline pass did not finish, so it has no verdict on this tree. Nothing was pushed and nothing failed: run the push again and the pass resumes where it stopped." >&2
+     exit 3 ;;
+  *) echo "push: REFUSED - prepush exited $rc, which is neither a pass, a red, nor an unfinished pass; nothing was pushed." >&2
+     exit 1 ;;
+esac
 if ! bash tools/qa/derived_tables.sh --check; then
   echo "push: REFUSED - a derived table is stale; nothing was pushed. Regenerate with tools/qa/derived_tables.sh --stage" >&2
   exit 1
