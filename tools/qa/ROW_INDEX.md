@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 426 carry a guard, 224 derived, 202 proximity (47%), and 14 of the proximity rows name the default the row does read. Of the derived rows, 67 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1270 rows below, 504 name a step, 19 say ambiguous with the rows that name the id and no step, 9 say CONFLICT, and 738 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1270 rows below, 513 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 738 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -853,17 +853,17 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R03-EXPAND | r03_tab_rows.sh | 231 | asserting | - | - | - |
 | R03-TABRENAME | r03_tab_rows.sh | 220 | asserting | - | - | - |
 | R04 | run_f01_f22.sh | 1568 | asserting | - | - | - |
-| R05-CLOSE | run_f01_f22.sh | 1149 | asserting | - | - | CONFLICT: F06 and R05 |
-| R05-COPYMODE | run_f01_f22.sh | 1147 | asserting | - | - | CONFLICT: F06 and R05 |
-| R05-CTRLC | run_f01_f22.sh | 1167 | control | - | - | CONFLICT: F06 and R05 |
-| R05-CTRLC | run_f01_f22.sh | 1169 | manual | - | - | CONFLICT: F06 and R05 |
-| R05-CTRLC | run_f01_f22.sh | 1189 | control | - | - | CONFLICT: F06 and R05 |
-| R05-CTRLC | run_f01_f22.sh | 1191 | manual | - | - | CONFLICT: F06 and R05 |
-| R05-CTRLC | run_f01_f22.sh | 1193 | control | - | - | CONFLICT: F06 and R05 |
-| R05-SECOND | run_f01_f22.sh | 1143 | asserting | - | - | CONFLICT: F06 and R05 |
+| R05-CLOSE | run_f01_f22.sh | 1149 | asserting | - | - | R05 |
+| R05-COPYMODE | run_f01_f22.sh | 1147 | asserting | - | - | R05 |
+| R05-CTRLC | run_f01_f22.sh | 1167 | control | - | - | R05 |
+| R05-CTRLC | run_f01_f22.sh | 1169 | manual | - | - | R05 |
+| R05-CTRLC | run_f01_f22.sh | 1189 | control | - | - | R05 |
+| R05-CTRLC | run_f01_f22.sh | 1191 | manual | - | - | R05 |
+| R05-CTRLC | run_f01_f22.sh | 1193 | control | - | - | R05 |
+| R05-SECOND | run_f01_f22.sh | 1143 | asserting | - | - | R05 |
 | R05-SEL | r05_copy_rows.sh | 112 | manual | - | - | - |
 | R05-SEL | r05_copy_rows.sh | 122 | asserting | - | - | - |
-| R05-SWITCH | run_f01_f22.sh | 1145 | asserting | - | - | CONFLICT: F06 and R05 |
+| R05-SWITCH | run_f01_f22.sh | 1145 | asserting | - | - | R05 |
 | R06-CARET | caret_rows.sh | 1136 | manual | - | EP (proximity) | R06 |
 | R06-CARET | caret_rows.sh | 1139 | manual | - | EP (proximity) | R06 |
 | R06-CARET | caret_rows.sh | 1142 | manual | - | EP (proximity) | R06 |
