@@ -21,6 +21,7 @@
 # script that sources this emitter without lib/anr.inc.sh would expand an unset name - unassigned_reads_check.py is right
 # about that, and the answer is not to make every caller adopt the reader: it is to say here that the name is optional.
 CRASH_WHY=${CRASH_WHY:-}
+. "$(dirname "${BASH_SOURCE[0]}")/row_cell_text.inc.sh"   # row_flatten: the cells are flattened at assembly
 
 resn() { local r=MANUAL
   # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED. This ran `alive || r=FAIL` unguarded, so a lost emulator wrote FAIL on a
@@ -34,7 +35,13 @@ resn() { local r=MANUAL
     if crashed "${ROWLOG:-}"; then r=FAIL
     elif [ "${CRASH_KIND:-}" = nowindow ]; then set -- "$1" "$2" "$3" "$4 [HARNESS: no log window, so the crash check read nothing: ${CRASH_WHY}]"; fi
   fi
-  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
+  # THE CELLS ARE FLATTENED AT ASSEMBLY, as row_cells' res and resm flatten theirs. This emitter wrote its four cells raw,
+  # so a '|' or a newline in a feature or evidence string split the row - and 25 of the copies it replaces flatten. The
+  # sanitiser is its own file precisely so this library can have it without inheriting res() and resm().
+  row_flatten "$1"; local i=$ROWCELL
+  row_flatten "$2"; local f=$ROWCELL
+  row_flatten "NO-SIGNAL: $4"; local e=$ROWCELL
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 
 # THE WINDOW IS CLOSED BY THE EMITTER, so a script cannot write a row and leave the next one looking at the whole log.
 . "$(dirname "${BASH_SOURCE[0]}")/row_window.inc.sh"
