@@ -173,9 +173,9 @@ def run(qa, baseline_path, list_only=False):
               'definition wins and the evidence gate never runs in this script'
               % (f, shadowed[(f, e)], PROVIDERS[e], e))
     for f, e in stale:
-        print('::error file=tools/qa/%s::is on the shadow baseline for %s() and no longer shadows it (it does not source '
-              '%s, which is the file that provides %s()) - take the line out, the list only shrinks'
-              % (f, e, PROVIDERS.get(e, 'its provider'), e))
+        print('::error file=tools/qa/%s::is on the shadow baseline for %s() and there is no such shadow any more - either '
+              'the definition is gone, or the file no longer sources %s, which is what provides %s(). Take the line out, '
+              'the list only shrinks' % (f, e, PROVIDERS.get(e, 'the lib'), e))
     for f, e in sorted(unknown):
         print('::error file=tools/qa/%s,line=%d::defines %s(), which the provider map does not name - add the file that '
               'provides it to PROVIDERS, so this check can tell a shadow from a plain copy' % (f, unknown[(f, e)], e))
