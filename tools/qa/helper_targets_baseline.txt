@@ -28,11 +28,17 @@
 #   B. DECLARED, TARGET ON THE TREE, STILL GREEN WHEN BROKEN (12) - the fixture claims to read the helper and does not
 #      red when it is broken. A finding about the fixture rather than a missing declaration; shrinks the same way.
 #
-#   C. NO DECLARATION COULD ACT (1) - kill_restore_selftest.sh checks that the mutation harness puts back every file it
+#   C. NO DECLARATION COULD ACT (2) - kill_restore_selftest.sh checks that the mutation harness puts back every file it
 #      mutates when it is killed. What it drives is the harness's own restore trap, which is Python, and the shell
 #      operator can only flip a comparison inside a shell file, so any declaration it could make would leave the subject
 #      green when broken - the finding this file exists to avoid. It proves itself the other way instead: it reds on a
 #      harness without the trap (subject c19b60e7 against HEAD 77bbd598) and passes on one with it.
+#      row_precondition_selftest.sh joined this kind on 2026-12-14: its declaration is lib/row_precondition.inc.sh, which it
+#      drives through four callers' own bodies, and the shell operator can only flip a comparison - the library contains
+#      none, because its whole body is string assembly (row_flatten, an echo, mark_written, the close). Declaring anything
+#      else would be a target that cannot act: breaking fold_mc_rows.sh leaves it green because the fixture reads that file's
+#      TEXT, not its comparisons. What it does prove is exact: the four callers' rows are compared character for character,
+#      which is how a changed sentence in any of them fails the fixture.
 anr_keyline.py
 anr_trace_read.py
 control_legs_check.py
@@ -68,3 +74,4 @@ unassigned_reads_check.py
 ux2_exits_selftest.sh
 ux2_menuscroll_selftest.sh
 verdict_selftest.sh
+row_precondition_selftest.sh
