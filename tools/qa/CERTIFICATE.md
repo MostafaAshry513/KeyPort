@@ -469,3 +469,80 @@ Not covered:
 - `gap_rows.sh`'s one NO-SIGNAL row (GAP-FS-REVOKE, MANUAL, `review_by 2026-12-21`): the run could not read its own probe.
   That is a harness read failure and it is recorded as a gap in the gate entry, not as a product finding.
 - The product's behaviour at any sha other than `0f648853`. The harness sha names the scripts, not the app.
+
+---
+
+## 2026-12-14 - run 49389014918
+
+- Product: `0f648853fd774201e8ac6420025cb756e9416342` - the tip of `main` when this run was dispatched, and `origin/main`
+  still reads it. Build run `49237876535`.
+- Harness: `84592f98d7b395c2c9cf0f54b1b275d112f6fb2c` (branch `qa/land-keyboard-flow`).
+- The run: 22 jobs, all success, 21m58s (`2026-12-14T20:47:28Z` to `21:09:26Z`), attempt 1. **Fifteen EXPECTED members**,
+  the fourteen row scripts plus `apk-static` as an inline job. The other six jobs are gates on the run and NOT members:
+  `gate-entry`, `host-checks`, `self-tests-can-fail`, `one-candidate-or-refusal`, `gate-entry-post`, `aggregate`.
+- Ledgers: the fifteen `results-*` artifacts of this run, collected into `tools/qa/ledgers/49389014918.tsv`; the aggregate
+  is artifact `16810780510`.
+- Certified rows, all PASS in this run: KFLOW-OPEN, KFLOW-SAVE, KFLOW-TERM, KFLOW-RETURN, KFLOW-GRANT.
+
+**F03 is Verified by this run.**
+
+**The headline is 1.8 of 100.0 on `0f648853`, F03 alone.** `tools/progress.py` prints 2.8 of 100.0, and that figure has to
+be written out in full wherever it appears: 2.8 **including R18, whose product `4879dcb4` is not an ancestor of `main` and
+is not on the build anyone installs**. A bare "2.8" would be a number that counts a step measured on a product the phone
+does not run.
+
+**What this certificate buys is a newer harness, not a point.** F03 was already certified at harness `e7637392` by run
+49273363230; this run certifies the same four clauses at `84592f98`. The bar reads 1.8 on this product before and after.
+
+What is new here, and it is about the instrument rather than the score: this is the first certificate whose gate entries
+are the bytes the gate measured. `gate-entry-post` reads "14 fresh, 0 re-certified by this run, 0 stale, 0 unreadable, 0
+deferred, 0 with no evidence in run 49389014918". The entries were refreshed from run 49382005346's own ledgers in commit
+`84592f98`, so no entry in this tree was re-certified by the run that also measured it.
+
+Scope: on one build, a folder and a file are opened with the picker opened inside the project folder from the launch's own
+document URI and navigated by injected keys, a keyboard edit and Ctrl+S write exactly the expected bytes to the selected
+project file, Ctrl+J returns focus to the editor and a new keystroke lands and saves, and the folder the picker confirmed
+is held as a persisted grant so the project and its saved bytes come back after `am force-stop` with no picker. The grant
+itself is taps in this run and the row says so.
+
+What the run wrote, counted from the fifteen ledgers rather than from the aggregate: 262 rows - 223 PASS, 39 MANUAL, 0
+FAIL. The aggregate's own table agrees row for row (PASS 223, MANUAL 39, every member `OK n of n`). MANUAL and NO-SIGNAL
+never roll up to PASS, and the MANUAL column counts a NO-SIGNAL row as well because `resn()` writes one as MANUAL with
+"NO-SIGNAL: " at the front of its evidence.
+
+**Which rows carry weight and which do not.** F03 is the only step on this tree whose Checks cell declares criterion-level
+claims that this run's rows answer: four clauses, KFLOW-OPEN, KFLOW-SAVE, KFLOW-RETURN, KFLOW-GRANT, all four PASS.
+KFLOW-TERM is a fifth PASS row of the flow script and no clause of F03, so it certifies a row and adds no weight. The other
+218 PASS rows belong to steps whose cells are plain lists of ids and no brackets, and a plain list declares what a row
+asserts but not which clause of which step it answers - so those rows are certified here as rows and counted nowhere in the
+instrument. That is the declaration gap, not a measurement gap.
+
+Limits:
+
+- Geometry: landscape 2400x1080 at density 420, set and asserted by the flow script itself - `geometry.txt` in the
+  artifact reads `Physical size: 1080x2400 / Override size: 2400x1080 / Physical density: 420`. This entry makes no
+  rotation claim and no portrait claim.
+- The grant leg was proven after `am force-stop`, a cold process restart (`restart.xml`, `restart-bytes.txt`). It does not
+  cover an LMK kill or a death under memory pressure.
+- The persisted grant is evidenced by `restart.xml` and `restart-bytes.txt`, not by a `dumpsys` grant record.
+- The open mode is `hybrid` and is named in the gate entry's `mode` field for this member only. **A null `mode` on the other
+  thirteen entries is not "unknown mode":** only the flow script has an open mode to declare.
+- The population in each gate entry is three numbers and they are not an equality: `written` counts the rows in the results
+  file, `declared` counts the ids the index declares, `matched` counts the declared ids found in the file. The invariants
+  are `matched == declared` and `written >= declared`. caret_rows is 34/31 and gate_walk is 28/17 for that reason. **Do not
+  "fix" this back to an equality.**
+- The entry populations are solo numbers and this certificate is a gate: gate_walk ran with `GATE_WALK_ONLY` here, so
+  `results-gate_walk.sh` holds 15 rows (15 PASS) against the entry's 28. Read an entry's population as its solo run's, and
+  the ledger's row count as this run's.
+- `gap_rows.sh`'s one NO-SIGNAL row (GAP-FS-REVOKE, MANUAL, `review_by 2026-12-21`): the row could not read its own probe
+  and it does not yet name which cause stopped it. Its evidence says fs-cat2 is empty with the control token arriving 0
+  times, and the app's pid after the revoke is 12179 while the two shells this run started are 8408 and 10376 - a revoke
+  that restarts the app leaves a process that has never opened a shell. The row refuses correctly; naming that cause in the
+  row itself is held on a branch and is not in this tree.
+
+Not covered:
+
+- Any step other than F03. The 218 PASS rows named above certify rows, not weight, because no step declares them as clauses.
+- The 19 steps whose ROADMAP status is verified and which no run on this tree has re-earned: 52.7 points, claimed and not
+  counted.
+- Any row on any sha other than the ones this entry names.
