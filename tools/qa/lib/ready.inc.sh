@@ -35,7 +35,7 @@ _fresh_dump() { # NAME : the screen as this call took it, or non-zero with _FRES
   $A shell rm -f "$dev" >/dev/null 2>&1
   t0=$($A shell date +%s 2>/dev/null | tr -d '\r')
   msg=$($A shell uiautomator dump "$dev" 2>&1); rc=$?
-  if [ "$rc" -eq 0 ]; then
+  if [ "$rc" -ne 0 ]; then
     _FRESH_DUMP_WHY="the dump command failed (exit $rc): $(printf '%s' "$msg" | tr -d '\r' | head -1)"
     return 1
   fi
