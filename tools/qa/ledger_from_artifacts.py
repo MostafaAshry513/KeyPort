@@ -32,10 +32,13 @@ API = 'https://api.github.com/repos/MostafaAshry513/KeyPort'
 
 
 def token():
-    for name in ('GITHUB_TOKEN', 'GH_TOKEN'):
-        if os.environ.get(name):
-            return os.environ[name]
-    return None
+    """The two names GitHub sets for the same credential, each read as a LITERAL key.
+
+    The loop this replaces read os.environ.get(name) with a computed key, and env_reads_check refused it: a key built at
+    runtime cannot be matched against the variable a workflow maps, so the read was invisible to the check that exists to
+    prove every read is satisfied. Two literal reads with a default say the same thing and can be seen.
+    """
+    return os.environ.get('GITHUB_TOKEN', '') or os.environ.get('GH_TOKEN', '') or None
 
 
 class _NoAuthOnRedirect(urllib.request.HTTPRedirectHandler):
