@@ -151,6 +151,28 @@ ctl_lines=$(grep -c '' "$d/results.md" 2>/dev/null || true)
 check "CONTROL: the pre-patch writer splits a piped cell into seven fields (it is ${ctl_nf:-0})" '[ "${ctl_nf:-0}" = 7 ]'
 check "CONTROL: and a newline becomes a second ledger line (two calls wrote ${ctl_lines:-0} line(s), expect 3)" '[ "${ctl_lines:-0}" = 3 ]'
 
+# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, proved on the real emitter in both directions. This is the guard resm
+# was missing: with adb unreachable the row keeps MANUAL and its NO-SIGNAL evidence, and with adb reachable but the app dead
+# it is still a FAIL, because that is a measurement. resn's guard was proved by hand when it landed (1352b236) and left no
+# case; this one leaves the case.
+lostdir="$tmp/lost"; mkdir -p "$lostdir"; : > "$lostdir/results.md"; : > "$lostdir/logcat-full.txt"
+cat > "$lostdir/run.sh" <<'EOS'
+set -u
+OUT="$1"
+. "tools/qa/lib/row_cells.inc.sh"
+alive() { return 1; }
+crashed() { return 1; }
+adb() { return 1; }        # no device
+resm LOST "a feature" 1 "the dump failed"
+adb() { return 0; }        # a device adb can see
+resm REACH "a feature" 1 "the dump failed"
+EOS
+( cd "$(pwd)" && bash "$lostdir/run.sh" "$lostdir" >/dev/null 2>&1 )
+lost_row=$(grep '^| LOST ' "$lostdir/results.md" 2>/dev/null | head -1)
+reach_row=$(grep '^| REACH ' "$lostdir/results.md" 2>/dev/null | head -1)
+check "resm with NO device keeps MANUAL, not FAIL (row: ${lost_row:-missing})" 'printf "%s" "$lost_row" | grep -q "| MANUAL |"'
+check "resm with a device and a dead app is still FAIL (row: ${reach_row:-missing})" 'printf "%s" "$reach_row" | grep -q "| FAIL |"'
+
 echo "row_cells_selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ] || exit 1
 exit 0
