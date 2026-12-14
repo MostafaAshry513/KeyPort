@@ -48,6 +48,12 @@ CHECKS = [
     # suffix. The self-test is what the gate can run (the fetch needs a token, and a check that needs one must say so
     # rather than pass quietly).
     ('ledger from artifacts self-test', [PY, 'tools/qa/ledger_from_artifacts.py', '--self-test'], {}),
+    # THE OFFLINE HALF OF THE GATE ENTRY CHECK. gate_entry_check reads each entry's ledger from the run, so it needs a token
+    # and GITHUB_REPOSITORY and cannot run before a dispatch - which is how a refreshed entry went out with every closure
+    # blob recomputed and sources_sha256 left at its old value, reding gate-entry twenty seconds into run 49284721818.
+    # These are the four fields an entry can be checked on with the tree alone.
+    ('entry fields check', [PY, 'tools/qa/entry_fields_check.py'], {}),
+    ('entry fields check self-test', [PY, 'tools/qa/entry_fields_check.py', '--self-test'], {}),
     ('wf_lint', [PY, 'tools/qa/wf_lint.py'], {}),
     # THE SCREEN READERS ARE PINNED TO REAL DUMPS. Every BIG and ENC row's verdict comes from a reader that parses what the app
     # rendered, so a wording change anywhere reds this check here instead of a device run - the shape the empty status line taught.
