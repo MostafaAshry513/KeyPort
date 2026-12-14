@@ -83,11 +83,92 @@ ROWS=(KFLOW-OPEN KFLOW-SAVE KFLOW-TERM KFLOW-RETURN KFLOW-GRANT)
 OPENMODE=${LAND_OPEN:-$(cat "$(dirname "$0")/land_open_mode" 2>/dev/null | tr -d '[:space:]')}
 OPENMODE=${OPENMODE:-keys}
 FEAT=(
- "landscape: folder and file opened with $(if [ "$OPENMODE" = tap ]; then echo 'TAPS AS SETUP - this build cannot open by keys, so this row is NOT the keyboard claim'; else echo 'injected keys only, no touch on the open path'; fi)"
+ "landscape: folder and file opened with $(case "$OPENMODE" in tap) echo 'TAPS AS SETUP - the picker cannot be ENTERED by keys on this emulator image (runs 49064311635, 49065932247), so this row is not the keyboard claim';; hybrid) echo 'the picker opened INSIDE the folder by injected keys only - the initial-URI hinge - and the grant step is TAP AS SETUP because the same image cannot be navigated by keys';; *) echo 'injected keys only, no touch on the open path';; esac)"
  'landscape: a keyboard edit and Ctrl+S write exactly the expected bytes to the selected project file'
  'landscape: Ctrl+J, the command echo read back before Enter, and cat flow.py printing the saved line in the visible pane'
  'landscape: Ctrl+J returns focus to the editor, a new keystroke lands in the document and saves'
  'the folder the picker confirmed is held as a persisted grant: the project and the saved bytes come back after the app is killed and restarted, with no picker')
+# A RUN THAT NEVER REACHED THE APP MEASURED NOTHING, AND IT MUST SAY SO IN ITS OWN LEDGER. Without this, a failed
+# install or an unapplied geometry writes no row at all: results.md carries the header only, the process status is
+# run_flow's return value, and qa-multi.yml annotates exit 1 as a product failure - so a leg that installed nothing
+# enters the record as "a row went red". The five rows are written as NO-SIGNAL with the reason, so the ledger says
+# what happened, and the exit is 2, which means "measured nothing". This is not a second row gate: it is the same
+# emitter the stopped stages use, with the one reason no stage can write, because no stage was reached.
+# THE PICKER MUST BE GONE BEFORE THE APP'S TREE IS READ. A project.xml whose package is documentsui is the picker still
+# up, and the assertion after it would report "$file did not appear in the KeyPort tree" - a product-looking red for a UI
+# state. The app's own focus is waited for and written down whether it arrives or not, so the artifact says which happened.
+app_foreground() { # up to 15s
+  local i
+  for i in $(seq 1 15); do
+    adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus > "$OUT/project.window.txt"
+    grep -q 'mCurrentFocus=.*app.keyport.ide' "$OUT/project.window.txt" && return 0
+    sleep 1
+  done
+  return 1
+}
+
+# THE GRANT BY TAP, WITH EVERY BRANCH DECIDED BY A FRAME THE RUN ALREADY TOOK rather than by an assumption about where the
+# picker starts. That distinction is the whole point: in tap mode the picker opens at the volume ROOT (the app passes no
+# initial URI - folderLauncher.launch(null) at MainActivity.kt:347/:497/:2065), so the path is root -> Documents -> the
+# folder row. In hybrid mode the keys path has already handed the app the folder, so the picker opens INSIDE it and there
+# is no folder row to tap; tapping one there would block with "the tap on KpFlow did not land" and blame the picker for a
+# screen that never existed. So this keys on picker-open.xml, and GRANT_HOW records which branch ran for the row's cell.
+GRANT_HOW=""
+grant_by_tap() {
+  if xml picker-open present "$file"; then
+    GRANT_HOW="the picker was already inside $project (picker-open.xml lists $file); the grant below is taps"
+  elif xml picker-open present "$project"; then
+    GRANT_HOW="the picker was at the parent listing (picker-open.xml); tapped the $project row (picker-folder.xml), then USE THIS FOLDER and ALLOW"
+    control_tap picker-folder "$project" || { blocked picker "the tap on $project did not land (see picker-folder.xml)"; return 1; }
+    sleep 1
+  else
+    GRANT_HOW="the picker was at the volume root (picker-open.xml); tapped Documents then the $project row (picker-folder.xml), then USE THIS FOLDER and ALLOW"
+    control_tap picker-doc Documents || { blocked picker 'the tap on Documents did not land (see picker-folder.xml, the frame that shows the Documents listing)'; return 1; }
+    sleep 1
+    control_tap picker-folder "$project" || { blocked picker "the tap on $project did not land (see picker-folder.xml)"; return 1; }
+    sleep 1
+  fi
+  control_tap picker-use 'USE THIS FOLDER' || { blocked picker "the tap on USE THIS FOLDER did not land (see picker-use.xml)"; return 1; }
+  sleep 2
+  probe picker-confirm || { blocked picker-confirm "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
+  if xml picker-confirm present 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
+  return 0
+}
+
+# THE KEYS HALF: palette -> the command -> the path prompt -> the picker opening INSIDE the folder. :368-369 is the hinge
+# of the whole milestone - it is the only assertion in this suite that tests whether the app opens the picker at the folder
+# it was given, i.e. that EXTRA_INITIAL_URI is honoured - so it stays exactly as it was, and every mode that runs keys runs
+# it.
+keys_open_to_picker() {
+  cshift 44; sleep 2                    # Ctrl+Shift+P: the command palette, commands mode
+  probe palette-open || { blocked palette "no readable hierarchy after Ctrl+Shift+P: $PROBE_WHY"; return 1; }
+  type_text 'File: Open Folder at Path'; sleep 1
+  probe palette-typed || { blocked palette "no readable hierarchy after typing the command name: $PROBE_WHY"; return 1; }
+  xml palette-typed present 'File: Open Folder at Path' || { blocked palette 'the command "File: Open Folder at Path" is not in the palette (this build does not carry it)'; return 1; }
+  key $ENTER; sleep 2
+  probe folder-prompt || { blocked prompt "no readable hierarchy after Enter on the command: $PROBE_WHY"; return 1; }
+  # THE PROMPT RENDERS AS TWO NODES: "<label>: " and the path itself.
+  xml folder-prompt contains 'Folder path:' || { blocked prompt 'Enter on the command did not open the Folder path prompt (see folder-prompt.xml)'; return 1; }
+  type_text '/KpFlow'; sleep 1
+  probe folder-path || { blocked prompt "no readable hierarchy after typing the folder name: $PROBE_WHY"; return 1; }
+  xml folder-path contains 'Folder path:' || { blocked prompt 'the prompt label is gone after typing (see folder-path.xml)'; return 1; }
+  xml folder-path contains "$fspath" || { blocked prompt "the prompt does not hold $fspath (see folder-path.xml)"; return 1; }
+  key $ENTER; sleep 3
+  probe picker-open || { blocked picker "no readable hierarchy after Enter on the path: $PROBE_WHY"; return 1; }
+  xml picker-open present 'USE THIS FOLDER' || { blocked picker 'Enter on the path did not reach the folder picker'; return 1; }
+  xml picker-open present "$project" || { blocked picker "the picker opened at its own root, not inside $project: EXTRA_INITIAL_URI was not honoured (see picker-open.xml, picker-open.window.txt)"; return 1; }
+  return 0
+}
+
+stop_before_app() { # $1 = why
+  printf 'Stopped before any row: %s\n' "$1" | tee "$OUT/stop.txt" >&2
+  local i
+  for i in $(seq 0 $((${#ROWS[@]} - 1))); do
+    resn "${ROWS[$i]}" "${FEAT[$i]}" "the run never reached the app - $1"
+  done
+  exit 2
+}
+
 STAGE=0
 blocked() { # $1 = stage name, $2 = why : writes a NO-SIGNAL row for this stage and every stage after it, then stops
   frame "stopped-${1}"
@@ -308,13 +389,13 @@ edit_digit() { # $1 = the digit that replaces the last character of the single-l
   key $MOVE_END; sleep 0.4; key $DEL; sleep 0.4; key "$1"; sleep 0.4; ctrl 47; sleep 2
 }
 run_flow() {
-  adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
+  adb wait-for-device && adb install -r -t "$APK" >/dev/null || stop_before_app "adb install of $APK failed, so nothing was installed"
   adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
   adb shell settings put global window_animation_scale 0
   adb shell settings put global transition_animation_scale 0
   adb shell settings put global animator_duration_scale 0
   { adb shell wm size; adb shell wm density; } > "$OUT/geometry.txt" 2>&1
-  grep -q 'Override size: 2400x1080' "$OUT/geometry.txt" || { echo "geometry was not applied: $(tr '\n' ' ' < "$OUT/geometry.txt")" >&2; return 1; }
+  grep -q 'Override size: 2400x1080' "$OUT/geometry.txt" || stop_before_app "the geometry was not applied: $(tr '\n' ' ' < "$OUT/geometry.txt")"
   adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
   LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true' EXIT
   anr_suppress "$OUT" setup || true
@@ -323,58 +404,40 @@ run_flow() {
   printf 'value = 2\n' > "$OUT/saved-expected.txt"
   printf 'value = 3\n' > "$OUT/return-expected.txt"
   local dir=/sdcard/Documents/KpFlow fspath=/storage/emulated/0/Documents/KpFlow project=KpFlow file=flow.py
-  adb shell mkdir -p "$dir" >/dev/null && adb push "$OUT/initial.txt" "$dir/$file" >/dev/null || return 1
+  adb shell mkdir -p "$dir" >/dev/null && adb push "$OUT/initial.txt" "$dir/$file" >/dev/null || stop_before_app "the fixture could not be pushed to $dir/$file"
   adb exec-out cat "$dir/$file" > "$OUT/fixture-on-device.txt"
 
   fresh clear || { blocked start "${FRESH_FAILED:-the cold start did not report a reason}"; return 1; }
 
-  # ---- 1. project and file, by keys ----------------------------------------------------------------
+  # ---- 1. project and file, in one of three open modes ---------------------------------------------
   STAGE=0
   if [ "$OPENMODE" = tap ]; then
-    # SETUP, NOT EVIDENCE: the picker cannot be entered by keys on this build, so the folder is opened the way a person
-    # would with a finger, and only the stages after it are the keyboard claim.
+    # SETUP, NOT EVIDENCE, AND THE LIMIT IS THE IMAGE RATHER THAN THE APP. The picker cannot be ENTERED by keys on this
+    # emulator image: runs 49064311635 and 49065932247 sent three key kinds, 24 presses each from an untouched picker, and
+    # focus never left its own button. The app itself carries the keyboard route - Ctrl+Shift+O is "File: Open Folder" in
+    # the command table (MainActivity.kt:347) and it is what opens the picker below - so what fails here is entering the
+    # picker, not opening it. Only the stages after the grant are the keyboard claim in this mode.
     cshift 43; sleep 3
     probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
     xml picker-open present 'USE THIS FOLDER' || { blocked picker 'Ctrl+Shift+O did not reach the folder picker'; return 1; }
-    if ! xml picker-open present "$project"; then
-      control_tap picker-doc Documents || { blocked picker 'the tap on Documents did not land (see picker-doc.xml)'; return 1; }
-      sleep 1
-    fi
-    control_tap picker-folder "$project" || { blocked picker "the tap on $project did not land (see picker-folder.xml)"; return 1; }
-    sleep 1
-    control_tap picker-use 'USE THIS FOLDER' || { blocked picker 'the tap on USE THIS FOLDER did not land (see picker-use.xml)'; return 1; }
-    sleep 2
-    probe picker-confirm || { blocked picker-confirm "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
-    if xml picker-confirm present 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
+    grant_by_tap || return 1
   else
-  # THE FOLDER IS NAMED, NOT NAVIGATED TO. The system picker cannot be entered by keys (runs 49064311635 and
-  # 49065932247: three key kinds, 24 presses each from untouched pickers, focus never leaving its own button), so this
-  # path types the folder into KeyPort and lets the app open the picker inside it. Everything from there is keys.
-  cshift 44; sleep 2                    # Ctrl+Shift+P: the command palette, commands mode
-  probe palette-open || { blocked palette "no readable hierarchy after Ctrl+Shift+P: $PROBE_WHY"; return 1; }
-  type_text 'File: Open Folder at Path'; sleep 1
-  probe palette-typed || { blocked palette "no readable hierarchy after typing the command name: $PROBE_WHY"; return 1; }
-  xml palette-typed present 'File: Open Folder at Path' || { blocked palette 'the command "File: Open Folder at Path" is not in the palette (this build does not carry it)'; return 1; }
-  key $ENTER; sleep 2
-  probe folder-prompt || { blocked prompt "no readable hierarchy after Enter on the command: $PROBE_WHY"; return 1; }
-  # THE PROMPT RENDERS AS TWO NODES: "<label>: " and the path itself.
-  xml folder-prompt contains 'Folder path:' || { blocked prompt 'Enter on the command did not open the Folder path prompt (see folder-prompt.xml)'; return 1; }
-  type_text '/KpFlow'; sleep 1
-  probe folder-path || { blocked prompt "no readable hierarchy after typing the folder name: $PROBE_WHY"; return 1; }
-  xml folder-path contains 'Folder path:' || { blocked prompt 'the prompt label is gone after typing (see folder-path.xml)'; return 1; }
-  xml folder-path contains "$fspath" || { blocked prompt "the prompt does not hold $fspath (see folder-path.xml)"; return 1; }
-  key $ENTER; sleep 3
-  probe picker-open || { blocked picker "no readable hierarchy after Enter on the path: $PROBE_WHY"; return 1; }
-  xml picker-open present 'USE THIS FOLDER' || { blocked picker 'Enter on the path did not reach the folder picker'; return 1; }
-  xml picker-open present "$project" || { blocked picker "the picker opened at its own root, not inside $project: EXTRA_INITIAL_URI was not honoured (see picker-open.xml, picker-open.window.txt)"; return 1; }
-  choose picker-use 'USE THIS FOLDER' tab || { blocked picker-use "$CHOOSE_WHY (see picker-use-*.focus.txt)"; return 1; }
-  enter_default picker-confirm ALLOW || choose picker-confirm-tab ALLOW tab || { blocked picker-confirm 'the system confirmation dialog was not dismissed by keys (see picker-confirm*.focus.txt)'; return 1; }
+    # THE FOLDER IS NAMED, NOT NAVIGATED TO, because the image cannot be navigated by keys (the two runs above).
+    keys_open_to_picker || return 1
+    if [ "$OPENMODE" = hybrid ]; then
+      # THE HINGE IS MEASURED BY KEYS AND THE GRANT IS FINISHED BY TAP, DECLARED AS SETUP. keys_open_to_picker has already
+      # asserted that the picker's own first frame holds USE THIS FOLDER and the folder name - the initial-URI claim - and
+      # the same image that cannot be entered by keys cannot be walked by TAB to USE THIS FOLDER either. So the grant step
+      # is taps, the row's evidence says so in those words, and the four rows after it never touch the picker again.
+      grant_by_tap || return 1
+    else
+      choose picker-use 'USE THIS FOLDER' tab || { blocked picker-use "$CHOOSE_WHY (see picker-use-*.focus.txt)"; return 1; }
+      enter_default picker-confirm ALLOW || choose picker-confirm-tab ALLOW tab || { blocked picker-confirm 'the system confirmation dialog was not dismissed by keys (see picker-confirm*.focus.txt)'; return 1; }
+    fi
   fi
-  sleep 2; probe project || { blocked project "no readable hierarchy after the folder was granted: $PROBE_WHY"; return 1; }
-  xml project present "$file" || { blocked project "$file did not appear in the KeyPort tree after the folder was granted"; return 1; }
-  xml picker-open present "$file" || { blocked picker-inside "the picker shows $project but not $file, so it is not inside it (see picker-open.xml)"; return 1; }
-  choose picker-use 'USE THIS FOLDER' tab || { blocked picker-use "$CHOOSE_WHY (see picker-use-*.focus.txt)"; return 1; }
-  enter_default picker-confirm ALLOW || choose picker-confirm-tab ALLOW tab || { blocked picker-confirm 'the system confirmation dialog was not dismissed by keys (see picker-confirm*.focus.txt)'; return 1; }
+  # THE PICKER IS NOT THE APP'S TREE. Read the app's own focus first, so a picker left up by the grant cannot make the next
+  # assertion read as "$file did not appear in the KeyPort tree" - a product-looking red for a UI state.
+  app_foreground || { blocked project "the folder picker is still the focused window after the grant, so the app's tree was never read (see project.window.txt)"; return 1; }
   sleep 2; probe project || { blocked project "no readable hierarchy after the folder was granted: $PROBE_WHY"; return 1; }
   xml project present "$file" || { blocked project "$file did not appear in the KeyPort tree after the folder was granted"; return 1; }
   cshift 33; sleep 2                    # Ctrl+Shift+E -> Explorer, focus in the tree
@@ -386,7 +449,7 @@ run_flow() {
   xml opened editor 'value = 1
 ' || { blocked open-file "Enter on the tree row did not leave the fixture document focused in the editor (see opened.xml, opened.focus.txt)"; return 1; }
   frame opened
-  res KFLOW-OPEN "${FEAT[0]}" 1 "geometry.txt picker-open.xml picker-documents-*.xml picker-project-*.xml picker-use-*.xml project.xml tree-sel.xml opened.xml opened.png opened.focus.txt (keys only: Ctrl+Shift+O, Ctrl+Shift+E, Enter)"
+  res KFLOW-OPEN "${FEAT[0]}" 1 "${GRANT_HOW:+grant: $GRANT_HOW; }geometry.txt picker-open.xml picker-folder*.xml picker-use*.xml picker-confirm*.xml project.xml tree-sel.xml opened.xml opened.png opened.focus.txt ($(case "$OPENMODE" in tap) echo 'opened by taps as setup; keys from the tree on: Ctrl+Shift+E, End, Enter';; hybrid) echo 'keys to the hinge: Ctrl+Shift+P, the command, the path prompt, Enter; taps for the grant; keys after it: Ctrl+Shift+E, End, Enter';; *) echo 'keys only: Ctrl+Shift+O, Ctrl+Shift+E, Enter';; esac))"
 
   # ---- 2. a known edit, saved, proved by bytes ----------------------------------------------------
   STAGE=1
@@ -454,3 +517,10 @@ run_flow() {
   return 0
 }
 run_flow
+run_flow
+# THE RUN'S EXIT COMES FROM THE LEDGER, NOT FROM run_flow's RETURN VALUE. run_flow returns 1 for a stopped stage, a
+# red row and a setup failure alike, and qa-multi.yml reads exit 1 as a product failure; the tail derives the status
+# from results.md instead - NO-SIGNAL (unbought), INVALID, PRECONDITION and a run with no PASS row exit 2, a FAIL row
+# does not drive the exit at all (GATE 20: the code reports measurement, not findings; the job's row gate is what turns
+# a FAIL row into a red job).
+. "$(cd "$(dirname "$0")" && pwd)/lib/exit_tail.inc.sh"
