@@ -115,12 +115,43 @@ def clear_harness_debris(root=None):
     for line in _git(root, 'status', '--porcelain', '-uall').splitlines():
         if not line.startswith('?? '):
             continue
-        rel = line[3:].strip()
+        parts = line.split(maxsplit=1)
+        rel = parts[1].strip() if len(parts) > 1 else ''
         base = os.path.basename(rel)
         if (not base.startswith(mutation_harness.OPERATOR_COPY_PREFIXES)
                 and any(pre in base for pre in mutation_harness.OPERATOR_COPY_PREFIXES)):
             unprovable.append(rel)
     return gone, unprovable
+
+
+def mutated_harness_targets(root=None):
+    """Files the mutation harness mutates IN PLACE that differ from HEAD - what a killed pass leaves behind.
+
+    THE TRAP CANNOT COVER A KILL. mutation_harness installs traps that restore every in-flight target, and a SIGTERM lets
+    them run; the wall that kills a pass here sends SIGKILL, and no handler runs for that. So a killed pass leaves the REAL
+    file carrying a deliberate mutation - not an extra copy, the file itself - and the next pass keys on it, which is why
+    the record could never resume: measured at 16:19, `M tools/qa/lib/anr_stall_cell.inc.sh` and tree
+    27c84854...-b730570464ef after a pass killed at 100 seconds.
+
+    It is NOT restored here. The same path is a file a person may be editing on purpose, and a tool that silently reverts
+    someone's work is worse than the mess it cleans. The declaration in helper_targets.py is what makes the finding
+    provable, and the command in the refusal is what makes it actionable.
+    """
+    import helper_targets
+    root = root or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    targets = {'tools/qa/' + v[0] for v in helper_targets.TARGETS.values()}
+    out = []
+    for line in _git(root, 'status', '--porcelain', '-uall').splitlines():
+        if line.startswith('?? '):
+            continue
+        # A PORCELAIN LINE IS "XY path", and X is not always a space: ` M path` and `M  path` both mean the worktree copy
+        # differs. Slicing at a fixed offset read " M path" as " path", so the match against the declared targets silently
+        # missed the very case this exists for - measured: the refusal did not fire on a mutated lib/anr_stall_cell.inc.sh.
+        parts = line.split(maxsplit=1)
+        rel = parts[1].strip() if len(parts) > 1 else ''
+        if rel in targets:
+            out.append(rel)
+    return sorted(set(out))
 
 
 def tree_id(root=None):
@@ -304,6 +335,13 @@ def summary(names=None, runner=None, path=None):
     # A RECORDED GREEN IS SKIPPED AND SAID SO. A fake runner is the self-test's and never reads or writes the record, so a
     # test can neither be satisfied by a real machine's record nor leave one behind.
     if runner is None:
+        left_mutated = mutated_harness_targets()
+        if left_mutated:
+            print('prepush: RED - %d file(s) a killed mutation run left mutated in place, so this tree is not the tree '
+                  'its commit says it is: %s' % (len(left_mutated), ', '.join(left_mutated)))
+            print('prepush: restore them with: git checkout -- %s' % ' '.join(left_mutated))
+            print('prepush: nothing was measured; a pass over a mutated helper measures the mutation.')
+            return 1
         gone, unprovable = clear_harness_debris()
         if gone:
             print('prepush: removed %d file(s) an interrupted mutation run left behind, so the tree id describes the '
