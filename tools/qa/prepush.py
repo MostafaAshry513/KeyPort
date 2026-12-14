@@ -106,6 +106,13 @@ def _git(root, *args):
 UNMEASURABLE_HERE = {
     'every self-test can fail': 'the sabotage walk takes about five minutes, longer than the command wall that runs this '
                                 'pass; the gate self-tests-can-fail job runs it',
+    # MEASURED, NOT ASSUMED: with the tree sound this subject still reds, and every one of its findings reads
+    # "GITHUB_REPOSITORY is not set, so there is no repository to read run ... from". It needs the repository and a token to
+    # read each entry's run ledger, which a push on a developer's machine does not have. Its offline half -
+    # entry_fields_check, which is what caught the stale sources_sha256 this afternoon - stays in the pass.
+    'every gate member has passed once on its own': "needs GITHUB_REPOSITORY and a token to read each entry's run "
+                                                    "ledger; the gate gate-entry job runs it, and its offline half "
+                                                    "entry_fields_check runs here",
 }
 
 
