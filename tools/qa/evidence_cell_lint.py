@@ -8,9 +8,17 @@ WHY THIS EXISTS
   with e8u.xml and e8r.xml: the subject was measured and the cell cites nothing. A dash is not a citation, and an empty
   cell is not a smaller citation.
 
-  The evidence slot is the LAST argument of every emitter in this tree (res/resm/resq read $4, resn/resnc read $3), so
-  the check is a property of the call site, not of the row's text. A call that is short of its emitter's arity is
-  already red in emitter_args_check and is not judged twice here: its last argument is not in the evidence slot.
+  The evidence slot is the LAST argument the call actually passes (res/resm/resq read $4, resn/resnc read $3), so the
+  check is a property of the call site, not of the row's text. A call that is short of its emitter's arity is already
+  red in emitter_args_check and is not judged twice here.
+
+  AND A CALL THAT IS SHORT OF THE FULL ARITY CAN STILL HAVE ITS EVIDENCE IN THE LAST SLOT IT GIVES. The shared emitter
+  shifts: `[ $# -ge 4 ] || set -- "$1" "$2" 0 "$3"` puts the caller's THIRD argument into $4, so `resn ID FEATURE
+  REASON` is a call whose last given argument is the evidence - that is where the reason lands. So a site is judged
+  when its count is inside the range its emitter accepts, from the lowest the dispatch allows to the full arity, and
+  the argument judged is always args[-1]. Judging only the exact full arity is what made this check blind: with
+  arity_resolved returning a pair, `argc != arity` compared an int to a tuple, every site was skipped, and the summary
+  read "0 row(s) cite nothing" - a pass shape over a scan that looked at nothing.
 
 BASELINE
   tools/qa/evidence_cell_baseline.txt, one entry per line: "<file> <row-id>". The lint reds on a violation that is not
@@ -34,8 +42,15 @@ EMPTY = ("", "-", "--", '""', "''")
 
 
 def scan(root):
+    """(violations, judged) - the sites that cite nothing, and how many sites this pass actually looked at.
+
+    THE SECOND NUMBER IS NOT DECORATION. This check's failure mode tonight was not a wrong finding but no findings
+    over a scan that judged nothing, which prints exactly like a clean tree. A caller that cannot say how many call
+    sites it judged cannot claim coverage, so the count travels with the result.
+    """
     qa = os.path.join(root, "tools", "qa")
     found = []
+    judged = 0
     # THE ARITY IS RESOLVED THE WAY THE SHELL RESOLVES IT, through the includes and the runner that sources the file -
     # the same hole kp-163 closed in emitter_args_check: a script that inherits its emitter has no definition of its own,
     # and reading only its own text would leave its evidence cells unjudged while the summary read as full coverage.
@@ -49,9 +64,13 @@ def scan(root):
         for line, name, argc, row_id, args in eac.call_sites(src):
             if name not in EMITTERS:
                 continue
-            arity = eac.arity_resolved(path, src, name, inc, cache)
-            if arity is None or argc != arity:
-                continue      # a short or over-long call is emitter_args_check's subject, not this one
+            res = eac.arity_resolved(path, src, name, inc, cache)
+            if res is None:
+                continue      # the emitter is supplied at run time, so this site has no arity to judge it by
+            declared, lowest = res
+            if argc > declared or argc < lowest:
+                continue      # a genuinely short or over-long call is emitter_args_check's subject, not this one
+            judged += 1
             ev = (args[-1] or "").strip()
             # THE ARGUMENT ARRIVES AS WRITTEN, QUOTES AND ALL: "-" is a dash in a cell, and stripping the quotes first
             # is what makes that comparable to the empty string it means.
@@ -59,7 +78,7 @@ def scan(root):
                 ev = ev[1:-1]
             if ev in EMPTY:
                 found.append((os.path.relpath(path, qa), line, row_id, ev))
-    return found
+    return found, judged
 
 
 def load_baseline(path=BASELINE):
@@ -77,7 +96,7 @@ def load_baseline(path=BASELINE):
 
 
 def run(root, baseline_path=BASELINE, list_only=False):
-    found = scan(root)
+    found, judged = scan(root)
     base = load_baseline(baseline_path)
     new = [f for f in found if (f[0], f[2]) not in base]
     stale = sorted(base - {(f[0], f[2]) for f in found})
@@ -92,11 +111,16 @@ def run(root, baseline_path=BASELINE, list_only=False):
     for f, rid in stale:
         print("::error file=tools/qa/%s::the baseline lists %s but that row now cites something - remove the entry, so "
               "the list keeps meaning something" % (f, rid))
-    if new or stale:
-        print("evidence cells: %d row(s) citing nothing and not in the baseline, %d stale baseline entry(s), %d known"
-              % (len(new), len(stale), len(found) - len(new)))
+    if judged == 0:
+        print("evidence cells: 0 call site(s) judged - a scan that looked at nothing is not a clean tree, so this is "
+              "a red and not a pass")
         return 1
-    print("evidence cells: %d row(s) cite nothing, every one a named entry in the baseline; no new one" % len(found))
+    if new or stale:
+        print("evidence cells: %d call site(s) judged, %d row(s) citing nothing and not in the baseline, %d stale "
+              "baseline entry(s), %d known" % (judged, len(new), len(stale), len(found) - len(new)))
+        return 1
+    print("evidence cells: %d call site(s) judged, %d row(s) cite nothing, every one a named entry in the baseline; "
+          "no new one" % (judged, len(found)))
     return 0
 
 
@@ -115,12 +139,29 @@ def self_test():
         qa = os.path.join(d, "tools", "qa")
         os.makedirs(qa)
         open(os.path.join(qa, "rows.sh"), "w").write(sample)
-        got = {f[2] for f in scan(d)}
+        got = {f[2] for f in scan(d)[0]}
         if got == {"BARE1", "BARE2"}:
             print("PASS the dash and the empty cell are found, the citing row and the short call are not")
         else:
             print("FAIL expected BARE1 and BARE2, got %s" % sorted(got))
             ok = False
+        # THE SHIFTING EMITTER, WHICH IS THE CASE THAT WAS BLIND IN THE TREE. A three-argument call to an emitter that
+        # opens with `[ $# -ge 4 ] || set -- "$1" "$2" 0 "$3"` passes its evidence in the LAST argument it gives, because
+        # the shift puts the third one into $4. Judged only at the exact full arity, every one of those sites is skipped
+        # and a scan that looked at nothing prints like a clean tree.
+        open(os.path.join(qa, "shift.sh"), "w").write(
+            'resn() { local r=MANUAL\n'
+            '  [ $# -ge 4 ] || set -- "$1" "$2" 0 "$3"\n'
+            '  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |"; }\n'
+            'resn SHIFT-EMPTY "a reason that is empty" ""\n'
+            'resn SHIFT-CITES "a reason that cites a dump" "d1.xml 3 nodes"\n')
+        shift_got = {f[2] for f in scan(d)[0] if f[0].endswith("shift.sh")}
+        if shift_got == {"SHIFT-EMPTY"}:
+            print("PASS a three-argument call to the shifting emitter is judged, and its last argument is the cell")
+        else:
+            print("FAIL the shifting emitter: expected only SHIFT-EMPTY, got %s" % sorted(shift_got))
+            ok = False
+        os.remove(os.path.join(qa, "shift.sh"))
         b = os.path.join(d, "baseline.txt")
         open(b, "w").write("# named debt, not a silence\nrows.sh BARE1\nrows.sh BARE2\n")
         if run(d, b) == 0:
@@ -134,6 +175,17 @@ def self_test():
         else:
             print("FAIL a stale baseline entry was accepted")
             ok = False
+    # THE REAL TREE, NOT ONLY THE FIXTURE. Every case above runs on a sample this file writes, so a scan that judges
+    # nothing passes all of them - which is exactly what happened: arity_resolved started returning a pair, the
+    # comparison against it was always true, and the fixture agreed because the fixture's scan found nothing either.
+    # This case runs the same scan over the repository the file lives in and refuses a count of zero.
+    repo = os.path.dirname(os.path.dirname(HERE))   # scan() takes the repo root, and HERE is <repo>/tools/qa
+    _rf, rjudged = scan(repo)
+    if rjudged > 0:
+        print("PASS the scan of the real tree judges %d call site(s) - a scan that judges none cannot be a pass" % rjudged)
+    else:
+        print("FAIL the scan of the real tree judged no call site at all: this check is blind, not clean")
+        ok = False
     print("self-test: PASS" if ok else "self-test: FAIL")
     return 0 if ok else 1
 
