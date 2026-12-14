@@ -10,7 +10,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail
-# row_flatten() only: THIS FILE KEEPS ITS OWN res() (126), resn() (135) and resm() (209), defined after this line
+# row_flatten(), res() and resm(): res and resm come from this include now, with row_guard_fail and row_post_write below; resn() (135) is still this file's own, because its reason sentence and its resnc sibling are qa_touch-specific
 anr_suppress "$OUT" setup || true   # the TV block runs before any fresh(): the dialog has to go first
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -125,12 +125,9 @@ resq() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; win_advance; row_window_close
 }
-res() { # id feature ok evidence
-  local r=PASS; [ "$3" = 1 ] || r=FAIL
-  app_guard || { r=FAIL; set -- "$1" "$2" 0 "the app was launched in this row's window and is not running at its verdict; $4"; }
-  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "a crash in this row's logcat window; $4"; }
-  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; win_advance; row_window_close
-}
+# res and resm ARE NOT DEFINED HERE. lib/row_cells.inc.sh provides both, and the two things this file reads differently go
+# through its hooks above: row_guard_fail is app_guard, row_post_write is win_advance. Before that they were copies, and the
+# later definition won - the shadow this file carried from the day the shared writers landed.
 # resn: a row whose guard failed, so it says nothing this run. Tallied with MANUAL, never PASS; evidence starts with NO-SIGNAL.
 # resn is resm under a second name: same verdict column (MANUAL unless the app died or crashed);
 # the only difference is that the evidence is prefixed NO-SIGNAL. It is not a stronger or weaker row.
@@ -183,6 +180,12 @@ logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" &
 WIN_MARK=$(logmark)
 win_advance() { WIN_MARK=$(logmark); row_window_close; }   # the shared crashed() reads ROWLOG: close both
 precondition_close() { win_advance; }   # this script moves its own log mark as well as the window
+# THE TWO HALVES OF THE GUARD THIS SCRIPT READS DIFFERENTLY, expressed as the shared writers' hooks so its res and resm can go.
+# app_guard is a measurement: the app was launched inside this row's window and is gone at its verdict, which is a FAIL; an app
+# that was never running here is the harness's business and reds nothing. win_advance moves WIN_MARK with the shared window,
+# and every winlines() count in this file reads it.
+row_guard_fail() { app_guard && return 1; ROW_GUARD_WHY="the app was launched in this row's window and is not running at its verdict"; return 0; }
+row_post_write() { win_advance; }
 winlines() { # <pattern>: matching lines since the previous verdict; always a number, because REFUSED cannot satisfy -ge
   local n; n=$(logcount "$1" "${WIN_MARK:-0}")
   case $n in ''|*[!0-9]*) echo 0;; *) echo "$n";; esac; }
@@ -210,10 +213,6 @@ fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsy
 fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
   local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
-resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
-  local r=MANUAL; app_guard || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
-  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; win_advance; row_window_close
-}
 adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
 # adb root restarts adbd and ends the logcat capture started above (the touch job logcat-full.txt came out empty): capture again, appending
 kill $LCPID 2>/dev/null; adb logcat -v threadtime >> "$OUT/logcat-full.txt" &
