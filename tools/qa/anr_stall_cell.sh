@@ -350,4 +350,13 @@ else
   CELL_REASON="the trigger path is not proved in this cell, so a quiet replay is not evidence about the defect: ${CELL_PRE}the armed leg read $CELL_ON; the out-of-reach leg read $CELL_OFF (both legs must hold - the first says the dump happens, the second says it happens because of the trigger)${RETRY}"
   say "NO-SIGNAL: $CELL_REASON"
 fi
-exit 0
+# THE TAIL, BECAUSE THIS SCRIPT HAS ONE ROW AND NO OTHER ROW CAN REPORT A DEATH. Its exit was an unconditional `exit 0`, and
+# its colour comes from the workflow's FAIL-row count, so when the shared resn stopped judging (2026-12-14) a dead app in this
+# cell became a MANUAL row with "app alive at row end: no" and the leg went green: this is the one script where no later row
+# reports the death, so the run's own exit has to. lib/exit_tail.inc.sh makes a NO-SIGNAL row invalid (exit 2) the way it does
+# in every other row script, and it is sourced here rather than copied for the reason the file itself gives.
+#
+# NO `# no-signal allowed:` LINE IS DECLARED FOR ANR-STALL HERE. Strict first: if this cell's NO-SIGNAL turns out to be a
+# legitimate outcome on healthy builds, the declaration is a later commit with a reason and an expiry, and allowance_check's
+# UNBUYABLE rule still refuses to buy a row that records the app gone or a crash in its window.
+. "$(dirname "$0")/lib/exit_tail.inc.sh"
