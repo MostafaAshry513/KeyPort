@@ -145,7 +145,6 @@ PYX
 }
 alive() { adb shell pidof $PKG >/dev/null || { sleep 2; adb shell pidof $PKG >/dev/null; }; }   # one failed pidof is not a death certificate: adb can drop a call under load, and the row must not read that as a crash
 ROWLOG=0    # the log's length at the end of the previous row: the start of this row's own window
-helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 res() { # id feature ok evidence
   # A row that could not reach its subject reports NO-SIGNAL, never a verdict on the feature: the guard is here, in the

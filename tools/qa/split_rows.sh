@@ -45,7 +45,6 @@ want_open()  { tree_open || { ctrl b; sleep 1; }; return 0; }
 want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 alive() { adb shell pidof $PKG >/dev/null; }
-helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 # NO DOCUMENT, NO READING. FIXTURE-OPEN sets DOCW when the project never opened; the guard lives in the emitter so no row
 # below writes PASS or FAIL about a screen that never held a document (run 48455612919 SP15 PASSed on "0 Z nodes" with

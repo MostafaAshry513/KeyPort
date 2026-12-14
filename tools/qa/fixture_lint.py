@@ -66,9 +66,22 @@ PLACEHOLDERS = ('todo', 'tbd', 'fixme', 'xxx', '?', 'unknown')
 # A reader is named, never quoted from a data file: the tool owns the command it runs, the payload is only stdin.
 ADAPTERS = {
     # the pane's logical input line, exactly what the terminal rows compare against
-    'pane_input_line': ('tools/qa/lib/term_verified.inc.sh', 'strip_prompt', 'pane_desc'),
+    'pane_input_line': {'lib': 'tools/qa/lib/term_verified.inc.sh', 'func': 'strip_prompt', 'mode': 'pane_desc'},
     # the pane node's whole content-desc, unescaped - the bytes a reader that takes the pane text sees
-    'pane_desc': ('tools/qa/lib/term_verified.inc.sh', 'printf', 'pane_desc'),
+    'pane_desc': {'lib': 'tools/qa/lib/term_verified.inc.sh', 'func': 'printf', 'mode': 'pane_desc'},
+    # THE SCREEN READERS. These four dumps under fixtures/dumps are editor screens, and the readers that answer them live
+    # in tools/qa/bigfile_rows.sh - the same five reader_lint.py pins. They are not pane readers: they take a dump name and
+    # read $OUT/<name>.xml, so the adapter writes the payload out under that name, sets OUT to the directory it wrote it
+    # in, and calls the function the way the row calls it. {dump} and {arg} are filled from the sidecar, and a reader that
+    # takes a second argument declares arg= beside it rather than having one guessed for it.
+    'status_line': {'lib': 'tools/qa/bigfile_rows.sh', 'func': 'status_line', 'call': '{func} {dump}'},
+    'status_fields': {'lib': 'tools/qa/bigfile_rows.sh', 'func': 'status_fields', 'call': '{func} {arg}',
+                      'needs_arg': 'the status line to parse'},
+    'tab_open': {'lib': 'tools/qa/bigfile_rows.sh', 'func': 'tab_open', 'call': '{func} {dump} {arg}',
+                 'needs_arg': 'the tab name to look for'},
+    'tab_modified': {'lib': 'tools/qa/bigfile_rows.sh', 'func': 'tab_modified', 'call': '{func} {dump} {arg}',
+                     'needs_arg': 'the tab name to look for'},
+    'editor_text': {'lib': 'tools/qa/bigfile_rows.sh', 'func': 'editor_text', 'call': '{func} {dump}'},
 }
 
 
@@ -266,6 +279,10 @@ def validate(site):
         for field in REQUIRED_RECORDED:
             if not site.decl.get(field):
                 problems.append(('field', 'recorded payload is missing %s=' % field))
+        spec = ADAPTERS.get(site.decl.get('reader') or '', {})
+        if spec.get('needs_arg') and not site.decl.get('arg'):
+            problems.append(('arg', 'the reader %r takes a second argument (%s); name it with arg='
+                             % (site.decl['reader'], spec['needs_arg'])))
         if site.decl.get('reader') and site.decl['reader'] not in ADAPTERS:
             problems.append(('reader', 'unknown reader %r (known: %s)'
                              % (site.decl['reader'], ', '.join(sorted(ADAPTERS)))))
@@ -283,7 +300,10 @@ def equality(site, root):
     name = site.decl.get('reader')
     if name not in ADAPTERS:
         return False, '', 'unknown reader %r' % name
-    lib, func, mode = ADAPTERS[name]
+    spec = ADAPTERS[name]
+    if spec.get('call'):
+        return screen_equality(site, root, spec)
+    lib, func, mode = spec['lib'], spec['func'], spec['mode']
     if mode == 'pane_desc':
         text = unescape_desc(site.body or '')
         if text is None:
@@ -299,6 +319,54 @@ def equality(site, root):
     if proc.returncode != 0:
         return False, proc.stdout, 'the reader exited %d: %s' % (proc.returncode, proc.stderr.strip()[:200])
     return proc.stdout == site.decl.get('expect', ''), proc.stdout, ''
+
+
+def shell_function(path, name):
+    """The body of a shell function, from 'name() {' to the first line that is exactly '}' - reader_lint's extractor."""
+    try:
+        text = open(path, errors='replace').read()
+    except OSError:
+        return None
+    m = re.search(r'(?m)^' + re.escape(name) + r'\(\)\s*\{', text)
+    if not m:
+        return None
+    lines = text[m.start():].split('\n')
+    body = [lines[0]]
+    for line in lines[1:]:
+        body.append(line)
+        if line == '}':
+            break
+    return '\n'.join(body)
+
+
+def screen_equality(site, root, spec):
+    """Run a screen reader from bigfile_rows.sh against the recorded bytes, the way the row calls it."""
+    body = shell_function(os.path.join(root, spec['lib']), spec['func'])
+    if body is None:
+        return False, '', 'the reader %r is gone from %s; a rename is a change to the contract the rows rely on' % (
+            spec['func'], spec['lib'])
+    import tempfile, shlex
+    tmp = tempfile.mkdtemp()
+    try:
+        dump = 'dump'
+        with open(os.path.join(tmp, dump + '.xml'), 'w') as f:
+            f.write(site.body or '')
+        call = spec['call'].format(func=spec['func'], dump=shlex.quote(dump),
+                                   arg=shlex.quote(site.decl.get('arg', '')))
+        run = os.path.join(tmp, 'run.sh')
+        with open(run, 'w') as f:
+            f.write('set -u\nOUT=%s\n%s\n%s\n' % (shlex.quote(tmp), body, call))
+        proc = subprocess.run(['bash', run], capture_output=True, text=True, timeout=60)
+        if proc.returncode != 0:
+            return False, proc.stdout, 'the reader exited %d: %s' % (proc.returncode, proc.stderr.strip()[:200])
+        got = proc.stdout[:-1] if proc.stdout.endswith('\n') else proc.stdout
+        want = site.decl.get('expect', '')
+        return got == want, got, ''
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, '', 'the reader could not be run: %s' % exc
+    finally:
+        import shutil
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def baseline(path):
@@ -405,6 +473,32 @@ SELFTEST_TREE = {
         '<hierarchy><node class="app.keyport.ide.TerminalPane" content-desc="keyport$" /></hierarchy>\n'),
     'tools/qa/fixtures/rec/incomplete.xml.assert': (
         'kind=recorded build=65eb56bb buildrun=1 reader=pane_input_line expect="keyport$"\n'),
+    # THE SCREEN ADAPTERS, on a tree built to break them: a reader that lives in bigfile_rows.sh and answers from a dump
+    # named on the command line, exactly the shape the four corpus dumps need. One recording agrees with it, one does not,
+    # and one names a reader that takes a second argument and does not give it.
+    'tools/qa/bigfile_rows.sh': (
+        '#!/usr/bin/env bash\n'
+        'status_line() { # dump -> the node\'s own description\n'
+        '  python3 - "$OUT/$1.xml" <<\'PYX\'\n'
+        'import html, re, sys\n'
+        'x = open(sys.argv[1], errors="ignore").read()\n'
+        'm = re.search(r\'content-desc="([^"]*)"\', x)\n'
+        'print(html.unescape(m.group(1)) if m else "")\n'
+        'PYX\n'
+        '}\n'
+        'tab_modified() { # dump tab -> yes/no\n'
+        '  grep -q "$2" "$OUT/$1.xml" && echo yes || echo no; }\n'),
+    'tools/qa/fixtures/dumps/screen-ok.xml': '<hierarchy><node content-desc="Plain text  Ln 1, Col 1" /></hierarchy>\n',
+    'tools/qa/fixtures/dumps/screen-ok.xml.assert': (
+        'kind=recorded build=94037462 buildrun=49086083751 row=BIG-CAP reader=status_line '
+        'expect="Plain text  Ln 1, Col 1"\n'),
+    'tools/qa/fixtures/dumps/screen-wrong.xml': '<hierarchy><node content-desc="Plain text  Ln 1, Col 1" /></hierarchy>\n',
+    'tools/qa/fixtures/dumps/screen-wrong.xml.assert': (
+        'kind=recorded build=94037462 buildrun=49086083751 row=BIG-CAP reader=status_line '
+        'expect="Plain text  Ln 1, Col 2"\n'),
+    'tools/qa/fixtures/dumps/screen-arg.xml': '<hierarchy><node content-desc="big.txt" /></hierarchy>\n',
+    'tools/qa/fixtures/dumps/screen-arg.xml.assert': (
+        'kind=recorded build=94037462 buildrun=49086083751 row=BIG-CAP reader=tab_modified expect=yes\n'),
     'tools/qa/fixtures/rec/nosidecar.xml': (
         '<hierarchy><node class="app.keyport.ide.TerminalPane" content-desc="keyport$" /></hierarchy>\n'),
     'tools/qa/synthetic_ok_selftest.sh': (
@@ -475,6 +569,8 @@ def self_test():
                 fails += 1
 
         expect('a recording whose reader disagrees with its assertion reds (equality)', ['equality'], do_check=True)
+        expect('a SCREEN reader whose answer disagrees with the recording reds (equality)', ['equality'], do_check=True)
+        expect('a screen reader that takes a second argument and is given none reds', ['arg'])
         expect('a recorded payload with no .assert reds', ['assertion'])
         expect('a recorded payload missing row= reds', ['field'])
         expect('a complete recording whose reader agrees stays green', [])

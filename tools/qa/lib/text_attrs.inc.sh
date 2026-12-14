@@ -68,6 +68,30 @@ PYX
 # takes only `text` reports a terminal that drew nothing. This returns the node's value - text when it has one, content-desc
 # otherwise - writes the attribute it used to $3 for the cell, and returns 1 when no node of that class is on the screen, so
 # a caller can say NO-SIGNAL rather than "the shell printed nothing".
+# THE TAP READER IS THE SAME READER. rotate_rows.sh's tap_text carried its own copy of the node parse, and it stopped at
+# the first '>' - the pattern this library exists to replace. A node's centre is a question about the same node a text
+# read is about, so it is answered here, with the quote-aware match, and the caller keeps only what is its own: which dump
+# to read (a certified one) and what to do with the answer.
+text_attrs_tap() { # xml ERE -> "x y" of the first node whose UNESCAPED text or content-desc matches, nothing when none does
+  python3 - "$1" "$2" <<'PYX'
+import html, re, sys
+NODE = "<node(?:[^>\"'\x27]|\"[^\"]*\"|\x27[^\x27]*\x27)*>"
+x = open(sys.argv[1], errors='ignore').read()
+pat = re.compile(sys.argv[2])
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    t = re.search(r' text="([^"]*)"', n); d = re.search(r'content-desc="([^"]*)"', n)
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    # THE LABEL IS COMPARED THE WAY THE SCREEN SHOWS IT. A dump escapes '>' as '-&gt;', so a pattern written against the
+    # escaping fails silently: the tap does not happen and the row reports NO-SIGNAL about a screen it never touched.
+    tt = html.unescape(t.group(1)) if t else None
+    dd = html.unescape(d.group(1)) if d else None
+    if b and ((tt and pat.search(tt)) or (dd and pat.search(dd))):
+        a = list(map(int, b.groups())); print((a[0] + a[2]) // 2, (a[1] + a[3]) // 2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+
 text_attrs_node() { # xml class [attr-file]
   python3 - "$1" "$2" "${3:-}" <<'PYX'
 # A NODE'S ATTRIBUTES CAN CONTAIN '>' AND USUALLY DO: a terminal screen holds shell redirects, so `<node [^>]*>` stops
