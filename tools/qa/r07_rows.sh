@@ -33,6 +33,14 @@ anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
 
+# THE ROWS BELOW OPEN A PACKAGE, SO IT HAS TO BE THERE FIRST. This is the same install line every other driver writes, with
+# the same words: a leg whose APK never installed measured nothing, and its rows would report NO-SIGNAL about a package that
+# was never on the device. The first dispatch of this script (run 49337452271) is exactly that failure - all six rows came
+# back NO-SIGNAL with "the app never reached the editor in 90s over 25 dump(s)", because this file was cut from the monolith
+# and the monolith's install step was not cut with it.
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed: the APK was never on the device, so no row below could open it |' >> "$OUT/results.md"; exit 1; }
+echo '| install | APK install | PASS | adb install -r -t returned 0; every row below ran against this APK |' >> "$OUT/results.md"
+
 CTRL=113; SHIFT=59; ALT=57
 declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
 # A KEY TABLE THAT CANNOT BE READ IS A FIXTURE THAT CANNOT MEASURE: the table is asserted against the keys these rows
