@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# A staged change under tools/qa regenerates and stages tools/qa/ROW_INDEX.md, so a row edit cannot go out with an
-# index that still names the old line numbers. Enable once per clone: git config core.hooksPath .githooks
+# EVERY DERIVED TABLE IS REGENERATED AND STAGED BEFORE A COMMIT THAT TOUCHES WHAT IT DESCRIBES, and the commit is
+# refused if a checker still reds afterwards. Enable once per clone: git config core.hooksPath .githooks
+#
+# This used to regenerate ROW_INDEX only, which is why QA_MATRIX's ROW COUNTS block went stale twice in one day and reded
+# four host labels on a tip whose rows were fine. The work now lives in tools/qa/derived_tables.sh so the hook, the
+# pre-push hook and CI all run the same thing.
 set -euo pipefail
-if git diff --cached --name-only | grep -q '^tools/qa/'; then
-  bash tools/qa/index_stage.sh >/dev/null
+if git diff --cached --name-only | grep -qE '^(tools/qa/|ROADMAP\.md|tools/effort\.csv)'; then
+  bash tools/qa/derived_tables.sh --stage
 fi
