@@ -286,6 +286,22 @@ def summary(names=None, runner=None, path=None):
             if runner is None:
                 # WRITTEN AFTER EACH GREEN SUBJECT, because a pass that is killed by a wall keeps what it proved.
                 save_record(green, path, tree, pid)
+    # A PASS MUST NOT DESCRIBE A TREE THAT MOVED UNDER IT. The mutation harness copies files beside their subjects, so a
+    # subject that leaves a copy behind changes the tree the record is keyed to - and a record whose tree id does not
+    # describe the bytes it was written on is worse than no record, because it is a skip with a provenance line that lies.
+    # The comparison is taken here, at the end, on the same id the pass started from, and the answer is to throw the record
+    # away rather than to keep the greens: a green measured while the tree moved measured no single tree.
+    if runner is None:
+        after = tree_id()
+        if after != tree:
+            print('prepush: RED - the tree changed while the pass ran: started at %s, ended at %s' % (tree, after))
+            print('prepush: the record this pass wrote is DISCARDED, because a green measured while the tree moved '
+                  'describes no tree at all')
+            try:
+                os.remove(path or RECORD)
+            except OSError:
+                pass
+            return 1
     print('prepush: %d subject(s): %d ran, %d skipped at tree %s, %d red%s'
           % (len(names), len(names) - skipped - len(red), skipped, tree, len(red),
              (': ' + ', '.join(red)) if red else ''))
