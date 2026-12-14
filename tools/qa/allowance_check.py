@@ -27,6 +27,7 @@ USAGE
 """
 import argparse
 import datetime
+import re
 import os
 import sys
 
@@ -90,6 +91,32 @@ def no_signal_rows(rows):
     return out
 
 
+# A DECLARATION MAY NOT BUY A ROW THAT SAYS SOMETHING HAPPENED. From 2026-12-14 the shared resn() captures and never judges:
+# a row that could not reach its subject is MANUAL whatever the app did, and what the app did goes into the evidence cell.
+# That is the right row - a FAIL whose evidence begins NO-SIGNAL is a product verdict on a feature nobody measured - but it
+# puts the app's death and any crash behind the same `# no-signal allowed:` declaration that buys an ordinary gap. A gap is
+# "the harness did not get that far"; these are not gaps, they are events, and buying one turns a dead app into a green run.
+# The phrases are the emitter's own (lib/rows.inc.sh), matched rather than parsed because they live in a free-text cell.
+UNBUYABLE = (
+    ('the app was gone at the row\'s end', re.compile(r'app alive at row end: no\b')),
+    ('the app\'s state could not be read', re.compile(r'app alive at row end: unknown')),
+    ('a crash was in the row\'s window', re.compile(r'a crash was in this row\'s window')),
+    ('the crash check had no log window', re.compile(r'the crash check had no log window')),
+)
+
+
+def events_in(evidence):
+    """[what the evidence records] - empty for an ordinary gap, which is the only thing a declaration may buy."""
+    return [what for what, pattern in UNBUYABLE if pattern.search(evidence or '')]
+
+
+def no_signal_evidence(rows):
+    """{id: evidence} for the rows that measured nothing, so a caller can ask what the row says happened."""
+    return {rid: evidence for rid, verdict, evidence in rows
+            if verdict.upper() == 'NO-SIGNAL'
+            or (verdict.upper() == 'MANUAL' and evidence.upper().startswith('NO-SIGNAL'))}
+
+
 def check(script_path, results_path, today=None):
     """(problems, notes). An empty problems list is the only green."""
     today = today or datetime.date.today()
@@ -147,7 +174,13 @@ def check(script_path, results_path, today=None):
 
     # EVERY NO-SIGNAL ROW NEEDS ITS OWN DECLARATION, BY EXACT ID. Not a family match: a declaration for AAA-ONE
     # says nothing about a row named AAA.
+    evidence = no_signal_evidence(ledger_rows(results_path))
     for rid in sorted(set(no_signal_rows(ledger_rows(results_path)))):
+        events = events_in(evidence.get(rid, ''))
+        if events:
+            problems.append('NO-SIGNAL row %s records that %s: a declaration cannot buy a row that says something '
+                            'happened, because that is an event and not a gap' % (rid, ', and '.join(events)))
+            continue
         if rid not in declared:
             problems.append('NO-SIGNAL row %s has no allowance declaration in %s' % (rid, os.path.basename(script_path)))
             continue
@@ -173,7 +206,12 @@ def unbought(script_path, results_path, today=None):
     today = today or datetime.date.today()
     reasons = dict(declarations(script_path)[0])
     out = []
+    evidence = no_signal_evidence(ledger_rows(results_path))
     for rid in sorted(set(no_signal_rows(ledger_rows(results_path)))):
+        events = events_in(evidence.get(rid, ''))
+        if events:
+            out.append((rid, 'its evidence records that %s, so no declaration can buy it' % ', and '.join(events)))
+            continue
         reason = reasons.get(rid)
         if reason is None:
             out.append((rid, 'no `# no-signal allowed: %s` line in %s' % (rid, os.path.basename(script_path))))
@@ -237,6 +275,22 @@ SELF_TEST_CASES = [
      '# no-signal allowed: AAA-ONE - a reason\n',
      '| AAA-ONE | one | PASS | ok |\n', 0,
      'CONTROL: an unused undated declaration is not a red, or the gate would red on a healthy tree'),
+    ('a declaration cannot buy a row that records the app gone',
+     ['AAA-ONE'],
+     '# no-signal allowed: AAA-ONE - a reason until 2099-01-01\n',
+     '| AAA-ONE | one | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: no) |\n', 1,
+     'capture-never-judge puts the death in the evidence; a declaration must not turn it into a bought gap'),
+    ('a declaration cannot buy a row that records a crash in its window',
+     ['AAA-ONE'],
+     '# no-signal allowed: AAA-ONE - a reason until 2099-01-01\n',
+     '| AAA-ONE | one | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: yes); a crash was in this '
+     'row\'s window |\n', 1,
+     'the same rule for a crash'),
+    ('CONTROL: an ordinary gap with a live declaration is still bought',
+     ['AAA-ONE'],
+     '# no-signal allowed: AAA-ONE - a reason until 2099-01-01\n',
+     '| AAA-ONE | one | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: yes) |\n', 0,
+     'the rule must not red every NO-SIGNAL row the emitter now writes with an app state'),
     ('verdict-cell NO-SIGNAL, live declaration',
      ['AAA-ONE'],
      '# no-signal allowed: AAA-ONE - a reason until 2099-01-01\n',
