@@ -1,6 +1,7 @@
 # Accepted lib-closure findings, one "driver	lib	helper" per line. A LINE HERE IS DEBT, NOT A PASS:
 # the helper really is called by a lib that driver sources and really is defined nowhere in its closure.
 # Remove lines as the tree is cleaned up. Never add a line to make a new failure quiet - fix the driver.
+# count: 585
 accept_rows.sh	anr.inc.sh	map
 accept_rows.sh	anr.inc.sh	r
 accept_rows.sh	anr.inc.sh	sleep
