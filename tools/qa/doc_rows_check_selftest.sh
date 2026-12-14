@@ -146,7 +146,12 @@ idx() { # dir -> 0 when an index was written; the cell for an id is printed by c
   python3 "$TOOL" --doc "$1/doc.md" --scripts "$1" --emit-index "$OUT/idx.md" > "$OUT/idx.txt" 2>&1; echo $?
 }
 cell() { # id -> that row's Guard cell from the index just written, empty when the row is not in it
-  sed -n "s/^| $1 |[^|]*|[^|]*|[^|]*|[^|]*|\(.*\)|$/\1/p" "$OUT/idx.md" 2>/dev/null | sed 's/^ *//;s/ *$//'
+  # BY FIELD, NOT BY EVERYTHING AFTER THE FIFTH BAR. The sed that stood here took the rest of the line after the fifth
+  # field, which was the Guard cell until c17e3998 gave every row a Step column - after that it returned "GDR | -" and
+  # four fixtures read a cell the helper had glued to its neighbour (host_all's "doc rows check self-test", 38 passed 4
+  # failed, red from c17e3998 onward). The helper is named for the Guard cell and keeps that contract: field 7 of
+  # | Row | Script | Line | Kind | Mutation | Guard | Step |, with the whitespace trimmed.
+  awk -F'|' -v id="$1" '$2 ~ "^ *"id" *$" {gsub(/^[ \t]+|[ \t]+$/, "", $7); print $7; exit}' "$OUT/idx.md" 2>/dev/null
 }
 d=$OUT/guard-derived; mkdir -p "$d"
 printf '| Feature | x | kbd | touch | sh | Checks |\n| --- | --- | --- | --- | --- | --- |\n| thing | a | y | - | - | GDROW |\n' > "$d/doc.md"
