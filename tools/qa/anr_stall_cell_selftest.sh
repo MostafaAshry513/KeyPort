@@ -59,18 +59,22 @@ rm -rf "$T"
 TO=/tmp/anr_cell_open_selftest.$$
 mkdir -p "$TO"
 FIXNAME=big12-anrcell.txt
+# PAYLOAD kind=synthetic assumption="the app reports a failed open as a dialog titled 'Cannot open file' whose message carries the URI, as run 49196018108's opened12.xml records it (MainActivity.kt:4946-4950)"
 cat > "$TO/fail.xml" <<XML
 <?xml version='1.0' encoding='UTF-8'?>
 <hierarchy><node text="Cannot open file" class="android.widget.TextView" /><node text="Open failed: /sdcard/Download/$FIXNAME: open failed: EACCES (Permission denied)" class="android.widget.TextView" /><node text="/sdcard/Download/$FIXNAME" class="android.widget.TextView" /></hierarchy>
 XML
+# PAYLOAD kind=synthetic assumption="an opened document under the cap publishes its first line in a CodeEditor node (bigfile_rows.sh:351); this cell's own fixture is over the cap and will never carry it, so this case proves the signal, not the cell's fixture"
 cat > "$TO/open-text.xml" <<XML
 <?xml version='1.0' encoding='UTF-8'?>
 <hierarchy><node text="$FIXNAME" class="android.widget.TextView" /><node text="line of text 0 abcdefghijklmnop" class="android.view.View" /></hierarchy>
 XML
+# PAYLOAD kind=synthetic assumption="a tab's title reaches the dump as a text node, which is what r15a_rows.sh:89 waits for after a VIEW"
 cat > "$TO/open-name.xml" <<XML
 <?xml version='1.0' encoding='UTF-8'?>
 <hierarchy><node text="$FIXNAME" class="android.widget.TextView" /></hierarchy>
 XML
+# PAYLOAD kind=synthetic assumption="an idle KeyPort screen shows untitled.txt and no editor text, as the 492 recorded dumps on this tree show"
 cat > "$TO/nothing.xml" <<XML
 <?xml version='1.0' encoding='UTF-8'?>
 <hierarchy><node text="untitled.txt" class="android.widget.TextView" /></hierarchy>
