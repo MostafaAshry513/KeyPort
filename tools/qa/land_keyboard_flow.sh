@@ -162,15 +162,16 @@ keys_open_to_picker() {
   xml folder-path contains 'Folder path:' || { blocked prompt 'the prompt label is gone after typing (see folder-path.xml)'; return 1; }
   field_exact folder-path 'Folder path:' "$fspath" || { blocked prompt "the Folder path field does not read exactly $fspath (see folder-path.xml): the field opens prefilled with the app's preset, this script clears it and types the absolute path, so a mismatch here is the entry and not the product"; return 1; }
   key $ENTER; sleep 3
-  probe picker-open || { blocked picker "no readable hierarchy after Enter on the path: $PROBE_WHY"; return 1; }
-  xml picker-open present 'USE THIS FOLDER' || { blocked picker 'Enter on the path did not reach the folder picker'; return 1; }
+  probe picker-open || { blocked picker "no readable hierarchy after Enter on the path: $PROBE_WHY (see picker-launch.txt for the app's own account of the launch)"; return 1; }
+  capture_launch_log
+  xml picker-open present 'USE THIS FOLDER' || { blocked picker 'Enter on the path did not reach the folder picker (see picker-open.xml, picker-launch.txt)'; return 1; }
   # THE HINGE NEEDS TWO ASSERTIONS, AND THE SECOND IS THE DISCRIMINATING ONE. "$project" is true one level ABOVE the
   # folder too: the Documents listing holds a KpFlow row (picker-folder.xml from run 49230464401 does), so a URI honoured
   # only to the parent would satisfy it, grant_by_tap would then take its parent branch, tap the folder row, and the row
   # would pass a claim it never tested. $file is visible only from inside the folder, so that is what the initial-URI
   # claim rests on; "$project" stays for the label and for the reader.
-  xml picker-open present "$project" || { blocked picker "the picker opened at its own root, not inside $project: EXTRA_INITIAL_URI was not honoured (see picker-open.xml, picker-open.window.txt)"; return 1; }
-  xml picker-open present "$file" || { blocked picker "the picker opened at $project's PARENT, not inside it: its own first frame lists the folder but not $file, so EXTRA_INITIAL_URI was honoured to the parent at best (see picker-open.xml, picker-open.window.txt)"; return 1; }
+  xml picker-open present "$project" || { blocked picker "the picker opened at its own root, not inside $project: EXTRA_INITIAL_URI was not honoured (see picker-open.xml, picker-open.window.txt, picker-launch.txt)"; return 1; }
+  xml picker-open present "$file" || { blocked picker "the picker opened at $project's PARENT, not inside it: its own first frame lists the folder but not $file, so EXTRA_INITIAL_URI was honoured to the parent at best (see picker-open.xml, picker-open.window.txt, picker-launch.txt)"; return 1; }
   return 0
 }
 
@@ -251,6 +252,16 @@ PY
 clear_prompt_field() {
   key $MOVE_END
   adb shell 'for i in $(seq 1 60); do input keyevent 67; done' >/dev/null 2>&1
+}
+
+# THE APP'S OWN LINE ABOUT THE LAUNCH, CAPTURED BEFORE ANYTHING IS JUDGED. openFolderAtPath logs the path, the tree URI,
+# the URI it actually launched, isTreeUri() for both and the document id - the only place "was the extra set, and did the
+# picker refuse it" can be answered. Captured after the section it would be missing on exactly the runs that ask the
+# question, because every picker failure returns before it; captured here it exists on every path out. The fallback line
+# keeps the file evidence rather than a hole in the modes where the app never launches a typed path at all.
+capture_launch_log() {
+  adb logcat -d -s KeyPort:I > "$OUT/picker-launch.txt" 2>/dev/null || true
+  [ -s "$OUT/picker-launch.txt" ] || printf 'the app logged nothing under the KeyPort tag: this mode did not launch a typed path\n' > "$OUT/picker-launch.txt"
 }
 
 stop_before_app() { # $1 = why
@@ -519,7 +530,8 @@ run_flow() {
     # the command table (MainActivity.kt:347) and it is what opens the picker below - so what fails here is entering the
     # picker, not opening it. Only the stages after the grant are the keyboard claim in this mode.
     cshift 43; sleep 3
-    probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
+    probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY (see picker-launch.txt)"; return 1; }
+    capture_launch_log
     xml picker-open present 'USE THIS FOLDER' || { blocked picker 'Ctrl+Shift+O did not reach the folder picker'; return 1; }
     grant_by_tap || return 1
   else
@@ -538,11 +550,6 @@ run_flow() {
   fi
   # THE PICKER IS NOT THE APP'S TREE. Read the app's own focus first, so a picker left up by the grant cannot make the next
   # assertion read as "$file did not appear in the KeyPort tree" - a product-looking red for a UI state.
-  # THE APP'S OWN LINE ABOUT THE LAUNCH IS EVIDENCE, AND A LINE BURIED IN A 4 MB UNFILTERED LOG IS ONE NOBODY READS WHEN
-  # THE RUN IS RED. openFolderAtPath logs the path, the tree URI, the URI it actually launched, isTreeUri() for both and
-  # the document id (MainActivity.kt), and that line is the only place the "was the extra set, and did the picker refuse
-  # it" question can be answered. Filtered capture of the app's tag, cited in KFLOW-OPEN's cell beside the frames.
-  adb logcat -d -s KeyPort:I > "$OUT/picker-launch.txt" 2>/dev/null || true
   app_foreground || { blocked project "the folder picker is still the focused window after the grant, so the app's tree was never read (see project.window.txt)"; return 1; }
   sleep 2; probe project || { blocked project "no readable hierarchy after the folder was granted: $PROBE_WHY"; return 1; }
   xml project present "$file" || { blocked project "$file did not appear in the KeyPort tree after the folder was granted"; return 1; }
@@ -555,7 +562,12 @@ run_flow() {
   xml opened editor 'value = 1
 ' || { blocked open-file "Enter on the tree row did not leave the fixture document focused in the editor (see opened.xml, opened.focus.txt)"; return 1; }
   frame opened
-  res KFLOW-OPEN "${FEAT[0]}" 1 "${GRANT_HOW:+grant: $GRANT_HOW; }picker-launch.txt geometry.txt picker-open.xml picker-doc.xml picker-folder*.xml picker-use*.xml picker-confirm*.xml project.xml tree-sel.xml opened.xml opened.png opened.focus.txt ($(case "$OPENMODE" in tap) echo 'opened by taps as setup; keys from the tree on: Ctrl+Shift+E, End, Enter';; hybrid) echo 'keys to the hinge: Ctrl+Shift+P, the command, the path prompt, Enter; taps for the grant; keys after it: Ctrl+Shift+E, End, Enter';; *) echo 'keys only: Ctrl+Shift+O, Ctrl+Shift+E, Enter';; esac))"
+  # THE CELL NAMES THE FRAMES THIS MODE WRITES. picker-doc.xml is the Documents tap's own frame and hybrid never taps
+  # Documents, so citing it unconditionally failed the row on an evidence file the mode cannot produce - run 49238755487
+  # recorded KFLOW-OPEN as FAIL for exactly that, with the gate's own "[HARNESS: ... Not a product finding]" beside it.
+  local openframes="geometry.txt picker-open.xml picker-folder*.xml picker-use*.xml picker-confirm*.xml"
+  [ "$OPENMODE" = tap ] && openframes="picker-doc.xml $openframes"
+  res KFLOW-OPEN "${FEAT[0]}" 1 "${GRANT_HOW:+grant: $GRANT_HOW; }picker-launch.txt $openframes project.xml tree-sel.xml opened.xml opened.png opened.focus.txt ($(case "$OPENMODE" in tap) echo 'opened by taps as setup; keys from the tree on: Ctrl+Shift+E, End, Enter';; hybrid) echo 'keys to the hinge: Ctrl+Shift+P, the command, the path prompt, Enter; taps for the grant; keys after it: Ctrl+Shift+E, End, Enter';; *) echo 'keys only: Ctrl+Shift+O, Ctrl+Shift+E, Enter';; esac))"
 
   # ---- 2. a known edit, saved, proved by bytes ----------------------------------------------------
   STAGE=1
@@ -609,6 +621,10 @@ run_flow() {
   # from the saved tree URI with no picker in sight, listing the fixture file and holding the bytes the last save wrote.
   STAGE=4
   adb shell dumpsys activity uri-permissions 2>/dev/null | grep -i -B2 -A6 'app.keyport.ide' > "$OUT/uri-permissions.txt" 2>/dev/null
+  # AN EMPTY FILE IS A HOLE, NOT EVIDENCE. When the dumpsys carries no entry for the package the grep writes nothing, and
+  # the row then named a file that exists and is empty - which run 49238755487's gate recorded as a harness failure on a
+  # row whose own measurement had passed. Saying so in the file makes it evidence either way.
+  [ -s "$OUT/uri-permissions.txt" ] || printf 'no app.keyport.ide entry in dumpsys activity uri-permissions\n' > "$OUT/uri-permissions.txt"
   adb shell am force-stop "$PKG"; sleep 1
   adb shell am start -n "$PKG/.MainActivity" >/dev/null; sleep 4
   probe restart || { blocked restart "no readable hierarchy after the restart: $PROBE_WHY"; return 1; }
