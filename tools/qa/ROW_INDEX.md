@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 426 carry a guard, 224 derived, 202 proximity (47%), and 14 of the proximity rows name the default the row does read. Of the derived rows, 67 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1234 rows below, 434 name a step, 28 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 772 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 428 carry a guard, 226 derived, 202 proximity (47%), and 14 of the proximity rows name the default the row does read. Of the derived rows, 67 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1275 rows below, 466 name a step, 28 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 781 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -144,6 +144,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BIG-SCROLL | bigfile_rows.sh | 764 | asserting | - | - | R01a |
 | BIG-SCROLL | bigfile_rows.sh | 781 | asserting | - | - | R01a |
 | BIG-SCROLL | bigfile_rows.sh | 786 | asserting | - | - | R01a |
+| BOOT | preview_scale.sh | 196 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 107 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 135 | asserting | - | BOOT_ROWS (proximity) | - |
 | BRACKET-AUTOCLOSE | bracket_rows.sh | 248 | asserting | - | - | - |
@@ -302,6 +303,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F01-WELCOME-CLOSE | run_f01_f22.sh | 808 | manual | - | FRESH_RC (proximity) | - |
 | F01-WELCOME-CLOSE | run_f01_f22.sh | 810 | asserting | - | FRESH_RC (proximity) | - |
 | F03 | run_f01_f22.sh | 2220 | asserting | - | - | - |
+| F03 | run_f01_f22.sh | 2220 | asserting | - | - | - |
 | F04-FIND | run_f01_f22.sh | 1852 | asserting | - | - | F04 |
 | F04-FIND-REQUERY | run_f01_f22.sh | 914 | manual | - | RQB1 | - |
 | F04-FIND-REQUERY | run_f01_f22.sh | 916 | asserting | - | RQB2 | - |
@@ -343,6 +345,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F08-RUN | caret_rows.sh | 658 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
 | F08-RUN-CTL | caret_rows.sh | 664 | control | - | - | F08 |
 | F09-FIND-FILES | run_f01_f22.sh | 2224 | asserting | - | - | F09 |
+| F09-FIND-FILES | run_f01_f22.sh | 2224 | asserting | - | - | F09 |
 | F09-FROM-TREE | run_f01_f22.sh | 1618 | manual | - | GT (proximity) | - |
 | F09-FROM-TREE | run_f01_f22.sh | 1620 | asserting | - | TR | - |
 | F09-GREP-ROW | run_f01_f22.sh | 1602 | manual | - | - | F09 |
@@ -373,8 +376,17 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F12-REMOTE-CRLF | run_f01_f22.sh | 1574 | asserting | - | - | ambiguous (F07, F19) |
 | F12-REMOTE-END | run_f01_f22.sh | 1564 | asserting | - | - | ambiguous (F07, F19) |
 | F12-REMOTE-TYPE | run_f01_f22.sh | 1570 | asserting | - | - | ambiguous (F07, F19) |
+| F13-C | f13_grammar_rows.sh | 154 | asserting | - | - | F13 |
+| F13-CPP | f13_grammar_rows.sh | 155 | asserting | - | - | F13 |
+| F13-DOCKER | f13_grammar_rows.sh | 157 | asserting | - | - | F13 |
 | F13-GIT-LIST | run_f01_f22.sh | 1579 | asserting | - | - | F12 |
+| F13-GO | f13_grammar_rows.sh | 149 | asserting | - | - | F13 |
 | F13-NOGRAMMAR | run_f01_f22.sh | 1716 | asserting | - | PRE | F12 |
+| F13-RS | f13_grammar_rows.sh | 156 | asserting | - | - | F13 |
+| F13-SQL | f13_grammar_rows.sh | 153 | asserting | - | - | F13 |
+| F13-TOML | f13_grammar_rows.sh | 152 | asserting | - | - | F13 |
+| F13-TS | f13_grammar_rows.sh | 150 | asserting | - | - | F13 |
+| F13-YAML | f13_grammar_rows.sh | 151 | asserting | - | - | F13 |
 | F13ABSENT-CONTROL | f13_grammar_rows.sh | 190 | asserting | grammars-absent.patch | GRAMMARS_MISSING (proximity) | F13 |
 | F13ABSENT-MISSING | f13_grammar_rows.sh | 186 | asserting | grammars-absent.patch | GRAMMARS_MISSING | F13 |
 | F13BROKEN | f13_grammar_rows.sh | 170 | asserting | - | GRAMMARS_BROKEN | - |
@@ -567,6 +579,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | HF4 | maestro/run_maestro.sh | 179 | asserting | - | - | - |
 | HF5 | qa_touch.sh | 557 | manual | - | LB | - |
 | HF6 | qa_touch.sh | 559 | asserting | - | LB | - |
+| IDENTITY | preview_scale.sh | 177 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 76 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 80 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 81 | asserting | - | - | - |
@@ -586,6 +599,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | IME-STALE-KBKEYS | fold_mc_rows.sh | 234 | asserting | - | - | - |
 | IME-STALE-TYPE | fold_mc_rows.sh | 217 | asserting | - | - | - |
 | IME-TAB | fold_mc_rows.sh | 180 | manual | - | - | - |
+| INSTALL | preview_scale.sh | 173 | asserting | - | - | - |
 | KB | diff_frames.sh | 476 | asserting | - | - | - |
 | KFLOW-GRANT | land_keyboard_flow.sh | 453 | asserting | - | - | F03 |
 | KFLOW-OPEN | land_keyboard_flow.sh | 389 | asserting | - | - | F03 |
@@ -652,6 +666,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | NAV2 | qa_touch.sh | 637 | asserting | - | NAV2NODES (proximity) | - |
 | NAV2 | qa_touch.sh | 640 | manual | - | NAV2NODES (proximity) | - |
 | NAV3 | qa_touch.sh | 650 | asserting | - | NAV2NODES (proximity) | - |
+| OPEN | preview_scale.sh | 201 | asserting | - | - | - |
+| OPEN | preview_scale.sh | 203 | asserting | - | - | - |
 | PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 281 | asserting | - | - | - |
 | PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 284 | manual | - | - | - |
 | PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 287 | asserting | - | - | - |
@@ -691,6 +707,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PICKER-URI-USE | picker_initial_uri_probe.sh | 102 | manual | - | - | - |
 | PICKER-URI-USE | picker_initial_uri_probe.sh | 109 | asserting | - | - | - |
 | PICKER-URI-USE | picker_initial_uri_probe.sh | 118 | manual | - | - | - |
+| PREFLIGHT | preview_scale.sh | 61 | asserting | - | - | - |
+| PREFLIGHT | preview_scale.sh | 63 | asserting | - | - | - |
 | PREREQ-SSH | run_f01_f22.sh | 1543 | asserting | - | - | - |
 | PTY0 | pty_rows.sh | 113 | asserting | - | - | - |
 | PTY0a | pty_rows.sh | 134 | manual | - | HN | - |
@@ -928,6 +946,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R08-RESTORED | run_f01_f22.sh | 2273 | manual | - | R8RB (proximity) | R08 |
 | R08-USER-BINDING | run_f01_f22.sh | 2249 | asserting | - | - | R08 |
 | R09-REPLACE | run_f01_f22.sh | 2229 | asserting | - | - | R09 |
+| R09-REPLACE | run_f01_f22.sh | 2229 | asserting | - | - | R09 |
 | R09-UNDO | run_f01_f22.sh | 2231 | asserting | - | - | R09 |
 | R11A-CTL-PALETTE | r11a_hunk_rows.sh | 297 | control | - | - | - |
 | R11A-CTL-PANEL | r11a_hunk_rows.sh | 238 | control | - | - | - |
@@ -1017,6 +1036,26 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | RD-DIRTY | subfolder_restart_dirty.sh | 204 | asserting | - | SAME_EV | R18 |
 | RD-RESTART | subfolder_restart_dirty.sh | 164 | asserting | - | - | R18 |
 | RD-SWITCH | subfolder_restart_dirty.sh | 154 | asserting | - | - | R18 |
+| REMOTE-LIST | remote_open_probe.sh | 248 | asserting | - | - | F06 |
+| REMOTE-LIST | remote_open_probe.sh | 259 | asserting | - | - | F06 |
+| REMOTE-LIST | remote_open_probe.sh | 261 | asserting | - | - | F06 |
+| REMOTE-LIST | remote_open_probe.sh | 266 | asserting | - | - | F06 |
+| REMOTE-LIST | remote_open_probe.sh | 271 | asserting | - | - | F06 |
+| REMOTE-LIST | remote_open_probe.sh | 273 | asserting | - | - | F06 |
+| REMOTE-LIST | remote_open_probe.sh | 277 | asserting | - | - | F06 |
+| REMOTE-LIST | remote_open_probe.sh | 279 | asserting | - | - | F06 |
+| REMOTE-OPEN | remote_open_probe.sh | 249 | asserting | - | - | F06 |
+| REMOTE-OPEN | remote_open_probe.sh | 259 | asserting | - | - | F06 |
+| REMOTE-OPEN | remote_open_probe.sh | 261 | asserting | - | - | F06 |
+| REMOTE-OPEN | remote_open_probe.sh | 267 | asserting | - | - | F06 |
+| REMOTE-OPEN | remote_open_probe.sh | 271 | asserting | - | - | F06 |
+| REMOTE-OPEN | remote_open_probe.sh | 274 | asserting | - | - | F06 |
+| REMOTE-OPEN | remote_open_probe.sh | 280 | asserting | - | - | F06 |
+| REMOTE-OPEN | remote_open_probe.sh | 287 | asserting | - | - | F06 |
+| REMOTE-OPEN | remote_open_probe.sh | 292 | asserting | - | - | F06 |
+| REMOTE-OPEN | remote_open_probe.sh | 294 | asserting | - | - | F06 |
+| REMOTE-SSH | remote_open_probe.sh | 238 | asserting | - | - | F06 |
+| REMOTE-SSH | remote_open_probe.sh | 247 | asserting | - | - | F06 |
 | RESULT | preview_scale.sh | 67 | asserting | - | - | - |
 | RESULT | preview_scale.sh | 219 | asserting | - | - | - |
 | RESULT | preview_scale.sh | 224 | asserting | - | - | - |
@@ -1110,6 +1149,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TA2 | qa_touch.sh | 412 | asserting | - | - | - |
 | TABS-NEW-IN-VIEW | run_f01_f22.sh | 2324 | asserting | - | P5 (proximity) | F01 |
 | TABS-NINTH | run_f01_f22.sh | 2290 | manual | - | TREE_ROW | F01 |
+| TABS-NINTH | run_f01_f22.sh | 2320 | asserting | - | P5 | F01 |
 | TABS-NINTH | run_f01_f22.sh | 2320 | manual | - | P5 | F01 |
 | TABS-NINTH | run_f01_f22.sh | 2320 | asserting | - | P5 | F01 |
 | TABX1 | qa_touch.sh | 387 | asserting | - | N1D | - |
@@ -1136,6 +1176,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERMRESIZE1 | qa_touch.sh | 434 | asserting | - | - | - |
 | TERMRESIZE1-CTL | qa_touch.sh | 436 | control | - | - | F06 |
 | TREE | run_f01_f22.sh | 2291 | manual | - | TREE_ROW | - |
+| TREE | run_f01_f22.sh | 2321 | asserting | - | P5 | - |
 | TREE | run_f01_f22.sh | 2321 | asserting | - | P5 | - |
 | TS-COMPLETE | ts_rows.sh | 189 | manual | - | - | - |
 | TS-COMPLETE | ts_rows.sh | 191 | asserting | - | RHIT | - |

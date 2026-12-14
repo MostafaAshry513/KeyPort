@@ -163,9 +163,31 @@ def writes_row(line):
     return 'results.md' in line and LEDGER_WRITE.search(line) is not None
 
 
+def _forwards(body, names):
+    """True when this body calls one of NAMES with the caller's own first argument: `resnc() { precondition_row "$1" ... }`.
+
+    A WRAPPER THAT DELEGATES IS A DECLARATION. A function whose body appends a row is found by writes_row(); a function whose
+    body CALLS such a function is not, and every call site of the wrapper then stops being a declaration the reader can see
+    while the row still runs. That happened to resl (which is why KNOWN_EMITTERS exists) and again to resnc on 2026-12-14,
+    when it became `precondition_row "$1" "$2" "$3" "$r"` and four call sites (TV1, TV2, TV3, TV5) vanished from the count
+    with no row lost. The floor was the first answer; this is the rule, so the next refactor needs no entry.
+
+    "$1" IS THE TEST, not "calls an emitter": a helper that passes a computed id, a different argument or a literal is not
+    declaring the caller's row, and counting it would put rows in the index that no call site writes.
+    """
+    for line in body:
+        if line.lstrip().startswith('#'):
+            continue
+        for name in names:
+            if re.search(r'(?<![\w.-])' + re.escape(name) + r'\s+"\$1"', line):
+                return True
+    return False
+
+
 def _own_emitters(lines):
-    """Functions defined in these lines whose body appends a row to results.md."""
+    """Functions defined in these lines whose body appends a row to results.md, or forwards to one that does."""
     names, cur, depth, body, heredoc = [], None, 0, [], None
+    funcs = []
     for line in lines:
         if heredoc:
             if line.strip() == heredoc:
@@ -181,6 +203,7 @@ def _own_emitters(lines):
             if depth <= 0:
                 if writes_row(line):
                     names.append(cur)
+                funcs.append((cur, [line]))
                 cur = None
             if h:
                 heredoc = h.group(1)
@@ -190,10 +213,22 @@ def _own_emitters(lines):
         if depth <= 0:
             if any(writes_row(b) for b in body[1:]):
                 names.append(cur)
+            funcs.append((cur, list(body)))
             cur, body = None, []
             continue
         if h:
             heredoc = h.group(1)
+    # THE FORWARDING PASS, TO A FIXPOINT: a wrapper of a wrapper is a declaration too, and the loop is what makes that true
+    # without anyone adding a second name by hand.
+    changed = True
+    while changed:
+        changed = False
+        for name, fbody in funcs:
+            if name in names:
+                continue
+            if _forwards(fbody, names):
+                names.append(name)
+                changed = True
     return names
 
 
@@ -519,8 +554,23 @@ resn() { echo "| $1 | x | MANUAL | NO-SIGNAL: $4 |" >> "$OUT/results.md"; }
 resl() { if [ "$3" = 1 ]; then res "$@"; else resn "$1" "$2 (needs a linked second device)" 0 "$4"; fi; }
 resl L2 "f" 0 "e"
 """
+    # THIS CASE ASSERTED THE OPPOSITE UNTIL 2026-12-14, and the inversion is the point. When a forwarding wrapper was
+    # invisible to the reader, `resl L2 ...` was a row the index could not see: qa_touch's LINK2 went missing from the index
+    # while it kept running, and this fixture encoded that as expected behaviour - one defect, L2 undeclared. The forwarding
+    # rule makes resl a declaration, so the same fixture now has to be clean in both directions. A fixture that keeps
+    # asserting the old rule is how a defect gets restored by the next person who trusts the suite.
     run_decl(forward, head + '| L2 | f | MANUAL | NO-SIGNAL: e |\n',
-             'a row written through a forwarding wrapper is emitted but not declared - the shape that hid qa_touch row LINK2',
+             'a row written through a forwarding wrapper IS declared - it was the shape that hid qa_touch row LINK2 until the '
+             'forwarding rule, and the rule is what makes this fixture clean', 0)
+    # AND THE WAY THE RULE COULD START INVENTING ROWS: a wrapper that forwards something other than the caller's own first
+    # argument is not declaring the caller's row. `res "X$1"` writes a different id, so L2 stays undeclared.
+    indirect = '''#!/usr/bin/env bash
+res() { echo "| $1 | x | PASS | e |" >> "$OUT/results.md"; }
+helper() { res "$2" "$3" 1 "$4"; }
+helper X L2 "f" "e"
+'''
+    run_decl(indirect, head + '| L2 | f | PASS | e |\n',
+             'a wrapper that forwards something OTHER than "$1" is not a declaration - the way this rule could invent rows',
              1, ('L2',))
     own = """#!/usr/bin/env bash
 resl() { if [ "$3" = 1 ]; then echo "| $1 | x | PASS | e |" >> "$OUT/results.md"; else echo "| $1 | x | MANUAL | NO-SIGNAL: $4 |" >> "$OUT/results.md"; fi; }
