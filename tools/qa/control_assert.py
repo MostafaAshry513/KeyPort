@@ -130,7 +130,19 @@ def allowance_until(reason):
     one-line declaration and the right one for a paragraph.
     """
     found = re.findall(r'until\s+(\d{4}-\d{2}-\d{2})', reason or '')
-    return found[-1] if found else None
+    return found[0] if found else None
+
+
+def allowance_conflict(reason):
+    """The distinct dates a declaration names, sorted, when it names more than one - else None.
+
+    A BLOCK THAT NAMES TWO DATES DOES NOT SAY WHEN THE ALLOWANCE ENDS. "until 2026-12-18, previously until 2026-12-15"
+    is a real shape a person writes, and a reader that takes the last one silently loosens the tolerance while one that
+    takes the first guesses. Neither is allowed here: the declaration has to say one thing, and a block that says two
+    is returned so the caller can red and name both.
+    """
+    dates = sorted(set(re.findall(r'until\s+(\d{4}-\d{2}-\d{2})', reason or '')))
+    return dates if len(dates) > 1 else None
 
 
 def allowance_block(lines, i):
@@ -196,7 +208,7 @@ def no_signal_allowances(script):
         # them. A parser that will not accept one is better than a checker that reds on one, because then no future
         # member can create the shape at all: this returns it through the same channel a declaration with no reason
         # already uses, so the leg reds and names the id.
-        if block and allowance_until(block) is not None:
+        if block and allowance_until(block) is not None and allowance_conflict(block) is None:
             out.append((m.group(1), block))
         else:
             bad.append(m.group(1))
@@ -535,6 +547,10 @@ def verdict(expect, rows):
 
 
 def self_test():
+    ONE_DATE = 'the row cannot measure this. Allowance until 2026-12-18'
+    NO_DATE = 'the row cannot measure this, and nobody said for how long'
+    SAME_TWICE = 'until 2026-12-18, and it was also until 2026-12-18 before'
+    TWO_DATES = 'until 2026-12-18, previously until 2026-12-15'
     cases = []
 
     def run(expect, text):
@@ -875,6 +891,16 @@ def self_test():
                               [('R2', 'this device has no such menu until 2099-01-01')], [])
     case('an allowance inside its until date is a note, not a red', (True, True),
          (ok, any('expires on 2099-01-01' in l for l in ls)))
+    # THE FOUR SHAPES OF A DATE IN A DECLARATION, and the fourth is the one that matters: a block that names two
+    # different dates does not say when the allowance ends, so it is a red rather than a pick. "until 2026-12-18,
+    # previously until 2026-12-15" is a shape a person writes, and a reader that takes one of them silently loosens or
+    # silently guesses.
+    case('one date: it is the date', ('2026-12-18', None), (allowance_until(ONE_DATE), allowance_conflict(ONE_DATE)))
+    case('no date: undated, and no conflict to report', (None, None), (allowance_until(NO_DATE), allowance_conflict(NO_DATE)))
+    case('the same date twice: still one date, no conflict',
+         ('2026-12-18', None), (allowance_until(SAME_TWICE), allowance_conflict(SAME_TWICE)))
+    case('two different dates: a red naming both, never a pick',
+         ['2026-12-15', '2026-12-18'], allowance_conflict(TWO_DATES))
 
     bad = 0
     for name, want, got in cases:
