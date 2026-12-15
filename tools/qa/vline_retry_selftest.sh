@@ -41,6 +41,24 @@ reset() { READINGS=("$@"); RI=0; DISCARDED=0; }
 
 reset "$WANT"
 vline_retry "$WANT" discard; rc=$?
+# THE CAUSE TOKEN IS THE HELPER'S, NOT THE CALLER'S. A caller that hand-writes one of the six can write a seventh, so the
+# helper returns it: empty when the line arrived, input-mismatch when it did not. Both halves are asserted, because a
+# token that is always set would put a cause on a passing row.
+if [ "$rc" = 0 ] && [ -z "$VR_TOKEN" ]; then
+  say PASS "a line that arrives carries no cause token"
+else
+  say FAIL "a line that arrives carries no cause token: rc=$rc token='$VR_TOKEN'"; fails=$((fails+1))
+fi
+reset "sl /sdcard/kpproj > /data/data/app.keyport.ide/files/fs_ls 2>&1"
+vline_retry "$WANT" discard; rc=$?
+if [ "$rc" = 1 ] && [ "$VR_TOKEN" = "input-mismatch" ]; then
+  say PASS "a line that does not arrive carries input-mismatch"
+else
+  say FAIL "a line that does not arrive carries input-mismatch: rc=$rc token='$VR_TOKEN'"; fails=$((fails+1))
+fi
+
+reset "$WANT"
+vline_retry "$WANT" discard; rc=$?
 if [ "$rc" = 0 ] && [ "$VR_RETRIED" = 0 ] && [ "$VR_COUNT" = 1 ] && [ -z "$VR_NOTE" ] && [ "$DISCARDED" = 0 ]; then
   say PASS "first attempt arrives: 0, one attempt, no note, nothing discarded"
 else
@@ -77,10 +95,12 @@ case "$VR_NOTE" in
   *'NOT RETRIED'*) said=1 ;;
   *) said=0 ;;
 esac
-if [ "$rc" = 1 ] && [ "$VR_RETRIED" = 0 ] && [ "$VR_COUNT" = 1 ] && [ "$said" = 1 ]; then
-  say PASS "no discard command: 1, not retried, and the cell says why there was no retry"
+if [ "$rc" = 1 ] && [ "$VR_RETRIED" = 0 ] && [ "$VR_COUNT" = 1 ] && [ "$said" = 1 ] \
+   && [ "$VR_TOKEN" = "input-mismatch" ]; then
+  say PASS "no discard command: 1, not retried, the cell says why there was no retry, and the cause is named"
 else
-  say FAIL "no discard command: rc=$rc retried=$VR_RETRIED count=$VR_COUNT said=$said note='$VR_NOTE'"; fails=$((fails+1))
+  say FAIL "no discard command: rc=$rc retried=$VR_RETRIED count=$VR_COUNT said=$said token='$VR_TOKEN' note='$VR_NOTE'"
+  fails=$((fails+1))
 fi
 
 # THE CALLER, STATIC. A helper that marks a retry the row never prints has changed nothing a reader can see.
