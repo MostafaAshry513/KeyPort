@@ -1052,14 +1052,14 @@ row_capgoto() {
 run_flow || true
 coverage_gate
 # THE SCRIPT GATES ITSELF, AND A ROW THAT COULD NOT MEASURE IS NOT A FAILED RUN. A blocked row returns from its own row function now,
-# so the ledger stays whole; what this tail counts is what was written. NO-SIGNAL is counted and printed and does not fail the run;
-# only a FAIL row does, and a coverage red fails it as not certifiable. Exit 3 stays reserved for the lib check at the top.
+# so the ledger stays whole; what this tail counts is what was written. NO-SIGNAL is counted and printed and does not fail the run,
+# and neither does a FAIL row: the ledger carries it and the workflow's row gate reds the job on it. A coverage red still fails the
+# run as not certifiable. Exit 3 stays reserved for the lib check at the top.
 PASSN=$(grep -c '| PASS |' "$OUT/results.md" || true)
 FAILN=$(grep -c '| FAIL |' "$OUT/results.md" || true)
 NOSIGNN=$(grep -c '| NO-SIGNAL: ' "$OUT/results.md" || true)
 MANN=$(grep -c '| MANUAL |' "$OUT/results.md" || true)
 echo "rows: $PASSN PASS, $FAILN FAIL, $NOSIGNN NO-SIGNAL, $MANN MANUAL (a NO-SIGNAL row carries MANUAL in its Result cell and its waiting reason in the evidence, so the last two counts overlap)"
-[ "$FAILN" -gt 0 ] && exit 1
 # A COVERAGE RED IS NOT A PRODUCT FAIL AND IT IS NOT A GREEN JOB EITHER: the ledger keeps every row it measured, and the job colour
 # says the run cannot certify. The merge's no-FAIL check never sees a manufactured FAIL from here.
 if [ "${COVERAGE:-green}" != green ]; then

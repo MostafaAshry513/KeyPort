@@ -408,5 +408,8 @@ if [ -n "${ROWS_EXPECT:-}" ]; then
   echo "QA CONTROL FAILED: the ledger is $got and this leg declares $ROWS_EXPECT - a leg whose population is not the"
   echo "one it declares cannot rule on its own reds"; exit 1
 fi
-[ "$FAILN" -gt 0 ] && exit 1
+# A FAIL ROW IS A RESULT, NOT THIS SCRIPT'S EXIT. The ledger carries it and the workflow's own row gate reds the job on it;
+# a script that exits 1 on its own FAIL cannot serve a mutation leg, because control_assert asks for a red row and reads the
+# ledger, and a member that kills its job before the assert runs rules on nothing. One of seven scripts that carried their
+# own FAIL test; the rule is lib/exit_tail.inc.sh's.
 exit 0

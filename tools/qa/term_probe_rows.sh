@@ -161,4 +161,8 @@ fi
 P=$(grep -c '| PASS |' "$OUT/results.md"); M=$(grep -c '| MANUAL |' "$OUT/results.md"); F=$(grep -c '| FAIL |' "$OUT/results.md")
 echo "term_probe: $((P+M+F)) rows, $P PASS / $M MANUAL / $F FAIL" | tee -a "$OUT/results.md"
 kill $LCPID 2>/dev/null
-[ "$F" -eq 0 ]
+# A FAIL ROW IS A RESULT, NOT THIS SCRIPT'S EXIT. The ledger carries it and the workflow's own row gate reds the job on it;
+# a script that exits 1 on its own FAIL cannot serve a mutation leg, because control_assert asks for a red row and reads the
+# ledger, and a member that kills its job before the assert runs rules on nothing. One of seven scripts that carried their
+# own FAIL test; the rule is lib/exit_tail.inc.sh's.
+exit 0

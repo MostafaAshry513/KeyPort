@@ -293,4 +293,8 @@ FR=$(wc -l < "$OUT/frames.txt" | tr -d ' ')
 echo "gate_walk: $((P+M+F)) rows, $P PASS / $M MANUAL / $F FAIL, $FR frames" | tee -a "$OUT/results.md"
 echo "gate_walk: frames are in $OUT (listed in frames.txt); the MANUAL rows are the walk steps his eye confirms"
 kill $LCPID 2>/dev/null
-[ "$F" -eq 0 ]
+# A FAIL ROW IS A RESULT, NOT THIS SCRIPT'S EXIT. The ledger carries it and the workflow's own row gate reds the job on it;
+# a script that exits 1 on its own FAIL cannot serve a mutation leg, because control_assert asks for a red row and reads the
+# ledger, and a member that kills its job before the assert runs rules on nothing. One of seven scripts that carried their
+# own FAIL test; the rule is lib/exit_tail.inc.sh's.
+exit 0
