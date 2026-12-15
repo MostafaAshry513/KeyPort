@@ -190,7 +190,14 @@ def tree_id(root=None):
     """
     import hashlib
     root = root or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    base = _git(root, 'stash', 'create') or _git(root, 'rev-parse', 'HEAD')
+    # THE TREE OBJECT, NOT THE STASH COMMIT. `git stash create` writes a COMMIT, and a commit carries the time it was
+    # made - so two calls on identical content return two different ids and this function answered "the tree changed"
+    # about a tree that had not moved. That is the check failing in the direction that matters: it reds a pass that ran
+    # on one tree, and it does so exactly when the working tree has an uncommitted tracked change, which is the state a
+    # push is in before it lands. Resolving the commit to its tree makes the id content-addressed, which is what the
+    # docstring already promised ("a real object in this repo"): same bytes, same id, whatever the clock says.
+    stash = _git(root, 'stash', 'create')
+    base = (_git(root, 'rev-parse', stash + '^{tree}') if stash else '') or _git(root, 'rev-parse', 'HEAD^{tree}')
     listing = _git(root, 'status', '--porcelain', '-uall')
     h = hashlib.sha256()
     h.update(listing.encode('utf-8'))
