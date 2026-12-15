@@ -5,11 +5,11 @@
    "script": "gate_walk.sh",
    "basis": "solo",
    "row": "PASS",
-   "passing_run": 49436669780,
+   "passing_run": 49454123985,
    "build_run": 49237876535,
    "date": "2026-12-15",
    "script_sha256": "7175d1f2f8f392bc3f36d728e1d136cad6687039118622f806f937439538295c",
-   "run_commit": "be14f643a9d28b6e1dd923769ba3e223158dbf39",
+   "run_commit": "6a77cd04d1fe7950d81c0f70a558cf8aecb933e6",
    "product_tree": "332fa165d401844a631c8c055a7d18af3a1eebd6",
    "product_commit": "0f648853fd774201e8ac6420025cb756e9416342",
    "sources": [
@@ -83,7 +83,7 @@
     },
     {
      "path": "tools/qa/pal_rail_rows.sh",
-     "blob": "d0eb3560127fc6db6871ff6ebf4608af4cef1716"
+     "blob": "4f4e12f6271c3447357588a3093253097d0dff2e"
     },
     {
      "path": "tools/qa/pty_rows.sh",
@@ -98,7 +98,7 @@
      "blob": "602d204ef5931ce2f1219b36faf77e12f28dfc97"
     }
    ],
-   "sources_sha256": "b998b6366bf36f66c8b6a47b94f3561a692ff45b355d7d134cc81826914d2e6e",
+   "sources_sha256": "a241723f7006a649c56eaf49742347af5da76aa90c1f0a68203f0e702e30d457",
    "population": {
     "written": 28,
     "fail": 0,
@@ -106,7 +106,6 @@
     "matched": 17
    },
    "row_ids_sha256": "cfd6b9aebdf274352c4d14166910abaa968d8d035768d25dd477caef1e8597ec",
-   "same_rows_as": 49258837890,
    "solo_jobs": 1,
    "rows": {
     "pass": 17,
@@ -114,7 +113,8 @@
     "fail": 0,
     "no_signal": 0,
     "no_signal_ids": []
-   }
+   },
+   "review_by": "2026-12-18"
   },
   {
    "script": "gap_rows.sh",
@@ -315,13 +315,13 @@
   },
   {
    "script": "pal_rail_rows.sh",
-   "basis": "gate-same-rows",
+   "basis": "solo",
    "row": "PASS",
-   "passing_run": 49382005346,
+   "passing_run": 49454120566,
    "build_run": 49237876535,
-   "date": "2026-12-14",
-   "script_sha256": "ad847bf33a6c575f71e9aa731ed294940862835883f5dd8193449fbd88476a95",
-   "run_commit": "d474c4cf619e7559275db65004137abe4a004bc5",
+   "date": "2026-12-15",
+   "script_sha256": "149eef2379b45724352b35bdcea6b282fd78fac6bb6d47320bb7cd36cd82ce37",
+   "run_commit": "6a77cd04d1fe7950d81c0f70a558cf8aecb933e6",
    "product_tree": "332fa165d401844a631c8c055a7d18af3a1eebd6",
    "product_commit": "0f648853fd774201e8ac6420025cb756e9416342",
    "sources": [
@@ -351,10 +351,10 @@
     },
     {
      "path": "tools/qa/pal_rail_rows.sh",
-     "blob": "d0eb3560127fc6db6871ff6ebf4608af4cef1716"
+     "blob": "4f4e12f6271c3447357588a3093253097d0dff2e"
     }
    ],
-   "sources_sha256": "2a14265a27c3d4cbd2738d54e50b7f08e775b2345a5da99f4a67606e1efe9432",
+   "sources_sha256": "feac25c68df96018e63e17bc4f2033222706d41a7933699fc4637a412ccb0509",
    "population": {
     "written": 3,
     "fail": 0,
@@ -362,7 +362,15 @@
     "matched": 3
    },
    "row_ids_sha256": "43b12a72afcd276cadb16a3ddf269d8e96710afd0d83ce6a90d1471c570dfffe",
-   "same_rows_as": 49258864872
+   "solo_jobs": 1,
+   "rows": {
+    "pass": 3,
+    "manual": 0,
+    "fail": 0,
+    "no_signal": 0,
+    "no_signal_ids": []
+   },
+   "review_by": "2026-12-18"
   },
   {
    "script": "merged_flip_rows.sh",

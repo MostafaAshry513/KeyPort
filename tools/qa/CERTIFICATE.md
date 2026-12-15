@@ -651,3 +651,24 @@ harness 3f7686f8 in the header of their own ledger, `tools/qa/ledgers/4941664373
 have no ledger in this tree; their harness assignment comes from the dispatch record and the branch history at the time
 they ran, not from a file a reader can open. Stated as fact without that clause it would be a filename standing in for a
 reference, which is the same defect the rest of this cycle has been removing.
+
+## 2026-12-15 - solos 49454120566 (pal_rail_rows) and 49454123985 (gate_walk) on harness 6a77cd04
+
+These are the two runs the `pal_rail_rows.sh` and `gate_walk.sh` entries now name. Both were dispatched as solo rows
+jobs on `6a77cd04d1fe7950d81c0f70a558cf8aecb933e6`, against product `0f648853fd774201e8ac6420025cb756e9416342` (build run
+49237876535, app tree `332fa165`). Counts read from each run's own `results.md`, not from an aggregate column:
+
+| run | script | rows | PASS | MANUAL | FAIL | NO-SIGNAL | ledger |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 49454120566 | pal_rail_rows.sh | 3 | 3 | 0 | 0 | 0 | tools/qa/ledgers/49454120566.tsv |
+| 49454123985 | gate_walk.sh | 28 | 17 | 11 | 0 | 0 | tools/qa/ledgers/49454123985.tsv |
+
+Both ledgers are written by `tools/qa/ledger_from_artifacts.py --dir <artifact dir> --out <ledger>`, so a reader can
+regenerate them from the artifacts rather than trusting this table. The eleven MANUAL rows in gate_walk are the
+screenshot-evidence rows W01-W08, W10-W12; no cell begins `NO-SIGNAL`, which is why the entry records no gap.
+
+**No gate row moved.** This refresh changes which run each entry cites, the derived sources closure at the harness
+commit, the script hashes, and adds the rows blocks; the gate still reads 13 scripts passed with no gap and 1 passed
+with a named gap (`gap_rows.sh` / GAP-FS-REVOKE, review by 2026-12-18). The bar is unchanged: 1.8 on `0f648853`, and
+this is regression coverage, not a certificate. `entry_fields_check.py` reports 0 problems and 0 stale entries;
+`gate_entry_check.py` reports all 14 gate scripts have an entry that holds.
