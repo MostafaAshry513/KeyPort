@@ -79,7 +79,7 @@ def declarations(path):
             out[m.group('id')] = allowance_until(reason)
             tokens[m.group('id')] = token
         elif not reason:
-            unexplained.append((m.group(1), 'it carries no reason: an exception has to say why'))
+            unexplained.append((m.group('id'), 'it carries no reason: an exception has to say why'))
         else:
             unexplained.append((m.group('id'), 'it names two different dates, %s, so it does not say when the allowance '
                                             'ends' % ' and '.join(conflict)))

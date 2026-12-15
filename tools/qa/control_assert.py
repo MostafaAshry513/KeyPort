@@ -116,6 +116,11 @@ def declared_rows(script):
 # row says the evidence is missing; the token says WHAT was missing, and the difference matters: run 49407280567 wrote a
 # false NO-SIGNAL (the guard misread a live pane) and a real one (no terminal in the dump) in the same sentence, so no
 # allowance could tell a false refusal from a gap. The set is closed because an open vocabulary is a sentence again.
+# input-mismatch is the one member with no producer in the shell yet: the spec assigns it to vline_retry, which sets no
+# token today. It stays in the set because the spec's closed set is the contract the shell side is written against, and
+# the note goes when the shell-side commit lands its producer - a token removed from the set would have to be re-added
+# with that commit anyway, and a token kept without its producer cannot pass silently: a declaration naming it matches
+# no cell, so every run reports it as an allowance with no cause to compare.
 NO_SIGNAL_TOKENS = ('dump-never-written', 'no-terminal-node', 'no-shell-header-local', 'no-prompt',
                     'pane-unreadable', 'input-mismatch')
 # NAMED GROUPS, SO A NEW CLAUSE CANNOT MOVE A READER'S ARGUMENT. The token is a clause between the id and the dash, and
@@ -235,7 +240,10 @@ def no_signal_allowances(script):
     exception nobody had to explain is how a gate stops meaning anything - and it is reported as a defect by the
     caller.
     """
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.path.basename(script))
+    # A BARE NAME RESOLVES INSIDE tools/qa, WHICH IS WHAT A LEG PASSES; an absolute path is taken as given, which is how
+    # a self-test can hand this reader a fixture without writing a file into the tree.
+    path = script if os.path.isabs(script) else os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                             os.path.basename(script))
     out, bad = [], []
     lines = open(path, errors='replace').read().splitlines()
     for i in range(len(lines)):
@@ -959,6 +967,35 @@ def self_test():
          ['2026-12-15', '2026-12-18'], allowance_conflict(TWO_DATES))
     case('prose about a past date is not a second date: the declaration still reads one',
          ('2026-12-18', None), (allowance_until(HISTORY), allowance_conflict(HISTORY)))
+
+    # THE TOKEN, IN THE COPY THE LEG ACTUALLY RUNS. no_signal_allowances is what a leg calls, and the same rule lives in
+    # allowance_check for the aggregate; each is asserted in its own suite because a rule that exists in one reader and
+    # not the other is a rule half the gate never applies. Deleting the closed-set branch HERE left this suite at 74
+    # passed and 0 failed - the mutation found nothing, which is the finding: the leg's own refusal had no test at all.
+    import tempfile
+    td = tempfile.mkdtemp(prefix='control-assert-token-')
+
+    def decl_script(name, line):
+        sp = os.path.join(td, name)
+        with open(sp, 'w', encoding='utf-8') as f:
+            f.write('#!/usr/bin/env bash\n' + line + '\n')
+        return sp
+
+    good = decl_script('good_token_rows.sh',
+                       '# no-signal allowed: AAA-ONE token=no-prompt - it never reached a prompt. '
+                       'Allowance until 2026-12-18')
+    allowed, bad_decl = no_signal_allowances(good)
+    case('a cause token in the six is accepted and the id is still an allowance',
+         (['AAA-ONE'], []), ([i for i, _ in allowed], [why for _i, why in bad_decl]))
+    outside = decl_script('bad_token_rows.sh',
+                          '# no-signal allowed: AAA-ONE token=looked-fine-to-me - it never reached a prompt. '
+                          'Allowance until 2026-12-18')
+    allowed, bad_decl = no_signal_allowances(outside)
+    want_line = ("it declares the cause token 'looked-fine-to-me', which is not one of the six a refusal can carry "
+                 "(dump-never-written, no-terminal-node, no-shell-header-local, no-prompt, pane-unreadable, "
+                 "input-mismatch)")
+    case('a cause token outside the six is refused by the leg reader, and the id is not an allowance',
+         ([], [want_line]), ([i for i, _ in allowed], [why for _i, why in bad_decl]))
 
     bad = 0
     for name, want, got in cases:
