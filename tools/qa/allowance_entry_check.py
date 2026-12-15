@@ -96,7 +96,8 @@ def entry_gap(entry):
     rows = entry.get('rows') or {}
     ids = [str(i) for i in (rows.get('no_signal_ids') or [])]
     tokens = {str(k): v for k, v in (rows.get('no_signal_token') or {}).items()}
-    return ids, entry.get('review_by'), tokens
+    uncoverable = [str(i) for i in (rows.get('no_signal_uncoverable') or [])]
+    return ids, entry.get('review_by'), tokens, uncoverable
 
 
 def check(entry_path=DEFAULT_ENTRY, scripts_dir=DEFAULT_SCRIPTS):
@@ -123,7 +124,7 @@ def check(entry_path=DEFAULT_ENTRY, scripts_dir=DEFAULT_SCRIPTS):
         if e.get('deferred') is not None:
             notes.append('%s is deferred, so it has no pass for a declaration to agree with' % script)
             continue
-        ids, review_by, entry_tokens = entry_gap(e)
+        ids, review_by, entry_tokens, uncoverable = entry_gap(e)
         decl, decl_tokens, unexplained = declarations(os.path.join(scripts_dir, script))
         for d, why in unexplained:
             problems.append('%s declares an allowance for %s: %s' % (script, d, why))
@@ -180,6 +181,18 @@ def check(entry_path=DEFAULT_ENTRY, scripts_dir=DEFAULT_SCRIPTS):
             elif have and not want:
                 notes.append('%s: the declaration names the cause %s for %s and the entry records none, so the two '
                              'sides are not yet comparable on the cause' % (script, have, rid))
+        # A HARNESS FAULT IS NEVER COVERABLE, WHATEVER THE DECLARATION SAYS. The shell-fault net and the evidence-missing
+        # path in lib/row_cells.inc.sh write NO-SIGNAL rows that no cause token describes, so an allowance over one would
+        # be a tolerance for a lost instrument rather than for a row that cannot be measured. A tokenless cell from an
+        # older run is NOT this case and is not a red: it is unknown, and it stays a note.
+        for rid in sorted(set(ids) & set(uncoverable)):
+            problems.append('%s declares an allowance for %s, and the run it was granted against wrote that row as a '
+                            'harness fault (its cell names the instrument, not one of the six causes): an allowance '
+                            'cannot cover a lost instrument, and this one has to stay red until a run measures the row'
+                            % (script, rid))
+        for rid in sorted(set(ids) - set(uncoverable) - set(entry_tokens)):
+            notes.append('%s: the run wrote %s with no cause token, so there is no cause to compare it against; a cell '
+                         'from a run that predates the tokens reads as unknown, not as allowed' % (script, rid))
         if all(decl.get(r) == review_by for r in ids):
             notes.append('%s: %s, declared until %s and reviewed on %s - the same date on both sides'
                          % (script, ', '.join(sorted(ids)), review_by, review_by))
@@ -340,6 +353,39 @@ def self_test():
         fails += 1
         for p in problems:
             print('    %s' % p)
+    # A HARNESS FAULT IS NEVER COVERABLE, AND A TOKENLESS OLDER CELL IS NOT A FAULT. Both outcomes have to be distinct in
+    # the output, so this asserts the red for the first and requires the second to stay green with a note.
+    unc = os.path.join(d, 'harness_fault_rows.sh')
+    with open(unc, 'w', encoding='utf-8') as f:
+        f.write('#!/usr/bin/env bash\n'
+                '# no-signal allowed: AAA-ONE - the row cannot measure this. Allowance until 2026-12-18\n')
+    ep = os.path.join(d, 'gate_entry_harness_fault.json')
+    with open(ep, 'w', encoding='utf-8') as f:
+        json.dump({'entries': [{'script': 'harness_fault_rows.sh', 'review_by': '2026-12-18',
+                                'rows': {'no_signal': 1, 'no_signal_ids': ['AAA-ONE'],
+                                         'no_signal_uncoverable': ['AAA-ONE']}}]}, f)
+    got, notes = check(ep, d)
+    want_line = ('harness_fault_rows.sh declares an allowance for AAA-ONE, and the run it was granted against wrote '
+                 'that row as a harness fault (its cell names the instrument, not one of the six causes): an allowance '
+                 'cannot cover a lost instrument, and this one has to stay red until a run measures the row')
+    ok = got == [want_line]
+    print('%-58s %s  %s' % ('an allowance cannot cover a harness fault', 'ok' if ok else 'WRONG',
+                            'a lost instrument is not a row that cannot be measured'))
+    if not ok:
+        fails += 1
+        for p in got:
+            print('    %s' % p)
+    ep = os.path.join(d, 'gate_entry_old_cell.json')
+    with open(ep, 'w', encoding='utf-8') as f:
+        json.dump({'entries': [{'script': 'harness_fault_rows.sh', 'review_by': '2026-12-18',
+                                'rows': {'no_signal': 1, 'no_signal_ids': ['AAA-ONE']}}]}, f)
+    got, notes = check(ep, d)
+    ok = got == [] and any('no cause to compare it against' in n for n in notes)
+    print('%-58s %s  %s' % ('a tokenless cell from an older run is unknown, not refused', 'ok' if ok else 'WRONG',
+                            'the back catalogue must not red the moment tokens land'))
+    if not ok:
+        fails += 1
+        print('    problems %r notes %r' % (got, notes))
     # PARITY WITH THE GRAMMAR THE LEG USES, so this reader and control_assert cannot drift either.
     # The third row is the token clause: the grammar has to read it, and the two readers have to agree about what the
     # reason is once a clause sits in front of it.
@@ -384,9 +430,15 @@ def main(argv):
         print('allowance_entry_check: %s' % p)
     if problems:
         return 1
-    gaps = [n for n in notes if not n.startswith('dormant:')]
+    # THE COUNT IS OF GAPS, NOT OF LINES, AND IT IS READ BACK FROM THE NOTES THAT SAY SO. This counted non-dormant
+    # notes, so the day a second note per gap was added - the cause-token note - a tree with one gap printed
+    # "2 gap(s)". The ids are taken from the covered note itself, which is the only note that states a gap and its date
+    # agree, so the number is the ids and not the lines.
+    gaps = sorted({rid.strip()
+                   for n in notes if n.endswith('- the same date on both sides')
+                   for rid in n.split(': ', 1)[1].split(', declared until', 1)[0].split(', ')})
     print('allowance_entry_check: %d gap(s) recorded by an entry, each declared by its own script with the same date; '
-          '%d declaration(s) dormant' % (len(gaps), len(notes) - len(gaps)))
+          '%d script(s) dormant' % (len(gaps), len([n for n in notes if n.startswith('dormant:')])))
     return 0
 
 
