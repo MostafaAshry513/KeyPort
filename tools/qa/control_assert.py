@@ -119,6 +119,12 @@ ALLOWED_RE = re.compile(r'^\s*#\s*no-signal allowed:\s*([A-Za-z0-9_.-]+)\s*(?:-\
 # today and reds the leg once the date has passed. A row that has to keep its allowance re-earns it with a new date and
 # a run that proves the row still cannot be driven.
 ALLOWED_UNTIL_RE = re.compile(r'(?:^|\s)until\s+(\d{4}-\d{2}-\d{2})\s*$')
+# THE PHRASE THE GRAMMAR USES, NOT THE WORD "until" ANYWHERE IN THE PARAGRAPH. A declaration explains itself, and the
+# explanation can contain the word: pal_rail_rows.sh:163 says the allowance "had no end at all until 2026-12-15" and then
+# ends the paragraph with "Allowance until 2026-12-18". Searching for `until <date>` alone found both, so the id came
+# out as a two-date CONFLICT and was refused - a dated declaration rejected because it described its own history. This
+# pattern only matches the phrase a declaration uses to state its end, so prose about a past date cannot refuse it.
+ALLOWANCE_UNTIL_RE = re.compile(r'allowance\s+until\s+(\d{4}-\d{2}-\d{2})', re.I)
 
 
 def allowance_until(reason):
@@ -129,8 +135,26 @@ def allowance_until(reason):
     reported a dated allowance as a permanent one. Reading the last date in the declaration is the same answer for a
     one-line declaration and the right one for a paragraph.
     """
-    found = re.findall(r'until\s+(\d{4}-\d{2}-\d{2})', reason or '')
+    found = allowance_dates(reason)
     return found[0] if found else None
+
+
+def allowance_dates(reason):
+    """Every date a declaration states as its end, in order.
+
+    THE PHRASE WINS, AND A BARE TRAILING DATE IS THE OLDER FORM. "Allowance until YYYY-MM-DD" is what a declaration uses
+    to state its end, and prose around it can contain the word "until" with a past date - pal_rail_rows.sh:163 says the
+    allowance "had no end at all until 2026-12-15" before ending the paragraph with "Allowance until 2026-12-18". When
+    the phrase is present, only phrase dates count, so an explanation can never refuse a dated declaration. A
+    declaration that carries no phrase but ends with a bare "until YYYY-MM-DD" is still read, which is the form the
+    older declarations and the self-test fixtures use.
+    """
+    text = reason or ''
+    found = ALLOWANCE_UNTIL_RE.findall(text)
+    if found:
+        return found
+    m = re.search(r'(?:^|\s)until\s+(\d{4}-\d{2}-\d{2})\s*$', text)
+    return [m.group(1)] if m else []
 
 
 def allowance_conflict(reason):
@@ -141,7 +165,7 @@ def allowance_conflict(reason):
     takes the first guesses. Neither is allowed here: the declaration has to say one thing, and a block that says two
     is returned so the caller can red and name both.
     """
-    dates = sorted(set(re.findall(r'until\s+(\d{4}-\d{2}-\d{2})', reason or '')))
+    dates = sorted(set(allowance_dates(reason)))
     return dates if len(dates) > 1 else None
 
 
@@ -160,6 +184,12 @@ def allowance_block(lines, i):
     parts = [(m.group(2) or '').strip()]
     j = i + 1
     while j < len(lines) and lines[j].lstrip().startswith('#'):
+        # A BLOCK ENDS AT THE NEXT DECLARATION. Two declarations in one comment paragraph with no code between them would
+        # otherwise make the first swallow the second, and first-date-wins would give the first the second's date - a
+        # reader that guesses, which is the thing this whole family of fixes removes. No live case today: pal_rail's two
+        # are separated by code, and this stops the next one from being a case at all.
+        if ALLOWED_RE.match(lines[j]):
+            break
         parts.append(lines[j].lstrip().lstrip('#').strip())
         j += 1
     return ' '.join(p for p in parts if p)
@@ -549,8 +579,11 @@ def verdict(expect, rows):
 def self_test():
     ONE_DATE = 'the row cannot measure this. Allowance until 2026-12-18'
     NO_DATE = 'the row cannot measure this, and nobody said for how long'
-    SAME_TWICE = 'until 2026-12-18, and it was also until 2026-12-18 before'
-    TWO_DATES = 'until 2026-12-18, previously until 2026-12-15'
+    SAME_TWICE = 'Allowance until 2026-12-18, and it was also allowance until 2026-12-18 before'
+    TWO_DATES = 'Allowance until 2026-12-18, previously allowance until 2026-12-15'
+    # THE SHAPE THAT REFUSED A DATED DECLARATION: prose about a past date, then the date it means. Only the phrase
+    # "allowance until" states an end; "had no end at all until 2026-12-15" is the row explaining itself.
+    HISTORY = 'this had no end at all until 2026-12-15, and now it does. Allowance until 2026-12-18'
     cases = []
 
     def run(expect, text):
@@ -840,7 +873,7 @@ def self_test():
     ok, ls = measured_verdict('measured:x', DECL,
                               [(r, s, c, e) for r, s, c, e in parse_rows(
                                   MNS + '| R1 | f | NO-SIGNAL | why |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
-                              [('R1', 'this device has no such menu until 2099-01-01')], [])
+                              [('R1', 'this device has no such menu. Allowance until 2099-01-01')], [])
     case('a NO-SIGNAL the script names with a reason greens, and the allowance is printed', (True, True),
          (ok, any('R1 is NO-SIGNAL and the script allows it' in l for l in ls)))
     ok, ls = measured_verdict('measured:x', DECL,
@@ -882,13 +915,13 @@ def self_test():
     ok, ls = measured_verdict('measured:x', DECL,
                               [(r, s, c, e) for r, s, c, e in parse_rows(
                                   MNS + '| R1 | f | PASS | e |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
-                              [('R2', 'this device has no such menu until 2020-01-01')], [])
+                              [('R2', 'this device has no such menu. Allowance until 2020-01-01')], [])
     case('an allowance past its until date reds, with the date and the reason in the message', (False, True),
          (ok, any('expired on 2020-01-01' in l and 'this device has no such menu' in l for l in ls)))
     ok, ls = measured_verdict('measured:x', DECL,
                               [(r, s, c, e) for r, s, c, e in parse_rows(
                                   MNS + '| R1 | f | PASS | e |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
-                              [('R2', 'this device has no such menu until 2099-01-01')], [])
+                              [('R2', 'this device has no such menu. Allowance until 2099-01-01')], [])
     case('an allowance inside its until date is a note, not a red', (True, True),
          (ok, any('expires on 2099-01-01' in l for l in ls)))
     # THE FOUR SHAPES OF A DATE IN A DECLARATION, and the fourth is the one that matters: a block that names two
@@ -901,6 +934,8 @@ def self_test():
          ('2026-12-18', None), (allowance_until(SAME_TWICE), allowance_conflict(SAME_TWICE)))
     case('two different dates: a red naming both, never a pick',
          ['2026-12-15', '2026-12-18'], allowance_conflict(TWO_DATES))
+    case('prose about a past date is not a second date: the declaration still reads one',
+         ('2026-12-18', None), (allowance_until(HISTORY), allowance_conflict(HISTORY)))
 
     bad = 0
     for name, want, got in cases:

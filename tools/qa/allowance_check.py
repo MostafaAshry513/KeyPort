@@ -35,7 +35,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from control_assert import ALLOWED_RE, allowance_until  # noqa: E402  (one grammar, not a second copy)
+from control_assert import ALLOWED_RE, allowance_until, allowance_block  # noqa: E402  (one grammar, not a second copy)
 from row_population_check import declared_ids, emitter_names, strip_comments  # noqa: E402  (one row reader)
 
 
@@ -46,16 +46,21 @@ def declarations(path):
     caller names, and the leg's own reader resolves names inside tools/qa, so the two share the rules and not the
     path handling.
     """
+    # A DECLARATION IS A PARAGRAPH, AND THIS IS THE READER THE GATE ACTUALLY USES. It read one line per declaration, so
+    # a date written on a declaration's fifth comment line was invisible here while control_assert could see it: with an
+    # empty results table this reported F08-RUN, PALRAIL-ESC and PALRAIL-IME411 as undated, three of the five in the
+    # tree, and the tree disagreed with itself about two of them. Same block reader as the other two, one grammar.
     decls, unexplained = [], []
-    with open(path, encoding='utf-8', errors='replace') as f:
-        for line in f:
-            m = ALLOWED_RE.match(line)
-            if not m:
-                continue
-            if (m.group(2) or '').strip():
-                decls.append((m.group(1), m.group(2).strip()))
-            else:
-                unexplained.append(m.group(1))
+    lines = open(path, encoding='utf-8', errors='replace').read().splitlines()
+    for i in range(len(lines)):
+        m = ALLOWED_RE.match(lines[i])
+        if not m:
+            continue
+        block = (allowance_block(lines, i) or '').strip()
+        if block:
+            decls.append((m.group(1), block))
+        else:
+            unexplained.append(m.group(1))
     return decls, unexplained
 
 
