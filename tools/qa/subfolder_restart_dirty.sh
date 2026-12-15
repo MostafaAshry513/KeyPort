@@ -87,6 +87,25 @@ probe() { local name=$1 i=0
   while [ "$i" -lt 3 ]; do i=$((i+1)); if _fresh_dump "$name"; then return 0; fi; PROBE_WHY="${_FRESH_DUMP_WHY:-no reason}"; sleep 1; done
   return 1; }
 xml_has() { grep -q -- "$2" "$OUT/$1.xml" 2>/dev/null; }
+node_bounds() { # dump name needle : the bounds of the first node whose text holds needle, or 'absent'
+  # A NODE'S BOUNDS ARE A SEPARATE FINDING FROM ITS TEXT. A strip composed at zero height or outside the visible area is a
+  # node with empty or off-screen bounds; a strip that was never composed is not a node at all. One line separates
+  # "composed but clipped" from "not composed", which the text alone cannot do - that is why this exists beside xml_has.
+  python3 - "$OUT/$1.xml" "$2" <<'PYB'
+import sys, re, html
+x = open(sys.argv[1], errors='ignore').read()
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+want = sys.argv[2]
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    t = re.search(' text="([^"]*)"', n)
+    t = html.unescape(t.group(1)) if t else ''
+    if want in t:
+        b = re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', n)
+        print(b.group(0)[7:-1] if b else 'no-bounds'); raise SystemExit(0)
+print('absent')
+PYB
+}
 control_tap() { local name=$1 label=$2 xy
   probe "$name" || return 2
   xy=$(python3 - "$OUT/$name.xml" "$label" <<'PYC'
@@ -191,7 +210,25 @@ run_flow() {
   SAME_EV=$(tail -n +$(( ${DMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'id=folder.same')
   tail -n +$(( ${DMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -m1 'id=folder.dirty' > "$OUT/dirty-event.txt"
   SCREEN_TXT=no; xml_has dirty-after 'Save or close unsaved files first' && SCREEN_TXT=yes
-  { printf 'keyportlsp_lines=%s\nfolder_dirty_events=%s\nfolder_same_events=%s\nscreen_text=%s\n' "${LSP_N:-0}" "${DIRTY_EV:-0}" "${SAME_EV:-0}" "$SCREEN_TXT"; } > "$OUT/events.txt"
+  # WHAT THE SCREEN HAD, AND WHETHER THE RENDERER EXISTED AT ALL. This row could say "the message was set and the text was
+  # not in the dump" and nothing more: on run 49155431960 the refusal was said at 19:54:16.721, the dump ran at 19:54:18.427,
+  # no later op=status line exists, and the last layout line before the dump read squeeze=1 term=0 - so a message was set, a
+  # renderer applied, and the text was still absent. Three fields make the next run able to re-read it:
+  #   the LAYOUT LINES in the window, because they are the discriminator: one line means the same composition held the
+  #     message and drew nothing, two or more means the app recomposed and the message died with the old instance - statusMsg
+  #     is a plain non-saveable field (MainActivity.kt:306), so a recomposition drops it.
+  #   a DUMP OF THE STRIP taken after the refusal, so the strip is read on its own file rather than inferred from a dump taken
+  #     for another row.
+  #   the STRIP'S BOUNDS as well as its text, because composed-but-clipped and not-composed-at-all look the same in a text
+  #     search and differ in the bounds.
+  # THE PRODUCT RECORD DOES NOT WIDEN: this row still says what it measured - the message was set, the text was not in the
+  # dump - and these three fields are recorded, not concluded from.
+  local LAYOUT_N LAYOUT_LAST STRIP_TXT=no STRIP_BOUNDS=absent STRIP_DUMP=no
+  LAYOUT_N=$(tail -n +$(( ${DMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'KeyPort: layout')
+  LAYOUT_LAST=$(tail -n +$(( ${DMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep 'KeyPort: layout' | tail -1 | sed 's/.*KeyPort: //')
+  if probe dirty-strip; then STRIP_DUMP=yes; xml_has dirty-strip 'Save or close unsaved files first' && STRIP_TXT=yes
+    STRIP_BOUNDS=$(node_bounds dirty-strip ' Ln '); fi
+  { printf 'keyportlsp_lines=%s\nfolder_dirty_events=%s\nfolder_same_events=%s\nscreen_text=%s\nlayout_lines=%s\nlayout_last=%s\nstrip_dump=%s\nstrip_text=%s\nstrip_bounds=%s\n' "${LSP_N:-0}" "${DIRTY_EV:-0}" "${SAME_EV:-0}" "$SCREEN_TXT" "${LAYOUT_N:-0}" "${LAYOUT_LAST:-none}" "$STRIP_DUMP" "$STRIP_TXT" "$STRIP_BOUNDS"; } > "$OUT/events.txt"
   # AN EMPTY CAPTURE IS NOT AN APP THAT SAID NOTHING: with no KeyPortLsp line the channel was not captured and the row has no
   # witness either way, so it is NO-SIGNAL and that is checked before the absence of the event is read.
   [ "${LSP_N:-0}" -ge 1 ] || { blocked dirty "the logcat window holds no KeyPortLsp line at all, so the app's own status channel was not captured and this run cannot read the refusal either way (events.txt)"; return 1; }
@@ -201,7 +238,7 @@ run_flow() {
   # THE UNCHANGED ROOT IS A REQUIRED SECOND ASSERTION, not a nicety: an event alone would pass a switch that said no and moved anyway.
   xml_has dirty-after 'inner.py' || { blocked dirty 'the tree no longer shows inner.py, so the root moved despite the refusal (dirty-after.xml)' fail; return 1; }
   frame dirty
-  res RD-DIRTY "${FEAT['RD-DIRTY']}" 1 "events.txt dirty-event.txt dirty-after.xml dirty.png (the app logged id=folder.dirty carrying the refusal sentence and no folder.same; the tree still carries inner.py, so the root did not move; the refusal text was ${SCREEN_TXT} in the dump)"
+  res RD-DIRTY "${FEAT['RD-DIRTY']}" 1 "events.txt dirty-event.txt dirty-after.xml dirty-strip.xml dirty.png (the app logged id=folder.dirty carrying the refusal sentence and no folder.same; the tree still carries inner.py, so the root did not move; the refusal text was ${SCREEN_TXT} in the dump; the window held ${LAYOUT_N:-0} KeyPort layout line(s) and the last read '${LAYOUT_LAST:-none}'; in the strip dump taken after the refusal the status node's bounds were ${STRIP_BOUNDS} and the refusal text was ${STRIP_TXT})"
   return 0
 }
 run_flow
