@@ -1003,17 +1003,23 @@ row_capgoto() {
       POST_PROMPT=no; goto_prompt_present capgoto-afterime && POST_PROMPT=yes
     fi
   fi
-  local KEYW KDIG KDIGG KENTER S1 MSG=no
+  local KEYW KDIG KDIGG KENTER S1 MSG=no NODE_TEXT=""
   KEYW=$(key_window "$MK"); KDIG=$(key_digits "$MK"); KDIGG=$(key_digit_goto "$MK"); KENTER=$(key_enter "$MK")
   S1=$(status_line "$POSTDUMP")
-  # THE STATEMENT THE ROW IS LOOKING FOR. Narrow on purpose: the post dump must name the requested line BESIDE a limit word, so the
-  # ordinary cap notice ("read-only, first 1 of 14 MB"), which never names 400000, cannot satisfy it.
-  if grep -q '400000' "$OUT/$POSTDUMP.xml" 2>/dev/null && grep -qiE 'past|beyond|not loaded|only .* loaded|limit' "$OUT/$POSTDUMP.xml" 2>/dev/null; then MSG=yes; fi
+  # THE STATEMENT THE ROW IS LOOKING FOR, AND IT HAS TO BE ONE NODE. The first version grepped the whole dump twice - once for
+  # '400000', once for a limit word - so the number could come from the go-to field and the word from a different node entirely, and
+  # the cell then quoted the STATUS LINE, a sentence the row had never checked. text_attrs_read emits one line per node, so a line that
+  # carries both tokens is one node - and it is the library's quote-aware reader, not a `<node [^>]*>` parse that stops at the first
+  # '>' inside a node's own text (window_lint reds that shape, and it redded this row's first draft). Narrow on purpose: the ordinary
+  # cap notice ("read-only, first 1 of 14 MB"), which never names 400000, cannot satisfy it.
+  local NODE_TEXT=""
+  NODE_TEXT=$(text_attrs_read "$OUT/$POSTDUMP.xml" "$OUT/$POSTDUMP.textsrc.txt" text 2>/dev/null | grep -F '400000' | grep -iE 'past|beyond|not loaded|only .* loaded|limit' | head -1)
+  if [ -n "$NODE_TEXT" ]; then MSG=yes; fi
   { printf 'capgoto_field=%s\ncapgoto_field_focus=%s\ncapgoto_prompt_before=%s\ncapgoto_prompt_after=%s\ncapgoto_keys=%s\ncapgoto_digits=%s\ncapgoto_digits_at_goto=%s\ncapgoto_enter_keydowns=%s\ncapgoto_ln_after=%s\ncapgoto_message=%s\n' \
       "$PRE_FIELD" "$PRE_FOCUS" "$PRE_PROMPT" "$POST_PROMPT" "${KEYW:-none}" "${KDIG:-0}" "${KDIGG:-0}" "${KENTER:-0}" "${LN_AFTER:-}" "$MSG" >> "$OUT/paths.txt"; }
   # 1. THE STATEMENT IS THE PASS. Wherever the caret went, an app that names the limit has done what this row asks.
   if [ "$MSG" = yes ]; then
-    res BIG-CAP-GOTO "${FEAT['BIG-CAP-GOTO']}" 1 "paths.txt $POSTDUMP.xml (asked for line 400000 in a ${BIG_SIZE:-?}-byte fixture the app draws as ${LINE_COUNT} lines and the app stated the limit: '$S1'; the caret is at Ln ${LN_AFTER:-unread}, the go-to field held '$PRE_FIELD' and the keys seen were ${KEYW:-none})$(cont_note)$(id_note "$MK" 'file.capped')"
+    res BIG-CAP-GOTO "${FEAT['BIG-CAP-GOTO']}" 1 "paths.txt $POSTDUMP.xml $POSTDUMP.textsrc.txt (asked for line 400000 in a ${BIG_SIZE:-?}-byte fixture the app draws as ${LINE_COUNT} lines and one node states the limit: '${NODE_TEXT}'; the caret is at Ln ${LN_AFTER:-unread}, the go-to field held '$PRE_FIELD' and the keys seen were ${KEYW:-none})$(cont_note)$(id_note "$MK" 'file.capped')"
     return 0
   fi
   # 2. THE REQUEST HAS TO BE PROVEN TO HAVE REACHED THE APP BEFORE ITS SILENCE CAN BE THE APP'S. A digit logged at the go-to bar and an
