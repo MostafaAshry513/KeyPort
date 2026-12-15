@@ -109,9 +109,8 @@ def check(entry_path=DEFAULT_ENTRY, scripts_dir=DEFAULT_SCRIPTS):
             continue
         ids, review_by = entry_gap(e)
         decl, unexplained = declarations(os.path.join(scripts_dir, script))
-        for d in unexplained:
-            problems.append('%s declares an allowance for %s with no reason: an exception has to say why'
-                            % (script, d))
+        for d, why in unexplained:
+            problems.append('%s declares an allowance for %s %s' % (script, d, why))
         if not ids and not decl:
             continue
         if ids and not decl:
