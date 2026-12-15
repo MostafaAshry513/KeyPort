@@ -82,6 +82,11 @@ ADAPTERS = {
     'tab_modified': {'lib': 'tools/qa/bigfile_rows.sh', 'func': 'tab_modified', 'call': '{func} {dump} {arg}',
                      'needs_arg': 'the tab name to look for'},
     'editor_text': {'lib': 'tools/qa/bigfile_rows.sh', 'func': 'editor_text', 'call': '{func} {dump}'},
+    # THE SHELL GUARD'S HEADER READER. It takes a dump name and reads $OUT/<name>.xml, like the screen readers above, and
+    # it is the reader the two shell rows stand on - so a recording of the state those rows exist for can say what it
+    # answers. On a dump with no terminal node it answers the empty string, which is what expect_empty=yes declares; a
+    # pane reader cannot be used for that payload at all, because there is no pane node to extract from it.
+    'shell_header': {'lib': 'tools/qa/lib/shell_assert.inc.sh', 'func': 'shell_header', 'call': '{func} {dump}'},
 }
 
 

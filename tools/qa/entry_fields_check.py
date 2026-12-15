@@ -114,6 +114,22 @@ def problems_for(entry, repo, read_file=None, stale_ok=None):
     return out
 
 
+def split_problems(probs, refusal):
+    """(kept, dropped): when a refusal already explains the range, drop the problems it DERIVES.
+
+    A commit in the range that lies about its count makes announced_stale return no scripts and one reason. Every
+    legitimately announced member then also reports "the entry names bytes the tree does not have", because the
+    announcement it relies on was thrown away by the lie - so the reader sees a dozen byte problems and the real cause
+    is one line at the top. The refusal still reds; only the derived lines go, and the count line says how many.
+    A problem that is not derived from the announcement (a product_tree that disagrees, a sources hash that does not
+    match its own list) is never dropped: those stand on their own.
+    """
+    if not refusal:
+        return probs, []
+    derived = [p for p in probs if 'names bytes the tree does not have' in p]
+    return [p for p in probs if p not in derived], derived
+
+
 def run(entries_path, repo, stale_ok=None):
     doc = json.load(open(entries_path, encoding='utf-8'))
     out = []
@@ -181,6 +197,14 @@ def self_test():
          len(st) == 1 and st[0].startswith('STALE ') and 'x.sh' in st[0], st)
     case('an announced move is not counted as a problem',
          not any('names bytes the tree' in p for p in st), st)
+    # THE DERIVED SYMPTOM MUST NOT BURY THE CAUSE: with a refusal in the range, the byte problems it derives are dropped
+    # and the refusal is the first line a reader sees. Without a refusal nothing is dropped.
+    kept, dropped = split_problems(['x.sh names bytes the tree does not have: 1111 vs 2222',
+                                    'x.sh records product_tree 3333 but app/ is 4444'], ['commit says 2, moves 0'])
+    case('a refusal suppresses the byte problems it derives', kept == ['x.sh records product_tree 3333 but app/ is 4444']
+         and len(dropped) == 1, (kept, dropped))
+    kept2, dropped2 = split_problems(['x.sh names bytes the tree does not have: 1111 vs 2222'], [])
+    case('with no refusal the byte problem stands', len(kept2) == 1 and not dropped2, (kept2, dropped2))
     other = problems_for(dict(bad2, script='y.sh'), '/nonexistent', read_file=lambda p: b'body', stale_ok={'x.sh'})
     case('a stale entry the announcement does not name is still a problem',
          any('names bytes the tree' in p for p in other), other)
@@ -206,12 +230,15 @@ def main(argv):
         print('ENTRY: ' + r)
     probs = [p for p in run(a.entries, a.repo, stale_ok) if not p.startswith('STALE ')]
     stales = [p for p in run(a.entries, a.repo, stale_ok) if p.startswith('STALE ')]
+    probs, derived = split_problems(probs, refusal)
     for p in probs:
         print('ENTRY: ' + p)
     for p in stales:
         print('STALE: ' + p[6:])
-    print('entry fields check: %d problem(s), %d entry(ies) stale%s'
-          % (len(probs), len(stales), (' and announced in ' + a.pushed_range) if a.pushed_range else ''))
+    print('entry fields check: %d problem(s), %d entry(ies) stale%s%s'
+          % (len(probs), len(stales), (' and announced in ' + a.pushed_range) if a.pushed_range else '',
+             ('; %d derived byte problem(s) suppressed because a refusal explains the range' % len(derived))
+             if derived else ''))
     return 0 if not probs and not refusal else 1
 
 

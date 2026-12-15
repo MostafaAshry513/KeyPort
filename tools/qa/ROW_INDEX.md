@@ -498,47 +498,47 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GAP-FLING-TWICE | gap_rows.sh | 235 | manual | - | FT2 (proximity) | - |
 | GAP-FLING-TWICE | gap_rows.sh | 237 | manual | - | FT2 (proximity) | - |
 | GAP-FLING-TWICE | gap_rows.sh | 239 | asserting | - | LNT | - |
-| GAP-FS-BANNER-GRANTED | gap_rows.sh | 579 | manual | - | FSCAT (proximity) | - |
-| GAP-FS-BANNER-GRANTED | gap_rows.sh | 580 | manual | - | FSCAT | - |
-| GAP-FS-BANNER-GRANTED | gap_rows.sh | 580 | asserting | - | FSCAT | - |
-| GAP-FS-DENIED | gap_rows.sh | 448 | manual | - | - | - |
-| GAP-FS-DENIED | gap_rows.sh | 455 | asserting | - | FSTERM | - |
-| GAP-FS-DENIED-PORT | gap_rows.sh | 457 | manual | - | FSTERM | - |
-| GAP-FS-LAND-PANES | gap_rows.sh | 500 | manual | - | - | - |
-| GAP-FS-LAND-PANES | gap_rows.sh | 500 | asserting | - | - | - |
-| GAP-FS-MANIFEST | gap_rows.sh | 423 | asserting | - | WC1 (proximity) | - |
-| GAP-FS-PALETTE | gap_rows.sh | 525 | asserting | - | - | - |
-| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 486 | asserting | - | - | - |
-| GAP-FS-PORT-F13 | gap_rows.sh | 519 | asserting | - | - | - |
-| GAP-FS-PORT-NOTERM | gap_rows.sh | 493 | manual | - | - | - |
-| GAP-FS-PORT-NOTERM | gap_rows.sh | 493 | asserting | - | - | - |
-| GAP-FS-PORT-OVERLAP | gap_rows.sh | 509 | asserting | - | - | - |
-| GAP-FS-PROMPT | gap_rows.sh | 436 | asserting | - | - | - |
-| GAP-FS-PROMPT-ONCE | gap_rows.sh | 440 | asserting | - | - | - |
-| GAP-FS-PROMPT-PORT | gap_rows.sh | 434 | manual | - | - | - |
-| GAP-FS-READ | gap_rows.sh | 565 | asserting | - | FSCAT | - |
-| GAP-FS-READ | gap_rows.sh | 570 | manual | - | FSCAT (proximity) | - |
-| GAP-FS-REVOKE | gap_rows.sh | 624 | manual | - | - | - |
-| GAP-FS-REVOKE | gap_rows.sh | 661 | asserting | - | - | - |
-| GAP-FS-REVOKE | gap_rows.sh | 663 | manual | - | - | - |
-| GAP-FS-REVOKE | gap_rows.sh | 665 | asserting | - | FSREVH | - |
-| GAP-FS-REVOKE | gap_rows.sh | 667 | asserting | - | FSREVZ | - |
-| GAP-FS-REVOKE | gap_rows.sh | 671 | manual | - | FSREVZ (proximity) | - |
+| GAP-FS-BANNER-GRANTED | gap_rows.sh | 584 | manual | - | FSCAT (proximity) | - |
+| GAP-FS-BANNER-GRANTED | gap_rows.sh | 585 | manual | - | FSCAT | - |
+| GAP-FS-BANNER-GRANTED | gap_rows.sh | 585 | asserting | - | FSCAT | - |
+| GAP-FS-DENIED | gap_rows.sh | 453 | manual | - | - | - |
+| GAP-FS-DENIED | gap_rows.sh | 460 | asserting | - | FSTERM | - |
+| GAP-FS-DENIED-PORT | gap_rows.sh | 462 | manual | - | FSTERM | - |
+| GAP-FS-LAND-PANES | gap_rows.sh | 505 | manual | - | - | - |
+| GAP-FS-LAND-PANES | gap_rows.sh | 505 | asserting | - | - | - |
+| GAP-FS-MANIFEST | gap_rows.sh | 428 | asserting | - | WC1 (proximity) | - |
+| GAP-FS-PALETTE | gap_rows.sh | 530 | asserting | - | - | - |
+| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 491 | asserting | - | - | - |
+| GAP-FS-PORT-F13 | gap_rows.sh | 524 | asserting | - | - | - |
+| GAP-FS-PORT-NOTERM | gap_rows.sh | 498 | manual | - | - | - |
+| GAP-FS-PORT-NOTERM | gap_rows.sh | 498 | asserting | - | - | - |
+| GAP-FS-PORT-OVERLAP | gap_rows.sh | 514 | asserting | - | - | - |
+| GAP-FS-PROMPT | gap_rows.sh | 441 | asserting | - | - | - |
+| GAP-FS-PROMPT-ONCE | gap_rows.sh | 445 | asserting | - | - | - |
+| GAP-FS-PROMPT-PORT | gap_rows.sh | 439 | manual | - | - | - |
+| GAP-FS-READ | gap_rows.sh | 570 | asserting | - | FSCAT | - |
+| GAP-FS-READ | gap_rows.sh | 575 | manual | - | FSCAT (proximity) | - |
+| GAP-FS-REVOKE | gap_rows.sh | 629 | manual | - | - | - |
+| GAP-FS-REVOKE | gap_rows.sh | 666 | asserting | - | - | - |
+| GAP-FS-REVOKE | gap_rows.sh | 668 | manual | - | - | - |
+| GAP-FS-REVOKE | gap_rows.sh | 670 | asserting | - | FSREVH | - |
+| GAP-FS-REVOKE | gap_rows.sh | 672 | asserting | - | FSREVZ | - |
+| GAP-FS-REVOKE | gap_rows.sh | 676 | manual | - | FSREVZ (proximity) | - |
 | GAP-LINE-JOIN | gap_rows.sh | 314 | asserting | - | CL1 | - |
 | GAP-PTY-IME | gap_rows.sh | 335 | manual | - | CL1 (proximity) | - |
 | GAP-PTY-IME | gap_rows.sh | 339 | asserting | - | CL1 (proximity) | - |
 | GAP-SETTINGS-FULLSCREEN | gap_rows.sh | 126 | asserting | - | SAME | - |
 | GAP-SPLIT-NONTEXT | gap_rows.sh | 143 | asserting | - | CS | - |
-| GAP-TERM-BASIC | gap_rows.sh | 353 | manual | - | - | - |
-| GAP-TERM-BASIC | gap_rows.sh | 360 | manual | - | - | - |
-| GAP-TERM-BASIC | gap_rows.sh | 372 | asserting | - | TB_SKIP | - |
+| GAP-TERM-BASIC | gap_rows.sh | 358 | manual | - | - | - |
+| GAP-TERM-BASIC | gap_rows.sh | 365 | manual | - | - | - |
+| GAP-TERM-BASIC | gap_rows.sh | 377 | asserting | - | TB_SKIP | - |
 | GAP-THEME-APPWIDE | gap_rows.sh | 136 | asserting | - | CS | - |
 | GAP-WELCOME-CLOSE | gap_rows.sh | 109 | asserting | - | - | - |
-| GAP-WELCOME-RELAUNCH-CLOSED | gap_rows.sh | 381 | manual | - | WA0 | - |
-| GAP-WELCOME-RELAUNCH-CLOSED | gap_rows.sh | 382 | asserting | - | WA1 | - |
-| GAP-WELCOME-RELAUNCH-NEVER | gap_rows.sh | 385 | asserting | - | WA1 | - |
-| GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 402 | manual | - | PALLEFT | - |
-| GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 404 | asserting | - | WC1 | - |
+| GAP-WELCOME-RELAUNCH-CLOSED | gap_rows.sh | 386 | manual | - | WA0 | - |
+| GAP-WELCOME-RELAUNCH-CLOSED | gap_rows.sh | 387 | asserting | - | WA1 | - |
+| GAP-WELCOME-RELAUNCH-NEVER | gap_rows.sh | 390 | asserting | - | WA1 | - |
+| GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 407 | manual | - | PALLEFT | - |
+| GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 409 | asserting | - | WC1 | - |
 | GIT-SCROLL | split_rows.sh | 250 | manual | - | - | - |
 | GIT-WRAP | split_rows.sh | 255 | manual | - | - | - |
 | GIT-WRAP-CLIP | split_rows.sh | 318 | manual | - | - | - |

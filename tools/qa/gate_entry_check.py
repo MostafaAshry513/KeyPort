@@ -352,6 +352,10 @@ def interpreter_gaps_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
     return gaps
 
 
+# THE REASON A CLOSURE COULD NOT BE READ, so a refusal can name it instead of saying "unresolved". Set on every call.
+CLOSURE_WHY = []
+
+
 def sources_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
     """[(path, blob sha)] for the script and every file it sources at one commit, sorted by path, or None.
 
@@ -375,6 +379,7 @@ def sources_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
         return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else None
 
     seen = {}
+    del CLOSURE_WHY[:]
 
     def walk(path, depth=0):
         if path in seen:
@@ -386,7 +391,16 @@ def sources_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
         for line in (body(path) or "").splitlines():
             if re.match(r"^\s*#", line) or not re.match(r"^\s*(?:\.|source)\s", line):
                 continue
-            for f in re.findall(r"([A-Za-z0-9_./-]+\.(?:sh|inc\.sh))", line):
+            named = re.findall(r"([A-Za-z0-9_./-]+\.(?:sh|inc\.sh))", line)
+            # AN UNRESOLVABLE SOURCE LINE IS A REFUSAL, NOT A SHORTER CLOSURE. A line this reader cannot turn into a
+            # path used to be skipped, so the closure came back one member short and every check agreed with it: the
+            # script reads a file the entry does not name, which is the same defect as a missing file, only quieter.
+            # The four lines in this repo today (`. $1`, `. $ROWS`, `. $INC`, `. $ARM/cell.env`) sit in scripts no entry
+            # lists, so refusing costs nothing and closes the hole before a member sources a computed path.
+            if not named:
+                CLOSURE_WHY.append("%s:%s names no file this reader can resolve: %s" % (path, line.strip(), "a computed path" if "$" in line else "no filename"))
+                return False
+            for f in named:
                 q = os.path.normpath(os.path.join(os.path.dirname(path), f.lstrip("/")))
                 if depth < 4 and not walk(q, depth + 1):
                     return False
@@ -1035,6 +1049,12 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
         # stale - the check could not see a file the row runs. A row is the script AND the files it runs, so both have to
         # be the ones that passed.
         tree_src = sources_at_commit('HEAD', s) if commit else None
+        # A CLOSURE THAT CANNOT BE READ IS A REFUSAL, NOT A SKIPPED COMPARISON. `None` used to mean "nothing to compare",
+        # so a script whose source line this reader cannot resolve had its closure check silently pass - the quieter
+        # half of the short-closure defect. It now names the line instead.
+        if tree_src is None and CLOSURE_WHY:
+            problems.append("%s's closure cannot be read in the tree (%s): the files this row runs cannot be named, so "
+                            "nothing here says which program the entry certifies" % (s, '; '.join(CLOSURE_WHY)))
         if tree_src is not None and e.get("sources_sha256"):
             moved = closure_moved(e.get("sources") or [], tree_src)
             if moved is not None:
