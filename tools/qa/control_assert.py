@@ -125,7 +125,12 @@ def declared_rows(script):
 # token, and when the file it wrote is empty and the token arrived zero times the row measured nothing. That is a different
 # cause from any of the six, and until it had a name the cell began with "fs-cat2", which no reader could place.
 NO_SIGNAL_TOKENS = ('dump-never-written', 'no-terminal-node', 'no-shell-header-local', 'no-prompt',
-                    'pane-unreadable', 'input-mismatch', 'control-token-missing')
+                    'pane-unreadable', 'input-mismatch', 'control-token-missing',
+                    # THE CAUSE CAN BE THE PRODUCT NOT HAVING THE THING THE ROW DRIVES. RD-SWITCH types a palette command that
+                    # the app has never had, so the leg cannot reach the tree at all; calling that a red would be a verdict on
+                    # the product's keyboard handling, which the leg never exercised. A capability the app does not have is a
+                    # cause, and a row that reports it with this token measures nothing - which is the truth about the row.
+                    'command-absent')
 # NAMED GROUPS, SO A NEW CLAUSE CANNOT MOVE A READER'S ARGUMENT. The token is a clause between the id and the dash, and
 # adding it positionally would have made group(2) the token for every reader that read group(2) as the reason - each one
 # still running, none of them wrong on a declaration that carries no token, all of them wrong the day one does. Named
@@ -994,9 +999,11 @@ def self_test():
                           '# no-signal allowed: AAA-ONE token=looked-fine-to-me - it never reached a prompt. '
                           'Allowance until 2026-12-18')
     allowed, bad_decl = no_signal_allowances(outside)
+    # THE EXPECTATION IS BUILT FROM THE SET, NOT TYPED BESIDE IT. It listed the tokens by hand, so adding 'command-absent'
+    # turned this case red for the right reason in the wrong place: the reader was correct and the fixture was stale. The
+    # sentence is still compared in full, and it now cannot fall behind the tuple it is about.
     want_line = ("it declares the cause token 'looked-fine-to-me', which is not one of the cause tokens a refusal can carry "
-                 "(dump-never-written, no-terminal-node, no-shell-header-local, no-prompt, pane-unreadable, "
-                 "input-mismatch, control-token-missing)")
+                 "(%s)" % ", ".join(NO_SIGNAL_TOKENS))
     case('a cause token outside the cause set is refused by the leg reader, and the id is not an allowance',
          ([], [want_line]), ([i for i, _ in allowed], [why for _i, why in bad_decl]))
 

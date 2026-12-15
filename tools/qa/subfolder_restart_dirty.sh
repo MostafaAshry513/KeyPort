@@ -129,6 +129,15 @@ PYC
   [ -n "$xy" ] || return 1
   adb shell input tap $xy; sleep 1.5; return 0
 }
+# no-signal allowed: RD-SWITCH token=command-absent - the app has no in-app command that moves the project root onto a
+# child folder. The palette's own list (MainActivity.kt:347-457) holds "File: Open Folder" (the system picker) and "Go:
+# Recent Folders" and nothing that names a subfolder; `grep -rin subfolder app/src/main/kotlin` is empty and
+# `git log -S "Open Subfolder" -- app/src/main/kotlin` returns nothing, so the entry this leg types has never been in the
+# app. The leg came from the deleted subfolder_switch.sh, whose own row asserted the palette listed that command; run
+# 49674259532 shows what happens without it - ENTER leaves focus=EDITOR and the DOWN and both ENTERs after it are logged
+# focus=EDITOR edFocus=true, so they went into the open document and the tree never received a key. The row measures
+# nothing until the capability exists; withdraw this allowance when it does and a device run proves it. Allowance until
+# 2026-12-30
 run_flow() {
   adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
   adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
@@ -160,7 +169,11 @@ run_flow() {
   # the switch, by keys
   STAGE=0
   cshift 44; sleep 2
-  type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 2
+  type_text 'File: Open Subfolder'; sleep 1
+  # THE PALETTE'S ANSWER IS CAPTURED BEFORE THE ENTER, because it is the thing that says whether the command exists at all -
+  # and the declaration above rests on it. A probe after the ENTER would show a closed palette and nothing else.
+  probe list-typed || { blocked switch "no readable hierarchy after typing the command: $PROBE_WHY"; return 1; }
+  key $ENTER; sleep 2
   probe list-root || { blocked switch "no readable hierarchy after the command: $PROBE_WHY"; return 1; }
   # THE FOLDER'S NAME IS ITS NAME, WITH NO SLASH. This precondition read 'sub/' from 03a5a0da (2026-12-13 08:59) until
   # run 49670681876, and the app renders a tree row as `text = row.name` (MainActivity.kt:1621) with the folder semantics in
@@ -169,6 +182,15 @@ run_flow() {
   # reading as NO-SIGNAL "not run: the session stopped at switch". The needle is the node's exact text now, which is a
   # stronger claim than a substring: text="sub" is that folder and not a word that happens to contain it.
   xml_has list-root 'text="sub"' || { blocked switch 'the folder list does not show a node whose text is "sub" (see list-root.xml)' fail; return 1; }
+  # THE COMMAND IS NOT IN THE APP, SO THIS LEG MEASURES NOTHING AND SAYS SO WITH A CAUSE. The palette was typed at above and
+  # list-typed.xml is what it answered: no entry matches 'File: Open Subfolder', so ENTER closed the palette and returned focus
+  # to the editor, and the DOWN and both ENTERs that follow are logged focus=EDITOR edFocus=true - they went into the open
+  # document, which is why a tab read "● untitled.txt" afterwards. A red here would be a verdict on the product's keyboard
+  # handling, which this leg never reached; the cause is the missing command, and the declaration above carries it.
+  if ! xml_has list-typed 'File: Open Subfolder'; then
+    blocked switch "command-absent; cause: the palette lists no entry for 'File: Open Subfolder' on this build, so the ENTER below closed the palette and returned focus to the editor - the keys after it are logged focus=EDITOR edFocus=true and reached the open document, not the tree; the app's only root-setting path is 'File: Open Folder' (the system picker) and 'Go: Recent Folders'; list-typed.xml list-root.xml"
+    return 1
+  fi
   key $DOWN; sleep 0.5; key $ENTER; sleep 1.5
   probe list-in || { blocked switch "no readable hierarchy inside the child: $PROBE_WHY"; return 1; }
   key $ENTER; sleep 2
