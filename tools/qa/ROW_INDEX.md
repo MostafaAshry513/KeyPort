@@ -139,12 +139,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BC4 | breadcrumb_rows.sh | 137 | asserting | - | - | - |
 | BC5 | breadcrumb_rows.sh | 152 | asserting | - | - | - |
 | BCPRE | breadcrumb_rows.sh | 117 | asserting | - | - | - |
-| BIG-CAP | bigfile_rows.sh | 610 | asserting | - | BIG_SIZE | R01a |
-| BIG-CAP-GOTO | bigfile_rows.sh | 1022 | asserting | - | KENTER (proximity; the row reads BIG_SIZE) | R01a |
-| BIG-NO-EDIT | bigfile_rows.sh | 862 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 769 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 786 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 791 | asserting | - | - | R01a |
+| BIG-CAP | bigfile_rows.sh | 617 | asserting | - | BIG_SIZE | R01a |
+| BIG-CAP-GOTO | bigfile_rows.sh | 1029 | asserting | - | KENTER (proximity; the row reads BIG_SIZE) | R01a |
+| BIG-NO-EDIT | bigfile_rows.sh | 869 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 776 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 793 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 798 | asserting | - | - | R01a |
 | BOOT | preview_scale.sh | 196 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 107 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 135 | asserting | - | BOOT_ROWS (proximity) | - |
@@ -260,13 +260,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | EF24-pre | qa_features.sh | 108 | asserting | - | - | - |
 | EF25 | qa_features.sh | 120 | asserting | - | - | - |
 | EF26 | qa_features.sh | 122 | asserting | - | - | - |
-| ENC-ROUNDTRIP | bigfile_rows.sh | 943 | asserting | - | - | F19 |
+| ENC-ROUNDTRIP | bigfile_rows.sh | 950 | asserting | - | - | F19 |
 | ENV-ADB | lib/env_precondition.inc.sh | 65 | asserting | - | - | - |
 | ENV-APP | lib/env_precondition.inc.sh | 83 | asserting | - | - | - |
 | ENV-KVM | lib/env_precondition.inc.sh | 49 | asserting | - | - | - |
 | ENV-SSHD | lib/env_precondition.inc.sh | 96 | asserting | - | - | - |
 | ERR-SHOWN | term_pane_facts.sh | 246 | asserting | - | - | F06 |
-| EXTERNAL-CHANGE | bigfile_rows.sh | 550 | asserting | - | - | R01a |
+| EXTERNAL-CHANGE | bigfile_rows.sh | 554 | asserting | - | - | R01a |
 | F01-CLEAN-START | run_f01_f22.sh | 784 | manual | - | FRESH_RC | F01 |
 | F01-CLEAN-START | run_f01_f22.sh | 786 | asserting | - | FRESH_RC (proximity) | F01 |
 | F01-CLOSETAB | run_f01_f22.sh | 821 | asserting | - | - | F01 |
