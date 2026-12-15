@@ -17,7 +17,16 @@
 #     0  the header says a shell is running AND the input line reached a prompt
 #     1  no shell was proven: SHELL_CAUSE says which, SHELL_HDR / SHELL_PANE hold what was read
 #     2  a node was present but published nothing that can be read
-#   SHELL_STATE  live | local | absent | no-prompt | unreadable
+#   SHELL_STATE  live | local | absent | no-prompt | unreadable | dump-never-written
+#   SHELL_TOKEN  the closed-set cause token, the thing a NO-SIGNAL allowance is granted for (spec: revised Rule B):
+#                dump-never-written | no-terminal-node | no-shell-header-local | no-prompt | pane-unreadable
+#                Empty on success. input-mismatch belongs to vline_retry, not to this guard.
+#
+# THREE STATES, NOT TWO, AND THE GUARD MUST NOT COLLAPSE THEM. A dump that was never written is a HARNESS failure and
+# says nothing about the product: grepping a missing file returns the empty string, which is the same reading as a dump
+# that exists and holds no terminal - so a run whose dump was never taken used to be able to satisfy the absent case and
+# report "no terminal header or pane in the dump" about a file that did not exist. The existence test comes first and
+# returns rc=2 with its own sentence; `absent` stays for a dump that exists and holds no terminal node.
 #   SHELL_CAUSE  the sentence a NO-SIGNAL cell quotes, naming the cause rather than the symptom:
 #                "no terminal header or pane in the dump"                     (the post-revoke state: no terminal at all)
 #                "the terminal header reads 'local', so the toy prompt is showing"
@@ -48,28 +57,47 @@ shell_pane_desc() { # $1 = dump name; the terminal pane's contentDescription, no
 shell_assert() { # $1 = dump-prefix, $2 = tries
   local tag="${1:-shell-assert}" tries="${2:-3}" i=1 hdr="" pane="" rc=0
   SHELL_STATE="unreadable"; SHELL_CAUSE="a terminal pane node published nothing and no header node was found"
-  SHELL_HDR=""; SHELL_PANE=""; SHELL_DUMP=""
+  SHELL_HDR=""; SHELL_PANE=""; SHELL_DUMP=""; SHELL_TOKEN="pane-unreadable"
   # SABOTAGE=1 PUTS THE DEFECT BACK: the empty input line decides and neither node is read. The fixture must then go red on
   # the toy-prompt case, because a guard that cannot be broken cannot be shown to work.
   if [ "${SABOTAGE:-0}" = 1 ]; then
     idle_wait "$tag-idle" 10; rc=$?
     SHELL_DUMP="$tag-idle"
-    if [ "$rc" = 0 ]; then SHELL_STATE="live"; return 0; fi
-    SHELL_STATE="no-prompt"; SHELL_CAUSE="no shell prompt before typing (idle_wait exit $rc)"; return 1
+    if [ "$rc" = 0 ]; then SHELL_STATE="live"; SHELL_TOKEN=""; return 0; fi
+    SHELL_STATE="no-prompt"; SHELL_TOKEN="no-prompt"; SHELL_CAUSE="no shell prompt before typing (idle_wait exit $rc)"; return 1
   fi
   while [ "$i" -le "$tries" ]; do
     texts "$tag-$i" >/dev/null 2>&1 || true
+    # THE FILE'S EXISTENCE IS TESTED BEFORE ANYTHING IS GREPPED. Not a detail: the two greps below answer the empty
+    # string for a file that is not there, so without this line "never written" and "written, no terminal" are the same
+    # verdict, and the case that exists to name a missing dump is satisfied by the dump being missing.
+    # SABOTAGE=dump-existence PUTS THE OLD DEFECT BACK - the greps run against a file that is not there - so the case
+    # that exists to name a missing dump has to red. A check nobody can break is a check nobody has shown to work.
+    if [ "${SABOTAGE:-0}" != dump-existence ] && [ ! -f "${OUT:-.}/$tag-$i.xml" ]; then
+      SHELL_STATE="dump-never-written"; SHELL_TOKEN="dump-never-written"
+      SHELL_CAUSE="the dump was never written, so nothing was read"
+      SHELL_HDR=""; SHELL_PANE=""; SHELL_DUMP="$tag-$i"
+      i=$((i+1)); [ "$i" -le "$tries" ] && sleep 1
+      continue
+    fi
     hdr=$(shell_header "$tag-$i"); pane=$(shell_pane_desc "$tag-$i")
     SHELL_HDR="$hdr"; SHELL_PANE="$pane"; SHELL_DUMP="$tag-$i"
     case "$hdr" in
-      *'shell ('*) SHELL_STATE="live" ;;
-      *'local'*)   SHELL_STATE="local"; SHELL_CAUSE="the terminal header reads 'local', so the toy prompt is showing" ;;
+      *'shell ('*) SHELL_STATE="live"; SHELL_TOKEN="" ;;
+      *'local'*)   SHELL_STATE="local"; SHELL_TOKEN="no-shell-header-local"
+                   SHELL_CAUSE="the terminal header reads 'local', so the toy prompt is showing" ;;
       '')          if [ -z "$pane" ]; then
-                     SHELL_STATE="absent"; SHELL_CAUSE="no terminal header or pane in the dump"
+                     SHELL_STATE="absent"; SHELL_TOKEN="no-terminal-node"
+                     SHELL_CAUSE="no terminal header or pane in the dump"
                    else
-                     SHELL_STATE="unreadable"; SHELL_CAUSE="a terminal pane node published nothing and no header node was found"
+                     SHELL_STATE="unreadable"; SHELL_TOKEN="pane-unreadable"
+                     SHELL_CAUSE="a terminal pane node published nothing and no header node was found"
                    fi ;;
-      *)           SHELL_STATE="unreadable"; SHELL_CAUSE="the terminal header reads '$hdr', which is neither a shell nor the toy prompt" ;;
+      # A HEADER THAT IS NEITHER FORM IS GUARD DRIFT, NOT A DEVICE STATE, and it deliberately carries NO token: the
+      # closed set is the list of states an allowance may cover, and "the header says something this guard does not
+      # know" must not be allowlistable. rc=2, and a reader has to look at it.
+      *)           SHELL_STATE="unreadable"; SHELL_TOKEN=""
+                   SHELL_CAUSE="the terminal header reads '$hdr', which is neither a shell nor the toy prompt" ;;
     esac
     [ "$SHELL_STATE" = live ] && break
     [ "$SHELL_STATE" = local ] && break
@@ -78,11 +106,12 @@ shell_assert() { # $1 = dump-prefix, $2 = tries
   case "$SHELL_STATE" in
     live) : ;;
     local|absent) return 1 ;;
-    *) return 2 ;;
+    *) return 2 ;;   # unreadable, or a dump that was never written: both are harness-side, both rc=2
   esac
   # THE PROMPT IS THE SECOND CONDITION: a header that says shell proves the app started one, not that it is ready for input.
   idle_wait "$tag-idle" 10; rc=$?
   [ "$rc" = 0 ] && return 0
-  SHELL_STATE="no-prompt"; SHELL_CAUSE="no shell prompt before typing (idle_wait exit $rc)"; SHELL_DUMP="$tag-idle"
+  SHELL_STATE="no-prompt"; SHELL_TOKEN="no-prompt"
+  SHELL_CAUSE="no shell prompt before typing (idle_wait exit $rc)"; SHELL_DUMP="$tag-idle"
   return 1
 }

@@ -1,0 +1,9 @@
+<!-- TRIMMED FROM A RECORDING, NOT INVENTED: run 49419415745 (solo gap_rows.sh on 3f7686f8), artifact
+     multi-gap_rows.sh, file rev-shell-3.xml. The root node and its first child are verbatim. This is the dump
+     GAP-FS-REVOKE declared on: the app is on screen (app.keyport.ide, rotation 0) and the dump holds NO terminal
+     header node and NO terminal pane node, which is the state the absent case must be given - the case used to
+     pass with no dump written at all. -->
+<hierarchy>
+<node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="app.keyport.ide" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][2400,1080]">
+<node index="0" text="" resource-id="" class="android.widget.LinearLayout" package="app.keyport.ide" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][2400,1017]">
+</hierarchy>

@@ -602,3 +602,22 @@ What this does not cover:
 - The provisioning red that preceded this pair: run 49416639886 died preparing the Google APIs x86_64 system image
   ("Premature EOF"), the emulator never booted, gap_rows never started and `split-out/` was never created. It wrote no
   row, and nothing here rests on it.
+
+**Note on this entry's closure, added the same day before any gate ran on this harness.** The two entries this entry
+refreshed were SHORT of the closures their scripts read on three trees before it, and the correction is worth recording
+because the first account of it named one tree. Measured with `git log --diff-filter=A` for each lib,
+`git show <rev>:tools/qa/gap_rows.sh | grep -c 'shell_assert.inc.sh\|vline_retry.inc.sh'` for the source lines, and
+`git show <rev>:tools/qa/gate_entry.json` for what the entry recorded at the same commit:
+
+| tree | gap_rows.sh source lines | entry's recorded sources | names either lib |
+| --- | --- | --- | --- |
+| 84592f98 (the refresh this entry's predecessor came from) | 0 | 11 | no |
+| e83784a6 (adds vline_retry.inc.sh) | 2 | 11 | no |
+| 2f4e7219 (adds shell_assert.inc.sh) | 4 | 11 | no |
+| 3f7686f8 | 4 | 11 | no |
+| 18d96603 (this refresh) | 4 | 13 | yes |
+
+So the window is e83784a6 through 3f7686f8, three trees, not 3f7686f8 alone. No gate ran on any of the three, and the
+two solo gate_walk runs that did run there (49402225579 on e83784a6, 49407285835 on 2f4e7219) minted no entry, so no
+certified row in this certificate rests on a short closure. Run 8b83c5b5, whose gate measured d474c4cf, is outside the
+window and is not tainted.

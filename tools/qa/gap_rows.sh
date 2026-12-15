@@ -339,6 +339,11 @@ else
   res GAP-PTY-IME "positive control green (ctl x$PCTL, end x$PEND reached the PTY); keyboard up/down/up/down = $U1/$U2/$U3/$U4, expect up/down/up/down; empty lines between 'ctl' and 'end' = $PMID, expect 0 (each one is a newline the toggle sent to the shell). Not an assertion until it is red on a build with the bug" $([ "$U1" = up ] && [ "$U2" = down ] && [ "$U3" = up ] && [ "$U4" = down ] && [ "$PMID" = 0 ] && echo 1 || echo 0) "gap-pty-ime.png; pty-in.txt"
 fi
 
+# RETRY_PASS IS INITIALISED ABOVE ITS FIRST USE, NOT BELOW IT. It was initialised 174 lines after the GAP-TERM-BASIC block
+# increments it, so a retry there counted into an unset variable and the summary line printed a total that had never been
+# added to - a number in the ledger that no arithmetic produced. The other retry counters still start where their own
+# block starts; this one starts here because its first writer is here.
+RETRY_PASS=0
 # ---- GAP-TERM-BASIC: the shell exists, runs commands, and the scrollback scrolls (his Nov 29 terminal report) --
 # He found: no bash (ash only), no re-focus by touch, no scroll. The shell writes proofs into the app's own files dir.
 tapterm() { imeup || adb shell input tap 1200 700; }; tapterm; sleep 2
@@ -350,7 +355,7 @@ tapterm() { imeup || adb shell input tap 1200 700; }; tapterm; sleep 2
 shell_assert tb-shell 3; TBSH=$?
 if [ "$TBSH" != 0 ]; then
   shot gap-term-basic
-  resn GAP-TERM-BASIC "the shell ran a command line typed through the keyboard, the scrollback scrolls, a touch focuses the terminal" 0 "cause: $SHELL_CAUSE; the terminal header read '$SHELL_HDR' and the pane node '$SHELL_PANE' in $SHELL_DUMP.xml, so nothing was typed and the shell was not measured; $SHELL_DUMP.xml gap-term-basic.png"
+  resn GAP-TERM-BASIC "the shell ran a command line typed through the keyboard, the scrollback scrolls, a touch focuses the terminal" 0 "${SHELL_TOKEN:-none}; cause: $SHELL_CAUSE; the terminal header read '$SHELL_HDR' and the pane node '$SHELL_PANE' in $SHELL_DUMP.xml, so nothing was typed and the shell was not measured; $SHELL_DUMP.xml gap-term-basic.png"
 else
   adb shell "run-as $PKG rm -f files/kp_sh files/kp_ok" 2>/dev/null
   TB_LINE='echo hi > /data/data/'$PKG'/files/kp_sh; ls /system > /dev/null && echo OK > /data/data/'$PKG'/files/kp_ok'
@@ -536,7 +541,7 @@ adb shell "run-as $PKG rm -f files/fs_ls files/fs_cat" 2>/dev/null
 # NO-SIGNAL. vline_retry discards the partial line and types the same line once more, names both attempts in the cell and
 # counts the row in the summary; two mismatches stay NO-SIGNAL. It runs before Enter, so the row's own measurement still
 # happens once, on a line the terminal held. See lib/vline_retry.inc.sh for why the discard is required.
-RETRY_PASS=0; FS_INPUT_OK=1; FS_INPUT_NOTE=""; FSCAT=0; FS_RETRY_CELL=""
+FS_INPUT_OK=1; FS_INPUT_NOTE=""; FSCAT=0; FS_RETRY_CELL=""
 for leg in ls cat; do
   case "$leg" in
     ls) FS_WANT="ls $FSD > /data/data/$PKG/files/fs_ls 2>&1" ;;
@@ -621,7 +626,7 @@ if [ "$FSRVSH" != 0 ]; then
     *)        FSRVPT="pid $FSRVP" ;;
   esac
   shot gap-fs-revoke-noshell
-  resn GAP-FS-REVOKE "the revoke was not measured: nothing was typed, because the terminal pane showed no shell prompt" 0 "cause: $SHELL_CAUSE; the terminal header read '$SHELL_HDR' and the pane node '$SHELL_PANE' in $SHELL_DUMP.xml; the app after the revoke is $FSRVPT, and a revoke can restart it - a process that has never opened the terminal has no shell to read with; $SHELL_DUMP.xml gap-fs-revoke-noshell.png fs-revoke-pid.txt"
+  resn GAP-FS-REVOKE "the revoke was not measured: nothing was typed, because the terminal pane showed no shell prompt" 0 "${SHELL_TOKEN:-none}; cause: $SHELL_CAUSE; the terminal header read '$SHELL_HDR' and the pane node '$SHELL_PANE' in $SHELL_DUMP.xml; the app after the revoke is $FSRVPT, and a revoke can restart it - a process that has never opened the terminal has no shell to read with; $SHELL_DUMP.xml gap-fs-revoke-noshell.png fs-revoke-pid.txt"
   FSRVSKIP=1
 else
   FSRVSKIP=0
