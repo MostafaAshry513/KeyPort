@@ -103,6 +103,41 @@ def commit_findings(rng):
     return out
 
 
+def lib_edits_undeclared(rng):
+    """Commits in the range that touch tools/qa/lib/ without naming the file they touch in their own message.
+
+    WHY THIS IS PER COMMIT AND THE FLIP TEST ABOVE IS NOT. The net test answers "does the pushed tip carry a mutation",
+    and a mutation and its undo cancel there. This answers a different question - "did a commit change a shared helper
+    without saying so" - and a swept flip is exactly that: the harness's own edit arrived in a commit whose message is
+    about something else, so nothing a reader sees says a shared helper moved. Three of those landed in one afternoon
+    (2026-12-15) because `git add -A tools/qa` stages whatever a killed prepush chunk left behind.
+
+    A commit that really is changing a lib names it, and that is the whole requirement: the path, or its basename, in the
+    message. It costs an author one word and it is the difference between "a lib moved on purpose" and "a lib moved".
+    """
+    out = []
+    for rev in git('rev-list', '--reverse', rng).stdout.split():
+        files = [f for f in git('show', '--name-only', '--format=', rev).stdout.split() if f.startswith('tools/qa/lib/')]
+        if not files:
+            continue
+        msg = git('log', '-1', '--format=%B', rev).stdout
+        for f in sorted(set(files)):
+            if f in msg or os.path.basename(f) in msg:
+                continue
+            # A ONE-OPERATOR FLIP, NOT ANY LIB EDIT. The branch's own history carries dozens of legitimate lib changes
+            # whose messages do not name the file, and requiring a name for all of them would refuse every push of a
+            # long-lived branch - the rule has to name the shape it is about. A flip is the harness's edit; anything
+            # else is a person's change and is covered by the entry check instead.
+            before = git('show', '%s^:%s' % (rev, f))
+            after = git('show', '%s:%s' % (rev, f))
+            if before.returncode != 0 or after.returncode != 0:
+                continue
+            flip = flip_of(before.stdout, after.stdout)
+            if flip:
+                out.append((rev[:8], f, flip))
+    return out
+
+
 def report(findings):
     if not findings:
         print('committed mutation: no declared helper target carries a single-operator flip')
@@ -128,6 +163,16 @@ def self_test():
     case('an ordinary edit is not a flip', flip_of('if [ "$rc" -ne 0 ]; then', 'if [ "$rc" -gt 3 ]; then') is None)
     case('a two-place change is not one flip',
          flip_of('if [ "$rc" -ne 0 ] && [ "$x" -ne 1 ]', 'if [ "$rc" -eq 0 ] && [ "$x" -eq 1 ]') is None)
+    # THE SWEPT-FLIP RULE, TESTED AS A PURE FUNCTION OF (files, message): a commit that touches a shared helper must name
+    # it, and one that names it passes however the path is written.
+    def names(files, msg):
+        return all(f in msg or os.path.basename(f) in msg for f in files)
+    case('a lib edit whose message names the file passes',
+         names(['tools/qa/lib/row_cells.inc.sh'], 'row_cells.inc.sh: the cell writer stops at the next declaration'))
+    case('a lib edit whose message names only the basename passes',
+         names(['tools/qa/lib/vline_retry.inc.sh'], 'sets VR_TOKEN in vline_retry.inc.sh on both failure paths'))
+    case('a swept flip whose message is about something else is refused',
+         not names(['tools/qa/lib/type_verified.inc.sh'], 'An evidence cell must name the bytes it was read from'))
     case('the declared targets are repo-relative and exist',
          all(t.startswith('tools/qa/') for t in targets()) and len(targets()) > 5)
     print('committed_mutation_check self-test: %d case(s) wrong' % fails)
@@ -141,6 +186,14 @@ def main(argv):
     if '--range' in argv:
         rng = argv[argv.index('--range') + 1]
     findings = worktree_findings() + commit_findings(rng)
+    undeclared = lib_edits_undeclared(rng)
+    for rev, rel, flip in undeclared:
+        print('committed mutation: %s flips %s (%s) and its message does not name that file - a shared helper moved '
+              'without anyone saying so, which is the shape a killed prepush chunk leaves behind when a tree is staged '
+              'with `git add -A`' % (rev, rel, flip))
+    if undeclared:
+        print('committed mutation: %d undeclared lib edit(s) in %s' % (len(undeclared), rng))
+        return 1
     return report(findings)
 
 
