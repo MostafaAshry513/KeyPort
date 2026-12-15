@@ -1475,7 +1475,43 @@ SELFTEST_WF = """jobs:
 """
 
 
+ASSERTION_LINE = re.compile(r'(^|\s)(PASS|FAIL|ok|WRONG)(\s|$)')
+
+
+def self_test_counted():
+    """Run the self-test with its output captured, and refuse a footer that disagrees with the lines it printed.
+
+    THE FOOTER IS A CLAIM ABOUT THE RUN, AND NOTHING CHECKED IT. It read "71 of 71" while 74 assertion lines printed,
+    because three inline checks printed and never counted - a number that did not measure what it claimed, in the suite
+    whose job is to refuse exactly that. Counting every printed line and comparing it with the footer makes the next
+    uncounted assertion a red instead of a quietly wrong total.
+    """
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = self_test()
+    out = buf.getvalue()
+    print(out, end='')
+    printed = sum(1 for line in out.splitlines() if ASSERTION_LINE.search(line))
+    m = re.search(r'self-test: (\d+) of (\d+) cases as expected', out)
+    if m and int(m.group(2)) != printed:
+        print('gate_entry_check self-test: the footer claims %s of %s and %d assertion line(s) printed - an assertion ran '
+              'uncounted, which is the defect this wrapper exists to catch' % (m.group(1), m.group(2), printed))
+        return 1
+    return rc
+
+
 def self_test():
+    # EVERY INLINE CHECK COUNTS ITSELF, AND THE COUNTER EXISTS BEFORE THE FIRST ONE PRINTS. Three checks printed "  ok"
+    # and never incremented `extra`, so the footer said 71 over 74 printed lines - the defect fixed in the two allowance
+    # suites an hour earlier, and it recurs because counting was something each site had to remember. inline_ok makes it
+    # one call; self_test_counted() then checks the arithmetic against the lines actually printed.
+    extra = 0
+
+    def inline_ok(line):
+        nonlocal extra
+        print(line)
+        extra += 1
+
     # THE ARROW TABLE IS ITSELF CHECKED. A field with one arrow and no stated reason is the shape that hid the closure
     # asymmetry for a day, so it reds here rather than waiting for the next lib change to expose it.
     for field, arrows, why in ARROWS:
@@ -1486,8 +1522,8 @@ def self_test():
     if 'script_sha256' not in two_way or 'sources_sha256' not in two_way:
         print('  FAIL the two fields that are compared to both the run and the tree must both be two-way: %r' % (two_way,))
         return 1
-    print('  ok   the arrow table: %d field(s), %d compared two ways, %d one-way with a reason'
-          % (len(ARROWS), len(two_way), len(ARROWS) - len(two_way)))
+    inline_ok('  ok   the arrow table: %d field(s), %d compared two ways, %d one-way with a reason'
+              % (len(ARROWS), len(two_way), len(ARROWS) - len(two_way)))
 
     # THE TREE-CLOSURE COMPARISON, both ways. Before this existed, a shared library could change under a member and the
     # entry still held; these cases are what keep it from going quiet again.
@@ -1503,7 +1539,7 @@ def self_test():
     if closure_moved(same, [('tools/qa/a.sh', 'b1')]) != ['not the same set']:
         print('  FAIL a closure that lost a member must be reported rather than passing quietly')
         return 1
-    print('  ok   the tree-closure comparison: same is silent, a changed file is named, a missing file is not ignored')
+    inline_ok('  ok   the tree-closure comparison: same is silent, a changed file is named, a missing file is not ignored')
 
     # TWO CLOSURES, BOTH STATED, and both ways: a matching pair with a delta is silent, a hash that does not match the
     # run is named, and a pair without a delta is refused rather than left for a reader to reconcile.
@@ -1517,7 +1553,7 @@ def self_test():
     if 'no run_closure_delta' not in (run_closure_problem({'run_sources_sha256': 'a' * 64}, 'x.sh', 'a' * 64, 'c' * 40) or ''):
         print('  FAIL an entry with two closures and no delta must be refused')
         return 1
-    print('  ok   the two-closure rule: matching is silent, a mismatch is named, and a missing delta is refused')
+    inline_ok('  ok   the two-closure rule: matching is silent, a mismatch is named, and a missing delta is refused')
     d = tempfile.mkdtemp(prefix="gate-entry-selftest-")
     wf = os.path.join(d, "wf.yml")
     with open(wf, "w", encoding="utf-8") as f:
@@ -1787,7 +1823,6 @@ def self_test():
     # THE TOTAL COUNTS EVERY ASSERTION THIS RUN MAKES, NOT ONLY THE TABLE. It printed "52 of 52" while six ad-hoc
     # assertions ran outside `cases` and appeared in neither number - a total that leaves out the checks it is a total
     # of, which is the shape this suite exists to refuse. `extra` counts those; the table's own length is `cases`.
-    extra = 0
     import io
     for name, path, kw, want in cases:
         buf = io.StringIO()
@@ -2096,7 +2131,7 @@ def main(argv):
                          "record bytes nobody named")
     a = ap.parse_args(argv)
     if a.self_test:
-        return self_test()
+        return self_test_counted()
     if a.row_digest:
         tree = os.path.join(a.scripts, a.row_digest)
         if not os.path.exists(tree):
