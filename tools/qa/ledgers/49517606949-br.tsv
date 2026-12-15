@@ -1,0 +1,19 @@
+# Row verdicts for run 49517606949, extracted from that run's own artifacts by tools/qa/ledger_from_artifacts.py.
+# build: product 0f648853fd774201e8ac6420025cb756e9416342, build run 49237876535, harness 764dc8c72e0da469cac6e463e5b572cefd13b0ac
+# every row the results files hold, with no id filtering and no merging
+# id	verdict	source
+# a NO-SIGNAL row is written NO-SIGNAL here: its verdict column says MANUAL and its evidence begins "NO-SIGNAL:", which is how the gate classifies it
+BRACKET-FIXTURE	PASS	bracket_rows.sh
+BRACKET-JUMP-CHANNEL	MANUAL	bracket_rows.sh
+BRACKET-JUMP-SAME	PASS	bracket_rows.sh
+BRACKET-JUMP-STRING	PASS	bracket_rows.sh
+BRACKET-JUMP-COMMENT	PASS	bracket_rows.sh
+BRACKET-JUMP-NONE	PASS	bracket_rows.sh
+BRACKET-AUTOCLOSE	PASS	bracket_rows.sh
+BRACKET-ENTER	PASS	bracket_rows.sh
+BRACKET-SURROUND	PASS	bracket_rows.sh
+BRACKET-ENCLOSE	PASS	bracket_rows.sh
+BRACKET-NOSTRING	PASS	bracket_rows.sh
+BRACKET-ONECHAR	PASS	bracket_rows.sh
+BRACKET-PLAINCLOSE	PASS	bracket_rows.sh
+BRACKET-SOFTKEY-HAND	MANUAL	bracket_rows.sh
