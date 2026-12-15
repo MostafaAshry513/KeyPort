@@ -320,6 +320,15 @@ def self_test():
     import tempfile
     d = tempfile.mkdtemp(prefix='allowance-check-selftest-')
     fails = 0
+    # THE TOTAL IS COUNTED AS THE ASSERTIONS PRINT. It was len(SELF_TEST_CASES) + 4 + len(parity), a hand-kept constant
+    # that the cases added later did not bump - the same defect fixed in allowance_entry_check, where the footer claimed
+    # 15 while printing 21. A count that does not measure what it claims is not a report.
+    total = 0
+
+    def say(line):
+        nonlocal total
+        print(line)
+        total += 1
     for i, (name, declares, script, ledger, want, why) in enumerate(SELF_TEST_CASES):
         sp = os.path.join(d, 'fixture_%d.sh' % i)
         rp = os.path.join(d, 'results_%d.md' % i)
@@ -332,7 +341,7 @@ def self_test():
         problems, _notes = check(sp, rp)
         got = 1 if problems else 0
         ok = got == want
-        print('%-58s %s (exit %d, want %d)  %s' % (name[:58], 'ok' if ok else 'WRONG', got, want, why))
+        say('%-58s %s (exit %d, want %d)  %s' % (name[:58], 'ok' if ok else 'WRONG', got, want, why))
         if not ok:
             fails += 1
             for p in problems:
@@ -359,7 +368,7 @@ def self_test():
             problems, _notes = check(path, empty)
             got = 1 if problems else 0
             ok = got == want
-            print('%-58s %s (exit %d, want %d)  %s'
+            say('%-58s %s (exit %d, want %d)  %s'
                   % (label[:58], 'ok' if ok else 'WRONG', got, want,
                      'the ALLOW cross-check the gate never had'))
             if not ok:
@@ -379,7 +388,7 @@ def self_test():
         rc = main(['--script', os.path.join(d, 'no-such-script.sh'), '--results', probe])
     out = buf.getvalue()
     named = rc == 1 and any(l.startswith('allowance_check: ') and 'no-such-script.sh' in l for l in out.splitlines())
-    print('%-58s %s (exit %d, want 1)  %s'
+    say('%-58s %s (exit %d, want 1)  %s'
           % ('subject that does not exist names itself', 'ok' if named else 'WRONG', rc,
              'the traceback case: a red that could not say what it was'))
     if not named:
@@ -399,7 +408,7 @@ def self_test():
                  "no-terminal-node, no-shell-header-local, no-prompt, pane-unreadable, input-mismatch)")
     got = ['%s declares an allowance for %s: %s' % (os.path.basename(tok_script), d, why) for d, why in unexplained]
     ok = got == [want_line] and not decls
-    print('%-58s %s  %s' % ('a cause token outside the six is refused here too', 'ok' if ok else 'WRONG',
+    say('%-58s %s  %s' % ('a cause token outside the six is refused here too', 'ok' if ok else 'WRONG',
                             'a rule in one reader is a rule the gate never runs'))
     if not ok:
         fails += 1
@@ -421,7 +430,7 @@ def self_test():
         got_until = allowance_until(m.group('reason') if m else '')
         got_token = m.group('token') if m else None
         ok = got_id == want_id and got_until == want_until and got_token == want_token
-        print('%-58s %s (%r, %r, %r)' % ('parity with control_assert.ALLOWED_RE', 'ok' if ok else 'WRONG',
+        say('%-58s %s (%r, %r, %r)' % ('parity with control_assert.ALLOWED_RE', 'ok' if ok else 'WRONG',
                                          got_id, got_until, got_token))
         if not ok:
             fails += 1
@@ -442,16 +451,15 @@ def self_test():
     want_line = ('TWODATE-ONE is marked no-signal allowed but it names two different dates, '
                  '2026-12-10 and 2026-12-15, so it does not say when the allowance ends')
     named = problems == [want_line]
-    print('%-58s %s  %s' % ('a two-date declaration says exactly why it is refused',
+    say('%-58s %s  %s' % ('a two-date declaration says exactly why it is refused',
                             'ok' if named else 'WRONG', 'the sentence is the verdict a person reads'))
     if not named:
         fails += 1
         for p in problems:
             print('    %s' % p)
     if fails:
-        print('allowance_check self-test: %d case(s) wrong' % fails)
+        print('allowance_check self-test: %d of %d case(s) wrong' % (fails, total))
         return 1
-    total = len(SELF_TEST_CASES) + 4 + len(parity)
     print('allowance_check self-test: %d of %d cases as expected' % (total, total))
     return 0
 
