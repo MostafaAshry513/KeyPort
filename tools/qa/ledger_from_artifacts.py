@@ -193,7 +193,15 @@ def main(argv):
         print('artifacts read: %d (%s)' % (len(got), ' '.join(got)))
     elif '--dir' in args:
         rows = from_dir(args['--dir'])
-        run, build, harness, product = args.get('--run', 'unknown'), '', '', ''
+        # A LEDGER FROM A DIRECTORY CARRIES THE SAME PROVENANCE AS ONE FETCHED. The header is the only thing that says
+        # which build and which harness these rows measured, and this branch used to write it empty: a ledger that says
+        # "product , build run , harness " is a file whose rows cannot be attributed to anything. The qa-multi workflow
+        # names its artifacts multi-<script> and multi-results, which --fetch does not read, so a solo dispatch has to
+        # come through here - and it needs to come through with its build and its harness named.
+        run = args.get('--run', 'unknown')
+        build = os.environ.get('BUILD_RUN', '')
+        product = os.environ.get('PRODUCT_SHA', '')
+        harness = args.get('--harness', '')
     else:
         print('one of --fetch or --dir is required')
         return 2
