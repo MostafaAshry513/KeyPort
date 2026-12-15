@@ -3002,6 +3002,28 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         }.getOrDefault("")
     }
 
+    /**
+     * Go to a 1-based line, and say so when a capped preview does not hold it.
+     *
+     * A truncated tab holds the file's prefix and its status line already carries the note ("read-only, first 1 of 14 MB"), but
+     * this path coerced the request into the loaded range and said nothing: asking for line 400000 of a 14 MB file put the caret on
+     * the last loaded line, and the screen then read exactly as if the jump had landed where it was asked. The caret now stays where
+     * it is and the status line names the line that was asked for beside the range the tab actually holds, which is a statement the
+     * user can read instead of a clamp they cannot see. A tab that is not truncated keeps the old clamp: that one is a jump inside a
+     * document the app holds in full, not a jump past a limit.
+     */
+    private fun gotoLine(n: Int) {
+        val ed = editor ?: return
+        val want = n - 1
+        val last = ed.text.lineCount - 1
+        val note = (ed.tag as? Doc)?.statusNote
+        if (want > last && note != null) {
+            say("goto.past-loaded", "Line $n is past what this file loaded: lines 1-${last + 1} are here")
+            return
+        }
+        ed.jumpToLine(want.coerceIn(0, last))
+    }
+
     /** Key handling while the find or go-to bar is open. True when consumed. */
     private fun barKey(event: KeyEvent): Boolean {
         val ctrl = event.isCtrlPressed
@@ -3027,7 +3049,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     val n = gotoText.toIntOrNull()
                     gotoSelected = false
                     goFocus(Focus.EDITOR)
-                    if (n != null) editor?.let { it.jumpToLine((n - 1).coerceIn(0, it.text.lineCount - 1)) }
+                    if (n != null) gotoLine(n)
                 }
                 KeyEvent.KEYCODE_DEL -> { gotoText = if (gotoSelected) "" else gotoText.dropLast(1); gotoSelected = false }
                 else -> if (!ctrl && !alt) {
