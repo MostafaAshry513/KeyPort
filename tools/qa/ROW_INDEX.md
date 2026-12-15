@@ -140,7 +140,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BC5 | breadcrumb_rows.sh | 152 | asserting | - | - | - |
 | BCPRE | breadcrumb_rows.sh | 117 | asserting | - | - | - |
 | BIG-CAP | bigfile_rows.sh | 610 | asserting | - | BIG_SIZE | R01a |
-| BIG-CAP-GOTO | bigfile_rows.sh | 1025 | asserting | - | KENTER (proximity; the row reads BIG_SIZE) | R01a |
+| BIG-CAP-GOTO | bigfile_rows.sh | 1016 | asserting | - | KENTER (proximity; the row reads BIG_SIZE) | R01a |
 | BIG-NO-EDIT | bigfile_rows.sh | 862 | asserting | - | - | R01a |
 | BIG-SCROLL | bigfile_rows.sh | 769 | asserting | - | - | R01a |
 | BIG-SCROLL | bigfile_rows.sh | 786 | asserting | - | - | R01a |
