@@ -561,19 +561,19 @@
   },
   {
    "script": "ime_overlay_rows.sh",
-   "basis": "gate-same-rows",
+   "basis": "solo",
    "row": "PASS",
-   "passing_run": 49382005346,
-   "build_run": 49237876535,
-   "date": "2026-12-14",
-   "script_sha256": "c04a73a06dae79f363d4c3e9406db894ca5891daca32a86004d86fd03eda3a13",
-   "run_commit": "d474c4cf619e7559275db65004137abe4a004bc5",
-   "product_tree": "332fa165d401844a631c8c055a7d18af3a1eebd6",
-   "product_commit": "0f648853fd774201e8ac6420025cb756e9416342",
+   "passing_run": 49533542892,
+   "build_run": 49509543226,
+   "date": "2026-12-15",
+   "script_sha256": "b8a029b892371715ac9a5b1933453105a3aeab8b48eee5118f48e6b63b50a2f3",
+   "run_commit": "2d4caa454dc0644bb4e1dcec91578cd384b5ccc6",
+   "product_tree": "4a3c6232d8a94aa988b03fe11a6e1485cf886642",
+   "product_commit": "b908166909e6c77df89ed2770cd2a17dd3bb9b0d",
    "sources": [
     {
      "path": "tools/qa/ime_overlay_rows.sh",
-     "blob": "1fe248e83b669eaf1cdb6257d5c7918705b905b1"
+     "blob": "394f698e94c9faf9d4808d0c836bd30f606819c4"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
@@ -592,7 +592,7 @@
      "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
     }
    ],
-   "sources_sha256": "3a79090a27185932015779eb089969bbae16f2892d264449df870c7dd6996f50",
+   "sources_sha256": "a3af09344faac1d875e0c34723bba0e740c0a28ae2f27d13f215f4f402c71775",
    "population": {
     "written": 1,
     "fail": 0,
@@ -600,7 +600,15 @@
     "matched": 1
    },
    "row_ids_sha256": "48c44208bcf8d0eb39ba715b3c3d90a0476e42a1f2a06777deb51bc17405a9d7",
-   "same_rows_as": 49258892384
+   "solo_jobs": 1,
+   "rows": {
+    "pass": 1,
+    "manual": 0,
+    "fail": 0,
+    "no_signal": 0,
+    "no_signal_ids": []
+   },
+   "review_by": "2026-12-18"
   },
   {
    "script": "arabic_ime_rows.sh",
