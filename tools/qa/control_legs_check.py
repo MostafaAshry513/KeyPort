@@ -22,6 +22,7 @@ Usage:
 """
 import os
 import re
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -48,8 +49,9 @@ def named_ids(spec):
     return out
 
 
-def check(entries, exists, declared):
-    """Defects as sentences. exists(path)->bool, declared(script)->set of ids that script declares."""
+def check(entries, exists, declared, applies=None):
+    """Defects as sentences. exists(path)->bool, declared(script)->set of ids that script declares,
+    applies(path)->None when the patch still applies to this tree, or the reason it does not."""
     bad = []
     for s, p, g, w, r, x in entries:
         leg = '%s (%s%s)' % (s, p or 'no mutation', ', instance %s' % r if r else '')
@@ -58,6 +60,14 @@ def check(entries, exists, declared):
             continue
         if p and not exists(p):
             bad.append('%s names a mutation patch that is not in the tree' % leg)
+        elif p and applies is not None:
+            # A PATCH IN THE TREE IS NOT A PATCH THAT APPLIES. bracket-off-target.patch sat in tools/qa/mutations
+            # against a jumpTarget that has since been rewritten, so its first dispatch died at "patch does not apply"
+            # and the leg never ran a row - 40 minutes of runner to discover a context line. Nothing checked this: the
+            # rule above stops at whether the file exists.
+            why = applies(p)
+            if why:
+                bad.append('%s names a mutation patch that no longer applies to this tree: %s' % (leg, why))
         try:
             ids = named_ids(x or '')
         except ValueError as e:
@@ -102,6 +112,12 @@ def self_test():
        len(check([('gone.sh', '', '', '', 'kp-old', 'rows:A1=PASS')], exists, declared)))
     ck('a prefix names a family', 0,
        len(check([('a.sh', '', '', '', '', 'rows:A*=PASS')], exists, declared)))
+    applies_ok = lambda p: None
+    applies_bad = lambda p: 'error: patch failed: app/X.kt:93'
+    ck('a patch that still applies is clean', 0,
+       len(check([('a.sh', 'tools/qa/mutations/x.patch', 'G=1', '', '', 'red:1')], exists, declared, applies_ok)))
+    ck('a patch that no longer applies is a defect, named', 1,
+       len(check([('a.sh', 'tools/qa/mutations/x.patch', 'G=1', '', '', 'red:1')], exists, declared, applies_bad)))
     print('self-test: %d passed, %d failed' % (ok, fail))
     return 0 if fail == 0 else 1
 
@@ -121,13 +137,35 @@ def main():
     def declared(script):
         return by_script.get(script, set())
 
-    bad = check(cm.entries(), exists, declared)
+    def applies(path):
+        """None when the patch applies to this tree, else git's own first complaint."""
+        root = os.path.dirname(os.path.dirname(HERE))
+        r = subprocess.run(['git', '-C', root, 'apply', '--check', path],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if r.returncode == 0:
+            return None
+        out = [l for l in r.stdout.decode('utf-8', 'replace').splitlines() if l.strip()]
+        return out[0] if out else 'git apply --check failed with no output'
+
+    bad = check(cm.entries(), exists, declared, applies)
     for b in bad:
         print('  ' + b)
     if bad:
         print('control legs: %d defect(s) in %d entries' % (len(bad), len(cm.entries())))
         return 1
-    print('control legs: %d entries, every subject present and every named row declared by it' % len(cm.entries()))
+    # THE POPULATION, PRINTED, BECAUSE THIS CHECK ONLY COVERS WHAT A LEG NAMES. A patch no entry names is not checked
+    # for freshness here - there is no leg to break, and the first thing to notice it would be whoever writes that leg.
+    # Counting them is the difference between "every leg is sound" and "every leg is sound, and 20 patches are nobody's".
+    named = set(p for _s, p, _g, _w, _r, _x in cm.entries() if p)
+    mdir = os.path.join(HERE, 'mutations')
+    on_disk = set('tools/qa/mutations/' + n for n in os.listdir(mdir) if n.endswith('.patch')) if os.path.isdir(mdir) else set()
+    unnamed = sorted(on_disk - named)
+    print('control legs: %d entries, every subject present, every named row declared by it, and every named patch still '
+          'applies' % len(cm.entries()))
+    print('control legs: %d patch(es) in tools/qa/mutations and %d named by no leg, so not checked for freshness here'
+          % (len(on_disk), len(unnamed)))
+    if unnamed:
+        print('  unnamed: ' + ', '.join(os.path.basename(x) for x in unnamed))
     return 0
 
 
