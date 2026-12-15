@@ -121,8 +121,11 @@ def declared_rows(script):
 # the note goes when the shell-side commit lands its producer - a token removed from the set would have to be re-added
 # with that commit anyway, and a token kept without its producer cannot pass silently: a declaration naming it matches
 # no cell, so every run reports it as an allowance with no cause to compare.
+# control-token-missing is the seventh and it is not the guard's: gap_rows' revoke row types a line that writes a control
+# token, and when the file it wrote is empty and the token arrived zero times the row measured nothing. That is a different
+# cause from any of the six, and until it had a name the cell began with "fs-cat2", which no reader could place.
 NO_SIGNAL_TOKENS = ('dump-never-written', 'no-terminal-node', 'no-shell-header-local', 'no-prompt',
-                    'pane-unreadable', 'input-mismatch')
+                    'pane-unreadable', 'input-mismatch', 'control-token-missing')
 # NAMED GROUPS, SO A NEW CLAUSE CANNOT MOVE A READER'S ARGUMENT. The token is a clause between the id and the dash, and
 # adding it positionally would have made group(2) the token for every reader that read group(2) as the reason - each one
 # still running, none of them wrong on a declaration that carries no token, all of them wrong the day one does. Named
@@ -262,7 +265,7 @@ def no_signal_allowances(script):
         # cause nobody can read is a sentence pretending to be a token: it would sit in the tree, look specific, and
         # never match a cell, so the allowance would red on every run for a reason the reader cannot fix by measuring.
         if token and token not in NO_SIGNAL_TOKENS:
-            bad.append((m.group('id'), 'it declares the cause token %r, which is not one of the six a refusal can '
+            bad.append((m.group('id'), 'it declares the cause token %r, which is not one of the cause tokens a refusal can '
                                        'carry (%s)' % (token, ', '.join(NO_SIGNAL_TOKENS))))
         elif block and allowance_until(block) is not None and conflict is None:
             out.append((m.group('id'), block))
@@ -991,10 +994,10 @@ def self_test():
                           '# no-signal allowed: AAA-ONE token=looked-fine-to-me - it never reached a prompt. '
                           'Allowance until 2026-12-18')
     allowed, bad_decl = no_signal_allowances(outside)
-    want_line = ("it declares the cause token 'looked-fine-to-me', which is not one of the six a refusal can carry "
+    want_line = ("it declares the cause token 'looked-fine-to-me', which is not one of the cause tokens a refusal can carry "
                  "(dump-never-written, no-terminal-node, no-shell-header-local, no-prompt, pane-unreadable, "
-                 "input-mismatch)")
-    case('a cause token outside the six is refused by the leg reader, and the id is not an allowance',
+                 "input-mismatch, control-token-missing)")
+    case('a cause token outside the cause set is refused by the leg reader, and the id is not an allowance',
          ([], [want_line]), ([i for i, _ in allowed], [why for _i, why in bad_decl]))
 
     bad = 0

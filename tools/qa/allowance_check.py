@@ -64,7 +64,7 @@ def declarations(path):
         # on a device, and the shape that made a stale consumer print a sentence nobody compared.
         token = m.group('token')
         if token and token not in NO_SIGNAL_TOKENS:
-            unexplained.append((m.group('id'), 'it declares the cause token %r, which is not one of the six a '
+            unexplained.append((m.group('id'), 'it declares the cause token %r, which is not one of the cause tokens a '
                                                'refusal can carry (%s)' % (token, ', '.join(NO_SIGNAL_TOKENS))))
         elif block and conflict is None:
             decls.append((m.group('id'), block))
@@ -404,11 +404,11 @@ def self_test():
                 'Allowance until 2099-01-01\n')
     decls, unexplained = declarations(tok_script)
     want_line = ("bad_token_rows.sh declares an allowance for AAA-ONE: it declares the cause token "
-                 "'looked-fine-to-me', which is not one of the six a refusal can carry (dump-never-written, "
-                 "no-terminal-node, no-shell-header-local, no-prompt, pane-unreadable, input-mismatch)")
+                 "'looked-fine-to-me', which is not one of the cause tokens a refusal can carry (dump-never-written, "
+                 "no-terminal-node, no-shell-header-local, no-prompt, pane-unreadable, input-mismatch, control-token-missing)")
     got = ['%s declares an allowance for %s: %s' % (os.path.basename(tok_script), d, why) for d, why in unexplained]
     ok = got == [want_line] and not decls
-    say('%-58s %s  %s' % ('a cause token outside the six is refused here too', 'ok' if ok else 'WRONG',
+    say('%-58s %s  %s' % ('a cause token outside the cause set is refused here too', 'ok' if ok else 'WRONG',
                             'a rule in one reader is a rule the gate never runs'))
     if not ok:
         fails += 1
