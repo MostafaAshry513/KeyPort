@@ -407,10 +407,12 @@ def self_test():
     with open(rp, 'w', encoding='utf-8') as f:
         f.write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n')
     problems, _notes = check(sp, rp)
-    text = ' '.join(problems)
-    named = ('2026-12-10' in text and '2026-12-15' in text and 'with no reason' not in text
-             and 'TWODATE-ONE' in text)
-    print('%-58s %s  %s' % ('a two-date declaration names both dates and no missing reason',
+    # EQUALITY, NOT SUBSTRINGS - see the same case in allowance_entry_check: a conjunction lets a message keep the id and
+    # the dates, avoid the one phrase that was pinned, and lie in a clause nobody pinned.
+    want_line = ('TWODATE-ONE is marked no-signal allowed but it names two different dates, '
+                 '2026-12-10 and 2026-12-15, so it does not say when the allowance ends')
+    named = problems == [want_line]
+    print('%-58s %s  %s' % ('a two-date declaration says exactly why it is refused',
                             'ok' if named else 'WRONG', 'the sentence is the verdict a person reads'))
     if not named:
         fails += 1
