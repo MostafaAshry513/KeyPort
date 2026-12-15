@@ -1,0 +1,8 @@
+# Row verdicts for run unknown, extracted from that run's own artifacts by tools/qa/ledger_from_artifacts.py.
+# build: product , build run , harness 
+# every row the results files hold, with no id filtering and no merging
+# id	verdict	source
+# a NO-SIGNAL row is written NO-SIGNAL here: its verdict column says MANUAL and its evidence begins "NO-SIGNAL:", which is how the gate classifies it
+PALRAIL-CTRL	PASS	multi-pal_rail_rows.sh
+PALRAIL-ESC	PASS	multi-pal_rail_rows.sh
+PALRAIL-IME411	PASS	multi-pal_rail_rows.sh
