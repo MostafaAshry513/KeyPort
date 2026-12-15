@@ -26,7 +26,10 @@
 # is the defect, not the fix, so the helper refuses instead of trying.
 vline_retry() { # $1 = the exact line, $2 = a command that discards a partial line
   local want="$1" discard="${2:-}" seen1="" why1=""
-  VR_RETRIED=0; VR_COUNT=0; VR_NOTE=""
+  # VR_TOKEN IS THE CAUSE TOKEN FOR THE CELL, AND IT IS SET HERE RATHER THAN TYPED AT EACH CALLER. The six causes are a
+  # closed set (control_assert.NO_SIGNAL_TOKENS) and a caller that hand-writes one can write a seventh; a helper that
+  # returns the token cannot. Empty on success, so a caller may prefix it unconditionally without a pass claiming a cause.
+  VR_RETRIED=0; VR_COUNT=0; VR_NOTE=""; VR_TOKEN=""
   if vline "$want"; then VR_COUNT=1; return 0; fi
   VR_COUNT=1; seen1="$TV_LAST"; why1="$TV_WHY"
   # THE DISCARD TEST IS A COUNTED COMPARISON ON PURPOSE. It decides whether a retry may run at all, so it is the one line a
@@ -35,6 +38,7 @@ vline_retry() { # $1 = the exact line, $2 = a command that discards a partial li
   [ -n "$discard" ] && have_discard=1
   if [ "$have_discard" -eq 0 ]; then
     VR_NOTE="first attempt sent '$want' and the terminal held '$seen1' ($why1); NOT RETRIED: no discard command, and typing the line again on top of a buffer this helper did not fill is the defect a retry must not hide"
+    VR_TOKEN="input-mismatch"
     return 1
   fi
   eval "$discard"
@@ -45,6 +49,7 @@ vline_retry() { # $1 = the exact line, $2 = a command that discards a partial li
     return 0
   fi
   VR_COUNT=2
+  VR_TOKEN="input-mismatch"
   VR_NOTE="two attempts and neither arrived: the first sent '$want' and the terminal held '$seen1' ($why1); the second sent the same line and the terminal held '$TV_LAST' ($TV_WHY)"
   return 1
 }

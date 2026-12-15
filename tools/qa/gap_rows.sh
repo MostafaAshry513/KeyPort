@@ -362,7 +362,7 @@ else
   if vline_retry "$TB_LINE" 'ctrl c'; then sleep 3; TB_RETRY="$VR_NOTE"
   else
     shot gap-term-basic
-    resn GAP-TERM-BASIC "the shell ran a command line typed through the keyboard, the scrollback scrolls, a touch focuses the terminal" 0 "cause: input did not match, so the shell line was never issued$VR_NOTE; kp-sh.txt kp-ok.txt gap-term-basic.png"
+    resn GAP-TERM-BASIC "the shell ran a command line typed through the keyboard, the scrollback scrolls, a touch focuses the terminal" 0 "${VR_TOKEN:-input-mismatch}; cause: input did not match, so the shell line was never issued$VR_NOTE; kp-sh.txt kp-ok.txt gap-term-basic.png"
     TB_SKIP=1
   fi
 fi
@@ -572,7 +572,7 @@ if [ "$FS_INPUT_OK" = 1 ]; then
   # summary carries no number is a run from a script that could not count, not a run with no retries.
   [ -z "$FS_RETRY_CELL" ] || RETRY_PASS=$((RETRY_PASS+1))
 else
-  resn GAP-FS-READ "terminal input did not match on $VR_COUNT attempt(s); storage was not measured" 0 "$FS_INPUT_NOTE; fs-read-input.txt; fs-read-ls.xml fs-read-cat.xml when captured"
+  resn GAP-FS-READ "terminal input did not match on $VR_COUNT attempt(s); storage was not measured" 0 "${VR_TOKEN:-input-mismatch}; $FS_INPUT_NOTE; fs-read-input.txt; fs-read-ls.xml fs-read-cat.xml when captured"
 fi
 # 3b BANNER-GRANTED: access granted and the folder open (READ above proves the folder is readable): the terminal shows no banner and no Allow link. Waits for the terminal header first so a missing node cannot pass by timing.
 FSBH=0; for k in 1 2 3 4 5 6; do texts fsb >/dev/null; FSBH=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/fsb.xml" | wc -l); [ "$FSBH" -ge 1 ] && break; sleep 1; done
@@ -665,7 +665,7 @@ FSREVE="fs-cat2.txt fs-cat2.read.txt fs-ctl2.txt fs-revoke-pid.txt"
 if [ "$FSA2" = 0 ] || crashed "${ROWLOG:-}"; then
   res GAP-FS-REVOKE "the revoke did not leave the app alive: $FSREVD" 0 "$FSREVE"
 elif [ "$FSRVIN" != 1 ]; then
-  resn GAP-FS-REVOKE "the revoke was not measured: the typed line never reached the terminal" 0 "cause: input did not match, so the read was never issued$FSRVNOTE; fs-cat2.txt fs-cat2.read.txt fs-ctl2.txt fs-revoke-pid.txt"
+  resn GAP-FS-REVOKE "the revoke was not measured: the typed line never reached the terminal" 0 "${VR_TOKEN:-input-mismatch}; cause: input did not match, so the read was never issued$FSRVNOTE; fs-cat2.txt fs-cat2.read.txt fs-ctl2.txt fs-revoke-pid.txt"
 elif [ "${FSREVH:-0}" -ge 1 ]; then
   res GAP-FS-REVOKE "$FSREVD" 0 "$FSREVE"
 elif [ "${FSREVZ:-0}" -ge 1 ]; then
