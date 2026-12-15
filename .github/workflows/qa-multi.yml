@@ -180,6 +180,13 @@ jobs:
   rows:
     needs: prep
     runs-on: ubuntu-latest
+    # THE SDK ROOT IS WRITTEN OUT IN THE CACHE PATH, NOT NAMED AS A JOB ENV. Two steps have to agree about it, and a
+    # job-level `env: ANDROID_SDK_ROOT:` would be the obvious way - except that unassigned_reads_check treats a name a
+    # workflow supplies as assigned everywhere, gap_rows.sh reads $ANDROID_SDK_ROOT at :421 inside a python heredoc, and
+    # its baseline line exists because that read has never been assigned in the job that runs it. Naming it here would
+    # have retired that baseline entry for one workflow while the full gate's rows job still does not set it: a check
+    # made green by a name supplied somewhere else. So the cache path is the runner image's real path and the shell step
+    # keeps its own `${ANDROID_SDK_ROOT:-...}` fallback.
     # gate_walk.sh's solo dispatch runs W13 and W14 inside this job - the full gate runs it with GATE_WALK_ONLY and
     # computes those two from separate jobs - and the measured work is 71 minutes: 16.5 for the walk's own rows plus
     # about 55 for the six nested row scripts, from run 47971703503's own timestamps (02:38:00 start, W13 at 02:54:30,
@@ -295,7 +302,67 @@ jobs:
             ~/.android/adb*
           key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
 
+      # THE SYSTEM IMAGE IS THE ONE DOWNLOAD THAT GATES EVERY ROW, AND IT WAS NEVER CACHED. The AVD snapshot above is
+      # cached; the SDK package the emulator boots from is not, so every rows job pulled it again through sdkmanager
+      # before it could start. On 2026-12-14 that download died mid-package ("Premature EOF" preparing the Google APIs
+      # x86_64 system image) and run 49416639886 spent a whole job learning nothing: the emulator never booted, the
+      # script never started, and the row gate refused on an empty directory. So it is cached here, with a hand-bumped
+      # version in the key - a truncated restore under a stable key would be a permanent red that reads as a device
+      # fault, which is worse than the transient it replaces.
+      - name: System image cache
+        id: sysimg-cache
+        uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk/system-images
+          key: sysimg-api${{ inputs.api_level || '34' }}-google_apis-x86_64-v1
+
+      # A RESTORE IS NOT TRUSTED UNTIL IT IS CHECKED. package.xml is what sdkmanager itself reads to decide the package
+      # is installed; if it is missing the directory is a partial copy and is deleted so the install below runs. The
+      # three states are three lines, and none of them is silent: restored and valid, restored and invalid, absent.
+      - name: System image - validate the restore, install with one retry
+        env:
+          API: ${{ inputs.api_level || '34' }}
+        run: |
+          set -uo pipefail
+          root="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+          img="$root/system-images/android-$API/google_apis/x86_64"
+          pkg="system-images;android-$API;google_apis;x86_64"
+          if [ -f "$img/package.xml" ]; then
+            echo "system image: cache hit, restored and validated at $img - the runner's own install is a no-op"
+            exit 0
+          fi
+          if [ -d "$img" ]; then
+            echo "system image: cache hit but the restore is INVALID ($img/package.xml is missing), deleting it and installing"
+            rm -rf "$img"
+          else
+            echo "system image: cache miss, installing $pkg"
+          fi
+          # THE BINARY THE ACTION ITSELF USES. sdkmanager is on PATH on this runner image; the fallback names the
+          # cmdline-tools location so a PATH change is a named failure rather than "command not found" inside a retry.
+          sdk=$(command -v sdkmanager || true)
+          if [ -z "$sdk" ]; then sdk="$root/cmdline-tools/latest/bin/sdkmanager"; fi
+          if [ ! -x "$sdk" ]; then
+            echo "system image: no sdkmanager on PATH and none at $sdk, so the image cannot be installed"
+            exit 1
+          fi
+          ok=0
+          for i in 1 2; do
+            if "$sdk" --install "$pkg"; then ok=1; break; fi
+            echo "system image: install attempt $i failed, retrying once"
+            sleep 10
+          done
+          if [ "$ok" != 1 ]; then
+            echo "system image: INSTALL FAILED after 2 attempts - the emulator cannot start, so no row in this job can be measured"
+            exit 1
+          fi
+          if [ ! -f "$img/package.xml" ]; then
+            echo "system image: sdkmanager exited 0 but $img/package.xml is still missing, so the package is not installed"
+            exit 1
+          fi
+          echo "system image: installed fresh at $img"
+
       - name: Run ${{ matrix.script }} on the APK
+        id: emulator
         uses: reactivecircus/android-emulator-runner@v2
         # THE RUNNER TAKES ONE LINE. Run 47989533601 executed only the first line of a multi-line block and died with
         # "Syntax error: end of file unexpected (expecting \"fi\")" before installing anything, so the geometry choice
@@ -334,8 +401,16 @@ jobs:
         if: always()
         run: |
           f=split-out/results.md
+          # TWO DIFFERENT EVENTS, TWO DIFFERENT SENTENCES, AND NEITHER ONE PASSES. "The script wrote no results" used to
+          # be the only thing said, and it was said about a job whose emulator never booted either - run 49416639886
+          # wrote no row because the system image download died, and a reader could not tell that from a script that
+          # ran and wrote nothing. The emulator step's own outcome says which happened; the refusal is unchanged.
           if [ ! -f "$f" ]; then
-            echo "no $f: the script wrote no results at all, which is a red, not a pass"
+            if [ "${{ steps.emulator.outcome }}" != "success" ]; then
+              echo "no emulator: the AVD system image did not finish and the emulator step ended '${{ steps.emulator.outcome }}', so ${{ matrix.script }} never started and wrote no row. This is a harness failure, not a product verdict, and it is a red here."
+            else
+              echo "the script ran and wrote no results: ${{ matrix.script }} exited with split-out/results.md absent, which is a red, not a pass"
+            fi
             exit 1
           fi
           # DATA ROWS, NOT LINES. This counted '^| ' and so counted the header and its separator: an arm that stopped
