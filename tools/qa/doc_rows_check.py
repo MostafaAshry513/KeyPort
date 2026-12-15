@@ -645,6 +645,11 @@ def main():
         # step and emitting in place produced 466, every time, from the same tree: the generator was corrupting the
         # input it renders from, and then the checker called the file it had just written stale. That is why "ROW_INDEX
         # is fresh" kept reding on trees whose rows were fine.
+        # THE POPULATION IS THE SCRIPTS', NOT THE INDEX'S. Seeded before the render, so the Step column is computed from
+        # the ids this run has just read out of the scripts rather than from whatever ROW_INDEX.md happened to hold.
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import step_map as _step_map
+        _step_map.seed(srows.keys())
         rendered = render_index(srows)
         open(a.emit_index, 'w').write(rendered)
         _dt = _time.monotonic() - _t0
@@ -678,9 +683,26 @@ def main():
         if not getattr(a, 'emit_index', None):
             inv.update(inventory_ids(idx_path))
         on_disk = open(idx_path, errors='ignore').read().rstrip('\n')
-        if on_disk != render_index(srows).rstrip('\n'):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import step_map as _step_map
+        _step_map.seed(srows.keys())
+        want = render_index(srows).rstrip('\n')
+        if on_disk != want:
             stale = True
-            print('STALE: %s does not match the scripts; regenerate with --emit-index and commit it' % idx_path)
+            # DIAGNOSE THE TABLE RENDERED AGAINST NOTHING RATHER THAN CALL IT STALE. A Step column computed with no id
+            # population is what a tree without this file produces, and the old message sent the reader to regenerate in
+            # place - which happens to work and hides that the generator read its own output.
+            _step_map.seed(())
+            without = render_index(srows).rstrip('\n')
+            _step_map.seed(srows.keys())
+            if on_disk == without:
+                print('STALE: %s was rendered with no id population, so its Step column was computed as if no row '
+                      'existed - that is the table a tree without this file produces, not a table of this tree. '
+                      'Regenerate with --emit-index from a tree that has this file, and if you are regenerating from a '
+                      'tree where it is absent, the generator is reading its own output '
+                      '(tools/qa/generator_selfread_check.py)' % idx_path)
+            else:
+                print('STALE: %s does not match the scripts; regenerate with --emit-index and commit it' % idx_path)
     # A doc id is also satisfied by a row that extends it: the matrix names T03, the script declares
     # T03-VISUAL. Without this the tool reports naming differences as missing rows and becomes noise, and
     # noise is how a real miss (F19, which had no row at all) gets ignored.
