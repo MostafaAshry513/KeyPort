@@ -660,7 +660,7 @@ FSREVD="grant revoked at runtime: fs-cat2 holds ${FSREVZ:-no} byte(s) (read exit
 # (tools/qa/gate_entry.json: rows.no_signal_ids GAP-FS-REVOKE, review_by 2026-12-18), and
 # tools/qa/allowance_entry_check.py reds if the two files stop naming the same id or the same date. The aggregate
 # counts this line as ALLOW; without it the gate reds on a NO-SIGNAL row that is already recorded and dated.
-# no-signal allowed: GAP-FS-REVOKE - an empty fs-cat2 with no control token is not a reading of the revoke, so the row refuses instead of reading it. Allowance until 2026-12-18
+# no-signal allowed: GAP-FS-REVOKE token=no-terminal-node - an empty fs-cat2 with no control token is not a reading of the revoke, so the row refuses instead of reading it. Allowance until 2026-12-18
 FSREVE="fs-cat2.txt fs-cat2.read.txt fs-ctl2.txt fs-revoke-pid.txt"
 if [ "$FSA2" = 0 ] || crashed "${ROWLOG:-}"; then
   res GAP-FS-REVOKE "the revoke did not leave the app alive: $FSREVD" 0 "$FSREVE"
