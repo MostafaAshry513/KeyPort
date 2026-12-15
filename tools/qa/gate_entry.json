@@ -706,13 +706,13 @@
   },
   {
    "script": "qa_touch.sh",
-   "basis": "gate-same-rows",
+   "basis": "solo",
    "row": "PASS",
-   "passing_run": 49382005346,
+   "passing_run": 49497436921,
    "build_run": 49237876535,
-   "date": "2026-12-14",
-   "script_sha256": "a80dbdefc36d579581c730656414085a4a5638b70de7924ac682bcdce408a196",
-   "run_commit": "d474c4cf619e7559275db65004137abe4a004bc5",
+   "date": "2026-12-15",
+   "script_sha256": "b7be011782e83a742695a744c784c38ee35519a54a361a651a28db5f697b64f5",
+   "run_commit": "0b6bb586da09d16cfdfe1624b8dab6544887e896",
    "product_tree": "332fa165d401844a631c8c055a7d18af3a1eebd6",
    "product_commit": "0f648853fd774201e8ac6420025cb756e9416342",
    "sources": [
@@ -758,7 +758,7 @@
     },
     {
      "path": "tools/qa/qa_touch.sh",
-     "blob": "a1cf044ba2efaffeef9eeb8b8852e10e6e913bc3"
+     "blob": "3dfec1ffa6c1a2ed33787e1b673aebb55b304c84"
     },
     {
      "path": "tools/qa/qatouch_nocontrol_selftest.sh",
@@ -769,7 +769,7 @@
      "blob": "e9cc02c8358dad9eb5f2a213dc3c6f534270bd03"
     }
    ],
-   "sources_sha256": "e56d5a43e2972cc42b3ab01d8741ec3ba8dfa1b7aeb477d0d9028650c7896e0b",
+   "sources_sha256": "e770a38858c91299c366ff06c4fc24ea9fa7de4a2393ea4230c4bf73c74dc1a8",
    "population": {
     "written": 76,
     "fail": 0,
@@ -777,7 +777,15 @@
     "matched": 76
    },
    "row_ids_sha256": "5531bc34918d88fb9ab26665322ac8d1c39ffc2d046278cf6192574ac8ade1c9",
-   "same_rows_as": 49258911541
+   "solo_jobs": 1,
+   "rows": {
+    "pass": 72,
+    "manual": 4,
+    "fail": 0,
+    "no_signal": 0,
+    "no_signal_ids": []
+   },
+   "review_by": "2026-12-18"
   },
   {
    "script": "caret_rows.sh",
