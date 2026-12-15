@@ -44,7 +44,11 @@ TARGETS = {
     #   probe     decides CLEAN / SELFREAD / UNRUNNABLE for a generator, which is the whole verdict of the instrument;
     #             its self-test drives it through check() on three registered fixtures.
     'evidence_token_check.py':      ('classify', 4),
-    'generator_selfread_check.py':  ('probe', 3),
+    # THE COUNT IS CALL SITES OF `probe(` IN THE FILE, the def excluded, measured 2026-12-16 after QA's block pass:
+    # 1. It read 3 before that pass and QA reported 6; neither is what a call count of this file gives, and the number is
+    # a comment that nothing reds on, so it is recorded with its measurement rather than with a guess. If the convention
+    # is something else - calls made by the SELF-TEST rather than by the file - this line is the place to say so.
+    'generator_selfread_check.py':  ('probe', 1),
     # The two helpers below are the ANR arm's and the cold-start split's: each self_test drives its filter (or its
     # arithmetic) through the function named here, so breaking that function has to red the fixture.
     'anr_stallwatch.py':            ('watch_file', 2),
