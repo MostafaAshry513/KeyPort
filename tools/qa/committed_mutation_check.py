@@ -124,17 +124,26 @@ def lib_edits_undeclared(rng):
         for f in sorted(set(files)):
             if f in msg or os.path.basename(f) in msg:
                 continue
-            # A ONE-OPERATOR FLIP, NOT ANY LIB EDIT. The branch's own history carries dozens of legitimate lib changes
-            # whose messages do not name the file, and requiring a name for all of them would refuse every push of a
-            # long-lived branch - the rule has to name the shape it is about. A flip is the harness's edit; anything
-            # else is a person's change and is covered by the entry check instead.
+            # ONE CHANGED LINE, WHATEVER THE OPERATOR, NOT ONLY A KNOWN FLIP. FLIPS is a closed list of twelve
+            # substitutions, and QA measured what that leaves: a single-line flip outside the list ([ -z "$t0" ] ->
+            # [ -n "$t0" ] with a message about the terminal arm) went through, as did a two-line lib edit. -z/-n,
+            # &&/||, a removed !, -f/-d and 0/1 in a guard all passed. Adding pairs would be incomplete again next time,
+            # so the default is inverted for the cheap shape: a lib file whose diff in this commit is one changed line
+            # must be named in the message, and the multi-line exemption stays for legitimate changes.
+            numstat = git('diff', '--numstat', '%s^' % rev, rev, '--', f).stdout.split()
+            if len(numstat) < 2:
+                continue
+            try:
+                added, deleted = int(numstat[0]), int(numstat[1])
+            except ValueError:      # a binary file: no line counts, so no cheap shape to judge
+                continue
+            if added + deleted > 2 or added > 1 or deleted > 1:
+                continue
             before = git('show', '%s^:%s' % (rev, f))
             after = git('show', '%s:%s' % (rev, f))
-            if before.returncode != 0 or after.returncode != 0:
-                continue
-            flip = flip_of(before.stdout, after.stdout)
-            if flip:
-                out.append((rev[:8], f, flip))
+            flip = (flip_of(before.stdout, after.stdout)
+                    if before.returncode == 0 and after.returncode == 0 else None)
+            out.append((rev[:8], f, flip or 'one changed line (+%d/-%d)' % (added, deleted)))
     return out
 
 
@@ -167,6 +176,10 @@ def self_test():
     # it, and one that names it passes however the path is written.
     def names(files, msg):
         return all(f in msg or os.path.basename(f) in msg for f in files)
+    def cheap(added, deleted):
+        return not (added + deleted > 2 or added > 1 or deleted > 1)
+    case('a one-line lib change is the cheap shape and must be named', cheap(1, 1) and cheap(1, 0))
+    case('a two-line lib change is exempt as a legitimate edit', not cheap(2, 2) and not cheap(2, 1))
     case('a lib edit whose message names the file passes',
          names(['tools/qa/lib/row_cells.inc.sh'], 'row_cells.inc.sh: the cell writer stops at the next declaration'))
     case('a lib edit whose message names only the basename passes',
@@ -188,7 +201,7 @@ def main(argv):
     findings = worktree_findings() + commit_findings(rng)
     undeclared = lib_edits_undeclared(rng)
     for rev, rel, flip in undeclared:
-        print('committed mutation: %s flips %s (%s) and its message does not name that file - a shared helper moved '
+        print('committed mutation: %s changes %s (%s) and its message does not name that file - a shared helper moved '
               'without anyone saying so, which is the shape a killed prepush chunk leaves behind when a tree is staged '
               'with `git add -A`' % (rev, rel, flip))
     if undeclared:
