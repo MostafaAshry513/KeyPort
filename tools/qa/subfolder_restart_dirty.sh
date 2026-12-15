@@ -162,7 +162,13 @@ run_flow() {
   cshift 44; sleep 2
   type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 2
   probe list-root || { blocked switch "no readable hierarchy after the command: $PROBE_WHY"; return 1; }
-  xml_has list-root 'sub/' || { blocked switch 'the folder list does not show "sub/" (see list-root.xml)' fail; return 1; }
+  # THE FOLDER'S NAME IS ITS NAME, WITH NO SLASH. This precondition read 'sub/' from 03a5a0da (2026-12-13 08:59) until
+  # run 49670681876, and the app renders a tree row as `text = row.name` (MainActivity.kt:1621) with the folder semantics in
+  # the state description ("folder, collapsed"), so a trailing slash has never been in a dump: the needle could not match and
+  # this row has stopped at this line on every run since - RD-DIRTY and RD-RESTART have measured nothing for three days while
+  # reading as NO-SIGNAL "not run: the session stopped at switch". The needle is the node's exact text now, which is a
+  # stronger claim than a substring: text="sub" is that folder and not a word that happens to contain it.
+  xml_has list-root 'text="sub"' || { blocked switch 'the folder list does not show a node whose text is "sub" (see list-root.xml)' fail; return 1; }
   key $DOWN; sleep 0.5; key $ENTER; sleep 1.5
   probe list-in || { blocked switch "no readable hierarchy inside the child: $PROBE_WHY"; return 1; }
   key $ENTER; sleep 2
