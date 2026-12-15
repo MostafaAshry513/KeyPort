@@ -546,3 +546,59 @@ Not covered:
 - The 19 steps whose ROADMAP status is verified and which no run on this tree has re-earned: 52.7 points, claimed and not
   counted.
 - Any row on any sha other than the ones this entry names.
+
+## 2026-12-15 - solos 49419415745 (gap_rows) and 49416643732 (gate_walk) on harness 3f7686f8
+
+- Product: `0f648853fd774201e8ac6420025cb756e9416342`, build run `49237876535`. Both runs say it themselves: "build guard:
+  build run 49237876535 is 0f648853fd774201e8ac6420025cb756e9416342".
+- Harness: `3f7686f80e85940dd8c69a1cf0d5e473126a44cd`, the head sha of both dispatches (qa-multi, one rows job each).
+- The runs: gap_rows 49419415745, 18m58s (`23:26:55Z` to `23:45:53Z`); gate_walk 49416643732, 68m59s (`23:10:59Z` to
+  `00:19:58Z`). Both success, both merges green, one rows job each.
+- Ledgers: `tools/qa/ledgers/49419415745.tsv` (30 rows) and `tools/qa/ledgers/49416643732.tsv` (28 rows), written by
+  `ledger_from_artifacts.py --dir --run --harness` from the runs' own downloaded artifacts. qa-multi names its artifacts
+  `multi-<script>` and `multi-results`, which `--fetch` does not read, and this is the first pair of ledgers written that
+  way: the `--dir` branch now names the build, the build run and the harness instead of leaving them empty.
+
+Rows these runs wrote PASS on this product and this harness:
+
+- gap_rows, 30 written, 24 PASS, 0 FAIL, 0 rows on retry: GAP-WELCOME-CLOSE, GAP-SETTINGS-FULLSCREEN, GAP-THEME-APPWIDE,
+  GAP-SPLIT-NONTEXT, GAP-FLING, GAP-FLING-TWICE, GAP-FLING-MIDGLIDE, GAP-FLING-DRAG, GAP-APK-ABI, GAP-LINE-JOIN,
+  GAP-PTY-IME, GAP-TERM-BASIC, GAP-WELCOME-RELAUNCH-CLOSED, GAP-WELCOME-RELAUNCH-NEVER, GAP-WELCOME-RELAUNCH-REENABLE,
+  GAP-FS-MANIFEST, GAP-FS-PROMPT, GAP-FS-PROMPT-ONCE, GAP-FS-DENIED, GAP-FS-PORT-BANNER-WRAP, GAP-FS-PORT-OVERLAP,
+  GAP-FS-PORT-F13, GAP-FS-PALETTE, GAP-FS-READ.
+- gate_walk, 28 written, 17 PASS, 0 FAIL: W01-NODES, W02-NODES, W03-NODES, W04-NODES, W05-NODES, W06-NODES, W07-NODES,
+  W08-THEME-PIXELS, W08-SETTINGS-CLOSED, W10-BANNER-IME, W10-PTY-NONEWLINE, W11-TERMINAL-CLOSED, W11-NODES,
+  W12-EDITOR-FOCUS, W12-ARABIC-SAVED, W13-GAP-ROWS, W14-REGRESSION.
+
+Scope: two gate entries, gap_rows.sh and gate_walk.sh, move onto this harness's bytes and are refreshed from these runs,
+and the shell guard's header rule was measured on a device rather than argued - GAP-TERM-BASIC PASS on a live shell where
+the pane-prefix rule returned a false NO-SIGNAL on harness 2f4e7219.
+
+Limits:
+
+- This is not a full gate. qa-multi runs one rows script per dispatch, so this pair says nothing about the other twelve
+  members on this harness; their entries still rest on run 49382005346 at `d474c4cf`.
+- W14-REGRESSION is a nested-ledger claim, not eight dispatches: eight scripts ran inside gate_walk's own job
+  (qa_touch 72/0, bracket_rows 12/0, bar_clipboard_rows 10/0, pal_rail_rows 3/0, merged_flip_rows 8/0, pty_rows 15/0,
+  arabic_ime_rows 4/0, tablet_rows 11/0, all 0 FAIL) and it is the only evidence in this pair for those scripts on this
+  build.
+- Eleven gate_walk rows are MANUAL frames a person judges: W01, W02, W03, W04, W05, W06, W07, W08, W10, W11, W12. This
+  entry records that the frames exist, not that they look right.
+- Six gap_rows rows did not pass: GAP-FS-PROMPT-PORT and GAP-FS-DENIED-PORT are portrait frames to judge;
+  GAP-FS-PORT-NOTERM, GAP-FS-LAND-PANES and GAP-FS-BANNER-GRANTED are NO-CONTROL (green on the ship as well); and
+  GAP-FS-REVOKE is declared, not measured.
+- GAP-FS-REVOKE, whole: "NO-SIGNAL: cause: no terminal header or pane in the dump; the terminal header read '' and the
+  pane node '' in rev-shell-3.xml; the app after the revoke is pid 11894, and a revoke can restart it - a process that
+  has never opened the terminal has no shell to read with". `review_by` stays 2026-12-21.
+- The bar does not move. The product bytes are `0f648853` before and after, so the headline stays **1.8 of 100.0 on
+  `0f648853`, F03 alone**. This entry certifies harness bytes, not a point.
+
+What this does not cover:
+
+- The dump-existence defect in `shell_assert`: this run's revoke dump exists (20,930 bytes, a real `app.keyport.ide`
+  dump, rotation 0), so the missing-dump path was not exercised here and the fix is still owed.
+- The cause-token allowance, the announcement-red readability change and the `RETRY_PASS` init: none of the three is in
+  this tree.
+- The provisioning red that preceded this pair: run 49416639886 died preparing the Google APIs x86_64 system image
+  ("Premature EOF"), the emulator never booted, gap_rows never started and `split-out/` was never created. It wrote no
+  row, and nothing here rests on it.
