@@ -73,7 +73,7 @@ def declarations(path):
         conflict = allowance_conflict(reason)
         token = m.group('token')
         if token and token not in NO_SIGNAL_TOKENS:
-            unexplained.append((m.group('id'), 'it declares the cause token %r, which is not one of the six a '
+            unexplained.append((m.group('id'), 'it declares the cause token %r, which is not one of the cause tokens a '
                                                 'refusal can carry (%s)' % (token, ', '.join(NO_SIGNAL_TOKENS))))
         elif reason and conflict is None:
             out[m.group('id')] = allowance_until(reason)
@@ -342,7 +342,7 @@ def self_test():
                        'for a cause that is not the one the row is spending it on'],
                       'run 49407280567: a false refusal and a real gap printed the same sentence'):
         fails += 1
-    # A TOKEN NOBODY CAN READ IS REFUSED WHERE IT IS WRITTEN. The declaration names a cause outside the six, and the
+    # A TOKEN NOBODY CAN READ IS REFUSED WHERE IT IS WRITTEN. The declaration names a cause outside the cause set, and the
     # entry records no gap, so the only line is the refusal itself.
     bad = os.path.join(d, 'bad_token_rows.sh')
     with open(bad, 'w', encoding='utf-8') as f:
@@ -354,10 +354,10 @@ def self_test():
         json.dump({'entries': [{'script': 'bad_token_rows.sh', 'rows': {'no_signal': 0, 'no_signal_ids': []}}]}, f)
     got, _notes = check(ep, d)
     want_line = ("bad_token_rows.sh declares an allowance for AAA-ONE: it declares the cause token 'looked-fine-to-me', "
-                 "which is not one of the six a refusal can carry (dump-never-written, no-terminal-node, "
-                 "no-shell-header-local, no-prompt, pane-unreadable, input-mismatch)")
+                 "which is not one of the cause tokens a refusal can carry (dump-never-written, no-terminal-node, "
+                 "no-shell-header-local, no-prompt, pane-unreadable, input-mismatch, control-token-missing)")
     ok = got == [want_line]
-    say('%-58s %s  %s' % ('a cause token outside the six is refused', 'ok' if ok else 'WRONG',
+    say('%-58s %s  %s' % ('a cause token outside the cause set is refused', 'ok' if ok else 'WRONG',
                             'an open vocabulary is a sentence again'))
     if not ok:
         fails += 1
