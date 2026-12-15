@@ -41,7 +41,6 @@
 #      which is how a changed sentence in any of them fails the fixture.
 anr_keyline.py
 anr_trace_read.py
-control_legs_check.py
 debug_row_selftest.sh
 doc_rows_check_selftest.sh
 dump_anchor_lint.py
