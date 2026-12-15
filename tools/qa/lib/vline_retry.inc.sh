@@ -24,6 +24,17 @@
 # THE DISCARD IS THE CALLER'S, because discarding a partial line is per-fixture (Ctrl-C in this terminal, a select-all
 # in an editor). With no discard command there is no retry at all: re-typing on top of a buffer that holds foreign text
 # is the defect, not the fix, so the helper refuses instead of trying.
+# THE CELL'S TOKEN COMES FROM THE HELPER OR THE CELL SAYS THE HELPER BROKE. A default at the call site
+# ("${VR_TOKEN:-input-mismatch}") is the cause the caller typed, not the cause the helper returned - the same defect in
+# miniature as a checker that prints its own verdict. So a failure path asks for the token and, when the helper returned
+# none, writes the fact: no-cause-token-returned. That word is deliberately not one of the six, and gate_entry_check
+# treats it as a harness fault, which is what a helper failing its own contract is.
+vr_token_for_cell() {
+  if [ -n "${VR_TOKEN:-}" ]; then printf '%s' "$VR_TOKEN"
+  else printf '%s' 'no-cause-token-returned: vline_retry failed without naming a cause, which is a defect in the helper'
+  fi
+}
+
 vline_retry() { # $1 = the exact line, $2 = a command that discards a partial line
   local want="$1" discard="${2:-}" seen1="" why1=""
   # VR_TOKEN IS THE CAUSE TOKEN FOR THE CELL, AND IT IS SET HERE RATHER THAN TYPED AT EACH CALLER. The six causes are a

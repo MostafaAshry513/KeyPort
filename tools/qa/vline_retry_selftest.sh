@@ -103,6 +103,28 @@ else
   fails=$((fails+1))
 fi
 
+# THE CELL'S TOKEN COMES FROM THE HELPER, AND A HELPER THAT RETURNS NONE IS VISIBLE. A default at the call site would
+# print a cause the caller typed; this asserts the two things vr_token_for_cell can say.
+reset "sl /sdcard/kpproj > /data/data/app.keyport.ide/files/fs_ls 2>&1"
+vline_retry "$WANT" discard; rc=$?
+tok_cell=$(vr_token_for_cell)
+if [ "$rc" = 1 ] && [ "$tok_cell" = "input-mismatch" ]; then
+  say PASS "the cell gets the token the helper returned"
+else
+  say FAIL "the cell gets the token the helper returned: rc=$rc cell='$tok_cell'"; fails=$((fails+1))
+fi
+VR_TOKEN=""
+tok_cell=$(vr_token_for_cell)
+case "$tok_cell" in
+  no-cause-token-returned*) said=1 ;;
+  *) said=0 ;;
+esac
+if [ "$said" = 1 ]; then
+  say PASS "a helper that names no cause writes that fact into the cell instead of a default"
+else
+  say FAIL "a helper that names no cause writes that fact into the cell: got '$tok_cell'"; fails=$((fails+1))
+fi
+
 # THE CALLER, STATIC. A helper that marks a retry the row never prints has changed nothing a reader can see.
 if grep -q 'vline_retry "\$FS_WANT" ' gap_rows.sh && grep -q 'rows passed on retry' gap_rows.sh && grep -q 'FS_RETRY_CELL' gap_rows.sh; then
   say PASS "gap_rows.sh retries the typed line, puts the note in the cell and prints the retry count in its summary"
