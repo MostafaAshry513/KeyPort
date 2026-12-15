@@ -403,9 +403,13 @@ def self_test():
                 '# no-signal allowed: AAA-ONE token=looked-fine-to-me - the row never reached a prompt. '
                 'Allowance until 2099-01-01\n')
     decls, unexplained = declarations(tok_script)
+    # THE EXPECTATION IS BUILT FROM THE SHARED TUPLE, NOT TYPED BESIDE IT. It listed the tokens by hand, so adding
+    # 'command-absent' to control_assert.NO_SIGNAL_TOKENS turned this case red while the reader was right and the
+    # fixture was stale - the same stale copy this file was written to stop existing between two readers. The whole
+    # sentence is still compared, and it cannot fall behind the set it describes.
     want_line = ("bad_token_rows.sh declares an allowance for AAA-ONE: it declares the cause token "
-                 "'looked-fine-to-me', which is not one of the cause tokens a refusal can carry (dump-never-written, "
-                 "no-terminal-node, no-shell-header-local, no-prompt, pane-unreadable, input-mismatch, control-token-missing)")
+                 "'looked-fine-to-me', which is not one of the cause tokens a refusal can carry (%s)"
+                 % ', '.join(NO_SIGNAL_TOKENS))
     got = ['%s declares an allowance for %s: %s' % (os.path.basename(tok_script), d, why) for d, why in unexplained]
     ok = got == [want_line] and not decls
     say('%-58s %s  %s' % ('a cause token outside the cause set is refused here too', 'ok' if ok else 'WRONG',
