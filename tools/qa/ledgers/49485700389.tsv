@@ -1,0 +1,39 @@
+# Row verdicts for run 49485700389, extracted from that run's own artifacts by tools/qa/ledger_from_artifacts.py.
+# build: product 0f648853fd774201e8ac6420025cb756e9416342, build run 49237876535, harness 7b2dde751e1801f07020d56f45438613cad774bf
+# every row the results files hold, with no id filtering and no merging
+# id	verdict	source
+# a NO-SIGNAL row is written NO-SIGNAL here: its verdict column says MANUAL and its evidence begins "NO-SIGNAL:", which is how the gate classifies it
+ENV-KVM	PASS	multi-caret_rows.sh
+ENV-ADB	PASS	multi-caret_rows.sh
+install	PASS	multi-caret_rows.sh
+CARET-READY	PASS	multi-caret_rows.sh
+F08-PALETTE	PASS	multi-caret_rows.sh
+F08-RUN	PASS	multi-caret_rows.sh
+F08-RUN-CTL	PASS	multi-caret_rows.sh
+F04-GOTO	PASS	multi-caret_rows.sh
+F04-GOTO-TAB	PASS	multi-caret_rows.sh
+F04-GOTO-TAB-CTL	PASS	multi-caret_rows.sh
+R06-SPLIT-MIRROR	PASS	multi-caret_rows.sh
+R06-SPLIT-MIRROR-CTL	PASS	multi-caret_rows.sh
+R06-RESET-CTL	PASS	multi-caret_rows.sh
+R06-TYPED-CTL	PASS	multi-caret_rows.sh
+R06-CURSOR	PASS	multi-caret_rows.sh
+R06-CURSOR-CTL	PASS	multi-caret_rows.sh
+R06-CARET-PANES	PASS	multi-caret_rows.sh
+R06-CARET-PANES-CTL	PASS	multi-caret_rows.sh
+R06-UNDO	PASS	multi-caret_rows.sh
+R06-UNDO-CTL	PASS	multi-caret_rows.sh
+R06-CLOSE-PANE	PASS	multi-caret_rows.sh
+R06-ROTATE	PASS	multi-caret_rows.sh
+R06-ROTATE-CTL	PASS	multi-caret_rows.sh
+R06-TOGGLE-RAPID	PASS	multi-caret_rows.sh
+R06-TERMINAL	PASS	multi-caret_rows.sh
+COLD-TYPE-CTL	PASS	multi-caret_rows.sh
+COLD-TYPE-WAIT	PASS	multi-caret_rows.sh
+COLD-TYPE-NOWAIT	MANUAL	multi-caret_rows.sh
+R06-TYPE-AFTER-TOGGLE	PASS	multi-caret_rows.sh
+R06-CARET	PASS	multi-caret_rows.sh
+R06-TYPE-RIGHT	PASS	multi-caret_rows.sh
+R06-TYPE-LEFT	PASS	multi-caret_rows.sh
+R06-TYPE-PANE-CTL	PASS	multi-caret_rows.sh
+R06-TYPE-AFTER-CLOSE	PASS	multi-caret_rows.sh
