@@ -10,7 +10,7 @@
 # and the values it took from it in paths.txt, and a wording change REDS the row - it is never NO-SIGNAL, because a changed string
 # is a change in what the app says.
 #
-# Four rows:
+# Six rows:
 #   BIG-CAP        a file over the cap opens as a capped preview, the status line states how much it loaded against the file's size
 #                  and that the view is read-only, and the file's bytes are untouched
 #   BIG-SCROLL     a line far past the first screen of an UNDER-CAP document is reached by keyboard, is drawn, and the status line
@@ -19,6 +19,9 @@
 #                  keystroke modifies an editable document (the control that separates "refused" from "keys never work")
 #   ENC-ROUNDTRIP  a CRLF+BOM file edited by one character and saved is byte-exact except for that character: BOM still first,
 #                  every CRLF still there - "save unchanged, hash unchanged" could not fail, so the edit makes the save visible
+#   EXTERNAL-CHANGE  a save notices the file changed outside the app and names the two readings it compared
+#   BIG-CAP-GOTO   a go-to-line past the loaded prefix of a capped preview states that the line is past what it loaded,
+#                  or it is a red - the coercion at MainActivity.kt:3029-3031 lands on the last loaded line in silence
 #
 # Usage: bigfile_rows.sh app-debug.apk outdir
 set -u
@@ -74,7 +77,7 @@ ev_field() { # line, field : the value of key=value in that line
 id_note() { # mark, id : hardening - the event, recorded when present and never a gate
   local l; l=$(ev_since "$1" "$2"); [ -z "$l" ] || printf '; id=%s %s' "$2" "$(printf '%s' "$l" | cut -c1-120)"; }
 
-ROWS=(BIG-CAP BIG-SCROLL BIG-NO-EDIT ENC-ROUNDTRIP EXTERNAL-CHANGE)
+ROWS=(BIG-CAP BIG-SCROLL BIG-NO-EDIT ENC-ROUNDTRIP EXTERNAL-CHANGE BIG-CAP-GOTO)
 COVERAGE=green
 # KEYED BY ROW ID, NOT BY POSITION: a caption addressed by index is a caption that can describe another row's feature after a
 # reordering, which is how run 49090027599's TERM-NEWROOT green came to print TERM-CONTINUES's sentence.
@@ -84,6 +87,7 @@ declare -A FEAT=(
  ['BIG-NO-EDIT']='a capped preview refuses an edit after the keystroke is proven to have reached the editor, the tab gains no modified marker and the bytes are unchanged, while the same keystroke modifies an editable document'
  ['ENC-ROUNDTRIP']='a CRLF+BOM file edited by one character and saved is byte-exact except for that character - the BOM is still first and every CRLF is still there'
  ['EXTERNAL-CHANGE']='a save notices that the file changed outside the app and names the two readings it compared - the length it recorded against the length it found when the file grew, the window hash it held against the one it read when the file changed in place - allows the save when nothing changed at all, and writes an edit that was made in the buffer'
+ ['BIG-CAP-GOTO']='a go-to-line request past the loaded prefix of a capped preview states that the line is past what the app loaded, rather than moving the caret to the last loaded line in silence'
 )
 caption_selftest() {
   local r k bad=0
@@ -104,7 +108,7 @@ caption_selftest
 # without claiming this run wrote it, while a declared dump that is missing still reds the row.
 # THE SET A CELL MAY STAND ON, which is every dump this script can name in evidence - not every file it writes (the stopped-*.png and
 # waiting-*.png frames are diagnostics nothing cites). A cell that names a file outside this list is prose and is not checked.
-ROW_OUTPUTS="results.md paths.txt stop.txt caption-audit.txt opened-big.xml opened-scroll.xml scrolled.xml scrolled1.xml scrolled2.xml scrolled3.xml preenter.xml postenter.xml afterime.xml goline2.xml preime.xml postime.xml opened-noedit.xml afterkey.xml afn.xml opened-ctrl.xml ctrl-key.xml opened-crlf.xml typed-crlf.xml saved-crlf.xml before.bin after.bin gotoline.xml pal-opened-big.xml pal-opened-scroll.xml pal-opened-noedit.xml pal-opened-crlf.xml af.xml af2.xml picker-open.xml picker-doc.xml picker-folder.xml picker-use.xml picker-confirm.xml picker-allow.xml"
+ROW_OUTPUTS="results.md paths.txt stop.txt caption-audit.txt opened-big.xml opened-scroll.xml scrolled.xml scrolled1.xml scrolled2.xml scrolled3.xml preenter.xml postenter.xml afterime.xml goline2.xml preime.xml postime.xml opened-noedit.xml afterkey.xml afn.xml opened-ctrl.xml ctrl-key.xml opened-crlf.xml typed-crlf.xml saved-crlf.xml before.bin after.bin gotoline.xml pal-opened-big.xml pal-opened-scroll.xml pal-opened-noedit.xml pal-opened-crlf.xml af.xml af2.xml picker-open.xml picker-doc.xml picker-folder.xml picker-use.xml picker-confirm.xml picker-allow.xml opened-big-goto.xml capgoto-bar.xml capgoto-pre.xml capgoto-post.xml capgoto-afterime.xml"
 STAGE=0
 # A ROW ID IS WRITTEN ONCE: the same guard persist_rows.sh carries, so a row recorded out of order can never be emitted twice.
 WROTE=" "
@@ -447,6 +451,7 @@ run_flow() {
   [ -z "$ABORTED" ] && row_noedit
   [ -z "$ABORTED" ] && row_roundtrip
   [ -z "$ABORTED" ] && row_external
+  [ -z "$ABORTED" ] && row_capgoto
   return 0
 }
 
@@ -951,6 +956,102 @@ PASSN=$(grep -c '| PASS |' "$OUT/results.md" || true)
 FAILN=$(grep -c '| FAIL |' "$OUT/results.md" || true)
 NOSIGNN=$(grep -c '| NO-SIGNAL: ' "$OUT/results.md" || true)
 MANN=$(grep -c '| MANUAL |' "$OUT/results.md" || true)
+# ---- BIG-CAP-GOTO -------------------------------------------------------------------------------------
+# THE CAPPED PREVIEW'S GO-TO IS A DIFFERENT QUESTION FROM BIG-SCROLL'S. scroll-<TAG>.txt is 16892 bytes and fully loaded, so its
+# jump is a jump inside the text. big-<TAG>.txt is over the cap, the editor holds only the first 1 MiB, and MainActivity.kt:3029-3031
+# coerces the requested line into 0..text.lineCount-1 - so a line past the loaded prefix lands on the last loaded line with no
+# message. THE SUBJECT IS THE STATEMENT, NOT THE LANDING: this row PASSES only when the app says the requested line is past what it
+# loaded, and REDS when it says nothing, wherever the caret went.
+row_capgoto() {
+  enter_row 5 || return 1
+  alive && ! crashed "${ROWLOG:-}" || { blocked capgoto "the app is not alive at this row's own turn, or a crash/ANR is in this window, so this row has no reading of its own (paths.txt)" fail; return 1; }
+  open_by_name "big-$TAG.txt" opened-big-goto || { blocked capgoto "no readable hierarchy after opening big-$TAG.txt: $PROBE_WHY"; return 1; }
+  tab_open opened-big-goto "big-$TAG.txt" || { blocked capgoto "no tab names big-$TAG.txt, so the capped preview did not open and a go-to past its prefix is not measured (opened-big-goto.xml)"; return 1; }
+  local S0; S0=$(status_line opened-big-goto)
+  { printf 'capgoto_status_line=%s\ncapgoto_big_size=%s\n' "${S0:-}" "${BIG_SIZE:-unreadable}" >> "$OUT/paths.txt"; }
+  # THE FIXTURE MUST BE OVER THE CAP. A status line without read-only here is a fixture fault - the generator writes 400000 lines and
+  # the cap is 1 MiB - not a product finding, so it is a block with that sentence rather than a red.
+  case "$S0" in
+    *read-only*) : ;;
+    "") waiting capgoto "the dump carries no status line at all, so this row cannot tell whether big-$TAG.txt opened as a capped preview (opened-big-goto.xml)"; return 1 ;;
+    *) blocked capgoto "the status line does not say read-only for a ${BIG_SIZE:-?}-byte fixture: '$S0' (opened-big-goto.xml) - a fixture fault, not a product finding"; return 1 ;;
+  esac
+  local PRE_LN LINE_COUNT MK
+  PRE_LN=$(sfield "$(status_fields "$S0")" ln)
+  LINE_COUNT=$(last_line_count)          # the app's own draw line: perf: drawmarks lines=N
+  MK=$(mark_log)                          # this row's own mark: the keys read below are the ones this row sent
+  { printf 'capgoto_line_count=%s\ncapgoto_ln_before=%s\n' "${LINE_COUNT:-}" "${PRE_LN:-}" >> "$OUT/paths.txt"; }
+  if [ -z "${LINE_COUNT:-}" ]; then
+    waiting capgoto "the app's own draw line reports no line count in this window, so the loaded prefix's last line is unknown and a landing on it cannot be told from a lost jump (paths.txt)"
+    return 1
+  fi
+  # 400000 IS THE GENERATOR'S LAST LINE AND IS FAR PAST A 1 MiB PREFIX.
+  ctrl 35; sleep 1                        # Ctrl+G: Go: Go to Line (KEYCODE_G is 35, not 34 - BIG-SCROLL's comment)
+  probe capgoto-bar || { blocked capgoto "no readable hierarchy after Ctrl+G: $PROBE_WHY"; return 1; }
+  if xml_has capgoto-bar 'Find: '; then
+    waiting capgoto "the Ctrl+G chord opened the find bar ('Find: ' in capgoto-bar.xml), so the number below would have been a search term and no jump could happen - the chord, not the app"
+    return 1
+  fi
+  type_text "400000"; sleep 1
+  probe capgoto-pre || { blocked capgoto "no readable hierarchy after typing the line number: $PROBE_WHY"; return 1; }
+  local PRE_FIELD PRE_FOCUS PRE_PROMPT=no
+  PRE_FIELD=$(field_text capgoto-pre); PRE_FOCUS=$(field_focused capgoto-pre)
+  goto_prompt_present capgoto-pre && PRE_PROMPT=yes
+  key enter; sleep 3
+  probe capgoto-post || { blocked capgoto "no readable hierarchy after the Enter: $PROBE_WHY"; return 1; }
+  local POST_PROMPT=no LN_AFTER="" POSTDUMP=capgoto-post
+  goto_prompt_present capgoto-post && POST_PROMPT=yes
+  LN_AFTER=$(sfield "$(status_fields "$(status_line capgoto-post)")" ln)
+  # THE BAR'S KEYBOARD COVERS THE STATUS LINE (BIG-SCROLL's finding, run 49112533874). Dismiss only when the status line is absent,
+  # the bar is already closed and the IME is actually up, so BACK cannot close a bar whose state this row still needs.
+  if [ -z "$(status_line capgoto-post)" ] && [ "$POST_PROMPT" = no ] && [ "$(ime_shown)" = true ]; then
+    key back; sleep 2
+    if probe capgoto-afterime; then
+      POSTDUMP=capgoto-afterime
+      LN_AFTER=$(sfield "$(status_fields "$(status_line capgoto-afterime)")" ln)
+      POST_PROMPT=no; goto_prompt_present capgoto-afterime && POST_PROMPT=yes
+    fi
+  fi
+  local KEYW KDIG KDIGG KENTER S1 MSG=no
+  KEYW=$(key_window "$MK"); KDIG=$(key_digits "$MK"); KDIGG=$(key_digit_goto "$MK"); KENTER=$(key_enter "$MK")
+  S1=$(status_line "$POSTDUMP")
+  # THE STATEMENT THE ROW IS LOOKING FOR. Narrow on purpose: the post dump must name the requested line BESIDE a limit word, so the
+  # ordinary cap notice ("read-only, first 1 of 14 MB"), which never names 400000, cannot satisfy it.
+  if grep -q '400000' "$OUT/$POSTDUMP.xml" 2>/dev/null && grep -qiE 'past|beyond|not loaded|only .* loaded|limit' "$OUT/$POSTDUMP.xml" 2>/dev/null; then MSG=yes; fi
+  { printf 'capgoto_field=%s\ncapgoto_field_focus=%s\ncapgoto_prompt_before=%s\ncapgoto_prompt_after=%s\ncapgoto_keys=%s\ncapgoto_digits=%s\ncapgoto_digits_at_goto=%s\ncapgoto_enter_keydowns=%s\ncapgoto_ln_after=%s\ncapgoto_message=%s\n' \
+      "$PRE_FIELD" "$PRE_FOCUS" "$PRE_PROMPT" "$POST_PROMPT" "${KEYW:-none}" "${KDIG:-0}" "${KDIGG:-0}" "${KENTER:-0}" "${LN_AFTER:-}" "$MSG" >> "$OUT/paths.txt"; }
+  # 1. THE STATEMENT IS THE PASS. Wherever the caret went, an app that names the limit has done what this row asks.
+  if [ "$MSG" = yes ]; then
+    res BIG-CAP-GOTO "${FEAT['BIG-CAP-GOTO']}" 1 "paths.txt $POSTDUMP.xml (asked for line 400000 in a ${BIG_SIZE:-?}-byte fixture the app draws as ${LINE_COUNT} lines and the app stated the limit: '$S1'; the caret is at Ln ${LN_AFTER:-unread}, the go-to field held '$PRE_FIELD' and the keys seen were ${KEYW:-none})$(cont_note)$(id_note "$MK" 'file.capped')"
+    return 0
+  fi
+  # 2. THE REQUEST HAS TO BE PROVEN TO HAVE REACHED THE APP BEFORE ITS SILENCE CAN BE THE APP'S. A digit logged at the go-to bar and an
+  # ENTER key-down are BIG-SCROLL's own two witnesses; without them this is the harness, and it is NO-SIGNAL.
+  if [ "${KDIGG:-0}" -eq 0 ] || [ "${KENTER:-0}" -eq 0 ]; then
+    waiting capgoto "the app logged no digit at the go-to bar (digits at goto ${KDIGG:-0}) or no ENTER (${KENTER:-0}) in this window, so the request never reached the app - the harness, not the product (keys ${KEYW:-none}, field '$PRE_FIELD')"
+    return 1
+  fi
+  # 3. NO LANDING TO REPORT IS NO-SIGNAL, NOT A RED: the keys arrived but nothing readable came back, so the row cannot say what the app
+  # did, and a red over an unread screen would be a verdict on the dump.
+  if [ -z "${LN_AFTER:-}" ]; then
+    waiting capgoto "the keys reached the go-to bar but no dump after the submit carries an Ln, so the row cannot say where the caret is ('${S1:-no status line}', field '$PRE_FIELD', keys ${KEYW:-none})"
+    return 1
+  fi
+  # 4. THE SILENCE IS THE DEFECT. The keys arrived, the caret is somewhere readable, and the app said nothing about the requested line
+  # being past what it loaded. The cell names the landing AND says which landing it is, because the coercion at MainActivity.kt:3029-3031
+  # clamps to the LAST loaded line - a reader must never take this red for "the caret went to the top", and a landing that is neither
+  # where it was nor the last loaded line is a landing this row has no expectation for, so it is named as exactly that rather than judged.
+  if [ "${LN_AFTER:-}" = "${LINE_COUNT:-}" ]; then
+    local LANDING="the caret landed on Ln ${LN_AFTER}, the last loaded line of the ${LINE_COUNT} the app draws - the coercion at MainActivity.kt:3029-3031 clamping the request, not a jump"
+  elif [ "${LN_AFTER:-}" = "${PRE_LN:-}" ]; then
+    local LANDING="the caret did not move at all: Ln ${PRE_LN} before and after"
+  else
+    local LANDING="the caret landed on Ln ${LN_AFTER}, which is neither where it was (Ln ${PRE_LN:-unknown}) nor the last loaded line (${LINE_COUNT}) - a landing this row has no expectation for"
+  fi
+  blocked capgoto "asked for line 400000 in a ${BIG_SIZE:-?}-byte fixture the app draws as ${LINE_COUNT} lines and the app said nothing about the line being past what it loaded: $LANDING, and the status line reads '${S1:-no status line}'. The go-to field held '$PRE_FIELD' and the keys seen were ${KEYW:-none}" fail
+  return 1
+}
+
 echo "rows: $PASSN PASS, $FAILN FAIL, $NOSIGNN NO-SIGNAL, $MANN MANUAL (a NO-SIGNAL row carries MANUAL in its Result cell and its waiting reason in the evidence, so the last two counts overlap)"
 [ "$FAILN" -gt 0 ] && exit 1
 # A COVERAGE RED IS NOT A PRODUCT FAIL AND IT IS NOT A GREEN JOB EITHER: the ledger keeps every row it measured, and the job colour
