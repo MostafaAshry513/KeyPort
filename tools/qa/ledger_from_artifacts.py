@@ -172,6 +172,21 @@ def self_test(inject_fail=False):
         case('a failing case reaches the exit status: --self-test --fail-on-purpose exits 1', rc == 1, 'exit %r' % rc)
     if inject_fail:
         case('a case that fails on purpose, so the exit status has something to carry', False, 'injected')
+    if not inject_fail:
+        # THE REFUSAL, PROVED IN ITS OWN PROCESS WITH THE ENVIRONMENT REMOVED. A guard whose case runs in a shell that
+        # happens to have BUILD_RUN and PRODUCT_SHA set proves nothing about the run that does not: this one clears them
+        # and requires exit 2 and no file, which is the shape the two bad ledgers would have had to pass through.
+        import subprocess
+        import tempfile
+        d = tempfile.mkdtemp(prefix='ledger-refusal-')
+        with open(os.path.join(d, 'multi-a.sh'), 'w', encoding='utf-8') as f:
+            f.write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n| A1 | f | PASS | x |\n')
+        outp = os.path.join(d, 'ledger.tsv')
+        env = {k: v for k, v in os.environ.items() if k not in ('BUILD_RUN', 'PRODUCT_SHA')}
+        rc = subprocess.call([sys.executable, os.path.abspath(__file__), '--dir', d, '--out', outp],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+        case('a ledger with no provenance is refused, and no file is written',
+             rc == 2 and not os.path.exists(outp), 'exit %r, file %r' % (rc, os.path.exists(outp)))
     print('ledger_from_artifacts self-test: %d case(s) wrong' % fails)
     # A SELF-TEST THAT CANNOT RED IS THE DEFECT THE MUTATION HARNESS EXISTS TO FIND, and this one was it: the line read
     # `return 0 if fails == 1 or fails == 0 else 1`, so a flipped comparison - which makes exactly one case fail - still
@@ -214,6 +229,19 @@ def main(argv):
         harness = args.get('--harness', '')
     else:
         print('one of --fetch or --dir is required')
+        return 2
+    # A LEDGER THAT CANNOT SAY WHAT ITS ROWS MEASURED IS NOT A LEDGER. The comment in the --dir branch above says the
+    # header is the only thing that attributes these rows to a build and a harness, and the branch still wrote it empty
+    # when the environment was not set - two ledgers went into the tree reading "Row verdicts for run unknown" and
+    # "product , build run , harness ", nine of eleven of their neighbours naming all three. The refusal is here rather
+    # than in the branch because --fetch has the same hole: run comes from the caller and head_sha from the API, but the
+    # build and the product come from the environment either way. A missing provenance is a refusal, not a blank field.
+    missing = [name for name, val in (('--run', run), ('BUILD_RUN', build), ('PRODUCT_SHA', product),
+                                      ('--harness', harness)) if not val or val == 'unknown']
+    if missing:
+        print('a ledger has to say what its rows measured, and %s %s empty: pass --run <id> --harness <sha> and set '
+              'BUILD_RUN and PRODUCT_SHA. Nothing was written.'
+              % (', '.join(missing), 'is' if len(missing) == 1 else 'are'))
         return 2
     n, counts = write(rows, out, run, build, harness, product)
     print('rows written: %d  %s' % (n, ' '.join('%s=%d' % (k, v) for k, v in sorted(counts.items()))))
