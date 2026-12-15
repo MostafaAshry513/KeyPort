@@ -395,10 +395,31 @@ def self_test():
                                      got_id, got_until))
         if not ok:
             fails += 1
+    # THE SENTENCE, NOT THE COUNT. Every case above computes `1 if problems else 0`, so a problem line can say anything
+    # at all and the suite stays green. This is the reader the GATE uses, and it had no two-date case at all: a
+    # declaration naming two dates must produce a line that NAMES BOTH and does not claim the declaration has no reason.
+    sp = os.path.join(d, 'twodate.sh')
+    rp = os.path.join(d, 'twodate.md')
+    with open(sp, 'w', encoding='utf-8') as f:
+        f.write('#!/usr/bin/env bash\nres() { :; }\nres TWODATE-ONE "feature" 1 "evidence"\n'
+                '# no-signal allowed: TWODATE-ONE - the earlier allowance until 2026-12-10 was too tight. '
+                'Allowance until 2026-12-15\n')
+    with open(rp, 'w', encoding='utf-8') as f:
+        f.write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n')
+    problems, _notes = check(sp, rp)
+    text = ' '.join(problems)
+    named = ('2026-12-10' in text and '2026-12-15' in text and 'with no reason' not in text
+             and 'TWODATE-ONE' in text)
+    print('%-58s %s  %s' % ('a two-date declaration names both dates and no missing reason',
+                            'ok' if named else 'WRONG', 'the sentence is the verdict a person reads'))
+    if not named:
+        fails += 1
+        for p in problems:
+            print('    %s' % p)
     if fails:
         print('allowance_check self-test: %d case(s) wrong' % fails)
         return 1
-    total = len(SELF_TEST_CASES) + 3 + len(parity)
+    total = len(SELF_TEST_CASES) + 4 + len(parity)
     print('allowance_check self-test: %d of %d cases as expected' % (total, total))
     return 0
 
