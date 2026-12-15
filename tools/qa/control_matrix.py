@@ -212,6 +212,13 @@ ENTRIES = [
     # kp-enc-log-gate 05ba457, which stated it where the column used to be empty; an empty expect is a leg that
     # never says how much of itself measured, and this builder refuses one by name.
     ('restore_enc_rows.sh', '', '', '', '', 'green:6'),
+    # THE LEG THAT PROVES A MEMBER MAY EXIT 0 ON A RED ROW. bracket_rows.sh is one of the seven scripts that judged
+    # their own reds until 764dc8c7 deleted those exits; without a leg here the deletion has no proof, because every
+    # other leg in this matrix belongs to a script that never carried the exit. bracket-off-target.patch rewrites
+    # BracketTools.jumpTarget so a jump lands one character right of the caret, which is the mutation the four
+    # BRACKET-JUMP rows exist to catch; the patch has been in tools/qa/mutations since the jump rows were written and
+    # nothing ran it.
+    ('bracket_rows.sh', 'tools/qa/mutations/bracket-off-target.patch', '', 'the mutation inverts nothing: jumpTarget returns a caret one character right of where the match is, so the three rows that assert a landing red directly (BRACKET-JUMP-SAME, BRACKET-JUMP-COMMENT, BRACKET-JUMP-STRING) and every other row still passes. MEANT TO RED: exactly those three. BRACKET-JUMP-NONE asserts that a jump with no match does nothing and the mutation leaves the null return alone, so it stays green - a leg that redded it would be measuring collateral. red:3 is a floor of three reds beside at least one pass, which is what tells a mutation that reached its rows from a mutation that broke the build.', '', 'red:3'),
 ]
 
 
