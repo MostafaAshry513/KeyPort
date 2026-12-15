@@ -31,6 +31,7 @@ import control_matrix as cm  # noqa: E402
 import doc_rows_check as d  # noqa: E402  one reader of a declaration, not two
 
 ROWS = re.compile(r'^rows:(.*)$')
+BASELINE = os.path.join(HERE, 'mutation_patch_baseline.txt')
 
 
 def named_ids(spec):
@@ -118,6 +119,15 @@ def self_test():
        len(check([('a.sh', 'tools/qa/mutations/x.patch', 'G=1', '', '', 'red:1')], exists, declared, applies_ok)))
     ck('a patch that no longer applies is a defect, named', 1,
        len(check([('a.sh', 'tools/qa/mutations/x.patch', 'G=1', '', '', 'red:1')], exists, declared, applies_bad)))
+    disk = ['tools/qa/mutations/x.patch', 'tools/qa/mutations/y.patch']
+    ck('a stale patch on no known-stale line is a defect', 1,
+       len(baseline_defects(disk, [('tools/qa/mutations/y.patch', 'moved')], {})))
+    ck('a stale patch named in the baseline is tolerated and not a defect', 0,
+       len(baseline_defects(disk, [('tools/qa/mutations/y.patch', 'moved')], {'tools/qa/mutations/y.patch': 'moved'})))
+    ck('a known-stale line whose patch applies now is a defect, so the list can only shrink', 1,
+       len(baseline_defects(disk, [], {'tools/qa/mutations/y.patch': 'moved'})))
+    ck('a known-stale line naming a patch that is not on disk is a defect', 1,
+       len(baseline_defects(disk, [], {'tools/qa/mutations/gone.patch': 'moved'})))
     print('self-test: %d passed, %d failed' % (ok, fail))
     return 0 if fail == 0 else 1
 
@@ -153,20 +163,69 @@ def main():
     if bad:
         print('control legs: %d defect(s) in %d entries' % (len(bad), len(cm.entries())))
         return 1
-    # THE POPULATION, PRINTED, BECAUSE THIS CHECK ONLY COVERS WHAT A LEG NAMES. A patch no entry names is not checked
-    # for freshness here - there is no leg to break, and the first thing to notice it would be whoever writes that leg.
-    # Counting them is the difference between "every leg is sound" and "every leg is sound, and 20 patches are nobody's".
-    named = set(p for _s, p, _g, _w, _r, _x in cm.entries() if p)
-    mdir = os.path.join(HERE, 'mutations')
-    on_disk = set('tools/qa/mutations/' + n for n in os.listdir(mdir) if n.endswith('.patch')) if os.path.isdir(mdir) else set()
-    unnamed = sorted(on_disk - named)
     print('control legs: %d entries, every subject present, every named row declared by it, and every named patch still '
           'applies' % len(cm.entries()))
-    print('control legs: %d patch(es) in tools/qa/mutations and %d named by no leg, so not checked for freshness here'
-          % (len(on_disk), len(unnamed)))
-    if unnamed:
-        print('  unnamed: ' + ', '.join(os.path.basename(x) for x in unnamed))
+    # AND THE PATCHES NO LEG NAMES, BECAUSE ROT DOES NOT NEED A LEG TO HAPPEN. The rule above only reaches the patches an
+    # entry names, and on 2026-12-16 that was 10 of 29: measuring the other 19 by hand found SEVEN that no longer apply
+    # (esc-keeps-cursors, f9-off, logtag-off, split-focus-off, view-log-off against lines that moved, and go-scope-wrong
+    # and statusline-off against Languages.kt, which is not in the tree at all). A patch no leg names is not checked by
+    # anything, and the next person to write a leg for one of them inherits the rot and spends a 40-minute dispatch
+    # discovering it - which is exactly how bracket-off-target.patch was found.
+    #
+    # THE KNOWN-STALE LIST IS DEBT, THE SAME SHAPE AS helper_targets_baseline.txt: a patch may be named there with the
+    # reason it is stale, the list can only shrink (an entry that now applies is a stale entry and reds), and a stale
+    # patch that is on neither list is a defect. It is a baseline rather than seven repairs because each repair needs the
+    # source it patches to be read and the mutation re-expressed against it - seven items, not one - and because a list
+    # with names on it is the thing that keeps the eighth from appearing quietly.
+    mdir = os.path.join(HERE, 'mutations')
+    on_disk = sorted('tools/qa/mutations/' + n for n in os.listdir(mdir) if n.endswith('.patch')) if os.path.isdir(mdir) else []
+    known = known_stale()
+    stale = [(p, applies(p)) for p in on_disk]
+    stale = [(p, w) for p, w in stale if w]
+    defects = baseline_defects(on_disk, stale, known)
+    print('control legs: %d of %d patch(es) in tools/qa/mutations apply to this tree; %d known-stale, named in %s'
+          % (len(on_disk) - len(stale), len(on_disk), len(known), os.path.basename(BASELINE)))
+    for p, why in stale:
+        if p in known:
+            print('  known-stale  %-34s %s' % (os.path.basename(p), known[p]))
+    for msg in defects:
+        print('  RED ' + msg)
+    if defects:
+        print('control legs: %d defect(s) in the mutation patches' % len(defects))
+        return 1
     return 0
+
+
+def baseline_defects(on_disk, stale, known):
+    """Defects in the known-stale baseline and in the patches it does not cover. Pure, so both directions can be tested.
+
+    on_disk: every patch path; stale: [(path, why)] the ones that do not apply; known: {path: reason}.
+    """
+    out = []
+    for p, why in stale:
+        if p not in known:
+            out.append('%s no longer applies to this tree and is on no known-stale line: %s' % (p, why))
+    for p in sorted(known):
+        if p not in on_disk:
+            out.append('%s is on a known-stale line and is not in tools/qa/mutations' % p)
+        elif all(p != q for q, _w in stale):
+            out.append('%s is on a known-stale line and applies now: delete the line' % p)
+    return out
+
+
+def known_stale():
+    """{path: reason} from the known-stale baseline: a patch that does not apply, with the reason it is tolerated."""
+    out = {}
+    if not os.path.exists(BASELINE):
+        return out
+    for line in open(BASELINE, encoding='utf-8'):
+        line = line.rstrip('\n')
+        if not line.strip() or line.lstrip().startswith('#'):
+            continue
+        path, _, reason = line.partition('\t')
+        if path.strip():
+            out[path.strip()] = reason.strip() or '(no reason given)'
+    return out
 
 
 if __name__ == '__main__':

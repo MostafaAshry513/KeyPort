@@ -1,0 +1,16 @@
+# Mutation patches that no longer apply to this tree: each line is a debt with a name and a reason on it, not a pass.
+#
+# THE RULE IS THE ONE helper_targets_baseline.txt uses. A patch here is tolerated and PRINTED on every run, so the gap is
+# visible in every colour instead of being a file nobody read. The list can only shrink: an entry that applies now is a
+# stale entry and reds, and a patch that stops applying and is on neither list reds. The repairs are seven separate items
+# (each needs the source it patches read and the mutation re-expressed against it), so they are not done here - what is
+# done here is that the eighth cannot appear quietly.
+#
+# Measured 2026-12-16 on 22711ffd, by `git apply --check` on every patch in this directory.
+tools/qa/mutations/esc-keeps-cursors.patch	MainActivity.kt:1771 moved: the escape/cursor code is not at the line the patch was cut against
+tools/qa/mutations/f9-off.patch	MainActivity.kt:1849 moved: the F9 route is not at the line the patch was cut against
+tools/qa/mutations/go-scope-wrong.patch	Languages.kt is not in the tree any more, so a patch to it can never apply
+tools/qa/mutations/logtag-off.patch	FoldingLayout.kt:51 moved: the tag line is not where the patch expects it
+tools/qa/mutations/split-focus-off.patch	MainActivity.kt:2443 moved: the split-focus code is not at the line the patch was cut against
+tools/qa/mutations/statusline-off.patch	Languages.kt is not in the tree any more, so a patch to it can never apply
+tools/qa/mutations/view-log-off.patch	MainActivity.kt:2922 moved: the view-log line is not where the patch expects it
