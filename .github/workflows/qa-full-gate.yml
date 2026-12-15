@@ -492,6 +492,22 @@ jobs:
         with:
           path: res
           pattern: results-*
+      # A ROW WHOSE EVIDENCE NAMES NOTHING A READER CAN OPEN IS A FINDING, AND IT IS CHECKED WHERE THE ARCHIVES ARE.
+      # evidence_token_check needs the run's own extracted artifact beside its results.md - that is what makes a name an
+      # identity rather than a string - so it runs here, after the download, and never in the ledger readers. Its
+      # population line prints on every gate run, which is the other half of what this step is for.
+      - name: Evidence tokens (every evidence cell names the bytes it was read from)
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          dirs=(res/results-*/)
+          if [ "${#dirs[@]}" = 0 ]; then
+            echo "evidence tokens: no results artifact was downloaded, so this check has no population - a red, not a pass"
+            exit 1
+          fi
+          args=()
+          for d in "${dirs[@]}"; do args+=(--archive "$d"); done
+          python3 tools/qa/evidence_token_check.py "${args[@]}"
       - name: Aggregate (expected job list is pinned, never discovered)
         env:
           BUILD_RUN: ${{ inputs.build_run_id }}
