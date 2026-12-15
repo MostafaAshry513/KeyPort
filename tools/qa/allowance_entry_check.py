@@ -190,9 +190,14 @@ def check(entry_path=DEFAULT_ENTRY, scripts_dir=DEFAULT_SCRIPTS):
                             'harness fault (its cell names the instrument, not one of the six causes): an allowance '
                             'cannot cover a lost instrument, and this one has to stay red until a run measures the row'
                             % (script, rid))
+        # THE TOKEN IS REQUIRED FROM HERE ON. A NO-SIGNAL row says the evidence is missing; the entry has to say WHAT was
+        # missing, or the allowance it grants cannot be compared with the refusal it tolerates and the next run can spend
+        # it on a different cause. Uncoverable ids are exempt because they are a harness fault and no allowance may cover
+        # them at all, which the rule above already enforces.
         for rid in sorted(set(ids) - set(uncoverable) - set(entry_tokens)):
-            notes.append('%s: the run wrote %s with no cause token, so there is no cause to compare it against; a cell '
-                         'from a run that predates the tokens reads as unknown, not as allowed' % (script, rid))
+            problems.append('%s records %s as NO-SIGNAL and names no cause token: a NO-SIGNAL row has to say what was '
+                            'missing, and an allowance over it cannot be compared against a cause nobody recorded'
+                            % (script, rid))
         if all(decl.get(r) == review_by for r in ids):
             notes.append('%s: %s, declared until %s and reviewed on %s - the same date on both sides'
                          % (script, ', '.join(sorted(ids)), review_by, review_by))
@@ -260,8 +265,11 @@ def self_test():
         with open(sp, 'w', encoding='utf-8') as f:
             f.write('#!/usr/bin/env bash\nres() { :; }\nres AAA-ONE "feature" 1 "evidence"\n'
                     'res AAA-TWO "feature" 1 "evidence"\n' + body)
+        # THE FIXTURE ENTRY NAMES A CAUSE FOR EVERY GAP, because the token is a required field now: a case that left it
+        # out would be asserting the missing-token rule in every one of the fifteen rows instead of the rule it names.
         entry = {'script': script, 'rows': {'pass': 1, 'manual': 0, 'fail': 0, 'no_signal': len(ids),
-                                            'no_signal_ids': ids}}
+                                            'no_signal_ids': ids,
+                                            'no_signal_token': {i: 'no-prompt' for i in ids}}}
         if review_by:
             entry['review_by'] = review_by
         ep = os.path.join(d, 'gate_entry_%d.json' % i)
@@ -386,14 +394,19 @@ def self_test():
         fails += 1
         for p in got:
             print('    %s' % p)
-    ep = os.path.join(d, 'gate_entry_old_cell.json')
+    # THE FIELD IS REQUIRED NOW, SO A GAP WITH NO CAUSE IS A RED. Before the flip this case asserted a note, because an
+    # older run cannot be made to have recorded a token after the fact; both entries were refreshed from runs that do
+    # record one, so the requirement is real and the older-cell allowance is gone.
+    ep = os.path.join(d, 'gate_entry_no_token.json')
     with open(ep, 'w', encoding='utf-8') as f:
         json.dump({'entries': [{'script': 'harness_fault_rows.sh', 'review_by': '2026-12-18',
                                 'rows': {'no_signal': 1, 'no_signal_ids': ['AAA-ONE']}}]}, f)
     got, notes = check(ep, d)
-    ok = got == [] and any('no cause to compare it against' in n for n in notes)
-    say('%-58s %s  %s' % ('a tokenless cell from an older run is unknown, not refused', 'ok' if ok else 'WRONG',
-                            'the back catalogue must not red the moment tokens land'))
+    want_line = ('harness_fault_rows.sh records AAA-ONE as NO-SIGNAL and names no cause token: a NO-SIGNAL row has to '
+                 'say what was missing, and an allowance over it cannot be compared against a cause nobody recorded')
+    ok = got == [want_line]
+    say('%-58s %s  %s' % ('a gap with no cause token is refused', 'ok' if ok else 'WRONG',
+                          'the token is a required field, not a note'))
     if not ok:
         fails += 1
         print('    problems %r notes %r' % (got, notes))

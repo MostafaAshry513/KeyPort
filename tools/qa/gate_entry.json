@@ -5,11 +5,11 @@
    "script": "gate_walk.sh",
    "basis": "solo",
    "row": "PASS",
-   "passing_run": 49454123985,
+   "passing_run": 49473662347,
    "build_run": 49237876535,
    "date": "2026-12-15",
    "script_sha256": "7175d1f2f8f392bc3f36d728e1d136cad6687039118622f806f937439538295c",
-   "run_commit": "6a77cd04d1fe7950d81c0f70a558cf8aecb933e6",
+   "run_commit": "69aff1653449fc1719cf18004340d3b50aee1a46",
    "product_tree": "332fa165d401844a631c8c055a7d18af3a1eebd6",
    "product_commit": "0f648853fd774201e8ac6420025cb756e9416342",
    "sources": [
@@ -23,7 +23,7 @@
     },
     {
      "path": "tools/qa/gap_rows.sh",
-     "blob": "a0c72f41239f4f9e2f33288682ab8e008bcff405"
+     "blob": "b06822a318165899a07d9deb452ceb7fdd0c1298"
     },
     {
      "path": "tools/qa/gate_walk.sh",
@@ -75,7 +75,7 @@
     },
     {
      "path": "tools/qa/lib/vline_retry.inc.sh",
-     "blob": "435f6768c6e0ac9d44f43b622a0eb144530f9f30"
+     "blob": "40e46cf787c855a603d66bb4d050a738ee9c7cd5"
     },
     {
      "path": "tools/qa/lib/welcome.sh",
@@ -98,7 +98,7 @@
      "blob": "602d204ef5931ce2f1219b36faf77e12f28dfc97"
     }
    ],
-   "sources_sha256": "a241723f7006a649c56eaf49742347af5da76aa90c1f0a68203f0e702e30d457",
+   "sources_sha256": "dcf7118aa0095fa1437be9cfda6a1cc41edc51774fccad4cdd34f1f25cde7bde",
    "population": {
     "written": 28,
     "fail": 0,
@@ -120,11 +120,11 @@
    "script": "gap_rows.sh",
    "basis": "solo",
    "row": "PASS",
-   "passing_run": 49436665944,
+   "passing_run": 49473599301,
    "build_run": 49237876535,
    "date": "2026-12-15",
-   "script_sha256": "7a15b8c781ff9cad5e8c5945cb10bc74a80a1b83d5fd0bf435d646dffd1be007",
-   "run_commit": "be14f643a9d28b6e1dd923769ba3e223158dbf39",
+   "script_sha256": "9a925df8295d10aa012f65a56b021266b80f8f916bb6b153ba91af3ec7a7db04",
+   "run_commit": "69aff1653449fc1719cf18004340d3b50aee1a46",
    "product_tree": "332fa165d401844a631c8c055a7d18af3a1eebd6",
    "product_commit": "0f648853fd774201e8ac6420025cb756e9416342",
    "sources": [
@@ -134,7 +134,7 @@
     },
     {
      "path": "tools/qa/gap_rows.sh",
-     "blob": "a0c72f41239f4f9e2f33288682ab8e008bcff405"
+     "blob": "b06822a318165899a07d9deb452ceb7fdd0c1298"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
@@ -178,10 +178,10 @@
     },
     {
      "path": "tools/qa/lib/vline_retry.inc.sh",
-     "blob": "435f6768c6e0ac9d44f43b622a0eb144530f9f30"
+     "blob": "40e46cf787c855a603d66bb4d050a738ee9c7cd5"
     }
    ],
-   "sources_sha256": "1e5c2eedaad69dd19f59bd286d747b5b36919ae3ee1b4d8bcaca36fedd4cdc89",
+   "sources_sha256": "fe7adc43b798d05b167ef8c57ee7dd8b90ab8fdb8de01b11d51dc9eac7009671",
    "population": {
     "written": 30,
     "fail": 0,
@@ -191,7 +191,6 @@
    "gap_note": "GAP-FS-REVOKE has no asserting row in this run",
    "review_by": "2026-12-18",
    "row_ids_sha256": "9b066e53bb5788a202953d9c697fd648a6d8159ed20ce77d329ef2ebf6bb5940",
-   "same_rows_as": 49258844506,
    "solo_jobs": 1,
    "rows": {
     "pass": 24,
@@ -200,7 +199,10 @@
     "no_signal": 1,
     "no_signal_ids": [
      "GAP-FS-REVOKE"
-    ]
+    ],
+    "no_signal_token": {
+     "GAP-FS-REVOKE": "no-terminal-node"
+    }
    }
   },
   {
