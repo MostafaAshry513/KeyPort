@@ -615,7 +615,7 @@ res NAV1 "F6 moves focus out of the terminal (blue border $P0 -> $P1, expect >=4
 # on any build we hold, so this row is a guard: it never counts as proof of anything.
 fresh clear; sleep 1
 NAV2OPEN=0; tapt nav2a '^View$' && NAV2OPEN=1
-NAV2SW=0; NAV2DUMP=nav2b; NAV2NODES=0
+NAV2SW=0; NAV2DUMP=nav2b.xml; NAV2NODES=0   # THE CELL NAMES FILES AS THEY APPEAR ON DISK: evidence_token_check resolves a name against the run's own artifact, so "nav2b" without its extension resolves to nothing
 if [ "$NAV2OPEN" = 1 ]; then
   sleep 1; texts nav2b >/dev/null; cp "$OUT/nav2b.xml" "$OUT/nav2u.xml"
   # The popup's own entries, not every node in the dump. A count of all nodes is always dozens, so the
@@ -626,7 +626,7 @@ if [ "$NAV2OPEN" = 1 ]; then
   while [ "$NAV2SW" -lt 4 ] && ! { grep -q 'text="Focus Next Part"' "$OUT/nav2u.xml" && grep -q 'F6' "$OUT/nav2u.xml"; }; do
     NAV2SW=$((NAV2SW+1))
     adb shell input swipe 800 900 800 400 300; sleep 1
-    texts "nav2s$NAV2SW" >/dev/null; cat "$OUT/nav2s$NAV2SW.xml" >> "$OUT/nav2u.xml"; NAV2DUMP="$NAV2DUMP nav2s$NAV2SW"
+    texts "nav2s$NAV2SW" >/dev/null; cat "$OUT/nav2s$NAV2SW.xml" >> "$OUT/nav2u.xml"; NAV2DUMP="$NAV2DUMP nav2s$NAV2SW.xml"
   done
   NAV2GEO=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)
   if grep -q 'text="Focus Next Part"' "$OUT/nav2u.xml" && grep -q 'F6' "$OUT/nav2u.xml"; then

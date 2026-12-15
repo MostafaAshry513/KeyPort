@@ -65,6 +65,14 @@ CHECKS = [
     ('exit_gate_lint', [PY, 'tools/qa/exit_gate_lint.py'], {}),
     ('exit_gate_lint self-test', [PY, 'tools/qa/exit_gate_lint.py', '--self-test'], {}),
     ('mutation provenance self-test', [PY, 'tools/qa/mutation_provenance.py', '--self-test'], {}),
+    # A GENERATOR MUST NOT READ ITS OWN OUTPUT. The cases run here; the three-pass probe over the real generators is
+    # not a sweep label because it copies the tree three times per generator and takes about 8s, which is a gate's cost
+    # and not a landing's.
+    ('generator self-read self-test', [PY, 'tools/qa/generator_selfread_check.py', '--self-test'], {}),
+    # A ROW WHOSE EVIDENCE NAMES NOTHING IS A FINDING, and the check that would catch it cannot live in a ledger
+    # reader: it needs the run's own archive beside the results.md. The cases run here so the tool is guarded in
+    # every sweep; the population runs where an archive is in hand (--archive, repeatable).
+    ('evidence token self-test', [PY, 'tools/qa/evidence_token_check.py', '--self-test'], {}),
     ('verdict table self-test', bash('bash tools/qa/verdict_selftest.sh'), {}),
     # THE AGGREGATE'S MEMBER ROW IS THE ONE PLACE A SHORT LEDGER REACHES THE TABLE, and until kp-153 its verdict
     # printed in a section below the row it was about. The row-level property has its own test now: it runs the
