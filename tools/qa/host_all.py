@@ -65,6 +65,11 @@ CHECKS = [
     ('exit_gate_lint', [PY, 'tools/qa/exit_gate_lint.py'], {}),
     ('exit_gate_lint self-test', [PY, 'tools/qa/exit_gate_lint.py', '--self-test'], {}),
     ('mutation provenance self-test', [PY, 'tools/qa/mutation_provenance.py', '--self-test'], {}),
+    # THE GUARD THAT KEEPS A SWEPT MUTATION OFF origin HAD NO CALLER BUT push.sh, so a direct push walked past it and
+    # f199bfcd landed carrying its own refusal. It is a pure tree read over origin/main..HEAD, and it derives the commit
+    # that introduced the rule so a whole-branch walk judges only what came after it.
+    ('committed mutation', [PY, 'tools/qa/committed_mutation_check.py'], {}),
+    ('committed mutation self-test', [PY, 'tools/qa/committed_mutation_check.py', '--self-test'], {}),
     # A GENERATOR MUST NOT READ ITS OWN OUTPUT. The cases run here; the three-pass probe over the real generators is
     # not a sweep label because it copies the tree three times per generator and takes about 8s, which is a gate's cost
     # and not a landing's.

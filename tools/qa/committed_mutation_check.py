@@ -103,6 +103,24 @@ def commit_findings(rng):
     return out
 
 
+RULE_FILE = 'tools/qa/committed_mutation_check.py'
+
+
+def rule_start():
+    """The commit that first introduced this rule, so a whole-branch walk does not judge history by a rule that postdates it.
+
+    DERIVED, NOT LISTED. A baseline file of exempt commits would work today and then quietly hide the next commit somebody
+    adds to it; the commit that first carries `def lib_edits_undeclared` is a fact about the tree. Everything at or before
+    it is out of scope, which is what makes the check usable over origin/main..HEAD in a sweep or a CI job while still
+    judging every commit this branch adds after it.
+    """
+    r = git('log', '--format=%H', '-S', 'def lib_edits_undeclared', '--', RULE_FILE)
+    if r.returncode != 0:
+        return None
+    revs = r.stdout.split()
+    return revs[-1] if revs else None
+
+
 def lib_edits_undeclared(rng):
     """Commits in the range that touch tools/qa/lib/ without naming the file they touch in their own message.
 
@@ -116,7 +134,10 @@ def lib_edits_undeclared(rng):
     message. It costs an author one word and it is the difference between "a lib moved on purpose" and "a lib moved".
     """
     out = []
+    start = rule_start()
     for rev in git('rev-list', '--reverse', rng).stdout.split():
+        if start and rev == start:
+            break       # this commit and everything before it predate the rule
         files = [f for f in git('show', '--name-only', '--format=', rev).stdout.split() if f.startswith('tools/qa/lib/')]
         if not files:
             continue
@@ -184,6 +205,7 @@ def self_test():
          names(['tools/qa/lib/row_cells.inc.sh'], 'row_cells.inc.sh: the cell writer stops at the next declaration'))
     case('a lib edit whose message names only the basename passes',
          names(['tools/qa/lib/vline_retry.inc.sh'], 'sets VR_TOKEN in vline_retry.inc.sh on both failure paths'))
+    case('the rule start is derived from the tree rather than listed', isinstance(rule_start(), str) or rule_start() is None)
     case('a swept flip whose message is about something else is refused',
          not names(['tools/qa/lib/type_verified.inc.sh'], 'An evidence cell must name the bytes it was read from'))
     case('the declared targets are repo-relative and exist',

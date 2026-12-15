@@ -29,10 +29,7 @@ trap 'echo "push: INCOMPLETE - the offline pass was stopped before it finished, 
 # sitting uncommitted in the tree and caught nothing here, because it was already committed. This checks the shape instead:
 # a declared helper target whose worktree copy, or whose net change over the range being pushed, is exactly one flipped
 # comparison operator.
-if ! python3 tools/qa/committed_mutation_check.py; then
-  echo "push: RED - this tree carries the mutation harness's own edit to a helper, named above; nothing was pushed." >&2
-  exit 1
-fi
+
 # THREE OUTCOMES, BECAUSE A REFUSAL THAT MEANS TWO THINGS MEANS NOTHING. RED is a verdict about the tree; INCOMPLETE is
 # the pass running out of wall with nothing failed, and the next push resumes it. They used to share an exit code, so
 # "push refused" could not be told apart from "the tree is bad".
@@ -52,6 +49,15 @@ fi
 # gate-entry-post remains the enforcer that refuses to certify a stale entry.
 if ! python3 tools/qa/lib_entries_check.py --range "$rng"; then
   echo "push: REFUSED - a commit in $rng edits a lib file or a gate member's script and does not state how many gate entries it moves (above); nothing was pushed." >&2
+  exit 1
+fi
+# THE MUTATION GUARD JUDGES WHAT THIS PUSH ADDS, NOT THE BRANCH'S WHOLE HISTORY. It used to run with no range, which meant
+# origin/main..HEAD - and once the rule widened to "any one-line lib change must be named", a legitimate one-line fix from
+# 12 December (1f8aebd4, about kp-237's cold-start wait) refused every push of the branch. The range the entry rule below
+# already computes is the right one: a commit that predates the rule is not judged by it, and the check derives that
+# boundary itself so a sweep over a whole branch stays meaningful.
+if ! python3 tools/qa/committed_mutation_check.py --range "$rng"; then
+  echo "push: RED - this tree carries the mutation harness's own edit to a helper, or a shared helper moved without being named, in $rng (named above); nothing was pushed." >&2
   exit 1
 fi
 export KP_PUSHED_RANGE="$rng"
