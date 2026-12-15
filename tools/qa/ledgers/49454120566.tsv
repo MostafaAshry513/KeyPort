@@ -1,5 +1,5 @@
-# Row verdicts for run unknown, extracted from that run's own artifacts by tools/qa/ledger_from_artifacts.py.
-# build: product , build run , harness 
+# Row verdicts for run 49454120566, extracted from that run's own artifacts by tools/qa/ledger_from_artifacts.py.
+# build: product 0f648853fd774201e8ac6420025cb756e9416342, build run 49237876535, harness 6a77cd04d1fe7950d81c0f70a558cf8aecb933e6
 # every row the results files hold, with no id filtering and no merging
 # id	verdict	source
 # a NO-SIGNAL row is written NO-SIGNAL here: its verdict column says MANUAL and its evidence begins "NO-SIGNAL:", which is how the gate classifies it
