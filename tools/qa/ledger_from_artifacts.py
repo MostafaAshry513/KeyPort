@@ -76,6 +76,14 @@ def rows_from_results(text):
         if len(cells) < 5:
             continue
         rid, verdict = cells[1], cells[3]
+        # A NO-SIGNAL ROW CARRIES ITS PREFIX IN THE EVIDENCE CELL, NOT IN THE VERDICT COLUMN: the row gate writes the
+        # verdict MANUAL and puts "NO-SIGNAL: <token>; cause: ..." in the evidence. gate_entry_check.parse_results
+        # classifies on that prefix, so CI can see the difference - but a reader holding only the committed ledger saw a
+        # plain MANUAL and could not corroborate an entry's no_signal count. The prefix is carried here, into the verdict
+        # column, so the file says what the run said.
+        evidence = cells[4] if len(cells) > 4 else ''
+        if verdict == 'MANUAL' and evidence.startswith('NO-SIGNAL'):
+            verdict = 'NO-SIGNAL'
         if not rid or rid in ('Step', 'Row', 'id', 'ID'):
             continue
         if set(rid) <= set('-: '):
@@ -123,6 +131,8 @@ def write(rows, out, run, build, harness, product):
         f.write('# build: product %s, build run %s, harness %s\n' % (product, build, harness))
         f.write('# every row the results files hold, with no id filtering and no merging\n')
         f.write('# id\tverdict\tsource\n')
+        f.write('# a NO-SIGNAL row is written NO-SIGNAL here: its verdict column says MANUAL and its evidence begins '
+                '"NO-SIGNAL:", which is how the gate classifies it\n')
         for art, rid, v in rows:
             f.write('%s\t%s\t%s\n' % (rid, v, art))
     n = len(rows)

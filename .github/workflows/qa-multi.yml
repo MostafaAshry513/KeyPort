@@ -185,8 +185,8 @@ jobs:
     # workflow supplies as assigned everywhere, gap_rows.sh reads $ANDROID_SDK_ROOT at :421 inside a python heredoc, and
     # its baseline line exists because that read has never been assigned in the job that runs it. Naming it here would
     # have retired that baseline entry for one workflow while the full gate's rows job still does not set it: a check
-    # made green by a name supplied somewhere else. So the cache path is the runner image's real path and the shell step
-    # keeps its own `${ANDROID_SDK_ROOT:-...}` fallback.
+    # made green by a name supplied somewhere else. So both steps below name the runner image's real path as a literal,
+    # and nothing in this job reads ANDROID_SDK_ROOT at all.
     # gate_walk.sh's solo dispatch runs W13 and W14 inside this job - the full gate runs it with GATE_WALK_ONLY and
     # computes those two from separate jobs - and the measured work is 71 minutes: 16.5 for the walk's own rows plus
     # about 55 for the six nested row scripts, from run 47971703503's own timestamps (02:38:00 start, W13 at 02:54:30,
@@ -418,7 +418,10 @@ jobs:
             # layer in. Three outcomes, three sentences, none of them a pass.
             case "${{ steps.emulator.outcome }}" in
               failure)
-                echo "no emulator: the emulator step failed, so the AVD system image most likely did not finish and ${{ matrix.script }} never started and wrote no row. This is a harness failure, not a product verdict, and it is a red here." ;;
+                # THE ACTION'S OWN SCRIPT IS THE ROW SCRIPT, so a failed emulator step is one of two events and this gate
+                # cannot tell which from here: the AVD never booted, or the script started and died before it wrote
+                # results.md. Both are named rather than the likelier one asserted.
+                echo "no emulator or no ledger: the emulator step failed. Either the AVD system image did not finish and ${{ matrix.script }} never started, or it started and died before writing results.md - this gate cannot tell which from here. Both are harness-side, not a product verdict, and both are a red here." ;;
               skipped|cancelled)
                 echo "no emulator: the emulator step was ${{ steps.emulator.outcome }}, so nothing ran and ${{ matrix.script }} never started - no row exists and this is a red, not an empty pass." ;;
               success)
