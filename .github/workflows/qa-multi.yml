@@ -324,9 +324,15 @@ jobs:
           API: ${{ inputs.api_level || '34' }}
         run: |
           set -uo pipefail
-          root="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+          # THE SAME LITERAL THE CACHE STEP USES, NOT AN ENV FALLBACK. The cache writes
+          # /usr/local/lib/android/sdk/system-images; if this step resolved a different root it would validate a
+          # directory the cache never fills and install into one it never saves - every rows job re-downloading,
+          # silently, which is the cost this whole step exists to remove. One literal in both places, and the line
+          # below prints the directory so the log says which one the cache is actually looking at.
+          root=/usr/local/lib/android/sdk
           img="$root/system-images/android-$API/google_apis/x86_64"
           pkg="system-images;android-$API;google_apis;x86_64"
+          echo "system image: looking at $img (cache path /usr/local/lib/android/sdk/system-images)"
           if [ -f "$img/package.xml" ]; then
             echo "system image: cache hit, restored and validated at $img - the runner's own install is a no-op"
             exit 0
@@ -406,11 +412,20 @@ jobs:
           # wrote no row because the system image download died, and a reader could not tell that from a script that
           # ran and wrote nothing. The emulator step's own outcome says which happened; the refusal is unchanged.
           if [ ! -f "$f" ]; then
-            if [ "${{ steps.emulator.outcome }}" != "success" ]; then
-              echo "no emulator: the AVD system image did not finish and the emulator step ended '${{ steps.emulator.outcome }}', so ${{ matrix.script }} never started and wrote no row. This is a harness failure, not a product verdict, and it is a red here."
-            else
-              echo "the script ran and wrote no results: ${{ matrix.script }} exited with split-out/results.md absent, which is a red, not a pass"
-            fi
+            # THE OUTCOME IS NAMED, AND ONLY A FAILED STEP IS BLAMED ON THE IMAGE. `!= success` also matches skipped
+            # and cancelled, and saying "the AVD system image did not finish" about a step that was skipped or cancelled
+            # would be a sentence that lies about what happened - the same defect as one sentence for two events, one
+            # layer in. Three outcomes, three sentences, none of them a pass.
+            case "${{ steps.emulator.outcome }}" in
+              failure)
+                echo "no emulator: the emulator step failed, so the AVD system image most likely did not finish and ${{ matrix.script }} never started and wrote no row. This is a harness failure, not a product verdict, and it is a red here." ;;
+              skipped|cancelled)
+                echo "no emulator: the emulator step was ${{ steps.emulator.outcome }}, so nothing ran and ${{ matrix.script }} never started - no row exists and this is a red, not an empty pass." ;;
+              success)
+                echo "the script ran and wrote no results: ${{ matrix.script }} exited with split-out/results.md absent, which is a red, not a pass" ;;
+              *)
+                echo "no emulator: the emulator step ended '${{ steps.emulator.outcome }}', which is not a state this gate knows, so nothing here says whether a row was measured - a red, not a pass." ;;
+            esac
             exit 1
           fi
           # DATA ROWS, NOT LINES. This counted '^| ' and so counted the header and its separator: an arm that stopped
