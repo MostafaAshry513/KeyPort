@@ -642,3 +642,12 @@ And seven runs were dispatched inside those windows, not two: 49402220340 and 49
 unchanged and was confirmed: of the seven, only 49416643732 and 49419415745 produced rows, they minted no entry, and
 they are the two runs this certificate's refreshed entries name - so no certified row rests on a short closure. Run
 8b83c5b5 measured `d474c4cf`, before the window opened, and is not tainted.
+
+**Where the run-to-tree mapping in the note above came from.** The table derives each tree's recorded and derived
+closure from the repository, and that part is reproducible. The sentence listing seven runs inside the window is a
+different kind of claim: only two of the seven can be checked from this tree - 49416643732 and 49419415745 each name
+harness 3f7686f8 in the header of their own ledger, `tools/qa/ledgers/49416643732.tsv` and
+`tools/qa/ledgers/49419415745.tsv`. The other five (49402220340, 49402225579, 49407280567, 49407285835, 49416639886)
+have no ledger in this tree; their harness assignment comes from the dispatch record and the branch history at the time
+they ran, not from a file a reader can open. Stated as fact without that clause it would be a filename standing in for a
+reference, which is the same defect the rest of this cycle has been removing.

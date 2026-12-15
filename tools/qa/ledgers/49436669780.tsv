@@ -2,6 +2,7 @@
 # build: product 0f648853fd774201e8ac6420025cb756e9416342, build run 49237876535, harness be14f643a9d28b6e1dd923769ba3e223158dbf39
 # every row the results files hold, with no id filtering and no merging
 # id	verdict	source
+# a NO-SIGNAL row is written NO-SIGNAL here: its verdict column says MANUAL and its evidence begins "NO-SIGNAL:", which is how the gate classifies it
 W01	MANUAL	multi-gate_walk.sh
 W01-NODES	PASS	multi-gate_walk.sh
 W02	MANUAL	multi-gate_walk.sh

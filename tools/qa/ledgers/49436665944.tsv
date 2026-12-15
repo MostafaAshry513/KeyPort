@@ -2,6 +2,7 @@
 # build: product 0f648853fd774201e8ac6420025cb756e9416342, build run 49237876535, harness be14f643a9d28b6e1dd923769ba3e223158dbf39
 # every row the results files hold, with no id filtering and no merging
 # id	verdict	source
+# a NO-SIGNAL row is written NO-SIGNAL here: its verdict column says MANUAL and its evidence begins "NO-SIGNAL:", which is how the gate classifies it
 GAP-WELCOME-CLOSE	PASS	multi-gap_rows.sh
 GAP-SETTINGS-FULLSCREEN	PASS	multi-gap_rows.sh
 GAP-THEME-APPWIDE	PASS	multi-gap_rows.sh
@@ -31,4 +32,4 @@ GAP-FS-PORT-F13	PASS	multi-gap_rows.sh
 GAP-FS-PALETTE	PASS	multi-gap_rows.sh
 GAP-FS-READ	PASS	multi-gap_rows.sh
 GAP-FS-BANNER-GRANTED	MANUAL	multi-gap_rows.sh
-GAP-FS-REVOKE	MANUAL	multi-gap_rows.sh
+GAP-FS-REVOKE	NO-SIGNAL	multi-gap_rows.sh
