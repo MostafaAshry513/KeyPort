@@ -118,7 +118,6 @@ ALLOWED_RE = re.compile(r'^\s*#\s*no-signal allowed:\s*([A-Za-z0-9_.-]+)\s*(?:-\
 # declaration itself, so this needs no state from a previous run and no API - it reads the script, compares the date to
 # today and reds the leg once the date has passed. A row that has to keep its allowance re-earns it with a new date and
 # a run that proves the row still cannot be driven.
-ALLOWED_UNTIL_RE = re.compile(r'(?:^|\s)until\s+(\d{4}-\d{2}-\d{2})\s*$')
 # THE PHRASE THE GRAMMAR USES, NOT THE WORD "until" ANYWHERE IN THE PARAGRAPH. A declaration explains itself, and the
 # explanation can contain the word: pal_rail_rows.sh:163 says the allowance "had no end at all until 2026-12-15" and then
 # ends the paragraph with "Allowance until 2026-12-18". Searching for `until <date>` alone found both, so the id came
@@ -238,10 +237,16 @@ def no_signal_allowances(script):
         # them. A parser that will not accept one is better than a checker that reds on one, because then no future
         # member can create the shape at all: this returns it through the same channel a declaration with no reason
         # already uses, so the leg reds and names the id.
-        if block and allowance_until(block) is not None and allowance_conflict(block) is None:
+        conflict = allowance_conflict(block)
+        if block and allowance_until(block) is not None and conflict is None:
             out.append((m.group(1), block))
+        elif not block:
+            bad.append((m.group(1), 'it carries no reason: an exception has to say why'))
+        elif conflict is not None:
+            bad.append((m.group(1), 'it names two different dates, %s, so it does not say when the allowance ends'
+                                    % ' and '.join(conflict)))
         else:
-            bad.append(m.group(1))
+            bad.append((m.group(1), 'it carries no `until` date, so it is a permanent exemption'))
     return out, bad
 
 
@@ -319,8 +324,8 @@ def measured_verdict(expect, declared, rows, allowed, unexplained):
             lines.append('::error::%s declares an allowance with no expiry: a NO-SIGNAL row cannot slide out on an '
                          'undated exemption - add `until YYYY-MM-DD` to the declaration' % rid)
             ok = False
-    for rid in unexplained:
-        lines.append('::error::%s is marked no-signal allowed with no reason; an exception has to say why' % rid)
+    for rid, why in unexplained:
+        lines.append('::error::%s is marked no-signal allowed but %s' % (rid, why))
         ok = False
     if manual:
         lines.append('note: MANUAL rows (a human judgement, not a measurement): %s' % ', '.join(sorted(manual)))
@@ -886,9 +891,9 @@ def self_test():
     ok, ls = measured_verdict('measured:x', DECL,
                               [(r, s, c, e) for r, s, c, e in parse_rows(
                                   MNS + '| R1 | f | PASS | e |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
-                              [], ['R1'])
+                              [], [('R1', 'it carries no reason: an exception has to say why')])
     case('a no-signal allowance with no reason is a defect', (False, True),
-         (ok, any('with no reason' in l for l in ls)))
+         (ok, any('carries no reason' in l for l in ls)))
     ok, ls = measured_verdict('measured:x', DECL,
                               [(r, s, c, e) for r, s, c, e in parse_rows(
                                   MNS + '| R1 | f | PASS | e |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
