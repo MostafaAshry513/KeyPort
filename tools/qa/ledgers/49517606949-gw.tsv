@@ -1,0 +1,33 @@
+# Row verdicts for run 49517606949, extracted from that run's own artifacts by tools/qa/ledger_from_artifacts.py.
+# build: product 0f648853fd774201e8ac6420025cb756e9416342, build run 49237876535, harness 764dc8c72e0da469cac6e463e5b572cefd13b0ac
+# every row the results files hold, with no id filtering and no merging
+# id	verdict	source
+# a NO-SIGNAL row is written NO-SIGNAL here: its verdict column says MANUAL and its evidence begins "NO-SIGNAL:", which is how the gate classifies it
+W01	MANUAL	gate_walk.sh
+W01-NODES	PASS	gate_walk.sh
+W02	MANUAL	gate_walk.sh
+W02-NODES	PASS	gate_walk.sh
+W03	MANUAL	gate_walk.sh
+W03-NODES	PASS	gate_walk.sh
+W04	MANUAL	gate_walk.sh
+W04-NODES	PASS	gate_walk.sh
+W05	MANUAL	gate_walk.sh
+W05-NODES	PASS	gate_walk.sh
+W06	MANUAL	gate_walk.sh
+W06-NODES	PASS	gate_walk.sh
+W07	MANUAL	gate_walk.sh
+W07-NODES	PASS	gate_walk.sh
+W08	MANUAL	gate_walk.sh
+W08-THEME-PIXELS	PASS	gate_walk.sh
+W08-SETTINGS-CLOSED	PASS	gate_walk.sh
+W10	MANUAL	gate_walk.sh
+W10-BANNER-IME	PASS	gate_walk.sh
+W10-PTY-NONEWLINE	PASS	gate_walk.sh
+W11-TERMINAL-CLOSED	PASS	gate_walk.sh
+W11	MANUAL	gate_walk.sh
+W11-NODES	PASS	gate_walk.sh
+W12-EDITOR-FOCUS	PASS	gate_walk.sh
+W12	MANUAL	gate_walk.sh
+W12-ARABIC-SAVED	PASS	gate_walk.sh
+W14-REGRESSION	PASS	gate_walk.sh
+W13-GAP-ROWS	PASS	gate_walk.sh

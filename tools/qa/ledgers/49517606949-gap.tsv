@@ -1,0 +1,35 @@
+# Row verdicts for run 49517606949, extracted from that run's own artifacts by tools/qa/ledger_from_artifacts.py.
+# build: product 0f648853fd774201e8ac6420025cb756e9416342, build run 49237876535, harness 764dc8c72e0da469cac6e463e5b572cefd13b0ac
+# every row the results files hold, with no id filtering and no merging
+# id	verdict	source
+# a NO-SIGNAL row is written NO-SIGNAL here: its verdict column says MANUAL and its evidence begins "NO-SIGNAL:", which is how the gate classifies it
+GAP-WELCOME-CLOSE	PASS	gap_rows.sh
+GAP-SETTINGS-FULLSCREEN	PASS	gap_rows.sh
+GAP-THEME-APPWIDE	PASS	gap_rows.sh
+GAP-SPLIT-NONTEXT	PASS	gap_rows.sh
+GAP-FLING	PASS	gap_rows.sh
+GAP-FLING-TWICE	PASS	gap_rows.sh
+GAP-FLING-MIDGLIDE	PASS	gap_rows.sh
+GAP-FLING-DRAG	PASS	gap_rows.sh
+GAP-APK-ABI	PASS	gap_rows.sh
+GAP-LINE-JOIN	PASS	gap_rows.sh
+GAP-PTY-IME	PASS	gap_rows.sh
+GAP-TERM-BASIC	PASS	gap_rows.sh
+GAP-WELCOME-RELAUNCH-CLOSED	PASS	gap_rows.sh
+GAP-WELCOME-RELAUNCH-NEVER	PASS	gap_rows.sh
+GAP-WELCOME-RELAUNCH-REENABLE	PASS	gap_rows.sh
+GAP-FS-MANIFEST	PASS	gap_rows.sh
+GAP-FS-PROMPT-PORT	MANUAL	gap_rows.sh
+GAP-FS-PROMPT	PASS	gap_rows.sh
+GAP-FS-PROMPT-ONCE	PASS	gap_rows.sh
+GAP-FS-DENIED	PASS	gap_rows.sh
+GAP-FS-DENIED-PORT	MANUAL	gap_rows.sh
+GAP-FS-PORT-BANNER-WRAP	PASS	gap_rows.sh
+GAP-FS-PORT-NOTERM	MANUAL	gap_rows.sh
+GAP-FS-LAND-PANES	MANUAL	gap_rows.sh
+GAP-FS-PORT-OVERLAP	PASS	gap_rows.sh
+GAP-FS-PORT-F13	PASS	gap_rows.sh
+GAP-FS-PALETTE	PASS	gap_rows.sh
+GAP-FS-READ	PASS	gap_rows.sh
+GAP-FS-BANNER-GRANTED	MANUAL	gap_rows.sh
+GAP-FS-REVOKE	NO-SIGNAL	gap_rows.sh
