@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 426 carry a guard, 223 derived, 203 proximity (48%), and 15 of the proximity rows name the default the row does read. Of the derived rows, 65 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1275 rows below, 513 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 743 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1275 rows below, 514 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 742 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -140,7 +140,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BC5 | breadcrumb_rows.sh | 152 | asserting | - | - | - |
 | BCPRE | breadcrumb_rows.sh | 117 | asserting | - | - | - |
 | BIG-CAP | bigfile_rows.sh | 610 | asserting | - | BIG_SIZE | R01a |
-| BIG-CAP-GOTO | bigfile_rows.sh | 1025 | asserting | - | KENTER (proximity; the row reads BIG_SIZE) | - |
+| BIG-CAP-GOTO | bigfile_rows.sh | 1025 | asserting | - | KENTER (proximity; the row reads BIG_SIZE) | R01a |
 | BIG-NO-EDIT | bigfile_rows.sh | 862 | asserting | - | - | R01a |
 | BIG-SCROLL | bigfile_rows.sh | 769 | asserting | - | - | R01a |
 | BIG-SCROLL | bigfile_rows.sh | 786 | asserting | - | - | R01a |
