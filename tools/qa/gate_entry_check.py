@@ -459,8 +459,8 @@ def parse_results(text):
     shape of green this check exists to refuse.
     """
     out = {"pass": 0, "manual": 0, "fail": 0, "no_signal": 0, "invalid": 0, "precondition": 0,
-           "no_signal_ids": [], "no_signal_tokens": {}, "fail_ids": [], "invalid_ids": [], "precondition_ids": [],
-           "ids": []}
+           "no_signal_ids": [], "no_signal_tokens": {}, "no_signal_uncoverable": [], "fail_ids": [],
+           "invalid_ids": [], "precondition_ids": [], "ids": []}
     for line in (text or "").splitlines():
         line = line.strip()
         if not line.startswith("|"):
@@ -492,6 +492,14 @@ def parse_results(text):
             mt = re.match(r"[A-Za-z0-9_-]+", rest)
             if mt and mt.group(0) in NO_SIGNAL_TOKENS:
                 out["no_signal_tokens"][rid] = mt.group(0)
+            elif "the row's own evidence carries a shell fault" in evidence or "[HARNESS:" in evidence:
+                # A HARNESS FAULT IS NEVER COVERABLE, AND IT IS NOT THE SAME AS UNKNOWN. Two writers in
+                # lib/row_cells.inc.sh produce NO-SIGNAL rows that are not the guard refusing: the shell-fault net and the
+                # evidence-missing path. Neither is one of the six causes, and mapping either onto one would claim a
+                # cause the row never observed - so they stay tokenless AND they are named here, because an allowance
+                # must never be able to cover them. A tokenless cell from a run that predates the tokens is a different
+                # thing: that one is simply unknown, and it stays out of this list.
+                out["no_signal_uncoverable"].append(rid)
         elif ev.startswith("PRECONDITION"):
             out["precondition"] += 1
             out["precondition_ids"].append(rid)
@@ -2038,12 +2046,14 @@ def self_test():
         "| A1 | feature | MANUAL | NO-SIGNAL: no-terminal-node; the dump held no terminal header or pane |\n"
         "| A2 | feature | MANUAL | NO-SIGNAL: the row's own evidence carries a shell fault (command not found) |\n")
     extra += 1
-    if parsed["no_signal_tokens"] != {"A1": "no-terminal-node"} or sorted(parsed["no_signal_ids"]) != ["A1", "A2"]:
-        print("FAIL the token beside the id: expected {'A1': 'no-terminal-node'} over ids A1 and A2, got %r over %r"
-              % (parsed["no_signal_tokens"], parsed["no_signal_ids"]))
+    if (parsed["no_signal_tokens"] != {"A1": "no-terminal-node"} or sorted(parsed["no_signal_ids"]) != ["A1", "A2"]
+            or parsed["no_signal_uncoverable"] != ["A2"]):
+        print("FAIL the token beside the id: expected {'A1': 'no-terminal-node'} over ids A1 and A2 with A2 uncoverable, "
+              "got %r over %r, uncoverable %r"
+              % (parsed["no_signal_tokens"], parsed["no_signal_ids"], parsed["no_signal_uncoverable"]))
         fails += 1
     else:
-        print("PASS the cause token is read beside the row id, and an older cell records none")
+        print("PASS the cause token is read beside the row id, a shell-fault cell is uncoverable, and an older cell records neither")
 
     if fails:
         print("gate_entry_check self-test: %d of %d case(s) wrong" % (fails, len(cases) + extra))
@@ -2117,6 +2127,8 @@ def main(argv):
         # from a run that predates the tokens does not write an empty field that reads like a claim.
         if led.get("no_signal_tokens"):
             rows_out["no_signal_token"] = led["no_signal_tokens"]
+        if led.get("no_signal_uncoverable"):
+            rows_out["no_signal_uncoverable"] = led["no_signal_uncoverable"]
         print(json.dumps({"rows": rows_out}, indent=1))
         if led["invalid"] or led["precondition"]:
             print("  this run also carries %d INVALID and %d PRECONDITION row(s): re-run it rather than certify it"
