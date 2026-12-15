@@ -1,0 +1,34 @@
+# Row verdicts for run 49436665944, extracted from that run's own artifacts by tools/qa/ledger_from_artifacts.py.
+# build: product 0f648853fd774201e8ac6420025cb756e9416342, build run 49237876535, harness be14f643a9d28b6e1dd923769ba3e223158dbf39
+# every row the results files hold, with no id filtering and no merging
+# id	verdict	source
+GAP-WELCOME-CLOSE	PASS	multi-gap_rows.sh
+GAP-SETTINGS-FULLSCREEN	PASS	multi-gap_rows.sh
+GAP-THEME-APPWIDE	PASS	multi-gap_rows.sh
+GAP-SPLIT-NONTEXT	PASS	multi-gap_rows.sh
+GAP-FLING	PASS	multi-gap_rows.sh
+GAP-FLING-TWICE	PASS	multi-gap_rows.sh
+GAP-FLING-MIDGLIDE	PASS	multi-gap_rows.sh
+GAP-FLING-DRAG	PASS	multi-gap_rows.sh
+GAP-APK-ABI	PASS	multi-gap_rows.sh
+GAP-LINE-JOIN	PASS	multi-gap_rows.sh
+GAP-PTY-IME	PASS	multi-gap_rows.sh
+GAP-TERM-BASIC	PASS	multi-gap_rows.sh
+GAP-WELCOME-RELAUNCH-CLOSED	PASS	multi-gap_rows.sh
+GAP-WELCOME-RELAUNCH-NEVER	PASS	multi-gap_rows.sh
+GAP-WELCOME-RELAUNCH-REENABLE	PASS	multi-gap_rows.sh
+GAP-FS-MANIFEST	PASS	multi-gap_rows.sh
+GAP-FS-PROMPT-PORT	MANUAL	multi-gap_rows.sh
+GAP-FS-PROMPT	PASS	multi-gap_rows.sh
+GAP-FS-PROMPT-ONCE	PASS	multi-gap_rows.sh
+GAP-FS-DENIED	PASS	multi-gap_rows.sh
+GAP-FS-DENIED-PORT	MANUAL	multi-gap_rows.sh
+GAP-FS-PORT-BANNER-WRAP	PASS	multi-gap_rows.sh
+GAP-FS-PORT-NOTERM	MANUAL	multi-gap_rows.sh
+GAP-FS-LAND-PANES	MANUAL	multi-gap_rows.sh
+GAP-FS-PORT-OVERLAP	PASS	multi-gap_rows.sh
+GAP-FS-PORT-F13	PASS	multi-gap_rows.sh
+GAP-FS-PALETTE	PASS	multi-gap_rows.sh
+GAP-FS-READ	PASS	multi-gap_rows.sh
+GAP-FS-BANNER-GRANTED	MANUAL	multi-gap_rows.sh
+GAP-FS-REVOKE	MANUAL	multi-gap_rows.sh

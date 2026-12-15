@@ -621,3 +621,24 @@ So the window is e83784a6 through 3f7686f8, three trees, not 3f7686f8 alone. No 
 two solo gate_walk runs that did run there (49402225579 on e83784a6, 49407285835 on 2f4e7219) minted no entry, so no
 certified row in this certificate rests on a short closure. Run 8b83c5b5, whose gate measured d474c4cf, is outside the
 window and is not tainted.
+
+**Correction to the note above, added the same night: the window is four trees, and seven runs were dispatched inside
+it.** Two numbers in the note I wrote an hour earlier were wrong, and both errors are mine.
+
+The window is `e83784a6`, `2f4e7219`, `6693ce50`, `3f7686f8`. I omitted `6693ce50`, which sits between `2f4e7219` and
+`3f7686f8` (merge-base both ways) and at which both entries were short. Re-derived at each commit by
+`gate_entry_check.sources_at_commit` against `git show <rev>:tools/qa/gate_entry.json`:
+
+| tree | recorded gap_rows / gate_walk | derived | short |
+| --- | --- | --- | --- |
+| e83784a6 | 11 / 19 | 12 / 20 | yes |
+| 2f4e7219 | 11 / 19 | 13 / 21 | yes |
+| 6693ce50 | 11 / 19 | 13 / 21 | yes |
+| 3f7686f8 | 11 / 19 | 13 / 21 | yes |
+| 18d96603 | 13 / 21 | 13 / 21 | no |
+
+And seven runs were dispatched inside those windows, not two: 49402220340 and 49402225579 on `e83784a6`; 49407280567 and
+49407285835 on `2f4e7219`; 49416639886, 49416643732 and 49419415745 on `3f7686f8`. The conclusion the note drew is
+unchanged and was confirmed: of the seven, only 49416643732 and 49419415745 produced rows, they minted no entry, and
+they are the two runs this certificate's refreshed entries name - so no certified row rests on a short closure. Run
+8b83c5b5 measured `d474c4cf`, before the window opened, and is not tainted.
