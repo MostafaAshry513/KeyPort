@@ -501,7 +501,11 @@ row_external() {
   MK2=$(mark_log)
   ctrl 47; sleep 3
   REF2=$(grep_since "$MK2" 'why=changed-on-disk')
-  R2L=$(ev_field "$REF2" recordedFileLength); R2D=$(ev_field "$REF2" diskFileLength)
+  # THE NAMES ARE THE APP'S, AND THE ROW HAD THEM WRONG. The refusal line is
+  #   ... recordedSize=<n> diskSize=<n> verdict=refuse why=changed-on-disk
+  # (MainActivity.kt:4957-4961) and this row read recordedFileLength/diskFileLength, two keys that have never existed in any
+  # log line - so R2L and R2D were empty on every run and A2 could not be yes whatever the guard did. Same for arm 1 below.
+  R2L=$(ev_field "$REF2" recordedSize); R2D=$(ev_field "$REF2" diskSize)
   R2H=$(ev_field "$REF2" recordedHash); R2DH=$(ev_field "$REF2" diskHash)
   # THE NUMBERS MUST BE THE ROW'S OWN READINGS, not two arbitrary values: the length it recorded has to be the length this row
   # measured before the rewrite, the length it found has to be the length it measured after, and the disk hash has to be the hash
@@ -520,7 +524,7 @@ row_external() {
   MK1=$(mark_log)
   ctrl 47; sleep 3
   REF1=$(grep_since "$MK1" 'why=changed-on-disk')
-  R1L=$(ev_field "$REF1" recordedFileLength); R1D=$(ev_field "$REF1" diskFileLength)
+  R1L=$(ev_field "$REF1" recordedSize); R1D=$(ev_field "$REF1" diskSize)
   case "${R1L:-}:${R1D:-}" in *[!0-9:]*) : ;; *) [ -n "$REF1" ] && [ "$R1D" -gt "$R1L" ] && [ "$R1L" = "$L1BEFORE" ] \
     && [ "$R1D" = "$L1AFTER" ] && A1=yes ;; esac
   # ARM 4: THE BUFFER IS DIRTY, SO A SAVE THAT DOES NOT WRITE IS WRONG. Type one character, Ctrl+S, and require the file's
@@ -549,7 +553,10 @@ row_external() {
 
     res EXTERNAL-CHANGE "${FEAT['EXTERNAL-CHANGE']}" 1 "paths.txt saved-ext1.xml changed-ext1.xml grown-ext2.xml written-ext3.xml ($ALLOW_CLAIM; a typed character in a third fixture was written, the file's sha changing $S3A -> $S3B; a byte rewritten inside the window with the length unchanged refused and named both hashes '$R2H' -> '$R2DH' with both lengths $R2L; the second file grown from ${L1BEFORE:-?} to ${L1AFTER:-?} bytes refused and named the length it recorded $R1L against the length it found $R1D. What this row does not measure: a truncated tab, which never reaches the guard because it is read-only - saving a window would truncate the rest of the file)$(cont_note)"
   else
-    blocked external "the guard answered $A3/A2/A1/$A4 for allow/in-place/grown/writes (the write arm: sha ${S3A:-none} -> ${S3B:-none}, ok line '${OK4:-none}', refusal '${REF4:-none}'; the grown file: recorded '$R1L' found '$R1D' for ${L1BEFORE:-?} -> ${L1AFTER:-?}; the in-place change: hashes '$R2H' -> '$R2DH' with lengths '$R2L'/'$R2D'; the unchanged save: '$OK3' with the file's sha ${S0:-none} -> ${S3X:-none})" fail
+    # FOUR VALUES, FOUR EXPANSIONS. This sentence read "$A3/A2/A1/$A4", so $A3 expanded and "/A2/A1/" printed as literal
+    # text with $A4 after it: the two refusal arms were never shown, and the red that run 49509593987 reported named the
+    # arms only as "A2" and "A1" - which is how a row defect read as a product finding for a day.
+    blocked external "the guard answered ${A3:-?}/${A2:-?}/${A1:-?}/${A4:-?} for allow/in-place/grown/writes (the write arm: sha ${S3A:-none} -> ${S3B:-none}, ok line '${OK4:-none}', refusal '${REF4:-none}'; the grown file: recorded '$R1L' found '$R1D' for ${L1BEFORE:-?} -> ${L1AFTER:-?}; the in-place change: hashes '$R2H' -> '$R2DH' with lengths '$R2L'/'$R2D'; the unchanged save: '$OK3' with the file's sha ${S0:-none} -> ${S3X:-none})" fail
   fi
   return 0
 }
