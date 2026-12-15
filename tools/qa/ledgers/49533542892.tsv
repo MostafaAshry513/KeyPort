@@ -1,0 +1,6 @@
+# Row verdicts for run 49533542892, extracted from that run's own artifacts by tools/qa/ledger_from_artifacts.py.
+# build: product b908166909e6c77df89ed2770cd2a17dd3bb9b0d, build run 49509543226, harness 2d4caa454dc0644bb4e1dcec91578cd384b5ccc6
+# every row the results files hold, with no id filtering and no merging
+# id	verdict	source
+# a NO-SIGNAL row is written NO-SIGNAL here: its verdict column says MANUAL and its evidence begins "NO-SIGNAL:", which is how the gate classifies it
+IM-OVERLAY	PASS	ime_overlay_rows.sh
