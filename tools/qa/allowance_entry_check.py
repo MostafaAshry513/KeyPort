@@ -110,7 +110,7 @@ def check(entry_path=DEFAULT_ENTRY, scripts_dir=DEFAULT_SCRIPTS):
         ids, review_by = entry_gap(e)
         decl, unexplained = declarations(os.path.join(scripts_dir, script))
         for d, why in unexplained:
-            problems.append('%s declares an allowance for %s %s' % (script, d, why))
+            problems.append('%s declares an allowance for %s: %s' % (script, d, why))
         if not ids and not decl:
             continue
         if ids and not decl:
@@ -218,6 +218,28 @@ def self_test():
             fails += 1
             for p in problems:
                 print('    %s' % p)
+    # THE SENTENCE, NOT THE COUNT. Every case above computes `1 if problems else 0`, so a problem line can say anything
+    # at all and the suite stays green - proved by mutation: the pre-fix consumer that printed the id as a raw tuple and
+    # claimed "with no reason" about a declaration that had one left this suite at 14 of 14. A declaration with two dates
+    # must produce a line that NAMES BOTH DATES and does not claim the declaration has no reason.
+    sp = os.path.join(d, 'twodate_rows.sh')
+    with open(sp, 'w', encoding='utf-8') as f:
+        f.write('#!/usr/bin/env bash\n'
+                '# no-signal allowed: TWODATE-ONE - the earlier allowance until 2026-12-10 was too tight. '
+                'Allowance until 2026-12-15\n')
+    ep = os.path.join(d, 'gate_entry_twodate.json')
+    with open(ep, 'w', encoding='utf-8') as f:
+        json.dump({'entries': [{'script': 'twodate_rows.sh', 'rows': {'no_signal': 0, 'no_signal_ids': []}}]}, f)
+    problems, _notes = check(ep, d)
+    text = ' '.join(problems)
+    named = ('2026-12-10' in text and '2026-12-15' in text and 'with no reason' not in text
+             and 'TWODATE-ONE' in text)
+    print('%-58s %s  %s' % ('a two-date declaration names both dates and no missing reason',
+                            'ok' if named else 'WRONG', 'the sentence is the verdict a person reads'))
+    if not named:
+        fails += 1
+        for p in problems:
+            print('    %s' % p)
     # THE SUBJECT THAT IS NOT THERE. A judge with no entry to read must name the path it could not read, not raise.
     problems, _notes = check(os.path.join(d, 'no-such-entry.json'), d)
     named = len(problems) == 1 and 'no-such-entry.json' in problems[0]
@@ -242,7 +264,7 @@ def self_test():
     if fails:
         print('allowance_entry_check self-test: %d case(s) wrong' % fails)
         return 1
-    total = len(SELF_TEST_CASES) + 3
+    total = len(SELF_TEST_CASES) + 4
     print('allowance_entry_check self-test: %d of %d cases as expected' % (total, total))
     return 0
 
