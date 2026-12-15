@@ -35,7 +35,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from control_assert import (ALLOWED_RE, allowance_until, allowance_block,  # noqa: E402  (one grammar, not a second copy)
+from control_assert import (ALLOWED_RE, NO_SIGNAL_TOKENS, allowance_until, allowance_block,  # noqa: E402
                            allowance_conflict)
 from row_population_check import declared_ids, emitter_names, strip_comments  # noqa: E402  (one row reader)
 
@@ -59,12 +59,19 @@ def declarations(path):
             continue
         block = (allowance_block(lines, i) or '').strip()
         conflict = allowance_conflict(block)
-        if block and conflict is None:
-            decls.append((m.group(1), block))
+        # A TOKEN OUTSIDE THE SIX IS REFUSED HERE TOO. This is the reader the gate's aggregate uses, and a rule that
+        # lives in one of the three readers is a rule the gate never runs - the shape that let a live shell be refused
+        # on a device, and the shape that made a stale consumer print a sentence nobody compared.
+        token = m.group('token')
+        if token and token not in NO_SIGNAL_TOKENS:
+            unexplained.append((m.group('id'), 'it declares the cause token %r, which is not one of the six a '
+                                               'refusal can carry (%s)' % (token, ', '.join(NO_SIGNAL_TOKENS))))
+        elif block and conflict is None:
+            decls.append((m.group('id'), block))
         elif not block:
-            unexplained.append((m.group(1), 'it carries no reason: an exception has to say why'))
+            unexplained.append((m.group('id'), 'it carries no reason: an exception has to say why'))
         else:
-            unexplained.append((m.group(1), 'it names two different dates, %s, so it does not say when the allowance '
+            unexplained.append((m.group('id'), 'it names two different dates, %s, so it does not say when the allowance '
                                             'ends' % ' and '.join(conflict)))
     return decls, unexplained
 
@@ -378,21 +385,44 @@ def self_test():
     if not named:
         fails += 1
         print('    output was: %r' % out)
+    # A CAUSE TOKEN OUTSIDE THE SIX IS REFUSED BY THE READER THE GATE RUNS. This is the aggregate's reader, and a rule
+    # that only the entry-side reader carries is a rule the gate never applies - so this asserts the exact line here
+    # too, on a declaration that is otherwise perfect (reason, date, one id).
+    tok_script = os.path.join(d, 'bad_token_rows.sh')
+    with open(tok_script, 'w', encoding='utf-8') as f:
+        f.write('#!/usr/bin/env bash\n'
+                '# no-signal allowed: AAA-ONE token=looked-fine-to-me - the row never reached a prompt. '
+                'Allowance until 2099-01-01\n')
+    decls, unexplained = declarations(tok_script)
+    want_line = ("bad_token_rows.sh declares an allowance for AAA-ONE: it declares the cause token "
+                 "'looked-fine-to-me', which is not one of the six a refusal can carry (dump-never-written, "
+                 "no-terminal-node, no-shell-header-local, no-prompt, pane-unreadable, input-mismatch)")
+    got = ['%s declares an allowance for %s: %s' % (os.path.basename(tok_script), d, why) for d, why in unexplained]
+    ok = got == [want_line] and not decls
+    print('%-58s %s  %s' % ('a cause token outside the six is refused here too', 'ok' if ok else 'WRONG',
+                            'a rule in one reader is a rule the gate never runs'))
+    if not ok:
+        fails += 1
+        for line in got:
+            print('    %s' % line)
     # PARITY: the leg's reader and this one have to accept and refuse the same three lines. They share the parser,
     # and this asserts it, because sharing is the fix and a second copy is how the two drifted apart.
     from control_assert import ALLOWED_RE
     parity = [
-        ('# no-signal allowed: AAA-ONE - a reason until 2099-01-01', 'AAA-ONE', '2099-01-01'),
-        ('  #   no-signal allowed: PALRAIL-ESC - no rail node to tap', 'PALRAIL-ESC', None),
-        ('# no-signal allowed: IM-OVERLAY - a reason until 2026-12-15', 'IM-OVERLAY', '2026-12-15'),
+        ('# no-signal allowed: AAA-ONE - a reason until 2099-01-01', 'AAA-ONE', '2099-01-01', None),
+        ('  #   no-signal allowed: PALRAIL-ESC - no rail node to tap', 'PALRAIL-ESC', None, None),
+        ('# no-signal allowed: IM-OVERLAY - a reason until 2026-12-15', 'IM-OVERLAY', '2026-12-15', None),
+        ('# no-signal allowed: GAP-FS-REVOKE token=no-terminal-node - no terminal in the dump. Allowance until '
+         '2026-12-18', 'GAP-FS-REVOKE', '2026-12-18', 'no-terminal-node'),
     ]
-    for line, want_id, want_until in parity:
+    for line, want_id, want_until, want_token in parity:
         m = ALLOWED_RE.match(line)
-        got_id = m.group(1) if m else None
-        got_until = allowance_until(m.group(2) if m else '')
-        ok = got_id == want_id and got_until == want_until
-        print('%-58s %s (%r, %r)' % ('parity with control_assert.ALLOWED_RE', 'ok' if ok else 'WRONG',
-                                     got_id, got_until))
+        got_id = m.group('id') if m else None
+        got_until = allowance_until(m.group('reason') if m else '')
+        got_token = m.group('token') if m else None
+        ok = got_id == want_id and got_until == want_until and got_token == want_token
+        print('%-58s %s (%r, %r, %r)' % ('parity with control_assert.ALLOWED_RE', 'ok' if ok else 'WRONG',
+                                         got_id, got_until, got_token))
         if not ok:
             fails += 1
     # THE SENTENCE, NOT THE COUNT. Every case above computes `1 if problems else 0`, so a problem line can say anything

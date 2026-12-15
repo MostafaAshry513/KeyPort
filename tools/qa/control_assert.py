@@ -112,7 +112,18 @@ def declared_rows(script):
     return declared
 
 
-ALLOWED_RE = re.compile(r'^\s*#\s*no-signal allowed:\s*([A-Za-z0-9_.-]+)\s*(?:-\s*(.*))?$')
+# THE SIX CAUSES A REFUSAL CAN CARRY, and the only words a declaration may name as its reason for one. A NO-SIGNAL
+# row says the evidence is missing; the token says WHAT was missing, and the difference matters: run 49407280567 wrote a
+# false NO-SIGNAL (the guard misread a live pane) and a real one (no terminal in the dump) in the same sentence, so no
+# allowance could tell a false refusal from a gap. The set is closed because an open vocabulary is a sentence again.
+NO_SIGNAL_TOKENS = ('dump-never-written', 'no-terminal-node', 'no-shell-header-local', 'no-prompt',
+                    'pane-unreadable', 'input-mismatch')
+# NAMED GROUPS, SO A NEW CLAUSE CANNOT MOVE A READER'S ARGUMENT. The token is a clause between the id and the dash, and
+# adding it positionally would have made group(2) the token for every reader that read group(2) as the reason - each one
+# still running, none of them wrong on a declaration that carries no token, all of them wrong the day one does. Named
+# groups make the clause additive: a reader asks for 'reason' and gets the reason whatever sits in front of it.
+ALLOWED_RE = re.compile(r'^\s*#\s*no-signal allowed:\s*(?P<id>[A-Za-z0-9_.-]+)'
+                        r'\s*(?:token=(?P<token>[A-Za-z0-9_-]+))?\s*(?:-\s*(?P<reason>.*))?$')
 # `... until YYYY-MM-DD` on the same declaration. WHY IT EXISTS: an allowance with no end is a permanent exemption from
 # measuring a row, and the only thing that ever revoked one was somebody remembering to. The date lives in the
 # declaration itself, so this needs no state from a previous run and no API - it reads the script, compares the date to
@@ -180,7 +191,7 @@ def allowance_block(lines, i):
     m = ALLOWED_RE.match(lines[i])
     if not m:
         return None
-    parts = [(m.group(2) or '').strip()]
+    parts = [(m.group('reason') or '').strip()]
     j = i + 1
     while j < len(lines) and lines[j].lstrip().startswith('#'):
         # A BLOCK ENDS AT THE NEXT DECLARATION. Two declarations in one comment paragraph with no code between them would
@@ -212,7 +223,7 @@ def undated_allowances(script):
             continue
         block = allowance_block(lines, i) or ''
         if allowance_until(block) is None:
-            out.append((m.group(1), block))
+            out.append((m.group('id'), block))
     return out
 
 
@@ -238,15 +249,22 @@ def no_signal_allowances(script):
         # member can create the shape at all: this returns it through the same channel a declaration with no reason
         # already uses, so the leg reds and names the id.
         conflict = allowance_conflict(block)
-        if block and allowance_until(block) is not None and conflict is None:
-            out.append((m.group(1), block))
+        token = m.group('token')
+        # A TOKEN OUTSIDE THE SIX IS REFUSED WHERE IT IS WRITTEN, not where it is compared. A declaration that names a
+        # cause nobody can read is a sentence pretending to be a token: it would sit in the tree, look specific, and
+        # never match a cell, so the allowance would red on every run for a reason the reader cannot fix by measuring.
+        if token and token not in NO_SIGNAL_TOKENS:
+            bad.append((m.group('id'), 'it declares the cause token %r, which is not one of the six a refusal can '
+                                       'carry (%s)' % (token, ', '.join(NO_SIGNAL_TOKENS))))
+        elif block and allowance_until(block) is not None and conflict is None:
+            out.append((m.group('id'), block))
         elif not block:
-            bad.append((m.group(1), 'it carries no reason: an exception has to say why'))
+            bad.append((m.group('id'), 'it carries no reason: an exception has to say why'))
         elif conflict is not None:
-            bad.append((m.group(1), 'it names two different dates, %s, so it does not say when the allowance ends'
+            bad.append((m.group('id'), 'it names two different dates, %s, so it does not say when the allowance ends'
                                     % ' and '.join(conflict)))
         else:
-            bad.append((m.group(1), 'it carries no `until` date, so it is a permanent exemption'))
+            bad.append((m.group('id'), 'it carries no `until` date, so it is a permanent exemption'))
     return out, bad
 
 
