@@ -366,12 +366,12 @@ run_flow() {
 run_flow
 # THE SCRIPT GATES ITSELF, AND A ROW THAT COULD NOT MEASURE IS NOT A FAILED RUN. Every blocked row returns 1 from run_flow, so the
 # script used to exit 1 on any NO-SIGNAL and paint the job red with a clean ledger - run 49099944682: both row jobs failed at this
-# script step while merge was green with eight rows and no FAIL. NO-SIGNAL is counted and printed here and does not fail the run;
-# only a FAIL row does. Exit 3 stays reserved for the lib check at the top.
+# script step while merge was green with eight rows and no FAIL. NO-SIGNAL is counted and printed here and does not fail the run,
+# and neither does a FAIL row: the ledger carries it and the workflow's row gate reds the job on it. Exit 3 stays reserved for the
+# lib check at the top.
 PASSN=$(grep -c '| PASS |' "$OUT/results.md" || true)
 FAILN=$(grep -c '| FAIL |' "$OUT/results.md" || true)
 NOSIGNN=$(grep -c '| NO-SIGNAL: ' "$OUT/results.md" || true)
 MANN=$(grep -c '| MANUAL |' "$OUT/results.md" || true)
 echo "rows: $PASSN PASS, $FAILN FAIL, $NOSIGNN NO-SIGNAL, $MANN MANUAL (a NO-SIGNAL row carries MANUAL in its Result cell and its waiting reason in the evidence, so the last two counts overlap)"
-[ "$FAILN" -gt 0 ] && exit 1
 exit 0

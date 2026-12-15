@@ -49,12 +49,34 @@ DECLARED = [
     'r16_rows.sh',
     'restore_enc_rows.sh',
     'run_f01_f22.sh',
+    # THE SEVEN THIS LINT COULD NOT SEE. They judged their own reds in two spellings the pattern below did not match, so
+    # the lint printed "15 of 15" over a tree where twenty-two scripts wrote ledgers and seven of them ended in a FAIL
+    # test: `[ "$FAILN" -gt 0 ] && exit 1` in accept_rows, bigfile_rows and persist_rows, and a bare `[ "$F" -eq 0 ]` as
+    # the last command in bracket_rows, gate_walk, gap_rows and term_probe_rows. A rule enforced for one spelling is a
+    # rule that survives only until someone writes the other one.
+    'accept_rows.sh',
+    'bigfile_rows.sh',
+    'bracket_rows.sh',
+    'gap_rows.sh',
+    'gate_walk.sh',
+    'persist_rows.sh',
+    'term_probe_rows.sh',
 ]
 
-# The exit this lint exists for: a FAIL row used as the script's own verdict. Both spellings seen on this tree - the
-# one-line `if grep ...; then ...; exit 1; fi` and the same line with a different label - match, because the pattern
-# is the grep for a FAIL row followed by exit 1 on that same line.
-GATE = re.compile(r'grep -q "\| FAIL \|".*exit 1')
+# The exit this lint exists for: a FAIL row used as the script's own verdict, in every spelling this tree has carried.
+#   1. the one-line `if grep -q "| FAIL |" ...; then ...; exit 1; fi` (eleven scripts, the shape the lint was written for);
+#   2. `[ "$FAILN" -gt 0 ] && exit 1`, the counter form (accept_rows, bigfile_rows, persist_rows);
+#   3. a bare `[ "$F" -eq 0 ]` as the last command, where the script's exit status is that test (bracket_rows, gate_walk,
+#      gap_rows, term_probe_rows).
+# The second and third are the same judgment in a different costume, and the lint read neither for as long as it knew only
+# the first: it said "15 of 15" while seven declared scripts judged their own reds. The counter form is matched on any
+# name, not only a FAIL-sounding one, because a row script's counters are PASS/FAIL/MANUAL/NO-SIGNAL and an exit 1 on any
+# of them is the same verdict by another name.
+GATES = [
+    re.compile(r'grep -q "\| FAIL \|".*exit 1'),
+    re.compile(r'\[\s*"\$\{?[A-Za-z_][A-Za-z0-9_]*\}?"\s+-gt\s+0\s*\]\s*&&\s*exit 1'),
+    re.compile(r'^\s*\[\s*"\$\{?[A-Za-z_][A-Za-z0-9_]*\}?"\s+-eq\s+0\s*\]\s*$'),
+]
 
 
 def scan(path):
@@ -64,7 +86,7 @@ def scan(path):
         for n, line in enumerate(f, 1):
             if line.lstrip().startswith('#'):
                 continue
-            if GATE.search(line):
+            if any(g.search(line) for g in GATES):
                 hits.append((n, line.strip()))
     return hits
 
@@ -117,6 +139,21 @@ def selftest():
                     'then exit 1; fi\nexit 0\n')
         rc = run(d)
         cases.append(('a commented-out gate is documentation, not a gate', rc == 0))
+
+        with open(os.path.join(qa, 'pty_rows.sh'), 'w') as f:
+            f.write('#!/usr/bin/env bash\nFAILN=1\n[ "$FAILN" -gt 0 ] && exit 1\nexit 0\n')
+        rc = run(d)
+        cases.append(('the counter form, [ "$FAILN" -gt 0 ] && exit 1, is red too', rc == 1))
+
+        with open(os.path.join(qa, 'pty_rows.sh'), 'w') as f:
+            f.write('#!/usr/bin/env bash\nF=1\n[ "$F" -eq 0 ]\n')
+        rc = run(d)
+        cases.append(('a bare [ "$F" -eq 0 ] as the last command is red too', rc == 1))
+
+        with open(os.path.join(qa, 'pty_rows.sh'), 'w') as f:
+            f.write('#!/usr/bin/env bash\n# the old form was: [ "$F" -eq 0 ]\nexit 0\n')
+        rc = run(d)
+        cases.append(('a commented [ "$F" -eq 0 ] is documentation, not a gate', rc == 0))
 
         os.remove(os.path.join(qa, 'fold_rows.sh'))
         rc = run(d)
