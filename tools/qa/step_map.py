@@ -56,9 +56,20 @@ INDEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ROW_INDEX.md')
 _KNOWN = None
 
 
-def known_ids(path=None):
-    """{id} for every row ROW_INDEX.md lists - the population a hyphen-less id is checked against."""
+def known_ids(path=None, population=None):
+    """{id} for every row ROW_INDEX.md lists - the population a hyphen-less id is checked against.
+
+    A POPULATION CAN BE HANDED IN, AND THE EMIT PATH MUST HAND IT IN. This set decides whether a bracketed group in a
+    QA_MATRIX criteria cell is a claim at all (group_is_claim), so it decides which Step cells the index gets - and it
+    was answered by opening ROW_INDEX.md, the file the index generator writes. Two fixed points followed: emitting in
+    place gave 514 rows naming a step and emitting from a tree without the file gave 467, 47 Step cells apart, and the
+    one that was committed looked fresh either way. The ids are already known to the caller: doc_rows_check holds every
+    row the scripts emit as srows before it renders. Handing them in makes the render a function of the tree.
+    """
     global _KNOWN
+    if population is not None:
+        _KNOWN = set(population)
+        return _KNOWN
     if path is None and _KNOWN is not None:
         return _KNOWN
     out = set()
@@ -74,6 +85,11 @@ def known_ids(path=None):
     if path is None:
         _KNOWN = out
     return out
+
+
+def seed(population):
+    """Set the known population for the rest of this process - what an emit path does before it renders."""
+    return known_ids(population=population)
 
 
 RANGE_RE = re.compile(r'^([A-Z][A-Z0-9]*?)(\d+)-([A-Z][A-Z0-9]*?)(\d+)$')
