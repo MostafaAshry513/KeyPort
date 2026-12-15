@@ -492,7 +492,8 @@ def parse_results(text):
             mt = re.match(r"[A-Za-z0-9_-]+", rest)
             if mt and mt.group(0) in NO_SIGNAL_TOKENS:
                 out["no_signal_tokens"][rid] = mt.group(0)
-            elif "the row's own evidence carries a shell fault" in evidence or "[HARNESS:" in evidence:
+            elif ("the row's own evidence carries a shell fault" in evidence or "[HARNESS:" in evidence
+                  or "no-cause-token-returned" in evidence):
                 # A HARNESS FAULT IS NEVER COVERABLE, AND IT IS NOT THE SAME AS UNKNOWN. Two writers in
                 # lib/row_cells.inc.sh produce NO-SIGNAL rows that are not the guard refusing: the shell-fault net and the
                 # evidence-missing path. Neither is one of the six causes, and mapping either onto one would claim a
