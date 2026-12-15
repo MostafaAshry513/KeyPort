@@ -45,14 +45,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from control_assert import ALLOWED_RE, allowance_until, allowance_block  # noqa: E402  (one grammar, not a second copy)
+from control_assert import (ALLOWED_RE, allowance_until, allowance_block,  # noqa: E402  (one grammar, not a second copy)
+                           allowance_conflict)
 
 DEFAULT_ENTRY = os.path.join(HERE, 'gate_entry.json')
 DEFAULT_SCRIPTS = HERE
 
 
 def declarations(path):
-    """({id: until-or-None}, [ids declared with no reason]) from a script's own comments."""
+    """({id: until-or-None}, [(id, why) for each declaration refused]) from a script's own comments."""
     out, unexplained = {}, []
     if not os.path.isfile(path):
         return out, unexplained
@@ -64,10 +65,14 @@ def declarations(path):
         if not m:
             continue
         reason = (allowance_block(lines, i) or '').strip()
-        if reason:
+        conflict = allowance_conflict(reason)
+        if reason and conflict is None:
             out[m.group(1)] = allowance_until(reason)
+        elif not reason:
+            unexplained.append((m.group(1), 'it carries no reason: an exception has to say why'))
         else:
-            unexplained.append(m.group(1))
+            unexplained.append((m.group(1), 'it names two different dates, %s, so it does not say when the allowance '
+                                            'ends' % ' and '.join(conflict)))
     return out, unexplained
 
 

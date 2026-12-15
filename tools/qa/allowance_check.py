@@ -35,7 +35,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from control_assert import ALLOWED_RE, allowance_until, allowance_block  # noqa: E402  (one grammar, not a second copy)
+from control_assert import (ALLOWED_RE, allowance_until, allowance_block,  # noqa: E402  (one grammar, not a second copy)
+                           allowance_conflict)
 from row_population_check import declared_ids, emitter_names, strip_comments  # noqa: E402  (one row reader)
 
 
@@ -57,10 +58,14 @@ def declarations(path):
         if not m:
             continue
         block = (allowance_block(lines, i) or '').strip()
-        if block:
+        conflict = allowance_conflict(block)
+        if block and conflict is None:
             decls.append((m.group(1), block))
+        elif not block:
+            unexplained.append((m.group(1), 'it carries no reason: an exception has to say why'))
         else:
-            unexplained.append(m.group(1))
+            unexplained.append((m.group(1), 'it names two different dates, %s, so it does not say when the allowance '
+                                            'ends' % ' and '.join(conflict)))
     return decls, unexplained
 
 
@@ -141,8 +146,8 @@ def check(script_path, results_path, today=None):
     reasons = dict(decls)
 
     # AN EXCEPTION NOBODY HAD TO EXPLAIN IS NOT AN ALLOWANCE. Same rule the leg applies.
-    for d in unexplained:
-        problems.append('%s is marked no-signal allowed with no reason: an exception has to say why' % d)
+    for d, why in unexplained:
+        problems.append('%s is marked no-signal allowed but %s' % (d, why))
 
     # EVERY DECLARATION'S DATE, WHETHER OR NOT ITS ROW WAS EXERCISED. An allowance that has run out is not an
     # allowance: leaving it in the file is the permanent exemption this whole mechanism exists to prevent.
