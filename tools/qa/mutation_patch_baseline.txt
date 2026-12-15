@@ -1,5 +1,9 @@
 # Mutation patches that no longer apply to this tree: each line is a debt with a name and a reason on it, not a pass.
 #
+# "No leg applies them" is the accurate sentence, not "no script names them": closure_redcheck.sh names logtag-off,
+# statusline-off and view-log-off in its echo lines and debug_row_selftest.sh:36 uses f9-off as a case name. A prose
+# reference is not a leg.
+#
 # THE RULE IS THE ONE helper_targets_baseline.txt uses. A patch here is tolerated and PRINTED on every run, so the gap is
 # visible in every colour instead of being a file nobody read. The list can only shrink: an entry that applies now is a
 # stale entry and reds, and a patch that stops applying and is on neither list reds. The repairs are seven separate items

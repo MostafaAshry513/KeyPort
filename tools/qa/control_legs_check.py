@@ -168,9 +168,12 @@ def main():
     # AND THE PATCHES NO LEG NAMES, BECAUSE ROT DOES NOT NEED A LEG TO HAPPEN. The rule above only reaches the patches an
     # entry names, and on 2026-12-16 that was 10 of 29: measuring the other 19 by hand found SEVEN that no longer apply
     # (esc-keeps-cursors, f9-off, logtag-off, split-focus-off, view-log-off against lines that moved, and go-scope-wrong
-    # and statusline-off against Languages.kt, which is not in the tree at all). A patch no leg names is not checked by
+    # and statusline-off against Languages.kt, which is not in the tree at all). A patch no leg APPLIES is not checked by
     # anything, and the next person to write a leg for one of them inherits the rot and spends a 40-minute dispatch
-    # discovering it - which is exactly how bracket-off-target.patch was found.
+    # discovering it - which is exactly how bracket-off-target.patch was found. (No leg applies them, which is not the same
+    # as no script naming them: closure_redcheck.sh names logtag-off, statusline-off and view-log-off in its echo lines and
+    # debug_row_selftest.sh:36 uses f9-off as a case name. Those are prose references, and a sentence that called them "no
+    # leg names" would have a reader conclude the legs are dead.)
     #
     # THE KNOWN-STALE LIST IS DEBT, THE SAME SHAPE AS helper_targets_baseline.txt: a patch may be named there with the
     # reason it is stale, the list can only shrink (an entry that now applies is a stale entry and reds), and a stale
