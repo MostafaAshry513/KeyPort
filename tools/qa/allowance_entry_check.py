@@ -244,6 +244,17 @@ SELF_TEST_CASES = [
 def self_test():
     d = tempfile.mkdtemp(prefix='allowance-entry-selftest-')
     fails = 0
+    # THE TOTAL IS COUNTED AS THE ASSERTIONS PRINT, NOT KEPT BY HAND. This reported "15 of 15" while printing 21
+    # assertion lines: the total was len(SELF_TEST_CASES) + 4, a constant that the two cases added last did not bump, so
+    # two assertions ran and were never counted and the number had been four short before that. A count that does not
+    # measure what it claims is the defect this cycle keeps removing, and it does not get an exemption for being the
+    # self-test's own footer.
+    total = 0
+
+    def say(line):
+        nonlocal total
+        print(line)
+        total += 1
     for i, (name, script, ids, review_by, body, want, why) in enumerate(SELF_TEST_CASES):
         sp = os.path.join(d, script)
         with open(sp, 'w', encoding='utf-8') as f:
@@ -259,7 +270,7 @@ def self_test():
         problems, _notes = check(ep, d)
         got = 1 if problems else 0
         ok = got == want
-        print('%-58s %s (exit %d, want %d)  %s' % (name[:58], 'ok' if ok else 'WRONG', got, want, why))
+        say('%-58s %s (exit %d, want %d)  %s' % (name[:58], 'ok' if ok else 'WRONG', got, want, why))
         if not ok:
             fails += 1
             for p in problems:
@@ -284,7 +295,7 @@ def self_test():
     want_line = ('twodate_rows.sh declares an allowance for TWODATE-ONE: it names two different dates, '
                  '2026-12-10 and 2026-12-15, so it does not say when the allowance ends')
     named = problems == [want_line]
-    print('%-58s %s  %s' % ('a two-date declaration says exactly why it is refused',
+    say('%-58s %s  %s' % ('a two-date declaration says exactly why it is refused',
                             'ok' if named else 'WRONG', 'the sentence is the verdict a person reads'))
     if not named:
         fails += 1
@@ -308,7 +319,7 @@ def self_test():
             json.dump({'entries': [{'script': 'token_rows.sh', 'rows': rows, 'review_by': '2026-12-18'}]}, f)
         got, _notes = check(ep, d)
         ok = got == want_problems
-        print('%-58s %s  %s' % (label[:58], 'ok' if ok else 'WRONG', want_why))
+        say('%-58s %s  %s' % (label[:58], 'ok' if ok else 'WRONG', want_why))
         if not ok:
             for p in got:
                 print('    %s' % p)
@@ -338,7 +349,7 @@ def self_test():
                  "which is not one of the six a refusal can carry (dump-never-written, no-terminal-node, "
                  "no-shell-header-local, no-prompt, pane-unreadable, input-mismatch)")
     ok = got == [want_line]
-    print('%-58s %s  %s' % ('a cause token outside the six is refused', 'ok' if ok else 'WRONG',
+    say('%-58s %s  %s' % ('a cause token outside the six is refused', 'ok' if ok else 'WRONG',
                             'an open vocabulary is a sentence again'))
     if not ok:
         fails += 1
@@ -347,7 +358,7 @@ def self_test():
     # THE SUBJECT THAT IS NOT THERE. A judge with no entry to read must name the path it could not read, not raise.
     problems, _notes = check(os.path.join(d, 'no-such-entry.json'), d)
     named = len(problems) == 1 and 'no-such-entry.json' in problems[0]
-    print('%-58s %s  %s' % ('entry that does not exist names itself', 'ok' if named else 'WRONG',
+    say('%-58s %s  %s' % ('entry that does not exist names itself', 'ok' if named else 'WRONG',
                             'a red that cannot say what it read is not a verdict'))
     if not named:
         fails += 1
@@ -369,7 +380,7 @@ def self_test():
                  'that row as a harness fault (its cell names the instrument, not one of the six causes): an allowance '
                  'cannot cover a lost instrument, and this one has to stay red until a run measures the row')
     ok = got == [want_line]
-    print('%-58s %s  %s' % ('an allowance cannot cover a harness fault', 'ok' if ok else 'WRONG',
+    say('%-58s %s  %s' % ('an allowance cannot cover a harness fault', 'ok' if ok else 'WRONG',
                             'a lost instrument is not a row that cannot be measured'))
     if not ok:
         fails += 1
@@ -381,7 +392,7 @@ def self_test():
                                 'rows': {'no_signal': 1, 'no_signal_ids': ['AAA-ONE']}}]}, f)
     got, notes = check(ep, d)
     ok = got == [] and any('no cause to compare it against' in n for n in notes)
-    print('%-58s %s  %s' % ('a tokenless cell from an older run is unknown, not refused', 'ok' if ok else 'WRONG',
+    say('%-58s %s  %s' % ('a tokenless cell from an older run is unknown, not refused', 'ok' if ok else 'WRONG',
                             'the back catalogue must not red the moment tokens land'))
     if not ok:
         fails += 1
@@ -399,14 +410,13 @@ def self_test():
         got_until = allowance_until(m.group('reason') if m else '')
         got_token = m.group('token') if m else None
         ok = (got_id, got_until, got_token) == (want_id, want_until, want_token)
-        print('%-58s %s (%r, %r, %r)' % ('parity with control_assert.ALLOWED_RE', 'ok' if ok else 'WRONG',
+        say('%-58s %s (%r, %r, %r)' % ('parity with control_assert.ALLOWED_RE', 'ok' if ok else 'WRONG',
                                          got_id, got_until, got_token))
         if not ok:
             fails += 1
     if fails:
-        print('allowance_entry_check self-test: %d case(s) wrong' % fails)
+        print('allowance_entry_check self-test: %d of %d case(s) wrong' % (fails, total))
         return 1
-    total = len(SELF_TEST_CASES) + 4
     print('allowance_entry_check self-test: %d of %d cases as expected' % (total, total))
     return 0
 
