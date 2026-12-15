@@ -37,6 +37,14 @@ TARGETS = {
     'anr_setup_check.py':           ('check', 1),
     'build_guard.py':               ('guard', 1),
     'control_assert.py':            ('measured_verdict', 14),
+    # THE TWO TOOLS LANDED ON 2026-12-15, declared rather than baselined: a tool added today is not admitted debt. Each
+    # target is the function its self-test leans on and the one whose comparison an operator can invert.
+    #   classify  decides FILE / COMMAND / TABLE / NONE for a cell, which is the whole verdict of the check; its
+    #             self-test calls it through check() on four fixtures, one per shape.
+    #   probe     decides CLEAN / SELFREAD / UNRUNNABLE for a generator, which is the whole verdict of the instrument;
+    #             its self-test drives it through check() on three registered fixtures.
+    'evidence_token_check.py':      ('classify', 4),
+    'generator_selfread_check.py':  ('probe', 3),
     # The two helpers below are the ANR arm's and the cold-start split's: each self_test drives its filter (or its
     # arithmetic) through the function named here, so breaking that function has to red the fixture.
     'anr_stallwatch.py':            ('watch_file', 2),
