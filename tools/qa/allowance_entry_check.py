@@ -231,10 +231,14 @@ def self_test():
     with open(ep, 'w', encoding='utf-8') as f:
         json.dump({'entries': [{'script': 'twodate_rows.sh', 'rows': {'no_signal': 0, 'no_signal_ids': []}}]}, f)
     problems, _notes = check(ep, d)
-    text = ' '.join(problems)
-    named = ('2026-12-10' in text and '2026-12-15' in text and 'with no reason' not in text
-             and 'TWODATE-ONE' in text)
-    print('%-58s %s  %s' % ('a two-date declaration names both dates and no missing reason',
+    # EQUALITY, NOT FOUR SUBSTRINGS. The inputs are fixed and the message is fixed, so the exact line is what to assert:
+    # a conjunction of substrings let a message keep the id and both dates, avoid the literal phrase "with no reason",
+    # and still lie in a clause nobody pinned - "...so it does not say when the allowance ends, which is acceptable"
+    # stayed green. The class of defect is a wrong sentence; the assertion has to be the sentence.
+    want_line = ('twodate_rows.sh declares an allowance for TWODATE-ONE: it names two different dates, '
+                 '2026-12-10 and 2026-12-15, so it does not say when the allowance ends')
+    named = problems == [want_line]
+    print('%-58s %s  %s' % ('a two-date declaration says exactly why it is refused',
                             'ok' if named else 'WRONG', 'the sentence is the verdict a person reads'))
     if not named:
         fails += 1
