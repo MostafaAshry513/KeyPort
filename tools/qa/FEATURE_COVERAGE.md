@@ -108,7 +108,7 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - HF1: qa_touch.sh:543
 - HF2: qa_touch.sh:546
 - HF3: qa_touch.sh:548
-- IM-OVERLAY: ime_overlay_rows.sh:76, ime_overlay_rows.sh:80, ime_overlay_rows.sh:81, ime_overlay_rows.sh:108, ime_overlay_rows.sh:115, ime_overlay_rows.sh:118, ime_overlay_rows.sh:125
+- IM-OVERLAY: ime_overlay_rows.sh:75, ime_overlay_rows.sh:79, ime_overlay_rows.sh:80, ime_overlay_rows.sh:107, ime_overlay_rows.sh:114, ime_overlay_rows.sh:117, ime_overlay_rows.sh:124
 - L3: landscape_rows.sh:242
 - L4: landscape_rows.sh:261
 - L6: landscape_rows.sh:280
