@@ -45,7 +45,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from control_assert import ALLOWED_RE, allowance_until  # noqa: E402  (one grammar, not a second copy)
+from control_assert import ALLOWED_RE, allowance_until, allowance_block  # noqa: E402  (one grammar, not a second copy)
 
 DEFAULT_ENTRY = os.path.join(HERE, 'gate_entry.json')
 DEFAULT_SCRIPTS = HERE
@@ -56,16 +56,18 @@ def declarations(path):
     out, unexplained = {}, []
     if not os.path.isfile(path):
         return out, unexplained
-    with open(path, encoding='utf-8', errors='replace') as f:
-        for line in f:
-            m = ALLOWED_RE.match(line)
-            if not m:
-                continue
-            reason = (m.group(2) or '').strip()
-            if reason:
-                out[m.group(1)] = allowance_until(reason)
-            else:
-                unexplained.append(m.group(1))
+    # A DECLARATION IS A PARAGRAPH. This read one line at a time, so a date on the declaration's fourth comment line was
+    # invisible and a dated allowance was compared as an undated one - caret_rows.sh's F08-RUN is exactly that shape.
+    lines = open(path, encoding='utf-8', errors='replace').read().splitlines()
+    for i in range(len(lines)):
+        m = ALLOWED_RE.match(lines[i])
+        if not m:
+            continue
+        reason = (allowance_block(lines, i) or '').strip()
+        if reason:
+            out[m.group(1)] = allowance_until(reason)
+        else:
+            unexplained.append(m.group(1))
     return out, unexplained
 
 

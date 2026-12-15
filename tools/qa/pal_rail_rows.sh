@@ -158,7 +158,11 @@ texts c2 >/dev/null; S2=$(grep -c 'Close settings' "$OUT/c2.xml")
 txt zq; sleep 1; C1=$(col c3)
 res PALRAIL-CTRL "control: rail Settings, tap derived from the dump (target ${CX:-none},${CY:-none}, layout width ${CW:-?}, exposed ${CE:-?}; $RDIAG; keyboard put down first: $IMEOK) opens the panel (Close settings nodes $S1, expect 1+), Esc closes it ($S2, expect 0), typed 'zq' lands in the editor (Col $C0 -> $C1, expect +2)" $([ "${S1:-0}" -ge 1 ] && [ "${S2:-1}" = 0 ] && [ -n "$C0" ] && [ "$C1" = $((C0+2)) ] && echo 1 || echo 0) "palrail-ctrl-settings.png c1.xml c2.xml"
 # no-signal allowed: PALRAIL-ESC - the rail Settings node it taps does not exist while the IME has clipped the rail,
-# and at that window there is no strip of it to tap; the row states the rail items and the window it measured instead
+# and at that window there is no strip of it to tap; the row states the rail items and the window it measured instead.
+# THE DATE IS A FORCING FUNCTION, NOT A CLAIM THAT 18 DECEMBER IS THE RIGHT DAY TO FIX THIS. An undated exemption is a
+# permanent pass on a row nobody has to measure again, and this one had no end at all until 2026-12-15; one review date
+# in the tree beats five, and it is the same date GAP-FS-REVOKE and F08-RUN carry so all three are looked at in one
+# sitting. Allowance until 2026-12-18
 # PALRAIL-ESC (portrait, dump-derived tap): the rail Settings tapped while the palette is open must close the
 # palette and open Settings, and Esc must leave the keyboard on the editor.
 # Portrait is the layout that matters and the rail IS reachable there: the palette column covers it except a 21px
@@ -203,7 +207,9 @@ fi
 # second question, and this row measures that too with a swipe inside the rail column instead of asserting it either
 # way. This is an app/ defect: it is NOT fixed on this branch, and the row exists so the finding is in the tree.
 # no-signal allowed: PALRAIL-IME411 - the row can only measure a dump that carries the editor it reads the window
-# from; with no editor node in the dump the row never saw the screen, and the defect it records is unmeasured
+# from; with no editor node in the dump the row never saw the screen, and the defect it records is unmeasured.
+# Same forcing function as PALRAIL-ESC above, and the same date, so the two are reviewed together rather than never.
+# Allowance until 2026-12-18
 adb shell input tap 400 600; sleep 1; txt w; sleep 1
 IME1=$(ime_state)
 texts im0 >/dev/null        # the dumps the row reads: railprobe reads a file, it does not take one
