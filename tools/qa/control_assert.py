@@ -122,9 +122,57 @@ ALLOWED_UNTIL_RE = re.compile(r'(?:^|\s)until\s+(\d{4}-\d{2}-\d{2})\s*$')
 
 
 def allowance_until(reason):
-    """The YYYY-MM-DD an allowance stops being one, or None when the declaration carries no `until`."""
-    m = ALLOWED_UNTIL_RE.search(reason or '')
-    return m.group(1) if m else None
+    """The YYYY-MM-DD an allowance stops being one, or None when the declaration carries no `until`.
+
+    THE LAST `until` IN THE BLOCK WINS, not only one at the very end of it. caret_rows.sh's F08-RUN ends its date on the
+    fourth comment line and then goes on explaining itself for another eight; an end-anchored search found nothing and
+    reported a dated allowance as a permanent one. Reading the last date in the declaration is the same answer for a
+    one-line declaration and the right one for a paragraph.
+    """
+    found = re.findall(r'until\s+(\d{4}-\d{2}-\d{2})', reason or '')
+    return found[-1] if found else None
+
+
+def allowance_block(lines, i):
+    """The declaration at lines[i] plus its continuation comment lines, as one reason string.
+
+    A DECLARATION IS A PARAGRAPH, NOT A LINE. The reasons these carry are long - PALRAIL-ESC's runs to nine comment
+    lines - and caret_rows.sh's F08-RUN ends its block with "Allowance until 2026-12-18" on the fourth. Reading only the
+    first line made that dated allowance read as undated: the parser could not see a date that was in the file, which is
+    the same defect as a guard that cannot tell a missing dump from an empty one, one layer over. The block stops at the
+    first line that is not a comment.
+    """
+    m = ALLOWED_RE.match(lines[i])
+    if not m:
+        return None
+    parts = [(m.group(2) or '').strip()]
+    j = i + 1
+    while j < len(lines) and lines[j].lstrip().startswith('#'):
+        parts.append(lines[j].lstrip().lstrip('#').strip())
+        j += 1
+    return ' '.join(p for p in parts if p)
+
+
+def undated_allowances(script):
+    """[(id, reason)] declarations whose block carries no `until`, i.e. a permanent exemption.
+
+    THE DATE IS NOT OPTIONAL. An allowance with no end is a permanent pass on a row nobody has to measure again, and the
+    only thing that ever revoked one was somebody remembering to. Three of them existed in this tree on 2026-12-15
+    (PALRAIL-ESC, PALRAIL-IME411, F08-RUN) and a checker could not see any of them, because the entry that would have
+    compared them recorded no gap. This is the source-side refusal: a declaration that carries no date is named here
+    rather than being allowed to exist.
+    """
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.path.basename(script))
+    out = []
+    lines = open(path, errors='replace').read().splitlines()
+    for i in range(len(lines)):
+        m = ALLOWED_RE.match(lines[i])
+        if not m:
+            continue
+        block = allowance_block(lines, i) or ''
+        if allowance_until(block) is None:
+            out.append((m.group(1), block))
+    return out
 
 
 def no_signal_allowances(script):
@@ -137,12 +185,19 @@ def no_signal_allowances(script):
     """
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.path.basename(script))
     out, bad = [], []
-    for line in open(path, errors='replace'):
-        m = ALLOWED_RE.match(line)
+    lines = open(path, errors='replace').read().splitlines()
+    for i in range(len(lines)):
+        m = ALLOWED_RE.match(lines[i])
         if not m:
             continue
-        if (m.group(2) or '').strip():
-            out.append((m.group(1), m.group(2).strip()))
+        block = (allowance_block(lines, i) or '').strip()
+        # THE DATE IS PART OF THE DECLARATION, NOT AN OPTION ON IT. An allowance with no `until` is a permanent pass on a
+        # row nobody has to measure again, and on 2026-12-15 three of them were in this tree with nothing able to see
+        # them. A parser that will not accept one is better than a checker that reds on one, because then no future
+        # member can create the shape at all: this returns it through the same channel a declaration with no reason
+        # already uses, so the leg reds and names the id.
+        if block and allowance_until(block) is not None:
+            out.append((m.group(1), block))
         else:
             bad.append(m.group(1))
     return out, bad
