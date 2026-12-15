@@ -146,6 +146,7 @@ import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import doc_rows_check as drc  # noqa: E402  - one row parser in the tree, not a second copy of it
+from control_assert import NO_SIGNAL_TOKENS  # noqa: E402  - one token set in the tree, not a second copy of it
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -458,7 +459,8 @@ def parse_results(text):
     shape of green this check exists to refuse.
     """
     out = {"pass": 0, "manual": 0, "fail": 0, "no_signal": 0, "invalid": 0, "precondition": 0,
-           "no_signal_ids": [], "fail_ids": [], "invalid_ids": [], "precondition_ids": [], "ids": []}
+           "no_signal_ids": [], "no_signal_tokens": {}, "fail_ids": [], "invalid_ids": [], "precondition_ids": [],
+           "ids": []}
     for line in (text or "").splitlines():
         line = line.strip()
         if not line.startswith("|"):
@@ -482,6 +484,14 @@ def parse_results(text):
         if ev.startswith("NO-SIGNAL"):
             out["no_signal"] += 1
             out["no_signal_ids"].append(rid)
+            # THE CAUSE THE ROW NAMES, WHEN IT NAMES ONE. A cell begins "NO-SIGNAL: <token>; ..." and the token is the
+            # word right after the marker. A cell that begins "NO-SIGNAL: the row's own evidence carries ..." names no
+            # token, which is the older shape: it is recorded as no token rather than as a refusal, because a run
+            # written before the tokens existed cannot be made to have one after the fact.
+            rest = evidence.split(":", 1)[1].lstrip() if ":" in evidence else ""
+            mt = re.match(r"[A-Za-z0-9_-]+", rest)
+            if mt and mt.group(0) in NO_SIGNAL_TOKENS:
+                out["no_signal_tokens"][rid] = mt.group(0)
         elif ev.startswith("PRECONDITION"):
             out["precondition"] += 1
             out["precondition_ids"].append(rid)
@@ -2019,6 +2029,22 @@ def self_test():
     else:
         print("PASS a cancelled rows job is not-certifiable and says so, never stale and never green")
 
+    # THE CAUSE TRAVELS WITH THE ID. parse_results is what turns a run's results.md into the entry's rows block, so a
+    # token it drops is a token no entry can carry and no allowance can be compared against. Two cells: one that names a
+    # token and one written before the tokens existed, which must record NO token rather than a guessed one.
+    parsed = parse_results(
+        "| Step | Feature | Result | Evidence |\n"
+        "| --- | --- | --- | --- |\n"
+        "| A1 | feature | MANUAL | NO-SIGNAL: no-terminal-node; the dump held no terminal header or pane |\n"
+        "| A2 | feature | MANUAL | NO-SIGNAL: the row's own evidence carries a shell fault (command not found) |\n")
+    extra += 1
+    if parsed["no_signal_tokens"] != {"A1": "no-terminal-node"} or sorted(parsed["no_signal_ids"]) != ["A1", "A2"]:
+        print("FAIL the token beside the id: expected {'A1': 'no-terminal-node'} over ids A1 and A2, got %r over %r"
+              % (parsed["no_signal_tokens"], parsed["no_signal_ids"]))
+        fails += 1
+    else:
+        print("PASS the cause token is read beside the row id, and an older cell records none")
+
     if fails:
         print("gate_entry_check self-test: %d of %d case(s) wrong" % (fails, len(cases) + extra))
         return 1
@@ -2084,8 +2110,14 @@ def main(argv):
         except LedgerUnavailable as ex:
             print("gate entry: the ledger of run %s for %s cannot be read (%s)" % (run, script, ex))
             return 1
-        print(json.dumps({"rows": {k: led[k] for k in ("pass", "manual", "fail", "no_signal")},
-                          "no_signal_ids": led["no_signal_ids"]}, indent=1))
+        rows_out = {k: led[k] for k in ("pass", "manual", "fail", "no_signal")}
+        rows_out["no_signal_ids"] = led["no_signal_ids"]
+        # THE TOKEN TRAVELS WITH THE ID. A gap that names the row and not the cause is the shape run 49407280567
+        # walked through: two different refusals in one sentence. Printed only when the run named one, so a refresh
+        # from a run that predates the tokens does not write an empty field that reads like a claim.
+        if led.get("no_signal_tokens"):
+            rows_out["no_signal_token"] = led["no_signal_tokens"]
+        print(json.dumps({"rows": rows_out}, indent=1))
         if led["invalid"] or led["precondition"]:
             print("  this run also carries %d INVALID and %d PRECONDITION row(s): re-run it rather than certify it"
                   % (led["invalid"], led["precondition"]))

@@ -45,18 +45,23 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from control_assert import (ALLOWED_RE, allowance_until, allowance_block,  # noqa: E402  (one grammar, not a second copy)
-                           allowance_conflict)
+from control_assert import (ALLOWED_RE, NO_SIGNAL_TOKENS, allowance_until, allowance_block,  # noqa: E402
+                           allowance_conflict)  # one grammar, not a second copy
 
 DEFAULT_ENTRY = os.path.join(HERE, 'gate_entry.json')
 DEFAULT_SCRIPTS = HERE
 
 
 def declarations(path):
-    """({id: until-or-None}, [(id, why) for each declaration refused]) from a script's own comments."""
-    out, unexplained = {}, []
+    """({id: until-or-None}, {id: token-or-None}, [(id, why)]) from a script's own comments.
+
+    The token is what the declaration says the row refused FOR. It is carried separately from the date because the two
+    answer different questions - when the tolerance ends, and what it is a tolerance of - and the entry records the same
+    two facts from the other side.
+    """
+    out, tokens, unexplained = {}, {}, []
     if not os.path.isfile(path):
-        return out, unexplained
+        return out, tokens, unexplained
     # A DECLARATION IS A PARAGRAPH. This read one line at a time, so a date on the declaration's fourth comment line was
     # invisible and a dated allowance was compared as an undated one - caret_rows.sh's F08-RUN is exactly that shape.
     lines = open(path, encoding='utf-8', errors='replace').read().splitlines()
@@ -66,21 +71,32 @@ def declarations(path):
             continue
         reason = (allowance_block(lines, i) or '').strip()
         conflict = allowance_conflict(reason)
-        if reason and conflict is None:
-            out[m.group(1)] = allowance_until(reason)
+        token = m.group('token')
+        if token and token not in NO_SIGNAL_TOKENS:
+            unexplained.append((m.group('id'), 'it declares the cause token %r, which is not one of the six a '
+                                                'refusal can carry (%s)' % (token, ', '.join(NO_SIGNAL_TOKENS))))
+        elif reason and conflict is None:
+            out[m.group('id')] = allowance_until(reason)
+            tokens[m.group('id')] = token
         elif not reason:
             unexplained.append((m.group(1), 'it carries no reason: an exception has to say why'))
         else:
-            unexplained.append((m.group(1), 'it names two different dates, %s, so it does not say when the allowance '
+            unexplained.append((m.group('id'), 'it names two different dates, %s, so it does not say when the allowance '
                                             'ends' % ' and '.join(conflict)))
-    return out, unexplained
+    return out, tokens, unexplained
 
 
 def entry_gap(entry):
-    """(ids, review_by) the entry records for one script."""
+    """(ids, review_by, {id: token}) the entry records for one script.
+
+    no_signal_token is read when the entry carries it and is empty when it does not. It is not required yet: the field
+    becomes required in the commit that lands the shell side, because requiring it before any run has recorded a token
+    would red fourteen entries over a schema rather than over the product.
+    """
     rows = entry.get('rows') or {}
     ids = [str(i) for i in (rows.get('no_signal_ids') or [])]
-    return ids, entry.get('review_by')
+    tokens = {str(k): v for k, v in (rows.get('no_signal_token') or {}).items()}
+    return ids, entry.get('review_by'), tokens
 
 
 def check(entry_path=DEFAULT_ENTRY, scripts_dir=DEFAULT_SCRIPTS):
@@ -107,8 +123,8 @@ def check(entry_path=DEFAULT_ENTRY, scripts_dir=DEFAULT_SCRIPTS):
         if e.get('deferred') is not None:
             notes.append('%s is deferred, so it has no pass for a declaration to agree with' % script)
             continue
-        ids, review_by = entry_gap(e)
-        decl, unexplained = declarations(os.path.join(scripts_dir, script))
+        ids, review_by, entry_tokens = entry_gap(e)
+        decl, decl_tokens, unexplained = declarations(os.path.join(scripts_dir, script))
         for d, why in unexplained:
             problems.append('%s declares an allowance for %s: %s' % (script, d, why))
         if not ids and not decl:
@@ -147,6 +163,23 @@ def check(entry_path=DEFAULT_ENTRY, scripts_dir=DEFAULT_SCRIPTS):
                 problems.append('%s declares its allowance for %s until %s and gate_entry.json reviews that gap on '
                                 '%s: one gap, two dates, and whichever file a reader opens tells them a different '
                                 'story' % (script, rid, until, review_by))
+        # THE TOKEN, COMPARED WHERE THE DATE IS COMPARED. A live allowance names the cause it tolerates and the run
+        # records the cause the row refused for. When both sides name one and they differ, the tolerance is being spent
+        # on a refusal nobody reviewed - the row is still allowed to be unmeasured, but not for the reason it is
+        # unmeasured now - and that is a red while the allowance is live, not a note.
+        for rid in sorted(ids):
+            want = entry_tokens.get(rid)
+            have = decl_tokens.get(rid)
+            if want and have and want != have:
+                problems.append('%s declares an allowance for %s until %s for the cause %s, and the run it was granted '
+                                'against refused that row for %s: the allowance is live for a cause that is not the one '
+                                'the row is spending it on' % (script, rid, decl.get(rid) or review_by, have, want))
+            elif want and not have:
+                notes.append('%s: the run refused %s for %s and the declaration names no token, so the allowance does '
+                             'not say which cause it tolerates' % (script, rid, want))
+            elif have and not want:
+                notes.append('%s: the declaration names the cause %s for %s and the entry records none, so the two '
+                             'sides are not yet comparable on the cause' % (script, have, rid))
         if all(decl.get(r) == review_by for r in ids):
             notes.append('%s: %s, declared until %s and reviewed on %s - the same date on both sides'
                          % (script, ', '.join(sorted(ids)), review_by, review_by))
@@ -244,6 +277,60 @@ def self_test():
         fails += 1
         for p in problems:
             print('    %s' % p)
+    # THE TOKEN, WHICH IS THE HALF THE DATE CANNOT CARRY. A date says how long a tolerance lasts; the token says what
+    # it tolerates. A live allowance spent on a different cause than the one the row refuses for is a tolerance nobody
+    # reviewed, and it has to red while it is live - so each of these three cases asserts the exact line, not a count.
+    tok = os.path.join(d, 'token_rows.sh')
+    with open(tok, 'w', encoding='utf-8') as f:
+        f.write('#!/usr/bin/env bash\n'
+                '# no-signal allowed: AAA-ONE token=%s - the row never reached a prompt. Allowance until 2026-12-18\n'
+                % 'no-prompt')
+
+    def token_case(label, entry_token, want_problems, want_why):
+        ep = os.path.join(d, 'gate_entry_%s.json' % label.replace(' ', '_'))
+        rows = {'pass': 1, 'manual': 0, 'fail': 0, 'no_signal': 1, 'no_signal_ids': ['AAA-ONE']}
+        if entry_token is not None:
+            rows['no_signal_token'] = {'AAA-ONE': entry_token}
+        with open(ep, 'w', encoding='utf-8') as f:
+            json.dump({'entries': [{'script': 'token_rows.sh', 'rows': rows, 'review_by': '2026-12-18'}]}, f)
+        got, _notes = check(ep, d)
+        ok = got == want_problems
+        print('%-58s %s  %s' % (label[:58], 'ok' if ok else 'WRONG', want_why))
+        if not ok:
+            for p in got:
+                print('    %s' % p)
+        return ok
+
+    if not token_case('the allowance and the run name the same cause', 'no-prompt', [],
+                      'the ordinary case: one gap, one cause, one date'):
+        fails += 1
+    if not token_case('the allowance is live for a cause the row no longer refuses for', 'no-terminal-node',
+                      ['token_rows.sh declares an allowance for AAA-ONE until 2026-12-18 for the cause no-prompt, and '
+                       'the run it was granted against refused that row for no-terminal-node: the allowance is live '
+                       'for a cause that is not the one the row is spending it on'],
+                      'run 49407280567: a false refusal and a real gap printed the same sentence'):
+        fails += 1
+    # A TOKEN NOBODY CAN READ IS REFUSED WHERE IT IS WRITTEN. The declaration names a cause outside the six, and the
+    # entry records no gap, so the only line is the refusal itself.
+    bad = os.path.join(d, 'bad_token_rows.sh')
+    with open(bad, 'w', encoding='utf-8') as f:
+        f.write('#!/usr/bin/env bash\n'
+                '# no-signal allowed: AAA-ONE token=looked-fine-to-me - the row never reached a prompt. '
+                'Allowance until 2026-12-18\n')
+    ep = os.path.join(d, 'gate_entry_bad_token.json')
+    with open(ep, 'w', encoding='utf-8') as f:
+        json.dump({'entries': [{'script': 'bad_token_rows.sh', 'rows': {'no_signal': 0, 'no_signal_ids': []}}]}, f)
+    got, _notes = check(ep, d)
+    want_line = ("bad_token_rows.sh declares an allowance for AAA-ONE: it declares the cause token 'looked-fine-to-me', "
+                 "which is not one of the six a refusal can carry (dump-never-written, no-terminal-node, "
+                 "no-shell-header-local, no-prompt, pane-unreadable, input-mismatch)")
+    ok = got == [want_line]
+    print('%-58s %s  %s' % ('a cause token outside the six is refused', 'ok' if ok else 'WRONG',
+                            'an open vocabulary is a sentence again'))
+    if not ok:
+        fails += 1
+        for p in got:
+            print('    %s' % p)
     # THE SUBJECT THAT IS NOT THERE. A judge with no entry to read must name the path it could not read, not raise.
     problems, _notes = check(os.path.join(d, 'no-such-entry.json'), d)
     named = len(problems) == 1 and 'no-such-entry.json' in problems[0]
@@ -254,15 +341,20 @@ def self_test():
         for p in problems:
             print('    %s' % p)
     # PARITY WITH THE GRAMMAR THE LEG USES, so this reader and control_assert cannot drift either.
-    for line, want_id, want_until in [
-            ('# no-signal allowed: AAA-ONE - a reason until 2099-01-01', 'AAA-ONE', '2099-01-01'),
-            ('  #   no-signal allowed: PALRAIL-ESC - no rail node to tap', 'PALRAIL-ESC', None)]:
+    # The third row is the token clause: the grammar has to read it, and the two readers have to agree about what the
+    # reason is once a clause sits in front of it.
+    for line, want_id, want_until, want_token in [
+            ('# no-signal allowed: AAA-ONE - a reason until 2099-01-01', 'AAA-ONE', '2099-01-01', None),
+            ('  #   no-signal allowed: PALRAIL-ESC - no rail node to tap', 'PALRAIL-ESC', None, None),
+            ('# no-signal allowed: AAA-ONE token=no-prompt - a reason until 2099-01-01', 'AAA-ONE', '2099-01-01',
+             'no-prompt')]:
         m = ALLOWED_RE.match(line)
-        got_id = m.group(1) if m else None
-        got_until = allowance_until(m.group(2) if m else '')
-        ok = (got_id, got_until) == (want_id, want_until)
-        print('%-58s %s (%r, %r)' % ('parity with control_assert.ALLOWED_RE', 'ok' if ok else 'WRONG',
-                                     got_id, got_until))
+        got_id = m.group('id') if m else None
+        got_until = allowance_until(m.group('reason') if m else '')
+        got_token = m.group('token') if m else None
+        ok = (got_id, got_until, got_token) == (want_id, want_until, want_token)
+        print('%-58s %s (%r, %r, %r)' % ('parity with control_assert.ALLOWED_RE', 'ok' if ok else 'WRONG',
+                                         got_id, got_until, got_token))
         if not ok:
             fails += 1
     if fails:
