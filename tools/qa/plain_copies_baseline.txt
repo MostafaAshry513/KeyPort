@@ -1,0 +1,80 @@
+# Plain copies of the row emitters (res, resn, resm) outside the two libraries that provide them: "<file> <count>  # what moves it".
+#
+# WHY THIS FILE EXISTS. emitter_shadow_baseline.txt counts the pairs that SHADOW a provider; the rest are plain copies,
+# and they were left to "the deletion batch", which was paused. A paused batch becomes permanent, so the batch is a
+# budget now, checked the same way the node-parse list is:
+#
+# ratchet: start 2026-12-16 copies 64 budget 5 files/week empty-by 2027-02-28
+#
+# Five scripts a week get their exit tail - the call sites replaced by the library's emitter - and then their own copy
+# goes. THE COUNT IS PER FILE, because a script is the unit of work: a file with three copies still leaves the list once.
+# The date is the arithmetic: 64 files at 5 a week is 12.8 weeks from 16 December, which lands inside February.
+#
+# Nothing here is enforced yet: there is no reader for this file, and the first thing the next reader of it should do is
+# write one that reds on the budget and on the date, the way window_lint.py reads the node-parse ratchet. Until then this
+# is the number on the wall, not a check.
+#
+accept_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet
+bigfile_rows.sh 1  # plain copies of resn - the batch has not reached it yet
+bracket_rows.sh 1  # plain copies of resn - the batch has not reached it yet
+breadcrumb_rows.sh 1  # plain copies of res - the batch has not reached it yet
+capture_features.sh 2  # plain copies of res, resm - the batch has not reached it yet
+debug_rows.sh 1  # plain copies of res - the batch has not reached it yet
+diff_frames.sh 1  # plain copies of res - the batch has not reached it yet
+f13_grammar_rows.sh 1  # plain copies of res - the batch has not reached it yet
+f19_pair_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet
+fling_probe.sh 2  # plain copies of res, resm - the batch has not reached it yet
+fold_mc_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet
+fold_open_probe.sh 2  # plain copies of res, resn - the batch has not reached it yet
+fold_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet
+gap_rows.sh 1  # plain copies of resn - the batch has not reached it yet
+gate_walk.sh 1  # plain copies of resn - the batch has not reached it yet
+host_gate_selftest.sh 1  # plain copies of res - the batch has not reached it yet
+ime_dbg.sh 2  # plain copies of res, resm - the batch has not reached it yet
+land_keyboard_flow.sh 1  # plain copies of resn - the batch has not reached it yet
+landscape_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet
+maestro/run_maestro.sh 2  # plain copies of res, resm - the batch has not reached it yet
+merged_flip_rows.sh 1  # plain copies of resn - the batch has not reached it yet
+pal_rail_rows.sh 1  # plain copies of resn - the batch has not reached it yet
+paste_rows.sh 1  # plain copies of res - the batch has not reached it yet
+persist_rows.sh 1  # plain copies of resn - the batch has not reached it yet
+popup_themes.sh 2  # plain copies of res, resm - the batch has not reached it yet
+pty_resize_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet
+pty_rows.sh 1  # plain copies of resn - the batch has not reached it yet
+python_lsp_rows.sh 1  # plain copies of res - the batch has not reached it yet
+qa_features.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet
+qa_touch.sh 1  # plain copies of resn - the batch has not reached it yet
+r03_tab_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet
+r04_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet
+r05_copy_rows.sh 2  # plain copies of res, resn - the batch has not reached it yet
+r06_focus_rows.sh 2  # plain copies of res, resn - the batch has not reached it yet
+r11a_hunk_rows.sh 2  # plain copies of res, resn - the batch has not reached it yet
+r12_kotlin_rows.sh 1  # plain copies of resn - the batch has not reached it yet
+r12_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet
+r15a_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet
+r16_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet
+remote_open_probe.sh 1  # plain copies of resn - the batch has not reached it yet
+restore_enc_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet
+row_window_selftest.sh 1  # plain copies of res - the batch has not reached it yet
+run_f01_f22.sh 2  # plain copies of res, resm - the batch has not reached it yet
+split_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet
+stack_restore_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet
+subfolder_back_to_root.sh 1  # plain copies of resn - the batch has not reached it yet
+subfolder_restart_dirty.sh 1  # plain copies of resn - the batch has not reached it yet
+subfolder_switch.sh 1  # plain copies of resn - the batch has not reached it yet
+table_selftest.sh 1  # plain copies of res - the batch has not reached it yet
+term_chords_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet
+term_cwd_identity.sh 1  # plain copies of resn - the batch has not reached it yet
+term_newroot_explicit.sh 1  # plain copies of resn - the batch has not reached it yet
+term_notice_ungranted.sh 1  # plain copies of resn - the batch has not reached it yet
+term_pane_facts.sh 1  # plain copies of resn - the batch has not reached it yet
+term_probe_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet
+term_text_rows.sh 2  # plain copies of res, resn - the batch has not reached it yet
+terminal_exec_probe.sh 1  # plain copies of resn - the batch has not reached it yet
+terminal_switch_control.sh 1  # plain copies of resn - the batch has not reached it yet
+tree_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet
+ts_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet
+ts_settings_popup.sh 2  # plain copies of res, resm - the batch has not reached it yet
+ux1_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet
+ux2_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet
+viewer_fit.sh 1  # plain copies of res - the batch has not reached it yet
