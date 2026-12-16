@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# text_attrs_selftest.sh - the enclosing-node reader, tested before it is used by a row.
+#
+# WHY A CASE AND NOT A CONVERSION. landscape_rows.sh's palette-band row needs "the smallest node that encloses the node
+# whose text says Close palette" - the panel's header, whose top and right edges are the panel's own. The helper it used
+# parsed nodes with `<node [^>]*>`, which stops at the first '>' inside content-desc, so a palette header whose description
+# carries a shell redirect reads as a node with no bounds. The library already carries the quote-aware pattern; this adds
+# the one function the row needs and pins its three answers with cases first.
+#
+# THE THREE ANSWERS, AND THE THIRD IS THE ONE THIS SUITE HAS BEEN BITTEN BY. One match: the smallest node that encloses it.
+# Two nodes carrying the same text: NOTHING, because a reader that picks one of them is a reader that reports a box it
+# cannot justify - "text=Search matching two nodes" is in this suite's history for exactly that reason. No match, or a
+# match nothing encloses: NOTHING. Every empty answer is a NO-SIGNAL the caller names, never a box of zeroes it treats as
+# a reading.
+set -uo pipefail
+cd "$(dirname "$0")/../.." || exit 2
+. tools/qa/lib/text_attrs.inc.sh
+
+fails=0
+case_() { # name expected actual
+  if [ "$2" = "$3" ]; then printf '  PASS  %s\n' "$1"
+  else printf '  FAIL  %s   expected %s, got %s\n' "$1" "$2" "$3"; fails=$((fails + 1)); fi
+}
+
+d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
+# PAYLOAD kind=synthetic assumption="a uiautomator dump where a Button labelled Close palette sits inside a LinearLayout that is the palette's header; the box the reader must answer is the header's, not the button's"
+cat > "$d/one.xml" <<'XML'
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node class="android.widget.FrameLayout" text="" content-desc="" bounds="[0,0][1000,600]">
+    <node class="android.widget.LinearLayout" text="" content-desc="" bounds="[100,100][400,300]">
+      <node class="android.widget.Button" text="Close palette" content-desc="" bounds="[120,120][200,180]" />
+    </node>
+  </node>
+</hierarchy>
+XML
+# PAYLOAD kind=synthetic assumption="two Buttons carrying the same label Search, which is the shape that made a reader report one box for two nodes; the answer here is nothing, and the row names it NO-SIGNAL"
+cat > "$d/two.xml" <<'XML'
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node class="android.widget.FrameLayout" text="" content-desc="" bounds="[0,0][1000,600]">
+    <node class="android.widget.Button" text="Search" content-desc="" bounds="[10,10][60,60]" />
+    <node class="android.widget.Button" text="Search" content-desc="" bounds="[70,70][120,120]" />
+  </node>
+</hierarchy>
+XML
+# PAYLOAD kind=synthetic assumption="a palette header whose content-desc holds a shell redirect (keyport$ ls -l > out), the exact bytes that stop a `<node [^>]*>` parse inside the attribute; the palette band measured at 1604x720 is x 242..1362, y 42..232"
+cat > "$d/redirect.xml" <<'XML'
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node class="android.widget.FrameLayout" text="" content-desc="" bounds="[0,0][1604,720]">
+    <node class="android.view.ViewGroup" text="" content-desc="keyport$ ls -l > out" bounds="[242,42][1362,232]">
+      <node class="android.widget.TextView" text="" content-desc="&gt; " bounds="[250,66][300,114]" />
+      <node class="android.widget.Button" text="Close palette" content-desc="" bounds="[1300,50][1360,110]" />
+    </node>
+  </node>
+</hierarchy>
+XML
+
+# AN EMPTY EXPECTATION PASSES WHEN THE READER DOES NOT EXIST, so the first case is that it exists: without it, three of
+# the five cases below would be green on a tree with no function at all, which is the absent-input-read-as-a-pass shape.
+case_ 'the reader exists' 'function' "$(type -t text_attrs_enclosing || true)"
+case_ 'one match: the smallest node that encloses it' '100 100 400 300' "$(text_attrs_enclosing "$d/one.xml" 'Close palette')"
+case_ 'the match itself is never returned as its own enclosing node' '100 100 400 300' "$(text_attrs_enclosing "$d/one.xml" '^Close palette$')"
+case_ 'two nodes carrying the same text: nothing, because picking one is a box nobody can justify' '' \
+      "$(text_attrs_enclosing "$d/two.xml" '^Search$')"
+case_ 'no match: nothing' '' "$(text_attrs_enclosing "$d/one.xml" 'No such label')"
+case_ 'a description holding a redirect does not stop the parse at the first >' '242 42 1362 232' \
+      "$(text_attrs_enclosing "$d/redirect.xml" '^Close palette$')"
+
+printf 'text_attrs_selftest: %d case(s) wrong\n' "$fails"
+[ "$fails" -eq 0 ]

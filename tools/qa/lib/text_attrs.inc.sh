@@ -92,6 +92,39 @@ sys.exit(1)
 PYX
 }
 
+text_attrs_enclosing() { # xml ERE -> "l t r b" of the smallest node that ENCLOSES the one whose text or description matches
+  python3 - "$1" "$2" <<'PYX'
+# THE SAME QUOTE-AWARE NODE PATTERN AS THE READERS ABOVE, and for the same reason: `<node [^>]*>` stops at the first '>'
+# inside a content-desc, so a node whose description carries a shell redirect reads as a node with no bounds.
+NODE = "<node(?:[^>\"\x27]|\"[^\"]*\"|\x27[^\x27]*\x27)*>"
+import html, re, sys
+x = open(sys.argv[1], errors='ignore').read()
+pat = re.compile(sys.argv[2])
+def box(n):
+    m = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    return tuple(map(int, m.groups())) if m else None
+nodes = []
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    t = re.search(r' text="([^"]*)"', n); d = re.search(r'content-desc="([^"]*)"', n)
+    tt = html.unescape(t.group(1)) if t else ''
+    dd = html.unescape(d.group(1)) if d else ''
+    nodes.append((n, tt, dd, box(n)))
+# TWO MATCHES IS NOT A READING. Picking one of two nodes that carry the same label reports a box nobody can justify, and
+# the caller would print it as a measurement - so an ambiguous label answers nothing and the row names it NO-SIGNAL.
+hits = [(n, b) for (n, tt, dd, b) in nodes if b and ((tt and pat.search(tt)) or (dd and pat.search(dd)))]
+if len(hits) != 1:
+    sys.exit(1)
+target = hits[0][1]
+outer = [b for (_n, _tt, _dd, b) in nodes if b and b != target
+         and b[0] <= target[0] and b[1] <= target[1] and b[2] >= target[2] and b[3] >= target[3]]
+if not outer:
+    sys.exit(1)
+b = sorted(outer, key=lambda q: (q[2] - q[0]) * (q[3] - q[1]))[0]
+print(b[0], b[1], b[2], b[3])
+PYX
+}
+
 text_attrs_node() { # xml class [attr-file]
   python3 - "$1" "$2" "${3:-}" <<'PYX'
 # A NODE'S ATTRIBUTES CAN CONTAIN '>' AND USUALLY DO: a terminal screen holds shell redirects, so `<node [^>]*>` stops
