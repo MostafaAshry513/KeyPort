@@ -1036,7 +1036,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R16a-TREE-SCROLL | r16_rows.sh | 236 | asserting | - | - | - |
 | R16a-TREE-SCROLL-CTL | r16_rows.sh | 238 | control | - | - | - |
 | RD-DIRTY | subfolder_restart_dirty.sh | 237 | manual | - | - | R18 |
-| RD-DIRTY | subfolder_restart_dirty.sh | 383 | asserting | - | LAYOUT_N | R18 |
+| RD-DIRTY | subfolder_restart_dirty.sh | 405 | asserting | - | LAYOUT_N | R18 |
 | RD-RESTART | subfolder_restart_dirty.sh | 236 | manual | - | - | R18 |
 | RD-RESTART | subfolder_restart_dirty.sh | 251 | asserting | - | - | R18 |
 | RD-SWITCH | subfolder_restart_dirty.sh | 228 | asserting | - | - | R18 |
@@ -1161,13 +1161,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TEP-CWD-ROOT | terminal_exec_probe.sh | 245 | asserting | - | - | F06 |
 | TEP-CWD-SUB | terminal_exec_probe.sh | 291 | asserting | - | - | F06 |
 | TEP-WITNESS | terminal_exec_probe.sh | 221 | asserting | - | - | F06 |
-| TERM-CONTINUES | term_newroot_explicit.sh | 391 | asserting | - | SUB_T (proximity) | R18 |
-| TERM-CONTINUES | term_newroot_explicit.sh | 392 | asserting | - | SUB_T (proximity) | R18 |
+| TERM-CONTINUES | term_newroot_explicit.sh | 405 | asserting | - | SUB_T (proximity) | R18 |
+| TERM-CONTINUES | term_newroot_explicit.sh | 406 | asserting | - | SUB_T (proximity) | R18 |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 157 | manual | - | - | - |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 159 | control | - | - | - |
-| TERM-EXPLICIT | term_newroot_explicit.sh | 359 | asserting | - | - | R18 |
+| TERM-EXPLICIT | term_newroot_explicit.sh | 373 | asserting | - | - | R18 |
 | TERM-FS-READ | term_probe_rows.sh | 141 | asserting | - | - | - |
-| TERM-NEWROOT | term_newroot_explicit.sh | 442 | asserting | - | - | R18 |
+| TERM-NEWROOT | term_newroot_explicit.sh | 456 | asserting | - | - | R18 |
 | TERM-NOTICE-UNGRANTED | term_notice_ungranted.sh | 185 | asserting | - | LSP_N (proximity) | F06 |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 148 | manual | - | - | - |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 149 | asserting | - | - | - |
