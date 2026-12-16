@@ -1381,7 +1381,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                                 // where the dump did not carry it and only the app's own log line did). It is drawn here instead, in
                                 // the pane the user is looking at. This notice is the one message that is not a status message:
                                 // it survives the keystrokes that clear statusMsg (termNotice), because the next key is a key in
-                                // the terminal the sentence is about - so a row may dump it after the user has typed.
+                                // the terminal the sentence is about - so a row may dump it after the user has typed. The status
+                                // line below draws in every state but this one, so the pane needs its own renderer only here.
                                 if (notice.isNotEmpty()) Text(
                                     text = notice,
                                     color = Pal.text2, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 2,
@@ -1451,9 +1452,17 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                                     modifier = Modifier.fillMaxWidth().background(Pal.line).padding(8.dp),
                                 )
                             }
-                            if (!showTerm && !squeezed) Text(
-                                text = if (shortH || squeezed) StatusLine.compact(Syntax.languageName(doc?.scope, doc?.name), cursorText, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) }, statusMsg, trunc = doc?.statusNote)
-                                else StatusLine.text(Syntax.languageName(doc?.scope, doc?.name), cursorText, crumbs, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName, message = statusMsg, trunc = doc?.statusNote),
+                            // THE COMPACT LINE IS DRAWN IN THE STATE IT WAS WRITTEN FOR. The call below chooses
+                            // StatusLine.compact when the window is short or squeezed, but the guard above it used to
+                            // read (!showTerm && !squeezed), so the squeezed half could never be reached: the compact
+                            // renderer has exactly one call site in the tree and the state it names was excluded by the
+                            // line above it. With the keyboard up in landscape the status line was therefore not
+                            // composed at all, which is why the landscape rows L2A, L2B and L6A had no status line to
+                            // read (run 49789853360: "the status line was not on screen (top y=0)"). The guard now
+                            // excludes only the terminal, which draws the pane and carries the message itself.
+                            if (!showTerm) Text(
+                                text = if (shortH || squeezed) StatusLine.compact(Syntax.languageName(doc?.scope, doc?.name), cursorText, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) }, notice, trunc = doc?.statusNote)
+                                else StatusLine.text(Syntax.languageName(doc?.scope, doc?.name), cursorText, crumbs, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName, message = notice, trunc = doc?.statusNote),
                                 color = Pal.text2,
                                 fontSize = 11.sp,
                                 modifier = Modifier.fillMaxWidth().background(Pal.panel)
@@ -1461,24 +1470,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                                     .onGloballyPositioned { statusTop = it.positionInRoot().y.toInt() },
                                 maxLines = 1,
                             )
-                            // THE THIRD RENDERER, FOR THE STATE THE OTHER TWO BOTH SKIP. The status line draws only if
-                            // (!showTerm && !squeezed) and the terminal pane only if (showTerm), so a message set while the
-                            // window is squeezed has no renderer at all - and that is not hypothetical: run 49142011471
-                            // switched the root with the pane hidden and the window squeezed (layout ... squeeze=1 term=0),
-                            // and its dump carried no status-line node at all, so the notice the app had just spoken was
-                            // invisible. TERM-EXPLICIT is that notice. This strip draws whenever a message is set and
-                            // neither renderer above is up, so the squeezed state cannot swallow it; it appears only when
-                            // there is a message, which is why every row that dumps with no message is unaffected.
-                            if (squeezed && notice.isNotEmpty()) Text(
-                                text = notice,
-                                color = Pal.text2, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
-                                modifier = Modifier.fillMaxWidth().background(Pal.panel)
-                                    .padding(horizontal = 8.dp, vertical = 1.dp),
-                            )
                         }
                         // The status bar is not composed while the terminal fills the column, so the floating
-                        // panel must not pad for the position it had before.
-                        if (showTerm || squeezed) androidx.compose.runtime.SideEffect { statusTop = 0 }
+                        // panel must not pad for the position it had before. It is composed in the squeezed
+                        // window now, so that state keeps the position the line actually has.
+                        if (showTerm) androidx.compose.runtime.SideEffect { statusTop = 0 }
                     }
                     // On a phone the open section floats over the editor instead of squeezing it to a sliver.
                     if (sidebar && cfg.screenWidthDp < 600) Box(
