@@ -334,6 +334,16 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private fun say(id: String, msg: String) {
         termNotice = ""
         statusMsg = msg
+        logSaid(id, msg)
+    }
+
+    /**
+     * The log half of [say], on its own, for a message that has to be recorded under an id without taking the standing
+     * notice down. A row should be able to assert which site spoke from the id rather than from the wording: the prose
+     * of a notice is allowed to improve, and a row that quotes it reds on a better sentence, which reads as a product
+     * gap and is not one.
+     */
+    private fun logSaid(id: String, msg: String) {
         if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, LspOutcome.status(id, msg))
     }
 
@@ -2881,10 +2891,13 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             val said =
                 if (projectFsPath() != null) "Terminals keep the folder they started in; Ctrl+Shift+` opens a new one in /$where"
                 else "Terminals keep the folder they started in; Ctrl+Shift+` opens a new one"
-            // Both, and each has a job: the status line keeps it for the dump taken with no terminal on screen, the log
-            // line keeps the id a row asserts, and termNotice is what survives the keys the user types next. say() runs
-            // first because it clears the notice - any newer message takes its place.
+            // Three, and each has a job. The status line keeps it for the dump taken with no terminal on screen. The log
+            // carries two ids: term.cwd, which the switch has always spoken under, and term.notice, which is the one a
+            // row should assert - the id is stable and the sentence is not, so a better sentence does not red a row that
+            // quotes the old one. termNotice is what survives the keys the user types next. say() runs first because it
+            // clears the notice - any newer message takes its place - and logSaid() is the id that must not clear it.
             say("term.cwd", said)
+            logSaid("term.notice", said)
             termNotice = said
         }
     }
