@@ -1532,8 +1532,9 @@ res R01-SAF-2MB "2 MB file opens via SAF in light mode and stays editable (statu
 # row asserts what the instrument can see: the read-only viewer, the note naming the codebase's own window, the caret at the
 # top, and the caret NOT moving when qq is typed. That last one is a discriminator, not a formality: the same two keystrokes
 # move Col by 2 on the editable 2 MB screen in the row above, so "Col unchanged" separates read-only from editable in this
-# run. The document's content is asserted by R01B-GOTO/SCROLL/TAIL/FIND, which read Ln/Col as the viewer scrolls; the drawn
-# pixels are a MANUAL row over the screenshot, because only a person can read a picture.
+# run. The document's content is asserted by R01B-GOTO/SCROLL/TAIL/FIND: they read the viewer header's own "line N of M"
+# (BigViewer.kt:136) as the viewer jumps and scrolls - not Ln/Col, which is the editor's caret and does not exist in the
+# read-only viewer. The drawn pixels are a MANUAL row over the screenshot, because only a person can read a picture.
 OPEN12=0; saf_open big12.txt 10 && OPEN12=1; shot 58-big12
 T=$(texts s58 | grep -c 'big12.txt'); TC=$(grep -c 'text="[^"]' "$OUT/s58.xml" 2>/dev/null)
 WN=0; [ -n "$WMB" ] && WN=$(texts s58 | grep -cF "read-only, first $WMB of")
@@ -1916,10 +1917,23 @@ saf_open big12.txt 10; SAF12="$SAF_REASON"; PRE92=0; dismiss_welcome s92pre || P
 # viewer's dump holds one text node and none of them is the document's own text - the same fact R01-SAF-12MB-TEXT is
 # MANUAL for, and says so. So the row could never pass however the app behaved, and its FAIL said "nodes: 0" about the
 # dump rather than about the jump. It is a screenshot judgement now, the way the drawn first lines already are.
+# THE POSITION IS ON SCREEN NOW, SO THE ROW READS IT INSTEAD OF ASKING A HUMAN. The 12 MB viewer's dump carries no
+# document text - that part was never going to change - but its header is one Text node (BigViewer.kt:136) and since the
+# product started writing "line <current> of <total>" into it from jump() and the scroll settle, the position IS in the
+# dump. A build whose header still says only "<N> lines" cannot be read this way, and that is NO-SIGNAL, not a FAIL and
+# not a screenshot: an absent field is not a reading.
+VLINE() { # $1 = dump name : "<current line> <total lines>" from the viewer header, or nothing when this build prints neither
+  local t; t=$(texts "$1" | grep -o 'line [0-9][0-9,]* of [0-9][0-9,]*' | head -1)
+  [ -n "$t" ] || return 1
+  printf '%s %s\n' "$(printf '%s' "$t" | sed 's/^line //; s/ of .*//; s/,//g')" "$(printf '%s' "$t" | sed 's/.* of //; s/,//g')"
+}
+VL=$(VLINE s92 || true); GL=${VL%% *}; GT=${VL##* }
 if [ "$PRE92" != 0 ]; then
-  resn R01B-GOTO "12 MB viewer: Ctrl+G 5000 shows lines around 5000" "$OVERLAY_UP was up, so the chord was typed into it; counted in s92.xml: $BG 'line of text 49xx/50xx' nodes"
+  resn R01B-GOTO "12 MB viewer: Ctrl+G 5000 shows lines around 5000" "$OVERLAY_UP was up, so the chord was typed into it; the viewer header reads '${VL:-no line number}'"
+elif [ -n "${GL:-}" ]; then
+  res R01B-GOTO "12 MB viewer: Ctrl+G 5000 puts the viewer at line 5000 (its header says line $GL of ${GT:-?})" $([ "$GL" -ge 4990 ] && [ "$GL" -le 5010 ] && echo 1 || echo 0) "the viewer header's own line number after Ctrl+G 5000 + Enter, read out of s92.xml: line $GL of ${GT:-unread}; accepted 4990-5010 because the jump is exact but the row does not assume an off-by-one convention; $BG 'line of text 49xx/50xx' nodes, because a 12 MB viewer's dump carries no document text and this header number is the one position signal there is"
 else
-  resm R01B-GOTO "12 MB viewer: Ctrl+G 5000 shows lines around 5000 (MANUAL, the picture is the evidence: a 12 MB viewer's dump carries no document text)" 0 "s92.xml carries $BG 'line of text 49xx/50xx' nodes and the file's own text is not in this dump at all (see R01-SAF-12MB-TEXT), so the jump is judged from 92-big12-goto.png"
+  resn R01B-GOTO "12 MB viewer: Ctrl+G 5000 shows lines around 5000" "this build's viewer header carries no 'line N of M' (s92.xml has $BG 'line of text 49xx/50xx' nodes and the file's own text is not in the dump at all, see R01-SAF-12MB-TEXT), so the jump cannot be read from a dump on this build; 92-big12-goto.png is what a human would judge"
 fi
 # Which mode is this tab in? LargeOpen cuts a file over the light threshold to the first VIEW_BYTES, read-only, and the
 # status bar is where that is visible: "read-only". Every large-file row below asserts it first.
@@ -1933,22 +1947,39 @@ if [ -z "$WMB" ]; then
 else
   res R01B-TRUNC "the truncation is on screen before anyone types and names the codebase's window: status line '${TR:-none}' against NORMAL_MAX_BYTES ${WMB} MB" $([ "$PRE92" = 0 ] && [ -n "$TRN" ] && [ "$TRN" = "$WMB" ] && echo 1 || echo 0) "$([ "$PRE92" = 0 ] || echo "$OVERLAY_UP; ")see s92 dump"
 fi
-# R01b scroll: the highest visible line number must increase after a swipe (the viewer renders a window, it does not load the file)
+# R01b scroll: the viewer must move its window on a scroll key IT RECEIVED, and the move is read from its own header.
+# THE VIEWER ALREADY HANDLES KEYBOARD SCROLLING. BigViewer.handleKey maps PAGE_DOWN/SPACE to jump(top + page)
+# (BigViewer.kt:95), DPAD_DOWN/UP to jump(top +/- 1) (:93-94), and MainActivity routes EVERY key to the open viewer before
+# any other surface (MainActivity.kt:1961-1965), so a Page Down does reach it on this product. What did not exist was the
+# number on screen; product 759ba0b9 writes "line <current> of <total>" into the header from jump(), and the row reads it.
+# DELIVERY IS THE LOG'S WITNESS, NOT THE SCREEN'S. The app logs every key before any view sees it (MainActivity.kt:1960,
+# "dpad-key code=... action=0"), so a Page Down the app never logged is NO-SIGNAL - a harness problem - and a logged Page
+# Down that leaves the header where it was is a FAIL, because the viewer received the key and did not move. An identical
+# screen is neither: a swipe reached nothing in BigViewer.kt before product 6b1a6a2e (which added a drag, routed through
+# jump() so the header follows it), so screen-diffing would file a product gap as a gesture problem - the false-excuse
+# direction - and that is why the old identical-screen guard is gone rather than kept. The swipe stays out of the verdict:
+# the drag is a second route to the same move and this row measures the key, which is the app's primary input; a touch
+# leg can be added beside it without touching these four outcomes.
 LASTV() { texts "$1" | grep -o 'line of text [0-9]*' | sed 's/.* //' | sort -n | tail -1; }
-VB=$(LASTV s92); H0=$(sha)
-adb shell input swipe 400 1000 400 400 300; sleep 2; adb shell input swipe 400 1000 400 400 300; sleep 2
-shot 92b-big12-scroll; texts s92b >/dev/null; VA=$(LASTV s92b); H1=$(sha)
-# THE GESTURE HAS TO BE SHOWN TO HAVE LANDED. A swipe that the surface never received leaves the screen identical, and
-# the row then reports "the viewer does not scroll" about a surface it never touched. Identical screen = NO-SIGNAL
-# about the gesture; a screen that changed while the line number did not rise is the product's answer.
-if [ "$H0" = "$H1" ]; then
-  resn R01B-SCROLL "12 MB viewer scrolls: the highest visible line number rises (before ${VB:-none}, after ${VA:-none})" "the screen is byte-identical after two swipes ($H0), so the gesture never reached the surface; before ${VB:-none}, after ${VA:-none}"
+VL0=$(VLINE s92 || true); LB=${VL0%% *}
+SC_MARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null)
+adb shell input keyevent 93; sleep 1; adb shell input keyevent 93; sleep 2
+SC_SEEN=no; SC_LINE=; SCW=0
+while [ "$SCW" -lt 10 ]; do
+  SCW=$((SCW+1))
+  SC_LINE=$(tail -n +$(( ${SC_MARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -m1 'dpad-key code=93 action=0')
+  [ -n "$SC_LINE" ] && { SC_SEEN=yes; break; }
+  sleep 1
+done
+shot 92b-big12-scroll; texts s92b >/dev/null; VL1=$(VLINE s92b || true); LA=${VL1%% *}; VA=$(LASTV s92b)
+if [ -z "${LB:-}" ] || [ -z "${LA:-}" ]; then
+  resn R01B-SCROLL "12 MB viewer scrolls on a delivered Page Down (header before '${LB:-none}', after '${LA:-none}')" "this build's viewer header carries no 'line N of M' (before '${LB:-none}', after '${LA:-none}'), so a scroll cannot be read from a dump on this build; the key was $([ "$SC_SEEN" = yes ] && echo delivered || echo not delivered); 92b-big12-scroll.png is what a human would judge"
+elif [ "$SC_SEEN" != yes ]; then
+  resn R01B-SCROLL "12 MB viewer scrolls on a delivered Page Down (header line $LB -> $LA)" "the app logged no Page Down in the 10s after the press - no 'dpad-key code=93 action=0' line after the mark - so nothing in this run says the viewer received a scroll key; the header read line $LB before and $LA after, and that difference is not attributed to the key"
+elif [ "$LA" -gt "$LB" ]; then
+  res R01B-SCROLL "12 MB viewer scrolls on a delivered Page Down (header line $LB -> $LA)" 1 "the app logged the key ('$SC_LINE') and the viewer's own header line number moved $LB -> $LA across two Page Downs, read out of s92.xml and s92b.xml; 'line of text N' nodes after ${VA:-none}, because a 12 MB viewer's dump carries no document text and the header is the one position signal there is"
 else
-  # THE EVIDENCE CELL HAS TO CARRY THE NUMBERS THE VERDICT RESTS ON. It said only "see 92b-big12-scroll.png" while the
-  # decision was VB against VA - the same defect F18-BRACKET's comment describes fixing one block above. And the numbers
-  # themselves are not in the dump: a 12 MB viewer's dump carries no 'line of text N' nodes, so the rise is a screenshot
-  # judgement, the same one R01-SAF-12MB-TEXT already is.
-  resm R01B-SCROLL "12 MB viewer scrolls: the highest visible line number rises (MANUAL, the picture is the evidence: a 12 MB viewer's dump carries no document text)" 0 "the screen changed after two swipes (before $H0, after $H1), so the gesture reached the surface; 'line of text N' nodes before ${VB:-none}, after ${VA:-none} - the dump does not carry them, so the rise is judged from 92b-big12-scroll.png"
+  res R01B-SCROLL "12 MB viewer scrolls on a delivered Page Down (header line stayed $LB)" 0 "the app logged the key ('$SC_LINE') and the viewer's header line number did not move ($LB -> $LA): the viewer received a scroll key and did not scroll; 'line of text N' nodes after ${VA:-none}"
 fi
 # THE FIND BAR ON A TRUNCATED TAB HAS TO ANSWER. Run 48225957126 recorded "ANR in app.keyport.ide ... Waited 5000ms for
 # KeyEvent(SPACE)" between R01B-SCROLL and R01B-FIND, while this tab's find bar was being typed into: one keystroke ran a
