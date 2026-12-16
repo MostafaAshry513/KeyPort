@@ -257,6 +257,63 @@ def read_ledger(path):
     return sha, rows
 
 
+NODE_RE = re.compile(r"<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>")
+
+
+def packages_matching(body, needle):
+    """Every package whose nodes carry this needle - which window the needle actually names."""
+    out = set()
+    for m in NODE_RE.finditer(body):
+        n = m.group(0)
+        if needle not in n:
+            continue
+        pk = re.search(r'package="([^"]*)"', n)
+        out.add(pk.group(1) if pk else '?')
+    return out
+
+
+def check_external(scripts_dir, roots):
+    """A needle that names another app's window has to name that app.
+
+    THE RULE, AND WHERE IT COMES FROM. Three guards in one night matched the wrong node: a folder dump asked for 'sub/'
+    where the app renders `text = row.name`; the palette matched its own echo of what had been typed; and a picker guard
+    asked for text="Files" when "Files" is the app's own explorer label. The first is caught by the needle check, the
+    other two are the same shape - a bare word that also appears somewhere else. What is enforceable is not what a guard
+    MEANT: it is that a needle naming a window outside this app must carry package="..." or resource-id="...". A bare
+    word is not the name of anything.
+
+    THE EVIDENCE DECIDES WHICH NEEDLES ARE EXTERNAL, not a list of words: the artifacts we hold are parsed for the nodes
+    that carry each needle, and a needle that matches a node in a package that is not this app is external. A needle that
+    also matches our own UI is ours and is left alone - 'flow.py' and 'Close palette' are this app's own words, and a
+    rule that redded them would be the fourth guard matching the wrong thing.
+    """
+    needles, _dynamic = read_needles(scripts_dir)
+    reds, judged = [], set()
+    cache = {}
+    for script, n, dump, needle, kind in needles:
+        if 'package="' in needle or 'resource-id="' in needle:
+            continue
+        key = (dump, script)
+        if key not in cache:
+            cache[key] = artifacts_for(dump, roots, script)
+        art = cache[key]
+        if art is None:
+            continue
+        try:
+            body = open(art, encoding='utf-8', errors='ignore').read()
+        except OSError:
+            continue
+        pkgs = packages_matching(body, needle)
+        if not pkgs:
+            continue
+        judged.add((script, needle))
+        external = sorted(p for p in pkgs if p not in ('app.keyport.ide', '?'))
+        if external and 'app.keyport.ide' not in pkgs:
+            reds.append('%s:%d  needle %r names %s, not this app, and carries no package= or resource-id= (judged '
+                        'against %s)' % (script, n, needle, ', '.join(external), art))
+    return reds, len(judged)
+
+
 def live_allowances(scripts_dir):
     """{row id: the allowance's last day} for every declaration this tree carries that is still in date."""
     out = {}
@@ -452,6 +509,22 @@ def self_test():
             globals()['NEEDLE_RE'] = real
         case('a sabotaged matcher makes the witnessed needle red, so the case above can fail',
              1, len([x for x in reds3 if 'text="sub"' in x]))
+
+        # A NEEDLE THAT NAMES ANOTHER APP HAS TO NAME IT. Two needles on the same dump: one bare word that appears only in
+        # DocumentsUI's dialog, and one that carries the package. The bare one reds; the qualified one does not.
+        ext_art = os.path.join(d, 'art2', 'b_rows.sh-0', 'out')
+        _mk(ext_art, 'picker-confirm.xml',
+            '<node text="ALLOW" package="com.google.android.documentsui" class="android.widget.Button" />'
+            '<node text="inner.py" package="app.keyport.ide" class="android.widget.TextView" />')
+        _mk(s, 'b_rows.sh', "xml_has picker-confirm 'ALLOW'\n"
+                            "xml_has picker-confirm 'package=\"com.google.android.documentsui\"'\n"
+                            "xml_has picker-confirm 'inner.py'\n")
+        ext_reds, ext_judged = check_external(s, [os.path.join(d, 'art2')])
+        case('a bare word that only another app renders reds, naming the package and the file',
+             ["b_rows.sh:1  needle 'ALLOW' names com.google.android.documentsui, not this app, and carries no package= "
+              "or resource-id= (judged against %s)" % os.path.join(ext_art, 'picker-confirm.xml')],
+             [x for x in ext_reds if "'ALLOW'" in x])
+        case('a qualified needle and one that is our own UI are not reds', [], ext_reds[1:] if len(ext_reds) > 1 else [])
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
@@ -492,16 +565,20 @@ def main(argv):
             print('needle witness: --needles needs at least one --artifacts DIR to judge against', file=sys.stderr)
             return 2
         reds, debt, dynamic, total, judged = check_needles(scripts, roots)
+        ext_reds, ext_judged = check_external(scripts, roots)
         for x in debt:
             print('  debt ' + x)
         for x in dynamic:
             print('  note %s:%d: a needle that is not a literal, not checkable: %s' % x)
         for x in reds:
             print('  RED ' + x)
+        for x in ext_reds:
+            print('  RED ' + x)
         print('needle witness: %d literal needle(s) in %s, %d judged against %d dump name(s), %d red, %d debt, '
-              '%d dynamic' % (total, os.path.basename(scripts), judged, len(set(n[2] for n in read_needles(scripts)[0])),
-                              len(reds), len(debt), len(dynamic)))
-        return 1 if reds else 0
+              '%d dynamic; %d needle(s) name another app and %d of those name it' %
+              (total, os.path.basename(scripts), judged, len(set(n[2] for n in read_needles(scripts)[0])),
+               len(reds), len(debt), len(dynamic), ext_judged, ext_judged - len(ext_reds)))
+        return 1 if (reds or ext_reds) else 0
     if mode == '--since':
         reds, debt, refused = check_since(scripts, ledgers)
         for name in refused:
