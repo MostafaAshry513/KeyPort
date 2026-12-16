@@ -770,3 +770,65 @@ Limits:
   reading anything from it; a run that found another app's window there would be NO-SIGNAL, not a verdict either way.
 
 Not covered: any geometry other than 2400x1080, 1604x720 and 2000x1200, and every row the two scripts do not declare.
+
+---
+
+## 2026-12-16 - run 49869397705 (the eleven) on 6b1a6a2e
+
+- Product: `6b1a6a2e2799d52b622c5ce02d3f612b8527936d`, build run `49845460744`
+- Harness: `ef5f5133527fd49134eb70175fbfae8a9fd4da23` (branch `qa/land-keyboard-flow`)
+- Ledgers: `multi-run_f01_f22.sh` and `multi-caret_rows.sh` from this run; each names the product sha, the build run and the
+  harness in its own header
+- Every job in the run is green, including the merge job, which now refuses when a rows leg is not: this is the first
+  eleven-certifying run where the aggregate could not have called itself green over a red leg
+- Declared population: 50 ids across the two ledgers - 46 scoring and 4 control-only (F04-FIND-REQUERY-TAB-CTL,
+  F04-GOTO-TAB-CTL, F10-FONT-CTL, F10-WRAP-CTL, which satisfy no clause)
+- All 50 have a row in this run and all 50 are PASS: F04 8, F09 5, F10 11, F11 3, F15 3, F16 1, F18 2, F19 4, F21 2, R01B 9,
+  R09 2. `run_f01_f22.sh` wrote 111 rows, 107 PASS and 4 MANUAL with no FAIL; the four are the three ANR instrument rows
+  (ANR-STALL, ANR-INDUCE, ANR-TRACE - each NO-SIGNAL, each bought by its own `# no-signal allowed:` line to 2026-12-20) and
+  R01-SAF-12MB-TEXT, whose evidence is a screenshot by design
+
+Points, derived from ROADMAP's effort table rather than from row arithmetic: F04 1.4 + F09 1.4 + F10 1.4 + F11 1.4 +
+F15 1.4 + F16 1.0 + F18 0.7 + F19 1.5 + F21 0.3 + R09 1.4 + R01b 1.5 = 13.4 of 100. With the 2.8 already certified on
+6c3ce185 (F03 1.8 and R18 1.0, run 49784837780), the bar is 16.2 of 100 measured on product `6b1a6a2e`.
+
+What the R01B rows measure, and why it took three attempts: both rows now name the surface they read - the editor, a
+read-only tab truncated at the cap, with "read-only, first 1 of 14 MB" as the evidence the cap applied - and the reading is
+the editor's own status line. The first attempt looked for a viewer header that is never composed for a text file, because
+openUri caps the read at 1 MB and only routes a binary to the viewer; the second named the absent field honestly and
+measured nothing. A certificate that says what its rows measure is worth more than one that only says they passed.
+
+Scope: find, replace and go-to-line including a tab opened with Ctrl+N; find in files; the line commands, wrap, zoom and
+font steps with their controls; diagnostics and the Problems list; snippets with tab stops; the markdown preview; bracket
+jump and outline; charset, BOM and line-ending round trips byte for byte; the emulator's ABI and log lines; replace in
+files with undo restoring the file exactly; and the 12 MB file, which is a truncated read-only editor tab rather than a
+viewer tab, with Ctrl+G landing at "Ln 5000, Col 1" and two Page Downs moving the status line 5000 to 5038.
+
+The merged ledger, and what it does and does not carry: `multi-results.md` is the union of the three legs and is 153 rows
+over 147 distinct ids (ENV-KVM and ENV-ADB appear once per leg, MULTI five times), 145 PASS and 8 MANUAL. The 8 are the
+four in the run_f01_f22 leg named above plus COLD-TYPE-NOWAIT and three MULTI rows, so a reader holding only the union sees
+8 and needs this line to reconcile it. The union has no `Tested build:` line of its own while both legs do - it starts at the
+table header - and that is the first live instance of the merge-side provenance gap the report-only provenance check names.
+The population claim here is the check's, not the ledger's: all three MULTI rows read "this ledger makes no population
+claim for this script", so "50 of 50" rests on row_population_check (106 of 106 for run_f01_f22.sh, 31 of 31 for
+caret_rows.sh) and on QA's own cross-read of the merged table, not on anything the union asserts about itself.
+
+One index gap, named rather than hidden: F19-CRLF and F19-LF are written ids that ROW_INDEX does not carry. Both are among
+the eleven's F19 rows and both PASS here, so it is an index gap and not a missing row; it is queued as its own item.
+
+Limits:
+
+- The ALL row's crash evidence is pid equality across the monkey stream (27711 before, 27711 after) plus one live app
+  process at the end. This image prints `PID:` and not `Process:`, so the row cannot name the pids it ran under and names no
+  removal line either way: a crash-and-relaunch inside the stream would still have to change that pid, but the row does not
+  read the log for one.
+- The three ANR rows measured nothing in this run and their declarations say so to 2026-12-20; this certificate does not
+  claim the ANR defect is covered, only that the rows around it were judged.
+- The eleven's rows are the product reading here; nothing in this entry covers the matrix's 12 NO-SIGNAL cases per screen,
+  which name an overlay the case itself dispatched.
+- A truncated tab's dump carries no document text, so the 12 MB rows read the status line and the app's own key log, not the
+  document's contents.
+- `fc2a9889`, the tip of `fix/keyport`, differs from the certified `6b1a6a2e` only in comments - it corrects BigViewer's
+  stale class doc and changes no code - which is why the certified binary is the one the tip produces.
+
+Not covered: every row the two scripts do not declare, and every step outside the eleven.
