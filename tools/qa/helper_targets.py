@@ -16,6 +16,14 @@ HOW THE PYTHON ENTRIES WERE CHOSEN, and what that costs
   the same as "the most important thing in the file": a subject whose most-called helper is trivial will report that
   breaking it does not red it, and that is a finding about the fixture rather than about the helper.
 
+  THE NUMBER IS CALLS MADE BY THE SELF_TEST, counted by wrapping the helper and running the subject's self_test, and not
+  call sites of the helper in the file. A call-site count is the wrong measure for the purpose: the helper a subject leans
+  on hardest usually sits in one check() and is entered once per fixture, so generator_selfread_check.py has ONE `probe(`
+  site and TEN calls - a site count cannot tell that apart from a fixture that touches the helper once. Measured this way
+  on 2026-12-16: control_assert 14, evidence_token_check 12, allowance_check 16, aggregate_counts 10,
+  generator_selfread_check 10. The number is a comment that nothing reds on (mutation_harness reads the function name and
+  never this field), so it is recorded with its measurement and its method rather than left as a remembered figure.
+
 THE SHELL ENTRIES are the ones that source a subject from the tree. The other eighteen build their subject by extracting a
 block out of a bigger file or by driving a fake tool, and each needs its declaration written by hand. They are absent from
 this table on purpose: an absent declaration is a finding, not a pass.
@@ -23,15 +31,18 @@ this table on purpose: an absent declaration is a finding, not a pass.
 USAGE  read by mutation_harness.py --helper
 """
 TARGETS = {
-    # ---- python: the helper its self_test calls most, and how many times it is called there
-    'aggregate_counts.py':          ('aggregate', 5),
+    # ---- python: the helper its self_test calls most, and how many times the self_test calls it
+    'aggregate_counts.py':          ('aggregate', 10),
     # The entry-fields check exists because a field nobody looked at reded a gate. Its target is problems_for and not
     # sources_hash: the hash helper is a pure sha256 with no comparison in it for an operator to invert, so a declaration
     # pointing at it can never be flipped and the walk reported the fixture as unable to fail. problems_for is what the
     # self_test actually leans on (seven calls) and it holds the rule under test - "the list and the hash disagree".
     'entry_fields_check.py':        ('problems_for', 7),
     'aggregate_expected_check.py':  ('check', 1),
-    'allowance_check.py':           ('check', 2),
+    # Sixteen calls, not the two this line read until 2026-12-16: the self_test drives check() over its fixtures, so the
+    # count is what a wrapper around check() observes during the run. The old 2 matched neither the file's call sites
+    # (seven) nor the calls (sixteen).
+    'allowance_check.py':           ('check', 16),
     'allowance_entry_check.py':     ('check', 2),
     'anr_reader_check.py':          ('scan', 1),
     'anr_setup_check.py':           ('check', 1),
@@ -40,15 +51,18 @@ TARGETS = {
     # THE TWO TOOLS LANDED ON 2026-12-15, declared rather than baselined: a tool added today is not admitted debt. Each
     # target is the function its self-test leans on and the one whose comparison an operator can invert.
     #   classify  decides FILE / COMMAND / TABLE / NONE for a cell, which is the whole verdict of the check; its
-    #             self-test calls it through check() on four fixtures, one per shape.
+    #             self-test calls it through check() on four fixtures, one per shape, which is twelve classify calls in all
+    #             (three per check), so the number beside it is 12 and not the four fixtures.
     #   probe     decides CLEAN / SELFREAD / UNRUNNABLE for a generator, which is the whole verdict of the instrument;
-    #             its self-test drives it through check() on three registered fixtures.
-    'evidence_token_check.py':      ('classify', 4),
-    # THE COUNT IS CALL SITES OF `probe(` IN THE FILE, the def excluded, measured 2026-12-16 after QA's block pass:
-    # 1. It read 3 before that pass and QA reported 6; neither is what a call count of this file gives, and the number is
-    # a comment that nothing reds on, so it is recorded with its measurement rather than with a guess. If the convention
-    # is something else - calls made by the SELF-TEST rather than by the file - this line is the place to say so.
-    'generator_selfread_check.py':  ('probe', 1),
+    #             its self-test drives it through check() on eleven fixtures, ten of which reach probe (one returns before
+    #             it), so the number beside it is 10.
+    'evidence_token_check.py':      ('classify', 12),
+    # TEN CALLS, MEASURED BY WRAPPING probe() AND RUNNING THE self_test, which is the method the header states. This line
+    # read 3 before QA's block pass (the fixture count then) and 1 for a few hours (a call-site count: `probe(` appears
+    # once in the file, at :273 inside check()). Neither is the number the header asks for, and the site count is the one
+    # that cannot answer the question the table exists for - one site entered once per fixture looks the same as a fixture
+    # that touches the helper once.
+    'generator_selfread_check.py':  ('probe', 10),
     # The two helpers below are the ANR arm's and the cold-start split's: each self_test drives its filter (or its
     # arithmetic) through the function named here, so breaking that function has to red the fixture.
     'anr_stallwatch.py':            ('watch_file', 2),
