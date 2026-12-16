@@ -21,7 +21,13 @@ import androidx.compose.ui.unit.sp
 import java.io.File
 
 /**
- * Read-only windowed viewer for files too big to load into the editor (over 8 MB).
+ * Read-only windowed viewer for what the editor cannot open at all: a binary file. A TEXT FILE OVER THE CAP IS NOT
+ * THIS VIEWER'S JOB. openUri reads a text file past the cap only as far as its window, truncates it, and hands it to
+ * the editor with its own note ("read-only, first 1 of N MB", from [LargeOpen.prepare]); only a null from prepare -
+ * which is what a binary file returns - reaches [MainActivity.showBigViewer], and both call sites sit inside that
+ * null check. This doc used to say "files too big to load into the editor (over 8 MB)", which is the routing openUri
+ * replaced: read that way, Ctrl+G on a 12 MB text file looks like it lands here, and a row written against it
+ * measures a screen this viewer never draws.
  * Only the visible lines are read, through [LargeFileIndex]. Keys: arrows, PgUp/PgDn, Home/End (first/last line),
  * Ctrl+G go to line, "/" or Ctrl+F find (case-insensitive), "n" next match, Esc/q close. A vertical drag scrolls the
  * window too, by whole rows, through the same [BigViewerState.jump] every key uses.
@@ -59,6 +65,9 @@ class BigViewerState(val title: String, val file: File) {
      * The window's first line, written wherever the window moves. [top] changes in exactly two places - [jump] and a
      * successful [find] - so the position is written in one helper both call, rather than beside each move where the
      * next one added would forget it.
+     *
+     * It serves THIS viewer only. On the editor surface - where a text file over the cap actually opens - the
+     * position is the editor's own status line ("Ln 5000, Col 1"), which this helper never writes.
      */
     private fun sayPosition() {
         val n = index?.lineCount ?: return
