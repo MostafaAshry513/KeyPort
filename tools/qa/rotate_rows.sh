@@ -19,6 +19,7 @@
 APK=$1; OUT=${2:-rotate-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
+. "$(dirname "$0")/lib/hotexit_verdict.inc.sh"   # f20tab_hotexit_ok: the F20-HOTEXIT-TAB verdict, one definition
 . "$(dirname "$0")/lib/precondition.inc.sh"   # precondition_unmet: a row that could not see its subject is NO-SIGNAL
 . "$(dirname "$0")/lib/rows.inc.sh"           # resn(): the NO-SIGNAL emitter, one definition
 . "$(dirname "$0")/lib/row_cells.inc.sh"      # res(): the row emitter and its cell escaping, one definition
@@ -330,7 +331,6 @@ else
 fi
 
 
-f20tab_hotexit_ok() { [ "${1:-0}" -ge 1 ] && echo 1 || echo 0; }                  # $1 nodes holding the text after the restart
 fresh clear; FRESH_RC=$?; WD3=0; dismiss_welcome s15tw || WD3=1; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "keep"; sleep 1
 dismiss_ime s15tpostime || true
 texts s15tpre >/dev/null; KTW=$(edit_reached s15tpre keep 5); [ "$WD3" = 1 ] && KTW="the Welcome screen could not be dismissed"
