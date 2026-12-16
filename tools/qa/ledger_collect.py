@@ -33,6 +33,24 @@ USAGE
     rows workflow shows up as "not on the list" the first night it runs, which is how it gets added.
 
     Exit 0 clean, 1 when the API could not be read, 2 on a self-test failure.
+
+WHEN A CALL FAILS
+    On 2026-12-16 the nightly collector had read 116 runs when one artifacts call came back as
+    "unexpected end of JSON input". It exited 1 with nothing written, because records were only written
+    after the whole loop, and nothing said how far it had got - a night's reading indistinguishable from
+    a night with no rows. Three things changed:
+
+    Every gh call is retried, bounded (ATTEMPTS), because a truncated body and a 500 are the same
+    failure to this program and both are usually gone on the next call. The retries are logged.
+
+    Records are written per run and flushed, so a collection that stops leaves every record read before
+    the stop. The ledger is append-only and deduped on (run, job, row, verdict), so a partial night is
+    completed by the next one without reading anything twice.
+
+    A call that still fails after every attempt ends the run with a STOPPED line naming the run and the
+    artifact it stopped at and a second line carrying runs read of runs listed, files parsed and records
+    appended. Exit stays 1: the collection did not finish, and a reader must not mistake it for one that
+    did.
 """
 import argparse
 import datetime
@@ -42,6 +60,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 # PRECONDITION is its own state, and deliberately not SKIP: SKIP means the row did not apply to this
 # build, PRECONDITION means the row ran and its setup did not hold, so it says nothing about the
@@ -52,6 +71,12 @@ VERDICTS = ('PASS', 'FAIL', 'MANUAL', 'NO-SIGNAL', 'NO-CONTROL', 'SKIP', 'PRECON
 ROW_FILE = re.compile(r'(^|/)(results\.md|results-[^/]+\.md|apk-check\.txt|[a-z0-9_-]+-check\.txt)$')
 NOT_ROW_FILE = re.compile(r'(^|/)(aggregate\.md|README[^/]*|.*\.json)$')
 HEADER_WORDS = ('row', 'step', 'job', 'feature', 'id', 'check')
+# Bounded, and short: a transient failure heals in seconds or not at all. Three attempts cost ~6s when
+# the failure is permanent, which is cheaper than the night it costs to give up on the first one.
+ATTEMPTS = 3
+RETRY_BACKOFF = 2.0
+# The seam the self-test uses to drive the retry without waiting for it.
+SLEEP = time.sleep
 TESTED_BUILD = re.compile(r'Tested build: run (\d+)')
 
 # The workflows whose artifacts carry row tables. Extend it when a new rows workflow lands; the count of
@@ -143,10 +168,82 @@ def parse_rows(text):
     return out
 
 
-def _gh(args, check=True):
-    p = subprocess.run(['gh'] + args, capture_output=True, text=True)
-    if check and p.returncode != 0:
-        raise RuntimeError('gh %s failed: %s' % (' '.join(args), p.stderr.strip()[:400]))
+class ApiError(RuntimeError):
+    """A gh call that was still failing after every attempt. Carries how many attempts were made."""
+
+    def __init__(self, msg, attempts):
+        RuntimeError.__init__(self, msg)
+        self.attempts = attempts
+
+
+class Stopped(Exception):
+    """The collection stopped on an ApiError, carrying where it stopped and how far it got.
+
+    The ApiError alone says which call died; this carries the counters beside it, because a ledger that
+    stops is worth reading only if it says which run it stopped at and what it had already written.
+    """
+
+    def __init__(self, err, progress, run, artifact):
+        Exception.__init__(self, str(err))
+        self.err = err
+        self.progress = dict(progress)
+        self.run = run or {}
+        self.artifact = artifact
+
+
+def stop_lines(e):
+    """The two lines a stopped collection prints: where it stopped, and how far it got."""
+    p = e.progress
+    if e.run:
+        where = 'run %s (%s) %s' % (e.run.get('id', '?'), e.run.get('name') or '(unnamed)',
+                                    'artifact %s' % e.artifact if e.artifact
+                                    else 'listing its artifacts')
+    else:
+        where = 'the run listing'
+    return [
+        'STOPPED at %s: %s' % (where, e.err),
+        'STOPPED: runs read %d of %d, files parsed %d, records appended %d; every record written '
+        'before this point is in the ledger' % (p.get('runs_done', 0), p.get('runs_total', 0),
+                                                p.get('files_parsed', 0), p.get('records', 0)),
+    ]
+
+
+def _run_gh(args):
+    """The one place this program spawns gh. A seam, so the retry can be driven without a network."""
+    return subprocess.run(['gh'] + args, capture_output=True, text=True)
+
+
+def _gh(args, check=True, parse=None, attempts=ATTEMPTS, backoff=RETRY_BACKOFF, sleep=None, log=None):
+    """Run gh, retrying a failed call a bounded number of times.
+
+    parse runs INSIDE the loop, so a body that does not decode is retried exactly like a non-zero exit:
+    a truncated response is the same failure one layer up, and this program cannot tell them apart.
+
+    check=False keeps the old contract for the calls that tolerate failure (download, head_sha): they get
+    the retries and then the last process back instead of an exception, so one missing artifact does not
+    end the night.
+    """
+    last = ''
+    p = None
+    for i in range(1, attempts + 1):
+        p = _run_gh(args)
+        if p.returncode == 0:
+            if parse is None:
+                return p
+            try:
+                return parse(p.stdout)
+            except ValueError as e:
+                last = 'unreadable JSON: %s' % e
+        else:
+            last = (p.stderr or '').strip()[:400] or 'exit %d' % p.returncode
+        if i < attempts:
+            (log or (lambda m: sys.stderr.write(m + '\n')))(
+                'gh %s: attempt %d of %d failed (%s); retrying'
+                % (' '.join(args), i, attempts, last))
+            (sleep or SLEEP)(backoff * (2 ** (i - 1)))
+    if check:
+        raise ApiError('gh %s failed after %d attempts: %s'
+                       % (' '.join(args), attempts, last), attempts)
     return p
 
 
@@ -157,19 +254,22 @@ def _ndjson(text):
             yield json.loads(line)
 
 
+def _gh_json(args):
+    return _gh(args, parse=lambda out: list(_ndjson(out)))
+
+
 def list_runs(repo, since):
     """Completed runs created on or after `since`, newest first."""
-    p = _gh(['api', '--paginate',
-             'repos/%s/actions/runs?per_page=100&created=>=%s' % (repo, since),
-             '--jq', '.workflow_runs[] | {id, name, head_sha, created_at, updated_at, status, conclusion}'])
-    runs = [r for r in _ndjson(p.stdout)]
+    runs = _gh_json(['api', '--paginate',
+                     'repos/%s/actions/runs?per_page=100&created=>=%s' % (repo, since),
+                     '--jq', '.workflow_runs[] | {id, name, head_sha, created_at, updated_at, status, conclusion}'])
     return [r for r in runs if r.get('status') == 'completed']
 
 
 def list_artifacts(repo, run_id):
-    p = _gh(['api', 'repos/%s/actions/runs/%s/artifacts' % (repo, run_id),
-             '--jq', '.artifacts[] | {name, expired}'])
-    return [a for a in _ndjson(p.stdout) if not a.get('expired')]
+    arts = _gh_json(['api', 'repos/%s/actions/runs/%s/artifacts' % (repo, run_id),
+                     '--jq', '.artifacts[] | {name, expired}'])
+    return [a for a in arts if not a.get('expired')]
 
 
 def download(repo, run_id, name, dest):
@@ -201,10 +301,23 @@ def existing_keys(path):
     return keys
 
 
+def _write(fh, recs):
+    """Append records and flush. Per run, not per night: a stop must not cost what was already read."""
+    if fh is None or not recs:
+        return
+    for rec in recs:
+        fh.write(json.dumps(rec, sort_keys=True) + '\n')
+    fh.flush()
+
+
 def collect(repo, ledger, days, workdir, dry_run, log, workflows=ROW_WORKFLOWS):
     since = (datetime.datetime.now(datetime.timezone.utc)
              - datetime.timedelta(days=days)).strftime('%Y-%m-%dT%H:%M:%SZ')
-    runs = list_runs(repo, since)
+    progress = {'runs_total': 0, 'runs_done': 0, 'files_parsed': 0, 'records': 0}
+    try:
+        runs = list_runs(repo, since)
+    except ApiError as e:
+        raise Stopped(e, progress, {}, '')
     log('runs completed since %s: %d' % (since, len(runs)))
     skipped = {}
     kept = []
@@ -215,54 +328,81 @@ def collect(repo, ledger, days, workdir, dry_run, log, workflows=ROW_WORKFLOWS):
         kept.append(run)
     runs = kept
     log('runs on the rows-workflow list: %d' % len(runs))
+    progress['runs_total'] = len(runs)
     keys = existing_keys(ledger)
     shas = {}
     new = []
     parsed_files = 0
-    for run in runs:
-        arts = list_artifacts(repo, run['id'])
-        if not arts:
-            continue
-        for art in arts:
-            dest = os.path.join(workdir, str(run['id']), art['name'])
-            if not download(repo, run['id'], art['name'], dest):
-                log('run %s artifact %s: download failed' % (run['id'], art['name']))
-                continue
-            for root, _dirs, files in os.walk(dest):
-                for fn in sorted(files):
-                    path = os.path.join(root, fn)
-                    if NOT_ROW_FILE.search(path) or not ROW_FILE.search(path):
+    # RECORDS ARE WRITTEN AS THEY ARE READ. Before this cut the whole night was held in `new` and written
+    # after the loop, so the first failed call discarded every record read before it - 116 runs of work
+    # behind one exit code. The ledger is append-only and deduped on (run, job, row, verdict), so a partial
+    # night is completed by the next one without anything being written twice.
+    fh = None
+    if not dry_run:
+        os.makedirs(os.path.dirname(os.path.abspath(ledger)) or '.', exist_ok=True)
+        fh = open(ledger, 'a', encoding='utf-8')
+    try:
+        for run in runs:
+            got = []
+            artifact = ''
+            try:
+                arts = list_artifacts(repo, run['id'])
+                for art in arts:
+                    artifact = art['name']
+                    dest = os.path.join(workdir, str(run['id']), art['name'])
+                    if not download(repo, run['id'], art['name'], dest):
+                        log('run %s artifact %s: download failed' % (run['id'], art['name']))
                         continue
-                    text = open(path, encoding='utf-8', errors='replace').read()
-                    rows = parse_rows(text)
-                    if not rows:
-                        continue
-                    parsed_files += 1
-                    m = TESTED_BUILD.search(text)
-                    build_run = m.group(1) if m else ''
-                    # The sha that matters is the tree the rows were measured on. A QA run measures an
-                    # APK built by another run, so when results.md names that run, its head_sha is the
-                    # tree; the QA run's own head_sha is recorded beside it rather than instead of it.
-                    sha = head_sha(repo, build_run, shas) if build_run else run['head_sha']
-                    for row, verdict, _cls, _ev in rows:
-                        key = (str(run['id']), art['name'], row, verdict)
-                        if key in keys:
-                            continue
-                        keys.add(key)
-                        rec = {
-                            'ts': run.get('updated_at') or run.get('created_at') or '',
-                            'row': row,
-                            'verdict': verdict,
-                            'run': str(run['id']),
-                            'sha': sha or '',
-                            'workflow': run.get('name') or '',
-                            'job': art['name'],
-                            'source': 'artifact',
-                        }
-                        if build_run:
-                            rec['build_run'] = build_run
-                            rec['head_sha'] = run['head_sha']
-                        new.append(rec)
+                    artifact = ''
+                    for root, _dirs, files in os.walk(dest):
+                        for fn in sorted(files):
+                            path = os.path.join(root, fn)
+                            if NOT_ROW_FILE.search(path) or not ROW_FILE.search(path):
+                                continue
+                            text = open(path, encoding='utf-8', errors='replace').read()
+                            rows = parse_rows(text)
+                            if not rows:
+                                continue
+                            parsed_files += 1
+                            m = TESTED_BUILD.search(text)
+                            build_run = m.group(1) if m else ''
+                            # The sha that matters is the tree the rows were measured on. A QA run measures an
+                            # APK built by another run, so when results.md names that run, its head_sha is the
+                            # tree; the QA run's own head_sha is recorded beside it rather than instead of it.
+                            sha = head_sha(repo, build_run, shas) if build_run else run['head_sha']
+                            for row, verdict, _cls, _ev in rows:
+                                key = (str(run['id']), art['name'], row, verdict)
+                                if key in keys:
+                                    continue
+                                keys.add(key)
+                                rec = {
+                                    'ts': run.get('updated_at') or run.get('created_at') or '',
+                                    'row': row,
+                                    'verdict': verdict,
+                                    'run': str(run['id']),
+                                    'sha': sha or '',
+                                    'workflow': run.get('name') or '',
+                                    'job': art['name'],
+                                    'source': 'artifact',
+                                }
+                                if build_run:
+                                    rec['build_run'] = build_run
+                                    rec['head_sha'] = run['head_sha']
+                                got.append(rec)
+            except ApiError as e:
+                new.extend(got)
+                _write(fh, got)
+                progress['files_parsed'] = parsed_files
+                progress['records'] = len(new)
+                raise Stopped(e, progress, run, artifact)
+            new.extend(got)
+            _write(fh, got)
+            progress['files_parsed'] = parsed_files
+            progress['records'] = len(new)
+            progress['runs_done'] += 1
+    finally:
+        if fh is not None:
+            fh.close()
     log('files parsed: %d, new records: %d, already in the ledger: %d'
         % (parsed_files, len(new), len(keys) - len(new)))
     if skipped:
@@ -272,12 +412,6 @@ def collect(repo, ledger, days, workdir, dry_run, log, workflows=ROW_WORKFLOWS):
     if dry_run:
         for rec in new[:5]:
             print(json.dumps(rec, sort_keys=True))
-        return new
-    if new:
-        os.makedirs(os.path.dirname(os.path.abspath(ledger)) or '.', exist_ok=True)
-        with open(ledger, 'a', encoding='utf-8') as fh:
-            for rec in new:
-                fh.write(json.dumps(rec, sort_keys=True) + '\n')
     return new
 
 
@@ -316,6 +450,155 @@ def self_test():
     open(os.path.join(d, 'a', 'apk-check.txt'), 'w').write(apk)
     open(os.path.join(d, 'a', 'aggregate.md'), 'w').write(agg)
 
+    # THE FAILURE PATH IS THE ONE THAT COST A NIGHT, SO IT IS DRIVEN HERE RATHER THAN DESCRIBED. On
+    # 2026-12-16 one artifacts call came back "unexpected end of JSON input" after 116 runs, and the
+    # collector exited 1 with nothing written and nothing said about how far it had got. Both directions
+    # are cases: a call that fails once must be retried through to a complete ledger, and a call that never
+    # succeeds must leave the records read before it and name the run it stopped at.
+    def drive(fail_first_only):
+        """collect() over two runs where the second run's artifact listing fails.
+
+        fail_first_only=True: it fails once and succeeds on the retry, the transient the retries exist for.
+        False: it never succeeds, the case that must leave a partial ledger and say where it stopped.
+        """
+        wd = tempfile.mkdtemp(prefix='ledger-drive-')
+        seen = {'n': 0}
+        saved = (globals()['list_runs'], globals()['list_artifacts'],
+                 globals()['download'], globals()['head_sha'])
+
+        def fake_runs(repo, since):
+            return [{'id': 1, 'name': 'KeyPort QA gate', 'head_sha': 'a', 'status': 'completed',
+                     'updated_at': '2026-12-15T10:00:00Z'},
+                    {'id': 2, 'name': 'KeyPort QA gate', 'head_sha': 'b', 'status': 'completed',
+                     'updated_at': '2026-12-15T11:00:00Z'}]
+
+        def fake_arts(repo, run_id):
+            if int(run_id) == 2:
+                seen['n'] += 1
+                if not fail_first_only or seen['n'] == 1:
+                    raise ApiError('gh api repos/O/N/actions/runs/2/artifacts failed after 3 attempts: '
+                                   'unexpected end of JSON input', 3)
+            return [{'name': 'results-%s' % run_id, 'expired': False}]
+
+        def fake_dl(repo, run_id, name, dest):
+            os.makedirs(dest, exist_ok=True)
+            open(os.path.join(dest, 'results.md'), 'w').write(
+                '| Row | Result | Evidence |\n| --- | --- | --- |\n| R%s | PASS | seen |\n' % run_id)
+            return True
+
+        globals()['list_runs'] = fake_runs
+        globals()['list_artifacts'] = fake_arts
+        globals()['download'] = fake_dl
+        globals()['head_sha'] = lambda repo, run_id, cache: ''
+        ledger = os.path.join(wd, 'ledger.jsonl')
+        err = None
+        try:
+            collect('O/N', ledger, 2, os.path.join(wd, 'work'), False, lambda m: None,
+                    ('KeyPort QA gate',))
+        except Stopped as e:
+            err = e
+        finally:
+            (globals()['list_runs'], globals()['list_artifacts'],
+             globals()['download'], globals()['head_sha']) = saved
+        lines = open(ledger).read().splitlines() if os.path.exists(ledger) else []
+        shutil.rmtree(wd, ignore_errors=True)
+        return err, lines
+
+    def transient_through_gh():
+        """The whole path over a gh whose second run's artifacts call fails once.
+
+        Not a stub of list_artifacts: this drives collect -> list_artifacts -> _gh -> the retry, and requires
+        both runs' records on disk with no stop. That is the night of 2026-12-16 answered end to end.
+        """
+        wd = tempfile.mkdtemp(prefix='ledger-gh-')
+        art2 = {'n': 0}
+        saved = globals()['_run_gh']
+
+        def run_row(i):
+            return json.dumps({'id': i, 'name': 'KeyPort QA gate', 'head_sha': 'sha%d' % i,
+                               'status': 'completed', 'updated_at': '2026-12-15T1%d:00:00Z' % i})
+
+        def runner(args):
+            a = ' '.join(args)
+            m = re.search(r'actions/runs/(\d+)/artifacts', a)
+            if m:
+                rid = m.group(1)
+                if rid == '2':
+                    art2['n'] += 1
+                    if art2['n'] == 1:
+                        return subprocess.CompletedProcess(args, 1, '',
+                                                          'unexpected end of JSON input')
+                return subprocess.CompletedProcess(
+                    args, 0, '{"name":"results-%s","expired":false}\n' % rid, '')
+            if 'actions/runs?' in a:
+                return subprocess.CompletedProcess(args, 0, run_row(1) + '\n' + run_row(2) + '\n', '')
+            m = re.search(r'run download (\d+) .*-n (\S+) -D (\S+)', a)
+            if m:
+                os.makedirs(m.group(3), exist_ok=True)
+                open(os.path.join(m.group(3), 'results.md'), 'w').write(
+                    '| Row | Result | Evidence |\n| --- | --- | --- |\n| R%s | PASS | seen |\n'
+                    % m.group(2).replace('results-', ''))
+                return subprocess.CompletedProcess(args, 0, '', '')
+            return subprocess.CompletedProcess(args, 0, '', '')
+
+        globals()['_run_gh'] = runner
+        saved_sleep = globals()['SLEEP']
+        globals()['SLEEP'] = lambda s: None
+        ledger = os.path.join(wd, 'ledger.jsonl')
+        err = None
+        try:
+            collect('O/N', ledger, 2, os.path.join(wd, 'work'), False, lambda m: None,
+                    ('KeyPort QA gate',))
+        except Stopped as e:
+            err = e
+        finally:
+            globals()['_run_gh'] = saved
+            globals()['SLEEP'] = saved_sleep
+        lines = open(ledger).read().splitlines() if os.path.exists(ledger) else []
+        shutil.rmtree(wd, ignore_errors=True)
+        return int(err is None and len(lines) == 2 and art2['n'] == 2)
+
+    def retry_attempts():
+        """How many times a call that never succeeds is tried before it is given up on."""
+        saved = globals()['_run_gh']
+        globals()['_run_gh'] = lambda args: subprocess.CompletedProcess(
+            args, 1, '', 'unexpected end of JSON input')
+        try:
+            try:
+                _gh(['api', 'repos/O/N/actions/runs/1/artifacts'], sleep=lambda s: None,
+                    log=lambda m: None)
+            except ApiError as e:
+                return e.attempts
+            return 0
+        finally:
+            globals()['_run_gh'] = saved
+
+    def retry_then_rows():
+        """Rows read through a call that failed once: the retry is used, not merely offered."""
+        calls = {'n': 0}
+        saved = globals()['_run_gh']
+
+        def runner(args):
+            calls['n'] += 1
+            if calls['n'] == 1:
+                return subprocess.CompletedProcess(args, 1, '', 'unexpected end of JSON input')
+            return subprocess.CompletedProcess(
+                args, 0, '{"name":"a","expired":false}\n{"name":"b","expired":false}\n', '')
+
+        globals()['_run_gh'] = runner
+        try:
+            return len(_gh_json(['api', 'repos/O/N/actions/runs/1/artifacts']))
+        finally:
+            globals()['_run_gh'] = saved
+
+    def stop_names_the_run():
+        """The stop message says which run it stopped at and how far it got."""
+        err, lines = drive(False)
+        if err is None or len(lines) != 1:
+            return 0
+        text = ' '.join(stop_lines(err))
+        return int('run 2' in text and 'runs read 1 of 2' in text)
+
     cases = [
         ('results.md rows, duplicate collapsed', len(parse_rows(results)), 4),
         ('apk-check.txt rows', len(parse_rows(apk)), 2),
@@ -329,6 +612,13 @@ def self_test():
          len([r for r in parse_rows(resn) if r[1] == 'MANUAL' and r[2] == 'NO-SIGNAL']), 2),
         ('the evidence cell travels out of the reader',
          len([r for r in parse_rows(resn) if r[3].startswith('NO-SIGNAL:')]), 2),
+        ('a call that never succeeds is tried exactly ATTEMPTS times', retry_attempts(), ATTEMPTS),
+        ('a call that fails once is retried, and its rows are read', retry_then_rows(), 2),
+        ('a call that fails once still finishes the collection, whole path', transient_through_gh(), 1),
+        ('a ledger that stops keeps the record read before the stop', len(drive(False)[1]), 1),
+        ('a stop names the run it stopped at and how far it got', stop_names_the_run(), 1),
+        ('a collection that stops raises instead of returning a short ledger',
+         int(drive(False)[0] is not None), 1),
     ]
     sabotage = os.environ.get('SABOTAGE') == '1'
     failed = 0
@@ -376,6 +666,12 @@ def main(argv):
     try:
         wf = tuple(x.strip() for x in a.workflows.split(',') if x.strip())
         collect(a.repo, a.ledger, a.days, a.work_dir, a.dry_run, log, wf)
+    except Stopped as e:
+        # A PARTIAL LEDGER THAT SAYS WHERE IT STOPPED, not an exit code. The records are already on disk;
+        # these two lines are what makes the stop readable without opening anything.
+        for line in stop_lines(e):
+            log(line)
+        return 1
     except RuntimeError as e:
         log('ERROR %s' % e)
         return 1

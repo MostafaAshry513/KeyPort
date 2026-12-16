@@ -511,14 +511,26 @@ jobs:
               # A LEDGER SHORTER THAN ITS ROWS IS A SILENT LOSS, so the merge compares the population the script declared with the rows
               # it wrote. A script that falls through a branch writes a FAIL row for the id it never reached, and this catches the case
               # where even that did not happen.
+              # A GUARD THAT IS SKIPPED WITHOUT A WORD IS THE DEFECT ONE LEVEL UP, AND AN ABSENT INPUT IS NOT A PASS. This
+              # comparison is guarded by the existence of the file it reads, and only nine of the 130 row scripts write
+              # paths.txt at all - run_f01_f22.sh, with 106 declared ids, is not one of them, so for the script that matters
+              # most this guard could never fire. Run 49820103737 is what that cost: 60 rows, 0 FAIL, 48 declared ids never
+              # reached, and a green merge. Both no-file and no-keys now say so on the face of the ledger; the population
+              # step below compares from the index for every script, which is the comparison that does not depend on the
+              # script volunteering anything.
               pp=f'parts/multi-{s}/paths.txt'
+              d=w=None
               if os.path.exists(pp):
-                  d=w=None
                   for pl in open(pp,errors='replace'):
                       if pl.startswith('rows_declared='): d=pl.strip().split('=',1)[1]
                       elif pl.startswith('rows_written='): w=pl.strip().split('=',1)[1]
-                  if d and w and d!=w:
+              if not os.path.exists(pp):
+                  out.append(f'| MULTI | {s} carries no paths.txt | MANUAL | this ledger makes no population claim for this script, so the declared-vs-written comparison had nothing to read; the "Every script wrote the rows the index declares" step compares from the index instead |')
+              elif d and w:
+                  if d!=w:
                       out.append(f'| MULTI | {s} wrote {w} of the {d} rows it declares | FAIL | the ledger is shorter than its population, so a row was lost rather than measured |'); bad+=1
+              else:
+                  out.append(f'| MULTI | {s} carries a paths.txt with no rows_declared/rows_written | MANUAL | this ledger makes no population claim for this script, so the declared-vs-written comparison had nothing to read; the "Every script wrote the rows the index declares" step compares from the index instead |')
               if n==0:
                   # THE ROW SAYS WHAT WAS SEEN, NOT A CAUSE IT CANNOT SEE. "wrote no rows" read as a broken script, and
                   # the ids the population check then named as missing were never reached, let alone lost. An arm that
@@ -605,6 +617,37 @@ jobs:
               echo "" >> "$GITHUB_STEP_SUMMARY"
               echo "$n row(s) waiting on product events: $waiting" >> "$GITHUB_STEP_SUMMARY"
             fi
+          fi
+
+      # A MERGE IS ONLY AS GOOD AS THE LEGS IT MERGES. Run 49820103737 cancelled rows (run_f01_f22.sh) mid-suite: that leg
+      # wrote 60 rows with no FAIL, its own gate redded on "48 declared id(s) have no row, so the run stopped before them",
+      # and this merge went green because it only counted FAIL rows and only compared rows_declared/rows_written when a script
+      # volunteers those numbers. The two steps below close that: the population check the rows job already runs is run here
+      # per script, so a truncated ledger reds the merge whether or not the script self-reports, and a rows leg that did not
+      # end success is named rather than inferred from a table.
+      - name: Every script wrote the rows the index declares
+        if: always()
+        env:
+          SCRIPTS: ${{ needs.prep.outputs.scripts }}
+        run: |
+          set -uo pipefail
+          bad=0
+          for s in $SCRIPTS; do
+            f="parts/multi-$s/results.md"
+            if [ ! -f "$f" ]; then echo "RED $s wrote no ledger, so its population cannot be read"; bad=1; continue; fi
+            python3 tools/qa/row_population_check.py --index --script "tools/qa/$s" --results "$f" || { echo "RED $s wrote fewer rows than the index declares, so a row was never reached"; bad=1; }
+          done
+          exit $bad
+
+      - name: No rows job was cancelled or failed
+        if: always()
+        env:
+          ROWS_RESULT: ${{ needs.rows.result }}
+        run: |
+          echo "rows matrix result: ${ROWS_RESULT}"
+          if [ "${ROWS_RESULT}" != "success" ]; then
+            echo "::error::a rows job in this run ended '${ROWS_RESULT}', so at least one ledger is a partial suite and this merge certifies nothing from it"
+            exit 1
           fi
 
       - name: Build verdict (the build may have still been running when the rows started)
