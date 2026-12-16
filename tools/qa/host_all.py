@@ -109,6 +109,9 @@ CHECKS = [
     # A WINDOW IS WHAT MAKES A CRASH READING ABOUT THIS ROW. The capture grows all run, so an unwindowed read reports a
     # later row's crash as this one's. Second rule: a node parse that stops at a '>' inside an attribute.
     ('evidence windows', bash('python3 tools/qa/window_lint.py --self-test && python3 tools/qa/window_lint.py'), {}),
+    # THE ENCLOSING-NODE READER IS A CASE BEFORE IT IS A CONVERSION. It answers a box the palette-band row measures
+    # with, and its empty answers are the ones a row must name rather than read as zeroes.
+    ('enclosing node reader', bash('bash tools/qa/text_attrs_selftest.sh'), {}),
     # A PAUSED BATCH BECOMES PERMANENT. The plain res/resn/resm copies were left to a deletion batch, the batch stopped, and
     # the count stood at 112 pairs in 64 files. The list is on a budget now and this is the reader that makes the budget and
     # its date decide something, the way the node-parse ratchet does.

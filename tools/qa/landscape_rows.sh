@@ -125,22 +125,11 @@ palband() { # $1 = dump : the palette's own band, as the smallest node that encl
   # elsewhere in this suite - and its enclosing node is the palette's header, whose top and right edges are the panel's.
   # Reading the button's own bounds would understate the band by the header's padding on both edges, and an overlap test
   # that understates the panel is the permissive direction.
-  python3 - "$OUT/$1.xml" <<'PYX'
-import re,sys,html
-d=open(sys.argv[1],errors='ignore').read()
-def box(n):
-    m=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-    return tuple(map(int,m.groups())) if m else None
-nodes=re.findall(r'<node [^>]*>',d)
-close=[n for n in nodes if 'Close palette' in html.unescape(n)]
-if not close: print("0 0 0 0"); raise SystemExit
-cb=box(close[0])
-if not cb: print("0 0 0 0"); raise SystemExit
-outer=[n for n in nodes if box(n) and box(n)!=cb and box(n)[0]<=cb[0] and box(n)[1]<=cb[1] and box(n)[2]>=cb[2] and box(n)[3]>=cb[3]]
-if not outer: print("0 0 0 0"); raise SystemExit
-n=sorted(outer,key=lambda n:(box(n)[2]-box(n)[0])*(box(n)[3]-box(n)[1]))[0]
-print(*box(n))
-PYX
+  # THE BOX COMES FROM lib/text_attrs.inc.sh NOW. This used to parse nodes with `<node [^>]*>` here, which stops at the
+  # first '>' inside an attribute - a palette header whose description carries a redirect read as a node with no bounds -
+  # and it was the one new truncating parse the node-reader ratchet counted on 2026-12-16. The library's pattern is
+  # quote-aware, and its reader answers nothing when two nodes carry the label rather than picking one of them.
+  text_attrs_enclosing "$OUT/$1.xml" '^Close palette$' || printf '0 0 0 0\n'
 }
 screenwh() { python3 - "$OUT/$1.xml" <<'PYX'
 import re,sys
