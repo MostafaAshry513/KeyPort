@@ -34,6 +34,7 @@ import tempfile
 # Every script that writes a results.md ledger the assert reads. Add a script here when it is added to tools/qa, and
 # add python_lsp_rows.sh's cut in the commit that lands dev E's eeb87ffb on the tree this runs against.
 DECLARED = [
+    'needle_witness_check.py',
     'capture_features.sh',
     'fold_open_probe.sh',
     'fold_rows.sh',

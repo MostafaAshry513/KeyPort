@@ -293,6 +293,13 @@ CHECKS = [
         'python3 tools/qa/verdict_expr_check.py --scripts tools/qa'), {}),
     ('no-signal allowances are declared by id and in date', bash(
         'python3 tools/qa/allowance_check.py --self-test'), {}),
+    # A NEEDLE THAT CANNOT MATCH HIDES A ROW FOREVER, AND SO DOES A ROW THAT NEVER GETS TO PASS. subfolder_restart_dirty.sh
+    # asked the folder dump for 'sub/' for three days; the app renders a tree row as `text = row.name`, so the question
+    # could never be answered yes and two rows behind it measured nothing while the row above read NO-SIGNAL. The needle
+    # mode needs a run's own artifacts and cannot run here; --since reads the ledgers in the tree and does.
+    ('every needle has a witness, and every row has passed since its own change', bash(
+        'python3 tools/qa/needle_witness_check.py --self-test\n'
+        'python3 tools/qa/needle_witness_check.py --since'), {}),
     # EVERY FIXTURE MUST BE LOOKING AT THE THING IT CLAIMS. The per-case rule proves a case can fail; this breaks the
     # helper the subject DECLARES in helper_targets.py and requires the subject to red. A subject that declares nothing
     # is a finding, and so is a declared target whose break leaves the subject green.
