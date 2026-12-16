@@ -1,14 +1,13 @@
-diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
-index 5071f38..47208f5 100644
---- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
-+++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
-@@ -1849,9 +1849,6 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
-         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_F6) { focusNextPart(if (event.isShiftPressed) -1 else 1); return true }
-         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
-             KeyEvent.KEYCODE_F12 -> { if (event.isShiftPressed) lspReferences() else lspDefinition(); return true }
--            // F9 is a default keymap binding but single-chord defaults are not dispatched (reloadKeymap keeps only
--            // user and multi-chord bindings), so the debug keys are routed here, next to the other function keys.
--            KeyEvent.KEYCODE_F9 -> { if (!event.isCtrlPressed && !event.isAltPressed) { toggleBreakpoint(); return true } }
-             KeyEvent.KEYCODE_F11 -> { if (!event.isCtrlPressed && !event.isAltPressed) { pdbKey(if (event.isShiftPressed) "r" else "s"); return true } }
-             KeyEvent.KEYCODE_F5 -> { if (event.isCtrlPressed) debugCurrentFile() else if (event.isShiftPressed) rerunLast() else runCurrentFile(); return true }
-             KeyEvent.KEYCODE_F8 -> { showTerminalErrors(); return true }
+diff --git a/app/src/main/kotlin/app/keyport/ide/Settings.kt b/app/src/main/kotlin/app/keyport/ide/Settings.kt
+index 4a9f6c3b..dfd1d372 100644
+--- a/app/src/main/kotlin/app/keyport/ide/Settings.kt
++++ b/app/src/main/kotlin/app/keyport/ide/Settings.kt
+@@ -369,7 +369,7 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
+             "ctrl+-" to "view.zoomOut", "ctrl+k ctrl+t" to "view.cycleTheme",
+             "ctrl+k ctrl+s" to "settings.keybindings", "ctrl+," to "settings.open",
+             "f12" to "lsp.gotoDefinition", "shift+f12" to "lsp.references", "f2" to "lsp.rename",
+-            "f5" to "run.start", "f9" to "debug.toggleBreakpoint", "ctrl+f5" to "debug.start",
++            "f5" to "run.start", "ctrl+f5" to "debug.start",
+             "f10" to "debug.next", "f11" to "debug.step", "shift+f11" to "debug.return", "f6" to "debug.continue", "shift+f6" to "debug.quit",
+             "ctrl+shift+g" to "git.status", "ctrl+shift+e" to "view.explorerPanel", "alt+d" to "git.diff"
+         ).map { (k, c) -> Binding(KeySeq.parse(k)!!, c) }

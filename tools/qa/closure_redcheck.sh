@@ -109,14 +109,17 @@ drift 'expect Ln 3)'
 RS="Ln 3, Col 1"; ok=$(case "$RS" in "Ln 3,"*) echo 1;; *) echo 0;; esac); row "F09 open correct build" PASS $ok
 RS="Ln 1, Col 1"; ok=$(case "$RS" in "Ln 3,"*) echo 1;; *) echo 0;; esac); row "F09 open mutated build" FAIL $ok
 
-echo "F10 wrap - mutation: view-log-off.patch removes the view: line the row reads"
-# The Alt+Z leg used to name "Alt+Z toggles word wrap and the app reports it", the logcat reading. The app emits no such
-# line - the script says so at the F10 block - and F10-WRAP now reads the value Settings renders before and after the
-# chord. The property is the same (wrap toggles) and the leg follows the instrument the row uses.
+echo "F10 wrap - the row reads the Settings overlay; the view log it once read left the product in 8b6e5c26"
+# The Alt+Z leg used to name "Alt+Z toggles word wrap and the app reports it", the logcat reading. No Kotlin source emits
+# that line - run_f01_f22.sh says so at its own F10 block - and the rows were redirected to the Settings overlay in
+# ccd27c70. The property is unchanged (wrap toggles and the app reports it) and the instrument is the one the row reads,
+# so the mutation that breaks it is now the app not flipping the state, and the fixture feeds the two states the overlay
+# renders instead of two strings of a log line nothing writes.
 drift 'Alt+Z toggles word wrap: Settings shows it flipping'
-W1="view: font=14 wrap=false via=wrap"; W2="view: font=14 wrap=true via=wrap"
+W1="OFF"; W2="ON"
 ok=0; [ -n "$W1" ] && [ -n "$W2" ] && [ "$W1" != "$W2" ] && ok=1; row "F10 wrap correct build" PASS $ok
-W1=""; W2=""; ok=0; [ -n "$W1" ] && [ -n "$W2" ] && [ "$W1" != "$W2" ] && ok=1; row "F10 wrap mutated build" FAIL $ok
+W1="ON"; W2="ON"
+ok=0; [ -n "$W1" ] && [ -n "$W2" ] && [ "$W1" != "$W2" ] && ok=1; row "F10 wrap mutated build" FAIL $ok
 
 echo "F10 zoom - same mutation, plus a build that steps the font by 4 instead of 2"
 drift 'Ctrl+= raises the font by 2 per press'

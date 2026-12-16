@@ -10,11 +10,16 @@
 # (each needs the source it patches read and the mutation re-expressed against it), so they are not done here - what is
 # done here is that the eighth cannot appear quietly.
 #
-# Measured 2026-12-16 on 22711ffd, by `git apply --check` on every patch in this directory.
-tools/qa/mutations/esc-keeps-cursors.patch	MainActivity.kt:1771 moved: the escape/cursor code is not at the line the patch was cut against
-tools/qa/mutations/f9-off.patch	MainActivity.kt:1849 moved: the F9 route is not at the line the patch was cut against
-tools/qa/mutations/go-scope-wrong.patch	Languages.kt is not in the tree any more, so a patch to it can never apply
-tools/qa/mutations/logtag-off.patch	FoldingLayout.kt:51 moved: the tag line is not where the patch expects it
-tools/qa/mutations/split-focus-off.patch	MainActivity.kt:2443 moved: the split-focus code is not at the line the patch was cut against
-tools/qa/mutations/statusline-off.patch	Languages.kt is not in the tree any more, so a patch to it can never apply
-tools/qa/mutations/view-log-off.patch	MainActivity.kt:2922 moved: the view-log line is not where the patch expects it
+# Measured 2026-12-16 on 22711ffd, by `git apply --check` on every patch in this directory. All seven were repaired the
+# same night, so NOTHING IS OUTSTANDING HERE and the list below is empty:
+#   esc-keeps-cursors, split-focus-off, f9-off, go-scope-wrong, statusline-off   re-cut against the lines the code is on
+#       now (MainActivity.kt:1906 and :2583, the keymap route Settings.kt:372 that F9 now takes, and Syntax.kt:36 and :144
+#       where Languages.kt's scope table and status sentence live)
+#   logtag-off   re-cut as the retag it always was - 79 `Log.*("KeyPort"` -> `("KPort"` replacements across the same nine
+#       files - and NOT as a one-line flip of `if (perfLog)`, because that guard is a different mutation from the one this
+#       patch means
+#   view-log-off   DELETED WITH ITS CAPABILITY, not re-cut: nothing in the product logs a view state (`fun viewState` and
+#       any "view: " log appear in history only at 8b6e5c26, where they left), the rows were redirected to the Settings
+#       overlay in ccd27c70, and closure_redcheck.sh's W1/W2 pair and run_f01_f22.sh's F10 header comment now say that
+#       instead of naming a line nothing writes. Nothing has measured the view log since 8b6e5c26.
+# An entry that reappears here must name the dispatch or the product question it is owed.

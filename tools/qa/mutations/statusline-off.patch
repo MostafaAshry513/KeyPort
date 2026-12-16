@@ -1,13 +1,13 @@
-diff --git a/app/src/main/kotlin/app/keyport/ide/Languages.kt b/app/src/main/kotlin/app/keyport/ide/Languages.kt
-index 2b69982..0ca5a2a 100644
---- a/app/src/main/kotlin/app/keyport/ide/Languages.kt
-+++ b/app/src/main/kotlin/app/keyport/ide/Languages.kt
-@@ -95,7 +95,7 @@ object Languages {
-         forScope(scope)?.let { return it.display }
-         val ext = fileName?.substringAfterLast('.', "")?.lowercase().orEmpty()
-         val noDot = fileName == null || ext == fileName.lowercase()
--        return if (ext.isEmpty() || noDot) "Plain text" else "Plain text, no grammar for .$ext"
-+        return "Plain text" // QA mutation statusline-off: a grammarless file says nothing about why
+diff --git a/app/src/main/kotlin/app/keyport/ide/Syntax.kt b/app/src/main/kotlin/app/keyport/ide/Syntax.kt
+index 17bbfb7d..6fef6f90 100644
+--- a/app/src/main/kotlin/app/keyport/ide/Syntax.kt
++++ b/app/src/main/kotlin/app/keyport/ide/Syntax.kt
+@@ -141,7 +141,7 @@ object Syntax {
+         "source.toml" -> "TOML"
+         "source.sql" -> "SQL"
+         "source.dockerfile" -> "Dockerfile"
+-        else -> extOf(fileName).let { if (it.isEmpty()) "Plain text" else "Plain text, no grammar for .$it" }
++        else -> "Plain text" // QA mutation statusline-off: a grammarless file says nothing about why
      }
  
-     fun forScope(scope: String?): LangSpec? = byScope[scope?.trim()]
+     fun language(scope: String?, filePath: String? = null, remoteClient: (() -> LspClient?)? = null, remoteUri: String? = null, remoteSync: ((String) -> Unit)? = null): Language {

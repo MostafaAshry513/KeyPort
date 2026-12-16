@@ -1753,8 +1753,10 @@ ctrl z; sleep 1; texts s87 >/dev/null; U=$(grep -c 'one&#10;two&#10;three' $OUT/
 adb shell input keycombination $SHIFT $ALT 20; sleep 1; texts s88 >/dev/null; D=$(grep -c 'one&#10;one' $OUT/s88.xml); res F10-DUPLICATE "Shift+Alt+Down duplicates the line" $([ "$D" -gt 0 ] && echo 1 || echo 0) "nodes: $D"
 ctrl z; adb shell input keycombination $CTRL $SHIFT 39; sleep 1; texts s89 >/dev/null; DL=$(grep -c 'two&#10;three' $OUT/s89.xml); res F10-DELETE-LINE "Ctrl+Shift+K deletes the line (first line one removed)" $([ "$DL" -gt 0 ] && echo 1 || echo 0) "nodes: $DL"
 
-# ===== v0.28.4 F10 wrap/zoom/indent: the app reports font size and wrap mode (logcat "view: font=.. wrap=.. via=.."),
-# so these rows assert the state the app holds instead of a toast. Indent/outdent had no row at all.
+# ===== v0.28.4 F10 wrap/zoom/indent: these rows assert the state the app holds instead of a toast, and they read it off
+# the Settings overlay. THE LOG LINE THIS COMMENT USED TO NAME DOES NOT EXIST: no Kotlin source emits "view: font=.. via=.."
+# - it left the product in 8b6e5c26 and the rows moved to the overlay in ccd27c70 - so the sentence here was describing an
+# instrument nothing writes. Indent/outdent had no row at all.
 K[lbracket]=71; K[rbracket]=72
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 1; txt "wrapcheck"; sleep 1
 # Both states are in the app's own Settings overlay - "Word wrap" renders ON/OFF and "Font size" renders the number - so
