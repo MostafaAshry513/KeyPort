@@ -158,6 +158,34 @@ for y in range(h):
 print((min(xs)+max(xs))//2,(min(ys)+max(ys))//2) if xs else print("0 0")
 PYX
 }
+# ---- L6: the soft keyboard in landscape, one definition for every pass --------------------------------
+# THE ROW'S CONDITION IS SATISFIED BY AN ABSENT STATUS LINE: it passes when the status line is hidden or its top is under 70%
+# of the height, and an editor with no document open reads status top y=0 as well. Passes A and B inherit a document from L1,
+# so it never showed there; a pass that starts from a restore would pass on exactly the absence the row exists to tell apart
+# from a squeeze. This dumps the editor BEFORE the keyboard is raised, reads the screen's own size from that dump, and writes
+# NO-SIGNAL when there is no status line to read - a row that cannot read its subject is never a PASS.
+l6_row() { # $1 = tag
+  local T=$1
+  local W H
+  dump L6$T-pre >/dev/null; shot L6$T-pre
+  read W H <<<"$(screenwh L6$T-pre)"
+  read pl pt pr pb <<<"$(nb L6$T-pre 'Ln [0-9]+, Col')"
+  if [ "${H:-0}" -eq 0 ] || [ "${pt:-0}" -eq 0 ]; then
+    resn L6$T "landscape soft keyboard: no editor status line to read before the keyboard was raised (status top y=${pt:-0} of ${H:-0}), so a hidden status line afterwards could not be told from an editor with no document" "L6$T-pre.xml L6$T-pre.png"
+    return
+  fi
+  adb shell settings put secure show_ime_with_hard_keyboard 1; sleep 1
+  goto 14; endk; adb shell input tap $(( W/2 )) $(( H/3 )); sleep 2; adb shell input keyevent 123; sleep 2
+  IME=$(adb shell dumpsys input_method | grep -oE "mInputShown=(true|false)" | head -1); dump L6$T >/dev/null; shot L6$T-keyboard
+  read W H <<<"$(screenwh L6$T)"
+  read sl st sr sb <<<"$(nb L6$T 'Ln [0-9]+, Col')"
+  local imeh=$(adb shell dumpsys window | grep -iE "InputMethod.*frame|mImeInsets|ime.*Rect" | head -3 | tr '\n' ' ')
+  local hidden=0; [ "${st:-0}" -eq 0 ] && hidden=1
+  if [ "$IME" != "mInputShown=true" ]; then echo "| L6$T | landscape soft keyboard: NOT RUN, the AVD shows no soft keyboard (hardware keyboard attached; set hw.keyboard=no in the AVD config.ini) ($IME) | SKIP | L6$T-keyboard.png |" >> "$OUT/results.md"; echo "L6$T SKIP"; row_window_close; else
+  res L6$T "landscape soft keyboard ($IME) on ${W}x${H}: 31a hides the app status line while the keyboard is up on short windows (hidden=$hidden is expected there; status top y=$st of $H if shown must stay < 70%); the editor carried its status line at y=$pt before the keyboard came up, so an absent one now is a squeeze and not an empty editor; app alive and keyboard shown. $imeh" $([ "$IME" = "mInputShown=true" ] && [ "${H:-0}" -gt 0 ] && { [ "$hidden" = 1 ] || [ $(( st*100/H )) -lt 70 ]; } && echo 1 || echo 0) "L6$T-keyboard.png (JUDGE: editor area still usable, caret line visible above the keyboard, no strip-only editor)"
+  fi
+  [ "$IME" = "mInputShown=true" ] && { adb shell input keyevent 4; sleep 1; }; adb shell settings put secure show_ime_with_hard_keyboard 0; backtofront
+}
 # NEVER TRUST THE ROTATION NUMBER. This emulator's natural geometry is 2400x1080, so user_rotation 1 is 1080x2400 - PORTRAIT - and every
 # pass A row in run 49127970465 measured a portrait screen while its prose asserted landscape. The rule the rotate rows already use applies
 # here: set a rotation, read the dump's dimensions, and if they are not wider than tall try the other value and record which one gave a
@@ -269,17 +297,7 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   else
   res L5$T "landscape fold chip tap unfolds line 4 (Down x2 expects Ln 5, got Ln $NM; the chip is located by its colour in the screenshot (no coordinate guess); check L5$T-fold.png if no hit)" $([ "$NM" = 5 ] && echo 1 || echo 0) "L5$T-fold.png"
   fi
-  # L6 soft keyboard in landscape: editor, caret line and status bar stay above the IME
-  adb shell settings put secure show_ime_with_hard_keyboard 1; sleep 1
-  goto 14; endk; adb shell input tap $(( W/2 )) $(( H/3 )); sleep 2; adb shell input keyevent 123; sleep 2
-  IME=$(adb shell dumpsys input_method | grep -oE "mInputShown=(true|false)" | head -1); dump L6$T >/dev/null; shot L6$T-keyboard
-  read sl st sr sb <<<"$(nb L6$T 'Ln [0-9]+, Col')"
-  local imeh=$(adb shell dumpsys window | grep -iE "InputMethod.*frame|mImeInsets|ime.*Rect" | head -3 | tr '\n' ' ')
-  local hidden=0; [ "$st" -eq 0 ] && hidden=1
-  if [ "$IME" != "mInputShown=true" ]; then echo "| L6$T | landscape soft keyboard: NOT RUN, the AVD shows no soft keyboard (hardware keyboard attached; set hw.keyboard=no in the AVD config.ini) ($IME) | SKIP | L6$T-keyboard.png |" >> "$OUT/results.md"; echo "L6$T SKIP"; row_window_close; else
-  res L6$T "landscape soft keyboard ($IME): 31a hides the app status line while the keyboard is up on short windows (hidden=$hidden is expected there; status top y=$st of $H if shown must stay < 70%); app alive and keyboard shown. $imeh" $([ "$IME" = "mInputShown=true" ] && { [ "$hidden" = 1 ] || [ $(( st*100/H )) -lt 70 ]; } && echo 1 || echo 0) "L6$T-keyboard.png (JUDGE: editor area still usable, caret line visible above the keyboard, no strip-only editor)"
-  fi
-  [ "$IME" = "mInputShown=true" ] && { adb shell input keyevent 4; sleep 1; }; adb shell settings put secure show_ime_with_hard_keyboard 0; backtofront
+  l6_row "$T"
   # L7 completion popup in landscape (.py): popup fully on screen
   goto 15; txt "pri"; sleep 3; shot L7$T-completion
   fg_wait $PKG >/dev/null && FG7=1 || FG7=0
@@ -339,6 +357,24 @@ landscape_pass A
 adb shell wm size 720x1604; adb shell wm density 280; sleep 3
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; want_open
 landscape_pass B
+
+# ---- pass C: a third geometry, and only the row that was missing one ---------------------------------
+# L6 had rows at two phone geometries - 2400x1080 at density 420 and 1604x720 at density 280 - and none anywhere else, so the
+# claim "the status line stays inside the top 70% of the window with the keyboard up" rested on two windows of nearly the same
+# aspect (2.22 and 2.23). At 2000x1200 density 240 the window is 1.67 and the IME takes a much smaller share of the height:
+# this is the regime where the status line is expected to be SHOWN rather than squeezed out, which is the other half of the
+# row's own condition and the half neither phone pass can exercise. Only L6 runs here - the pass exists to give that one row a
+# third geometry, not to re-measure the nine.
+adb shell wm size 2000x1200; adb shell wm density 240; sleep 3
+{ adb shell wm size; adb shell wm density; } > "$OUT/geometry-C.txt" 2>&1
+if grep -q 'Override size: 2000x1200' "$OUT/geometry-C.txt"; then
+  adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; want_open
+  tapt tr_fold '^ *fold.py$'; sleep 3; want_close
+  if land; then l6_row C; else resn L6C "third geometry 2000x1200 at density 240: the screen would not turn to landscape, so this geometry has no landscape layout to read" "paths.txt land_rotation, geometry-C.txt (a rotate that did not land is a precondition, not a layout finding)"; fi
+else
+  resn L6C "third geometry 2000x1200 at density 240: the override did not apply, so no screen at that size was measured" "geometry-C.txt (wm size and wm density as the device read them back)"
+fi
+
 adb shell wm size reset; adb shell wm density reset
 adb shell settings put system user_rotation 0
 
