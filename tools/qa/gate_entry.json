@@ -447,13 +447,13 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 49743155829,
-   "build_run": 49722310898,
-   "date": "2026-12-16",
-   "script_sha256": "3f1328d184f1749183a2d71abe9567058daea0d89c3dd74eaad300de3a057f83",
-   "run_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae",
-   "product_tree": "f11a5e4d3b13f0bca5f9390500c5d288b1d3c85d",
-   "product_commit": "07c15ab894a0febd55e2a20f996558655a7294f0",
+   "passing_run": 49931198980,
+   "build_run": 49886780777,
+   "date": "2026-12-17",
+   "script_sha256": "ff3cf20b4223b52ee9679f3781db63ddfbe7c8d6ec9032f87db9e5fd5787ba4d",
+   "run_commit": "13f32d44fe57fa75dcd49d0177f3cd6e1e489b0f",
+   "product_tree": "8319ad1f6e699465ea27df365800eddd5f6dff6f",
+   "product_commit": "01fed264c92fe83b2d116862a30853b1bd51f33a",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -493,10 +493,10 @@
     },
     {
      "path": "tools/qa/pty_rows.sh",
-     "blob": "c7061f797ae1bec95c1c87024792e1005d8e4a9b"
+     "blob": "8002bc971001d4a6ae7f9d9a23c2c50d634fcfb9"
     }
    ],
-   "sources_sha256": "a04faa6fc2850383d30fccf6bafe5533cd1848070c2145ddf881140a78080174",
+   "sources_sha256": "dfdc62b7fb9915547eba4f5ff953211cb45a0bcf251f946b2ec357432a1d8723",
    "mode": {
     "open_mode": "hybrid"
    }
@@ -730,17 +730,17 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 49743132884,
-   "build_run": 49722310898,
-   "date": "2026-12-16",
-   "script_sha256": "321ad32fc85d447b4e5b40395137f57cd6b89cb29475c49ffe831d314218725a",
-   "run_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae",
-   "product_tree": "f11a5e4d3b13f0bca5f9390500c5d288b1d3c85d",
-   "product_commit": "07c15ab894a0febd55e2a20f996558655a7294f0",
+   "passing_run": 49931127369,
+   "build_run": 49845460744,
+   "date": "2026-12-17",
+   "script_sha256": "8a62f79017fb72ebe42538421533fd8c97733535cecf29d88c0460a01a44ac4a",
+   "run_commit": "13f32d44fe57fa75dcd49d0177f3cd6e1e489b0f",
+   "product_tree": "70f384e6229995ea33ba4f61f4026841915d0491",
+   "product_commit": "6b1a6a2e2799d52b622c5ce02d3f612b8527936d",
    "sources": [
     {
      "path": "tools/qa/caret_rows.sh",
-     "blob": "b51fdfd0ef9393720b035ac3709f8414e54d775c"
+     "blob": "19e2b96f967e195da78e50dbe379f292a990d9b6"
     },
     {
      "path": "tools/qa/cold_start_split.py",
@@ -765,6 +765,10 @@
     {
      "path": "tools/qa/lib/precondition.inc.sh",
      "blob": "fca9fd232f38e15daea2a8bdf090e18af9d5a6d7"
+    },
+    {
+     "path": "tools/qa/lib/provenance.inc.sh",
+     "blob": "e94ac006c7ba6326f7f4d3105fe141c0230769e1"
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
@@ -807,7 +811,7 @@
      "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
     }
    ],
-   "sources_sha256": "6b2850440cae81f196847318c790f75e6249a0cfa47ef4cf9152f07783d3bbf9",
+   "sources_sha256": "35decfbb4d041b5b26d62a06b2f99445125357d1c803edb89462a3eeb7aa2ce2",
    "mode": {
     "open_mode": "hybrid"
    }
