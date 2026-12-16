@@ -306,16 +306,33 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private var statusMsg by mutableStateOf("")
 
     /**
+     * THE ONE MESSAGE THAT MUST OUTLIVE A KEYSTROKE. statusMsg is cleared by the next ACTION_DOWN in dispatchKeyEvent,
+     * because a status message belongs to the last thing that happened and the next key is the user moving on. That rule
+     * is wrong for exactly one message: the root switch says "Terminals keep the folder they started in; ...", which is
+     * about the terminal the user is already in, so their next key is a key IN that terminal - and the notice names a
+     * chord they are about to press. Cleared by a keystroke, it could only be read by someone who stopped typing.
+     *
+     * So it is not a status message: it is cleared when it stops being true, which is a new terminal in the new root
+     * (the advice taken), the last terminal closing, the project folder changing again, or another switch replacing it.
+     */
+    private var termNotice by mutableStateOf("")
+
+    /**
      * Show [msg] on the status line until the user does something else. No timer: a message that vanishes on a
      * clock is a toast with a longer fuse, and any test that has to catch it inside that window is a flake.
      */
-    private fun say(msg: String) { statusMsg = msg }
+    private fun say(msg: String) {
+        // A newer message is the newer news: the standing terminal notice gives way to it rather than masking it.
+        termNotice = ""
+        statusMsg = msg
+    }
 
     /**
      * The same, with the id of the site that said it: a row asserts which command answered, and a wording change
      * does not break the row. Debug only, on the same channel as the language-server lines, so one filter sees both.
      */
     private fun say(id: String, msg: String) {
+        termNotice = ""
         statusMsg = msg
         if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, LspOutcome.status(id, msg))
     }
@@ -1259,6 +1276,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 val landscapeTop = cfg.screenWidthDp > cfg.screenHeightDp
                 // The terminal replaces the editor column, so the editor tab strip and the rail step aside for it.
                 val showTerm = termOpen && !squeezed
+                // The status line is drawn only if (!showTerm && !squeezed), so with a terminal open - or the window
+                // squeezed - this is the only thing that can carry a message. termNotice outlives keystrokes; statusMsg
+                // does not, and it is still what everything else writes.
+                val notice = termNotice.ifEmpty { statusMsg }
                 Box(Modifier.fillMaxSize().background(bg).then(if (landscapeTop) Modifier.displayCutoutPadding() else Modifier.statusBarsPadding()).navigationBarsPadding().imePadding()
                     .onGloballyPositioned { contentTop = it.positionInRoot().y.toInt(); contentBottom = it.positionInRoot().y.toInt() + it.size.height }) {
                     Row(Modifier.fillMaxSize()) {
@@ -1348,10 +1369,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                                 // switch when a terminal is already open, and the status line below is drawn only if
                                 // (!showTerm && !squeezed) - so the sentence never reached the screen (TERM-EXPLICIT, run 49135269894,
                                 // where the dump did not carry it and only the app's own log line did). It is drawn here instead, in
-                                // the pane the user is looking at, and it stays in the a11y tree until the next keystroke clears
-                                // statusMsg in dispatchKeyEvent - so a row can assert it in a dump taken before any further key.
-                                if (statusMsg.isNotEmpty()) Text(
-                                    text = statusMsg,
+                                // the pane the user is looking at. This notice is the one message that is not a status message:
+                                // it survives the keystrokes that clear statusMsg (termNotice), because the next key is a key in
+                                // the terminal the sentence is about - so a row may dump it after the user has typed.
+                                if (notice.isNotEmpty()) Text(
+                                    text = notice,
                                     color = Pal.text2, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 2,
                                     modifier = Modifier.fillMaxWidth().background(Pal.panel)
                                         .padding(horizontal = 8.dp, vertical = 2.dp),
@@ -1436,9 +1458,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                             // and its dump carried no status-line node at all, so the notice the app had just spoken was
                             // invisible. TERM-EXPLICIT is that notice. This strip draws whenever a message is set and
                             // neither renderer above is up, so the squeezed state cannot swallow it; it appears only when
-                            // statusMsg is non-empty, which is why every row that dumps with no message is unaffected.
-                            if (squeezed && statusMsg.isNotEmpty()) Text(
-                                text = statusMsg,
+                            // there is a message, which is why every row that dumps with no message is unaffected.
+                            if (squeezed && notice.isNotEmpty()) Text(
+                                text = notice,
                                 color = Pal.text2, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
                                 modifier = Modifier.fillMaxWidth().background(Pal.panel)
                                     .padding(horizontal = 8.dp, vertical = 1.dp),
@@ -2684,6 +2706,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     }
 
     private fun newTerminal() {
+        // A terminal opened after the switch is the advice the notice gave, so the notice has done its job.
+        termNotice = ""
         terms.add(newPane())
         termIdx = terms.size - 1
         termOpen = true
@@ -2705,6 +2729,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (terms.isEmpty()) {
             // No terminals left: close the panel too. A fresh shell starts the next time it opens.
             termOpen = false
+            termNotice = ""
             if (focus == Focus.TERMINAL) goFocus(Focus.EDITOR)
         } else if (focus == Focus.TERMINAL) goFocus(Focus.TERMINAL)
     }
@@ -2853,11 +2878,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             // access alone does not make the promise true - a project on an SD card keeps it false - and the notice asks
             // the same question the shell will ask instead of a nearby one.
             val where = if (path.isEmpty()) next.name else path
-            say(
-                "term.cwd",
+            val said =
                 if (projectFsPath() != null) "Terminals keep the folder they started in; Ctrl+Shift+` opens a new one in /$where"
-                else "Terminals keep the folder they started in; Ctrl+Shift+` opens a new one",
-            )
+                else "Terminals keep the folder they started in; Ctrl+Shift+` opens a new one"
+            // Both, and each has a job: the status line keeps it for the dump taken with no terminal on screen, the log
+            // line keeps the id a row asserts, and termNotice is what survives the keys the user types next. say() runs
+            // first because it clears the notice - any newer message takes its place.
+            say("term.cwd", said)
+            termNotice = said
         }
     }
 
@@ -2869,6 +2897,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         } catch (_: SecurityException) {
         }
         recordRecent("recent_folders", uri)
+        // A notice about the folder the project left is about a folder the project is no longer in.
+        termNotice = ""
         val ws = Workspace(this, uri)
         ws.loadRoot()
         workspace = ws
