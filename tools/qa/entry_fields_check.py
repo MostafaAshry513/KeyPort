@@ -158,7 +158,17 @@ def announced_stale(rng, repo=None, entries=None):
         rc = str(e.get('run_commit') or '')
         if not script or not rc:
             continue
-        moved, found = lib_entries_check.announced_scripts('%s..HEAD' % rc, root=repo)
+        # AN ENTRY REFRESHED ON ANOTHER BRANCH HAS NO BRANCH-LOCAL HISTORY TO WALK. Entries cite the run_commit of the
+        # run that measured them, and a fix-branch commit is not an ancestor of this branch - git then answers
+        # 'rc..HEAD' with everything reachable from HEAD that the fix branch does not have, which is the branch's whole
+        # history. That is how a push was refused with "0 problem(s)" and a refusal list made entirely of commits that
+        # predate the rule and are not in the push: the walk was reading a range it never meant. When the commit an entry
+        # names is not in this branch's history, the push's own range is the only history the announcement can be about.
+        walk = '%s..HEAD' % rc
+        if rng and subprocess.run(['git', '-C', repo or '.', 'merge-base', '--is-ancestor', rc, 'HEAD'],
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
+            walk = rng
+        moved, found = lib_entries_check.announced_scripts(walk, root=repo)
         refusal += found
         if script in moved:
             out.add(script)
