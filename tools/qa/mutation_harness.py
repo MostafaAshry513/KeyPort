@@ -67,6 +67,75 @@ ORIGINAL = {v: k for k, v in INVERT.items()}
 # alike. A restore that only fires on the happy path is not a restore.
 _INFLIGHT = {}
 
+# THE MEMORY IS NOT ENOUGH, BECAUSE SIGKILL DOES NOT RUN A HANDLER. install_traps covers EXIT, SIGTERM, SIGINT and SIGHUP,
+# and the pre-push pass's wall sends SIGKILL to a chunk that has outlived it: the process dies with a lib mutated, no
+# handler runs, and the next chunk rightly refuses the tree as carrying the harness's own edit - which cost two restores
+# by hand on 16 December. So the same registration is written to a journal OUTSIDE the tree before the write, and the next
+# run reads it, puts the file back and names what it put back: debris that can be proved instead of a dirty tree to guess
+# at. THE JOURNAL STORES THE PATH RELATIVE TO THE QA DIRECTORY, not the absolute path: a journal written by a run in a
+# scratch worktree would otherwise restore a file in whatever tree that absolute path pointed at, and the two trees a
+# pre-push pass uses are exactly the case that would hit.
+JOURNAL = os.path.join(tempfile.gettempdir(), 'keyport-qa-mutation-inflight.json')
+
+
+def journal_write(path, original, subject):
+    try:
+        data = json.load(open(JOURNAL, encoding='utf-8')) if os.path.exists(JOURNAL) else {}
+    except (OSError, ValueError):
+        data = {}
+    data[os.path.relpath(path, QA)] = {'original': original, 'subject': subject, 'pid': os.getpid()}
+    try:
+        with open(JOURNAL, 'w', encoding='utf-8') as f:
+            json.dump(data, f)
+    except OSError:
+        pass
+
+
+def journal_clear(path):
+    try:
+        data = json.load(open(JOURNAL, encoding='utf-8')) if os.path.exists(JOURNAL) else {}
+    except (OSError, ValueError):
+        data = {}
+    data.pop(os.path.relpath(path, QA), None)
+    try:
+        if data:
+            with open(JOURNAL, 'w', encoding='utf-8') as f:
+                json.dump(data, f)
+        elif os.path.exists(JOURNAL):
+            os.remove(JOURNAL)
+    except OSError:
+        pass
+
+
+def journal_recover(qa=None):
+    """Put back anything a killed run left mutated, and name it. Called before any subject is walked."""
+    qa = qa or QA
+    if not os.path.exists(JOURNAL):
+        return []
+    try:
+        data = json.load(open(JOURNAL, encoding='utf-8'))
+    except (OSError, ValueError):
+        data = {}
+    restored = []
+    for rel, rec in sorted(data.items()):
+        path = os.path.join(qa, rel)
+        try:
+            now = open(path, errors='replace').read()
+        except OSError:
+            continue
+        if now != rec.get('original', ''):
+            try:
+                with open(path, 'w', encoding='utf-8') as f:
+                    f.write(rec.get('original', ''))
+                restored.append('%s (%s, pid %s)' % (rel, rec.get('subject', '?'), rec.get('pid', '?')))
+            except OSError:
+                pass
+    try:
+        os.remove(JOURNAL)
+    except OSError:
+        pass
+    return restored
+
 def restore_inflight(*_a):
     """Put every file this process has mutated back, whatever killed it."""
     for path, body in list(_INFLIGHT.items()):
@@ -75,6 +144,7 @@ def restore_inflight(*_a):
                 f.write(body)
         except OSError:
             pass
+        journal_clear(path)
         _INFLIGHT.pop(path, None)
 
 
@@ -804,6 +874,35 @@ if __name__ == '__main__':
 
     shutil.rmtree(tmp)
     bad = 0
+    # A KILLED RUN'S LEFTOVER IS RESTORED BY NAME FROM THE JOURNAL, AND A FILE IT DID NOT TOUCH IS LEFT ALONE. Both
+    # directions on a fixture directory: the journal names one file whose body differs from the original and one whose
+    # body already matches, so the recovery has to restore the first, leave the second, and report exactly one.
+    jqa = os.path.join(tmp, 'jqa')
+    os.makedirs(jqa)
+    open(os.path.join(jqa, 'lib_x.inc.sh'), 'w').write('a -ge b\n')
+    open(os.path.join(jqa, 'lib_y.inc.sh'), 'w').write('c -lt d\n')
+    saved_journal = JOURNAL
+    globals()['JOURNAL'] = os.path.join(tmp, 'journal.json')
+    try:
+        with open(JOURNAL, 'w') as f:
+            json.dump({'lib_x.inc.sh': {'original': 'a -lt b\n', 'subject': 'x_selftest.sh', 'pid': 1},
+                       'lib_y.inc.sh': {'original': 'c -lt d\n', 'subject': 'y_selftest.sh', 'pid': 1}}, f)
+        got = journal_recover(qa=jqa)
+        cases.append((got == ['lib_x.inc.sh (x_selftest.sh, pid 1)']
+                      and open(os.path.join(jqa, 'lib_x.inc.sh')).read() == 'a -lt b\n'
+                      and open(os.path.join(jqa, 'lib_y.inc.sh')).read() == 'c -lt d\n'
+                      and not os.path.exists(JOURNAL),
+                      'a journal left by a killed run restores the file it mutated, leaves the untouched one, names it, '
+                      'and is cleared'))
+        # AND IT SAYS NOTHING WHEN THERE IS NOTHING TO SAY: no journal, no line.
+        cases.append((journal_recover(qa=jqa) == [], 'no journal means no recovery and no noise'))
+        # THE PATH IS RELATIVE TO THE QA DIRECTORY, so a journal cannot reach into another tree.
+        with open(JOURNAL, 'w') as f:
+            json.dump({os.path.join('..', 'elsewhere.inc.sh'): {'original': 'x\n', 'subject': 'z', 'pid': 1}}, f)
+        cases.append((journal_recover(qa=jqa) == [], 'a journal naming a path outside the QA directory restores nothing'))
+    finally:
+        globals()['JOURNAL'] = saved_journal
+
     for ok, label in cases:
         print(('  ok   ' if ok else '  FAIL ') + label)
         bad += 0 if ok else 1
@@ -890,6 +989,7 @@ def check_helper(kind, path):
         return False, 'declares %s, which is not on the tree' % target, None
     original = open(target_path, errors='replace').read()
     _INFLIGHT[target_path] = original
+    journal_write(target_path, original, os.path.basename(target_path))
     try:
         # SHELL COMPARES WITH `=`, `-lt` AND `-gt` FAR MORE THAN WITH `==`. The flip set used to be ==/!=/-eq/-ne only,
         # so a helper written in the ordinary form could not be broken by this harness at all and its subject was reported
@@ -915,12 +1015,20 @@ def check_helper(kind, path):
         return False, ('no comparison inside the declared target %s for this operator to flip, so the subject was not run '
                        'against a semantic break; whether the fixture reads the target is not established here' % target), None
     finally:
+        # THE HAPPY-PATH RESTORE CLEARS THE JOURNAL TOO. It did not, so every ordinary run left its entries behind and the
+        # file grew to 63KB of subjects that had already been put back - a journal that never empties cannot tell a killed
+        # run from a completed one, which is the only question it exists to answer.
         with open(target_path, 'w') as f:
             f.write(original)
+        journal_clear(target_path)
         _INFLIGHT.pop(target_path, None)
 
 def main(argv):
     install_traps()
+    recovered = journal_recover()
+    if recovered:
+        print('mutation harness: restored %d file(s) a killed run left mutated: %s'
+              % (len(recovered), ', '.join(recovered)))
     left = clean_leftovers()
     if left:
         # SAID OUT LOUD, because a run that silently deletes files is the shape that hides a mistake. It is only ever the
