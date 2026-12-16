@@ -788,6 +788,12 @@ Not covered: any geometry other than 2400x1080, 1604x720 and 2000x1200, and ever
   (ANR-STALL, ANR-INDUCE, ANR-TRACE - each NO-SIGNAL, each bought by its own `# no-signal allowed:` line to 2026-12-20) and
   R01-SAF-12MB-TEXT, whose evidence is a screenshot by design
 
+Where the certified tree lives: this run certified product `6b1a6a2e`, and that tree is now on `main`. `fix/keyport` was
+fast-forwarded into `main` on 2026-12-16 (`931b7554d902` -> `49c799a87dfda6`, no merge commit, no new sha invented), so
+`main` is `49c799a8` with tree `81563ebf0e57` - the same tree this entry cites. The identity rewrite earlier the same
+evening moved `main` `8b588c1f` -> `931b7554` -> `49c799a8` with its tree unchanged at every step, so the shas in this
+certificate and the shas in the history are one lineage rather than two unrelated numbers.
+
 Points, derived from ROADMAP's effort table rather than from row arithmetic: F04 1.4 + F09 1.4 + F10 1.4 + F11 1.4 +
 F15 1.4 + F16 1.0 + F18 0.7 + F19 1.5 + F21 0.3 + R09 1.4 + R01b 1.5 = 13.4 of 100. With the 2.8 already certified on
 6c3ce185 (F03 1.8 and R18 1.0, run 49784837780), the bar is 16.2 of 100 measured on product `6b1a6a2e`.
