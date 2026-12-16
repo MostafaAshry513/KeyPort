@@ -49,6 +49,8 @@ trap 'kill $LCPID 2>/dev/null || true' EXIT
 . "$(dirname "$0")/lib/env_precondition.inc.sh"
 env_precondition kvm adb || exit 2
 . "$(dirname "$0")/lib/dump.inc.sh"
+. "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+stamp_provenance || true
 CTRL=113; SHIFT=59; ALT=57
 declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [enter]=66)
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }

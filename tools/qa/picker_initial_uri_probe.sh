@@ -21,6 +21,8 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 . "$HERE/lib/row_cells.inc.sh"
 . "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the NO-SIGNAL emitter, capture-never-judge
 . "$HERE/lib/ready.inc.sh"
+. "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+stamp_provenance || true
 CTRL=113; SHIFT=59; TAB=61; ENTER=66; BACK=4
 key() { adb shell input keyevent "$1"; }
 alive() { true; }                       # the subject here is the system picker, not the app under test

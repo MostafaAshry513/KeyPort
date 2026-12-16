@@ -10,6 +10,8 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail
+. "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+stamp_provenance || true
 # row_flatten(), res() and resm(): res and resm come from this include now, with row_guard_fail and row_post_write below; resn() (135) is still this file's own, because its reason sentence and its resnc sibling are qa_touch-specific
 anr_suppress "$OUT" setup || true   # the TV block runs before any fresh(): the dialog has to go first
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"

@@ -17,6 +17,8 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 # tapt 'Wait|Close app|OK'. So a runtime compared across this commit is a shorter wait on a slow start and the same wait
 # on a fast one, and no row's verdict should differ; a row that does is a finding, not housekeeping.
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail (kp-184)
+. "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+stamp_provenance || true
 
 # THE HELPERS THIS SCRIPT'S SSHKEY ROUTES NEED. lib/sshkey.inc.sh reads the terminal panel state through ensure_panel /
 # ensure_hidden instead of pressing Ctrl+J and Ctrl+` blind, so the lib and the assertion have to be here, at top level,
