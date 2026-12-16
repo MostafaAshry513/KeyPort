@@ -150,6 +150,25 @@ PYX
 alive() { adb shell pidof $PKG >/dev/null || { sleep 2; adb shell pidof $PKG >/dev/null; }; }   # one failed pidof is not a death certificate: adb can drop a call under load, and the row must not read that as a crash
 ROWLOG=0    # the log's length at the end of the previous row: the start of this row's own window
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
+# THE FATAL THAT BELONGS TO THIS APP, BY PID AND NOT BY A "Process:" LINE. This image's AndroidRuntime prints "PID: <pid>"
+# after a FATAL EXCEPTION and no "Process: <name>" line at all - zero such lines in run 49804973384's whole logcat - so a
+# package-name match would find nothing even for a real crash. The app's own pids are read from the window instead: every
+# "Start proc <pid>:app.keyport.ide" line, plus the pid read before and after the stream, and a FATAL counts only when its own
+# pid column is one of them. Run 49804973384's only FATALs were pids 25852 and 25899, which belong to
+# com.android.commands.uiautomator's AccessibilityNodeInfoDumper, and the unscoped match read them as this app dying.
+app_pids() { # $1 = logcat file : every pid this package was seen running under in that window
+  { grep -oE "Start proc [0-9]+:$PKG" "$1" 2>/dev/null | grep -oE '[0-9]+'
+    printf '%s\n%s\n' "${PID_PRE:-}" "${PID_END:-}"; } | grep -E '^[0-9]+$' | sort -u | tr '\n' ' '
+}
+app_fatal() { # $1 = logcat file : the first FATAL whose pid belongs to this package, or empty
+  local pids; pids=$(app_pids "$1")
+  [ -n "${pids// /}" ] || return 0
+  awk -v pids="$pids" '
+    BEGIN { n=split(pids, a, " "); for (i = 1; i <= n; i++) mine[a[i]] = 1 }
+    /FATAL EXCEPTION/ && mine[$3] { print; exit }
+  ' "$1" 2>/dev/null | head -1
+}
+
 # THE F20-HOTEXIT-TAB VERDICT, DEFINED WHERE ITS ROW IS. It used to live only in rotate_rows.sh, which never calls it: in run
 # 49792927337 the command substitution here expanded to nothing, so res() took the evidence string as its ok flag and wrote FAIL
 # with an empty evidence cell, and the control beside it compared three empty results against 0, 0 and 1 and failed on the same
@@ -2312,7 +2331,8 @@ res TABS-NEW-IN-VIEW "tab strip: Ctrl+N at the end keeps the new tab in view (vi
 # sourced at the top of this file. They are not restated here, because two definitions of one number is a suite where the
 # last writer wins and nothing says so.
 ANR_PRE=$(adb logcat -d 2>/dev/null | grep -cE "$(anr_frame_re)" || true)   # the same pattern the verdict uses
-fresh; adb shell monkey -p $PKG --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$OUT/monkey.txt" 2>&1
+fresh; PID_PRE=$(adb shell pidof $PKG 2>/dev/null | tr -d '\r')
+adb shell monkey -p $PKG --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$OUT/monkey.txt" 2>&1
 adb logcat -d -v threadtime > "$OUT/logcat-monkey.txt" 2>/dev/null || true
 ANR_POST=$(grep -cE "$(anr_frame_re)" "$OUT/logcat-monkey.txt" 2>/dev/null || true); ANRN=$(( ${ANR_POST:-0} - ${ANR_PRE:-0} ))
 # Monkey reports a dead system two ways - a "CRASH:" line and "System appears to have crashed at event N of M using seed S" -
@@ -2340,22 +2360,34 @@ INJ=$(grep -o 'Events injected: [0-9]*' "$OUT/monkey.txt" | grep -o '[0-9]*$' | 
 # FAIL; and a process that is gone with nothing in the log to explain it stays a FAIL, because that is a death with no
 # cause and this row will not invent one for it.
 MCR=$(grep -m1 -E "CRASH:|System appears to have crashed "${ROWLOG:-}"|Monkey aborted" "$OUT/monkey.txt" 2>/dev/null | cut -c1-220)
-MRM=""; MFAT=""; MONKEY_END=alive
+MRM=""; MFAT=""; MFAT_ANY=""; MKILL=""; PS_END=""; PID_END=""; PID_SET=""; MONKEY_END=alive
+# WHAT WOULD SETTLE IT IS KEPT, NOT INFERRED. A row that says the process was gone without saying how many of the app processes
+# were alive at the end, or which pid it had before and after, is asking a reader to trust the absence of a line.
+PS_END=$(adb shell ps -A 2>/dev/null | grep -c "$PKG" || true)
+PID_END=$(adb shell pidof $PKG 2>/dev/null | tr -d '\r' || true)
 if ! alive; then
-  MRM=$(grep -m1 -E "(Removing task|remove task|Force removing|Force stopping|Killing).*$PKG|$PKG.*(Removing task|remove task|Force removing|Force stopping|Killing)" "$OUT/logcat-monkey.txt" 2>/dev/null | cut -c1-220)
-  MFAT=$(grep -m1 -E "FATAL EXCEPTION|Fatal signal|Cmdline: $PKG" "$OUT/logcat-monkey.txt" 2>/dev/null | cut -c1-220)
+  # THE NEAREST REMOVAL LINE, NOT THE FIRST ONE IN THE WINDOW. grep -m1 quoted the harness own force-stop from thirteen minutes
+  # before the stream (13:43:26) as the nearest one, while the line that ended the app sat at the end of the window:
+  # "Killing 28895:app.keyport.ide/u0a192 (adj 905): remove task" at 13:58:47. The pattern also carries am_kill and
+  # lowmemorykiller now: a low-memory kill names the package in exactly those lines, and without them it reads as no removal.
+  MRM=$(grep -E "(Removing task|remove task|Force removing|Force stopping|Killing|am_kill|lowmemorykiller).*$PKG|$PKG.*(Removing task|remove task|Force removing|Force stopping|Killing|am_kill|lowmemorykiller)" "$OUT/logcat-monkey.txt" 2>/dev/null | tail -1 | cut -c1-220)
+  MKILL=$(grep -E "am_kill|lowmemorykiller|lmkd" "$OUT/logcat-monkey.txt" 2>/dev/null | grep -E "$PKG|:${PID_PRE:-none}( |$)" | tail -1 | cut -c1-220)
+  MFAT=$(app_fatal "$OUT/logcat-monkey.txt" | cut -c1-220)
+  PID_SET=$(app_pids "$OUT/logcat-monkey.txt")
+  MFAT_ANY=$(grep -m1 -E "FATAL EXCEPTION|Fatal signal" "$OUT/logcat-monkey.txt" 2>/dev/null | cut -c1-220)
   if [ -n "$MRM" ] && [ -z "$MFAT" ] && [ "${ANRN:-0}" -eq 0 ]; then MONKEY_END=removed; else MONKEY_END=gone; fi
 fi
+PIDS="pid before ${PID_PRE:-unread}, after ${PID_END:-none}, app processes alive at the end ${PS_END:-unread}, pids this app ran under in the window ${PID_SET:-none readable}"
 if [ "$ANRN" -gt 0 ]; then
   res ALL "monkey $MONKEY_EVENTS random events" 0 "ANR x$ANRN: $ANRW; trace: ${TRACES:-not pulled}; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-unknown}${AT:+ at event $AT} - reproduce with -s ${SEED:-?}"
 elif [ "$ok" = 0 ]; then
   res ALL "monkey $MONKEY_EVENTS random events" 0 "monkey reported: ${MCR:-a crash line that this row did not quote}; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-not printed}${AT:+ at event $AT}"
 elif [ "$MONKEY_END" = removed ]; then
-  resrem ALL "monkey $MONKEY_EVENTS random events" "the app's task was removed by the system after $INJ of $MONKEY_EVENTS events, with no FATAL and no new ANR, so the stream did not end the app itself: $MRM; seed ${SEED:-not printed}${AT:+ at event $AT}"
+  resrem ALL "monkey $MONKEY_EVENTS random events" "the task was removed by the system after $INJ of $MONKEY_EVENTS events, with no fatal naming this app and no new ANR, so the stream did not end it: $MRM; $PIDS${MKILL:+; an am_kill or lowmemorykiller line names it: $MKILL}${MFAT_ANY:+; a fatal in another process was in the window and is recorded, not decided on: $MFAT_ANY}; seed ${SEED:-not printed}${AT:+ at event $AT}"
 elif [ "$MONKEY_END" = gone ]; then
-  res ALL "monkey $MONKEY_EVENTS random events" 0 "the app's process was gone at the end of the stream with no removal line and no new ANR of this app to explain it, so this row has a death with no cause${MFAT:+ (a fatal-looking line is in the log: $MFAT)}${MRM:+ (nearest removal-shaped line: $MRM)}; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-not printed}"
+  res ALL "monkey $MONKEY_EVENTS random events" 0 "the process was gone at the end of the stream with no removal line naming it and no new ANR of this app to explain it, so this row has a death with no cause; $PIDS${MFAT:+; a fatal naming this app: $MFAT}${MRM:+; nearest removal-shaped line: $MRM}${MKILL:+; an am_kill or lowmemorykiller line names it: $MKILL}${MFAT_ANY:+; a fatal in another process, not this row cause: $MFAT_ANY}; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-not printed}"
 else
-  res ALL "monkey $MONKEY_EVENTS random events" 1 "no crash, no new ANR, and the app was still running at the end of the stream; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-not printed}"
+  res ALL "monkey $MONKEY_EVENTS random events" 1 "no crash, no new ANR, and the app was still running at the end of the stream; $PIDS; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-not printed}"
 fi; shot 18-after-monkey
 # ANR-REPLAY: the seed the defect was seen on, replayed on purpose, twice - once undisturbed and once under the
 # main-thread sampler below, because the defect reproduces in about one run in three and a dump that stops the world can
