@@ -120,6 +120,9 @@ TARGETS = {
     'palette_chord_check.py':       ('check', 1),
     'parse_written.py':             ('check_paths', 1),
     'row_population_check.py':      ('check_index', 5),
+    # Three calls: one per fixture the self-test builds (a row script that sources the helper, one that does not, and a
+    # script that emits no rows at all), each asking gaps() what it finds in that tree.
+    'provenance_gap_check.py':      ('gaps', 3),
     'unassigned_reads_check.py':    ('scan', 11),
     'verdict_arg_check.py':         ('verdict_defects', 1),
     'wf_lint.py':                   ('lint_text', 1),
