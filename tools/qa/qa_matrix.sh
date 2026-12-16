@@ -16,6 +16,11 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 . "$HERE/lib/chrome_budget.inc.sh"   # the chrome budget in dp, one definition for every row that asserts it
+. "$(dirname "$0")/lib/panel.inc.sh"   # ensure_panel/ensure_hidden: the panel is a toggle, so read it before pressing
+# The panel lib calls two externals in command position. They are functions elsewhere in tools/qa, so the driver has to
+# resolve them by name or the call dies as 127 inside a device job; fold_rows.sh carries the same two pass-throughs.
+adb()   { command adb "$@"; }
+sleep() { command sleep "$@"; }
 
 # PROVE THE CALL, NOT JUST THE INCLUDE. An undefined helper returns 127, and a guard written as `ensure_panel ... || blocked`
 # then reports a panel state for a function that does not exist - the skipaf bug of run 49084523868, one layer up. This stops
@@ -80,6 +85,7 @@ palette_cmd() { kc $CTRL $SHIFT 44; sleep 1; txt "$1"; sleep 1; key 66; sleep 2;
 BLOCK_TYPED=0
 apply() { # sb doc term split ovl fold
   local sb=$1 doc=$2 term=$3 split=$4 ovl=$5 fold=$6
+  PANEL_SETUP=""   # set when this cell's own terminal state could not be established; read by the verdict below
   case $doc in
     file)  kc $CTRL 42; txt "def f():"; key 66; txt "    x = 1"; key 66; txt "    return x"; key 66 ;;     # Ctrl+N, a python block
     tabs3) for k in 1 2 3; do kc $CTRL 42; txt "def f$k():"; key 66; txt "    x = $k"; key 66; txt "    return x"; key 66; done ;;
@@ -87,13 +93,15 @@ apply() { # sb doc term split ovl fold
   [ "$sb" = open ] && kc $CTRL 30                # Ctrl+Shift+E opens the explorer sidebar
   # THE PANEL STATE IS READ, NOT COUNTED. Ctrl+` and Ctrl+Shift+` both toggle the terminal (MainActivity.kt:2038-2041), so a
   # matrix cell that presses them blind inherits whatever state the cell before it left. ensure_panel/ensure_hidden come from
-  # lib/panel.inc.sh when the sourcing script has it; without it the old chords stay, unchanged, rather than silently doing
-  # nothing.
+  # lib/panel.inc.sh, which this file sources at the top and whose presence the declare -F guard there demands: the include
+  # was missing and the guard refused the whole run before its first case (exit 3, run 49827516496), which is the guard
+  # working, not a matrix result. A cell that cannot establish its own terminal state now says so in its Result column
+  # instead of judging the state the cell before it left.
   case $term in
-    panel) ensure_panel qm-panel 3 || echo "qm: the terminal panel was not proven up for the panel) cell (panel.txt)" >> "$OUT/panel.txt" ;;
+    panel) ensure_panel qm-panel 3 || { PANEL_SETUP="the terminal panel was not proven up for this cell, so term=panel was never established"; echo "qm: the terminal panel was not proven up for the panel) cell (panel.txt)" >> "$OUT/panel.txt"; } ;;
     # A CELL THAT COULD NOT PROVE THE PANEL UP DOES NOT PRESS THE SECOND CHORD. Ctrl+Shift+` opens another terminal and only
     # means "two" once one is proven open; pressing it on an unreadable screen is the blind press this migration removes.
-    two)   ensure_panel qm-panel 3 && kc $CTRL $SHIFT $GRAVE || echo "qm: the terminal panel was not proven up, so the two) cell pressed nothing (panel.txt)" >> "$OUT/panel.txt" ;;
+    two)   if ensure_panel qm-panel 3; then kc $CTRL $SHIFT $GRAVE; else PANEL_SETUP="the terminal panel was not proven up, so the second terminal was never opened and term=two was never established"; echo "qm: the terminal panel was not proven up, so the two) cell pressed nothing (panel.txt)" >> "$OUT/panel.txt"; fi ;;
   esac; sleep 2
   [ "$split" = on ] && kc $CTRL $BSLASH
   if [ "$fold" = folded ]; then [ "$term" != none ] && kc $CTRL 8; key 111 2>/dev/null; kc $CTRL $MHOME; kc $CTRL $SHIFT $LBR; fi   # Ctrl+1 focus editor pane (best effort), caret to top, fold
@@ -120,14 +128,14 @@ while read -r -u 3 sb doc term split ovl fold; do
   dump "$id"; shot "$id"
   f=$(python3 "$HERE/layout_check.py" "$OUT/$id.xml" $([ "$ovl" != none ] && echo --no-overlap) | grep -v '^$' | tr '\n' ';')
   note=
-  r=PASS
-  alive || { r=FAIL; f="app not running; $f"; }
-  crashed "${ROWLOG:-}" && { r=FAIL; f="crash/ANR in logcat; $f"; }
+  r=PASS; HARD=0   # HARD: a product fact (dead app, crash, portrait display). It survives a setup failure below.
+  alive || { r=FAIL; f="app not running; $f"; HARD=1; }
+  crashed "${ROWLOG:-}" && { r=FAIL; f="crash/ANR in logcat; $f"; HARD=1; }
   [ -n "$f" ] && [ "$r" = PASS ] && r=FAIL
   # a land screen that stayed portrait is not landscape evidence, whatever the case asserted
   case $SCREEN in land*)
     read -r PW PH <<<"$(pngwh "$OUT/$id.png")"
-    if [ "${PW:-0}" -le "${PH:-0}" ]; then r=FAIL; f="display is ${PW}x${PH} portrait on a landscape screen; $f"; fi ;;
+    if [ "${PW:-0}" -le "${PH:-0}" ]; then r=FAIL; f="display is ${PW}x${PH} portrait on a landscape screen; $f"; HARD=1; fi ;;
   esac
   # QA: with the terminal open the chrome above it (menu bar, and the tab strip when it draws) must stay within a
   # fixed dp budget, so the terminal keeps the screen. The budget used to be 22% of the height, which measured the
@@ -144,23 +152,42 @@ while read -r -u 3 sb doc term split ovl fold; do
       # call that "terminal did not open" and FAIL: twelve false FAILs per matrix run on behaviour we ship on purpose
       # (run 47968831663 and 47968840614, 12 of 12 rows with overlay=settings and a terminal). A row that cannot see
       # its subject says what it saw instead: the page is up, so the terminal chrome is not measurable here.
-      if [ "$ovl" = settings ]; then
-        if grep -q 'text="Theme"' "$OUT/$id.xml"; then
-          # NO-SIGNAL, NOT A PASS WITH A NOTE. The case measured the settings page (it is up) and the app (alive), but
-          # the chrome assertion it exists for measured nothing, and a note in the evidence column is invisible to
-          # every count that reads this table. The word goes in the Result column, where the population sees it: never
-          # a PASS, and the FAIL-only row gates stay green because nothing here went red.
-          [ "$r" = PASS ] && { r=NO-SIGNAL; f="NO-SIGNAL: overlay=settings covers the content view (settings page nodes present), so the terminal chrome behind it is not measurable; the page is up and the app is alive"; }
-        else
-          r=FAIL; f="the Settings page was expected to cover the window and its Theme row is not in the dump; $f"
-        fi
+      # THE PALETTE IS THE SAME CASE AS THE SETTINGS PAGE, AND IT WAS THE REMAINING LANDSCAPE RED. The budget is the menu
+      # bar and the tab strip; the palette is neither, and while it is up it sits between the menu bar and the terminal
+      # (land360 19 and 40, land411 19: menu bar y=54..110, palette band y=126..206, terminal from y=206, against 162 with
+      # the palette closed), so counting the terminal's top as chrome measured the palette's own height and redded 6 of 6
+      # land360 cells and 5 of 5 land411 cells that had overlay=pair up. Subtracting that band was the other option and it
+      # is worse: it would rest on the palette's bounds being reliably measurable, which is the assumption this suite has
+      # spent the day removing. So an overlay the case dispatched, and the dump proves is up, is NO-SIGNAL naming it.
+      # A MARKER IS ONLY CLAIMED WHERE THE DUMP PROVES THE SURFACE: settings by its Theme row, the palette by its own
+      # query field, pair/linked by the command row this row typed. An overlay with no marker falls through to the
+      # measurement and says so in the cell, which can only red a case, never excuse one.
+      # THE PALETTE'S MARKER IS ITS OWN CLOSE AFFORDANCE, NOT THE WORD "Search". land360-019 carries TWO nodes reading
+      # text="Search" - the activity bar's at [15,216] and the menu bar's at [847,62] - so a Search match is true of almost
+      # every case with a sidebar or a menu bar and would have excused real chrome reds. The palette's own node is
+      # content-desc="Close palette" at [1298,74], beside its prompt and its command rows ("Terminal: guest types in the
+      # host terminal (default)" at [242,126][1362,206]).
+      OVL_UP=""
+      case $ovl in
+        settings) grep -q 'text="Theme"' "$OUT/$id.xml" && OVL_UP=settings ;;
+        palette|pair|linked|quickopen|problems|git)
+                  grep -q 'content-desc="Close palette"' "$OUT/$id.xml" && OVL_UP=$ovl ;;
+      esac
+      if [ -n "$OVL_UP" ]; then
+        # NO-SIGNAL, NOT A PASS WITH A NOTE. The case measured the overlay (it is up) and the app (alive), but the chrome
+        # assertion it exists for measured nothing, and a note in the evidence column is invisible to every count that
+        # reads this table. The word goes in the Result column, where the population sees it: never a PASS, and the
+        # FAIL-only row gates stay green because nothing here went red. The terminal top is recorded unjudged.
+        [ "$r" = PASS ] && { r=NO-SIGNAL; f="NO-SIGNAL: overlay=$OVL_UP is up and covers the content view (its own nodes are in the dump), so the terminal chrome behind it is not measurable - the budget is the menu bar and the tab strip, and the overlay is neither; terminal top y=${TT:-0} of ${CH:-0}px recorded unjudged; the overlay is up and the app is alive"; }
+      elif [ "$ovl" = settings ]; then
+        r=FAIL; f="the Settings page was expected to cover the window and its Theme row is not in the dump; $f"
       elif [ "${TT:-0}" -gt 0 ] && [ "${CH:-0}" -gt 0 ]; then
         # Density must be a number before it divides. An unreadable density used to abort the case loop through
         # `set -e` (run 47972620851 wrote 2 rows of 41 that way), so it falls back to mdpi and says so in the row.
         DENN=$DEN; case $DENN in ''|*[!0-9]*) DENN=160; DPSRC="density $DEN unreadable, assumed 160" ;; *) DPSRC="density $DEN" ;; esac
         dp=$(( TT*160/DENN ))
         if [ "$dp" -gt "$CHROME_BUDGET_DP" ]; then
-          r=FAIL; f="terminal-open chrome is ${dp}dp (terminal starts at y=$TT of ${CH}px, $DPSRC; target <= ${CHROME_BUDGET_DP}dp); $f"
+          r=FAIL; f="terminal-open chrome is ${dp}dp (terminal starts at y=$TT of ${CH}px, $DPSRC; target <= ${CHROME_BUDGET_DP}dp)$([ "$ovl" != none ] && echo "; overlay=$ovl was dispatched by this row and no marker for its surface is in the dump, so this number may be the overlay and not the chrome"); $f"
         else
           note="terminal-open chrome ${dp}dp (y=$TT of ${CH}px, $DPSRC, target <= ${CHROME_BUDGET_DP}dp)"
         fi
@@ -173,12 +200,21 @@ while read -r -u 3 sb doc term split ovl fold; do
         # Count occurrences, not lines: the dump is one line, so grep -c would always say 1.
         tno=$(grep -o 'Terminal' "$OUT/$id.xml" | wc -l)
         nno=$(grep -o 'text="[^"]' "$OUT/$id.xml" | wc -l)
-        pal=""; [ "$ovl" = palette ] && grep -q 'text="Search"' "$OUT/$id.xml" && pal=" (the palette is up: its Search field is in the dump)"
+        pal=""; [ "$ovl" = palette ] && grep -q 'content-desc="Close palette"' "$OUT/$id.xml" && pal=" (the palette is up: its Close palette node is in the dump)"
+        [ "$ovl" != none ] && [ -z "$OVL_UP" ] && pal="$pal (overlay=$ovl was dispatched by this row and no marker for its surface is in the dump)"
         r=FAIL; f="terminal header not found while term=$term: $tno node(s) in the dump mention Terminal and it carries $nno node(s) with text, so the terminal is not in the window at all, not merely behind overlay=$ovl$pal; $f"
       fi
     fi ;;
   esac
-  # states that must show the editor status bar: no overlay, editor-bearing doc
+  # A CELL THAT COULD NOT SET ITS OWN TERMINAL STATE JUDGES NOTHING. The guard at the top of this file now refuses a run
+  # with no panel lib, but a panel that is up and unreadable is the same problem one cell at a time: the cell then measured
+  # whatever state the previous cell left, and both of its outcomes are wrong - a PASS says the state was built, a FAIL
+  # blames the app for a state this row failed to build. A dead app, a crash or a portrait display is a product fact and
+  # survives (HARD); everything else becomes NO-SIGNAL naming the setup that did not hold.
+  if [ -n "${PANEL_SETUP:-}" ] && [ "$HARD" = 0 ]; then
+    r=NO-SIGNAL; f="NO-SIGNAL: $PANEL_SETUP; this cell measured the state it found rather than the one it set; app alive; was: ${f:-clean}"
+  fi
+  # states that must show the editor status bar: no overlay, bearing doc
   if [ "$ovl" = none ] && [ "$doc" != welcome ] && [ "$term" = none ] && ! grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/$id.xml"; then r=FAIL; f="status bar 'Ln x, Col y' missing; $f"; fi
   # the Welcome tab must show its panel unless something covers it
   if [ "$doc" = welcome ] && [ "$ovl" = none ] && [ "$split" = off ] && [ "$term" = none ] && ! grep -q 'Start typing' "$OUT/$id.xml"; then r=FAIL; f="Welcome text missing; $f"; fi

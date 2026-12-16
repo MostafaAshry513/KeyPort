@@ -353,6 +353,20 @@ anr_trace_row() { # ALWAYS EMITTED: the run either holds the trace of the crash 
   ANRROW=0
 }
 
+# THREE ROWS IN THIS SCRIPT MEASURE THE ANR INSTRUMENT ITSELF, AND IN RUN 49827582687 THEY MEASURED NOTHING.
+# Each line below buys one row, by exact id, for the runs that hit the same wall - and each carries the date it stops
+# being one. A declaration is not a pass: the row keeps saying NO-SIGNAL in the ledger, and what this buys is a run that
+# is valid rather than invalid, so the rows around it can be judged.
+# no-signal allowed: ANR-INDUCE - the ladder raised the load through rung 3 (a 24 MB document plus a wrap toggle) and the
+# key was handled 21ms after its reference, against the 2500ms that is half the 5000ms dispatch budget, so no key was
+# dispatched behind a qualifying block; the instrument has no other end to measure to, so this row measured nothing about
+# the hang rather than passing. Allowance until 2026-12-20
+# no-signal allowed: ANR-STALL - the cell did not finish, so this row has no reading of the trigger at all. Allowance until 2026-12-20
+# no-signal allowed: ANR-TRACE - no crash or ANR of app.keyport.ide was seen in this run, so nothing was captured, and
+# whether a trace would have been pulled had one occurred is not something this run measured. Allowance until 2026-12-20
+# THE DATE IS NOT A RENEWAL IN WAITING. On 2026-12-20 these three either move out of this certifying script into their own
+# arm, where their red stops holding the whole certificate hostage, or they stay NO-SIGNAL and uncertified. Nothing here
+# says the hang was measured; the ladder's own ceiling is in each row's evidence for a reader who wants it.
 # ===== ANR-INDUCE: make the hang happen instead of waiting for it =====
 # THE ARM ABOVE WAITS. ANR-REPLAY replays a monkey stream and hopes the defect appears; on run 48817743039 it did not, and the
 # row said so honestly and measured nothing about the hang. This row drives the condition instead: a document large enough

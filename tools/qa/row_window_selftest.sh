@@ -142,12 +142,12 @@ ANR_POST=\$(grep -cE "\$(anr_frame_re)" "\$OUT/logcat-monkey.txt" || true)
 echo "CASE7BASE \${ANR_BASE-unset}"
 echo "CASE7 \$(( \${ANR_POST:-0} - \${ANR_BASE:-0} ))"
 echo "CASE7OLD \$(( \${ANR_POST:-0} - \${ANR_PRE:-0} ))"
-# THE WHOLE-BUFFER FALLBACK IS THE ONE PLACE THE SUBTRACTION STILL APPLIES: there the window IS the buffer, so the
-# pre-stream count is inside it and has to come off.
-SLICED=no; ANR_BASE=""
-eval "\$(sed -n '/^ANR_BASE=/p' $HERE/run_f01_f22.sh | head -1)"
-ANR_POST=\$(grep -cE "\$(anr_frame_re)" "\$OUT/logcat-monkey-full.txt" || true)
-echo "CASE7FALLBACK \$(( \${ANR_POST:-0} - \${ANR_BASE:-0} ))"
+# THE WHOLE-BUFFER FALLBACK IS GONE, AND THIS CASE SAYS SO RATHER THAN DRIVING ARITHMETIC NOTHING REACHES. f10b1013 made a
+# row with no sentinel REFUSE (WINDOW_OK=0, the verdict branch that reads it) instead of measuring the whole buffer, so the
+# SLICED=no baseline above is no longer a verdict path. What has to hold now is the refusal itself: if the row ever measures
+# a windowless buffer again, or the marker moves, this case goes red and names which.
+echo "CASE7REFUSE \$(grep -c 'WINDOW_OK=0' $HERE/run_f01_f22.sh)"
+echo "CASE7NOWINDOW \$(grep -c 'WINDOW_OK" = 0' $HERE/run_f01_f22.sh)"
 H
 
 bash "$tmp/harness.sh" > "$tmp/result.txt" 2>&1 || { cat "$tmp/result.txt"; echo "row_window_selftest: the harness itself failed to run"; exit 1; }
@@ -193,9 +193,13 @@ case "$(val CASE7OLD)" in
   0) ok "the pre-fix arithmetic cancels that ANR to zero - the defect this case removes, in two lines" ;;
   *) bad "the pre-fix arithmetic gave '$(val CASE7OLD)', so this case does not reproduce the defect it claims to" ;;
 esac
-case "$(val CASE7FALLBACK)" in
-  1) ok "with no sentinel the window is the whole buffer and the pre-stream count is still subtracted" ;;
-  *) bad "the whole-buffer fallback came out as '$(val CASE7FALLBACK)', so a missing sentinel would stop counting new ANRs" ;;
+case "$(val CASE7REFUSE)" in
+  0) bad "the row has no missing-sentinel refusal (WINDOW_OK=0): it would measure a windowless buffer again, and the fallback arithmetic CASE7 used to drive is not the only thing that came back" ;;
+  *) ok "a row with no sentinel refuses instead of measuring the whole buffer - the fallback CASE7 used to drive is gone, and this case holds the refusal in its place" ;;
+esac
+case "$(val CASE7NOWINDOW)" in
+  0) bad "the refusal marker WINDOW_OK=0 is in the row but no verdict branch reads it, so the refusal never fires" ;;
+  *) ok "the verdict branch that reads WINDOW_OK is in the row, so the missing-sentinel refusal has a consumer" ;;
 esac
 
 printf 'row_window_selftest: %s\n' "$([ "$FAILED" -eq 0 ] && echo 'all cases behaved' || echo "$FAILED case(s) failed")"

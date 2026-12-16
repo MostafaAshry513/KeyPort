@@ -73,7 +73,13 @@ jobs:
             --days "${{ inputs.days || '2' }}" \
             --work-dir /tmp/ledger-work
 
+      # A NIGHT THAT STOPS STILL LEAVES WHAT IT READ. The collector now writes each run's records as it
+      # reads them and prints a STOPPED line naming the run it stopped at, so this step runs even when the
+      # collect step failed: without it a failure discards the partial ledger, and the next night downloads
+      # the same runs again to reach the same place. The job still ends red - the collection did not finish -
+      # and the guard job stays as it was, because a partial ledger can only miss a demotion, never invent one.
       - name: Append to the ledger branch
+        if: always() && hashFiles('ledger/tools/qa/ledger.jsonl') != ''
         working-directory: ledger
         run: |
           set -e
