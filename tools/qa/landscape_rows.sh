@@ -330,7 +330,7 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   read pl pt pr pb <<<"$(nb L3$T '^(&gt;|>) ')"; ROWS=$(grep -o 'text="[^"]*[Ff]old[^"]*"' "$OUT/L3$T.xml" | wc -l)
   res L3$T "landscape palette: input at y=$pt..$pb of $H, $ROWS result rows visible (needs input on screen and >= 3 rows)" $([ "$pb" -gt 0 ] && [ "$pb" -lt "$H" ] && [ "$ROWS" -ge 3 ] && echo 1 || echo 0) "L3$T-palette.png (judge clipped list, keyboard overlap)"
   key esc; sleep 1
-  # L3c THE PALETTE'S BAND AGAINST THE MENU BAR'S: NUMBERS, AND A VERDICT ONLY ON WHAT IS A HARD DEFECT. The palette is a
+  # L3-BAND THE PALETTE'S BAND AGAINST THE MENU BAR'S: NUMBERS, AND A VERDICT ONLY ON WHAT IS A HARD DEFECT. The palette is a
   # modal panel; whether it may cover the menu row while it is open is a design question, not a budget, so this row reports
   # both bands and claims nothing about the overlap. What it does red is a palette that leaves the screen, which is a defect
   # whatever the design says. The anchors are the palette's own prompt (a node only it draws) and the smallest node that
@@ -338,17 +338,17 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   # menu item the menu bar draws. A missing anchor is NO-SIGNAL: an absent band is not a band that does not overlap.
   # THIS IS AN ADDITION, AND IT IS CHECKED AS ONE: L3 above still emits its own verdict. A patch that reads as an addition
   # and removes a row is a coverage loss nobody sees in the diff, and this one did that once.
-  cshift p; sleep 1.5; dump L3c$T >/dev/null; shot L3c$T-palette
-  read pl pt pr pb <<<"$(nb L3c$T '^(&gt;|>) ')"
-  read bl bt br bb <<<"$(palband L3c$T)"
-  read ml mt mr mb <<<"$(nb L3c$T '^(File|Edit|View)$')"
+  cshift p; sleep 1.5; dump L3-BAND$T >/dev/null; shot L3-BAND$T-palette
+  read pl pt pr pb <<<"$(nb L3-BAND$T '^(&gt;|>) ')"
+  read bl bt br bb <<<"$(palband L3-BAND$T)"
+  read ml mt mr mb <<<"$(nb L3-BAND$T '^(File|Edit|View)$')"
   if [ "${pt:-0}" -le 0 ] || [ "${bt:-0}" -le 0 ] || [ "${mb:-0}" -le 0 ]; then
-    resn L3c$T "landscape palette band: the palette sits inside the screen and the menu bar's band is readable" "an anchor is missing on this screen - palette prompt '$pl $pt $pr $pb', palette header box '$bl $bt $br $bb', first menu item '$ml $mt $mr $mb' - so neither band can be read and no overlap can be claimed"
+    resn L3-BAND$T "landscape palette band: the palette sits inside the screen and the menu bar's band is readable" "an anchor is missing on this screen - palette prompt '$pl $pt $pr $pb', palette header box '$bl $bt $br $bb', first menu item '$ml $mt $mr $mb' - so neither band can be read and no overlap can be claimed"
   elif [ "${br:-0}" -gt "${W:-0}" ] || [ "${bb:-0}" -gt "${H:-0}" ] || [ "${bl:-0}" -lt 0 ] || [ "${bt:-0}" -lt 0 ]; then
-    res L3c$T "landscape palette band: the palette stays inside the ${W}x${H} screen (header box $bl,$bt..$br,$bb)" 0 "the palette's header box reads $bl,$bt..$br,$bb against a ${W}x${H} screen, so the panel leaves the screen while it is open - a defect whatever the design says about the menu row"
+    res L3-BAND$T "landscape palette band: the palette stays inside the ${W}x${H} screen (header box $bl,$bt..$br,$bb)" 0 "the palette's header box reads $bl,$bt..$br,$bb against a ${W}x${H} screen, so the panel leaves the screen while it is open - a defect whatever the design says about the menu row"
   else
     OVL=no; [ "${bt:-0}" -lt "${mb:-0}" ] && OVL=yes
-    resm L3c$T "landscape palette band on ${W}x${H}: palette header box top y=$bt right x=$br, prompt y=$pt..$pb, first menu item y=$mt..$mb, menu row covered by the palette: $OVL (a design question, not a verdict)" 1 "the numbers, from the palette's own anchors: header box $bl,$bt..$br,$bb, prompt $pl,$pt..$pr,$pb, menu item $ml,$mt..$mr,$mb; 'covered: $OVL' means the palette's top edge ($bt) is above the menu item's bottom edge ($mb), which it is whenever the palette is drawn over the menu row - the palette in land360-019 measured x 242..1362, y 42..232 against a menu bar at x 539..1123, y 38..126, so at that geometry it covers the whole menu row; this row reports that rather than judging it"
+    resm L3-BAND$T "landscape palette band on ${W}x${H}: palette header box top y=$bt right x=$br, prompt y=$pt..$pb, first menu item y=$mt..$mb, menu row covered by the palette: $OVL (a design question, not a verdict)" 1 "the numbers, from the palette's own anchors: header box $bl,$bt..$br,$bb, prompt $pl,$pt..$pr,$pb, menu item $ml,$mt..$mr,$mb; 'covered: $OVL' means the palette's top edge ($bt) is above the menu item's bottom edge ($mb), which it is whenever the palette is drawn over the menu row - the palette in land360-019 measured x 242..1362, y 42..232 against a menu bar at x 539..1123, y 38..126, so at that geometry it covers the whole menu row; this row reports that rather than judging it"
   fi
   key esc; sleep 1
   # L3b palette scroll: with no filter, 15x Down must scroll the list (first rows leave the dump) and the selection stays on screen
