@@ -2340,13 +2340,23 @@ fresh; PID_PRE=$(adb shell pidof $PKG 2>/dev/null | tr -d '\r')
 adb shell log -t KeyPortQA "monkey-window-start" >/dev/null 2>&1
 adb shell monkey -p $PKG --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$OUT/monkey.txt" 2>&1
 adb logcat -d -v threadtime > "$OUT/logcat-monkey-full.txt" 2>/dev/null || true
-WINDOW_WHY="sliced at the sentinel written before the stream"
+WINDOW_WHY="sliced at the sentinel written before the stream"; SLICED=yes
 awk '/KeyPortQA.*monkey-window-start/ { f=1 } f' "$OUT/logcat-monkey-full.txt" > "$OUT/logcat-monkey.txt" 2>/dev/null || true
+WINDOW_OK=1
 if [ ! -s "$OUT/logcat-monkey.txt" ]; then
-  cp "$OUT/logcat-monkey-full.txt" "$OUT/logcat-monkey.txt" 2>/dev/null || : > "$OUT/logcat-monkey.txt"
-  WINDOW_WHY="the sentinel line was not in the dump, so this window is the whole buffer and not this row alone"
+  # A WINDOW THAT IS NOT THIS ROW'S CANNOT SAY WHAT THIS ROW SAW. The whole-buffer fallback quoted the harness own force-stop
+  # from thirteen minutes before the stream as the app's removal line (run 49804973384), and a labelled fallback is still a
+  # fallback. The row refuses instead: NO-SIGNAL naming the missing sentinel, and no verdict about the app from a window it
+  # cannot trust. The full dump stays beside it for whoever reads the artifact.
+  WINDOW_WHY="the sentinel written before the stream is not in the dump, so no window belongs to this row"; SLICED=no; WINDOW_OK=0
 fi
-ANR_POST=$(grep -cE "$(anr_frame_re)" "$OUT/logcat-monkey.txt" 2>/dev/null || true); ANRN=$(( ${ANR_POST:-0} - ${ANR_PRE:-0} ))
+# THE ANR BASELINE IS COUNTED IN THE SAME WINDOW AS THE POST COUNT. ANR_PRE above is the WHOLE buffer, and the count
+# below is the slice that starts at the sentinel, so subtracting the first from the second subtracts ANRs this row
+# cannot see: one earlier ANR in the buffer and a real one during the stream cancel to zero, ANRN is not > 0, and the
+# row writes "no crash, no new ANR" over an ANR it caused. A sliced window starts at the sentinel, so its baseline is
+# 0; the whole-buffer fallback above is the only case where the pre-stream count still has to be subtracted.
+ANR_BASE=$([ "$SLICED" = yes ] && echo 0 || echo "${ANR_PRE:-0}")
+ANR_POST=$(grep -cE "$(anr_frame_re)" "$OUT/logcat-monkey.txt" 2>/dev/null || true); ANRN=$(( ${ANR_POST:-0} - ${ANR_BASE:-0} ))
 # Monkey reports a dead system two ways - a "CRASH:" line and "System appears to have crashed at event N of M using seed S" -
 # and the second is what run 48192680555 printed when the app ANR'd. Both are a red, and the seed is the reproduction: the
 # same event stream replays with -s.
@@ -2391,7 +2401,9 @@ if ! alive; then
   if [ -n "$MRM" ] && [ -z "$MFAT" ] && [ "${ANRN:-0}" -eq 0 ]; then MONKEY_END=removed; else MONKEY_END=gone; fi
 fi
 PIDS="pid before ${PID_PRE:-unread}, after ${PID_END:-none}, app processes alive at the end ${PS_END:-unread}, pids this app ran under in the window ${PID_SET:-none readable}"
-if [ "$ANRN" -gt 0 ]; then
+if [ "$WINDOW_OK" = 0 ]; then
+  resn ALL "monkey $MONKEY_EVENTS random events" "$WINDOW_WHY; nothing here was read off the app (logcat-monkey-full.txt is kept, and the app pid before the stream was ${PID_PRE:-unread})" "logcat-monkey-full.txt monkey.txt"
+elif [ "$ANRN" -gt 0 ]; then
   res ALL "monkey $MONKEY_EVENTS random events" 0 "ANR x$ANRN: $ANRW; trace: ${TRACES:-not pulled}; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-unknown}${AT:+ at event $AT} - reproduce with -s ${SEED:-?}"
 elif [ "$ok" = 0 ]; then
   res ALL "monkey $MONKEY_EVENTS random events" 0 "monkey reported: ${MCR:-a crash line that this row did not quote}; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-not printed}${AT:+ at event $AT}"
