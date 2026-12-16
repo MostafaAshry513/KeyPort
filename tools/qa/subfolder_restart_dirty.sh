@@ -209,7 +209,12 @@ run_flow() {
   control_tap picker-folder KpFlow || { blocked picker 'the tap on KpFlow did not land'; return 1; }; sleep 1
   control_tap picker-use 'USE THIS FOLDER' || { blocked picker 'the tap on USE THIS FOLDER did not land'; return 1; }; sleep 2
   probe picker-confirm || { blocked picker-confirm "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
-  if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
+  # THE GRANT DIALOG IS DOCUMENTSUI'S, SO THE NEEDLE NAMES IT. The needle check caught this guard in run 49726225621: it
+  # asked for the bare word 'ALLOW' and judged it against picker-confirm.xml, where 'ALLOW' belongs to
+  # com.google.android.documentsui. A guard that asserts what is on screen names whose UI it means.
+  if xml_has picker-confirm 'package="com.google.android.documentsui"'; then
+    control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3
+  fi
 
   # the switch, by keys
   STAGE=0
@@ -239,7 +244,10 @@ run_flow() {
   # neither the text nor clickable= separates them from the echo. The capability is established outside this dump (the
   # palette list, the empty grep, the empty git log -S in the declaration above), so the row carries a flag a person flips
   # when the command lands - and the assertions that would then run are kept below, not deleted.
-  SWITCH_COMMAND_PRESENT=no
+  # THE COMMAND EXISTS NOW. aeb98a38 landed on this branch as 07c15ab8 and MainActivity.kt:351 carries
+  # Cmd("File: Open Subfolder", "") { subfolderPicker() }, so the leg measures the switch instead of declaring it absent.
+  # The flag stays because it is the one place a person flips if the capability ever leaves again.
+  SWITCH_COMMAND_PRESENT=yes
   if [ "$SWITCH_COMMAND_PRESENT" = yes ]; then
     key $DOWN; sleep 0.5; key $ENTER; sleep 1.5
     probe list-in || { blocked switch "no readable hierarchy inside the child: $PROBE_WHY"; return 1; }
