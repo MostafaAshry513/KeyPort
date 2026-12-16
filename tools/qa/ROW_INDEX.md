@@ -1161,13 +1161,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TEP-CWD-ROOT | terminal_exec_probe.sh | 245 | asserting | - | - | F06 |
 | TEP-CWD-SUB | terminal_exec_probe.sh | 291 | asserting | - | - | F06 |
 | TEP-WITNESS | terminal_exec_probe.sh | 221 | asserting | - | - | F06 |
-| TERM-CONTINUES | term_newroot_explicit.sh | 423 | asserting | - | SUB_T (proximity) | R18 |
-| TERM-CONTINUES | term_newroot_explicit.sh | 424 | asserting | - | SUB_T (proximity) | R18 |
+| TERM-CONTINUES | term_newroot_explicit.sh | 428 | asserting | - | SUB_T (proximity) | R18 |
+| TERM-CONTINUES | term_newroot_explicit.sh | 429 | asserting | - | SUB_T (proximity) | R18 |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 157 | manual | - | - | - |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 159 | control | - | - | - |
-| TERM-EXPLICIT | term_newroot_explicit.sh | 391 | asserting | - | KEY_MARK (proximity) | R18 |
+| TERM-EXPLICIT | term_newroot_explicit.sh | 396 | asserting | - | KEY_MARK (proximity) | R18 |
 | TERM-FS-READ | term_probe_rows.sh | 141 | asserting | - | - | - |
-| TERM-NEWROOT | term_newroot_explicit.sh | 474 | asserting | - | - | R18 |
+| TERM-NEWROOT | term_newroot_explicit.sh | 479 | asserting | - | - | R18 |
 | TERM-NOTICE-UNGRANTED | term_notice_ungranted.sh | 185 | asserting | - | LSP_N (proximity) | F06 |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 148 | manual | - | - | - |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 149 | asserting | - | - | - |
