@@ -619,6 +619,17 @@ def self_test():
         last = (p.stdout.strip().splitlines() or [''])[-1]
         case('the summary counts a naming-another-app red rather than reading 0 red',
              True, (' 1 red ' in last and '1 naming another app' in last and p.returncode == 1))
+
+        # AND A RUN THAT JUDGED NOTHING SAYS SO. Run 49789853360's landscape run judged 0 needles and the merge job wrote
+        # that as a PASS; the row keys on this marker, so a summary that drops it turns a no-subject run green again.
+        empty = os.path.join(d, 'art-empty')
+        os.makedirs(empty, exist_ok=True)
+        p0 = subprocess.run([sys.executable, os.path.abspath(__file__), '--needles',
+                             '--artifacts', empty, '--scripts', s], capture_output=True, text=True)
+        last0 = (p0.stdout.strip().splitlines() or [''])[-1]
+        case('a run whose artifacts carry no needle says NOTHING JUDGED instead of reading like coverage',
+             True, (' 0 judged against' in last0 and 'NOTHING JUDGED' in last0))
+        case('and judging nothing is not a failure exit - the row reports it, the step does not red', 0, p0.returncode)
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
@@ -642,12 +653,22 @@ def summary_line(total, scripts, judged, dump_names, reds, ext_reds, debt, dynam
     of the number. A summary that reads clean over a failing step is the defect every row in this tree is written against, so
     the count is the sum, the split is printed with it, and the self-test asserts the line over a fixture that has exactly
     one naming-another-app red.
+
+    AND IT SAYS WHEN IT JUDGED NOTHING. Run 49789853360's landscape run closed with "0 judged against 20 dump name(s), 0 red"
+    and the merge job wrote that as a PASS: the needles name the dumps the four R18 scripts write and a landscape run writes
+    L*.xml, so every needle was debt and the witness had no subject. Green and empty is not green and covering, and this is
+    the aggregate - the place a reader would least expect it. The marker below is what the workflow's row keys on to say
+    NO-SIGNAL instead of PASS, and the self-test runs the whole --needles path over an empty artifact directory to hold it.
     """
-    return ('needle witness: %d literal needle(s) in %s, %d judged against %d dump name(s), %d red '
+    line = ('needle witness: %d literal needle(s) in %s, %d judged against %d dump name(s), %d red '
             '(%d literal needle(s), %d naming another app), %d debt, %d dynamic; %d needle(s) name another app and '
             '%d of those name it' %
             (total, os.path.basename(scripts), judged, dump_names, len(reds) + len(ext_reds), len(reds), len(ext_reds),
              len(debt), len(dynamic), ext_judged, ext_judged - len(ext_reds)))
+    if judged == 0:
+        line += ('; NOTHING JUDGED: none of this run\'s artifacts carry any of the %d literal needle(s), so no needle was '
+                 'looked at and this line is not coverage of anything' % total)
+    return line
 
 
 def main(argv):

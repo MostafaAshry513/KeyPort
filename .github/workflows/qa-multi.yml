@@ -557,6 +557,15 @@ jobs:
             exit 1
           fi
           judged=$(printf '%s\n' "$out" | tail -1)
+          # GREEN AND EMPTY IS NOT GREEN AND COVERING. Run 49789853360's landscape run judged nothing - its artifacts are
+          # L*.xml and every needle names a dump the four R18 scripts write - and this step wrote that as a PASS. The
+          # check marks the case in its own summary (NOTHING JUDGED) and the row reports what happened instead of claiming
+          # coverage: the step stays green, because a landscape run is not supposed to carry R18 dumps, and the MULTI row
+          # says NO-SIGNAL so no reader mistakes it for a witness that looked at something.
+          if printf '%s\n' "$judged" | grep -q 'NOTHING JUDGED'; then
+            echo "| MULTI | no needle was judged in this run | NO-SIGNAL | $judged - the needles name the dumps the R18 scripts write and this run's artifacts carry none of them, so the witness had no subject; this row is not evidence about any needle |" >> multi-results.md
+            exit 0
+          fi
           echo "| MULTI | every needle was judged against this run's own artifacts | PASS | $judged |" >> multi-results.md
       # DID THE APP'S OWN STATUS CHANNEL SPEAK AT ALL? This is the question RD-DIRTY is parked on: its window carried no
       # KeyPortLsp line, so the row could not read a refusal either way. Asked once per run, it is a fact about the run
