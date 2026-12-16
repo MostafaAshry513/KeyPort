@@ -524,6 +524,28 @@ jobs:
         env:
           SCRIPTS: ${{ needs.prep.outputs.scripts }}
           RUN_ID: ${{ github.run_id }}
+      # A NEEDLE IS JUDGED AGAINST THE ARTIFACTS THE RUN THAT ASKED IT WROTE. Offline the needle check can only judge the
+      # few dumps a person has downloaded - 4 of 22 dump names on 16 December - and its external-app rule (a needle that
+      # names another app's window must carry package= or resource-id=) needs a node to read. Here every dump this run
+      # wrote is under parts/multi-<script>/, which is exactly the path the check ties to a script.
+      - name: Every needle is judged against this run's own artifacts
+        if: always()
+        run: |
+          python3 tools/qa/needle_witness_check.py --self-test
+          set +e
+          out=$(python3 tools/qa/needle_witness_check.py --needles --artifacts parts --scripts tools/qa 2>&1)
+          rc=$?
+          set -e
+          printf '%s\n' "$out"
+          # THE ROW SAYS WHAT WAS JUDGED, NOT WHAT IT HOPED. A pass line names the population; a fail line names the count
+          # and points at the RED lines, each of which carries the script, the line, the needle and the file it judged.
+          if [ "$rc" != 0 ]; then
+            red=$(printf '%s\n' "$out" | grep -c '^  RED' || true)
+            echo "| MULTI | $red needle(s) unmatched or naming a window they do not name | FAIL | needle_witness_check --needles over this run's own artifacts (parts/multi-<script>/); each RED line above names the script, line, needle and the artifact file it judged |" >> multi-results.md
+            exit 1
+          fi
+          judged=$(printf '%s\n' "$out" | tail -1)
+          echo "| MULTI | every needle was judged against this run's own artifacts | PASS | $judged |" >> multi-results.md
       - uses: actions/upload-artifact@v4
         if: always()
         with:
