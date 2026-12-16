@@ -348,15 +348,29 @@ run_flow() {
   # the term.notice id, rendered through `termNotice.ifEmpty { statusMsg }` at :1292). A dump taken between the switch's Enter
   # and the next key certifies that the notice REACHED the screen and says nothing about the property the clause is about, so
   # the row presses one key and reads again. If the second dump has lost it, the product reds - that is the finding.
-  key $DOWN; sleep 1
+  # THE KEYSTROKE HAS TO LEAVE A TRACE, OR THE ROW HAS MEASURED NOTHING. Run 49764114117 pressed DOWN, retook the dump, and
+  # switched-kept.xml came back BYTE-IDENTICAL to switched.xml (same sha256), so notice_after_key=ok was read off a screen a
+  # DOWN key never changed: a pass over a key with no witness, which is the defect this row exists to catch. A typed character
+  # is used instead - it is the keystroke the original defect was reported on, and it changes what the dump carries - and the
+  # two dumps are compared before the notice is read. Identical dumps are NO-SIGNAL: this run then cannot tell a notice that
+  # survived a key from a screen that never received one.
+  local PRE_SHA KEPT_SHA KEY_CHAR
+  PRE_SHA=$(sha256sum "$OUT/switched.xml" | cut -c1-16)
+  type_text 'k'; sleep 1
   probe switched-kept || { blocked explicit "no readable hierarchy after the keystroke that follows the switch: $PROBE_WHY" ; return 1; }
+  KEPT_SHA=$(sha256sum "$OUT/switched-kept.xml" | cut -c1-16)
+  KEY_CHAR=no; grep -q 'text="k' "$OUT/switched-kept.xml" 2>/dev/null && KEY_CHAR=yes
   NOTICE_KEPT=$(python3 "$HERE/lib/notice_verdict.py" "$OUT/switched-kept.xml")
-  { printf 'notice_after_key=%s\n' "$NOTICE_KEPT"; } >> "$OUT/events.txt"
+  { printf 'notice_after_key=%s\nnotice_before_key=%s\nswitched_sha=%s\nswitched_kept_sha=%s\nafter_key_char_in_dump=%s\n' "$NOTICE_KEPT" "$NOTICE" "$PRE_SHA" "$KEPT_SHA" "$KEY_CHAR"; } >> "$OUT/events.txt"
+  if [ "$PRE_SHA" = "$KEPT_SHA" ]; then
+    blocked explicit "the keystroke left the screen byte-identical: switched-kept.xml is the same file as switched.xml (sha ${PRE_SHA}), so nothing in this run says a key was delivered after the switch, and a notice read out of an unchanged dump is not a notice that outlived one (events.txt switched.xml switched-kept.xml)"
+    return 1
+  fi
   if [ "$NOTICE_KEPT" != ok ]; then
     blocked explicit "the notice did not outlive a keystroke: switched.xml carried it before the key and switched-kept.xml does not (notice_after_key=$NOTICE_KEPT, notice_before_key=$NOTICE), so the notice reaches the screen only until the next key - which is the state the fix exists to end, and the clause is about the notice surviving the keys typed after the switch (switched.xml switched-kept.xml events.txt)" fail
     return 1
   fi
-  res TERM-EXPLICIT "${FEAT['TERM-EXPLICIT']}" 1 "events.txt term-cwd-event.txt switched.xml switched-kept.xml (one node in switched.xml carries both 'Terminals keep the folder they started in' and the chord 'Ctrl+Shift+' - notice_verdict=$NOTICE - and the same node still carries it in switched-kept.xml, taken after one further keystroke, so the notice outlives the key that clears the status line (notice_after_key=$NOTICE_KEPT); it names no path for the running shell; the app's own event line for the switch: $EVENT_LINE, which says which site spoke and not what the user saw)"
+  res TERM-EXPLICIT "${FEAT['TERM-EXPLICIT']}" 1 "events.txt term-cwd-event.txt switched.xml switched-kept.xml (one node in switched.xml carries both 'Terminals keep the folder they started in' and the chord 'Ctrl+Shift+' - notice_verdict=$NOTICE - and the same node still carries it in switched-kept.xml, taken after a typed character, so the notice outlives the key that clears the status line (notice_after_key=$NOTICE_KEPT); the two dumps are different files (${PRE_SHA} -> ${KEPT_SHA}), which is what says the key was delivered, and the typed character was in the after-key dump: $KEY_CHAR; it names no path for the running shell; the app's own event line for the switch: $EVENT_LINE, which says which site spoke and not what the user saw)"
 
   # ---- TERM-CONTINUES: the command was still running when the root moved -------------------------------------------
   STAGE=1

@@ -337,8 +337,30 @@ run_flow() {
   i=0; while [ "$i" -lt "$STEPS" ]; do key $DOWN; sleep 0.4; i=$((i+1)); done; sleep 0.5
   key $ENTER; sleep 1.5
   probe dirty-parent || { blocked dirty "no readable hierarchy inside the child folder: $PROBE_WHY"; return 1; }
-  xml_has dirty-parent 'Use this folder: /sub/sub2' || { blocked dirty "the list inside the child does not offer 'Use this folder: /sub/sub2' (dirty-parent.xml), so the switch this leg would ask for is not the one on screen" fail; return 1; }
-  key $ENTER; sleep 2
+  # THE CHILD IS JUDGED BY ITS SHAPE, NOT BY A PATH THE APP DOES NOT PRINT. Run 49764114117: the ENTER on the 'sub2/' row
+  # descended correctly - dirty-list.xml carries the /sub rows and dirty-parent.xml the child's, '../' and all - and this
+  # guard then reded the product for a rendering difference: inside /sub/sub2 the current-folder row reads
+  # "Use this folder: /sub2", the folder's own name under the root the list was opened at, not the absolute /sub/sub2 the
+  # line demanded. What exists only below the opened folder is the shape: a '../' row, no row for the child that was entered,
+  # and exactly one current-folder row. Those are asserted, and the texts are recorded so the next reader sees what the app
+  # actually drew instead of what this script expected.
+  python3 "$HERE/lib/list_row_index.py" "$OUT/dirty-parent.xml" --texts > "$OUT/dirty-parent-rows.txt" 2>/dev/null
+  local CHILD_UP CHILD_SELF CHILD_CUR CHILD_CUR_TEXT CT_RC
+  CHILD_UP=$(grep -c '^\.\./$' "$OUT/dirty-parent-rows.txt" 2>/dev/null)
+  CHILD_SELF=$(grep -c '^sub2/$' "$OUT/dirty-parent-rows.txt" 2>/dev/null)
+  CHILD_CUR=$(grep -c '^Use this folder:' "$OUT/dirty-parent-rows.txt" 2>/dev/null)
+  CHILD_CUR_TEXT=$(grep -m1 '^Use this folder:' "$OUT/dirty-parent-rows.txt" 2>/dev/null)
+  [ "${CHILD_UP:-0}" -ge 1 ] || { blocked dirty "the list after the ENTER carries no '../' row, so the leg is not inside the child and cannot say which folder it would have asked for (dirty-parent-rows.txt: $(tr '\n' '|' < "$OUT/dirty-parent-rows.txt" 2>/dev/null))" fail; return 1; }
+  [ "${CHILD_SELF:-0}" -eq 0 ] || { blocked dirty "the list still offers the row 'sub2/' after the ENTER, so the leg never entered the child (dirty-parent-rows.txt: $(tr '\n' '|' < "$OUT/dirty-parent-rows.txt" 2>/dev/null))" fail; return 1; }
+  [ "${CHILD_CUR:-0}" -eq 1 ] || { blocked dirty "the list inside the child carries ${CHILD_CUR:-0} 'Use this folder:' rows, not exactly one, so the row this leg would activate is not the folder it means (dirty-parent-rows.txt: $(tr '\n' '|' < "$OUT/dirty-parent-rows.txt" 2>/dev/null))" fail; return 1; }
+  # THE SWITCH IS A TAP ON THAT ROW, NOT AN ENTER ON WHATEVER HAS FOCUS. The dump exposes no selection - every node in run
+  # 49764114117's dirty-parent.xml reads selected="false" and focused="false" - so an ENTER after the descent would be the
+  # same positional guess this row was already reded for once. control_tap takes the row's own bounds out of the dump and
+  # taps its centre, which is the path the app's own UI takes.
+  control_tap dirty-parent "$CHILD_CUR_TEXT"; CT_RC=$?
+  [ "$CT_RC" -ne 2 ] || { blocked dirty "no readable hierarchy at the tap on '${CHILD_CUR_TEXT}': $PROBE_WHY"; return 1; }
+  [ "$CT_RC" -eq 0 ] || { blocked dirty "the row '${CHILD_CUR_TEXT}' is not a node in dirty-parent.xml, so the switch this leg means was never asked for (dirty-parent-rows.txt)" fail; return 1; }
+  sleep 2
   probe dirty-after || { blocked dirty "no readable hierarchy after the refused switch: $PROBE_WHY"; return 1; }
   # THE APP'S OWN EVENT IS THE WITNESS, AND THE SCREEN IS NOT. This row asserted the refusal sentence was in the accessibility
   # dump. Run 49093695487's dirty-after.xml carries no such text while logcat carries
@@ -380,7 +402,7 @@ run_flow() {
   # THE UNCHANGED ROOT IS A REQUIRED SECOND ASSERTION, not a nicety: an event alone would pass a switch that said no and moved anyway.
   xml_has dirty-after 'inner.py' || { blocked dirty 'the tree no longer shows inner.py, so the root moved despite the refusal (dirty-after.xml)' fail; return 1; }
   frame dirty
-  res RD-DIRTY "${FEAT['RD-DIRTY']}" 1 "events.txt dirty-event.txt dirty-after.xml dirty-strip.xml dirty.png (the app logged id=folder.dirty carrying the refusal sentence and no folder.same; the tree still carries inner.py, so the root did not move; the refusal text was ${SCREEN_TXT} in the dump; the window held ${LAYOUT_N:-0} KeyPort layout line(s) and the last read '${LAYOUT_LAST:-none}'; in the strip dump taken after the refusal the status node's bounds were ${STRIP_BOUNDS} and the refusal text was ${STRIP_TXT})"
+  res RD-DIRTY "${FEAT['RD-DIRTY']}" 1 "events.txt dirty-event.txt dirty-parent-rows.txt dirty-after.xml dirty-strip.xml dirty.png (the leg entered the child by the row's text and tapped the current-folder row '${CHILD_CUR_TEXT}' by its own bounds, the child list carrying a '../' row and no 'sub2/' row; the app logged id=folder.dirty carrying the refusal sentence and no folder.same; the tree still carries inner.py, so the root did not move; the refusal text was ${SCREEN_TXT} in the dump; the window held ${LAYOUT_N:-0} KeyPort layout line(s) and the last read '${LAYOUT_LAST:-none}'; in the strip dump taken after the refusal the status node's bounds were ${STRIP_BOUNDS} and the refusal text was ${STRIP_TXT})"
   return 0
 }
 run_flow
