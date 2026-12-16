@@ -62,6 +62,12 @@ CHECKS = [
     ('fixture lint self-test', [PY, 'tools/qa/fixture_lint.py', '--self-test'], {}),
     ('fixture lint', [PY, 'tools/qa/fixture_lint.py', '--check'], {}),
     ('wf_lint self-test', [PY, 'tools/qa/wf_lint.py', '--self-test'], {}),
+    # A LEDGER THAT CANNOT NAME ITS BUILD IS THE ABSENCE ONE LEVEL ABOVE THE ROWS. lib/provenance.inc.sh writes the
+    # "Tested build:" line and names a missing QA_PRODUCT_SHA as a gap; 62 of the 72 row-emitting scripts never source it,
+    # so their ledgers cannot say which apk was on the device. Report-only here (exit 0) because that is existing debt and
+    # a red meaning "work in progress" is a red people learn to ignore; --fail is the gate, and flipping it is one word.
+    ('provenance gap', [PY, 'tools/qa/provenance_gap_check.py'], {}),
+    ('provenance gap self-test', [PY, 'tools/qa/provenance_gap_check.py', '--self-test'], {}),
     ('exit_gate_lint', [PY, 'tools/qa/exit_gate_lint.py'], {}),
     ('exit_gate_lint self-test', [PY, 'tools/qa/exit_gate_lint.py', '--self-test'], {}),
     ('mutation provenance self-test', [PY, 'tools/qa/mutation_provenance.py', '--self-test'], {}),
