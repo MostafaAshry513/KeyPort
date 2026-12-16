@@ -904,13 +904,14 @@
   },
   {
    "script": "land_keyboard_flow.sh",
-   "basis": "gate-same-rows",
+   "basis": "solo",
+   "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 49382005346,
+   "passing_run": 49743362408,
    "build_run": 49237876535,
-   "date": "2026-12-14",
+   "date": "2026-12-16",
    "script_sha256": "137ce9307dcd89f1d9bc99af6ae7a2c19db60037e55b24df221e0b52218475c6",
-   "run_commit": "d474c4cf619e7559275db65004137abe4a004bc5",
+   "run_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae",
    "product_tree": "332fa165d401844a631c8c055a7d18af3a1eebd6",
    "product_commit": "0f648853fd774201e8ac6420025cb756e9416342",
    "sources": [
@@ -940,7 +941,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
+     "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
     },
     {
      "path": "tools/qa/lib/row_cell_text.inc.sh",
@@ -967,18 +968,10 @@
      "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
     }
    ],
-   "sources_sha256": "884f2c85cd7ed7de070beefbc349392da9a1078323c71215ac7eb59e60f77957",
-   "population": {
-    "written": 5,
-    "fail": 0,
-    "declared": 5,
-    "matched": 5
-   },
+   "sources_sha256": "898be5792cf51da3e2b1a9bf1db380377e1756015e99e122f1b92a8129ed9f30",
    "mode": {
     "open_mode": "hybrid"
-   },
-   "row_ids_sha256": "007d51d604c5a57557f8c1a8192b023fc935b667e9ab8ef35b1b9bd9c214dc1e",
-   "same_rows_as": 49280790307
+   }
   }
  ]
 }
