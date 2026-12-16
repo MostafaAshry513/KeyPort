@@ -137,6 +137,42 @@ UNMEASURABLE_HERE = {
 # also be the one that never gets recorded on a slower machine.
 NEAR_WALL_SECONDS = 60.0
 
+# THE WALL IS THE RUNNER'S, NOT THIS FILE'S, AND A PASS THAT CANNOT FINISH RECORDS NOTHING. Growing the wall does not
+# remove the fixed point - any subject at or over whatever the wall is can never be recorded, and the next slow subject
+# takes its place - so the pass resumes PAST the subject it cannot record instead: a subject whose measured cost cannot
+# fit in the wall that is left is named, counted, and skipped, and everything after it is still measured and recorded.
+#
+# THE WALL IS READ FROM THE ENVIRONMENT AND NEVER GUESSED. With no KP_PREPUSH_WALL set the guard is off and the pass
+# behaves exactly as before, because skipping a subject on a guessed budget is the permissive direction: it would report a
+# pass over a subject it never tried. The runner that knows its own timeout exports it.
+WALL_SECONDS = float(os.environ.get('KP_PREPUSH_WALL', '0') or 0)
+# A subject that ends one second before the wall is a subject whose output was never printed, so the last seconds of the
+# wall are not spent on it.
+WALL_RESERVE_SECONDS = 5.0
+
+
+def estimate_cost(name, recorded, measured):
+    """What this subject is likely to cost: its own recorded seconds, else the median measured in this run, else the
+    near-wall figure. The estimate only decides whether there is room to START it, and a subject that is started with
+    room and then overruns is the runner's wall, not this guess."""
+    if name in recorded:
+        return recorded[name]
+    if measured:
+        vals = sorted(measured.values())
+        return vals[len(vals) // 2]
+    return NEAR_WALL_SECONDS
+
+
+def wall_skip(remaining, cost, reserve=WALL_RESERVE_SECONDS):
+    """True when a subject that costs `cost` seconds cannot be recorded inside `remaining` seconds of wall.
+
+    No wall known -> never skip. A pass that skipped on a guess would say less than it claims, which is the defect this
+    file exists to prevent one level up.
+    """
+    if not remaining or remaining <= 0:
+        return False
+    return cost + reserve > remaining
+
 
 def clear_harness_debris(root=None):
     """Remove the operator copies an interrupted mutation run left behind, BEFORE the tree id is computed.
@@ -331,6 +367,24 @@ def self_test():
                   'one red subject exits non-zero and is named (the shape a tail -1 lost)'))
     cases.append((out.count('PASS  ') == 1 and out.count('FAIL  ') == 1,
                   'a red subject does not turn the others green or hide them'))
+    # THE WALL GUARD, BOTH DIRECTIONS. A subject that cannot fit in the wall that is left must be NAMED AND SKIPPED rather
+    # than allowed to end the pass unrecorded, and a pass with no wall known must never skip anything - the second case is
+    # the permissive direction, and it is the one a wrong default would take.
+    cases.append((wall_skip(None, 60) is False and wall_skip(0, 60) is False,
+                  'no wall known, no subject is skipped (a pass that skipped on a guess says less than it claims)'))
+    cases.append((wall_skip(100.0, 60.0) is False, 'a subject that fits in the wall that is left is run'))
+    cases.append((wall_skip(52.0, 60.0) is True,
+                  'a subject that cannot fit before the wall is skipped, reserve included'))
+    cases.append((estimate_cost('x', {'x': 12.0}, {}) == 12.0
+                  and estimate_cost('y', {}, {'a': 2.0, 'b': 4.0, 'c': 40.0}) == 4.0
+                  and estimate_cost('z', {}, {}) == NEAR_WALL_SECONDS,
+                  'the cost estimate is the subject own record, else the median measured, else the near-wall figure'))
+    rc, out = _quiet(lambda: summary(['a', 'b'], runner=lambda n: 0, wall=6.0))
+    cases.append((rc == 0 and out.count('WALL  ') == 2 and 'NOT measured because the wall' in out,
+                  'a wall too small for any subject names every one and still exits 0 with the loss counted'))
+    rc, out = _quiet(lambda: summary(['a', 'b'], runner=lambda n: 0))
+    cases.append((rc == 0 and 'WALL  ' not in out and out.count('PASS  ') == 2,
+                  'with no wall known every subject runs and none is named WALL'))
     # THE RESUME RECORD, FOUR WAYS IT MUST REFUSE TO BE TRUSTED - a cache in the refusal path earns its place only if the
     # ways it can lie are tested, not the way it works.
     import json as _json
@@ -404,7 +458,7 @@ def chunk(reg, start=None):
     return reg[i:], i
 
 
-def summary(names=None, runner=None, path=None):
+def summary(names=None, runner=None, path=None, wall=None):
     """Run each subject and print ONE LINE per subject with its verdict - nothing else to read or misread.
 
     WHY. On 2026-12-12 a red went out because a check's output was piped through `tail -1`: the last line of a failure
@@ -460,6 +514,17 @@ def summary(names=None, runner=None, path=None):
         # bug that was not there. The record's identity is said once, here; each SKIP says only what it measured.
         print('prepush: the record holds %d green subject(s) for this exact tree (%s) and this exact pass (%s); they are '
               'skipped below and the rest run now' % (len(done), tree, pid[:12]), flush=True)
+    pass_start = time.time()
+    wall_skipped = []
+    recorded_cost = {}
+    wall = WALL_SECONDS if wall is None else wall
+    if runner is None and wall:
+        try:
+            recorded_cost = load_elapsed(path, tree=tree, pid=pid)
+        except TypeError:
+            recorded_cost = {}
+        print('prepush: wall %ds (KP_PREPUSH_WALL); a subject that cannot fit in the wall that is left is named and '
+              'skipped rather than allowed to end the pass unrecorded' % int(wall), flush=True)
     for n in names:
         if runner is None and n in UNMEASURABLE_HERE:
             continue
@@ -467,6 +532,16 @@ def summary(names=None, runner=None, path=None):
             print('SKIP  ' + n + '  (recorded green here at %s)' % done[n], flush=True)
             skipped += 1
             continue
+        if wall:
+            remaining = wall - (time.time() - pass_start)
+            cost = estimate_cost(n, recorded_cost, elapsed)
+            if wall_skip(remaining, cost):
+                # NAMED, COUNTED, AND NOT SILENT. The subject is not dropped: the summary counts it with the reason and
+                # the gate's host job runs it, exactly like a member of UNMEASURABLE_HERE - the difference is that this
+                # one is decided by the wall that is actually left rather than by a list someone has to maintain.
+                print('WALL  %s  (needs %.1fs, %.1fs of wall left)' % (n, cost, remaining), flush=True)
+                wall_skipped.append(n)
+                continue
         buf = io.StringIO()
         STATE['current'], STATE['index'], STATE['started'] = n, names.index(n) + 1, time.time()
         started = time.time()
@@ -509,9 +584,15 @@ def summary(names=None, runner=None, path=None):
     STATE['red'] = list(red)
     unmeasured = len(UNMEASURABLE_HERE) if runner is None else 0
     print('prepush: %d subject(s): %d ran, %d skipped at tree %s, %d not measured here (%s), %d red%s'
-          % (len(names), len(names) - skipped - len(red) - unmeasured, skipped, tree, unmeasured,
+          % (len(names), len(names) - skipped - len(red) - unmeasured - len(wall_skipped), skipped, tree, unmeasured,
              ', '.join(sorted(UNMEASURABLE_HERE)) if unmeasured else 'none', len(red),
              (': ' + ', '.join(red)) if red else ''))
+    if wall_skipped:
+        # COVERAGE LOST IS SAID OUT LOUD, WITH THE NUMBER. A pass that skipped for the wall and said only "0 red" would be
+        # the absent-input-read-as-a-pass shape at the top of the tool chain: the push would go out over subjects nothing
+        # tried. The gate's host job runs every one of them.
+        print('prepush: %d subject(s) NOT measured because the wall would land inside them: %s - the gate host job runs '
+              'them; this pass measured the rest' % (len(wall_skipped), ', '.join(wall_skipped)))
     if skipped:
         print('prepush: the %d skipped subject(s) were measured green at this exact tree and this exact pass; they were '
               'not measured in this run' % skipped)
