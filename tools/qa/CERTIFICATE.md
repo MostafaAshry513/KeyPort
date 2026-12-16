@@ -676,3 +676,36 @@ commit, the script hashes, and adds the rows blocks; the gate still reads 13 scr
 with a named gap (`gap_rows.sh` / GAP-FS-REVOKE, review by 2026-12-18). The bar is unchanged: 1.8 on `0f648853`, and
 this is regression coverage, not a certificate. `entry_fields_check.py` reports 0 problems and 0 stale entries;
 `gate_entry_check.py` reports all 14 gate scripts have an entry that holds.
+
+## 2026-12-16 - R18 on main: runs 49758005916 and 49758022188 on harness 452a0068
+
+The first R18 dispatch whose product is the product branch. Both runs name product
+`6c3ce1855ce65a01eba064e58ba6d895ef1a8588` (build run 49757279374, which finished success) and harness
+`452a00686802a33de3eb6dcf9f7689c0e8d7273b`. `6c3ce185` is the merge of `feat/open-subfolder` (133f6e2c) and the fixer's
+`fix/keyport` (73a14cb6, 8800d052): "File: Open Subfolder" in the palette, `folder.dirty` from `switchRoot`, and `term.notice`
+logged at MainActivity.kt:2900 with `termNotice` rendered through `termNotice.ifEmpty { statusMsg }` at :1292.
+
+Counts read from each job's own output:
+
+| run | script | rows | PASS | MANUAL | FAIL | clause rows |
+| --- | --- | --- | --- | --- | --- | --- |
+| 49758005916 | subfolder_switch.sh | 2 | 2 | 0 | 0 | SUB-OPEN, SUB-SWITCH |
+| 49758005916 | subfolder_back_to_root.sh | 1 | 1 | 0 | 0 | SUB-BACK |
+| 49758005916 | term_newroot_explicit.sh | 3 | 3 | 0 | 0 | TERM-EXPLICIT, TERM-CONTINUES, TERM-NEWROOT |
+| 49758005916 | subfolder_restart_dirty.sh | 3 | 2 | 0 | 1 | RD-SWITCH, RD-RESTART; RD-DIRTY FAIL |
+| 49758022188 | persist_rows.sh | 3 | 2 | 1 | 0 | extra coverage, no clause |
+
+**The bar does not move: 1.8 of 100.0 on `6c3ce185`, F03 alone.** Eight of R18's nine step-1 rows are certified on this
+build and R18's acceptance is all nine, so the step earns 0.0 of its 1.0 points. The clause not counted is RD-DIRTY, the
+dirty-refusal clause, and its FAIL is a harness defect rather than a product one: the leg created `/sub/sub2` and assumed
+DOWN lands on a row reading exactly `Use this folder: /sub/sub2`, and the run reports "the list inside the child does not
+offer 'Use this folder: /sub/sub2'". The product refused correctly earlier (folder.dirty on a dirty tab).
+
+WHAT TERM-EXPLICIT PROVES AND WHAT IT DOES NOT. It proves the notice reaches the screen: one node in `switched.xml` carries
+both "Terminals keep the folder they started in" and the chord "Ctrl+Shift+", read from the dump taken after the switch's
+Enter and before any further key, and it names no path for the running shell. It does NOT prove the notice outlives the next
+key, because the row dumps before the key - so the fixer's `termNotice` (8800d052) is unproven by any row today, and a row
+that dumps after one further keystroke is what would prove it.
+
+This is regression coverage, not a certificate: the nine step-1 rows are one step of 43, and the other 42 are where the
+remaining 98.2 points are.
