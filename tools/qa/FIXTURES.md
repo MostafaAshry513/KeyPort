@@ -113,3 +113,22 @@ names its proof in the same commit. A file that is not listed may not join.
 
 It does not record dumps, and it cannot make a recording exist. Until the fix owner records a dump against a build, every
 payload in the tree is a model, and the lint says so in one number rather than leaving it implied.
+
+## A guard needle names whose UI it means
+
+Three guards in one night each matched the wrong node, and none of them was caught by a check: the needle check asks
+whether a needle matches *anywhere*, and nothing asks whether it matched the *right thing*.
+
+- `subfolder_restart_dirty.sh` asked a folder dump for `sub/` where the app renders `text = row.name`. It matched
+  nowhere, so the row read NO-SIGNAL for three days. (The needle check catches this one now.)
+- The same script asked the palette for `File: Open Subfolder` and matched the palette's own echo of what had just been
+  typed, so a missing command read as present and the row went red on keys that reached the editor.
+- The same script's picker guard asked for `text="Files"` and matched the app's own explorer side rail - "Files",
+  "Search", "Git", "Run", "Devices", "Settings" are all the app's own labels - so four dispatches stopped on a picker
+  that had already closed.
+
+The rule that would have caught all three: **a guard that asserts what is on screen names whose UI it means.** For
+anything that is not our own window - the system picker, another app, a dialog - match on `package="..."` or a
+`resource-id`, never on bare text. For our own UI, match the node's own attributes rather than a word that also appears in
+a label, a palette echo, or a status line. A negative guard ("this is up", "this is not the editor") is the shape that
+needs it most: it fires on a coincidence, and a coincidence is what a word match is.
