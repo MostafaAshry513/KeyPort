@@ -193,7 +193,18 @@ run_flow() {
   fresh clear || { blocked start "${FRESH_FAILED:-cold start did not report a reason}"; return 1; }
 
   cshift 43; sleep 3
+  # THE PICKER IS A COLD START OF ANOTHER APP, AND THREE SECONDS IS NOT ENOUGH FOR IT. Run 49723768639's logcat starts
+  # DocumentsUI 100ms after the chord (ActivityTaskManager: START act=android.intent.action.OPEN_DOCUMENT_TREE
+  # cmp=com.google.android.documentsui) and then says "Waiting because no window has focus" - and picker-open.xml, taken
+  # three seconds later, was still this app. The leg waits for the picker's own package, up to 25s, and names it rather
+  # than a word: 'KpFlow' can appear in our own tree, the package cannot.
+  _t0=$(date +%s)
+  while [ $(( $(date +%s) - _t0 )) -lt 25 ]; do
+    probe picker-open && xml_has picker-open 'package="com.google.android.documentsui"' && break
+    sleep 1
+  done
   probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
+  xml_has picker-open 'package="com.google.android.documentsui"' || { blocked picker 'the folder picker did not come up: picker-open.xml is not package="com.google.android.documentsui" after 25s of waiting, so the chord opened nothing' ; return 1; }
   if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land ($PROBE_WHY)"; return 1; }; sleep 1; fi
   control_tap picker-folder KpFlow || { blocked picker 'the tap on KpFlow did not land'; return 1; }; sleep 1
   control_tap picker-use 'USE THIS FOLDER' || { blocked picker 'the tap on USE THIS FOLDER did not land'; return 1; }; sleep 2
