@@ -166,22 +166,30 @@ PYX
 # NO-SIGNAL when there is no status line to read - a row that cannot read its subject is never a PASS.
 l6_row() { # $1 = tag
   local T=$1
-  local W H IME0
-  # FOCUS THE EDITOR, THEN READ THE STATUS LINE WITH NO KEYBOARD UP. The pass reaches L6 after the find bar and the fold row, and
-  # at the two phone geometries its own dumps carry no status line by then: L2A's cell has said "the status line was not on
-  # screen (top y=0)" since 13 Dec, and run 49789853360's L6A-pre.xml holds 18 text nodes and not one 'Ln'. A hidden reading
-  # there could not be told from a status line the app never drew, which is what made L6A and L6B NO-SIGNAL in that run. A tap
-  # in the editor puts the caret back - and on a device with no hardware keyboard the same tap raises the IME, so the keyboard
-  # is dismissed with Back when it came up, never blindly (Back leaves the app when no keyboard is up). The row then reads a
-  # status line that exists, with no keyboard up, which is the state it is about to squeeze.
+  local W H
+  # FOCUS THE EDITOR WITHOUT LEAVING THE APP, THEN READ THE STATUS LINE WITH NO KEYBOARD UP. The pass reaches L6 after the find
+  # bar and the fold row, and at the phone geometries its own dumps carried no status line by then (L2A's cell has said "the
+  # status line was not on screen (top y=0)" since 13 Dec), so a hidden reading there could not be told from a status line the
+  # app never drew. ESC, NEVER BACK: Back leaves the app when no keyboard is up, and this step cannot see the keyboard
+  # reliably - run 49794203106 read mInputShown=true, pressed Back, and L6B-pre.xml is the launcher while L6C-pre.xml is the
+  # Google app. Esc closes a transient overlay and gives the editor its focus back without leaving KeyPort. The screen is then
+  # asserted to be KeyPort's own before anything is read from it: a dump of another app is a NO-SIGNAL, never a y=0 status
+  # line, and every path below puts the app back in front and clears the IME override before it returns.
   W=${LAND_W:-0}; H=${LAND_H:-0}
-  adb shell input tap $(( W/2 )) $(( H/3 )); sleep 2
-  IME0=$(adb shell dumpsys input_method | grep -oE "mInputShown=(true|false)" | head -1)
-  [ "$IME0" = "mInputShown=true" ] && { adb shell input keyevent 4; sleep 2; }
+  adb shell input keyevent 111; sleep 1; adb shell input keyevent 111; sleep 2
   dump L6$T-pre >/dev/null; shot L6$T-pre
+  if ! grep -q 'package="app.keyport.ide"' "$OUT/L6$T-pre.xml"; then
+    backtofront; sleep 2; dump L6$T-pre >/dev/null; shot L6$T-pre
+  fi
   read W H <<<"$(screenwh L6$T-pre)"
   read pl pt pr pb <<<"$(nb L6$T-pre 'Ln [0-9]+, Col')"
+  if ! grep -q 'package="app.keyport.ide"' "$OUT/L6$T-pre.xml"; then
+    adb shell settings put secure show_ime_with_hard_keyboard 0; backtofront
+    resn L6$T "landscape soft keyboard: the screen could not be brought back to KeyPort before the keyboard was raised, so nothing here was read off the app (L6$T-pre.xml names another window)" "L6$T-pre.xml L6$T-pre.png"
+    return
+  fi
   if [ "${H:-0}" -eq 0 ] || [ "${pt:-0}" -eq 0 ]; then
+    adb shell settings put secure show_ime_with_hard_keyboard 0; backtofront
     resn L6$T "landscape soft keyboard: no editor status line to read before the keyboard was raised (status top y=${pt:-0} of ${H:-0}), so a hidden status line afterwards could not be told from an editor with no document" "L6$T-pre.xml L6$T-pre.png"
     return
   fi
