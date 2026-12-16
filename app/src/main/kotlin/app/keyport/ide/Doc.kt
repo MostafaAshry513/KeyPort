@@ -34,6 +34,13 @@ class Doc(uri: Uri?, name: String, text: String) {
      */
     var contentHash: String? = null
     var contentSize: Int = 0
+    /**
+     * The FILE's length when this tab read it or last wrote it (0 = unknown). [contentHash] and [contentSize] are of the
+     * bytes this tab HOLDS, which for a file over the cap is its first window - so for a truncated tab they cannot see an
+     * edit past that window. This is the length of the whole file, from the provider's descriptor rather than from the
+     * bytes read, and it is what lets the guard notice that the file grew or shrank outside the window it shows.
+     */
+    var fileLength: Long = 0
 
     /** Stable id of this tab's hot-exit copy. */
     var hotId: String = java.util.UUID.randomUUID().toString()
