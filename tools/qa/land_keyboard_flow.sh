@@ -77,6 +77,8 @@ ROWS=(KFLOW-OPEN KFLOW-SAVE KFLOW-TERM KFLOW-RETURN KFLOW-GRANT)
 # paths and adb push; a mode read with cat sat outside it, so flipping that one word changed what this row
 # asserts without moving any entry's closure or script hash. LAND_OPEN still overrides it for a probe dispatch.
 . "$(dirname "$0")/lib/land_open_mode.inc.sh"
+. "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+stamp_provenance || true
 OPENMODE=${LAND_OPEN:-${LAND_OPEN_MODE:-}}   # required: see the refusal after stop_before_app, below
 FEAT=(
  "landscape: folder and file opened with $(case "$OPENMODE" in tap) echo 'TAPS AS SETUP - the picker cannot be ENTERED by keys on this emulator image (runs 49064311635, 49065932247), so this row is not the keyboard claim';; hybrid) echo 'the picker opened INSIDE the folder by injected keys only - the initial-URI hinge - and the grant step is TAP AS SETUP because the same image cannot be navigated by keys';; *) echo 'injected keys only, no touch on the open path';; esac)"

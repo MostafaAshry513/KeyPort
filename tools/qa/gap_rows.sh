@@ -40,6 +40,8 @@ alive() { adb shell pidof $PKG >/dev/null; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/shell_assert.inc.sh"   # shell_assert: the header and pane prove a shell, not an empty input line
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 . "$(cd "$(dirname "$0")" && pwd)/lib/panel.inc.sh"   # ensure_panel: Ctrl+J is a toggle, so the terminal is read before the chord is pressed
+. "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+stamp_provenance || true
 for _fn in ensure_panel ensure_hidden; do
   declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so lib/panel.inc.sh was not sourced" >&2; exit 3; }
 done

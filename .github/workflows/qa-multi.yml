@@ -508,6 +508,27 @@ jobs:
                   if l.startswith('| ') and not l.startswith('| Step |') and not l.startswith('| --- |'):
                       out.append(l); n+=1
                       if '| FAIL |' in l: bad+=1
+              # A LEDGER THAT CANNOT NAME ITS BUILD IS THE ABSENCE ONE LEVEL ABOVE THE ROWS. lib/provenance.inc.sh writes one
+              # line at the top of a ledger - "Tested build: product <sha>, build run <id>, harness <sha>, run <id>" - and
+              # names a missing QA_PRODUCT_SHA as a gap rather than leaving it blank. A ledger without that line says PASS
+              # and says nothing about which apk was on the device, so its rows cannot be compared to a later build and
+              # cannot be contradicted. The merge is the right place to refuse it: this job already reads every ledger, and
+              # a rule here cannot be forgotten by the next script someone adds.
+              # THE POPULATION THIS REDS TODAY IS NAMED, NOT HIDDEN: 32 of the 43 scripts this workflow can run do not source
+              # the helper yet (pty_rows.sh and qa_touch.sh among them), so their legs red here until the sweep lands. That
+              # is the intended direction - the refusal is what makes the sweep stop being noise - and each row names the
+              # script and the line to add.
+              stamp = None
+              for l in open(rp, errors='replace'):
+                  if l.startswith('Tested build:'):
+                      stamp = l.strip(); break
+              if stamp is None:
+                  out.append(f'| MULTI | {s} does not say which build it measured | FAIL | its results.md carries no '
+                             f'"Tested build:" line, so no row in it can be tied to an apk or compared to a later build; '
+                             f'lib/provenance.inc.sh writes that line and this script does not source it |'); bad+=1
+              elif 'product unknown' in stamp:
+                  out.append(f'| MULTI | {s} does not say which build it measured | FAIL | its line reads "{stamp}": the job '
+                             f'did not pass QA_PRODUCT_SHA, so the ledger names a gap where a build should be |'); bad+=1
               # A LEDGER SHORTER THAN ITS ROWS IS A SILENT LOSS, so the merge compares the population the script declared with the rows
               # it wrote. A script that falls through a branch writes a FAIL row for the id it never reached, and this catches the case
               # where even that did not happen.

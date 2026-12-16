@@ -21,6 +21,8 @@ R12_HELPERS_ONLY=1 source "$(dirname "$0")/r12_rows.sh" "$APK" "$ROOT/setup"
 . "$(dirname "$0")/lib/count.inc.sh"   # a read that failed is not a 0: xml_count leaves the variable empty and names the dump
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail
 . "$(dirname "$0")/lib/row_window.inc.sh"   # ROWLOG: crashed() now requires the window, and this file keeps its own resn()
+. "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+stamp_provenance || true
 trap 'flush_rows; kill "$LCPID" 2>/dev/null || true; if [ -f /home/qa/.local/bin/kotlin-language-server.disabled ]; then sudo mv /home/qa/.local/bin/kotlin-language-server.disabled /home/qa/.local/bin/kotlin-language-server; fi' EXIT
 adb install -r -t "$APK" > "$ROOT/install.log" 2>&1 || exit 2
 for setting in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global "$setting" 0; done
