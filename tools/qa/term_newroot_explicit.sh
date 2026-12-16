@@ -357,30 +357,38 @@ run_flow() {
   # every key before any view sees it (MainActivity.kt:2026, "dpad-key code=... action=... focus=..."). So the row presses one
   # key, waits for that line to appear after a log mark taken at the press, and only then reads the notice out of a fresh dump:
   # delivery is the log's witness, survival is the dump's, and a key the app never logged is NO-SIGNAL rather than a pass.
-  local PRE_SHA KEPT_SHA KEY_SEEN KEY_MARK N_KEY_LINES kw
+  # EVERY KEY COUNTS, AND ITS FOCUS IS RECORDED RATHER THAN REQUIRED. Run 49767842446 logged 'dpad-key code=39 ... focus=TREE'
+  # four seconds after the switch - a letter typed with the tree focused, which the app correctly ignores - and the dump taken
+  # after it still carried the notice. Focus=TREE is the ordinary case for a keystroke at that moment, not a weaker one: the
+  # clause is that the notice outlives the key that clears the status line, and the status line is cleared on any ACTION_DOWN
+  # (:2012) whatever has focus. So the row accepts the first 'dpad-key ... action=0' line after its mark, records which key
+  # and which focus, and only a window with no such line at all is NO-SIGNAL.
+  local PRE_SHA KEPT_SHA KEY_SEEN KEY_MARK KEY_LINE KEY_CODE KEY_FOCUS kw
   PRE_SHA=$(sha256sum "$OUT/switched.xml" | cut -c1-16)
   KEY_MARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null)
   key $DOWN; sleep 1
-  KEY_SEEN=no; N_KEY_LINES=0; kw=0
+  KEY_SEEN=no; KEY_LINE=; kw=0
   while [ "$kw" -lt 10 ]; do
     kw=$((kw+1))
-    N_KEY_LINES=$(tail -n +$(( ${KEY_MARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'dpad-key code=20 action=0')
-    [ "${N_KEY_LINES:-0}" -ge 1 ] && { KEY_SEEN=yes; break; }
+    KEY_LINE=$(tail -n +$(( ${KEY_MARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -m1 'dpad-key code=.* action=0')
+    [ -n "$KEY_LINE" ] && { KEY_SEEN=yes; break; }
     sleep 1
   done
+  KEY_CODE=$(printf '%s' "$KEY_LINE" | sed -n 's/.*dpad-key code=\([0-9]*\).*/\1/p')
+  KEY_FOCUS=$(printf '%s' "$KEY_LINE" | sed -n 's/.*focus=\([^ ]*\).*/\1/p')
   probe switched-kept || { blocked explicit "no readable hierarchy after the keystroke that follows the switch: $PROBE_WHY" ; return 1; }
   KEPT_SHA=$(sha256sum "$OUT/switched-kept.xml" | cut -c1-16)
   NOTICE_KEPT=$(python3 "$HERE/lib/notice_verdict.py" "$OUT/switched-kept.xml")
-  { printf 'notice_after_key=%s\nnotice_before_key=%s\nkey_delivery=%s\nkey_log_lines_after_mark=%s\nswitched_sha=%s\nswitched_kept_sha=%s\n' "$NOTICE_KEPT" "$NOTICE" "$KEY_SEEN" "${N_KEY_LINES:-0}" "$PRE_SHA" "$KEPT_SHA"; } >> "$OUT/events.txt"
+  { printf 'notice_after_key=%s\nnotice_before_key=%s\nkey_delivery=%s\nkey_code=%s\nkey_focus=%s\nswitched_sha=%s\nswitched_kept_sha=%s\n' "$NOTICE_KEPT" "$NOTICE" "$KEY_SEEN" "${KEY_CODE:-none}" "${KEY_FOCUS:-none}" "$PRE_SHA" "$KEPT_SHA"; } >> "$OUT/events.txt"
   if [ "$KEY_SEEN" != yes ]; then
-    blocked explicit "the app logged no key after the switch: no 'dpad-key code=20 action=0' line appeared in the logcat window in the 10s after the press, so nothing in this run says a key was delivered, and the notice read out of that dump is not a notice that outlived one (events.txt logcat-full.txt; the app's key log is MainActivity.kt:2026)"
+    blocked explicit "the app logged no key after the switch: no 'dpad-key ... action=0' line appeared in the logcat window in the 10s after the press, so nothing in this run says a key was delivered, and the notice read out of that dump is not a notice that outlived one (events.txt logcat-full.txt; the app's key log is MainActivity.kt:2026)"
     return 1
   fi
   if [ "$NOTICE_KEPT" != ok ]; then
     blocked explicit "the notice did not outlive a keystroke: switched.xml carried it before the key and switched-kept.xml does not (notice_after_key=$NOTICE_KEPT, notice_before_key=$NOTICE), so the notice reaches the screen only until the next key - which is the state the fix exists to end, and the clause is about the notice surviving the keys typed after the switch (switched.xml switched-kept.xml events.txt)" fail
     return 1
   fi
-  res TERM-EXPLICIT "${FEAT['TERM-EXPLICIT']}" 1 "events.txt term-cwd-event.txt switched.xml switched-kept.xml (one node in switched.xml carries both 'Terminals keep the folder they started in' and the chord 'Ctrl+Shift+' - notice_verdict=$NOTICE - and the same node still carries it in switched-kept.xml, taken after a key the app logged itself: a 'dpad-key code=20 action=0' line appeared after the press (key_delivery=$KEY_SEEN, ${N_KEY_LINES:-0} line(s) after the mark), so the key was delivered and the notice outlived it (notice_after_key=$NOTICE_KEPT); the two dumps hash ${PRE_SHA} and ${KEPT_SHA}, recorded rather than judged, because this screen does not change for a keystroke; it names no path for the running shell; the app's own event line for the switch: $EVENT_LINE, which says which site spoke and not what the user saw)"
+  res TERM-EXPLICIT "${FEAT['TERM-EXPLICIT']}" 1 "events.txt term-cwd-event.txt switched.xml switched-kept.xml (one node in switched.xml carries both 'Terminals keep the folder they started in' and the chord 'Ctrl+Shift+' - notice_verdict=$NOTICE - and the same node still carries it in switched-kept.xml, taken after a key the app logged itself: 'dpad-key code=${KEY_CODE:-none} ... focus=${KEY_FOCUS:-none}' appeared after the press (key_delivery=$KEY_SEEN), so a key was delivered and the notice outlived it (notice_after_key=$NOTICE_KEPT); the two dumps hash ${PRE_SHA} and ${KEPT_SHA}, recorded rather than judged, because this screen does not change for a keystroke; it names no path for the running shell; the app's own event line for the switch: $EVENT_LINE, which says which site spoke and not what the user saw)"
 
   # ---- TERM-CONTINUES: the command was still running when the root moved -------------------------------------------
   STAGE=1
