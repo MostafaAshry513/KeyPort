@@ -311,6 +311,13 @@ run_flow() {
   # carries the in-app route: "File: Open Subfolder" (MainActivity.kt:351) opens the app's own list, whose first row
   # "Use this folder: /..." calls switchRoot - the function that says folder.dirty when a tab has unsaved edits
   # (MainActivity.kt:2729-2734). Driving that list by its own rows is the switch this row exists to judge.
+  # A DIFFERENT FOLDER HAS TO EXIST BEFORE THE APP CAN BE ASKED TO SWITCH TO ONE. Run 49752642954's dirty-list.xml is the
+  # app's own list - package app.keyport.ide, one row "Use this folder: /sub" - and no '../' row, because the list is opened
+  # at the granted root and a parent row only appears when the picker was entered below it. At the root the only switch the
+  # list can ask for is the root itself, which answers folder.same; the leg stopped there on "the tap on '../' did not land",
+  # and it was right to: there was no such row. So the child is created on the device's tree first, the way inner.py is
+  # written at the top of this script, and the switch the app is asked for is /sub -> /sub/sub2.
+  adb shell mkdir -p /sdcard/Documents/KpFlow/sub/sub2 >/dev/null
   cshift 44; sleep 2
   type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 3
   probe dirty-list || { blocked dirty "no readable hierarchy after 'File: Open Subfolder': $PROBE_WHY"; return 1; }
@@ -319,9 +326,12 @@ run_flow() {
   xml_has dirty-list 'package="app.keyport.ide"' || { blocked dirty "the list after 'File: Open Subfolder' is not the app's own (dirty-list.xml) - a picker would put the switch back outside the app" fail; return 1; }
   # DOWN TO THE PARENT, THEN MAKE IT THE PROJECT: the first row acts on the folder the list is showing, so the parent has to
   # be the one on screen when it is tapped or the app answers folder.same instead of folder.dirty.
-  control_tap dirty-parent-row '../' || { blocked dirty "the tap on '../' in the app's own subfolder list did not land"; return 1; }; sleep 1.5
-  probe dirty-parent || { blocked dirty "no readable hierarchy in the app's parent list: $PROBE_WHY"; return 1; }
-  control_tap dirty-use 'Use this folder: /' || { blocked dirty "the tap on the app's 'Use this folder' row did not land"; return 1; }; sleep 2
+  # DOWN THEN ENTER, the way RD-SWITCH drives this same list: the first row acts on the folder on screen, so the child has to
+  # be the folder on screen. Keys, not taps, because the app's list is a keyboard list - RD-SWITCH passes through it on keys.
+  key $DOWN; sleep 0.5; key $ENTER; sleep 1.5
+  probe dirty-parent || { blocked dirty "no readable hierarchy inside the child folder: $PROBE_WHY"; return 1; }
+  xml_has dirty-parent 'Use this folder: /sub/sub2' || { blocked dirty "the list inside the child does not offer 'Use this folder: /sub/sub2' (dirty-parent.xml), so the switch this leg would ask for is not the one on screen" fail; return 1; }
+  key $ENTER; sleep 2
   probe dirty-after || { blocked dirty "no readable hierarchy after the refused switch: $PROBE_WHY"; return 1; }
   # THE APP'S OWN EVENT IS THE WITNESS, AND THE SCREEN IS NOT. This row asserted the refusal sentence was in the accessibility
   # dump. Run 49093695487's dirty-after.xml carries no such text while logcat carries
