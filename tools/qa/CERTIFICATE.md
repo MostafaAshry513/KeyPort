@@ -695,18 +695,24 @@ Counts read from each job's own output:
 | 49758005916 | subfolder_restart_dirty.sh | 3 | 2 | 0 | 1 | RD-SWITCH, RD-RESTART; RD-DIRTY FAIL |
 | 49758022188 | persist_rows.sh | 3 | 2 | 1 | 0 | extra coverage, no clause |
 
-**AMENDED THE SAME DAY: the bar is 2.8 of 100.0 on `6c3ce185` - F03 1.8 + R18 1.0.** Nine of R18's nine step-1 rows are
-certified on a build of the product branch, each with the run that measured it:
+**AMENDED TWICE THE SAME DAY: the bar is 2.8 of 100.0 on `6c3ce185` - F03 1.8 + R18 1.0.** Nine of R18's nine step-1 rows
+are certified in ONE run on a build of the product branch, and that run's own aggregate is green:
 
 | clause row | run | harness | verdict |
 | --- | --- | --- | --- |
-| SUB-OPEN, SUB-SWITCH | 49758005916 | 452a0068 | PASS, PASS |
-| SUB-BACK | 49758005916 | 452a0068 | PASS |
-| RD-SWITCH, RD-RESTART, RD-DIRTY | 49767842446 | 4a6e6512 | PASS, PASS, PASS |
-| TERM-EXPLICIT, TERM-CONTINUES, TERM-NEWROOT | 49775774692 | c52ea85a | PASS, PASS, PASS |
+| SUB-OPEN, SUB-SWITCH, SUB-BACK | 49784837780 | debb884a | PASS, PASS, PASS |
+| RD-SWITCH, RD-RESTART, RD-DIRTY | 49784837780 | debb884a | PASS, PASS, PASS |
+| TERM-EXPLICIT, TERM-CONTINUES, TERM-NEWROOT | 49784837780 | debb884a | PASS, PASS, PASS |
 
-All four runs name product `6c3ce185` and build run 49757279374, and every one of them writes that in its own `results.md`
-header rather than leaving it to the dispatch inputs.
+The run names product `6c3ce185` and build run 49757279374 in its own `results.md` header rather than leaving it to the
+dispatch inputs, and its jobs read success one by one: build-guard, prep, all four rows jobs, merge. The merge job's needle
+witness reads 0 red - 46 needles judged against 20 dump names, 18 naming another app and 18 of those naming it - with its
+self-test at 17 passed and 0 failed.
+
+Footnote, and it is history rather than the citation: the nine rows were first proven across three runs, 49758005916
+(SUB-OPEN, SUB-SWITCH, SUB-BACK), 49767842446 (RD-SWITCH, RD-RESTART, RD-DIRTY) and 49775774692 (the three TERM rows). Two
+of those aggregates were red at the time - 49758005916 on the RD-DIRTY harness defect and 49767842446 on a merge job that had
+not yet been repaired - which is why the citation above is one run and not three.
 
 RD-DIRTY is the clause that could not be proven before the merge and now is: the app logged `id=folder.dirty`, no
 `folder.same`, and `inner.py` was still in the tree - a refusal with the root unmoved.
@@ -718,7 +724,10 @@ com.google.android.documentsui, not this app, and carries no package= or resourc
 another app's dialog for a bare word, and the summary counter left that class of red out of its own count. The needle now asks
 for `package="com.google.android.documentsui"` (c52ea85a), the counter counts what it prints (d984035b), and the re-run
 49775774692 is green job by job - build-guard, prep, rows, merge. So the nine verdicts stand, and they stand on a run whose
-aggregate agrees with them.
+aggregate agrees with them. The run this entry cites is 49784837780, dispatched on the harness that carries both repairs
+(`debb884a`: the picker guard asks for the folder row rather than the picker's package, and the needle witness accepts a bare
+needle only when the dump itself is proven to be another app's window), and it is green at every level: nine rows PASS, merge
+PASS, aggregate success.
 
 WHAT TERM-EXPLICIT PROVES AND WHAT IT DOES NOT. It proves the notice reaches the screen: one node in `switched.xml` carries
 both "Terminals keep the folder they started in" and the chord "Ctrl+Shift+", read from the dump taken after the switch's
