@@ -390,6 +390,24 @@ def ledger_data_rows(path):
     return n
 
 
+def declared_elsewhere(ids, root):
+    """id -> sorted files under `root` that declare it, from the same parser the index is built from.
+
+    A row emitted by a sourced include is declared by the include, not by the script that sources it. Naming the file is
+    the difference between "an index gap" - this line used to say that, and it was wrong - and "this mode counts one file".
+    """
+    import doc_rows_check as drc
+    if not os.path.isdir(root):
+        return {}
+    rows, _skipped, _defects = drc.script_rows(root)
+    out = {}
+    for i in ids:
+        files = sorted({e.get('script', '') for e in (rows.get(i) or []) if e.get('script')})
+        if files:
+            out[i] = files
+    return out
+
+
 def check_index(script, results, excepted=None):
     """The population every runner can name: the row ids the index declares for the script.
 
@@ -399,7 +417,11 @@ def check_index(script, results, excepted=None):
     one ROW_INDEX and the gate entries are built from (the index is generated from the scripts, so a row deleted
     from both agrees with itself - see WHAT IT CANNOT SEE) - and compares that set with the ids in the ledger. Every
     declared id must have a row: PASS, MANUAL, FAIL and NO-SIGNAL all count, because a row that measured nothing
-    still says so. A row written that the index does not carry is printed and is not a failure by itself.
+    still says so. A row written that this script's own body does not declare is printed and is not a failure by
+    itself, AND THE LINE NAMES WHO DOES DECLARE IT: this mode parses a copy of the one script, so a row emitted through
+    a sourced include (f19_pair.inc.sh, lib/env_precondition.inc.sh) looks undeclared here while the index carries it
+    under the include. The old line said "the index does not carry" and that sentence was false: it cost a certificate
+    entry a claim that F19-CRLF and F19-LF were index gaps when ROW_INDEX carries both under f19_pair.inc.sh.
     --except names ids that another job owns and writes; they are removed from the population by name, never by a
     pattern, and the job that writes them carries its own check.
     """
@@ -431,10 +453,19 @@ def check_index(script, results, excepted=None):
     # subject it could not reach.
     print('row population: %d of %d row ids the index declares have a row in %s'
           % (len(declared) - len(missing), len(declared), results))
-    print('  declared by: the index (doc_rows_check on this script), %d id(s); %d written that the index does not carry'
-          % (len(declared), len(written - set(declared))))
+    print('  declared by: the index (doc_rows_check on this script), %d id(s); %d written that this script\'s own body '
+          'does not declare' % (len(declared), len(written - set(declared))))
     if extra:
-        print('  note %d row id(s) written that the index does not carry: %s' % (len(extra), ', '.join(extra[:12])))
+        elsewhere = declared_elsewhere(extra, os.path.dirname(script))
+        inc = [i for i in extra if i in elsewhere]
+        nowhere = [i for i in extra if i not in elsewhere]
+        if inc:
+            print('  note %d row id(s) written here that a SOURCED INCLUDE declares, so the index carries them and this '
+                  'mode counts one file: %s'
+                  % (len(inc), ', '.join('%s (%s)' % (i, ' + '.join(elsewhere[i][:2])) for i in inc[:12])))
+        if nowhere:
+            print('  note %d row id(s) written here that nothing under tools/qa declares: %s'
+                  % (len(nowhere), ', '.join(nowhere[:12])))
     if missing and ledger_data_rows(results) == 0:
         # THE EMPTY LEDGER IS ITS OWN FINDING. "The run stopped before R12-KT-CTL" is false when the file holds no row at
         # all: the run stopped before the FIRST row, and naming declared ids as the thing it never reached sends the next

@@ -819,8 +819,10 @@ The population claim here is the check's, not the ledger's: all three MULTI rows
 claim for this script", so "50 of 50" rests on row_population_check (106 of 106 for run_f01_f22.sh, 31 of 31 for
 caret_rows.sh) and on QA's own cross-read of the merged table, not on anything the union asserts about itself.
 
-One index gap, named rather than hidden: F19-CRLF and F19-LF are written ids that ROW_INDEX does not carry. Both are among
-the eleven's F19 rows and both PASS here, so it is an index gap and not a missing row; it is queued as its own item.
+Two ids the population check named and the index does carry: F19-CRLF and F19-LF are declared by f19_pair.inc.sh, which
+run_f01_f22.sh sources, and ROW_INDEX lists both under that file (ROW_INDEX.md:397-410). The check printed "written that
+the index does not carry" because it parses one script and not the include it sources; the line was the defect, not the
+index, and it is fixed in row_population_check.py. Both ids are among the eleven's F19 rows and both PASS here.
 
 Limits:
 
