@@ -69,7 +69,12 @@ TARGETS = {
     # fixture tree holds three needles and each is classified once in the real pass and once in the sabotaged pass that
     # proves the cases above can fail. use_kind decides required / conditional / unknown, which is the whole difference
     # between a red and a debt line here, so breaking it has to red the fixture.
-    'needle_witness_check.py':      ('use_kind', 6),
+    # FOUR CALLS, MEASURED BY WRAPPING artifacts_for() AND RUNNING THE self_test. use_kind was the first choice and the
+    # harness refused it: "no invertible comparison inside the declared helper" - it decides with startswith() and a
+    # regex, so there is no single operator to flip. artifacts_for decides with `dump + '.xml' not in filenames` and
+    # `script not in p`, and flipping the first makes it skip the dump it was asked for, which is the red its case
+    # expects.
+    'needle_witness_check.py':      ('artifacts_for', 4),
     'anr_stallwatch.py':            ('watch_file', 2),
     # The window arithmetic is the helper this self_test drives: every case asks it which moment a stall belongs to and
     # whether the leg's own hold is accounted for, so breaking window_report has to red the fixture.
