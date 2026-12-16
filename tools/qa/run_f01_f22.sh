@@ -1983,6 +1983,8 @@ fi
 # which is exactly what run 48225957126's ALL row did (its evidence said "no crash, no new ANR" in the run whose log
 # carries the ANR, because its baseline was read after 04:59:53). QA's ANR-TRACE row captures the trace when one appears;
 # this row is the verdict on the app answering.
+# THE SURFACE IS THE EDITOR, NOT THE VIEWER - the routing is written above R01B-GOTO: a text file over the cap opens as a
+# read-only truncated editor tab, and these four rows already read its status line, so their text says so now.
 # THE GATE, AND IT IS R01B-MODE RATHER THAN THE FIND BAR. R01B-MODE is the row that says a 12 MB tab is on screen at all:
 # without it there is no document for the find bar to search, no keystroke lands in one, and an ANR that never fired
 # because nothing was typed is not evidence about the fix. Run 48237489497 had every R01B row NO-SIGNAL - that block's own
@@ -1990,8 +1992,8 @@ fi
 # absent is the symptom; R01B-MODE is the cause, so this asks R01B-MODE first and gives no verdict about the ANR without it.
 MODE_PASS=0; grep -q '^| R01B-MODE |.*| PASS |' "$OUT/results.md" 2>/dev/null && MODE_PASS=1
 if [ "$MODE_PASS" -eq 0 ]; then
-  resn R01B-FIND-ANSWER "12 MB viewer: one character typed into the find bar over the loaded window is answered" "R01B-MODE did not pass in this run, so no 12 MB tab was on screen: the find bar had no document to search and this row typed into none, which is why no ANR can be read from it either way. R01B-MODE's own line: $(grep -m1 '^| R01B-MODE |' "$OUT/results.md" 2>/dev/null | cut -c1-200)"
-  resn R01B-FIND-FLOOR "12 MB viewer: a find count the finder stopped counting is shown as a floor ('n/N+'), not as a total it did not compute" "R01B-MODE did not pass in this run, so there was no 12 MB tab and no find count to read; R01B-MODE's own line is in results.md"
+  resn R01B-FIND-ANSWER "12 MB file, editor tab: one character typed into the find bar over the loaded window is answered" "R01B-MODE did not pass in this run, so no 12 MB tab was on screen: the find bar had no document to search and this row typed into none, which is why no ANR can be read from it either way. R01B-MODE's own line: $(grep -m1 '^| R01B-MODE |' "$OUT/results.md" 2>/dev/null | cut -c1-200)"
+  resn R01B-FIND-FLOOR "12 MB file, editor tab: a find count the finder stopped counting is shown as a floor ('n/N+'), not as a total it did not compute" "R01B-MODE did not pass in this run, so there was no 12 MB tab and no find count to read; R01B-MODE's own line is in results.md"
 else
 ctrl f; sleep 1
 ANRC0=$(adb logcat -d 2>/dev/null | grep -cE "$(anr_frame_re)" || true)
@@ -2005,17 +2007,17 @@ sleep 8
 ANRC1=$(adb logcat -d 2>/dev/null | grep -cE "$(anr_frame_re)" || true)
 ANRD=$(( ${ANRC1:-0} - ${ANRC0:-0} ))
 if [ -z "$FBAR" ]; then
-  resn R01B-FIND-ANSWER "12 MB viewer: one character typed into the find bar over the loaded window is answered" "the find bar is not on the screen after the character was typed (s92e), so there is no count to read; new ANR of app.keyport.ide since this row's own baseline: $ANRD (${ANRC0:-none} -> ${ANRC1:-none}); see 92e-big12-find-answer.png"
+  resn R01B-FIND-ANSWER "12 MB file, editor tab: one character typed into the find bar over the loaded window is answered" "the find bar is not on the screen after the character was typed (s92e), so there is no count to read; new ANR of app.keyport.ide since this row's own baseline: $ANRD (${ANRC0:-none} -> ${ANRC1:-none}); see 92e-big12-find-answer.png"
   # The floor row's subject is the same count: a bar that is not there measures nothing, so it is NO-SIGNAL too, never a
   # FAIL about a count it never read.
-  resn R01B-FIND-FLOOR "12 MB viewer: a find count the finder stopped counting is shown as a floor ('n/N+'), not as a total it did not compute" "the find bar is not on the screen after the character was typed (s92e), so there is no count to read; see 92e-big12-find-answer.png"
+  resn R01B-FIND-FLOOR "12 MB file, editor tab: a find count the finder stopped counting is shown as a floor ('n/N+'), not as a total it did not compute" "the find bar is not on the screen after the character was typed (s92e), so there is no count to read; see 92e-big12-find-answer.png"
 else
-  res R01B-FIND-ANSWER "12 MB viewer: one character typed into the find bar over the loaded window is answered - the bar shows '${FBC:-no count}' and no ANR of app.keyport.ide follows it (own baseline ${ANRC0:-none}, now ${ANRC1:-none}), typed and dumped in $((TF1-TF0))s" $([ -n "$FBC" ] && [ "$ANRD" -eq 0 ] && [ $((TF1-TF0)) -le 20 ] && echo 1 || echo 0) "bar '${FBAR:-none}', count '${FBC:-none}', new ANR $ANRD, typed+dumped in $((TF1-TF0))s; trace row: ANR-TRACE; see 92e-big12-find-answer.png"
+  res R01B-FIND-ANSWER "12 MB file, editor tab: one character typed into the find bar over the loaded window is answered - the bar shows '${FBC:-no count}' and no ANR of app.keyport.ide follows it (own baseline ${ANRC0:-none}, now ${ANRC1:-none}), typed and dumped in $((TF1-TF0))s" $([ -n "$FBC" ] && [ "$ANRD" -eq 0 ] && [ $((TF1-TF0)) -le 20 ] && echo 1 || echo 0) "bar '${FBAR:-none}', count '${FBC:-none}', new ANR $ANRD, typed+dumped in $((TF1-TF0))s; trace row: ANR-TRACE; see 92e-big12-find-answer.png"
   # ...and the count it shows is a floor, not a total: the loaded window holds far more matches for one character than any
   # finder should enumerate per keystroke, so the bar has to say it stopped counting instead of printing a number it did not
   # compute. The form is asserted, not the cap's value, so a different cap does not make this row red.
   FBF=$(printf '%s' "$FBC" | grep -cE '^[0-9]+/[0-9]+\+$' || true)
-  res R01B-FIND-FLOOR "12 MB viewer: a find count the finder stopped counting is shown as a floor ('n/N+'), not as a total it did not compute" $([ "${FBF:-0}" -eq 1 ] && echo 1 || echo 0) "count cell '${FBC:-none}' from the find bar in s92e (floor form: ${FBF:-0})"
+  res R01B-FIND-FLOOR "12 MB file, editor tab: a find count the finder stopped counting is shown as a floor ('n/N+'), not as a total it did not compute" $([ "${FBF:-0}" -eq 1 ] && echo 1 || echo 0) "count cell '${FBC:-none}' from the find bar in s92e (floor form: ${FBF:-0})"
 fi
 fi
 # R01b find inside the 12 MB file: Ctrl+F 'line of text 9000' must bring that line into view
@@ -2034,9 +2036,9 @@ VFBAR=$(grep -o 'text="[^"]*line of text 9000[^"]*"' "$OUT/s92c.xml" | head -1 |
 VFST=$(status s92c); VFLN=$(printf '%s' "$VFST" | grep -oE 'Ln [0-9]+' | grep -oE '[0-9]+' | head -1)
 VFWANT=$(awk -v from="${VFPLN:-1}" -v q="line of text 9000" 'BEGIN{n=0} {n++; if(n>=from && index($0,q)){print n; exit}}' /tmp/big12.txt)
 if printf '%s' "$VFBAR" | grep -q 'lline of text'; then
-  resn R01B-FIND "12 MB viewer find: Ctrl+F 'line of text 9000' and Enter put the caret on line 9000" "the find bar still held an earlier character when the query was typed (bar reads '$VFBAR', 92c-big12-find.png), so the query searched was not the one the row names"
+  resn R01B-FIND "12 MB file, editor tab find: Ctrl+F 'line of text 9000' and Enter put the caret on line 9000" "the find bar still held an earlier character when the query was typed (bar reads '$VFBAR', 92c-big12-find.png), so the query searched was not the one the row names"
 else
-res R01B-FIND "12 MB viewer find (read-only tab, inside the loaded window): Ctrl+F 'line of text 9000' and Enter put the caret on line 9000" $([ "${VFLN:-0}" = "$VFWANT" ] && echo 1 || echo 0) "status after the find: '${VFST:-none}' (want Ln $VFWANT: the first line at or after the caret line ${VFPLN:-1} whose text contains the query; fixture line i is 'line of text <i-1>', so 'line of text 9000' is Ln 9001, and Ln 1 means the find did not move); the find bar holds the query too, which is why a node count of it proved nothing; see 92c-big12-find.png"
+res R01B-FIND "12 MB file, editor tab (read-only, inside the loaded window): Ctrl+F 'line of text 9000' and Enter put the caret on line 9000" $([ "${VFLN:-0}" = "$VFWANT" ] && echo 1 || echo 0) "status after the find: '${VFST:-none}' (want Ln $VFWANT: the first line at or after the caret line ${VFPLN:-1} whose text contains the query; fixture line i is 'line of text <i-1>', so 'line of text 9000' is Ln 9001, and Ln 1 means the find did not move); the find bar holds the query too, which is why a node count of it proved nothing; see 92c-big12-find.png"
 fi
 # R01b tail: Ctrl+End must reach the last line of the file (399999)
 adb shell input keycombination $CTRL 123; sleep 3; shot 92d-big12-end; texts s92d >/dev/null
@@ -2046,9 +2048,9 @@ adb shell input keycombination $CTRL 123; sleep 3; shot 92d-big12-end; texts s92
 # proof the document is cut at the window; the two together are the row.
 VTLST=$(status s92d); VTLLN=$(printf '%s' "$VTLST" | grep -oE 'Ln [0-9]+' | grep -oE '[0-9]+' | head -1); VTL9=$(grep -c 'line of text 399999' "$OUT/s92d.xml")
 if [ -z "$WMB" ] || [ -z "$WLINES" ]; then
-  resn R01B-TAIL "12 MB viewer tail: Ctrl+End reaches the end of the loaded window" "the window's line count could not be derived (NORMAL_MAX_BYTES '${WMB:-unread}', /tmp/big12.txt '${WLINES:-no line count}'), so there is nothing to hold the caret line to (the status read '${VTLST:-none}')"
+  resn R01B-TAIL "12 MB file, editor tab tail: Ctrl+End reaches the end of the loaded window" "the window's line count could not be derived (NORMAL_MAX_BYTES '${WMB:-unread}', /tmp/big12.txt '${WLINES:-no line count}'), so there is nothing to hold the caret line to (the status read '${VTLST:-none}')"
 else
-  res R01B-TAIL "12 MB viewer tail: Ctrl+End reaches the end of the loaded window (line $WLINES of a document that is cut there) and 399999 is not in the document" $([ -n "$VTLLN" ] && [ "$VTLLN" -ge $((WLINES - 200)) ] && [ "$VTLLN" -le $((WLINES + 200)) ] && [ "$VTL9" = 0 ] && echo 1 || echo 0) "status after Ctrl+End: '${VTLST:-none}' (want Ln within 200 of $WLINES); the window is ${WMB} MB = $WLINES lines; 'line of text 399999' nodes $VTL9 (expect 0, the document is cut at the window); see 92d-big12-end.png"
+  res R01B-TAIL "12 MB file, editor tab tail: Ctrl+End reaches the end of the loaded window (line $WLINES of a document that is cut there) and 399999 is not in the document" $([ -n "$VTLLN" ] && [ "$VTLLN" -ge $((WLINES - 200)) ] && [ "$VTLLN" -le $((WLINES + 200)) ] && [ "$VTL9" = 0 ] && echo 1 || echo 0) "status after Ctrl+End: '${VTLST:-none}' (want Ln within 200 of $WLINES); the window is ${WMB} MB = $WLINES lines; 'line of text 399999' nodes $VTL9 (expect 0, the document is cut at the window); see 92d-big12-end.png"
 fi
 # The truncation is announced at open (the policy toast) and in the status line, and the swallowed keystroke is the
 # third announcement - ONCE PER VISIT. An editor that swallows keys in silence reads as a dead keyboard; one that
