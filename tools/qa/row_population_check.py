@@ -239,7 +239,51 @@ def _own_emitters(lines):
     return names
 
 
-def declared_ids(lines, emitters):
+def _composed_id(line):
+    """True when this row-writing line builds its id instead of stating it: `echo "| L6$T | ..." >> results.md`.
+
+    A FORWARDING WRAPPER IS NOT THIS. `echo "| $1 | ..."` states the caller's id, and it is handled by _forwards; treating it
+    as composed would make every call site of res() dynamic and the reader would see nothing at all.
+    """
+    m = re.search(r'''["']\|\s*([^|]*)''', line)
+    if not m:
+        return False
+    cell = m.group(1).strip().strip('"\'')
+    return '$' in cell and cell != '$1'
+
+
+def composed_emitters(lines):
+    """Emitter names whose own row id is composed rather than literal, so their call sites pass a TAG and not an id.
+
+    l6_row writes `L6$T` and landscape_rows.sh calls it as `l6_row C`, so reading that literal as a row id invented a row
+    called C that no ledger can hold: run 49804953384's own landscape ledger came back 12 declared, 21 emitted, and after
+    the suffix rule was wired in the single remaining defect was "C declared, never emitted" - a complete run, still red,
+    for a row the script cannot write. The row those calls write is L6C, and L6 is already declared by the res/resn call
+    sites inside the function, so nothing is lost by reading the call site as dynamic.
+    """
+    out, cur, body, depth = set(), None, [], 0
+    for line in lines:
+        if cur is None:
+            m = FUNC_DEF.match(line)
+            if not m:
+                continue
+            cur, body = m.group(1), [line]
+            depth = line.count('{') - line.count('}')
+            if depth <= 0:
+                if writes_row(line) and _composed_id(line):
+                    out.add(cur)
+                cur = None
+            continue
+        body.append(line)
+        depth += line.count('{') - line.count('}')
+        if depth <= 0:
+            if any(writes_row(b) and _composed_id(b) for b in body[1:]):
+                out.add(cur)
+            cur, body = None, []
+    return out
+
+
+def declared_ids(lines, emitters, composed=()):
     """Row ids at the call sites of the emitters, plus call sites whose id is not a literal."""
     ids, dynamic = [], []
     for n, line in enumerate(lines, 1):
@@ -249,9 +293,9 @@ def declared_ids(lines, emitters):
                 if not rest:
                     continue
                 lit = re.match(r'(' + ROW_ID + r')\b', rest)
-                if lit:
+                if lit and name not in composed:
                     ids.append(lit.group(1))
-                elif re.match(r'["\'$]', rest):
+                elif re.match(r'["\'$]', rest) or name in composed:
                     dynamic.append((n, name))
     return ids, dynamic
 
@@ -274,6 +318,24 @@ def ledger_ids(path):
                 continue
             ids.append(m.group(1))
     return ids
+
+
+def _covers(d, w):
+    """True when the written id `w` is the row a declaration `d` names, possibly with a pass tag appended.
+
+    ONE RULE, TWO CALLERS. This predicate is the whole of the suffix rule (L1 declares L1A and L1B, L3b declares L3bA) and
+    it is used in both directions: a declaration is satisfied by a tagged row, and a tagged row is explained by its
+    declaration. It lived only in unsatisfied() until 2026-12-16, and check() - the function that actually runs - compared
+    exact sets, so the rule was dead code: the landscape ledger from a run that passed every row came back as 12 declared,
+    21 emitted, 31 defects (run 49804973384's own ledger reproduces it here), and the fixer's split run redded a complete
+    landscape pass with "L3 is declared by the script and the run never wrote it".
+    """
+    if w == d:
+        return True
+    if not w.startswith(d) or len(w) == len(d):
+        return False
+    tail = w[len(d):]
+    return tail[0] in '-._:' or re.match(r'^[A-Za-z]{1,3}$', tail) is not None
 
 
 def unsatisfied(declared, written):
@@ -300,7 +362,7 @@ def unsatisfied(declared, written):
         for w in sorted(written, key=len, reverse=True):
             if w in used:
                 continue
-            if w == d or (w.startswith(d) and (w[len(d)] in '-._:' or re.match(r'^[A-Za-z]{1,3}$', w[len(d):]))):
+            if _covers(d, w):
                 hit = w
                 break
         if hit is None:
@@ -455,7 +517,7 @@ def check(script, results):
         defects = ['no emitter function found: no function in %s appends to results.md' % script]
         defects += ['emitted, not declared (something other than a declaration wrote it): %s' % i for i in emitted]
         return defects, 0, len(emitted), [], []
-    declared, dynamic = declared_ids(lines, emitters)
+    declared, dynamic = declared_ids(lines, emitters, composed_emitters(lines))
     emitted = ledger_ids(results)
     dset, eset = set(declared), set(emitted)
     cond, _reasons, defects = conditional_rows(raw)
@@ -471,9 +533,13 @@ def check(script, results):
         if not evidence.get(i, '').strip():
             defects.append('conditional row %s is in the ledger with no evidence: it has to say what it did not '
                            'measure' % i)
-    for i in sorted(dset - eset - cset):
+    for i in unsatisfied(dset - cset, eset):
         defects.append('declared, never emitted (the row did not run): %s' % i)
-    for i in sorted(eset - dset):
+    for i in sorted(eset - dset - cset):
+        # A ROW THAT CARRIES A PASS TAG IS EXPLAINED BY ITS DECLARATION. L1A is L1's row for pass A, so it is declared; only
+        # a row no declaration covers is the "something else wrote this" defect the second direction exists for.
+        if any(_covers(d, i) for d in dset):
+            continue
         defects.append('emitted, not declared (something other than a declaration wrote it): %s' % i)
     return defects, len(dset), len(eset), dynamic, cond
 
@@ -594,6 +660,34 @@ resl L2 "f" 0 "e"
              0, (), include='res() { echo "| $1 | x | MANUAL | NO-SIGNAL: $4 |" >> "$OUT/results.md"; }\n')
     run_decl('#!/usr/bin/env bash\nres L2 "f" 0 "e"\n', head + '| L2 | f | MANUAL | NO-SIGNAL: e |\n',
              'the same call site with the include removed is a call to nothing, so the row it writes is undeclared', 2, ('L2',))
+
+    # A SCRIPT THAT WRITES ONE ROW PER PASS IS COMPLETE, NOT SHORT. landscape_rows.sh declares L1, L3, L3b through `res L1$T`
+    # and writes L1A, L1B, L3A, L3bA; the comparison used exact sets, so a run that wrote every row it has came back
+    # "declared, never emitted: L1, L3, L3b" beside "emitted, not declared: L1A, L1B, ..." and redded the job (run
+    # 49808061801: 19 PASS, 0 FAIL, 2 MANUAL, job red). The suffix rule existed in unsatisfied() and check() never called it.
+    per_pass = '''#!/usr/bin/env bash
+res() { echo "| $1 | x | PASS | e |" >> "$OUT/results.md"; }
+res L1$T "f"
+res L3$T "f"
+res L3b$T "f"
+'''
+    run_decl(per_pass, head + '| L1A | f | PASS | e |\n| L1B | f | PASS | e |\n| L3A | f | PASS | e |\n| L3bA | f | PASS | e |\n',
+             'a run that wrote one row per pass and no base ids is complete, not short - the shape that redded a green '
+             'landscape run', 0)
+    # AND THE OTHER HALF, so the rule cannot become a check that always passes: take one pass out and the declaration it
+    # leaves unreached is named. L3b's row is the one removed here.
+    run_decl(per_pass, head + '| L1A | f | PASS | e |\n| L1B | f | PASS | e |\n| L3A | f | PASS | e |\n',
+             'a per-pass script missing one of its passes still reds, naming the declared id that has no row', 1, ('L3b',))
+    # A WRAPPER WHOSE OWN ID IS COMPOSED TAKES A TAG, NOT AN ID. l6_row writes L6$T and is called as `l6_row C`, so reading
+    # that literal as a row id invented a row C that no ledger can hold - the last defect left on a passing landscape ledger.
+    composed = '''#!/usr/bin/env bash
+res() { echo "| $1 | x | PASS | e |" >> "$OUT/results.md"; }
+l6_row() { local T=$1; res L6$T "f"; }
+l6_row C
+'''
+    run_decl(composed, head + '| L6C | f | PASS | e |\n',
+             'a wrapper that composes its own id takes a tag at the call site, and the composed id declares the row it writes',
+             0)
 
     # THE '#' INSIDE A WORD. bracket_rows.sh's landof() strips a prefix with ${g#*x}. A reader that treats every '#'
     # as the start of a comment cuts that line in half, leaves one unmatched brace, and makes every function below it
