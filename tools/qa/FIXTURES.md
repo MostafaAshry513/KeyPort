@@ -132,3 +132,18 @@ anything that is not our own window - the system picker, another app, a dialog -
 `resource-id`, never on bare text. For our own UI, match the node's own attributes rather than a word that also appears in
 a label, a palette echo, or a status line. A negative guard ("this is up", "this is not the editor") is the shape that
 needs it most: it fires on a coincidence, and a coincidence is what a word match is.
+
+## A red on an old build says "old build", not "product gap"
+
+Three dispatches on the night of 16 December read `land_keyboard_flow`'s palette stop - "the palette has no command
+matching `File: Open Folder at Path`" - as a product gap and reached for a deferral allowance naming an unmerged branch.
+The command had been in main since 568243d0. What was old was the build: the dispatches named `product_sha` 07c15ab8, the
+app-caller cherry-pick, which predates that commit, while the row's own gate entry records its pass on product
+0f648853, which is main. A row's `product_sha` has to be checked against the tree its entry was certified on before a red
+is read as anything at all: a build older than the entry's `product_commit` can only ever say "this build is old", and a
+red on it is not evidence about the product, the harness, or the row.
+
+The rule: **before reading a row's red, compare the run's `product_sha` with the entry's `product_commit` and with
+`git merge-base --is-ancestor`.** If the build predates the commit the entry was certified on, the dispatch is the defect,
+not the row. Dispatch the row on a build of the commit that carries the capability it needs (here, a build of main,
+49237876535) before concluding anything about the row.
