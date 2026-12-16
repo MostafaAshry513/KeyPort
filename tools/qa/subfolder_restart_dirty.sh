@@ -261,6 +261,12 @@ run_flow() {
   DMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
   cshift 33; sleep 1; key 123; sleep 0.5; key $ENTER; sleep 2      # explorer, last row (inner.py), Enter
   probe dirty-open || { blocked dirty "no readable hierarchy after opening the file: $PROBE_WHY"; return 1; }
+  # THE FILE HAS TO BE IN THE EDITOR BEFORE THE LEG CAN TYPE INTO IT. Run 49687682689's dirty-open.xml carries "Files" and
+  # "Search" - the system picker, not the editor - so the character this leg types went to the picker, the picker was still
+  # up when the palette chord was sent, and the row stopped NO-SIGNAL on an app that had logged nothing at all. A leg that
+  # walked on from there would have measured a switch nobody attempted; it stops here and says what is on screen instead.
+  xml_has dirty-open 'inner.py' || { blocked dirty "the file is not in the editor after the open: dirty-open.xml does not carry inner.py (the tab or the status line names the open file)" fail; return 1; }
+  if xml_has dirty-open 'text="Files"'; then blocked dirty 'the system picker is up, not the editor, so the character and the chord below would go to it (dirty-open.xml)' fail; return 1; fi
   type_text 'x'; sleep 1                                            # a character that is never saved
   # THE PICKER, NOT THE ABSENT PALETTE COMMAND. With the root on the child folder this opens at that root, so the first row is
   # "Use this folder: /sub", the DOWN below reaches "../" and the two ENTERs descend to the parent list and grant "/" - which
