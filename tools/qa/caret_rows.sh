@@ -34,6 +34,7 @@
 # would report NO-SIGNAL about a package that was never there.
 APK=$1; OUT=${2:-caret-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
+. "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 . "$(dirname "$0")/lib/anr.inc.sh"
 . "$(dirname "$0")/lib/storage.inc.sh"
 . "$(dirname "$0")/lib/precondition.inc.sh"
@@ -51,6 +52,8 @@ for _fn in ensure_panel ensure_hidden; do
   declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so lib/panel.inc.sh was not sourced" >&2; exit 3; }
 done
 anr_suppress "$OUT" setup || true
+# PROVENANCE BEFORE THE HEADER, so a line stamped after it lands inside the table.
+stamp_provenance
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
 # THE GUARD THE CUT DROPPED WITH THE KEY TABLE. In run_f01_f22.sh:23-26 this block stands in front of the logcat stream:
