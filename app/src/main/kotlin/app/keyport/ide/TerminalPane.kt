@@ -51,6 +51,16 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     fun linkCwd(): String = startedCwd
     /** Real PTY shell for the local tab (null: toy prompt, or ssh). */
     private var shell: TerminalSession? = null
+
+    /**
+     * Whether a dead shell's one restart is still on offer, and the little this pane needs to tell an end the user asked
+     * for from an end that happened to them: the last line submitted at the prompt, and a bare Ctrl+D.
+     */
+    private var restartAvailable = false
+    private var restartUsed = false
+    private val typedLine = StringBuilder()
+    private var lastLine = ""
+    private var eofTyped = false
     /** Called on any touch so the host moves app focus to this pane and shows the keyboard. */
     var onTapped: (() -> Unit)? = null
     private val touchScroll by lazy { TouchScroll(renderer.fontLineSpacing.toFloat().coerceAtLeast(1f)) }
@@ -165,6 +175,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     }
 
     private fun sendRaw(s: String) {
+        noteTyped(s)
         if (starting) { synchronized(startQueue) { startQueue.append(s) }; return }
         val sh = shell
         if (sh != null) {
@@ -263,6 +274,66 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         prompt()
     }
 
+    /**
+     * Remember what was typed at the prompt, so an exit the user asked for can be told from one that happened to them.
+     * Escape sequences (arrows, function keys) are stripped first: their final letter is not text the user typed.
+     */
+    private fun noteTyped(raw: String) {
+        val s = raw.replace(Regex("\u001b\\[[0-9;?]*[A-Za-z]"), "")
+        for (ch in s) when {
+            ch == '\r' || ch == '\n' -> { lastLine = typedLine.toString().trim(); typedLine.setLength(0) }
+            ch == '\u0004' -> eofTyped = typedLine.isEmpty()
+            ch == '\u007f' || ch == '\b' -> if (typedLine.isNotEmpty()) typedLine.setLength(typedLine.length - 1)
+            ch.code in 32..126 || ch.code > 127 -> typedLine.append(ch)
+            else -> { }
+        }
+    }
+
+    /**
+     * The local shell ended, and the screen says so. This is the moment the app used to lie: onSessionFinished called
+     * leaveShell, which threw the dead session's buffer away and printed a fresh prompt, so the one sentence that said
+     * the shell had died - the library writes "[Process completed (signal N) - press Enter]" into the buffer itself -
+     * was deleted, and the prompt that replaced it answered "Unknown command" to every keystroke.
+     *
+     * The reason is read, not guessed: getExitStatus() is negative for a signal (SIGKILL is -9) and a code otherwise,
+     * and an end is deliberate when the user typed exit/logout or a bare Ctrl+D at that prompt. A signal is never
+     * deliberate; a typed exit is deliberate whatever its code.
+     */
+    private fun shellExited(s: TerminalSession) {
+        val status = s.exitStatus
+        val deliberate = eofTyped || Regex("^(exit|logout)(\\s+\\d+)?$").matches(lastLine)
+        val kind = if (status < 0) "signal ${-status}" else "exit code $status"
+        val offer = !deliberate && !restartUsed
+        val notice = when {
+            deliberate -> "shell exited ($kind)"
+            offer -> "shell exited ($kind) - press R to restart"
+            else -> "shell exited ($kind) - restart offer spent, Ctrl+Shift+` opens a new terminal"
+        }
+        android.util.Log.i("KeyPort", "term: shell exited kind=$kind deliberate=$deliberate offer=$offer")
+        restartAvailable = offer
+        lastLine = ""; typedLine.setLength(0); eofTyped = false
+        ui.removeCallbacks(applyResize)
+        shell = null
+        title = notice                     // the header says exactly what the buffer says
+        print("\r\n$notice\r\n")
+        prompt()
+    }
+
+    /** One fresh shell in the same root, on the user's key. The offer is spent the moment it is used. */
+    private fun restartShell() {
+        restartAvailable = false
+        restartUsed = true
+        lastLine = ""; typedLine.setLength(0); eofTyped = false
+        val c = emu?.mColumns ?: lastCols
+        val r = emu?.mRows ?: lastRows
+        if (!startShell(c, r)) {
+            android.util.Log.i("KeyPort", "term: shell restart failed")
+            print("shell restart failed\r\n"); prompt()
+            return
+        }
+        android.util.Log.i("KeyPort", "term: shell restarted after exit cwd=$startedCwd")
+    }
+
     /** SSH from the palette or a shortcut: works from the real shell tab too. */
     fun sshConnect(target: String) { ui.post { leaveShell("sshConnect"); connect(target) } }
     /** Shows (generating on first use) the SSH public key without ending a live session, the same as typing `key`. */
@@ -359,7 +430,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
             if (cmd == "key") { ui.post { showKey(promptAfter = shell == null) }; return }
             ui.post { leaveShell("shim:$cmd"); run(cmd) }
         }
-        override fun onSessionFinished(s: TerminalSession?) { if (s != null && s === shell) ui.post { leaveShell("onSessionFinished") } }
+        override fun onSessionFinished(s: TerminalSession?) { if (s != null && s === shell) ui.post { shellExited(s) } }
         override fun onCopyTextToClipboard(s: TerminalSession?, text: String?) { copy(text ?: "") }
         override fun onPasteTextFromClipboard(s: TerminalSession?) { paste() }
         override fun onBell(s: TerminalSession?) {}
@@ -690,6 +761,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                 val cmd = line.toString().trim(); line.setLength(0)
                 print("\r\n")
+                if (restartAvailable && cmd.isEmpty()) { restartShell(); return true }
                 val rt = reconnectTarget
                 if (cmd.isEmpty() && rt != null) { reconnectTarget = null; connect(rt); return true }
                 run(cmd)
@@ -701,6 +773,8 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
                 }
                 if (ev.isCtrlPressed || ev.isAltPressed) return true
                 val u = ev.unicodeChar
+                // R takes the restart offer the notice names; the prompt is empty here, so nothing typed is lost.
+                if (restartAvailable && line.isEmpty() && (u == 'r'.code || u == 'R'.code)) { restartShell(); return true }
                 if (u >= 32) { val s = String(Character.toChars(u)); line.append(s); print(s) }
             }
         }
