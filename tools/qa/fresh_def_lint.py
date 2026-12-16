@@ -29,11 +29,15 @@ USAGE
   python3 tools/qa/fresh_def_lint.py              check the tree
   python3 tools/qa/fresh_def_lint.py --self-test  prove each rule reds on a fixture and greens when it should
 """
+import datetime
 import os
 import re
 import subprocess
 import sys
 import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from control_assert import allowance_until  # noqa: E402  - the row allowances' own date rule, not a second copy of it
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = 'lib/ready.inc.sh'
@@ -81,8 +85,34 @@ def baseline(path=BASELINE):
         # the two precondition rows after its wait, and a library that writes rows cannot be sourced by a script with a
         # different table - is not a conversion waiting to happen. Marking it `decision` keeps it in this file, where the
         # check reads it, and keeps the debt count honest: the list is short by decision rather than by omission.
-        out[parts[0]] = (int(parts[1]) if parts[1].isdigit() else 0,
-                         'decision' if len(parts) > 2 and parts[2] == 'decision' else 'fresh')
+        # A DECISION CARRIES A REVIEW-BY DATE, read with the same rule a row allowance uses ("Allowance until
+        # YYYY-MM-DD", control_assert.allowance_until). Without one, "by decision" and "by drift" are the same file: a
+        # decision nobody has to revisit becomes permanent by silence, which is the thing this list exists to prevent.
+        kind = 'decision' if len(parts) > 2 and parts[2] == 'decision' else 'fresh'
+        out[parts[0]] = (int(parts[1]) if parts[1].isdigit() else 0, kind,
+                         allowance_until(line) if kind == 'decision' else None)
+    return out
+
+
+def decision_problems(entries, today=None):
+    """One printable line per decision entry that is not being kept honestly: no review-by date, or a date already past.
+
+    THE DATE IS THE WHOLE DIFFERENCE between a list that is short by decision and one that is short by drift. A decision
+    is a judgement someone made and could change their mind about; without a date to look at it again, the entry outlives
+    the judgement and starts reading like a rule. The date is read with control_assert.allowance_until, the same rule the
+    row allowances use, so "Allowance until YYYY-MM-DD" means one thing in this tree.
+    """
+    today = today or datetime.date.today()
+    out = []
+    for f, (_ln, kind, until) in sorted(entries.items()):
+        if kind != 'decision':
+            continue
+        if until is None:
+            out.append('%s: a decision entry carries no review-by date - write "Allowance until YYYY-MM-DD" on its line, so '
+                       'the decision is revisited instead of becoming permanent by silence' % f)
+        elif datetime.date.fromisoformat(until) < today:
+            out.append('%s: its decision review-by date %s has passed - re-affirm it with a new date or convert the file; a '
+                       'date nobody re-reads is how a decision turns into drift' % (f, until))
     return out
 
 
@@ -176,6 +206,7 @@ def scan(root):
                     fragments.add(os.path.relpath(q, qa))
     bl = os.path.join(root, 'tools/qa/fresh_def_baseline.txt')
     listed = baseline(bl) if os.path.exists(bl) else {}
+    bad += decision_problems(listed)
     for dirpath, dirnames, files in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in ('.git', 'build', '.gradle')]
         for f in sorted(files):
@@ -251,10 +282,11 @@ def main():
         print('fresh defs: %d violation(s), %d stale baseline entr(ies)' % (len(bad), len(stale)))
         return 1
     entries = baseline()
-    decided = sorted(f for f, (_ln, kind) in entries.items() if kind == 'decision')
-    debt = sorted(f for f, (_ln, kind) in entries.items() if kind != 'decision')
+    decided = sorted(f for f, (_ln, kind, _u) in entries.items() if kind == 'decision')
+    debt = sorted(f for f, (_ln, kind, _u) in entries.items() if kind != 'decision')
     print('fresh defs: one definition, in %s; %d named file(s) still carry their own copy - %d debt, %d decided '
-          '(decided: %s)' % (LIB, len(entries), len(debt), len(decided), ', '.join(decided) if decided else 'none'))
+          '(decided: %s)' % (LIB, len(entries), len(debt), len(decided),
+                             ', '.join('%s until %s' % (f, entries[f][2]) for f in decided) if decided else 'none'))
     return 0
 
 
@@ -313,12 +345,26 @@ def self_test():
     # the count the tree prints separates the two - so the list can be short by decision rather than by omission, and a
     # file that stops defining fresh() still makes its decision entry stale.
     d = fixture({'lib/ready.inc.sh': lib, 'm_rows.sh': 'fresh() { adb shell am force-stop x; }\n'})
-    open(os.path.join(d, 'tools/qa/fresh_def_baseline.txt'), 'w').write('m_rows.sh 1 decision\n')
+    open(os.path.join(d, 'tools/qa/fresh_def_baseline.txt'), 'w').write('m_rows.sh 1 decision Allowance until 2099-01-01\n')
     bad, stale = scan(d)
     cases.append(('a copy marked decision is green, not debt', not bad and not stale))
     open(os.path.join(d, 'tools/qa/m_rows.sh'), 'w').write('. "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"\n')
     bad, stale = scan(d)
     cases.append(('a decision entry whose file no longer defines fresh() is stale too', not bad and stale == ['m_rows.sh']))
+
+    # 8. A DECISION MUST CARRY A REVIEW-BY DATE, and the date must still be ahead. Both directions: a decision with no date
+    # reds (silence would make it permanent), a future date is green, and a past date reds again until someone re-affirms it.
+    d = fixture({'lib/ready.inc.sh': lib, 'm_rows.sh': 'fresh() { adb shell am force-stop x; }\n'})
+    bl = os.path.join(d, 'tools/qa/fresh_def_baseline.txt')
+    open(bl, 'w').write('m_rows.sh 1 decision\n')
+    bad, _ = scan(d)
+    cases.append(('a decision with no review-by date reds', any('no review-by date' in b for b in bad)))
+    open(bl, 'w').write('m_rows.sh 1 decision Allowance until 2099-01-01\n')
+    bad, _ = scan(d)
+    cases.append(('a decision dated ahead is green', not bad))
+    open(bl, 'w').write('m_rows.sh 1 decision Allowance until 2020-01-01\n')
+    bad, _ = scan(d)
+    cases.append(('a decision whose review-by date passed reds', any('has passed' in b for b in bad)))
     # 6c. CONTROL: the same names without the disclaimer clause must still red, or the ';' rule would let a real claim escape.
     open(os.path.join(d, 'tools/qa/m_rows.sh'), 'w').write(
         '. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), res()\n'

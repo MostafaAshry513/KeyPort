@@ -23,7 +23,7 @@ export PKG FRESH_TIMEOUT
 # enough; re-sourcing it inside each world would be a second definition of the thing under test.
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"
 
-fake() { # $1 = ok | fail
+fake() { # $1 = ok | fail | welcome
 # PAYLOAD kind=synthetic assumption="a cold start writes its first screen to /sdcard/u.xml and a dump that times out leaves the previous file in place rather than emptying it, so the failing mode returns a stale screen and not nothing - the shape a device has when uiautomator gives up"
   cat > "$OUT/bin/adb" <<FAKE
 #!/usr/bin/env bash
@@ -32,7 +32,11 @@ case "\$*" in
   "shell date +%s") date +%s ;;
   "shell uiautomator dump"*)
     if [ "\$mode" = fail ]; then exit 1; fi
-    printf '%s' '<hierarchy><node text="Ln 1, Col 1" content-desc="" bounds="[0,0][1,1]" /></hierarchy>' > "\$OUT/u.xml" ;;
+    if [ "\$mode" = welcome ]; then
+      printf '%s' '<hierarchy><node text="Welcome" content-desc="" bounds="[0,0][1,1]" /></hierarchy>' > "\$OUT/u.xml"
+    else
+      printf '%s' '<hierarchy><node text="Ln 1, Col 1" content-desc="" bounds="[0,0][1,1]" /></hierarchy>' > "\$OUT/u.xml"
+    fi ;;
   "shell test -s "*) [ -s "\$OUT/u.xml" ] && exit 0 || exit 1 ;;
   "shell stat -c %Y "*) [ -s "\$OUT/u.xml" ] && date +%s || exit 1 ;;
   "exec-out cat "*) cat "\$OUT/u.xml" 2>/dev/null ;;
@@ -44,8 +48,8 @@ FAKE
   chmod +x "$OUT/bin/adb"
 }
 
-fails=0
-check() { if [ "$2" = 1 ]; then printf '  PASS  %s\n' "$1"; else printf '  FAIL  %s   [%s]\n' "$1" "${3:-}"; fails=$((fails+1)); fi; }
+fails=0; checks=0
+check() { checks=$((checks+1)); if [ "$2" = 1 ]; then printf '  PASS  %s\n' "$1"; else printf '  FAIL  %s   [%s]\n' "$1" "${3:-}"; fails=$((fails+1)); fi; }
 sab() { [ "${SABOTAGE:-0}" = 1 ] && echo 0 || echo "$1"; }
 
 # the previous screen, on disk before anything starts: the editor's status line from before the restart
@@ -91,5 +95,14 @@ case "${FRESH_FAILED:-}" in
 esac
 check 'the failure names the dump when the dump is what failed' "$ok" "FRESH_FAILED=${FRESH_FAILED:-<empty>}"
 
-printf 'fresh certified self-test: %d passed, %d failed\n' "$((5-fails))" "$fails"
+# 5. READY_PATTERN IS WHAT KEEPS A MEMBER'S OWN READINESS TEST, and both directions are asserted: the library's default
+# accepts a cleared app's Welcome screen, and a member that sets the status-line pattern does not. Without the second case
+# the option could be a no-op and this file would still be green - and fold_rows.sh, whose rows all start from `fresh clear`,
+# would be calling the cleared screen ready.
+world welcome; rc=$?
+check 'the default predicate accepts a cleared app on Welcome' "$(sab "$([ $rc = 0 ] && echo 1 || echo 0)")" "rc=$rc"
+( export READY_PATTERN='Ln [0-9]+, Col'; fake welcome; stale_screen; rm -f "$OUT/boot.xml" "$OUT/dump-stats.txt"; PATH="$OUT/bin:$PATH"; export PATH; fresh ) >/dev/null 2>&1; rc=$?
+check "a member's READY_PATTERN keeps the status line as the test" "$([ $rc = 1 ] && echo 1 || echo 0)" "rc=$rc"
+
+printf 'fresh certified self-test: %d passed, %d failed\n' "$((checks-fails))" "$fails"
 [ "$fails" = 0 ]

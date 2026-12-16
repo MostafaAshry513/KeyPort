@@ -150,6 +150,11 @@ fresh_split_check() { # $1 = the total the cell will print, in ms: sets FRESH_SP
 #   READY_FG=<fragment>  require the app to be the FOREGROUND window before the wait can succeed. fold_rows.sh measured
 #                        this: the editor's status line can be in a dump of a screen the launcher's ANR dialog is covering,
 #                        and a row that then types into it types into the dialog.
+#   READY_PATTERN=<ere>  what counts as a ready screen. Defaults to this library's own alternation, `Ln [0-9]+, Col|Welcome`;
+#                        a member whose cold start clears the app first sets `Ln [0-9]+, Col`, because a cleared app sits on
+#                        Welcome and the wider predicate would satisfy the wait on the very screen the clear produced -
+#                        inheriting a wider readiness test because it was already in the library is how a conversion stops
+#                        being a conversion.
 #   READY_ANR_RETRY=1    when an ANR dialog was seen during the wait and the wait still ran out, force-stop, start again
 #                        and give it one more window with its own dump name. fold_rows.sh had exactly this retry; a single
 #                        window is what made its rows return 0 on a cold start that never arrived.
@@ -167,6 +172,7 @@ _fresh_fg() { # $1 = the fragment that has to be in the foreground; echoes the e
 }
 
 fresh() { # [clear] : force-stop (and optionally clear data), start, wait for the editor, bounded by time
+  local pat=${READY_PATTERN:-Ln [0-9]+, Col|Welcome}
   local deadline=$(( $(date +%s) + ${FRESH_TIMEOUT:-90} )) i=0
   FRESH_SECONDS=0; FRESH_ITERATIONS=0; FRESH_FAILED=""
   local t0=$(date +%s)
@@ -181,7 +187,7 @@ fresh() { # [clear] : force-stop (and optionally clear data), start, wait for th
   while [ "$(date +%s)" -lt "$deadline" ]; do
     i=$((i+1))
     sleep 1
-    if _fresh_dump boot && grep -qE 'Ln [0-9]+, Col|Welcome' "${OUT:-}/boot.xml" 2>/dev/null \
+    if _fresh_dump boot && grep -qE "$pat" "${OUT:-}/boot.xml" 2>/dev/null \
        && { [ -z "${READY_FG:-}" ] || _fresh_fg "$READY_FG" >/dev/null; }; then
       FRESH_ITERATIONS=$i; FRESH_SECONDS=$(( $(date +%s) - t0 ))
       sleep 1
@@ -203,7 +209,7 @@ fresh() { # [clear] : force-stop (and optionally clear data), start, wait for th
     while [ "$(date +%s)" -lt "$d2" ]; do
       i=$((i+1))
       sleep 1
-      if _fresh_dump boot2 && grep -qE 'Ln [0-9]+, Col|Welcome' "${OUT:-}/boot2.xml" 2>/dev/null \
+      if _fresh_dump boot2 && grep -qE "$pat" "${OUT:-}/boot2.xml" 2>/dev/null \
          && { [ -z "${READY_FG:-}" ] || _fresh_fg "$READY_FG" >/dev/null; }; then
         FRESH_ITERATIONS=$i; FRESH_SECONDS=$(( $(date +%s) - t0 ))
         FRESH_ANR_RETRY=1

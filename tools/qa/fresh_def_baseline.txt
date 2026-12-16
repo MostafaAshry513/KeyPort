@@ -29,7 +29,11 @@
 # the entry stays with this note until someone decides whether row emission belongs in the library (it probably does not -
 # a library that writes rows is a library that cannot be sourced by a script with a different table) or whether r12 keeps
 # its cold start because its cold start is also its first two rows.
-r12_rows.sh 83 decision
+# r12_rows.sh KEEPS ITS OWN fresh() BY DECISION: its cold start does not only wait, it writes the WELCOME-TAB and BOOT rows.
+# Row emission in a library other scripts source would put r12's table inside everyone else's, so the wait is shared and the
+# emission is not. The date is the review, not an expiry of the reasoning: when it passes the lint reds until someone
+# re-affirms the decision or converts the file, so "by decision" cannot quietly become "by drift".
+r12_rows.sh 83 decision Allowance until 2026-12-30
 # term_text_rows.sh IS NOT A MECHANICAL CONVERSION, and it is the one where the library is the worse copy. Its cold start
 # is gated on a CERTIFIED dump - `dump_to boot || continue`, with the file deleted before each attempt - because `texts
 # boot` reads whatever dump file is lying around: a failed dump then hands back the PREVIOUS screen, and if that screen was
