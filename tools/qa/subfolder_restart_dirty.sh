@@ -136,8 +136,35 @@ PYC
 # app. The leg came from the deleted subfolder_switch.sh, whose own row asserted the palette listed that command; run
 # 49674259532 shows what happens without it - ENTER leaves focus=EDITOR and the DOWN and both ENTERs after it are logged
 # focus=EDITOR edFocus=true, so they went into the open document and the tree never received a key. The row measures
-# nothing until the capability exists; withdraw this allowance when it does and a device run proves it. Allowance until
-# 2026-12-30
+# nothing until the capability exists; withdraw this allowance when it does and a device run proves it.
+# THE TWO ROWS BELOW DO NOT INHERIT THIS. They need the root to be the child folder, not the command that sets it, so with the
+# command absent this leg states its cause and the flow then sets that root through the picker - the path the app does have -
+# and each of them asserts the root for itself. Allowance until 2026-12-30
+# THE ROOT THE TWO ROWS BELOW MEASURE, SET BY THE PATH THE APP ACTUALLY HAS. RD-SWITCH types a palette command that is not in
+# the app, so it cannot leave the root on the child folder; RD-RESTART and RD-DIRTY need the root to BE the child folder and
+# have no opinion about how it got there. The picker sets it: Ctrl+Shift+O opens at the granted root, the child folder is one
+# tap, and USE THIS FOLDER grants it. Each row still asserts the root itself (inner.py present, flow.py absent), so a picker
+# that landed somewhere else fails the row rather than passing it.
+pick_sub() {
+  cshift 43; sleep 3
+  probe picker-sub-open || { PROBE_WHY="no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
+  if ! xml_has picker-sub-open 'KpFlow'; then
+    control_tap picker-sub-doc Documents || { PROBE_WHY="the tap on Documents did not land"; return 1; }; sleep 1
+  fi
+  if ! xml_has picker-sub-open 'sub'; then
+    control_tap picker-sub-folder KpFlow || { PROBE_WHY="the tap on KpFlow did not land"; return 1; }; sleep 1
+  fi
+  control_tap picker-sub-child 'sub' || { PROBE_WHY="the tap on sub did not land"; return 1; }; sleep 1
+  control_tap picker-sub-use 'USE THIS FOLDER' || { PROBE_WHY="the tap on USE THIS FOLDER did not land"; return 1; }; sleep 2
+  probe picker-sub-confirm || { PROBE_WHY="no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
+  if xml_has picker-sub-confirm 'ALLOW'; then
+    control_tap picker-sub-allow 'ALLOW' || { PROBE_WHY="the tap on ALLOW did not land"; return 1; }; sleep 3
+  fi
+  probe picker-sub-root || { PROBE_WHY="no readable hierarchy after the grant: $PROBE_WHY"; return 1; }
+  xml_has picker-sub-root 'inner.py' || { PROBE_WHY="the tree does not show inner.py after choosing sub, so the root is not the child folder (picker-sub-root.xml)"; return 1; }
+  if xml_has picker-sub-root 'flow.py'; then PROBE_WHY="the tree still shows flow.py after choosing sub, so the root is the parent folder (picker-sub-root.xml)"; return 1; fi
+  return 0
+}
 run_flow() {
   adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
   adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
@@ -187,18 +214,36 @@ run_flow() {
   # to the editor, and the DOWN and both ENTERs that follow are logged focus=EDITOR edFocus=true - they went into the open
   # document, which is why a tab read "● untitled.txt" afterwards. A red here would be a verdict on the product's keyboard
   # handling, which this leg never reached; the cause is the missing command, and the declaration above carries it.
-  if ! xml_has list-typed 'File: Open Subfolder'; then
-    blocked switch "command-absent; cause: the palette lists no entry for 'File: Open Subfolder' on this build, so the ENTER below closed the palette and returned focus to the editor - the keys after it are logged focus=EDITOR edFocus=true and reached the open document, not the tree; the app's only root-setting path is 'File: Open Folder' (the system picker) and 'Go: Recent Folders'; list-typed.xml list-root.xml"
-    return 1
+  # THE PALETTE'S DUMP CANNOT ANSWER THIS QUESTION BY ITSELF. The first version of this guard asked list-typed for the typed
+  # text and run 49679481603 answered yes - not because the entry exists, but because the palette echoes what was typed: the
+  # matching node is index=15, class=android.widget.TextView, clickable="false", at [541,37][1028,100], which is the query
+  # line and not a row. Entry rows put their text on a non-clickable child of a clickable parent with no text of its own, so
+  # neither the text nor clickable= separates them from the echo. The capability is established outside this dump (the
+  # palette list, the empty grep, the empty git log -S in the declaration above), so the row carries a flag a person flips
+  # when the command lands - and the assertions that would then run are kept below, not deleted.
+  SWITCH_COMMAND_PRESENT=no
+  if [ "$SWITCH_COMMAND_PRESENT" = yes ]; then
+    key $DOWN; sleep 0.5; key $ENTER; sleep 1.5
+    probe list-in || { blocked switch "no readable hierarchy inside the child: $PROBE_WHY"; return 1; }
+    key $ENTER; sleep 2
+    probe switched || { blocked switch "no readable hierarchy after the switch: $PROBE_WHY"; return 1; }
+    xml_has switched 'inner.py' || { blocked switch 'the tree does not show inner.py after the switch (see switched.xml)' fail; return 1; }
+    if xml_has switched 'flow.py'; then blocked switch 'the tree still shows the parent file flow.py (switched.xml)' fail; return 1; fi
+    frame switched
+    res RD-SWITCH "${FEAT['RD-SWITCH']}" 1 "list-root.xml list-in.xml switched.xml switched.png"
+  else
+    # THIS ROW MEASURES NOTHING AND THE TWO BELOW IT ARE NOT LEFT TO INHERIT THAT. blocked() would write them "not run" and
+    # end the session; instead the row states its cause and the flow carries on to set the root the only way the app offers.
+    resn RD-SWITCH "${FEAT['RD-SWITCH']}" "command-absent; cause: the palette lists no entry for 'File: Open Subfolder' on this build, so the ENTER after this dump closed the palette and returned focus to the editor - the keys that follow it are logged focus=EDITOR edFocus=true and reached the open document, not the tree; the app's only root-setting path is 'File: Open Folder' (the system picker) and 'Go: Recent Folders'; list-typed.xml list-root.xml"
+    # A PICKER THAT CANNOT SET THE ROOT IS NOT THE TWO ROWS' FAILURE. blocked() would write ROWS[STAGE] - still RD-SWITCH,
+    # already written above - as a red and the rest "not run"; each row is written once, with the reason it has none.
+    if ! pick_sub; then
+      resn RD-RESTART "${FEAT['RD-RESTART']}" "not run: the picker could not set the child root ($PROBE_WHY)"
+      resn RD-DIRTY "${FEAT['RD-DIRTY']}" "not run: the picker could not set the child root ($PROBE_WHY)"
+      return 1
+    fi
+    frame picker-sub-root
   fi
-  key $DOWN; sleep 0.5; key $ENTER; sleep 1.5
-  probe list-in || { blocked switch "no readable hierarchy inside the child: $PROBE_WHY"; return 1; }
-  key $ENTER; sleep 2
-  probe switched || { blocked switch "no readable hierarchy after the switch: $PROBE_WHY"; return 1; }
-  xml_has switched 'inner.py' || { blocked switch 'the tree does not show inner.py after the switch (see switched.xml)' fail; return 1; }
-  if xml_has switched 'flow.py'; then blocked switch 'the tree still shows the parent file flow.py (switched.xml)' fail; return 1; fi
-  frame switched
-  res RD-SWITCH "${FEAT['RD-SWITCH']}" 1 "list-root.xml list-in.xml switched.xml switched.png"
 
   # ---- the chosen root survives a kill --------------------------------------------------------------
   STAGE=1
@@ -217,9 +262,11 @@ run_flow() {
   cshift 33; sleep 1; key 123; sleep 0.5; key $ENTER; sleep 2      # explorer, last row (inner.py), Enter
   probe dirty-open || { blocked dirty "no readable hierarchy after opening the file: $PROBE_WHY"; return 1; }
   type_text 'x'; sleep 1                                            # a character that is never saved
-  cshift 44; sleep 2
-  type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 2
-  probe dirty-list || { blocked dirty "no readable hierarchy after the command: $PROBE_WHY"; return 1; }
+  # THE PICKER, NOT THE ABSENT PALETTE COMMAND. With the root on the child folder this opens at that root, so the first row is
+  # "Use this folder: /sub", the DOWN below reaches "../" and the two ENTERs descend to the parent list and grant "/" - which
+  # is the switch this row needs refused. The row still proves the root did not move (dirty-after.xml carries inner.py).
+  cshift 43; sleep 3
+  probe dirty-list || { blocked dirty "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
   key $DOWN; sleep 0.5                                              # from "Use this folder: /sub" to "../"
   probe dirty-parent-row || { blocked dirty "no readable hierarchy on the parent row: $PROBE_WHY"; return 1; }
   key $ENTER; sleep 1.5                                             # descend to the parent list
