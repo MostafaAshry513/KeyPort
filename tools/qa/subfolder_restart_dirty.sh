@@ -307,11 +307,14 @@ run_flow() {
   cshift 44; sleep 2
   type_text 'File: Open Folder'; sleep 1; key $ENTER; sleep 3
   probe dirty-list || { blocked dirty "no readable hierarchy after 'File: Open Folder': $PROBE_WHY"; return 1; }
-  key $DOWN; sleep 0.5                                              # from "Use this folder: /sub" to "../"
-  probe dirty-parent-row || { blocked dirty "no readable hierarchy on the parent row: $PROBE_WHY"; return 1; }
-  key $ENTER; sleep 1.5                                             # descend to the parent list
+  # THE PICKER IS DRIVEN BY TAPS, NOT BY KEY EVENTS. Run 49709642646 opened it correctly - dirty-list.xml is
+  # package="com.google.android.documentsui" at the child root, with "Files in sub" and inner.py - and then the DOWN and
+  # the two ENTERs did nothing: the picker is a touch UI, the app's own log shows focus back in EDITOR, and the window
+  # carried no KeyPortLsp line because no switch was ever attempted. Tapping the parent folder and then USE THIS FOLDER is
+  # the same route pick_sub already takes in this script.
+  control_tap dirty-parent-row 'KpFlow' || { blocked dirty 'the tap on the parent folder KpFlow did not land'; return 1; }; sleep 1.5
   probe dirty-parent || { blocked dirty "no readable hierarchy in the parent list: $PROBE_WHY"; return 1; }
-  key $ENTER; sleep 2                                               # "Use this folder: /" - refused while dirty
+  control_tap dirty-use 'USE THIS FOLDER' || { blocked dirty 'the tap on USE THIS FOLDER did not land'; return 1; }; sleep 2
   probe dirty-after || { blocked dirty "no readable hierarchy after the refused switch: $PROBE_WHY"; return 1; }
   # THE APP'S OWN EVENT IS THE WITNESS, AND THE SCREEN IS NOT. This row asserted the refusal sentence was in the accessibility
   # dump. Run 49093695487's dirty-after.xml carries no such text while logcat carries
