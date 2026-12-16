@@ -369,6 +369,16 @@ def self_test():
          any('did not parse' in p for p in criterion_pairs('clause one [SUB-OPEN')[1]))
     case('a clause with two ids is one criterion holding both', pairs[1][1] == ['RD-SWITCH', 'RD-RESTART'], pairs)
     case('the criterion text is what precedes its group', 'clause two' in pairs[1][0], pairs)
+    # THE ID GRAMMAR, IN BOTH DIRECTIONS, because a row named outside it can never be claimed by any feature row: L3c
+    # sat in R15's id list and then in a clause of its own and stayed unclaimed both times - the reader's grammar wants
+    # uppercase and a hyphen, and 'L3c' is neither. It is L3-BAND now and claimed. These two cases keep the grammar from
+    # drifting silently in either direction, and the plain-list case is the rule that bit: a cell with no clause claims
+    # every id it lists, so a row id only has to appear in the right cell.
+    case('an uppercase hyphenated id is one the map can see', bool(ID_RE.search('L3-BAND')))
+    case('a lowercase-suffixed id is not one the map can see, which is why L3c could never be claimed',
+         ID_RE.search('L3c') is None)
+    case('a plain list claims its ids when the cell holds no clause',
+         step_of_id([('R18', 'x', 'A-B, C-D')])[0] == {'A-B': {'R18'}, 'C-D': {'R18'}})
     case('a baseline comparison names an id that arrived unclaimed',
          check_unclaimed({'A', 'B'}, {'A'})[0] == ['B'])
     case('a baseline comparison reports an id that became claimed', check_unclaimed({'A'}, {'A', 'B'})[1] == ['B'])
