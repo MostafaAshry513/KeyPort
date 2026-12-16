@@ -128,6 +128,26 @@ old_resn R-OLD-1 "the row that saw the ANR" 0 "written by an emitter that does n
 printf '01:02:03 E ActivityManager: ANR in %s\n' "\$PKG" >> "\$OUT/logcat-full.txt"
 printf 'later row\n' >> "\$OUT/logcat-full.txt"
 crashed "\$ROWLOG"; echo "CASE3 \$?"
+
+# CASE 7: THE MONKEY ROW'S ANR BASELINE IS COUNTED IN THE ROW'S OWN WINDOW. run_f01_f22.sh counts ANRs before the monkey
+# stream over the whole buffer (ANR_PRE) and counts them after the stream inside the slice that starts at its sentinel.
+# Subtracting the whole-buffer number from the windowed one subtracts ANRs the row cannot see, so one earlier ANR and a
+# real one during the stream cancel to zero, ANRN is not > 0, and the row writes "no crash, no new ANR" over an ANR it
+# caused. The baseline line is EXTRACTED from the row, not retyped: a test written against a copy passes while the row drifts.
+printf '01:02:03 E ActivityManager: ANR in %s\n01:02:04 E ActivityManager: ANR in %s\n' "\$PKG" "\$PKG" > "\$OUT/logcat-monkey-full.txt"
+printf '01:02:05 E ActivityManager: ANR in %s\n' "\$PKG" > "\$OUT/logcat-monkey.txt"
+ANR_PRE=1; SLICED=yes; ANR_BASE=""
+eval "\$(sed -n '/^ANR_BASE=/p' $HERE/run_f01_f22.sh | head -1)"
+ANR_POST=\$(grep -cE "\$(anr_frame_re)" "\$OUT/logcat-monkey.txt" || true)
+echo "CASE7BASE \${ANR_BASE-unset}"
+echo "CASE7 \$(( \${ANR_POST:-0} - \${ANR_BASE:-0} ))"
+echo "CASE7OLD \$(( \${ANR_POST:-0} - \${ANR_PRE:-0} ))"
+# THE WHOLE-BUFFER FALLBACK IS THE ONE PLACE THE SUBTRACTION STILL APPLIES: there the window IS the buffer, so the
+# pre-stream count is inside it and has to come off.
+SLICED=no; ANR_BASE=""
+eval "\$(sed -n '/^ANR_BASE=/p' $HERE/run_f01_f22.sh | head -1)"
+ANR_POST=\$(grep -cE "\$(anr_frame_re)" "\$OUT/logcat-monkey-full.txt" || true)
+echo "CASE7FALLBACK \$(( \${ANR_POST:-0} - \${ANR_BASE:-0} ))"
 H
 
 bash "$tmp/harness.sh" > "$tmp/result.txt" 2>&1 || { cat "$tmp/result.txt"; echo "row_window_selftest: the harness itself failed to run"; exit 1; }
@@ -160,6 +180,22 @@ esac
 case "$(val CASE3)" in
   0) ok "an emitter that does not close the cursor leaves the next row failed by an ANR from before it - run 48225957126 in four lines" ;;
   *) bad "the control emitter did not reproduce the defect, so this test cannot tell the two shapes apart" ;;
+esac
+case "$(val CASE7BASE)" in
+  0) ok "the monkey row's ANR baseline is 0 inside a sliced window, so its count is the window's own" ;;
+  *) bad "the monkey row's ANR baseline is '$(val CASE7BASE)' for a sliced window: a whole-buffer count is subtracted from a windowed one, and the row can miss an ANR it caused" ;;
+esac
+case "$(val CASE7)" in
+  1) ok "an ANR during the monkey stream is counted once when an earlier ANR is still in the buffer" ;;
+  *) bad "an ANR during the monkey stream came out as '$(val CASE7)': the row would write 'no crash, no new ANR' over it" ;;
+esac
+case "$(val CASE7OLD)" in
+  0) ok "the pre-fix arithmetic cancels that ANR to zero - the defect this case removes, in two lines" ;;
+  *) bad "the pre-fix arithmetic gave '$(val CASE7OLD)', so this case does not reproduce the defect it claims to" ;;
+esac
+case "$(val CASE7FALLBACK)" in
+  1) ok "with no sentinel the window is the whole buffer and the pre-stream count is still subtracted" ;;
+  *) bad "the whole-buffer fallback came out as '$(val CASE7FALLBACK)', so a missing sentinel would stop counting new ANRs" ;;
 esac
 
 printf 'row_window_selftest: %s\n' "$([ "$FAILED" -eq 0 ] && echo 'all cases behaved' || echo "$FAILED case(s) failed")"

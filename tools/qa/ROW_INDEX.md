@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 430 carry a guard, 223 derived, 207 proximity (48%), and 15 of the proximity rows name the default the row does read. Of the derived rows, 64 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1283 rows below, 517 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 747 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 431 carry a guard, 223 derived, 208 proximity (48%), and 15 of the proximity rows name the default the row does read. Of the derived rows, 64 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1284 rows below, 517 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 748 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -78,11 +78,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-ZZ | accept_rows.sh | 221 | asserting | - | - | - |
 | AF-FIRSTOPEN | r03_tab_rows.sh | 147 | asserting | - | - | - |
 | AF-FIRSTOPEN-EXPLAIN | r03_tab_rows.sh | 193 | asserting | - | - | - |
-| ALL | run_f01_f22.sh | 2395 | asserting | - | ANRN | - |
-| ALL | run_f01_f22.sh | 2397 | asserting | - | ANRN (proximity) | - |
-| ALL | run_f01_f22.sh | 2399 | asserting | - | ANRN (proximity) | - |
-| ALL | run_f01_f22.sh | 2401 | asserting | - | ANRN (proximity) | - |
-| ALL | run_f01_f22.sh | 2403 | asserting | - | ANRN (proximity) | - |
+| ALL | run_f01_f22.sh | 2405 | manual | - | ANRN (proximity) | - |
+| ALL | run_f01_f22.sh | 2407 | asserting | - | ANRN | - |
+| ALL | run_f01_f22.sh | 2409 | asserting | - | ANRN (proximity) | - |
+| ALL | run_f01_f22.sh | 2411 | asserting | - | ANRN (proximity) | - |
+| ALL | run_f01_f22.sh | 2413 | asserting | - | ANRN (proximity) | - |
+| ALL | run_f01_f22.sh | 2415 | asserting | - | ANRN (proximity) | - |
 | ANR-INDUCE | run_f01_f22.sh | 561 | manual | - | - | R16 |
 | ANR-INDUCE | run_f01_f22.sh | 563 | manual | - | - | R16 |
 | ANR-INDUCE | run_f01_f22.sh | 579 | manual | - | - | R16 |
@@ -92,16 +93,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ANR-INDUCE | run_f01_f22.sh | 703 | manual | - | - | R16 |
 | ANR-INDUCE | run_f01_f22.sh | 705 | manual | - | - | R16 |
 | ANR-INDUCE | run_f01_f22.sh | 714 | manual | - | - | R16 |
-| ANR-REPLAY | run_f01_f22.sh | 2571 | asserting | - | ANR_C | R16 |
-| ANR-REPLAY | run_f01_f22.sh | 2573 | asserting | - | INJS | R16 |
-| ANR-REPLAY | run_f01_f22.sh | 2575 | manual | - | INJS | R16 |
-| ANR-SAMPLE | run_f01_f22.sh | 2585 | manual | - | INJS | R16 |
-| ANR-SAMPLE | run_f01_f22.sh | 2587 | asserting | - | ANR_C | R16 |
+| ANR-REPLAY | run_f01_f22.sh | 2583 | asserting | - | ANR_C | R16 |
+| ANR-REPLAY | run_f01_f22.sh | 2585 | asserting | - | INJS | R16 |
+| ANR-REPLAY | run_f01_f22.sh | 2587 | manual | - | INJS | R16 |
+| ANR-SAMPLE | run_f01_f22.sh | 2597 | manual | - | INJS | R16 |
+| ANR-SAMPLE | run_f01_f22.sh | 2599 | asserting | - | ANR_C | R16 |
 | ANR-STALL | anr_stall_cell.sh | 59 | manual | - | - | R16 |
-| ANR-STALL | run_f01_f22.sh | 2614 | manual | - | - | R16 |
-| ANR-STALL | run_f01_f22.sh | 2618 | manual | - | - | R16 |
-| ANR-STALL | run_f01_f22.sh | 2628 | asserting | - | - | R16 |
+| ANR-STALL | run_f01_f22.sh | 2626 | manual | - | - | R16 |
 | ANR-STALL | run_f01_f22.sh | 2630 | manual | - | - | R16 |
+| ANR-STALL | run_f01_f22.sh | 2640 | asserting | - | - | R16 |
+| ANR-STALL | run_f01_f22.sh | 2642 | manual | - | - | R16 |
 | ANR-TRACE | run_f01_f22.sh | 328 | manual | - | - | R16 |
 | ANR-TRACE | run_f01_f22.sh | 349 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
 | ANR-TRACE | run_f01_f22.sh | 350 | manual | - | ANR_TRACE_OLDER (proximity) | R16 |
