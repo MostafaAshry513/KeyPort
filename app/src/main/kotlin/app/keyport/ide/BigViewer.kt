@@ -2,6 +2,7 @@ package app.keyport.ide
 
 import android.view.KeyEvent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -9,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
@@ -21,7 +23,8 @@ import java.io.File
 /**
  * Read-only windowed viewer for files too big to load into the editor (over 8 MB).
  * Only the visible lines are read, through [LargeFileIndex]. Keys: arrows, PgUp/PgDn, Home/End (first/last line),
- * Ctrl+G go to line, "/" or Ctrl+F find (case-insensitive), "n" next match, Esc/q close.
+ * Ctrl+G go to line, "/" or Ctrl+F find (case-insensitive), "n" next match, Esc/q close. A vertical drag scrolls the
+ * window too, by whole rows, through the same [BigViewerState.jump] every key uses.
  */
 class BigViewerState(val title: String, val file: File) {
     var index by mutableStateOf<LargeFileIndex?>(null)
@@ -63,6 +66,13 @@ class BigViewerState(val title: String, val file: File) {
     }
 
     fun jump(line: Int) { top = line; clampTop(); sayPosition() }
+
+    /**
+     * Move the window by whole rows, for the drag. It is [jump] with a relative line, so the header, the clamp and the
+     * index's bounds are the ones every key already goes through - a gesture that wrote [top] itself would be a second
+     * way to move the window, and the first thing to forget the header.
+     */
+    fun scrollRows(delta: Int) { if (delta != 0) jump(top + delta) }
 
     @Volatile private var findGen = 0
 
@@ -168,8 +178,28 @@ object BigViewer {
                         SideEffect { s.rows = rows }
                         val lines = remember(s.top, rows, idx) { try { idx.readLines(s.top, rows, 400) } catch (_: Throwable) { emptyList() } }
                         val width = idx.lineCount.toString().length
+                        // THE SWIPE IS THE ONE MOVE THE KEYBOARD CANNOT MAKE. Arrows, PgUp/PgDn, Home/End and Ctrl+G
+                        // all reach jump() through handleKey; a drag had no handler at all, so R01B-SCROLL's swipe
+                        // changed nothing in this viewer. The drag accumulates pixels and converts them to whole rows,
+                        // carrying the remainder so a slow drag is not rounded away, and it moves the window only when
+                        // a whole row has been crossed.
+                        var dragAcc by remember { mutableFloatStateOf(0f) }
                         Column(
-                            Modifier.fillMaxSize().padding(horizontal = 6.dp),
+                            Modifier.fillMaxSize().padding(horizontal = 6.dp)
+                                .pointerInput(rowPx) {
+                                    detectVerticalDragGestures(
+                                        onDragEnd = { dragAcc = 0f },
+                                        onDragCancel = { dragAcc = 0f },
+                                    ) { _, dy ->
+                                        dragAcc += dy
+                                        val rowsMoved = (dragAcc / rowPx).toInt()
+                                        if (rowsMoved != 0) {
+                                            // Finger down = content down = earlier lines.
+                                            s.scrollRows(-rowsMoved)
+                                            dragAcc -= rowsMoved * rowPx
+                                        }
+                                    }
+                                },
                         ) {
                             lines.forEachIndexed { i, l ->
                                 Text(
