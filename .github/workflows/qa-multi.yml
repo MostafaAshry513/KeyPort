@@ -546,6 +546,21 @@ jobs:
           fi
           judged=$(printf '%s\n' "$out" | tail -1)
           echo "| MULTI | every needle was judged against this run's own artifacts | PASS | $judged |" >> multi-results.md
+      # DID THE APP'S OWN STATUS CHANNEL SPEAK AT ALL? This is the question RD-DIRTY is parked on: its window carried no
+      # KeyPortLsp line, so the row could not read a refusal either way. Asked once per run, it is a fact about the run
+      # rather than a blindness each row rediscovers. It does NOT read what the lines say - that is each row's own
+      # business - only whether the channel spoke, and it names the population it looked at.
+      - name: Whether the app's own status channel spoke in this run
+        if: always()
+        run: |
+          windows=$(ls parts/multi-*/logcat-full.txt 2>/dev/null | wc -l | tr -d ' ')
+          lines=$(cat parts/multi-*/logcat-full.txt 2>/dev/null | grep -c 'KeyPortLsp' || true)
+          lines=${lines:-0}
+          if [ "$lines" -eq 0 ]; then
+            echo "| MULTI | the app's own status channel | NO-SIGNAL | no KeyPortLsp line in any of this run's $windows logcat window(s), so no row in this run could read the app's status channel; this is the fact, not a verdict on any row |" >> multi-results.md
+          else
+            echo "| MULTI | the app's own status channel | PASS | $lines KeyPortLsp line(s) across $windows logcat window(s) in this run |" >> multi-results.md
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
