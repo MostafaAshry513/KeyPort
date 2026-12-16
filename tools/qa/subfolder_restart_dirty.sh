@@ -75,13 +75,13 @@ caption_audit() {
 }
 caption_selftest
 STAGE=0
-# no-signal allowed: RD-DIRTY token=input-mismatch - the leg types one character into the open file and then switches the
-# root, and until run 49713138452 nothing checked that the character landed. That run's dirty-after.xml shows the tree AT
-# KpFlow with flow.py, and the logcat window carries no folder.dirty event at all: the switch happened, so either the app
-# allowed it with unsaved edits or there were none, and the row cannot say which because it never witnessed the edit. The
-# leg now requires the unsaved mark on a tab before it switches, and reports this cause when the mark is absent. Withdraw
-# the allowance when a run shows the mark present and the refusal measured. Allowance until 2026-12-23
-#
+# no-signal allowed: RD-DIRTY token=control-token-missing - the leg now witnesses its own precondition: run 49714960465
+# reached the switch with the unsaved mark on the tab, tapped the parent folder, answered the grant dialog, and then found
+# NO KeyPortLsp line in the whole logcat window - not folder.dirty, not folder.same, nothing - so the app's own status
+# channel was silent for the entire leg and the row cannot read a refusal either way. Run 49713138452 showed the same
+# empty window while its dirty-after.xml showed the tree moved to KpFlow, which is why the precondition above had to be
+# witnessed before this could be called a product question. Withdraw the allowance when a run carries the status line and
+# the row measures the refusal or its absence. Allowance until 2026-12-23
 blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
   crashed "${ROWLOG:-}" && why="$why; $(crash_note)"
   printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee "$OUT/stop.txt"
