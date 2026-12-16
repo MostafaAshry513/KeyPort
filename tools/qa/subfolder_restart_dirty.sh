@@ -388,8 +388,15 @@ run_flow() {
   # THE PRODUCT RECORD DOES NOT WIDEN: this row still says what it measured - the message was set, the text was not in the
   # dump - and these three fields are recorded, not concluded from.
   local LAYOUT_N LAYOUT_LAST STRIP_TXT=no STRIP_BOUNDS=absent STRIP_DUMP=no
-  LAYOUT_N=$(tail -n +$(( ${DMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'KeyPort: layout')
-  LAYOUT_LAST=$(tail -n +$(( ${DMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep 'KeyPort: layout' | tail -1 | sed 's/.*KeyPort: //')
+  # THE TAG IS PADDED IN THIS FORMAT, SO THE PATTERN CANNOT CARRY THE COLON. The capture at :154 is `adb logcat -v threadtime`,
+  # which prints the tag padded to eight characters - `W KeyPort : layout w=...` - with a space before the colon, and this
+  # line used to grep `'KeyPort: layout'`. It therefore matched nothing on every run of every build, and reported
+  # `layout_lines=0`, which is a plausible number (an app that recomposed nothing logs no layout line), so it read as a fact
+  # for days: run 49804973384's cell says "the window held 0 KeyPort layout line(s) and the last read 'none'" while main
+  # 8b588c1f still logs the line at MainActivity.kt:1343 from a LaunchedEffect on the layout state. The padding is the whole
+  # defect, and the pattern is the fix - `KeyPort *: *layout` matches threadtime and a brief-format `I/KeyPort: layout` alike.
+  LAYOUT_N=$(tail -n +$(( ${DMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'KeyPort *: *layout')
+  LAYOUT_LAST=$(tail -n +$(( ${DMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep 'KeyPort *: *layout' | tail -1 | sed 's/.*KeyPort *: *//')
   if probe dirty-strip; then STRIP_DUMP=yes; xml_has dirty-strip 'Save or close unsaved files first' && STRIP_TXT=yes
     STRIP_BOUNDS=$(node_bounds dirty-strip ' Ln '); fi
   { printf 'keyportlsp_lines=%s\nfolder_dirty_events=%s\nfolder_same_events=%s\nscreen_text=%s\nlayout_lines=%s\nlayout_last=%s\nstrip_dump=%s\nstrip_text=%s\nstrip_bounds=%s\n' "${LSP_N:-0}" "${DIRTY_EV:-0}" "${SAME_EV:-0}" "$SCREEN_TXT" "${LAYOUT_N:-0}" "${LAYOUT_LAST:-none}" "$STRIP_DUMP" "$STRIP_TXT" "$STRIP_BOUNDS"; } > "$OUT/events.txt"
