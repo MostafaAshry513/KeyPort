@@ -1036,7 +1036,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R16a-TREE-SCROLL | r16_rows.sh | 236 | asserting | - | - | - |
 | R16a-TREE-SCROLL-CTL | r16_rows.sh | 238 | control | - | - | - |
 | RD-DIRTY | subfolder_restart_dirty.sh | 237 | manual | - | - | R18 |
-| RD-DIRTY | subfolder_restart_dirty.sh | 371 | asserting | - | LAYOUT_N | R18 |
+| RD-DIRTY | subfolder_restart_dirty.sh | 366 | asserting | - | LAYOUT_N | R18 |
 | RD-RESTART | subfolder_restart_dirty.sh | 236 | manual | - | - | R18 |
 | RD-RESTART | subfolder_restart_dirty.sh | 251 | asserting | - | - | R18 |
 | RD-SWITCH | subfolder_restart_dirty.sh | 228 | asserting | - | - | R18 |
