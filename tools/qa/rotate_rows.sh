@@ -19,7 +19,6 @@
 APK=$1; OUT=${2:-rotate-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
-. "$(dirname "$0")/lib/hotexit_verdict.inc.sh"   # f20tab_hotexit_ok: the F20-HOTEXIT-TAB verdict, one definition
 . "$(dirname "$0")/lib/precondition.inc.sh"   # precondition_unmet: a row that could not see its subject is NO-SIGNAL
 . "$(dirname "$0")/lib/rows.inc.sh"           # resn(): the NO-SIGNAL emitter, one definition
 . "$(dirname "$0")/lib/row_cells.inc.sh"      # res(): the row emitter and its cell escaping, one definition

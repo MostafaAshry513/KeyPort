@@ -14,7 +14,6 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/panel.inc.sh"   # ensure_panel/ensure_hidden: the panel is a toggle, so read it
 . "$(dirname "$0")/lib/precondition.inc.sh"   # one predicate for "this row could not see its subject"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/ready.inc.sh"   # the one copy of the cold-start wait: the editor took a character, document empty
-. "$(dirname "$0")/lib/hotexit_verdict.inc.sh"   # f20tab_hotexit_ok: the F20-HOTEXIT-TAB verdict, one definition
 
 # THE HELPERS THIS SCRIPT'S SSHKEY ROUTES NEED. lib/sshkey.inc.sh reads the terminal panel state through ensure_panel /
 # ensure_hidden instead of pressing Ctrl+J and Ctrl+` blind, so the lib and the assertion have to be here, at top level,
@@ -151,6 +150,12 @@ PYX
 alive() { adb shell pidof $PKG >/dev/null || { sleep 2; adb shell pidof $PKG >/dev/null; }; }   # one failed pidof is not a death certificate: adb can drop a call under load, and the row must not read that as a crash
 ROWLOG=0    # the log's length at the end of the previous row: the start of this row's own window
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
+# THE F20-HOTEXIT-TAB VERDICT, DEFINED WHERE ITS ROW IS. It used to live only in rotate_rows.sh, which never calls it: in run
+# 49792927337 the command substitution here expanded to nothing, so res() took the evidence string as its ok flag and wrote FAIL
+# with an empty evidence cell, and the control beside it compared three empty results against 0, 0 and 1 and failed on the same
+# cause. A verdict that only exists in another script is not a verdict. rotate_rows.sh's dead copy is gone with this definition.
+f20tab_hotexit_ok() { [ "${1:-0}" -ge 1 ] && echo 1 || echo 0; }   # $1 = nodes holding the text after the restart
+
 res() { # id feature ok evidence
   # A row that could not reach its subject reports NO-SIGNAL, never a verdict on the feature: the guard is here, in the
   # emitter, so no caller can paste the precondition into an evidence cell and still write PASS or FAIL from it.
