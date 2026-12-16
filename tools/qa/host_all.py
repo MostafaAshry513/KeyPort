@@ -103,6 +103,11 @@ CHECKS = [
     # A WINDOW IS WHAT MAKES A CRASH READING ABOUT THIS ROW. The capture grows all run, so an unwindowed read reports a
     # later row's crash as this one's. Second rule: a node parse that stops at a '>' inside an attribute.
     ('evidence windows', bash('python3 tools/qa/window_lint.py --self-test && python3 tools/qa/window_lint.py'), {}),
+    # A PAUSED BATCH BECOMES PERMANENT. The plain res/resn/resm copies were left to a deletion batch, the batch stopped, and
+    # the count stood at 112 pairs in 64 files. The list is on a budget now and this is the reader that makes the budget and
+    # its date decide something, the way the node-parse ratchet does.
+    ('plain emitter copies on a budget',
+     bash('python3 tools/qa/plain_copies_check.py --self-test && python3 tools/qa/plain_copies_check.py --check'), {}),
     # A ROW'S CELLS ARE PIPE-DELIMITED AND BOTH READERS SPLIT ON PIPES. Every writer of every gate member is fed a
     # cell with a pipe and a cell with a newline, and the pre-patch writer is fed the same two as a control.
     ('row cells stay in their columns', bash('bash tools/qa/row_cells_selftest.sh'), {}),

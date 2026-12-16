@@ -100,6 +100,8 @@ TARGETS = {
     # The pair decision is what this self_test drives: every case builds a tree and asks run() whether a definition
     # shadows the provider its file sources, so breaking that comparison has to red the fixture.
     'emitter_shadow_check.py':      ('classify', 12),
+    # The budget reader's own decision: every case asks problems() whether the file's numbers and dates decide the verdict.
+    'plain_copies_check.py':        ('problems', 7),
     'env_reads_check.py':           ('check_workflow', 1),
     'evidence_cell_lint.py':        ('run', 2),
     'gate_entry_check.py':          ('sources_hash', 3),
