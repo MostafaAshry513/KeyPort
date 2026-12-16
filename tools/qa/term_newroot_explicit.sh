@@ -348,29 +348,39 @@ run_flow() {
   # the term.notice id, rendered through `termNotice.ifEmpty { statusMsg }` at :1292). A dump taken between the switch's Enter
   # and the next key certifies that the notice REACHED the screen and says nothing about the property the clause is about, so
   # the row presses one key and reads again. If the second dump has lost it, the product reds - that is the finding.
-  # THE KEYSTROKE HAS TO LEAVE A TRACE, OR THE ROW HAS MEASURED NOTHING. Run 49764114117 pressed DOWN, retook the dump, and
-  # switched-kept.xml came back BYTE-IDENTICAL to switched.xml (same sha256), so notice_after_key=ok was read off a screen a
-  # DOWN key never changed: a pass over a key with no witness, which is the defect this row exists to catch. A typed character
-  # is used instead - it is the keystroke the original defect was reported on, and it changes what the dump carries - and the
-  # two dumps are compared before the notice is read. Identical dumps are NO-SIGNAL: this run then cannot tell a notice that
-  # survived a key from a screen that never received one.
-  local PRE_SHA KEPT_SHA KEY_CHAR
+  # THE KEY IS WITNESSED BY THE APP, NOT BY THE SCREEN. Two runs learned this the expensive way: 49764114117 pressed DOWN and
+  # the retaken dump came back byte-identical, and 49767842446 typed a character and the dump was identical again - the
+  # terminal draws its buffer in a view that exposes no per-character text to the accessibility tree, so "did the key show on
+  # screen" is not a question this screen can answer, whatever key is pressed. Identical bytes are also not evidence that the
+  # dump was not retaken (the dirty leg's child dump was identical across two runs and its row passed both times), so a screen
+  # diff is simply the wrong instrument here. The app answers the delivery question itself: MainActivity.dispatchKeyEvent logs
+  # every key before any view sees it (MainActivity.kt:2026, "dpad-key code=... action=... focus=..."). So the row presses one
+  # key, waits for that line to appear after a log mark taken at the press, and only then reads the notice out of a fresh dump:
+  # delivery is the log's witness, survival is the dump's, and a key the app never logged is NO-SIGNAL rather than a pass.
+  local PRE_SHA KEPT_SHA KEY_SEEN KEY_MARK N_KEY_LINES kw
   PRE_SHA=$(sha256sum "$OUT/switched.xml" | cut -c1-16)
-  type_text 'k'; sleep 1
+  KEY_MARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null)
+  key $DOWN; sleep 1
+  KEY_SEEN=no; N_KEY_LINES=0; kw=0
+  while [ "$kw" -lt 10 ]; do
+    kw=$((kw+1))
+    N_KEY_LINES=$(tail -n +$(( ${KEY_MARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'dpad-key code=20 action=0')
+    [ "${N_KEY_LINES:-0}" -ge 1 ] && { KEY_SEEN=yes; break; }
+    sleep 1
+  done
   probe switched-kept || { blocked explicit "no readable hierarchy after the keystroke that follows the switch: $PROBE_WHY" ; return 1; }
   KEPT_SHA=$(sha256sum "$OUT/switched-kept.xml" | cut -c1-16)
-  KEY_CHAR=no; grep -q 'text="k' "$OUT/switched-kept.xml" 2>/dev/null && KEY_CHAR=yes
   NOTICE_KEPT=$(python3 "$HERE/lib/notice_verdict.py" "$OUT/switched-kept.xml")
-  { printf 'notice_after_key=%s\nnotice_before_key=%s\nswitched_sha=%s\nswitched_kept_sha=%s\nafter_key_char_in_dump=%s\n' "$NOTICE_KEPT" "$NOTICE" "$PRE_SHA" "$KEPT_SHA" "$KEY_CHAR"; } >> "$OUT/events.txt"
-  if [ "$PRE_SHA" = "$KEPT_SHA" ]; then
-    blocked explicit "the keystroke left the screen byte-identical: switched-kept.xml is the same file as switched.xml (sha ${PRE_SHA}), so nothing in this run says a key was delivered after the switch, and a notice read out of an unchanged dump is not a notice that outlived one (events.txt switched.xml switched-kept.xml)"
+  { printf 'notice_after_key=%s\nnotice_before_key=%s\nkey_delivery=%s\nkey_log_lines_after_mark=%s\nswitched_sha=%s\nswitched_kept_sha=%s\n' "$NOTICE_KEPT" "$NOTICE" "$KEY_SEEN" "${N_KEY_LINES:-0}" "$PRE_SHA" "$KEPT_SHA"; } >> "$OUT/events.txt"
+  if [ "$KEY_SEEN" != yes ]; then
+    blocked explicit "the app logged no key after the switch: no 'dpad-key code=20 action=0' line appeared in the logcat window in the 10s after the press, so nothing in this run says a key was delivered, and the notice read out of that dump is not a notice that outlived one (events.txt logcat-full.txt; the app's key log is MainActivity.kt:2026)"
     return 1
   fi
   if [ "$NOTICE_KEPT" != ok ]; then
     blocked explicit "the notice did not outlive a keystroke: switched.xml carried it before the key and switched-kept.xml does not (notice_after_key=$NOTICE_KEPT, notice_before_key=$NOTICE), so the notice reaches the screen only until the next key - which is the state the fix exists to end, and the clause is about the notice surviving the keys typed after the switch (switched.xml switched-kept.xml events.txt)" fail
     return 1
   fi
-  res TERM-EXPLICIT "${FEAT['TERM-EXPLICIT']}" 1 "events.txt term-cwd-event.txt switched.xml switched-kept.xml (one node in switched.xml carries both 'Terminals keep the folder they started in' and the chord 'Ctrl+Shift+' - notice_verdict=$NOTICE - and the same node still carries it in switched-kept.xml, taken after a typed character, so the notice outlives the key that clears the status line (notice_after_key=$NOTICE_KEPT); the two dumps are different files (${PRE_SHA} -> ${KEPT_SHA}), which is what says the key was delivered, and the typed character was in the after-key dump: $KEY_CHAR; it names no path for the running shell; the app's own event line for the switch: $EVENT_LINE, which says which site spoke and not what the user saw)"
+  res TERM-EXPLICIT "${FEAT['TERM-EXPLICIT']}" 1 "events.txt term-cwd-event.txt switched.xml switched-kept.xml (one node in switched.xml carries both 'Terminals keep the folder they started in' and the chord 'Ctrl+Shift+' - notice_verdict=$NOTICE - and the same node still carries it in switched-kept.xml, taken after a key the app logged itself: a 'dpad-key code=20 action=0' line appeared after the press (key_delivery=$KEY_SEEN, ${N_KEY_LINES:-0} line(s) after the mark), so the key was delivered and the notice outlived it (notice_after_key=$NOTICE_KEPT); the two dumps hash ${PRE_SHA} and ${KEPT_SHA}, recorded rather than judged, because this screen does not change for a keystroke; it names no path for the running shell; the app's own event line for the switch: $EVENT_LINE, which says which site spoke and not what the user saw)"
 
   # ---- TERM-CONTINUES: the command was still running when the root moved -------------------------------------------
   STAGE=1
