@@ -166,7 +166,18 @@ PYX
 # NO-SIGNAL when there is no status line to read - a row that cannot read its subject is never a PASS.
 l6_row() { # $1 = tag
   local T=$1
-  local W H
+  local W H IME0
+  # FOCUS THE EDITOR, THEN READ THE STATUS LINE WITH NO KEYBOARD UP. The pass reaches L6 after the find bar and the fold row, and
+  # at the two phone geometries its own dumps carry no status line by then: L2A's cell has said "the status line was not on
+  # screen (top y=0)" since 13 Dec, and run 49789853360's L6A-pre.xml holds 18 text nodes and not one 'Ln'. A hidden reading
+  # there could not be told from a status line the app never drew, which is what made L6A and L6B NO-SIGNAL in that run. A tap
+  # in the editor puts the caret back - and on a device with no hardware keyboard the same tap raises the IME, so the keyboard
+  # is dismissed with Back when it came up, never blindly (Back leaves the app when no keyboard is up). The row then reads a
+  # status line that exists, with no keyboard up, which is the state it is about to squeeze.
+  W=${LAND_W:-0}; H=${LAND_H:-0}
+  adb shell input tap $(( W/2 )) $(( H/3 )); sleep 2
+  IME0=$(adb shell dumpsys input_method | grep -oE "mInputShown=(true|false)" | head -1)
+  [ "$IME0" = "mInputShown=true" ] && { adb shell input keyevent 4; sleep 2; }
   dump L6$T-pre >/dev/null; shot L6$T-pre
   read W H <<<"$(screenwh L6$T-pre)"
   read pl pt pr pb <<<"$(nb L6$T-pre 'Ln [0-9]+, Col')"
