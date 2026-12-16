@@ -6,59 +6,75 @@
 # lib/text_attrs.inc.sh carries the quote-aware match; migrating a copy to the library is what removes its entry, which
 # is why the lint names the reader rather than the syntax.
 #
-# The list may only shrink, and the count makes a partial migration visible. Migration is by touch.
-accept_rows.sh 1  # rides next run touch
-arabic_ime_rows.sh 1  # rides next run touch
-bar_clipboard_rows.sh 3  # rides next run touch
-bracket_rows.sh 1  # rides next run touch
-breadcrumb_rows.sh 1  # rides next run touch
-capture_features.sh 1  # rides next run touch
-caret_rows.sh 1  # rides next run touch
-completion_ime_rows.sh 1  # rides next run touch
-diff_frames.sh 2  # rides next run touch
-f13_grammar_rows.sh 1  # rides next run touch
-f19_pair_rows.sh 1  # rides next run touch
-fling_probe.sh 1  # rides next run touch
-fold_mc_rows.sh 1  # rides next run touch
-fold_rows.sh 1  # rides next run touch
-gap_rows.sh 2  # rides next run touch
-gate_walk.sh 2  # rides next run touch
-ime_dbg.sh 1  # rides next run touch
-landscape_rows.sh 2  # rides next run touch
-layout_check.py 1  # rides next run touch
-lib/anr.inc.sh 1  # rides next run touch
-lib/notice_verdict.py 2  # baseline-with-reason: one real parse (the reader IS this regex, and it says why a parser must not turn a malformed dump into a verdict) and one module-docstring line that QUOTES the pattern while explaining why it does not parse
+#
+# THE RATCHET. Migrate-by-touch applied no pressure: 73 copies in 53 files on 12 December, 75 in 54 by 14 December, and
+# the baseline was widened to fit. So the file states three numbers and the lint reads them:
+#
+# ratchet: start 2026-12-16 copies 75 budget 8/week empty-by 2027-02-20
+#
+# Every entry carries a review-by date, read with control_assert.allowance_until (the row allowances' own rule). The lint
+# reds when: the list is behind the weekly budget (start copies minus 8 per whole week since start); the date has arrived
+# with copies left; an entry has no date or a date that has passed; a file's copy count differs from its entry (touching a
+# file and not converting it means rewriting its reason with a new date). What it does NOT enforce: a file edited without
+# changing its node copies keeps its entry, because the lint reads the tree and not the history. The budget is what applies
+# the pressure there.
+#
+# THE DATE IS THE ARITHMETIC, NOT A WISH: 75 copies at 8 a week is 9.4 weeks from 16 December, which lands on 2027-02-20.
+# Holding 31 January 2027 instead needs 12 a week. Eight a week was the stated budget, so the date is the number that moves.
+#
+# The list may only shrink.
+accept_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+arabic_ime_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+bar_clipboard_rows.sh 3  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+bracket_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+breadcrumb_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+capture_features.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+caret_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+completion_ime_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+diff_frames.sh 2  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+f13_grammar_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+f19_pair_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+fling_probe.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+fold_mc_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+fold_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+gap_rows.sh 2  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+gate_walk.sh 2  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+ime_dbg.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+landscape_rows.sh 2  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+layout_check.py 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+lib/anr.inc.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+lib/notice_verdict.py 2  # baseline-with-reason: one real parse (the reader IS this regex, and it says why a parser must not turn a malformed dump into a verdict) and one module-docstring line that QUOTES the pattern while explaining why it does not parse - Allowance until 2026-12-23
 
-maestro/run_maestro.sh 1  # rides next run touch
-menubar_seen.py 1  # rides next run touch
-merged_flip_rows.sh 1  # rides next run touch
-pal_rail_rows.sh 3  # rides next run touch
-picker_selftest.py 1  # rides next run touch
-popup_themes.sh 1  # rides next run touch
-preview_scale.sh 1  # rides next run touch
-pty_rows.sh 1  # rides next run touch
-python_lsp_rows.sh 1  # rides next run touch
-qa_features.sh 1  # rides next run touch
-qa_guest2.sh 1  # rides next run touch
-qa_touch.sh 2  # rides next run touch
-r03_tab_rows.sh 1  # rides next run touch
-r04_rows.sh 1  # rides next run touch
-r06_focus_rows.sh 3  # rides next run touch
-r11a_hunk_rows.sh 1  # rides next run touch
-r12_rows.sh 3  # rides next run touch
-r15a_rows.sh 1  # rides next run touch
-r16_rows.sh 1  # rides next run touch
-restore_enc_rows.sh 1  # rides next run touch
-run_f01_f22.sh 3  # rides next run touch
-split_rows.sh 1  # rides next run touch
-stack_restore_rows.sh 2  # rides next run touch
-tablet_rows.sh 1  # rides next run touch
-term_probe_rows.sh 2  # rides next run touch
-term_text_rows.sh 1  # rides next run touch
-tree_rows.sh 1  # rides next run touch
-ts_rows.sh 1  # rides next run touch
-ts_settings_popup.sh 1  # rides next run touch
-ux1_rows.sh 1  # rides next run touch
-ux2_rows.sh 4  # rides next run touch
-viewer_fit.py 1  # rides next run touch
-viewer_fit.sh 1  # rides next run touch
+maestro/run_maestro.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+menubar_seen.py 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+merged_flip_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+pal_rail_rows.sh 3  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+picker_selftest.py 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+popup_themes.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+preview_scale.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+pty_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+python_lsp_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+qa_features.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+qa_guest2.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+qa_touch.sh 2  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+r03_tab_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+r04_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+r06_focus_rows.sh 3  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+r11a_hunk_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+r12_rows.sh 3  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+r15a_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+r16_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+restore_enc_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+run_f01_f22.sh 3  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+split_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+stack_restore_rows.sh 2  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+tablet_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+term_probe_rows.sh 2  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+term_text_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+tree_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+ts_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+ts_settings_popup.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+ux1_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+ux2_rows.sh 4  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+viewer_fit.py 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
+viewer_fit.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23

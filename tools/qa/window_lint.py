@@ -51,11 +51,15 @@ USAGE
   window_lint.py [--root .] [--list] [--self-test]
 """
 import argparse
+import datetime
 import os
 import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+from control_assert import allowance_until  # noqa: E402  - the row allowances' own date rule, not a second copy
 BASELINE = os.path.join(HERE, "window_baseline.txt")
 NODE_BASELINE = os.path.join(HERE, "node_reader_baseline.txt")
 NODE_COPY = re.compile(r"<node \[\^>\]\*>")
@@ -204,6 +208,71 @@ def load_baseline(path=BASELINE):
     return entries
 
 
+RATCHET_RE = re.compile(r"^#\s*ratchet:\s*start (\d{4}-\d{2}-\d{2}) copies (\d+) budget (\d+)/week empty-by "
+                        r"(\d{4}-\d{2}-\d{2})")
+
+
+def load_ratchet(path=NODE_BASELINE):
+    """The ratchet the list is on: when it started, how big it was, the weekly budget, and the date it must be empty.
+
+    MIGRATE-BY-TOUCH APPLIED NO PRESSURE AND THE LIST GREW UNDER IT: 73 copies in 53 files on 12 December, 75 in 54 two
+    days later, and the baseline was widened to fit. A list that may only shrink but has no rate and no date shrinks by
+    one when someone feels like it. The header states the three numbers, so the file itself says what it owes and when,
+    and this reader is what makes the statement checkable instead of decorative.
+    """
+    try:
+        for line in open(path, errors="replace"):
+            m = RATCHET_RE.match(line.strip())
+            if m:
+                return {"start": datetime.date.fromisoformat(m.group(1)), "copies": int(m.group(2)),
+                        "budget": int(m.group(3)), "empty_by": datetime.date.fromisoformat(m.group(4))}
+    except OSError:
+        return None
+    return None
+
+
+def load_reasons(path=NODE_BASELINE):
+    """{file: the entry's whole line}, so the reason and its review date can be read off it."""
+    out = {}
+    try:
+        for line in open(path, errors="replace"):
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            out[line.split()[0]] = line
+    except OSError:
+        return out
+    return out
+
+
+def ratchet_problems(path, total, today=None):
+    """Every way the list can be short by drift instead of by decision, as printable lines."""
+    today = today or datetime.date.today()
+    out = []
+    r = load_ratchet(path)
+    if r is None:
+        return ["node_reader_baseline.txt states no `# ratchet: start <date> copies <n> budget <k>/week empty-by "
+                "<date>` header, so the list has no rate and no date and nothing here can say whether it is keeping up"]
+    weeks = max(0, (today - r["start"]).days // 7)
+    allowed = r["copies"] - r["budget"] * weeks
+    if total > allowed:
+        out.append("the ratchet is behind: %d week(s) after %s at %d copy(ies)/week the list must be at %d or below and "
+                   "it holds %d - converting one copy is not progress, the budget is" % (weeks, r["start"], r["budget"],
+                                                                                        allowed, total))
+    if today >= r["empty_by"] and total:
+        out.append("the ratchet's date has arrived: the list had to be empty by %s and holds %d copy(ies)"
+                   % (r["empty_by"], total))
+    for f, line in sorted(load_reasons(path).items()):
+        until = allowance_until(line)
+        if until is None:
+            out.append("%s: its entry carries no review-by date - write `Allowance until YYYY-MM-DD` on the line, so a "
+                       "copy that was not converted this time is looked at again instead of riding along" % f)
+        elif datetime.date.fromisoformat(until) < today:
+            out.append("%s: its entry's review-by date %s has passed - convert it, or re-affirm the reason with a new "
+                       "date; a date nobody re-reads is how a touch turns into a drift" % (f, until))
+    return out
+
+
 def run_nodes(root, baseline_path=NODE_BASELINE, list_only=False):
     found = scan_nodes(root)
     base = load_baseline(baseline_path)
@@ -232,9 +301,12 @@ def run_nodes(root, baseline_path=NODE_BASELINE, list_only=False):
         print("::error file=tools/qa/%s::the baseline says %d copy(ies) of the truncating node parse and the file now "
               "has %d - update the entry, so the list keeps meaning something" % (f, listed, now))
     total = sum(len(h) for h in found.values())
-    if grew or shrank:
-        print("node reads: %d truncating parse(s) in %d file(s), %d new, %d baseline entr(ies) that no longer match"
-              % (total, len(found), sum(len(h) for _, h in grew), len(shrank)))
+    behind = ratchet_problems(baseline_path, total)
+    for line in behind:
+        print("::error file=tools/qa/node_reader_baseline.txt::%s" % line)
+    if grew or shrank or behind:
+        print("node reads: %d truncating parse(s) in %d file(s), %d new, %d baseline entr(ies) that no longer match, "
+              "%d ratchet finding(s)" % (total, len(found), sum(len(h) for _, h in grew), len(shrank), len(behind)))
         return 1
     print("node reads: %d truncating parse(s) in %d file(s), every one a named entry in the baseline; no new one"
           % (total, len(found)))
@@ -344,6 +416,7 @@ def self_test():
     # rule 1 is the subject here, so rule 2 is given an empty baseline: otherwise the tree's node list would be read
     # against a fixture that has no node parses and would red for the wrong reason.
     nb0 = os.path.join(d, "no-nodes.txt")
+    open(nb0, "w").write("# ratchet: start 2026-12-16 copies 0 budget 8/week empty-by 2099-01-01\n")
     open(b, "w").write("# named debt\nrows.sh 2\n")
     if run(d, b, node_baseline=nb0) == 0:
         print("PASS a listed count turns the violation green")
@@ -379,7 +452,8 @@ def self_test():
         print("FAIL the library file was flagged: %s" % scan_nodes(d))
         ok = False
     nb = os.path.join(d, "nodes.txt")
-    open(nb, "w").write("rows.sh 1\n")
+    hdr = "# ratchet: start 2026-12-16 copies 1 budget 8/week empty-by 2099-01-01\n"
+    open(nb, "w").write(hdr + "rows.sh 1  # a copy the touch rule has not reached - Allowance until 2099-01-01\n")
     if run_nodes(d, nb) == 0:
         print("PASS a listed node copy turns rule 2 green")
     else:
@@ -390,6 +464,43 @@ def self_test():
         print("PASS a file migrated to the library is red until its entry goes")
     else:
         print("FAIL a migrated file kept its entry")
+        ok = False
+
+    # THE RATCHET, IN FOUR DIRECTIONS, because a ratchet that cannot red is a comment. Each case writes the baseline it
+    # is about and asks the same question: does the file's own numbers decide the verdict?
+    def node_tree():
+        d2 = fixture('print("<node [^>]*>")\n')
+        return d2
+
+    d2 = node_tree(); nb2 = os.path.join(d2, "nodes.txt")
+    open(nb2, "w").write("# ratchet: start 2026-12-16 copies 1 budget 8/week empty-by 2099-01-01\n"
+                         "rows.sh 1  # not converted yet - Allowance until 2099-01-01\n")
+    if run_nodes(d2, nb2) == 0:
+        print("PASS a list on its ratchet with dated reasons is green")
+    else:
+        print("FAIL a list on its ratchet reded")
+        ok = False
+    open(nb2, "w").write("# ratchet: start 2026-12-16 copies 1 budget 8/week empty-by 2099-01-01\n"
+                         "rows.sh 1  # not converted yet\n")
+    if run_nodes(d2, nb2) == 1:
+        print("PASS an entry with no review-by date reds")
+    else:
+        print("FAIL an undated entry stayed green")
+        ok = False
+    # TWO WHOLE WEEKS AFTER A START OF 2 COPIES AT 8 A WEEK, one copy left is far behind: the budget is the rate, not a
+    # suggestion, so the case has to move the calendar and not only the numbers.
+    open(nb2, "w").write("# ratchet: start 2026-12-02 copies 2 budget 8/week empty-by 2099-01-01\n"
+                         "rows.sh 1  # not converted yet - Allowance until 2099-01-01\n")
+    if run_nodes(d2, nb2) == 1:
+        print("PASS a list that is behind its budget reds")
+    else:
+        print("FAIL a list behind its budget stayed green")
+        ok = False
+    open(nb2, "w").write("rows.sh 1  # not converted yet - Allowance until 2099-01-01\n")
+    if run_nodes(d2, nb2) == 1:
+        print("PASS a baseline with no ratchet header reds")
+    else:
+        print("FAIL a baseline with no ratchet header stayed green")
         ok = False
 
     print("self-test: PASS" if ok else "self-test: FAIL")
