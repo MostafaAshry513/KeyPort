@@ -263,6 +263,15 @@ run_flow() {
   # the system picker - so the END+ENTER meant to open inner.py opened the folder chooser instead, and the character this
   # leg types went into the picker. The row is the only one under the child root and its text is the file's name.
   control_tap dirty-file 'inner.py' || { blocked dirty 'the tap on inner.py did not land'; return 1; }; sleep 2
+  # THE PICKER COMING UP IS PART OF OPENING THE FILE, NOT A FAILURE, AND A TWO-SECOND DUMP CATCHES IT. Run
+  # 49700303812's logcat shows the DocumentsUI PickActivity window closing at 02:23:13 and the app then resolving
+  # source.python and starting pylsp at 02:23:29: the tap brings the picker up, and the file opens after it returns. There
+  # is no grant line and no SecurityException in that window, so nothing says the persisted access was lost - the leg was
+  # simply reading the screen too early. It waits for the editor now, up to six dumps a second apart, and only then judges.
+  for _i in 1 2 3 4 5 6; do
+    probe dirty-open && xml_has dirty-open 'inner.py' && break
+    sleep 1
+  done
   probe dirty-open || { blocked dirty "no readable hierarchy after opening the file: $PROBE_WHY"; return 1; }
   # THE FILE HAS TO BE IN THE EDITOR BEFORE THE LEG CAN TYPE INTO IT. Run 49687682689's dirty-open.xml carries "Files" and
   # "Search" - the system picker, not the editor - so the character this leg types went to the picker, the picker was still
