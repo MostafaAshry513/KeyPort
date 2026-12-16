@@ -75,6 +75,13 @@ caption_audit() {
 }
 caption_selftest
 STAGE=0
+# no-signal allowed: RD-DIRTY token=input-mismatch - the leg types one character into the open file and then switches the
+# root, and until run 49713138452 nothing checked that the character landed. That run's dirty-after.xml shows the tree AT
+# KpFlow with flow.py, and the logcat window carries no folder.dirty event at all: the switch happened, so either the app
+# allowed it with unsaved edits or there were none, and the row cannot say which because it never witnessed the edit. The
+# leg now requires the unsaved mark on a tab before it switches, and reports this cause when the mark is absent. Withdraw
+# the allowance when a run shows the mark present and the refusal measured. Allowance until 2026-12-23
+#
 blocked() { frame "stopped-${1}"; local why="$2" v=${3:-nosignal} i
   crashed "${ROWLOG:-}" && why="$why; $(crash_note)"
   printf 'Stopped at %s (%s): %s\n' "$1" "$v" "$why" | tee "$OUT/stop.txt"
@@ -297,6 +304,12 @@ run_flow() {
     return 1
   fi
   type_text 'x'; sleep 1                                            # a character that is never saved
+  # THE ROW HAS TO WITNESS THE UNSAVED EDIT BEFORE IT CAN JUDGE A REFUSAL. Run 49713138452 switched to the parent folder
+  # and dirty-after.xml shows the tree AT KpFlow with flow.py - so either the app allowed a switch with unsaved edits, or
+  # there were none, and this leg never looks. A tab with unsaved edits marks itself, so the mark is the witness; without
+  # it the row says it cannot tell those two apart rather than reporting one of them as the app's behaviour.
+  probe dirty-typed || { blocked dirty "no readable hierarchy after typing: $PROBE_WHY"; return 1; }
+  xml_has dirty-typed '●' || { blocked dirty "input-mismatch; cause: the character this leg typed is not witnessed in the buffer - no tab carries the unsaved mark after type_text 'x' - so this run cannot tell an app that allowed a switch with unsaved edits from a switch with nothing unsaved (dirty-typed.xml)"; return 1; }
   # THE PICKER, NOT THE ABSENT PALETTE COMMAND. With the root on the child folder this opens at that root, so the first row is
   # "Use this folder: /sub", the DOWN below reaches "../" and the two ENTERs descend to the parent list and grant "/" - which
   # is the switch this row needs refused. The row still proves the root did not move (dirty-after.xml carries inner.py).
