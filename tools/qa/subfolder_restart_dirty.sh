@@ -136,42 +136,11 @@ PYC
   [ -n "$xy" ] || return 1
   adb shell input tap $xy; sleep 1.5; return 0
 }
-# no-signal allowed: RD-SWITCH token=command-absent - the app has no in-app command that moves the project root onto a
-# child folder. The palette's own list (MainActivity.kt:347-457) holds "File: Open Folder" (the system picker) and "Go:
-# Recent Folders" and nothing that names a subfolder; `grep -rin subfolder app/src/main/kotlin` is empty and
-# `git log -S "Open Subfolder" -- app/src/main/kotlin` returns nothing, so the entry this leg types has never been in the
-# app. The leg came from the deleted subfolder_switch.sh, whose own row asserted the palette listed that command; run
-# 49674259532 shows what happens without it - ENTER leaves focus=EDITOR and the DOWN and both ENTERs after it are logged
-# focus=EDITOR edFocus=true, so they went into the open document and the tree never received a key. The row measures
-# nothing until the capability exists; withdraw this allowance when it does and a device run proves it.
-# THE TWO ROWS BELOW DO NOT INHERIT THIS. They need the root to be the child folder, not the command that sets it, so with the
-# command absent this leg states its cause and the flow then sets that root through the picker - the path the app does have -
-# and each of them asserts the root for itself. Allowance until 2026-12-30
-# THE ROOT THE TWO ROWS BELOW MEASURE, SET BY THE PATH THE APP ACTUALLY HAS. RD-SWITCH types a palette command that is not in
-# the app, so it cannot leave the root on the child folder; RD-RESTART and RD-DIRTY need the root to BE the child folder and
-# have no opinion about how it got there. The picker sets it: Ctrl+Shift+O opens at the granted root, the child folder is one
-# tap, and USE THIS FOLDER grants it. Each row still asserts the root itself (inner.py present, flow.py absent), so a picker
-# that landed somewhere else fails the row rather than passing it.
-pick_sub() {
-  cshift 43; sleep 3
-  probe picker-sub-open || { PROBE_WHY="no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
-  if ! xml_has picker-sub-open 'KpFlow'; then
-    control_tap picker-sub-doc Documents || { PROBE_WHY="the tap on Documents did not land"; return 1; }; sleep 1
-  fi
-  if ! xml_has picker-sub-open 'sub'; then
-    control_tap picker-sub-folder KpFlow || { PROBE_WHY="the tap on KpFlow did not land"; return 1; }; sleep 1
-  fi
-  control_tap picker-sub-child 'sub' || { PROBE_WHY="the tap on sub did not land"; return 1; }; sleep 1
-  control_tap picker-sub-use 'USE THIS FOLDER' || { PROBE_WHY="the tap on USE THIS FOLDER did not land"; return 1; }; sleep 2
-  probe picker-sub-confirm || { PROBE_WHY="no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
-  if xml_has picker-sub-confirm 'ALLOW'; then
-    control_tap picker-sub-allow 'ALLOW' || { PROBE_WHY="the tap on ALLOW did not land"; return 1; }; sleep 3
-  fi
-  probe picker-sub-root || { PROBE_WHY="no readable hierarchy after the grant: $PROBE_WHY"; return 1; }
-  xml_has picker-sub-root 'inner.py' || { PROBE_WHY="the tree does not show inner.py after choosing sub, so the root is not the child folder (picker-sub-root.xml)"; return 1; }
-  if xml_has picker-sub-root 'flow.py'; then PROBE_WHY="the tree still shows flow.py after choosing sub, so the root is the parent folder (picker-sub-root.xml)"; return 1; fi
-  return 0
-}
+# RD-SWITCH's command-absent declaration is WITHDRAWN. It said "withdraw this allowance when the capability exists and a
+# device run proves it", and both are true: aeb98a38 landed on this branch as 07c15ab8 (Cmd("File: Open Subfolder") at
+# MainActivity.kt:351), and run 49727872745 on that build read RD-SWITCH PASS - list-root.xml, list-in.xml, switched.xml -
+# with RD-RESTART PASS behind it. The row measures the switch now; there is no gap left to declare.
+
 run_flow() {
   adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
   adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
@@ -352,7 +321,9 @@ run_flow() {
   # new grant, not the child root the earlier leg already held. Until ALLOW is tapped the app never sees a switch, which
   # is why that window held no KeyPortLsp line at all. The dialog names itself, so the leg answers it and then reads.
   probe dirty-confirm || { blocked dirty "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
-  if xml_has dirty-confirm 'ALLOW'; then
+  # DOCUMENTSUI'S DIALOG AGAIN, SO THE NEEDLE NAMES IT: run 49727872745's needle row caught this guard as the bare word
+  # 'ALLOW' judged against dirty-confirm.xml, which belongs to com.google.android.documentsui.
+  if xml_has dirty-confirm 'package="com.google.android.documentsui"'; then
     control_tap dirty-allow 'ALLOW' || { blocked dirty 'the tap on ALLOW in the grant confirmation did not land'; return 1; }
     sleep 3
   fi
