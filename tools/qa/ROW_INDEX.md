@@ -620,27 +620,27 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | L2 | landscape_rows.sh | 323 | manual | - | - | - |
 | L2 | landscape_rows.sh | 325 | asserting | - | - | - |
 | L3 | landscape_rows.sh | 331 | asserting | - | - | - |
-| L3b | landscape_rows.sh | 360 | manual | - | - | - |
 | L3b | landscape_rows.sh | 362 | manual | - | - | - |
-| L3b | landscape_rows.sh | 364 | asserting | - | - | - |
-| L3c | landscape_rows.sh | 344 | manual | - | - | - |
-| L3c | landscape_rows.sh | 346 | asserting | - | - | - |
-| L3c | landscape_rows.sh | 349 | manual | - | - | - |
-| L4 | landscape_rows.sh | 369 | manual | - | - | - |
-| L5 | landscape_rows.sh | 376 | manual | - | - | - |
-| L5 | landscape_rows.sh | 378 | asserting | - | - | - |
+| L3b | landscape_rows.sh | 364 | manual | - | - | - |
+| L3b | landscape_rows.sh | 366 | asserting | - | - | - |
+| L3c | landscape_rows.sh | 346 | manual | - | - | - |
+| L3c | landscape_rows.sh | 348 | asserting | - | - | - |
+| L3c | landscape_rows.sh | 351 | manual | - | - | - |
+| L4 | landscape_rows.sh | 371 | manual | - | - | - |
+| L5 | landscape_rows.sh | 378 | manual | - | - | - |
+| L5 | landscape_rows.sh | 380 | asserting | - | - | - |
 | L6 | landscape_rows.sh | 215 | manual | - | LAND_H (proximity) | - |
 | L6 | landscape_rows.sh | 220 | manual | - | LAND_H (proximity) | - |
 | L6 | landscape_rows.sh | 225 | manual | - | LAND_H (proximity) | - |
 | L6 | landscape_rows.sh | 243 | asserting | - | - | - |
-| L6C | landscape_rows.sh | 453 | manual | - | - | - |
 | L6C | landscape_rows.sh | 455 | manual | - | - | - |
-| L7 | landscape_rows.sh | 384 | asserting | - | - | - |
-| L8 | landscape_rows.sh | 408 | manual | - | TR | - |
-| L8 | landscape_rows.sh | 412 | asserting | - | LANDLOG | - |
-| L9 | landscape_rows.sh | 427 | manual | - | LANDLOG (proximity) | - |
+| L6C | landscape_rows.sh | 457 | manual | - | - | - |
+| L7 | landscape_rows.sh | 386 | asserting | - | - | - |
+| L8 | landscape_rows.sh | 410 | manual | - | TR | - |
+| L8 | landscape_rows.sh | 414 | asserting | - | LANDLOG | - |
 | L9 | landscape_rows.sh | 429 | manual | - | LANDLOG (proximity) | - |
-| L9 | landscape_rows.sh | 431 | asserting | - | LANDLOG (proximity) | - |
+| L9 | landscape_rows.sh | 431 | manual | - | LANDLOG (proximity) | - |
+| L9 | landscape_rows.sh | 433 | asserting | - | LANDLOG (proximity) | - |
 | LINK0 | qa_touch.sh | 686 | asserting | - | - | - |
 | LINK0b | qa_touch.sh | 690 | asserting | - | - | - |
 | LINK0c | qa_touch.sh | 694 | asserting | - | - | - |
