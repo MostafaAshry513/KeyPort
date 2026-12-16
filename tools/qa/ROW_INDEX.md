@@ -15,7 +15,7 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 426 carry a guard, 223 derived, 203 proximity (48%), and 15 of the proximity rows name the default the row does read. Of the derived rows, 64 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+Counts, computed from the rows below: 427 carry a guard, 224 derived, 203 proximity (48%), and 15 of the proximity rows name the default the row does read. Of the derived rows, 64 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
 The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1278 rows below, 517 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 742 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
@@ -1161,13 +1161,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TEP-CWD-ROOT | terminal_exec_probe.sh | 245 | asserting | - | - | F06 |
 | TEP-CWD-SUB | terminal_exec_probe.sh | 291 | asserting | - | - | F06 |
 | TEP-WITNESS | terminal_exec_probe.sh | 221 | asserting | - | - | F06 |
-| TERM-CONTINUES | term_newroot_explicit.sh | 405 | asserting | - | SUB_T (proximity) | R18 |
-| TERM-CONTINUES | term_newroot_explicit.sh | 406 | asserting | - | SUB_T (proximity) | R18 |
+| TERM-CONTINUES | term_newroot_explicit.sh | 415 | asserting | - | SUB_T (proximity) | R18 |
+| TERM-CONTINUES | term_newroot_explicit.sh | 416 | asserting | - | SUB_T (proximity) | R18 |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 157 | manual | - | - | - |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 159 | control | - | - | - |
-| TERM-EXPLICIT | term_newroot_explicit.sh | 373 | asserting | - | - | R18 |
+| TERM-EXPLICIT | term_newroot_explicit.sh | 383 | asserting | - | N_KEY_LINES | R18 |
 | TERM-FS-READ | term_probe_rows.sh | 141 | asserting | - | - | - |
-| TERM-NEWROOT | term_newroot_explicit.sh | 456 | asserting | - | - | R18 |
+| TERM-NEWROOT | term_newroot_explicit.sh | 466 | asserting | - | - | R18 |
 | TERM-NOTICE-UNGRANTED | term_notice_ungranted.sh | 185 | asserting | - | LSP_N (proximity) | F06 |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 148 | manual | - | - | - |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 149 | asserting | - | - | - |
