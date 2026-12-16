@@ -293,6 +293,136 @@ fresh clear; ctrl j; sleep 3
 cshift f; sleep 1; shot PTY12-copymode
 resm PTY12-KEEP "Ctrl+Shift+F in the terminal still enters terminal copy mode / find, not project search (judge PTY12-copymode.png)" 1 "PTY12-copymode.png"
 
+# ---- A SHELL THAT DIES MID-SESSION MUST SAY SO, AND SAY WHICH KIND OF END IT WAS (product 01fed264) ------------
+# THE DEFECT THESE ROWS MEASURE: onSessionFinished called leaveShell, which replaced the dead session's emulator with a
+# fresh one and printed a new prompt. The only sentence that said the shell had died - the library's own
+# "[Process completed (signal N) - press Enter]" - was deleted with the old buffer, and the prompt that replaced it
+# answered "Unknown command" to every keystroke, so from the user's side the terminal looked alive.
+# THE REASON IS READ, NOT GUESSED (TerminalPane.kt:303-312): getExitStatus() is negative for a signal (SIGKILL is -9) and
+# a code otherwise; an end is deliberate when the user typed exit/exit N/logout at that prompt or a bare Ctrl+D, and a
+# signal is never deliberate. Three sentences, told apart by their own words rather than by a shared prefix:
+# "shell exited (signal 9) - press R to restart" (offer), "shell exited (signal 9) - restart offer spent, ..." (spent),
+# "shell exited (exit code 0)" (deliberate).
+# THE SUBMITTED LINE IS THE WITNESS THAT THE END WAS UNEXPECTED. `kill -9 $$` is what the user typed, so the pane's own
+# last-line tracker cannot read it as exit/logout and the app must classify it as a signal; nothing here uses run-as or an
+# outside pid, so the death is produced by the shell the user is typing in.
+# EVERY NOT-ASSERTION IS SCOPED TO THE LAST NOTICE. The pane node carries the VISIBLE ROWS, so after the second death the
+# first notice ("press R to restart") is still on screen: a row that grepped the whole pane for the offer sentence would
+# red a product that is right, and one that grepped it for "restart offer spent" would pass on a stale line. last_notice()
+# cuts at the final "shell exited (" and the cells judge only what follows it. TERM-DEATH-CTL proves that scoping reds.
+# THE APP'S OWN LOG LINE IS THE SECOND WITNESS, and it names the branch the app took rather than the words on screen:
+# "term: shell exited kind=<kind> deliberate=<b> offer=<b>" (TerminalPane.kt:312).
+cgrave() { adb shell input keycombination 113 59 68; sleep 2; }   # Ctrl+Shift+` - new terminal (MainActivity.kt:2085)
+pane_text() { # $1 = dump name : the pane node's own text; returns 1 when the node is not on the screen
+  text_attrs_node "$OUT/$1.xml" app.keyport.ide.TerminalPane "$OUT/$1.termattr"
+}
+# A LITERAL CUT, NOT A REGEX, AND THE WHOLE TEXT AS ONE RECORD. The first version used awk -F with an escaped paren, which
+# awk read as a literal backslash and an unbalanced group, so it never split; the second used sed line by line, so every
+# line before the notice passed through and the "last notice" was still the whole pane. Both faults showed up the same
+# way - the two-notice case refused a product that is right - and TERM-DEATH-CTL's second case is what caught them.
+last_notice() { printf '%s' "$1" | tr '\r\n' '  ' | sed 's/.*shell exited (//'; }
+# death_cell <pane text> <must contain> <must not contain> : 1 when the LAST notice carries the first and not the second
+death_cell() {
+  local seg; seg=$(last_notice "$1")
+  [ -n "$seg" ] || { echo 0; return; }
+  printf '%s' "$seg" | grep -qF -- "$2" || { echo 0; return; }
+  if [ -n "$3" ] && printf '%s' "$seg" | grep -qF -- "$3"; then echo 0; return; fi
+  echo 1
+}
+death_log() { # $1 = the logcat line mark taken before the death : the app's own line for that death
+  tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep 'term: shell exited' | tail -1
+}
+# no-signal allowed: TERM-DEATH-NOTICE - the pane draws on a canvas and its accessibility node can be absent or unreadable in the dump taken right after the shell dies (pane_unreadable_why says which), which is a fact about the node and not a reading of the notice until 2026-12-30
+# no-signal allowed: TERM-DEATH-RESTART - the restarted shell's pane node can be unreadable in that dump for the same reason, and an unread screen is not a shell that failed to run a command until 2026-12-30
+# no-signal allowed: TERM-DEATH-SPENT - the pane node can be unreadable in the dump after the second death, so the spent sentence cannot be read on that screen until 2026-12-30
+# no-signal allowed: TERM-DEATH-DELIBERATE - the pane node can be unreadable in the dump after the typed exit, so the deliberate sentence cannot be read on that screen until 2026-12-30
+# no-signal allowed: TERM-DEATH-HEADER - the header is a Compose Text with maxLines = 1 and no overflow set (MainActivity.kt:1369), so a dump may carry only the "Terminal n/m" prefix and the header cannot be judged on that screen; the row says so rather than passing or failing on a clipped string until 2026-12-30
+fresh clear; ctrl j; sleep 3
+dump td0 >/dev/null; TD0=$(pane_text td0 || true)
+if [ -z "${TD0:-}" ]; then
+  for r in TERM-DEATH-NOTICE TERM-DEATH-RESTART TERM-DEATH-SPENT TERM-DEATH-DELIBERATE TERM-DEATH-HEADER; do
+    resn "$r" "the terminal pane's notice after its shell dies" "no readable app.keyport.ide.TerminalPane node in td0.xml ($(pane_unreadable_why td0)), so the terminal is not on screen and no death can be produced in it"
+  done
+else
+DMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
+line 'kill -9 $$'; sleep 3
+dump td1 >/dev/null; TD1=$(pane_text td1 || true); DLOG1=$(death_log "$DMARK")
+if [ -z "${TD1:-}" ]; then
+  for r in TERM-DEATH-NOTICE TERM-DEATH-HEADER TERM-DEATH-RESTART TERM-DEATH-SPENT TERM-DEATH-DELIBERATE; do
+    resn "$r" "the terminal pane's notice after its shell dies" "the pane node is not readable in td1.xml after 'kill -9 \$\$' ($(pane_unreadable_why td1)), so the notice cannot be read on this screen; the app logged '${DLOG1:-no term: shell exited line}'"
+  done
+else
+HAS_REASON=$(printf '%s' "$TD1" | grep -cF 'shell exited (signal 9)')
+NOTICE_CELL=$(death_cell "$TD1" 'press R to restart' 'restart offer spent')
+res TERM-DEATH-NOTICE "a shell killed mid-session says why and offers one restart (last notice: '$(last_notice "$TD1")', log: '${DLOG1:-none}')" \
+  $([ "$HAS_REASON" -gt 0 ] && [ "$NOTICE_CELL" = 1 ] && echo 1 || echo 0) \
+  "the submitted line was 'kill -9 \$\$', so the app cannot have read it as exit/logout; the last notice on the pane node reads '$(last_notice "$TD1")'; the reason sentence appears $HAS_REASON time(s) in the pane text; the app logged '${DLOG1:-no term: shell exited line}' (TerminalPane.kt:312); see td1.xml td1.termattr"
+HDR=$(grep -o 'text="Terminal [^"]*"' "$OUT/td1.xml" 2>/dev/null | sed 's/^text="//;s/"$//' | head -1)
+if [ -z "$HDR" ]; then
+  resn TERM-DEATH-HEADER "the terminal header carries the same notice as the pane" "no 'Terminal n/m' text node in td1.xml, so the header was not on this screen"
+elif printf '%s' "$HDR" | grep -qF 'shell exited (signal 9)'; then
+  res TERM-DEATH-HEADER "the terminal header carries the same notice as the pane (header: '$HDR')" 1 \
+    "the header text node reads '$HDR', which contains the reason the pane node carries; title is set to the notice itself (TerminalPane.kt:317), so the two surfaces cannot disagree; see td1.xml"
+else
+  resn TERM-DEATH-HEADER "the terminal header carries the same notice as the pane" "the header node reads '$HDR' and does not carry the reason, which is what a maxLines = 1 header with no overflow does to a long notice: the header is clipped by design, so this screen cannot judge it"
+fi
+key r; sleep 3; line 'echo alive'; sleep 2
+dump td2 >/dev/null; TD2=$(pane_text td2 || true)
+if [ -z "${TD2:-}" ]; then
+  resn TERM-DEATH-RESTART "R takes the offer and the restarted shell runs a command" "the pane node is not readable in td2.xml after 'key r' and a typed 'echo alive' ($(pane_unreadable_why td2)), so the restart cannot be read on this screen"
+else
+  RFAIL=$(tail -n +$(( ${DMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'term: shell restart failed')
+  res TERM-DEATH-RESTART "R takes the offer and the restarted shell runs a command ('alive' in the pane: $(printf '%s' "$TD2" | grep -cF 'alive'))" \
+    $(printf '%s' "$TD2" | grep -qF 'alive' && echo 1 || echo 0) \
+    "after 'key r' the pane node answered a typed 'echo alive' with 'alive', so the restart produced a shell that executes rather than a prompt that draws; the app logged 'term: shell restart failed' $RFAIL time(s) after the death, so a failed start is named rather than left to look like a key that never landed (terminal focus is PTY0f's subject); see td2.xml td2.termattr"
+fi
+DMARK2=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
+line 'kill -9 $$'; sleep 3
+dump td3 >/dev/null; TD3=$(pane_text td3 || true); DLOG3=$(death_log "$DMARK2")
+if [ -z "${TD3:-}" ]; then
+  resn TERM-DEATH-SPENT "a second death says the restart offer is spent and does not offer it again" "the pane node is not readable in td3.xml after the second 'kill -9 \$\$' ($(pane_unreadable_why td3)); the app logged '${DLOG3:-no term: shell exited line}'"
+else
+  SPENT_CELL=$(death_cell "$TD3" 'restart offer spent' 'press R to restart')
+  res TERM-DEATH-SPENT "a second death says the restart offer is spent and does not offer it again (last notice: '$(last_notice "$TD3")', log: '${DLOG3:-none}')" \
+    $([ "$SPENT_CELL" = 1 ] && echo 1 || echo 0) \
+    "judged on the LAST notice only, because the first one is still visible on the pane node; the app logged '${DLOG3:-no term: shell exited line}' with offer=false; see td3.xml td3.termattr"
+fi
+cgrave; sleep 3; line 'exit'; sleep 3
+dump td4 >/dev/null; TD4=$(pane_text td4 || true); DLOG4=$(death_log "$DMARK2")
+if [ -z "${TD4:-}" ]; then
+  resn TERM-DEATH-DELIBERATE "a typed exit is told apart from a death: it prints the reason and no restart offer" "the pane node is not readable in td4.xml after a typed 'exit' in a new terminal ($(pane_unreadable_why td4)); the app logged '${DLOG4:-no term: shell exited line}'"
+else
+  DELIB_CELL=$(death_cell "$TD4" 'exit code 0' 'press R')
+  res TERM-DEATH-DELIBERATE "a typed exit is told apart from a death: it prints the reason and no restart offer (last notice: '$(last_notice "$TD4")', log: '${DLOG4:-none}')" \
+    $([ "$DELIB_CELL" = 1 ] && echo 1 || echo 0) \
+    "the typed line was 'exit', so the app must read the end as deliberate and print 'shell exited (exit code 0)' with no offer - this is the cell that proves the branches are distinguished rather than one prefix passing for both; the app logged '${DLOG4:-no term: shell exited line}'; see td4.xml td4.termattr"
+fi
+fi
+fi
+# TERM-DEATH-CTL: the verdict above can go red. Every case is a pane text the product could produce, driven through
+# death_cell() with the assertion the matching row uses, so a predicate that ignored the last notice or the branch words
+# would pass a stale line and this row names that.
+D1='keyport$ kill -9 $$
+shell exited (signal 9) - press R to restart
+keyport$'
+D2='keyport$ kill -9 $$
+shell exited (signal 9) - press R to restart
+keyport$ echo alive
+alive
+keyport$ kill -9 $$
+shell exited (signal 9) - restart offer spent, Ctrl+Shift+` opens a new terminal'
+D3='keyport$ exit
+shell exited (exit code 0)'
+C1=$(death_cell "$D1" 'press R to restart' 'restart offer spent')
+C2=$(death_cell "$D2" 'restart offer spent' 'press R to restart')
+C3=$(death_cell "$D2" 'press R to restart' 'restart offer spent')
+C4=$(death_cell "$D3" 'exit code 0' 'press R')
+C5=$(death_cell "$D3" 'press R to restart' '')
+C6=$(death_cell 'keyport$ ls' 'press R to restart' '')
+res TERM-DEATH-CTL "the death-notice verdict passes each real notice, refuses the stale first notice after a second death, refuses a deliberate exit as an offer, and refuses a pane with no notice at all" \
+  $([ "$C1" = 1 ] && [ "$C2" = 1 ] && [ "$C3" = 0 ] && [ "$C4" = 1 ] && [ "$C5" = 0 ] && [ "$C6" = 0 ] && echo 1 || echo 0) \
+  "offer notice -> $C1 (want 1); two-notice pane judged for the spent branch -> $C2 (want 1); the same pane judged for the offer branch -> $C3 (want 0, the first notice is stale); deliberate exit judged as a notice -> $C4 (want 1); the same judged as an offer -> $C5 (want 0); a pane with no notice -> $C6 (want 0)"
+
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"

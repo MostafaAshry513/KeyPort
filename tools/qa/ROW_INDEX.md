@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 433 carry a guard, 223 derived, 210 proximity (48%), and 15 of the proximity rows name the default the row does read. Of the derived rows, 64 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1287 rows below, 520 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 748 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 438 carry a guard, 224 derived, 214 proximity (49%), and 15 of the proximity rows name the default the row does read. Of the derived rows, 65 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1298 rows below, 531 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 748 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1174,6 +1174,17 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-CONTINUES | term_newroot_explicit.sh | 440 | asserting | - | SUB_T (proximity) | R18 |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 157 | manual | - | - | - |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 159 | control | - | - | - |
+| TERM-DEATH-CTL | pty_rows.sh | 422 | control | - | - | F06 |
+| TERM-DEATH-DELIBERATE | pty_rows.sh | 393 | manual | - | DMARK (proximity) | F06 |
+| TERM-DEATH-DELIBERATE | pty_rows.sh | 396 | asserting | - | DMARK (proximity) | F06 |
+| TERM-DEATH-HEADER | pty_rows.sh | 362 | manual | - | - | F06 |
+| TERM-DEATH-HEADER | pty_rows.sh | 364 | asserting | - | - | F06 |
+| TERM-DEATH-HEADER | pty_rows.sh | 367 | manual | - | - | F06 |
+| TERM-DEATH-NOTICE | pty_rows.sh | 357 | asserting | - | - | F06 |
+| TERM-DEATH-RESTART | pty_rows.sh | 372 | manual | - | - | F06 |
+| TERM-DEATH-RESTART | pty_rows.sh | 375 | asserting | - | DMARK | F06 |
+| TERM-DEATH-SPENT | pty_rows.sh | 383 | manual | - | DMARK (proximity) | F06 |
+| TERM-DEATH-SPENT | pty_rows.sh | 386 | asserting | - | DMARK (proximity) | F06 |
 | TERM-EXPLICIT | term_newroot_explicit.sh | 407 | asserting | - | KEY_MARK (proximity) | R18 |
 | TERM-FS-READ | term_probe_rows.sh | 141 | asserting | - | - | - |
 | TERM-NEWROOT | term_newroot_explicit.sh | 490 | asserting | - | - | R18 |
