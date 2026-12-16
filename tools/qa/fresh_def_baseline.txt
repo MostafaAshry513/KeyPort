@@ -6,12 +6,11 @@
 # members; these are the call sites it did not reach. A file here keeps its own copy, which wins over the include, so its
 # reds until it is deleted, so "converted" cannot be claimed by leaving the entry behind. The line number is where the
 # rows still return 0 on a cold start that never arrived - the exact behaviour kp-178 exists to end.
-# fold_rows.sh is NOT a mechanical conversion: its cold start also waits for fg_wait "$PKG" - the app in
-# the foreground - and after an ANR it force-stops, restarts and waits a second sixty-dump window with a fresh
-# dump name. The library does neither. Converting it as it stands would drop a readiness signal and a retry path
-# this file has and the library does not, so it stays here until someone decides whether the foreground wait and
-# the retry belong in the library for every member or only in this one.
-fold_rows.sh 101 fresh
+# fold_rows.sh WAS CONVERTED, and the two things it had that the library did not are options on the library now:
+# READY_FG makes the wait require the app in the foreground (a launcher ANR dialog can cover a screen whose
+# status line is still in the dump), and READY_ANR_RETRY gives one more window after a dialog that was seen and
+# dismissed. Both are read from the environment at call time and default off, so no other member moved. Its
+# entry is gone from the list below, which is what "converted" means here.
 # r11a_hunk_rows.sh WAS CONVERTED IN kp-216 AND IS PUT BACK HERE, because its own wait was the better one. It read readiness
 # by dumping to boot.xml and grepping the file it had just written; lib/ready.inc.sh reads `texts boot`, which reads whatever
 # dump file exists whether or not the dump succeeded. Same two signals, but the local copy could not be satisfied by a stale
@@ -30,7 +29,7 @@ fold_rows.sh 101 fresh
 # the entry stays with this note until someone decides whether row emission belongs in the library (it probably does not -
 # a library that writes rows is a library that cannot be sourced by a script with a different table) or whether r12 keeps
 # its cold start because its cold start is also its first two rows.
-r12_rows.sh 83 fresh
+r12_rows.sh 83 decision
 # term_text_rows.sh IS NOT A MECHANICAL CONVERSION, and it is the one where the library is the worse copy. Its cold start
 # is gated on a CERTIFIED dump - `dump_to boot || continue`, with the file deleted before each attempt - because `texts
 # boot` reads whatever dump file is lying around: a failed dump then hands back the PREVIOUS screen, and if that screen was

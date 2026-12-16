@@ -76,8 +76,13 @@ def baseline(path=BASELINE):
             continue
         parts = line.split()
         if len(parts) < 2:
-            raise SystemExit('%s:%d: an entry is "<file> <line> [fresh]"' % (path, n))
-        out[parts[0]] = (int(parts[1]) if parts[1].isdigit() else 0)
+            raise SystemExit('%s:%d: an entry is "<file> <line> [fresh|decision]"' % (path, n))
+        # A DECISION IS NOT DEBT. A file whose own cold start does something the library must not do - r12_rows.sh writes
+        # the two precondition rows after its wait, and a library that writes rows cannot be sourced by a script with a
+        # different table - is not a conversion waiting to happen. Marking it `decision` keeps it in this file, where the
+        # check reads it, and keeps the debt count honest: the list is short by decision rather than by omission.
+        out[parts[0]] = (int(parts[1]) if parts[1].isdigit() else 0,
+                         'decision' if len(parts) > 2 and parts[2] == 'decision' else 'fresh')
     return out
 
 
@@ -245,8 +250,11 @@ def main():
     if bad or stale:
         print('fresh defs: %d violation(s), %d stale baseline entr(ies)' % (len(bad), len(stale)))
         return 1
-    n = len([l for l in read(BASELINE) if l.strip() and not l.startswith('#')])
-    print('fresh defs: one definition, in %s; %d named file(s) still carry their own copy (the kp-178 debt)' % (LIB, n))
+    entries = baseline()
+    decided = sorted(f for f, (_ln, kind) in entries.items() if kind == 'decision')
+    debt = sorted(f for f, (_ln, kind) in entries.items() if kind != 'decision')
+    print('fresh defs: one definition, in %s; %d named file(s) still carry their own copy - %d debt, %d decided '
+          '(decided: %s)' % (LIB, len(entries), len(debt), len(decided), ', '.join(decided) if decided else 'none'))
     return 0
 
 
@@ -300,6 +308,17 @@ def self_test():
         'res_guarded() { :; }\n')
     bad, _ = scan(d)
     cases.append(('a colonless disclaimer after a ; does not red', not bad))
+
+    # 7. A DECISION IS NOT DEBT. The same file that reds as an unlisted copy is green when its entry says `decision`, and
+    # the count the tree prints separates the two - so the list can be short by decision rather than by omission, and a
+    # file that stops defining fresh() still makes its decision entry stale.
+    d = fixture({'lib/ready.inc.sh': lib, 'm_rows.sh': 'fresh() { adb shell am force-stop x; }\n'})
+    open(os.path.join(d, 'tools/qa/fresh_def_baseline.txt'), 'w').write('m_rows.sh 1 decision\n')
+    bad, stale = scan(d)
+    cases.append(('a copy marked decision is green, not debt', not bad and not stale))
+    open(os.path.join(d, 'tools/qa/m_rows.sh'), 'w').write('. "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"\n')
+    bad, stale = scan(d)
+    cases.append(('a decision entry whose file no longer defines fresh() is stale too', not bad and stale == ['m_rows.sh']))
     # 6c. CONTROL: the same names without the disclaimer clause must still red, or the ';' rule would let a real claim escape.
     open(os.path.join(d, 'tools/qa/m_rows.sh'), 'w').write(
         '. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), res()\n'

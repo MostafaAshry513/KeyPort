@@ -146,6 +146,26 @@ fresh_split_check() { # $1 = the total the cell will print, in ms: sets FRESH_SP
   esac
 }
 
+# TWO THINGS A MEMBER'S OWN COLD START HAD THAT THIS ONE DID NOT, BOTH OPT-IN SO NO MEMBER CHANGES BEHAVIOUR.
+#   READY_FG=<fragment>  require the app to be the FOREGROUND window before the wait can succeed. fold_rows.sh measured
+#                        this: the editor's status line can be in a dump of a screen the launcher's ANR dialog is covering,
+#                        and a row that then types into it types into the dialog.
+#   READY_ANR_RETRY=1    when an ANR dialog was seen during the wait and the wait still ran out, force-stop, start again
+#                        and give it one more window with its own dump name. fold_rows.sh had exactly this retry; a single
+#                        window is what made its rows return 0 on a cold start that never arrived.
+# Both are read from the environment at call time, so a member opts in with one line and nothing else moves.
+_fresh_fg() { # $1 = the fragment that has to be in the foreground; echoes the evidence
+  local i out A=${ADB:-adb}
+  for i in 1 2 3 4 5 6; do
+    out=$({ $A shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus
+             $A shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'topResumedActivity|mResumedActivity'; } 2>/dev/null)
+    printf '%s' "$out" | grep -q -- "$1" && { printf '%s' "$out" | tr '\n' ' '; return 0; }
+    sleep 1
+  done
+  printf '%s' "$out" | tr '\n' ' '
+  return 1
+}
+
 fresh() { # [clear] : force-stop (and optionally clear data), start, wait for the editor, bounded by time
   local deadline=$(( $(date +%s) + ${FRESH_TIMEOUT:-90} )) i=0
   FRESH_SECONDS=0; FRESH_ITERATIONS=0; FRESH_FAILED=""
@@ -157,20 +177,42 @@ fresh() { # [clear] : force-stop (and optionally clear data), start, wait for th
   command -v storage_grant >/dev/null 2>&1 && storage_grant >/dev/null   # a clear revokes it, the picker needs it
   fresh_step storage_grant
   adb shell am start -n "$PKG/.MainActivity" >/dev/null; fresh_step am_start
+  local anr=0
   while [ "$(date +%s)" -lt "$deadline" ]; do
     i=$((i+1))
     sleep 1
-    if _fresh_dump boot && grep -qE 'Ln [0-9]+, Col|Welcome' "${OUT:-}/boot.xml" 2>/dev/null; then
+    if _fresh_dump boot && grep -qE 'Ln [0-9]+, Col|Welcome' "${OUT:-}/boot.xml" 2>/dev/null \
+       && { [ -z "${READY_FG:-}" ] || _fresh_fg "$READY_FG" >/dev/null; }; then
       FRESH_ITERATIONS=$i; FRESH_SECONDS=$(( $(date +%s) - t0 ))
       sleep 1
       fresh_step boot; fresh_steps_end
       return 0
     fi
     if [ -s "${OUT:-}/boot.xml" ] && grep -q "isn't responding\|has stopped" "$OUT/boot.xml"; then
+      anr=1
       tapt anr 'Wait|Close app|OK' >/dev/null 2>&1
       adb shell am start -n "$PKG/.MainActivity" >/dev/null
     fi
   done
+  # THE SECOND WINDOW AFTER AN ANR. A dialog that took the foreground once can take it again, and one window is then a
+  # cold start reported as never arriving; this is fold_rows.sh's retry, in the one place, behind its own switch.
+  if [ "$anr" = 1 ] && [ "${READY_ANR_RETRY:-0}" = 1 ]; then
+    adb shell am force-stop "$PKG"; sleep 1
+    adb shell am start -n "$PKG/.MainActivity" >/dev/null
+    local d2=$(( $(date +%s) + ${FRESH_TIMEOUT:-90} ))
+    while [ "$(date +%s)" -lt "$d2" ]; do
+      i=$((i+1))
+      sleep 1
+      if _fresh_dump boot2 && grep -qE 'Ln [0-9]+, Col|Welcome' "${OUT:-}/boot2.xml" 2>/dev/null \
+         && { [ -z "${READY_FG:-}" ] || _fresh_fg "$READY_FG" >/dev/null; }; then
+        FRESH_ITERATIONS=$i; FRESH_SECONDS=$(( $(date +%s) - t0 ))
+        FRESH_ANR_RETRY=1
+        sleep 1
+        fresh_step boot; fresh_steps_end
+        return 0
+      fi
+    done
+  fi
   FRESH_ITERATIONS=$i; FRESH_SECONDS=$(( $(date +%s) - t0 ))
   fresh_step boot; fresh_steps_end
   # WHY THE WAIT ENDED, IN THE DUMP'S OWN WORDS WHEN THE DUMP IS THE PROBLEM. "no reading of the feature" is true of a

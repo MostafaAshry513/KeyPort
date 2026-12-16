@@ -455,26 +455,26 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 82 | asserting | - | AFG | - |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 83 | asserting | - | AFG | - |
 | FOLD-SCROLL | fold_mc_rows.sh | 253 | manual | - | - | - |
-| FOLD0 | fold_rows.sh | 227 | asserting | - | AFG (proximity) | - |
-| FOLD1 | fold_rows.sh | 234 | asserting | - | AFG (proximity) | - |
-| FOLD10 | fold_rows.sh | 288 | asserting | - | - | - |
-| FOLD11 | fold_rows.sh | 293 | asserting | - | - | - |
-| FOLD12-CARET | fold_rows.sh | 328 | asserting | - | - | R15 |
-| FOLD12-DOWN | fold_rows.sh | 322 | asserting | - | FIXTAB | R15 |
-| FOLD12-FOLD | fold_rows.sh | 317 | asserting | - | FIXTAB | R15 |
-| FOLD12-MARKER | fold_rows.sh | 324 | asserting | - | FIXTAB | R15 |
-| FOLD12-UNFOLD | fold_rows.sh | 319 | asserting | - | FIXTAB | R15 |
-| FOLD13 | fold_rows.sh | 334 | asserting | - | - | - |
-| FOLD14 | fold_rows.sh | 340 | asserting | - | - | - |
-| FOLD2 | fold_rows.sh | 239 | asserting | - | AFG (proximity) | - |
-| FOLD3-REPLACE | fold_rows.sh | 246 | asserting | - | - | R15 |
-| FOLD3-TYPE | fold_rows.sh | 244 | asserting | - | - | R15 |
-| FOLD4 | fold_rows.sh | 251 | asserting | - | - | - |
-| FOLD5 | fold_rows.sh | 258 | asserting | - | - | - |
-| FOLD6 | fold_rows.sh | 263 | asserting | - | - | - |
-| FOLD7 | fold_rows.sh | 268 | asserting | - | - | - |
-| FOLD8 | fold_rows.sh | 274 | asserting | - | - | - |
-| FOLD9 | fold_rows.sh | 279 | asserting | - | - | - |
+| FOLD0 | fold_rows.sh | 231 | asserting | - | AFG (proximity) | - |
+| FOLD1 | fold_rows.sh | 238 | asserting | - | AFG (proximity) | - |
+| FOLD10 | fold_rows.sh | 292 | asserting | - | - | - |
+| FOLD11 | fold_rows.sh | 297 | asserting | - | - | - |
+| FOLD12-CARET | fold_rows.sh | 332 | asserting | - | - | R15 |
+| FOLD12-DOWN | fold_rows.sh | 326 | asserting | - | FIXTAB | R15 |
+| FOLD12-FOLD | fold_rows.sh | 321 | asserting | - | FIXTAB | R15 |
+| FOLD12-MARKER | fold_rows.sh | 328 | asserting | - | FIXTAB | R15 |
+| FOLD12-UNFOLD | fold_rows.sh | 323 | asserting | - | FIXTAB | R15 |
+| FOLD13 | fold_rows.sh | 338 | asserting | - | - | - |
+| FOLD14 | fold_rows.sh | 344 | asserting | - | - | - |
+| FOLD2 | fold_rows.sh | 243 | asserting | - | AFG (proximity) | - |
+| FOLD3-REPLACE | fold_rows.sh | 250 | asserting | - | - | R15 |
+| FOLD3-TYPE | fold_rows.sh | 248 | asserting | - | - | R15 |
+| FOLD4 | fold_rows.sh | 255 | asserting | - | - | - |
+| FOLD5 | fold_rows.sh | 262 | asserting | - | - | - |
+| FOLD6 | fold_rows.sh | 267 | asserting | - | - | - |
+| FOLD7 | fold_rows.sh | 272 | asserting | - | - | - |
+| FOLD8 | fold_rows.sh | 278 | asserting | - | - | - |
+| FOLD9 | fold_rows.sh | 283 | asserting | - | - | - |
 | FR-MC | fold_mc_rows.sh | 260 | manual | - | - | - |
 | G0 | qa_guest2.sh | 78 | asserting | - | - | - |
 | G0 | qa_guest2.sh | 79 | asserting | - | - | - |
