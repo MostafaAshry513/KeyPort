@@ -246,10 +246,14 @@ Limits:
   status line, drawn only `if (!showTerm && !squeezed)` (:1402-1404). With a terminal open - the only situation that sentence is
   about - the status line is not drawn, so the notice never reaches the screen. The same defect is recorded as a correction on
   entry 3, where TERM-EXPLICIT was certified on the same witness.
-- RD-DIRTY's cell says the same about the refusal text ("the refusal text was no in the dump") and RD-DIRTY stays certified: its
-  claim is that the switch is refused and the root does not move, both measured (the app logged `id=folder.dirty` with the
-  refusal sentence and no `folder.same`, and the tree still carries `inner.py`). The missing screen text belongs to the product
-  finding above, not against that row.
+- RD-DIRTY's cell says the same about the refusal text ("the refusal text was no in the dump"), and RD-DIRTY IS NOT CERTIFIED
+  HERE. The `id=folder.dirty` witness this line used to cite cannot have come from this branch: the dirty guard and the line it
+  emits exist only on aeb98a38 ("switch the project root to a subfolder of the granted tree, by keys"), which lives on
+  origin/feat/open-subfolder and is not an ancestor of the tree under test - on this branch openFolder() had no dirty check at
+  all, so there was nothing to emit and no row could read a refusal however long it waited. The witness is therefore evidence
+  about a tree carrying aeb98a38 and about nothing else; naming it here as a reading of this branch is what made the row look
+  measured. aeb98a38 is landed on this branch so the guard exists and the row can measure it; until a run on this branch shows
+  the refusal, RD-DIRTY's cell is parked NO-SIGNAL with the cause token control-token-missing and its date, not certified.
 - Geometry: 2400x1080 at density 420, set and asserted by all four step-1 scripts. `geometry.txt` is identical in all four
   artifacts - `Physical size: 1080x2400 / Override size: 2400x1080 / Physical density: 420` - and the run's own log shows the
   override applied before the script started (`adb shell wm size 2400x1080; adb shell wm density 420` ... then
