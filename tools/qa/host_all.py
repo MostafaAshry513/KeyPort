@@ -139,6 +139,7 @@ CHECKS = [
     # THE READER THAT DECIDES TERM-EXPLICIT WAS INLINE IN A ROW SCRIPT, so its only test was a device run - and it read an
     # empty dump as a product red. It is a file with a self-test now, and this is what runs that test.
     ('notice verdict reader', [PY, 'tools/qa/lib/notice_verdict.py', '--self-test'], {}),
+    ('list row index reader', [PY, 'tools/qa/lib/list_row_index.py', '--self-test'], {}),
     ('focus bound', bash('python3 tools/qa/focus_bound_check.py --self-test && python3 tools/qa/focus_bound_check.py'), {}),
     ('doc citations', bash('python3 tools/qa/doc_citations.py --self-test && python3 tools/qa/doc_citations.py'), {}),
     ('control leg subjects', bash('python3 tools/qa/control_legs_check.py --self-test && python3 tools/qa/control_legs_check.py'), {}),

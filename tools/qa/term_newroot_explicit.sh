@@ -343,7 +343,20 @@ run_flow() {
     names-a-path:*) blocked explicit "the notice names a path for the running shell, which the app cannot check: the node carrying the sentence also carries ${NOTICE#names-a-path:} (notice_verdict=$NOTICE)" fail; return 1 ;;
     *) blocked explicit "the notice could not be read out of switched.xml at all (notice_verdict=$NOTICE)" ; return 1 ;;
   esac
-  res TERM-EXPLICIT "${FEAT['TERM-EXPLICIT']}" 1 "events.txt term-cwd-event.txt switched.xml (one node in switched.xml carries both 'Terminals keep the folder they started in' and the chord 'Ctrl+Shift+', read from the dump taken after the switch's Enter and before any further key, and it names no path for the running shell - notice_verdict=$NOTICE; the app's own event line for the switch: $EVENT_LINE, which says which site spoke and not what the user saw)"
+  # THE NOTICE HAS TO OUTLIVE A KEYSTROKE, AND UNTIL NOW NO ROW MEASURED THAT. The defect the fix removed was statusMsg being
+  # cleared on the next ACTION_DOWN (:2012); termNotice is the field that survives it (MainActivity.kt:318, set at :2901 beside
+  # the term.notice id, rendered through `termNotice.ifEmpty { statusMsg }` at :1292). A dump taken between the switch's Enter
+  # and the next key certifies that the notice REACHED the screen and says nothing about the property the clause is about, so
+  # the row presses one key and reads again. If the second dump has lost it, the product reds - that is the finding.
+  key $DOWN; sleep 1
+  probe switched-kept || { blocked explicit "no readable hierarchy after the keystroke that follows the switch: $PROBE_WHY" ; return 1; }
+  NOTICE_KEPT=$(python3 "$HERE/lib/notice_verdict.py" "$OUT/switched-kept.xml")
+  { printf 'notice_after_key=%s\n' "$NOTICE_KEPT"; } >> "$OUT/events.txt"
+  if [ "$NOTICE_KEPT" != ok ]; then
+    blocked explicit "the notice did not outlive a keystroke: switched.xml carried it before the key and switched-kept.xml does not (notice_after_key=$NOTICE_KEPT, notice_before_key=$NOTICE), so the notice reaches the screen only until the next key - which is the state the fix exists to end, and the clause is about the notice surviving the keys typed after the switch (switched.xml switched-kept.xml events.txt)" fail
+    return 1
+  fi
+  res TERM-EXPLICIT "${FEAT['TERM-EXPLICIT']}" 1 "events.txt term-cwd-event.txt switched.xml switched-kept.xml (one node in switched.xml carries both 'Terminals keep the folder they started in' and the chord 'Ctrl+Shift+' - notice_verdict=$NOTICE - and the same node still carries it in switched-kept.xml, taken after one further keystroke, so the notice outlives the key that clears the status line (notice_after_key=$NOTICE_KEPT); it names no path for the running shell; the app's own event line for the switch: $EVENT_LINE, which says which site spoke and not what the user saw)"
 
   # ---- TERM-CONTINUES: the command was still running when the root moved -------------------------------------------
   STAGE=1

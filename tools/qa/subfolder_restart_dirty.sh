@@ -324,11 +324,18 @@ run_flow() {
   # THE LIST IS THE APP'S, AND IT SAYS SO BY PACKAGE: DocumentsUI would mean the command opened a picker and the app is
   # still not the one switching, which is the shape this change exists to end.
   xml_has dirty-list 'package="app.keyport.ide"' || { blocked dirty "the list after 'File: Open Subfolder' is not the app's own (dirty-list.xml) - a picker would put the switch back outside the app" fail; return 1; }
-  # DOWN TO THE PARENT, THEN MAKE IT THE PROJECT: the first row acts on the folder the list is showing, so the parent has to
-  # be the one on screen when it is tapped or the app answers folder.same instead of folder.dirty.
-  # DOWN THEN ENTER, the way RD-SWITCH drives this same list: the first row acts on the folder on screen, so the child has to
-  # be the folder on screen. Keys, not taps, because the app's list is a keyboard list - RD-SWITCH passes through it on keys.
-  key $DOWN; sleep 0.5; key $ENTER; sleep 1.5
+  # DRIVE BY THE ROW'S TEXT, NOT BY ITS POSITION. Run 49757456657: SUB-BACK landed and the app's list at /sub now holds three
+  # rows - "Use this folder: /sub", "Back to project root: /KpFlow", "sub2/" - so one DOWN reached the middle row, the ENTER
+  # asked to switch to the granted root, and the app refused because inner.py was dirty. dirty-parent.xml was that refusal and
+  # this guard read it as a missing row, so a product that behaved correctly was reded by a positional drive. The count comes
+  # from the dump: rows above the target, one DOWN each, so a list that grows a row above the child cannot change which folder
+  # this leg switches to. lib/list_row_index.py carries the reader and its self-test.
+  STEPS=$(python3 "$HERE/lib/list_row_index.py" "$OUT/dirty-list.xml" 'sub2/' 2>"$OUT/dirty-list-rows.txt") || STEPS=
+  case "${STEPS:-}" in
+    ''|*[!0-9]*) blocked dirty "the list after 'File: Open Subfolder' carries no row whose text is 'sub2/' (dirty-list.xml), so the folder this leg means is not on screen and nothing was switched; the rows it does carry: $(tr '\n' '|' < "$OUT/dirty-list-rows.txt" 2>/dev/null)" fail; return 1 ;;
+  esac
+  i=0; while [ "$i" -lt "$STEPS" ]; do key $DOWN; sleep 0.4; i=$((i+1)); done; sleep 0.5
+  key $ENTER; sleep 1.5
   probe dirty-parent || { blocked dirty "no readable hierarchy inside the child folder: $PROBE_WHY"; return 1; }
   xml_has dirty-parent 'Use this folder: /sub/sub2' || { blocked dirty "the list inside the child does not offer 'Use this folder: /sub/sub2' (dirty-parent.xml), so the switch this leg would ask for is not the one on screen" fail; return 1; }
   key $ENTER; sleep 2

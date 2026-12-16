@@ -15,6 +15,13 @@
 stamp_provenance() { # appends the Tested build line to $OUT/results.md
   [ -n "${OUT:-}" ] || { echo "stamp_provenance: OUT is not set" >&2; return 1; }
   [ -f "$OUT/results.md" ] || { echo "stamp_provenance: $OUT/results.md does not exist yet" >&2; return 1; }
-  printf 'Tested build: product %s, build run %s, harness %s, run %s\n\n' \
-    "${QA_PRODUCT_SHA:-unknown}" "${QA_BUILD_RUN_ID:-unknown}" "${GITHUB_SHA:-unknown}" "${GITHUB_RUN_ID:-unknown}" >> "$OUT/results.md"
+  # AN UNKNOWN IS NAMED AS A GAP, NOT AS A BUILD. Run 49757456657 wrote four ledgers whose line read "product unknown, build
+  # run unknown" while the run's own build guard named 6c3ce185 and 49757279374 - a reader holding the ledger could not tell a
+  # dispatch that forgot to pass its inputs from a build that has no sha at all. The two values come from the job environment
+  # (qa-multi.yml exports them, falling back to the guard's own answer when the dispatch names no product_sha); when they are
+  # absent the line says so, so the gap is actionable rather than anonymous.
+  local gap=""
+  [ -n "${QA_PRODUCT_SHA:-}" ] || gap=" (provenance gap: no QA_PRODUCT_SHA in this job's environment)"
+  printf 'Tested build: product %s, build run %s, harness %s, run %s%s\n\n' \
+    "${QA_PRODUCT_SHA:-unknown}" "${QA_BUILD_RUN_ID:-unknown}" "${GITHUB_SHA:-unknown}" "${GITHUB_RUN_ID:-unknown}" "$gap" >> "$OUT/results.md"
 }
