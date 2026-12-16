@@ -166,7 +166,7 @@ PYX
 # NO-SIGNAL when there is no status line to read - a row that cannot read its subject is never a PASS.
 l6_row() { # $1 = tag
   local T=$1
-  local W H
+  local W H IME_PRE
   # FOCUS THE EDITOR WITHOUT LEAVING THE APP, THEN READ THE STATUS LINE WITH NO KEYBOARD UP. The pass reaches L6 after the find
   # bar and the fold row, and at the phone geometries its own dumps carried no status line by then (L2A's cell has said "the
   # status line was not on screen (top y=0)" since 13 Dec), so a hidden reading there could not be told from a status line the
@@ -177,6 +177,11 @@ l6_row() { # $1 = tag
   # line, and every path below puts the app back in front and clears the IME override before it returns.
   W=${LAND_W:-0}; H=${LAND_H:-0}
   adb shell input keyevent 111; sleep 1; adb shell input keyevent 111; sleep 2
+  # THE KEYBOARD'S STATE AT PRE-DUMP TIME IS PART OF THE READING. If it is still up when the pre-dump is taken, no status
+  # line can be drawn in the state this row needs to read first, and "no editor status line to read before the keyboard was
+  # raised" would be a false sentence blaming the app for a harness condition - the same shape as the Back artefact one layer
+  # in. The two states get two sentences, and only the second is about the app.
+  IME_PRE=$(adb shell dumpsys input_method | grep -oE "mInputShown=(true|false)" | head -1)
   dump L6$T-pre >/dev/null; shot L6$T-pre
   if ! grep -q 'package="app.keyport.ide"' "$OUT/L6$T-pre.xml"; then
     backtofront; sleep 2; dump L6$T-pre >/dev/null; shot L6$T-pre
@@ -188,9 +193,14 @@ l6_row() { # $1 = tag
     resn L6$T "landscape soft keyboard: the screen could not be brought back to KeyPort before the keyboard was raised, so nothing here was read off the app (L6$T-pre.xml names another window)" "L6$T-pre.xml L6$T-pre.png"
     return
   fi
+  if [ "${pt:-0}" -eq 0 ] && [ "$IME_PRE" = "mInputShown=true" ]; then
+    adb shell settings put secure show_ime_with_hard_keyboard 0; backtofront
+    resn L6$T "landscape soft keyboard: the keyboard was still up when the pre-dump was taken ($IME_PRE, after two Esc presses), so the status line had no unsqueezed state to be read in - a harness condition in this row, not a reading about the app" "L6$T-pre.xml L6$T-pre.png"
+    return
+  fi
   if [ "${H:-0}" -eq 0 ] || [ "${pt:-0}" -eq 0 ]; then
     adb shell settings put secure show_ime_with_hard_keyboard 0; backtofront
-    resn L6$T "landscape soft keyboard: no editor status line to read before the keyboard was raised (status top y=${pt:-0} of ${H:-0}), so a hidden status line afterwards could not be told from an editor with no document" "L6$T-pre.xml L6$T-pre.png"
+    resn L6$T "landscape soft keyboard: no editor status line to read before the keyboard was raised (status top y=${pt:-0} of ${H:-0}; keyboard $IME_PRE, so the keyboard was down and the line was not drawn), so a line hidden afterwards could not be told from an editor with no document" "L6$T-pre.xml L6$T-pre.png"
     return
   fi
   adb shell settings put secure show_ime_with_hard_keyboard 1; sleep 1
@@ -201,9 +211,19 @@ l6_row() { # $1 = tag
   local imeh=$(adb shell dumpsys window | grep -iE "InputMethod.*frame|mImeInsets|ime.*Rect" | head -3 | tr '\n' ' ')
   local hidden=0; [ "${st:-0}" -eq 0 ] && hidden=1
   if [ "$IME" != "mInputShown=true" ]; then echo "| L6$T | landscape soft keyboard: NOT RUN, the AVD shows no soft keyboard (hardware keyboard attached; set hw.keyboard=no in the AVD config.ini) ($IME) | SKIP | L6$T-keyboard.png |" >> "$OUT/results.md"; echo "L6$T SKIP"; row_window_close; else
-  res L6$T "landscape soft keyboard ($IME) on ${W}x${H}: 31a hides the app status line while the keyboard is up on short windows (hidden=$hidden is expected there; status top y=$st of $H if shown must stay < 70%); the editor carried its status line at y=$pt before the keyboard came up, so an absent one now is a squeeze and not an empty editor; app alive and keyboard shown. $imeh" $([ "$IME" = "mInputShown=true" ] && [ "${H:-0}" -gt 0 ] && { [ "$hidden" = 1 ] || [ $(( st*100/H )) -lt 70 ]; } && echo 1 || echo 0) "L6$T-keyboard.png (JUDGE: editor area still usable, caret line visible above the keyboard, no strip-only editor)"
+  # THE SPEC, AND IT IS A CONJUNCTION: the line exists before the keyboard, it still exists after, and its top is under the
+  # 70% ceiling. No disjunction and no "hidden is expected there" prose: the old clause was `hidden==1 || top < 70%`, which
+  # cannot tell a build that hides the line from one that draws it, and a row that passes whether the line exists or not is
+  # the same defect as everything else removed today. A build that hides the status line while the keyboard is up REDS here -
+  # that red is the reason the product fix exists (MainActivity.kt:1454 composed the line only inside `if (!showTerm &&
+  # !squeezed)`, so the squeezed half of :1455's compact branch was unreachable), and it is recorded rather than suppressed.
+  # hidden=$hidden is kept in the evidence as the fact it is, and it is not part of the verdict.
+  res L6$T "landscape soft keyboard ($IME) on ${W}x${H}: the status line is drawn at y=$pt of $H before the keyboard comes up, and with the keyboard up it must still be drawn with its top under 70% of the height - measured top y=$st of $H (hidden=$hidden), bottom y=$sb. $imeh" $([ "${st:-0}" -gt 0 ] && [ "${H:-0}" -gt 0 ] && [ $(( ${st:-0}*100/${H:-1} )) -lt 70 ] && echo 1 || echo 0) "L6$T-keyboard.png (JUDGE: editor area still usable, caret line visible above the keyboard, no strip-only editor)"
   fi
-  [ "$IME" = "mInputShown=true" ] && { adb shell input keyevent 4; sleep 1; }; adb shell settings put secure show_ime_with_hard_keyboard 0; backtofront
+  # TEARDOWN BY ESC, NOT BACK: Back leaves the app when the keyboard is already down, and this line used to condition on an
+  # IME reading taken before the dump above, so a keyboard that went down in between sent the app to the launcher for the
+  # rows that follow (L7B foreground=0, L8B tree edge 0 in run 49794203106). Esc needs no reading and cannot leave the app.
+  adb shell input keyevent 111; sleep 1; adb shell settings put secure show_ime_with_hard_keyboard 0; backtofront
 }
 # NEVER TRUST THE ROTATION NUMBER. This emulator's natural geometry is 2400x1080, so user_rotation 1 is 1080x2400 - PORTRAIT - and every
 # pass A row in run 49127970465 measured a portrait screen while its prose asserted landscape. The rule the rotate rows already use applies
