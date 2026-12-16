@@ -75,7 +75,11 @@ _INFLIGHT = {}
 # at. THE JOURNAL STORES THE PATH RELATIVE TO THE QA DIRECTORY, not the absolute path: a journal written by a run in a
 # scratch worktree would otherwise restore a file in whatever tree that absolute path pointed at, and the two trees a
 # pre-push pass uses are exactly the case that would hit.
-JOURNAL = os.path.join(tempfile.gettempdir(), 'keyport-qa-mutation-inflight.json')
+# IT LIVES WHERE THE PRE-PUSH RECORD LIVES, NOT IN tmp. A cleared /tmp, a different TMPDIR or a reboot leaves nothing to
+# recover from, and the tree is simply dirty again - the journal has to outlive the thing that killed the run. ~/.cache is
+# where prepush keeps the record it relies on across chunks, and that directory has already proved it survives what tmp
+# does not. Same file format and the same keys as before: this is the location, not the mechanism.
+JOURNAL = os.path.join(os.path.expanduser('~'), '.cache', 'keyport-qa-mutation-inflight.json')
 
 
 def journal_write(path, original, subject):
@@ -85,6 +89,7 @@ def journal_write(path, original, subject):
         data = {}
     data[os.path.relpath(path, QA)] = {'original': original, 'subject': subject, 'pid': os.getpid()}
     try:
+        os.makedirs(os.path.dirname(JOURNAL), exist_ok=True)
         with open(JOURNAL, 'w', encoding='utf-8') as f:
             json.dump(data, f)
     except OSError:
@@ -882,6 +887,7 @@ if __name__ == '__main__':
     open(os.path.join(jqa, 'lib_x.inc.sh'), 'w').write('a -ge b\n')
     open(os.path.join(jqa, 'lib_y.inc.sh'), 'w').write('c -lt d\n')
     saved_journal = JOURNAL
+    real_journal = JOURNAL
     globals()['JOURNAL'] = os.path.join(tmp, 'journal.json')
     try:
         with open(JOURNAL, 'w') as f:
@@ -896,6 +902,10 @@ if __name__ == '__main__':
                       'and is cleared'))
         # AND IT SAYS NOTHING WHEN THERE IS NOTHING TO SAY: no journal, no line.
         cases.append((journal_recover(qa=jqa) == [], 'no journal means no recovery and no noise'))
+        cases.append((not real_journal.startswith(tempfile.gettempdir() + os.sep)
+                      and os.path.dirname(real_journal) == os.path.join(os.path.expanduser('~'), '.cache'),
+                      'the journal lives in ~/.cache beside the pre-push record, not in a temporary directory that a '
+                      'reboot or a different TMPDIR empties'))
         # THE PATH IS RELATIVE TO THE QA DIRECTORY, so a journal cannot reach into another tree.
         with open(JOURNAL, 'w') as f:
             json.dump({os.path.join('..', 'elsewhere.inc.sh'): {'original': 'x\n', 'subject': 'z', 'pid': 1}}, f)
