@@ -123,9 +123,13 @@ UNMEASURABLE_HERE = {
     # pass skips the greens, starts this one with whatever window is left, the wall lands inside it, and the next attempt
     # does the same thing. That is what stopped every push on 16 December, and the resume record was blamed for it. It is
     # named here rather than dropped, it is counted in the summary as NOT MEASURED HERE, and the gate's host job runs it.
-    'every helper can be broken': 'it runs mutation_harness --self-test then --helper over 89 subjects and took 99s on '
-                                  '2026-12-16, the whole wall that runs this pass, so it can never be recorded here; the '
-                                  'gate host job runs it',
+    # THE WALK ITSELF IS SHARDED NOW and measured here in four slices of 13s, 7s, 2s and 11s; what stays out is the two
+    # subjects that cost more than a slice may, measured at 57.4s and 10.1s on 0a5c5a47. One 68s subject has the same
+    # shape as the 99s walk had - it can start with less window than it needs - so it is named, counted, and run by the
+    # gate's host job, and the other 88 subjects are measured on every push.
+    'the slow helpers can be broken': 'pty_vline_selftest.sh and fresh_certified_selftest.sh cost 57.4s and 10.1s of the '
+                                      'walk, 68s together against the wall that runs this pass; the other 88 subjects run '
+                                      'here in four shards, and the gate host job runs these two',
 }
 
 # A SUBJECT NEAR THE WALL IS A FUTURE WEDGE, so the pass measures each one and says which are close. This is the number

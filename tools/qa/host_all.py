@@ -303,9 +303,22 @@ CHECKS = [
     # EVERY FIXTURE MUST BE LOOKING AT THE THING IT CLAIMS. The per-case rule proves a case can fail; this breaks the
     # helper the subject DECLARES in helper_targets.py and requires the subject to red. A subject that declares nothing
     # is a finding, and so is a declared target whose break leaves the subject green.
-    ('every helper can be broken', bash(
+    # THE WALK IS SHARDED SO NO SUBJECT SITS NEAR THE WALL BY DESIGN. It cost 99s over 89 subjects, which is the whole
+    # wall the pre-push pass runs in, so it could never be recorded there: the pass skipped the greens, started it with
+    # whatever window was left, died inside it, and repeated. Four slices measure 13s, 7s, 2s and 11s on 0a5c5a47; the
+    # two subjects that cost more than a slice may (57.4s and 10.1s, named in the harness's SLOW_SUBJECTS) are walked as
+    # their own subject, which the pass declares NOT MEASURED HERE with those numbers and the gate's host job runs.
+    ('every helper can be broken (shard 1 of 4)', bash(
         'python3 tools/qa/mutation_harness.py --self-test\n'
-        'python3 tools/qa/mutation_harness.py --helper'), {}),
+        'python3 tools/qa/mutation_harness.py --helper --shard 0/4'), {}),
+    ('every helper can be broken (shard 2 of 4)', bash(
+        'python3 tools/qa/mutation_harness.py --helper --shard 1/4'), {}),
+    ('every helper can be broken (shard 3 of 4)', bash(
+        'python3 tools/qa/mutation_harness.py --helper --shard 2/4'), {}),
+    ('every helper can be broken (shard 4 of 4)', bash(
+        'python3 tools/qa/mutation_harness.py --helper --shard 3/4'), {}),
+    ('the slow helpers can be broken', bash(
+        'python3 tools/qa/mutation_harness.py --helper --shard slow'), {}),
     # A READER THAT TAKES "THE FIRST" OF SOMETHING MUST REFUSE WHEN THERE IS MORE THAN ONE. gate_entry_check read a run
     # ledger with namelist()[0]; a qa-multi artifact holds ten, so it opened gap/results.md and judged gate_walk against
     # gap_rows' counts while every check stayed green. Narrow class only - a reader that chooses WHICH file to read - and

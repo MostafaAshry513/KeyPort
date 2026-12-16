@@ -36,9 +36,11 @@ USAGE
   python3 tools/qa/mutation_harness.py --only NAME     # one file (with or without its extension)
   python3 tools/qa/mutation_harness.py --self-test
 """
+import json
 import os
 import re
 import sys
+import time
 import ast
 import glob
 import shutil
@@ -65,7 +67,6 @@ ORIGINAL = {v: k for k, v in INVERT.items()}
 # alike. A restore that only fires on the happy path is not a restore.
 _INFLIGHT = {}
 
-
 def restore_inflight(*_a):
     """Put every file this process has mutated back, whatever killed it."""
     for path, body in list(_INFLIGHT.items()):
@@ -75,6 +76,20 @@ def restore_inflight(*_a):
         except OSError:
             pass
         _INFLIGHT.pop(path, None)
+
+
+# A SUBJECT AT OR OVER THIS COST IS PRINTED BY NAME, so a shard that is still a wedge says which subject did it.
+SLOW_SUBJECT_SECONDS = 10.0
+
+# THE SUBJECTS THAT COST MORE THAN A SHARD MAY, MEASURED AND NAMED. Sharding by index cannot help these: pty_vline_selftest.sh
+# alone is 57.4s of the walk's 99s, so whichever slice it lands in is a wedge, and a slice that is a wedge can never be
+# recorded - the shape that stopped every push on 16 December. They are excluded from the index shards and walked as their
+# own subject, which is declared NOT MEASURED HERE in the pre-push pass with these numbers, printed, and run by the gate's
+# host job. A subject that leaves this list is measured again by the shards; the costs are from 2026-12-16 on 0a5c5a47.
+SLOW_SUBJECTS = {
+    'pty_vline_selftest.sh': 57.4,
+    'fresh_certified_selftest.sh': 10.1,
+}
 
 
 def install_traps():
@@ -928,6 +943,27 @@ def main(argv):
               % (len([1 for x in subs if x[0] == 'shell']), len(missing)))
         return 1 if missing else 0
     helper_mode = '--helper' in argv
+    # A SHARD IS A SLICE OF THE WALK, SO NO SUBJECT SITS NEAR THE WALL BY DESIGN. The helper walk costs 99s over 89
+    # subjects, which is the whole wall the pre-push pass runs in: a subject that costs the wall can never be RECORDED, so
+    # the pass skipped it, died inside it, and repeated - six chunks on 16 December. Split into four, each slice is about
+    # 25s and each is its own prepush subject. The ENUMERATION above is never sharded: it asks whether the walk reaches
+    # every harness on the tree, which is a question about the whole set, not about this slice of it.
+    shard = None
+    shard_slow = False
+    if '--shard' in argv:
+        spec = argv[argv.index('--shard') + 1] if argv.index('--shard') + 1 < len(argv) else ''
+        if spec == 'slow':
+            shard_slow = True
+        else:
+            try:
+                k, n = [int(x) for x in spec.split('/')]
+            except (ValueError, IndexError):
+                print('mutation harness: --shard wants K/N or the word slow, e.g. 0/4', file=sys.stderr)
+                return 2
+            if not (0 <= k < n):
+                print('mutation harness: shard %d of %d is not a slice' % (k, n), file=sys.stderr)
+                return 2
+            shard = (k, n)
     if '--kind' in argv:
         want_kind = argv[argv.index('--kind') + 1]
         subs = [s for s in subs if s[0] == want_kind]
@@ -967,12 +1003,33 @@ def main(argv):
           % (len(harnesses), len(walked), len(gaps), len(HARNESS_SELF_EXCLUSION)))
     unbroken = []
     flipped_names = []
-    for kind, path in subs:
+    walk = subs
+    if shard_slow:
+        walk = [x for x in subs if os.path.basename(x[1]) in SLOW_SUBJECTS]
+        print('mutation harness: the slow subject(s) - %d of %d, named with their measured cost in SLOW_SUBJECTS'
+              % (len(walk), len(subs)))
+        filtered = True
+    elif shard:
+        rest = [x for x in subs if os.path.basename(x[1]) not in SLOW_SUBJECTS]
+        walk = [x for i, x in enumerate(rest) if i % shard[1] == shard[0]]
+        print('mutation harness: shard %d of %d - walking %d of %d subject(s); the enumeration above is not sharded'
+              % (shard[0], shard[1], len(walk), len(subs)))
+        # A PARTIAL WALK MUST NOT SPEAK FOR THE WHOLE BASELINE: a baselined subject outside this slice was not looked at,
+        # and calling it new debt would red a shard for the work of another one.
+        filtered = True
+    for kind, path in walk:
         name = os.path.basename(path)
+        # PER-SUBJECT SECONDS, FOR THE SAME REASON THE PRE-PUSH PASS PRINTS THEM: a shard is only a fix for the wall if the
+        # cost is spread, and index-modulo sharding put one subject costing most of the walk into a slice of its own. The
+        # number is what tells a reader which slice is the wedge instead of leaving it to be inferred from a total.
+        t0 = time.time()
         if helper_mode:
             ok, why, case = check_helper(kind, path)
         else:
             ok, why, case = check_python(path) if kind == 'python' else check_shell(path)
+        took = time.time() - t0
+        if took >= SLOW_SUBJECT_SECONDS:
+            print('  slow     %-34s %.1fs' % (name, took))
         if ok:
             flipped_names.append(name)
             print('  flipped  %-34s %s' % (name, case))
