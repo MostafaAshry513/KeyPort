@@ -272,6 +272,36 @@ def packages_matching(body, needle):
     return out
 
 
+def root_package(body):
+    """The package of the window this dump IS, from its outermost node.
+
+    THE ARTIFACT CAN PROVE ITS OWN WINDOW. A dump whose root node belongs to the system picker is a picture of the picker's
+    window, so a bare word found inside it cannot be this app's UI - the same fact a script's package needle states, read
+    from the evidence instead of from the script. That matters because the scripts that redded in run 49780024602 never
+    asserted the picker's package at all: subfolder_switch.sh:217 'USE THIS FOLDER', :224 'ALLOW' and
+    subfolder_back_to_root.sh:212 'ALLOW' are bare words on dumps whose own root is com.google.android.documentsui.
+    """
+    m = NODE_RE.search(body or '')
+    if not m:
+        return None
+    pk = re.search(r'package="([^"]*)"', m.group(0))
+    return pk.group(1) if pk else None
+
+
+def dump_qualifications(needles):
+    """(script, dump) -> the first line in that script that names that dump's own window.
+
+    PER DUMP AND PER SCRIPT, NEVER GLOBAL: a script asserting the package of picker-confirm.xml says nothing about
+    picker-open.xml, and one script's assertion says nothing about another's. That is the whole point of the key - the
+    claim is "this dump is the picker's window", and it only covers the dump it was made on.
+    """
+    out = {}
+    for script, n, dump, needle, kind in needles:
+        if ('package="' in needle or 'resource-id="' in needle) and (script, dump) not in out:
+            out[(script, dump)] = (n, needle)
+    return out
+
+
 def check_external(scripts_dir, roots):
     """A needle that names another app's window has to name that app.
 
@@ -286,9 +316,20 @@ def check_external(scripts_dir, roots):
     that carry each needle, and a needle that matches a node in a package that is not this app is external. A needle that
     also matches our own UI is ours and is left alone - 'flow.py' and 'Close palette' are this app's own words, and a
     rule that redded them would be the fourth guard matching the wrong thing.
+
+    THE RULE IS SATISFIED BY THE DUMP, NOT ONLY BY THE NEEDLE. A bare needle on a dump whose own window the same script
+    already names - `xml_has picker-open 'package="com.google.android.documentsui"'` three lines above `xml_has
+    picker-open 'KpFlow'` - cannot be our app's UI, because the dump is proven to be the picker's. Redding it asks the
+    same question twice and makes the class a per-needle edit: run 49780024602 redded on three bare picker words that
+    predated the run (subfolder_switch.sh:217 'USE THIS FOLDER', :224 'ALLOW', subfolder_back_to_root.sh:212 'ALLOW'),
+    which only surfaced once one job carried all four scripts' picker dumps. So a qualified dump accepts the bare needle
+    and the acceptance is printed as a note, never silently: the reader sees which line proved the window. A bare needle
+    on a dump the script does NOT name still reds - that is the self-test's other half, and without it this change would
+    trade a red gate for a greener one that means less.
     """
     needles, _dynamic = read_needles(scripts_dir)
-    reds, judged = [], set()
+    qualified = dump_qualifications(needles)
+    reds, judged, noted = [], set(), []
     cache = {}
     for script, n, dump, needle, kind in needles:
         if 'package="' in needle or 'resource-id="' in needle:
@@ -309,9 +350,20 @@ def check_external(scripts_dir, roots):
         judged.add((script, needle))
         external = sorted(p for p in pkgs if p not in ('app.keyport.ide', '?'))
         if external and 'app.keyport.ide' not in pkgs:
+            q = qualified.get((script, dump))
+            if q:
+                noted.append('%s:%d  needle %r names %s, and the same script names that dump\'s own window at :%d (%s), '
+                             'so the dump is proven to be the picker\'s and the bare word cannot be this app\'s UI'
+                             % (script, n, needle, ', '.join(external), q[0], q[1]))
+                continue
+            root = root_package(body)
+            if root in external:
+                noted.append('%s:%d  needle %r names %s, and %s is that dump\'s own root window, so the bare word cannot '
+                             'be this app\'s UI' % (script, n, needle, ', '.join(external), root))
+                continue
             reds.append('%s:%d  needle %r names %s, not this app, and carries no package= or resource-id= (judged '
                         'against %s)' % (script, n, needle, ', '.join(external), art))
-    return reds, len(judged)
+    return reds, len(judged), noted
 
 
 def live_allowances(scripts_dir):
@@ -510,21 +562,53 @@ def self_test():
         case('a sabotaged matcher makes the witnessed needle red, so the case above can fail',
              1, len([x for x in reds3 if 'text="sub"' in x]))
 
-        # A NEEDLE THAT NAMES ANOTHER APP HAS TO NAME IT. Two needles on the same dump: one bare word that appears only in
-        # DocumentsUI's dialog, and one that carries the package. The bare one reds; the qualified one does not.
+        # A NEEDLE THAT NAMES ANOTHER APP HAS TO NAME IT. The bare word appears only in DocumentsUI's dialog, and this
+        # script names a DIFFERENT dump's package, so nothing here proves picker-confirm.xml is the picker's window and
+        # the bare needle reds. That is the half of the rule that keeps this from being a greener gate.
         ext_art = os.path.join(d, 'art2', 'b_rows.sh-0', 'out')
         _mk(ext_art, 'picker-confirm.xml',
-            '<node text="ALLOW" package="com.google.android.documentsui" class="android.widget.Button" />'
-            '<node text="inner.py" package="app.keyport.ide" class="android.widget.TextView" />')
-        _mk(s, 'b_rows.sh', "xml_has picker-confirm 'ALLOW'\n"
-                            "xml_has picker-confirm 'package=\"com.google.android.documentsui\"'\n"
+            '<node text="" package="app.keyport.ide"><node text="ALLOW" '
+            'package="com.google.android.documentsui" class="android.widget.Button" />'
+            '<node text="inner.py" package="app.keyport.ide" class="android.widget.TextView" /></node>')
+        _mk(ext_art, 'picker-open.xml',
+            '<node text="KpFlow" package="com.google.android.documentsui" class="android.widget.TextView" />')
+        _mk(s, 'b_rows.sh', "xml_has picker-open 'package=\"com.google.android.documentsui\"'\n"
+                            "xml_has picker-confirm 'ALLOW'\n"
                             "xml_has picker-confirm 'inner.py'\n")
-        ext_reds, ext_judged = check_external(s, [os.path.join(d, 'art2')])
-        case('a bare word that only another app renders reds, naming the package and the file',
-             ["b_rows.sh:1  needle 'ALLOW' names com.google.android.documentsui, not this app, and carries no package= "
+        ext_reds, ext_judged, ext_notes = check_external(s, [os.path.join(d, 'art2')])
+        case('a bare word on a dump whose window the script does NOT name still reds',
+             ["b_rows.sh:2  needle 'ALLOW' names com.google.android.documentsui, not this app, and carries no package= "
               "or resource-id= (judged against %s)" % os.path.join(ext_art, 'picker-confirm.xml')],
              [x for x in ext_reds if "'ALLOW'" in x])
         case('a qualified needle and one that is our own UI are not reds', [], ext_reds[1:] if len(ext_reds) > 1 else [])
+
+        # AND THE OTHER HALF: THE SAME SCRIPT NAMING THAT DUMP'S OWN WINDOW ACCEPTS THE BARE WORD, as a printed note.
+        # Run 49780024602 redded three bare picker words that predated it, only because one job finally carried all four
+        # scripts' picker dumps; per-dump proof is what the row had already supplied.
+        _mk(s, 'c_rows.sh', "xml_has picker-open 'package=\"com.google.android.documentsui\"'\n"
+                            "xml_has picker-open 'KpFlow'\n")
+        ext_art3 = os.path.join(d, 'art3', 'c_rows.sh-0', 'out')
+        _mk(ext_art3, 'picker-open.xml',
+            '<node text="KpFlow" package="com.google.android.documentsui" class="android.widget.TextView" />')
+        ext_reds2, _j2, ext_notes2 = check_external(s, [os.path.join(d, 'art2'), os.path.join(d, 'art3')])
+        case('a bare word on a dump whose window the same script names is accepted, not red',
+             [], [x for x in ext_reds2 if "'KpFlow'" in x])
+        case('and the acceptance is printed as a note naming the line that proved the window',
+             1, len([x for x in ext_notes2 if "'KpFlow'" in x and ':1 (' in x]))
+
+        # AND THE ARTIFACT CAN PROVE ITS OWN WINDOW, which is the case that actually broke run 49780024602: three bare picker
+        # words in scripts that never asserted the picker's package at all. A dump whose root node belongs to the system
+        # picker is a picture of the picker's window, so a bare word inside it cannot be this app's UI.
+        _mk(s, 'd_rows.sh', "xml_has picker-open 'USE THIS FOLDER'\n")
+        ext_art4 = os.path.join(d, 'art4', 'd_rows.sh-0', 'out')
+        _mk(ext_art4, 'picker-open.xml',
+            '<node text="" package="com.google.android.documentsui"><node text="USE THIS FOLDER" '
+            'package="com.google.android.documentsui" class="android.widget.Button" /></node>')
+        ext_reds4, _j4, ext_notes4 = check_external(s, [os.path.join(d, 'art4')])
+        case('a bare word inside a dump whose own root is the picker is accepted, not red',
+             [], [x for x in ext_reds4 if 'USE THIS FOLDER' in x])
+        case('and that acceptance names the dump\'s own root as what proved it',
+             1, len([x for x in ext_notes4 if 'USE THIS FOLDER' in x and 'own root window' in x]))
 
         # THE SUMMARY HAS TO COUNT THAT RED. Run 49772918185 printed the RED line above and closed with "0 red" and a
         # non-zero exit, because the count was taken from the literal-needle list alone. The whole --needles path is run
@@ -591,11 +675,13 @@ def main(argv):
             print('needle witness: --needles needs at least one --artifacts DIR to judge against', file=sys.stderr)
             return 2
         reds, debt, dynamic, total, judged = check_needles(scripts, roots)
-        ext_reds, ext_judged = check_external(scripts, roots)
+        ext_reds, ext_judged, ext_notes = check_external(scripts, roots)
         for x in debt:
             print('  debt ' + x)
         for x in dynamic:
             print('  note %s:%d: a needle that is not a literal, not checkable: %s' % x)
+        for x in ext_notes:
+            print('  note ' + x)
         for x in reds:
             print('  RED ' + x)
         for x in ext_reds:
