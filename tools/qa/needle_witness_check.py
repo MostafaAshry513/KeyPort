@@ -525,6 +525,16 @@ def self_test():
               "or resource-id= (judged against %s)" % os.path.join(ext_art, 'picker-confirm.xml')],
              [x for x in ext_reds if "'ALLOW'" in x])
         case('a qualified needle and one that is our own UI are not reds', [], ext_reds[1:] if len(ext_reds) > 1 else [])
+
+        # THE SUMMARY HAS TO COUNT THAT RED. Run 49772918185 printed the RED line above and closed with "0 red" and a
+        # non-zero exit, because the count was taken from the literal-needle list alone. The whole --needles path is run
+        # over the same fixture here, so a count that leaves the naming-another-app class out reads as a failure.
+        p = subprocess.run([sys.executable, os.path.abspath(__file__), '--needles',
+                            '--artifacts', os.path.join(d, 'art2'), '--scripts', s],
+                           capture_output=True, text=True)
+        last = (p.stdout.strip().splitlines() or [''])[-1]
+        case('the summary counts a naming-another-app red rather than reading 0 red',
+             True, (' 1 red ' in last and '1 naming another app' in last and p.returncode == 1))
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
@@ -538,6 +548,22 @@ def self_test():
             print('      got  %r' % (got,))
     print('needle witness self-test: %d passed, %d failed' % (len(cases) - bad, bad))
     return 1 if bad else 0
+
+
+def summary_line(total, scripts, judged, dump_names, reds, ext_reds, debt, dynamic, ext_judged):
+    """The one line a reader believes. IT COUNTS BOTH KINDS OF RED.
+
+    Run 49772918185: the step printed a RED line for a needle that names another app and then closed with "0 red", because
+    this count was taken from the literal-needle list alone while check_external's reds were printed beside it and left out
+    of the number. A summary that reads clean over a failing step is the defect every row in this tree is written against, so
+    the count is the sum, the split is printed with it, and the self-test asserts the line over a fixture that has exactly
+    one naming-another-app red.
+    """
+    return ('needle witness: %d literal needle(s) in %s, %d judged against %d dump name(s), %d red '
+            '(%d literal needle(s), %d naming another app), %d debt, %d dynamic; %d needle(s) name another app and '
+            '%d of those name it' %
+            (total, os.path.basename(scripts), judged, dump_names, len(reds) + len(ext_reds), len(reds), len(ext_reds),
+             len(debt), len(dynamic), ext_judged, ext_judged - len(ext_reds)))
 
 
 def main(argv):
@@ -574,10 +600,8 @@ def main(argv):
             print('  RED ' + x)
         for x in ext_reds:
             print('  RED ' + x)
-        print('needle witness: %d literal needle(s) in %s, %d judged against %d dump name(s), %d red, %d debt, '
-              '%d dynamic; %d needle(s) name another app and %d of those name it' %
-              (total, os.path.basename(scripts), judged, len(set(n[2] for n in read_needles(scripts)[0])),
-               len(reds), len(debt), len(dynamic), ext_judged, ext_judged - len(ext_reds)))
+        print(summary_line(total, scripts, judged, len(set(n[2] for n in read_needles(scripts)[0])),
+                           reds, ext_reds, debt, dynamic, ext_judged))
         return 1 if (reds or ext_reds) else 0
     if mode == '--since':
         reds, debt, refused = check_since(scripts, ledgers)
