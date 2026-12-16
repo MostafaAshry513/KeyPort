@@ -78,11 +78,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-ZZ | accept_rows.sh | 221 | asserting | - | - | - |
 | AF-FIRSTOPEN | r03_tab_rows.sh | 147 | asserting | - | - | - |
 | AF-FIRSTOPEN-EXPLAIN | r03_tab_rows.sh | 193 | asserting | - | - | - |
-| ALL | run_f01_f22.sh | 2382 | asserting | - | ANRN | - |
-| ALL | run_f01_f22.sh | 2384 | asserting | - | ANRN (proximity) | - |
-| ALL | run_f01_f22.sh | 2386 | asserting | - | ANRN (proximity) | - |
-| ALL | run_f01_f22.sh | 2388 | asserting | - | ANRN (proximity) | - |
-| ALL | run_f01_f22.sh | 2390 | asserting | - | ANRN (proximity) | - |
+| ALL | run_f01_f22.sh | 2395 | asserting | - | ANRN | - |
+| ALL | run_f01_f22.sh | 2397 | asserting | - | ANRN (proximity) | - |
+| ALL | run_f01_f22.sh | 2399 | asserting | - | ANRN (proximity) | - |
+| ALL | run_f01_f22.sh | 2401 | asserting | - | ANRN (proximity) | - |
+| ALL | run_f01_f22.sh | 2403 | asserting | - | ANRN (proximity) | - |
 | ANR-INDUCE | run_f01_f22.sh | 561 | manual | - | - | R16 |
 | ANR-INDUCE | run_f01_f22.sh | 563 | manual | - | - | R16 |
 | ANR-INDUCE | run_f01_f22.sh | 579 | manual | - | - | R16 |
@@ -92,16 +92,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ANR-INDUCE | run_f01_f22.sh | 703 | manual | - | - | R16 |
 | ANR-INDUCE | run_f01_f22.sh | 705 | manual | - | - | R16 |
 | ANR-INDUCE | run_f01_f22.sh | 714 | manual | - | - | R16 |
-| ANR-REPLAY | run_f01_f22.sh | 2558 | asserting | - | ANR_C | R16 |
-| ANR-REPLAY | run_f01_f22.sh | 2560 | asserting | - | INJS | R16 |
-| ANR-REPLAY | run_f01_f22.sh | 2562 | manual | - | INJS | R16 |
-| ANR-SAMPLE | run_f01_f22.sh | 2572 | manual | - | INJS | R16 |
-| ANR-SAMPLE | run_f01_f22.sh | 2574 | asserting | - | ANR_C | R16 |
+| ANR-REPLAY | run_f01_f22.sh | 2571 | asserting | - | ANR_C | R16 |
+| ANR-REPLAY | run_f01_f22.sh | 2573 | asserting | - | INJS | R16 |
+| ANR-REPLAY | run_f01_f22.sh | 2575 | manual | - | INJS | R16 |
+| ANR-SAMPLE | run_f01_f22.sh | 2585 | manual | - | INJS | R16 |
+| ANR-SAMPLE | run_f01_f22.sh | 2587 | asserting | - | ANR_C | R16 |
 | ANR-STALL | anr_stall_cell.sh | 59 | manual | - | - | R16 |
-| ANR-STALL | run_f01_f22.sh | 2601 | manual | - | - | R16 |
-| ANR-STALL | run_f01_f22.sh | 2605 | manual | - | - | R16 |
-| ANR-STALL | run_f01_f22.sh | 2615 | asserting | - | - | R16 |
-| ANR-STALL | run_f01_f22.sh | 2617 | manual | - | - | R16 |
+| ANR-STALL | run_f01_f22.sh | 2614 | manual | - | - | R16 |
+| ANR-STALL | run_f01_f22.sh | 2618 | manual | - | - | R16 |
+| ANR-STALL | run_f01_f22.sh | 2628 | asserting | - | - | R16 |
+| ANR-STALL | run_f01_f22.sh | 2630 | manual | - | - | R16 |
 | ANR-TRACE | run_f01_f22.sh | 328 | manual | - | - | R16 |
 | ANR-TRACE | run_f01_f22.sh | 349 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
 | ANR-TRACE | run_f01_f22.sh | 350 | manual | - | ANR_TRACE_OLDER (proximity) | R16 |
@@ -1041,7 +1041,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R16a-TREE-SCROLL | r16_rows.sh | 236 | asserting | - | - | - |
 | R16a-TREE-SCROLL-CTL | r16_rows.sh | 238 | control | - | - | - |
 | RD-DIRTY | subfolder_restart_dirty.sh | 237 | manual | - | - | R18 |
-| RD-DIRTY | subfolder_restart_dirty.sh | 405 | asserting | - | LAYOUT_N | R18 |
+| RD-DIRTY | subfolder_restart_dirty.sh | 412 | asserting | - | LAYOUT_N | R18 |
 | RD-RESTART | subfolder_restart_dirty.sh | 236 | manual | - | - | R18 |
 | RD-RESTART | subfolder_restart_dirty.sh | 251 | asserting | - | - | R18 |
 | RD-SWITCH | subfolder_restart_dirty.sh | 228 | asserting | - | - | R18 |

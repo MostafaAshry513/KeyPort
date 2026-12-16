@@ -2332,8 +2332,20 @@ res TABS-NEW-IN-VIEW "tab strip: Ctrl+N at the end keeps the new tab in view (vi
 # last writer wins and nothing says so.
 ANR_PRE=$(adb logcat -d 2>/dev/null | grep -cE "$(anr_frame_re)" || true)   # the same pattern the verdict uses
 fresh; PID_PRE=$(adb shell pidof $PKG 2>/dev/null | tr -d '\r')
+# THE WINDOW IS THIS ROW'S WINDOW, NOT THE WHOLE BUFFER. `adb logcat -d` dumps everything still buffered, so the harness own
+# force-stop from thirteen minutes before the stream sat inside what the row called the monkey window: run 49804973384 had 58
+# removal-shaped lines in it, the first at 13:43:26, and the stream started at 13:56:59. A sentinel line is written to the
+# device log before the stream and everything from it on is the window; the full dump is kept beside it, and a dump without the
+# sentinel falls back to the whole buffer and says so in the cell rather than reading an empty window as a clean stream.
+adb shell log -t KeyPortQA "monkey-window-start" >/dev/null 2>&1
 adb shell monkey -p $PKG --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$OUT/monkey.txt" 2>&1
-adb logcat -d -v threadtime > "$OUT/logcat-monkey.txt" 2>/dev/null || true
+adb logcat -d -v threadtime > "$OUT/logcat-monkey-full.txt" 2>/dev/null || true
+WINDOW_WHY="sliced at the sentinel written before the stream"
+awk '/KeyPortQA.*monkey-window-start/ { f=1 } f' "$OUT/logcat-monkey-full.txt" > "$OUT/logcat-monkey.txt" 2>/dev/null || true
+if [ ! -s "$OUT/logcat-monkey.txt" ]; then
+  cp "$OUT/logcat-monkey-full.txt" "$OUT/logcat-monkey.txt" 2>/dev/null || : > "$OUT/logcat-monkey.txt"
+  WINDOW_WHY="the sentinel line was not in the dump, so this window is the whole buffer and not this row alone"
+fi
 ANR_POST=$(grep -cE "$(anr_frame_re)" "$OUT/logcat-monkey.txt" 2>/dev/null || true); ANRN=$(( ${ANR_POST:-0} - ${ANR_PRE:-0} ))
 # Monkey reports a dead system two ways - a "CRASH:" line and "System appears to have crashed at event N of M using seed S" -
 # and the second is what run 48192680555 printed when the app ANR'd. Both are a red, and the seed is the reproduction: the
@@ -2361,6 +2373,7 @@ INJ=$(grep -o 'Events injected: [0-9]*' "$OUT/monkey.txt" | grep -o '[0-9]*$' | 
 # cause and this row will not invent one for it.
 MCR=$(grep -m1 -E "CRASH:|System appears to have crashed "${ROWLOG:-}"|Monkey aborted" "$OUT/monkey.txt" 2>/dev/null | cut -c1-220)
 MRM=""; MFAT=""; MFAT_ANY=""; MKILL=""; PS_END=""; PID_END=""; PID_SET=""; MONKEY_END=alive
+WINDOW_NOTE="window ${WINDOW_WHY:-unsliced}"
 # WHAT WOULD SETTLE IT IS KEPT, NOT INFERRED. A row that says the process was gone without saying how many of the app processes
 # were alive at the end, or which pid it had before and after, is asking a reader to trust the absence of a line.
 PS_END=$(adb shell ps -A 2>/dev/null | grep -c "$PKG" || true)
@@ -2383,11 +2396,11 @@ if [ "$ANRN" -gt 0 ]; then
 elif [ "$ok" = 0 ]; then
   res ALL "monkey $MONKEY_EVENTS random events" 0 "monkey reported: ${MCR:-a crash line that this row did not quote}; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-not printed}${AT:+ at event $AT}"
 elif [ "$MONKEY_END" = removed ]; then
-  resrem ALL "monkey $MONKEY_EVENTS random events" "the task was removed by the system after $INJ of $MONKEY_EVENTS events, with no fatal naming this app and no new ANR, so the stream did not end it: $MRM; $PIDS${MKILL:+; an am_kill or lowmemorykiller line names it: $MKILL}${MFAT_ANY:+; a fatal in another process was in the window and is recorded, not decided on: $MFAT_ANY}; seed ${SEED:-not printed}${AT:+ at event $AT}"
+  resrem ALL "monkey $MONKEY_EVENTS random events" "the task was removed by the system after $INJ of $MONKEY_EVENTS events, with no fatal naming this app and no new ANR, so the stream did not end it: $MRM; $PIDS; $WINDOW_NOTE${MKILL:+; an am_kill or lowmemorykiller line names it: $MKILL}${MFAT_ANY:+; a fatal in another process was in the window and is recorded, not decided on: $MFAT_ANY}; seed ${SEED:-not printed}${AT:+ at event $AT}"
 elif [ "$MONKEY_END" = gone ]; then
-  res ALL "monkey $MONKEY_EVENTS random events" 0 "the process was gone at the end of the stream with no removal line naming it and no new ANR of this app to explain it, so this row has a death with no cause; $PIDS${MFAT:+; a fatal naming this app: $MFAT}${MRM:+; nearest removal-shaped line: $MRM}${MKILL:+; an am_kill or lowmemorykiller line names it: $MKILL}${MFAT_ANY:+; a fatal in another process, not this row cause: $MFAT_ANY}; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-not printed}"
+  res ALL "monkey $MONKEY_EVENTS random events" 0 "the process was gone at the end of the stream with no removal line naming it and no new ANR of this app to explain it, so this row has a death with no cause; $PIDS; $WINDOW_NOTE${MFAT:+; a fatal naming this app: $MFAT}${MRM:+; nearest removal-shaped line: $MRM}${MKILL:+; an am_kill or lowmemorykiller line names it: $MKILL}${MFAT_ANY:+; a fatal in another process, not this row cause: $MFAT_ANY}; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-not printed}"
 else
-  res ALL "monkey $MONKEY_EVENTS random events" 1 "no crash, no new ANR, and the app was still running at the end of the stream; $PIDS; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-not printed}"
+  res ALL "monkey $MONKEY_EVENTS random events" 1 "no crash, no new ANR, and the app was still running at the end of the stream; $PIDS; $WINDOW_NOTE; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-not printed}"
 fi; shot 18-after-monkey
 # ANR-REPLAY: the seed the defect was seen on, replayed on purpose, twice - once undisturbed and once under the
 # main-thread sampler below, because the defect reproduces in about one run in three and a dump that stops the world can

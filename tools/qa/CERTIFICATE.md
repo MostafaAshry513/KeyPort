@@ -737,3 +737,36 @@ that dumps after one further keystroke is what would prove it.
 
 This is regression coverage, not a certificate: the nine step-1 rows are one step of 43, and the other 42 are where the
 remaining 98.2 points are.
+
+---
+
+## 2026-12-16 - run 49804973384 (landscape and dirty) on main
+
+- Product: `8b588c1f77ae735cc78279b45b4b4fff8c80fe8d`, build run `49803043832`
+- Harness: `b9054fc2f875f7036c69a0ad6916b77608d25a79` (branch `qa/land-keyboard-flow`)
+- Ledgers: `multi-landscape_rows.sh` and `multi-subfolder_restart_dirty.sh` from this run; each names the product sha, the
+  build run and the harness in its own header
+- Certified rows, all PASS in this run: L1A, L2A, L3A, L3bA, L5A, L6A, L7A, L8A, L9A, L1B, L2B, L3B, L3bB, L5B, L6B, L7B,
+  L8B, L9B, L6C, RD-SWITCH, RD-RESTART, RD-DIRTY - twenty landscape rows and three dirty rows
+- MANUAL, and so not certified: L4A and L4B, the split-view rows whose whole claim is a screenshot judgement
+
+Scope: at three geometries the app draws its editor status line before the soft keyboard is raised and still draws it with
+the keyboard up, with its top under 70% of the height - L6A y=328 of 1080 on both sides, L6B 550 then 219 of 720, L6C 1068
+then 523 of 1200, hidden=0 in all three; the find bar does not overlap that line (L2A find bottom 317 against status top 328,
+L2B 543 against 550); and the project root moves to the child folder, is restored after `am force-stop`, and a switch is
+refused while a tab holds unsaved edits with the root left where it was (RD-SWITCH, RD-RESTART, RD-DIRTY).
+
+Limits:
+
+- L6A's before and after tops are the same y (328), so the row proves the line stayed drawn and under the ceiling; it does
+  not prove it moved, nor that the editor was squeezed by any particular amount. L6B and L6C do move (550 to 219, 1068 to
+  523), so the squeeze itself is witnessed at those two geometries.
+- RD-DIRTY's refusal is read from the app's own `id=folder.dirty` event carrying the refusal sentence, with no
+  `id=folder.same`, plus the status node's text and bounds in the strip dump; the row does not claim the refusal was the only
+  thing on that screen.
+- The two MANUAL rows are uncovered by construction: nothing in this entry says the split view renders correctly at either
+  geometry, and the certificate must not be read as covering them.
+- The landscape row dismisses the keyboard it raises with Esc, and the row asserts the screen it reads is KeyPort's own before
+  reading anything from it; a run that found another app's window there would be NO-SIGNAL, not a verdict either way.
+
+Not covered: any geometry other than 2400x1080, 1604x720 and 2000x1200, and every row the two scripts do not declare.
