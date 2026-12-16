@@ -122,12 +122,17 @@ screen_setup
 python3 "$HERE/gen_pairs.py" --seed "$SEED" --extra "$EXTRA" > "$OUT/cases.txt"
 echo "screen=$SCREEN seed=$SEED cases=$(wc -l < "$OUT/cases.txt") build=$BUILD" | tee "$OUT/header.txt"
 n=0; fails=0; nosig=0
+# WHAT THIS RUN JUDGED, NOT ONLY WHAT IT RAN. The exit is FAIL-driven, so a run where a third of the cases measured
+# nothing still prints success, and "41 of 41 cases, 0 FAIL" reads as 41 judged. These counters are what let the final
+# sentence state the population the run can defend - cases judged, and for the rest, why nothing was measured.
+judged=0; passes=0; nsig_overlay=0; nsig_setup=0; nsig_other=0
 while read -r -u 3 sb doc term split ovl fold; do
   n=$((n+1)); id=$(printf '%s-%03d' "$SCREEN" $n); state="sidebar=$sb doc=$doc term=$term split=$split overlay=$ovl fold=$fold"
   fresh clear; apply $sb $doc $term $split $ovl $fold   # clear kept: this file's own fresh() always cleared, so the argument preserves what each case starts from
   dump "$id"; shot "$id"
   f=$(python3 "$HERE/layout_check.py" "$OUT/$id.xml" $([ "$ovl" != none ] && echo --no-overlap) | grep -v '^$' | tr '\n' ';')
   note=
+  nsclass=""   # why this case measured nothing, when it did: overlay / setup / other
   r=PASS; HARD=0   # HARD: a product fact (dead app, crash, portrait display). It survives a setup failure below.
   alive || { r=FAIL; f="app not running; $f"; HARD=1; }
   crashed "${ROWLOG:-}" && { r=FAIL; f="crash/ANR in logcat; $f"; HARD=1; }
@@ -178,7 +183,7 @@ while read -r -u 3 sb doc term split ovl fold; do
         # assertion it exists for measured nothing, and a note in the evidence column is invisible to every count that
         # reads this table. The word goes in the Result column, where the population sees it: never a PASS, and the
         # FAIL-only row gates stay green because nothing here went red. The terminal top is recorded unjudged.
-        [ "$r" = PASS ] && { r=NO-SIGNAL; f="NO-SIGNAL: overlay=$OVL_UP is up and covers the content view (its own nodes are in the dump), so the terminal chrome behind it is not measurable - the budget is the menu bar and the tab strip, and the overlay is neither; terminal top y=${TT:-0} of ${CH:-0}px recorded unjudged; the overlay is up and the app is alive"; }
+        [ "$r" = PASS ] && { r=NO-SIGNAL; nsclass=overlay; f="NO-SIGNAL: overlay=$OVL_UP is up and covers the content view (its own nodes are in the dump), so the terminal chrome behind it is not measurable - the budget is the menu bar and the tab strip, and the overlay is neither; terminal top y=${TT:-0} of ${CH:-0}px recorded unjudged; the overlay is up and the app is alive"; }
       elif [ "$ovl" = settings ]; then
         r=FAIL; f="the Settings page was expected to cover the window and its Theme row is not in the dump; $f"
       elif [ "${TT:-0}" -gt 0 ] && [ "${CH:-0}" -gt 0 ]; then
@@ -212,7 +217,7 @@ while read -r -u 3 sb doc term split ovl fold; do
   # blames the app for a state this row failed to build. A dead app, a crash or a portrait display is a product fact and
   # survives (HARD); everything else becomes NO-SIGNAL naming the setup that did not hold.
   if [ -n "${PANEL_SETUP:-}" ] && [ "$HARD" = 0 ]; then
-    r=NO-SIGNAL; f="NO-SIGNAL: $PANEL_SETUP; this cell measured the state it found rather than the one it set; app alive; was: ${f:-clean}"
+    r=NO-SIGNAL; nsclass=setup; f="NO-SIGNAL: $PANEL_SETUP; this cell measured the state it found rather than the one it set; app alive; was: ${f:-clean}"
   fi
   # states that must show the editor status bar: no overlay, bearing doc
   if [ "$ovl" = none ] && [ "$doc" != welcome ] && [ "$term" = none ] && ! grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/$id.xml"; then r=FAIL; f="status bar 'Ln x, Col y' missing; $f"; fi
@@ -220,8 +225,17 @@ while read -r -u 3 sb doc term split ovl fold; do
   if [ "$doc" = welcome ] && [ "$ovl" = none ] && [ "$split" = off ] && [ "$term" = none ] && ! grep -q 'Start typing' "$OUT/$id.xml"; then r=FAIL; f="Welcome text missing; $f"; fi
   # the menu bar and a tab must be present when nothing is meant to cover them (no overlay, no terminal-only squeeze)
   if [ "$ovl" = none ] && ! grep -q 'text="File"' "$OUT/$id.xml"; then r=FAIL; f="menu bar item File missing (covered or not drawn); $f"; fi
-  [ "$r" = FAIL ] && fails=$((fails+1))
-  [ "$r" = NO-SIGNAL ] && nosig=$((nosig+1))
+  case $r in
+    PASS) judged=$((judged+1)); passes=$((passes+1)) ;;
+    FAIL) judged=$((judged+1)); fails=$((fails+1)) ;;
+    NO-SIGNAL)
+      nosig=$((nosig+1))
+      case ${nsclass:-other} in
+        overlay) nsig_overlay=$((nsig_overlay+1)) ;;
+        setup)   nsig_setup=$((nsig_setup+1)) ;;
+        *)       nsig_other=$((nsig_other+1)) ;;
+      esac ;;
+  esac
   ev=${f:-clean}; [ -n "${note:-}" ] && ev="$ev; $note"
   echo "| $id | $state | $r | $ev | $id.png |" >> "$OUT/results.md"; echo "$id $r $state $ev"; row_window_close
   cleanup
@@ -251,5 +265,12 @@ if ! pmsg=$(python3 "$HERE/row_population_check.py" --cases "$OUT/cases.txt" --r
   echo "| $SCREEN-CASE-COUNT | every case in the list has a row | FAIL | the case list has $want cases and this run did not write a row for each; $pmsg | - |" >> "$OUT/results.md"; row_window_close
   fails=$((fails+1))
 fi
-echo "matrix $SCREEN: build=$BUILD seed=$SEED, $n of $want cases, $fails FAIL, $nosig NO-SIGNAL (a NO-SIGNAL row is never a PASS)" | tee -a "$OUT/header.txt"
+# THE SENTENCE A GREEN RUN IS ALLOWED TO MAKE. A NO-SIGNAL row is never a PASS and the exit is FAIL-driven, so
+# "41 of 41 cases, 0 FAIL" read as 41 judged when a third of them measured nothing. This states the population the run
+# can defend - judged, and why the rest measured nothing - in the job's own output and in the ledger the merge reads.
+# IT DOES NOT CHANGE THE COLOUR. Redding on a NO-SIGNAL would red every run until the overlay cases are reworked, which
+# is a separate decision; what a reader needs first is a green that cannot be mistaken for a full population.
+POP="matrix $SCREEN: build=$BUILD seed=$SEED, $n of $want cases, judged $judged ($passes PASS, $fails FAIL), measured nothing $nosig (overlay up $nsig_overlay, setup not established $nsig_setup, other $nsig_other) - a NO-SIGNAL row is never a PASS, so a green run says only that no case found a layout fault among the $judged it could judge"
+echo "$POP" | tee -a "$OUT/header.txt"
+printf '\n## population\n\n%s\n' "$POP" >> "$OUT/results.md"
 [ "$fails" = 0 ]
