@@ -305,28 +305,23 @@ run_flow() {
   # carries no text node at all, so the leg had no list to read and the row stopped NO-SIGNAL "no KeyPortLsp line".
   # 'File: Open Folder' is a command the app does have (MainActivity.kt:445's list), it runs from the palette whatever
   # has focus, and it opens the same picker at the granted root.
+  # THE APP'S OWN SWITCH PATH, NOT THE SYSTEM PICKER. Until this change the leg drove DocumentsUI: it handed the app a URI
+  # and the app never attempted a switch - run 49727872745's whole logcat holds two KeyPortLsp lines, both channel=ready, and
+  # zero id=folder.* events, so nothing was refused and the row could only read NO-SIGNAL on its own precondition. The tree
+  # carries the in-app route: "File: Open Subfolder" (MainActivity.kt:351) opens the app's own list, whose first row
+  # "Use this folder: /..." calls switchRoot - the function that says folder.dirty when a tab has unsaved edits
+  # (MainActivity.kt:2729-2734). Driving that list by its own rows is the switch this row exists to judge.
   cshift 44; sleep 2
-  type_text 'File: Open Folder'; sleep 1; key $ENTER; sleep 3
-  probe dirty-list || { blocked dirty "no readable hierarchy after 'File: Open Folder': $PROBE_WHY"; return 1; }
-  # THE PICKER IS DRIVEN BY TAPS, NOT BY KEY EVENTS. Run 49709642646 opened it correctly - dirty-list.xml is
-  # package="com.google.android.documentsui" at the child root, with "Files in sub" and inner.py - and then the DOWN and
-  # the two ENTERs did nothing: the picker is a touch UI, the app's own log shows focus back in EDITOR, and the window
-  # carried no KeyPortLsp line because no switch was ever attempted. Tapping the parent folder and then USE THIS FOLDER is
-  # the same route pick_sub already takes in this script.
-  control_tap dirty-parent-row 'KpFlow' || { blocked dirty 'the tap on the parent folder KpFlow did not land'; return 1; }; sleep 1.5
-  probe dirty-parent || { blocked dirty "no readable hierarchy in the parent list: $PROBE_WHY"; return 1; }
-  control_tap dirty-use 'USE THIS FOLDER' || { blocked dirty 'the tap on USE THIS FOLDER did not land'; return 1; }; sleep 2
-  # THE GRANT CONFIRMATION IS A DIALOG THE LEG HAS TO ANSWER. Run 49711339563's dirty-after.xml is the DocumentsUI
-  # confirmation - "Allow KeyPort to access files in KpFlow?", CANCEL and ALLOW - because granting the PARENT folder is a
-  # new grant, not the child root the earlier leg already held. Until ALLOW is tapped the app never sees a switch, which
-  # is why that window held no KeyPortLsp line at all. The dialog names itself, so the leg answers it and then reads.
-  probe dirty-confirm || { blocked dirty "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
-  # DOCUMENTSUI'S DIALOG AGAIN, SO THE NEEDLE NAMES IT: run 49727872745's needle row caught this guard as the bare word
-  # 'ALLOW' judged against dirty-confirm.xml, which belongs to com.google.android.documentsui.
-  if xml_has dirty-confirm 'package="com.google.android.documentsui"'; then
-    control_tap dirty-allow 'ALLOW' || { blocked dirty 'the tap on ALLOW in the grant confirmation did not land'; return 1; }
-    sleep 3
-  fi
+  type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 3
+  probe dirty-list || { blocked dirty "no readable hierarchy after 'File: Open Subfolder': $PROBE_WHY"; return 1; }
+  # THE LIST IS THE APP'S, AND IT SAYS SO BY PACKAGE: DocumentsUI would mean the command opened a picker and the app is
+  # still not the one switching, which is the shape this change exists to end.
+  xml_has dirty-list 'package="app.keyport.ide"' || { blocked dirty "the list after 'File: Open Subfolder' is not the app's own (dirty-list.xml) - a picker would put the switch back outside the app" fail; return 1; }
+  # DOWN TO THE PARENT, THEN MAKE IT THE PROJECT: the first row acts on the folder the list is showing, so the parent has to
+  # be the one on screen when it is tapped or the app answers folder.same instead of folder.dirty.
+  control_tap dirty-parent-row '../' || { blocked dirty "the tap on '../' in the app's own subfolder list did not land"; return 1; }; sleep 1.5
+  probe dirty-parent || { blocked dirty "no readable hierarchy in the app's parent list: $PROBE_WHY"; return 1; }
+  control_tap dirty-use 'Use this folder: /' || { blocked dirty "the tap on the app's 'Use this folder' row did not land"; return 1; }; sleep 2
   probe dirty-after || { blocked dirty "no readable hierarchy after the refused switch: $PROBE_WHY"; return 1; }
   # THE APP'S OWN EVENT IS THE WITNESS, AND THE SCREEN IS NOT. This row asserted the refusal sentence was in the accessibility
   # dump. Run 49093695487's dirty-after.xml carries no such text while logcat carries
