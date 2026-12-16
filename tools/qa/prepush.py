@@ -117,7 +117,21 @@ UNMEASURABLE_HERE = {
     'every gate member has passed once on its own': "needs GITHUB_REPOSITORY and a token to read each entry's run "
                                                     "ledger; the gate gate-entry job runs it, and its offline half "
                                                     "entry_fields_check runs here",
+    # MEASURED, NOT GUESSED, AND THE SECOND MEMBER OF THE SAME CLASS. host_all runs this subject as mutation_harness.py
+    # --self-test and then --helper over 89 subjects, and it took 99s at ee370860 on 2026-12-16 - the whole wall that runs
+    # this pass. A subject that costs the wall can never be RECORDED, and that is a fixed point rather than a slow run: the
+    # pass skips the greens, starts this one with whatever window is left, the wall lands inside it, and the next attempt
+    # does the same thing. That is what stopped every push on 16 December, and the resume record was blamed for it. It is
+    # named here rather than dropped, it is counted in the summary as NOT MEASURED HERE, and the gate's host job runs it.
+    'every helper can be broken': 'it runs mutation_harness --self-test then --helper over 89 subjects and took 99s on '
+                                  '2026-12-16, the whole wall that runs this pass, so it can never be recorded here; the '
+                                  'gate host job runs it',
 }
+
+# A SUBJECT NEAR THE WALL IS A FUTURE WEDGE, so the pass measures each one and says which are close. This is the number
+# the wall that runs the pass is documented at, minus headroom: a subject at or above it can still pass here, and it can
+# also be the one that never gets recorded on a slower machine.
+NEAR_WALL_SECONDS = 60.0
 
 
 def clear_harness_debris(root=None):
@@ -237,8 +251,37 @@ def load_record(path=None, tree=None, pid=None):
     return {k: v for k, v in (rec.get('green') or {}).items() if k in known}
 
 
-def save_record(green, path=None, tree=None, pid=None):
-    """Write the green set for this tree and pass. Never called with a subject that did not run green here."""
+def load_elapsed(path=None, tree=None, pid=None):
+    """Seconds each recorded subject took, under the same tree and pass as the green set, or {}. Same keys as
+    load_record, because a duration that does not belong to this tree and this pass is not a measurement of it."""
+    import json
+    path = path or RECORD
+    tree = tree if tree is not None else tree_id()
+    pid = pid if pid is not None else pass_id()
+    try:
+        rec = json.load(open(path, encoding='utf-8'))
+    except Exception:
+        return {}
+    if rec.get('tree') != tree or rec.get('pass') != pid:
+        return {}
+    known = set(registry())
+    out = {}
+    for k, v in (rec.get('elapsed') or {}).items():
+        if k in known:
+            try:
+                out[k] = float(v)
+            except (TypeError, ValueError):
+                continue
+    return out
+
+
+def save_record(green, path=None, tree=None, pid=None, elapsed=None):
+    """Write the green set for this tree and pass. Never called with a subject that did not run green here.
+
+    `elapsed` is how long each of those subjects took, when the caller measured it. It is recorded because the pass's own
+    failure mode is a subject whose cost approaches the wall, and a number that is never written down cannot show the next
+    one approaching.
+    """
     import json
     path = path or RECORD
     unknown = [k for k in green if k not in registry()]
@@ -248,6 +291,8 @@ def save_record(green, path=None, tree=None, pid=None):
     rec = {'tree': tree if tree is not None else tree_id(),
            'pass': pid if pid is not None else pass_id(),
            'green': dict(green)}
+    if elapsed:
+        rec['elapsed'] = {k: round(float(v), 1) for k, v in elapsed.items() if k in green}
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(rec, f, indent=1, sort_keys=True)
@@ -290,6 +335,14 @@ def self_test():
     save_record({reg[0]: 'then'}, rec, tree='TREE_A', pid='PASS_A')
     cases.append((load_record(rec, tree='TREE_A', pid='PASS_A') == {reg[0]: 'then'},
                   'a record written for this tree and this pass is read back'))
+    # A DURATION IS A MEASUREMENT OF A TREE TOO, so it is read under the same two keys as the green set. Two directions:
+    # it comes back with the greens it was written beside, and a changed tree voids it rather than carrying it over.
+    save_record({reg[0]: 'then'}, rec, tree='TREE_A', pid='PASS_A', elapsed={reg[0]: 12.34})
+    cases.append((load_elapsed(rec, tree='TREE_A', pid='PASS_A') == {reg[0]: 12.3},
+                  "a subject's measured seconds are read back with the green set recorded beside them"))
+    cases.append((load_elapsed(rec, tree='TREE_B', pid='PASS_A') == {},
+                  'a changed tree voids the recorded durations too, so a duration never describes another tree'))
+    save_record({reg[0]: 'then'}, rec, tree='TREE_A', pid='PASS_A')
     cases.append((load_record(rec, tree='TREE_B', pid='PASS_A') == {},
                   'a changed tree invalidates the whole record, not one subject'))
     cases.append((load_record(rec, tree='TREE_A', pid='PASS_B') == {},
@@ -392,24 +445,35 @@ def summary(names=None, runner=None, path=None):
         for label, why in sorted(UNMEASURABLE_HERE.items()):
             print('prepush: NOT MEASURED HERE - %s: %s' % (label, why), flush=True)
     done = load_record(path, tree, pid) if runner is None else {}
+    elapsed = load_elapsed(path, tree, pid) if runner is None else {}
     green = dict(done)
     skipped = 0
     red = []
+    if done:
+        # THE SKIP LINE CANNOT SHOW A MISMATCH, SO THE LINE THAT CAN GOES HERE. load_record has already refused the record
+        # unless its tree and pass are this tree and this pass, so printing a tree id beside every SKIP states something
+        # that cannot fail - and on 16 December it was read as a record from a different tree, which sent a reader after a
+        # bug that was not there. The record's identity is said once, here; each SKIP says only what it measured.
+        print('prepush: the record holds %d green subject(s) for this exact tree (%s) and this exact pass (%s); they are '
+              'skipped below and the rest run now' % (len(done), tree, pid[:12]), flush=True)
     for n in names:
         if runner is None and n in UNMEASURABLE_HERE:
             continue
         if n in done:
-            print('SKIP  ' + n + '  (green at tree %s, recorded %s)' % (tree, done[n]), flush=True)
+            print('SKIP  ' + n + '  (recorded green here at %s)' % done[n], flush=True)
             skipped += 1
             continue
         buf = io.StringIO()
         STATE['current'], STATE['index'], STATE['started'] = n, names.index(n) + 1, time.time()
+        started = time.time()
         with contextlib.redirect_stdout(buf):
             rc = run(n)
+        took = time.time() - started
         STATE['current'] = ''
         # FLUSHED PER LINE. A piped run buffers, so a pass that is interrupted - or one whose output is being read
         # while it runs - shows nothing at all until it exits, which is the same "no reading" shape as a silent check.
-        print(('PASS  ' if rc == 0 else 'FAIL  ') + n + ('' if rc == 0 else '  (exit %d)' % rc), flush=True)
+        print(('PASS  ' if rc == 0 else 'FAIL  ') + n + '  %.1fs' % took + ('' if rc == 0 else '  (exit %d)' % rc),
+              flush=True)
         if rc != 0:
             red.append(n)
             for line in buf.getvalue().rstrip().splitlines()[-40:]:
@@ -417,9 +481,10 @@ def summary(names=None, runner=None, path=None):
         else:
             STATE['done'] = len(green)
             green[n] = time.strftime('%Y-%m-%dT%H:%M:%S')
+            elapsed[n] = took
             if runner is None:
                 # WRITTEN AFTER EACH GREEN SUBJECT, because a pass that is killed by a wall keeps what it proved.
-                save_record(green, path, tree, pid)
+                save_record(green, path, tree, pid, elapsed)
     # A PASS MUST NOT DESCRIBE A TREE THAT MOVED UNDER IT. The mutation harness copies files beside their subjects, so a
     # subject that leaves a copy behind changes the tree the record is keyed to - and a record whose tree id does not
     # describe the bytes it was written on is worse than no record, because it is a skip with a provenance line that lies.
@@ -446,6 +511,18 @@ def summary(names=None, runner=None, path=None):
     if skipped:
         print('prepush: the %d skipped subject(s) were measured green at this exact tree and this exact pass; they were '
               'not measured in this run' % skipped)
+    if runner is None and elapsed:
+        # THE PASS'S OWN FAILURE MODE, MADE VISIBLE. A subject that costs the wall can never be recorded, so a pass that
+        # keeps ending INCOMPLETE at the same subject has no way out and looks like a stuck cache. Printing the slowest
+        # timed subjects puts the next one in view before it wedges a push.
+        slow = sorted(((v, k) for k, v in elapsed.items()), reverse=True)[:3]
+        print('prepush: slowest timed subject(s): %s' % ', '.join('%s %.1fs' % (k, v) for v, k in slow))
+        near = [(k, v) for v, k in slow if v >= NEAR_WALL_SECONDS]
+        if near:
+            print('prepush: NEAR THE WALL - %s at or over %.0fs. A subject that costs the wall that runs this pass can '
+                  'never be recorded, and the pass then ends INCOMPLETE at it forever; if it cannot be made cheaper it '
+                  'belongs in UNMEASURABLE_HERE with its measurement.'
+                  % (', '.join('%s (%.1fs)' % (k, v) for k, v in near), NEAR_WALL_SECONDS))
     return 1 if red else 0
 
 
