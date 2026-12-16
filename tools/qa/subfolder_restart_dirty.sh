@@ -315,6 +315,15 @@ run_flow() {
   control_tap dirty-parent-row 'KpFlow' || { blocked dirty 'the tap on the parent folder KpFlow did not land'; return 1; }; sleep 1.5
   probe dirty-parent || { blocked dirty "no readable hierarchy in the parent list: $PROBE_WHY"; return 1; }
   control_tap dirty-use 'USE THIS FOLDER' || { blocked dirty 'the tap on USE THIS FOLDER did not land'; return 1; }; sleep 2
+  # THE GRANT CONFIRMATION IS A DIALOG THE LEG HAS TO ANSWER. Run 49711339563's dirty-after.xml is the DocumentsUI
+  # confirmation - "Allow KeyPort to access files in KpFlow?", CANCEL and ALLOW - because granting the PARENT folder is a
+  # new grant, not the child root the earlier leg already held. Until ALLOW is tapped the app never sees a switch, which
+  # is why that window held no KeyPortLsp line at all. The dialog names itself, so the leg answers it and then reads.
+  probe dirty-confirm || { blocked dirty "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
+  if xml_has dirty-confirm 'ALLOW'; then
+    control_tap dirty-allow 'ALLOW' || { blocked dirty 'the tap on ALLOW in the grant confirmation did not land'; return 1; }
+    sleep 3
+  fi
   probe dirty-after || { blocked dirty "no readable hierarchy after the refused switch: $PROBE_WHY"; return 1; }
   # THE APP'S OWN EVENT IS THE WITNESS, AND THE SCREEN IS NOT. This row asserted the refusal sentence was in the accessibility
   # dump. Run 49093695487's dirty-after.xml carries no such text while logcat carries
