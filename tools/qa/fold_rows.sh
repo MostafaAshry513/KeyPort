@@ -18,6 +18,9 @@ CTRL=113; SHIFT=59; ALT=57
 # THE LIBRARY CALLS adb AND sleep BY NAME, and this driver's closure has to resolve them or lib_closure_check reds the push.
 # A pass-through is not a stub: `command adb` is the same binary this file already calls on every line above, so nothing
 # about the run changes - the names just resolve inside the driver instead of falling through to PATH from a lib.
+# READY_PATTERN IS THIS FILE'S OWN READINESS TEST, not the library's wider one: every row here starts from `fresh clear`, and
+# a cleared app sits on Welcome, so the library's `Ln [0-9]+, Col|Welcome` would call that screen ready where this file's
+# copy kept waiting for the status line. The conversion keeps the member's behaviour; it does not inherit the library's.
 adb()   { command adb "$@"; }
 sleep() { command sleep "$@"; }
 declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
@@ -98,13 +101,16 @@ anrwait() { # dismiss an ANR dialog by its Wait button ONLY (never Close app/OK 
 refocus() { anrwait && { adb shell input tap 540 900; sleep 0.3; }; return 0; }   # tap only after a dialog was dismissed: a blind tap in landscape (FOLD8) hit the Settings rail and opened settings.json, which then stole FOLD10 (sharding gate 47153594924)
 waitnode(){ # wait until dump $1 has a node matching $2 (ERE on text/content-desc)
   local i; for i in $(seq 1 20); do tap_text "$1" "$2" >/dev/null && return 0; sleep 0.3; done; return 1; }
-# THE COLD START IS THE LIBRARY'S, WITH THE TWO THINGS THIS FILE HAD. Both are options on lib/ready.inc.sh now:
+# THE COLD START IS THE LIBRARY'S, WITH THE THREE THINGS THIS FILE HAD. All are options on lib/ready.inc.sh now:
 # READY_FG makes the wait require the app in the foreground (the launcher's ANR dialog can cover a screen whose status line
 # is still in the dump, and a row that types into that types into the dialog), and READY_ANR_RETRY gives a second window
-# after a dialog that was seen and dismissed - this file's boot2 retry. Its own fgsnap/fg_wait stay because other legs in
-# this file call fg_wait directly.
+# after a dialog that was seen and dismissed - this file's boot2 retry. READY_PATTERN keeps this file's readiness test, the
+# status line, instead of the library's wider `Ln ...|Welcome`: every row here starts from `fresh clear` and a cleared app
+# sits on Welcome, so the wider predicate would call the cleared screen ready and the rows would type into it. Its own
+# fgsnap/fg_wait stay because other legs in this file call fg_wait directly.
 READY_FG="$PKG"
 READY_ANR_RETRY=1
+READY_PATTERN='Ln [0-9]+, Col'
 . "$(dirname "$0")/lib/ready.inc.sh"
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
