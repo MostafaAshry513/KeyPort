@@ -268,9 +268,18 @@ fi
 # THE SENTENCE A GREEN RUN IS ALLOWED TO MAKE. A NO-SIGNAL row is never a PASS and the exit is FAIL-driven, so
 # "41 of 41 cases, 0 FAIL" read as 41 judged when a third of them measured nothing. This states the population the run
 # can defend - judged, and why the rest measured nothing - in the job's own output and in the ledger the merge reads.
-# IT DOES NOT CHANGE THE COLOUR. Redding on a NO-SIGNAL would red every run until the overlay cases are reworked, which
-# is a separate decision; what a reader needs first is a green that cannot be mistaken for a full population.
-POP="matrix $SCREEN: build=$BUILD seed=$SEED, $n of $want cases, judged $judged ($passes PASS, $fails FAIL), measured nothing $nosig (overlay up $nsig_overlay, setup not established $nsig_setup, other $nsig_other) - a NO-SIGNAL row is never a PASS, so a green run says only that no case found a layout fault among the $judged it could judge"
-echo "$POP" | tee -a "$OUT/header.txt"
-printf '\n## population\n\n%s\n' "$POP" >> "$OUT/results.md"
+# THE SENTENCE ITSELF DOES NOT CHANGE THE COLOUR; THE RULE BELOW IT DOES, AND ONLY ON THE TWO CLASSES THE RUN CANNOT
+# DEFEND. Redding on every NO-SIGNAL would red every run until the overlay cases are reworked, which is why the overlay
+# class stays green and named - it is a state the case itself dispatched. A setup gap or an unclassified one is not that:
+# nothing about the case explains it, so a run carrying one cannot read as a full population.
+# THE COLOUR FOLLOWS THE POPULATION, NOT ONLY THE FAILS. A green run is allowed to say only what it judged, and it is not
+# allowed to say it over cases that measured nothing for a reason nobody classified: "overlay up" is a state the case itself
+# dispatched, so those cases are named and stay green, while "setup not established" and "other" are a harness or a
+# classification gap the run cannot defend - and a run that cannot say why a case measured nothing reds here rather than
+# reading as 41 of 41. This is the last surviving "absent input is a pass" shape in this runner, and it is closed by
+# colouring the population the sentence already states.
+if [ "$nsig_other" -gt 0 ] || [ "$nsig_setup" -gt 0 ]; then
+  echo "| $SCREEN-POPULATION | every case that measured nothing has a reason the run can defend | FAIL | measured nothing $nosig: overlay up $nsig_overlay (a state the case dispatched, named and left green), setup not established $nsig_setup, other $nsig_other - the last two are gaps this run cannot defend, so it cannot read as a full population | - |" >> "$OUT/results.md"
+  fails=$((fails+1))
+fi
 [ "$fails" = 0 ]
