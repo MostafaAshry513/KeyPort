@@ -55,6 +55,12 @@ jobs:
   # differ. build_guard.py is the check; its self-test runs with it.
   build-guard:
     runs-on: ubuntu-latest
+    # THE PRODUCT SHA IS THE BUILD'S, AND IT LEAVES THIS JOB. A dispatch that names no product_sha still knows which commit
+    # the APK was built from - the guard reads it from the build run - so the rows job can stamp a ledger that names its
+    # build instead of "product unknown". Run 49757456657 wrote four results.md files that said exactly that while this job
+    # named 6c3ce185 and 49757279374 in the same run, which is a ledger no certificate can cite.
+    outputs:
+      build_sha: ${{ steps.guard.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
       - name: Read the build run's commit
@@ -70,11 +76,13 @@ jobs:
             core.exportVariable('BUILD_BRANCH', build.head_branch || '');
             core.info(`build run ${runId}: ${build.name} of ${build.head_sha} (${build.head_branch})`);
       - name: The APK build is the commit this run is about
+        id: guard
         run: |
           python3 tools/qa/build_guard.py --self-test
           python3 tools/qa/build_guard.py --ref-sha "${{ inputs.product_sha || github.sha }}" \
             --workflow-sha "$GITHUB_SHA" --build-run "${{ inputs.build_run_id }}" \
             --build-name "$BUILD_NAME" --build-sha "$BUILD_SHA" --build-branch "$BUILD_BRANCH"
+          echo "sha=$BUILD_SHA" >> "$GITHUB_OUTPUT"
   prep:
     needs: build-guard
     runs-on: ubuntu-latest
@@ -178,7 +186,7 @@ jobs:
           GROUP: ${{ inputs.group }}
 
   rows:
-    needs: prep
+    needs: [build-guard, prep]
     runs-on: ubuntu-latest
     # THE SDK ROOT IS WRITTEN OUT IN THE CACHE PATH, NOT NAMED AS A JOB ENV. Two steps have to agree about it, and a
     # job-level `env: ANDROID_SDK_ROOT:` would be the obvious way - except that unassigned_reads_check treats a name a
@@ -379,7 +387,7 @@ jobs:
           # THE LEDGER NAMES ITS OWN BUILD (lib/provenance.inc.sh). Without these two the row job can only know the harness sha from
           # GITHUB_SHA, and a results.md then says nothing about which product commit or which build run it measured - the reason a
           # certificate had to be checked against sixteen hand-forwarded artifacts on 2026-12-13.
-          QA_PRODUCT_SHA: ${{ inputs.product_sha }}
+          QA_PRODUCT_SHA: ${{ inputs.product_sha || needs.build-guard.outputs.build_sha }}
           QA_BUILD_RUN_ID: ${{ inputs.build_run_id }}
         with:
           api-level: ${{ inputs.api_level || '34' }}
