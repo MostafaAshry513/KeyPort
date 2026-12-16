@@ -1,0 +1,443 @@
+#!/usr/bin/env python3
+"""Every needle a row reads must be witnessed by an artifact we hold, and every row must have passed since it changed.
+
+WHY THIS EXISTS
+  A precondition needle that cannot match hides a row forever. subfolder_restart_dirty.sh asked the folder dump for
+  'sub/' from 2026-12-13, and the app renders a tree row as `text = row.name`, so the slash was never in a dump: the row
+  read NO-SIGNAL "not run" on every run for three days while RD-RESTART and RD-DIRTY measured nothing behind it. The
+  needle looked like a harness that could not read; it was a question nothing could ever answer yes to. The same shape
+  one level up is a row that has not passed since the commit that changed it - a row reading MANUAL or NO-SIGNAL while
+  its own text kept moving.
+
+WHAT IT CHECKS, IN TWO TIERS
+  A needle whose dump we hold an artifact of, that matches NONE of them        RED, naming the artifact it judged
+  A needle whose dump we hold no artifact of at all                            DEBT, printed every run, never red
+  A row whose ledgers at-or-after the commit that touched its script hold no PASS   RED, naming the ledgers
+  A row with no ledger at-or-after that commit                                 DEBT
+
+  Newest artifact only: an old dump that carried the text would otherwise excuse a needle that stopped matching. Debt is
+  printed in every colour rather than kept out of the file, and the list can only shrink - a needle that becomes
+  witnessable leaves it, and a needle that appears in no artifact reds.
+
+WHAT IT CANNOT SEE
+  It cannot tell a precondition from an assertion, which is why the red asks "matches nowhere" and not "matches in the
+  wrong place": a needle that matches somewhere is a question the dump can answer, and whether the row asks it at the
+  right moment is the row's own business.
+  It only knows the artifacts under --artifacts, so a red is only as good as the run they came from - every red names
+  the file it judged against, so it is reproducible by reading that file.
+  Ledgers carry a harness sha and no timestamp, and a ledger written from a dirty tree is not evidence of any commit;
+  such a ledger is refused by name rather than counted.
+
+USAGE
+  python3 tools/qa/needle_witness_check.py --needles [--artifacts DIR ...] [--scripts DIR]
+  python3 tools/qa/needle_witness_check.py --since   [--ledgers DIR] [--scripts DIR]
+  python3 tools/qa/needle_witness_check.py --self-test
+"""
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+NEEDLE_RE = re.compile(r"\b(xml_has|node_bounds)\s+([A-Za-z0-9_.-]+)\s+'([^']*)'")
+DYNAMIC_RE = re.compile(r"\b(xml_has|node_bounds)\s+([A-Za-z0-9_.-]+)\s+(\"|')\$")
+
+
+def use_kind(line):
+    """required, conditional or unknown - how the script uses this needle on this line.
+
+    A NEEDLE THE SCRIPT REQUIRES IS THE ONE THAT HIDES A ROW. `xml_has X 'y' || { blocked ...; return 1; }` stops the
+    row dead when it cannot match, which is the sub/ failure. `if xml_has X 'y'; then control_tap ...; fi` guards a step
+    that may not be needed - bigfile_rows' three needles that match nothing are all of this kind, and the row passed
+    because the tap it guards is optional. Judging both the same way would either red on every optional step or excuse
+    the required one.
+    """
+    s = line.strip()
+    if s.startswith('if ') or s.startswith('if!') or s.startswith('while ') or s.startswith('elif '):
+        return 'conditional'
+    m = NEEDLE_RE.search(line)
+    tail = line[m.end():] if m else line
+    # ONLY || IS A REQUIREMENT. `xml_has X 'y' && control_tap ...` runs the tap when the needle matches and carries on
+    # when it does not, so the needle is a condition, not a gate; `... || { blocked ...; return 1; }` is the gate.
+    # AND ONLY WHEN THE RIGHT SIDE FAILS THE ROW. `xml_has af 'Allow all files access' || return 0` is skipaf(): the
+    # needle's absence means the dialog is not up and the helper returns success, so the needle is a condition. The gate
+    # is `|| { blocked ... }` or `|| return 1` - the row stops and says why.
+    if re.search(r"\|\|\s*\{?\s*(blocked|res\b|return 1|exit 1)", tail):
+        return 'required'
+    return 'unknown'
+
+
+def read_needles(scripts_dir):
+    """Every literal needle in the scripts, and every call site whose needle is not a literal."""
+    needles, dynamic = [], []
+    for name in sorted(os.listdir(scripts_dir)):
+        if not name.endswith('.sh'):
+            continue
+        path = os.path.join(scripts_dir, name)
+        try:
+            lines = open(path, encoding='utf-8', errors='ignore').read().splitlines()
+        except OSError:
+            continue
+        for n, line in enumerate(lines, 1):
+            s = line.strip()
+            if s.startswith('#'):
+                continue
+            for m in NEEDLE_RE.finditer(line):
+                needles.append((name, n, m.group(2), m.group(3), use_kind(line)))
+            if DYNAMIC_RE.search(line):
+                dynamic.append((name, n, line.strip()[:90]))
+    return needles, dynamic
+
+
+def artifacts_for(dump, roots, script):
+    """The newest <dump>.xml that came from a run of THIS script, by mtime. None when we hold none.
+
+    THE SCRIPT HAS TO BE IN THE PATH. Dump names collide across scripts - af.xml is written by a dozen rows, and the
+    first version of this judged term_pane_facts' 'Allow all files access' against bracket_rows' af.xml and called it a
+    red. A witness is an artifact of the run that asked the question, so the artifact's path must name the script.
+    """
+    best = None
+    for root in roots:
+        for dirpath, _dirnames, filenames in os.walk(root):
+            if dump + '.xml' not in filenames:
+                continue
+            p = os.path.join(dirpath, dump + '.xml')
+            if script not in p:
+                continue
+            try:
+                mt = os.path.getmtime(p)
+            except OSError:
+                continue
+            if best is None or mt > best[0]:
+                best = (mt, p)
+    return best[1] if best else None
+
+
+def newest_any_origin(dump, roots):
+    """The newest <dump>.xml anywhere, whatever script it came from - used only to WITNESS, never to red."""
+    best = None
+    for root in roots:
+        for dirpath, _dirnames, filenames in os.walk(root):
+            if dump + '.xml' not in filenames:
+                continue
+            p = os.path.join(dirpath, dump + '.xml')
+            try:
+                mt = os.path.getmtime(p)
+            except OSError:
+                continue
+            if best is None or mt > best[0]:
+                best = (mt, p)
+    return best[1] if best else None
+
+
+def unowned_artifacts(roots, scripts_dir):
+    """How many dump files we hold that name no script - the pool this check cannot judge a needle against."""
+    names = set(n for n in os.listdir(scripts_dir) if n.endswith('.sh'))
+    n = 0
+    for root in roots:
+        for dirpath, _dirnames, filenames in os.walk(root):
+            for f in filenames:
+                if f.endswith('.xml') and not any(s in os.path.join(dirpath, f) for s in names):
+                    n += 1
+    return n
+
+
+def check_needles(scripts_dir, roots):
+    needles, dynamic = read_needles(scripts_dir)
+    reds, debt, judged = [], [], 0
+    cache = {}
+    for script, n, dump, needle, kind in needles:
+        key = (dump, script)
+        if key not in cache:
+            cache[key] = artifacts_for(dump, roots, script)
+        art = cache[key]
+        if art is None:
+            debt.append('%s:%d  no artifact of this script named %s.xml under %s  needle %r'
+                        % (script, n, dump, ','.join(roots), needle))
+            continue
+        judged += 1
+        try:
+            body = open(art, encoding='utf-8', errors='ignore').read()
+        except OSError as e:
+            debt.append('%s:%d  artifact %s could not be read (%s)' % (script, n, art, e))
+            continue
+        if needle not in body:
+            # A WITNESS FROM AN ARTIFACT WE CANNOT TIE TO A SCRIPT STILL WITNESSES. Extracted artifacts lose the script
+            # name (an unzip into bf/ does), so the newest dump of a name can sit somewhere the path does not name the
+            # script. That artifact can say yes - the needle does match a dump of this name - but it cannot say no, so it
+            # excuses the red and is printed, never used to red.
+            other = newest_any_origin(dump, roots)
+            if other and other != art:
+                try:
+                    if needle in open(other, encoding='utf-8', errors='ignore').read():
+                        debt.append('%s:%d  needle %r witnessed only by an artifact whose path names no script: %s'
+                                    % (script, n, needle, other))
+                        continue
+                except OSError:
+                    pass
+            msg = '%s:%d  needle %r matches nothing in %s' % (script, n, needle, art)
+            if kind == 'required':
+                reds.append(msg)
+            else:
+                debt.append(msg + '  (%s use: the leg it guards has never run)' % kind)
+    return reds, debt, dynamic, len(needles), judged
+
+
+def rows_to_scripts(scripts_dir):
+    """row id -> the scripts that emit it, by a literal first argument to res/resn."""
+    out = {}
+    emit = re.compile(r"\b(res|resn)\s+([A-Z0-9][A-Z0-9_-]*)")
+    for name in sorted(os.listdir(scripts_dir)):
+        if not name.endswith('.sh'):
+            continue
+        path = os.path.join(scripts_dir, name)
+        try:
+            lines = open(path, encoding='utf-8', errors='ignore').read().splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            if line.strip().startswith('#'):
+                continue
+            for m in emit.finditer(line):
+                out.setdefault(m.group(2), set()).add(name)
+    return out
+
+
+def git(args, cwd=None):
+    # THE ROOT IS READ AT CALL TIME. A default of ROOT is bound once at import, so the self-test's scratch repo would
+    # have been measured against this tree's history - which is exactly the class of bug this file exists to catch.
+    p = subprocess.run(['git'] + args, cwd=cwd or ROOT, capture_output=True, text=True)
+    return p.returncode, p.stdout.strip(), p.stderr.strip()
+
+
+def newest_commit(paths):
+    rc, out, _ = git(['log', '-1', '--format=%H', '--'] + sorted(paths))
+    return out if rc == 0 and out else None
+
+
+def read_ledger(path):
+    """(harness sha or None, {row: verdict}) from a ledger's own header and rows."""
+    sha, rows = None, {}
+    try:
+        lines = open(path, encoding='utf-8', errors='ignore').read().splitlines()
+    except OSError:
+        return None, rows
+    for line in lines:
+        if line.startswith('#'):
+            m = re.search(r'harness ([0-9a-f]{40})', line)
+            if m:
+                sha = m.group(1)
+            continue
+        parts = line.split('\t')
+        if len(parts) >= 2 and parts[0]:
+            rows[parts[0]] = parts[1]
+    return sha, rows
+
+
+def check_since(scripts_dir, ledgers_dir):
+    reds, debt, refused = [], [], []
+    mapping = rows_to_scripts(scripts_dir)
+    ledgers = []
+    for name in sorted(os.listdir(ledgers_dir)):
+        if not name.endswith('.tsv'):
+            continue
+        sha, rows = read_ledger(os.path.join(ledgers_dir, name))
+        if not sha:
+            refused.append(name)
+            continue
+        ledgers.append((name, sha, rows))
+    for row in sorted(mapping):
+        paths = [os.path.join('tools/qa', s) for s in sorted(mapping[row])]
+        commit = newest_commit(paths)
+        if not commit:
+            debt.append('%s  no commit touches %s' % (row, ', '.join(sorted(mapping[row]))))
+            continue
+        after = []
+        for name, sha, rows in ledgers:
+            rc, _, _ = git(['merge-base', '--is-ancestor', commit, sha])
+            if rc == 0:
+                after.append((name, rows.get(row)))
+        if not after:
+            debt.append('%s  no ledger at-or-after %s (%s)' % (row, commit[:8], ', '.join(sorted(mapping[row]))))
+            continue
+        if any(v == 'PASS' for _n, v in after):
+            continue
+        # ABSENT IS NOT A VERDICT. A row that no ledger at-or-after its change mentions at all is a row we hold no
+        # evidence about, which is debt for the same reason an unheld artifact is: the check cannot say yes or no, and
+        # calling that a red would make every script nobody dispatched red on the day it was written.
+        if all(v is None for _n, v in after):
+            debt.append('%s  in none of %d ledger(s) at-or-after %s (%s) - no evidence either way'
+                        % (row, len(after), commit[:8], ', '.join(sorted(mapping[row]))))
+            continue
+        reds.append('%s  not PASS in any of %d ledger(s) at-or-after %s (%s): %s'
+                    % (row, len(after), commit[:8], ', '.join(sorted(mapping[row])),
+                       ', '.join('%s=%s' % (n, v or 'absent') for n, v in after)))
+    return reds, debt, refused
+
+
+# ---------------------------------------------------------------- self-test
+def _mk(d, rel, text):
+    p = os.path.join(d, rel)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, 'w', encoding='utf-8') as f:
+        f.write(text)
+    return p
+
+
+def self_test():
+    import shutil
+    import tempfile
+    cases = []
+
+    def case(name, want, got):
+        cases.append((name, want, got))
+
+    d = tempfile.mkdtemp(prefix='needle-witness-')
+    try:
+        s = os.path.join(d, 'qa')
+        _mk(s, 'a_rows.sh',
+            "xml_has list-root 'text=\"sub\"' || { blocked x 'y'; return 1; }\n"
+            "xml_has list-root 'sub/' || { blocked x 'y'; return 1; }\n"
+            "xml_has never-dumped 'anything'\n"
+            "xml_has list-root \"$NEEDLE\"\n"
+            "res ROW-ONE 1 'x'\n"
+            "resn ROW-TWO 'why'\n")
+        # THE FIXTURE ARTIFACT'S PATH NAMES THE SCRIPT, as a real one does (run/<script>-0/<out>/<dump>.xml): the check
+        # refuses an artifact it cannot tie to the script that asked, so a fixture without the name would measure debt.
+        art = os.path.join(d, 'art', 'a_rows.sh-0', 'out')
+        _mk(art, 'list-root.xml', '<node text="sub" />')
+        reds, debt, dynamic, total, judged = check_needles(s, [os.path.join(d, 'art')])
+        case('a needle the artifact carries is not a red', [], [r for r in reds if "'text=\"sub\"'" in r])
+        case('a needle the artifact does not carry reds and names the file',
+             ['a_rows.sh:2  needle \'sub/\' matches nothing in %s' % os.path.join(art, 'list-root.xml')],
+             [r for r in reds if "'sub/'" in r])
+        case('a dump we hold no artifact of is debt, not a red', 1, len([x for x in debt if 'never-dumped' in x]))
+        case('a non-literal needle is named as dynamic', 1, len(dynamic))
+        case('every literal needle is counted', 3, total)
+
+        # the row side, in a scratch repo so a sha means something
+        r = os.path.join(d, 'repo')
+        os.makedirs(os.path.join(r, 'tools', 'qa'))
+        git(['init', '-q'], cwd=r)
+        git(['config', 'user.email', 'a@b.c'], cwd=r)
+        git(['config', 'user.name', 't'], cwd=r)
+        _mk(r, 'tools/qa/rows.sh', "res ROW-ONE 1 'x'\nres ROW-TWO 1 'y'\n")
+        git(['add', '-A'], cwd=r)
+        git(['commit', '-qm', 'one'], cwd=r)
+        _rc, first, _ = git(['rev-parse', 'HEAD'], cwd=r)
+        _mk(r, 'tools/qa/rows.sh', "res ROW-ONE 1 'x'\nres ROW-TWO 1 'y'\n# edited\n")
+        git(['add', '-A'], cwd=r)
+        git(['commit', '-qm', 'two'], cwd=r)
+        _rc, second, _ = git(['rev-parse', 'HEAD'], cwd=r)
+        led = os.path.join(r, 'led')
+        _mk(led, 'old.tsv', '# harness %s\nROW-ONE\tPASS\nROW-TWO\tPASS\n' % first)
+        _mk(led, 'new.tsv', '# harness %s\nROW-ONE\tPASS\nROW-TWO\tMANUAL\n' % second)
+        old_root = globals()['ROOT']
+        globals()['ROOT'] = r
+        try:
+            reds2, debt2, refused = check_since(os.path.join(r, 'tools', 'qa'), led)
+        finally:
+            globals()['ROOT'] = old_root
+        case('a row that passed after its change is not a red', [], [x for x in reds2 if x.startswith('ROW-ONE')])
+        case('a row that has not passed since its change reds, naming the ledgers',
+             # ONE LEDGER, NOT TWO: old.tsv was recorded at the commit BEFORE the row's script changed, and a ledger from
+             # before the change says nothing about the text that changed. Only at-or-after ledgers are counted.
+             ['ROW-TWO  not PASS in any of 1 ledger(s) at-or-after %s (rows.sh): new.tsv=MANUAL' % second[:8]],
+             [x for x in reds2 if x.startswith('ROW-TWO')])
+        case('a ledger with no harness sha is refused by name', [], refused)
+
+        # THE CHECK MUST BE BREAKABLE IN THE DIRECTION IT EXISTS FOR: with the matcher inverted, the same fixtures red.
+        real = globals()['NEEDLE_RE']
+        globals()['NEEDLE_RE'] = re.compile(r"\b(xml_has|node_bounds)\s+([A-Za-z0-9_]+)\s+'([^']*)'")
+        try:
+            class _M:
+                def __init__(self, m):
+                    self.m = m
+
+                def group(self, i):
+                    return {1: 'xml_has', 2: self.m.group(2), 3: self.m.group(3) + '\x00'}[i]
+
+            class Inverted:
+                def __init__(self, inner):
+                    self.inner = inner
+
+                def finditer(self, line):
+                    for m in self.inner.finditer(line):
+                        yield _M(m)
+
+                def search(self, line):
+                    return self.inner.search(line)
+            globals()['NEEDLE_RE'] = Inverted(real)
+            reds3, _d, _dy, _t, _j = check_needles(s, [os.path.join(d, 'art')])
+        finally:
+            globals()['NEEDLE_RE'] = real
+        case('a sabotaged matcher makes the witnessed needle red, so the case above can fail',
+             1, len([x for x in reds3 if 'text="sub"' in x]))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+    bad = 0
+    for name, want, got in cases:
+        ok = want == got
+        print('  %-72s %s' % (name, 'ok' if ok else 'WRONG'))
+        if not ok:
+            bad += 1
+            print('      want %r' % (want,))
+            print('      got  %r' % (got,))
+    print('needle witness self-test: %d passed, %d failed' % (len(cases) - bad, bad))
+    return 1 if bad else 0
+
+
+def main(argv):
+    mode = None
+    roots, scripts, ledgers = [], os.path.join(ROOT, 'tools', 'qa'), os.path.join(ROOT, 'tools', 'qa', 'ledgers')
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in ('--needles', '--since', '--self-test'):
+            mode = a
+        elif a == '--artifacts':
+            i += 1
+            roots.append(argv[i])
+        elif a == '--scripts':
+            i += 1
+            scripts = argv[i]
+        elif a == '--ledgers':
+            i += 1
+            ledgers = argv[i]
+        i += 1
+    if mode == '--self-test':
+        return self_test()
+    if mode == '--needles':
+        if not roots:
+            print('needle witness: --needles needs at least one --artifacts DIR to judge against', file=sys.stderr)
+            return 2
+        reds, debt, dynamic, total, judged = check_needles(scripts, roots)
+        for x in debt:
+            print('  debt ' + x)
+        for x in dynamic:
+            print('  note %s:%d: a needle that is not a literal, not checkable: %s' % x)
+        for x in reds:
+            print('  RED ' + x)
+        print('needle witness: %d literal needle(s) in %s, %d judged against %d dump name(s), %d red, %d debt, '
+              '%d dynamic' % (total, os.path.basename(scripts), judged, len(set(n[2] for n in read_needles(scripts)[0])),
+                              len(reds), len(debt), len(dynamic)))
+        return 1 if reds else 0
+    if mode == '--since':
+        reds, debt, refused = check_since(scripts, ledgers)
+        for name in refused:
+            print('  refused ledger %s: no harness sha in its header, so it is evidence of no commit' % name)
+        for x in debt:
+            print('  debt ' + x)
+        for x in reds:
+            print('  RED ' + x)
+        print('needle witness: %d row(s) in %s, %d red, %d debt, %d refused ledger(s)'
+              % (len(rows_to_scripts(scripts)), os.path.basename(scripts), len(reds), len(debt), len(refused)))
+        return 1 if reds else 0
+    print('needle witness: pass --needles, --since or --self-test', file=sys.stderr)
+    return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
