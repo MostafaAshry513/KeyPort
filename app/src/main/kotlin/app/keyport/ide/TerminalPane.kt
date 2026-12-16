@@ -334,6 +334,25 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         android.util.Log.i("KeyPort", "term: shell restarted after exit cwd=$startedCwd")
     }
 
+    /**
+     * The "shell" toy command: a fresh local shell in the same root, at the pane's current size, when this pane has none.
+     *
+     * It is the way back from a deliberate exit - the user typed exit and the pane sat at the local prompt with no shell
+     * behind it - and it is separate from the one restart offer an unexpected death leaves, which this must neither
+     * spend nor revive. One log line per outcome, so a row can name the branch it took rather than infer it from the
+     * screen.
+     */
+    private fun startToyShell() {
+        val c = emu?.mColumns ?: lastCols
+        val r = emu?.mRows ?: lastRows
+        if (!startShell(c, r)) {
+            android.util.Log.i("KeyPort", "term: shell toy failed cwd=$startedCwd cols=$c rows=$r")
+            print("Could not start a shell here.\r\n"); prompt()
+            return
+        }
+        android.util.Log.i("KeyPort", "term: shell toy started cwd=$startedCwd cols=$c rows=$r")
+    }
+
     /** SSH from the palette or a shortcut: works from the real shell tab too. */
     fun sshConnect(target: String) { ui.post { leaveShell("sshConnect"); connect(target) } }
     /** Shows (generating on first use) the SSH public key without ending a live session, the same as typing `key`. */
@@ -790,6 +809,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
                 "ssh                   reconnect to last target\r\n" +
                 "key                   show + copy public key\r\n" +
                 "forget                forget pinned host key of last target\r\n" +
+                "shell                 start a local shell in this folder\r\n" +
                 "Ctrl+Shift+V paste, Ctrl+Shift+C copy screen, Shift+PgUp/PgDn scroll\r\n" +
                 "Ctrl+Shift+Space select/copy mode, Ctrl+Shift+F search scrollback\r\n" +
                 "Ctrl+Shift+` new terminal, Ctrl+PgUp/PgDn switch, Ctrl+Shift+W close\r\n" +
@@ -798,6 +818,15 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
             "forget" -> {
                 vault.lastTarget()?.let { vault.forgetHostKey(it.substringAfter("@")) }
                 print("Host key forgotten.\r\n"); prompt()
+            }
+            "shell" -> {
+                if (shell != null) {
+                    // Unreachable from the prompt - the PTY owns the keys while a shell is alive - but the command must
+                    // never start a second shell if some future path reaches the dispatcher: two shells would be two
+                    // readers on one emulator.
+                    android.util.Log.i("KeyPort", "term: shell toy refused, shell already alive")
+                    print("A shell is already running here.\r\n"); prompt()
+                } else startToyShell()
             }
             "ssh" -> {
                 val t = parts.getOrNull(1) ?: vault.lastTarget()
