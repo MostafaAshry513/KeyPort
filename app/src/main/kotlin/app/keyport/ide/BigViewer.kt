@@ -38,7 +38,11 @@ class BigViewerState(val title: String, val file: File) {
             try {
                 val idx = LargeFileIndex.build(file)
                 index = idx
-                status = "${idx.lineCount} lines"
+                // THE HEADER SAYS WHERE YOU ARE, NOT ONLY HOW LONG THE FILE IS. It used to report the line count and
+                // nothing else, so a viewer you had jumped into the middle of still read "120000 lines": the screen
+                // could not say which part of the file it was showing, and the two rows about moving in it had to be
+                // judged from a screenshot. The count stays, as the second half of the sentence.
+                status = "line 1 of ${idx.lineCount}"
             } catch (e: Throwable) { error = e.message ?: "cannot read file" }
         }.start()
     }
@@ -48,7 +52,17 @@ class BigViewerState(val title: String, val file: File) {
         top = top.coerceIn(0, maxOf(0, n - 1))
     }
 
-    fun jump(line: Int) { top = line; clampTop() }
+    /**
+     * The window's first line, written wherever the window moves. [top] changes in exactly two places - [jump] and a
+     * successful [find] - so the position is written in one helper both call, rather than beside each move where the
+     * next one added would forget it.
+     */
+    private fun sayPosition() {
+        val n = index?.lineCount ?: return
+        status = "line ${top + 1} of $n"
+    }
+
+    fun jump(line: Int) { top = line; clampTop(); sayPosition() }
 
     @Volatile private var findGen = 0
 
@@ -60,7 +74,8 @@ class BigViewerState(val title: String, val file: File) {
         Thread {
             val hit = try { idx.find(q, from) } catch (_: Throwable) { null }
             if (g != findGen) return@Thread   // a newer keypress started another search; this result is stale
-            if (hit != null) { top = hit; status = "match at line ${hit + 1}   (n = next)" } else status = "no match for \"$q\""
+            // The match is a move, so the header carries the new position and then says what the move was.
+            if (hit != null) { top = hit; sayPosition(); status += "   match (n = next)" } else status = "no match for \"$q\""
         }.start()
     }
 
