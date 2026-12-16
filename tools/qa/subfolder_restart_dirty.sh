@@ -288,7 +288,14 @@ run_flow() {
   # up when the palette chord was sent, and the row stopped NO-SIGNAL on an app that had logged nothing at all. A leg that
   # walked on from there would have measured a switch nobody attempted; it stops here and says what is on screen instead.
   [ "$DIRTY_OPENED" != no ] || { blocked dirty "the file is not in the editor after the open: dirty-open.xml does not carry inner.py, and the logcat window since the leg started carries neither 'tm: source.python' nor 'sig: line='" fail; return 1; }
-  if [ "$DIRTY_OPENED" = screen ] && xml_has dirty-open 'text="Files"'; then blocked dirty 'the system picker is up, not the editor, so the character and the chord below would go to it (dirty-open.xml)' fail; return 1; fi
+  # THE PICKER IS ITS PACKAGE, NOT THE WORD "Files". This guard asked the dump for text="Files" and matched the app's OWN
+  # side-rail label: run 49705862715's dirty-open.xml carries "Files", "Search", "Git", "Run", "Devices", "Settings", "sub"
+  # and "inner.py" - the editor with its explorer - and the guard called that the system picker and stopped four dispatches
+  # on it. A DocumentsUI dump names its own package, so that is the needle: package="com.android.documentsui".
+  if [ "$DIRTY_OPENED" = screen ] && xml_has dirty-open 'package="com.android.documentsui"'; then
+    blocked dirty 'the system picker is up, not the editor, so the character and the chord below would go to it (dirty-open.xml)' fail
+    return 1
+  fi
   type_text 'x'; sleep 1                                            # a character that is never saved
   # THE PICKER, NOT THE ABSENT PALETTE COMMAND. With the root on the child folder this opens at that root, so the first row is
   # "Use this folder: /sub", the DOWN below reaches "../" and the two ENTERs descend to the parent list and grant "/" - which
