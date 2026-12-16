@@ -214,14 +214,18 @@ run_flow() {
   STAGE=0
   cshift 43; sleep 3
   probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
-  xml_has picker-open 'USE THIS FOLDER' || { blocked picker 'Ctrl+Shift+O did not reach the folder picker'; return 1; }
+  # THE NEEDLE NAMES WHOSE WINDOW IT MEANS: this dump is com.google.android.documentsui's, and the question is only whether
+  # the picker came up, so the picker's package is the assertion (the merge job's needle witness redded the bare word).
+  xml_has picker-open 'package="com.google.android.documentsui"' || { blocked picker 'Ctrl+Shift+O did not reach the folder picker'; return 1; }
   if ! xml_has picker-open 'KpFlow'; then
     control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land (reader: $PROBE_WHY; see picker-doc.xml)"; return 1; }; sleep 1
   fi
   control_tap picker-folder KpFlow || { blocked picker 'the tap on KpFlow did not land'; return 1; }; sleep 1
   control_tap picker-use 'USE THIS FOLDER' || { blocked picker 'the tap on USE THIS FOLDER did not land'; return 1; }; sleep 2
   probe picker-confirm || { blocked picker-confirm "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
-  if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
+  # Same rule as the picker-open needle above: the confirmation is DocumentsUI's own window, so the guard names its package
+  # and the tap stays on the exact label.
+  if xml_has picker-confirm 'package="com.google.android.documentsui"'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
   probe opened || { blocked project "no readable hierarchy after the grant: $PROBE_WHY"; return 1; }
   xml_has opened 'flow.py' || { blocked project 'flow.py did not appear in the tree after the grant (see opened.xml)' fail; return 1; }
   frame opened

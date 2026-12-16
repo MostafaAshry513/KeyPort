@@ -1121,9 +1121,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SPISO | split_rows.sh | 158 | asserting | - | - | - |
 | SPLIT-FOLD-14 | split_rows.sh | 185 | asserting | - | - | R13 |
 | SPLIT-FOLD-15 | split_rows.sh | 189 | asserting | - | - | R13 |
-| SUB-BACK | subfolder_back_to_root.sh | 247 | asserting | - | - | R18 |
-| SUB-OPEN | subfolder_switch.sh | 228 | asserting | - | - | R18 |
-| SUB-SWITCH | subfolder_switch.sh | 250 | asserting | - | - | R18 |
+| SUB-BACK | subfolder_back_to_root.sh | 249 | asserting | - | - | R18 |
+| SUB-OPEN | subfolder_switch.sh | 232 | asserting | - | - | R18 |
+| SUB-SWITCH | subfolder_switch.sh | 254 | asserting | - | - | R18 |
 | T03-COLLIDE | tree_rows.sh | 119 | asserting | - | OPKG | R03 |
 | T03-COPY | tree_rows.sh | 143 | asserting | - | - | R03 |
 | T03-DEL | tree_rows.sh | 159 | asserting | - | - | R03 |
@@ -1161,13 +1161,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TEP-CWD-ROOT | terminal_exec_probe.sh | 245 | asserting | - | - | F06 |
 | TEP-CWD-SUB | terminal_exec_probe.sh | 291 | asserting | - | - | F06 |
 | TEP-WITNESS | terminal_exec_probe.sh | 221 | asserting | - | - | F06 |
-| TERM-CONTINUES | term_newroot_explicit.sh | 431 | asserting | - | SUB_T (proximity) | R18 |
-| TERM-CONTINUES | term_newroot_explicit.sh | 432 | asserting | - | SUB_T (proximity) | R18 |
+| TERM-CONTINUES | term_newroot_explicit.sh | 439 | asserting | - | SUB_T (proximity) | R18 |
+| TERM-CONTINUES | term_newroot_explicit.sh | 440 | asserting | - | SUB_T (proximity) | R18 |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 157 | manual | - | - | - |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 159 | control | - | - | - |
-| TERM-EXPLICIT | term_newroot_explicit.sh | 399 | asserting | - | KEY_MARK (proximity) | R18 |
+| TERM-EXPLICIT | term_newroot_explicit.sh | 407 | asserting | - | KEY_MARK (proximity) | R18 |
 | TERM-FS-READ | term_probe_rows.sh | 141 | asserting | - | - | - |
-| TERM-NEWROOT | term_newroot_explicit.sh | 482 | asserting | - | - | R18 |
+| TERM-NEWROOT | term_newroot_explicit.sh | 490 | asserting | - | - | R18 |
 | TERM-NOTICE-UNGRANTED | term_notice_ungranted.sh | 185 | asserting | - | LSP_N (proximity) | F06 |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 148 | manual | - | - | - |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 149 | asserting | - | - | - |

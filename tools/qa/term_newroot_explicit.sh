@@ -149,6 +149,13 @@ probe() { # a dump of the screen, with the platform dumper's own failure answere
   return 1
 }
 xml_has() { grep -q -- "$2" "$OUT/$1.xml" 2>/dev/null; }
+# A ROW IN THE PICKER'S OWN DUMP, ASKED THE WAY THE TAP ASKS FOR IT: a node whose text is exactly this folder name, in
+# DocumentsUI's own window. The guard that decides whether to open Documents first used to ask for the bare word, which a
+# breadcrumb, a search field or another window's label can satisfy; the first attempt to tighten it asked for the picker's
+# package instead, which is true of EVERY picker dump including the device root listing, so the Documents tap was skipped
+# and the next tap had no row to land on (run 49780024602: picker-open.xml and picker-folder.xml byte-identical, neither
+# carrying a KpFlow node). The predicate is now the row itself, so the guard skips the tap only when the row is there.
+doc_row() { grep -q "text=\"$2\"[^>]*package=\"com.google.android.documentsui\"" "$OUT/$1.xml" 2>/dev/null; }
 control_tap() { local name=$1 label=$2 xy
   probe "$name" || return 2
   xy=$(python3 - "$OUT/$name.xml" "$label" <<'PYC'
@@ -235,11 +242,12 @@ run_flow() {
   skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
   cshift 43; sleep 3
   probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
-  # THE SAME RULE AS THE ALLOW NEEDLE BELOW: this dump is com.google.android.documentsui's, so a bare 'KpFlow' can be
-  # satisfied by any node carrying the word - a breadcrumb, a search field, the app's own label behind a dialog. The test
-  # asks for the picker's package and keeps the tap on the folder it already used.
-  if ! xml_has picker-open 'package="com.google.android.documentsui"'; then control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land ($PROBE_WHY)"; return 1; }; sleep 1; fi
-  control_tap picker-folder KpFlow || { blocked picker 'the tap on KpFlow did not land'; return 1; }; sleep 1
+  # THE GUARD ASKS FOR THE ROW THE TAP WILL HIT, NOT FOR WHOSE WINDOW THIS IS. "Is this dump DocumentsUI's?" is true of
+  # the device root listing as well, so it cannot decide whether the folder is on screen - and it does not: the picker
+  # opens on the root listing whenever the last-used folder is not remembered (run 49780024602 opened on
+  # sdk_gphone64_x86_64 with Pictures, Music, Documents and no KpFlow, and the tap after it had nothing to land on).
+  if ! doc_row picker-open KpFlow; then control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land ($PROBE_WHY)"; return 1; }; sleep 1; fi
+  control_tap picker-folder KpFlow || { blocked picker "the picker dump carries no KpFlow row to tap, and a missing row is not a failed tap (picker-folder.xml; reader: ${PROBE_WHY:-ok})"; return 1; }; sleep 1
   control_tap picker-use 'USE THIS FOLDER' || { blocked picker 'the tap on USE THIS FOLDER did not land'; return 1; }; sleep 2
   probe picker-confirm || { blocked picker-confirm "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
   # THE NEEDLE NAMES WHOSE UI IT MEANS. This guard asked the dump for the bare word 'ALLOW' and the merge job's needle
