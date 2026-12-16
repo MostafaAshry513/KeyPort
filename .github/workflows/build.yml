@@ -362,8 +362,23 @@ jobs:
       # red for the right reason, which is the only thing that makes its green mean anything.
       - name: Unit test census (decides the build)
         if: always()
+        # THE VERDICT GOES TO THE LOG AS WELL AS THE SUMMARY, and it is a tee rather than a redirect so the summary keeps
+        # exactly what it kept before: if this reporter has a bug, the artifact a person already reads is no worse than it
+        # was today. Run 49171444058 is why - the build reded on the test count and `gh run view --log-failed` printed the
+        # script, the env dump and "Process completed with exit code 1" and not one line of the verdict, so the cause had
+        # to be reconstructed from the workflow and the diff. A gate that decides the build should say why in the log the
+        # person opens when it reds.
+        #
+        # NOT A FILE AND TWO CATS: with `set -e`, a non-zero exit from the census would skip both cats, so the verdict
+        # would be missing from exactly the runs that failed. The process substitution's status is ignored and the step's
+        # status stays the census's own, which is what decides the build.
+        #
+        # TEE IS ASYNCHRONOUS, and that is the one thing to watch if this block ever prints a long list: the process
+        # substitution is a separate process, so a census with hundreds of lines could race the step's exit and lose its
+        # tail in the summary. Five runs with a handful of lines lost nothing (QA). If it ever grows, the fix is a wait or
+        # a trailing sleep inside the step, not a different shape - the tee is what makes the summary and the log agree.
         run: |
-          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY' > >(tee -a "$GITHUB_STEP_SUMMARY")
           import glob, os, sys, xml.etree.ElementTree as ET
           # NO EXPECTED FAILURES. The four that used to be listed here were recovered by the in-loop flush in
           # kp-arm-idleflush2 (91bc543, run 47704711124) and are green. EXPECTED is empty rather than deleted because the
@@ -466,7 +481,7 @@ jobs:
           # build 48272827438 on 9551026 reported tests_reported=501 in 81 classes with 0 failing, and its CENSUS.txt carries
           # tests_expected=500 with verdict=incomplete, this constant going stale on the first tree with the new method.
           # 502 = 501 + PureLogicTest.ctrlFOnAnOpenBarSelectsTheQuerySoTheNextTypingReplacesIt (the Ctrl+F re-select commit).
-          EXPECTED_TESTS = 505   # +3 text typed with no tab (adopt, empty clear, tab left alone); +4 the find cap's floor, its exact-at-cap case, the caret inside a capped result, the 1 MB budget; +1 the refuse log line; +1 Ctrl+F re-select
+          EXPECTED_TESTS = 508   # +3 the save guard's length-first refusal in SaveGuardTest; +3 text typed with no tab (adopt, empty clear, tab left alone); +4 the find cap's floor, its exact-at-cap case, the caret inside a capped result, the 1 MB budget; +1 the refuse log line; +1 Ctrl+F re-select
           # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
           # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
           # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose
