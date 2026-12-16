@@ -65,6 +65,11 @@ TARGETS = {
     'generator_selfread_check.py':  ('probe', 10),
     # The two helpers below are the ANR arm's and the cold-start split's: each self_test drives its filter (or its
     # arithmetic) through the function named here, so breaking that function has to red the fixture.
+    # SIX CALLS, MEASURED BY WRAPPING use_kind AND RUNNING THE self_test, which is the method the header states: the
+    # fixture tree holds three needles and each is classified once in the real pass and once in the sabotaged pass that
+    # proves the cases above can fail. use_kind decides required / conditional / unknown, which is the whole difference
+    # between a red and a debt line here, so breaking it has to red the fixture.
+    'needle_witness_check.py':      ('use_kind', 6),
     'anr_stallwatch.py':            ('watch_file', 2),
     # The window arithmetic is the helper this self_test drives: every case asks it which moment a stall belongs to and
     # whether the leg's own hold is accounted for, so breaking window_report has to red the fixture.

@@ -33,6 +33,7 @@ USAGE
   python3 tools/qa/needle_witness_check.py --since   [--ledgers DIR] [--scripts DIR]
   python3 tools/qa/needle_witness_check.py --self-test
 """
+import datetime
 import os
 import re
 import subprocess
@@ -40,6 +41,12 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+# THE ALLOWANCE RULES ARE NOT REWRITTEN HERE. allowance_check.declarations is the reader the gate's aggregate uses and
+# control_assert.allowance_until is the date rule the leg reader uses; a second copy of either is a rule the gate never
+# runs, which is how two readers came to disagree about the same declaration.
+from allowance_check import declarations  # noqa: E402
+from control_assert import allowance_until  # noqa: E402
 NEEDLE_RE = re.compile(r"\b(xml_has|node_bounds)\s+([A-Za-z0-9_.-]+)\s+'([^']*)'")
 DYNAMIC_RE = re.compile(r"\b(xml_has|node_bounds)\s+([A-Za-z0-9_.-]+)\s+(\"|')\$")
 
@@ -211,9 +218,24 @@ def git(args, cwd=None):
     return p.returncode, p.stdout.strip(), p.stderr.strip()
 
 
+_NEWEST = {}
+
+
 def newest_commit(paths):
-    rc, out, _ = git(['log', '-1', '--format=%H', '--'] + sorted(paths))
-    return out if rc == 0 and out else None
+    # MEMOISED BY THE SCRIPT SET: 682 rows are emitted by 130 scripts, so the same question is asked a dozen times over.
+    key = tuple(sorted(paths))
+    if key not in _NEWEST:
+        rc, out, _ = git(['log', '-1', '--format=%H', '--'] + list(key))
+        _NEWEST[key] = out if rc == 0 and out else None
+    return _NEWEST[key]
+
+
+def commit_time(sha):
+    """The commit's own timestamp, cached - a cheap filter before the ancestry question is asked."""
+    if sha not in _TIME:
+        rc, out, _ = git(['show', '-s', '--format=%ct', sha])
+        _TIME[sha] = int(out) if rc == 0 and out.strip().isdigit() else 0
+    return _TIME[sha]
 
 
 def read_ledger(path):
@@ -235,8 +257,36 @@ def read_ledger(path):
     return sha, rows
 
 
+def live_allowances(scripts_dir):
+    """{row id: the allowance's last day} for every declaration this tree carries that is still in date."""
+    out = {}
+    today = datetime.date.today()
+    for name in sorted(os.listdir(scripts_dir)):
+        if not name.endswith('.sh'):
+            continue
+        try:
+            decls, _unexplained = declarations(os.path.join(scripts_dir, name))
+        except Exception:
+            continue
+        for rid, block in decls:
+            until = allowance_until(block)
+            if until is None:
+                continue
+            try:
+                d = datetime.date(*[int(x) for x in until.split('-')])
+            except (ValueError, TypeError):
+                continue
+            if d >= today:
+                out[rid] = until
+    return out
+
+
+_TIME = {}
+
+
 def check_since(scripts_dir, ledgers_dir):
     reds, debt, refused = [], [], []
+    live = live_allowances(scripts_dir)
     mapping = rows_to_scripts(scripts_dir)
     ledgers = []
     for name in sorted(os.listdir(ledgers_dir)):
@@ -253,8 +303,14 @@ def check_since(scripts_dir, ledgers_dir):
         if not commit:
             debt.append('%s  no commit touches %s' % (row, ', '.join(sorted(mapping[row]))))
             continue
+        # A CHEAP FILTER BEFORE THE ANCESTRY QUESTION. merge-base per (row, ledger) is 15,000 git calls on this tree and
+        # took 44s; a ledger recorded before the row's commit cannot be at-or-after it, so its own timestamp settles most
+        # pairs without git, and only the survivors ask the real question.
+        ct = commit_time(commit)
         after = []
         for name, sha, rows in ledgers:
+            if commit_time(sha) < ct:
+                continue
             rc, _, _ = git(['merge-base', '--is-ancestor', commit, sha])
             if rc == 0:
                 after.append((name, rows.get(row)))
@@ -263,6 +319,23 @@ def check_since(scripts_dir, ledgers_dir):
             continue
         if any(v == 'PASS' for _n, v in after):
             continue
+        # MANUAL IS NOT A RED, AND A DECLARED NO-SIGNAL IS DEBT. The matrix already distinguishes a row that could not be
+        # measured from one that failed, and a row carrying a live no-signal declaration with its own date is a gap
+        # somebody wrote down and allowance_check keeps in date. Neither is a row that has stopped passing since it
+        # changed; both are rows we hold no verdict about. FAIL is a verdict, and an undeclared NO-SIGNAL is a row that
+        # measured nothing and told nobody - those two are the reds.
+        if any(v == 'FAIL' for _n, v in after):
+            reds.append('%s  FAIL in a ledger at-or-after %s (%s): %s'
+                        % (row, commit[:8], ', '.join(sorted(mapping[row])),
+                           ', '.join('%s=%s' % (n, v) for n, v in after if v == 'FAIL')))
+            continue
+        if any(v == 'NO-SIGNAL' for _n, v in after):
+            if row in live:
+                debt.append('%s  NO-SIGNAL, declared with an allowance until %s' % (row, live[row]))
+            else:
+                reds.append('%s  NO-SIGNAL in a ledger at-or-after %s and no live declaration for it: %s'
+                            % (row, commit[:8], ', '.join('%s=%s' % (n, v) for n, v in after if v == 'NO-SIGNAL')))
+            continue
         # ABSENT IS NOT A VERDICT. A row that no ledger at-or-after its change mentions at all is a row we hold no
         # evidence about, which is debt for the same reason an unheld artifact is: the check cannot say yes or no, and
         # calling that a red would make every script nobody dispatched red on the day it was written.
@@ -270,8 +343,10 @@ def check_since(scripts_dir, ledgers_dir):
             debt.append('%s  in none of %d ledger(s) at-or-after %s (%s) - no evidence either way'
                         % (row, len(after), commit[:8], ', '.join(sorted(mapping[row]))))
             continue
-        reds.append('%s  not PASS in any of %d ledger(s) at-or-after %s (%s): %s'
-                    % (row, len(after), commit[:8], ', '.join(sorted(mapping[row])),
+        # WHAT IS LEFT IS MANUAL, OR ABSENT FROM SOME LEDGERS AND MANUAL IN THE REST: the matrix's own word for a row
+        # nobody could measure, which is debt with the ledgers named rather than a red.
+        debt.append('%s  MANUAL in the ledger(s) at-or-after %s (%s): %s'
+                    % (row, commit[:8], ', '.join(sorted(mapping[row])),
                        ', '.join('%s=%s' % (n, v or 'absent') for n, v in after)))
     return reds, debt, refused
 
@@ -340,11 +415,14 @@ def self_test():
         finally:
             globals()['ROOT'] = old_root
         case('a row that passed after its change is not a red', [], [x for x in reds2 if x.startswith('ROW-ONE')])
-        case('a row that has not passed since its change reds, naming the ledgers',
-             # ONE LEDGER, NOT TWO: old.tsv was recorded at the commit BEFORE the row's script changed, and a ledger from
-             # before the change says nothing about the text that changed. Only at-or-after ledgers are counted.
-             ['ROW-TWO  not PASS in any of 1 ledger(s) at-or-after %s (rows.sh): new.tsv=MANUAL' % second[:8]],
-             [x for x in reds2 if x.startswith('ROW-TWO')])
+        # MANUAL IS NOT A RED. ROW-TWO is MANUAL in the one ledger recorded after its script changed - the matrix's own
+        # word for a row nobody could measure - so it is debt naming the ledger, and the red cases are FAIL and an
+        # undeclared NO-SIGNAL. ONE LEDGER, NOT TWO: old.tsv was recorded at the commit BEFORE the change, and a ledger
+        # from before the change says nothing about the text that changed.
+        case('a row that is MANUAL after its change is not a red', [], [x for x in reds2 if x.startswith('ROW-TWO')])
+        case('the same row is debt, naming the ledger and its verdict',
+             ['ROW-TWO  MANUAL in the ledger(s) at-or-after %s (rows.sh): new.tsv=MANUAL' % second[:8]],
+             [x for x in debt2 if x.startswith('ROW-TWO')])
         case('a ledger with no harness sha is refused by name', [], refused)
 
         # THE CHECK MUST BE BREAKABLE IN THE DIRECTION IT EXISTS FOR: with the matcher inverted, the same fixtures red.

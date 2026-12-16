@@ -259,7 +259,10 @@ run_flow() {
   STAGE=2
   # THE WINDOW IS MARKED BEFORE THE LEG, so "exactly one folder.dirty" is a claim about this switch and not about the run.
   DMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
-  cshift 33; sleep 1; key 123; sleep 0.5; key $ENTER; sleep 2      # explorer, last row (inner.py), Enter
+  # OPEN THE FILE BY TAPPING ITS ROW, NOT WITH END+ENTER. Run 49689409823's dirty-open.xml carries "Files" and "Search" -
+  # the system picker - so the END+ENTER meant to open inner.py opened the folder chooser instead, and the character this
+  # leg types went into the picker. The row is the only one under the child root and its text is the file's name.
+  control_tap dirty-file 'inner.py' || { blocked dirty 'the tap on inner.py did not land'; return 1; }; sleep 2
   probe dirty-open || { blocked dirty "no readable hierarchy after opening the file: $PROBE_WHY"; return 1; }
   # THE FILE HAS TO BE IN THE EDITOR BEFORE THE LEG CAN TYPE INTO IT. Run 49687682689's dirty-open.xml carries "Files" and
   # "Search" - the system picker, not the editor - so the character this leg types went to the picker, the picker was still
