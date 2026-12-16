@@ -268,17 +268,27 @@ run_flow() {
   # source.python and starting pylsp at 02:23:29: the tap brings the picker up, and the file opens after it returns. There
   # is no grant line and no SecurityException in that window, so nothing says the persisted access was lost - the leg was
   # simply reading the screen too early. It waits for the editor now, up to six dumps a second apart, and only then judges.
-  for _i in 1 2 3 4 5 6; do
+  _t0=$(date +%s)
+  while [ $(( $(date +%s) - _t0 )) -lt 25 ]; do
     probe dirty-open && xml_has dirty-open 'inner.py' && break
     sleep 1
   done
   probe dirty-open || { blocked dirty "no readable hierarchy after opening the file: $PROBE_WHY"; return 1; }
+  # THE APP'S OWN OPEN SIGNAL COUNTS TOO. Run 49700303812 closed the picker at 02:23:13 and then logged "lsp: starting
+  # pylsp", "tm: source.python -> resolved" and "sig: line=0 col=0" at 02:23:29 - sixteen seconds after the tap - so a
+  # wait that reads only the dump can still be looking at the picker while the file is open behind it. Either witness is
+  # enough, and the guard below only fires when neither is there.
+  DIRTY_OPENED=no
+  xml_has dirty-open 'inner.py' && DIRTY_OPENED=screen
+  if [ "$DIRTY_OPENED" = no ] && tail -n +$(( ${DMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -qE 'tm: source\.python|sig: line='; then
+    DIRTY_OPENED=logcat
+  fi
   # THE FILE HAS TO BE IN THE EDITOR BEFORE THE LEG CAN TYPE INTO IT. Run 49687682689's dirty-open.xml carries "Files" and
   # "Search" - the system picker, not the editor - so the character this leg types went to the picker, the picker was still
   # up when the palette chord was sent, and the row stopped NO-SIGNAL on an app that had logged nothing at all. A leg that
   # walked on from there would have measured a switch nobody attempted; it stops here and says what is on screen instead.
-  xml_has dirty-open 'inner.py' || { blocked dirty "the file is not in the editor after the open: dirty-open.xml does not carry inner.py (the tab or the status line names the open file)" fail; return 1; }
-  if xml_has dirty-open 'text="Files"'; then blocked dirty 'the system picker is up, not the editor, so the character and the chord below would go to it (dirty-open.xml)' fail; return 1; fi
+  [ "$DIRTY_OPENED" != no ] || { blocked dirty "the file is not in the editor after the open: dirty-open.xml does not carry inner.py, and the logcat window since the leg started carries neither 'tm: source.python' nor 'sig: line='" fail; return 1; }
+  if [ "$DIRTY_OPENED" = screen ] && xml_has dirty-open 'text="Files"'; then blocked dirty 'the system picker is up, not the editor, so the character and the chord below would go to it (dirty-open.xml)' fail; return 1; fi
   type_text 'x'; sleep 1                                            # a character that is never saved
   # THE PICKER, NOT THE ABSENT PALETTE COMMAND. With the root on the child folder this opens at that root, so the first row is
   # "Use this folder: /sub", the DOWN below reaches "../" and the two ENTERs descend to the parent list and grant "/" - which
