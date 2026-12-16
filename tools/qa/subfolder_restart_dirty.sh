@@ -265,8 +265,13 @@ run_flow() {
   # THE PICKER, NOT THE ABSENT PALETTE COMMAND. With the root on the child folder this opens at that root, so the first row is
   # "Use this folder: /sub", the DOWN below reaches "../" and the two ENTERs descend to the parent list and grant "/" - which
   # is the switch this row needs refused. The row still proves the root did not move (dirty-after.xml carries inner.py).
-  cshift 43; sleep 3
-  probe dirty-list || { blocked dirty "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
+  # THE PALETTE, NOT THE CHORD. With focus in the EDITOR the chord opened nothing: run 49685364782's dirty-list.xml
+  # carries no text node at all, so the leg had no list to read and the row stopped NO-SIGNAL "no KeyPortLsp line".
+  # 'File: Open Folder' is a command the app does have (MainActivity.kt:445's list), it runs from the palette whatever
+  # has focus, and it opens the same picker at the granted root.
+  cshift 44; sleep 2
+  type_text 'File: Open Folder'; sleep 1; key $ENTER; sleep 3
+  probe dirty-list || { blocked dirty "no readable hierarchy after 'File: Open Folder': $PROBE_WHY"; return 1; }
   key $DOWN; sleep 0.5                                              # from "Use this folder: /sub" to "../"
   probe dirty-parent-row || { blocked dirty "no readable hierarchy on the parent row: $PROBE_WHY"; return 1; }
   key $ENTER; sleep 1.5                                             # descend to the parent list
