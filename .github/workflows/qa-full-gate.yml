@@ -108,9 +108,15 @@ jobs:
   # when they differ. build_guard.py is the check; its self-test runs with it.
   build-guard:
     runs-on: ubuntu-latest
+    # THE SHA THE GUARD VERIFIED IS THE PRODUCT SHA, and until now it died with this job. The rows jobs need it to
+    # stamp their ledgers (lib/provenance.inc.sh), and a dispatch that names no product_sha has no other source for it
+    # that does not re-derive the answer from the same API call.
+    outputs:
+      build_sha: ${{ steps.read.outputs.build_sha }}
     steps:
       - uses: actions/checkout@v4
       - name: Read the build run's commit
+        id: read
         uses: actions/github-script@v7
         with:
           script: |
@@ -125,6 +131,7 @@ jobs:
               throw new Error(`build_run_id ${runId} is not a workflow run in this repo (HTTP ${e.status})`);
             }
             core.exportVariable('BUILD_SHA', build.head_sha || '');
+            core.setOutput('build_sha', build.head_sha || '');
             core.exportVariable('BUILD_NAME', build.name || '');
             core.exportVariable('BUILD_BRANCH', build.head_branch || '');
             core.info(`build run ${runId}: ${build.name} of ${build.head_sha} (${build.head_branch})`);
@@ -215,6 +222,17 @@ jobs:
     # the aggregate on purpose: a partial ledger from a cancelled job must never count, which is the
     # absence-read-as-success shape. If this cancels again, measure where it was before touching the number.
     timeout-minutes: ${{ matrix.script == 'merged_flip_rows.sh' && 70 || 45 }}
+    # THE LEDGER NAMES THE BUILD IT MEASURED, AND THIS JOB EXPORTED NEITHER HALF. lib/provenance.inc.sh writes the top
+    # line of a ledger from QA_PRODUCT_SHA and QA_BUILD_RUN_ID; qa-multi.yml has exported both since 2026-12-13 and
+    # this workflow never did, so run 49944467327 wrote two ledgers reading "product unknown, build run unknown
+    # (provenance gap: no QA_PRODUCT_SHA in this job's environment)" while its dispatch had named build 49845460744 /
+    # product 6b1a6a2e. A reader holding only those bytes could not tie one row to an apk, and the question "which
+    # build did the gate measure" had to be answered from the dispatcher's memory instead of the artifact. The
+    # product sha is the guard's own answer when the dispatch names none, so the stamp cannot drift from the sha the
+    # guard verified.
+    env:
+      QA_PRODUCT_SHA: ${{ inputs.product_sha || needs.build-guard.outputs.build_sha }}
+      QA_BUILD_RUN_ID: ${{ inputs.build_run_id }}
     steps:
       - uses: actions/checkout@v4
 
@@ -413,6 +431,11 @@ jobs:
     needs: build-guard
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Same stamp as the rows job: this ledger is written inline rather than by a row script, so it would otherwise be
+    # the one artifact in the gate that names a build run and no product.
+    env:
+      QA_PRODUCT_SHA: ${{ inputs.product_sha || needs.build-guard.outputs.build_sha }}
+      QA_BUILD_RUN_ID: ${{ inputs.build_run_id }}
     steps:
       - uses: actions/checkout@v4
       - name: Get debug APK from the build run
@@ -469,7 +492,11 @@ jobs:
           C=$(grep -c '^| CONV.*| FAIL |' split-out/converter-check.txt 2>/dev/null || true)
           if [ ! -s split-out/converter-check.txt ]; then C=1; fi
           printf '| APK-STATIC | apk_check.py on the exact APK (no device): %s PASS, %s FAIL (expect 0); the release-APK check DBG1 FAILS by itself when no release APK is given, it is not skipped; converter_tests.py --self-check: %s FAIL row(s) (expect 0) | %s | apk-check.txt, converter-check.txt |\n' "$P" "$F" "$C" "$([ "$F" = 0 ] && [ "$C" = 0 ] && echo PASS || echo FAIL)" >> $f
-          printf 'apk-static: 1 rows\n\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> $f
+          # The product line goes first and the legacy "Tested build: run N" line stays last: the aggregate reads that
+          # one with `tail -1`, and two readers of the same file must not disagree about which line is the anchor.
+          printf 'apk-static: 1 rows\n\nTested build: product %s, build run %s, harness %s, run %s\n' \
+            "${QA_PRODUCT_SHA:-unknown}" "${QA_BUILD_RUN_ID:-unknown}" "${GITHUB_SHA:-unknown}" "${GITHUB_RUN_ID:-unknown}" >> $f
+          printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> $f
       - uses: actions/upload-artifact@v4
         if: always()
         with:
