@@ -114,7 +114,9 @@
     "no_signal": 0,
     "no_signal_ids": []
    },
-   "review_by": "2026-12-18"
+   "review_by": "2026-12-18",
+   "run_commit_rewritten_as": {"old_commit": "764dc8c72e0da469cac6e463e5b572cefd13b0ac", "old_tree": "2d5e01eb6d200cb59be440acfb826e653ed5fa3c", "commit": "71b0109b24c2cdd3931b0051d78fca3b28579362", "tree": "2d5e01eb6d200cb59be440acfb826e653ed5fa3c", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"},
+   "product_commit_rewritten_as": {"old_commit": "b908166909e6c77df89ed2770cd2a17dd3bb9b0d", "old_tree": "a28f076b406080a2f8cea4f26e5082ba47ea94c4", "commit": "4157fe771dd08dc429267a510bf419561f610e6b", "tree": "a28f076b406080a2f8cea4f26e5082ba47ea94c4", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"}
   },
   {
    "script": "gap_rows.sh",
@@ -183,9 +185,8 @@
     }
    ],
    "sources_sha256": "3cdeaad069c0cc856023e2369e158e196a1c92533f87f728d2896815a1d9ce25",
-   "mode": {
-    "open_mode": "hybrid"
-   }
+   "run_commit_rewritten_as": {"old_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae", "old_tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "commit": "f5daad903772c791de668b11d3190876c6281adf", "tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"},
+   "product_commit_rewritten_as": {"old_commit": "07c15ab894a0febd55e2a20f996558655a7294f0", "old_tree": "606dcc26e86c8694739e01003b3932411353683b", "commit": "492395a5b6f8735c6050220314f8f6007805fd32", "tree": "606dcc26e86c8694739e01003b3932411353683b", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"}
   },
   {
    "script": "bracket_rows.sh",
@@ -234,9 +235,8 @@
     }
    ],
    "sources_sha256": "27ccc8642dce6e461740bb8a5bf8051c0c03ecdd2095c72da5762242a6f02f27",
-   "mode": {
-    "open_mode": "hybrid"
-   }
+   "run_commit_rewritten_as": {"old_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae", "old_tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "commit": "f5daad903772c791de668b11d3190876c6281adf", "tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"},
+   "product_commit_rewritten_as": {"old_commit": "07c15ab894a0febd55e2a20f996558655a7294f0", "old_tree": "606dcc26e86c8694739e01003b3932411353683b", "commit": "492395a5b6f8735c6050220314f8f6007805fd32", "tree": "606dcc26e86c8694739e01003b3932411353683b", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"}
   },
   {
    "script": "bar_clipboard_rows.sh",
@@ -285,9 +285,8 @@
     }
    ],
    "sources_sha256": "9fadd8ca0ab73681fce94f607c579f863ca5ea250cdbae2442ebfac3e7f7437c",
-   "mode": {
-    "open_mode": "hybrid"
-   }
+   "run_commit_rewritten_as": {"old_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae", "old_tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "commit": "f5daad903772c791de668b11d3190876c6281adf", "tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"},
+   "product_commit_rewritten_as": {"old_commit": "07c15ab894a0febd55e2a20f996558655a7294f0", "old_tree": "606dcc26e86c8694739e01003b3932411353683b", "commit": "492395a5b6f8735c6050220314f8f6007805fd32", "tree": "606dcc26e86c8694739e01003b3932411353683b", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"}
   },
   {
    "script": "pal_rail_rows.sh",
@@ -332,9 +331,8 @@
     }
    ],
    "sources_sha256": "cbe3fb954f629f3f1e433fbb01469e66001db938052c12747445eafdd98fc5bd",
-   "mode": {
-    "open_mode": "hybrid"
-   }
+   "run_commit_rewritten_as": {"old_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae", "old_tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "commit": "f5daad903772c791de668b11d3190876c6281adf", "tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"},
+   "product_commit_rewritten_as": {"old_commit": "07c15ab894a0febd55e2a20f996558655a7294f0", "old_tree": "606dcc26e86c8694739e01003b3932411353683b", "commit": "492395a5b6f8735c6050220314f8f6007805fd32", "tree": "606dcc26e86c8694739e01003b3932411353683b", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"}
   },
   {
    "script": "merged_flip_rows.sh",
@@ -387,9 +385,8 @@
     }
    ],
    "sources_sha256": "4dcaeed517435f136e4d865af5e27d35f55644ad55511e47f850faeaf77c6479",
-   "mode": {
-    "open_mode": "hybrid"
-   }
+   "run_commit_rewritten_as": {"old_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae", "old_tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "commit": "f5daad903772c791de668b11d3190876c6281adf", "tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"},
+   "product_commit_rewritten_as": {"old_commit": "07c15ab894a0febd55e2a20f996558655a7294f0", "old_tree": "606dcc26e86c8694739e01003b3932411353683b", "commit": "492395a5b6f8735c6050220314f8f6007805fd32", "tree": "606dcc26e86c8694739e01003b3932411353683b", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"}
   },
   {
    "script": "completion_ime_rows.sh",
@@ -438,9 +435,8 @@
     }
    ],
    "sources_sha256": "6d47286e3cf34da92f2f4b6e972e8380619d289c067ef3131f6b7b5d9942d02a",
-   "mode": {
-    "open_mode": "hybrid"
-   }
+   "run_commit_rewritten_as": {"old_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae", "old_tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "commit": "f5daad903772c791de668b11d3190876c6281adf", "tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"},
+   "product_commit_rewritten_as": {"old_commit": "07c15ab894a0febd55e2a20f996558655a7294f0", "old_tree": "606dcc26e86c8694739e01003b3932411353683b", "commit": "492395a5b6f8735c6050220314f8f6007805fd32", "tree": "606dcc26e86c8694739e01003b3932411353683b", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"}
   },
   {
    "script": "pty_rows.sh",
@@ -551,7 +547,9 @@
     "no_signal": 0,
     "no_signal_ids": []
    },
-   "review_by": "2026-12-18"
+   "review_by": "2026-12-18",
+   "run_commit_rewritten_as": {"old_commit": "2d4caa454dc0644bb4e1dcec91578cd384b5ccc6", "old_tree": "6fb733b4ba06a7c447df125a203ef2b666f8f8ce", "commit": "29578f48048eb67d843e06e6a10c3b613b41dfcd", "tree": "6fb733b4ba06a7c447df125a203ef2b666f8f8ce", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"},
+   "product_commit_rewritten_as": {"old_commit": "b908166909e6c77df89ed2770cd2a17dd3bb9b0d", "old_tree": "a28f076b406080a2f8cea4f26e5082ba47ea94c4", "commit": "4157fe771dd08dc429267a510bf419561f610e6b", "tree": "a28f076b406080a2f8cea4f26e5082ba47ea94c4", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"}
   },
   {
    "script": "arabic_ime_rows.sh",
@@ -600,9 +598,8 @@
     }
    ],
    "sources_sha256": "7f6b51d698d5acc875443fbcd1cc2958d9cdc509c3b6b1ff528001dbbb80880c",
-   "mode": {
-    "open_mode": "hybrid"
-   }
+   "run_commit_rewritten_as": {"old_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae", "old_tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "commit": "f5daad903772c791de668b11d3190876c6281adf", "tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"},
+   "product_commit_rewritten_as": {"old_commit": "07c15ab894a0febd55e2a20f996558655a7294f0", "old_tree": "606dcc26e86c8694739e01003b3932411353683b", "commit": "492395a5b6f8735c6050220314f8f6007805fd32", "tree": "606dcc26e86c8694739e01003b3932411353683b", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"}
   },
   {
    "script": "tablet_rows.sh",
@@ -651,9 +648,8 @@
     }
    ],
    "sources_sha256": "47973f3e36d46cb1b4f3d26cf3878e8ca53107b4da7fef819ce882f7da37674d",
-   "mode": {
-    "open_mode": "hybrid"
-   }
+   "run_commit_rewritten_as": {"old_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae", "old_tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "commit": "f5daad903772c791de668b11d3190876c6281adf", "tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"},
+   "product_commit_rewritten_as": {"old_commit": "07c15ab894a0febd55e2a20f996558655a7294f0", "old_tree": "606dcc26e86c8694739e01003b3932411353683b", "commit": "492395a5b6f8735c6050220314f8f6007805fd32", "tree": "606dcc26e86c8694739e01003b3932411353683b", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"}
   },
   {
    "script": "qa_touch.sh",
@@ -722,9 +718,8 @@
     }
    ],
    "sources_sha256": "af3d849737a674d2adf361388034a0612979e3140cfa459281eea5a0c368a6ef",
-   "mode": {
-    "open_mode": "hybrid"
-   }
+   "run_commit_rewritten_as": {"old_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae", "old_tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "commit": "f5daad903772c791de668b11d3190876c6281adf", "tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"},
+   "product_commit_rewritten_as": {"old_commit": "07c15ab894a0febd55e2a20f996558655a7294f0", "old_tree": "606dcc26e86c8694739e01003b3932411353683b", "commit": "492395a5b6f8735c6050220314f8f6007805fd32", "tree": "606dcc26e86c8694739e01003b3932411353683b", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"}
   },
   {
    "script": "caret_rows.sh",
@@ -813,9 +808,7 @@
     }
    ],
    "sources_sha256": "35decfbb4d041b5b26d62a06b2f99445125357d1c803edb89462a3eeb7aa2ce2",
-   "mode": {
-    "open_mode": "hybrid"
-   }
+   "product_commit_rewritten_as": {"old_commit": "6b1a6a2e2799d52b622c5ce02d3f612b8527936d", "old_tree": "12a347b6537aeaadc73fdf1e50761d10dbab86c0", "commit": "322d10bfd7a6b927d3778dea8b82ba78f9a4b941", "tree": "12a347b6537aeaadc73fdf1e50761d10dbab86c0", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"}
   },
   {
    "script": "land_keyboard_flow.sh",
@@ -886,7 +879,8 @@
    "sources_sha256": "898be5792cf51da3e2b1a9bf1db380377e1756015e99e122f1b92a8129ed9f30",
    "mode": {
     "open_mode": "hybrid"
-   }
+   },
+   "run_commit_rewritten_as": {"old_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae", "old_tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "commit": "f5daad903772c791de668b11d3190876c6281adf", "tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"}
   }
  ]
 }
