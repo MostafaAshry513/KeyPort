@@ -18,6 +18,19 @@
 # the variable was set and the check still passed is visible as a simulation that did not apply rather than as a
 # clean PASS.
 
+# THE ROW NAMES THE FILE IT WAS READ FROM. A cell that states a reading and names no file is the shape
+# evidence_token_check.py reds: a reader holding the artifact cannot open the probe, so the reading is not evidence,
+# whatever the Result column says (run 49960703647, ENV-KVM). The probe writes its own readings into the run's output -
+# which is what the artifact uploads - and the cell names that file by basename, so the name resolves in the archive
+# that holds the ledger. The file is written on every path, including the simulated ones, because a probe that only
+# records its success is the cell this replaces.
+env_probe_file() { # $1 = file stem, $2 = the readings, one per line, $3 = 1 when the probe passed
+  local f="${OUT:-}/$1.txt"
+  [ -n "${OUT:-}" ] || return 0            # no output dir, no claim to make: the cell keeps the reading and no name
+  printf '%s\nresult %s\n' "$2" "$([ "$3" = 1 ] && echo ok || echo unmet)" > "$f" 2>/dev/null || return 0
+  printf ' (%s.txt)' "$1"
+}
+
 env_row() { # id what ok why
   local r=PASS why="$4"
   [ "$3" = 1 ] || r=MANUAL
@@ -46,6 +59,10 @@ env_kvm() { # the emulator is accelerated, or every timing row on this run is su
   else
     why="$dev is present and writable by this user"
   fi
+  why="$why$(env_probe_file env-kvm "device $dev
+exists $([ -e "$dev" ] && echo yes || echo no)
+readable $([ -r "$dev" ] && echo yes || echo no)
+writable $([ -w "$dev" ] && echo yes || echo no)" "$ok")"
   env_row ENV-KVM "the emulator is accelerated: /dev/kvm is usable" "$ok" "$why"
   [ "$ok" = 1 ]
 }
@@ -62,6 +79,7 @@ env_adb() { # adb answers and the device says it finished booting
     if [ "$ok" = 1 ]; then why="adb answered and the device reported sys.boot_completed=1"
     else why="adb never reported sys.boot_completed=1 within ${tries}s"; fi
   fi
+  why="$why$(env_probe_file env-adb "sys.boot_completed read within ${tries}s: $([ "$ok" = 1 ] && echo 1 || echo never)" "$ok")"
   env_row ENV-ADB "adb answers and the device has finished booting" "$ok" "$why"
   [ "$ok" = 1 ]
 }

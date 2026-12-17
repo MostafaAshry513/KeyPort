@@ -199,7 +199,7 @@ adb shell input tap $((W/2)) $((H/4)); sleep 2          # a tap in the editor sh
 ctrl s; sleep 2; devfile
 PRE=$(grep -c "^i$U(a\[b\]c)\$" "$OUT/dev-br.js")
 RS=$(rotstate)
-res BRACKET-FIXTURE "fixture open in landscape with the keyboard up ($RS; land=1 and ime=up required), the device copy of br.js holds this run's unique lines (i$U line: $PRE match, expect 1)" $(echo "$RS" | grep -q 'land=1' && echo "$RS" | grep -q 'ime=up' && [ "$PRE" = 1 ] && echo 1 || echo 0) "dumpsys input_method, wm size, host grep of the file pulled off the device"
+res BRACKET-FIXTURE "fixture open in landscape with the keyboard up ($RS; land=1 and ime=up required), the device copy of br.js holds this run's unique lines (i$U line: $PRE match, expect 1)" $(echo "$RS" | grep -q 'land=1' && echo "$RS" | grep -q 'ime=up' && [ "$PRE" = 1 ] && echo 1 || echo 0) "geo.txt (dumpsys input_method and wm size, appended by the row) and dev-br.js (the device copy of br.js, pulled to the host and grepped)"
 
 # ---- F18: Go to Matching Bracket, four cases, each labelled in its own row -------------------------------
 # PRECONDITION first: a build with no op= line at all would make all four cases fail for one reason that is not
@@ -287,22 +287,22 @@ NS1=$(grep -c "^var j$U = \"x(\";\$" "$OUT/dev-br.js")
 aland 3 "^// k${U} ?\$"
 at 3 0; adb shell input keyevent 123; sleep 0.3; txt "("; ctrl s; sleep 2; devfile
 NS2=$(grep -c -E "^// k$U( \(|\( ?)\$" "$OUT/dev-br.js"); NSL=$(grep "^// k$U" "$OUT/dev-br.js" | head -1); IME5=$(imeup && echo up || echo down)
-res BRACKET-NOSTRING "landscape, keyboard $IME5 (must be up): '(' typed inside the string on the 'j$U' line leaves 'var j$U = \"x(\";' with no closer ($NS1 expect 1), and '(' typed at the end of the comment line 'k$U' leaves '// k$U (' (the editor may keep the fixture's trailing space after the bracket; the saved line is '$NSL') with no closer ($NS2 expect 1). The same two lines would end ')' on an editor that paired inside strings and comments Pre-check: $AV." $([ "$AL" = 1 ] && [ "$NS1" = 1 ] && [ "$NS2" = 1 ] && [ "$IME5" = up ] && echo 1 || echo 0) "host grep of the saved file"
+res BRACKET-NOSTRING "landscape, keyboard $IME5 (must be up): '(' typed inside the string on the 'j$U' line leaves 'var j$U = \"x(\";' with no closer ($NS1 expect 1), and '(' typed at the end of the comment line 'k$U' leaves '// k$U (' (the editor may keep the fixture's trailing space after the bracket; the saved line is '$NSL') with no closer ($NS2 expect 1). The same two lines would end ')' on an editor that paired inside strings and comments Pre-check: $AV." $([ "$AL" = 1 ] && [ "$NS1" = 1 ] && [ "$NS2" = 1 ] && [ "$IME5" = up ] && echo 1 || echo 0) "dev-br.js (the saved file, pulled off the device and grepped)"
 
 # ---- ONECHAR: a hardware letter typed over a ONE-character selection replaces it (Sora once committed a NUL here) ----
 AL=1; AV=; aland 1 "^// bracket fixture ${U}\$"
 at 1 0; adb shell input keycombination $SHIFT 22; sleep 0.4
 adb shell input keyevent 45; sleep 0.6; ctrl s; sleep 2; devfile
 OC1=$(grep -c "^q/ bracket fixture $U\$" "$OUT/dev-br.js"); OCL=$(head -1 "$OUT/dev-br.js"); NULS=$(tr -cd '\000' < "$OUT/dev-br.js" | wc -c); IME6=$(imeup && echo up || echo down)
-res BRACKET-ONECHAR "landscape, keyboard $IME6 (must be up): line 1 '// bracket fixture $U', one character selected with Shift+Right, hardware key Q: the saved first line is 'q/ bracket fixture $U' ($OC1 expect 1; saved line '$OCL') and the whole saved file holds no NUL byte ($NULS expect 0). Before the Sora fix the Q was committed as a NUL and lost Pre-check: $AV." $([ "$AL" = 1 ] && [ "$OC1" = 1 ] && [ "$NULS" = 0 ] && [ "$IME6" = up ] && echo 1 || echo 0) "host grep and byte count of the saved file"
+res BRACKET-ONECHAR "landscape, keyboard $IME6 (must be up): line 1 '// bracket fixture $U', one character selected with Shift+Right, hardware key Q: the saved first line is 'q/ bracket fixture $U' ($OC1 expect 1; saved line '$OCL') and the whole saved file holds no NUL byte ($NULS expect 0). Before the Sora fix the Q was committed as a NUL and lost Pre-check: $AV." $([ "$AL" = 1 ] && [ "$OC1" = 1 ] && [ "$NULS" = 0 ] && [ "$IME6" = up ] && echo 1 || echo 0) "dev-br.js (the saved file, pulled off the device: grepped and byte-counted)"
 
 # ---- PLAINCLOSE: a plain hardware ']' alone (no Ctrl, no Alt) types a ']' and leaves the selection and the text alone ----
 AL=1; AV=; aland 6 "^f${U}\(Z\)Q"
 at 6 0; txt "m$U"; adb shell input keyevent 72; sleep 0.6; txt "Y"; ctrl s; sleep 2; devfile
 PC1=$(grep -c "^m$U]Y" "$OUT/dev-br.js"); PCL=$(grep "^m$U" "$OUT/dev-br.js" | head -1); IME7=$(imeup && echo up || echo down)
-res BRACKET-PLAINCLOSE "landscape, keyboard $IME7 (must be up): on line 6 (it already holds the AUTOCLOSE text after the caret), typing 'm$U', a plain hardware ']' (keycode 72, no modifiers) and then Y saves a line that STARTS with 'm$U]Y' ($PC1 expect 1; saved line '$PCL'): the ordinary ']' key still types a character and does not run Select Enclosing Brackets Pre-check: $AV." $([ "$AL" = 1 ] && [ "$PC1" = 1 ] && [ "$IME7" = up ] && echo 1 || echo 0) "host grep of the saved file"
+res BRACKET-PLAINCLOSE "landscape, keyboard $IME7 (must be up): on line 6 (it already holds the AUTOCLOSE text after the caret), typing 'm$U', a plain hardware ']' (keycode 72, no modifiers) and then Y saves a line that STARTS with 'm$U]Y' ($PC1 expect 1; saved line '$PCL'): the ordinary ']' key still types a character and does not run Select Enclosing Brackets Pre-check: $AV." $([ "$AL" = 1 ] && [ "$PC1" = 1 ] && [ "$IME7" = up ] && echo 1 || echo 0) "dev-br.js (the saved file, pulled off the device and grepped)"
 
-resm BRACKET-SOFTKEY-HAND "THE SOFT-KEYBOARD PATH, HIS HAND TEST: with Gboard in landscape, '(' gives '()' with the caret inside, ')' types over, Backspace between the pair removes both, Enter between {} gives three lines. The soft path is asserted in BracketImeTest through the real InputConnection, but the runner cannot press Gboard keys, so this row records his verdict" 1 "hand test, no artifact"
+resm BRACKET-SOFTKEY-HAND "THE SOFT-KEYBOARD PATH, HIS HAND TEST: with Gboard in landscape, '(' gives '()' with the caret inside, ')' types over, Backspace between the pair removes both, Enter between {} gives three lines. The soft path is asserted in BracketImeTest through the real InputConnection, but the runner cannot press Gboard keys, so this row records his verdict" 1 "his hand test on his own device, no artifact kept: this verdict is a judgment taken off-runner and cannot be checked from this archive, so it is a dated allowance (2026-12-17) and not a measurement"
 echo "geo end: $(rotstate)" >> "$OUT/geo.txt"
 restorewm; echo "geometry restored: $(adb shell wm size | tr -d '\r' | tr '\n' ' ')"
 N=$(grep -c '^| BRACKET' "$OUT/results.md"); P=$(grep -c '| PASS |' "$OUT/results.md"); M=$(grep -c '| MANUAL |' "$OUT/results.md"); F=$(grep -c '| FAIL |' "$OUT/results.md")

@@ -535,7 +535,10 @@ jobs:
           fi
           args=()
           for d in "${dirs[@]}"; do args+=(--archive "$d"); done
-          python3 tools/qa/evidence_token_check.py "${args[@]}"
+          # THE BASELINE IS THE DEBT, DATED: tools/qa/evidence_token_baseline.txt. A problem that is not in it
+          # reds (the class cannot grow) and a line whose row is clean reds too (the file can only shrink), so this
+          # step is green over known debt and red on the first row that adds any.
+          python3 tools/qa/evidence_token_check.py "${args[@]}" --baseline tools/qa/evidence_token_baseline.txt
       - name: Aggregate (expected job list is pinned, never discovered)
         env:
           BUILD_RUN: ${{ inputs.build_run_id }}

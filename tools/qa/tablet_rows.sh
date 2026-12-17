@@ -113,7 +113,7 @@ for try in 1 2 3; do
   safopen; texts g$try >/dev/null 2>&1; grep -q 'lt\.py' "$OUT/g$try.xml" && { GRANT=1; break; }
   adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
 done
-res R15-FIXTURE "the project folder is granted and lt.py is listed in the tree (SAF open retried up to 3 times)" $GRANT "tree dump g1..g3"
+res R15-FIXTURE "the project folder is granted and lt.py is listed in the tree (SAF open retried up to 3 times)" $GRANT "tree dumps g1.xml, g2.xml and g3.xml (one per open attempt; the last written is the one that passed)"
 
 # ---- tablet -------------------------------------------------------------------------------
 adb shell wm size 1600x2560 >/dev/null 2>&1; adb shell wm density 240 >/dev/null 2>&1; sleep 4
@@ -138,8 +138,8 @@ ANY=$(grep -c 'layout w=' "$OUT/logcat-full.txt" 2>/dev/null || true); ANY=${ANY
 res R15-LAYOUT-LINE "the app writes the layout line at all ($ANY lines in the capture); every row below reads it and treats a missing line as FAIL" $([ "$ANY" -ge 1 ] && echo 1 || echo 0) "logcat KeyPort:W"
 res R15TAB-DOCK "tablet 1067dp: the sidebar docks beside the editor (layout line side=dock) with the panel inside the app's own 160..360dp clamp; a missing line is a FAIL" $(echo "$L1" | grep -q 'side=dock' && echo "$L1" | grep -qE 'panel=(1[6-9][0-9]|2[0-9][0-9]|3[0-6][0-9]) ' && echo 1 || echo 0) "layout line after ${L1W}s: ${L1:-MISSING}; 401-tablet-tree.png"
 res R15TAB-SPLIT "tablet 1067dp: Ctrl+backslash splits side by side (layout line split=side, then split=none when pressed again) and the focused pane keeps its status bar (nodes $C3); a missing line is a FAIL" $(echo "$L2" | grep -q 'split=side' && echo "$L2b" | grep -q 'split=none' && [ "$C3" -ge 1 ] && echo 1 || echo 0) "on: ${L2:-MISSING} / off: ${L2b:-MISSING}; 403-tablet-split.png"
-res R15TAB-ALIVE "tablet: app alive and the editor status bar is drawn (editor $C1, tree $C2, split $C3)" $([ "$C1" -ge 1 ] && [ "$C2" -ge 1 ] && echo 1 || echo 0) "400..404 png"
-resm R15TAB-LAYOUT "tablet width: the editor keeps most of the width beside a docked panel, menu bar and tab strip unclipped, palette and settings readable" 1 "400-tablet-editor, 401-tablet-tree, 402-tablet-palette, 403-tablet-split, 404-tablet-settings (REQUIRED)"
+res R15TAB-ALIVE "tablet: app alive and the editor status bar is drawn (editor $C1, tree $C2, split $C3)" $([ "$C1" -ge 1 ] && [ "$C2" -ge 1 ] && echo 1 || echo 0) "400-tablet-editor.png, 401-tablet-tree.png, 402-tablet-palette.png, 403-tablet-split.png, 404-tablet-settings.png"
+resm R15TAB-LAYOUT "tablet width: the editor keeps most of the width beside a docked panel, menu bar and tab strip unclipped, palette and settings readable" 1 "400-tablet-editor.png, 401-tablet-tree.png, 402-tablet-palette.png, 403-tablet-split.png, 404-tablet-settings.png (REQUIRED)"
 
 # ---- split-screen-like short window -------------------------------------------------------
 adb shell wm size 1080x1100 >/dev/null 2>&1; adb shell wm density 420 >/dev/null 2>&1; sleep 4
@@ -161,8 +161,8 @@ want_open; sleep 2; shot 414-short-split-tree; C6b=$(stcount s414); L4t=$(lastla
 splitkey; sleep 1; L4b=$(lastlay); layres short-split-off
 res R15SHORT-LINE "split-screen 411x371dp (the layout line is authoritative): the layout line reports the short window (short=1) and two chrome rows (chrome=2), so the visible groups are whole and the row marks that more exist (the full line is printed in the evidence column); a missing line is a FAIL" $(echo "$L3" | grep -q 'short=1' && echo "$L3" | grep -q 'chrome=2' && echo 1 || echo 0) "layout line: ${L3:-MISSING}; 410-short-editor.png"
 res R15SHORT-SPLIT "split-screen 411x371dp (the layout line is authoritative): Ctrl+backslash stacks the panes (layout line split=stack, the window is under 600dp, then split=none when pressed again) and the focused pane keeps its status bar (nodes $C6); a missing line is a FAIL" $(echo "$L4" | grep -q 'split=stack' && echo "$L4b" | grep -q 'split=none' && [ "$C6" -ge 1 ] && echo 1 || echo 0) "on: ${L4:-MISSING} / off: ${L4b:-MISSING}; 413-short-split.png, 414-short-split-tree.png (the same stacked split with the floating tree open)"
-res R15SHORT-ALIVE "split-screen: app alive, editor status bar drawn (editor $C4, tree $C5, split $C6)" $([ "$C4" -ge 1 ] && [ "$C5" -ge 1 ] && echo 1 || echo 0) "410..413 png"
-resm R15SHORT-LAYOUT "short window: menu bar and tab strip readable without eating the editor, palette and the floating tree usable, nothing clipped off the bottom. chrome= in the layout line describes the NON-squeezed layout: with the IME up the tab strip is skipped and the menu row carries the document name inline, so the one visible chrome row in 413-short-split.png is not a lost row" 1 "410-short-editor, 411-short-tree, 412-short-palette, 413-short-split (REQUIRED)"
+res R15SHORT-ALIVE "split-screen: app alive, editor status bar drawn (editor $C4, tree $C5, split $C6)" $([ "$C4" -ge 1 ] && [ "$C5" -ge 1 ] && echo 1 || echo 0) "410-short-editor.png, 411-short-tree.png, 412-short-palette.png, 413-short-split.png"
+resm R15SHORT-LAYOUT "short window: menu bar and tab strip readable without eating the editor, palette and the floating tree usable, nothing clipped off the bottom. chrome= in the layout line describes the NON-squeezed layout: with the IME up the tab strip is skipped and the menu row carries the document name inline, so the one visible chrome row in 413-short-split.png is not a lost row" 1 "410-short-editor.png, 411-short-tree.png, 412-short-palette.png, 413-short-split.png (REQUIRED)"
 
 # ---- one-row chrome: 914x411dp landscape --------------------------------------------------
 adb shell wm size 2400x1080 >/dev/null 2>&1; adb shell wm density 420 >/dev/null 2>&1; sleep 4

@@ -1,0 +1,22 @@
+# THE EVIDENCE-TOKEN DEBT, DATED AND COUNTED. One line per row: <archive label>: <row id>.
+# taken from run 49960703647 on 2026-12-17 (harness 7e7361e4, product ae2c2203), the run whose Evidence tokens step
+# printed these rows as EVIDENCE problems.
+#
+# TWO ROWS, BOTH HAND TESTS, AND BOTH A DATED ALLOWANCE RATHER THAN A PASS. AR-SOFTKEY-HAND and BRACKET-SOFTKEY-HAND
+# assert the soft-keyboard path on the user's own device. Nothing on the runner can reach it - the emulator has only
+# Gboard with no Arabic subtype, and adb cannot inject non-ASCII - and neither row keeps an artifact, so neither can
+# point at the bytes it was judged on. Rather than let that read as evidence, each cell now says so in its own words
+# ("a judgment taken off-runner ... a dated allowance (2026-12-17) and not a measurement") and the row is MANUAL.
+# They stay here until a frame or a log from a hand run is kept and cited. Deleting a line is the fix for the second red.
+#
+# EVERYTHING ELSE FROM THAT RUN IS FIXED, NOT SUPPRESSED. The 18 other rows now name the dump, log or pulled file each
+# reading came from - the ranges became names, the surface descriptions became the dumps behind them, the device paths
+# became files the archive holds - and ENV-KVM and ENV-ADB name the probe file the shared emitter writes. Their lines are
+# gone from this file because their reds are gone from the run, which is the only way a line leaves it.
+#
+# WHAT IS NOT HERE, ON PURPOSE. The notes about a cell that names a command and no output file: a note is not a red and a
+# command is an accepted shape. The thirteen shared filenames: ten are cited by several rows of ONE arm, where the name is
+# unique inside the archive that holds it, and three (logcat-full.txt, th-before.raw, w1.xml) are cross-arm, where each
+# occurrence still resolves inside its own archive. The check reports both, naming the arms and the rows.
+results-arabic_ime_rows.sh: AR-SOFTKEY-HAND
+results-bracket_rows.sh: BRACKET-SOFTKEY-HAND

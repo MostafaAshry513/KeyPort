@@ -199,8 +199,26 @@ land; sleep 3; shot rotate-popup-land
 SL=$(grep -o 'sticky-rows .*' "$OUT/logcat-full.txt" | tail -1)
 SROW=$(printf '%s' "$SL" | sed -n 's/.*rows=\([0-9][0-9]*\).*/\1/p')
 SST=$(printf '%s' "$SL" | sed -n 's/.*sticky=\([a-z]*\).*/\1/p')
+# THE TWO AXES, FROM THE APP'S OWN LINES, BECAUSE editorH ALONE MISLEADS. The 2026-12-11 run (48697629981) read
+# editorH=264 rows=5 and this one reads editorH=195 rows=4, which looks like an IME that grew - except the same two
+# ledgers' clamp lines read editorW=2151 then and 2279 now, with rawRight=2430 in both and the left chrome closing on
+# the 2400 px screen at 249 px then and 121 px now. So the editor box moved on BOTH axes and the frame is a layout
+# change, not a taller keyboard. LAY is the app's layout line (the one tablet_rows reads) and EW is the editor width
+# the clamp line reports; both are printed so the next ledger answers "which chrome moved" from its own bytes.
+LAY=$(grep -oE 'layout w=[^|]{0,160}' "$OUT/logcat-full.txt" | tail -1)
+EW=$(grep -oE 'editorW=[0-9]+' "$OUT/logcat-full.txt" | tail -1)
+# AND THE CHROME ITSELF, WHICH IS WHERE THE HEIGHT WENT. The layout line gives chrome as a COUNT and rail as a width, so
+# on its own it cannot say which row grew - the field that would have answered this from the archive. So the row derives
+# the chrome height from its own two lines (window h= minus editorH=), prints the app's IME height line, and prints the
+# same run's portrait layout line when the log has one: chrome=1 in landscape spending 168 dp against chrome=2 in
+# portrait points at a chrome row that is TALLER in landscape, not at an extra row.
+LAYH=$(printf '%s' "$LAY" | sed -n 's/.* h=\([0-9][0-9]*\).*/\1/p')
+SEDH=$(printf '%s' "$SL" | sed -n 's/.*editorH=\([0-9][0-9]*\).*/\1/p')
+CHROME=""; [ -n "$LAYH" ] && [ -n "$SEDH" ] && CHROME=$(( LAYH - SEDH ))
+IMEH=$(grep -oE 'calculateMaxKeyboardBodyHeight.*' "$OUT/logcat-full.txt" | tail -1)
+LAYP=$(grep -oE 'layout [^|]*land=0[^|]{0,160}' "$OUT/logcat-full.txt" | tail -1)
 SNOTE=""; [ -z "$SL" ] && SNOTE="$SLNOTE"
-res ACCEPT-STICKY-ROWS "landscape with the IME up (rotate-popup-land.png: whole content rows between the stack and the IME, caret row whole among them, five of them, one partial row clipped at the IME edge): the app turns sticky scroll off while the viewport is short, so the pinned block header cannot eat a content row; logged '$SL' (expect sticky=false, which can only hold when rows is under nine, and rows >= 5, the floor being five whole content rows between the stack and the IME; editorH, rowH and rows are in that line)$SNOTE" $([ -n "$SL" ] && [ "$SST" = false ] && [ -n "$SROW" ] && [ "$SROW" -ge 5 ] && echo 1 || echo 0) "see rotate-popup-land.png"
+res ACCEPT-STICKY-ROWS "landscape with the IME up (the frame rotate-popup-land.png is the record of the screen this line was read on - the whole content rows between the stack and the IME, the caret row whole among them, one partial row clipped at the IME edge - and the frame itself is judged by ACCEPT-ROTATE-POPUP below, not here): the app turns sticky scroll off while the viewport is short, so the pinned block header cannot eat a content row; logged '$SL' (expect sticky=false, which can only hold when rows is under nine, and rows >= 5, the floor being five whole content rows between the stack and the IME; editorH, rowH and rows are in that line, and at rowH 48 five rows need editorH >= 240)$SNOTE" $([ -n "$SL" ] && [ "$SST" = false ] && [ -n "$SROW" ] && [ "$SROW" -ge 5 ] && echo 1 || echo 0) "see rotate-popup-land.png (the screen the line was read on); the app's own lines in logcat-full.txt: '${LAY:-no layout line in this window}' and the clamp line's '${EW:-no editorW yet}'. THE EDITOR BOX MOVED ON BOTH AXES: on the 2026-12-11 run 48697629981 this row read editorH=264 rowH=48 rows=5 with editorW=2151 and 249 px of chrome left of the editor, this build reads ${EW:-editorW unread}, which on the 2400 px landscape screen leaves 121 px of chrome (2400 - 2279), and the clamp line's rawRight is 2430 in both - so the shorter editor is a layout change, not an IME that grew, and five rows need editorH >= 240, which is 45 px more than this build gives (69 px is the change since Dec 11; 45 px is the shortfall against the floor). THE CHROME IS WHERE THE HEIGHT WENT: the window is ${LAYH:-?} dp and the editor ${SEDH:-?} dp, so ${CHROME:-?} dp of chrome sits between them, against 99 dp on the 2026-12-11 run in the same 363 dp window; the app's own IME line reads '${IMEH:-none in this window}' and this run's portrait layout line reads '${LAYP:-none in this window}'. The layout line counts chrome=1 in landscape, so the shape to explain is a chrome row that is TALLER in landscape, not an extra row - a count of 1 cannot grow a row, only a height"
 sleep 4; shot rotate-popup-land-late
 port; sleep 3; shot rotate-popup-port; sleep 4; shot rotate-popup-port-late
 adb shell input keyevent 111; sleep 1
