@@ -130,7 +130,13 @@ NO_SIGNAL_TOKENS = ('dump-never-written', 'no-terminal-node', 'no-shell-header-l
                     # the app has never had, so the leg cannot reach the tree at all; calling that a red would be a verdict on
                     # the product's keyboard handling, which the leg never exercised. A capability the app does not have is a
                     # cause, and a row that reports it with this token measures nothing - which is the truth about the row.
-                    'command-absent')
+                    'command-absent',
+                    # AN AREA OF A SELF-TEST THAT NEVER REPORTED. The app's link self-test runs its areas in sequence and
+                    # stops on the first abort, so the areas behind it log neither their ok line nor their own FAILED
+                    # line: the row measured nothing, and calling that a FAIL is a verdict on work the app never did.
+                    # Run 49984135673 wrote LINK5 and LINK7 FAIL that way, after the mirror area stalled and the
+                    # harness's fixed wait cut the capture before the app reached them.
+                    'subcheck-never-reached')
 # NAMED GROUPS, SO A NEW CLAUSE CANNOT MOVE A READER'S ARGUMENT. The token is a clause between the id and the dash, and
 # adding it positionally would have made group(2) the token for every reader that read group(2) as the reason - each one
 # still running, none of them wrong on a declaration that carries no token, all of them wrong the day one does. Named

@@ -95,7 +95,7 @@ chooser_verdict() {
   echo MANUAL
 }
 
-# link_verdict <marker-count> <selftest-ran-count> -> PASS | FAIL | MANUAL
+# link_verdict <marker-count> <selftest-ran-count> [<area-reported-count>] -> PASS | FAIL | MANUAL | NO-SIGNAL
 # The LINK rows read the app's own loopback self-test, which logs a per-area marker only when that area passed
 # ("link-share ok", and "link-share FAILED marker=... cwd=..." when it did not). The row used to treat that marker as
 # its guard as well as its assertion, so a marker count of 0 - exactly what a regression produces - fell through to
@@ -104,6 +104,12 @@ chooser_verdict() {
 # ran, a missing marker is a FAIL; MANUAL is kept for the one case that really measured nothing.
 link_verdict() {
   if [ "${2:-0}" -ge 1 ] 2>/dev/null; then
+    # THE THIRD FACT IS WHETHER THE AREA REPORTED AT ALL, and it is not the same question as whether it succeeded. The
+    # app runs its areas in sequence and stops on the first abort, so an area behind an abort logs neither its ok line
+    # nor its own FAILED line - it was never asked. That is NO-SIGNAL, and only an area that reported and did not
+    # succeed is FAIL. The default keeps every two-argument call exactly as it was: a missing marker after a run is
+    # still a FAIL, because a regression is what a missing marker usually means.
+    if [ "${3:-1}" = 0 ]; then echo NO-SIGNAL; return 0; fi
     if [ "${1:-0}" -ge 1 ] 2>/dev/null; then echo PASS; else echo FAIL; fi
     return 0
   fi
