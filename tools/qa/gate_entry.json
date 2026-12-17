@@ -447,11 +447,11 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 49941433970,
+   "passing_run": 49951726713,
    "build_run": 49926223227,
    "date": "2026-12-17",
-   "script_sha256": "a0fc543d951ac1bf9c3aecc219f15d843a9b6daf1e11e4bd65591ecc61c9b2f6",
-   "run_commit": "ad8dbfa9310af59b2dd5f017a3966913048c9cd8",
+   "script_sha256": "b24c393c730f6ac135adc286d846d1b0ae34cd1cfe7808af7caf9c5e233c5fae",
+   "run_commit": "e4d2cf7f1f3b47c0490f496411c30f1e31171064",
    "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
    "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
    "sources": [
@@ -497,10 +497,10 @@
     },
     {
      "path": "tools/qa/pty_rows.sh",
-     "blob": "9397b5bcf1a9aeae4cedd3dd16368e4ccda0fe3c"
+     "blob": "e2c378fe1836ee8cfe629c82ed529d001fb8f5a4"
     }
    ],
-   "sources_sha256": "7aa49b57c5fb372ddaaa0df3a582b56711424f89e54a09472168c1e310b0f4f7",
+   "sources_sha256": "2052b416f02dfa57c8a0ee9ef268bc59929f2ae6578eabd886d03ef91f9eba43",
    "mode": {
     "open_mode": "hybrid"
    }
