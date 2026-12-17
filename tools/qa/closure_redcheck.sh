@@ -72,12 +72,16 @@ ok=0; grep -q "KeyPort : python: runtime ready" "$L" && ok=1; row "F21 mutated b
 echo "  (the row asserts through logwait on that exact line, not through the KeyPort count in the evidence column)"
 
 echo "R01b find - mutation: the same find-no-jump.patch; line 9000 never comes into view"
-drift '12 MB viewer find (read-only tab, inside the loaded window)'
+# THE ROW WAS RENAMED AND THE PROPERTY DID NOT MOVE: R01B-FIND became R01B-FIND-ANSWER/FIND-FLOOR when the 12 MB rows
+# learned to say which surface they measured, and this leg kept citing the old label - so it reported DRIFT on a tree
+# where the row exists, which is the drift guard doing its job on itself. The leg follows the assertion the row makes now.
+drift '12 MB file, editor tab: one character typed into the find bar over the loaded window is answered'
 VF=3; ok=0; [ "$VF" -gt 0 ] && ok=1; row "R01b find correct build" PASS $ok
 VF=0; ok=0; [ "$VF" -gt 0 ] && ok=1; row "R01b find mutated build" FAIL $ok
 
 echo "R01b tail - mutation: ctrl-end-ignored.patch drops ed.move('E', shift) for Ctrl+End"
-drift '12 MB viewer tail: Ctrl+End reaches the end of the loaded window'
+# SAME RENAME, SAME PROPERTY: the tail row is R01B-TAIL now and its text says which document the window was cut in.
+drift '12 MB file, editor tab tail: Ctrl+End reaches the end of the loaded window'
 # The band is derived from the codebase's own window constant and the file the row pushes, not from a remembered
 # 50000..70000: that band was the 2 MB window, and a control leg pinned to it certifies a formula the row no longer uses
 # once the window changes. The last leg is the point - a remembered number reds.
