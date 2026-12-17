@@ -179,6 +179,10 @@ app_fatal() { # $1 = logcat file : the first FATAL whose pid belongs to this pac
 # cause. A verdict that only exists in another script is not a verdict. rotate_rows.sh's dead copy is gone with this definition.
 f20tab_hotexit_ok() { [ "${1:-0}" -ge 1 ] && echo 1 || echo 0; }   # $1 = nodes holding the text after the restart
 
+# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, AND A ROW THAT RECORDS A DEATH SAYS SO. The app-death checks below
+# run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
+# lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL
+# for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
 res() { # id feature ok evidence
   # A row that could not reach its subject reports NO-SIGNAL, never a verdict on the feature: the guard is here, in the
   # emitter, so no caller can paste the precondition into an evidence cell and still write PASS or FAIL from it.
@@ -206,17 +210,19 @@ res() { # id feature ok evidence
   # A ROW THAT JUDGES THE CAPTURE IS NOT FAILED BY WHAT IT CAPTURED. ANR-TRACE exists because the app crashed; the crash
   # is its subject, not its verdict, so it is the one row that skips the two guards below.
   if [ "${ANRROW:-0}" != 1 ]; then
+    if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
     alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
     # THE CRASH HAS TO BE IN THIS ROW'S WINDOW, AND THE EVIDENCE HAS TO SAY WHEN. A bare "crash in logcat" cannot be told
     # from a crash three rows earlier; the time and the window's start make the claim checkable against the log.
     crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat at ${CRASH_AT:-unknown}, inside this row's window (which began at ${WIN_AT:-unknown}); $4"; }
+    fi
   fi
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
-  local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
+  local r=MANUAL; if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 resrem() { # id feature evidence : THE APP'S TASK WAS TAKEN AWAY, WHICH IS NOT THE APP DYING.

@@ -50,6 +50,10 @@ stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
 stlnr() { local v=""; for i in 1 2 3; do v=$(stln "$1"); [ -n "$v" ] && break; sleep 1; done; echo "$v"; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
+# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, AND A ROW THAT RECORDS A DEATH SAYS SO. The app-death checks below
+# run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
+# lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL
+# for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
 res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   # A row whose subject does not need the app says so with APP_DOWN_OK=1. R12-KT-CTL runs the wrapper by hand in the arm
@@ -57,8 +61,10 @@ res() { # id feature ok evidence
   # guard turned the one run that proved the counter moves into "app not running" FAIL (48372199307), and the verdict
   # reading that row then called the counter unproven and downgraded the whole live arm.
   if [ "${APP_DOWN_OK:-0}" != 1 ]; then
+    if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
     alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
     crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+    fi
   fi
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
@@ -70,7 +76,7 @@ res() { # id feature ok evidence
 resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; never counts as Verified.
-  local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
+  local r=MANUAL; if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped

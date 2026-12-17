@@ -58,6 +58,12 @@ CHECKS = [
     # THE SCREEN READERS ARE PINNED TO REAL DUMPS. Every BIG and ENC row's verdict comes from a reader that parses what the app
     # rendered, so a wording change anywhere reds this check here instead of a device run - the shape the empty status line taught.
     ('reader lint', [PY, 'tools/qa/reader_lint.py'], {}),
+    # THE GUARD THE SWEEP LEFT BEHIND. Forty-one private copies of the app-death check carried no guard at all, and the
+    # sweep that fixed them is worth only what keeps the next copy from appearing: this reds a private res/resm/resx that
+    # omits either half of the library's predicate, and a resn that omits the device guard. Its self-test proves it reds an
+    # unguarded copy and a guard without the exemption, which is the shape both failures actually took.
+    ('emitter guard check', [PY, 'tools/qa/emitter_guard_check.py'], {}),
+    ('emitter guard check self-test', [PY, 'tools/qa/emitter_guard_check.py', '--self-test'], {}),
     ('reader lint self-test', [PY, 'tools/qa/reader_lint.py', '--self-test'], {}),
     ('fixture lint self-test', [PY, 'tools/qa/fixture_lint.py', '--self-test'], {}),
     ('fixture lint', [PY, 'tools/qa/fixture_lint.py', '--check'], {}),
