@@ -84,11 +84,6 @@ GAPS = {
                                   "It stops deciding and delegates through scopeFor once EditOps.commentPrefix owns "
                                   "the token, and its test is the agreement half of that row rather than a table of "
                                   "its own", "2026-12-22"),
-    "Snippets.languageForFile": ("a one-line delegation to canonicalLanguage, and canonicalLanguage is where the "
-                                 "contract lives (py/pyw/python -> python, ts/tsx -> javascript). A test of this "
-                                 "wrapper alone would assert the delegation, so it closes with canonicalLanguage's own "
-                                 "cases plus one path through this function. Nothing blocks it, it is simply not "
-                                 "written", "2026-12-15"),
 }
 
 
