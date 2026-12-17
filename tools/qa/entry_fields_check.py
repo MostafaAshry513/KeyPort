@@ -98,6 +98,26 @@ def problems_for(entry, repo, read_file=None, stale_ok=None):
                 else:
                     out.append('%s records script_sha256 %s but tools/qa/%s hashes to %s: the entry names bytes the tree '
                                'does not have' % (script, str(entry['script_sha256'])[:12], script, h[:12]))
+    # EVERY SOURCE THE ENTRY LISTS, AGAINST THE TREE IT SAYS IT RAN. A clean script_sha256 says nothing about the includes
+    # beside it: on 2026-12-17 four entries held a lib/text_attrs.inc.sh blob that no longer matched the tree while their
+    # script hash still matched, so a row could certify a closure that was not the one that ran. Comparing the list to the
+    # tree is the same rule as script_sha256, applied to every path the entry names rather than only the first.
+    rc = str(entry.get('run_commit') or '')
+    rw = entry.get('run_commit_rewritten_as') or {}
+    if rc and git(repo, 'cat-file', '-e', '%s^{commit}' % rc) is None and isinstance(rw, dict) and rw.get('commit'):
+        rc = str(rw['commit'])
+    if rc and entry.get('sources'):
+        moved = []
+        for src in entry['sources']:
+            path = str(src.get('path') or '')
+            blob = git(repo, 'rev-parse', '%s:%s' % (rc, path))
+            if blob is None:
+                moved.append('%s (not at that commit)' % path)
+            elif blob != src.get('blob'):
+                moved.append('%s (%s vs %s)' % (path, str(src.get('blob'))[:12], blob[:12]))
+        if moved:
+            out.append('%s lists %d source(s) that are not the bytes at run_commit %s: %s - the script hash alone cannot '
+                       'see a stale include' % (script, len(moved), rc[:12], ', '.join(moved[:6])))
     # THE PRODUCT IS THE BUILD'S COMMIT (product_commit), NOT THE HARNESS COMMIT (run_commit): a run installs a build of another
     # commit, so app/ at run_commit is a fact about the harness branch. The second offline reader of this field now agrees with
     # gate_entry_check's, which is the point: two readers of one field that disagreed is how 14 entries held the wrong tree.
