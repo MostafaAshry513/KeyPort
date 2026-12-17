@@ -392,9 +392,20 @@ if [ -z "${TD1:-}" ]; then
 else
 HAS_REASON=$(printf '%s' "$TD1" | grep -cF 'shell exited (signal 9)')
 NOTICE_CELL=$(death_cell "$TD1" 'press R to restart' 'restart offer spent')
+# A SUBMISSION THE PANE DID NOT TAKE IS NOT A VERDICT ON THE NOTICE. Run 49972508967 typed the kill line and the pane
+# received a transposition of its first word: the shell answered a command nobody typed, no death was produced, and the
+# row redded on that. So the row compares what it typed with what the pane carries back, and when the two differ it is
+# NO-SIGNAL naming both strings - the typing path was measured, the notice was not.
+TYPED1='kill -9 $$'
+RECV1=$(printf '%s' "${TD1:-}" | tr '\r' '\n' | grep -F -- '-9 $$' | tail -1)
+ECHO=0; [ -n "$RECV1" ] && printf '%s' "$RECV1" | grep -qF -- "$TYPED1" && ECHO=1
+if [ "${ECHO}" != 1 ]; then
+resn TERM-DEATH-NOTICE "$FEAT_NOTICE" "the row typed '$TYPED1' and the pane did not take it: the line the pane carries back is '${RECV1:-none in td1.xml}', and the pane's own text ends '$(printf '%s' "${TD1:-}" | tr '\r\n' '  ' | tail -c 200)' (td1.xml, logcat-full.txt). A corrupted submission is not a reading of the notice - the shell answered a command nobody typed, so nothing here says whether a killed shell reports why; the app logged '${DLOG1:-no term: shell exited line}'"
+else
 res TERM-DEATH-NOTICE "$FEAT_NOTICE (last notice: '$(last_notice "$TD1")', log: '${DLOG1:-none}')" \
   $([ "$HAS_REASON" -gt 0 ] && [ "$NOTICE_CELL" = 1 ] && echo 1 || echo 0) \
   "the submitted line was 'kill -9 \$\$', so the app cannot have read it as exit/logout; the last notice on the pane node reads '$(last_notice "$TD1")'; the reason sentence appears $HAS_REASON time(s) in the pane text; the app logged '${DLOG1:-no term: shell exited line}' (TerminalPane.kt:312); see td1.xml td1.termattr"
+fi
 HDR=$(grep -o 'text="Terminal [^"]*"' "$OUT/td1.xml" 2>/dev/null | sed 's/^text="//;s/"$//' | head -1)
 if [ -z "$HDR" ]; then
   resn TERM-DEATH-HEADER "$FEAT_HEADER" "no 'Terminal n/m' text node in td1.xml, so the header was not on this screen"
@@ -437,9 +448,18 @@ if [ -z "${TD3:-}" ]; then
   resn TERM-DEATH-SPENT "$FEAT_SPENT" "the pane node is not readable in td3.xml after the second 'kill -9 \$\$' ($(pane_unreadable_why td3)); the app logged '${DLOG3:-no term: shell exited line}'"
 else
   SPENT_CELL=$(death_cell "$TD3" 'restart offer spent' 'press R to restart')
+  # THE SAME COMPARISON ON THE SECOND KILL: a spent offer presupposes a second death, so a corrupted second submission
+  # leaves the row with no premise rather than with a product finding.
+  TYPED3='kill -9 $$'
+  RECV3=$(printf '%s' "${TD3:-}" | tr '\r' '\n' | grep -F -- '-9 $$' | tail -1)
+  ECHO=0; [ -n "$RECV3" ] && printf '%s' "$RECV3" | grep -qF -- "$TYPED3" && ECHO=1
+  if [ "${ECHO}" != 1 ]; then
+  resn TERM-DEATH-SPENT "$FEAT_SPENT" "the row typed '$TYPED3' a second time and the pane did not take it: the line it carries back is '${RECV3:-none in td3.xml}', so there was no second death and no offer to spend; the app logged '${DLOG3:-no term: shell exited line}' (td3.xml, logcat-full.txt)"
+  else
   res TERM-DEATH-SPENT "$FEAT_SPENT (last notice: '$(last_notice "$TD3")', log: '${DLOG3:-none}')" \
     $([ "$SPENT_CELL" = 1 ] && echo 1 || echo 0) \
     "judged on the LAST notice only, because the first one is still visible on the pane node; the app logged '${DLOG3:-no term: shell exited line}' with offer=false; see td3.xml td3.termattr"
+  fi
 fi
 cgrave; sleep 3; line 'exit'; sleep 3
 dump td4 >/dev/null; TD4=$(pane_text td4 || true); DLOG4=$(death_log "$DMARK2")
