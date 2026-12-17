@@ -551,17 +551,17 @@ nothing to declare against.
 - ENV-APP: lib/env_precondition.inc.sh:101
 - ENV-KVM: lib/env_precondition.inc.sh:66
 - ENV-SSHD: lib/env_precondition.inc.sh:114
-- F06-FOCUS: run_f01_f22.sh:1022
-- F07-SFTP-SAVE: run_f01_f22.sh:1605
-- F12-REMOTE-CRLF: run_f01_f22.sh:1622
-- F12-REMOTE-END: run_f01_f22.sh:1612
-- F12-REMOTE-TYPE: run_f01_f22.sh:1618
-- F19-WIN1252: run_f01_f22.sh:1931
-- GIT-WRAP-PERF: split_rows.sh:287, split_rows.sh:289
-- PY4: python_lsp_rows.sh:506
-- PY6: python_lsp_rows.sh:536
-- PY6C: python_lsp_rows.sh:553, python_lsp_selftest.sh:150, python_lsp_selftest.sh:154
-- R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:428, restore_enc_rows.sh:433, restore_enc_rows.sh:439, restore_enc_rows.sh:442, restore_enc_rows.sh:461, restore_enc_rows.sh:464, restore_enc_rows.sh:467, restore_enc_rows.sh:470, restore_enc_rows.sh:494, restore_enc_rows.sh:498, restore_enc_rows.sh:500
-- R09-REPLACE: run_f01_f22.sh:2285
+- F06-FOCUS: run_f01_f22.sh:1028
+- F07-SFTP-SAVE: run_f01_f22.sh:1611
+- F12-REMOTE-CRLF: run_f01_f22.sh:1628
+- F12-REMOTE-END: run_f01_f22.sh:1618
+- F12-REMOTE-TYPE: run_f01_f22.sh:1624
+- F19-WIN1252: run_f01_f22.sh:1937
+- GIT-WRAP-PERF: split_rows.sh:293, split_rows.sh:295
+- PY4: python_lsp_rows.sh:512
+- PY6: python_lsp_rows.sh:542
+- PY6C: python_lsp_rows.sh:559, python_lsp_selftest.sh:150, python_lsp_selftest.sh:154
+- R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:434, restore_enc_rows.sh:439, restore_enc_rows.sh:445, restore_enc_rows.sh:448, restore_enc_rows.sh:467, restore_enc_rows.sh:470, restore_enc_rows.sh:473, restore_enc_rows.sh:476, restore_enc_rows.sh:500, restore_enc_rows.sh:504, restore_enc_rows.sh:506
+- R09-REPLACE: run_f01_f22.sh:2291
 - W14-REGRESSION: gate_walk.sh:273
 <!-- END ROW COORDINATES -->

@@ -234,11 +234,17 @@ nosig() { # id feature why
   echo "| $1 | $2 | NO-SIGNAL | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL $3"; row_window_close
 }
 
+# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, AND A ROW THAT RECORDS A DEATH SAYS SO. The app-death checks below
+# run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
+# lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL
+# for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
 res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   [ "${SUBJECT:-1}" = 0 ] && { nosig "$1" "$2" "$SUBJECT_WHY"; return; }
+  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif ADB get-state >/dev/null 2>&1; then
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  fi
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 ROWN=0; ROWPASS=0

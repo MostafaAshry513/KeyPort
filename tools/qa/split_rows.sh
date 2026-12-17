@@ -49,13 +49,19 @@ sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 # NO DOCUMENT, NO READING. FIXTURE-OPEN sets DOCW when the project never opened; the guard lives in the emitter so no row
 # below writes PASS or FAIL about a screen that never held a document (run 48455612919 SP15 PASSed on "0 Z nodes" with
 # nothing open). Same shape as precondition.inc.sh in the row scripts: one place, every caller.
+# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, AND A ROW THAT RECORDS A DEATH SAYS SO. The app-death checks below
+# run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
+# lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL
+# for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
 res() { # id feature ok evidence
   if [ -n "${DOCW:-}" ]; then
     echo "| $1 | $2 | MANUAL | NO-SIGNAL: no document was open in the fixture ($DOCW), so this row measured nothing; $4 |" >> "$OUT/results.md"; echo "$1 MANUAL NO-SIGNAL"; row_window_close; return
   fi
   local r=PASS; [ "$3" = 1 ] || r=FAIL
+  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  fi
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
@@ -64,7 +70,7 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   if [ -n "${DOCW:-}" ]; then
     echo "| $1 | $2 | MANUAL | NO-SIGNAL: no document was open in the fixture ($DOCW), so this row measured nothing; $4 |" >> "$OUT/results.md"; echo "$1 MANUAL NO-SIGNAL"; row_window_close; return
   fi
-  local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
+  local r=MANUAL; if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 # resn is resm under a second name: same verdict column (MANUAL unless the app died or crashed);

@@ -172,6 +172,10 @@ rdp()   { adb exec-out run-as $PKG cat "files/$1" 2>/dev/null | tr -d '\r'; }   
 rmp()   { for f in "$@"; do adb shell run-as $PKG rm -f "files/$f" >/dev/null 2>&1; done; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
+# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, AND A ROW THAT RECORDS A DEATH SAYS SO. The app-death checks below
+# run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
+# lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL
+# for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
 res()   { # a row that could not read its screen has no reading of the feature: dump.inc.sh records the last dump's
   # outcome, and counting zero nodes off an empty file is not the product's answer (run 48167159951).
   local dn why; dn=$(dump_last_name); why=$(dump_last_reason)
@@ -180,8 +184,10 @@ res()   { # a row that could not read its screen has no reading of the feature: 
     dump_last_consume; return
   fi
   local r=PASS; [ "$3" = 1 ] || r=FAIL
+  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  fi
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
@@ -194,7 +200,8 @@ resn() { # id what reason -> the row measured nothing; this is NOT a product fai
 resx() { # id what dumpname reason -> the screen was never obtained
   # INVALID IS ITS OWN VERDICT: a condition never seen is NO-SIGNAL, a screen never obtained is INVALID, and neither is
   # green. It is not a product failure either, so the rows that did read a screen keep the verdicts they earned.
-  local r=INVALID; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
+  local r=INVALID;
+  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   echo "| $1 | $2 | $r | INVALID: the dump $3 could not be certified - $4 |" >> "$OUT/results.md"; echo "$1 $r $3 $4"; row_window_close; }
 rowdump() { # id dumpname what -> the pane's text on stdout, or the row written INVALID and a non-zero status
   local id=$1 name=$2 what=$3 t

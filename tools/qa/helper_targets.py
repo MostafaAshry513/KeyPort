@@ -45,6 +45,10 @@ TARGETS = {
     'allowance_check.py':           ('check', 16),
     'allowance_entry_check.py':     ('check', 2),
     'anr_reader_check.py':          ('scan', 1),
+    # FOUR CALLS, one per self-test case: the good form, the unguarded copy, the guard without the exemption, and the
+    # NO-SIGNAL writer that is not this check's subject. findings_in holds the whole rule - which halves a copy must carry -
+    # so an operator inverting any comparison in it reds at least one of the four.
+    'emitter_guard_check.py':       ('findings_in', 4),
     'anr_setup_check.py':           ('check', 1),
     'build_guard.py':               ('guard', 1),
     'control_assert.py':            ('measured_verdict', 14),
