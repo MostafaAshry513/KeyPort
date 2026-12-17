@@ -49,8 +49,10 @@ res() { # id feature ok evidence
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
+# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
+# see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
-  local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
+  local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
@@ -182,7 +184,7 @@ adot()  { adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input k
 imeup_wait() { for i in 1 2 3 4 5 6; do imeup && { echo yes; return; }; sleep 1; done; echo no; }
 # resn is resm under a second name (fling_probe.sh:43): same MANUAL verdict column, evidence prefixed NO-SIGNAL. This
 # script's helper set stops at res/resm, so it carries its own copy rather than borrowing a name that is not there.
-resn() { local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
+resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 # THE FIXTURE HAS TO PROVE sp.py IS THE DOCUMENT IN FRONT BEFORE ANY ROW TYPES INTO IT. Run 48368408618 typed into a
 # screen where sp.py had never become the active tab: ASP-WARMUP read 'Ln 1, Col 1' - the one-line untitled doc a

@@ -57,8 +57,10 @@ for m in re.finditer(r'<node [^>]*>',x):
 print(-1, -1)
 PYX
 }
+# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
+# see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
 resn() { # id feature evidence : PRECONDITION. The row ran and could not measure; never a pass, never a FAIL.
-  local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
+  local r=MANUAL; if $ADB get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 tap_text() { dump "$1" >/dev/null
   python3 - "$OUT/$1.xml" "$2" <<'PYX'

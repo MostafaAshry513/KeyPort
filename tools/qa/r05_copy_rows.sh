@@ -63,13 +63,17 @@ res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
+# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
+# see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
 resn() { # id feature evidence : PRECONDITION. The row ran and could not reach the feature; never a PASS, never a FAIL on the feature.
   # The app's state goes into the evidence, as in f19_pair_rows.sh: a NO-SIGNAL that ends with the app gone is a different
   # finding from one that ends with it running. A death is a finding and stays FAIL; a reach failure is not measured and
   # is what makes this script exit 2.
   local r=MANUAL a=yes
-  alive || { a=no; r=FAIL; }
-  crashed "${ROWLOG:-}" && r=FAIL
+  if $ADB get-state >/dev/null 2>&1; then
+    alive || { a=no; r=FAIL; }
+    crashed "${ROWLOG:-}" && r=FAIL
+  fi
   [ "$r" = MANUAL ] && NOTMEASURED=1
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL: $3"; row_window_close; }
 row() { # $1 id $2 feature $3 ok $4 evidence : the control build writes the SAME verdict the steps produced.
