@@ -5,9 +5,9 @@
    "script": "gate_walk.sh",
    "basis": "gate-same-rows",
    "row": "PASS",
-   "passing_run": 49980026591,
+   "passing_run": 50028258994,
    "build_run": 49926223227,
-   "run_commit": "56ce4366274762085baddc7ef12f35192484f76d",
+   "run_commit": "2f655e19593645032ad5e1b955e0bbe397c2dbfe",
    "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
    "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
    "script_sha256": "486ba2c9a488b7ae746abd30f2e27a827b9ded2ec9f1e57ac68104d1a8762b47",
@@ -22,7 +22,7 @@
     },
     {
      "path": "tools/qa/gap_rows.sh",
-     "blob": "bf64cc35084765654385a0a950c7f592a479238f"
+     "blob": "b4c1b5ba7a9c3cadd42f6b44e3c74e272bd780b6"
     },
     {
      "path": "tools/qa/gate_walk.sh",
@@ -101,21 +101,20 @@
      "blob": "203f30a56041821344cd0512c81f2a490be019ea"
     }
    ],
-   "sources_sha256": "f82a5359eb296d4e2b8a4e43ba29e9301a032e31c8564256adbd3ce02bec1428",
+   "sources_sha256": "443f5092d455e3514cd34a998ddd79b8430ecf5b7d078694441b55032d82e75e",
    "row_ids_sha256": "cfd6b9aebdf274352c4d14166910abaa968d8d035768d25dd477caef1e8597ec",
-   "same_rows_as": 49975540253,
+   "same_rows_as": 49980026591,
    "date": "2026-12-17"
   },
   {
    "script": "gap_rows.sh",
-   "basis": "solo",
-   "solo_jobs": 1,
+   "basis": "gate-same-rows",
    "row": "PASS",
-   "passing_run": 49960703647,
+   "passing_run": 50028258994,
    "build_run": 49926223227,
    "date": "2026-12-17",
    "script_sha256": "a6bf0bf753905cc8568028c455df4cf35d1331893514fe71a1aff9aa29425ad1",
-   "run_commit": "7e7361e4a489085ed80f9f140453e24a53df5222",
+   "run_commit": "2f655e19593645032ad5e1b955e0bbe397c2dbfe",
    "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
    "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
    "sources": [
@@ -125,7 +124,7 @@
     },
     {
      "path": "tools/qa/gap_rows.sh",
-     "blob": "bf64cc35084765654385a0a950c7f592a479238f"
+     "blob": "b4c1b5ba7a9c3cadd42f6b44e3c74e272bd780b6"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
@@ -189,7 +188,9 @@
     }
    },
    "review_by": "2027-01-07",
-   "sources_sha256": "a189d2e2e6fe344b6bdbcdf07505dbb958d2bb757ce4275d9453f45b9c9b1cc3"
+   "sources_sha256": "4607998c7cbb6e7f1b5bff4c1d93ecfd5673d4262c4579e04ca5be6cd46572b3",
+   "row_ids_sha256": "9b066e53bb5788a202953d9c697fd648a6d8159ed20ce77d329ef2ebf6bb5940",
+   "same_rows_as": 49960703647
   },
   {
    "script": "bracket_rows.sh",
