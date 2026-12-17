@@ -109,8 +109,8 @@ def scan_windows(root):
         if DEF.search(text):
             # IT DEFINES ITS OWN READER, WHICH IGNORES THE ARGUMENT: that debt is the reader baseline's finding, not this
             # one. THE HOLE THIS SKIP LEAVES, and it is the same shape as the defects this checker exists to catch: after
-            # the migration the skip covers exactly one file, preview_scale.sh, and that file is on the reader baseline,
-            # so nothing is hidden today. The moment a NEW script defines its own crashed() and calls it with a window,
+            # the migration (preview_scale.sh moved to the shared reader) the skip covers no file at all, so nothing is
+            # hidden today. The moment a NEW script defines its own crashed() and calls it with a window,
             # this skip hides it - the definition satisfies DEF and the call satisfies nothing. Closing the hole means
             # scanning call sites in every script and reporting a file whose own definition takes a window it ignores;
             # until then the reader baseline is what has to notice, and it only notices definitions.

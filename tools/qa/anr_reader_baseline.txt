@@ -2,8 +2,3 @@
 # kp-170 moved the thirteen gate members and run_f01_f22.sh. Each line here is named debt and the list
 # only shrinks: anr_reader_check.py reds on a copy that is not listed and on a listed file that no longer
 # carries one. The remaining migration is the evidence-windows todo (50 of 96 scripts read the whole capture).
-# preview_scale.sh is NOT debt to pay: its crashed() reads a DIFFERENT FILE per phase
-# ("$OUT/logcat-<phase>-full.txt"), and the shared reader reads $OUT/logcat-full.txt with a line window.
-# Making it share the reader means teaching the reader a log path, which is a change to the reader and not
-# to this script; until then its own copy stays and this line stays.
-preview_scale.sh
