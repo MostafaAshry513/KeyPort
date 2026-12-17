@@ -39,10 +39,33 @@ def definitions(path):
     return set(DEF_RE.findall(read(path)))
 
 
+HEREDOC = re.compile(r"<<-?\s*'?([A-Za-z_][A-Za-z0-9_]*)'?")
+
+
 def commands(path):
-    """The names this file invokes in command position, with comments and quoted strings removed."""
+    """The names this file invokes in SHELL command position, comments, quoted strings and heredoc BODIES removed.
+
+    A HEREDOC BODY IS NOT SHELL, AND THIS READER COULD NOT TELL. The library embeds python through `<<'PYX'` blocks, and
+    scanning their bodies as shell turned python tokens into phantom dependencies: map(int, ...), a list called nodes, the
+    r'...' string prefix and a local called val all read as helper calls a driver had to define, so a library that grew a
+    python block looked like a library that called four new shell helpers. Six findings came from that in one commit and
+    none of them was a real dependency.
+
+    WHAT THIS READER NEVER DISTINGUISHED, SAID PLAINLY, BECAUSE THE BASELINE WAS WRITTEN AROUND IT: the 583 accepted
+    findings were collected by the blind scanner, so the baseline encodes the blind spot as well as the debt. Skipping
+    heredocs can only remove findings, never add them, and a removed finding leaves its baseline line stale rather than
+    red - the baseline over-states and never quietly passes a real gap.
+    """
     out = set()
+    delim = None
     for line in read(path).splitlines():
+        if delim is not None:
+            if line.strip() == delim:
+                delim = None
+            continue
+        m = HEREDOC.search(line)
+        if m:
+            delim = m.group(1)
         line = re.sub(r'(^|\s)#.*$', '', line)
         line = STRING_RE.sub(' ', line)
         out |= set(CALL_RE.findall(line))
@@ -123,6 +146,24 @@ def self_test():
     case('a driver that does not is named, with the lib and the helper',
          [g for g in got if g[0] == 'b.sh'] == [('b.sh', 'x.inc.sh', 'helper_a')])
     case('an external command is never a finding', not [g for g in got if g[2] in ('grep', 'adb', 'python3')])
+    # A HEREDOC BODY IS NOT SHELL, IN BOTH DIRECTIONS, AND THE THIRD CASE IS THE ONE THAT KEEPS THIS FROM BECOMING
+    # DECORATION: a real missing dependency must still red on the same driver whose python block now looks clean. A skip
+    # rule that also swallowed a genuine closure gap would turn this check off without saying so.
+    open(os.path.join(d, 'lib', 'y.inc.sh'), 'w').write(
+        'py() {\n  python3 - <<\'PYX\'\nimport re\nmap(int, [])\nnodes = []\nr = re.compile(r"x")\nPYX\n}\n'
+        'py_real() { helper_a; }\n')
+    open(os.path.join(d, 'c.sh'), 'w').write('. "$(dirname "$0")/lib/y.inc.sh"\nhelper_a() { :; }\n')
+    open(os.path.join(d, 'e.sh'), 'w').write('. "$(dirname "$0")/lib/y.inc.sh"\n')
+    was, ROOT = ROOT, d
+    try:
+        got2 = findings()
+    finally:
+        ROOT = was
+    case('a call-shaped token inside a heredoc body is not a call',
+         not [g for g in got2 if g[0] == 'c.sh'])
+    case('a real call beside the heredoc is still a finding on the driver that lacks it',
+         [g for g in got2 if g[0] == 'e.sh'] == [('e.sh', 'y.inc.sh', 'helper_a')])
+    case('the heredoc body does not hide the call that follows it', any(g[0] == 'e.sh' for g in got2))
     # THE BASELINE'S OWN GUARD: a file that declares a size it does not hold, or declares none, must red rather than pass.
     case('a baseline with no declared count reds', baseline_problem({('a', 'b', 'c')}, None) is not None)
     case('a baseline holding more than it declares reds', baseline_problem({('a', 'b', 'c')}, 0) is not None)
