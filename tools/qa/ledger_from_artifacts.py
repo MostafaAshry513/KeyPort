@@ -182,7 +182,14 @@ def self_test(inject_fail=False):
         with open(os.path.join(d, 'multi-a.sh'), 'w', encoding='utf-8') as f:
             f.write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n| A1 | f | PASS | x |\n')
         outp = os.path.join(d, 'ledger.tsv')
-        env = {k: v for k, v in os.environ.items() if k not in ('BUILD_RUN', 'PRODUCT_SHA')}
+        # A NAMED ENVIRONMENT, NOT A COPY WITH TWO KEYS REMOVED. Copying os.environ proved the refusal and cost the
+        # checker its ability to say anything: env_reads_check reads which variables a script needs mapped in the step
+        # that runs it, and an iteration over the whole environment is a read it cannot decide, so the full gate's
+        # "Every check can read the environment it needs" redded on this line in two workflows. PATH and HOME are what
+        # the child needs to start an interpreter; giving it exactly those proves the refusal in a minimal environment
+        # rather than the runner's full one, which is a stronger case than the copy was. Both are named literally and
+        # both are in the checker's PROVIDED_BY_ACTIONS set, so the reads are decidable instead of computed.
+        env = {'PATH': os.environ['PATH'], 'HOME': os.environ['HOME']}
         rc = subprocess.call([sys.executable, os.path.abspath(__file__), '--dir', d, '--out', outp],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
         case('a ledger with no provenance is refused, and no file is written',
