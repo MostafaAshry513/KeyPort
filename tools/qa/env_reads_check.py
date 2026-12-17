@@ -108,6 +108,11 @@ DECLARED_OPTIONAL = {
     ("lib_entries_check.py", "SABOTAGE"): (
         "a switch that stops a member's own bytes from moving its entry, so its redcheck can prove that rule can go "
         "red; a workflow that set it would turn a real check into a deliberate pass"),
+    ("emitter_guard_check.py", "SABOTAGE"): (
+        "a switch that judges an unguarded emitter body as if the sweep had not happened, so its redcheck can prove "
+        "the check can go red; a workflow that set it would turn a real emitter-guard run into a deliberate pass. "
+        "Found by this check on the tree that added emitter_guard_check.py: the new check reads the switch and the "
+        "host-checks step that runs it maps nothing, which is a declaration, not a mapping"),
 }
 
 
