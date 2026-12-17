@@ -349,15 +349,37 @@ death_log() { # $1 = the logcat line mark taken before the death : the app's own
   tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep 'term: shell exited' | tail -1
 }
 # no-signal allowed: TERM-DEATH-NOTICE - the pane draws on a canvas and its accessibility node can be absent or unreadable in the dump taken right after the shell dies (pane_unreadable_why says which), which is a fact about the node and not a reading of the notice until 2026-12-30
-# no-signal allowed: TERM-DEATH-RESTART - the restarted shell's pane node can be unreadable in that dump for the same reason, and an unread screen is not a shell that failed to run a command until 2026-12-30
+# no-signal allowed: TERM-DEATH-RESTART - the restarted shell's pane node can be unreadable in that dump for the same reason, and an unread screen is not a shell that failed to run a command; and a screen where no 'shell exited' notice ever appeared has no restart to judge at all until 2026-12-30
 # no-signal allowed: TERM-DEATH-SPENT - the pane node can be unreadable in the dump after the second death, so the spent sentence cannot be read on that screen until 2026-12-30
 # no-signal allowed: TERM-DEATH-DELIBERATE - the pane node can be unreadable in the dump after the typed exit, so the deliberate sentence cannot be read on that screen until 2026-12-30
 # no-signal allowed: TERM-DEATH-HEADER - the header is a Compose Text with maxLines = 1 and no overflow set (MainActivity.kt:1369), so a dump may carry only the "Terminal n/m" prefix and the header cannot be judged on that screen; the row says so rather than passing or failing on a clipped string until 2026-12-30
+
+# ONE ROW, ONE SENTENCE. Each feature string below is defined once and used on EVERY path the row can take, so two
+# ledgers of this script can be compared row by row. Until 2026-12-17 the no-signal paths carried abbreviated strings of
+# their own, and "the same rows as the last run" could not be checked by reading the two files side by side.
+FEAT_NOTICE="a shell killed mid-session says why and offers one restart"
+FEAT_HEADER="the terminal header carries the same notice as the pane"
+FEAT_RESTART="R takes the offer and the restarted shell runs a command"
+FEAT_SPENT="a second death says the restart offer is spent and does not offer it again"
+FEAT_DELIB="a typed exit is told apart from a death: it prints the reason and no restart offer"
+FEAT_TOY="a 'shell' command at the local prompt starts a fresh shell in the same root"
+FEAT_TOYCTL="a 'shell' command with a live shell starts no second shell and leaves that one running"
+feat_for() { # $1 = row id : the one feature sentence that row carries, on every path
+  case "$1" in
+    TERM-DEATH-NOTICE)     echo "$FEAT_NOTICE" ;;
+    TERM-DEATH-HEADER)     echo "$FEAT_HEADER" ;;
+    TERM-DEATH-RESTART)    echo "$FEAT_RESTART" ;;
+    TERM-DEATH-SPENT)      echo "$FEAT_SPENT" ;;
+    TERM-DEATH-DELIBERATE) echo "$FEAT_DELIB" ;;
+    TERM-SHELL-TOY)        echo "$FEAT_TOY" ;;
+    TERM-SHELL-TOY-CTL)    echo "$FEAT_TOYCTL" ;;
+  esac
+}
 fresh clear; ctrl j; sleep 3
 dump td0 >/dev/null; TD0=$(pane_text td0 || true)
 if [ -z "${TD0:-}" ]; then
   for r in TERM-DEATH-NOTICE TERM-DEATH-RESTART TERM-DEATH-SPENT TERM-DEATH-DELIBERATE TERM-DEATH-HEADER; do
-    resn "$r" "the terminal pane's notice after its shell dies" "no readable app.keyport.ide.TerminalPane node in td0.xml ($(pane_unreadable_why td0)), so the terminal is not on screen and no death can be produced in it"
+    resn "$r" "$(feat_for "$r")" "no readable app.keyport.ide.TerminalPane node in td0.xml ($(pane_unreadable_why td0)), so the terminal is not on screen and no death can be produced in it"
   done
 else
 DMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
@@ -365,51 +387,67 @@ line 'kill -9 $$'; sleep 3
 dump td1 >/dev/null; TD1=$(pane_text td1 || true); DLOG1=$(death_log "$DMARK")
 if [ -z "${TD1:-}" ]; then
   for r in TERM-DEATH-NOTICE TERM-DEATH-HEADER TERM-DEATH-RESTART TERM-DEATH-SPENT TERM-DEATH-DELIBERATE; do
-    resn "$r" "the terminal pane's notice after its shell dies" "the pane node is not readable in td1.xml after 'kill -9 \$\$' ($(pane_unreadable_why td1)), so the notice cannot be read on this screen; the app logged '${DLOG1:-no term: shell exited line}'"
+    resn "$r" "$(feat_for "$r")" "the pane node is not readable in td1.xml after 'kill -9 \$\$' ($(pane_unreadable_why td1)), so the notice cannot be read on this screen; the app logged '${DLOG1:-no term: shell exited line}'"
   done
 else
 HAS_REASON=$(printf '%s' "$TD1" | grep -cF 'shell exited (signal 9)')
 NOTICE_CELL=$(death_cell "$TD1" 'press R to restart' 'restart offer spent')
-res TERM-DEATH-NOTICE "a shell killed mid-session says why and offers one restart (last notice: '$(last_notice "$TD1")', log: '${DLOG1:-none}')" \
+res TERM-DEATH-NOTICE "$FEAT_NOTICE (last notice: '$(last_notice "$TD1")', log: '${DLOG1:-none}')" \
   $([ "$HAS_REASON" -gt 0 ] && [ "$NOTICE_CELL" = 1 ] && echo 1 || echo 0) \
   "the submitted line was 'kill -9 \$\$', so the app cannot have read it as exit/logout; the last notice on the pane node reads '$(last_notice "$TD1")'; the reason sentence appears $HAS_REASON time(s) in the pane text; the app logged '${DLOG1:-no term: shell exited line}' (TerminalPane.kt:312); see td1.xml td1.termattr"
 HDR=$(grep -o 'text="Terminal [^"]*"' "$OUT/td1.xml" 2>/dev/null | sed 's/^text="//;s/"$//' | head -1)
 if [ -z "$HDR" ]; then
-  resn TERM-DEATH-HEADER "the terminal header carries the same notice as the pane" "no 'Terminal n/m' text node in td1.xml, so the header was not on this screen"
+  resn TERM-DEATH-HEADER "$FEAT_HEADER" "no 'Terminal n/m' text node in td1.xml, so the header was not on this screen"
 elif printf '%s' "$HDR" | grep -qF 'shell exited (signal 9)'; then
-  res TERM-DEATH-HEADER "the terminal header carries the same notice as the pane (header: '$HDR')" 1 \
+  res TERM-DEATH-HEADER "$FEAT_HEADER (header: '$HDR')" 1 \
     "the header text node reads '$HDR', which contains the reason the pane node carries; title is set to the notice itself (TerminalPane.kt:317), so the two surfaces cannot disagree; see td1.xml"
 else
-  resn TERM-DEATH-HEADER "the terminal header carries the same notice as the pane" "the header node reads '$HDR' and does not carry the reason, which is what a maxLines = 1 header with no overflow does to a long notice: the header is clipped by design, so this screen cannot judge it"
+  # A RIGHT VERDICT NEEDS A RIGHT REASON. The clipping explanation below is true only when a notice existed and the
+  # one-line header cut it; when the pane carried no notice at all, nothing was clipped and the header was never given
+  # one - saying otherwise files a layout finding about a screen where the shell never exited.
+  if printf '%s' "${TD1:-}" | grep -qF 'shell exited ('; then
+    HWHY="the header node reads '$HDR' and does not carry the reason, which is what a maxLines = 1 header with no overflow does to a long notice: the header is clipped by design, so this screen cannot judge it"
+  else
+    HWHY="the header node reads '$HDR' and carries no reason because the pane carried none either: no 'shell exited' notice appeared after 'kill -9 \$\$' on this screen, so nothing was clipped and the header was never given a notice to carry - this row has no subject on this build"
+  fi
+  resn TERM-DEATH-HEADER "$FEAT_HEADER" "$HWHY"
 fi
 key r; sleep 3; line 'echo alive'; sleep 2
 dump td2 >/dev/null; TD2=$(pane_text td2 || true)
 if [ -z "${TD2:-}" ]; then
-  resn TERM-DEATH-RESTART "R takes the offer and the restarted shell runs a command" "the pane node is not readable in td2.xml after 'key r' and a typed 'echo alive' ($(pane_unreadable_why td2)), so the restart cannot be read on this screen"
+  resn TERM-DEATH-RESTART "$FEAT_RESTART" "the pane node is not readable in td2.xml after 'key r' and a typed 'echo alive' ($(pane_unreadable_why td2)), so the restart cannot be read on this screen"
 else
+  # NO DEATH, NO RESTART TO JUDGE. Without this guard the row reads 'alive' from the shell that never died and reports the
+  # ABSENCE of a death as a successful restart - a PASS on a build that carries no death notice at all (run 49944467327 on
+  # product 6b1a6a2e, 2026-12-17). The guard reads the notice the pane carries, with the app's own line as the second
+  # witness; a screen that has neither has no subject here, which is NO-SIGNAL and not a verdict about the restart.
+  if ! printf '%s' "${TD1:-}" | grep -qF 'shell exited (' && ! printf '%s' "${DLOG1:-}" | grep -q 'term: shell exited'; then
+    resn TERM-DEATH-RESTART "$FEAT_RESTART" "there was no death to restart: the pane after 'kill -9 \$\$' carried no 'shell exited' notice (it reads '$(last_notice "${TD1:-}")') and the app logged no 'term: shell exited' line, so R had nothing to take and any 'alive' read on this screen belongs to the shell that never died"
+  else
   RFAIL=$(tail -n +$(( ${DMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'term: shell restart failed')
-  res TERM-DEATH-RESTART "R takes the offer and the restarted shell runs a command ('alive' in the pane: $(printf '%s' "$TD2" | grep -cF 'alive'))" \
+  res TERM-DEATH-RESTART "$FEAT_RESTART ('alive' in the pane: $(printf '%s' "$TD2" | grep -cF 'alive'))" \
     $(printf '%s' "$TD2" | grep -qF 'alive' && echo 1 || echo 0) \
     "after 'key r' the pane node answered a typed 'echo alive' with 'alive', so the restart produced a shell that executes rather than a prompt that draws; the app logged 'term: shell restart failed' $RFAIL time(s) after the death, so a failed start is named rather than left to look like a key that never landed (terminal focus is PTY0f's subject); see td2.xml td2.termattr"
+  fi
 fi
 DMARK2=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
 line 'kill -9 $$'; sleep 3
 dump td3 >/dev/null; TD3=$(pane_text td3 || true); DLOG3=$(death_log "$DMARK2")
 if [ -z "${TD3:-}" ]; then
-  resn TERM-DEATH-SPENT "a second death says the restart offer is spent and does not offer it again" "the pane node is not readable in td3.xml after the second 'kill -9 \$\$' ($(pane_unreadable_why td3)); the app logged '${DLOG3:-no term: shell exited line}'"
+  resn TERM-DEATH-SPENT "$FEAT_SPENT" "the pane node is not readable in td3.xml after the second 'kill -9 \$\$' ($(pane_unreadable_why td3)); the app logged '${DLOG3:-no term: shell exited line}'"
 else
   SPENT_CELL=$(death_cell "$TD3" 'restart offer spent' 'press R to restart')
-  res TERM-DEATH-SPENT "a second death says the restart offer is spent and does not offer it again (last notice: '$(last_notice "$TD3")', log: '${DLOG3:-none}')" \
+  res TERM-DEATH-SPENT "$FEAT_SPENT (last notice: '$(last_notice "$TD3")', log: '${DLOG3:-none}')" \
     $([ "$SPENT_CELL" = 1 ] && echo 1 || echo 0) \
     "judged on the LAST notice only, because the first one is still visible on the pane node; the app logged '${DLOG3:-no term: shell exited line}' with offer=false; see td3.xml td3.termattr"
 fi
 cgrave; sleep 3; line 'exit'; sleep 3
 dump td4 >/dev/null; TD4=$(pane_text td4 || true); DLOG4=$(death_log "$DMARK2")
 if [ -z "${TD4:-}" ]; then
-  resn TERM-DEATH-DELIBERATE "a typed exit is told apart from a death: it prints the reason and no restart offer" "the pane node is not readable in td4.xml after a typed 'exit' in a new terminal ($(pane_unreadable_why td4)); the app logged '${DLOG4:-no term: shell exited line}'"
+  resn TERM-DEATH-DELIBERATE "$FEAT_DELIB" "the pane node is not readable in td4.xml after a typed 'exit' in a new terminal ($(pane_unreadable_why td4)); the app logged '${DLOG4:-no term: shell exited line}'"
 else
   DELIB_CELL=$(death_cell "$TD4" 'exit code 0' 'press R')
-  res TERM-DEATH-DELIBERATE "a typed exit is told apart from a death: it prints the reason and no restart offer (last notice: '$(last_notice "$TD4")', log: '${DLOG4:-none}')" \
+  res TERM-DEATH-DELIBERATE "$FEAT_DELIB (last notice: '$(last_notice "$TD4")', log: '${DLOG4:-none}')" \
     $([ "$DELIB_CELL" = 1 ] && echo 1 || echo 0) \
     "the typed line was 'exit', so the app must read the end as deliberate and print 'shell exited (exit code 0)' with no offer - this is the cell that proves the branches are distinguished rather than one prefix passing for both; the app logged '${DLOG4:-no term: shell exited line}'; see td4.xml td4.termattr"
 fi
@@ -453,14 +491,14 @@ res TERM-DEATH-CTL "the death-notice verdict passes each real notice, refuses th
 fresh clear; ctrl j; sleep 3
 dump ty0 >/dev/null; TY0=$(pane_text ty0 || true)
 if [ -z "${TY0:-}" ]; then
-  resn TERM-SHELL-TOY "a 'shell' command at the local prompt starts a fresh shell in the same root" "no readable app.keyport.ide.TerminalPane node in ty0.xml ($(pane_unreadable_why ty0)), so the terminal is not on screen and no command can be typed in it"
-  resn TERM-SHELL-TOY-CTL "a 'shell' command with a live shell is refused and leaves that shell running" "no readable app.keyport.ide.TerminalPane node in ty0.xml ($(pane_unreadable_why ty0)), so the terminal is not on screen"
+  resn TERM-SHELL-TOY "$FEAT_TOY" "no readable app.keyport.ide.TerminalPane node in ty0.xml ($(pane_unreadable_why ty0)), so the terminal is not on screen and no command can be typed in it"
+  resn TERM-SHELL-TOY-CTL "$FEAT_TOYCTL" "no readable app.keyport.ide.TerminalPane node in ty0.xml ($(pane_unreadable_why ty0)), so the terminal is not on screen"
 else
 line 'exit'; sleep 3
 dump ty1 >/dev/null; TY1=$(pane_text ty1 || true)
 if [ -z "${TY1:-}" ] || ! printf '%s' "$(last_notice "$TY1")" | grep -qF 'exit code 0'; then
-  resn TERM-SHELL-TOY "a 'shell' command at the local prompt starts a fresh shell in the same root" "the precondition is a deliberate exit that says so: the last notice reads '$(last_notice "${TY1:-}")', so this screen does not show the dead prompt the command is for"
-  resn TERM-SHELL-TOY-CTL "a 'shell' command with a live shell is refused and leaves that shell running" "the same dead-prompt precondition did not hold (last notice '$(last_notice "${TY1:-}")')"
+  resn TERM-SHELL-TOY "$FEAT_TOY" "the precondition is a deliberate exit that says so: the last notice reads '$(last_notice "${TY1:-}")', so this screen does not show the dead prompt the command is for"
+  resn TERM-SHELL-TOY-CTL "$FEAT_TOYCTL" "the same dead-prompt precondition did not hold (last notice '$(last_notice "${TY1:-}")')"
 else
 TOYMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
 line 'shell'
@@ -471,7 +509,7 @@ TOYLOG=$(tail -n +$(( ${TOYMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | 
 line 'echo shelltoy'
 ECHO_OK=no; pane_wait ty3 'shelltoy' 12 && ECHO_OK=yes
 dump ty3 >/dev/null; TY3=$(pane_text ty3 || true)
-res TERM-SHELL-TOY "a 'shell' command at the local prompt starts a fresh shell in the same root: a prompt appeared after it ($PROMPT_OK) and 'echo shelltoy' afterwards answers 'shelltoy' (app log: '${TOYLOG:-none}'; unknown-command lines after the command: $UNK)" \
+  res TERM-SHELL-TOY "$FEAT_TOY: a prompt appeared after it ($PROMPT_OK) and 'echo shelltoy' afterwards answers 'shelltoy' (app log: '${TOYLOG:-none}'; unknown-command lines after the command: $UNK)" \
   $([ "$UNK" -eq 0 ] && [ "$PROMPT_OK" = yes ] && [ "$ECHO_OK" = yes ] && echo 1 || echo 0) \
   "after the typed 'exit' the last notice read '$(last_notice "$TY1")'; 'shell' was then typed at the local prompt and a shell prompt appeared within 12s ($PROMPT_OK - the pane queues input until the new shell is ready, so this waits on the pane's text rather than on the clock); 'echo shelltoy' then answered 'shelltoy' $(printf '%s' "$TY3" | grep -cF 'shelltoy') time(s) in the pane ($ECHO_OK); the app logged '${TOYLOG:-no term: shell toy line}' (TerminalPane.startToyShell, one line per outcome); 'Unknown command' lines after the command: $UNK (1 means this build does not have the command yet, which is a product gap and not a harness gap); see ty1.xml ty2.xml ty3.xml"
 line 'echo livebefore'; pane_wait ty4 'livebefore' 12 || true
@@ -479,7 +517,7 @@ dump ty4 >/dev/null; TY4=$(pane_text ty4 || true)
 # THE CONTROL'S OWN SETUP FIRST. If the probe before the command did not reach a shell, there is no live shell to protect
 # and the row has nothing to say - that is NO-SIGNAL, not a second FAIL for the same missing command.
 if ! printf '%s' "${TY4:-}" | grep -qF 'livebefore'; then
-  resn TERM-SHELL-TOY-CTL "a 'shell' command with a live shell is refused and leaves that shell running" "the probe 'echo livebefore' before the command was not answered by a shell (pane text holds 'livebefore' 0 time(s)), so no live shell was established to protect; on a build without the command this is the same gap TERM-SHELL-TOY names"
+  resn TERM-SHELL-TOY-CTL "$FEAT_TOYCTL" "the probe 'echo livebefore' before the command was not answered by a shell (pane text holds 'livebefore' 0 time(s)), so no live shell was established to protect; on a build without the command this is the same gap TERM-SHELL-TOY names"
 else
 CTLMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
 line 'shell'; sleep 2
@@ -493,7 +531,7 @@ printf '%s' "$TY4" | grep -qF 'livebefore' && printf '%s' "$TY6" | grep -qF 'liv
 # the prompt, and a row that claimed to have exercised it would describe a path this screen cannot take. What the row can
 # prove is the property that branch exists for: no second shell was started, in the app's own words.
 TOY2=$(tail -n +$(( ${CTLMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'term: shell toy started')
-res TERM-SHELL-TOY-CTL "a typed 'shell' with a live shell goes to the shell and starts no second one: the same session answers 'echo livebefore' and then 'echo liveafter', and the app starts no shell toy (started: $TOY2)" \
+  res TERM-SHELL-TOY-CTL "$FEAT_TOYCTL: the same session answers 'echo livebefore' and then 'echo liveafter', and the app starts no shell toy (started: $TOY2)" \
   $([ "$LIVE_OK" -eq 1 ] && [ "$TOY2" -eq 0 ] && echo 1 || echo 0) \
   "with the shell that 'shell' started still alive, the SAME session answered both probes ('livebefore' present $(printf '%s' "$TY4" | grep -cF 'livebefore'), 'liveafter' present $(printf '%s' "$TY6" | grep -cF 'liveafter')) and the app logged 'term: shell toy started' $TOY2 time(s) in that window, so no second shell was started over the live one; the refusal branch itself is unreachable from the prompt because the PTY owns the keys while a shell is alive (TerminalPane.kt:822 says so), and this row does not claim to have exercised it; see ty4.xml ty5.xml ty6.xml"
 fi
