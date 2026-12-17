@@ -19,6 +19,12 @@ death check that omits either half is named with its file and line.
 WHAT IT DOES NOT DO. It does not judge whether a copy's death checks are the right ones - a copy may read a different
 log, or add a shape the library does not. It asks only that the predicate around them is the library's.
 
+WHICH EMITTERS CARRY WHICH HALF IS THE LIBRARY'S ANSWER, NOT THIS FILE'S. Today row_cells.inc.sh's res and resm carry
+ROW_EXPECT_DEAD and rows.inc.sh's resn does not, so a res/resm/resx copy is asked for both halves and a resn copy for the
+device guard only. When the library changes which emitters carry the flag, this check follows the library rather than the
+library following this check: the alternative is a second, hand-maintained copy of the library's shape, and that is the
+drift this whole check exists to catch. Change the library first, then the half asked for here.
+
 USAGE
   python3 tools/qa/emitter_guard_check.py             name every private copy missing either half; exit 1 if any
   python3 tools/qa/emitter_guard_check.py --self-test prove it reds an unguarded copy, a guard without the exemption,
