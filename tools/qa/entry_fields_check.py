@@ -102,6 +102,27 @@ def problems_for(entry, repo, read_file=None, stale_ok=None):
     # commit, so app/ at run_commit is a fact about the harness branch. The second offline reader of this field now agrees with
     # gate_entry_check's, which is the point: two readers of one field that disagreed is how 14 entries held the wrong tree.
     commit = str(entry.get('product_commit') or '')
+    # A COMMIT THE 2026-12-16 REWRITE DESTROYED: the recorded sha stays the fact, and <field>_rewritten_as carries a
+    # pointer a clone can resolve plus the tree both commits share. Same rule as gate_entry_check's, read offline here.
+    if commit and git(repo, 'cat-file', '-e', '%s^{commit}' % commit) is None:
+        rw = entry.get('product_commit_rewritten_as')
+        if isinstance(rw, dict) and rw.get('commit'):
+            ptr = str(rw['commit'])
+            tree_ptr = git(repo, 'rev-parse', '%s^{tree}' % ptr)
+            if tree_ptr is None:
+                out.append('%s names product_commit_rewritten_as %s, which does not resolve either' % (script, ptr[:12]))
+            elif str(rw.get('tree')) != tree_ptr:
+                out.append('%s names product_commit_rewritten_as %s whose tree is %s, but the entry records %s: the '
+                           'pointer resolves and does not hold the bytes it claims' %
+                           (script, ptr[:12], tree_ptr[:12], str(rw.get('tree'))[:12]))
+            elif str(rw.get('old_commit')) != commit:
+                out.append('%s carries a product_commit_rewritten_as about %s but records %s: the pointer is about a '
+                           'different commit' % (script, str(rw.get('old_commit'))[:12], commit[:12]))
+            else:
+                commit = ptr
+        else:
+            out.append('%s names product_commit %s, which does not resolve here, and carries no '
+                       'product_commit_rewritten_as' % (script, commit))
     if entry.get('product_tree') and not commit:
         out.append('%s records a product_tree and no product_commit, so the tree it names cannot be checked' % script)
     elif commit and entry.get('product_tree'):

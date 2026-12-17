@@ -763,6 +763,76 @@ def fmt_rows(r):
     return "%d pass, %d manual, %d fail, %d no-signal" % (r["pass"], r["manual"], r["fail"], r["no_signal"])
 
 
+def _commit_resolves(sha, root=ROOT):
+    if not sha:
+        return False
+    r = subprocess.run(["git", "-C", root, "cat-file", "-e", "%s^{commit}" % sha],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return r.returncode == 0
+
+
+def _tree_of(sha, root=ROOT):
+    r = subprocess.run(["git", "-C", root, "rev-parse", "%s^{tree}" % sha],
+                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    return r.stdout.decode().strip() or None
+
+
+# A COMMIT THE 2026-12-16 AUTHORSHIP REWRITE DESTROYED IS STILL A FACT; ITS POINTER IS NOT.
+#
+# Twelve entries named a run_commit or a product_commit that no longer resolves in a clone made from origin, because the
+# rewrite replaced every commit and origin kept no ref that reaches the old ones. The entry was never wrong about what it
+# measured: at the old sha in the pre-rewrite bundle, the script hashes to exactly the entry's script_sha256. What broke is
+# that a reader holding the entry could not reach the commit it names.
+#
+# The field written beside the original is <field>_rewritten_as: {old_commit, old_tree, commit, tree, verified_against}.
+# The original sha stays where it was - it is the fact - and the field carries a pointer a clone can resolve, the tree both
+# commits share, and where the identity was checked (the bundle's date and its sha256, so a copy can be proved to be the
+# same copy).
+#
+# WHAT THIS CHECK PROVES, AND WHAT IT DOES NOT: it proves the pointer resolves and that its tree equals the tree the entry
+# records. It does NOT prove the old commit ever existed with that tree - the old commit is gone from the clone, so that
+# part rests on the bundle and on whoever compared it. The check is deliberately unable to say more than this, and the red
+# messages below say the same thing, so nobody reads them as a stronger guarantee than they are.
+def resolve_rewritten(e, field, problems, script, root=ROOT):
+    """The commit to read the tree and closure from: the recorded one if it resolves, else its verified pointer."""
+    recorded = e.get(field)
+    if not recorded:
+        return None
+    if _commit_resolves(recorded, root):
+        return recorded
+    rw = e.get(field + "_rewritten_as")
+    if not isinstance(rw, dict):
+        # NO NEW RED HERE. An entry whose recorded commit does not resolve already reds below, through the closure and
+        # ids reads that cannot be made at it - the reader of those lines learns the same fact. Adding a second line for
+        # the same cause would be a louder report, not a stronger one.
+        return None
+    missing = [k for k in ("old_commit", "old_tree", "commit", "tree", "verified_against") if not rw.get(k)]
+    if missing:
+        problems.append("%s has a %s_rewritten_as without %s: the pointer cannot be checked without them"
+                        % (script, field, ", ".join(missing)))
+        return None
+    if str(rw["old_commit"]) != str(recorded):
+        problems.append("%s carries a %s_rewritten_as about %s but records %s: the pointer is about a different commit"
+                        % (script, field, str(rw["old_commit"])[:12], str(recorded)[:12]))
+        return None
+    if not _commit_resolves(rw["commit"], root):
+        problems.append("%s names %s_rewritten_as %s, which does not resolve either: the entry still cannot say which "
+                        "bytes ran" % (script, field, str(rw["commit"])[:12]))
+        return None
+    actual = _tree_of(rw["commit"], root)
+    if not actual or actual != rw["tree"]:
+        problems.append("%s names %s_rewritten_as %s whose tree is %s, but the entry records tree %s: the pointer "
+                        "resolves and does not hold the bytes it claims (this check proves a pointer resolves and matches "
+                        "the recorded tree; it cannot prove the old commit existed)"
+                        % (script, field, str(rw["commit"])[:12], str(actual or "?")[:12], str(rw["tree"])[:12]))
+        return None
+    if str(rw["old_tree"]) != str(rw["tree"]):
+        problems.append("%s records %s old_tree %s and tree %s: a rewritten_as that does not claim one tree for both "
+                        "commits is not an identity" % (script, field, str(rw["old_tree"])[:12], str(rw["tree"])[:12]))
+        return None
+    return rw["commit"]
+
+
 def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, product_at=None,
           legacy=LEGACY_GATE_BASIS, digest_at=None, sources_at=None, ledger_at=None, ids_at=None, today=None,
           build_at=None, freshness=True):
@@ -796,6 +866,14 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
             problems.append("an entry names no script: %r" % (e,))
             continue
         by_script[s] = e
+        # The recorded sha stays in the entry; the reads below follow the verified pointer when the recorded one is gone.
+        _eff = {}
+        for _f in ("run_commit", "product_commit"):
+            _eff[_f] = resolve_rewritten(e, _f, problems, s)
+        if _eff["run_commit"] and _eff["run_commit"] != e.get("run_commit"):
+            e = dict(e); e["run_commit"] = _eff["run_commit"]
+        if _eff["product_commit"] and _eff["product_commit"] != e.get("product_commit"):
+            e = dict(e); e["product_commit"] = _eff["product_commit"]
         d = e.get("deferred")
         if d is not None:
             if e.get("passing_run") or e.get("build_run"):
@@ -1555,6 +1633,47 @@ def self_test():
         print('  FAIL an entry with two closures and no delta must be refused')
         return 1
     inline_ok('  ok   the two-closure rule: matching is silent, a mismatch is named, and a missing delta is refused')
+
+    # THE REWRITTEN POINTER, both ways, in a throwaway repository so the check is exercised against real git objects
+    # rather than against a dict that agrees with itself.
+    rw_repo = tempfile.mkdtemp(prefix="gate-entry-rewrite-selftest-")
+    def _g(*a):
+        return subprocess.run(["git", "-C", rw_repo] + list(a), stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL).stdout.decode().strip()
+    _g("init", "-q")
+    with open(os.path.join(rw_repo, "f"), "w", encoding="utf-8") as fh:
+        fh.write("x\n")
+    _g("-c", "user.name=t", "-c", "user.email=t@t", "add", "f")
+    _g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "one")
+    head = _g("rev-parse", "HEAD")
+    head_tree = _g("rev-parse", "HEAD^{tree}")
+    gone = "0" * 40
+    good = {"run_commit": gone, "run_commit_rewritten_as": {
+        "old_commit": gone, "old_tree": head_tree, "commit": head, "tree": head_tree,
+        "verified_against": "self-test bundle, sha256 " + "a" * 64}}
+    probs = []
+    if resolve_rewritten(good, "run_commit", probs, "x.sh", root=rw_repo) != head or probs:
+        print('  FAIL a verified rewritten pointer must be followed silently, got %r %r' % (probs,))
+        return 1
+    bad = {"run_commit": gone, "run_commit_rewritten_as": dict(good["run_commit_rewritten_as"], tree="f" * 40)}
+    probs = []
+    if resolve_rewritten(bad, "run_commit", probs, "x.sh", root=rw_repo) is not None or \
+            not any("does not hold the bytes it claims" in p for p in probs):
+        print('  FAIL a pointer whose tree does not match must be refused and named, got %r' % (probs,))
+        return 1
+    probs = []
+    if resolve_rewritten({"run_commit": gone}, "run_commit", probs, "x.sh", root=rw_repo) is not None:
+        print('  FAIL a gone commit with no pointer must not be followed')
+        return 1
+    probs = []
+    other = {"run_commit": gone, "run_commit_rewritten_as": dict(good["run_commit_rewritten_as"], old_commit="1" * 40)}
+    if resolve_rewritten(other, "run_commit", probs, "x.sh", root=rw_repo) is not None or \
+            not any("about a different commit" in p for p in probs):
+        print('  FAIL a pointer about another commit must be refused and named, got %r' % (probs,))
+        return 1
+    shutil.rmtree(rw_repo, ignore_errors=True)
+    inline_ok('  ok   the rewritten pointer: verified is followed, a wrong tree reds, a missing pointer is not followed, '
+              'a pointer about another commit reds')
     d = tempfile.mkdtemp(prefix="gate-entry-selftest-")
     wf = os.path.join(d, "wf.yml")
     with open(wf, "w", encoding="utf-8") as f:
