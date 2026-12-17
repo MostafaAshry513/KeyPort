@@ -148,7 +148,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BIG-SCROLL | bigfile_rows.sh | 780 | asserting | - | - | R01a |
 | BIG-SCROLL | bigfile_rows.sh | 797 | asserting | - | - | R01a |
 | BIG-SCROLL | bigfile_rows.sh | 802 | asserting | - | - | R01a |
-| BOOT | preview_scale.sh | 196 | asserting | - | - | - |
+| BOOT | preview_scale.sh | 201 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 109 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 137 | asserting | - | BOOT_ROWS (proximity) | - |
 | BRACKET-AUTOCLOSE | bracket_rows.sh | 250 | asserting | - | - | - |
@@ -219,7 +219,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | DJSTEP | diff_frames.sh | 420 | asserting | - | DJFULL | - |
 | DLAND | diff_frames.sh | 346 | asserting | - | - | - |
 | DMENU | diff_frames.sh | 204 | asserting | - | - | - |
-| DOC | preview_scale.sh | 108 | asserting | - | - | - |
+| DOC | preview_scale.sh | 110 | asserting | - | - | - |
 | DPAGE | diff_frames.sh | 440 | asserting | - | - | - |
 | DSTATE1 | diff_frames.sh | 455 | asserting | - | - | - |
 | DSTATE2 | diff_frames.sh | 457 | asserting | - | - | - |
@@ -585,7 +585,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | HF4 | maestro/run_maestro.sh | 179 | asserting | - | - | F06 |
 | HF5 | qa_touch.sh | 564 | manual | - | LB | - |
 | HF6 | qa_touch.sh | 566 | asserting | - | LB | - |
-| IDENTITY | preview_scale.sh | 177 | asserting | - | - | - |
+| IDENTITY | preview_scale.sh | 182 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 75 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 79 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 80 | asserting | - | - | - |
@@ -605,7 +605,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | IME-STALE-KBKEYS | fold_mc_rows.sh | 238 | asserting | - | - | - |
 | IME-STALE-TYPE | fold_mc_rows.sh | 221 | asserting | - | - | - |
 | IME-TAB | fold_mc_rows.sh | 184 | manual | - | - | - |
-| INSTALL | preview_scale.sh | 173 | asserting | - | - | - |
+| INSTALL | preview_scale.sh | 178 | asserting | - | - | - |
 | KB | diff_frames.sh | 476 | asserting | - | - | - |
 | KFLOW-GRANT | land_keyboard_flow.sh | 663 | asserting | - | - | F03 |
 | KFLOW-OPEN | land_keyboard_flow.sh | 595 | asserting | - | - | F03 |
@@ -680,8 +680,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | NAV2 | qa_touch.sh | 644 | asserting | - | NAV2NODES (proximity) | - |
 | NAV2 | qa_touch.sh | 647 | manual | - | NAV2NODES (proximity) | - |
 | NAV3 | qa_touch.sh | 657 | asserting | - | NAV2NODES (proximity) | - |
-| OPEN | preview_scale.sh | 201 | asserting | - | - | - |
-| OPEN | preview_scale.sh | 203 | asserting | - | - | - |
+| OPEN | preview_scale.sh | 206 | asserting | - | - | - |
+| OPEN | preview_scale.sh | 208 | asserting | - | - | - |
 | PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 283 | asserting | - | - | - |
 | PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 286 | manual | - | - | - |
 | PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 289 | asserting | - | - | - |
@@ -721,8 +721,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PICKER-URI-USE | picker_initial_uri_probe.sh | 107 | manual | - | - | - |
 | PICKER-URI-USE | picker_initial_uri_probe.sh | 114 | asserting | - | - | - |
 | PICKER-URI-USE | picker_initial_uri_probe.sh | 123 | manual | - | - | - |
-| PREFLIGHT | preview_scale.sh | 61 | asserting | - | - | - |
 | PREFLIGHT | preview_scale.sh | 63 | asserting | - | - | - |
+| PREFLIGHT | preview_scale.sh | 65 | asserting | - | - | - |
 | PREREQ-SSH | run_f01_f22.sh | 1591 | asserting | - | - | - |
 | PTY0 | pty_rows.sh | 117 | asserting | - | - | - |
 | PTY0a | pty_rows.sh | 138 | manual | - | HN | - |
@@ -1075,9 +1075,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | REMOTE-OPEN | remote_open_probe.sh | 294 | asserting | - | - | F06 |
 | REMOTE-SSH | remote_open_probe.sh | 238 | asserting | - | - | F06 |
 | REMOTE-SSH | remote_open_probe.sh | 247 | asserting | - | - | F06 |
-| RESULT | preview_scale.sh | 67 | asserting | - | - | - |
-| RESULT | preview_scale.sh | 219 | asserting | - | - | - |
+| RESULT | preview_scale.sh | 69 | asserting | - | - | - |
 | RESULT | preview_scale.sh | 224 | asserting | - | - | - |
+| RESULT | preview_scale.sh | 229 | asserting | - | - | - |
 | ROWHEIGHT | diff_frames.sh | 312 | asserting | - | - | - |
 | RT-MC | split_rows.sh | 211 | asserting | - | - | R07 |
 | RT-MC-LTR | split_rows.sh | 221 | asserting | - | - | R07 |

@@ -43,11 +43,13 @@ dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 pane()  { texts "$1" | grep -qx "$2"; }
 alive() { adb shell pidof $PKG >/dev/null; }
-# The per-side logcat is logcat-<side>-full.txt; reading a single logcat-full.txt here meant the crash check
-# could never fire, which is the same defect as a row that cannot go red. The side is passed in.
-crashed(){ local f="$OUT/logcat-${1:-after}-full.txt"; grep -A3 "FATAL EXCEPTION" "$f" 2>/dev/null | grep -q "Process: $PKG" && return 0
-  grep -q "ANR in $PKG" "$f" 2>/dev/null && return 0
-  grep -q "Cmdline: $PKG\$" "$f" 2>/dev/null && return 0; return 1; }
+# THE CRASH READER IS THE LIBRARY'S (lib/anr.inc.sh), AND IT READS A WINDOW. This file carried its own copy, and the
+# copy was the last reader in tools/qa that matched the bare string "ANR in <pkg>" anywhere in a log: any line quoting
+# those words - a dumpsys capture, another process's message about this app - red a sample the framework never called
+# unresponsive. The library's reader requires the framework's own tag, unions in the native-crash shape this copy did
+# not read, and takes the log's length at the sample's start so one sample's crash cannot be charged to the next. The
+# per-side filename and the side argument went with the copy: the log is $OUT/logcat-full.txt, truncated at each side's
+# start, and a sample names the line it may read from.
 row() { echo "| $1 | $2 | $3 | $(cell "$4") |" >> "$OUT/results.md"; echo "$1 $3 $4"; }
 # A prerequisite row, unlike an ordinary one, decides the run's exit code. See rule 1 in the header.
 PREREQ_FAIL=0
@@ -116,6 +118,9 @@ measure() {   # side doc idx title endmark
   local tag="$side-$doc-$idx" cold=warm
   [ "$idx" = 1 ] && cold=cold
   adb logcat -c
+  # THE WINDOW THIS SAMPLE MAY CALL ITS OWN: the log's length when the sample started. Taken before t0 so it costs the
+  # measurement nothing, and passed to the library's crashed(), which refuses to read without one.
+  local win; win=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
   ( adb logcat -v threadtime | grep --line-buffered 'KPPreview' > "$OUT/$tag.kp.log" ) &
   local lp=$!
   local t0 t1 got=0 polls=0 i
@@ -153,7 +158,7 @@ measure() {   # side doc idx title endmark
   [ -z "$stages" ] && stages='no KPPreview lines (build prints none)'
   local why=''
   alive || why=' app not running;'
-  crashed "$side" && why="$why crash in logcat;"
+  crashed "$win" && why="$why $(crash_note);"
   # Rule 2: a measurement only when the rendered title was seen, or the end of the document was reached.
   if [ "$got" = 1 ] || [ "$end_ok" = 1 ]; then
     row "S$idx" "$side $doc open $idx ($cold): rendered title on screen" MEASURE \
@@ -181,7 +186,7 @@ run_side() {   # side apk
   for f in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$f"; done; sleep 2
   adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
   adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS >/dev/null 2>&1
-  adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-$side-full.txt" &
+  adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &   # truncated per side: a sample's window starts at 0
   echo $! > "$OUT/lc-$side.pid"
   # small: ten opens; large: four. The app is cleared once per fixture, so open 1 is the cold one.
   local doc name n i
