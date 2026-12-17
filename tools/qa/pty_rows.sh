@@ -236,7 +236,7 @@ if vline "vi /sdcard/Download/pty8.txt"; then
   if [ "$IRC" = 2 ]; then
     resn PTY8 "vi opens, inserts and writes a file" "$(pane_unreadable_why pty8idle)"
   elif [ "$IRC" = 0 ]; then
-    res PTY8 "vi opens, inserts and writes a file ('${V:-nothing}')" $([ -n "$V" ] && echo 1 || echo 0) "PTY8-vi-open.png dev-pty8.txt dev-pty8.txt.read.txt; vi was back at a bare prompt within 10 s of :wq; the insert and :wq are TYPED UNVERIFIED - there is no input line to read once a full-screen program owns the pane, so a dropped keystroke there would read as a product that cannot save"
+    res PTY8 "vi opens, inserts and writes a file ('${V:-nothing}')" $([ "$V" = 'vi works' ] && echo 1 || echo 0) "PTY8-vi-open.png dev-pty8.txt dev-pty8.txt.read.txt; vi was back at a bare prompt within 10 s of :wq, and the file was then read back with cat: the cell's content must EQUAL the typed marker 'vi works', so a dropped keystroke inside vi reds the row instead of passing on any non-empty file - the insert and :wq are still typed blind, because there is no input line to read while a full-screen program owns the pane"
   else
     resn PTY8 "vi opens, inserts and writes a file" "the shell was not back at a bare prompt within 10 s of ':wq', so vi either never exited or never started; the insert and :wq are typed blind, so this says nothing about the product's save path (pty8idle.xml; screen PTY8-vi-open.png)"
   fi
@@ -245,7 +245,8 @@ fi
 
 # PTY9: exit ends the session and the app stays alive
 line "exit"; sleep 3; shot PTY9-exit; texts t9 >/dev/null; dump t9b >/dev/null
-res PTY9 "exit closes the shell and the app stays alive" $(alive && echo 1 || echo 0) "PTY9-exit.png (judge: session closed, reconnect prompt)"
+LV=$(alive && echo alive || echo gone)
+res PTY9 "exit closes the shell and the app stays alive (pidof $PKG: $LV)" $([ "$LV" = alive ] && echo 1 || echo 0) "PTY9-exit.png (judge: the session is closed and the reconnect prompt is on screen); the liveness half is measured from the app's own process, not from the screenshot - a reconnect prompt looks the same on an app that died behind it, so the PNG cannot witness this half"
 resm PTY10 "terminal text is monospace and readable after the shell work (judge PTY9-exit.png)" 1 "PTY9-exit.png"
 
 # PTY11: Ctrl+Shift+W closes the (last) terminal and hides the panel; Ctrl+J reopens a fresh shell
@@ -271,7 +272,8 @@ cshift g; sleep 1; shot PTY12-git; texts a2 text > "$OUT/a2.txt"
 grep -q 'View: Toggle Sidebar' "$OUT/a2.txt" && G1=1 || G1=0
 txt zqx; key esc; sleep 1
 rmf pty12b.txt; line 'echo GIT_OK > /sdcard/Download/pty12b.txt'; sleep 3; Z=$(rd pty12b.txt)
-res PTY12-GIT "Ctrl+Shift+G with the terminal focused opens the git palette, not the commands list (commands list shown: $G1, expect 0; screen differs from the shell: judge PTY12-git.png), Esc returns and nothing leaked ('${Z:-nothing}')" $([ "$G1" = 0 ] && [ "$Z" = GIT_OK ] && echo 1 || echo 0) "PTY12-git.png dev-pty12b.txt dev-pty12b.txt.read.txt"
+grep -qE 'git( |$)' "$OUT/a2.txt" && G2=1 || G2=0
+res PTY12-GIT "Ctrl+Shift+G with the terminal focused opens the git palette, not the commands list (commands list shown: $G1, expect 0; the git palette's own header prefix 'git ' present: $G2, expect 1), Esc returns and nothing leaked ('${Z:-nothing}')" $([ "$G1" = 0 ] && [ "$G2" = 1 ] && [ "$Z" = GIT_OK ] && echo 1 || echo 0) "PTY12-git.png a2.txt dev-pty12b.txt dev-pty12b.txt.read.txt; the palette's header prefix is 'git ' in PalMode.GIT (MainActivity.kt:1925), which is the mechanical witness that the palette that opened is the git one rather than merely not the commands list; PTY12-git.png stays as the judge item for how it renders"
 ctrl comma; sleep 2; shot PTY12-settings; texts a3 text > "$OUT/a3.txt"
 grep -q 'settings.json' "$OUT/a3.txt" && S1=1 || S1=0
 res PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json (tab text present: $S1, expect 1)" $([ "$S1" = 1 ] && echo 1 || echo 0) "PTY12-settings.png a3.txt"
