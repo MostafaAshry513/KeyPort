@@ -447,13 +447,13 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 49931198980,
-   "build_run": 49886780777,
+   "passing_run": 49941433970,
+   "build_run": 49926223227,
    "date": "2026-12-17",
-   "script_sha256": "ff3cf20b4223b52ee9679f3781db63ddfbe7c8d6ec9032f87db9e5fd5787ba4d",
-   "run_commit": "13f32d44fe57fa75dcd49d0177f3cd6e1e489b0f",
-   "product_tree": "8319ad1f6e699465ea27df365800eddd5f6dff6f",
-   "product_commit": "01fed264c92fe83b2d116862a30853b1bd51f33a",
+   "script_sha256": "a0fc543d951ac1bf9c3aecc219f15d843a9b6daf1e11e4bd65591ecc61c9b2f6",
+   "run_commit": "ad8dbfa9310af59b2dd5f017a3966913048c9cd8",
+   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
+   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -462,6 +462,10 @@
     {
      "path": "tools/qa/lib/anr.inc.sh",
      "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
+    },
+    {
+     "path": "tools/qa/lib/provenance.inc.sh",
+     "blob": "e94ac006c7ba6326f7f4d3105fe141c0230769e1"
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
@@ -485,7 +489,7 @@
     },
     {
      "path": "tools/qa/lib/text_attrs.inc.sh",
-     "blob": "95790935e6721108d22783e73da7a2ab9b4b579c"
+     "blob": "1409631bc9c8b1474143d7eef42dce30554d0fd8"
     },
     {
      "path": "tools/qa/lib/type_verified.inc.sh",
@@ -493,10 +497,10 @@
     },
     {
      "path": "tools/qa/pty_rows.sh",
-     "blob": "8002bc971001d4a6ae7f9d9a23c2c50d634fcfb9"
+     "blob": "9397b5bcf1a9aeae4cedd3dd16368e4ccda0fe3c"
     }
    ],
-   "sources_sha256": "dfdc62b7fb9915547eba4f5ff953211cb45a0bcf251f946b2ec357432a1d8723",
+   "sources_sha256": "7aa49b57c5fb372ddaaa0df3a582b56711424f89e54a09472168c1e310b0f4f7",
    "mode": {
     "open_mode": "hybrid"
    }
