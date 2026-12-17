@@ -167,8 +167,30 @@ def announced_stale(rng, repo=None, entries=None):
         walk = '%s..HEAD' % rc
         if rng and subprocess.run(['git', '-C', repo or '.', 'merge-base', '--is-ancestor', rc, 'HEAD'],
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
-            walk = rng
-        moved, found = lib_entries_check.announced_scripts(walk, root=repo)
+            # THE COMMIT AN ENTRY NAMES CAN BE ON ANOTHER BRANCH, AND THEN ITS RANGE IS NOT THIS BRANCH'S HISTORY. git
+            # answers `rc..HEAD` with everything reachable from HEAD that the other branch lacks, which is this branch's
+            # whole history - 773 findings, none of them in the push. But narrowing to the push's own range instead was
+            # wrong in the other direction: a script announced by an EARLIER push went back to blocking the next one, so
+            # five entries that 17dc6f8f announced redded a push that did not touch them. The announcement is a property
+            # of the history, so what matters is the commits that touched THIS script, wherever they are: if one of them
+            # said how many entries it moves and this script is among them, the move is announced.
+            moved, found = set(), []
+            revs = subprocess.run(['git', '-C', repo or '.', 'log', '--format=%H', 'HEAD', '--',
+                                   'tools/qa/%s' % script], stdout=subprocess.PIPE, text=True).stdout.split()
+            for rev in revs:
+                parent = lib_entries_check.entries_at(rev + '^', root=repo) or lib_entries_check.entries_at(rev, root=repo)
+                # THE COUNT IS PER COMMIT, NOT PER FILE: a commit that moves seven entries states 7, and judging it by the
+                # one script being asked about would read 7 against 2 and call an honest message a lie.
+                files = lib_entries_check.git('show', '--name-only', '--format=', rev, root=repo).split()
+                mv = lib_entries_check.moved_for_commit(rev, files, parent, root=repo)
+                if script not in mv:
+                    continue
+                m = lib_entries_check.MSG_RE.search(lib_entries_check.git('log', '-1', '--format=%B', rev, root=repo))
+                if m and int(m.group(1)) == len(mv):
+                    moved = {script}
+                    break
+        else:
+            moved, found = lib_entries_check.announced_scripts(walk, root=repo)
         refusal += found
         if script in moved:
             out.add(script)
