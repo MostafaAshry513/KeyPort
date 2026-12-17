@@ -322,6 +322,18 @@ pane_text() { # $1 = dump name : the pane node's own text; returns 1 when the no
 # awk read as a literal backslash and an unbalanced group, so it never split; the second used sed line by line, so every
 # line before the notice passed through and the "last notice" was still the whole pane. Both faults showed up the same
 # way - the two-notice case refused a product that is right - and TERM-DEATH-CTL's second case is what caught them.
+pane_wait() { # $1 = dump name, $2 = ERE, $3 = seconds : dump until the pane's own text matches, or give up
+  # THE SHELL QUEUES INPUT UNTIL IT RECOGNISES ITS OWN PROMPT (early.ready, with readyCheck at 2500 ms as the fallback), so a
+  # row that types and then sleeps its usual 0.8s judges a pane that has not echoed yet and reds for a timing reason. This
+  # waits on the pane's text instead of on the clock, and the caller decides what a timeout means.
+  local i=0 t=${3:-10}
+  while [ "$i" -lt "$t" ]; do
+    dump "$1" >/dev/null 2>&1
+    if pane_text "$1" 2>/dev/null | grep -qE -- "$2"; then return 0; fi
+    i=$((i+1)); sleep 1
+  done
+  return 1
+}
 last_notice() { printf '%s' "$1" | tr '\r\n' '  ' | sed 's/.*shell exited (//'; }
 # death_cell <pane text> <must contain> <must not contain> : 1 when the LAST notice carries the first and not the second
 death_cell() {
@@ -424,6 +436,67 @@ C6=$(death_cell 'keyport$ ls' 'press R to restart' '')
 res TERM-DEATH-CTL "the death-notice verdict passes each real notice, refuses the stale first notice after a second death, refuses a deliberate exit as an offer, and refuses a pane with no notice at all" \
   $([ "$C1" = 1 ] && [ "$C2" = 1 ] && [ "$C3" = 0 ] && [ "$C4" = 1 ] && [ "$C5" = 0 ] && [ "$C6" = 0 ] && echo 1 || echo 0) \
   "offer notice -> $C1 (want 1); two-notice pane judged for the spent branch -> $C2 (want 1); the same pane judged for the offer branch -> $C3 (want 0, the first notice is stale); deliberate exit judged as a notice -> $C4 (want 1); the same judged as an offer -> $C5 (want 0); a pane with no notice -> $C6 (want 0)"
+
+# ---- THE WAY BACK FROM A DELIBERATE EXIT IS A COMMAND, NOT ONLY A CHORD (todo todo-01MA05V5BGGDDQNGXCA8WXX9WZ) ------
+# THE DEAD END THESE ROWS MEASURE: after the shell exits deliberately - the user typed exit, exit N or logout, or pressed
+# Ctrl+D on an empty line - the pane sits at the local prompt with no shell behind it, and the deliberate notice offers
+# nothing. The only way back is Ctrl+Shift+` for a new terminal TAB, which loses the tab's scrollback and its root. The
+# product change adds a "shell" command to the local prompt's own grammar (TerminalPane.run(): help / key / forget / ssh /
+# Unknown command) that starts a fresh shell in the same root.
+# THESE ROWS LAND WITH THAT CHANGE, NOT BEFORE IT. On a build without the command TERM-SHELL-TOY reds on "Unknown command",
+# which is correct: an absent command is a product gap and not a harness gap, so it is a FAIL and never a NO-SIGNAL. The
+# NO-SIGNAL paths below are the pane node being unreadable, the same gap the TERM-DEATH rows declare.
+# no-signal allowed: TERM-SHELL-TOY - the pane node can be unreadable in the dump taken after the typed exit or after the command, so neither the notice nor the new shell can be read on that screen until 2026-12-30
+# no-signal allowed: TERM-SHELL-TOY-CTL - the pane node can be unreadable in the dump taken with a live shell, so the refusal and the live shell cannot be read on that screen until 2026-12-30
+fresh clear; ctrl j; sleep 3
+dump ty0 >/dev/null; TY0=$(pane_text ty0 || true)
+if [ -z "${TY0:-}" ]; then
+  resn TERM-SHELL-TOY "a 'shell' command at the local prompt starts a fresh shell in the same root" "no readable app.keyport.ide.TerminalPane node in ty0.xml ($(pane_unreadable_why ty0)), so the terminal is not on screen and no command can be typed in it"
+  resn TERM-SHELL-TOY-CTL "a 'shell' command with a live shell is refused and leaves that shell running" "no readable app.keyport.ide.TerminalPane node in ty0.xml ($(pane_unreadable_why ty0)), so the terminal is not on screen"
+else
+line 'exit'; sleep 3
+dump ty1 >/dev/null; TY1=$(pane_text ty1 || true)
+if [ -z "${TY1:-}" ] || ! printf '%s' "$(last_notice "$TY1")" | grep -qF 'exit code 0'; then
+  resn TERM-SHELL-TOY "a 'shell' command at the local prompt starts a fresh shell in the same root" "the precondition is a deliberate exit that says so: the last notice reads '$(last_notice "${TY1:-}")', so this screen does not show the dead prompt the command is for"
+  resn TERM-SHELL-TOY-CTL "a 'shell' command with a live shell is refused and leaves that shell running" "the same dead-prompt precondition did not hold (last notice '$(last_notice "${TY1:-}")')"
+else
+TOYMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
+line 'shell'
+# WAIT FOR THE SHELL, NOT FOR THE CLOCK: the pane queues what is typed until the new shell recognises its prompt.
+PROMPT_OK=no; pane_wait ty2 'keyport\$' 12 && PROMPT_OK=yes
+dump ty2 >/dev/null; TY2=$(pane_text ty2 || true); UNK=$(printf '%s' "$TY2" | grep -cF 'Unknown command')
+TOYLOG=$(tail -n +$(( ${TOYMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep 'term: shell toy' | tail -1)
+line 'echo shelltoy'
+ECHO_OK=no; pane_wait ty3 'shelltoy' 12 && ECHO_OK=yes
+dump ty3 >/dev/null; TY3=$(pane_text ty3 || true)
+res TERM-SHELL-TOY "a 'shell' command at the local prompt starts a fresh shell in the same root: a prompt appeared after it ($PROMPT_OK) and 'echo shelltoy' afterwards answers 'shelltoy' (app log: '${TOYLOG:-none}'; unknown-command lines after the command: $UNK)" \
+  $([ "$UNK" -eq 0 ] && [ "$PROMPT_OK" = yes ] && [ "$ECHO_OK" = yes ] && echo 1 || echo 0) \
+  "after the typed 'exit' the last notice read '$(last_notice "$TY1")'; 'shell' was then typed at the local prompt and a shell prompt appeared within 12s ($PROMPT_OK - the pane queues input until the new shell is ready, so this waits on the pane's text rather than on the clock); 'echo shelltoy' then answered 'shelltoy' $(printf '%s' "$TY3" | grep -cF 'shelltoy') time(s) in the pane ($ECHO_OK); the app logged '${TOYLOG:-no term: shell toy line}' (TerminalPane.startToyShell, one line per outcome); 'Unknown command' lines after the command: $UNK (1 means this build does not have the command yet, which is a product gap and not a harness gap); see ty1.xml ty2.xml ty3.xml"
+line 'echo livebefore'; pane_wait ty4 'livebefore' 12 || true
+dump ty4 >/dev/null; TY4=$(pane_text ty4 || true)
+# THE CONTROL'S OWN SETUP FIRST. If the probe before the command did not reach a shell, there is no live shell to protect
+# and the row has nothing to say - that is NO-SIGNAL, not a second FAIL for the same missing command.
+if ! printf '%s' "${TY4:-}" | grep -qF 'livebefore'; then
+  resn TERM-SHELL-TOY-CTL "a 'shell' command with a live shell is refused and leaves that shell running" "the probe 'echo livebefore' before the command was not answered by a shell (pane text holds 'livebefore' 0 time(s)), so no live shell was established to protect; on a build without the command this is the same gap TERM-SHELL-TOY names"
+else
+CTLMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
+line 'shell'; sleep 2
+dump ty5 >/dev/null; TY5=$(pane_text ty5 || true)
+line 'echo liveafter'; pane_wait ty6 'liveafter' 12 || true
+dump ty6 >/dev/null; TY6=$(pane_text ty6 || true)
+LIVE_OK=0
+printf '%s' "$TY4" | grep -qF 'livebefore' && printf '%s' "$TY6" | grep -qF 'liveafter' && LIVE_OK=1
+# NO SECOND SHELL WAS STARTED, READ FROM THE APP'S OWN LINE. With a live shell the PTY owns the keys, so a typed "shell"
+# goes to the SHELL and never reaches the dispatcher - the app's refusal branch (TerminalPane.kt:822) is unreachable from
+# the prompt, and a row that claimed to have exercised it would describe a path this screen cannot take. What the row can
+# prove is the property that branch exists for: no second shell was started, in the app's own words.
+TOY2=$(tail -n +$(( ${CTLMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'term: shell toy started')
+res TERM-SHELL-TOY-CTL "a typed 'shell' with a live shell goes to the shell and starts no second one: the same session answers 'echo livebefore' and then 'echo liveafter', and the app starts no shell toy (started: $TOY2)" \
+  $([ "$LIVE_OK" -eq 1 ] && [ "$TOY2" -eq 0 ] && echo 1 || echo 0) \
+  "with the shell that 'shell' started still alive, the SAME session answered both probes ('livebefore' present $(printf '%s' "$TY4" | grep -cF 'livebefore'), 'liveafter' present $(printf '%s' "$TY6" | grep -cF 'liveafter')) and the app logged 'term: shell toy started' $TOY2 time(s) in that window, so no second shell was started over the live one; the refusal branch itself is unreachable from the prompt because the PTY owns the keys while a shell is alive (TerminalPane.kt:822 says so), and this row does not claim to have exercised it; see ty4.xml ty5.xml ty6.xml"
+fi
+fi
+fi
 
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 kill $LCPID 2>/dev/null

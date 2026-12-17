@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 438 carry a guard, 224 derived, 214 proximity (49%), and 15 of the proximity rows name the default the row does read. Of the derived rows, 65 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1301 rows below, 534 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 748 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 441 carry a guard, 226 derived, 215 proximity (49%), and 15 of the proximity rows name the default the row does read. Of the derived rows, 67 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1308 rows below, 541 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 748 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1177,21 +1177,28 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-CONTINUES | term_newroot_explicit.sh | 440 | asserting | - | SUB_T (proximity) | R18 |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 157 | manual | - | - | - |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 159 | control | - | - | - |
-| TERM-DEATH-CTL | pty_rows.sh | 424 | control | - | - | F06 |
-| TERM-DEATH-DELIBERATE | pty_rows.sh | 395 | manual | - | DMARK (proximity) | F06 |
-| TERM-DEATH-DELIBERATE | pty_rows.sh | 398 | asserting | - | DMARK (proximity) | F06 |
-| TERM-DEATH-HEADER | pty_rows.sh | 364 | manual | - | - | F06 |
-| TERM-DEATH-HEADER | pty_rows.sh | 366 | asserting | - | - | F06 |
-| TERM-DEATH-HEADER | pty_rows.sh | 369 | manual | - | - | F06 |
-| TERM-DEATH-NOTICE | pty_rows.sh | 359 | asserting | - | - | F06 |
-| TERM-DEATH-RESTART | pty_rows.sh | 374 | manual | - | - | F06 |
-| TERM-DEATH-RESTART | pty_rows.sh | 377 | asserting | - | DMARK | F06 |
-| TERM-DEATH-SPENT | pty_rows.sh | 385 | manual | - | DMARK (proximity) | F06 |
-| TERM-DEATH-SPENT | pty_rows.sh | 388 | asserting | - | DMARK (proximity) | F06 |
+| TERM-DEATH-CTL | pty_rows.sh | 436 | control | - | - | F06 |
+| TERM-DEATH-DELIBERATE | pty_rows.sh | 407 | manual | - | DMARK (proximity) | F06 |
+| TERM-DEATH-DELIBERATE | pty_rows.sh | 410 | asserting | - | DMARK (proximity) | F06 |
+| TERM-DEATH-HEADER | pty_rows.sh | 376 | manual | - | - | F06 |
+| TERM-DEATH-HEADER | pty_rows.sh | 378 | asserting | - | - | F06 |
+| TERM-DEATH-HEADER | pty_rows.sh | 381 | manual | - | - | F06 |
+| TERM-DEATH-NOTICE | pty_rows.sh | 371 | asserting | - | - | F06 |
+| TERM-DEATH-RESTART | pty_rows.sh | 386 | manual | - | - | F06 |
+| TERM-DEATH-RESTART | pty_rows.sh | 389 | asserting | - | DMARK | F06 |
+| TERM-DEATH-SPENT | pty_rows.sh | 397 | manual | - | DMARK (proximity) | F06 |
+| TERM-DEATH-SPENT | pty_rows.sh | 400 | asserting | - | DMARK (proximity) | F06 |
 | TERM-EXPLICIT | term_newroot_explicit.sh | 407 | asserting | - | KEY_MARK (proximity) | R18 |
 | TERM-FS-READ | term_probe_rows.sh | 141 | asserting | - | - | - |
 | TERM-NEWROOT | term_newroot_explicit.sh | 490 | asserting | - | - | R18 |
 | TERM-NOTICE-UNGRANTED | term_notice_ungranted.sh | 187 | asserting | - | LSP_N (proximity) | F06 |
+| TERM-SHELL-TOY | pty_rows.sh | 454 | manual | - | - | F06 |
+| TERM-SHELL-TOY | pty_rows.sh | 460 | manual | - | - | F06 |
+| TERM-SHELL-TOY | pty_rows.sh | 472 | asserting | - | TOYMARK | F06 |
+| TERM-SHELL-TOY-CTL | pty_rows.sh | 455 | manual | - | - | F06 |
+| TERM-SHELL-TOY-CTL | pty_rows.sh | 461 | manual | - | - | F06 |
+| TERM-SHELL-TOY-CTL | pty_rows.sh | 480 | manual | - | TOYMARK (proximity) | F06 |
+| TERM-SHELL-TOY-CTL | pty_rows.sh | 494 | control | - | CTLMARK | F06 |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 148 | manual | - | - | - |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 149 | asserting | - | - | - |
 | TERMCHORD-CTRL | term_chords_rows.sh | 66 | control | - | - | - |
