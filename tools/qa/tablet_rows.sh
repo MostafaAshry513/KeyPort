@@ -113,7 +113,7 @@ for try in 1 2 3; do
   safopen; texts g$try >/dev/null 2>&1; grep -q 'lt\.py' "$OUT/g$try.xml" && { GRANT=1; break; }
   adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
 done
-res R15-FIXTURE "the project folder is granted and lt.py is listed in the tree (SAF open retried up to 3 times)" $GRANT "tree dumps g1.xml, g2.xml and g3.xml (one per open attempt; the last written is the one that passed)"
+res R15-FIXTURE "the project folder is granted and lt.py is listed in the tree (SAF open retried up to 3 times)" $GRANT "tree dump g$try.xml: the last open attempt, the one this verdict came from. An attempt that was not needed wrote nothing, so the cell names the file that exists"
 
 # ---- tablet -------------------------------------------------------------------------------
 adb shell wm size 1600x2560 >/dev/null 2>&1; adb shell wm density 240 >/dev/null 2>&1; sleep 4

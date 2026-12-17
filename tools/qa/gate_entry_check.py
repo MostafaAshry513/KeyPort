@@ -453,10 +453,14 @@ class BuildRecordUnavailable(Exception):
 def parse_results(text):
     """What one run's results.md recorded, by status, with the ids behind every row that measured nothing.
 
-    A row is '| id | feature | status | evidence |'. A NO-SIGNAL row is written as MANUAL with its evidence prefixed
-    'NO-SIGNAL: ', and a precondition failure as MANUAL with 'PRECONDITION: ', so the evidence prefix is what classifies
-    them: counting the status column alone would read a run that measured nothing as a run of manual rows, which is the
-    shape of green this check exists to refuse.
+    A row is '| id | feature | status | evidence |'. Two writers produce a NO-SIGNAL row and they do not use the same
+    column: resn writes MANUAL with the evidence prefixed 'NO-SIGNAL: ', and the evidence-missing guard in
+    lib/row_cells.inc.sh:150 writes the word NO-SIGNAL in the status column with the row's own evidence after it. Both
+    are read as what they say. Classifying on the prefix alone read every row the guard downgraded as INVALID - gate
+    49975540253 carried BAR-FIXTURE and R15-FIXTURE that way, and the message could not say what the status word was -
+    and classifying on the status column alone would read a run that measured nothing as a run of manual rows, which is
+    the shape of green this check exists to refuse. The cause token is still read only from the prefix: the guard's
+    cell is the row's own evidence sentence, and its first word is not a cause declaration.
     """
     out = {"pass": 0, "manual": 0, "fail": 0, "no_signal": 0, "invalid": 0, "precondition": 0,
            "no_signal_ids": [], "no_signal_tokens": {}, "no_signal_uncoverable": [], "fail_ids": [],
@@ -481,27 +485,36 @@ def parse_results(text):
         # wrong set of rows is the same green as no row at all.
         out["ids"].append(rid)
         ev = evidence.upper()
-        if ev.startswith("NO-SIGNAL"):
+        # THE STATUS IS READ FROM EITHER COLUMN, BECAUSE THE TWO WRITERS USE DIFFERENT ONES. resn prefixes the evidence
+        # and the evidence-missing guard writes the word in the status column, so a row that says NO-SIGNAL in its
+        # Result column is counted as one instead of falling through to invalid.
+        no_sig = ev.startswith("NO-SIGNAL") or status == "NO-SIGNAL"
+        precond = ev.startswith("PRECONDITION") or status == "PRECONDITION"
+        if no_sig:
             out["no_signal"] += 1
             out["no_signal_ids"].append(rid)
             # THE CAUSE THE ROW NAMES, WHEN IT NAMES ONE. A cell begins "NO-SIGNAL: <token>; ..." and the token is the
             # word right after the marker. A cell that begins "NO-SIGNAL: the row's own evidence carries ..." names no
             # token, which is the older shape: it is recorded as no token rather than as a refusal, because a run
             # written before the tokens existed cannot be made to have one after the fact.
-            rest = evidence.split(":", 1)[1].lstrip() if ":" in evidence else ""
-            mt = re.match(r"[A-Za-z0-9_-]+", rest)
-            if mt and mt.group(0) in NO_SIGNAL_TOKENS:
-                out["no_signal_tokens"][rid] = mt.group(0)
-            elif ("the row's own evidence carries a shell fault" in evidence or "[HARNESS:" in evidence
-                  or "no-cause-token-returned" in evidence):
-                # A HARNESS FAULT IS NEVER COVERABLE, AND IT IS NOT THE SAME AS UNKNOWN. Two writers in
-                # lib/row_cells.inc.sh produce NO-SIGNAL rows that are not the guard refusing: the shell-fault net and the
-                # evidence-missing path. Neither is one of the six causes, and mapping either onto one would claim a
-                # cause the row never observed - so they stay tokenless AND they are named here, because an allowance
-                # must never be able to cover them. A tokenless cell from a run that predates the tokens is a different
-                # thing: that one is simply unknown, and it stays out of this list.
+            if ev.startswith("NO-SIGNAL"):
+                rest = evidence.split(":", 1)[1].lstrip() if ":" in evidence else ""
+                mt = re.match(r"[A-Za-z0-9_-]+", rest)
+                if mt and mt.group(0) in NO_SIGNAL_TOKENS:
+                    out["no_signal_tokens"][rid] = mt.group(0)
+                elif ("the row's own evidence carries a shell fault" in evidence or "[HARNESS:" in evidence
+                      or "no-cause-token-returned" in evidence):
+                    # A HARNESS FAULT IS NEVER COVERABLE, AND IT IS NOT THE SAME AS UNKNOWN. Two writers in
+                    # lib/row_cells.inc.sh produce NO-SIGNAL rows that are not the guard refusing: the shell-fault net and the
+                    # evidence-missing path. Neither is one of the six causes, and mapping either onto one would claim a
+                    # cause the row never observed - so they stay tokenless AND they are named here, because an allowance
+                    # must never be able to cover them. A tokenless cell from a run that predates the tokens is a different
+                    # thing: that one is simply unknown, and it stays out of this list.
+                    out["no_signal_uncoverable"].append(rid)
+            elif "[HARNESS:" in evidence or "the row's own evidence carries a shell fault" in evidence:
+                # The guard's own note, read from the status column: same rule, an allowance must not cover it.
                 out["no_signal_uncoverable"].append(rid)
-        elif ev.startswith("PRECONDITION"):
+        elif precond:
             out["precondition"] += 1
             out["precondition_ids"].append(rid)
         elif status == "PASS":
@@ -2209,6 +2222,24 @@ def self_test():
         fails += 1
     else:
         print("PASS the cause token is read beside the row id, a shell-fault cell is uncoverable, and an older cell records neither")
+
+    # THE SAME ROW IN THE OTHER COLUMN. The evidence-missing guard writes '| id | feature | NO-SIGNAL | <its own evidence>
+    # [HARNESS: ...] |', and this reader called that INVALID for as long as it only looked at the prefix. A declared row
+    # of this shape is a gap an entry may account for; one whose evidence carries the harness note is not coverable.
+    parsed = parse_results(
+        "| Step | Feature | Result | Evidence |\n"
+        "| --- | --- | --- | --- |\n"
+        "| B1 | feature | NO-SIGNAL | setup: tree tap on sp.py, SAF open retried up to 3 times |\n"
+        "| B2 | feature | NO-SIGNAL | setup: tree tap [HARNESS: the evidence names g2.xml, which this run did not write] |\n")
+    extra += 1
+    if (sorted(parsed["no_signal_ids"]) != ["B1", "B2"] or parsed["invalid"] or parsed["manual"]
+            or parsed["no_signal_uncoverable"] != ["B2"] or parsed["no_signal_tokens"]):
+        print("FAIL a NO-SIGNAL in the status column: expected B1 and B2 counted as no-signal with no token and B2 "
+              "uncoverable, got ids %r, invalid %d, manual %d, uncoverable %r"
+              % (parsed["no_signal_ids"], parsed["invalid"], parsed["manual"], parsed["no_signal_uncoverable"]))
+        fails += 1
+    else:
+        print("PASS a NO-SIGNAL in the status column is counted as one, and its harness note stays uncoverable")
 
     if fails:
         print("gate_entry_check self-test: %d of %d case(s) wrong" % (fails, len(cases) + extra))
