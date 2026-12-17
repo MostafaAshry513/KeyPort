@@ -96,6 +96,18 @@ DECLARED_OPTIONAL = {
     ("ledger_collect.py", "SABOTAGE"): (
         "a switch for the collector's own redcheck, compared against '1'; a workflow that set it would turn a real "
         "collection run into a deliberate failure"),
+    # THE TWO THE GATE ITSELF RUNS, DECLARED RATHER THAN MAPPED. Both are read by checks the full gate invokes in the
+    # host-checks step, and neither may be mapped there: KP_PUSHED_RANGE is the range a push is adding, so mapping it
+    # would make every gate run judge its entries against a push range that does not exist, and SABOTAGE turns a real
+    # check into a deliberate pass. Declaring them is the truthful record of that, not a silencer: a workflow that
+    # mapped either one is a defect in the branch above.
+    ("entry_fields_check.py", "KP_PUSHED_RANGE"): (
+        "the range a push is adding, read as the default of --pushed-range so a member a push announces as moved is "
+        "reported STALE rather than FAIL; it is a scope knob for a push, and a gate run that mapped it would judge "
+        "every entry against a range no push produced"),
+    ("lib_entries_check.py", "SABOTAGE"): (
+        "a switch that stops a member's own bytes from moving its entry, so its redcheck can prove that rule can go "
+        "red; a workflow that set it would turn a real check into a deliberate pass"),
 }
 
 
