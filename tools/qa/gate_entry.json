@@ -449,16 +449,14 @@
   },
   {
    "script": "pty_rows.sh",
-   "basis": "solo",
-   "solo_jobs": 1,
+   "basis": "gate-same-rows",
    "row": "PASS",
-   "passing_run": 49958226499,
+   "passing_run": 49975540253,
    "build_run": 49926223227,
-   "date": "2026-12-17",
-   "script_sha256": "797371f1bc97ddfdcefb1dd125177b2e0a26a6f277098aeaf0680d57288ed623",
-   "run_commit": "3c136ebd4a0a6a82c359a912b7c569282374b41b",
+   "run_commit": "cd8af586ba50523ab21c9702ae727b365da3d6a5",
    "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
    "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
+   "script_sha256": "25a4fc94fe769148e457d56540e57e03981ee83f9b0c67bf9e31513bcb9634c5",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -502,10 +500,13 @@
     },
     {
      "path": "tools/qa/pty_rows.sh",
-     "blob": "8a46190fca1ff6c4490827b632285ac95b95a624"
+     "blob": "200046c0853958df681e89bd6c10923fa423fe6f"
     }
    ],
-   "sources_sha256": "9bab48eb35e1f8f64c5688b81798f8215aad4ea380ce5a5cad20db61f0529b33"
+   "sources_sha256": "bbc665ca9ab24711c39d4831398d4a571e2fb2f4b35482cdca8426088e94256d",
+   "row_ids_sha256": "a7762f9b0b38b98a3ca82d53fb1790cfc41a65a265c42cfffec5f8962445989a",
+   "same_rows_as": 49958226499,
+   "date": "2026-12-17"
   },
   {
    "script": "ime_overlay_rows.sh",
