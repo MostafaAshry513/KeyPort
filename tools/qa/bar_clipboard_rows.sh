@@ -102,7 +102,7 @@ tapup() { adb shell input tap 400 600; sleep 2; }
 #      47264878116: every go-to field assertion green, status Ln 2). So no row gates on the fixture any more:
 #      BAR-CLIP-COPY only needs a clean line, and BAR-GOTO-SEL makes its own seven-line document first.
 # The palette's own header node is matched as '&gt; ' because uiautomator escapes '>' in the dump.
-TX()   { texts "tx$RANDOM"; }                 # text nodes of a fresh dump, one per line
+TX()   { texts "tx${1:-$RANDOM}"; }            # text nodes of a fresh dump, one per line; $1 names the dump when the row will cite it
 # FIELD-SCOPED CHECKS. On 16686e4 the palette field is not exposed as its own node: the text node reads
 # "> zxqjkv" plus a block-caret glyph, so an exact-match check over the whole tree can be satisfied by some other
 # node (measured: the editor's own text node read exactly "zxqjkv" with the palette closed). These two helpers
@@ -115,7 +115,7 @@ TX()   { texts "tx$RANDOM"; }                 # text nodes of a fresh dump, one 
 # makes them a BUILD DISCRIMINATOR only; they are not proof that the Ctrl+A assertion itself discriminates.
 fldy() { # $1 = a string the field holds; prints the top y of the topmost text node containing it (the header row
          # sits above the editor, so while the palette is open the editor cannot answer), or nothing
-  local f="fld$RANDOM"; dump "$f" >/dev/null 2>&1
+  local f="fld${2:-$RANDOM}"; dump "$f" >/dev/null 2>&1
   python3 - "$OUT/$f.xml" "$1" <<'PYF'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); want=sys.argv[2]; best=None
@@ -134,7 +134,7 @@ fldat() { # $1 = header-row y from fldy, $2 = the string the field should hold n
           # overlap, no pixel constants beyond the row itself) prints the text of the node that contains $2, whole and
           # decoded, or NONODE. The prompt and the caret block are separate nodes, so a field that is its own node
           # reads exactly $2; a header that is one node reads '> ' + $2 + caret and differs.
-  local f="fld$RANDOM"; dump "$f" >/dev/null 2>&1
+  local f="fld${3:-$RANDOM}"; dump "$f" >/dev/null 2>&1
   [ -n "$1" ] || { echo NONODE; return; }
   python3 - "$OUT/$f.xml" "$1" "$2" <<'PYF'
 import re,sys
@@ -153,8 +153,8 @@ for m in re.finditer(r'<node [^>]*>',x):
 print(best if best is not None else 'NONODE')
 PYF
 }
-hasc() { TX | grep -cF -- "$1"; }             # count of text nodes containing a literal string
-hasex() { TX | grep -cxF -- "$1"; }           # count of text nodes exactly equal to a literal string
+hasc() { TX "$2" | grep -cF -- "$1"; }             # count of text nodes containing a literal string
+hasex() { TX "$2" | grep -cxF -- "$1"; }           # count of text nodes exactly equal to a literal string
 hasexE() { TX | grep -cxE -- "$1"; }          # same, for an ERE
 PALHDR() { TX | grep -cxE -- '(&gt;|>) '; }   # the palette's header prefix node, present only while it is open
 palopen() { cshift p; sleep 2; }
@@ -177,7 +177,7 @@ for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
   tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
 done
-res BAR-FIXTURE "sp.py open in the editor: the last line after Ctrl+End is '$FL' (the fixture is $WANT lines, so the last line is $WANT or $WANT+1; a blank document reads Ln 1) - every editor row below needs this" $FIX "setup: tree tap on sp.py, SAF open retried up to 3 times"
+res BAR-FIXTURE "sp.py open in the editor: the last line after Ctrl+End is '$FL' (the fixture is $WANT lines, so the last line is $WANT or $WANT+1; a blank document reads Ln 1) - every editor row below needs this" $FIX "setup: tree tap on sp.py, SAF open retried up to 3 times (fix1.xml, fix2.xml and fix3.xml: one per open attempt, the last written is the one that passed)"
 [ "$FIX" = 1 ] || { echo "| BAR-FIXTURE | setup aborted | FAIL | sp.py never opened; the rows below would judge a blank document |" >> "$OUT/results.md"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"
 # The job has to carry the verdict: a script that always exits 0 turns a red row into a green tick, and then
 # nobody knows whether the rows were clean without reading the markdown. Print the tally, then fail on any FAIL.
@@ -193,21 +193,21 @@ park
 # Before the branch the query became "zxqjkvb" (the character appended to a query that looked selected).
 palreset
 txt "zxqjkv"; sleep 1
-FY=$(fldy zxqjkv); Q0=$(fldat "$FY" zxqjkv); QH=$(PALHDR)
+FY=$(fldy zxqjkv sel-a0); Q0=$(fldat "$FY" zxqjkv sel-a1); QH=$(PALHDR)
 ctrl a; sleep 1; txt "b"; sleep 1
-Q1=$(fldat "$FY" b)
-res BAR-SEL-CTRL-A-TYPE "palette field cleared first (Ctrl+A, Backspace), query 'zxqjkv' and the field node itself reads '$Q0' (expect exactly 'zxqjkv' - the field is its own node with no prompt and no caret glyph in it) -> Ctrl+A -> typed 'b': the field reads '$Q1' (expect exactly 'b'; an appending app gives 'zxqjkvb' and a field that never took the text reads '> zxqjkv')" $([ "$QH" = 1 ] && [ "$Q0" = zxqjkv ] && [ "$Q1" = b ] && echo 1 || echo 0) "the palette field's own text node, resolved by its row, with the palette header prompt present (so the palette is open)"
+Q1=$(fldat "$FY" b sel-a2)
+res BAR-SEL-CTRL-A-TYPE "palette field cleared first (Ctrl+A, Backspace), query 'zxqjkv' and the field node itself reads '$Q0' (expect exactly 'zxqjkv' - the field is its own node with no prompt and no caret glyph in it) -> Ctrl+A -> typed 'b': the field reads '$Q1' (expect exactly 'b'; an appending app gives 'zxqjkvb' and a field that never took the text reads '> zxqjkv')" $([ "$QH" = 1 ] && [ "$Q0" = zxqjkv ] && [ "$Q1" = b ] && echo 1 || echo 0) "the palette field's own text node, resolved by its row, with the palette header prompt present (so the palette is open) (fld-sel-a0.xml, fld-sel-a1.xml and fld-sel-a2.xml: the field node read before the chord, after it, and after the typing)"
 
 # BAR-SEL-CTRL-A-BACKSPACE: Ctrl+A then Backspace empties the field, and the next character is alone.
 palreset
 txt "zxqjkv"; sleep 1
-FY=$(fldy zxqjkv); P0=$(fldat "$FY" zxqjkv); PH=$(PALHDR)
+FY=$(fldy zxqjkv sel-b0); P0=$(fldat "$FY" zxqjkv sel-b1); PH=$(PALHDR)
 ctrl a; sleep 1
 adb shell input keyevent 67; sleep 1
-B0=$(fldat "$FY" zxqjkv)
+B0=$(fldat "$FY" zxqjkv sel-b2)
 txt "q"; sleep 1
-B1=$(fldat "$FY" q)
-res BAR-SEL-CTRL-A-BACKSPACE "the palette field's own node reads '$P0' before the chord (expect exactly 'zxqjkv': the field is its own node with no prompt and no block-caret glyph inside it - on 16686e4 the same node read '> zxqjkv' plus the caret glyph) -> Ctrl+A -> Backspace: the field reads '$B0' (expect none of z x q j k v left, so the whole selection went; a one-character Backspace leaving 'zxqjk' fails the row) -> typed 'q': the field reads '$B1' (expect exactly 'q')" $([ "$PH" = 1 ] && [ "$P0" = zxqjkv ] && ! echo "$B0" | grep -q '[zxqjkv]' && [ "$B1" = q ] && echo 1 || echo 0) "the palette field's own text node, resolved by its row, with the palette header prompt present (so the palette is open)"
+B1=$(fldat "$FY" q sel-b3)
+res BAR-SEL-CTRL-A-BACKSPACE "the palette field's own node reads '$P0' before the chord (expect exactly 'zxqjkv': the field is its own node with no prompt and no block-caret glyph inside it - on 16686e4 the same node read '> zxqjkv' plus the caret glyph) -> Ctrl+A -> Backspace: the field reads '$B0' (expect none of z x q j k v left, so the whole selection went; a one-character Backspace leaving 'zxqjk' fails the row) -> typed 'q': the field reads '$B1' (expect exactly 'q')" $([ "$PH" = 1 ] && [ "$P0" = zxqjkv ] && ! echo "$B0" | grep -q '[zxqjkv]' && [ "$B1" = q ] && echo 1 || echo 0) "the palette field's own text node, resolved by its row, with the palette header prompt present (so the palette is open) (fld-sel-b0.xml, fld-sel-b1.xml, fld-sel-b2.xml and fld-sel-b3.xml: the field node at each step)"
 
 # BAR-SEL-DRAWN (MANUAL): the selection has to be VISIBLE. The palette header is now prefix + field + caret,
 # so a selected field draws a highlight behind its glyphs with the block caret after it.
@@ -229,16 +229,16 @@ ctrl f; sleep 2
 txt "sent9"; sleep 1
 ctrl a; sleep 1; ctrl c; sleep 1
 adb shell input keyevent 111; sleep 1
-S0=$(hasc sent9)
+S0=$(hasc sent9 copy-s0)
 palreset; txt "$CPQ"; sleep 1
-SRC=$(hasex "$CPQ")
+SRC=$(hasex "$CPQ" copy-src)
 ctrl a; sleep 1; ctrl c; sleep 1
 barclose
 park
 CC0=$(status cpc0)
 adb shell input keycombination $CTRL 50; sleep 2                               # Ctrl+V in the editor
-CC1=$(status cpc1); CC2=$(hasc "$CPQ"); CC5=$(hasc sent9)
-res BAR-CLIP-COPY "sentinel 'sent9' put on the clipboard first, then closed out of the way (the document does not carry it, nodes=$S0 expect 0) -> palette query '$CPQ', unique to this run, held as exactly one node (=$SRC expect 1) -> Ctrl+A -> Ctrl+C -> Esc -> parked on a clean line (status before '$CC0', expect Col 1) -> Ctrl+V: the editor holds that query (status after '$CC1', expect Col $CPCOL, nodes carrying '$CPQ'=$CC2 expect >=1) and NOT the sentinel (nodes carrying 'sent9'=$CC5 expect 0). Because the query is new every run, a leftover clipboard cannot satisfy it" $(echo "$CC0" | grep -q 'Col 1$' && [ "$(echo "$CC1" | sed -E 's/.*Col ([0-9]+).*/\1/')" = "$CPCOL" ] && [ "$SRC" = 1 ] && [ "${CC2:-0}" -ge 1 ] && [ "$S0" = 0 ] && [ "${CC5:-1}" = 0 ] && echo 1 || echo 0) "editor status bar and editor text node"
+CC1=$(status cpc1); CC2=$(hasc "$CPQ" copy-cpq); CC5=$(hasc sent9 copy-sent9)
+res BAR-CLIP-COPY "sentinel 'sent9' put on the clipboard first, then closed out of the way (the document does not carry it, nodes=$S0 expect 0) -> palette query '$CPQ', unique to this run, held as exactly one node (=$SRC expect 1) -> Ctrl+A -> Ctrl+C -> Esc -> parked on a clean line (status before '$CC0', expect Col 1) -> Ctrl+V: the editor holds that query (status after '$CC1', expect Col $CPCOL, nodes carrying '$CPQ'=$CC2 expect >=1) and NOT the sentinel (nodes carrying 'sent9'=$CC5 expect 0). Because the query is new every run, a leftover clipboard cannot satisfy it" $(echo "$CC0" | grep -q 'Col 1$' && [ "$(echo "$CC1" | sed -E 's/.*Col ([0-9]+).*/\1/')" = "$CPCOL" ] && [ "$SRC" = 1 ] && [ "${CC2:-0}" -ge 1 ] && [ "$S0" = 0 ] && [ "${CC5:-1}" = 0 ] && echo 1 || echo 0) "editor status bar and editor text node (cpc0.xml and cpc1.xml, the editor status bar before and after Ctrl+V; tx-copy-s0.xml, tx-copy-src.xml, tx-copy-cpq.xml and tx-copy-sent9.xml, the node counts)"
 
 # BAR-CLIP-PASTE: Ctrl+V in the palette. With the query selected the paste REPLACES it, without a selection it
 # appends. The clipboard holds the unique query the row above copied.
@@ -295,7 +295,7 @@ palreset; sleep 1; barclose; sleep 1
 LA=$(status esu1)
 ctrl f; sleep 1; txt "zzz"; sleep 1; ctrl a; sleep 1; barclose; sleep 1
 LC2=$(status esu2)
-res BAR-EDITOR-SEL-UNTOUCHED "editor parked at a known line (status before '$LB'): Ctrl+A in the palette and then in the find bar, each closed with Esc -> the editor caret is unchanged ('$LA' after the palette, '$LC2' after the find bar; all three must read the same Ln and Col and be non-empty). The bars draw their own selection from their own flags and never write to the editor's selection" $([ -n "$LB" ] && [ "$LB" = "$LA" ] && [ "$LA" = "$LC2" ] && echo 1 || echo 0) "editor status bar before/after"
+res BAR-EDITOR-SEL-UNTOUCHED "editor parked at a known line (status before '$LB'): Ctrl+A in the palette and then in the find bar, each closed with Esc -> the editor caret is unchanged ('$LA' after the palette, '$LC2' after the find bar; all three must read the same Ln and Col and be non-empty). The bars draw their own selection from their own flags and never write to the editor's selection" $([ -n "$LB" ] && [ "$LB" = "$LA" ] && [ "$LA" = "$LC2" ] && echo 1 || echo 0) "editor status bar before/after (esu0.xml, esu1.xml and esu2.xml, the editor status bar at each step)"
 
 # BAR-IME-LAND-SEL: the ImeBridge path - landscape, soft keyboard UP, palette open, query selected with Ctrl+A,
 # then a tap on the soft keyboard. A keyboard tap can only arrive through commitText -> imeText, which is the

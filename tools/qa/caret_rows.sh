@@ -868,16 +868,16 @@ tmark; txt "z"; sleep 1; dump s22z >/dev/null; S4=$(status s22z); BUFZ=$(buf s22
 # pane's caret was, so each pane kept its own. The status readings stay in the evidence as corroboration only.
 CV=$(r06_cursor_ok "$BUFY" "$BUFZ")
 if [ "$CV" = 2 ]; then
-  resn R06-CURSOR "Ctrl+2 puts the cursor in the right pane and Ctrl+1 puts it back: a character typed at each pane's caret lands at its own caret, not both at one" "these buffers do not separate the carets (the right pane typed into '${BUFY:-nothing}', the left pane after Ctrl+1 into '${BUFZ:-nothing}'; the right pane's character has to begin the buffer, which is what proves the two carets were apart; status left before the split '$SL', right after Ctrl+2 '$SR', right after its typing '$S2', left after Ctrl+1 '$S3', after the left typing '$S4')"
+  resn R06-CURSOR "Ctrl+2 puts the cursor in the right pane and Ctrl+1 puts it back: a character typed at each pane's caret lands at its own caret, not both at one" "these buffers do not separate the carets (the right pane typed into '${BUFY:-nothing}', the left pane after Ctrl+1 into '${BUFZ:-nothing}'; the right pane's character has to begin the buffer, which is what proves the two carets were apart; status left before the split '$SL', right after Ctrl+2 '$SR', right after its typing '$S2', left after Ctrl+1 '$S3', after the left typing '$S4') (readings from s21.xml, s22l.xml and s22z.xml)"
 elif [ "$CV" = 0 ]; then
   # WHAT THIS PROVES, AND WHAT IT CANNOT. The buffer says the character typed after Ctrl+1 landed immediately after the one
   # the right pane typed, so the caret did not move to a different position in the document. It does not say why: one caret
   # shared by two views and a Ctrl+1 that never returned focus to the left pane both produce this buffer, because both panes
   # mirror one document. The cell names both instead of picking one. Telling them apart needs the focused editor node read
   # out of a dump, which this row does not take yet.
-  res_guarded R06-CURSOR "Ctrl+2 puts the cursor in the right pane and Ctrl+1 puts it back: a character typed at each pane's caret lands at its own caret, not both at one" 0 "the character typed after Ctrl+1 landed immediately after the one the right pane typed: buffer '${BUFY}' -> '${BUFZ}', so Ctrl+1 did not move the caret to a different position in the document. This row cannot say which of the two it is - one caret shared by both views, or a Ctrl+1 that never returned focus to the left pane - because both panes mirror one document and either produces this buffer (status right '$S2', left after Ctrl+1 '$S3', after the left typing '$S4')"
+  res_guarded R06-CURSOR "Ctrl+2 puts the cursor in the right pane and Ctrl+1 puts it back: a character typed at each pane's caret lands at its own caret, not both at one" 0 "the character typed after Ctrl+1 landed immediately after the one the right pane typed: buffer '${BUFY}' -> '${BUFZ}', so Ctrl+1 did not move the caret to a different position in the document. This row cannot say which of the two it is - one caret shared by both views, or a Ctrl+1 that never returned focus to the left pane - because both panes mirror one document and either produces this buffer (status right '$S2', left after Ctrl+1 '$S3', after the left typing '$S4') (readings from s21.xml, s22l.xml and s22z.xml)"
 else
-  res_guarded R06-CURSOR "Ctrl+2 puts the cursor in the right pane and Ctrl+1 puts it back: a character typed at each pane's caret lands at its own caret, not both at one" 1 "buffer '${BUFY}' -> '${BUFZ}': the right pane's character at the start of the line, the character typed after Ctrl+1 at the left pane's own caret (status right '$S2', left after Ctrl+1 '$S3', after the left typing '$S4')"
+  res_guarded R06-CURSOR "Ctrl+2 puts the cursor in the right pane and Ctrl+1 puts it back: a character typed at each pane's caret lands at its own caret, not both at one" 1 "buffer '${BUFY}' -> '${BUFZ}': the right pane's character at the start of the line, the character typed after Ctrl+1 at the left pane's own caret (status right '$S2', left after Ctrl+1 '$S3', after the left typing '$S4') (readings from s21.xml, s22l.xml and s22z.xml)"
 fi
 res_guarded R06-CURSOR-CTL "the R06-CURSOR verdict refuses a second character that landed on the first and passes two separate carets" $([ "$(r06_cursor_ok 'yleftxx' 'yzleftxx')" = 0 ] && [ "$(r06_cursor_ok 'yleftxx' 'yleftxxz')" = 1 ] && [ "$(r06_cursor_ok 'yleftxx' 'yleftxx')" = 2 ] && [ "$(r06_cursor_ok '' 'yleftxxz')" = 2 ] && [ "$(r06_cursor_ok 'leftxxy' 'yleftxxz')" = 2 ] && echo 1 || echo 0) "shared caret -> 0, two carets -> 1, no second character -> 2, empty buffer -> 2, right character not at the line start -> 2"
 
@@ -924,9 +924,9 @@ else
   if [ "$CPV" = 2 ]; then
     resn R06-CARET-PANES "the app's per-pane caret read reports each pane's own caret while split, not one caret for both views" "no caret line after the left typing: the window opened at logcat-full.txt line ${TMARK:-?} and holds ${CAREW} caret line(s), while the file holds ${CAREN} in all, so the read is not a line this row can judge. caretRead() writes both panes in one Log.i call, so a line carries both or the read did not run; the split was up (R06-SPLIT-MIRROR counted the text twice in s19.xml) and the typing moved the caret, so this is the app's read not reporting that settle rather than a line split across two writes"
   elif [ "$CPV" = 0 ]; then
-    res_guarded R06-CARET-PANES "the app's per-pane caret read reports each pane's own caret while split, not one caret for both views" 0 "the app's own read says pane=L col ${RCCL:-none} and pane=R col ${RCCR:-none}, against the columns this row's own measurements put them at: L $WANTCARETL (the end of '${BUFZ}') and R $WANTCARETR (the single character the right pane typed at the start of its line). $( [ "${RCCL:-x}" = "${RCCR:-y}" ] && echo "The two panes report the same column, which is one caret shared by both views." || echo "The two panes report different columns, but not the ones their own typing put them at." ) The line was '${CARELN}' (${CAREW} caret line(s) after the typing, ${CAREN} in the file); status right '$S2', left after Ctrl+1 '$S3', after the left typing '$S4'"
+    res_guarded R06-CARET-PANES "the app's per-pane caret read reports each pane's own caret while split, not one caret for both views" 0 "the app's own read says pane=L col ${RCCL:-none} and pane=R col ${RCCR:-none}, against the columns this row's own measurements put them at: L $WANTCARETL (the end of '${BUFZ}') and R $WANTCARETR (the single character the right pane typed at the start of its line). $( [ "${RCCL:-x}" = "${RCCR:-y}" ] && echo "The two panes report the same column, which is one caret shared by both views." || echo "The two panes report different columns, but not the ones their own typing put them at." ) The line was '${CARELN}' (${CAREW} caret line(s) after the typing, ${CAREN} in the file); status right '$S2', left after Ctrl+1 '$S3', after the left typing '$S4' (the caret line is in logcat-full.txt, the buffer in s22z.xml)"
   else
-    res_guarded R06-CARET-PANES "the app's per-pane caret read reports each pane's own caret while split, not one caret for both views" 1 "the app's own read says pane=L col $RCCL and pane=R col $RCCR: the left pane at the end of '${BUFZ}' and the right pane one column past the start of its line, so the two panes kept their own carets (${CAREW} caret line(s) after the typing, ${CAREN} in the file; status right '$S2', left after Ctrl+1 '$S3', after the left typing '$S4')"
+    res_guarded R06-CARET-PANES "the app's per-pane caret read reports each pane's own caret while split, not one caret for both views" 1 "the app's own read says pane=L col $RCCL and pane=R col $RCCR: the left pane at the end of '${BUFZ}' and the right pane one column past the start of its line, so the two panes kept their own carets (${CAREW} caret line(s) after the typing, ${CAREN} in the file; status right '$S2', left after Ctrl+1 '$S3', after the left typing '$S4') (the caret line is in logcat-full.txt, the buffer in s22z.xml)"
   fi
 fi
 res_guarded R06-CARET-PANES-CTL "the R06-CARET-PANES verdict passes two panes at their own columns and reds a shared one, a drifted one and a line with no panes in it" $([ "$(r06_caret_ok '12-10 19:33:01.123  1234  1250 I KeyPort : caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=2 sel=1-1' 9 2)" = 1 ] && [ "$(r06_caret_ok 'caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=9 sel=8-8' 9 2)" = 0 ] && [ "$(r06_caret_ok 'caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=3 sel=2-2' 9 2)" = 0 ] && [ "$(r06_caret_ok 'caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=2 sel=1-1' 9 3)" = 0 ] && [ "$(r06_caret_ok 'caret pane=L ln=1 col=2 sel=1-1 | pane=R ln=1 col=9 sel=8-8' 9 2)" = 0 ] && [ "$(r06_caret_ok 'caret pane=L ln=1 col=9 sel=8-8' 9 2)" = 2 ] && [ "$(r06_caret_ok '' 9 2)" = 2 ] && [ "$(r06_caret_ok 'caret ' 9 2)" = 2 ] && echo 1 || echo 0) "match -> 1 (through the real threadtime prefix); both panes at col 9 -> 0 (one caret for both views); left 9 right 3 -> 0 (a pane that drifted); right column wanted 3 and reported 2 -> 0 (the right pane is judged, not ignored); panes swapped -> 0; one pane only -> 2; empty line -> 2; no col fields -> 2"
@@ -955,9 +955,9 @@ ctrl w; sleep 1; shot 24-closetab; dump 24b >/dev/null; TC1=$(untitled_tabs 24b)
 if [ -z "$TC0" ] || [ "$TC0" -lt 1 ]; then
   resn R06-CLOSE-PANE "Ctrl+W in right pane (no crash)" "the strip carried no untitled title before the key (count '${TC0:-?}', 24a.xml), so there was no tab for Ctrl+W to close"
 elif [ "${TC1:-0}" -ne $(( TC0 - 1 )) ]; then
-  res_guarded R06-CLOSE-PANE "Ctrl+W in right pane (no crash)" 0 "untitled tab titles $TC0 -> ${TC1:-?} across Ctrl+W in the right pane, so the key did not close one tab"
+  res_guarded R06-CLOSE-PANE "Ctrl+W in right pane (no crash)" 0 "untitled tab titles $TC0 -> ${TC1:-?} across Ctrl+W in the right pane, so the key did not close one tab (24a.xml and 24b.xml)"
 else
-  res_guarded R06-CLOSE-PANE "Ctrl+W in right pane (no crash)" 1 "untitled tab titles $TC0 -> $TC1 across Ctrl+W in the right pane, no crash in logcat"
+  res_guarded R06-CLOSE-PANE "Ctrl+W in right pane (no crash)" 1 "untitled tab titles $TC0 -> $TC1 across Ctrl+W in the right pane, no crash in logcat (24a.xml and 24b.xml)"
 fi
 # THE PANE COUNT IS PART OF THE ROW'S CLAIM, AND THE CLAIM IS TWO. R06-ROTATE redded only on a landscape dump with no
 # editor pane at all, so a rotation that collapsed the split to a single pane fell through to the pass and its evidence
@@ -1002,11 +1002,11 @@ dump s26 >/dev/null; PN=$(pane_count s26); S26=$(status s26)
 if [ -z "$PN" ]; then
   resn R06-TOGGLE-RAPID "Ctrl+\\ x10 quickly (no crash/ANR)" "the dump after the ten presses carries no editor pane count (s26.xml)"
 elif [ "$PN" -lt 1 ] || [ "$PN" -gt 2 ]; then
-  res_guarded R06-TOGGLE-RAPID "Ctrl+\\ x10 quickly (no crash/ANR)" 0 "$PN editor pane(s) after ten toggles; a split is one or two"
+  res_guarded R06-TOGGLE-RAPID "Ctrl+\\ x10 quickly (no crash/ANR)" 0 "$PN editor pane(s) after ten toggles; a split is one or two (s26.xml)"
 elif [ -z "$S26" ]; then
-  res_guarded R06-TOGGLE-RAPID "Ctrl+\\ x10 quickly (no crash/ANR)" 0 "$PN editor pane(s) after ten toggles but no status line, so no pane holds focus"
+  res_guarded R06-TOGGLE-RAPID "Ctrl+\\ x10 quickly (no crash/ANR)" 0 "$PN editor pane(s) after ten toggles but no status line, so no pane holds focus (s26.xml)"
 else
-  res_guarded R06-TOGGLE-RAPID "Ctrl+\\ x10 quickly (no crash/ANR)" 1 "$PN editor pane(s) after ten toggles, status $S26, no crash in logcat"
+  res_guarded R06-TOGGLE-RAPID "Ctrl+\\ x10 quickly (no crash/ANR)" 1 "$PN editor pane(s) after ten toggles, status $S26, no crash in logcat (s26.xml)"
 fi
 tmark
 if ensure_panel cr-27t 4; then
@@ -1022,7 +1022,7 @@ if ensure_panel cr-27t 4; then
 TT=$(term_text 27t || true)
 TTW=$(printf '%s' "$TT" | tr -d '[:space:]')
 if [ "$(term_out_line "$TT" SPLIT_TERM)" = 1 ]; then
-  res_guarded R06-TERMINAL "terminal works with split on" 1 "the pane's own node carried the shell's output row SPLIT_TERM, read from $(cat "$OUT/27t.termattr" 2>/dev/null || echo 'no attribute recorded') (terminal text ends: '$(printf '%s' "$TT" | tail -n 3 | tr '\n' '|')')"
+  res_guarded R06-TERMINAL "terminal works with split on" 1 "the pane's own node carried the shell's output row SPLIT_TERM, read from $(cat "$OUT/27t.termattr" 2>/dev/null || echo 'no attribute recorded') (terminal text ends: '$(printf '%s' "$TT" | tail -n 3 | tr '\n' '|')') (27t.xml and 27t.termattr)"
 else
   TSHELL=$(tlog 'term: shell started ok=true')
   TSAY="no 'term: shell started' line was logged after Ctrl+J"
@@ -1041,7 +1041,7 @@ else
   elif [ -z "$TTW" ] && [ -z "$TFW" ]; then
     resn R06-TERMINAL "terminal works with split on" "neither reading answered: the dump after 'echo SPLIT_TERM' carries no TerminalPane node in either attribute (27t.xml) and the shell left no ${AF:-app-files}/qa-split-term.txt ('${TFILE:-nothing}'), so this row cannot say what the terminal did (${TNOTE}${TSAY}; 27-split-term.png is the visual record)"
   else
-    res_guarded R06-TERMINAL "terminal works with split on" 0 "the shell answered '${TFILE:-nothing}' instead of SPLIT_TERM in $AF/qa-split-term.txt (terminal text: '$(printf '%s' "$TT" | tail -n 3 | tr '\n' '|')'; ${TSAY}; 27-split-term.png is the visual record)"
+    res_guarded R06-TERMINAL "terminal works with split on" 0 "the shell answered '${TFILE:-nothing}' instead of SPLIT_TERM in $AF/qa-split-term.txt (terminal text: '$(printf '%s' "$TT" | tail -n 3 | tr '\n' '|')'; ${TSAY}; 27-split-term.png is the visual record) (qa-split-term.txt is a path on the device, not a file in the archive; 27-split-term.png is the visual record)"
   fi
 fi
 else
@@ -1162,7 +1162,7 @@ res_guarded R06-TYPE-AFTER-TOGGLE "typing right after Ctrl+backslash reaches edi
 # jumps to column 1 on split (product)" - a note about a version the run never touched, in the evidence field of a row
 # that passed at Col 7. On a later reader that reads as a product defect the current build does not have, which is the
 # same defect as a cell that names no artifact: it says something the run did not measure. The history lives here.
-res_guarded R06-CARET "split toggle keeps the caret (typed text lands at the end: baseaa, status Col 7)" $([ "$S40" = 'Ln 1, Col 7' ] && echo 1 || echo 0) "status $S40 after the typing reached the editor, which is the end of the typed text"
+res_guarded R06-CARET "split toggle keeps the caret (typed text lands at the end: baseaa, status Col 7)" $([ "$S40" = 'Ln 1, Col 7' ] && echo 1 || echo 0) "status $S40 after the typing reached the editor, which is the end of the typed text (s40.xml)"
 TPR=$(r06_type_pane_ok "$CAREL0R" "$CAREL1R" R 2)
 if [ "$TPR" = 2 ]; then
   resn R06-TYPE-RIGHT "typing after Ctrl+2 reaches editor (no tap)" "no caret line on one side of the typing: before it '${CAREL0R:-none}', after it '${CAREL1R:-none}', so this row cannot say which pane took the two characters ('bb' nodes on screen: $T2; s41.xml). The count alone cannot answer it - both panes mirror one document, so the word is in the dump whichever pane received it"
@@ -1181,5 +1181,5 @@ else
 fi
 res_guarded R06-TYPE-PANE-CTL "the R06-TYPE pane verdict passes a pane whose own column advanced by the typing, and reds the world where the chord did nothing, a half-delivered typing, and a line with no panes in it" $([ "$(r06_type_pane_ok 'caret pane=L ln=1 col=7 sel=6-6 | pane=R ln=1 col=2 sel=1-1' 'caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=4 sel=3-3' R 2)" = 1 ] && [ "$(r06_type_pane_ok 'caret pane=L ln=1 col=7 sel=6-6 | pane=R ln=1 col=2 sel=1-1' 'caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=2 sel=1-1' R 2)" = 0 ] && [ "$(r06_type_pane_ok 'caret pane=L ln=1 col=7 sel=6-6 | pane=R ln=1 col=2 sel=1-1' 'caret pane=L ln=1 col=8 sel=7-7 | pane=R ln=1 col=3 sel=2-2' R 2)" = 0 ] && [ "$(r06_type_pane_ok 'caret pane=L ln=1 col=7 sel=6-6 | pane=R ln=1 col=2 sel=1-1' 'caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=4 sel=3-3' L 2)" = 1 ] && [ "$(r06_type_pane_ok 'caret pane=L ln=1 col=7 sel=6-6 | pane=R ln=1 col=2 sel=1-1' 'caret pane=L ln=1 col=7 sel=6-6 | pane=R ln=1 col=4 sel=3-3' L 2)" = 0 ] && [ "$(r06_type_pane_ok '' 'caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=4 sel=3-3' R 2)" = 2 ] && [ "$(r06_type_pane_ok 'caret pane=L ln=1 col=7 sel=6-6 | pane=R ln=1 col=2 sel=1-1' 'caret ' R 2)" = 2 ] && echo 1 || echo 0) "right pane advanced 2 -> 4 -> 1; the same left column movement with the right column static -> 0 (this is the world where Ctrl+2 did nothing: the left pane took the typing, and the 'bb' count would have passed it); right advanced by 1 of 2 -> 0; left pane advanced 7 -> 9 -> 1 (judged on its own pane); left static while the right advanced -> 0 (the world where Ctrl+1 did nothing); no line before the typing -> 2; a line with no pane fields after it -> 2"
 ctrl bsl; sleep 2; txt "dd"; sleep 1; texts s43 >/dev/null; T4=$(grep -c 'dd' $OUT/s43.xml)
-res_guarded R06-TYPE-AFTER-CLOSE "typing right after closing split with Ctrl+backslash (no tap)" $([ "$T4" -gt 0 ] && echo 1 || echo 0) "dd nodes: $T4"
+res_guarded R06-TYPE-AFTER-CLOSE "typing right after closing split with Ctrl+backslash (no tap)" $([ "$T4" -gt 0 ] && echo 1 || echo 0) "dd nodes: $T4 (s43.xml)"
 fi

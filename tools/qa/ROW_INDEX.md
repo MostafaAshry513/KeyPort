@@ -30,7 +30,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-ESC | accept_rows.sh | 176 | asserting | - | - | - |
 | ACCEPT-ESC-CLOSED | accept_rows.sh | 185 | asserting | - | - | - |
 | ACCEPT-ESC-FLIP | merged_flip_rows.sh | 113 | asserting | - | - | - |
-| ACCEPT-ESC-TAP | merged_flip_rows.sh | 263 | asserting | - | FM1 | - |
+| ACCEPT-ESC-TAP | merged_flip_rows.sh | 281 | asserting | - | FM1 | - |
 | ACCEPT-FILE | accept_rows.sh | 270 | asserting | - | - | - |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 276 | asserting | - | - | - |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 278 | manual | - | - | - |
@@ -41,7 +41,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-IME-EOF | completion_ime_rows.sh | 102 | asserting | - | - | - |
 | ACCEPT-IME-EOF-LAND | completion_ime_rows.sh | 146 | asserting | - | - | - |
 | ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 149 | manual | - | - | - |
-| ACCEPT-IME-FILE | completion_ime_rows.sh | 155 | asserting | - | G3 | - |
+| ACCEPT-IME-FILE | completion_ime_rows.sh | 156 | asserting | - | G3 | - |
 | ACCEPT-IME-FLUSH | completion_ime_rows.sh | 139 | manual | - | - | - |
 | ACCEPT-IME-MID | completion_ime_rows.sh | 97 | asserting | - | - | - |
 | ACCEPT-MID | accept_rows.sh | 243 | asserting | - | - | - |
@@ -59,8 +59,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-PY-Z | accept_rows.sh | 383 | manual | - | PYK2 (proximity) | - |
 | ACCEPT-PY-Z | accept_rows.sh | 385 | asserting | - | PYK2 (proximity) | - |
 | ACCEPT-RESTART | accept_rows.sh | 167 | asserting | - | - | - |
-| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 207 | manual | - | - | - |
-| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 255 | asserting | - | FM1 | - |
+| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 225 | manual | - | - | - |
+| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 273 | asserting | - | FM1 | - |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 266 | manual | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 268 | asserting | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 241 | manual | - | - | F17b |
@@ -70,7 +70,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-SETTINGS-POPUP-TS | ts_settings_popup.sh | 130 | asserting | - | - | - |
 | ACCEPT-SIDE-BELOW | merged_flip_rows.sh | 160 | asserting | - | - | - |
 | ACCEPT-SIDE-RIGHT | merged_flip_rows.sh | 180 | asserting | - | - | - |
-| ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 203 | asserting | - | - | - |
+| ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 221 | asserting | - | - | - |
 | ACCEPT-TAB | accept_rows.sh | 231 | asserting | - | - | - |
 | ACCEPT-TAB-FLIP | merged_flip_rows.sh | 119 | asserting | - | - | - |
 | ACCEPT-TAB-LIVE | completion_ime_rows.sh | 123 | asserting | - | - | - |
@@ -262,10 +262,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | EF25 | qa_features.sh | 122 | asserting | - | - | - |
 | EF26 | qa_features.sh | 124 | asserting | - | - | - |
 | ENC-ROUNDTRIP | bigfile_rows.sh | 954 | asserting | - | - | F19 |
-| ENV-ADB | lib/env_precondition.inc.sh | 65 | asserting | - | - | - |
-| ENV-APP | lib/env_precondition.inc.sh | 83 | asserting | - | - | - |
-| ENV-KVM | lib/env_precondition.inc.sh | 49 | asserting | - | - | - |
-| ENV-SSHD | lib/env_precondition.inc.sh | 96 | asserting | - | - | - |
+| ENV-ADB | lib/env_precondition.inc.sh | 83 | asserting | - | - | - |
+| ENV-APP | lib/env_precondition.inc.sh | 101 | asserting | - | - | - |
+| ENV-KVM | lib/env_precondition.inc.sh | 66 | asserting | - | - | - |
+| ENV-SSHD | lib/env_precondition.inc.sh | 114 | asserting | - | - | - |
 | ERR-SHOWN | term_pane_facts.sh | 248 | asserting | - | - | F06 |
 | EXTERNAL-CHANGE | bigfile_rows.sh | 558 | asserting | - | - | R01a |
 | F01-CLEAN-START | run_f01_f22.sh | 826 | manual | - | FRESH_RC | F01 |
