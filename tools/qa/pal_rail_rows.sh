@@ -11,6 +11,11 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+# THE LEDGER NAMES THE BUILD IT MEASURED. Without this line a solo run's ledger cannot say which apk was on the device,
+# and the qa-multi merge refuses it - "does not say which build it measured" - so no entry can be written from it. The
+# row counts are the run's own; the stamp is what ties them to a build. Same call the other row scripts make.
+. "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+stamp_provenance || true
 adb wait-for-device
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
