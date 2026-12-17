@@ -177,6 +177,10 @@
     }
    ],
    "rows": {
+    "pass": 24,
+    "manual": 5,
+    "fail": 0,
+    "no_signal": 1,
     "no_signal_ids": [
       "GAP-FS-REVOKE"
     ],
