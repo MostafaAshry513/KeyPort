@@ -665,7 +665,15 @@ FSREVD="grant revoked at runtime: fs-cat2 holds ${FSREVZ:-no} byte(s) (read exit
 # no-signal allowed: GAP-FS-REVOKE token=no-terminal-node - the row asserts the shell before it types, and when the dump
 # holds no terminal header and no pane node there is no prompt to type into, so nothing was typed and the revoke was not
 # measured. The token names THAT refusal; the empty-fs-cat2 branch below is a different cause and is not covered here.
-# Allowance until 2026-12-18
+# Allowance until 2027-01-07
+# RENEWED 2026-12-17, review_by 2026-12-18 -> 2027-01-07, and not closed, because nothing this row can read tells a
+# refusal from a command that never ran: the ledger holds zero bytes in fs-cat2 and the control token arrived 0 times,
+# and a clean rerun of the same unverified input would not settle which of the two it was. Closing it needs a verified
+# terminal readback, an execution marker captured independently of the line under test, and a pre-revoke successful read
+# of the same file - none of which this harness has, and the work sits behind the ANR arm extraction. What changed since
+# 2026-12-12 changed how the refusal is WORDED, not what is observed: 61687793 names why the row refused, 7d4f718e names
+# the cause its token carries, 7f9797a0 gives the empty-fs-cat2 branch its own cause. The separate dated allowance to
+# 2026-12-31 belongs to ACCEPT-STICKY-ROWS-TALL and is a different record; it is not renewed here.
 FSREVE="fs-cat2.txt fs-cat2.read.txt fs-ctl2.txt fs-revoke-pid.txt"
 if [ "$FSA2" = 0 ] || crashed "${ROWLOG:-}"; then
   res GAP-FS-REVOKE "the revoke did not leave the app alive: $FSREVD" 0 "$FSREVE"
