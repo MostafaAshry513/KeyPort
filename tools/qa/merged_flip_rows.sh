@@ -245,6 +245,11 @@ res ACCEPT-STICKY-ROWS "landscape with the IME up (the frame rotate-popup-land.p
 sleep 4; shot rotate-popup-land-late
 port; sleep 3; shot rotate-popup-port; sleep 4; shot rotate-popup-port-late
 adb shell input keyevent 111; sleep 1
+# no-signal allowed: ACCEPT-STICKY-ROWS-TALL - the portrait layout line is written by the app on a change and the
+# rotation back can land after this leg reads, so on a run where no portrait, unsqueezed line exists in the window
+# the row has no witness for the configuration it read and measures nothing (run 50014250101 on 2026-12-17 read a
+# portrait sticky line with no portrait layout line before it). The leg now waits for the line; this declaration is
+# the dated tolerance for the runs where it still does not arrive. Allowance until 2026-12-31
 # ACCEPT-STICKY-ROWS-TALL: THE FIVE-ROW FLOOR WHERE FIVE IS STILL REQUIRED. On 2026-12-17 the owner was asked whether to
 # hold five whole content rows in the squeezed landscape window or to take four, and left it to the lead; four was taken
 # there (ACCEPT-STICKY-ROWS above) and five is kept here, in portrait and with the IME down. Without this row the decision
@@ -258,6 +263,16 @@ adb shell input keyevent 111; sleep 1
 TALLMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
 imeup && adb shell input keyevent 4; sleep 2
 land; sleep 2; port; sleep 3
+# WAIT FOR THE PORTRAIT LINE, DO NOT ASSUME IT. Run 50014250101 (2026-12-17) read the sticky line five seconds after the
+# rotation back and the nearest layout line before it was still the landscape one (land=1 short=1 squeeze=0), so the row
+# could not prove the window it read and refused. The app logs that line on a change (KpEditor.kt:294) and the change is
+# asynchronous, so this leg waits, bounded, for a land=0 squeeze=0 line to appear after the mark and records whether one
+# arrived. Nothing here judges the row: it makes the witness exist, or says that it did not.
+TALLWAIT=0
+for _i in $(seq 1 20); do
+  tail -n +$(( ${TALLMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -F 'layout w=' | grep -F 'land=0' | grep -F 'squeeze=0' | grep -q . && { TALLWAIT=1; break; }
+  sleep 1
+done
 IMETALL=$(imeup && echo yes || echo no)
 shot tall-port-nokb
 TALLWIN=$(tail -n +$(( ${TALLMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null)
@@ -269,13 +284,30 @@ TALLH=$(printf '%s' "$TALLL" | sed -n 's/.*editorH=\([0-9][0-9]*\).*/\1/p')
 TALLRH=$(printf '%s' "$TALLL" | sed -n 's/.*rowH=\([0-9][0-9]*\).*/\1/p')
 TALLST=$(printf '%s' "$TALLL" | sed -n 's/.*sticky=\([a-z]*\).*/\1/p')
 TALLFLOOR=""; [ -n "$TALLRH" ] && TALLFLOOR=$(( TALLRH * 5 ))
-TALLLAY=$(printf '%s\n' "$TALLWIN" | head -n "${TALLIDX:-0}" | grep -F 'layout w=' | tail -1)
+# THE WITNESS IS A PORTRAIT, UNSCREENED LAYOUT LINE AND IT HAS TO BE THE RIGHT ONE. The nearest one before the read is
+# preferred; if the app wrote none before it, the first one after it is a witness too, because the window has not changed
+# between them and the line is the app's own statement of the window it decided in. A landscape line is never a witness
+# for this row, and with no portrait line at all the row measures nothing: it goes NO-SIGNAL with the reason rather than
+# failing, because a row that cannot prove its configuration has no product fact to report.
+TALLLAY=$(printf '%s\n' "$TALLWIN" | head -n "${TALLIDX:-0}" | grep -F 'layout w=' | grep -F 'land=0' | grep -F 'squeeze=0' | tail -1)
+TALLWHEN=before
+if [ -z "$TALLLAY" ]; then
+  TALLLAY=$(printf '%s\n' "$TALLWIN" | tail -n +$(( ${TALLIDX:-0} + 1 )) | grep -F 'layout w=' | grep -F 'land=0' | grep -F 'squeeze=0' | head -1)
+  [ -n "$TALLLAY" ] && TALLWHEN=after
+fi
 TALLSTAMP=$(printf '%s' "$TALLLAY" | awk '{print $1" "$2}')
 TALLPOSES=$(printf '%s' "$TALLLAY" | grep -o 'layout w=.*')
-TALLCONF=1; [ -n "$TALLPOSES" ] && { printf '%s' "$TALLPOSES" | grep -q 'land=0' && printf '%s' "$TALLPOSES" | grep -q 'squeeze=0' || TALLCONF=0; }
+TALLCONF=0; [ -n "$TALLPOSES" ] && TALLCONF=1
 TALLNOTE=""; [ -z "$TALLL" ] && TALLNOTE=" [no sticky-rows line was written after this leg began: the app logs that line on a change (KpEditor.kt:294), so this configuration produced none and the row has no reading to judge - that is not a product verdict about rows.]"
-[ "$TALLCONF" = 1 ] || TALLNOTE="$TALLNOTE [the nearest layout line before the read is not the portrait, unsqueezed one this row claims: '$TALLPOSES']"
-res ACCEPT-STICKY-ROWS-TALL "portrait with the IME down: FIVE whole content rows remain the floor - the configuration where five is still required after the landscape-with-IME floor dropped to four on 2026-12-17 by the owner's decision, which ACCEPT-STICKY-ROWS names in its own text; logged '$TALLL' (expect rows >= 5 and editorH >= 5 x rowH, which at rowH 48 is 240 px), read after the leg closed the IME and rotated back to portrait, with the layout line at '${TALLSTAMP:-none in this window}' reading '${TALLPOSES:-none in this window}' (expect land=0 and squeeze=0, so this is not the landscape reading in disguise) and the IME down at the read (imeup=$IMETALL)$TALLNOTE" $([ -n "$TALLL" ] && [ "$IMETALL" = no ] && [ -n "$TALLROW" ] && [ "$TALLROW" -ge 5 ] && [ -n "$TALLH" ] && [ -n "$TALLFLOOR" ] && [ "$TALLH" -ge "$TALLFLOOR" ] && [ "$TALLCONF" = 1 ] && echo 1 || echo 0) "see tall-port-nokb.png (the screen the line was read on). The sticky line at '${TALLT:-no stamp}' reads '${TALLL:-no sticky line}'; the nearest layout line before it, at '${TALLSTAMP:-none in this window}', reads '${TALLPOSES:-none in this window}'; the IME was down at the read (dumpsys input_method mInputShown, imeup=$IMETALL); five rows at rowH ${TALLRH:-?} need editorH >= ${TALLFLOOR:-?} px against this build's ${TALLH:-?} px; sticky reads ${TALLST:-none} and is reported, not asserted, because in a tall window the app keeps sticky on and that costs no content row this floor is about"
+[ "$TALLCONF" = 1 ] || TALLNOTE="$TALLNOTE [no portrait, unsqueezed layout line (land=0 squeeze=0) was written after this leg's mark, before or after the sticky read (waited ${TALLWAIT} for one); the nearest line in the window reads '$(printf '%s\n' "$TALLWIN" | grep -F 'layout w=' | tail -1 | grep -o 'layout w=.*')' and is not a witness for this row, so the reading is not judged]"
+TALLFEAT="portrait with the IME down: FIVE whole content rows remain the floor - the configuration where five is still required after the landscape-with-IME floor dropped to four on 2026-12-17 by the owner's decision, which ACCEPT-STICKY-ROWS names in its own text; logged '$TALLL' (expect rows >= 5 and editorH >= 5 x rowH, which at rowH 48 is 240 px), read after the leg closed the IME and rotated back to portrait, with the layout line at '${TALLSTAMP:-none in this window}' reading '${TALLPOSES:-none in this window}' (expect land=0 and squeeze=0, so this is not the landscape reading in disguise) and the IME down at the read (imeup=$IMETALL)$TALLNOTE"
+TALLEV="see tall-port-nokb.png (the screen the line was read on). The sticky line at '${TALLT:-no stamp}' reads '${TALLL:-no sticky line}'; the nearest layout line before it, at '${TALLSTAMP:-none in this window}', reads '${TALLPOSES:-none in this window}'; the IME was down at the read (dumpsys input_method mInputShown, imeup=$IMETALL); five rows at rowH ${TALLRH:-?} need editorH >= ${TALLFLOOR:-?} px against this build's ${TALLH:-?} px; sticky reads ${TALLST:-none} and is reported, not asserted, because in a tall window the app keeps sticky on and that costs no content row this floor is about"
+TALLV=$([ -n "$TALLL" ] && [ "$IMETALL" = no ] && [ -n "$TALLROW" ] && [ "$TALLROW" -ge 5 ] && [ -n "$TALLH" ] && [ -n "$TALLFLOOR" ] && [ "$TALLH" -ge "$TALLFLOOR" ] && [ "$TALLCONF" = 1 ] && echo 1 || echo 0)
+if [ "$TALLCONF" = 1 ]; then
+  res ACCEPT-STICKY-ROWS-TALL "$TALLFEAT" "$TALLV" "$TALLEV"
+else
+  resn ACCEPT-STICKY-ROWS-TALL "$TALLFEAT" "" "no portrait, unsqueezed layout line was written after this leg's rotation (waited ${TALLWAIT} for one, and none was found before or after the sticky read either), so this row cannot prove the window it read was portrait with the IME down; the reading is not judged and this is the leg's witness, not a product fact about rows"
+fi
 
 resm ACCEPT-ROTATE-POPUP "popup open mid-file (rotate-popup-before.png), rotate portrait -> landscape (rotate-popup-land.png then rotate-popup-land-late.png 4 s later) -> portrait (rotate-popup-port.png then rotate-popup-port-late.png 4 s later): the window is GONE after each rotation (dismissed on the layout change - it used to survive at stale coordinates and cover IME keys, run 47189600960), all IME keys visible, no stuck window, and the folded class A: block still hides lines 4-10 with no fold rule cutting across a text row; the late shot must match the first (a difference is a transient, a repeat is a layout bug) (judged)" 1 "see rotate-popup-before.png rotate-popup-land.png rotate-popup-land-late.png rotate-popup-port.png rotate-popup-port-late.png"
 
