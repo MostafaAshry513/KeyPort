@@ -177,7 +177,7 @@ for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
   tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
 done
-res BAR-FIXTURE "sp.py open in the editor: the last line after Ctrl+End is '$FL' (the fixture is $WANT lines, so the last line is $WANT or $WANT+1; a blank document reads Ln 1) - every editor row below needs this" $FIX "setup: tree tap on sp.py, SAF open retried up to 3 times (fix1.xml, fix2.xml and fix3.xml: one per open attempt, the last written is the one that passed)"
+res BAR-FIXTURE "sp.py open in the editor: the last line after Ctrl+End is '$FL' (the fixture is $WANT lines, so the last line is $WANT or $WANT+1; a blank document reads Ln 1) - every editor row below needs this" $FIX "setup: tree tap on sp.py, SAF open retried up to 3 times (fix$try.xml: the dump of the last open attempt, the one whose last line is above. An attempt that was not needed wrote nothing, so the cell names one file and it is the file this row read)"
 [ "$FIX" = 1 ] || { echo "| BAR-FIXTURE | setup aborted | FAIL | sp.py never opened; the rows below would judge a blank document |" >> "$OUT/results.md"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"
 # The job has to carry the verdict: a script that always exits 0 turns a red row into a green tick, and then
 # nobody knows whether the rows were clean without reading the markdown. Print the tally, then fail on any FAIL.
