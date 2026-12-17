@@ -1,5 +1,5 @@
 {
- "_why": "One entry per script the full gate runs. A passed entry names the run that passed the row, the build it was passed against, the commit that run checked out (run_commit), the row's own verdict (only PASS may be entered: a NO-SIGNAL dispatch exits green without measuring anything), the git tree hash of app/ at run_commit (the product bytes the device was running: script_sha256 says which row ran and run_commit says which tree it ran in, but neither says which app was on the device - all twelve entries written on 2026-12-08 name a run_commit whose app/ tree is 07d7d3a3 while main's product had moved to fa0ea2ad), the basis (solo = the cited run was a single rows job for this script; gate = a full-gate pass, which only the eleven scripts passed inside gate 47805820304 may claim, and which no entry dated 2026-12-08 or later may claim), and the script's sha256 AT run_commit - the bytes that ran - which must also be the hash of the file in the tree, because a member whose current file has no pass has no baseline to regress from. A row that cannot be driven on this image is recorded as deferred with its row reading NO-SIGNAL (a FAIL is not proof), the run that proved it, the reason, and the date the deferral has to be revisited. gate_entry_check.py fails the gate's setup when a gate script has neither, and prints every deferral in its output. A gate run on the new bytes may also re-certify an entry as basis gate-same-rows: the run it cites must have no FAIL row, its row id set (row_ids_sha256, parsed by doc_rows_check) must equal the set the script declares in the tree and at run_commit, and same_rows_as names the run the entry rested on before, so the comparison is recorded rather than implied. A mechanical edit does not cost an emulator run; a script that quietly stopped testing a row still does. The rows run comes before the gate, not after: the gate's rows job needs gate-entry, so a gate on a tree with changed member bytes runs no row at all until these entries are updated. Do not read an entry as if the gate run had produced it. What that basis does not prove: it compares the SET of row ids, not the assertions under them, so a narrowed assertion that kept its id would pass this route; the honest reading of such an entry is 'the same rows, on the new bytes', and an assertion change still needs a solo pass.",
+ "_why": "One entry per script the full gate runs. A passed entry names the run that passed the row, the build it was passed against, the commit that run checked out (run_commit), the row's own verdict (only PASS may be entered: a NO-SIGNAL dispatch exits green without measuring anything), the git tree hash of app/ at run_commit (the product bytes the device was running: script_sha256 says which row ran and run_commit says which tree it ran in, but neither says which app was on the device - all twelve entries written on 2026-12-08 name a run_commit whose app/ tree is 07d7d3a3 while main's product had moved to fa0ea2ad), the basis (solo = the cited run was a single rows job for this script; gate = a full-gate pass, which only the eleven scripts passed inside gate 47805820304 may claim, and which no entry dated 2026-12-08 or later may claim), and the script's sha256 AT run_commit - the bytes that ran - which must also be the hash of the file in the tree, because a member whose current file has no pass has no baseline to regress from. A row that cannot be driven on this image is recorded as deferred with its row reading NO-SIGNAL (a FAIL is not proof), the run that proved it, the reason, and the date the deferral has to be revisited. gate_entry_check.py fails the gate's setup when a gate script has neither, and prints every deferral in its output. A gate run on the new bytes may also re-certify an entry as basis gate-same-rows: the run it cites must have no FAIL row, its row id set (row_ids_sha256, parsed by doc_rows_check) must equal the set the script declares in the tree and at run_commit, and same_rows_as names the run the entry rested on before, so the comparison is recorded rather than implied. A mechanical edit does not cost an emulator run; a script that quietly stopped testing a row still does. The rows run comes before the gate, not after: the gate's rows job needs gate-entry, so a gate on a tree with changed member bytes runs no row at all until these entries are updated. Do not read an entry as if the gate run had produced it. What that basis does not prove: it compares the SET of row ids, not the assertions under them, so a narrowed assertion that kept its id would pass this route; the honest reading of such an entry is 'the same rows, on the new bytes', and an assertion change still needs a solo pass. STALE, NAMED, NOT REFRESHED (2026-12-17): gap_rows.sh, merged_flip_rows.sh, completion_ime_rows.sh, qa_touch.sh and land_keyboard_flow.sh all pin their script as it was on 676dc09e, and the tree's bytes have been stable since at least ad8dbfa9. The difference in every case is the script's own bytes, not a moved source. They are not refreshed from run 49944467327 even though four of them passed there, because that run's ledgers say 'product unknown' - an entry has to name a run that measured these bytes AND that run has to be able to say what it measured. The next full gate on the current tip, with product ae2c2203 / build 49926223227, is what clears the four; merged_flip clears only from a run that measures its new row.",
  "entries": [
   {
    "script": "gate_walk.sh",
@@ -447,11 +447,11 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 49951726713,
+   "passing_run": 49958226499,
    "build_run": 49926223227,
    "date": "2026-12-17",
-   "script_sha256": "b24c393c730f6ac135adc286d846d1b0ae34cd1cfe7808af7caf9c5e233c5fae",
-   "run_commit": "e4d2cf7f1f3b47c0490f496411c30f1e31171064",
+   "script_sha256": "797371f1bc97ddfdcefb1dd125177b2e0a26a6f277098aeaf0680d57288ed623",
+   "run_commit": "3c136ebd4a0a6a82c359a912b7c569282374b41b",
    "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
    "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
    "sources": [
@@ -497,10 +497,10 @@
     },
     {
      "path": "tools/qa/pty_rows.sh",
-     "blob": "e2c378fe1836ee8cfe629c82ed529d001fb8f5a4"
+     "blob": "8a46190fca1ff6c4490827b632285ac95b95a624"
     }
    ],
-   "sources_sha256": "2052b416f02dfa57c8a0ee9ef268bc59929f2ae6578eabd886d03ef91f9eba43",
+   "sources_sha256": "9bab48eb35e1f8f64c5688b81798f8215aad4ea380ce5a5cad20db61f0529b33",
    "mode": {
     "open_mode": "hybrid"
    }
