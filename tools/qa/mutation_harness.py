@@ -157,13 +157,21 @@ def restore_inflight(*_a):
 SLOW_SUBJECT_SECONDS = 10.0
 
 # THE SUBJECTS THAT COST MORE THAN A SHARD MAY, MEASURED AND NAMED. Sharding by index cannot help these: pty_vline_selftest.sh
-# alone is 57.4s of the walk's 99s, so whichever slice it lands in is a wedge, and a slice that is a wedge can never be
+# alone is 58.9s of the walk, so whichever slice it lands in is a wedge, and a slice that is a wedge can never be
 # recorded - the shape that stopped every push on 16 December. They are excluded from the index shards and walked as their
 # own subject, which is declared NOT MEASURED HERE in the pre-push pass with these numbers, printed, and run by the gate's
-# host job. A subject that leaves this list is measured again by the shards; the costs are from 2026-12-16 on 0a5c5a47.
+# host job. A subject that leaves this list is measured again by the shards.
+# THE NUMBERS ARE FOR THE WALK THE SHARDS SLICE, WHICH IS --helper. Measured 2026-12-17 by walking every subject alone with
+# `--helper --only <subject>` and reading this harness's own "slow <name> <cost>s" line, never a wall clock. The tree is the
+# one gate run 49980026591 ran, re-checked on 35cd19da, which moves only gate_entry.json; the other 91 subjects are under
+# SLOW_SUBJECT_SECONDS in that walk. The unsharded self-test walk has slow subjects of its own - control_assert.py 82.6s and
+# gate_entry_check.py over 114s among them - and they are NOT this dict's business: listing one here takes it out of the
+# helper shards too, so the dict is rebuilt from the walk it slices, never from whichever walk was measured last.
+# A SLOW SUBJECT THAT IS NOT ON THIS LIST WEDGES WHICHEVER SHARD HOLDS IT, and the wedge is silent: the slow line prints
+# after the subject finishes, so a shard cut by the wall never prints the number that would have named it.
 SLOW_SUBJECTS = {
-    'pty_vline_selftest.sh': 57.4,
-    'fresh_certified_selftest.sh': 10.1,
+    'pty_vline_selftest.sh': 58.9,
+    'fresh_certified_selftest.sh': 18.3,
 }
 
 
