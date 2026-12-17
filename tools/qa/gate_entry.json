@@ -500,10 +500,7 @@
      "blob": "8a46190fca1ff6c4490827b632285ac95b95a624"
     }
    ],
-   "sources_sha256": "9bab48eb35e1f8f64c5688b81798f8215aad4ea380ce5a5cad20db61f0529b33",
-   "mode": {
-    "open_mode": "hybrid"
-   }
+   "sources_sha256": "9bab48eb35e1f8f64c5688b81798f8215aad4ea380ce5a5cad20db61f0529b33"
   },
   {
    "script": "ime_overlay_rows.sh",
