@@ -102,7 +102,7 @@ tapup() { adb shell input tap 400 600; sleep 2; }
 #      47264878116: every go-to field assertion green, status Ln 2). So no row gates on the fixture any more:
 #      BAR-CLIP-COPY only needs a clean line, and BAR-GOTO-SEL makes its own seven-line document first.
 # The palette's own header node is matched as '&gt; ' because uiautomator escapes '>' in the dump.
-TX()   { texts "tx${1:-$RANDOM}"; }            # text nodes of a fresh dump, one per line; $1 names the dump when the row will cite it
+TX()   { texts "tx-${1:-$RANDOM}"; }           # text nodes of a fresh dump, one per line; $1 names the dump when the row will cite it
 # FIELD-SCOPED CHECKS. On 16686e4 the palette field is not exposed as its own node: the text node reads
 # "> zxqjkv" plus a block-caret glyph, so an exact-match check over the whole tree can be satisfied by some other
 # node (measured: the editor's own text node read exactly "zxqjkv" with the palette closed). These two helpers
@@ -115,7 +115,7 @@ TX()   { texts "tx${1:-$RANDOM}"; }            # text nodes of a fresh dump, one
 # makes them a BUILD DISCRIMINATOR only; they are not proof that the Ctrl+A assertion itself discriminates.
 fldy() { # $1 = a string the field holds; prints the top y of the topmost text node containing it (the header row
          # sits above the editor, so while the palette is open the editor cannot answer), or nothing
-  local f="fld${2:-$RANDOM}"; dump "$f" >/dev/null 2>&1
+  local f="fld-${2:-$RANDOM}"; dump "$f" >/dev/null 2>&1
   python3 - "$OUT/$f.xml" "$1" <<'PYF'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); want=sys.argv[2]; best=None
@@ -134,7 +134,7 @@ fldat() { # $1 = header-row y from fldy, $2 = the string the field should hold n
           # overlap, no pixel constants beyond the row itself) prints the text of the node that contains $2, whole and
           # decoded, or NONODE. The prompt and the caret block are separate nodes, so a field that is its own node
           # reads exactly $2; a header that is one node reads '> ' + $2 + caret and differs.
-  local f="fld${3:-$RANDOM}"; dump "$f" >/dev/null 2>&1
+  local f="fld-${3:-$RANDOM}"; dump "$f" >/dev/null 2>&1
   [ -n "$1" ] || { echo NONODE; return; }
   python3 - "$OUT/$f.xml" "$1" "$2" <<'PYF'
 import re,sys
