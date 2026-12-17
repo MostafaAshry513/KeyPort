@@ -194,6 +194,29 @@ def main():
 APP = 'app.keyport.ide'
 
 
+FW_SHELL = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'anr_fw_selftest.sh')
+FW_VARS = {'owned.txt': 'ANR_FW_OWNED', 'other.txt': 'ANR_FW_OTHER'}
+
+
+def fw_fixture(name):
+    """One framework-timeout line, taken from the shell reader's own payload in anr_fw_selftest.sh.
+
+    The pair is deliberately shared: the Python watcher and the shell reader decide the same question about the same
+    line, and a second hand-written copy is how the two answers drift. A synthetic payload may not live as a file under
+    fixtures/ - that directory is for bytes a device produced - so the one copy lives beside the shell reader and this
+    function reads it out of there. A missing or empty line is a hard failure, not a skip: a self-test that reads
+    nothing and passes is the same defect as a check nobody runs.
+    """
+    var = FW_VARS[name]
+    with open(FW_SHELL, encoding='utf-8') as f:
+        text = f.read()
+    m = re.search(r"^%s='(.*)'$" % var, text, re.M)
+    if not m or not m.group(1).strip():
+        raise SystemExit('anr_stallwatch: %s carries no %s payload line, so the pair the two readers share is gone '
+                         'and this self-test measured nothing' % (os.path.basename(FW_SHELL), var))
+    return m.group(1)
+
+
 def self_test():
     """Every case here is a way this filter can be wrong, including the two that would make it useless."""
     cases = []
@@ -232,13 +255,16 @@ def self_test():
     chk('does not enroll another package', w.feed(line('x', 5000, 300)) is None)
 
     # 6 the framework line naming the package fires
+    # THE TWO FRAMEWORK LINES COME FROM fixtures/anr_fw/, THE SAME FILES lib/anr.inc.sh's shell reader is proved against.
+    # They were written inline here, and the monolith's anr_fw_line grew a second, unattributed reading of the same line
+    # that could PASS a row on another process's timeout. One pair of lines, two readers, so they cannot drift apart again.
     w = Watch(APP, 150, ['32237'])
-    r = w.feed('12-12 02:35:00.000  900  900 W InputDispatcher: Input dispatching timed out (Waiting because the touched window has not finished processing the input events, app.keyport.ide/com.keyport.MainActivity)')
+    r = w.feed(fw_fixture('owned.txt'))
     chk('fires on the framework timeout naming the package', r and r['trigger'] == 'framework')
 
     # 7 the framework line naming another package does not
     w = Watch(APP, 150, ['32237'])
-    chk('ignores a framework timeout for another package', w.feed('12-12 02:35:00.000  900  900 W InputDispatcher: Input dispatching timed out (Waiting because ... com.other.app/com.other.Main)') is None)
+    chk('ignores a framework timeout for another package', w.feed(fw_fixture('other.txt')) is None)
 
     # 8 one stall is one dump
     w = Watch(APP, 150, ['32237'])

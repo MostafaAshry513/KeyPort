@@ -163,6 +163,9 @@ TARGETS = {
     # through precondition_row, so breaking it has to red the fixture.
     'row_precondition_selftest.sh': ('lib/row_precondition.inc.sh', 'the row a script writes when it could not reach its subject, driven through four callers own bodies'),
     'anr_stall_cell_selftest.sh':   ('lib/anr_stall_cell.inc.sh', 'the clause an anr-stall leg that never fired owes its reader'),
+    # The framework's dispatch-timeout line is this app's only if the line names it. anr_fw_selftest.sh drives the shell
+    # predicate and the two readers that use it, against the same fixture pair anr_stallwatch.py is proved on.
+    'anr_fw_selftest.sh':           ('lib/anr_fw.inc.sh', 'the framework-timeout attribution every anr reader decides a verdict with'),
     'ready_clock_selftest.sh':      ('lib/ready.inc.sh', 'the clock every cold-start step is measured with'),
     # prepush's self_test is the derivation guard: the helper it calls most is missing(), the one that names a subject a
     # pre-push pass would skip. Breaking it has to red the guard, or the guard is not reading the thing it claims.

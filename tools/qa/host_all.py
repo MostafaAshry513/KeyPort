@@ -362,6 +362,10 @@ CHECKS = [
         'python3 tools/qa/mutation_harness.py'), {}),
     # ONE crashed(), IN THE LIB. The gate members and the runner lost their copies in kp-170; forty-one other scripts
     # still carry one and are listed as debt. The check reds both ways, so the list can only shrink.
+    # THE FRAMEWORK'S TIMEOUT LINE HAS TO NAME THE APP. anr_stallwatch.py has always attributed it; the monolith's
+    # anr_fw_line did not, so ANR-INDUCE could PASS on another process's timeout with the app merely silent. Both readers
+    # are now proved against the same pair of fixture lines, and this runs the shell half of that proof.
+    ('the framework timeout line is attributed', bash('bash tools/qa/anr_fw_selftest.sh'), {}),
     ('one anr reader', bash(
         'python3 tools/qa/anr_reader_check.py --self-test\n'
         'python3 tools/qa/anr_reader_check.py --scripts tools/qa'), {}),
