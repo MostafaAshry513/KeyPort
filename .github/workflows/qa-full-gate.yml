@@ -149,7 +149,13 @@ jobs:
   # result and reds on anything but success; being in the graph is not the same as deciding, and the difference
   # is the whole defect this closes.
   host-checks:
-    needs: [gate-entry]
+    # NO `needs:` ON PURPOSE, AND IT IS THE FIX FOR THE CASCADE. This job tests the harness, not the entries, so a red
+    # entry leg must not remove it from the run. It did, three times: gate-entry was red on 49960703647, 49969444456 and
+    # 49972508967, and each time this leg, self-tests-can-fail and one-candidate-or-refusal reported "skipped" - so a gate
+    # in that state read as if the host suite had passed when it had never started, and host-checks is the leg that
+    # catches several of the harness defects the rows then reproduce on an emulator. A leg is lost only when that leg's
+    # own inputs are missing, never because a different leg is red. The entry verdict is still decided, by
+    # gate-entry-post, and the aggregate still reds on it.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -176,7 +182,8 @@ jobs:
   # them is red the reader should be able to see which without opening a log. Cheap and device-free, so they run beside the
   # rows matrix rather than after it.
   self-tests-can-fail:
-    needs: [gate-entry]
+    # NO `needs:` ON PURPOSE - same reason as host-checks above: a red entry leg must not delete the check that says
+    # whether the suite can fail at all.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -189,7 +196,7 @@ jobs:
           python3 tools/qa/mutation_harness.py
 
   one-candidate-or-refusal:
-    needs: [gate-entry]
+    # NO `needs:` ON PURPOSE - same reason as host-checks above: the reader guard runs whether or not the entries hold.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
