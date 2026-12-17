@@ -494,6 +494,10 @@ if [ -z "${TY0:-}" ]; then
   resn TERM-SHELL-TOY "$FEAT_TOY" "no readable app.keyport.ide.TerminalPane node in ty0.xml ($(pane_unreadable_why ty0)), so the terminal is not on screen and no command can be typed in it"
   resn TERM-SHELL-TOY-CTL "$FEAT_TOYCTL" "no readable app.keyport.ide.TerminalPane node in ty0.xml ($(pane_unreadable_why ty0)), so the terminal is not on screen"
 else
+# THE ROOT IS READ WHILE THE SHELL IS STILL ALIVE, because after the exit there is no shell to ask. 'pwd' typed into the
+# shell and read back off the device is the method PTY5 and PTY11 already use; the file it lands in is cited by the cell,
+# so a failed read says why in the evidence rather than becoming a bare empty value.
+rmf pty_toy_root.txt; line 'pwd > /sdcard/Download/pty_toy_root.txt'; sleep 1; PWD_BEFORE=$(rd pty_toy_root.txt)
 line 'exit'; sleep 3
 dump ty1 >/dev/null; TY1=$(pane_text ty1 || true)
 if [ -z "${TY1:-}" ] || ! printf '%s' "$(last_notice "$TY1")" | grep -qF 'exit code 0'; then
@@ -506,12 +510,17 @@ line 'shell'
 PROMPT_OK=no; pane_wait ty2 'keyport\$' 12 && PROMPT_OK=yes
 dump ty2 >/dev/null; TY2=$(pane_text ty2 || true); UNK=$(printf '%s' "$TY2" | grep -cF 'Unknown command')
 TOYLOG=$(tail -n +$(( ${TOYMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep 'term: shell toy' | tail -1)
+TOYCWD=$(printf '%s' "$TOYLOG" | sed -n 's/.*cwd=\([^ ]*\).*/\1/p')
 line 'echo shelltoy'
 ECHO_OK=no; pane_wait ty3 'shelltoy' 12 && ECHO_OK=yes
 dump ty3 >/dev/null; TY3=$(pane_text ty3 || true)
-  res TERM-SHELL-TOY "$FEAT_TOY: a prompt appeared after it ($PROMPT_OK) and 'echo shelltoy' afterwards answers 'shelltoy' (app log: '${TOYLOG:-none}'; unknown-command lines after the command: $UNK)" \
-  $([ "$UNK" -eq 0 ] && [ "$PROMPT_OK" = yes ] && [ "$ECHO_OK" = yes ] && echo 1 || echo 0) \
-  "after the typed 'exit' the last notice read '$(last_notice "$TY1")'; 'shell' was then typed at the local prompt and a shell prompt appeared within 12s ($PROMPT_OK - the pane queues input until the new shell is ready, so this waits on the pane's text rather than on the clock); 'echo shelltoy' then answered 'shelltoy' $(printf '%s' "$TY3" | grep -cF 'shelltoy') time(s) in the pane ($ECHO_OK); the app logged '${TOYLOG:-no term: shell toy line}' (TerminalPane.startToyShell, one line per outcome); 'Unknown command' lines after the command: $UNK (1 means this build does not have the command yet, which is a product gap and not a harness gap); see ty1.xml ty2.xml ty3.xml"
+  if [ -z "${PWD_BEFORE:-}" ]; then
+    resn TERM-SHELL-TOY "$FEAT_TOY" "the root the pane was in before the exit could not be read: 'pwd > /sdcard/Download/pty_toy_root.txt' came back empty (dev-pty_toy_root.txt.read.txt says why), so this screen cannot say whether the toy shell started in the SAME root - which is the one thing this row is for"
+  else
+  res TERM-SHELL-TOY "$FEAT_TOY: a prompt appeared after it ($PROMPT_OK) and 'echo shelltoy' afterwards answers 'shelltoy' in the root the pane was in before the exit (root before: '$PWD_BEFORE'; toy cwd: '${TOYCWD:-absent}'; app log: '${TOYLOG:-none}'; unknown-command lines after the command: $UNK)" \
+  $([ "$UNK" -eq 0 ] && [ "$PROMPT_OK" = yes ] && [ "$ECHO_OK" = yes ] && [ "$TOYCWD" = "$PWD_BEFORE" ] && echo 1 || echo 0) \
+  "the root is read twice: 'pwd > /sdcard/Download/pty_toy_root.txt' was typed into the shell while it was still alive and read back ('$PWD_BEFORE'; dev-pty_toy_root.txt dev-pty_toy_root.txt.read.txt), and the app's own 'term: shell toy started cwd=...' line names the root the new shell came up in ('${TOYCWD:-absent}'), so the row now requires the TWO to be equal - a toy shell that started somewhere else prints a cwd and would have passed the old cell; after the typed 'exit' the last notice read '$(last_notice "$TY1")'; 'shell' was then typed at the local prompt and a shell prompt appeared within 12s ($PROMPT_OK - the pane queues input until the new shell is ready, so this waits on the pane's text rather than on the clock); 'echo shelltoy' then answered 'shelltoy' $(printf '%s' "$TY3" | grep -cF 'shelltoy') time(s) in the pane ($ECHO_OK); the app logged '${TOYLOG:-no term: shell toy line}' (TerminalPane.startToyShell, one line per outcome); 'Unknown command' lines after the command: $UNK (1 means this build does not have the command yet, which is a product gap and not a harness gap); see ty1.xml ty2.xml ty3.xml dev-pty_toy_root.txt dev-pty_toy_root.txt.read.txt"
+  fi
 line 'echo livebefore'; pane_wait ty4 'livebefore' 12 || true
 dump ty4 >/dev/null; TY4=$(pane_text ty4 || true)
 # THE CONTROL'S OWN SETUP FIRST. If the probe before the command did not reach a shell, there is no live shell to protect
