@@ -94,13 +94,15 @@ res() { # id feature ok evidence
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
+# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
+# see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
-  local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
+  local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 resn() { # id feature evidence : PRECONDITION. The row ran and could not reach the feature; never a PASS, never a FAIL on the feature.
   # A failed pidof is a death certificate only when the screen was readable; with the dump failing too, the app's state is unknown.
-  local r=MANUAL; alive || { dump_last_ok && r=FAIL; }; crashed "${ROWLOG:-}" && r=FAIL
+  local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || { dump_last_ok && r=FAIL; }; crashed "${ROWLOG:-}" && r=FAIL; fi
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close
 }
 # The anchor that cannot come from a screen: the process id AND the process start time from /proc/<pid>/stat field 22.

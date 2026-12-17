@@ -34,9 +34,11 @@ res()   { local r=PASS; [ "$3" = 1 ] || r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 # NO-SIGNAL: the row could not reach its subject - no keyboard to hide, no loop that wrote, no size that changed because
 # nothing resized. The evidence is prefixed so a reader grepping results.md sees it, and it is never a PASS.
-resn()  { local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
+# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
+# see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
+resn()  { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
-resm()  { local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
+resm()  { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 rd()    { adb shell cat "/sdcard/Download/$1" 2>/dev/null | tr -d '\r'; }
 rmf()   { for f in "$@"; do adb shell rm -f "/sdcard/Download/$f"; done; }

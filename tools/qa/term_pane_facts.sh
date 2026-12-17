@@ -49,7 +49,9 @@ type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; 
 alive() { adb shell pidof "$PKG" >/dev/null; }
 tapt() { return 1; }
 frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
-resn() { local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
+# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
+# see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
+resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 ROWS=(PWD-SHOWN LS-SHOWN ERR-SHOWN)

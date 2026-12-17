@@ -136,7 +136,9 @@ resq() { # id feature ok evidence
 # resn: a row whose guard failed, so it says nothing this run. Tallied with MANUAL, never PASS; evidence starts with NO-SIGNAL.
 # resn is resm under a second name: same verdict column (MANUAL unless the app died or crashed);
 # the only difference is that the evidence is prefixed NO-SIGNAL. It is not a stronger or weaker row.
-resn() { local r=MANUAL; app_guard || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
+# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
+# see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
+resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then app_guard || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   precondition_row "$1" "$2" "$4" "$r"; }
 # resnc: a NO-SIGNAL the harness caused, where the flow never got as far as asking the app for anything. A dead
 # process here says nothing about the product - KeyPort was never launched - so it must not turn the row red, while a
