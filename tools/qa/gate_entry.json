@@ -653,16 +653,14 @@
   },
   {
    "script": "qa_touch.sh",
-   "basis": "solo",
-   "solo_jobs": 1,
+   "basis": "gate-same-rows",
    "row": "PASS",
-   "passing_run": 49960703647,
+   "passing_run": 49991392117,
    "build_run": 49926223227,
-   "date": "2026-12-17",
-   "script_sha256": "bc0bdb1e922acec9d6aa3fc327721c1182286823395e2661bc18759276812cd6",
-   "run_commit": "7e7361e4a489085ed80f9f140453e24a53df5222",
+   "run_commit": "c8ca66d2bff61e3c2bd1ea4a5a9866f102668e10",
    "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
    "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
+   "script_sha256": "7df05aca403b53a15555b398d0a53231e9d3f98637f5c7f3183ae47e53e4be9f",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -710,18 +708,21 @@
     },
     {
      "path": "tools/qa/qa_touch.sh",
-     "blob": "858453d2987afabe40f4b08ee5f62f441aaff41d"
+     "blob": "1a84b371bf46ff9f45155d0c29dec9d004a8b089"
     },
     {
      "path": "tools/qa/qatouch_nocontrol_selftest.sh",
-     "blob": "c0bf358f6f54dc1cfe0819741f1ef1ac7aeeab13"
+     "blob": "6697f175ba1fd45b460315eed0c1688178f1b605"
     },
     {
      "path": "tools/qa/qatouch_pred.sh",
-     "blob": "e9cc02c8358dad9eb5f2a213dc3c6f534270bd03"
+     "blob": "e7f5f073d18ea7704071c052c448d83918cacc8f"
     }
    ],
-   "sources_sha256": "537ec8a779d3c2d53734cd7d660adf33f74a67fd77e15be49ca0402158322231"
+   "sources_sha256": "03d2ab170e325843c52098bf40d9db237b2c482854163d1fdf6c2fa84d1e6726",
+   "row_ids_sha256": "5531bc34918d88fb9ab26665322ac8d1c39ffc2d046278cf6192574ac8ade1c9",
+   "same_rows_as": 49960703647,
+   "date": "2026-12-17"
   },
   {
    "script": "caret_rows.sh",
