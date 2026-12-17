@@ -494,10 +494,18 @@ if [ -z "${TY0:-}" ]; then
   resn TERM-SHELL-TOY "$FEAT_TOY" "no readable app.keyport.ide.TerminalPane node in ty0.xml ($(pane_unreadable_why ty0)), so the terminal is not on screen and no command can be typed in it"
   resn TERM-SHELL-TOY-CTL "$FEAT_TOYCTL" "no readable app.keyport.ide.TerminalPane node in ty0.xml ($(pane_unreadable_why ty0)), so the terminal is not on screen"
 else
-# THE ROOT IS READ WHILE THE SHELL IS STILL ALIVE, because after the exit there is no shell to ask. 'pwd' typed into the
-# shell and read back off the device is the method PTY5 and PTY11 already use; the file it lands in is cited by the cell,
-# so a failed read says why in the evidence rather than becoming a bare empty value.
-rmf pty_toy_root.txt; line 'pwd > /sdcard/Download/pty_toy_root.txt'; sleep 1; PWD_BEFORE=$(rd pty_toy_root.txt)
+# THE ROOT IS READ WHILE THE SHELL IS STILL ALIVE, because after the exit there is no shell to ask, and it is read twice
+# so the comparison can be made in the resolved form. 'pwd' and 'readlink -f' typed into the shell and read back off the
+# device is the method PTY5 and PTY11 already use; the files they land in are cited by the cell, so a failed read says
+# why in the evidence rather than becoming a bare empty value. 'pwd' answers with the path the shell was
+# started at, and on Android that is the /data/data/<pkg> alias as often as the /data/user/0/<pkg> one the app logs -
+# they are the same directory. Run 49955479515 redded on exactly that spelling difference, so the row now compares
+# readlink -f's answer against the app's logged cwd, which is canonical on both sides, and prints BOTH spellings so the
+# next reader sees an alias rather than having to work one out. Normalising one alias pair in the cell would hardcode a
+# spelling and break on the next device that names it another way.
+rmf pty_toy_root_raw.txt pty_toy_root.txt
+line 'pwd > /sdcard/Download/pty_toy_root_raw.txt'; sleep 1; PWD_RAW=$(rd pty_toy_root_raw.txt)
+line 'readlink -f . > /sdcard/Download/pty_toy_root.txt'; sleep 1; PWD_BEFORE=$(rd pty_toy_root.txt)
 line 'exit'; sleep 3
 dump ty1 >/dev/null; TY1=$(pane_text ty1 || true)
 if [ -z "${TY1:-}" ] || ! printf '%s' "$(last_notice "$TY1")" | grep -qF 'exit code 0'; then
@@ -511,15 +519,25 @@ PROMPT_OK=no; pane_wait ty2 'keyport\$' 12 && PROMPT_OK=yes
 dump ty2 >/dev/null; TY2=$(pane_text ty2 || true); UNK=$(printf '%s' "$TY2" | grep -cF 'Unknown command')
 TOYLOG=$(tail -n +$(( ${TOYMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep 'term: shell toy' | tail -1)
 TOYCWD=$(printf '%s' "$TOYLOG" | sed -n 's/.*cwd=\([^ ]*\).*/\1/p')
+# BOTH SIDES ARE RESOLVED, BECAUSE THE ALIAS IS NOT THE SAME ON EVERY IMAGE. Which of /data/data/<pkg> and
+# /data/user/0/<pkg> is the symlink differs across Android versions and device images - the fix owner and I read it
+# opposite ways within ten minutes of each other - so a row that resolves one side is right on one image and wrong on
+# the next. Resolving both makes the comparison direction-independent: whichever way the alias points, the two answers
+# either land on the same canonical path or they do not.
+TOYCWD_RES=""
+if [ -n "${TOYCWD:-}" ]; then
+  rmf pty_toy_appcwd.txt
+  line "readlink -f $TOYCWD > /sdcard/Download/pty_toy_appcwd.txt"; sleep 1; TOYCWD_RES=$(rd pty_toy_appcwd.txt)
+fi
 line 'echo shelltoy'
 ECHO_OK=no; pane_wait ty3 'shelltoy' 12 && ECHO_OK=yes
 dump ty3 >/dev/null; TY3=$(pane_text ty3 || true)
   if [ -z "${PWD_BEFORE:-}" ]; then
-    resn TERM-SHELL-TOY "$FEAT_TOY" "the root the pane was in before the exit could not be read: 'pwd > /sdcard/Download/pty_toy_root.txt' came back empty (dev-pty_toy_root.txt.read.txt says why), so this screen cannot say whether the toy shell started in the SAME root - which is the one thing this row is for"
+    resn TERM-SHELL-TOY "$FEAT_TOY" "the root the pane was in before the exit could not be resolved: 'readlink -f . > /sdcard/Download/pty_toy_root.txt' came back empty (dev-pty_toy_root.txt.read.txt says why; the shell's own 'pwd' answered '$PWD_RAW', dev-pty_toy_root_raw.txt), so this screen cannot say whether the toy shell started in the SAME directory - which is the one thing this row is for"
   else
-  res TERM-SHELL-TOY "$FEAT_TOY: a prompt appeared after it ($PROMPT_OK) and 'echo shelltoy' afterwards answers 'shelltoy' in the root the pane was in before the exit (root before: '$PWD_BEFORE'; toy cwd: '${TOYCWD:-absent}'; app log: '${TOYLOG:-none}'; unknown-command lines after the command: $UNK)" \
-  $([ "$UNK" -eq 0 ] && [ "$PROMPT_OK" = yes ] && [ "$ECHO_OK" = yes ] && [ "$TOYCWD" = "$PWD_BEFORE" ] && echo 1 || echo 0) \
-  "the root is read twice: 'pwd > /sdcard/Download/pty_toy_root.txt' was typed into the shell while it was still alive and read back ('$PWD_BEFORE'; dev-pty_toy_root.txt dev-pty_toy_root.txt.read.txt), and the app's own 'term: shell toy started cwd=...' line names the root the new shell came up in ('${TOYCWD:-absent}'), so the row now requires the TWO to be equal - a toy shell that started somewhere else prints a cwd and would have passed the old cell; after the typed 'exit' the last notice read '$(last_notice "$TY1")'; 'shell' was then typed at the local prompt and a shell prompt appeared within 12s ($PROMPT_OK - the pane queues input until the new shell is ready, so this waits on the pane's text rather than on the clock); 'echo shelltoy' then answered 'shelltoy' $(printf '%s' "$TY3" | grep -cF 'shelltoy') time(s) in the pane ($ECHO_OK); the app logged '${TOYLOG:-no term: shell toy line}' (TerminalPane.startToyShell, one line per outcome); 'Unknown command' lines after the command: $UNK (1 means this build does not have the command yet, which is a product gap and not a harness gap); see ty1.xml ty2.xml ty3.xml dev-pty_toy_root.txt dev-pty_toy_root.txt.read.txt"
+  res TERM-SHELL-TOY "$FEAT_TOY: a prompt appeared after it ($PROMPT_OK) and 'echo shelltoy' afterwards answers 'shelltoy' in the root the pane was in before the exit (raw pair: pane's pwd '$PWD_RAW' vs the app's cwd '${TOYCWD:-absent}'; resolved pair: '$PWD_BEFORE' vs '${TOYCWD_RES:-absent}'; app log: '${TOYLOG:-none}'; unknown-command lines after the command: $UNK)" \
+  $([ "$UNK" -eq 0 ] && [ "$PROMPT_OK" = yes ] && [ "$ECHO_OK" = yes ] && [ -n "${TOYCWD_RES:-}" ] && [ "$TOYCWD_RES" = "$PWD_BEFORE" ] && echo 1 || echo 0) \
+  "the root is read twice on the shell's side, both times while it was still alive because after the exit there is no shell to ask: 'pwd' answers the path the shell was started at ('$PWD_RAW'; dev-pty_toy_root_raw.txt dev-pty_toy_root_raw.txt.read.txt) and 'readlink -f .' answers the directory that path names ('$PWD_BEFORE'; dev-pty_toy_root.txt dev-pty_toy_root.txt.read.txt). The app's own 'term: shell toy started cwd=...' line names the root the new shell came up in ('${TOYCWD:-absent}'), and that path is resolved the same way ('${TOYCWD_RES:-absent}'; dev-pty_toy_appcwd.txt dev-pty_toy_appcwd.txt.read.txt), because which of /data/data/<pkg> and /data/user/0/<pkg> is the symlink differs across images - run 49955479515 redded on exactly that difference, one directory under two names, and a row that resolves one side is right on one image and wrong on the next. The verdict requires the two RESOLVED paths to be equal and prints the raw pair beside them so the alias stays visible; a toy shell that started somewhere else still reds, which is the property the row exists for; after the typed 'exit' the last notice read '$(last_notice "$TY1")'; 'shell' was then typed at the local prompt and a shell prompt appeared within 12s ($PROMPT_OK - the pane queues input until the new shell is ready, so this waits on the pane's text rather than on the clock); 'echo shelltoy' then answered 'shelltoy' $(printf '%s' "$TY3" | grep -cF 'shelltoy') time(s) in the pane ($ECHO_OK); the app logged '${TOYLOG:-no term: shell toy line}' (TerminalPane.startToyShell, one line per outcome); 'Unknown command' lines after the command: $UNK (1 means this build does not have the command yet, which is a product gap and not a harness gap); see ty1.xml ty2.xml ty3.xml dev-pty_toy_root.txt dev-pty_toy_root.txt.read.txt dev-pty_toy_root_raw.txt dev-pty_toy_root_raw.txt.read.txt dev-pty_toy_appcwd.txt dev-pty_toy_appcwd.txt.read.txt"
   fi
 line 'echo livebefore'; pane_wait ty4 'livebefore' 12 || true
 dump ty4 >/dev/null; TY4=$(pane_text ty4 || true)
