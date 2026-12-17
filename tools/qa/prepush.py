@@ -21,6 +21,8 @@ PROVED
   real subject and requires the guard to name it.
 """
 import os
+import socket
+import subprocess
 import sys
 import time
 
@@ -146,6 +148,66 @@ NEAR_WALL_SECONDS = 60.0
 # behaves exactly as before, because skipping a subject on a guessed budget is the permissive direction: it would report a
 # pass over a subject it never tried. The runner that knows its own timeout exports it.
 WALL_SECONDS = float(os.environ.get('KP_PREPUSH_WALL', '0') or 0)
+
+
+# TWO PASSES ON ONE BOX INVALIDATE EACH OTHER'S TIMING SUBJECTS, AND THAT IS A RED ABOUT THE MACHINE, NOT THE TREE. On
+# 2026-12-17 a push redded "emit cost ratchet" (index emission 4.65s against an accepted 1.43s) and "debug row selftest" (a
+# route-on MISMATCH) because a second pass was running in the background; both passed in isolation on the same tree minutes
+# later, at 2.20s and with all three states correct. The mirror of a false green is a false red, and nobody should have to
+# remember the lesson, so a second pass refuses to start while one is live and names the live one.
+#
+# THE LOCK LIVES HERE AND NOT IN push.sh, because the collision that caused it was a direct `prepush.py --summary` run in a
+# second shell: a guard in the wrapper would have watched the wrong door. Every path into the pass comes through main().
+LOCK_EXIT = 4
+
+
+def _lock_path():
+    r = subprocess.run(['git', 'rev-parse', '--git-dir'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                       universal_newlines=True)
+    d = r.stdout.strip() or '.git'
+    return os.path.join(d, 'prepush.lock')
+
+
+def acquire_pass_lock():
+    """Take the pass lock, or refuse naming the live pass. Returns the path held, or None when it could not be taken."""
+    path = _lock_path()
+    if os.path.exists(path):
+        pid = started = host = ''
+        try:
+            with open(path) as fh:
+                parts = fh.read().split()
+            pid = parts[0] if parts else ''
+            started = parts[1] if len(parts) > 1 else ''
+            host = parts[2] if len(parts) > 2 else ''
+        except OSError:
+            pass
+        alive = False
+        if pid.isdigit():
+            try:
+                os.kill(int(pid), 0)
+                alive = True
+            except OSError:
+                alive = False
+        if alive:
+            print('prepush: REFUSED - another offline pass is live in this clone: pid %s started %s on %s.'
+                  % (pid, started or 'unknown', host or 'unknown'), file=sys.stderr)
+            print('prepush: a second pass would measure this box under load and red subjects that are green in isolation, '
+                  'so it does not start. Wait for pid %s, or stop it if it is yours (kill %s), then run again. Nothing was '
+                  'measured and nothing failed.' % (pid, pid), file=sys.stderr)
+            return None
+        print('prepush: clearing a stale pass record left by pid %s (that process is not running)' % (pid or '?'),
+              file=sys.stderr)
+    with open(path, 'w') as fh:
+        fh.write('%d %s %s\n' % (os.getpid(), time.strftime('%Y-%m-%dT%H:%M:%S%z'), socket.gethostname()))
+    return path
+
+
+def release_pass_lock(path):
+    try:
+        if path and os.path.exists(path):
+            os.unlink(path)
+    except OSError:
+        pass
 # A subject that ends one second before the wall is a subject whose output was never printed, so the last seconds of the
 # wall are not spent on it.
 WALL_RESERVE_SECONDS = 5.0
@@ -350,6 +412,26 @@ def self_test():
          'a dropped subject is named, not silently skipped (%r)' % (reg[0],)),
         (derived() == reg, 'the order is the registry order, so a red points where the host would point'),
     ]
+    # THE PASS LOCK, IN BOTH DIRECTIONS: a live pass refuses a second one, and a dead one is cleared rather than wedging the
+    # next push forever. A lock nobody can see go red is the same defect class as a check nobody can see go red.
+    lock = _lock_path()
+    was = os.path.exists(lock)
+    saved = open(lock).read() if was else None
+    try:
+        with open(lock, 'w') as fh:
+            fh.write('%d %s %s\n' % (os.getpid(), 'now', 'here'))
+        cases.append((acquire_pass_lock() is None, 'a second pass refuses to start while one is live'))
+        with open(lock, 'w') as fh:
+            fh.write('999999 not-a-pid here\n')
+        held = acquire_pass_lock()
+        cases.append((held is not None, 'a stale record left by a dead pid is cleared, not obeyed'))
+        release_pass_lock(held)
+    finally:
+        if was and saved is not None:
+            with open(lock, 'w') as fh:
+                fh.write(saved)
+        elif os.path.exists(lock):
+            os.unlink(lock)
     # THE SUMMARY IS THE THING THAT REPLACED READING A CHECK'S OUTPUT, so it is held to both directions here: a green
     # run exits 0, a single red exits non-zero and names the subject. A summary that cannot red is the defect it fixes.
     import io as _io
@@ -669,6 +751,20 @@ def regeneration_drift():
 
 
 def main(argv):
+    # A SELF-TEST IS NOT A PASS: host_all runs prepush.py --self-test as one of the pass's own subjects, so taking the lock
+    # for it would have the pass refuse itself. Only an invocation that measures the tree holds the lock.
+    if '--self-test' in argv or '--regenerate' in argv:
+        return _main_locked(argv)
+    lock = acquire_pass_lock()
+    if lock is None:
+        return LOCK_EXIT
+    try:
+        return _main_locked(argv)
+    finally:
+        release_pass_lock(lock)
+
+
+def _main_locked(argv):
     if '--self-test' in argv:
         return self_test()
     if '--regenerate' in argv:
