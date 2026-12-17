@@ -195,17 +195,17 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 49743132884,
-   "build_run": 49722310898,
-   "date": "2026-12-16",
-   "script_sha256": "d3a91b4dc2ca54a6e836717b0fabf8386df700e883a02d56f9d5f19c2df2e04b",
-   "run_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae",
-   "product_tree": "f11a5e4d3b13f0bca5f9390500c5d288b1d3c85d",
-   "product_commit": "07c15ab894a0febd55e2a20f996558655a7294f0",
+   "passing_run": 49969444456,
+   "build_run": 49926223227,
+   "date": "2026-12-17",
+   "script_sha256": "8a0151287217b197a9a84c40e7953fa1df1fe2dacb58ba3a57465576978069bc",
+   "run_commit": "ff0270660c5e363a01cc354daa0d3217d751295a",
+   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
+   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
    "sources": [
     {
      "path": "tools/qa/bracket_rows.sh",
-     "blob": "e7ad212cfa70d0145a7c4e00ea1d8c7ee016aeaf"
+     "blob": "62ae965c206ce8340621d5813ab1a691299d4d43"
     },
     {
      "path": "tools/qa/cold_start_split.py",
@@ -236,26 +236,24 @@
      "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     }
    ],
-   "sources_sha256": "27ccc8642dce6e461740bb8a5bf8051c0c03ecdd2095c72da5762242a6f02f27",
-   "run_commit_rewritten_as": {"old_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae", "old_tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "commit": "f5daad903772c791de668b11d3190876c6281adf", "tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"},
-   "product_commit_rewritten_as": {"old_commit": "07c15ab894a0febd55e2a20f996558655a7294f0", "old_tree": "606dcc26e86c8694739e01003b3932411353683b", "commit": "492395a5b6f8735c6050220314f8f6007805fd32", "tree": "606dcc26e86c8694739e01003b3932411353683b", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"}
+   "sources_sha256": "c3736901045f5344f583655064fe5ee6861b1ffad0d7cc5a363e644320272d25"
   },
   {
    "script": "bar_clipboard_rows.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 49743155829,
-   "build_run": 49722310898,
-   "date": "2026-12-16",
-   "script_sha256": "525d486b3a1db9815a4d4193babe88571348e1c4f96c15a9f417542a6140475f",
-   "run_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae",
-   "product_tree": "f11a5e4d3b13f0bca5f9390500c5d288b1d3c85d",
-   "product_commit": "07c15ab894a0febd55e2a20f996558655a7294f0",
+   "passing_run": 49969444456,
+   "build_run": 49926223227,
+   "date": "2026-12-17",
+   "script_sha256": "b4541d7138c5a1dde061837c0dc1f964e4e4f6662458ff82deb5859e43aa9c31",
+   "run_commit": "ff0270660c5e363a01cc354daa0d3217d751295a",
+   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
+   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
    "sources": [
     {
      "path": "tools/qa/bar_clipboard_rows.sh",
-     "blob": "1d5895a921d22ed6d28522349ef92bfc9fec89da"
+     "blob": "d88034b245eba3c48f0139ae54fceff4ed439e7f"
     },
     {
      "path": "tools/qa/cold_start_split.py",
@@ -286,9 +284,7 @@
      "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     }
    ],
-   "sources_sha256": "9fadd8ca0ab73681fce94f607c579f863ca5ea250cdbae2442ebfac3e7f7437c",
-   "run_commit_rewritten_as": {"old_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae", "old_tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "commit": "f5daad903772c791de668b11d3190876c6281adf", "tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"},
-   "product_commit_rewritten_as": {"old_commit": "07c15ab894a0febd55e2a20f996558655a7294f0", "old_tree": "606dcc26e86c8694739e01003b3932411353683b", "commit": "492395a5b6f8735c6050220314f8f6007805fd32", "tree": "606dcc26e86c8694739e01003b3932411353683b", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"}
+   "sources_sha256": "698bb950c9d6f72a96b81950beb07763584c1568c240a740365bc3858b13dee4"
   },
   {
    "script": "pal_rail_rows.sh",
@@ -395,11 +391,11 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 49960703647,
+   "passing_run": 49969444456,
    "build_run": 49926223227,
    "date": "2026-12-17",
-   "script_sha256": "7d08e7204ad64c0fde5d2db754d5fc0c7872c078f539ab0031e9d39d852636f2",
-   "run_commit": "7e7361e4a489085ed80f9f140453e24a53df5222",
+   "script_sha256": "da231e278dcbe53253269d74534b26e09f6a75e98adcf52736424535d1e7e2da",
+   "run_commit": "ff0270660c5e363a01cc354daa0d3217d751295a",
    "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
    "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
    "sources": [
@@ -409,7 +405,7 @@
     },
     {
      "path": "tools/qa/completion_ime_rows.sh",
-     "blob": "18d9da50611f063709ecdbc775668ed675b6580e"
+     "blob": "ebe5b22961266b5c89d89eca422c846e87615c13"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
@@ -440,7 +436,7 @@
      "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     }
    ],
-   "sources_sha256": "311cef1e5a8990a87d83174ff4a8b6a7ab9d26bc0c6e9f1fe56d2e3267c7f772"
+   "sources_sha256": "310e5fac531ffa0bda4e7c5a2e2020187360e5534b5b502e6e5941a0eacb0235"
   },
   {
    "script": "pty_rows.sh",
@@ -560,17 +556,17 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 49743132884,
-   "build_run": 49722310898,
-   "date": "2026-12-16",
-   "script_sha256": "38c3f795577d23018e5dffc97a8250e7d26d46b3ee7c2971ac03fb87b06a9fc0",
-   "run_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae",
-   "product_tree": "f11a5e4d3b13f0bca5f9390500c5d288b1d3c85d",
-   "product_commit": "07c15ab894a0febd55e2a20f996558655a7294f0",
+   "passing_run": 49969444456,
+   "build_run": 49926223227,
+   "date": "2026-12-17",
+   "script_sha256": "d26ba759ba0dee88b8c7714f95340e645dc25328c7b221bc7cf964e93c9951c1",
+   "run_commit": "ff0270660c5e363a01cc354daa0d3217d751295a",
+   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
+   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
    "sources": [
     {
      "path": "tools/qa/arabic_ime_rows.sh",
-     "blob": "144bfa04aecbf2af5ea71052b6579e4db3ccf193"
+     "blob": "28157ea6d9a691cd671db2371cc40b3356c0cc9c"
     },
     {
      "path": "tools/qa/cold_start_split.py",
@@ -601,22 +597,20 @@
      "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     }
    ],
-   "sources_sha256": "7f6b51d698d5acc875443fbcd1cc2958d9cdc509c3b6b1ff528001dbbb80880c",
-   "run_commit_rewritten_as": {"old_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae", "old_tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "commit": "f5daad903772c791de668b11d3190876c6281adf", "tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"},
-   "product_commit_rewritten_as": {"old_commit": "07c15ab894a0febd55e2a20f996558655a7294f0", "old_tree": "606dcc26e86c8694739e01003b3932411353683b", "commit": "492395a5b6f8735c6050220314f8f6007805fd32", "tree": "606dcc26e86c8694739e01003b3932411353683b", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"}
+   "sources_sha256": "b6ffc77c6e865b57bd3ce7c44fabef83f4af067b82568fcc52418a6feb3ac385"
   },
   {
    "script": "tablet_rows.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 49743144355,
-   "build_run": 49722310898,
-   "date": "2026-12-16",
-   "script_sha256": "dd95ae2af1f0ef47dcc790518f7108bb56ce63a7e2beaedf56a1d6e54c044c3d",
-   "run_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae",
-   "product_tree": "f11a5e4d3b13f0bca5f9390500c5d288b1d3c85d",
-   "product_commit": "07c15ab894a0febd55e2a20f996558655a7294f0",
+   "passing_run": 49969444456,
+   "build_run": 49926223227,
+   "date": "2026-12-17",
+   "script_sha256": "4070f0d5b13ddd4e15b7ea849e16a6e55f8a20ab00bdcc02ef7c3bbf60ea3619",
+   "run_commit": "ff0270660c5e363a01cc354daa0d3217d751295a",
+   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
+   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -648,12 +642,10 @@
     },
     {
      "path": "tools/qa/tablet_rows.sh",
-     "blob": "602d204ef5931ce2f1219b36faf77e12f28dfc97"
+     "blob": "89f4a87142fbde2e78b251ba959d76defe405ede"
     }
    ],
-   "sources_sha256": "47973f3e36d46cb1b4f3d26cf3878e8ca53107b4da7fef819ce882f7da37674d",
-   "run_commit_rewritten_as": {"old_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae", "old_tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "commit": "f5daad903772c791de668b11d3190876c6281adf", "tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"},
-   "product_commit_rewritten_as": {"old_commit": "07c15ab894a0febd55e2a20f996558655a7294f0", "old_tree": "606dcc26e86c8694739e01003b3932411353683b", "commit": "492395a5b6f8735c6050220314f8f6007805fd32", "tree": "606dcc26e86c8694739e01003b3932411353683b", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"}
+   "sources_sha256": "3fff1ab16145e0286bf4514b07c9aaf7fa1e65f98dd22b2508bd9acfca8751d8"
   },
   {
    "script": "qa_touch.sh",
@@ -732,17 +724,17 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 49931127369,
-   "build_run": 49845460744,
+   "passing_run": 49969444456,
+   "build_run": 49926223227,
    "date": "2026-12-17",
-   "script_sha256": "8a62f79017fb72ebe42538421533fd8c97733535cecf29d88c0460a01a44ac4a",
-   "run_commit": "13f32d44fe57fa75dcd49d0177f3cd6e1e489b0f",
-   "product_tree": "70f384e6229995ea33ba4f61f4026841915d0491",
-   "product_commit": "6b1a6a2e2799d52b622c5ce02d3f612b8527936d",
+   "script_sha256": "4200eccaf332c66c60b9490fe326de4368d95eaebaf86d178265317cf8d0f6fa",
+   "run_commit": "ff0270660c5e363a01cc354daa0d3217d751295a",
+   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
+   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
    "sources": [
     {
      "path": "tools/qa/caret_rows.sh",
-     "blob": "19e2b96f967e195da78e50dbe379f292a990d9b6"
+     "blob": "75324444b4d9ed9d596cdd3c9ec3d577afc247b0"
     },
     {
      "path": "tools/qa/cold_start_split.py",
@@ -758,7 +750,7 @@
     },
     {
      "path": "tools/qa/lib/env_precondition.inc.sh",
-     "blob": "8f0ca9da86b389b9368217d346bbcbe96648aeb7"
+     "blob": "3b7ddff40dc383271361f5202901c2cb4aac925e"
     },
     {
      "path": "tools/qa/lib/panel.inc.sh",
@@ -806,15 +798,14 @@
     },
     {
      "path": "tools/qa/lib/text_attrs.inc.sh",
-     "blob": "95790935e6721108d22783e73da7a2ab9b4b579c"
+     "blob": "1409631bc9c8b1474143d7eef42dce30554d0fd8"
     },
     {
      "path": "tools/qa/lib/type_verified.inc.sh",
      "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
     }
    ],
-   "sources_sha256": "35decfbb4d041b5b26d62a06b2f99445125357d1c803edb89462a3eeb7aa2ce2",
-   "product_commit_rewritten_as": {"old_commit": "6b1a6a2e2799d52b622c5ce02d3f612b8527936d", "old_tree": "12a347b6537aeaadc73fdf1e50761d10dbab86c0", "commit": "322d10bfd7a6b927d3778dea8b82ba78f9a4b941", "tree": "12a347b6537aeaadc73fdf1e50761d10dbab86c0", "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"}
+   "sources_sha256": "65bf0724a43911e58fbf2f2fc4f521165dfb7e89623bc0453a73884c6912f530"
   },
   {
    "script": "land_keyboard_flow.sh",
