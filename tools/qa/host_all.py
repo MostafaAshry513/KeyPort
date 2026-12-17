@@ -320,9 +320,10 @@ CHECKS = [
     # is a finding, and so is a declared target whose break leaves the subject green.
     # THE WALK IS SHARDED SO NO SUBJECT SITS NEAR THE WALL BY DESIGN. It cost 99s over 89 subjects, which is the whole
     # wall the pre-push pass runs in, so it could never be recorded there: the pass skipped the greens, started it with
-    # whatever window was left, died inside it, and repeated. Four slices measure 13s, 7s, 2s and 11s on 0a5c5a47; the
-    # two subjects that cost more than a slice may (57.4s and 10.1s, named in the harness's SLOW_SUBJECTS) are walked as
-    # their own subject, which the pass declares NOT MEASURED HERE with those numbers and the gate's host job runs.
+    # whatever window was left, died inside it, and repeated. The subjects too slow for a slice are named, with their
+    # measured costs and the walk those costs came from, in the harness's SLOW_SUBJECTS - that dict is the only place those
+    # numbers live, so this comment cannot drift from them; they are walked as their own subject, which the pass declares
+    # NOT MEASURED HERE and the gate's host job runs.
     ('every helper can be broken (shard 1 of 4)', bash(
         'python3 tools/qa/mutation_harness.py --self-test\n'
         'python3 tools/qa/mutation_harness.py --helper --shard 0/4'), {}),
