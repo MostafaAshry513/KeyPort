@@ -5,16 +5,16 @@
    "script": "gate_walk.sh",
    "basis": "gate-same-rows",
    "row": "PASS",
-   "passing_run": 50028258994,
+   "passing_run": 50084731180,
    "build_run": 49926223227,
-   "run_commit": "2f655e19593645032ad5e1b955e0bbe397c2dbfe",
+   "run_commit": "24857a534cdfc908b77162bf7d5114103fad3a4f",
    "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
    "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-   "script_sha256": "486ba2c9a488b7ae746abd30f2e27a827b9ded2ec9f1e57ac68104d1a8762b47",
+   "script_sha256": "cf201a18c87a05b67967f87b3ad51ce69f1dbf696e38cb49351c1542dc7acf54",
    "sources": [
     {
      "path": "tools/qa/bracket_rows.sh",
-     "blob": "62ae965c206ce8340621d5813ab1a691299d4d43"
+     "blob": "0a03c7333d2644d57fe8206e38e8040a6de8d5ae"
     },
     {
      "path": "tools/qa/cold_start_split.py",
@@ -22,11 +22,11 @@
     },
     {
      "path": "tools/qa/gap_rows.sh",
-     "blob": "b4c1b5ba7a9c3cadd42f6b44e3c74e272bd780b6"
+     "blob": "65be9178d2d11a6aade4303652f6512fca505e96"
     },
     {
      "path": "tools/qa/gate_walk.sh",
-     "blob": "74941a2c0c9f40029d523cd9d7d43886a0af7269"
+     "blob": "600e6f38ee556841d7b920742b7e4987016e1e7d"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
@@ -86,11 +86,11 @@
     },
     {
      "path": "tools/qa/pal_rail_rows.sh",
-     "blob": "4f4e12f6271c3447357588a3093253097d0dff2e"
+     "blob": "abe05ce7e25bc641418d4e5bf32d5ab347e6800c"
     },
     {
      "path": "tools/qa/pty_rows.sh",
-     "blob": "200046c0853958df681e89bd6c10923fa423fe6f"
+     "blob": "6cad0a87bede052182e471d588fd36ddfa44e742"
     },
     {
      "path": "tools/qa/row_population_check.py",
@@ -101,22 +101,21 @@
      "blob": "203f30a56041821344cd0512c81f2a490be019ea"
     }
    ],
-   "sources_sha256": "443f5092d455e3514cd34a998ddd79b8430ecf5b7d078694441b55032d82e75e",
+   "sources_sha256": "70c4384305e3e7d205a6cd972a2bd5f771b9a50baa85cac553eaff0881bb72dd",
    "row_ids_sha256": "cfd6b9aebdf274352c4d14166910abaa968d8d035768d25dd477caef1e8597ec",
-   "same_rows_as": 49980026591,
+   "same_rows_as": 50028258994,
    "date": "2026-12-17"
   },
   {
    "script": "gap_rows.sh",
    "basis": "gate-same-rows",
    "row": "PASS",
-   "passing_run": 50028258994,
+   "passing_run": 50084731180,
    "build_run": 49926223227,
-   "date": "2026-12-17",
-   "script_sha256": "a6bf0bf753905cc8568028c455df4cf35d1331893514fe71a1aff9aa29425ad1",
-   "run_commit": "2f655e19593645032ad5e1b955e0bbe397c2dbfe",
+   "run_commit": "24857a534cdfc908b77162bf7d5114103fad3a4f",
    "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
    "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
+   "script_sha256": "035d6888e0135d2cfbdd1071f4489bd3b71d45eb0a8e9a528c410923644a8459",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -124,7 +123,7 @@
     },
     {
      "path": "tools/qa/gap_rows.sh",
-     "blob": "b4c1b5ba7a9c3cadd42f6b44e3c74e272bd780b6"
+     "blob": "65be9178d2d11a6aade4303652f6512fca505e96"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
@@ -175,39 +174,25 @@
      "blob": "40e46cf787c855a603d66bb4d050a738ee9c7cd5"
     }
    ],
-   "rows": {
-    "pass": 24,
-    "manual": 5,
-    "fail": 0,
-    "no_signal": 1,
-    "no_signal_ids": [
-     "GAP-FS-REVOKE"
-    ],
-    "no_signal_token": {
-     "GAP-FS-REVOKE": "no-terminal-node"
-    }
-   },
-   "review_by": "2027-01-07",
-   "sources_sha256": "4607998c7cbb6e7f1b5bff4c1d93ecfd5673d4262c4579e04ca5be6cd46572b3",
+   "sources_sha256": "55b09c3f15067ba505bda37fb8fc60d7243418232be74048059c32d9352db5a8",
    "row_ids_sha256": "9b066e53bb5788a202953d9c697fd648a6d8159ed20ce77d329ef2ebf6bb5940",
-   "same_rows_as": 49960703647
+   "same_rows_as": 50028258994,
+   "date": "2026-12-17"
   },
   {
    "script": "bracket_rows.sh",
-   "basis": "solo",
-   "solo_jobs": 1,
+   "basis": "gate-same-rows",
    "row": "PASS",
-   "passing_run": 49969444456,
+   "passing_run": 50084731180,
    "build_run": 49926223227,
-   "date": "2026-12-17",
-   "script_sha256": "8a0151287217b197a9a84c40e7953fa1df1fe2dacb58ba3a57465576978069bc",
-   "run_commit": "ff0270660c5e363a01cc354daa0d3217d751295a",
+   "run_commit": "24857a534cdfc908b77162bf7d5114103fad3a4f",
    "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
    "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
+   "script_sha256": "e9f99567a2a5459ea833852479277229eb550a6dedecc4f33dfbd7a50b7f4fa5",
    "sources": [
     {
      "path": "tools/qa/bracket_rows.sh",
-     "blob": "62ae965c206ce8340621d5813ab1a691299d4d43"
+     "blob": "0a03c7333d2644d57fe8206e38e8040a6de8d5ae"
     },
     {
      "path": "tools/qa/cold_start_split.py",
@@ -238,7 +223,10 @@
      "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     }
    ],
-   "sources_sha256": "c3736901045f5344f583655064fe5ee6861b1ffad0d7cc5a363e644320272d25"
+   "sources_sha256": "493a8267b4601c83c7cc85204bd401a57cce299c6deb865d27e0b256eff95ba7",
+   "row_ids_sha256": "ec560e6c24fed42a3bc334be5db9f9684599efbf8c0c69879145a92286d102fc",
+   "same_rows_as": 49969444456,
+   "date": "2026-12-17"
   },
   {
    "script": "bar_clipboard_rows.sh",
@@ -294,13 +282,13 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 49743144355,
-   "build_run": 49722310898,
-   "date": "2026-12-16",
-   "script_sha256": "149eef2379b45724352b35bdcea6b282fd78fac6bb6d47320bb7cd36cd82ce37",
-   "run_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae",
-   "product_tree": "f11a5e4d3b13f0bca5f9390500c5d288b1d3c85d",
-   "product_commit": "07c15ab894a0febd55e2a20f996558655a7294f0",
+   "passing_run": 50081056021,
+   "build_run": 49926223227,
+   "date": "2026-12-17",
+   "script_sha256": "5bb9bc8e93a577bb41d8e592ea57c34b366c0c27d59fbfdf227bf95acd82237c",
+   "run_commit": "85df3f823342f26cd32ae1de19c60ae64aa7ef8a",
+   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
+   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -309,6 +297,10 @@
     {
      "path": "tools/qa/lib/anr.inc.sh",
      "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
+    },
+    {
+     "path": "tools/qa/lib/provenance.inc.sh",
+     "blob": "e94ac006c7ba6326f7f4d3105fe141c0230769e1"
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
@@ -328,36 +320,21 @@
     },
     {
      "path": "tools/qa/pal_rail_rows.sh",
-     "blob": "4f4e12f6271c3447357588a3093253097d0dff2e"
+     "blob": "abe05ce7e25bc641418d4e5bf32d5ab347e6800c"
     }
    ],
-   "sources_sha256": "cbe3fb954f629f3f1e433fbb01469e66001db938052c12747445eafdd98fc5bd",
-   "run_commit_rewritten_as": {
-    "old_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae",
-    "old_tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8",
-    "commit": "f5daad903772c791de668b11d3190876c6281adf",
-    "tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8",
-    "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"
-   },
-   "product_commit_rewritten_as": {
-    "old_commit": "07c15ab894a0febd55e2a20f996558655a7294f0",
-    "old_tree": "606dcc26e86c8694739e01003b3932411353683b",
-    "commit": "492395a5b6f8735c6050220314f8f6007805fd32",
-    "tree": "606dcc26e86c8694739e01003b3932411353683b",
-    "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"
-   }
+   "sources_sha256": "c72e324ad5c6de664a7eddd18d7e7758e95e9ec17ed1f297db45a8e38df9c7ff"
   },
   {
    "script": "merged_flip_rows.sh",
-   "basis": "solo",
-   "solo_jobs": 1,
+   "basis": "gate-same-rows",
    "row": "PASS",
-   "passing_run": 50022497387,
+   "passing_run": 50084731180,
    "build_run": 49926223227,
-   "run_commit": "015936071a5402d6e3e8839c781d66256533ef37",
+   "run_commit": "24857a534cdfc908b77162bf7d5114103fad3a4f",
    "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
    "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-   "script_sha256": "be6301d98968b069d9a4cefd003926026699f1471e8cf251a7c13fe78704ab28",
+   "script_sha256": "7d6cb963fc6af452bc62eea72290167ca40b7548af0b6bb309464d31ac12a121",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -397,11 +374,12 @@
     },
     {
      "path": "tools/qa/merged_flip_rows.sh",
-     "blob": "61903f0cbb5b388b77c23306e0ae79d846d1c8fa"
+     "blob": "0c5a133f12f08574c66abc1e361ed8162e3bc946"
     }
    ],
-   "sources_sha256": "c87dad644e099b8002365d8cbab76fd9834383b42ee53622128fca9a4ee0c5f0",
+   "sources_sha256": "def745e819a11e75df581f4f17d2f4dbc288c59156d5dc8a7be741470ca25bce",
    "row_ids_sha256": "bcef1494495d4cd3164a282b44288ffd9f709b2e92d6457e2ac8697ae6f0234a",
+   "same_rows_as": 50022497387,
    "date": "2026-12-17"
   },
   {
@@ -460,12 +438,12 @@
    "script": "pty_rows.sh",
    "basis": "gate-same-rows",
    "row": "PASS",
-   "passing_run": 49975540253,
+   "passing_run": 50084731180,
    "build_run": 49926223227,
-   "run_commit": "cd8af586ba50523ab21c9702ae727b365da3d6a5",
+   "run_commit": "24857a534cdfc908b77162bf7d5114103fad3a4f",
    "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
    "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-   "script_sha256": "25a4fc94fe769148e457d56540e57e03981ee83f9b0c67bf9e31513bcb9634c5",
+   "script_sha256": "a51f95e2a100f00cf21a59312a245dc5cba10fcd8beee47a68b4f2c980408848",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -509,12 +487,12 @@
     },
     {
      "path": "tools/qa/pty_rows.sh",
-     "blob": "200046c0853958df681e89bd6c10923fa423fe6f"
+     "blob": "6cad0a87bede052182e471d588fd36ddfa44e742"
     }
    ],
-   "sources_sha256": "bbc665ca9ab24711c39d4831398d4a571e2fb2f4b35482cdca8426088e94256d",
+   "sources_sha256": "df52b33fd8a82af0ec40e802a1668f1241cd2c266891f0bf323a2ab2f0b19ba1",
    "row_ids_sha256": "a7762f9b0b38b98a3ca82d53fb1790cfc41a65a265c42cfffec5f8962445989a",
-   "same_rows_as": 49958226499,
+   "same_rows_as": 49975540253,
    "date": "2026-12-17"
   },
   {
@@ -683,12 +661,12 @@
    "script": "qa_touch.sh",
    "basis": "gate-same-rows",
    "row": "PASS",
-   "passing_run": 49991392117,
+   "passing_run": 50084731180,
    "build_run": 49926223227,
-   "run_commit": "c8ca66d2bff61e3c2bd1ea4a5a9866f102668e10",
+   "run_commit": "24857a534cdfc908b77162bf7d5114103fad3a4f",
    "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
    "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-   "script_sha256": "7df05aca403b53a15555b398d0a53231e9d3f98637f5c7f3183ae47e53e4be9f",
+   "script_sha256": "198328b9390d604c086409d983686a2ce9fc56bcac463431dba8e4752995dd7d",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -736,7 +714,7 @@
     },
     {
      "path": "tools/qa/qa_touch.sh",
-     "blob": "1a84b371bf46ff9f45155d0c29dec9d004a8b089"
+     "blob": "99d7b8440bb52a52b5870bf9e1d252a3bc5b86c3"
     },
     {
      "path": "tools/qa/qatouch_nocontrol_selftest.sh",
@@ -747,9 +725,9 @@
      "blob": "e7f5f073d18ea7704071c052c448d83918cacc8f"
     }
    ],
-   "sources_sha256": "03d2ab170e325843c52098bf40d9db237b2c482854163d1fdf6c2fa84d1e6726",
+   "sources_sha256": "4db75e9199174cd8131068298cbb140e514bc6c122048e591895bc68a42c52db",
    "row_ids_sha256": "5531bc34918d88fb9ab26665322ac8d1c39ffc2d046278cf6192574ac8ade1c9",
-   "same_rows_as": 49960703647,
+   "same_rows_as": 49991392117,
    "date": "2026-12-17"
   },
   {
@@ -842,16 +820,14 @@
   },
   {
    "script": "land_keyboard_flow.sh",
-   "basis": "solo",
-   "solo_jobs": 1,
+   "basis": "gate-same-rows",
    "row": "PASS",
-   "passing_run": 49960703647,
+   "passing_run": 50084731180,
    "build_run": 49926223227,
-   "date": "2026-12-17",
-   "script_sha256": "16cd6cd84842ac12ac0cd1eccf3b962cebfbae51af4e15a798b67070d9048ecf",
-   "run_commit": "7e7361e4a489085ed80f9f140453e24a53df5222",
+   "run_commit": "24857a534cdfc908b77162bf7d5114103fad3a4f",
    "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
    "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
+   "script_sha256": "a34e235df4ccf5e479d63bd0a30445afe555c42ee0f4bf9137d4b371c3d7cd0a",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -859,7 +835,7 @@
     },
     {
      "path": "tools/qa/land_keyboard_flow.sh",
-     "blob": "ccd835f2c5b576b6fe69f9af534f4bb6541e6dee"
+     "blob": "565516d01baa3c8309177300757eeab20f7e371f"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
@@ -910,10 +886,10 @@
      "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
     }
    ],
-   "sources_sha256": "5c97c7c79cc8c1c3cb88cdba1c69cde3f0111c9fe07218e03b2248de495f6a5d",
-   "mode": {
-    "open_mode": "hybrid"
-   }
+   "sources_sha256": "ebe3b3a270fb47e1b9cc4630aca18a7767cfd3079220580964c364cbeced0b74",
+   "row_ids_sha256": "007d51d604c5a57557f8c1a8192b023fc935b667e9ab8ef35b1b9bd9c214dc1e",
+   "same_rows_as": 49960703647,
+   "date": "2026-12-17"
   }
  ]
 }
