@@ -303,6 +303,12 @@ CHECKS = [
     ('row population matches what the script declares', bash(
         'python3 tools/qa/row_population_check.py --self-test\n'
         'python3 tools/qa/row_population_check.py --list'), {}),
+    # ONE VERDICT PER ROW ID, WHICH POPULATION CANNOT ASK. Population compares id SETS, so a ledger that carries two
+    # rows for one id with different verdicts has the same set as a ledger that carries one, and every reader keys by id
+    # and takes one of them. The row job runs this on its own ledger; here it proves the check goes red on a
+    # disagreement and stays green on a repeat that hides nothing.
+    ('one verdict per row id in a ledger', bash(
+        'python3 tools/qa/row_dup_check.py --self-test'), {}),
     ('no verdict runs a command substitution as a command', bash(
         'python3 tools/qa/verdict_expr_check.py --self-test\n'
         'python3 tools/qa/verdict_expr_check.py --scripts tools/qa'), {}),
