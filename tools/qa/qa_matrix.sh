@@ -279,7 +279,11 @@ fi
 # reading as 41 of 41. This is the last surviving "absent input is a pass" shape in this runner, and it is closed by
 # colouring the population the sentence already states.
 if [ "$nsig_other" -gt 0 ] || [ "$nsig_setup" -gt 0 ]; then
-  echo "| $SCREEN-POPULATION | every case that measured nothing has a reason the run can defend | FAIL | measured nothing $nosig: overlay up $nsig_overlay (a state the case dispatched, named and left green), setup not established $nsig_setup, other $nsig_other - the last two are gaps this run cannot defend, so it cannot read as a full population | - |" >> "$OUT/results.md"
+  echo "| $SCREEN-POPULATION | every case that measured nothing has a reason the run can defend | FAIL | measured nothing $nosig: overlay up $nsig_overlay (a state the case dispatched, named and left green), setup not established $nsig_setup, other $nsig_other - the last two are gaps this run cannot defend, so it cannot read as a full population | - |" >> "$OUT/results.md"; row_window_close
   fails=$((fails+1))
 fi
+# THE ROW CLOSES ITS WINDOW LIKE EVERY OTHER ROW IN THIS FILE. Without it the next row reads this row's crash as its
+# own - the shared reader's window starts where the previous row closed it, so a row that never closes one leaves the
+# window open across whatever runs next.
+row_window_close
 [ "$fails" = 0 ]

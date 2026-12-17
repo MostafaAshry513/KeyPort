@@ -9,6 +9,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+. "$(dirname "$0")/lib/text_attrs.inc.sh"   # text_attrs_enclosing: the quote-aware node reader, and the box of the smallest node that encloses a label
 anr_suppress "$OUT" setup || true
 # PROVENANCE BEFORE THE HEADER, like bigfile, persist, remote_open_probe and rotate: a line stamped after it lands inside the table.
 stamp_provenance
