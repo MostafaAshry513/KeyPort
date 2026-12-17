@@ -591,8 +591,16 @@ def summary(names=None, runner=None, path=None, wall=None):
         # COVERAGE LOST IS SAID OUT LOUD, WITH THE NUMBER. A pass that skipped for the wall and said only "0 red" would be
         # the absent-input-read-as-a-pass shape at the top of the tool chain: the push would go out over subjects nothing
         # tried. The gate's host job runs every one of them.
-        print('prepush: %d subject(s) NOT measured because the wall would land inside them: %s - the gate host job runs '
-              'them; this pass measured the rest' % (len(wall_skipped), ', '.join(wall_skipped)))
+        print('prepush: %d subject(s) NOT measured because the wall (%ds, KP_PREPUSH_WALL) would land inside them: %s - '
+              'the gate host job runs them; this pass measured the rest'
+              % (len(wall_skipped), int(wall), ', '.join(wall_skipped)))
+    # THE BUDGET IS PART OF THE VERDICT, NOT A DETAIL OF THE SHELL THAT RAN IT. KP_PREPUSH_WALL was read from the
+    # environment and printed only when it was set, so a pass that skipped subjects named them against a number nobody
+    # recorded - the green could not be reproduced or audited afterwards, and a second machine replaying it got a different
+    # count. Off is a state and it is now SAID: "guard off" and "guard satisfied" must not read the same in a green.
+    print('prepush: wall %ds (KP_PREPUSH_WALL)%s'
+          % (int(wall), '' if wall else ' - GUARD OFF: no subject was skipped for the wall, and nothing in this pass is '
+                                        'bounded by one; set KP_PREPUSH_WALL to make the budget a recorded fact'))
     if skipped:
         print('prepush: the %d skipped subject(s) were measured green at this exact tree and this exact pass; they were '
               'not measured in this run' % skipped)
