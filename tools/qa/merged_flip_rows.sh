@@ -183,7 +183,11 @@ res ACCEPT-SIDE-RIGHT "landscape, caret near the right edge (long x...=os. line,
 # the enclosing block header as an extra row, which costs one of the ~5.5 rows landscape leaves with the IME
 # up, so the app turns it off below nine visible rows (KpEditor.syncStickyToViewport). The row asserts the
 # app's own decision line rather than a renderer internal: sticky-rows editorH=.. rowH=.. rows=.. sticky=false
-# with rows >= 5, five whole content rows being the floor. Read in the rotate-popup landscape phase, which is
+# with rows >= 4 in this configuration. FOUR IS THE OWNER'S FLOOR HERE AND NOT THE ROW'S: on 2026-12-17 he was asked
+# whether to hold five whole content rows in the squeezed landscape window or to take four, and answered the Arabic
+# equivalent of "whatever you see fit"; the lead took four here. Five is still the floor in portrait and with the IME
+# down, and that is ACCEPT-STICKY-ROWS-TALL below - the two rows together say which floor holds where, and neither can
+# be read as the other's. Read in the rotate-popup landscape phase, which is
 # the state with the IME up (editorH 264, 5 rows); the earlier side-right phase is landscape with the IME
 # DOWN (editorH 818, 17 rows), so a stale line from there fails on sticky=true instead of passing silently.
 SL=""
@@ -220,20 +224,59 @@ LAYLS=$(printf '%s' "$LAYLL" | grep -o 'layout w=.*')
 LAYPL=$(printf '%s\n' "$WIN" | grep -F 'layout w=' | grep -F 'land=0' | tail -1)
 LAYPT=$(printf '%s' "$LAYPL" | awk '{print $1" "$2}')
 LAYPS=$(printf '%s' "$LAYPL" | grep -o 'layout w=.*')
+# THE CONFIGURATION IS PART OF THE CLAIM. The layout line is the app's own statement of the window it decided in
+# (land= and squeeze=), and a sticky read taken from the wrong one of those is the false pass this row exists to
+# avoid. When the line is present it has to say landscape and squeezed; when it is absent the row says so and still
+# judges the sticky line, because a build that stopped logging layout is not a product verdict about rows.
+CONFOK=1; [ -n "$LAYLS" ] && { printf '%s' "$LAYLS" | grep -q 'land=1' && printf '%s' "$LAYLS" | grep -q 'squeeze=1' || CONFOK=0; }
+CONFNOTE=""; [ -z "$LAYLS" ] && CONFNOTE=" [no layout line in this window, so the configuration is not proven by the app's own words here - the sticky line is the only witness]"
+[ "$CONFOK" = 1 ] || CONFNOTE=" [the nearest landscape layout line does not say land=1 and squeeze=1, so this read is not the configuration the row claims: '$LAYLS']"
 IMEL=$(printf '%s\n' "$WIN" | grep -F 'calculateMaxKeyboardBodyHeight' | tail -1)
 IMET=$(printf '%s' "$IMEL" | awk '{print $1" "$2}')
 IMES=$(printf '%s' "$IMEL" | grep -o 'calculateMaxKeyboardBodyHeight.*')
 APPX=$(printf '%s' "$IMES" | sed -n 's/.*leave \([0-9][0-9]*\) height for app.*/\1/p')
 SEDH=$(printf '%s' "$SL" | sed -n 's/.*editorH=\([0-9][0-9]*\).*/\1/p')
 SROWH=$(printf '%s' "$SL" | sed -n 's/.*rowH=\([0-9][0-9]*\).*/\1/p')
-FLOORPX=""; [ -n "$SROWH" ] && FLOORPX=$(( SROWH * 5 ))
+FLOORPX=""; [ -n "$SROWH" ] && FLOORPX=$(( SROWH * 4 ))
 SHORT=""; [ -n "$FLOORPX" ] && [ -n "$SEDH" ] && SHORT=$(( FLOORPX - SEDH ))
 CHROME=""; [ -n "$APPX" ] && [ -n "$SEDH" ] && CHROME=$(( APPX - SEDH ))
 SNOTE=""; [ -z "$SL" ] && SNOTE="$SLNOTE"
-res ACCEPT-STICKY-ROWS "landscape with the IME up (the frame rotate-popup-land.png is the record of the screen this line was read on - the whole content rows between the stack and the IME, the caret row whole among them, one partial row clipped at the IME edge - and the frame itself is judged by ACCEPT-ROTATE-POPUP below, not here): the app turns sticky scroll off while the viewport is short, so the pinned block header cannot eat a content row; logged '$SL' (expect sticky=false, which can only hold when rows is under nine, and rows >= 5, the floor being five whole content rows between the stack and the IME; editorH, rowH and rows are in that line, and at rowH 48 five rows need editorH >= 240)$SNOTE" $([ -n "$SL" ] && [ "$SST" = false ] && [ -n "$SROW" ] && [ "$SROW" -ge 5 ] && echo 1 || echo 0) "see rotate-popup-land.png (the screen the line was read on). EVERY LINE BELOW IS QUOTED WITH ITS OWN LOGCAT STAMP AND NOTHING IS TAKEN FROM ONE LINE AND COMBINED WITH ANOTHER'S: the sticky line at '${SLT:-no stamp}' reads '${SL:-no sticky line}'; the clamp line nearest before it, at '${CLAMPT:-none in this window}', reads '${CLAMPS:-no popup-pos line before this reading}' - editorW and rawRight are that one line's own fields; the nearest LANDSCAPE layout line before it, at '${LAYLT:-none in this window}', reads '${LAYLS:-none in this window}', and the nearest PORTRAIT one, at '${LAYPT:-none in this window}', reads '${LAYPS:-none in this window}' (h= is dp, cfg.screenHeightDp; chrome= is a COUNT and rail= a width in those lines, so neither says which row grew, and each stamp says how far its line sits from the sticky read); the IME line at '${IMET:-none in this window}' reads '${IMES:-none}', and its 'leave N height for app' is the app's visible height in px in that same second. THE CHROME, DERIVED ONLY BETWEEN TWO PX READINGS: ${APPX:-?} px of app height less editorH ${SEDH:-?} px is ${CHROME:-not computed} px above the editor now, against the 2026-12-11 run 48697629981 whose editorH read 264 px - a 69 px difference, and 69 px of chrome if the app height was the same 354 px then (that run's IME line is not in this ledger, so the premise is named rather than assumed). FIVE ROWS need editorH >= ${FLOORPX:-?} px at rowH ${SROWH:-?} (5 x rowH), which is ${SHORT:-not computed} px more than this build's ${SEDH:-?} px. THE WIDTH MOVED TOO, and each side is one clamp line's own px: that run's quoted line reads 'popup-pos rawRight=2430 editorW=2151', this run's nearest line is above - so the shorter editor is a layout change on both axes, not an IME that grew. COMPARE chrome= BETWEEN THOSE TWO STAMPED LINES: if the landscape line counts one chrome row where the portrait one counts two and landscape still spends more height, the shape to explain is a chrome row TALLER in landscape, not an extra row - a count of 1 cannot grow a row, only a height can"
+res ACCEPT-STICKY-ROWS "landscape with the IME up (the frame rotate-popup-land.png is the record of the screen this line was read on - the whole content rows between the stack and the IME, the caret row whole among them, one partial row clipped at the IME edge - and the frame itself is judged by ACCEPT-ROTATE-POPUP below, not here): the app turns sticky scroll off while the viewport is short, so the pinned block header cannot eat a content row; logged '$SL' (expect sticky=false, which can only hold when rows is under nine, and rows >= 4: FOUR whole content rows between the stack and the IME are the floor in this squeezed landscape window, lowered from five on 2026-12-17 by the owner's decision - asked to choose between holding five and taking four he answered that it was for us to judge, and the lead took four here while keeping five in portrait and with the IME down, which ACCEPT-STICKY-ROWS-TALL measures; editorH, rowH and rows are in that line, and at rowH 48 four rows need editorH >= 192)$SNOTE$CONFNOTE" $([ -n "$SL" ] && [ "$SST" = false ] && [ -n "$SROW" ] && [ "${SROW:-0}" -ge 4 ] && [ -n "$SEDH" ] && [ -n "$FLOORPX" ] && [ "${SEDH:-0}" -ge "${FLOORPX:-0}" ] && [ "$CONFOK" = 1 ] && echo 1 || echo 0) "see rotate-popup-land.png (the screen the line was read on). EVERY LINE BELOW IS QUOTED WITH ITS OWN LOGCAT STAMP AND NOTHING IS TAKEN FROM ONE LINE AND COMBINED WITH ANOTHER'S: the sticky line at '${SLT:-no stamp}' reads '${SL:-no sticky line}'; the clamp line nearest before it, at '${CLAMPT:-none in this window}', reads '${CLAMPS:-no popup-pos line before this reading}' - editorW and rawRight are that one line's own fields; the nearest LANDSCAPE layout line before it, at '${LAYLT:-none in this window}', reads '${LAYLS:-none in this window}', and the nearest PORTRAIT one, at '${LAYPT:-none in this window}', reads '${LAYPS:-none in this window}' (h= is dp, cfg.screenHeightDp; chrome= is a COUNT and rail= a width in those lines, so neither says which row grew, and each stamp says how far its line sits from the sticky read); the IME line at '${IMET:-none in this window}' reads '${IMES:-none}', and its 'leave N height for app' is the app's visible height in px in that same second. THE CHROME, DERIVED ONLY BETWEEN TWO PX READINGS: ${APPX:-?} px of app height less editorH ${SEDH:-?} px is ${CHROME:-not computed} px above the editor now, against the 2026-12-11 run 48697629981 whose editorH read 264 px - a 69 px difference, and 69 px of chrome if the app height was the same 354 px then (that run's IME line is not in this ledger, so the premise is named rather than assumed). FOUR ROWS need editorH >= ${FLOORPX:-?} px at rowH ${SROWH:-?} (4 x rowH), which is ${SHORT:-not computed} px more than this build's ${SEDH:-?} px; the five-row floor that still governs portrait and the IME-down case is measured in ACCEPT-STICKY-ROWS-TALL, at 5 x rowH there, and is not asserted here. THE WIDTH MOVED TOO, and each side is one clamp line's own px: that run's quoted line reads 'popup-pos rawRight=2430 editorW=2151', this run's nearest line is above - so the shorter editor is a layout change on both axes, not an IME that grew. COMPARE chrome= BETWEEN THOSE TWO STAMPED LINES: if the landscape line counts one chrome row where the portrait one counts two and landscape still spends more height, the shape to explain is a chrome row TALLER in landscape, not an extra row - a count of 1 cannot grow a row, only a height can"
 sleep 4; shot rotate-popup-land-late
 port; sleep 3; shot rotate-popup-port; sleep 4; shot rotate-popup-port-late
 adb shell input keyevent 111; sleep 1
+# ACCEPT-STICKY-ROWS-TALL: THE FIVE-ROW FLOOR WHERE FIVE IS STILL REQUIRED. On 2026-12-17 the owner was asked whether to
+# hold five whole content rows in the squeezed landscape window or to take four, and left it to the lead; four was taken
+# there (ACCEPT-STICKY-ROWS above) and five is kept here, in portrait and with the IME down. Without this row the decision
+# would leave only the easier configuration measured, and a floor lowered in one window would read as a floor lowered
+# everywhere. It reads the app's own sticky-rows line (editorH rowH rows sticky, KpEditor.kt:290) in portrait with the
+# IME down, and asserts rows >= 5 - at rowH 48 that is editorH >= 240 px - with the configuration witnessed by the leg
+# itself (the rotation below leaves the app in portrait) and by the IME read, and corroborated by the layout line when
+# the app wrote one: land=0 and squeeze=0, never the landscape line.
+# TWO RELAYOUTS, because the app logs that line on a change and not on every layout pass (KpEditor.kt:294): the window is
+# marked, the IME is closed, and the rotation there-and-back guarantees a fresh decision line whose last one is portrait.
+TALLMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
+imeup && adb shell input keyevent 4; sleep 2
+land; sleep 2; port; sleep 3
+IMETALL=$(imeup && echo yes || echo no)
+shot tall-port-nokb
+TALLWIN=$(tail -n +$(( ${TALLMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null)
+TALLIDX=$(printf '%s\n' "$TALLWIN" | grep -n -F 'sticky-rows ' | tail -1 | cut -d: -f1)
+TALLL=$(printf '%s\n' "$TALLWIN" | grep -F 'sticky-rows ' | tail -1)
+TALLT=$(printf '%s' "$TALLL" | awk '{print $1" "$2}')
+TALLROW=$(printf '%s' "$TALLL" | sed -n 's/.*rows=\([0-9][0-9]*\).*/\1/p')
+TALLH=$(printf '%s' "$TALLL" | sed -n 's/.*editorH=\([0-9][0-9]*\).*/\1/p')
+TALLRH=$(printf '%s' "$TALLL" | sed -n 's/.*rowH=\([0-9][0-9]*\).*/\1/p')
+TALLST=$(printf '%s' "$TALLL" | sed -n 's/.*sticky=\([a-z]*\).*/\1/p')
+TALLFLOOR=""; [ -n "$TALLRH" ] && TALLFLOOR=$(( TALLRH * 5 ))
+TALLLAY=$(printf '%s\n' "$TALLWIN" | head -n "${TALLIDX:-0}" | grep -F 'layout w=' | tail -1)
+TALLSTAMP=$(printf '%s' "$TALLLAY" | awk '{print $1" "$2}')
+TALLPOSES=$(printf '%s' "$TALLLAY" | grep -o 'layout w=.*')
+TALLCONF=1; [ -n "$TALLPOSES" ] && { printf '%s' "$TALLPOSES" | grep -q 'land=0' && printf '%s' "$TALLPOSES" | grep -q 'squeeze=0' || TALLCONF=0; }
+TALLNOTE=""; [ -z "$TALLL" ] && TALLNOTE=" [no sticky-rows line was written after this leg began: the app logs that line on a change (KpEditor.kt:294), so this configuration produced none and the row has no reading to judge - that is not a product verdict about rows.]"
+[ "$TALLCONF" = 1 ] || TALLNOTE="$TALLNOTE [the nearest layout line before the read is not the portrait, unsqueezed one this row claims: '$TALLPOSES']"
+res ACCEPT-STICKY-ROWS-TALL "portrait with the IME down: FIVE whole content rows remain the floor - the configuration where five is still required after the landscape-with-IME floor dropped to four on 2026-12-17 by the owner's decision, which ACCEPT-STICKY-ROWS names in its own text; logged '$TALLL' (expect rows >= 5 and editorH >= 5 x rowH, which at rowH 48 is 240 px), read after the leg closed the IME and rotated back to portrait, with the layout line at '${TALLSTAMP:-none in this window}' reading '${TALLPOSES:-none in this window}' (expect land=0 and squeeze=0, so this is not the landscape reading in disguise) and the IME down at the read (imeup=$IMETALL)$TALLNOTE" $([ -n "$TALLL" ] && [ "$IMETALL" = no ] && [ -n "$TALLROW" ] && [ "$TALLROW" -ge 5 ] && [ -n "$TALLH" ] && [ -n "$TALLFLOOR" ] && [ "$TALLH" -ge "$TALLFLOOR" ] && [ "$TALLCONF" = 1 ] && echo 1 || echo 0) "see tall-port-nokb.png (the screen the line was read on). The sticky line at '${TALLT:-no stamp}' reads '${TALLL:-no sticky line}'; the nearest layout line before it, at '${TALLSTAMP:-none in this window}', reads '${TALLPOSES:-none in this window}'; the IME was down at the read (dumpsys input_method mInputShown, imeup=$IMETALL); five rows at rowH ${TALLRH:-?} need editorH >= ${TALLFLOOR:-?} px against this build's ${TALLH:-?} px; sticky reads ${TALLST:-none} and is reported, not asserted, because in a tall window the app keeps sticky on and that costs no content row this floor is about"
+
 resm ACCEPT-ROTATE-POPUP "popup open mid-file (rotate-popup-before.png), rotate portrait -> landscape (rotate-popup-land.png then rotate-popup-land-late.png 4 s later) -> portrait (rotate-popup-port.png then rotate-popup-port-late.png 4 s later): the window is GONE after each rotation (dismissed on the layout change - it used to survive at stale coordinates and cover IME keys, run 47189600960), all IME keys visible, no stuck window, and the folded class A: block still hides lines 4-10 with no fold rule cutting across a text row; the late shot must match the first (a difference is a transient, a repeat is a layout bug) (judged)" 1 "see rotate-popup-before.png rotate-popup-land.png rotate-popup-land-late.png rotate-popup-port.png rotate-popup-port-late.png"
 
 # ACCEPT-ROTATE-POPUP-RETRIGGER (hard): the rotate dismiss proven by what lands in the FILE, not by the status bar.
