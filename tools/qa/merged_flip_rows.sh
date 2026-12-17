@@ -199,29 +199,38 @@ land; sleep 3; shot rotate-popup-land
 SL=$(grep -o 'sticky-rows .*' "$OUT/logcat-full.txt" | tail -1)
 SROW=$(printf '%s' "$SL" | sed -n 's/.*rows=\([0-9][0-9]*\).*/\1/p')
 SST=$(printf '%s' "$SL" | sed -n 's/.*sticky=\([a-z]*\).*/\1/p')
-# THE TWO AXES, FROM THE APP'S OWN LINES, BECAUSE editorH ALONE MISLEADS. The 2026-12-11 run (48697629981) read
-# editorH=264 rows=5 and this one reads editorH=195 rows=4, which looks like an IME that grew - except the same two
-# ledgers' clamp lines read editorW=2151 then and 2279 now, with rawRight=2430 in both and the left chrome closing on
-# the 2400 px screen at 249 px then and 121 px now. So the editor box moved on BOTH axes and the frame is a layout
-# change, not a taller keyboard. LAY is the app's layout line (the one tablet_rows reads) and EW is the editor width
-# the clamp line reports; both are printed so the next ledger answers "which chrome moved" from its own bytes.
-LAY=$(grep -oE 'layout w=[^|]{0,160}' "$OUT/logcat-full.txt" | tail -1)
-EW=$(grep -oE 'editorW=[0-9]+' "$OUT/logcat-full.txt" | tail -1)
-# THE TWO LINES DO NOT SHARE A UNIT, SO NOTHING IS DERIVED HERE. The layout line's h= is cfg.screenHeightDp (dp); the
-# sticky line's editorH= and rowH= are the View's height and rowHeight (px). Subtracting one from the other is a unit
-# mix-up, not a measurement - it produced a "chrome" of 168 that was never a quantity, caught by the fixer on 17 Dec. So
-# the row prints the lines verbatim with their units named, prints the density if the log carries one, and derives only
-# what is safe in px: the five-row floor in px and the shortfall against it.
-LAYH=$(printf '%s' "$LAY" | sed -n 's/.* h=\([0-9][0-9]*\).*/\1/p')
+# EVERY LINE THIS CELL QUOTES CARRIES ITS OWN STAMP, AND NO NUMBER CROSSES FROM ONE LINE TO ANOTHER. The 17 Dec gate found
+# two defects here and they were one class: the width sentence took editorW from a PORTRAIT clamp line (rawRight=898
+# editorW=959) and subtracted it from a landscape reading, and the layout line the cell quoted was not in the sixty lines
+# before the sticky read at all. So the row keeps each line whole with the logcat stamp it was written at, takes editorW
+# and rawRight only from the single clamp line nearest BEFORE the sticky read, and derives only inside one unit:
+#   - the five-row floor in px (5 x rowH) and the shortfall against editorH, both px;
+#   - the chrome above the editor as the IME line's own "leave N height for app" minus editorH, both px, both stamped.
+# Anything a reader could want across the two units is printed as two stamped lines and not as a subtraction.
+STICKY_N=$(grep -n -F 'sticky-rows ' "$OUT/logcat-full.txt" | tail -1 | cut -d: -f1)
+WIN=$(head -n "${STICKY_N:-0}" "$OUT/logcat-full.txt" 2>/dev/null)
+SLL=$(printf '%s\n' "$WIN" | grep -F 'sticky-rows ' | tail -1)
+SLT=$(printf '%s' "$SLL" | awk '{print $1" "$2}')
+CLAMPL=$(printf '%s\n' "$WIN" | grep -F 'popup-pos ' | tail -1)
+CLAMPT=$(printf '%s' "$CLAMPL" | awk '{print $1" "$2}')
+CLAMPS=$(printf '%s' "$CLAMPL" | grep -o 'popup-pos .*')
+LAYLL=$(printf '%s\n' "$WIN" | grep -F 'layout w=' | grep -F 'land=1' | tail -1)
+LAYLT=$(printf '%s' "$LAYLL" | awk '{print $1" "$2}')
+LAYLS=$(printf '%s' "$LAYLL" | grep -o 'layout w=.*')
+LAYPL=$(printf '%s\n' "$WIN" | grep -F 'layout w=' | grep -F 'land=0' | tail -1)
+LAYPT=$(printf '%s' "$LAYPL" | awk '{print $1" "$2}')
+LAYPS=$(printf '%s' "$LAYPL" | grep -o 'layout w=.*')
+IMEL=$(printf '%s\n' "$WIN" | grep -F 'calculateMaxKeyboardBodyHeight' | tail -1)
+IMET=$(printf '%s' "$IMEL" | awk '{print $1" "$2}')
+IMES=$(printf '%s' "$IMEL" | grep -o 'calculateMaxKeyboardBodyHeight.*')
+APPX=$(printf '%s' "$IMES" | sed -n 's/.*leave \([0-9][0-9]*\) height for app.*/\1/p')
 SEDH=$(printf '%s' "$SL" | sed -n 's/.*editorH=\([0-9][0-9]*\).*/\1/p')
 SROWH=$(printf '%s' "$SL" | sed -n 's/.*rowH=\([0-9][0-9]*\).*/\1/p')
 FLOORPX=""; [ -n "$SROWH" ] && FLOORPX=$(( SROWH * 5 ))
 SHORT=""; [ -n "$FLOORPX" ] && [ -n "$SEDH" ] && SHORT=$(( FLOORPX - SEDH ))
-IMEH=$(grep -oE 'calculateMaxKeyboardBodyHeight.*' "$OUT/logcat-full.txt" | tail -1)
-LAYP=$(grep -oE 'layout [^|]*land=0[^|]{0,160}' "$OUT/logcat-full.txt" | tail -1)
-DEN=$(grep -oE '(density|dpi)[=: ]+[0-9]+' "$OUT/logcat-full.txt" | tail -1)
+CHROME=""; [ -n "$APPX" ] && [ -n "$SEDH" ] && CHROME=$(( APPX - SEDH ))
 SNOTE=""; [ -z "$SL" ] && SNOTE="$SLNOTE"
-res ACCEPT-STICKY-ROWS "landscape with the IME up (the frame rotate-popup-land.png is the record of the screen this line was read on - the whole content rows between the stack and the IME, the caret row whole among them, one partial row clipped at the IME edge - and the frame itself is judged by ACCEPT-ROTATE-POPUP below, not here): the app turns sticky scroll off while the viewport is short, so the pinned block header cannot eat a content row; logged '$SL' (expect sticky=false, which can only hold when rows is under nine, and rows >= 5, the floor being five whole content rows between the stack and the IME; editorH, rowH and rows are in that line, and at rowH 48 five rows need editorH >= 240)$SNOTE" $([ -n "$SL" ] && [ "$SST" = false ] && [ -n "$SROW" ] && [ "$SROW" -ge 5 ] && echo 1 || echo 0) "see rotate-popup-land.png (the screen the line was read on); the app's own lines in logcat-full.txt, with their units: layout h=${LAYH:-?} dp (cfg.screenHeightDp), sticky editorH=${SEDH:-?} px and rowH=${SROWH:-?} px (the View's height and rowHeight), density '${DEN:-none in this log}', IME '${IMEH:-none in this window}'. NOTHING IS DERIVED ACROSS THOSE UNITS: h= is dp and editorH is px, so their difference is not a height, and the only px height of the app's visible window is the IME line's own 'leave N height for app'. Five rows need editorH >= ${FLOORPX:-?} px at rowH ${SROWH:-?} (5 x rowH), which is ${SHORT:-not computed} px more than this build's ${SEDH:-?} px. THE EDITOR BOX ALSO MOVED SIDEWAYS, and that is all px: on the 2026-12-11 run 48697629981 editorW was 2151 with 249 px of chrome left of the editor, this build reads ${EW:-editorW unread}, which on the 2400 px landscape screen leaves 121 px (2400 - 2279), and the clamp line's rawRight is 2430 in both. The layout line counts chrome=1 in landscape and this run's portrait line reads '${LAYP:-none in this window}', so the shape to explain is a chrome row that is TALLER in landscape, not an extra row - a count of 1 cannot grow a row, only a height can"
+res ACCEPT-STICKY-ROWS "landscape with the IME up (the frame rotate-popup-land.png is the record of the screen this line was read on - the whole content rows between the stack and the IME, the caret row whole among them, one partial row clipped at the IME edge - and the frame itself is judged by ACCEPT-ROTATE-POPUP below, not here): the app turns sticky scroll off while the viewport is short, so the pinned block header cannot eat a content row; logged '$SL' (expect sticky=false, which can only hold when rows is under nine, and rows >= 5, the floor being five whole content rows between the stack and the IME; editorH, rowH and rows are in that line, and at rowH 48 five rows need editorH >= 240)$SNOTE" $([ -n "$SL" ] && [ "$SST" = false ] && [ -n "$SROW" ] && [ "$SROW" -ge 5 ] && echo 1 || echo 0) "see rotate-popup-land.png (the screen the line was read on). EVERY LINE BELOW IS QUOTED WITH ITS OWN LOGCAT STAMP AND NOTHING IS TAKEN FROM ONE LINE AND COMBINED WITH ANOTHER'S: the sticky line at '${SLT:-no stamp}' reads '${SL:-no sticky line}'; the clamp line nearest before it, at '${CLAMPT:-none in this window}', reads '${CLAMPS:-no popup-pos line before this reading}' - editorW and rawRight are that one line's own fields; the nearest LANDSCAPE layout line before it, at '${LAYLT:-none in this window}', reads '${LAYLS:-none in this window}', and the nearest PORTRAIT one, at '${LAYPT:-none in this window}', reads '${LAYPS:-none in this window}' (h= is dp, cfg.screenHeightDp; chrome= is a COUNT and rail= a width in those lines, so neither says which row grew, and each stamp says how far its line sits from the sticky read); the IME line at '${IMET:-none in this window}' reads '${IMES:-none}', and its 'leave N height for app' is the app's visible height in px in that same second. THE CHROME, DERIVED ONLY BETWEEN TWO PX READINGS: ${APPX:-?} px of app height less editorH ${SEDH:-?} px is ${CHROME:-not computed} px above the editor now, against the 2026-12-11 run 48697629981 whose editorH read 264 px - a 69 px difference, and 69 px of chrome if the app height was the same 354 px then (that run's IME line is not in this ledger, so the premise is named rather than assumed). FIVE ROWS need editorH >= ${FLOORPX:-?} px at rowH ${SROWH:-?} (5 x rowH), which is ${SHORT:-not computed} px more than this build's ${SEDH:-?} px. THE WIDTH MOVED TOO, and each side is one clamp line's own px: that run's quoted line reads 'popup-pos rawRight=2430 editorW=2151', this run's nearest line is above - so the shorter editor is a layout change on both axes, not an IME that grew. COMPARE chrome= BETWEEN THOSE TWO STAMPED LINES: if the landscape line counts one chrome row where the portrait one counts two and landscape still spends more height, the shape to explain is a chrome row TALLER in landscape, not an extra row - a count of 1 cannot grow a row, only a height can"
 sleep 4; shot rotate-popup-land-late
 port; sleep 3; shot rotate-popup-port; sleep 4; shot rotate-popup-port-late
 adb shell input keyevent 111; sleep 1
