@@ -523,11 +523,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GAP-FS-READ | gap_rows.sh | 572 | asserting | - | FSCAT | - |
 | GAP-FS-READ | gap_rows.sh | 577 | manual | - | FSCAT (proximity) | - |
 | GAP-FS-REVOKE | gap_rows.sh | 631 | manual | - | - | - |
-| GAP-FS-REVOKE | gap_rows.sh | 671 | asserting | - | - | - |
-| GAP-FS-REVOKE | gap_rows.sh | 673 | manual | - | - | - |
-| GAP-FS-REVOKE | gap_rows.sh | 675 | asserting | - | FSREVH | - |
-| GAP-FS-REVOKE | gap_rows.sh | 677 | asserting | - | FSREVZ | - |
-| GAP-FS-REVOKE | gap_rows.sh | 681 | manual | - | FSREVZ (proximity) | - |
+| GAP-FS-REVOKE | gap_rows.sh | 679 | asserting | - | - | - |
+| GAP-FS-REVOKE | gap_rows.sh | 681 | manual | - | - | - |
+| GAP-FS-REVOKE | gap_rows.sh | 683 | asserting | - | FSREVH | - |
+| GAP-FS-REVOKE | gap_rows.sh | 685 | asserting | - | FSREVZ | - |
+| GAP-FS-REVOKE | gap_rows.sh | 689 | manual | - | FSREVZ (proximity) | - |
 | GAP-LINE-JOIN | gap_rows.sh | 316 | asserting | - | CL1 | - |
 | GAP-PTY-IME | gap_rows.sh | 337 | manual | - | CL1 (proximity) | - |
 | GAP-PTY-IME | gap_rows.sh | 341 | asserting | - | CL1 (proximity) | - |
