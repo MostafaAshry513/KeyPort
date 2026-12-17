@@ -5,6 +5,10 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
+# THE TIMEOUT PREDICATE IS SOURCED HERE, NOT FROM lib/anr.inc.sh, ON PURPOSE. Every gate member records lib/anr.inc.sh
+# in its closure, so one source line added there re-stales all fourteen entries and costs two gate runs to re-certify a
+# predicate no gate row calls. run_f01_f22.sh is not a gate member; sourcing it here keeps this commit entry-neutral.
+. "$(dirname "$0")/lib/anr_fw.inc.sh"   # anr_fw_names_app/anr_fw_owned/anr_fw_unowned_last: a timeout is the app's or it is not counted
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 . "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the NO-SIGNAL emitter, capture-never-judge
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
@@ -459,8 +463,11 @@ anr_key_line_ms() { # $1 = device reference, $2 = key code, $3 = app pid(s): "ms
 }
 anr_fw_line() { # $1 = the device reference; the framework's own dispatch-timeout line at or after it, or nothing
   # THE VERDICT'S OWN EVIDENCE, read from the same window as the app line, so a run where the framework declared the app
-  # unresponsive is never reported as an instrument with nothing to say.
+  # unresponsive is never reported as an instrument with nothing to say. AND IT HAS TO BE THIS APP'S LINE: an unattributed
+  # read here is how another process's timeout became this row's PASS. The predicate is anr_fw_names_app in
+  # lib/anr.inc.sh, the same one anr_stallwatch.py applies, proved against the same pair of lines in fixtures/anr_fw/.
   awk -v ref="$1" 'substr($0,1,18) >= ref && /Input dispatching timed out/ {print}' "$OUT/logcat-full.txt" 2>/dev/null \
+    | { while IFS= read -r _l; do anr_fw_names_app "$_l" "$PKG" "${APIDS:-}" && printf '%s\n' "$_l"; done; } \
     | tail -1 | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-240
 }
 anr_key_wait_read() { # $1 = reference, $2 = key code, $3 = pid(s), $4 = seconds: "ms|<app line>" | "fw|<framework line>" | "none|<why>"
@@ -680,14 +687,20 @@ PYX
   # ordering matters in the one case where the app is killed by the ANR and logs nothing at all: a run with "Input dispatching
   # timed out ... Waited 5000ms for KeyEvent" and no dpad-key line is the hang OBSERVED, with the trace as its evidence - not a
   # blind instrument. The no-line sentence is for a run where the framework line is absent too.
-  fwline=$(tail -n +"$((mark+1))" "$OUT/logcat-full.txt" 2>/dev/null | grep -m1 'Input dispatching timed out' | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-240)
+  # ATTRIBUTED, ALL THREE READERS. The grep that stood here took the first timeout line in the window whoever it was
+  # about; the late re-read below did the same; and the third path arrives through anr_fw_line. Any one of them can set
+  # the verdict, so all three ask who the line names.
+  fwline=$(anr_fw_owned "$mark" "${APIDS:-}" | head -1 | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-240)
+  fwunowned=$(anr_fw_unowned_last "$mark" "${APIDS:-}" | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-240)
   if [ "$fwseen" = 1 ] && [ -z "$fwline" ]; then fwline="${lat_ev#the framework declared the app unresponsive before any app line: }"; fi
   if [ -n "$fwline" ]; then timedout=1; fi
   if [ "$best" -ge "$HALF" ] || [ -n "$timedout" ]; then
     mark2=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
     adb shell input keyevent 20 >/dev/null 2>&1; adb shell input keyevent 20 >/dev/null 2>&1; sleep 8
     w=$(tail -n +"$((mark2+1))" "$OUT/logcat-full.txt" 2>/dev/null)
-    if printf '%s\n' "$w" | grep -q 'Input dispatching timed out'; then timedout=1; fi
+    fwlate=$(anr_fw_owned "$mark2" "${APIDS:-}" | tail -1 | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-240)
+    if [ -n "$fwlate" ]; then timedout=1; fwline=${fwline:-$fwlate}; fi
+    fwunowned=${fwunowned:-$(anr_fw_unowned_last "$mark2" "${APIDS:-}" | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-240)}
     crashed "${ROWLOG:-}" || true    # an ANR here is this row's subject, not its verdict, and the capture fires on this line
   fi
   read -r stallpid stalln forpid forms forname <<< "$(anr_stall_read "$mark" "$APID")"
@@ -701,6 +714,8 @@ PYX
   if [ "$forpid" != "-" ]; then
     foreign="; the largest frame gap in the same window belongs to another process and was not used as this app's: pid $forpid ($forname) at ${forms}ms"
   fi
+  fwunnote=""
+  [ -n "${fwunowned:-}" ] && fwunnote="; a framework timeout line appeared in this window that names neither this package nor any of its pids, and it was NOT counted as this app's: '$fwunowned'"
   limits="the trace, when there is one, is written when the timeout was declared - five seconds after the input arrived - so it shows where the main thread was at that moment and cannot show the dispatch, its key code, or the five seconds"
   rd="no capture was made"; rc=2
   if [ -e "$OUT/anr-capture/.done" ]; then
@@ -712,9 +727,9 @@ PYX
     else
       wnote="rung $rung ($bestrung) was handled by the app ${best}ms after the key was injected, at or over the ${HALF}ms that is half the ${BUDGET}ms dispatch budget; the app's own line: ${bestev}"
     fi
-    res ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" 1 "the framework raised its own 'Input dispatching timed out' line in this run: ${fwline}; $wnote; the instrument's ceiling in this run was the app frozen for 3000ms, whose line for the same key came ${ctl}ms after its reference (${ctl_ev}), against an idle floor of ${idle}ms (${idle_ev}); $stalls$foreign$UNNOTE; $KLSHAPE; trace: $rd; $limits"
+    res ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" 1 "the framework raised its own 'Input dispatching timed out' line in this run: ${fwline}; $wnote; the instrument's ceiling in this run was the app frozen for 3000ms, whose line for the same key came ${ctl}ms after its reference (${ctl_ev}), against an idle floor of ${idle}ms (${idle_ev}); $stalls$foreign$UNNOTE$fwunnote; $KLSHAPE; trace: $rd; $limits"
   elif [ "$best" -ge "$HALF" ]; then
-    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "rung $rung ($bestrung) was handled by the app ${best}ms after the key was injected, at or over half the ${BUDGET}ms budget, and the two keys dispatched behind it were serviced inside the budget: no 'Input dispatching timed out' line appeared in 8s, so this run measured a main thread slow to take a key and not one the framework declared unresponsive; ${bestnote}; the instrument's ceiling in this run was the app frozen for 3000ms, whose line came ${ctl}ms after its reference (${ctl_ev}), against an idle floor of ${idle}ms; $stalls$foreign$UNNOTE; $KLSHAPE; trace: $rd"
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "rung $rung ($bestrung) was handled by the app ${best}ms after the key was injected, at or over half the ${BUDGET}ms budget, and the two keys dispatched behind it were serviced inside the budget: no 'Input dispatching timed out' line appeared in 8s, so this run measured a main thread slow to take a key and not one the framework declared unresponsive; ${bestnote}; the instrument's ceiling in this run was the app frozen for 3000ms, whose line came ${ctl}ms after its reference (${ctl_ev}), against an idle floor of ${idle}ms; $stalls$foreign$UNNOTE$fwunnote; $KLSHAPE; trace: $rd"
   elif [ "$rung" = 0 ]; then
     resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "no rung could put a document on screen to load, so no key was injected behind anything:${noopen} the instrument itself was proved in this run (idle floor ${idle}ms, and a 3000ms freeze put the app's own line ${ctl}ms after its reference), so this is a result about the fixture and not a reading about the app${UNNOTE}"
   else
@@ -725,7 +740,7 @@ PYX
     else
       wn="the ladder raised the load through rung $rung and no rung produced an app line for its key, so there is no wait to report and no reading of the hang"
     fi
-    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "$wn${noopen:+; and$noopen}; ${bestnote}; the instrument's ceiling in this run was the app frozen for 3000ms, whose line for the same key came ${ctl}ms after its reference (${ctl_ev}), against an idle floor of ${idle}ms; the rungs were $R1, $R2 and $R3${rungnotes:+; $rungnotes}${nolines:+; and$nolines} the framework line 'Input dispatching timed out' did not appear either, so no rung reached a reading of the hang; $stalls$foreign$UNNOTE; $KLSHAPE"
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "$wn${noopen:+; and$noopen}; ${bestnote}; the instrument's ceiling in this run was the app frozen for 3000ms, whose line for the same key came ${ctl}ms after its reference (${ctl_ev}), against an idle floor of ${idle}ms; the rungs were $R1, $R2 and $R3${rungnotes:+; $rungnotes}${nolines:+; and$nolines} the framework line 'Input dispatching timed out' did not appear either, so no rung reached a reading of the hang; $stalls$foreign$UNNOTE$fwunnote; $KLSHAPE"
   fi
 }
 
