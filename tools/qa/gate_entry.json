@@ -177,7 +177,8 @@
    "sources_sha256": "55b09c3f15067ba505bda37fb8fc60d7243418232be74048059c32d9352db5a8",
    "row_ids_sha256": "9b066e53bb5788a202953d9c697fd648a6d8159ed20ce77d329ef2ebf6bb5940",
    "same_rows_as": 50028258994,
-   "date": "2026-12-17"
+   "date": "2026-12-17",
+   "review_by": "2027-01-07"
   },
   {
    "script": "bracket_rows.sh",
