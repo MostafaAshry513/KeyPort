@@ -353,9 +353,12 @@ def self_test():
     with open(ep, 'w', encoding='utf-8') as f:
         json.dump({'entries': [{'script': 'bad_token_rows.sh', 'rows': {'no_signal': 0, 'no_signal_ids': []}}]}, f)
     got, _notes = check(ep, d)
+    # THE EXPECTATION IS BUILT FROM THE SET, NOT TYPED BESIDE IT - the lesson control_assert.py:1002 already records.
+    # This listed the seven tokens by hand, so adding 'command-absent' to NO_SIGNAL_TOKENS turned the case red while the
+    # reader was right: the suite then reported a self-test that cannot pass, which is a finding about the fixture rather
+    # than about the vocabulary it was written to guard.
     want_line = ("bad_token_rows.sh declares an allowance for AAA-ONE: it declares the cause token 'looked-fine-to-me', "
-                 "which is not one of the cause tokens a refusal can carry (dump-never-written, no-terminal-node, "
-                 "no-shell-header-local, no-prompt, pane-unreadable, input-mismatch, control-token-missing)")
+                 "which is not one of the cause tokens a refusal can carry (%s)" % ', '.join(NO_SIGNAL_TOKENS))
     ok = got == [want_line]
     say('%-58s %s  %s' % ('a cause token outside the cause set is refused', 'ok' if ok else 'WRONG',
                             'an open vocabulary is a sentence again'))
