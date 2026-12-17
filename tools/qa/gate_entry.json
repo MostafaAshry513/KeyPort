@@ -188,7 +188,16 @@
      "blob": "40e46cf787c855a603d66bb4d050a738ee9c7cd5"
     }
    ],
-   "sources_sha256": "a189d2e2e6fe344b6bdbcdf07505dbb958d2bb757ce4275d9453f45b9c9b1cc3"
+   "rows": {
+    "no_signal_ids": [
+      "GAP-FS-REVOKE"
+    ],
+    "no_signal_token": {
+      "GAP-FS-REVOKE": "no-terminal-node"
+    }
+  },
+  "review_by": "2026-12-18",
+  "sources_sha256": "a189d2e2e6fe344b6bdbcdf07505dbb958d2bb757ce4275d9453f45b9c9b1cc3"
   },
   {
    "script": "bracket_rows.sh",
