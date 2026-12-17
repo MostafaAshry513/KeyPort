@@ -108,10 +108,13 @@ borderblue() { borderleft "$1" "$2" "$3"; }   # args: raw-name header-bottom hea
 # res/resn: a wrapper that only forwards is invisible to row_population_check, which is how seven rows went
 # undeclared until they were given emitters. There is no second device in this flow - the self-test runs both ends
 # inside one process - so the row no longer says there is one.
-resl() { # id feature marker ran evidence
+resl() { # id feature marker ran evidence [area-reported]
   local v r
-  v=$(link_verdict "$3" "$4")
-  if [ "$v" = MANUAL ]; then
+  v=$(link_verdict "$3" "$4" "${6:-1}")
+  if [ "$v" = MANUAL ] || [ "$v" = NO-SIGNAL ]; then
+    # NO-SIGNAL IS NOT MANUAL AND NOT FAIL: the caller's evidence says which area never reported and why, and
+    # precondition_row writes it with that reason intact. A dead app or a crash in the window is still a red, which is
+    # the same rule resn follows.
     r=MANUAL; app_guard || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
     precondition_row "$1" "$2" "$5" "$r"; return
   fi
@@ -705,7 +708,25 @@ adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1; sleep 2
 cshift p; sleep 1.5
 txt "Remote: Link Self-Test"; sleep 1
 LMARK=$(logmark)
-key enter; sleep 20
+key enter
+# THE SELF-TEST DECIDES WHEN IT IS DONE, NOT THE CLOCK. The app runs its areas in sequence and every wait inside it has
+# its own 6-second deadline, so a stalled area pushes everything behind it past any fixed sleep. Run 49984135673 is the
+# case: the fixed 20-second sleep cut the capture at 05:48:39.127, exactly twenty seconds after the first line, while the
+# third stall was still being logged - and LINK5 and LINK7 were then written FAIL for areas the app had not reached. The
+# wait is now on the self-test's own output: it is done when no area has logged a line for LINK_SETTLE seconds, and the
+# ceiling says out loud that it was cut instead of letting the cut pass as a verdict.
+LINK_SETTLE=15; LINK_CEIL=90
+link_seen() { logcount 'link-\(selftest\|share\|multi\|revoke\|crypto\|mirror\|lockout\)' "$LMARK"; }
+LKLAST=-1; LKSTILL=0; LINKCUT=1
+for _i in $(seq 1 $LINK_CEIL); do
+  sleep 1
+  LKNOW=$(link_seen)
+  if [ "$LKNOW" = "$LKLAST" ]; then LKSTILL=$((LKSTILL + 1)); else LKSTILL=0; LKLAST=$LKNOW; fi
+  [ "$LKSTILL" -ge "$LINK_SETTLE" ] && { LINKCUT=0; break; }
+done
+# THE LINE THAT SAYS WHAT STOPPED IT, when something did: the app logs "link-selftest FAILED: <reason>" and then stops,
+# so that reason is why the areas behind it never reported. Read from the capture, not inferred from a count.
+LINKABORT=$(tail -n "+$(( LMARK + 1 ))" "$OUT/logcat-full.txt" 2>/dev/null | grep -m1 'link-selftest FAILED' | sed 's/.*link-selftest FAILED: *//' | tr -d '\r')
 # The LINK rows judge on these counts, so they read the capture, not `adb logcat -d`: the main ring buffer rotates
 # in seconds under GMS spam on this image (19,116 lines in 40s in gate 47824214907), and a count taken from it can
 # lose the very 'link-selftest ok' line it is counting. A row whose verdict is "this line exists" cannot read a
@@ -715,20 +736,33 @@ LK=$(logcount 'link-selftest ok' "$LMARK")
 LK2=$(logcount 'link-share ok' "$LMARK")
 LK3=$(logcount 'link-multi ok' "$LMARK")
 { echo "--- link selftest"; grep -i 'link' "$OUT/logcat-full.txt"; } >> "$OUT/keyport-logcat.txt" 2>&1
-resl LINK1 "pairing self-test: wrong code rejected, right code links, host streams a screen frame (loopback)" "$LK" "$LKRAN" "keyport-logcat.txt: link-selftest ok x$LK, link-selftest x$LKRAN"
-resl LINK2 "linked device drives the host's own terminal session in the host's project directory (echo marker + pwd)" "$LK2" "$LKRAN" "keyport-logcat.txt: link-share ok x$LK2, link-selftest x$LKRAN"
-resl LINK3 "room takes a second device; terminal-only refused project files, promoted to full it reads them (access enforced on host)" "$LK3" "$LKRAN" "keyport-logcat.txt: link-multi ok x$LK3, link-selftest x$LKRAN"
 LK4=$(logcount 'link-multi ok' "$LMARK")
 LK5=$(logcount 'link-crypto ok' "$LMARK")
 LK6=$(logcount 'link-revoke ok' "$LMARK")
 LK7=$(logcount 'link-lockout ok' "$LMARK")
-resl LINK4 "access changes apply to live sessions: promoted device reads files, demoted device refused again" "$LK4" "$LKRAN" "keyport-logcat.txt: link-multi ok x$LK4, link-selftest x$LKRAN"
-resl LINK5 "transport is protected: a wrong HMAC proof after pairing is rejected (no plain-TCP session)" "$LK5" "$LKRAN" "keyport-logcat.txt: link-crypto ok x$LK5, link-selftest x$LKRAN"
-resl LINK6 "kick revokes: the room code rotates and the kicked device cannot rejoin on the old code" "$LK6" "$LKRAN" "keyport-logcat.txt: link-revoke ok x$LK6, link-selftest x$LKRAN"
 LK10=$(logcount 'link-mirror ok' "$LMARK")
+# WHETHER AN AREA REPORTED AT ALL IS A DIFFERENT FACT FROM WHETHER IT SUCCEEDED. An area that logged neither its ok line
+# nor its own FAILED line was never asked: the self-test aborted in front of it, or the capture was cut. That row
+# measured nothing, so it is NO-SIGNAL naming what stopped the run, and only an area that reported and did not succeed
+# is FAIL.
+lkr() { logcount "link-$1 FAILED" "$LMARK"; }
+linkrow() { # id feature area ok-count
+  local rep; rep=$(( ${4:-0} + $(lkr "$3") ))
+  if [ "${rep:-0}" -ge 1 ] 2>/dev/null; then
+    resl "$1" "$2" "${4:-0}" "$LKRAN" "keyport-logcat.txt: link-$3 ok x${4:-0}, link-$3 FAILED x$(lkr "$3"), link-selftest x$LKRAN" "$rep"
+  else
+    resl "$1" "$2" 0 "$LKRAN" "NO-SIGNAL: subcheck-never-reached; keyport-logcat.txt: the self-test never reported link-$3 (no ok line and no FAILED line for it): $(if [ -n "$LINKABORT" ]; then printf 'the app stopped at "%s"' "$LINKABORT"; elif [ "$LINKCUT" = 1 ]; then printf 'the capture was cut at the %s-second wait ceiling' "$LINK_CEIL"; else printf 'the self-test ended without reaching it'; fi); link-selftest x$LKRAN, link-$3 x0" 0
+  fi
+}
+linkrow LINK1 "pairing self-test: wrong code rejected, right code links, host streams a screen frame (loopback)" selftest "$LK"
+linkrow LINK2 "linked device drives the host's own terminal session in the host's project directory (echo marker + pwd)" share "$LK2"
+linkrow LINK3 "room takes a second device; terminal-only refused project files, promoted to full it reads them (access enforced on host)" multi "$LK3"
+linkrow LINK4 "access changes apply to live sessions: promoted device reads files, demoted device refused again" multi "$LK4"
+linkrow LINK5 "transport is protected: a wrong HMAC proof after pairing is rejected (no plain-TCP session)" crypto "$LK5"
+linkrow LINK6 "kick revokes: the room code rotates and the kicked device cannot rejoin on the old code" revoke "$LK6"
 adb pull /sdcard/Android/data/app.keyport.ide/files/link-mirror.jpg "$OUT/LINK10-guest-view.jpg" >/dev/null 2>&1
-resl LINK10 "Project mode: a promoted guest is told its level, receives a JPEG of the host window, its touch and key frames are accepted, demotion re-routes it to the terminal screen" "$LK10" "$LKRAN" "keyport-logcat.txt: link-mirror ok x$LK10, link-selftest x$LKRAN LINK10-guest-view.jpg"
-resl LINK7 "pairing is attempt-limited: five wrong codes lock new joins for a minute even with the right code" "$LK7" "$LKRAN" "keyport-logcat.txt: link-lockout ok x$LK7, link-selftest x$LKRAN"
+linkrow LINK10 "Project mode: a promoted guest is told its level, receives a JPEG of the host window, its touch and key frames are accepted, demotion re-routes it to the terminal screen" mirror "$LK10"
+linkrow LINK7 "pairing is attempt-limited: five wrong codes lock new joins for a minute even with the right code" lockout "$LK7"
 # ===== QP: quick open with a folder open and a query typed (screenshot for review) =====
 fresh; sleep 2
 ctrl p; sleep 1.5

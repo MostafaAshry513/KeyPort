@@ -25,6 +25,12 @@ ck "LINK row, self-test ran, marker missing: FAIL"     FAIL   "$(link_verdict 0 
 ck "LINK row, self-test never ran: MANUAL, not a pass" MANUAL "$(link_verdict 0 0)"
 ck "LINK row, marker logged repeatedly: PASS"          PASS   "$(link_verdict 4 4)"
 ck "LINK row, a count that is not a number: no pass"   MANUAL "$(link_verdict REFUSED REFUSED)"
+# AN AREA THAT NEVER REPORTED IS NOT A VERDICT ON THE APP. The self-test runs its areas in sequence and stops on the
+# first abort, so the areas behind it log neither their ok line nor their own FAILED line. That is the shape run
+# 49984135673 wrote as two FAILs (LINK5, LINK7) for areas the app never reached.
+ck "LINK row, the area never reported while the self-test ran: NO-SIGNAL" NO-SIGNAL "$(link_verdict 0 7 0)"
+ck "LINK row, the area reported its own FAILED line: FAIL"     FAIL   "$(link_verdict 0 7 1)"
+ck "LINK row, two arguments keep the FAIL they always had"     FAIL   "$(link_verdict 0 2)"
 
 # TV5: tab named the file, panel shown, name listed, no numeric id
 ck "TV5 all four facts: pass"          1 "$(yn tv_recents_ok 1 1 1 0)"
