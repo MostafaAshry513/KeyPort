@@ -60,7 +60,11 @@ XML
 # AN EMPTY EXPECTATION PASSES WHEN THE READER DOES NOT EXIST, so the first case is that it exists: without it, three of
 # the five cases below would be green on a tree with no function at all, which is the absent-input-read-as-a-pass shape.
 case_ 'the reader exists' 'function' "$(type -t text_attrs_enclosing || true)"
-case_ 'one match: the smallest node that encloses it' '100 100 400 300' "$(text_attrs_enclosing "$d/one.xml" 'Close palette')"
+# SABOTAGE=1 feeds the two-node dump to the single-match expectation, so the reader that answers the ambiguous case by
+# picking one of the two is caught here rather than in a row that would print the box it picked.
+ONE="$d/one.xml"
+if [ "${SABOTAGE:-0}" = 1 ]; then ONE="$d/two.xml"; fi
+case_ 'one match: the smallest node that encloses it' '100 100 400 300' "$(text_attrs_enclosing "$ONE" 'Close palette')"
 case_ 'the match itself is never returned as its own enclosing node' '100 100 400 300' "$(text_attrs_enclosing "$d/one.xml" '^Close palette$')"
 case_ 'two nodes carrying the same text: nothing, because picking one is a box nobody can justify' '' \
       "$(text_attrs_enclosing "$d/two.xml" '^Search$')"

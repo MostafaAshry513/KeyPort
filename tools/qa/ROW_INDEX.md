@@ -615,32 +615,32 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | KPINSET-IME | stack_restore_rows.sh | 291 | asserting | - | - | F17b |
 | KPINSET-IME-VIS | stack_restore_rows.sh | 296 | manual | - | - | F17b |
 | KPINSET-IME-VIS | stack_restore_rows.sh | 298 | manual | - | - | F17b |
-| L1 | landscape_rows.sh | 302 | manual | - | - | - |
-| L1 | landscape_rows.sh | 304 | asserting | - | - | - |
-| L2 | landscape_rows.sh | 312 | manual | - | - | - |
-| L2 | landscape_rows.sh | 314 | asserting | - | - | - |
-| L3 | landscape_rows.sh | 320 | asserting | - | - | - |
-| L3-BAND | landscape_rows.sh | 335 | manual | - | - | R15 |
-| L3-BAND | landscape_rows.sh | 337 | asserting | - | - | R15 |
-| L3-BAND | landscape_rows.sh | 340 | manual | - | - | R15 |
-| L3b | landscape_rows.sh | 351 | manual | - | - | - |
-| L3b | landscape_rows.sh | 353 | manual | - | - | - |
-| L3b | landscape_rows.sh | 355 | asserting | - | - | - |
-| L4 | landscape_rows.sh | 360 | manual | - | - | - |
-| L5 | landscape_rows.sh | 367 | manual | - | - | - |
-| L5 | landscape_rows.sh | 369 | asserting | - | - | - |
-| L6 | landscape_rows.sh | 204 | manual | - | LAND_H (proximity) | - |
-| L6 | landscape_rows.sh | 209 | manual | - | LAND_H (proximity) | - |
-| L6 | landscape_rows.sh | 214 | manual | - | LAND_H (proximity) | - |
-| L6 | landscape_rows.sh | 232 | asserting | - | - | - |
-| L6C | landscape_rows.sh | 444 | manual | - | - | - |
-| L6C | landscape_rows.sh | 446 | manual | - | - | - |
-| L7 | landscape_rows.sh | 375 | asserting | - | - | - |
-| L8 | landscape_rows.sh | 399 | manual | - | TR | - |
-| L8 | landscape_rows.sh | 403 | asserting | - | LANDLOG | - |
-| L9 | landscape_rows.sh | 418 | manual | - | LANDLOG (proximity) | - |
-| L9 | landscape_rows.sh | 420 | manual | - | LANDLOG (proximity) | - |
-| L9 | landscape_rows.sh | 422 | asserting | - | LANDLOG (proximity) | - |
+| L1 | landscape_rows.sh | 303 | manual | - | - | - |
+| L1 | landscape_rows.sh | 305 | asserting | - | - | - |
+| L2 | landscape_rows.sh | 313 | manual | - | - | - |
+| L2 | landscape_rows.sh | 315 | asserting | - | - | - |
+| L3 | landscape_rows.sh | 321 | asserting | - | - | - |
+| L3-BAND | landscape_rows.sh | 336 | manual | - | - | R15 |
+| L3-BAND | landscape_rows.sh | 338 | asserting | - | - | R15 |
+| L3-BAND | landscape_rows.sh | 341 | manual | - | - | R15 |
+| L3b | landscape_rows.sh | 352 | manual | - | - | - |
+| L3b | landscape_rows.sh | 354 | manual | - | - | - |
+| L3b | landscape_rows.sh | 356 | asserting | - | - | - |
+| L4 | landscape_rows.sh | 361 | manual | - | - | - |
+| L5 | landscape_rows.sh | 368 | manual | - | - | - |
+| L5 | landscape_rows.sh | 370 | asserting | - | - | - |
+| L6 | landscape_rows.sh | 205 | manual | - | LAND_H (proximity) | - |
+| L6 | landscape_rows.sh | 210 | manual | - | LAND_H (proximity) | - |
+| L6 | landscape_rows.sh | 215 | manual | - | LAND_H (proximity) | - |
+| L6 | landscape_rows.sh | 233 | asserting | - | - | - |
+| L6C | landscape_rows.sh | 445 | manual | - | - | - |
+| L6C | landscape_rows.sh | 447 | manual | - | - | - |
+| L7 | landscape_rows.sh | 376 | asserting | - | - | - |
+| L8 | landscape_rows.sh | 400 | manual | - | TR | - |
+| L8 | landscape_rows.sh | 404 | asserting | - | LANDLOG | - |
+| L9 | landscape_rows.sh | 419 | manual | - | LANDLOG (proximity) | - |
+| L9 | landscape_rows.sh | 421 | manual | - | LANDLOG (proximity) | - |
+| L9 | landscape_rows.sh | 423 | asserting | - | LANDLOG (proximity) | - |
 | LINK0 | qa_touch.sh | 686 | asserting | - | - | - |
 | LINK0b | qa_touch.sh | 690 | asserting | - | - | - |
 | LINK0c | qa_touch.sh | 694 | asserting | - | - | - |
