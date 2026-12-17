@@ -137,7 +137,8 @@ needs it most: it fires on a coincidence, and a coincidence is what a word match
 
 Three dispatches on the night of 16 December read `land_keyboard_flow`'s palette stop - "the palette has no command
 matching `File: Open Folder at Path`" - as a product gap and reached for a deferral allowance naming an unmerged branch.
-The command had been in main since 568243d0. What was old was the build: the dispatches named `product_sha` 07c15ab8, the
+The command had been in main since 568243d0. What was old was the build: the dispatches named `product_sha` 07c15ab8
+(pre-rewrite sha; tree-identical today at `492395a5`), the
 app-caller cherry-pick, which predates that commit, while the row's own gate entry records its pass on product
 0f648853, which is main. A row's `product_sha` has to be checked against the tree its entry was certified on before a red
 is read as anything at all: a build older than the entry's `product_commit` can only ever say "this build is old", and a

@@ -213,7 +213,8 @@ ENTRIES = [
     # never says how much of itself measured, and this builder refuses one by name.
     ('restore_enc_rows.sh', '', '', '', '', 'green:6'),
     # THE LEG THAT PROVES A MEMBER MAY EXIT 0 ON A RED ROW. bracket_rows.sh is one of the seven scripts that judged
-    # their own reds until 764dc8c7 deleted those exits; without a leg here the deletion has no proof, because every
+    # their own reds until 764dc8c7 deleted those exits (pre-rewrite sha, tree-identical today at 71b0109b); without a
+    # leg here the deletion has no proof, because every
     # other leg in this matrix belongs to a script that never carried the exit. bracket-off-target.patch rewrites
     # BracketTools.jumpTarget so a jump lands one character right of the caret, which is the mutation the four
     # BRACKET-JUMP rows exist to catch; the patch has been in tools/qa/mutations since the jump rows were written and

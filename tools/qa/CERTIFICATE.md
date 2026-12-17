@@ -775,7 +775,8 @@ Not covered: any geometry other than 2400x1080, 1604x720 and 2000x1200, and ever
 
 ## 2026-12-16 - run 49869397705 (the eleven) on 6b1a6a2e
 
-- Product: `6b1a6a2e2799d52b622c5ce02d3f612b8527936d`, build run `49845460744`
+- Product: `6b1a6a2e2799d52b622c5ce02d3f612b8527936d` (pre-rewrite sha; tree-identical today at `322d10bf`), build run
+  `49845460744`
 - Harness: `ef5f5133527fd49134eb70175fbfae8a9fd4da23` (branch `qa/land-keyboard-flow`)
 - Ledgers: `multi-run_f01_f22.sh` and `multi-caret_rows.sh` from this run; each names the product sha, the build run and the
   harness in its own header
