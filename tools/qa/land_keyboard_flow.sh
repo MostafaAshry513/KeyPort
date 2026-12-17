@@ -307,6 +307,13 @@ blocked() { # $1 = stage name, $2 = why : writes a NO-SIGNAL row for this stage 
   frame "stopped-${1}"
   local why="$2" i
   crashed "${ROWLOG:-}" && why="$why; $(crash_note)"
+  # THE SETUP'S TAPS ARE CITED, NOT JUST WRITTEN. control_tap appends every tap it made - and the reason for each one it
+  # could not make - to $OUT/control-tap.txt, and until now no row named that file: the trace was written for a reader
+  # who had no way to know it existed. The evidence names it with its line count, because "which taps landed before this
+  # one" is the question a stop in the picker setup leaves open and the xml of the frame it stopped on cannot answer.
+  if [ -s "$OUT/control-tap.txt" ]; then
+    why="$why; the setup's taps and their coordinates: control-tap.txt ($(wc -l < "$OUT/control-tap.txt") lines)"
+  fi
   printf 'Stopped at %s: %s\n' "$1" "$why" | tee "$OUT/stop.txt"
   for i in $(seq "$STAGE" $((${#ROWS[@]} - 1))); do
     resn "${ROWS[$i]}" "${FEAT[$i]}" "the session stopped before this stage - stopped at $1: $why"

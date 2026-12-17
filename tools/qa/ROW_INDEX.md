@@ -607,11 +607,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | IME-TAB | fold_mc_rows.sh | 184 | manual | - | - | - |
 | INSTALL | preview_scale.sh | 178 | asserting | - | - | - |
 | KB | diff_frames.sh | 476 | asserting | - | - | - |
-| KFLOW-GRANT | land_keyboard_flow.sh | 663 | asserting | - | - | F03 |
-| KFLOW-OPEN | land_keyboard_flow.sh | 595 | asserting | - | - | F03 |
-| KFLOW-RETURN | land_keyboard_flow.sh | 641 | asserting | - | - | F03 |
-| KFLOW-SAVE | land_keyboard_flow.sh | 606 | asserting | - | - | F03 |
-| KFLOW-TERM | land_keyboard_flow.sh | 626 | asserting | - | - | F06 |
+| KFLOW-GRANT | land_keyboard_flow.sh | 670 | asserting | - | - | F03 |
+| KFLOW-OPEN | land_keyboard_flow.sh | 602 | asserting | - | - | F03 |
+| KFLOW-RETURN | land_keyboard_flow.sh | 648 | asserting | - | - | F03 |
+| KFLOW-SAVE | land_keyboard_flow.sh | 613 | asserting | - | - | F03 |
+| KFLOW-TERM | land_keyboard_flow.sh | 633 | asserting | - | - | F06 |
 | KPINSET-IME | stack_restore_rows.sh | 289 | manual | - | - | F17b |
 | KPINSET-IME | stack_restore_rows.sh | 291 | manual | - | - | F17b |
 | KPINSET-IME | stack_restore_rows.sh | 293 | asserting | - | - | F17b |
