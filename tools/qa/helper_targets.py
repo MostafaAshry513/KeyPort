@@ -102,6 +102,10 @@ TARGETS = {
     'emitter_shadow_check.py':      ('classify', 12),
     # The budget reader's own decision: every case asks problems() whether the file's numbers and dates decide the verdict.
     'plain_copies_check.py':        ('problems', 7),
+    # row_dup_check's subject is the one verdict rule: a repeated id with two different verdicts is a conflict, and the
+    # same verdict twice is a note. classify() is what its self_test leans on (five calls, measured by wrapping it and
+    # running the self_test on 2026-12-17) and it holds the comparison an operator can invert - the seen-verdict test.
+    'row_dup_check.py':             ('classify', 5),
     'env_reads_check.py':           ('check_workflow', 1),
     'evidence_cell_lint.py':        ('run', 2),
     'gate_entry_check.py':          ('sources_hash', 3),

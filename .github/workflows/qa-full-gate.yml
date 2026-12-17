@@ -357,6 +357,18 @@ jobs:
             exit 1
           fi
 
+      # ONE VERDICT PER ROW ID. The gate above greps for a verdict; this asks whether each id was written with one.
+      # Every reader keys a row by its first cell and takes the first or the last match - this tree's parse_results, the
+      # population check, the aggregate, and the grep above - so when one id carries two DIFFERENT verdicts, one of them
+      # is invisible to every reader there is, and the population check cannot see it because it compares id sets. The
+      # tree's own history has the shape: persist-results-a1a73765.md carries PERSIST-KILL-KIND as FAIL and as MANUAL.
+      # Two rows with the SAME verdict are a note, not a red: r12 walks the same files three times into one ledger, and
+      # nothing is hidden by that. The input is one script's ledger - an aggregate repeats each script's environment
+      # rows by design, and reddening that would be noise on a row nobody can act on.
+      - name: One verdict per row id
+        if: always()
+        run: python3 tools/qa/row_dup_check.py --results split-out/results.md
+
       # The population, compared against what the script declares: a short ledger is a red here too, so
       # a gate member cannot be green over the rows it happened to reach.
       - name: The population - every declared row has a row
