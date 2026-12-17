@@ -226,7 +226,8 @@ jobs:
     # line of a ledger from QA_PRODUCT_SHA and QA_BUILD_RUN_ID; qa-multi.yml has exported both since 2026-12-13 and
     # this workflow never did, so run 49944467327 wrote two ledgers reading "product unknown, build run unknown
     # (provenance gap: no QA_PRODUCT_SHA in this job's environment)" while its dispatch had named build 49845460744 /
-    # product 6b1a6a2e. A reader holding only those bytes could not tie one row to an apk, and the question "which
+    # product 6b1a6a2e (pre-rewrite sha; tree-identical today at 322d10bf). A reader holding only those bytes could not
+    # tie one row to an apk, and the question "which
     # build did the gate measure" had to be answered from the dispatcher's memory instead of the artifact. The
     # product sha is the guard's own answer when the dispatch names none, so the stamp cannot drift from the sha the
     # guard verified.

@@ -137,7 +137,8 @@ PYC
   adb shell input tap $xy; sleep 1.5; return 0
 }
 # RD-SWITCH's command-absent declaration is WITHDRAWN. It said "withdraw this allowance when the capability exists and a
-# device run proves it", and both are true: aeb98a38 landed on this branch as 07c15ab8 (Cmd("File: Open Subfolder") at
+# device run proves it", and both are true: aeb98a38 landed on this branch as 07c15ab8 (pre-rewrite sha, tree-identical
+# today at 492395a5; Cmd("File: Open Subfolder") at
 # MainActivity.kt:351), and run 49727872745 on that build read RD-SWITCH PASS - list-root.xml, list-in.xml, switched.xml -
 # with RD-RESTART PASS behind it. The row measures the switch now; there is no gap left to declare.
 
@@ -213,7 +214,8 @@ run_flow() {
   # neither the text nor clickable= separates them from the echo. The capability is established outside this dump (the
   # palette list, the empty grep, the empty git log -S in the declaration above), so the row carries a flag a person flips
   # when the command lands - and the assertions that would then run are kept below, not deleted.
-  # THE COMMAND EXISTS NOW. aeb98a38 landed on this branch as 07c15ab8 and MainActivity.kt:351 carries
+  # THE COMMAND EXISTS NOW. aeb98a38 landed on this branch as 07c15ab8 (pre-rewrite sha, tree-identical today at
+  # 492395a5) and MainActivity.kt:351 carries
   # Cmd("File: Open Subfolder", "") { subfolderPicker() }, so the leg measures the switch instead of declaring it absent.
   # The flag stays because it is the one place a person flips if the capability ever leaves again.
   SWITCH_COMMAND_PRESENT=yes
