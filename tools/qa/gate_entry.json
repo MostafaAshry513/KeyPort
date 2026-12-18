@@ -330,12 +330,12 @@
    "script": "merged_flip_rows.sh",
    "basis": "gate-same-rows",
    "row": "PASS",
-   "passing_run": 50084731180,
+   "passing_run": 50260648217,
    "build_run": 49926223227,
-   "run_commit": "24857a534cdfc908b77162bf7d5114103fad3a4f",
+   "run_commit": "5acd37adbeebe091c78dc0b5c18f402d1e55f89e",
    "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
    "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-   "script_sha256": "7d6cb963fc6af452bc62eea72290167ca40b7548af0b6bb309464d31ac12a121",
+   "script_sha256": "480ba680cb307a513e378012826f2efe33a7f66b15da7fd8334dc0b0ed3104e1",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -375,13 +375,13 @@
     },
     {
      "path": "tools/qa/merged_flip_rows.sh",
-     "blob": "0c5a133f12f08574c66abc1e361ed8162e3bc946"
+     "blob": "531f5adb4e9b7082060f685fccca942e87fa5d8b"
     }
    ],
-   "sources_sha256": "def745e819a11e75df581f4f17d2f4dbc288c59156d5dc8a7be741470ca25bce",
+   "sources_sha256": "adf36a9131ca2479fea3c49736805e23bc3657432a26fe015f0cc5d584f0472f",
    "row_ids_sha256": "bcef1494495d4cd3164a282b44288ffd9f709b2e92d6457e2ac8697ae6f0234a",
-   "same_rows_as": 50022497387,
-   "date": "2026-12-17"
+   "same_rows_as": 50084731180,
+   "date": "2026-12-18"
   },
   {
    "script": "completion_ime_rows.sh",
@@ -662,12 +662,12 @@
    "script": "qa_touch.sh",
    "basis": "gate-same-rows",
    "row": "PASS",
-   "passing_run": 50084731180,
+   "passing_run": 50260648217,
    "build_run": 49926223227,
-   "run_commit": "24857a534cdfc908b77162bf7d5114103fad3a4f",
+   "run_commit": "5acd37adbeebe091c78dc0b5c18f402d1e55f89e",
    "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
    "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-   "script_sha256": "198328b9390d604c086409d983686a2ce9fc56bcac463431dba8e4752995dd7d",
+   "script_sha256": "859a5d7716f63141ea73873fe81ec0add84a1ed632b2ed42dc623592e688facd",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -715,7 +715,7 @@
     },
     {
      "path": "tools/qa/qa_touch.sh",
-     "blob": "99d7b8440bb52a52b5870bf9e1d252a3bc5b86c3"
+     "blob": "d5f8a1cdc21498aa163ae405fc47fbc32919b4cb"
     },
     {
      "path": "tools/qa/qatouch_nocontrol_selftest.sh",
@@ -726,10 +726,10 @@
      "blob": "e7f5f073d18ea7704071c052c448d83918cacc8f"
     }
    ],
-   "sources_sha256": "4db75e9199174cd8131068298cbb140e514bc6c122048e591895bc68a42c52db",
+   "sources_sha256": "8654a077eeacba535478c5e4c0542671dfa115c9591d34fb9f1b4468adc7e308",
    "row_ids_sha256": "5531bc34918d88fb9ab26665322ac8d1c39ffc2d046278cf6192574ac8ade1c9",
-   "same_rows_as": 49991392117,
-   "date": "2026-12-17"
+   "same_rows_as": 50084731180,
+   "date": "2026-12-18"
   },
   {
    "script": "caret_rows.sh",
