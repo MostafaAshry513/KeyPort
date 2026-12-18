@@ -695,38 +695,38 @@ def self_test():
          4, len([1 for _r, _s, _c, e in resn_rows if e]))
     ok, ls = run('red:1', RESN)
     case('a red leg made only of resn rows is refused, not reported as no red', (False, True),
-         (ok, any('NO-SIGNAL on a red leg' in l for l in ls)))
+         (ok, 'NO-SIGNAL on a red leg' in '\n'.join(ls)))
     ok, ls = run('green:2', RESN)
     case('a green leg of resn rows is red, and says it measured nothing rather than counting them', (False, True),
-         (ok, any('no row passed and none failed' in l for l in ls)))
+         (ok, 'no row passed and none failed' in '\n'.join(ls)))
     ok, _ = run('green:6', FIXTURE.replace('| DUP | forward direction | FAIL | e |\n', ''))
     case('green:6 passes once the FAIL row is gone: a pipe row and a repeated id both still count', True, ok)
     ok, ls = run('red:1', FIXTURE)
     case('red:1 on the fixture passes on the FAIL that used to disappear', True, ok)
     ok, ls = run('rows:DUP=FAIL,M=PASS', FIXTURE)
     case('a named id is checked on every row that carries it', (False, True),
-         (ok, any('DUP is PASS and the entry says FAIL' in l for l in ls)))
+         (ok, 'DUP is PASS and the entry says FAIL' in '\n'.join(ls)))
 
     ok, _ = run('green:2', tbl(('A', 'PASS'), ('B', 'PASS')))
     case('green:2 with two PASS passes', True, ok)
 
     ok, ls = run('green:2', tbl(('A', 'PASS'), ('B', 'NO-SIGNAL: nothing measured')))
     case('green:2 with one PASS and one NO-SIGNAL is red', (False, True),
-         (ok, any('1 of the 2 PASS rows' in l for l in ls)))
+         (ok, '1 of the 2 PASS rows' in '\n'.join(ls)))
 
     ok, ls = run('green:1', tbl(('A', 'PASS'), ('B', 'FAIL')))
     case('a FAIL on a green leg is red for the expected reason', (False, True),
-         (ok, any('expected to pass them' in l for l in ls)))
+         (ok, 'expected to pass them' in '\n'.join(ls)))
 
     ok, _ = run('red:1', tbl(('A', 'FAIL'), ('B', 'PASS')))
     case('red:1 with one FAIL and one PASS passes', True, ok)
 
     ok, ls = run('red:1', tbl(('A', 'PASS'), ('B', 'PASS')))
-    case('red:1 with no FAIL is red', (False, True), (ok, any('no row went red' in l for l in ls)))
+    case('red:1 with no FAIL is red', (False, True), (ok, 'no row went red' in '\n'.join(ls)))
 
     ok, ls = run('red:1', tbl(('A', 'FAIL'), ('B', 'NO-SIGNAL: fixture never opened'), ('C', 'PASS')))
     case('a NO-SIGNAL row on a red leg is refused', (False, True),
-         (ok, any('NO-SIGNAL on a red leg' in l for l in ls)))
+         (ok, 'NO-SIGNAL on a red leg' in '\n'.join(ls)))
 
     ok, _ = run('green:2', tbl(('A', 'PASS'), ('B', 'PASS'), ('C', 'NO-SIGNAL: note')))
     case('a NO-SIGNAL row on a green leg is not itself an error', True, ok)
@@ -736,23 +736,23 @@ def self_test():
 
     ok, ls = run('red:0', tbl(('A', 'FAIL'), ('B', 'PASS')))
     case('red:0 with a row still passing is red', (False, True),
-         (ok, any('none to pass' in l for l in ls)))
+         (ok, 'none to pass' in '\n'.join(ls)))
 
     ok, _ = run('rows:A=PASS,B=FAIL', tbl(('A', 'PASS'), ('B', 'FAIL'), ('C', 'MANUAL')))
     case('rows: passes on the named statuses, and an unnamed MANUAL is not a FAIL', True, ok)
 
     ok, ls = run('rows:A=PASS', tbl(('A', 'PASS'), ('B', 'FAIL')))
-    case('an unnamed row that failed is red', (False, True), (ok, any('does not name it' in l for l in ls)))
+    case('an unnamed row that failed is red', (False, True), (ok, 'does not name it' in '\n'.join(ls)))
 
     ok, ls = run('rows:A=PASS,B=PASS', tbl(('A', 'PASS')))
-    case('a named row the run never wrote is red', (False, True), (ok, any('never wrote it' in l for l in ls)))
+    case('a named row the run never wrote is red', (False, True), (ok, 'never wrote it' in '\n'.join(ls)))
 
     ok, _ = run('rows:B=FAIL,*=PASS', tbl(('A', 'PASS'), ('B', 'FAIL'), ('C', 'PASS')))
     case('a wildcard states what the unnamed rows must be', True, ok)
 
     ok, ls = run('rows:B=FAIL,*=PASS', tbl(('A', 'FAIL'), ('B', 'FAIL')))
     case('a wildcard catches an unnamed row that is not what it says', (False, True),
-         (ok, any('every unnamed row is PASS' in l for l in ls)))
+         (ok, 'every unnamed row is PASS' in '\n'.join(ls)))
 
     ok, ls = run('rows:A=SOMETIMES', tbl(('A', 'PASS')))
     case('an unknown status is refused', (False, True), (ok, any('does not parse' in l for l in ls)))
@@ -794,15 +794,15 @@ def self_test():
 
     ok, ls = run('precondition:ENV-KVM', tbl(('ENV-KVM', 'PASS')))
     case('precondition:ENV-KVM reds when the row passed - the simulation did not apply', (False, True),
-         (ok, any('the simulation did not apply' in l for l in ls)))
+         (ok, 'the simulation did not apply' in '\n'.join(ls)))
 
     ok, ls = run('precondition:ENV-KVM', env_row + tbl(('A', 'PASS')))
     case('precondition:ENV-KVM reds when app rows were written anyway', (False, True),
-         (ok, any('must not produce app rows' in l for l in ls)))
+         (ok, 'must not produce app rows' in '\n'.join(ls)))
 
     ok, ls = run('precondition:ENV-KVM', tbl(('A', 'PASS')))
     case('precondition:ENV-KVM reds when the ENV row was never written', (False, True),
-         (ok, any('never wrote ENV-KVM' in l for l in ls)))
+         (ok, 'never wrote ENV-KVM' in '\n'.join(ls)))
 
     # refused:<row>:<sentence> - the leg's designed outcome is a refusal, so it is green when the gate refuses
     # with the named sentence and red otherwise. Three cases, because the two ways it can lie are different: the
@@ -813,11 +813,11 @@ def self_test():
     ok, ls = run('refused:ENV-KVM:expected PRECONDITION on ENV-KVM and got PASS - the simulation did not apply',
                  env_row)
     case('and reds when the gate stops refusing', (False, True),
-         (ok, any('has stopped happening' in l for l in ls)))
+         (ok, 'has stopped happening' in '\n'.join(ls)))
     ok, ls = run('refused:ENV-KVM:expected PRECONDITION on ENV-KVM and got PASS - the simulation did not apply',
                  env_row + tbl(('A', 'PASS')))
     case('and reds when it refuses for a different reason', (False, True),
-         (ok, any('not with the sentence this entry names' in l for l in ls)))
+         (ok, 'not with the sentence this entry names' in '\n'.join(ls)))
 
     # The guard the entry declares has to be the one the row honoured. Without this the leg greens on a starved
     # host, where the row is PRECONDITION for the host's reason rather than because the mutation ignored the guard.
@@ -828,7 +828,7 @@ def self_test():
     os.environ['GUARDS'] = 'ENV_SIM=noadb'
     ok, ls = run('precondition:ENV-KVM', env_row)
     case('and reds when the row honoured a different guard than the entry declares', (False, True),
-         (ok, any('did not prove the guard was ignored' in l for l in ls)))
+         (ok, 'did not prove the guard was ignored' in '\n'.join(ls)))
     if _saved is None:
         del os.environ['GUARDS']
     else:
@@ -850,18 +850,18 @@ def self_test():
                                   ns + '| R1 | f | NO-SIGNAL | why |\n| R2 | f | PASS | why |\n'
                                        '| R3 | f | NO-SIGNAL | why |\n')])
     case('nosignal reds when a declared row passed', (False, True),
-         (ok, any('R2 is PASS' in l for l in ls)))
-    case('and the PASS count is stated, not just the row', True, any('PASS rows=1' in l for l in ls))
+         (ok, 'R2 is PASS' in '\n'.join(ls)))
+    case('and the PASS count is stated, not just the row', True, 'PASS rows=1' in '\n'.join(ls))
     ok, ls = nosignal_verdict('nosignal:x', DECL,
                               [(r, s, c, e) for r, s, c, e in parse_rows(
                                   ns + '| R1 | f | NO-SIGNAL | why |\n| R2 | f | FAIL | why |\n'
                                        '| R3 | f | NO-SIGNAL | why |\n')])
-    case('nosignal reds when a declared row failed', (False, True), (ok, any('FAIL rows=1' in l for l in ls)))
+    case('nosignal reds when a declared row failed', (False, True), (ok, 'FAIL rows=1' in '\n'.join(ls)))
     ok, ls = nosignal_verdict('nosignal:x', DECL,
                               [(r, s, c, e) for r, s, c, e in parse_rows(
                                   ns + '| R1 | f | NO-SIGNAL | why |\n| R3 | f | NO-SIGNAL | why |\n')])
     case('nosignal reds on a declared row the run never wrote', (False, True),
-         (ok, any('R2 is declared by the script and the run never wrote it' in l for l in ls)))
+         (ok, 'R2 is declared by the script and the run never wrote it' in '\n'.join(ls)))
     ok, ls = nosignal_verdict('nosignal:x', [],
                               [(r, s, c, e) for r, s, c, e in parse_rows(ns)])
     case('nosignal reds when the script declares nothing, rather than passing on an empty set', (False, True),
@@ -892,18 +892,18 @@ def self_test():
                                        '| R2 | f | NO-SIGNAL | not measured: the fixture never opened |\n'
                                        '| R3 | f | PASS | e |\n')], [], [])
     case('measured reds on a NO-SIGNAL row and names it', (False, True),
-         (ok, any('R2 is NO-SIGNAL' in l for l in ls)))
+         (ok, 'R2 is NO-SIGNAL' in '\n'.join(ls)))
     ok, ls = measured_verdict('measured:x', DECL,
                               [(r, s, c, e) for r, s, c, e in parse_rows(
                                   MNS + '| R1 | f | MANUAL | NO-SIGNAL: the picker never opened |\n'
                                        '| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')], [], [])
     case('a resn row written MANUAL with NO-SIGNAL in its evidence still reds the gate form', (False, True),
-         (ok, any('R1 is NO-SIGNAL' in l for l in ls)))
+         (ok, 'R1 is NO-SIGNAL' in '\n'.join(ls)))
     ok, ls = measured_verdict('measured:x', DECL,
                               [(r, s, c, e) for r, s, c, e in parse_rows(
                                   MNS + '| R1 | f | PASS | e |\n| R3 | f | PASS | e |\n')], [], [])
     case('measured reds on a declared row the run never wrote', (False, True),
-         (ok, any('R2 is declared by the script and the run never wrote it' in l for l in ls)))
+         (ok, 'R2 is declared by the script and the run never wrote it' in '\n'.join(ls)))
     ok, ls = measured_verdict('measured:x', [],
                               [(r, s, c, e) for r, s, c, e in parse_rows(MNS + '| R1 | f | PASS | e |\n')],
                               [], [])
@@ -914,46 +914,46 @@ def self_test():
                                   MNS + '| R1 | f | PASS | e |\n| R2 | f | MANUAL | a human looks at this |\n'
                                        '| R3 | f | PASS | e |\n')], [], [])
     case('a MANUAL row is not NO-SIGNAL: it greens the gate form and is printed by id', (True, True),
-         (ok, any('MANUAL rows (a human judgement, not a measurement): R2' in l for l in ls)))
+         (ok, 'MANUAL rows (a human judgement, not a measurement): R2' in '\n'.join(ls)))
     ok, ls = measured_verdict('measured:x', DECL,
                               [(r, s, c, e) for r, s, c, e in parse_rows(
                                   MNS + '| R1 | f | NO-SIGNAL | why |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
                               [('R1', 'this device has no such menu. Allowance until 2099-01-01')], [])
     case('a NO-SIGNAL the script names with a reason greens, and the allowance is printed', (True, True),
-         (ok, any('R1 is NO-SIGNAL and the script allows it' in l for l in ls)))
+         (ok, 'R1 is NO-SIGNAL and the script allows it' in '\n'.join(ls)))
     ok, ls = measured_verdict('measured:x', DECL,
                               [(r, s, c, e) for r, s, c, e in parse_rows(
                                   MNS + '| R1 | f | NO-SIGNAL | why |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
                               [('R1', 'this device has no such menu')], [])
     case('an undated allowance that is actually used reds: a NO-SIGNAL row may not slide out on an exemption with no '
          'end', (False, True),
-         (ok, any('R1 declares an allowance with no expiry' in l for l in ls)))
+         (ok, 'R1 declares an allowance with no expiry' in '\n'.join(ls)))
     ok, ls = measured_verdict('measured:x', DECL,
                               [(r, s, c, e) for r, s, c, e in parse_rows(
                                   MNS + '| R1 | f | PASS | e |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
                               [], [('R1', 'it carries no reason: an exception has to say why')])
     case('a no-signal allowance with no reason is a defect', (False, True),
-         (ok, any('carries no reason' in l for l in ls)))
+         (ok, 'carries no reason' in '\n'.join(ls)))
     ok, ls = measured_verdict('measured:x', DECL,
                               [(r, s, c, e) for r, s, c, e in parse_rows(
                                   MNS + '| R1 | f | PASS | e |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
                               [('ZZZ9', 'a row this script does not declare')], [])
     case('an allowance for an id the script does not declare reds, and the count says it covered nothing',
          (False, True),
-         (ok, any('ZZZ9 is marked no-signal allowed and the script does not declare that row' in l for l in ls)))
+         (ok, 'ZZZ9 is marked no-signal allowed and the script does not declare that row' in '\n'.join(ls)))
     ok, ls = measured_verdict('measured:x', DECL,
                               [(r, s, c, e) for r, s, c, e in parse_rows(
                                   MNS + '| R1 | f | PASS | e |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
                               [('R2', 'this device has no such menu')], [])
     case('an allowance no row needed is printed, not red, and the count separates allowed from used', (True, True),
-         (ok, any('no-signal allowed by the script=1 (used this run=0)' in l for l in ls)
+         (ok, 'no-signal allowed by the script=1 (used this run=0)' in '\n'.join(ls)
               and any('allowance for R2 was not needed in this run' in l for l in ls)))
     ok, ls = measured_verdict('measured:x', DECL,
                               [(r, s, c, e) for r, s, c, e in parse_rows(
                                   MNS + '| R1 | f | NO-SIGNAL | why |\n| R2 | f | NO-SIGNAL | why |\n'
                                        '| R3 | f | NO-SIGNAL | why |\n')], [], [])
     case('a ledger of nothing but NO-SIGNAL reds every row and says no measurement was produced', (False, True),
-         (ok, any('may not count it as coverage' in l for l in ls)))
+         (ok, 'may not count it as coverage' in '\n'.join(ls)))
     ok, ls = run('measured:no_such_script_here.sh', tbl(('A', 'PASS')))
     case('measured on a script that is not there reds instead of passing quietly', (False, True),
          (ok, any('cannot read' in l for l in ls)))
@@ -961,6 +961,12 @@ def self_test():
                               [(r, s, c, e) for r, s, c, e in parse_rows(
                                   MNS + '| R1 | f | PASS | e |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
                               [('R2', 'this device has no such menu. Allowance until 2020-01-01')], [])
+    # THIS ONE STAYS AS WRITTEN, AND IT IS NAMED RATHER THAN COUNTED DEAD. It requires BOTH phrases on the SAME line,
+    # which is the assertion - an expiry message that says the date but not why, or why but not the date, is a different
+    # message - and neither the joined-string form nor a list count moves under the inversion, because the phrases sit on
+    # one line in every fixture. Rewriting it to a per-output check would make it flippable by making it test something
+    # the case does not assert, and a weaker check that flips is worse than a stronger one that does not. mutation_harness
+    # --name-silent reports it as insensitive by form for exactly this reason.
     case('an allowance past its until date reds, with the date and the reason in the message', (False, True),
          (ok, any('expired on 2020-01-01' in l and 'this device has no such menu' in l for l in ls)))
     ok, ls = measured_verdict('measured:x', DECL,
@@ -968,7 +974,7 @@ def self_test():
                                   MNS + '| R1 | f | PASS | e |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
                               [('R2', 'this device has no such menu. Allowance until 2099-01-01')], [])
     case('an allowance inside its until date is a note, not a red', (True, True),
-         (ok, any('expires on 2099-01-01' in l for l in ls)))
+         (ok, 'expires on 2099-01-01' in '\n'.join(ls)))
     # THE FOUR SHAPES OF A DATE IN A DECLARATION, and the fourth is the one that matters: a block that names two
     # different dates does not say when the allowance ends, so it is a red rather than a pick. "until 2026-12-18,
     # previously until 2026-12-15" is a shape a person writes, and a reader that takes one of them silently loosens or
