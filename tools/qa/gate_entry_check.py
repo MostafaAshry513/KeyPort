@@ -7,6 +7,21 @@ regression: it costs a night of everyone's trust in the colour and sends the sea
 exist. A row that has never passed on its own cannot be in the gate, because the gate's job is to say whether the tree
 regressed, and a member with no prior pass has no baseline to regress from.
 
+WHO CALLS THIS, AND WHY THE LIST IS HERE. The rule below applies to EVERY caller, not to the one in front of you: an
+--mode pre run without --cache refuses with exit 2, whoever is asking and whatever token it holds. That rule was written
+against a single caller and then redded a second one within four minutes (gate 50341674025), because a population
+inferred from the sample in front of us is not a population. So the callers are enumerated here, with the shape each one
+passes, and a commit that adds a caller adds its line in the same commit:
+  .github/workflows/qa-full-gate.yml   Host checks: --self-test, then bare `gate_entry_check.py` (mode defaults to pre).
+                                       Needs --cache like every other pre caller.
+  .github/workflows/qa-gate-entry.yml  --self-test, then --mode post --run <id> (post: the network path is the point,
+                                       that job has a token and is verifying one run's own ledgers), else bare (pre).
+  tools/qa/host_all.py                 'entry check cached' passes --mode pre --cache .entry-cache; the subject that
+                                       runs the bare form needs the same.
+  --self-test                          every case in this file, and it must not need a cache to run.
+A caller that has a token is not an exception. The network path is what this item exists to remove, and a hole cut for
+one caller is how a rule stops being a rule.
+
 WHAT AN ENTRY HAS TO CARRY, and why each field is there rather than trusting a run's conclusion:
   script          the gate script the entry is about, and it must be one the gate actually runs.
   basis           "solo" = the cited run's job list was a single rows job for this script; "gate" = the pass came from
