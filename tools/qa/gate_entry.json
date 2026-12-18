@@ -326,7 +326,6 @@
    "row_ids_sha256": "43b12a72afcd276cadb16a3ddf269d8e96710afd0d83ce6a90d1471c570dfffe",
    "same_rows_as": 50081056021,
    "date": "2026-12-18",
-   "solo_jobs": 1,
    "product_commit_rewritten_as": {
     "old_commit": "07c15ab894a0febd55e2a20f996558655a7294f0",
     "old_tree": "606dcc26e86c8694739e01003b3932411353683b",
@@ -450,8 +449,7 @@
    "sources_sha256": "cc9351974d140a1214597a16a2871004e98ac5088bc064bfcd7a7cea9b4bc652",
    "row_ids_sha256": "14c052cd80142e7ae1a623471de0d5ecbb7713e365ab04701dd503c7f0247aaf",
    "same_rows_as": 49969444456,
-   "date": "2026-12-18",
-   "solo_jobs": 1
+   "date": "2026-12-18"
   },
   {
    "script": "pty_rows.sh",
@@ -836,8 +834,7 @@
    "sources_sha256": "728796a3e3ad02b7d2467ed06aa3d251ebf5a9a8e73c26b16f651f9a109c01a6",
    "row_ids_sha256": "a3a95b5dc8b502d4c22d1ffa14736319770c4a19139dc8186af6249da7a6c6ae",
    "same_rows_as": 49969444456,
-   "date": "2026-12-18",
-   "solo_jobs": 1
+   "date": "2026-12-18"
   },
   {
    "script": "land_keyboard_flow.sh",
