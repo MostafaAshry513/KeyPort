@@ -12,7 +12,12 @@ WHAT AN ENTRY HAS TO CARRY, and why each field is there rather than trusting a r
   basis           "solo" = the cited run's job list was a single rows job for this script; "gate" = the pass came from
                   a full-gate run, which is what the eleven entries written on 2026-12-07 record. Entries dated from
                   2026-12-08 on must be "solo": the field then says what its name says.
-  solo_jobs       for a solo entry, 1. A solo pass that ran more than one rows job is not a solo pass.
+  solo_jobs       for a solo entry, 1, and for nothing else. A solo pass that ran more than one rows job is not a
+                  solo pass - and the field is a claim about how the entry is certified NOW, not a record of how it was
+                  first certified: when a gate run re-certifies a script, basis becomes gate-same-rows and solo_jobs
+                  goes with it, because "solo_jobs: 1" beside "basis: gate-same-rows" describes a pass that is not the
+                  one the entry rests on. Keeping it as history would need a second field with its own sentence; until
+                  something reads a history, a field that reads as current must be current.
   row             "PASS", taken from the row text. A run's colour is not evidence: GATE_STRICT counts only `| FAIL |`
                   lines, so a dispatch whose row came back NO-SIGNAL exits green and would otherwise mint an entry for
                   a row that measured nothing.
@@ -1097,6 +1102,15 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
         if basis == "solo" and e.get("solo_jobs") != 1:
             problems.append("%s claims a solo pass but solo_jobs is %r: a solo pass is one rows job"
                             % (s, e.get("solo_jobs")))
+        # THE OTHER DIRECTION, AND IT IS THE ONE THAT ACTUALLY HAPPENS. A re-certified entry keeps its solo_jobs when a
+        # block is written over it, and then the field describes a pass the entry no longer rests on - a false statement
+        # no reader could catch, because it sits next to a basis that contradicts it. Named here so the answer to "is
+        # solo_jobs current or historical" is enforced rather than remembered: it is current, and a gate-certified entry
+        # does not carry it.
+        if basis != "solo" and e.get("solo_jobs") is not None:
+            problems.append("%s is certified by %r and still carries solo_jobs %r: solo_jobs describes a solo pass, and "
+                            "this entry does not rest on one - take the field out when the gate re-certifies it"
+                            % (s, basis, e.get("solo_jobs")))
         if basis == "gate" and str(e.get("date", "")) >= SOLO_REQUIRED_FROM:
             problems.append("%s is dated %s and claims a full-gate pass: from %s an entry has to come from a solo "
                             "dispatch" % (s, e.get("date"), SOLO_REQUIRED_FROM))
@@ -1831,6 +1845,10 @@ def self_test():
         ("gate basis dated today", write("gatebasis.json", [entry("a_rows.sh", basis="gate", solo_jobs=None),
                                                             entry("b_rows.sh")]), {}, 1),
         ("solo with two jobs", write("solotwo.json", [entry("a_rows.sh", solo_jobs=2), entry("b_rows.sh")]), {}, 1),
+        # THE SHAPE THAT ACTUALLY HAPPENS: a re-certified entry that kept its solo_jobs. It reads as a solo claim beside a
+        # basis that says otherwise, and nothing caught it before this case existed.
+        ("gate re-certified entry still carrying solo_jobs",
+         write("sologate.json", [entry("a_rows.sh", basis="gate-same-rows", solo_jobs=1), entry("b_rows.sh")]), {}, 1),
         ("script changed since", write("chg.json", [entry("a_rows.sh", script_sha256="1" * 64),
                                                     entry("b_rows.sh")]), {}, 1),
         ("gate basis from yesterday", write("oldgate.json", [entry("a_rows.sh", basis="gate", solo_jobs=None,
