@@ -17,6 +17,7 @@ this tree uses.
 """
 import os
 import re
+import shutil
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -25,7 +26,15 @@ DEF_RE = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)\(\)', re.M)
 # A call is a name in COMMAND POSITION after comments and quoted strings are gone: start of line, after a separator, after a
 # shell keyword that opens a command, or inside a substitution. Prose in comments and text in strings are the noise this
 # avoids - without that, "one", "row" and "written" appear thousands of times and the check is worthless.
-CALL_RE = re.compile(r'(?:^|[;&|({]|\b(?:then|do|else|elif|if|while|until|!))\s*\$?\(?\s*([a-z][a-z0-9_]*)\b')
+# A CALL IS A NAME IN COMMAND POSITION, AND FOUR THINGS THAT LOOK LIKE ONE ARE NOT. The regex states the position; the
+# filters state what is not a call: an assignment (name=), a case label (a line that starts "name)"), an optional hook the
+# file tests for with declare -F / type -t / command -v, and an external command (on PATH, or adb, which is the device tool
+# and is never on the checker's PATH by design). Without them a library's `bad=0` read as a call to bad(), `v=$($AD ...)`
+# as a call to v(), `ok)` as a call to ok(), and every `sleep 1` as a helper no closure could ever define - 151 of the 448
+# accepted baseline findings were sleep and 97 were adb.
+CALL_RE = re.compile(r'(?:^|[;&|({]|\b(?:then|do|else|elif|if|while|until|!))\s*\$?\(?\s*([a-z][a-z0-9_]*)\b(?!\s*[-+*/]?=)')
+HOOK_RE = re.compile(r'\b(?:declare\s+-F|type\s+-t|command\s+-v)\s+([a-z][a-z0-9_]*)')
+EXTERNAL = {'adb'}
 STRING_RE = re.compile(r"'[^']*'|\"[^\"]*\"")
 SRC_RE = re.compile(r'^\s*\.\s+"?\$\(dirname "\$0"\)/(lib/[^"]+)"?', re.M)
 SRC_ANY = re.compile(r'^\s*\.\s+"?\$\(dirname "\$\{?BASH_SOURCE\[0\]\}?"\)/(lib/[^"]+)"?', re.M)
@@ -56,9 +65,11 @@ def commands(path):
     heredocs can only remove findings, never add them, and a removed finding leaves its baseline line stale rather than
     red - the baseline over-states and never quietly passes a real gap.
     """
+    text = read(path)
+    hooks = set(HOOK_RE.findall(text))
     out = set()
     delim = None
-    for line in read(path).splitlines():
+    for line in text.splitlines():
         if delim is not None:
             if line.strip() == delim:
                 delim = None
@@ -68,7 +79,14 @@ def commands(path):
             delim = m.group(1)
         line = re.sub(r'(^|\s)#.*$', '', line)
         line = STRING_RE.sub(' ', line)
-        out |= set(CALL_RE.findall(line))
+        for m in CALL_RE.finditer(line):
+            name = m.group(1)
+            # A CASE LABEL IS NOT A CALL: "ok) if ..." opens an arm, and the arm's body is what runs.
+            if not line[:m.start(1)].strip() and line[m.end(1):m.end(1) + 1] == ')':
+                continue
+            if name in hooks or name in EXTERNAL or shutil.which(name):
+                continue
+            out.add(name)
     return out
 
 
@@ -164,6 +182,32 @@ def self_test():
     case('a real call beside the heredoc is still a finding on the driver that lacks it',
          [g for g in got2 if g[0] == 'e.sh'] == [('e.sh', 'y.inc.sh', 'helper_a')])
     case('the heredoc body does not hide the call that follows it', any(g[0] == 'e.sh' for g in got2))
+    # FIVE SHAPES THAT LOOK LIKE A CALL AND ARE NOT, AND THE ONE THAT IS. Each was a real false positive on a real library
+    # (anr.inc.sh's `v=$($AD ...)`, dump.inc.sh's `ok)` and `local ... why` and `declare -F hidekb && hidekb` and `sleep`,
+    # exit_tail.inc.sh's `bad=0`), and the positive case sits in the same fixture, so a rule that quietly swallowed real
+    # calls could not pass by being quiet.
+    open(os.path.join(d, 'lib', 'z.inc.sh'), 'w').write(
+        'shapes() {\n'
+        '  v=$($AD shell settings get global hide_error_dialogs)\n'
+        '  bad=0\n'
+        '  local f=${DUMP_STATS:-x} why\n'
+        '  _dump_log "$name" ok "$attempt"\n'
+        '  case "$1" in ok) return 0;; esac\n'
+        '  declare -F hidekb >/dev/null && hidekb\n'
+        '  sleep 1\n'
+        '  helper_b\n'
+        '}\n')
+    open(os.path.join(d, 'f.sh'), 'w').write('. "$(dirname "$0")/lib/z.inc.sh"\nhelper_b() { :; }\n')
+    open(os.path.join(d, 'g.sh'), 'w').write('. "$(dirname "$0")/lib/z.inc.sh"\n')
+    was, ROOT = ROOT, d
+    try:
+        got3 = findings()
+    finally:
+        ROOT = was
+    case('a driver that defines the one real call is quiet, and none of the five shapes is a finding',
+         not [g for g in got3 if g[0] == 'f.sh'])
+    case('the real call beside the five shapes is still a finding on the driver that lacks it',
+         [g for g in got3 if g[0] == 'g.sh'] == [('g.sh', 'z.inc.sh', 'helper_b')])
     # THE BASELINE'S OWN GUARD: a file that declares a size it does not hold, or declares none, must red rather than pass.
     case('a baseline with no declared count reds', baseline_problem({('a', 'b', 'c')}, None) is not None)
     case('a baseline holding more than it declares reds', baseline_problem({('a', 'b', 'c')}, 0) is not None)
