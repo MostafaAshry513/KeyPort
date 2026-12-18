@@ -34,6 +34,7 @@ WHAT IT IS NOT
 USAGE
   python3 tools/qa/mutation_harness.py                 # every subject
   python3 tools/qa/mutation_harness.py --only NAME     # one file (with or without its extension)
+  python3 tools/qa/mutation_harness.py --only NAME --name-silent   # and name each flip that changed nothing
   python3 tools/qa/mutation_harness.py --self-test
 """
 import json
@@ -336,7 +337,7 @@ def first_changed_line(before_seg, after_seg):
     return (bl[0].strip() if bl else ''), (al[0].strip() if al else '')
 
 
-def check_python(path):
+def check_python(path, name_silent=False):
     """Every case the subject declares must be able to fail ON ITS OWN, and a flip that changes nothing is not a case.
 
     Flipping one case and requiring a non-zero exit is satisfiable by a subject with one live counter and seven dead ones:
@@ -408,6 +409,12 @@ def check_python(path):
                 suspects.append((line, seg, new_lines[0].strip()[:70]))
             else:
                 silent += 1
+                # A COUNT YOU CANNOT NAME IS HOW A LIST OF FORTY-FOUR BECOMES COSMETIC BY DEFAULT. The todo that sends a
+                # reader here asks, for each silent flip, whether the case asserts something observable or is not an
+                # assertion at all - and it cannot be worked from a number. Named only when asked, because the walk's
+                # normal output is read by a prepush pass and by a gate and stays as it was.
+                if name_silent:
+                    print('  SILENT line %d: %s' % (line, seg.strip()[:110]))
     finally:
         if os.path.exists(mut):
             os.remove(mut)
@@ -807,6 +814,33 @@ if __name__ == '__main__':
                   'a comparison whose operator is on a later line is measured rather than voiding the subject (%r %r)'
                   % (why_ml, _n)))
 
+    # A SILENT FLIP IS NAMED WHEN ASKED AND NOT OTHERWISE. The todo that sends a reader to the forty-four asks, for each
+    # silent flip, whether the case asserts something observable - a question that cannot be answered from a count. Both
+    # directions are asserted: the flag names the line, and the walk's ordinary output is unchanged, because a prepush
+    # pass reads that output and a new line in it would be a change nobody asked for.
+    import contextlib as _cl2
+    import io as _io2
+    silent_subject = subject('silent.py', '''import sys
+def self_test():
+    unused = (1 == 1)
+    print('ok')
+    return 0
+if __name__ == '__main__':
+    sys.exit(self_test())
+''')
+    _b = _io2.StringIO()
+    with _cl2.redirect_stdout(_b):
+        ok_s, why_s, note_s = check_python(silent_subject, True)
+    named = [l for l in _b.getvalue().splitlines() if 'SILENT line' in l]
+    cases.append((ok_s and len(named) == 1 and '1 flipped with no observable change' in note_s,
+                  '--name-silent names the flip that changed nothing, with its line (%r %r)' % (why_s, note_s)))
+    _b2 = _io2.StringIO()
+    with _cl2.redirect_stdout(_b2):
+        ok_s2, why_s2, note_s2 = check_python(silent_subject)
+    cases.append((ok_s2 and 'SILENT line' not in _b2.getvalue()
+                  and '1 flipped with no observable change' in note_s2,
+                  'without the flag the walk prints no SILENT line and still counts the flip (%r)' % (note_s2,)))
+
     # THE HELPER OPERATOR'S COPY IS THE SAME HAZARD AS THE CASE OPERATOR'S. Both prefixes are cleaned and both are
     # skipped as subjects; the shared list is what makes one edit cover both, so it is asserted on both sides.
     os.makedirs(os.path.join(tmp, 'cleanqa2'))
@@ -1069,6 +1103,7 @@ def main(argv):
               % (len([1 for x in subs if x[0] == 'shell']), len(missing)))
         return 1 if missing else 0
     helper_mode = '--helper' in argv
+    name_silent = '--name-silent' in argv
     # A SHARD IS A SLICE OF THE WALK, SO NO SUBJECT SITS NEAR THE WALL BY DESIGN. The helper walk costs 99s over 89
     # subjects, which is the whole wall the pre-push pass runs in: a subject that costs the wall can never be RECORDED, so
     # the pass skipped it, died inside it, and repeated - six chunks on 16 December. Split into four, each slice is about
@@ -1152,7 +1187,7 @@ def main(argv):
         if helper_mode:
             ok, why, case = check_helper(kind, path)
         else:
-            ok, why, case = check_python(path) if kind == 'python' else check_shell(path)
+            ok, why, case = check_python(path, name_silent) if kind == 'python' else check_shell(path)
         took = time.time() - t0
         if took >= SLOW_SUBJECT_SECONDS:
             print('  slow     %-34s %.1fs' % (name, took))
