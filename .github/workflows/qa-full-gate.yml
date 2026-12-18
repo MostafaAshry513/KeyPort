@@ -335,7 +335,11 @@ jobs:
         if: always()
         run: |
           f=split-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          # A LEDGER'S WEAKEST LINE MUST STILL CARRY THE FACT. The legacy "Tested build: run N" line is what the
+          # aggregate reads with `tail -1` and what ledger_collect parses, so it stays last and keeps its words - but it
+          # now repeats the product sha, because a reader who greps for the line and stops at the first match was getting
+          # a run id and no product at all, which is the ledger's most important fact lost by reading it correctly.
+          if [ -f "$f" ]; then printf '\nTested build: run %s (product %s)\n' "${{ steps.dl.outputs.run }}" "${QA_PRODUCT_SHA:-unknown}" >> "$f"; fi
 
       # A FAIL row inside a green leg used to surface only in the aggregate, after all eleven artifacts were
       # uploaded: the leg that carries the row stayed green and the red landed on a job that measures nothing.
@@ -513,10 +517,12 @@ jobs:
           if [ ! -s split-out/converter-check.txt ]; then C=1; fi
           printf '| APK-STATIC | apk_check.py on the exact APK (no device): %s PASS, %s FAIL (expect 0); the release-APK check DBG1 FAILS by itself when no release APK is given, it is not skipped; converter_tests.py --self-check: %s FAIL row(s) (expect 0) | %s | apk-check.txt, converter-check.txt |\n' "$P" "$F" "$C" "$([ "$F" = 0 ] && [ "$C" = 0 ] && echo PASS || echo FAIL)" >> $f
           # The product line goes first and the legacy "Tested build: run N" line stays last: the aggregate reads that
-          # one with `tail -1`, and two readers of the same file must not disagree about which line is the anchor.
+          # one with `tail -1`, and two readers of the same file must not disagree about which line is the anchor. The
+          # legacy line repeats the product sha for the same reason it exists: a reader who stops at the first match of
+          # "Tested build:" must still be able to tie the rows to a product.
           printf 'apk-static: 1 rows\n\nTested build: product %s, build run %s, harness %s, run %s\n' \
             "${QA_PRODUCT_SHA:-unknown}" "${QA_BUILD_RUN_ID:-unknown}" "${GITHUB_SHA:-unknown}" "${GITHUB_RUN_ID:-unknown}" >> $f
-          printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> $f
+          printf '\nTested build: run %s (product %s)\n' "${{ steps.dl.outputs.run }}" "${QA_PRODUCT_SHA:-unknown}" >> $f
       - uses: actions/upload-artifact@v4
         if: always()
         with:
