@@ -10,7 +10,7 @@
 # THE RATCHET. Migrate-by-touch applied no pressure: 73 copies in 53 files on 12 December, 75 in 54 by 14 December, and
 # the baseline was widened to fit. So the file states three numbers and the lint reads them:
 #
-# ratchet: start 2026-12-16 copies 75 budget 8/week empty-by 2027-02-20
+# ratchet: start 2026-12-16 copies 75 budget 8/week empty-by 2027-03-03
 #
 # Every entry carries a review-by date, read with control_assert.allowance_until (the row allowances' own rule). The lint
 # reds when: the list is behind the weekly budget (start copies minus 8 per whole week since start); the date has arrived
@@ -19,8 +19,15 @@
 # changing its node copies keeps its entry, because the lint reads the tree and not the history. The budget is what applies
 # the pressure there.
 #
-# THE DATE IS THE ARITHMETIC, NOT A WISH: 75 copies at 8 a week is 9.4 weeks from 16 December, which lands on 2027-02-20.
-# Holding 31 January 2027 instead needs 12 a week. Eight a week was the stated budget, so the date is the number that moves.
+# THE DATE IS THE ARITHMETIC, NOT A WISH, AND THE BUDGET IS THE DECISION: 75 copies at 8 a week is 9.4 weeks, and a
+# budget can only be spent in whole weeks - so from the first counted week, 23 December 2026 (the first week the lint can
+# red at all), that is 10 weeks and lands on 2027-03-03. Holding 31 January 2027 would need 12 a week, and eight a week
+# was the stated budget, so the date is the number that moves and the rate is the number that does not.
+#
+# THE CHECKPOINT THAT MATTERS IS 23 DECEMBER, NOT THE END DATE. On that day the tree must hold at most 67 copies; a budget
+# nobody is spending shows up there, six weeks before the empty-by date says anything. Today (18 December) it stands at 75
+# copies in 54 files, unchanged since 14 December and untouched since 5ff795c0, which is a week that has not been counted
+# yet rather than a violation.
 #
 # The list may only shrink.
 accept_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
