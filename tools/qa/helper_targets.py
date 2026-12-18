@@ -43,6 +43,7 @@ TARGETS = {
     # today is not admitted debt, and the walk found it as "1 new" when this file did not carry the line.
     'gate_entry_block.py':          ('plan', 5),
     'entry_preserve.py':            ('findings', 6),
+    'gate_entry_cache.py':          ('verify', 7),
     'aggregate_expected_check.py':  ('check', 1),
     # Sixteen calls, not the two this line read until 2026-12-16: the self_test drives check() over its fixtures, so the
     # count is what a wrapper around check() observes during the run. The old 2 matched neither the file's call sites

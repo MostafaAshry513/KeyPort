@@ -80,6 +80,11 @@ CHECKS = [
     # allow-list is imported from gate_entry_block, so the two cannot drift.
     ('entry preserve', [PY, 'tools/qa/entry_preserve.py', '--base', 'HEAD~1', '--head', 'HEAD'], {}),
     ('entry preserve self-test', [PY, 'tools/qa/entry_preserve.py', '--self-test'], {}),
+    # THE OFFLINE HALF OF THE ENTRY CHECK. gate_entry_check --mode pre reads cited runs over the network and takes ~40s, so
+    # it cannot be a prepush subject; this cache binds each cited run's ledger and build log to its run id and the sha it
+    # was fetched for, and refuses when either disagrees - it never falls back to the network, because a silent fallback
+    # recreates the standing manual step. The self-test is the part that runs here; building the cache needs a token.
+    ('entry cache self-test', [PY, 'tools/qa/gate_entry_cache.py', '--self-test'], {}),
     ('exit_gate_lint', [PY, 'tools/qa/exit_gate_lint.py'], {}),
     ('exit_gate_lint self-test', [PY, 'tools/qa/exit_gate_lint.py', '--self-test'], {}),
     ('mutation provenance self-test', [PY, 'tools/qa/mutation_provenance.py', '--self-test'], {}),
