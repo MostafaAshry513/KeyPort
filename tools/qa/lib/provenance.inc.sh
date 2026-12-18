@@ -20,8 +20,16 @@ stamp_provenance() { # appends the Tested build line to $OUT/results.md
   # dispatch that forgot to pass its inputs from a build that has no sha at all. The two values come from the job environment
   # (qa-multi.yml exports them, falling back to the guard's own answer when the dispatch names no product_sha); when they are
   # absent the line says so, so the gap is actionable rather than anonymous.
+  # A GAP IS NAMED, NOT SHRUGGED: the line says which variable is absent, and a workflow that genuinely has none can say
+  # why through QA_PRODUCT_SHA_GAP rather than leaving a reader to guess. Every workflow that stamps a ledger now exports
+  # both values from the build run it downloaded, so this is a fallback for a case that should stop existing - and if it
+  # fires again it fires with a reason.
   local gap=""
-  [ -n "${QA_PRODUCT_SHA:-}" ] || gap=" (provenance gap: no QA_PRODUCT_SHA in this job's environment)"
+  if [ -z "${QA_PRODUCT_SHA:-}" ]; then
+    gap=" (provenance gap: QA_PRODUCT_SHA is not in this job's environment${QA_PRODUCT_SHA_GAP:+ - $QA_PRODUCT_SHA_GAP})"
+  elif [ -z "${QA_BUILD_RUN_ID:-}" ]; then
+    gap=" (provenance gap: QA_BUILD_RUN_ID is not in this job's environment - the product sha is known but not the build run that produced the apk)"
+  fi
   printf 'Tested build: product %s, build run %s, harness %s, run %s%s\n\n' \
     "${QA_PRODUCT_SHA:-unknown}" "${QA_BUILD_RUN_ID:-unknown}" "${GITHUB_SHA:-unknown}" "${GITHUB_RUN_ID:-unknown}" "$gap" >> "$OUT/results.md"
 }
