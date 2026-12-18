@@ -22,6 +22,8 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+. "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+stamp_provenance || true
 # A ROW THAT CANNOT CHOOSE ITS APK HAS NOT MEASURED ANYTHING. Both resolutions below used to take the first file the
 # filesystem offered, so an artifact tree holding two app-debug.apk had one of them installed and measured with nothing in
 # the row to say which. The refusal is a row and not an exit: the run reached a real question it cannot answer, which is

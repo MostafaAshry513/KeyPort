@@ -42,8 +42,8 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - ACCEPT-ZZ: accept_rows.sh:231
 - AF-FIRSTOPEN: r03_tab_rows.sh:155
 - AF-FIRSTOPEN-EXPLAIN: r03_tab_rows.sh:201
-- AR-BACKSPACE-LAND: arabic_ime_rows.sh:159
-- AR-SOFTKEY-HAND: arabic_ime_rows.sh:169
+- AR-BACKSPACE-LAND: arabic_ime_rows.sh:161
+- AR-SOFTKEY-HAND: arabic_ime_rows.sh:171
 - E1: NO DECLARATION
 - E2: NO DECLARATION
 - E3: NO DECLARATION
@@ -108,7 +108,7 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - HF1: qa_touch.sh:569
 - HF2: qa_touch.sh:572
 - HF3: qa_touch.sh:574
-- IM-OVERLAY: ime_overlay_rows.sh:75, ime_overlay_rows.sh:79, ime_overlay_rows.sh:80, ime_overlay_rows.sh:107, ime_overlay_rows.sh:114, ime_overlay_rows.sh:117, ime_overlay_rows.sh:124
+- IM-OVERLAY: ime_overlay_rows.sh:77, ime_overlay_rows.sh:81, ime_overlay_rows.sh:82, ime_overlay_rows.sh:109, ime_overlay_rows.sh:116, ime_overlay_rows.sh:119, ime_overlay_rows.sh:126
 - L3: landscape_rows.sh:329
 - L4: landscape_rows.sh:369
 - L6: landscape_rows.sh:213, landscape_rows.sh:218, landscape_rows.sh:223, landscape_rows.sh:241
@@ -134,7 +134,7 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R08-KEYBINDINGS: run_f01_f22.sh:2304
 - R08-USER-BINDING: run_f01_f22.sh:2311
 - R09-REPLACE: run_f01_f22.sh:2291
-- R15-LAYOUT-LINE: tablet_rows.sh:138
+- R15-LAYOUT-LINE: tablet_rows.sh:140
 - R15a-VIEW-FILE: r15a_rows.sh:103
 - R15a-VIEW-TEXT: r15a_rows.sh:101
 - R16a-COLD-MEDIAN: r16_rows.sh:119

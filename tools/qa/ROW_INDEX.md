@@ -109,12 +109,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ANR-TRACE | run_f01_f22.sh | 361 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
 | ANR-TRACE | run_f01_f22.sh | 362 | manual | - | ANR_TRACE_OLDER (proximity) | R16 |
 | ANR-TRACE | run_f01_f22.sh | 363 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
-| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 159 | asserting | - | BD3 | - |
-| AR-CARET-LAND | arabic_ime_rows.sh | 145 | asserting | - | ARX | - |
-| AR-FIXTURE | arabic_ime_rows.sh | 133 | asserting | - | ARDEV | - |
-| AR-LAND-VIS | arabic_ime_rows.sh | 168 | manual | - | ARS | - |
-| AR-SAVE-ARABIC | arabic_ime_rows.sh | 165 | asserting | - | ARS | - |
-| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 169 | manual | - | ARS | - |
+| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 161 | asserting | - | BD3 | - |
+| AR-CARET-LAND | arabic_ime_rows.sh | 147 | asserting | - | ARX | - |
+| AR-FIXTURE | arabic_ime_rows.sh | 135 | asserting | - | ARDEV | - |
+| AR-LAND-VIS | arabic_ime_rows.sh | 170 | manual | - | ARS | - |
+| AR-SAVE-ARABIC | arabic_ime_rows.sh | 167 | asserting | - | ARS | - |
+| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 171 | manual | - | ARS | - |
 | ASP-ESC-GUARD | stack_restore_rows.sh | 322 | manual | - | - | F17b |
 | ASP-ESC-GUARD | stack_restore_rows.sh | 324 | asserting | - | - | F17b |
 | ASP-FILE | stack_restore_rows.sh | 342 | manual | - | PYN2 (proximity) | F17b |
@@ -124,17 +124,17 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ASP-TAB-GUARD | stack_restore_rows.sh | 333 | asserting | - | - | F17b |
 | ASP-WARMUP | stack_restore_rows.sh | 236 | manual | - | - | F17b |
 | ASP-WARMUP | stack_restore_rows.sh | 238 | asserting | - | - | F17b |
-| BAR-CLIP-COPY | bar_clipboard_rows.sh | 241 | asserting | - | CC2 | - |
-| BAR-CLIP-PASTE | bar_clipboard_rows.sh | 250 | asserting | - | CC2 | - |
-| BAR-EDITOR-SEL-UNTOUCHED | bar_clipboard_rows.sh | 298 | asserting | - | - | - |
-| BAR-FIND-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 269 | control | - | - | - |
-| BAR-FIND-SEL | bar_clipboard_rows.sh | 258 | asserting | - | CC2 | - |
-| BAR-FIXTURE | bar_clipboard_rows.sh | 180 | asserting | - | - | - |
-| BAR-GOTO-SEL | bar_clipboard_rows.sh | 288 | asserting | - | - | - |
-| BAR-IME-LAND-SEL | bar_clipboard_rows.sh | 329 | asserting | - | - | - |
-| BAR-SEL-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 210 | control | - | - | - |
-| BAR-SEL-CTRL-A-TYPE | bar_clipboard_rows.sh | 199 | control | - | - | - |
-| BAR-SEL-DRAWN | bar_clipboard_rows.sh | 216 | manual | - | - | - |
+| BAR-CLIP-COPY | bar_clipboard_rows.sh | 243 | asserting | - | CC2 | - |
+| BAR-CLIP-PASTE | bar_clipboard_rows.sh | 252 | asserting | - | CC2 | - |
+| BAR-EDITOR-SEL-UNTOUCHED | bar_clipboard_rows.sh | 300 | asserting | - | - | - |
+| BAR-FIND-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 271 | control | - | - | - |
+| BAR-FIND-SEL | bar_clipboard_rows.sh | 260 | asserting | - | CC2 | - |
+| BAR-FIXTURE | bar_clipboard_rows.sh | 182 | asserting | - | - | - |
+| BAR-GOTO-SEL | bar_clipboard_rows.sh | 290 | asserting | - | - | - |
+| BAR-IME-LAND-SEL | bar_clipboard_rows.sh | 331 | asserting | - | - | - |
+| BAR-SEL-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 212 | control | - | - | - |
+| BAR-SEL-CTRL-A-TYPE | bar_clipboard_rows.sh | 201 | control | - | - | - |
+| BAR-SEL-DRAWN | bar_clipboard_rows.sh | 218 | manual | - | - | - |
 | BC0 | breadcrumb_rows.sh | 153 | asserting | - | - | - |
 | BC1 | breadcrumb_rows.sh | 128 | asserting | - | - | - |
 | BC2 | breadcrumb_rows.sh | 133 | asserting | - | - | - |
@@ -151,21 +151,21 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BOOT | preview_scale.sh | 201 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 115 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 143 | asserting | - | BOOT_ROWS (proximity) | - |
-| BRACKET-AUTOCLOSE | bracket_rows.sh | 250 | asserting | - | - | - |
-| BRACKET-ENCLOSE | bracket_rows.sh | 283 | asserting | - | - | - |
-| BRACKET-ENTER | bracket_rows.sh | 264 | asserting | - | - | - |
-| BRACKET-FIXTURE | bracket_rows.sh | 204 | asserting | - | - | - |
-| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 218 | manual | - | CH | F18 |
+| BRACKET-AUTOCLOSE | bracket_rows.sh | 252 | asserting | - | - | - |
+| BRACKET-ENCLOSE | bracket_rows.sh | 285 | asserting | - | - | - |
+| BRACKET-ENTER | bracket_rows.sh | 266 | asserting | - | - | - |
+| BRACKET-FIXTURE | bracket_rows.sh | 206 | asserting | - | - | - |
 | BRACKET-JUMP-CHANNEL | bracket_rows.sh | 220 | manual | - | CH | F18 |
-| BRACKET-JUMP-COMMENT | bracket_rows.sh | 237 | asserting | - | CH (proximity) | F18 |
-| BRACKET-JUMP-NONE | bracket_rows.sh | 241 | asserting | - | CH (proximity) | F18 |
-| BRACKET-JUMP-SAME | bracket_rows.sh | 229 | asserting | - | CH (proximity) | F18 |
-| BRACKET-JUMP-STRING | bracket_rows.sh | 233 | asserting | - | CH (proximity) | F18 |
-| BRACKET-NOSTRING | bracket_rows.sh | 292 | asserting | - | - | - |
-| BRACKET-ONECHAR | bracket_rows.sh | 299 | asserting | - | - | - |
-| BRACKET-PLAINCLOSE | bracket_rows.sh | 305 | asserting | - | - | - |
-| BRACKET-SOFTKEY-HAND | bracket_rows.sh | 307 | manual | - | - | - |
-| BRACKET-SURROUND | bracket_rows.sh | 272 | asserting | - | - | - |
+| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 222 | manual | - | CH | F18 |
+| BRACKET-JUMP-COMMENT | bracket_rows.sh | 239 | asserting | - | CH (proximity) | F18 |
+| BRACKET-JUMP-NONE | bracket_rows.sh | 243 | asserting | - | CH (proximity) | F18 |
+| BRACKET-JUMP-SAME | bracket_rows.sh | 231 | asserting | - | CH (proximity) | F18 |
+| BRACKET-JUMP-STRING | bracket_rows.sh | 235 | asserting | - | CH (proximity) | F18 |
+| BRACKET-NOSTRING | bracket_rows.sh | 294 | asserting | - | - | - |
+| BRACKET-ONECHAR | bracket_rows.sh | 301 | asserting | - | - | - |
+| BRACKET-PLAINCLOSE | bracket_rows.sh | 307 | asserting | - | - | - |
+| BRACKET-SOFTKEY-HAND | bracket_rows.sh | 309 | manual | - | - | - |
+| BRACKET-SURROUND | bracket_rows.sh | 274 | asserting | - | - | - |
 | CARET-READY | caret_rows.sh | 476 | asserting | - | ED00 (proximity; the row reads ANRROW) | F08 |
 | CLOSE1 | qa_touch.sh | 407 | asserting | - | N1D | - |
 | COLD-TYPE-CTL | caret_rows.sh | 1098 | control | - | - | R06 |
@@ -586,13 +586,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | HF5 | qa_touch.sh | 583 | manual | - | LB | - |
 | HF6 | qa_touch.sh | 585 | asserting | - | LB | - |
 | IDENTITY | preview_scale.sh | 182 | asserting | - | - | - |
-| IM-OVERLAY | ime_overlay_rows.sh | 75 | asserting | - | - | - |
-| IM-OVERLAY | ime_overlay_rows.sh | 79 | asserting | - | - | - |
-| IM-OVERLAY | ime_overlay_rows.sh | 80 | asserting | - | - | - |
-| IM-OVERLAY | ime_overlay_rows.sh | 107 | asserting | - | - | - |
-| IM-OVERLAY | ime_overlay_rows.sh | 114 | asserting | - | - | - |
-| IM-OVERLAY | ime_overlay_rows.sh | 117 | asserting | - | - | - |
-| IM-OVERLAY | ime_overlay_rows.sh | 124 | asserting | - | - | - |
+| IM-OVERLAY | ime_overlay_rows.sh | 77 | asserting | - | - | - |
+| IM-OVERLAY | ime_overlay_rows.sh | 81 | asserting | - | - | - |
+| IM-OVERLAY | ime_overlay_rows.sh | 82 | asserting | - | - | - |
+| IM-OVERLAY | ime_overlay_rows.sh | 109 | asserting | - | - | - |
+| IM-OVERLAY | ime_overlay_rows.sh | 116 | asserting | - | - | - |
+| IM-OVERLAY | ime_overlay_rows.sh | 119 | asserting | - | - | - |
+| IM-OVERLAY | ime_overlay_rows.sh | 126 | asserting | - | - | - |
 | IME-KEYS | fold_mc_rows.sh | 183 | manual | - | - | - |
 | IME-KEYS | fold_mc_rows.sh | 185 | asserting | - | - | - |
 | IME-MC | fold_mc_rows.sh | 162 | asserting | - | - | - |
@@ -1004,21 +1004,21 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R12-RENAME | r12_rows.sh | 331 | asserting | - | R_CALL | R12 |
 | R12INSTALL | r12_rows.sh | 297 | asserting | - | - | - |
 | R12PRE | r12_rows.sh | 296 | asserting | - | - | - |
-| R15-FIXTURE | tablet_rows.sh | 116 | asserting | - | - | - |
-| R15-LAYOUT-LINE | tablet_rows.sh | 138 | asserting | - | ANY | - |
-| R15MENU-411-OVERFLOW | tablet_rows.sh | 209 | asserting | - | OFF | - |
-| R15MENU-411-VIS | tablet_rows.sh | 210 | manual | - | OFF | - |
-| R15MENU-LAND-ROW | tablet_rows.sh | 192 | asserting | - | CW | - |
-| R15MENU-LAND-VIS | tablet_rows.sh | 193 | manual | - | CW | - |
-| R15SHORT-ALIVE | tablet_rows.sh | 164 | asserting | - | - | - |
-| R15SHORT-LAYOUT | tablet_rows.sh | 165 | manual | - | - | - |
-| R15SHORT-LINE | tablet_rows.sh | 162 | asserting | - | ANY | - |
-| R15SHORT-SPLIT | tablet_rows.sh | 163 | asserting | - | - | - |
-| R15TAB-ALIVE | tablet_rows.sh | 141 | asserting | - | ANY | - |
-| R15TAB-DOCK | tablet_rows.sh | 139 | asserting | - | ANY | - |
-| R15TAB-LAYOUT | tablet_rows.sh | 142 | manual | - | ANY | - |
-| R15TAB-RESTORE | tablet_rows.sh | 200 | asserting | - | CW | - |
-| R15TAB-SPLIT | tablet_rows.sh | 140 | asserting | - | ANY | - |
+| R15-FIXTURE | tablet_rows.sh | 118 | asserting | - | - | - |
+| R15-LAYOUT-LINE | tablet_rows.sh | 140 | asserting | - | ANY | - |
+| R15MENU-411-OVERFLOW | tablet_rows.sh | 211 | asserting | - | OFF | - |
+| R15MENU-411-VIS | tablet_rows.sh | 212 | manual | - | OFF | - |
+| R15MENU-LAND-ROW | tablet_rows.sh | 194 | asserting | - | CW | - |
+| R15MENU-LAND-VIS | tablet_rows.sh | 195 | manual | - | CW | - |
+| R15SHORT-ALIVE | tablet_rows.sh | 166 | asserting | - | - | - |
+| R15SHORT-LAYOUT | tablet_rows.sh | 167 | manual | - | - | - |
+| R15SHORT-LINE | tablet_rows.sh | 164 | asserting | - | ANY | - |
+| R15SHORT-SPLIT | tablet_rows.sh | 165 | asserting | - | - | - |
+| R15TAB-ALIVE | tablet_rows.sh | 143 | asserting | - | ANY | - |
+| R15TAB-DOCK | tablet_rows.sh | 141 | asserting | - | ANY | - |
+| R15TAB-LAYOUT | tablet_rows.sh | 144 | manual | - | ANY | - |
+| R15TAB-RESTORE | tablet_rows.sh | 202 | asserting | - | CW | - |
+| R15TAB-SPLIT | tablet_rows.sh | 142 | asserting | - | ANY | - |
 | R15a-ARABIC-CARET | r15a_rows.sh | 134 | asserting | - | - | - |
 | R15a-ARABIC-WRAP | r15a_rows.sh | 131 | asserting | - | - | - |
 | R15a-BACK | r15a_rows.sh | 124 | manual | - | - | - |
@@ -1307,27 +1307,27 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | UX2-MENUSCROLL | ux2_rows.sh | 163 | manual | - | MOPEN | - |
 | UX2-MENUSCROLL-PRE | ux2_rows.sh | 159 | asserting | - | MOPEN | - |
 | UX2-SETTINGS | ux2_rows.sh | 223 | manual | - | - | - |
-| W01-NODES | gate_walk.sh | 112 | asserting | - | - | - |
-| W02-NODES | gate_walk.sh | 115 | asserting | - | - | - |
-| W03-NODES | gate_walk.sh | 118 | asserting | - | - | - |
-| W04-NODES | gate_walk.sh | 121 | asserting | - | - | - |
-| W05-NODES | gate_walk.sh | 133 | asserting | - | - | - |
-| W06-NODES | gate_walk.sh | 137 | asserting | - | - | - |
-| W07-NODES | gate_walk.sh | 140 | asserting | - | - | - |
-| W08-SETTINGS-CLOSED | gate_walk.sh | 146 | asserting | - | - | - |
-| W08-THEME-PIXELS | gate_walk.sh | 144 | asserting | - | - | - |
-| W10-BANNER-IME | gate_walk.sh | 157 | asserting | - | - | - |
-| W10-BANNER-IME | gate_walk.sh | 175 | manual | - | - | - |
-| W10-PTY-NONEWLINE | gate_walk.sh | 165 | manual | - | - | - |
-| W10-PTY-NONEWLINE | gate_walk.sh | 168 | asserting | - | - | - |
-| W10-PTY-NONEWLINE | gate_walk.sh | 176 | manual | - | - | - |
-| W11-NODES | gate_walk.sh | 183 | asserting | - | - | - |
-| W11-TERMINAL-CLOSED | gate_walk.sh | 179 | asserting | - | - | - |
-| W12-ARABIC-SAVED | gate_walk.sh | 199 | asserting | - | ARN | - |
-| W12-EDITOR-FOCUS | gate_walk.sh | 186 | asserting | - | - | - |
-| W13-GAP-ROWS | gate_walk.sh | 285 | asserting | - | - | - |
+| W01-NODES | gate_walk.sh | 114 | asserting | - | - | - |
+| W02-NODES | gate_walk.sh | 117 | asserting | - | - | - |
+| W03-NODES | gate_walk.sh | 120 | asserting | - | - | - |
+| W04-NODES | gate_walk.sh | 123 | asserting | - | - | - |
+| W05-NODES | gate_walk.sh | 135 | asserting | - | - | - |
+| W06-NODES | gate_walk.sh | 139 | asserting | - | - | - |
+| W07-NODES | gate_walk.sh | 142 | asserting | - | - | - |
+| W08-SETTINGS-CLOSED | gate_walk.sh | 148 | asserting | - | - | - |
+| W08-THEME-PIXELS | gate_walk.sh | 146 | asserting | - | - | - |
+| W10-BANNER-IME | gate_walk.sh | 159 | asserting | - | - | - |
+| W10-BANNER-IME | gate_walk.sh | 177 | manual | - | - | - |
+| W10-PTY-NONEWLINE | gate_walk.sh | 167 | manual | - | - | - |
+| W10-PTY-NONEWLINE | gate_walk.sh | 170 | asserting | - | - | - |
+| W10-PTY-NONEWLINE | gate_walk.sh | 178 | manual | - | - | - |
+| W11-NODES | gate_walk.sh | 185 | asserting | - | - | - |
+| W11-TERMINAL-CLOSED | gate_walk.sh | 181 | asserting | - | - | - |
+| W12-ARABIC-SAVED | gate_walk.sh | 201 | asserting | - | ARN | - |
+| W12-EDITOR-FOCUS | gate_walk.sh | 188 | asserting | - | - | - |
 | W13-GAP-ROWS | gate_walk.sh | 287 | asserting | - | - | - |
-| W14-REGRESSION | gate_walk.sh | 273 | asserting | - | - | - |
+| W13-GAP-ROWS | gate_walk.sh | 289 | asserting | - | - | - |
+| W14-REGRESSION | gate_walk.sh | 275 | asserting | - | - | - |
 | WEL1 | qa_touch.sh | 400 | asserting | - | N1D | - |
 | WELCOME-TAB | r12_rows.sh | 110 | asserting | - | - | - |
 | WELCOME-TAB | r12_rows.sh | 137 | asserting | - | BOOT_ROWS | - |
