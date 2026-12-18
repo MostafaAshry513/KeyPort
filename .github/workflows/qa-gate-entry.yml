@@ -70,7 +70,7 @@ jobs:
             python3 tools/qa/gate_entry_check.py --mode post --run "${{ inputs.run }}" \
               --run-commit "${{ steps.run.outputs.commit }}" >> /tmp/entry.log 2>&1
           else
-            python3 tools/qa/gate_entry_check.py >> /tmp/entry.log 2>&1
+            python3 tools/qa/gate_entry_check.py --mode pre --cache .entry-cache >> /tmp/entry.log 2>&1
           fi
           rc=$?
           [ "$st" = 0 ] || rc=$st

@@ -430,9 +430,12 @@ CHECKS = [
     ('census evidence self-test', [PY, 'tools/qa/census_evidence_selftest.py'], {}),
     ('no row is held on a tree that carries it', [PY, 'tools/qa/ref_lint.py'], {'tree_ref': True}),
     ('ref lint self-test', [PY, 'tools/qa/ref_lint.py', '--self-test'], {}),
-    ('every gate member has passed once on its own', bash(
-        'python3 tools/qa/gate_entry_check.py --self-test\n'
-        'python3 tools/qa/gate_entry_check.py'), {}),
+    # THE SUITE IS ITS OWN SUBJECT, BECAUSE THIS ONE WAS THE CHECK REPORTED TWICE. The subject above ran two lines: the
+    # entry check's --self-test and the entry check itself. The second line is the same surface as 'entry check cached',
+    # so a pass counting both counted one measurement as two. The check line goes with the duplicate; the 82-case suite
+    # runs nowhere else in this pass, so it stays and is named for what it measures rather than for the claim it stood
+    # beside.
+    ('entry check self-test', [PY, 'tools/qa/gate_entry_check.py', '--self-test'], {}),
     ('the aggregate pins every job the gate runs', bash(
         'python3 tools/qa/aggregate_expected_check.py --self-test\n'
         'python3 tools/qa/aggregate_expected_check.py'), {}),

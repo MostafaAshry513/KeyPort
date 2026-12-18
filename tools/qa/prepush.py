@@ -112,13 +112,12 @@ def _git(root, *args):
 UNMEASURABLE_HERE = {
     'every self-test can fail': 'the sabotage walk takes about five minutes, longer than the command wall that runs this '
                                 'pass; the gate self-tests-can-fail job runs it',
-    # MEASURED, NOT ASSUMED: with the tree sound this subject still reds, and every one of its findings reads
-    # "GITHUB_REPOSITORY is not set, so there is no repository to read run ... from". It needs the repository and a token to
-    # read each entry's run ledger, which a push on a developer's machine does not have. Its offline half -
-    # entry_fields_check, which is what caught the stale sources_sha256 this afternoon - stays in the pass.
-    'every gate member has passed once on its own': "needs GITHUB_REPOSITORY and a token to read each entry's run "
-                                                    "ledger; the gate gate-entry job runs it, and its offline half "
-                                                    "entry_fields_check runs here",
+    # THE SUBJECT THAT USED TO SIT HERE IS GONE, and its absence is the improvement: 'every gate member has passed once
+    # on its own' needed GITHUB_REPOSITORY and a token because it read each entry's cited run over the network, so it was
+    # named here as unmeasurable on a push box. The entry check now reads a committed cache bound to run ids and fetch
+    # shas, so it runs here as 'entry check cached' in about two seconds - measured, not excluded. The name is gone from
+    # this list rather than kept as a harmless leftover: an exclusion that excludes nothing is a stale allowance, and this
+    # pass reds on exactly that.
     # MEASURED, NOT GUESSED, AND THE SECOND MEMBER OF THE SAME CLASS. host_all runs this subject as mutation_harness.py
     # --self-test and then --helper over 89 subjects, and it took 99s at ee370860 on 2026-12-16 - the whole wall that runs
     # this pass. A subject that costs the wall can never be RECORDED, and that is a fixed point rather than a slow run: the
