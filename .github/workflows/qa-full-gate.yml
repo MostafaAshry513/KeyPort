@@ -47,7 +47,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 tools/qa/gate_entry_check.py --self-test
-          python3 tools/qa/gate_entry_check.py
+          python3 tools/qa/gate_entry_check.py --mode pre --cache .entry-cache
       # EVERY HELPER A SCRIPT CALLS MUST BE DEFINED IN IT OR IN SOMETHING IT SOURCES. bash -n cannot see an undefined command -
       # it is a runtime error - so a mechanical move that drops four definitions costs a whole device run before anyone knows
       # (rotate_rows.sh, run 49116567116: tapt, alive, res and a rotation rule). helper_defs_check.py already stated this rule
