@@ -39,6 +39,11 @@ jobs:
               owner: context.repo.owner, repo: context.repo.repo,
               artifact_id: a.id, archive_format: 'zip' });
             fs.writeFileSync('apk.zip', Buffer.from(z.data));
+            // THE LEDGER NAMES THE BUILD IT MEASURED, from the run object this step already holds. exportVariable
+            // rather than setOutput because every later step in this job needs it - the row script stamps its
+            // ledger from the environment (lib/provenance.inc.sh), and a job-level env cannot read a step's outputs.
+            core.exportVariable('QA_PRODUCT_SHA', build.data.head_sha);
+            core.exportVariable('QA_BUILD_RUN_ID', String(runId));
             core.setOutput('run', runId);
       - run: unzip -o apk.zip -d apk && ls -la apk
 

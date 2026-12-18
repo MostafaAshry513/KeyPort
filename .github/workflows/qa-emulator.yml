@@ -38,6 +38,19 @@ jobs:
               owner: context.repo.owner, repo: context.repo.repo,
               artifact_id: a.id, archive_format: 'zip' });
             fs.writeFileSync('apk.zip', Buffer.from(z.data));
+            // THE BUILD RUN IS READ, NOT ASSUMED. This step used to trust the artifact list without ever looking at the
+            // run: an artifact named KeyPort-debug-apk in a failed run, or in some other workflow, was accepted and the
+            // ledger then had no product to name. Both facts are checked here and the step fails rather than measuring a
+            // build nobody verified.
+            const build = await github.rest.actions.getWorkflowRun({
+              owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+            if (build.data.name !== 'Build debug APK') throw new Error(`run ${runId} is "${build.data.name}", not the Build debug APK workflow`);
+            if (build.data.status !== 'completed' || build.data.conclusion !== 'success') throw new Error(`build run ${runId} is ${build.data.status}/${build.data.conclusion}, not a successful completed build`);
+            // THE LEDGER NAMES THE BUILD IT MEASURED, from the run object this step already holds. exportVariable
+            // rather than setOutput because every later step in this job needs it - the row script stamps its
+            // ledger from the environment (lib/provenance.inc.sh), and a job-level env cannot read a step's outputs.
+            core.exportVariable('QA_PRODUCT_SHA', build.data.head_sha);
+            core.exportVariable('QA_BUILD_RUN_ID', String(runId));
             core.setOutput('run', runId);
       - run: unzip -o apk.zip -d apk && ls -la apk
 
