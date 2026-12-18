@@ -437,6 +437,11 @@ def check_python(path, name_silent=False):
                     # normal output is read by a prepush pass and by a gate and stays as it was.
                     if name_silent:
                         print('  SILENT line %d: %s' % (line, seg.strip()[:110]))
+    # A SUBJECT COUNT IS A NUMBER ABOUT THE OPERATOR AS MUCH AS ABOUT THE SUBJECTS. When thirty-two comparisons in
+    # control_assert went from unreachable to reachable without a case being added - every one of them an
+    # any(PHRASE in l for l in lines) rewritten to PHRASE in '\n'.join(lines) - its reachable count went from 27 to 60
+    # and its case count did not move at all. So "N subjects, N flipped" measures what the walk can reach, not how much
+    # the subjects assert, and a figure that doubles overnight says the operator was under-reporting yesterday.
     finally:
         if os.path.exists(mut):
             os.remove(mut)
