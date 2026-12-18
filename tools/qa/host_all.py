@@ -85,6 +85,10 @@ CHECKS = [
     # was fetched for, and refuses when either disagrees - it never falls back to the network, because a silent fallback
     # recreates the standing manual step. The self-test is the part that runs here; building the cache needs a token.
     ('entry cache self-test', [PY, 'tools/qa/gate_entry_cache.py', '--self-test'], {}),
+    # AND THE SUBJECT THE CACHE EXISTS FOR. The self-test above proves the cache can bind; this runs the entry check
+    # against the committed cache, which is the thing that was missing from a green 118-subject pass: 14 entries checked
+    # offline in seconds, refusing with 2 when the cache is unusable and never reaching for the network.
+    ('entry check cached', [PY, 'tools/qa/gate_entry_check.py', '--mode', 'pre', '--cache', '.entry-cache'], {}),
     ('exit_gate_lint', [PY, 'tools/qa/exit_gate_lint.py'], {}),
     ('exit_gate_lint self-test', [PY, 'tools/qa/exit_gate_lint.py', '--self-test'], {}),
     ('mutation provenance self-test', [PY, 'tools/qa/mutation_provenance.py', '--self-test'], {}),

@@ -1683,6 +1683,31 @@ def self_test():
     else:
         print("  FAIL --cache did not exit 2 on a cache holding another run's ledger")
 
+    # AND A PREPUSH PASS WITH NO CACHE REFUSES RATHER THAN REACHING FOR THE NETWORK. The old path called the API and died
+    # on an unset GITHUB_REPOSITORY, so the failure named the environment instead of the missing evidence and the entry
+    # check looked broken rather than unrun. Asserted here because the refusal is the whole point of the subject.
+    _d = _tf.mkdtemp()
+    try:
+        _ent = os.path.join(_d, "entries.json")
+        with open(_ent, "w", encoding="utf-8") as _f:
+            json.dump({"entries": [{"script": "a_rows.sh", "passing_run": 4242, "run_commit": "abc"}]}, _f)
+        _buf = _io.StringIO()
+        _saved = os.environ.pop("GITHUB_REPOSITORY", None)
+        try:
+            with contextlib.redirect_stdout(_buf):
+                _rc = main(["--mode", "pre", "--file", _ent])
+        finally:
+            if _saved is not None:
+                os.environ["GITHUB_REPOSITORY"] = _saved
+        _out = _buf.getvalue()
+        if _rc == 2 and "--cache" in _out and "--from-entries" in _out:
+            inline_ok("  ok  --mode pre without --cache refuses with 2 and the command that builds the cache")
+        else:
+            print("  FAIL --mode pre without --cache did not refuse with 2 and the build command (rc=%s)" % _rc)
+    finally:
+        import shutil as _sh2
+        _sh2.rmtree(_d, ignore_errors=True)
+
     # THE ARROW TABLE IS ITSELF CHECKED. A field with one arrow and no stated reason is the shape that hid the closure
     # asymmetry for a day, so it reds here rather than waiting for the next lib change to expose it.
     for field, arrows, why in ARROWS:
@@ -2429,6 +2454,19 @@ def main(argv):
     elif a.ledger_dir:
         print("gate entry: reading results.md from %s, which is not bound to a run id" % a.ledger_dir)
         fetcher = (lambda run, script: ledger_from_dir(a.ledger_dir, script))
+    elif a.mode == "pre":
+        # THE NETWORK IS NOT A FALLBACK IN A PREPUSH PASS, IT IS A FAILURE WITH A CONFUSING NAME. This pass has no token,
+        # so the path below reached for the API and died on "GITHUB_REPOSITORY is not set" - which reads as a broken
+        # environment rather than as a check whose evidence is absent, and the lesson it teaches is to ignore the entry
+        # check. So the missing cache is refused by name with the one command that builds it, and exit 2 keeps it apart
+        # from the entries being red.
+        print("gate entry: REFUSED --mode pre needs its evidence on disk and no --cache was given. Without a cache this "
+              "check reads the cited runs over the network, which a prepush pass has no token for; it would fail on a "
+              "missing environment variable instead of saying what it needs.")
+        print("gate entry: build the cache once per entry push, then run this again:")
+        print("    python3 tools/qa/gate_entry_cache.py --from-entries --out .entry-cache")
+        print("    python3 tools/qa/gate_entry_check.py --mode pre --cache .entry-cache")
+        return 2
     else:
         fetcher = (lambda run, script: github_ledger(run, script, repo=a.repo))
     if a.cache:
