@@ -97,17 +97,17 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - FOLD7: fold_rows.sh:288
 - FOLD8: fold_rows.sh:294
 - FOLD9: fold_rows.sh:299
-- GT1: qa_touch.sh:491
-- GT3: qa_touch.sh:510
-- GT4: qa_touch.sh:514
-- GT5: pty_rows.sh:181, pty_rows.sh:182, qa_touch.sh:525, maestro/run_maestro.sh:178
-- GT6: qa_touch.sh:534, qa_touch.sh:536, qa_touch.sh:538
-- GT7: qa_touch.sh:542
-- GT8: qa_touch.sh:544, maestro/run_maestro.sh:184
-- HF0: qa_touch.sh:548
-- HF1: qa_touch.sh:550
-- HF2: qa_touch.sh:553
-- HF3: qa_touch.sh:555
+- GT1: qa_touch.sh:510
+- GT3: qa_touch.sh:529
+- GT4: qa_touch.sh:533
+- GT5: pty_rows.sh:181, pty_rows.sh:182, qa_touch.sh:544, maestro/run_maestro.sh:178
+- GT6: qa_touch.sh:553, qa_touch.sh:555, qa_touch.sh:557
+- GT7: qa_touch.sh:561
+- GT8: qa_touch.sh:563, maestro/run_maestro.sh:184
+- HF0: qa_touch.sh:567
+- HF1: qa_touch.sh:569
+- HF2: qa_touch.sh:572
+- HF3: qa_touch.sh:574
 - IM-OVERLAY: ime_overlay_rows.sh:75, ime_overlay_rows.sh:79, ime_overlay_rows.sh:80, ime_overlay_rows.sh:107, ime_overlay_rows.sh:114, ime_overlay_rows.sh:117, ime_overlay_rows.sh:124
 - L3: landscape_rows.sh:329
 - L4: landscape_rows.sh:369
@@ -145,10 +145,10 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R16a-TREE-5000: r16_rows.sh:163, r16_rows.sh:165
 - TABS-NEW-IN-VIEW: run_f01_f22.sh:2386
 - TREE: run_f01_f22.sh:2353, run_f01_f22.sh:2383
-- TT5: qa_touch.sh:479
-- TV1: qa_touch.sh:309, qa_touch.sh:310, qa_touch.sh:311
-- TV2: qa_touch.sh:332, qa_touch.sh:333, qa_touch.sh:334
-- TV3: qa_touch.sh:339, qa_touch.sh:340, qa_touch.sh:341
-- TV4: qa_touch.sh:357, qa_touch.sh:358
-- TV5: qa_touch.sh:324, qa_touch.sh:325, qa_touch.sh:326
+- TT5: qa_touch.sh:498
+- TV1: qa_touch.sh:328, qa_touch.sh:329, qa_touch.sh:330
+- TV2: qa_touch.sh:351, qa_touch.sh:352, qa_touch.sh:353
+- TV3: qa_touch.sh:358, qa_touch.sh:359, qa_touch.sh:360
+- TV4: qa_touch.sh:376, qa_touch.sh:377
+- TV5: qa_touch.sh:343, qa_touch.sh:344, qa_touch.sh:345
 <!-- END ROW COORDINATES -->
