@@ -146,6 +146,7 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import aggregator_check
 import gate_entry_block
+import gate_entry_cache
 import urllib.error
 import urllib.request
 import zipfile
@@ -1632,6 +1633,56 @@ def self_test():
         print(line)
         extra += 1
 
+    # THE CACHE'S TWO LOAD-BEARING REFUSALS, ASSERTED AT THE CLI AND NOT ONLY INSIDE verify(). A prepush pass reads the
+    # EXIT CODE, so "the cache is not usable" has to be its own code (2) rather than a message a human might miss, and
+    # the two shapes that matter are the ones a stale cache actually takes: a file edited after the manifest was written,
+    # and a cache holding another run's file.
+    import tempfile as _tf
+    import io as _io
+    import gate_entry_cache as _gec
+
+    def _cache_case(mutate, want_msg):
+        d = _tf.mkdtemp()
+        try:
+            ent = os.path.join(d, "entries.json")
+            with open(ent, "w", encoding="utf-8") as f:
+                json.dump({"entries": [{"script": "a_rows.sh", "passing_run": 4242, "run_commit": "abc"}]}, f)
+            cache = os.path.join(d, "cache")
+            os.makedirs(cache)
+            rec = _gec.record_file(cache, "results-a_rows.sh.md", "Tested build: product p\n")
+            rec.update({"run": 4242, "run_commit": "abc"})
+            logrec = _gec.record_file(cache, "4242.log", "build guard run 4242 ok\n")
+            logrec.update({"run": 4242})
+            _gec.write_manifest(cache, {"a_rows.sh": rec}, {"4242": logrec}, fetched_at="2026-12-18T00:00:00Z")
+            mutate(cache)
+            buf = _io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = main(["--mode", "pre", "--cache", cache, "--file", ent])
+            out = buf.getvalue()
+            return rc == 2 and want_msg in out
+        finally:
+            import shutil as _sh
+            _sh.rmtree(d, ignore_errors=True)
+
+    def _tamper(cache):
+        with open(os.path.join(cache, "results-a_rows.sh.md"), "a", encoding="utf-8") as f:
+            f.write("edited after the manifest\n")
+
+    def _other_run(cache):
+        man = json.load(open(os.path.join(cache, "manifest.json"), encoding="utf-8"))
+        man["ledgers"]["a_rows.sh"]["run"] = 999
+        with open(os.path.join(cache, "manifest.json"), "w", encoding="utf-8") as f:
+            json.dump(man, f)
+
+    if _cache_case(_tamper, "changed after it was fetched"):
+        inline_ok("  ok  --cache exits 2 when a cached ledger was edited after the manifest was written")
+    else:
+        print("  FAIL --cache did not exit 2 on a ledger edited after the manifest")
+    if _cache_case(_other_run, "different run"):
+        inline_ok("  ok  --cache exits 2 when the cache holds another run's ledger")
+    else:
+        print("  FAIL --cache did not exit 2 on a cache holding another run's ledger")
+
     # THE ARROW TABLE IS ITSELF CHECKED. A field with one arrow and no stated reason is the shape that hid the closure
     # asymmetry for a day, so it reds here rather than waiting for the next lib change to expose it.
     for field, arrows, why in ARROWS:
@@ -2300,6 +2351,10 @@ def main(argv):
     ap.add_argument("--print-ledger", nargs=2, metavar=("RUN", "SCRIPT"),
                     help="print the rows summary one run's results artifact holds; the entry derives this itself, so "
                          "this is for reading, and for an entry that already carries a block to compare against")
+    ap.add_argument("--cache", default=None, metavar="DIR",
+                    help="read every cited run's ledger and build-guard log from a cache built by gate_entry_cache.py, "
+                         "and REFUSE when a cited run is uncached or the manifest disagrees - offline, seconds not forty, "
+                         "and never a fallback to the network")
     ap.add_argument("--mode", default="pre", choices=("pre", "post"),
                     help="pre (the default): the tree-consistency check that runs before the rows job. post: verify the "
                          "entries against the tree AND against one run's own ledgers, so a moved file fails the run "
@@ -2352,12 +2407,33 @@ def main(argv):
             print("  this run also carries %d INVALID and %d PRECONDITION row(s): re-run it rather than certify it"
                   % (led["invalid"], led["precondition"]))
         return 0
-    if a.ledger_dir:
+    if a.cache:
+        # THE CACHE IS CHECKED BEFORE ANYTHING IS READ, AND IT IS CHECKED AGAINST THE ENTRIES. A cache that is missing,
+        # tampered, from another run, or older than the entry it would certify is refused by name with the one command
+        # that rebuilds it - never silently skipped, and never a fallback to the network, because a fallback would put the
+        # forty-second standing step straight back into the prepush pass this exists to remove.
+        try:
+            with open(a.file, encoding="utf-8") as f:
+                _entries = json.load(f)
+        except (OSError, ValueError) as ex:
+            print("gate entry: %s is not readable JSON: %s" % (a.file, ex))
+            return 2
+        refusals = gate_entry_cache.verify(_entries, a.cache)
+        if refusals:
+            for r in refusals:
+                print("gate entry: REFUSED %s" % r)
+            print("gate entry: the cache at %s is not usable for these entries, so this check did not run" % a.cache)
+            return 2
+        print("gate entry: reading from the cache at %s, every file bound to its run id and fetch sha" % a.cache)
+        fetcher = (lambda run, script: ledger_from_dir(a.cache, script))
+    elif a.ledger_dir:
         print("gate entry: reading results.md from %s, which is not bound to a run id" % a.ledger_dir)
         fetcher = (lambda run, script: ledger_from_dir(a.ledger_dir, script))
     else:
         fetcher = (lambda run, script: github_ledger(run, script, repo=a.repo))
-    if a.build_log_dir:
+    if a.cache:
+        build_at = build_record_from_dir(a.cache)
+    elif a.build_log_dir:
         print("gate entry: reading build-guard logs from %s, one file per run" % a.build_log_dir)
         build_at = build_record_from_dir(a.build_log_dir)
     else:

@@ -41,6 +41,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE_DIR_DEFAULT = ".entry-cache"
 MANIFEST = "manifest.json"
 ONE_COMMAND = "python3 tools/qa/gate_entry_cache.py --from-entries --out %s"
+# WHAT THE DIRECTORY HAS TO HOLD, said in the refusal rather than left to a reader at 2am: a person who hits this needs to
+# know which files to put where, not only which command to type.
+WHAT_A_CACHE_IS = ("a cache directory holds results-<script>.md for each cited script, <run>.log for each cited run "
+                   "(its build-guard log), and manifest.json")
 
 
 def sha256_file(path):
@@ -77,7 +81,7 @@ def verify(entries, cache_dir):
     refusals = []
     mpath = os.path.join(cache_dir, MANIFEST)
     if not os.path.exists(mpath):
-        return ["there is no cache at %s - build it with: %s" % (cache_dir, ONE_COMMAND % cache_dir)]
+        return ["there is no cache at %s: %s - build it with: %s" % (cache_dir, WHAT_A_CACHE_IS, ONE_COMMAND % cache_dir)]
     try:
         with open(mpath, encoding="utf-8") as f:
             man = json.load(f)
@@ -89,8 +93,9 @@ def verify(entries, cache_dir):
     for script, (run, run_commit) in sorted(cited_runs(entries).items()):
         rec = led.get(script)
         if not rec:
-            refusals.append("%s cites run %d and the cache holds no ledger for it - build the cache with: %s"
-                            % (script, run, ONE_COMMAND % cache_dir))
+            refusals.append("%s cites run %d and the cache holds no ledger for it: it wants results-%s.md, that run's "
+                            "results artifact; %s - build the cache with: %s"
+                            % (script, run, script, WHAT_A_CACHE_IS, ONE_COMMAND % cache_dir))
             continue
         if int(rec.get("run") or 0) != run:
             refusals.append("%s cites run %d but the cached ledger is from run %s - the cache holds a different run's "
@@ -112,8 +117,9 @@ def verify(entries, cache_dir):
     for run in build_log_runs(entries):
         rec = logs.get(str(run))
         if not rec:
-            refusals.append("run %d has no cached build-guard log - build the cache with: %s"
-                            % (run, ONE_COMMAND % cache_dir))
+            refusals.append("run %d has no cached build-guard log: it wants %d.log, the log that run's build-guard job "
+                            "printed; %s - build the cache with: %s"
+                            % (run, run, WHAT_A_CACHE_IS, ONE_COMMAND % cache_dir))
             continue
         path = os.path.join(cache_dir, rec.get("file") or "")
         if not rec.get("file") or not os.path.exists(path):
@@ -157,7 +163,7 @@ def main(argv):
     ap.add_argument("--from-entries", action="store_true", help="fetch every run the entries cite and write the manifest")
     ap.add_argument("--from-files", default=None, metavar="DIR",
                     help="build the manifest from files already downloaded into DIR (results-<script>.md, "
-                         "build-<run>.log): no network, and the run each file belongs to comes from the entries")
+                         "<run>.log): no network, and the run each file belongs to comes from the entries")
     ap.add_argument("--verify", action="store_true", help="check the cache against the entries, offline")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv)
@@ -203,7 +209,7 @@ def build_from_files(entries, src, out):
         rec.update({"run": run, "run_commit": run_commit})
         led[script] = rec
     for run in build_log_runs(entries):
-        name = "build-%d.log" % run
+        name = "%d.log" % run
         src_path = os.path.join(src, name)
         if not os.path.exists(src_path):
             missing.append(name)
@@ -234,7 +240,7 @@ def self_test():
         led[s] = rec
     logs = {}
     for run in (111, 222):
-        rec = record_file(d, "build-%d.log" % run, "build guard: %d ok\n" % run)
+        rec = record_file(d, "%d.log" % run, "build guard: %d ok\n" % run)
         rec.update({"run": run})
         logs[str(run)] = rec
     write_manifest(d, led, logs, fetched_at="2026-12-18T00:00:00Z")
