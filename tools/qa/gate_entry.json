@@ -178,7 +178,10 @@
    "row_ids_sha256": "9b066e53bb5788a202953d9c697fd648a6d8159ed20ce77d329ef2ebf6bb5940",
    "same_rows_as": 50084731180,
    "date": "2026-12-18",
-   "review_by": "2027-01-07"
+   "review_by": "2027-01-07",
+   "no_signal_ids": [
+    "GAP-FS-REVOKE"
+   ]
   },
   {
    "script": "bracket_rows.sh",
