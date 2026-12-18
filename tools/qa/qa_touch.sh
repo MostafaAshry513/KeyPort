@@ -252,6 +252,12 @@ viewi() { # <file-name> <row-id>: the row id names every artifact, so a cell cit
   # where the three taps went). So: wait for the row to render, tap it, and tap the button only once the dump says it
   # is enabled, writing every attempt and its coordinates to chooser-<row>-taps.txt.
   for i in $(seq 1 10); do texts "vcs-$2" >/dev/null; if grep -q 'text="KeyPort"' "$OUT/vcs-$2.xml"; then break; fi; sleep 1; done
+  # WHETHER THE SYSTEM OFFERED THE APP AT ALL IS A FACT THE CELL SHOULD CARRY. "0 of 5 attempts" says the button never
+  # enabled; it does not say whether the chooser listed KeyPort and disabled its own button, or never offered the app -
+  # two different findings for a reader, and the second is a product-adjacent fact rather than a flake. Read from the same
+  # dump the wait above looked at, so it is a reading and not an inference.
+  local KEYPORT_LISTED=0
+  grep -q 'text="KeyPort"' "$OUT/vcs-$2.xml" 2>/dev/null && KEYPORT_LISTED=1
   sleep 1; tapt "vchoose-$2" '^KeyPort$'; : > "$OUT/chooser-$2-taps.txt"
   local k XY EN EN_ANY=0
   for k in 1 2 3 4 5; do
@@ -267,6 +273,18 @@ viewi() { # <file-name> <row-id>: the row id names every artifact, so a cell cit
   # final dump's package, a START line for the package inside this call's window, and whether an ENABLED "Just once" was ever
   # tapped. A tap on the disabled button does nothing at all, so without that last fact a row could call itself answered.
   texts "vchkfinal-$2" >/dev/null
+  # AND WHETHER KEYPORT WAS ALREADY THE DEFAULT FOR THIS MIME, asked of the resolver itself for the same uri the row views.
+  # A chooser that appears at all means no default is set, so this is the fact that says which of the two states the run
+  # was in rather than leaving a reader to infer it. Both commands are asked because the emulator image carries one or the
+  # other; an empty answer is recorded as "unknown", never as "not KeyPort".
+  local URI DEF DEF_IS_PKG=0
+  URI=$(cu "$1" 2>/dev/null)
+  DEF=""
+  if [ -n "$URI" ]; then
+    DEF=$(adb shell cmd package resolve-activity --brief -a android.intent.action.VIEW -d "$URI" 2>/dev/null | tr -d '\r' | grep -v '^[[:space:]]*$' | tail -1)
+    [ -z "$DEF" ] && DEF=$(adb shell pm resolve-activity --brief -a android.intent.action.VIEW -d "$URI" 2>/dev/null | tr -d '\r' | grep -v '^[[:space:]]*$' | tail -1)
+  fi
+  case "$DEF" in *"$PKG"*) DEF_IS_PKG=1 ;; esac
   TAP_SENT=0; [ "$EN_ANY" -ge 1 ] && TAP_SENT=1
   if chooser_up "$OUT/vchkfinal-$2.xml"; then CHOOSER_STUCK=1; else CHOOSER_STUCK=0; fi
   # LAUNCHED MEANS LAUNCHED BY THIS VIEW INTENT. The row's own helpers restart the app with a bare
@@ -281,10 +299,11 @@ viewi() { # <file-name> <row-id>: the row id names every artifact, so a cell cit
   done
   # ONE SENTENCE NAMING WHAT HAPPENED, from those four facts: the row's cell quotes it instead of re-deriving the state.
   if [ "$LAUNCHED" = 1 ]; then VIEW_WHY="KeyPort was launched by the VIEW intent (a START line carrying act=android.intent.action.VIEW and a dat= inside this call's window); KeyPort on screen=$(keyport_front "$OUT/vchkfinal-$2.xml")"
-  elif [ "$CHOOSER_STUCK" = 1 ] && [ "$TAP_SENT" = 0 ]; then VIEW_WHY="the chooser was still on screen (vchkfinal-$2.xml) and its \"Just once\" button was never enabled (0 of 5 attempts, in chooser-$2-taps.txt), so no tap was ever sent to it"
+  elif [ "$CHOOSER_STUCK" = 1 ] && [ "$TAP_SENT" = 0 ]; then VIEW_WHY="the chooser was still on screen (vchkfinal-$2.xml) and its \"Just once\" button was never enabled (0 of 5 attempts, in chooser-$2-taps.txt), so no tap was ever sent to it; the chooser listed KeyPort=$KEYPORT_LISTED (vcs-$2.xml) and the default VIEW handler for $URI is ${DEF:-unknown}$([ "$DEF_IS_PKG" = 1 ] && echo ' - KeyPort itself')"
   elif [ "$CHOOSER_STUCK" = 1 ]; then VIEW_WHY="the chooser was still on screen after the taps (vchkfinal-$2.xml; \"Just once\" was enabled on $EN_ANY of 5 attempts, each recorded in chooser-$2-taps.txt)"
   elif [ "$(keyport_front "$OUT/vchkfinal-$2.xml")" = 1 ]; then VIEW_WHY="KeyPort is on screen, but no START line in this call's logcat window shows it was launched by the VIEW intent (vchkfinal-$2.xml)"
   else VIEW_WHY="the chooser went away and no VIEW launch of KeyPort is in this call's logcat window"; fi
+  echo "chooser listed KeyPort=$KEYPORT_LISTED default VIEW handler=${DEF:-unknown} (is KeyPort=$DEF_IS_PKG) for uri=${URI:-unresolved}" >> "$OUT/chooser-$2-taps.txt"
   echo "launch observed=$LAUNCHED tap sent=$TAP_SENT chooser still on screen=$CHOOSER_STUCK: $VIEW_WHY" >> "$OUT/chooser-$2-taps.txt"
   sleep 3
   { echo "--- viewi $1 ($2)"; grep -F ' KeyPort ' "$OUT/logcat-full.txt"; } >> "$OUT/keyport-logcat.txt" 2>&1; }
