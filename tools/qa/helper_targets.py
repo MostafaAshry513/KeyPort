@@ -38,6 +38,10 @@ TARGETS = {
     # pointing at it can never be flipped and the walk reported the fixture as unable to fail. problems_for is what the
     # self_test actually leans on (seven calls) and it holds the rule under test - "the list and the hash disagree".
     'entry_fields_check.py':        ('problems_for', 7),
+    # FIVE CALLS, one per self-test case: plan() holds the four refusals and the safe-merge path, so inverting any of its
+    # comparisons reds at least one case. It is declared rather than baselined on the commit that adds it: a tool added
+    # today is not admitted debt, and the walk found it as "1 new" when this file did not carry the line.
+    'gate_entry_block.py':          ('plan', 5),
     'aggregate_expected_check.py':  ('check', 1),
     # Sixteen calls, not the two this line read until 2026-12-16: the self_test drives check() over its fixtures, so the
     # count is what a wrapper around check() observes during the run. The old 2 matched neither the file's call sites
