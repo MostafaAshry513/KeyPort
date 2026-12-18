@@ -265,7 +265,14 @@ def py_command(path):
 
 
 def flip_candidates(src):
-    """(line, text, mutated_source) for each single comparison inside self_test that can be inverted."""
+    """(line, text, mutated_source) for each single comparison inside self_test that can be inverted.
+
+    A MUTATED COPY MUST BE RUN FROM THE DIRECTORY ITS SUBJECT LIVES IN. Proven on 2026-12-18: control_assert.py's flipped
+    copy, written to /tmp and run from there, exits non-zero - because the copy loses the subject's import path, not
+    because the flip was reached - while the same copy written beside the subject gives byte-identical output and exits 0.
+    The trap cuts both ways: a silent flip looks live, and a live flip looks broken. The walk writes its copies into the
+    subject's own directory (QA) for exactly this reason; a hand reproduction that does not will lie about both.
+    """
     try:
         tree = ast.parse(src)
     except SyntaxError:
@@ -366,7 +373,7 @@ def check_python(path, name_silent=False):
     base_lines = set(out.splitlines())
     stem = os.path.basename(path)[:-3]
     mut = os.path.join(QA, '_mut_%s.py' % stem)
-    suspects, silent, red, unmeasured = [], 0, [], []
+    suspects, silent, insensitive, red, unmeasured = [], 0, 0, [], []
     try:
         for line, seg, mutated in cands:
             with open(mut, 'w') as f:
@@ -408,13 +415,28 @@ def check_python(path, name_silent=False):
             if new_lines:
                 suspects.append((line, seg, new_lines[0].strip()[:70]))
             else:
-                silent += 1
-                # A COUNT YOU CANNOT NAME IS HOW A LIST OF FORTY-FOUR BECOMES COSMETIC BY DEFAULT. The todo that sends a
-                # reader here asks, for each silent flip, whether the case asserts something observable or is not an
-                # assertion at all - and it cannot be worked from a number. Named only when asked, because the walk's
-                # normal output is read by a prepush pass and by a gate and stays as it was.
-                if name_silent:
-                    print('  SILENT line %d: %s' % (line, seg.strip()[:110]))
+                # TWO REASONS A FLIP CANNOT MOVE A VERDICT, AND THEY ARE NOT THE SAME FINDING.
+                #   insensitive by form  the assertion is real, but its form absorbs the inversion. The shape is
+                #                        any(PHRASE in l for l in lines): flipping `in` to `not in` gives
+                #                        any(PHRASE not in l ...), which is ALSO true whenever the output has several
+                #                        lines and only some carry the phrase. Rewritten as PHRASE in '\n'.join(lines)
+                #                        the same assertion becomes reachable - one string, so the inversion moves the
+                #                        value. Named here rather than counted silent, because the next pass would
+                #                        otherwise re-derive this from the same number.
+                #   silent               nothing consumed the comparison at all: an equivalent mutation, not a case.
+                _line_text = src.split('\n')[line - 1] if 0 < line <= len(src.split('\n')) else ''
+                if 'any(' in _line_text and re.search(r'\bin\b.*\bfor\b.*\bin\b', _line_text):
+                    insensitive += 1
+                    if name_silent:
+                        print('  INSENSITIVE-BY-FORM line %d: %s' % (line, seg.strip()[:110]))
+                else:
+                    silent += 1
+                    # A COUNT YOU CANNOT NAME IS HOW A LIST OF FORTY-FOUR BECOMES COSMETIC BY DEFAULT. The todo that sends
+                    # a reader here asks, for each silent flip, whether the case asserts something observable or is not an
+                    # assertion at all - and it cannot be worked from a number. Named only when asked, because the walk's
+                    # normal output is read by a prepush pass and by a gate and stays as it was.
+                    if name_silent:
+                        print('  SILENT line %d: %s' % (line, seg.strip()[:110]))
     finally:
         if os.path.exists(mut):
             os.remove(mut)
@@ -442,6 +464,9 @@ def check_python(path, name_silent=False):
         note += ' (%s)' % red[0]
     if silent:
         note += ', %d flipped with no observable change' % silent
+    if insensitive:
+        note += (", %d insensitive by form (any(PHRASE in l for l in lines): rewrite as PHRASE in '\\n'.join(lines))"
+                 % insensitive)
     if suspects:
         note += ', %d read and recorded as cosmetic' % len(suspects)
     return True, '', note
@@ -840,6 +865,25 @@ if __name__ == '__main__':
     cases.append((ok_s2 and 'SILENT line' not in _b2.getvalue()
                   and '1 flipped with no observable change' in note_s2,
                   'without the flag the walk prints no SILENT line and still counts the flip (%r)' % (note_s2,)))
+
+    # THE FORM THAT ABSORBS AN INVERSION IS NAMED, NOT COUNTED SILENT. any(PHRASE in l for l in lines) inverts to
+    # any(PHRASE not in l ...), which is equally true on a multi-line list: the assertion is real and the operator cannot
+    # reach it. Reported apart so the next pass rewrites the assertion instead of re-deriving the analysis from a count.
+    form_subject = subject('form.py', '''import sys
+def self_test():
+    lines = ['no match here', 'PASS rows=1']
+    ok = any('PASS rows=1' in l for l in lines)
+    print('ok' if ok else 'WRONG')
+    return 0 if ok else 1
+if __name__ == '__main__':
+    sys.exit(self_test())
+''')
+    _b3 = _io2.StringIO()
+    with _cl2.redirect_stdout(_b3):
+        ok_f, why_f, note_f = check_python(form_subject, True)
+    cases.append((ok_f and 'insensitive by form' in note_f and 'INSENSITIVE-BY-FORM line' in _b3.getvalue()
+                  and 'flipped with no observable change' not in note_f,
+                  'an any()-over-a-list assertion is named insensitive by form, not counted silent (%r)' % (note_f,)))
 
     # THE HELPER OPERATOR'S COPY IS THE SAME HAZARD AS THE CASE OPERATOR'S. Both prefixes are cleaned and both are
     # skipped as subjects; the shared list is what makes one edit cover both, so it is asserted on both sides.
