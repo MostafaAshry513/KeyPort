@@ -461,9 +461,14 @@ def self_test():
                   and estimate_cost('y', {}, {'a': 2.0, 'b': 4.0, 'c': 40.0}) == 4.0
                   and estimate_cost('z', {}, {}) == NEAR_WALL_SECONDS,
                   'the cost estimate is the subject own record, else the median measured, else the near-wall figure'))
+    # A WALL THAT LANDS BEFORE THE FIRST SUBJECT IS A RED, NOT A GREEN WITH A COUNT. This case used to assert the opposite
+    # - "names every one and still exits 0" - and that is the defect push.sh carried: on a tree with no record every
+    # subject estimates at the near-wall default, so the pass measured 0 of 115, printed 0 red, and the push would have
+    # gone out over subjects nothing measured. The zero-measured pass is the case this test exists for.
     rc, out = _quiet(lambda: summary(['a', 'b'], runner=lambda n: 0, wall=6.0))
-    cases.append((rc == 0 and out.count('WALL  ') == 2 and 'NOT measured because the wall' in out,
-                  'a wall too small for any subject names every one and still exits 0 with the loss counted'))
+    cases.append((rc != 0 and out.count('WALL  ') == 2 and 'NOT measured because the wall' in out
+                  and 'measured 0 of 2 subject(s)' in out,
+                  'a wall too small for any subject names every one, counts the loss, and exits non-zero'))
     rc, out = _quiet(lambda: summary(['a', 'b'], runner=lambda n: 0))
     cases.append((rc == 0 and 'WALL  ' not in out and out.count('PASS  ') == 2,
                   'with no wall known every subject runs and none is named WALL'))
@@ -698,6 +703,18 @@ def summary(names=None, runner=None, path=None, wall=None):
                   'never be recorded, and the pass then ends INCOMPLETE at it forever; if it cannot be made cheaper it '
                   'belongs in UNMEASURABLE_HERE with its measurement.'
                   % (', '.join('%s (%.1fs)' % (k, v) for k, v in near), NEAR_WALL_SECONDS))
+    # A PASS THAT MEASURED NOTHING IS NOT A PASS. With KP_PREPUSH_WALL set on a tree with no record, every subject's cost
+    # estimate is the near-wall default, so every subject is skipped by the wall: the pass printed "0 red", exited 0, and
+    # push.sh would have pushed with 0 of 115 subjects measured. Absent input read as a pass, inside the tool that guards
+    # the push. Two rules, and the second is only the first one said in its own words: a pass that measured no subject is
+    # a red, and a wall that lands before the first subject is that same red. A pass whose subjects were ALL proven green
+    # by this tree's own record is not this case - it measured nothing now and has a record that says who did.
+    measured = len(names) - skipped - unmeasured - len(wall_skipped)
+    if not measured and not skipped:
+        print('prepush: RED - this pass measured 0 of %d subject(s)%s: a pass that measured nothing is not a green'
+              % (len(names), ' - the wall (%ds, KP_PREPUSH_WALL) landed before the first subject' % int(wall)
+                 if wall else ''))
+        return 1
     return 1 if red else 0
 
 

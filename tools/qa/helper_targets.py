@@ -48,6 +48,9 @@ TARGETS = {
     # FOUR CALLS, one per self-test case: the good form, the unguarded copy, the guard without the exemption, and the
     # NO-SIGNAL writer that is not this check's subject. findings_in holds the whole rule - which halves a copy must carry -
     # so an operator inverting any comparison in it reds at least one of the four.
+    # FOUR CALL SITES, THREE CASES THAT CATCH A FLIP, and the two numbers are not supposed to agree: the self-test calls
+    # findings_in once per case (four), while the harness's operator inverts one comparison in it and three of those four
+    # cases notice. A reader comparing 4 to 3 has found the difference between a call count and a case count, not a bug.
     'emitter_guard_check.py':       ('findings_in', 4),
     'anr_setup_check.py':           ('check', 1),
     'build_guard.py':               ('guard', 1),
