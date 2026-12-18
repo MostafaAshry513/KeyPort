@@ -580,5 +580,5 @@ nothing to declare against.
 - PY6C: python_lsp_rows.sh:559, python_lsp_selftest.sh:150, python_lsp_selftest.sh:154
 - R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:434, restore_enc_rows.sh:439, restore_enc_rows.sh:445, restore_enc_rows.sh:448, restore_enc_rows.sh:467, restore_enc_rows.sh:470, restore_enc_rows.sh:473, restore_enc_rows.sh:476, restore_enc_rows.sh:500, restore_enc_rows.sh:504, restore_enc_rows.sh:506
 - R09-REPLACE: run_f01_f22.sh:2291
-- W14-REGRESSION: gate_walk.sh:273
+- W14-REGRESSION: gate_walk.sh:275
 <!-- END ROW COORDINATES -->
