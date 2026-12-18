@@ -1,0 +1,124 @@
+{
+  "build_logs": {
+    "50275249880": {
+      "bytes": 9686,
+      "file": "50275249880.log",
+      "run": 50275249880,
+      "sha256": "d65f57475c0cf2735393f5a3e80363c614ac167bdc8b69532120fb1d1541ba69"
+    },
+    "50311423322": {
+      "bytes": 9686,
+      "file": "50311423322.log",
+      "run": 50311423322,
+      "sha256": "04b55e7c4d7e59b7ac7d0e832ba51cc64e8d30991542e8e248e3cefb95c4139a"
+    },
+    "50316104742": {
+      "bytes": 8821,
+      "file": "50316104742.log",
+      "run": 50316104742,
+      "sha256": "6f5ac3d6c489ed7fa593d4bbba795ace37ad574219485a8ae4ae2a5bb2f22194"
+    }
+  },
+  "fetched_at": "2026-12-18T16:25:24Z",
+  "ledgers": {
+    "arabic_ime_rows.sh": {
+      "bytes": 4086,
+      "file": "results-arabic_ime_rows.sh.md",
+      "run": 50311423322,
+      "run_commit": "9db48566dcc29cf5bbbcdc3220cb877c46e4a3f8",
+      "sha256": "7cb558f1039e03f2e9040134644c4009f4206c1ba3039fadbdda6aac90f72eeb"
+    },
+    "bar_clipboard_rows.sh": {
+      "bytes": 6354,
+      "file": "results-bar_clipboard_rows.sh.md",
+      "run": 50311423322,
+      "run_commit": "9db48566dcc29cf5bbbcdc3220cb877c46e4a3f8",
+      "sha256": "a8fd1626ef1c021a2cebacc21c599a80b1edef8cfd281dd8e8fa3651517d47fe"
+    },
+    "bracket_rows.sh": {
+      "bytes": 7220,
+      "file": "results-bracket_rows.sh.md",
+      "run": 50311423322,
+      "run_commit": "9db48566dcc29cf5bbbcdc3220cb877c46e4a3f8",
+      "sha256": "3f6829fb438ef7ee301b0cf4968fce39c003012ba6628ca0f54979d5f1c51346"
+    },
+    "caret_rows.sh": {
+      "bytes": 12659,
+      "file": "results-caret_rows.sh.md",
+      "run": 50275249880,
+      "run_commit": "838cece92b327235fc4e1ffbc710bc9e5a381f1d",
+      "sha256": "df7d411a8e36566561fa3ea5b6ecf3c4e4eedcbc181af1bc0f93629f133799c8"
+    },
+    "completion_ime_rows.sh": {
+      "bytes": 3942,
+      "file": "results-completion_ime_rows.sh.md",
+      "run": 50275249880,
+      "run_commit": "838cece92b327235fc4e1ffbc710bc9e5a381f1d",
+      "sha256": "a03ef94b5e498323bc4f39201aba0776a5c48bd730ca4b76af6e74b5ee4d1bca"
+    },
+    "gap_rows.sh": {
+      "bytes": 14885,
+      "file": "results-gap_rows.sh.md",
+      "run": 50275249880,
+      "run_commit": "838cece92b327235fc4e1ffbc710bc9e5a381f1d",
+      "sha256": "5334eee12f5bf152d1ffa7883bfb9321b8d1a170d21abcdd4ffeab12a0b579c0"
+    },
+    "gate_walk.sh": {
+      "bytes": 5814,
+      "file": "results-gate_walk.sh.md",
+      "run": 50311423322,
+      "run_commit": "9db48566dcc29cf5bbbcdc3220cb877c46e4a3f8",
+      "sha256": "793cf4e27e13849ec161e1ef595713a98ea7929cb05058fca3c9eefdc2c20280"
+    },
+    "ime_overlay_rows.sh": {
+      "bytes": 692,
+      "file": "results-ime_overlay_rows.sh.md",
+      "run": 50316104742,
+      "run_commit": "9db48566dcc29cf5bbbcdc3220cb877c46e4a3f8",
+      "sha256": "d9f5c0bcc36c24e1e2903855cfee3cf9b2682ed1aed428a09efbf058ccad76a5"
+    },
+    "land_keyboard_flow.sh": {
+      "bytes": 2337,
+      "file": "results-land_keyboard_flow.sh.md",
+      "run": 50275249880,
+      "run_commit": "838cece92b327235fc4e1ffbc710bc9e5a381f1d",
+      "sha256": "b8f434e1f617e0417438fbabdffc9cdc0352844c571a9aac1d1ce2cb7b6d9953"
+    },
+    "merged_flip_rows.sh": {
+      "bytes": 9503,
+      "file": "results-merged_flip_rows.sh.md",
+      "run": 50275249880,
+      "run_commit": "838cece92b327235fc4e1ffbc710bc9e5a381f1d",
+      "sha256": "fec6bb716f2b1c9fe09441f3515e1afa60fc8230ebdbc5c78e145292d85ad29d"
+    },
+    "pal_rail_rows.sh": {
+      "bytes": 1727,
+      "file": "results-pal_rail_rows.sh.md",
+      "run": 50275249880,
+      "run_commit": "838cece92b327235fc4e1ffbc710bc9e5a381f1d",
+      "sha256": "9738576bbcde7700fa7c1b5e36a30ef82181d48bed86c6719d33dec5d673543b"
+    },
+    "pty_rows.sh": {
+      "bytes": 11422,
+      "file": "results-pty_rows.sh.md",
+      "run": 50275249880,
+      "run_commit": "838cece92b327235fc4e1ffbc710bc9e5a381f1d",
+      "sha256": "93c88ba733b88d12ed712ddb69aa6255d7d44d8b621140a88afe7844fb8f3f88"
+    },
+    "qa_touch.sh": {
+      "bytes": 12782,
+      "file": "results-qa_touch.sh.md",
+      "run": 50275249880,
+      "run_commit": "838cece92b327235fc4e1ffbc710bc9e5a381f1d",
+      "sha256": "19f3d048c0a5bfe6a59eab886d0203ef77de6a361369f82030e342c2bdd9e7fc"
+    },
+    "tablet_rows.sh": {
+      "bytes": 7913,
+      "file": "results-tablet_rows.sh.md",
+      "run": 50311423322,
+      "run_commit": "9db48566dcc29cf5bbbcdc3220cb877c46e4a3f8",
+      "sha256": "23b8629971c2aa0426f759f57d97b42607b212378c9efcf7859d0cd3cc748d26"
+    }
+  },
+  "note": "every file here is bound to the run it came from and to the sha it was fetched for; gate_entry_check --mode pre refuses when either disagrees with the entry"
+}

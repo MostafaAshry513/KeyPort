@@ -1,0 +1,166 @@
+build-guard	UNKNOWN STEP	﻿2026-12-18T14:31:16.7582023Z Current runner version: '2.338.2'
+##[group]Runner Image Provisioner
+Hosted Compute Agent
+Version: 20261207.648
+Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+Build Date: 2026-12-07T12:11:09Z
+Worker ID: {7274e691-3385-435a-8e36-2525d1375de9}
+Region: eastus2
+Cloud: Azure
+##[endgroup]
+##[group]Operating System
+Ubuntu
+26.04.1
+LTS
+##[endgroup]
+##[group]Runner Image
+Image: ubuntu-26.04
+Version: 20261214.36.1
+Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+##[endgroup]
+##[group]GITHUB_TOKEN Permissions
+Contents: read
+Metadata: read
+Packages: read
+##[endgroup]
+Secret source: Actions
+Cache mode: write
+Prepare workflow directory
+Prepare all required actions
+Getting action download info
+Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+Download action repository 'actions/github-script@v7' (SHA:f28e40c7f34bde8b3046d885e986cb6290c5673b)
+Complete job name: build-guard
+##[group]Run actions/checkout@v4
+with:
+  repository: MostafaAshry513/KeyPort
+  token: ***
+  ssh-strict: true
+  ssh-user: git
+  persist-credentials: true
+  clean: true
+  sparse-checkout-cone-mode: true
+  fetch-depth: 1
+  fetch-tags: false
+  show-progress: true
+  lfs: false
+  submodules: false
+  set-safe-directory: true
+  allow-unsafe-pr-checkout: false
+##[endgroup]
+Syncing repository: MostafaAshry513/KeyPort
+##[group]Getting Git version info
+Working directory is '/home/runner/work/KeyPort/KeyPort'
+[command]/usr/bin/git version
+git version 2.56.1
+##[endgroup]
+Temporarily overriding HOME='/home/runner/work/_temp/0d38a199-aa78-459b-bd15-ef79448c87d3' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/KeyPort/KeyPort
+Deleting the contents of '/home/runner/work/KeyPort/KeyPort'
+##[group]Initializing the repository
+[command]/usr/bin/git init /home/runner/work/KeyPort/KeyPort
+hint: Using 'master' as the name for the initial branch. This default branch name
+hint: will change to "main" in Git 3.0. To configure the initial branch name
+hint: to use in all of your new repositories, which will suppress this warning,
+hint: call:
+hint:
+hint: 	git config --global init.defaultBranch <name>
+hint:
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint:
+hint: 	git branch -m <name>
+hint:
+hint: Disable this message with "git config set advice.defaultBranchName false"
+Initialized empty Git repository in /home/runner/work/KeyPort/KeyPort/.git/
+[command]/usr/bin/git remote add origin https://github.com/MostafaAshry513/KeyPort
+##[endgroup]
+##[group]Disabling automatic garbage collection
+[command]/usr/bin/git config --local gc.auto 0
+##[endgroup]
+##[group]Setting up auth
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+[command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+##[endgroup]
+##[group]Fetching the repository
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +9db48566dcc29cf5bbbcdc3220cb877c46e4a3f8:refs/remotes/origin/qa/land-keyboard-flow
+From https://github.com/MostafaAshry513/KeyPort
+ * [new ref]         9db48566dcc29cf5bbbcdc3220cb877c46e4a3f8 -> origin/qa/land-keyboard-flow
+##[endgroup]
+##[group]Determining the checkout info
+##[endgroup]
+[command]/usr/bin/git sparse-checkout disable
+[command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+##[group]Checking out the ref
+[command]/usr/bin/git checkout --progress --force -B qa/land-keyboard-flow refs/remotes/origin/qa/land-keyboard-flow
+Switched to a new branch 'qa/land-keyboard-flow'
+branch 'qa/land-keyboard-flow' set up to track 'origin/qa/land-keyboard-flow'.
+##[endgroup]
+[command]/usr/bin/git log -1 --format=%H
+9db48566dcc29cf5bbbcdc3220cb877c46e4a3f8
+##[group]Run actions/github-script@v7
+with:
+  script: const runId = Number(context.payload.inputs.build_run_id);
+build-guard	UNKNOWN STEP	if (!runId) throw new Error('build_run_id is required');
+build-guard	UNKNOWN STEP	const build = (await github.rest.actions.getWorkflowRun({
+build-guard	UNKNOWN STEP	  owner: context.repo.owner, repo: context.repo.repo, run_id: runId })).data;
+build-guard	UNKNOWN STEP	core.exportVariable('BUILD_SHA', build.head_sha || '');
+build-guard	UNKNOWN STEP	core.exportVariable('BUILD_NAME', build.name || '');
+build-guard	UNKNOWN STEP	core.exportVariable('BUILD_BRANCH', build.head_branch || '');
+build-guard	UNKNOWN STEP	core.info(`build run ${runId}: ${build.name} of ${build.head_sha} (${build.head_branch})`);
+build-guard	UNKNOWN STEP	
+  github-token: ***
+  debug: false
+  user-agent: actions/github-script
+  result-encoding: json
+  retries: 0
+  retry-exempt-status-codes: 400,401,403,404,422
+##[endgroup]
+build run 49926223227: Build debug APK of ae2c2203e918202b3bec9e413c9ec1cb58697238 (fix/keyport)
+##[group]Run python3 tools/qa/build_guard.py --self-test
+^[[36;1mpython3 tools/qa/build_guard.py --self-test^[[0m
+^[[36;1mpython3 tools/qa/build_guard.py --ref-sha "ae2c2203e918202b3bec9e413c9ec1cb58697238" \^[[0m
+^[[36;1m  --workflow-sha "$GITHUB_SHA" --build-run "49926223227" \^[[0m
+^[[36;1m  --build-name "$BUILD_NAME" --build-sha "$BUILD_SHA" --build-branch "$BUILD_BRANCH"^[[0m
+^[[36;1mecho "sha=$BUILD_SHA" >> "$GITHUB_OUTPUT"^[[0m
+shell: /usr/bin/bash -e {0}
+env:
+  BUILD_SHA: ae2c2203e918202b3bec9e413c9ec1cb58697238
+  BUILD_NAME: Build debug APK
+  BUILD_BRANCH: fix/keyport
+##[endgroup]
+same commit                ok (exit 0, want 0)
+same commit, branch build  ok (exit 0, want 0)
+declared product on a branch ok (exit 0, want 0)
+different commit           ok (exit 1, want 1)
+not an APK build           ok (exit 1, want 1)
+empty build sha            ok (exit 1, want 1)
+empty ref sha              ok (exit 1, want 1)
+no build run               ok (exit 1, want 1)
+build_guard self-test: 8 of 8 cases as expected
+build guard: build run 49926223227 is ae2c2203e918202b3bec9e413c9ec1cb58697238 (fix/keyport), the product commit this run declares; the workflow itself is at 9db48566dcc29cf5bbbcdc3220cb877c46e4a3f8
+Post job cleanup.
+[command]/usr/bin/git version
+git version 2.56.1
+Temporarily overriding HOME='/home/runner/work/_temp/7e4f16e3-8d9c-4fa3-b9f1-16b928316a22' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/KeyPort/KeyPort
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+http.https://github.com/.extraheader
+[command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Evaluate and set job outputs
+Set output 'build_sha'
+Cleaning up orphan processes
+##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/github-script@v7. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
