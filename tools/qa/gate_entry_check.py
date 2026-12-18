@@ -1043,9 +1043,24 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
                 # The ids are the ledger's, so a gap cannot name a row that did not answer when it did; an entry that
                 # names its own list still has to match it.
                 named = sorted(set(str(i) for i in led["no_signal_ids"]))
-                gids = rows.get("no_signal_ids") if isinstance(rows, dict) else None
-                if isinstance(gids, list) and gids and sorted(set(str(i) for i in gids)) != named:
-                    problems.append("%s names gap row(s) %s but run %s measured nothing on %s"
+                # THE ID SET, NOT THE COUNT. A declared count of one is satisfied just as well by the gap the entry
+                # means as by a row a lost emulator never measured, so a run that breaks somewhere new wears the shape of
+                # the run that worked and the reader sees the number they were told to expect. The entry therefore NAMES
+                # the rows it permits to go unanswered - in the rows summary or on its own, since the summary itself is
+                # optional - and any NO-SIGNAL id outside that set is a failed measurement, reding as one.
+                gids = None
+                if isinstance(rows, dict) and "no_signal_ids" in rows:
+                    gids = rows.get("no_signal_ids")
+                elif "no_signal_ids" in e:
+                    gids = e.get("no_signal_ids")
+                if not isinstance(gids, list) or not gids:
+                    problems.append("%s certifies run %s, which carries %d NO-SIGNAL row(s) (%s), and names no "
+                                    "no_signal_ids: an entry has to say which rows it permits to go unanswered, "
+                                    "because a count alone cannot tell a declared gap from a measurement that never "
+                                    "happened" % (s, e.get("passing_run"), led["no_signal"], ", ".join(named)))
+                elif sorted(set(str(i) for i in gids)) != named:
+                    problems.append("%s names gap row(s) %s but run %s measured nothing on %s: a NO-SIGNAL row the "
+                                    "entry does not name is a failed measurement, not a gap"
                                     % (s, ", ".join(sorted(set(str(i) for i in gids))), e.get("passing_run"),
                                        ", ".join(named)))
                 declared = ids_at(e.get("run_commit"), s) if e.get("run_commit") else None
@@ -1983,15 +1998,24 @@ def self_test():
                                                            "no_signal_ids": ["A1"]},
                                                      review_by="2026-12-20"),
                                                entry("b_rows.sh")]), {}, 0),
-        # The ids come from the artifact too: an entry that names none is not hiding a gap, and the gap is still
-        # printed with the ids the run recorded.
-        ("gap derived from the ledger", write("gap_noids.json", [entry("a_rows.sh", passing_run=4, rows=None,
-                                                                       review_by="2026-12-20"),
-                                                                 entry("b_rows.sh")]), {}, 0),
-        ("gap reviewed in the past", write("gap_past.json", [entry("a_rows.sh", passing_run=4, rows=None,
+        # THE DOCTRINE THIS REVERSES. An entry that named no ids used to pass on the grounds that the ids come from
+        # the ledger anyway - but then a run whose NO-SIGNAL set grew still certified, because nothing in the entry
+        # said which rows were permitted to go unanswered. The entry now has to name them, and naming them on the
+        # entry itself is enough: the rows summary stays optional.
+        ("gap with no declared ids", write("gap_noids.json", [entry("a_rows.sh", passing_run=4, rows=None,
+                                                              review_by="2026-12-20"),
+                                                        entry("b_rows.sh")]), {}, 1),
+        ("gap ids declared on the entry", write("gap_top.json", [entry("a_rows.sh", passing_run=4, rows=None,
+                                                               no_signal_ids=["A1"], review_by="2026-12-20"),
+                                                         entry("b_rows.sh")]), {}, 0),
+        # A declaration narrower than the run is the shape a new NO-SIGNAL row takes when nobody updates the entry.
+        ("gap ids narrower than the run", write("gap_narrow.json", [entry("a_rows.sh", passing_run=5, rows=None,
+                                                                  no_signal_ids=["A1"], review_by="2026-12-20"),
+                                                            entry("b_rows.sh")]), {}, 1),
+        ("gap reviewed in the past", write("gap_past.json", [entry("a_rows.sh", passing_run=4, rows=None, no_signal_ids=["A1"],
                                                                    review_by="2026-12-01"), entry("b_rows.sh")]),
          {"today": "2026-12-11"}, 1),
-        ("gap reviewed today", write("gap_today.json", [entry("a_rows.sh", passing_run=4, rows=None,
+        ("gap reviewed today", write("gap_today.json", [entry("a_rows.sh", passing_run=4, rows=None, no_signal_ids=["A1"],
                                                               review_by="2026-12-11"), entry("b_rows.sh")]),
          {"today": "2026-12-11"}, 0),
         ("gap names a row the script lacks",
