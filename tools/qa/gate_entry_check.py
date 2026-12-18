@@ -1510,6 +1510,17 @@ def post_check(workflow, path, scripts_dir=SCRIPTS, run=None, out=sys.stdout, le
             elif str(e["product_tree"]) != pt:
                 why.append("it tested product tree %s, not the entry's %s" % (pt[:8], str(e["product_tree"])[:8]))
         if why:
+            # A DEAD END THAT DOES NOT SAY ITS EXIT COSTS A ROUND TRIP BETWEEN THREE PEOPLE. pal_rail_rows.sh's entry is
+            # basis solo on an older build, so no gate run can ever re-certify it - the line named the refusal and left
+            # the route to be derived from the basis, which took a dispatch and two readers to work out. The two cases
+            # are named here with what to do about them; neither loosens a rule, both say which door is open.
+            if str(e.get("basis")) == "solo":
+                why.append("this entry is basis solo, so only a solo pass of %s can re-certify it: run the script on the "
+                           "current build and write the entry fresh, the way merged_flip's was" % s)
+            elif rec.get("build") and int(rec.get("build") or 0) != int(e.get("build_run") or 0):
+                why.append("its build_run %s is not the build this run tested and a gate run does not carry an entry "
+                           "across builds: run the script solo on the current build and write the entry fresh"
+                           % e.get("build_run"))
             # A run that could not be read is not the same as a run that measured a red row. The first is this run's
             # evidence missing; the second is a regression to investigate before anything is re-certified.
             if rec_err and len(why) == 1 and why[0].startswith("the build this run tested cannot be read"):
