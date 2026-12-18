@@ -74,6 +74,12 @@ CHECKS = [
     # a red meaning "work in progress" is a red people learn to ignore; --fail is the gate, and flipping it is one word.
     ('provenance gap', [PY, 'tools/qa/provenance_gap_check.py'], {}),
     ('provenance gap self-test', [PY, 'tools/qa/provenance_gap_check.py', '--self-test'], {}),
+    # THE OTHER HALF OF THE PASTE DEFECT. gate_entry_block.py stops the paste; this reads the entry file on both sides of
+    # the commit and reds when a field that is NOT block-owned changed or vanished without the message naming it and a
+    # reason - the two losses of 17 Dec (a named gap at 12:55, its review_by at 18:08) would each have redded here. The
+    # allow-list is imported from gate_entry_block, so the two cannot drift.
+    ('entry preserve', [PY, 'tools/qa/entry_preserve.py', '--base', 'HEAD~1', '--head', 'HEAD'], {}),
+    ('entry preserve self-test', [PY, 'tools/qa/entry_preserve.py', '--self-test'], {}),
     ('exit_gate_lint', [PY, 'tools/qa/exit_gate_lint.py'], {}),
     ('exit_gate_lint self-test', [PY, 'tools/qa/exit_gate_lint.py', '--self-test'], {}),
     ('mutation provenance self-test', [PY, 'tools/qa/mutation_provenance.py', '--self-test'], {}),
