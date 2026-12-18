@@ -510,6 +510,23 @@ with the run that showed the row cannot be driven - and the step counts the ones
 So a red gate cannot be greened by deleting a line from `gate_entry.json`: the line is the only thing that says the
 member was ever accounted for, and its absence is the finding.
 
+A GATE RUN AND A SOLO DO NOT CERTIFY THE SAME WAY, and a member can be certifiable by one and not the other. The gate
+mints an entry from the run's own build-guard record - it never reads the ledger's `Tested build:` line - so any member
+can be gate-certified whether or not its ledger names its apk. A solo run is merged by `qa-multi.yml`, which refuses a
+ledger that carries no `Tested build:` line (or one that reads "product unknown", meaning the job was not given
+`QA_PRODUCT_SHA`), so a member that does not source `lib/provenance.inc.sh` cannot be certified by a solo at all: it
+reaches the end of a green solo with no entry to write from it. pal_rail_rows.sh was in exactly that state on 2026-12-17 -
+three rows, three PASS, and no entry possible - and `provenance_gap_check.py` counts the rest (30 row scripts on that
+date). The asymmetry is why a member with no provenance line is not a red on a gate run: it is a dead end one route over.
+
+THE RUN THAT MINTS A BLOCK IS RED ON STALENESS BY CONSTRUCTION, and that is the shape rather than a fault. `entry_fields_check`
+and gate-entry-post red on the very entries the block commit is about to fix, so the first run after a script moves can
+never be green: it produces the blocks and it is red on the move. The second run, on the commit that carries the blocks, is
+the green one. So "dispatch it again when it is green" is not a condition anyone can meet - the blocks come from the red
+run, and withholding them because the run was red is what leaves a tip stale with no route forward. The exception is a
+block that has to come from a solo: that one is green on its own run, because a solo mints from its own ledger and nothing
+else in it is stale.
+
 The rule was exercised in both directions before it landed, through `--ledger-dir` with the ledger as the only variable:
 all-PASS ledgers green; one FAIL row red, naming script, run and id; an undeclared NO-SIGNAL red; a declared gap green
 and printed as a gap; the same gap with a passed `review_by` red; a missing `results.md` red. A check that has only ever
