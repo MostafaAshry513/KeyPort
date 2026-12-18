@@ -140,6 +140,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import aggregator_check
+import gate_entry_block
 import urllib.error
 import urllib.request
 import zipfile
@@ -1551,13 +1552,15 @@ def post_check(workflow, path, scripts_dir=SCRIPTS, run=None, out=sys.stdout, le
     # THE PASTE BLOCK IS PRINTED ONLY FOR A SCRIPT THIS RUN MEASURED. A stale script with no evidence prints its stale
     # line and no block at all, so nobody can copy an entry out of a run that did not measure the rows it would certify.
     for s, moved, led, rec, tree_src, tree_digest, prev in recert:
-        block = {"script": s, "basis": "gate-same-rows", "row": "PASS", "passing_run": int(run),
-                 "build_run": int(rec.get("build")), "run_commit": run_commit,
-                 "product_tree": product_at(rec.get("sha")), "product_commit": rec.get("sha"),
-                 "script_sha256": sha_of(os.path.join(scripts_dir, s)),
-                 "sources": [{"path": p, "blob": b} for p, b in (tree_src or [])],
-                 "sources_sha256": sources_hash(tree_src) if tree_src is not None else None,
-                 "row_ids_sha256": tree_digest, "same_rows_as": int(prev) if prev else None, "date": today}
+        # ONE DEFINITION OF WHAT A BLOCK OWNS. The fields are built by gate_entry_block.block, not by a dict literal here,
+        # so the grammar a person pastes and the grammar gate_entry_block.py writes cannot drift apart - and entry-preserve
+        # derives its allow-list from the same tuple.
+        block = gate_entry_block.block(
+            s, "gate-same-rows", "PASS", int(run), int(rec.get("build")), run_commit,
+            product_at(rec.get("sha")), rec.get("sha"), sha_of(os.path.join(scripts_dir, s)),
+            [{"path": p, "blob": b} for p, b in (tree_src or [])],
+            sources_hash(tree_src) if tree_src is not None else None,
+            tree_digest, int(prev) if prev else None, today)
         say("gate-entry-post: paste into %s:" % path)
         say("  " + json.dumps(block))
     say("gate-entry-post: %d fresh, %d re-certified by this run, %d stale, %d unreadable, %d deferred, %d with no "
