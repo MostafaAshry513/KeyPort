@@ -49,7 +49,7 @@ $ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
 declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
-F9=139; F10=140; F6=136; F5=135
+F9=139; F10=140; F11=141; F6=136; F5=135
 ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 key()   { $ADB shell input keyevent "${K[$1]}"; sleep 0.6; }
@@ -104,6 +104,22 @@ mkfix() { local d=$1; printf "open('%s/m1','w').write('1')\nopen('%s/m2','w').wr
 clearmarks() { sudo -u qa rm -f "$MARK/m1" "$MARK/m2" "$MARK/m3" "$MARK/m4"; }
 marks() { local s="" m; for m in m1 m2 m3 m4; do if [ -f "$MARK/$m" ]; then s="$s$m=1 "; else s="$s$m=0 "; fi; done; echo "${s% }"; }
 waitmark() { local i; for i in $(seq 1 ${2:-40}); do [ -f "$MARK/$1" ] && return 0; sleep 1; done; return 1; }
+# DBG4 has its own fixture and its own marks (m5..m8), so adding it cannot move a line under DBG1-DBG3: the step
+# rows need a function call to step into, and the old fixture has none. Line 5 is the call, line 3 the first line
+# of the body, line 6 the line after the call.
+mkstep() { local d=$1; printf "def f():\n    open('%s/m6','w').write('6')\n    open('%s/m7','w').write('7')\nopen('%s/m5','w').write('5')\nf()\nopen('%s/m8','w').write('8')\n" "$d" "$d" "$d" "$d"; }
+clearmarks5() { sudo -u qa rm -f "$MARK/m5" "$MARK/m6" "$MARK/m7" "$MARK/m8"; }
+marks5() { local s="" m; for m in m5 m6 m7 m8; do if [ -f "$MARK/$m" ]; then s="$s$m=1 "; else s="$s$m=0 "; fi; done; echo "${s% }"; }
+stepopen() { # $1 caret line: open dbgstep.py there, or set OPENWHY
+  local t l tries
+  for tries in 1 2; do
+    rfile dbgstep.py; tapup; goto $1; sleep 1
+    t=$(texts stepopen >/dev/null; grep -cE 'text="(● )?dbgstep\.py"' "$OUT/stepopen.xml"); l=$(stlnr stepopen2)
+    [ "${t:-0}" -ge 1 ] && [ "$l" = "$1" ] && { OPENWHY=""; return 0; }
+    fresh
+  done
+  OPENWHY="dbgstep.py was not open at line $1 after two tries (tab nodes ${t:-0}, status line '${l:-none}', stepopen.xml), so the step keys had no document to act on"; return 1
+}
 # An SSH shell in the terminal (the debug run sends pdb there, and the local BusyBox shell has no python3).
 sshopen() {
   local L0 L1 i
@@ -131,6 +147,8 @@ stop_nosig() { # $1 setup reason
   if [ "${DBG_EXPECT_RED:-0}" = 1 ]; then resn DBG1-CONTROL "control: the same row against a build with the key route disabled must FAIL" "setup: $1"; fi
   resn DBG2 "F9 toggles: off on line 2, on on line 3, pdb stops before line 3" "setup: $1"
   resn DBG3 "F5 runs the current file on the server and the program's own markers land" "setup: $1"
+  resn DBG4 "F11 steps into the call (the body's first line runs, the line after the call does not)" "setup: $1"
+  resn DBG5 "Shift+F11 steps back out of the call: no predicate yet (see the note on the asserting branch)" "setup: $1"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 }
 
@@ -142,6 +160,8 @@ stop_nosig() { # $1 setup reason
 # sshd's own account of the handshake are lib/sshkey.inc.sh now: one copy, with the guard this file was missing.
 sudo -u qa mkdir -p "$MARK"; clearmarks
 mkfix "$MARK" | sudo -u qa tee "$FIX" >/dev/null
+mkstep "$MARK" | sudo -u qa tee "${FIX%/*}/dbgstep.py" >/dev/null
+sudo chown qa:qa "${FIX%/*}/dbgstep.py"; sudo chmod 644 "${FIX%/*}/dbgstep.py"
 sudo chown qa:qa "$FIX"; sudo chmod 644 "$FIX"
 PYV=$(sudo -u qa python3 -V 2>&1)
 SSHOK=0
@@ -229,6 +249,33 @@ dbg3() {
   DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); markers after F5: $S (expect m1..m4 all 1; a run that never started leaves all four 0)"
 }
 
+# ===== DBG4: F11 steps INTO the call and Shift+F11 steps back OUT. The step-into key is the one that can be confused
+# with F10 without anyone noticing: a build that sends "next" instead of "step" runs the whole call, so the body's
+# marks appear at once and the line after the call runs too. The verdict separates them by what has NOT happened yet:
+# after F11 the body's first line has run and the line after the call has not. =====
+dbg4() {
+  clearmarks5; fresh; VERDICT=1; NOSIG=""
+  stepopen 5 || { VERDICT=0; NOSIG="$OPENWHY"; DETAIL="$OPENWHY"; return 0; }
+  fkey $F9; sleep 1; shot dbg4-bp
+  sshopen; SSH=$?
+  tapup; $ADB shell input keycombination $CTRL $F5; sleep 2; shot dbg4-start
+  waitmark m5 45; sleep 4; shot dbg4-stop
+  S1=$(marks5)
+  # Three presses, and the count is measured rather than assumed: pdb stops BEFORE the line it is on, and entering a
+  # function first stops on its def line, then on its first body line, and only the third press runs that line. A
+  # step-over (what a mis-wired F11 sends) runs the whole call in one press, which is what m8 separates.
+  fkey $F11; sleep 1; fkey $F11; sleep 1; fkey $F11; waitmark m6 25; sleep 3; shot dbg4-into
+  S2=$(marks5)
+  $ADB shell input keycombination $SHIFT $F11; waitmark m7 25; sleep 3; shot dbg4-out
+  S3=$(marks5)
+  fkey $F6; waitmark m8 25; sleep 2; shot dbg4-cont
+  S4=$(marks5)
+  local kin=0
+  [ "$SSH" = 0 ] && echo "$S1" | grep -q 'm5=1 m6=0 m7=0 m8=0' && echo "$S2" | grep -q 'm5=1 m6=1 m7=0 m8=0' && kin=1
+  V_IN=$kin
+  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); at the stop: $S1 (expect m5 only); after three F11: $S2 (expect m6, and m7/m8 NOT yet - a build that steps over the call shows m8 here, a dead key shows m6=0); after Shift+F11: $S3 (evidence only, no verdict); after F6: $S4 (expect m8)"
+}
+
 # Every row id stays a literal after res / resn (the index and the population check read them from here): NOSIG set means the file
 # never opened, which is NO-SIGNAL for each row of the run, otherwise the row's own verdict.
 if [ "${DBG_EXPECT_RED:-0}" = 1 ]; then
@@ -246,6 +293,15 @@ if [ "${DBG_EXPECT_RED:-0}" = 1 ]; then
       res DBG3 "F5 runs the current file on the server and the program's own markers land ($DETAIL)" $V3 "dbg3-*.png"
       res DBG3-CONTROL "control: the same row against a build with the run route disabled must FAIL (row verdict: $([ "$V3" = 1 ] && echo PASS || echo FAIL))" $([ "$V3" = 0 ] && echo 1 || echo 0) "$DETAIL"
     fi
+    dbg4
+    if [ -n "$NOSIG" ]; then
+      resn DBG4 "F11 steps into the call (the body's first line runs, the line after the call does not)" "$NOSIG"
+      resn DBG5 "Shift+F11 steps back out of the call: no predicate yet (see the note on the asserting branch)" "$NOSIG"
+    else
+      res DBG4 "F11 steps into the call (the body's first line runs, the line after the call does not) ($DETAIL)" $V_IN "dbg4-*.png"
+      res DBG4-CONTROL "control: F11 against a build whose step keys are not wired must FAIL (row verdict: $([ "$V_IN" = 1 ] && echo PASS || echo FAIL))" $([ "$V_IN" = 0 ] && echo 1 || echo 0) "$DETAIL"
+      resm DBG5 "Shift+F11 steps back out of the call: NO PREDICATE YET. The step-out state is in this row's evidence ($S3 after Shift+F11) but nothing separates 'returned from f' from 'stepped into the open() call inside f' - pdb treats r from a line containing a call as entering that call, measured in debug_row_selftest. A body that writes a marker needs a call, and a call is what breaks the predicate, so this needs a different signal (the debugger's current line, which the app does not expose)." "dbg4-*.png"
+    fi
   fi
 else
   dbg1
@@ -257,6 +313,14 @@ else
   dbg3
   if [ -n "$NOSIG" ]; then resn DBG3 "F5 runs the current file on the server and the program's own markers land" "$NOSIG"
   else res DBG3 "F5 runs the current file on the server and the program's own markers land ($DETAIL)" $VERDICT "dbg3-*.png"; fi
+  dbg4
+  if [ -n "$NOSIG" ]; then
+    resn DBG4 "F11 steps into the call (the body's first line runs, the line after the call does not)" "$NOSIG"
+    resn DBG5 "Shift+F11 steps back out of the call: no predicate yet (see the note on the asserting branch)" "$NOSIG"
+  else
+    res DBG4 "F11 steps into the call (the body's first line runs, the line after the call does not) ($DETAIL)" $V_IN "dbg4-*.png"
+    resm DBG5 "Shift+F11 steps back out of the call: NO PREDICATE YET. The step-out state is in this row's evidence ($S3 after Shift+F11) but nothing separates 'returned from f' from 'stepped into the open() call inside f' - pdb treats r from a line containing a call as entering that call, measured in debug_row_selftest. A body that writes a marker needs a call, and a call is what breaks the predicate, so this needs a different signal (the debugger's current line, which the app does not expose)." "dbg4-*.png"
+  fi
 fi
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null
