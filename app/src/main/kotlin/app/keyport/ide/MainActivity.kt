@@ -1267,7 +1267,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
      * ONE SAVE-AS PICKER AT A TIME, for the reason the two open pickers have it: a held Ctrl+Shift+S delivers its repeats
      * before the CreateDocument window takes focus, so a second one could be queued behind the first.
      */
-    private fun launchSavePicker(name: String?) {
+    private fun launchSavePicker(name: String) {
         if (savePickerOpen) {
             android.util.Log.i("KeyPort", "save.picker ignored, one is already open")
             return
