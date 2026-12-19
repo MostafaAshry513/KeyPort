@@ -32,7 +32,12 @@ class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
                 editor.getLocationOnScreen(loc)
                 val cp = editor.cursor.left()
                 val off = editor.layout.getCharLayoutOffset(cp.line, cp.column)
-                val caretTop = loc[1] + off[0].toInt()
+                // SCREEN PX, AND THE SCROLL IS SUBTRACTED. getCharLayoutOffset returns CONTENT coordinates - the caret row's
+                // bottom as rowHeight * (row + 1), with no scroll - so a scrolled editor would report a caret row that is
+                // not the one on screen, and a row comparing the popup against it would be comparing two frames. Content
+                // to view is minus offsetY; view to screen is plus the editor's own screen y.
+                val rowBottom = off[0].toInt()
+                val caretTop = loc[1] + rowBottom - editor.offsetY - editor.rowHeight
                 return "caretTop=$caretTop caretBottom=${caretTop + editor.rowHeight}" +
                     " editorTop=${loc[1]} imeTop=${PopupFacts.imeTopPx}"
             }
@@ -88,7 +93,11 @@ class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
     }
 }
 
-/** The keyboard's top edge in window pixels, -1 while it is down: the one vertical fact the app has and the editor does not. */
+/**
+ * The keyboard's top edge in SCREEN pixels, -1 while it is down: the one vertical fact the app has and the editor does
+ * not. Screen, not window: it is reported on the same line as editorTop and caretTop, which come from
+ * getLocationOnScreen, and two frames on one line is how a row ends up subtracting a window value from a screen one.
+ */
 object PopupFacts {
     @Volatile
     var imeTopPx: Int = -1
