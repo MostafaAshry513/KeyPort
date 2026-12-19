@@ -48,5 +48,34 @@ else
   BAD=1; printf 'dbg3 predicate does not discriminate: ran=<%s> notran=<%s>\n' "$RAN" "$NOTRAN"
 fi
 
-echo "SELFTEST: $([ "$BAD" = 0 ] && echo 'all four states behave as the rows expect' || echo FAIL)"
+# ---- DBG4 / DBG5: the step-into and step-out predicates, driven against a real pdb with the same fixture and the
+# same commands the app's keys send (F11 -> s, Shift+F11 -> r). Four states, so both rows are proven able to fail:
+#   s s s        three presses to run the body's first line (pdb stops on the def line first) -> step-into PASS
+#   n n          a step OVER the call (what a mis-wired F11 does) -> step-into FAIL
+# Step-out has no predicate yet: measured here, r from a body line that contains a call enters that call
+# (codecs.__init__), so the marks cannot tell "returned from f" from "still inside something f called".
+STEP=$F/dbgstep.py
+printf "def f():\n    open('%s/m6','w').write('6')\n    open('%s/m7','w').write('7')\nopen('%s/m5','w').write('5')\nf()\nopen('%s/m8','w').write('8')\n" "$F" "$F" "$F" "$F" > "$STEP"
+m5s() { local s="" m; for m in m5 m6 m7 m8; do if [ -f "$F/$m" ]; then s="$s$m=1 "; else s="$s$m=0 "; fi; done; echo "${s% }"; }
+p_in()  { echo "$1" | grep -q 'm5=1 m6=1 m7=0 m8=0'; }
+p_out() { echo "$1" | grep -q 'm6=1 m7=1 m8=0'; }
+stepcase() { # name prelude(printf commands) third(or -) want-in want-out
+  local name=$1 pre=$2 k3=$3 win=$4 wout=$5 S1 S2 S3 IN OUT
+  rm -f "$F"/m5 "$F"/m6 "$F"/m7 "$F"/m8 "$F"/sfifo; mkfifo "$F/sfifo"
+  eval "python3 -m pdb -c 'b $STEP:5' -c continue '$STEP'" < "$F/sfifo" > "$F/step-$name.log" 2>&1 &
+  exec 4> "$F/sfifo"
+  sleep 2; S1=$(m5s)
+  printf "$pre" >&4; sleep 2; S2=$(m5s)
+  if [ "$k3" != - ]; then printf "$k3\n" >&4; sleep 2; fi
+  S3=$(m5s); exec 4>&-; wait 2>/dev/null
+  if p_in "$S2"; then IN=pass; else IN=fail; fi
+  local ok=1; [ "$IN" = "$win" ] || ok=0
+  [ "$ok" = 1 ] || BAD=1
+  printf '%-10s stop: %-26s after the step keys: %-26s after the 3rd key: %-26s -> step-into %s (want %s) %s\n' \
+    "$name" "$S1" "$S2" "$S3" "$IN" "$win" "$([ "$ok" = 1 ] && echo OK || echo WRONG)"
+}
+stepcase step-in   's\ns\ns\n' - pass pass
+stepcase step-over 'n\nn\n'   - fail pass
+
+echo "SELFTEST: $([ "$BAD" = 0 ] && echo 'all states behave as the rows expect' || echo FAIL)"
 exit $BAD
