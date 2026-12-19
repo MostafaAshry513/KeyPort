@@ -730,6 +730,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     }
 
     private var debugTerm: TerminalPane? = null
+    /** The line pdb is paused on (1-based), or null when no session is paused. Read from pdb's own frame line. */
+    private var debugPausedLine by mutableStateOf<Int?>(null)
+
     /** Set once the first (Pdb) prompt appears: before it, keys must not end the debug session (pdb is still starting). */
     private var debugSawPrompt = false
 
@@ -743,9 +746,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     /** Sends a pdb command, only to the terminal that debugCurrentFile started. */
     private fun pdbKey(c: String) {
         val t = debugTerm
-        if (t == null || !t.isConnected || !terms.contains(t)) { say("pdb.notdebug", "Not debugging. Ctrl+F5 starts pdb"); return }
+        if (t == null || !t.isConnected || !terms.contains(t)) { debugPausedLine = null; say("pdb.notdebug", "Not debugging. Ctrl+F5 starts pdb"); return }
         t.sendCommand(c)
-        if (c == "q") debugTerm = null
+        if (c == "q") { debugTerm = null; debugPausedLine = null }
     }
 
     private fun rerunLast() {
@@ -2052,9 +2055,18 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             if (!terms.contains(dt)) debugTerm = null
             else if (dt.isConnected && DebugKeys.atPdbPrompt(dt.recentLines(6))) {
                 debugSawPrompt = true
+                // The paused line, said once per stop: a row reads op=debug, and the status line tells the user
+                // which line the program is on without reading the terminal.
+                DebugKeys.pausedLine(dt.recentLines(14))?.let { ln ->
+                    if (ln != debugPausedLine) {
+                        debugPausedLine = ln
+                        if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, LspOutcome.debug(ln))
+                        say("debug.paused", "Paused at line $ln")
+                    }
+                }
                 val pc = DebugKeys.pdbCommand(event.keyCode, event.isShiftPressed)
                 if (pc != null) { pdbKey(pc); return true }
-            } else if (dt.isConnected && debugSawPrompt) { debugTerm = null; debugSawPrompt = false }   // pdb has ended: F6 cycles focus again
+            } else if (dt.isConnected && debugSawPrompt) { debugTerm = null; debugSawPrompt = false; debugPausedLine = null }   // pdb has ended: F6 cycles focus again
         }
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_F6) { focusNextPart(if (event.isShiftPressed) -1 else 1); return true }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {

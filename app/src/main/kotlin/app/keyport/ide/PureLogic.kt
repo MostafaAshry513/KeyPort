@@ -183,6 +183,9 @@ object LspOutcome {
      * The status-line counterpart: which site said what. Same tag and same gating as the rest, so one logcat
      * filter sees the language-server outcomes and the empty results alike.
      */
+    /** The debugger's own line, in the same vocabulary: op=debug result=paused line=<n>, 1-based as pdb prints it. */
+    fun debug(line: Int): String = "op=debug result=paused line=" + line
+
     fun status(id: String, msg: String): String =
         "op=status result=said id=" + id + " detail=" + msg.replace('\n', ' ').replace('\r', ' ')
 
