@@ -152,6 +152,7 @@ stop_nosig() { # $1 setup reason
   resn DBG6 "Shift+F6 ends the debug session (F10 afterwards answers 'not debugging' instead of stepping)" "setup: $1"
   resn DBG7 "Shift+F5 re-runs the last command, not the file that is open now" "setup: $1"
   resn DBG8 "the paused line is marked and the editor's label says which line (readable from a dump)" "setup: $1"
+  resn DBG9 "the paused-line mark follows the file that is paused, not the tab that is open" "setup: $1"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 }
 
@@ -346,6 +347,27 @@ dbg8() {
   DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); paused: '$CD1' (expect 'Paused at line 5'); after Shift+F6 the label still says it on $CD2 nodes (expect 0)"
 }
 
+# ===== DBG9: the paused-line mark belongs to the file that is paused. One editor view serves every tab, so a mark
+# that is not re-derived on a tab change stays on whatever the user opens next - the arrow drawn beside the wrong
+# file's line, and the label telling a blind user they are paused in a file that is not running. The row pauses in
+# dbgstep.py, opens dbg.py, and requires the mark to be gone; it then comes back to dbgstep.py and requires it back.
+dbg9() {
+  clearmarks5; fresh; VERDICT=1; NOSIG=""
+  stepopen 5 || { VERDICT=0; NOSIG="$OPENWHY"; DETAIL="$OPENWHY"; return 0; }
+  fkey $F9; sleep 1
+  sshopen; SSH=$?
+  tapup; $ADB shell input keycombination $CTRL $F5; waitmark m5 45; sleep 3
+  local A B C ok=0
+  dump dbg9a >/dev/null 2>&1; A=$(grep -c 'Paused at line 5' "$OUT/dbg9a.xml" 2>/dev/null || true); A=${A:-0}
+  rfile dbg.py; sleep 2; shot dbg9-other
+  dump dbg9b >/dev/null 2>&1; B=$(grep -c 'Paused at line' "$OUT/dbg9b.xml" 2>/dev/null || true); B=${B:-0}
+  rfile dbgstep.py; sleep 2; shot dbg9-back
+  dump dbg9c >/dev/null 2>&1; C=$(grep -c 'Paused at line 5' "$OUT/dbg9c.xml" 2>/dev/null || true); C=${C:-0}
+  [ "$SSH" = 0 ] && [ "${A:-0}" -ge 1 ] && [ "${B:-0}" = 0 ] && [ "${C:-0}" -ge 1 ] && ok=1
+  VERDICT=$ok
+  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); paused in dbgstep.py: $A nodes say 'Paused at line 5' (expect 1+); after opening dbg.py: $B nodes still say it (expect 0 - a mark carried across tabs lands on the wrong file); back in dbgstep.py: $C (expect 1+)"
+}
+
 # Every row id stays a literal after res / resn (the index and the population check read them from here): NOSIG set means the file
 # never opened, which is NO-SIGNAL for each row of the run, otherwise the row's own verdict.
 if [ "${DBG_EXPECT_RED:-0}" = 1 ]; then
@@ -388,6 +410,12 @@ if [ "${DBG_EXPECT_RED:-0}" = 1 ]; then
         res DBG8 "the paused line is marked and the editor's label says which line (readable from a dump) ($DETAIL)" $V8 "dbg8-*.png"
         res DBG8-CONTROL "control: the same row against a build with no paused-line mark must FAIL (row verdict: $([ "$V8" = 1 ] && echo PASS || echo FAIL))" $([ "$V8" = 0 ] && echo 1 || echo 0) "$DETAIL"
       fi
+      dbg9; V9=$VERDICT
+      if [ -n "$NOSIG" ]; then resn DBG9 "the paused-line mark follows the file that is paused, not the tab that is open" "$NOSIG"
+      else
+        res DBG9 "the paused-line mark follows the file that is paused, not the tab that is open ($DETAIL)" $V9 "dbg9-*.png"
+        res DBG9-CONTROL "control: the same row against a build that carries the mark across tabs must FAIL (row verdict: $([ "$V9" = 1 ] && echo PASS || echo FAIL))" $([ "$V9" = 0 ] && echo 1 || echo 0) "$DETAIL"
+      fi
       res DBG5 "Shift+F11 steps back out of the call: the app reports the paused line as 6, the line after the call (last op=debug: '$PL'; marks $S3)" $V_OUT "dbg4-*.png"
       res DBG5-CONTROL "control: Shift+F11 against a build whose step-out key is not wired must FAIL (row verdict: $([ "$V_OUT" = 1 ] && echo PASS || echo FAIL))" $([ "$V_OUT" = 0 ] && echo 1 || echo 0) "last op=debug: '$PL'"
     fi
@@ -417,6 +445,9 @@ else
     dbg8
     if [ -n "$NOSIG" ]; then resn DBG8 "the paused line is marked and the editor's label says which line (readable from a dump)" "$NOSIG"
     else res DBG8 "the paused line is marked and the editor's label says which line (readable from a dump) ($DETAIL)" $VERDICT "dbg8-*.png"; fi
+    dbg9
+    if [ -n "$NOSIG" ]; then resn DBG9 "the paused-line mark follows the file that is paused, not the tab that is open" "$NOSIG"
+    else res DBG9 "the paused-line mark follows the file that is paused, not the tab that is open ($DETAIL)" $VERDICT "dbg9-*.png"; fi
     res DBG5 "Shift+F11 steps back out of the call: the app reports the paused line as 6, the line after the call (last op=debug: '$PL'; marks $S3)" $V_OUT "dbg4-*.png"
   fi
 fi
