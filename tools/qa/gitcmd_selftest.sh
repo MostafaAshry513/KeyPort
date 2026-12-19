@@ -20,8 +20,8 @@ ck "line format is '<hash> <date> <author>: <subject>'" "$L" "ab12cd3 2026-01-03
 ck "the line in the dump is a match" "$(gitcmd_line_ok 1 "$L")" 1
 ck "the line missing from the dump is not a match" "$(gitcmd_line_ok 0 "$L")" 0
 ck "an empty expectation never matches, however many nodes the dump has" "$(gitcmd_line_ok 3 "")" 0
-ck "a header naming the server's count matches" "$(gitcmd_count_ok 'text="2 commits (Enter shows the commit)"' 2)" 1
-ck "a header counting something else does not" "$(gitcmd_count_ok 'text="2 commits"' 3)" 0
+ck "a header naming the server's count matches" "$(gitcmd_count_ok '2 commits (Enter shows the commit)' 2)" 1
+ck "a header counting something else does not" "$(gitcmd_count_ok '2 commits' 3)" 0
 ck "no header at all does not" "$(gitcmd_count_ok '' 2)" 0
 ck "newest before older is the order" "$(gitcmd_order_ok 12 40)" 1
 ck "older before newest is not" "$(gitcmd_order_ok 40 12)" 0

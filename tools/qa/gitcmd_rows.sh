@@ -25,7 +25,7 @@ gitcmd_line() { printf '%s %s %s: %s' "$1" "$2" "$3" "$4"; }
 gitcmd_line_ok() { # occurrences-in-dump  expected-line -> the dump carries that exact line
   { [ -n "$2" ] && [ "${1:-0}" -ge 1 ]; } && echo 1 || echo 0; }
 gitcmd_count_ok() { # header-text  server-count -> the header names the server's own commit count, not a literal
-  case "$1" in *"\"$2 commits"*) echo 1;; *) echo 0;; esac; }
+  case "$1" in "$2 commits"*) echo 1;; *) echo 0;; esac; }
 gitcmd_order_ok() { # newest-node  older-node -> both present, and the newest appears first
   { [ -n "$1" ] && [ -n "$2" ] && [ "$1" -lt "$2" ]; } && echo 1 || echo 0; }
 gitcmd_title_ok() { # occurrences-of-title -> the document named after the hash was opened
@@ -38,6 +38,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 . "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
+. "$(dirname "$0")/lib/text_attrs.inc.sh"   # the one node reader: text vs content-desc, and a node whose text holds a '>' or an escape
 anr_suppress "$OUT" setup || true
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -58,27 +59,20 @@ kbup()  { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true
 hidekb(){ [ "$KBOK" = 1 ] || return 0; local i; for i in 1 2 3; do kbup || return 0; adb shell input keyevent 4; sleep 1; done; }
 shot()  { hidekb; adb exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { hidekb; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
-texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+# THE NODE READER IS THE LIBRARY'S, NOT A COPY. A private `grep -o 'text="[^"]*"'` stops at the first '>' inside an
+# attribute and hands back the raw escape rather than the string the screen shows, which is how folder-open lost a day of
+# measurement. text_attrs_read is quote-aware and unescapes; the sidecar records where each line came from.
+texts() { dump "$1" >/dev/null; text_attrs_read "$OUT/$1.xml" "$OUT/$1.textsrc.txt" "${2:-text}"; }
+# How many nodes carry exactly this line, read through the library rather than off the raw XML.
+line_count() { texts "$1" | grep -Fxc -- "$2"; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 has()   { grep -qF "$1" "$OUT/$2.xml"; }
-countof() { grep -oF "$1" "$OUT/$2.xml" | wc -l; }
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
 palcmd() { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
 alive() { adb shell pidof $PKG >/dev/null; }
-tap_text() {
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
-  python3 - "$OUT/$1.xml" "$2" <<'PYX'
-import re,sys
-x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
-        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
-sys.exit(1)
-PYX
-}
-tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+# The tap reader is the library's too: text_attrs_tap compares the label unescaped, the way the screen shows it.
+tapt() { local xy; xy=$(text_attrs_tap "$OUT/$1.xml" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 # The app-death check is lib/anr.inc.sh's crashed(), and it takes the window this row is entitled to read. A private copy
 # grepping the whole capture three times is the defect that reddens every earlier row when a later one crashes: run
 # 48225957126 marked six good readings FAIL for one ANR. row_window_close moves the cursor after every row written.
@@ -163,9 +157,9 @@ openfile log.txt
 
 # ===== the log list: the newest commit as the server names it, and the order behind it =====
 markl; palcmd "Git: Browse Log (Enter shows commit)"; sleep 4; dump glog; shot gitcmd-log
-INFO=$(grep -o 'text="[0-9]* commits[^"]*"' "$OUT/glog.xml" | head -1)
-LNEW=$(countof "$NEWEST" glog)
-LOLD=$(countof "$OLDER" glog)
+INFO=$(texts glog | grep -m1 -E '^[0-9]+ commits' || true)
+LNEW=$(line_count glog "$NEWEST")
+LOLD=$(line_count glog "$OLDER")
 if [ ! -s "$OUT/glog.xml" ] || ! grep -q 'commits' "$OUT/glog.xml"; then
   resn GITCMD-LOG-NEWEST "the log list names the newest commit as the server does (hash, date, author, subject)" "glog.xml carries no list header, so the list was never read; expected line '$NEWEST'"
   resn GITCMD-LOG-ORDER "the log list shows the previous commit as the second entry, not the first" "glog.xml carries no list header, so the order was never read; expected second line '$OLDER'"
@@ -179,8 +173,8 @@ else
   # Order, not presence: the older commit must be in the list, and the list must not be showing it as the newest row.
   # The first row is the one under the selection, which the dump marks by the row's own text order; the row asserts the
   # older line is present AND the newest line appears before it in the dump.
-  FIRSTLINE=$(grep -o 'text="[^"]*"' "$OUT/glog.xml" | grep -F -n "$NEWEST" | head -1 | cut -d: -f1)
-  OLDLINE=$(grep -o 'text="[^"]*"' "$OUT/glog.xml" | grep -F -n "$OLDER" | head -1 | cut -d: -f1)
+  FIRSTLINE=$(texts glog | grep -F -n "$NEWEST" | head -1 | cut -d: -f1)
+  OLDLINE=$(texts glog | grep -F -n "$OLDER" | head -1 | cut -d: -f1)
   ORDER_OK=0
   if [ "$(gitcmd_line_ok "$LOLD" "$OLDER")" = 1 ] && [ "$(gitcmd_order_ok "$FIRSTLINE" "$OLDLINE")" = 1 ]; then ORDER_OK=1; fi
   res GITCMD-LOG-ORDER "the log list shows the previous commit ('$OLDER') after the newest one, in git's own order" "$ORDER_OK" \
@@ -197,7 +191,7 @@ else
   # (or nothing) cannot produce it. The body is not asserted here - the editor paints text rather than exposing it -
   # and the row says so instead of implying it read the diff.
   res GITCMD-LOG-SHOW "Enter on the log row opens that commit, in a document named after the hash it opened ('$TITLE'; the body is not asserted)" \
-    $(gitcmd_title_ok "$(countof "$TITLE" gshow)") "gshow.xml: '$TITLE' x$(countof "$TITLE" gshow); frame gitcmd-show.png"
+    $(gitcmd_title_ok "$(line_count gshow "$TITLE")") "gshow.xml: '$TITLE' x$(line_count gshow "$TITLE"); frame gitcmd-show.png"
 fi
 
 # The stub leg states what it is for: the mutation drops the subject field, so the two rows that read the subject must
