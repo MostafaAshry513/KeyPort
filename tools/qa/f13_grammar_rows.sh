@@ -117,14 +117,51 @@ markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logtail(){ tail -n +${LOGMARK:-1} "$OUT/logcat-full.txt"; }
 catfile() { $ADB exec-out cat "/sdcard/Download/$1" 2>/dev/null; }
 # The file is pushed, then opened through the SAF picker (the app has no VIEW intent filter).
+# THE PICKER IS SCROLLED FROM THE DUMP'S OWN BOUNDS, NOT A FIXED COORDINATE. The list is a scrollable node; its
+# bounds give the swipe start/end (inside the list), and the target is looked for in each fresh dump until it is
+# present, with a bounded number of swipes. When the target never appears the failure names it (PICKER_WHY) instead
+# of returning 1 silently. The old code swiped a hard-coded 400,1300 -> 400,500 five times, which on a 1080x2340
+# picker left the list at f13.go..f13.sql and never reached f13.rs / Dockerfile.
+PICKER_WHY=
+picker_scroll_to() { # name -> 0 when the node is on screen and tapped, 1 with PICKER_WHY naming what was seen
+  local name="$1" n=0 xy list
+  while [ $n -lt 20 ]; do
+    xy=$(tap_text "saf_$n" "^$name\$") && { PICKER_WHY=; $ADB shell input tap $xy; sleep 4; return 0; }
+    # find the scrollable list node's bounds in the dump just read (saf_$n.xml)
+    list=$(python3 - "$OUT/saf_$n.xml" <<'PYX'
+import re, sys
+x = open(sys.argv[1], errors='ignore').read()
+best = None
+for m in re.finditer(r'<node(?:[^>"\']|"[^"]*"|\'[^\']*\')*>', x):
+    n = m.group(0)
+    if 'scrollable="true"' not in n: continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if not b: continue
+    l, t, r, bt = map(int, b.groups())
+    area = (r - l) * (bt - t)
+    if best is None or area > best[0]: best = (area, l, t, r, bt)
+if best: print(best[1], best[2], best[3], best[4])
+PYX
+)
+    if [ -n "$list" ]; then
+      set -- $list
+      local l=$1 t=$2 r=$3 b=$4 cx=$(( (l + r) / 2 )) y1=$(( t + (b - t) * 3 / 4 )) y2=$(( t + (b - t) / 4 ))
+      $ADB shell input swipe $cx $y1 $cx $y2 300; sleep 1
+    else
+      $ADB shell input swipe 400 1300 400 500 300; sleep 1
+    fi
+    n=$((n+1))
+  done
+  PICKER_WHY="the picker never showed a row named $name after $n swipes (last dump saf_$((n-1)).xml)"
+  return 1
+}
 openfile() { # name  (fixture already in /tmp/f13in/)
   $ADB push "/tmp/f13in/$1" "/sdcard/Download/$1" >/dev/null
   $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$1" >/dev/null 2>&1; sleep 2
   $ADB shell am force-stop com.google.android.documentsui; fresh; ctrl o; sleep 4
-  local n=0
-  while [ $n -lt 5 ]; do tapt "saf_$n" "^$1\$" && { sleep 4; return 0; }; $ADB shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
+  picker_scroll_to "$1" && return 0
   tapt saf_b 'Show roots|Open drawer|Navigate up'; tapt saf_c '^Downloads$'
-  n=0; while [ $n -lt 5 ]; do tapt "saf_d$n" "^$1\$" && { sleep 4; return 0; }; $ADB shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
+  picker_scroll_to "$1" && return 0
   return 1; }
 mkdir -p /tmp/f13in
 printf 'package main\n\nfunc main() {\n\tprintln("hi")\n}\n' > /tmp/f13in/f13.go
@@ -151,8 +188,8 @@ grammar_row() { # id  file  scope  label
   local tab; tab=$(texts "$1" >/dev/null; grep -oE "text=\"(● )?$2\"" "$OUT/$1.xml" | head -1 | sed 's/text="//;s/"$//;s/^● //')
   local ok; ok=$(f13_ok "$tab" "$line" "$3")
   [ "$opened" = 0 ] || ok=0
-  row "$1" "$4: a $2 file opens and the app resolves $3 (tab '${tab:-none}', log '${line:-none}')" \
-    "$ok" "$1.xml; logcat '$PKG' tm line: ${line:-none}"
+  row "$1" "$4: a $2 file opens and the app resolves $3 (tab '${tab:-none}', log '${line:-none}'${PICKER_WHY:+; picker: $PICKER_WHY})" \
+    "$ok" "$1.xml; logcat '$PKG' tm line: ${line:-none}${PICKER_WHY:+; picker: $PICKER_WHY}"
 }
 grammar_row F13-GO    f13.go     source.go         "Go grammar"
 grammar_row F13-TS    f13.ts     source.ts         "TypeScript grammar"
