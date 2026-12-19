@@ -158,6 +158,7 @@ TARGETS = {
     # what the harness now reds on.
     'f19_dumpfail_selftest.sh':     ('f19_pair.inc.sh', 'the openfix/consumer pair the F19 rows carry, extracted from it'),
     'logcount_selftest.sh':         ('lib/logcount.inc.sh', 'the mark/count helper every row windows with'),
+    'gitcmd_selftest.sh':           ('gitcmd_rows.sh', 'the four log predicates the git rows judge with'),
     'python_lsp_selftest.sh':       ('python_lsp_rows.sh', 'the LSP row predicates'),
     'r12_hover_selftest.sh':        ('r12_hover_pred.sh', 'the R12-HOVER verdict'),
     'type_verified_selftest.sh':    ('lib/type_verified.inc.sh', 'the typing helper the caret rows adopt'),

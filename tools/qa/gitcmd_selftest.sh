@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Self-test for the gitcmd_rows.sh row predicates. No device, no sshd, no git: it feeds the predicates the strings the
+# rows would have read and requires each one to answer both ways.
+#
+# WHY. Every verdict in gitcmd_rows.sh is a string comparison against what the server printed, and a comparison that can
+# only ever answer "yes" turns a broken list into a green row. This test fixes the "no" answers: a line that is not in
+# the dump, a header that counts something other than the server's commits, a list printed backwards, a document that
+# never opened. It also checks that the line format the predicate copies is still the format MainActivity renders, so a
+# change there reds here rather than silently making the device row compare against a shape the app stopped printing.
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+export GITCMD_PREDICATES_ONLY=1
+# shellcheck disable=SC1090
+. "$HERE/gitcmd_rows.sh" selftest /tmp/gitcmd-selftest-out
+fails=0; n=0
+ck() { n=$((n+1)); if [ "$2" = "$3" ]; then printf 'ok   %s\n' "$1"; else printf 'FAIL %s: want %s got %s\n' "$1" "$3" "$2"; fails=$((fails+1)); fi; }
+
+L=$(gitcmd_line ab12cd3 2026-01-03 qa "second commit GITCMD42")
+# SABOTAGE=1 flips this case's expectation, so mutation_harness.py --switches can prove this file is able to fail. A
+# self-test that cannot be made to fail is not testing anything, and this file is asked that question on every host run.
+WANT_LINE="ab12cd3 2026-01-03 qa: second commit GITCMD42"
+if [ "${SABOTAGE:-0}" = 1 ]; then WANT_LINE=__sabotaged__; fi
+ck "line format is '<hash> <date> <author>: <subject>'" "$L" "$WANT_LINE"
+ck "the line in the dump is a match" "$(gitcmd_line_ok 1 "$L")" 1
+ck "the line missing from the dump is not a match" "$(gitcmd_line_ok 0 "$L")" 0
+ck "an empty expectation never matches, however many nodes the dump has" "$(gitcmd_line_ok 3 "")" 0
+ck "a header naming the server's count matches" "$(gitcmd_count_ok '2 commits (Enter shows the commit)' 2)" 1
+ck "a header counting something else does not" "$(gitcmd_count_ok '2 commits' 3)" 0
+ck "no header at all does not" "$(gitcmd_count_ok '' 2)" 0
+ck "newest before older is the order" "$(gitcmd_order_ok 12 40)" 1
+ck "older before newest is not" "$(gitcmd_order_ok 40 12)" 0
+ck "a missing older row is not an order" "$(gitcmd_order_ok 12 '')" 0
+ck "a missing newest row is not an order" "$(gitcmd_order_ok '' 40)" 0
+ck "the document named after the hash was opened" "$(gitcmd_title_ok 1)" 1
+ck "no such document is not an open" "$(gitcmd_title_ok 0)" 0
+
+# The format the predicate copies must still be the one the app renders (MainActivity.gitLogList()).
+# the app renders this shape in more than one list (the log list uses `c`, another uses `it`); the log one is what
+# the predicate copies, so the check looks for that form among them rather than at the first match.
+FMT=$(grep -o 'hash.take(8)[^"]*' "$HERE/../../app/src/main/kotlin/app/keyport/ide/MainActivity.kt")
+ck "the app still renders '<hash> <date> <author>: <subject>'" "$(printf '%s' "$FMT" | grep -c 'date} ${c.author}: ${c.subject')" 1
+
+printf '\n%d checks, %d failed\n' "$n" "$fails"
+[ "$fails" = 0 ] || exit 1

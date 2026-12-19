@@ -56,7 +56,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 | F09 find in files / server grep | Ctrl+Shift+F, Alt+G | y | - | - | F09-SERVER-GREP, F09-GREP-ROW, F09-FIND-FILES, F11-UNDEFINED, F11-JSON, F11-BRACKET (Alt+E) |
 | F10 line commands, wrap, zoom | move/duplicate/delete/indent, Ctrl+D, wrap, zoom | y | - | - | F10-SAF-PICKER, F10-MOVE-DOWN, F10-MOVE-UNDO, F10-DUPLICATE, F10-DELETE-LINE, F10-WRAP, F10-WRAP-CTL, F10-FONT, F10-FONT-CTL, F10-INDENT, F10-OUTDENT, EF01-EF03, EF06, EF07, EF09, EF09-CTL, EF10 |
 | F11 diagnostics + Problems | pyflakes squiggle, Ctrl+Shift+M | y | - | - | F11-UNDEFINED, F11-JSON, F11-BRACKET, EF14 |
-| F12 git on the server | status list, diff, commit output | y | - | y | F13-GIT-LIST, F13-NOGRAMMAR (git status row) |
+| F12 git on the server | status list, diff, commit output | y | - | y | F13-GIT-LIST, F13-NOGRAMMAR (git status row), GITCMD-FIXTURE, GITCMD-KEY, GITCMD-SSH, GITCMD-LOG-NEWEST, GITCMD-LOG-ORDER, GITCMD-LOG-SHOW (gitcmd_rows.sh: the log list, the order it shows commits in, and the commit it opens, all read against the server repo) |
 | F13 extra grammars | colours per language, and a missing grammar file named rather than silently dropped | y | - | - | F13-GO, F13-TS, F13-YAML, F13-TOML, F13-SQL, F13-C, F13-CPP, F13-RS, F13-DOCKER (one per grammar the editor colours, emitted through grammar_row() and invisible to the reader until the forwarding rule), F13ABSENT-MISSING and F13ABSENT-CONTROL (with the two mutation controls: grammars-absent.patch and grammars-missing-grammar.patch delete the index and one grammar file it points at; the intact branch is their control) |
 | F14 Python LSP | hover, definition, rename, format | y | - | - | F14-HOVER, F14-DEFINITION, F14-RENAME, F14-FORMAT |
 | F15 snippets with tab stops | for<Tab>, stops, Esc | y | - | - | F15-PREVIEW, F15-SNIPPET, F15-SNIPPET-B |
@@ -140,7 +140,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F09 find in files / server grep: 6 ids, 10 emissions
 - F10 line commands, wrap, zoom: 19 ids, 25 emissions
 - F11 diagnostics + Problems: 4 ids, 7 emissions
-- F12 git on the server: 2 ids, 2 emissions
+- F12 git on the server: 8 ids, 12 emissions
 - F13 extra grammars: 11 ids, 11 emissions
 - F14 Python LSP: 4 ids, 10 emissions
 - F15 snippets with tab stops: 3 ids, 3 emissions
@@ -187,6 +187,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - fold_rows.sh: 20 of 20 ids named
 - folder_open_rows.sh: 3 of 3 ids named
 - gap_rows.sh: 4 of 30 ids named; unlisted: GAP-APK-ABI, GAP-FS-BANNER-GRANTED, GAP-FS-DENIED, GAP-FS-DENIED-PORT, GAP-FS-LAND-PANES, GAP-FS-MANIFEST, GAP-FS-PALETTE, GAP-FS-PORT-BANNER-WRAP, GAP-FS-PORT-F13, GAP-FS-PORT-NOTERM, GAP-FS-PORT-OVERLAP, GAP-FS-PROMPT, GAP-FS-PROMPT-ONCE, GAP-FS-PROMPT-PORT, GAP-FS-READ, GAP-FS-REVOKE, GAP-LINE-JOIN, GAP-PTY-IME, GAP-SETTINGS-FULLSCREEN, GAP-SPLIT-NONTEXT, GAP-TERM-BASIC, GAP-THEME-APPWIDE, GAP-WELCOME-CLOSE, GAP-WELCOME-RELAUNCH-CLOSED, GAP-WELCOME-RELAUNCH-NEVER, GAP-WELCOME-RELAUNCH-REENABLE
+- gitcmd_rows.sh: 6 of 6 ids named
 - land_keyboard_flow.sh: 5 of 5 ids named
 - landscape_rows.sh: 11 of 13 ids named; unlisted: L3b, L8CTL
 - maestro/run_maestro.sh: 12 of 16 ids named; unlisted: GT5b, MA04b, MA05, MA06b
@@ -223,5 +224,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 30 scripts emit ids no feature row touches at all (251 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, picker_initial_uri_probe.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 47 feature rows naming 402 ids in 778 emissions; the scripts emit 829 ids in 1351 emissions, so 427 ids are named by no feature row and are listed by script above.
+Counted at this tree: 47 feature rows naming 408 ids in 788 emissions; the scripts emit 835 ids in 1361 emissions, so 427 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->
