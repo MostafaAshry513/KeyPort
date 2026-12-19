@@ -15,6 +15,17 @@ A step counts toward the bar only when it is **Verified**. QA must have tested:
 Built-but-untested steps appear in the "Built" number, never in the progress bar. If a later release breaks a verified step, that step loses its mark until QA re-runs it.
 A step is not Verified by code review or by "it compiles". It needs a run on an emulator or a real device, with logcat checked for crashes.
 
+## What the Verified column means today
+
+The 20 marks in that column are claims from runs on 2026-11-29 and 2026-12-04 against a tree that no longer exists, sixteen of them
+the same run 46239739273, and none of them has been re-earned since the 2026-12-08 retraction. They stay in the table as
+history, not as progress. `python3 tools/progress.py` prints the bar they imply, 54.9 of 100, and that number is a record of what
+was believed then rather than a measurement of the tree being built now.
+
+A mark is re-earned only by a run on the current build that meets the rule above, and a step without such a run does not count,
+however long its mark has sat in that column. Read the bar as an upper bound until the gate has run the step's own rows on the
+build being certified.
+
 ## Regression suite
 
 Run before marking any step Verified. Items map to the steps above.
@@ -40,7 +51,7 @@ For each step three things are estimated (full table in `tools/effort.csv`, the 
 
 Effort = days x (1 + 0.2 x (risk - 1)) x (1 + 0.1 x (test - 1)). Weight = effort / total effort x 100, one decimal, summing to 100.
 Estimates are judgment, not measurements. If a step turns out harder or easier, edit `tools/effort.csv`, run `python3 tools/weights.py` and the table is rewritten.
-Total weighted effort: 281.2 units.
+Total weighted effort: 288.24 units.
 
 | ID | Days | Risk | Test | Effort | Weight | Why |
 |---|---|---|---|---|---|---|
@@ -358,7 +369,7 @@ Acceptance:
 - A language server running on the VPS is reached over an SSH channel; hover, definition, diagnostics work for at least TypeScript and Go
 - Missing server shows a clear message with the install command
 
-### R13 Code folding and breadcrumbs (2.8 points)
+### R13 Code folding and breadcrumbs (2.7 points)
 Acceptance:
 - Fold/unfold blocks by keyboard (Ctrl+Shift+[ and ]); breadcrumbs show the current symbol path
 
@@ -412,3 +423,36 @@ These are facts about the code as of this commit. They do not change any Verifie
 - Terminal copy mode: Ctrl+Shift+M (Ctrl+Shift+Space can be taken by the keyboard's input-method switch) or palette "Terminal: Copy mode"; a toast confirms the copy. Long-press select is still not implemented.
 - Split editor opens the same document in both panes (shared text), so typing shows in both on purpose.
 - Find bar (s8): the first search from the caret now selects the first match at or after it (reads 1/n); short windows use a compact find bar, hide the tab strip while find/go-to is open with the keyboard up, and show a compact status line. Touch-typing into the terminal right after tapping it is handed over by the editor's keyboard connection while the keyboard re-attaches. All unit-tested only; not verified on a device.
+
+### R18 Keyboard-first landscape workflow on one build (1.0 points)
+
+The first step of the plan he approved. Until this row existed the table had no line for it, so the first step of the plan could
+never earn a point however well it was measured.
+
+Acceptance criteria, each one asserted by a row that fails on a broken build, all nine on ONE build:
+- the project folder is open and the tree shows it, with the picker driven by keys (SUB-OPEN)
+- File: Open Subfolder moves the project root into the child folder (SUB-SWITCH); the granted root is a keyboard destination in
+  the picker and choosing it moves the project back without a new grant and without the system picker (SUB-BACK); the chosen root
+  is restored with the folder after the app is killed and started again (RD-SWITCH, RD-RESTART)
+- a switch is refused while a tab has unsaved edits and the root does not move (RD-DIRTY, witness the app's own folder.dirty event)
+- a switch with a terminal already open says on screen that terminals keep the folder they started in and names the chord that
+  opens one in the new root, without naming a path for the running shell (TERM-EXPLICIT)
+- a command already running in the local shell is still running after the switch (TERM-CONTINUES), and a terminal opened after
+  the switch starts in the child folder (TERM-NEWROOT)
+
+WHAT IS NOT IN THIS STEP, and is not thereby dropped: the criteria above are exactly what those nine rows assert. The folder grant
+made with a finger and the workflow repeated on a physical keyboard are NOT among them, because no row here measures either - the
+emulator has no finger and no Bluetooth keyboard. They are R19, unverified, with their own weight, so that this step cannot certify
+more than the feature does.
+
+### R19 First authorization by finger, and a physical keyboard (0.4 points)
+
+Unverified, and it cannot be verified by the emulator: the emulator cannot tap a system picker with a finger and has no Bluetooth
+keyboard. It is written down so that the difference between what R18 proves and what he actually needs is a line in this table
+rather than a silence.
+
+Acceptance criteria, to be measured on his phone:
+- the granted folder is opened for the first time by finger through the system picker, with no adb appops pre-grant and no run-as
+- every R18 leg is repeated on a physical keyboard over Bluetooth: open, switch root, back to root, restart, the dirty refusal, the
+  terminal notice, the running command, the new terminal's root
+- the R18 rows and these agree: a leg that passes in the emulator and fails on the phone is a defect in this step, not in R18

@@ -30,15 +30,38 @@ RECOVERED = [('app.keyport.ide.S7Test', 'tappingATabSelectsIt'),
              ('app.keyport.ide.S9Test', 'ctrlBacktickMovesFocusToTerminalAndTextFollows')]
 
 
+# THE REPORTER'S REDIRECTION HAS BEEN WRITTEN TWO WAYS, AND THE EXTRACTION READS THE HEREDOC RATHER THAN THE REDIRECTION.
+# It knew only `python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"`, and the census commits in the feat/open-subfolder merge turned
+# that into a tee so the verdict also reaches the log. Run 49757279439 then reded on main 6c3ce185 with "census step not found"
+# - a check that measures nothing, on the build the gate exists to judge. The step is found by its name, the script by the
+# heredoc opener, and a redirection that is neither shape named here is a FAIL with the shape printed: a third rewrite must
+# break this check loudly, not silently unhook it.
+CENSUS_OPENER = re.compile(r"^python3 - <<'PY'(?P<tail>.*)$")
+SUMMARY_TAILS = ('>> "$GITHUB_STEP_SUMMARY"',
+                 '> >(tee -a "$GITHUB_STEP_SUMMARY")')
+
+
 def census_script(yml_path):
     lines = open(yml_path, encoding='utf-8').read().splitlines()
+    step = next((i for i, l in enumerate(lines)
+                 if l.strip().startswith('- name:') and 'Unit test census' in l), None)
+    if step is None:
+        raise SystemExit('census step not found in %s: no step is named "Unit test census"' % yml_path)
     start = None
-    for i, l in enumerate(lines):
-        if l.strip() == "python3 - <<'PY' >> \"$GITHUB_STEP_SUMMARY\"" and i >= 3 and 'Unit test census' in lines[i - 3]:
-            start = i + 1
-            break
+    for i in range(step, len(lines)):
+        m = CENSUS_OPENER.match(lines[i].strip())
+        if not m:
+            continue
+        tail = m.group('tail').strip()
+        if tail not in SUMMARY_TAILS:
+            raise SystemExit('census reporter in %s has an unrecognised shape at line %d: %r - it has to write '
+                             '$GITHUB_STEP_SUMMARY, as %s or %s; add the new shape to SUMMARY_TAILS and to the tee '
+                             'case in this file rather than reading a script that may not be the census'
+                             % (yml_path, i + 1, lines[i].strip(), SUMMARY_TAILS[0], SUMMARY_TAILS[1]))
+        start = i + 1
+        break
     if start is None:
-        raise SystemExit('census step not found in %s' % yml_path)
+        raise SystemExit('census step found in %s but its heredoc opener "python3 - <<\'PY\'" is not' % yml_path)
     end = next(i for i in range(start, len(lines)) if lines[i].strip() == 'PY')
     return textwrap.dedent('\n'.join(lines[start:end]))
 
@@ -134,9 +157,32 @@ def main():
         if body is not None:
             fails.append('CONTROL FAILED: a census with no record() still wrote CENSUS.txt')
 
+    # THE TEE CASE, AND THE THIRD SHAPE. The same census behind the other redirection has to extract to the same script,
+    # and a redirection neither shape names has to FAIL with the shape printed - run 49757279439 is the reason: the file
+    # moved to a tee, the extraction kept looking for the redirect literal, and the check reded on a build it never read.
+    tmp = tempfile.mkdtemp()
+    tee_yml = os.path.join(tmp, 'build-tee.yml')
+    with open(tee_yml, 'w') as fh:
+        fh.write('      - name: Unit test census (decides the build)\n        run: |\n')
+        fh.write('          python3 - <<\'PY\' > >(tee -a "$GITHUB_STEP_SUMMARY")\n')
+        fh.write(textwrap.indent(script, '          ') + '\n          PY\n')
+    if census_script(tee_yml) != script:
+        fails.append('the tee shape extracted a different script than the redirect shape does')
+    odd_yml = os.path.join(tmp, 'build-odd.yml')
+    with open(odd_yml, 'w') as fh:
+        fh.write('      - name: Unit test census (decides the build)\n        run: |\n')
+        fh.write('          python3 - <<\'PY\' > /dev/null\n')
+        fh.write(textwrap.indent(script, '          ') + '\n          PY\n')
+    try:
+        census_script(odd_yml)
+        fails.append('an unrecognised redirection was accepted silently instead of being named')
+    except SystemExit as e:
+        if 'unrecognised shape' not in str(e):
+            fails.append('an unrecognised redirection failed with the wrong message: %s' % e)
+
     for m in fails:
         print('FAIL:', m)
-    print('census_evidence_selftest: 10 checks, %d failed' % len(fails))
+    print('census_evidence_selftest: 12 checks, %d failed' % len(fails))
     sys.exit(1 if fails else 0)
 
 

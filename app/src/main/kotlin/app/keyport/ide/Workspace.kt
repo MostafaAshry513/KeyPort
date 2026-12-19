@@ -28,6 +28,8 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
     /** True when this workspace's root is the folder the user granted, not a subfolder of it. */
     val atGrantedRoot: Boolean get() = rootDocId == grantedRootDocId
     val name: String = rootDocId.substringAfterLast(':').substringAfterLast('/').ifEmpty { "Folder" }
+    /** The granted folder's own name, so a destination that goes back to it can say where it goes. */
+    val grantedName: String = grantedRootDocId.substringAfterLast(':').substringAfterLast('/').ifEmpty { "Folder" }
     val rows = mutableStateListOf<TreeRow>()
 
     /** Flat list of every file, for quick open. Filled by a background scan. */

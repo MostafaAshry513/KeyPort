@@ -362,8 +362,23 @@ jobs:
       # red for the right reason, which is the only thing that makes its green mean anything.
       - name: Unit test census (decides the build)
         if: always()
+        # THE VERDICT GOES TO THE LOG AS WELL AS THE SUMMARY, and it is a tee rather than a redirect so the summary keeps
+        # exactly what it kept before: if this reporter has a bug, the artifact a person already reads is no worse than it
+        # was today. Run 49171444058 is why - the build reded on the test count and `gh run view --log-failed` printed the
+        # script, the env dump and "Process completed with exit code 1" and not one line of the verdict, so the cause had
+        # to be reconstructed from the workflow and the diff. A gate that decides the build should say why in the log the
+        # person opens when it reds.
+        #
+        # NOT A FILE AND TWO CATS: with `set -e`, a non-zero exit from the census would skip both cats, so the verdict
+        # would be missing from exactly the runs that failed. The process substitution's status is ignored and the step's
+        # status stays the census's own, which is what decides the build.
+        #
+        # TEE IS ASYNCHRONOUS, and that is the one thing to watch if this block ever prints a long list: the process
+        # substitution is a separate process, so a census with hundreds of lines could race the step's exit and lose its
+        # tail in the summary. Five runs with a handful of lines lost nothing (QA). If it ever grows, the fix is a wait or
+        # a trailing sleep inside the step, not a different shape - the tee is what makes the summary and the log agree.
         run: |
-          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY' > >(tee -a "$GITHUB_STEP_SUMMARY")
           import glob, os, sys, xml.etree.ElementTree as ET
           # NO EXPECTED FAILURES. The four that used to be listed here were recovered by the in-loop flush in
           # kp-arm-idleflush2 (91bc543, run 47704711124) and are green. EXPECTED is empty rather than deleted because the
@@ -421,7 +436,9 @@ jobs:
           # the status line's name for a document as strings because the device row can only see the rendered line.
           # Population: main's numbers are the ones this file already states, and the eight is the @Test count in
           # app/src/test/kotlin/app/keyport/ide/LanguageNameTest.kt. The first build on this tree is the check on both.
-          EXPECTED_CLASSES = 83
+          # 85 = 82 + 3: the 82 classes run 50522664747 reported in its own XMLs on the main tree, plus the three test
+          # classes this branch carries and main does not (AppletInstallTest, SnippetEngineTest, SnippetLanguageTest).
+          EXPECTED_CLASSES = 85
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
           # is still green. 468 IS MEASURED TOO, by the same run: it reported 468 tests. The number this line carried
           # before the rebase, 465, was derived as 460 plus the five methods HotMetaEncTest declared, and it went stale
@@ -466,7 +483,12 @@ jobs:
           # build 48272827438 on 9551026 reported tests_reported=501 in 81 classes with 0 failing, and its CENSUS.txt carries
           # tests_expected=500 with verdict=incomplete, this constant going stale on the first tree with the new method.
           # 502 = 501 + PureLogicTest.ctrlFOnAnOpenBarSelectsTheQuerySoTheNextTypingReplacesIt (the Ctrl+F re-select commit).
-          EXPECTED_TESTS = 508   # +3 the applet install is complete or it is not (AppletInstallTest); +3 text typed with no tab (adopt, empty clear, tab left alone); +4 the find cap's floor, its exact-at-cap case, the caret inside a capped result, the 1 MB budget; +1 the refuse log line; +1 Ctrl+F re-select
+          # 521 IS DERIVED FROM THE SOURCE SET, NOT FROM A RUN OF THIS TREE, and it is derived with a rule calibrated
+          # against a run: counting @Test-annotated methods in app/src/test gives exactly 508 on 8af1f323, which is the
+          # 508 testcases run 50522664747's XMLs carry. On the merged tree the same rule gives 521 = main's 508 + 3
+          # AppletInstallTest + 6 SnippetEngineTest + 4 SnippetLanguageTest. The census below is what turns that into a
+          # measurement: if the merged build reports anything else it reds with the delta and the constant is wrong.
+          EXPECTED_TESTS = 521   # main's 508, which includes +3 the save guard's length-first refusal (SaveGuardTest); +3 the applet install is complete or it is not (AppletInstallTest); +6 the F15 tab-stop session (SnippetEngineTest); +4 SnippetLanguageTest
           # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
           # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
           # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose
