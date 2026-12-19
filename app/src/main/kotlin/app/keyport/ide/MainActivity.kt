@@ -932,6 +932,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
 
     private val menuX = androidx.compose.runtime.mutableStateMapOf<String, Int>()
     private var menuBarBottom by mutableStateOf(0)
+    /** Last menu-box line written, so the dropdown's geometry is reported on a change and not per recomposition. */
+    private var lastMenuBoxLog = ""
     private var contentTop by mutableStateOf(0)
     private var contentBottom by mutableStateOf(0)
     private var statusTop by mutableStateOf(0)
