@@ -488,7 +488,10 @@ jobs:
           # 508 testcases run 50522664747's XMLs carry. On the merged tree the same rule gives 521 = main's 508 + 3
           # AppletInstallTest + 6 SnippetEngineTest + 4 SnippetLanguageTest. The census below is what turns that into a
           # measurement: if the merged build reports anything else it reds with the delta and the constant is wrong.
-          EXPECTED_TESTS = 522   # main's 508, which includes +3 the save guard's length-first refusal (SaveGuardTest); +3 the applet install is complete or it is not (AppletInstallTest); +6 the F15 tab-stop session (SnippetEngineTest); +4 SnippetLanguageTest
+          # 524 = 522 + 2: the snippet packs added two methods to SnippetEngineTest - everyPackIsReachableAndItsPrefixesAreUnique and
+          # extensionsReachTheirPack - so that class's share goes from +6 to +8. Counted with the same rule the comment above
+          # names, @Test-annotated methods in app/src/test, and confirmed by build 50551680201 reporting 524 against 522.
+          EXPECTED_TESTS = 524   # main's 508, which includes +3 the save guard's length-first refusal (SaveGuardTest); +3 the applet install is complete or it is not (AppletInstallTest); +8 the F15 tab-stop session and the packs' reachability (SnippetEngineTest); +4 SnippetLanguageTest
           # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
           # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
           # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose
