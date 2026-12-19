@@ -116,13 +116,20 @@ back 2>/dev/null
 # greps would have counted zero restores and the row could never have fired, on a build where the behaviour was there.
 # The plural restore line is matched as a prefix and the release line by its reason token, which is what the row is
 # about: a flag released because no result was coming.
+# THE MECHANISM IS `am kill` WITH THE PICKER IN THE FOREGROUND, THEN BACK - and that is a correction too. The first cut
+# rotated the device and force-stopped documentsui, which kills the PICKER rather than the app: nothing is recreated, so
+# the restore line never appears and the row would have measured the wrong thing twice over. DSH's device run proved the
+# shape: the app's process is killed while the picker activity is up, Back returns through it, and the app comes back as
+# a fresh pid that logs "picker.flags restored folder=true file=false save=false". always_finish_activities alone does
+# not do it on this emulator, and the lane reset that setting to 0 so the device is left as it was found.
 adb logcat -c
 cshift; sleep 4
-adb shell settings put system user_rotation 1; sleep 3
-adb shell settings put system user_rotation 0; sleep 3
-adb shell am force-stop com.google.android.documentsui; sleep 2
+PID_BEFORE=$(adb shell pidof $PKG 2>/dev/null | tr -d '\r')
+adb shell am kill $PKG; sleep 2
 adb shell input keyevent 4; sleep 1
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 4
+PID_AFTER=$(adb shell pidof $PKG 2>/dev/null | tr -d '\r')
+echo "picker_guard_rows: recreation pid before=$PID_BEFORE after=$PID_AFTER"
 RESTORED=$(grep -c 'picker.flags restored' "$OUT/logcat-full.txt" 2>/dev/null || true)
 RELEASE=$(grep -c 'picker.flag released reason=no-result-after-resume' "$OUT/logcat-full.txt" 2>/dev/null || true)
 adb logcat -c
