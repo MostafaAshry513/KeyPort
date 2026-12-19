@@ -80,6 +80,12 @@ def parse_patch(text):
     return files
 
 
+def _matches_at(lines, at, want):
+    if at < 0 or at + len(want) > len(lines):
+        return False
+    return all(lines[at + i].rstrip('\r\n') == w.rstrip() for i, w in enumerate(want))
+
+
 def apply_hunks(lines, hunks, path):
     """Apply one file's hunks to its lines; returns the new lines. Raises ApplyError on any mismatch."""
     out = []
@@ -87,6 +93,20 @@ def apply_hunks(lines, hunks, path):
     delta = 0
     for old_start, old_count, new_count, body in hunks:
         start = old_start - 1 + delta
+        # GIT APPLY FINDS A HUNK BY ITS CONTEXT, NOT BY ITS LINE NUMBER, and this applier has to do the same or it
+        # reports a patch as stale that git applies: logtag-off's hunks name lines that moved when the syntax and
+        # popup-pos commits landed, git found them by context, and a line-number-only apply called two of them broken.
+        # The line number is the starting guess; when the context there does not match, the nearest match wins.
+        want = [text for kind, text in body if kind in (' ', '-')]
+        if want and not _matches_at(lines, start, want):
+            found = None
+            for cand in range(0, len(lines) - len(want) + 1):
+                if _matches_at(lines, cand, want):
+                    found = cand
+                    break
+            if found is None:
+                raise ApplyError('%s: the context of the hunk at line %d is nowhere in the file' % (path, old_start))
+            start = found
         if start < pos:
             raise ApplyError('%s: hunks overlap at line %d' % (path, old_start))
         out.extend(lines[pos:start])

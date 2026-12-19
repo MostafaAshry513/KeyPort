@@ -28,7 +28,7 @@ on:
         # EVERY GROUP IN THE PREP TABLE IS LISTED HERE. A choice input rejects a value it does not list, so a group the
         # table knows and this list does not is a group no dispatch can name - the same unreachable-script shape wf_lint
         # exists to catch, one layer out. The two lists are one edit.
-        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'r07', 'replace', 'cert', 'cert2', 'term', 'termb', 'probe', 'picker', 'persist', 'bigfile', 'remote', 'rotate', 'anrcell']
+        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'r07', 'replace', 'files', 'cert', 'cert2', 'term', 'termb', 'probe', 'picker', 'persist', 'bigfile', 'remote', 'rotate', 'anrcell']
       scripts:
         description: Space-separated QA scripts under tools/qa, each runs in its own parallel job (max 4); ignored when group is not none
         required: true
@@ -143,6 +143,11 @@ jobs:
               # R09's byte-level rows: the replace itself is covered in run_f01_f22.sh, but that script has no row
               # filter and a ~59 minute walk, so a row that reads two files off the device cannot live there.
               'replace': ['replace_bytes_rows.sh'],
+              # THE TWO FILE-COMMAND ROWS. Neither was reachable by any workflow: reopen_rows.sh and
+              # revert_rows.sh were written for File: Reopen Closed File and File: Revert File to Saved and wf_lint
+              # counted both unreachable on 2026-12-20. They are dispatched as their own group rather than on the
+              # baseline, because a row nobody can run is the thing the baseline is not for.
+              'files': ['reopen_rows.sh', 'revert_rows.sh'],
               # THE MILESTONE'S OWN NINE ROWS, in one dispatch: SUB-OPEN and SUB-SWITCH from subfolder_switch.sh,
               # SUB-BACK from subfolder_back_to_root.sh, RD-SWITCH/RD-RESTART/RD-DIRTY from subfolder_restart_dirty.sh,
               # TERM-EXPLICIT/TERM-CONTINUES/TERM-NEWROOT from term_newroot_explicit.sh. They were dispatched by name
@@ -284,7 +289,7 @@ jobs:
       # below, and a script that is NOT on the list must have a remote row or it is paying for nothing.
       - name: Throwaway sshd for the remote split rows (runner only, never the user's VPS)
         if: >-
-          !contains(fromJSON('["fold_rows.sh","landscape_rows.sh","pty_rows.sh","qa_features.sh","qa_touch.sh","r15a_rows.sh","r16_rows.sh","tree_rows.sh","fold_mc_rows.sh","f13_grammar_rows.sh","pty_resize_rows.sh","ux1_rows.sh","term_chords_rows.sh","term_scroll_rows.sh","term_jobs_rows.sh","term_applets_rows.sh","stack_restore_rows.sh","caret_rows.sh","r07_rows.sh","land_keyboard_flow.sh","picker_guard_rows.sh"]'), matrix.script)
+          !contains(fromJSON('["fold_rows.sh","landscape_rows.sh","pty_rows.sh","qa_features.sh","qa_touch.sh","r15a_rows.sh","r16_rows.sh","tree_rows.sh","fold_mc_rows.sh","f13_grammar_rows.sh","pty_resize_rows.sh","ux1_rows.sh","term_chords_rows.sh","term_scroll_rows.sh","term_jobs_rows.sh","term_applets_rows.sh","stack_restore_rows.sh","caret_rows.sh","r07_rows.sh","land_keyboard_flow.sh","picker_guard_rows.sh","reopen_rows.sh","revert_rows.sh"]'), matrix.script)
         run: |
           # EVERY COMMAND THAT CAN WAIT IS BOUNDED. Job 151185608348 sat in this step for 50 minutes and produced
           # nothing; an unbounded install is how a setup step becomes an outage.
