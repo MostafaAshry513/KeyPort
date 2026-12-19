@@ -617,6 +617,7 @@ logtail | grep -q 'lsp: ready' && READY=yes || READY=no
 row PY7 "cold start, then the first request is the hover: it answers (docstring shown: $([ "$WOK" = 0 ] && echo yes || echo no)) and the server logged: ${LT:-nothing}" \
   "$(py7_ok "$WOK" "$READY")" "py7b.xml; KeyPort lsp log lines: ${LT:-none}"
 
+# conditional row: PYCTL - written only on the control build (LSP_OFF=1), where control_assert.py requires it; never due on a normal run
 if [ "${LSP_OFF:-0}" = 1 ]; then
   # PYCTL MEASURES THE LEDGER, NOT A DOCUMENT. It is the only measuring row with no open of its own, so without this
   # it inherits whatever PY7's openfix left in SUBJECT - and a PY7 whose subject check failed would turn this control

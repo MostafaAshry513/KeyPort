@@ -293,12 +293,12 @@
       "script": "pal_rail_rows.sh",
       "basis": "gate-same-rows",
       "row": "PASS",
-      "passing_run": 50458056024,
+      "passing_run": 50466676657,
       "build_run": 49926223227,
-      "run_commit": "37200589d13a3928b0514bbddc899273573fd5f2",
+      "run_commit": "fd655227f6ac49ce14ea0fbc7323da478a2dd78b",
       "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
       "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-      "script_sha256": "4f3aeadb91f3e7ee8745f2230a1f34a022dd4071d2653095321bca8e65eb6890",
+      "script_sha256": "dcfd883511850a04669aac775bcefc10e799199472c71859abb524d086ed79b8",
       "sources": [
         {
           "path": "tools/qa/cold_start_split.py",
@@ -330,12 +330,12 @@
         },
         {
           "path": "tools/qa/pal_rail_rows.sh",
-          "blob": "23a3ec51ac64ca55c30bd3b2702a76b4560a24b3"
+          "blob": "2982f666b503712a4bacdd64b43980a348d4473b"
         }
       ],
-      "sources_sha256": "f5b9ce1e0f49a229f7f62770c3c8fa18eda5458caf0376d59fc20c773d4ac1bd",
+      "sources_sha256": "847c655169d5521e39abe38fab5ea4a6169d8ed49ff75604bf26aec52f0b6d85",
       "row_ids_sha256": "43b12a72afcd276cadb16a3ddf269d8e96710afd0d83ce6a90d1471c570dfffe",
-      "same_rows_as": 50275249880,
+      "same_rows_as": 50458056024,
       "date": "2026-12-19",
       "product_commit_rewritten_as": {
         "old_commit": "07c15ab894a0febd55e2a20f996558655a7294f0",

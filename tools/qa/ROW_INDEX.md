@@ -775,7 +775,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PY6C | python_lsp_selftest.sh | 150 | asserting | - | - | - |
 | PY6C | python_lsp_selftest.sh | 154 | asserting | - | - | - |
 | PY7 | python_lsp_rows.sh | 617 | asserting | - | - | - |
-| PYCTL | python_lsp_rows.sh | 626 | control | - | LSP_OFF | - |
+| PYCTL | python_lsp_rows.sh | 627 | control | - | LSP_OFF | - |
 | QP1 | qa_touch.sh | 794 | asserting | - | - | - |
 | R-ARM | qa_release.sh | 95 | asserting | - | - | - |
 | R-ARM1 | qa_release.sh | 88 | asserting | - | - | - |
