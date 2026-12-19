@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# KeyPort F16 markdown-preview rows (adb on an emulator). Usage: f16_preview_rows.sh app-debug.apk outdir
+#
+# WHAT THESE PROVE, AND WHY THEY ARE SHAPED THIS WAY
+#   F16's acceptance is "Ctrl+Shift+V renders headings, lists, code blocks, tables, links; Esc returns".
+#   The parser has 70 checks and the preview model has its own suite, so what was never asserted is that the
+#   key opens the pane and that the pane draws those five things. That is a device fact and nothing else.
+#
+#   The fixture is typed into a new buffer (Ctrl+N), so there is no file picker, no SAF prompt and no folder
+#   to open first: the only thing this script needs is a running app. It is typed line by line because
+#   `input text` cannot send a newline, and it uses an indented code block rather than a ``` fence because
+#   backticks in a device shell command are one quoting layer too many.
+#
+#   The distinguishing signal is the raw text: in the editor the heading line reads "# Heading" and every
+#   table line carries a "|". In the preview neither exists, and the words do. F16-PREVIEW-CONTROL records
+#   the editor dump BEFORE the key, so a build whose preview never opened cannot pass the three rows below
+#   it - the "#" and the "|" would still be there.
+#
+#   res, resm, dump and fresh are the library's, not this file's: lib/row_cells.inc.sh flattens the cells and
+#   carries the app-death and lost-device guards, lib/dump.inc.sh makes a failed dump a named failure instead
+#   of an empty screen, lib/ready.inc.sh owns the cold start, and lib/row_window.inc.sh gives crashed() a
+#   window that starts at this row. A private copy of any of them is a line the next reader has to review
+#   twice, which is why there is none here.
+APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113; SHIFT=59
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [space]=62 [1]=8 [2]=9)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.5; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.7; }   # single-quoted for the device shell: ( ) & ; < > | are literal
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+alive() { adb shell pidof $PKG >/dev/null; }
+
+. "$(cd "$(dirname "$0")" && pwd)/lib/dump.inc.sh"        # dump(): a failed dump is a named failure, not an empty screen
+. "$(cd "$(dirname "$0")" && pwd)/lib/row_window.inc.sh"  # crashed(): the log window this row owns
+. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), res(), resm()
+. "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"       # fresh(): the cold start, bounded by time and able to fail
+
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
+
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+fresh
+
+# The fixture, one line at a time. The blank lines matter: an indented code block needs one before it, and
+# the table needs one after the code block or the rows are swallowed as code.
+type_fixture() {
+  txt "# Heading"; key enter
+  txt "- item one"; key enter
+  key enter
+  txt "    code line"; key enter
+  key enter
+  txt "| a | b |"; key enter
+  txt "| --- | --- |"; key enter
+  txt "| 1 | 2 |"; key enter
+  key enter
+  txt "[link](https://x.io)"
+}
+ctrl n; sleep 2; type_fixture; sleep 1; shot f16-before; texts f16-before >/dev/null
+RAW_H=$(grep -c 'text="# Heading"' "$OUT/f16-before.xml")
+RAW_P=$(grep -c 'text="[^"]*|' "$OUT/f16-before.xml")
+RAW_ST=$(status f16-before)
+res F16-PREVIEW-CONTROL "control: before the key the editor holds the raw markdown - the '# Heading' line is in the dump ($RAW_H) and a table line carries '|' ($RAW_P), status '$RAW_ST'" $([ "$RAW_H" -ge 1 ] && [ "$RAW_P" -ge 1 ] && echo 1 || echo 0) "see f16-before.png"
+
+cshift v; sleep 4; shot f16-preview; texts f16-preview >/dev/null
+HASH=$(grep -c 'text="# Heading"' "$OUT/f16-preview.xml")
+HEAD=$(grep -c 'text="Heading"' "$OUT/f16-preview.xml")
+PIPE=$(grep -c 'text="[^"]*|' "$OUT/f16-preview.xml")
+res F16-PREVIEW-HEADING "Ctrl+Shift+V renders the heading: the 'Heading' node is present ($HEAD) and the '#' is gone ($HASH, expect 0)" $([ "$HEAD" -ge 1 ] && [ "$HASH" -eq 0 ] && echo 1 || echo 0) "see f16-preview.png"
+
+ITEM=$(grep -c 'text="item one"' "$OUT/f16-preview.xml"); DASH=$(grep -c 'text="- item one"' "$OUT/f16-preview.xml")
+CODE=$(grep -c 'text="code line"' "$OUT/f16-preview.xml")
+CELL1=$(grep -c 'text="1"' "$OUT/f16-preview.xml"); CELLA=$(grep -c 'text="a"' "$OUT/f16-preview.xml")
+LINK=$(grep -c 'text="link"' "$OUT/f16-preview.xml"); RAWLINK=$(grep -c 'text="\[link\](https://x.io)"' "$OUT/f16-preview.xml")
+res F16-PREVIEW-BLOCKS "the pane draws the other four: list item 'item one' ($ITEM, no '- item one' bullet text $DASH), the indented code line ($CODE), table cells ($CELLA 'a', $CELL1 '1') with no '|' anywhere in the pane ($PIPE), link text 'link' ($LINK, no raw URL $RAWLINK)" $([ "$ITEM" -ge 1 ] && [ "$DASH" -eq 0 ] && [ "$CODE" -ge 1 ] && [ "$CELL1" -ge 1 ] && [ "$PIPE" -eq 0 ] && [ "$LINK" -ge 1 ] && echo 1 || echo 0) "see f16-preview.png"
+
+key esc; sleep 2; shot f16-after-esc; texts f16-after-esc >/dev/null
+BACK_P=$(grep -c 'text="[^"]*|' "$OUT/f16-after-esc.xml")
+BACK_ST=$(status f16-after-esc)
+res F16-PREVIEW-ESC "Esc returns to the editor: the raw text is back ('|' in the dump $BACK_P, expect >=1) and the status bar with it ('$BACK_ST')" $([ "$BACK_P" -ge 1 ] && [ -n "$BACK_ST" ] && echo 1 || echo 0) "see f16-after-esc.png"
+
+kill $LCPID 2>/dev/null; cat "$OUT/results.md"
