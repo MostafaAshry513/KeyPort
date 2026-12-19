@@ -20,6 +20,7 @@ PROVED
   that a dropped subject is named rather than skipped. The third case is the one that can go red on the bug: it drops a
   real subject and requires the guard to name it.
 """
+import glob
 import os
 import socket
 import subprocess
@@ -611,6 +612,26 @@ def summary(names=None, runner=None, path=None, wall=None):
             recorded_cost = {}
         print('prepush: wall %ds (KP_PREPUSH_WALL); a subject that cannot fit in the wall that is left is named and '
               'skipped rather than allowed to end the pass unrecorded' % int(wall), flush=True)
+    # ONE TEMP DIR PER PASS, AND IT GOES AWAY WITH THE PASS. The subjects make their own temp dirs with mktemp -d, which
+    # honours TMPDIR, and nothing used to remove them: on 2026-12-19 the prepush box held 67,193 entries in /tmp with 5,035
+    # stale /tmp/tmp.* dirs left by earlier passes, mktemp answered "Too many links", and ten to twelve subjects redded for
+    # a reason that had nothing to do with the tree - three false passes in one afternoon. Every subject inherits this
+    # directory, and it is removed when the pass ends, red or green; a pass killed outright leaves one directory, not five
+    # thousand. Stale ones from earlier passes go first, so a box that is already full is cleaned rather than failed.
+    tmpdir = None
+    if runner is None:
+        import atexit
+        import shutil
+        import tempfile
+        stale_dirs = sorted(glob.glob(os.path.join(tempfile.gettempdir(), 'prepush-*')))
+        for old_dir in stale_dirs:
+            shutil.rmtree(old_dir, ignore_errors=True)
+        if stale_dirs:
+            print('prepush: removed %d temp dir(s) an earlier pass left in %s, so this pass starts with the space it needs'
+                  % (len(stale_dirs), tempfile.gettempdir()), flush=True)
+        tmpdir = tempfile.mkdtemp(prefix='prepush-')
+        os.environ['TMPDIR'] = tmpdir
+        atexit.register(shutil.rmtree, tmpdir, ignore_errors=True)
     for n in names:
         if runner is None and n in UNMEASURABLE_HERE:
             continue
