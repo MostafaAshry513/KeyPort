@@ -65,7 +65,12 @@ ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]:-$1}; sleep 1; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 alive() { $ADB shell pidof $PKG >/dev/null || { sleep 2; $ADB shell pidof $PKG >/dev/null; }; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
-texts() { dump "$1" >/dev/null; grep -o 'text="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$'; }
+# THE TEXT READER IS THE LIBRARY'S, AND IT DECODES THE WAY THE SCREEN READS. This used to grep text="..." out of the dump
+# and strip the prefix, which leaves an XML-escaped newline in the value: the editor publishes its first line as
+# text="value = 1&#10;", so a row asserting `^value = 1$` counted 0 on a file that had opened with its own bytes (FO-FILE,
+# run on b477395d - plain `grep -c "value = 1"` on the same dump returns 1). An escaped newline is a multi-line value, so
+# the reader that already unescapes every attribute is the one that should answer, and every row keeps a plain assertion.
+texts() { dump "$1" >/dev/null; text_attrs_read "$OUT/$1.xml" "$OUT/$1.textsrc.txt" "${2:-text}"; }
 xml_has() { grep -q -- "$2" "$OUT/$1.xml" 2>/dev/null; }
 status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 # THE TAP READER IS THE LIBRARY'S, NOT A COPY. A driver's own copy parsed nodes with a pattern that stops at the first
