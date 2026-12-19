@@ -308,6 +308,12 @@ CHECKS = [
     ('lib edits state the entries they move self-test', [PY, 'tools/qa/lib_entries_check.py', '--self-test'], {}),
     ('lib closure check', [PY, 'tools/qa/lib_closure_check.py'], {}),
     ('lib closure check self-test', [PY, 'tools/qa/lib_closure_check.py', '--self-test'], {}),
+    # A WORKFLOW FILE THAT DOES NOT PARSE TAKES THE WHOLE RUN WITH IT, SILENTLY. On 2026-12-20 every run of
+    # qa-control-builds.yml came back with zero jobs on four branches: one duplicated step at the end of `prepare` had
+    # no run: and no uses:, which is invalid at the file level, and GitHub records that as a failed run with no jobs, no
+    # log and no annotation. wf_lint reads the scripts a workflow names and cannot see this; this reads the file.
+    ('every workflow step does something', [PY, 'tools/qa/workflow_step_lint.py'], {}),
+    ('workflow step lint self-test', [PY, 'tools/qa/workflow_step_lint.py', '--self-test'], {}),
     # THE RUN-TIME HALF, AND IT NEEDS NO DEVICE. adb is stubbed on PATH, so the three cases that decided run 49340527279 -
     # helper missing, app dead, app alive - cost a second here instead of a twenty-minute emulator job, and the case that
     # reds is the one where a missing helper and a dead app write the same row.
