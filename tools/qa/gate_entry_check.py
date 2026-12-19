@@ -1939,11 +1939,19 @@ def self_test():
     # suites an hour earlier, and it recurs because counting was something each site had to remember. inline_ok makes it
     # one call; self_test_counted() then checks the arithmetic against the lines actually printed.
     extra = 0
+    # THE VERDICT IS READ FROM THE LINE ITSELF, BECAUSE THE LINE IS WHAT A READER SEES. inline_ok printed "FAIL" and
+    # incremented only the TOTAL, so twelve failing lines lived inside a footer that read "102 of 102 cases as expected"
+    # and the suite exited 0 - a self-test whose failure does not fail, the one thing the sabotage walk exists to catch.
+    # A line carrying the FAIL token now counts, whatever the caller remembered to pass; an explicit ok= still wins for
+    # a caller that wants to say so.
+    fails = 0
 
-    def inline_ok(line):
-        nonlocal extra
+    def inline_ok(line, ok=None):
+        nonlocal extra, fails
         print(line)
         extra += 1
+        if ok is False or (ok is None and re.search(r'(^|\s)FAIL(\s|$)', line)):
+            fails += 1
 
     for _name, _ok in self_test_artifact_layout_and_missing_record():
         inline_ok("  %s %s" % ("ok  " if _ok else "FAIL", _name))
@@ -1968,17 +1976,22 @@ def self_test():
     except EntryWriteRefused as ex:
         inline_ok("  FAIL a clean solo pass was refused: %s" % ex)
     # THE MIXED LEDGER: a judgement and a row that measured nothing are recorded, named, and never counted as passes.
+    # THE NAMES HAVE TO BE ROWS THE SCRIPT REALLY DECLARES, or the reader is right to refuse them: that is the rule this
+    # block exists to assert. The ids come from the script's own declaration at HEAD, so the case cannot rot into a
+    # fixture that the reader rejects for the fixture's reason.
+    _real = sorted(declared_ids_at_commit(_head, "pty_rows.sh") or [])
+    _m1, _m2 = (_real[0], _real[1]) if len(_real) > 1 else ("PTY-A", "PTY-B")
     _mixed = dict(_okled)
-    _mixed.update({"pass": 1, "manual": 1, "no_signal": 1, "manual_ids": ["A-1"], "no_signal_ids": ["A-2"],
-                   "ids": ["A-0", "A-1", "A-2"]})
+    _mixed.update({"pass": 1, "manual": 1, "no_signal": 1, "manual_ids": [_m1], "no_signal_ids": [_m2],
+                   "ids": ["A-0", _m1, _m2]})
     _mixed_led = lambda run, script: _mixed
     try:
         em = entry_from_solo_run("pty_rows.sh", 50532319728, 50527202212, ref="HEAD", ledger_at=_mixed_led, build_at=_bat)
         inline_ok("  %s a MANUAL and a NO-SIGNAL row are written and named, not refused"
-                  % ("ok  " if em["rows"]["manual_ids"] == ["A-1"] and em["rows"]["no_signal_ids"] == ["A-2"] else "FAIL"))
+                  % ("ok  " if em["rows"]["manual_ids"] == [_m1] and em["rows"]["no_signal_ids"] == [_m2] else "FAIL"))
         inline_ok("  %s the entry says what it does not cover"
-                  % ("ok  " if "1 judgement(s) it does not certify (A-1)" in em["covers"]
-                     and "1 row(s) that measured nothing (A-2)" in em["covers"] else "FAIL"))
+                  % ("ok  " if ("1 judgement(s) it does not certify (%s)" % _m1) in em["covers"]
+                     and ("1 row(s) that measured nothing (%s)" % _m2) in em["covers"] else "FAIL"))
         inline_ok("  %s the counts are the ledger's, and the passes are not inflated"
                   % ("ok  " if em["rows"]["pass"] == 1 and em["rows"]["fail"] == 0 else "FAIL"))
         inline_ok("  %s the reader accepts the names the script declares" % ("ok  " if not rows_naming_problems(em) else "FAIL"))
@@ -2461,7 +2474,6 @@ def self_test():
         "row not PASS", "hash is not the run's", "no product tree", "product is not the run's",
         "product tree not a hash", "pass not traced", "build the run did not test", "no build record",
     ])
-    fails = 0
     # THE TOTAL COUNTS EVERY ASSERTION THIS RUN MAKES, NOT ONLY THE TABLE. It printed "52 of 52" while six ad-hoc
     # assertions ran outside `cases` and appeared in neither number - a total that leaves out the checks it is a total
     # of, which is the shape this suite exists to refuse. `extra` counts those; the table's own length is `cases`.
