@@ -494,7 +494,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | FOLD7 | fold_rows.sh | 288 | asserting | - | - | - |
 | FOLD8 | fold_rows.sh | 294 | asserting | - | - | - |
 | FOLD9 | fold_rows.sh | 299 | asserting | - | - | - |
-| FR-MC | fold_mc_rows.sh | 270 | manual | - | - | - |
+| FR-MC | fold_mc_rows.sh | 282 | asserting | - | - | - |
 | G0 | qa_guest2.sh | 78 | asserting | - | - | - |
 | G0 | qa_guest2.sh | 79 | asserting | - | - | - |
 | G0b | qa_guest2.sh | 83 | asserting | - | - | - |

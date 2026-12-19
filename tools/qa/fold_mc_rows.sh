@@ -265,7 +265,19 @@ fresh; ctrl p; sleep 3; txt "zzime"; sleep 1; key down; key enter; sleep 5   # c
 # FR-MC: two carets, Replace All must hit every occurrence; the frame judges the caret state after
 key esc; unfoldall; goto 5; sleep 1; calt down; sleep 1; shot frmc-pre
 ctrl h; sleep 1; txt "item"; key tab; txt "THING"; adb shell input keycombination $CTRL 66; sleep 1; key esc; sleep 1; shot frmc; texts frmcx >/dev/null
-TH=$(grep -o 'THING' $OUT/frmcx.xml | wc -l)
+# THE BUFFER IS THE SIGNAL: the Code editor node's text is the whole document. Count THING occurrences in it and
+# compare to the fixture's own count of 'item' (5 in the 14-line zzime.py: lines 5, 7, 10, 11, 14). The old row
+# expected 3 and passed a literal 1, so it asserted nothing; the fixture says 5.
+TH=$(python3 - "$OUT/frmcx.xml" <<'PYX'
+import re, html, sys
+x = open(sys.argv[1], errors='ignore').read()
+m = re.search(r'<node[^>]*content-desc="Code editor"[^>]*>', x)
+if not m: print("0"); sys.exit(0)
+t = re.search(r' text="([^"]*)"', m.group(0))
+v = html.unescape(t.group(1)) if t else ""
+print(v.count("THING"))
+PYX
+)
 STF=$(status frmcs)
-resm FR-MC "2 carets on lines 5/6, Ctrl+H Replace All item->THING: every occurrence replaced (THING nodes $TH, expect 3: item = 1, return item + b, and any other); status after: $STF" 1 "see frmc-pre.png frmc.png"
+res FR-MC "2 carets on lines 5/6, Ctrl+H Replace All item->THING: every occurrence replaced (THING in the editor buffer: $TH, expect 5 - the fixture's item count on lines 5,7,10,11,14; status after: $STF)" $([ "$TH" = 5 ] && echo 1 || echo 0) "frmcx.xml frmc-pre.png frmc.png (THING counted in the Code editor node text)"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
