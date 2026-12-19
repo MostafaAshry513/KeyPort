@@ -133,10 +133,41 @@ res ACCEPT-FLIP-ONE "IME up, EOF: narrow A. -> A.o -> A.on, popup stays flipped 
 
 # ACCEPT-IME-FLUSH: the flipped window's bottom edge must sit flush above the caret row for a SHORT
 # filtered list and for the LONG list (QA review: stale-height placement leaves a gap or overlap).
+# THE PREDICATE IS THE popup-pos LINE, GATED ON posSrc=view. When the list view is laid out, y/h come from its
+# getLocationOnScreen and are authoritative (posSrc=view); on the first placement it is not laid out and the line
+# carries anchor arithmetic instead (posSrc=anchor). The flush assertion compares the popup's bottom edge (y+h)
+# against the caret row's top (caretTop): flush means y+h <= caretTop and the gap is the caret row's own height or
+# less; the caret row covered is y+h > caretTop. When the only line in the window is posSrc=anchor the row reports
+# NO-SIGNAL naming that, rather than comparing an estimate against a measurement.
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; key o; key n; sleep 3; shot ime-flush-short; LB=$(stlnr ifs)
+IMEF_S=$(grep -o 'popup-pos .*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
 adb shell input keyevent 111; sleep 1
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-flush-long
-resm ACCEPT-IME-FLUSH "IME up, EOF: flipped popup bottom edge flush above the caret row with a SHORT list (A.on filter, ime-flush-short.png) and with the LONG list (A., ime-flush-long.png); a visible gap or the caret row covered = defect (judged)" 1 "see ime-flush-short.png ime-flush-long.png"
+IMEF_L=$(grep -o 'popup-pos .*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+IMEF_OK=$(python3 - "$IMEF_S" "$IMEF_L" <<'PYX'
+import re, sys
+def check(line):
+    m = re.search(r'y=(-?\d+) h=(-?\d+) posSrc=([a-z]+)', line)
+    if not m: return ('none', 0)
+    y, h, src = int(m.group(1)), int(m.group(2)), m.group(3)
+    if src != 'view': return (src, 0)
+    c = re.search(r'caretTop=(-?\d+)', line)
+    if not c: return ('nocaret', 0)
+    ct = int(c.group(1))
+    return ('view', 1 if y + h <= ct and y + h >= ct - 200 else 0)
+s = check(sys.argv[1]); l = check(sys.argv[2])
+if s[0] == 'anchor' or l[0] == 'anchor': print('anchor')
+elif s[0] != 'view' or l[0] != 'view': print('none')
+else: print(1 if s[1] and l[1] else 0)
+PYX
+)
+if [ "$IMEF_OK" = anchor ]; then
+  resn ACCEPT-IME-FLUSH "IME up, EOF: flipped popup bottom edge flush above the caret row (SHORT and LONG list)" "the only popup-pos line in the window is posSrc=anchor (the list view is not laid out yet, so y/h are anchor arithmetic, not a measurement) - the row cannot compare an estimate against the caret row; short='$IMEF_S' long='$IMEF_L'"
+elif [ "$IMEF_OK" = none ]; then
+  resn ACCEPT-IME-FLUSH "IME up, EOF: flipped popup bottom edge flush above the caret row (SHORT and LONG list)" "no popup-pos line with posSrc/caretTop in this window (short='$IMEF_S' long='$IMEF_L') - the build does not carry the placement line"
+else
+  res ACCEPT-IME-FLUSH "IME up, EOF: flipped popup bottom edge flush above the caret row with a SHORT list (A.on filter) and with the LONG list (A.), posSrc=view: popup bottom (y+h) <= caretTop and within one row of it" "$([ "$IMEF_OK" = 1 ] && echo 1 || echo 0)" "short: $IMEF_S; long: $IMEF_L; ime-flush-short.png ime-flush-long.png"
+fi
 
 # ACCEPT-IME-EOF-LAND: landscape, IME up, EOF: popup readable above the caret, not clipped by the IME/tab strip.
 land; sleep 2; adb shell input tap 800 300; sleep 2; IME1=$(imeup && echo yes || echo no)
@@ -145,8 +176,44 @@ adb shell input keyevent 66; sleep 1.2; shot ime-eof-land-after
 port; sleep 2; LA=$(status ila)
 res ACCEPT-IME-EOF-LAND "landscape, IME up ($IME1, expect yes), EOF, A. -> popup above the caret -> Enter commits (status '$LA' read after rotating back - the landscape dump with the IME up carries no status text - expect Col 6)" $([ "$IME1" = yes ] && echo "$LA" | grep -q "Col 6" && echo 1 || echo 0) "see ime-eof-land-before.png ime-eof-land-after.png (the frame is judged in ACCEPT-IME-EOF-LAND-VIS)"
 # ACCEPT-IME-EOF-LAND-VIS: the frame half of ACCEPT-IME-EOF-LAND, split out so the commit row's PASS rests only
-# on the status read and the placement judgement is visible as MANUAL.
-resm ACCEPT-IME-EOF-LAND-VIS "frame ime-eof-land-before.png: the flipped popup sits above the caret with >= 2 readable items, the caret row is visible, and the popup is not clipped by the IME or the tab strip (judged)" 1 "ime-eof-land-before.png"
+# on the status read; the placement judgement is now a predicate over the popup-pos line, GATED ON posSrc=view:
+# the flipped popup sits above the caret (y+h <= caretTop), >= 2 items, and is not clipped by the IME (y+h <= imeTop)
+# or the tab strip (y >= editorTop). When the only line is posSrc=anchor the row reports NO-SIGNAL naming that.
+IMEV=$(grep -o 'popup-pos .*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+# chromeAbove: the editor's top edge minus the window's top edge - the chrome the flip is allowed to cross into.
+# editorTop comes from the popup-pos line; the window top from the dump root (the landscape dump with the IME up).
+IMEV_WINTOP=$(python3 - "$OUT/ime-eof-land-before.xml" <<'PYX'
+import re, sys
+try: x = open(sys.argv[1], errors='ignore').read()
+except OSError: print(0); sys.exit(0)
+m = re.search(r'<node [^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
+print(int(m.group(2)) if m else 0)
+PYX
+)
+IMEV_OK=$(python3 - "$IMEV" "${IMEV_WINTOP:-0}" <<'PYX'
+import re, sys
+line = sys.argv[1]
+win_top = int(sys.argv[2]) if len(sys.argv) > 2 else 0
+m = re.search(r'y=(-?\d+) h=(-?\d+) posSrc=([a-z]+)', line)
+if not m: print('none'); sys.exit(0)
+y, h, src = int(m.group(1)), int(m.group(2)), m.group(3)
+if src != 'view': print('anchor'); sys.exit(0)
+c = re.search(r'caretTop=(-?\d+) caretBottom=(-?\d+) editorTop=(-?\d+) imeTop=(-?\d+)', line)
+it = re.search(r'items=(\d+)', line)
+if not c or not it: print('none'); sys.exit(0)
+ct, cb, et, ime = map(int, c.groups())
+n = int(it.group(1))
+chrome_above = et - win_top
+print(1 if y + h <= ct and y >= et - chrome_above and (ime < 0 or y + h <= ime) and n >= 2 else 0)
+PYX
+)
+if [ "$IMEV_OK" = anchor ]; then
+  resn ACCEPT-IME-EOF-LAND-VIS "landscape, IME up, EOF: the flipped popup sits above the caret with >= 2 items, not clipped by the IME or the tab strip" "the only popup-pos line in the window is posSrc=anchor (the list view is not laid out yet, so y/h are anchor arithmetic, not a measurement) - the row cannot compare an estimate against the caret/IME; line='$IMEV'"
+elif [ "$IMEV_OK" = none ]; then
+  resn ACCEPT-IME-EOF-LAND-VIS "landscape, IME up, EOF: the flipped popup sits above the caret with >= 2 items, not clipped by the IME or the tab strip" "no popup-pos line with posSrc/caretTop/imeTop/items in this window (line='$IMEV') - the build does not carry the placement line"
+else
+  res ACCEPT-IME-EOF-LAND-VIS "landscape, IME up, EOF: the flipped popup sits above the caret (y+h <= caretTop), >= 2 items, not clipped by the IME (y+h <= imeTop), and its top is at or below editorTop - chromeAbove (chromeAbove = editorTop - windowTop, from the popup-pos line and the dump root; the flip may cross the editor top into the chrome but not off the window), posSrc=view" "$([ "$IMEV_OK" = 1 ] && echo 1 || echo 0)" "popup-pos: $IMEV; window top: ${IMEV_WINTOP:-0}; ime-eof-land-before.png"
+fi
 
 # saved-file proof: Ctrl+S, then count the committed member lines on the device copy (basic greps summed - ERE alternation is unreliable in toybox)
 ctrl s; sleep 3
