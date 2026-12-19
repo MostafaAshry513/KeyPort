@@ -46,7 +46,11 @@ hwkeyboard() { # -> the running AVD's hw.keyboard (yes|no|absent), or why it can
     f=$(pick_one "the AVD config on this box" "${cfgs[@]}" 2>&1) || { echo "unreadable: $f"; return; }
   fi
   [ -n "$f" ] && [ -f "$f" ] || { echo "unreadable"; return; }
-  v=$(sed -n 's/^hw\.keyboard=//p' "$f" | head -1 | tr -d '\r')
+  # A TOLERANT KEY, because the line's spelling is not ours to choose: avdmanager writes "hw.keyboard = no" with spaces around
+  # the equals and some tools write "hw.keyboard=no". The strict pattern saw neither of the first kind, so the row reported
+  # hw.keyboard=absent on a device that was the right profile the whole time and refused to judge the chord - a blind parser
+  # read as a missing keyboard.
+  v=$(sed -n 's/^hw\.keyboard *= *//p' "$f" | head -1 | tr -d '\r')
   printf '%s' "${v:-absent}"
 }
 imehard() { adb shell settings get secure show_ime_with_hard_keyboard 2>/dev/null | tr -d '\r' | head -1; }
