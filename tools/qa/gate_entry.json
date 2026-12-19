@@ -1,1024 +1,1054 @@
 {
-  "_why": "One entry per script the full gate runs. A passed entry names the run that passed the row, the build it was passed against, the commit that run checked out (run_commit), the row's own verdict (only PASS may be entered: a NO-SIGNAL dispatch exits green without measuring anything), the git tree hash of app/ at run_commit (the product bytes the device was running: script_sha256 says which row ran and run_commit says which tree it ran in, but neither says which app was on the device - all twelve entries written on 2026-12-08 name a run_commit whose app/ tree is 07d7d3a3 while main's product had moved to fa0ea2ad), the basis (solo = the cited run was a single rows job for this script; gate = a full-gate pass, which only the eleven scripts passed inside gate 47805820304 may claim, and which no entry dated 2026-12-08 or later may claim), and the script's sha256 AT run_commit - the bytes that ran - which must also be the hash of the file in the tree, because a member whose current file has no pass has no baseline to regress from. A row that cannot be driven on this image is recorded as deferred with its row reading NO-SIGNAL (a FAIL is not proof), the run that proved it, the reason, and the date the deferral has to be revisited. gate_entry_check.py fails the gate's setup when a gate script has neither, and prints every deferral in its output. A gate run on the new bytes may also re-certify an entry as basis gate-same-rows: the run it cites must have no FAIL row, its row id set (row_ids_sha256, parsed by doc_rows_check) must equal the set the script declares in the tree and at run_commit, and same_rows_as names the run the entry rested on before, so the comparison is recorded rather than implied. A mechanical edit does not cost an emulator run; a script that quietly stopped testing a row still does. The rows run comes before the gate, not after: the gate's rows job needs gate-entry, so a gate on a tree with changed member bytes runs no row at all until these entries are updated. Do not read an entry as if the gate run had produced it. What that basis does not prove: it compares the SET of row ids, not the assertions under them, so a narrowed assertion that kept its id would pass this route; the honest reading of such an entry is 'the same rows, on the new bytes', and an assertion change still needs a solo pass. STALE, NAMED, NOT REFRESHED (2026-12-17): gap_rows.sh, merged_flip_rows.sh, completion_ime_rows.sh, qa_touch.sh and land_keyboard_flow.sh all pin their script as it was on 676dc09e, and the tree's bytes have been stable since at least ad8dbfa9. The difference in every case is the script's own bytes, not a moved source. They are not refreshed from run 49944467327 even though four of them passed there, because that run's ledgers say 'product unknown' - an entry has to name a run that measured these bytes AND that run has to be able to say what it measured. The next full gate on the current tip, with product ae2c2203 / build 49926223227, is what clears the four; merged_flip clears only from a run that measures its new row. TWO RUNS, AND THE FIRST ONE IS RED BY CONSTRUCTION (2026-12-18): the run that mints a block commit reds entry_fields_check and gate-entry-post on the very entries that commit is about to write, so the first run after a script moves can never be green and the blocks are taken from it anyway; the green is the run on the commit that carries them. The exception is an entry that has to come from a solo - that run is green on its own, because a solo mints from its own ledger and nothing else in it is stale. tools/qa/GATE.md says both in full.",
-  "entries": [
+ "_why": "One entry per script the full gate runs. A passed entry names the run that passed the row, the build it was passed against, the commit that run checked out (run_commit), the row's own verdict (only PASS may be entered: a NO-SIGNAL dispatch exits green without measuring anything), the git tree hash of app/ at run_commit (the product bytes the device was running: script_sha256 says which row ran and run_commit says which tree it ran in, but neither says which app was on the device - all twelve entries written on 2026-12-08 name a run_commit whose app/ tree is 07d7d3a3 while main's product had moved to fa0ea2ad), the basis (solo = the cited run was a single rows job for this script; gate = a full-gate pass, which only the eleven scripts passed inside gate 47805820304 may claim, and which no entry dated 2026-12-08 or later may claim), and the script's sha256 AT run_commit - the bytes that ran - which must also be the hash of the file in the tree, because a member whose current file has no pass has no baseline to regress from. A row that cannot be driven on this image is recorded as deferred with its row reading NO-SIGNAL (a FAIL is not proof), the run that proved it, the reason, and the date the deferral has to be revisited. gate_entry_check.py fails the gate's setup when a gate script has neither, and prints every deferral in its output. A gate run on the new bytes may also re-certify an entry as basis gate-same-rows: the run it cites must have no FAIL row, its row id set (row_ids_sha256, parsed by doc_rows_check) must equal the set the script declares in the tree and at run_commit, and same_rows_as names the run the entry rested on before, so the comparison is recorded rather than implied. A mechanical edit does not cost an emulator run; a script that quietly stopped testing a row still does. The rows run comes before the gate, not after: the gate's rows job needs gate-entry, so a gate on a tree with changed member bytes runs no row at all until these entries are updated. Do not read an entry as if the gate run had produced it. What that basis does not prove: it compares the SET of row ids, not the assertions under them, so a narrowed assertion that kept its id would pass this route; the honest reading of such an entry is 'the same rows, on the new bytes', and an assertion change still needs a solo pass. STALE, NAMED, NOT REFRESHED (2026-12-17): gap_rows.sh, merged_flip_rows.sh, completion_ime_rows.sh, qa_touch.sh and land_keyboard_flow.sh all pin their script as it was on 676dc09e, and the tree's bytes have been stable since at least ad8dbfa9. The difference in every case is the script's own bytes, not a moved source. They are not refreshed from run 49944467327 even though four of them passed there, because that run's ledgers say 'product unknown' - an entry has to name a run that measured these bytes AND that run has to be able to say what it measured. The next full gate on the current tip, with product ae2c2203 / build 49926223227, is what clears the four; merged_flip clears only from a run that measures its new row. TWO RUNS, AND THE FIRST ONE IS RED BY CONSTRUCTION (2026-12-18): the run that mints a block commit reds entry_fields_check and gate-entry-post on the very entries that commit is about to write, so the first run after a script moves can never be green and the blocks are taken from it anyway; the green is the run on the commit that carries them. The exception is an entry that has to come from a solo - that run is green on its own, because a solo mints from its own ledger and nothing else in it is stale. tools/qa/GATE.md says both in full.",
+ "entries": [
+  {
+   "script": "arabic_ime_rows.sh",
+   "basis": "gate-same-rows",
+   "row": "PASS",
+   "passing_run": 50311423322,
+   "build_run": 49926223227,
+   "date": "2026-12-18",
+   "script_sha256": "2c891cd048570ccdf33bbb69cb58f2d81ad318d0cd7e321b7c74cc6e79bd2f80",
+   "run_commit": "9db48566dcc29cf5bbbcdc3220cb877c46e4a3f8",
+   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
+   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
+   "sources": [
     {
-      "script": "gate_walk.sh",
-      "basis": "gate-same-rows",
-      "row": "PASS",
-      "passing_run": 50458056024,
-      "build_run": 49926223227,
-      "run_commit": "37200589d13a3928b0514bbddc899273573fd5f2",
-      "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
-      "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-      "script_sha256": "e2881286254036ee12016b26004c308034d9c442c34f501de65439abc6a2ade9",
-      "sources": [
-        {
-          "path": "tools/qa/bracket_rows.sh",
-          "blob": "b1c5530911eace2d7c25ed3c2f143d57317f4cb5"
-        },
-        {
-          "path": "tools/qa/cold_start_split.py",
-          "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
-        },
-        {
-          "path": "tools/qa/gap_rows.sh",
-          "blob": "65be9178d2d11a6aade4303652f6512fca505e96"
-        },
-        {
-          "path": "tools/qa/gate_walk.sh",
-          "blob": "9fd980f4ff31921ed2392853c10097e4a4a3b6a3"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
-        },
-        {
-          "path": "tools/qa/lib/panel.inc.sh",
-          "blob": "039468235ee04a8a65d84add3e800fa46c713d1a"
-        },
-        {
-          "path": "tools/qa/lib/provenance.inc.sh",
-          "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
-        },
-        {
-          "path": "tools/qa/lib/ready.inc.sh",
-          "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
-        },
-        {
-          "path": "tools/qa/lib/row_cell_text.inc.sh",
-          "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
-        },
-        {
-          "path": "tools/qa/lib/row_window.inc.sh",
-          "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
-        },
-        {
-          "path": "tools/qa/lib/shell_assert.inc.sh",
-          "blob": "d631babdca4c5f1d5a163ad5734efd216334ce83"
-        },
-        {
-          "path": "tools/qa/lib/storage.inc.sh",
-          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
-        },
-        {
-          "path": "tools/qa/lib/term_verified.inc.sh",
-          "blob": "efef704f8dd9167c39a26f9995f1dbb22f6c13e2"
-        },
-        {
-          "path": "tools/qa/lib/text_attrs.inc.sh",
-          "blob": "1409631bc9c8b1474143d7eef42dce30554d0fd8"
-        },
-        {
-          "path": "tools/qa/lib/type_verified.inc.sh",
-          "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
-        },
-        {
-          "path": "tools/qa/lib/vline_retry.inc.sh",
-          "blob": "40e46cf787c855a603d66bb4d050a738ee9c7cd5"
-        },
-        {
-          "path": "tools/qa/lib/welcome.sh",
-          "blob": "647de124703bfab2721450def072c652cd8e1914"
-        },
-        {
-          "path": "tools/qa/pal_rail_rows.sh",
-          "blob": "23a3ec51ac64ca55c30bd3b2702a76b4560a24b3"
-        },
-        {
-          "path": "tools/qa/pty_rows.sh",
-          "blob": "6cad0a87bede052182e471d588fd36ddfa44e742"
-        },
-        {
-          "path": "tools/qa/row_population_check.py",
-          "blob": "b6a83a320becae27503b62a3aa2e573670068720"
-        },
-        {
-          "path": "tools/qa/tablet_rows.sh",
-          "blob": "66c49f3c709e1b900a3580766b4bf714e9c2bda2"
-        }
-      ],
-      "sources_sha256": "a741098242faa59eadec4415b0f7d170728340f0587d042e7c5214c7a48e4f5a",
-      "row_ids_sha256": "cfd6b9aebdf274352c4d14166910abaa968d8d035768d25dd477caef1e8597ec",
-      "same_rows_as": 50311423322,
-      "date": "2026-12-19"
+     "path": "tools/qa/arabic_ime_rows.sh",
+     "blob": "6ae381cad49446f74d80f58e062cbbea57cc8918"
     },
     {
-      "script": "gap_rows.sh",
-      "basis": "gate-same-rows",
-      "row": "PASS",
-      "passing_run": 50458056024,
-      "build_run": 49926223227,
-      "run_commit": "37200589d13a3928b0514bbddc899273573fd5f2",
-      "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
-      "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-      "script_sha256": "035d6888e0135d2cfbdd1071f4489bd3b71d45eb0a8e9a528c410923644a8459",
-      "sources": [
-        {
-          "path": "tools/qa/cold_start_split.py",
-          "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
-        },
-        {
-          "path": "tools/qa/gap_rows.sh",
-          "blob": "65be9178d2d11a6aade4303652f6512fca505e96"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
-        },
-        {
-          "path": "tools/qa/lib/panel.inc.sh",
-          "blob": "039468235ee04a8a65d84add3e800fa46c713d1a"
-        },
-        {
-          "path": "tools/qa/lib/provenance.inc.sh",
-          "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
-        },
-        {
-          "path": "tools/qa/lib/ready.inc.sh",
-          "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
-        },
-        {
-          "path": "tools/qa/lib/row_cell_text.inc.sh",
-          "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
-        },
-        {
-          "path": "tools/qa/lib/row_window.inc.sh",
-          "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
-        },
-        {
-          "path": "tools/qa/lib/shell_assert.inc.sh",
-          "blob": "d631babdca4c5f1d5a163ad5734efd216334ce83"
-        },
-        {
-          "path": "tools/qa/lib/term_verified.inc.sh",
-          "blob": "efef704f8dd9167c39a26f9995f1dbb22f6c13e2"
-        },
-        {
-          "path": "tools/qa/lib/text_attrs.inc.sh",
-          "blob": "1409631bc9c8b1474143d7eef42dce30554d0fd8"
-        },
-        {
-          "path": "tools/qa/lib/type_verified.inc.sh",
-          "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
-        },
-        {
-          "path": "tools/qa/lib/vline_retry.inc.sh",
-          "blob": "40e46cf787c855a603d66bb4d050a738ee9c7cd5"
-        }
-      ],
-      "sources_sha256": "f437bbdb01a318560a50005317ab3bfb67183ee4556d296bfe429c30f168cc1f",
-      "row_ids_sha256": "9b066e53bb5788a202953d9c697fd648a6d8159ed20ce77d329ef2ebf6bb5940",
-      "same_rows_as": 50275249880,
-      "date": "2026-12-19",
-      "review_by": "2027-01-07",
-      "no_signal_ids": [
-        "GAP-FS-REVOKE"
-      ]
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
     },
     {
-      "script": "bracket_rows.sh",
-      "basis": "gate-same-rows",
-      "row": "PASS",
-      "passing_run": 50311423322,
-      "build_run": 49926223227,
-      "run_commit": "9db48566dcc29cf5bbbcdc3220cb877c46e4a3f8",
-      "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
-      "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-      "script_sha256": "76ca3d1852136e65d019467ebe6d03b4cc78ecac1006173d9c476f7e887fe116",
-      "sources": [
-        {
-          "path": "tools/qa/bracket_rows.sh",
-          "blob": "b1c5530911eace2d7c25ed3c2f143d57317f4cb5"
-        },
-        {
-          "path": "tools/qa/cold_start_split.py",
-          "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
-        },
-        {
-          "path": "tools/qa/lib/provenance.inc.sh",
-          "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
-        },
-        {
-          "path": "tools/qa/lib/ready.inc.sh",
-          "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
-        },
-        {
-          "path": "tools/qa/lib/row_cell_text.inc.sh",
-          "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
-        },
-        {
-          "path": "tools/qa/lib/row_window.inc.sh",
-          "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
-        },
-        {
-          "path": "tools/qa/lib/storage.inc.sh",
-          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
-        }
-      ],
-      "sources_sha256": "9092ba8994df703a56a928322691fe1b76fc7020c5109a0c7de888a9cbcf71b0",
-      "row_ids_sha256": "ec560e6c24fed42a3bc334be5db9f9684599efbf8c0c69879145a92286d102fc",
-      "same_rows_as": 50084731180,
-      "date": "2026-12-18"
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
     },
     {
-      "script": "bar_clipboard_rows.sh",
-      "basis": "gate-same-rows",
-      "row": "PASS",
-      "passing_run": 50311423322,
-      "build_run": 49926223227,
-      "run_commit": "9db48566dcc29cf5bbbcdc3220cb877c46e4a3f8",
-      "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
-      "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-      "script_sha256": "23dfb0e81bec24ae99ac3a0ceecda5daaf7498aa3c3546b88f8e3db7763a74e4",
-      "sources": [
-        {
-          "path": "tools/qa/bar_clipboard_rows.sh",
-          "blob": "17a04e8b5584d42df0520563ebedf70af157a323"
-        },
-        {
-          "path": "tools/qa/cold_start_split.py",
-          "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
-        },
-        {
-          "path": "tools/qa/lib/provenance.inc.sh",
-          "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
-        },
-        {
-          "path": "tools/qa/lib/ready.inc.sh",
-          "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
-        },
-        {
-          "path": "tools/qa/lib/row_cell_text.inc.sh",
-          "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
-        },
-        {
-          "path": "tools/qa/lib/row_window.inc.sh",
-          "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
-        },
-        {
-          "path": "tools/qa/lib/storage.inc.sh",
-          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
-        }
-      ],
-      "sources_sha256": "f011eeefca0d30f1e67476bd5e9a6b1c591338ca2226ca4b464e462f2c6dd175",
-      "row_ids_sha256": "2fd01e61529d7b5225688367dc45e754eb66e524dfc12e02f445efe6842a2b20",
-      "same_rows_as": 49980026591,
-      "date": "2026-12-18"
+     "path": "tools/qa/lib/provenance.inc.sh",
+     "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
     },
     {
-      "script": "pal_rail_rows.sh",
-      "basis": "gate-same-rows",
-      "row": "PASS",
-      "passing_run": 50466676657,
-      "build_run": 49926223227,
-      "run_commit": "fd655227f6ac49ce14ea0fbc7323da478a2dd78b",
-      "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
-      "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-      "script_sha256": "dcfd883511850a04669aac775bcefc10e799199472c71859abb524d086ed79b8",
-      "sources": [
-        {
-          "path": "tools/qa/cold_start_split.py",
-          "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
-        },
-        {
-          "path": "tools/qa/lib/provenance.inc.sh",
-          "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
-        },
-        {
-          "path": "tools/qa/lib/ready.inc.sh",
-          "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
-        },
-        {
-          "path": "tools/qa/lib/row_cell_text.inc.sh",
-          "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
-        },
-        {
-          "path": "tools/qa/lib/row_window.inc.sh",
-          "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
-        },
-        {
-          "path": "tools/qa/pal_rail_rows.sh",
-          "blob": "2982f666b503712a4bacdd64b43980a348d4473b"
-        }
-      ],
-      "sources_sha256": "847c655169d5521e39abe38fab5ea4a6169d8ed49ff75604bf26aec52f0b6d85",
-      "row_ids_sha256": "43b12a72afcd276cadb16a3ddf269d8e96710afd0d83ce6a90d1471c570dfffe",
-      "same_rows_as": 50458056024,
-      "date": "2026-12-19",
-      "product_commit_rewritten_as": {
-        "old_commit": "07c15ab894a0febd55e2a20f996558655a7294f0",
-        "old_tree": "606dcc26e86c8694739e01003b3932411353683b",
-        "commit": "492395a5b6f8735c6050220314f8f6007805fd32",
-        "tree": "606dcc26e86c8694739e01003b3932411353683b",
-        "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"
-      },
-      "run_commit_rewritten_as": {
-        "old_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae",
-        "old_tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8",
-        "commit": "f5daad903772c791de668b11d3190876c6281adf",
-        "tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8",
-        "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"
-      }
+     "path": "tools/qa/lib/ready.inc.sh",
+     "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
     },
     {
-      "script": "merged_flip_rows.sh",
-      "basis": "gate-same-rows",
-      "row": "PASS",
-      "passing_run": 50275249880,
-      "build_run": 49926223227,
-      "run_commit": "838cece92b327235fc4e1ffbc710bc9e5a381f1d",
-      "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
-      "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-      "script_sha256": "480ba680cb307a513e378012826f2efe33a7f66b15da7fd8334dc0b0ed3104e1",
-      "sources": [
-        {
-          "path": "tools/qa/cold_start_split.py",
-          "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
-        },
-        {
-          "path": "tools/qa/lib/count.inc.sh",
-          "blob": "0e71e7226129cad6243fe53e6f84b944d4a4f266"
-        },
-        {
-          "path": "tools/qa/lib/provenance.inc.sh",
-          "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
-        },
-        {
-          "path": "tools/qa/lib/ready.inc.sh",
-          "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
-        },
-        {
-          "path": "tools/qa/lib/row_cell_text.inc.sh",
-          "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
-        },
-        {
-          "path": "tools/qa/lib/row_window.inc.sh",
-          "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
-        },
-        {
-          "path": "tools/qa/lib/storage.inc.sh",
-          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
-        },
-        {
-          "path": "tools/qa/merged_flip_rows.sh",
-          "blob": "531f5adb4e9b7082060f685fccca942e87fa5d8b"
-        }
-      ],
-      "sources_sha256": "7c1e542c0e16fc9b11b884ea8f9ed77f3322a95231d01aee81e1e87e4e82515a",
-      "row_ids_sha256": "bcef1494495d4cd3164a282b44288ffd9f709b2e92d6457e2ac8697ae6f0234a",
-      "same_rows_as": 50260648217,
-      "date": "2026-12-18"
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
     },
     {
-      "script": "completion_ime_rows.sh",
-      "basis": "gate-same-rows",
-      "row": "PASS",
-      "passing_run": 50275249880,
-      "build_run": 49926223227,
-      "run_commit": "838cece92b327235fc4e1ffbc710bc9e5a381f1d",
-      "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
-      "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-      "script_sha256": "da231e278dcbe53253269d74534b26e09f6a75e98adcf52736424535d1e7e2da",
-      "sources": [
-        {
-          "path": "tools/qa/cold_start_split.py",
-          "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
-        },
-        {
-          "path": "tools/qa/completion_ime_rows.sh",
-          "blob": "ebe5b22961266b5c89d89eca422c846e87615c13"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
-        },
-        {
-          "path": "tools/qa/lib/provenance.inc.sh",
-          "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
-        },
-        {
-          "path": "tools/qa/lib/ready.inc.sh",
-          "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
-        },
-        {
-          "path": "tools/qa/lib/row_cell_text.inc.sh",
-          "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
-        },
-        {
-          "path": "tools/qa/lib/row_window.inc.sh",
-          "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
-        },
-        {
-          "path": "tools/qa/lib/storage.inc.sh",
-          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
-        }
-      ],
-      "sources_sha256": "cc9351974d140a1214597a16a2871004e98ac5088bc064bfcd7a7cea9b4bc652",
-      "row_ids_sha256": "14c052cd80142e7ae1a623471de0d5ecbb7713e365ab04701dd503c7f0247aaf",
-      "same_rows_as": 49969444456,
-      "date": "2026-12-18"
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
     },
     {
-      "script": "pty_rows.sh",
-      "basis": "gate-same-rows",
-      "row": "PASS",
-      "passing_run": 50458056024,
-      "build_run": 49926223227,
-      "run_commit": "37200589d13a3928b0514bbddc899273573fd5f2",
-      "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
-      "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-      "script_sha256": "a51f95e2a100f00cf21a59312a245dc5cba10fcd8beee47a68b4f2c980408848",
-      "sources": [
-        {
-          "path": "tools/qa/cold_start_split.py",
-          "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
-        },
-        {
-          "path": "tools/qa/lib/provenance.inc.sh",
-          "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
-        },
-        {
-          "path": "tools/qa/lib/ready.inc.sh",
-          "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
-        },
-        {
-          "path": "tools/qa/lib/row_cell_text.inc.sh",
-          "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
-        },
-        {
-          "path": "tools/qa/lib/row_window.inc.sh",
-          "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
-        },
-        {
-          "path": "tools/qa/lib/term_verified.inc.sh",
-          "blob": "efef704f8dd9167c39a26f9995f1dbb22f6c13e2"
-        },
-        {
-          "path": "tools/qa/lib/text_attrs.inc.sh",
-          "blob": "1409631bc9c8b1474143d7eef42dce30554d0fd8"
-        },
-        {
-          "path": "tools/qa/lib/type_verified.inc.sh",
-          "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
-        },
-        {
-          "path": "tools/qa/pty_rows.sh",
-          "blob": "6cad0a87bede052182e471d588fd36ddfa44e742"
-        }
-      ],
-      "sources_sha256": "7bfe35f7f265a85bf25df6aba40fbf9c288248f80d11766d67f80307c17d861c",
-      "row_ids_sha256": "a7762f9b0b38b98a3ca82d53fb1790cfc41a65a265c42cfffec5f8962445989a",
-      "same_rows_as": 50275249880,
-      "date": "2026-12-19"
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
     },
     {
-      "script": "ime_overlay_rows.sh",
-      "basis": "solo",
-      "row": "PASS",
-      "passing_run": 50316104742,
-      "build_run": 49926223227,
-      "date": "2026-12-17",
-      "script_sha256": "c80b67f9c08ed73f5f8e9029a531697a8fb530d03237079a0649da1a08660f7b",
-      "run_commit": "9db48566dcc29cf5bbbcdc3220cb877c46e4a3f8",
-      "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
-      "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-      "sources": [
-        {
-          "path": "tools/qa/ime_overlay_rows.sh",
-          "blob": "cbd1615aeba6bd947621006a112a4644a894e047"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
-        },
-        {
-          "path": "tools/qa/lib/provenance.inc.sh",
-          "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
-        },
-        {
-          "path": "tools/qa/lib/row_cell_text.inc.sh",
-          "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
-        },
-        {
-          "path": "tools/qa/lib/row_window.inc.sh",
-          "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
-        }
-      ],
-      "sources_sha256": "0272c3c92348cf86bcde8b359d5a06414b529831bff3e5c3374f09e8422f3436",
-      "population": {
-        "written": 1,
-        "fail": 0,
-        "declared": 1,
-        "matched": 1
-      },
-      "row_ids_sha256": "48c44208bcf8d0eb39ba715b3c3d90a0476e42a1f2a06777deb51bc17405a9d7",
-      "solo_jobs": 1,
-      "rows": {
-        "pass": 1,
-        "manual": 0,
-        "fail": 0,
-        "no_signal": 0,
-        "no_signal_ids": []
-      },
-      "review_by": "2026-12-18",
-      "run_commit_rewritten_as": {
-        "old_commit": "2d4caa454dc0644bb4e1dcec91578cd384b5ccc6",
-        "old_tree": "6fb733b4ba06a7c447df125a203ef2b666f8f8ce",
-        "commit": "29578f48048eb67d843e06e6a10c3b613b41dfcd",
-        "tree": "6fb733b4ba06a7c447df125a203ef2b666f8f8ce",
-        "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"
-      },
-      "product_commit_rewritten_as": {
-        "old_commit": "b908166909e6c77df89ed2770cd2a17dd3bb9b0d",
-        "old_tree": "a28f076b406080a2f8cea4f26e5082ba47ea94c4",
-        "commit": "4157fe771dd08dc429267a510bf419561f610e6b",
-        "tree": "a28f076b406080a2f8cea4f26e5082ba47ea94c4",
-        "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"
-      }
-    },
-    {
-      "script": "arabic_ime_rows.sh",
-      "basis": "gate-same-rows",
-      "row": "PASS",
-      "passing_run": 50311423322,
-      "build_run": 49926223227,
-      "date": "2026-12-18",
-      "script_sha256": "2c891cd048570ccdf33bbb69cb58f2d81ad318d0cd7e321b7c74cc6e79bd2f80",
-      "run_commit": "9db48566dcc29cf5bbbcdc3220cb877c46e4a3f8",
-      "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
-      "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-      "sources": [
-        {
-          "path": "tools/qa/arabic_ime_rows.sh",
-          "blob": "6ae381cad49446f74d80f58e062cbbea57cc8918"
-        },
-        {
-          "path": "tools/qa/cold_start_split.py",
-          "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
-        },
-        {
-          "path": "tools/qa/lib/provenance.inc.sh",
-          "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
-        },
-        {
-          "path": "tools/qa/lib/ready.inc.sh",
-          "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
-        },
-        {
-          "path": "tools/qa/lib/row_cell_text.inc.sh",
-          "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
-        },
-        {
-          "path": "tools/qa/lib/row_window.inc.sh",
-          "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
-        },
-        {
-          "path": "tools/qa/lib/storage.inc.sh",
-          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
-        }
-      ],
-      "sources_sha256": "4c57ff4f739e3494894eb7325824c25d4f048aeddd48bb0f8bc5f26a377e76bc",
-      "row_ids_sha256": "07c4968adfaa0d60ded2df17493a87c7d1ccd22d615e4d2ff872b51010462403",
-      "same_rows_as": 49969444456
-    },
-    {
-      "script": "tablet_rows.sh",
-      "basis": "gate-same-rows",
-      "row": "PASS",
-      "passing_run": 50311423322,
-      "build_run": 49926223227,
-      "run_commit": "9db48566dcc29cf5bbbcdc3220cb877c46e4a3f8",
-      "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
-      "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-      "script_sha256": "1d9473dc1934e4e188be182c0c803036609b14af3258b454533674a7804159a5",
-      "sources": [
-        {
-          "path": "tools/qa/cold_start_split.py",
-          "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
-        },
-        {
-          "path": "tools/qa/lib/provenance.inc.sh",
-          "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
-        },
-        {
-          "path": "tools/qa/lib/ready.inc.sh",
-          "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
-        },
-        {
-          "path": "tools/qa/lib/row_cell_text.inc.sh",
-          "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
-        },
-        {
-          "path": "tools/qa/lib/row_window.inc.sh",
-          "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
-        },
-        {
-          "path": "tools/qa/lib/storage.inc.sh",
-          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
-        },
-        {
-          "path": "tools/qa/tablet_rows.sh",
-          "blob": "66c49f3c709e1b900a3580766b4bf714e9c2bda2"
-        }
-      ],
-      "sources_sha256": "492c3c895bcf063c5594fcb6bd6673fec459f4c46358303e32ea79c9c30e505b",
-      "row_ids_sha256": "60231670fe1615f68e0b275225d20106e905ca8cb20beb2f7e5b05914758bc7e",
-      "same_rows_as": 49980026591,
-      "date": "2026-12-18"
-    },
-    {
-      "script": "qa_touch.sh",
-      "basis": "gate-same-rows",
-      "row": "PASS",
-      "passing_run": 50275249880,
-      "build_run": 49926223227,
-      "run_commit": "838cece92b327235fc4e1ffbc710bc9e5a381f1d",
-      "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
-      "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-      "script_sha256": "859a5d7716f63141ea73873fe81ec0add84a1ed632b2ed42dc623592e688facd",
-      "sources": [
-        {
-          "path": "tools/qa/cold_start_split.py",
-          "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
-        },
-        {
-          "path": "tools/qa/lib/logcount.inc.sh",
-          "blob": "99501efcd815b73db19a0c6215d90da1551d519b"
-        },
-        {
-          "path": "tools/qa/lib/provenance.inc.sh",
-          "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
-        },
-        {
-          "path": "tools/qa/lib/ready.inc.sh",
-          "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
-        },
-        {
-          "path": "tools/qa/lib/row_cell_text.inc.sh",
-          "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
-        },
-        {
-          "path": "tools/qa/lib/row_precondition.inc.sh",
-          "blob": "83ae02a99a22cac105bb13805a66f1a6bd35aabe"
-        },
-        {
-          "path": "tools/qa/lib/row_window.inc.sh",
-          "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
-        },
-        {
-          "path": "tools/qa/lib/storage.inc.sh",
-          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
-        },
-        {
-          "path": "tools/qa/menubar_seen.py",
-          "blob": "01c6a1be1cf55c4d3036abe29359466028cd5f7f"
-        },
-        {
-          "path": "tools/qa/qa_touch.sh",
-          "blob": "d5f8a1cdc21498aa163ae405fc47fbc32919b4cb"
-        },
-        {
-          "path": "tools/qa/qatouch_nocontrol_selftest.sh",
-          "blob": "6697f175ba1fd45b460315eed0c1688178f1b605"
-        },
-        {
-          "path": "tools/qa/qatouch_pred.sh",
-          "blob": "e7f5f073d18ea7704071c052c448d83918cacc8f"
-        }
-      ],
-      "sources_sha256": "1d2153c5c5838abdcb1e7e4b9a163709f61bef4e44e5df1f9fae37147bfb74f0",
-      "row_ids_sha256": "5531bc34918d88fb9ab26665322ac8d1c39ffc2d046278cf6192574ac8ade1c9",
-      "same_rows_as": 50260648217,
-      "date": "2026-12-18"
-    },
-    {
-      "script": "caret_rows.sh",
-      "basis": "gate-same-rows",
-      "row": "PASS",
-      "passing_run": 50458056024,
-      "build_run": 49926223227,
-      "run_commit": "37200589d13a3928b0514bbddc899273573fd5f2",
-      "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
-      "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-      "script_sha256": "5a5e6d66a25015c58fc831c7ed42c829bb346e681506c1991f490d34c91c8573",
-      "sources": [
-        {
-          "path": "tools/qa/caret_rows.sh",
-          "blob": "785cbcb5dae52e393d8d7aae523a62228e36768b"
-        },
-        {
-          "path": "tools/qa/cold_start_split.py",
-          "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
-        },
-        {
-          "path": "tools/qa/lib/dump.inc.sh",
-          "blob": "2adc130253d79efaaceec95828535ed23ea6955f"
-        },
-        {
-          "path": "tools/qa/lib/env_precondition.inc.sh",
-          "blob": "b438ef37cdd391ff06a58717c3558b2fc6e552ca"
-        },
-        {
-          "path": "tools/qa/lib/panel.inc.sh",
-          "blob": "039468235ee04a8a65d84add3e800fa46c713d1a"
-        },
-        {
-          "path": "tools/qa/lib/precondition.inc.sh",
-          "blob": "fca9fd232f38e15daea2a8bdf090e18af9d5a6d7"
-        },
-        {
-          "path": "tools/qa/lib/provenance.inc.sh",
-          "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
-        },
-        {
-          "path": "tools/qa/lib/ready.inc.sh",
-          "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
-        },
-        {
-          "path": "tools/qa/lib/row_cell_text.inc.sh",
-          "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
-        },
-        {
-          "path": "tools/qa/lib/row_precondition.inc.sh",
-          "blob": "83ae02a99a22cac105bb13805a66f1a6bd35aabe"
-        },
-        {
-          "path": "tools/qa/lib/row_window.inc.sh",
-          "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
-        },
-        {
-          "path": "tools/qa/lib/rows.inc.sh",
-          "blob": "2e7fa50145f2803b21256afa92af3ecdc6b826fd"
-        },
-        {
-          "path": "tools/qa/lib/split.inc.sh",
-          "blob": "23f2eaeba75fc95e94abdc0c4e8cf1672f63a04d"
-        },
-        {
-          "path": "tools/qa/lib/storage.inc.sh",
-          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
-        },
-        {
-          "path": "tools/qa/lib/text_attrs.inc.sh",
-          "blob": "1409631bc9c8b1474143d7eef42dce30554d0fd8"
-        },
-        {
-          "path": "tools/qa/lib/type_verified.inc.sh",
-          "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
-        }
-      ],
-      "sources_sha256": "ad400bc4ab37b0ba4c0fa12b339f5f2720705b834736dac0f05965ea69724222",
-      "row_ids_sha256": "a3a95b5dc8b502d4c22d1ffa14736319770c4a19139dc8186af6249da7a6c6ae",
-      "same_rows_as": 50275249880,
-      "date": "2026-12-19"
-    },
-    {
-      "script": "land_keyboard_flow.sh",
-      "basis": "gate-same-rows",
-      "row": "PASS",
-      "passing_run": 50458056024,
-      "build_run": 49926223227,
-      "run_commit": "37200589d13a3928b0514bbddc899273573fd5f2",
-      "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
-      "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-      "script_sha256": "a34e235df4ccf5e479d63bd0a30445afe555c42ee0f4bf9137d4b371c3d7cd0a",
-      "sources": [
-        {
-          "path": "tools/qa/cold_start_split.py",
-          "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
-        },
-        {
-          "path": "tools/qa/land_keyboard_flow.sh",
-          "blob": "565516d01baa3c8309177300757eeab20f7e371f"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
-        },
-        {
-          "path": "tools/qa/lib/exit_tail.inc.sh",
-          "blob": "08f9c51dc0e23c8c55262cd728f6bf6053dc108a"
-        },
-        {
-          "path": "tools/qa/lib/land_open_mode.inc.sh",
-          "blob": "b36eea478291586867b4d8fa559ad5834c360162"
-        },
-        {
-          "path": "tools/qa/lib/panel.inc.sh",
-          "blob": "039468235ee04a8a65d84add3e800fa46c713d1a"
-        },
-        {
-          "path": "tools/qa/lib/provenance.inc.sh",
-          "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
-        },
-        {
-          "path": "tools/qa/lib/ready.inc.sh",
-          "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
-        },
-        {
-          "path": "tools/qa/lib/row_cell_text.inc.sh",
-          "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
-        },
-        {
-          "path": "tools/qa/lib/row_window.inc.sh",
-          "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
-        },
-        {
-          "path": "tools/qa/lib/term_verified.inc.sh",
-          "blob": "efef704f8dd9167c39a26f9995f1dbb22f6c13e2"
-        },
-        {
-          "path": "tools/qa/lib/text_attrs.inc.sh",
-          "blob": "1409631bc9c8b1474143d7eef42dce30554d0fd8"
-        },
-        {
-          "path": "tools/qa/lib/type_verified.inc.sh",
-          "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
-        }
-      ],
-      "sources_sha256": "2dcdb0be4890798961b03ba79dc7434c842d5d298bb6f9943ae5bdfe4933edce",
-      "row_ids_sha256": "007d51d604c5a57557f8c1a8192b023fc935b667e9ab8ef35b1b9bd9c214dc1e",
-      "same_rows_as": 50275249880,
-      "date": "2026-12-19"
-    },
-    {
-      "script": "folder_open_rows.sh",
-      "solo_jobs": 1,
-      "population": {
-        "written": 5,
-        "fail": 0,
-        "declared": 5,
-        "matched": 5
-      },
-      "rows": {
-        "pass": 5,
-        "manual": 0,
-        "fail": 0,
-        "no_signal": 0,
-        "no_signal_ids": []
-      },
-      "basis": "solo",
-      "row": "PASS",
-      "passing_run": 50501753510,
-      "build_run": 49926223227,
-      "run_commit": "872de3b3b9b3d9fa538e120a12300062dfaba629",
-      "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
-      "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-      "script_sha256": "59f812c868339666471ce52623cfb3d797a4402782bdc77980abbba09a8bf8be",
-      "sources": [
-        {
-          "path": "tools/qa/cold_start_split.py",
-          "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
-        },
-        {
-          "path": "tools/qa/folder_open_rows.sh",
-          "blob": "16f21995fabc916c534764b94b97305f6137f69d"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
-        },
-        {
-          "path": "tools/qa/lib/dump.inc.sh",
-          "blob": "2adc130253d79efaaceec95828535ed23ea6955f"
-        },
-        {
-          "path": "tools/qa/lib/env_precondition.inc.sh",
-          "blob": "b438ef37cdd391ff06a58717c3558b2fc6e552ca"
-        },
-        {
-          "path": "tools/qa/lib/exit_tail.inc.sh",
-          "blob": "08f9c51dc0e23c8c55262cd728f6bf6053dc108a"
-        },
-        {
-          "path": "tools/qa/lib/provenance.inc.sh",
-          "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
-        },
-        {
-          "path": "tools/qa/lib/ready.inc.sh",
-          "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
-        },
-        {
-          "path": "tools/qa/lib/row_cell_text.inc.sh",
-          "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
-        },
-        {
-          "path": "tools/qa/lib/row_window.inc.sh",
-          "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
-        },
-        {
-          "path": "tools/qa/lib/rows.inc.sh",
-          "blob": "2e7fa50145f2803b21256afa92af3ecdc6b826fd"
-        },
-        {
-          "path": "tools/qa/lib/storage.inc.sh",
-          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
-        },
-        {
-          "path": "tools/qa/lib/text_attrs.inc.sh",
-          "blob": "1409631bc9c8b1474143d7eef42dce30554d0fd8"
-        }
-      ],
-      "sources_sha256": "ea68985e58469c173106189fe6a50fd70ae95ac81f8bef56ea13f410e0be41fc",
-      "row_ids_sha256": "8c54aa7f03b977dc390ad3935044e02c8d90373cd17057c35b1dfde889c9d879",
-      "same_rows_as": null,
-      "date": "2026-12-19"
+     "path": "tools/qa/lib/storage.inc.sh",
+     "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     }
-  ]
+   ],
+   "sources_sha256": "4c57ff4f739e3494894eb7325824c25d4f048aeddd48bb0f8bc5f26a377e76bc",
+   "row_ids_sha256": "07c4968adfaa0d60ded2df17493a87c7d1ccd22d615e4d2ff872b51010462403",
+   "same_rows_as": 49969444456
+  },
+  {
+   "script": "bar_clipboard_rows.sh",
+   "basis": "gate-same-rows",
+   "row": "PASS",
+   "passing_run": 50311423322,
+   "build_run": 49926223227,
+   "run_commit": "9db48566dcc29cf5bbbcdc3220cb877c46e4a3f8",
+   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
+   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
+   "script_sha256": "23dfb0e81bec24ae99ac3a0ceecda5daaf7498aa3c3546b88f8e3db7763a74e4",
+   "sources": [
+    {
+     "path": "tools/qa/bar_clipboard_rows.sh",
+     "blob": "17a04e8b5584d42df0520563ebedf70af157a323"
+    },
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
+    },
+    {
+     "path": "tools/qa/lib/provenance.inc.sh",
+     "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
+    },
+    {
+     "path": "tools/qa/lib/ready.inc.sh",
+     "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
+    },
+    {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/storage.inc.sh",
+     "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+    }
+   ],
+   "sources_sha256": "f011eeefca0d30f1e67476bd5e9a6b1c591338ca2226ca4b464e462f2c6dd175",
+   "row_ids_sha256": "2fd01e61529d7b5225688367dc45e754eb66e524dfc12e02f445efe6842a2b20",
+   "same_rows_as": 49980026591,
+   "date": "2026-12-18"
+  },
+  {
+   "script": "bracket_rows.sh",
+   "basis": "gate-same-rows",
+   "row": "PASS",
+   "passing_run": 50311423322,
+   "build_run": 49926223227,
+   "run_commit": "9db48566dcc29cf5bbbcdc3220cb877c46e4a3f8",
+   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
+   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
+   "script_sha256": "76ca3d1852136e65d019467ebe6d03b4cc78ecac1006173d9c476f7e887fe116",
+   "sources": [
+    {
+     "path": "tools/qa/bracket_rows.sh",
+     "blob": "b1c5530911eace2d7c25ed3c2f143d57317f4cb5"
+    },
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
+    },
+    {
+     "path": "tools/qa/lib/provenance.inc.sh",
+     "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
+    },
+    {
+     "path": "tools/qa/lib/ready.inc.sh",
+     "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
+    },
+    {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/storage.inc.sh",
+     "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+    }
+   ],
+   "sources_sha256": "9092ba8994df703a56a928322691fe1b76fc7020c5109a0c7de888a9cbcf71b0",
+   "row_ids_sha256": "ec560e6c24fed42a3bc334be5db9f9684599efbf8c0c69879145a92286d102fc",
+   "same_rows_as": 50084731180,
+   "date": "2026-12-18"
+  },
+  {
+   "script": "caret_rows.sh",
+   "basis": "solo",
+   "solo_jobs": 1,
+   "row": "PASS",
+   "passing_run": 50532333361,
+   "build_run": 50527202212,
+   "date": "2026-12-19",
+   "script_sha256": "5467a0e42c5209aafc814eb2d9c2e1d6a8ed1f4e4511e815a362770f0367f8d3",
+   "run_commit": "5e5f302b400707dc6de45c3481135bf57bd315f2",
+   "product_tree": "b2c8f90e74b1cd0383b8012c0d69003986fb3662",
+   "product_commit": "ac288676fb123c6c501ddedcd8690cdf2be3d057",
+   "sources": [
+    {
+     "path": "tools/qa/caret_rows.sh",
+     "blob": "edfa3ea0305f441fe3ae720b2aebb186d32363fe"
+    },
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
+    },
+    {
+     "path": "tools/qa/lib/dump.inc.sh",
+     "blob": "2adc130253d79efaaceec95828535ed23ea6955f"
+    },
+    {
+     "path": "tools/qa/lib/env_precondition.inc.sh",
+     "blob": "b438ef37cdd391ff06a58717c3558b2fc6e552ca"
+    },
+    {
+     "path": "tools/qa/lib/panel.inc.sh",
+     "blob": "039468235ee04a8a65d84add3e800fa46c713d1a"
+    },
+    {
+     "path": "tools/qa/lib/precondition.inc.sh",
+     "blob": "fca9fd232f38e15daea2a8bdf090e18af9d5a6d7"
+    },
+    {
+     "path": "tools/qa/lib/provenance.inc.sh",
+     "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
+    },
+    {
+     "path": "tools/qa/lib/ready.inc.sh",
+     "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
+    },
+    {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
+    },
+    {
+     "path": "tools/qa/lib/row_precondition.inc.sh",
+     "blob": "83ae02a99a22cac105bb13805a66f1a6bd35aabe"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/rows.inc.sh",
+     "blob": "2e7fa50145f2803b21256afa92af3ecdc6b826fd"
+    },
+    {
+     "path": "tools/qa/lib/split.inc.sh",
+     "blob": "23f2eaeba75fc95e94abdc0c4e8cf1672f63a04d"
+    },
+    {
+     "path": "tools/qa/lib/storage.inc.sh",
+     "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+    },
+    {
+     "path": "tools/qa/lib/text_attrs.inc.sh",
+     "blob": "1409631bc9c8b1474143d7eef42dce30554d0fd8"
+    },
+    {
+     "path": "tools/qa/lib/type_verified.inc.sh",
+     "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
+    }
+   ],
+   "sources_sha256": "4e9400d6bcf6b68536057d775cc6ce427820529eb1c6f01964b685c629435696",
+   "row_ids_sha256": "a3a95b5dc8b502d4c22d1ffa14736319770c4a19139dc8186af6249da7a6c6ae",
+   "rows": {
+    "pass": 33,
+    "manual": 1,
+    "fail": 0,
+    "no_signal": 0,
+    "manual_ids": [
+     "COLD-TYPE-NOWAIT"
+    ],
+    "no_signal_ids": []
+   },
+   "covers": "certifies 33 measured pass(es) and names 1 judgement(s) it does not certify (COLD-TYPE-NOWAIT)"
+  },
+  {
+   "script": "completion_ime_rows.sh",
+   "basis": "gate-same-rows",
+   "row": "PASS",
+   "passing_run": 50275249880,
+   "build_run": 49926223227,
+   "run_commit": "838cece92b327235fc4e1ffbc710bc9e5a381f1d",
+   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
+   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
+   "script_sha256": "da231e278dcbe53253269d74534b26e09f6a75e98adcf52736424535d1e7e2da",
+   "sources": [
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
+    {
+     "path": "tools/qa/completion_ime_rows.sh",
+     "blob": "ebe5b22961266b5c89d89eca422c846e87615c13"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
+    },
+    {
+     "path": "tools/qa/lib/provenance.inc.sh",
+     "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
+    },
+    {
+     "path": "tools/qa/lib/ready.inc.sh",
+     "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
+    },
+    {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/storage.inc.sh",
+     "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+    }
+   ],
+   "sources_sha256": "cc9351974d140a1214597a16a2871004e98ac5088bc064bfcd7a7cea9b4bc652",
+   "row_ids_sha256": "14c052cd80142e7ae1a623471de0d5ecbb7713e365ab04701dd503c7f0247aaf",
+   "same_rows_as": 49969444456,
+   "date": "2026-12-18"
+  },
+  {
+   "script": "folder_open_rows.sh",
+   "solo_jobs": 1,
+   "population": {
+    "written": 5,
+    "fail": 0,
+    "declared": 5,
+    "matched": 5
+   },
+   "rows": {
+    "pass": 5,
+    "manual": 0,
+    "fail": 0,
+    "no_signal": 0,
+    "no_signal_ids": []
+   },
+   "basis": "solo",
+   "row": "PASS",
+   "passing_run": 50501753510,
+   "build_run": 49926223227,
+   "run_commit": "872de3b3b9b3d9fa538e120a12300062dfaba629",
+   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
+   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
+   "script_sha256": "59f812c868339666471ce52623cfb3d797a4402782bdc77980abbba09a8bf8be",
+   "sources": [
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
+    {
+     "path": "tools/qa/folder_open_rows.sh",
+     "blob": "16f21995fabc916c534764b94b97305f6137f69d"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
+    },
+    {
+     "path": "tools/qa/lib/dump.inc.sh",
+     "blob": "2adc130253d79efaaceec95828535ed23ea6955f"
+    },
+    {
+     "path": "tools/qa/lib/env_precondition.inc.sh",
+     "blob": "b438ef37cdd391ff06a58717c3558b2fc6e552ca"
+    },
+    {
+     "path": "tools/qa/lib/exit_tail.inc.sh",
+     "blob": "08f9c51dc0e23c8c55262cd728f6bf6053dc108a"
+    },
+    {
+     "path": "tools/qa/lib/provenance.inc.sh",
+     "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
+    },
+    {
+     "path": "tools/qa/lib/ready.inc.sh",
+     "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
+    },
+    {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/rows.inc.sh",
+     "blob": "2e7fa50145f2803b21256afa92af3ecdc6b826fd"
+    },
+    {
+     "path": "tools/qa/lib/storage.inc.sh",
+     "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+    },
+    {
+     "path": "tools/qa/lib/text_attrs.inc.sh",
+     "blob": "1409631bc9c8b1474143d7eef42dce30554d0fd8"
+    }
+   ],
+   "sources_sha256": "ea68985e58469c173106189fe6a50fd70ae95ac81f8bef56ea13f410e0be41fc",
+   "row_ids_sha256": "8c54aa7f03b977dc390ad3935044e02c8d90373cd17057c35b1dfde889c9d879",
+   "same_rows_as": null,
+   "date": "2026-12-19"
+  },
+  {
+   "script": "gap_rows.sh",
+   "basis": "gate-same-rows",
+   "row": "PASS",
+   "passing_run": 50458056024,
+   "build_run": 49926223227,
+   "run_commit": "37200589d13a3928b0514bbddc899273573fd5f2",
+   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
+   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
+   "script_sha256": "035d6888e0135d2cfbdd1071f4489bd3b71d45eb0a8e9a528c410923644a8459",
+   "sources": [
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
+    {
+     "path": "tools/qa/gap_rows.sh",
+     "blob": "65be9178d2d11a6aade4303652f6512fca505e96"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
+    },
+    {
+     "path": "tools/qa/lib/panel.inc.sh",
+     "blob": "039468235ee04a8a65d84add3e800fa46c713d1a"
+    },
+    {
+     "path": "tools/qa/lib/provenance.inc.sh",
+     "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
+    },
+    {
+     "path": "tools/qa/lib/ready.inc.sh",
+     "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
+    },
+    {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/shell_assert.inc.sh",
+     "blob": "d631babdca4c5f1d5a163ad5734efd216334ce83"
+    },
+    {
+     "path": "tools/qa/lib/term_verified.inc.sh",
+     "blob": "efef704f8dd9167c39a26f9995f1dbb22f6c13e2"
+    },
+    {
+     "path": "tools/qa/lib/text_attrs.inc.sh",
+     "blob": "1409631bc9c8b1474143d7eef42dce30554d0fd8"
+    },
+    {
+     "path": "tools/qa/lib/type_verified.inc.sh",
+     "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
+    },
+    {
+     "path": "tools/qa/lib/vline_retry.inc.sh",
+     "blob": "40e46cf787c855a603d66bb4d050a738ee9c7cd5"
+    }
+   ],
+   "sources_sha256": "f437bbdb01a318560a50005317ab3bfb67183ee4556d296bfe429c30f168cc1f",
+   "row_ids_sha256": "9b066e53bb5788a202953d9c697fd648a6d8159ed20ce77d329ef2ebf6bb5940",
+   "same_rows_as": 50275249880,
+   "date": "2026-12-19",
+   "review_by": "2027-01-07",
+   "no_signal_ids": [
+    "GAP-FS-REVOKE"
+   ]
+  },
+  {
+   "script": "gate_walk.sh",
+   "basis": "gate-same-rows",
+   "row": "PASS",
+   "passing_run": 50458056024,
+   "build_run": 49926223227,
+   "run_commit": "37200589d13a3928b0514bbddc899273573fd5f2",
+   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
+   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
+   "script_sha256": "e2881286254036ee12016b26004c308034d9c442c34f501de65439abc6a2ade9",
+   "sources": [
+    {
+     "path": "tools/qa/bracket_rows.sh",
+     "blob": "b1c5530911eace2d7c25ed3c2f143d57317f4cb5"
+    },
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
+    {
+     "path": "tools/qa/gap_rows.sh",
+     "blob": "65be9178d2d11a6aade4303652f6512fca505e96"
+    },
+    {
+     "path": "tools/qa/gate_walk.sh",
+     "blob": "9fd980f4ff31921ed2392853c10097e4a4a3b6a3"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
+    },
+    {
+     "path": "tools/qa/lib/panel.inc.sh",
+     "blob": "039468235ee04a8a65d84add3e800fa46c713d1a"
+    },
+    {
+     "path": "tools/qa/lib/provenance.inc.sh",
+     "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
+    },
+    {
+     "path": "tools/qa/lib/ready.inc.sh",
+     "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
+    },
+    {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/shell_assert.inc.sh",
+     "blob": "d631babdca4c5f1d5a163ad5734efd216334ce83"
+    },
+    {
+     "path": "tools/qa/lib/storage.inc.sh",
+     "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+    },
+    {
+     "path": "tools/qa/lib/term_verified.inc.sh",
+     "blob": "efef704f8dd9167c39a26f9995f1dbb22f6c13e2"
+    },
+    {
+     "path": "tools/qa/lib/text_attrs.inc.sh",
+     "blob": "1409631bc9c8b1474143d7eef42dce30554d0fd8"
+    },
+    {
+     "path": "tools/qa/lib/type_verified.inc.sh",
+     "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
+    },
+    {
+     "path": "tools/qa/lib/vline_retry.inc.sh",
+     "blob": "40e46cf787c855a603d66bb4d050a738ee9c7cd5"
+    },
+    {
+     "path": "tools/qa/lib/welcome.sh",
+     "blob": "647de124703bfab2721450def072c652cd8e1914"
+    },
+    {
+     "path": "tools/qa/pal_rail_rows.sh",
+     "blob": "23a3ec51ac64ca55c30bd3b2702a76b4560a24b3"
+    },
+    {
+     "path": "tools/qa/pty_rows.sh",
+     "blob": "6cad0a87bede052182e471d588fd36ddfa44e742"
+    },
+    {
+     "path": "tools/qa/row_population_check.py",
+     "blob": "b6a83a320becae27503b62a3aa2e573670068720"
+    },
+    {
+     "path": "tools/qa/tablet_rows.sh",
+     "blob": "66c49f3c709e1b900a3580766b4bf714e9c2bda2"
+    }
+   ],
+   "sources_sha256": "a741098242faa59eadec4415b0f7d170728340f0587d042e7c5214c7a48e4f5a",
+   "row_ids_sha256": "cfd6b9aebdf274352c4d14166910abaa968d8d035768d25dd477caef1e8597ec",
+   "same_rows_as": 50311423322,
+   "date": "2026-12-19"
+  },
+  {
+   "script": "ime_overlay_rows.sh",
+   "basis": "solo",
+   "row": "PASS",
+   "passing_run": 50316104742,
+   "build_run": 49926223227,
+   "date": "2026-12-17",
+   "script_sha256": "c80b67f9c08ed73f5f8e9029a531697a8fb530d03237079a0649da1a08660f7b",
+   "run_commit": "9db48566dcc29cf5bbbcdc3220cb877c46e4a3f8",
+   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
+   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
+   "sources": [
+    {
+     "path": "tools/qa/ime_overlay_rows.sh",
+     "blob": "cbd1615aeba6bd947621006a112a4644a894e047"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
+    },
+    {
+     "path": "tools/qa/lib/provenance.inc.sh",
+     "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
+    },
+    {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    }
+   ],
+   "sources_sha256": "0272c3c92348cf86bcde8b359d5a06414b529831bff3e5c3374f09e8422f3436",
+   "population": {
+    "written": 1,
+    "fail": 0,
+    "declared": 1,
+    "matched": 1
+   },
+   "row_ids_sha256": "48c44208bcf8d0eb39ba715b3c3d90a0476e42a1f2a06777deb51bc17405a9d7",
+   "solo_jobs": 1,
+   "rows": {
+    "pass": 1,
+    "manual": 0,
+    "fail": 0,
+    "no_signal": 0,
+    "no_signal_ids": []
+   },
+   "review_by": "2026-12-18",
+   "run_commit_rewritten_as": {
+    "old_commit": "2d4caa454dc0644bb4e1dcec91578cd384b5ccc6",
+    "old_tree": "6fb733b4ba06a7c447df125a203ef2b666f8f8ce",
+    "commit": "29578f48048eb67d843e06e6a10c3b613b41dfcd",
+    "tree": "6fb733b4ba06a7c447df125a203ef2b666f8f8ce",
+    "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"
+   },
+   "product_commit_rewritten_as": {
+    "old_commit": "b908166909e6c77df89ed2770cd2a17dd3bb9b0d",
+    "old_tree": "a28f076b406080a2f8cea4f26e5082ba47ea94c4",
+    "commit": "4157fe771dd08dc429267a510bf419561f610e6b",
+    "tree": "a28f076b406080a2f8cea4f26e5082ba47ea94c4",
+    "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"
+   }
+  },
+  {
+   "script": "land_keyboard_flow.sh",
+   "basis": "gate-same-rows",
+   "row": "PASS",
+   "passing_run": 50458056024,
+   "build_run": 49926223227,
+   "run_commit": "37200589d13a3928b0514bbddc899273573fd5f2",
+   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
+   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
+   "script_sha256": "a34e235df4ccf5e479d63bd0a30445afe555c42ee0f4bf9137d4b371c3d7cd0a",
+   "sources": [
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
+    {
+     "path": "tools/qa/land_keyboard_flow.sh",
+     "blob": "565516d01baa3c8309177300757eeab20f7e371f"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
+    },
+    {
+     "path": "tools/qa/lib/exit_tail.inc.sh",
+     "blob": "08f9c51dc0e23c8c55262cd728f6bf6053dc108a"
+    },
+    {
+     "path": "tools/qa/lib/land_open_mode.inc.sh",
+     "blob": "b36eea478291586867b4d8fa559ad5834c360162"
+    },
+    {
+     "path": "tools/qa/lib/panel.inc.sh",
+     "blob": "039468235ee04a8a65d84add3e800fa46c713d1a"
+    },
+    {
+     "path": "tools/qa/lib/provenance.inc.sh",
+     "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
+    },
+    {
+     "path": "tools/qa/lib/ready.inc.sh",
+     "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
+    },
+    {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/term_verified.inc.sh",
+     "blob": "efef704f8dd9167c39a26f9995f1dbb22f6c13e2"
+    },
+    {
+     "path": "tools/qa/lib/text_attrs.inc.sh",
+     "blob": "1409631bc9c8b1474143d7eef42dce30554d0fd8"
+    },
+    {
+     "path": "tools/qa/lib/type_verified.inc.sh",
+     "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
+    }
+   ],
+   "sources_sha256": "2dcdb0be4890798961b03ba79dc7434c842d5d298bb6f9943ae5bdfe4933edce",
+   "row_ids_sha256": "007d51d604c5a57557f8c1a8192b023fc935b667e9ab8ef35b1b9bd9c214dc1e",
+   "same_rows_as": 50275249880,
+   "date": "2026-12-19"
+  },
+  {
+   "script": "merged_flip_rows.sh",
+   "basis": "gate-same-rows",
+   "row": "PASS",
+   "passing_run": 50275249880,
+   "build_run": 49926223227,
+   "run_commit": "838cece92b327235fc4e1ffbc710bc9e5a381f1d",
+   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
+   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
+   "script_sha256": "480ba680cb307a513e378012826f2efe33a7f66b15da7fd8334dc0b0ed3104e1",
+   "sources": [
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
+    },
+    {
+     "path": "tools/qa/lib/count.inc.sh",
+     "blob": "0e71e7226129cad6243fe53e6f84b944d4a4f266"
+    },
+    {
+     "path": "tools/qa/lib/provenance.inc.sh",
+     "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
+    },
+    {
+     "path": "tools/qa/lib/ready.inc.sh",
+     "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
+    },
+    {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/storage.inc.sh",
+     "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+    },
+    {
+     "path": "tools/qa/merged_flip_rows.sh",
+     "blob": "531f5adb4e9b7082060f685fccca942e87fa5d8b"
+    }
+   ],
+   "sources_sha256": "7c1e542c0e16fc9b11b884ea8f9ed77f3322a95231d01aee81e1e87e4e82515a",
+   "row_ids_sha256": "bcef1494495d4cd3164a282b44288ffd9f709b2e92d6457e2ac8697ae6f0234a",
+   "same_rows_as": 50260648217,
+   "date": "2026-12-18"
+  },
+  {
+   "script": "pal_rail_rows.sh",
+   "basis": "gate-same-rows",
+   "row": "PASS",
+   "passing_run": 50466676657,
+   "build_run": 49926223227,
+   "run_commit": "fd655227f6ac49ce14ea0fbc7323da478a2dd78b",
+   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
+   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
+   "script_sha256": "dcfd883511850a04669aac775bcefc10e799199472c71859abb524d086ed79b8",
+   "sources": [
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
+    },
+    {
+     "path": "tools/qa/lib/provenance.inc.sh",
+     "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
+    },
+    {
+     "path": "tools/qa/lib/ready.inc.sh",
+     "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
+    },
+    {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/pal_rail_rows.sh",
+     "blob": "2982f666b503712a4bacdd64b43980a348d4473b"
+    }
+   ],
+   "sources_sha256": "847c655169d5521e39abe38fab5ea4a6169d8ed49ff75604bf26aec52f0b6d85",
+   "row_ids_sha256": "43b12a72afcd276cadb16a3ddf269d8e96710afd0d83ce6a90d1471c570dfffe",
+   "same_rows_as": 50458056024,
+   "date": "2026-12-19",
+   "product_commit_rewritten_as": {
+    "old_commit": "07c15ab894a0febd55e2a20f996558655a7294f0",
+    "old_tree": "606dcc26e86c8694739e01003b3932411353683b",
+    "commit": "492395a5b6f8735c6050220314f8f6007805fd32",
+    "tree": "606dcc26e86c8694739e01003b3932411353683b",
+    "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"
+   },
+   "run_commit_rewritten_as": {
+    "old_commit": "676dc09e34c62e038b02ae92d1e2107845d7f7ae",
+    "old_tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8",
+    "commit": "f5daad903772c791de668b11d3190876c6281adf",
+    "tree": "442917b9ba254a85c967b78ff57aeaf4965f93f8",
+    "verified_against": "2026-12-16 pre-rewrite bundle, sha256 0c1daba5cc9a320e535df2f95ebb5ed77f878fcaa393beb0bddce45cf12c1458"
+   }
+  },
+  {
+   "script": "pty_rows.sh",
+   "basis": "solo",
+   "solo_jobs": 1,
+   "row": "PASS",
+   "passing_run": 50532319728,
+   "build_run": 50527202212,
+   "date": "2026-12-19",
+   "script_sha256": "a3d2de5bc9a13a166810f2293e77a18c7ff7716049acf21f51de0dbcece3a1b3",
+   "run_commit": "5e5f302b400707dc6de45c3481135bf57bd315f2",
+   "product_tree": "b2c8f90e74b1cd0383b8012c0d69003986fb3662",
+   "product_commit": "ac288676fb123c6c501ddedcd8690cdf2be3d057",
+   "sources": [
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
+    },
+    {
+     "path": "tools/qa/lib/pick.inc.sh",
+     "blob": "3c0fc0c6f2658d36a779574ad5243c569af3f1cf"
+    },
+    {
+     "path": "tools/qa/lib/provenance.inc.sh",
+     "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
+    },
+    {
+     "path": "tools/qa/lib/ready.inc.sh",
+     "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
+    },
+    {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/term_verified.inc.sh",
+     "blob": "efef704f8dd9167c39a26f9995f1dbb22f6c13e2"
+    },
+    {
+     "path": "tools/qa/lib/text_attrs.inc.sh",
+     "blob": "1409631bc9c8b1474143d7eef42dce30554d0fd8"
+    },
+    {
+     "path": "tools/qa/lib/type_verified.inc.sh",
+     "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
+    },
+    {
+     "path": "tools/qa/pty_rows.sh",
+     "blob": "e6a94cf618cacaa95c55696d8a8a2ab62f25cdc8"
+    }
+   ],
+   "sources_sha256": "9ac0276d0a272144a320e9136c9b912cd4a2b11d9af97959351b775e9dad3dc5",
+   "row_ids_sha256": "a7762f9b0b38b98a3ca82d53fb1790cfc41a65a265c42cfffec5f8962445989a",
+   "rows": {
+    "pass": 24,
+    "manual": 5,
+    "fail": 0,
+    "no_signal": 0,
+    "manual_ids": [
+     "PTY0a",
+     "PTY0a-hw",
+     "PTY10",
+     "PTY12-EXPLORER",
+     "PTY12-KEEP"
+    ],
+    "no_signal_ids": []
+   },
+   "covers": "certifies 24 measured pass(es) and names 5 judgement(s) it does not certify (PTY0a, PTY0a-hw, PTY10, PTY12-EXPLORER, PTY12-KEEP)"
+  },
+  {
+   "script": "qa_touch.sh",
+   "basis": "gate-same-rows",
+   "row": "PASS",
+   "passing_run": 50275249880,
+   "build_run": 49926223227,
+   "run_commit": "838cece92b327235fc4e1ffbc710bc9e5a381f1d",
+   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
+   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
+   "script_sha256": "859a5d7716f63141ea73873fe81ec0add84a1ed632b2ed42dc623592e688facd",
+   "sources": [
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
+    },
+    {
+     "path": "tools/qa/lib/logcount.inc.sh",
+     "blob": "99501efcd815b73db19a0c6215d90da1551d519b"
+    },
+    {
+     "path": "tools/qa/lib/provenance.inc.sh",
+     "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
+    },
+    {
+     "path": "tools/qa/lib/ready.inc.sh",
+     "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
+    },
+    {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
+    },
+    {
+     "path": "tools/qa/lib/row_precondition.inc.sh",
+     "blob": "83ae02a99a22cac105bb13805a66f1a6bd35aabe"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/storage.inc.sh",
+     "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+    },
+    {
+     "path": "tools/qa/menubar_seen.py",
+     "blob": "01c6a1be1cf55c4d3036abe29359466028cd5f7f"
+    },
+    {
+     "path": "tools/qa/qa_touch.sh",
+     "blob": "d5f8a1cdc21498aa163ae405fc47fbc32919b4cb"
+    },
+    {
+     "path": "tools/qa/qatouch_nocontrol_selftest.sh",
+     "blob": "6697f175ba1fd45b460315eed0c1688178f1b605"
+    },
+    {
+     "path": "tools/qa/qatouch_pred.sh",
+     "blob": "e7f5f073d18ea7704071c052c448d83918cacc8f"
+    }
+   ],
+   "sources_sha256": "1d2153c5c5838abdcb1e7e4b9a163709f61bef4e44e5df1f9fae37147bfb74f0",
+   "row_ids_sha256": "5531bc34918d88fb9ab26665322ac8d1c39ffc2d046278cf6192574ac8ade1c9",
+   "same_rows_as": 50260648217,
+   "date": "2026-12-18"
+  },
+  {
+   "script": "tablet_rows.sh",
+   "basis": "gate-same-rows",
+   "row": "PASS",
+   "passing_run": 50311423322,
+   "build_run": 49926223227,
+   "run_commit": "9db48566dcc29cf5bbbcdc3220cb877c46e4a3f8",
+   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
+   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
+   "script_sha256": "1d9473dc1934e4e188be182c0c803036609b14af3258b454533674a7804159a5",
+   "sources": [
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
+    },
+    {
+     "path": "tools/qa/lib/provenance.inc.sh",
+     "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
+    },
+    {
+     "path": "tools/qa/lib/ready.inc.sh",
+     "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
+    },
+    {
+     "path": "tools/qa/lib/row_cell_text.inc.sh",
+     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/storage.inc.sh",
+     "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+    },
+    {
+     "path": "tools/qa/tablet_rows.sh",
+     "blob": "66c49f3c709e1b900a3580766b4bf714e9c2bda2"
+    }
+   ],
+   "sources_sha256": "492c3c895bcf063c5594fcb6bd6673fec459f4c46358303e32ea79c9c30e505b",
+   "row_ids_sha256": "60231670fe1615f68e0b275225d20106e905ca8cb20beb2f7e5b05914758bc7e",
+   "same_rows_as": 49980026591,
+   "date": "2026-12-18"
+  }
+ ]
 }
