@@ -561,26 +561,52 @@ f08_verdict() { # arrived bad_injections focused -> 1 PASS, 0 FAIL (the editor d
 # missing suffix, re-reading before it re-types so a partial delivery is not doubled. What it cannot tell - and does not
 # pretend to - is which side dropped the characters, because its read-back is the same buffer; so the transport's own
 # answer is kept beside it, per attempt, and f08_verdict uses the two together.
-FBADINJ=0; FLOG=""
-f08_send() { txt "$1"
-  [ "$TXT_RC" != 0 ] && FBADINJ=1
-  [ -n "$TXT_ERR" ] && FBADINJ=1
+FBADINJ=0; FLOG=""; FINJ=0; FDROPS=0
+# PACED, COUNTED INJECTION. 200 characters in one `adb shell input text` is a burst the input system may discard under
+# load, and it says so itself: on 2026-12-19 an idle emulator delivered 200 of 200 in one call with 0 "Dropped event
+# because it is stale" lines, and the same call on the same build under a running gate delivered 142 of 200 with those
+# lines present. So the row sends in small chunks with a settle between them (the burst is the thing that overloads the
+# queue), counts every character it injected, and counts the platform's own stale-drop lines during the typing window.
+# Those two numbers are what the verdict reads: delivered against injected, with the drop count in the evidence cell.
+F08_CHUNK=${F08_CHUNK:-20}
+F08_PACE=${F08_PACE:-0.4}
+f08_send() { local s="$1" i=0 part=""
+  while [ "$i" -lt "${#s}" ]; do
+    part="${s:$i:$F08_CHUNK}"
+    txt "$part"
+    [ "$TXT_RC" != 0 ] && FBADINJ=1
+    [ -n "$TXT_ERR" ] && FBADINJ=1
+    FINJ=$((FINJ+${#part})); i=$((i+F08_CHUNK))
+    sleep "$F08_PACE"
+  done
   FERR=$(printf '%s' "$TXT_ERR" | tr '\n' ' ' | cut -c1-120)
-  FLOG="$FLOG typed ${#1}, input text exit $TXT_RC${FERR:+ (stderr: $FERR)};"; }
+  FLOG="$FLOG typed ${#1} in $(( (${#s} + F08_CHUNK - 1) / F08_CHUNK )) chunk(s), input text exit $TXT_RC${FERR:+ (stderr: $FERR)};"; }
 TV_SEND='f08_send "$1"'
 TV_READER='dump 05pre >/dev/null; editor_text 05pre | sed "s/ *|||.*//"'
 TV_MAX=3
+# THE DROP COUNT IS WINDOWED TO THIS TYPING. A drop line left by an earlier row is not this row's evidence, so the
+# device buffer is cleared and the file read is marked immediately before the typing, and only the lines after that mark
+# are counted (tmark/tlines are this script's own windowing, the same pair the ANR rows read with).
+adb logcat -c 2>/dev/null; tmark
 tv_type "$LW"; FTVRC=$?
 FB0="$TV_LAST"
 FFOCUS=$(ed_focused 05pre)
+# THE PLATFORM'S OWN ANSWER ABOUT THE INJECTION. "Dropped event because it is stale" is InputDispatcher saying it threw the
+# event away before the app ever saw it, so a typing window that carries those lines is a lossy injection and nothing the
+# row reads afterwards is a statement about the editor. Counted from this run's own logcat, and from THIS row's window of
+# it only: tlines starts at the mark taken just before the typing, so a drop from an earlier row cannot be attributed here.
+FDROPS=$(tlines | grep -c "Dropped event because it is stale" 2>/dev/null || echo 0)
 if [ "$FB0" != "$LW" ]; then
   # THE ACCUSATION FOLLOWS THE EVIDENCE. The line did not arrive; what decides who is accused is the transport's own
   # answer beside the focus reading, never the shape of the buffer alone.
-  FV=$(f08_verdict "$([ "$FTVRC" = 0 ] && echo 1 || echo 0)" "$FBADINJ" "$FFOCUS")
+  # DELIVERED AGAINST INJECTED, WITH THE DROP COUNT. A short buffer on its own cannot accuse the editor: ${#FB0} delivered
+  # of $FINJ injected is a statement about the transport unless the platform dropped nothing, and the drop count says
+  # which. Keyed on the drops first, so a lossy injection can never be read as the product refusing input.
+  if [ "$FDROPS" -gt 0 ] && [ "${#FB0}" -lt "$FINJ" ]; then FV=2; else FV=$(f08_verdict "$([ "$FTVRC" = 0 ] && echo 1 || echo 0)" "$FBADINJ" "$FFOCUS"); fi
   if [ "$FV" = 2 ]; then
-    resn F08-RUN "palette runs a command" "the 200-character line never arrived: $TV_MAX pass(es) through lib/type_verified left the buffer at ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached and this row has no reading of it. Editor focused in 05pre.xml: $FFOCUS; the injection side was clean: $([ "$FBADINJ" = 0 ] && echo yes || echo no).$FLOG $TV_WHY An injection that did not land is not a measurement of the palette."
+    resn F08-RUN "palette runs a command" "the 200-character line never arrived: $TV_MAX pass(es) through lib/type_verified left the buffer at ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached and this row has no reading of it. Editor focused in 05pre.xml: $FFOCUS; the injection side was clean: $([ "$FBADINJ" = 0 ] && echo yes || echo no); delivered ${#FB0} of $FINJ injected, platform stale-drop lines $FDROPS.$FLOG $TV_WHY An injection that did not land is not a measurement of the palette."
   else
-    res_guarded F08-RUN "palette runs a command" 0 "the 200-character line never arrived across $TV_MAX pass(es) while the editor held focus and every adb shell input text exited 0 with empty stderr: it holds ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached. Nothing failed on the transport side and the editor was focused, so this is the editor committing none of what it was given, not an injection that never arrived.$FLOG $TV_WHY"
+    res_guarded F08-RUN "palette runs a command" 0 "the 200-character line never arrived across $TV_MAX pass(es) while the editor held focus and every adb shell input text exited 0 with empty stderr: it holds ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached. Delivered ${#FB0} of $FINJ injected with $FDROPS platform stale-drop line(s): nothing was discarded on the way in and the editor held focus, so this is the editor committing none of what it was given, not an injection that never arrived.$FLOG $TV_WHY"
   fi
 else
   # THE PALETTE IS RAISED FROM A CLOSED STATE. F08-PALETTE judges the chord and leaves the palette it opened up, so this
@@ -647,7 +673,7 @@ else
   elif [ "$G" = "$H" ]; then
     res_guarded F08-RUN "palette runs a command" 0 "the screen did not change across 'wrap' from the palette (${G} before, ${H} after) with the 200-character line intact, so the command ran nothing"
   else
-    res_guarded F08-RUN "palette runs a command" 1 "palette up in 05pal.xml ($PCLOSE), the query in its field and 'View: Toggle Word Wrap' on top in 05palq.xml, screen ${G} -> ${H} across its 'wrap', the 200-character line byte-identical afterwards (it arrived on attempt $TV_ATTEMPT of $TV_MAX;$FLOG)"
+    res_guarded F08-RUN "palette runs a command" 1 "palette up in 05pal.xml ($PCLOSE), the query in its field and 'View: Toggle Word Wrap' on top in 05palq.xml, screen ${G} -> ${H} across its 'wrap', the 200-character line byte-identical afterwards (it arrived on attempt $TV_ATTEMPT of $TV_MAX, delivered ${#FB0} of $FINJ injected, platform stale-drop lines $FDROPS;$FLOG)"
   fi
   fi
   fi
