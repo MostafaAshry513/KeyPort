@@ -75,6 +75,43 @@ class SnippetEngineTest {
         assertEquals("a stop after the edit moved by the typed length minus what it replaced", 2 - (a.end - a.start), bAfter.start - bBefore.start)
     }
 
+    // ---- the packs for the languages the editor highlights but had no snippets for ----
+    @Test fun everyPackIsReachableAndItsPrefixesAreUnique() {
+        val packs = mapOf(
+            "shell" to Snippets.shell, "sql" to Snippets.sql, "go" to Snippets.go,
+            "rust" to Snippets.rust, "java" to Snippets.java, "c" to Snippets.c,
+            "dockerfile" to Snippets.dockerfile
+        )
+        for ((lang, pack) in packs) {
+            assertTrue("$lang has a pack", pack.isNotEmpty())
+            assertEquals("$lang: prefixes are unique, or expandAll's firstOrNull picks one at random",
+                pack.size, pack.map { it.prefix }.distinct().size)
+            assertTrue("$lang: forLanguage returns the pack", Snippets.forLanguage(lang) === pack)
+            for (sn in pack) {
+                val typed = sn.prefix
+                val e = SnippetEngine.expandAll(typed, typed.length, lang)
+                assertTrue("$lang: '$typed' expands", e != null)
+                assertTrue("$lang: '$typed' expands to something with a stop", e!!.stops.isNotEmpty())
+            }
+        }
+    }
+
+    @Test fun extensionsReachTheirPack() {
+        val cases = mapOf(
+            "deploy.sh" to "shell", "run.bash" to "shell", "q.sql" to "sql", "main.go" to "go",
+            "lib.rs" to "rust", "App.java" to "java", "x.c" to "c", "x.h" to "c", "x.cpp" to "c",
+            "Dockerfile" to "dockerfile", "x.dockerfile" to "dockerfile"
+        )
+        for ((file, lang) in cases) {
+            assertEquals("$file", lang, Snippets.canonicalLanguage(file))
+            assertTrue("$file reaches a pack", Snippets.forLanguage(Snippets.languageForFile(file)).isNotEmpty())
+        }
+        // A language with no pack still returns nothing rather than falling back to another language's snippets:
+        // expanding `for` in a YAML file must not insert a shell loop.
+        assertTrue("yaml has no pack", Snippets.forLanguage("source.yaml").isEmpty())
+        assertTrue("unknown extension has no pack", Snippets.forLanguage(Snippets.languageForFile("notes.zzz")).isEmpty())
+    }
+
     // ---- insert() re-indents continuation lines and maps the stops through that indentation ----
     @Test fun insertKeepsIndentAndStops() {
         val src = "class A:\n    x = 1\n"
