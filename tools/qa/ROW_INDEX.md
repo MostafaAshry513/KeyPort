@@ -566,8 +566,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GT2 | qa_touch.sh | 523 | asserting | - | CE2 | - |
 | GT3 | qa_touch.sh | 529 | manual | - | CE2 (proximity) | - |
 | GT4 | qa_touch.sh | 533 | asserting | - | CE2 (proximity) | - |
-| GT5 | pty_rows.sh | 248 | asserting | - | - | F06 |
-| GT5 | pty_rows.sh | 249 | manual | - | - | F06 |
+| GT5 | pty_rows.sh | 255 | asserting | - | - | F06 |
+| GT5 | pty_rows.sh | 256 | manual | - | - | F06 |
 | GT5 | qa_touch.sh | 544 | asserting | - | C1B | F06 |
 | GT5 | maestro/run_maestro.sh | 178 | asserting | - | - | F06 |
 | GT5b | maestro/run_maestro.sh | 180 | asserting | - | - | - |
@@ -585,8 +585,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | HF1 | qa_touch.sh | 569 | asserting | - | B7 | - |
 | HF2 | qa_touch.sh | 572 | asserting | - | B7 | - |
 | HF3 | qa_touch.sh | 574 | asserting | - | B7 | - |
-| HF4 | pty_rows.sh | 255 | asserting | - | - | F06 |
-| HF4 | pty_rows.sh | 256 | manual | - | - | F06 |
+| HF4 | pty_rows.sh | 262 | asserting | - | - | F06 |
+| HF4 | pty_rows.sh | 263 | manual | - | - | F06 |
 | HF4 | qa_touch.sh | 581 | asserting | - | LB | F06 |
 | HF4 | maestro/run_maestro.sh | 179 | asserting | - | - | F06 |
 | HF5 | qa_touch.sh | 583 | manual | - | LB | - |
@@ -730,48 +730,48 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PREFLIGHT | preview_scale.sh | 63 | asserting | - | - | - |
 | PREFLIGHT | preview_scale.sh | 65 | asserting | - | - | - |
 | PREREQ-SSH | run_f01_f22.sh | 1597 | asserting | - | - | - |
-| PTY0 | pty_rows.sh | 184 | asserting | - | - | - |
-| PTY0a | pty_rows.sh | 205 | manual | - | HN | - |
-| PTY0a-hw | pty_rows.sh | 208 | manual | - | HN | - |
-| PTY0b | pty_rows.sh | 225 | asserting | - | - | - |
-| PTY0b | pty_rows.sh | 227 | manual | - | - | - |
-| PTY0f | pty_rows.sh | 201 | asserting | - | HN | - |
-| PTY1 | pty_rows.sh | 233 | asserting | - | - | - |
-| PTY1 | pty_rows.sh | 234 | manual | - | - | - |
-| PTY10 | pty_rows.sh | 319 | manual | - | - | - |
-| PTY11-CLOSE | pty_rows.sh | 326 | asserting | - | - | - |
-| PTY11-REOPEN | pty_rows.sh | 329 | asserting | - | - | - |
-| PTY12-EXPLORER | pty_rows.sh | 422 | manual | - | - | - |
-| PTY12-GIT | pty_rows.sh | 378 | asserting | - | - | - |
-| PTY12-GIT | pty_rows.sh | 380 | manual | - | - | - |
-| PTY12-GIT | pty_rows.sh | 382 | manual | - | - | - |
-| PTY12-GIT | pty_rows.sh | 384 | asserting | - | - | - |
-| PTY12-GIT | pty_rows.sh | 405 | manual | - | - | - |
-| PTY12-KEEP | pty_rows.sh | 426 | manual | - | - | - |
-| PTY12-PALETTE | pty_rows.sh | 362 | asserting | - | - | - |
-| PTY12-PALETTE | pty_rows.sh | 364 | manual | - | - | - |
-| PTY12-PALETTE | pty_rows.sh | 366 | manual | - | - | - |
-| PTY12-PALETTE | pty_rows.sh | 368 | asserting | - | - | - |
-| PTY12-PALETTE | pty_rows.sh | 404 | manual | - | - | - |
-| PTY12-SETTINGS | pty_rows.sh | 392 | asserting | - | - | - |
-| PTY12-SETTINGS | pty_rows.sh | 394 | manual | - | - | - |
-| PTY12-SETTINGS | pty_rows.sh | 396 | manual | - | - | - |
-| PTY12-SETTINGS | pty_rows.sh | 398 | asserting | - | - | - |
-| PTY12-SETTINGS | pty_rows.sh | 406 | manual | - | - | - |
-| PTY2 | pty_rows.sh | 241 | asserting | - | - | - |
-| PTY2 | pty_rows.sh | 242 | manual | - | - | - |
-| PTY5 | pty_rows.sh | 262 | asserting | - | - | - |
-| PTY5 | pty_rows.sh | 263 | manual | - | - | - |
-| PTY6 | pty_rows.sh | 275 | manual | - | - | - |
-| PTY6 | pty_rows.sh | 278 | asserting | - | - | - |
-| PTY6 | pty_rows.sh | 279 | manual | - | - | - |
-| PTY6 | pty_rows.sh | 281 | manual | - | - | - |
-| PTY6 | pty_rows.sh | 283 | manual | - | - | - |
-| PTY8 | pty_rows.sh | 306 | manual | - | - | - |
-| PTY8 | pty_rows.sh | 308 | asserting | - | - | - |
-| PTY8 | pty_rows.sh | 310 | manual | - | - | - |
-| PTY8 | pty_rows.sh | 312 | manual | - | - | - |
-| PTY9 | pty_rows.sh | 318 | asserting | - | - | - |
+| PTY0 | pty_rows.sh | 191 | asserting | - | - | - |
+| PTY0a | pty_rows.sh | 212 | manual | - | HN | - |
+| PTY0a-hw | pty_rows.sh | 215 | manual | - | HN | - |
+| PTY0b | pty_rows.sh | 232 | asserting | - | - | - |
+| PTY0b | pty_rows.sh | 234 | manual | - | - | - |
+| PTY0f | pty_rows.sh | 208 | asserting | - | HN | - |
+| PTY1 | pty_rows.sh | 240 | asserting | - | - | - |
+| PTY1 | pty_rows.sh | 241 | manual | - | - | - |
+| PTY10 | pty_rows.sh | 326 | manual | - | - | - |
+| PTY11-CLOSE | pty_rows.sh | 333 | asserting | - | - | - |
+| PTY11-REOPEN | pty_rows.sh | 336 | asserting | - | - | - |
+| PTY12-EXPLORER | pty_rows.sh | 433 | manual | - | - | - |
+| PTY12-GIT | pty_rows.sh | 385 | asserting | - | - | - |
+| PTY12-GIT | pty_rows.sh | 387 | manual | - | - | - |
+| PTY12-GIT | pty_rows.sh | 389 | manual | - | - | - |
+| PTY12-GIT | pty_rows.sh | 391 | asserting | - | - | - |
+| PTY12-GIT | pty_rows.sh | 416 | manual | - | - | - |
+| PTY12-KEEP | pty_rows.sh | 437 | manual | - | - | - |
+| PTY12-PALETTE | pty_rows.sh | 369 | asserting | - | - | - |
+| PTY12-PALETTE | pty_rows.sh | 371 | manual | - | - | - |
+| PTY12-PALETTE | pty_rows.sh | 373 | manual | - | - | - |
+| PTY12-PALETTE | pty_rows.sh | 375 | asserting | - | - | - |
+| PTY12-PALETTE | pty_rows.sh | 415 | manual | - | - | - |
+| PTY12-SETTINGS | pty_rows.sh | 403 | asserting | - | - | - |
+| PTY12-SETTINGS | pty_rows.sh | 405 | manual | - | - | - |
+| PTY12-SETTINGS | pty_rows.sh | 407 | manual | - | - | - |
+| PTY12-SETTINGS | pty_rows.sh | 409 | asserting | - | - | - |
+| PTY12-SETTINGS | pty_rows.sh | 417 | manual | - | - | - |
+| PTY2 | pty_rows.sh | 248 | asserting | - | - | - |
+| PTY2 | pty_rows.sh | 249 | manual | - | - | - |
+| PTY5 | pty_rows.sh | 269 | asserting | - | - | - |
+| PTY5 | pty_rows.sh | 270 | manual | - | - | - |
+| PTY6 | pty_rows.sh | 282 | manual | - | - | - |
+| PTY6 | pty_rows.sh | 285 | asserting | - | - | - |
+| PTY6 | pty_rows.sh | 286 | manual | - | - | - |
+| PTY6 | pty_rows.sh | 288 | manual | - | - | - |
+| PTY6 | pty_rows.sh | 290 | manual | - | - | - |
+| PTY8 | pty_rows.sh | 313 | manual | - | - | - |
+| PTY8 | pty_rows.sh | 315 | asserting | - | - | - |
+| PTY8 | pty_rows.sh | 317 | manual | - | - | - |
+| PTY8 | pty_rows.sh | 319 | manual | - | - | - |
+| PTY9 | pty_rows.sh | 325 | asserting | - | - | - |
 | PWD-SHOWN | term_pane_facts.sh | 226 | asserting | - | - | F06 |
 | PY0 | python_lsp_rows.sh | 440 | asserting | - | - | - |
 | PY1 | python_lsp_rows.sh | 449 | asserting | - | - | - |
@@ -1201,32 +1201,32 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-CONTINUES | term_newroot_explicit.sh | 440 | asserting | - | SUB_T (proximity) | R18 |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 165 | manual | - | - | - |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 167 | control | - | - | - |
-| TERM-DEATH-CTL | pty_rows.sh | 628 | control | - | - | F06 |
-| TERM-DEATH-DELIBERATE | pty_rows.sh | 599 | manual | - | - | F06 |
-| TERM-DEATH-DELIBERATE | pty_rows.sh | 602 | asserting | - | - | F06 |
-| TERM-DEATH-HEADER | pty_rows.sh | 543 | manual | - | - | F06 |
-| TERM-DEATH-HEADER | pty_rows.sh | 545 | asserting | - | - | F06 |
-| TERM-DEATH-HEADER | pty_rows.sh | 556 | manual | - | - | F06 |
-| TERM-DEATH-NOTICE | pty_rows.sh | 535 | manual | - | - | F06 |
-| TERM-DEATH-NOTICE | pty_rows.sh | 537 | asserting | - | - | F06 |
-| TERM-DEATH-RESTART | pty_rows.sh | 561 | manual | - | - | F06 |
-| TERM-DEATH-RESTART | pty_rows.sh | 568 | manual | - | - | F06 |
-| TERM-DEATH-RESTART | pty_rows.sh | 571 | asserting | - | DMARK | F06 |
-| TERM-DEATH-SPENT | pty_rows.sh | 580 | manual | - | DMARK (proximity) | F06 |
-| TERM-DEATH-SPENT | pty_rows.sh | 589 | manual | - | DMARK (proximity) | F06 |
-| TERM-DEATH-SPENT | pty_rows.sh | 591 | asserting | - | DMARK (proximity) | F06 |
+| TERM-DEATH-CTL | pty_rows.sh | 639 | control | - | - | F06 |
+| TERM-DEATH-DELIBERATE | pty_rows.sh | 610 | manual | - | - | F06 |
+| TERM-DEATH-DELIBERATE | pty_rows.sh | 613 | asserting | - | - | F06 |
+| TERM-DEATH-HEADER | pty_rows.sh | 554 | manual | - | - | F06 |
+| TERM-DEATH-HEADER | pty_rows.sh | 556 | asserting | - | - | F06 |
+| TERM-DEATH-HEADER | pty_rows.sh | 567 | manual | - | - | F06 |
+| TERM-DEATH-NOTICE | pty_rows.sh | 546 | manual | - | - | F06 |
+| TERM-DEATH-NOTICE | pty_rows.sh | 548 | asserting | - | - | F06 |
+| TERM-DEATH-RESTART | pty_rows.sh | 572 | manual | - | - | F06 |
+| TERM-DEATH-RESTART | pty_rows.sh | 579 | manual | - | - | F06 |
+| TERM-DEATH-RESTART | pty_rows.sh | 582 | asserting | - | DMARK | F06 |
+| TERM-DEATH-SPENT | pty_rows.sh | 591 | manual | - | DMARK (proximity) | F06 |
+| TERM-DEATH-SPENT | pty_rows.sh | 600 | manual | - | DMARK (proximity) | F06 |
+| TERM-DEATH-SPENT | pty_rows.sh | 602 | asserting | - | DMARK (proximity) | F06 |
 | TERM-EXPLICIT | term_newroot_explicit.sh | 407 | asserting | - | KEY_MARK (proximity) | R18 |
 | TERM-FS-READ | term_probe_rows.sh | 149 | asserting | - | - | - |
 | TERM-NEWROOT | term_newroot_explicit.sh | 490 | asserting | - | - | R18 |
 | TERM-NOTICE-UNGRANTED | term_notice_ungranted.sh | 187 | asserting | - | LSP_N (proximity) | F06 |
-| TERM-SHELL-TOY | pty_rows.sh | 646 | manual | - | - | F06 |
-| TERM-SHELL-TOY | pty_rows.sh | 664 | manual | - | - | F06 |
-| TERM-SHELL-TOY | pty_rows.sh | 688 | manual | - | TOYMARK (proximity) | F06 |
-| TERM-SHELL-TOY | pty_rows.sh | 690 | asserting | - | TOYMARK (proximity) | F06 |
-| TERM-SHELL-TOY-CTL | pty_rows.sh | 647 | manual | - | - | F06 |
-| TERM-SHELL-TOY-CTL | pty_rows.sh | 665 | manual | - | - | F06 |
-| TERM-SHELL-TOY-CTL | pty_rows.sh | 699 | manual | - | - | F06 |
-| TERM-SHELL-TOY-CTL | pty_rows.sh | 713 | control | - | CTLMARK (proximity) | F06 |
+| TERM-SHELL-TOY | pty_rows.sh | 657 | manual | - | - | F06 |
+| TERM-SHELL-TOY | pty_rows.sh | 675 | manual | - | - | F06 |
+| TERM-SHELL-TOY | pty_rows.sh | 699 | manual | - | TOYMARK (proximity) | F06 |
+| TERM-SHELL-TOY | pty_rows.sh | 701 | asserting | - | TOYMARK (proximity) | F06 |
+| TERM-SHELL-TOY-CTL | pty_rows.sh | 658 | manual | - | - | F06 |
+| TERM-SHELL-TOY-CTL | pty_rows.sh | 676 | manual | - | - | F06 |
+| TERM-SHELL-TOY-CTL | pty_rows.sh | 710 | manual | - | - | F06 |
+| TERM-SHELL-TOY-CTL | pty_rows.sh | 724 | control | - | CTLMARK (proximity) | F06 |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 156 | manual | - | - | - |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 157 | asserting | - | - | - |
 | TERMCHORD-CTRL | term_chords_rows.sh | 74 | control | - | - | - |
