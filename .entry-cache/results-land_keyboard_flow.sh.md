@@ -1,6 +1,6 @@
 | Step | Feature | Result | Evidence |
 | --- | --- | --- | --- |
-Tested build: product ae2c2203e918202b3bec9e413c9ec1cb58697238, build run 49926223227, harness 30722b045a2d6c11c61366d44d4b9b06f7d7f0d1, run 50322173433
+Tested build: product ae2c2203e918202b3bec9e413c9ec1cb58697238, build run 49926223227, harness 37200589d13a3928b0514bbddc899273573fd5f2, run 50458056024
 
 | KFLOW-OPEN | landscape: folder and file opened with the picker opened INSIDE the folder by injected keys only - the initial-URI hinge - and the grant step is TAP AS SETUP because the same image cannot be navigated by keys | PASS | grant: the picker was already inside KpFlow (picker-open.xml lists flow.py); the grant below is taps; picker-launch.txt picker-open.xml picker-use.xml picker-confirm.xml project.xml opened.xml opened.png opened.focus.txt (the accessibility tree reports no selected row - the frame taken after End comes back byte-identical to project.xml - so the End leg is not cited as a selection frame: it is evidenced by opened.xml, where Enter opened the document the selection was on; keys to the hinge: Ctrl+Shift+P, the command, the path prompt, Enter; taps for the grant; keys after it: Ctrl+Shift+E, End, Enter) |
 | KFLOW-SAVE | landscape: a keyboard edit and Ctrl+S write exactly the expected bytes to the selected project file | PASS | saved.txt saved-expected.txt saved.png (device bytes read back with adb exec-out cat, compared with cmp) |
