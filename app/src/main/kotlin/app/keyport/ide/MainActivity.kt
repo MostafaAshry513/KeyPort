@@ -738,12 +738,27 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
      * gutter a dump can see: the arrow is drawn on the canvas, so a row that needs to know the mark is there reads
      * the label instead. The existing "Code editor" label is kept, not replaced.
      */
+    /** Which file the paused line belongs to: the mark must not follow the user to another tab. */
+    private var debugPausedUri: String? = null
+
     private fun showPausedLine(ln: Int?) {
         debugPausedLine = ln
-        editor?.let {
-            it.contentDescription = if (ln == null) "Code editor" else "Code editor. Paused at line $ln"
-            it.postInvalidate()
-        }
+        debugPausedUri = if (ln == null) null else docs.getOrNull(active)?.let { lspUri(it) }
+        refreshPausedMark()
+    }
+
+    /** The paused line for the file on screen, or null: one editor view serves every tab, so both the arrow and the
+     *  accessibility label have to be re-derived when the tab changes, not carried over from the last one. */
+    private fun pausedLineHere(): Int? {
+        val here = docs.getOrNull(active)?.let { lspUri(it) } ?: return null
+        return if (debugPausedUri == here) debugPausedLine else null
+    }
+
+    private fun refreshPausedMark() {
+        val ed = editor ?: return
+        val ln = pausedLineHere()
+        ed.contentDescription = if (ln == null) "Code editor" else "Code editor. Paused at line $ln"
+        ed.postInvalidate()
     }
 
     /** Set once the first (Pdb) prompt appears: before it, keys must not end the debug session (pdb is still starting). */
@@ -1576,7 +1591,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         ed.redirectKey = { ev -> if (focus == Focus.TERMINAL && ev.action == KeyEvent.ACTION_DOWN) term?.let { it.onKey(ev); true } ?: false else false }
         FoldingLayout.install(ed)
             ed.foldableProvider = { paneRanges(ed) }
-            ed.pausedLineProvider = { debugPausedLine }
+            ed.pausedLineProvider = { pausedLineHere() }
             ed.breakpointProvider = { (ed.tag as? Doc)?.breakpoints ?: emptySet() }
             (ed.layout as? FoldingLayout)?.onChange = { snap -> (ed.tag as? Doc)?.setFolds(primary, snap) }
         ed.isFocusableInTouchMode = true
@@ -1655,6 +1670,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             }
             if (doc != null && ed.tag !== doc) {
                 ed.tag = doc
+                refreshPausedMark()   // one view, many tabs: the mark follows the file, not the view
                 if (focused) snippetSession = null
                 if (doc.scope == "source.python") warmLsp() else warmRemoteLsp(doc)
                 val (keepLine, keepCol) = doc.caretFor(primary)
