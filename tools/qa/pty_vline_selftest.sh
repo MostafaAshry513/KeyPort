@@ -30,11 +30,20 @@ case "$*" in
     all="$*"; t=${all#shell input text }; t=${t//\'/}; t=${t//%s/ }
     case "$mode" in
       drop-first) [ "$n" = 1 ] && t=${t#?} ;;
+      drop-always) t=${t#?} ;;   # the transport loses a character every time, so a repair cannot save it
       drop-last)  [ "$n" = 1 ] && t=${t%?} ;;
       scramble)   [ "$n" = 1 ] && t=${t//echo/ecoh} ;;   # the shell echoes something that is not what was sent
+      scramble-always) t=${t//echo/ecoh} ;;             # every attempt, so the repair cannot rescue it
     esac
     printf '%s' "$t" >> "$state" ;;
   "shell input keyevent 66") printf 'enter\n' >> "$OUT/submitted" ;;
+  "shell input keyevent "*)
+    # BACKSPACE IS MODELLED BECAUSE THE REPAIR DEPENDS ON IT. vline clears a mangled line with one burst of 67s and sends
+    # the command again; a fake that ignored the burst would keep the mangled text, and no case here could tell a working
+    # repair from a broken one - which is the shape of a self-test that cannot fail.
+    ks=${*#shell input keyevent }; b=0
+    for k in $ks; do [ "$k" = 67 ] && b=$((b + 1)); done
+    if [ "$b" -gt 0 ]; then s2=$(cat "$state"); if [ "${#s2}" -gt "$b" ]; then printf '%s' "${s2:0:$((${#s2} - b))}" > "$state"; else : > "$state"; fi; fi ;;
   shell\ uiautomator\ dump*) : ;;
   exec-out\ cat*)
     p=$(cat "$PROMPT" 2>/dev/null); s=$(cat "$state")
@@ -116,17 +125,25 @@ check 'a wrapped command reads as busy, not idle' "$ok" "rc=$rc"
 
 # 0b. THE SAME STARTING STATE, WITH THE DELIVERY BROKEN: the refusal must name what arrived, not the prompt it could not
 #     strip. This is the field case with the device's own rendering.
-reset drop-first
+reset drop-always
 vline "echo first > /sdcard/Download/pty0b.txt"; rc=$?
 { [ "$rc" = 1 ] && [ -n "$TV_WHY" ]; } && ok=1 || ok=0
 check 'from a bare prompt, a lost leading character is refused with a reason' "$ok" "rc=$rc why=${TV_WHY:-none}"
 
 # The access test has to withhold Enter on the very command that went wrong in solo 48988210479.
 want='ls /sdcard/Documents/kpproj > /data/data/app.keyport.ide/files/fs_ls 2>&1'
-reset drop-first; : > "$OUT/submitted"
+reset drop-always; : > "$OUT/submitted"
 vline "$want"; rc=$?
 { [ "$rc" = 1 ] && [ "$TV_LAST" = "${want#?}" ] && [ ! -s "$OUT/submitted" ]; } && ok=1 || ok=0
 check 'a dropped leading l is named and the storage command is not submitted' "$(sab "$ok")" "rc=$rc why=${TV_WHY:-none}"
+# A DELIVERY BROKEN ONCE IS THE HELPER'S TO REPAIR. Run 50454143448 delivered 'ceho first' for 'echo first', the row read
+# it as NO-SIGNAL, and the terminal was never measured; the helper now clears the line and sends again. The cases above are
+# the other half: broken EVERY time still refuses, so this is a retry and not a pass.
+reset drop-first; : > "$OUT/submitted"
+vline "echo first > /sdcard/Download/pty0b.txt"; rc=$?
+{ [ "$rc" = 0 ] && [ "$TV_LAST" = "echo first > /sdcard/Download/pty0b.txt" ] && [ "$(cat "$OUT/submitted")" = enter ]; } && ok=1 || ok=0
+check 'a delivery broken once is cleared and sent again, and the command is submitted whole' "$ok" "rc=$rc why=${TV_WHY:-none} last=${TV_LAST:-none}"
+
 reset exact; : > "$OUT/submitted"
 vline "$want"; rc=$?
 { [ "$rc" = 0 ] && [ "$TV_LAST" = "$want" ] && [ "$(cat "$OUT/submitted")" = enter ]; } && ok=1 || ok=0
@@ -193,8 +210,10 @@ vline "echo first > /sdcard/Download/pty0b.txt"; rc=$?
 { [ "$rc" = 0 ] && [ "$TV_ATTEMPT" = 1 ]; } && ok=1 || ok=0
 check 'a clean delivery lets the row measure, attempt 1' "$(sab "$ok")" "rc=$rc attempt=$TV_ATTEMPT why=${TV_WHY:-none} xml=$(head -c 200 "$OUT/tvterm.xml" 2>/dev/null)"
 
-# 2. THE FIELD CASE: the leading character never arrives. This must NOT be a verdict about the terminal.
-reset drop-first
+# 2. THE FIELD CASE: the leading character never arrives, EVERY time. This must NOT be a verdict about the terminal, and
+#    it must not become one by retrying either - the repair case above proves a single mangle is fixed, so what is left to
+#    prove here is that a transport which mangles every attempt still refuses.
+reset drop-always
 vline "echo first > /sdcard/Download/pty0b.txt"; rc=$?
 { [ "$rc" = 1 ] && [ -n "$TV_WHY" ]; } && ok=1 || ok=0
 check 'a lost leading character is refused, with a reason the cell can print' "$ok" "rc=$rc why=${TV_WHY:-none}"
@@ -208,7 +227,7 @@ check 'a partial delivery is completed on attempt 2, once' "$ok" "rc=$rc attempt
 
 # 3b. THE ECHO COMES BACK DIFFERENT, NOT MISSING: a shell that received something other than what was typed. This is the
 #     case that reads the comparison itself - a helper that only checks "did anything arrive" passes it.
-reset scramble
+reset scramble-always
 vline "echo first > /sdcard/Download/pty0b.txt"; rc=$?
 { [ "$rc" = 1 ] && [ -n "$TV_WHY" ]; } && ok=1 || ok=0
 check 'an echo that differs from what was typed is refused' "$ok" "rc=$rc why=${TV_WHY:-none} state=$(cat "$STATE")"

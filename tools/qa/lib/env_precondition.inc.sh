@@ -63,7 +63,14 @@ env_kvm() { # the emulator is accelerated, or every timing row on this run is su
 exists $([ -e "$dev" ] && echo yes || echo no)
 readable $([ -r "$dev" ] && echo yes || echo no)
 writable $([ -w "$dev" ] && echo yes || echo no)" "$ok")"
-  env_row ENV-KVM "the emulator is accelerated: /dev/kvm is usable" "$ok" "$why"
+  # probe rows: kvm=ENV-KVM adb=ENV-ADB app=ENV-APP sshd=ENV-SSHD
+# THE MAPPING IS WRITTEN DOWN SO A POPULATION CAN BE COUNTED WITHOUT GUESSING. A script that sources this file writes only
+# the rows for the probes it invokes - caret_rows.sh calls `env_precondition kvm adb` and its ledger carries exactly
+# ENV-KVM and ENV-ADB - so a reader that counts every row this file can write over-declares, and one that counts none of
+# them under-declares by the number it invokes. row_population_check reads this line and the script's own invocation, and
+# nothing is derived from the env_row calls below: a probe whose row becomes conditional would make a derivation quietly
+# wrong, where this line can be read and checked against them in five seconds.
+env_row ENV-KVM "the emulator is accelerated: /dev/kvm is usable" "$ok" "$why"
   [ "$ok" = 1 ]
 }
 

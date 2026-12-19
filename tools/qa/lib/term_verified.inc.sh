@@ -107,7 +107,23 @@ idle_wait() { # dump name, seconds : 0 reached the prompt, 1 never did, 2 the pa
 
 vline() { # $1 = the exact command line. 0 when the shell's input line holds it, 1 when it never arrived (TV_WHY says what did)
   TV_READER=tv_term_input TV_MAX=3
-  tv_type "$1" || return 1
-  key enter
-  return 0
+  if tv_type "$1"; then key enter; return 0; fi
+  # A MANGLED LINE IS THE HELPER'S TO REPAIR BEFORE IT IS THE ROW'S TO REPORT. Run 50454143448 delivered 'ceho first' where
+  # the row sent 'echo first' - one character dropped in the transport, the same thing F08-RUN only survived on its second
+  # attempt - and PTY0b read that as NO-SIGNAL, so the terminal was never measured for a fault the device invented. The line
+  # is backspaced away and sent once more, and the SAME verification decides: a line that arrives mangled twice still
+  # refuses, so this buys a retry and not a pass.
+  case "${TV_WHY:-}" in
+    *"holds text the caller did not type"*)
+      # ONE ROUND TRIP, NOT ONE PER KEY: `input keyevent` takes a list, so a forty-character line is one adb call rather
+      # than forty at 0.6s each. The count is the line's own length plus a margin, capped so a screen read as text cannot
+      # turn this into a thousand events.
+      local n=${#TV_LAST} i ks=""
+      [ "$n" -gt 200 ] && n=200
+      for ((i = 0; i < n + 4; i++)); do ks="$ks 67"; done
+      adb shell input keyevent $ks >/dev/null 2>&1
+      sleep 1
+      if tv_type "$1"; then key enter; return 0; fi ;;
+  esac
+  return 1
 }
