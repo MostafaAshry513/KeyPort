@@ -224,6 +224,19 @@ ENTRIES = [
     # kp-enc-log-gate 05ba457, which stated it where the column used to be empty; an empty expect is a leg that
     # never says how much of itself measured, and this builder refuses one by name.
     ('restore_enc_rows.sh', '', '', '', '', 'green:6'),
+    # The git-command rows (lane GIT BEYOND STATUS). The log list renders "<hash> <date> <author>: <subject>" per
+    # commit, so GITCMD-LOG-NEWEST compares that line with what git prints in the fixture repo on the throwaway sshd,
+    # and the list's header count with the server's own rev-list count - a structural number, never a literal.
+    # green:6 - fixture, key, ssh, newest line, order, and the show-title row must all pass.
+    ('gitcmd_rows.sh', '', '', '', '', 'green:6'),
+    # EXPECT=stub drops the subject field from parseLog, so the list renders "hash date author: " and the two rows that
+    # read the subject red; the fixture, key, ssh and show-title rows still pass (red:4 is a floor of four PASS rows
+    # beside at least one FAIL). A stub leg where nothing reds exits 1 in the script itself rather than reading as a
+    # control.
+    ('gitcmd_rows.sh', 'tools/qa/mutations/git-log-subject.patch', 'EXPECT=stub',
+     'the mutation drops the subject from parseLog, so the list renders "hash date author: " with no subject: the '
+     'newest-line and order rows red directly, and the four rows that do not read the subject still pass',
+     '', 'red:4'),
     # THE LEG THAT PROVES A MEMBER MAY EXIT 0 ON A RED ROW. bracket_rows.sh is one of the seven scripts that judged
     # their own reds until 764dc8c7 deleted those exits (pre-rewrite sha, tree-identical today at 71b0109b); without a
     # leg here the deletion has no proof, because every

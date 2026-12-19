@@ -82,6 +82,12 @@ jobs:
       - name: dump helper self-test
         run: bash tools/qa/dump_selftest.sh
 
+      # The git-command rows judge a dump against what the server printed: a predicate that can only answer "yes" turns a
+      # broken log list into a green row. Its self-test feeds each predicate both answers and needs no device, so it runs
+      # here, before a device leg can produce a verdict that rests on it.
+      - name: git-command row predicate self-test
+        run: bash tools/qa/gitcmd_selftest.sh
+
   control:
     needs: prepare
     # HELD, and named here so nobody reads their absence as "no rows exist":
