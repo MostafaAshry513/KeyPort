@@ -6,7 +6,14 @@ WHY THIS EXISTS
   lib/row_cells.inc.sh's row_evidence_missing treats every *.json/*.txt/*.png/*.xml/*.md/*.raw token in an evidence
   cell as a file THIS RUN WROTE and requires it to exist and be non-empty, and the cell carried "settings.json" - the
   app's own file, named as if it were an artifact. res() looked for fo-out/settings.json, found nothing, and refused a
-  PASS the row could stand on. diff_frames' KB row carried the same token and had not run since.
+  PASS the row could stand on.
+
+  THAT IS ONLY TRUE WHERE THE SHARED EMITTER RUNS. A script that defines its own res() replaces it - run_f01_f22.sh,
+  diff_frames.sh and r11a_hunk_rows.sh all do - and their private emitters never call row_evidence_missing, so the same
+  cell in one of those is a trap for the day the row moves to the shared emitter and not a defect today. The first cut
+  of this check judged every res/resm site and called four such cells defects; two of them were measured PASS in real
+  runs, which is how the mistake surfaced. The emitter is resolved here the way bash resolves it - the script's own
+  definition first, then its includes - and a site whose emitter does not check is counted as latent.
 
   The rule that separates the two kinds of name is not "does it look like a file" - both do - but "does the product's
   own source name it". settings.json is a string literal in the app; a2.txt is not. That is what this reads.
@@ -89,7 +96,27 @@ def writes(src, tok):
     return ("$OUT/" + tok) in src or ("${OUT}/" + tok) in src
 
 
-def judge(src, names):
+def emitter_checks(path, src, name, cache):
+    """True when the emitter that actually runs at this site calls row_evidence_missing.
+
+    THE SCRIPT'S OWN DEFINITION WINS, THEN ITS INCLUDES - the shell resolves a function the same way, and a private
+    res() replaces the shared one wholesale. None when no definition can be found, which is not a green: the site is
+    then counted as unjudged rather than passed.
+    """
+    body = eac._body(src, name)
+    if body is None:
+        for inc in eac.sourced_files(path, src):
+            text = eac.load(inc, cache)
+            if text:
+                body = eac._body(text, name)
+                if body is not None:
+                    break
+    if body is None:
+        return None
+    return "row_evidence_missing" in body
+
+
+def judge(src, names, path=None, cache=None):
     """(findings, latent) - cells that cite a product filename the row never wrote, split by whether the emitter checks.
 
     findings are (line, row_id, token) from res/resm: those refuse the row on its next run. latent are the same shape
@@ -100,12 +127,13 @@ def judge(src, names):
     for line, name, _argc, row_id, args in eac.call_sites(src):
         if name not in EMITTERS:
             continue
+        checks = emitter_checks(path, src, name, cache if cache is not None else {}) if path else (name in CHECKED)
         # THE QUOTES ARE NOT STRIPPED HERE: tokens() strips them off every token it reads, so a strip in this function
         # would be a comparison nothing can observe - and the helper walk said exactly that, twice, by breaking both
         # halves of it and finding the subject green either way. One place decides what a token is.
         for tok in tokens(strip_substitutions(args[-1] or "")):
             if tok in names and not writes(src, tok):
-                (found if name in CHECKED else latent).append((line, row_id, tok))
+                (found if checks else latent).append((line, row_id, tok))
     return found, latent
 
 
@@ -133,7 +161,7 @@ def scan(root, names):
             if argc > declared or argc < lowest:
                 continue            # a short or over-long call is emitter_args_check's subject, not this one
             judged += 1
-        f, lat = judge(src, names)
+        f, lat = judge(src, names, path, cache)
         for line, row_id, tok in f:
             found.append((os.path.relpath(path, qa), line, row_id, tok))
         for line, row_id, tok in lat:
@@ -165,7 +193,11 @@ def self_test():
     cases.append(("a product name inside $(...) is not the cell's own text",
                   judge("res X \"claim\" 1 \"the settings tab open: $(has 'settings.json' kb && echo yes)\"",
                         names), ([], [])))
-    # 7. the same cell on a resn: no evidence check runs there, so it is latent and must not fail the tree
+    # 7. the same cell where the script replaces res() with its own emitter, which does not check evidence: latent
+    cases.append(("a private res() that runs no evidence check makes the same cell latent",
+                  judge('res() { echo "$1 $3"; }\nres X "claim" 1 "settings.json tab: yes"', names, "/nonexistent/x.sh"),
+                  ([], [(2, "X", "settings.json")])))
+    # 8. the same cell on a resn: no evidence check runs there, so it is latent and must not fail the tree
     cases.append(("the same cell on a resn is latent, not a red",
                   judge('resn X "claim" "no keybindings.json in the dump (a3.txt)"', names),
                   ([], [(1, "X", "keybindings.json")])))
@@ -211,12 +243,13 @@ def main(argv):
         print("evidence product names: %d call site(s) judged, %d evidence cell(s) cite a product filename the row "
               "never wrote, against %d product name(s) the app's sources carry%s"
               % (judged, len(found), len(names),
-                 "; %d more on a resn, which runs no evidence check and would break if the row became res" % len(latent)
-                 if latent else ""))
+                 "; %d more on an emitter that runs no evidence check (a resn, or a script's own res), which would "
+                 "break the row if it ever moved to the shared one" % len(latent) if latent else ""))
         return 1
     print("evidence product names: %d call site(s) judged against %d product name(s), no evidence cell cites one the "
           "row never wrote%s" % (judged, len(names),
-                                 "; %d latent on a resn" % len(latent) if latent else ""))
+                                 "; %d latent on an emitter that runs no evidence check" % len(latent)
+                                 if latent else ""))
     return 0
 
 
