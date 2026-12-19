@@ -691,10 +691,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PALRAIL-CTRL | pal_rail_rows.sh | 166 | control | - | S1 | - |
 | PALRAIL-ESC | pal_rail_rows.sh | 196 | manual | - | - | - |
 | PALRAIL-ESC | pal_rail_rows.sh | 207 | asserting | - | S1 | - |
-| PALRAIL-IME411 | pal_rail_rows.sh | 236 | manual | - | W0 | - |
-| PALRAIL-IME411 | pal_rail_rows.sh | 238 | asserting | - | N0 | - |
-| PALRAIL-IME411 | pal_rail_rows.sh | 242 | asserting | - | N0 | - |
-| PALRAIL-IME411 | pal_rail_rows.sh | 245 | asserting | - | N0 | - |
+| PALRAIL-IME411 | pal_rail_rows.sh | 237 | manual | - | W0 | - |
+| PALRAIL-IME411 | pal_rail_rows.sh | 239 | asserting | - | N0 | - |
+| PALRAIL-IME411 | pal_rail_rows.sh | 243 | asserting | - | N0 | - |
+| PALRAIL-IME411 | pal_rail_rows.sh | 246 | asserting | - | N0 | - |
 | PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 230 | asserting | - | - | - |
 | PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 233 | manual | - | - | - |
 | PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 236 | asserting | - | - | - |
