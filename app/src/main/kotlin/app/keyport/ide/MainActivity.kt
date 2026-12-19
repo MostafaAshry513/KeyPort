@@ -733,6 +733,19 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     /** The line pdb is paused on (1-based), or null when no session is paused. Read from pdb's own frame line. */
     private var debugPausedLine by mutableStateOf<Int?>(null)
 
+    /**
+     * Set or clear the paused line and say it on the editor's own accessibility label, which is the only part of the
+     * gutter a dump can see: the arrow is drawn on the canvas, so a row that needs to know the mark is there reads
+     * the label instead. The existing "Code editor" label is kept, not replaced.
+     */
+    private fun showPausedLine(ln: Int?) {
+        debugPausedLine = ln
+        editor?.let {
+            it.contentDescription = if (ln == null) "Code editor" else "Code editor. Paused at line $ln"
+            it.postInvalidate()
+        }
+    }
+
     /** Set once the first (Pdb) prompt appears: before it, keys must not end the debug session (pdb is still starting). */
     private var debugSawPrompt = false
 
@@ -746,9 +759,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     /** Sends a pdb command, only to the terminal that debugCurrentFile started. */
     private fun pdbKey(c: String) {
         val t = debugTerm
-        if (t == null || !t.isConnected || !terms.contains(t)) { debugPausedLine = null; editor?.postInvalidate(); say("pdb.notdebug", "Not debugging. Ctrl+F5 starts pdb"); return }
+        if (t == null || !t.isConnected || !terms.contains(t)) { showPausedLine(null); say("pdb.notdebug", "Not debugging. Ctrl+F5 starts pdb"); return }
         t.sendCommand(c)
-        if (c == "q") { debugTerm = null; debugPausedLine = null; editor?.postInvalidate() }
+        if (c == "q") { debugTerm = null; showPausedLine(null) }
     }
 
     private fun rerunLast() {
@@ -2060,15 +2073,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 // which line the program is on without reading the terminal.
                 DebugKeys.pausedLine(dt.recentLines(14))?.let { ln ->
                     if (ln != debugPausedLine) {
-                        debugPausedLine = ln
-                        editor?.postInvalidate()
+                        showPausedLine(ln)
                         if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, LspOutcome.debug(ln))
                         say("debug.paused", "Paused at line $ln")
                     }
                 }
                 val pc = DebugKeys.pdbCommand(event.keyCode, event.isShiftPressed)
                 if (pc != null) { pdbKey(pc); return true }
-            } else if (dt.isConnected && debugSawPrompt) { debugTerm = null; debugSawPrompt = false; debugPausedLine = null; editor?.postInvalidate() }   // pdb has ended: F6 cycles focus again
+            } else if (dt.isConnected && debugSawPrompt) { debugTerm = null; debugSawPrompt = false; showPausedLine(null) }   // pdb has ended: F6 cycles focus again
         }
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_F6) { focusNextPart(if (event.isShiftPressed) -1 else 1); return true }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {

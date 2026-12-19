@@ -151,6 +151,7 @@ stop_nosig() { # $1 setup reason
   resn DBG5 "Shift+F11 steps back out of the call: no predicate yet (see the note on the asserting branch)" "setup: $1"
   resn DBG6 "Shift+F6 ends the debug session (F10 afterwards answers 'not debugging' instead of stepping)" "setup: $1"
   resn DBG7 "Shift+F5 re-runs the last command, not the file that is open now" "setup: $1"
+  resn DBG8 "the paused line is marked and the editor's label says which line (readable from a dump)" "setup: $1"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 }
 
@@ -325,6 +326,26 @@ dbg7() {
   DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); after F5 on dbg.py: $R1 (expect all 1); dbgstep.py then opened, marks cleared, Shift+F5: $R2 (expect dbg.py's all 1 again) and dbgstep's $S5 (expect all 0 - a build that re-runs the open file shows marks here instead)"
 }
 
+# ===== DBG8: the paused line is marked, and a dump can see the mark. The arrow itself is drawn on the canvas, so
+# the row reads the editor's accessibility label, which carries the line while paused and returns to "Code editor"
+# when the session ends. A build with no mark has no label to read. =====
+dbg8() {
+  clearmarks5; fresh; VERDICT=1; NOSIG=""
+  stepopen 5 || { VERDICT=0; NOSIG="$OPENWHY"; DETAIL="$OPENWHY"; return 0; }
+  fkey $F9; sleep 1
+  sshopen; SSH=$?
+  tapup; $ADB shell input keycombination $CTRL $F5; waitmark m5 45; sleep 3; shot dbg8-paused
+  local CD1 CD2 ok=0
+  dump dbg8p >/dev/null 2>&1
+  CD1=$(grep -o 'content-desc="[^"]*Paused at line [0-9]*[^"]*"' "$OUT/dbg8p.xml" | head -1 | sed 's/content-desc="//;s/"$//')
+  $ADB shell input keycombination $SHIFT $F6; sleep 2; shot dbg8-ended
+  dump dbg8e >/dev/null 2>&1
+  CD2=$(grep -c 'Paused at line' "$OUT/dbg8e.xml" 2>/dev/null || true); CD2=${CD2:-0}
+  [ "$SSH" = 0 ] && echo "$CD1" | grep -q 'Paused at line 5' && [ "${CD2:-0}" = 0 ] && ok=1
+  VERDICT=$ok
+  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); paused: '$CD1' (expect 'Paused at line 5'); after Shift+F6 the label still says it on $CD2 nodes (expect 0)"
+}
+
 # Every row id stays a literal after res / resn (the index and the population check read them from here): NOSIG set means the file
 # never opened, which is NO-SIGNAL for each row of the run, otherwise the row's own verdict.
 if [ "${DBG_EXPECT_RED:-0}" = 1 ]; then
@@ -361,6 +382,12 @@ if [ "${DBG_EXPECT_RED:-0}" = 1 ]; then
         res DBG7 "Shift+F5 re-runs the last command, not the file that is open now ($DETAIL)" $V7 "dbg7-*.png"
         res DBG7-CONTROL "control: Shift+F5 against a build whose rerun key is not wired must FAIL (row verdict: $([ "$V7" = 1 ] && echo PASS || echo FAIL))" $([ "$V7" = 0 ] && echo 1 || echo 0) "$DETAIL"
       fi
+      dbg8; V8=$VERDICT
+      if [ -n "$NOSIG" ]; then resn DBG8 "the paused line is marked and the editor's label says which line (readable from a dump)" "$NOSIG"
+      else
+        res DBG8 "the paused line is marked and the editor's label says which line (readable from a dump) ($DETAIL)" $V8 "dbg8-*.png"
+        res DBG8-CONTROL "control: the same row against a build with no paused-line mark must FAIL (row verdict: $([ "$V8" = 1 ] && echo PASS || echo FAIL))" $([ "$V8" = 0 ] && echo 1 || echo 0) "$DETAIL"
+      fi
       res DBG5 "Shift+F11 steps back out of the call: the app reports the paused line as 6, the line after the call (last op=debug: '$PL'; marks $S3)" $V_OUT "dbg4-*.png"
       res DBG5-CONTROL "control: Shift+F11 against a build whose step-out key is not wired must FAIL (row verdict: $([ "$V_OUT" = 1 ] && echo PASS || echo FAIL))" $([ "$V_OUT" = 0 ] && echo 1 || echo 0) "last op=debug: '$PL'"
     fi
@@ -387,6 +414,9 @@ else
     dbg7
     if [ -n "$NOSIG" ]; then resn DBG7 "Shift+F5 re-runs the last command, not the file that is open now" "$NOSIG"
     else res DBG7 "Shift+F5 re-runs the last command, not the file that is open now ($DETAIL)" $VERDICT "dbg7-*.png"; fi
+    dbg8
+    if [ -n "$NOSIG" ]; then resn DBG8 "the paused line is marked and the editor's label says which line (readable from a dump)" "$NOSIG"
+    else res DBG8 "the paused line is marked and the editor's label says which line (readable from a dump) ($DETAIL)" $VERDICT "dbg8-*.png"; fi
     res DBG5 "Shift+F11 steps back out of the call: the app reports the paused line as 6, the line after the call (last op=debug: '$PL'; marks $S3)" $V_OUT "dbg4-*.png"
   fi
 fi
