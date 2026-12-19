@@ -60,7 +60,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 | F13 extra grammars | colours per language, and a missing grammar file named rather than silently dropped | y | - | - | F13-GO, F13-TS, F13-YAML, F13-TOML, F13-SQL, F13-C, F13-CPP, F13-RS, F13-DOCKER (one per grammar the editor colours, emitted through grammar_row() and invisible to the reader until the forwarding rule), F13ABSENT-MISSING and F13ABSENT-CONTROL (with the two mutation controls: grammars-absent.patch and grammars-missing-grammar.patch delete the index and one grammar file it points at; the intact branch is their control) |
 | F14 Python LSP | hover, definition, rename, format | y | - | - | F14-HOVER, F14-DEFINITION, F14-RENAME, F14-FORMAT |
 | F15 snippets with tab stops | for<Tab>, stops, Esc | y | - | - | F15-PREVIEW, F15-SNIPPET, F15-SNIPPET-B |
-| F16 markdown preview | Ctrl+Shift+V renders | y | - | - | F15-PREVIEW, F15-SNIPPET, F15-SNIPPET-B (md preview row) |
+| F16 markdown preview | Ctrl+Shift+V renders | y | - | - | F15-PREVIEW, F15-SNIPPET, F15-SNIPPET-B (md preview row), F16-PREVIEW-CONTROL (the editor dump before the key holds the raw heading line with its hash and a table line with its pipe character, so a build whose preview never opened cannot pass the rows below it), F16-PREVIEW-HEADING (the pane shows the word Heading and no hash), F16-PREVIEW-BLOCKS (list item, indented code line, table cells and link text present, and no bullet text, no pipe and no raw URL left in the pane), F16-PREVIEW-ESC (Esc brings the raw text and the status bar back) |
 | F17 settings.json live apply | Ctrl+,, autosave, keys | y | - | - | F17-SETTINGS, F17-THEME, F17-WRAP-ZOOM, EF17, EF18 |
 | F17b Settings panel and IME restore | the Settings panel opens from the palette or the rail (its own row: every restore row below is NO-SIGNAL without it); closing it gives the keyboard back to the editor and to the terminal, and returns input to whatever owned it before it opened - the tree, the side panel and the no-keyboard close each have their own row; the completion popup still commits after a Settings visit; the Esc and Tab accept guards | y | y | - | SETTINGS-PANEL-OPEN, KPINSET-IME, KPINSET-IME-VIS, SETTINGS-IME-TERM, SETTINGS-IME-TERM-VIS, SETTINGS-FOCUS-TREE, SETTINGS-FOCUS-PANEL, SETTINGS-FOCUS-RESTORE-CTL, SETTINGS-FOCUS-NOKB, SETTINGS-FOCUS-NOKB-CTL, ASP-WARMUP, ACCEPT-SETTINGS-POPUP-IMEUP, ACCEPT-SETTINGS-POPUP-IMEUP-MID, ACCEPT-SETTINGS-POPUP-IMEDOWN, ASP-ESC-GUARD, ASP-TAB-GUARD, ASP-FILE |
 | F18 bracket jump, outline | Ctrl+Shift+\ | y | - | - | F18-BRACKET, F18-OUTLINE, BRACKET-JUMP-CHANNEL (PRECONDITION: channel=ready counted from logcat before the four cases, resn so MANUAL with NO-SIGNAL and never a pass - a stale or release build says it measured nothing instead of reporting bracket findings), BRACKET-JUMP-SAME (a '[' jumps to its partner), BRACKET-JUMP-STRING and BRACKET-JUMP-COMMENT (a bracket inside a string or a comment must not jump), BRACKET-JUMP-NONE (the 's' of s$U(p[q]r) must not jump) - all four in one pass, so case 1 is the positive control for cases 2-4 and no mutation build is needed |
@@ -144,7 +144,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F13 extra grammars: 11 ids, 11 emissions
 - F14 Python LSP: 4 ids, 10 emissions
 - F15 snippets with tab stops: 3 ids, 3 emissions
-- F16 markdown preview: 3 ids, 3 emissions
+- F16 markdown preview: 7 ids, 7 emissions
 - F17 settings.json live apply: 5 ids, 9 emissions
 - F17b Settings panel and IME restore: 17 ids, 41 emissions
 - F18 bracket jump, outline: 7 ids, 11 emissions
@@ -182,6 +182,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - caret_rows.sh: 31 of 31 ids named
 - debug_rows.sh: 3 of 6 ids named; unlisted: DBG1-CONTROL, DBG3, DBG3-CONTROL
 - f13_grammar_rows.sh: 11 of 13 ids named; unlisted: F13BROKEN, F13CTL
+- f16_preview_rows.sh: 4 of 4 ids named
 - f19_pair.inc.sh: 2 of 2 ids named
 - fold_rows.sh: 20 of 20 ids named
 - folder_open_rows.sh: 3 of 3 ids named
@@ -222,5 +223,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 30 scripts emit ids no feature row touches at all (251 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, picker_initial_uri_probe.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 47 feature rows naming 398 ids in 774 emissions; the scripts emit 825 ids in 1347 emissions, so 427 ids are named by no feature row and are listed by script above.
+Counted at this tree: 47 feature rows naming 402 ids in 778 emissions; the scripts emit 829 ids in 1351 emissions, so 427 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->
