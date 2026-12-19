@@ -7,9 +7,15 @@ on:
   workflow_dispatch:
 
 # A newer build on the same ref supersedes an older one still running.
+# A BUILD THAT IS CANCELLED IS A BUILD THAT MEASURED NOTHING, AND THE GATE CITES BUILDS. With cancel-in-progress on, the
+# landing branch cancelled its own evidence: on 2026-12-20 four builds in a row were cancelled by the next push, so no
+# build of any sha finished, nothing could be certified, and every row run that named a build named a cancelled one -
+# the same defect class as a check that claims a population it never scanned, wearing the costume of resource hygiene.
+# THE LANDING BRANCH QUEUES INSTEAD. A pull-request or other branch keeps the cancel, because there a superseded build
+# has no reader; on main and the landing branch the build of a sha IS the evidence for that sha and has to complete.
 concurrency:
   group: build-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/qa/land-keyboard-flow') }}
 
 jobs:
   build:
