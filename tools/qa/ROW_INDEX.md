@@ -15,7 +15,7 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 460 carry a guard, 234 derived, 226 proximity (49%), and 15 of the proximity rows name the default the row does read. Of the derived rows, 66 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+Counts, computed from the rows below: 459 carry a guard, 234 derived, 225 proximity (49%), and 15 of the proximity rows name the default the row does read. Of the derived rows, 66 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
 The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1361 rows below, 564 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 778 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
@@ -1072,7 +1072,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R15a-COLD | r15a_rows.sh | 109 | asserting | - | - | - |
 | R15a-PYSTATUS | r15a_rows.sh | 121 | asserting | - | - | - |
 | R15a-REOPEN | r15a_rows.sh | 117 | asserting | - | - | - |
-| R15a-SPLIT | r15a_rows.sh | 147 | manual | - | - | - |
+| R15a-SPLIT | r15a_rows.sh | 154 | asserting | - | - | - |
 | R15a-VIEW-FILE | r15a_rows.sh | 103 | asserting | - | - | - |
 | R15a-VIEW-TEXT | r15a_rows.sh | 101 | asserting | - | - | - |
 | R15a-WARM | r15a_rows.sh | 113 | asserting | - | - | - |

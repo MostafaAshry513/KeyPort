@@ -144,7 +144,14 @@ res R15a-WIDTH "small width 480x960 and short height 1080x600: status bar presen
 adb shell am start -n $PKG/.MainActivity --windowingMode 3 >/dev/null 2>&1; echo "split-screen windowingMode 3 start rc=$?" >> "$OUT/results.md"; sleep 4; shot 325-splitscreen-try
 adb shell am start -n com.android.settings/.Settings --windowingMode 4 >/dev/null 2>&1; sleep 3; shot 326-splitscreen-pair
 adb shell input keyevent 3; sleep 1; adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 2; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3; shot 327-landscape; adb shell settings put system user_rotation 0
-resm R15a-SPLIT "split-screen / landscape attempts leave the app alive (resizeableActivity); judge 325-327" 1 "325..327 png"
+# THE APP IS ALIVE AFTER THE SPLIT/LANDSCAPE ATTEMPTS IS A DUMP FACT, NOT A SCREENSHOT: the dump must carry the app's
+# own package and the status line (Ln N, Col N) the app's chrome draws. The screen is read after the landscape
+# attempt; a dead app leaves no package nodes and no status line. (The Code editor node is not required: with no
+# document open the active tab is Welcome and the editor node is absent while the app is alive.)
+texts s327 >/dev/null
+S327PKG=$(grep -o 'package="app.keyport.ide"' "$OUT/s327.xml" 2>/dev/null | wc -l)
+S327ST=$(status s327)
+res R15a-SPLIT "split-screen / landscape attempts leave the app alive (dump after the landscape attempt: app package nodes $S327PKG, status '${S327ST:-none}')" $([ "$S327PKG" -ge 1 ] && [ -n "$S327ST" ] && echo 1 || echo 0) "s327.xml 325..327 png"
 
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 kill $LCPID 2>/dev/null
