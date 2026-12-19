@@ -189,6 +189,14 @@ ENTRIES = [
     # onTouchEvent, so both rows red on their own evidence.
     ('term_scroll_rows.sh', 'tools/qa/mutations/touch-scroll-off.patch', 'EXPECT=noscroll', '',
      '', 'rows:TERMSCROLL-DOWN=FAIL,TERMSCROLL-UP=FAIL'),
+    # Job control in the local shell: does ash have a controlling terminal. There is no patch that takes job control
+    # away honestly - it is a property of the pty the termux JNI builds and of the shell's stdin, not a code path in
+    # this tree that can be inverted - so this leg carries no mutation and says why instead of inventing one. Its red
+    # is the product's: a shell without a controlling terminal prints "jobs: not found", which is the shape the
+    # predicate's selftest already covers.
+    ('term_jobs_rows.sh', '', '', 'no mutation exists that removes job control without faking the pty or the shell: '
+     'it is the termux JNI that makes the slave the controlling terminal, and a patch to this tree cannot change that '
+     'without also changing what the row reads', '', 'green:3'),
     # The corrected F19 pair as it ships, on a branch cut from the tree under test. A control branch is never
     # cut from a historical branch that happens to carry the right script: the thing being mutated has to be
     # the thing that is correct. kp-f19-roundtrip was 80 commits behind main and still held the pre-fix encode
