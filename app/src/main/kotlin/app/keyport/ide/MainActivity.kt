@@ -1354,7 +1354,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         filePickerOpen = savedInstanceState?.getBoolean("keyport.filePickerOpen", false) ?: false
         savePickerOpen = savedInstanceState?.getBoolean("keyport.savePickerOpen", false) ?: false
         if (folderPickerOpen || filePickerOpen) {
-            android.util.Log.i("KeyPort", "picker.flags restored folder=$folderPickerOpen file=$filePickerOpen")
+            android.util.Log.i("KeyPort", "picker.flags restored folder=$folderPickerOpen file=$filePickerOpen save=$savePickerOpen")
         }
         // Says once that this build writes the structured line at all. Without it a row that sees no op= line
         // cannot tell "the action never ran" from "this build has no instrumentation", and those are different
