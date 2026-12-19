@@ -760,9 +760,38 @@ def build_record_from_dir(path):
     return read
 
 
+def build_disagreement(rec, rec_err, entry, product_at=None):
+    """Why this run cannot stand for the entry's build, or "" when it can.
+
+    A MISSING RECORD IS A REASON, NOT AN OBJECT TO CALL. post mode died with AttributeError on a real run: the build
+    record had not been fetched, so rec was None and rec_err was None, and the comparison called .get() on nothing. It
+    only reached that line because the entry already carried another reason, so the crash was hiding behind a stale
+    entry - the worst place for one, because the line it replaced was the answer.
+    """
+    if rec_err:
+        return "the build this run tested cannot be read (%s)" % rec_err
+    if rec is None:
+        return "the build record for this run is missing, so the build it tested cannot be compared"
+    if int(rec.get("build") or 0) != int(entry.get("build_run") or 0):
+        return "it tested build %s, not the entry's %s" % (rec.get("build"), entry.get("build_run"))
+    if entry.get("product_tree"):
+        pt = product_at(rec.get("sha")) if (product_at and rec.get("sha")) else None
+        if pt is None:
+            return ("the product tree of build %s's commit (%s) cannot be resolved here"
+                    % (rec.get("build"), str(rec.get("sha"))[:8]))
+        if str(entry["product_tree"]) != pt:
+            return "it tested product tree %s, not the entry's %s" % (pt[:8], str(entry["product_tree"])[:8])
+    return ""
+
+
 def ledger_from_dir(path, script):
     """The same reading from a results.md on disk, for a host with no network. NOT bound to a run id."""
+    # THE LAYOUT `gh run download -D` ACTUALLY PRODUCES. Each artifact unpacks into a directory named after it, so the
+    # file lands at <dir>/results-<script>/results.md - a shape this reader did not try, which is why the documented
+    # post mode reported "no results.md for gate_walk.sh in /tmp/ledger505" for four entries on a download that held all
+    # four. Both layouts are accepted because both are real: the flat one is what a hand-assembled directory looks like.
     for cand in (os.path.join(path, "%s.md" % script), os.path.join(path, "results-%s.md" % script),
+                 os.path.join(path, "results-%s" % script, "results.md"),
                  os.path.join(path, script, "results.md")):
         if os.path.exists(cand):
             with open(cand, encoding="utf-8", errors="replace") as f:
@@ -1544,17 +1573,9 @@ def post_check(workflow, path, scripts_dir=SCRIPTS, run=None, out=sys.stdout, le
                            % (len(wrote), len(tree_ids), ", ".join(absent[:6])))
         if not run_commit:
             why.append("the commit this run checked out is not known, so the entry could not say which bytes ran")
-        if rec_err:
-            why.append("the build this run tested cannot be read (%s)" % rec_err)
-        elif int(rec.get("build") or 0) != int(e.get("build_run") or 0):
-            why.append("it tested build %s, not the entry's %s" % (rec.get("build"), e.get("build_run")))
-        elif e.get("product_tree"):
-            pt = product_at(rec.get("sha")) if rec.get("sha") else None
-            if pt is None:
-                why.append("the product tree of build %s's commit (%s) cannot be resolved here"
-                           % (rec.get("build"), str(rec.get("sha"))[:8]))
-            elif str(e["product_tree"]) != pt:
-                why.append("it tested product tree %s, not the entry's %s" % (pt[:8], str(e["product_tree"])[:8]))
+        build_why = build_disagreement(rec, rec_err, e, product_at)
+        if build_why:
+            why.append(build_why)
         if why:
             # A DEAD END THAT DOES NOT SAY ITS EXIT COSTS A ROUND TRIP BETWEEN THREE PEOPLE. pal_rail_rows.sh's entry is
             # basis solo on an older build, so no gate run can ever re-certify it - the line named the refusal and left
@@ -1563,7 +1584,7 @@ def post_check(workflow, path, scripts_dir=SCRIPTS, run=None, out=sys.stdout, le
             if str(e.get("basis")) == "solo":
                 why.append("this entry is basis solo, so only a solo pass of %s can re-certify it: run the script on the "
                            "current build and write the entry fresh, the way merged_flip's was" % s)
-            elif rec.get("build") and int(rec.get("build") or 0) != int(e.get("build_run") or 0):
+            elif rec and rec.get("build") and int(rec.get("build") or 0) != int(e.get("build_run") or 0):
                 why.append("its build_run %s is not the build this run tested and a gate run does not carry an entry "
                            "across builds: run the script solo on the current build and write the entry fresh"
                            % e.get("build_run"))
@@ -1629,6 +1650,42 @@ SELFTEST_WF = """jobs:
 ASSERTION_LINE = re.compile(r'(^|\s)(PASS|FAIL|ok|WRONG)(\s|$)')
 
 
+def self_test_artifact_layout_and_missing_record():
+    """(name, ok) for the two shapes that made --mode post unusable on a real download.
+
+    Both are asserted here rather than through a fake run: the layout is a directory shape and the crash is a function
+    of two arguments, so neither needs a network, a token or a run id to be decided.
+    """
+    import tempfile as _tf, shutil as _sh
+    out = []
+    d = _tf.mkdtemp(prefix="gec-post-")
+    try:
+        for s in ("a_rows.sh", "b_rows.sh"):
+            os.makedirs(os.path.join(d, "results-%s" % s))
+            with open(os.path.join(d, "results-%s" % s, "results.md"), "w", encoding="utf-8") as f:
+                f.write("| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n| A-1 | x | PASS | a.png |\n")
+        got = ledger_from_dir(d, "a_rows.sh")
+        out.append(("a ledger is found inside the artifact directory gh run download makes",
+                    bool(got and got.get("pass"))))
+        flat = _tf.mkdtemp(prefix="gec-flat-")
+        try:
+            with open(os.path.join(flat, "a_rows.sh.md"), "w", encoding="utf-8") as f:
+                f.write("| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n| A-1 | x | PASS | a.png |\n")
+            out.append(("the flat layout is still read", bool(ledger_from_dir(flat, "a_rows.sh").get("pass"))))
+        finally:
+            _sh.rmtree(flat, ignore_errors=True)
+    finally:
+        _sh.rmtree(d, ignore_errors=True)
+    out.append(("a missing build record is a reason, not an AttributeError",
+                build_disagreement(None, None, {"build_run": 50527437986})
+                .startswith("the build record for this run is missing")))
+    out.append(("a matching build record raises no reason",
+                build_disagreement({"build": 5}, None, {"build_run": 5}) == ""))
+    out.append(("a record for another build is a reason",
+                bool(build_disagreement({"build": 4}, None, {"build_run": 5}))))
+    return out
+
+
 def self_test_counted():
     """Run the self-test with its output captured, and refuse a footer that disagrees with the lines it printed.
 
@@ -1662,6 +1719,9 @@ def self_test():
         nonlocal extra
         print(line)
         extra += 1
+
+    for _name, _ok in self_test_artifact_layout_and_missing_record():
+        inline_ok("  %s %s" % ("ok  " if _ok else "FAIL", _name))
 
     # THE CACHE'S TWO LOAD-BEARING REFUSALS, ASSERTED AT THE CLI AND NOT ONLY INSIDE verify(). A prepush pass reads the
     # EXIT CODE, so "the cache is not usable" has to be its own code (2) rather than a message a human might miss, and
