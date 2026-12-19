@@ -272,9 +272,14 @@ dbg4() {
   S3=$(marks5)
   fkey $F6; waitmark m8 25; sleep 2; shot dbg4-cont
   S4=$(marks5)
-  local kin=0
+  local kin=0 kout=0
   [ "$SSH" = 0 ] && echo "$S1" | grep -q 'm5=1 m6=0 m7=0 m8=0' && echo "$S2" | grep -q 'm5=1 m6=1 m7=0 m8=0' && kin=1
   V_IN=$kin
+  # Step-out: after Shift+F11 the program must be paused on the line after the call, which the app now says in
+  # op=debug result=paused line=N (DebugKeys.pausedLine). A dead Shift+F11 leaves it on the body line it was on.
+  PL=$(grep 'op=debug result=paused' "$OUT/logcat-full.txt" 2>/dev/null | tail -1 | tr -d '\r')
+  [ "$SSH" = 0 ] && echo "$PL" | grep -q 'line=6' && kout=1
+  V_OUT=$kout
   DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); at the stop: $S1 (expect m5 only); after three F11: $S2 (expect m6, and m7/m8 NOT yet - a build that steps over the call shows m8 here, a dead key shows m6=0); after Shift+F11: $S3 (evidence only, no verdict); after F6: $S4 (expect m8)"
 }
 
@@ -340,7 +345,7 @@ if [ "${DBG_EXPECT_RED:-0}" = 1 ]; then
     dbg4
     if [ -n "$NOSIG" ]; then
       resn DBG4 "F11 steps into the call (the body's first line runs, the line after the call does not)" "$NOSIG"
-      resn DBG5 "Shift+F11 steps back out of the call: no predicate yet (see the note on the asserting branch)" "$NOSIG"
+      resn DBG5 "Shift+F11 steps back out of the call: the app reports the paused line as the line after the call" "$NOSIG"
     else
       res DBG4 "F11 steps into the call (the body's first line runs, the line after the call does not) ($DETAIL)" $V_IN "dbg4-*.png"
       res DBG4-CONTROL "control: F11 against a build whose step keys are not wired must FAIL (row verdict: $([ "$V_IN" = 1 ] && echo PASS || echo FAIL))" $([ "$V_IN" = 0 ] && echo 1 || echo 0) "$DETAIL"
@@ -356,7 +361,8 @@ if [ "${DBG_EXPECT_RED:-0}" = 1 ]; then
         res DBG7 "Shift+F5 re-runs the last command, not the file that is open now ($DETAIL)" $V7 "dbg7-*.png"
         res DBG7-CONTROL "control: Shift+F5 against a build whose rerun key is not wired must FAIL (row verdict: $([ "$V7" = 1 ] && echo PASS || echo FAIL))" $([ "$V7" = 0 ] && echo 1 || echo 0) "$DETAIL"
       fi
-      resm DBG5 "Shift+F11 steps back out of the call: NO PREDICATE YET. The step-out state is in this row's evidence ($S3 after Shift+F11) but nothing separates 'returned from f' from 'stepped into the open() call inside f' - pdb treats r from a line containing a call as entering that call, measured in debug_row_selftest. A body that writes a marker needs a call, and a call is what breaks the predicate, so this needs a different signal (the debugger's current line, which the app does not expose)." "dbg4-*.png"
+      res DBG5 "Shift+F11 steps back out of the call: the app reports the paused line as 6, the line after the call (last op=debug: '$PL'; marks $S3)" $V_OUT "dbg4-*.png"
+      res DBG5-CONTROL "control: Shift+F11 against a build whose step-out key is not wired must FAIL (row verdict: $([ "$V_OUT" = 1 ] && echo PASS || echo FAIL))" $([ "$V_OUT" = 0 ] && echo 1 || echo 0) "last op=debug: '$PL'"
     fi
   fi
 else
@@ -372,7 +378,7 @@ else
   dbg4
   if [ -n "$NOSIG" ]; then
     resn DBG4 "F11 steps into the call (the body's first line runs, the line after the call does not)" "$NOSIG"
-    resn DBG5 "Shift+F11 steps back out of the call: no predicate yet (see the note on the asserting branch)" "$NOSIG"
+    resn DBG5 "Shift+F11 steps back out of the call: the app reports the paused line as the line after the call" "$NOSIG"
   else
     res DBG4 "F11 steps into the call (the body's first line runs, the line after the call does not) ($DETAIL)" $V_IN "dbg4-*.png"
     dbg6
@@ -381,7 +387,7 @@ else
     dbg7
     if [ -n "$NOSIG" ]; then resn DBG7 "Shift+F5 re-runs the last command, not the file that is open now" "$NOSIG"
     else res DBG7 "Shift+F5 re-runs the last command, not the file that is open now ($DETAIL)" $VERDICT "dbg7-*.png"; fi
-    resm DBG5 "Shift+F11 steps back out of the call: NO PREDICATE YET. The step-out state is in this row's evidence ($S3 after Shift+F11) but nothing separates 'returned from f' from 'stepped into the open() call inside f' - pdb treats r from a line containing a call as entering that call, measured in debug_row_selftest. A body that writes a marker needs a call, and a call is what breaks the predicate, so this needs a different signal (the debugger's current line, which the app does not expose)." "dbg4-*.png"
+    res DBG5 "Shift+F11 steps back out of the call: the app reports the paused line as 6, the line after the call (last op=debug: '$PL'; marks $S3)" $V_OUT "dbg4-*.png"
   fi
 fi
 printf '\n' >> "$OUT/results.md"
