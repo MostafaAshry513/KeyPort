@@ -281,43 +281,11 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
 
-      - name: AVD cache
-        uses: actions/cache@v4
-        id: avd-cache
-        with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
-
-      - name: Create AVD and generate snapshot for caching
-        if: steps.avd-cache.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: ${{ inputs.api_level || '34' }}
-          arch: x86_64
-          target: google_apis
-          profile: pixel_6
-          force-avd-creation: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: false
-          script: echo "Generated AVD snapshot for caching."
-
-      # The lookup's own post-job save is skipped when the rows fail, and a cache key is reserved
-      # repo-wide on first save, so branches whose first run fails would cold-boot forever.
-      - name: Save the AVD snapshot cache even when the rows fail
-        if: always() && steps.avd-cache.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
-
-      # THE SYSTEM IMAGE IS THE ONE DOWNLOAD THAT GATES EVERY ROW, AND IT WAS NEVER CACHED. The AVD snapshot above is
-      # cached; the SDK package the emulator boots from is not, so every rows job pulled it again through sdkmanager
-      # before it could start. On 2026-12-14 that download died mid-package ("Premature EOF" preparing the Google APIs
+      # THE SYSTEM IMAGE IS THE ONE DOWNLOAD THAT GATES EVERY ROW, AND IT WAS NEVER CACHED. The AVD snapshot below is
+      # cached, but only under a key that carries the branch name - so on a branch whose AVD cache misses, the step that
+      # creates the snapshot boots an emulator and pulls this image BEFORE anything below it runs. That is why these two
+      # steps sit ABOVE the AVD cache and not beside the rows step: on a cold branch the install and its single retry
+      # have to happen first, or the pull that loses a leg happens in the snapshot step and the cache never helps. On 2026-12-14 that download died mid-package ("Premature EOF" preparing the Google APIs
       # x86_64 system image) and run 49416639886 spent a whole job learning nothing: the emulator never booted, the
       # script never started, and the row gate refused on an empty directory. So it is cached here, with a hand-bumped
       # version in the key - a truncated restore under a stable key would be a permanent red that reads as a device
@@ -379,6 +347,40 @@ jobs:
             exit 1
           fi
           echo "system image: installed fresh at $img"
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      # The lookup's own post-job save is skipped when the rows fail, and a cache key is reserved
+      # repo-wide on first save, so branches whose first run fails would cold-boot forever.
+      - name: Save the AVD snapshot cache even when the rows fail
+        if: always() && steps.avd-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
 
       - name: Run split rows on pinned APK
         uses: reactivecircus/android-emulator-runner@v2
