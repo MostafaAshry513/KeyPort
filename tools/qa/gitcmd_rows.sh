@@ -11,6 +11,11 @@
 # compare that line with what `git log` prints on the server, and the "Enter shows the commit" half names its document
 # after the hash ("git show <hash>.txt"), which a dump carries.
 #
+# THE COMMIT ROUTE IS READ ON THE SERVER TOO. GITCMD-COMMIT types a message into the palette's commit row and then asks
+# git what happened: the recorded subject, the commit count, the working tree, and HEAD's copy of the changed file. A
+# build whose commit drops -a lands the message and leaves the change behind, which is the mutation the second leg runs
+# (tools/qa/mutations/git-commit-no-all.patch).
+#
 # WHAT MAKES THE ROWS ABLE TO FAIL. Every expected string is read from the server repo at run time (hash, date,
 # author, subject, commit count), so a hardcoded list cannot satisfy them, and the ORDER row fails a build that prints
 # the log backwards or shows the same commit twice. EXPECT=stub runs the same steps against a build whose parseLog
@@ -30,6 +35,10 @@ gitcmd_order_ok() { # newest-node  older-node -> both present, and the newest ap
   { [ -n "$1" ] && [ -n "$2" ] && [ "$1" -lt "$2" ]; } && echo 1 || echo 0; }
 gitcmd_title_ok() { # occurrences-of-title -> the document named after the hash was opened
   { [ "${1:-0}" -ge 1 ]; } && echo 1 || echo 0; }
+gitcmd_commit_ok() { # subject want count-after count-want porcelain-lines head-has
+  # The only thing that can say a commit happened is the repository: the message is what git recorded, the count moved
+  # by exactly one, nothing is left in the working tree, and the line the fixture appended is in HEAD's copy of the file.
+  { [ -n "$1" ] && [ "$1" = "$2" ] && [ "$3" = "$4" ] && [ "$5" = 0 ] && [ "$6" -ge 1 ]; } && echo 1 || echo 0; }
 # The guard sits above the library sources and every adb call on purpose: gitcmd_selftest.sh runs with no device, and
 # a selftest that needs one proves nothing about the predicate it is testing.
 # A `case` rather than `[ ... = 1 ]`: mutation_harness.py --helper flips the first comparison it finds in the declared
@@ -193,6 +202,30 @@ else
   # and the row says so instead of implying it read the diff.
   res GITCMD-LOG-SHOW "Enter on the log row opens that commit, in a document named after the hash it opened ('$TITLE'; the body is not asserted)" \
     $(gitcmd_title_ok "$(line_count gshow "$TITLE")") "gshow.xml: '$TITLE' x$(line_count gshow "$TITLE"); frame gitcmd-show.png"
+fi
+
+# ===== the commit route: the message reaches the repository, and the tracked change leaves the working tree =====
+# The tree is dirtied here, after the log rows have read it clean, so those rows keep measuring a clean repo. The app's
+# own toast ("Commit...") is written before the command runs and cannot say a commit happened; the server can, so every
+# half of this row is read there: the message git recorded, the commit count, the working tree, and HEAD's copy of the
+# file the fixture changed.
+MSG="gitcmd commit GITCMD43"
+sudo -u qa bash -c 'printf "four\n" >> /home/qa/gitcmd/log.txt'
+BEFORE=$(SRV rev-list --count HEAD 2>/dev/null)
+DIRTYB=$(SRV status --porcelain 2>/dev/null | wc -l)
+markl; palcmd "Git: Commit All Tracked"; sleep 3; hidekb; dump gcommit; shot gitcmd-commit-prompt
+if [ ! -s "$OUT/gcommit.xml" ] || ! grep -q 'Commit message' "$OUT/gcommit.xml"; then
+  resn GITCMD-COMMIT "the git palette's commit row takes a message and the repository shows the commit it made ('$MSG')" \
+    "gcommit.xml carries no 'Commit message' prompt, so the route was never entered (dirty entries before: $DIRTYB, commits: $BEFORE)"
+else
+  txt "$MSG"; key enter; sleep 8
+  SUBJ=$(SRV log -1 --pretty=%s 2>/dev/null)
+  AFTER=$(SRV rev-list --count HEAD 2>/dev/null)
+  PORC=$(SRV status --porcelain 2>/dev/null | wc -l)
+  HEADHAS=$(SRV show HEAD:log.txt 2>/dev/null | grep -c '^four$')
+  res GITCMD-COMMIT "the git palette's commit row commits the tracked change: the repository's newest subject is the message typed ('$MSG'), the count moved by one, the working tree is clean, and HEAD's log.txt carries the appended line" \
+    $(gitcmd_commit_ok "$SUBJ" "$MSG" "$AFTER" "$((BEFORE + 1))" "$PORC" "$HEADHAS") \
+    "server: HEAD subject '${SUBJ:-none}', commits $BEFORE -> ${AFTER:-?}, dirty entries after: ${PORC:-?}, 'four' in HEAD:log.txt x${HEADHAS:-0}; frame gitcmd-commit-prompt.png"
 fi
 
 # The stub leg states what it is for: the mutation drops the subject field, so the two rows that read the subject must
