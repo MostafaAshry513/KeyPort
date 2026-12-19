@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# KeyPort picker-guard rows: one picker at a time, and the flag is released when a picker is cancelled.
+# Usage: picker_guard_rows.sh app-debug.apk out-dir
+#
+# THE DEFECT THESE ROWS EXIST FOR. Both pickers had no in-flight guard: every launch site called the launcher
+# directly and nothing recorded that a picker was already open, so a held chord could queue a second launch and the
+# user came back from USE THIS FOLDER and ALLOW to another picker with the folder already granted. The fix is a flag
+# set on launch and cleared in the result callback. The flag's other half is the failure mode with the worst user
+# experience in the change: a flag that is never cleared turns Ctrl+O and Ctrl+Shift+O dead for the whole session, and
+# no row we had would catch it. That is what PICKER-CANCEL-RELEASE and PICKER-FILE-CANCEL-RELEASE measure.
+#
+# WHY PICKER-ONE-LAUNCH CAN COME BACK NO-SIGNAL, SAID UP FRONT. The chord is injected three times in quick succession,
+# and the picker takes focus almost immediately - so the second and third key events usually reach documentsui, not the
+# app. When that happens the row has measured "three chords produced one picker" without ever exercising the guard, and
+# it says so instead of passing: the app's own per-key line ("key-log=all" builds log every key they receive) is what
+# tells the two cases apart, and the guard's own line ("folder.picker ignored, one is already open") is the evidence
+# that it acted. A row that passed on the picker count alone would pass on a build with no guard at all.
+APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), res(): the cells, flattened at assembly
+. "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression
+. "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured
+stamp_provenance || true
+anr_suppress "$OUT" setup || true
+adb wait-for-device
+CTRL=113; SHIFT=59
+ctrl()   { adb shell input keycombination $CTRL 43; sleep 1; }          # Ctrl+O, the file picker
+cshift() { adb shell input keycombination $CTRL $SHIFT 43; sleep 1; }   # Ctrl+Shift+O, the folder picker
+back()   { adb shell input keyevent 4; sleep 1.5; }
+# A ROW THAT CANNOT MEASURE SAYS SO, in the shape the other members use for it.
+resns() { # id feature why
+  row_flatten "$1"; local i0=$ROWCELL
+  row_flatten "$2"; local f0=$ROWCELL
+  row_flatten "$3"; local e0=$ROWCELL
+  printf '| %s | %s | NO-SIGNAL | %s |\n' "$i0" "$f0" "$e0" >> "$OUT/results.md"; echo "$1 NO-SIGNAL"
+}
+# starts PATTERN : how many activity starts of that action are in the log window, and the lines themselves in the evidence
+starts() { grep -cE "act=android.intent.action.$1" "$OUT/logcat-full.txt" 2>/dev/null || echo 0; }
+applines() { grep -c "$1" "$OUT/logcat-full.txt" 2>/dev/null || echo 0; }
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; exit 1; }
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+trap 'kill $LCPID 2>/dev/null' EXIT
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20
+# documentsui is force-stopped first so a leftover picker window from an earlier session cannot be read as this run's.
+adb shell am force-stop com.google.android.documentsui; sleep 1
+
+# ---- PICKER-ONE-LAUNCH: three chords in quick succession, one folder picker.
+: > "$OUT/window-one.txt"
+adb logcat -c
+adb shell "input keycombination $CTRL $SHIFT 43; input keycombination $CTRL $SHIFT 43; input keycombination $CTRL $SHIFT 43"
+sleep 6
+adb shell dumpsys window > "$OUT/window-one.txt" 2>/dev/null
+one=$(starts OPEN_DOCUMENT_TREE)
+launched=$(applines 'folder.picker launched')
+ignored=$(applines 'folder.picker ignored')
+if [ "$one" = 1 ] && [ "$ignored" -ge 1 ]; then
+  res PICKER-ONE-LAUNCH "three Ctrl+Shift+O chords in one injection give one folder picker, and the guard says it refused the rest" 1 \
+    "OPEN_DOCUMENT_TREE starts=$one folder.picker launched=$launched ignored=$ignored window-one.txt"
+elif [ "$one" = 1 ]; then
+  resns PICKER-ONE-LAUNCH "three Ctrl+Shift+O chords in one injection give one folder picker, and the guard says it refused the rest" \
+    "one picker and no guard line: OPEN_DOCUMENT_TREE starts=1 launched=$launched ignored=0, so the extra chords reached documentsui and not the app - the picker count alone does not exercise the guard (window-one.txt)"
+else
+  res PICKER-ONE-LAUNCH "three Ctrl+Shift+O chords in one injection give one folder picker, and the guard says it refused the rest" 0 \
+    "OPEN_DOCUMENT_TREE starts=$one (expected 1) folder.picker launched=$launched ignored=$ignored window-one.txt"
+fi
+
+# ---- PICKER-CANCEL-RELEASE: cancel a folder picker with Back, and the next chord must open one again.
+back
+sleep 1
+adb logcat -c
+cshift
+sleep 6
+two=$(starts OPEN_DOCUMENT_TREE)
+res PICKER-CANCEL-RELEASE "cancelling the folder picker with Back releases the guard, so the next Ctrl+Shift+O opens a picker again" \
+  $([ "$two" -ge 1 ] && echo 1 || echo 0) \
+  "after Back, OPEN_DOCUMENT_TREE starts=$two (expected 1: the flag was cleared by the cancelled result; 0 would mean both open commands are dead for the session)"
+back; sleep 1
+
+# ---- PICKER-FILE-CANCEL-RELEASE: the same for Ctrl+O and the file picker.
+adb logcat -c
+ctrl
+sleep 6
+one_file=$(starts 'OPEN_DOCUMENT([^_]|$)')
+back; sleep 1
+adb logcat -c
+ctrl
+sleep 6
+two_file=$(starts 'OPEN_DOCUMENT([^_]|$)')
+res PICKER-FILE-CANCEL-RELEASE "cancelling the file picker with Back releases its guard, so the next Ctrl+O opens a picker again" \
+  $([ "$one_file" -ge 1 ] && [ "$two_file" -ge 1 ] && echo 1 || echo 0) \
+  "first Ctrl+O starts=$one_file, after Back the second starts=$two_file (both expected >= 1)"
+back 2>/dev/null
+echo "picker_guard_rows done"

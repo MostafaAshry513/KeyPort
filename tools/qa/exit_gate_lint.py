@@ -42,6 +42,10 @@ DECLARED = [
     'landscape_rows.sh',
     'pal_rail_rows.sh',
     'paste_rows.sh',
+    # Added with its registration: the picker-guard rows write a results.md ledger, and the one line of theirs that
+    # ends the run is the install abort every row script carries (55 of them, in this spelling) - a setup failure, not a
+    # verdict on a row. Nothing in the script judges its own FAIL rows.
+    'picker_guard_rows.sh',
     'pty_rows.sh',
     'python_lsp_rows.sh',
     'qa_features.sh',

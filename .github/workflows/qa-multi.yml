@@ -28,7 +28,7 @@ on:
         # EVERY GROUP IN THE PREP TABLE IS LISTED HERE. A choice input rejects a value it does not list, so a group the
         # table knows and this list does not is a group no dispatch can name - the same unreachable-script shape wf_lint
         # exists to catch, one layer out. The two lists are one edit.
-        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'r07', 'cert', 'cert2', 'term', 'termb', 'probe', 'persist', 'bigfile', 'remote', 'rotate', 'anrcell']
+        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'r07', 'cert', 'cert2', 'term', 'termb', 'probe', 'picker', 'persist', 'bigfile', 'remote', 'rotate', 'anrcell']
       scripts:
         description: Space-separated QA scripts under tools/qa, each runs in its own parallel job (max 4); ignored when group is not none
         required: true
@@ -158,6 +158,13 @@ jobs:
               'termb': ['term_notice_ungranted.sh', 'terminal_switch_control.sh', 'land_keyboard_flow.sh'],
               # A probe with no rows of its own: named so a dispatch can run it and so wf_lint can see it is reachable.
               'probe': ['picker_initial_uri_probe.sh'],
+              # THE PICKER GUARD ROWS, WHICH NOTHING RAN. One picker per chord burst, and the flag released when a picker is
+              # cancelled - the failure mode no row could see, because a flag that is never cleared turns Ctrl+O and
+              # Ctrl+Shift+O dead for the rest of the session. Its own group rather than a member of another: the rows need
+              # a documentsui force-stop and a window dump that no other group's script sets up, and a group is the
+              # population a certificate can name. The dispatch options list above carries 'picker' in this same edit -
+              # a group the table knows and the options do not is a group no dispatch can name, and wf_lint refuses that.
+              'picker': ['picker_guard_rows.sh'],
               # The persistence and large-file arms, each its own group so a solo pass can run one at a time - which is
               # how they are dispatched today, by name through the scripts input that nothing records.
               'persist': ['persist_rows.sh'],
@@ -272,7 +279,7 @@ jobs:
       # below, and a script that is NOT on the list must have a remote row or it is paying for nothing.
       - name: Throwaway sshd for the remote split rows (runner only, never the user's VPS)
         if: >-
-          !contains(fromJSON('["fold_rows.sh","landscape_rows.sh","pty_rows.sh","qa_features.sh","qa_touch.sh","r15a_rows.sh","r16_rows.sh","tree_rows.sh","fold_mc_rows.sh","f13_grammar_rows.sh","pty_resize_rows.sh","ux1_rows.sh","term_chords_rows.sh","stack_restore_rows.sh","caret_rows.sh","r07_rows.sh","land_keyboard_flow.sh"]'), matrix.script)
+          !contains(fromJSON('["fold_rows.sh","landscape_rows.sh","pty_rows.sh","qa_features.sh","qa_touch.sh","r15a_rows.sh","r16_rows.sh","tree_rows.sh","fold_mc_rows.sh","f13_grammar_rows.sh","pty_resize_rows.sh","ux1_rows.sh","term_chords_rows.sh","stack_restore_rows.sh","caret_rows.sh","r07_rows.sh","land_keyboard_flow.sh","picker_guard_rows.sh"]'), matrix.script)
         run: |
           # EVERY COMMAND THAT CAN WAIT IS BOUNDED. Job 151185608348 sat in this step for 50 minutes and produced
           # nothing; an unbounded install is how a setup step becomes an outage.
