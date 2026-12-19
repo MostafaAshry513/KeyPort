@@ -77,7 +77,9 @@ tapt() { local xy; xy=$(text_attrs_tap "$OUT/$1.xml" "$2") || return 1; adb shel
 # grepping the whole capture three times is the defect that reddens every earlier row when a later one crashes: run
 # 48225957126 marked six good readings FAIL for one ANR. row_window_close moves the cursor after every row written.
 res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
-  if adb get-state >/dev/null 2>&1; then
+  # ROW_EXPECT_DEAD=1 IS THE ONE EXEMPTION, and it is lib/row_cells.inc.sh's: a row that records the death itself must not
+  # be failed for the death it was written to record. Without it the emitter reads its own cause as a product failure.
+  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
     alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
     crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   fi
