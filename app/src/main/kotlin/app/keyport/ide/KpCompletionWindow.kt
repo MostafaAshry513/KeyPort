@@ -20,8 +20,23 @@ class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
         // stale coordinates and can cover the IME keys (QA rotate-popup-land, run 47189600960).
         // Dismiss on any editor size change (rotation, IME toggle); the next keystroke re-triggers.
         editor.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
-            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) hide()
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) hide("layout-change")
         }
+        // THE VERTICAL FACTS A ROW CANNOT GET ANY OTHER WAY. The editor knows where the caret row is in its own
+        // coordinates and the app knows where the keyboard starts (PopupFacts, written from the insets listener), so the
+        // placement line reports caretTop, caretBottom, editorTop and imeTop together. Additive: it only adds words to a
+        // line that was already being written, and nothing here changes what the popup does.
+        setGeometry(object : EditorAutoCompletion.Geometry {
+            override fun extra(): String {
+                val loc = IntArray(2)
+                editor.getLocationOnScreen(loc)
+                val cp = editor.cursor.left()
+                val off = editor.layout.getCharLayoutOffset(cp.line, cp.column)
+                val caretTop = loc[1] + off[0].toInt()
+                return "caretTop=$caretTop caretBottom=${caretTop + editor.rowHeight}" +
+                    " editorTop=${loc[1]} imeTop=${PopupFacts.imeTopPx}"
+            }
+        })
     }
 
     override fun onKeyEvent(event: EditorKeyEvent, unsubscribe: Unsubscribe) {
@@ -30,7 +45,7 @@ class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
         if (event.eventType == EditorKeyEvent.Type.DOWN && isShowing &&
             event.keyCode == KeyEvent.KEYCODE_ESCAPE && !event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed
         ) {
-            hide()
+            hide("esc")
             event.markAsConsumed()
             return
         }
@@ -44,7 +59,7 @@ class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
             // A GC'd list (null here) falls through to sora's normal commit - the old behaviour.
             val item = lastAttachedItems?.get()?.getOrNull(pos)
             if (item != null && !matchesTypedPrefix(item.label.toString())) {
-                hide()
+                hide("enter-mismatch")
                 return // not consumed: the key reaches the editor as a plain newline/indent
             }
         }
@@ -71,4 +86,10 @@ class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
         for (ch in label) if (k < p.length && ch.lowercaseChar() == p[k].lowercaseChar()) k++
         return k == p.length
     }
+}
+
+/** The keyboard's top edge in window pixels, -1 while it is down: the one vertical fact the app has and the editor does not. */
+object PopupFacts {
+    @Volatile
+    var imeTopPx: Int = -1
 }

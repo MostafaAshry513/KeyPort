@@ -105,6 +105,21 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
     private boolean flippedAbove = false;
     /** Last popup-pos line written, so the placement log fires on a placement change and not on every frame. */
     private String lastPosLog = "";
+    /** How many dismissals have been logged, so a row can tell a second identical hide from no second hide. */
+    private int hideCount = 0;
+    /** The last reason logged while nothing was showing, so a guarded hide on every keystroke does not flood logcat. */
+    private String lastHideWhenHidden = "";
+    /**
+     * The app's own vertical facts, written beside the placement line. The editor knows where its caret row is; only
+     * the app knows where the keyboard starts. Null until the app sets it, and the line then says nothing about them.
+     */
+    public interface Geometry {
+        String extra();
+    }
+    private Geometry geometry;
+    public void setGeometry(Geometry g) {
+        this.geometry = g;
+    }
     private boolean enabled = true;
     private boolean loading = false;
     private boolean highlightMatchedLabel = true;
@@ -141,7 +156,7 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
     protected <T extends Event> void subscribeEventForHide(Class<T> clazz, Function1<T, Boolean> predicate) {
         eventManager.subscribeEvent(clazz, (event, unsubscribe) -> {
             if (predicate == null || predicate.invoke(event)) {
-                hide();
+                hide("event-" + clazz.getSimpleName());
             }
         });
     }
@@ -153,7 +168,7 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
     protected void onContentChange(@NonNull ContentChangeEvent event, @NonNull Unsubscribe unsubscribe) {
         if (event.isCausedByUndoManager() || !isEnabled()
                 || event.getAction() == ContentChangeEvent.ACTION_SET_NEW_TEXT) {
-            hide();
+            hide("content-reset");
             return;
         }
         var start = event.getChangeStart();
@@ -164,14 +179,14 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
                 if ((!editor.hasComposingText() || editor.getProps().autoCompletionOnComposing) && end.column != 0 && start.line == end.line) {
                     needCompletion = true;
                 } else {
-                    hide();
+                    hide("content-insert-skip");
                 }
                 updateCompletionWindowPosition(isShowing());
             }
             case ContentChangeEvent.ACTION_DELETE -> {
                 if (!editor.hasComposingText() && isShowing()) {
                     if (start.line != end.line || start.column != end.column - 1) {
-                        hide();
+                        hide("content-delete");
                     } else {
                         needCompletion = true;
                         updateCompletionWindowPosition();
@@ -188,7 +203,7 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         if (event.isSelected() || event.getCause() == SelectionChangeEvent.CAUSE_IME
                 || event.getCause() == SelectionChangeEvent.CAUSE_SELECTION_HANDLE || event.getCause() == SelectionChangeEvent.CAUSE_TAP
                 || event.getCause() == SelectionChangeEvent.CAUSE_SEARCH || event.getCause() == SelectionChangeEvent.CAUSE_UNKNOWN) {
-            hide();
+            hide("selection-" + event.getCause());
             return;
         }
         if (previousSelection == null) {
@@ -197,14 +212,14 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         }
         if (event.getCause() == SelectionChangeEvent.CAUSE_KEYBOARD_OR_CODE) {
             if (previousSelection.line != event.getLeft().line) {
-                hide();
+                hide("selection-line");
                 return;
             }
             if (isShowing() && Math.abs(previousSelection.column - event.getLeft().column) <= 1) {
                 if (event.getLeft().column > 0)
                     requireCompletion();
                 else
-                    hide();
+                    hide("selection-col0");
             }
         }
     }
@@ -221,7 +236,7 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
             float minVe = editor.getDpUnit() * 2000;
             float velocityX = event.getFlingVelocityX(), velocityY = event.getFlingVelocityY();
             if (Math.abs(velocityX) >= minVe || Math.abs(velocityY) >= minVe) {
-                hide();
+                hide("scroll-fling");
             }
         }
     }
@@ -238,7 +253,7 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
                     moveDown();
                     event.markAsConsumed();
                 }
-                case KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_PAGE_UP -> hide();
+                case KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_PAGE_UP -> hide("key-page");
                 case KeyEvent.KEYCODE_TAB -> {
                     if (currentSelection == -1) {
                         moveDown();
@@ -341,7 +356,7 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
                 // KeyPort: this call may not move the editor (drag, re-anchor). The caret row is off screen, so
                 // the window has no place to anchor: close it instead of dragging the editor back.
                 if (isShowing()) {
-                    hide();
+                    hide("no-anchor");
                 }
                 return;
             }
@@ -376,7 +391,9 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         String posMsg = "popup-pos rawRight=" + (rawPanelX + width) + " editorW=" + editor.getWidth()
                 + " clamped=" + clamped + " x=" + (int) panelX + " w=" + width
                 + " right=" + ((int) panelX + width) + " margin=" + (editor.getWidth() - ((int) panelX + width))
-                + " inset=" + (int) edgeInset + " flipped=" + flippedAbove;
+                + " inset=" + (int) edgeInset + " flipped=" + flippedAbove
+                + " items=" + (adapter == null ? 0 : adapter.getCount())
+                + (geometry == null ? "" : " " + geometry.extra());
         if (!posMsg.equals(lastPosLog)) {
             lastPosLog = posMsg;
             android.util.Log.i("KeyPort", posMsg);
@@ -430,7 +447,7 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         // do cleanup if disabled
         if (!enabled) {
             cancelCompletion();
-            hide();
+            hide("disabled");
         }
     }
 
@@ -486,9 +503,33 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
      * Hide the completion window
      */
     public void hide() {
+        hide("unspecified");
+    }
+
+    /**
+     * Hide the completion window, naming why. Every caller already knows the reason - a layout change, Esc, an Enter or
+     * Tab that does not match the typed prefix, a content or selection change, the no-anchor guard - so it is passed in
+     * here rather than inferred afterwards from a screenshot.
+     *
+     * THE REASON IS LOGGED AND NEVER BRANCHED ON. What the popup does is unchanged by it; this is the one funnel every
+     * dismissal already went through, and the line is what lets a row say why the list went away. The prefix is
+     * "popup-hide", distinct from the grammar lines ("tm: ...") that the f13 rows grep for exact prefixes.
+     *
+     * A dismissal while something was showing always logs, with a counter, because two identical dismissals are two
+     * facts. A hide while nothing was showing logs once per reason: several guards call it on every keystroke.
+     */
+    public void hide(String reason) {
+        boolean wasShowing = isShowing();
         super.dismiss();
         cancelCompletion();
         requestHide = System.currentTimeMillis();
+        if (wasShowing) {
+            hideCount++;
+            android.util.Log.i("KeyPort", "popup-hide n=" + hideCount + " reason=" + reason + " selection=" + currentSelection);
+        } else if (!reason.equals(lastHideWhenHidden)) {
+            lastHideWhenHidden = reason;
+            android.util.Log.i("KeyPort", "popup-hide-notshowing reason=" + reason);
+        }
     }
 
     public Context getContext() {
@@ -610,7 +651,7 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
             }
             editor.restartInput();
         }
-        hide();
+        hide("commit");
         return true;
     }
 
@@ -645,11 +686,11 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         }
         var text = editor.getText();
         if (text.getCursor().isSelected() || checkNoCompletion()) {
-            hide();
+            hide("require-nocompletion");
             return;
         }
         if (System.nanoTime() - requestTime < editor.getProps().cancelCompletionNs) {
-            hide();
+            hide("require-throttle");
             requestTime = System.nanoTime();
             return;
         }
@@ -675,7 +716,7 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
             }
             float newHeight = adapter.getItemHeight() * adapter.getCount();
             if (newHeight == 0) {
-                hide();
+                hide("empty-list");
             }
             updateCompletionWindowPosition();
             setSize(getWidth(), (int) Math.min(newHeight, maxHeight));
