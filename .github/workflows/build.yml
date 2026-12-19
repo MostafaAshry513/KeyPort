@@ -438,7 +438,11 @@ jobs:
           # app/src/test/kotlin/app/keyport/ide/LanguageNameTest.kt. The first build on this tree is the check on both.
           # 85 = 82 + 3: the 82 classes run 50522664747 reported in its own XMLs on the main tree, plus the three test
           # classes this branch carries and main does not (AppletInstallTest, SnippetEngineTest, SnippetLanguageTest).
-          EXPECTED_CLASSES = 85
+          # 86 = 85 + 1: ClosedTabsTest, which arrives with File: Reopen Closed File (81e66a80). Build 50553153229
+          # reported 86 against 85 and 528 tests against 524 before this line moved, which is the census doing its job.
+          EXPECTED_CLASSES = 86
+          # 528 = 524 + 4: ClosedTabsTest's four methods, from File: Reopen Closed File (81e66a80). Build 50553153229
+          # reported 528 against 524.
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
           # is still green. 468 IS MEASURED TOO, by the same run: it reported 468 tests. The number this line carried
           # before the rebase, 465, was derived as 460 plus the five methods HotMetaEncTest declared, and it went stale
@@ -491,7 +495,7 @@ jobs:
           # 524 = 522 + 2: the snippet packs added two methods to SnippetEngineTest - everyPackIsReachableAndItsPrefixesAreUnique and
           # extensionsReachTheirPack - so that class's share goes from +6 to +8. Counted with the same rule the comment above
           # names, @Test-annotated methods in app/src/test, and confirmed by build 50551680201 reporting 524 against 522.
-          EXPECTED_TESTS = 524   # main's 508, which includes +3 the save guard's length-first refusal (SaveGuardTest); +3 the applet install is complete or it is not (AppletInstallTest); +8 the F15 tab-stop session and the packs' reachability (SnippetEngineTest); +4 SnippetLanguageTest
+          EXPECTED_TESTS = 528   # main's 508, which includes +3 the save guard's length-first refusal (SaveGuardTest); +3 the applet install is complete or it is not (AppletInstallTest); +8 the F15 tab-stop session and the packs' reachability (SnippetEngineTest); +4 SnippetLanguageTest
           # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
           # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
           # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose
