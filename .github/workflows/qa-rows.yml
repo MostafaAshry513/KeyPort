@@ -1108,3 +1108,119 @@ jobs:
         if: always()
         run: |
           { echo '## run_f01_f22, the full suite'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; tail -60 f01-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
+
+  # FOLDER-OPEN, ON THE SYSTEM TREE PICKER. The three SAF rows in run_f01_f22.sh have had no reading on the pinned
+  # build since 16 December, and run_f01_f22.sh has no row filter. QA split them out: FO-OPEN, FO-FILE and FO-OPEN-CTL,
+  # with their own mutation and control leg. FO-OPEN's clause is the one worth watching - the sidebar names the picked
+  # folder and does NOT list the file sitting beside it in Downloads, which separates "root is the folder I picked"
+  # from "root is Downloads", and that is the shape a misdelivered picker result takes.
+  folderopen:
+    # A DISPATCH THAT CAN ONLY RUN EVERYTHING DISCOURAGES SMALL DISPATCHES, and most of this week's are
+    # small. `only` names the jobs to run; empty runs them all, which is what a full producer pass means.
+    if: ${{ inputs.only == '' || contains(split(inputs.only, ','), 'folderopen') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get debug APK from the build run
+        uses: actions/github-script@v7
+        id: dl
+        with:
+          script: |
+            const fs = require('fs');
+            const runId = Number(context.payload.inputs.build_run_id);
+            if (!runId) throw new Error('build_run_id is required');
+            let a = null, build = null;
+            for (let i = 0; i < 120 && !a; i++) {
+              build = await github.rest.actions.getWorkflowRun({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              if (build.data.name !== 'Build debug APK') throw new Error(`run ${runId} is not a Build debug APK run`);
+              if (build.data.status === 'completed' && build.data.conclusion !== 'success') {
+                throw new Error(`build run ${runId} finished ${build.data.conclusion}`);
+              }
+              const arts = await github.rest.actions.listWorkflowRunArtifacts({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk' && !x.expired) || null;
+              if (!a) await new Promise(r => setTimeout(r, 5000));
+            }
+            if (!a) throw new Error('KeyPort-debug-apk artifact never appeared in build run');
+            const z = await github.rest.actions.downloadArtifact({
+              owner: context.repo.owner, repo: context.repo.repo,
+              artifact_id: a.id, archive_format: 'zip' });
+            fs.writeFileSync('apk.zip', Buffer.from(z.data));
+            core.exportVariable('QA_PRODUCT_SHA', build.data.head_sha);
+            core.exportVariable('QA_BUILD_RUN_ID', String(runId));
+            core.setOutput('run', runId);
+      - run: unzip -o apk.zip -d apk && ls -la apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      - name: Save the AVD snapshot cache even when the rows fail
+        if: always() && steps.avd-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      - name: Run folder_open_rows on the pinned APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: bash tools/qa/folder_open_rows.sh apk/app-debug.apk fo-out
+
+      - name: The population - every declared row has a row
+        if: always()
+        run: python3 tools/qa/row_population_check.py --index --script tools/qa/folder_open_rows.sh --results fo-out/results.md
+
+      - name: Anchor the results to the tested build
+        if: always()
+        run: |
+          f=fo-out/results.md
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-folder_open_rows.sh
+          path: fo-out/
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## File: Open Folder at Path, on the system picker'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat fo-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"

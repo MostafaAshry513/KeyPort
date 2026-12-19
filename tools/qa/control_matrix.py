@@ -54,6 +54,18 @@ HOLDS = {
 }
 
 ENTRIES = [
+    # THE FOLDER-OPEN LEG. "File: Open Folder" is the app's only way to be given a project and nothing measured it:
+    # the subfolder scripts reach the picker as setup and measure the switch that follows. folder-open-noop.patch makes
+    # openFolder() return before the workspace exists, so the picker still opens and nothing becomes the project -
+    # FO-OPEN red (no sidebar name, no tree) and FO-FILE red (no row to open). FO-OPEN-CTL keeps passing, because it
+    # judges the tree reader on three literal screens; that PASS is the "at least one still passed" half of red:1, and
+    # without it a leg where every row failed could not tell a mutation that reached its rows from a build that never
+    # got to them.
+    # THIS LEG IS THE MUTATION PROOF, NOT THE COVERAGE. It runs the script on a build that is meant to fail, so it says
+    # the rows can go red and says nothing about the real build; the green producer that measures an unmutated APK is a
+    # separate leg the fix owner wires, and until it exists FO-OPEN's PASS is earned only where someone runs the script
+    # by hand. wf_lint counts this leg as reachability, which is why folder_open_rows.sh is not on the baseline.
+    ('folder_open_rows.sh', 'tools/qa/mutations/folder-open-noop.patch', '', '', '', 'red:1'),
     # Eleven rows on the re-cut: PY0 by res, PY1..PY7 by row(), PY2N, PY4C and PY6C, and PYCTL is LSP_OFF-only.
     # This was green:8 on main (PY0, PY1..PY7), and the commit that lands the re-cut moves it, as this comment said it
     # would. Population: the seam run on 6d159da4d measured 11 PASS, 0 FAIL, 0 NO-SIGNAL, 2 harness rows.

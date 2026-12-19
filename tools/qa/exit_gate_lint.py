@@ -36,6 +36,7 @@ import tempfile
 DECLARED = [
     'needle_witness_check.py',
     'capture_features.sh',
+    'folder_open_rows.sh',
     'fold_open_probe.sh',
     'fold_rows.sh',
     'landscape_rows.sh',
