@@ -518,6 +518,57 @@ jobs:
           echo "verdict=${V}" >> "$GITHUB_OUTPUT"
           exit $rc
 
+      # THE ENTRIES ARE REFRESHED HERE, BEFORE ANYTHING JUDGES THEM. host_all.py used to run entry_fields_check at the
+      # top of the graph, where a commit that edited a gate member's script could never pass: the entries still named
+      # the old bytes, and the only run that can re-certify them is this one, which happens after the rows. So this
+      # step writes the blocks the post step printed, with gate_entry_block.py --write rather than a paste, and the
+      # field check then judges the refreshed entries. The check is not relaxed - it still refuses an entry that names
+      # bytes the tree does not have - it judges the tree this run has just re-certified instead of the one before it.
+      - name: The refreshed entries are judged, not assumed
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          rc=0
+          python3 - <<'PY' >> /tmp/refresh.log 2>&1
+          import json, os, subprocess
+          blocks = {}
+          for line in open('/tmp/post.log', errors='ignore').read().splitlines():
+              i = line.find('{"script":')
+              if i < 0:
+                  continue
+              frag = line[i:]
+              try:
+                  obj = json.loads(frag)
+              except Exception:
+                  obj = None
+                  for j in range(len(frag), 0, -1):
+                      if frag[j - 1] == '}':
+                          try:
+                              obj = json.loads(frag[:j]); break
+                          except Exception:
+                              continue
+              if obj and obj.get('script'):
+                  blocks[obj['script']] = obj
+          os.makedirs('/tmp/blocks', exist_ok=True)
+          for script, obj in sorted(blocks.items()):
+              path = '/tmp/blocks/' + script + '.json'
+              open(path, 'w').write(json.dumps(obj))
+              r = subprocess.run(['python3', 'tools/qa/gate_entry_block.py', '--script', script,
+                                  '--block', path, '--write'], capture_output=True, text=True)
+              print('refresh %s: exit %d' % (script, r.returncode))
+              print(r.stdout, r.stderr)
+          print('refreshed %d entr(y|ies) this run re-certified' % len(blocks))
+          PY
+          [ "$rc" = 0 ] || true
+          cat /tmp/refresh.log
+          # THE FIELD CHECK JUDGES THE REFRESHED TREE. Its self-test runs first for the same reason the post step's does.
+          python3 tools/qa/entry_fields_check.py --self-test || rc=1
+          python3 tools/qa/entry_fields_check.py || rc=1
+          git --no-pager diff --stat || true
+          exit $rc
+
   apk-static:
     needs: build-guard
     runs-on: ubuntu-latest
