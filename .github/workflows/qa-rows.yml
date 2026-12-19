@@ -9,6 +9,9 @@ name: KeyPort rows (producers for scripts nothing ran)
 on:
   workflow_dispatch:
     inputs:
+      only:
+        description: Comma-separated job names to run (empty = all). No spaces.
+        default: ''
       api_level:
         description: Android API level of the emulator image
         default: '34'
@@ -21,6 +24,9 @@ jobs:
   # R06: the focused pane is the pane that receives the typing and the save. Patch A's double-inverted
   # control fix lives in this script, and it was inert while the script was on the baseline.
   r06:
+    # A DISPATCH THAT CAN ONLY RUN EVERYTHING DISCOURAGES SMALL DISPATCHES, and most of this week's are
+    # small. `only` names the jobs to run; empty runs them all, which is what a full producer pass means.
+    if: ${{ inputs.only == '' || contains(split(inputs.only, ','), 'r06') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -137,6 +143,9 @@ jobs:
   # shell cannot reach the user's project files; a second line means a newline the app sent), so this is a real row script
   # and not a probe, and it needs a producer: until this job existed, nothing ran it and nothing redded on its FAIL rows.
   termprobe:
+    # A DISPATCH THAT CAN ONLY RUN EVERYTHING DISCOURAGES SMALL DISPATCHES, and most of this week's are
+    # small. `only` names the jobs to run; empty runs them all, which is what a full producer pass means.
+    if: ${{ inputs.only == '' || contains(split(inputs.only, ','), 'termprobe') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -263,6 +272,9 @@ jobs:
   # after it, and the caret moved a line - without the first condition a build with no palette at all
   # would pass, because the tap lands on nothing.
   ux2:
+    # A DISPATCH THAT CAN ONLY RUN EVERYTHING DISCOURAGES SMALL DISPATCHES, and most of this week's are
+    # small. `only` names the jobs to run; empty runs them all, which is what a full producer pass means.
+    if: ${{ inputs.only == '' || contains(split(inputs.only, ','), 'ux2') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -381,6 +393,9 @@ jobs:
   # r12_rows.sh installs typescript-language-server under qa's ~/.npm-global itself and writes its own
   # fixtures, so the job only has to provide the host, the user and the daemon.
   r12:
+    # A DISPATCH THAT CAN ONLY RUN EVERYTHING DISCOURAGES SMALL DISPATCHES, and most of this week's are
+    # small. `only` names the jobs to run; empty runs them all, which is what a full producer pass means.
+    if: ${{ inputs.only == '' || contains(split(inputs.only, ','), 'r12') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -510,6 +525,9 @@ jobs:
   # (ASP-ESC-GUARD / ASP-TAB-GUARD), same mechanism, different server. Both are checked because the
   # remote one is the path that broke.
   tss:
+    # A DISPATCH THAT CAN ONLY RUN EVERYTHING DISCOURAGES SMALL DISPATCHES, and most of this week's are
+    # small. `only` names the jobs to run; empty runs them all, which is what a full producer pass means.
+    if: ${{ inputs.only == '' || contains(split(inputs.only, ','), 'tss') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -627,6 +645,9 @@ jobs:
   # BREADCRUMB: breadcrumb_rows.sh, the R13 symbol-path rows BC0-BC5 (the breadcrumb is the symbol path
   # in the status line). It has never been dispatched either.
   breadcrumb:
+    # A DISPATCH THAT CAN ONLY RUN EVERYTHING DISCOURAGES SMALL DISPATCHES, and most of this week's are
+    # small. `only` names the jobs to run; empty runs them all, which is what a full producer pass means.
+    if: ${{ inputs.only == '' || contains(split(inputs.only, ','), 'breadcrumb') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -747,6 +768,9 @@ jobs:
   # line, "no emulator needed". A source is not a measurement: the rows existed, the product code existed
   # (PythonCompletion.kt), and nothing ran them on an emulator. This job is that producer.
   pythonlsp:
+    # A DISPATCH THAT CAN ONLY RUN EVERYTHING DISCOURAGES SMALL DISPATCHES, and most of this week's are
+    # small. `only` names the jobs to run; empty runs them all, which is what a full producer pass means.
+    if: ${{ inputs.only == '' || contains(split(inputs.only, ','), 'pythonlsp') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -858,6 +882,9 @@ jobs:
   # qa-full-gate.yml mentioned it only in a comment - so the F20-ROTATE-RESUME PASS taken on a solo box was a real
   # reading with no producer in the gate that certifies. This job is that producer.
   rotate:
+    # A DISPATCH THAT CAN ONLY RUN EVERYTHING DISCOURAGES SMALL DISPATCHES, and most of this week's are
+    # small. `only` names the jobs to run; empty runs them all, which is what a full producer pass means.
+    if: ${{ inputs.only == '' || contains(split(inputs.only, ','), 'rotate') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -972,6 +999,9 @@ jobs:
   # run_f01_f22.sh app-debug.apk outdir"), so the job is the whole suite and its timeout is the one qa-multi uses.
   # It is one job, not a second gate, and its ledger names the build like every other producer's.
   f01:
+    # A DISPATCH THAT CAN ONLY RUN EVERYTHING DISCOURAGES SMALL DISPATCHES, and most of this week's are
+    # small. `only` names the jobs to run; empty runs them all, which is what a full producer pass means.
+    if: ${{ inputs.only == '' || contains(split(inputs.only, ','), 'f01') }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
