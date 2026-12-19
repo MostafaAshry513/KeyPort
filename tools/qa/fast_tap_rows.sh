@@ -57,7 +57,13 @@ txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
-ST()    { texts "st$RANDOM" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+( \([0-9]+ selected\))?' | head -1; }
+# THE STATUS LINE IS ONE NODE, and its shape is "<language>   Ln n, Col m   <theme>   <chords>". A reader that greps
+# only "Ln n, Col m" out of it throws away the language, which is the one thing FASTTAP-LANG needs to see: the first
+# version of this script did exactly that and read "Ln 1, Col 1" off a status line that said "Plain text". So the whole
+# node is kept, and the language and the selection count are cut out of it.
+STLINE() { texts "st$RANDOM" | grep -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
+LANG_OF() { printf '%s' "$1" | sed -E 's/ +Ln [0-9]+, Col.*$//' | sed -E 's/ +$//'; }
+SELN()  { printf '%s' "$1" | grep -o '([0-9]* selected)' | grep -o '[0-9]*' | head -1; }
 alive() { adb shell pidof $PKG >/dev/null; }
 # A ROW THAT COULD NOT MEASURE SAYS SO. Same shape as the other members: MANUAL is never a PASS, and the two hooks the
 # emitter calls are called here too, so a NO-SIGNAL path neither leaves the row unwritten nor leaks its log window.
@@ -82,23 +88,31 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:
 # ---- STAGE 1: open the file once, warm, through the app's own Ctrl+P palette.
 # restoreSession() rebuilds the open tabs from prefs, so the way to have a document on screen during a cold start is to
 # have had one open before it. pm clear first, so an earlier run's tabs cannot be what this run restores.
+# THE FILE IS OPENED BY INTENT, NOT THROUGH THE PALETTE. The palette's "open file by name" is an index over the open
+# project, and on a fresh install with no folder open it answers nothing: run 50552620466 typed fold.py into it, pressed
+# Enter, got focus back in the editor and was still on the Welcome tab (scope null, status "Plain text"), so the warm
+# stage could never have opened the fixture that way. The activity declares a VIEW filter for content://, and the
+# all-files grant makes the SAF document URI readable, so the intent opens the file the same way a tap in Documents
+# would and puts it in the session the cold start restores.
 adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 0.3
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 trap 'kill $LCPID 2>/dev/null' EXIT
-adb shell am start -n $PKG/.MainActivity >/dev/null
-sleep 4
 AFG=$(storage_grant | grep -c 'allow' || true)
-ctrl p; sleep 1
-txt "fold.py"; sleep 1
-key enter; sleep 3
-ST_WARM=$(ST)
+DOCURI='content://com.android.externalstorage.documents/document/primary%3ADocuments%2Fkpproj%2Ffold.py'
+adb shell am start -a android.intent.action.VIEW -d "'$DOCURI'" -t text/x-python -n $PKG/.MainActivity >/dev/null
+sleep 6
+ST_WARM_LINE=$(STLINE)
+LANG_WARM=$(LANG_OF "$ST_WARM_LINE")
 shot 100-warm-open
-case "$ST_WARM" in
-  "Python Ln "*) : ;;
-  *) echo "| FASTTAP-SETUP | fold.py open, warm, through Ctrl+P | NO-SIGNAL | the fixture did not open warm, so a cold start had nothing to restore: status reads '${ST_WARM}', expect 'Python Ln n, Col m'; all-files grant reads ${AFG:-0}; frame 100-warm-open.png |" >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0 ;;
-esac
+# HOME FIRST, so the session is written before the process is killed: force-stop skips the lifecycle callbacks that save
+# the open tabs, and a cold start with nothing to restore would measure an empty editor instead of the window.
+key home; sleep 2
+if [ "$LANG_WARM" != "Python" ]; then
+  echo "| FASTTAP-SETUP | fold.py open by VIEW intent, then restored by a cold start | NO-SIGNAL | the fixture did not open, so a cold start had nothing to restore: status reads '${ST_WARM_LINE}', expect a line beginning 'Python'; all-files grant reads ${AFG:-0}; frame 100-warm-open.png |" >> "$OUT/results.md"
+  kill $LCPID 2>/dev/null; exit 0
+fi
 
 # ---- STAGE 2: the cold start these rows are about. The tab is restored by the app itself, so the document is on screen
 # without a picker, a palette or a tap: the first thing that can reach it is an injected keystroke.
@@ -126,14 +140,14 @@ REAPPLIED=$(grep -o 'language re-applied to [0-9]* editor' "$OUT/cold.txt" 2>/de
 # ---- THE COUNT. Ctrl+A selects the whole document and the status bar reports how much is selected.
 ctrl a; sleep 1
 shot 200-selected
-ST_SEL=$(ST)
+ST_SEL=$(STLINE)
 key esc; sleep 0.5
-N=$(printf '%s' "$ST_SEL" | grep -o '([0-9]* selected)' | grep -o '[0-9]*' | head -1)
+N=$(SELN "$ST_SEL")
 DELIVERED=""
 [ -n "$N" ] && DELIVERED=$((N - BASE_CHARS))
 TYPED_IN_WINDOW=$((W * ${#SENT}))
 TYPED_AFTER=$((P * ${#SENT}))
-COUNTS="bursts strictly inside the window=${W}, straddling the ready line=${S}, after it=${P}; characters sent in-window=${TYPED_IN_WINDOW}, after it=${TYPED_AFTER}; document reads ${N:-unreadable} chars against a ${BASE_CHARS}-char fixture, so ${DELIVERED:-unknown} delivered (status '${ST_SEL}')"
+COUNTS="bursts strictly inside the window=${W}, straddling the ready line=${S}, after it=${P}; characters sent in-window=${TYPED_IN_WINDOW}, after it=${TYPED_AFTER}; document reads ${N:-unreadable} chars against a ${BASE_CHARS}-char fixture, so ${DELIVERED:-unknown} delivered (status '${ST_SEL}', language '$(LANG_OF "$ST_SEL")')"
 
 # ---- FASTTAP-LANG: the document that was on screen during the window has its grammar after it.
 if [ "$READY" -ge 1 ] && [ "$RESOLVED" -ge 1 ] && [ "${REAPPLIED:-0}" -ge 1 ]; then
