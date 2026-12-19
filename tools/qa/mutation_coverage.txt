@@ -1,0 +1,17 @@
+# Mutations that claim to remove a construct from the whole tree, and the pattern that proves they did.
+#
+# WHY THIS FILE EXISTS. A re-cut of a mutation is checked against the PREVIOUS PATCH, and that comparison can only catch a
+# flip that was lost. It cannot see a line the tree GAINED, so a mutation can be re-cut cleanly every time and still leave
+# most of its own claim alive. That is what happened to logtag-off: 80 flips, identical pair sets both directions, and 24
+# lines of the tree still logging under "KeyPort" - including all eleven picker lines the newest rows read. So each claim
+# is declared here and checked against the TREE, after applying the patch, by tools/qa/mutation_coverage_check.py.
+#
+#   <patch in tools/qa/mutations> | <python regex for a line carrying the construct> | <root the claim is about>
+#
+# Two rules for an entry:
+#   - the pattern must match at least one line of the tree, or the claim is stale and the check reds rather than passing;
+#   - after the patch is applied, nothing under the root may match it. A survivor is named file:line.
+# An entry is added when a mutation's own meaning is "this construct is gone", not for every patch: a mutation that changes
+# behaviour on three lines is not claiming those three lines were the only ones of their kind.
+
+logtag-off.patch | Log\.[a-z]\("KeyPort" | app/src/main/kotlin

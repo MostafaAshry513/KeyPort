@@ -15,9 +15,13 @@
 #   esc-keeps-cursors, split-focus-off, f9-off, go-scope-wrong, statusline-off   re-cut against the lines the code is on
 #       now (MainActivity.kt:1906 and :2583, the keymap route Settings.kt:372 that F9 now takes, and Syntax.kt:36 and :144
 #       where Languages.kt's scope table and status sentence live)
-#   logtag-off   re-cut as the retag it always was - 79 `Log.*("KeyPort"` -> `("KPort"` replacements across the same nine
-#       files - and NOT as a one-line flip of `if (perfLog)`, because that guard is a different mutation from the one this
-#       patch means
+#   logtag-off   re-cut as the retag it always was - `Log.*("KeyPort"` -> `("KPort"` replacements across every file that
+#       carries one, 104 of them on 78bd6aff and 79 when this line was written - and NOT as a one-line flip of
+#       `if (perfLog)`, because that guard is a different mutation from the one this patch means. It is EIGHT files, not
+#       nine: the ninth at 8b6e5c26 was Syntax.kt, whose tagged line moved into MainActivity when the grammars left the
+#       startup thread, and Syntax.kt carries none now. tools/qa/mutation_coverage.txt holds the claim that the retag leaves
+#       nothing behind, and tools/qa/mutation_coverage_check.py proves it: the 80-flip version this replaces left 24 tagged
+#       lines alive, all eleven picker lines among them.
 #   view-log-off   DELETED WITH ITS CAPABILITY, not re-cut: nothing in the product logs a view state (`fun viewState` and
 #       any "view: " log appear in history only at 8b6e5c26, where they left), the rows were redirected to the Settings
 #       overlay in ccd27c70, and closure_redcheck.sh's W1/W2 pair and run_f01_f22.sh's F10 header comment now say that
