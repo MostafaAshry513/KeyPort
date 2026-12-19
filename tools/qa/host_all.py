@@ -48,11 +48,15 @@ CHECKS = [
     # suffix. The self-test is what the gate can run (the fetch needs a token, and a check that needs one must say so
     # rather than pass quietly).
     ('ledger from artifacts self-test', [PY, 'tools/qa/ledger_from_artifacts.py', '--self-test'], {}),
-    # THE OFFLINE HALF OF THE GATE ENTRY CHECK. gate_entry_check reads each entry's ledger from the run, so it needs a token
-    # and GITHUB_REPOSITORY and cannot run before a dispatch - which is how a refreshed entry went out with every closure
-    # blob recomputed and sources_sha256 left at its old value, reding gate-entry twenty seconds into run 49284721818.
-    # These are the four fields an entry can be checked on with the tree alone.
-    ('entry fields check', [PY, 'tools/qa/entry_fields_check.py'], {}),
+    # THE OFFLINE HALF OF THE GATE ENTRY CHECK, AND IT NO LONGER RUNS HERE. gate_entry_check reads each entry's ledger from
+    # the run, so it needs a token and GITHUB_REPOSITORY and cannot run before a dispatch - which is how a refreshed entry
+    # went out with every closure blob recomputed and sources_sha256 left at its old value, reding gate-entry twenty seconds
+    # into run 49284721818. entry_fields_check reads the four fields an entry can be checked on with the tree alone, and the
+    # tree it has to read is the one THIS RUN re-certified, not the one before it: run at the top of the graph, it reds a
+    # commit that edits a gate member's script on bytes the same run then refreshes, so a correct commit could never pass.
+    # It now runs in qa-full-gate.yml's gate-entry-post, after gate_entry_block.py --write has refreshed the entries, and
+    # the check is not relaxed there - it still refuses an entry naming bytes the tree does not have. Its self-test stays
+    # here, because a check nothing runs locally is a check nobody has, and the self-test is what proves the refusal.
     ('entry fields check self-test', [PY, 'tools/qa/entry_fields_check.py', '--self-test'], {}),
     ('wf_lint', [PY, 'tools/qa/wf_lint.py'], {}),
     # THE SCREEN READERS ARE PINNED TO REAL DUMPS. Every BIG and ENC row's verdict comes from a reader that parses what the app

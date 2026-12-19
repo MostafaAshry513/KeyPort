@@ -519,13 +519,20 @@ reaches the end of a green solo with no entry to write from it. pal_rail_rows.sh
 three rows, three PASS, and no entry possible - and `provenance_gap_check.py` counts the rest (30 row scripts on that
 date). The asymmetry is why a member with no provenance line is not a red on a gate run: it is a dead end one route over.
 
-THE RUN THAT MINTS A BLOCK IS RED ON STALENESS BY CONSTRUCTION, and that is the shape rather than a fault. `entry_fields_check`
-and gate-entry-post red on the very entries the block commit is about to fix, so the first run after a script moves can
-never be green: it produces the blocks and it is red on the move. The second run, on the commit that carries the blocks, is
-the green one. So "dispatch it again when it is green" is not a condition anyone can meet - the blocks come from the red
-run, and withholding them because the run was red is what leaves a tip stale with no route forward. The exception is a
-block that has to come from a solo: that one is green on its own run, because a solo mints from its own ledger and nothing
-else in it is stale.
+THE RUN THAT MINTS A BLOCK IS RED ON STALENESS BY CONSTRUCTION, and that is the shape rather than a fault. gate-entry-post
+reds on the very entries the block commit is about to fix, so the first run after a script moves can never be green: it
+produces the blocks and it is red on the move. The second run, on the commit that carries the blocks, is the green one. So
+"dispatch it again when it is green" is not a condition anyone can meet - the blocks come from the red run, and withholding
+them because the run was red is what leaves a tip stale with no route forward. The exception is a block that has to come
+from a solo: that one is green on its own run, because a solo mints from its own ledger and nothing else in it is stale.
+
+`entry_fields_check` USED TO BE THE SECOND RED ON THE SAME BYTES, and it is not any more. It ran from `host_all.py` at the
+top of the graph, so the first run after a gate member's script moved carried two reds about one move - the staleness
+verdict, which mints the block, and a field check judging entries the same run then re-certified, which could never pass
+and taught nothing. 6384bd3d moved it: gate-entry-post writes the blocks with `gate_entry_block.py --write` and then runs
+the field check against the refreshed entries, so the only red left on a minting run is the staleness verdict that names
+the work. The check is not relaxed by the move - it still refuses an entry naming bytes the tree does not have - and its
+self-test stays in `host_all.py`, because a refusal nothing proves locally is a refusal nobody has.
 
 The rule was exercised in both directions before it landed, through `--ledger-dir` with the ledger as the only variable:
 all-PASS ledgers green; one FAIL row red, naming script, run and id; an undeclared NO-SIGNAL red; a declared gap green
@@ -575,9 +582,9 @@ nothing to declare against.
 - F12-REMOTE-TYPE: run_f01_f22.sh:1624
 - F19-WIN1252: run_f01_f22.sh:1937
 - GIT-WRAP-PERF: split_rows.sh:293, split_rows.sh:295
-- PY4: python_lsp_rows.sh:512
-- PY6: python_lsp_rows.sh:542
-- PY6C: python_lsp_rows.sh:559, python_lsp_selftest.sh:150, python_lsp_selftest.sh:154
+- PY4: python_lsp_rows.sh:554
+- PY6: python_lsp_rows.sh:591
+- PY6C: python_lsp_rows.sh:608, python_lsp_selftest.sh:150, python_lsp_selftest.sh:154
 - R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:434, restore_enc_rows.sh:439, restore_enc_rows.sh:445, restore_enc_rows.sh:448, restore_enc_rows.sh:467, restore_enc_rows.sh:470, restore_enc_rows.sh:473, restore_enc_rows.sh:476, restore_enc_rows.sh:500, restore_enc_rows.sh:504, restore_enc_rows.sh:506
 - R09-REPLACE: run_f01_f22.sh:2291
 - W14-REGRESSION: gate_walk.sh:275
