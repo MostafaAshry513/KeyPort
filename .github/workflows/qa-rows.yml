@@ -26,7 +26,7 @@ jobs:
   r06:
     # A DISPATCH THAT CAN ONLY RUN EVERYTHING DISCOURAGES SMALL DISPATCHES, and most of this week's are
     # small. `only` names the jobs to run; empty runs them all, which is what a full producer pass means.
-    if: ${{ inputs.only == '' || contains(split(inputs.only, ','), 'r06') }}
+    if: ${{ inputs.only == '' || contains(format(',{0},', inputs.only), ',r06,') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -145,7 +145,7 @@ jobs:
   termprobe:
     # A DISPATCH THAT CAN ONLY RUN EVERYTHING DISCOURAGES SMALL DISPATCHES, and most of this week's are
     # small. `only` names the jobs to run; empty runs them all, which is what a full producer pass means.
-    if: ${{ inputs.only == '' || contains(split(inputs.only, ','), 'termprobe') }}
+    if: ${{ inputs.only == '' || contains(format(',{0},', inputs.only), ',termprobe,') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -274,7 +274,7 @@ jobs:
   ux2:
     # A DISPATCH THAT CAN ONLY RUN EVERYTHING DISCOURAGES SMALL DISPATCHES, and most of this week's are
     # small. `only` names the jobs to run; empty runs them all, which is what a full producer pass means.
-    if: ${{ inputs.only == '' || contains(split(inputs.only, ','), 'ux2') }}
+    if: ${{ inputs.only == '' || contains(format(',{0},', inputs.only), ',ux2,') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -395,7 +395,7 @@ jobs:
   r12:
     # A DISPATCH THAT CAN ONLY RUN EVERYTHING DISCOURAGES SMALL DISPATCHES, and most of this week's are
     # small. `only` names the jobs to run; empty runs them all, which is what a full producer pass means.
-    if: ${{ inputs.only == '' || contains(split(inputs.only, ','), 'r12') }}
+    if: ${{ inputs.only == '' || contains(format(',{0},', inputs.only), ',r12,') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -527,7 +527,7 @@ jobs:
   tss:
     # A DISPATCH THAT CAN ONLY RUN EVERYTHING DISCOURAGES SMALL DISPATCHES, and most of this week's are
     # small. `only` names the jobs to run; empty runs them all, which is what a full producer pass means.
-    if: ${{ inputs.only == '' || contains(split(inputs.only, ','), 'tss') }}
+    if: ${{ inputs.only == '' || contains(format(',{0},', inputs.only), ',tss,') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -647,7 +647,7 @@ jobs:
   breadcrumb:
     # A DISPATCH THAT CAN ONLY RUN EVERYTHING DISCOURAGES SMALL DISPATCHES, and most of this week's are
     # small. `only` names the jobs to run; empty runs them all, which is what a full producer pass means.
-    if: ${{ inputs.only == '' || contains(split(inputs.only, ','), 'breadcrumb') }}
+    if: ${{ inputs.only == '' || contains(format(',{0},', inputs.only), ',breadcrumb,') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -770,7 +770,7 @@ jobs:
   pythonlsp:
     # A DISPATCH THAT CAN ONLY RUN EVERYTHING DISCOURAGES SMALL DISPATCHES, and most of this week's are
     # small. `only` names the jobs to run; empty runs them all, which is what a full producer pass means.
-    if: ${{ inputs.only == '' || contains(split(inputs.only, ','), 'pythonlsp') }}
+    if: ${{ inputs.only == '' || contains(format(',{0},', inputs.only), ',pythonlsp,') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -884,7 +884,7 @@ jobs:
   rotate:
     # A DISPATCH THAT CAN ONLY RUN EVERYTHING DISCOURAGES SMALL DISPATCHES, and most of this week's are
     # small. `only` names the jobs to run; empty runs them all, which is what a full producer pass means.
-    if: ${{ inputs.only == '' || contains(split(inputs.only, ','), 'rotate') }}
+    if: ${{ inputs.only == '' || contains(format(',{0},', inputs.only), ',rotate,') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -1001,7 +1001,7 @@ jobs:
   f01:
     # A DISPATCH THAT CAN ONLY RUN EVERYTHING DISCOURAGES SMALL DISPATCHES, and most of this week's are
     # small. `only` names the jobs to run; empty runs them all, which is what a full producer pass means.
-    if: ${{ inputs.only == '' || contains(split(inputs.only, ','), 'f01') }}
+    if: ${{ inputs.only == '' || contains(format(',{0},', inputs.only), ',f01,') }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -1117,7 +1117,7 @@ jobs:
   folderopen:
     # A DISPATCH THAT CAN ONLY RUN EVERYTHING DISCOURAGES SMALL DISPATCHES, and most of this week's are
     # small. `only` names the jobs to run; empty runs them all, which is what a full producer pass means.
-    if: ${{ inputs.only == '' || contains(split(inputs.only, ','), 'folderopen') }}
+    if: ${{ inputs.only == '' || contains(format(',{0},', inputs.only), ',folderopen,') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
