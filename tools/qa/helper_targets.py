@@ -121,12 +121,12 @@ TARGETS = {
     'row_dup_check.py':             ('classify', 5),
     'env_reads_check.py':           ('check_workflow', 1),
     'evidence_cell_lint.py':        ('run', 2),
-    # SEVEN CALLS, one per self-test case, measured by wrapping it and running the self_test on 2026-12-19 - and the
+    # EIGHT CALLS, one per self-test case, measured by wrapping it and running the self_test on 2026-12-19 - and the
     # target is strip_substitutions() rather than judge(), because judge() holds its rule in membership tests (name
     # not in EMITTERS, tok in names) and the operator does not invert In. strip_substitutions is what judge() calls
     # once per cell, and breaking it is a real defect the fixture catches: without it a token inside $(...) reads as
     # the cell's own text, and the case that proves the run publishes what the command prints goes red.
-    'evidence_product_name_lint.py': ('strip_substitutions', 7),
+    'evidence_product_name_lint.py': ('strip_substitutions', 8),
     'gate_entry_check.py':          ('sources_hash', 3),
     'helper_defs_check.py':         ('scan', 3),
     'host_all.py':                  ('run_checks', 1),
