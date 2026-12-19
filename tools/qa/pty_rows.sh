@@ -69,6 +69,13 @@ await_text() { # dump-id  needle-ERE  limit-ms -> "1.8" and 0 when the surface a
     sleep 0.3
   done
 }
+# A CITED DUMP FILE ALWAYS EXISTS AND SAYS WHAT WAS LOOKED AT. await_text writes the dump's text on every poll, but a poll
+# whose dump yields no text leaves the file empty, and an empty cited file is refused by the emitter's evidence check
+# (lib/row_cells.inc.sh: a row cannot stand on a file this run "did not write or left empty") - so a row that measured its
+# chord correctly goes NO-SIGNAL about its own cell. One line, written only when there is nothing else to write.
+await_note() { # dump-id  what-was-looked-for  limit-ms
+  [ -s "$OUT/$1.txt" ] || printf '# no dump text for %s within %sms, so this file records the empty read rather than a reading\n' "$2" "${3:-8000}" > "$OUT/$1.txt"
+}
 logmark() { wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0; }
 since_mark() { tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null; }
 # THE APP'S OWN FOCUS FIELD IS THE PORTABLE WITNESS. Every key the app dispatches logs
@@ -351,7 +358,7 @@ KB="hw.keyboard=${HWKB}, show_ime_with_hard_keyboard=${IME}"
 if [ "$HWKB" = no ]; then
 fresh clear; ctrl j; sleep 3
 texts a0 text | grep -q 'View: Toggle Sidebar' && P0=1 || P0=0
-cshift p; PTS=$(await_text a1 'View: Toggle Sidebar' 8000); PALRC=$?
+cshift p; PTS=$(await_text a1 'View: Toggle Sidebar' 8000); PALRC=$?; await_note a1 'the palette' 8000
 shot PTY12-palette
 # THE KEY TYPED HERE IS THE LEAK TEST'S OWN INPUT AND THE FOCUS WITNESS BOTH: 'zqx' must not prefix the next command, and
 # the app logs where its focus was when it took the key. One keystroke, two readings, and the reading that survives a
@@ -367,7 +374,7 @@ elif [ -z "$PALFOCUS" ]; then
 else
   res PTY12-PALETTE "Ctrl+Shift+P with the terminal focused opens the command palette (control before: $P0, expect 0)" 0 "the palette never opened: no row text in the dump within 8 s (a1.txt) and the app's own log for the key typed after the chord reads focus=${PALFOCUS}, so the chord was not taken - it went to the ${PALFOCUS} that had focus. keyboard measured in: $KB"
 fi
-cshift g; GTS=$(await_text a2 'git( |$)' 8000); GRC=$?
+cshift g; GTS=$(await_text a2 'git( |$)' 8000); GRC=$?; await_note a2 'the git palette' 8000
 shot PTY12-git
 K1=$(logmark); txt zqx; sleep 1; GFOCUS=$(focus_of_key "$K1" 54); key esc; sleep 1
 if [ "$GRC" = 0 ]; then
@@ -383,19 +390,23 @@ elif [ -z "$GFOCUS" ]; then
 else
   res PTY12-GIT "Ctrl+Shift+G with the terminal focused opens the git palette, not the commands list" 0 "no git palette within 8 s (a2.txt) and the app's own log for the key typed after the chord reads focus=${GFOCUS}, so the chord was not taken. keyboard measured in: $KB"
 fi
-ctrl comma; STS=$(await_text a3 'settings.json' 8000); SRC=$?
+ctrl comma; STS=$(await_text a3 'settings.json' 8000); SRC=$?; await_note a3 'the settings tab' 8000
 shot PTY12-settings
 K2=$(logmark); txt zqx; sleep 1; SFOCUS=$(focus_of_key "$K2" 54); key esc; sleep 1
+# A PRODUCT FILENAME IS NOT A RUN ARTIFACT, AND THE EMITTER READS EVERY *.json/*.txt TOKEN AS ONE. This row's evidence
+# cell used to carry "settings.json", so res() looked for a file of that name in the output directory, found none, and
+# turned a correct measurement into NO-SIGNAL (run 50475644629). The product file stays named in the CLAIM, which is not
+# evidence-checked; the evidence says "the settings tab" and cites the dump the row actually wrote.
 # THE SETTINGS TAB TAKES THE EDITOR, so a chord that was taken moves the app's focus to EDITOR; one that was swallowed
 # leaves it on TERMINAL. That is the same portable reading the palette rows use, one focus word over.
 if [ "$SRC" = 0 ]; then
-  res PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json (tab text present: 1)" 1 "PTY12-settings.png a3.txt; settings.json readable after ${STS:-never} s (polled, limit 8 s, each poll a full dump); keyboard measured in: $KB"
+  res PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json (tab text present: 1)" 1 "PTY12-settings.png a3.txt; the settings tab readable after ${STS:-never} s (polled, limit 8 s, each poll a full dump); keyboard measured in: $KB"
 elif [ "$SFOCUS" = EDITOR ]; then
   resn PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json" "the chord moved the app's focus off the terminal into the editor (the app's own log for the key typed after it reads focus=EDITOR), but this profile's dump does not carry settings.json within 8 s (a3.txt), so the row cannot read the tab it is about. That is the dump and not the chord. keyboard measured in: $KB"
 elif [ -z "$SFOCUS" ]; then
   resn PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json" "the app logged no dpad-key line for the key typed after the chord (logcat-full.txt from line $K2), so this run cannot say where the chord went. keyboard measured in: $KB"
 else
-  res PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json" 0 "no settings.json in the dump within 8 s (a3.txt) and the app's own log for the key typed after the chord reads focus=${SFOCUS}, so the chord was not taken - focus never left the ${SFOCUS}. keyboard measured in: $KB"
+  res PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json" 0 "no settings tab in the dump within 8 s (a3.txt) and the app's own log for the key typed after the chord reads focus=${SFOCUS}, so the chord was not taken - focus never left the ${SFOCUS}. keyboard measured in: $KB"
 fi
 else
   # NO-SIGNAL, NOT A FAIL. With no hardware keyboard, or with the soft IME over the pane, the chord is delivered to the IME
