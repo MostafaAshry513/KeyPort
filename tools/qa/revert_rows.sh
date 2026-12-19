@@ -36,6 +36,18 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
 . "$(dirname "$0")/lib/ready.inc.sh"
 . "$(dirname "$0")/lib/row_cells.inc.sh"
+
+# ready.inc.sh's fresh() CALLS texts(), status() AND tapt(), AND THIS FILE DEFINED NONE OF THEM. Its own header says what
+# it needs from the calling script: txt, ctrl, status and adb. This driver had txt and ctrl, so fresh()'s cold-start wait
+# and its welcome-overlay dismissal both died on "command not found", exhausted their iterations, and returned the
+# sentence every row then quoted: "the app never reached the editor in 91s over 27 dump(s)". lib_closure_check named it
+# on 2026-12-20, after four NO-SIGNAL rows had been read as a product answer.
+texts()  { screen "$1"; }
+status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
+tapt() { # dumpname ERE : tap the centre of the node whose text matches, 1 when it is there
+  dump_to "$1" >/dev/null 2>&1 || return 1
+  _anr_tap_text "$OUT/$1.xml" "$2" || return 1
+  sleep 1.5; return 0; }
 anr_suppress "$OUT" setup || true
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device

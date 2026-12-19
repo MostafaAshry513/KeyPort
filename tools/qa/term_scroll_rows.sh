@@ -38,6 +38,12 @@ dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out
 # evidence check that a local copy would silently lack.
 . "$(dirname "$0")/lib/anr.inc.sh"        # crashed(): the crash check the shared writer calls
 . "$(dirname "$0")/lib/row_cells.inc.sh"  # res(): the shared writer, not a copy of it
+
+# alive() IS PART OF row_cells.inc.sh's CONTRACT AND IS NOT IN IT. res() and resn() call it to tell a dead app from a
+# row that measured nothing, and this driver never defined it, so every one of its rows answered 127 and wrote
+# NO-SIGNAL - lib_closure_check named it on 2026-12-20 and it means the file could not produce a PASS at all.
+# Same definition as term_chords_rows.sh's, so the whole terminal family answers the question one way.
+alive() { adb shell pidof $PKG >/dev/null; }
 # The terminal's node text: the pane exposes its visible region under its own class name.
 node_text() { # dump-id -> the text of the TerminalPane node, one line per line
   dump "$1" >/dev/null

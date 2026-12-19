@@ -27,6 +27,10 @@ line()  { txt "$1"; key enter; }
 dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 . "$(dirname "$0")/lib/anr.inc.sh"
 . "$(dirname "$0")/lib/row_cells.inc.sh"
+
+# alive() IS PART OF row_cells.inc.sh's CONTRACT AND IS NOT IN IT - see term_jobs_rows.sh. Without it every res() and
+# resn() here answered 127 and wrote NO-SIGNAL, so this file could not produce a PASS at all.
+alive() { adb shell pidof $PKG >/dev/null; }
 . "$(dirname "$0")/lib/term_applets.inc.sh"
 node_text() { dump "$1" >/dev/null
   python3 - "$OUT/$1.xml" <<'PYX'
