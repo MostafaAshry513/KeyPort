@@ -1,0 +1,583 @@
+folderopen	Set up job	﻿2026-12-19T14:33:41.9984192Z Current runner version: '2.338.2'
+folderopen	Set up job	2026-12-19T14:33:42.0007119Z ##[group]Runner Image Provisioner
+folderopen	Set up job	2026-12-19T14:33:42.0007921Z Hosted Compute Agent
+folderopen	Set up job	2026-12-19T14:33:42.0008600Z Version: 20261207.648
+folderopen	Set up job	2026-12-19T14:33:42.0009199Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+folderopen	Set up job	2026-12-19T14:33:42.0010525Z Build Date: 2026-12-07T12:11:09Z
+folderopen	Set up job	2026-12-19T14:33:42.0011162Z Worker ID: {6a118813-ea34-4da3-ace3-67290df8b289}
+folderopen	Set up job	2026-12-19T14:33:42.0011652Z Region: eastus
+folderopen	Set up job	2026-12-19T14:33:42.0012192Z Cloud: Azure
+folderopen	Set up job	2026-12-19T14:33:42.0012702Z ##[endgroup]
+folderopen	Set up job	2026-12-19T14:33:42.0013937Z ##[group]Operating System
+folderopen	Set up job	2026-12-19T14:33:42.0014546Z Ubuntu
+folderopen	Set up job	2026-12-19T14:33:42.0015009Z 26.04.1
+folderopen	Set up job	2026-12-19T14:33:42.0015558Z LTS
+folderopen	Set up job	2026-12-19T14:33:42.0016015Z ##[endgroup]
+folderopen	Set up job	2026-12-19T14:33:42.0016519Z ##[group]Runner Image
+folderopen	Set up job	2026-12-19T14:33:42.0017095Z Image: ubuntu-26.04
+folderopen	Set up job	2026-12-19T14:33:42.0017571Z Version: 20261214.36.1
+folderopen	Set up job	2026-12-19T14:33:42.0018474Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+folderopen	Set up job	2026-12-19T14:33:42.0019987Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+folderopen	Set up job	2026-12-19T14:33:42.0021136Z ##[endgroup]
+folderopen	Set up job	2026-12-19T14:33:42.0022419Z ##[group]GITHUB_TOKEN Permissions
+folderopen	Set up job	2026-12-19T14:33:42.0024626Z Contents: read
+folderopen	Set up job	2026-12-19T14:33:42.0025219Z Metadata: read
+folderopen	Set up job	2026-12-19T14:33:42.0025816Z Packages: read
+folderopen	Set up job	2026-12-19T14:33:42.0026281Z ##[endgroup]
+folderopen	Set up job	2026-12-19T14:33:42.0027828Z Secret source: Actions
+folderopen	Set up job	2026-12-19T14:33:42.0028462Z Cache mode: write
+folderopen	Set up job	2026-12-19T14:33:42.0029316Z Prepare workflow directory
+folderopen	Set up job	2026-12-19T14:33:42.0343218Z Prepare all required actions
+folderopen	Set up job	2026-12-19T14:33:42.0414307Z Getting action download info
+folderopen	Set up job	2026-12-19T14:33:42.3257697Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+folderopen	Set up job	2026-12-19T14:33:42.4539171Z Download action repository 'actions/github-script@v7' (SHA:f28e40c7f34bde8b3046d885e986cb6290c5673b)
+folderopen	Set up job	2026-12-19T14:33:42.5574952Z Download action repository 'actions/cache@v4' (SHA:0057852bfaa89a56745cba8c7296529d2fc39830)
+folderopen	Set up job	2026-12-19T14:33:42.6628658Z Download action repository 'reactivecircus/android-emulator-runner@v2' (SHA:a421e43855164a8197daf9d8d40fe71c6996bb0d)
+folderopen	Set up job	2026-12-19T14:33:42.8150499Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+folderopen	Set up job	2026-12-19T14:33:42.9995731Z Complete job name: folderopen
+folderopen	Run actions/checkout@v4	﻿2026-12-19T14:33:43.0660720Z ##[group]Run actions/checkout@v4
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.0661481Z with:
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.0661937Z   repository: MostafaAshry513/KeyPort
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.0664840Z   token: ***
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.0665208Z   ssh-strict: true
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.0665573Z   ssh-user: git
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.0665930Z   persist-credentials: true
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.0666348Z   clean: true
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.0666775Z   sparse-checkout-cone-mode: true
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.0667181Z   fetch-depth: 1
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.0667547Z   fetch-tags: false
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.0667918Z   show-progress: true
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.0668343Z   lfs: false
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.0668821Z   submodules: false
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.0669240Z   set-safe-directory: true
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.0669656Z   allow-unsafe-pr-checkout: false
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.0670403Z ##[endgroup]
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1388802Z Syncing repository: MostafaAshry513/KeyPort
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1390712Z ##[group]Getting Git version info
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1391317Z Working directory is '/home/runner/work/KeyPort/KeyPort'
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1392220Z [command]/usr/bin/git version
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1392705Z git version 2.56.1
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1413897Z ##[endgroup]
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1429800Z Temporarily overriding HOME='/home/runner/work/_temp/22f64eca-671d-4c5d-bce4-66c3ed61dc27' before making global git config changes
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1431349Z Adding repository directory to the temporary git global config as a safe directory
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1435778Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/KeyPort/KeyPort
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1484333Z Deleting the contents of '/home/runner/work/KeyPort/KeyPort'
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1486801Z ##[group]Initializing the repository
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1491985Z [command]/usr/bin/git init /home/runner/work/KeyPort/KeyPort
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1578705Z hint: Using 'master' as the name for the initial branch. This default branch name
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1579847Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1581222Z hint: to use in all of your new repositories, which will suppress this warning,
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1582380Z hint: call:
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1582842Z hint:
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1583508Z hint: 	git config --global init.defaultBranch <name>
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1584167Z hint:
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1584830Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1585810Z hint: 'development'. The just-created branch can be renamed via this command:
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1586619Z hint:
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1587158Z hint: 	git branch -m <name>
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1587741Z hint:
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1588463Z hint: Disable this message with "git config set advice.defaultBranchName false"
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1599713Z Initialized empty Git repository in /home/runner/work/KeyPort/KeyPort/.git/
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1609968Z [command]/usr/bin/git remote add origin https://github.com/MostafaAshry513/KeyPort
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1680533Z ##[endgroup]
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1682017Z ##[group]Disabling automatic garbage collection
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1683079Z [command]/usr/bin/git config --local gc.auto 0
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1701102Z ##[endgroup]
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1702288Z ##[group]Setting up auth
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1707758Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.1729893Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.2083781Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.2106629Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.2268218Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.2291259Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.2448577Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.2478001Z ##[endgroup]
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.2478902Z ##[group]Fetching the repository
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.2484993Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +872de3b3b9b3d9fa538e120a12300062dfaba629:refs/remotes/origin/qa/land-keyboard-flow
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.9491118Z From https://github.com/MostafaAshry513/KeyPort
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.9493599Z  * [new ref]         872de3b3b9b3d9fa538e120a12300062dfaba629 -> origin/qa/land-keyboard-flow
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.9497750Z ##[endgroup]
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.9499469Z ##[group]Determining the checkout info
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.9501525Z ##[endgroup]
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.9502780Z [command]/usr/bin/git sparse-checkout disable
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.9545551Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.9566715Z ##[group]Checking out the ref
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:43.9570760Z [command]/usr/bin/git checkout --progress --force -B qa/land-keyboard-flow refs/remotes/origin/qa/land-keyboard-flow
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:44.0353349Z Switched to a new branch 'qa/land-keyboard-flow'
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:44.0356877Z branch 'qa/land-keyboard-flow' set up to track 'origin/qa/land-keyboard-flow'.
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:44.0363019Z ##[endgroup]
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:44.0393658Z [command]/usr/bin/git log -1 --format=%H
+folderopen	Run actions/checkout@v4	2026-12-19T14:33:44.0408828Z 872de3b3b9b3d9fa538e120a12300062dfaba629
+folderopen	Get debug APK from the build run	﻿2026-12-19T14:33:44.0676793Z ##[group]Run actions/github-script@v7
+folderopen	Get debug APK from the build run	2026-12-19T14:33:44.0677696Z with:
+folderopen	Get debug APK from the build run	2026-12-19T14:33:44.0690443Z   script: const fs = require('fs');
+folderopen	Get debug APK from the build run	const runId = Number(context.payload.inputs.build_run_id);
+folderopen	Get debug APK from the build run	if (!runId) throw new Error('build_run_id is required');
+folderopen	Get debug APK from the build run	let a = null, build = null;
+folderopen	Get debug APK from the build run	for (let i = 0; i < 120 && !a; i++) {
+folderopen	Get debug APK from the build run	  build = await github.rest.actions.getWorkflowRun({
+folderopen	Get debug APK from the build run	    owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+folderopen	Get debug APK from the build run	  if (build.data.name !== 'Build debug APK') throw new Error(`run ${runId} is not a Build debug APK run`);
+folderopen	Get debug APK from the build run	  if (build.data.status === 'completed' && build.data.conclusion !== 'success') {
+folderopen	Get debug APK from the build run	    throw new Error(`build run ${runId} finished ${build.data.conclusion}`);
+folderopen	Get debug APK from the build run	  }
+folderopen	Get debug APK from the build run	  const arts = await github.rest.actions.listWorkflowRunArtifacts({
+folderopen	Get debug APK from the build run	    owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+folderopen	Get debug APK from the build run	  a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk' && !x.expired) || null;
+folderopen	Get debug APK from the build run	  if (!a) await new Promise(r => setTimeout(r, 5000));
+folderopen	Get debug APK from the build run	}
+folderopen	Get debug APK from the build run	if (!a) throw new Error('KeyPort-debug-apk artifact never appeared in build run');
+folderopen	Get debug APK from the build run	const z = await github.rest.actions.downloadArtifact({
+folderopen	Get debug APK from the build run	  owner: context.repo.owner, repo: context.repo.repo,
+folderopen	Get debug APK from the build run	  artifact_id: a.id, archive_format: 'zip' });
+folderopen	Get debug APK from the build run	fs.writeFileSync('apk.zip', Buffer.from(z.data));
+folderopen	Get debug APK from the build run	core.exportVariable('QA_PRODUCT_SHA', build.data.head_sha);
+folderopen	Get debug APK from the build run	core.exportVariable('QA_BUILD_RUN_ID', String(runId));
+folderopen	Get debug APK from the build run	core.setOutput('run', runId);
+folderopen	Get debug APK from the build run	
+folderopen	Get debug APK from the build run	2026-12-19T14:33:44.0710349Z   github-token: ***
+folderopen	Get debug APK from the build run	2026-12-19T14:33:44.0711150Z   debug: false
+folderopen	Get debug APK from the build run	2026-12-19T14:33:44.0711939Z   user-agent: actions/github-script
+folderopen	Get debug APK from the build run	2026-12-19T14:33:44.0712882Z   result-encoding: json
+folderopen	Get debug APK from the build run	2026-12-19T14:33:44.0713651Z   retries: 0
+folderopen	Get debug APK from the build run	2026-12-19T14:33:44.0714457Z   retry-exempt-status-codes: 400,401,403,404,422
+folderopen	Get debug APK from the build run	2026-12-19T14:33:44.0715491Z ##[endgroup]
+folderopen	Run unzip -o apk.zip -d apk && ls -la apk	﻿2026-12-19T14:33:45.1877433Z ##[group]Run unzip -o apk.zip -d apk && ls -la apk
+folderopen	Run unzip -o apk.zip -d apk && ls -la apk	2026-12-19T14:33:45.1877891Z ^[[36;1munzip -o apk.zip -d apk && ls -la apk^[[0m
+folderopen	Run unzip -o apk.zip -d apk && ls -la apk	2026-12-19T14:33:45.1903138Z shell: /usr/bin/bash -e {0}
+folderopen	Run unzip -o apk.zip -d apk && ls -la apk	2026-12-19T14:33:45.1903539Z env:
+folderopen	Run unzip -o apk.zip -d apk && ls -la apk	2026-12-19T14:33:45.1903798Z   QA_PRODUCT_SHA: ae2c2203e918202b3bec9e413c9ec1cb58697238
+folderopen	Run unzip -o apk.zip -d apk && ls -la apk	2026-12-19T14:33:45.1904080Z   QA_BUILD_RUN_ID: 49926223227
+folderopen	Run unzip -o apk.zip -d apk && ls -la apk	2026-12-19T14:33:45.1904359Z ##[endgroup]
+folderopen	Run unzip -o apk.zip -d apk && ls -la apk	2026-12-19T14:33:45.1980623Z Archive:  apk.zip
+folderopen	Run unzip -o apk.zip -d apk && ls -la apk	2026-12-19T14:33:45.1997692Z   inflating: apk/app-debug-androidTest.apk  
+folderopen	Run unzip -o apk.zip -d apk && ls -la apk	2026-12-19T14:33:45.3885641Z   inflating: apk/app-debug.apk       
+folderopen	Run unzip -o apk.zip -d apk && ls -la apk	2026-12-19T14:33:45.3914343Z total 43384
+folderopen	Run unzip -o apk.zip -d apk && ls -la apk	2026-12-19T14:33:45.3914898Z drwxr-xr-x  2 runner runner     4096 Dec 19 14:33 .
+folderopen	Run unzip -o apk.zip -d apk && ls -la apk	2026-12-19T14:33:45.3915594Z drwxr-xr-x 11 runner runner     4096 Dec 19 14:33 ..
+folderopen	Run unzip -o apk.zip -d apk && ls -la apk	2026-12-19T14:33:45.3916288Z -rw-r--r--  1 runner runner   366037 Dec 16 22:58 app-debug-androidTest.apk
+folderopen	Run unzip -o apk.zip -d apk && ls -la apk	2026-12-19T14:33:45.3917036Z -rw-r--r--  1 runner runner 44044491 Dec 16 22:58 app-debug.apk
+folderopen	Enable KVM	﻿2026-12-19T14:33:45.3947254Z ##[group]Run echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+folderopen	Enable KVM	2026-12-19T14:33:45.3947902Z ^[[36;1mecho 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules^[[0m
+folderopen	Enable KVM	2026-12-19T14:33:45.3948467Z ^[[36;1msudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm^[[0m
+folderopen	Enable KVM	2026-12-19T14:33:45.3965382Z shell: /usr/bin/bash -e {0}
+folderopen	Enable KVM	2026-12-19T14:33:45.3965635Z env:
+folderopen	Enable KVM	2026-12-19T14:33:45.3965892Z   QA_PRODUCT_SHA: ae2c2203e918202b3bec9e413c9ec1cb58697238
+folderopen	Enable KVM	2026-12-19T14:33:45.3966209Z   QA_BUILD_RUN_ID: 49926223227
+folderopen	Enable KVM	2026-12-19T14:33:45.3966459Z ##[endgroup]
+folderopen	Enable KVM	2026-12-19T14:33:45.4056656Z KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"
+folderopen	AVD cache	﻿2026-12-19T14:33:45.4408210Z ##[group]Run actions/cache@v4
+folderopen	AVD cache	2026-12-19T14:33:45.4408483Z with:
+folderopen	AVD cache	2026-12-19T14:33:45.4408760Z   path: ~/.android/avd/*
+folderopen	AVD cache	~/.android/adb*
+folderopen	AVD cache	
+folderopen	AVD cache	2026-12-19T14:33:45.4409103Z   key: avd-api34-x86_64-google_apis-pixel_6-v2-qa/land-keyboard-flow
+folderopen	AVD cache	2026-12-19T14:33:45.4409531Z   enableCrossOsArchive: false
+folderopen	AVD cache	2026-12-19T14:33:45.4409830Z   fail-on-cache-miss: false
+folderopen	AVD cache	2026-12-19T14:33:45.4410094Z   lookup-only: false
+folderopen	AVD cache	2026-12-19T14:33:45.4410489Z   save-always: false
+folderopen	AVD cache	2026-12-19T14:33:45.4410706Z env:
+folderopen	AVD cache	2026-12-19T14:33:45.4410956Z   QA_PRODUCT_SHA: ae2c2203e918202b3bec9e413c9ec1cb58697238
+folderopen	AVD cache	2026-12-19T14:33:45.4411288Z   QA_BUILD_RUN_ID: 49926223227
+folderopen	AVD cache	2026-12-19T14:33:45.4411543Z ##[endgroup]
+folderopen	AVD cache	2026-12-19T14:33:45.5146765Z (node:2138) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+folderopen	AVD cache	2026-12-19T14:33:45.5147568Z (Use `node --trace-deprecation ...` to show where the warning was created)
+folderopen	AVD cache	2026-12-19T14:33:45.5809409Z Cache hit for: avd-api34-x86_64-google_apis-pixel_6-v2-qa/land-keyboard-flow
+folderopen	AVD cache	2026-12-19T14:33:45.5875165Z (node:2138) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+folderopen	AVD cache	2026-12-19T14:33:46.6206067Z Received 264241152 of 1583580249 (16.7%), 252.0 MBs/sec
+folderopen	AVD cache	2026-12-19T14:33:47.6304480Z Received 503316480 of 1583580249 (31.8%), 239.6 MBs/sec
+folderopen	AVD cache	2026-12-19T14:33:48.6251333Z Received 784334848 of 1583580249 (49.5%), 249.0 MBs/sec
+folderopen	AVD cache	2026-12-19T14:33:49.6538691Z Received 1073741824 of 1583580249 (67.8%), 253.9 MBs/sec
+folderopen	AVD cache	2026-12-19T14:33:50.6570980Z Received 1375731712 of 1583580249 (86.9%), 260.6 MBs/sec
+folderopen	AVD cache	2026-12-19T14:33:51.2926264Z Received 1583580249 of 1583580249 (100.0%), 266.3 MBs/sec
+folderopen	AVD cache	2026-12-19T14:33:51.2927092Z Cache Size: ~1510 MB (1583580249 B)
+folderopen	AVD cache	2026-12-19T14:33:51.3023449Z [command]/usr/bin/tar -xf /home/runner/work/_temp/ce35c656-9160-4842-9b50-2b17da4a285a/cache.tzst -P -C /home/runner/work/KeyPort/KeyPort --use-compress-program unzstd
+folderopen	AVD cache	2026-12-19T14:34:06.9631515Z Cache restored successfully
+folderopen	AVD cache	2026-12-19T14:34:07.3732916Z Cache restored from key: avd-api34-x86_64-google_apis-pixel_6-v2-qa/land-keyboard-flow
+folderopen	Pin the AVD's keyboard, and say which one	﻿2026-12-19T14:34:07.4478394Z ##[group]Run shopt -s nullglob
+folderopen	Pin the AVD's keyboard, and say which one	2026-12-19T14:34:07.4478751Z ^[[36;1mshopt -s nullglob^[[0m
+folderopen	Pin the AVD's keyboard, and say which one	2026-12-19T14:34:07.4479068Z ^[[36;1mfor f in "$HOME"/.android/avd/*.avd/config.ini; do^[[0m
+folderopen	Pin the AVD's keyboard, and say which one	2026-12-19T14:34:07.4479403Z ^[[36;1m  sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"^[[0m
+folderopen	Pin the AVD's keyboard, and say which one	2026-12-19T14:34:07.4479786Z ^[[36;1m  grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"^[[0m
+folderopen	Pin the AVD's keyboard, and say which one	2026-12-19T14:34:07.4480096Z ^[[36;1mdone^[[0m
+folderopen	Pin the AVD's keyboard, and say which one	2026-12-19T14:34:07.4480653Z ^[[36;1mecho "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c^[[0m
+folderopen	Pin the AVD's keyboard, and say which one	2026-12-19T14:34:07.4498389Z shell: /usr/bin/bash -e {0}
+folderopen	Pin the AVD's keyboard, and say which one	2026-12-19T14:34:07.4498744Z env:
+folderopen	Pin the AVD's keyboard, and say which one	2026-12-19T14:34:07.4499014Z   QA_PRODUCT_SHA: ae2c2203e918202b3bec9e413c9ec1cb58697238
+folderopen	Pin the AVD's keyboard, and say which one	2026-12-19T14:34:07.4499361Z   QA_BUILD_RUN_ID: 49926223227
+folderopen	Pin the AVD's keyboard, and say which one	2026-12-19T14:34:07.4499605Z ##[endgroup]
+folderopen	Pin the AVD's keyboard, and say which one	2026-12-19T14:34:07.7415283Z hw.keyboard pinned:
+folderopen	Pin the AVD's keyboard, and say which one	2026-12-19T14:34:07.7444344Z       1 hw.keyboard=no
+folderopen	Run folder_open_rows on the pinned APK	﻿2026-12-19T14:34:07.9807322Z ##[group]Run reactivecircus/android-emulator-runner@v2
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:07.9807748Z with:
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:07.9808026Z   api-level: 34
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:07.9808247Z   arch: x86_64
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:07.9808561Z   target: google_apis
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:07.9808779Z   profile: pixel_6
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:07.9809009Z   force-avd-creation: false
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:07.9809283Z   disable-animations: true
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:07.9809707Z   emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:07.9810538Z   script: bash tools/qa/folder_open_rows.sh apk/app-debug.apk fo-out
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:07.9810867Z   cores: 2
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:07.9811079Z   avd-name: test
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:07.9811357Z   emulator-boot-timeout: 600
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:07.9811705Z   emulator-port: 5554
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:07.9811962Z   disable-spellchecker: false
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:07.9812220Z   disable-linux-hw-accel: auto
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:07.9812519Z   enable-hw-keyboard: false
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:07.9812822Z   channel: stable
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:07.9813044Z env:
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:07.9813440Z   QA_PRODUCT_SHA: ae2c2203e918202b3bec9e413c9ec1cb58697238
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:07.9813755Z   QA_BUILD_RUN_ID: 49926223227
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:07.9814029Z ##[endgroup]
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0225898Z ##[group]Configure emulator
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0227489Z API level: 34
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0227854Z System image API level: 34
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0228201Z target: google_apis
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0228502Z CPU architecture: x86_64
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0228909Z Hardware profile: pixel_6
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0229438Z Cores: 2
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0229732Z RAM size: 
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0231145Z Heap size: 
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0231453Z SD card path or size: 
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0231927Z Disk size: 
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0232222Z AVD name: test
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0232503Z force avd creation: false
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0232861Z Emulator boot timeout: 600
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0233142Z emulator port: 5554
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0233700Z emulator options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0234302Z disable animations: true
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0234661Z disable spellchecker: false
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0234985Z disable Linux hardware acceleration: false
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0235316Z enable hardware keyboard: false
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0235664Z Channel: 0 (stable)
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0235985Z Script:
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0236325Z bash tools/qa/folder_open_rows.sh apk/app-debug.apk fo-out
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0236705Z Pre emulator launch script:
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0237225Z ##[endgroup]
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0237629Z ##[group]Install Android SDK
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:08.0279952Z [command]/usr/bin/sh -c \yes | sdkmanager --licenses > /dev/null
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:10.5503755Z Installing latest build tools, platform tools, and platform.
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:10.5515650Z [command]/usr/bin/sh -c \sdkmanager --install 'build-tools;37.0.0' platform-tools 'platforms;android-34'> /dev/null
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:11.7407261Z Installing latest emulator.
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:11.7416158Z [command]/usr/bin/sh -c \sdkmanager --install emulator --channel=0 > /dev/null
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:21.9935200Z Installing system images.
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:34:21.9943095Z [command]/usr/bin/sh -c \sdkmanager --install 'system-images;android-34;google_apis;x86_64' --channel=0 > /dev/null
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8311585Z ##[endgroup]
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8312649Z ##[group]Create AVD
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8322548Z [command]/usr/bin/sh -c \printf 'hw.cpu.ncore=2\n' >> /home/runner/.android/avd/test.avd/config.ini
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8342887Z ##[endgroup]
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8343427Z ##[group]Launch Emulator
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8343759Z Starting emulator.
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8362239Z [command]/usr/bin/sh -c \/usr/local/lib/android/sdk/emulator/emulator -port 5554 -avd test -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none &
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8451117Z INFO         | Android emulator version 37.3.10.0 (build_id 16970787) (CL:N/A)
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8451801Z INFO         | Graphics backend: gfxstream
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8452284Z INFO         | Found systemPath /usr/local/lib/android/sdk/system-images/android-34/google_apis/x86_64/
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8824172Z INFO         | Increasing RAM size to 2560MB
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8824656Z ##############################################################################
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8825172Z ##                        WARNING - ACTION REQUIRED                         ##
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8825613Z ##  Consider using the '-metrics-collection' flag to help improve the       ##
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8826186Z ##  emulator by sending anonymized usage data. Or use the '-no-metrics'     ##
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8826715Z ##  flag to bypass this warning and turn off the metrics collection.        ##
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8827136Z ##  In a future release this warning will turn into a one-time blocking     ##
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8827571Z ##  prompt to ask for explicit user input regarding metrics collection.     ##
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8827943Z ##                                                                          ##
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8828613Z ##  Please see '-help-metrics-collection' for more details. You can use     ##
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8829214Z ##  '-metrics-to-file' or '-metrics-to-console' flags to see what type of   ##
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8829713Z ##  data is being collected by emulator as part of usage statistics.        ##
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8830090Z ##############################################################################
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8830628Z INFO         | Guest GLES Driver: Auto (ext controls)
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8831178Z INFO         | emuglConfig_init: vulkan_mode_selected:swiftshader gles_mode_selected:swiftshader
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8831579Z INFO         | Checking system compatibility:
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8832091Z INFO         |   Checking: hasSufficientDiskSpace
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8832522Z INFO         |      Ok: Disk space requirements to run avd: `test` are met
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8832968Z INFO         |   Checking: hasSufficientHwGpu
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8833415Z INFO         |      Ok: Hardware GPU compatibility checks are not required
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8833878Z INFO         |   Checking: hasSufficientSystem
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8834284Z INFO         |      Ok: System requirements to run avd: `test` are met
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.8835166Z WARNING      | Feature QuickbootFileBacked is disabled due to stability issues, if you really want that, the environment variable ANDROID_EMU_FORCE_QUICKBOOT_FILE_BACKED need to set to 1
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.9661231Z ERROR        | Unable to connect to adb daemon on port: 5037
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.9698181Z INFO         | Storing crashdata in: /tmp/android-runner/emu-crash-37.3.10.db, detection is enabled for process: 2534
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.9698808Z INFO         | Initializing gfxstream backend
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.9707836Z INFO         | startOpenglesRendererImpl: gpu info
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.9708234Z INFO         | 
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.9709436Z INFO         | initIcdPaths: ICD set to 'swiftshader', using Swiftshader ICD
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.9710587Z INFO         | Setting ICD filenames for the loader = /usr/local/lib/android/sdk/emulator/lib64/vulkan/vk_swiftshader_icd.json
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.9715147Z INFO         | SharedLibrary::open for [/usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/lib64/vulkan/libvulkan.so]
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.9715775Z INFO         | SharedLibrary::open for [/usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/lib64/vulkan/libvulkan.so.1]
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.9716299Z INFO         | SharedLibrary::open for [/usr/local/lib/android/sdk/emulator/lib64/vulkan/libvulkan.so]
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.9716844Z INFO         | Added library: /usr/local/lib/android/sdk/emulator/lib64/vulkan/libvulkan.so
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.9758139Z INFO         | Selecting Vulkan device: SwiftShader Device (Subzero), Version: 1.3.0
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:00.9758819Z INFO         | Using Vulkan externalMemoryMode: OpaqueFd for VkEmulation
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0269189Z INFO         | Format VK_FORMAT_G10X6_B10X6R10X6_2PLANE_422_UNORM_3PACK16 does not support YCbCr sampler conversion
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0290622Z INFO         | SharedLibrary::open for [libX11]
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0291097Z WARNING      | Could not open libX11.so, try libX11.so.6
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0291535Z INFO         | SharedLibrary::open for [libX11.so.6]
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0292106Z INFO         | SharedLibrary::open for [libX11-xcb]
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0292571Z WARNING      | Could not open libX11-xcb.so, try libX11-xcb.so.1
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0293061Z INFO         | SharedLibrary::open for [libX11-xcb.so.1]
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0307248Z INFO         | queryConfigs: Host EGL config 0x10 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0308056Z INFO         | queryConfigs: Host EGL config 0x11 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0308817Z INFO         | queryConfigs: Host EGL config 0x12 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0309497Z INFO         | queryConfigs: Host EGL config 0x13 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0310640Z INFO         | queryConfigs: Host EGL config 0x14 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0311238Z INFO         | queryConfigs: Host EGL config 0x15 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0311645Z INFO         | queryConfigs: Host EGL config 0x17 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0312034Z INFO         | queryConfigs: Host EGL config 0x18 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0312343Z INFO         | queryConfigs: Host EGL config 0x19 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0312687Z INFO         | queryConfigs: Host EGL config 0x1a was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0313085Z INFO         | queryConfigs: Host EGL config 0x1b was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0313437Z INFO         | queryConfigs: Host EGL config 0x1c was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0313885Z INFO         | queryConfigs: Host EGL config 0x1d was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0314270Z INFO         | queryConfigs: Host EGL config 0x1e was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0314622Z INFO         | queryConfigs: Host EGL config 0x1f was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0314954Z INFO         | queryConfigs: Host EGL config 0x21 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0315344Z INFO         | queryConfigs: Host EGL config 0x22 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0315669Z INFO         | queryConfigs: Host EGL config 0x23 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0315985Z INFO         | queryConfigs: Host EGL config 0x24 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0316314Z INFO         | queryConfigs: Host EGL config 0x25 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0316644Z INFO         | queryConfigs: Host EGL config 0x26 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0316993Z INFO         | queryConfigs: Host EGL config 0x27 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0317305Z INFO         | queryConfigs: Host EGL config 0x28 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0317608Z INFO         | queryConfigs: Host EGL config 0x29 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0318000Z INFO         | queryConfigs: Host EGL config 0x2a was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0318308Z INFO         | queryConfigs: Host EGL config 0x2b was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0318667Z INFO         | queryConfigs: Host EGL config 0x2c was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0318997Z INFO         | queryConfigs: Host EGL config 0x2d was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0319736Z INFO         | queryConfigs: Host EGL config 0x2e was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0320054Z INFO         | queryConfigs: Host EGL config 0x2f was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0320596Z INFO         | queryConfigs: Host EGL config 0x30 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0321071Z INFO         | queryConfigs: Host EGL config 0x31 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0321474Z INFO         | queryConfigs: Host EGL config 0x32 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0321901Z INFO         | queryConfigs: Host EGL config 0x33 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0322297Z INFO         | queryConfigs: Host EGL config 0x35 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0322771Z INFO         | queryConfigs: Host EGL config 0x36 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0323165Z INFO         | queryConfigs: Host EGL config 0x37 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0323678Z INFO         | queryConfigs: Host EGL config 0x38 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0324025Z INFO         | queryConfigs: Host EGL config 0x39 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0324387Z INFO         | queryConfigs: Host EGL config 0x3a was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0324719Z INFO         | queryConfigs: Host EGL config 0x3b was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0325039Z INFO         | queryConfigs: Host EGL config 0x3c was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0325385Z INFO         | queryConfigs: Host EGL config 0x3d was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0325716Z INFO         | queryConfigs: Host EGL config 0x3f was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0326042Z INFO         | queryConfigs: Host EGL config 0x40 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0326360Z INFO         | queryConfigs: Host EGL config 0x41 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0326698Z INFO         | queryConfigs: Host EGL config 0x42 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0327011Z INFO         | queryConfigs: Host EGL config 0x43 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0327340Z INFO         | queryConfigs: Host EGL config 0x44 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0327737Z INFO         | queryConfigs: Host EGL config 0x45 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0328087Z INFO         | queryConfigs: Host EGL config 0x46 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0328395Z INFO         | queryConfigs: Host EGL config 0x47 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0328705Z INFO         | queryConfigs: Host EGL config 0x48 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0329075Z INFO         | queryConfigs: Host EGL config 0x49 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0329378Z INFO         | queryConfigs: Host EGL config 0x4a was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0329712Z INFO         | queryConfigs: Host EGL config 0x4b was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0330032Z INFO         | queryConfigs: Host EGL config 0x1 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0330592Z INFO         | queryConfigs: Host EGL config 0x2 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0330951Z INFO         | queryConfigs: Host EGL config 0x3 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0331266Z INFO         | queryConfigs: Host EGL config 0x5 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0331615Z INFO         | queryConfigs: Host EGL config 0x6 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0331957Z INFO         | queryConfigs: Host EGL config 0x7 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0332282Z INFO         | queryConfigs: Host EGL config 0x8 was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0332615Z INFO         | queryConfigs: Host EGL config 0xa was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0332960Z INFO         | queryConfigs: Host EGL config 0xb was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0333281Z INFO         | queryConfigs: Host EGL config 0xc was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0333591Z INFO         | queryConfigs: Host EGL config 0xd was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0333914Z INFO         | queryConfigs: Host EGL config 0xe was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0334266Z INFO         | queryConfigs: Host EGL config 0xf was not added
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0372024Z INFO         | Initializing VkEmulation features:
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0372395Z INFO         |     glInteropSupported: false
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0372699Z INFO         |     useDeferredCommands: true
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0373071Z INFO         |     createResourceWithRequirements: true
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0373375Z INFO         |     useVulkanComposition: false
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0373669Z INFO         |     useVulkanNativeSwapchain: false
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0373956Z INFO         |     enable guestRenderDoc: false
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0374249Z INFO         |     enable Ycbcr emulation: false
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0374571Z INFO         |     guestVulkanOnly: false
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0374853Z INFO         |     useDedicatedAllocations: false
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0375189Z INFO         |     guestVulkanMaxApiVersion: 1.3.0
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0375505Z INFO         |     enableProtectedMemoryEmulation: false
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0376334Z INFO         |     VulkanDisableShaderFloatControls2: disabled ((vk_util::extensionSupported(mDeviceInfo.extensions, VK_KHR_SHADER_FLOAT_CONTROLS_2_EXTENSION_NAME) || mDeviceInfo.physdevProps.apiVersion >= VK_API_VERSION_1_4) && mDeviceInfo.physdevProps.vendorID == 0x1010)
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0387097Z INFO         | Graphics Adapter Vendor Google (Google Inc.)
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0387627Z INFO         | Graphics Adapter Android Emulator OpenGL ES Translator (Google SwiftShader)
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0388295Z INFO         | Graphics API Version OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0389997Z INFO         | Graphics API Extensions GL_OES_EGL_sync GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_depth24 GL_OES_depth32 GL_OES_element_index_uint GL_OES_texture_float GL_OES_texture_float_linear GL_OES_compressed_paletted_texture GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth_texture GL_OES_texture_half_float GL_OES_texture_half_float_linear GL_OES_packed_depth_stencil GL_OES_vertex_half_float GL_OES_standard_derivatives GL_OES_texture_npot GL_OES_rgb8_rgba8 GL_EXT_color_buffer_float GL_EXT_color_buffer_half_float GL_EXT_texture_format_BGRA8888 GL_APPLE_texture_format_BGRA8888 
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0391682Z INFO         | Graphics Device Extensions N/A
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0392167Z INFO         | Disabling sparse binding feature support
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0465024Z INFO         | Sending adb public key [QAAAAO+3RcTxqOePdjzR89i0Qcey0B0mz2A4C5E+tq5hgxkFcE90I1gogFECtOVpSVxzQAPdVesZuEwRt+0S1HQ28Nx7CEFEtu1+yFk37vRWgKncqJkSW0vwEYPQtf6F6rIWGT2N0XME9PS+P+TRbW4Le5ha+Qf3XG5i0KEP1re7Rv+hoa8ZNe6P/CrtXA8z2s4WmDAnSm9N5XZm7UQEa7zKhQDVHrX7iOhr6LqJRTSzzT8U/JOUWm8X9Ihwmt8wjx/uCo7W+PDbl2XhbQPrpaCRwHnGS7CsXXBqfyEMDjGeXHhpaMLbhzVDbgeUpVa5rxJocrFi+RJCx93FxGjcqhGnFWzYiCTdoDTBSaRrRl+cPi8Q7bftbGBf9TrORvoVS80En9KeORVlVQ8HHRMoa2/INnMmjiQTMVINP2WAS6oWwxeOqojchqYW3csONTSviZ4mSlePERew2vaufR1tePBecd8c+u4h9b8W9i6bEbGupQVufPGlH8TqrYhW9AeBIHsPDQ2OxlUNEfWHCKmAIDbu1wfabSjurHHcAwLHJXIRgxsA0ZieZdgXZVdrficGYoK/BC4OQKYNcC4mPVEDZwM9Bt18jI7g7CSriA8Iyurq1mS9KLvYnGw3TbRzaFMnya+H3m/ZtgiXQbFA1mtY/pTR/Rmvu2O2bC++4ilat13W4Ro7htV8NQEAAQA= runner@unknown]
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0467689Z INFO         | Userspace boot properties:
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0468323Z INFO         |   androidboot.boot_devices=pci0000:00/0000:00:03.0 pci0000:00/0000:00:06.0
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0468892Z INFO         |   androidboot.dalvik.vm.heapsize=576m
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0469221Z INFO         |   androidboot.debug.hwui.renderer=skiagl
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0469537Z INFO         |   androidboot.debug.sf.nobootanimation=1
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0469833Z INFO         |   androidboot.hardware=ranchu
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0470149Z INFO         |   androidboot.hardware.gltransport=pipe
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0470675Z INFO         |   androidboot.hardware.vulkan=ranchu
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0471029Z INFO         |   androidboot.logcat=*:V
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0471320Z INFO         |   androidboot.opengles.version=196608
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0471624Z INFO         |   androidboot.qemu=1
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0473986Z INFO         |   androidboot.qemu.adb.pubkey=QAAAAO+3RcTxqOePdjzR89i0Qcey0B0mz2A4C5E+tq5hgxkFcE90I1gogFECtOVpSVxzQAPdVesZuEwRt+0S1HQ28Nx7CEFEtu1+yFk37vRWgKncqJkSW0vwEYPQtf6F6rIWGT2N0XME9PS+P+TRbW4Le5ha+Qf3XG5i0KEP1re7Rv+hoa8ZNe6P/CrtXA8z2s4WmDAnSm9N5XZm7UQEa7zKhQDVHrX7iOhr6LqJRTSzzT8U/JOUWm8X9Ihwmt8wjx/uCo7W+PDbl2XhbQPrpaCRwHnGS7CsXXBqfyEMDjGeXHhpaMLbhzVDbgeUpVa5rxJocrFi+RJCx93FxGjcqhGnFWzYiCTdoDTBSaRrRl+cPi8Q7bftbGBf9TrORvoVS80En9KeORVlVQ8HHRMoa2/INnMmjiQTMVINP2WAS6oWwxeOqojchqYW3csONTSviZ4mSlePERew2vaufR1tePBecd8c+u4h9b8W9i6bEbGupQVufPGlH8TqrYhW9AeBIHsPDQ2OxlUNEfWHCKmAIDbu1wfabSjurHHcAwLHJXIRgxsA0ZieZdgXZVdrficGYoK/BC4OQKYNcC4mPVEDZwM9Bt18jI7g7CSriA8Iyurq1mS9KLvYnGw3TbRzaFMnya+H3m/ZtgiXQbFA1mtY/pTR/Rmvu2O2bC++4ilat13W4Ro7htV8NQEAAQA= runner@unknown
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0476557Z INFO         |   androidboot.qemu.avd_name=test
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0476877Z INFO         |   androidboot.qemu.camera_hq_edge_processing=0
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0477248Z INFO         |   androidboot.qemu.camera_protocol_ver=1
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0477564Z INFO         |   androidboot.qemu.cpuvulkan.version=4206592
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0477926Z INFO         |   androidboot.qemu.gltransport.drawFlushInterval=800
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0478427Z INFO         |   androidboot.qemu.gltransport.name=pipe
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0478757Z INFO         |   androidboot.qemu.hwcodec.avcdec=2
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0479057Z INFO         |   androidboot.qemu.hwcodec.hevcdec=2
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0479350Z INFO         |   androidboot.qemu.hwcodec.vpxdec=2
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0479705Z INFO         |   androidboot.qemu.settings.system.screen_off_timeout=2147483647
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0480109Z INFO         |   androidboot.qemu.skin=1080x2400
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0480584Z INFO         |   androidboot.qemu.virtiowifi=1
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0480896Z INFO         |   androidboot.qemu.vsync=60
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0481193Z INFO         |   androidboot.serialno=EMULATOR37X3X10X0
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0481704Z INFO         |   androidboot.vbmeta.digest=451e57ed688ff746d2c636d52169ade253e2bc5bb30a5c3ff23679ca15d3bcd3
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0482129Z INFO         |   androidboot.vbmeta.hash_alg=sha256
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0482417Z INFO         |   androidboot.vbmeta.size=6656
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0482833Z INFO         |   androidboot.veritymode=enforcing
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0611635Z WARNING: cannnot unmap ptr 0x7f4222e01000 as it is in the protected range from 0x7f4182e00000 to 0x7f4223000000
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:01.0816919Z INFO         | Monitoring duration of emulator setup.
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:02.0704570Z INFO         | Activated packet streamer for bluetooth emulation
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:02.0705114Z INFO         | Successfully initialized netsim WiFi
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:02.0748722Z INFO         | Setting display: 0 configuration to: 1080x2400, dpi: 420x420 
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:02.0749406Z INFO         | setDisplayActiveConfig: id:0, 1080x2400
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:02.0750434Z INFO         | emulatorSetupEnvironment: Environment scene is not required
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:02.0808722Z INFO         | Loading snapshot 'default_boot'...
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:02.0809687Z WARNING      | Failed to process .ini file /home/runner/.android/emu-update-last-check.ini for reading.
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:02.1615729Z WARNING      | Failed to process .ini file /home/runner/.android/emu-update-last-check.ini for reading.
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:03.3865060Z WARNING      | Failed to create process resource for puid 1.
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:03.3866026Z WARNING      | Failed to create process resource for puid 2.
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:03.3867849Z WARNING      | Failed to create process resource for puid 3.
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:03.3875190Z WARNING      | Failed to create process resource for puid 4.
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:03.3875799Z WARNING      | Failed to create process resource for puid 5.
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:03.3877697Z WARNING      | Failed to create process resource for puid 6.
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:03.4188188Z INFO         | Successfully loaded snapshot 'default_boot' using 1338 ms
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:10.8400902Z [command]/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell getprop sys.boot_completed
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:10.8449008Z * daemon not running; starting now at tcp:5037
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:10.8525118Z * daemon started successfully
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:10.8537119Z adb: device offline
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:10.8541754Z The process '/usr/local/lib/android/sdk/platform-tools/adb' failed with exit code 1
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:12.8571685Z [command]/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell getprop sys.boot_completed
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:13.0133907Z 1
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:13.0145956Z Emulator booted.
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:13.0161608Z [command]/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell input keyevent 82
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:13.2819441Z Disabling animations.
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:13.2838012Z [command]/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell settings put global window_animation_scale 0.0
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:13.6955391Z [command]/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell settings put global transition_animation_scale 0.0
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:13.8895067Z [command]/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell settings put global animator_duration_scale 0.0
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:13.9966421Z ##[endgroup]
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:14.0081187Z [command]/usr/bin/sh -c bash tools/qa/folder_open_rows.sh apk/app-debug.apk fo-out
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:16.0547130Z device setup: settings_enable_monitor_phantom_procs was 'null', read back 'false' after setting false
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:19.6823792Z anr: tag=setup hide_error_dialogs=1 (expect 1) dialog_at_setup=none dialog_pkg=unknown action=none dismissed=0 dialog_after=none
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:19.7362220Z ENV-KVM PASS /dev/kvm is present and writable by this user (env-kvm.txt)
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:35:19.7699069Z ENV-ADB PASS adb answered and the device reported sys.boot_completed=1 (env-adb.txt)
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:18.5376239Z FO-OPEN PASS picker-open.xml picker-downloads.xml picker-downloads-1.xml picker-inside.xml picker-done.xml fo-open.xml fo-open.png
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:29.9022190Z FO-FILE PASS fo-file.xml fo-file.png
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.0531531Z FO-OPEN-CTL PASS three literal screens read by lib/text_attrs.inc.sh, the same reader the two rows above use: ctl-folder.xml -> 1, ctl-parent.xml -> 0, ctl-substr.xml -> 0
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.0562772Z 
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.0586896Z Tested build: product ae2c2203e918202b3bec9e413c9ec1cb58697238, build run 49926223227, harness 872de3b3b9b3d9fa538e120a12300062dfaba629, run 50499489143
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.0595592Z 
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.0597355Z | Step | Feature | Result | Evidence |
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.0598197Z | --- | --- | --- | --- |
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.0599240Z | ENV-KVM | the emulator is accelerated: /dev/kvm is usable | PASS | /dev/kvm is present and writable by this user (env-kvm.txt) |
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.0600380Z | ENV-ADB | adb answers and the device has finished booting | PASS | adb answered and the device reported sys.boot_completed=1 (env-adb.txt) |
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.0602048Z | FO-OPEN | Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project (sidebar 'kp_saf_split': 1; tree rows a.py: 1, b.py: 1; the parent's own kp_saf_parent.py in the tree: 0) | PASS | picker-open.xml picker-downloads.xml picker-downloads-1.xml picker-inside.xml picker-done.xml fo-open.xml fo-open.png |
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.0603725Z | FO-FILE | the tree row for a.py opens it in the editor with the fixture's own bytes ('value = 1' node: 1; status 'Ln 1, Col 1') | PASS | fo-file.xml fo-file.png |
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.0605248Z | FO-OPEN-CTL | the tree reader reads a row's own text: the folder's screen says yes, the parent's says no, and a longer string that carries the name says no | PASS | three literal screens read by lib/text_attrs.inc.sh, the same reader the two rows above use: ctl-folder.xml -> 1, ctl-parent.xml -> 0, ctl-substr.xml -> 0 |
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.0607215Z results: fo-out/results.md
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.0705202Z ##[group]Terminate Emulator
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.0731752Z [command]/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 emu kill
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.0758638Z OK: killing emulator, bye bye
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.0769032Z OK
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.0769938Z ##[endgroup]
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.0771300Z INFO         | Wait for emulator (pid 2534) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.0772213Z 
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.0914841Z USER_INFO    | Snapshots have been disabled by the user, save request is ignored.
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.0917115Z INFO         | Saving snapshot 'default_boot' took 0 ms
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.1161013Z WARNING      | Emulator client has not yet been configured.. Call configure me first!
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.1275453Z INFO         | removeAll
+folderopen	Run folder_open_rows on the pinned APK	2026-12-19T14:36:30.1569731Z WARNING      | Netsim Wifi dns:///localhost:45153 is gone due to Stream removed (CANCELLED)
+folderopen	The population - every declared row has a row	﻿2026-12-19T14:36:30.4944165Z ##[group]Run python3 tools/qa/row_population_check.py --index --script tools/qa/folder_open_rows.sh --results fo-out/results.md
+folderopen	The population - every declared row has a row	2026-12-19T14:36:30.4944828Z ^[[36;1mpython3 tools/qa/row_population_check.py --index --script tools/qa/folder_open_rows.sh --results fo-out/results.md^[[0m
+folderopen	The population - every declared row has a row	2026-12-19T14:36:30.4968367Z shell: /usr/bin/bash -e {0}
+folderopen	The population - every declared row has a row	2026-12-19T14:36:30.4968722Z env:
+folderopen	The population - every declared row has a row	2026-12-19T14:36:30.4969008Z   QA_PRODUCT_SHA: ae2c2203e918202b3bec9e413c9ec1cb58697238
+folderopen	The population - every declared row has a row	2026-12-19T14:36:30.4969361Z   QA_BUILD_RUN_ID: 49926223227
+folderopen	The population - every declared row has a row	2026-12-19T14:36:30.4969663Z   ANDROID_AVD_HOME: /home/runner/.android/avd
+folderopen	The population - every declared row has a row	2026-12-19T14:36:30.4969940Z ##[endgroup]
+folderopen	The population - every declared row has a row	2026-12-19T14:36:30.5419786Z row population: 5 of 5 row ids the index declares have a row in fo-out/results.md
+folderopen	The population - every declared row has a row	2026-12-19T14:36:30.5420609Z   declared by: the index (doc_rows_check on this script), 5 id(s); 0 written that this script's own body does not declare
+folderopen	Anchor the results to the tested build	﻿2026-12-19T14:36:30.5487567Z ##[group]Run f=fo-out/results.md
+folderopen	Anchor the results to the tested build	2026-12-19T14:36:30.5487912Z ^[[36;1mf=fo-out/results.md^[[0m
+folderopen	Anchor the results to the tested build	2026-12-19T14:36:30.5488257Z ^[[36;1mif [ -f "$f" ]; then printf '\nTested build: run %s\n' "49926223227" >> "$f"; fi^[[0m
+folderopen	Anchor the results to the tested build	2026-12-19T14:36:30.5502027Z shell: /usr/bin/bash -e {0}
+folderopen	Anchor the results to the tested build	2026-12-19T14:36:30.5502304Z env:
+folderopen	Anchor the results to the tested build	2026-12-19T14:36:30.5502593Z   QA_PRODUCT_SHA: ae2c2203e918202b3bec9e413c9ec1cb58697238
+folderopen	Anchor the results to the tested build	2026-12-19T14:36:30.5503056Z   QA_BUILD_RUN_ID: 49926223227
+folderopen	Anchor the results to the tested build	2026-12-19T14:36:30.5503352Z   ANDROID_AVD_HOME: /home/runner/.android/avd
+folderopen	Anchor the results to the tested build	2026-12-19T14:36:30.5503623Z ##[endgroup]
+folderopen	Run actions/upload-artifact@v4	﻿2026-12-19T14:36:30.5576924Z ##[group]Run actions/upload-artifact@v4
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:30.5577217Z with:
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:30.5577461Z   name: results-folder_open_rows.sh
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:30.5577736Z   path: fo-out/
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:30.5578027Z   if-no-files-found: warn
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:30.5578284Z   compression-level: 6
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:30.5578527Z   overwrite: false
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:30.5578777Z   include-hidden-files: false
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:30.5579062Z env:
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:30.5579341Z   QA_PRODUCT_SHA: ae2c2203e918202b3bec9e413c9ec1cb58697238
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:30.5579663Z   QA_BUILD_RUN_ID: 49926223227
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:30.5579935Z   ANDROID_AVD_HOME: /home/runner/.android/avd
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:30.5580459Z ##[endgroup]
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:30.6705687Z (node:3568) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:30.6706454Z (Use `node --trace-deprecation ...` to show where the warning was created)
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:30.6807862Z With the provided path, there will be 36 files uploaded
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:30.6808607Z Artifact name is valid!
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:30.6808964Z Root directory input is valid!
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:30.8763931Z Beginning upload of artifact content to blob storage
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:30.9666776Z (node:3568) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:31.0231752Z Uploaded bytes 719604
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:31.0380866Z Finished uploading artifact content to blob storage!
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:31.0381894Z SHA256 digest of uploaded artifact zip is d58d81b38ebaeefbec1bdd48585f764fd236f39ea5514b81b51092422b3d1331
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:31.0382773Z Finalizing artifact upload
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:31.3387472Z Artifact results-folder_open_rows.sh.zip successfully finalized. Artifact ID 17314801110
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:31.3388432Z Artifact results-folder_open_rows.sh has been successfully uploaded! Final size is 719604 bytes. Artifact ID is 17314801110
+folderopen	Run actions/upload-artifact@v4	2026-12-19T14:36:31.3392820Z Artifact download URL: https://github.com/MostafaAshry513/KeyPort/actions/runs/50499489143/artifacts/17314801110
+folderopen	Summary	﻿2026-12-19T14:36:31.3482745Z ##[group]Run { echo '## File: Open Folder at Path, on the system picker'; echo; echo "APK from build run 49926223227"; echo; cat fo-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
+folderopen	Summary	2026-12-19T14:36:31.3483665Z ^[[36;1m{ echo '## File: Open Folder at Path, on the system picker'; echo; echo "APK from build run 49926223227"; echo; cat fo-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"^[[0m
+folderopen	Summary	2026-12-19T14:36:31.3502392Z shell: /usr/bin/bash -e {0}
+folderopen	Summary	2026-12-19T14:36:31.3502724Z env:
+folderopen	Summary	2026-12-19T14:36:31.3502978Z   QA_PRODUCT_SHA: ae2c2203e918202b3bec9e413c9ec1cb58697238
+folderopen	Summary	2026-12-19T14:36:31.3503330Z   QA_BUILD_RUN_ID: 49926223227
+folderopen	Summary	2026-12-19T14:36:31.3503639Z   ANDROID_AVD_HOME: /home/runner/.android/avd
+folderopen	Summary	2026-12-19T14:36:31.3503927Z ##[endgroup]
+folderopen	Post AVD cache	﻿2026-12-19T14:36:31.3631003Z Post job cleanup.
+folderopen	Post AVD cache	2026-12-19T14:36:31.4401479Z Cache hit occurred on the primary key avd-api34-x86_64-google_apis-pixel_6-v2-qa/land-keyboard-flow, not saving cache.
+folderopen	Post AVD cache	2026-12-19T14:36:31.4402471Z (node:3582) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+folderopen	Post AVD cache	2026-12-19T14:36:31.4403177Z (Use `node --trace-deprecation ...` to show where the warning was created)
+folderopen	Post Run actions/checkout@v4	﻿2026-12-19T14:36:31.4594361Z Post job cleanup.
+folderopen	Post Run actions/checkout@v4	2026-12-19T14:36:31.5144701Z [command]/usr/bin/git version
+folderopen	Post Run actions/checkout@v4	2026-12-19T14:36:31.5169952Z git version 2.56.1
+folderopen	Post Run actions/checkout@v4	2026-12-19T14:36:31.5192912Z Temporarily overriding HOME='/home/runner/work/_temp/a435169d-bfda-48f1-8a09-34d3b2ee4a20' before making global git config changes
+folderopen	Post Run actions/checkout@v4	2026-12-19T14:36:31.5193863Z Adding repository directory to the temporary git global config as a safe directory
+folderopen	Post Run actions/checkout@v4	2026-12-19T14:36:31.5196313Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/KeyPort/KeyPort
+folderopen	Post Run actions/checkout@v4	2026-12-19T14:36:31.5222123Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+folderopen	Post Run actions/checkout@v4	2026-12-19T14:36:31.5249135Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+folderopen	Post Run actions/checkout@v4	2026-12-19T14:36:31.5439636Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+folderopen	Post Run actions/checkout@v4	2026-12-19T14:36:31.5462583Z http.https://github.com/.extraheader
+folderopen	Post Run actions/checkout@v4	2026-12-19T14:36:31.5464931Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+folderopen	Post Run actions/checkout@v4	2026-12-19T14:36:31.5493245Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+folderopen	Post Run actions/checkout@v4	2026-12-19T14:36:31.5689038Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+folderopen	Post Run actions/checkout@v4	2026-12-19T14:36:31.5710871Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+folderopen	Complete job	﻿2026-12-19T14:36:31.5993989Z Cleaning up orphan processes
+folderopen	Complete job	2026-12-19T14:36:31.6239610Z Terminate orphan process: pid (2592) (netsimd)
+folderopen	Complete job	2026-12-19T14:36:31.6301135Z Terminate orphan process: pid (2679) (adb)
+folderopen	Complete job	2026-12-19T14:36:31.6365970Z Terminate orphan process: pid (3328) (sh)
+folderopen	Complete job	2026-12-19T14:36:31.6427621Z Terminate orphan process: pid (3330) (sh)
+folderopen	Complete job	2026-12-19T14:36:31.6490385Z Terminate orphan process: pid (3342) (sh)
+folderopen	Complete job	2026-12-19T14:36:31.6553108Z Terminate orphan process: pid (3344) (sh)
+folderopen	Complete job	2026-12-19T14:36:31.6614491Z Terminate orphan process: pid (3376) (sh)
+folderopen	Complete job	2026-12-19T14:36:31.6677132Z Terminate orphan process: pid (3378) (sh)
+folderopen	Complete job	2026-12-19T14:36:31.6739624Z Terminate orphan process: pid (3409) (sh)
+folderopen	Complete job	2026-12-19T14:36:31.6802697Z Terminate orphan process: pid (3411) (sh)
+folderopen	Complete job	2026-12-19T14:36:31.6873721Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache@v4, actions/checkout@v4, actions/github-script@v7, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

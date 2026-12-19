@@ -29,9 +29,15 @@
       "file": "50466676657.log",
       "run": 50466676657,
       "sha256": "38bac98aa7caeff226e0ba70674f561ad9044c2b5fe1d4de862393e4ff82820b"
+    },
+    "50501753510": {
+      "bytes": 19283,
+      "file": "50501753510.log",
+      "run": 50501753510,
+      "sha256": "db3ef2c04ac8e790bb5930e04a40dd27266d1dd35cb83e4863d37ef2aa55940f"
     }
   },
-  "fetched_at": "2026-12-19T09:40:57Z",
+  "fetched_at": "2026-12-19T15:01:59Z",
   "ledgers": {
     "arabic_ime_rows.sh": {
       "bytes": 4086,
@@ -67,6 +73,13 @@
       "run": 50275249880,
       "run_commit": "838cece92b327235fc4e1ffbc710bc9e5a381f1d",
       "sha256": "a03ef94b5e498323bc4f39201aba0776a5c48bd730ca4b76af6e74b5ee4d1bca"
+    },
+    "folder_open_rows.sh": {
+      "bytes": 1319,
+      "file": "results-folder_open_rows.sh.md",
+      "run": 50501753510,
+      "run_commit": "872de3b3b9b3d9fa538e120a12300062dfaba629",
+      "sha256": "42c069b298d07547be258c108e159faa06f4b150f0b6768a6cabc8d4c65b050a"
     },
     "gap_rows.sh": {
       "bytes": 14885,
