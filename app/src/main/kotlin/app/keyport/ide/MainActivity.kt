@@ -1366,6 +1366,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, insets ->
             val up = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
             if (up != imeShown) { imeShown = up; android.util.Log.d("KeyPort", "settings-ime dispatch imeShown=$up") }
+            // The keyboard's top edge in window pixels: the editor knows its caret row, only the app knows where the
+            // keyboard starts, and the popup's placement line reports both so a row can compare them. -1 when down.
+            PopupFacts.imeTopPx = if (up) v.height - insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()).bottom else -1
             androidx.core.view.ViewCompat.onApplyWindowInsets(v, insets)
         }
         androidx.core.view.ViewCompat.setWindowInsetsAnimationCallback(window.decorView, object : androidx.core.view.WindowInsetsAnimationCompat.Callback(androidx.core.view.WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
