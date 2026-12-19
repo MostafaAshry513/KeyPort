@@ -306,17 +306,44 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private var statusMsg by mutableStateOf("")
 
     /**
+     * THE ONE MESSAGE THAT MUST OUTLIVE A KEYSTROKE. statusMsg is cleared by the next ACTION_DOWN in dispatchKeyEvent,
+     * because a status message belongs to the last thing that happened and the next key is the user moving on. That rule
+     * is wrong for exactly one message: the root switch says "Terminals keep the folder they started in; ...", which is
+     * about the terminal the user is already in, so their next key is a key IN that terminal - and the notice names a
+     * chord they are about to press. Cleared by a keystroke, it could only be read by someone who stopped typing.
+     *
+     * So it is not a status message: it is cleared when it stops being true, which is a new terminal in the new root
+     * (the advice taken), the last terminal closing, the project folder changing again, or another switch replacing it.
+     */
+    private var termNotice by mutableStateOf("")
+
+    /**
      * Show [msg] on the status line until the user does something else. No timer: a message that vanishes on a
      * clock is a toast with a longer fuse, and any test that has to catch it inside that window is a flake.
      */
-    private fun say(msg: String) { statusMsg = msg }
+    private fun say(msg: String) {
+        // A newer message is the newer news: the standing terminal notice gives way to it rather than masking it.
+        termNotice = ""
+        statusMsg = msg
+    }
 
     /**
      * The same, with the id of the site that said it: a row asserts which command answered, and a wording change
      * does not break the row. Debug only, on the same channel as the language-server lines, so one filter sees both.
      */
     private fun say(id: String, msg: String) {
+        termNotice = ""
         statusMsg = msg
+        logSaid(id, msg)
+    }
+
+    /**
+     * The log half of [say], on its own, for a message that has to be recorded under an id without taking the standing
+     * notice down. A row should be able to assert which site spoke from the id rather than from the wording: the prose
+     * of a notice is allowed to improve, and a row that quotes it reds on a better sentence, which reads as a product
+     * gap and is not one.
+     */
+    private fun logSaid(id: String, msg: String) {
         if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, LspOutcome.status(id, msg))
     }
 
@@ -349,6 +376,13 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         // (measured), but a subfolder of a tree the user already granted needs no picker at all: every URI is built
         // "using tree", so this only moves the workspace's root docId and takes no new permission.
         Cmd("File: Open Subfolder", "") { subfolderPicker() },
+        // THE SYSTEM PICKER'S FOLDER LIST CANNOT BE ENTERED BY KEYS. Measured on the emulator at 2400x1080/density 420:
+        // TAB, DPAD_DOWN and DPAD_RIGHT, 24 presses each from three freshly opened pickers, never put focus on a folder
+        // tile, while a control proved the keys do reach that window (Enter on the button the picker itself reported as
+        // focused opened its New folder dialog). Opening the picker AT the folder leaves only its own USE THIS FOLDER
+        // button to reach, which is the kind of control the keys did reach - so a path typed here gives a keyboard-only
+        // open without changing the SAF grant the project already uses.
+        Cmd("File: Open Folder at Path", "") { openFolderAtPathPrompt() },
         Cmd("File: New File", "Ctrl+N") { newDoc() },
         Cmd("File: Close File", "Ctrl+W") { closeActive() },
         Cmd("View: Toggle Sidebar", "Ctrl+B") { toggleSidebar() },
@@ -1252,6 +1286,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 val landscapeTop = cfg.screenWidthDp > cfg.screenHeightDp
                 // The terminal replaces the editor column, so the editor tab strip and the rail step aside for it.
                 val showTerm = termOpen && !squeezed
+                // The status line is drawn only if (!showTerm && !squeezed), so with a terminal open - or the window
+                // squeezed - this is the only thing that can carry a message. termNotice outlives keystrokes; statusMsg
+                // does not, and it is still what everything else writes.
+                val notice = termNotice.ifEmpty { statusMsg }
                 Box(Modifier.fillMaxSize().background(bg).then(if (landscapeTop) Modifier.displayCutoutPadding() else Modifier.statusBarsPadding()).navigationBarsPadding().imePadding()
                     .onGloballyPositioned { contentTop = it.positionInRoot().y.toInt(); contentBottom = it.positionInRoot().y.toInt() + it.size.height }) {
                     Row(Modifier.fillMaxSize()) {
@@ -1336,6 +1374,21 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                                     KpIconButton(KpIcons.EXPAND_MORE, 16.dp, "Hide terminal panel", Modifier.padding(horizontal = 4.dp)) { togglePanel() }
                                     KpIconButton(KpIcons.CLOSE, 16.dp, "Close terminal", Modifier) { closeTerminal() }
                                 }
+                                // THE STATUS MESSAGE HAS NO RENDERER WHILE THE TERMINAL IS OPEN, and the one notice that is about
+                                // the terminal is said exactly then: "Terminals keep the folder they started in" is spoken by the root
+                                // switch when a terminal is already open, and the status line below is drawn only if
+                                // (!showTerm && !squeezed) - so the sentence never reached the screen (TERM-EXPLICIT, run 49135269894,
+                                // where the dump did not carry it and only the app's own log line did). It is drawn here instead, in
+                                // the pane the user is looking at. This notice is the one message that is not a status message:
+                                // it survives the keystrokes that clear statusMsg (termNotice), because the next key is a key in
+                                // the terminal the sentence is about - so a row may dump it after the user has typed. The status
+                                // line below draws in every state but this one, so the pane needs its own renderer only here.
+                                if (notice.isNotEmpty()) Text(
+                                    text = notice,
+                                    color = Pal.text2, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 2,
+                                    modifier = Modifier.fillMaxWidth().background(Pal.panel)
+                                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                                )
                                 if (AllFilesAccess.bannerVisible(android.os.Build.VERSION.SDK_INT, allFilesOk, projectFsPath(), imeShown)) {
                                     AllFilesBanner(cfg.screenWidthDp, { maybeAskAllFiles(true) })
                                 }
@@ -1399,9 +1452,17 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                                     modifier = Modifier.fillMaxWidth().background(Pal.line).padding(8.dp),
                                 )
                             }
-                            if (!showTerm && !squeezed) Text(
-                                text = if (shortH || squeezed) StatusLine.compact(Syntax.languageName(doc?.scope, doc?.name), cursorText, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) }, statusMsg, trunc = doc?.statusNote)
-                                else StatusLine.text(Syntax.languageName(doc?.scope, doc?.name), cursorText, crumbs, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName, message = statusMsg, trunc = doc?.statusNote),
+                            // THE COMPACT LINE IS DRAWN IN THE STATE IT WAS WRITTEN FOR. The call below chooses
+                            // StatusLine.compact when the window is short or squeezed, but the guard above it used to
+                            // read (!showTerm && !squeezed), so the squeezed half could never be reached: the compact
+                            // renderer has exactly one call site in the tree and the state it names was excluded by the
+                            // line above it. With the keyboard up in landscape the status line was therefore not
+                            // composed at all, which is why the landscape rows L2A, L2B and L6A had no status line to
+                            // read (run 49789853360: "the status line was not on screen (top y=0)"). The guard now
+                            // excludes only the terminal, which draws the pane and carries the message itself.
+                            if (!showTerm) Text(
+                                text = if (shortH || squeezed) StatusLine.compact(Syntax.languageName(doc?.scope, doc?.name), cursorText, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) }, notice, trunc = doc?.statusNote)
+                                else StatusLine.text(Syntax.languageName(doc?.scope, doc?.name), cursorText, crumbs, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName, message = notice, trunc = doc?.statusNote),
                                 color = Pal.text2,
                                 fontSize = 11.sp,
                                 modifier = Modifier.fillMaxWidth().background(Pal.panel)
@@ -1411,8 +1472,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                             )
                         }
                         // The status bar is not composed while the terminal fills the column, so the floating
-                        // panel must not pad for the position it had before.
-                        if (showTerm || squeezed) androidx.compose.runtime.SideEffect { statusTop = 0 }
+                        // panel must not pad for the position it had before. It is composed in the squeezed
+                        // window now, so that state keeps the position the line actually has.
+                        if (showTerm) androidx.compose.runtime.SideEffect { statusTop = 0 }
                     }
                     // On a phone the open section floats over the editor instead of squeezing it to a sliver.
                     if (sidebar && cfg.screenWidthDp < 600) Box(
@@ -2650,6 +2712,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     }
 
     private fun newTerminal() {
+        // A terminal opened after the switch is the advice the notice gave, so the notice has done its job.
+        termNotice = ""
         terms.add(newPane())
         termIdx = terms.size - 1
         termOpen = true
@@ -2671,6 +2735,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (terms.isEmpty()) {
             // No terminals left: close the panel too. A fresh shell starts the next time it opens.
             termOpen = false
+            termNotice = ""
             if (focus == Focus.TERMINAL) goFocus(Focus.EDITOR)
         } else if (focus == Focus.TERMINAL) goFocus(Focus.TERMINAL)
     }
@@ -2700,6 +2765,61 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (workspace == null && !(showRemoteTree && remoteTree != null)) folderLauncher.launch(null) else goFocus(Focus.TREE)
     }
 
+    /** Ask for a folder path and open the picker inside it, so the only control left to reach is USE THIS FOLDER. */
+    private fun openFolderAtPathPrompt() {
+        val preset = projectFsPath() ?: prefs.getString("folder_path", null) ?: "/storage/emulated/0/Documents"
+        promptInput("Folder path", preset) { p -> openFolderAtPath(p) }
+    }
+
+    /**
+     * The tree URI for a path on the shared volume, or null when the path is not on it. The external storage provider
+     * names that volume "primary", so /storage/emulated/0/Documents/KpFlow is primary:Documents/KpFlow.
+     */
+    private fun treeUriForPath(path: String): Uri? {
+        val p = path.trim().trimEnd('/')
+        val rel = when {
+            p == "/storage/emulated/0" || p == "/sdcard" -> ""
+            p.startsWith("/storage/emulated/0/") -> p.removePrefix("/storage/emulated/0/")
+            p.startsWith("/sdcard/") -> p.removePrefix("/sdcard/")
+            else -> return null
+        }
+        if (rel.isNotEmpty() && rel.split('/').any { it == ".." || it.isEmpty() }) return null
+        val docId = if (rel.isEmpty()) "primary:" else "primary:$rel"
+        return runCatching {
+            android.provider.DocumentsContract.buildTreeDocumentUri("com.android.externalstorage.documents", docId)
+        }.getOrNull()
+    }
+
+    private fun openFolderAtPath(path: String) {
+        val p = path.trim()
+        if (p.isEmpty()) { say("folder.nopath", "No path given"); return }
+        val uri = treeUriForPath(p)
+        if (uri == null) {
+            say("folder.notshared", "Only shared storage is opened here (/storage/emulated/0 or /sdcard): $p")
+            return
+        }
+        prefs.edit().putString("folder_path", p).apply()
+        // The picker opens inside the folder; the project still comes back through the SAF callback, so the grant is the
+        // same persistable permission every other open takes and nothing about the workspace changes.
+        //
+        // A DOCUMENT URI INSIDE THE TREE, NOT THE TREE URI. EXTRA_INITIAL_URI is documented for a document URI, and a
+        // picker handed a tree URI may quietly fall back to its own root - which is exactly what the landscape flow's
+        // first hinge reading saw on 568243d0: the path prompt held /storage/emulated/0/Documents/KpFlow and the picker
+        // still opened at the volume root with "Can't use this folder". Both this change and the log line below are one
+        // commit and neither proves the other: the log says what was passed and what the picker did with it, and a green
+        // run does not establish that the URI form was the cause.
+        val launchUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(
+            uri, android.provider.DocumentsContract.getTreeDocumentId(uri))
+        // THE ONLY PLACE THIS QUESTION CAN BE ANSWERED. The flow already captures logcat, so this line travels with the
+        // evidence: the path, the tree URI, the URI actually launched, whether each is a tree URI, and the id the picker
+        // is being asked to open.
+        android.util.Log.i("KeyPort", "openFolderAtPath path=$p tree=$uri launching=$launchUri " +
+            "treeIsTree=${android.provider.DocumentsContract.isTreeUri(uri)} " +
+            "launchIsTree=${android.provider.DocumentsContract.isTreeUri(launchUri)} " +
+            "launchId=${android.provider.DocumentsContract.getDocumentId(launchUri)}")
+        runCatching { folderLauncher.launch(launchUri) }.onFailure { say("folder.nopicker", "The folder picker could not open at $p") }
+    }
+
     /** Folder names with unsaved edits: the tab's bytes belong to the file it came from, so a root switch waits for them. */
     private fun dirtyNames(): List<String> = docs.filter { it.dirty }.map { it.name }
 
@@ -2717,6 +2837,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 if (workspace !== ws) return@runOnUiThread   // the project changed while this list was loading
                 val rows = ArrayList<PRow>()
                 rows.add(PRow("Use this folder: /" + (if (path.isEmpty()) ws.name else path)) { switchRoot(ws, root, path) })
+                // A CHILD FOLDER IS A ONE-WAY TRIP WITHOUT THIS. The picker opens at the folder the project is on, so from
+                // sub/ its top list held one row - "Use this folder: /sub" - and nothing else to press (run 49079409992,
+                // dirty-list.xml). The system picker cannot help: it can only hand out the granted tree, and it opens
+                // wherever it likes. This row is the way back with no new grant and no second picker: the same tree, the
+                // same grant, the folder the user originally opened.
+                if (!ws.atGrantedRoot) rows.add(PRow("Back to project root: /" + ws.grantedName) { switchRoot(ws, ws.grantedRootDocId, "") })
                 for (e in kids) rows.add(PRow(e.name + "/", stay = true) { subfolderPicker(e.docId, e.path, root, path) })
                 if (parentDocId != null) rows.add(PRow("../", stay = true) { subfolderPicker(parentDocId, parentPath) })
                 showList(rows, "Subfolders of /" + (if (path.isEmpty()) ws.name else path) + "  -  Enter opens, the first row makes it the project")
@@ -2729,8 +2855,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (docId == ws.rootDocId) { say("folder.same", "Already the project folder"); goFocus(Focus.TREE); return }
         val dirty = dirtyNames()
         if (dirty.isNotEmpty()) {
-            // A ROOT SWITCH DOES NOT TOUCH OPEN TABS, but their save targets and the terminal's cwd do move under them.
-            // Refusing while anything is unsaved keeps every byte where the user put it.
+            // A ROOT SWITCH DOES NOT TOUCH OPEN TABS, but their save targets move under them: an unsaved edit made in the
+            // old folder would be written into the new one. Refusing while anything is unsaved keeps every byte where the
+            // user put it. The terminal is not part of this reason - a running shell keeps its own directory, see below.
             say("folder.dirty", "Save or close unsaved files first: " + dirty.joinToString(", ")); goFocus(Focus.EDITOR); return
         }
         if (linkHostLazy.isInitialized() && linkHost.running) {
@@ -2745,6 +2872,30 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         prefs.edit().putString("tree_root", docId).apply()
         goFocus(Focus.TREE)
         toast("Project folder: /" + (if (path.isEmpty()) next.name else path))
+        // A RUNNING SHELL KEEPS ITS OWN DIRECTORY, and it is not moved here: moving it would mean typing a cd into whatever
+        // the user has half-written, and killing the session to restart it would throw their work away. It is not labelled
+        // with a path either - the shell may have changed directory itself and the app can only see where it STARTED, so
+        // naming a path would be a claim it cannot check. What the switch can say is true and useful: the folder the
+        // project moved to, and the chord that starts a shell there.
+        if (terms.any { it.linkCwd().isNotEmpty() }) {
+            // THE FOLDER IS ONLY PROMISED WHEN A NEW SHELL CAN ACTUALLY START THERE, and the test is the pane's own:
+            // startShell takes projectPathProvider() only when it is a directory, and projectFsPath() answers null for a
+            // tree on a volume that is not primary or home as well as for a path that is not a directory. So all-files
+            // access alone does not make the promise true - a project on an SD card keeps it false - and the notice asks
+            // the same question the shell will ask instead of a nearby one.
+            val where = if (path.isEmpty()) next.name else path
+            val said =
+                if (projectFsPath() != null) "Terminals keep the folder they started in; Ctrl+Shift+` opens a new one in /$where"
+                else "Terminals keep the folder they started in; Ctrl+Shift+` opens a new one"
+            // Three, and each has a job. The status line keeps it for the dump taken with no terminal on screen. The log
+            // carries two ids: term.cwd, which the switch has always spoken under, and term.notice, which is the one a
+            // row should assert - the id is stable and the sentence is not, so a better sentence does not red a row that
+            // quotes the old one. termNotice is what survives the keys the user types next. say() runs first because it
+            // clears the notice - any newer message takes its place - and logSaid() is the id that must not clear it.
+            say("term.cwd", said)
+            logSaid("term.notice", said)
+            termNotice = said
+        }
     }
 
     private fun openFolder(uri: Uri, remember: Boolean) {
@@ -2755,6 +2906,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         } catch (_: SecurityException) {
         }
         recordRecent("recent_folders", uri)
+        // A notice about the folder the project left is about a folder the project is no longer in.
+        termNotice = ""
         val ws = Workspace(this, uri)
         ws.loadRoot()
         workspace = ws
@@ -4896,7 +5049,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     docs.add(Doc(uri, name, text).also { LargeOpen.apply(it, pr); it.diskMtime = diskMtimeOf(uri)
                         // What the tab last saw on disk: the guard's baseline is these bytes, so a file the app opens
                         // and never writes is not an unknown case - it is the bytes it read.
-                        it.contentHash = ContentHash.of(bytes); it.contentSize = bytes.size })
+                        it.contentHash = ContentHash.of(bytes); it.contentSize = bytes.size; it.fileLength = size })
                     recordRecent("recent_files", uri)
                     prefs.edit().putString("recent_names", RecentNames.put(prefs.getString("recent_names", null), uri.toString(), name)).apply()
                     active = docs.size - 1
@@ -4982,6 +5135,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         val recordedMtime = doc.diskMtime
         val recordedHash = doc.contentHash
         val recordedSize = doc.contentSize
+        val recordedFileLength = doc.fileLength
         // The write truncates the target first: make sure a recoverable copy of the text is on disk before it starts.
         // It runs before the guard decides, so a refused save still leaves the user's text recoverable.
         saveHot(true)
@@ -5007,7 +5161,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             val currentHash = currentBytes?.let { ContentHash.of(it) }
             val currentSize = currentBytes?.size ?: 0
             val diskNow = diskMtimeOf(uri)
-            val verdict = ExternalChange.decide(recordedHash, recordedSize, recordedMtime, currentHash, currentSize, diskNow)
+            // THE FILE'S OWN LENGTH, BESIDE THE WINDOW IT SHOWS. readCapped above returns the same first window the tab
+            // loaded, so for a file over the cap the hash and size above are both blind past it; the descriptor's length
+            // is not. Read here, BEFORE the write, so a length compared after it cannot refuse every save.
+            val diskLength = runCatching {
+                contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: 0L
+            }.getOrNull() ?: 0L
+            val verdict = ExternalChange.decide(recordedHash, recordedSize, recordedMtime, currentHash, currentSize, diskNow,
+                recordedFileLength, diskLength)
             if (verdict != ExternalChange.Verdict.SAVE && !doc.overwriteArmed) {
                 // The whole refusal on one line: the two mtimes, the two hashes and the two sizes, so the next refusal
                 // can be diagnosed from the log alone rather than from a re-run.
@@ -5015,8 +5176,13 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     " recordedMtime=" + recordedMtime + " diskMtime=" + diskNow +
                     " recordedHash=" + (recordedHash ?: "unknown") + " diskHash=" + (currentHash ?: "unknown") +
                     " recordedSize=" + recordedSize + " diskSize=" + (if (currentBytes != null) currentSize.toString() else "unknown") +
+                    " recordedFileLength=" + recordedFileLength + " diskFileLength=" + diskLength +
                     " verdict=" + verdict.name.lowercase() + " why=changed-on-disk")
-                runOnUiThread { if (!auto) { doc.overwriteArmed = true; toast("${doc.name} changed on disk. Save again to overwrite it") } }
+                // THE REFUSAL NAMES THE TWO READINGS IT COMPARED, in the log and on screen. "changed on disk" alone leaves
+                // the next person unable to tell a real edit from a stale baseline, and the lengths are what say which.
+                runOnUiThread { if (!auto) { doc.overwriteArmed = true
+                    toast("${doc.name} changed on disk (" + (if (recordedFileLength > 0) "$recordedFileLength" else "?") +
+                          " -> " + (if (diskLength > 0) "$diskLength" else "?") + " bytes). Save again to overwrite it") } }
                 return@Runnable
             }
             try {
@@ -5037,6 +5203,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     // line ending or a charset that is not UTF-8.
                     doc.contentHash = ContentHash.of(bytes)
                     doc.contentSize = bytes.size
+                    // The length baseline moves with the write, or the next save compares the file it just wrote against
+                    // the length it had before, and every save after an edit that changed the length would refuse.
+                    doc.fileLength = (back?.size?.toLong() ?: bytes.size.toLong())
                     // The same values as the refusal line, so a refusal's numbers have something to be compared
                     // against: recordedMtime and diskMtime are the pair the guard saw, wroteMtime is what the file
                     // reports after this write, and wroteHash is the bytes this save actually wrote.
@@ -5094,7 +5263,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     val size = (runCatching { contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull()?.takeIf { it > 0 }) ?: bytes.size.toLong()
                     val prepared = LargeOpen.prepare(bytes, size) ?: continue
                     loaded.add(Doc(uri, displayName(uri), prepared.text).also { LargeOpen.apply(it, prepared); it.diskMtime = diskMtimeOf(uri)
-                        it.contentHash = ContentHash.of(bytes); it.contentSize = bytes.size })
+                        it.contentHash = ContentHash.of(bytes); it.contentSize = bytes.size; it.fileLength = size })
                 } catch (_: Exception) {
                 }
             }

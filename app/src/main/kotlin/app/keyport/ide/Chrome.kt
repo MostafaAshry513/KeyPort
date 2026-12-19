@@ -130,6 +130,18 @@ private val BarSel get() = Pal.sel
 @Composable
 fun PaletteView(headerPrefix: String, headerText: String, headerSel: Boolean, hint: String, labels: List<String>, selected: Int, modifier: Modifier = Modifier, onRowTap: (Int) -> Unit = {}, onClose: (() -> Unit)? = null) {
     BoxWithConstraints(modifier.fillMaxSize()) {
+        // THE PALETTE IS THE ONE SURFACE THAT DOES NOT CLEAR THE MENU BAR IN A SHORT WINDOW, AND THAT IS ON PURPOSE.
+        // 48dp in a tall window sits the palette under the menu bar; a window shorter than 480dp - landscape, or a
+        // split-screen phone - has no vertical room to spare, and 48dp there would take a sixth of the palette's
+        // height. So in a short window the palette starts 4dp from the top of the content box and its header row
+        // covers the first menu item row. Nothing is lost by that: while the palette is open focus is Focus.PALETTE,
+        // the menu bar is unreachable by key, and a tap in the covered band lands on the palette's own header row, not
+        // on the menu behind it. This is an exception, not an oversight - the menu dropdown places itself at
+        // menuBarBottom - contentTop (MainActivity.kt) and the floating sidebar clears the same rows through
+        // DrawerTop.px (IndentCaret.kt), both deliberately. Do not "fix" this by aligning the palette with DrawerTop:
+        // that moves it down by the menu bar in every short window and costs about 63dp of palette height, which is a
+        // product decision with its own build and a row measuring the palette's first and last visible rows before
+        // and after, not a tidy-up.
         val topPad = if (maxHeight < 480.dp) 4.dp else 48.dp
         val maxH = (maxHeight - topPad - 4.dp).coerceAtLeast(80.dp)
         val w = (if (maxWidth >= 600.dp) 560.dp else 420.dp).coerceAtMost((maxWidth - 16.dp).coerceAtLeast(200.dp))
