@@ -150,6 +150,7 @@ stop_nosig() { # $1 setup reason
   resn DBG4 "F11 steps into the call (the body's first line runs, the line after the call does not)" "setup: $1"
   resn DBG5 "Shift+F11 steps back out of the call: no predicate yet (see the note on the asserting branch)" "setup: $1"
   resn DBG6 "Shift+F6 ends the debug session (F10 afterwards answers 'not debugging' instead of stepping)" "setup: $1"
+  resn DBG7 "Shift+F5 re-runs the last command, not the file that is open now" "setup: $1"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 }
 
@@ -298,6 +299,27 @@ dbg6() {
   DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); 'not debugging' lines before Shift+F6: $N0, after the stop and one F10: $N1 (expect greater - a session that survived the stop answers F10 by stepping, and writes nothing)"
 }
 
+# ===== DBG7: Shift+F5 re-runs the LAST command, not the file that is open now. The row runs dbg.py with F5, clears
+# the marks, opens dbgstep.py so the active file is a different one, and presses Shift+F5: dbg.py's marks must come
+# back and dbgstep's must stay absent. A build that re-runs the current file produces the opposite pair, and a dead
+# key produces neither. =====
+dbg7() {
+  clearmarks; clearmarks5; fresh; VERDICT=1; NOSIG=""
+  dbgopen 2 || { VERDICT=0; NOSIG="$OPENWHY"; DETAIL="$OPENWHY"; return 0; }
+  sshopen; SSH=$?
+  tapup; $ADB shell input keyevent $F5; waitmark m4 45; sleep 2; shot dbg7-first
+  local R1; R1=$(marks)
+  clearmarks; clearmarks5
+  stepopen 5 || { VERDICT=0; NOSIG="$OPENWHY"; DETAIL="$OPENWHY"; return 0; }
+  tapup; $ADB shell input keycombination $SHIFT $F5; waitmark m4 45; sleep 2; shot dbg7-rerun
+  local R2 S5 ok=0
+  R2=$(marks); S5=$(marks5)
+  [ "$SSH" = 0 ] && echo "$R1" | grep -q 'm1=1 m2=1 m3=1 m4=1' && \
+    echo "$R2" | grep -q 'm1=1 m2=1 m3=1 m4=1' && echo "$S5" | grep -q 'm5=0 m6=0 m7=0 m8=0' && ok=1
+  VERDICT=$ok
+  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); after F5 on dbg.py: $R1 (expect all 1); dbgstep.py then opened, marks cleared, Shift+F5: $R2 (expect dbg.py's all 1 again) and dbgstep's $S5 (expect all 0 - a build that re-runs the open file shows marks here instead)"
+}
+
 # Every row id stays a literal after res / resn (the index and the population check read them from here): NOSIG set means the file
 # never opened, which is NO-SIGNAL for each row of the run, otherwise the row's own verdict.
 if [ "${DBG_EXPECT_RED:-0}" = 1 ]; then
@@ -328,6 +350,12 @@ if [ "${DBG_EXPECT_RED:-0}" = 1 ]; then
         res DBG6 "Shift+F6 ends the debug session (F10 afterwards answers 'not debugging' instead of stepping) ($DETAIL)" $V6 "dbg6-*.png"
         res DBG6-CONTROL "control: Shift+F6 against a build whose stop key is not wired must FAIL (row verdict: $([ "$V6" = 1 ] && echo PASS || echo FAIL))" $([ "$V6" = 0 ] && echo 1 || echo 0) "$DETAIL"
       fi
+      dbg7; V7=$VERDICT
+      if [ -n "$NOSIG" ]; then resn DBG7 "Shift+F5 re-runs the last command, not the file that is open now" "$NOSIG"
+      else
+        res DBG7 "Shift+F5 re-runs the last command, not the file that is open now ($DETAIL)" $V7 "dbg7-*.png"
+        res DBG7-CONTROL "control: Shift+F5 against a build whose rerun key is not wired must FAIL (row verdict: $([ "$V7" = 1 ] && echo PASS || echo FAIL))" $([ "$V7" = 0 ] && echo 1 || echo 0) "$DETAIL"
+      fi
       resm DBG5 "Shift+F11 steps back out of the call: NO PREDICATE YET. The step-out state is in this row's evidence ($S3 after Shift+F11) but nothing separates 'returned from f' from 'stepped into the open() call inside f' - pdb treats r from a line containing a call as entering that call, measured in debug_row_selftest. A body that writes a marker needs a call, and a call is what breaks the predicate, so this needs a different signal (the debugger's current line, which the app does not expose)." "dbg4-*.png"
     fi
   fi
@@ -350,6 +378,9 @@ else
     dbg6
     if [ -n "$NOSIG" ]; then resn DBG6 "Shift+F6 ends the debug session (F10 afterwards answers 'not debugging' instead of stepping)" "$NOSIG"
     else res DBG6 "Shift+F6 ends the debug session (F10 afterwards answers 'not debugging' instead of stepping) ($DETAIL)" $VERDICT "dbg6-*.png"; fi
+    dbg7
+    if [ -n "$NOSIG" ]; then resn DBG7 "Shift+F5 re-runs the last command, not the file that is open now" "$NOSIG"
+    else res DBG7 "Shift+F5 re-runs the last command, not the file that is open now ($DETAIL)" $VERDICT "dbg7-*.png"; fi
     resm DBG5 "Shift+F11 steps back out of the call: NO PREDICATE YET. The step-out state is in this row's evidence ($S3 after Shift+F11) but nothing separates 'returned from f' from 'stepped into the open() call inside f' - pdb treats r from a line containing a call as entering that call, measured in debug_row_selftest. A body that writes a marker needs a call, and a call is what breaks the predicate, so this needs a different signal (the debugger's current line, which the app does not expose)." "dbg4-*.png"
   fi
 fi
