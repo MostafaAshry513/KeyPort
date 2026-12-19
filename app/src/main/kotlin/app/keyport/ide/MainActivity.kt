@@ -370,7 +370,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private val commands: List<Cmd> by lazy { listOf(
         Cmd("File: Save", "Ctrl+S") { save(false) },
         Cmd("File: Save As", "Ctrl+Shift+S") { save(true) },
-        Cmd("File: Open File", "Ctrl+O") { openLauncher.launch(arrayOf("*/*")) },
+        Cmd("File: Open File", "Ctrl+O") { launchFilePicker() },
         Cmd("File: Open Folder", "Ctrl+Shift+O") { launchFolderPicker(null) },
         // KEYBOARD SWITCHING INSIDE THE GRANTED FOLDER. The system picker's folder list cannot be entered by keys
         // (measured), but a subfolder of a tree the user already granted needs no picker at all: every URI is built
@@ -532,7 +532,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
 
     private val cmdIds: Map<String, () -> Unit> by lazy { mapOf(
         "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() },
-        "file.open" to { openLauncher.launch(arrayOf("*/*")) }, "file.openFolder" to { launchFolderPicker(null) },
+        "file.open" to { launchFilePicker() }, "file.openFolder" to { launchFolderPicker(null) },
         "tab.close" to { closeActive() }, "tab.next" to { switchBy(1) }, "tab.prev" to { switchBy(-1) },
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
         "palette.recent" to { showRecentFiles() }, "palette.problems" to { openPalette(PalMode.PROBLEMS) },
@@ -1171,8 +1171,32 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
 
     private val prefs by lazy { getSharedPreferences("keyport", Context.MODE_PRIVATE) }
 
+    /** True while the file picker is on screen: the same one-at-a-time rule the folder picker takes below. */
+    private var filePickerOpen = false
+
+    /**
+     * ONE FILE PICKER AT A TIME, for the reason the folder picker has the same guard: a held Ctrl+O delivers its repeats
+     * before the picker's window takes focus, so more than one launch could be queued behind the first. Like the folder
+     * guard this is closed by inspection and not by a repro. The flag clears in the result callback, which always fires -
+     * an empty list when the picker is cancelled - so a cancelled pick never locks the command out.
+     */
+    private fun launchFilePicker() {
+        if (filePickerOpen) {
+            android.util.Log.i("KeyPort", "file.picker ignored, one is already open")
+            return
+        }
+        filePickerOpen = true
+        android.util.Log.i("KeyPort", "file.picker launched")
+        runCatching { openLauncher.launch(arrayOf("*/*")) }.onFailure { e ->
+            filePickerOpen = false
+            android.util.Log.i("KeyPort", "file.picker failed to launch: ${e.message}")
+            say("file.nopicker", "The file picker could not open")
+        }
+    }
+
     private val openLauncher =
         registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            filePickerOpen = false
             uris.forEach { openUri(it) }
         }
 
@@ -1250,6 +1274,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A ROTATION WHILE A PICKER IS OPEN USED TO CLEAR THE GUARD, so the next Ctrl+O or Ctrl+Shift+O launched a second
+        // picker on top of the one already in front. The flags are carried through recreation; the result callback clears
+        // them either way, and a process death resets them with everything else.
+        folderPickerOpen = savedInstanceState?.getBoolean("keyport.folderPickerOpen", false) ?: false
+        filePickerOpen = savedInstanceState?.getBoolean("keyport.filePickerOpen", false) ?: false
+        if (folderPickerOpen || filePickerOpen) {
+            android.util.Log.i("KeyPort", "picker.flags restored folder=$folderPickerOpen file=$filePickerOpen")
+        }
         // Says once that this build writes the structured line at all. Without it a row that sees no op= line
         // cannot tell "the action never ran" from "this build has no instrumentation", and those are different
         // answers: the first is a product finding, the second is a stale APK.
@@ -2170,7 +2202,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             if (ctrl && !alt) {
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_O -> {
-                        if (shift) launchFolderPicker(null) else openLauncher.launch(arrayOf("*/*"))
+                        if (shift) launchFolderPicker(null) else launchFilePicker()
                         return true
                     }
                     KeyEvent.KEYCODE_P -> { openPalette(if (shift) PalMode.COMMANDS else PalMode.FILES); return true }
@@ -5423,6 +5455,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             }
         }
         if (sync) job.run() else Thread(job).start()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("keyport.folderPickerOpen", folderPickerOpen)
+        outState.putBoolean("keyport.filePickerOpen", filePickerOpen)
     }
 
     override fun onResume() {
