@@ -164,12 +164,12 @@ adb shell input keyevent 111; sleep 2
 texts c2 >/dev/null; S2=$(grep -c 'Close settings' "$OUT/c2.xml")
 txt zq; sleep 1; C1=$(col c3)
 res PALRAIL-CTRL "control: rail Settings, tap derived from the dump (target ${CX:-none},${CY:-none}, layout width ${CW:-?}, exposed ${CE:-?}; $RDIAG; keyboard put down first: $IMEOK) opens the panel (Close settings nodes $S1, expect 1+), Esc closes it ($S2, expect 0), typed 'zq' lands in the editor (Col $C0 -> $C1, expect +2)" $([ "${S1:-0}" -ge 1 ] && [ "${S2:-1}" = 0 ] && [ -n "$C0" ] && [ "$C1" = $((C0+2)) ] && echo 1 || echo 0) "palrail-ctrl-settings.png c1.xml c2.xml"
-# no-signal allowed: PALRAIL-ESC - the rail Settings node it taps does not exist while the IME has clipped the rail,
-# and at that window there is no strip of it to tap; the row states the rail items and the window it measured instead.
-# THE DATE IS A FORCING FUNCTION, NOT A CLAIM THAT 18 DECEMBER IS THE RIGHT DAY TO FIX THIS. An undated exemption is a
-# permanent pass on a row nobody has to measure again, and this one had no end at all until 2026-12-15; one review date
-# in the tree beats five, and it is the same date GAP-FS-REVOKE and F08-RUN carry so all three are looked at in one
-# sitting. Allowance until 2026-12-18
+# NO ALLOWANCE FOR PALRAIL-ESC ANY MORE, AND THIS IS A DELETION RATHER THAN A RENEWAL. The declaration was dated 2026-12-18
+# and expired, and an expired declaration reds its leg whether or not the row is exercised - which is how it redded run
+# 50454143448 while the row itself PASSED. The exemption existed for a window where the IME clipped the rail and there was
+# no strip of Settings to tap; that window is closed on this build and the row measures again, so the honest record is the
+# run that showed it, not another date. If the row goes NO-SIGNAL again it is a reading about the rail that a person looks
+# at, not a tolerance granted in advance.
 # PALRAIL-ESC (portrait, dump-derived tap): the rail Settings tapped while the palette is open must close the
 # palette and open Settings, and Esc must leave the keyboard on the editor.
 # Portrait is the layout that matters and the rail IS reachable there: the palette column covers it except a 21px

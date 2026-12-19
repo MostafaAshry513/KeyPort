@@ -529,11 +529,12 @@ print('|'.join(v for _,v in rows))
 PYR
 }
 key esc; sleep 1; adb shell input tap 400 600; sleep 1; LW=$(printf 'w%.0s' $(seq 1 200))
-# no-signal allowed: F08-RUN - the typing transport itself may fail, which is a fact about adb under load and not a reading of
-# the palette. The allowance is scoped to evidence and covers nothing else: NO-SIGNAL needs a non-zero `input text` exit, its
-# stderr, or a dump in which the editor was not focused. A focused editor whose every injection exited 0 with empty stderr and
-# which still committed none of the 200 characters is a FAIL about the product - that is the reading this row exists for, and
-# the declaration must not reach it. Allowance until 2026-12-18
+# NO ALLOWANCE FOR F08-RUN ANY MORE, AND THIS IS A DELETION RATHER THAN A RENEWAL. The declaration was dated 2026-12-18 and
+# expired, and an expired declaration reds its leg whether or not the row is exercised - which is how it redded run
+# 50454143448 while the row itself PASSED. The transport under load was the reason for it, and the same run that made the
+# case for deleting it also showed the transport surviving: one dropped character on the way in, then the text arrived and
+# the row measured. If the injection fails again it is a reading about adb that a person looks at, not a tolerance granted
+# in advance.
 # THE 200-CHARACTER LINE IS THE ROW'S OWN PRECONDITION AND `adb shell input text` DROPS CHARACTERS UNDER LOAD. Three arms,
 # three outcomes for this row: precondition failed at 199 of 200 (48458072681), the terminal opened after the line landed
 # (48445505345's screen), precondition failed again at 199 of 200 (48465717865). The suite then measured the cause: under a

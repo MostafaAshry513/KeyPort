@@ -438,6 +438,27 @@ def check_index(script, results, excepted=None):
     finally:
         shutil.rmtree(d, ignore_errors=True)
     declared = set(rows)
+    # THE ROWS AN INVOKED PROBE WRITES ARE PART OF THE POPULATION, AND THE INCLUDE SAYS WHICH. A script's ledger carries
+    # rows its sourced includes write: caret_rows.sh calls `env_precondition kvm adb`, lib/env_precondition.inc.sh writes
+    # ENV-KVM and ENV-ADB for those two probes, and its ledger therefore holds 33 rows where a reader that copied only the
+    # script saw 31. The mapping is READ from the include's own `# probe rows: kvm=ENV-KVM ...` line rather than derived
+    # from its env_row calls: a derivation looks right until a probe's row becomes conditional, and then the population
+    # quietly disagrees with the ledger again.
+    for m in re.finditer(r'^\s*\.\s+"?\$\(dirname "\$0"\)/lib/([A-Za-z0-9_.-]+)\.inc\.sh"?', body, re.M):
+        lib = os.path.join(os.path.dirname(script), 'lib', m.group(1) + '.inc.sh')
+        if not os.path.exists(lib):
+            continue
+        text = open(lib, encoding='utf-8', errors='ignore').read()
+        mm = re.search(r'^\s*#\s*probe rows:\s*(.+)$', text, re.M)
+        if not mm:
+            continue
+        mapping = dict(p.split('=', 1) for p in mm.group(1).split() if '=' in p)
+        # THE CALL LINE CARRIES MORE THAN ITS PROBES: `env_precondition kvm adb || exit 2` is how every script writes it,
+        # so the probe list ends at the first shell operator rather than at the end of the line.
+        for call in re.finditer(r'^\s*' + re.escape(m.group(1)) + r'\s+([a-z0-9_ -]+?)\s*(?:\|\||;|&&|$)', body, re.M):
+            for probe in call.group(1).split():
+                if probe in mapping:
+                    declared.add(mapping[probe])
     if excepted:
         # A row that another job owns is named here, not dropped: the caller has to say which ids it expects from
         # somewhere else, and the place that writes them has its own check. Silence would be the short-run hole.
