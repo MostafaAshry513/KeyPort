@@ -541,7 +541,19 @@ fi
 fresh clear; txt "tab one"; ctrl n; txt "tab two"; sleep 1
 xy=$(tap_text g3 'untitled'); [ -n "$xy" ] && { adb shell input tap $xy; sleep 1; }
 texts g3b >/dev/null; shot GT3
-resm GT3 "tapping the first tab switches to it (judge GT3.png: first tab selected)" 1 "GT3.png"
+# THE ACTIVE TAB IS THE EDITOR BUFFER: after Ctrl+N and typing 'tab two' the second tab is active (buffer 'tab two');
+# tapping the first tab must switch the editor to 'tab one'. The Code editor node's text is the whole document, so the
+# buffer text in g3b.xml is the machine signal - no screenshot judgement needed.
+G3BUF=$(python3 - "$OUT/g3b.xml" <<'PYX'
+import re, html, sys
+x = open(sys.argv[1], errors='ignore').read()
+m = re.search(r'<node[^>]*content-desc="Code editor"[^>]*>', x)
+if not m: print("none"); sys.exit(0)
+t = re.search(r' text="([^"]*)"', m.group(0))
+print(repr(html.unescape(t.group(1))) if t else "none")
+PYX
+)
+res GT3 "tapping the first tab switches to it (editor buffer after tap: $G3BUF, expect 'tab one')" $(echo "$G3BUF" | grep -q "'tab one'" && echo 1 || echo 0) "g3b.xml GT3.png (editor buffer text read from the Code editor node)"
 # GT4 soft keyboard opens on editor tap and stays for terminal tap
 xy=$(tap_text g4 'untitled'); adb shell input tap 300 $((${xy#* }+120)); sleep 2
 adb shell dumpsys input_method > "$OUT/gt4-im.txt" 2>&1 || true; K1=$(grep -c "mInputShown=true" "$OUT/gt4-im.txt"); shot GT4-keyboard
