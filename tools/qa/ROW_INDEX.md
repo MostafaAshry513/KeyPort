@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 464 carry a guard, 239 derived, 225 proximity (48%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 72 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1427 rows below, 650 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 758 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 467 carry a guard, 240 derived, 227 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 72 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1431 rows below, 650 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 762 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -39,10 +39,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-FLIP-ONE | completion_ime_rows.sh | 132 | asserting | - | - | - |
 | ACCEPT-FUZZY | accept_rows.sh | 222 | asserting | - | - | - |
 | ACCEPT-IME-EOF | completion_ime_rows.sh | 102 | asserting | - | - | - |
-| ACCEPT-IME-EOF-LAND | completion_ime_rows.sh | 146 | asserting | - | - | - |
-| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 149 | manual | - | - | - |
-| ACCEPT-IME-FILE | completion_ime_rows.sh | 156 | asserting | - | G3 | - |
-| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 139 | manual | - | - | - |
+| ACCEPT-IME-EOF-LAND | completion_ime_rows.sh | 177 | asserting | - | - | - |
+| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 211 | manual | - | IMEV_WINTOP (proximity) | - |
+| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 213 | manual | - | IMEV_WINTOP (proximity) | - |
+| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 215 | asserting | - | IMEV_WINTOP | - |
+| ACCEPT-IME-FILE | completion_ime_rows.sh | 223 | asserting | - | G3 | - |
+| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 165 | manual | - | - | - |
+| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 167 | manual | - | - | - |
+| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 169 | asserting | - | - | - |
 | ACCEPT-IME-MID | completion_ime_rows.sh | 97 | asserting | - | - | - |
 | ACCEPT-MID | accept_rows.sh | 251 | asserting | - | - | - |
 | ACCEPT-MID-OTHER | accept_rows.sh | 267 | asserting | - | - | - |
