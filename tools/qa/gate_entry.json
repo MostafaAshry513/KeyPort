@@ -932,6 +932,93 @@
       "row_ids_sha256": "007d51d604c5a57557f8c1a8192b023fc935b667e9ab8ef35b1b9bd9c214dc1e",
       "same_rows_as": 50275249880,
       "date": "2026-12-19"
+    },
+    {
+      "script": "folder_open_rows.sh",
+      "solo_jobs": 1,
+      "population": {
+        "written": 5,
+        "fail": 0,
+        "declared": 5,
+        "matched": 5
+      },
+      "rows": {
+        "pass": 5,
+        "manual": 0,
+        "fail": 0,
+        "no_signal": 0,
+        "no_signal_ids": []
+      },
+      "basis": "solo",
+      "row": "PASS",
+      "passing_run": 50501753510,
+      "build_run": 49926223227,
+      "run_commit": "872de3b3b9b3d9fa538e120a12300062dfaba629",
+      "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
+      "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
+      "script_sha256": "59f812c868339666471ce52623cfb3d797a4402782bdc77980abbba09a8bf8be",
+      "sources": [
+        {
+          "path": "tools/qa/cold_start_split.py",
+          "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+        },
+        {
+          "path": "tools/qa/folder_open_rows.sh",
+          "blob": "16f21995fabc916c534764b94b97305f6137f69d"
+        },
+        {
+          "path": "tools/qa/lib/anr.inc.sh",
+          "blob": "0ebda9727334903e7e8951e0abba989585dd2442"
+        },
+        {
+          "path": "tools/qa/lib/dump.inc.sh",
+          "blob": "2adc130253d79efaaceec95828535ed23ea6955f"
+        },
+        {
+          "path": "tools/qa/lib/env_precondition.inc.sh",
+          "blob": "b438ef37cdd391ff06a58717c3558b2fc6e552ca"
+        },
+        {
+          "path": "tools/qa/lib/exit_tail.inc.sh",
+          "blob": "08f9c51dc0e23c8c55262cd728f6bf6053dc108a"
+        },
+        {
+          "path": "tools/qa/lib/provenance.inc.sh",
+          "blob": "519543316c5b99f65d03a3c04557f3679d379a8b"
+        },
+        {
+          "path": "tools/qa/lib/ready.inc.sh",
+          "blob": "c228b579dacc3fd345d5c0f605287257a528f6b1"
+        },
+        {
+          "path": "tools/qa/lib/row_cell_text.inc.sh",
+          "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+        },
+        {
+          "path": "tools/qa/lib/row_cells.inc.sh",
+          "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
+        },
+        {
+          "path": "tools/qa/lib/row_window.inc.sh",
+          "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+        },
+        {
+          "path": "tools/qa/lib/rows.inc.sh",
+          "blob": "2e7fa50145f2803b21256afa92af3ecdc6b826fd"
+        },
+        {
+          "path": "tools/qa/lib/storage.inc.sh",
+          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+        },
+        {
+          "path": "tools/qa/lib/text_attrs.inc.sh",
+          "blob": "1409631bc9c8b1474143d7eef42dce30554d0fd8"
+        }
+      ],
+      "sources_sha256": "ea68985e58469c173106189fe6a50fd70ae95ac81f8bef56ea13f410e0be41fc",
+      "row_ids_sha256": "8c54aa7f03b977dc390ad3935044e02c8d90373cd17057c35b1dfde889c9d879",
+      "same_rows_as": null,
+      "date": "2026-12-19"
     }
   ]
 }

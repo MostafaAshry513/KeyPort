@@ -1,0 +1,166 @@
+build-guard	Set up job	﻿2026-12-19T14:56:52.0965805Z Current runner version: '2.338.2'
+build-guard	Set up job	2026-12-19T14:56:52.0985000Z ##[group]Runner Image Provisioner
+build-guard	Set up job	2026-12-19T14:56:52.0985879Z Hosted Compute Agent
+build-guard	Set up job	2026-12-19T14:56:52.0986423Z Version: 20261207.648
+build-guard	Set up job	2026-12-19T14:56:52.0986988Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+build-guard	Set up job	2026-12-19T14:56:52.0987914Z Build Date: 2026-12-07T12:11:09Z
+build-guard	Set up job	2026-12-19T14:56:52.0988519Z Worker ID: {563c9047-5c21-4072-bbdc-d4f1d6cc5564}
+build-guard	Set up job	2026-12-19T14:56:52.0989176Z Region: eastus
+build-guard	Set up job	2026-12-19T14:56:52.0989662Z Cloud: Azure
+build-guard	Set up job	2026-12-19T14:56:52.0990109Z ##[endgroup]
+build-guard	Set up job	2026-12-19T14:56:52.0991722Z ##[group]Operating System
+build-guard	Set up job	2026-12-19T14:56:52.0992336Z Ubuntu
+build-guard	Set up job	2026-12-19T14:56:52.0992898Z 26.04.1
+build-guard	Set up job	2026-12-19T14:56:52.0993382Z LTS
+build-guard	Set up job	2026-12-19T14:56:52.0993857Z ##[endgroup]
+build-guard	Set up job	2026-12-19T14:56:52.0994394Z ##[group]Runner Image
+build-guard	Set up job	2026-12-19T14:56:52.0994915Z Image: ubuntu-26.04
+build-guard	Set up job	2026-12-19T14:56:52.0995493Z Version: 20261214.36.1
+build-guard	Set up job	2026-12-19T14:56:52.0996462Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+build-guard	Set up job	2026-12-19T14:56:52.0998206Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+build-guard	Set up job	2026-12-19T14:56:52.0999001Z ##[endgroup]
+build-guard	Set up job	2026-12-19T14:56:52.1000152Z ##[group]GITHUB_TOKEN Permissions
+build-guard	Set up job	2026-12-19T14:56:52.1002506Z Contents: read
+build-guard	Set up job	2026-12-19T14:56:52.1003079Z Metadata: read
+build-guard	Set up job	2026-12-19T14:56:52.1004644Z Packages: read
+build-guard	Set up job	2026-12-19T14:56:52.1005228Z ##[endgroup]
+build-guard	Set up job	2026-12-19T14:56:52.1007853Z Secret source: Actions
+build-guard	Set up job	2026-12-19T14:56:52.1008861Z Cache mode: write
+build-guard	Set up job	2026-12-19T14:56:52.1009683Z Prepare workflow directory
+build-guard	Set up job	2026-12-19T14:56:52.1336486Z Prepare all required actions
+build-guard	Set up job	2026-12-19T14:56:52.1406811Z Getting action download info
+build-guard	Set up job	2026-12-19T14:56:52.3730941Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+build-guard	Set up job	2026-12-19T14:56:52.5412040Z Download action repository 'actions/github-script@v7' (SHA:f28e40c7f34bde8b3046d885e986cb6290c5673b)
+build-guard	Set up job	2026-12-19T14:56:52.7408128Z Complete job name: build-guard
+build-guard	Run actions/checkout@v4	﻿2026-12-19T14:56:52.7968026Z ##[group]Run actions/checkout@v4
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.7968765Z with:
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.7969142Z   repository: MostafaAshry513/KeyPort
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.7971775Z   token: ***
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.7972161Z   ssh-strict: true
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.7972516Z   ssh-user: git
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.7972888Z   persist-credentials: true
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.7973276Z   clean: true
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.7973626Z   sparse-checkout-cone-mode: true
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.7974082Z   fetch-depth: 1
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.7974630Z   fetch-tags: false
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.7974985Z   show-progress: true
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.7975353Z   lfs: false
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.7975703Z   submodules: false
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.7976113Z   set-safe-directory: true
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.7976514Z   allow-unsafe-pr-checkout: false
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.7977009Z ##[endgroup]
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.8750431Z Syncing repository: MostafaAshry513/KeyPort
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.8752435Z ##[group]Getting Git version info
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.8753190Z Working directory is '/home/runner/work/KeyPort/KeyPort'
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.8754918Z [command]/usr/bin/git version
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.8755519Z git version 2.56.1
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.8758302Z ##[endgroup]
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.8769113Z Temporarily overriding HOME='/home/runner/work/_temp/3060a154-bb4c-4e8d-9f62-83f48622e52e' before making global git config changes
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.8770545Z Adding repository directory to the temporary git global config as a safe directory
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.8773579Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/KeyPort/KeyPort
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.8847704Z Deleting the contents of '/home/runner/work/KeyPort/KeyPort'
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.8850933Z ##[group]Initializing the repository
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.8854233Z [command]/usr/bin/git init /home/runner/work/KeyPort/KeyPort
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9012620Z hint: Using 'master' as the name for the initial branch. This default branch name
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9014082Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9015163Z hint: to use in all of your new repositories, which will suppress this warning,
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9015699Z hint: call:
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9016074Z hint:
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9016504Z hint: 	git config --global init.defaultBranch <name>
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9016966Z hint:
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9017417Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9018306Z hint: 'development'. The just-created branch can be renamed via this command:
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9019008Z hint:
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9019358Z hint: 	git branch -m <name>
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9019774Z hint:
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9020254Z hint: Disable this message with "git config set advice.defaultBranchName false"
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9037197Z Initialized empty Git repository in /home/runner/work/KeyPort/KeyPort/.git/
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9051765Z [command]/usr/bin/git remote add origin https://github.com/MostafaAshry513/KeyPort
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9107078Z ##[endgroup]
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9108506Z ##[group]Disabling automatic garbage collection
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9109594Z [command]/usr/bin/git config --local gc.auto 0
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9138011Z ##[endgroup]
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9139241Z ##[group]Setting up auth
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9142819Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9165619Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9608543Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9629617Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9798743Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9821004Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:52.9987284Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:53.0063000Z ##[endgroup]
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:53.0064060Z ##[group]Fetching the repository
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:53.0070442Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +872de3b3b9b3d9fa538e120a12300062dfaba629:refs/remotes/origin/qa/land-keyboard-flow
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:53.6975592Z From https://github.com/MostafaAshry513/KeyPort
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:53.6977008Z  * [new ref]         872de3b3b9b3d9fa538e120a12300062dfaba629 -> origin/qa/land-keyboard-flow
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:53.6980420Z ##[endgroup]
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:53.6981496Z ##[group]Determining the checkout info
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:53.6982678Z ##[endgroup]
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:53.6985627Z [command]/usr/bin/git sparse-checkout disable
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:53.7054959Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:53.7087901Z ##[group]Checking out the ref
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:53.7089987Z [command]/usr/bin/git checkout --progress --force -B qa/land-keyboard-flow refs/remotes/origin/qa/land-keyboard-flow
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:53.7893453Z Switched to a new branch 'qa/land-keyboard-flow'
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:53.7897869Z branch 'qa/land-keyboard-flow' set up to track 'origin/qa/land-keyboard-flow'.
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:53.7902730Z ##[endgroup]
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:53.7941779Z [command]/usr/bin/git log -1 --format=%H
+build-guard	Run actions/checkout@v4	2026-12-19T14:56:53.7958015Z 872de3b3b9b3d9fa538e120a12300062dfaba629
+build-guard	Read the build run's commit	﻿2026-12-19T14:56:53.8231864Z ##[group]Run actions/github-script@v7
+build-guard	Read the build run's commit	2026-12-19T14:56:53.8232898Z with:
+build-guard	Read the build run's commit	2026-12-19T14:56:53.8237287Z   script: const runId = Number(context.payload.inputs.build_run_id);
+build-guard	Read the build run's commit	if (!runId) throw new Error('build_run_id is required');
+build-guard	Read the build run's commit	const build = (await github.rest.actions.getWorkflowRun({
+build-guard	Read the build run's commit	  owner: context.repo.owner, repo: context.repo.repo, run_id: runId })).data;
+build-guard	Read the build run's commit	core.exportVariable('BUILD_SHA', build.head_sha || '');
+build-guard	Read the build run's commit	core.exportVariable('BUILD_NAME', build.name || '');
+build-guard	Read the build run's commit	core.exportVariable('BUILD_BRANCH', build.head_branch || '');
+build-guard	Read the build run's commit	core.info(`build run ${runId}: ${build.name} of ${build.head_sha} (${build.head_branch})`);
+build-guard	Read the build run's commit	
+build-guard	Read the build run's commit	2026-12-19T14:56:53.8247145Z   github-token: ***
+build-guard	Read the build run's commit	2026-12-19T14:56:53.8248173Z   debug: false
+build-guard	Read the build run's commit	2026-12-19T14:56:53.8248967Z   user-agent: actions/github-script
+build-guard	Read the build run's commit	2026-12-19T14:56:53.8249892Z   result-encoding: json
+build-guard	Read the build run's commit	2026-12-19T14:56:53.8250709Z   retries: 0
+build-guard	Read the build run's commit	2026-12-19T14:56:53.8251538Z   retry-exempt-status-codes: 400,401,403,404,422
+build-guard	Read the build run's commit	2026-12-19T14:56:53.8252536Z ##[endgroup]
+build-guard	Read the build run's commit	2026-12-19T14:56:54.1383650Z build run 49926223227: Build debug APK of ae2c2203e918202b3bec9e413c9ec1cb58697238 (fix/keyport)
+build-guard	The APK build is the commit this run is about	﻿2026-12-19T14:56:54.1682440Z ##[group]Run python3 tools/qa/build_guard.py --self-test
+build-guard	The APK build is the commit this run is about	2026-12-19T14:56:54.1682928Z ^[[36;1mpython3 tools/qa/build_guard.py --self-test^[[0m
+build-guard	The APK build is the commit this run is about	2026-12-19T14:56:54.1683444Z ^[[36;1mpython3 tools/qa/build_guard.py --ref-sha "ae2c2203e918202b3bec9e413c9ec1cb58697238" \^[[0m
+build-guard	The APK build is the commit this run is about	2026-12-19T14:56:54.1683952Z ^[[36;1m  --workflow-sha "$GITHUB_SHA" --build-run "49926223227" \^[[0m
+build-guard	The APK build is the commit this run is about	2026-12-19T14:56:54.1684399Z ^[[36;1m  --build-name "$BUILD_NAME" --build-sha "$BUILD_SHA" --build-branch "$BUILD_BRANCH"^[[0m
+build-guard	The APK build is the commit this run is about	2026-12-19T14:56:54.1684882Z ^[[36;1mecho "sha=$BUILD_SHA" >> "$GITHUB_OUTPUT"^[[0m
+build-guard	The APK build is the commit this run is about	2026-12-19T14:56:54.1710421Z shell: /usr/bin/bash -e {0}
+build-guard	The APK build is the commit this run is about	2026-12-19T14:56:54.1710791Z env:
+build-guard	The APK build is the commit this run is about	2026-12-19T14:56:54.1711061Z   BUILD_SHA: ae2c2203e918202b3bec9e413c9ec1cb58697238
+build-guard	The APK build is the commit this run is about	2026-12-19T14:56:54.1711415Z   BUILD_NAME: Build debug APK
+build-guard	The APK build is the commit this run is about	2026-12-19T14:56:54.1711697Z   BUILD_BRANCH: fix/keyport
+build-guard	The APK build is the commit this run is about	2026-12-19T14:56:54.1711963Z ##[endgroup]
+build-guard	The APK build is the commit this run is about	2026-12-19T14:56:54.2022593Z same commit                ok (exit 0, want 0)
+build-guard	The APK build is the commit this run is about	2026-12-19T14:56:54.2023214Z same commit, branch build  ok (exit 0, want 0)
+build-guard	The APK build is the commit this run is about	2026-12-19T14:56:54.2023652Z declared product on a branch ok (exit 0, want 0)
+build-guard	The APK build is the commit this run is about	2026-12-19T14:56:54.2024062Z different commit           ok (exit 1, want 1)
+build-guard	The APK build is the commit this run is about	2026-12-19T14:56:54.2024381Z not an APK build           ok (exit 1, want 1)
+build-guard	The APK build is the commit this run is about	2026-12-19T14:56:54.2024739Z empty build sha            ok (exit 1, want 1)
+build-guard	The APK build is the commit this run is about	2026-12-19T14:56:54.2025058Z empty ref sha              ok (exit 1, want 1)
+build-guard	The APK build is the commit this run is about	2026-12-19T14:56:54.2025367Z no build run               ok (exit 1, want 1)
+build-guard	The APK build is the commit this run is about	2026-12-19T14:56:54.2025694Z build_guard self-test: 8 of 8 cases as expected
+build-guard	The APK build is the commit this run is about	2026-12-19T14:56:54.2304681Z build guard: build run 49926223227 is ae2c2203e918202b3bec9e413c9ec1cb58697238 (fix/keyport), the product commit this run declares; the workflow itself is at 872de3b3b9b3d9fa538e120a12300062dfaba629
+build-guard	Post Run actions/checkout@v4	﻿2026-12-19T14:56:54.2484479Z Post job cleanup.
+build-guard	Post Run actions/checkout@v4	2026-12-19T14:56:54.3089284Z [command]/usr/bin/git version
+build-guard	Post Run actions/checkout@v4	2026-12-19T14:56:54.3120128Z git version 2.56.1
+build-guard	Post Run actions/checkout@v4	2026-12-19T14:56:54.3149003Z Temporarily overriding HOME='/home/runner/work/_temp/a121b3b0-fd7d-42c3-a262-20e633eacbaa' before making global git config changes
+build-guard	Post Run actions/checkout@v4	2026-12-19T14:56:54.3149749Z Adding repository directory to the temporary git global config as a safe directory
+build-guard	Post Run actions/checkout@v4	2026-12-19T14:56:54.3153404Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/KeyPort/KeyPort
+build-guard	Post Run actions/checkout@v4	2026-12-19T14:56:54.3192337Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+build-guard	Post Run actions/checkout@v4	2026-12-19T14:56:54.3211136Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+build-guard	Post Run actions/checkout@v4	2026-12-19T14:56:54.3425025Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+build-guard	Post Run actions/checkout@v4	2026-12-19T14:56:54.3483134Z http.https://github.com/.extraheader
+build-guard	Post Run actions/checkout@v4	2026-12-19T14:56:54.3498203Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+build-guard	Post Run actions/checkout@v4	2026-12-19T14:56:54.3529953Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+build-guard	Post Run actions/checkout@v4	2026-12-19T14:56:54.3722664Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+build-guard	Post Run actions/checkout@v4	2026-12-19T14:56:54.3755297Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+build-guard	Complete job	﻿2026-12-19T14:56:54.4022140Z Evaluate and set job outputs
+build-guard	Complete job	2026-12-19T14:56:54.4026896Z Set output 'build_sha'
+build-guard	Complete job	2026-12-19T14:56:54.4029081Z Cleaning up orphan processes
+build-guard	Complete job	2026-12-19T14:56:54.4273189Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/github-script@v7. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

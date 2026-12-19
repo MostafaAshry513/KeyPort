@@ -218,7 +218,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: [gate_walk.sh, gap_rows.sh, bracket_rows.sh, bar_clipboard_rows.sh, pal_rail_rows.sh, merged_flip_rows.sh, completion_ime_rows.sh, pty_rows.sh, ime_overlay_rows.sh, arabic_ime_rows.sh, tablet_rows.sh, qa_touch.sh, caret_rows.sh, land_keyboard_flow.sh]
+        script: [gate_walk.sh, gap_rows.sh, bracket_rows.sh, bar_clipboard_rows.sh, pal_rail_rows.sh, merged_flip_rows.sh, completion_ime_rows.sh, pty_rows.sh, ime_overlay_rows.sh, arabic_ime_rows.sh, tablet_rows.sh, qa_touch.sh, caret_rows.sh, land_keyboard_flow.sh, folder_open_rows.sh]
     runs-on: ubuntu-latest
     # MERGED_FLIP RAN INTO THIS WALL WITH TWO SECONDS TO SPARE. On run 48718186345 its job started at 05:07:27Z,
     # reached its step-summary step at 05:52:29Z and was cancelled at 05:52:31Z: the work measured 45:02 against a
@@ -710,7 +710,7 @@ jobs:
           POST: ${{ needs.gate-entry-post.outputs.verdict }}
           POSTRESULT: ${{ needs.gate-entry-post.result }}
         run: |
-          EXPECTED="gate_walk.sh gap_rows.sh bracket_rows.sh bar_clipboard_rows.sh pal_rail_rows.sh merged_flip_rows.sh completion_ime_rows.sh pty_rows.sh ime_overlay_rows.sh arabic_ime_rows.sh tablet_rows.sh qa_touch.sh caret_rows.sh land_keyboard_flow.sh apk-static"
+          EXPECTED="gate_walk.sh gap_rows.sh bracket_rows.sh bar_clipboard_rows.sh pal_rail_rows.sh merged_flip_rows.sh completion_ime_rows.sh pty_rows.sh ime_overlay_rows.sh arabic_ime_rows.sh tablet_rows.sh qa_touch.sh caret_rows.sh land_keyboard_flow.sh folder_open_rows.sh apk-static"
           out=aggregate.md; BAD=0
           # NO-SIGNAL IS A ROW AND IT WAS INVISIBLE HERE. resn() writes NO-SIGNAL in the Result column, and this
           # table counted only P, M, F and NC (MANUAL rows whose text mentions NO-SIGNAL), so a NO-SIGNAL row fell
