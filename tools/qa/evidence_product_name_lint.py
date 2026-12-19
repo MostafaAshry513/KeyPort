@@ -100,10 +100,10 @@ def judge(src, names):
     for line, name, _argc, row_id, args in eac.call_sites(src):
         if name not in EMITTERS:
             continue
-        ev = (args[-1] or "").strip()
-        if len(ev) >= 2 and ev[0] == ev[-1] and ev[0] in "\"'":
-            ev = ev[1:-1]
-        for tok in tokens(strip_substitutions(ev)):
+        # THE QUOTES ARE NOT STRIPPED HERE: tokens() strips them off every token it reads, so a strip in this function
+        # would be a comparison nothing can observe - and the helper walk said exactly that, twice, by breaking both
+        # halves of it and finding the subject green either way. One place decides what a token is.
+        for tok in tokens(strip_substitutions(args[-1] or "")):
             if tok in names and not writes(src, tok):
                 (found if name in CHECKED else latent).append((line, row_id, tok))
     return found, latent
