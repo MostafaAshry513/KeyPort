@@ -26,7 +26,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from control_assert import STATUSES, parse_rows_expect  # noqa: E402  (same directory, run as a script)
+from control_assert import STATUSES, parse_rows_expect, declared_population  # noqa: E402  (same directory, run as a script)
 
 # script, patches, guards, why_no_guard, ref, expect
 # ref names the tree an entry was written for; empty means any tree that carries its files. A dispatch runs only
@@ -327,7 +327,38 @@ def check(kept):
             bad.append('%s states %r; a green leg requires at least one PASS row' % (leg, x))
         elif p and kind != 'red':
             bad.append('%s carries a mutation and states %r; a mutated leg states red:N' % (leg, x))
+        else:
+            over = population_refusal(s, int(n))
+            if over:
+                bad.append('%s states %r; %s' % (leg, x, over))
     return bad
+
+
+def population_refusal(script, count):
+    """The sentence for a count the script's own rows can never reach, or '' when the two cannot be compared.
+
+    n is a REQUIRED PASS COUNT, so green:9 on a six-row script is a leg that must fail on every dispatch, and
+    red:7 on the same script requires more PASS rows than the script has - both are defects in the entry, not in the
+    product, and neither can be seen in a run. Until this existed, nothing compared the number with the population it
+    claims: a mutation leg written red:2 on a six-row script passed every reader in the repo, and the number was only
+    wrong when someone read the script.
+
+    Three cases are not compared, because there the literals are not the population: a script that builds an id in a
+    loop declares only some of its rows literally (pty_rows.sh, python_lsp_rows.sh and 35 others do), a script whose
+    ids are all built that way declares none, and a script this tree does not carry - which is every entry the
+    self-test invents - cannot be read at all.
+    """
+    try:
+        declared, dynamic = declared_population(script)
+    except (OSError, ImportError):
+        return ''
+    ids = list(dict.fromkeys(declared))
+    if dynamic or not ids:
+        return ''
+    if count > len(ids):
+        return ('the script declares %d row id(s) (%s), so a required PASS count of %d can never be met - the number '
+                'after the colon is a PASS count, not a FAIL count' % (len(ids), ', '.join(ids), count))
+    return ''
 
 
 def matrix(kept):
@@ -358,6 +389,22 @@ def self_test():
                   ([], ), (check([('rows.sh', 'mutations/x.patch', 'X=1', '', '', 'red:0')]), )))
     cases.append(defect_cases('a count that is not a number is refused',
                               [('rows.sh', '', '', '', '', 'green:two')], 'is a number'))
+
+    # The count is a required PASS count, so it can never exceed the rows the script declares. The number in these
+    # cases is READ from the script, not written down here: a script that grows must not red the self-test, and the
+    # case has to keep meaning what it says about the population of that day.
+    pop, _dyn = declared_population('r03_tab_rows.sh')
+    n_pop = len(set(pop))
+    cases.append(defect_cases('a count larger than the script declares is refused',
+                              [('r03_tab_rows.sh', '', '', '', '', 'green:%d' % (n_pop + 1))],
+                              'can never be met'))
+    cases.append(('a count equal to the script population is allowed',
+                  ([], ), (check([('r03_tab_rows.sh', '', '', '', '', 'green:%d' % n_pop)]), )))
+    cases.append(defect_cases('a mutation leg that needs more PASS rows than the script has is refused',
+                              [('r03_tab_rows.sh', 'mutations/x.patch', 'X=1', '', '',
+                                'red:%d' % (n_pop + 1))], 'can never be met'))
+    cases.append(('a count on a script that builds its ids in a loop is not compared',
+                  ([], ), (check([('pty_rows.sh', '', '', '', '', 'green:999')]), )))
     cases.append(defect_cases('an unknown kind is refused',
                               [('rows.sh', '', '', '', '', 'amber:1')],
                               'the kind is green, red, rows or precondition'))

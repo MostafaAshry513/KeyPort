@@ -98,17 +98,26 @@ def parse_rows_expect(spec):
     return named
 
 
-def declared_rows(script):
-    """The rows a script under tools/qa declares, through row_population_check's own reader.
+def declared_population(script):
+    """(the row ids a script under tools/qa declares, the call sites whose id is not a literal).
 
     One reader in the repo: this file reads the ledger through ledger_collect.parse_rows, and it reads the
     declarations through row_population_check. A private copy of either would be a second reader with a delay, and
     the two would disagree about a row the day one of them was fixed.
+
+    The second element is why this returns a pair and not a list: a script that builds an id in a loop declares
+    only part of its rows literally, so a caller comparing a count against the population has to know those sites
+    exist rather than read the literals as the whole population.
     """
     import row_population_check as rpc
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.path.basename(script))
     lines = rpc.strip_comments(open(path, errors='replace').read())
-    declared, _dynamic = rpc.declared_ids(lines, rpc.emitter_names(lines, path))
+    return rpc.declared_ids(lines, rpc.emitter_names(lines, path))
+
+
+def declared_rows(script):
+    """The row ids a script under tools/qa declares, with the ids it builds in a loop left out."""
+    declared, _dynamic = declared_population(script)
     return declared
 
 
