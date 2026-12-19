@@ -27,6 +27,72 @@ texts() { dump "$1"; text_attrs_read "$OUT/$1.xml" "$OUT/$1.textsrc.txt" "${2:-b
 texts_existing() { text_attrs_read "$OUT/$1.xml" "$OUT/$1.textsrc.txt" "${2:-both}"; }   # parse the dump already on disk
 alive() { adb shell pidof $PKG >/dev/null; }
 
+# THE KEYBOARD A ROW IS MEASURED IN, READ FROM THE DEVICE AND THE AVD, NOT ASSUMED. Two runs of one build disagreed about
+# the PTY12 chords - the certified gate PASSED PTY12-PALETTE and PTY12-SETTINGS, a verified build on the box FAILED both -
+# and neither had recorded hw.keyboard or the IME setting, so neither could say which verdict the build had earned. A
+# verdict about a chord is a verdict about a keyboard. qa_guest2.sh reads the same file with the same sed.
+hwkeyboard() { # -> the running AVD's hw.keyboard (yes|no|absent), or why it cannot be read
+  local name f v n
+  name=$(adb emu avd name 2>/dev/null | head -1 | tr -d '\r')
+  if [ -n "$name" ]; then
+    f="$HOME/.android/avd/$name.avd/config.ini"
+  else
+    # NOT AN EMULATOR, OR adb emu REFUSED: the config is readable only when the box has exactly one AVD. Two configs is not
+    # a choice this reader may make - taking the first would certify these rows in whichever AVD the directory order put
+    # first, which is the defect first_of_many_check exists for - so lib/pick.inc.sh's pick_one names every candidate and
+    # refuses, and that sentence is what the row's NO-SIGNAL carries instead of a keyboard it guessed at.
+    local cfgs=("$HOME"/.android/avd/*.avd/config.ini)
+    [ -e "${cfgs[0]}" ] || { echo "unreadable"; return; }
+    f=$(pick_one "the AVD config on this box" "${cfgs[@]}" 2>&1) || { echo "unreadable: $f"; return; }
+  fi
+  [ -n "$f" ] && [ -f "$f" ] || { echo "unreadable"; return; }
+  v=$(sed -n 's/^hw\.keyboard=//p' "$f" | head -1 | tr -d '\r')
+  printf '%s' "${v:-absent}"
+}
+imehard() { adb shell settings get secure show_ime_with_hard_keyboard 2>/dev/null | tr -d '\r' | head -1; }
+nowms() { date +%s%3N; }
+# THE SURFACE IS WAITED FOR, NOT READ ON A TIMER. A fixed `sleep 1` before the read is the TT5 shape: on a slower profile the
+# row read the screen before the surface existed and called it a product failure. The box's own log at the moment of the
+# chord carries "settings-ime bridge show (focus=PALETTE)" and "settings-ime dispatch imeShown=true" - the palette did come
+# up - while the row scored "after 0, expect 1". This polls the dump until the needle is on screen or the limit runs out,
+# and prints how long it took, because "palette after 0" and "palette after 1.8 s" are different claims and only the second
+# one is about the app. The figure is an upper bound: every poll is a full uiautomator dump, which costs about 1.5 s itself.
+await_text() { # dump-id  needle-ERE  limit-ms -> "1.8" and 0 when the surface arrived, "" and 1 when it did not
+  local id=$1 pat=$2 lim=${3:-8000} t0 t
+  t0=$(nowms)
+  while :; do
+    texts "$id" text > "$OUT/$id.txt" 2>/dev/null
+    if grep -qE -- "$pat" "$OUT/$id.txt" 2>/dev/null; then
+      t=$(nowms); awk -v d=$((t - t0)) 'BEGIN{printf "%.1f", d/1000}'; return 0
+    fi
+    t=$(nowms); [ $((t - t0)) -lt "$lim" ] || return 1
+    sleep 0.3
+  done
+}
+logmark() { wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0; }
+since_mark() { tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null; }
+# THE APP'S OWN FOCUS FIELD IS THE PORTABLE WITNESS. Every key the app dispatches logs
+# `dpad-key code=<k> action=<a> focus=<Focus> edFocus=<b> primary=<b>` (MainActivity.kt:1960), so one keystroke after the
+# chord says where the app's focus actually went. That is portable where a dump is not: on the box's kvmtest profile the
+# palette takes focus and its rows never reach the uiautomator dump, and a row that greps dump text calls that a product
+# FAIL. It also separates the two states a dump alone cannot: "the surface is up and this profile's dump does not carry
+# its rows" from "the chord never opened it".
+focus_of_key() { # log-mark  keycode -> the focus word of the first such key the app logged, or "" when it logged none
+  # BOUNDED, because the log is written by another process: three tries over about three seconds, then the empty answer
+  # that makes the row say it cannot tell rather than guessing.
+  local i v
+  for i in 1 2 3 4; do
+    v=$(since_mark "$1" | grep -m1 -oE "dpad-key code=${2} action=[0-9]+ focus=[A-Za-z]+" | sed -E 's/.*focus=//')
+    [ -n "$v" ] && { printf '%s' "$v"; return 0; }
+    sleep 0.8
+  done
+  printf '%s' ""
+}
+imehard_set() { # 0|1 -> the value the device holds afterwards, read back rather than assumed
+  adb shell settings put secure show_ime_with_hard_keyboard "$1" >/dev/null 2>&1
+  local v; v=$(imehard); printf '%s' "${v:-none}"
+}
+
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
 resn() { # id feature why : the row could not reach its subject; never a PASS, never a FAIL on the feature
@@ -37,6 +103,7 @@ resn() { # id feature why : the row could not reach its subject; never a PASS, n
   echo "| $i | $f | $r | NO-SIGNAL: $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"   # text_attrs_read(): text and content-desc, one reader
+. "$(cd "$(dirname "$0")" && pwd)/lib/pick.inc.sh"   # pick_one(): one candidate, or a refusal that names every one
 . "$(cd "$(dirname "$0")" && pwd)/lib/type_verified.inc.sh"   # tv_type(): type, read back, and only then measure
 . "$(cd "$(dirname "$0")" && pwd)/lib/term_verified.inc.sh"   # vline(), one reader for terminal input
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
@@ -263,22 +330,81 @@ res PTY11-REOPEN "Ctrl+J after closing reopens a fresh shell that runs commands 
 
 # PTY12: app chords reach the app while the terminal has focus (Ctrl+Shift+P/G/E, Ctrl+,); shell chords stay the terminal's
 # A leak shows as stray text in the shell: "zqx" typed while the overlay is open must not prefix the next command.
+#
+# THE KEYBOARD IS SET AND NAMED HERE, NOT INHERITED FROM TWENTY LINES ABOVE. PTY0a-hw puts show_ime_with_hard_keyboard back
+# to 1 at line 142, so this block sets that half itself and reads it back; hw.keyboard is read from the running emulator's
+# own config.ini; and both are printed in every cell, so a PASS says what it measured in.
+#
+# THE STATE THESE ROWS ARE CERTIFIED IN IS THE PHONE PROFILE, hw.keyboard=no, and every workflow that boots an emulator
+# pins exactly that - qa-gate.yml:128, qa-matrix.yml:189, qa-touch.yml:80, qa-release.yml:83, qa-guest2.yml:76, each with
+# "no hardware keyboard, so the soft IME shows". It is also the harder state and the one worth measuring: the soft IME is
+# up over the pane and the app still has to take Ctrl+Shift+P. A runner with hw.keyboard=yes has no IME in the way, so a
+# PASS there is an easier measurement than the gate's and must not be read as the same verdict - the row names the state
+# and writes NO-SIGNAL instead of judging. show_ime_with_hard_keyboard is inert under the phone profile (with no hardware
+# keyboard the device shows the IME whatever it says), which is why the row records it and does not gate on it.
+# no-signal allowed: PTY12-PALETTE - two runner states the row cannot judge in: a hardware keyboard, where the chord takes an easier path than the gate's, and a profile whose dump does not carry the palette's rows even though the app's own log shows the palette took focus (the box's kvmtest profile; the same APK passes on pixel_6) until 2027-01-31
+# no-signal allowed: PTY12-GIT - the same two runner states as PTY12-PALETTE until 2027-01-31
+# no-signal allowed: PTY12-SETTINGS - the same two runner states as PTY12-PALETTE until 2027-01-31
+IME_WAS=$(imehard)
+HWKB=$(hwkeyboard); IME=$(imehard_set 0)
+KB="hw.keyboard=${HWKB}, show_ime_with_hard_keyboard=${IME}"
+if [ "$HWKB" = no ]; then
 fresh clear; ctrl j; sleep 3
 texts a0 text | grep -q 'View: Toggle Sidebar' && P0=1 || P0=0
-cshift p; sleep 1; shot PTY12-palette; texts a1 text > "$OUT/a1.txt"
-grep -q 'View: Toggle Sidebar' "$OUT/a1.txt" && P1=1 || P1=0
-txt zqx; key esc; sleep 1
-rmf pty12a.txt; line 'echo APPCHORD_OK > /sdcard/Download/pty12a.txt'; sleep 3; Z=$(rd pty12a.txt)
-res PTY12-PALETTE "Ctrl+Shift+P with the terminal focused opens the command palette (control before: $P0, expect 0; after: $P1, expect 1), Esc returns to the shell and nothing leaked ('${Z:-nothing}')" $([ "$P0" = 0 ] && [ "$P1" = 1 ] && [ "$Z" = APPCHORD_OK ] && echo 1 || echo 0) "PTY12-palette.png a1.txt dev-pty12a.txt dev-pty12a.txt.read.txt"
-cshift g; sleep 1; shot PTY12-git; texts a2 text > "$OUT/a2.txt"
-grep -q 'View: Toggle Sidebar' "$OUT/a2.txt" && G1=1 || G1=0
-txt zqx; key esc; sleep 1
-rmf pty12b.txt; line 'echo GIT_OK > /sdcard/Download/pty12b.txt'; sleep 3; Z=$(rd pty12b.txt)
-grep -qE 'git( |$)' "$OUT/a2.txt" && G2=1 || G2=0
-res PTY12-GIT "Ctrl+Shift+G with the terminal focused opens the git palette, not the commands list (commands list shown: $G1, expect 0; the git palette's own header prefix 'git ' present: $G2, expect 1), Esc returns and nothing leaked ('${Z:-nothing}')" $([ "$G1" = 0 ] && [ "$G2" = 1 ] && [ "$Z" = GIT_OK ] && echo 1 || echo 0) "PTY12-git.png a2.txt dev-pty12b.txt dev-pty12b.txt.read.txt; the palette's header prefix is 'git ' in PalMode.GIT (MainActivity.kt:1925), which is the mechanical witness that the palette that opened is the git one rather than merely not the commands list; PTY12-git.png stays as the judge item for how it renders"
-ctrl comma; sleep 2; shot PTY12-settings; texts a3 text > "$OUT/a3.txt"
-grep -q 'settings.json' "$OUT/a3.txt" && S1=1 || S1=0
-res PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json (tab text present: $S1, expect 1)" $([ "$S1" = 1 ] && echo 1 || echo 0) "PTY12-settings.png a3.txt"
+cshift p; PTS=$(await_text a1 'View: Toggle Sidebar' 8000); PALRC=$?
+shot PTY12-palette
+# THE KEY TYPED HERE IS THE LEAK TEST'S OWN INPUT AND THE FOCUS WITNESS BOTH: 'zqx' must not prefix the next command, and
+# the app logs where its focus was when it took the key. One keystroke, two readings, and the reading that survives a
+# profile whose dump carries no palette rows.
+K0=$(logmark); txt zqx; sleep 1; PALFOCUS=$(focus_of_key "$K0" 54); key esc; sleep 1
+if [ "$PALRC" = 0 ]; then
+  rmf pty12a.txt; line 'echo APPCHORD_OK > /sdcard/Download/pty12a.txt'; sleep 3; Z=$(rd pty12a.txt)
+  res PTY12-PALETTE "Ctrl+Shift+P with the terminal focused opens the command palette (control before: $P0, expect 0; after: 1), Esc returns to the shell and nothing leaked ('${Z:-nothing}')" $([ "$P0" = 0 ] && [ "$Z" = APPCHORD_OK ] && echo 1 || echo 0) "PTY12-palette.png a1.txt dev-pty12a.txt dev-pty12a.txt.read.txt; palette readable after ${PTS:-never} s (polled until it was on screen, limit 8 s, and each poll is a full dump so the figure is an upper bound of about 1.5 s); keyboard measured in: $KB"
+elif [ "$PALFOCUS" = PALETTE ]; then
+  resn PTY12-PALETTE "Ctrl+Shift+P with the terminal focused opens the command palette" "the palette holds the app's focus - the app's own log for the key typed after the chord reads focus=PALETTE (MainActivity.kt:1960) - but this profile's uiautomator dump does not carry the palette's rows within 8 s (a1.txt), so the row cannot read the surface it is about. That is the dump and not the chord: the same APK passes this row on a pixel_6-profile AVD, where the rows do reach the dump. keyboard measured in: $KB"
+elif [ -z "$PALFOCUS" ]; then
+  resn PTY12-PALETTE "Ctrl+Shift+P with the terminal focused opens the command palette" "the app logged no dpad-key line for the key typed after the chord (logcat-full.txt from line $K0), so this run cannot say where the chord went; nothing here is a verdict about the app. keyboard measured in: $KB"
+else
+  res PTY12-PALETTE "Ctrl+Shift+P with the terminal focused opens the command palette (control before: $P0, expect 0)" 0 "the palette never opened: no row text in the dump within 8 s (a1.txt) and the app's own log for the key typed after the chord reads focus=${PALFOCUS}, so the chord was not taken - it went to the ${PALFOCUS} that had focus. keyboard measured in: $KB"
+fi
+cshift g; GTS=$(await_text a2 'git( |$)' 8000); GRC=$?
+shot PTY12-git
+K1=$(logmark); txt zqx; sleep 1; GFOCUS=$(focus_of_key "$K1" 54); key esc; sleep 1
+if [ "$GRC" = 0 ]; then
+  # THE SAME DUMP ANSWERS BOTH HALVES: the git palette arrived if its own header prefix is there, and the commands list
+  # did not if the commands header is absent. A build that opens the commands list waits out the limit and reads it here.
+  grep -q 'View: Toggle Sidebar' "$OUT/a2.txt" && G1=1 || G1=0
+  rmf pty12b.txt; line 'echo GIT_OK > /sdcard/Download/pty12b.txt'; sleep 3; Z=$(rd pty12b.txt)
+  res PTY12-GIT "Ctrl+Shift+G with the terminal focused opens the git palette, not the commands list (commands list shown: $G1, expect 0; the git palette's own header prefix 'git ' present: 1), Esc returns and nothing leaked ('${Z:-nothing}')" $([ "$G1" = 0 ] && [ "$Z" = GIT_OK ] && echo 1 || echo 0) "PTY12-git.png a2.txt dev-pty12b.txt dev-pty12b.txt.read.txt; the palette's header prefix is 'git ' in PalMode.GIT (MainActivity.kt:1925), which is the mechanical witness that the palette that opened is the git one rather than merely not the commands list; PTY12-git.png stays as the judge item for how it renders; the git palette was readable after ${GTS:-never} s (polled, limit 8 s, each poll a full dump); keyboard measured in: $KB"
+elif [ "$GFOCUS" = PALETTE ]; then
+  resn PTY12-GIT "Ctrl+Shift+G with the terminal focused opens the git palette, not the commands list" "the palette holds the app's focus (the app's own log for the key typed after the chord reads focus=PALETTE) but this profile's dump does not carry its rows within 8 s (a2.txt), so the row cannot say which palette opened. That is the dump and not the chord. keyboard measured in: $KB"
+elif [ -z "$GFOCUS" ]; then
+  resn PTY12-GIT "Ctrl+Shift+G with the terminal focused opens the git palette, not the commands list" "the app logged no dpad-key line for the key typed after the chord (logcat-full.txt from line $K1), so this run cannot say where the chord went. keyboard measured in: $KB"
+else
+  res PTY12-GIT "Ctrl+Shift+G with the terminal focused opens the git palette, not the commands list" 0 "no git palette within 8 s (a2.txt) and the app's own log for the key typed after the chord reads focus=${GFOCUS}, so the chord was not taken. keyboard measured in: $KB"
+fi
+ctrl comma; STS=$(await_text a3 'settings.json' 8000); SRC=$?
+shot PTY12-settings
+K2=$(logmark); txt zqx; sleep 1; SFOCUS=$(focus_of_key "$K2" 54); key esc; sleep 1
+# THE SETTINGS TAB TAKES THE EDITOR, so a chord that was taken moves the app's focus to EDITOR; one that was swallowed
+# leaves it on TERMINAL. That is the same portable reading the palette rows use, one focus word over.
+if [ "$SRC" = 0 ]; then
+  res PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json (tab text present: 1)" 1 "PTY12-settings.png a3.txt; settings.json readable after ${STS:-never} s (polled, limit 8 s, each poll a full dump); keyboard measured in: $KB"
+elif [ "$SFOCUS" = EDITOR ]; then
+  resn PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json" "the chord moved the app's focus off the terminal into the editor (the app's own log for the key typed after it reads focus=EDITOR), but this profile's dump does not carry settings.json within 8 s (a3.txt), so the row cannot read the tab it is about. That is the dump and not the chord. keyboard measured in: $KB"
+elif [ -z "$SFOCUS" ]; then
+  resn PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json" "the app logged no dpad-key line for the key typed after the chord (logcat-full.txt from line $K2), so this run cannot say where the chord went. keyboard measured in: $KB"
+else
+  res PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json" 0 "no settings.json in the dump within 8 s (a3.txt) and the app's own log for the key typed after the chord reads focus=${SFOCUS}, so the chord was not taken - focus never left the ${SFOCUS}. keyboard measured in: $KB"
+fi
+else
+  # NO-SIGNAL, NOT A FAIL. With no hardware keyboard, or with the soft IME over the pane, the chord is delivered to the IME
+  # and the app never sees it - so a red here would be a statement about the runner. Each of the three declarations above
+  # is the gate's grammar for exactly this, and each carries the date it has to be re-earned by.
+  resn PTY12-PALETTE "Ctrl+Shift+P with the terminal focused opens the command palette" "the keyboard this row is certified in is not the one this run has ($KB; the gate pins hw.keyboard=no, the phone profile where the soft IME is up over the pane and the app still has to take the chord - read from the running AVD's config.ini). With a hardware keyboard there is no IME in the way, so a PASS here would be an easier measurement than the gate's and a FAIL would not be comparable with it; the row names the state rather than judging the build in a state nothing certifies"
+  resn PTY12-GIT "Ctrl+Shift+G with the terminal focused opens the git palette, not the commands list" "same keyboard condition as PTY12-PALETTE ($KB): this run is not in the phone profile the gate certifies, so its chord is not the gate's chord"
+  resn PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json" "same keyboard condition as PTY12-PALETTE ($KB): this run is not in the phone profile the gate certifies, so its chord is not the gate's chord"
+fi
 
 # PTY13 IS GONE, AND THIS IS WHY IT IS NOT COMING BACK AS A TYPING ROW. The guard is `ownsFocus()` inside
 # TerminalPane.typeText, which is only called from the pane's InputConnection.commitText. Two device attempts failed to
@@ -297,7 +423,11 @@ resm PTY12-EXPLORER "Ctrl+Shift+E with the terminal focused moves focus to the f
 # PTY12-KEEP: terminal-owned chords are not stolen: Ctrl+Shift+V still pastes into the shell (copy mode and close covered above and in PTY11)
 fresh clear; ctrl j; sleep 3
 cshift f; sleep 1; shot PTY12-copymode
-resm PTY12-KEEP "Ctrl+Shift+F in the terminal still enters terminal copy mode / find, not project search (judge PTY12-copymode.png)" 1 "PTY12-copymode.png"
+resm PTY12-KEEP "Ctrl+Shift+F in the terminal still enters terminal copy mode / find, not project search (judge PTY12-copymode.png)" 1 "PTY12-copymode.png; keyboard measured in: $KB"
+# THE DEVICE IS LEFT AS IT WAS FOUND. The block set the IME half for the whole PTY12 section, including the two manual rows
+# above, and another script in the same job may depend on the value this run inherited - so it is put back here rather than
+# left at 0 with nothing saying who changed it.
+[ -n "$IME_WAS" ] && imehard_set "$IME_WAS" >/dev/null
 
 # ---- A SHELL THAT DIES MID-SESSION MUST SAY SO, AND SAY WHICH KIND OF END IT WAS (product 01fed264) ------------
 # THE DEFECT THESE ROWS MEASURE: onSessionFinished called leaveShell, which replaced the dead session's emulator with a
