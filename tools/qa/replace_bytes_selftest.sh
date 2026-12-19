@@ -41,5 +41,11 @@ ok "only the open file rewritten is caught"      0 "$(multi "$F/b1.py" "$F/b2.py
 cp "$F/m1e.py" "$F/c1.py"; cp "$F/m2e.py" "$F/c2.py"; printf 'e = 5\nf = 6\n' > "$F/c3.py"; printf 'x' >> "$F/c3.py"
 ok "a file the search never matched is caught"   0 "$(multi "$F/c1.py" "$F/c2.py" "$F/c3.py")"
 
+# 6. the two sides of the case row must be able to disagree: if one expectation accepted the other's output,
+# a build that ignores the toggle would pass both.
+printf 'x = ID\ny = ID\nz = ID\n' > "$F/ci.py"; printf 'x = ID\ny = Token\nz = TOKEN\n' > "$F/cs.py"
+ok "[aa] output is not accepted by the [Aa] expectation" 0 "$(cmp -s "$F/cs.py" "$F/ci.py" && echo 1 || echo 0)"
+ok "[Aa] output is not accepted by the [aa] expectation" 0 "$(cmp -s "$F/ci.py" "$F/cs.py" && echo 1 || echo 0)"
+
 echo "SELFTEST: $P checks, $([ "$BAD" = 0 ] && echo 'every predicate tells the shapes apart' || echo FAIL)"
 exit $BAD

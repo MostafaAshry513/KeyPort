@@ -13,9 +13,10 @@ $ADB wait-for-device
 $ADB logcat -c
 $ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
-CTRL=113; SHIFT=59
+CTRL=113; SHIFT=59; ALT=57
 ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+alt()   { $ADB shell input keycombination $ALT ${K[$1]}; sleep 1; }
 key()   { $ADB shell input keyevent "${K[$1]}"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
@@ -54,18 +55,25 @@ printf 'one = 1\ntwo = world\nthree = 3\n' > "$OUT/nomatch-orig.py"
 printf 'a = token 1\nb = 2\n' > "$OUT/multi1-orig.py"
 printf 'c = 3\nd = token 4\n' > "$OUT/multi2-orig.py"
 printf 'e = 5\nf = 6\n' > "$OUT/multi3-orig.py"
+# Case fixtures: the same token in three casings. The [aa] default must change all three; [Aa] must change one.
+printf 'x = token\ny = Token\nz = TOKEN\n' > "$OUT/case1-orig.py"
+cp "$OUT/case1-orig.py" "$OUT/case2-orig.py"
 $ADB shell mkdir -p $DIR
 $ADB push "$OUT/crlf-orig.py" $DIR/crlf.py >/dev/null
 $ADB push "$OUT/nomatch-orig.py" $DIR/nomatch.py >/dev/null
 $ADB push "$OUT/multi1-orig.py" $DIR/multi1.py >/dev/null
 $ADB push "$OUT/multi2-orig.py" $DIR/multi2.py >/dev/null
 $ADB push "$OUT/multi3-orig.py" $DIR/multi3.py >/dev/null
+$ADB push "$OUT/case1-orig.py" $DIR/case1.py >/dev/null
+$ADB push "$OUT/case2-orig.py" $DIR/case2.py >/dev/null
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/crlf.py >/dev/null 2>&1
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/nomatch.py >/dev/null 2>&1
 # The exact bytes crlf.py must hold after the replace: the same file with only that token changed.
 sed 's/hello/HOLA/' "$OUT/crlf-orig.py" > "$OUT/crlf-expect.py"
 sed 's/token/TOK/' "$OUT/multi1-orig.py" > "$OUT/multi1-expect.py"
 sed 's/token/TOK/' "$OUT/multi2-orig.py" > "$OUT/multi2-expect.py"
+printf 'x = ID\ny = ID\nz = ID\n' > "$OUT/case1-expect.py"
+printf 'x = ID\ny = Token\nz = TOKEN\n' > "$OUT/case2-expect.py"
 
 $ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 $ADB shell settings put global window_animation_scale 0; $ADB shell settings put global transition_animation_scale 0; $ADB shell settings put global animator_duration_scale 0
@@ -85,6 +93,7 @@ if [ "$OPENED" = 0 ]; then
   resn R09-BYTES-CRLF "a replace on a CRLF file changes the token and nothing else (the rest of the bytes identical)" "the project folder never opened through the picker after three tries (openchk.xml), so no file could be replaced"
   resn R09-NOMATCH "a replace with no matches writes nothing at all (the file's bytes are unchanged)" "the project folder never opened through the picker after three tries (openchk.xml)"
   resn R09-MULTI "a replace across the folder changes every file that holds the token and leaves the others alone" "the project folder never opened through the picker after three tries (openchk.xml)"
+  resn R09-CASE "the [aa]/[Aa] toggle decides which casings a replace touches, both ways round" "the project folder never opened through the picker after three tries (openchk.xml)"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 
@@ -121,6 +130,24 @@ M1=$(cmp -s "$OUT/multi1-expect.py" "$OUT/m1-after.py" && echo 1 || echo 0)
 M2=$(cmp -s "$OUT/multi2-expect.py" "$OUT/m2-after.py" && echo 1 || echo 0)
 S3A=$(sha256sum "$OUT/m3-after.py" | cut -d' ' -f1)
 res R09-MULTI "a replace across the folder changes every file that holds the token and leaves the file that does not alone: multi1 $M1 (expect 1), multi2 $M2 (expect 1 - a build that only rewrites the open file leaves this 0), multi3 untouched $([ -n "$S3B" ] && [ "$S3B" = "$S3A" ] && echo 1 || echo 0) (expect 1, sha before $S3B after $S3A)" $([ "$M1" = 1 ] && [ "$M2" = 1 ] && [ -n "$S3B" ] && [ "$S3B" = "$S3A" ] && echo 1 || echo 0) "cmp of each pulled file against its expected transform, sha256 of the file the search never matched; r09-mu-*.png"
+
+# ===== R09-CASE =====
+# The replace runs on a regex with IGNORE_CASE unless [Aa] is on, and the toggle is one Alt+C away. A build that
+# ignores the toggle goes wrong in a way the user sees later: [aa] on and only the exact case changed leaves
+# half the identifiers renamed, and [Aa] on and every casing changed renames code nobody asked to touch.
+# Both directions are judged, on two copies of the same three-line file.
+tapt h '^ *case1\.py$'; sleep 4; shot r09-case1-open
+cshift h; sleep 2; txt "token"; key enter; sleep 2; txt "ID"; key enter; sleep 4; shot r09-case1-plan
+key enter; sleep 5; shot r09-case1-applied
+pull case1.py c1-after.py
+CI=$(cmp -s "$OUT/case1-expect.py" "$OUT/c1-after.py" && echo 1 || echo 0)
+tapt i '^ *case2\.py$'; sleep 4; shot r09-case2-open
+cshift h; sleep 2; alt c; sleep 1; shot r09-case2-flags
+txt "token"; key enter; sleep 2; txt "ID"; key enter; sleep 4; shot r09-case2-plan
+key enter; sleep 5; shot r09-case2-applied
+pull case2.py c2-after.py
+CS=$(cmp -s "$OUT/case2-expect.py" "$OUT/c2-after.py" && echo 1 || echo 0)
+res R09-CASE "the case toggle decides which casings a replace touches: [aa] default changed all three casings $CI (expect 1), [Aa] after Alt+C changed only the exact one $CS (expect 1 - the two sides cannot both pass on one output)" $([ "$CI" = 1 ] && [ "$CS" = 1 ] && echo 1 || echo 0) "cmp of each pulled file against its expected transform, with r09-case2-flags.png showing the [Aa] label before the find text was typed; r09-case1-*.png, r09-case2-*.png"
 
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null
