@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# KeyPort replace-in-files rows (R09): the bytes, not the toast. Usage: replace_bytes_rows.sh app-debug.apk outdir
+#
+# The two rows that already cover R09 check a single LF file: the replacement lands, and Undo restores it. Neither
+# can see the failure that costs a user work - a replace that rewrites the rest of the file on its way through
+# (line endings, encoding, trailing bytes), or a replace that matches nothing and writes the file anyway. Both are
+# judged here by reading the file off the device and comparing it with the exact bytes it should hold.
+APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+ADB=${ADB:-adb}
+$ADB wait-for-device
+$ADB logcat -c
+$ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113; SHIFT=59
+ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+key()   { $ADB shell input keyevent "${K[$1]}"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
+shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+tap_text() {
+  $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
+alive() { $ADB shell pidof $PKG >/dev/null; }
+crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0; return 1; }
+res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+resn() { echo "| $1 | $2 | MANUAL | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL $3"; }  # precondition: never a PASS
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54)
+fresh() { $ADB shell am force-stop $PKG; sleep 1; $ADB shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; }
+pull()  { $ADB exec-out cat "/sdcard/Documents/kpproj/$1" > "$OUT/$2" 2>/dev/null; }
+
+DIR=/sdcard/Documents/kpproj
+# CRLF fixture: three lines, one of them holds the token, and every line ends CR LF.
+printf 'alpha = 1\r\nbeta = hello 2\r\ngamma = 3\r\n' > "$OUT/crlf-orig.py"
+printf 'one = 1\ntwo = world\nthree = 3\n' > "$OUT/nomatch-orig.py"
+$ADB shell mkdir -p $DIR
+$ADB push "$OUT/crlf-orig.py" $DIR/crlf.py >/dev/null
+$ADB push "$OUT/nomatch-orig.py" $DIR/nomatch.py >/dev/null
+$ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/crlf.py >/dev/null 2>&1
+$ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/nomatch.py >/dev/null 2>&1
+# The exact bytes crlf.py must hold after the replace: the same file with only that token changed.
+sed 's/hello/HOLA/' "$OUT/crlf-orig.py" > "$OUT/crlf-expect.py"
+
+$ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+$ADB shell settings put global window_animation_scale 0; $ADB shell settings put global transition_animation_scale 0; $ADB shell settings put global animator_duration_scale 0
+fresh
+for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
+
+# ---- the folder, through the picker, exactly as the other local rows do it ----
+OPENED=0
+for try in 1 2 3; do
+  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 3; done
+  tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
+  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 4
+  texts openchk >/dev/null 2>&1
+  grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && { OPENED=1; break; }
+done
+if [ "$OPENED" = 0 ]; then
+  resn R09-BYTES-CRLF "a replace on a CRLF file changes the token and nothing else (the rest of the bytes identical)" "the project folder never opened through the picker after three tries (openchk.xml), so no file could be replaced"
+  resn R09-NOMATCH "a replace with no matches writes nothing at all (the file's bytes are unchanged)" "the project folder never opened through the picker after three tries (openchk.xml)"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+
+# ===== R09-BYTES-CRLF =====
+tapt f '^ *crlf\.py$'; sleep 4; shot r09-crlf-open
+pull crlf.py crlf-before.py
+B=$(cmp -s "$OUT/crlf-orig.py" "$OUT/crlf-before.py" && echo 1 || echo 0)
+cshift h; sleep 2; shot r09-crlf-find; txt "hello"; key enter; sleep 2; txt "HOLA"; key enter; sleep 4; shot r09-crlf-plan
+key enter; sleep 5; shot r09-crlf-applied
+pull crlf.py crlf-after.py
+EX=$(cmp -s "$OUT/crlf-expect.py" "$OUT/crlf-after.py" && echo 1 || echo 0)
+NL=$(wc -l < "$OUT/crlf-after.py" | tr -d ' '); CR=$(grep -c $'\r$' "$OUT/crlf-after.py" 2>/dev/null || echo 0)
+res R09-BYTES-CRLF "a replace on a CRLF file changes the token and nothing else: the file on disk is byte-for-byte the original with hello->HOLA applied (opened as the fixture: $B expect 1; bytes match the expected file: $EX expect 1; lines $NL, of them CRLF $CR expect equal, so no line ending was rewritten)" $([ "$B" = 1 ] && [ "$EX" = 1 ] && [ "$NL" = "$CR" ] && echo 1 || echo 0) "cmp of the pulled file against the original and against the expected transform; r09-crlf-*.png"
+
+# ===== R09-NOMATCH =====
+tapt g '^ *nomatch\.py$'; sleep 4; shot r09-nm-open
+pull nomatch.py nm-before.py
+S0=$(sha256sum "$OUT/nm-before.py" | cut -d' ' -f1)
+cshift h; sleep 2; txt "absenttoken"; key enter; sleep 2; txt "X"; key enter; sleep 4; shot r09-nm-plan
+key enter; sleep 5; shot r09-nm-applied
+pull nomatch.py nm-after.py
+S1=$(sha256sum "$OUT/nm-after.py" | cut -d' ' -f1)
+res R09-NOMATCH "a replace whose search text appears nowhere writes nothing at all: the file's sha256 is unchanged after APPLY (before $S0, after $S1)" $([ -n "$S0" ] && [ "$S0" = "$S1" ] && echo 1 || echo 0) "sha256 of the pulled file before and after; r09-nm-*.png"
+
+printf '\n' >> "$OUT/results.md"
+kill $LCPID 2>/dev/null

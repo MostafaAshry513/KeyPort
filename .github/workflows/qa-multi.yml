@@ -28,7 +28,7 @@ on:
         # EVERY GROUP IN THE PREP TABLE IS LISTED HERE. A choice input rejects a value it does not list, so a group the
         # table knows and this list does not is a group no dispatch can name - the same unreachable-script shape wf_lint
         # exists to catch, one layer out. The two lists are one edit.
-        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'r07', 'cert', 'cert2', 'term', 'termb', 'probe', 'persist', 'bigfile', 'remote', 'rotate', 'anrcell']
+        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'r07', 'replace', 'cert', 'cert2', 'term', 'termb', 'probe', 'persist', 'bigfile', 'remote', 'rotate', 'anrcell']
       scripts:
         description: Space-separated QA scripts under tools/qa, each runs in its own parallel job (max 4); ignored when group is not none
         required: true
@@ -138,6 +138,9 @@ jobs:
               # their own solo wall is the number that says the move worked.
               'r07': ['r07_rows.sh'],
               'caret': ['caret_rows.sh'],
+              # R09's byte-level rows: the replace itself is covered in run_f01_f22.sh, but that script has no row
+              # filter and a ~59 minute walk, so a row that reads two files off the device cannot live there.
+              'replace': ['replace_bytes_rows.sh'],
               # THE MILESTONE'S OWN NINE ROWS, in one dispatch: SUB-OPEN and SUB-SWITCH from subfolder_switch.sh,
               # SUB-BACK from subfolder_back_to_root.sh, RD-SWITCH/RD-RESTART/RD-DIRTY from subfolder_restart_dirty.sh,
               # TERM-EXPLICIT/TERM-CONTINUES/TERM-NEWROOT from term_newroot_explicit.sh. They were dispatched by name

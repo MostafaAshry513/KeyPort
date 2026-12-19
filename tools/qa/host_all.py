@@ -109,6 +109,9 @@ CHECKS = [
     # reader: it needs the run's own archive beside the results.md. The cases run here so the tool is guarded in
     # every sweep; the population runs where an archive is in hand (--archive, repeatable).
     ('evidence token self-test', [PY, 'tools/qa/evidence_token_check.py', '--self-test'], {}),
+    # R09's byte predicates: a replace that rewrites line endings, adds a byte, or writes a file it matched nothing
+    # in must all be caught by the two checks replace_bytes_rows.sh judges with. Device-free by construction.
+    ('replace bytes self-test', bash('bash tools/qa/replace_bytes_selftest.sh'), {}),
     ('verdict table self-test', bash('bash tools/qa/verdict_selftest.sh'), {}),
     # THE AGGREGATE'S MEMBER ROW IS THE ONE PLACE A SHORT LEDGER REACHES THE TABLE, and until kp-153 its verdict
     # printed in a section below the row it was about. The row-level property has its own test now: it runs the
