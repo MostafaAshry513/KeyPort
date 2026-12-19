@@ -32,6 +32,12 @@ ck "older before newest is not" "$(gitcmd_order_ok 40 12)" 0
 ck "a missing older row is not an order" "$(gitcmd_order_ok 12 '')" 0
 ck "a missing newest row is not an order" "$(gitcmd_order_ok '' 40)" 0
 ck "the document named after the hash was opened" "$(gitcmd_title_ok 1)" 1
+ck "a commit that landed: message, count, clean tree, line in HEAD" "$(gitcmd_commit_ok 'gitcmd commit GITCMD43' 'gitcmd commit GITCMD43' 3 3 0 1)" 1
+ck "a different subject than the one typed is not the commit" "$(gitcmd_commit_ok 'other' 'gitcmd commit GITCMD43' 3 3 0 1)" 0
+ck "a count that did not move is not a commit" "$(gitcmd_commit_ok 'm' 'm' 2 3 0 1)" 0
+ck "a change left in the working tree is not the commit" "$(gitcmd_commit_ok 'm' 'm' 3 3 1 1)" 0
+ck "the appended line missing from HEAD is not the commit" "$(gitcmd_commit_ok 'm' 'm' 3 3 0 0)" 0
+ck "an empty subject never matches" "$(gitcmd_commit_ok '' 'm' 3 3 0 1)" 0
 ck "no such document is not an open" "$(gitcmd_title_ok 0)" 0
 
 # The format the predicate copies must still be the one the app renders (MainActivity.gitLogList()).

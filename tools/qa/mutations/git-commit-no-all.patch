@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/GitRemote.kt b/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
+index 4e3645e8..c1c156d8 100644
+--- a/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
++++ b/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
+@@ -43,7 +43,7 @@ class GitRemote(private val exec: (String) -> String) {
+         git(dir, "diff HEAD --no-color -U3 -- ${q(path)}")
+ 
+     fun commit(dir: String, msg: String): String =
+-        git(dir, "commit -a -m ${q(msg)}")
++        git(dir, "commit -m ${q(msg)}")
+ 
+     fun log(dir: String, n: Int): List<GitCommit> =
+         parseLog(gitOut(dir, "log -n ${n.coerceIn(1, 1000)} --pretty=format:%h%x1f%an%x1f%ad%x1f%s%x1e --date=short"))

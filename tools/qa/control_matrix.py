@@ -227,16 +227,24 @@ ENTRIES = [
     # The git-command rows (lane GIT BEYOND STATUS). The log list renders "<hash> <date> <author>: <subject>" per
     # commit, so GITCMD-LOG-NEWEST compares that line with what git prints in the fixture repo on the throwaway sshd,
     # and the list's header count with the server's own rev-list count - a structural number, never a literal.
-    # green:6 - fixture, key, ssh, newest line, order, and the show-title row must all pass.
-    ('gitcmd_rows.sh', '', '', '', '', 'green:6'),
+    # green:7 - fixture, key, ssh, newest line, order, show-title and commit must all pass.
+    ('gitcmd_rows.sh', '', '', '', '', 'green:7'),
     # EXPECT=stub drops the subject field from parseLog, so the list renders "hash date author: " and the two rows that
     # read the subject red; the fixture, key, ssh and show-title rows still pass (red:4 is a floor of four PASS rows
     # beside at least one FAIL). A stub leg where nothing reds exits 1 in the script itself rather than reading as a
     # control.
     ('gitcmd_rows.sh', 'tools/qa/mutations/git-log-subject.patch', 'EXPECT=stub',
      'the mutation drops the subject from parseLog, so the list renders "hash date author: " with no subject: the '
-     'newest-line and order rows red directly, and the four rows that do not read the subject still pass',
-     '', 'red:4'),
+     'newest-line and order rows red directly, and the five rows that do not read the subject still pass',
+     '', 'red:5'),
+    # The commit leg. The mutation drops -a from the commit the palette row runs, so the message lands and the tracked
+    # change stays in the working tree: GITCMD-COMMIT reads the subject, the count, the working tree and HEAD's copy of
+    # the file on the server, and reds on the tree and on HEAD's copy while every other row still passes. No row is
+    # inverted, so no guard exists.
+    ('gitcmd_rows.sh', 'tools/qa/mutations/git-commit-no-all.patch', '',
+     'the mutation drops -a, so the commit records the message and leaves the tracked change behind: GITCMD-COMMIT reds '
+     'directly on the server reading (dirty entries after the commit, and the appended line missing from HEAD)',
+     '', 'red:6'),
     # The git-command rows (lane GIT BEYOND STATUS). The log list renders "<hash> <date> <author>: <subject>" per
     # commit, so GITCMD-LOG-NEWEST compares that line with what git prints in the fixture repo on the throwaway sshd,
     # and the list's header count with the server's own rev-list count - a structural number, never a literal.
