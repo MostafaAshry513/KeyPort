@@ -103,6 +103,20 @@ jobs:
             ~/.android/adb*
           key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
 
+      # THE KEYBOARD IS PART OF THE MEASUREMENT, SO THE RUNNER SETS IT INSTEAD OF INHERITING IT. pty_rows.sh's PTY12 rows
+      # read a chord the terminal has to let through, and whether the editor or the terminal sees Ctrl+Shift+P depends on
+      # hw.keyboard - a property of the AVD, not a device setting, so a row cannot change it at runtime. qa_guest2.sh
+      # already rewrites it with this sed; a gate that does not is measuring whatever the action's pixel_6 profile
+      # happened to carry. The value is printed so a ledger can name the keyboard it measured in.
+      - name: Pin the AVD's keyboard, and say which one
+        run: |
+          shopt -s nullglob
+          for f in "$HOME"/.android/avd/*.avd/config.ini; do
+            sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
+            grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+          done
+          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+
       - name: Run r06_focus_rows on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -221,6 +235,20 @@ jobs:
             ~/.android/avd/*
             ~/.android/adb*
           key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      # THE KEYBOARD IS PART OF THE MEASUREMENT, SO THE RUNNER SETS IT INSTEAD OF INHERITING IT. pty_rows.sh's PTY12 rows
+      # read a chord the terminal has to let through, and whether the editor or the terminal sees Ctrl+Shift+P depends on
+      # hw.keyboard - a property of the AVD, not a device setting, so a row cannot change it at runtime. qa_guest2.sh
+      # already rewrites it with this sed; a gate that does not is measuring whatever the action's pixel_6 profile
+      # happened to carry. The value is printed so a ledger can name the keyboard it measured in.
+      - name: Pin the AVD's keyboard, and say which one
+        run: |
+          shopt -s nullglob
+          for f in "$HOME"/.android/avd/*.avd/config.ini; do
+            sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
+            grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+          done
+          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Run term_probe_rows on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
@@ -350,6 +378,20 @@ jobs:
             ~/.android/avd/*
             ~/.android/adb*
           key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      # THE KEYBOARD IS PART OF THE MEASUREMENT, SO THE RUNNER SETS IT INSTEAD OF INHERITING IT. pty_rows.sh's PTY12 rows
+      # read a chord the terminal has to let through, and whether the editor or the terminal sees Ctrl+Shift+P depends on
+      # hw.keyboard - a property of the AVD, not a device setting, so a row cannot change it at runtime. qa_guest2.sh
+      # already rewrites it with this sed; a gate that does not is measuring whatever the action's pixel_6 profile
+      # happened to carry. The value is printed so a ledger can name the keyboard it measured in.
+      - name: Pin the AVD's keyboard, and say which one
+        run: |
+          shopt -s nullglob
+          for f in "$HOME"/.android/avd/*.avd/config.ini; do
+            sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
+            grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+          done
+          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Pillow for the pixel measurement (UX2-CLIPARROW reads -1 without it)
         run: python3 -m pip install --quiet pillow
@@ -484,6 +526,20 @@ jobs:
             ~/.android/adb*
           key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
 
+      # THE KEYBOARD IS PART OF THE MEASUREMENT, SO THE RUNNER SETS IT INSTEAD OF INHERITING IT. pty_rows.sh's PTY12 rows
+      # read a chord the terminal has to let through, and whether the editor or the terminal sees Ctrl+Shift+P depends on
+      # hw.keyboard - a property of the AVD, not a device setting, so a row cannot change it at runtime. qa_guest2.sh
+      # already rewrites it with this sed; a gate that does not is measuring whatever the action's pixel_6 profile
+      # happened to carry. The value is printed so a ledger can name the keyboard it measured in.
+      - name: Pin the AVD's keyboard, and say which one
+        run: |
+          shopt -s nullglob
+          for f in "$HOME"/.android/avd/*.avd/config.ini; do
+            sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
+            grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+          done
+          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+
       - name: Run r12_rows on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -603,6 +659,20 @@ jobs:
             ~/.android/avd/*
             ~/.android/adb*
           key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      # THE KEYBOARD IS PART OF THE MEASUREMENT, SO THE RUNNER SETS IT INSTEAD OF INHERITING IT. pty_rows.sh's PTY12 rows
+      # read a chord the terminal has to let through, and whether the editor or the terminal sees Ctrl+Shift+P depends on
+      # hw.keyboard - a property of the AVD, not a device setting, so a row cannot change it at runtime. qa_guest2.sh
+      # already rewrites it with this sed; a gate that does not is measuring whatever the action's pixel_6 profile
+      # happened to carry. The value is printed so a ledger can name the keyboard it measured in.
+      - name: Pin the AVD's keyboard, and say which one
+        run: |
+          shopt -s nullglob
+          for f in "$HOME"/.android/avd/*.avd/config.ini; do
+            sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
+            grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+          done
+          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Pillow for the pixel measurement (TSS remote TS accept guards-CLIPARROW reads -1 without it)
         run: python3 -m pip install --quiet pillow
@@ -724,6 +794,20 @@ jobs:
             ~/.android/adb*
           key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
 
+      # THE KEYBOARD IS PART OF THE MEASUREMENT, SO THE RUNNER SETS IT INSTEAD OF INHERITING IT. pty_rows.sh's PTY12 rows
+      # read a chord the terminal has to let through, and whether the editor or the terminal sees Ctrl+Shift+P depends on
+      # hw.keyboard - a property of the AVD, not a device setting, so a row cannot change it at runtime. qa_guest2.sh
+      # already rewrites it with this sed; a gate that does not is measuring whatever the action's pixel_6 profile
+      # happened to carry. The value is printed so a ledger can name the keyboard it measured in.
+      - name: Pin the AVD's keyboard, and say which one
+        run: |
+          shopt -s nullglob
+          for f in "$HOME"/.android/avd/*.avd/config.ini; do
+            sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
+            grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+          done
+          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+
       - name: Pillow for the pixel measurement (Breadcrumb symbol path-CLIPARROW reads -1 without it)
         run: python3 -m pip install --quiet pillow
 
@@ -844,6 +928,20 @@ jobs:
             ~/.android/adb*
           key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
 
+      # THE KEYBOARD IS PART OF THE MEASUREMENT, SO THE RUNNER SETS IT INSTEAD OF INHERITING IT. pty_rows.sh's PTY12 rows
+      # read a chord the terminal has to let through, and whether the editor or the terminal sees Ctrl+Shift+P depends on
+      # hw.keyboard - a property of the AVD, not a device setting, so a row cannot change it at runtime. qa_guest2.sh
+      # already rewrites it with this sed; a gate that does not is measuring whatever the action's pixel_6 profile
+      # happened to carry. The value is printed so a ledger can name the keyboard it measured in.
+      - name: Pin the AVD's keyboard, and say which one
+        run: |
+          shopt -s nullglob
+          for f in "$HOME"/.android/avd/*.avd/config.ini; do
+            sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
+            grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+          done
+          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+
       - name: Run python_lsp_rows on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -957,6 +1055,20 @@ jobs:
             ~/.android/avd/*
             ~/.android/adb*
           key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      # THE KEYBOARD IS PART OF THE MEASUREMENT, SO THE RUNNER SETS IT INSTEAD OF INHERITING IT. pty_rows.sh's PTY12 rows
+      # read a chord the terminal has to let through, and whether the editor or the terminal sees Ctrl+Shift+P depends on
+      # hw.keyboard - a property of the AVD, not a device setting, so a row cannot change it at runtime. qa_guest2.sh
+      # already rewrites it with this sed; a gate that does not is measuring whatever the action's pixel_6 profile
+      # happened to carry. The value is printed so a ledger can name the keyboard it measured in.
+      - name: Pin the AVD's keyboard, and say which one
+        run: |
+          shopt -s nullglob
+          for f in "$HOME"/.android/avd/*.avd/config.ini; do
+            sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
+            grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+          done
+          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Run rotate_rows on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
@@ -1075,6 +1187,20 @@ jobs:
             ~/.android/adb*
           key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
 
+      # THE KEYBOARD IS PART OF THE MEASUREMENT, SO THE RUNNER SETS IT INSTEAD OF INHERITING IT. pty_rows.sh's PTY12 rows
+      # read a chord the terminal has to let through, and whether the editor or the terminal sees Ctrl+Shift+P depends on
+      # hw.keyboard - a property of the AVD, not a device setting, so a row cannot change it at runtime. qa_guest2.sh
+      # already rewrites it with this sed; a gate that does not is measuring whatever the action's pixel_6 profile
+      # happened to carry. The value is printed so a ledger can name the keyboard it measured in.
+      - name: Pin the AVD's keyboard, and say which one
+        run: |
+          shopt -s nullglob
+          for f in "$HOME"/.android/avd/*.avd/config.ini; do
+            sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
+            grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+          done
+          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+
       - name: Run run_f01_f22 on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -1190,6 +1316,20 @@ jobs:
             ~/.android/avd/*
             ~/.android/adb*
           key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      # THE KEYBOARD IS PART OF THE MEASUREMENT, SO THE RUNNER SETS IT INSTEAD OF INHERITING IT. pty_rows.sh's PTY12 rows
+      # read a chord the terminal has to let through, and whether the editor or the terminal sees Ctrl+Shift+P depends on
+      # hw.keyboard - a property of the AVD, not a device setting, so a row cannot change it at runtime. qa_guest2.sh
+      # already rewrites it with this sed; a gate that does not is measuring whatever the action's pixel_6 profile
+      # happened to carry. The value is printed so a ledger can name the keyboard it measured in.
+      - name: Pin the AVD's keyboard, and say which one
+        run: |
+          shopt -s nullglob
+          for f in "$HOME"/.android/avd/*.avd/config.ini; do
+            sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
+            grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+          done
+          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Run folder_open_rows on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
