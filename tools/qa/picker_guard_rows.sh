@@ -34,10 +34,16 @@ resns() { # id feature why
   row_flatten "$2"; local f0=$ROWCELL
   row_flatten "$3"; local e0=$ROWCELL
   printf '| %s | %s | NO-SIGNAL | %s |\n' "$i0" "$f0" "$e0" >> "$OUT/results.md"; echo "$1 NO-SIGNAL"
+  # THE SAME TWO HOOKS res() CALLS. Without them the NO-SIGNAL path neither marks the row written nor closes the logcat
+  # window it opened, so the only writer in this script outside the shared hooks was also the one that leaked.
+  mark_written "$1"; row_post_write
 }
 # starts PATTERN : how many activity starts of that action are in the log window, and the lines themselves in the evidence
-starts() { grep -cE "act=android.intent.action.$1" "$OUT/logcat-full.txt" 2>/dev/null || echo 0; }
-applines() { grep -c "$1" "$OUT/logcat-full.txt" 2>/dev/null || echo 0; }
+# grep -c PRINTS 0 AND EXITS 1 on no match, so `|| echo 0` appended a second 0 and the cell carried "0\n0".
+# The verdict survived that by luck (a non-zero string fails `=` and `-ge`), but bash printed "integer expression
+# expected" to stderr and the evidence cell carried two lines. `|| true` keeps grep's own 0 and nothing else.
+starts() { grep -cE "act=android.intent.action.$1" "$OUT/logcat-full.txt" 2>/dev/null || true; }
+applines() { grep -c "$1" "$OUT/logcat-full.txt" 2>/dev/null || true; }
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; exit 1; }
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
@@ -79,7 +85,7 @@ sleep 6
 two=$(starts OPEN_DOCUMENT_TREE)
 res PICKER-CANCEL-RELEASE "cancelling the folder picker with Back releases the guard, so the next Ctrl+Shift+O opens a picker again" \
   $([ "$two" -ge 1 ] && echo 1 || echo 0) \
-  "after Back, OPEN_DOCUMENT_TREE starts=$two (expected 1: the flag was cleared by the cancelled result; 0 would mean both open commands are dead for the session)"
+  "after Back, OPEN_DOCUMENT_TREE starts=$two (expected 1: the flag was cleared by the cancelled result; 0 would mean both open commands are dead for the session) logcat-full.txt"
 back; sleep 1
 
 # ---- PICKER-FILE-CANCEL-RELEASE: the same for Ctrl+O and the file picker.
@@ -94,6 +100,6 @@ sleep 6
 two_file=$(starts 'OPEN_DOCUMENT([^_]|$)')
 res PICKER-FILE-CANCEL-RELEASE "cancelling the file picker with Back releases its guard, so the next Ctrl+O opens a picker again" \
   $([ "$one_file" -ge 1 ] && [ "$two_file" -ge 1 ] && echo 1 || echo 0) \
-  "first Ctrl+O starts=$one_file, after Back the second starts=$two_file (both expected >= 1)"
+  "first Ctrl+O starts=$one_file, after Back the second starts=$two_file (both expected >= 1) logcat-full.txt"
 back 2>/dev/null
 echo "picker_guard_rows done"
