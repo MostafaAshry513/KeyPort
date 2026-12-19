@@ -50,13 +50,22 @@ DIR=/sdcard/Documents/kpproj
 # CRLF fixture: three lines, one of them holds the token, and every line ends CR LF.
 printf 'alpha = 1\r\nbeta = hello 2\r\ngamma = 3\r\n' > "$OUT/crlf-orig.py"
 printf 'one = 1\ntwo = world\nthree = 3\n' > "$OUT/nomatch-orig.py"
+# Three files for the multi-file row: two hold the token, the third does not and must come out untouched.
+printf 'a = token 1\nb = 2\n' > "$OUT/multi1-orig.py"
+printf 'c = 3\nd = token 4\n' > "$OUT/multi2-orig.py"
+printf 'e = 5\nf = 6\n' > "$OUT/multi3-orig.py"
 $ADB shell mkdir -p $DIR
 $ADB push "$OUT/crlf-orig.py" $DIR/crlf.py >/dev/null
 $ADB push "$OUT/nomatch-orig.py" $DIR/nomatch.py >/dev/null
+$ADB push "$OUT/multi1-orig.py" $DIR/multi1.py >/dev/null
+$ADB push "$OUT/multi2-orig.py" $DIR/multi2.py >/dev/null
+$ADB push "$OUT/multi3-orig.py" $DIR/multi3.py >/dev/null
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/crlf.py >/dev/null 2>&1
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/nomatch.py >/dev/null 2>&1
 # The exact bytes crlf.py must hold after the replace: the same file with only that token changed.
 sed 's/hello/HOLA/' "$OUT/crlf-orig.py" > "$OUT/crlf-expect.py"
+sed 's/token/TOK/' "$OUT/multi1-orig.py" > "$OUT/multi1-expect.py"
+sed 's/token/TOK/' "$OUT/multi2-orig.py" > "$OUT/multi2-expect.py"
 
 $ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 $ADB shell settings put global window_animation_scale 0; $ADB shell settings put global transition_animation_scale 0; $ADB shell settings put global animator_duration_scale 0
@@ -75,6 +84,7 @@ done
 if [ "$OPENED" = 0 ]; then
   resn R09-BYTES-CRLF "a replace on a CRLF file changes the token and nothing else (the rest of the bytes identical)" "the project folder never opened through the picker after three tries (openchk.xml), so no file could be replaced"
   resn R09-NOMATCH "a replace with no matches writes nothing at all (the file's bytes are unchanged)" "the project folder never opened through the picker after three tries (openchk.xml)"
+  resn R09-MULTI "a replace across the folder changes every file that holds the token and leaves the others alone" "the project folder never opened through the picker after three tries (openchk.xml)"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 
@@ -98,6 +108,19 @@ key enter; sleep 5; shot r09-nm-applied
 pull nomatch.py nm-after.py
 S1=$(sha256sum "$OUT/nm-after.py" | cut -d' ' -f1)
 res R09-NOMATCH "a replace whose search text appears nowhere writes nothing at all: the file's sha256 is unchanged after APPLY (before $S0, after $S1)" $([ -n "$S0" ] && [ "$S0" = "$S1" ] && echo 1 || echo 0) "sha256 of the pulled file before and after; r09-nm-*.png"
+
+# ===== R09-MULTI =====
+# The feature is called replace IN FILES: a replace that only touches the open file is a different, smaller feature,
+# and a replace that touches files the search never matched is the one that costs work. Both are judged here.
+pull multi1.py m1-before.py; pull multi2.py m2-before.py; pull multi3.py m3-before.py
+S3B=$(sha256sum "$OUT/m3-before.py" | cut -d' ' -f1)
+cshift h; sleep 2; txt "token"; key enter; sleep 2; txt "TOK"; key enter; sleep 4; shot r09-mu-plan
+key enter; sleep 6; shot r09-mu-applied
+pull multi1.py m1-after.py; pull multi2.py m2-after.py; pull multi3.py m3-after.py
+M1=$(cmp -s "$OUT/multi1-expect.py" "$OUT/m1-after.py" && echo 1 || echo 0)
+M2=$(cmp -s "$OUT/multi2-expect.py" "$OUT/m2-after.py" && echo 1 || echo 0)
+S3A=$(sha256sum "$OUT/m3-after.py" | cut -d' ' -f1)
+res R09-MULTI "a replace across the folder changes every file that holds the token and leaves the file that does not alone: multi1 $M1 (expect 1), multi2 $M2 (expect 1 - a build that only rewrites the open file leaves this 0), multi3 untouched $([ -n "$S3B" ] && [ "$S3B" = "$S3A" ] && echo 1 || echo 0) (expect 1, sha before $S3B after $S3A)" $([ "$M1" = 1 ] && [ "$M2" = 1 ] && [ -n "$S3B" ] && [ "$S3B" = "$S3A" ] && echo 1 || echo 0) "cmp of each pulled file against its expected transform, sha256 of the file the search never matched; r09-mu-*.png"
 
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null
