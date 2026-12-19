@@ -83,19 +83,20 @@
 # ---- row predicates: each row's verdict, pure so the self-test can run them on both evidence sets ----
 py1_ok() { # caret-line  hover-panel-text
   { [ "$1" = 1 ] && printf '%s' "$2" | grep -qF 'Say hello to name.'; } && echo 1 || echo 0; }
-py2_ok() { # caret-before  caret-after-definition
-  { [ "$1" = 8 ] && [ "$2" = 1 ]; } && echo 1 || echo 0; }
-py2n_ok() { # ready  py2-landed-on-the-definition  a-from a-to a-shows-message  b-from b-to b-shows-message
+py2_ok() { # caret-before  caret-after  want-before  def-line
+  { [ "$1" = "$3" ] && [ "$2" = "$4" ]; } && echo 1 || echo 0; }
+py2n_ok() { # want-A-line want-B-line def-line ready py2-landed-on-the-definition a-from a-to a-shows-message b-from b-to b-shows-message
   # the precondition is part of the verdict: on a dead server case B passes for the wrong reason and case A fails for
   # the wrong reason, so neither answer means anything without it
+  local wa=$1 wb=$2 wd=$3; shift 3
   [ "$1" = yes ] || { echo 0; return; }
   [ "$2" = 1 ] || { echo 0; return; }
   # case A: a call site with a definition jumps to it, and the empty-result message must not be on screen
-  { [ "$4" = 1 ] && [ "$5" = no ]; } || { echo 0; return; }
+  { [ "$3" = "$wa" ] && [ "$4" = "$wd" ] && [ "$5" = no ]; } || { echo 0; return; }
   # case B: no definition, so the caret stays where it was and the message is shown
-  { [ "$6" = "$7" ] && [ "$8" = yes ]; } && echo 1 || echo 0; }
-py3_ok() { # caret-before  caret-after-Enter (a reference line: 1 the definition, 7 the other call)
-  { [ "$1" = 8 ] && { [ "$2" = 1 ] || [ "$2" = 7 ]; }; } && echo 1 || echo 0; }
+  { [ "$6" = "$wb" ] && [ "$7" = "$wb" ] && [ "$8" = yes ]; } && echo 1 || echo 0; }
+py3_ok() { # caret-before  caret-after-Enter  want-before  def-line  other-call-line (a reference is one of the last two)
+  { [ "$1" = "$3" ] && { [ "$2" = "$4" ] || [ "$2" = "$5" ]; }; } && echo 1 || echo 0; }
 occ() { printf '%s' "$1" | grep -o "\b$2\b" | wc -l | tr -d ' '; }
 # PY6's long line, defined here once: the fixture writes this variable, the verdict reads it, and the evidence
 # prints it. 92 characters, past black's default 88 and past every pep8 default (79) - 88 exactly would be the
@@ -170,8 +171,8 @@ save_wait() { # file-name  -> the save_ok verdict, polled until it settles or th
   done
   echo "$out"; }
 
-py5_ok() { # caret-before  caret-after-Enter (the first symbol, line 1)
-  { [ "$1" = 11 ] && [ "$2" = 1 ]; } && echo 1 || echo 0; }
+py5_ok() { # caret-before  caret-after-Enter  want-before  the first symbol's line
+  { [ "$1" = "$3" ] && [ "$2" = "$4" ]; } && echo 1 || echo 0; }
 py6_ok() { # before-file  after-file
   # it started unformatted and ended formatted: the raw line gone, the spaced line there, one of each
   [ "$(printf '%s' "$1" | grep -c '^x=1+2$')" = 1 ] && [ "$(printf '%s' "$1" | grep -c '^x = 1 + 2$')" = 0 ] || { echo 0; return; }
@@ -275,11 +276,48 @@ row() { # id feature ok evidence
 # died on "row_window_close: command not found", twice per run, while the label still reported PASS because the ledger
 # rows were correct. A lib that only defines a function needs nothing from the run, so it belongs where every mode that
 # calls it can see it.
+# THE FIXTURE AND ITS READER ARE ABOVE THE EARLY RETURN FOR THE SAME REASON THE WINDOW LIB IS. The self-test's whole
+# job is to prove the row predicates against the file the rows will really read, and it cannot do that if the fixture
+# and fixpos are defined below a return it never gets past. Neither writes anything until it is called, and neither
+# touches the device.
+FIX=/tmp/pylsp_fixture.py
+fixture() { # [$1 = fmt] writes the fixture; "fmt" is the same file with its one raw line already formatted
+  if [ "${1:-raw}" = fmt ]; then cat > "$FIX" <<'PYF'
+def greet(name):
+    """Say hello to name."""
+    return "hi " + name
+
+
+def main():
+    print(greet("world"))
+    greet("again")
+
+
+x = 1 + 2
+PYF
+  else cat > "$FIX" <<'PYF'
+def greet(name):
+    """Say hello to name."""
+    return "hi " + name
+
+
+def main():
+    print(greet("world"))
+    greet("again")
+
+
+x=1+2
+PYF
+  # the raw fixture also carries PY6's long line, which any formatter pylsp loads has to wrap
+  printf '%s\n' "$PY6_LONG" >> "$FIX"
+  fi
+}
+fixpos() { # pattern -> "line col" of the first occurrence in the fixture on disk, col 1-based
+  awk -v pat="$1" '{ i=index($0,pat); if (i) { print NR, i; exit } }' "$FIX"; }
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 if [ "${LSP_PREDICATES_ONLY:-0}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
 
 APK=$1; OUT=${2:-lsp-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
-FIX=/tmp/pylsp_fixture.py
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
@@ -327,6 +365,16 @@ tapt()  { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $
 alive() { $ADB shell pidof $PKG >/dev/null; }
 
 goto()  { ctrl g; txt "$1"; key enter; sleep 1; }
+# WHERE THE CARET HAS TO BE IS READ OFF THE FIXTURE, NOT COPIED FROM ITS LAYOUT. 405f5288 removed one blank line from
+# both heredocs while its subject was crashed()'s window, so Ln 8 became a blank line and PY2, PY2N and PY3 went on
+# asking for Ln 8 Col 5: every run after it reported PRECONDITION and none of them measured the product, while PY5 asked
+# for Ln 11 and would have written a FAIL that looked like the app's. A literal line number is a second copy of the
+# fixture and the two copies drift; the fixture is written by this script, so the line and the column are read off it.
+# fixpos itself is above the early return with the fixture, because the self-test models this fixture and has to be
+# able to read the same file the row will.
+caret_at() { # line col -> the caret on that character; 1 when either is empty, so the row can say PRECONDITION
+  [ -n "${1:-}" ] && [ -n "${2:-}" ] || return 1
+  goto "$1"; local i; for i in $(seq 2 "$2"); do right; done; sleep 1; return 0; }
 tapup() { $ADB shell input tap 400 600; sleep 2; }
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logtail(){ tail -n +${LOGMARK:-1} "$OUT/logcat-full.txt"; }
@@ -335,33 +383,6 @@ polltext() { # id tries needle -> the dump shows needle (each dump is ~1.5s)
 palwait() { # id : the palette is open in LIST mode (its "> " header prefix is the only text it renders)
   local i; for i in $(seq 1 15); do texts "$1" | grep -qE '^> ?$' && return 0; sleep 1; done; return 1; }
 catfile() { $ADB exec-out cat /sdcard/Download/pylsp.py 2>/dev/null; }
-fixture() { # [$1 = fmt] writes the fixture; "fmt" is the same file with its one raw line already formatted
-  if [ "${1:-raw}" = fmt ]; then cat > "$FIX" <<'PYF'
-def greet(name):
-    """Say hello to name."""
-    return "hi " + name
-
-def main():
-    print(greet("world"))
-    greet("again")
-
-x = 1 + 2
-PYF
-  else cat > "$FIX" <<'PYF'
-def greet(name):
-    """Say hello to name."""
-    return "hi " + name
-
-def main():
-    print(greet("world"))
-    greet("again")
-
-x=1+2
-PYF
-  # the raw fixture also carries PY6's long line, which any formatter pylsp loads has to wrap
-  printf '%s\n' "$PY6_LONG" >> "$FIX"
-  fi
-}
 # The tab's title exactly as the dump prints it, the "● " dirty marker included: a restored tab is marked, and that
 # marker is the cheapest signal that the buffer is not the file on disk. Stripping it is how a harness red got read as
 # a product finding twice.
@@ -429,20 +450,26 @@ row PY1 "Alt+H hover on 'greet' shows its docstring (caret Ln $C1, hover panel: 
   "$(py1_ok "$C1" "$(texts py1b | tr '\n' ' ')")" "py1a.xml py1b.xml py1b.png"
 
 # ===== PY2: F12 on a call site jumps to the definition. =====
-# Ln 8 is '    greet("again")', so the identifier starts at Col 5. goto puts the caret at Col 1, which is
-# before the indentation - F12 there asks the server for the definition of nothing, and the first run of
-# this row (run 47709461171) failed for exactly that reason while hover and rename, which move the caret
-# onto the identifier first, both passed. The four rights are the precondition, and the row now says so
-# instead of reporting a product failure it never tested.
-openfix; goto 8; right; right; right; right; sleep 1
-D0=$(stlnr py2a); C0=$(status py2a | sed -E 's/.*Col ([0-9]+).*/\1/')
-if [ "$D0" = 8 ] && [ "$C0" = 5 ]; then
-  $ADB shell input keyevent $F12; sleep 5
-  D1=$(stlnr py2b)
-  row PY2 "F12 on the call at Ln $D0 jumps to the definition (status 'Ln $D1', expect Ln 1)" \
-    "$(py2_ok "$D0" "$D1")" "py2a.xml py2b.xml"
+# goto puts the caret at Col 1, before the indentation - F12 there asks the server for the definition of nothing, and
+# the first run of this row (run 47709461171) failed for exactly that reason while hover and rename, which move the
+# caret onto the identifier first, both passed. So the caret goes on the 'g' of greet, and the line and column are read
+# off the fixture (see fixpos above) rather than written down here: the row is only as good as the line it sits on, and
+# a written-down line is a copy of the fixture that goes stale without anything reding.
+openfix
+read -r GL GC <<<"$(fixpos 'greet("again")')"; read -r DL _ <<<"$(fixpos 'def greet(')"
+if [ -n "$GL" ] && [ -n "$GC" ] && [ -n "$DL" ]; then
+  caret_at "$GL" "$GC"
+  D0=$(stlnr py2a); C0=$(status py2a | sed -E 's/.*Col ([0-9]+).*/\1/')
+  if [ "$D0" = "$GL" ] && [ "$C0" = "$GC" ]; then
+    $ADB shell input keyevent $F12; sleep 5
+    D1=$(stlnr py2b)
+    row PY2 "F12 on the call at Ln $D0 jumps to the definition (status 'Ln $D1', expect Ln $DL)" \
+      "$(py2_ok "$D0" "$D1" "$GL" "$DL")" "py2a.xml py2b.xml"
+  else
+    precond PY2 "F12 on the call at Ln $GL jumps to the definition" "caret is at Ln '$D0' Col '$C0', need Ln $GL Col $GC (the 'g' of greet): the row never reached the behaviour it tests"
+  fi
 else
-  precond PY2 "F12 on the call at Ln 8 jumps to the definition" "caret is at Ln '$D0' Col '$C0', need Ln 8 Col 5 (the 'g' of greet): the row never reached the behaviour it tests"
+  precond PY2 "F12 on the call jumps to the definition" "the fixture carries no 'greet(\"again\")' line or no 'def greet(' line, so the caret has nowhere to go: the row never reached the behaviour it tests"
 fi
 
 # ===== PY2N: F12's empty result, both halves. "No definition found" must appear when there is no definition and must
@@ -463,24 +490,32 @@ fi
 markl
 # The caret has to be ON the identifier, for the reason PY2 records above: goto puts it at Col 1, before the
 # indentation, and F12 there asks the server for the definition of nothing. Run 47737975218 is what that looks
-# like - the row recorded the editor correctly staying at Ln 8 and saying 'No definition found', then marked it
-# FAIL for not jumping to Ln 1, which is the opposite of what its own name says. The four rights are the
-# precondition, and a run where they did not land on the identifier says so instead of reporting a product bug.
-openfix; goto 8; right; right; right; right; sleep 1
-A0=$(stlnr py2na); AC0=$(status py2na | sed -E 's/.*Col ([0-9]+).*/\1/')
-if [ "$A0" = 8 ] && [ "$AC0" = 5 ]; then
-$ADB shell input keyevent $F12; sleep 5
-A1=$(stlnr py2nb); AMSG=$(texts py2nb | grep -qF 'No definition found' && echo yes || echo no)
-goto 3; for i in $(seq 1 13); do right; done; sleep 1
-B0=$(stlnr py2nc); $ADB shell input keyevent $F12; sleep 5
-B1=$(stlnr py2nd); BMSG=$(texts py2nd | grep -qF 'No definition found' && echo yes || echo no)
-READY2=$(grep -q 'lsp: ready' "$OUT/logcat-full.txt" && echo yes || echo no)
-PY2DEF=$([ "${D1:-}" = 1 ] && echo 1 || echo 0)
-row PY2N "F12 on the call at Ln $A0 jumps to Ln $A1 and shows 'No definition found': $AMSG (expect Ln 1, no); F12 on 'hi' inside the string on Ln $B0 stays at Ln $B1 and shows it: $BMSG (expect no move, yes); server ready: $READY2; PY2's own jump landed on the definition: $PY2DEF" \
-  "$(py2n_ok "$READY2" "$PY2DEF" "$A0" "$A1" "$AMSG" "$B0" "$B1" "$BMSG")" "py2na.xml py2nb.xml py2nc.xml py2nd.xml"
+# like - the row recorded the editor correctly staying on the call and saying 'No definition found', then marked it
+# FAIL for not jumping to the definition, which is the opposite of what its own name says. Both positions are read
+# off the fixture, so the row says PRECONDITION when it cannot get there instead of reporting a product bug.
+openfix
+read -r ALN ACOL <<<"$(fixpos 'greet("again")')"; read -r BLN BCOL <<<"$(fixpos 'hi ')"
+read -r DL _ <<<"$(fixpos 'def greet(')"
+if [ -n "$ALN" ] && [ -n "$ACOL" ] && [ -n "$BLN" ] && [ -n "$BCOL" ] && [ -n "$DL" ]; then
+  caret_at "$ALN" "$ACOL"
+  A0=$(stlnr py2na); AC0=$(status py2na | sed -E 's/.*Col ([0-9]+).*/\1/')
+  if [ "$A0" = "$ALN" ] && [ "$AC0" = "$ACOL" ]; then
+    $ADB shell input keyevent $F12; sleep 5
+    A1=$(stlnr py2nb); AMSG=$(texts py2nb | grep -qF 'No definition found' && echo yes || echo no)
+    caret_at "$BLN" "$BCOL"
+    B0=$(stlnr py2nc); $ADB shell input keyevent $F12; sleep 5
+    B1=$(stlnr py2nd); BMSG=$(texts py2nd | grep -qF 'No definition found' && echo yes || echo no)
+    READY2=$(grep -q 'lsp: ready' "$OUT/logcat-full.txt" && echo yes || echo no)
+    PY2DEF=$([ "${D1:-}" = "$DL" ] && echo 1 || echo 0)
+    row PY2N "F12 on the call at Ln $A0 jumps to Ln $A1 and shows 'No definition found': $AMSG (expect Ln $DL, no); F12 on 'hi' inside the string on Ln $B0 stays at Ln $B1 and shows it: $BMSG (expect no move, yes); server ready: $READY2; PY2's own jump landed on the definition: $PY2DEF" \
+      "$(py2n_ok "$ALN" "$BLN" "$DL" "$READY2" "$PY2DEF" "$A0" "$A1" "$AMSG" "$B0" "$B1" "$BMSG")" "py2na.xml py2nb.xml py2nc.xml py2nd.xml"
+  else
+    precond PY2N "F12 on the call at Ln $ALN jumps to the definition and F12 inside the string on Ln $BLN does not" \
+      "caret is at Ln '$A0' Col '$AC0', need Ln $ALN Col $ACOL (the 'g' of greet): the row never reached the behaviour it tests"
+  fi
 else
-  precond PY2N "F12 on the call at Ln 8 jumps to the definition and F12 inside the string on Ln 3 does not" \
-    "caret is at Ln '$A0' Col '$AC0', need Ln 8 Col 5 (the 'g' of greet): the row never reached the behaviour it tests"
+  precond PY2N "F12 on the call jumps to the definition and F12 inside the string does not" \
+    "the fixture carries no 'greet(\"again\")' line, no 'def greet(' line or no 'hi ' line, so the caret has nowhere to go: the row never reached the behaviour it tests"
 fi
 
 # ===== PY3: Shift+F12 lists the references and Enter jumps to one. =====
@@ -488,17 +523,24 @@ fi
 # 47709461171: with the caret at Col 1 the references of a builtin are an empty list, so there was no
 # palette to open and Enter inserted a newline instead. The row now positions the caret and says
 # PRECONDITION when it cannot, rather than reporting references as broken.
-openfix; goto 8; right; right; right; right; sleep 1
-R0=$(stlnr py3a); RC0=$(status py3a | sed -E 's/.*Col ([0-9]+).*/\1/')
-if [ "$R0" = 8 ] && [ "$RC0" = 5 ]; then
-  $ADB shell input keycombination $SHIFT $F12; sleep 6
-  palwait py3b; PAL=$?; shot py3b
-  key enter; sleep 3
-  R1=$(stlnr py3c)
-  row PY3 "Shift+F12 lists the references of 'greet' (palette open: $([ "$PAL" = 0 ] && echo yes || echo no)) and Enter jumps the caret from Ln $R0 to Ln $R1 (expect a reference line, 1 or 7)" \
-    "$(py3_ok "$R0" "$R1")" "py3a.xml py3b.xml py3c.xml"
+openfix
+read -r RL RC <<<"$(fixpos 'greet("again")')"; read -r DL _ <<<"$(fixpos 'def greet(')"
+read -r PL _ <<<"$(fixpos 'print(greet(')"
+if [ -n "$RL" ] && [ -n "$RC" ] && [ -n "$DL" ] && [ -n "$PL" ]; then
+  caret_at "$RL" "$RC"
+  R0=$(stlnr py3a); RC0=$(status py3a | sed -E 's/.*Col ([0-9]+).*/\1/')
+  if [ "$R0" = "$RL" ] && [ "$RC0" = "$RC" ]; then
+    $ADB shell input keycombination $SHIFT $F12; sleep 6
+    palwait py3b; PAL=$?; shot py3b
+    key enter; sleep 3
+    R1=$(stlnr py3c)
+    row PY3 "Shift+F12 lists the references of 'greet' (palette open: $([ "$PAL" = 0 ] && echo yes || echo no)) and Enter jumps the caret from Ln $R0 to Ln $R1 (expect a reference line, $DL the definition or $PL the other call)" \
+      "$(py3_ok "$R0" "$R1" "$RL" "$DL" "$PL")" "py3a.xml py3b.xml py3c.xml"
+  else
+    precond PY3 "Shift+F12 lists the references of 'greet' and Enter jumps to one" "caret is at Ln '$R0' Col '$RC0', need Ln $RL Col $RC (the 'g' of greet): the row never reached the behaviour it tests"
+  fi
 else
-  precond PY3 "Shift+F12 lists the references of 'greet' and Enter jumps to one" "caret is at Ln '$R0' Col '$RC0', need Ln 8 Col 5 (the 'g' of greet): the row never reached the behaviour it tests"
+  precond PY3 "Shift+F12 lists the references of 'greet' and Enter jumps to one" "the fixture carries no 'greet(\"again\")' line, no 'def greet(' line or no 'print(greet(' line, so the caret has nowhere to go: the row never reached the behaviour it tests"
 fi
 
 # ===== PY4: F2 renames a local symbol. The verdict is the SAVED FILE, read before and after. =====
@@ -524,17 +566,24 @@ res PY4C "the control: rename 'greet' to 'welcome' so the saved file is the orig
   "$(both "$(py4c_ok "$B4C" "$I4C" "$F4C")" "$(both "${SV4C1%% *}" "${SV4C2%% *}")")" "py4c-mid.py py4c-saved.py"
 
 # ===== PY5: Alt+O lists the Python symbols and Enter jumps to the first one. =====
-openfix; goto 11; sleep 1
-O0=$(stlnr py5a)
-altk o; sleep 2
-palwait py5b; PAL5=$?; shot py5b
-key enter; sleep 3
-O1=$(stlnr py5c)
-row PY5 "Alt+O lists the pylsp document symbols (palette open: $([ "$PAL5" = 0 ] && echo yes || echo no)) and Enter jumps the caret from Ln $O0 to Ln $O1 (expect Ln 1, the first symbol)" \
-  "$(py5_ok "$O0" "$O1")" "py5a.xml py5b.xml py5c.xml"
+openfix; read -r XL _ <<<"$(fixpos 'x=1+2')"
+if [ -n "$XL" ]; then
+  goto "$XL"; sleep 1
+  O0=$(stlnr py5a)
+  altk o; sleep 2
+  palwait py5b; PAL5=$?; shot py5b
+  key enter; sleep 3
+  O1=$(stlnr py5c)
+  row PY5 "Alt+O lists the pylsp document symbols (palette open: $([ "$PAL5" = 0 ] && echo yes || echo no)) and Enter jumps the caret from Ln $O0 to Ln $O1 (expect Ln 1, the first symbol)" \
+    "$(py5_ok "$O0" "$O1" "$XL" 1)" "py5a.xml py5b.xml py5c.xml"
+else
+  precond PY5 "Alt+O lists the symbols and Enter jumps to the first one" "the fixture carries no 'x=1+2' line for the caret to sit on: the row never reached the behaviour it tests"
+fi
 
 # ===== PY6: Alt+Shift+F formats. The verdict is the SAVED FILE, read before and after. =====
-openfix; goto 11; sleep 1
+# The caret sits on the raw line for the same reason PY5's does, and it is read off the fixture: nothing here asserts
+# the line, so a stale literal would only put the caret somewhere harmless - but it would still be a copy of the fixture.
+openfix; read -r XL6 _ <<<"$(fixpos 'x=1+2')"; goto "${XL6:-1}"; sleep 1
 B6=$(catfile); printf '%s\n' "$B6" > "$OUT/py6-before.py"
 ashift f; sleep 6
 markl; ctrl s; sleep 4; SV6=$(save_wait pylsp.py)
@@ -548,7 +597,7 @@ row PY6 "Alt+Shift+F + Ctrl+S: the raw line 'x=1+2' goes x$(printf '%s' "$B6" | 
 # is what this row looked like before the close existed (250 bytes saved from a 140-byte before); run 47745004117 is
 # what it looked like with the close assumed - 251 bytes saved from a 141-byte before, and PY6C FAIL on a build
 # whose format path had done the right thing and said `op=format result=empty`.
-openfix fmt; goto 11; sleep 1
+openfix fmt; read -r XL6C _ <<<"$(fixpos 'x = 1 + 2')"; goto "${XL6C:-1}"; sleep 1
 # The tab the row is about to read, printed so a close that did not take is visible in one dispatch instead of
 # two: if the buffer is still PY6's document, this reads the tab the app kept rather than the one it opened.
 T6C=$(texts py6c0 >/dev/null; grep -oE 'text="(● )?pylsp\.py"' "$OUT/py6c0.xml" | head -1 | sed 's/text="//;s/"$//')

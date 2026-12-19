@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 451 carry a guard, 232 derived, 219 proximity (49%), and 15 of the proximity rows name the default the row does read. Of the derived rows, 65 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1314 rows below, 545 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 750 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1318 rows below, 545 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 754 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -755,23 +755,27 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PTY8 | pty_rows.sh | 245 | manual | - | - | - |
 | PTY9 | pty_rows.sh | 251 | asserting | - | - | - |
 | PWD-SHOWN | term_pane_facts.sh | 226 | asserting | - | - | F06 |
-| PY0 | python_lsp_rows.sh | 419 | asserting | - | - | - |
-| PY1 | python_lsp_rows.sh | 428 | asserting | - | - | - |
-| PY2 | python_lsp_rows.sh | 442 | asserting | - | - | - |
-| PY2 | python_lsp_rows.sh | 445 | asserting | - | - | - |
-| PY2N | python_lsp_rows.sh | 479 | asserting | - | - | - |
-| PY2N | python_lsp_rows.sh | 482 | asserting | - | - | - |
-| PY3 | python_lsp_rows.sh | 498 | asserting | - | - | - |
-| PY3 | python_lsp_rows.sh | 501 | asserting | - | - | - |
-| PY4 | python_lsp_rows.sh | 512 | asserting | - | - | - |
-| PY4C | python_lsp_rows.sh | 523 | asserting | - | - | - |
-| PY5 | python_lsp_rows.sh | 533 | asserting | - | - | - |
-| PY6 | python_lsp_rows.sh | 542 | asserting | - | - | - |
-| PY6C | python_lsp_rows.sh | 559 | asserting | - | - | - |
+| PY0 | python_lsp_rows.sh | 440 | asserting | - | - | - |
+| PY1 | python_lsp_rows.sh | 449 | asserting | - | - | - |
+| PY2 | python_lsp_rows.sh | 466 | asserting | - | - | - |
+| PY2 | python_lsp_rows.sh | 469 | asserting | - | - | - |
+| PY2 | python_lsp_rows.sh | 472 | asserting | - | - | - |
+| PY2N | python_lsp_rows.sh | 510 | asserting | - | - | - |
+| PY2N | python_lsp_rows.sh | 513 | asserting | - | - | - |
+| PY2N | python_lsp_rows.sh | 517 | asserting | - | - | - |
+| PY3 | python_lsp_rows.sh | 537 | asserting | - | - | - |
+| PY3 | python_lsp_rows.sh | 540 | asserting | - | - | - |
+| PY3 | python_lsp_rows.sh | 543 | asserting | - | - | - |
+| PY4 | python_lsp_rows.sh | 554 | asserting | - | - | - |
+| PY4C | python_lsp_rows.sh | 565 | asserting | - | - | - |
+| PY5 | python_lsp_rows.sh | 577 | asserting | - | - | - |
+| PY5 | python_lsp_rows.sh | 580 | asserting | - | - | - |
+| PY6 | python_lsp_rows.sh | 591 | asserting | - | - | - |
+| PY6C | python_lsp_rows.sh | 608 | asserting | - | - | - |
 | PY6C | python_lsp_selftest.sh | 150 | asserting | - | - | - |
 | PY6C | python_lsp_selftest.sh | 154 | asserting | - | - | - |
-| PY7 | python_lsp_rows.sh | 568 | asserting | - | - | - |
-| PYCTL | python_lsp_rows.sh | 577 | control | - | LSP_OFF | - |
+| PY7 | python_lsp_rows.sh | 617 | asserting | - | - | - |
+| PYCTL | python_lsp_rows.sh | 626 | control | - | LSP_OFF | - |
 | QP1 | qa_touch.sh | 794 | asserting | - | - | - |
 | R-ARM | qa_release.sh | 95 | asserting | - | - | - |
 | R-ARM1 | qa_release.sh | 88 | asserting | - | - | - |

@@ -56,13 +56,13 @@ echo "== LSP on: every row must pass =="
 # SABOTAGE=1 flips this case's expectation: mutation_harness.py requires every self-test to be able to fail.
 WANT_PY=1; if [ "${SABOTAGE:-0}" = 1 ]; then WANT_PY=9; fi
 chk "PY1 hover shows the docstring"          "$WANT_PY" "$(py1_ok 1 "$HOVER_ON")"
-chk "PY2 F12 jumps 8 -> 1"                   1 "$(py2_ok 8 1)"
-chk "PY2N both halves, server ready"         1 "$(py2n_ok yes 1 8 1 no 3 3 yes)"
-chk "PY3 references jump 8 -> 1"             1 "$(py3_ok 8 1)"
-chk "PY3 references jump 8 -> 7"             1 "$(py3_ok 8 7)"
+chk "PY2 F12 jumps 8 -> 1"                   1 "$(py2_ok 8 1 8 1)"
+chk "PY2N both halves, server ready"         1 "$(py2n_ok 8 3 1 yes 1 8 1 no 3 3 yes)"
+chk "PY3 references jump 8 -> 1"             1 "$(py3_ok 8 1 8 1 6)"
+chk "PY3 references jump 8 -> 6"             1 "$(py3_ok 8 6 8 1 6)"
 chk "PY4 rename: all three renamed"          1 "$(py4_ok "$SRC" "$RENAMED" yes)"
 chk "PY4C round trip returns the original"   1 "$(py4c_ok "$SRC" "$RENAMED" "$SRC")"
-chk "PY5 outline jump 11 -> 1"               1 "$(py5_ok 11 1)"
+chk "PY5 outline jump 11 -> 1"               1 "$(py5_ok 11 1 11 1)"
 chk "PY6 format: raw gone, long line wrapped (black)" 1 "$(py6_ok "$SRC" "$FMT_BLACK")"
 chk "PY6 wrapped at 79 (autopep8/yapf shape)"  1 "$(py6_ok "$SRC" "$FMT_PEP8")"
 chk "PY6 wrapped with a backslash continuation" 1 "$(py6_ok "$SRC" "$FMT_BS")"
@@ -71,32 +71,32 @@ chk "PY7 warm-up answers"                    1 "$(py7_ok 0 yes)"
 
 echo "== LSP off (tools/qa/mutations/python-lsp-off.patch): every feature row must fail =="
 chk "PY1 hover says the server did not start" 0 "$(py1_ok 1 "$HOVER_OFF")"
-chk "PY2 no jump, caret stays at 8"           0 "$(py2_ok 8 8)"
-chk "PY2N server never came up"              0 "$(py2n_ok no 1 8 1 no 3 3 yes)"
-chk "PY3 no list, caret stays at 8"           0 "$(py3_ok 8 8)"
+chk "PY2 no jump, caret stays at 8"           0 "$(py2_ok 8 8 8 1)"
+chk "PY2N server never came up"              0 "$(py2n_ok 8 3 1 no 1 8 1 no 3 3 yes)"
+chk "PY3 no list, caret stays at 8"           0 "$(py3_ok 8 8 8 1 6)"
 chk "PY4 saved file unchanged"                0 "$(py4_ok "$SRC" "$SRC" yes)"
 chk "PY4 no prompt, nothing renamed"          0 "$(py4_ok "$SRC" "$RENAMED" no)"
 chk "PY4C nothing renamed, no round trip"     0 "$(py4c_ok "$SRC" "$SRC" "$SRC")"
-chk "PY5 no list, caret stays at 11"          0 "$(py5_ok 11 11)"
+chk "PY5 no list, caret stays at 11"          0 "$(py5_ok 11 11 11 1)"
 chk "PY6 saved file still unformatted"        0 "$(py6_ok "$SRC" "$SRC")"
 chk "PY7 hover never answers"                 0 "$(py7_ok 1 yes)"
 
 echo "== near misses: the right-looking evidence in the wrong shape must fail =="
 chk "PY1 docstring but the caret was on Ln 3"   0 "$(py1_ok 3 "$HOVER_ON")"
-chk "PY2 jumped to the wrong line"              0 "$(py2_ok 8 3)"
-chk "PY2N PY2 never proved a definition"      0 "$(py2n_ok yes 0 8 1 no 3 3 yes)"
-chk "PY2N the message is always shown (A)"      0 "$(py2n_ok yes 1 8 1 yes 3 3 yes)"
-chk "PY2N the message is never shown (B)"       0 "$(py2n_ok yes 1 8 1 no 3 3 no)"
-chk "PY2N case B jumped into the string"        0 "$(py2n_ok yes 1 8 1 no 3 5 yes)"
-chk "PY2N case A did not land on the def"       0 "$(py2n_ok yes 1 8 8 no 3 3 yes)"
-chk "PY3 jumped to the call it started on"      0 "$(py3_ok 8 8)"
+chk "PY2 jumped to the wrong line"              0 "$(py2_ok 8 3 8 1)"
+chk "PY2N PY2 never proved a definition"      0 "$(py2n_ok 8 3 1 yes 0 8 1 no 3 3 yes)"
+chk "PY2N the message is always shown (A)"      0 "$(py2n_ok 8 3 1 yes 1 8 1 yes 3 3 yes)"
+chk "PY2N the message is never shown (B)"       0 "$(py2n_ok 8 3 1 yes 1 8 1 no 3 3 no)"
+chk "PY2N case B jumped into the string"        0 "$(py2n_ok 8 3 1 yes 1 8 1 no 3 5 yes)"
+chk "PY2N case A did not land on the def"       0 "$(py2n_ok 8 3 1 yes 1 8 8 no 3 3 yes)"
+chk "PY3 jumped to the call it started on"      0 "$(py3_ok 8 8 8 1 6)"
 chk "PY4 half-renamed: the def only"            0 "$(py4_ok "$SRC" "$HALF" yes)"
 chk "PY4 a half-rename: the definition only"     0 "$(py4_ok "$SRC" "$HALF" yes)"
 chk "PY4 renamed, and edited something else"    0 "$(py4_ok "$SRC" "$MANGLED" yes)"
 chk "PY4 the file was already renamed"          0 "$(py4_ok "$RENAMED" "$RENAMED" yes)"
 chk "PY4C came back as something else"          0 "$(py4c_ok "$SRC" "$RENAMED" "$MANGLED")"
 chk "PY4C a half-rename round trip"              0 "$(py4c_ok "$SRC" "$HALF" "$HALF")"
-chk "PY5 jumped to the wrong line"              0 "$(py5_ok 11 6)"
+chk "PY5 jumped to the wrong line"              0 "$(py5_ok 11 6 11 1)"
 chk "PY6 the file was already formatted"        0 "$(py6_ok "$FMT_BLACK" "$FMT_BLACK")"
 chk "PY6 formatted, and rewrote a code line"    0 "$(py6_ok "$SRC" "$MANGLEDFMT")"
 chk "PY6 reflowed to the wrong width (92 chars)" 0 "$(py6_ok "$SRC" "$FMT_TOOWIDE")"
@@ -186,6 +186,24 @@ chk "PY6C: unchanged bytes and a real save is green" 1 "$(both "$(py6c_ok "$FMT_
 # And PY4C's exact failure: the round trip's bytes are perfect and the second save was refused.
 chk "PY4C: perfect bytes with a refused save is red" 0 "$(both "$(py4c_ok "$SRC" "$RENAMED" "$SRC")" "$(both 1 "$(save_ok "$LOG_REFUSED" pylsp.py | cut -d' ' -f1)")")"
 chk "PY4C: perfect bytes and two real saves is green" 1 "$(both "$(py4c_ok "$SRC" "$RENAMED" "$SRC")" "$(both "$(save_ok "$LOG_OK" pylsp.py | cut -d' ' -f1)" "$(save_ok "$LOG_OK" pylsp.py | cut -d' ' -f1)")")"
+# THE FIXTURE THE ROWS WRITE AND THE FIXTURE THIS FILE MODELS ARE THE SAME FILE, and that is checked rather than
+# assumed. 405f5288 removed one blank line from both heredocs in python_lsp_rows.sh while its subject was crashed()'s
+# window: Ln 8 became a blank line, PY2, PY2N and PY3 asked for Ln 8 Col 5 on every run after it and reported
+# PRECONDITION without measuring anything, PY5 asked for Ln 11 and would have written a FAIL that read as the app's,
+# and this file went on passing because its own SRC_SHORT still had the blank line the script no longer wrote. The rows
+# now read their line and column off the fixture, and these four cases are what keeps this file's copy honest.
+FIX="$TMPD/pylsp_fixture.py"
+fixture
+chk "the raw fixture is the file PY4 and PY6 read back" 1 "$([ "$(cat "$FIX")" = "$(printf '%s' "$SRC")" ] && echo 1 || echo 0)"
+fixture fmt
+chk "the fmt fixture is the file PY6C reads back"       1 "$([ "$(cat "$FIX")" = "$(printf '%s' "$FMT_SHORT")" ] && echo 1 || echo 0)"
+fixture
+chk "PY2's anchor is the greet call, Ln 8 Col 5"        1 "$([ "$(fixpos 'greet("again")')" = "8 5" ] && echo 1 || echo 0)"
+chk "PY2N's case-B anchor is the string, Ln 3"          1 "$([ "$(fixpos 'hi ')" = "3 13" ] && echo 1 || echo 0)"
+chk "PY5's anchor is the raw line, Ln 11"               1 "$([ "$(fixpos 'x=1+2')" = "11 1" ] && echo 1 || echo 0)"
+# and the format-reflow mutation has something to collapse again: on the single-blank-line fixture it was identity,
+# so PY6C's control proved nothing on the build that carries it.
+chk "the reflow mutation changes the fmt fixture"       1 "$([ "$(printf '%s' "$SRC_SHORT" | awk 'BEGIN{p=0} { if ($0=="" && p==1) { p=0; next } p=($0=="")?1:0; print }')" != "$SRC_SHORT" ] && echo 1 || echo 0)"
 rm -rf "$TMPD"
 
 echo
