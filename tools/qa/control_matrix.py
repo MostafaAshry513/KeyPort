@@ -179,6 +179,24 @@ ENTRIES = [
     ('term_text_rows.sh', '', '', '', '', 'green:8'),
     ('term_text_rows.sh', 'tools/qa/mutations/terminal-text-off.patch', 'EXPECT=notext', '',
      '', 'red:2'),
+    # Touch scrolling in the terminal: the rows swipe the pane and read the visible region off its own node. The
+    # mutation removes the gesture detector from onTouchEvent, so the finger reaches the pane and the buffer never
+    # moves - and a row that could not see that would be a row that measures nothing. Both rows must red on the
+    # mutated build and both must pass on the fix tree, which is why the two entries are a pair rather than one.
+    ('term_scroll_rows.sh', '', '', '', '', 'green:2'),
+    # EXPECT=noscroll is a guard, not a second judge: the script refuses a PASS on the mutated build, so a row that
+    # kept passing there is reported rather than counted. The mutation inverts nothing - it removes the gesture from
+    # onTouchEvent, so both rows red on their own evidence.
+    ('term_scroll_rows.sh', 'tools/qa/mutations/touch-scroll-off.patch', 'EXPECT=noscroll', '',
+     '', 'rows:TERMSCROLL-DOWN=FAIL,TERMSCROLL-UP=FAIL'),
+    # Job control in the local shell: does ash have a controlling terminal. There is no patch that takes job control
+    # away honestly - it is a property of the pty the termux JNI builds and of the shell's stdin, not a code path in
+    # this tree that can be inverted - so this leg carries no mutation and says why instead of inventing one. Its red
+    # is the product's: a shell without a controlling terminal prints "jobs: not found", which is the shape the
+    # predicate's selftest already covers.
+    ('term_jobs_rows.sh', '', '', 'no mutation exists that removes job control without faking the pty or the shell: '
+     'it is the termux JNI that makes the slave the controlling terminal, and a patch to this tree cannot change that '
+     'without also changing what the row reads', '', 'green:3'),
     # The corrected F19 pair as it ships, on a branch cut from the tree under test. A control branch is never
     # cut from a historical branch that happens to carry the right script: the thing being mutated has to be
     # the thing that is correct. kp-f19-roundtrip was 80 commits behind main and still held the pre-fix encode
