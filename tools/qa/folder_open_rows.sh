@@ -78,9 +78,16 @@ tapt() { local xy; xy=$(text_attrs_tap "$OUT/$1.xml" "$2") || return 1; $ADB she
 # string - a path in the status bar, a toast, the folder's own label - is not a row. FO-OPEN-CTL is what proves that.
 # THE LINES COME FROM lib/text_attrs.inc.sh IN TEXT MODE, so the dump is parsed by the library's quote-aware reader and a
 # row that publishes its name only in content-desc is not read as a tree row - which is the claim this reader makes.
-tree_has_file() { # xml-path  name -> 1 when a node's own text is exactly name
+tree_has_file() { # xml-path  name -> prints 1 when a node's own text is exactly name, and RETURNS the same answer
+  # IT PRINTS AND IT RETURNS, AND BOTH SAY THE SAME THING. It used to print 1/0 and exit 0 either way, so the two call
+  # sites that wrote `if ! tree_has ...` were testing the echo's status and not the answer: both branches were dead, the
+  # picker was never taken off its root listing, and the row tapped a screen that had no folder row in it while its
+  # evidence said the row had been there (run on fb431055: attempt 1 byte-identical to picker-downloads.xml, 167 nodes
+  # against 167 boxes, 0 occurrences of the folder name, yet tree_has answered "present"). A reader whose answer is read
+  # as a status is the same defect as a reader that answers about a file it never read.
   local side="$OUT/tree-$(basename "$1" .xml).textsrc.txt"
-  text_attrs_read "$1" "$side" text 2>/dev/null | grep -Fxq -- "$2" && echo 1 || echo 0
+  if text_attrs_read "$1" "$side" text 2>/dev/null | grep -Fxq -- "$2"; then echo 1; return 0; fi
+  echo 0; return 1
 }
 tree_has() { # dump-name  name
   tree_has_file "$OUT/$1.xml" "$2"
@@ -120,14 +127,21 @@ saf_pick_folder() { # -> 0 when the picker finished on $FOLDER, 1 with PICK_WHY
   fi
   # Downloads is where the fixture is. The drawer may already show it as a root; if it does not, open the roots list and
   # take it from there. Either way the next dump has to carry the folder row itself.
-  if ! tree_has picker-open "$FOLDER"; then
-    tapt picker-roots '^Show roots$|Navigate up' || true
-    tapt picker-roots '^Downloads$' || true
+  if [ "$(tree_has picker-open "$FOLDER")" != 1 ]; then
+    # ENTER THE FOLDER'S PARENT, FROM THE DUMP THAT IS ON DISK. The picker opens on a root listing that carries the
+    # parent as its own row ("Download"), so the row taps that row in picker-open.xml. The old code tapped
+    # "Show roots" and "Downloads" against picker-roots.xml, a file nothing ever dumped - a tap aimed at a screen nobody
+    # had read - and it ran only when this branch was entered, which it never was while tree_has's answer was read as a
+    # status. On fb431055 that left the picker on its root listing and the row looking for the folder among the roots.
+    if ! tapt picker-open '^Download$'; then
+      PICK_WHY="the picker opened on a listing with no $FOLDER row and no Download row to enter (picker-open.xml; it carries: $(texts picker-open | tr '\n' '|' | cut -c1-200))"
+      return 1
+    fi
     sleep 2; dump picker-downloads >/dev/null
   else
     cp "$OUT/picker-open.xml" "$OUT/picker-downloads.xml"
   fi
-  if ! tree_has picker-downloads "$FOLDER"; then
+  if [ "$(tree_has picker-downloads "$FOLDER")" != 1 ]; then
     PICK_WHY="the picker never showed a row named $FOLDER (picker-downloads.xml; the roots list carries: $(texts picker-downloads | tr '\n' '|' | cut -c1-200))"
     return 1
   fi
@@ -173,8 +187,16 @@ saf_pick_folder() { # -> 0 when the picker finished on $FOLDER, 1 with PICK_WHY
     done
     # THE FOCUSED WINDOW IS IN THE EVIDENCE, because the next reader must not have to guess between "wrong window" and "a row
     # this reader cannot address": dumpsys names what had focus while the picker was up.
-    $ADB shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp|Window #' | head -12 > "$OUT/picker-windows.txt"
-    focus=$(grep -m1 'mCurrentFocus' "$OUT/picker-windows.txt" 2>/dev/null | sed 's/^ *//')
+    # THE FOCUS LINE IS TAKEN FROM A COMMAND THAT CARRIES IT, AND THE CELL SAYS WHICH. `dumpsys window` on this emulator
+    # returns WindowStateAnimator lines and no mCurrentFocus at all (fb431055's picker-windows.txt: twelve of them, no
+    # focus line), so the row now asks `dumpsys window windows` and falls back to `dumpsys activity activities`, and the
+    # reason names the one that answered.
+    { $ADB shell dumpsys window windows 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp'
+      $ADB shell dumpsys activity activities 2>/dev/null | grep -E 'mResumedActivity|topResumedActivity' | head -3
+      $ADB shell dumpsys window 2>/dev/null | grep -E 'Window #' | head -6; } > "$OUT/picker-windows.txt" 2>/dev/null
+    focus=$(grep -m1 'mCurrentFocus' "$OUT/picker-windows.txt" 2>/dev/null | sed 's/^ *//'); FOCUS_SRC=mCurrentFocus
+    [ -n "$focus" ] || { focus=$(grep -m1 -E 'mResumedActivity|topResumedActivity' "$OUT/picker-windows.txt" 2>/dev/null | sed 's/^ *//'); FOCUS_SRC=mResumedActivity; }
+    [ -n "$focus" ] || FOCUS_SRC="neither mCurrentFocus nor mResumedActivity readable"
     if [ "${ATTLABELS[1]:-0}" -gt 0 ] && [ "${ATTNODES[1]:-0}" = "${ATTBOXES[1]:-0}" ]; then
       verdict="the first attempt carries the label and every node in it carries a box, so the tap reader failed on a node it should have been able to address - that is the reader's bug and not the picker's"
     elif [ "${ATTLABELS[1]:-0}" -eq 0 ]; then
@@ -182,7 +204,7 @@ saf_pick_folder() { # -> 0 when the picker finished on $FOLDER, 1 with PICK_WHY
     else
       verdict="the first attempt carries the label but ${ATTNODES[1]:-0} node(s) against ${ATTBOXES[1]:-0} box(es) means the dump itself is incomplete, and a tap needs a box"
     fi
-    PICK_WHY="the picker showed a $FOLDER row but no attempt could be turned into a tap: $att; focused window: ${focus:-not readable} (picker-windows.txt); $verdict"
+    PICK_WHY="the picker showed a $FOLDER row but no attempt could be turned into a tap: $att; focused window: ${focus:-not readable} (from $FOCUS_SRC, picker-windows.txt); $verdict"
     return 1
   fi
   sleep 2; dump picker-inside >/dev/null
