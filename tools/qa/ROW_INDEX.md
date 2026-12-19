@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 464 carry a guard, 239 derived, 225 proximity (48%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 72 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1426 rows below, 650 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 757 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1427 rows below, 650 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 758 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -785,6 +785,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PICKER-ONE-LAUNCH | picker_guard_rows.sh | 69 | asserting | - | - | F03 |
 | PICKER-ONE-LAUNCH | picker_guard_rows.sh | 72 | manual | - | - | F03 |
 | PICKER-ONE-LAUNCH | picker_guard_rows.sh | 75 | asserting | - | - | F03 |
+| PICKER-RESTORE-STRANDED | picker_guard_rows.sh | 128 | asserting | - | - | - |
 | PICKER-URI-ENTER | picker_initial_uri_probe.sh | 92 | manual | - | - | - |
 | PICKER-URI-ENTER | picker_initial_uri_probe.sh | 101 | manual | - | - | - |
 | PICKER-URI-ENTER | picker_initial_uri_probe.sh | 107 | manual | - | - | - |
@@ -1184,10 +1185,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | RESULT | preview_scale.sh | 69 | asserting | - | - | - |
 | RESULT | preview_scale.sh | 224 | asserting | - | - | - |
 | RESULT | preview_scale.sh | 229 | asserting | - | - | - |
-| REVERT-ARM | revert_rows.sh | 111 | asserting | - | - | F01 |
-| REVERT-DONE | revert_rows.sh | 124 | asserting | - | - | F01 |
+| REVERT-ARM | revert_rows.sh | 115 | asserting | - | - | F01 |
+| REVERT-DONE | revert_rows.sh | 129 | asserting | - | - | F01 |
 | REVERT-OPEN | revert_rows.sh | 94 | asserting | - | - | F01 |
-| REVERT-REFUSE | revert_rows.sh | 138 | asserting | - | - | F01 |
+| REVERT-REFUSE | revert_rows.sh | 143 | asserting | - | - | F01 |
 | ROWHEIGHT | diff_frames.sh | 318 | asserting | - | - | - |
 | RT-MC | split_rows.sh | 217 | asserting | - | - | R07 |
 | RT-MC-LTR | split_rows.sh | 227 | asserting | - | - | R07 |
