@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 460 carry a guard, 234 derived, 226 proximity (49%), and 15 of the proximity rows name the default the row does read. Of the derived rows, 66 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1347 rows below, 550 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 778 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1357 rows below, 550 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 788 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -566,6 +566,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GIT-WRAP-PERF-ABS | split_rows.sh | 322 | manual | - | - | - |
 | GIT-WRAP-PERF-CTRL | split_rows.sh | 280 | control | - | - | - |
 | GIT-WRAP-PERF-FLOOR | split_rows.sh | 290 | asserting | - | - | - |
+| GITCMD-FIXTURE | gitcmd_rows.sh | 129 | asserting | - | - | - |
+| GITCMD-FIXTURE | gitcmd_rows.sh | 132 | asserting | - | - | - |
+| GITCMD-KEY | gitcmd_rows.sh | 148 | asserting | - | - | - |
+| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 170 | manual | - | - | - |
+| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 176 | asserting | - | - | - |
+| GITCMD-LOG-ORDER | gitcmd_rows.sh | 171 | manual | - | - | - |
+| GITCMD-LOG-ORDER | gitcmd_rows.sh | 186 | asserting | - | - | - |
+| GITCMD-LOG-SHOW | gitcmd_rows.sh | 194 | manual | - | - | - |
+| GITCMD-LOG-SHOW | gitcmd_rows.sh | 199 | asserting | - | - | - |
+| GITCMD-SSH | gitcmd_rows.sh | 151 | asserting | - | - | - |
 | GT1 | qa_touch.sh | 525 | asserting | - | B6 | - |
 | GT2 | qa_touch.sh | 534 | manual | - | CE2 | - |
 | GT2 | qa_touch.sh | 536 | manual | - | CE2 (proximity) | - |
