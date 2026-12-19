@@ -213,10 +213,11 @@ fi
 # The rail's container is an android.widget.ScrollView, so whether the hidden items are reachable by scrolling is a
 # second question, and this row measures that too with a swipe inside the rail column instead of asserting it either
 # way. This is an app/ defect: it is NOT fixed on this branch, and the row exists so the finding is in the tree.
-# no-signal allowed: PALRAIL-IME411 - the row can only measure a dump that carries the editor it reads the window
-# from; with no editor node in the dump the row never saw the screen, and the defect it records is unmeasured.
-# Same forcing function as PALRAIL-ESC above, and the same date, so the two are reviewed together rather than never.
-# Allowance until 2026-12-18
+# NO ALLOWANCE FOR PALRAIL-IME411 ANY MORE, FOR THE SAME REASON AS PALRAIL-ESC ABOVE. The declaration was dated
+# 2026-12-18 and expired, and an expired declaration reds its leg whether or not the row is exercised - which is how it
+# redded run 50462386668 while the row itself PASSED, 3 of 3 in that run. The row measures the rail at 914x411dp with the
+# keyboard up and records what is drawn and what a swipe inside the rail column reaches; that is a reading a person looks
+# at, not a tolerance granted in advance. If it goes NO-SIGNAL again it says so as itself.
 adb shell input tap 400 600; sleep 1; txt w; sleep 1
 IME1=$(ime_state)
 texts im0 >/dev/null        # the dumps the row reads: railprobe reads a file, it does not take one
