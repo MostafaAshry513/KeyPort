@@ -1302,6 +1302,38 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         showWelcomeOn = prefs.getBoolean("showWelcome", true)
         linkAccessDefault = prefs.getString("linkAccess", "terminal") ?: "terminal"
         Syntax.log = { android.util.Log.i("KeyPort", it) }
+        // THE GRAMMARS LOAD OFF THIS THREAD (Syntax.init), so a document opened before they register is drawn plain.
+        // This is where it gets its language back: the callback runs on the main thread once both indexes are in.
+        // IT ATTACHES TO THE BUFFER ON SCREEN, NOT TO THE ONE THAT EXISTED AT FIRST FRAME. The user may have typed,
+        // switched tabs or opened another file during the window, so the doc is read from the editor's own tag when
+        // the re-apply actually runs (inside the post, not before it), and three states are decided there:
+        //   (a) the document was CLOSED while the grammars loaded: closeActive sets editor?.tag = null (:4987) and the
+        //       pane update clears it for a doc-less editor (:1654-1656), so `as? Doc` is null and nothing is applied
+        //       to a tab that no longer exists;
+        //   (b) the active pane was SWITCHED to another document: the pane update assigns ed.tag = doc on every change
+        //       (:1660-1662), so the tag read here is the newly active doc and that is what takes the language;
+        //   (c) the same file was REOPENED in a new tab: a reopen builds a new Doc, the tag moves to it (:1662), and
+        //       the identity check below re-reads the tag rather than a captured doc, so the new tab is coloured and
+        //       the closed one is never touched.
+        // THE MEMBERSHIP CHECK IS THE GUARD FOR ALL THREE. A tag can survive a split-pane close until the pane update
+        // runs, and a doc that is no longer in `docs` must not receive a language: it has no tab, so nothing could
+        // ever re-apply to it and sora would be left holding an analyze manager for a dead document.
+        Syntax.onReady = {
+            val eds = listOfNotNull(ed1, ed2)
+            eds.forEach { ed ->
+                ed.post {
+                    val d = ed.tag as? Doc ?: return@post
+                    if (!ed.isAttachedToWindow) return@post
+                    if (d !in docs) return@post
+                    runCatching { ed.setEditorLanguage(editorLanguage(d)) }
+                }
+            }
+            // Counted after the re-apply posts above have run (same main looper, FIFO), so the line names how many
+            // editors actually took their language back rather than how many were queued.
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                android.util.Log.i("KeyPort", "syntax: grammars ready, language re-applied to ${eds.count { it.tag is Doc && it.isAttachedToWindow }} editor(s)")
+            }
+        }
         Syntax.init(this, themeName)
         PythonRuntime.start(this)
         Thread {
