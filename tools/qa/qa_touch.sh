@@ -494,8 +494,23 @@ T4W=0; for i in $(seq 1 8); do
   adb shell input tap 540 600
 done
 res TT4 "with the terminal hidden, tapping the editor attaches the IME to the editor (${SV:-none}; attached on read ${T4W} of 8)" $(echo "$SV" | grep -qiE "KpEditor|CodeEditor" && echo 1 || echo 0) "ime-ed.txt"
-IMS=$(grep -c "mInputShown=true" "$OUT/ime-ed.txt")
-res TT5 "soft keyboard appears on tapping the editor (needs hw.keyboard=no; mInputShown=true count $IMS)" $([ "$IMS" -ge 1 ] && echo 1 || echo 0) "ime-ed.txt"
+# TT5 MEASURES A TAP, SO IT MAKES ITS OWN TAP AND READS AFTER IT. TT4's loop writes ime-ed.txt BEFORE its tap
+# (`sleep; dumpsys; if served==editor then break; tap`), and closing the terminal hands the editor the IME without
+# raising the keyboard, so a build whose close already serves the editor breaks the loop on read 1 with
+# mInputShown=false and this row then counted the terminal close instead of a tap. Run 50458056024's qa_touch leg
+# read `attached on read 1 of 8` (TT4 PASS) and `mInputShown=true count 0` (TT5 FAIL) out of that one dump, and a
+# reproduction on 2026-12-19 (emulator-5560, portrait and 2400x1080 landscape, a557b3-style build) showed the
+# keyboard up after one tap in both geometries - the red belonged to the reading point, not to the app. The keyboard
+# is read here, in its own file, after this row's own tap, bounded to five attempts like TT4, and the last read is
+# printed with the served view.
+T5W=0; IMS=0; for i in $(seq 1 5); do
+  adb shell input tap 540 600; sleep 1
+  adb shell dumpsys input_method > "$OUT/ime-ed-shown.txt"
+  IMS=$(grep -c "mInputShown=true" "$OUT/ime-ed-shown.txt"); T5W=$i
+  [ "$IMS" -ge 1 ] && break
+done
+SV5=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-ed-shown.txt")
+res TT5 "soft keyboard appears on tapping the editor (needs hw.keyboard=no; mInputShown=true count $IMS after tap $T5W of 5; served ${SV5:-none})" $([ "$IMS" -ge 1 ] && echo 1 || echo 0) "ime-ed-shown.txt"
 # terminal switch keeps focus in the terminal (review finding on a1fa2467)
 adb shell input keycombination $CTRL $SHIFT 68; sleep 2; adb shell input keycombination $CTRL 92 2>/dev/null; sleep 0.5
 adb shell input keycombination $CTRL 93; sleep 1.5; TH=($(termhdr tt6)); G6=${TH[0]}; raw tt6; B6=$(borderblue tt6 ${TH[1]} ${TH[2]} ${TH[3]})
