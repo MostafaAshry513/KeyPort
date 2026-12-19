@@ -1,5 +1,5 @@
 diff --git a/app/src/main/kotlin/app/keyport/ide/FoldingLayout.kt b/app/src/main/kotlin/app/keyport/ide/FoldingLayout.kt
-index 916191447..c92abbe24 100644
+index 91619144..c92abbe2 100644
 --- a/app/src/main/kotlin/app/keyport/ide/FoldingLayout.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/FoldingLayout.kt
 @@ -55,7 +55,7 @@ class FoldingLayout(editor: CodeEditor, text: Content) : LineBreakLayout(editor,
@@ -12,7 +12,7 @@ index 916191447..c92abbe24 100644
          val snap = snapshot()
          (editor.tag as? Doc)?.setFolds(paneIsPrimary(), snap)
 diff --git a/app/src/main/kotlin/app/keyport/ide/KpEditor.kt b/app/src/main/kotlin/app/keyport/ide/KpEditor.kt
-index 3931fdce1..26afca7fd 100644
+index 3931fdce..26afca7f 100644
 --- a/app/src/main/kotlin/app/keyport/ide/KpEditor.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/KpEditor.kt
 @@ -288,7 +288,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
@@ -57,7 +57,7 @@ index 3931fdce1..26afca7fd 100644
          }
          for (r in rs) {
 diff --git a/app/src/main/kotlin/app/keyport/ide/LinkHost.kt b/app/src/main/kotlin/app/keyport/ide/LinkHost.kt
-index 55d3565fc..9a64d2d52 100644
+index 55d3565f..9a64d2d5 100644
 --- a/app/src/main/kotlin/app/keyport/ide/LinkHost.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/LinkHost.kt
 @@ -119,10 +119,10 @@ class LinkHost(
@@ -101,7 +101,7 @@ index 55d3565fc..9a64d2d52 100644
      }
  
 diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
-index d64460870..1bcf689a2 100644
+index d6446087..304deae6 100644
 --- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
 @@ -108,7 +108,7 @@ class MainActivity : ComponentActivity() {
@@ -131,6 +131,15 @@ index d64460870..1bcf689a2 100644
          }
          var barRightPx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
          androidx.compose.foundation.layout.BoxWithConstraints(Modifier.onGloballyPositioned { barRightPx = it.positionInRoot().x.toInt() + it.size.width }) {
+@@ -1067,7 +1067,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+                             " contentBottom=$contentBottom"
+                         if (msg != lastMenuBoxLog) {
+                             lastMenuBoxLog = msg
+-                            android.util.Log.w("KeyPort", msg)
++                            android.util.Log.w("KPort", msg)
+                         }
+                     },
+             ) {
 @@ -1121,7 +1121,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
              // App-observed state only: the palette's bridge raises the IME on the way here, so a rootWindowInsets
              // snapshot reads up (full height) even when the user had put the keyboard down (runs 47211310757, 47214449983).
@@ -140,6 +149,60 @@ index d64460870..1bcf689a2 100644
              val prevFocus = focus   // the terminal may own focus with the IME up: restore it there, not into the file (QA pre-review)
              androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
              keyboardUp = false
+@@ -1202,14 +1202,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+      */
+     private fun launchFilePicker() {
+         if (filePickerOpen) {
+-            android.util.Log.i("KeyPort", "file.picker ignored, one is already open")
++            android.util.Log.i("KPort", "file.picker ignored, one is already open")
+             return
+         }
+         filePickerOpen = true
+-        android.util.Log.i("KeyPort", "file.picker launched")
++        android.util.Log.i("KPort", "file.picker launched")
+         runCatching { openLauncher.launch(arrayOf("*/*")) }.onFailure { e ->
+             filePickerOpen = false
+-            android.util.Log.i("KeyPort", "file.picker failed to launch: ${e.message}")
++            android.util.Log.i("KPort", "file.picker failed to launch: ${e.message}")
+             say("file.nopicker", "The file picker could not open")
+         }
+     }
+@@ -1242,14 +1242,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+      */
+     private fun launchFolderPicker(initial: Uri?, failure: String = "The folder picker could not open") {
+         if (folderPickerOpen) {
+-            android.util.Log.i("KeyPort", "folder.picker ignored, one is already open")
++            android.util.Log.i("KPort", "folder.picker ignored, one is already open")
+             return
+         }
+         folderPickerOpen = true
+-        android.util.Log.i("KeyPort", "folder.picker launched initial=$initial")
++        android.util.Log.i("KPort", "folder.picker launched initial=$initial")
+         runCatching { folderLauncher.launch(initial) }.onFailure { e ->
+             folderPickerOpen = false
+-            android.util.Log.i("KeyPort", "folder.picker failed to launch: ${e.message}")
++            android.util.Log.i("KPort", "folder.picker failed to launch: ${e.message}")
+             say("folder.nopicker", failure)
+         }
+     }
+@@ -1269,14 +1269,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+      */
+     private fun launchSavePicker(name: String) {
+         if (savePickerOpen) {
+-            android.util.Log.i("KeyPort", "save.picker ignored, one is already open")
++            android.util.Log.i("KPort", "save.picker ignored, one is already open")
+             return
+         }
+         savePickerOpen = true
+-        android.util.Log.i("KeyPort", "save.picker launched")
++        android.util.Log.i("KPort", "save.picker launched")
+         runCatching { saveAsLauncher.launch(name) }.onFailure { e ->
+             savePickerOpen = false
+-            android.util.Log.i("KeyPort", "save.picker failed to launch: ${e.message}")
++            android.util.Log.i("KPort", "save.picker failed to launch: ${e.message}")
+             say("file.nosavepicker", "The save dialog could not open")
+         }
+     }
 @@ -1302,7 +1302,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
      private fun handleViewIntent(i: Intent?) {
          if (i == null || (i.action != Intent.ACTION_VIEW && i.action != Intent.ACTION_EDIT)) return
@@ -149,6 +212,15 @@ index d64460870..1bcf689a2 100644
          i.action = null
          // Held until session restore finished, so restore cannot override the opened tab.
          viewQueue.offer(u.toString())?.let { openUri(Uri.parse(it)) }
+@@ -1323,7 +1323,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+         filePickerOpen = savedInstanceState?.getBoolean("keyport.filePickerOpen", false) ?: false
+         savePickerOpen = savedInstanceState?.getBoolean("keyport.savePickerOpen", false) ?: false
+         if (folderPickerOpen || filePickerOpen) {
+-            android.util.Log.i("KeyPort", "picker.flags restored folder=$folderPickerOpen file=$filePickerOpen")
++            android.util.Log.i("KPort", "picker.flags restored folder=$folderPickerOpen file=$filePickerOpen")
+         }
+         // Says once that this build writes the structured line at all. Without it a row that sees no op= line
+         // cannot tell "the action never ran" from "this build has no instrumentation", and those are different
 @@ -1332,7 +1332,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
          // Says once that this build writes the per-key line for every key. Without it a row that sees no line for a key
          // cannot tell "the key never arrived" from "this build only logs the DPAD pair", and those are different answers:
@@ -364,6 +436,15 @@ index d64460870..1bcf689a2 100644
              term?.claimFocus()
          }
      }
+@@ -2963,7 +2963,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+         // THE ONLY PLACE THIS QUESTION CAN BE ANSWERED. The flow already captures logcat, so this line travels with the
+         // evidence: the path, the tree URI, the URI actually launched, whether each is a tree URI, and the id the picker
+         // is being asked to open.
+-        android.util.Log.i("KeyPort", "openFolderAtPath path=$p tree=$uri launching=$launchUri " +
++        android.util.Log.i("KPort", "openFolderAtPath path=$p tree=$uri launching=$launchUri " +
+             "treeIsTree=${android.provider.DocumentsContract.isTreeUri(uri)} " +
+             "launchIsTree=${android.provider.DocumentsContract.isTreeUri(launchUri)} " +
+             "launchId=${android.provider.DocumentsContract.getDocumentId(launchUri)}")
 @@ -3734,7 +3734,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
              val col = ed.cursor.leftColumn
              val lineText = try { ed.text.getLineString(line) } catch (_: Throwable) { return@postDelayed }
@@ -438,6 +519,47 @@ index d64460870..1bcf689a2 100644
          runOnUiThread {
              res.exceptionOrNull()?.let { lspSay("format", "error", l, c, uri, text, it.message ?: it.javaClass.simpleName); toast("Format failed: ${it.message ?: it.javaClass.simpleName}"); return@runOnUiThread }
              val out = LspFeatures.applyFormat(text, edits)
+@@ -4541,7 +4541,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+      */
+     private fun gitBlame() {
+         val path = docs.getOrNull(active)?.remote ?: run {
+-            android.util.Log.i("KeyPort", "git.blame result=notremote")
++            android.util.Log.i("KPort", "git.blame result=notremote")
+             hoverText = "Blame: open a server file first"
+             return
+         }
+@@ -4550,19 +4550,19 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+             try {
+                 val root = repoRootOf(remoteFs.exec(toplevelCommand(path.substringBeforeLast('/'))))
+                 if (root == null) {
+-                    android.util.Log.i("KeyPort", "git.blame line=$line result=notrepo")
++                    android.util.Log.i("KPort", "git.blame line=$line result=notrepo")
+                     runOnUiThread { hoverText = "Blame: not in a git repository" }
+                     return@Thread
+                 }
+                 val b = git.blameLine(root, path, line)
+                 runOnUiThread {
+                     if (b == null) {
+-                        android.util.Log.i("KeyPort", "git.blame line=$line result=none")
++                        android.util.Log.i("KPort", "git.blame line=$line result=none")
+                         hoverText = "No blame for line $line"
+                     } else {
+                         // One line of machine-readable outcome beside the text, so a row can tell a fresh blame from a
+                         // panel that simply still shows the last one.
+-                        android.util.Log.i("KeyPort", "git.blame line=$line result=ok hash=${b.hash} author=${b.author} date=${b.date}")
++                        android.util.Log.i("KPort", "git.blame line=$line result=ok hash=${b.hash} author=${b.author} date=${b.date}")
+                         hoverText = buildString {
+                             append("blame ${b.hash}  ${b.author}")
+                             if (b.date.isNotEmpty()) append("  ").append(b.date)
+@@ -4571,7 +4571,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+                     }
+                 }
+             } catch (e: Throwable) {
+-                android.util.Log.i("KeyPort", "git.blame line=$line result=failed error=${e.message}")
++                android.util.Log.i("KPort", "git.blame line=$line result=failed error=${e.message}")
+                 runOnUiThread { hoverText = "Blame failed: ${e.message}" }
+             }
+         }.start()
 @@ -5004,7 +5004,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
              b.requestFocus()
              imm?.restartInput(b)
@@ -487,8 +609,17 @@ index d64460870..1bcf689a2 100644
                          unavailable.add(e.name)
                      }
                  }
+@@ -5567,7 +5567,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+         if (pickerSawStop) {
+             pickerSawStop = false
+             if (folderPickerOpen || filePickerOpen || savePickerOpen) {
+-                android.util.Log.i("KeyPort", "picker.flag released reason=no-result-after-resume folder=$folderPickerOpen file=$filePickerOpen save=$savePickerOpen")
++                android.util.Log.i("KPort", "picker.flag released reason=no-result-after-resume folder=$folderPickerOpen file=$filePickerOpen save=$savePickerOpen")
+                 folderPickerOpen = false
+                 filePickerOpen = false
+                 savePickerOpen = false
 diff --git a/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt b/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt
-index e507b9e6e..39707f09c 100644
+index e507b9e6..39707f09 100644
 --- a/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt
 @@ -30,10 +30,10 @@ object PythonRuntime {
@@ -505,7 +636,7 @@ index e507b9e6e..39707f09c 100644
          }.start()
      }
 diff --git a/app/src/main/kotlin/app/keyport/ide/RemoteFs.kt b/app/src/main/kotlin/app/keyport/ide/RemoteFs.kt
-index afb522056..ab90ca408 100644
+index afb52205..ab90ca40 100644
 --- a/app/src/main/kotlin/app/keyport/ide/RemoteFs.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/RemoteFs.kt
 @@ -38,7 +38,7 @@ class RemoteFs(private val vault: SshVault) {
@@ -518,7 +649,7 @@ index afb522056..ab90ca408 100644
          try {
              s.connect(15000)
 diff --git a/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt b/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt
-index 0fcef601f..e6c676df3 100644
+index 0fcef601..6ce99b9d 100644
 --- a/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt
 @@ -136,12 +136,12 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
@@ -563,6 +694,43 @@ index 0fcef601f..e6c676df3 100644
          ui.removeCallbacks(applyResize)
          shell = null
          runCatching { s.finishIfRunning() }
+@@ -309,7 +309,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
+             offer -> "shell exited ($kind) - press R to restart"
+             else -> "shell exited ($kind) - restart offer spent, Ctrl+Shift+` opens a new terminal"
+         }
+-        android.util.Log.i("KeyPort", "term: shell exited kind=$kind deliberate=$deliberate offer=$offer")
++        android.util.Log.i("KPort", "term: shell exited kind=$kind deliberate=$deliberate offer=$offer")
+         restartAvailable = offer
+         lastLine = ""; typedLine.setLength(0); eofTyped = false
+         ui.removeCallbacks(applyResize)
+@@ -327,11 +327,11 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
+         val c = emu?.mColumns ?: lastCols
+         val r = emu?.mRows ?: lastRows
+         if (!startShell(c, r)) {
+-            android.util.Log.i("KeyPort", "term: shell restart failed")
++            android.util.Log.i("KPort", "term: shell restart failed")
+             print("shell restart failed\r\n"); prompt()
+             return
+         }
+-        android.util.Log.i("KeyPort", "term: shell restarted after exit cwd=$startedCwd")
++        android.util.Log.i("KPort", "term: shell restarted after exit cwd=$startedCwd")
+     }
+ 
+     /**
+@@ -346,11 +346,11 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
+         val c = emu?.mColumns ?: lastCols
+         val r = emu?.mRows ?: lastRows
+         if (!startShell(c, r)) {
+-            android.util.Log.i("KeyPort", "term: shell toy failed cwd=$startedCwd cols=$c rows=$r")
++            android.util.Log.i("KPort", "term: shell toy failed cwd=$startedCwd cols=$c rows=$r")
+             print("Could not start a shell here.\r\n"); prompt()
+             return
+         }
+-        android.util.Log.i("KeyPort", "term: shell toy started cwd=$startedCwd cols=$c rows=$r")
++        android.util.Log.i("KPort", "term: shell toy started cwd=$startedCwd cols=$c rows=$r")
+     }
+ 
+     /** SSH from the palette or a shortcut: works from the real shell tab too. */
 @@ -472,7 +472,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
          // The IME can still be bound to this pane while an overlay is drawn on top of it. Every IME commit comes through here,
          // so input that arrives while the app says this pane does not own input is dropped here - and said out loud, because a
@@ -604,6 +772,15 @@ index 0fcef601f..e6c676df3 100644
  
      private fun scroll(d: Int) {
          val e = emu ?: return
+@@ -824,7 +824,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
+                     // Unreachable from the prompt - the PTY owns the keys while a shell is alive - but the command must
+                     // never start a second shell if some future path reaches the dispatcher: two shells would be two
+                     // readers on one emulator.
+-                    android.util.Log.i("KeyPort", "term: shell toy refused, shell already alive")
++                    android.util.Log.i("KPort", "term: shell toy refused, shell already alive")
+                     print("A shell is already running here.\r\n"); prompt()
+                 } else startToyShell()
+             }
 @@ -878,7 +878,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
          val hostPort = st.hostPort
          busy = true
@@ -641,7 +818,7 @@ index 0fcef601f..e6c676df3 100644
          linkTextForTest?.invoke(t)
          if (starting) { synchronized(startQueue) { startQueue.append(t) }; return }
 diff --git a/app/src/main/kotlin/app/keyport/ide/Workspace.kt b/app/src/main/kotlin/app/keyport/ide/Workspace.kt
-index ea9d73aac..0aca48737 100644
+index ea9d73aa..0aca4873 100644
 --- a/app/src/main/kotlin/app/keyport/ide/Workspace.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/Workspace.kt
 @@ -70,7 +70,7 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St

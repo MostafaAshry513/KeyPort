@@ -42,6 +42,11 @@ TARGETS = {
     # comparisons reds at least one case. It is declared rather than baselined on the commit that adds it: a tool added
     # today is not admitted debt, and the walk found it as "1 new" when this file did not carry the line.
     'gate_entry_block.py':          ('plan', 5),
+    # FIVE CALLS, one per self-test case, and the same rule as the line above: a tool added today is not admitted debt.
+    # check_one is where the claim is judged - matches before the apply, survivors after it - so inverting one of its
+    # comparisons reds the case that asserts a survivor is a red. The walk found this file as "1 new" when it arrived
+    # without this line, which is the finding the table exists to produce.
+    'mutation_coverage_check.py':   ('check_one', 5),
     'entry_preserve.py':            ('findings', 6),
     'gate_entry_cache.py':          ('verify', 7),
     'aggregate_expected_check.py':  ('check', 1),

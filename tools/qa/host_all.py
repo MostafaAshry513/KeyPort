@@ -191,6 +191,12 @@ CHECKS = [
     ('focus bound', bash('python3 tools/qa/focus_bound_check.py --self-test && python3 tools/qa/focus_bound_check.py'), {}),
     ('doc citations', bash('python3 tools/qa/doc_citations.py --self-test && python3 tools/qa/doc_citations.py'), {}),
     ('control leg subjects', bash('python3 tools/qa/control_legs_check.py --self-test && python3 tools/qa/control_legs_check.py'), {}),
+    # A MUTATION THAT LEAVES ITS OWN CLAIM ALIVE. The re-cut comparison runs against the previous patch and can only catch a
+    # flip that was LOST; this one applies the patch and compares against the TREE, which is the only way to catch a line
+    # the patch never covered. logtag-off had drifted to 24 uncovered tagged log lines - every picker line among them, and
+    # the rows that read them are among the newest - while every re-cut of it came back clean. Neither comparison is a
+    # control alone.
+    ('mutation coverage', bash('python3 tools/qa/mutation_coverage_check.py --self-test && python3 tools/qa/mutation_coverage_check.py'), {}),
     # SIX SELF-TESTS OF CODE THAT DOES RUN, AND NOTHING RAN THEM. Each subject is live - doc_rows_check.py is checked in
     # this table, menubar_seen.py runs inside qa_touch.sh, sel_band.py inside rt_mc_decide.sh, f19_pair.inc.sh inside
     # run_f01_f22.sh - and each of these tests was in no CHECKS list and no workflow, so a change to the subject could
