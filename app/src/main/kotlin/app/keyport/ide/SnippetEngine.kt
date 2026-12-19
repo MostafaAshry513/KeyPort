@@ -458,12 +458,79 @@ object Snippets {
         s("then", "promise then", "\${1:promise}.then((\${2:res}) => {", "\t\$0", "});")
     )
 
+
+    val shell: List<Snippet> = listOf(
+        s("sh", "shebang", "#!/bin/sh"),
+        s("if", "if", "if [ \${1:-n} \${2:-\"\$x\"} ]; then", "\t\${0::}", "fi"),
+        s("for", "for loop", "for \${1:i} in \${2:\"\$@\"}; do", "\t\${0::}", "done"),
+        s("while", "while loop", "while \${1:read -r line}; do", "\t\${0::}", "done"),
+        s("case", "case", "case \${1:\"\$x\"} in", "\t\${2:pattern}) \${0::} ;;", "esac"),
+        s("fn", "function", "\${1:name}() {", "\t\${0::}", "}")
+    )
+
+    val sql: List<Snippet> = listOf(
+        s("select", "select", "SELECT \${1:*} FROM \${2:table} WHERE \${0:1=1};"),
+        s("insert", "insert", "INSERT INTO \${1:table} (\${2:cols}) VALUES (\${0:vals});"),
+        s("update", "update", "UPDATE \${1:table} SET \${2:col} = \${0:value} WHERE \${3:1=1};"),
+        s("create", "create table", "CREATE TABLE \${1:name} (", "\t\${2:id} \${3:INTEGER} PRIMARY KEY,\$0", ");"),
+        s("join", "join", "JOIN \${1:other} ON \${2:a.id} = \${0:b.a_id}")
+    )
+
+    val go: List<Snippet> = listOf(
+        s("func", "function", "func \${1:name}(\${2}) \${3:error} {", "\t\$0", "}"),
+        s("iferr", "if err != nil", "if err != nil {", "\treturn \${0:err}", "}"),
+        s("for", "for loop", "for \${1:i} := 0; \$1 < \${2:n}; \$1++ {", "\t\$0", "}"),
+        s("struct", "struct", "type \${1:Name} struct {", "\t\${2:Field} \${3:string}\$0", "}"),
+        s("main", "main", "func main() {", "\t\$0", "}"),
+        s("test", "table test", "func Test\${1:Name}(t *testing.T) {", "\t\$0", "}")
+    )
+
+    val rust: List<Snippet> = listOf(
+        s("fn", "function", "fn \${1:name}(\${2}) \${3:-> ()} {", "\t\$0", "}"),
+        s("impl", "impl", "impl \${1:Type} {", "\t\${0:fn new() -> Self { todo!() }}", "}"),
+        s("match", "match", "match \${1:value} {", "\t\${2:pattern} => \${0:todo!()},", "}"),
+        s("struct", "struct", "struct \${1:Name} {", "\t\${2:field}: \${3:String},\$0", "}"),
+        s("for", "for loop", "for \${1:item} in \${2:items} {", "\t\$0", "}"),
+        s("test", "test", "#[test]", "fn \${1:name}() {", "\t\$0", "}")
+    )
+
+    val java: List<Snippet> = listOf(
+        s("class", "class", "public class \${1:Name} {", "\t\$0", "}"),
+        s("main", "main", "public static void main(String[] args) {", "\t\$0", "}"),
+        s("for", "for loop", "for (int \${1:i} = 0; \$1 < \${2:n}; \$1++) {", "\t\$0", "}"),
+        s("try", "try/catch", "try {", "\t\${1}", "} catch (\${2:Exception} \${3:e}) {", "\t\$0", "}"),
+        s("sout", "System.out.println", "System.out.println(\${1:value});\$0")
+    )
+
+    val c: List<Snippet> = listOf(
+        s("main", "main", "int main(int argc, char **argv) {", "\t\$0", "\treturn 0;", "}"),
+        s("for", "for loop", "for (int \${1:i} = 0; \$1 < \${2:n}; \$1++) {", "\t\$0", "}"),
+        s("if", "if", "if (\${1:cond}) {", "\t\$0", "}"),
+        s("struct", "struct", "struct \${1:Name} {", "\t\${2:int} \${3:field};\$0", "};"),
+        s("inc", "include", "#include <\${1:stdio.h}>\$0")
+    )
+
+    val dockerfile: List<Snippet> = listOf(
+        s("from", "FROM", "FROM \${1:image}:\${2:tag}"),
+        s("run", "RUN", "RUN \${1:command}"),
+        s("copy", "COPY", "COPY \${1:src} \${2:dest}"),
+        s("workdir", "WORKDIR", "WORKDIR \${1:/app}"),
+        s("entry", "ENTRYPOINT", "ENTRYPOINT [\"\${1:binary}\"]\$0")
+    )
+
     fun canonicalLanguage(lang: String): String {
         val l = lang.lowercase().trimStart('.').substringAfterLast('.')
         return when (l) {
             "py", "python", "pyw" -> "python"
             "kt", "kts", "kotlin" -> "kotlin"
             "js", "jsx", "mjs", "cjs", "javascript", "ts", "tsx", "typescript" -> "javascript"
+            "sh", "bash", "zsh", "shell" -> "shell"
+            "sql" -> "sql"
+            "go" -> "go"
+            "rs", "rust" -> "rust"
+            "java" -> "java"
+            "c", "h", "cpp", "cc", "cxx", "hpp" -> "c"
+            "dockerfile" -> "dockerfile"
             else -> l
         }
     }
@@ -472,6 +539,13 @@ object Snippets {
         "python" -> python
         "kotlin" -> kotlin
         "javascript" -> javascript
+        "shell" -> shell
+        "sql" -> sql
+        "go" -> go
+        "rust" -> rust
+        "java" -> java
+        "c" -> c
+        "dockerfile" -> dockerfile
         else -> emptyList()
     }
 
