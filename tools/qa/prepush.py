@@ -68,7 +68,21 @@ STATE = {'tree': '', 'total': 0, 'done': 0, 'red': [], 'current': '', 'index': 0
 
 
 def _incomplete(signum, frame):
-    """The wall arrived before the pass finished. Say which, and say it is not a verdict."""
+    """The wall arrived before the pass finished. Say which, and say it is not a verdict.
+
+    THE SUBJECT IS TOLD, NOT LEFT RUNNING. This handler used to unwind straight to SystemExit, which left the check it
+    was waiting on running with no handle on it; the sandbox then killed the whole tree with SIGKILL and no trap in that
+    child ran, so a mutation the harness had applied stayed in the real file and the next pass refused the tree. Telling
+    the child first gives mutation_harness the SIGTERM its own restore is written for.
+    """
+    try:
+        import host_all
+        stopped = host_all.terminate_live_child()
+    except Exception:
+        stopped = False
+    if stopped:
+        print('\nprepush: the subject that was running was told to stop before this pass ended, so anything it had '
+              'changed in the tree could be put back by its own traps rather than killed with the pass', flush=True)
     done, total = STATE['done'], STATE['total']
     print('\nprepush: INCOMPLETE - the pass did not finish: %d of %d subject(s) recorded at tree %s, %d remaining. '
           'This is NOT a verdict about the tree: no subject has failed, the pass simply ran out of wall. Run it again '
@@ -565,11 +579,25 @@ def summary(names=None, runner=None, path=None, wall=None):
     if runner is None:
         left_mutated = mutated_harness_targets()
         if left_mutated:
-            print('prepush: RED - %d file(s) a killed mutation run left mutated in place, so this tree is not the tree '
-                  'its commit says it is: %s' % (len(left_mutated), ', '.join(left_mutated)))
-            print('prepush: restore them with: git checkout -- %s' % ' '.join(left_mutated))
-            print('prepush: nothing was measured; a pass over a mutated helper measures the mutation.')
-            return 1
+            # THE JOURNAL IS THE DESIGNED RECOVERY AND IT IS TRIED FIRST. mutation_harness writes the original beside the
+            # path before it mutates it, so a kill that no trap could catch is still recoverable by the next run. The
+            # alarm says which mechanism did the work: recovered from the journal, or found by luck with no journal entry
+            # naming it - and only the second one is a red, because only the second one means the tree is still wrong.
+            import mutation_harness
+            recovered = mutation_harness.journal_recover()
+            still = mutated_harness_targets()
+            if recovered:
+                print('prepush: ALARM - a killed pass left %d file(s) mutated in place and the mutation journal '
+                      'restored them before this pass measured anything: %s'
+                      % (len(recovered), ', '.join(recovered)), flush=True)
+            if still:
+                print('prepush: RED - %d file(s) a killed mutation run left mutated in place, so this tree is not the '
+                      'tree its commit says it is: %s' % (len(still), ', '.join(still)))
+                print('prepush: FOUND BY LUCK - the mutation journal names none of them, so the restore mechanism did not '
+                      'cover this kill and nothing but this pass would have noticed.')
+                print('prepush: restore them with: git checkout -- %s' % ' '.join(still))
+                print('prepush: nothing was measured; a pass over a mutated helper measures the mutation.')
+                return 1
         gone, unprovable = clear_harness_debris()
         if gone:
             print('prepush: removed %d file(s) an interrupted mutation run left behind, so the tree id describes the '
@@ -623,12 +651,20 @@ def summary(names=None, runner=None, path=None, wall=None):
         import atexit
         import shutil
         import tempfile
-        stale_dirs = sorted(glob.glob(os.path.join(tempfile.gettempdir(), 'prepush-*')))
+        # DIRECTORIES ONLY. The glob used to take files too - a person's /tmp/prepush-*.log was counted as debris,
+        # named in the line and then not removed, because rmtree on a file does nothing. A count that includes what
+        # it did not clear is the same shape as a check that passes on something it never ran.
+        stale_dirs = sorted(d for d in glob.glob(os.path.join(tempfile.gettempdir(), 'prepush-*'))
+                            if os.path.isdir(d))
         for old_dir in stale_dirs:
             shutil.rmtree(old_dir, ignore_errors=True)
         if stale_dirs:
-            print('prepush: removed %d temp dir(s) an earlier pass left in %s, so this pass starts with the space it needs'
-                  % (len(stale_dirs), tempfile.gettempdir()), flush=True)
+            # AN ALARM, NOT A HABIT. This line used to read "removed N temp dir(s)" and looked like housekeeping; it is
+            # evidence that a pass was killed before its own atexit could run, and the number is how many kills happened.
+            shown = ', '.join(stale_dirs[:5]) + ('' if len(stale_dirs) <= 5 else ', and %d more' % (len(stale_dirs) - 5))
+            print('prepush: ALARM - %d temp dir(s) in %s were left by pass(es) that died before their own cleanup ran; '
+                  'they were removed so this pass starts with the space it needs: %s'
+                  % (len(stale_dirs), tempfile.gettempdir(), shown), flush=True)
         tmpdir = tempfile.mkdtemp(prefix='prepush-')
         os.environ['TMPDIR'] = tmpdir
         atexit.register(shutil.rmtree, tmpdir, ignore_errors=True)

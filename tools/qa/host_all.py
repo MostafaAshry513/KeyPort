@@ -486,6 +486,32 @@ CHECKS = [
 ]
 
 
+# THE CHILD THAT IS RUNNING, SO A KILL CAN REACH IT. A prepush pass that runs out of wall gets SIGTERM, and Python
+# unwinds while the check it was waiting on keeps running: the sandbox then kills the whole tree with SIGKILL and no trap
+# in the child runs. mutation_harness restores a mutation it applied on SIGTERM - so the child has to be told, not killed.
+LIVE = {'proc': None, 'argv': None}
+
+
+def terminate_live_child(grace=8.0):
+    """Send SIGTERM to the check that is running and wait for it to put the tree back. True when something was told."""
+    p = LIVE.get('proc')
+    if p is None or p.poll() is not None:
+        return False
+    try:
+        p.terminate()
+    except OSError:
+        return False
+    try:
+        p.wait(timeout=grace)
+    except subprocess.TimeoutExpired:
+        try:
+            p.kill()
+        except OSError:
+            pass
+    LIVE['proc'] = None
+    return True
+
+
 def run_checks(checks, stream=True):
     """Run every check, whatever the ones before it did. Returns (rows, failed)."""
     rows = []
@@ -499,8 +525,15 @@ def run_checks(checks, stream=True):
                 env['TREE_REF'] = 'main'
         if stream:
             print('\n===== %s' % label)
-        p = subprocess.run(argv, env=env, capture_output=True, text=True)
-        out = (p.stdout or '') + (p.stderr or '')
+        # POPEN RATHER THAN run(), so the child is reachable by the kill path above: run() gives the caller no handle
+        # while it is blocked, which is exactly when the wall arrives.
+        p = subprocess.Popen(argv, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        LIVE['proc'], LIVE['argv'] = p, argv
+        try:
+            so, se = p.communicate()
+        finally:
+            LIVE['proc'] = None
+        out = (so or '') + (se or '')
         if stream and out:
             print(out.rstrip())
         ok = (p.returncode != 0) if opts.get('expect_fail') else (p.returncode == 0)
