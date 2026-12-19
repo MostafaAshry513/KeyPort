@@ -27,6 +27,7 @@ import android.content.Context;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.KeyEvent;
+import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -388,10 +389,32 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         // ACCEPT-SIDE-RIGHT row reads the last popup-pos line out of logcat and asserts that the unclamped
         // right edge would have crossed the editor and that the clamped one sits exactly one inset inside it.
         // Written on a placement change only: a line per frame floods logcat and buries the crash check.
+        // THE POPUP'S OWN VERTICAL PLACEMENT, IN SCREEN PX, so a row can say "above the caret, not clipped by the IME or
+        // the tab strip" by comparing numbers instead of measuring a screenshot. The content view's own screen location is
+        // authoritative once it is laid out; on the first placement it is not, and then the anchor arithmetic that
+        // setLocation below uses is the only answer there is - posSrc names which of the two this line is reporting, so a
+        // reader is never left comparing a laid-out y with an anchor-estimated one.
+        int popupY = -1, popupH = -1;
+        String posSrc = "view";
+        View posContent = getContentView();
+        if (posContent != null && posContent.getHeight() > 0) {
+            int[] popupLoc = new int[2];
+            posContent.getLocationOnScreen(popupLoc);
+            popupY = popupLoc[1];
+            popupH = posContent.getHeight();
+        }
+        if (popupY < 0) {
+            int[] edLoc = new int[2];
+            editor.getLocationOnScreen(edLoc);
+            popupY = edLoc[1] + (int) panelY + editor.getOffsetY();
+            popupH = getHeight();
+            posSrc = "anchor";
+        }
         String posMsg = "popup-pos rawRight=" + (rawPanelX + width) + " editorW=" + editor.getWidth()
                 + " clamped=" + clamped + " x=" + (int) panelX + " w=" + width
                 + " right=" + ((int) panelX + width) + " margin=" + (editor.getWidth() - ((int) panelX + width))
                 + " inset=" + (int) edgeInset + " flipped=" + flippedAbove
+                + " y=" + popupY + " h=" + popupH + " posSrc=" + posSrc
                 + " items=" + (adapter == null ? 0 : adapter.getCount())
                 + (geometry == null ? "" : " " + geometry.extra());
         if (!posMsg.equals(lastPosLog)) {
