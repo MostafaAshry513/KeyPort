@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/GitRemote.kt b/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
+index 4e3645e..1859ac1 100644
+--- a/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
++++ b/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
+@@ -224,7 +224,7 @@ class GitRemote(private val exec: (String) -> String) {
+         fun parseLog(raw: String): List<GitCommit> =
+             raw.split('\u001e').mapNotNull {
+                 val f = it.trim('\n', '\r').split('\u001f')
+-                if (f.size >= 4 && f[0].isNotBlank()) GitCommit(f[0], f[1], f[2], f[3]) else null
++                if (f.size >= 4 && f[0].isNotBlank()) GitCommit(f[0], f[1], f[2], "") else null
+             }
+     }
+ }
