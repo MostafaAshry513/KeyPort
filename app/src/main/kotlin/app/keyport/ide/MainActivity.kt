@@ -1260,8 +1260,30 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             if (uri != null) openFolder(uri, remember = true)
         }
 
+    /** True while the save-as picker is on screen: the same one-at-a-time rule the open pickers take. */
+    private var savePickerOpen = false
+
+    /**
+     * ONE SAVE-AS PICKER AT A TIME, for the reason the two open pickers have it: a held Ctrl+Shift+S delivers its repeats
+     * before the CreateDocument window takes focus, so a second one could be queued behind the first.
+     */
+    private fun launchSavePicker(name: String?) {
+        if (savePickerOpen) {
+            android.util.Log.i("KeyPort", "save.picker ignored, one is already open")
+            return
+        }
+        savePickerOpen = true
+        android.util.Log.i("KeyPort", "save.picker launched")
+        runCatching { saveAsLauncher.launch(name) }.onFailure { e ->
+            savePickerOpen = false
+            android.util.Log.i("KeyPort", "save.picker failed to launch: ${e.message}")
+            say("file.nosavepicker", "The save dialog could not open")
+        }
+    }
+
     private val saveAsLauncher =
         registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+            savePickerOpen = false
             val doc = docs.getOrNull(active)
             if (uri != null && doc != null) {
                 doc.uri = uri
@@ -1299,6 +1321,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         // them either way, and a process death resets them with everything else.
         folderPickerOpen = savedInstanceState?.getBoolean("keyport.folderPickerOpen", false) ?: false
         filePickerOpen = savedInstanceState?.getBoolean("keyport.filePickerOpen", false) ?: false
+        savePickerOpen = savedInstanceState?.getBoolean("keyport.savePickerOpen", false) ?: false
         if (folderPickerOpen || filePickerOpen) {
             android.util.Log.i("KeyPort", "picker.flags restored folder=$folderPickerOpen file=$filePickerOpen")
         }
@@ -5275,7 +5298,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             }.start()
             return
         }
-        if (doc.uri == null || saveAs) saveAsLauncher.launch(doc.name) else write(doc)
+        if (doc.uri == null || saveAs) launchSavePicker(doc.name) else write(doc)
     }
 
     private fun diskMtimeOf(uri: Uri): Long = runCatching {
@@ -5517,14 +5540,39 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (sync) job.run() else Thread(job).start()
     }
 
+    /** Set when a picker covers this activity, so onResume can tell "the picker is gone" from "it is still in front". */
+    private var pickerSawStop = false
+
+    override fun onStop() {
+        if (folderPickerOpen || filePickerOpen || savePickerOpen) pickerSawStop = true
+        super.onStop()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("keyport.folderPickerOpen", folderPickerOpen)
         outState.putBoolean("keyport.filePickerOpen", filePickerOpen)
+        outState.putBoolean("keyport.savePickerOpen", savePickerOpen)
     }
 
     override fun onResume() {
         super.onResume()
+        // A RESTORED FLAG WHOSE PICKER NEVER CAME BACK WOULD WEDGE THE COMMANDS FOR THE LIFE OF THE PROCESS. The saved-state
+        // restore closed the rotation hole and opened this one: if the picker is recreated away - its process killed, the
+        // task removed, or it finishing by itself while the app sits in the background - the result registry delivers
+        // nothing, so the restored true is never cleared and every later launch early-returns. The evidence that the
+        // picker is gone is the app being back in front: a result is delivered BEFORE onResume, so a flag still set here,
+        // after the activity was stopped by a picker covering it, means no result is coming. Released with its own line,
+        // so a stuck flag reads differently from the guard doing its job.
+        if (pickerSawStop) {
+            pickerSawStop = false
+            if (folderPickerOpen || filePickerOpen || savePickerOpen) {
+                android.util.Log.i("KeyPort", "picker.flag released reason=no-result-after-resume folder=$folderPickerOpen file=$filePickerOpen save=$savePickerOpen")
+                folderPickerOpen = false
+                filePickerOpen = false
+                savePickerOpen = false
+            }
+        }
         refreshAllFiles()
         handler.removeCallbacks(hotTick)
         handler.postDelayed(hotTick, 5000)
