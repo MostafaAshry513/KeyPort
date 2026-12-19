@@ -131,33 +131,58 @@ saf_pick_folder() { # -> 0 when the picker finished on $FOLDER, 1 with PICK_WHY
     PICK_WHY="the picker never showed a row named $FOLDER (picker-downloads.xml; the roots list carries: $(texts picker-downloads | tr '\n' '|' | cut -c1-200))"
     return 1
   fi
-  # THE ROW TAP IS RETRIED ON A FRESH DUMP, AND ITS FAILURE SAYS WHAT THE DUMP CARRIED. On run 50475644629 the row was
-  # on the screen - tree_has read a node whose own text is exactly $FOLDER - and text_attrs_tap still answered nothing, so
-  # the row said "could not be tapped" and no reader could tell a picker list that has not been laid out yet (no bounds on
-  # the label node, which is what the library's tap needs) from a label this reader cannot address at all. Three dumps,
-  # then the reason counts what is actually in the file: the nodes carrying the label, and every node against every box.
-  local try
+  # THE DUMP THAT CARRIED THE ROW IS THE ONE JUDGED AND THE ONE CITED, AND THE WINDOW IS NAMED. This loop used to re-dump
+  # into the same file between attempts, so its counts described the LAST screen rather than the one that had the row: run
+  # 50481881507 reported "0 nodes carry that text" about a row tree_has had read two seconds earlier, and nothing in the
+  # artifact could tell that apart from a dump of the wrong window - a picker is its own window, and a dump taken against
+  # another one looks exactly like an unaddressable row (every node boxed, none carrying the label). Each attempt now keeps
+  # its own dump, every number in the reason is read from that attempt's own file, and the focused window is captured when
+  # all three fail.
+  if ! grep -q 'package="com.google.android.documentsui"' "$OUT/picker-downloads.xml" 2>/dev/null; then
+    PICK_WHY="picker-downloads.xml is not the picker's window (package=$(grep -o 'package="[^"]*"' "$OUT/picker-downloads.xml" 2>/dev/null | head -1 | sed 's/package="//;s/"$//'), not com.google.android.documentsui), so the row the tap would aim at is not in it - the roots taps above may have taken the screen elsewhere"
+    return 1
+  fi
+  local try d xy pat
+  local -a ATTPKG=() ATTNODES=() ATTBOXES=() ATTLABELS=() ATTPOINT=()
+  pat="^$(printf '%s' "$FOLDER" | sed 's/[.[\*^$]/\\&/g')$"
   TAP_TRY=
   TAP_NOTE=
   for try in 1 2 3; do
-    if tapt picker-downloads "^$(printf '%s' "$FOLDER" | sed 's/[.[\*^$]/\\&/g')$"; then
+    d="picker-downloads-$try"
+    # ATTEMPT 1 IS THE DUMP tree_has JUST READ, byte for byte: the question "did the row it saw have a box" is a question
+    # about that file, not about a fresh one taken after the answer changed.
+    if [ "$try" = 1 ]; then cp "$OUT/picker-downloads.xml" "$OUT/$d.xml" 2>/dev/null
+    else sleep 2; dump "$d" >/dev/null; fi
+    ATTPKG[$try]=$(grep -o 'package="[^"]*"' "$OUT/$d.xml" 2>/dev/null | head -1 | sed 's/package="//;s/"$//')
+    ATTNODES[$try]=$(grep -o '<node' "$OUT/$d.xml" 2>/dev/null | wc -l)
+    ATTBOXES[$try]=$(grep -o 'bounds="' "$OUT/$d.xml" 2>/dev/null | wc -l)
+    ATTLABELS[$try]=$(text_attrs_read "$OUT/$d.xml" "$OUT/$d.textsrc.txt" text 2>/dev/null | grep -Fxc -- "$FOLDER")
+    if xy=$(text_attrs_tap "$OUT/$d.xml" "$pat"); then
+      ATTPOINT[$try]=$xy
       TAP_TRY=$try
-      [ "$try" -gt 1 ] && TAP_NOTE="; the folder row was tapped on attempt $try of 3"
+      [ "$try" -gt 1 ] && TAP_NOTE="; the folder row was tapped on attempt $try of 3 ($d.xml)"
+      $ADB shell input tap $xy; sleep 1.5
       break
     fi
-    sleep 2; dump picker-downloads >/dev/null
+    ATTPOINT[$try]=none
   done
   if [ -z "$TAP_TRY" ]; then
-    local lbl nodes boxes verdict
-    lbl=$(text_attrs_read "$OUT/picker-downloads.xml" "$OUT/picker-downloads.textsrc.txt" text 2>/dev/null | grep -Fxc -- "$FOLDER")
-    nodes=$(grep -o '<node' "$OUT/picker-downloads.xml" 2>/dev/null | wc -l)
-    boxes=$(grep -o 'bounds="' "$OUT/picker-downloads.xml" 2>/dev/null | wc -l)
-    if [ "$nodes" != "$boxes" ]; then
-      verdict="so the dump itself is incomplete: $((nodes - boxes)) node(s) carry no box and a tap needs one"
+    local i att="" verdict focus
+    for i in 1 2 3; do
+      att="$att$([ "$i" -gt 1 ] && printf '; ')attempt $i ($OUT/picker-downloads-$i.xml): package=${ATTPKG[$i]:-none}, ${ATTNODES[$i]:-0} node(s) against ${ATTBOXES[$i]:-0} box(es), ${ATTLABELS[$i]:-0} node(s) carry that exact text, tap point ${ATTPOINT[$i]:-none}"
+    done
+    # THE FOCUSED WINDOW IS IN THE EVIDENCE, because the next reader must not have to guess between "wrong window" and "a row
+    # this reader cannot address": dumpsys names what had focus while the picker was up.
+    $ADB shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp|Window #' | head -12 > "$OUT/picker-windows.txt"
+    focus=$(grep -m1 'mCurrentFocus' "$OUT/picker-windows.txt" 2>/dev/null | sed 's/^ *//')
+    if [ "${ATTLABELS[1]:-0}" -gt 0 ] && [ "${ATTNODES[1]:-0}" = "${ATTBOXES[1]:-0}" ]; then
+      verdict="the first attempt carries the label and every node in it carries a box, so the tap reader failed on a node it should have been able to address - that is the reader's bug and not the picker's"
+    elif [ "${ATTLABELS[1]:-0}" -eq 0 ]; then
+      verdict="the first attempt - the dump tree_has read as carrying the row - does not carry that text at all, so the screen changed between the read and the tap"
     else
-      verdict="so every node in the dump carries a box and none of them carries the label as text or content-desc, which is a reader that cannot address this picker rather than a picker that did not show the folder"
+      verdict="the first attempt carries the label but ${ATTNODES[1]:-0} node(s) against ${ATTBOXES[1]:-0} box(es) means the dump itself is incomplete, and a tap needs a box"
     fi
-    PICK_WHY="the picker showed a $FOLDER row but it could not be tapped on 3 fresh dumps (picker-downloads.xml): $lbl node(s) carry that exact text, the dump holds $nodes <node> tag(s) against $boxes bounds box(es), $verdict"
+    PICK_WHY="the picker showed a $FOLDER row but no attempt could be turned into a tap: $att; focused window: ${focus:-not readable} (picker-windows.txt); $verdict"
     return 1
   fi
   sleep 2; dump picker-inside >/dev/null
@@ -208,7 +233,7 @@ if saf_pick_folder; then
   A=$(tree_has fo-open a.py); B=$(tree_has fo-open b.py); P=$(tree_has fo-open "$PARENT_ONLY")
   res FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project (sidebar '${FOLDER}': $SIDE; tree rows a.py: $A, b.py: $B; the parent's own $PARENT_ONLY in the tree: $P$TAP_NOTE)" \
     $([ "$SIDE" = 1 ] && [ "$A" = 1 ] && [ "$B" = 1 ] && [ "$P" = 0 ] && echo 1 || echo 0) \
-    "picker-open.xml picker-downloads.xml picker-inside.xml picker-done.xml fo-open.xml fo-open.png"
+    "picker-open.xml picker-downloads.xml picker-downloads-$TAP_TRY.xml picker-inside.xml picker-done.xml fo-open.xml fo-open.png"
   # FO-FILE IS A VERDICT ONCE THE PICKER HAS FINISHED. The folder was chosen and the app came back to its own screen, so
   # a tree with no a.py row in it is the product not listing the folder it was given - not a harness gap. That is the
   # difference between this branch and the NO-SIGNAL below it, where the picker never reached a folder at all.
