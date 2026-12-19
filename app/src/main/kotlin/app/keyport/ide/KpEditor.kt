@@ -3,6 +3,7 @@ package app.keyport.ide
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.view.MotionEvent
 import io.github.rosemoe.sora.event.ContentChangeEvent
@@ -295,7 +296,33 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     private var lastStickyLog = ""
 
     var breakpointProvider: (() -> Set<Int>)? = null
+    /** The line the debugger is paused on, or null. Drawn as its own gutter mark, next to the breakpoint dots. */
+    var pausedLineProvider: (() -> Int?)? = null
     private val bpPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE5484D.toInt(); style = Paint.Style.FILL }
+    private val pausedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE0A33E.toInt(); style = Paint.Style.FILL }
+    private val pausedPath = Path()
+
+    /**
+     * The paused line, as an arrow in the gutter. It is drawn where the breakpoint dots are so a debugger stop is
+     * visible without reading the terminal - the terminal's own prompt is on a canvas and cannot be glanced at from
+     * the code the way a mark beside the line can.
+     */
+    private fun drawPausedLine(canvas: Canvas) {
+        val line = pausedLineProvider?.invoke() ?: return
+        if (!isLineNumberEnabled || line < 0 || line >= text.lineCount) return
+        val rh = rowHeight.toFloat()
+        val fl = layout as? FoldingLayout
+        val row = fl?.rowOfLine(line) ?: line
+        val cy = row * rh + rh / 2f
+        if (cy < offsetY - rh || cy > offsetY + height + rh) return
+        val x = gutterX(0.22f)
+        pausedPath.reset()
+        pausedPath.moveTo(x - rh * 0.18f, cy - rh * 0.18f)
+        pausedPath.lineTo(x + rh * 0.14f, cy)
+        pausedPath.lineTo(x - rh * 0.18f, cy + rh * 0.18f)
+        pausedPath.close()
+        canvas.drawPath(pausedPath, pausedPaint)
+    }
 
     private fun drawBreakpoints(canvas: Canvas) {
         val bps = breakpointProvider?.invoke() ?: return
@@ -734,6 +761,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             drawExtras(canvas)   // extra carets and selections are view coordinates too
         } finally { canvas.restoreToCount(ovCount) }
         drawBreakpoints(canvas)   // laid out in content coordinates (the scroll translation is still applied)
+        drawPausedLine(canvas)
     }
 
     /** Emits `perf: drawmarks lines=<n> ms=<worst of the window>` so a QA row can read the cost instead of judging a video. */

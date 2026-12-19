@@ -17,9 +17,12 @@ Two costs, one visible and one not:
   the app now reads the paused line from pdb's frame line (`DebugKeys.pausedLine`), logs
   `op=debug result=paused line=N` and puts "Paused at line N" on the status line. DBG5 now asserts that the paused
   line after Shift+F11 is the line after the call, with its own control.
-- **Still open**: the gutter highlight. The user can read the line on the status line, but the message is cleared by
-  the next key (by design - it takes the hint's place), so the durable, glanceable mark in the gutter that VS Code
-  draws is still missing.
+- **Done**: the gutter mark. The paused line is drawn as an arrow in the gutter, beside the breakpoint dots
+  (`KpEditor.drawPausedLine`, fed by `pausedLineProvider`), so a stop is visible while reading the code and does not
+  depend on a status message the next key clears.
+- **Caveat on that commit**: the editor change is parse-clean but not type-checked in the lane's sandbox - it needs
+  the app's own classpath, which only the gate build has. Nothing else may be stacked on it until that build is
+  green.
 
 Shape when someone builds it: the debug terminal already parses pdb output for its prompt (`debugSawPrompt`); the
 stopped line is in the same stream (`> /path/file.py(12)f()`), so the parse exists. What is missing is (a) carrying
