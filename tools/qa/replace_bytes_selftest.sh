@@ -28,5 +28,18 @@ cp "$F/orig.py" "$F/nm-before.py"; cp "$F/orig.py" "$F/nm-after.py"
 ok "untouched file reads unchanged" 1 "$([ "$(sha256sum "$F/nm-before.py" | cut -d' ' -f1)" = "$(sha256sum "$F/nm-after.py" | cut -d' ' -f1)" ] && echo 1 || echo 0)"
 printf '\r' >> "$F/nm-after.py"
 ok "a rewritten ending reads changed" 0 "$([ "$(sha256sum "$F/nm-before.py" | cut -d' ' -f1)" = "$(sha256sum "$F/nm-after.py" | cut -d' ' -f1)" ] && echo 1 || echo 0)"
-echo "SELFTEST: $P checks, $([ "$BAD" = 0 ] && echo 'both predicates tell the shapes apart' || echo FAIL)"
+# 5. the multi-file predicate: two files must change, a third must not. It has to go red for a build that rewrites
+# only the open file, and for one that touches a file the search never matched.
+printf 'a = token 1\nb = 2\n' > "$F/m1.py"; sed 's/token/TOK/' "$F/m1.py" > "$F/m1e.py"
+printf 'c = 3\nd = token 4\n' > "$F/m2.py"; sed 's/token/TOK/' "$F/m2.py" > "$F/m2e.py"
+printf 'e = 5\nf = 6\n' > "$F/m3.py"
+multi() { cmp -s "$F/m1e.py" "$1" && cmp -s "$F/m2e.py" "$2" && cmp -s "$F/m3.py" "$3" && echo 1 || echo 0; }
+cp "$F/m1e.py" "$F/a1.py"; cp "$F/m2e.py" "$F/a2.py"; cp "$F/m3.py" "$F/a3.py"
+ok "both matched files changed, third untouched" 1 "$(multi "$F/a1.py" "$F/a2.py" "$F/a3.py")"
+cp "$F/m2.py" "$F/b2.py"; cp "$F/m1e.py" "$F/b1.py"; cp "$F/m3.py" "$F/b3.py"
+ok "only the open file rewritten is caught"      0 "$(multi "$F/b1.py" "$F/b2.py" "$F/b3.py")"
+cp "$F/m1e.py" "$F/c1.py"; cp "$F/m2e.py" "$F/c2.py"; printf 'e = 5\nf = 6\n' > "$F/c3.py"; printf 'x' >> "$F/c3.py"
+ok "a file the search never matched is caught"   0 "$(multi "$F/c1.py" "$F/c2.py" "$F/c3.py")"
+
+echo "SELFTEST: $P checks, $([ "$BAD" = 0 ] && echo 'every predicate tells the shapes apart' || echo FAIL)"
 exit $BAD
