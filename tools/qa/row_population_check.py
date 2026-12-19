@@ -408,6 +408,41 @@ def declared_elsewhere(ids, root):
     return out
 
 
+def probe_rows(script, raw):
+    """{ids} for the rows a script's INVOKED PROBES write, read from the include's own mapping line.
+
+    THE ROWS AN INVOKED PROBE WRITES ARE PART OF THE POPULATION, AND THE INCLUDE SAYS WHICH. A script's ledger carries
+    rows its sourced includes write: caret_rows.sh calls `env_precondition kvm adb`, lib/env_precondition.inc.sh writes
+    ENV-KVM and ENV-ADB for those two probes, and its ledger therefore holds 33 rows where a reader that copied only the
+    script saw 31. The mapping is READ from the include's own `# probe rows: kvm=ENV-KVM ...` line rather than derived
+    from its env_row calls: a derivation looks right until a probe's row becomes conditional, and then the population
+    quietly disagrees with the ledger again.
+
+    BOTH MODES CALL IT. It lived only in the index mode, so the body-only mode counted a script that invokes two probes
+    as declaring none of them and reported its own two rows as "emitted, not declared" - folder_open_rows.sh on
+    50500672061 was six PASS rows and a red, while the index mode read the same ledger as 5 of 5. One reader, two
+    callers: a population a check cannot see is the same defect as a claim wider than its population.
+    """
+    out = set()
+    for m in re.finditer(r'^\s*\.\s+"?\$\(dirname "\$0"\)/lib/([A-Za-z0-9_.-]+)\.inc\.sh"?', raw, re.M):
+        # THE SCRIPT ARRIVES AS A BARE NAME IN --from-workflow, so the include is looked for beside the CWD as well.
+        lib = os.path.join(os.path.dirname(script) or '.', 'lib', m.group(1) + '.inc.sh')
+        if not os.path.exists(lib):
+            continue
+        text = open(lib, encoding='utf-8', errors='ignore').read()
+        mm = re.search(r'^\s*#\s*probe rows:\s*(.+)$', text, re.M)
+        if not mm:
+            continue
+        mapping = dict(p.split('=', 1) for p in mm.group(1).split() if '=' in p)
+        # THE CALL LINE CARRIES MORE THAN ITS PROBES: `env_precondition kvm adb || exit 2` is how every script writes it,
+        # so the probe list ends at the first shell operator rather than at the end of the line.
+        for call in re.finditer(r'^\s*' + re.escape(m.group(1)) + r'\s+([a-z0-9_ -]+?)\s*(?:\|\||;|&&|$)', raw, re.M):
+            for probe in call.group(1).split():
+                if probe in mapping:
+                    out.add(mapping[probe])
+    return out
+
+
 def check_index(script, results, excepted=None):
     """The population every runner can name: the row ids the index declares for the script.
 
@@ -447,21 +482,7 @@ def check_index(script, results, excepted=None):
     # script saw 31. The mapping is READ from the include's own `# probe rows: kvm=ENV-KVM ...` line rather than derived
     # from its env_row calls: a derivation looks right until a probe's row becomes conditional, and then the population
     # quietly disagrees with the ledger again.
-    for m in re.finditer(r'^\s*\.\s+"?\$\(dirname "\$0"\)/lib/([A-Za-z0-9_.-]+)\.inc\.sh"?', body, re.M):
-        lib = os.path.join(os.path.dirname(script), 'lib', m.group(1) + '.inc.sh')
-        if not os.path.exists(lib):
-            continue
-        text = open(lib, encoding='utf-8', errors='ignore').read()
-        mm = re.search(r'^\s*#\s*probe rows:\s*(.+)$', text, re.M)
-        if not mm:
-            continue
-        mapping = dict(p.split('=', 1) for p in mm.group(1).split() if '=' in p)
-        # THE CALL LINE CARRIES MORE THAN ITS PROBES: `env_precondition kvm adb || exit 2` is how every script writes it,
-        # so the probe list ends at the first shell operator rather than at the end of the line.
-        for call in re.finditer(r'^\s*' + re.escape(m.group(1)) + r'\s+([a-z0-9_ -]+?)\s*(?:\|\||;|&&|$)', body, re.M):
-            for probe in call.group(1).split():
-                if probe in mapping:
-                    declared.add(mapping[probe])
+    declared |= probe_rows(script, body)
     if excepted:
         # A row that another job owns is named here, not dropped: the caller has to say which ids it expects from
         # somewhere else, and the place that writes them has its own check. Silence would be the short-run hole.
@@ -602,7 +623,8 @@ def check(script, results):
         return defects, 0, len(emitted), [], []
     declared, dynamic = declared_ids(lines, emitters, composed_emitters(lines))
     emitted = ledger_ids(results)
-    dset, eset = set(declared), set(emitted)
+    # THE PROBES THE SCRIPT INVOKES DECLARE THEIR ROWS HERE TOO - see probe_rows(), which the index mode already called.
+    dset, eset = set(declared) | probe_rows(script, raw), set(emitted)
     cond, _reasons, defects = conditional_rows(raw)
     cset = set(cond)
     for i in cond:
@@ -806,6 +828,30 @@ l6_row C
                   defects, nd, ne, dyn))
 
     failed = 0
+    # THE PROBES A SCRIPT INVOKES DECLARE THEIR ROWS IN BOTH MODES. The mapping is the include's own line and the probe
+    # list ends at the first shell operator, so a script that invokes two probes is not reported as having written two
+    # rows nobody declared - the red that folder_open_rows.sh earned on 50500672061 with six PASS rows in its ledger.
+    def probe_case(body, want, label, mapping=True):
+        d = tempfile.mkdtemp()
+        os.makedirs(os.path.join(d, 'lib'), exist_ok=True)
+        open(os.path.join(d, 'lib', 'env_precondition.inc.sh'), 'w').write(
+            ('# probe rows: kvm=ENV-KVM adb=ENV-ADB app=ENV-APP\n' if mapping else '') + 'env_row() { :; }\n')
+        sp = os.path.join(d, 'rows.sh')
+        open(sp, 'w').write(body)
+        got = probe_rows(sp, body)
+        cases.append((got == want, label, got, want, 0, 0))
+
+    probe_case('. "$(dirname "$0")/lib/env_precondition.inc.sh"\nenv_precondition kvm adb || exit 2\n',
+               {'ENV-KVM', 'ENV-ADB'}, 'two invoked probes declare their two rows')
+    probe_case('. "$(dirname "$0")/lib/env_precondition.inc.sh"\nenv_precondition kvm || { exit 2; }\n',
+               {'ENV-KVM'}, 'one invoked probe declares one row, and a brace group ends the probe list too')
+    probe_case('. "$(dirname "$0")/lib/env_precondition.inc.sh"\n', set(),
+               'sourcing the include without invoking a probe declares nothing')
+    probe_case('env_precondition kvm adb || exit 2\n', set(),
+               'invoking a probe the script never sourced declares nothing')
+    probe_case('. "$(dirname "$0")/lib/env_precondition.inc.sh"\nenv_precondition kvm adb || exit 2\n', set(),
+               'an include with no probe-rows line declares nothing rather than guessing', mapping=False)
+
     for ok, label, defects, nd, ne, dyn in cases:
         print(('  ok   ' if ok else '  FAIL ') + label)
         if not ok:
