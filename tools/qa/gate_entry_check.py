@@ -941,14 +941,41 @@ def rows_naming_problems(entry, root=ROOT):
             out.append("%s says %s %s row(s) and names %d: the count and the list describe different runs"
                        % (script, rows.get(cnt_key), what, len(named)))
         if declared is None:
-            # A READER THAT CANNOT READ IS NOT A VERDICT. The commit may be absent from this clone, which says nothing
-            # about the names; the entry's own commit checks are what report that. Silence here, a red only when the
-            # declaration is readable and a name is not in it.
+            # A READER THAT CANNOT READ IS NOT A VERDICT, AND IT IS NOT SILENCE EITHER. The commit may be absent from
+            # this clone, which says nothing about the names - so this is neither a red nor a pass. It is UNVERIFIABLE,
+            # printed with the commit it wanted: a reader that cannot read and says nothing is indistinguishable from
+            # one that read it and found it fine, which is the shape this whole night was about.
             continue
         unknown = [i for i in named if i not in declared]
         if unknown:
             out.append("%s names %s row(s) the script did not declare at %s: %s"
                        % (script, what, str(commit)[:8], ", ".join(unknown[:4])))
+    return out
+
+
+def rows_naming_unverifiable(entry, root=ROOT):
+    """The names an entry carries that this clone cannot check, with the commit it would need.
+
+    A THIRD STATE, NOT A SILENCE. When the entry's run_commit is absent here, the names it carries are neither verified
+    nor refused, and a report that folded them into either would be claiming more than it read. This returns the
+    sentences; the caller prints them as UNVERIFIABLE, keeps them out of the findings that red, and keeps them out of
+    the count of entries that hold - the entry is neither certified nor refused.
+    """
+    out = []
+    rows = entry.get("rows")
+    if not isinstance(rows, dict):
+        return out
+    script = entry.get("script") or ""
+    commit = entry.get("run_commit")
+    if not commit or not script:
+        return out
+    named = list(rows.get("manual_ids") or []) + list(rows.get("no_signal_ids") or [])
+    if not named:
+        return out
+    if declared_ids_at_commit(commit, script, root=root) is not None:
+        return out
+    out.append("%s names %d row(s) it does not cover (%s) and its run_commit %s is not in this clone, so the names are "
+               "neither verified nor refused" % (script, len(named), ", ".join(named[:4]), str(commit)[:12]))
     return out
 
 
@@ -1114,6 +1141,7 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
     # reading was partial. A count and one fixed-shape line per member is a shape that cannot be read partly.
     stale_rows = []
     gaps = {}
+    unverifiable = []
     for e in entries:
         if not isinstance(e, dict):
             problems.append("an entry is not an object: %r" % (e,))
@@ -1124,6 +1152,7 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
             continue
         by_script[s] = e
         problems.extend(rows_naming_problems(e))
+        unverifiable.extend(rows_naming_unverifiable(e))
         # The recorded sha stays in the entry; the reads below follow the verified pointer when the recorded one is gone.
         _eff = {}
         for _f in ("run_commit", "product_commit"):
@@ -1569,6 +1598,8 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
     for s in gapped:
         gids, rb, run = gaps[s]
         print("  gap: %s - %s did not answer in run %s; review by %s" % (s, ", ".join(gids), run, rb), file=out)
+    for line in unverifiable:
+        print("  UNVERIFIABLE: %s" % line, file=out)
     for s in deferred:
         d = by_script[s]["deferred"]
         print("  deferred: %s - %s, run %s, review by %s"
@@ -1961,6 +1992,17 @@ def self_test():
                   % ("ok  " if rows_naming_problems(bad2) else "FAIL"))
     except EntryWriteRefused as ex:
         inline_ok("  FAIL a mixed ledger was refused: %s" % ex)
+    # THE THIRD STATE: named rows whose commit this clone does not carry are printed, never counted as a problem and
+    # never read as covered.
+    _absent = dict(em)
+    _absent["run_commit"] = "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
+    inline_ok("  %s a name this clone cannot check is UNVERIFIABLE with the commit it wanted"
+              % ("ok  " if (rows_naming_unverifiable(_absent)
+                            and "deadbeefdead" in rows_naming_unverifiable(_absent)[0]) else "FAIL"))
+    inline_ok("  %s an unverifiable name is not a problem, so it cannot red the gate on its own"
+              % ("ok  " if not rows_naming_problems(_absent) else "FAIL"))
+    inline_ok("  %s a name whose commit IS here is verified, not unverifiable"
+              % ("ok  " if not rows_naming_unverifiable(em) else "FAIL"))
     _short = dict(_okled)
     _short.update({"pass": 1, "manual": 1, "manual_ids": [], "ids": ["A-0", "A-1"]})
     try:

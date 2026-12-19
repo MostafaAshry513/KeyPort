@@ -84,6 +84,16 @@ def rows_naming_problems(entry, repo):
     return gate_entry_check.rows_naming_problems(entry, root=repo)
 
 
+def rows_naming_unverifiable(entry, repo):
+    """The names this clone cannot check, through the same one implementation. Printed, never counted as a problem."""
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import gate_entry_check
+    except Exception:
+        return []
+    return gate_entry_check.rows_naming_unverifiable(entry, root=repo)
+
+
 def problems_for(entry, repo, read_file=None, stale_ok=None):
     """[problem] for one entry, from the tree alone. read_file(path) -> bytes, injected so the self-test can fake it.
 
@@ -189,10 +199,20 @@ def split_problems(probs, refusal):
 
 
 def run(entries_path, repo, stale_ok=None):
+    """[(problem)] for the file. The names this clone cannot check are NOT problems: see run_unverifiable()."""
     doc = json.load(open(entries_path, encoding='utf-8'))
     out = []
     for e in doc.get('entries', []):
         out += problems_for(e, repo, stale_ok=stale_ok)
+    return out
+
+
+def run_unverifiable(entries_path, repo):
+    """[(sentence)] for the entries whose named rows this clone cannot check - the third state, printed and not counted."""
+    doc = json.load(open(entries_path, encoding='utf-8'))
+    out = []
+    for e in doc.get('entries', []):
+        out += rows_naming_unverifiable(e, repo)
     return out
 
 
@@ -325,8 +345,13 @@ def main(argv):
         print('ENTRY: ' + p)
     for p in stales:
         print('STALE: ' + p[6:])
-    print('entry fields check: %d problem(s), %d entry(ies) stale%s%s'
-          % (len(probs), len(stales), (' and announced in ' + a.pushed_range) if a.pushed_range else '',
+    # THE THIRD STATE IS PRINTED, NOT COUNTED. An entry whose named rows this clone cannot check is neither certified
+    # nor refused, and folding it into either number would claim more than was read.
+    unver = run_unverifiable(a.entries, a.repo)
+    for u in unver:
+        print('UNVERIFIABLE: ' + u)
+    print('entry fields check: %d problem(s), %d entry(ies) stale, %d unverifiable%s%s'
+          % (len(probs), len(stales), len(unver), (' and announced in ' + a.pushed_range) if a.pushed_range else '',
              ('; %d derived byte problem(s) suppressed because a refusal explains the range' % len(derived))
              if derived else ''))
     return 0 if not probs and not refusal else 1
