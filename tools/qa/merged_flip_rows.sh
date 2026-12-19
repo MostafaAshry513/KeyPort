@@ -201,7 +201,19 @@ SLNOTE=" [sticky-rows line ABSENT on this build: the sticky cap branch is not in
 # Run 47250352681: rotate-popup-land.png draws line 9 and line 10 of the folded class A: block with the fold rule
 # cutting across line 10, while the portrait before frame hides 4-10 cleanly, so the late shots decide.
 goto 12; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 3; shot rotate-popup-before
+# THE POPUP IS OPEN BEFORE THE ROTATION: popup-pos must be present in the log window before the rotation (the popup
+# was shown), and after the rotation the popup must be hidden by the layout change - popup-hide with
+# reason=layout-change and n increasing - with no popup-pos until the next key. This is the machine signal the
+# screenshot used to carry; the late frames stay for the transient/layout-bug judgement.
+RP_MARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
+RP_POS_BEFORE=$(grep -c 'popup-pos ' "$OUT/logcat-full.txt" 2>/dev/null || true)
 land; sleep 3; shot rotate-popup-land
+RP_POS_AFTER=$(grep -c 'popup-pos ' "$OUT/logcat-full.txt" 2>/dev/null || true)
+RP_HIDE=$(tail -n +$(( ${RP_MARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -o 'popup-hide n=[0-9]* reason=[a-z-]*' | tail -1)
+RP_HIDE_N=$(printf '%s' "$RP_HIDE" | sed -n 's/.*n=\([0-9]*\).*/\1/p')
+RP_HIDE_R=$(printf '%s' "$RP_HIDE" | sed -n 's/.*reason=\([a-z-]*\).*/\1/p')
+RP_HIDE_BEFORE=$(grep -o 'popup-hide n=[0-9]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1 | sed -n 's/.*n=\([0-9]*\).*/\1/p')
+RP_HIDE_BEFORE=${RP_HIDE_BEFORE:-0}
 SL=$(grep -o 'sticky-rows .*' "$OUT/logcat-full.txt" | tail -1)
 SROW=$(printf '%s' "$SL" | sed -n 's/.*rows=\([0-9][0-9]*\).*/\1/p')
 SST=$(printf '%s' "$SL" | sed -n 's/.*sticky=\([a-z]*\).*/\1/p')
@@ -311,7 +323,8 @@ else
   resn ACCEPT-STICKY-ROWS-TALL "$TALLFEAT" "" "no portrait, unsqueezed layout line was written after this leg's rotation (waited ${TALLWAIT} for one, and none was found before or after the sticky read either), so this row cannot prove the window it read was portrait with the IME down; the reading is not judged and this is the leg's witness, not a product fact about rows"
 fi
 
-resm ACCEPT-ROTATE-POPUP "popup open mid-file (rotate-popup-before.png), rotate portrait -> landscape (rotate-popup-land.png then rotate-popup-land-late.png 4 s later) -> portrait (rotate-popup-port.png then rotate-popup-port-late.png 4 s later): the window is GONE after each rotation (dismissed on the layout change - it used to survive at stale coordinates and cover IME keys, run 47189600960), all IME keys visible, no stuck window, and the folded class A: block still hides lines 4-10 with no fold rule cutting across a text row; the late shot must match the first (a difference is a transient, a repeat is a layout bug) (judged)" 1 "see rotate-popup-before.png rotate-popup-land.png rotate-popup-land-late.png rotate-popup-port.png rotate-popup-port-late.png"
+RP_OK=$(python3 -c "b=int('${RP_POS_BEFORE:-0}'); a=int('${RP_POS_AFTER:-0}'); n=int('${RP_HIDE_N:-0}'); nb=int('${RP_HIDE_BEFORE:-0}'); r='${RP_HIDE_R:-none}'; print(1 if b>=1 and a==b and n>nb and r=='layout-change' else 0)")
+res ACCEPT-ROTATE-POPUP "popup open mid-file, rotate portrait -> landscape -> portrait: the popup is hidden by the layout change (popup-hide n=${RP_HIDE_N:-none} > previous ${RP_HIDE_BEFORE:-0}, reason=${RP_HIDE_R:-none}, expect layout-change) and no popup-pos is written after the rotation (popup-pos count ${RP_POS_BEFORE:-0} before, ${RP_POS_AFTER:-0} after, expect equal); the late shots must still match the first (a difference is a transient, a repeat is a layout bug) (judged)" "$RP_OK" "see rotate-popup-before.png rotate-popup-land.png rotate-popup-land-late.png rotate-popup-port.png rotate-popup-port-late.png; logcat popup-hide/popup-pos lines"
 
 # ACCEPT-ROTATE-POPUP-RETRIGGER (hard): the rotate dismiss proven by what lands in the FILE, not by the status bar.
 # In landscape with the IME up the dump has no status bar at all (run 47231175848: every read ''), and the popup rows

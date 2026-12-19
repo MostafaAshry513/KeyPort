@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 467 carry a guard, 240 derived, 227 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 72 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1431 rows below, 650 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 762 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 468 carry a guard, 240 derived, 228 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 70 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1432 rows below, 650 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 763 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -30,7 +30,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-ESC | accept_rows.sh | 184 | asserting | - | - | - |
 | ACCEPT-ESC-CLOSED | accept_rows.sh | 193 | asserting | - | - | - |
 | ACCEPT-ESC-FLIP | merged_flip_rows.sh | 115 | asserting | - | - | - |
-| ACCEPT-ESC-TAP | merged_flip_rows.sh | 370 | asserting | - | FM1 | - |
+| ACCEPT-ESC-TAP | merged_flip_rows.sh | 383 | asserting | - | FM1 | - |
 | ACCEPT-FILE | accept_rows.sh | 278 | asserting | - | - | - |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 284 | asserting | - | - | - |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 286 | manual | - | - | - |
@@ -63,8 +63,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-PY-Z | accept_rows.sh | 391 | manual | - | PYK2 (proximity) | - |
 | ACCEPT-PY-Z | accept_rows.sh | 393 | asserting | - | PYK2 (proximity) | - |
 | ACCEPT-RESTART | accept_rows.sh | 175 | asserting | - | - | - |
-| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 314 | manual | - | TALLIDX (proximity) | - |
-| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 362 | asserting | - | FM1 | - |
+| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 327 | asserting | - | RP_POS_AFTER | - |
+| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 375 | asserting | - | FM1 | - |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 274 | manual | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 276 | asserting | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 249 | manual | - | - | F17b |
@@ -74,9 +74,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-SETTINGS-POPUP-TS | ts_settings_popup.sh | 138 | asserting | - | - | - |
 | ACCEPT-SIDE-BELOW | merged_flip_rows.sh | 162 | asserting | - | - | - |
 | ACCEPT-SIDE-RIGHT | merged_flip_rows.sh | 182 | asserting | - | - | - |
-| ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 246 | asserting | - | FLOORPX | - |
-| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 309 | asserting | - | TALLIDX (proximity) | - |
-| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 311 | manual | - | TALLIDX (proximity) | - |
+| ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 258 | asserting | - | FLOORPX | - |
+| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 321 | asserting | - | TALLIDX (proximity) | - |
+| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 323 | manual | - | TALLIDX (proximity) | - |
 | ACCEPT-TAB | accept_rows.sh | 239 | asserting | - | - | - |
 | ACCEPT-TAB-FLIP | merged_flip_rows.sh | 121 | asserting | - | - | - |
 | ACCEPT-TAB-LIVE | completion_ime_rows.sh | 123 | asserting | - | - | - |
@@ -1407,15 +1407,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TXT4 | term_text_selftest.sh | 121 | asserting | - | - | F06 |
 | TXT5 | term_text_rows.sh | 313 | manual | - | - | F06 |
 | TXT5 | term_text_rows.sh | 314 | asserting | - | - | F06 |
-| UX1-BINARY | ux1_rows.sh | 160 | manual | - | U2 (proximity) | - |
-| UX1-LINK | ux1_rows.sh | 163 | manual | - | U2 (proximity) | - |
-| UX1-MENU | ux1_rows.sh | 120 | manual | - | MG | - |
+| UX1-BINARY | ux1_rows.sh | 189 | manual | - | U2 (proximity) | - |
+| UX1-LINK | ux1_rows.sh | 192 | manual | - | U2 (proximity) | - |
+| UX1-MENU | ux1_rows.sh | 146 | asserting | - | UX1_N | - |
+| UX1-MENU | ux1_rows.sh | 148 | manual | - | UX1_N (proximity) | - |
 | UX1-MENU-BAR | ux1_rows.sh | 119 | asserting | - | MG | - |
-| UX1-SETTINGS | ux1_rows.sh | 124 | manual | - | MG | - |
-| UX1-WELCOME | ux1_rows.sh | 139 | asserting | - | T3 | - |
-| UX1-WELCOME-UNTITLED | ux1_rows.sh | 146 | asserting | - | U2 | - |
-| UX1-WELCOME-UNTITLED | ux1_rows.sh | 148 | manual | - | U2 | - |
-| UX1-WELCOME2 | ux1_rows.sh | 153 | manual | - | U2 (proximity) | - |
+| UX1-SETTINGS | ux1_rows.sh | 153 | manual | - | UX1_N (proximity) | - |
+| UX1-WELCOME | ux1_rows.sh | 168 | asserting | - | T3 | - |
+| UX1-WELCOME-UNTITLED | ux1_rows.sh | 175 | asserting | - | U2 | - |
+| UX1-WELCOME-UNTITLED | ux1_rows.sh | 177 | manual | - | U2 | - |
+| UX1-WELCOME2 | ux1_rows.sh | 182 | manual | - | U2 (proximity) | - |
 | UX2-CHROME | ux2_rows.sh | 198 | asserting | - | - | - |
 | UX2-CLIPARROW | ux2_rows.sh | 218 | manual | - | - | - |
 | UX2-EXITS | ux2_rows.sh | 145 | asserting | - | - | - |
