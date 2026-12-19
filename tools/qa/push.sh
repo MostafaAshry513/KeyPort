@@ -13,6 +13,17 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 2
 [ "$#" -ge 1 ] || { echo "usage: tools/qa/push.sh <remote-url> [branch]" >&2; exit 2; }
+# THE BRANCH THAT LEAVES IS THE ONE NAMED, NOT THE ONE CHECKED OUT. On 2026-12-20 a scratch branch was checked out in this
+# worktree while the harness ref was the one named, so a tree nobody had run the rows against was what the remote got, and
+# the gate dispatched on it spent six minutes going red before anyone saw why. `git push "$@"` below pushes $2, so the two
+# names are compared here, before the offline pass is spent, and a mismatch is refused with both of them printed.
+if [ "$#" -ge 2 ]; then
+  head_ref=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
+  if [ "$head_ref" != "$2" ]; then
+    echo "push: REFUSED - the checked-out branch is '$head_ref' and the ref this push names is '$2'; nothing was pushed. This script pushes the named ref, so the two have to be the same branch." >&2
+    exit 1
+  fi
+fi
 # THE OFFLINE SET FIRST, BECAUSE THREE GATES ON 2026-12-14 WERE DISPATCHED ON TREES THAT FAILED A CHECK RUNNING LOCALLY IN
 # UNDER A SECOND. THE SET IS DERIVED, NOT LISTED. This used to call preflight.sh, a hand-written list of ten checks; it
 # missed table_selftest.sh, and it carried a label called "row-precondition" that ran the ledger generator's self-test
