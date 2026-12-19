@@ -194,7 +194,7 @@ centry
 sleep 4; dump pane1; shot r11a-pane-panel
 PRE1=$(entry_ok pan0 && echo 1 || echo 0)
 if [ "$(has 'stage a hunk' pane1 && echo 1 || echo 0)" = 1 ]; then
-  res PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 1 "frame r11a-pane-panel.png; pane title in dump: yes; the panel was open with its row for two.txt on screen (pan0.xml, frame r11a-panel.png)"
+  res PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 1 "frame r11a-pane-panel.png; pane title in dump: yes; the panel was open with its row for the fixture file on screen (pan0.xml, frame r11a-panel.png)"
 elif [ "$PRE1" = 0 ]; then
   resn PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 0 "pan0.xml, the dump taken with the panel open, does not carry the panel's own row for two.txt (frame r11a-panel.png), so the keys were sent to a window that was not the panel"
 else

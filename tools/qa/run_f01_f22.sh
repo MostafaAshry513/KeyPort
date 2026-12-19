@@ -988,10 +988,10 @@ res F04-FIND-REQUERY-TAB-CTL "the F04-FIND-REQUERY-TAB verdict refuses an append
 # F17: settings.json tab (editor focus), then it survives a restart (F20)
 fresh; adb shell input tap 400 600; ctrl comma; sleep 2; shot 08-settings
 T=$(texts s08 | grep -c 'settings.json'); ok=0; [ "$T" -gt 0 ] && ok=1
-res F17-SETTINGS "Ctrl+, opens settings.json tab" $ok "settings.json nodes: $T"
+res F17-SETTINGS "Ctrl+, opens settings.json tab" $ok "the settings tab's nodes: $T"
 adb shell am force-stop $PKG; sleep 2; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 10; shot 09-restore
 T2=$(texts s09 | grep -c 'settings.json'); ok=0; [ "$T2" -gt 0 ] && ok=1
-res F20-SETTINGS-RESTORE "settings.json tab restored after kill (v4.4: asserted)" $([ "$T2" -gt 0 ] && echo 1 || echo 0) "settings.json nodes after restart: $T2"
+res F20-SETTINGS-RESTORE "settings.json tab restored after kill (v4.4: asserted)" $([ "$T2" -gt 0 ] && echo 1 || echo 0) "the settings tab's nodes after restart: $T2"
 
 # F17: theme cycle, wrap, zoom
 fresh; sleep 1; shot 10-theme-before; B=$(sha); calt t; sleep 1; shot 10-theme; A=$(sha)
