@@ -117,7 +117,36 @@ adb shell input keyevent 111; sleep 0.6; port; alt f; sleep 1.5; shot ux1-menu-p
 MB=$(grep -o 'menu-row w=[0-9]* content=[0-9]* max=[0-9]* overflow=[0-9] groups=[0-9]*' "$OUT/logcat-full.txt" | tail -1)
 MG=$(sed -n 's/.*groups=\([0-9]*\).*/\1/p' <<< "$MB"); MO=$(sed -n 's/.*overflow=\([0-9]*\).*/\1/p' <<< "$MB")
 res UX1-MENU-BAR "the menu bar reports all eleven groups and a defined overflow state in landscape and portrait (menu-row log line, MainActivity:871)" $([ "${MG:-0}" = 11 ] && [ -n "$MO" ] && echo 1 || echo 0) "menu-row: ${MB:-none}"
-resm UX1-MENU "every menu group in landscape/portrait fits above the nav bar (ux1-menu-*.png). [reason: the dropdown's bounds are drawn inside the bar and no log line carries them - MainActivity:871 logs the bar only, so this half has no signal; the bar half is UX1-MENU-BAR]" 1 "see ux1-menu-*.png"
+# UX1-MENU: the dropdown's own bounds are now logged (menu-box group=... x= y= w= h= panelW= cap= topPx= contentBottom=).
+# One menu-box line per group: x>=0, x+w<=W (from the dump root), y>=topPx, y+h<=contentBottom, h>0, h<=cap.
+# When no menu-box line is present the row is NO-SIGNAL (the build does not carry the line), not a pass.
+UX1_W=$(python3 - "$OUT/ux1-menu-0.xml" <<'PYX'
+import re, sys
+try: x = open(sys.argv[1], errors='ignore').read()
+except OSError: print(0); sys.exit(0)
+m = re.search(r'<node [^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
+print(int(m.group(3)) if m else 0)
+PYX
+)
+UX1_MB=$(grep -o 'menu-box group=[a-zA-Z]* anchorX=[0-9]* x=[0-9-]* y=[0-9-]* w=[0-9]* h=[0-9]* panelW=[0-9]* cap=[0-9]* topPx=[0-9]* contentBottom=[0-9]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -20)
+UX1_N=$(printf '%s\n' "$UX1_MB" | grep -c '^menu-box ' || true)
+UX1_OK=$(printf '%s\n' "$UX1_MB" | python3 -c "
+import re, sys
+W = int('$UX1_W')
+ok = 0; bad = 0
+for line in sys.stdin:
+    m = re.search(r'group=([a-zA-Z]+) .*x=(-?\d+) y=(-?\d+) w=(\d+) h=(\d+) .*cap=(\d+) topPx=(\d+) contentBottom=(\d+)', line)
+    if not m: continue
+    g, x, y, w, h, cap, top, cb = m.group(1), *map(int, m.groups()[1:])
+    if x >= 0 and x + w <= W and y >= top and y + h <= cb and h > 0 and h <= cap: ok += 1
+    else: bad += 1
+print(1 if ok > 0 and bad == 0 else 0)
+")
+if [ "${UX1_N:-0}" -ge 1 ]; then
+  res UX1-MENU "every menu group in landscape/portrait fits above the nav bar (menu-box lines $UX1_N, groups ${UX1_OK} good; x>=0, x+w<=W=$UX1_W, y>=topPx, y+h<=contentBottom, h>0, h<=cap)" "$UX1_OK" "logcat menu-box lines: $UX1_MB"
+else
+  resn UX1-MENU "every menu group in landscape/portrait fits above the nav bar" "no menu-box line in this window - the build does not carry the dropdown bounds line, so this row cannot judge the dropdown position (bar half is UX1-MENU-BAR)"
+fi
 # UX-SETTINGS: theme chip applies live and the editor stays visible
 land; palcmd "Settings: Open Settings"; sleep 2; shot ux1-settings-before; tapt qt 'quietlight'; sleep 2; shot ux1-settings-quietlight
 tapt dk 'darcula'; sleep 2; shot ux1-settings-darcula; adb shell input keyevent 111; sleep 0.6; port
