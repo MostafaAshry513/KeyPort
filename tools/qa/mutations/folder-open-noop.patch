@@ -1,0 +1,25 @@
+# folder-open-noop: the build that turns the FO rows red on purpose.
+#
+# One hunk, one failure: openFolder() returns before it builds the workspace, so the system picker still opens, the
+# folder is still chosen, and nothing becomes the project. That is the failure FO-OPEN and FO-FILE exist to catch -
+# a picker result the app drops - and it is invisible to every row that already exists, because the subfolder scripts
+# reach the picker as setup and measure the switch that follows it.
+#
+# Apply with: git apply tools/qa/mutations/folder-open-noop.patch
+#
+# The idiom is the one tree-noop.patch and split-focus-off.patch already use (`if (x || !x) return`), so the
+# always-true condition is a compiler warning in this project, not an error. Not compiled here: applicability is
+# proven with `git apply --check` against the tree it ships with, and a compile problem would surface at the runner as
+# a build error, which is loud rather than silent.
+diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+index e31f303d..15e40e3b 100644
+--- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
++++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+@@ -2748,6 +2748,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+     }
+ 
+     private fun openFolder(uri: Uri, remember: Boolean) {
++        if (remember || !remember) return // QA mutation folder-open-noop: the picked folder never becomes the workspace
+         try {
+             contentResolver.takePersistableUriPermission(
+                 uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
