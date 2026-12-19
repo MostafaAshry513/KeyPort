@@ -310,6 +310,20 @@ jobs:
             ~/.android/adb*
           key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
 
+      # THE KEYBOARD IS PART OF THE MEASUREMENT, SO THE RUNNER SETS IT INSTEAD OF INHERITING IT. pty_rows.sh's PTY12 rows
+      # read a chord the terminal has to let through, and whether the editor or the terminal sees Ctrl+Shift+P depends on
+      # hw.keyboard - a property of the AVD, not a device setting, so a row cannot change it at runtime. qa_guest2.sh
+      # already rewrites it with this sed; a gate that does not is measuring whatever the action's pixel_6 profile
+      # happened to carry. The value is printed so a ledger can name the keyboard it measured in.
+      - name: Pin the AVD's keyboard, and say which one
+        run: |
+          shopt -s nullglob
+          for f in "$HOME"/.android/avd/*.avd/config.ini; do
+            sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
+            grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+          done
+          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+
       # THE SYSTEM IMAGE IS THE ONE DOWNLOAD THAT GATES EVERY ROW, AND IT WAS NEVER CACHED. The AVD snapshot above is
       # cached; the SDK package the emulator boots from is not, so every rows job pulled it again through sdkmanager
       # before it could start. On 2026-12-14 that download died mid-package ("Premature EOF" preparing the Google APIs
