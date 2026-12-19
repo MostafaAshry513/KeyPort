@@ -197,6 +197,14 @@ ENTRIES = [
     ('term_jobs_rows.sh', '', '', 'no mutation exists that removes job control without faking the pty or the shell: '
      'it is the termux JNI that makes the slave the controlling terminal, and a patch to this tree cannot change that '
      'without also changing what the row reads', '', 'green:3'),
+    # The applets a session needs, run on a device rather than linked in a bundle. No mutation: taking an applet away
+    # means rebuilding busybox, and a patch to this tree cannot do it. Its red is the product's - a PATH without the
+    # applet directory, a noexec mount or a SELinux denial all show as "not found" or "Permission denied", which the
+    # predicate's selftest already covers.
+    ('term_applets_rows.sh', '', '', 'no mutation exists in this tree: removing an applet means rebuilding the BusyBox '
+     'binary, which a patch here cannot do, and the failure the row exists for - a PATH without the applet directory, '
+     'a noexec mount, a SELinux denial - is a property of the device, not of a code path a patch can invert', '',
+     'green:3'),
     # The corrected F19 pair as it ships, on a branch cut from the tree under test. A control branch is never
     # cut from a historical branch that happens to carry the right script: the thing being mutated has to be
     # the thing that is correct. kp-f19-roundtrip was 80 commits behind main and still held the pre-fix encode

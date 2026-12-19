@@ -233,6 +233,7 @@ CHECKS = [
     # same hole the four above were in.
     ('terminal-scroll verdict self-test', bash('bash tools/qa/term_scroll_selftest.sh'), {}),
     ('terminal-job-control verdict self-test', bash('bash tools/qa/term_jobs_selftest.sh'), {}),
+    ('terminal-applet verdict self-test', bash('bash tools/qa/term_applets_selftest.sh'), {}),
     ('terminal-text verdict self-test', bash('bash tools/qa/term_text_selftest.sh'), {}),
     ('table cell sanitiser', bash('. tools/qa/lib_cell.sh; [ "$(cell "a|b|c")" = "a/b/c" ] && [ "$(cell "no pipe")" = "no pipe" ]'), {}),
     ('dump probe plan', bash('bash tools/qa/dump_probe.sh --plan'), {}),
