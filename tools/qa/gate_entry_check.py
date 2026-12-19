@@ -19,6 +19,14 @@ passes, and a commit that adds a caller adds its line in the same commit:
   tools/qa/host_all.py                 'entry check cached' passes --mode pre --cache .entry-cache; the subject that
                                        runs the bare form needs the same.
   --self-test                          every case in this file, and it must not need a cache to run.
+
+WRITE MODE, the one place an entry is produced rather than judged:
+  --mode write --script S --run R --build-run B [--sources-ref HEAD] [--write]
+    reads R's own results.md for S and R's own build-guard record, and refuses unless every row is PASS, R records
+    B as the build it tested, and the tree it is given carries S and its closure. The entry it prints is a proposal:
+    entry_fields_check.py and --mode pre are what decide, and without --write nothing is written at all. It exists
+    because basis "solo" was described in this file's grammar and nothing wrote one, so the first four solo entries
+    after 2026-12-07 would have been hand-authored.
 A caller that has a token is not an exception. The network path is what this item exists to remove, and a hole cut for
 one caller is how a rule stops being a rule.
 
@@ -782,6 +790,126 @@ def build_disagreement(rec, rec_err, entry, product_at=None):
         if str(entry["product_tree"]) != pt:
             return "it tested product tree %s, not the entry's %s" % (pt[:8], str(entry["product_tree"])[:8])
     return ""
+
+
+class EntryWriteRefused(Exception):
+    """The solo run does not earn an entry, and the reason is the sentence."""
+
+
+def git_commit_of(ref, root=ROOT):
+    """The commit a ref names, or None when the repository here does not carry it."""
+    r = subprocess.run(["git", "-C", root, "rev-parse", "%s^{commit}" % ref],
+                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    return r.stdout.decode().strip() if r.returncode == 0 else None
+
+
+def entry_from_solo_run(script, run, build_run, ref="HEAD", ledger_at=None, build_at=None,
+                        root=ROOT, scripts_dir=SCRIPTS, today=None):
+    """The entry a solo pass earns, or EntryWriteRefused naming why it earns none.
+
+    THE WRITER PROPOSES AND THE READERS DECIDE: what this returns is a candidate entry; entry_fields_check.py and
+    gate_entry_check.py --mode pre are what say whether it may land. It exists because the sanctioned shape for
+    basis "solo" is described in this file's grammar and nothing wrote one, so four entries on 2026-12-19 were about to
+    be hand-authored at midnight - by the same people whose whole night was about records claiming more than they
+    measured.
+
+    Every refusal is a fact about the run, not about the entry it would produce:
+      - the run must carry a ledger for THIS script, and that ledger must hold row lines at all;
+      - every row in it must be PASS. A MANUAL row is a judgement and a NO-SIGNAL row measured nothing, so neither can
+        certify a measured pass, and the entry's row field says PASS;
+      - the run must record the build it tested, and that build must be the one being certified. post mode refuses to
+        carry an entry across builds, so a writer that quietly did would only move the refusal later;
+      - the tree it is certified against must carry the script and its closure, and the build's commit must resolve to
+        a product tree here. A field this cannot compute is a refusal, never an empty string: a partial entry reads as
+        a complete one to every reader downstream.
+    The closure digest comes from the TREE it is given, never from the run: the run's bytes are what the entry will be
+    compared with, so taking them from the run would make the comparison a tautology.
+    """
+    if ledger_at is None:
+        raise EntryWriteRefused("no ledger source: a solo run's rows have to be read from somewhere")
+    if build_at is None:
+        raise EntryWriteRefused("no build-record source: the build the run tested has to be read, not assumed")
+    if not script.endswith(".sh"):
+        raise EntryWriteRefused("%r is not a gate script name" % script)
+    try:
+        led = ledger_at(run, script)
+    except LedgerUnavailable as ex:
+        raise EntryWriteRefused("the run carries no ledger for %s, so it did not run it (%s)" % (script, ex))
+    wrote = list(led.get("ids") or [])
+    if not wrote:
+        raise EntryWriteRefused("the artifact holds no row lines for %s, so there is nothing to certify" % script)
+    not_pass = (led.get("fail") or 0) + (led.get("manual") or 0) + (led.get("no_signal") or 0)         + (led.get("invalid") or 0) + (led.get("precondition") or 0)
+    if not_pass or (led.get("pass") or 0) != len(wrote):
+        named = (led.get("fail_ids") or []) + (led.get("no_signal_ids") or []) \
+            + (led.get("invalid_ids") or []) + (led.get("precondition_ids") or [])
+        raise EntryWriteRefused("only %d of %d row(s) are PASS (%d not: %s), and an entry certifies a measured pass"
+                                % (led.get("pass") or 0, len(wrote), not_pass, ", ".join(named[:6]) or "statuses unread"))
+    try:
+        rec = build_at(run)
+    except BuildRecordUnavailable as ex:
+        raise EntryWriteRefused("the run never recorded which build it tested (%s)" % ex)
+    if rec is None:
+        raise EntryWriteRefused("the run's build record is missing, so the build it tested cannot be compared")
+    if int(rec.get("build") or 0) != int(build_run):
+        raise EntryWriteRefused("it tested build %s, not the build it is being asked to certify (%s)"
+                                % (rec.get("build"), build_run))
+    path = os.path.join(scripts_dir, script)
+    script_sha = sha256_of(path)
+    if script_sha is None:
+        raise EntryWriteRefused("%s is not in %s, so the bytes the entry would pin are not here" % (script, scripts_dir))
+    commit = git_commit_of(ref, root)
+    if commit is None:
+        raise EntryWriteRefused("the tree %r is not in this repository, so the closure cannot be read from it" % ref)
+    src = sources_at_commit(commit, script, root=root)
+    if src is None:
+        raise EntryWriteRefused("the tree %s does not carry %s and its closure" % (commit[:8], script))
+    pt = product_tree_at(rec.get("sha"), root=root) if rec.get("sha") else None
+    if pt is None:
+        raise EntryWriteRefused("the product tree of build %s's commit (%s) cannot be resolved here"
+                                % (rec.get("build"), str(rec.get("sha"))[:8]))
+    with open(path, encoding="utf-8", errors="replace") as f:
+        digest, _count = row_ids_digest(f.read())
+    return {
+        "script": script,
+        "basis": "solo",
+        "solo_jobs": 1,
+        "row": "PASS",
+        "passing_run": int(run),
+        "build_run": int(build_run),
+        "date": today or datetime.date.today().isoformat(),
+        "script_sha256": script_sha,
+        "run_commit": commit,
+        "product_tree": pt,
+        "product_commit": rec.get("sha"),
+        "sources": [{"path": p, "blob": b} for p, b in src],
+        "sources_sha256": sources_hash(src),
+        "row_ids_sha256": digest,
+    }
+
+
+def write_entry(entry, path, out=sys.stdout):
+    """Merge one entry into the entries file, replacing that script's line, and say what to run next."""
+    with open(path, encoding="utf-8") as f:
+        doc = json.load(f)
+    entries = doc.get("entries") if isinstance(doc, dict) else doc
+    if not isinstance(entries, list):
+        raise EntryWriteRefused("%s holds no entries list" % path)
+    kept = [e for e in entries if e.get("script") != entry["script"]]
+    kept.append(entry)
+    kept.sort(key=lambda e: str(e.get("script")))
+    if isinstance(doc, dict):
+        doc["entries"] = kept
+        new = doc
+    else:
+        new = kept
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(new, f, indent=1)
+        f.write("\n")
+    print("gate-entry-write: wrote %s for %s (passing_run %s, build_run %s)"
+          % (path, entry["script"], entry["passing_run"], entry["build_run"]), file=out)
+    print("gate-entry-write: the writer proposes and the readers decide - now run", file=out)
+    print("    python3 tools/qa/entry_fields_check.py --entries %s" % path, file=out)
+    print("    python3 tools/qa/gate_entry_check.py --mode pre --cache .entry-cache", file=out)
 
 
 def ledger_from_dir(path, script):
@@ -1723,6 +1851,38 @@ def self_test():
     for _name, _ok in self_test_artifact_layout_and_missing_record():
         inline_ok("  %s %s" % ("ok  " if _ok else "FAIL", _name))
 
+    # THE SOLO WRITER: it proposes, and the refusal is a sentence about the run rather than a crash or a partial entry.
+    _head = git_commit_of("HEAD")
+    _okled = {"pass": 2, "manual": 0, "fail": 0, "no_signal": 0, "invalid": 0, "precondition": 0, "ids": ["A-1", "A-2"],
+              "fail_ids": [], "no_signal_ids": [], "invalid_ids": [], "precondition_ids": []}
+    _badled = dict(_okled)
+    _badled.update({"pass": 1, "fail": 1, "fail_ids": ["A-2"]})
+    _rec = {"build": 50527202212, "sha": _head}
+    _led = lambda run, script: (_okled if script == "pty_rows.sh" else
+                                (_badled if script == "caret_rows.sh" else
+                                 (_ for _ in ()).throw(LedgerUnavailable("no results.md for %s" % script))))
+    _bat = lambda run: _rec
+    try:
+        e = entry_from_solo_run("pty_rows.sh", 50532319728, 50527202212, ref="HEAD", ledger_at=_led, build_at=_bat)
+        inline_ok("  %s a solo pass that is all PASS produces an entry with basis solo and solo_jobs 1"
+                  % ("ok  " if e["basis"] == "solo" and e["solo_jobs"] == 1 and e["row"] == "PASS" else "FAIL"))
+        inline_ok("  %s the closure digest comes from the tree, not from the run"
+                  % ("ok  " if e["sources_sha256"] == sources_hash(sources_at_commit(_head, "pty_rows.sh")) else "FAIL"))
+    except EntryWriteRefused as ex:
+        inline_ok("  FAIL a clean solo pass was refused: %s" % ex)
+    for _name, _args in (
+            ("a build the run did not test is refused",
+             ("pty_rows.sh", 50532319728, 999, "HEAD", _led, _bat)),
+            ("a run whose rows are not all PASS is refused",
+             ("caret_rows.sh", 50532333361, 50527202212, "HEAD", _led, _bat)),
+            ("a run that carries no ledger for the script is refused",
+             ("bracket_rows.sh", 50532333361, 50527202212, "HEAD", _led, _bat))):
+        try:
+            entry_from_solo_run(_args[0], _args[1], _args[2], ref=_args[3], ledger_at=_args[4], build_at=_args[5])
+            inline_ok("  FAIL %s" % _name)
+        except EntryWriteRefused:
+            inline_ok("  ok   %s" % _name)
+
     # THE CACHE'S TWO LOAD-BEARING REFUSALS, ASSERTED AT THE CLI AND NOT ONLY INSIDE verify(). A prepush pass reads the
     # EXIT CODE, so "the cache is not usable" has to be its own code (2) rather than a message a human might miss, and
     # the two shapes that matter are the ones a stale cache actually takes: a file edited after the manifest was written,
@@ -2479,12 +2639,23 @@ def main(argv):
                     help="read every cited run's ledger and build-guard log from a cache built by gate_entry_cache.py, "
                          "and REFUSE when a cited run is uncached or the manifest disagrees - offline, seconds not forty, "
                          "and never a fallback to the network")
-    ap.add_argument("--mode", default="pre", choices=("pre", "post"),
+    ap.add_argument("--mode", default="pre", choices=("pre", "post", "write"),
                     help="pre (the default): the tree-consistency check that runs before the rows job. post: verify the "
                          "entries against the tree AND against one run's own ledgers, so a moved file fails the run "
                          "instead of locking the run out - see POST MODE at the foot of this file")
     ap.add_argument("--run", default=None,
                     help="with --mode post, the run whose ledgers are the evidence a moved script is re-certified by")
+    ap.add_argument("--script", default=None,
+                    help="with --mode write, the gate script the solo run's entry is about")
+    ap.add_argument("--build-run", default=None,
+                    help="with --mode write, the build run the entry must certify: the solo run's own record has to "
+                         "name it, or the writer refuses")
+    ap.add_argument("--sources-ref", default="HEAD",
+                    help="with --mode write, the tree the closure digest is read from (default HEAD); the run's own "
+                         "bytes are never used, so the entry is comparable with the tree it will be judged on")
+    ap.add_argument("--write", action="store_true",
+                    help="with --mode write, merge the entry into --file; without it the entry is printed and nothing "
+                         "is written, which is how the proposal is reviewed before the readers decide")
     ap.add_argument("--rows-result", default=None,
                     help="with --mode post, the rows job's result (needs.rows.result): a cancelled rows job is "
                          "not-certifiable, never green")
@@ -2575,6 +2746,24 @@ def main(argv):
         build_at = build_record_from_dir(a.build_log_dir)
     else:
         build_at = None
+    if a.mode == "write":
+        if not a.script or not a.run or not a.build_run:
+            print("gate entry: --mode write needs --script, --run and --build-run; it will not guess any of the three")
+            return 2
+        try:
+            entry = entry_from_solo_run(a.script, a.run, a.build_run, ref=a.sources_ref,
+                                        ledger_at=fetcher, build_at=build_at, scripts_dir=a.scripts)
+        except EntryWriteRefused as ex:
+            print("gate entry: REFUSED %s - %s" % (a.script, ex))
+            print("gate entry: no entry written; a refused writer leaves the file as it found it")
+            return 3
+        if not a.write:
+            print(json.dumps(entry, indent=1))
+            print("gate entry: not written (pass --write to merge it into %s). The writer proposes and the readers "
+                  "decide: entry_fields_check.py and --mode pre are what say whether it may land." % a.file)
+            return 0
+        write_entry(entry, a.file)
+        return 0
     if a.mode == "post":
         return post_check(a.workflow, a.file, a.scripts, run=a.run, ledger_at=fetcher, build_at=build_at,
                           rows_result=a.rows_result, run_commit=a.run_commit)
