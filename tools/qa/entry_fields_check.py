@@ -68,6 +68,22 @@ def git(repo, *args):
         return None
 
 
+def rows_naming_problems(entry, repo):
+    """The mixed-ledger rule's reader half, through the one implementation in gate_entry_check.
+
+    An entry that names judgements or rows that measured nothing must not be able to name ones that never happened.
+    The reader that owns that rule is gate_entry_check.rows_naming_problems - the same function --mode pre calls - so
+    there is one rule for what a name has to mean, not two that drift.
+    """
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import gate_entry_check
+    except Exception as ex:                      # a missing module is not a verdict about the entry
+        return [] if not entry.get("rows") else ["%s carries a rows block and the reader for it could not load (%s)"
+                                                 % (entry.get("script") or "?", ex)]
+    return gate_entry_check.rows_naming_problems(entry, root=repo)
+
+
 def problems_for(entry, repo, read_file=None, stale_ok=None):
     """[problem] for one entry, from the tree alone. read_file(path) -> bytes, injected so the self-test can fake it.
 
@@ -152,6 +168,7 @@ def problems_for(entry, repo, read_file=None, stale_ok=None):
         elif tree != entry['product_tree']:
             out.append('%s records product_tree %s but app/ at product_commit %s is %s'
                        % (script, str(entry['product_tree'])[:12], commit, tree[:12]))
+    out.extend(rows_naming_problems(entry, repo))
     return out
 
 
