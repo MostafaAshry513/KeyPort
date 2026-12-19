@@ -746,9 +746,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     /** Sends a pdb command, only to the terminal that debugCurrentFile started. */
     private fun pdbKey(c: String) {
         val t = debugTerm
-        if (t == null || !t.isConnected || !terms.contains(t)) { debugPausedLine = null; say("pdb.notdebug", "Not debugging. Ctrl+F5 starts pdb"); return }
+        if (t == null || !t.isConnected || !terms.contains(t)) { debugPausedLine = null; editor?.postInvalidate(); say("pdb.notdebug", "Not debugging. Ctrl+F5 starts pdb"); return }
         t.sendCommand(c)
-        if (c == "q") { debugTerm = null; debugPausedLine = null }
+        if (c == "q") { debugTerm = null; debugPausedLine = null; editor?.postInvalidate() }
     }
 
     private fun rerunLast() {
@@ -1563,6 +1563,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         ed.redirectKey = { ev -> if (focus == Focus.TERMINAL && ev.action == KeyEvent.ACTION_DOWN) term?.let { it.onKey(ev); true } ?: false else false }
         FoldingLayout.install(ed)
             ed.foldableProvider = { paneRanges(ed) }
+            ed.pausedLineProvider = { debugPausedLine }
             ed.breakpointProvider = { (ed.tag as? Doc)?.breakpoints ?: emptySet() }
             (ed.layout as? FoldingLayout)?.onChange = { snap -> (ed.tag as? Doc)?.setFolds(primary, snap) }
         ed.isFocusableInTouchMode = true
@@ -2060,13 +2061,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 DebugKeys.pausedLine(dt.recentLines(14))?.let { ln ->
                     if (ln != debugPausedLine) {
                         debugPausedLine = ln
+                        editor?.postInvalidate()
                         if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, LspOutcome.debug(ln))
                         say("debug.paused", "Paused at line $ln")
                     }
                 }
                 val pc = DebugKeys.pdbCommand(event.keyCode, event.isShiftPressed)
                 if (pc != null) { pdbKey(pc); return true }
-            } else if (dt.isConnected && debugSawPrompt) { debugTerm = null; debugSawPrompt = false; debugPausedLine = null }   // pdb has ended: F6 cycles focus again
+            } else if (dt.isConnected && debugSawPrompt) { debugTerm = null; debugSawPrompt = false; debugPausedLine = null; editor?.postInvalidate() }   // pdb has ended: F6 cycles focus again
         }
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_F6) { focusNextPart(if (event.isShiftPressed) -1 else 1); return true }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
