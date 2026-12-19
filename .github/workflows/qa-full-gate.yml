@@ -315,6 +315,71 @@ jobs:
             ~/.android/adb*
           key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
 
+      # THE SYSTEM IMAGE IS THE ONE DOWNLOAD THAT GATES EVERY ROW, AND IT WAS NEVER CACHED. The AVD snapshot above is
+      # cached; the SDK package the emulator boots from is not, so every rows job pulled it again through sdkmanager
+      # before it could start. On 2026-12-14 that download died mid-package ("Premature EOF" preparing the Google APIs
+      # x86_64 system image) and run 49416639886 spent a whole job learning nothing: the emulator never booted, the
+      # script never started, and the row gate refused on an empty directory. So it is cached here, with a hand-bumped
+      # version in the key - a truncated restore under a stable key would be a permanent red that reads as a device
+      # fault, which is worse than the transient it replaces.
+      - name: System image cache
+        id: sysimg-cache
+        uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk/system-images
+          key: sysimg-api${{ inputs.api_level || '34' }}-google_apis-x86_64-v1
+
+      # A RESTORE IS NOT TRUSTED UNTIL IT IS CHECKED. package.xml is what sdkmanager itself reads to decide the package
+      # is installed; if it is missing the directory is a partial copy and is deleted so the install below runs. The
+      # three states are three lines, and none of them is silent: restored and valid, restored and invalid, absent.
+      - name: System image - validate the restore, install with one retry
+        env:
+          API: ${{ inputs.api_level || '34' }}
+        run: |
+          set -uo pipefail
+          # THE SAME LITERAL THE CACHE STEP USES, NOT AN ENV FALLBACK. The cache writes
+          # /usr/local/lib/android/sdk/system-images; if this step resolved a different root it would validate a
+          # directory the cache never fills and install into one it never saves - every rows job re-downloading,
+          # silently, which is the cost this whole step exists to remove. One literal in both places, and the line
+          # below prints the directory so the log says which one the cache is actually looking at.
+          root=/usr/local/lib/android/sdk
+          img="$root/system-images/android-$API/google_apis/x86_64"
+          pkg="system-images;android-$API;google_apis;x86_64"
+          echo "system image: looking at $img (cache path /usr/local/lib/android/sdk/system-images)"
+          if [ -f "$img/package.xml" ]; then
+            echo "system image: cache hit, restored and validated at $img - the runner's own install is a no-op"
+            exit 0
+          fi
+          if [ -d "$img" ]; then
+            echo "system image: cache hit but the restore is INVALID ($img/package.xml is missing), deleting it and installing"
+            rm -rf "$img"
+          else
+            echo "system image: cache miss, installing $pkg"
+          fi
+          # THE BINARY THE ACTION ITSELF USES. sdkmanager is on PATH on this runner image; the fallback names the
+          # cmdline-tools location so a PATH change is a named failure rather than "command not found" inside a retry.
+          sdk=$(command -v sdkmanager || true)
+          if [ -z "$sdk" ]; then sdk="$root/cmdline-tools/latest/bin/sdkmanager"; fi
+          if [ ! -x "$sdk" ]; then
+            echo "system image: no sdkmanager on PATH and none at $sdk, so the image cannot be installed"
+            exit 1
+          fi
+          ok=0
+          for i in 1 2; do
+            if "$sdk" --install "$pkg"; then ok=1; break; fi
+            echo "system image: install attempt $i failed, retrying once"
+            sleep 10
+          done
+          if [ "$ok" != 1 ]; then
+            echo "system image: INSTALL FAILED after 2 attempts - the emulator cannot start, so no row in this job can be measured"
+            exit 1
+          fi
+          if [ ! -f "$img/package.xml" ]; then
+            echo "system image: sdkmanager exited 0 but $img/package.xml is still missing, so the package is not installed"
+            exit 1
+          fi
+          echo "system image: installed fresh at $img"
+
       - name: Run split rows on pinned APK
         uses: reactivecircus/android-emulator-runner@v2
         env:
