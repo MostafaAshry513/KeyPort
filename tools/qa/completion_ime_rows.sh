@@ -33,7 +33,19 @@ alive() { adb shell pidof $PKG >/dev/null; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
-. "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+. "$(dirname "$0")/lib/provenance.inc.sh"
+
+# resn IS NOT IN lib/row_cells.inc.sh - it is defined per script, because "the subject was not in this run" is written
+# differently by each file. This one was calling it with no definition anywhere in its closure, so bash printed
+# "resn: command not found" and the block ended instead of writing its NO-SIGNAL rows: helper_defs_check named it on
+# 2026-12-20. The shape is bigfile_rows.sh's: MANUAL with NO-SIGNAL: in front of the evidence, and a crash or a dead
+# app still makes it FAIL rather than an allowance.
+resn() { # id feature evidence : the row's subject was not in this run, so it measured nothing
+  local r=MANUAL
+  if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; mark_written "$1"; row_window_close; }
+   # stamp_provenance: the ledger names the build it measured, in its own words
 stamp_provenance || true
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
