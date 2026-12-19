@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 466 carry a guard, 240 derived, 226 proximity (48%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 72 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1387 rows below, 550 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 818 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1389 rows below, 550 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 820 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1031,10 +1031,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R08-RESTORED | run_f01_f22.sh | 2333 | asserting | - | R8RB | R08 |
 | R08-RESTORED | run_f01_f22.sh | 2335 | manual | - | R8RB (proximity) | R08 |
 | R08-USER-BINDING | run_f01_f22.sh | 2311 | asserting | - | - | R08 |
-| R09-BYTES-CRLF | replace_bytes_rows.sh | 76 | manual | - | - | - |
-| R09-BYTES-CRLF | replace_bytes_rows.sh | 90 | asserting | - | - | - |
-| R09-NOMATCH | replace_bytes_rows.sh | 77 | manual | - | - | - |
-| R09-NOMATCH | replace_bytes_rows.sh | 100 | asserting | - | - | - |
+| R09-BYTES-CRLF | replace_bytes_rows.sh | 85 | manual | - | - | - |
+| R09-BYTES-CRLF | replace_bytes_rows.sh | 100 | asserting | - | - | - |
+| R09-MULTI | replace_bytes_rows.sh | 87 | manual | - | - | - |
+| R09-MULTI | replace_bytes_rows.sh | 123 | asserting | - | - | - |
+| R09-NOMATCH | replace_bytes_rows.sh | 86 | manual | - | - | - |
+| R09-NOMATCH | replace_bytes_rows.sh | 110 | asserting | - | - | - |
 | R09-REPLACE | run_f01_f22.sh | 2291 | asserting | - | - | R09 |
 | R09-UNDO | run_f01_f22.sh | 2293 | asserting | - | - | R09 |
 | R11A-CTL-PALETTE | r11a_hunk_rows.sh | 305 | control | - | - | - |
