@@ -736,11 +736,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PERSIST-KILL-KIND | persist_rows.sh | 284 | manual | - | - | F20 |
 | PERSIST-REOPEN | persist_rows.sh | 316 | asserting | - | LSP_N | F20 |
 | PERSIST-UNSAVED | persist_rows.sh | 348 | asserting | - | - | F20 |
-| PICKER-CANCEL-RELEASE | picker_guard_rows.sh | 80 | asserting | - | - | F03 |
-| PICKER-FILE-CANCEL-RELEASE | picker_guard_rows.sh | 95 | asserting | - | - | F03 |
-| PICKER-ONE-LAUNCH | picker_guard_rows.sh | 63 | asserting | - | - | F03 |
-| PICKER-ONE-LAUNCH | picker_guard_rows.sh | 66 | manual | - | - | F03 |
+| PICKER-CANCEL-RELEASE | picker_guard_rows.sh | 86 | asserting | - | - | F03 |
+| PICKER-FILE-CANCEL-RELEASE | picker_guard_rows.sh | 101 | asserting | - | - | F03 |
 | PICKER-ONE-LAUNCH | picker_guard_rows.sh | 69 | asserting | - | - | F03 |
+| PICKER-ONE-LAUNCH | picker_guard_rows.sh | 72 | manual | - | - | F03 |
+| PICKER-ONE-LAUNCH | picker_guard_rows.sh | 75 | asserting | - | - | F03 |
 | PICKER-URI-ENTER | picker_initial_uri_probe.sh | 92 | manual | - | - | - |
 | PICKER-URI-ENTER | picker_initial_uri_probe.sh | 101 | manual | - | - | - |
 | PICKER-URI-ENTER | picker_initial_uri_probe.sh | 107 | manual | - | - | - |
