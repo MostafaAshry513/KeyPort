@@ -140,6 +140,54 @@ palband() { # $1 = dump : the palette's own band, as the smallest node that encl
   # quote-aware, and its reader answers nothing when two nodes carry the label rather than picking one of them.
   text_attrs_enclosing "$OUT/$1.xml" '^Close palette$' || printf '0 0 0 0\n'
 }
+tree_column() { # $1 = dump : "edge|row-text|row-box|column-box" for the file tree's own column, or "0|no tree row|none|none"
+  # A PREDICATE THAT GREPS ANY TEXT NODE CAN ALWAYS REACH A SURFACE THE CLAIM DOES NOT NAME, and this one did: L8 took the max
+  # right edge over every node whose text CONTAINED fold.py or kpproj, so on run 50475644629 it measured the tab strip - the open
+  # document's own label, which is not the tree - and published 82% of the window as the tree's width. Two rules replace it:
+  # a TREE ROW is a node whose own text IS a tree name (not one that carries the name inside something longer), and the COLUMN
+  # is the smallest node that encloses that row, because a panel edge is a container's edge while a name is shorter than its
+  # panel. When the only enclosing box is the window, the dump does not separate the tree from the screen and this says so.
+  # TWO INDEPENDENTLY LOCATED READINGS OR NO NUMBER. The column comes from the tree row's containment; the witness comes from
+  # the editor's own left edge, found by class. A column that reaches past that edge is not a column, and a dump with no editor
+  # node has no witness at all - both are NO-SIGNAL rather than a published width.
+  # It is a function so the control below reads the SAME code: a control with its own copy proves nothing about this reader.
+  python3 - "$1" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read()
+# THE NODE PARSE IS THE ONE THIS ROW ALREADY CARRIED, deliberately: it is a named entry in window_lint's baseline, and a tree
+# row's name cannot contain the '>' that makes that pattern truncate. What was wrong here was the PREDICATE, not the parse.
+nodes=[]; edleft=None
+for m in re.finditer(r'<node [^>]*text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x):
+    nodes.append((m.group(1),)+tuple(map(int,m.groups()[1:])))
+# THE EDITOR'S OWN LEFT EDGE IS THE INDEPENDENT WITNESS, and it is found by class rather than by geometry: the app's editor
+# is io.github.rosemoe.sora.widget.CodeEditor in every dump this harness has taken. A column that reaches past the editor's
+# left edge is not a column - it is the editor, or the screen - and no number is published from one reading alone.
+for m in re.finditer(r'<node [^>]*class="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x):
+    if 'CodeEditor' in m.group(1):
+        x1=int(m.group(2))
+        edleft=x1 if edleft is None else min(edleft,x1)
+rows=[n for n in nodes if n[0] in ('kpproj','fold.py')]
+if not rows:
+    print('0|no tree row|none|none'); sys.exit(0)
+# THE LEFTMOST ROW IS THE TREE'S: the tree is the leftmost column of the window and the tab strip is to its right. The row it
+# picks is printed, so a wrong pick shows up in the cell instead of being averaged away by a max over every match.
+a=min(rows,key=lambda n:(n[1],n[2]))
+box=lambda n:(n[1],n[2],n[3],n[4])
+# THE COLUMN SPANS THE ROW AND CONTAINS ITS LEFT EDGE. Strict containment (the row's whole box inside the candidate) is not
+# required: a Compose row's label can be measured past its parent's edge, and a container that clips it is still the column.
+# What IS required is the row's left edge inside the candidate, which is what keeps the 46dp rail (left of the tree, taller
+# than it, and a smaller box than the column) from being read as the tree.
+outer=[n for n in nodes if box(n)!=box(a) and n[1]<=a[1] and n[3]>=a[1] and n[2]<=a[2] and n[4]>=a[4]]
+col=min(outer,key=lambda n:(n[3]-n[1])*(n[4]-n[2])) if outer else a
+if edleft is None:
+    wit='no editor node'
+elif col[3] > edleft:
+    wit='column-overlaps-editor:%d>%d' % (col[3],edleft)
+else:
+    wit='editor-left=%d' % edleft
+print('%d|%s|[%d,%d][%d,%d]|[%d,%d][%d,%d]|%s' % (col[3],a[0],a[1],a[2],a[3],a[4],col[1],col[2],col[3],col[4],wit))
+PYX
+}
 screenwh() { python3 - "$OUT/$1.xml" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read()
@@ -383,33 +431,47 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   fg_wait $PKG >/dev/null && FG7=1 || FG7=0
   res L7$T "landscape completion popup after typing 'pri' (KeyPort in the foreground=$FG7; judge: popup inside the editor area, not under the keyboard/status bar, readable)" $FG7 "L7$T-completion.png (REQUIRED screenshot judgment)"
   key esc; sleep 1; key esc; sleep 1
-  # L8 THE FILE TREE AT THE APP'S OWN RULE, NOT THE ROW'S 45%. The 45% was the row author's judgement with nothing behind it (merge
-  # 94bcf668). MainActivity.kt:1300 sets layoutPanel = (screenWidthDp * 0.28f).coerceIn(160f, 360f) and :1305 logs it with the 46dp rail
-  # that always stays, so the app's own line is the assertion: panel == clamp(0.28*w, 160, 360), land=1, and the tree's right edge near
-  # (panel + rail) x density. The right edge is taken only from nodes that START in the left half, because in landscape the editor shows
-  # the same file and its text extent is not the tree - that is what made pass B read 82%.
+  # L8 THE FILE TREE AT THE APP'S OWN RULE, NOT A NUMBER THE ROW AUTHOR CHOSE. The 45% was the row author's judgement with
+  # nothing behind it (merge 94bcf668). MainActivity.kt:1300 sets layoutPanel = (screenWidthDp * 0.28f).coerceIn(160f, 360f) and
+  # :1305 logs it with the 46dp rail that always stays, so the app's own line is the assertion: panel == clamp(0.28*w, 160, 360),
+  # land=1, and the tree's right edge near (panel + rail) x density.
+  #
+  # THE MEASUREMENT IS THE TREE COLUMN'S, AND THE CELL NAMES THE NODE IT READ. This row used to take the max right edge over every
+  # node whose text CONTAINED fold.py or kpproj and that started in the left half, and that predicate can reach a surface the claim
+  # does not name: the tab strip shows the open file's name too, so the row published the tab band as the tree's width - the same
+  # class as TT5 (read TT4's pre-tap dump) and PTY12 (greps text a profile need not emit). Two rules now: a TREE ROW is a node
+  # whose own text IS a tree name, not one that carries the name inside something longer; and the COLUMN is the smallest node that
+  # encloses that row, because a panel edge is a container's edge and a name is shorter than its panel. If the only enclosing box
+  # is the window, the dump does not separate the tree from the screen and the row says so rather than publishing the window width.
   want_open; sleep 1; dump L8$T >/dev/null; shot L8$T-tree
   LAY=$(grep -o 'layout w=[0-9]* h=[0-9]* land=[01].*rail=46' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
   WDP=$(printf '%s' "$LAY" | sed -n 's/.*w=\([0-9]*\).*/\1/p')
   PANEL=$(printf '%s' "$LAY" | sed -n 's/.*panel=\([0-9]*\).*/\1/p')
   LANDLOG=$(printf '%s' "$LAY" | sed -n 's/.* land=\([01]\).*/\1/p')
   DENS=$(adb shell wm density 2>/dev/null | grep -o '[0-9]*' | tail -1); DENS=${DENS:-420}
-  TR=$(python3 - "$OUT/L8$T.xml" "$W" <<'PYX'
-import re,sys
-x=open(sys.argv[1],errors='ignore').read(); half=int(sys.argv[2])//2; r=0
-for m in re.finditer(r'<node [^>]*text="[^"]*(fold\.py|kpproj)[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x):
-    if int(m.group(2)) < half: r=max(r,int(m.group(4)))
-print(r)
-PYX
-)
-  { printf 'tree_layout_line=%s\ntree_width_dp=%s\ntree_panel_dp=%s\ntree_land_log=%s\ntree_density=%s\ntree_right_edge=%s\n' \
-      "${LAY:-none}" "${WDP:-}" "${PANEL:-}" "${LANDLOG:-}" "$DENS" "${TR:-0}" >> "$OUT/paths.txt"; }
+  TRLINE=$(tree_column "$OUT/L8$T.xml")
+  [ -n "$TRLINE" ] || TRLINE="0|no tree row|none|none"   # a reader that printed nothing measured nothing
+  TR_EDGE=${TRLINE%%|*}; TR_REST=${TRLINE#*|}
+  TR_ROW_TXT=${TR_REST%%|*}; TR_REST=${TR_REST#*|}
+  TR_ROW_BOX=${TR_REST%%|*}; TR_REST=${TR_REST#*|}
+  TR_COL_BOX=${TR_REST%%|*}; TR_WIT=${TR_REST#*|}
+  { printf 'tree_layout_line=%s\ntree_width_dp=%s\ntree_panel_dp=%s\ntree_land_log=%s\ntree_density=%s\ntree_right_edge=%s\ntree_row_node=%s\ntree_row_bounds=%s\ntree_column_bounds=%s\n' \
+      "${LAY:-none}" "${WDP:-}" "${PANEL:-}" "${LANDLOG:-}" "$DENS" "${TR_EDGE:-0}" "$TR_ROW_TXT" "$TR_ROW_BOX" "$TR_COL_BOX" >> "$OUT/paths.txt"; }
+  MEASURED="the smallest node enclosing the tree row '$TR_ROW_TXT' $TR_ROW_BOX gives a column of $TR_COL_BOX, right edge x=$TR_EDGE of width $W"
   if [ -z "$LAY" ] || [ -z "${PANEL:-}" ] || [ -z "${WDP:-}" ]; then
-    resn L8$T "landscape file tree: the app's own layout line is not in this window, so the panel width it reports cannot be compared (measured right edge x=$TR of width $W)" "L8$T-tree.png paths.txt"
+    resn L8$T "landscape file tree: the app's own layout line is not in this window, so the panel width it reports cannot be compared ($MEASURED)" "L8$T-tree.png paths.txt"
+  elif [ "${TR_EDGE:-0}" = 0 ]; then
+    resn L8$T "landscape file tree: no node in this dump carries a tree row's own text (kpproj or fold.py), so there is no row to measure the column from" "L8$T-tree.png paths.txt"
+  elif [ "${TR_WIT:-}" = "no editor node" ]; then
+    resn L8$T "landscape file tree: this dump carries no editor node (io.github.rosemoe.sora.widget.CodeEditor), so the column cannot be checked against the editor's own left edge - the witness is missing and $MEASURED is one reading, not two" "L8$T-tree.png paths.txt"
+  elif [ "${TR_WIT#column-overlaps-editor:}" != "$TR_WIT" ]; then
+    resn L8$T "landscape file tree: the column's right edge reaches past the editor's own left edge (${TR_WIT#column-overlaps-editor:}), so what it measured is not a column - $MEASURED" "L8$T-tree.png paths.txt"
+  elif [ "${TR_EDGE:-0}" -ge "$((W - 2))" ]; then
+    resn L8$T "landscape file tree: the only node enclosing the tree row is the window itself, so this dump does not separate the tree column from the screen and the width it reports is the screen's" "L8$T-tree.png paths.txt"
   else
     EXPECT=$(python3 -c "w=int('$WDP'); print(round((max(160,min(360,int(w*0.28)))+46)*$DENS/160))")
-    OK=$(python3 -c "w=int('$WDP'); p=max(160,min(360,int(w*0.28))); tr=int('${TR:-0}'); e=int('$EXPECT'); print(1 if tr>0 and p==int('$PANEL') and int('${LANDLOG:-0}')==1 and abs(tr-e)<=max(12,e*0.10) else 0)")
-    res L8$T "landscape file tree at the app's own rule: the app logs w=${WDP}dp land=${LANDLOG} panel=${PANEL}dp rail=46, so the tree should end near ${EXPECT}px at density ${DENS}; measured right edge x=$TR of width $W (nodes that start in the left half only)" "$OK" "L8$T-tree.png paths.txt"
+    OK=$(python3 -c "w=int('$WDP'); p=max(160,min(360,int(w*0.28))); tr=int('${TR_EDGE:-0}'); e=int('$EXPECT'); print(1 if tr>0 and p==int('$PANEL') and int('${LANDLOG:-0}')==1 and abs(tr-e)<=max(12,e*0.10) else 0)")
+    res L8$T "landscape file tree at the app's own rule: the app logs w=${WDP}dp land=${LANDLOG} panel=${PANEL}dp rail=46, so the tree should end near ${EXPECT}px at density ${DENS}; $MEASURED" "$OK" "L8$T-tree.png paths.txt"
   fi
   want_close
   # L9 rotate back and forth: state kept, no crash
@@ -457,6 +519,17 @@ fi
 
 adb shell wm size reset; adb shell wm density reset
 adb shell settings put system user_rotation 0
+
+# ===== L8CTL: THE TREE-COLUMN READER JUDGED ON TWO LITERAL SCREENS. A control that only ever sees the real dump proves nothing:
+# the screen that produced the defect is a tab strip carrying the open file's name and a status line carrying the project's
+# path, and both are strings the old predicate took for the tree. Here the tree column is known by construction, so a reader
+# that returns the tab's edge or the status line's edge is caught without a device.
+printf '%s' '<node text="" bounds="[0,0][2400,1080]"><node text="" bounds="[0,0][121,1080]"/><node text="● fold.py" bounds="[1778,33][1917,99]"/><node text="" bounds="[121,0][775,1080]"><node text="kpproj" bounds="[140,200][700,260]"/><node text="fold.py" bounds="[200,260][502,320]"/></node><node text="/sdcard/Download/kpproj/fold.py" bounds="[0,1050][2300,1080]"/><node text="" class="io.github.rosemoe.sora.widget.CodeEditor" bounds="[775,0][2400,1080]"/></node>' > "$OUT/ctl-l8-tab.xml"
+printf '%s' '<node text="" bounds="[0,0][2400,1080]"><node text="kpproj" bounds="[140,200][858,260]"/><node text="" class="io.github.rosemoe.sora.widget.CodeEditor" bounds="[121,0][2400,1080]"/></node>' > "$OUT/ctl-l8-window.xml"
+CTLTAB=$(tree_column "$OUT/ctl-l8-tab.xml"); CTLWIN=$(tree_column "$OUT/ctl-l8-window.xml")
+CTL8=$([ "${CTLTAB%%|*}" = 775 ] && [ "${CTLTAB##*|}" = "editor-left=775" ] && [ "${CTLWIN%%|*}" = 2400 ] && [ "${CTLWIN##*|}" = "column-overlaps-editor:2400>121" ] && echo 1 || echo 0)
+res L8CTL "the tree-column reader measures the tree's own column: on a screen whose tab strip and status line both carry the file's name it returns the column edge 775 rather than the tab's 1917, the status line's 2300 or the 46dp rail's 121, and on a screen where the only box spanning the row is the window it returns the window" $CTL8 \
+  "two literal screens read by the same function the L8 rows read: ctl-l8-tab.xml -> $CTLTAB, ctl-l8-window.xml -> $CTLWIN"
 
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 kill $LCPID 2>/dev/null

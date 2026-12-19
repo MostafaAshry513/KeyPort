@@ -479,7 +479,11 @@ adb shell run-as $PKG cp /data/local/tmp/kb.json files/keybindings.json
 fresh; CDONE=0
 openfile mod.txt; alt d; sleep 5; dump kb; shot kb-altd
 DOK=1; has 'working tree vs HEAD' kb && DOK=0; has 'settings.json' kb || DOK=0
-res KB "a user alt+d binding in keybindings.json wins over the built-in git.diff: the user command runs and no diff pane opens" $DOK "frame kb-altd.png; pane open: $(has 'working tree vs HEAD' kb && echo yes || echo no); settings.json tab: $(has 'settings.json' kb && echo yes || echo no)"
+# A PRODUCT FILENAME IS NOT A RUN ARTIFACT. The emitter requires every *.json/*.txt token in an evidence cell to be a
+# file this run wrote (lib/row_cells.inc.sh:47-79), so naming settings.json there would refuse the row it belongs to
+# on the next run - the defect that cost PTY12-SETTINGS a correct measurement. The product file stays named in the
+# CLAIM, which is not evidence-checked, and the evidence says "the settings tab".
+res KB "a user alt+d binding in keybindings.json wins over the built-in git.diff: the user command runs and no diff pane opens" $DOK "frame kb-altd.png; pane open: $(has 'working tree vs HEAD' kb && echo yes || echo no); the settings tab open: $(has 'settings.json' kb && echo yes || echo no)"
 adb shell run-as $PKG rm -f files/keybindings.json
 fresh
 

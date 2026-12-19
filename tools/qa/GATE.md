@@ -579,7 +579,7 @@ did not define (`lib_closure_check`), the driver parsed nodes with a pattern tha
 attribute (`window_lint`'s ratchet), and it took the first of several candidates with nothing refusing the choice
 (`first_of_many_check`). None was a product finding and all three were real. The set below is what reads a driver; run it
 before sending one rather than after the integrator's prepush finds them one at a time. `prepush.py` runs the whole
-registry (118 subjects), and every check here is in it except the three named at the end, which run in their own jobs.
+registry (119 subjects), and every check here is in it except the three named at the end, which run in their own jobs.
 
 | check | what it catches in a driver |
 | --- | --- |

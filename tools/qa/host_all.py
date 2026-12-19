@@ -134,6 +134,10 @@ CHECKS = [
     # A WINDOW IS WHAT MAKES A CRASH READING ABOUT THIS ROW. The capture grows all run, so an unwindowed read reports a
     # later row's crash as this one's. Second rule: a node parse that stops at a '>' inside an attribute.
     ('evidence windows', bash('python3 tools/qa/window_lint.py --self-test && python3 tools/qa/window_lint.py'), {}),
+    # A PRODUCT FILENAME IN AN EVIDENCE CELL IS A ROW THAT REFUSES ITSELF. The emitter requires every *.json/*.txt
+    # token in a cell to be a file this run wrote, so a cell naming settings.json turns a correct measurement into
+    # NO-SIGNAL (PTY12-SETTINGS, 2026-12-19). The population is the names the product's own sources carry.
+    ('evidence product names', bash('python3 tools/qa/evidence_product_name_lint.py --self-test && python3 tools/qa/evidence_product_name_lint.py'), {}),
     # THE ENCLOSING-NODE READER IS A CASE BEFORE IT IS A CONVERSION. It answers a box the palette-band row measures
     # with, and its empty answers are the ones a row must name rather than read as zeroes.
     ('enclosing node reader', bash('bash tools/qa/text_attrs_selftest.sh'), {}),

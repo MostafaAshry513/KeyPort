@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Reject an evidence cell that names a file the PRODUCT owns, because the emitter will refuse the row it belongs to.
+
+WHY THIS EXISTS
+  On 2026-12-19 PTY12-SETTINGS measured its Ctrl+, chord correctly and was written NO-SIGNAL anyway.
+  lib/row_cells.inc.sh's row_evidence_missing treats every *.json/*.txt/*.png/*.xml/*.md/*.raw token in an evidence
+  cell as a file THIS RUN WROTE and requires it to exist and be non-empty, and the cell carried "settings.json" - the
+  app's own file, named as if it were an artifact. res() looked for fo-out/settings.json, found nothing, and refused a
+  PASS the row could stand on. diff_frames' KB row carried the same token and had not run since.
+
+  The rule that separates the two kinds of name is not "does it look like a file" - both do - but "does the product's
+  own source name it". settings.json is a string literal in the app; a2.txt is not. That is what this reads.
+
+WHAT IT DOES NOT FLAG
+  A fixture the row itself writes into the output directory (r11a_hunk_rows.sh cites two.txt, viewer_fit.sh cites
+  big12.txt, and both write those names into $OUT): those are cited because the run wrote them, which is exactly what
+  the emitter asks for. And the CLAIM is never judged: naming the product's file there is how a row says what it
+  measured, and the claim is not evidence-checked.
+
+  IT FAILS CLOSED ON A TREE IT CANNOT READ. No app/ sources means no population, which is not a clean tree - that is a
+  NO-SIGNAL and its own exit code, the same way evidence_cell_lint refuses a scan that judged nothing.
+
+USAGE
+  evidence_product_name_lint.py [--root .] [--list] [--self-test]
+"""
+import argparse
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import emitter_args_check as eac  # noqa: E402  (the one argument splitter these checks share)
+
+EMITTERS = ("res", "resn", "resm", "resnc", "resq")
+# ONLY THE EMITTERS THAT RUN row_evidence_missing ARE A RED. res and resm call it (lib/row_cells.inc.sh:165, :222);
+# resn does not, so a resn cell naming a product file is refused by nothing today. It is still a trap - convert that row
+# to res and it breaks on its next run - so the count travels in the summary as a latent list that does not fail.
+CHECKED = ("res", "resm")
+# THE SAME EXTENSIONS THE EMITTER TREATS AS CITATIONS. A token with another extension is not a citation at all, so
+# flagging it here would be a finding the emitter never acts on.
+ARTIFACT = re.compile(r"^[A-Za-z0-9_.-]+\.(?:json|txt|png|xml|md|raw)$")
+LITERAL = re.compile(r'"([A-Za-z0-9_.-]+\.(?:json|txt|png|xml|md|raw))"')
+
+
+def product_names(root):
+    """{filename} for every artifact-shaped name the product's own sources carry as a string literal."""
+    out = set()
+    app = os.path.join(root, "app")
+    for dirpath, _dirs, files in os.walk(app):
+        for f in files:
+            if not f.endswith((".kt", ".java", ".xml")):
+                continue
+            try:
+                src = open(os.path.join(dirpath, f), errors="replace").read()
+            except OSError:
+                continue
+            out.update(m.group(1) for m in LITERAL.finditer(src))
+    return out
+
+
+def strip_substitutions(text):
+    """The cell's own words, without the command substitutions inside it.
+
+    THE CHECK RUNS ON THE EXPANDED CELL AT RUN TIME, so a token inside $(...) is not part of the cell's text: the row
+    that writes "the settings tab open: $(has 'settings.json' kb && echo yes || echo no)" publishes "... open: yes", and
+    the emitter reads that. Reading the source without this would red a row for the way it computes its evidence - the
+    same mistake the emitter's own glob rule was written to avoid. Nested substitutions are removed from the inside out.
+    """
+    prev = None
+    while prev != text:
+        prev = text
+        text = re.sub(r"\$\([^()]*\)", " ", text)
+    return text
+
+
+def tokens(evidence):
+    """The citation-shaped tokens in one evidence cell, as the emitter would read them."""
+    out = []
+    for raw in re.split(r"[\s;]+", evidence or ""):
+        tok = raw.strip(".,;:()'\"")
+        if tok and ARTIFACT.match(tok):
+            out.append(tok)
+    return out
+
+
+def writes(src, tok):
+    """True when the script puts this name in the output directory itself, which is what makes citing it legitimate."""
+    return ("$OUT/" + tok) in src or ("${OUT}/" + tok) in src
+
+
+def judge(src, names):
+    """(findings, latent) - cells that cite a product filename the row never wrote, split by whether the emitter checks.
+
+    findings are (line, row_id, token) from res/resm: those refuse the row on its next run. latent are the same shape
+    from the emitters that do not run the evidence check, kept apart so the check does not red a tree for a cell that
+    is harmless until somebody changes the row.
+    """
+    found, latent = [], []
+    for line, name, _argc, row_id, args in eac.call_sites(src):
+        if name not in EMITTERS:
+            continue
+        ev = (args[-1] or "").strip()
+        if len(ev) >= 2 and ev[0] == ev[-1] and ev[0] in "\"'":
+            ev = ev[1:-1]
+        for tok in tokens(strip_substitutions(ev)):
+            if tok in names and not writes(src, tok):
+                (found if name in CHECKED else latent).append((line, row_id, tok))
+    return found, latent
+
+
+def scan(root, names):
+    """(findings, judged) - and the second number is not decoration: a scan that judged nothing prints like a clean
+    tree, so the count travels with the result."""
+    qa = os.path.join(root, "tools", "qa")
+    cache = {}
+    inc = eac.includers(qa, cache)
+    found = []
+    latent = []
+    judged = 0
+    for path in eac.scripts(qa):
+        try:
+            src = open(path, errors="replace").read()
+        except OSError:
+            continue
+        for line, name, argc, row_id, args in eac.call_sites(src):
+            if name not in EMITTERS:
+                continue
+            res = eac.arity_resolved(path, src, name, inc, cache)
+            if res is None:
+                continue            # the emitter is supplied at run time, so this site has no arity to judge it by
+            declared, lowest = res
+            if argc > declared or argc < lowest:
+                continue            # a short or over-long call is emitter_args_check's subject, not this one
+            judged += 1
+        f, lat = judge(src, names)
+        for line, row_id, tok in f:
+            found.append((os.path.relpath(path, qa), line, row_id, tok))
+        for line, row_id, tok in lat:
+            latent.append((os.path.relpath(path, qa), line, row_id, tok))
+    return found, latent, judged
+
+
+def self_test():
+    cases = []
+    names = {"settings.json", "keybindings.json", "two.txt"}
+    # 1. a product filename in the evidence cell, never written by the row: the defect this exists for
+    cases.append(("a product filename in the evidence cell is a red",
+                  judge('res X "claim" 1 "frame a1.png; settings.json tab: yes"', names),
+                  ([(1, "X", "settings.json")], [])))
+    # 2. the same name written into the output directory by the row itself: legitimate, and must stay green
+    cases.append(("a fixture the row writes into the output directory stands",
+                  judge('res X "claim" 1 "frame a1.png; two.txt listing"\nprintf x > "$OUT/two.txt"', names), ([], [])))
+    # 3. a name the product never mentions: an ordinary artifact
+    cases.append(("an artifact name the product never mentions is not a finding",
+                  judge('res X "claim" 1 "frame a1.png a2.txt"', names), ([], [])))
+    # 4. the product name in the CLAIM only: that is how a row says what it measured, and the claim is not judged
+    cases.append(("a product filename in the claim is not evidence",
+                  judge('res X "opens settings.json" 1 "frame a1.png"', names), ([], [])))
+    # 5. a second product name, so the rule is not one hard-coded string
+    cases.append(("a second product filename is caught the same way",
+                  judge('resm X "claim" 1 "no keybindings.json in the dump (a3.txt)"', names),
+                  ([(1, "X", "keybindings.json")], [])))
+    # 6. a product name inside a command substitution is not part of the cell: the run publishes what the command prints
+    cases.append(("a product name inside $(...) is not the cell's own text",
+                  judge("res X \"claim\" 1 \"the settings tab open: $(has 'settings.json' kb && echo yes)\"",
+                        names), ([], [])))
+    # 7. the same cell on a resn: no evidence check runs there, so it is latent and must not fail the tree
+    cases.append(("the same cell on a resn is latent, not a red",
+                  judge('resn X "claim" "no keybindings.json in the dump (a3.txt)"', names),
+                  ([], [(1, "X", "keybindings.json")])))
+    bad = 0
+    for name, got, want in cases:
+        ok = got == want
+        print("  %s %s" % ("ok  " if ok else "FAIL", name))
+        if not ok:
+            print("       got  %r\n       want %r" % (got, want))
+            bad += 1
+    print("evidence product names self-test: %d passed, %d failed" % (len(cases) - bad, bad))
+    return 0 if bad == 0 else 1
+
+
+def main(argv):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--root", default=".")
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--self-test", action="store_true")
+    a = ap.parse_args(argv)
+    if a.self_test:
+        return self_test()
+    names = product_names(a.root)
+    if not names:
+        print("evidence product names: no product sources under app/, so the population of names this check is about "
+              "is empty - nothing was checked, and that is not a clean tree")
+        return 2
+    found, latent, judged = scan(a.root, names)
+    if a.list:
+        for f, n, rid, tok in found + latent:
+            print("%s:%d  %s  cites %s" % (f, n, rid, tok))
+        return 0
+    for f, n, rid, tok in found:
+        print("::error file=tools/qa/%s,line=%d::row %s cites %s in its evidence cell, and the product's own source "
+              "names that file - the emitter will look for it in this run's output directory, find nothing, and turn "
+              "the row into NO-SIGNAL. Name the product file in the claim and the artifact in the evidence"
+              % (f, n, rid, tok))
+    if judged == 0:
+        print("evidence product names: 0 call site(s) judged - a scan that looked at nothing is not a clean tree, so "
+              "this is a red and not a pass")
+        return 1
+    if found:
+        print("evidence product names: %d call site(s) judged, %d evidence cell(s) cite a product filename the row "
+              "never wrote, against %d product name(s) the app's sources carry%s"
+              % (judged, len(found), len(names),
+                 "; %d more on a resn, which runs no evidence check and would break if the row became res" % len(latent)
+                 if latent else ""))
+        return 1
+    print("evidence product names: %d call site(s) judged against %d product name(s), no evidence cell cites one the "
+          "row never wrote%s" % (judged, len(names),
+                                 "; %d latent on a resn" % len(latent) if latent else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
