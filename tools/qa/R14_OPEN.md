@@ -12,10 +12,14 @@ Two costs, one visible and one not:
 
 - **Visible**: on a phone, with a small viewport and no gutter mark, "where am I" is answered only by reading pdb's
   own prompt in the terminal, which draws on a canvas and cannot be selected or read back.
-- **Invisible**: it is the reason DBG5 (Shift+F11, step out) is MANUAL. pdb treats `r` from a body line containing a
-  call as entering that call, so marker files cannot tell "returned from f" from "still inside open()". With the
-  current line exposed - a node the row can read, and a highlight the user can see - step-out becomes assertable:
-  step out of f and the current line is the one after the call.
+- **Invisible**: it was the reason DBG5 (Shift+F11, step out) was MANUAL. pdb treats `r` from a body line containing
+  a call as entering that call, so marker files cannot tell "returned from f" from "still inside open()". **Done**:
+  the app now reads the paused line from pdb's frame line (`DebugKeys.pausedLine`), logs
+  `op=debug result=paused line=N` and puts "Paused at line N" on the status line. DBG5 now asserts that the paused
+  line after Shift+F11 is the line after the call, with its own control.
+- **Still open**: the gutter highlight. The user can read the line on the status line, but the message is cleared by
+  the next key (by design - it takes the hint's place), so the durable, glanceable mark in the gutter that VS Code
+  draws is still missing.
 
 Shape when someone builds it: the debug terminal already parses pdb output for its prompt (`debugSawPrompt`); the
 stopped line is in the same stream (`> /path/file.py(12)f()`), so the parse exists. What is missing is (a) carrying
