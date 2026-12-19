@@ -396,7 +396,10 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         // reader is never left comparing a laid-out y with an anchor-estimated one.
         int popupY = -1, popupH = -1;
         String posSrc = "view";
-        View posContent = getContentView();
+        // The panel's list view is the only content this class can reach - the popup window itself is managed by the
+        // layout, not by this class - so its bounds are the list's rather than the card's padding. That is the box a row
+        // compares against the caret and the keyboard anyway, and posSrc says the number came from it.
+        View posContent = layout == null ? null : layout.getCompletionList();
         if (posContent != null && posContent.getHeight() > 0) {
             int[] popupLoc = new int[2];
             posContent.getLocationOnScreen(popupLoc);
