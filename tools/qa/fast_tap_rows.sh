@@ -101,7 +101,11 @@ LCPID=$!
 trap 'kill $LCPID 2>/dev/null' EXIT
 AFG=$(storage_grant | grep -c 'allow' || true)
 DOCURI='content://com.android.externalstorage.documents/document/primary%3ADocuments%2Fkpproj%2Ffold.py'
-adb shell am start -a android.intent.action.VIEW -d "'$DOCURI'" -t text/x-python -n $PKG/.MainActivity >/dev/null
+# THE READ GRANT IS THE WHOLE TRICK. Run 50553086407 sent the intent without it and the app answered on screen with
+# "Cannot open file - No permission to read this file. The app that sent it did not grant read access (SecurityException)":
+# a SAF document URI is not readable just because the caller holds the all-files appop, it is readable because the sender
+# granted the read, which is what a tap in Documents does and what --grant-read-uri-permission reproduces.
+adb shell am start --grant-read-uri-permission -a android.intent.action.VIEW -d "'$DOCURI'" -t text/x-python -n $PKG/.MainActivity >/dev/null
 sleep 6
 ST_WARM_LINE=$(STLINE)
 LANG_WARM=$(LANG_OF "$ST_WARM_LINE")
