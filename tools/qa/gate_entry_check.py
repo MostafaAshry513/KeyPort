@@ -493,7 +493,7 @@ def parse_results(text):
     cell is the row's own evidence sentence, and its first word is not a cause declaration.
     """
     out = {"pass": 0, "manual": 0, "fail": 0, "no_signal": 0, "invalid": 0, "precondition": 0,
-           "no_signal_ids": [], "no_signal_tokens": {}, "no_signal_uncoverable": [], "fail_ids": [],
+           "no_signal_ids": [], "manual_ids": [], "no_signal_tokens": {}, "no_signal_uncoverable": [], "fail_ids": [],
            "invalid_ids": [], "precondition_ids": [], "ids": []}
     for line in (text or "").splitlines():
         line = line.strip()
@@ -554,6 +554,9 @@ def parse_results(text):
             out["fail_ids"].append(rid)
         elif status == "MANUAL":
             out["manual"] += 1
+            # NAMED, BECAUSE AN ENTRY HAS TO BE ABLE TO SAY WHAT IT DOES NOT COVER. A judgement is a real row that
+            # measured a human's look rather than a predicate; an entry that only counted it would read as a pass count.
+            out["manual_ids"].append(rid)
         else:
             out["invalid"] += 1
             out["invalid_ids"].append(rid)
@@ -838,12 +841,30 @@ def entry_from_solo_run(script, run, build_run, ref="HEAD", ledger_at=None, buil
     wrote = list(led.get("ids") or [])
     if not wrote:
         raise EntryWriteRefused("the artifact holds no row lines for %s, so there is nothing to certify" % script)
-    not_pass = (led.get("fail") or 0) + (led.get("manual") or 0) + (led.get("no_signal") or 0)         + (led.get("invalid") or 0) + (led.get("precondition") or 0)
-    if not_pass or (led.get("pass") or 0) != len(wrote):
-        named = (led.get("fail_ids") or []) + (led.get("no_signal_ids") or []) \
-            + (led.get("invalid_ids") or []) + (led.get("precondition_ids") or [])
-        raise EntryWriteRefused("only %d of %d row(s) are PASS (%d not: %s), and an entry certifies a measured pass"
-                                % (led.get("pass") or 0, len(wrote), not_pass, ", ".join(named[:6]) or "statuses unread"))
+    # AN ENTRY IS A RECORD OF A RUN, NOT A CLAIM THAT EVERY ROW IN THE SCRIPT MEASURED. Only a FAIL makes a run not a
+    # pass. A MANUAL row is a judgement somebody made and a NO-SIGNAL row measured nothing at all: both are written into
+    # the entry by name, with their counts, so a reader comparing entry to tree sees "24 of 29, 5 judgements named"
+    # instead of either refusing a legitimate script or reading 29 passes. The counts are computed here, never taken
+    # from the caller, and a count that disagrees with the ids it names is a refusal - otherwise the sentence and the
+    # list would describe different runs.
+    fail = (led.get("fail") or 0) + (led.get("invalid") or 0) + (led.get("precondition") or 0)
+    if fail:
+        named = (led.get("fail_ids") or []) + (led.get("invalid_ids") or []) + (led.get("precondition_ids") or [])
+        raise EntryWriteRefused("%d row(s) failed or could not be measured (%s), so this run is not a pass"
+                                % (fail, ", ".join(named[:6]) or "ids unread"))
+    manual_ids = list(led.get("manual_ids") or [])
+    no_signal_ids = list(led.get("no_signal_ids") or [])
+    n_pass = int(led.get("pass") or 0)
+    if n_pass + int(led.get("manual") or 0) + int(led.get("no_signal") or 0) != len(wrote):
+        raise EntryWriteRefused("the ledger's counts (%d PASS, %s MANUAL, %s NO-SIGNAL) do not add up to its %d row(s), "
+                                "so what it measured cannot be stated"
+                                % (n_pass, led.get("manual") or 0, led.get("no_signal") or 0, len(wrote)))
+    if len(manual_ids) != int(led.get("manual") or 0) or len(no_signal_ids) != int(led.get("no_signal") or 0):
+        raise EntryWriteRefused("the ledger counts %s MANUAL and %s NO-SIGNAL row(s) but names %d and %d of them, so the "
+                                "entry could not say which rows it does not cover"
+                                % (led.get("manual") or 0, led.get("no_signal") or 0, len(manual_ids), len(no_signal_ids)))
+    if not n_pass:
+        raise EntryWriteRefused("no row in the ledger is PASS, so there is no measured pass to certify")
     try:
         rec = build_at(run)
     except BuildRecordUnavailable as ex:
@@ -884,7 +905,51 @@ def entry_from_solo_run(script, run, build_run, ref="HEAD", ledger_at=None, buil
         "sources": [{"path": p, "blob": b} for p, b in src],
         "sources_sha256": sources_hash(src),
         "row_ids_sha256": digest,
+        "rows": {"pass": n_pass, "manual": int(led.get("manual") or 0), "fail": 0,
+                 "no_signal": int(led.get("no_signal") or 0),
+                 "manual_ids": manual_ids, "no_signal_ids": no_signal_ids},
+        "covers": ("certifies %d measured pass(es)" % n_pass
+                   + (" and names %d judgement(s) it does not certify (%s)" % (len(manual_ids), ", ".join(manual_ids))
+                      if manual_ids else "")
+                   + (" and %d row(s) that measured nothing (%s)" % (len(no_signal_ids), ", ".join(no_signal_ids))
+                      if no_signal_ids else "")),
     }
+
+
+def rows_naming_problems(entry, root=ROOT):
+    """Problems with the rows an entry says it does not cover - the reader's half of the mixed-ledger rule.
+
+    An entry may name judgements and rows that measured nothing, and it must not be able to name ones that never
+    happened: every named id has to be a row the script declared at the commit the entry ran. The count and the list
+    also have to agree, because a sentence saying "5 judgements" beside four ids is a record that contradicts itself.
+    """
+    out = []
+    rows = entry.get("rows")
+    if rows is None:
+        return out
+    if not isinstance(rows, dict):
+        return ["%s carries a rows field that is not an object" % (entry.get("script") or "?")]
+    script = entry.get("script") or ""
+    commit = entry.get("run_commit")
+    declared = declared_ids_at_commit(commit, script, root=root) if (commit and script) else None
+    for key, cnt_key, what in (("manual_ids", "manual", "judgement"),
+                               ("no_signal_ids", "no_signal", "row that measured nothing")):
+        named = list(rows.get(key) or [])
+        if not named:
+            continue
+        if rows.get(cnt_key) is not None and int(rows.get(cnt_key)) != len(named):
+            out.append("%s says %s %s row(s) and names %d: the count and the list describe different runs"
+                       % (script, rows.get(cnt_key), what, len(named)))
+        if declared is None:
+            # A READER THAT CANNOT READ IS NOT A VERDICT. The commit may be absent from this clone, which says nothing
+            # about the names; the entry's own commit checks are what report that. Silence here, a red only when the
+            # declaration is readable and a name is not in it.
+            continue
+        unknown = [i for i in named if i not in declared]
+        if unknown:
+            out.append("%s names %s row(s) the script did not declare at %s: %s"
+                       % (script, what, str(commit)[:8], ", ".join(unknown[:4])))
+    return out
 
 
 def write_entry(entry, path, out=sys.stdout):
@@ -1058,6 +1123,7 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
             problems.append("an entry names no script: %r" % (e,))
             continue
         by_script[s] = e
+        problems.extend(rows_naming_problems(e))
         # The recorded sha stays in the entry; the reads below follow the verified pointer when the recorded one is gone.
         _eff = {}
         for _f in ("run_commit", "product_commit"):
@@ -1870,6 +1936,40 @@ def self_test():
                   % ("ok  " if e["sources_sha256"] == sources_hash(sources_at_commit(_head, "pty_rows.sh")) else "FAIL"))
     except EntryWriteRefused as ex:
         inline_ok("  FAIL a clean solo pass was refused: %s" % ex)
+    # THE MIXED LEDGER: a judgement and a row that measured nothing are recorded, named, and never counted as passes.
+    _mixed = dict(_okled)
+    _mixed.update({"pass": 1, "manual": 1, "no_signal": 1, "manual_ids": ["A-1"], "no_signal_ids": ["A-2"],
+                   "ids": ["A-0", "A-1", "A-2"]})
+    _mixed_led = lambda run, script: _mixed
+    try:
+        em = entry_from_solo_run("pty_rows.sh", 50532319728, 50527202212, ref="HEAD", ledger_at=_mixed_led, build_at=_bat)
+        inline_ok("  %s a MANUAL and a NO-SIGNAL row are written and named, not refused"
+                  % ("ok  " if em["rows"]["manual_ids"] == ["A-1"] and em["rows"]["no_signal_ids"] == ["A-2"] else "FAIL"))
+        inline_ok("  %s the entry says what it does not cover"
+                  % ("ok  " if "1 judgement(s) it does not certify (A-1)" in em["covers"]
+                     and "1 row(s) that measured nothing (A-2)" in em["covers"] else "FAIL"))
+        inline_ok("  %s the counts are the ledger's, and the passes are not inflated"
+                  % ("ok  " if em["rows"]["pass"] == 1 and em["rows"]["fail"] == 0 else "FAIL"))
+        inline_ok("  %s the reader accepts the names the script declares" % ("ok  " if not rows_naming_problems(em) else "FAIL"))
+        bad = dict(em)
+        bad["rows"] = dict(em["rows"], manual_ids=["NO-SUCH-ROW"])
+        inline_ok("  %s the reader refuses a judgement the script never declared"
+                  % ("ok  " if rows_naming_problems(bad) else "FAIL"))
+        bad2 = dict(em)
+        bad2["rows"] = dict(em["rows"], manual=3)
+        inline_ok("  %s the reader refuses a count that disagrees with its own list"
+                  % ("ok  " if rows_naming_problems(bad2) else "FAIL"))
+    except EntryWriteRefused as ex:
+        inline_ok("  FAIL a mixed ledger was refused: %s" % ex)
+    _short = dict(_okled)
+    _short.update({"pass": 1, "manual": 1, "manual_ids": [], "ids": ["A-0", "A-1"]})
+    try:
+        entry_from_solo_run("pty_rows.sh", 50532319728, 50527202212, ref="HEAD",
+                            ledger_at=(lambda r, s: _short), build_at=_bat)
+        inline_ok("  FAIL a ledger that counts a judgement without naming it was written")
+    except EntryWriteRefused:
+        inline_ok("  ok   a ledger that counts a judgement without naming it is refused")
+
     for _name, _args in (
             ("a build the run did not test is refused",
              ("pty_rows.sh", 50532319728, 999, "HEAD", _led, _bat)),
