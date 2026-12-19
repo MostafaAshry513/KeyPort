@@ -1,6 +1,6 @@
 | Step | Feature | Result | Evidence |
 | --- | --- | --- | --- |
-Tested build: product ae2c2203e918202b3bec9e413c9ec1cb58697238, build run 49926223227, harness 30722b045a2d6c11c61366d44d4b9b06f7d7f0d1, run 50322173433
+Tested build: product ae2c2203e918202b3bec9e413c9ec1cb58697238, build run 49926223227, harness 37200589d13a3928b0514bbddc899273573fd5f2, run 50458056024
 
 geometry: Physical size: 1080x2400Override size: 2400x1080 | Physical density: 420
 | W01 | fresh install opens on the Welcome tab with the editor visible, nothing overlapping, no dialog (REQUIRED frame W01-first-launch.png) | MANUAL | W01-first-launch.png |
