@@ -51,7 +51,19 @@ For each step three things are estimated (full table in `tools/effort.csv`, the 
 
 Effort = days x (1 + 0.2 x (risk - 1)) x (1 + 0.1 x (test - 1)). Weight = effort / total effort x 100, one decimal, summing to 100.
 Estimates are judgment, not measurements. If a step turns out harder or easier, edit `tools/effort.csv`, run `python3 tools/weights.py` and the table is rewritten.
-Total weighted effort: 288.24 units.
+Total weighted effort: 287.9 units.
+
+### F06 and F06b, and why main's single column was not adopted
+The merge of 2026-12-19 offered two columns for the terminal step: this branch's F06 9.5 days + F06b 0.5, and main's
+single F06 at 10 days. Both encode the same ten implementation days, so there is nothing between them but where the
+one judgement lives. GT8 (the frame's font and size are readable) is MANUAL, and a step carrying a manual clause
+beside machine rows is a mixed declaration, which `tools/progress.py` earns nothing for - its compute() gives a mixed
+step zero into both the instrument and the attested column. Kept: the split, so F06's 5.5 points stay earnable and
+only F06b's 0.2 cannot be earned. Not adopted: main's column, which would move GT8 inside F06 and take 5.8 points out
+of the bar to house one look. The estimates themselves are not in dispute; if 9.5 days is wrong that is a re-estimate
+and it belongs in `tools/effort.csv` with a reason, not in a merge. The total above is the split's: 43 steps summing
+to 287.9 effort units, which is what `tools/weights.py` computes from `tools/effort.csv` on this tree. 288.24 was
+that file's figure before the split, with F06 as one 10-day step, and it is not this tree's number.
 
 | ID | Days | Risk | Test | Effort | Weight | Why |
 |---|---|---|---|---|---|---|
@@ -96,8 +108,8 @@ Total weighted effort: 288.24 units.
 | R15 | 6 | 3 | 3 | 10.1 | 3.5 | RTL/bidi in editor, IME composing, tablet and split-screen layouts |
 | R16 | 6 | 2 | 3 | 8.6 | 3.0 | Profiling, startup, memory, ANR fixes across all areas |
 | R17 | 4 | 2 | 3 | 5.8 | 2.0 | Real-use walkthrough on his phone, bug fixing, sign-off |
-| R18 | 2 | 2 | 3 | 2.9 | 1.0 | Keyboard-first landscape workflow on one build: palette command, switchRoot, tree reload, dirty guard, the notice and a persisted root |
-| R19 | 1 | 1 | 3 | 1.2 | 0.4 | First authorization by finger on his phone, and every R18 leg on a physical keyboard - the emulator can measure neither |
+| R18 | 2 | 2 | 3 | 2.9 | 1.0 | Keyboard-first landscape workflow on one build: a palette command, switchRoot, a tree reload, a dirty guard, the notice and a persisted root - the picker and SAF already exist |
+| R19 | 1 | 1 | 3 | 1.2 | 0.4 | First authorization by finger and a physical keyboard: the SAF folder grant done by a finger on his phone, and every row of R18 repeated on a Bluetooth keyboard - the emulator can measure neither |
 
 ## Weights
 
@@ -141,7 +153,7 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | R10 | Tasks and run configs | 1.8 | v0.28 | - |
 | R11 | Git depth: stage/unstage, gutter marks, blame, branches | 4.0 | v0.29.1, gutter marks and git panel (kp-gutter c67b0ad, build 46917344532; GIT-WRAP-CLIP run 46954008721); stage/unstage, blame and branches not built | - |
 | R12 | LSP for TypeScript, Go, Kotlin over SSH | 7.0 | v0.28.5 | v0.28.5, QA 2026-12-04 r12_rows run 47231171922 (9/9 PASS, build 47231060456 @ cafe2b0; Kotlin leg unproven) |
-| R13 | Code folding and breadcrumbs | 2.7 | v0.29.1, folding (FoldState, FoldingLayout, fold_rows FOLD0-FOLD14, gate 47283176958 20 PASS); breadcrumb (Breadcrumb.kt) has no asserting row | - |
+| R13 | Code folding and breadcrumbs | 2.8 | v0.29.1, folding (FoldState, FoldingLayout, fold_rows FOLD0-FOLD14, gate 47283176958 20 PASS); breadcrumb (Breadcrumb.kt) has no asserting row | - |
 | R14 | Debugging basics | 1.8 | v0.29.1, pdb key routing (DebugKeys) and breakpoint toggle (F9, KpEditor.drawBreakpoints); no device row | - |
 | R15 | Arabic text, RTL, IME, tablet and foldable layout | 3.5 | v0.29.1, arabic_ime_rows run 47294583416 (AR-SOFTKEY-HAND manual) and tablet_rows run 47284656267 | - |
 | R16 | Performance and stability pass | 3.0 | - | - |
@@ -369,7 +381,7 @@ Acceptance:
 - A language server running on the VPS is reached over an SSH channel; hover, definition, diagnostics work for at least TypeScript and Go
 - Missing server shows a clear message with the install command
 
-### R13 Code folding and breadcrumbs (2.7 points)
+### R13 Code folding and breadcrumbs (2.8 points)
 Acceptance:
 - Fold/unfold blocks by keyboard (Ctrl+Shift+[ and ]); breadcrumbs show the current symbol path
 
