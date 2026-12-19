@@ -566,16 +566,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GIT-WRAP-PERF-ABS | split_rows.sh | 322 | manual | - | - | - |
 | GIT-WRAP-PERF-CTRL | split_rows.sh | 280 | control | - | - | - |
 | GIT-WRAP-PERF-FLOOR | split_rows.sh | 290 | asserting | - | - | - |
-| GITCMD-FIXTURE | gitcmd_rows.sh | 129 | asserting | - | - | - |
-| GITCMD-FIXTURE | gitcmd_rows.sh | 132 | asserting | - | - | - |
-| GITCMD-KEY | gitcmd_rows.sh | 148 | asserting | - | - | - |
-| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 170 | manual | - | - | - |
-| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 176 | asserting | - | - | - |
-| GITCMD-LOG-ORDER | gitcmd_rows.sh | 171 | manual | - | - | - |
-| GITCMD-LOG-ORDER | gitcmd_rows.sh | 186 | asserting | - | - | - |
-| GITCMD-LOG-SHOW | gitcmd_rows.sh | 194 | manual | - | - | - |
-| GITCMD-LOG-SHOW | gitcmd_rows.sh | 199 | asserting | - | - | - |
-| GITCMD-SSH | gitcmd_rows.sh | 151 | asserting | - | - | - |
+| GITCMD-FIXTURE | gitcmd_rows.sh | 123 | asserting | - | - | - |
+| GITCMD-FIXTURE | gitcmd_rows.sh | 126 | asserting | - | - | - |
+| GITCMD-KEY | gitcmd_rows.sh | 142 | asserting | - | - | - |
+| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 164 | manual | - | - | - |
+| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 170 | asserting | - | - | - |
+| GITCMD-LOG-ORDER | gitcmd_rows.sh | 165 | manual | - | - | - |
+| GITCMD-LOG-ORDER | gitcmd_rows.sh | 180 | asserting | - | - | - |
+| GITCMD-LOG-SHOW | gitcmd_rows.sh | 188 | manual | - | - | - |
+| GITCMD-LOG-SHOW | gitcmd_rows.sh | 193 | asserting | - | - | - |
+| GITCMD-SSH | gitcmd_rows.sh | 145 | asserting | - | - | - |
 | GT1 | qa_touch.sh | 525 | asserting | - | B6 | - |
 | GT2 | qa_touch.sh | 534 | manual | - | CE2 | - |
 | GT2 | qa_touch.sh | 536 | manual | - | CE2 (proximity) | - |
