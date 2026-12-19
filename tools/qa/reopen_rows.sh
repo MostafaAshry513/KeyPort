@@ -79,7 +79,23 @@ caret_of() { printf '%s\n' "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head 
 tabs_named() { printf '%s\n' "$1" | grep -o 'untitled\.txt' | wc -l; }
 dirty_tab() { printf '%s\n' "$1" | grep -qxF -- '● untitled.txt' && echo 1 || echo 0; }
 
+# THE WAY IN, AND WHY IT IS NOT Ctrl+N ALONE. Run 50553729967 wrote all four rows NO-SIGNAL with "the app never reached
+# the editor in 91s over 27 dump(s)": fresh() gave up, and every row after it measured a screen that was not the editor.
+# lib/doc_open.inc.sh carries the one idiom that gets a document open from adb - a content URI with
+# --grant-read-uri-permission, not the Ctrl+P palette, which lists the open project and has nothing to list on a fresh
+# install. So the cold start is allowed to fall back to it, and the reason is written down either way.
+. "$(dirname "$0")/lib/doc_open.inc.sh"
+SEED=kp_reopen_seed.txt
+adb shell "mkdir -p /sdcard/Download; test -f /sdcard/Download/$SEED || echo seed > /sdcard/Download/$SEED" >/dev/null 2>&1
 fresh clear; sleep 2
+if ! editor_on_screen "$(screen boot)"; then
+  if doc_open_file "$SEED" text/plain 20 >/dev/null; then
+    echo "| (precondition) | the editor was reached through the VIEW intent, not the palette | NOTE | doc_open_file opened $SEED with --grant-read-uri-permission |" >> "$OUT/results.md"
+  else
+    echo "| (precondition) | the editor was reached through the VIEW intent, not the palette | NOTE | $(doc_open_why) |" >> "$OUT/results.md"
+  fi
+  sleep 2
+fi
 
 # ---- RCLOSE-ARM: the first Ctrl+W on a modified tab must NOT close it. A build that closed on the first press would
 # ---- discard the buffer with no warning, and this row is what says the guard ran before the close it guards.
