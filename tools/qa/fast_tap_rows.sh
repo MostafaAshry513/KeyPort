@@ -45,6 +45,7 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> 
 . "$(dirname "$0")/lib/row_window.inc.sh"                    # crashed(), row_window_close(): the per-row log window
 . "$(dirname "$0")/lib/anr.inc.sh"                           # the one copy of the ANR-dialog suppression
 . "$(dirname "$0")/lib/storage.inc.sh"                       # the one copy of the all-files grant
+. "$(dirname "$0")/lib/doc_open.inc.sh"                      # doc_open_file(), editor_on_screen(): the one way in
 . "$(dirname "$0")/lib/provenance.inc.sh"                    # stamp_provenance: the ledger names the build it measured
 stamp_provenance || true
 anr_suppress "$OUT" setup || true
@@ -88,33 +89,30 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:
 # ---- STAGE 1: open the file once, warm, through the app's own Ctrl+P palette.
 # restoreSession() rebuilds the open tabs from prefs, so the way to have a document on screen during a cold start is to
 # have had one open before it. pm clear first, so an earlier run's tabs cannot be what this run restores.
-# THE FILE IS OPENED BY INTENT, NOT THROUGH THE PALETTE. The palette's "open file by name" is an index over the open
-# project, and on a fresh install with no folder open it answers nothing: run 50552620466 typed fold.py into it, pressed
-# Enter, got focus back in the editor and was still on the Welcome tab (scope null, status "Plain text"), so the warm
-# stage could never have opened the fixture that way. The activity declares a VIEW filter for content://, and the
-# all-files grant makes the SAF document URI readable, so the intent opens the file the same way a tap in Documents
-# would and puts it in the session the cold start restores.
+# THE FILE IS OPENED THROUGH lib/doc_open.inc.sh, NOT THROUGH THE PALETTE AND NOT BY A HAND-ROLLED INTENT. Two runs were
+# spent learning that the palette's "open file by name" indexes the OPEN PROJECT and answers nothing on a fresh install,
+# and that a SAF content URI without the read grant opens the app and gets refused on screen with a SecurityException.
+# Both facts, and the am start line that carries them, live in that library now, so this script carries none of them: it
+# pushes the fixture to Download and asks doc_open_file to open it, and the predicate the setup row writes is the
+# library's editor_on_screen - not "the package is running", which is true on the welcome tab as well.
+adb shell mkdir -p /sdcard/Download >/dev/null 2>&1
+adb push /tmp/fasttap_fold.py /sdcard/Download/fold.py >/dev/null
 adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 0.3
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 trap 'kill $LCPID 2>/dev/null' EXIT
 AFG=$(storage_grant | grep -c 'allow' || true)
-DOCURI='content://com.android.externalstorage.documents/document/primary%3ADocuments%2Fkpproj%2Ffold.py'
-# THE READ GRANT IS THE WHOLE TRICK. Run 50553086407 sent the intent without it and the app answered on screen with
-# "Cannot open file - No permission to read this file. The app that sent it did not grant read access (SecurityException)":
-# a SAF document URI is not readable just because the caller holds the all-files appop, it is readable because the sender
-# granted the read, which is what a tap in Documents does and what --grant-read-uri-permission reproduces.
-adb shell am start --grant-read-uri-permission -a android.intent.action.VIEW -d "'$DOCURI'" -t text/x-python -n $PKG/.MainActivity >/dev/null
-sleep 6
+DOCDUMP=$(doc_open_file fold.py text/x-python 25)
+DOCRC=$?
 ST_WARM_LINE=$(STLINE)
 LANG_WARM=$(LANG_OF "$ST_WARM_LINE")
 shot 100-warm-open
 # HOME FIRST, so the session is written before the process is killed: force-stop skips the lifecycle callbacks that save
 # the open tabs, and a cold start with nothing to restore would measure an empty editor instead of the window.
 key home; sleep 2
-if [ "$LANG_WARM" != "Python" ]; then
-  echo "| FASTTAP-SETUP | fold.py open by VIEW intent, then restored by a cold start | NO-SIGNAL | the fixture did not open, so a cold start had nothing to restore: status reads '${ST_WARM_LINE}', expect a line beginning 'Python'; all-files grant reads ${AFG:-0}; frame 100-warm-open.png |" >> "$OUT/results.md"
+if [ "$DOCRC" != 0 ] || ! editor_on_screen "$ST_WARM_LINE"; then
+  echo "| FASTTAP-SETUP | fold.py opened through lib/doc_open.inc.sh, then restored by a cold start | NO-SIGNAL | the fixture did not reach the editor, so a cold start had nothing to restore: $(doc_open_why); status reads '${ST_WARM_LINE}' (language '${LANG_WARM}'); all-files grant reads ${AFG:-0}; frame 100-warm-open.png |" >> "$OUT/results.md"
   kill $LCPID 2>/dev/null; exit 0
 fi
 
