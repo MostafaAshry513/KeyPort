@@ -11,6 +11,9 @@ object Fonts {
 
 /** Plan for the local PTY shell: which binary, environment and startup file. Pure, so it is unit-tested. */
 object LocalShell {
+    /** Written into the applet directory only after a complete `--install`, so a half-finished one is never trusted. */
+    const val STAMP = ".applets-complete"
+
     const val TERMUX_BASH = "/data/data/com.termux/files/usr/bin/bash"
     const val SYSTEM_SH = "/system/bin/sh"
 
@@ -28,9 +31,26 @@ object LocalShell {
      * BusyBox picks the applet from argv[0], and a file called libbusybox.so is not an applet name. So [dir] gets a symlink named
      * "busybox" to [bb], plus one symlink per applet (ls, clear, vi, grep ...). Returns the path to run ("dir/busybox"), or null when it cannot run.
      */
-    /** True when [dir] is already set up for [bb]: opening a terminal is then instant. */
-    fun appletsReady(bb: String, dir: java.io.File): Boolean =
-        runCatching { java.nio.file.Files.readSymbolicLink(java.io.File(dir, "busybox").toPath()).toString() == bb }.getOrDefault(false) && java.io.File(dir, "clear").exists()
+    /**
+     * True when [dir] is already set up for [bb]: opening a terminal is then instant.
+     *
+     * "clear exists" is not evidence of a complete install. The applets are unpacked in the background on the first open, and a
+     * process that dies (or a user who kills the app) half way through leaves a directory that has the link and the first few
+     * applets and nothing else - measured against the real bundle, that is `busybox` and `clear` and no `ls`, `grep` or `sed`.
+     * That directory used to read as ready, so the terminal kept a broken toolset for the life of the install and never repaired
+     * it. [STAMP] is written only after `--install` exits 0, so a partial install is redone on the next open.
+     */
+    fun appletsReady(bb: String, dir: java.io.File): Boolean {
+        val stamp = java.io.File(dir, STAMP)
+        if (!stamp.isFile) return false
+        if (runCatching { stamp.readText().trim() }.getOrNull() != stampFor(bb)) return false
+        return runCatching { java.nio.file.Files.readSymbolicLink(java.io.File(dir, "busybox").toPath()).toString() == bb }.getOrDefault(false) &&
+            java.io.File(dir, "clear").exists()
+    }
+
+    /** Names the binary a stamp was written for, so a replaced busybox unpacks again: its applet set may have changed. */
+    private fun stampFor(bb: String): String =
+        runCatching { java.io.File(bb).length().toString() + ":" + java.io.File(bb).name }.getOrDefault("")
 
     fun installApplets(bb: String, dir: java.io.File): String? = try {
         val link = java.io.File(dir, "busybox")
@@ -45,7 +65,13 @@ object LocalShell {
                 code = try { p.exitValue() } catch (_: IllegalThreadStateException) { Thread.sleep(50); null }
             }
             if (code == null) { runCatching { p.destroy() }; null }
-            else { runCatching { drain.join(1000) }; if (code == 0 && java.io.File(dir, "clear").exists()) link.absolutePath else null }
+            else {
+                runCatching { drain.join(1000) }
+                if (code == 0 && java.io.File(dir, "clear").exists()) {
+                    runCatching { java.io.File(dir, STAMP).writeText(stampFor(bb)) }
+                    link.absolutePath
+                } else null
+            }
         }
     } catch (_: Throwable) { null }
 
