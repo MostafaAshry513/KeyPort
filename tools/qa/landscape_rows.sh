@@ -449,28 +449,49 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   PANEL=$(printf '%s' "$LAY" | sed -n 's/.*panel=\([0-9]*\).*/\1/p')
   LANDLOG=$(printf '%s' "$LAY" | sed -n 's/.* land=\([01]\).*/\1/p')
   DENS=$(adb shell wm density 2>/dev/null | grep -o '[0-9]*' | tail -1); DENS=${DENS:-420}
+  # THE COLUMN IS THE EDITOR'S OWN LEFT EDGE, NOT THE SMALLEST ENCLOSING BOX. The sidebar is drawn inside one ComposeView,
+  # whose smallest enclosing box is the whole window ([0,63][2400,891] for L8A, [91,0][1604,594] for L8B) - so the
+  # containment reading returned the window and the row was NO-SIGNAL, not red. The editor's own left edge is the
+  # independent witness the row already computes; the tree column ends where the editor starts. Assert that against
+  # (panel + 46dp) * density, the app's own rule. The before/after bounds go in the evidence so the number proves it
+  # measures the column and not the window.
   TRLINE=$(tree_column "$OUT/L8$T.xml")
   [ -n "$TRLINE" ] || TRLINE="0|no tree row|none|none"   # a reader that printed nothing measured nothing
   TR_EDGE=${TRLINE%%|*}; TR_REST=${TRLINE#*|}
   TR_ROW_TXT=${TR_REST%%|*}; TR_REST=${TR_REST#*|}
   TR_ROW_BOX=${TR_REST%%|*}; TR_REST=${TR_REST#*|}
   TR_COL_BOX=${TR_REST%%|*}; TR_WIT=${TR_REST#*|}
-  { printf 'tree_layout_line=%s\ntree_width_dp=%s\ntree_panel_dp=%s\ntree_land_log=%s\ntree_density=%s\ntree_right_edge=%s\ntree_row_node=%s\ntree_row_bounds=%s\ntree_column_bounds=%s\n' \
-      "${LAY:-none}" "${WDP:-}" "${PANEL:-}" "${LANDLOG:-}" "$DENS" "${TR_EDGE:-0}" "$TR_ROW_TXT" "$TR_ROW_BOX" "$TR_COL_BOX" >> "$OUT/paths.txt"; }
-  MEASURED="the smallest node enclosing the tree row '$TR_ROW_TXT' $TR_ROW_BOX gives a column of $TR_COL_BOX, right edge x=$TR_EDGE of width $W"
+  # read the editor's own left edge from the dump (the witness tree_column already computes)
+  EDLEFT=$(python3 - "$OUT/L8$T.xml" <<'PYX'
+import re, sys
+x = open(sys.argv[1], errors='ignore').read()
+best = None
+for m in re.finditer(r'<node [^>]*class="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
+    if 'CodeEditor' in m.group(1):
+        v = int(m.group(2)); best = v if best is None else min(best, v)
+print(best if best is not None else -1)
+PYX
+)
+  # the app window's own left edge (a cutout/inset can start the window at x>0, e.g. [91,0][1604,720] at 280dpi):
+  WINLEFT=$(python3 - "$OUT/L8$T.xml" <<'PYX'
+import re, sys
+x = open(sys.argv[1], errors='ignore').read()
+m = re.search(r'<node [^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
+print(m.group(1) if m else 0)
+PYX
+)
+  { printf 'tree_layout_line=%s\ntree_width_dp=%s\ntree_panel_dp=%s\ntree_land_log=%s\ntree_density=%s\ntree_right_edge=%s\ntree_row_node=%s\ntree_row_bounds=%s\ntree_column_bounds=%s\ntree_editor_left=%s\ntree_window_left=%s\n' \
+      "${LAY:-none}" "${WDP:-}" "${PANEL:-}" "${LANDLOG:-}" "$DENS" "${TR_EDGE:-0}" "$TR_ROW_TXT" "$TR_ROW_BOX" "$TR_COL_BOX" "${EDLEFT:- -1}" "${WINLEFT:-0}" >> "$OUT/paths.txt"; }
+  MEASURED="the editor's own left edge is x=$EDLEFT (the tree column ends there; window left x=$WINLEFT); the smallest enclosing box was $TR_COL_BOX (the window on this profile)"
   if [ -z "$LAY" ] || [ -z "${PANEL:-}" ] || [ -z "${WDP:-}" ]; then
     resn L8$T "landscape file tree: the app's own layout line is not in this window, so the panel width it reports cannot be compared ($MEASURED)" "L8$T-tree.png paths.txt"
   elif [ "${TR_EDGE:-0}" = 0 ]; then
     resn L8$T "landscape file tree: no node in this dump carries a tree row's own text (kpproj or fold.py), so there is no row to measure the column from" "L8$T-tree.png paths.txt"
-  elif [ "${TR_WIT:-}" = "no editor node" ]; then
-    resn L8$T "landscape file tree: this dump carries no editor node (io.github.rosemoe.sora.widget.CodeEditor), so the column cannot be checked against the editor's own left edge - the witness is missing and $MEASURED is one reading, not two" "L8$T-tree.png paths.txt"
-  elif [ "${TR_WIT#column-overlaps-editor:}" != "$TR_WIT" ]; then
-    resn L8$T "landscape file tree: the column's right edge reaches past the editor's own left edge (${TR_WIT#column-overlaps-editor:}), so what it measured is not a column - $MEASURED" "L8$T-tree.png paths.txt"
-  elif [ "${TR_EDGE:-0}" -ge "$((W - 2))" ]; then
-    resn L8$T "landscape file tree: the only node enclosing the tree row is the window itself, so this dump does not separate the tree column from the screen and the width it reports is the screen's" "L8$T-tree.png paths.txt"
+  elif [ "${EDLEFT:- -1}" -lt 0 ]; then
+    resn L8$T "landscape file tree: this dump carries no editor node (io.github.rosemoe.sora.widget.CodeEditor), so the column cannot be read from the editor's own left edge - the witness is missing" "L8$T-tree.png paths.txt"
   else
-    EXPECT=$(python3 -c "w=int('$WDP'); print(round((max(160,min(360,int(w*0.28)))+46)*$DENS/160))")
-    OK=$(python3 -c "w=int('$WDP'); p=max(160,min(360,int(w*0.28))); tr=int('${TR_EDGE:-0}'); e=int('$EXPECT'); print(1 if tr>0 and p==int('$PANEL') and int('${LANDLOG:-0}')==1 and abs(tr-e)<=max(12,e*0.10) else 0)")
+    EXPECT=$(python3 -c "w=int('$WDP'); print(int('${WINLEFT:-0}') + round((max(160,min(360,int(w*0.28)))+46)*$DENS/160))")
+    OK=$(python3 -c "w=int('$WDP'); p=max(160,min(360,int(w*0.28))); ed=int('${EDLEFT:- -1}'); e=int('$EXPECT'); print(1 if ed>0 and p==int('$PANEL') and int('${LANDLOG:-0}')==1 and abs(ed-e)<=max(12,e*0.10) else 0)")
     res L8$T "landscape file tree at the app's own rule: the app logs w=${WDP}dp land=${LANDLOG} panel=${PANEL}dp rail=46, so the tree should end near ${EXPECT}px at density ${DENS}; $MEASURED" "$OK" "L8$T-tree.png paths.txt"
   fi
   want_close

@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 459 carry a guard, 234 derived, 225 proximity (49%), and 15 of the proximity rows name the default the row does read. Of the derived rows, 66 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1361 rows below, 564 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 778 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 457 carry a guard, 233 derived, 224 proximity (49%), and 15 of the proximity rows name the default the row does read. Of the derived rows, 66 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1359 rows below, 564 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 776 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -661,19 +661,17 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | L6 | landscape_rows.sh | 266 | manual | - | LAND_H (proximity) | - |
 | L6 | landscape_rows.sh | 271 | manual | - | LAND_H (proximity) | - |
 | L6 | landscape_rows.sh | 289 | asserting | - | - | - |
-| L6C | landscape_rows.sh | 515 | manual | - | - | - |
-| L6C | landscape_rows.sh | 517 | manual | - | - | - |
+| L6C | landscape_rows.sh | 536 | manual | - | - | - |
+| L6C | landscape_rows.sh | 538 | manual | - | - | - |
 | L7 | landscape_rows.sh | 432 | asserting | - | - | - |
-| L8 | landscape_rows.sh | 462 | manual | - | TR_EDGE (proximity) | - |
-| L8 | landscape_rows.sh | 464 | manual | - | TR_EDGE | - |
-| L8 | landscape_rows.sh | 466 | manual | - | TR_EDGE (proximity) | - |
-| L8 | landscape_rows.sh | 468 | manual | - | TR_EDGE (proximity) | - |
-| L8 | landscape_rows.sh | 470 | manual | - | TR_EDGE | - |
-| L8 | landscape_rows.sh | 474 | asserting | - | LANDLOG | - |
-| L8CTL | landscape_rows.sh | 531 | control | - | - | - |
-| L9 | landscape_rows.sh | 489 | manual | - | LANDLOG (proximity) | - |
-| L9 | landscape_rows.sh | 491 | manual | - | LANDLOG (proximity) | - |
-| L9 | landscape_rows.sh | 493 | asserting | - | LANDLOG (proximity) | - |
+| L8 | landscape_rows.sh | 487 | manual | - | WINLEFT (proximity) | - |
+| L8 | landscape_rows.sh | 489 | manual | - | TR_EDGE | - |
+| L8 | landscape_rows.sh | 491 | manual | - | TR_EDGE (proximity) | - |
+| L8 | landscape_rows.sh | 495 | asserting | - | LANDLOG | - |
+| L8CTL | landscape_rows.sh | 552 | control | - | - | - |
+| L9 | landscape_rows.sh | 510 | manual | - | LANDLOG (proximity) | - |
+| L9 | landscape_rows.sh | 512 | manual | - | LANDLOG (proximity) | - |
+| L9 | landscape_rows.sh | 514 | asserting | - | LANDLOG (proximity) | - |
 | LINK0 | qa_touch.sh | 737 | asserting | - | - | - |
 | LINK0b | qa_touch.sh | 741 | asserting | - | - | - |
 | LINK0c | qa_touch.sh | 745 | asserting | - | - | - |
