@@ -79,6 +79,8 @@ import io.github.rosemoe.sora.widget.EditorSearcher
 class MainActivity : ComponentActivity() {
 
     private val docs = mutableStateListOf<Doc>()
+    /** Tabs closed since this session started, so Ctrl+Shift+T can put one back. */
+    private val closedTabs = ClosedTabs()
     private var active by mutableIntStateOf(0)
     private var cursorText by mutableStateOf("Ln 1, Col 1")
     private fun statusText(ed: KpEditor): String {
@@ -386,6 +388,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Cmd("File: Open Folder at Path", "") { openFolderAtPathPrompt() },
         Cmd("File: New File", "Ctrl+N") { newDoc() },
         Cmd("File: Close File", "Ctrl+W") { closeActive() },
+        Cmd("File: Reopen Closed File", "Ctrl+Shift+T") { reopenClosed() },
         Cmd("View: Toggle Sidebar", "Ctrl+B") { toggleSidebar() },
         Cmd("View: Explorer Panel", "Ctrl+Shift+E") { showSidePanel(SidePanel.EXPLORER) },
         Cmd("View: Search Panel", "") { showSidePanel(SidePanel.SEARCH) },
@@ -532,7 +535,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private var keyPendingToast = 0L
 
     private val cmdIds: Map<String, () -> Unit> by lazy { mapOf(
-        "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() },
+        "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() }, "file.reopenClosed" to { reopenClosed() },
         "file.open" to { launchFilePicker() }, "file.openFolder" to { launchFolderPicker(null) },
         "tab.close" to { closeActive() }, "tab.next" to { switchBy(1) }, "tab.prev" to { switchBy(-1) },
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
@@ -2355,6 +2358,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     KeyEvent.KEYCODE_N -> { newDoc(); return true }
                     KeyEvent.KEYCODE_S -> { save(shift); return true }
                     KeyEvent.KEYCODE_W -> { closeActive(); return true }
+                    KeyEvent.KEYCODE_T -> if (shift) { reopenClosed(); return true }
                     KeyEvent.KEYCODE_TAB -> { switchBy(if (shift) -1 else 1); return true }
                 }
             }
@@ -5152,12 +5156,57 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         prefs.edit().putString("theme", next).apply()
     }
 
+    /**
+     * Put the most recently closed tab back, buffer and all.
+     *
+     * IT RESTORES A BUFFER, IT DOES NOT REOPEN A FILE. The entry's text is what the tab held when it was closed, so a
+     * discarded edit comes back still dirty and is never written: nothing here calls save. A uri that is already open
+     * is left alone and its tab is selected instead, because a second Doc on one file is how a save lands on the wrong
+     * buffer. The tab goes back to the index it came from, not to the end of the strip.
+     */
+    private fun reopenClosed() {
+        val t = closedTabs.takeLast()
+        if (t == null) { toast("No closed tab to reopen"); return }
+        val same = t.uri?.let { u -> docs.indexOfFirst { it.uri?.toString() == u } } ?: -1
+        if (same >= 0) { active = same; toast("${t.name} is already open; left as it is"); return }
+        val d = Doc(t.uri?.let { Uri.parse(it) }, t.name, t.text)
+        d.dirty = t.dirty
+        d.remote = t.remote
+        d.caretLine = t.caretLine
+        d.caretCol = t.caretCol
+        d.setCaret(true, t.caretLine, t.caretCol, true)
+        docs.add(t.index.coerceIn(0, docs.size), d)
+        active = docs.indexOf(d)
+        tabClosedByUser = false
+        editor?.tag = null
+        toast(if (t.dirty) "Restored ${t.name} (unsaved)" else "Restored ${t.name}")
+    }
+
     private fun closeActive() {
         val doc = docs.getOrNull(active) ?: return
         if (doc.dirty && !doc.closeArmed) {
             doc.closeArmed = true
             toast("Unsaved changes. Save, or close again to discard.")
             return
+        }
+        // REMEMBER IT BEFORE IT IS DROPPED. The Doc is the only copy of a discarded buffer (ClosedTabs says why),
+        // so the entry is taken here, from the Doc itself, and the close below runs exactly as it did. Synthetic tabs
+        // (Welcome, Settings, keybindings) and a truncated light tab are not remembered: one would come back as a
+        // file that never existed, the other as a buffer that is only the first window of its file.
+        if (!doc.isWelcome && !doc.light) {
+            val kept = closedTabs.remember(
+                ClosedTab(
+                    uri = doc.uri?.toString(),
+                    name = doc.name,
+                    text = doc.content.toString(),
+                    dirty = doc.dirty,
+                    caretLine = doc.caretLine,
+                    caretCol = doc.caretCol,
+                    index = active,
+                    remote = doc.remote,
+                )
+            )
+            if (!kept) toast("Closed. Too large to keep for Ctrl+Shift+T.")
         }
         snippetSession = null
         lspClose(doc)
