@@ -81,6 +81,9 @@ class MainActivity : ComponentActivity() {
     private val docs = mutableStateListOf<Doc>()
     /** Tabs closed since this session started, so Ctrl+Shift+T can put one back. */
     private val closedTabs = ClosedTabs()
+    /** The tab File: Revert File to Saved warned about, and the edit count it warned at (see Revert.stillArmed). */
+    private var revertArmDoc: Doc? = null
+    private var revertArmEdits = -1
     private var active by mutableIntStateOf(0)
     private var cursorText by mutableStateOf("Ln 1, Col 1")
     private fun statusText(ed: KpEditor): String {
@@ -389,6 +392,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Cmd("File: New File", "Ctrl+N") { newDoc() },
         Cmd("File: Close File", "Ctrl+W") { closeActive() },
         Cmd("File: Reopen Closed File", "Ctrl+Shift+T") { reopenClosed() },
+        Cmd("File: Revert File to Saved", "") { revertActive() },
         Cmd("View: Toggle Sidebar", "Ctrl+B") { toggleSidebar() },
         Cmd("View: Explorer Panel", "Ctrl+Shift+E") { showSidePanel(SidePanel.EXPLORER) },
         Cmd("View: Search Panel", "") { showSidePanel(SidePanel.SEARCH) },
@@ -535,7 +539,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private var keyPendingToast = 0L
 
     private val cmdIds: Map<String, () -> Unit> by lazy { mapOf(
-        "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() }, "file.reopenClosed" to { reopenClosed() },
+        "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() }, "file.reopenClosed" to { reopenClosed() }, "file.revert" to { revertActive() },
         "file.open" to { launchFilePicker() }, "file.openFolder" to { launchFolderPicker(null) },
         "tab.close" to { closeActive() }, "tab.next" to { switchBy(1) }, "tab.prev" to { switchBy(-1) },
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
@@ -2126,6 +2130,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private fun selectTab(i: Int) {
         if (i !in docs.indices) return
         if (i != active) {
+            clearRevertArm()
             active = i
             docs.getOrNull(active)?.let { cursorText = "Ln ${it.caretLine + 1}, Col ${it.caretCol + 1}"; updateCrumbs(it.caretLine) }
         }
@@ -5139,6 +5144,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
 
     private fun switchBy(delta: Int) {
         if (docs.size < 2) return
+        clearRevertArm()
         active = (active + delta + docs.size) % docs.size
         docs.getOrNull(active)?.let { cursorText = "Ln ${it.caretLine + 1}, Col ${it.caretCol + 1}"; updateCrumbs(it.caretLine) }
     }
@@ -5154,6 +5160,61 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             if (doc != null) ed.setEditorLanguage(editorLanguage(doc))
         }
         prefs.edit().putString("theme", next).apply()
+    }
+
+    /** The revert arm is per tab and dies with the state it was taken against. */
+    private fun clearRevertArm() { revertArmDoc = null; revertArmEdits = -1 }
+
+    /**
+     * File: Revert File to Saved - throw the buffer away and reload the bytes from disk.
+     *
+     * ARMED, BECAUSE IT CANNOT BE UNDONE. The first run warns and remembers the tab together with the edit counter;
+     * the second one reverts, and any edit in between voids the warning - a revert that went ahead after a keystroke
+     * would discard work the user did after reading it, which is the one thing a revert cannot take back. The arm is
+     * also dropped on a tab switch, on a close, and after a revert that completed.
+     *
+     * The body is reopenAs()'s without its refusal of a dirty tab, which is the case this exists for, plus the remote
+     * path: a server tab reads through remoteFs and a local one through the provider. The caret is clamped because the
+     * file on disk may be shorter than the buffer (Revert.caretAfter).
+     */
+    private fun revertActive() {
+        val d = docs.getOrNull(active) ?: return
+        val why = Revert.refusal(d.uri?.toString(), d.remote, d.readOnly, d.noWrite, d.isWelcome)
+        if (why != null) { clearRevertArm(); toast("Cannot revert: $why"); return }
+        if (revertArmDoc !== d || !Revert.stillArmed(revertArmEdits, edits)) {
+            revertArmDoc = d
+            revertArmEdits = edits
+            toast("Revert discards the edits in ${d.name}; run it again")
+            return
+        }
+        clearRevertArm()
+        val uri = d.uri
+        val remote = d.remote
+        val known = d.enc?.charset
+        Thread {
+            try {
+                val bytes = if (remote != null) remoteFs.readBytes(remote).first
+                            else contentResolver.openInputStream(uri!!)?.use { readLimited(it, 5_000_000) }
+                if (bytes == null || bytes.isEmpty()) {
+                    runOnUiThread { toast("Nothing was read; the tab is unchanged") }
+                    return@Thread
+                }
+                val dec = EncodingTools.decode(bytes, known)
+                runOnUiThread {
+                    val line = d.caretLine; val col = d.caretCol
+                    d.content.replace(0, d.content.length, dec.text)
+                    d.enc = dec.info
+                    d.dirty = false
+                    d.closeArmed = false
+                    val lines = d.content.lineCount
+                    val lastLen = if (lines > 0) d.content.getLineString(lines - 1).length else 0
+                    val (l, c) = Revert.caretAfter(line, col, lines, lastLen)
+                    d.caretLine = l; d.caretCol = c; d.setCaret(true, l, c, true)
+                    editor?.tag = null
+                    toast("Reverted ${d.name}")
+                }
+            } catch (e: Exception) { runOnUiThread { toast("Revert failed: ${e.message}") } }
+        }.start()
     }
 
     /**
@@ -5176,6 +5237,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         d.caretCol = t.caretCol
         d.setCaret(true, t.caretLine, t.caretCol, true)
         docs.add(t.index.coerceIn(0, docs.size), d)
+        clearRevertArm()
         active = docs.indexOf(d)
         tabClosedByUser = false
         editor?.tag = null
@@ -5208,6 +5270,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             )
             if (!kept) toast("Closed. Too large to keep for Ctrl+Shift+T.")
         }
+        clearRevertArm()
         snippetSession = null
         lspClose(doc)
         docs.removeAt(active)
