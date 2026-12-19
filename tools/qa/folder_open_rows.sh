@@ -46,7 +46,11 @@ $ADB wait-for-device
 $ADB logcat -c
 $ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
-ROWLOG=$OUT/logcat-full.txt
+# ROWLOG IS NOT THIS DRIVER'S TO SET, AND IT IS A LINE NUMBER RATHER THAN A FILE. lib/row_window.inc.sh (sourced by
+# lib/row_cells.inc.sh) defines it as the log's length when the previous row ended and moves it from the emitter itself.
+# This line used to hand it the log's PATH, so every row's crash check answered "the window 'fo-out/logcat-full.txt' is
+# not a line number" and crashed() never read a line - a guard that reported on nothing, in the one row that is meant to
+# notice an ANR (run 50475644629, FO-OPEN). Nothing here assigns it.
 env_precondition kvm adb || { kill $LCPID 2>/dev/null; exit 2; }
 
 # WHAT THE INCLUDES ABOVE ASK OF THIS DRIVER, and they ask it whether or not a row here calls it: lib/ready.inc.sh's
@@ -127,8 +131,35 @@ saf_pick_folder() { # -> 0 when the picker finished on $FOLDER, 1 with PICK_WHY
     PICK_WHY="the picker never showed a row named $FOLDER (picker-downloads.xml; the roots list carries: $(texts picker-downloads | tr '\n' '|' | cut -c1-200))"
     return 1
   fi
-  tapt picker-downloads "^$(printf '%s' "$FOLDER" | sed 's/[.[\*^$]/\\&/g')$" || {
-    PICK_WHY="the picker showed a $FOLDER row but it could not be tapped (picker-downloads.xml)"; return 1; }
+  # THE ROW TAP IS RETRIED ON A FRESH DUMP, AND ITS FAILURE SAYS WHAT THE DUMP CARRIED. On run 50475644629 the row was
+  # on the screen - tree_has read a node whose own text is exactly $FOLDER - and text_attrs_tap still answered nothing, so
+  # the row said "could not be tapped" and no reader could tell a picker list that has not been laid out yet (no bounds on
+  # the label node, which is what the library's tap needs) from a label this reader cannot address at all. Three dumps,
+  # then the reason counts what is actually in the file: the nodes carrying the label, and every node against every box.
+  local try
+  TAP_TRY=
+  TAP_NOTE=
+  for try in 1 2 3; do
+    if tapt picker-downloads "^$(printf '%s' "$FOLDER" | sed 's/[.[\*^$]/\\&/g')$"; then
+      TAP_TRY=$try
+      [ "$try" -gt 1 ] && TAP_NOTE="; the folder row was tapped on attempt $try of 3"
+      break
+    fi
+    sleep 2; dump picker-downloads >/dev/null
+  done
+  if [ -z "$TAP_TRY" ]; then
+    local lbl nodes boxes verdict
+    lbl=$(text_attrs_read "$OUT/picker-downloads.xml" "$OUT/picker-downloads.textsrc.txt" text 2>/dev/null | grep -Fxc -- "$FOLDER")
+    nodes=$(grep -o '<node' "$OUT/picker-downloads.xml" 2>/dev/null | wc -l)
+    boxes=$(grep -o 'bounds="' "$OUT/picker-downloads.xml" 2>/dev/null | wc -l)
+    if [ "$nodes" != "$boxes" ]; then
+      verdict="so the dump itself is incomplete: $((nodes - boxes)) node(s) carry no box and a tap needs one"
+    else
+      verdict="so every node in the dump carries a box and none of them carries the label as text or content-desc, which is a reader that cannot address this picker rather than a picker that did not show the folder"
+    fi
+    PICK_WHY="the picker showed a $FOLDER row but it could not be tapped on 3 fresh dumps (picker-downloads.xml): $lbl node(s) carry that exact text, the dump holds $nodes <node> tag(s) against $boxes bounds box(es), $verdict"
+    return 1
+  fi
   sleep 2; dump picker-inside >/dev/null
   # USE THIS FOLDER is the picker's confirmation; it is disabled until a folder is chosen, so its state is the check that
   # the tap above selected something.
@@ -175,7 +206,7 @@ if saf_pick_folder; then
   sleep 3; dump fo-open >/dev/null; shot fo-open
   SIDE=$(sidebar_has fo-open)
   A=$(tree_has fo-open a.py); B=$(tree_has fo-open b.py); P=$(tree_has fo-open "$PARENT_ONLY")
-  res FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project (sidebar '${FOLDER}': $SIDE; tree rows a.py: $A, b.py: $B; the parent's own $PARENT_ONLY in the tree: $P)" \
+  res FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project (sidebar '${FOLDER}': $SIDE; tree rows a.py: $A, b.py: $B; the parent's own $PARENT_ONLY in the tree: $P$TAP_NOTE)" \
     $([ "$SIDE" = 1 ] && [ "$A" = 1 ] && [ "$B" = 1 ] && [ "$P" = 0 ] && echo 1 || echo 0) \
     "picker-open.xml picker-downloads.xml picker-inside.xml picker-done.xml fo-open.xml fo-open.png"
   # FO-FILE IS A VERDICT ONCE THE PICKER HAS FINISHED. The folder was chosen and the app came back to its own screen, so
