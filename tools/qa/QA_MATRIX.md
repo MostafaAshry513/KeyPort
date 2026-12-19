@@ -82,7 +82,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 | R11 git depth | stage, gutter, blame, branches | - | - | - | not built |
 | R12 LSP over SSH | TS and Go servers on the runner: diagnostics, definition across server files, member completion, outline, rename, format (TS); diagnostics and definition (Go); a Kotlin server for diagnostics and definition, behind a control that proves the launch counter can move before an empty log is read as "the app never started one" | y | - | y | R12PRE R12INSTALL R12-DIAG R12-DEF R12-COMP R12-OUTLINE R12-RENAME R12-FORMAT R12-GO-DIAG R12-GO-DEF R12-HOVER R12-KT-PRE R12-KT-CTL R12-KT-DEF R12-KT-DIAG (panel text from the dump, Esc closes) |
 | R13 folding, breadcrumbs | Ctrl+Shift+[ ] | y | - | - | L5 (landscape fold chip), FOLD rows, SPLIT-FOLD-14, SPLIT-FOLD-15 (the same folds with a split open, from split_rows.sh) |
-| R14 debugging | pdb, F9 | - | - | - | not built |
+| R14 debugging | pdb, F9, breakpoints, stepping, the debug terminal | y | - | - | DBG0-DBG2 (debug_rows.sh): a remote dbg.py opens with the caret on the breakpoint line, F9 sets the breakpoint, Ctrl+F5 starts pdb, F10 steps exactly one line, F6 runs to the end, and F9 toggles off - the expected marks are read from the remote program's own output, so the rows assert what pdb did and not what the app says about it. UNMEASURED: no gate runs debug_rows.sh - it is a manual qa-multi dispatch, and from tonight that workflow's nightly on the sftp group; the watch, the conditional breakpoint and the stack-frame view have no row. Blame is in the git row and renders in a toast, which no dump can read |
 | R15 Arabic, IME, tablet, foldable | Arabic typing, rotate, landscape, fold | y | y | - | HF2, HF3, L1-L9, L3-BAND (the palette's band against the menu bar at the landscape geometry: both bands as numbers, a verdict only when the palette leaves the screen - the menu-row overlap is reported, not judged), L6C (the same ime row at a third geometry: 2000x1200 at density 240), R15a-VIEW-TEXT, R15a-VIEW-FILE, R15a-COLD, R15a-WARM, R15a-REOPEN, R15a-PYSTATUS, R15a-BACK, R15a-ARABIC-WRAP, R15a-ARABIC-CARET, R15a-WIDTH, R15a-SPLIT, FOLD0, FOLD1, FOLD2, FOLD3-TYPE, FOLD3-REPLACE, FOLD4, FOLD5, FOLD6, FOLD7, FOLD8, FOLD9, FOLD10, FOLD11, FOLD12-FOLD, FOLD12-UNFOLD, FOLD12-DOWN, FOLD12-MARKER, FOLD12-CARET, FOLD13, FOLD14, MA09, MA10, L6C |
 | R16 performance and stability | cold start, 5000 files, 30 min, memory; the ANR stream replayed on the seed it was seen on, the trace of the first crash the run sees captured in that run, and a main-thread dump taken when the app reports a stall over the bar | y | - | - | R16a-COLD-MEDIAN, R16a-COLD-STATUSBAR, R16a-TREE-5000, R16a-TREE-5000-CTL, R16a-QUICKOPEN, R16a-QUICKOPEN-CTL, R16a-QUICKOPEN-100, R16a-TREE-SCROLL, R16a-TREE-SCROLL-CTL, R16a-THEME-CYCLE, R16a-THEME-SURVIVE, R16a-SOAK, ANR-REPLAY, ANR-SAMPLE, ANR-STALL, ANR-TRACE, ANR-INDUCE |
 | R17 final acceptance | the user's own daily checklist | - | - | - | his sign-off, not automatable |
@@ -115,7 +115,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
   `ux2_rows.sh` and were dispatched, but no line in this matrix named them, so nothing counted
   them and nothing noticed when one of them was a manual row that could have been measured.
 - R03 keyboard file operations (n, Shift+N, F2, Delete, c, r) are covered by the eleven T03-* rows; R04 remote ops by the twelve T04-* rows. Both counts are in the generated section at the foot of this file, not typed by hand.
-- R10 tasks and R11/R14 are not built.
+- R10 tasks and R11 are not built. R14 is built and asserted by DBG0-DBG2 in debug_rows.sh, which no gate runs yet: it is a manual qa-multi dispatch and that workflow's nightly from 2026-12-19.
 - R12's Kotlin leg has never passed on a device (kotlin-language-server release zip, JDK, multi-minute index). Its rows
   are named in the feature row above now: the live arm proves the launch counter moves before it reads the log
   (R12-KT-CTL), and the two feature rows are NO-SIGNAL when no server started, so a run says which of the two it
@@ -166,7 +166,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - R11 git depth: 0 ids, 0 emissions
 - R12 LSP over SSH: 15 ids, 33 emissions
 - R13 folding, breadcrumbs: 3 ids, 4 emissions
-- R14 debugging: 0 ids, 0 emissions
+- R14 debugging: 3 ids, 10 emissions
 - R15 Arabic, IME, tablet, foldable: 46 ids, 62 emissions
 - R16 performance and stability: 17 ids, 42 emissions
 - R17 final acceptance: 0 ids, 0 emissions
@@ -180,6 +180,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - bigfile_rows.sh: 6 of 6 ids named
 - bracket_rows.sh: 5 of 14 ids named; unlisted: BRACKET-AUTOCLOSE, BRACKET-ENCLOSE, BRACKET-ENTER, BRACKET-FIXTURE, BRACKET-NOSTRING, BRACKET-ONECHAR, BRACKET-PLAINCLOSE, BRACKET-SOFTKEY-HAND, BRACKET-SURROUND
 - caret_rows.sh: 31 of 31 ids named
+- debug_rows.sh: 3 of 6 ids named; unlisted: DBG1-CONTROL, DBG3, DBG3-CONTROL
 - f13_grammar_rows.sh: 11 of 13 ids named; unlisted: F13BROKEN, F13CTL
 - f19_pair.inc.sh: 2 of 2 ids named
 - fold_rows.sh: 20 of 20 ids named
@@ -218,8 +219,8 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - tree_rows.sh: 12 of 12 ids named
 - ux1_rows.sh: 8 of 8 ids named
 - ux2_rows.sh: 7 of 7 ids named
-- 32 scripts emit ids no feature row touches at all (263 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, debug_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, gitcmd_rows.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, picker_initial_uri_probe.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
+- 31 scripts emit ids no feature row touches at all (257 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, gitcmd_rows.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, picker_initial_uri_probe.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 47 feature rows naming 395 ids in 764 emissions; the scripts emit 831 ids in 1357 emissions, so 436 ids are named by no feature row and are listed by script above.
+Counted at this tree: 47 feature rows naming 398 ids in 774 emissions; the scripts emit 831 ids in 1357 emissions, so 433 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->

@@ -5,6 +5,13 @@ name: KeyPort multi-script QA
 # Same APK handling as qa-split: the build may still be running, the run fails if the build ends red.
 # Keep the script count at 4 or fewer: every script is its own runner VM with its own emulator.
 on:
+  # A NIGHTLY, BECAUSE A MANUAL DISPATCH IS A CAPABILITY NOBODY PROTECTS. debug_rows.sh is in the 'sftp' group and its rows
+  # are the only ones that read the debug surface (F9, Ctrl+F5, F10, F6, the toggle); they ran when somebody remembered to
+  # dispatch this workflow and at no other time, which is the same shape folder-open was in before it joined the full gate.
+  # A scheduled run picks the 'sftp' group and the newest successful build on its own (see the two fallbacks below), and a
+  # dispatch is unchanged: the inputs still win wherever they are given.
+  schedule:
+    - cron: '17 1 * * *'
   workflow_dispatch:
     inputs:
       api_level:
@@ -67,8 +74,15 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const runId = Number(context.payload.inputs.build_run_id);
-            if (!runId) throw new Error('build_run_id is required');
+            let runId = Number(context.payload.inputs.build_run_id);
+            // A SCHEDULED RUN HAS NO INPUTS, so it takes the newest successful Build debug APK run - the same fallback
+            // qa-gate's jobs use. A dispatch that names one still wins, and a dispatch that names a bad one still throws.
+            if (!runId) {
+              const recent = await github.rest.actions.listWorkflowRuns({
+                owner: context.repo.owner, repo: context.repo.repo, workflow_id: 'build.yml', status: 'success', per_page: 5 });
+              runId = recent.data.workflow_runs[0]?.id || 0;
+            }
+            if (!runId) throw new Error('build_run_id is required (and no successful build run was found for the schedule)');
             const build = (await github.rest.actions.getWorkflowRun({
               owner: context.repo.owner, repo: context.repo.repo, run_id: runId })).data;
             core.exportVariable('BUILD_SHA', build.head_sha || '');
@@ -183,7 +197,8 @@ jobs:
           PYM
         env:
           SCRIPTS: ${{ inputs.scripts }}
-          GROUP: ${{ inputs.group }}
+          # A SCHEDULED RUN HAS NO GROUP INPUT, and the group it wants is the one that carries the rows no gate runs.
+          GROUP: ${{ github.event_name == 'schedule' && 'sftp' || inputs.group }}
 
   rows:
     needs: [build-guard, prep]
@@ -216,8 +231,13 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            const runId = Number(context.payload.inputs.build_run_id);
-            if (!runId) throw new Error('build_run_id is required');
+            let runId = Number(context.payload.inputs.build_run_id);
+            if (!runId) {
+              const recent = await github.rest.actions.listWorkflowRuns({
+                owner: context.repo.owner, repo: context.repo.repo, workflow_id: 'build.yml', status: 'success', per_page: 5 });
+              runId = recent.data.workflow_runs[0]?.id || 0;
+            }
+            if (!runId) throw new Error('build_run_id is required (and no successful build run was found for the schedule)');
             // The build may still be running (unit tests and the release compile come after the debug APK):
             // wait for the debug APK artifact, fail fast if the build run already failed.
             let a = null, build = null;
