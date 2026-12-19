@@ -48,6 +48,7 @@ import tempfile
 # list in the commit that lands it, not before, so the gate does not red on main for a script still on its branch.
 # --from-workflow compares whatever script the split actually ran, listed here or not, so coverage does not wait.
 CHECKED = [
+    'f16_preview_rows.sh',
     'pty_rows.sh',
     'r03_tab_rows.sh',
     'caret_rows.sh',
