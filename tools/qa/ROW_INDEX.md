@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 457 carry a guard, 233 derived, 224 proximity (49%), and 15 of the proximity rows name the default the row does read. Of the derived rows, 66 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1364 rows below, 569 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 776 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 463 carry a guard, 239 derived, 224 proximity (48%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 72 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1404 rows below, 569 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 816 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -194,25 +194,61 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | DBG-IMEUP | ime_dbg.sh | 111 | asserting | - | - | - |
 | DBG-POST-SETTINGS | ime_dbg.sh | 121 | asserting | - | - | - |
 | DBG-TOGGLE | ime_dbg.sh | 116 | asserting | - | - | - |
-| DBG0 | debug_rows.sh | 129 | manual | - | L1 (proximity) | - |
-| DBG0 | debug_rows.sh | 175 | asserting | - | - | - |
-| DBG1 | debug_rows.sh | 130 | manual | - | L1 (proximity) | - |
-| DBG1 | debug_rows.sh | 238 | manual | - | DBG_EXPECT_RED (proximity) | - |
-| DBG1 | debug_rows.sh | 241 | asserting | - | DBG_EXPECT_RED (proximity) | - |
-| DBG1 | debug_rows.sh | 252 | manual | - | DBG_EXPECT_RED (proximity) | - |
-| DBG1 | debug_rows.sh | 253 | asserting | - | DBG_EXPECT_RED (proximity) | - |
-| DBG1-CONTROL | debug_rows.sh | 131 | manual | - | DBG_EXPECT_RED | - |
-| DBG1-CONTROL | debug_rows.sh | 239 | manual | - | DBG_EXPECT_RED (proximity) | - |
-| DBG1-CONTROL | debug_rows.sh | 242 | asserting | - | DBG_EXPECT_RED (proximity) | - |
-| DBG2 | debug_rows.sh | 132 | manual | - | DBG_EXPECT_RED | - |
-| DBG2 | debug_rows.sh | 255 | manual | - | DBG_EXPECT_RED (proximity) | - |
-| DBG2 | debug_rows.sh | 256 | asserting | - | DBG_EXPECT_RED (proximity) | - |
-| DBG3 | debug_rows.sh | 133 | manual | - | DBG_EXPECT_RED | - |
-| DBG3 | debug_rows.sh | 244 | manual | - | DBG_EXPECT_RED (proximity) | - |
-| DBG3 | debug_rows.sh | 246 | asserting | - | DBG_EXPECT_RED (proximity) | - |
-| DBG3 | debug_rows.sh | 258 | manual | - | DBG_EXPECT_RED (proximity) | - |
-| DBG3 | debug_rows.sh | 259 | asserting | - | DBG_EXPECT_RED (proximity) | - |
-| DBG3-CONTROL | debug_rows.sh | 247 | asserting | - | DBG_EXPECT_RED (proximity) | - |
+| DBG0 | debug_rows.sh | 145 | manual | - | L1 (proximity) | - |
+| DBG0 | debug_rows.sh | 199 | asserting | - | - | - |
+| DBG1 | debug_rows.sh | 146 | manual | - | L1 (proximity) | - |
+| DBG1 | debug_rows.sh | 377 | manual | - | DBG_EXPECT_RED (proximity) | - |
+| DBG1 | debug_rows.sh | 380 | asserting | - | DBG_EXPECT_RED (proximity) | - |
+| DBG1 | debug_rows.sh | 425 | manual | - | - | - |
+| DBG1 | debug_rows.sh | 426 | asserting | - | - | - |
+| DBG1-CONTROL | debug_rows.sh | 147 | manual | - | DBG_EXPECT_RED | - |
+| DBG1-CONTROL | debug_rows.sh | 378 | manual | - | DBG_EXPECT_RED (proximity) | - |
+| DBG1-CONTROL | debug_rows.sh | 381 | asserting | - | DBG_EXPECT_RED (proximity) | - |
+| DBG2 | debug_rows.sh | 148 | manual | - | DBG_EXPECT_RED | - |
+| DBG2 | debug_rows.sh | 428 | manual | - | - | - |
+| DBG2 | debug_rows.sh | 429 | asserting | - | - | - |
+| DBG3 | debug_rows.sh | 149 | manual | - | DBG_EXPECT_RED | - |
+| DBG3 | debug_rows.sh | 383 | manual | - | DBG_EXPECT_RED (proximity) | - |
+| DBG3 | debug_rows.sh | 385 | asserting | - | DBG_EXPECT_RED (proximity) | - |
+| DBG3 | debug_rows.sh | 431 | manual | - | - | - |
+| DBG3 | debug_rows.sh | 432 | asserting | - | - | - |
+| DBG3-CONTROL | debug_rows.sh | 386 | asserting | - | DBG_EXPECT_RED (proximity) | - |
+| DBG4 | debug_rows.sh | 150 | manual | - | DBG_EXPECT_RED | - |
+| DBG4 | debug_rows.sh | 390 | manual | - | DBG_EXPECT_RED (proximity) | - |
+| DBG4 | debug_rows.sh | 393 | asserting | - | DBG_EXPECT_RED (proximity) | - |
+| DBG4 | debug_rows.sh | 435 | manual | - | - | - |
+| DBG4 | debug_rows.sh | 438 | asserting | - | - | - |
+| DBG4-CONTROL | debug_rows.sh | 394 | asserting | - | DBG_EXPECT_RED (proximity) | - |
+| DBG5 | debug_rows.sh | 151 | manual | - | DBG_EXPECT_RED | - |
+| DBG5 | debug_rows.sh | 391 | manual | - | DBG_EXPECT_RED (proximity) | - |
+| DBG5 | debug_rows.sh | 419 | asserting | - | - | - |
+| DBG5 | debug_rows.sh | 436 | manual | - | - | - |
+| DBG5 | debug_rows.sh | 451 | asserting | - | - | - |
+| DBG5-CONTROL | debug_rows.sh | 420 | asserting | - | - | - |
+| DBG6 | debug_rows.sh | 152 | manual | - | DBG_EXPECT_RED | - |
+| DBG6 | debug_rows.sh | 396 | manual | - | DBG_EXPECT_RED (proximity) | - |
+| DBG6 | debug_rows.sh | 398 | asserting | - | DBG_EXPECT_RED (proximity; the row reads N1) | - |
+| DBG6 | debug_rows.sh | 440 | manual | - | - | - |
+| DBG6 | debug_rows.sh | 441 | asserting | - | - | - |
+| DBG6-CONTROL | debug_rows.sh | 399 | asserting | - | - | - |
+| DBG7 | debug_rows.sh | 153 | manual | - | DBG_EXPECT_RED | - |
+| DBG7 | debug_rows.sh | 402 | manual | - | - | - |
+| DBG7 | debug_rows.sh | 404 | asserting | - | - | - |
+| DBG7 | debug_rows.sh | 443 | manual | - | - | - |
+| DBG7 | debug_rows.sh | 444 | asserting | - | - | - |
+| DBG7-CONTROL | debug_rows.sh | 405 | asserting | - | - | - |
+| DBG8 | debug_rows.sh | 154 | manual | - | DBG_EXPECT_RED | - |
+| DBG8 | debug_rows.sh | 408 | manual | - | - | - |
+| DBG8 | debug_rows.sh | 410 | asserting | - | - | - |
+| DBG8 | debug_rows.sh | 446 | manual | - | - | - |
+| DBG8 | debug_rows.sh | 447 | asserting | - | - | - |
+| DBG8-CONTROL | debug_rows.sh | 411 | asserting | - | - | - |
+| DBG9 | debug_rows.sh | 155 | manual | - | DBG_EXPECT_RED | - |
+| DBG9 | debug_rows.sh | 414 | manual | - | - | - |
+| DBG9 | debug_rows.sh | 416 | asserting | - | - | - |
+| DBG9 | debug_rows.sh | 449 | manual | - | - | - |
+| DBG9 | debug_rows.sh | 450 | asserting | - | - | - |
+| DBG9-CONTROL | debug_rows.sh | 417 | asserting | - | - | - |
 | DEND | diff_frames.sh | 453 | asserting | - | - | - |
 | DF-KEY | diff_frames.sh | 137 | asserting | - | - | - |
 | DF-SSH | diff_frames.sh | 142 | asserting | - | - | - |
@@ -1012,6 +1048,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R08-RESTORED | run_f01_f22.sh | 2333 | asserting | - | R8RB | R08 |
 | R08-RESTORED | run_f01_f22.sh | 2335 | manual | - | R8RB (proximity) | R08 |
 | R08-USER-BINDING | run_f01_f22.sh | 2311 | asserting | - | - | R08 |
+| R09-BYTES-CRLF | replace_bytes_rows.sh | 76 | manual | - | - | - |
+| R09-BYTES-CRLF | replace_bytes_rows.sh | 90 | asserting | - | - | - |
+| R09-NOMATCH | replace_bytes_rows.sh | 77 | manual | - | - | - |
+| R09-NOMATCH | replace_bytes_rows.sh | 100 | asserting | - | - | - |
 | R09-REPLACE | run_f01_f22.sh | 2291 | asserting | - | - | R09 |
 | R09-UNDO | run_f01_f22.sh | 2293 | asserting | - | - | R09 |
 | R11A-CTL-PALETTE | r11a_hunk_rows.sh | 305 | control | - | - | - |
