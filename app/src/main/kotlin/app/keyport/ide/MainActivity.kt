@@ -1050,7 +1050,24 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             Box(Modifier.fillMaxSize().clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { openMenu = null })
             Column(
                 Modifier.align(Alignment.TopStart).offset { androidx.compose.ui.unit.IntOffset((menuX[g] ?: 0).coerceIn(0, maxX), topPx) }
-                    .width(panelWdp.dp).heightIn(max = minOf(360, fitDp).dp).background(Pal.raised).border(1.dp, Pal.line).verticalScroll(rememberScrollState()),
+                    .width(panelWdp.dp).heightIn(max = minOf(360, fitDp).dp).background(Pal.raised).border(1.dp, Pal.line).verticalScroll(rememberScrollState())
+                    // THE DROPDOWN'S OWN BOX, in root coordinates, so a row can assert where it landed instead of judging
+                    // a screenshot: the group, the anchor x it was offset from, the offset actually used, the top under the
+                    // menu bar, the width and the capped height. Written on a change only - a line per recomposition would
+                    // bury the crash check - and at W, the level menu-row already reports at.
+                    .onGloballyPositioned { co ->
+                        val box = co.boundsInRoot()
+                        val msg = "menu-box group=$g anchorX=${menuX[g] ?: 0} x=${box.left.toInt()} y=${box.top.toInt()}" +
+                            " w=${box.width.toInt()} h=${box.height.toInt()} panelW=$panelWdp cap=${minOf(360, fitDp)} topPx=$topPx" +
+                            // contentBottom is the bottom edge of the content box in root coordinates, so a row can say
+                            // "the panel ends above the nav bar" from the line itself instead of taking the window height
+                            // from the dump root and subtracting - the frame arithmetic these lines exist to remove.
+                            " contentBottom=$contentBottom"
+                        if (msg != lastMenuBoxLog) {
+                            lastMenuBoxLog = msg
+                            android.util.Log.w("KeyPort", msg)
+                        }
+                    },
             ) {
                 for ((mi, c) in menuItems(g).withIndex()) {
                     val bring = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
