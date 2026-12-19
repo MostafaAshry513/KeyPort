@@ -92,7 +92,17 @@ CHECKS = [
     # AND THE SUBJECT THE CACHE EXISTS FOR. The self-test above proves the cache can bind; this runs the entry check
     # against the committed cache, which is the thing that was missing from a green 118-subject pass: 14 entries checked
     # offline in seconds, refusing with 2 when the cache is unusable and never reaching for the network.
-    ('entry check cached', [PY, 'tools/qa/gate_entry_check.py', '--mode', 'pre', '--cache', '.entry-cache'], {}),
+    # THE CACHE IS BUILT HERE FIRST, BECAUSE THE SUBJECT'S EVIDENCE IS THE CACHE. gate_entry_cache.py --from-entries
+    # fetches each cited run's ledger and build log; a build of that tool without the fetch path exits 4 and says
+    # SKIPPED-LOCAL, which this subject passes through as a skip rather than a red. When the cache does build, the
+    # check runs against it exactly as before, and its refusal (2) is a real red.
+    ('entry check cached', bash(
+        'python3 tools/qa/gate_entry_cache.py --from-entries --out .entry-cache\n'
+        'rc=$?\n'
+        'if [ "$rc" = 4 ]; then echo "SKIPPED-LOCAL: the cache cannot be built on this machine, so this subject '
+        'measured nothing; the CI job builds it and runs the same check"; exit 4; fi\n'
+        '[ "$rc" = 0 ] || exit "$rc"\n'
+        'python3 tools/qa/gate_entry_check.py --mode pre --cache .entry-cache'), {'skip_rc': 4}),
     ('exit_gate_lint', [PY, 'tools/qa/exit_gate_lint.py'], {}),
     ('exit_gate_lint self-test', [PY, 'tools/qa/exit_gate_lint.py', '--self-test'], {}),
     ('mutation provenance self-test', [PY, 'tools/qa/mutation_provenance.py', '--self-test'], {}),
@@ -537,7 +547,16 @@ def run_checks(checks, stream=True):
         if stream and out:
             print(out.rstrip())
         ok = (p.returncode != 0) if opts.get('expect_fail') else (p.returncode == 0)
-        rows.append((label, ok, p.returncode, out))
+        # A SUBJECT WHOSE EVIDENCE CAN ONLY EXIST ELSEWHERE IS SKIPPED, NOT RED. 'entry check cached' needs a cache built
+        # from the network, and the build of the cache tool on a developer's machine cannot fetch: that used to be a red
+        # every local prepush after an entry change, which teaches everyone to ignore the subject and is how a real red
+        # in it gets missed. skip_rc names the one exit code that means "this subject measured nothing here"; the row is
+        # recorded as SKIPPED with the child's own sentence, and it is not counted as a problem.
+        skip_rc = opts.get('skip_rc')
+        skipped = skip_rc is not None and p.returncode == skip_rc
+        if skipped:
+            ok = True
+        rows.append((label, ok, p.returncode, out, skipped))
     return rows, sum(1 for r in rows if not r[1])
 
 
@@ -552,13 +571,23 @@ def self_test():
         ('third still runs', [PY, '-c', 'open(%r, "w").write("ran"); print("third ok")' % marker], {}),
         ('a sabotage check that must red', [PY, '-c', 'import sys; sys.exit(1)'], {'expect_fail': True}),
         ('a sabotage check that wrongly stays green', [PY, '-c', 'print("green")'], {'expect_fail': True}),
+        # A SKIP IS NOT A PASS AND NOT A FAILURE. The row records which one it was, and the run's failure count does not
+        # include it - the difference between "this measured nothing here" and "this measured a red".
+        ('a subject whose evidence is elsewhere', [PY, '-c', 'import sys; print("SKIPPED-LOCAL: no network"); sys.exit(4)'],
+         {'skip_rc': 4}),
+        ('a subject that exits the skip code for another reason', [PY, '-c', 'import sys; sys.exit(4)'], {}),
     ]
     rows, failed = run_checks(checks, stream=False)
     cases = []
+    skip_row = [r for r in rows if r[0] == 'a subject whose evidence is elsewhere'][0]
+    red_row = [r for r in rows if r[0] == 'a subject that exits the skip code for another reason'][0]
+    cases.append((skip_row[4] and skip_row[1] and not red_row[1] and not red_row[4],
+                  'a skip_rc exit is recorded as SKIPPED and is not a failure; the same code without skip_rc is'))
     cases.append((rows[2][1] and os.path.exists(marker),
                   'a check after a failing one still ran (its marker file exists)'))
     cases.append((not rows[1][1], 'the failing check is recorded as failed'))
-    cases.append((failed == 2, 'the run fails: one real failure plus one sabotage that stayed green'))
+    cases.append((failed == 3, 'the run fails: one real failure, one sabotage that stayed green, and the skip code '
+                                'exiting on a subject that did not declare it'))
     cases.append((rows[3][1], 'a sabotage check that exits non-zero counts as passing'))
     cases.append(([r[0] for r in rows] == [c[0] for c in checks], 'the table names every check, in order'))
     bad = 0
@@ -580,9 +609,13 @@ def main(argv):
             print('no check named %r' % want, file=sys.stderr)
             return 2
     rows, failed = run_checks(checks)
-    print('\n===== host checks: %d ran, %d passed, %d failed' % (len(rows), len(rows) - failed, failed))
-    for label, ok, rc, _ in rows:
-        print('  %s  %s%s' % ('PASS' if ok else 'FAIL', label, '' if ok else ' (exit %d)' % rc))
+    nskip = sum(1 for r in rows if len(r) > 4 and r[4])
+    print('\n===== host checks: %d ran, %d passed, %d failed, %d skipped locally'
+          % (len(rows), len(rows) - failed - nskip, failed, nskip))
+    for label, ok, rc, _out, *rest in rows:
+        skipped = bool(rest and rest[0])
+        print('  %s  %s%s' % ('SKIPPED' if skipped else ('PASS' if ok else 'FAIL'), label,
+                              '' if ok else ' (exit %d)' % rc))
     return 1 if failed else 0
 
 
