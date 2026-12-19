@@ -488,7 +488,7 @@ jobs:
           # 508 testcases run 50522664747's XMLs carry. On the merged tree the same rule gives 521 = main's 508 + 3
           # AppletInstallTest + 6 SnippetEngineTest + 4 SnippetLanguageTest. The census below is what turns that into a
           # measurement: if the merged build reports anything else it reds with the delta and the constant is wrong.
-          EXPECTED_TESTS = 521   # main's 508, which includes +3 the save guard's length-first refusal (SaveGuardTest); +3 the applet install is complete or it is not (AppletInstallTest); +6 the F15 tab-stop session (SnippetEngineTest); +4 SnippetLanguageTest
+          EXPECTED_TESTS = 522   # main's 508, which includes +3 the save guard's length-first refusal (SaveGuardTest); +3 the applet install is complete or it is not (AppletInstallTest); +6 the F15 tab-stop session (SnippetEngineTest); +4 SnippetLanguageTest
           # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
           # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
           # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose

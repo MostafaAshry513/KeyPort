@@ -164,6 +164,18 @@ class PureLogicTest {
         }
     }
 
+    @Test fun debugKeysReadThePausedLineFromPdbsOwnFrame() {
+        // The shapes pdb actually prints, including the ones that are not a frame.
+        assertEquals(12, DebugKeys.pausedLine(listOf("Breakpoint 1 at /home/qa/dbg.py:5", "> /home/qa/dbg.py(12)f()", "(Pdb) ")))
+        assertEquals(3, DebugKeys.pausedLine(listOf("> /home/qa/dbg.py(1)f()", "-> def f():", "> /home/qa/dbg.py(3)f()", "(Pdb) ")))
+        assertEquals(null, DebugKeys.pausedLine(listOf("(Pdb) ", "The program finished and will be restarted")))
+        assertEquals(null, DebugKeys.pausedLine(emptyList()))
+        // A path with spaces or parentheses in it must not confuse the line number.
+        assertEquals(7, DebugKeys.pausedLine(listOf("> /home/qa/my (old) dir/x.py(7)<module>()")))
+        // And the line a row reads is the one the user sees.
+        assertEquals("op=debug result=paused line=12", LspOutcome.debug(12))
+    }
+
     private val pyDoc = "def greet(name):\n    return name\n\nx = 1\n    greet(\"again\")\n"
 
     @Test fun lspOutcomeWordSaysWhenTheCaretIsNotOnAnIdentifier() {
