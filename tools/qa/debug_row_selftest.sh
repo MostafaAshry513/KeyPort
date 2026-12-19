@@ -34,5 +34,19 @@ SAB=""; if [ "${SABOTAGE:-0}" = 1 ]; then SAB="__sabotaged__"; fi
 run route-on  "-c 'b $FIX:2' -c continue" 'n\n' "${SAB}pass"
 run route-off "-c 'b $FIX:2' -c continue" ''    fail
 run f9-off    ""                          ''    fail
-echo "SELFTEST: $([ "$BAD" = 0 ] && echo 'all three states behave as the row expects' || echo FAIL)"
+# DBG3's predicate, at the same level: the fixture run by a working python3 writes all four markers (the row must
+# PASS), and the same fixture behind an interpreter that is not there writes none (the row must FAIL). This is what
+# separates "the program ran" from "the terminal was open", which is the whole point of judging on markers.
+rm -f "$F"/m1 "$F"/m2 "$F"/m3 "$F"/m4
+python3 "$FIX" >/dev/null 2>&1; RAN=$(marks)
+rm -f "$F"/m1 "$F"/m2 "$F"/m3 "$F"/m4
+python3 -c 'raise SystemExit' >/dev/null 2>&1; NOTRAN=$(marks)
+p3() { echo "$1" | grep -q 'm1=1 m2=1 m3=1 m4=1'; }
+if p3 "$RAN" && ! p3 "$NOTRAN"; then
+  printf '%-10s markers after a real run: %-30s after a run that never happened: %-30s -> row PASS, row FAIL as it must\n' "dbg3" "$RAN" "$NOTRAN"
+else
+  BAD=1; printf 'dbg3 predicate does not discriminate: ran=<%s> notran=<%s>\n' "$RAN" "$NOTRAN"
+fi
+
+echo "SELFTEST: $([ "$BAD" = 0 ] && echo 'all four states behave as the rows expect' || echo FAIL)"
 exit $BAD

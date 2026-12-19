@@ -130,6 +130,7 @@ stop_nosig() { # $1 setup reason
   resn DBG1 "F9 sets a breakpoint on the caret line, F10 steps one line, F6 continues" "setup: $1"
   if [ "${DBG_EXPECT_RED:-0}" = 1 ]; then resn DBG1-CONTROL "control: the same row against a build with the key route disabled must FAIL" "setup: $1"; fi
   resn DBG2 "F9 toggles: off on line 2, on on line 3, pdb stops before line 3" "setup: $1"
+  resn DBG3 "F5 runs the current file on the server and the program's own markers land" "setup: $1"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 }
 
@@ -168,7 +169,10 @@ if [ -n "$SETUPWHY" ]; then stop_nosig "$SETUPWHY"; fi
 fresh
 rfile dbg.py; tapup; goto 2; sleep 1
 LN=$(stlnr dbg0); TT=$(texts dbg0 >/dev/null; grep -oE 'text="(● )?dbg\.py"' "$OUT/dbg0.xml" | head -1 | sed 's/text="//;s/"$//;s/^● //')
-res DBG0 "runner python3 ($PYV), fixture /home/qa/dbg.py, ssh shell opens (control: $SSHOK, expect 1), remote dbg.py open (tab '$TT') with the caret on line 2 (status 'Ln $LN')" $([ "$LN" = 2 ] && echo 1 || echo 0) "dbg-key.png dbg-ssh.png dbg0.xml"
+# The verdict judges what the sentence claims: the caret line AND the ssh control AND the tab. Before this, only the
+# caret line was in the ok expression, so DBG0 could pass on a run whose terminal never got a shell - the row would
+# have said "ssh shell opens (control: 0)" in its own evidence and still gone green.
+res DBG0 "runner python3 ($PYV), fixture /home/qa/dbg.py, ssh shell opens (control: $SSHOK, expect 1), remote dbg.py open (tab '$TT') with the caret on line 2 (status 'Ln $LN')" $([ "$LN" = 2 ] && [ "$SSHOK" = 1 ] && [ -n "$TT" ] && echo 1 || echo 0) "dbg-key.png dbg-ssh.png dbg0.xml"
 
 # ===== DBG1: F9 sets a breakpoint on the caret line, Ctrl+F5 starts pdb, F10 steps exactly one line, F6 runs to the end.
 # Expected marks: at the stop m1 only (stopped BEFORE line 2); after F10 m1+m2 (one line ran, line 3 did not); after F6 m4.
@@ -208,6 +212,23 @@ dbg2() {
   DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); stopped at the breakpoint: $S1 (expect m1=1 m2=1 m3=0: line 2 toggled off, line 3 on)"
 }
 
+# ===== DBG3: F5 runs the current file on the server (Run: Run Current File), and the program's own side effects
+# land. The marker files are written by the fixture itself, so the row judges what the program did rather than what
+# the terminal painted - the terminal draws on a canvas and a dump cannot read a line of it. A build whose run route
+# is dead writes nothing, which is why this row can go red on its own subject. =====
+dbg3() {
+  clearmarks; fresh; VERDICT=1; NOSIG=""
+  dbgopen 2 || { VERDICT=0; NOSIG="$OPENWHY"; DETAIL="$OPENWHY"; return 0; }
+  sshopen; SSH=$?
+  tapup; $ADB shell input keyevent $F5; sleep 3; shot dbg3-run
+  waitmark m4 45; sleep 2; shot dbg3-done
+  local S ok=0
+  S=$(marks)
+  [ "$SSH" = 0 ] && echo "$S" | grep -q 'm1=1 m2=1 m3=1 m4=1' && ok=1
+  VERDICT=$ok
+  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); markers after F5: $S (expect m1..m4 all 1; a run that never started leaves all four 0)"
+}
+
 # Every row id stays a literal after res / resn (the index and the population check read them from here): NOSIG set means the file
 # never opened, which is NO-SIGNAL for each row of the run, otherwise the row's own verdict.
 if [ "${DBG_EXPECT_RED:-0}" = 1 ]; then
@@ -219,6 +240,12 @@ if [ "${DBG_EXPECT_RED:-0}" = 1 ]; then
   else
     res DBG1 "F9 sets a breakpoint on the caret line, F10 steps one line, F6 continues ($DETAIL)" $V "dbg1-*.png"
     res DBG1-CONTROL "control: the same row against a build with the key route disabled must FAIL (row verdict: $([ "$V" = 1 ] && echo PASS || echo FAIL))" $([ "$V" = 0 ] && echo 1 || echo 0) "$DETAIL"
+    dbg3; V3=$VERDICT
+    if [ -n "$NOSIG" ]; then resn DBG3 "F5 runs the current file on the server and the program's own markers land" "$NOSIG"
+    else
+      res DBG3 "F5 runs the current file on the server and the program's own markers land ($DETAIL)" $V3 "dbg3-*.png"
+      res DBG3-CONTROL "control: the same row against a build with the run route disabled must FAIL (row verdict: $([ "$V3" = 1 ] && echo PASS || echo FAIL))" $([ "$V3" = 0 ] && echo 1 || echo 0) "$DETAIL"
+    fi
   fi
 else
   dbg1
@@ -227,6 +254,9 @@ else
   dbg2
   if [ -n "$NOSIG" ]; then resn DBG2 "F9 toggles: off on line 2, on on line 3, pdb stops before line 3" "$NOSIG"
   else res DBG2 "F9 toggles: off on line 2, on on line 3, pdb stops before line 3 ($DETAIL)" $VERDICT "dbg2-*.png"; fi
+  dbg3
+  if [ -n "$NOSIG" ]; then resn DBG3 "F5 runs the current file on the server and the program's own markers land" "$NOSIG"
+  else res DBG3 "F5 runs the current file on the server and the program's own markers land ($DETAIL)" $VERDICT "dbg3-*.png"; fi
 fi
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null
