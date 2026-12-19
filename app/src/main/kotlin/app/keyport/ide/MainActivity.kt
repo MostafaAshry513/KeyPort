@@ -371,7 +371,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Cmd("File: Save", "Ctrl+S") { save(false) },
         Cmd("File: Save As", "Ctrl+Shift+S") { save(true) },
         Cmd("File: Open File", "Ctrl+O") { openLauncher.launch(arrayOf("*/*")) },
-        Cmd("File: Open Folder", "Ctrl+Shift+O") { folderLauncher.launch(null) },
+        Cmd("File: Open Folder", "Ctrl+Shift+O") { launchFolderPicker(null) },
         // KEYBOARD SWITCHING INSIDE THE GRANTED FOLDER. The system picker's folder list cannot be entered by keys
         // (measured), but a subfolder of a tree the user already granted needs no picker at all: every URI is built
         // "using tree", so this only moves the workspace's root docId and takes no new permission.
@@ -532,7 +532,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
 
     private val cmdIds: Map<String, () -> Unit> by lazy { mapOf(
         "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() },
-        "file.open" to { openLauncher.launch(arrayOf("*/*")) }, "file.openFolder" to { folderLauncher.launch(null) },
+        "file.open" to { openLauncher.launch(arrayOf("*/*")) }, "file.openFolder" to { launchFolderPicker(null) },
         "tab.close" to { closeActive() }, "tab.next" to { switchBy(1) }, "tab.prev" to { switchBy(-1) },
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
         "palette.recent" to { showRecentFiles() }, "palette.problems" to { openPalette(PalMode.PROBLEMS) },
@@ -1176,8 +1176,43 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             uris.forEach { openUri(it) }
         }
 
+    /**
+     * True from the moment a folder picker is launched until its result comes back - which is later than it looks, because
+     * the system asks a second time ("Allow KeyPort to access files in ...?") after USE THIS FOLDER.
+     */
+    private var folderPickerOpen = false
+
+    /**
+     * ONE PICKER AT A TIME. Nothing recorded that a picker was already open: a held Ctrl+Shift+O delivers its key repeats
+     * before the picker's own window takes focus, so more than one launch could be queued behind the first, and the user
+     * would come back from USE THIS FOLDER and ALLOW to another picker with the folder already granted.
+     *
+     * Closed by inspection, not by a repro: no run has delivered two launches to the app. The two-window reading that
+     * first suggested it was withdrawn as leftovers from an earlier session, and a second chord usually reaches the picker
+     * rather than the app because the picker takes focus - so the mechanism is real in the code and unproven on the
+     * runner, and this comment says which it is.
+     *
+     * The flag clears in the result callback, which always fires - with a null uri when the picker is cancelled - so a
+     * cancelled pick never locks the command out. It is not saved across recreation: a rotation while the picker is open
+     * can still allow a second launch, which is a smaller hole than the key repeat and needs its own row.
+     */
+    private fun launchFolderPicker(initial: Uri?, failure: String = "The folder picker could not open") {
+        if (folderPickerOpen) {
+            android.util.Log.i("KeyPort", "folder.picker ignored, one is already open")
+            return
+        }
+        folderPickerOpen = true
+        android.util.Log.i("KeyPort", "folder.picker launched initial=$initial")
+        runCatching { folderLauncher.launch(initial) }.onFailure { e ->
+            folderPickerOpen = false
+            android.util.Log.i("KeyPort", "folder.picker failed to launch: ${e.message}")
+            say("folder.nopicker", failure)
+        }
+    }
+
     private val folderLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            folderPickerOpen = false
             if (uri != null) openFolder(uri, remember = true)
         }
 
@@ -2135,7 +2170,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             if (ctrl && !alt) {
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_O -> {
-                        if (shift) folderLauncher.launch(null) else openLauncher.launch(arrayOf("*/*"))
+                        if (shift) launchFolderPicker(null) else openLauncher.launch(arrayOf("*/*"))
                         return true
                     }
                     KeyEvent.KEYCODE_P -> { openPalette(if (shift) PalMode.COMMANDS else PalMode.FILES); return true }
@@ -2762,7 +2797,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
 
     private fun focusTree() {
         sidebar = true; sidePanel = SidePanel.EXPLORER   // the tree lives in the Explorer panel: another open panel would hide it while keys still reach it
-        if (workspace == null && !(showRemoteTree && remoteTree != null)) folderLauncher.launch(null) else goFocus(Focus.TREE)
+        if (workspace == null && !(showRemoteTree && remoteTree != null)) launchFolderPicker(null) else goFocus(Focus.TREE)
     }
 
     /** Ask for a folder path and open the picker inside it, so the only control left to reach is USE THIS FOLDER. */
@@ -2817,7 +2852,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             "treeIsTree=${android.provider.DocumentsContract.isTreeUri(uri)} " +
             "launchIsTree=${android.provider.DocumentsContract.isTreeUri(launchUri)} " +
             "launchId=${android.provider.DocumentsContract.getDocumentId(launchUri)}")
-        runCatching { folderLauncher.launch(launchUri) }.onFailure { say("folder.nopicker", "The folder picker could not open at $p") }
+        launchFolderPicker(launchUri, "The folder picker could not open at $p")
     }
 
     /** Folder names with unsaved edits: the tab's bytes belong to the file it came from, so a root switch waits for them. */
