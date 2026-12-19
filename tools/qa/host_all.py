@@ -209,6 +209,11 @@ CHECKS = [
     # lib_cell.sh is the one table-cell sanitiser diff_frames.sh and preview_scale.sh source. A pipe in evidence must
     # come out as a slash, or a strict reader sees a short row; the second assertion goes red on a cell() that stops
     # replacing it.
+    # The terminal's two newer verdict sets: touch scrolling and job control. Both are hermetic - they source the
+    # predicate libs and run no emulator - and both were in no list and no workflow until wf_lint said so, which is the
+    # same hole the four above were in.
+    ('terminal-scroll verdict self-test', bash('bash tools/qa/term_scroll_selftest.sh'), {}),
+    ('terminal-job-control verdict self-test', bash('bash tools/qa/term_jobs_selftest.sh'), {}),
     ('terminal-text verdict self-test', bash('bash tools/qa/term_text_selftest.sh'), {}),
     ('table cell sanitiser', bash('. tools/qa/lib_cell.sh; [ "$(cell "a|b|c")" = "a/b/c" ] && [ "$(cell "no pipe")" = "no pipe" ]'), {}),
     ('dump probe plan', bash('bash tools/qa/dump_probe.sh --plan'), {}),

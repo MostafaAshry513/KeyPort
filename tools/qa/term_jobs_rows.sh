@@ -24,11 +24,12 @@ key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; }
 dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
-alive() { adb shell pidof $PKG >/dev/null; }
 . "$(dirname "$0")/lib/term_jobs.inc.sh"
-res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
-  adb get-state >/dev/null 2>&1 && { alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+# THE WRITER IS NOT COPIED HERE. plain_copies_check counts a local res() against a budget, and this script had one for
+# no reason: lib/row_cells.inc.sh carries the same writer the gate's members share, with the pipe sanitiser and the
+# evidence check that a local copy would silently lack.
+. "$(dirname "$0")/lib/anr.inc.sh"        # crashed(): the crash check the shared writer calls
+. "$(dirname "$0")/lib/row_cells.inc.sh"  # res(): the shared writer, not a copy of it
 node_text() { # dump-id -> the TerminalPane node's text
   dump "$1" >/dev/null
   python3 - "$OUT/$1.xml" <<'PYX'
