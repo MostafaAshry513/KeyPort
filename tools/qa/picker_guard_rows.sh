@@ -103,15 +103,19 @@ res PICKER-FILE-CANCEL-RELEASE "cancelling the file picker with Back releases it
   "first Ctrl+O starts=$one_file, after Back the second starts=$two_file (both expected >= 1) logcat-full.txt"
 back 2>/dev/null
 
-# ---- PICKER-RESTORE-STRANDED: an activity recreation while the folder picker is open restores the flag as true
-# (the restore line is plural: "picker.flags restored folder=true file=true"), and if the picker then never returns
-# (the picker activity is killed, the result is lost), the flag stays true and BOTH open commands are dead for the
-# process. The POSITIVE assertion: the fix must log the exact release line
-#   picker.flag released reason=no-result-after-resume folder=true file=true save=false
+# ---- PICKER-RESTORE-STRANDED: an activity recreation while the folder picker is open restores the flag as true,
+# and if the picker then never returns (the picker activity is killed, the result is lost) the flag stays true and BOTH
+# open commands are dead for the process. The POSITIVE assertion: the fix must log the release line
+#   picker.flag released reason=no-result-after-resume ...
 # and a later Ctrl+Shift+O must log a fresh "folder.picker launched".
 # EXPECTED RED on 4718effd (fix absent: the restore path strands the flag); GREEN on 6ef23407 (fix present).
-# The release line is singular "picker.flag released", the restore line is plural "picker.flags restored" - the
-# grep below matches the exact release string, not a loose "picker.flag".
+# BOTH GREPS ARE MATCHED ON THE PART THAT IS STABLE, AND THAT IS A CORRECTION. The first cut required the restore line
+# to read exactly "picker.flags restored folder=true file=true" and the release line to read exactly
+# "... folder=true file=true save=false". DSH's device run then logged, for the first time, "picker.flags restored
+# folder=true file=false save=false" - the restore line DOES name save, and its file flag was false - so the exact
+# greps would have counted zero restores and the row could never have fired, on a build where the behaviour was there.
+# The plural restore line is matched as a prefix and the release line by its reason token, which is what the row is
+# about: a flag released because no result was coming.
 adb logcat -c
 cshift; sleep 4
 adb shell settings put system user_rotation 1; sleep 3
@@ -119,13 +123,13 @@ adb shell settings put system user_rotation 0; sleep 3
 adb shell am force-stop com.google.android.documentsui; sleep 2
 adb shell input keyevent 4; sleep 1
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
-RESTORED=$(grep -c 'picker.flags restored folder=true file=true' "$OUT/logcat-full.txt" 2>/dev/null || true)
-RELEASE=$(grep -c 'picker.flag released reason=no-result-after-resume folder=true file=true save=false' "$OUT/logcat-full.txt" 2>/dev/null || true)
+RESTORED=$(grep -c 'picker.flags restored' "$OUT/logcat-full.txt" 2>/dev/null || true)
+RELEASE=$(grep -c 'picker.flag released reason=no-result-after-resume' "$OUT/logcat-full.txt" 2>/dev/null || true)
 adb logcat -c
 cshift; sleep 4
 RESTRAND=$(grep -c 'folder.picker launched' "$OUT/logcat-full.txt" 2>/dev/null || true)
 RESTRAND_IGN=$(grep -c 'folder.picker ignored' "$OUT/logcat-full.txt" 2>/dev/null || true)
-res PICKER-RESTORE-STRANDED "after a restore whose picker never returned (picker.flags restored folder=true file=true x$RESTORED), the fix releases the flag with the exact line 'picker.flag released reason=no-result-after-resume folder=true file=true save=false' (x$RELEASE), and a later Ctrl+Shift+O logs a fresh folder.picker launched (launched=$RESTRAND, ignored=$RESTRAND_IGN; expect launched >= 1). EXPECTED RED on 4718effd (fix absent: the restore path can strand the picker flag and kill both open commands for the process); GREEN on 6ef23407 (fix present)" \
+res PICKER-RESTORE-STRANDED "after a restore whose picker never returned (picker.flags restored x$RESTORED), the fix releases the flag with the line 'picker.flag released reason=no-result-after-resume ...' (x$RELEASE), and a later Ctrl+Shift+O logs a fresh folder.picker launched (launched=$RESTRAND, ignored=$RESTRAND_IGN; expect launched >= 1). EXPECTED RED on 4718effd (fix absent: the restore path can strand the picker flag and kill both open commands for the process); GREEN on 6ef23407 (fix present)" \
   $([ "${RELEASE:-0}" -ge 1 ] && [ "${RESTRAND:-0}" -ge 1 ] && echo 1 || echo 0) \
   "restored lines=$RESTORED; release line x$RELEASE; after the restore the chord logged launched=$RESTRAND ignored=$RESTRAND_IGN"
 back 2>/dev/null
