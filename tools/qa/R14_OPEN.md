@@ -20,14 +20,24 @@ Two costs, one visible and one not:
 - **Done**: the gutter mark. The paused line is drawn as an arrow in the gutter, beside the breakpoint dots
   (`KpEditor.drawPausedLine`, fed by `pausedLineProvider`), so a stop is visible while reading the code and does not
   depend on a status message the next key clears.
-- **Caveat on that commit**: the editor change is parse-clean but not type-checked in the lane's sandbox - it needs
-  the app's own classpath, which only the gate build has. Nothing else may be stacked on it until that build is
-  green.
+- **Build**: the caveat above is closed. Build debug APK run 1581 compiled 713d6261 (success, 2026-12-19T21:13:34Z)
+  and run 1580 compiled 3afa97a6, so the editor change is compiled, not just parsed.
+- **One defect the build made visible**: one editor view serves every tab, so the mark and the label were global -
+  opening another file kept "Paused at line N" on it. Fixed in 713d6261 (the mark remembers its file and is
+  re-derived on a tab change); DBG9 asserts it in both directions.
 
 Shape when someone builds it: the debug terminal already parses pdb output for its prompt (`debugSawPrompt`); the
 stopped line is in the same stream (`> /path/file.py(12)f()`), so the parse exists. What is missing is (a) carrying
 it to the editor as a marked line, and (b) exposing it where a row can read it - a content description on the line,
 or a debug-gated log line in the same shape as `op=status`.
+
+## Rerun Last (Shift+F5) - done
+
+DBG7 covers it: run dbg.py with F5, clear the marks, open dbgstep.py so the active file is a different one, then
+press Shift+F5. dbg.py's marks must come back and dbgstep's must stay absent, which separates "re-runs the last
+command" from "re-runs the open file" and from a dead key.
+
+## The original note, kept for the reasoning
 
 ## Rerun Last (Shift+F5) has no row
 
