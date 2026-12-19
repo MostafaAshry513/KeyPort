@@ -185,9 +185,17 @@ def main(argv):
             print("gate entry cache: %d ledger(s) and %d build log(s) are present and match their manifest"
                   % (len(cited_runs(entries)), len(build_log_runs(entries))))
         return 1 if refusals else 0
-    print("gate entry cache: fetching for %d cited run(s) into %s" % (len(build_log_runs(entries)), a.out))
-    print("gate entry cache: this needs GITHUB_TOKEN and the network; nothing was fetched in this build of the tool")
-    return 3
+    # NOT A REFUSAL, A SKIP, AND THE CODE SAYS SO. This build of the tool cannot fetch - the path below never fetched
+    # anything, and it said "needs GITHUB_TOKEN and the network" even when a token was set, which made every local
+    # prepush after an entry change a red that only CI could clear. Exit 4 is the one code that means "this subject
+    # measured nothing here": the caller records it as SKIPPED-LOCAL with this sentence, and it is not a problem. 3
+    # stays as it was for a caller that has not learned the new code yet.
+    print("gate entry cache: SKIPPED-LOCAL: fetching %d cited run(s) needs the network and this build of the tool does "
+          "not fetch, so nothing was built at %s" % (len(build_log_runs(entries)), a.out))
+    print("gate entry cache: the CI job builds this cache and runs the same check; on a developer machine the subject "
+          "is SKIPPED-LOCAL rather than red, because a red that means 'you are not in CI' is the one everyone learns to "
+          "ignore")
+    return 4
 
 
 def build_from_files(entries, src, out):
