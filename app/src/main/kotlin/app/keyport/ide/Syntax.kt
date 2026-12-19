@@ -15,7 +15,13 @@ import org.eclipse.tm4e.core.registry.IThemeSource
 
 /** TextMate syntax highlighting and themes, loaded from assets/textmate. */
 object Syntax {
-    private var ready = false
+    // READ FROM THE MAIN THREAD WHILE THE GRAMMAR INDEXES LOAD ON ANOTHER ONE, so both are volatile. ready is the
+    // publish point: it is set only after both indexes are registered, and language() returns EmptyLanguage() until
+    // then rather than logging "not found" for a grammar that simply has not arrived yet.
+    @Volatile private var ready = false
+    @Volatile private var starting = false
+    /** Invoked on the main thread once the grammar indexes are registered, so open editors can take their language. */
+    @Volatile var onReady: (() -> Unit)? = null
 
     val themes = listOf("darcula", "ayu-dark", "solarized_dark", "quietlight")
     val darkThemes = setOf("darcula", "ayu-dark", "solarized_dark")
@@ -64,19 +70,33 @@ object Syntax {
     }
 
     fun init(context: Context, initialTheme: String) {
-        if (ready) return
+        if (ready || starting) return
+        starting = true
         val app = context.applicationContext
         appCtx = app
         FileProviderRegistry.getInstance().addFileProvider(AssetsFileResolver(app.assets))
+        // THE THEME STAYS ON THIS THREAD: it is one small JSON file and the editor's colorScheme() needs it before the
+        // first frame. THE TWO GRAMMAR INDEXES DO NOT: they are 2.4 MB of assets and 24 grammars, measured at 1.82 s of
+        // a 4.1 s cold start on the main thread (logcat: languages.json at +0.99 s, languages-extra.json at +1.82 s,
+        // "Skipped 121 frames"). They now load on a thread of their own and the first frame does not wait for them: the
+        // document is on screen as plain text and the highlighting appears when the grammars arrive.
         loadTheme(if (initialTheme in themes) initialTheme else themes[0])
         ThemeRegistry.getInstance().setTheme(if (initialTheme in themes) initialTheme else themes[0])
-        val main = loadGrammarIndex("textmate/languages.json") { GrammarRegistry.getInstance().loadGrammars(it) }
-        log(main.line)
-        // the built-in index is required: a failure here was fatal before this line existed and stays fatal
-        main.error?.let { throw it }
-        val extra = loadGrammarIndex("textmate/languages-extra.json") { GrammarRegistry.getInstance().loadGrammars(it) }
-        log(extra.line)
-        ready = true
+        Thread({
+            val main = loadGrammarIndex("textmate/languages.json") { GrammarRegistry.getInstance().loadGrammars(it) }
+            log(main.line)
+            // the built-in index is required: a failure here was fatal before this line existed and stays fatal, so it
+            // is rethrown on the main thread rather than swallowed on this one
+            main.error?.let { err -> android.os.Handler(android.os.Looper.getMainLooper()).post { throw err }; return@Thread }
+            val extra = loadGrammarIndex("textmate/languages-extra.json") { GrammarRegistry.getInstance().loadGrammars(it) }
+            log(extra.line)
+            ready = true
+            // THE LINE A ROW WAITS ON. Any row that reads highlighting must wait for this, not for the first frame:
+            // between the two the document is legitimately plain text, and a row that judged the first frame would
+            // pass on a build where the grammars never arrive at all.
+            log("syntax: grammars ready")
+            android.os.Handler(android.os.Looper.getMainLooper()).post { onReady?.invoke() }
+        }, "syntax-grammars").start()
     }
 
     fun setTheme(name: String) {
@@ -146,6 +166,9 @@ object Syntax {
 
     fun language(scope: String?, filePath: String? = null, remoteClient: (() -> LspClient?)? = null, remoteUri: String? = null, remoteSync: ((String) -> Unit)? = null): Language {
         if (scope == null) return EmptyLanguage()
+        // NOT READY IS NOT "NO GRAMMAR": the indexes are still loading on their thread. Plain text until they are in;
+        // onReady re-applies the language to every open editor, and only then can "not found" be a true statement.
+        if (!ready) return EmptyLanguage()
         val base = try {
             TextMateLanguage.create(scope, true)
         } catch (t: Throwable) {

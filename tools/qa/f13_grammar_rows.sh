@@ -115,6 +115,21 @@ row() { ROWN=$((ROWN+1)); [ "$3" = 1 ] && ROWPASS=$((ROWPASS+1))
   else res "$1" "$2" "$3" "$4"; fi; }
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logtail(){ tail -n +${LOGMARK:-1} "$OUT/logcat-full.txt"; }
+# HIGHLIGHTING IS NOT THERE AT THE FIRST FRAME ANY MORE. The grammar indexes load off the startup thread, so a document
+# opened before they register is drawn as plain text and takes its language when the app says so. A row that judged the
+# first frame, or that slept a fixed number of seconds and hoped, would pass on a build where the grammars never arrive
+# at all - so every row in this file that reads a "tm: <scope> ->" line waits on the app's own ready line first, and a
+# run where that line never appears is a FAIL of the wait, not a quiet pass of the row. Bounded, and it says how long
+# it waited.
+GRAMMAR_READY_WAIT=${GRAMMAR_READY_WAIT:-40}
+grammar_ready() { # 1 when the app said the grammars are in, 0 when the wait ran out
+  local n=0
+  while [ "$n" -lt "$GRAMMAR_READY_WAIT" ]; do
+    grep -q 'syntax: grammars ready' "$OUT/logcat-full.txt" 2>/dev/null && { GRAMMAR_READY_S=$n; return 0; }
+    sleep 1; n=$((n+1))
+  done
+  GRAMMAR_READY_S=$n; return 1
+}
 catfile() { $ADB exec-out cat "/sdcard/Download/$1" 2>/dev/null; }
 # The file is pushed, then opened through the SAF picker (the app has no VIEW intent filter).
 # THE PICKER IS SCROLLED FROM THE DUMP'S OWN BOUNDS, NOT A FIXED COORDINATE. The list is a scrollable node; its
@@ -183,6 +198,8 @@ $ADB shell am start -n $PKG/.MainActivity >/dev/null; sleep 15
 grammar_row() { # id  file  scope  label
   markl
   openfile "$2"; local opened=$?
+  # the grammar for this file may still be loading: wait on the app's ready line, never on a fixed sleep
+  grammar_ready || { row "$1" "$4: the app never said its grammars were ready inside ${GRAMMAR_READY_WAIT}s, so nothing about $3 was measured" 0 "$1.xml; logcat has no 'syntax: grammars ready' line"; return 0; }
   sleep 2
   local line; line=$(logtail | grep -F "tm: $3 ->" | tail -1 | sed -E 's/.*(tm: [^ ]+ -> [a-z ]+).*/\1/')
   local tab; tab=$(texts "$1" >/dev/null; grep -oE "text=\"(● )?$2\"" "$OUT/$1.xml" | head -1 | sed 's/text="//;s/"$//;s/^● //')
@@ -204,6 +221,7 @@ grammar_row F13-DOCKER Dockerfile source.dockerfile "Dockerfile grammar"
 # ===== the definition file itself: a broken one must be reported, not swallowed =====
 printf 'def main():\n    print("hi")\n' > /tmp/f13in/f13.py
 markl
+grammar_ready || true   # the ready line is absent by design when the index is broken; the wait is bounded either way
 UNREAD=$(grep -c 'languages-extra\.json -> unreadable' "$OUT/logcat-full.txt")
 COUNT=$(grep -o 'languages-extra\.json -> [0-9]* grammars' "$OUT/logcat-full.txt" | tail -1)
 COUNTN=$(printf '%s' "$COUNT" | grep -o '[0-9]*' | head -1)
