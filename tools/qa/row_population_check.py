@@ -424,6 +424,9 @@ def check_index(script, results, excepted=None):
     entry a claim that F19-CRLF and F19-LF were index gaps when ROW_INDEX carries both under f19_pair.inc.sh.
     --except names ids that another job owns and writes; they are removed from the population by name, never by a
     pattern, and the job that writes them carries its own check.
+    A `# conditional row: <ID> - <reason>` marker in the script removes that id from THIS run's population and prints
+    it with its reason; the marker is the script's own statement that the row belongs to another build, and the check
+    that owns that build (control_assert.py) is what requires it there.
     """
     import tempfile, shutil
     sys.path.insert(0, HERE)
@@ -464,9 +467,37 @@ def check_index(script, results, excepted=None):
         # somewhere else, and the place that writes them has its own check. Silence would be the short-run hole.
         for x in excepted:
             declared.discard(x)
+    declared_all = set(declared)
+    # A ROW THE SCRIPT SAYS IT ONLY WRITES ON ANOTHER BUILD IS NOT A RUN THAT STOPPED EARLY. PYCTL is written when
+    # LSP_OFF=1 and nowhere else, so a normal python_lsp_rows.sh ledger carries eleven of the twelve ids the index
+    # declares for it and the twelfth was never due: run 50464500266 measured 11 of 11 PASS and its population line
+    # still red, which is a red about the reader rather than about the run. The marker is the script's own - the same
+    # one check() reads - its reason is required, and every id it removes is PRINTED WITH THAT REASON, because a
+    # population that quietly drops a row is the defect this reader exists to catch. control_assert.py is what
+    # requires PYCTL on the build it belongs to, and it is the only thing that can: this reader never sees a control
+    # ledger, which is the same split row_population has always had for control ids.
+    cond, cond_reasons, cond_defects = conditional_rows(body)
+    for msg in cond_defects:
+        print('  RED %s' % msg)
+    if cond_defects:
+        return 1
+    cond_here = [i for i in cond if i in declared]
+    for i in cond_here:
+        declared.discard(i)
+    if cond_here:
+        print('  note %d row id(s) the script declares conditional, so this run is not required to write them: %s'
+              % (len(cond_here), '; '.join('%s (%s)' % (i, cond_reasons.get(i, '')) for i in cond_here)))
     written = set(ledger_ids(results))
+    evidence = ledger_evidence(results)
+    for i in sorted(set(cond) & written):
+        # A conditional row that DID run has to say what it did not measure; appearing with an empty evidence cell is
+        # the row showing up without a subject, which is the one thing the marker must not excuse.
+        if not evidence.get(i, '').strip():
+            print('  RED conditional row %s is in the ledger with no evidence: it has to say what it did not measure'
+                  % i)
+            return 1
     missing = unsatisfied(declared, written)
-    extra = sorted(written - set(declared))
+    extra = sorted(written - declared_all)
     # THE HEADER COUNTS WHAT THE RULE COUNTED. It said "0 of 10 row ids the index declares have a row" over a ledger
     # whose ten declared ids all had one, because it intersected the raw sets and a templated id (L1 against L1A) is never
     # equal to the row it produces. The count is now the pairing the red line uses: declared ids minus the ones with no
@@ -475,7 +506,7 @@ def check_index(script, results, excepted=None):
     print('row population: %d of %d row ids the index declares have a row in %s'
           % (len(declared) - len(missing), len(declared), results))
     print('  declared by: the index (doc_rows_check on this script), %d id(s); %d written that this script\'s own body '
-          'does not declare' % (len(declared), len(written - set(declared))))
+          'does not declare' % (len(declared), len(written - declared_all)))
     if extra:
         elsewhere = declared_elsewhere(extra, os.path.dirname(script))
         inc = [i for i in extra if i in elsewhere]
@@ -809,6 +840,17 @@ l6_row C
     sufdigit = os.path.join(px, 'suffixdigit.md')
     open(sufdigit, 'w').write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n'
                               '| I10 | one | PASS | e |\n| I2 | two | PASS | e |\n')
+    # THE CONDITIONAL MARKER IN INDEX MODE, which is the mode the rows job runs. PYCTL is written when LSP_OFF=1 and
+    # nowhere else, so a normal python_lsp ledger carries eleven of the twelve ids the index declares and the twelfth
+    # was never due - run 50464500266 measured 11 of 11 PASS and redded on its own population line.
+    icond = os.path.join(px, 'icond.sh')
+    open(icond, 'w').write('#!/bin/sh\n# conditional row: I2 - written only on the control build\n'
+                           'res I1 "one" 1 1\nres I2 "two" 1 1\n')
+    icondbad = os.path.join(px, 'icondbad.sh')
+    open(icondbad, 'w').write('#!/bin/sh\n# conditional row: I2\nres I1 "one" 1 1\nres I2 "two" 1 1\n')
+    icondempty = os.path.join(px, 'icondempty.md')
+    open(icondempty, 'w').write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n'
+                                '| I1 | one | PASS | e |\n| I2 | two | NO-SIGNAL |  |\n')
     for label, got, want in (
         ('an id built by concatenation matches its row', check_index(isp, suf), 0),
         ('a tag with no separator is a suffix too', check_index(isp, sufbare), 0),
@@ -817,6 +859,9 @@ l6_row C
         ('every id the index declares has a row', check_index(isp, ifull), 0),
         ('an index id with no row is a red', check_index(isp, ishort), 1),
         ('an excepted id is not a missing row', check_index(isp, ishort, ['I2']), 0),
+        ('a conditional row the script declares is not a missing row', check_index(icond, ishort), 0),
+        ('a conditional marker with no reason is a red in index mode too', check_index(icondbad, ishort), 1),
+        ('a conditional row that ran with no evidence is a red in index mode too', check_index(icond, icondempty), 1),
         ('every case in the list has a row', check_cases(cp, cfull), 0),
         ('a case that never produced a row is a red', check_cases(cp, cshort), 1),
     ):

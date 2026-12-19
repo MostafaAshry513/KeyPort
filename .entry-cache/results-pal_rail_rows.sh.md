@@ -1,6 +1,6 @@
 | Step | Feature | Result | Evidence |
 | --- | --- | --- | --- |
-Tested build: product ae2c2203e918202b3bec9e413c9ec1cb58697238, build run 49926223227, harness 37200589d13a3928b0514bbddc899273573fd5f2, run 50458056024
+Tested build: product ae2c2203e918202b3bec9e413c9ec1cb58697238, build run 49926223227, harness fd655227f6ac49ce14ea0fbc7323da478a2dd78b, run 50466676657
 
 
 geometry start: Physical size: 1080x2400 | Physical density: 420 | rotation=0 | accelerometer_rotation=0
