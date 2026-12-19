@@ -4387,16 +4387,50 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         }.start()
     }
 
+    /**
+     * Blame for the caret's line, ON A SURFACE AND NOT IN A TOAST. A toast is not in the accessibility tree: no dump
+     * carries it, so no row can assert it, and a reader who looks away for a second loses it. The hover panel is the
+     * app's existing dismissible text surface - a Text node in the hierarchy, closed with Esc, multi-line when the text
+     * wraps - so the hash, the author, the date and the summary stay on screen until they are dismissed or replaced.
+     *
+     * The refusals move here too, for the same reason: a row that asks for blame on a buffer that is not a server file
+     * has to be able to read why it got nothing, and a toast cannot say it.
+     */
     private fun gitBlame() {
-        val path = docs.getOrNull(active)?.remote ?: run { toast("Open a server file first"); return }
+        val path = docs.getOrNull(active)?.remote ?: run {
+            android.util.Log.i("KeyPort", "git.blame result=notremote")
+            hoverText = "Blame: open a server file first"
+            return
+        }
         val line = (editor?.cursor?.leftLine ?: 0) + 1
         Thread {
             try {
                 val root = repoRootOf(remoteFs.exec(toplevelCommand(path.substringBeforeLast('/'))))
-                if (root == null) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
+                if (root == null) {
+                    android.util.Log.i("KeyPort", "git.blame line=$line result=notrepo")
+                    runOnUiThread { hoverText = "Blame: not in a git repository" }
+                    return@Thread
+                }
                 val b = git.blameLine(root, path, line)
-                runOnUiThread { toast(if (b == null) "No blame for line $line" else "${b.hash} ${b.author} ${b.date}: ${b.summary}") }
-            } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+                runOnUiThread {
+                    if (b == null) {
+                        android.util.Log.i("KeyPort", "git.blame line=$line result=none")
+                        hoverText = "No blame for line $line"
+                    } else {
+                        // One line of machine-readable outcome beside the text, so a row can tell a fresh blame from a
+                        // panel that simply still shows the last one.
+                        android.util.Log.i("KeyPort", "git.blame line=$line result=ok hash=${b.hash} author=${b.author} date=${b.date}")
+                        hoverText = buildString {
+                            append("blame ${b.hash}  ${b.author}")
+                            if (b.date.isNotEmpty()) append("  ").append(b.date)
+                            if (b.summary.isNotEmpty()) append("\n").append(b.summary)
+                        }
+                    }
+                }
+            } catch (e: Throwable) {
+                android.util.Log.i("KeyPort", "git.blame line=$line result=failed error=${e.message}")
+                runOnUiThread { hoverText = "Blame failed: ${e.message}" }
+            }
         }.start()
     }
 
