@@ -926,14 +926,16 @@
   },
   {
    "script": "qa_touch.sh",
-   "basis": "gate-same-rows",
+   "basis": "solo",
+   "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 50275249880,
-   "build_run": 49926223227,
-   "run_commit": "838cece92b327235fc4e1ffbc710bc9e5a381f1d",
-   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
-   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-   "script_sha256": "859a5d7716f63141ea73873fe81ec0add84a1ed632b2ed42dc623592e688facd",
+   "passing_run": 50533072884,
+   "build_run": 50527202212,
+   "date": "2026-12-19",
+   "script_sha256": "844abd2d50e8a566d892a6550b449a5b10a015421733bd6aa1af043ddbb3257d",
+   "run_commit": "c68ded109299966ba7e74a9b97197aa8b7795442",
+   "product_tree": "b2c8f90e74b1cd0383b8012c0d69003986fb3662",
+   "product_commit": "ac288676fb123c6c501ddedcd8690cdf2be3d057",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -981,7 +983,7 @@
     },
     {
      "path": "tools/qa/qa_touch.sh",
-     "blob": "d5f8a1cdc21498aa163ae405fc47fbc32919b4cb"
+     "blob": "bc3f28a7190a523a14e22c860565c38c9a413dd5"
     },
     {
      "path": "tools/qa/qatouch_nocontrol_selftest.sh",
@@ -992,10 +994,22 @@
      "blob": "e7f5f073d18ea7704071c052c448d83918cacc8f"
     }
    ],
-   "sources_sha256": "1d2153c5c5838abdcb1e7e4b9a163709f61bef4e44e5df1f9fae37147bfb74f0",
+   "sources_sha256": "c44d4d57d2203d9c144c07ba249291200eea731a36859ae803fb0529041b4d74",
    "row_ids_sha256": "5531bc34918d88fb9ab26665322ac8d1c39ffc2d046278cf6192574ac8ade1c9",
-   "same_rows_as": 50260648217,
-   "date": "2026-12-18"
+   "rows": {
+    "pass": 72,
+    "manual": 4,
+    "fail": 0,
+    "no_signal": 0,
+    "manual_ids": [
+     "TV4",
+     "GT3",
+     "GT8",
+     "HF5"
+    ],
+    "no_signal_ids": []
+   },
+   "covers": "certifies 72 measured pass(es) and names 4 judgement(s) it does not certify (TV4, GT3, GT8, HF5)"
   },
   {
    "script": "tablet_rows.sh",
