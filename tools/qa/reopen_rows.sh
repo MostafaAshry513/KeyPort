@@ -1,0 +1,179 @@
+#!/usr/bin/env bash
+# KeyPort reopen-closed rows: File: Reopen Closed File (Ctrl+Shift+T) puts a closed tab's BUFFER back.
+# Usage: reopen_rows.sh app-debug.apk outdir
+#
+# Why this script exists. closeActive() takes two presses on a modified tab - the first arms it, the second discards -
+# and the Doc it dropped was the only copy of the buffer: the file on disk still holds the pre-edit version, so a
+# plain reopen-by-path cannot bring the edits back. Ctrl+Shift+T was unbound until this landed, and these rows are the
+# only thing that shows the command restores a BUFFER rather than reopening a file.
+#
+# WHY A ROW THAT PASSES ON A PLAIN REOPEN WOULD MEASURE NOTHING. Every row here closes a tab and opens one again, and
+# "a tab with a name came back" is exactly what a reopen-by-path produces. So the two claims that can tell them apart
+# are asserted instead:
+#   - the DIRTY MARK (the tab strip prefixes '\u25CF ' to a modified tab's name, Chrome.kt:222), and
+#   - the CARET LINE, which the buffer carries and a fresh document does not: the marker is typed on line 1 and two
+#     Enters leave the caret on line 3, so a restored EMPTY document would come back on Ln 1 and fail.
+# RCLOSE-CLEAN is the control in the other direction: a clean tab must come back CLEAN, so a restore that painted the
+# dirty mark on everything would fail here instead of passing RCLOSE-DIRTY. RCLOSE-EMPTY is the negative control for
+# the command itself: with nothing remembered, Ctrl+Shift+T must open nothing, and a command that fell back to
+# reopening a path would add a tab and fail.
+#
+# VERDICTS. PASS, FAIL, MANUAL, SKIP - the shapes tools/qa/lib/row_cells.inc.sh writes, so ledger_collect, manual_guard
+# and the census read one vocabulary. A row that measured nothing is MANUAL with 'NO-SIGNAL:' at the front of its
+# evidence; a row whose dump was never obtained is INVALID; both make the run exit 2 rather than green. The run exits 1
+# only for a red that is the product's. Every row this script intends to write is listed in ROWS, a row that never got
+# written becomes a SKIP with a reason, and the file carries a population line.
+#
+# The stack is capped at ten closes and refuses any buffer over a million characters (ClosedTabs.kt); these rows do not
+# measure the cap, which is ClosedTabsTest's job - a device row for it would be ten closes of ceremony for something a
+# pure test asserts exactly.
+
+ROWS="RCLOSE-ARM RCLOSE-DIRTY RCLOSE-CLEAN RCLOSE-EMPTY"
+
+APK=$1; OUT=${2:-reopen-out}; PKG=app.keyport.ide
+
+. "$(dirname "$0")/lib/dump.inc.sh"
+. "$(dirname "$0")/lib/row_window.inc.sh"
+mkdir -p "$OUT"; : > "$OUT/results.md"
+. "$(dirname "$0")/lib/anr.inc.sh"
+. "$(dirname "$0")/lib/ready.inc.sh"
+. "$(dirname "$0")/lib/row_cells.inc.sh"
+anr_suppress "$OUT" setup || true
+printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+. "$(cd "$(dirname "$0")" && pwd)/lib/env_precondition.inc.sh"
+env_precondition kvm adb || { kill $LCPID 2>/dev/null; exit 2; }
+
+CTRL=113; SHIFT=59
+declare -A K=([n]=42 [t]=48 [w]=51 [right]=22)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+alive() { adb shell pidof $PKG >/dev/null; }
+
+# The screen as text nodes, one per line. A row's every claim is read from here, and a dump that was not certified
+# never reaches a claim: rowdump writes the row INVALID and returns non-zero.
+screen() { dump_to "$1" || return 1; grep -o 'text="[^"]*"' "$OUT/$1.xml" | sed 's/text="//;s/"$//'; }
+rowdump() { # id dumpname what -> the screen's text on stdout, or the row written INVALID and a non-zero status
+  local id=$1 name=$2 what=$3 t
+  dump_row "$id"
+  if t=$(screen "$name"); then printf '%s\n' "$t"; return 0; fi
+  resx "$id" "$what" "$name" "$(dump_reason)"
+  return 1; }
+
+# INVALID IS ITS OWN VERDICT, and it is written here rather than sourced: row_cells.inc.sh carries res and resn, and a
+# script that calls a resx it never defined ends the block with "command not found" instead of failing (helper_defs_check
+# says exactly that). Same body as term_text_rows.sh's, for the same reason.
+resx() { # id what dumpname reason -> the screen was never obtained
+  local r=INVALID
+  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
+  echo "| $1 | $2 | $r | INVALID: the dump $3 could not be certified - $4 |" >> "$OUT/results.md"; echo "$1 $r $3 $4"; row_window_close; }
+
+# The status line's caret, 'Ln 3, Col 1', as the editor prints it. Empty when the status bar is not on screen.
+caret_of() { printf '%s\n' "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
+# How many tab-strip entries carry this name, dirty mark or not. Counted with -o because the strip is one node per tab.
+tabs_named() { printf '%s\n' "$1" | grep -o 'untitled\.txt' | wc -l; }
+dirty_tab() { printf '%s\n' "$1" | grep -qxF -- '● untitled.txt' && echo 1 || echo 0; }
+
+fresh clear; sleep 2
+
+# ---- RCLOSE-ARM: the first Ctrl+W on a modified tab must NOT close it. A build that closed on the first press would
+# ---- discard the buffer with no warning, and this row is what says the guard ran before the close it guards.
+NONCE=$(date +%s)
+ctrl n; sleep 1
+txt "RCLOSE$NONCE"; key enter; key enter; sleep 1
+if S=$(rowdump RCLOSE-ARM arm "one Ctrl+W on a modified tab leaves it open"); then
+  BEFORE=$(caret_of "$S")
+  ctrl w; sleep 1
+  if S2=$(rowdump RCLOSE-ARM arm2 "the tab after one Ctrl+W"); then
+    res RCLOSE-ARM "one Ctrl+W on a modified tab arms it instead of discarding" \
+      $([ "$(dirty_tab "$S2")" = 1 ] && [ -n "$BEFORE" ] && echo 1 || echo 0) \
+      "caret before close '$BEFORE'; tab after one Ctrl+W: dirty=$([ "$(dirty_tab "$S2")" = 1 ] && echo yes || echo no); arm.xml arm2.xml"
+  fi
+fi
+
+# ---- RCLOSE-DIRTY: the second Ctrl+W discards; Ctrl+Shift+T must bring the BUFFER back - dirty, and with its caret
+# ---- where the close left it. A restored empty document would read Ln 1 and fail, which is what makes this a buffer
+# ---- claim and not a "a tab came back" claim.
+if S=$(rowdump RCLOSE-DIRTY gone "the second Ctrl+W discards the tab"); then
+  GONE=$(tabs_named "$S")
+  cshift t; sleep 2
+  key right; sleep 1
+  if S2=$(rowdump RCLOSE-DIRTY back "Ctrl+Shift+T restores the closed buffer"); then
+    AFTER=$(caret_of "$S2")
+    res RCLOSE-DIRTY "Ctrl+Shift+T brings the discarded buffer back, still dirty, at the caret it was closed at" \
+      $([ "$GONE" = 0 ] && [ "$(dirty_tab "$S2")" = 1 ] && [ "$AFTER" = "Ln 3, Col 2" ] && echo 1 || echo 0) \
+      "tab present before restore=$GONE (0 = the discard really removed it); after restore dirty=$([ "$(dirty_tab "$S2")" = 1 ] && echo yes || echo no), caret '$AFTER' (a restored empty document reads Ln 1); expected Ln 3, Col 2; gone.xml back.xml"
+  fi
+fi
+
+# ---- RCLOSE-CLEAN: the control in the other direction. A clean tab closed once and restored must come back CLEAN -
+# ---- the dirty mark in RCLOSE-DIRTY has to be the entry's, not something the restore paints on every tab.
+if S=$(rowdump RCLOSE-CLEAN clean0 "a fresh clean tab"); then
+  ctrl n; sleep 1
+  ctrl w; sleep 1
+  if S1=$(rowdump RCLOSE-CLEAN clean1 "the clean tab after one Ctrl+W"); then
+    CLEAN_GONE=$(tabs_named "$S1")
+    cshift t; sleep 2
+    if S2=$(rowdump RCLOSE-CLEAN clean2 "the clean tab after Ctrl+Shift+T"); then
+      res RCLOSE-CLEAN "a clean tab comes back clean, so the dirty mark in RCLOSE-DIRTY is the entry's" \
+        $([ "$CLEAN_GONE" = 0 ] && [ "$(tabs_named "$S2")" -ge 1 ] && [ "$(dirty_tab "$S2")" = 0 ] && echo 1 || echo 0) \
+        "tab present before restore=$CLEAN_GONE; after restore tabs=$(( $(tabs_named "$S2") )) dirty=$([ "$(dirty_tab "$S2")" = 1 ] && echo yes || echo no); clean1.xml clean2.xml"
+    fi
+  fi
+fi
+
+# ---- RCLOSE-EMPTY: the negative control. Both entries above have been consumed, so the stack is empty and the chord
+# ---- must open nothing. A command that fell back to reopening a path - the shortcut this feature exists to replace -
+# ---- would add a tab here and fail.
+if S=$(rowdump RCLOSE-EMPTY empty0 "the screen before a chord with nothing remembered"); then
+  N0=$(tabs_named "$S"); C0=$(caret_of "$S")
+  cshift t; sleep 2
+  if S1=$(rowdump RCLOSE-EMPTY empty1 "the screen after Ctrl+Shift+T with nothing remembered"); then
+    N1=$(tabs_named "$S1"); C1=$(caret_of "$S1")
+    res RCLOSE-EMPTY "with nothing remembered, Ctrl+Shift+T opens nothing" \
+      $([ "$N1" = "$N0" ] && [ "$C1" = "$C0" ] && echo 1 || echo 0) \
+      "tabs before=$N0 after=$N1; caret before '$C0' after '$C1'; empty0.xml empty1.xml"
+  fi
+fi
+
+kill $LCPID 2>/dev/null
+
+# POPULATION, stated before the verdicts are read.
+MISSING=0
+for r in $ROWS; do
+  grep -q "| $r |" "$OUT/results.md" || { echo "| $r | declared, never written | SKIP | the run ended before this row; see the rows above it |" >> "$OUT/results.md"; MISSING=$((MISSING+1)); row_window_close; }
+done
+written=$(grep -cE '^\| [^|]+ \| [^|]* \| (PASS|FAIL|MANUAL|SKIP) \|' "$OUT/results.md" || true)
+{ echo; echo "Declared rows: $(echo $ROWS | wc -w); written: $written; skipped: $MISSING; invalid: $(grep -c '| INVALID |' "$OUT/results.md" || true)"; } >> "$OUT/results.md"
+if grep -q '| INVALID |' "$OUT/results.md"; then
+  { echo; echo "INVALID rows - the screen was never obtained, so these rows measured nothing (not a product failure):"
+    grep '| INVALID |' "$OUT/results.md" | sed -E 's/^\| ([^ ]+) \|.*\| INVALID \| (.*) \|$/  \1 - \2/'; } >> "$OUT/results.md"
+fi
+cat "$OUT/results.md"
+
+# A dump failure voids only its own row (rowdump writes it INVALID). What voids the RUN is a verdict computed from a
+# screen the helper could not certify - the backstop for a row added later that reads a dump outside rowdump.
+DUMPLOG=${DUMP_STATS:-$OUT/dump-stats.txt}
+LAUNDER=0
+if [ -s "$DUMPLOG" ]; then
+  for r in $(grep 'outcome=FAIL' "$DUMPLOG" 2>/dev/null | sed 's/^row=\([^ ]*\).*/\1/' | sort -u); do
+    if grep -qE "^\| $r \| .* \| (PASS|FAIL) \|" "$OUT/results.md"; then
+      LAUNDER=$((LAUNDER+1))
+      sed -i -E "s/^\| $r \| (.*) \| (PASS|FAIL) \| (.*) \|$/| $r | \1 | INVALID | a verdict was computed from a dump the helper could not certify; see dump-stats.txt |/" "$OUT/results.md"
+    fi
+  done
+fi
+if [ "$LAUNDER" -gt 0 ]; then
+  { echo; echo "INVALID RUN: $LAUNDER row(s) carried a verdict computed from a dump the helper could not certify; they are rewritten INVALID above. $(dump_stats)"; } | tee -a "$OUT/results.md"
+  exit 2
+fi
+BAD=$(grep -c '| FAIL |' "$OUT/results.md" || true)
+EMPTY=$(grep -cE '\| SKIP \||\| MANUAL \| NO-SIGNAL:|\| INVALID \|' "$OUT/results.md" || true)
+echo "rows that must not have failed: $BAD; rows that measured nothing: $EMPTY"
+[ "$BAD" = 0 ] || exit 1
+[ "$EMPTY" = 0 ] || exit 2

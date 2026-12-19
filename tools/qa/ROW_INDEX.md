@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 463 carry a guard, 239 derived, 224 proximity (48%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 72 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1418 rows below, 642 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 757 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 464 carry a guard, 239 derived, 225 proximity (48%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 72 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1422 rows below, 646 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 757 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1151,6 +1151,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R16a-TREE-SCROLL | r16_rows.sh | 243 | asserting | - | - | - |
 | R16a-TREE-SCROLL | r16_rows.sh | 246 | asserting | - | - | - |
 | R16a-TREE-SCROLL-CTL | r16_rows.sh | 248 | control | - | - | - |
+| RCLOSE-ARM | reopen_rows.sh | 93 | asserting | - | ROW_EXPECT_DEAD (proximity) | F01 |
+| RCLOSE-CLEAN | reopen_rows.sh | 123 | asserting | - | - | F01 |
+| RCLOSE-DIRTY | reopen_rows.sh | 108 | asserting | - | - | F01 |
+| RCLOSE-EMPTY | reopen_rows.sh | 138 | asserting | - | - | F01 |
 | RD-DIRTY | subfolder_restart_dirty.sh | 239 | manual | - | - | R18 |
 | RD-DIRTY | subfolder_restart_dirty.sh | 414 | asserting | - | LAYOUT_N | R18 |
 | RD-RESTART | subfolder_restart_dirty.sh | 238 | manual | - | - | R18 |
