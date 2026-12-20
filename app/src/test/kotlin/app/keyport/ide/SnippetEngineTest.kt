@@ -112,6 +112,40 @@ class SnippetEngineTest {
         assertTrue("unknown extension has no pack", Snippets.forLanguage(Snippets.languageForFile("notes.zzz")).isEmpty())
     }
 
+    // ---- the snippet variables get the file they are expanded in ----
+    @Test fun variablesExpandToTheFileTheyAreIn() {
+        val text = "#!/bin/sh\n# \n"
+        val cursor = text.length
+        val ctx = SnippetEngine.contextFor("/sdcard/proj/scripts/deploy.sh", text, cursor)
+        val e = SnippetEngine.expand("# \${TM_FILENAME} in \${TM_DIRECTORY} from \${TM_FILEPATH}", ctx)
+        assertEquals("# deploy.sh in /sdcard/proj/scripts from /sdcard/proj/scripts/deploy.sh", e.text)
+        // the line the caret sits on, and its 1-based number
+        val e2 = SnippetEngine.expand("\${TM_LINE_NUMBER}:\${TM_CURRENT_LINE}", ctx)
+        assertEquals("3:", e2.text)
+    }
+
+    @Test fun anUntitledBufferSaysSoRatherThanLookingBroken() {
+        // an untitled tab is the common case on a phone: it has a name the app gave it and no path at all
+        val ctx = SnippetEngine.contextFor("Untitled", "x = 1\n", 5)
+        assertEquals("Untitled|", SnippetEngine.expand("\${TM_FILENAME}|\${TM_DIRECTORY}", ctx).text)
+        // and a buffer with no name at all expands to nothing rather than to the word null
+        val bare = SnippetEngine.contextFor(null, "x = 1\n", 5)
+        assertEquals("|", SnippetEngine.expand("\${TM_FILENAME}|\${TM_DIRECTORY}", bare).text)
+    }
+
+    @Test fun aSelectionExpandsAndItsAbsenceIsADifferentEmpty() {
+        val text = "print(hello)\n"
+        val withSel = SnippetEngine.contextFor("a.py", text, text.length, selection = 6..10)
+        assertEquals("hello", SnippetEngine.expand("\${TM_SELECTED_TEXT}", withSel).text)
+        // an empty selection expands to "" - and so does an empty variable, so this test is what separates
+        // "the user selected nothing" from "the caller never filled the field"
+        val noSel = SnippetEngine.contextFor("a.py", text, text.length)
+        assertEquals("", SnippetEngine.expand("\${TM_SELECTED_TEXT}", noSel).text)
+        assertEquals("", SnippetEngine.expand("\${CLIPBOARD}", noSel).text)
+        // a zero-width selection is no selection, not the empty string at that offset
+        assertEquals("", SnippetEngine.expand("\${TM_SELECTED_TEXT}", SnippetEngine.contextFor("a.py", text, 3, selection = 3..2)).text)
+    }
+
     // ---- insert() re-indents continuation lines and maps the stops through that indentation ----
     @Test fun insertKeepsIndentAndStops() {
         val src = "class A:\n    x = 1\n"

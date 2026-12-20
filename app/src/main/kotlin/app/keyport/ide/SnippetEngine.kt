@@ -336,6 +336,53 @@ object SnippetEngine {
     }
 
     /**
+     * The context a snippet is expanded in, built from what the editor knows: the file it is editing, the
+     * line the caret is on, and the selection if there is one.
+     *
+     * WHY THIS EXISTS AS A FUNCTION. Every caller used to pass SnippetContext(indentUnit = ...) and nothing
+     * else, so $TM_FILENAME, $TM_FILEPATH, $TM_DIRECTORY, $TM_SELECTED_TEXT and $TM_CURRENT_LINE all expanded
+     * to the empty string - a snippet that says "#!/bin/sh\n# $TM_FILENAME" wrote a comment with nothing after
+     * the # and reported nothing. Silent wrong output is worse than a missing feature: the user trusts it.
+     *
+     * [filePath] is the whole path or, when the buffer has no path (an untitled tab, which is the common case
+     * on a phone), the name it was given; $TM_FILEPATH expands to exactly that, and $TM_DIRECTORY to the part
+     * before the last '/' (empty when there is none). [selection] is inclusive, like the editor's own, and an
+     * absent selection expands $TM_SELECTED_TEXT to "" - deliberately, and the tests tell that empty apart
+     * from a variable that was never filled.
+     *
+     * The clipboard is NOT read here. Reading it is a binder round-trip on every Tab and nothing in the
+     * shipped packs names $CLIPBOARD; a caller that wants it passes it in.
+     */
+    fun contextFor(
+        filePath: String?,
+        text: String,
+        cursor: Int,
+        selection: IntRange? = null,
+        clipboard: String = "",
+        indentUnit: String = "    ",
+        now: () -> Long = { System.currentTimeMillis() }
+    ): SnippetContext {
+        val c = cursor.coerceIn(0, text.length)
+        val lineStart = if (c == 0) 0 else text.lastIndexOf('\n', c - 1) + 1
+        val line = text.substring(lineStart).substringBefore('\n')
+        val lineIndex = text.substring(0, lineStart).count { it == '\n' }
+        val sel = selection?.let {
+            val a = it.first.coerceIn(0, text.length)
+            val b = (it.last + 1).coerceIn(0, text.length)
+            if (b > a) text.substring(a, b) else ""
+        } ?: ""
+        return SnippetContext(
+            filename = filePath,
+            selectedText = sel,
+            clipboard = clipboard,
+            currentLine = line,
+            lineIndex = lineIndex,
+            now = now,
+            indentUnit = indentUnit
+        )
+    }
+
+    /**
      * Tab-trigger: take the word before [cursor], find a snippet with that prefix for [language]
      * (python/kotlin/js or file extension) and expand it in place. Returns null when no snippet matches.
      * Extra user snippets are checked first.
