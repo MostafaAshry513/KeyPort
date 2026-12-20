@@ -176,6 +176,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - UX1 chrome (link, welcome, binary, settings, menu): 9 ids, 11 emissions
 - UX2 bars and menu bar: 16 ids, 21 emissions
 - GAP scroll behaviour (`gap_rows.sh`): 4 ids, 12 emissions
+- R20 the QA instrument proves itself: 8 ids, 8 emissions
 
 - anr_stall_cell.sh: 1 of 1 ids named
 - bigfile_rows.sh: 6 of 6 ids named
@@ -190,6 +191,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - fold_rows.sh: 20 of 20 ids named
 - folder_open_rows.sh: 3 of 3 ids named
 - gap_rows.sh: 4 of 30 ids named; unlisted: GAP-APK-ABI, GAP-FS-BANNER-GRANTED, GAP-FS-DENIED, GAP-FS-DENIED-PORT, GAP-FS-LAND-PANES, GAP-FS-MANIFEST, GAP-FS-PALETTE, GAP-FS-PORT-BANNER-WRAP, GAP-FS-PORT-F13, GAP-FS-PORT-NOTERM, GAP-FS-PORT-OVERLAP, GAP-FS-PROMPT, GAP-FS-PROMPT-ONCE, GAP-FS-PROMPT-PORT, GAP-FS-READ, GAP-FS-REVOKE, GAP-LINE-JOIN, GAP-PTY-IME, GAP-SETTINGS-FULLSCREEN, GAP-SPLIT-NONTEXT, GAP-TERM-BASIC, GAP-THEME-APPWIDE, GAP-WELCOME-CLOSE, GAP-WELCOME-RELAUNCH-CLOSED, GAP-WELCOME-RELAUNCH-NEVER, GAP-WELCOME-RELAUNCH-REENABLE
+- gate_walk.sh: 8 of 28 ids named; unlisted: W01, W02, W03, W04, W05, W06, W07, W08, W08-SETTINGS-CLOSED, W08-THEME-PIXELS, W10, W10-BANNER-IME, W10-PTY-NONEWLINE, W11, W11-TERMINAL-CLOSED, W12, W12-ARABIC-SAVED, W12-EDITOR-FOCUS, W13-GAP-ROWS, W14-REGRESSION
 - gitcmd_rows.sh: 18 of 18 ids named
 - land_keyboard_flow.sh: 5 of 5 ids named
 - landscape_rows.sh: 11 of 13 ids named; unlisted: L3b, L8CTL
@@ -235,8 +237,8 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - tree_rows.sh: 12 of 12 ids named
 - ux1_rows.sh: 8 of 8 ids named
 - ux2_rows.sh: 7 of 7 ids named
-- 34 scripts emit ids no feature row touches at all (281 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, completion_ime_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, indent_sel_rows.sh, lib/env_precondition.inc.sh, md_image_rows.sh, md_link_rows.sh, merged_flip_rows.sh, pal_rail_rows.sh, picker_initial_uri_probe.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, r11a_newfile_rows.sh, r11a_partial_rows.sh, restore_enc_rows.sh, save_all_rows.sh, tablet_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
+- 34 scripts emit ids no feature row touches at all (256 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, completion_ime_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, ime_dbg.sh, ime_overlay_rows.sh, indent_sel_rows.sh, lib/env_precondition.inc.sh, md_image_rows.sh, md_link_rows.sh, md_task_rows.sh, merged_flip_rows.sh, pal_rail_rows.sh, picker_initial_uri_probe.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, r11a_newfile_rows.sh, r11a_partial_rows.sh, restore_enc_rows.sh, save_all_rows.sh, tablet_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 47 feature rows naming 489 ids in 970 emissions; the scripts emit 941 ids in 1542 emissions, so 452 ids are named by no feature row and are listed by script above.
+Counted at this tree: 48 feature rows naming 497 ids in 978 emissions; the scripts emit 944 ids in 1546 emissions, so 447 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->

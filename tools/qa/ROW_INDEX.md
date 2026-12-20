@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 500 carry a guard, 257 derived, 243 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1542 rows below, 723 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 798 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 501 carry a guard, 258 derived, 243 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1546 rows below, 731 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 794 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -458,32 +458,32 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-RENAME | run_f01_f22.sh | 1788 | manual | - | SAF_NAMED (proximity) | - |
 | F14-RENAME | run_f01_f22.sh | 1792 | manual | - | RDLG | - |
 | F14-RENAME | run_f01_f22.sh | 1795 | asserting | - | RDLG | - |
-| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 115 | manual | - | - | F14 |
-| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 160 | manual | - | - | F14 |
-| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 174 | manual | - | - | F14 |
-| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 185 | asserting | - | - | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 116 | manual | - | - | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 161 | manual | - | - | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 175 | manual | - | - | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 199 | asserting | - | - | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 117 | manual | - | - | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 162 | manual | - | - | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 176 | manual | - | - | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 227 | asserting | - | T0 | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 118 | manual | - | - | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 163 | manual | - | - | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 177 | manual | - | - | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 251 | asserting | - | C0 | F14 |
+| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 116 | manual | - | - | F14 |
+| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 165 | manual | - | - | F14 |
+| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 179 | manual | - | - | F14 |
+| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 196 | asserting | - | - | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 117 | manual | - | - | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 166 | manual | - | - | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 180 | manual | - | - | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 217 | asserting | - | - | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 118 | manual | - | - | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 167 | manual | - | - | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 181 | manual | - | - | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 249 | asserting | - | T0 | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 119 | manual | - | - | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 168 | manual | - | - | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 182 | manual | - | - | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 280 | asserting | - | C0 | F14 |
 | F15-PREVIEW | run_f01_f22.sh | 1592 | asserting | - | - | ambiguous (F15, F16) |
 | F15-SNIPPET | run_f01_f22.sh | 1807 | manual | - | RDLG (proximity) | ambiguous (F15, F16) |
 | F15-SNIPPET | run_f01_f22.sh | 1809 | asserting | - | RDLG (proximity) | ambiguous (F15, F16) |
 | F15-SNIPPET-B | run_f01_f22.sh | 1815 | manual | - | - | ambiguous (F15, F16) |
 | F15-SNIPPET-B | run_f01_f22.sh | 1817 | asserting | - | - | ambiguous (F15, F16) |
 | F16 | run_f01_f22.sh | 1597 | asserting | - | - | - |
-| F16-PREVIEW-BLOCKS | f16_preview_rows.sh | 82 | asserting | - | - | F16 |
-| F16-PREVIEW-CONTROL | f16_preview_rows.sh | 70 | asserting | - | - | F16 |
-| F16-PREVIEW-ESC | f16_preview_rows.sh | 87 | asserting | - | - | F16 |
-| F16-PREVIEW-HEADING | f16_preview_rows.sh | 76 | asserting | - | - | F16 |
+| F16-PREVIEW-BLOCKS | f16_preview_rows.sh | 92 | asserting | - | - | F16 |
+| F16-PREVIEW-CONTROL | f16_preview_rows.sh | 80 | asserting | - | - | F16 |
+| F16-PREVIEW-ESC | f16_preview_rows.sh | 97 | asserting | - | - | F16 |
+| F16-PREVIEW-HEADING | f16_preview_rows.sh | 86 | asserting | - | - | F16 |
 | F17-SETTINGS | run_f01_f22.sh | 992 | asserting | - | TQB1 (proximity) | ambiguous (F02, F17) |
 | F17-THEME | run_f01_f22.sh | 1005 | manual | - | TQB1 (proximity) | ambiguous (F02, F17) |
 | F17-THEME | run_f01_f22.sh | 1007 | asserting | - | TQB1 (proximity) | ambiguous (F02, F17) |
@@ -814,10 +814,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-IMG-ESC | md_image_rows.sh | 202 | asserting | - | - | - |
 | MD-IMG-FIXTURE | md_image_rows.sh | 118 | asserting | - | MD_B | - |
 | MD-IMG-MISSING | md_image_rows.sh | 192 | asserting | - | - | - |
-| MD-LINK-CONTROL | md_link_rows.sh | 82 | asserting | - | DEV_MD (proximity) | - |
+| MD-LINK-CONTROL | md_link_rows.sh | 85 | asserting | - | DEV_MD (proximity) | - |
 | MD-LINK-FIXTURE | md_link_rows.sh | 67 | asserting | - | DEV_MD | - |
-| MD-LINK-OPENS | md_link_rows.sh | 90 | asserting | - | DEV_MD (proximity) | - |
-| MD-LINK-UNSUPPORTED | md_link_rows.sh | 97 | asserting | - | - | - |
+| MD-LINK-OPENS | md_link_rows.sh | 93 | asserting | - | - | - |
+| MD-LINK-UNSUPPORTED | md_link_rows.sh | 100 | asserting | - | - | - |
+| MD-TASK-BOX | md_task_rows.sh | 89 | asserting | - | DEV_MD (proximity) | - |
+| MD-TASK-FIXTURE | md_task_rows.sh | 67 | asserting | - | DEV_MD | - |
+| MD-TASK-NEST | md_task_rows.sh | 96 | asserting | - | - | - |
+| MD-TASK-NEST | md_task_rows.sh | 99 | asserting | - | - | - |
 | NAV1 | qa_touch.sh | 796 | asserting | - | P3 | - |
 | NAV2 | qa_touch.sh | 826 | asserting | - | - | - |
 | NAV2 | qa_touch.sh | 828 | manual | - | NAV2NODES | - |
@@ -1525,19 +1529,19 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | UX2-MENUSCROLL-PRE | ux2_rows.sh | 159 | asserting | - | MOPEN | - |
 | UX2-SETTINGS | ux2_rows.sh | 255 | manual | - | - | - |
 | W01 | gate_walk.sh | 148 | asserting | - | - | - |
-| W01-NODES | gate_walk.sh | 150 | asserting | - | - | - |
+| W01-NODES | gate_walk.sh | 150 | asserting | - | - | R20 |
 | W02 | gate_walk.sh | 151 | asserting | - | - | - |
-| W02-NODES | gate_walk.sh | 153 | asserting | - | - | - |
+| W02-NODES | gate_walk.sh | 153 | asserting | - | - | R20 |
 | W03 | gate_walk.sh | 154 | asserting | - | - | - |
-| W03-NODES | gate_walk.sh | 156 | asserting | - | - | - |
+| W03-NODES | gate_walk.sh | 156 | asserting | - | - | R20 |
 | W04 | gate_walk.sh | 157 | asserting | - | - | - |
-| W04-NODES | gate_walk.sh | 159 | asserting | - | - | - |
+| W04-NODES | gate_walk.sh | 159 | asserting | - | - | R20 |
 | W05 | gate_walk.sh | 169 | asserting | - | - | - |
-| W05-NODES | gate_walk.sh | 171 | asserting | - | - | - |
+| W05-NODES | gate_walk.sh | 171 | asserting | - | - | R20 |
 | W06 | gate_walk.sh | 172 | asserting | - | - | - |
-| W06-NODES | gate_walk.sh | 175 | asserting | - | - | - |
+| W06-NODES | gate_walk.sh | 175 | asserting | - | - | R20 |
 | W07 | gate_walk.sh | 176 | asserting | - | - | - |
-| W07-NODES | gate_walk.sh | 178 | asserting | - | - | - |
+| W07-NODES | gate_walk.sh | 178 | asserting | - | - | R20 |
 | W08 | gate_walk.sh | 180 | asserting | - | - | - |
 | W08-SETTINGS-CLOSED | gate_walk.sh | 184 | asserting | - | - | - |
 | W08-THEME-PIXELS | gate_walk.sh | 182 | asserting | - | - | - |
@@ -1548,7 +1552,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | W10-PTY-NONEWLINE | gate_walk.sh | 206 | asserting | - | - | - |
 | W10-PTY-NONEWLINE | gate_walk.sh | 214 | manual | - | - | - |
 | W11 | gate_walk.sh | 219 | asserting | - | - | - |
-| W11-NODES | gate_walk.sh | 221 | asserting | - | - | - |
+| W11-NODES | gate_walk.sh | 221 | asserting | - | - | R20 |
 | W11-TERMINAL-CLOSED | gate_walk.sh | 217 | asserting | - | - | - |
 | W12 | gate_walk.sh | 228 | asserting | - | - | - |
 | W12-ARABIC-SAVED | gate_walk.sh | 237 | asserting | - | ARN | - |
