@@ -146,6 +146,43 @@ class SnippetEngineTest {
         assertEquals("", SnippetEngine.expand("\${TM_SELECTED_TEXT}", SnippetEngine.contextFor("a.py", text, 3, selection = 3..2)).text)
     }
 
+    // ---- the popup merge: snippets beside the server's words, each text once ----
+    @Test fun snippetsComeFirstAndAWordTheSnippetAlsoHasAppearsOnce() {
+        // the server offers the same word a snippet has ("if"), plus two of its own
+        val rows = SnippetEngine.completionRows("if", "shell", listOf("if", "ifconfig", "IFS"))
+        assertEquals("snippet first, then the server's words in its order",
+            listOf("if", "ifconfig", "IFS"), rows.map { it.label })
+        assertEquals("the shared word is offered once, as the snippet", 1, rows.count { it.label == "if" })
+        assertEquals("and it is the snippet row, not a plain word", "if", rows.first().detail)
+        assertEquals("the plain word row carries no detail", "", rows.last().detail)
+    }
+
+    @Test fun theMergeFiltersCapsAndSaysNothingWhenNothingMatches() {
+        assertEquals("a prefix nothing has", emptyList<String>(), SnippetEngine.completionRows("qqq", "shell", listOf("zzzebra")).map { it.label })
+        // the server's words match case-insensitively, as the popup's own scoring does: IFS is offered for "if"
+        assertTrue(SnippetEngine.completionRows("if", "shell", listOf("IFS")).any { it.label == "IFS" })
+        // the cap applies after the merge, so a long server list cannot push the snippets out of the popup
+        val many = (1..80).map { "ifx$it" }
+        val capped = SnippetEngine.completionRows("if", "shell", many, max = 5)
+        assertEquals(5, capped.size)
+        assertEquals("if", capped.first().label)
+        // a server word that does not start with the prefix is not offered
+        assertTrue(SnippetEngine.completionRows("st", "go", listOf("struct", "String")).map { it.label }.contains("struct"))
+        assertTrue("a capitalised word matches a lower-case prefix", SnippetEngine.completionRows("st", "go", listOf("String")).any { it.label == "String" })
+        assertTrue("a word that does not start with the prefix is not offered", SnippetEngine.completionRows("st", "go", listOf("xstruct")).none { it.label == "xstruct" })
+    }
+
+    @Test fun aSnippetRowInsertsItsDefaultsAndNeverItsPlaceholders() {
+        val rows = SnippetEngine.completionRows("match", "rust", emptyList())
+        val row = rows.first { it.label == "match" } as SnippetEngine.SnippetRow
+        assertEquals("match", row.label)
+        assertTrue("the row keeps the body with its stops for a session: ${row.body}", row.body.contains("\${"))
+        assertFalse("the plain text has no placeholder left: ${row.plain}", row.plain.contains("\${"))
+        assertFalse("and no bare stop either: ${row.plain}", Regex("\\$\\d").containsMatchIn(row.plain))
+        assertEquals("placeholders become their defaults", "match value {\n\tpattern => todo!(),\n}", SnippetEngine.plainBody("match \${1:value} {\n\t\${2:pattern} => \${0:todo!()},\n}"))
+        assertEquals("choices become their first choice", "x = a", SnippetEngine.plainBody("x = \${1|a,b|}"))
+    }
+
     // ---- insert() re-indents continuation lines and maps the stops through that indentation ----
     @Test fun insertKeepsIndentAndStops() {
         val src = "class A:\n    x = 1\n"

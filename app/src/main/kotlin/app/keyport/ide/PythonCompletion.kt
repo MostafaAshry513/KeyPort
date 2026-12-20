@@ -75,6 +75,18 @@ class PythonLanguage(private val base: TextMateLanguage, private val filePath: S
                     SimpleCompletionItem(name, desc, prefix.length, name).kind(kindOf(type)),
                 )
             }
+            // SNIPPETS BESIDE JEDI'S WORDS. Until now the popup only ever showed what the analysis engine
+            // returned, so a snippet existed only for a user who already knew its prefix and pressed Tab.
+            // SnippetEngine.completionRows drops a server word that is also a snippet prefix, so the same
+            // text is offered once and as the snippet. The row commits its plain text, not its body: the
+            // popup cannot start a tab-stop session yet, and a body carrying ${1:name} would land in the
+            // file verbatim. The detail marks it as a snippet so it is not mistaken for a jedi result.
+            val words = result.asList().map { it.asList()[0].toString() }
+            for (row in SnippetEngine.completionRows(prefix, Snippets.languageForFile(filePath ?: ""), words)) {
+                publisher.addItem(
+                    SimpleCompletionItem(row.label, "snippet: " + row.detail, prefix.length, row.plain).kind(CompletionItemKind.Text),
+                )
+            }
         } catch (_: Exception) {
             base.requireAutoComplete(content, position, publisher, extraArguments)
         }

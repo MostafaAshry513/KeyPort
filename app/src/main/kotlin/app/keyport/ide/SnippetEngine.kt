@@ -401,6 +401,51 @@ object SnippetEngine {
         return insert(text, s, c, sn.body, ctx).copy(snippet = sn)
     }
 
+    /** One row a completion popup can show for a snippet. */
+    data class SnippetRow(val label: String, val detail: String, val body: String, val plain: String)
+
+    /**
+     * The snippet rows to offer beside a language server's words, for the prefix the user has typed.
+     *
+     * [serverWords] is what the server returned, in its own order. A word that is exactly a snippet prefix
+     * is dropped from the server list and offered once, as the snippet: two rows with the same text would
+     * make the popup ambiguous, and the wrong pick inserts a body with no tab stops. Snippets come first
+     * because a short prefix typed in full is a deliberate request for that snippet, and the rows are
+     * capped after the merge so a server that returns 200 words cannot hide them.
+     */
+    fun completionRows(prefix: String, language: String, serverWords: List<String>, max: Int = 50): List<SnippetRow> {
+        val pack = Snippets.forLanguage(language)
+        val snippetPrefixes = pack.map { it.prefix }.toSet()
+        val rows = pack.filter { it.prefix.startsWith(prefix) && it.prefix.isNotEmpty() }
+            .sortedWith(compareBy({ it.prefix.length }, { it.prefix }))
+            .map { SnippetRow(it.prefix, it.name, it.body, plainBody(it.body)) }
+        val words = serverWords.asSequence()
+            .filter { it.isNotEmpty() && it.startsWith(prefix, ignoreCase = true) && it !in snippetPrefixes }
+            .distinct()
+            .map { SnippetRow(it, "", it, it) }
+            .toList()
+        return (rows + words).take(max)
+    }
+
+    /**
+     * The text a snippet body inserts when nothing can start a tab-stop session: placeholders become their
+     * defaults, choices become their first choice, and bare stops disappear. A popup row that inserted the
+     * raw body would put `${1:name}` in the user's file.
+     */
+    fun plainBody(body: String): String {
+        var out = body
+        val choice = Regex("\\$\\{\\d+\\|([^,}|]*)[^}]*}")
+        val def = Regex("\\$\\{\\d+:([^{}]*(?:\\{[^{}]*}[^{}]*)*)}")
+        val bare = Regex("\\$\\{\\d+}")
+        val numbered = Regex("\\$\\d+")
+        var prev: String
+        do {
+            prev = out
+            out = out.replace(choice, "$1").replace(def, "$1").replace(bare, "").replace(numbered, "")
+        } while (out != prev)
+        return out
+    }
+
     /** Prefix candidates for completion popups. */
     fun suggest(prefix: String, language: String, extra: List<Snippet> = emptyList()): List<Snippet> =
         (extra + Snippets.forLanguage(language)).filter { it.prefix.startsWith(prefix) }
