@@ -51,6 +51,7 @@ CHECKED = [
     'f16_preview_rows.sh',
     'md_link_rows.sh',
     'md_task_rows.sh',
+    'md_ident_complete_rows.sh',
     'md_image_rows.sh',
     'indent_sel_rows.sh',
     'pty_rows.sh',

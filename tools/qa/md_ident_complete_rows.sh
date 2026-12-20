@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# KeyPort identifier-completion rows (adb on an emulator). Usage: md_ident_complete_rows.sh app-debug.apk outdir
+#
+# WHY THIS EXISTS, AND WHY IT RUNS ON A BUILD THAT ALREADY EXISTS
+#   TextMateLanguage owns a completer (IdentifierAutoComplete, autoCompleteEnabled true in its constructor) and the app
+#   creates it with collectIdentifiers = true (Syntax.kt:173), so Ctrl+Space in a kotlin/go/rust/js file should offer
+#   the identifiers the buffer already holds. That is a reading of published source, not a measurement, and the whole
+#   question of whether the ten snippet packs are dead in nine languages turns on it. So this row measures the claim
+#   itself, on any build that has the popup - no new build needed, nothing in the app changes to answer it.
+#
+#   The signal is the COMMITTED TEXT, not the popup's pixels. Type a unique name, go to a new line, type its prefix,
+#   press Ctrl+Space and then Enter: if a completion is live, Enter commits it and the caret lands at the end of the
+#   full name on that line; if nothing is live, Enter is a plain newline and the caret is on the next line at column 1.
+#   The status bar reports Ln/Col, so the two outcomes are different numbers rather than a judgement about a picture.
+#
+#   THE CONTROL IS THE SAME KEYSTROKES IN A FILE WHERE THE NAME WAS NEVER TYPED. Without it, "the caret landed at
+#   column 16" proves nothing: a build with a hardcoded list, or a popup that commits the typed word itself, could
+#   satisfy the positive and mean nothing. The control requires the committed line NOT to be the full name.
+APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+. "$(dirname "$0")/lib/provenance.inc.sh"   # the ledger names the build it measured, in its own words
+stamp_provenance || true
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113; SHIFT=59
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [tab]=61 [enter]=66 [esc]=111 [space]=62)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.5; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.7; }
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+
+. "$(cd "$(dirname "$0")" && pwd)/lib/dump.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/row_window.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/storage.inc.sh"   # the all-files grant the picker needs
+. "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"   # text_attrs_tap(): the node reader
+
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
+tree_open() { dump tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
+want_open() { tree_open || { ctrl b; sleep 1; }; return 0; }
+tap_text() { local xy; xy=$(text_attrs_tap "$OUT/$1.xml" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+tapt() { dump "$1" >/dev/null 2>&1; tap_text "$1" "$2"; }
+
+# The fixture pair. probe.kt defines the name and ctrl.kt does not: everything else about them is identical, so the
+# only difference between the positive and the control is whether the buffer ever held that identifier.
+printf 'class Probe\n' > "$OUT/probe.kt"
+printf 'class Ctrl\n' > "$OUT/ctrl.kt"
+echo "== fixtures on the host:"; ls -l "$OUT/probe.kt" "$OUT/ctrl.kt" 2>&1
+if [ ! -s "$OUT/probe.kt" ] || [ ! -s "$OUT/ctrl.kt" ]; then
+  echo "| IDENT-FIXTURE | both fixtures exist on the runner | FAIL | the generator wrote no probe.kt/ctrl.kt; no row below it can mean anything |" >> "$OUT/results.md"
+  kill $LCPID 2>/dev/null; exit 1
+fi
+
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+adb shell mkdir -p /sdcard/Documents/kpproj
+adb push "$OUT/probe.kt" /sdcard/Documents/kpproj/probe.kt >/dev/null
+adb push "$OUT/ctrl.kt" /sdcard/Documents/kpproj/ctrl.kt >/dev/null
+adb shell am force-stop com.google.android.documentsui; fresh clear
+
+DEV=$(adb shell "wc -c < /sdcard/Documents/kpproj/probe.kt 2>/dev/null" | tr -dc '0-9'); DEV=${DEV:-0}
+res IDENT-FIXTURE "precondition, read from the device: probe.kt is $DEV bytes there and ctrl.kt was pushed beside it" $([ "$DEV" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "see the ls output in this run's log"
+
+for try in 1 2 3; do
+  cshift o; sleep 12
+  for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done
+  tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
+  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+  texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
+done
+want_open
+tapt tree '^kpproj$' >/dev/null 2>&1; sleep 1
+tapt tree '^probe\.kt$' || tapt tree 'probe'; sleep 3
+
+# WHICH PATH THE FILE TOOK. The app logs every grammar resolution; "tm: source.kotlin -> resolved" is the TextMate
+# language, which is the one that owns the completer this row is measuring. "not found" or a missing line would mean
+# the editor was on EmptyLanguage or plain text, and then nothing below it is about TextMate at all.
+PATHL=$(grep -o 'tm: source\.kotlin -> [a-z ]*' "$OUT/logcat-full.txt" | tail -1)
+res IDENT-PATH "the file is on the TextMate path this row is about: the log carries '$PATHL' (expect 'tm: source.kotlin -> resolved')" $(echo "$PATHL" | grep -q 'resolved' && echo 1 || echo 0) "see logcat-full.txt"
+
+# THE POSITIVE: a name defined above, its prefix typed below, Ctrl+Space, Enter.
+key enter; txt "kpq_unique_name"; key enter; txt "kpq_un"; sleep 1
+shot ident-before; texts ident-before >/dev/null
+S1=$(status ident-before)
+ctrl space; sleep 2; shot ident-popup
+key enter; sleep 1; shot ident-after; texts ident-after >/dev/null
+S2=$(status ident-after)
+# len("kpq_unique_name") + 1 = 16: the caret at the end of the committed name on the line the prefix was typed on
+res IDENT-COMPLETE-NAME "Ctrl+Space offers the identifier the buffer holds: with 'kpq_unique_name' typed above, the prefix 'kpq_un' ($S1) plus Ctrl+Space plus Enter commits it - caret at '$S2', expect Col 16 on the same line. A plain newline would be Ln+1, Col 1" $(echo "$S2" | grep -q 'Col 16' && echo 1 || echo 0) "see ident-before.png ident-popup.png ident-after.png"
+
+# THE CONTROL: identical keystrokes in a file where the name was never typed. The committed line must NOT be the full
+# name - if it is, the positive above proves nothing, because something other than the buffer produced it.
+want_open; tapt tree '^ctrl\.kt$' || tapt tree 'ctrl'; sleep 3
+key enter; key enter; txt "kpq_un"; sleep 1
+shot ident-ctrl-before; texts ident-ctrl-before >/dev/null
+C1=$(status ident-ctrl-before)
+ctrl space; sleep 2
+key enter; sleep 1; shot ident-ctrl-after; texts ident-ctrl-after >/dev/null
+C2=$(status ident-ctrl-after)
+res IDENT-COMPLETE-CONTROL "control: the same keystrokes in ctrl.kt, where 'kpq_unique_name' was never typed, must NOT commit it - prefix at '$C1', after Enter '$C2', which must not be Col 16. If this is also Col 16 the popup is not reading the buffer and the row above measures nothing" $(echo "$C2" | grep -q 'Col 16' && echo 0 || echo 1) "see ident-ctrl-before.png ident-ctrl-after.png"
+
+kill $LCPID 2>/dev/null; cat "$OUT/results.md"
