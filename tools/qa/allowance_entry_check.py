@@ -206,7 +206,7 @@ def check(entry_path=DEFAULT_ENTRY, scripts_dir=DEFAULT_SCRIPTS):
         # older run is NOT this case and is not a red: it is unknown, and it stays a note.
         for rid in sorted(set(ids) & set(uncoverable)):
             problems.append('%s declares an allowance for %s, and the run it was granted against wrote that row as a '
-                            'harness fault (its cell names the instrument, not one of the six causes): an allowance '
+                            'harness fault (its cell names the instrument, not one of the named causes): an allowance '
                             'cannot cover a lost instrument, and this one has to stay red until a run measures the row'
                             % (script, rid))
         # THE TOKEN IS REQUIRED FROM HERE ON. A NO-SIGNAL row says the evidence is missing; the entry has to say WHAT was
@@ -411,7 +411,7 @@ def self_test():
                                          'no_signal_uncoverable': ['AAA-ONE']}}]}, f)
     got, notes = check(ep, d)
     want_line = ('harness_fault_rows.sh declares an allowance for AAA-ONE, and the run it was granted against wrote '
-                 'that row as a harness fault (its cell names the instrument, not one of the six causes): an allowance '
+                 'that row as a harness fault (its cell names the instrument, not one of the named causes): an allowance '
                  'cannot cover a lost instrument, and this one has to stay red until a run measures the row')
     ok = got == [want_line]
     say('%-58s %s  %s' % ('an allowance cannot cover a harness fault', 'ok' if ok else 'WRONG',

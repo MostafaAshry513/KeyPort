@@ -145,7 +145,15 @@ NO_SIGNAL_TOKENS = ('dump-never-written', 'no-terminal-node', 'no-shell-header-l
                     # line: the row measured nothing, and calling that a FAIL is a verdict on work the app never did.
                     # Run 49984135673 wrote LINK5 and LINK7 FAIL that way, after the mirror area stalled and the
                     # harness's fixed wait cut the capture before the app reached them.
-                    'subcheck-never-reached')
+                    'subcheck-never-reached',
+                    # A ROW THAT DERIVES ITS TAP POINT FROM THE SCREEN CANNOT TAP A SCREEN THAT DOES NOT CARRY THE
+                    # POINT. qa_touch's TT4 reads the status bar's "Ln n, Col n" span and the tab strip's file node out
+                    # of one dump and taps the middle of what they describe; a dump taken while the terminal is closing
+                    # can carry neither, and after three bounded reads the row makes no tap and says so. That is not
+                    # pane-unreadable - the pane is not what went missing - and it is not dump-never-written, because
+                    # the dump was written and read. The cause class is the anchor the point is derived from, the name
+                    # says that, and the producer is TT4's own resn in qa_touch.sh.
+                    'no-anchor-node')
 # NAMED GROUPS, SO A NEW CLAUSE CANNOT MOVE A READER'S ARGUMENT. The token is a clause between the id and the dash, and
 # adding it positionally would have made group(2) the token for every reader that read group(2) as the reason - each one
 # still running, none of them wrong on a declaration that carries no token, all of them wrong the day one does. Named

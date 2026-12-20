@@ -604,7 +604,7 @@ xy=$(tap_text tt4x '^Close terminal$') && adb shell input tap $xy; sleep 1.5   #
 # unchanged (the served view must be the editor) and a view that never becomes the editor is still a FAIL.
 # PER ATTEMPT, the same reasoning as TT5: the tap that attaches the IME has to land on the editor the loop is looking at
 # now, and if the keyboard comes up mid-loop the editor's bottom edge has moved since the previous reading.
-# no-signal allowed: TT4 - the row taps a point it derives from two readings in one dump, the status bar's "Ln n, Col n"
+# no-signal allowed: TT4 token=no-anchor-node - the row taps a point it derives from two readings in one dump, the status bar's "Ln n, Col n"
 # span and the tab strip's file node, and a dump taken while the terminal is closing can carry neither: after three reads
 # it makes no tap, so whether the IME attaches to the editor was never exercised. Allowance until 2026-12-27
 T4W=0; T4WHY=""; EP_EV=""; EP_X=""; EP_Y=""
@@ -616,7 +616,7 @@ for i in $(seq 1 8); do
 done
 SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-ed.txt" 2>/dev/null)
 if [ -n "$T4WHY" ]; then
-  resn TT4 "with the terminal hidden, tapping the editor attaches the IME to the editor (${SV:-none}; attached on read ${T4W:-0} of 8)" 0 "no tap was made: $T4WHY"
+  resn TT4 "with the terminal hidden, tapping the editor attaches the IME to the editor (${SV:-none}; attached on read ${T4W:-0} of 8)" 0 "no-anchor-node: no tap was made: $T4WHY"
 else
   res TT4 "with the terminal hidden, tapping the editor attaches the IME to the editor (${SV:-none}; attached on read ${T4W:-0} of 8; tap ${EP_X:-none},${EP_Y:-none} derived from ${EP_EV:-none})" $(echo "$SV" | grep -qiE "KpEditor|CodeEditor" && echo 1 || echo 0) "ime-ed.txt tt4point.xml"
 fi
