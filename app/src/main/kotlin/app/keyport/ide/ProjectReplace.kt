@@ -126,31 +126,112 @@ object ProjectReplace {
 }
 
 /**
- * On-disk snapshot of the last replace so it can be undone. Layout: dir/manifest.tsv plus i.old and i.new per file.
- * Only restores a file when it still equals what the replace wrote.
+ * On-disk snapshots of the last few replaces, so the replace before the last one can be undone too: the store used to
+ * hold a single snapshot and the next replace deleted it. The newest snapshot sits at [dir] itself (manifest.tsv plus
+ * i.old and i.new per file), and the older ones under dir/older/N, which keeps every reader of the newest on the path
+ * it already used. Only restores a file when it still equals what THAT replace wrote, so undoing an older level is not
+ * blocked by files a newer replace changed.
+ *
+ * A snapshot is capped in files ([maxFiles]) and bytes ([maxBytes]), and the folder in total ([totalBytes]): past a cap
+ * the oldest snapshot goes rather than the folder growing without bound, and what was left out is written to [notes]
+ * so the user hears it instead of a replace failing because its undo did not fit.
  */
-class ReplaceUndo(private val dir: File) {
+class ReplaceUndo(
+    private val dir: File,
+    private val maxLevels: Int = MAX_LEVELS,
+    private val maxFiles: Int = MAX_FILES,
+    private val maxBytes: Long = MAX_BYTES,
+    private val totalBytes: Long = TOTAL_BYTES,
+) {
     class Entry(val remote: Boolean, val src: String, val label: String, val old: ByteArray, val new: ByteArray)
 
-    private val tmp = File(dir.parentFile, dir.name + ".tmp")
-    private var n = 0
+    /** What the caps did to the newest snapshot, in the user's words; empty when nothing was left out or dropped. */
+    val notes = ArrayList<String>()
 
-    /** Start a new snapshot in a side folder. The previous snapshot stays until [commit] with at least one write. */
-    fun begin() { tmp.deleteRecursively(); tmp.mkdirs(); n = 0 }
+    private val tmp = File(dir.parentFile, dir.name + ".tmp")
+    private val older = File(dir, "older")
+    private var n = 0
+    private var leftOut = 0
+    private var bytes = 0L
+
+    /** Start a new snapshot in a side folder. The snapshots already kept stay until [commit] with at least one write. */
+    fun begin() { tmp.deleteRecursively(); tmp.mkdirs(); n = 0; leftOut = 0; bytes = 0L }
 
     /** Persist [e] BEFORE its file is written, so a crash mid-apply still leaves an undo. */
     fun append(e: Entry) {
+        val size = e.old.size.toLong() + e.new.size
+        if (n >= maxFiles || bytes + size > maxBytes) { leftOut++; return }
         File(tmp, "$n.old").writeBytes(e.old)
         File(tmp, "$n.new").writeBytes(e.new)
         File(tmp, "manifest.tsv").appendText((if (e.remote) "R" else "L") + "\t" + e.src.replace('\t', ' ') + "\t" + e.label.replace('\t', ' ') + "\n")
         n++
+        bytes += size
     }
 
-    /** Keep the new snapshot when [wrote] > 0, otherwise drop it and keep the previous one. */
+    /** Keep the new snapshot when [wrote] > 0, otherwise drop it and keep the snapshots already kept. */
     fun commit(wrote: Int) {
+        notes.clear()
+        if (leftOut > 0) notes.add("undo covers $n of ${n + leftOut} files, the rest did not fit")
         if (wrote <= 0) { tmp.deleteRecursively(); return }
-        dir.deleteRecursively()
-        if (!tmp.renameTo(dir)) { tmp.copyRecursively(dir, true); tmp.deleteRecursively() }
+        // Retire the snapshot an undo would have read into older/, so the new one can take its place at the top.
+        if (File(dir, "manifest.tsv").exists()) {
+            val into = File(older, "${(olderSeqs().lastOrNull() ?: -1) + 1}")
+            into.mkdirs()
+            for (f in (dir.listFiles() ?: emptyArray()).filter { it.isFile }) f.renameTo(File(into, f.name))
+        }
+        dir.mkdirs()
+        for (f in (tmp.listFiles() ?: emptyArray())) {
+            val to = File(dir, f.name)
+            to.delete()
+            if (!f.renameTo(to)) { f.copyTo(to, true); f.delete() }
+        }
+        tmp.deleteRecursively()
+        trim()
+    }
+
+    /** Forget the newest snapshot after it was undone, so the next undo reaches the replace before it. */
+    fun drop() {
+        for (f in (dir.listFiles() ?: emptyArray()).filter { it.isFile }) f.delete()
+        val kept = olderSeqs()
+        if (kept.isNotEmpty()) {
+            val from = File(older, "${kept.last()}")
+            for (f in (from.listFiles() ?: emptyArray())) f.renameTo(File(dir, f.name))
+            from.deleteRecursively()
+        }
+        if (!File(dir, "manifest.tsv").exists()) dir.deleteRecursively()
+    }
+
+    /** Older snapshot folders, oldest first. */
+    private fun olderSeqs(): List<Int> = (older.listFiles() ?: emptyArray())
+        .filter { it.isDirectory && File(it, "manifest.tsv").exists() }
+        .mapNotNull { it.name.toIntOrNull() }
+        .sorted()
+
+    /** Every snapshot, newest first. */
+    private fun levels(): List<File> {
+        val out = ArrayList<File>()
+        if (File(dir, "manifest.tsv").exists()) out.add(dir)
+        olderSeqs().sortedDescending().forEach { out.add(File(older, "$it")) }
+        return out
+    }
+
+    private fun bytesOf(d: File): Long = (d.listFiles() ?: emptyArray()).filter { it.isFile }.sumOf { it.length() }
+
+    /** Drop the oldest snapshots until the newest [maxLevels] are left and the folder is under [totalBytes]. */
+    private fun trim() {
+        val all = levels()
+        var kept = all.size
+        var total = all.sumOf { bytesOf(it) }
+        var said = false
+        for (d in all.asReversed()) {
+            if (kept <= maxLevels && total <= totalBytes) break
+            if (d == dir) break
+            val b = bytesOf(d)
+            d.deleteRecursively()
+            total -= b
+            kept--
+            if (!said) { notes.add("undo dropped an older replace to stay under the size cap"); said = true }
+        }
     }
 
     fun save(entries: List<Entry>) {
@@ -158,6 +239,7 @@ class ReplaceUndo(private val dir: File) {
         begin(); entries.forEach { append(it) }; commit(entries.size)
     }
 
+    /** The snapshot an undo would read: the one being written right now if a crash left it, otherwise the newest. */
     private fun cur(): File = if (File(tmp, "manifest.tsv").exists()) tmp else dir
 
     fun load(): List<Entry> {
@@ -173,4 +255,14 @@ class ReplaceUndo(private val dir: File) {
 
     fun clear() { dir.deleteRecursively(); tmp.deleteRecursively() }
     fun exists() = File(cur(), "manifest.tsv").exists()
+
+    companion object {
+        /** Replaces that can be undone one after another. */
+        const val MAX_LEVELS = 5
+        /** Files one snapshot may record; the plan itself stops at 300. */
+        const val MAX_FILES = 300
+        /** Bytes one snapshot may record, and the whole folder. */
+        const val MAX_BYTES = 12L * 1024 * 1024
+        const val TOTAL_BYTES = 32L * 1024 * 1024
+    }
 }

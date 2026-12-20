@@ -37,6 +37,8 @@ tap_text() {
   text_attrs_center "$OUT/$1.xml" "$2"; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
 alive() { $ADB shell pidof $PKG >/dev/null; }
+# A command that has no chord is reached the way the user reaches it: the command palette.
+pal_cmd() { cshift p; sleep 3; txt "$1"; sleep 2; shot "cmd-$2"; key enter; sleep 8; }
 declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54)
 fresh() { $ADB shell am force-stop $PKG; sleep 1; $ADB shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; }
 pull()  { $ADB exec-out cat "/sdcard/Documents/kpproj/$1" > "$OUT/$2" 2>/dev/null; }
@@ -51,6 +53,7 @@ printf 'c = 3\nd = token 4\n' > "$OUT/multi2-orig.py"
 printf 'e = 5\nf = 6\n' > "$OUT/multi3-orig.py"
 # Case fixtures: the same token in three casings. The [aa] default must change all three; [Aa] must change one.
 printf 'x = token\ny = Token\nz = TOKEN\n' > "$OUT/case1-orig.py"
+printf 'u = token\nv = 2\n' > "$OUT/undo1-orig.py"
 cp "$OUT/case1-orig.py" "$OUT/case2-orig.py"
 $ADB shell mkdir -p $DIR
 $ADB push "$OUT/crlf-orig.py" $DIR/crlf.py >/dev/null
@@ -60,6 +63,7 @@ $ADB push "$OUT/multi2-orig.py" $DIR/multi2.py >/dev/null
 $ADB push "$OUT/multi3-orig.py" $DIR/multi3.py >/dev/null
 $ADB push "$OUT/case1-orig.py" $DIR/case1.py >/dev/null
 $ADB push "$OUT/case2-orig.py" $DIR/case2.py >/dev/null
+$ADB push "$OUT/undo1-orig.py" $DIR/undo1.py >/dev/null
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/crlf.py >/dev/null 2>&1
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/nomatch.py >/dev/null 2>&1
 # The exact bytes crlf.py must hold after the replace: the same file with only that token changed.
@@ -68,6 +72,8 @@ sed 's/token/TOK/' "$OUT/multi1-orig.py" > "$OUT/multi1-expect.py"
 sed 's/token/TOK/' "$OUT/multi2-orig.py" > "$OUT/multi2-expect.py"
 printf 'x = ID\ny = ID\nz = ID\n' > "$OUT/case1-expect.py"
 printf 'x = ID\ny = Token\nz = TOKEN\n' > "$OUT/case2-expect.py"
+printf 'u = AAA\nv = 2\n' > "$OUT/undo1-expect1.py"
+printf 'u = BBB\nv = 2\n' > "$OUT/undo1-expect2.py"
 
 $ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 $ADB shell settings put global window_animation_scale 0; $ADB shell settings put global transition_animation_scale 0; $ADB shell settings put global animator_duration_scale 0
@@ -88,6 +94,8 @@ if [ "$OPENED" = 0 ]; then
   resn R09-NOMATCH "a replace with no matches writes nothing at all (the file's bytes are unchanged)" "the project folder never opened through the picker after three tries (openchk.xml)"
   resn R09-MULTI "a replace across the folder changes every file that holds the token and leaves the others alone" "the project folder never opened through the picker after three tries (openchk.xml)"
   resn R09-CASE "the [aa]/[Aa] toggle decides which casings a replace touches, both ways round" "the project folder never opened through the picker after three tries (openchk.xml)"
+  resn R09-UNDO-STACK "a replace and the replace after it can both be undone, newest first" "the project folder never opened through the picker after three tries (openchk.xml)"
+  resn R09-UNDO-STACK-CONTROL "a third undo with nothing left does not touch the file and says undo.nothing" "the project folder never opened through the picker after three tries (openchk.xml)"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 
@@ -142,6 +150,47 @@ key enter; sleep 5; shot r09-case2-applied
 pull case2.py c2-after.py
 CS=$(cmp -s "$OUT/case2-expect.py" "$OUT/c2-after.py" && echo 1 || echo 0)
 res R09-CASE "the case toggle decides which casings a replace touches: [aa] default changed all three casings $CI (expect 1), [Aa] after Alt+C changed only the exact one $CS (expect 1 - the two sides cannot both pass on one output)" $([ "$CI" = 1 ] && [ "$CS" = 1 ] && echo 1 || echo 0) "cmp of each pulled file against its expected transform, with r09-case2-flags.png showing the [Aa] label before the find text was typed; r09-case1-open.png r09-case1-plan.png r09-case1-applied.png r09-case2-open.png r09-case2-plan.png r09-case2-applied.png"
+
+# ===== R09-UNDO-STACK =====
+# The undo store held ONE snapshot: the next replace deleted the folder it lived in, so a user who replaced across the
+# folder twice could undo the second and never the first, and went back to fixing files by hand. This row replaces
+# twice and undoes twice, reading the file's bytes off the device after each undo.
+# CONTROL: a third undo with nothing left must leave the bytes alone AND say undo.nothing in the log, so the row cannot
+# pass on a command that silently did nothing.
+tapt j '^ *undo1\.py$'; sleep 4; shot r09-undo-open
+pull undo1.py un-before.py
+S0=$(sha256sum "$OUT/un-before.py" | cut -d' ' -f1)
+cshift h; sleep 2; txt "token"; key enter; sleep 2; txt "AAA"; key enter; sleep 4; shot r09-undo-p1-plan
+key enter; sleep 5; shot r09-undo-p1-applied
+pull undo1.py un-p1.py
+P1=$(cmp -s "$OUT/undo1-expect1.py" "$OUT/un-p1.py" && echo 1 || echo 0)
+cshift h; sleep 2; txt "AAA"; key enter; sleep 2; txt "BBB"; key enter; sleep 4; shot r09-undo-p2-plan
+key enter; sleep 5; shot r09-undo-p2-applied
+pull undo1.py un-p2.py
+P2=$(cmp -s "$OUT/undo1-expect2.py" "$OUT/un-p2.py" && echo 1 || echo 0)
+if [ "$P1" != 1 ] || [ "$P2" != 1 ]; then
+  # The subject of this row is the second undo level, and it is only reachable after two replaces that landed. Judging
+  # the undo from a file the replaces never changed would be a verdict on a subject the row never reached.
+  resn R09-UNDO-STACK "a replace and the replace after it can both be undone, newest first" "the two replaces did not both land (first $P1, second $P2, expect 1 each), so no second undo level existed to reach"
+  resn R09-UNDO-STACK-CONTROL "a third undo with nothing left does not touch the file and says undo.nothing" "the two replaces did not both land (first $P1, second $P2), so an empty stack was never reached"
+else
+  pal_cmd "Undo Last Replace" undo1; sleep 6; shot r09-undo-1
+  pull undo1.py un-u1.py
+  U1=$(cmp -s "$OUT/undo1-expect1.py" "$OUT/un-u1.py" && echo 1 || echo 0)
+  pal_cmd "Undo Last Replace" undo2; sleep 6; shot r09-undo-2
+  pull undo1.py un-u2.py
+  U2=$(cmp -s "$OUT/un-before.py" "$OUT/un-u2.py" && echo 1 || echo 0)
+  res R09-UNDO-STACK "a replace and the replace after it can both be undone, newest first: the two replaces landed first (first $P1, second $P2), then undo #1 left the file byte-for-byte at the state the first replace made ($U1 expect 1) and undo #2 left it byte-for-byte at the original ($U2 expect 1, sha before $S0 after $(sha256sum "$OUT/un-u2.py" | cut -d' ' -f1))" $([ "$U1" = 1 ] && [ "$U2" = 1 ] && echo 1 || echo 0) "cmp of the pulled file after each undo against the bytes that undo must leave; r09-undo-1.png, r09-undo-2.png"
+  # ===== R09-UNDO-STACK-CONTROL =====
+  # The stack is empty here. A third undo must do nothing to the file AND say so, and the two halves are read
+  # separately: the bytes come off the device, the id comes from logcat.
+  S3=$(sha256sum "$OUT/un-u2.py" | cut -d' ' -f1)
+  pal_cmd "Undo Last Replace" undo3; sleep 6; shot r09-undo-3
+  pull undo1.py un-u3.py
+  S4=$(sha256sum "$OUT/un-u3.py" | cut -d' ' -f1)
+  grep -q 'id=undo.nothing' "$OUT/logcat-full.txt" && SL=1 || SL=0
+  res R09-UNDO-STACK-CONTROL "a third undo with nothing left does not touch the file: sha256 unchanged (before $S3, after $S4) and the app said undo.nothing in the log ($SL expect 1)" $([ -n "$S3" ] && [ "$S3" = "$S4" ] && [ "$SL" = 1 ] && echo 1 || echo 0) "sha256 of the pulled file before and after the third undo, plus the id=undo.nothing line in logcat-full.txt; r09-undo-3.png"
+fi
 
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null

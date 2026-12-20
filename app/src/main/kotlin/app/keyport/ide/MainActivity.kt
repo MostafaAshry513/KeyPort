@@ -4927,6 +4927,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 } catch (e: Throwable) { skipped++ }
             }
             undoStore.commit(done.size)
+            undoStore.notes.forEach { logSaid("undo.cap", it) }
             runOnUiThread {
                 for ((c, _) in refresh) {
                     docs.firstOrNull { d -> !d.dirty && ((!c.remote && d.uri?.toString() == c.src) || (c.remote && d.remote == c.src)) }?.let { d ->
@@ -4936,7 +4937,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                         if (c.remote) d.remoteMtime = runCatching { remoteFs.mtime(c.src) }.getOrDefault(0L)
                     }
                 }
-                toast("Replaced ${done.sumOf { e -> todo.firstOrNull { it.src == e.src }?.count ?: 0 }} in ${done.size} files" + (if (skipped > 0) ", $skipped skipped (changed meanwhile or unsaved tab)" else "") + ". Undo: palette 'Undo Last Replace'")
+                val capNote = if (undoStore.notes.isEmpty()) "" else ". Undo covers fewer files than that: see undo.cap in the log"
+                toast("Replaced ${done.sumOf { e -> todo.firstOrNull { it.src == e.src }?.count ?: 0 }} in ${done.size} files" + (if (skipped > 0) ", $skipped skipped (changed meanwhile or unsaved tab)" else "") + ". Undo: palette 'Undo Last Replace'" + capNote)
             }
         }.start()
     }
@@ -4978,7 +4980,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     back.add(e to EncodingTools.decode(e.old).text)
                 } catch (t: Throwable) { skipped++ }
             }
-            if (skipped == 0) undoStore.clear()
+            // One level per undo: the newest snapshot goes only when every file it recorded was restored, so a
+            // partly-skipped level is retried rather than skipped over, and the next undo reaches the replace before it.
+            if (skipped == 0) undoStore.drop()
             runOnUiThread {
                 for ((e, text) in back) {
                     docs.firstOrNull { d -> !d.dirty && ((!e.remote && d.uri?.toString() == e.src) || (e.remote && d.remote == e.src)) }?.let { d ->
@@ -4987,7 +4991,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                         if (e.remote) d.remoteMtime = runCatching { remoteFs.mtime(e.src) }.getOrDefault(0L)
                     }
                 }
-                toast("Restored $ok files" + if (skipped > 0) ", $skipped skipped (edited since the replace)" else "")
+                val skipNote = if (skipped > 0) ", $skipped skipped (edited since the replace)" else ""
+                val more = if (undoStore.exists()) ". Undo again for the replace before it" else ""
+                toast("Restored $ok files$skipNote$more")
             }
         }.start()
     }
