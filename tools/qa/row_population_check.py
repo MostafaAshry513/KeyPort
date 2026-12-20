@@ -49,6 +49,7 @@ import tempfile
 # --from-workflow compares whatever script the split actually ran, listed here or not, so coverage does not wait.
 CHECKED = [
     'f16_preview_rows.sh',
+    'md_image_rows.sh',
     'indent_sel_rows.sh',
     'pty_rows.sh',
     'r03_tab_rows.sh',
