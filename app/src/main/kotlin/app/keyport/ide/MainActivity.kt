@@ -2929,7 +2929,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             .show()
     }
 
-    private fun newPane(): TerminalPane = TerminalPane(this, vault).also { p ->
+    private fun newPane(): TerminalPane = TerminalPane(this, vault, LocalShell.sizeSp(fontSize)).also { p ->
         p.projectPathProvider = { projectFsPath() }
         // Input belongs to the terminal only when the terminal is what the person is looking at. An open Settings overlay draws
         // over the pane while the IME can still be bound to it, so keystrokes typed there must not reach the shell.
@@ -3557,6 +3557,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private fun zoom(d: Float) {
         fontSize = (fontSize + d).coerceIn(8f, 40f)
         listOf(ed1, ed2).forEach { it?.setTextSize(fontSize) }   // both split panes
+        terms.forEach { it.setTextSize(LocalShell.sizeSp(fontSize)) }   // and every terminal: the size setting is the app's, not the editor's
         prefs.edit().putFloat("font", fontSize).apply()
     }
 

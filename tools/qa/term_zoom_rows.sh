@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# KeyPort terminal zoom row: Ctrl+= makes the terminal bigger AND tells the shell.
+# Usage: term_zoom_rows.sh app-debug.apk outdir
+#
+# What was missing: the pane built its renderer at a hardcoded 14 and nothing changed it, so Ctrl+= made the editor
+# bigger and left the terminal alone. The row measures both halves of the fix, because the second one is where a
+# bigger terminal goes wrong: `stty size` prints the rows and columns THE SHELL thinks it has, so a pane that grows
+# its glyphs without re-reporting leaves the shell drawing to the old width - ls, top and vim wrap in the wrong place.
+#
+# EXPECT=fix (default): the row must pass. EXPECT=nozoom: the same steps against a build whose setTextSize returns
+# immediately (tools/qa/mutations/term-zoom-off.patch), where the row must come back RED.
+APK=$1; OUT=${2:-tz-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113
+declare -A K=([j]=38 [equals]=70)
+ctrl()  { adb shell input keycombination $CTRL "${K[$1]}"; sleep 1; }
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+line()  { txt "$1"; key enter; }
+dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/anr.inc.sh"
+. "$(dirname "$0")/lib/row_cells.inc.sh"
+node_text() { dump "$1" >/dev/null
+  python3 - "$OUT/$1.xml" <<'PYX'
+import re,sys,html
+x=open(sys.argv[1],errors='ignore').read()
+for m in re.finditer(r'<node [^>]*>', x):
+    n=m.group(0)
+    if 'app.keyport.ide.TerminalPane' not in n: continue
+    t=re.search(r' text="([^"]*)"', n)
+    if t: print(html.unescape(t.group(1)).replace('\\n','\n')); break
+PYX
+}
+# The last "rows cols" pair the shell printed. stty reads it from the tty, so this is the shell's own view.
+size_pair() { printf '%s\n' "$1" | grep -Eo '^[0-9]+ [0-9]+$' | tail -1; }
+zoom_ok() { # before after -> the columns shrank (bigger glyphs, fewer of them) and the rows did not grow
+  local r1 c1 r2 c2
+  set -- "$1" "$2"
+  r1=${1% *}; c1=${1#* }; r2=${2% *}; c2=${2#* }
+  [ -n "$r1" ] && [ -n "$r2" ] && [ "$c2" -lt "$c1" ] && [ "$r2" -le "$r1" ] && echo 1 || echo 0
+}
+
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
+adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 12
+for i in 1 2 3; do adb shell input tap 400 600; sleep 1; done
+ctrl j; sleep 3
+line "stty size"; sleep 3
+BEFORE=$(size_pair "$(node_text tz-before)")
+if [ -z "$BEFORE" ]; then
+  row="| TERM-ZOOM | Ctrl+= enlarges the terminal and re-sizes the shell | NO-SIGNAL: the shell never printed a rows/cols pair, so the tty size could not be read | tz-before.xml |"
+  echo "$row" >> "$OUT/results.md"; echo "$row"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2
+fi
+ctrl equals; sleep 1; ctrl equals; sleep 3
+line "stty size"; sleep 3
+AFTER=$(size_pair "$(node_text tz-after)")
+res TERM-ZOOM "Ctrl+= twice: the shell's own tty shrank in columns and did not grow in rows (before '${BEFORE}', after '${AFTER:-none}'; a pane that enlarges its glyphs without re-reporting leaves the shell at the old width)" "$(zoom_ok "$BEFORE" "${AFTER:-0 0}")" "tz-before.xml tz-after.xml"
+
+kill $LCPID 2>/dev/null
+echo; cat "$OUT/results.md"; echo "results: $OUT/results.md"
+if [ "$EXPECT" = nozoom ]; then
+  grep -q "| TERM-ZOOM |.*| PASS |" "$OUT/results.md" && { echo "QA CONTROL FAILED: the row passed on a build whose setTextSize does nothing, so it does not measure zoom"; exit 1; }
+  echo "EXPECT=nozoom: the row went red on the build without the size change, which is what this leg asks for"; exit 0
+fi
+grep -q "| FAIL |" "$OUT/results.md" && { echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; }
+grep -q "NO-SIGNAL:" "$OUT/results.md" && exit 2
+exit 0

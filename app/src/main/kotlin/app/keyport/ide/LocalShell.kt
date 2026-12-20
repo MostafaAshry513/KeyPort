@@ -1,5 +1,7 @@
 package app.keyport.ide
 
+import kotlin.math.roundToInt
+
 import android.content.Context
 import android.graphics.Typeface
 
@@ -22,6 +24,19 @@ object LocalShell {
         canExec(TERMUX_BASH) -> TERMUX_BASH
         busybox != null && canExec(busybox) -> busybox
         else -> SYSTEM_SH
+    }
+
+    /**
+     * The terminal's glyph size in points, from the one text-size setting the app has.
+     *
+     * The pane used to build its renderer at a hardcoded 14 and nothing ever changed it, so Ctrl+= made the editor
+     * bigger and left the terminal alone - on a phone that is the difference between readable and not. The clamp is
+     * Settings' own bounds, so the editor and the terminal cannot disagree about what a legal size is, and NaN (a
+     * settings file that failed to parse) lands on the same 14 the editor uses.
+     */
+    fun sizeSp(fontSize: Float): Int {
+        val f = if (fontSize.isNaN()) 14f else fontSize.coerceIn(Settings.FONT_MIN, Settings.FONT_MAX)
+        return f.roundToInt().coerceAtLeast(1)
     }
 
     /** The bundled busybox is shipped as a native library so Android lets the app execute it. */

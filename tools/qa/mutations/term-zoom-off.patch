@@ -1,0 +1,18 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt b/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt
+--- a/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt
++++ b/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt
+@@ -74,13 +74,7 @@
+      * PTY is resized, so the size change goes through it with the same width and height - only the metrics moved.
+      */
+     fun setTextSize(sp: Int) {
+-        val want = sp.coerceAtLeast(1)
+-        if (want == textSizeSp) return
+-        textSizeSp = want
+-        renderer = TerminalRenderer((want * resources.displayMetrics.scaledDensity).toInt(), Fonts.mono(context))
+-        touchScroll = TouchScroll(renderer.fontLineSpacing.toFloat().coerceAtLeast(1f))
+-        if (width > 0 && height > 0) onSizeChanged(width, height, width, height)
+-        invalidate()
++        // QA mutation term-zoom-off: the pane accepts the size and keeps drawing at the one it was built with
+     }
+     internal val scrollTop: Int get() = top
+     private val gestures by lazy {

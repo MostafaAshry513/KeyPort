@@ -37,10 +37,12 @@ private const val FOCUS_CLAIM_TRIES = 200
  *   help
  * After connect every key goes to the remote shell.
  */
-class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
+class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) : View(ctx) {
     private val ui = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
-    private val renderer = TerminalRenderer((14 * ctx.resources.displayMetrics.scaledDensity).toInt(), Fonts.mono(ctx))
+    /** The glyph size this pane draws at. It is the app's one text-size setting, not a constant, so zoom reaches it. */
+    private var textSizeSp = sizeSp.coerceAtLeast(1)
+    private var renderer = TerminalRenderer((textSizeSp * ctx.resources.displayMetrics.scaledDensity).toInt(), Fonts.mono(ctx))
     private var emu: TerminalEmulator? = null
 
     /** Set by the activity: the open project's real filesystem path, so shells start in the project. */
@@ -63,7 +65,23 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     private var eofTyped = false
     /** Called on any touch so the host moves app focus to this pane and shows the keyboard. */
     var onTapped: (() -> Unit)? = null
-    private val touchScroll by lazy { TouchScroll(renderer.fontLineSpacing.toFloat().coerceAtLeast(1f)) }
+    private var touchScroll = TouchScroll(renderer.fontLineSpacing.toFloat().coerceAtLeast(1f))
+
+    /**
+     * Change the glyph size, and TELL THE SHELL. A terminal that grows its letters without reporting the new columns
+     * and rows leaves the shell drawing to the old width: ls, top and vim wrap in the wrong place or run past the edge,
+     * which is what a user gets for zooming in to read. onSizeChanged is where cols and rows are computed and where the
+     * PTY is resized, so the size change goes through it with the same width and height - only the metrics moved.
+     */
+    fun setTextSize(sp: Int) {
+        val want = sp.coerceAtLeast(1)
+        if (want == textSizeSp) return
+        textSizeSp = want
+        renderer = TerminalRenderer((want * resources.displayMetrics.scaledDensity).toInt(), Fonts.mono(context))
+        touchScroll = TouchScroll(renderer.fontLineSpacing.toFloat().coerceAtLeast(1f))
+        if (width > 0 && height > 0) onSizeChanged(width, height, width, height)
+        invalidate()
+    }
     internal val scrollTop: Int get() = top
     private val gestures by lazy {
         android.view.GestureDetector(context, object : android.view.GestureDetector.SimpleOnGestureListener() {

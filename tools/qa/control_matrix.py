@@ -213,6 +213,11 @@ ENTRIES = [
     # on its own evidence, and a row that still passed there is reported rather than counted.
     ('term_run_local_rows.sh', 'tools/qa/mutations/local-run-off.patch', 'EXPECT=norun', '',
      '', 'rows:TERM-RUN-LOCAL=FAIL'),
+    # The terminal follows the one text-size setting, and the shell is told when it does. The pair matters: the fix
+    # tree must shrink the tty's columns, and the mutated tree - setTextSize doing nothing - must not.
+    ('term_zoom_rows.sh', '', '', '', '', 'green:1'),
+    ('term_zoom_rows.sh', 'tools/qa/mutations/term-zoom-off.patch', 'EXPECT=nozoom', '',
+     '', 'rows:TERM-ZOOM=FAIL'),
     # The corrected F19 pair as it ships, on a branch cut from the tree under test. A control branch is never
     # cut from a historical branch that happens to carry the right script: the thing being mutated has to be
     # the thing that is correct. kp-f19-roundtrip was 80 commits behind main and still held the pre-fix encode
