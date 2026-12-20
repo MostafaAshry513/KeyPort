@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 495 carry a guard, 254 derived, 241 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 72 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1524 rows below, 723 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 780 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 496 carry a guard, 255 derived, 241 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 73 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1531 rows below, 723 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 787 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -541,6 +541,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F21-LOGTAG | run_f01_f22.sh | 867 | asserting | - | FRESH_RC (proximity) | F21 |
 | FIXTURE | r11a_hunk_rows.sh | 137 | asserting | - | - | - |
 | FIXTURE | r11a_hunk_rows.sh | 139 | asserting | - | - | - |
+| FIXTURE | r11a_newfile_rows.sh | 89 | asserting | - | ROW_EXPECT_DEAD | - |
 | FIXTURE2 | r11a_hunk_rows.sh | 271 | asserting | - | - | - |
 | FIXTURE3 | r11a_hunk_rows.sh | 254 | asserting | - | - | - |
 | FO-FILE | folder_open_rows.sh | 282 | asserting | - | - | F03 |
@@ -1144,6 +1145,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R11A-CTL-PANEL | r11a_hunk_rows.sh | 246 | control | - | - | - |
 | R11A-DISCARD | r11a_hunk_rows.sh | 263 | asserting | - | - | - |
 | R11A-KEY | r11a_hunk_rows.sh | 158 | asserting | - | - | - |
+| R11A-NEW-CTL | r11a_newfile_rows.sh | 174 | control | - | - | - |
+| R11A-NEW-DISCARD | r11a_newfile_rows.sh | 156 | asserting | - | - | - |
+| R11A-NEW-KEY | r11a_newfile_rows.sh | 100 | asserting | - | - | - |
+| R11A-NEW-REOPEN | r11a_newfile_rows.sh | 138 | asserting | - | - | - |
+| R11A-NEW-SSH | r11a_newfile_rows.sh | 103 | asserting | - | - | - |
+| R11A-NEW-STAGE | r11a_newfile_rows.sh | 124 | asserting | - | - | - |
 | R11A-PALETTE | r11a_hunk_rows.sh | 303 | asserting | - | - | - |
 | R11A-PANEL | r11a_hunk_rows.sh | 244 | asserting | - | - | - |
 | R11A-SSH | r11a_hunk_rows.sh | 163 | asserting | - | - | - |
