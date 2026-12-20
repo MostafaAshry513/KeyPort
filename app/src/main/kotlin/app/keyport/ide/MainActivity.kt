@@ -2272,6 +2272,18 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && multiKey(event)) return true
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_TAB &&
             !event.isCtrlPressed && !event.isAltPressed && snippetTab(event.isShiftPressed)) return true
+        // TAB AND SHIFT+TAB ON A SELECTION. The editor used to fall through whenever text was selected, so the
+        // one gesture every code editor has - select a block, Tab, the block moves in - did nothing, and the
+        // $TM_SELECTED_TEXT this file now fills in a snippet context could never be used. A snippet session
+        // keeps its claim on Tab (the line above). A multi-caret edit is left to the editor's own batch path:
+        // taking Tab here would indent the primary selection and leave the extra carets where they were.
+        if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_TAB &&
+            !event.isCtrlPressed && !event.isAltPressed && snippetSession == null) {
+            val ed0 = editor
+            if (ed0 != null && ed0.cursor.isSelected && (ed0 !is KpEditor || ed0.extras.isEmpty())) {
+                indentSelection(ed0, event.isShiftPressed); return true
+            }
+        }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_TAB &&
             !event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed && !IndentStyle.insertSpaces) {
             (editor as? KpEditor)?.let { ed -> if (!ed.cursor.isSelected) { ed.type(IndentStyle.unit); return true } }
@@ -4304,6 +4316,21 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         selectRange(res.cursor, res.selectionEnd)
         if (res.stops.size <= 1 || ns.finished) snippetSession = null
         return true
+    }
+
+    /** Tab / Shift+Tab on a selection: every selected line moves one unit, and the selection follows them. */
+    private fun indentSelection(ed: KpEditor, outdent: Boolean) {
+        val t = ed.text
+        val lo = minOf(ed.cursor.left, ed.cursor.right)
+        val hi = maxOf(ed.cursor.left, ed.cursor.right)
+        if (hi <= lo) return
+        val src = t.toString()
+        val e = if (outdent) IndentSelection.outdent(src, lo, hi, IndentStyle.unit)
+                else IndentSelection.indent(src, lo, hi, IndentStyle.unit)
+        val a = t.indexer.getCharPosition(e.replaceStart)
+        val b = t.indexer.getCharPosition(e.replaceEnd)
+        t.replace(a.line, a.column, b.line, b.column, e.replacement)
+        selectRange(e.selStart, e.selEnd)
     }
 
     private fun scheduleLint() {
