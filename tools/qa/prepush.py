@@ -113,7 +113,12 @@ CARRIED = os.path.join('tools', 'qa', 'prepush_carried.txt')
 
 
 def load_carried():
-    """subject -> reason token. A missing file carries nothing, which is the safe direction: no carries, no leniency."""
+    """subject -> [reason tokens]. ONE LINE PER (SUBJECT, TOKEN) PAIR.
+
+    A subject that fails on two independent messages gets two lines and must show BOTH reasons before it is carried: a
+    single token standing for two defects would carry it while hiding half the reason, which is the shape this list
+    exists to prevent. A missing file carries nothing, which is the safe direction: no carries, no leniency.
+    """
     out = {}
     try:
         with open(CARRIED, errors='ignore') as fh:
@@ -122,7 +127,7 @@ def load_carried():
                     continue
                 parts = line.rstrip('\n').split('\t')
                 if len(parts) == 2 and parts[0].strip() and parts[1].strip():
-                    out[parts[0].strip()] = parts[1].strip()
+                    out.setdefault(parts[0].strip(), []).append(parts[1].strip())
     except OSError:
         pass
     return out
@@ -819,12 +824,13 @@ def summary(names=None, runner=None, path=None, wall=None):
         carried_map = load_carried()
         still_red = []
         for n in red:
-            token = carried_map.get(n)
+            tokens = carried_map.get(n) or []
             out = outputs.get(n, '')
-            if token and token in out:
-                carried_now.append((n, token))
-                print('CARRIED  %s  - red at the base for the same reason (%r); not blocking' % (n, token), flush=True)
-            elif token:
+            if tokens and all(t in out for t in tokens):
+                carried_now.append((n, tokens))
+                print('CARRIED  %s  - red at the base for the same reason(s) (%s); not blocking'
+                      % (n, ', '.join(repr(t) for t in tokens)), flush=True)
+            elif tokens:
                 print('RED      %s  - carried at the base for %r, but it fails differently now: this is a NEW failure '
                       'wearing an old name, and it blocks' % (n, token), flush=True)
                 still_red.append(n)
@@ -836,7 +842,9 @@ def summary(names=None, runner=None, path=None, wall=None):
                       flush=True)
         red = still_red
         if carried_now:
-            unnamed = [n for n, _t in carried_now if n not in head_message()]
+            msg = head_message()
+            unnamed = [n for n, toks in carried_now
+                       if n not in msg or any(t not in msg for t in toks)]
             if unnamed:
                 print('prepush: REFUSED - this push carries %d red(s) that are red at the base as well, and the commit '
                       'does not name them: %s. Add one line per subject to the message, with the reason, so a carried red '

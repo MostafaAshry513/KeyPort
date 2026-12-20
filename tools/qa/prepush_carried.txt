@@ -23,3 +23,5 @@ declaration check	reader disagreement
 step declarations	now claimed
 lib closure check	defined nowhere
 control leg subjects	control legs:
+an entry gap and its script's allowance agree	declares no
+an entry gap and its script's allowance agree	names no cause token
