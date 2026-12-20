@@ -366,13 +366,13 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 50579934191,
-   "build_run": 50576241636,
+   "passing_run": 50615383684,
+   "build_run": 50610597191,
    "date": "2026-12-20",
    "script_sha256": "59f812c868339666471ce52623cfb3d797a4402782bdc77980abbba09a8bf8be",
-   "run_commit": "6e72731e1105f0c83184a8e5cabe9596f5e60033",
-   "product_tree": "4805e0aa0f230e60f098b2db35b753c2f5eff8ae",
-   "product_commit": "605eb79002ba3952fe8e9a1614cc550d49babc54",
+   "run_commit": "0efa1591ad20f70a3abd9e2b0a42672a7706c97f",
+   "product_tree": "b9d999c7e488332ebc1c535d1091221c8c956e1e",
+   "product_commit": "e77161bc5b228a7cb8acef4b117efedf17ee46ab",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -392,7 +392,7 @@
     },
     {
      "path": "tools/qa/lib/env_precondition.inc.sh",
-     "blob": "b438ef37cdd391ff06a58717c3558b2fc6e552ca"
+     "blob": "8b6e3fcbcd58691a8dca01e70b0433cfbb99fd05"
     },
     {
      "path": "tools/qa/lib/exit_tail.inc.sh",
@@ -431,20 +431,17 @@
      "blob": "e64870fbf531dcd70ec7d91b634680960bcc0fe7"
     }
    ],
-   "sources_sha256": "c0a9b36e85ef52b4539c78e9ad02a314abf11ffd16cf142a9636edec4b7016c9",
+   "sources_sha256": "9e6d1987ccf31a59e22565fc4f0eb99684ccd9b4afbc6a8a49322050df11eda6",
    "row_ids_sha256": "8c54aa7f03b977dc390ad3935044e02c8d90373cd17057c35b1dfde889c9d879",
    "rows": {
-    "pass": 3,
+    "pass": 5,
     "manual": 0,
     "fail": 0,
-    "no_signal": 2,
+    "no_signal": 0,
     "manual_ids": [],
-    "no_signal_ids": [
-     "FO-OPEN",
-     "FO-FILE"
-    ]
+    "no_signal_ids": []
    },
-   "covers": "certifies 3 measured pass(es) and 2 row(s) that measured nothing (FO-OPEN, FO-FILE)"
+   "covers": "certifies 5 measured pass(es)"
   },
   {
    "script": "gap_rows.sh",
