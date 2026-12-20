@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 501 carry a guard, 258 derived, 243 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1550 rows below, 735 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 794 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 503 carry a guard, 259 derived, 244 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1554 rows below, 735 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 798 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -714,6 +714,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | HF4 | maestro/run_maestro.sh | 200 | asserting | - | - | F06 |
 | HF5 | qa_touch.sh | 743 | manual | - | LB | - |
 | HF6 | qa_touch.sh | 745 | asserting | - | LB | - |
+| IDENT-COMPLETE-CONTROL | md_ident_complete_rows.sh | 106 | asserting | - | - | - |
+| IDENT-COMPLETE-NAME | md_ident_complete_rows.sh | 95 | asserting | - | - | - |
+| IDENT-FIXTURE | md_ident_complete_rows.sh | 68 | asserting | - | DEV | - |
+| IDENT-PATH | md_ident_complete_rows.sh | 85 | asserting | - | DEV (proximity) | - |
 | IDENTITY | preview_scale.sh | 182 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 77 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 81 | asserting | - | - | - |

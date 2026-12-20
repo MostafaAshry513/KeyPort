@@ -172,6 +172,12 @@ def _git(root, *args):
 # self-tests-can-fail job runs it. A stale entry - a name the registry no longer holds - is a red, so this list cannot
 # outlive its subjects.
 UNMEASURABLE_HERE = {
+    # MEASURED ON 2026-12-20, AND IT IS THE SAME FIXED POINT AS THE ONE BELOW: host_all's "row self-tests that need no
+    # device" took 92.6s in the pass that pushed 11609436, which is the whole wall this pass runs in. With it in the set,
+    # every attempt ended INCOMPLETE at it and the pass could not finish at any wall - a subject that costs the wall can
+    # never be RECORDED, so it is re-run and re-killed forever. The gate's host job runs it, in full, with no wall.
+    'row self-tests that need no device': 'measured at 92.6s in the pass that pushed 11609436 - longer than the command wall '
+                                          'that runs this pass; the gate host job runs it',
     'every self-test can fail': 'the sabotage walk takes about five minutes, longer than the command wall that runs this '
                                 'pass; the gate self-tests-can-fail job runs it',
     # THE SUBJECT THAT USED TO SIT HERE IS GONE, and its absence is the improvement: 'every gate member has passed once
