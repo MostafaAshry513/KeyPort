@@ -56,6 +56,10 @@ printf 'e = 5\nf = 6\n' > "$OUT/multi3-orig.py"
 # Case fixtures: the same token in three casings. The [aa] default must change all three; [Aa] must change one.
 printf 'x = token\ny = Token\nz = TOKEN\n' > "$OUT/case1-orig.py"
 printf 'u = token\nv = 2\n' > "$OUT/undo1-orig.py"
+# Two files for the skip row: one will be open with an unsaved edit (so the replace must leave it alone), the other is
+# clean (so the same run must write it). The pair is what tells "this file was skipped" from "this file was in the plan".
+printf 'token = 1\nb = 2\n' > "$OUT/skipme-orig.py"
+printf 'token = 1\nb = 2\n' > "$OUT/skipalso-orig.py"
 # The selection row reads the word off the top of this file: one line, so Home then Shift+Right selects the token.
 printf 'token = 1\nb = 2\n' > "$OUT/seltok-orig.py"
 cp "$OUT/case1-orig.py" "$OUT/case2-orig.py"
@@ -68,6 +72,8 @@ $ADB push "$OUT/multi3-orig.py" $DIR/multi3.py >/dev/null
 $ADB push "$OUT/case1-orig.py" $DIR/case1.py >/dev/null
 $ADB push "$OUT/case2-orig.py" $DIR/case2.py >/dev/null
 $ADB push "$OUT/undo1-orig.py" $DIR/undo1.py >/dev/null
+$ADB push "$OUT/skipme-orig.py" $DIR/skipme.py >/dev/null
+$ADB push "$OUT/skipalso-orig.py" $DIR/skipalso.py >/dev/null
 $ADB push "$OUT/seltok-orig.py" $DIR/seltok.py >/dev/null
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/crlf.py >/dev/null 2>&1
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/nomatch.py >/dev/null 2>&1
@@ -77,6 +83,7 @@ sed 's/token/TOK/' "$OUT/multi1-orig.py" > "$OUT/multi1-expect.py"
 sed 's/token/TOK/' "$OUT/multi2-orig.py" > "$OUT/multi2-expect.py"
 printf 'x = ID\ny = ID\nz = ID\n' > "$OUT/case1-expect.py"
 printf 'x = ID\ny = Token\nz = TOKEN\n' > "$OUT/case2-expect.py"
+printf 'ZZZ = 1\nb = 2\n' > "$OUT/skipalso-expect.py"
 printf 'u = AAA\nv = 2\n' > "$OUT/undo1-expect1.py"
 printf 'u = BBB\nv = 2\n' > "$OUT/undo1-expect2.py"
 
@@ -107,6 +114,8 @@ if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
   resn R09-CASE "the [aa]/[Aa] toggle decides which casings a replace touches, both ways round" "$WHY"
   resn R09-REPLACE-FROM-SEL "Ctrl+Shift+H opens the find box with the word selected in the editor" "$WHY"
   resn R09-REPLACE-FROM-SEL-CONTROL "with nothing selected the same command opens the find box empty" "$WHY"
+  resn R09-SKIP-NAMED "a file the replace left alone is named in the log with its reason, and the file it wrote is named nowhere" "$WHY"
+  resn R09-SKIP-NAMED-CONTROL "the clean file in the same run is written and produces no skip line" "$WHY"
   resn R09-UNDO-STACK "a replace and the replace after it can both be undone, newest first" "$WHY"
   resn R09-UNDO-STACK-CONTROL "a third undo with nothing left does not touch the file and says undo.nothing" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
@@ -235,6 +244,32 @@ else
   grep -q 'id=undo.nothing' "$OUT/logcat-full.txt" && SL=1 || SL=0
   res R09-UNDO-STACK-CONTROL "a third undo with nothing left does not touch the file: sha256 unchanged (before $S3, after $S4) and the app said undo.nothing in the log ($SL expect 1)" $([ -n "$S3" ] && [ "$S3" = "$S4" ] && [ "$SL" = 1 ] && echo 1 || echo 0) "sha256 of the pulled file before and after the third undo, plus the id=undo.nothing line in logcat-full.txt; r09-undo-3.png"
 fi
+
+# ===== R09-SKIP-NAMED =====
+# Five different causes - an unsaved tab, a file changed on the server, a file changed since the plan, a write that
+# could not open, an exception - were all counted into one integer, and the toast said "1 skipped". The user was told a
+# number where they needed a filename: which file still holds the old text. The reason is a closed set of tokens
+# (ProjectReplace.Skip), so this row asserts the token and not a sentence.
+# The subject is the dirty file; the control is the clean one in the SAME run, because "a skip line exists" alone would
+# pass on a build that logs every file in the plan.
+ctrl p; sleep 2
+tapt l '^ *skipme\.py$'; sleep 4; shot r09-skip-open
+txt "x"; sleep 2                                              # an unsaved edit: this tab is now dirty
+pull skipme.py sk-before.py
+S0=$(sha256sum "$OUT/sk-before.py" | cut -d' ' -f1)
+pull skipalso.py ska-before.py
+K0=$(grep -c 'id=replace.skip' "$OUT/logcat-full.txt" || true)
+cshift h; sleep 2; txt "token"; key enter; sleep 2; txt "ZZZ"; key enter; sleep 5; shot r09-skip-plan
+key enter; sleep 8; shot r09-skip-applied
+K1=$(grep -c 'id=replace.skip' "$OUT/logcat-full.txt" || true)
+LME=$(grep 'id=replace.skip' "$OUT/logcat-full.txt" | grep 'skipme' | tail -1)
+LAL=$(grep 'id=replace.skip' "$OUT/logcat-full.txt" | grep 'skipalso' | tail -1)
+pull skipme.py sk-after.py
+pull skipalso.py ska-after.py
+S1=$(sha256sum "$OUT/sk-after.py" | cut -d' ' -f1)
+ALSO=$(cmp -s "$OUT/skipalso-expect.py" "$OUT/ska-after.py" && echo 1 || echo 0)
+res R09-SKIP-NAMED "a file the replace left alone is named in the log with its reason: the unsaved tab produced replace.skip 'skipme.py reason=unsaved' ($LME) and the file on disk was not written (sha before $S0 after $S1, expect equal)" $([ "${K1:-0}" -gt "${K0:-0}" ] && echo "$LME" | grep -q 'skipme.py reason=unsaved' && [ -n "$S0" ] && [ "$S0" = "$S1" ] && echo 1 || echo 0) "the id=replace.skip line from logcat-full.txt, and the file's sha256 before and after the run; r09-skip-open.png r09-skip-plan.png r09-skip-applied.png"
+res R09-SKIP-NAMED-CONTROL "the clean file in the same run is written and produces no skip line: skipalso.py is byte-for-byte the expected transform ($ALSO expect 1) and no replace.skip line names it ($LAL)" $([ "$ALSO" = 1 ] && [ -z "$LAL" ] && echo 1 || echo 0) "cmp of skipalso.py against the expected transform, and the absence of a replace.skip line naming it in logcat-full.txt; r09-skip-applied.png"
 
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null

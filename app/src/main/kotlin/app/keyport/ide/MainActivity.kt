@@ -5010,36 +5010,38 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Thread {
             val done = ArrayList<ReplaceUndo.Entry>()
             undoStore.begin()
-            var skipped = 0
+            // WHICH file and WHY, not just how many: the count alone left the user diffing the folder by hand.
+            val skips = ArrayList<Pair<String, ProjectReplace.Skip>>()
             val refresh = ArrayList<Pair<FileChange, ByteArray>>()
             for (c in todo) {
                 try {
                     val dirtyOpen = runOnUiThreadResult {
                         docs.any { d -> d.dirty && ((!c.remote && d.uri?.toString() == c.src) || (c.remote && d.remote == c.src)) }
                     }
-                    if (dirtyOpen) { skipped++; continue }
+                    if (dirtyOpen) { skips.add(c.label to ProjectReplace.Skip.UNSAVED); continue }
                     val oldBytes = EncodingTools.encode(c.old, c.info)
                     val newBytes = EncodingTools.encode(c.new, c.info)
                     if (c.remote) {
                         val cur = runCatching { remoteFs.mtime(c.src) }.getOrDefault(0L)
-                        if (c.mtime != 0L && cur != c.mtime) { skipped++; continue }
+                        if (c.mtime != 0L && cur != c.mtime) { skips.add(c.label to ProjectReplace.Skip.CHANGED_ON_SERVER); continue }
                         undoStore.append(ReplaceUndo.Entry(true, c.src, c.label, oldBytes, newBytes))
                         remoteFs.writeBytes(c.src, newBytes)
                     } else {
                         val uri = Uri.parse(c.src)
                         val current = contentResolver.openInputStream(uri)?.use { readLimited(it, ProjectReplace.MAX_FILE_BYTES) }
-                        if (current == null || !current.contentEquals(oldBytes)) { skipped++; continue }
+                        if (current == null || !current.contentEquals(oldBytes)) { skips.add(c.label to ProjectReplace.Skip.CHANGED_SINCE_PLAN); continue }
                         undoStore.append(ReplaceUndo.Entry(false, c.src, c.label, oldBytes, newBytes))
                         val os = contentResolver.openOutputStream(uri, "wt")
-                        if (os == null) { skipped++; continue }
+                        if (os == null) { skips.add(c.label to ProjectReplace.Skip.WRITE_FAILED); continue }
                         os.use { it.write(newBytes) }
                     }
                     done.add(ReplaceUndo.Entry(c.remote, c.src, c.label, oldBytes, newBytes))
                     refresh.add(c to newBytes)
-                } catch (e: Throwable) { skipped++ }
+                } catch (e: Throwable) { skips.add(c.label to ProjectReplace.Skip.WRITE_FAILED) }
             }
             undoStore.commit(done.size)
             undoStore.notes.forEach { logSaid("undo.cap", it) }
+            skips.forEach { (label, why) -> logSaid("replace.skip", ProjectReplace.skipLine(label, why)) }
             runOnUiThread {
                 for ((c, _) in refresh) {
                     docs.firstOrNull { d -> !d.dirty && ((!c.remote && d.uri?.toString() == c.src) || (c.remote && d.remote == c.src)) }?.let { d ->
@@ -5050,7 +5052,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     }
                 }
                 val capNote = if (undoStore.notes.isEmpty()) "" else ". Undo covers fewer files than that: see undo.cap in the log"
-                toast("Replaced ${done.sumOf { e -> todo.firstOrNull { it.src == e.src }?.count ?: 0 }} in ${done.size} files" + (if (skipped > 0) ", $skipped skipped (changed meanwhile or unsaved tab)" else "") + ". Undo: palette 'Undo Last Replace'" + capNote)
+                toast("Replaced ${done.sumOf { e -> todo.firstOrNull { it.src == e.src }?.count ?: 0 }} in ${done.size} files" + ProjectReplace.skipNote(skips.map { it.first }) + ". Undo: palette 'Undo Last Replace'" + capNote)
             }
         }.start()
     }

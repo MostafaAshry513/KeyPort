@@ -47,6 +47,36 @@ object ProjectReplace {
         return t
     }
 
+    /**
+     * Why a file in the plan was left alone. A CLOSED SET, and each token is what a row asserts: a reason written as
+     * prose cannot be asserted, so the evidence cell would have to match a sentence that the next wording change
+     * breaks. Two of the causes look the same from the user's side - the write could not open, and the write threw -
+     * and they are one token here ([WRITE_FAILED]) rather than a distinction no row could see.
+     */
+    enum class Skip(val token: String) {
+        UNSAVED("unsaved"),
+        CHANGED_ON_SERVER("changed-on-server"),
+        CHANGED_SINCE_PLAN("changed-since-plan"),
+        WRITE_FAILED("write-failed"),
+    }
+
+    /** One skip, as the log carries it: the file by name and the reason as its token. */
+    fun skipLine(label: String, why: Skip): String = "$label reason=${why.token}"
+
+    /**
+     * What a replace says about the files it did NOT touch: up to [limit] of them by name, then how many more.
+     *
+     * The toast used to say only how many were skipped, so a user who replaced across a folder could not tell which
+     * file still held the old text - five different causes all became one number. Named, the user can go and look at
+     * that file; the count alone sends them to diff the folder by hand.
+     */
+    fun skipNote(labels: List<String>, limit: Int = 3): String {
+        if (labels.isEmpty()) return ""
+        val named = labels.take(limit).joinToString(", ")
+        val more = labels.size - limit
+        return ", ${labels.size} skipped: $named" + if (more > 0) " and $more more (see replace.skip in the log)" else ""
+    }
+
     fun compile(q: String, o: SearchOpts): Regex {
         if (q.isEmpty()) throw BadPattern("empty pattern")
         val flags = HashSet<RegexOption>()
