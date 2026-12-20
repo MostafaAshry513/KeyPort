@@ -69,6 +69,36 @@ def decl_positions(lines, path=None):
     return _rpc().emitter_positions(lines, path, extra={n: 1 for n in KNOWN_EMITTERS})
 
 
+_ONE_PATTERN = {}
+
+
+def _pattern(name):
+    """The compiled call-site pattern for one emitter name, built once for the whole run.
+
+    KEYED BY NAME, NOT BY THE POSITIONS MAP. The first version of this cache keyed on the map, and every script produces a
+    slightly different map, so it missed 189 times out of 189: 37,947 calls each escaping and compiling ~23 patterns, 868k
+    re.escape calls to read 892 rows. The pattern depends on the name alone.
+    """
+    pat = _ONE_PATTERN.get(name)
+    if pat is None:
+        pat = re.compile(r'(?<![A-Za-z0-9_.$-])' + re.escape(name) + r'\s+(.*)$')
+        _ONE_PATTERN[name] = pat
+    return pat
+
+
+_ORDER = {}
+
+
+def _compiled(positions):
+    """[(name, id-position, compiled pattern)] in longest-name-first order, ordered once per map."""
+    key = tuple(sorted(positions.items(), key=lambda kv: -len(kv[0])))
+    got = _ORDER.get(key)
+    if got is None:
+        got = [(name, k, _pattern(name)) for name, k in key]
+        _ORDER[key] = got
+    return got
+
+
 def call_sites(line, positions):
     """[(start, name, the token at that emitter's id position or '')] for every emitter call on this line.
 
@@ -78,9 +108,8 @@ def call_sites(line, positions):
     """
     out = []
     mod = _rpc()
-    for name in sorted(positions, key=len, reverse=True):
-        k = positions[name]
-        for m in re.finditer(r'(?<![A-Za-z0-9_.$-])' + re.escape(name) + r'\s+(.*)$', line):
+    for name, k, pat in _compiled(positions):
+        for m in pat.finditer(line):
             args = mod._call_args(m.group(1))
             arg = args[k - 1] if len(args) >= k else ''
             t = TOKEN.match(arg)
@@ -425,6 +454,24 @@ def _row_body(lines, ln):
     return start, '\n'.join(lines[start:ln])
 
 
+_READ_RE = {}
+
+
+def _read_re(name):
+    """(declaration pattern, read pattern) for one name, compiled once.
+
+    _reads_in runs once per (row, guard) and _reads once per (row, guard, helper): 21,566 and 307,965 re.escape calls on
+    this tree, all of them rebuilding the same two patterns for the same handful of names. The patterns depend on the
+    name alone.
+    """
+    got = _READ_RE.get(name)
+    if got is None:
+        got = (re.compile(r'^\s*(?:export\s+|local\s+|readonly\s+)?%s=' % re.escape(name)),
+               re.compile(r'\$\{?%s\b' % re.escape(name)))
+        _READ_RE[name] = got
+    return got
+
+
 def _reads_in(txt, name):
     """True when [txt] READS [name] - as opposed to declaring it.
 
@@ -433,8 +480,7 @@ def _reads_in(txt, name):
     the block the walk returned - which for a row at column 0 is everything above it up to the last `fi`. The test
     below skips a line that IS that declaration, so what is left is a read: `"${NAME:-0}"` in a condition, `$NAME`,
     `${NAME}`, or the name inside a helper the row calls."""
-    decl = re.compile(r'^\s*(?:export\s+|local\s+|readonly\s+)?%s=' % re.escape(name))
-    read = re.compile(r'\$\{?%s\b' % re.escape(name))
+    decl, read = _read_re(name)
     for l in txt.split('\n'):
         if decl.match(l):
             continue
@@ -444,6 +490,35 @@ def _reads_in(txt, name):
 
 
 EMITTERS = ('res', 'resn', 'resm')
+
+
+_WORD_SET = {}
+
+
+def _words(text):
+    """The identifier-shaped words in a body, as a set, computed once per distinct body.
+
+    THE HELPER LOOP SEARCHED THE SAME BODY ONCE PER HELPER. _reads runs once per (row, guard) and then walks every helper
+    the file defines - about thirty-five - running a word-boundary regex against the row's body each time: 308k regex
+    searches, 0.83s of a 2.6s emission, to answer "does this body name this helper". The body does not change inside that
+    loop, so its words are read once and membership is a set lookup.
+    """
+    got = _WORD_SET.get(id(text))
+    if got is None or got[0] is not text:
+        got = (text, frozenset(re.findall(r'[A-Za-z_][A-Za-z0-9_]*', text)))
+        _WORD_SET[id(text)] = got
+    return got[1]
+
+
+_WORD_RE = {}
+
+
+def _word_re(name):
+    pat = _WORD_RE.get(name)
+    if pat is None:
+        pat = re.compile(r'\b%s\b' % re.escape(name))
+        _WORD_RE[name] = pat
+    return pat
 
 
 def _reads(text, helpers, body, guard, skip_emitters=False):
@@ -460,7 +535,7 @@ def _reads(text, helpers, body, guard, skip_emitters=False):
         # side keeps them for now, because dropping them there moves existing labels and that is its own measurement.
         if skip_emitters and name in EMITTERS:
             continue
-        if not re.search(r'\b%s\b' % re.escape(name), body):
+        if name not in _words(body):
             continue
         if _reads_in(hbody, guard):
             return True

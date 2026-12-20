@@ -248,6 +248,47 @@ def _func_bodies(lines):
     return funcs
 
 
+_INCLUDE_PARSED = {}
+
+
+def _include_parsed(inc):
+    """(stripped lines, _func_bodies(lines)) for an included lib, parsed ONCE per run.
+
+    THE INCLUDE WAS RE-READ AND RE-PARSED FOR EVERY SCRIPT THAT SOURCED IT. 189 scripts against about five includes each
+    is ~950 open+strip_comments+function-body parses of the same handful of files, and it was the largest single cost in
+    the index emission: 2.1s of a 4.5s run at 892 rows. A lib does not change while one run reads it, so the parse is
+    cached by absolute path; both halves are only read afterwards - writes_row() walks the bodies, _sourced_files walks
+    the lines - and neither is mutated.
+    """
+    key = os.path.abspath(inc)
+    got = _INCLUDE_PARSED.get(key)
+    if got is None:
+        try:
+            inc_lines = strip_comments(open(inc, errors='replace').read())
+            got = (tuple(inc_lines), tuple(_func_bodies(inc_lines)))
+        except OSError:
+            got = ((), ())
+        _INCLUDE_PARSED[key] = got
+    return got
+
+
+_CALLEE_RE = {}
+
+
+def _callee_re(name):
+    """The call pattern for one callee name, compiled once for the run.
+
+    THE FIXPOINT BELOW ESCAPED AND COMPILED ONE REGEX PER (FUNCTION, LINE, CALLEE). At 892 rows that was 539k re.escape
+    calls and the largest single cost in the index emission - the per-row work that grew with the population instead of
+    the population. Nothing about the pattern depends on the line, so it is built once per name.
+    """
+    pat = _CALLEE_RE.get(name)
+    if pat is None:
+        pat = re.compile(r'(?<![\w.-])' + re.escape(name) + r'\s+(.*)$')
+        _CALLEE_RE[name] = pat
+    return pat
+
+
 def emitter_positions(lines, path=None, _seen=None, extra=None):
     """{emitter name: the argument position its own id arrives in}.
 
@@ -273,20 +314,15 @@ def emitter_positions(lines, path=None, _seen=None, extra=None):
         for inc in _sourced_files(lines, path):
             if os.path.abspath(inc) in seen:
                 continue
-            try:
-                inc_lines = strip_comments(open(inc, errors='replace').read())
-            except OSError:
-                continue
-            bodies += list(_func_bodies(inc_lines))
+            bodies.extend(_include_parsed(inc)[1])
             seen.add(os.path.abspath(inc))
     pos = {name: 1 for name, body in bodies if any(writes_row(l) for l in body)}
     for name, k in (extra or {}).items():
         pos.setdefault(name, k)
     if path:
         for inc in _sourced_files(lines, path):
-            try:
-                inc_lines = strip_comments(open(inc, errors='replace').read())
-            except OSError:
+            inc_lines = list(_include_parsed(inc)[0])
+            if not inc_lines:
                 continue
             for name, k in emitter_positions(inc_lines, inc, set(seen), extra=pos).items():
                 pos.setdefault(name, k)
@@ -301,7 +337,7 @@ def emitter_positions(lines, path=None, _seen=None, extra=None):
                 if line.lstrip().startswith('#'):
                     continue
                 for callee in pos:
-                    for m in re.finditer(r'(?<![\w.-])' + re.escape(callee) + r'\s+(.*)$', line):
+                    for m in _callee_re(callee).finditer(line):
                         args = _call_args(m.group(1))
                         k = pos[callee]
                         if len(args) >= k and args[k - 1] in ('"$@"', '$@', '"${@}"'):
