@@ -32,6 +32,12 @@ if [ -n "${KP_SKIP_IDENTITY:-}" ]; then
 else
   python3 tools/qa/commit_identity_check.py || { echo "push: REFUSED - a commit in this range is not authored and committed as him; nothing was pushed. Re-author it (trees and messages unchanged) and push again." >&2; exit 1; }
 fi
+
+# AND THE HOOK IS INSTALLED BY THE PATH THAT PREPARES THE CLONE, NOT BY SOMEONE REMEMBERING. wf_lint redded the commit that
+# added install_hooks.sh because no workflow called it, no matrix entry named it and no reachable script ran it - which is
+# the same defect one level up: the enforcement existed and nothing ran it. This is the call that makes it reachable, and
+# it is here rather than in the gate because a clone needs its hook before its first push, not after its first gate.
+bash tools/qa/install_hooks.sh || { echo "push: REFUSED - the pre-push hook could not be installed; nothing was pushed" >&2; exit 1; }
 [ "$#" -ge 1 ] || { echo "usage: tools/qa/push.sh <remote-url> [branch]" >&2; exit 2; }
 # THE BRANCH THAT LEAVES IS THE ONE NAMED, NOT THE ONE CHECKED OUT. On 2026-12-20 a scratch branch was checked out in this
 # worktree while the harness ref was the one named, so a tree nobody had run the rows against was what the remote got, and
