@@ -460,7 +460,7 @@ jobs:
           # reads one at a time: run 50624993296 died with "/usr/bin/sh: 1: Syntax error: end of file unexpected (expecting
           # \"fi\")" after every row had already passed, on the `if [ "$QA_GEOMETRY" = "short" ]; then` line alone. The
           # comment above this step has said "one line" since the geometry choice was added; this is what ignoring it costs.
-          script: if [ "$QA_GEOMETRY" = "gate_walk" ]; then adb shell wm size 2400x1080; adb shell wm density 420; sleep 3; adb shell wm size; adb shell wm density; fi; if [ "$QA_GEOMETRY" = "short" ]; then adb shell wm size 1080x2340; sleep 3; adb shell wm size; adb shell wm density; fi; bash tools/qa/${{ matrix.script }} apk/app-debug.apk split-out; if [ "$QA_GEOMETRY" = "short" ]; then echo "geometry: this run measured at a size override - wm size 1080x2340 with the emulator's own density, not a different physical panel" >> split-out/results.md; fi
+          script: 'if [ "$QA_GEOMETRY" = "gate_walk" ]; then adb shell wm size 2400x1080; adb shell wm density 420; sleep 3; adb shell wm size; adb shell wm density; fi; if [ "$QA_GEOMETRY" = "short" ]; then adb shell wm size 1080x2340; sleep 3; adb shell wm size; adb shell wm density; fi; bash tools/qa/${{ matrix.script }} apk/app-debug.apk split-out; if [ "$QA_GEOMETRY" = "short" ]; then echo "geometry: this run measured at a size override - wm size 1080x2340 with the emulator''s own density, not a different physical panel" >> split-out/results.md; fi'
 
       - uses: actions/upload-artifact@v4
         if: always()
