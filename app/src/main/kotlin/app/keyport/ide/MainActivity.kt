@@ -393,6 +393,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Cmd("File: Close File", "Ctrl+W") { closeActive() },
         Cmd("File: Reopen Closed File", "Ctrl+Shift+T") { reopenClosed() },
         Cmd("File: Revert File to Saved", "") { revertActive() },
+        Cmd("File: Save All", "Ctrl+Alt+S") { saveAll() },
         Cmd("View: Toggle Sidebar", "Ctrl+B") { toggleSidebar() },
         Cmd("View: Explorer Panel", "Ctrl+Shift+E") { showSidePanel(SidePanel.EXPLORER) },
         Cmd("View: Search Panel", "") { showSidePanel(SidePanel.SEARCH) },
@@ -544,7 +545,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private var keyPendingToast = 0L
 
     private val cmdIds: Map<String, () -> Unit> by lazy { mapOf(
-        "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() }, "file.reopenClosed" to { reopenClosed() }, "file.revert" to { revertActive() },
+        "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() }, "file.reopenClosed" to { reopenClosed() }, "file.revert" to { revertActive() }, "file.saveAll" to { saveAll() },
         "file.open" to { launchFilePicker() }, "file.openFolder" to { launchFolderPicker(null) },
         "tab.close" to { closeActive() }, "tab.next" to { switchBy(1) }, "tab.prev" to { switchBy(-1) },
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
@@ -2403,6 +2404,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 }
             }
             if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_T) { cycleTheme(); return true }
+            if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_S) { saveAll(); return true }
             if (ctrl && alt && !shift && event.repeatCount == 0 && event.keyCode == KeyEvent.KEYCODE_RIGHT_BRACKET && focus == Focus.EDITOR) { selectEnclosingBrackets(); return true }
             if (alt && !ctrl && event.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9) {
                 val idx = event.keyCode - KeyEvent.KEYCODE_1
@@ -5478,6 +5480,54 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             android.app.AlertDialog.Builder(this).setTitle("Cannot open file")
                 .setMessage("$msg\n\n${uri}\n(${e.javaClass.simpleName})").setPositiveButton("OK", null).show()
         }.onFailure { toast(msg) }
+    }
+
+    /**
+     * File: Save All - submit every modified tab, and say what could not be submitted.
+     *
+     * ONE TAB AT A TIME IS THE ONLY SAVE THERE IS. save() takes the active document (its first line is
+     * `docs.getOrNull(active)`), and autosave on a focus change skips remote tabs, read-only tabs and unwritable ones in
+     * silence, so a user with several tabs open has to visit each one. This walks them instead: the rule is
+     * SaveAll.plan, a local tab goes through write() - the same call autosave makes - and a remote tab through save(),
+     * which is where the server mtime check and the encoding conversion live, and is why active is moved for that one
+     * tab and put back afterwards.
+     *
+     * A REMOTE TAB IS CHECKED BEFORE IT IS SUBMITTED, on a worker thread, with the same comparison save() makes: if the
+     * server copy moved since the tab was opened, the tab is skipped as REMOTE_CHANGED and is NOT saved. Save All must
+     * never be the way a stale overwrite happens.
+     *
+     * IT DOES NOT CLAIM A SAVE THAT HAS NOT LANDED. Both paths post their work to a thread, so the summary says
+     * "Saving"; a write that fails afterwards surfaces through the save path's own toast and its log line, never through
+     * a claim made here. The skips are counted by kind for the toast and logged one per tab with its name.
+     */
+    private fun saveAll() {
+        if (docs.isEmpty()) { toast("Nothing to save"); return }
+        val plans = docs.map { SaveAll.plan(it.dirty, it.uri != null || it.remote != null, it.readOnly, it.noWrite) }
+        val remotes = docs.filterIndexed { i, d -> plans[i] == SaveAll.Plan.SAVE && d.remote != null }
+        if (remotes.isEmpty()) { submitSaveAll(plans, emptySet()); return }
+        Thread {
+            val changed = remotes.filter { d ->
+                val rp = d.remote ?: return@filter false
+                val cur = runCatching { remoteFs.mtime(rp) }.getOrDefault(0L)
+                d.remoteMtime != 0L && cur != 0L && cur != d.remoteMtime
+            }.toSet()
+            runOnUiThread { submitSaveAll(plans, changed) }
+        }.start()
+    }
+
+    /** The submitting half of saveAll(), on the UI thread, once the remote check has answered. */
+    private fun submitSaveAll(plans: List<SaveAll.Plan>, remoteChanged: Set<Doc>) {
+        val final = docs.mapIndexed { i, d -> if (d in remoteChanged) SaveAll.Plan.REMOTE_CHANGED else plans[i] }
+        val (saving, skipped) = SaveAll.count(final)
+        val wasActive = active
+        docs.forEachIndexed { i, d ->
+            if (final[i] == SaveAll.Plan.REMOTE_CHANGED) android.util.Log.i("KeyPort", "save-all: skipped ${d.name}, the server copy changed")
+            if (final[i] != SaveAll.Plan.SAVE) return@forEachIndexed
+            if (d.remote != null) { active = i; save(false) } else write(d)
+        }
+        if (wasActive in docs.indices) active = wasActive
+        skipped.forEach { android.util.Log.i("KeyPort", "save-all: skipped a tab, ${SaveAll.reason(it)}") }
+        toast(SaveAll.summary(saving, skipped))
     }
 
     private fun save(saveAs: Boolean) {
