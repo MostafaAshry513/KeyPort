@@ -484,7 +484,7 @@ def check_python(path, name_silent=False):
     # case was, because a partial walk is not a proof - but the cases that did run are reported above, so a reader can see
     # what was and was not proved instead of a single line that says nothing ran.
     if unmeasured:
-        return False, ('%d of %d case(s) were not measured: %s'
+        return False, ('%d of %d comparison(s) flipped inside self_test were not measured: %s'
                        % (len(unmeasured), len(cands),
                           '; '.join('line %d: %s' % u for u in unmeasured[:4]))), None
     reviewed = reviewed_cosmetics(path)
@@ -495,11 +495,17 @@ def check_python(path, name_silent=False):
     if stale:
         return False, ('%s lists line(s) %s as cosmetic, but they are no longer suspects: take the entry out'
                        % (COSMETICS, ', '.join(str(x) for x in stale))), None
+    # THE POPULATION, NOT JUST THE COUNT. This line said "case(s)", and a reader compared it with the subject's own
+    # "27 passed, 0 failed" and concluded the harness had run a different file. It had not: the number is how many
+    # comparisons inside self_test were flipped, which is a property of the operator - delete two comparisons from the
+    # subject and the figure drops while the case count does not move. A count that names the wrong population costs a
+    # night of suspicion, so the line says what it counted.
     if open_suspects:
-        return False, ('%d of %d case(s) print a failure the baseline did not and still exit 0: %s'
+        return False, ('%d of %d comparison(s) flipped inside self_test print a failure the baseline did not and still '
+                       'exit 0: %s'
                        % (len(open_suspects), len(cands),
                           '; '.join('line %d: %s' % (l, o) for l, s, o in open_suspects[:6]))), None
-    note = 'all %d case(s) red the subject' % len(red)
+    note = 'all %d comparison(s) flipped inside self_test red the subject' % len(red)
     if red:
         note += ' (%s)' % red[0]
     if silent:
@@ -875,7 +881,9 @@ if __name__ == '__main__':
     sys.exit(self_test())
 ''')
     ok_ml, why_ml, _n = check_python(multiline)
-    cases.append((ok_ml and 'all 1 case(s) red' in _n,
+    # The assertion reads the population word too: a message that says "case(s)" and counts comparisons is the confusion
+    # this line exists to stop, so the case fails if the wording goes back to naming the wrong population.
+    cases.append((ok_ml and 'all 1 comparison(s) flipped inside self_test red' in _n,
                   'a comparison whose operator is on a later line is measured rather than voiding the subject (%r %r)'
                   % (why_ml, _n)))
 

@@ -511,22 +511,24 @@ def self_test():
         release_pass_lock(held)
         # A ZOMBIE IS NOT A LIVE PASS. A killed pass leaves a lock naming a pid that has exited but not been reaped, and
         # os.kill(pid, 0) succeeds for a zombie - so the next attempt was refused as "another offline pass is live" until
-        # someone deleted the file by hand. The case forks a child that exits at once, reads it before reaping it, then
-        # reaps it so the test leaves nothing behind.
-        zpid = None
+        # someone deleted the file by hand.
+        #
+        # A SUBPROCESS, NOT A FORK, AND THE DIFFERENCE IS NOT STYLE. The first version of this case forked and branched on
+        # `if zpid == 0`, and the mutation operator flips exactly that comparison: with it inverted the child stopped
+        # being a child, ran the parent's half of the test too, and printed a FAIL line while the process that exited 0
+        # was the child - so the harness read "prints a failure and still exits 0" and refused the subject. A case in a
+        # self-test must not put a flippable comparison in charge of which process it is. A child that exits and is not
+        # waited for is a zombie by definition, and Popen gives one with no branch at all.
+        zproc = subprocess.Popen([sys.executable, '-c', 'pass'])
         try:
-            zpid = os.fork()
-            if zpid == 0:
-                os._exit(0)
-            time.sleep(0.3)
-            zombie_dead = not _process_alive(zpid)
+            time.sleep(0.3)                      # let it exit; nothing has reaped it yet, which is the whole point
+            zombie_dead = not _process_alive(zproc.pid)
             live_self = _process_alive(os.getpid())
         finally:
-            if zpid:
-                try:
-                    os.waitpid(zpid, 0)
-                except OSError:
-                    pass
+            try:
+                zproc.wait(timeout=10)           # reap it, so the test leaves no zombie behind
+            except Exception:
+                pass
         cases.append((zombie_dead, 'a zombie pid is not a live pass (os.kill(pid, 0) would say it is)'))
         cases.append((live_self, 'a running pid is still a live pass'))
     finally:
