@@ -60,9 +60,30 @@ PYX
 }
 
 PICKER_SCROLLS=0; PICKER_MOVED=1; PICKER_BOUNDS=""; PICKER_WHY=""
+# WHETHER THE RUN DERIVED ANYTHING IS PART OF THE ROW, NOT A LINE IN A LOG. A picker dump with no scrollable node falls
+# back to the old constant, and a run where that happened used to produce a PASS that read exactly like one where the
+# swipe came from the list's own bounds. picker_cell puts the answer in the words the ledger already uses on F13: the
+# bounds on a pass, DERIVATION-NOT-RUN when the constant was used.
+PICKER_USED=0
+
+picker_cell() { # what this run's picker scroll was, for a row's evidence cell
+  if [ "${PICKER_SCROLLS:-0}" = 0 ]; then
+    # NO SCROLL HAPPENED, so neither the bounds nor the constant describe this row: saying DERIVATION-NOT-RUN here would
+    # be a cell asserting a fallback that was never reached, which is the same defect one layer down. This is also why
+    # F13's inline `case` needs this function: a row that found its file on the first dump has empty bounds and would
+    # otherwise say the old constant was used, which it was not.
+    echo "no scroll needed (the row was on the picker's first dump)"
+  else
+    case "${PICKER_BOUNDS:-}" in
+      ""|none*) echo "DERIVATION-NOT-RUN (${PICKER_BOUNDS:-no bounds recorded}); the old constant was used" ;;
+      *)        echo "bounds ${PICKER_BOUNDS}" ;;
+    esac
+  fi
+}
+
 picker_scroll_to() { # name -> 0 when the node is on screen and tapped, 1 with PICKER_WHY naming what was seen
   local name="$1" n=0 prev="" cur="" list cx y1 y2 l t r b
-  PICKER_SCROLLS=0; PICKER_MOVED=1; PICKER_BOUNDS=""; PICKER_WHY=""
+  PICKER_SCROLLS=0; PICKER_MOVED=1; PICKER_BOUNDS=""; PICKER_WHY=""; PICKER_USED=1
   while [ "$n" -lt 20 ]; do
     if xy=$(tap_text "saf_$n" "^$name\$"); then
       PICKER_WHY=""; $ADB shell input tap "$xy"; sleep 4; return 0
