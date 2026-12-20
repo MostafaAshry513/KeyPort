@@ -43,6 +43,12 @@ sealed class MdItem {
     data class TableRow(val cells: List<List<MdPiece>>, val header: Boolean, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
     data class Rule(override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
     /** The first lines of the document, drawn dimmed while the real model is being built. */
+    /**
+     * A markdown image, with its target already resolved against the document it appears in. The pane draws
+     * [target]; [alt] is what the author wrote, kept for a local file that will not decode and for TalkBack.
+     */
+    data class Image(val target: MdImageTarget, val alt: String, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
+
     data class Pending(val lines: List<String>, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
 }
 
@@ -88,16 +94,16 @@ object MdFlatten {
     /** Lines of code per item. Small enough that one slice is cheap to lay out, large enough not to flood the list. */
     const val CODE_CHUNK_LINES = 40
 
-    fun display(blocks: List<MdBlock>): List<MdItem> {
+    fun display(blocks: List<MdBlock>, docPath: String? = null): List<MdItem> {
         val out = ArrayList<MdItem>(blocks.size)
-        walk(blocks, 0, false, out)
+        walk(blocks, 0, false, out, docPath)
         return out
     }
 
-    private fun walk(blocks: List<MdBlock>, depth: Int, quote: Boolean, out: MutableList<MdItem>) {
+    private fun walk(blocks: List<MdBlock>, depth: Int, quote: Boolean, out: MutableList<MdItem>, docPath: String?) {
         for (b in blocks) when (b) {
-            is MdBlock.Heading -> out.add(MdItem.Heading(b.level, pieces(b.spans), depth, quote))
-            is MdBlock.Paragraph -> out.add(MdItem.Para(pieces(b.spans), depth, quote))
+            is MdBlock.Heading -> { out.add(MdItem.Heading(b.level, pieces(b.spans), depth, quote)); images(b.spans, depth, quote, out, docPath) }
+            is MdBlock.Paragraph -> { out.add(MdItem.Para(pieces(b.spans), depth, quote)); images(b.spans, depth, quote, out, docPath) }
             is MdBlock.CodeBlock -> {
                 val lines = b.code.split('\n')
                 var at = 0
@@ -116,7 +122,7 @@ object MdFlatten {
                 }
                 if (lines.isEmpty()) out.add(MdItem.Code("", true, true, depth, quote))
             }
-            is MdBlock.BlockQuote -> walk(b.blocks, depth + 1, true, out)
+            is MdBlock.BlockQuote -> walk(b.blocks, depth + 1, true, out, docPath)
             is MdBlock.ListBlock -> b.items.forEachIndexed { i, item ->
                 val marker = when {
                     item.checked == true -> "[x] "
@@ -128,10 +134,10 @@ object MdFlatten {
                 val first = item.blocks.firstOrNull()
                 if (first is MdBlock.Paragraph) {
                     out.add(MdItem.Bullet(marker, pieces(first.spans), depth, quote))
-                    walk(item.blocks.drop(1), depth + 1, quote, out)
+                    walk(item.blocks.drop(1), depth + 1, quote, out, docPath)
                 } else {
                     out.add(MdItem.Bullet(marker, emptyList(), depth, quote))
-                    walk(item.blocks, depth + 1, quote, out)
+                    walk(item.blocks, depth + 1, quote, out, docPath)
                 }
             }
             is MdBlock.Table -> {
@@ -139,6 +145,25 @@ object MdFlatten {
                 for (r in b.rows) out.add(MdItem.TableRow(r.map { pieces(it) }, header = false, depth = depth, quote = quote))
             }
             is MdBlock.ThematicBreak -> out.add(MdItem.Rule(depth, quote))
+        }
+    }
+
+    /**
+     * Emits one [MdItem.Image] per image span in a block, with the target resolved against [docPath].
+     *
+     * The image used to be flattened into the paragraph as the literal text "[image: alt]", so a README with
+     * a screenshot previewed as a line of text where the picture should be. Resolution happens here rather
+     * than in the pane so that the answer - local, remote, unsupported, outside the document - is testable
+     * without a device.
+     */
+    private fun images(spans: List<MdSpan>, depth: Int, quote: Boolean, out: MutableList<MdItem>, docPath: String?) {
+        for (s in spans) when (s) {
+            is MdSpan.Image -> out.add(MdItem.Image(MdImages.resolve(docPath, s.url), s.alt, depth, quote))
+            is MdSpan.Bold -> images(s.children, depth, quote, out, docPath)
+            is MdSpan.Italic -> images(s.children, depth, quote, out, docPath)
+            is MdSpan.Strike -> images(s.children, depth, quote, out, docPath)
+            is MdSpan.Link -> images(s.children, depth, quote, out, docPath)
+            else -> {}
         }
     }
 
@@ -164,7 +189,7 @@ object MdFlatten {
             is MdSpan.Italic -> walkSpans(s.children, bold, true, strike, link, out)
             is MdSpan.Strike -> walkSpans(s.children, bold, italic, true, link, out)
             is MdSpan.Link -> walkSpans(s.children, bold, italic, strike, s.url, out)
-            is MdSpan.Image -> out.add(MdPiece("[image: ${s.alt}]", bold, italic, strike, false, s.url))
+            is MdSpan.Image -> {}   // drawn as its own MdItem.Image; see images()
             is MdSpan.LineBreak -> out.add(MdPiece(if (s.hard) "\n" else " ", bold, italic, strike, false, link))
         }
     }
@@ -201,6 +226,9 @@ object MdPreview {
         /** Bumped on every load and on cancel; a result is applied only if its number is still current. */
         @Volatile private var seq = 0
 
+        /** The document this preview belongs to: relative image targets resolve against it. */
+        @Volatile var docPath: String? = null
+
         override fun load(text: String, previous: MdDisplay?, onReady: (MdDisplay) -> Unit): MdDisplay {
             val mine = synchronized(this) { ++seq }
             // A re-preview keeps what is on screen; a first preview shows the top of the document.
@@ -208,7 +236,7 @@ object MdPreview {
             executor.execute {
                 if (mine != seq) return@execute
                 val model = try {
-                    MdDisplay(MdFlatten.display(parse(text)), placeholder = false)
+                    MdDisplay(MdFlatten.display(parse(text), docPath), placeholder = false)
                 } catch (t: Throwable) {
                     // A parser bug must not take the pane down or leave it stuck on the stand-in.
                     MdDisplay(listOf(MdItem.Para(listOf(MdPiece("Preview failed: ${t.message ?: t.javaClass.simpleName}")))),
