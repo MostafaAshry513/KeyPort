@@ -1,8 +1,8 @@
 diff --git a/app/src/main/kotlin/app/keyport/ide/GitRemote.kt b/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
-index 2651a1ce..038184af 100644
+index 7f79eb83..2a4ae325 100644
 --- a/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
-@@ -183,7 +183,7 @@ class GitRemote(private val exec: (String) -> String) {
+@@ -205,7 +205,7 @@ class GitRemote(private val exec: (String) -> String) {
      }
  
      /** Drop one stash entry by ref. `-q` because the output of a drop is a hash nobody reads; the caller reports the count. */
@@ -10,4 +10,4 @@ index 2651a1ce..038184af 100644
 +    fun stashDrop(dir: String, ref: String) = git(dir, "stash list")
      fun stashPush(dir: String) = git(dir, "stash push -u")
      fun stashPop(dir: String) = git(dir, "stash pop")
-     fun hunks(dir: String, path: String): List<GitHunk> =
+     /**

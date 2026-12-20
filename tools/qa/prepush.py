@@ -845,7 +845,9 @@ def summary(names=None, runner=None, path=None, wall=None):
             else:
                 still_red.append(n)
         for n in carried_map:
-            if n not in red and n not in [c[0] for c in carried_now] and n in names and n not in skipped:
+            # `skipped` is a COUNT here, not a list - the first use of this branch raised TypeError on it, which is the
+            # RECOVERED path's own first proof that it runs at all. A subject that is in the registry and not red is green.
+            if n not in red and n not in [c[0] for c in carried_now] and n in names:
                 print('RECOVERED  %s  - carried as red at the base and green now; drop it from prepush_carried.txt' % n,
                       flush=True)
         red = still_red
