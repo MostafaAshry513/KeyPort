@@ -1,0 +1,83 @@
+package io.github.rosemoe.sora.widget.component
+
+import app.keyport.ide.KpRobolectricRunner
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/**
+ * The popup-pos line must not report a position the popup has already left (ACCEPT-IME-FLUSH, run 50579930462).
+ *
+ * The row read `y=0 h=525` for a two-item completion list against `caretTop=1381`, and `y=866 h=515` for the
+ * eighty-two-item list in the same row on the same build. Both popups were flush above the caret in their frames: the
+ * short one's numbers were the ones its content view still reported when the line was written, because the popup window
+ * had been moved but its content had not been laid out at the new position yet, so it reported the window origin and
+ * the previous list's height.
+ *
+ * `EditorAutoCompletion.posSettled` is that decision on its own, and these are the numbers from the run: the same
+ * call that publishes the line uses it to decide whether to ask again next frame or to publish the position it really
+ * has.
+ */
+@RunWith(KpRobolectricRunner::class)
+@Config(sdk = [34])
+class PopupPlacementTest {
+
+    /** One row of the editor at the density the run measured: the tolerance the caller passes. */
+    private val row = 132
+
+    /**
+     * THE RUN'S OWN NUMBERS. The short list reported the window origin and the previous list's height while the
+     * placement put the popup at 881; that is not a position the app is at, so it must not be published as one.
+     */
+    @Test
+    fun aChildStillAtTheWindowOriginIsNotSettled() {
+        assertFalse(
+            "short list, run 50579930462: child y=0 h=525 against a placement at 881 is the window origin, not the popup",
+            EditorAutoCompletion.posSettled(0, 525, 881, row),
+        )
+    }
+
+    /** The long list in the same row: the child agrees with the placement, so the line is published from it. */
+    @Test
+    fun aChildAtThePlacementIsSettled() {
+        assertTrue(
+            "long list, run 50579930462: child y=866 against a placement at 881 is the popup's own position",
+            EditorAutoCompletion.posSettled(866, 515, 881, row),
+        )
+    }
+
+    /**
+     * A POPUP THAT REALLY SITS AT THE WINDOW TOP IS SETTLED, and this is the case that stops the check from being "y must
+     * not be 0": landscape with the IME up puts the flipped popup at y=0 with caretTop=274 (ACCEPT-IME-EOF-LAND-VIS),
+     * and there the placement itself is at 0, so the child is where it was put.
+     */
+    @Test
+    fun aPopupPlacedAtTheWindowTopIsSettled() {
+        assertTrue(
+            "landscape, caretTop=274: the placement is at 0, so a child at 0 agrees with it",
+            EditorAutoCompletion.posSettled(0, 274, 0, row),
+        )
+    }
+
+    /** A child a few pixels off is the card's own padding, not a stale layout. */
+    @Test
+    fun aChildWithinOneRowOfThePlacementIsSettled() {
+        assertTrue(EditorAutoCompletion.posSettled(881 + 40, 515, 881, row))
+        assertTrue(EditorAutoCompletion.posSettled(881 - 40, 515, 881, row))
+    }
+
+    /** Beyond a row the child is somewhere the placement did not put it: the previous placement's position. */
+    @Test
+    fun aChildMoreThanARowFromThePlacementIsNotSettled() {
+        assertFalse(EditorAutoCompletion.posSettled(881 + row + 1, 515, 881, row))
+        assertFalse(EditorAutoCompletion.posSettled(881 - row - 1, 515, 881, row))
+    }
+
+    /** An unmeasured child has no position to report, so it is never settled whatever the anchor says. */
+    @Test
+    fun anUnmeasuredChildIsNotSettled() {
+        assertFalse(EditorAutoCompletion.posSettled(0, 0, 0, row))
+    }
+}

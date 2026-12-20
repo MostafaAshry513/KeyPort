@@ -390,42 +390,85 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         // right edge would have crossed the editor and that the clamped one sits exactly one inset inside it.
         // Written on a placement change only: a line per frame floods logcat and buries the crash check.
         // THE POPUP'S OWN VERTICAL PLACEMENT, IN SCREEN PX, so a row can say "above the caret, not clipped by the IME or
-        // the tab strip" by comparing numbers instead of measuring a screenshot. The content view's own screen location is
-        // authoritative once it is laid out; on the first placement it is not, and then the anchor arithmetic that
-        // setLocation below uses is the only answer there is - posSrc names which of the two this line is reporting, so a
-        // reader is never left comparing a laid-out y with an anchor-estimated one.
-        int popupY = -1, popupH = -1;
-        String posSrc = "view";
-        // The panel's list view is the only content this class can reach - the popup window itself is managed by the
-        // layout, not by this class - so its bounds are the list's rather than the card's padding. That is the box a row
-        // compares against the caret and the keyboard anyway, and posSrc says the number came from it.
-        View posContent = layout == null ? null : layout.getCompletionList();
-        if (posContent != null && posContent.getHeight() > 0) {
-            int[] popupLoc = new int[2];
-            posContent.getLocationOnScreen(popupLoc);
-            popupY = popupLoc[1];
-            popupH = posContent.getHeight();
-        }
-        if (popupY < 0) {
-            int[] edLoc = new int[2];
-            editor.getLocationOnScreen(edLoc);
-            popupY = edLoc[1] + (int) panelY + editor.getOffsetY();
-            popupH = getHeight();
-            posSrc = "anchor";
-        }
-        String posMsg = "popup-pos rawRight=" + (rawPanelX + width) + " editorW=" + editor.getWidth()
+        // the tab strip" by comparing numbers instead of measuring a screenshot. THE LINE IS PUBLISHED AFTER THE
+        // PLACEMENT LANDS, NOT WHEN IT IS DECIDED: run 50579930462's ACCEPT-IME-FLUSH read y=0 h=525 for a two-item list
+        // against caretTop 1381, and y=866 h=515 for the eighty-two-item list in the same row on the same build. Both
+        // placements were flush in their frames - the short one's numbers were the ones the content view still reported
+        // when the line was written: the popup window had been moved but its content had not been laid out at the new
+        // position yet, so it reported the window origin and the previous list's height. A row that reads the last
+        // popup-pos line read a position the app had already left, and a genuine defect would have looked the same.
+        // publishPlacement asks again next frame until the content view's own position agrees with the placement this
+        // call made, and says view-unsettled when it still does not, so the two are never confused.
+        final int placeX = (int) panelX + editor.getOffsetX();
+        final int placeY = (int) panelY + editor.getOffsetY();
+        final int placeW = width, placeH = height;
+        final int[] edScreen = new int[2];
+        editor.getLocationOnScreen(edScreen);
+        final String posHead = "popup-pos rawRight=" + (rawPanelX + width) + " editorW=" + editor.getWidth()
                 + " clamped=" + clamped + " x=" + (int) panelX + " w=" + width
                 + " right=" + ((int) panelX + width) + " margin=" + (editor.getWidth() - ((int) panelX + width))
-                + " inset=" + (int) edgeInset + " flipped=" + flippedAbove
-                + " y=" + popupY + " h=" + popupH + " posSrc=" + posSrc
-                + " items=" + (adapter == null ? 0 : adapter.getCount())
+                + " inset=" + (int) edgeInset + " flipped=" + flippedAbove;
+        final String posTail = " items=" + (adapter == null ? 0 : adapter.getCount())
                 + (geometry == null ? "" : " " + geometry.extra());
-        if (!posMsg.equals(lastPosLog)) {
-            lastPosLog = posMsg;
-            android.util.Log.i("KeyPort", posMsg);
+        setLocation(placeX, placeY);
+        setSize(placeW, placeH);
+        publishPlacement(posHead, posTail, edScreen[1] + placeY, editor.getRowHeight(), 0);
+    }
+
+    /** How many frames publishPlacement may wait for the popup's content to be laid out at the placement it just made. */
+    private static final int PLACEMENT_SETTLE_ATTEMPTS = 3;
+
+    /**
+     * Has the popup's content view been laid out at the placement this call just made?
+     *
+     * <p>The content view lives inside a popup window that is created at the window origin and moved afterwards, so
+     * until that move is laid out it reports the origin and the previous list's height. The placement this call made
+     * puts the window at {@code anchorY}, so a child whose own position is more than a row away from it has not been
+     * laid out for this placement yet. Pure, and public only so the app module's JVM test can hold it: it is the whole
+     * defect in one line and needs no device.
+     */
+    public static boolean posSettled(int childY, int childH, int anchorY, int tolerancePx) {
+        if (childH <= 0) return false;
+        return Math.abs(childY - anchorY) <= Math.max(1, tolerancePx);
+    }
+
+    /**
+     * Writes the popup-pos line once the content view's own position agrees with the placement, asking again next frame
+     * while it does not. Never hides a disagreement: a content view that is still away from the placement after
+     * {@link #PLACEMENT_SETTLE_ATTEMPTS} frames is published with {@code posSrc=view-unsettled} and its own numbers, so
+     * a row reading the line sees the position the app really is at.
+     */
+    private void publishPlacement(final String head, final String tail, final int anchorY, final int tolerancePx, final int attempt) {
+        final View content = layout == null ? null : layout.getCompletionList();
+        int y = -1, h = -1;
+        if (content != null && content.getHeight() > 0) {
+            final int[] loc = new int[2];
+            content.getLocationOnScreen(loc);
+            y = loc[1];
+            h = content.getHeight();
         }
-        setLocation((int) panelX + editor.getOffsetX(), (int) panelY + editor.getOffsetY());
-        setSize(width, height);
+        String src = "view";
+        if (y < 0) {
+            y = anchorY;
+            h = getHeight();
+            src = "anchor";
+        } else if (!posSettled(y, h, anchorY, tolerancePx)) {
+            if (attempt < PLACEMENT_SETTLE_ATTEMPTS && isShowing()) {
+                editor.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        publishPlacement(head, tail, anchorY, tolerancePx, attempt + 1);
+                    }
+                }, 16);
+                return;
+            }
+            src = "view-unsettled";
+        }
+        final String msg = head + " y=" + y + " h=" + h + " posSrc=" + src + tail;
+        if (!msg.equals(lastPosLog)) {
+            lastPosLog = msg;
+            android.util.Log.i("KeyPort", msg);
+        }
     }
 
     /**
