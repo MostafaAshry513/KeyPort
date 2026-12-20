@@ -448,7 +448,7 @@ jobs:
           # reported 86 against 85 and 528 tests against 524 before this line moved, which is the census doing its job.
           # 87 = 86 + 1: RevertTest, which arrives with File: Revert File to Saved (49fe0615). Build 50554611655 reported
           # 87 against 86 and 538 tests against 528 before this line moved.
-          EXPECTED_CLASSES = 89
+          EXPECTED_CLASSES = 90
           # 528 = 524 + 4: ClosedTabsTest's four methods, from File: Reopen Closed File (81e66a80). Build 50553153229
           # reported 528 against 524.
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
@@ -511,7 +511,11 @@ jobs:
           # +8 dev C's ReplaceUndoStackTest (two levels come back newest-first, an older level carries only its own
           # files, a replace that wrote nothing keeps the undo it found, the level cap, the file cap, the byte cap,
           # the folder's total cap, and the reverse-order walk); +3 dev D's popup rows in SnippetEngineTest.
-          EXPECTED_TESTS = 557   # +5 Run on a local file: the shell mapping, the quote, the remote runner pinned beside it, the named missing interpreter, the unknown extension   # main's 508, which includes +3 the save guard's length-first refusal (SaveGuardTest); +3 the applet install is complete or it is not (AppletInstallTest); +8 the F15 tab-stop session and the packs' reachability (SnippetEngineTest); +4 SnippetLanguageTest
+          # 564 = 557 + 7: dev D's IndentSelectionTest (Tab adds one unit to every touched line, Shift+Tab removes a tab
+          # or up to a tab stop of spaces, an empty line gains nothing but still counts as touched, a selection ending
+          # exactly at a line start does not drag the next line in, and the selection maps into the new text). The
+          # rule is the one above: @Test-annotated methods in app/src/test, exact on 8af1f323, 81960b3d3 and bdd638837.
+          EXPECTED_TESTS = 564   # +5 Run on a local file: the shell mapping, the quote, the remote runner pinned beside it, the named missing interpreter, the unknown extension   # main's 508, which includes +3 the save guard's length-first refusal (SaveGuardTest); +3 the applet install is complete or it is not (AppletInstallTest); +8 the F15 tab-stop session and the packs' reachability (SnippetEngineTest); +4 SnippetLanguageTest
           # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
           # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
           # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose
