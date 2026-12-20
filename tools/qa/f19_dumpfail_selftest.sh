@@ -36,6 +36,10 @@ dump_row()    { :; }
 fresh()       { :; }
 saf_open()    { :; }
 tapt()        { :; }
+# openfix now taps the editor through lib/editor_point.inc.sh, so the stub stands in for it. It is a stub and not a
+# fixture: this test is about the DUMPFAIL line, and the tap only has to not kill the harness.
+tap_editor()  { :; }
+EDITOR_TAP_WHY=""
 sleep()       { :; }
 adb()         { :; }
 EOLSTATE()    { printf 'NOFILE\n'; }
