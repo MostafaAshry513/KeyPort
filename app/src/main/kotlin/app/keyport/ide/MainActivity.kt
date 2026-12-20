@@ -4968,7 +4968,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                         if (content == base) return "nothing marked to stage"
                         val r = git.stageLines(root, rel, content)
                         runOnUiThread { gitTick++ }
-                        r
+                        return r   // an anonymous fun with an explicit return type returns nothing implicitly: `r` alone was the error
                     },
                 ) else DiffViewState(
                     "$name  unstage a hunk", rel,
