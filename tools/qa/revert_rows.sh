@@ -61,7 +61,7 @@ adb wait-for-device
 # device without it is the row that says so rather than eight rows that say something else.
 # (the install is the provable one above: attempted, then read back with pm list packages)
 if ! adb shell pm list packages 2>/dev/null | tr -d '\r' | grep -qx "package:$PKG"; then
-  echo "| (precondition) | the APK is installed on this device | FAIL | adb install -r -t reported no error but pm list packages does not carry $PKG, so every row below would have measured whatever was in front instead of the app |" >> "$OUT/results.md"
+  echo "PRECONDITION FAILED: adb install -r -t reported no error but pm list packages does not carry $PKG, so every row below would have measured whatever was in front instead of the app" >> "$OUT/results.md"
   kill $LCPID 2>/dev/null
   exit 2
 fi

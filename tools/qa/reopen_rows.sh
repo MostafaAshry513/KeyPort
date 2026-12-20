@@ -51,7 +51,7 @@ adb wait-for-device
 # device without it is the row that says so rather than eight rows that say something else.
 adb install -r -t "$APK" >/dev/null 2>&1
 if ! adb shell pm list packages 2>/dev/null | tr -d '\r' | grep -qx "package:$PKG"; then
-  echo "| (precondition) | the APK is installed on this device | FAIL | adb install -r -t reported no error but pm list packages does not carry $PKG, so every row below would have measured whatever was in front instead of the app |" >> "$OUT/results.md"
+  echo "PRECONDITION FAILED: adb install -r -t reported no error but pm list packages does not carry $PKG, so every row below would have measured whatever was in front instead of the app" >> "$OUT/results.md"
   kill $LCPID 2>/dev/null
   exit 2
 fi
@@ -116,9 +116,9 @@ adb shell "mkdir -p /sdcard/Download; test -f /sdcard/Download/$SEED || echo see
 fresh clear; sleep 2
 if ! editor_on_screen "$(screen boot)"; then
   if doc_open_file "$SEED" text/plain 20 >/dev/null; then
-    echo "| (precondition) | the editor was reached through the VIEW intent, not the palette | NOTE | doc_open_file opened $SEED with --grant-read-uri-permission |" >> "$OUT/results.md"
+    echo "NOTE (precondition): the editor was reached through the VIEW intent, not the palette - doc_open_file opened $SEED with --grant-read-uri-permission" >> "$OUT/results.md"
   else
-    echo "| (precondition) | the editor was reached through the VIEW intent, not the palette | NOTE | $(doc_open_why) |" >> "$OUT/results.md"
+    echo "NOTE (precondition): the editor was NOT reached - $(doc_open_why)" >> "$OUT/results.md"
   fi
   sleep 2
 fi
