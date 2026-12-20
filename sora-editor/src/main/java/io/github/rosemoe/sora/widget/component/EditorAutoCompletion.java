@@ -417,11 +417,20 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         // it twice. Run 50583973977 is that number: the two-item list was placed at 294 + 851 = 1145, which is exactly
         // where its content view reported itself, and the line said 2074 because 929 of editor scroll had been added on
         // top. setLocation below keeps panelY + offsetY, which is a window coordinate and is not the same quantity.
-        publishPlacement(posHead, posTail, placementScreenY(edScreen[1], (int) panelY), editor.getRowHeight(), 0);
+        final int gen = ++placementGen;
+        publishPlacement(posHead, posTail, placementScreenY(edScreen[1], (int) panelY), editor.getRowHeight(), gen, 0);
     }
 
     /** How many frames publishPlacement may wait for the popup's content to be laid out at the placement it just made. */
     private static final int PLACEMENT_SETTLE_ATTEMPTS = 3;
+
+    /**
+     * Which placement the line is about. A flipped popup is placed twice per update - once before the real height is set
+     * and once after - and the first call's frame-delayed retries outlive the second call, so without this the older
+     * placement publishes last and the row reads a position the newer placement had already corrected. A publish whose
+     * generation is not the current one is dropped.
+     */
+    private int placementGen = 0;
 
     /**
      * Has the popup's content view been laid out at the placement this call just made?
@@ -472,7 +481,8 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
      * {@code childY}/{@code childH}. A placement that is genuinely wrong therefore still reads wrong in {@code y} and
      * {@code h}; what it never does is read a position the app is not at.
      */
-    private void publishPlacement(final String head, final String tail, final int anchorY, final int tolerancePx, final int attempt) {
+    private void publishPlacement(final String head, final String tail, final int anchorY, final int tolerancePx, final int gen, final int attempt) {
+        if (gen != placementGen) return;   // a newer placement has already decided what the line says
         final View content = layout == null ? null : layout.getCompletionList();
         int y = -1, h = -1;
         if (content != null && content.getHeight() > 0) {
@@ -487,7 +497,7 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
             editor.postDelayed(new Runnable() {
                 @Override
                 public void run() {
-                    publishPlacement(head, tail, anchorY, tolerancePx, attempt + 1);
+                    publishPlacement(head, tail, anchorY, tolerancePx, gen, attempt + 1);
                 }
             }, 16);
             return;
