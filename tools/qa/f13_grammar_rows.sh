@@ -92,6 +92,13 @@ f13gone_ok() { # unreadable-lines  count-lines  alive  python-resolved
   # reports a count is claiming it loaded something it did not
   { [ "$1" -ge 1 ] && [ "$2" = 0 ] && [ "$3" = 1 ] && [ "$4" -ge 1 ]; } && echo 1 || echo 0; }
 
+# THE PICKER IS SCROLLED BY THE LIST'S OWN BOUNDS AND THE LIST'S OWN MOVEMENT (lib/safpick.inc.sh). The old loop swiped
+# a fixed 400,1300 -> 400,500 five times and assumed the target was within five swipes of the top of a list it never
+# measured: on a 1080x2340 device it stopped at f13.go..f13.sql and F13-RS / F13-DOCKER reported tab none / log none
+# while every row passed on 1080x2400. The library derives the swipe from the scrollable node, stops when two successive
+# dumps are identical (a list that ended), and tells that apart from a scroll that ran out - with the count, the
+# movement and the bounds in PICKER_WHY, which every F13 row already carries in its cell.
+. "$(cd "$(dirname "$0")" && pwd)/lib/safpick.inc.sh"
 if [ "${F13_PREDICATES_ONLY:-0}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
 HERE=$(cd "$(dirname "$0")" && pwd)
 # the index the count is measured against: read from the tree this script ships in, never written here
@@ -137,39 +144,6 @@ catfile() { $ADB exec-out cat "/sdcard/Download/$1" 2>/dev/null; }
 # present, with a bounded number of swipes. When the target never appears the failure names it (PICKER_WHY) instead
 # of returning 1 silently. The old code swiped a hard-coded 400,1300 -> 400,500 five times, which on a 1080x2340
 # picker left the list at f13.go..f13.sql and never reached f13.rs / Dockerfile.
-PICKER_WHY=
-picker_scroll_to() { # name -> 0 when the node is on screen and tapped, 1 with PICKER_WHY naming what was seen
-  local name="$1" n=0 xy list
-  while [ $n -lt 20 ]; do
-    xy=$(tap_text "saf_$n" "^$name\$") && { PICKER_WHY=; $ADB shell input tap $xy; sleep 4; return 0; }
-    # find the scrollable list node's bounds in the dump just read (saf_$n.xml)
-    list=$(python3 - "$OUT/saf_$n.xml" <<'PYX'
-import re, sys
-x = open(sys.argv[1], errors='ignore').read()
-best = None
-for m in re.finditer(r'<node(?:[^>"\']|"[^"]*"|\'[^\']*\')*>', x):
-    n = m.group(0)
-    if 'scrollable="true"' not in n: continue
-    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
-    if not b: continue
-    l, t, r, bt = map(int, b.groups())
-    area = (r - l) * (bt - t)
-    if best is None or area > best[0]: best = (area, l, t, r, bt)
-if best: print(best[1], best[2], best[3], best[4])
-PYX
-)
-    if [ -n "$list" ]; then
-      set -- $list
-      local l=$1 t=$2 r=$3 b=$4 cx=$(( (l + r) / 2 )) y1=$(( t + (b - t) * 3 / 4 )) y2=$(( t + (b - t) / 4 ))
-      $ADB shell input swipe $cx $y1 $cx $y2 300; sleep 1
-    else
-      $ADB shell input swipe 400 1300 400 500 300; sleep 1
-    fi
-    n=$((n+1))
-  done
-  PICKER_WHY="the picker never showed a row named $name after $n swipes (last dump saf_$((n-1)).xml)"
-  return 1
-}
 openfile() { # name  (fixture already in /tmp/f13in/)
   $ADB push "/tmp/f13in/$1" "/sdcard/Download/$1" >/dev/null
   $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$1" >/dev/null 2>&1; sleep 2

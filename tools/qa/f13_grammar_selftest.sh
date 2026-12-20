@@ -29,6 +29,13 @@ chk "F13-GO: resolved, tab open"                 "$WANT_F13" "$(f13_ok f13.go "$
 chk "F13BROKEN intact: 14 reported, 14 listed"   1 "$(f13intact_ok 0 14 14)"
 chk "F13ABSENT control: intact tree"             1 "$(f13intact_ok 0 14 14)"
 
+echo "== the picker precondition: three branches, told apart =="
+# F13-RS and F13-DOCKER red on a 1080x2340 device because the old loop assumed the target was within five swipes. The
+# verdict is pure, so the three outcomes are held here rather than on a device.
+chk "picker: found"                               found "$(picker_verdict 1 1)"
+chk "picker: list ended without the target"        ended "$(picker_verdict 0 0)"
+chk "picker: still scrolling when the bound ran out" scrolling "$(picker_verdict 0 1)"
+
 echo "== grammars-off.patch: the index parses and lists nothing =="
 chk "F13-GO: not found"                          0 "$(f13_ok f13.go "$NOTFOUND" source.go)"
 chk "F13-GO: no tm line at all"                  0 "$(f13_ok f13.go "" source.go)"
