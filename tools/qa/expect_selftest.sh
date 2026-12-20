@@ -6,6 +6,11 @@
 set -u
 cd "$(dirname "$0")" || exit 1
 . ./lib/expect.inc.sh
+
+# SABOTAGE=1 PUTS THE DEFECT BACK: the shape this helper replaced reported a complaint only if the string it appended to
+# happened to fail the test that came after it, which it never did - so first_failure() that always says "fine" is that
+# shape exactly. With the sabotage the same fixture must red on the first case.
+[ "${SABOTAGE:-0}" = 1 ] && first_failure() { printf ''; }
 ok=0; bad=0
 check() { # name expected actual
   if [ "$2" = "$3" ]; then ok=$((ok+1)); printf '  ok   %s\n' "$1"
