@@ -1381,7 +1381,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-SHELL-TOY-CTL | pty_rows.sh | 728 | control | - | CTLMARK (proximity) | F06 |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 156 | manual | - | - | - |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 157 | asserting | - | - | - |
-| TERM-ZOOM | term_zoom_rows.sh | 71 | asserting | - | - | F06 |
+| TERM-ZOOM | term_zoom_rows.sh | 72 | asserting | - | - | F06 |
 | TERMCHORD-CTRL | term_chords_rows.sh | 74 | control | - | - | F06 |
 | TERMCHORD-E | term_chords_rows.sh | 103 | manual | - | SZ | F06 |
 | TERMCHORD-G | term_chords_rows.sh | 91 | asserting | - | SZ | F06 |
