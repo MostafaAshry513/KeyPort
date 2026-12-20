@@ -35,6 +35,11 @@ gitcmd_order_ok() { # newest-node  older-node -> both present, and the newest ap
   { [ -n "$1" ] && [ -n "$2" ] && [ "$1" -lt "$2" ]; } && echo 1 || echo 0; }
 gitcmd_title_ok() { # occurrences-of-title -> the document named after the hash was opened
   { [ "${1:-0}" -ge 1 ]; } && echo 1 || echo 0; }
+gitcmd_stash_apply_ok() { # count-after count-want marker-lines log-lines
+  # Both halves or neither: the stash is still in the list AND the change is back in the working tree, with the app
+  # having reported the applied case. An apply that only kept the stash changed nothing, and a count alone cannot tell
+  # that apart from one that worked.
+  { [ -n "$1" ] && [ "$1" = "$2" ] && [ "${3:-0}" -ge 1 ] && [ "${4:-0}" -ge 1 ]; } && echo 1 || echo 0; }
 gitcmd_undo_ok() { # count-after count-want subject-after subject-want staged-lines bytes-before bytes-after
   # The commit is gone (the count moved down by one and HEAD is the commit that came before it), the work is still
   # there (something is staged) and the file's bytes are the ones it had before the undo. --soft gives all three;
@@ -405,6 +410,42 @@ else
   res GITCMD-UNDO-COMMIT-PUSHED "undoing a published commit still takes it back and keeps its content, and the branch is left one commit behind its upstream ($BEHIND), which is the state the app says needs --force-with-lease" \
     $( [ "$(gitcmd_undo_ok "$CNT_PA" "$((CNT_PB - 1))" "$SUBJ_PA" "$PREV_PS" "$STAGED_PA" "$BYTES_PB" "$BYTES_PA")" = 1 ] && [ "$(gitcmd_ref_ok "$BEHIND" 1)" = 1 ] && [ "$(gitcmd_logline_ok "$LOG_UP")" = 1 ] && echo 1 || echo 0 ) \
     "server: commits $CNT_PB -> ${CNT_PA:-?}, HEAD subject '${SUBJ_PA:-none}' (expected '${PREV_PS:-none}'), staged entries=$STAGED_PA, file md5 ${BYTES_PB:-none} -> ${BYTES_PA:-none}, HEAD behind @{u} by ${BEHIND:-?}; app log 'undone pushed=true' x$LOG_UP"
+fi
+
+# ===== the stash routes: apply keeps the entry and brings the work back; drop removes the entry and touches nothing =====
+# The fixture is made clean first, then the change is stashed, so the apply cannot conflict: a row that reds on a
+# conflict is measuring the fixture, not the feature, and the cell says so.
+FILE=/home/qa/gitcmd/log.txt
+sudo -u qa bash -c 'cd /home/qa/gitcmd && git reset -q && git checkout -q -- . && printf "seven\n" >> log.txt && git stash push -u -q -m "gitcmd stash GITCMD49"' >/dev/null 2>&1
+ST_B=$(SRV stash list 2>/dev/null | wc -l)
+DIRT_B=$(SRV status --porcelain 2>/dev/null | wc -l)
+if [ "$ST_B" != 1 ] || [ "$DIRT_B" != 0 ]; then
+  resn GITCMD-STASH-APPLY "apply brings the stashed change back into a clean tree and keeps the entry in the list" \
+    "the fixture is not in the state the row needs (stash entries=$ST_B, dirty entries=$DIRT_B; both must be 1 and 0), so the apply was never reached"
+  resn GITCMD-STASH-DROP "drop removes the entry and leaves the working tree's bytes alone" \
+    "the fixture is not in the state the row needs (stash entries=$ST_B, dirty entries=$DIRT_B), so the drop was never reached"
+else
+  markl; palcmd "Git: Stash Apply (keep the stash)"; sleep 6
+  ST_A=$(SRV stash list 2>/dev/null | wc -l)
+  MARK=$(sudo -u qa grep -c '^seven$' "$FILE" 2>/dev/null)
+  APPLOG=$(logtail | grep -c 'git.stash-apply result=applied count=1 tree=changed')
+  res GITCMD-STASH-APPLY "apply brings the stashed change back into the tree ('seven' is in the file again) and keeps the entry: the stash list still holds it, and the app reports the applied case" \
+    "$(gitcmd_stash_apply_ok "$ST_A" 1 "$MARK" "$APPLOG")" \
+    "server: stash entries $ST_B -> ${ST_A:-?} (must stay 1), 'seven' in log.txt x${MARK:-0}; app log 'applied count=1 tree=changed' x$APPLOG; frame/step: palcmd Git: Stash Apply"
+
+  # DROP. The tree already carries the applied change; the drop must not touch a byte of it. First press arms and drops
+  # nothing - the entry still being in the list is the proof - and the second press removes it.
+  MD5_B=$(sudo -u qa md5sum "$FILE" 2>/dev/null | cut -d' ' -f1)
+  markl; palcmd "Git: Stash Drop..."; sleep 3; hidekb; dump gstash; txt "GITCMD49"; sleep 1; key enter; sleep 5
+  ST_ARM=$(SRV stash list 2>/dev/null | wc -l)
+  ARMLOG=$(logtail | grep -c 'git.stash-drop .*result=armed')
+  markl; palcmd "Git: Stash Drop..."; sleep 3; hidekb; dump gstash2; txt "GITCMD49"; sleep 1; key enter; sleep 5
+  ST_D=$(SRV stash list 2>/dev/null | wc -l)
+  MD5_A=$(sudo -u qa md5sum "$FILE" 2>/dev/null | cut -d' ' -f1)
+  DROPLOG=$(logtail | grep -c 'git.stash-drop .*result=dropped count=0')
+  res GITCMD-STASH-DROP "dropping a stash takes the entry out of the list (first press only arms and drops nothing) and leaves the working file's bytes exactly as they were" \
+    $( [ "$(gitcmd_ref_ok "$ST_ARM" 1)" = 1 ] && [ "$(gitcmd_ref_ok "$ST_D" 0)" = 1 ] && [ "$(gitcmd_logline_ok "$ARMLOG")" = 1 ] && [ "$(gitcmd_logline_ok "$DROPLOG")" = 1 ] && [ -n "$MD5_B" ] && [ "$MD5_B" = "$MD5_A" ] && echo 1 || echo 0 ) \
+    "server: stash entries after the armed press=${ST_ARM:-?} (must stay 1), after the drop=${ST_D:-?} (must be 0), log.txt md5 ${MD5_B:-none} -> ${MD5_A:-none}; app log 'armed' x$ARMLOG, 'dropped count=0' x$DROPLOG; frames gstash.png gstash2.png"
 fi
 
 # The stub leg states what it is for: the mutation drops the subject field, so the two rows that read the subject must

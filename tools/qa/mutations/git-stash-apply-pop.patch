@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/GitRemote.kt b/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
+index 2651a1ce..6f86f1a8 100644
+--- a/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
++++ b/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
+@@ -174,7 +174,7 @@ class GitRemote(private val exec: (String) -> String) {
+      * "failed" would tell the user nothing about the state they are in, so the caller names it.
+      */
+     fun stashApply(dir: String, ref: String? = null): Pair<Boolean, String> {
+-        val args = if (ref == null) "stash apply" else "stash apply ${q(ref)}"
++        val args = if (ref == null) "stash pop" else "stash pop ${q(ref)}"
+         val r = exec("git -C ${q(dir)} $args 2>&1; echo KPRC=$?")
+         val i = r.lastIndexOf("KPRC=")
+         if (i < 0) return false to r

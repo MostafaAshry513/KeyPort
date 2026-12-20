@@ -121,7 +121,7 @@ class GitRemote(private val exec: (String) -> String) {
      *
      * `-d` refuses a branch in this state, and the refusal alone tells the user nothing about what they would lose. This
      * is that list, and it is also the arm's fingerprint: the same branch with the same commits is the state the warning
-     * described (see BranchArm).
+     * described (see Arm).
      */
     fun unmergedCommits(dir: String, name: String): List<GitCommit> =
         parseLog(gitOut(dir, "log --pretty=format:%h%x1f%an%x1f%ad%x1f%s%x1e --date=short ${q(name)} --not HEAD"))
@@ -157,6 +157,33 @@ class GitRemote(private val exec: (String) -> String) {
     fun show(dir: String, hash: String) = git(dir, "show --stat --no-color -p ${q(hash)}")
     fun checkoutCommit(dir: String, hash: String) = git(dir, "checkout ${q(hash)}")
     fun stashList(dir: String) = git(dir, "stash list")
+
+    /** The stash entries, one string per line of `stash list` ("stash@{0}: On master: message"), newest first. */
+    fun stashEntries(dir: String): List<String> =
+        gitOut(dir, "stash list").lines().map { it.trim() }.filter { it.isNotEmpty() }
+
+    /** The ref part of an entry, which is what `stash apply` and `stash drop` take. */
+    fun stashRef(entry: String): String = entry.substringBefore(':').trim()
+
+    /**
+     * Apply the newest stash and KEEP it, which is the whole difference from pop: the work comes back and the entry stays
+     * for the next branch, or for the next try.
+     *
+     * The exit status comes back with the output because a conflict is not a refusal: `stash apply` exits non-zero with
+     * CONFLICT when the change does not apply cleanly, and the work is then half-applied in the tree. Reporting that as
+     * "failed" would tell the user nothing about the state they are in, so the caller names it.
+     */
+    fun stashApply(dir: String, ref: String? = null): Pair<Boolean, String> {
+        val args = if (ref == null) "stash apply" else "stash apply ${q(ref)}"
+        val r = exec("git -C ${q(dir)} $args 2>&1; echo KPRC=$?")
+        val i = r.lastIndexOf("KPRC=")
+        if (i < 0) return false to r
+        val code = r.substring(i + 5).trim().takeWhile { it.isDigit() }
+        return (code == "0") to r.substring(0, i)
+    }
+
+    /** Drop one stash entry by ref. `-q` because the output of a drop is a hash nobody reads; the caller reports the count. */
+    fun stashDrop(dir: String, ref: String) = git(dir, "stash drop -q ${q(ref)}")
     fun stashPush(dir: String) = git(dir, "stash push -u")
     fun stashPop(dir: String) = git(dir, "stash pop")
     fun hunks(dir: String, path: String): List<GitHunk> =

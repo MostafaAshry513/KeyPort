@@ -46,23 +46,23 @@ internal fun applyResultMessage(verb: String, out: String): String {
  * it, and moving to another block disarms, so a stray key never destroys work it was not pointed at.
  */
 /**
- * The arm a branch delete carries: which branch was warned about, and the commits the warning named.
+ * A two-step arm: the key that was warned about, and the fingerprint of the state the warning described.
  *
- * Deleting with `-D` cannot be undone from the app, and `git branch -d` refuses a branch whose commits are not merged -
- * which is the branch a user most often wants gone after a squash merge. So the first run warns and names the commits,
- * and the second one deletes. The arm holds only while the branch still carries exactly the commits the warning showed:
- * a branch that moved since the warning is not the branch the user agreed to delete, the same rule Revert.stillArmed
- * applies to a buffer that was edited after its warning.
+ * The first user was the branch delete, where the key is a branch and the fingerprint is the commits `-D` would leave
+ * unreachable; the second is the stash drop, where the key is a stash ref and the fingerprint is the entry itself. Both
+ * are the same rule, which is why this is not a branch class any more: the second press means "yes, act on exactly what
+ * you just described", and an arm that outlives a change in that state - a branch that grew a commit, a stash list that
+ * moved - is an arm authorising something the user was never shown. Revert.stillArmed applies the same rule to a buffer.
  */
-internal class BranchArm {
-    private var name: String? = null
-    private var commits: List<String> = emptyList()
+internal class Arm {
+    private var key: String? = null
+    private var print: List<String> = emptyList()
 
-    fun arm(branch: String, unmerged: List<String>) { name = branch; commits = unmerged }
+    fun arm(k: String, fingerprint: List<String>) { key = k; print = fingerprint }
 
-    fun holds(branch: String, unmerged: List<String>): Boolean = name == branch && commits == unmerged
+    fun holds(k: String, fingerprint: List<String>): Boolean = key == k && print == fingerprint
 
-    fun clear() { name = null; commits = emptyList() }
+    fun clear() { key = null; print = emptyList() }
 }
 
 internal class DiscardGate {

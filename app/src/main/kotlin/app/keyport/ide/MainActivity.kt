@@ -484,6 +484,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Cmd("Git: Undo Last Commit (keep changes)", "") { undoLastCommitRun() },
         Cmd("Git: Stash Changes", "") { gitRun("Stash") { git.stashPush(remoteFs.cwd) } },
         Cmd("Git: Stash Pop", "") { gitRun("Stash pop") { git.stashPop(remoteFs.cwd) } },
+        // Pop takes the stash with it. Apply is the same work with the entry kept, which is what a user wants when they
+        // are trying a stash on a branch, or keeping it until they are sure - and drop is how a stash they no longer
+        // want stops sitting in the list forever.
+        Cmd("Git: Stash Apply (keep the stash)", "") { stashApplyRun() },
+        Cmd("Git: Stash Drop...", "") { gitStashDrop() },
         Cmd("Go: Current Block Range", "") { val r = foldCurrent(); toast(if (r.isEmpty()) "No enclosing block" else "Block lines $r") },
         Cmd("Fold: Fold Block At Caret", "Ctrl+Shift+[") { foldHere() },
         Cmd("Fold: Unfold Block At Caret", "Ctrl+Shift+]") { unfoldHere() },
@@ -4510,8 +4515,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     }
 
 
-    /** The arm a branch delete carries: the branch warned about, and the commits the warning named (BranchArm). */
-    private val branchArm = BranchArm()
+    /** The arm a branch delete carries: the branch warned about, and the commits the warning named (Arm). */
+    private val branchArm = Arm()
 
     /**
      * Delete a local branch. The list is the local branches only: a remote branch is not this command's subject, and a
@@ -4525,6 +4530,83 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
      * when HEAD did not move for any other reason. The published case carries the same warning amend does, because the
      * undo of a pushed commit leaves the branch behind its upstream and the next plain push is refused.
      */
+    /** The arm a stash drop carries: the ref warned about, and the entry the warning showed (Arm). */
+    private val stashArm = Arm()
+
+    /**
+     * Apply the newest stash and keep it.
+     *
+     * The document names which of the three happened - applied, conflict, refused - because a conflict leaves the tree
+     * half-applied and "failed" would not say so. The log line carries the same three plus the stash count and whether
+     * the tree changed, which is what the row reads: an apply that kept the stash and changed nothing is not an apply.
+     */
+    private fun stashApplyRun() {
+        toast("Stash apply...")
+        Thread {
+            try {
+                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val root = remoteFs.cwd
+                val (ok, out) = git.stashApply(root)
+                val count = git.stashEntries(root).size
+                val changed = git.status(root).isNotEmpty()
+                val result = when {
+                    ok -> "applied"
+                    out.contains("CONFLICT") -> "conflict"
+                    else -> "refused"
+                }
+                if (perfLog) android.util.Log.i("KeyPort", "git.stash-apply result=$result count=$count tree=${if (changed) "changed" else "unchanged"}")
+                runOnUiThread {
+                    showText("git Stash apply ($result).txt",
+                        out.ifBlank { "(no output)" } +
+                            "\n\nThe stash is still in the list ($count entr${if (count == 1) "y" else "ies"}): apply keeps it, pop does not." +
+                            (if (result == "conflict") "\nThe change did not apply cleanly: the tree is half-applied, and git's own message above names the file." else ""))
+                }
+            } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+        }.start()
+    }
+
+    /** List the stashes and drop the one chosen, in two presses: a dropped stash is not in the list to try again. */
+    private fun gitStashDrop() {
+        Thread {
+            try {
+                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val rows = git.stashEntries(remoteFs.cwd).map { e -> PRow(e) { stashDropRun(e) } }
+                runOnUiThread {
+                    if (rows.isEmpty()) say("git.nostash", "No stashes")
+                    else showList(rows, "Drop stash (Enter drops; a second press confirms)")
+                }
+            } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+        }.start()
+    }
+
+    private fun stashDropRun(entry: String) {
+        toast("Drop stash...")
+        Thread {
+            try {
+                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val root = remoteFs.cwd
+                val ref = git.stashRef(entry)
+                val before = git.stashEntries(root).size
+                if (!stashArm.holds(ref, listOf(entry))) {
+                    stashArm.arm(ref, listOf(entry))
+                    if (perfLog) android.util.Log.i("KeyPort", "git.stash-drop ref=$ref result=armed count=$before")
+                    runOnUiThread {
+                        showText("git Stash drop $ref (armed).txt",
+                            "$entry\n\nNothing was dropped. Run Git: Stash Drop... and choose it again to drop it.\n" +
+                                "A dropped stash is out of the list: it stays in the reflog for 90 days, and nothing in this app can put it back.")
+                    }
+                    return@Thread
+                }
+                stashArm.clear()
+                val out = git.stashDrop(root, ref)
+                val after = git.stashEntries(root).size
+                val result = if (after < before) "dropped" else "refused"
+                if (perfLog) android.util.Log.i("KeyPort", "git.stash-drop ref=$ref result=$result count=$after")
+                runOnUiThread { showText("git Stash drop $ref ($result).txt", out.ifBlank { "(no output)" } + "\n\nStashes before: $before, after: $after.") }
+            } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+        }.start()
+    }
+
     private fun undoLastCommitRun() {
         toast("Undo last commit...")
         Thread {

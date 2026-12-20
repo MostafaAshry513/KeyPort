@@ -54,6 +54,10 @@ ck "an undo that left the count alone is not the undo" "$(gitcmd_undo_ok 3 2 pre
 ck "an undo that landed on another commit is not the undo" "$(gitcmd_undo_ok 2 2 other prev 1 aaa aaa)" 0
 ck "an undo with nothing staged lost the work" "$(gitcmd_undo_ok 2 2 prev prev 0 aaa aaa)" 0
 ck "an undo that changed the file is a --hard, not this" "$(gitcmd_undo_ok 2 2 prev prev 1 aaa bbb)" 0
+ck "an apply that kept the entry and brought the work back" "$(gitcmd_stash_apply_ok 1 1 1 1)" 1
+ck "an apply that took the entry with it is a pop" "$(gitcmd_stash_apply_ok 0 1 1 1)" 0
+ck "an apply that changed nothing brought nothing back" "$(gitcmd_stash_apply_ok 1 1 0 1)" 0
+ck "an apply the app never reported the applied case for" "$(gitcmd_stash_apply_ok 1 1 1 0)" 0
 ck "no such document is not an open" "$(gitcmd_title_ok 0)" 0
 
 # The format the predicate copies must still be the one the app renders (MainActivity.gitLogList()).
