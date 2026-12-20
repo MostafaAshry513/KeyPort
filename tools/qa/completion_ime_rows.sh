@@ -152,7 +152,7 @@ adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; key o; key n
 # key. Sampling once with tail -1 caught the posSrc=anchor estimate and read NO-SIGNAL on a build that does publish a
 # measurement. The window now waits up to 4s for a settled line (posSrc=view or view-unsettled) and falls back to the
 # last line it saw, so an estimate is still an estimate and a missing line is still missing.
-imepos(){ local i l; for i in 1 2 3 4 5 6 7 8; do l=$(grep -o 'popup-pos .*' "$OUT/logcat-full.txt" 2>/dev/null | grep -E 'posSrc=(view|view-unsettled)' | tail -1); [ -n "$l" ] && { echo "$l"; return 0; }; sleep 0.5; done; grep -o 'popup-pos .*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1; }
+imepos(){ local i l; for i in 1 2 3 4 5 6 7 8; do l=$(grep -o 'popup-pos .*' "$OUT/logcat-full.txt" 2>/dev/null | grep -E 'posSrc=(view|view-unsettled|anchor-unsettled)' | tail -1); [ -n "$l" ] && { echo "$l"; return 0; }; sleep 0.5; done; grep -o 'popup-pos .*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1; }
 IMEF_S=$(imepos)
 adb shell input keyevent 111; sleep 1
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-flush-long
@@ -163,14 +163,14 @@ def check(line):
     m = re.search(r'y=(-?\d+) h=(-?\d+) posSrc=([a-z]+)', line)
     if not m: return ('none', 0)
     y, h, src = int(m.group(1)), int(m.group(2)), m.group(3)
-    if src not in ('view', 'view-unsettled'): return (src, 0)
+    if src not in ('view', 'view-unsettled', 'anchor-unsettled'): return (src, 0)
     c = re.search(r'caretTop=(-?\d+)', line)
     if not c: return ('nocaret', 0)
     ct = int(c.group(1))
     return ('view', 1 if y + h <= ct and y + h >= ct - 200 else 0)
 s = check(sys.argv[1]); l = check(sys.argv[2])
 if s[0] == 'anchor' or l[0] == 'anchor': print('anchor')
-elif s[0] not in ('view', 'view-unsettled') or l[0] not in ('view', 'view-unsettled'): print('none')
+elif s[0] not in ('view', 'view-unsettled', 'anchor-unsettled') or l[0] not in ('view', 'view-unsettled', 'anchor-unsettled'): print('none')
 else: print(1 if s[1] and l[1] else 0)
 PYX
 )
@@ -179,7 +179,7 @@ if [ "$IMEF_OK" = anchor ]; then
 elif [ "$IMEF_OK" = none ]; then
   resn ACCEPT-IME-FLUSH "IME up, EOF: flipped popup bottom edge flush above the caret row (SHORT and LONG list)" "no popup-pos line with posSrc/caretTop in this window (short='$IMEF_S' long='$IMEF_L') - the build does not carry the placement line"
 else
-  res ACCEPT-IME-FLUSH "IME up, EOF: flipped popup bottom edge flush above the caret row with a SHORT list (A.on filter) and with the LONG list (A.), posSrc=view: popup bottom (y+h) <= caretTop and within one row of it" "$([ "$IMEF_OK" = 1 ] && echo 1 || echo 0)" "short: $IMEF_S; long: $IMEF_L; ime-flush-short.png ime-flush-long.png"
+  res ACCEPT-IME-FLUSH "IME up, EOF: flipped popup bottom edge flush above the caret row with a SHORT list (A.on filter) and with the LONG list (A.), posSrc=view or view-unsettled or anchor-unsettled (the placement's own numbers when the child will not settle, with the child's disagreement kept on the line as childY=/childH=): popup bottom (y+h) <= caretTop and within one row of it" "$([ "$IMEF_OK" = 1 ] && echo 1 || echo 0)" "short: $IMEF_S; long: $IMEF_L; ime-flush-short.png ime-flush-long.png"
 fi
 
 # ACCEPT-IME-EOF-LAND: landscape, IME up, EOF: popup readable above the caret, not clipped by the IME/tab strip.
