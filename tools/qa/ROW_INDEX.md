@@ -803,7 +803,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PICKER-ONE-LAUNCH | picker_guard_rows.sh | 69 | asserting | - | - | F03 |
 | PICKER-ONE-LAUNCH | picker_guard_rows.sh | 72 | asserting | - | - | F03 |
 | PICKER-ONE-LAUNCH | picker_guard_rows.sh | 75 | asserting | - | - | F03 |
-| PICKER-RESTORE-STRANDED | picker_guard_rows.sh | 139 | asserting | - | - | F03 |
+| PICKER-RESTORE-STRANDED | picker_guard_rows.sh | 139 | manual | - | - | F03 |
 | PICKER-URI-ENTER | picker_initial_uri_probe.sh | 101 | manual | - | - | - |
 | PICKER-URI-ENTER | picker_initial_uri_probe.sh | 118 | manual | - | - | - |
 | PICKER-URI-ENTER | picker_initial_uri_probe.sh | 120 | asserting | - | - | - |
