@@ -246,6 +246,7 @@ res() { # id feature ok evidence
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   fi
+  [ "${PICKER_USED:-0}" = 1 ] && set -- "$1" "$2" "$3" "${4:+$4; }picker $(picker_cell)"
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 ROWN=0; ROWPASS=0
@@ -255,6 +256,7 @@ ROWN=0; ROWPASS=0
 # means the row did not apply to this build. PRECONDITION says the row ran, its setup did not hold, and
 # the row therefore says nothing about the feature.
 precond() { # id feature why
+  [ "${PICKER_USED:-0}" = 1 ] && set -- "$1" "$2" "${3:+$3; }picker $(picker_cell)"
   echo "| $1 | $2 | PRECONDITION | $3 |" >> "$OUT/results.md"; echo "$1 PRECONDITION $3"; row_window_close; }
 
 row() { # id feature ok evidence
@@ -364,6 +366,7 @@ PYX
 tapt()  { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
 ADB=${ADB:-adb}
 . "$(dirname "$0")/lib/safpick.inc.sh"   # the picker scroll: the list's own bounds and movement, not a coordinate and a count
+. "$(dirname "$0")/lib/editor_point.inc.sh"   # the editor tap point, read from the dump instead of 400 600
 SAF_WHY=
 alive() { $ADB shell pidof $PKG >/dev/null; }
 
@@ -378,7 +381,9 @@ goto()  { ctrl g; txt "$1"; key enter; sleep 1; }
 caret_at() { # line col -> the caret on that character; 1 when either is empty, so the row can say PRECONDITION
   [ -n "${1:-}" ] && [ -n "${2:-}" ] || return 1
   goto "$1"; local i; for i in $(seq 2 "$2"); do right; done; sleep 1; return 0; }
-tapup() { $ADB shell input tap 400 600; sleep 2; }
+# THE FOCUS TAP AFTER THE OPEN IS DERIVED, NOT 400 600: the middle of the app's own CodeEditor node, so a device
+# with another geometry taps the editor rather than the tab strip. A dump with no editor node taps nothing and says why.
+tapup() { tap_editor tup || echo "  $EDITOR_TAP_WHY" >&2; sleep 2; }
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logtail(){ tail -n +${LOGMARK:-1} "$OUT/logcat-full.txt"; }
 polltext() { # id tries needle -> the dump shows needle (each dump is ~1.5s)
