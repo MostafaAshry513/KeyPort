@@ -139,9 +139,16 @@ def self_test():
         with open(os.path.join(root, path), 'w') as fh:
             fh.write(msg + '\n')
         run_git('add', path)
+        # THE FIXTURE'S IDENTITY IS SET IN THE ENVIRONMENT, NOT ONLY IN -c, AND THE INHERITED ONE IS REMOVED. push.sh
+        # exports GIT_AUTHOR_NAME/EMAIL and GIT_COMMITTER_NAME/EMAIL so a commit cannot inherit the sandbox's identity -
+        # and an environment variable beats `-c user.name`, so inside the offline pass the fixture commit was authored as
+        # him, the check correctly passed it, and this self-test failed on the case it exists for. A self-test that
+        # inherits the environment it is testing against is not isolated from it.
+        env = {k: v for k, v in os.environ.items()
+               if k not in ('GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL')}
+        env.update(GIT_AUTHOR_NAME=an, GIT_AUTHOR_EMAIL=ae, GIT_COMMITTER_NAME=cn, GIT_COMMITTER_EMAIL=ce)
         p = subprocess.run(['git', '-c', 'user.name=' + an, '-c', 'user.email=' + ae,
-                            'commit', '-q', '-m', msg], cwd=root, capture_output=True, text=True,
-                           env=dict(os.environ, GIT_COMMITTER_NAME=cn, GIT_COMMITTER_EMAIL=ce))
+                            'commit', '-q', '-m', msg], cwd=root, capture_output=True, text=True, env=env)
         if p.returncode != 0:
             raise SystemExit('self-test could not commit: %s' % p.stderr.strip())
 
