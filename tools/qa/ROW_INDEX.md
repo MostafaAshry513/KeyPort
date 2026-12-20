@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 480 carry a guard, 243 derived, 237 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 70 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1466 rows below, 665 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 780 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 481 carry a guard, 243 derived, 238 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 70 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1472 rows below, 671 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 780 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1223,6 +1223,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | RT-MC-LTR | split_rows.sh | 227 | asserting | - | - | R07 |
 | RT5 | qa_features.sh | 165 | asserting | - | - | - |
 | RT6 | qa_features.sh | 168 | asserting | - | - | - |
+| SA2-NOOP | save_all_rows.sh | 166 | asserting | - | NAMED (proximity) | F01 |
+| SA2-OPEN | save_all_rows.sh | 118 | manual | - | - | F01 |
+| SA2-OPEN | save_all_rows.sh | 123 | manual | - | - | F01 |
+| SA2-OPEN | save_all_rows.sh | 129 | asserting | - | - | F01 |
+| SA2-SAVES-ALL | save_all_rows.sh | 142 | asserting | - | - | F01 |
+| SA2-SKIPS-UNTITLED | save_all_rows.sh | 156 | asserting | - | - | F01 |
 | SB1 | qa_touch.sh | 855 | asserting | - | AB3R | - |
 | SB2 | qa_touch.sh | 859 | asserting | - | SB1H | - |
 | SESSION-SAME | term_cwd_identity.sh | 231 | asserting | - | - | F06 |
