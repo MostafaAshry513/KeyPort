@@ -98,17 +98,20 @@ res() { # id feature ok evidence
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   fi
+  [ "${PICKER_USED:-0}" = 1 ] && set -- "$1" "$2" "$3" "${4:+$4; }picker $(picker_cell)"
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
   local r=MANUAL; if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
+  [ "${PICKER_USED:-0}" = 1 ] && set -- "$1" "$2" "$3" "${4:+$4; }picker $(picker_cell)"
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 resn() { # id feature evidence : PRECONDITION. The row ran and could not reach the feature; never a PASS, never a FAIL on the feature.
   # A failed pidof is a death certificate only when the screen was readable; with the dump failing too, the app's state is unknown.
   local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || { dump_last_ok && r=FAIL; }; crashed "${ROWLOG:-}" && r=FAIL; fi
+  [ "${PICKER_USED:-0}" = 1 ] && set -- "$1" "$2" "${3:+$3; }picker $(picker_cell)"
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close
 }
 # The anchor that cannot come from a screen: the process id AND the process start time from /proc/<pid>/stat field 22.
@@ -172,6 +175,7 @@ dismiss_welcome() { # $1 = dump name; prints nothing on stdout (the exit code is
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 ADB=${ADB:-adb}
 . "$(dirname "$0")/lib/safpick.inc.sh"   # the picker scroll: the list's own bounds and movement, not a coordinate and a count
+. "$(dirname "$0")/lib/editor_point.inc.sh"   # the editor tap point, read from the dump instead of 400 700 / 540 1200
 SAF_WHY=
 saf_open() { # name  (file must already be in /sdcard/Download); v4.6: kills a stale picker, scrolls the picker to find the file
   adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$1 >/dev/null 2>&1; sleep 2
@@ -254,7 +258,7 @@ elif [ "$R0" -lt 1 ]; then
 elif [ "$ENC0L" != "CP1252" ]; then
   resn R-ENC "not reached: the opened tab's status line does not name CP1252 (read '$ENC0S'), so this run is not testing a windows-1252 file" "see r0-sftp-open.png"
 else
-  adb shell input tap 400 700; sleep 1; CE; txt "zz"; sleep 1
+  tap_editor re1 || echo "  $EDITOR_TAP_WHY" >&2; sleep 1; CE; txt "zz"; sleep 1
   dump_row R-ENC
   shot r1-before-restart; texts r1 >/dev/null
   TYPED=$(grep -c 'zz' "$OUT/r1.xml")
@@ -281,7 +285,7 @@ else
   elif [ "$RESTORED" -lt 1 ]; then
     resn R-ENC "not reached: the restore never logged the remote branch, so the remote tab was not shown to have been restored ($ANCHOR)" "see r2-after-restart.png"
   else
-    adb shell input tap 400 700; sleep 1; ctrl s; sleep 6; shot r3-after-save; texts r3 >/dev/null
+    tap_editor re2 || echo "  $EDITOR_TAP_WHY" >&2; sleep 1; ctrl s; sleep 6; shot r3-after-save; texts r3 >/dev/null
     POST=$(sudo python3 -c "d=open('/home/qa/cp.txt','rb').read(); print(d.count(b'\xc3\xa9'), d.count(b'\xe9'), b'zz' in d)")
     ZZN=$(echo "$POST" | awk '{print $3}')
     C3A9=$(echo "$POST" | awk '{print $1}')
@@ -355,11 +359,11 @@ fi
 if [ "$R16" = 1 ]; then
   # Type the marker and PROVE it is in the buffer: hot exit does not store a clean local file, so a marker that never
   # landed means the restore under test never had anything to restore (run 47719812832 measured exactly that).
-  adb shell input tap 400 700; sleep 1; CE; txt "ZMrenc16"; sleep 7
+  tap_editor re3 || echo "  $EDITOR_TAP_WHY" >&2; sleep 1; CE; txt "ZMrenc16"; sleep 7
   dump_row R-ENC-16LE-FILE-GONE
   texts r16pre >/dev/null; R16TYPED=$(grep -c 'ZMrenc16' "$OUT/r16pre.xml")
   if [ "$R16TYPED" -lt 1 ]; then
-    adb shell input tap 540 1200; sleep 1; txt "ZMrenc16"; sleep 7
+    tap_editor re4 || echo "  $EDITOR_TAP_WHY" >&2; sleep 1; txt "ZMrenc16"; sleep 7
     texts r16pre >/dev/null; R16TYPED=$(grep -c 'ZMrenc16' "$OUT/r16pre.xml")
   fi
   # Deleting the file is what puts the restore on the unavailable-file branch, so it is proven, not assumed.
@@ -464,10 +468,10 @@ else
     resn R-ENC-16LE-BOM-AFTER-RESTORE "the opened tab's status line does not name UTF-16LE BOM (read '$ENC16B'), so this run is not testing a UTF-16LE tab" "r16b-open.png"
     BOMR=0
   else
-    adb shell input tap 400 700; sleep 1; CE; txt "ZMbom16"; sleep 7
+    tap_editor re5 || echo "  $EDITOR_TAP_WHY" >&2; sleep 1; CE; txt "ZMbom16"; sleep 7
     texts r16bpre >/dev/null; BOMTYPED=$(grep -c 'ZMbom16' "$OUT/r16bpre.xml")
     if [ "$BOMTYPED" -lt 1 ]; then
-      adb shell input tap 540 1200; sleep 1; txt "ZMbom16"; sleep 7
+      tap_editor re6 || echo "  $EDITOR_TAP_WHY" >&2; sleep 1; txt "ZMbom16"; sleep 7
       texts r16bpre >/dev/null; BOMTYPED=$(grep -c 'ZMbom16' "$OUT/r16bpre.xml")
     fi
     markl
@@ -494,14 +498,14 @@ else
     else
       # Save. Ctrl+S first, because that is the route a user takes; if it cannot write - no access after the restart -
       # the row says so and uses Save As, and the evidence names which route produced the bytes.
-      adb shell input tap 400 700; sleep 1; ctrl s; sleep 6
+      tap_editor re7 || echo "  $EDITOR_TAP_WHY" >&2; sleep 1; ctrl s; sleep 6
       SAVED=$(adb shell "ls /sdcard/Download/$BOM16 2>/dev/null" | tr -d '\r' | head -1)
       [ -n "$SAVED" ] && adb exec-out cat "$SAVED" > "$OUT/renc16bom-cs.bin" 2>/dev/null
       CSMARK=$(python3 -c "import sys;d=open('$OUT/renc16bom-cs.bin','rb').read() if __import__('os').path.exists('$OUT/renc16bom-cs.bin') else b'';print(d.count('ZMbom16'.encode('utf-16-le')))" 2>/dev/null)
       ROUTE="Ctrl+S"
       if [ "${CSMARK:-0}" -lt 1 ]; then
         ROUTE="Save As (Ctrl+S did not write: the restored tab has no access to its old file)"
-        adb shell input tap 400 700; sleep 1; cshift s; sleep 5; shot r16b-saveas
+        tap_editor re8 || echo "  $EDITOR_TAP_WHY" >&2; sleep 1; cshift s; sleep 5; shot r16b-saveas
         tapt r16bsa0 'renc16bom|Save as|File name' && { adb shell input keycombination $CTRL 29; sleep 1; txt "renc16bomout.txt"; sleep 1; }
         tapt r16bsa1 '^SAVE$|^Save$' || tapt r16bsa2 '^SAVE$|^Save$'
         sleep 5; texts r16bpost >/dev/null; shot r16b-saved
