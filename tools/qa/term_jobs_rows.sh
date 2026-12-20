@@ -31,7 +31,11 @@ dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out
 . "$(dirname "$0")/lib/text_attrs.inc.sh"  # text_attrs_node_text(): the quote-aware node reader, one home
 . "$(dirname "$0")/lib/rows.inc.sh"        # resn(): the shared no-signal writer text_attrs_row calls
 . "$(dirname "$0")/lib/anr.inc.sh"        # crashed(): the crash check the shared writer calls
-. "$(dirname "$0")/lib/row_cells.inc.sh"  # res(): the shared writer, not a copy of it
+. "$(dirname "$0")/lib/row_cells.inc.sh"
+# SOURCING IS NOT SETUP. anr.inc.sh carries the ANR-dialog suppression, and without the call the dialog can sit over the
+# app while every row reads NO-SIGNAL - a green row standing on a setup step that never ran. Same call, same place in the
+# sequence, as the other terminal row scripts.
+anr_suppress "$OUT" setup || true  # res(): the shared writer, not a copy of it
 
 # alive() IS PART OF row_cells.inc.sh's CONTRACT AND IS NOT IN IT. res() and resn() call it to tell a dead app from a
 # row that measured nothing, and this driver never defined it, so every one of its rows answered 127 and wrote

@@ -3,6 +3,10 @@
 set -u
 . "$(dirname "$0")/lib/term_jobs.inc.sh"
 bad=0; n=0
+# SABOTAGE=1 FLIPS ONE CASE'S EXPECTATION, and that is the point: tools/qa/mutation_harness.py runs every self-test with
+# the switch and requires it to fail. A self-test that cannot be made to fail has not been shown to test anything - it
+# passes whether or not the predicate works.
+WANT=1; if [ "${SABOTAGE:-0}" = 1 ]; then WANT=0; fi
 ck() { n=$((n+1)); if [ "$2" = "$3" ]; then printf '%-52s expect %s got %s  PASS\n' "$1" "$2" "$3"; else printf '%-52s expect %s got %s  FAIL\n' "$1" "$2" "$3"; bad=$((bad+1)); fi; }
 
 # PAYLOAD kind=synthetic assumption="a backgrounded job is listed by jobs as [1] + Running followed by the command it is running"
@@ -12,7 +16,7 @@ STOP=$'keyport$ sleep 30\n^Z\n[1] + Stopped (signal)           sleep 30\nkeyport
 # PAYLOAD kind=synthetic assumption="a shell without job control answers cmd: not found for jobs and prints no job number, which is what tj_nojobcontrol_ok reads"
 NOJC=$'keyport$ sleep 30 &\nsh: sleep: not found\nkeyport$ jobs\njobs: not found\nkeyport$ '
 
-ck "running: job listed as Running"        1 "$(tj_running_ok "$RUN")"
+ck "running: job listed as Running"        "$WANT" "$(tj_running_ok "$RUN")"
 ck "running: a stopped job is not Running" 0 "$(tj_running_ok "$STOP")"
 ck "running: jobs not found is not Running" 0 "$(tj_running_ok "$NOJC")"
 ck "stopped: Ctrl+Z left the job Stopped"  1 "$(tj_stopped_ok "$STOP")"

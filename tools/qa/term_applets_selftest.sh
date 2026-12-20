@@ -3,6 +3,10 @@
 set -u
 . "$(dirname "$0")/lib/term_applets.inc.sh"
 bad=0; n=0
+# SABOTAGE=1 FLIPS ONE CASE'S EXPECTATION, and that is the point: tools/qa/mutation_harness.py runs every self-test with
+# the switch and requires it to fail. A self-test that cannot be made to fail has not been shown to test anything - it
+# passes whether or not the predicate works.
+WANT=1; if [ "${SABOTAGE:-0}" = 1 ]; then WANT=0; fi
 ck() { n=$((n+1)); if [ "$2" = "$3" ]; then printf '%-50s expect %s got %s  PASS\n' "$1" "$2" "$3"; else printf '%-50s expect %s got %s  FAIL\n' "$1" "$2" "$3"; bad=$((bad+1)); fi; }
 
 # PAYLOAD kind=synthetic assumption="the app shell prompt is keyport$ with a trailing space, and the core fixture prints APPLET-CORE-OK then APPLET-GONE once mkdir/cp/mv/rm/ls have run - the two markers ta_core_ok reads"
@@ -14,7 +18,7 @@ TEXT=$'keyport$ printf "b\\na\\nb\\n" | sort | uniq -c\n      1 a\n      2 b\nke
 # PAYLOAD kind=synthetic assumption="a command the image does not carry prints /system/bin/sh: ls: not found and nothing else, which is the PATH failure ta_absent_ok names"
 NOPATH=$'keyport$ ls\n/system/bin/sh: ls: not found\nkeyport$ '
 
-ck "core: both markers present"          1 "$(ta_core_ok "$CORE")"
+ck "core: both markers present"          "$WANT" "$(ta_core_ok "$CORE")"
 ck "core: the removal did not happen"    0 "$(ta_core_ok "$CORE_HALF")"
 ck "text: sort|uniq counted the fixture" 1 "$(ta_text_ok "$TEXT")"
 ck "text: an unrun pipeline says nothing" 0 "$(ta_text_ok "$NOPATH")"

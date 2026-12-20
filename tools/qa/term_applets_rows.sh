@@ -29,6 +29,10 @@ dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out
 . "$(dirname "$0")/lib/rows.inc.sh"        # resn(): the shared no-signal writer text_attrs_row calls
 . "$(dirname "$0")/lib/anr.inc.sh"
 . "$(dirname "$0")/lib/row_cells.inc.sh"
+# SOURCING IS NOT SETUP. anr.inc.sh carries the ANR-dialog suppression, and without the call the dialog can sit over the
+# app while every row reads NO-SIGNAL - a green row standing on a setup step that never ran. Same call, same place in the
+# sequence, as the other terminal row scripts.
+anr_suppress "$OUT" setup || true
 
 # alive() IS PART OF row_cells.inc.sh's CONTRACT AND IS NOT IN IT - see term_jobs_rows.sh. Without it every res() and
 # resn() here answered 127 and wrote NO-SIGNAL, so this file could not produce a PASS at all.

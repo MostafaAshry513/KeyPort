@@ -113,9 +113,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ANR-TRACE | run_f01_f22.sh | 362 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
 | ANR-TRACE | run_f01_f22.sh | 363 | manual | - | ANR_TRACE_OLDER (proximity) | R16 |
 | ANR-TRACE | run_f01_f22.sh | 364 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
-| APPLET-CORE | term_applets_rows.sh | 72 | asserting | - | - | F06 |
-| APPLET-HASH | term_applets_rows.sh | 81 | asserting | - | - | F06 |
-| APPLET-TEXT | term_applets_rows.sh | 76 | asserting | - | - | F06 |
+| APPLET-CORE | term_applets_rows.sh | 76 | asserting | - | - | F06 |
+| APPLET-HASH | term_applets_rows.sh | 85 | asserting | - | - | F06 |
+| APPLET-TEXT | term_applets_rows.sh | 80 | asserting | - | - | F06 |
 | AR-BACKSPACE-LAND | arabic_ime_rows.sh | 161 | asserting | - | BD3 | - |
 | AR-CARET-LAND | arabic_ime_rows.sh | 147 | asserting | - | ARX | - |
 | AR-FIXTURE | arabic_ime_rows.sh | 135 | asserting | - | ARDEV | - |
@@ -712,9 +712,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | INDENT-SEL-SHIFTTAB | indent_sel_rows.sh | 59 | asserting | - | - | - |
 | INDENT-SEL-TAB | indent_sel_rows.sh | 55 | asserting | - | - | - |
 | INSTALL | preview_scale.sh | 178 | asserting | - | - | - |
-| JOBS-BG | term_jobs_rows.sh | 63 | asserting | - | - | F06 |
-| JOBS-BG-RESUME | term_jobs_rows.sh | 74 | asserting | - | - | F06 |
-| JOBS-CTRL-Z | term_jobs_rows.sh | 71 | control | - | - | F06 |
+| JOBS-BG | term_jobs_rows.sh | 67 | asserting | - | - | F06 |
+| JOBS-BG-RESUME | term_jobs_rows.sh | 78 | asserting | - | - | F06 |
+| JOBS-CTRL-Z | term_jobs_rows.sh | 75 | control | - | - | F06 |
 | KB | diff_frames.sh | 486 | asserting | - | - | - |
 | KFLOW-GRANT | land_keyboard_flow.sh | 670 | asserting | - | - | F03 |
 | KFLOW-OPEN | land_keyboard_flow.sh | 602 | asserting | - | - | F03 |

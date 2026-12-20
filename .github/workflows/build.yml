@@ -462,7 +462,7 @@ jobs:
           #     nothing missing is stale, never_ran is red either way) until it is.
           # Neither is a correctness risk tonight because the direction split makes growth non-fatal; both are the reason a
           # good tree has redded three times, which is why they are written down here with a date rather than remembered.
-          EXPECTED_CLASSES = 96
+          EXPECTED_CLASSES = 97
           # 528 = 524 + 4: ClosedTabsTest's four methods, from File: Reopen Closed File (81e66a80). Build 50553153229
           # reported 528 against 524.
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
