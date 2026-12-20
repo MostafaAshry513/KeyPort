@@ -183,8 +183,11 @@ grammar_row() { # id  file  scope  label
   # old constant for a dump that carries none - and a pass that used the constant reads exactly like a pass that derived,
   # which is a green that tells you nothing. So every F13 row states the bounds it scrolled over, and a run where the
   # derivation did not happen says DERIVATION-NOT-RUN in its own words instead of leaving it to a log line.
-  local deriv="bounds ${PICKER_BOUNDS:-unknown}"
-  case "${PICKER_BOUNDS:-}" in none*|"") deriv="DERIVATION-NOT-RUN (${PICKER_BOUNDS:-no bounds recorded}); the old constant was used" ;; esac
+  # picker_cell() IS THE LIBRARY'S, and it tells three cases apart: the bounds that were scrolled, a first-dump pass where
+  # no scroll was needed, and a run where the old constant was used. My inline version said "the old constant was used" when
+  # PICKER_BOUNDS was empty, which is also what a row found on the picker's first dump looks like - a cell asserting a
+  # fallback that never happened. The fixer caught that; this uses the same helper the five swept scripts use.
+  local deriv; deriv=$(picker_cell)
   row "$1" "$4: a $2 file opens and the app resolves $3 (tab '${tab:-none}', log '${line:-none}'; picker $deriv${PICKER_WHY:+; picker: $PICKER_WHY})" \
     "$ok" "$1.xml; logcat '$PKG' tm line: ${line:-none}; picker $deriv${PICKER_WHY:+; picker: $PICKER_WHY}"
 }

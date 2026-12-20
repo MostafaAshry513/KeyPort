@@ -40,7 +40,13 @@ PYX
 tap_editor() { # dump name -> 0 when the editor was tapped, 1 with EDITOR_TAP_WHY saying why it was not
   EDITOR_TAP_WHY=""
   local name="$1" xy
-  dump "$name" >/dev/null 2>&1 || true
+  # THIS LIBRARY READS THE SCREEN ITSELF. It used to call the driver's dump(), and two of the five drivers that source it -
+  # f19_pair.inc.sh and restore_enc_rows.sh - define no dump() at all, so the call was "command not found" and the tap
+  # silently did not happen. lib_closure_check named both the moment the sweep landed: "sources lib/editor_point.inc.sh,
+  # which calls dump(), and dump() is defined nowhere in that driver's closure". A dependency a driver may not have is not
+  # a dependency; the dump is one adb call and it belongs here.
+  ${ADB:-adb} shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || true
+  ${ADB:-adb} exec-out cat /sdcard/u.xml > "$OUT/$name.xml" 2>/dev/null || true
   if xy=$(editor_xy "$OUT/$name.xml"); then
     ${ADB:-adb} shell input tap $xy; return 0
   fi
