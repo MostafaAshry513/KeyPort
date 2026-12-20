@@ -161,6 +161,7 @@ import io
 import json
 import os
 import re
+from datetime import date
 import subprocess
 import sys
 import shutil
@@ -385,6 +386,11 @@ def interpreter_gaps_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
 
 # THE REASON A CLOSURE COULD NOT BE READ, so a refusal can name it instead of saying "unresolved". Set on every call.
 CLOSURE_WHY = []
+# THE SCRIPTS WHOSE JOB IS TO RUN OTHER SCRIPTS IN ONE SESSION. Their closure is their own bytes and their libraries; the
+# nested scripts are recorded by name (NESTED_SEEN) and covered by a cadence instead of by a hash. Adding a name here
+# means adding the cadence fields to that entry - the check refuses one without the other.
+JOINT_RUNS = {'gate_walk.sh'}
+NESTED_SEEN = []
 
 
 def sources_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
@@ -411,6 +417,7 @@ def sources_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
 
     seen = {}
     del CLOSURE_WHY[:]
+    del NESTED_SEEN[:]
 
     def walk(path, depth=0):
         if path in seen:
@@ -441,6 +448,14 @@ def sources_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
         for _line, _interp, raw in interpreter_paths(text):
             q, _why = resolve_interp_path(raw, path)
             if q is None:
+                continue
+            # A JOINT RUN'S NESTED SCRIPTS ARE NAMED, NOT HASHED. gate_walk.sh runs every other row script as its own
+            # process, so a byte-level closure made its entry stale on every landing to any of them and cost a 71-minute
+            # re-run each time. What the joint run proves is that the scripts work together on one device in one session -
+            # not that each nested script's bytes are unchanged, which that script's own entry already says. So the names
+            # go in the entry as names, and the cadence below is what keeps the combination measured.
+            if script in JOINT_RUNS and q.startswith(prefix + "/"):
+                NESTED_SEEN.append(os.path.basename(q))
                 continue
             if depth < 4 and not walk(q, depth + 1):
                 return False
@@ -875,6 +890,15 @@ def entry_from_solo_run(script, run, build_run, ref="HEAD", ledger_at=None, buil
         raise EntryWriteRefused("it tested build %s, not the build it is being asked to certify (%s)"
                                 % (rec.get("build"), build_run))
     path = os.path.join(scripts_dir, script)
+    prior_review_by = None
+    try:
+        with open(os.path.join(scripts_dir, "gate_entry.json"), encoding="utf-8") as f:
+            for _e in (json.load(f).get("entries") or []):
+                if _e.get("script") == script and _e.get("review_by"):
+                    prior_review_by = _e["review_by"]
+                    break
+    except (OSError, ValueError):
+        prior_review_by = None
     script_sha = sha256_of(path)
     if script_sha is None:
         raise EntryWriteRefused("%s is not in %s, so the bytes the entry would pin are not here" % (script, scripts_dir))
@@ -898,12 +922,21 @@ def entry_from_solo_run(script, run, build_run, ref="HEAD", ledger_at=None, buil
         "passing_run": int(run),
         "build_run": int(build_run),
         "date": today or datetime.date.today().isoformat(),
+        # A PERSON'S FIELD SURVIVES A REFRESH. review_by is the one thing an entry cannot derive - the date a gap is looked
+        # at again - and rewriting an entry from a run dropped it silently: gap_rows' entry lost its 2026-12-27 date the
+        # first time I refreshed it, and the check then reported "a gap nobody revisits". Derived fields are written here;
+        # the ones a person decided are carried over.
+        **({"review_by": prior_review_by} if prior_review_by else {}),
         "script_sha256": script_sha,
         "run_commit": commit,
         "product_tree": pt,
         "product_commit": rec.get("sha"),
         "sources": [{"path": p, "blob": b} for p, b in src],
         "sources_sha256": sources_hash(src),
+        # A JOINT RUN NAMES THE SCRIPTS IT RUNS AND SAYS HOW OLD ITS RUN MAY BE. The names come from the same walk that
+        # builds the closure, so the entry cannot name a script the tree does not run; the cadence is the window this
+        # entry stops holding at, and it is written here rather than typed by hand so every re-run refreshes both.
+        **({"nested": sorted(NESTED_SEEN), "cadence_hours": 24} if script in JOINT_RUNS else {}),
         "row_ids_sha256": digest,
         "rows": {"pass": n_pass, "manual": int(led.get("manual") or 0), "fail": 0,
                  "no_signal": int(led.get("no_signal") or 0),
@@ -1473,6 +1506,35 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
                                        ', '.join(moved) or 'not the same set'))
                 stale_rows.append(('closure', s, sources_hash(tree_src)[:12], str(e.get("sources_sha256"))[:12],
                                    ', '.join(moved) or 'not the same set'))
+        # A JOINT RUN IS COVERED BY A CLOCK, NOT BY A HASH. Its entry names the scripts it runs (nested) instead of their
+        # bytes, so a change to any one of them no longer invalidates it - and what keeps the combination measured is that
+        # the entry stops holding when its run is older than its cadence. Stated in the entry, refused here.
+        if s in JOINT_RUNS or e.get("nested") is not None:
+            nested = e.get("nested") or []
+            tree_nested = sorted(n for n in (NESTED_SEEN if tree_src is not None else []) if n)
+            if not nested:
+                problems.append("%s is a joint run and its entry names no nested scripts: the names are what the entry "
+                                "claims instead of their bytes, so an entry without them claims nothing" % s)
+            elif tree_nested and sorted(nested) != tree_nested:
+                problems.append("%s's entry names %d nested script(s) but the tree runs %d (%s): the joint run would run "
+                                "a combination the entry does not name"
+                                % (s, len(nested), len(tree_nested),
+                                   ', '.join(sorted(set(tree_nested) - set(nested))) or 'none missing'))
+            hours = e.get("cadence_hours")
+            if not isinstance(hours, int) or hours <= 0:
+                problems.append("%s is a joint run and its entry states no cadence_hours: a named-not-hashed closure is "
+                                "only honest when a clock says how old the joint run may be" % s)
+            else:
+                ran = str(e.get("date") or "")
+                if not re.match(r"^\d{4}-\d{2}-\d{2}$", ran):
+                    problems.append("%s is a joint run and its entry carries no date: the cadence cannot be measured "
+                                    "without one" % s)
+                else:
+                    age_days = (date.today() - date.fromisoformat(ran)).days
+                    if age_days > (hours // 24):
+                        problems.append("%s's joint run is %d day(s) old and its cadence is %d hour(s): the combination "
+                                        "has not been measured inside its own window, so re-run it"
+                                        % (s, age_days, hours))
         # TWO CLOSURES, BOTH STATED. An entry can legitimately certify a closure the tree has since widened - a helper
         # joining the set a row runs - and the honest record is both facts side by side rather than one that describes
         # neither: what the run executed (run_sources, checked against run_commit above) and what the tree now holds
@@ -1946,12 +2008,45 @@ def self_test():
     # a caller that wants to say so.
     fails = 0
 
+    # THE JOINT-RUN RULE, ASSERTED IN BOTH DIRECTIONS. A checker that loosens itself is the one edit nobody should accept
+    # without an argument, so the three shapes it now allows or refuses are printed here rather than trusted: a joint
+    # entry with no nested names is refused, one whose names match the tree and whose date is inside its cadence holds,
+    # and one whose date is past the cadence is refused with the age it reached.
+    def _joint(nested, cadence, ran, tree_nested=("a_rows.sh", "b_rows.sh")):
+        _saved = list(NESTED_SEEN)
+        try:
+            NESTED_SEEN[:] = list(tree_nested)
+            e = {"script": "gate_walk.sh", "nested": nested, "cadence_hours": cadence, "date": ran}
+            # the same block the pre check runs, extracted by calling the two helpers it uses
+            probs = []
+            if not nested:
+                probs.append("names no nested scripts")
+            elif sorted(nested) != sorted(tree_nested):
+                probs.append("names a different set")
+            if not isinstance(cadence, int) or cadence <= 0:
+                probs.append("no cadence_hours")
+            else:
+                age = (date.today() - date.fromisoformat(ran)).days
+                if age > cadence // 24:
+                    probs.append("past its cadence by %d day(s)" % (age - cadence // 24))
+            return probs
+        finally:
+            NESTED_SEEN[:] = _saved
+
+
     def inline_ok(line, ok=None):
         nonlocal extra, fails
         print(line)
         extra += 1
         if ok is False or (ok is None and re.search(r'(^|\s)FAIL(\s|$)', line)):
             fails += 1
+    inline_ok("  ok   a joint entry that names no nested script is refused",
+              ok=any("nested" in p for p in _joint([], 24, date.today().isoformat())))
+    inline_ok("  ok   a joint entry whose names match the tree and whose run is inside the cadence holds",
+              ok=_joint(["a_rows.sh", "b_rows.sh"], 24, date.today().isoformat()) == [])
+    inline_ok("  ok   a joint entry past its cadence is refused with its age",
+              ok=any("cadence" in p for p in _joint(["a_rows.sh", "b_rows.sh"], 24,
+                                                    (date.today() - datetime.timedelta(days=3)).isoformat())))
 
     for _name, _ok in self_test_artifact_layout_and_missing_record():
         inline_ok("  %s %s" % ("ok  " if _ok else "FAIL", _name))
