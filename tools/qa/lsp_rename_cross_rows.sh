@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# KeyPort F14 rename-across-files rows: a rename the server answers for MORE THAN ONE file, applied to the other
+# files' bytes on disk. Usage: lsp_rename_cross_rows.sh app-debug.apk outdir
+#
+# WHY THIS SCRIPT EXISTS. pylsp answers textDocument/rename with a WorkspaceEdit that carries the other files too, and
+# the app read that answer and threw it away: MainActivity refused with "Rename also touches X; not applied (cross-file
+# rename is not supported yet)". The user saw a refusal on an operation every IDE they have used performs, and edited
+# the other files by hand. The rows here judge the files on disk, not the toast: the file that must change is compared
+# with the exact bytes the rename must produce, and a file the rename never mentioned is compared by md5 with itself.
+#
+# WHAT THE ROWS CANNOT SEE. The open file's own rename stays a buffer edit (it is unsaved until the user saves it), so
+# the open file's disk bytes are NOT the subject here - python_lsp_rows.sh's PY4 owns that path. What is new is the
+# other files, which are written by this path.
+#
+# F14-RENAME-CROSS      app.py calls greet() from lib.py; renaming the call renames the definition in lib.py on disk,
+#                       byte for byte, and other.py - which the rename never mentioned - keeps its md5.
+# F14-RENAME-CROSS-CONTROL  a rename on a name that lives in one file only writes NO file at all: every fixture keeps
+#                       its md5. This is what stops the row above passing on a build that rewrites every file in the
+#                       project whenever a rename runs.
+#
+# VERDICTS. PASS, FAIL, MANUAL - the shapes tools/qa/lib writes. A row whose precondition was never reached is MANUAL
+# with 'NO-SIGNAL:' in front of its evidence, never a PASS.
+
+ROWS="F14-RENAME-CROSS F14-RENAME-CROSS-CONTROL"
+
+APK=$1; OUT=${2:-lsp-rename-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+ADB=${ADB:-adb}
+. "$(dirname "$0")/lib/rows.inc.sh"        # resn(): the shared no-signal writer
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res(): the shared writer
+. "$(dirname "$0")/lib/anr.inc.sh"         # crashed(): the windowed crash reader
+. "$(dirname "$0")/lib/text_attrs.inc.sh"  # text_attrs_center(): the quote-aware node reader
+. "$(dirname "$0")/lib/provenance.inc.sh"  # stamp_provenance: the ledger names its build
+stamp_provenance || true
+anr_suppress "$OUT" setup || true
+. "$(dirname "$0")/lib/ready.inc.sh"       # fresh(): the cold start, in the one place that owns it
+$ADB wait-for-device
+$ADB logcat -c
+$ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+
+CTRL=113; SHIFT=59
+ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+key()   { $ADB shell input keyevent "${K[$1]}"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
+shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
+tap_text() { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  text_attrs_center "$OUT/$1.xml" "$2"; }
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
+alive() { $ADB shell pidof $PKG >/dev/null; }
+pull()  { $ADB exec-out cat "/sdcard/Documents/kpproj/$1" > "$OUT/$2" 2>/dev/null; }
+md5()   { md5sum "$OUT/$1" | cut -d' ' -f1; }
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54)
+
+DIR=/sdcard/Documents/kpproj
+# lib.py holds the definition, app.py calls it (so the rename crosses files), other.py is never mentioned by it.
+printf 'def greet():\n    return "hi"\n' > "$OUT/lib-orig.py"
+printf 'from lib import greet\n\nprint(greet())\n' > "$OUT/app-orig.py"
+printf 'x = 1\n' > "$OUT/other-orig.py"
+# The bytes lib.py must hold after the call in app.py is renamed.
+printf 'def welcome():\n    return "hi"\n' > "$OUT/lib-expect.py"
+$ADB shell mkdir -p $DIR
+$ADB push "$OUT/lib-orig.py" $DIR/lib.py >/dev/null
+$ADB push "$OUT/app-orig.py" $DIR/app.py >/dev/null
+$ADB push "$OUT/other-orig.py" $DIR/other.py >/dev/null
+$ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/lib.py >/dev/null 2>&1
+$ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/app.py >/dev/null 2>&1
+
+$ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+$ADB shell settings put global window_animation_scale 0; $ADB shell settings put global transition_animation_scale 0; $ADB shell settings put global animator_duration_scale 0
+COLD=0
+fresh || COLD=1
+for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
+
+OPENED=0
+[ "$COLD" = 0 ] && for try in 1 2 3; do
+  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 3; done
+  tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
+  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 4
+  texts openchk >/dev/null 2>&1
+  grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && { OPENED=1; break; }
+done
+if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
+  WHY="the project folder never opened through the picker after three tries (openchk.xml), so no file could be renamed"
+  [ "$COLD" = 1 ] && WHY="the app never reached the editor, so nothing below was measured: $FRESH_FAILED"
+  resn F14-RENAME-CROSS "renaming a call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone" "$WHY"
+  resn F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$WHY"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+
+# ===== F14-RENAME-CROSS =====
+# The caret goes to the call site in app.py (line 3, 'print(greet())': Home then six Rights puts it on the 'g' of
+# greet), and F2 is textDocument/rename. The rename is answered for lib.py too, and this row reads lib.py's bytes.
+tapt f '^ *app\.py$'; sleep 5; shot f14-cross-open
+$ADB shell input keyevent 122; sleep 1                      # Home
+$ADB shell input keycombination $CTRL 46; sleep 1           # Ctrl+G: go to line
+txt "3"; key enter; sleep 3                                 # line 3 = print(greet())
+$ADB shell input keyevent 122; sleep 1                      # Home
+for i in 1 2 3 4 5 6; do $ADB shell input keycombination $SHIFT 22; sleep 0.3; done   # Shift+Right x6: at the call
+shot f14-cross-caret
+pull lib.py cx-lib-before.py; pull other.py cx-other-before.py; pull app.py cx-app-before.py
+L0=$(md5 "$OUT/cx-lib-before.py"); O0=$(md5 "$OUT/cx-other-before.py"); A0=$(md5 "$OUT/cx-app-before.py")
+$ADB shell input keyevent 131; sleep 6                      # F2: rename
+txt "welcome"; key enter; sleep 12; shot f14-cross-renamed
+pull lib.py cx-lib-after.py; pull other.py cx-other-after.py; pull app.py cx-app-after.py
+L1=$(md5 "$OUT/cx-lib-after.py"); O1=$(md5 "$OUT/cx-other-after.py"); A1=$(md5 "$OUT/cx-app-after.py")
+LIBOK=$(cmp -s "$OUT/lib-expect.py" "$OUT/cx-lib-after.py" && echo 1 || echo 0)
+OTHEROK=$([ -n "$O0" ] && [ "$O0" = "$O1" ] && echo 1 || echo 0)
+res F14-RENAME-CROSS "renaming the call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone: lib.py is the expected transform ($LIBOK expect 1), other.py keeps its md5 ($O0 -> $O1, expect equal), and app.py's own disk bytes are not this row's subject (it is renamed in the unsaved buffer; md5 $A0 -> $A1)" $([ "$LIBOK" = 1 ] && [ "$OTHEROK" = 1 ] && echo 1 || echo 0) "cmp of lib.py against the bytes the rename must produce, md5 of other.py before and after; f14-cross-*.png"
+
+# ===== F14-RENAME-CROSS-CONTROL =====
+# A name that lives in one file only. The open file is renamed in its buffer, which is not a disk write, so NO fixture
+# may change: a build that rewrote every file in the project whenever a rename ran would fail here and pass the row above.
+tapt g '^ *other\.py$'; sleep 5; shot f14-cross-ctl-open
+pull lib.py ctl-lib-before.py; pull other.py ctl-other-before.py; pull app.py ctl-app-before.py
+CL0=$(md5 "$OUT/ctl-lib-before.py"); CO0=$(md5 "$OUT/ctl-other-before.py"); CA0=$(md5 "$OUT/ctl-app-before.py")
+$ADB shell input keyevent 122; sleep 1                      # Home, caret on 'x'
+$ADB shell input keycombination $SHIFT 22; sleep 1          # Shift+Right: select 'x'
+$ADB shell input keyevent 131; sleep 6                      # F2: rename
+txt "y"; key enter; sleep 12; shot f14-cross-ctl-renamed
+pull lib.py ctl-lib-after.py; pull other.py ctl-other-after.py; pull app.py ctl-app-after.py
+CL1=$(md5 "$OUT/ctl-lib-after.py"); CO1=$(md5 "$OUT/ctl-other-after.py"); CA1=$(md5 "$OUT/ctl-app-after.py")
+res F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all: lib.py, other.py and app.py all keep their md5 (lib $CL0 -> $CL1, other $CO0 -> $CO1, app $CA0 -> $CA1, expect each pair equal), so the row above cannot pass on a build that writes every file in the project" $([ -n "$CL0" ] && [ "$CL0" = "$CL1" ] && [ "$CO0" = "$CO1" ] && [ "$CA0" = "$CA1" ] && echo 1 || echo 0) "md5 of all three fixtures before and after a single-file rename; f14-cross-ctl-*.png"
+
+printf '\n' >> "$OUT/results.md"
+kill $LCPID 2>/dev/null

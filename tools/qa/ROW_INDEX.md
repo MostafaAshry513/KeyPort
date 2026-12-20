@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 489 carry a guard, 250 derived, 239 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 72 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1500 rows below, 715 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 764 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1504 rows below, 709 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 774 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -448,16 +448,20 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F13BROKEN | f13_grammar_rows.sh | 233 | asserting | - | GRAMMARS_BROKEN | - |
 | F13BROKEN | f13_grammar_rows.sh | 238 | asserting | - | GRAMMARS_BROKEN (proximity) | - |
 | F13CTL | f13_grammar_rows.sh | 259 | control | grammars-absent.patch | GRAMMAR_OFF | - |
-| F14-DEFINITION | run_f01_f22.sh | 1782 | manual | - | SAF_NAMED (proximity) | F14 |
-| F14-DEFINITION | run_f01_f22.sh | 1784 | asserting | - | SAF_NAMED (proximity) | F14 |
-| F14-FORMAT | run_f01_f22.sh | 1829 | manual | - | FM (proximity) | F14 |
-| F14-FORMAT | run_f01_f22.sh | 1831 | manual | - | FB | F14 |
-| F14-FORMAT | run_f01_f22.sh | 1833 | asserting | - | FB | F14 |
-| F14-HOVER | run_f01_f22.sh | 1774 | manual | - | SAF_NAMED (proximity) | F14 |
-| F14-HOVER | run_f01_f22.sh | 1776 | asserting | - | SAF_NAMED (proximity) | F14 |
-| F14-RENAME | run_f01_f22.sh | 1788 | manual | - | SAF_NAMED (proximity) | F14 |
-| F14-RENAME | run_f01_f22.sh | 1792 | manual | - | RDLG | F14 |
-| F14-RENAME | run_f01_f22.sh | 1795 | asserting | - | RDLG | F14 |
+| F14-DEFINITION | run_f01_f22.sh | 1782 | manual | - | SAF_NAMED (proximity) | - |
+| F14-DEFINITION | run_f01_f22.sh | 1784 | asserting | - | SAF_NAMED (proximity) | - |
+| F14-FORMAT | run_f01_f22.sh | 1829 | manual | - | FM (proximity) | - |
+| F14-FORMAT | run_f01_f22.sh | 1831 | manual | - | FB | - |
+| F14-FORMAT | run_f01_f22.sh | 1833 | asserting | - | FB | - |
+| F14-HOVER | run_f01_f22.sh | 1774 | manual | - | SAF_NAMED (proximity) | - |
+| F14-HOVER | run_f01_f22.sh | 1776 | asserting | - | SAF_NAMED (proximity) | - |
+| F14-RENAME | run_f01_f22.sh | 1788 | manual | - | SAF_NAMED (proximity) | - |
+| F14-RENAME | run_f01_f22.sh | 1792 | manual | - | RDLG | - |
+| F14-RENAME | run_f01_f22.sh | 1795 | asserting | - | RDLG | - |
+| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 91 | manual | - | - | F14 |
+| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 114 | asserting | - | - | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 92 | manual | - | - | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 128 | asserting | - | - | F14 |
 | F15-PREVIEW | run_f01_f22.sh | 1592 | asserting | - | - | ambiguous (F15, F16) |
 | F15-SNIPPET | run_f01_f22.sh | 1807 | manual | - | RDLG (proximity) | ambiguous (F15, F16) |
 | F15-SNIPPET | run_f01_f22.sh | 1809 | asserting | - | RDLG (proximity) | ambiguous (F15, F16) |

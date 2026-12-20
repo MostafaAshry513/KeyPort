@@ -4268,21 +4268,72 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 val plan = LspFeatures.renamePlan(we, uri)
                 val ed = plan.current
                 val renamed = LspFeatures.applyRename(snap, we, uri)
-                runOnUiThread {
-                    if (ed.isNullOrEmpty() || renamed == null) { lspSay("rename", "empty", l, c, uri, snap); toast("Rename not possible here"); return@runOnUiThread }
-                    if (plan.otherFiles.isNotEmpty()) {
-                        val names = plan.otherFiles.take(3).joinToString { it.substringAfterLast('/') } +
-                            if (plan.otherFiles.size > 3) " and ${plan.otherFiles.size - 3} more" else ""
-                        lspSay("rename", "crossfile", l, c, uri, snap, "files=" + plan.otherFiles.size)
-                        toast("Rename also touches $names; not applied (cross-file rename is not supported yet)")
-                        return@runOnUiThread
-                    }
-                    val applied = Fresh.ifUnchanged(snap, doc.content.toString()) {
+                if (ed.isNullOrEmpty() || renamed == null) {
+                    lspSay("rename", "empty", l, c, uri, snap)
+                    runOnUiThread { toast("Rename not possible here") }
+                    return@lspPython
+                }
+                // THE OPEN FILE FIRST, and only then the others: a stale buffer has to stop the whole rename, not
+                // half of it. The server answers a cross-file rename with the open file's text among the changes, so
+                // this is the same apply it always did, and the other files follow the same rules the folder replace
+                // uses - an unsaved tab is left alone, and what could not be written is named.
+                val applied = runOnUiThreadResult {
+                    Fresh.ifUnchanged(snap, doc.content.toString()) {
                         doc.content.replace(0, doc.content.length, renamed)
-                        toast("Renamed (${ed.size} edits)")
-                    }
-                    if (applied == null) { lspSay("rename", "stale", l, c, uri, snap, "edits=" + ed.size); toast("Rename not applied: the file changed meanwhile. Run it again") }
-                    else lspSay("rename", "ok", l, c, uri, snap, "edits=" + ed.size)
+                        true
+                    } ?: false
+                }
+                if (!applied) {
+                    lspSay("rename", "stale", l, c, uri, snap, "edits=" + ed.size)
+                    runOnUiThread { toast("Rename not applied: the file changed meanwhile. Run it again") }
+                    return@lspPython
+                }
+                if (plan.otherFiles.isEmpty()) {
+                    lspSay("rename", "ok", l, c, uri, snap, "edits=" + ed.size)
+                    runOnUiThread { toast("Renamed (${ed.size} edits)") }
+                    return@lspPython
+                }
+                // READ AND TRANSFORM EVERYTHING FIRST, WRITE AFTERWARDS. A file that cannot be read or whose text
+                // the server's edit does not fit is found before anything is written, so the rename is not half on
+                // disk while the rest is still being decided.
+                class Pending(val uri: String, val label: String, val old: ByteArray, val new: ByteArray)
+                val pending = ArrayList<Pending>()
+                val skips = ArrayList<Pair<String, ProjectReplace.Skip>>()
+                for (u in plan.otherFiles) {
+                    val label = u.substringAfterLast('/')
+                    try {
+                        val parsed = Uri.parse(u)
+                        val dirtyOpen = runOnUiThreadResult { docs.any { d -> d.dirty && d.uri?.toString() == u } }
+                        if (dirtyOpen) { skips.add(label to ProjectReplace.Skip.UNSAVED); continue }
+                        val raw = contentResolver.openInputStream(parsed)?.use { readLimited(it, ProjectReplace.MAX_FILE_BYTES) }
+                        if (raw == null) { skips.add(label to ProjectReplace.Skip.WRITE_FAILED); continue }
+                        val dec = EncodingTools.decode(raw)
+                        val out = LspFeatures.applyRename(dec.text, we, u)
+                        if (out == null) { skips.add(label to ProjectReplace.Skip.CHANGED_SINCE_PLAN); continue }
+                        pending.add(Pending(u, label, raw, EncodingTools.encode(out, dec.info)))
+                    } catch (e: Throwable) { skips.add(label to ProjectReplace.Skip.WRITE_FAILED) }
+                }
+                // ONE SNAPSHOT FOR THE WHOLE RENAME, and only the files that actually reached the disk: an undo that
+                // put two of three files back would leave the project with two spellings of the same name, which is
+                // worse than no undo at all. The snapshot is the unit; undoReplace verifies every file in it before
+                // it writes any of them.
+                val entries = ArrayList<ReplaceUndo.Entry>()
+                val written = ArrayList<String>()
+                for (p in pending) {
+                    try {
+                        val os = contentResolver.openOutputStream(Uri.parse(p.uri), "wt")
+                        if (os == null) { skips.add(p.label to ProjectReplace.Skip.WRITE_FAILED); continue }
+                        os.use { it.write(p.new) }
+                        entries.add(ReplaceUndo.Entry(false, p.uri, p.label, p.old, p.new))
+                        written.add(p.label)
+                    } catch (e: Throwable) { skips.add(p.label to ProjectReplace.Skip.WRITE_FAILED) }
+                }
+                if (entries.isNotEmpty()) undoStore.save(entries)
+                skips.forEach { (label, why) -> logSaid("replace.skip", ProjectReplace.skipLine(label, why)) }
+                lspSay("rename", "crossfile", l, c, uri, snap, "files=" + written.size + " skipped=" + skips.size)
+                runOnUiThread {
+                    val names = written.take(3).joinToString(", ") + if (written.size > 3) " and ${written.size - 3} more" else ""
+                    toast("Renamed here (unsaved) and in ${written.size} files: $names" + ProjectReplace.skipNote(skips.map { it.first }) + ". Undo: palette 'Undo Last Replace'")
                 }
             }
         }
@@ -5130,22 +5181,45 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (!undoStore.exists()) { say("undo.nothing", "Nothing to undo"); return }
         toast("Undoing last replace...")
         Thread {
-            var ok = 0; var skipped = 0
-            val back = ArrayList<Pair<ReplaceUndo.Entry, String>>()
-            for (e in undoStore.load()) {
-                try {
+            val plan = undoStore.load()
+            // VERIFY EVERY FILE BEFORE WRITING ANY. A snapshot is one user action - a replace across the folder, or
+            // one cross-file rename - and putting back the files that happen to still match while leaving the rest
+            // would leave the project with two spellings of the same name. That is worse than refusing: the user can
+            // see a refusal, and cannot see half an undo. So one file that moved blocks the whole level, and the
+            // snapshot stays where it is.
+            var blocked = ""
+            for (e in plan) {
+                blocked = try {
                     val dirtyOpen = runOnUiThreadResult {
                         docs.any { d -> d.dirty && ((!e.remote && d.uri?.toString() == e.src) || (e.remote && d.remote == e.src)) }
                     }
-                    if (dirtyOpen) { skipped++; continue }
-                    if (e.remote) {
-                        val (cur, _) = remoteFs.readBytes(e.src)
-                        if (!cur.contentEquals(e.new)) { skipped++; continue }
-                        remoteFs.writeBytes(e.src, e.old)
-                    } else {
+                    when {
+                        dirtyOpen -> "${e.label}: it has an unsaved tab"
+                        e.remote -> {
+                            val (cur, _) = remoteFs.readBytes(e.src)
+                            if (cur.contentEquals(e.new)) "" else "${e.label}: it changed since"
+                        }
+                        else -> {
+                            val cur = contentResolver.openInputStream(Uri.parse(e.src))?.use { readLimited(it, ProjectReplace.MAX_FILE_BYTES) }
+                            if (cur != null && cur.contentEquals(e.new)) "" else "${e.label}: it changed since"
+                        }
+                    }
+                } catch (t: Throwable) { "${e.label}: it could not be read" }
+                if (blocked.isNotEmpty()) break
+            }
+            if (blocked.isNotEmpty()) {
+                logSaid("undo.blocked", blocked)
+                runOnUiThread { toast("Nothing was restored - $blocked. The undo is kept") }
+                return@Thread
+            }
+            var ok = 0
+            var skipped = 0
+            val back = ArrayList<Pair<ReplaceUndo.Entry, String>>()
+            for (e in plan) {
+                try {
+                    if (e.remote) remoteFs.writeBytes(e.src, e.old)
+                    else {
                         val uri = Uri.parse(e.src)
-                        val cur = contentResolver.openInputStream(uri)?.use { readLimited(it, ProjectReplace.MAX_FILE_BYTES) }
-                        if (cur == null || !cur.contentEquals(e.new)) { skipped++; continue }
                         val os = contentResolver.openOutputStream(uri, "wt")
                         if (os == null) { skipped++; continue }
                         os.use { it.write(e.old) }
@@ -5155,8 +5229,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 } catch (t: Throwable) { skipped++ }
             }
             // One level per undo: the newest snapshot goes only when every file it recorded was restored, so a
-            // partly-skipped level is retried rather than skipped over, and the next undo reaches the replace before it.
-            if (skipped == 0) undoStore.drop()
+            // partly-written level is retried rather than skipped over, and the next undo reaches the level before it.
+            if (skipped == 0 && ok == plan.size) undoStore.drop()
             runOnUiThread {
                 for ((e, text) in back) {
                     docs.firstOrNull { d -> !d.dirty && ((!e.remote && d.uri?.toString() == e.src) || (e.remote && d.remote == e.src)) }?.let { d ->
@@ -5165,8 +5239,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                         if (e.remote) d.remoteMtime = runCatching { remoteFs.mtime(e.src) }.getOrDefault(0L)
                     }
                 }
-                val skipNote = if (skipped > 0) ", $skipped skipped (edited since the replace)" else ""
-                val more = if (undoStore.exists()) ". Undo again for the replace before it" else ""
+                val skipNote = if (skipped > 0) ", $skipped could not be written" else ""
+                val more = if (undoStore.exists()) ". Undo again for the one before it" else ""
                 toast("Restored $ok files$skipNote$more")
             }
         }.start()
