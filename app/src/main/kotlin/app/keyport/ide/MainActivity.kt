@@ -465,6 +465,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Cmd("Git: Diff Current File", "") { docs.getOrNull(active)?.remote?.let { r -> gitRun("Diff") { git.diffFile(remoteFs.cwd, r) } } },
         Cmd("Git: Diff View (working tree vs HEAD)", "Alt+D") { openDiffView() },
         Cmd("Git: Commit Staged", "") { promptInput("Commit message (staged)") { m -> gitRun("Commit staged") { git.commitStaged(remoteFs.cwd, m) } } },
+        // Amend rewrites HEAD. On a branch whose commits are already on the server that rewrite needs a force push, and a
+        // plain push is refused afterwards - so the document this opens is titled with that consequence instead of
+        // leaving the user to discover it at the next push. The title is the surface because the body is an editor
+        // buffer that nothing but a human reads.
+        Cmd("Git: Amend Last Commit...", "") { promptInput("Amend message") { m -> amendLast(m) } },
         Cmd("Git: Switch Branch...", "") { gitBranches() },
         Cmd("Git: New Branch...", "") { promptInput("New branch name") { n -> gitRun("New branch") { git.createBranch(remoteFs.cwd, n) } } },
         Cmd("Git: Stash Changes", "") { gitRun("Stash") { git.stashPush(remoteFs.cwd) } },
@@ -4376,6 +4381,33 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     }
 
     private fun shq(s: String) = "'" + s.replace("'", "'\\''") + "'"
+    /**
+     * Rewrite the last commit's message and say, in the document's own name, whether that rewrite is already published.
+     *
+     * The unpushed case is the ordinary one: the commit is local, the amend replaces it, nothing else changes. The
+     * pushed case is the one that bites - the amend succeeds, the next push is refused as a non-fast-forward, and the
+     * user has no way to connect the refusal to the amend they ran ten minutes earlier. So the title names the
+     * consequence, and `--force-with-lease` rather than `--force` because a lease is what keeps a colleague's work from
+     * being overwritten by this rewrite.
+     */
+    private fun amendLast(msg: String) {
+        toast("Amend...")
+        Thread {
+            try {
+                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val ahead = git.unpushedCount(remoteFs.cwd)
+                val out = git.amend(remoteFs.cwd, msg)
+                val pushed = ahead == 0
+                // Debug builds only, same gate as the other diagnostics in this file. The row that covers the pushed
+                // case reads this line rather than the document's title: a title is a tab label that a narrow screen
+                // truncates, and a row that greps a truncated label would pass on a build that never said it.
+                if (perfLog) android.util.Log.i("KeyPort", "git amend: already-pushed=$pushed ahead=${ahead ?: -1} needs=force-with-lease")
+                val title = if (pushed) "git Amend (already pushed: pushing needs --force-with-lease).txt" else "git Amend.txt"
+                runOnUiThread { showText(title, out.ifBlank { "(no output)" }) }
+            } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+        }.start()
+    }
+
 
     private fun gitBranches() {
         Thread {

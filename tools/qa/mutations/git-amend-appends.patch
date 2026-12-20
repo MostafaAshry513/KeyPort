@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/GitRemote.kt b/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
+index 943e9435..a86a2683 100644
+--- a/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
++++ b/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
+@@ -60,7 +60,7 @@ class GitRemote(private val exec: (String) -> String) {
+      * only runs the command, because a git wrapper that hides a history rewrite behind a successful-looking message is
+      * how a user loses a commit they thought they were editing.
+      */
+-    fun amend(dir: String, msg: String) = git(dir, "commit --amend -m ${q(msg)}")
++    fun amend(dir: String, msg: String) = git(dir, "commit -m ${q(msg)}")
+ 
+     /**
+      * How many commits HEAD is ahead of its upstream, or null when the branch has no upstream at all.

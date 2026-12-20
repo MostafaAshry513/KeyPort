@@ -35,6 +35,11 @@ gitcmd_order_ok() { # newest-node  older-node -> both present, and the newest ap
   { [ -n "$1" ] && [ -n "$2" ] && [ "$1" -lt "$2" ]; } && echo 1 || echo 0; }
 gitcmd_title_ok() { # occurrences-of-title -> the document named after the hash was opened
   { [ "${1:-0}" -ge 1 ]; } && echo 1 || echo 0; }
+gitcmd_amend_ok() { # subject want count-after count-want tree-after tree-before prev-after prev-before
+  # An amend of the message alone: the recorded subject is the new one, the commit count did not move, the tree object is
+  # the object it already was, and the commit before HEAD is still the commit before HEAD. A build that appends a commit
+  # instead of amending fails the count and the previous subject; a build that amends and rewrites the tree fails the tree.
+  { [ -n "$1" ] && [ "$1" = "$2" ] && [ "$3" = "$4" ] && [ "$5" = "$6" ] && [ "$7" = "$8" ]; } && echo 1 || echo 0; }
 gitcmd_commit_ok() { # subject want count-after count-want porcelain-lines head-has
   # The only thing that can say a commit happened is the repository: the message is what git recorded, the count moved
   # by exactly one, nothing is left in the working tree, and the line the fixture appended is in HEAD's copy of the file.
@@ -226,6 +231,60 @@ else
   res GITCMD-COMMIT "the git palette's commit row commits the tracked change: the repository's newest subject is the message typed ('$MSG'), the count moved by one, the working tree is clean, and HEAD's log.txt carries the appended line" \
     $(gitcmd_commit_ok "$SUBJ" "$MSG" "$AFTER" "$((BEFORE + 1))" "$PORC" "$HEADHAS") \
     "server: HEAD subject '${SUBJ:-none}', commits $BEFORE -> ${AFTER:-?}, dirty entries after: ${PORC:-?}, 'four' in HEAD:log.txt x${HEADHAS:-0}; frame gitcmd-commit-prompt.png"
+fi
+
+# ===== the amend route: HEAD's message changes, its tree does not, and a published commit says so =====
+# CASE 1, a local commit. Amend replaces HEAD: the count does not move, the subject does, and the tree object is the one
+# it already was - amending a message must not touch a file. The app also logs which case it took, in a debug build only,
+# because the row that covers the published case cannot read a tab title a narrow screen truncates.
+MSG_A="gitcmd amended GITCMD44"
+TREE_B=$(SRV rev-parse 'HEAD^{tree}' 2>/dev/null)
+CNT_B=$(SRV rev-list --count HEAD 2>/dev/null)
+PREV_B=$(SRV log -1 --skip=1 --pretty=%s 2>/dev/null)
+markl; palcmd "Git: Amend Last Commit"; sleep 3; hidekb; dump gamend; shot gitcmd-amend-prompt
+if [ ! -s "$OUT/gamend.xml" ] || ! grep -q 'Amend message' "$OUT/gamend.xml"; then
+  resn GITCMD-AMEND "the palette's amend row rewrites HEAD's message: the subject is the message typed ('$MSG_A'), the commit count did not move, and the tree is the one it already was" \
+    "gamend.xml carries no 'Amend message' prompt, so the route was never entered (commits before: $CNT_B, HEAD was '$PREV_B')"
+else
+  txt "$MSG_A"; key enter; sleep 8
+  SUBJ_A=$(SRV log -1 --pretty=%s 2>/dev/null)
+  CNT_A=$(SRV rev-list --count HEAD 2>/dev/null)
+  TREE_A=$(SRV rev-parse 'HEAD^{tree}' 2>/dev/null)
+  PREV_A=$(SRV log -1 --skip=1 --pretty=%s 2>/dev/null)
+  LOG_A=$(logtail | grep -c 'git amend: already-pushed=false')
+  res GITCMD-AMEND "the palette's amend row rewrites HEAD's message: the subject is the message typed ('$MSG_A'), the commit count did not move, the tree object is unchanged, and the commit before HEAD is the same one" \
+    $( [ "$(gitcmd_amend_ok "$SUBJ_A" "$MSG_A" "$CNT_A" "$CNT_B" "$TREE_A" "$TREE_B" "$PREV_A" "$PREV_B")" = 1 ] && [ "$LOG_A" -ge 1 ] && echo 1 || echo 0 ) \
+    "server: HEAD subject '${SUBJ_A:-none}', commits $CNT_B -> ${CNT_A:-?}, tree ${TREE_B:-?} -> ${TREE_A:-?}, HEAD~1 '${PREV_A:-none}'; app log 'already-pushed=false' x$LOG_A; frame gitcmd-amend-prompt.png"
+fi
+
+# CASE 2, a commit that is already on a server. The amend still succeeds and the next plain push is refused, so the app
+# has to say which case it took: the row reads that line, and reads the server for the same facts as case 1.
+REMOTE=/home/qa/gitcmd-remote.git
+sudo -u qa bash -c "rm -rf $REMOTE && git init -q --bare $REMOTE && cd /home/qa/gitcmd && (git remote remove origin 2>/dev/null || true) && git remote add origin $REMOTE && git push -q -u origin HEAD" >/dev/null 2>&1
+AHEAD=$(SRV rev-list --count '@{u}..HEAD' 2>/dev/null)
+MSG_P="gitcmd amended pushed GITCMD45"
+if [ "${AHEAD:-x}" != 0 ]; then
+  resn GITCMD-AMEND-PUSHED "an amend on a branch whose HEAD is already published says so: the app reports the pushed case and the repository keeps its commit count" \
+    "the fixture could not be put in the published state (rev-list @{u}..HEAD = '${AHEAD:-none}'), so the case was never reached"
+else
+  TREE_PB=$(SRV rev-parse 'HEAD^{tree}' 2>/dev/null)
+  CNT_PB=$(SRV rev-list --count HEAD 2>/dev/null)
+  PREV_PB=$(SRV log -1 --skip=1 --pretty=%s 2>/dev/null)
+  markl; palcmd "Git: Amend Last Commit"; sleep 3; hidekb; dump gamendp; shot gitcmd-amend-pushed
+  if [ ! -s "$OUT/gamendp.xml" ] || ! grep -q 'Amend message' "$OUT/gamendp.xml"; then
+    resn GITCMD-AMEND-PUSHED "an amend on a branch whose HEAD is already published says so: the app reports the pushed case and the repository keeps its commit count" \
+      "gamendp.xml carries no 'Amend message' prompt, so the published case was never entered (ahead: $AHEAD)"
+  else
+    txt "$MSG_P"; key enter; sleep 8
+    SUBJ_P=$(SRV log -1 --pretty=%s 2>/dev/null)
+    CNT_P=$(SRV rev-list --count HEAD 2>/dev/null)
+    TREE_P=$(SRV rev-parse 'HEAD^{tree}' 2>/dev/null)
+    PREV_P=$(SRV log -1 --skip=1 --pretty=%s 2>/dev/null)
+    LOG_P=$(logtail | grep -c 'git amend: already-pushed=true')
+    res GITCMD-AMEND-PUSHED "an amend on a branch whose HEAD is already published still amends it (subject '$MSG_P', count $CNT_PB -> ${CNT_P:-?}, tree unchanged), and the app says the push will need --force-with-lease instead of leaving it to the next push to refuse" \
+      $( [ "$(gitcmd_amend_ok "$SUBJ_P" "$MSG_P" "$CNT_P" "$CNT_PB" "$TREE_P" "$TREE_PB" "$PREV_P" "$PREV_PB")" = 1 ] && [ "$LOG_P" -ge 1 ] && echo 1 || echo 0 ) \
+      "server: HEAD subject '${SUBJ_P:-none}', commits $CNT_PB -> ${CNT_P:-?}, tree ${TREE_PB:-?} -> ${TREE_P:-?}, HEAD~1 '${PREV_P:-none}'; app log 'already-pushed=true' x$LOG_P; frame gitcmd-amend-pushed.png"
+  fi
 fi
 
 # The stub leg states what it is for: the mutation drops the subject field, so the two rows that read the subject must

@@ -51,6 +51,27 @@ class GitRemote(private val exec: (String) -> String) {
     fun stage(dir: String, path: String) = git(dir, "add -- ${q(path)}")
     fun unstage(dir: String, path: String) = git(dir, "reset -q HEAD -- ${q(path)}")
     fun commitStaged(dir: String, msg: String) = git(dir, "commit -m ${q(msg)}")
+
+    /**
+     * Rewrite the last commit's message, keeping the tree it recorded.
+     *
+     * `--amend` replaces HEAD, so on a branch whose HEAD is already on the server this rewrites published history and
+     * the next plain `push` is refused. The caller says so in its own words (see MainActivity.amendLast); this function
+     * only runs the command, because a git wrapper that hides a history rewrite behind a successful-looking message is
+     * how a user loses a commit they thought they were editing.
+     */
+    fun amend(dir: String, msg: String) = git(dir, "commit --amend -m ${q(msg)}")
+
+    /**
+     * How many commits HEAD is ahead of its upstream, or null when the branch has no upstream at all.
+     *
+     * 0 means every commit on this branch is already published, which is the case where amending needs a force push.
+     * `gitOut` throws on a non-zero exit, and `rev-list @{u}..HEAD` exits non-zero when there is no upstream, so the
+     * null is that case rather than a guess: "no upstream" and "nothing to push" are different answers and the caller
+     * must be able to tell them apart.
+     */
+    fun unpushedCount(dir: String): Int? =
+        try { gitOut(dir, "rev-list --count @{u}..HEAD").trim().toIntOrNull() } catch (e: Throwable) { null }
     fun stagedDiff(dir: String, path: String) = git(dir, "diff --cached --no-color -U3 -- ${q(path)}")
     /** [notInHead]: file is new (untracked, or staged but never committed): unstage it if needed, then delete it. */
     /**

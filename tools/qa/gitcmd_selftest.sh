@@ -38,6 +38,11 @@ ck "a count that did not move is not a commit" "$(gitcmd_commit_ok 'm' 'm' 2 3 0
 ck "a change left in the working tree is not the commit" "$(gitcmd_commit_ok 'm' 'm' 3 3 1 1)" 0
 ck "the appended line missing from HEAD is not the commit" "$(gitcmd_commit_ok 'm' 'm' 3 3 0 0)" 0
 ck "an empty subject never matches" "$(gitcmd_commit_ok '' 'm' 3 3 0 1)" 0
+ck "an amend of the message: subject replaced, count still, tree and previous commit the same" "$(gitcmd_amend_ok 'new' 'new' 3 3 aaa aaa old old)" 1
+ck "an amend that appended a commit moved the count" "$(gitcmd_amend_ok 'new' 'new' 4 3 aaa aaa old old)" 0
+ck "an amend that rewrote the tree is not a message amend" "$(gitcmd_amend_ok 'new' 'new' 3 3 bbb aaa old old)" 0
+ck "an amend that changed the commit before HEAD is not a message amend" "$(gitcmd_amend_ok 'new' 'new' 3 3 aaa aaa other old)" 0
+ck "an amend with the old subject still recorded is not the amend" "$(gitcmd_amend_ok 'old' 'new' 3 3 aaa aaa old old)" 0
 ck "no such document is not an open" "$(gitcmd_title_ok 0)" 0
 
 # The format the predicate copies must still be the one the app renders (MainActivity.gitLogList()).
