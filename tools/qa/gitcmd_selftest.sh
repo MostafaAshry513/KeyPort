@@ -43,6 +43,12 @@ ck "an amend that appended a commit moved the count" "$(gitcmd_amend_ok 'new' 'n
 ck "an amend that rewrote the tree is not a message amend" "$(gitcmd_amend_ok 'new' 'new' 3 3 bbb aaa old old)" 0
 ck "an amend that changed the commit before HEAD is not a message amend" "$(gitcmd_amend_ok 'new' 'new' 3 3 aaa aaa other old)" 0
 ck "an amend with the old subject still recorded is not the amend" "$(gitcmd_amend_ok 'old' 'new' 3 3 aaa aaa old old)" 0
+ck "a ref that is gone" "$(gitcmd_ref_ok 0 0)" 1
+ck "a ref that is still there is not gone" "$(gitcmd_ref_ok 1 0)" 0
+ck "a ref counted differently from what was asked does not match" "$(gitcmd_ref_ok 2 1)" 0
+ck "an unreadable ref count never matches" "$(gitcmd_ref_ok '' 0)" 0
+ck "the app wrote the line this case is about" "$(gitcmd_logline_ok 1)" 1
+ck "no line is not the line" "$(gitcmd_logline_ok 0)" 0
 ck "no such document is not an open" "$(gitcmd_title_ok 0)" 0
 
 # The format the predicate copies must still be the one the app renders (MainActivity.gitLogList()).

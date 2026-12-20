@@ -45,6 +45,26 @@ internal fun applyResultMessage(verb: String, out: String): String {
  * accident. The first press arms the block under the view and says so; only a second press on the same block does
  * it, and moving to another block disarms, so a stray key never destroys work it was not pointed at.
  */
+/**
+ * The arm a branch delete carries: which branch was warned about, and the commits the warning named.
+ *
+ * Deleting with `-D` cannot be undone from the app, and `git branch -d` refuses a branch whose commits are not merged -
+ * which is the branch a user most often wants gone after a squash merge. So the first run warns and names the commits,
+ * and the second one deletes. The arm holds only while the branch still carries exactly the commits the warning showed:
+ * a branch that moved since the warning is not the branch the user agreed to delete, the same rule Revert.stillArmed
+ * applies to a buffer that was edited after its warning.
+ */
+internal class BranchArm {
+    private var name: String? = null
+    private var commits: List<String> = emptyList()
+
+    fun arm(branch: String, unmerged: List<String>) { name = branch; commits = unmerged }
+
+    fun holds(branch: String, unmerged: List<String>): Boolean = name == branch && commits == unmerged
+
+    fun clear() { name = null; commits = emptyList() }
+}
+
 internal class DiscardGate {
     private var armed: Int? = null
 

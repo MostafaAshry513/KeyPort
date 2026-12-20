@@ -473,6 +473,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Cmd("Git: Amend Last Commit...", "") { promptInput("Amend message") { m -> amendLast(m) } },
         Cmd("Git: Switch Branch...", "") { gitBranches() },
         Cmd("Git: New Branch...", "") { promptInput("New branch name") { n -> gitRun("New branch") { git.createBranch(remoteFs.cwd, n) } } },
+        // Deleting is the one branch command that was missing, and it is the one a user needs after creating a branch by
+        // mistake. `-d` first: git refuses a branch whose commits are not merged, so the refusal is shown with the
+        // commits it would have left behind, and a second run of the same command deletes it with `-D`.
+        Cmd("Git: Delete Branch...", "") { gitDeleteBranch() },
         Cmd("Git: Stash Changes", "") { gitRun("Stash") { git.stashPush(remoteFs.cwd) } },
         Cmd("Git: Stash Pop", "") { gitRun("Stash pop") { git.stashPop(remoteFs.cwd) } },
         Cmd("Go: Current Block Range", "") { val r = foldCurrent(); toast(if (r.isEmpty()) "No enclosing block" else "Block lines $r") },
@@ -4440,6 +4444,64 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         }.start()
     }
 
+
+    /** The arm a branch delete carries: the branch warned about, and the commits the warning named (BranchArm). */
+    private val branchArm = BranchArm()
+
+    /**
+     * Delete a local branch. The list is the local branches only: a remote branch is not this command's subject, and a
+     * row that offered one would be offering a network write behind a word that says delete.
+     */
+    private fun gitDeleteBranch() {
+        Thread {
+            try {
+                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val rows = git.branches(remoteFs.cwd).filter { !it.remote }.map { b -> PRow(b.name) { deleteBranchRun(b.name) } }
+                runOnUiThread {
+                    if (rows.isEmpty()) say("git.nobranches", "No local branches (not a git repo?)")
+                    else showList(rows, "Delete branch (Enter deletes; git refuses the checked-out branch and an unmerged one)")
+                }
+            } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+        }.start()
+    }
+
+    /**
+     * One delete attempt. `-d` is the delete; when git refuses because the branch carries commits that are not merged
+     * anywhere, the warning names them and the arm is taken, and the next attempt on the same branch with the same
+     * commits uses `-D`. The document says what -D does and does not destroy: it removes the ref, and the commits stay
+     * in the reflog, which is the difference between cleaning up a branch and losing work.
+     */
+    private fun deleteBranchRun(name: String) {
+        toast("Delete branch $name...")
+        Thread {
+            try {
+                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val root = remoteFs.cwd
+                val unmerged = git.unmergedCommits(root, name).map { "${it.hash} ${it.subject}" }
+                val upstream = git.branchUpstream(root, name)
+                val note = if (upstream != null) "\n\nThe branch tracked $upstream. Deleting it here removed the local ref only: the branch on the server is still there. Push the deletion (git push origin --delete $name) if that is what you meant." else ""
+                if (unmerged.isNotEmpty() && !branchArm.holds(name, unmerged)) {
+                    branchArm.arm(name, unmerged)
+                    if (perfLog) android.util.Log.i("KeyPort", "git.branch-delete name=$name result=armed-unmerged unmerged=${unmerged.size} upstream=${upstream ?: "none"}")
+                    runOnUiThread {
+                        showText("git Delete branch $name (refused: not merged).txt",
+                            "git branch -d refused $name: it carries ${unmerged.size} commit(s) that are not merged into HEAD.\n\n" +
+                                unmerged.joinToString("\n") +
+                                "\n\nNothing was deleted. Run Git: Delete Branch... and choose $name again to delete it with -D.\n" +
+                                "The commits are not destroyed yet: the ref is gone and they are unreachable, and git keeps unreachable objects until it prunes them - 30 days by default, not 90, and an aggressive gc or a prune can take them sooner.\n\n" + "To put the branch back before that:\n" + unmerged.joinToString("\n") { "git branch " + name + " " + it.substringBefore(' ') } + "\n" + note)
+                    }
+                    return@Thread
+                }
+                val force = unmerged.isNotEmpty()
+                branchArm.clear()
+                val out = git.deleteBranch(root, name, force)
+                val still = git.branchExists(root, name)
+                val result = if (still) "refused" else if (force) "deleted-force" else "deleted"
+                if (perfLog) android.util.Log.i("KeyPort", "git.branch-delete name=$name result=$result unmerged=${unmerged.size} upstream=${upstream ?: "none"}")
+                runOnUiThread { showText("git Delete branch $name ($result).txt", out.ifBlank { "(no output)" } + note) }
+            } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+        }.start()
+    }
 
     private fun gitBranches() {
         Thread {

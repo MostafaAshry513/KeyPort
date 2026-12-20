@@ -261,16 +261,17 @@ ENTRIES = [
     # The git-command rows (lane GIT BEYOND STATUS). The log list renders "<hash> <date> <author>: <subject>" per
     # commit, so GITCMD-LOG-NEWEST compares that line with what git prints in the fixture repo on the throwaway sshd,
     # and the list's header count with the server's own rev-list count - a structural number, never a literal.
-    # green:9 - fixture, key, ssh, newest line, order, show-title, commit and both amend cases must all pass.
-    ('gitcmd_rows.sh', '', '', '', '', 'green:9'),
+    # green:13 - fixture, key, ssh, newest line, order, show-title, commit, both amend cases and the four branch-delete
+    # cases must all pass.
+    ('gitcmd_rows.sh', '', '', '', '', 'green:13'),
     # EXPECT=stub drops the subject field from parseLog, so the list renders "hash date author: " and the two rows that
     # read the subject red; the fixture, key, ssh and show-title rows still pass (red:4 is a floor of four PASS rows
     # beside at least one FAIL). A stub leg where nothing reds exits 1 in the script itself rather than reading as a
     # control.
     ('gitcmd_rows.sh', 'tools/qa/mutations/git-log-subject.patch', 'EXPECT=stub',
      'the mutation drops the subject from parseLog, so the list renders "hash date author: " with no subject: the '
-     'newest-line and order rows red directly, and the seven rows that do not read the subject still pass',
-     '', 'red:7'),
+     'newest-line and order rows red directly, and the eleven rows that do not read the subject still pass',
+     '', 'red:11'),
     # The commit leg. The mutation drops -a from the commit the palette row runs, so the message lands and the tracked
     # change stays in the working tree: GITCMD-COMMIT reads the subject, the count, the working tree and HEAD's copy of
     # the file on the server, and reds on the tree and on HEAD's copy while every other row still passes. No row is
@@ -278,14 +279,21 @@ ENTRIES = [
     ('gitcmd_rows.sh', 'tools/qa/mutations/git-commit-no-all.patch', '',
      'the mutation drops -a, so the commit records the message and leaves the tracked change behind: GITCMD-COMMIT reds '
      'directly on the server reading (dirty entries after the commit, and the appended line missing from HEAD)',
-     '', 'red:8'),
+     '', 'red:12'),
     # The amend leg. The mutation drops --amend, so the command appends a commit instead of rewriting HEAD: both amend
     # rows red on the count and on the commit before HEAD, and the published case also loses the app's own line about the
     # force push. Every other row still passes.
     ('gitcmd_rows.sh', 'tools/qa/mutations/git-amend-appends.patch', '',
      'the mutation drops --amend, so the row appends a commit: the count moves and the commit before HEAD changes, which '
      'GITCMD-AMEND and GITCMD-AMEND-PUSHED both read on the server; no row is inverted, so no guard exists',
-     '', 'red:7'),
+     '', 'red:11'),
+    # The branch-delete leg. The mutation turns the delete into a listing, so the ref is still in the repository: the two
+    # rows that assert a ref is gone red directly, and the armed case still passes because it never deletes - which is the
+    # point of that row. No row is inverted, so no guard exists.
+    ('gitcmd_rows.sh', 'tools/qa/mutations/git-branch-delete-noop.patch', '',
+     'the mutation runs branch --list instead of deleting, so the ref survives: GITCMD-BRANCH-DELETE, -FORCE and -UPSTREAM '
+     'red on the server ref counts, while the armed row still passes because its claim is that nothing was deleted',
+     '', 'red:10'),
     # The git-command rows (lane GIT BEYOND STATUS). The log list renders "<hash> <date> <author>: <subject>" per
     # commit, so GITCMD-LOG-NEWEST compares that line with what git prints in the fixture repo on the throwaway sshd,
     # and the list's header count with the server's own rev-list count - a structural number, never a literal.

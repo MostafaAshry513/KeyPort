@@ -35,6 +35,12 @@ gitcmd_order_ok() { # newest-node  older-node -> both present, and the newest ap
   { [ -n "$1" ] && [ -n "$2" ] && [ "$1" -lt "$2" ]; } && echo 1 || echo 0; }
 gitcmd_title_ok() { # occurrences-of-title -> the document named after the hash was opened
   { [ "${1:-0}" -ge 1 ]; } && echo 1 || echo 0; }
+gitcmd_ref_ok() { # ref-lines want -> a branch ref is gone (0) or still there (1)
+  # Counted from git for-each-ref on the server, never from the app's own words: the question this answers is whether the
+  # ref is still in the repository, and the app's document cannot say that.
+  { [ -n "$1" ] && [ "$1" = "$2" ]; } && echo 1 || echo 0; }
+gitcmd_logline_ok() { # occurrences -> the app wrote the debug line this case is about
+  { [ "${1:-0}" -ge 1 ]; } && echo 1 || echo 0; }
 gitcmd_amend_ok() { # subject want count-after count-want tree-after tree-before prev-after prev-before
   # An amend of the message alone: the recorded subject is the new one, the commit count did not move, the tree object is
   # the object it already was, and the commit before HEAD is still the commit before HEAD. A build that appends a commit
@@ -285,6 +291,68 @@ else
       $( [ "$(gitcmd_amend_ok "$SUBJ_P" "$MSG_P" "$CNT_P" "$CNT_PB" "$TREE_P" "$TREE_PB" "$PREV_P" "$PREV_PB")" = 1 ] && [ "$LOG_P" -ge 1 ] && echo 1 || echo 0 ) \
       "server: HEAD subject '${SUBJ_P:-none}', commits $CNT_PB -> ${CNT_P:-?}, tree ${TREE_PB:-?} -> ${TREE_P:-?}, HEAD~1 '${PREV_P:-none}'; app log 'already-pushed=true' x$LOG_P; frame gitcmd-amend-pushed.png"
   fi
+fi
+
+# ===== the branch delete route: -d first, the warning names the commits, the second run deletes with -D =====
+# The fixture gets three branches to delete, each for a different reason: a merged one (-d works), one that carries a
+# commit HEAD does not have (-d refuses, so the arm is what the second press is for), and one that tracks a branch on the
+# bare remote (deleting it here must not touch the server).
+BR_HEAD=$(SRV rev-parse --abbrev-ref HEAD 2>/dev/null)
+sudo -u qa bash -c '
+  set -e
+  cd /home/qa/gitcmd
+  git branch -f gone HEAD
+  git checkout -q -B unm HEAD
+  printf "unmerged\n" > unm.txt
+  git add unm.txt && git commit -qm "unmerged commit GITCMD46"
+  git checkout -q -B trk HEAD
+  git push -q -u origin trk
+  git checkout -q '"$BR_HEAD"'
+' >/dev/null 2>&1
+UNMSHA=$(SRV rev-parse unm 2>/dev/null)
+SETUP_OK=1
+[ -n "$(SRV for-each-ref refs/heads/gone 2>/dev/null)" ] || SETUP_OK=0
+[ -n "$UNMSHA" ] || SETUP_OK=0
+[ -n "$(SRV for-each-ref refs/heads/trk 2>/dev/null)" ] || SETUP_OK=0
+delbranch() { # branch
+  markl; palcmd "Git: Delete Branch..."; sleep 3; hidekb; dump "gdel_$1"; txt "$1"; sleep 1; key enter; sleep 6
+}
+# CASE 1: a merged branch. -d deletes it, and HEAD does not move.
+if [ "$SETUP_OK" != 1 ]; then
+  resn GITCMD-BRANCH-DELETE "deleting a merged branch from the palette removes its ref and leaves HEAD where it was" \
+    "the fixture did not get its three branches (gone='$(SRV for-each-ref refs/heads/gone 2>/dev/null)', unm='$UNMSHA', trk='$(SRV for-each-ref refs/heads/trk 2>/dev/null)')"
+else
+  delbranch gone
+  GONE=$(SRV for-each-ref refs/heads/gone 2>/dev/null | wc -l)
+  HEADAFTER=$(SRV rev-parse --abbrev-ref HEAD 2>/dev/null)
+  res GITCMD-BRANCH-DELETE "deleting a merged branch from the palette removes its ref (refs/heads/gone gone on the server) and leaves HEAD on '$BR_HEAD'" \
+    $( [ "$(gitcmd_ref_ok "$GONE" 0)" = 1 ] && [ "$HEADAFTER" = "$BR_HEAD" ] && echo 1 || echo 0 ) \
+    "server: refs/heads/gone lines=$GONE, HEAD '$BR_HEAD' -> '${HEADAFTER:-?}'; frame gdel_gone.png"
+  # CASE 2: a branch that carries a commit HEAD does not have. The first attempt must not delete it: it warns, names the
+  # commits, and arms. The ref still being there is the proof that the warning was not a message printed after a delete.
+  delbranch unm
+  UNM1=$(SRV for-each-ref refs/heads/unm 2>/dev/null | wc -l)
+  ARM=$(logtail | grep -c 'git.branch-delete name=unm result=armed-unmerged unmerged=1')
+  res GITCMD-BRANCH-DELETE-UNMERGED "the first attempt on a branch whose commit is not merged deletes nothing: the ref is still on the server and the app reports the armed case with the commit it named" \
+    $( [ "$(gitcmd_ref_ok "$UNM1" 1)" = 1 ] && [ "$(gitcmd_logline_ok "$ARM")" = 1 ] && echo 1 || echo 0 ) \
+    "server: refs/heads/unm lines=$UNM1 (1 = nothing was deleted); app log 'armed-unmerged unmerged=1' x$ARM; frame gdel_unm.png"
+  # CASE 3: the same command again, same branch, same commit: -D deletes the ref, and the commit object is still there -
+  # that is the difference between removing a ref and destroying work.
+  delbranch unm
+  UNM2=$(SRV for-each-ref refs/heads/unm 2>/dev/null | wc -l)
+  OBJ=$(SRV cat-file -e "$UNMSHA^{commit}" >/dev/null 2>&1 && echo 1 || echo 0)
+  FORCED=$(logtail | grep -c 'git.branch-delete name=unm result=deleted-force')
+  res GITCMD-BRANCH-DELETE-FORCE "the second attempt deletes the unmerged branch with -D (ref gone) and the commit it carried is still an object in the repository" \
+    $( [ "$(gitcmd_ref_ok "$UNM2" 0)" = 1 ] && [ "$OBJ" = 1 ] && [ "$(gitcmd_logline_ok "$FORCED")" = 1 ] && echo 1 || echo 0 ) \
+    "server: refs/heads/unm lines=$UNM2, cat-file -e ${UNMSHA:-none}^{commit} = $OBJ; app log 'deleted-force' x$FORCED; frame gdel_unm2.png"
+  # CASE 4: a branch that tracks a remote. The local ref goes, the branch on the bare remote stays, and the app says so.
+  delbranch trk
+  TRKL=$(SRV for-each-ref refs/heads/trk 2>/dev/null | wc -l)
+  TRKR=$(sudo -u qa git --git-dir=/home/qa/gitcmd-remote.git for-each-ref refs/heads/trk 2>/dev/null | wc -l)
+  UPL=$(logtail | grep -c 'git.branch-delete name=trk .*upstream=origin/trk')
+  res GITCMD-BRANCH-DELETE-UPSTREAM "deleting a tracking branch locally leaves the branch on the server (refs/heads/trk still in the bare remote) and the app names the upstream it did not touch" \
+    $( [ "$(gitcmd_ref_ok "$TRKL" 0)" = 1 ] && [ "$(gitcmd_ref_ok "$TRKR" 1)" = 1 ] && [ "$(gitcmd_logline_ok "$UPL")" = 1 ] && echo 1 || echo 0 ) \
+    "server: local refs/heads/trk lines=$TRKL, remote refs/heads/trk lines=$TRKR; app log 'upstream=origin/trk' x$UPL; frame gdel_trk.png"
 fi
 
 # The stub leg states what it is for: the mutation drops the subject field, so the two rows that read the subject must

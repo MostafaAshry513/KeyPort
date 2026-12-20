@@ -101,6 +101,34 @@ class GitRemote(private val exec: (String) -> String) {
     fun checkout(dir: String, name: String) = git(dir, "checkout ${q(name)}")
     fun checkoutTrack(dir: String, remoteName: String) = git(dir, "checkout --track ${q(remoteName)}")
     fun createBranch(dir: String, name: String) = git(dir, "checkout -b ${q(name)}")
+
+    /**
+     * Delete a local branch. [force] is `-D`, which git allows on a branch whose commits are not merged anywhere.
+     *
+     * The refusal is not swallowed: `git()` folds stderr into what it returns, so "the branch is not fully merged" comes
+     * back as git's own words. The caller decides what to do with it - here, warn, arm, and delete with -D on a second
+     * run - because a wrapper that silently retried with -D would throw away commits nobody was shown.
+     */
+    fun deleteBranch(dir: String, name: String, force: Boolean = false) =
+        git(dir, "branch ${if (force) "-D" else "-d"} ${q(name)}")
+
+    /** True when refs/heads/[name] exists. Used after a delete to report what actually happened, not what was asked. */
+    fun branchExists(dir: String, name: String): Boolean =
+        try { gitOut(dir, "rev-parse --verify --quiet ${q("refs/heads/$name")}").isNotBlank() } catch (e: Throwable) { false }
+
+    /**
+     * The commits [name] carries that HEAD does not, newest first: what `-D` would leave unreachable.
+     *
+     * `-d` refuses a branch in this state, and the refusal alone tells the user nothing about what they would lose. This
+     * is that list, and it is also the arm's fingerprint: the same branch with the same commits is the state the warning
+     * described (see BranchArm).
+     */
+    fun unmergedCommits(dir: String, name: String): List<GitCommit> =
+        parseLog(gitOut(dir, "log --pretty=format:%h%x1f%an%x1f%ad%x1f%s%x1e --date=short ${q(name)} --not HEAD"))
+
+    /** The branch's upstream, or null when it has none: deleting the local ref leaves that remote branch alone. */
+    fun branchUpstream(dir: String, name: String): String? =
+        try { gitOut(dir, "rev-parse --abbrev-ref ${q("$name@{u}")}").trim().ifEmpty { null } } catch (e: Throwable) { null }
     fun stageAll(dir: String) = git(dir, "add -A")
     fun unstageAll(dir: String) = git(dir, "reset -q")
     fun show(dir: String, hash: String) = git(dir, "show --stat --no-color -p ${q(hash)}")

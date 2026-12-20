@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/GitRemote.kt b/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
+index e5a30cca..f2788887 100644
+--- a/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
++++ b/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
+@@ -110,7 +110,7 @@ class GitRemote(private val exec: (String) -> String) {
+      * run - because a wrapper that silently retried with -D would throw away commits nobody was shown.
+      */
+     fun deleteBranch(dir: String, name: String, force: Boolean = false) =
+-        git(dir, "branch ${if (force) "-D" else "-d"} ${q(name)}")
++        git(dir, "branch --list ${q(name)}")
+ 
+     /** True when refs/heads/[name] exists. Used after a delete to report what actually happened, not what was asked. */
+     fun branchExists(dir: String, name: String): Boolean =
