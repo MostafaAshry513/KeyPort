@@ -8,6 +8,29 @@
 # Usage: gate_walk.sh app-debug.apk outdir
 APK=$1; OUT=${2:-gate-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"; : > "$OUT/frames.txt"
+# EVERY adb CALL IN THIS SCRIPT IS BOUNDED, BY ONE FUNCTION, SO THERE IS NO NEXT HANG TO FIND BY EXPERIMENT.
+# Five runs hung in this step tonight (50579941679 48m, 50584317662 15m35s, 50585868478 30m09s, 50588583562 3m,
+# 50588965711 28m46s), every one with the run object frozen and no log blob ever published. Bounding the calls I guessed
+# at moved the hang rather than ending it, so the class is bounded here instead: adb is a function now, every call site
+# goes through it, and a call that times out writes a NO-SIGNAL row naming the subcommand and its ceiling and exits.
+# logcat is exempt because it is a stream the script starts and kills at exit, not a call that returns.
+ADB_T=60
+adb() {
+  local rc
+  case "$1" in
+    logcat) command adb "$@"; return $? ;;
+    wait-for-device) timeout 180 command adb "$@" || rc=$? ;;
+    *) timeout "$ADB_T" command adb "$@" || rc=$? ;;
+  esac
+  rc=${rc:-0}
+  if [ "$rc" -eq 124 ]; then
+    echo "adb: 'adb $*' did not answer within its ceiling" >&2
+    printf '| GATE-DEVICE | adb answers | NO-SIGNAL: adb %s did not answer within %ss | the call was killed by timeout |\n' "$1" "$ADB_T" >> "$OUT/results.md"
+    exit 5
+  fi
+  return "$rc"
+}
+
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/welcome.sh"  # the one copy of the "is this still the start document" guard
 anr_suppress "$OUT" setup || true
@@ -18,7 +41,7 @@ stamp_provenance || true
 # this script block forever with no output at all - which is exactly what three runs did tonight (50579941679 at 48m,
 # 50584317662 at 15m35s, 50585868478 at 30m09s, none of them ever publishing a log blob, all past the 22m42s this job
 # took when it last finished, 50458056024). A wait with no ceiling is not a wait, it is a hang.
-if ! timeout 180 adb wait-for-device; then
+if ! adb wait-for-device; then
   echo "FATAL: no device answered adb wait-for-device within 180s" >&2
   printf '| GATE-DEVICE | the emulator answers adb | NO-SIGNAL: no device answered adb wait-for-device within 180s | adb wait-for-device timed out |\n' >> "$OUT/results.md"
   exit 4
