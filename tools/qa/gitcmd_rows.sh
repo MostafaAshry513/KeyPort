@@ -448,6 +448,22 @@ else
     "server: stash entries after the armed press=${ST_ARM:-?} (must stay 1), after the drop=${ST_D:-?} (must be 0), log.txt md5 ${MD5_B:-none} -> ${MD5_A:-none}; app log 'armed' x$ARMLOG, 'dropped count=0' x$DROPLOG; frames gstash.png gstash2.png"
 fi
 
+# ===== a command that fails opens a document with git's own words =====
+# LAST, because it moves the app's working folder to a directory that is not a repository and leaves it there.
+# The document body is an editor buffer, so the row reads git's sentence from the debug line the same branch writes
+# (words=<git's first line>) and reads the failure itself from the server: the directory is not a repo, so the command
+# really failed rather than being made to look as if it had.
+sudo -u qa bash -c 'rm -rf /home/qa/notarepo && mkdir -p /home/qa/notarepo && printf "not a repo\n" > /home/qa/notarepo/plain.txt' >/dev/null 2>&1
+NOTREPO=0; sudo -u qa git -C /home/qa/notarepo rev-parse --show-toplevel >/dev/null 2>&1 || NOTREPO=1
+markl; palcmd "Remote: Browse Server Files (SFTP)"; sleep 3; txt "notarepo"; sleep 1; key enter; sleep 5; txt "plain.txt"; sleep 2; key enter; sleep 7
+markl; palcmd "Git: Log"; sleep 6; hidekb; dump gfail; shot gitcmd-failure
+FTITLE=$(line_count gfail "git Log (failed).txt")
+FLOG=$(logtail | grep -c 'git.failure title=Log kind=git args=log')
+FWORDS=$(logtail | grep -c 'words=fatal: not a git repository')
+res GITCMD-FAILURE-DOC "a git command that fails opens a document named after it, carrying git's own sentence (the folder is not a repository on the server), and the failure branch shows no toast: the document is the only surface this path has" \
+  $( [ "$(gitcmd_ref_ok "$NOTREPO" 1)" = 1 ] && [ "$(gitcmd_ref_ok "$FTITLE" 1)" = 1 ] && [ "$(gitcmd_logline_ok "$FLOG")" = 1 ] && [ "$(gitcmd_logline_ok "$FWORDS")" = 1 ] && echo 1 || echo 0 ) \
+  "server: 'git -C /home/qa/notarepo rev-parse --show-toplevel' fails=$NOTREPO (1 = it really is not a repo); gfail.xml: 'git Log (failed).txt' x${FTITLE:-0}; app log 'git.failure title=Log kind=git' x${FLOG:-0}, 'words=fatal: not a git repository' x${FWORDS:-0}; frame gitcmd-failure.png"
+
 # The stub leg states what it is for: the mutation drops the subject field, so the two rows that read the subject must
 # go red. A stub build where nothing reds is a mutation that never reached the row, and it must not read as a control.
 if [ "$EXPECT" = stub ]; then

@@ -14,6 +14,16 @@ data class GitCommit(val hash: String, val author: String, val date: String, val
  * Thin git wrapper. [exec] runs a full shell command line (provided by the
  * owner, e.g. over SSH) and returns stdout. No SSH code here.
  */
+/**
+ * A git command that exited non-zero, with git's own words.
+ *
+ * [words] is what git printed on stderr and stdout together, fetched once on the failure path because the parse path
+ * discards stderr on purpose (see gitOut). Without it the message a caller can show is "git log exited 128", which tells
+ * a user nothing they can act on: the sentence that says "not a git repository" or "index.lock exists" is in [words].
+ */
+class GitFailure(val args: String, val code: String, val words: String) :
+    IllegalStateException("git $args exited ${code.ifEmpty { "?" }}")
+
 class GitRemote(private val exec: (String) -> String) {
 
     private fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
@@ -32,7 +42,9 @@ class GitRemote(private val exec: (String) -> String) {
         val i = r.lastIndexOf("KPRC=")
         if (i < 0) return r
         val code = r.substring(i + 5).trim().takeWhile { it.isDigit() }
-        if (code != "0") throw IllegalStateException("git $args exited ${code.ifEmpty { "?" }}")
+        // git's own words, fetched once, only on the failure path: the call above keeps stderr out of the parsed stream on
+        // purpose, and a failure the user cannot read is a failure they cannot act on.
+        if (code != "0") throw GitFailure(args, code, git(dir, args).trim())
         return r.substring(0, i)
     }
 

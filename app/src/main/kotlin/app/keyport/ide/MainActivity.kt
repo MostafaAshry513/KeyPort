@@ -4498,7 +4498,19 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
                 val out = f().ifBlank { "(no output)" }
                 runOnUiThread { showText("git $title.txt", out) }
-            } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+            } catch (e: Throwable) {
+                // A failure opens the same kind of document a success does. A toast is two seconds long, cannot be
+                // scrolled or copied, and in a keyboard flow it is gone before it is read - so the one thing the user
+                // needs when a command fails (git's own sentence about why) was the one thing the screen never held.
+                val git = e as? GitFailure
+                val body = if (git != null) "git ${git.args} exited ${git.code}\n\n${git.words}" else (e.message ?: e.toString())
+                // git's own first line goes into the log, because the document body is an editor buffer and nothing but a
+                // human reads it: the row that covers this case has to be able to see that git spoke, not only that a tab
+                // opened. One line, newlines folded, so a log reader can grep it.
+                val said = git?.words?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()?.replace('\n', ' ') ?: ""
+                if (perfLog) android.util.Log.i("KeyPort", "git.failure title=$title kind=${if (git != null) "git" else "other"}" + (if (git != null) " args=${git.args} code=${git.code} words=$said" else ""))
+                runOnUiThread { showText("git $title (failed).txt", body.ifBlank { "(no output)" }) }
+            }
         }.start()
     }
 
