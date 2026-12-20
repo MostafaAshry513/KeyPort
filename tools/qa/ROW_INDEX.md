@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 478 carry a guard, 243 derived, 235 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 70 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1439 rows below, 733 name a step, 12 say ambiguous with the rows that name the id and no step, 8 say CONFLICT, and 686 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1439 rows below, 734 name a step, 12 say ambiguous with the rows that name the id and no step, 8 say CONFLICT, and 685 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1423,7 +1423,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | UX2-SETTINGS | ux2_rows.sh | 223 | manual | - | - | - |
 | W01 | gate_walk.sh | 112 | asserting | - | - | F01 |
 | W01-NODES | gate_walk.sh | 114 | asserting | - | - | - |
-| W02 | gate_walk.sh | 115 | asserting | - | - | - |
+| W02 | gate_walk.sh | 115 | asserting | - | - | F01 |
 | W02-NODES | gate_walk.sh | 117 | asserting | - | - | - |
 | W03 | gate_walk.sh | 118 | asserting | - | - | F01 |
 | W03-NODES | gate_walk.sh | 120 | asserting | - | - | - |
