@@ -35,3 +35,13 @@ ts_rows.sh	Terminal: SSH connect	Terminal: SSH connect
 ts_settings_popup.sh	Terminal: SSH connect	Terminal: SSH connect
 ts_settings_popup.sh	Settings: Open Settings	Settings: Open Settings
 ux1_rows.sh	Settings: Open Settings	Settings: Open Settings
+gitcmd_rows.sh	Git: Commit All Tracked	Git: Commit All Tracked
+gitcmd_rows.sh	Git: Amend Last Commit	Git: Amend Last Commit...
+gitcmd_rows.sh	Git: Delete Branch...	Git: Delete Branch...
+gitcmd_rows.sh	Git: Undo Last Commit (keep changes)	Git: Undo Last Commit (keep changes)
+gitcmd_rows.sh	Git: Stash Apply (keep the stash)	Git: Stash Apply (keep the stash)
+gitcmd_rows.sh	Git: Stash Drop...	Git: Stash Drop...
+gitcmd_rows.sh	Terminal: SSH connect	Terminal: SSH connect
+gitcmd_rows.sh	Terminal: Close Terminal	Terminal: Close Terminal
+gitcmd_rows.sh	Remote: Browse Server Files (SFTP)	Remote: Browse Server Files (SFTP)
+gitcmd_rows.sh	Git: Browse Log (Enter shows commit)	Git: Browse Log (Enter shows commit)
