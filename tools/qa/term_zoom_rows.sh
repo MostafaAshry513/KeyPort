@@ -33,12 +33,12 @@ anr_suppress "$OUT" setup || true
 alive() { adb shell pidof $PKG >/dev/null; }   # same body as the four terminal drivers and accept_rows   # SOURCING IS NOT SETUP: without this the ANR dialog can sit over the app and every row reads NO-SIGNAL.
 . "$(dirname "$0")/lib/row_cells.inc.sh"
 . "$(dirname "$0")/lib/text_attrs.inc.sh"   # the one quote-aware reader of a dump's text
-. "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: resn() below reads only the lines this row wrote
-# lib/text_attrs.inc.sh's text_attrs_row writes its NO-SIGNAL verdict through resn(). This driver reads with the library
-# and never calls that row writer, but the closure check asks that a sourced library's symbols resolve in the driver that
-# sources it - and a driver that could not say "I measured nothing" would have to call it a FAIL.
-resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
+. "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: a row reads only the lines it wrote
+# resn() IS THE LIBRARY'S EMITTER, NOT A COPY OF IT. This driver carried its own body, and that body was a fifth copy of a
+# row writer the library already owns - it also turned a dead app and a crash into a product FAIL, which is the defect
+# caret_rows' resn names from run 48225957126: a FAIL whose own evidence begins NO-SIGNAL is a verdict on a feature nobody
+# measured. lib/rows.inc.sh is the emitter, and plain_copies named this file the moment the copy landed.
+. "$(dirname "$0")/lib/rows.inc.sh"
 # THE READER IS THE LIBRARY'S. A private `<node [^>]*>` match stops at the first '>' inside a quoted attribute,
 # and a terminal screen holds shell redirects, so the pane node parsed as if it carried nothing and this row judged the
 # pane on an empty read. window_lint named this line; text_attrs_node_text is the quote-aware match, and its sidecar
