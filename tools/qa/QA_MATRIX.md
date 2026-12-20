@@ -128,6 +128,10 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
   prove which characters are on screen and in what order. They cannot judge how those
   characters look: monospace, spacing and legibility stay a MANUAL screenshot judgement.
 
+- A ';' INSIDE A PARENTHETICAL SPLITS THE CLAUSE: both readers split a Checks cell on ';' before they strip
+  parentheses, so a note written "(... caret included; RCLOSE-CLEAN ...)" leaves a segment that holds prose and
+  no bracket, and the row's population reads as prose - reported as "a clause names no id", which looks nothing
+  like its cause. Write ", and" inside a parenthetical. F12 had one, F01 had two.
 - WHAT A DECLARATION CONVERSION COSTS, NOT WHAT IT MOVES: `step_map.py --check` counts unclaimed ids, and that
   count is not a measure of the work left. A cell with no bracketed clause declares no criteria at all, so every
   id it lists is unclaimed; claiming them costs one clause per id, and adding a first bracket to such a cell
