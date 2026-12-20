@@ -13,14 +13,14 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 2
 
-# THE IDENTITY LIVES IN ONE PLACE AND THIS IS WHERE IT IS SET. tools/qa/lib/identity.env names him once; this block makes
+# THE IDENTITY LIVES IN ONE PLACE AND THIS IS WHERE IT IS SET. tools/qa/lib/identity.inc.sh names him once; this block makes
 # the clone commit as him (so a commit cannot inherit whatever the sandbox has) and exports the same four fields, and
 # commit_identity_check.py reads the same file - so the push and the check cannot disagree about who he is. The rule has
 # been recorded since 2026-11-29 and nothing enforced it until 2026-12-20, when an audit found 130 of 2426 commits on
 # main authored or committed by integrator@local, fix-owner@keyport.invalid, agent@instinct.com, mostafa@keyport.local,
 # "QA harness" and four by "MustafaAshry513", the misspelling.
 # shellcheck source=/dev/null
-. tools/qa/lib/identity.env
+. tools/qa/lib/identity.inc.sh
 git config user.name "$IDENTITY_NAME"
 git config user.email "$IDENTITY_EMAIL"
 export GIT_AUTHOR_NAME="$IDENTITY_NAME" GIT_AUTHOR_EMAIL="$IDENTITY_EMAIL"

@@ -12,7 +12,7 @@ So this is not a check because the rule was missing. It is a check because the r
 true. A rule enforced only by remembering is enforced only until someone is in a hurry.
 
 WHAT IT READS. The four fields git records for a commit: author name, author email, committer name, committer email. All
-four have to be the identity in tools/qa/lib/identity.env, which is also what push.sh sets, so the check and the push
+four have to be the identity in tools/qa/lib/identity.inc.sh, which is also what push.sh sets, so the check and the push
 cannot disagree about who he is.
 
 WHICH COMMITS. The ones about to leave: --range REV, or by default everything on HEAD that is not on origin/main (and,
@@ -27,7 +27,7 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-IDENTITY = os.path.join(HERE, 'lib', 'identity.env')
+IDENTITY = os.path.join(HERE, 'lib', 'identity.inc.sh')
 
 
 def identity():
