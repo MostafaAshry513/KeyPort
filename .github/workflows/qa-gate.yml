@@ -42,6 +42,15 @@ jobs:
         run: python3 tools/qa/doc_rows_check.py --doc tools/qa/QA_MATRIX.md --scripts tools/qa --direction doc
       - name: Every row a script declares is in ROW_INDEX.md, and the index is not stale
         run: python3 tools/qa/doc_rows_check.py --doc tools/qa/QA_MATRIX.md --scripts tools/qa --direction rows
+      # A GATE ENTRY IS A CLAIM ABOUT BYTES ON A COMMIT. An entry whose run_commit or product_commit is not an ancestor
+      # of main claims bytes main does not hold, and the gate then runs green over a dead entry - which looks exactly like
+      # a gate that runs green. Eleven of fifteen entries cited build 49926223227 on shas the identity rewrite killed.
+      # SEQUENCING: this runs here from tonight. It moves into host_all in the same commit that lands the re-cut entries,
+      # because until then Host would red on a condition that can only clear after Host greens.
+      - name: Every gate entry cites a commit main holds
+        run: |
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          python3 tools/qa/gate_entry_lineage_check.py --base origin/main
 
   features:
     runs-on: ubuntu-latest
