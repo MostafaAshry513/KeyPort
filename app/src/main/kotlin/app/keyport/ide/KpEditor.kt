@@ -298,8 +298,15 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     var breakpointProvider: (() -> Set<Int>)? = null
     /** The line the debugger is paused on, or null. Drawn as its own gutter mark, next to the breakpoint dots. */
     var pausedLineProvider: (() -> Int?)? = null
+    /**
+     * The occurrences of the identifier under the caret, as the language server reported them. Drawn as a background
+     * wash behind the text so the user sees where else the name is used without leaving the line they are on. Set by
+     * the activity from the LSP answer; empty means nothing to draw.
+     */
+    var highlightRanges: List<LspRange> = emptyList()
     private val bpPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE5484D.toInt(); style = Paint.Style.FILL }
     private val pausedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE0A33E.toInt(); style = Paint.Style.FILL }
+    private val hlPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33E0A33E; style = Paint.Style.FILL }
     private val pausedPath = Path()
 
     /**
@@ -322,6 +329,33 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         pausedPath.lineTo(x - rh * 0.18f, cy + rh * 0.18f)
         pausedPath.close()
         canvas.drawPath(pausedPath, pausedPaint)
+    }
+
+    /**
+     * A wash behind every occurrence the server reported. The layout offset is in CONTENT coordinates (rowHeight *
+     * (row + 1) for a row's bottom), which is why this is drawn beside the breakpoints and not inside the block that
+     * undoes the scroll translation. Ranges are per line in practice; a range that spans lines is drawn line by line so
+     * a long one cannot paint across the gutter.
+     */
+    private fun drawHighlights(canvas: Canvas) {
+        if (highlightRanges.isEmpty() || text.lineCount == 0) return
+        val rh = rowHeight.toFloat()
+        for (r in highlightRanges) {
+            val a = r.start.line; val b = r.end.line
+            if (a < 0 || a >= text.lineCount) continue
+            for (ln in a..minOf(b, text.lineCount - 1)) {
+                val cols = text.getColumnCount(ln)
+                val c0 = if (ln == a) minOf(r.start.character, cols) else 0
+                val c1 = if (ln == b) minOf(r.end.character, cols) else cols
+                if (c1 <= c0) continue
+                val p0 = layout.getCharLayoutOffset(ln, c0)
+                val p1 = layout.getCharLayoutOffset(ln, c1)
+                val top = p0[0].toFloat() - rh
+                val bottom = p0[0].toFloat()
+                if (bottom < offsetY - rh || top > offsetY + height + rh) continue
+                canvas.drawRect(p0[1].toFloat(), top, p1[1].toFloat(), bottom, hlPaint)
+            }
+        }
     }
 
     private fun drawBreakpoints(canvas: Canvas) {
@@ -762,6 +796,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         } finally { canvas.restoreToCount(ovCount) }
         drawBreakpoints(canvas)   // laid out in content coordinates (the scroll translation is still applied)
         drawPausedLine(canvas)
+        drawHighlights(canvas)    // same coordinates: the layout offset is content, the scroll is still applied
     }
 
     /** Emits `perf: drawmarks lines=<n> ms=<worst of the window>` so a QA row can read the cost instead of judging a video. */

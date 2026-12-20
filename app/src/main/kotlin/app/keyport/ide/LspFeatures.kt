@@ -48,6 +48,19 @@ class LspFeatures(private val rpc: LspRpc, private val timeoutMs: Long = 5_000) 
     /** Outline tree (flat SymbolInformation results are returned as top-level nodes). */
     suspend fun documentSymbols(uri: String): List<DocSymbol> = parseSymbols(call("textDocument/documentSymbol", mapOf("textDocument" to mapOf("uri" to uri))))
 
+    /**
+     * The other occurrences of the identifier at [line]/[col] in the same document, as the server reports them.
+     *
+     * pylsp answers this one (documentHighlightProvider: true, measured on python-lsp-server 1.15.0 with the jedi
+     * backend the APK installs) and the app never asked: the only way to see where else a name is used was Shift+F12,
+     * which opens a list and moves the caret away. An empty list is a name the server had nothing to say about, which
+     * is also what a server that does not implement it returns - so the caller treats empty as "no highlight".
+     */
+    suspend fun documentHighlights(uri: String, line: Int, col: Int): List<LspRange> {
+        val res = call("textDocument/documentHighlight", pos(uri, line, col)) as? List<*> ?: return emptyList()
+        return res.mapNotNull { range((it as? Map<*, *>)?.get("range")) }
+    }
+
     suspend fun signatureHelp(uri: String, line: Int, col: Int): SignatureHelp? = parseSignature(call("textDocument/signatureHelp", pos(uri, line, col)))
 
         /** Whole-document format edits (pylsp returns them only if a formatter plugin is installed; autopep8 is the one in the APK, and PYTHON_LSP_OPTIONS in MainActivity is what it is told - ignore list, not select). A server failure/timeout is Result.failure, kept apart from "no formatter" (empty list). */

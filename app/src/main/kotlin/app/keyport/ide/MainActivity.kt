@@ -1798,7 +1798,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             // The caret belongs to this view's pane. Recording it against the pane is what lets a rebuilt pane come back
             // to its own caret, and the document's own pair stays the focused pane's caret for the status line.
             (ed.tag as? Doc)?.let { it.setCaret(ed.primaryPane, ev.left.line, ev.left.column, ed === editor) }
-            if (ed === editor) { cursorText = statusText(ed); updateCrumbs(ev.left.line); scheduleSignature(); caretRead(ed) }
+            if (ed === editor) { cursorText = statusText(ed); updateCrumbs(ev.left.line); scheduleSignature(); scheduleHighlight(); caretRead(ed) }
         }
         ed.subscribeAlways(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) { ev ->
             if (ed.tag == null && ed === editor && docs.isEmpty() && OrphanText.decide(false, ed.text) == OrphanText.Act.ADOPT) ed.post {
@@ -3813,6 +3813,45 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     }
 
     /** Python signature help: shows the function signature in a bar while the cursor is inside call parentheses. */
+    private var hlSeq = 0
+
+    /**
+     * Where else the identifier under the caret appears in this document, from textDocument/documentHighlight.
+     *
+     * The server answers this (pylsp: documentHighlightProvider true) and the app never asked, so the only way to see
+     * another use of a name was Shift+F12 - a list that moves the caret away - or reading the file. Debounced and
+     * sequence-guarded like the signature bar: the caret moves on every keystroke, and an answer that arrives after
+     * the caret has moved again must not paint over the new word.
+     */
+    private fun scheduleHighlight() {
+        val doc0 = docs.getOrNull(active) ?: return
+        if (!hasLspFor(doc0)) { clearHighlights(); return }
+        val seq = ++hlSeq
+        handler.postDelayed({
+            if (seq != hlSeq) return@postDelayed
+            val doc = docs.getOrNull(active) ?: return@postDelayed
+            val ed = editor ?: return@postDelayed
+            val line = ed.cursor.leftLine
+            val col = ed.cursor.leftColumn
+            val text = doc.content.toString()
+            val word = LspOutcome.wordAt(text, line, col)
+            if (word.isEmpty()) { clearHighlights(); return@postDelayed }
+            Thread {
+                try {
+                    val c = clientFor(doc, false) ?: return@Thread
+                    val ranges = kotlinx.coroutines.runBlocking { LspFeatures(c.asRpc(), 8_000).documentHighlights(lspUri(doc), line, col) }
+                    logSaid("highlight.ranges", "ranges=" + ranges.size + " word=" + word)
+                    runOnUiThread { if (seq == hlSeq) { ed.highlightRanges = ranges; ed.postInvalidate() } }
+                } catch (_: Throwable) { }
+            }.start()
+        }, 350)
+    }
+
+    private fun clearHighlights() {
+        hlSeq++
+        editor?.let { if (it.highlightRanges.isNotEmpty()) { it.highlightRanges = emptyList(); it.postInvalidate() } }
+    }
+
     private fun scheduleSignature() {
         val doc0 = docs.getOrNull(active) ?: return
         if (doc0.scope != "source.python") { if (sigText.isNotEmpty()) sigText = ""; return }

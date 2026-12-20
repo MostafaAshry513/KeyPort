@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 501 carry a guard, 258 derived, 243 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1546 rows below, 731 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 794 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1550 rows below, 735 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 794 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -453,6 +453,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-FORMAT | run_f01_f22.sh | 1829 | manual | - | FM (proximity) | - |
 | F14-FORMAT | run_f01_f22.sh | 1831 | manual | - | FB | - |
 | F14-FORMAT | run_f01_f22.sh | 1833 | asserting | - | FB | - |
+| F14-HIGHLIGHT | lsp_highlight_rows.sh | 88 | manual | - | - | F14 |
+| F14-HIGHLIGHT | lsp_highlight_rows.sh | 102 | asserting | - | - | F14 |
+| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 89 | manual | - | - | F14 |
+| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 114 | asserting | - | - | F14 |
 | F14-HOVER | run_f01_f22.sh | 1774 | manual | - | SAF_NAMED (proximity) | - |
 | F14-HOVER | run_f01_f22.sh | 1776 | asserting | - | SAF_NAMED (proximity) | - |
 | F14-RENAME | run_f01_f22.sh | 1788 | manual | - | SAF_NAMED (proximity) | - |

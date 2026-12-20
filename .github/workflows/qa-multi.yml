@@ -28,7 +28,7 @@ on:
         # EVERY GROUP IN THE PREP TABLE IS LISTED HERE. A choice input rejects a value it does not list, so a group the
         # table knows and this list does not is a group no dispatch can name - the same unreachable-script shape wf_lint
         # exists to catch, one layer out. The two lists are one edit.
-        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'r07', 'replace', 'rename', 'files', 'cert', 'cert2', 'term', 'termb', 'probe', 'picker', 'persist', 'bigfile', 'remote', 'rotate', 'anrcell']
+        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'r07', 'replace', 'rename', 'highlight', 'files', 'cert', 'cert2', 'term', 'termb', 'probe', 'picker', 'persist', 'bigfile', 'remote', 'rotate', 'anrcell']
       scripts:
         description: Space-separated QA scripts under tools/qa, each runs in its own parallel job (max 4); ignored when group is not none
         required: true
@@ -127,6 +127,9 @@ jobs:
           GROUPS = {
               'sftp': ['r04_rows.sh', 'tree_rows.sh', 'debug_rows.sh'],
               'lsp': ['ts_rows.sh', 'r12_kotlin_rows.sh'],
+              # The F14 highlight rows read the editor's own answer for the identifier under the caret; python_lsp_rows.sh
+              # has no row filter and does not cover it, and the feature is a client request that lane never sent.
+              'highlight': ['lsp_highlight_rows.sh'],
               # term_scroll_rows.sh rides with the terminal rows: touch scrolling is a terminal behaviour and it had no row
               # anywhere, so the nightly is the only place it would ever run.
               'ime': ['stack_restore_rows.sh', 'term_chords_rows.sh', 'term_scroll_rows.sh', 'term_jobs_rows.sh', 'term_applets_rows.sh', 'term_run_local_rows.sh', 'term_zoom_rows.sh', 'ux1_rows.sh', 'pty_resize_rows.sh'],
