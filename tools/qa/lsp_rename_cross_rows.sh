@@ -127,7 +127,12 @@ $ADB shell input keyevent 122; sleep 1                      # Home
 ctrl g; sleep 1           # Ctrl+G: go to line
 txt "3"; key enter; sleep 3                                 # line 3 = print(greet())
 $ADB shell input keyevent 122; sleep 1                      # Home
-for i in 1 2 3 4 5 6; do $ADB shell input keycombination $SHIFT 22; sleep 0.3; done   # Shift+Right x6: at the call
+# SIX RIGHTS, THEN FIVE SHIFTED RIGHTS. Shift+Right from Home selects the first six characters of the line, which is
+# 'print(' - and the app renames the word at the caret, so run 50644714532 renamed 'print' to 'welcome' and the row then
+# measured a rename that legitimately touches no other file. 'greet' starts at column 7 of 'print(greet())', so the caret
+# walks there unshifted and then selects the five letters.
+for i in 1 2 3 4 5 6; do $ADB shell input keycombination 22; sleep 0.2; done            # six Rights: caret at column 7
+for i in 1 2 3 4 5; do $ADB shell input keycombination $SHIFT 22; sleep 0.3; done      # five shifted Rights: 'greet
 shot f14-cross-caret
 # THE CARET IS WHERE THE ROW THINKS IT IS, OR NOTHING BELOW IS A MEASUREMENT. Run 50639765807 typed the new name into line
 # 1: the screenshot taken after the rename reads "welcomelib import greet" with the status bar at Ln 1, Col 8, because
@@ -143,10 +148,15 @@ CARET=$(grep -o 'Ln [0-9]*, Col [0-9]*' "$OUT/cxcaret.xml" 2>/dev/null | head -1
 # clause now: the first cut left the original NO-SIGNAL branch after a new "*) : ;;" arm, and bash takes the first matching
 # arm, so the assertion could never fire at all.
 STATUS=$(grep -o 'text="[^"]*Ln [0-9]*, Col [0-9]*[^"]*"' "$OUT/cxcaret.xml" 2>/dev/null | head -1)
-case "$CARET" in
-  "Ln 3"*) case "$STATUS" in *greet*) : ;; *) CARET="$CARET with no symbol under the caret" ;; esac ;;
+# THE SYMBOL VERDICT IS ITS OWN VALUE, AND IT IS TESTED AS ONE. The first cut appended a complaint to CARET and then
+# matched CARET against "Ln 3"* - which still matched, so the symbol check could never fail. That is the third check
+# tonight that could not fire, and the reason is the same every time: the thing tested was not the thing observed.
+SYM=no; case "$STATUS" in *greet*) SYM=yes ;; esac
+case "$CARET:$SYM" in
+  "Ln 3"*:yes) : ;;
   *)
     WHY="the caret never reached line 3 of app.py - the status bar read '${CARET:-nothing}' after Ctrl+G and the line number - so no rename was requested and nothing below was measured"
+    [ "$SYM" = no ] && [ "${CARET#Ln 3}" != "$CARET" ] && WHY="the caret is on line 3 but 'greet' is not the symbol under it (status bar: '${STATUS:-nothing}'), so the rename would take the wrong word - run 50644714532 renamed 'print' this way and then measured a rename that touches no other file"
     resn F14-RENAME-CROSS "renaming a call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone" "$WHY"
     resn F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$WHY"
     resn F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$WHY"
