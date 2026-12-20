@@ -119,11 +119,21 @@ for try in 1 2 3; do
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
 want_open
-tapt tree '^notes\.md$' || tapt tree 'notes'; sleep 3
+# THE TREE IS ASKED WHAT IT HOLDS BEFORE ANYTHING IS TAPPED. CONTROL failed twice on "notes.md was never
+# opened" and the cell could not say whether the file was missing from the tree, whether the tap missed it, or
+# whether the editor refused it - three different defects that all read the same. So the tree's own text nodes
+# go into the cell, and the tap's outcome is recorded rather than assumed.
+texts tree_before >/dev/null 2>&1
+TREE_LISTED=$(grep -c 'notes\.md' "$OUT/tree_before.xml")
+TREE_SAMPLE=$(texts tree_before 2>/dev/null | head -12 | tr '\n' '|')
+tapt tree '^kpproj$' >/dev/null 2>&1; sleep 1        # a collapsed folder node has to be opened first
+texts tree_after >/dev/null 2>&1
+TREE_LISTED2=$(grep -c 'notes\.md' "$OUT/tree_after.xml")
+TAP_OK=0; { tapt tree '^notes\.md$' || tapt tree 'notes'; } && TAP_OK=1; sleep 3
 shot mdi-before; texts mdi-before >/dev/null; descs mdi-before >/dev/null
 RAW=$(grep -c 'text="!\[shot\](shot.png)"' "$OUT/mdi-before.xml")
 ST=$(status mdi-before)
-res MD-IMG-CONTROL "control: notes.md is open in the editor and the raw text '![shot](shot.png)' is in the dump ($RAW), status '$ST' - so the rows below are measured after a real open, not on an empty pane" $([ "$RAW" -ge 1 ] && [ -n "$ST" ] && echo 1 || echo 0) "see mdi-before.png"
+res MD-IMG-CONTROL "control: notes.md is open in the editor (tree listed it: before=$TREE_LISTED after=$TREE_LISTED2, tap returned $TAP_OK, tree held '$TREE_SAMPLE') and the raw text '![shot](shot.png)' is in the dump ($RAW), status '$ST' - so the rows below are measured after a real open, not on an empty pane" $([ "$RAW" -ge 1 ] && [ -n "$ST" ] && echo 1 || echo 0) "see mdi-before.png"
 
 cshift v; sleep 5; shot mdi-preview; texts mdi-preview >/dev/null; descs mdi-preview >/dev/null
 DRAWN=$(grep -c 'content-desc="shot"' "$OUT/mdi-preview.xml")
