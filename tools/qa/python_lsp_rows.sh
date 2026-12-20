@@ -362,6 +362,9 @@ sys.exit(1)
 PYX
 }
 tapt()  { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
+ADB=${ADB:-adb}
+. "$(dirname "$0")/lib/safpick.inc.sh"   # the picker scroll: the list's own bounds and movement, not a coordinate and a count
+SAF_WHY=
 alive() { $ADB shell pidof $PKG >/dev/null; }
 
 goto()  { ctrl g; txt "$1"; key enter; sleep 1; }
@@ -411,10 +414,23 @@ openfix() { # [$1 = fmt]  (the fixture variant, passed through)
   while [ $t -lt 2 ]; do tt=$(tabtitle); [ -z "$tt" ] && break; ctrl w; sleep 2; t=$((t+1)); done
   RESTORED_TAB=$(tabtitle)
   ctrl o; sleep 4
-  local n=0 ok=0
-  while [ $n -lt 5 ]; do tapt "saf_$n" '^pylsp\.py$' && { ok=1; break; }; $ADB shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
-  if [ $ok = 0 ]; then tapt saf_b 'Show roots|Open drawer|Navigate up'; tapt saf_c '^Downloads$'
-    n=0; while [ $n -lt 5 ]; do tapt "saf_d$n" '^pylsp\.py$' && { ok=1; break; }; $ADB shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done; fi
+  local ok=0
+# THE SCROLL IS THE LIST'S OWN BOUNDS AND THE LIST'S OWN MOVEMENT, NOT A COORDINATE AND A COUNT.
+# `input swipe 400 1300 400 500` up to five times is a point in a 1080x2400 screen and an assumed depth: on a shorter
+# screen the list was still showing rows when the loop gave up, and on any other width the swipe started outside the
+# list. lib/safpick.inc.sh swipes a distance across the list's own bounds, stops when the row appears or when two
+# successive dumps carry the same labels (a list that ended), and keeps the two failures apart: a list that ENDED is a
+# NO-SIGNAL naming the rows it last showed, a list still moving when the bound ran out says it was still moving.
+# The fallback below is KEPT, and it is why this was not converted blind: the picker can open on Recents or on another
+# root, and scrolling that listing to its end never shows a Download file. The taps go back to Downloads and the same
+# bounded scroll runs again from the top of that listing.
+  SAF_WHY=
+  if picker_scroll_to 'pylsp.py'; then ok=1; else
+    SAF_WHY="$PICKER_WHY"
+    tapt saf_b 'Show roots|Open drawer|Navigate up'; tapt saf_c '^Downloads$'; sleep 2
+    if picker_scroll_to 'pylsp.py'; then ok=1; SAF_WHY=; else SAF_WHY="$SAF_WHY; after switching to Downloads: $PICKER_WHY"; fi
+  fi
+  [ -n "$SAF_WHY" ] && echo "  SAF-PICKER NO-SIGNAL: $SAF_WHY" >&2
   sleep 4; tapup
   # AND THE SUBJECT IS ASSERTED: the buffer the row is about to measure must be the file that was just pushed.
   SUBJECT=1; SUBJECT_WHY=
