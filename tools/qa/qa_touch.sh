@@ -160,18 +160,59 @@ termresize_ok() { # $1 ARMED lines the trap wrote, $2 W lines : 1 = few enough, 
 # y=74), so the bar never moved and the group could only be missed; the row then reported a NO-SIGNAL instead of a
 # verdict. bar_y reads the bar's own y out of the dump, barmenu swipes until the group is on screen, and both
 # return non-zero when the bar or the group is not there, which the row must red on rather than skip.
+# THE SCREEN'S OWN SIZE, READ ONCE. A swipe endpoint written as a number is a point on one screen: the menu-bar drags
+# below run along a bar whose y is read from the dump, and their x endpoints have to be read from the screen for the same
+# reason. Cached, because wm size is a round trip and every caller asks the same question.
+SCREEN_W=""; SCREEN_H=""
+screen_size() {
+  if [ -z "$SCREEN_W" ]; then
+    local s; s=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)
+    SCREEN_W=${s%x*}; SCREEN_H=${s#*x}
+  fi
+  [ -n "$SCREEN_W" ] && [ -n "$SCREEN_H" ]
+}
+# THE EDITOR COLUMN'S HORIZONTAL CENTRE, from a dump already taken: the status bar spans the column (it starts right of
+# the rail), so its own bounds give the x a tap needs without a second dump.
+editor_x_from() { # dump name -> x on stdout; 1 when the status line is not in that dump
+  python3 - "$OUT/$1.xml" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read()
+for m in re.finditer(r'<node(?:[^>"\']|"[^"]*"|\'[^\']*\')*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b and t and re.search(r'Ln \d+, Col \d+', t.group(1)):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+# THE VIEW MENU'S OWN BOX, from the dump that lists its entries. A drag inside a popup has to be derived from the popup
+# and not from the screen: the menu opens under the menu bar and is far shorter than the screen, so a screen-fraction
+# drag starts under it. The union of the bounds of the entries this row already names.
+menu_box() { # dump name -> "x1 y1 x2 y2"; 1 when the menu's own entries are not in that dump
+  python3 - "$OUT/$1.xml" <<'PYX'
+import re,sys
+LAB=r'^(Toggle Sidebar|Explorer Panel|Search Panel|Git Panel|Run Panel|Devices Panel|Toggle Terminal|Show / Hide Terminal Panel|Cycle Color Theme|Focus Next Part)$'
+x=open(sys.argv[1],errors='ignore').read(); box=None
+for m in re.finditer(r'<node(?:[^>"\']|"[^"]*"|\'[^\']*\')*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if not (b and t) or not re.match(LAB, t.group(1)): continue
+    a=list(map(int,b.groups()))
+    box=a if box is None else [min(box[0],a[0]),min(box[1],a[1]),max(box[2],a[2]),max(box[3],a[3])]
+if box is None: sys.exit(1)
+print('%d %d %d %d' % tuple(box))
+PYX
+}
 BAREXP=${BAREXP:-File,Settings,Edit,Search,View,Go,Code,Run,Terminal,Git,Remote}
 bar_y() { texts "$1" >/dev/null 2>&1; python3 tools/qa/menubar_seen.py --expect "$BAREXP" --bar-y "$OUT/$1.xml" 2>/dev/null; }
 barmenu() { # barmenu <group> <dump-prefix>: leave the bar scrolled so <group> is on screen; 1 when it never appeared
   local g=$1 p=$2 y i
   y=$(bar_y "${p}0"); [ -n "$y" ] || return 1
   for i in 0 1 2 3 4 5; do
-    [ "$i" -gt 0 ] && { adb shell input swipe 1000 "$y" 200 "$y" 300; sleep 1; texts "${p}$i" >/dev/null 2>&1; }
+    [ "$i" -gt 0 ] && { screen_size && adb shell input swipe $((SCREEN_W*9/10)) "$y" $((SCREEN_W/5)) "$y" 300; sleep 1; texts "${p}$i" >/dev/null 2>&1; }
     grep -q "text=\"$g\"" "$OUT/${p}$i.xml" 2>/dev/null && { echo "$y"; return 0; }
   done
   echo "$y"; return 1
 }
-bar_home() { [ -n "${1:-}" ] && { adb shell input swipe 200 "$1" 1000 "$1" 300; sleep 1; }; }
+bar_home() { [ -n "${1:-}" ] && { screen_size && adb shell input swipe $((SCREEN_W/5)) "$1" $((SCREEN_W*9/10)) "$1" 300; sleep 1; }; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 # A count out of the streaming capture, always a number. The ring buffer is not a record: `adb logcat -d` rotates in
 # seconds under GMS spam on this image (19,116 lines in 40s in gate 47824214907), so a count taken from it can lose
@@ -610,7 +651,8 @@ adb shell wm size > "$OUT/wmsize.txt"; WH=$(grep -o '[0-9]*x[0-9]*' "$OUT/wmsize
 for i in 1 2 3 4 5 6; do line "row $i text"; done
 xy=$(tap_text g0 'untitled'); TX=${xy% *}; TY=${xy#* }
 ET=$(grep -o 'class="io.github.rosemoe.sora.widget.CodeEditor"[^>]*bounds="\[[0-9]*,[0-9]*\]' "$OUT/g0.xml" | grep -o '\[[0-9]*,[0-9]*\]$' | tr -d '[]' | cut -d, -f2); [ -n "$ET" ] || ET=$((TY+70))
-adb shell input tap 300 $((ET+30)); sleep 1; S1=$(status g1); for k in 1 2 3 4 5 6; do [ -n "$S1" ] && break; sleep 1; S1=$(status g1); done; if [ -z "$S1" ] && adb shell dumpsys input_method | grep -q "mInputShown=true" && alive; then adb shell input keyevent 4; sleep 1; S1=$(status g1); fi   # the status line is hidden while the soft keyboard is up   # first text line: just below the editor top, whatever height the tab strip has
+EX1=$(editor_x_from g0) || EX1=$((SW/2))
+adb shell input tap ${EX1:-$((SW/2))} $((ET+30)); sleep 1; S1=$(status g1); for k in 1 2 3 4 5 6; do [ -n "$S1" ] && break; sleep 1; S1=$(status g1); done; if [ -z "$S1" ] && adb shell dumpsys input_method | grep -q "mInputShown=true" && alive; then adb shell input keyevent 4; sleep 1; S1=$(status g1); fi   # the status line is hidden while the soft keyboard is up   # first text line: just below the editor top, whatever height the tab strip has
 res GT1 "tap on the first text line puts the caret on line 1 (status '$S1')" $(echo "$S1" | grep -q 'Ln 1,' && echo 1 || echo 0) "g1.xml"
 # GT2 editor drag scroll: open a long file, swipe, the screen must change
 seq 1 300 | sed 's/^/long line number /' > /tmp/long.txt; adb push /tmp/long.txt /sdcard/Download/long.txt >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/long.txt >/dev/null 2>&1
@@ -644,11 +686,12 @@ PYX
 )
 res GT3 "tapping the first tab switches to it (editor buffer after tap: $G3BUF, expect 'tab one')" $(echo "$G3BUF" | grep -q "'tab one'" && echo 1 || echo 0) "g3b.xml GT3.png (editor buffer text read from the Code editor node)"
 # GT4 soft keyboard opens on editor tap and stays for terminal tap
-xy=$(tap_text g4 'untitled'); adb shell input tap 300 $((${xy#* }+120)); sleep 2
+xy=$(tap_text g4 'untitled'); EX4=$(editor_x_from g4) || EX4=$((SW/2)); adb shell input tap ${EX4:-$((SW/2))} $((${xy#* }+120)); sleep 2
 adb shell dumpsys input_method > "$OUT/gt4-im.txt" 2>&1 || true; K1=$(grep -c "mInputShown=true" "$OUT/gt4-im.txt"); shot GT4-keyboard
 res GT4 "tapping the editor opens the soft keyboard (mInputShown count $K1)" $([ "$K1" -ge 1 ] && echo 1 || echo 0) "gt4-im.txt (dumpsys input_method as this row read it) GT4-keyboard.png"
 # GT5 terminal is a real shell (not a stub prompt): arithmetic and redirection must work
-adb shell input tap 300 400; sleep 1; TH=($(termhdr gt5c0)); C0=${TH[0]}
+if editor_point gt5cpre top; then adb shell input tap $EP_X $EP_Y; sleep 1; fi
+TH=($(termhdr gt5c0)); C0=${TH[0]}
 adb shell input keycombination $CTRL 68; sleep 1.5; TH=($(termhdr gt5c1)); C1=${TH[0]}; raw gt5c1; C1B=$(borderblue gt5c1 ${TH[1]} ${TH[2]} ${TH[3]}); shot GT5c-ctrl-backtick
 res GT5c "Ctrl+backtick opens the terminal focused (header node before $C0 expect 0, after $C1 expect 1; blue border $C1B of 40, expect >=4)" $([ "$C0" = 0 ] && [ "$C1" = 1 ] && [ "${C1B:-0}" -ge 4 ] && echo 1 || echo 0) "GT5c-ctrl-backtick.png gt5c1.xml gt5c1.raw"
 BN=$(grep -o "Folders look empty" "$OUT/gt5c1.xml" | wc -l); res GT5d "terminal opened with no project folder shows no all-files banner (nodes $BN, expect 0; the banner appears only with a shared-storage folder open and no access, GAP-FS-DENIED covers that case)" $([ "$BN" = 0 ] && [ "$C1" = 1 ] && echo 1 || echo 0) "gt5c1.xml"
@@ -713,10 +756,10 @@ for i in 1 2 3 4 5 6; do
   MBV=$(python3 tools/qa/menubar_seen.py --expect "$MBEXP" $MBD); MBR=$?
   [ "$MBR" = 0 ] && break
   [ -n "$MBY" ] || break
-  adb shell input swipe 1000 "$MBY" 200 "$MBY" 300; sleep 1; MBS=$((MBS+1))
+  screen_size && adb shell input swipe $((SCREEN_W*9/10)) "$MBY" $((SCREEN_W/5)) "$MBY" 300; sleep 1; MBS=$((MBS+1))
   dump mb1_$i >/dev/null; MBD="$MBD $OUT/mb1_$i.xml"
 done
-[ -n "$MBY" ] && { adb shell input swipe 200 "$MBY" 1000 "$MBY" 300; sleep 1; }   # back, so MB2 can tap File
+[ -n "$MBY" ] && { screen_size && adb shell input swipe $((SCREEN_W/5)) "$MBY" $((SCREEN_W*9/10)) "$MBY" 300; sleep 1; }   # back, so MB2 can tap File
 cat $MBD > "$OUT/mb1u.xml" 2>/dev/null
 res MB1 "top menu bar shows all menu groups across its scroll ($MBV; $MBS swipes along the bar's own y=${MBY:-unknown}, union of $(echo $MBD | wc -w) dumps)" $([ "$MBR" = 0 ] && [ -n "$MBY" ] && echo 1 || echo 0) "mb1.xml, union in mb1u.xml"
 # MB2: File menu lists commands with their shortcuts; tapping New File adds a tab
@@ -767,7 +810,15 @@ if [ "$NAV2OPEN" = 1 ]; then
   NAV2NODES=$(grep -o 'text="[^"]*"' "$OUT/nav2b.xml" | sed 's/text="//;s/"$//' | grep -cE '^(Toggle Sidebar|Explorer Panel|Search Panel|Git Panel|Run Panel|Devices Panel|Toggle Terminal|Show / Hide Terminal Panel|Cycle Color Theme|Focus Next Part)$')
   while [ "$NAV2SW" -lt 4 ] && ! { grep -q 'text="Focus Next Part"' "$OUT/nav2u.xml" && grep -q 'F6' "$OUT/nav2u.xml"; }; do
     NAV2SW=$((NAV2SW+1))
-    adb shell input swipe 800 900 800 400 300; sleep 1
+    if BOX=$(menu_box nav2b); then
+      read -r BX1 BY1 BX2 BY2 <<< "$BOX"
+      adb shell input swipe $(( (BX1+BX2)/2 )) $(( BY2-40 )) $(( (BX1+BX2)/2 )) $(( BY1+40 )) 300; sleep 1
+    else
+      # KEPT AS A CONSTANT, WITH ITS REASON: this drag has to start inside the View menu, and without the menu's own
+      # bounds there is nothing to derive it from. It is the fallback for a dump that does not carry the entries; the
+      # branch above is the normal path.
+      adb shell input swipe 800 900 800 400 300; sleep 1
+    fi
     texts "nav2s$NAV2SW" >/dev/null; cat "$OUT/nav2s$NAV2SW.xml" >> "$OUT/nav2u.xml"; NAV2DUMP="$NAV2DUMP nav2s$NAV2SW.xml"
   done
   NAV2GEO=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)
@@ -784,7 +835,7 @@ fi
 adb shell input keyevent 111; sleep 1
 # NAV3: the right-most dropdown (Remote) stays inside the screen (no node past the screen's right edge)
 fresh clear; sleep 1
-adb shell input swipe 900 165 100 165 300; sleep 1
+BY=$(bar_y nav3pre); screen_size && adb shell input swipe $((SCREEN_W*9/10)) "${BY:-165}" $((SCREEN_W/10)) "${BY:-165}" 300; sleep 1
 tapt nav3a '^Remote$'; sleep 1
 texts nav3b >/dev/null
 NAV3R=$(grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$OUT/nav3b.xml" | sed 's/.*\]\[\([0-9]*\),.*/\1/' | sort -n | tail -1)
