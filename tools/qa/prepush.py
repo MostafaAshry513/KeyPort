@@ -840,7 +840,7 @@ def summary(names=None, runner=None, path=None, wall=None):
                       % (n, ', '.join(repr(t) for t in tokens)), flush=True)
             elif tokens:
                 print('RED      %s  - carried at the base for %r, but it fails differently now: this is a NEW failure '
-                      'wearing an old name, and it blocks' % (n, token), flush=True)
+                      'wearing an old name, and it blocks' % (n, ', '.join(repr(t) for t in tokens)), flush=True)
                 still_red.append(n)
             else:
                 still_red.append(n)

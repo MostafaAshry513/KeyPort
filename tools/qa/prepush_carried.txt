@@ -19,9 +19,7 @@
 #   declaration check, step declarations   QA - the two-grammar population batch
 #   lib closure check                      the fixer - census entry #2, the exists() probe-payload false positives
 #   control leg subjects                   the fixer - one defect in 37 entries, an instrument subject
-declaration check	reader disagreement
 step declarations	now claimed
 lib closure check	defined nowhere
-an entry gap and its script's allowance agree	declares no
 an entry gap and its script's allowance agree	names no cause token
 every helper can be broken (shard 2 of 4)	NEW      keycode_check.py
