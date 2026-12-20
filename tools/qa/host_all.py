@@ -41,6 +41,11 @@ CHECKS = [
     # equality between two readers rather than a fourth fix to either. The cell that declares ids and answers none of them
     # is COUNTED here, not failed: that is the declaration pass in progress, and a red that means "work in progress" is a
     # red people learn to ignore.
+    # THE COMMIT IDENTITY, IN THE GATE AND IN PREPUSH. The rule has been recorded since 2026-11-29 and nothing
+    # enforced it; the 2026-12-20 audit found 130 of 2426 commits on main under another author or committer. It is
+    # registered here so the gate runs it and so prepush derives it (prepush imports THIS registry).
+    ('commit identity check', [PY, 'tools/qa/commit_identity_check.py'], {}),
+    ('commit identity check self-test', [PY, 'tools/qa/commit_identity_check.py', '--self-test'], {}),
     ('declaration check', [PY, 'tools/qa/declaration_check.py'], {}),
     ('declaration check self-test', [PY, 'tools/qa/declaration_check.py', '--self-test'], {}),
     # THE LEDGER A CERTIFICATE CITES MUST BE REPRODUCIBLE BY SOMEONE WHO WAS NOT THERE. This is the generator: the one-off

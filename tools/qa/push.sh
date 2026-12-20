@@ -12,6 +12,26 @@
 # The remote URL carries a token when it is used with one; the output masks any x-access-token credential before printing.
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 2
+
+# THE IDENTITY LIVES IN ONE PLACE AND THIS IS WHERE IT IS SET. tools/qa/lib/identity.env names him once; this block makes
+# the clone commit as him (so a commit cannot inherit whatever the sandbox has) and exports the same four fields, and
+# commit_identity_check.py reads the same file - so the push and the check cannot disagree about who he is. The rule has
+# been recorded since 2026-11-29 and nothing enforced it until 2026-12-20, when an audit found 130 of 2426 commits on
+# main authored or committed by integrator@local, fix-owner@keyport.invalid, agent@instinct.com, mostafa@keyport.local,
+# "QA harness" and four by "MustafaAshry513", the misspelling.
+# shellcheck source=/dev/null
+. tools/qa/lib/identity.env
+git config user.name "$IDENTITY_NAME"
+git config user.email "$IDENTITY_EMAIL"
+export GIT_AUTHOR_NAME="$IDENTITY_NAME" GIT_AUTHOR_EMAIL="$IDENTITY_EMAIL"
+export GIT_COMMITTER_NAME="$IDENTITY_NAME" GIT_COMMITTER_EMAIL="$IDENTITY_EMAIL"
+# AND THE RANGE IS JUDGED BEFORE ANYTHING LEAVES. A commit already on the remote is history's problem, not this push's;
+# what this push carries is what has to be his.
+if [ -n "${KP_SKIP_IDENTITY:-}" ]; then
+  echo "push: identity check SKIPPED by KP_SKIP_IDENTITY - a push that carries someone else's identity will not be caught" >&2
+else
+  python3 tools/qa/commit_identity_check.py || { echo "push: REFUSED - a commit in this range is not authored and committed as him; nothing was pushed. Re-author it (trees and messages unchanged) and push again." >&2; exit 1; }
+fi
 [ "$#" -ge 1 ] || { echo "usage: tools/qa/push.sh <remote-url> [branch]" >&2; exit 2; }
 # THE BRANCH THAT LEAVES IS THE ONE NAMED, NOT THE ONE CHECKED OUT. On 2026-12-20 a scratch branch was checked out in this
 # worktree while the harness ref was the one named, so a tree nobody had run the rows against was what the remote got, and
