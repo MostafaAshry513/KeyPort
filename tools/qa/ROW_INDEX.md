@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 481 carry a guard, 243 derived, 238 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 70 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1482 rows below, 675 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 786 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1483 rows below, 675 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 787 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1353,7 +1353,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-FS-READ | term_probe_rows.sh | 149 | asserting | - | - | - |
 | TERM-NEWROOT | term_newroot_explicit.sh | 490 | asserting | - | - | R18 |
 | TERM-NOTICE-UNGRANTED | term_notice_ungranted.sh | 187 | asserting | - | LSP_N (proximity) | F06 |
-| TERM-RUN-LOCAL | term_run_local_rows.sh | 67 | asserting | - | - | - |
+| TERM-RUN-LOCAL | term_run_local_rows.sh | 69 | asserting | - | - | - |
 | TERM-SHELL-TOY | pty_rows.sh | 661 | manual | - | - | F06 |
 | TERM-SHELL-TOY | pty_rows.sh | 679 | manual | - | - | F06 |
 | TERM-SHELL-TOY | pty_rows.sh | 703 | manual | - | TOYMARK (proximity) | F06 |
@@ -1364,6 +1364,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-SHELL-TOY-CTL | pty_rows.sh | 728 | control | - | CTLMARK (proximity) | F06 |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 156 | manual | - | - | - |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 157 | asserting | - | - | - |
+| TERM-ZOOM | term_zoom_rows.sh | 71 | asserting | - | - | - |
 | TERMCHORD-CTRL | term_chords_rows.sh | 74 | control | - | - | - |
 | TERMCHORD-E | term_chords_rows.sh | 103 | manual | - | SZ | - |
 | TERMCHORD-G | term_chords_rows.sh | 91 | asserting | - | SZ | - |
@@ -1372,8 +1373,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERMRESIZE1 | qa_touch.sh | 458 | manual | - | - | F06 |
 | TERMRESIZE1 | qa_touch.sh | 460 | asserting | - | - | F06 |
 | TERMRESIZE1-CTL | qa_touch.sh | 462 | control | - | - | F06 |
-| TERMSCROLL-DOWN | term_scroll_rows.sh | 87 | asserting | - | - | F06 |
-| TERMSCROLL-UP | term_scroll_rows.sh | 92 | asserting | - | - | F06 |
+| TERMSCROLL-DOWN | term_scroll_rows.sh | 89 | asserting | - | - | F06 |
+| TERMSCROLL-UP | term_scroll_rows.sh | 94 | asserting | - | - | F06 |
 | TREE | run_f01_f22.sh | 2369 | manual | - | TREE_ROW | - |
 | TREE | run_f01_f22.sh | 2399 | asserting | - | P5 | - |
 | TS-COMPLETE | ts_rows.sh | 199 | manual | - | - | - |

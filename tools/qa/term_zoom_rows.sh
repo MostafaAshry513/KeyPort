@@ -24,6 +24,13 @@ txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; slee
 line()  { txt "$1"; key enter; }
 dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 . "$(dirname "$0")/lib/anr.inc.sh"
+
+anr_suppress "$OUT" setup || true
+
+# lib/row_cells.inc.sh CALLS alive() AND THIS DRIVER DEFINED IT NOWHERE - lib_closure_check named it the minute the file
+# landed, and the four terminal drivers already carry this body for the same reason: a dead app must read as a dead app and
+# never as a product FAIL.
+alive() { adb shell pidof $PKG >/dev/null; }   # same body as the four terminal drivers and accept_rows   # SOURCING IS NOT SETUP: without this the ANR dialog can sit over the app and every row reads NO-SIGNAL.
 . "$(dirname "$0")/lib/row_cells.inc.sh"
 node_text() { dump "$1" >/dev/null
   python3 - "$OUT/$1.xml" <<'PYX'
