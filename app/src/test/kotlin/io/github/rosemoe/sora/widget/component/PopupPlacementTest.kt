@@ -3,6 +3,7 @@ package io.github.rosemoe.sora.widget.component
 import app.keyport.ide.KpRobolectricRunner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -100,5 +101,30 @@ class PopupPlacementTest {
     fun theLineReportsTheChildWhenItSettles() {
         assertEquals(866, EditorAutoCompletion.reportedY(866, 515, 881, row))
         assertEquals(515, EditorAutoCompletion.reportedH(866, 515, 881, 500, row))
+    }
+
+    /**
+     * THE PLACEMENT'S SCREEN Y, from run 50583973977. The two-item list was placed at 294 + 851 = 1145, which is
+     * exactly where its content view reported itself (childY=1145 childH=236, bottom 1381 = caretTop), and the line
+     * said 2074 because the editor's 929 of scroll was added on top of a panelY that had already had it subtracted.
+     * 2074 + 236 = 2310 sits under the keyboard, which no correct position above a caret at 1381 can.
+     */
+    @Test
+    fun thePlacementDoesNotCountTheScrollTwice() {
+        assertEquals(1145, EditorAutoCompletion.placementScreenY(294, 851))
+        assertNotEquals(
+            "2074 is the run's own number with the scroll counted twice",
+            2074,
+            EditorAutoCompletion.placementScreenY(294, 851),
+        )
+    }
+
+    /** With the anchor right, the child that reported 1145 is settled, so the line reports the measured position. */
+    @Test
+    fun theShortListChildIsSettledOnceTheAnchorIsRight() {
+        val anchor = EditorAutoCompletion.placementScreenY(294, 851)
+        assertTrue(EditorAutoCompletion.posSettled(1145, 236, anchor, row))
+        assertEquals(1145, EditorAutoCompletion.reportedY(1145, 236, anchor, row))
+        assertEquals(236, EditorAutoCompletion.reportedH(1145, 236, anchor, 236, row))
     }
 }
