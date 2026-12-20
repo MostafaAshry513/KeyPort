@@ -18,6 +18,11 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+# THE LEDGER SAYS WHICH BUILD IT MEASURED. Run 50611184551 had all five rows PASS and the run still redded in merge:
+# "md_image_rows.sh does not say which build it measured - its results.md carries no 'Tested build:' line, so no row in
+# it can be tied to an apk or compared to a later build". Five passes that cannot name their apk are not a measurement.
+. "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+stamp_provenance || true
 adb wait-for-device
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
