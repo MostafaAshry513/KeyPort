@@ -538,14 +538,16 @@
   },
   {
    "script": "gate_walk.sh",
-   "basis": "gate-same-rows",
+   "basis": "solo",
+   "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 50458056024,
-   "build_run": 49926223227,
-   "run_commit": "37200589d13a3928b0514bbddc899273573fd5f2",
-   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
-   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-   "script_sha256": "e2881286254036ee12016b26004c308034d9c442c34f501de65439abc6a2ade9",
+   "passing_run": 50602975164,
+   "build_run": 50602276473,
+   "date": "2026-12-20",
+   "script_sha256": "320f730e10278db6d014d30821ceefc2f554a3e92a704f771f823bc33e8a6ff3",
+   "run_commit": "1e3d6e0e2d27a136d92dd699416303becab8daa0",
+   "product_tree": "a8c6c1650a9d78fa3e5f9bfdbe3f53fdcf627357",
+   "product_commit": "60a001bde7c0573f372e029fef6d942d3954f3ce",
    "sources": [
     {
      "path": "tools/qa/bracket_rows.sh",
@@ -557,11 +559,11 @@
     },
     {
      "path": "tools/qa/gap_rows.sh",
-     "blob": "65be9178d2d11a6aade4303652f6512fca505e96"
+     "blob": "2e4dc813613687cbb2e5721f7e7c8f4b28225a92"
     },
     {
      "path": "tools/qa/gate_walk.sh",
-     "blob": "9fd980f4ff31921ed2392853c10097e4a4a3b6a3"
+     "blob": "cc2b4f73a9ba18954a6c8975fdd452037dc111b2"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
@@ -570,6 +572,10 @@
     {
      "path": "tools/qa/lib/panel.inc.sh",
      "blob": "039468235ee04a8a65d84add3e800fa46c713d1a"
+    },
+    {
+     "path": "tools/qa/lib/pick.inc.sh",
+     "blob": "3c0fc0c6f2658d36a779574ad5243c569af3f1cf"
     },
     {
      "path": "tools/qa/lib/provenance.inc.sh",
@@ -581,11 +587,11 @@
     },
     {
      "path": "tools/qa/lib/row_cell_text.inc.sh",
-     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+     "blob": "89aa42cf3a17daa844f68804fe97911e97fc2a14"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
-     "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
+     "blob": "626fcbd96e7278a5ee8df444ace22ba5e43314fe"
     },
     {
      "path": "tools/qa/lib/row_window.inc.sh",
@@ -605,7 +611,7 @@
     },
     {
      "path": "tools/qa/lib/text_attrs.inc.sh",
-     "blob": "1409631bc9c8b1474143d7eef42dce30554d0fd8"
+     "blob": "e64870fbf531dcd70ec7d91b634680960bcc0fe7"
     },
     {
      "path": "tools/qa/lib/type_verified.inc.sh",
@@ -621,25 +627,44 @@
     },
     {
      "path": "tools/qa/pal_rail_rows.sh",
-     "blob": "23a3ec51ac64ca55c30bd3b2702a76b4560a24b3"
+     "blob": "2982f666b503712a4bacdd64b43980a348d4473b"
     },
     {
      "path": "tools/qa/pty_rows.sh",
-     "blob": "6cad0a87bede052182e471d588fd36ddfa44e742"
+     "blob": "e6a94cf618cacaa95c55696d8a8a2ab62f25cdc8"
     },
     {
      "path": "tools/qa/row_population_check.py",
-     "blob": "b6a83a320becae27503b62a3aa2e573670068720"
+     "blob": "0475d0c9741e937ed20f5b7e8fc6ad7b0a841d18"
     },
     {
      "path": "tools/qa/tablet_rows.sh",
      "blob": "66c49f3c709e1b900a3580766b4bf714e9c2bda2"
     }
    ],
-   "sources_sha256": "a741098242faa59eadec4415b0f7d170728340f0587d042e7c5214c7a48e4f5a",
-   "row_ids_sha256": "cfd6b9aebdf274352c4d14166910abaa968d8d035768d25dd477caef1e8597ec",
-   "same_rows_as": 50311423322,
-   "date": "2026-12-19"
+   "sources_sha256": "15ca844213b8b63e9a6495301ecf003d29306578d8094732e187dc5596766840",
+   "row_ids_sha256": "7a18d8ca43f6d53e9993e72b9964484f2d13912727ceff0b818cd433279e704a",
+   "rows": {
+    "pass": 17,
+    "manual": 11,
+    "fail": 0,
+    "no_signal": 0,
+    "manual_ids": [
+     "W01",
+     "W02",
+     "W03",
+     "W04",
+     "W05",
+     "W06",
+     "W07",
+     "W08",
+     "W10",
+     "W11",
+     "W12"
+    ],
+    "no_signal_ids": []
+   },
+   "covers": "certifies 17 measured pass(es) and names 11 judgement(s) it does not certify (W01, W02, W03, W04, W05, W06, W07, W08, W10, W11, W12)"
   },
   {
    "script": "ime_overlay_rows.sh",
