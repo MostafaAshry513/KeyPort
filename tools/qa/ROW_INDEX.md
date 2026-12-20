@@ -35,22 +35,22 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 284 | asserting | - | - | - |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 286 | manual | - | - | - |
 | ACCEPT-FILE-NO-SUBJECT | accept_rows.sh | 304 | manual | - | - | - |
-| ACCEPT-FLIP-KEYS | completion_ime_rows.sh | 128 | asserting | - | - | - |
-| ACCEPT-FLIP-ONE | completion_ime_rows.sh | 144 | asserting | - | - | - |
+| ACCEPT-FLIP-KEYS | completion_ime_rows.sh | 124 | asserting | - | - | - |
+| ACCEPT-FLIP-ONE | completion_ime_rows.sh | 140 | asserting | - | - | - |
 | ACCEPT-FUZZY | accept_rows.sh | 222 | asserting | - | - | - |
-| ACCEPT-IME-EOF | completion_ime_rows.sh | 114 | asserting | - | - | - |
-| ACCEPT-IME-EOF-LAND | completion_ime_rows.sh | 189 | asserting | - | - | - |
-| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 223 | manual | - | IMEV_WINTOP (proximity) | - |
-| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 225 | manual | - | IMEV_WINTOP (proximity) | - |
-| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 227 | asserting | - | IMEV_WINTOP | - |
-| ACCEPT-IME-FILE | completion_ime_rows.sh | 235 | asserting | - | G3 | - |
-| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 177 | manual | - | - | - |
-| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 179 | manual | - | - | - |
-| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 181 | asserting | - | - | - |
-| ACCEPT-IME-MID | completion_ime_rows.sh | 109 | asserting | - | - | - |
+| ACCEPT-IME-EOF | completion_ime_rows.sh | 110 | asserting | - | - | - |
+| ACCEPT-IME-EOF-LAND | completion_ime_rows.sh | 185 | asserting | - | - | - |
+| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 219 | manual | - | IMEV_WINTOP (proximity) | - |
+| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 221 | manual | - | IMEV_WINTOP (proximity) | - |
+| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 223 | asserting | - | IMEV_WINTOP | - |
+| ACCEPT-IME-FILE | completion_ime_rows.sh | 231 | asserting | - | G3 | - |
+| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 173 | manual | - | - | - |
+| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 175 | manual | - | - | - |
+| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 177 | asserting | - | - | - |
+| ACCEPT-IME-MID | completion_ime_rows.sh | 105 | asserting | - | - | - |
 | ACCEPT-MID | accept_rows.sh | 251 | asserting | - | - | - |
 | ACCEPT-MID-OTHER | accept_rows.sh | 267 | asserting | - | - | - |
-| ACCEPT-NEG | completion_ime_rows.sh | 119 | asserting | - | - | - |
+| ACCEPT-NEG | completion_ime_rows.sh | 115 | asserting | - | - | - |
 | ACCEPT-PY | accept_rows.sh | 345 | manual | - | AFG (proximity) | - |
 | ACCEPT-PY | accept_rows.sh | 361 | manual | - | PYL2 (proximity) | - |
 | ACCEPT-PY | accept_rows.sh | 363 | asserting | - | PYL2 (proximity) | - |
@@ -79,7 +79,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 323 | manual | - | TALLIDX (proximity) | - |
 | ACCEPT-TAB | accept_rows.sh | 239 | asserting | - | - | - |
 | ACCEPT-TAB-FLIP | merged_flip_rows.sh | 121 | asserting | - | - | - |
-| ACCEPT-TAB-LIVE | completion_ime_rows.sh | 135 | asserting | - | - | - |
+| ACCEPT-TAB-LIVE | completion_ime_rows.sh | 131 | asserting | - | - | - |
 | ACCEPT-Z | accept_rows.sh | 203 | asserting | - | - | - |
 | ACCEPT-ZZ | accept_rows.sh | 231 | asserting | - | - | - |
 | AF-FIRSTOPEN | r03_tab_rows.sh | 155 | asserting | - | - | - |
@@ -113,9 +113,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ANR-TRACE | run_f01_f22.sh | 361 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
 | ANR-TRACE | run_f01_f22.sh | 362 | manual | - | ANR_TRACE_OLDER (proximity) | R16 |
 | ANR-TRACE | run_f01_f22.sh | 363 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
-| APPLET-CORE | term_applets_rows.sh | 80 | asserting | - | - | F06 |
-| APPLET-HASH | term_applets_rows.sh | 89 | asserting | - | - | F06 |
-| APPLET-TEXT | term_applets_rows.sh | 84 | asserting | - | - | F06 |
+| APPLET-CORE | term_applets_rows.sh | 79 | asserting | - | - | F06 |
+| APPLET-HASH | term_applets_rows.sh | 88 | asserting | - | - | F06 |
+| APPLET-TEXT | term_applets_rows.sh | 83 | asserting | - | - | F06 |
 | AR-BACKSPACE-LAND | arabic_ime_rows.sh | 161 | asserting | - | BD3 | - |
 | AR-CARET-LAND | arabic_ime_rows.sh | 147 | asserting | - | ARX | - |
 | AR-FIXTURE | arabic_ime_rows.sh | 135 | asserting | - | ARDEV | - |
@@ -1063,14 +1063,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R08-RESTORED | run_f01_f22.sh | 2333 | asserting | - | R8RB | R08 |
 | R08-RESTORED | run_f01_f22.sh | 2335 | manual | - | R8RB (proximity) | R08 |
 | R08-USER-BINDING | run_f01_f22.sh | 2311 | asserting | - | - | R08 |
-| R09-BYTES-CRLF | replace_bytes_rows.sh | 93 | manual | - | - | R09 |
-| R09-BYTES-CRLF | replace_bytes_rows.sh | 109 | asserting | - | - | R09 |
-| R09-CASE | replace_bytes_rows.sh | 96 | manual | - | - | R09 |
-| R09-CASE | replace_bytes_rows.sh | 150 | asserting | - | - | R09 |
-| R09-MULTI | replace_bytes_rows.sh | 95 | manual | - | - | R09 |
-| R09-MULTI | replace_bytes_rows.sh | 132 | asserting | - | - | R09 |
-| R09-NOMATCH | replace_bytes_rows.sh | 94 | manual | - | - | R09 |
-| R09-NOMATCH | replace_bytes_rows.sh | 119 | asserting | - | - | R09 |
+| R09-BYTES-CRLF | replace_bytes_rows.sh | 87 | manual | - | - | R09 |
+| R09-BYTES-CRLF | replace_bytes_rows.sh | 103 | asserting | - | - | R09 |
+| R09-CASE | replace_bytes_rows.sh | 90 | manual | - | - | R09 |
+| R09-CASE | replace_bytes_rows.sh | 144 | asserting | - | - | R09 |
+| R09-MULTI | replace_bytes_rows.sh | 89 | manual | - | - | R09 |
+| R09-MULTI | replace_bytes_rows.sh | 126 | asserting | - | - | R09 |
+| R09-NOMATCH | replace_bytes_rows.sh | 88 | manual | - | - | R09 |
+| R09-NOMATCH | replace_bytes_rows.sh | 113 | asserting | - | - | R09 |
 | R09-REPLACE | run_f01_f22.sh | 2291 | asserting | - | - | R09 |
 | R09-UNDO | run_f01_f22.sh | 2293 | asserting | - | - | R09 |
 | R11A-CTL-PALETTE | r11a_hunk_rows.sh | 305 | control | - | - | - |
@@ -1329,8 +1329,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERMRESIZE1 | qa_touch.sh | 458 | manual | - | - | F06 |
 | TERMRESIZE1 | qa_touch.sh | 460 | asserting | - | - | F06 |
 | TERMRESIZE1-CTL | qa_touch.sh | 462 | control | - | - | F06 |
-| TERMSCROLL-DOWN | term_scroll_rows.sh | 106 | asserting | - | - | F06 |
-| TERMSCROLL-UP | term_scroll_rows.sh | 111 | asserting | - | - | F06 |
+| TERMSCROLL-DOWN | term_scroll_rows.sh | 94 | asserting | - | - | F06 |
+| TERMSCROLL-UP | term_scroll_rows.sh | 99 | asserting | - | - | F06 |
 | TREE | run_f01_f22.sh | 2353 | manual | - | TREE_ROW | - |
 | TREE | run_f01_f22.sh | 2383 | asserting | - | P5 | - |
 | TS-COMPLETE | ts_rows.sh | 199 | manual | - | - | - |

@@ -25,6 +25,7 @@ key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; }
 dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/text_attrs.inc.sh"  # text_attrs_node(): the quote-aware node reader, one home
 . "$(dirname "$0")/lib/anr.inc.sh"
 . "$(dirname "$0")/lib/row_cells.inc.sh"
 
@@ -32,17 +33,15 @@ dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out
 # resn() here answered 127 and wrote NO-SIGNAL, so this file could not produce a PASS at all.
 alive() { adb shell pidof $PKG >/dev/null; }
 . "$(dirname "$0")/lib/term_applets.inc.sh"
-node_text() { dump "$1" >/dev/null
-  python3 - "$OUT/$1.xml" <<'PYX'
-import re,sys,html
-x=open(sys.argv[1],errors='ignore').read()
-for m in re.finditer(r'<node [^>]*>', x):
-    n=m.group(0)
-    if 'app.keyport.ide.TerminalPane' not in n: continue
-    t=re.search(r' text="([^"]*)"', n)
-    if t: print(html.unescape(t.group(1)).replace('\\n','\n')); break
-PYX
-}
+node_text() { dump "$1" >/dev/null; text_attrs_node "$OUT/$1.xml" "$OUT/$1.textsrc.txt" app.keyport.ide.TerminalPane both; }
+
+# THE PANE PUBLISHES ITS SCREEN IN content-desc, so this reads BOTH text and content-desc: a row reading an attribute the
+# pane does not publish is measuring nothing. And an empty read is the other half of that - it is NO-SIGNAL, never a pass.
+pane_precondition() { # dump-id -> 0 with the pane's text, 1 and a NO-SIGNAL note when the read is empty
+  local t; t=$(node_text "$1" 2>/dev/null) || true
+  [ -n "$t" ] && { printf '%s\n' "$t"; return 0; }
+  echo "| (precondition) | the terminal pane's text is non-empty | NO-SIGNAL | the pane node read empty from text AND content-desc in $1, so no row below it measured anything |" >> "$OUT/results.md"
+  return 1; }
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put global window_animation_scale 0

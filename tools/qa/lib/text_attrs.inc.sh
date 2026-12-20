@@ -158,3 +158,72 @@ for m in re.finditer(NODE, x):
 sys.exit(1)
 PYX
 }
+
+# ONE NODE'S TEXT OR BOUNDS, BY CLASS, AND THE CENTER OF THE NODE THAT MATCHES A PATTERN. Four row scripts carried their
+# own copy of the first two: a python that walked `<node [^>]*>` looking for the TerminalPane node and printing its `text`,
+# and one that read the same node's bounds. That pattern stops at the first '>' inside a quoted attribute, which is exactly
+# what a terminal screen holds, so the node parsed as if it carried nothing - and the copy read `text` only, while the pane
+# publishes its screen in content-desc (see the header above). The pattern and the attribute order have one home now, and
+# these three ask it.
+text_attrs_node() { # xml sidecar class-substring [text|both] : that node's text, one line per line
+  python3 - "$1" "${2:-}" "${3:-both}" "$4" <<'PYX'
+import html, re, sys
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+x = open(sys.argv[1], errors='ignore').read()
+side, want, mode = sys.argv[2], sys.argv[3], (sys.argv[4] or 'both')
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    if want not in n:
+        continue
+    tm = re.search(r' text="([^"]*)"', n); dm = re.search(r'content-desc="([^"]*)"', n)
+    t = html.unescape(tm.group(1)) if tm else ''
+    d = html.unescape(dm.group(1)) if dm else ''
+    val = t if (t or mode == 'text') else d
+    if side:
+        with open(side, 'w') as f:
+            f.write('mode=%s attr=%s\n' % (mode, 'text' if t else ('content-desc' if d else 'absent')))
+    sys.stdout.write(val.replace('\\n', chr(10)) + chr(10))
+    sys.exit(0)
+sys.exit(1)
+PYX
+}
+
+text_attrs_bounds() { # xml class-substring : "x1 y1 x2 y2" of that node
+  python3 - "$1" "$2" <<'PYX'
+import re, sys
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+x = open(sys.argv[1], errors='ignore').read()
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    if sys.argv[2] not in n:
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if b:
+        print(' '.join(b.groups()))
+        sys.exit(0)
+sys.exit(1)
+PYX
+}
+
+text_attrs_center() { # xml python-regex : "x y" of the first node whose text or content-desc matches
+  python3 - "$1" "$2" <<'PYX'
+import html, re, sys
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+x = open(sys.argv[1], errors='ignore').read()
+pat = re.compile(sys.argv[2])
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    tm = re.search(r' text="([^"]*)"', n); dm = re.search(r'content-desc="([^"]*)"', n)
+    t = html.unescape(tm.group(1)) if tm else ''
+    d = html.unescape(dm.group(1)) if dm else ''
+    if not (pat.search(t) or pat.search(d)):
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if not b:
+        continue
+    a = [int(g) for g in b.groups()]
+    print('%d %d' % ((a[0] + a[2]) // 2, (a[1] + a[3]) // 2))
+    sys.exit(0)
+sys.exit(1)
+PYX
+}

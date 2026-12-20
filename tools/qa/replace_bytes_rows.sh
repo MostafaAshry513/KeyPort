@@ -10,6 +10,16 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 ADB=${ADB:-adb}
 $ADB wait-for-device
+# THE WRITERS, THE CRASH READER AND THE NODE READER ARE SHARED, NOT COPIED. This script carried its own res() with no
+# adb get-state guard (a device that is gone redded the row as if the app had died - emitter_guard named it), its own
+# resn() and its own crashed(), which read the whole accumulated logcat so an ANR from a later row redded this one
+# (window_lint named it). The shared bodies carry all three rules, and row_cells brings the row window with them.
+. "$(cd "$(dirname "$0")" && pwd)/lib/rows.inc.sh"        # resn(): the shared no-signal writer
+. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # res(), resm(), row_flatten(): the shared writers
+. "$(dirname "$0")/lib/anr.inc.sh"                        # crashed(): the windowed crash reader
+. "$(dirname "$0")/lib/text_attrs.inc.sh"                 # text_attrs_center(): the quote-aware node reader
+. "$(dirname "$0")/lib/provenance.inc.sh"                 # stamp_provenance: the ledger names its build
+stamp_provenance || true
 $ADB logcat -c
 $ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
@@ -24,25 +34,9 @@ dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-o
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 tap_text() {
   $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
-  python3 - "$OUT/$1.xml" "$2" <<'PYX'
-import re,sys
-x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
-        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
-sys.exit(1)
-PYX
-}
+  text_attrs_center "$OUT/$1.xml" "$2"; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
 alive() { $ADB shell pidof $PKG >/dev/null; }
-crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
-  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0; return 1; }
-res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
-resn() { echo "| $1 | $2 | MANUAL | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL $3"; }  # precondition: never a PASS
 declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54)
 fresh() { $ADB shell am force-stop $PKG; sleep 1; $ADB shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; }
 pull()  { $ADB exec-out cat "/sdcard/Documents/kpproj/$1" > "$OUT/$2" 2>/dev/null; }
@@ -106,7 +100,7 @@ key enter; sleep 5; shot r09-crlf-applied
 pull crlf.py crlf-after.py
 EX=$(cmp -s "$OUT/crlf-expect.py" "$OUT/crlf-after.py" && echo 1 || echo 0)
 NL=$(wc -l < "$OUT/crlf-after.py" | tr -d ' '); CR=$(grep -c $'\r$' "$OUT/crlf-after.py" 2>/dev/null || echo 0)
-res R09-BYTES-CRLF "a replace on a CRLF file changes the token and nothing else: the file on disk is byte-for-byte the original with hello->HOLA applied (opened as the fixture: $B expect 1; bytes match the expected file: $EX expect 1; lines $NL, of them CRLF $CR expect equal, so no line ending was rewritten)" $([ "$B" = 1 ] && [ "$EX" = 1 ] && [ "$NL" = "$CR" ] && echo 1 || echo 0) "cmp of the pulled file against the original and against the expected transform; r09-crlf-*.png"
+res R09-BYTES-CRLF "a replace on a CRLF file changes the token and nothing else: the file on disk is byte-for-byte the original with hello->HOLA applied (opened as the fixture: $B expect 1; bytes match the expected file: $EX expect 1; lines $NL, of them CRLF $CR expect equal, so no line ending was rewritten)" $([ "$B" = 1 ] && [ "$EX" = 1 ] && [ "$NL" = "$CR" ] && echo 1 || echo 0) "cmp of the pulled file against the original and against the expected transform; r09-crlf-open.png r09-crlf-find.png r09-crlf-plan.png r09-crlf-applied.png"
 
 # ===== R09-NOMATCH =====
 tapt g '^ *nomatch\.py$'; sleep 4; shot r09-nm-open
@@ -116,7 +110,7 @@ cshift h; sleep 2; txt "absenttoken"; key enter; sleep 2; txt "X"; key enter; sl
 key enter; sleep 5; shot r09-nm-applied
 pull nomatch.py nm-after.py
 S1=$(sha256sum "$OUT/nm-after.py" | cut -d' ' -f1)
-res R09-NOMATCH "a replace whose search text appears nowhere writes nothing at all: the file's sha256 is unchanged after APPLY (before $S0, after $S1)" $([ -n "$S0" ] && [ "$S0" = "$S1" ] && echo 1 || echo 0) "sha256 of the pulled file before and after; r09-nm-*.png"
+res R09-NOMATCH "a replace whose search text appears nowhere writes nothing at all: the file's sha256 is unchanged after APPLY (before $S0, after $S1)" $([ -n "$S0" ] && [ "$S0" = "$S1" ] && echo 1 || echo 0) "sha256 of the pulled file before and after; r09-nm-open.png r09-nm-plan.png r09-nm-applied.png"
 
 # ===== R09-MULTI =====
 # The feature is called replace IN FILES: a replace that only touches the open file is a different, smaller feature,
@@ -129,7 +123,7 @@ pull multi1.py m1-after.py; pull multi2.py m2-after.py; pull multi3.py m3-after.
 M1=$(cmp -s "$OUT/multi1-expect.py" "$OUT/m1-after.py" && echo 1 || echo 0)
 M2=$(cmp -s "$OUT/multi2-expect.py" "$OUT/m2-after.py" && echo 1 || echo 0)
 S3A=$(sha256sum "$OUT/m3-after.py" | cut -d' ' -f1)
-res R09-MULTI "a replace across the folder changes every file that holds the token and leaves the file that does not alone: multi1 $M1 (expect 1), multi2 $M2 (expect 1 - a build that only rewrites the open file leaves this 0), multi3 untouched $([ -n "$S3B" ] && [ "$S3B" = "$S3A" ] && echo 1 || echo 0) (expect 1, sha before $S3B after $S3A)" $([ "$M1" = 1 ] && [ "$M2" = 1 ] && [ -n "$S3B" ] && [ "$S3B" = "$S3A" ] && echo 1 || echo 0) "cmp of each pulled file against its expected transform, sha256 of the file the search never matched; r09-mu-*.png"
+res R09-MULTI "a replace across the folder changes every file that holds the token and leaves the file that does not alone: multi1 $M1 (expect 1), multi2 $M2 (expect 1 - a build that only rewrites the open file leaves this 0), multi3 untouched $([ -n "$S3B" ] && [ "$S3B" = "$S3A" ] && echo 1 || echo 0) (expect 1, sha before $S3B after $S3A)" $([ "$M1" = 1 ] && [ "$M2" = 1 ] && [ -n "$S3B" ] && [ "$S3B" = "$S3A" ] && echo 1 || echo 0) "cmp of each pulled file against its expected transform, sha256 of the file the search never matched; r09-mu-plan.png r09-mu-applied.png"
 
 # ===== R09-CASE =====
 # The replace runs on a regex with IGNORE_CASE unless [Aa] is on, and the toggle is one Alt+C away. A build that
@@ -147,7 +141,7 @@ txt "token"; key enter; sleep 2; txt "ID"; key enter; sleep 4; shot r09-case2-pl
 key enter; sleep 5; shot r09-case2-applied
 pull case2.py c2-after.py
 CS=$(cmp -s "$OUT/case2-expect.py" "$OUT/c2-after.py" && echo 1 || echo 0)
-res R09-CASE "the case toggle decides which casings a replace touches: [aa] default changed all three casings $CI (expect 1), [Aa] after Alt+C changed only the exact one $CS (expect 1 - the two sides cannot both pass on one output)" $([ "$CI" = 1 ] && [ "$CS" = 1 ] && echo 1 || echo 0) "cmp of each pulled file against its expected transform, with r09-case2-flags.png showing the [Aa] label before the find text was typed; r09-case1-*.png, r09-case2-*.png"
+res R09-CASE "the case toggle decides which casings a replace touches: [aa] default changed all three casings $CI (expect 1), [Aa] after Alt+C changed only the exact one $CS (expect 1 - the two sides cannot both pass on one output)" $([ "$CI" = 1 ] && [ "$CS" = 1 ] && echo 1 || echo 0) "cmp of each pulled file against its expected transform, with r09-case2-flags.png showing the [Aa] label before the find text was typed; r09-case1-open.png r09-case1-plan.png r09-case1-applied.png r09-case2-open.png r09-case2-plan.png r09-case2-applied.png"
 
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null

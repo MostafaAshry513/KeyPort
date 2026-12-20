@@ -5,9 +5,13 @@ set -u
 bad=0; n=0
 ck() { n=$((n+1)); if [ "$2" = "$3" ]; then printf '%-50s expect %s got %s  PASS\n' "$1" "$2" "$3"; else printf '%-50s expect %s got %s  FAIL\n' "$1" "$2" "$3"; bad=$((bad+1)); fi; }
 
+# PAYLOAD kind=synthetic assumption="the app shell prompt is keyport$ with a trailing space, and the core fixture prints APPLET-CORE-OK then APPLET-GONE once mkdir/cp/mv/rm/ls have run - the two markers ta_core_ok reads"
 CORE=$'keyport$ sh kp_core.sh\nAPPLET-CORE-OK\nAPPLET-GONE\nkeyport$ '
+# PAYLOAD kind=synthetic assumption="the same prompt with the removal marker absent, which is what a run that created the file and failed to remove the directory prints"
 CORE_HALF=$'keyport$ sh kp_core.sh\nAPPLET-CORE-OK\nkeyport$ '
+# PAYLOAD kind=synthetic assumption="sort piped to uniq -c prints its counts right-aligned in a fixed field, as the device coreutils does, and echo TEXT-OK prints the marker the hash row reads"
 TEXT=$'keyport$ printf "b\\na\\nb\\n" | sort | uniq -c\n      1 a\n      2 b\nkeyport$ echo TEXT-OK\nTEXT-OK\nkeyport$ '
+# PAYLOAD kind=synthetic assumption="a command the image does not carry prints /system/bin/sh: ls: not found and nothing else, which is the PATH failure ta_absent_ok names"
 NOPATH=$'keyport$ ls\n/system/bin/sh: ls: not found\nkeyport$ '
 
 ck "core: both markers present"          1 "$(ta_core_ok "$CORE")"

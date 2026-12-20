@@ -28,6 +28,7 @@ dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out
 # THE WRITER IS NOT COPIED HERE. plain_copies_check counts a local res() against a budget, and this script had one for
 # no reason: lib/row_cells.inc.sh carries the same writer the gate's members share, with the pipe sanitiser and the
 # evidence check that a local copy would silently lack.
+. "$(dirname "$0")/lib/text_attrs.inc.sh"  # text_attrs_node(): the quote-aware node reader, one home
 . "$(dirname "$0")/lib/anr.inc.sh"        # crashed(): the crash check the shared writer calls
 . "$(dirname "$0")/lib/row_cells.inc.sh"  # res(): the shared writer, not a copy of it
 
@@ -37,17 +38,16 @@ dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out
 # Same definition as term_chords_rows.sh's, so the whole terminal family answers the question one way.
 alive() { adb shell pidof $PKG >/dev/null; }
 node_text() { # dump-id -> the TerminalPane node's text
-  dump "$1" >/dev/null
-  python3 - "$OUT/$1.xml" <<'PYX'
-import re,sys,html
-x=open(sys.argv[1],errors='ignore').read()
-for m in re.finditer(r'<node [^>]*>', x):
-    n=m.group(0)
-    if 'app.keyport.ide.TerminalPane' not in n: continue
-    t=re.search(r' text="([^"]*)"', n)
-    if t: print(html.unescape(t.group(1)).replace('\\n','\n')); break
-PYX
-}
+  dump "$1" >/dev/null; text_attrs_node "$OUT/$1.xml" "$OUT/$1.textsrc.txt" app.keyport.ide.TerminalPane both; }
+
+# THE PANE PUBLISHES ITS SCREEN IN content-desc, so this reads BOTH text and content-desc: a row reading an attribute the
+# pane does not publish is measuring nothing. And an empty read is the other half of that - it is NO-SIGNAL, never a pass -
+# so the callers below treat an empty string as the pane not being there rather than as a screen with nothing on it.
+pane_precondition() { # dump-id -> 0 with the pane's text, 1 and a NO-SIGNAL note when the read is empty
+  local t; t=$(node_text "$1" 2>/dev/null) || true
+  [ -n "$t" ] && { printf '%s\n' "$t"; return 0; }
+  echo "| (precondition) | the terminal pane's text is non-empty | NO-SIGNAL | the pane node read empty from text AND content-desc in $1, so no row below it measured anything |" >> "$OUT/results.md"
+  return 1; }
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put global window_animation_scale 0
