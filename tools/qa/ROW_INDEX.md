@@ -786,11 +786,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MB3-CLOSE | qa_touch.sh | 654 | asserting | - | - | - |
 | MB3-OPEN | qa_touch.sh | 649 | asserting | - | - | - |
 | MC-SCROLL | fold_mc_rows.sh | 256 | asserting | - | - | - |
-| MD-IMG-CONTROL | md_image_rows.sh | 122 | asserting | - | DEV_SIZE (proximity) | - |
-| MD-IMG-DRAWN | md_image_rows.sh | 126 | asserting | - | DEV_SIZE (proximity) | - |
-| MD-IMG-ESC | md_image_rows.sh | 135 | asserting | - | - | - |
-| MD-IMG-FIXTURE | md_image_rows.sh | 106 | asserting | - | DEV_SIZE | - |
-| MD-IMG-MISSING | md_image_rows.sh | 130 | asserting | - | DEV_SIZE (proximity) | - |
+| MD-IMG-CONTROL | md_image_rows.sh | 117 | asserting | - | DEV_SIZE (proximity) | - |
+| MD-IMG-DRAWN | md_image_rows.sh | 121 | asserting | - | DEV_SIZE (proximity) | - |
+| MD-IMG-ESC | md_image_rows.sh | 130 | asserting | - | - | - |
+| MD-IMG-FIXTURE | md_image_rows.sh | 101 | asserting | - | DEV_SIZE | - |
+| MD-IMG-MISSING | md_image_rows.sh | 125 | asserting | - | DEV_SIZE (proximity) | - |
 | NAV1 | qa_touch.sh | 664 | asserting | - | P3 | - |
 | NAV2 | qa_touch.sh | 686 | asserting | - | P3 (proximity) | - |
 | NAV2 | qa_touch.sh | 688 | manual | - | NAV2NODES | - |
