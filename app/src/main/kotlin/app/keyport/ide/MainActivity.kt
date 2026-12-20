@@ -512,6 +512,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Cmd("Tasks: Edit tasks.json", "") { openTasksFile() },
         Cmd("Terminal: Go to Error Location in Output", "F8") { showTerminalErrors() },
         Cmd("Search: Replace in Files (folder)", "Ctrl+Shift+H") { startReplace(false) },
+        Cmd("Search: Replace in Files Again (last find/replace)", "") { repeatReplace() },
         Cmd("Remote: Replace in Files (server folder)", "") { startReplace(true) },
         Cmd("Search: Undo Last Replace in Files", "") { undoReplace() },
         Cmd("Edit: Toggle Line Comment", "Ctrl+/") { editOp { EditOps.toggleComment(it, docs.getOrNull(active)?.scope) } },
@@ -4935,6 +4936,20 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         // Set after the prompt opens, not inside it: the prompt's own lambda runs on Enter, long after the first
         // keystroke. A selected preset is what makes typing replace the selection instead of appending to it.
         querySelected = sel.isNotEmpty()
+    }
+
+    /**
+     * The same folder replace as last time, without asking for the two strings again.
+     *
+     * planFind and planRepl already hold the last pair; every entry point asked for them again, so a user who replaced,
+     * went to look at a file (which closes the plan) and came back had to retype both. A command rather than a prefill
+     * on Ctrl+Shift+H: that prompt's emptiness with nothing selected is what the find-from-selection control row
+     * asserts, and filling it from the last search would make that row a lie.
+     */
+    private fun repeatReplace() {
+        if (planFind.isEmpty()) { say("replace.none", "No replace to repeat"); return }
+        logSaid("replace.again", "find=${planFind.length} repl=${planRepl.length} remote=$planRemote")
+        buildPlan()
     }
 
     private fun buildPlan() {

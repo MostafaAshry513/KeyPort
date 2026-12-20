@@ -59,6 +59,8 @@ printf 'u = token\nv = 2\n' > "$OUT/undo1-orig.py"
 # Two files for the skip row: one will be open with an unsaved edit (so the replace must leave it alone), the other is
 # clean (so the same run must write it). The pair is what tells "this file was skipped" from "this file was in the plan".
 printf 'token = 1\nb = 2\n' > "$OUT/skipme-orig.py"
+# A token no other row uses, so "replace it again" is about this file and not about a leftover of an earlier row.
+printf 'zzz9 = 1\nb = 2\n' > "$OUT/again1-orig.py"
 printf 'token = 1\nb = 2\n' > "$OUT/skipalso-orig.py"
 # The selection row reads the word off the top of this file: one line, so Home then Shift+Right selects the token.
 printf 'token = 1\nb = 2\n' > "$OUT/seltok-orig.py"
@@ -73,6 +75,7 @@ $ADB push "$OUT/case1-orig.py" $DIR/case1.py >/dev/null
 $ADB push "$OUT/case2-orig.py" $DIR/case2.py >/dev/null
 $ADB push "$OUT/undo1-orig.py" $DIR/undo1.py >/dev/null
 $ADB push "$OUT/skipme-orig.py" $DIR/skipme.py >/dev/null
+$ADB push "$OUT/again1-orig.py" $DIR/again1.py >/dev/null
 $ADB push "$OUT/skipalso-orig.py" $DIR/skipalso.py >/dev/null
 $ADB push "$OUT/seltok-orig.py" $DIR/seltok.py >/dev/null
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/crlf.py >/dev/null 2>&1
@@ -84,6 +87,7 @@ sed 's/token/TOK/' "$OUT/multi2-orig.py" > "$OUT/multi2-expect.py"
 printf 'x = ID\ny = ID\nz = ID\n' > "$OUT/case1-expect.py"
 printf 'x = ID\ny = Token\nz = TOKEN\n' > "$OUT/case2-expect.py"
 printf 'ZZZ = 1\nb = 2\n' > "$OUT/skipalso-expect.py"
+printf 'QQQ = 1\nb = 2\n' > "$OUT/again1-expect.py"
 printf 'u = AAA\nv = 2\n' > "$OUT/undo1-expect1.py"
 printf 'u = BBB\nv = 2\n' > "$OUT/undo1-expect2.py"
 
@@ -114,6 +118,8 @@ if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
   resn R09-CASE "the [aa]/[Aa] toggle decides which casings a replace touches, both ways round" "$WHY"
   resn R09-REPLACE-FROM-SEL "Ctrl+Shift+H opens the find box with the word selected in the editor" "$WHY"
   resn R09-REPLACE-FROM-SEL-CONTROL "with nothing selected the same command opens the find box empty" "$WHY"
+  resn R09-REPLACE-AGAIN "Replace in Files Again rebuilds the last plan without asking for the two strings, and applying it writes the file" "$WHY"
+  resn R09-REPLACE-AGAIN-CONTROL "with no replace yet in the session the command says replace.none and builds no plan" "$WHY"
   resn R09-SKIP-NAMED "a file the replace left alone is named in the log with its reason, and the file it wrote is named nowhere" "$WHY"
   resn R09-SKIP-NAMED-CONTROL "the clean file in the same run is written and produces no skip line" "$WHY"
   resn R09-UNDO-STACK "a replace and the replace after it can both be undone, newest first" "$WHY"
@@ -152,6 +158,18 @@ LF3=$(grep 'id=replace.fromsel' "$OUT/logcat-full.txt" | tail -1)
 res R09-REPLACE-FROM-SEL-CONTROL "with nothing selected the same command opens the find box empty: replace.sel chars=0 ($C3 line(s) after $C2 before: $LS3) and replace.fromsel chars=0 ($LF3)" $([ "${C3:-0}" -gt "${C2:-0}" ] && echo "$LS3" | grep -q 'chars=0' && echo "$LF3" | grep -q 'chars=0' && echo 1 || echo 0) "the two id lines this invocation wrote, plus r09-sel-collapsed.png and r09-sel-prompt-empty.png"
 $ADB shell input keyevent 4; sleep 2                          # Back out of the prompt
 ctrl p; sleep 2                                               # the file palette again, for the rows that follow
+# ===== R09-REPLACE-AGAIN-CONTROL =====
+# FIRST USE IN THIS SESSION, which is the only moment this control can run: once a replace has happened, planFind holds
+# its text and the command has something to repeat. A command that opened an empty plan or a prompt here would be
+# measuring nothing, so the row asserts the refusal by its id and the absence of the attempt.
+N0=$(grep -c 'id=replace.none' "$OUT/logcat-full.txt" || true)
+A0=$(grep -c 'id=replace.again' "$OUT/logcat-full.txt" || true)
+pal_cmd "Replace in Files Again" again0; sleep 4; shot r09-again-none
+N1=$(grep -c 'id=replace.none' "$OUT/logcat-full.txt" || true)
+A1=$(grep -c 'id=replace.again' "$OUT/logcat-full.txt" || true)
+res R09-REPLACE-AGAIN-CONTROL "with no replace yet in the session the command says replace.none and builds no plan: the id appeared ($N1 after $N0 before) and replace.again did not ($A1, unchanged from $A0)" $([ "${N1:-0}" -gt "${N0:-0}" ] && [ "${A1:-0}" = "${A0:-0}" ] && echo 1 || echo 0) "the id=replace.none and id=replace.again counts in logcat-full.txt around the command; r09-again-none.png"
+ctrl p; sleep 2                                               # the file palette again, for the rows that follow
+
 # ===== R09-BYTES-CRLF =====
 tapt f '^ *crlf\.py$'; sleep 4; shot r09-crlf-open
 pull crlf.py crlf-before.py
@@ -270,6 +288,30 @@ S1=$(sha256sum "$OUT/sk-after.py" | cut -d' ' -f1)
 ALSO=$(cmp -s "$OUT/skipalso-expect.py" "$OUT/ska-after.py" && echo 1 || echo 0)
 res R09-SKIP-NAMED "a file the replace left alone is named in the log with its reason: the unsaved tab produced replace.skip 'skipme.py reason=unsaved' ($LME) and the file on disk was not written (sha before $S0 after $S1, expect equal)" $([ "${K1:-0}" -gt "${K0:-0}" ] && echo "$LME" | grep -q 'skipme.py reason=unsaved' && [ -n "$S0" ] && [ "$S0" = "$S1" ] && echo 1 || echo 0) "the id=replace.skip line from logcat-full.txt, and the file's sha256 before and after the run; r09-skip-open.png r09-skip-plan.png r09-skip-applied.png"
 res R09-SKIP-NAMED-CONTROL "the clean file in the same run is written and produces no skip line: skipalso.py is byte-for-byte the expected transform ($ALSO expect 1) and no replace.skip line names it ($LAL)" $([ "$ALSO" = 1 ] && [ -z "$LAL" ] && echo 1 || echo 0) "cmp of skipalso.py against the expected transform, and the absence of a replace.skip line naming it in logcat-full.txt; r09-skip-applied.png"
+
+# ===== R09-REPLACE-AGAIN =====
+# planFind and planRepl already hold the last pair and every entry point asked for them again, so a user who replaced,
+# went to look at a file (which closes the plan) and came back retyped both strings. This row replaces, undoes, and then
+# runs the same replace from the command: the pair must come back from what the app already kept, and applying it must
+# write the file. The undo is what makes the second run have anything to do - a re-run against a file that already holds
+# the replacement would find no matches and prove nothing.
+ctrl p; sleep 2
+tapt m '^ *again1\.py$'; sleep 4; shot r09-again-open
+cshift h; sleep 2; txt "zzz9"; key enter; sleep 2; txt "QQQ"; key enter; sleep 4; shot r09-again-plan1
+key enter; sleep 6; shot r09-again-applied1
+pull again1.py ag-1.py
+P1=$(cmp -s "$OUT/again1-expect.py" "$OUT/ag-1.py" && echo 1 || echo 0)
+pal_cmd "Undo Last Replace" againundo; sleep 6; shot r09-again-undone
+pull again1.py ag-2.py
+U1=$(cmp -s "$OUT/again1-orig.py" "$OUT/ag-2.py" && echo 1 || echo 0)
+B0=$(grep -c 'id=replace.again' "$OUT/logcat-full.txt" || true)
+pal_cmd "Replace in Files Again" again1; sleep 6; shot r09-again-plan2
+B1=$(grep -c 'id=replace.again' "$OUT/logcat-full.txt" || true)
+LAG=$(grep 'id=replace.again' "$OUT/logcat-full.txt" | tail -1)
+key enter; sleep 8; shot r09-again-applied2
+pull again1.py ag-3.py
+P2=$(cmp -s "$OUT/again1-expect.py" "$OUT/ag-3.py" && echo 1 || echo 0)
+res R09-REPLACE-AGAIN "Replace in Files Again rebuilds the last plan without asking for the two strings: the first replace landed ($P1) and the undo put the file back ($U1), then the command logged replace.again for the same pair ($LAG, $B1 after $B0 before) and applying that plan wrote the file again ($P2 expect 1)" $([ "$P1" = 1 ] && [ "$U1" = 1 ] && [ "${B1:-0}" -gt "${B0:-0}" ] && echo "$LAG" | grep -q 'find=4 repl=3' && [ "$P2" = 1 ] && echo 1 || echo 0) "cmp of the pulled file at each step against the bytes it must hold, and the id=replace.again line with the two lengths; r09-again-*.png"
 
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null
