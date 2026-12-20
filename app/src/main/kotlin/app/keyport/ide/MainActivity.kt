@@ -2279,8 +2279,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         // taking Tab here would indent the primary selection and leave the extra carets where they were.
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_TAB &&
             !event.isCtrlPressed && !event.isAltPressed && snippetSession == null) {
-            val ed0 = editor
-            if (ed0 != null && ed0.cursor.isSelected && (ed0 !is KpEditor || ed0.extras.isEmpty())) {
+            // editor is CodeEditor? (ed1/ed2 are typed that way), and indentSelection takes a KpEditor because it
+            // writes through the editor's own text indexer. The cast is the same one this file already makes for the
+            // git marks, and the multi-caret guard stays where it was: a plain CodeEditor never reaches here.
+            val ed0 = editor as? KpEditor
+            if (ed0 != null && ed0.cursor.isSelected && ed0.extras.isEmpty()) {
                 indentSelection(ed0, event.isShiftPressed); return true
             }
         }
