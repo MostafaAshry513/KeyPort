@@ -180,6 +180,21 @@ object MdPreviewView {
                         modifier = Modifier.placed(it).padding(vertical = 4.dp))
                 }
             }
+            is MdImageTarget.Content -> {
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                val bmp = androidx.compose.runtime.remember(t.uri) { decodeContent(ctx, t.uri) }
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = label,
+                        contentScale = ContentScale.FillWidth,
+                        modifier = Modifier.placed(it).fillMaxWidth().padding(vertical = 6.dp),
+                    )
+                } else {
+                    Text("[$label: cannot read ${t.uri}]", color = Pal.text2, fontSize = 12.sp,
+                        modifier = Modifier.placed(it).padding(vertical = 4.dp))
+                }
+            }
             is MdImageTarget.Remote -> Text("[$label: ${t.url} — not loaded in the preview]", color = Pal.text2, fontSize = 12.sp,
                 modifier = Modifier.placed(it).padding(vertical = 4.dp))
             is MdImageTarget.Unsupported -> Text("[$label: ${t.why}]", color = Pal.text2, fontSize = 12.sp,
@@ -207,5 +222,38 @@ object MdPreviewView {
         }
     }
 
+    /**
+     * Decodes a content:// image through the resolver, bounded twice: at most [MAX_IMAGE_BYTES] are read, and
+     * the bitmap is sampled down like a file's. A tree document has no path to hand BitmapFactory, which is why
+     * this path exists at all - and why the previous version, which called decodeFile on a uri, could not have
+     * worked for any image in a tree.
+     */
+    private fun decodeContent(ctx: android.content.Context, uri: String): android.graphics.Bitmap? {
+        return try {
+            val bytes = ctx.contentResolver.openInputStream(android.net.Uri.parse(uri))?.use { ins ->
+                val buf = java.io.ByteArrayOutputStream()
+                val chunk = ByteArray(64 * 1024)
+                var total = 0
+                while (true) {
+                    val n = ins.read(chunk)
+                    if (n <= 0) break
+                    total += n
+                    if (total > MAX_IMAGE_BYTES) return null
+                    buf.write(chunk, 0, n)
+                }
+                buf.toByteArray()
+            } ?: return null
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            var sample = 1
+            while (bounds.outWidth / sample > MAX_IMAGE_PX || bounds.outHeight / sample > MAX_IMAGE_PX) sample *= 2
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private const val MAX_IMAGE_BYTES = 8 * 1024 * 1024
     private const val MAX_IMAGE_PX = 1024
 }

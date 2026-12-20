@@ -17,6 +17,14 @@ sealed class MdImageTarget {
     /** An http(s) url. */
     data class Remote(val url: String) : MdImageTarget()
 
+    /**
+     * A content:// uri inside the document's own tree, built the way DocumentsContract builds a child: the
+     * tree part of the document's uri, then the sibling's document id. A document opened through a tree has no
+     * filesystem path - its uri is .../tree/<treeId>/document/<docId> - so a relative reference has to become a
+     * sibling DOCUMENT ID, not a path with the name appended.
+     */
+    data class Content(val uri: String) : MdImageTarget()
+
     /** A target this preview cannot show, with the reason kept for the row's evidence rather than dropped. */
     data class Unsupported(val why: String) : MdImageTarget()
 
@@ -29,6 +37,8 @@ object MdImages {
     fun resolve(docPath: String?, target: String): MdImageTarget {
         val t = target.trim()
         if (t.isEmpty()) return MdImageTarget.Unsupported("the target is empty")
+        // a full content:// reference is used as it stands: it names its own tree and its own document
+        if (t.lowercase().startsWith("content://")) return MdImageTarget.Content(t)
         val lower = t.lowercase()
         if (lower.startsWith("http://") || lower.startsWith("https://")) return MdImageTarget.Remote(t)
         if (lower.startsWith("data:")) return MdImageTarget.Unsupported("a data: uri is inline base64, not a file or a url")
@@ -38,6 +48,7 @@ object MdImages {
         // a local target: cut a fragment or query, which a file path does not have
         val clean = t.substringBefore('#').substringBefore('?')
         if (clean.isEmpty()) return MdImageTarget.Unsupported("the target is empty once its fragment is removed")
+        if (docPath != null && docPath.startsWith("content://")) return resolveInTree(docPath, clean)
         if (clean.startsWith("/")) return MdImageTarget.Local(normalise(clean))
         val dir = docPath?.let { it.substringBeforeLast('/', "") }
         if (dir.isNullOrEmpty()) {
@@ -51,6 +62,65 @@ object MdImages {
         if (!joined.startsWith(dir.trimEnd('/') + "/")) return MdImageTarget.OutsideDocument(joined)
         return MdImageTarget.Local(joined)
     }
+
+    /**
+     * A relative reference inside a document that lives in a Storage Access Framework tree.
+     *
+     * THE BUG THIS REPLACES, because it was printed on the screen: the document uri was handed to the path
+     * resolver, so `shot.png` became `<tree>/document/<tree><doc dir>/shot.png` - the tree id and the document
+     * id both in the path, a path no file can have, and every image failed whether it existed or not. A tree
+     * document has no filesystem path at all; its sibling is a document id built from the tree.
+     */
+    fun resolveInTree(docUri: String, ref: String): MdImageTarget {
+        val marker = "/document/"
+        val at = docUri.indexOf(marker)
+        if (at < 0) return MdImageTarget.Unsupported("the document uri carries no $marker part, so no sibling can be built from it")
+        val tree = docUri.substring(0, at)
+        val id = decodeUri(docUri.substring(at + marker.length))
+        val dir = id.substringBeforeLast('/', "")
+        val joined = normalisePath(if (dir.isEmpty()) ref else "$dir/$ref")
+        if (joined.isEmpty() || joined.startsWith("..") || joined.startsWith("/")) return MdImageTarget.OutsideDocument(joined)
+        return MdImageTarget.Content(tree + marker + encodeUri(joined))
+    }
+
+    /**
+     * The document's own uri, as a string the resolver can work from. A content:// uri keeps its scheme and
+     * authority - `Uri.path` drops both, which is how a tree document became "/tree/primary:..." in the first
+     * place - a file:// uri becomes its path, and a plain path is returned unchanged.
+     */
+    fun documentPath(uriString: String?): String? {
+        val u = uriString ?: return null
+        return when {
+            u.startsWith("content://") -> u
+            u.startsWith("file://") -> u.removePrefix("file://")
+            else -> u
+        }
+    }
+
+    /** Resolves . and .. in a relative document id ("primary:Documents/kpproj/notes.md"). */
+    private fun normalisePath(path: String): String {
+        val out = ArrayList<String>()
+        for (seg in path.split('/')) {
+            when (seg) {
+                "", "." -> {}
+                ".." -> if (out.isNotEmpty()) out.removeAt(out.size - 1) else return ".."
+                else -> out.add(seg)
+            }
+        }
+        return out.joinToString("/")
+    }
+
+    /** %3A and %2F are how a document id travels in a uri; anything else is passed through. */
+    private fun decodeUri(s: String): String = s
+        .replace("%3A", ":", ignoreCase = true)
+        .replace("%2F", "/", ignoreCase = true)
+        .replace("%20", " ")
+
+    private fun encodeUri(s: String): String = s
+        .replace("%", "%25")
+        .replace(":", "%3A")
+        .replace("/", "%2F")
+        .replace(" ", "%20")
 
     /** Resolves . and .. segments; a leading / is kept, and .. above the root is dropped. */
     fun normalise(path: String): String {

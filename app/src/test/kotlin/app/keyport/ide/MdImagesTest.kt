@@ -63,5 +63,42 @@ class MdImagesTest {
         assertEquals("a/b", MdImages.normalise("a//b/"))
     }
 
+    // ---- a document opened through a Storage Access Framework tree ----
+    // The uri below is the one run 50602791739 printed on screen, where the resolver appended the document
+    // uri to the tree uri and produced a path with primary:Documents/kpproj twice in it.
+    private val treeDoc = "content://com.android.externalstorage.documents/tree/primary%3ADocuments%2Fkpproj/document/primary%3ADocuments%2Fkpproj%2Fnotes.md"
+    private val tree = "content://com.android.externalstorage.documents/tree/primary%3ADocuments%2Fkpproj/document/"
+
+    @Test fun aSiblingInATreeIsADocumentIdNotAPath() {
+        assertEquals(MdImageTarget.Content(tree + "primary%3ADocuments%2Fkpproj%2Fshot.png"),
+            MdImages.resolve(treeDoc, "shot.png"))
+        // a subfolder is a path operation on the id, not a string append
+        assertEquals(MdImageTarget.Content(tree + "primary%3ADocuments%2Fkpproj%2Fimages%2Fshot.png"),
+            MdImages.resolve(treeDoc, "images/shot.png"))
+        // and .. climbs inside the id
+        assertEquals(MdImageTarget.Content(tree + "primary%3ADocuments%2Fshot.png"),
+            MdImages.resolve(treeDoc, "../shot.png"))
+        // climbing above the id's root is still its own answer
+        assertTrue2(MdImages.resolve(treeDoc, "../../../../x.png") is MdImageTarget.OutsideDocument)
+    }
+
+    @Test fun aFullContentUriIsUsedAsItStands() {
+        val full = "content://media/external/images/media/42"
+        assertEquals(MdImageTarget.Content(full), MdImages.resolve(treeDoc, full))
+        assertEquals(MdImageTarget.Content(full), MdImages.resolve("/sdcard/a.md", full))
+    }
+
+    @Test fun theDocumentUriKeepsItsScheme() {
+        // Uri.path drops scheme and authority - that is how the tree document became "/tree/primary:..."
+        assertEquals(treeDoc, MdImages.documentPath(treeDoc))
+        assertEquals("/sdcard/proj/notes.md", MdImages.documentPath("file:///sdcard/proj/notes.md"))
+        assertEquals("/sdcard/proj/notes.md", MdImages.documentPath("/sdcard/proj/notes.md"))
+        assertEquals(null, MdImages.documentPath(null))
+    }
+
+    @Test fun aDocumentUriWithNoDocumentPartSaysSo() {
+        assertTrue2(MdImages.resolve("content://x/tree/primary%3Aa", "shot.png") is MdImageTarget.Unsupported)
+    }
+
     private fun assertTrue2(cond: Boolean) = org.junit.Assert.assertTrue(cond)
 }

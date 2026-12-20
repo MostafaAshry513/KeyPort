@@ -4294,7 +4294,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         // Returns what to draw now (the old pane, or the top of the document on a first preview) and
         // calls back with the parsed model; a result superseded by a newer preview is dropped.
         // the document a relative image target resolves against; the loader keeps it for the worker thread
-        previewLoader.docPath = d.uri?.path ?: d.name
+        // Uri.path drops the scheme and the authority, so a document opened through a tree arrived here as
+        // "/tree/primary:..." and every relative image resolved to a path with the tree id inside it. The
+        // resolver needs the uri itself, and it knows what to do with file:// and with a plain path.
+        previewLoader.docPath = MdImages.documentPath(d.uri?.toString()) ?: d.name
         preview = previewLoader.load(d.content.toString(), preview) { preview = it }
     }
 
