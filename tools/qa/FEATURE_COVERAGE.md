@@ -99,17 +99,17 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - FOLD7: fold_rows.sh:288
 - FOLD8: fold_rows.sh:294
 - FOLD9: fold_rows.sh:299
-- GT1: qa_touch.sh:525
-- GT3: qa_touch.sh:556
-- GT4: qa_touch.sh:560
-- GT5: pty_rows.sh:259, pty_rows.sh:260, qa_touch.sh:571, maestro/run_maestro.sh:178
-- GT6: qa_touch.sh:580, qa_touch.sh:582, qa_touch.sh:584
-- GT7: qa_touch.sh:588
-- GT8: qa_touch.sh:590, maestro/run_maestro.sh:184
-- HF0: qa_touch.sh:594
-- HF1: qa_touch.sh:596
-- HF2: qa_touch.sh:599
-- HF3: qa_touch.sh:601
+- GT1: qa_touch.sh:656
+- GT3: qa_touch.sh:687
+- GT4: qa_touch.sh:691
+- GT5: pty_rows.sh:259, pty_rows.sh:260, qa_touch.sh:703, maestro/run_maestro.sh:178
+- GT6: qa_touch.sh:712, qa_touch.sh:714, qa_touch.sh:716
+- GT7: qa_touch.sh:720
+- GT8: qa_touch.sh:722, maestro/run_maestro.sh:184
+- HF0: qa_touch.sh:726
+- HF1: qa_touch.sh:728
+- HF2: qa_touch.sh:731
+- HF3: qa_touch.sh:733
 - IM-OVERLAY: ime_overlay_rows.sh:77, ime_overlay_rows.sh:81, ime_overlay_rows.sh:82, ime_overlay_rows.sh:109, ime_overlay_rows.sh:116, ime_overlay_rows.sh:119, ime_overlay_rows.sh:126
 - L3: landscape_rows.sh:377
 - L4: landscape_rows.sh:417
@@ -147,10 +147,10 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R16a-TREE-5000: r16_rows.sh:163, r16_rows.sh:165
 - TABS-NEW-IN-VIEW: run_f01_f22.sh:2406
 - TREE: run_f01_f22.sh:2373, run_f01_f22.sh:2403
-- TT5: qa_touch.sh:513
-- TV1: qa_touch.sh:328, qa_touch.sh:329, qa_touch.sh:330
-- TV2: qa_touch.sh:351, qa_touch.sh:352, qa_touch.sh:353
-- TV3: qa_touch.sh:358, qa_touch.sh:359, qa_touch.sh:360
-- TV4: qa_touch.sh:376, qa_touch.sh:377
-- TV5: qa_touch.sh:343, qa_touch.sh:344, qa_touch.sh:345
+- TT5: qa_touch.sh:640, qa_touch.sh:642
+- TV1: qa_touch.sh:422, qa_touch.sh:423, qa_touch.sh:424
+- TV2: qa_touch.sh:445, qa_touch.sh:446, qa_touch.sh:447
+- TV3: qa_touch.sh:452, qa_touch.sh:453, qa_touch.sh:454
+- TV4: qa_touch.sh:470, qa_touch.sh:471
+- TV5: qa_touch.sh:437, qa_touch.sh:438, qa_touch.sh:439
 <!-- END ROW COORDINATES -->
