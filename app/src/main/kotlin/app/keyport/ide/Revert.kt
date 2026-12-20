@@ -37,8 +37,10 @@ object Revert {
 
     /**
      * Where the caret goes after the buffer is replaced. [line] and [col] are 0-based, [lineCount] and
-     * [lastLineLength] describe the NEW text. A caret inside the new text is left exactly where it was; a caret past
-     * its end lands at the end of the last line.
+     * [lastLineLength] describe the NEW text. Each coordinate is clamped to what the new text can hold, so as much of
+     * the caret survives as there is text for: the line becomes min(line, last line), and the column becomes
+     * min(col, that line's length) when the caret landed on the last line. A caret inside the new text is left exactly
+     * where it was.
      */
     fun caretAfter(line: Int, col: Int, lineCount: Int, lastLineLength: Int): Pair<Int, Int> {
         if (lineCount <= 0) return 0 to 0

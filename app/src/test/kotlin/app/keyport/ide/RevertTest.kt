@@ -38,7 +38,10 @@ class RevertTest {
     }
 
     @Test fun theCaretIsPulledInWhenTheFileShrank() {
-        assertEquals(1 to 0, Revert.caretAfter(40, 3, 2, 5))
+        // line 40 does not exist in a 2-line file, so the line clamps to the last one - and the column stays, because
+        // 3 is inside that line's 5 characters. The same rule as the (9,9) case below: clamp each coordinate to what
+        // the new text can hold, do not zero one of them.
+        assertEquals(1 to 3, Revert.caretAfter(40, 3, 2, 5))
     }
 
     @Test fun theCaretIsClampedToTheLastLineWhenThatLineIsShorter() {
