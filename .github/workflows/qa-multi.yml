@@ -49,10 +49,14 @@ on:
       # control differ in geometry alone. A named choice and not a free-form command: nothing here may run arbitrary
       # adb, and a run that says nothing about geometry is the strict default.
       geometry:
-        description: "default (the emulator's own) or gate_walk (2400x1080 at density 420, as gate_walk sets it)"
+        description: "default (the emulator's own), gate_walk (2400x1080 at density 420) or short (1080x2340, the emulator's own density)"
         default: 'default'
         type: choice
-        options: ['default', 'gate_walk']
+        # 'short' IS A SIZE OVERRIDE, NOT A PANEL. The F13 picker red that no portrait pixel_6 run could reproduce needs a
+        # 1080x2340 screen; there is no profile input and adding one would need its own AVD cache key, so the run sets the
+        # size with the tool the landscape rows already use and keeps pixel_6's density. A pass here proves the size and
+        # not a different physical panel, and the ledger says so on its own line.
+        options: ['default', 'gate_walk', 'short']
 
 jobs:
   # THE APK IS THE COMMIT THIS RUN IS ABOUT. Run 47963927077 on main 2d8989a pulled APK build 47912355394, whose
@@ -452,7 +456,13 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: if [ "$QA_GEOMETRY" = "gate_walk" ]; then adb shell wm size 2400x1080; adb shell wm density 420; sleep 3; adb shell wm size; adb shell wm density; fi; bash tools/qa/${{ matrix.script }} apk/app-debug.apk split-out
+          script: |
+            if [ "$QA_GEOMETRY" = "gate_walk" ]; then adb shell wm size 2400x1080; adb shell wm density 420; sleep 3; adb shell wm size; adb shell wm density; fi
+            if [ "$QA_GEOMETRY" = "short" ]; then adb shell wm size 1080x2340; sleep 3; adb shell wm size; adb shell wm density; fi
+            bash tools/qa/${{ matrix.script }} apk/app-debug.apk split-out
+            if [ "$QA_GEOMETRY" = "short" ]; then
+              echo "geometry: this run measured at a size override - wm size 1080x2340 with the emulator's own density, not a different physical panel" >> split-out/results.md
+            fi
 
       - uses: actions/upload-artifact@v4
         if: always()
