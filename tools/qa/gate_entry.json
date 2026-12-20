@@ -448,11 +448,11 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 50611186756,
+   "passing_run": 50623144088,
    "build_run": 50610597191,
    "date": "2026-12-20",
-   "script_sha256": "0b696537ffeb6dc2211f1c75b1cae28c5c5d7a92632923993a89f139010f7c93",
-   "run_commit": "b85e39106985496b56b625eebd7a1108befda8dd",
+   "script_sha256": "f22d4d4aba6ae242a686d30958da4b1edf83a5b6b23ff855bd2e4ee515d84c8e",
+   "run_commit": "1267006f84a080f56a256479664c4a073b617e94",
    "product_tree": "b9d999c7e488332ebc1c535d1091221c8c956e1e",
    "product_commit": "e77161bc5b228a7cb8acef4b117efedf17ee46ab",
    "sources": [
@@ -462,7 +462,7 @@
     },
     {
      "path": "tools/qa/gap_rows.sh",
-     "blob": "2e4dc813613687cbb2e5721f7e7c8f4b28225a92"
+     "blob": "3c5b52ed9447b86bf94bc246fbda7501833e77fe"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
@@ -513,7 +513,7 @@
      "blob": "40e46cf787c855a603d66bb4d050a738ee9c7cd5"
     }
    ],
-   "sources_sha256": "38d06c4ec062fbbf79a5bf384579937d0814c1438955b99e5bfe888d6ec731e8",
+   "sources_sha256": "a98ff792c55e21566db60972cddf10c8518bb7ef12924f4c1f685aaeec79def5",
    "row_ids_sha256": "9b066e53bb5788a202953d9c697fd648a6d8159ed20ce77d329ef2ebf6bb5940",
    "rows": {
     "pass": 27,
@@ -528,8 +528,7 @@
      "GAP-FS-REVOKE"
     ]
    },
-   "covers": "certifies 27 measured pass(es) and names 2 judgement(s) it does not certify (GAP-FS-PROMPT-PORT, GAP-FS-DENIED-PORT) and 1 row(s) that measured nothing (GAP-FS-REVOKE)",
-   "review_by": "2026-12-27"
+   "covers": "certifies 27 measured pass(es) and names 2 judgement(s) it does not certify (GAP-FS-PROMPT-PORT, GAP-FS-DENIED-PORT) and 1 row(s) that measured nothing (GAP-FS-REVOKE)"
   },
   {
    "script": "gate_walk.sh",
