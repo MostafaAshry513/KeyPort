@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort working-tree diff frames: drives the diff pane on the emulator in landscape and saves every frame.
 # Usage: diff_frames.sh app-debug.apk outdir
 # Needs the throwaway sshd on the runner (qa@10.0.2.2, never the user's VPS) and the git repo /home/qa/diffdemo

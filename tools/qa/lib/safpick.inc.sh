@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # safpick.inc.sh - scrolling a SAF picker to a file, by the list's own bounds and the list's own movement.
 #
 # WHY THIS EXISTS. F13-RS and F13-DOCKER failed twice on a 1080x2340 device and passed on 1080x2400. The picker lists

@@ -1,3 +1,4 @@
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # dump.inc.sh - the one dump helper. Source it; do not define your own.
 #
 # WHY THIS EXISTS

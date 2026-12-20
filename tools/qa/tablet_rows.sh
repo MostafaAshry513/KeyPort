@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort bar-field clipboard/selection rows (kp-bar-clipboard). Usage: bar_clipboard_rows.sh app-debug.apk outdir
 
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide

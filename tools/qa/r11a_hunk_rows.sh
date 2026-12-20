@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort R11a rows: stage ONE hunk of a two-hunk file from the git panel and from the git palette, on the emulator.
 # Usage: r11a_hunk_rows.sh app-debug.apk outdir
 # Needs the throwaway sshd on the runner (qa@10.0.2.2, never the user's VPS) and owns its fixture at /home/qa/r11a.

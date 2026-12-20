@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort terminal app-chord rows (kp-term-appchords): Ctrl+Shift+P/G/E and Ctrl+, reach the app while the
 # terminal has focus, the chord never reaches the shell, and Esc puts focus back in the terminal.
 # Usage: term_chords_rows.sh app-debug.apk outdir

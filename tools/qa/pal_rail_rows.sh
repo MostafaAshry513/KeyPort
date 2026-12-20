@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort palette + rail Settings rows (kp-pal-rail-settings): a palette open when the rail Settings is tapped must not stay open behind Settings.
 # v3: the palette-open row derives its tap from the dump instead of a constant. A fixed tap lands on a palette row
 # (the palette column spans the rail down to a 21px strip), which is what made the first version read a close-document toast.

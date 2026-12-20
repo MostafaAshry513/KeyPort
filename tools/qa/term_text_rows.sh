@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort terminal-text rows: the terminal's VISIBLE text, read from the accessibility node the pane now exposes.
 # Usage: term_text_rows.sh app-debug.apk outdir
 #

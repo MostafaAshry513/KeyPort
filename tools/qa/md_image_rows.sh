@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # EVERY COUNT IN THIS FILE IS AN OCCURRENCE COUNT. A uiautomator dump is ONE LINE, so `grep -c` on it returns 1 for a
 # screen with one matching node and 1 for a screen with two hundred - a number that can never be anything else, and one
 # that decided three of this file's verdicts until run 50608190305. `grep -o ... | wc -l` is the count.

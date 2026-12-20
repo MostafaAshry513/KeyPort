@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort QA rows R03: file-tree keyboard operations (n / Shift+N / F2 / Delete / c / r, recents).
 # Usage: tree_rows.sh app-debug.apk outdir
 # Each op is asserted against the real filesystem (/sdcard/Documents/kptree via SAF) and the uiautomator dump.

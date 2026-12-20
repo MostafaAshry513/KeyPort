@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort save-all rows: File: Save All (Ctrl+Alt+S) saves every modified tab, not only the one in front.
 # Usage: save_all_rows.sh app-debug.apk outdir
 #

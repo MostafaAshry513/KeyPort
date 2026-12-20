@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # Fling probe: scroll gestures with a build that logs every scroll change (kp-fling-probe). Diagnostic, not a gate.
 # Landscape phone, keyboard states as each row needs them. Every row states the DESIRED behaviour, so a row that is
 # red today is the reproduction of his report, not a harness fault. Frames are required evidence for each row.

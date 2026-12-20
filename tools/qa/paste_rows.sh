@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort F01 paste row: the clipboard with the last tab closed. Usage: paste_rows.sh app-debug.apk outdir
 #
 # WHY THIS IS ITS OWN SCRIPT. The row lived in run_f01_f22.sh, which has no row filter, so every arm of its red/green

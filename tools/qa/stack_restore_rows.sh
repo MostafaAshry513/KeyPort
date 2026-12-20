@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort ime-restore2 stack gate: Settings close restores the IME (editor and terminal), completion popup after Settings, KPINSET-IME, accept guards.
 # Usage: stack_restore_rows.sh app-debug.apk outdir
 # THE TOGGLE IS THE SUBJECT HERE: the Ctrl+` presses below are the subject of the IME-restore rows (one of them measures

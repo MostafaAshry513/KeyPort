@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort Tab-on-a-selection rows (adb on an emulator). Usage: indent_sel_rows.sh app-debug.apk outdir
 #
 # WHAT THESE PROVE, AND WHY THE SIGNAL IS THE SELECTION SIZE

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort QA rows R04: remote tree in the sidebar (Alt+E, n / Shift+N / F2 / Delete / r over SFTP).
 # Usage: r04_rows.sh app-debug.apk outdir. Runs against the throwaway sshd on the runner (qa@10.0.2.2).
 # Every op is asserted on the runner filesystem and the uiautomator dump.

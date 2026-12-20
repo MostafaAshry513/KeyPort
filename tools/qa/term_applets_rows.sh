@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort applet rows: the BusyBox applets a session needs actually RUN on the device, not just link.
 # Usage: term_applets_rows.sh app-debug.apk outdir
 #

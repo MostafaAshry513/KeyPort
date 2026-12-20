@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # editor_point.inc.sh - a tap point in the editor, read from the dump instead of written into the script.
 #
 # WHY THIS EXISTS. `adb shell input tap 400 600` and `400 700` are points in a 1080x2400 screen. On any other geometry

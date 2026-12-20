@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort terminal investigation rows (shell file access, stray newline). Based on gate_walk.sh helpers.
 # KeyPort gate walk (header kept from the base script). Gate standard (Mostafa, 2026-12-04): a build is not ready to hand over until a full manual-style
 # walk has frames showing each area correct, and every prior feature's rows pass on the SAME build.

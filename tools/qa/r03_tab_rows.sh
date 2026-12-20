@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort QA rows R03: the clauses about the TAB, which the disk rows cannot see.
 # Usage: r03_tab_rows.sh app-debug.apk outdir
 #

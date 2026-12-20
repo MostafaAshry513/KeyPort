@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort close-tabs rows: File: Close Other Tabs (Ctrl+Alt+W) and File: Close All Tabs close a SET of tabs, once.
 # Usage: close_tabs_rows.sh app-debug.apk outdir
 #

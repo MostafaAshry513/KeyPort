@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort TypeScript-over-SSH QA rows (the language server on the CI runner's throwaway sshd). Usage: ts_rows.sh app-debug.apk outdir
 # Rows: TSPRE TS-INSTALL TS-DIAG TS-HOVER TS-COMPLETE-FAST TS-COMPLETE TS-RESTART TS-RESTART-COMPLETE.
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:

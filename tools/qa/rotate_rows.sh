@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort F20 rotate rows: rotate + background + resume keeps the text and the caret. Usage: rotate_rows.sh app-debug.apk outdir
 #
 # WHY THIS IS ITS OWN SCRIPT. The three rows lived in run_f01_f22.sh, which has no row filter, so asking their question cost a

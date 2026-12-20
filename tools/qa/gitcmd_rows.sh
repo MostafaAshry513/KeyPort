@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort git-command rows, lane GIT BEYOND STATUS: the log list, the order it shows commits in, and the commit it
 # opens. Read against the server repository, never against the app's own words.
 # Usage: gitcmd_rows.sh app-debug.apk outdir

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort terminal PTY rows: is the local terminal a real shell on a real PTY?
 # Usage: pty_rows.sh app-debug.apk out-dir
 # Each row asserts a device-side effect (a file the shell wrote, a terminal state) and fails if

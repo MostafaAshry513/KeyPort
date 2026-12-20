@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort terminal touch-scroll rows: a finger on the terminal scrolls its buffer, both ways.
 # Usage: term_scroll_rows.sh app-debug.apk outdir
 #

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort revert rows: File: Revert File to Saved throws the buffer away and reloads the bytes from disk.
 # Usage: revert_rows.sh app-debug.apk outdir
 #

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort R12 remote language-server QA rows (adb on an emulator; the TypeScript server runs on the CI runner's
 # throwaway sshd, a real Linux host with a real node + typescript-language-server - never the user's VPS).
 # Usage: r12_rows.sh app-debug.apk outdir

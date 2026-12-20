@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort caret, palette and go-to rows. Usage: caret_rows.sh app-debug.apk outdir
 #
 # WHY THIS IS ITS OWN SCRIPT. These rows lived in run_f01_f22.sh, which has no row filter: every arm of their red/green

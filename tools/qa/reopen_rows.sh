@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort reopen-closed rows: File: Reopen Closed File (Ctrl+Shift+T) puts a closed tab's BUFFER back.
 # Usage: reopen_rows.sh app-debug.apk outdir
 #

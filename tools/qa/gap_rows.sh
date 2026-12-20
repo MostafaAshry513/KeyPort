@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort gap rows: the five behaviours Mostafa found wrong on his Infinix that the rows never covered (2026-12-04).
 # Landscape phone, keyboard states as each row needs them. Every row states the DESIRED behaviour, so a row that is
 # red today is the reproduction of his report, not a harness fault. Frames are required evidence for each row.
