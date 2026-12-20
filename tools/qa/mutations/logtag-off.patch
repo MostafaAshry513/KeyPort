@@ -12,10 +12,10 @@ index 91619144..c92abbe2 100644
          val snap = snapshot()
          (editor.tag as? Doc)?.setFolds(paneIsPrimary(), snap)
 diff --git a/app/src/main/kotlin/app/keyport/ide/KpEditor.kt b/app/src/main/kotlin/app/keyport/ide/KpEditor.kt
-index 3931fdce..26afca7f 100644
+index 9e482699..6d20fb5c 100644
 --- a/app/src/main/kotlin/app/keyport/ide/KpEditor.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/KpEditor.kt
-@@ -288,7 +288,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
+@@ -289,7 +289,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
          // no Sora-internal call, and the row fails if the decision stops being taken rather than passing
          // on a missing log line.
          val msg = "sticky-rows editorH=$height rowH=$rowH rows=$rows sticky=$want"
@@ -24,7 +24,7 @@ index 3931fdce..26afca7f 100644
      }
  
      /** Last sticky-rows line written, so the decision log fires on a change and not on every layout pass. */
-@@ -627,7 +627,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
+@@ -654,7 +654,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
  
      override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
          if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN || keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP)
@@ -33,7 +33,7 @@ index 3931fdce..26afca7f 100644
          return super.onKeyDown(keyCode, event)
      }
  
-@@ -647,11 +647,11 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
+@@ -674,11 +674,11 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
          }
          if (layout is FoldingLayout) {
              when (e.actionMasked) {
@@ -47,7 +47,7 @@ index 3931fdce..26afca7f 100644
                      if (upHit == line) {
                          val fl = layout as FoldingLayout
                          if (fl.isFoldedStart(line)) fl.unfoldAt(line)
-@@ -685,7 +685,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
+@@ -712,7 +712,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                  val fm = android.graphics.Matrix(canvas.matrix)
                  val fv = FloatArray(9); fm.getValues(fv)
                  val row0 = fl.rowOfLine(r0.startLine)
@@ -101,10 +101,10 @@ index 55d3565f..9a64d2d5 100644
      }
  
 diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
-index d6446087..304deae6 100644
+index 40987abd..0a1269f9 100644
 --- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
-@@ -108,7 +108,7 @@ class MainActivity : ComponentActivity() {
+@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
                  val c = e.cursor
                  return "pane=$tag ln=${c.leftLine + 1} col=${c.leftColumn + 1} sel=${c.left}-${c.right}"
              }
@@ -113,7 +113,7 @@ index d6446087..304deae6 100644
          }, 400)
      }
  
-@@ -957,7 +957,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -1006,7 +1006,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
              }
              // The row reports where it settled, so a QA row can assert that opening a group by keyboard really
              // brought it on screen instead of judging the pixels by eye.
@@ -122,7 +122,7 @@ index d6446087..304deae6 100644
          }
          // One line per measured row: whether the group row is wider than the bar at all. At 411dp portrait it is
          // (File..Run visible, Terminal/Git/Remote hidden); at tablet width it is not.
-@@ -973,7 +973,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -1022,7 +1022,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
              // So w == content means the row wrapped its content, and w > content means it filled the cap.
              val cw = groupPos.values.maxOfOrNull { it[0] + it[1] } ?: 0
              val ov = barScroll.maxValue in 1 until Int.MAX_VALUE
@@ -131,7 +131,7 @@ index d6446087..304deae6 100644
          }
          var barRightPx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
          androidx.compose.foundation.layout.BoxWithConstraints(Modifier.onGloballyPositioned { barRightPx = it.positionInRoot().x.toInt() + it.size.width }) {
-@@ -1067,7 +1067,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -1116,7 +1116,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                              " contentBottom=$contentBottom"
                          if (msg != lastMenuBoxLog) {
                              lastMenuBoxLog = msg
@@ -140,7 +140,7 @@ index d6446087..304deae6 100644
                          }
                      },
              ) {
-@@ -1121,7 +1121,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -1170,7 +1170,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
              // App-observed state only: the palette's bridge raises the IME on the way here, so a rootWindowInsets
              // snapshot reads up (full height) even when the user had put the keyboard down (runs 47211310757, 47214449983).
              val imeWasUp = keyboardUp
@@ -149,7 +149,7 @@ index d6446087..304deae6 100644
              val prevFocus = focus   // the terminal may own focus with the IME up: restore it there, not into the file (QA pre-review)
              androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
              keyboardUp = false
-@@ -1202,14 +1202,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -1251,14 +1251,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
       */
      private fun launchFilePicker() {
          if (filePickerOpen) {
@@ -167,7 +167,7 @@ index d6446087..304deae6 100644
              say("file.nopicker", "The file picker could not open")
          }
      }
-@@ -1242,14 +1242,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -1291,14 +1291,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
       */
      private fun launchFolderPicker(initial: Uri?, failure: String = "The folder picker could not open") {
          if (folderPickerOpen) {
@@ -185,7 +185,7 @@ index d6446087..304deae6 100644
              say("folder.nopicker", failure)
          }
      }
-@@ -1269,14 +1269,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -1318,14 +1318,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
       */
      private fun launchSavePicker(name: String) {
          if (savePickerOpen) {
@@ -203,7 +203,7 @@ index d6446087..304deae6 100644
              say("file.nosavepicker", "The save dialog could not open")
          }
      }
-@@ -1302,7 +1302,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -1351,7 +1351,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
      private fun handleViewIntent(i: Intent?) {
          if (i == null || (i.action != Intent.ACTION_VIEW && i.action != Intent.ACTION_EDIT)) return
          val u = i.data ?: return
@@ -212,16 +212,16 @@ index d6446087..304deae6 100644
          i.action = null
          // Held until session restore finished, so restore cannot override the opened tab.
          viewQueue.offer(u.toString())?.let { openUri(Uri.parse(it)) }
-@@ -1323,7 +1323,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -1372,7 +1372,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
          filePickerOpen = savedInstanceState?.getBoolean("keyport.filePickerOpen", false) ?: false
          savePickerOpen = savedInstanceState?.getBoolean("keyport.savePickerOpen", false) ?: false
          if (folderPickerOpen || filePickerOpen) {
 -            android.util.Log.i("KeyPort", "picker.flags restored folder=$folderPickerOpen file=$filePickerOpen")
 +            android.util.Log.i("KPort", "picker.flags restored folder=$folderPickerOpen file=$filePickerOpen")
          }
-         // Says once that this build writes the structured line at all. Without it a row that sees no op= line
-         // cannot tell "the action never ran" from "this build has no instrumentation", and those are different
-@@ -1332,7 +1332,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+         // A restored true is a promise this instance cannot keep by itself: see restoredPickerFlags.
+         restoredPickerFlags = folderPickerOpen || filePickerOpen || savePickerOpen
+@@ -1383,7 +1383,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
          // Says once that this build writes the per-key line for every key. Without it a row that sees no line for a key
          // cannot tell "the key never arrived" from "this build only logs the DPAD pair", and those are different answers:
          // the first is a product finding, the second is a stale APK.
@@ -230,7 +230,7 @@ index d6446087..304deae6 100644
          // One focus owner: Android view focus follows `focus`, and tapping a pane moves `focus` to it.
          FocusSync.install(window.decorView, { focus == Focus.EDITOR || focus == Focus.TERMINAL }) { t -> focus = if (t) Focus.TERMINAL else Focus.EDITOR }
          autosave = prefs.getBoolean("autosave", false)
-@@ -1344,7 +1344,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -1395,7 +1395,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
          Pal.name = themeName
          showWelcomeOn = prefs.getBoolean("showWelcome", true)
          linkAccessDefault = prefs.getString("linkAccess", "terminal") ?: "terminal"
@@ -239,7 +239,7 @@ index d6446087..304deae6 100644
          // THE GRAMMARS LOAD OFF THIS THREAD (Syntax.init), so a document opened before they register is drawn plain.
          // This is where it gets its language back: the callback runs on the main thread once both indexes are in.
          // IT ATTACHES TO THE BUFFER ON SCREEN, NOT TO THE ONE THAT EXISTED AT FIRST FRAME. The user may have typed,
-@@ -1374,7 +1374,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -1425,7 +1425,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
              // Counted after the re-apply posts above have run (same main looper, FIFO), so the line names how many
              // editors actually took their language back rather than how many were queued.
              android.os.Handler(android.os.Looper.getMainLooper()).post {
@@ -248,7 +248,7 @@ index d6446087..304deae6 100644
              }
          }
          Syntax.init(this, themeName)
-@@ -1388,7 +1388,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -1439,7 +1439,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
          applyOrientationBars()
          androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, insets ->
              val up = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
@@ -257,7 +257,7 @@ index d6446087..304deae6 100644
              // The keyboard's top edge in window pixels: the editor knows its caret row, only the app knows where the
              // keyboard starts, and the popup's placement line reports both so a row can compare them. -1 when down.
              // Screen px, the same frame as the editor's own getLocationOnScreen readings: the decor's screen y plus its
-@@ -1405,12 +1405,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -1456,12 +1456,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                  if (animation.typeMask and androidx.core.view.WindowInsetsCompat.Type.ime() != 0) {
                      val up = androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
                      if (up) {
@@ -274,7 +274,7 @@ index d6446087..304deae6 100644
                          keyboardUp = false; bridgeIme = false
                      }
                  }
-@@ -1490,7 +1490,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -1541,7 +1541,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                              val layoutSplit = if (!splitOn) "none" else if (wide) "side" else "stack"
                              val layoutChrome = if (oneRow) 1 else 2
                              androidx.compose.runtime.LaunchedEffect(cfg.screenWidthDp, cfg.screenHeightDp, layoutSide, sidePanel, layoutSplit, showTerm, squeezed, layoutChrome) {
@@ -283,7 +283,7 @@ index d6446087..304deae6 100644
                              }
                              if (!showTerm) {
                              if (!splitOn) {
-@@ -1753,7 +1753,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -1805,7 +1805,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
              scheduleGitMarks(ed)
              if (ev.action == io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_INSERT && ev.changedText.indexOf('\u0000') >= 0) {
                  // A NUL must never reach the document (it corrupts saves). Remove it once this event is done.
@@ -292,7 +292,7 @@ index d6446087..304deae6 100644
                  ed.post {
                      val t = ed.text
                      var i = t.length - 1
-@@ -2169,7 +2169,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -2224,7 +2224,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
          // The ANR that opened the arm was a TV_NETWORK(241) that this line could not see at all, so the row could not tell a
          // key that never arrived from a key handled instantly. The format and the fields are unchanged - rows and the
          // subtraction helper read them - and nothing is computed here beyond the template that was already built.
@@ -301,7 +301,7 @@ index d6446087..304deae6 100644
          bigViewer?.let { v ->
              v.handleKey(event)
              if (v.closeRequested) bigViewer = null
-@@ -2398,7 +2398,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -2480,7 +2480,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                  val v = window.currentFocus
                  val ic = v?.onCreateInputConnection(android.view.inputmethod.EditorInfo())
                  if (ic != null) ic.commitText(pending.toString(), 1)
@@ -310,7 +310,7 @@ index d6446087..304deae6 100644
                  pending.setLength(0)
              }
              while (i < s.length) {
-@@ -2581,19 +2581,19 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -2663,19 +2663,19 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                  // stall naming the step, so a hang shows up as a failure instead of being retried away silently.
                  fun await(sec: LinkCrypto.Secure?, step: String, want: (Int, ByteArray) -> Boolean): Boolean {
                      if (sec == null) {
@@ -333,7 +333,7 @@ index d6446087..304deae6 100644
                      return false
                  }
  
-@@ -2608,7 +2608,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -2690,7 +2690,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                      gotScreen
                  }
                  val link1 = bad.sec == null && c1.sec != null && gotScreen
@@ -342,7 +342,7 @@ index d6446087..304deae6 100644
  
                  // LINK2: the linked device drives the host's own session in the host's project directory
                  // The host shell can still be starting on a fresh install: wait for it before sending the key.
-@@ -2618,15 +2618,15 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -2700,15 +2700,15 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                      shellUp = term?.let { it.hasShell && it.shellReady } == true
                      if (!shellUp) Thread.sleep(100)
                  }
@@ -362,7 +362,7 @@ index d6446087..304deae6 100644
                      if (tt == LinkProtocol.T_SCREEN) {
                          val text = LinkProtocol.decodeScreen(payload).lines.joinToString("\n")
                          if (text.contains("LINKOK7")) marker = true
-@@ -2637,7 +2637,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -2719,7 +2719,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                  }
                  val wantCwd = term?.linkCwd() ?: ""
                  val cwdOk = cwdSeen.isNotEmpty() && (wantCwd.isEmpty() || runCatching { java.io.File(cwdSeen).canonicalPath.startsWith(java.io.File(wantCwd).canonicalPath) }.getOrDefault(cwdSeen.startsWith(wantCwd)))
@@ -371,7 +371,7 @@ index d6446087..304deae6 100644
  
                  // LINK3: a second device; terminal-only refused files, promoted reads them, demoted refused again (live access)
                  val c2 = dial(code)
-@@ -2662,7 +2662,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -2744,7 +2744,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                          demoted
                      }
                      val multi = denied && fullRead && demoted && linkHost.linkedCount >= 2
@@ -380,7 +380,7 @@ index d6446087..304deae6 100644
  
                      // LINK5: kicking rotates the code - the kicked device cannot rejoin on the old one
                      linkHost.kick(devId)
-@@ -2670,12 +2670,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -2752,12 +2752,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                      val kicked = dial(code)
                      val revoke = kicked.sec == null
                      kicked.sock.close()
@@ -396,7 +396,7 @@ index d6446087..304deae6 100644
                  }
  
                  // LINK10: Project mode: promoted guest gets T_LEVEL then a JPEG of the host window, its touch/keys are accepted, demotion re-routes it
-@@ -2714,7 +2714,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -2796,7 +2796,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                          c3.sock.close()
                      }
                      val ok = lvlFull && jpeg && pong && lvlTerm && scr
@@ -405,7 +405,7 @@ index d6446087..304deae6 100644
                  }
  
                  // LINK4: a client whose HMAC proof is wrong never gets a session
-@@ -2724,7 +2724,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -2806,7 +2806,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                  try { LinkProtocol.readFrame(tampered.rawR) } catch (e: Throwable) { cryptoRejected = true }
                  if (!cryptoRejected) cryptoRejected = tampered.sock.isClosed
                  tampered.sock.close()
@@ -414,7 +414,7 @@ index d6446087..304deae6 100644
                  c1.sock.close()
  
                  // LINK6: five wrong codes lock new joins for a minute, even with the right code
-@@ -2733,10 +2733,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -2815,10 +2815,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                  val locked = dial(linkHost.code)
                  val lockout = locked.helloType == LinkProtocol.T_HELLO_FAIL
                  locked.sock.close()
@@ -427,7 +427,7 @@ index d6446087..304deae6 100644
                  runCatching { linkHost.stop() }
              } finally {
                  // The self-test stopped the room: put hosting back the way it was.
-@@ -2772,7 +2772,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -2854,7 +2854,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
              // The handoff starts here, not wherever the claim happens to get started: the pane does not exist yet on a
              // first Ctrl+J, and a later reordering of who calls claimFocus must not move what a row measures. PTY0f reads
              // this line and the pane's 'focus ok' line and subtracts, so the number is the interval a person waits.
@@ -436,7 +436,7 @@ index d6446087..304deae6 100644
              term?.claimFocus()
          }
      }
-@@ -2963,7 +2963,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -3045,7 +3045,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
          // THE ONLY PLACE THIS QUESTION CAN BE ANSWERED. The flow already captures logcat, so this line travels with the
          // evidence: the path, the tree URI, the URI actually launched, whether each is a tree URI, and the id the picker
          // is being asked to open.
@@ -445,7 +445,7 @@ index d6446087..304deae6 100644
              "treeIsTree=${android.provider.DocumentsContract.isTreeUri(uri)} " +
              "launchIsTree=${android.provider.DocumentsContract.isTreeUri(launchUri)} " +
              "launchId=${android.provider.DocumentsContract.getDocumentId(launchUri)}")
-@@ -3734,7 +3734,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -3816,7 +3816,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
              val col = ed.cursor.leftColumn
              val lineText = try { ed.text.getLineString(line) } catch (_: Throwable) { return@postDelayed }
              val ctx = callContext(lineText, col)
@@ -454,7 +454,7 @@ index d6446087..304deae6 100644
              if (ctx == null) { if (sigText.isNotEmpty()) sigText = ""; return@postDelayed }
              val text = doc.content.toString()
              val uri = lspUri(doc)
-@@ -3742,14 +3742,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -3824,14 +3824,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
              Thread {
                  try {
                      val c = ensureLsp()
@@ -471,7 +471,7 @@ index d6446087..304deae6 100644
                      runOnUiThread {
                          if (seq != sigSeq) return@runOnUiThread
                          val sig = h?.signatures?.getOrNull(h.activeSignature.coerceAtLeast(0))
-@@ -3759,7 +3759,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -3841,7 +3841,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                              sig.label + if (p != null) "   > $p" else ""
                          }
                      }
@@ -480,7 +480,7 @@ index d6446087..304deae6 100644
              }.start()
          }, 250)
      }
-@@ -3796,16 +3796,16 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -3878,16 +3878,16 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
      private fun ensureLsp(): LspClient? = synchronized(lspLock) {
          lsp?.let { if (it.isRunning) return it }
          lspOpen.clear()
@@ -501,7 +501,7 @@ index d6446087..304deae6 100644
          lsp = c
          c
      }
-@@ -3972,7 +3972,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -4054,7 +4054,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
          }
          // One line, so a row reads the app's own answer instead of inferring it from a marker that may or may not be
          // in the dump.
@@ -510,7 +510,7 @@ index d6446087..304deae6 100644
      }
  
      private fun openSettings() {
-@@ -4157,7 +4157,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -4239,7 +4239,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
      private fun lspFormat() = lspPython("format") { _, f, uri, l, c, text, doc ->
          val res = kotlinx.coroutines.runBlocking { f.formatChecked(uri, tabSize.coerceIn(Settings.TAB_MIN, Settings.TAB_MAX), IndentStyle.insertSpaces) }
          val edits = res.getOrNull() ?: emptyList()
@@ -519,7 +519,34 @@ index d6446087..304deae6 100644
          runOnUiThread {
              res.exceptionOrNull()?.let { lspSay("format", "error", l, c, uri, text, it.message ?: it.javaClass.simpleName); toast("Format failed: ${it.message ?: it.javaClass.simpleName}"); return@runOnUiThread }
              val out = LspFeatures.applyFormat(text, edits)
-@@ -4541,7 +4541,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -4441,7 +4441,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+                 // Debug builds only, same gate as the other diagnostics in this file. The row that covers the pushed
+                 // case reads this line rather than the document's title: a title is a tab label that a narrow screen
+                 // truncates, and a row that greps a truncated label would pass on a build that never said it.
+-                if (perfLog) android.util.Log.i("KeyPort", "git amend: already-pushed=$pushed ahead=${ahead ?: -1} needs=force-with-lease")
++                if (perfLog) android.util.Log.i("KPort", "git amend: already-pushed=$pushed ahead=${ahead ?: -1} needs=force-with-lease")
+                 val title = if (pushed) "git Amend (already pushed: pushing needs --force-with-lease).txt" else "git Amend.txt"
+                 runOnUiThread { showText(title, out.ifBlank { "(no output)" }) }
+             } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+@@ -4486,7 +4486,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+                 val note = if (upstream != null) "\n\nThe branch tracked $upstream. Deleting it here removed the local ref only: the branch on the server is still there. Push the deletion (git push origin --delete $name) if that is what you meant." else ""
+                 if (unmerged.isNotEmpty() && !branchArm.holds(name, unmerged)) {
+                     branchArm.arm(name, unmerged)
+-                    if (perfLog) android.util.Log.i("KeyPort", "git.branch-delete name=$name result=armed-unmerged unmerged=${unmerged.size} upstream=${upstream ?: "none"}")
++                    if (perfLog) android.util.Log.i("KPort", "git.branch-delete name=$name result=armed-unmerged unmerged=${unmerged.size} upstream=${upstream ?: "none"}")
+                     runOnUiThread {
+                         showText("git Delete branch $name (refused: not merged).txt",
+                             "git branch -d refused $name: it carries ${unmerged.size} commit(s) that are not merged into HEAD.\n\n" +
+@@ -4501,7 +4501,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+                 val out = git.deleteBranch(root, name, force)
+                 val still = git.branchExists(root, name)
+                 val result = if (still) "refused" else if (force) "deleted-force" else "deleted"
+-                if (perfLog) android.util.Log.i("KeyPort", "git.branch-delete name=$name result=$result unmerged=${unmerged.size} upstream=${upstream ?: "none"}")
++                if (perfLog) android.util.Log.i("KPort", "git.branch-delete name=$name result=$result unmerged=${unmerged.size} upstream=${upstream ?: "none"}")
+                 runOnUiThread { showText("git Delete branch $name ($result).txt", out.ifBlank { "(no output)" } + note) }
+             } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+         }.start()
+@@ -4723,7 +4723,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
       */
      private fun gitBlame() {
          val path = docs.getOrNull(active)?.remote ?: run {
@@ -528,7 +555,7 @@ index d6446087..304deae6 100644
              hoverText = "Blame: open a server file first"
              return
          }
-@@ -4550,19 +4550,19 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -4732,19 +4732,19 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
              try {
                  val root = repoRootOf(remoteFs.exec(toplevelCommand(path.substringBeforeLast('/'))))
                  if (root == null) {
@@ -551,7 +578,7 @@ index d6446087..304deae6 100644
                          hoverText = buildString {
                              append("blame ${b.hash}  ${b.author}")
                              if (b.date.isNotEmpty()) append("  ").append(b.date)
-@@ -4571,7 +4571,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -4753,7 +4753,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                      }
                  }
              } catch (e: Throwable) {
@@ -560,7 +587,7 @@ index d6446087..304deae6 100644
                  runOnUiThread { hoverText = "Blame failed: ${e.message}" }
              }
          }.start()
-@@ -5004,7 +5004,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -5192,7 +5192,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
              b.requestFocus()
              imm?.restartInput(b)
              bridgeIme = true   // the overlay's own keyboard: not the user's editor/terminal IME state
@@ -569,7 +596,7 @@ index d6446087..304deae6 100644
              b.post { imm?.showSoftInput(b, 0) }
          } else if (b.hasFocus() && (focus == Focus.EDITOR || focus == Focus.TERMINAL)) {
              // bridgeIme stays set: the bridge's show animation can still be in flight and its end must stay
-@@ -5240,10 +5240,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -5582,10 +5582,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                      pr.policy.takeIf { it.mode != FileMode.NORMAL }?.let { toast(it.reason) }
                  }
              } catch (e: SecurityException) {
@@ -582,7 +609,22 @@ index d6446087..304deae6 100644
                  runOnUiThread { openFailed("Open failed: ${e.message ?: e.javaClass.simpleName}", uri, e) }
              }
          }.start()
-@@ -5463,7 +5463,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -5638,12 +5638,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+         val (saving, skipped) = SaveAll.count(final)
+         val wasActive = active
+         docs.forEachIndexed { i, d ->
+-            if (final[i] == SaveAll.Plan.REMOTE_CHANGED) android.util.Log.i("KeyPort", "save-all: skipped ${d.name}, the server copy changed")
++            if (final[i] == SaveAll.Plan.REMOTE_CHANGED) android.util.Log.i("KPort", "save-all: skipped ${d.name}, the server copy changed")
+             if (final[i] != SaveAll.Plan.SAVE) return@forEachIndexed
+             if (d.remote != null) { active = i; save(false) } else write(d)
+         }
+         if (wasActive in docs.indices) active = wasActive
+-        skipped.forEach { android.util.Log.i("KeyPort", "save-all: skipped a tab, ${SaveAll.reason(it)}") }
++        skipped.forEach { android.util.Log.i("KPort", "save-all: skipped a tab, ${SaveAll.reason(it)}") }
+         toast(SaveAll.summary(saving, skipped))
+     }
+ 
+@@ -5853,7 +5853,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                          // after a restart; an older store has none and restores as UTF-8, as it always did.
                          it.enc = HotStore.restoredEncoding(meta, eols[e.id])
                          // Debug builds only: the restore rows read this line to know which branch ran.
@@ -591,7 +633,7 @@ index d6446087..304deae6 100644
                          if (it.remote != null) { /* a server file that happens to be named settings.json is not the app settings */ } else if (e.name == "settings.json") it.isSettings = true else if (e.name == "keybindings.json") it.isKeys = true
                          // A restored copy that equals the file on disk is not an unsaved change.
                          val disk = if (it.isKeys) (if (keysFile.exists()) keysFile.readText() else "[\n]\n") else if (it.isSettings && settingsFile.exists()) settingsFile.readText() else null
-@@ -5471,7 +5471,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -5861,7 +5861,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                      })
                  } else {
                      val k = loaded.indexOfFirst { it.uri?.toString() == e.uri }
@@ -600,7 +642,7 @@ index d6446087..304deae6 100644
                          // The unsaved buffer keeps the encoding hot exit stored. The file on disk is what the tab will
                          // overwrite, not what it is: re-detecting it here made a UTF-16LE tab come back as whatever the
                          // file had been rewritten to, and save in that instead. An older store has no charset and keeps
-@@ -5484,7 +5484,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -5874,7 +5874,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                          // treat the other app's bytes as its own baseline and overwrite them without a word.
                          it.contentHash = metas[e.id]?.hash; it.contentSize = metas[e.id]?.size ?: 0 } }
                      else {
@@ -609,7 +651,16 @@ index d6446087..304deae6 100644
                          unavailable.add(e.name)
                      }
                  }
-@@ -5567,7 +5567,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -5976,7 +5976,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+         if (restoredPickerFlags) {
+             restoredPickerFlags = false
+             if (folderPickerOpen || filePickerOpen || savePickerOpen) {
+-                android.util.Log.i("KeyPort", "picker.flag released reason=restored-no-result folder=$folderPickerOpen file=$filePickerOpen save=$savePickerOpen")
++                android.util.Log.i("KPort", "picker.flag released reason=restored-no-result folder=$folderPickerOpen file=$filePickerOpen save=$savePickerOpen")
+                 folderPickerOpen = false
+                 filePickerOpen = false
+                 savePickerOpen = false
+@@ -5985,7 +5985,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
          if (pickerSawStop) {
              pickerSawStop = false
              if (folderPickerOpen || filePickerOpen || savePickerOpen) {
@@ -619,7 +670,7 @@ index d6446087..304deae6 100644
                  filePickerOpen = false
                  savePickerOpen = false
 diff --git a/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt b/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt
-index e507b9e6..39707f09 100644
+index d400456b..ef11a4cc 100644
 --- a/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt
 @@ -30,10 +30,10 @@ object PythonRuntime {
