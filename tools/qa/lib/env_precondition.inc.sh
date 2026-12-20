@@ -109,16 +109,31 @@ env_app() { # $1 package, $2 a command that prints the current screen's texts fo
   [ "$ok" = 1 ]
 }
 
-env_sshd() { # the rows that drive the device over ssh need sshd listening
-  local ok=0 why
+env_sshd() { # the rows that drive a host over ssh need THE FIXTURE's sshd, not any listener on 22
+  # A LISTENER ON 22 IS NOT THE FIXTURE. A GitHub-hosted runner already runs its own sshd on port 22, so the old probe -
+  # "something answered on 127.0.0.1:22" - read PASS on runs where the qa account the remote rows log in as did not exist
+  # at all, and nine rows behind it failed with "user 'qa' not found". The row now asserts the fixture itself: the account,
+  # its .ssh directory, and sshd's own log recording the start plus the password-authentication setting the rows rely on.
+  local ok=0 why listening=0 log=/tmp/sshd.log
   if [ "${ENV_SIM:-}" = nosshd ]; then
     why="sshd hidden by ENV_SIM=nosshd"
-  elif (exec 3<>/dev/tcp/127.0.0.1/22) 2>/dev/null; then
-    ok=1; why="sshd answered on 127.0.0.1:22"
   else
-    why="nothing answered on 127.0.0.1:22, so the remote rows below cannot reach the server"
+    (exec 3<>/dev/tcp/127.0.0.1/22) 2>/dev/null && listening=1
+    if [ "$listening" != 1 ]; then
+      why="nothing answered on 127.0.0.1:22, so the remote rows below cannot reach the server"
+    elif ! id qa >/dev/null 2>&1; then
+      why="something answers on 127.0.0.1:22 but the qa account the remote rows log in as does not exist - that listener is the runner's own sshd, not the fixture"
+    elif [ ! -d /home/qa/.ssh ]; then
+      why="/home/qa/.ssh is missing, so the key the remote rows authorize cannot be written"
+    elif ! { grep -q 'Server listening' "$log" 2>/dev/null || sudo -n grep -q 'Server listening' "$log" 2>/dev/null; }; then
+      why="sshd's own log ($log) is absent or records no start, so the listener's config is unproven"
+    elif ! { /usr/sbin/sshd -T 2>/dev/null || sudo -n /usr/sbin/sshd -T 2>/dev/null; } | grep -qi '^passwordauthentication yes'; then
+      why="the fixture's effective config does not have PasswordAuthentication yes, which the remote rows need"
+    else
+      ok=1; why="the fixture answered: 'id qa' succeeded, /home/qa/.ssh exists, sshd's log records its start and its effective config has PasswordAuthentication yes (127.0.0.1:22)"
+    fi
   fi
-  env_row ENV-SSHD "sshd answers on 127.0.0.1:22" "$ok" "$why"
+  env_row ENV-SSHD "the fixture's own sshd answers on 127.0.0.1:22 (qa account, /home/qa/.ssh, sshd log and config)" "$ok" "$why"
   [ "$ok" = 1 ]
 }
 

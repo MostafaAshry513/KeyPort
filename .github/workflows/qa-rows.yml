@@ -1119,6 +1119,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # THE ACCOUNT THE REMOTE ROWS ASSUME. run_f01_f22.sh writes /home/qa/.ssh/authorized_keys, chowns to qa:qa and
+      # seeds /home/qa/crlf.txt and a git repo - and until this step was added here, all of that was provisioned in the
+      # r12 job's runner and never in f01's. Job f01 (155733504957) of run 50471533758 shows the cost: `sudo: user 'qa'
+      # not found`, `chmod: cannot access '/home/qa/.ssh/authorized_keys'`, `chown: invalid user: 'qa:qa'`, `od:
+      # /home/qa/crlf.txt: No such file or directory` - nine of that run's eleven FAILs sat behind this one missing
+      # account. Same body as r12's step, on this job's own VM.
+      - name: Throwaway sshd for the remote rows (runner only, never the user's VPS)
+        run: |
+          sudo apt-get install -y -qq openssh-server || { sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server; }
+          sudo useradd -m -s /bin/bash qa && echo 'qa:qa-test-pass' | sudo chpasswd
+          sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+          printf 'PubkeyAcceptedAlgorithms +ssh-rsa\nHostKeyAlgorithms +ssh-rsa\nKexAlgorithms +diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha256\n' | sudo tee -a /etc/ssh/sshd_config >/dev/null
+          sudo -u qa mkdir -p /home/qa/.ssh && sudo -u qa chmod 700 /home/qa/.ssh
+          printf 'const n: number = "x";\nfunction add(a: number, b: number) { return a + b; }\nadd(n, 2);\n' | sudo tee /home/qa/a.ts >/dev/null
+          printf '{"compilerOptions":{"strict":true,"target":"es2020"}}\n' | sudo tee /home/qa/tsconfig.json >/dev/null
+          sudo chown qa:qa /home/qa/a.ts /home/qa/tsconfig.json
+          sudo mkdir -p /run/sshd && sudo /usr/sbin/sshd -E /tmp/sshd.log -o LogLevel=VERBOSE; sleep 1; sudo chmod 644 /tmp/sshd.log
+          # THE FIXTURE IS ASSERTED HERE, NOT ONLY THAT SOMETHING LISTENS ON 22. A GitHub-hosted runner runs its own
+          # sshd on 22, so a listener proves nothing about the qa account or its key - which is how ENV-SSHD read green
+          # while every remote row behind it was failing for a missing user.
+          id qa || { echo "fixture: the qa account does not exist after the setup step" >&2; exit 1; }
+          test -d /home/qa/.ssh || { echo "fixture: /home/qa/.ssh is missing after the setup step" >&2; exit 1; }
+          sudo grep -q 'qa' /tmp/sshd.log || { echo "fixture: sshd's log does not mention the qa account" >&2; exit 1; }
+          echo "fixture: qa exists, /home/qa/.ssh exists, sshd logged its start"
+
+
       - name: Get debug APK from the build run
         uses: actions/github-script@v7
         id: dl

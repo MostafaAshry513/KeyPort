@@ -1506,9 +1506,13 @@ setup_ssh() { # regenerate the key (earlier steps wipe app data), authorize it, 
   markl; line "ssh qa@10.0.2.2"; logwait_new "KeyPort : ssh: shell open" 30; local r=$?; shot 49-ssh2
   local got; got=$(tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -m1 'ssh: shell open' | cut -c1-110)
   if [ "$r" = 0 ]; then
-    SSH_EVID="key '${PUB:0:20}...' (${#PUB} chars) read back from shared_prefs/keyport_ssh.xml and written to /home/qa/.ssh/authorized_keys; the app's own log then carried '$(printf '%s' "$got")' within 30s of 'ssh qa@10.0.2.2' (frame 49-ssh2.png)"
+    SSH_EVID="key '${PUB:0:20}...' (${#PUB} chars) read back from shared_prefs/keyport_ssh.xml and written to /home/qa/.ssh/authorized_keys, and the server accepted the login - the app's own log then carried '$(printf '%s' "$got")' within 30s of 'ssh qa@10.0.2.2' (frame 49-ssh2.png)"
   else
-    SSH_EVID="key '${PUB:0:20}...' (${#PUB} chars) authorized, but the app's log carried no 'ssh: shell open' line within 30s of 'ssh qa@10.0.2.2' (frame 49-ssh2.png), so the shell the SFTP and git rows need was never proved open"
+    # "AUTHORIZED" IS THE SERVER'S WORD, NOT THIS SCRIPT'S. Writing the key into authorized_keys is the attempt; only a
+    # login the server accepts is authorization. The earlier wording said "authorized, but ..." on runs whose own logcat
+    # showed the authorize step failing - a cell that contradicts the file it cites.
+    local fail; fail=$(tail -n +$LOGMARK "$OUT/logcat-full.txt" 2>/dev/null | grep -m1 -iE 'ssh:.*(auth|authoriz|denied|refused)' | cut -c1-110)
+    SSH_EVID="key '${PUB:0:20}...' (${#PUB} chars) read back from shared_prefs/keyport_ssh.xml and written to /home/qa/.ssh/authorized_keys - the write is the attempt, not authorization; the app's log carried no 'ssh: shell open' line within 30s of 'ssh qa@10.0.2.2'${fail:+, and its first auth line was '${fail}'}, so no login was accepted and the shell the SFTP and git rows need was never proved open (frame 49-ssh2.png)"
   fi
   line "exit"; sleep 2; return $r
 }
