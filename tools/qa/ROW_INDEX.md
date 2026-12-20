@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 493 carry a guard, 252 derived, 241 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 72 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1511 rows below, 711 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 779 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 495 carry a guard, 254 derived, 241 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 72 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1515 rows below, 715 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 779 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -459,9 +459,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-RENAME | run_f01_f22.sh | 1792 | manual | - | RDLG | - |
 | F14-RENAME | run_f01_f22.sh | 1795 | asserting | - | RDLG | - |
 | F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 91 | manual | - | - | F14 |
-| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 114 | asserting | - | - | F14 |
+| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 116 | asserting | - | - | F14 |
 | F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 92 | manual | - | - | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 128 | asserting | - | - | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 130 | asserting | - | - | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 93 | manual | - | - | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 158 | asserting | - | T0 | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 94 | manual | - | - | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 182 | asserting | - | C0 | F14 |
 | F15-PREVIEW | run_f01_f22.sh | 1592 | asserting | - | - | ambiguous (F15, F16) |
 | F15-SNIPPET | run_f01_f22.sh | 1807 | manual | - | RDLG (proximity) | ambiguous (F15, F16) |
 | F15-SNIPPET | run_f01_f22.sh | 1809 | asserting | - | RDLG (proximity) | ambiguous (F15, F16) |

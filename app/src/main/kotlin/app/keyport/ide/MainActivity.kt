@@ -4324,6 +4324,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 // it writes any of them.
                 val entries = ArrayList<ReplaceUndo.Entry>()
                 val written = ArrayList<String>()
+                // A TAB ALREADY SHOWING THE FILE HAS TO FOLLOW THE WRITE. Without this the disk said welcome and the
+                // open tab still said greet, and the next Ctrl+S on that tab put the old name back - the rename
+                // undone by a save the user thought was harmless. Only a clean tab is refreshed: a dirty one was
+                // skipped above, so there is nothing here to overwrite.
+                val refresh = ArrayList<Pair<String, String>>()
                 for (p in pending) {
                     try {
                         val os = contentResolver.openOutputStream(Uri.parse(p.uri), "wt")
@@ -4331,14 +4336,25 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                         os.use { it.write(p.new) }
                         entries.add(ReplaceUndo.Entry(false, p.uri, p.label, p.old, p.new))
                         written.add(p.label)
+                        refresh.add(p.uri to EncodingTools.decode(p.new).text)
                     } catch (e: Throwable) { skips.add(p.label to ProjectReplace.Skip.WRITE_FAILED) }
                 }
                 if (entries.isNotEmpty()) undoStore.save(entries)
                 skips.forEach { (label, why) -> logSaid("replace.skip", ProjectReplace.skipLine(label, why)) }
                 lspSay("rename", "crossfile", l, c, uri, snap, "files=" + written.size + " skipped=" + skips.size)
                 runOnUiThread {
+                    var followed = 0
+                    for ((u, text) in refresh) {
+                        docs.firstOrNull { d -> !d.dirty && d.uri?.toString() == u }?.let { d ->
+                            d.content.replace(0, d.content.length, text)
+                            d.dirty = false
+                            d.uri?.let { x -> d.diskMtime = diskMtimeOf(x) }
+                            followed++
+                        }
+                    }
+                    if (followed > 0) logSaid("rename.tabs", "refreshed=$followed")
                     val names = written.take(3).joinToString(", ") + if (written.size > 3) " and ${written.size - 3} more" else ""
-                    toast("Renamed here (unsaved) and in ${written.size} files: $names" + ProjectReplace.skipNote(skips.map { it.first }) + ". Undo: palette 'Undo Last Replace'")
+                    toast("Renamed here (unsaved) and in ${written.size} files: $names" + (if (followed > 0) " ($followed open tab(s) updated)" else "") + ProjectReplace.skipNote(skips.map { it.first }) + ". Undo: palette 'Undo Last Replace'")
                 }
             }
         }

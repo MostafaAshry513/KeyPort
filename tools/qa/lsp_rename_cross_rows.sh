@@ -21,7 +21,7 @@
 # VERDICTS. PASS, FAIL, MANUAL - the shapes tools/qa/lib writes. A row whose precondition was never reached is MANUAL
 # with 'NO-SIGNAL:' in front of its evidence, never a PASS.
 
-ROWS="F14-RENAME-CROSS F14-RENAME-CROSS-CONTROL"
+ROWS="F14-RENAME-CROSS F14-RENAME-CROSS-CONTROL F14-RENAME-TAB F14-RENAME-TAB-CONTROL"
 
 APK=$1; OUT=${2:-lsp-rename-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -90,6 +90,8 @@ if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
   [ "$COLD" = 1 ] && WHY="the app never reached the editor, so nothing below was measured: $FRESH_FAILED"
   resn F14-RENAME-CROSS "renaming a call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone" "$WHY"
   resn F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$WHY"
+  resn F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$WHY"
+  resn F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 
@@ -126,6 +128,58 @@ txt "y"; key enter; sleep 12; shot f14-cross-ctl-renamed
 pull lib.py ctl-lib-after.py; pull other.py ctl-other-after.py; pull app.py ctl-app-after.py
 CL1=$(md5 "$OUT/ctl-lib-after.py"); CO1=$(md5 "$OUT/ctl-other-after.py"); CA1=$(md5 "$OUT/ctl-app-after.py")
 res F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all: lib.py, other.py and app.py all keep their md5 (lib $CL0 -> $CL1, other $CO0 -> $CO1, app $CA0 -> $CA1, expect each pair equal), so the row above cannot pass on a build that writes every file in the project" $([ -n "$CL0" ] && [ "$CL0" = "$CL1" ] && [ "$CO0" = "$CO1" ] && [ "$CA0" = "$CA1" ] && echo 1 || echo 0) "md5 of all three fixtures before and after a single-file rename; f14-cross-ctl-*.png"
+
+# ===== F14-RENAME-TAB =====
+# The disk said welcome and an open tab of the same file still said greet, so the next Ctrl+S on that tab put the old
+# name back: the rename undone by a save the user thought was harmless. The row keeps lib.py OPEN as a clean tab,
+# renames the call from app.py, switches back to that tab and SAVES it - a build without the refresh writes the stale
+# buffer over the rename and the bytes say so.
+# The fixtures are pushed again first: the rows above renamed them.
+$ADB push "$OUT/lib-orig.py" $DIR/lib.py >/dev/null; $ADB push "$OUT/app-orig.py" $DIR/app.py >/dev/null
+$ADB push "$OUT/other-orig.py" $DIR/other.py >/dev/null
+ctrl p; sleep 2
+tapt h '^ *lib\.py$'; sleep 5; shot f14-tab-lib-open
+ctrl p; sleep 2
+tapt i '^ *app\.py$'; sleep 5; shot f14-tab-app-open
+$ADB shell input keyevent 122; sleep 1
+$ADB shell input keycombination $CTRL 46; sleep 1           # Ctrl+G
+txt "3"; key enter; sleep 3
+$ADB shell input keyevent 122; sleep 1
+for i in 1 2 3 4 5 6; do $ADB shell input keycombination $SHIFT 22; sleep 0.3; done
+$ADB shell input keyevent 131; sleep 6                      # F2
+txt "welcome"; key enter; sleep 12; shot f14-tab-renamed
+T0=$(grep -c 'id=rename.tabs' "$OUT/logcat-full.txt" || true)
+LTAB=$(grep 'id=rename.tabs' "$OUT/logcat-full.txt" | tail -1)
+$ADB shell input keycombination $CTRL 61; sleep 3           # Ctrl+Tab: back to lib.py's tab
+shot f14-tab-switched
+$ADB shell input keycombination $CTRL 47; sleep 6           # Ctrl+S on that tab
+pull lib.py tab-lib-after.py
+TABOK=$(cmp -s "$OUT/lib-expect.py" "$OUT/tab-lib-after.py" && echo 1 || echo 0)
+res F14-RENAME-TAB "an open tab of a file the rename wrote follows the write: the app logged the refresh ($LTAB, $T0 line(s)) and saving that tab left the file byte-for-byte the renamed text ($TABOK expect 1 - a stale tab writes greet back over the rename)" $([ "$TABOK" = 1 ] && [ "${T0:-0}" -ge 1 ] && echo 1 || echo 0) "cmp of lib.py after saving its open tab against the bytes the rename must produce, and the id=rename.tabs line; f14-tab-*.png"
+
+# ===== F14-RENAME-TAB-CONTROL =====
+# The other side: a tab with an unsaved edit must be SKIPPED, named, and its file left alone. Without this the row above
+# could pass on a build that overwrites every open tab whatever the user had in it.
+$ADB push "$OUT/lib-orig.py" $DIR/lib.py >/dev/null; $ADB push "$OUT/app-orig.py" $DIR/app.py >/dev/null
+ctrl p; sleep 2
+tapt j '^ *lib\.py$'; sleep 5; shot f14-tabc-lib-open
+txt "x"; sleep 2                                            # an unsaved edit: this tab is dirty
+ctrl p; sleep 2
+tapt k '^ *app\.py$'; sleep 5; shot f14-tabc-app-open
+pull lib.py tabc-lib-before.py
+C0=$(grep -c 'id=replace.skip' "$OUT/logcat-full.txt" || true)
+$ADB shell input keyevent 122; sleep 1
+$ADB shell input keycombination $CTRL 46; sleep 1
+txt "3"; key enter; sleep 3
+$ADB shell input keyevent 122; sleep 1
+for i in 1 2 3 4 5 6; do $ADB shell input keycombination $SHIFT 22; sleep 0.3; done
+$ADB shell input keyevent 131; sleep 6
+txt "welcome"; key enter; sleep 12; shot f14-tabc-renamed
+C1=$(grep -c 'id=replace.skip' "$OUT/logcat-full.txt" || true)
+LSK=$(grep 'id=replace.skip' "$OUT/logcat-full.txt" | grep 'lib.py' | tail -1)
+pull lib.py tabc-lib-after.py
+M0=$(md5 "$OUT/tabc-lib-before.py"); M1=$(md5 "$OUT/tabc-lib-after.py")
+res F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes: replace.skip named lib.py with the unsaved token ($LSK, $C1 after $C0 before) and lib.py's md5 is unchanged ($M0 -> $M1, expect equal)" $([ "${C1:-0}" -gt "${C0:-0}" ] && echo "$LSK" | grep -q 'lib.py reason=unsaved' && [ -n "$M0" ] && [ "$M0" = "$M1" ] && echo 1 || echo 0) "the id=replace.skip line from logcat-full.txt and md5 of lib.py before and after; f14-tabc-*.png"
 
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null
