@@ -189,6 +189,13 @@ CHECKS = [
     ('doc and row check', [PY, 'tools/qa/doc_rows_check.py', '--doc', 'tools/qa/QA_MATRIX.md',
                            '--scripts', 'tools/qa', '--direction', 'both'], {}),
     ('matrix counts', [PY, 'tools/qa/matrix_counts.py', '--check'], {}),
+    # A KEYCODE WRITTEN AS A NUMBER IS A KEY NOBODY CAN NAME, and a wrong one does not fail: lsp_rename_cross_rows.sh sent
+    # Ctrl+46 for Ctrl+G (KEYCODE_G is 35), the chord opened nothing, the "3" meant for a go-to-line field went into the
+    # buffer, and four runs reported a verdict about a rename nobody had asked for. tree_rows.sh sent Ctrl+X under a
+    # comment that said Ctrl+V, so its paste row measured a cut. This compares a chord's numeric argument with Android's
+    # table by name, refuses a new bare literal, and reads a `*)` arm that is not the last arm of its case block - the
+    # shape that made a caret assertion I wrote unable to fire.
+    ('keycode check', [PY, 'tools/qa/keycode_check.py'], {}),
     # THE BAR'S READER IS CHECKED HERE BECAUSE NOTHING ELSE RUNS IT: progress.py computes the number the user reads, and
     # its self-test is the only thing that proves it can refuse a clause, a control, an unmeasured row and a weightless
     # step rather than printing a total that looks right.

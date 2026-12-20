@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""A keycode written as a number is checked against the key the line says it is.
+
+WHY THIS EXISTS. lsp_rename_cross_rows.sh sent `input keycombination $CTRL 46` for Ctrl+G. KEYCODE_G is 35, so the chord
+opened nothing, the "3" meant for a go-to-line field went into the buffer at line 1, and the row reported a verdict about
+a rename nobody had asked for - four runs and two hours. A wrong keycode does not fail: it silently presses a different
+key, and every row that presses one has been measuring something else. The script's own K map said [g]=35 three lines
+above the call site.
+
+WHAT IT CHECKS.
+  1. A `keycombination` call whose same-line comment names Ctrl/Shift/Alt+<key>: the last numeric argument must be that
+     key's Android code. Only numbers that are arguments to the call are compared - a `sleep 1.5` on the same line is not
+     a keycode, and reading the last number on the line (the first thing this check did) found 80 mismatches, 78 of them
+     the "5" of "1.5".
+  2. A `case` block whose `*)` arm is not its last arm. Bash takes the first matching arm, so a `*)` before another arm
+     makes that arm dead - which is how a caret assertion I wrote one commit earlier could never fire.
+
+WHAT IT CANNOT SEE, stated because a silent limit is how these survive. A chord whose comment does not name its key is
+not checked; a comment that is itself wrong agrees with a wrong number; and a `case` arm written as `*` with a pattern
+list rather than a bare `*)` is not read. The check finds the sites where the comment is honest, which is one more site
+than nothing.
+
+  3. A bare numeric keycode that is neither a modifier nor in the script's own K map. A number a human typed is a key
+     nobody can name, and the check cannot tell Ctrl+V from Ctrl+X by looking at it. Those sites are counted against a
+     baseline file (keycode_baseline.txt, one path:line:code per line) rather than refused outright: 176 of them exist
+     on the tree, and turning that into 176 reds would teach everyone to ignore this check. A NEW one reds, and so does
+     a baseline entry that no longer exists - so the debt can only shrink.
+
+USAGE
+  python3 tools/qa/keycode_check.py                 every script under tools/qa, against the baseline
+  python3 tools/qa/keycode_check.py --rebaseline    rewrite the baseline from this tree (a decision, not a fix)
+  python3 tools/qa/keycode_check.py --self-test
+"""
+import glob
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+CODE = {}
+for _i, _c in enumerate('abcdefghijklmnopqrstuvwxyz'):
+    CODE[_c] = 29 + _i
+for _i in range(10):
+    CODE[str(_i)] = 7 + _i
+CODE.update({'right': 22, 'left': 21, 'up': 19, 'down': 20, 'enter': 66, 'tab': 61, 'del': 67, 'esc': 111,
+             'home': 122, 'end': 123, 'space': 62, '[': 71, ']': 72, '/': 76, '.': 56, ',': 55, '-': 69, '=': 70,
+             ';': 74, '`': 68})
+
+MODIFIER_CODES = {59, 113, 57, 62, 114, 58}   # shift/ctrl/alt, left and right
+BASELINE = os.path.join(HERE, 'keycode_baseline.txt')
+CHORD_RE = re.compile(r'(?:Ctrl|Shift|Alt)\s*\+\s*([A-Za-z0-9])\b')
+CALL_RE = re.compile(r'keycombination((?:\s+(?:\$\w+|\d+))+)')
+COMMENT_RE = re.compile(r'#\s*(.*)$')
+
+
+def keycode_problems(text, where=''):
+    """Every keycombination whose numeric argument is not the key its comment names."""
+    out = []
+    for ln, line in enumerate(text.splitlines(), 1):
+        if line.lstrip().startswith('#'):
+            continue
+        cm = COMMENT_RE.search(line)
+        if not cm:
+            continue
+        k = CHORD_RE.search(cm.group(1))
+        if not k or k.group(1).lower() not in CODE:
+            continue
+        want = CODE[k.group(1).lower()]
+        calls = list(CALL_RE.finditer(line))
+        if not calls:
+            continue
+        nums = [int(a) for a in calls[-1].group(1).split() if a.isdigit()]
+        if nums:
+            if nums[-1] != want:
+                out.append('%s:%d sends %d for %s (Android code %d): a wrong keycode does not fail, it presses a '
+                           'different key' % (where, ln, nums[-1], k.group(0), want))
+    return out
+
+
+def dead_arm_problems(text, where=''):
+    """Every `*)` arm that is not the last arm of its case block."""
+    out = []
+    depth = []
+    for ln, line in enumerate(text.splitlines(), 1):
+        stripped = line.strip()
+        if stripped.startswith('#'):
+            continue
+        if re.match(r'^\s*case\b', line):
+            depth.append({'open': ln, 'arms': []})
+        elif depth:
+            m = re.match(r'^\s*(\*\)|\*[^)]*\)|[A-Za-z0-9_\"\'\[\]$|. -]+\))', line)
+            if m:
+                depth[-1]['arms'].append((ln, m.group(1)))
+            elif re.match(r'^\s*esac\b', line):
+                blk = depth.pop()
+                for i, (aln, arm) in enumerate(blk['arms'][:-1]):
+                    if arm == '*)':
+                        out.append('%s:%d a bare *) arm before another arm (%s:%d): bash takes the first match, so '
+                                   'every arm after it is dead' % (where, aln, blk['arms'][i + 1][1],
+                                                                   blk['arms'][i + 1][0]))
+    return out
+
+
+def bare_literals(text, where=''):
+    """Every numeric keycode argument that is neither a modifier nor named by the script's own K map."""
+    kmap = {int(v) for v in re.findall(r'\[[a-z]\]\s*=\s*(\d+)', text)}
+    out = []
+    for ln, line in enumerate(text.splitlines(), 1):
+        if line.lstrip().startswith('#'):
+            continue
+        for m in CALL_RE.finditer(line):
+            for a in m.group(1).split():
+                if not a.isdigit():
+                    continue
+                v = int(a)
+                if v in MODIFIER_CODES or v in kmap:
+                    continue
+                out.append('%s:%d:%d' % (where, ln, v))
+    return out
+
+
+def scan(paths):
+    problems = []
+    literals = []
+    for p in paths:
+        try:
+            text = open(p, encoding='utf-8', errors='ignore').read()
+        except OSError:
+            continue
+        where = os.path.relpath(p)
+        problems += keycode_problems(text, where)
+        problems += dead_arm_problems(text, where)
+        literals += [(where, ln, v) for where, ln, v in
+                     (tuple(x.split(':')) for x in bare_literals(text, where))]
+    return problems, literals
+
+
+def self_test():
+    ok = 0
+    bad = 0
+
+    def case(name, got, want):
+        nonlocal ok, bad
+        if got == want:
+            ok += 1
+            print('  ok   %s' % name)
+        else:
+            bad += 1
+            print('  FAIL %s (got %r, want %r)' % (name, got, want))
+
+    # THE DEFECT THAT COST FOUR RUNS, in its own words.
+    case('Ctrl+G sent as 46 is caught and names the code it wanted',
+         len(keycode_problems('adb shell input keycombination $CTRL 46; sleep 1   # Ctrl+G: go to line\n')),
+         1)
+    case('and the message says which code the key has',
+         'Android code 35' in (keycode_problems('adb shell input keycombination $CTRL 46  # Ctrl+G\n') or [''])[0],
+         True)
+    case('Ctrl+G sent as 35 is quiet',
+         keycode_problems('adb shell input keycombination $CTRL 35; sleep 1   # Ctrl+G: go to line\n'), [])
+    # A SLEEP IS NOT A KEYCODE: the last number on the line is the duration, not the key.
+    case('a trailing sleep is not read as a keycode',
+         keycode_problems('adb shell input keycombination $CTRL 35; sleep 1.5   # Ctrl+G\n'), [])
+    case('a comment that names no key is not checked',
+         keycode_problems('adb shell input keycombination $CTRL 46; sleep 1   # the palette\n'), [])
+    case('a commented-out call is not a call',
+         keycode_problems('# adb shell input keycombination $CTRL 46   # Ctrl+G\n'), [])
+    # THE DEAD ARM: a bare *) before another arm.
+    case('a *) arm before another arm is caught',
+         len(dead_arm_problems('case "$x" in\n  a) : ;;\n  *) : ;;\n  b) : ;;\nesac\n')), 1)
+    case('a *) arm last is quiet',
+         dead_arm_problems('case "$x" in\n  a) : ;;\n  *) : ;;\nesac\n'), [])
+    case('nested cases are read as separate blocks',
+         dead_arm_problems('case "$x" in\n  a) case "$y" in\n       b) : ;;\n       *) : ;;\n     esac ;;\n  *) : ;;\nesac\n'), [])
+    # THE BARE LITERAL RULE: a number nobody can name is the class this file exists for, and a script's own K map is the
+    # one way a number in a chord can be checked at all.
+    case('a bare letter code is a literal the check cannot name',
+         bare_literals('adb shell input keycombination $CTRL 52; sleep 1\n'), [':1:52'])
+    case('a code the script names in its own K map is not a literal',
+         bare_literals('declare -A K=([v]=50)\nadb shell input keycombination $CTRL ${K[v]}\n'), [])
+    case('a modifier is not a literal',
+         bare_literals('adb shell input keycombination 113 50; sleep 1\n'), [':1:50'])
+    print('keycode check self-test: %d of %d cases as expected' % (ok, ok + bad))
+    return 0 if bad == 0 else 1
+
+
+def main(argv):
+    if '--self-test' in argv:
+        return self_test()
+    paths = sorted(glob.glob(os.path.join(HERE, '**', '*.sh'), recursive=True))
+    problems, literals = scan(paths)
+    known = set()
+    if os.path.exists(BASELINE):
+        with open(BASELINE, encoding='utf-8') as f:
+            known = {l.strip() for l in f if l.strip() and not l.startswith('#')}
+    now = {'%s:%s:%s' % t for t in literals}
+    new = sorted(now - known)
+    gone = sorted(known - now)
+    if '--rebaseline' in argv:
+        with open(BASELINE, 'w', encoding='utf-8') as f:
+            f.write('# A BARE NUMERIC KEYCODE IS A KEY NOBODY CAN NAME. One path:line:code per line, and the list may\n')
+            f.write('# only shrink: a new literal reds, and an entry that no longer exists reds too. Rewritten by\n')
+            f.write('# python3 tools/qa/keycode_check.py --rebaseline, which is a decision to keep the debt, not a fix.\n')
+            for line in sorted(now):
+                f.write(line + '\n')
+        print('keycode check: baseline rewritten with %d literal(s)' % len(now))
+        return 0
+    for p in problems:
+        print('  RED %s' % p)
+    for p in new:
+        print('  RED bare keycode literal %s: write the key\'s name, not its number' % p)
+    for p in gone:
+        print('  RED baseline entry %s no longer exists: the debt shrank, so drop the line' % p)
+    print('keycode check: %d script(s), %d finding(s), %d bare literal(s) against a baseline of %d'
+          % (len(paths), len(problems) + len(new) + len(gone), len(now), len(known)))
+    return 0 if not (problems or new or gone) else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

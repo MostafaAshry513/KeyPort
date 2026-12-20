@@ -146,8 +146,11 @@ OK=0; [ $PL = 0 ] && [ "$OLD" = 0 ] && [ "$NEW" = 1 ] && OK=1
 res T03-RENAME "F2 renames the selected file on disk" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); fa.txt gone: $([ "$OLD" = 0 ] && echo yes || echo no); fb.txt there: $NEW"
 
 # T03-COPY: c copies the selected path. Assert the clipboard end-to-end: paste into the editor, path text lands.
+# THE PASTE THIS ROW ASSERTS WAS A CUT UNTIL 2026-12-20. The chord was written `$CTRL 52` - KEYCODE_X - under a comment
+# that said Ctrl+V, and 50 is V. So every PASS this row has ever recorded came from a cut, not a paste: read its prior
+# evidence as predating its first paste, and a red now is a real finding about paste rather than a regression.
 focus_tree; key home; key j; sleep 1; key c; sleep 1; shot t03-copy
-key esc; sleep 1; adb shell input keycombination $CTRL 52; sleep 2   # Ctrl+V into the editor
+key esc; sleep 1; adb shell input keycombination $CTRL 50; sleep 2   # Ctrl+V into the editor
 texts p4 >/dev/null; grep -q 'fb.txt' "$OUT/p4.xml"; PL=$?
 OK=0; [ $PL = 0 ] && OK=1
 res T03-COPY "c copies the selected path (pasted path names fb.txt)" $OK "fb.txt in pasted clipboard text: $([ $PL = 0 ] && echo yes || echo no); toast frame: t03-copy.png"
