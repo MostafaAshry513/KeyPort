@@ -34,17 +34,12 @@ dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out
 # from a row that measured nothing. Without it every row here answers 127 and writes NO-SIGNAL.
 alive() { adb shell pidof $PKG >/dev/null; }
 . "$(dirname "$0")/lib/doc_open.inc.sh"
-node_text() { dump "$1" >/dev/null
-  python3 - "$OUT/$1.xml" <<'PYX'
-import re,sys,html
-x=open(sys.argv[1],errors='ignore').read()
-for m in re.finditer(r'<node [^>]*>', x):
-    n=m.group(0)
-    if 'app.keyport.ide.TerminalPane' not in n: continue
-    t=re.search(r' text="([^"]*)"', n)
-    if t: print(html.unescape(t.group(1)).replace('\\n','\n')); break
-PYX
-}
+. "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"   # text_attrs_node(): the pane's text, quote-aware, and which attribute it came from
+# THE PANE'S TEXT IS READ THROUGH lib/text_attrs.inc.sh, NOT BY A COPY OF THE NODE PATTERN. The copy that stood here
+# matched `<node [^>]*>`, which stops at the first '>' inside a quoted attribute - and a terminal screen holds shell
+# redirects - so a pane whose screen carries one parsed as if it carried nothing. The lib's reader is quote-aware, prefers
+# text and falls back to content-desc (the pane publishes its screen there), and records which attribute answered.
+node_text() { dump "$1" >/dev/null; text_attrs_node "$OUT/$1.xml" app.keyport.ide.TerminalPane "$OUT/$1.termattr"; }
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put global window_animation_scale 0

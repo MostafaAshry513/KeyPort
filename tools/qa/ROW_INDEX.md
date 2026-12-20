@@ -1348,7 +1348,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-FS-READ | term_probe_rows.sh | 149 | asserting | - | - | - |
 | TERM-NEWROOT | term_newroot_explicit.sh | 490 | asserting | - | - | R18 |
 | TERM-NOTICE-UNGRANTED | term_notice_ungranted.sh | 187 | asserting | - | LSP_N (proximity) | F06 |
-| TERM-RUN-LOCAL | term_run_local_rows.sh | 72 | asserting | - | - | - |
+| TERM-RUN-LOCAL | term_run_local_rows.sh | 67 | asserting | - | - | - |
 | TERM-SHELL-TOY | pty_rows.sh | 661 | manual | - | - | F06 |
 | TERM-SHELL-TOY | pty_rows.sh | 679 | manual | - | - | F06 |
 | TERM-SHELL-TOY | pty_rows.sh | 703 | manual | - | TOYMARK (proximity) | F06 |
