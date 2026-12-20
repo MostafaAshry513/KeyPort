@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# KeyPort markdown task-list rows (adb on an emulator). Usage: md_task_rows.sh app-debug.apk outdir
+#
+# WHAT THESE PROVE, AND WHY THE SIGNAL IS THE PANE'S OWN TEXT NODES
+#   A task item - `- [ ] thing` / `- [x] thing` - used to preview as the literal string "[ ] thing" / "[x] thing":
+#   the parser recorded the state and the flattener turned it into a bullet whose MARKER was that string, so a
+#   README's checklist arrived in the pane as punctuation. The feature is a box, so the row reads the box: the pane
+#   draws the glyph as its own text node, and a dump of a correct build carries text="☐" for an open item and
+#   text="☑" for a done one and carries no node whose text holds "[ ]" or "[x]" any more.
+#
+#   THE CONTROL IS IN THE SAME RUN, and it is the one this row would be worthless without. A grep for the absence of
+#   "[ ]" passes on a build with no preview code in it at all, and passes on a dump taken of the wrong screen. So the
+#   row dumps the EDITOR first, where the raw markdown is on screen: those literals have to be there. If the reader
+#   cannot see them where they certainly are, its silence about the preview means nothing, and the row fails on the
+#   control clause rather than passing on the main one.
+#
+#   THE SECOND ROW IS A DIFFERENTIAL, because a checkbox item that changes where a nested list hangs is a regression
+#   in something that already worked, and a row written for the box would not look for it. The fixture carries the
+#   same child list under a bullet and under a checkbox. The bullet pair has to show the reader can see indentation at
+#   all (child right of its parent); the checkbox pair then has to hang at the same x as the bullet pair.
+APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+. "$(dirname "$0")/lib/provenance.inc.sh"   # the ledger names the build it measured, in its own words
+stamp_provenance || true
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113; SHIFT=59
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [tab]=61 [enter]=66 [esc]=111 [space]=62)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+
+. "$(cd "$(dirname "$0")" && pwd)/lib/dump.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/row_window.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/storage.inc.sh"   # the all-files grant the picker needs
+. "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"   # text_attrs_tap()/text_attrs_bounds(): the node readers
+
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+tree_open() { dump tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
+want_open() { tree_open || { ctrl b; sleep 1; }; return 0; }
+tap_text() { local xy; xy=$(text_attrs_tap "$OUT/$1.xml" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+tapt() { dump "$1" >/dev/null 2>&1; tap_text "$1" "$2"; }
+# left edge of the node whose attribute text is exactly this: the indent measure the nesting row compares
+left_of() { text_attrs_bounds "$OUT/$1.xml" "text=\"$2\"" 2>/dev/null | cut -d' ' -f1; }
+
+# The fixture. One checkbox open, one done, then the same child list under a checkbox and under a bullet - the two
+# pairs the nesting row compares. Nothing binary, nothing generated: the markdown is the whole fixture.
+printf '# Tasks\n\n- [ ] todo item\n- [x] done item\n\n- [ ] boxed parent\n    - child of box\n- bullet parent\n    - child of bullet\n' > "$OUT/tasks.md"
+echo "== fixture on the host:"; ls -l "$OUT/tasks.md" 2>&1
+if [ ! -s "$OUT/tasks.md" ]; then
+  echo "| MD-TASK-FIXTURE | the fixture markdown exists on the runner | FAIL | the generator wrote no tasks.md; no row below it can mean anything |" >> "$OUT/results.md"
+  kill $LCPID 2>/dev/null; exit 1
+fi
+
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+adb shell mkdir -p /sdcard/Documents/kpproj
+adb push "$OUT/tasks.md" /sdcard/Documents/kpproj/tasks.md >/dev/null
+adb shell am force-stop com.google.android.documentsui; fresh clear
+
+DEV_MD=$(adb shell "wc -c < /sdcard/Documents/kpproj/tasks.md 2>/dev/null" | tr -dc '0-9'); DEV_MD=${DEV_MD:-0}
+res MD-TASK-FIXTURE "precondition, read from the device: tasks.md is $DEV_MD bytes there. Every row below is conditional on it" $([ "$DEV_MD" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "see the ls output in this run's log"
+
+for try in 1 2 3; do
+  cshift o; sleep 12
+  for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done
+  tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
+  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+  texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
+done
+want_open
+tapt tree '^kpproj$' >/dev/null 2>&1; sleep 1
+tapt tree '^tasks\.md$' || tapt tree 'tasks'; sleep 3
+
+# THE CONTROL: the editor is showing the raw markdown, so the literals ARE there. Counted as occurrences, because a
+# uiautomator dump is one line and `grep -c` on it can only ever say 0 or 1.
+texts ed >/dev/null 2>&1; shot md-task-editor
+LIT_ED=$(grep -o 'text="[^"]*\[[ xX]\]' "$OUT/ed.xml" | wc -l)
+
+cshift v; sleep 5; shot md-task; texts md-task >/dev/null
+BOX=$(grep -o 'text="☐' "$OUT/md-task.xml" | wc -l)
+CHK=$(grep -o 'text="☑' "$OUT/md-task.xml" | wc -l)
+LIT_PREV=$(grep -o 'text="[^"]*\[[ xX]\]' "$OUT/md-task.xml" | wc -l)
+res MD-TASK-BOX "a task item previews as a box, not as punctuation: two open items (☐ x$BOX), one done (☑ x$CHK), and no node carrying a literal '[ ]' or '[x]' any more ($LIT_PREV). The control is the editor dump taken first: it carried $LIT_ED of those literals, so the reader can see them where they certainly are" $([ "$BOX" = 2 ] && [ "$CHK" = 1 ] && [ "$LIT_PREV" = 0 ] && [ "$LIT_ED" -ge 2 ] 2>/dev/null && echo 1 || echo 0) "editor: md-task-editor.png ($LIT_ED literal markers); preview: md-task.png (☐ x$BOX, ☑ x$CHK, $LIT_PREV literal)"
+
+# THE NESTING, as a differential: the bullet pair proves the reader sees indentation at all, then the checkbox pair
+# has to land on the same x. Comparing the two CHILDREN rather than each child to its own parent keeps the measure
+# independent of how wide a bullet marker or a box glyph happens to be.
+LB=$(left_of md-task 'bullet parent'); CB=$(left_of md-task 'child of bullet'); CX=$(left_of md-task 'child of box')
+if [ -z "$LB" ] || [ -z "$CB" ] || [ -z "$CX" ]; then
+  res MD-TASK-NEST "the child of a checkbox item hangs where the child of a bullet hangs - a checkbox item must not change how a nested list sits" 0 "no-signal: node bounds missing (bullet parent '${LB:-none}', child of bullet '${CB:-none}', child of box '${CX:-none}'); the dump did not carry the fixture's items, so nothing was measured"
+else
+  D_CTRL=$((CB - LB)); D_BOX=$((CX - CB)); [ "$D_BOX" -lt 0 ] && D_BOX=$((-D_BOX))
+  res MD-TASK-NEST "the child of a checkbox item hangs where the child of a bullet hangs - a checkbox item must not change how a nested list sits. Control: the bullet's child sits $D_CTRL px right of its parent, so the reader can see indentation; the checkbox's child is $D_BOX px off the bullet's child (allowed 4)" $([ "$D_CTRL" -gt 0 ] && [ "$D_BOX" -le 4 ] && echo 1 || echo 0) "left edges in md-task.xml: bullet parent $LB, child of bullet $CB, child of box $CX; see md-task.png"
+fi
+
+kill $LCPID 2>/dev/null; cat "$OUT/results.md"
