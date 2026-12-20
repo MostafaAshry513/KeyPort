@@ -102,10 +102,10 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - GT1: qa_touch.sh:656
 - GT3: qa_touch.sh:687
 - GT4: qa_touch.sh:691
-- GT5: pty_rows.sh:259, pty_rows.sh:260, qa_touch.sh:703, maestro/run_maestro.sh:178
+- GT5: pty_rows.sh:259, pty_rows.sh:260, qa_touch.sh:703, maestro/run_maestro.sh:199
 - GT6: qa_touch.sh:712, qa_touch.sh:714, qa_touch.sh:716
 - GT7: qa_touch.sh:720
-- GT8: qa_touch.sh:722, maestro/run_maestro.sh:184
+- GT8: qa_touch.sh:722, maestro/run_maestro.sh:205
 - HF0: qa_touch.sh:726
 - HF1: qa_touch.sh:728
 - HF2: qa_touch.sh:731
@@ -128,7 +128,7 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R04: run_f01_f22.sh:1640
 - R05-CLOSE: run_f01_f22.sh:1215
 - R05-SWITCH: run_f01_f22.sh:1211
-- R06-FOCUS: r06_focus_rows.sh:146, r06_focus_rows.sh:149
+- R06-FOCUS: r06_focus_rows.sh:163, r06_focus_rows.sh:166
 - R06-SPLIT-MIRROR: caret_rows.sh:853, caret_rows.sh:855, caret_rows.sh:857, caret_rows.sh:859, caret_rows.sh:861, caret_rows.sh:863, caret_rows.sh:865, caret_rows.sh:867
 - R06-TERMINAL: caret_rows.sh:1052, caret_rows.sh:1067, caret_rows.sh:1069, caret_rows.sh:1071, caret_rows.sh:1077
 - R06-TYPE-LEFT: caret_rows.sh:1212, caret_rows.sh:1214, caret_rows.sh:1216, caret_rows.sh:1218

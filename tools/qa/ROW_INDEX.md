@@ -484,20 +484,20 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F18-OUTLINE | run_f01_f22.sh | 1940 | manual | - | BJ (proximity) | F18 |
 | F18-OUTLINE | run_f01_f22.sh | 1942 | manual | - | OFP | F18 |
 | F18-OUTLINE | run_f01_f22.sh | 1946 | asserting | - | OFP | F18 |
-| F19-CRLF | f19_pair.inc.sh | 156 | manual | - | - | F19 |
-| F19-CRLF | f19_pair.inc.sh | 158 | manual | - | - | F19 |
-| F19-CRLF | f19_pair.inc.sh | 160 | manual | - | - | F19 |
-| F19-CRLF | f19_pair.inc.sh | 162 | manual | - | - | F19 |
-| F19-CRLF | f19_pair.inc.sh | 164 | manual | - | - | F19 |
-| F19-CRLF | f19_pair.inc.sh | 166 | manual | - | - | F19 |
-| F19-CRLF | f19_pair.inc.sh | 168 | asserting | - | - | F19 |
-| F19-LF | f19_pair.inc.sh | 131 | manual | - | - | F19 |
-| F19-LF | f19_pair.inc.sh | 133 | manual | - | - | F19 |
-| F19-LF | f19_pair.inc.sh | 135 | manual | - | - | F19 |
-| F19-LF | f19_pair.inc.sh | 137 | manual | - | - | F19 |
-| F19-LF | f19_pair.inc.sh | 139 | manual | - | - | F19 |
-| F19-LF | f19_pair.inc.sh | 141 | manual | - | - | F19 |
-| F19-LF | f19_pair.inc.sh | 143 | asserting | - | - | F19 |
+| F19-CRLF | f19_pair.inc.sh | 161 | manual | - | - | F19 |
+| F19-CRLF | f19_pair.inc.sh | 163 | manual | - | - | F19 |
+| F19-CRLF | f19_pair.inc.sh | 165 | manual | - | - | F19 |
+| F19-CRLF | f19_pair.inc.sh | 167 | manual | - | - | F19 |
+| F19-CRLF | f19_pair.inc.sh | 169 | manual | - | - | F19 |
+| F19-CRLF | f19_pair.inc.sh | 171 | manual | - | - | F19 |
+| F19-CRLF | f19_pair.inc.sh | 173 | asserting | - | - | F19 |
+| F19-LF | f19_pair.inc.sh | 136 | manual | - | - | F19 |
+| F19-LF | f19_pair.inc.sh | 138 | manual | - | - | F19 |
+| F19-LF | f19_pair.inc.sh | 140 | manual | - | - | F19 |
+| F19-LF | f19_pair.inc.sh | 142 | manual | - | - | F19 |
+| F19-LF | f19_pair.inc.sh | 144 | manual | - | - | F19 |
+| F19-LF | f19_pair.inc.sh | 146 | manual | - | - | F19 |
+| F19-LF | f19_pair.inc.sh | 148 | asserting | - | - | F19 |
 | F19-LOCAL-CRLF | run_f01_f22.sh | 1951 | asserting | - | OFP (proximity) | - |
 | F19-WIN1252 | run_f01_f22.sh | 1957 | asserting | - | OFP (proximity) | - |
 | F20-HOTEXIT | run_f01_f22.sh | 1121 | manual | - | FRESH_RC | F20 |
@@ -537,7 +537,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | FO-OPEN | folder_open_rows.sh | 273 | asserting | - | - | F03 |
 | FO-OPEN | folder_open_rows.sh | 289 | manual | - | - | F03 |
 | FO-OPEN-CTL | folder_open_rows.sh | 303 | control | - | - | - |
-| FOCUSCTL | r06_focus_rows.sh | 154 | control | - | FOCUS_OFF | - |
+| FOCUSCTL | r06_focus_rows.sh | 171 | control | - | FOCUS_OFF | - |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 84 | manual | - | AFG | - |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 90 | asserting | - | AFG | - |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 91 | asserting | - | AFG | - |
@@ -673,8 +673,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GT5 | pty_rows.sh | 259 | asserting | - | - | F06 |
 | GT5 | pty_rows.sh | 260 | manual | - | - | F06 |
 | GT5 | qa_touch.sh | 703 | asserting | - | C1B | F06 |
-| GT5 | maestro/run_maestro.sh | 178 | asserting | - | - | F06 |
-| GT5b | maestro/run_maestro.sh | 180 | asserting | - | - | - |
+| GT5 | maestro/run_maestro.sh | 199 | asserting | - | - | F06 |
+| GT5b | maestro/run_maestro.sh | 201 | asserting | - | - | - |
 | GT5c | qa_touch.sh | 696 | asserting | - | C1B | - |
 | GT5d | qa_touch.sh | 697 | asserting | - | C1B | - |
 | GT6 | qa_touch.sh | 712 | manual | - | TP6 | F06 |
@@ -682,7 +682,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GT6 | qa_touch.sh | 716 | asserting | - | TP6 | F06 |
 | GT7 | qa_touch.sh | 720 | asserting | - | B7 | F06 |
 | GT8 | qa_touch.sh | 722 | manual | - | B7 | F06b |
-| GT8 | maestro/run_maestro.sh | 184 | manual | - | - | F06b |
+| GT8 | maestro/run_maestro.sh | 205 | manual | - | - | F06b |
 | GUEST0 | qa_touch.sh | 511 | asserting | - | - | - |
 | GUEST1 | qa_touch.sh | 519 | asserting | - | - | - |
 | HF0 | qa_touch.sh | 726 | asserting | - | B7 | - |
@@ -692,7 +692,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | HF4 | pty_rows.sh | 266 | asserting | - | - | F06 |
 | HF4 | pty_rows.sh | 267 | manual | - | - | F06 |
 | HF4 | qa_touch.sh | 740 | asserting | - | LB | F06 |
-| HF4 | maestro/run_maestro.sh | 179 | asserting | - | - | F06 |
+| HF4 | maestro/run_maestro.sh | 200 | asserting | - | - | F06 |
 | HF5 | qa_touch.sh | 742 | manual | - | LB | - |
 | HF6 | qa_touch.sh | 744 | asserting | - | LB | - |
 | IDENTITY | preview_scale.sh | 182 | asserting | - | - | - |
@@ -777,18 +777,18 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | LINK8 | qa_touch.sh | 886 | asserting | - | - | - |
 | LINK9 | qa_touch.sh | 892 | asserting | - | - | - |
 | LS-SHOWN | term_pane_facts.sh | 238 | asserting | - | - | F06 |
-| MA01 | maestro/run_maestro.sh | 89 | asserting | - | - | - |
-| MA02 | maestro/run_maestro.sh | 97 | asserting | - | - | F06 |
-| MA03 | maestro/run_maestro.sh | 104 | asserting | - | - | F06 |
-| MA04 | maestro/run_maestro.sh | 112 | asserting | - | - | F06 |
-| MA04b | maestro/run_maestro.sh | 113 | asserting | - | - | - |
-| MA05 | maestro/run_maestro.sh | 127 | asserting | - | - | - |
-| MA06 | maestro/run_maestro.sh | 134 | asserting | - | - | - |
-| MA06b | maestro/run_maestro.sh | 135 | manual | - | - | - |
-| MA07 | maestro/run_maestro.sh | 142 | asserting | - | - | - |
-| MA08 | maestro/run_maestro.sh | 156 | asserting | - | - | - |
-| MA09 | maestro/run_maestro.sh | 162 | asserting | - | - | - |
-| MA10 | maestro/run_maestro.sh | 168 | asserting | - | - | - |
+| MA01 | maestro/run_maestro.sh | 107 | asserting | - | - | - |
+| MA02 | maestro/run_maestro.sh | 115 | asserting | - | - | F06 |
+| MA03 | maestro/run_maestro.sh | 122 | asserting | - | - | F06 |
+| MA04 | maestro/run_maestro.sh | 130 | asserting | - | - | F06 |
+| MA04b | maestro/run_maestro.sh | 131 | asserting | - | - | - |
+| MA05 | maestro/run_maestro.sh | 148 | asserting | - | - | - |
+| MA06 | maestro/run_maestro.sh | 155 | asserting | - | - | - |
+| MA06b | maestro/run_maestro.sh | 156 | manual | - | - | - |
+| MA07 | maestro/run_maestro.sh | 163 | asserting | - | - | - |
+| MA08 | maestro/run_maestro.sh | 177 | asserting | - | - | - |
+| MA09 | maestro/run_maestro.sh | 183 | asserting | - | - | - |
+| MA10 | maestro/run_maestro.sh | 189 | asserting | - | - | - |
 | MB1 | qa_touch.sh | 764 | asserting | - | LB (proximity) | - |
 | MB2 | qa_touch.sh | 772 | asserting | - | - | - |
 | MB3-CLOSE | qa_touch.sh | 786 | asserting | - | - | - |
@@ -895,71 +895,71 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PTY8 | pty_rows.sh | 323 | manual | - | - | - |
 | PTY9 | pty_rows.sh | 329 | asserting | - | - | - |
 | PWD-SHOWN | term_pane_facts.sh | 226 | asserting | - | - | F06 |
-| PY0 | python_lsp_rows.sh | 440 | asserting | - | - | - |
-| PY1 | python_lsp_rows.sh | 449 | asserting | - | - | - |
-| PY2 | python_lsp_rows.sh | 466 | asserting | - | - | - |
-| PY2 | python_lsp_rows.sh | 469 | asserting | - | - | - |
-| PY2 | python_lsp_rows.sh | 472 | asserting | - | - | - |
-| PY2N | python_lsp_rows.sh | 510 | asserting | - | - | - |
-| PY2N | python_lsp_rows.sh | 513 | asserting | - | - | - |
-| PY2N | python_lsp_rows.sh | 517 | asserting | - | - | - |
-| PY3 | python_lsp_rows.sh | 537 | asserting | - | - | - |
-| PY3 | python_lsp_rows.sh | 540 | asserting | - | - | - |
-| PY3 | python_lsp_rows.sh | 543 | asserting | - | - | - |
-| PY4 | python_lsp_rows.sh | 554 | asserting | - | - | - |
-| PY4C | python_lsp_rows.sh | 565 | asserting | - | - | - |
-| PY5 | python_lsp_rows.sh | 577 | asserting | - | - | - |
-| PY5 | python_lsp_rows.sh | 580 | asserting | - | - | - |
-| PY6 | python_lsp_rows.sh | 591 | asserting | - | - | - |
-| PY6C | python_lsp_rows.sh | 608 | asserting | - | - | - |
+| PY0 | python_lsp_rows.sh | 461 | asserting | - | - | - |
+| PY1 | python_lsp_rows.sh | 470 | asserting | - | - | - |
+| PY2 | python_lsp_rows.sh | 487 | asserting | - | - | - |
+| PY2 | python_lsp_rows.sh | 490 | asserting | - | - | - |
+| PY2 | python_lsp_rows.sh | 493 | asserting | - | - | - |
+| PY2N | python_lsp_rows.sh | 531 | asserting | - | - | - |
+| PY2N | python_lsp_rows.sh | 534 | asserting | - | - | - |
+| PY2N | python_lsp_rows.sh | 538 | asserting | - | - | - |
+| PY3 | python_lsp_rows.sh | 558 | asserting | - | - | - |
+| PY3 | python_lsp_rows.sh | 561 | asserting | - | - | - |
+| PY3 | python_lsp_rows.sh | 564 | asserting | - | - | - |
+| PY4 | python_lsp_rows.sh | 575 | asserting | - | - | - |
+| PY4C | python_lsp_rows.sh | 586 | asserting | - | - | - |
+| PY5 | python_lsp_rows.sh | 598 | asserting | - | - | - |
+| PY5 | python_lsp_rows.sh | 601 | asserting | - | - | - |
+| PY6 | python_lsp_rows.sh | 612 | asserting | - | - | - |
+| PY6C | python_lsp_rows.sh | 629 | asserting | - | - | - |
 | PY6C | python_lsp_selftest.sh | 150 | asserting | - | - | - |
 | PY6C | python_lsp_selftest.sh | 154 | asserting | - | - | - |
-| PY7 | python_lsp_rows.sh | 617 | asserting | - | - | - |
-| PYCTL | python_lsp_rows.sh | 627 | control | - | LSP_OFF | - |
+| PY7 | python_lsp_rows.sh | 638 | asserting | - | - | - |
+| PYCTL | python_lsp_rows.sh | 648 | control | - | LSP_OFF | - |
 | QP1 | qa_touch.sh | 961 | asserting | - | - | - |
 | R-ARM | qa_release.sh | 95 | asserting | - | - | - |
 | R-ARM1 | qa_release.sh | 88 | asserting | - | - | - |
 | R-ARM1b | qa_release.sh | 89 | asserting | - | - | - |
 | R-ARM2 | qa_release.sh | 91 | asserting | - | - | - |
-| R-ENC | restore_enc_rows.sh | 235 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 237 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 239 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 260 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 262 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 264 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 266 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 274 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 276 | asserting | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 434 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 439 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 445 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 448 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 467 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 470 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 473 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 476 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 500 | manual | - | CSMARK (proximity) | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 504 | manual | - | CSMARK (proximity) | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 506 | asserting | - | CSMARK (proximity) | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 366 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 369 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 372 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 375 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 378 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 381 | asserting | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 384 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 387 | asserting | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 391 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 320 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 329 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 332 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 335 | asserting | - | - | - |
-| R-ENC-16LE-STATUS | restore_enc_rows.sh | 403 | manual | - | - | - |
-| R-ENC-16LE-STATUS | restore_enc_rows.sh | 410 | asserting | - | - | - |
-| R-ENC-16LE-STATUS | restore_enc_rows.sh | 413 | manual | - | - | - |
-| R-ENC-STATUS | restore_enc_rows.sh | 291 | manual | - | RS | - |
-| R-ENC-STATUS | restore_enc_rows.sh | 293 | manual | - | RS (proximity) | - |
-| R-ENC-STATUS | restore_enc_rows.sh | 295 | asserting | - | RS (proximity) | - |
+| R-ENC | restore_enc_rows.sh | 255 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 257 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 259 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 280 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 282 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 284 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 286 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 294 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 296 | asserting | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 454 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 459 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 465 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 468 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 487 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 490 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 493 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 496 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 520 | manual | - | CSMARK (proximity) | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 524 | manual | - | CSMARK (proximity) | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 526 | asserting | - | CSMARK (proximity) | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 386 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 389 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 392 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 395 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 398 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 401 | asserting | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 404 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 407 | asserting | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 411 | manual | - | - | - |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 340 | manual | - | - | - |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 349 | manual | - | - | - |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 352 | manual | - | - | - |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 355 | asserting | - | - | - |
+| R-ENC-16LE-STATUS | restore_enc_rows.sh | 423 | manual | - | - | - |
+| R-ENC-16LE-STATUS | restore_enc_rows.sh | 430 | asserting | - | - | - |
+| R-ENC-16LE-STATUS | restore_enc_rows.sh | 433 | manual | - | - | - |
+| R-ENC-STATUS | restore_enc_rows.sh | 311 | manual | - | RS | - |
+| R-ENC-STATUS | restore_enc_rows.sh | 313 | manual | - | RS (proximity) | - |
+| R-ENC-STATUS | restore_enc_rows.sh | 315 | asserting | - | RS (proximity) | - |
 | R-FRESH | qa_release.sh | 45 | asserting | - | FRESH_OK | - |
 | R-FRESH | qa_release.sh | 50 | asserting | - | FRESH_OK (proximity) | - |
 | R-REL1 | qa_release.sh | 79 | asserting | - | - | - |
@@ -1034,8 +1034,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R06-CURSOR | caret_rows.sh | 905 | asserting | - | - | R06 |
 | R06-CURSOR | caret_rows.sh | 907 | asserting | - | - | R06 |
 | R06-CURSOR-CTL | caret_rows.sh | 909 | control | - | - | R06 |
-| R06-FOCUS | r06_focus_rows.sh | 146 | manual | - | - | - |
-| R06-FOCUS | r06_focus_rows.sh | 149 | asserting | - | - | - |
+| R06-FOCUS | r06_focus_rows.sh | 163 | manual | - | - | - |
+| R06-FOCUS | r06_focus_rows.sh | 166 | asserting | - | - | - |
 | R06-RESET-CTL | caret_rows.sh | 870 | control | - | EDZ (proximity; the row reads ANRROW) | R06 |
 | R06-ROTATE | caret_rows.sh | 1012 | manual | - | - | R06 |
 | R06-ROTATE | caret_rows.sh | 1014 | manual | - | - | R06 |
