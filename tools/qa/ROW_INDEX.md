@@ -586,29 +586,29 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GAP-FLING-TWICE | gap_rows.sh | 239 | manual | - | FT2 (proximity) | - |
 | GAP-FLING-TWICE | gap_rows.sh | 241 | manual | - | FT2 (proximity) | - |
 | GAP-FLING-TWICE | gap_rows.sh | 243 | asserting | - | LNT | - |
-| GAP-FS-BANNER-GRANTED | gap_rows.sh | 588 | manual | - | FSCAT (proximity) | - |
-| GAP-FS-BANNER-GRANTED | gap_rows.sh | 590 | asserting | - | FSCAT (proximity) | - |
-| GAP-FS-DENIED | gap_rows.sh | 457 | manual | - | - | - |
-| GAP-FS-DENIED | gap_rows.sh | 464 | asserting | - | FSTERM | - |
-| GAP-FS-DENIED-PORT | gap_rows.sh | 466 | manual | - | FSTERM | - |
-| GAP-FS-LAND-PANES | gap_rows.sh | 509 | asserting | - | - | - |
+| GAP-FS-BANNER-GRANTED | gap_rows.sh | 592 | manual | - | FSCAT (proximity) | - |
+| GAP-FS-BANNER-GRANTED | gap_rows.sh | 594 | asserting | - | FSCAT (proximity) | - |
+| GAP-FS-DENIED | gap_rows.sh | 460 | manual | - | - | - |
+| GAP-FS-DENIED | gap_rows.sh | 467 | asserting | - | FSTERM | - |
+| GAP-FS-DENIED-PORT | gap_rows.sh | 470 | manual | - | FSTERM | - |
+| GAP-FS-LAND-PANES | gap_rows.sh | 513 | asserting | - | - | - |
 | GAP-FS-MANIFEST | gap_rows.sh | 432 | asserting | - | WC1 (proximity) | - |
-| GAP-FS-PALETTE | gap_rows.sh | 534 | asserting | - | - | - |
-| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 495 | asserting | - | - | - |
-| GAP-FS-PORT-F13 | gap_rows.sh | 528 | asserting | - | - | - |
-| GAP-FS-PORT-NOTERM | gap_rows.sh | 502 | asserting | - | - | - |
-| GAP-FS-PORT-OVERLAP | gap_rows.sh | 518 | asserting | - | - | - |
-| GAP-FS-PROMPT | gap_rows.sh | 445 | asserting | - | - | - |
-| GAP-FS-PROMPT-ONCE | gap_rows.sh | 449 | asserting | - | - | - |
-| GAP-FS-PROMPT-PORT | gap_rows.sh | 443 | manual | - | - | - |
-| GAP-FS-READ | gap_rows.sh | 574 | asserting | - | FSCAT | - |
-| GAP-FS-READ | gap_rows.sh | 579 | manual | - | FSCAT (proximity) | - |
-| GAP-FS-REVOKE | gap_rows.sh | 635 | manual | - | - | - |
-| GAP-FS-REVOKE | gap_rows.sh | 683 | asserting | - | - | - |
-| GAP-FS-REVOKE | gap_rows.sh | 685 | manual | - | - | - |
-| GAP-FS-REVOKE | gap_rows.sh | 687 | asserting | - | FSREVH | - |
-| GAP-FS-REVOKE | gap_rows.sh | 689 | asserting | - | FSREVZ | - |
-| GAP-FS-REVOKE | gap_rows.sh | 693 | manual | - | FSREVZ (proximity) | - |
+| GAP-FS-PALETTE | gap_rows.sh | 538 | asserting | - | - | - |
+| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 499 | asserting | - | - | - |
+| GAP-FS-PORT-F13 | gap_rows.sh | 532 | asserting | - | - | - |
+| GAP-FS-PORT-NOTERM | gap_rows.sh | 506 | asserting | - | - | - |
+| GAP-FS-PORT-OVERLAP | gap_rows.sh | 522 | asserting | - | - | - |
+| GAP-FS-PROMPT | gap_rows.sh | 448 | asserting | - | - | - |
+| GAP-FS-PROMPT-ONCE | gap_rows.sh | 452 | asserting | - | - | - |
+| GAP-FS-PROMPT-PORT | gap_rows.sh | 446 | manual | - | - | - |
+| GAP-FS-READ | gap_rows.sh | 578 | asserting | - | FSCAT | - |
+| GAP-FS-READ | gap_rows.sh | 583 | manual | - | FSCAT (proximity) | - |
+| GAP-FS-REVOKE | gap_rows.sh | 639 | manual | - | - | - |
+| GAP-FS-REVOKE | gap_rows.sh | 687 | asserting | - | - | - |
+| GAP-FS-REVOKE | gap_rows.sh | 689 | manual | - | - | - |
+| GAP-FS-REVOKE | gap_rows.sh | 691 | asserting | - | FSREVH | - |
+| GAP-FS-REVOKE | gap_rows.sh | 693 | asserting | - | FSREVZ | - |
+| GAP-FS-REVOKE | gap_rows.sh | 697 | manual | - | FSREVZ (proximity) | - |
 | GAP-LINE-JOIN | gap_rows.sh | 318 | asserting | - | CL1 | - |
 | GAP-PTY-IME | gap_rows.sh | 339 | manual | - | CL1 (proximity) | - |
 | GAP-PTY-IME | gap_rows.sh | 343 | asserting | - | CL1 (proximity) | - |
@@ -1486,13 +1486,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | UX1-WELCOME-UNTITLED | ux1_rows.sh | 177 | manual | - | U2 | - |
 | UX1-WELCOME2 | ux1_rows.sh | 182 | manual | - | U2 (proximity) | - |
 | UX2-CHROME | ux2_rows.sh | 198 | asserting | - | - | - |
-| UX2-CLIPARROW | ux2_rows.sh | 218 | manual | - | - | - |
+| UX2-CLIPARROW | ux2_rows.sh | 250 | manual | - | - | - |
 | UX2-EXITS | ux2_rows.sh | 145 | asserting | - | - | - |
 | UX2-KBSHIFT | ux2_rows.sh | 185 | asserting | - | MOPEN (proximity) | - |
 | UX2-MENUSCROLL | ux2_rows.sh | 161 | asserting | - | MOPEN | - |
 | UX2-MENUSCROLL | ux2_rows.sh | 163 | manual | - | MOPEN | - |
 | UX2-MENUSCROLL-PRE | ux2_rows.sh | 159 | asserting | - | MOPEN | - |
-| UX2-SETTINGS | ux2_rows.sh | 223 | manual | - | - | - |
+| UX2-SETTINGS | ux2_rows.sh | 255 | manual | - | - | - |
 | W01 | gate_walk.sh | 148 | asserting | - | - | - |
 | W01-NODES | gate_walk.sh | 150 | asserting | - | - | - |
 | W02 | gate_walk.sh | 151 | asserting | - | - | - |
