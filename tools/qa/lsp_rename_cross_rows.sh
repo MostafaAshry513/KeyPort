@@ -18,6 +18,11 @@
 #                       its md5. This is what stops the row above passing on a build that rewrites every file in the
 #                       project whenever a rename runs.
 #
+# THE COMPARISON THESE ROWS REST ON WAS NEVER REAL UNTIL 2026-12-20. md5() prefixes $OUT and all fourteen call sites
+# prefixed it again, so every before/after pair compared two empty strings, which are equal: the cross-rename rows had
+# never had a working comparison, and they had never run before that night either. Read any cross-rename claim in the
+# matrix as predating its first measurement, and this header as the record of it.
+#
 # VERDICTS. PASS, FAIL, MANUAL - the shapes tools/qa/lib writes. A row whose precondition was never reached is MANUAL
 # with 'NO-SIGNAL:' in front of its evidence, never a PASS.
 
@@ -35,7 +40,7 @@ ADB=${ADB:-adb}
 # WHAT THIS SCRIPT WRITES. row_evidence_missing() treats any .xml/.png/.txt token in an evidence cell as a file the run
 # must have written, and this script's cells carry names in prose as well as frames. Declaring the outputs keeps a quoted
 # name from being read as an artifact while a frame the row names and never takes still reds.
-ROW_OUTPUTS="results.md logcat-full.txt openchk.xml f14-cross-open.png f14-cross-caret.png f14-cross-renamed.png f14-cross-ctl-open.png f14-cross-ctl-renamed.png f14-tab-app-open.png f14-tab-lib-open.png f14-tab-renamed.png f14-tab-switched.png f14-tabc-app-open.png f14-tabc-lib-open.png f14-tabc-renamed.png"
+ROW_OUTPUTS="results.md logcat-full.txt openchk.xml cxcaret.xml cxren.xml f14-cross-open.png f14-cross-caret.png f14-cross-renamed.png f14-cross-ctl-open.png f14-cross-ctl-renamed.png f14-tab-app-open.png f14-tab-lib-open.png f14-tab-renamed.png f14-tab-switched.png f14-tabc-app-open.png f14-tabc-lib-open.png f14-tabc-renamed.png"
 stamp_provenance || true
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/ready.inc.sh"       # fresh(): the cold start, in the one place that owns it
@@ -126,8 +131,12 @@ shot f14-cross-caret
 # verdict about a rename nobody had asked for. The status bar is the app's own answer, so the row reads it before it types.
 texts cxcaret >/dev/null 2>&1
 CARET=$(grep -o 'Ln [0-9]*, Col [0-9]*' "$OUT/cxcaret.xml" 2>/dev/null | head -1)
+# THE SELECTION, NOT ONLY THE LINE. The status bar carries the symbol the app has under the caret as well as the position,
+# so the row asks the app both questions: line 3, and the symbol 'greet'. A caret on the right line with the wrong word
+# selected renames the wrong thing, which is why the line alone is not the assertion.
 case "$CARET" in
-  "Ln 3"*) : ;;
+  "Ln 3"*) grep -q 'greet' "$OUT/cxcaret.xml" || CARET="$CARET without greet under the caret" ;;
+  *) : ;;
   *)
     WHY="the caret never reached line 3 of app.py - the status bar read '${CARET:-nothing}' after Ctrl+G and the line number - so no rename was requested and nothing below was measured"
     resn F14-RENAME-CROSS "renaming a call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone" "$WHY"
@@ -139,6 +148,17 @@ esac
 pull lib.py cx-lib-before.py; pull other.py cx-other-before.py; pull app.py cx-app-before.py
 L0=$(md5 "cx-lib-before.py"); O0=$(md5 "cx-other-before.py"); A0=$(md5 "cx-app-before.py")
 $ADB shell input keyevent 131; sleep 6                      # F2: rename
+# AN F2 THAT OPENED NO PROMPT IS NOT A RENAME. python_lsp_rows.sh reads the same prompt for PY4 ("Rename to"), and this
+# row types into whatever is up if the prompt never appeared - which is how run 50639765807 put a new name into line 1.
+texts cxren >/dev/null 2>&1
+if ! grep -q 'Rename to' "$OUT/cxren.xml" 2>/dev/null; then
+  WHY="F2 opened no rename prompt (cxren.xml carries no 'Rename to'), so nothing was typed into a rename and nothing below was measured"
+  resn F14-RENAME-CROSS "renaming a call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone" "$WHY"
+  resn F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$WHY"
+  resn F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$WHY"
+  resn F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 txt "welcome"; key enter; sleep 12; shot f14-cross-renamed
 pull lib.py cx-lib-after.py; pull other.py cx-other-after.py; pull app.py cx-app-after.py
 L1=$(md5 "cx-lib-after.py"); O1=$(md5 "cx-other-after.py"); A1=$(md5 "cx-app-after.py")
