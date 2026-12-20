@@ -604,6 +604,9 @@ xy=$(tap_text tt4x '^Close terminal$') && adb shell input tap $xy; sleep 1.5   #
 # unchanged (the served view must be the editor) and a view that never becomes the editor is still a FAIL.
 # PER ATTEMPT, the same reasoning as TT5: the tap that attaches the IME has to land on the editor the loop is looking at
 # now, and if the keyboard comes up mid-loop the editor's bottom edge has moved since the previous reading.
+# no-signal allowed: TT4 - the row taps a point it derives from two readings in one dump, the status bar's "Ln n, Col n"
+# span and the tab strip's file node, and a dump taken while the terminal is closing can carry neither: after three reads
+# it makes no tap, so whether the IME attaches to the editor was never exercised. Allowance until 2026-12-27
 T4W=0; T4WHY=""; EP_EV=""; EP_X=""; EP_Y=""
 for i in $(seq 1 8); do
   sleep 1; adb shell dumpsys input_method > "$OUT/ime-ed.txt"; SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-ed.txt")
