@@ -460,7 +460,7 @@ markl; palcmd "Git: Log"; sleep 6; hidekb; dump gfail; shot gitcmd-failure
 FTITLE=$(line_count gfail "git Log (failed).txt")
 FLOG=$(logtail | grep -c 'git.failure title=Log kind=git args=log')
 FWORDS=$(logtail | grep -c 'words=fatal: not a git repository')
-res GITCMD-FAILURE-DOC "a git command that fails opens a document named after it, carrying git's own sentence (the folder is not a repository on the server), and the failure branch shows no toast: the document is the only surface this path has" \
+res GITCMD-FAILURE-DOC "a git command that fails opens a document named after it, carrying git's own sentence (the folder is not a repository on the server), read from the log line; the row asserts the document, the title and the log line, and asserts nothing about a toast - the toast path is what the control leg establishes, because a build that keeps the toast in that branch has no title and no log line and cannot pass this row" \
   $( [ "$(gitcmd_ref_ok "$NOTREPO" 1)" = 1 ] && [ "$(gitcmd_ref_ok "$FTITLE" 1)" = 1 ] && [ "$(gitcmd_logline_ok "$FLOG")" = 1 ] && [ "$(gitcmd_logline_ok "$FWORDS")" = 1 ] && echo 1 || echo 0 ) \
   "server: 'git -C /home/qa/notarepo rev-parse --show-toplevel' fails=$NOTREPO (1 = it really is not a repo); gfail.xml: 'git Log (failed).txt' x${FTITLE:-0}; app log 'git.failure title=Log kind=git' x${FLOG:-0}, 'words=fatal: not a git repository' x${FWORDS:-0}; frame gitcmd-failure.png"
 

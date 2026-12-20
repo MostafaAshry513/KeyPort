@@ -13,6 +13,10 @@ on:
 # the same defect class as a check that claims a population it never scanned, wearing the costume of resource hygiene.
 # THE LANDING BRANCH QUEUES INSTEAD. A pull-request or other branch keeps the cancel, because there a superseded build
 # has no reader; on main and the landing branch the build of a sha IS the evidence for that sha and has to complete.
+# WHAT A CANCELLED BUILD MEANS HERE, so the next operator does not read it as a red: GitHub drops the OLDER QUEUED run
+# in a concurrency group even with cancel-in-progress false, so a push while a build is queued cancels a build that never
+# started. Measured on 2026-12-20: two of five builds cancelled, three completed, nothing that was running was killed.
+# The operating rule that follows: do not push while a build you need is queued - wait for it to finish, then push.
 concurrency:
   group: build-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ !(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/qa/land-keyboard-flow') }}
