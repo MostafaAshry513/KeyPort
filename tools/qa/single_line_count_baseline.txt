@@ -1,6 +1,6 @@
 # A count that can never be anything else is not a measurement.
 # findings: grep -c (a LINE count) against an .xml dump (a single line). Correct: grep -o PAT | wc -l
-# total 198 across 32 file(s); rewrite only downwards, or when a row lands.
+# total 186 across 31 file(s); rewrite only downwards, or when a row lands.
 accept_rows.sh 1
 caret_rows.sh 12
 debug_rows.sh 6
@@ -10,7 +10,6 @@ fling_probe.sh 2
 gap_rows.sh 19
 lib/count.inc.sh 1
 lib/dump.inc.sh 1
-md_image_rows.sh 12
 pal_rail_rows.sh 4
 pty_rows.sh 2
 qa_features.sh 6

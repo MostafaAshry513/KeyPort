@@ -786,11 +786,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MB3-CLOSE | qa_touch.sh | 654 | asserting | - | - | - |
 | MB3-OPEN | qa_touch.sh | 649 | asserting | - | - | - |
 | MC-SCROLL | fold_mc_rows.sh | 256 | asserting | - | - | - |
-| MD-IMG-CONTROL | md_image_rows.sh | 168 | asserting | - | - | - |
-| MD-IMG-DRAWN | md_image_rows.sh | 172 | asserting | - | - | - |
-| MD-IMG-ESC | md_image_rows.sh | 194 | asserting | - | - | - |
-| MD-IMG-FIXTURE | md_image_rows.sh | 110 | asserting | - | MD_B | - |
-| MD-IMG-MISSING | md_image_rows.sh | 184 | asserting | - | - | - |
+| MD-IMG-CONTROL | md_image_rows.sh | 171 | asserting | - | - | - |
+| MD-IMG-DRAWN | md_image_rows.sh | 175 | asserting | - | - | - |
+| MD-IMG-ESC | md_image_rows.sh | 197 | asserting | - | - | - |
+| MD-IMG-FIXTURE | md_image_rows.sh | 113 | asserting | - | MD_B | - |
+| MD-IMG-MISSING | md_image_rows.sh | 187 | asserting | - | - | - |
 | NAV1 | qa_touch.sh | 664 | asserting | - | P3 | - |
 | NAV2 | qa_touch.sh | 686 | asserting | - | P3 (proximity) | - |
 | NAV2 | qa_touch.sh | 688 | manual | - | NAV2NODES | - |

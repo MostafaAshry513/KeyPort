@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# EVERY COUNT IN THIS FILE IS AN OCCURRENCE COUNT. A uiautomator dump is ONE LINE, so `grep -c` on it returns 1 for a
+# screen with one matching node and 1 for a screen with two hundred - a number that can never be anything else, and one
+# that decided three of this file's verdicts until run 50608190305. `grep -o ... | wc -l` is the count.
 # KeyPort markdown image rows (adb on an emulator). Usage: md_image_rows.sh app-debug.apk outdir
 #
 # WHAT THESE PROVE, AND WHY THE SIGNAL IS THE ACCESSIBILITY TREE
@@ -124,12 +127,12 @@ want_open
 # whether the editor refused it - three different defects that all read the same. So the tree's own text nodes
 # go into the cell, and the tap's outcome is recorded rather than assumed.
 texts tree_before >/dev/null 2>&1
-TREE_LISTED=$(grep -c 'notes\.md' "$OUT/tree_before.xml")
+TREE_LISTED=$(grep -o 'notes\.md' "$OUT/tree_before.xml" | wc -l)
 TREE_SAMPLE=$(texts tree_before 2>/dev/null | head -12 | tr '\n' '|')
 NODES_BEFORE=$(grep -o '<node' "$OUT/tree_before.xml" 2>/dev/null | wc -l)
 tapt tree '^kpproj$' >/dev/null 2>&1; sleep 1        # a collapsed folder node has to be opened first
 texts tree_after >/dev/null 2>&1
-TREE_LISTED2=$(grep -c 'notes\.md' "$OUT/tree_after.xml")
+TREE_LISTED2=$(grep -o 'notes\.md' "$OUT/tree_after.xml" | wc -l)
 NODES_AFTER=$(grep -o '<node' "$OUT/tree_after.xml" 2>/dev/null | wc -l)
 # A MISSED TAP AND A REFUSED OPEN READ THE SAME IN A DUMP: no raw text, no status line. Two runs of this row failed on
 # exactly that sentence. So the tap is recorded as NUMBERS - the node's own bounds and the point that was tapped - and the
@@ -156,40 +159,40 @@ TAP_OK=0; { tapt tree '^notes\.md$' || tapt tree 'notes'; } && TAP_OK=1; sleep 3
 shot mdi-before; texts mdi-before >/dev/null; descs mdi-before >/dev/null
 NODES_SCREEN=$(grep -o '<node' "$OUT/mdi-before.xml" 2>/dev/null | wc -l)
 OPEN_LOG=$(tail -n +$((LOGMARK+1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -iE 'open|preview|markdown|\.md' | grep -v 'KeyPort : ssh' | head -3 | cut -c1-90 | tr '\n' ';')
-RAW=$(grep -c 'text="!\[shot\](shot.png)"' "$OUT/mdi-before.xml")
+RAW=$(grep -o 'text="!\[shot\](shot.png)"' "$OUT/mdi-before.xml" | wc -l)
 # THE EDITOR STYLES THE MARKDOWN LINE, SO THE SOURCE MAY NOT BE ONE NODE. Run 50602791739's own screenshot shows notes.md
 # open with '![shot](shot.png)' on line 3 and 'Markdown Ln 1, Col 1' in the status bar, while this dump counted 0 raw
 # nodes and no status line - so the exact-string criterion measured the dump's tokenising, not the open. The open is now
 # read from the tab and the document's first line, both of which the screenshot shows, and the raw count stays in the cell
 # as the number it is.
-TABN=$(grep -c 'text="notes\.md"' "$OUT/mdi-before.xml")
-HEADN=$(grep -c 'text="# Images"' "$OUT/mdi-before.xml")
+TABN=$(grep -o 'text="notes\.md"' "$OUT/mdi-before.xml" | wc -l)
+HEADN=$(grep -o 'text="# Images"' "$OUT/mdi-before.xml" | wc -l)
 ST=$(status mdi-before)
 res MD-IMG-CONTROL "control: the pane is a PREVIEW-capable editor with notes.md open (tree listed it: before=$TREE_LISTED after=$TREE_LISTED2, tap returned $TAP_OK, tree held '$TREE_SAMPLE'); the tab node 'notes.md' is in the dump ($TABN) and either the document's first line '# Images' ($HEADN) or the editor's status line is in it - run 50607087464 read tab=1, '# Images'=0, status='Ln 1, Col 1', so the criterion is the tab AND one of those two, not the first line alone; the styled source line '![shot](shot.png)' counts $RAW and the editor status line reads '$ST' - both are informative, not the criterion, because this dump tokenises the styled line and run 50602791739's screenshot shows that line on screen while this count was 0. Tap arithmetic: notes.md node [$BOUNDS_TAP]; node counts tree before=$NODES_BEFORE after the folder tap=$NODES_AFTER, screen after the file tap=$NODES_SCREEN${OPEN_LOG:+; app log after the tap: '$OPEN_LOG'}" $([ "$TABN" -ge 1 ] && { [ "$HEADN" -ge 1 ] || [ -n "$ST" ]; } && echo 1 || echo 0) "see mdi-before.png"
 
 cshift v; sleep 5; shot mdi-preview; texts mdi-preview >/dev/null; descs mdi-preview >/dev/null
-DRAWN=$(grep -c 'content-desc="shot"' "$OUT/mdi-preview.xml")
+DRAWN=$(grep -o 'content-desc="shot"' "$OUT/mdi-preview.xml" | wc -l)
 res MD-IMG-DRAWN "the pane draws the image: a node carrying the author's alt text as its description is in the dump (content-desc=shot, count $DRAWN). A build with no image code has no such node, so this cannot pass on 'no crash'" $([ "$DRAWN" -ge 1 ] && echo 1 || echo 0) "see mdi-preview.png"
 
-MISS=$(grep -c 'cannot read' "$OUT/mdi-preview.xml")
+MISS=$(grep -o 'cannot read' "$OUT/mdi-preview.xml" | wc -l)
 # THE PATH THE APP NAMES IS A CONTENT URI, SO ITS SEPARATORS ARE PERCENT-ENCODED. Run 50608190305 printed
 # content://com.android.externalstorage.documents/tree/primary%3ADocuments%2Fkpproj/document/primary%3ADocuments%2Fkpproj%2Fmissing.png
 # and this row grepped the plain 'kpproj/missing.png', counted 0, and redded a correct fix. Both forms are accepted.
-PATHC=$(grep -cE 'kpproj(/|%2F)missing\.png' "$OUT/mdi-preview.xml")
+PATHC=$(grep -oE 'kpproj(/|%2F)missing\.png' "$OUT/mdi-preview.xml" | wc -l)
 # A MISSING FILE AND AN UNREADABLE ONE PRINT THE SAME SENTENCE. On run 50602791739 this row PASSED while the image that IS on
 # the device was reported 'cannot read' too - so the phrase proved nothing about missingness, it proved the reader was broken.
 # The row now requires the present image to read cleanly: it can only say "a missing image is named" on a pane that can name
 # a present one. SHOT_BAD is that count, and it belongs in the cell where it can be read.
-SHOT_BAD=$(grep -cE 'cannot read[^]]*shot\.png' "$OUT/mdi-preview.xml")
+SHOT_BAD=$(grep -oE 'cannot read[^]]*shot\.png' "$OUT/mdi-preview.xml" | wc -l)
 res MD-IMG-MISSING "conditional on MD-IMG-FIXTURE and on the present image reading: a missing image is named rather than silently blank: the pane carries 'cannot read' ($MISS) and the path it looked at ($PATHC, matching kpproj/missing.png in either its plain or its percent-encoded form); the PRESENT image is reported unreadable in $SHOT_BAD place(s), and this row requires 0 - on run 50602791739 it was 1 and the pass was false" $([ "$MISS" -ge 1 ] && [ "$PATHC" -ge 1 ] && [ "$SHOT_BAD" = 0 ] && echo 1 || echo 0) "see mdi-preview.png"
 
 key esc; sleep 2; shot mdi-after-esc; texts mdi-after-esc >/dev/null
 # ESC IS A NAVIGATION CLAIM. Whether the editor's styled source line survives a dump is a property of the dump; whether the
 # preview pane is gone is a property of the screen. So the row asks the second question: the preview's own text (the heading
 # rendered as 'Images', the 'cannot read' sentences) must be gone and the editor's chrome back - the tab, the status bar.
-PREVIEW_LEFT=$(grep -cE 'cannot read' "$OUT/mdi-after-esc.xml")
-TAB_BACK=$(grep -c 'text="notes\.md"' "$OUT/mdi-after-esc.xml")
-BACK=$(grep -c 'text="!\[shot\](shot.png)"' "$OUT/mdi-after-esc.xml")
+PREVIEW_LEFT=$(grep -oE 'cannot read' "$OUT/mdi-after-esc.xml" | wc -l)
+TAB_BACK=$(grep -o 'text="notes\.md"' "$OUT/mdi-after-esc.xml" | wc -l)
+BACK=$(grep -o 'text="!\[shot\](shot.png)"' "$OUT/mdi-after-esc.xml" | wc -l)
 BACK_ST=$(status mdi-after-esc)
 res MD-IMG-ESC "Esc leaves the preview: the preview's own sentences are gone from the dump ($PREVIEW_LEFT, want 0) and the editor is back - tab 'notes.md' ($TAB_BACK), source line ($BACK), status line ('$BACK_ST')" $([ "$PREVIEW_LEFT" = 0 ] && [ "$TAB_BACK" -ge 1 ] && echo 1 || echo 0) "see mdi-after-esc.png"
 
