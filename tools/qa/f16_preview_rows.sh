@@ -64,25 +64,35 @@ type_fixture() {
   txt "[link](https://x.io)"
 }
 ctrl n; sleep 2; type_fixture; sleep 1; shot f16-before; texts f16-before >/dev/null
-RAW_H=$(grep -c 'text="# Heading"' "$OUT/f16-before.xml")
-RAW_P=$(grep -c 'text="[^"]*|' "$OUT/f16-before.xml")
+# EVERY COUNT BELOW IS AN OCCURRENCE COUNT. A uiautomator dump is ONE LINE, so `grep -c` on it returns 1 for a
+# screen with one match and 1 for a screen with fifty - a number that can only be 0 or 1. `grep -o PAT | wc -l` counts
+# matches. These are presence/absence assertions (-ge 1, -eq 0), so no verdict changes; what changes is that the reader
+# can now tell a word drawn twice from a word drawn once.
+#
+# ALL THIRTEEN CALL SITES IN THIS FILE ARE FIXED, not the seven single_line_count_check can see, because THE DEFECT IS
+# THE CALL AND NOT THE CHECKER'S VISIBILITY. The three the lint cannot see are `grep -c 'text="[^"]*|'`, whose pattern
+# contains a pipe: the lint's GREP_C capture excludes `|` and so stops matching before the flags, and the site is
+# invisible to it. If you are reading this in a month and wondering why those three lines changed when no checker
+# named them, that is why - do not read their absence from a lint report as evidence that they were ever correct.
+RAW_H=$(grep -o 'text="# Heading"' "$OUT/f16-before.xml" | wc -l)
+RAW_P=$(grep -o 'text="[^"]*|' "$OUT/f16-before.xml" | wc -l)
 RAW_ST=$(status f16-before)
 res F16-PREVIEW-CONTROL "control: before the key the editor holds the raw markdown - the '# Heading' line is in the dump ($RAW_H) and a table line carries '|' ($RAW_P), status '$RAW_ST'" $([ "$RAW_H" -ge 1 ] && [ "$RAW_P" -ge 1 ] && echo 1 || echo 0) "see f16-before.png"
 
 cshift v; sleep 4; shot f16-preview; texts f16-preview >/dev/null
-HASH=$(grep -c 'text="# Heading"' "$OUT/f16-preview.xml")
-HEAD=$(grep -c 'text="Heading"' "$OUT/f16-preview.xml")
-PIPE=$(grep -c 'text="[^"]*|' "$OUT/f16-preview.xml")
+HASH=$(grep -o 'text="# Heading"' "$OUT/f16-preview.xml" | wc -l)
+HEAD=$(grep -o 'text="Heading"' "$OUT/f16-preview.xml" | wc -l)
+PIPE=$(grep -o 'text="[^"]*|' "$OUT/f16-preview.xml" | wc -l)
 res F16-PREVIEW-HEADING "Ctrl+Shift+V renders the heading: the 'Heading' node is present ($HEAD) and the '#' is gone ($HASH, expect 0)" $([ "$HEAD" -ge 1 ] && [ "$HASH" -eq 0 ] && echo 1 || echo 0) "see f16-preview.png"
 
-ITEM=$(grep -c 'text="item one"' "$OUT/f16-preview.xml"); DASH=$(grep -c 'text="- item one"' "$OUT/f16-preview.xml")
-CODE=$(grep -c 'text="code line"' "$OUT/f16-preview.xml")
-CELL1=$(grep -c 'text="1"' "$OUT/f16-preview.xml"); CELLA=$(grep -c 'text="a"' "$OUT/f16-preview.xml")
-LINK=$(grep -c 'text="link"' "$OUT/f16-preview.xml"); RAWLINK=$(grep -c 'text="\[link\](https://x.io)"' "$OUT/f16-preview.xml")
+ITEM=$(grep -o 'text="item one"' "$OUT/f16-preview.xml" | wc -l); DASH=$(grep -o 'text="- item one"' "$OUT/f16-preview.xml" | wc -l)
+CODE=$(grep -o 'text="code line"' "$OUT/f16-preview.xml" | wc -l)
+CELL1=$(grep -o 'text="1"' "$OUT/f16-preview.xml" | wc -l); CELLA=$(grep -o 'text="a"' "$OUT/f16-preview.xml" | wc -l)
+LINK=$(grep -o 'text="link"' "$OUT/f16-preview.xml" | wc -l); RAWLINK=$(grep -o 'text="\[link\](https://x.io)"' "$OUT/f16-preview.xml" | wc -l)
 res F16-PREVIEW-BLOCKS "the pane draws the other four: list item 'item one' ($ITEM, no '- item one' bullet text $DASH), the indented code line ($CODE), table cells ($CELLA 'a', $CELL1 '1') with no '|' anywhere in the pane ($PIPE), link text 'link' ($LINK, no raw URL $RAWLINK)" $([ "$ITEM" -ge 1 ] && [ "$DASH" -eq 0 ] && [ "$CODE" -ge 1 ] && [ "$CELL1" -ge 1 ] && [ "$PIPE" -eq 0 ] && [ "$LINK" -ge 1 ] && echo 1 || echo 0) "see f16-preview.png"
 
 key esc; sleep 2; shot f16-after-esc; texts f16-after-esc >/dev/null
-BACK_P=$(grep -c 'text="[^"]*|' "$OUT/f16-after-esc.xml")
+BACK_P=$(grep -o 'text="[^"]*|' "$OUT/f16-after-esc.xml" | wc -l)
 BACK_ST=$(status f16-after-esc)
 res F16-PREVIEW-ESC "Esc returns to the editor: the raw text is back ('|' in the dump $BACK_P, expect >=1) and the status bar with it ('$BACK_ST')" $([ "$BACK_P" -ge 1 ] && [ -n "$BACK_ST" ] && echo 1 || echo 0) "see f16-after-esc.png"
 
