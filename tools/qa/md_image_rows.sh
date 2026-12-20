@@ -172,13 +172,16 @@ DRAWN=$(grep -c 'content-desc="shot"' "$OUT/mdi-preview.xml")
 res MD-IMG-DRAWN "the pane draws the image: a node carrying the author's alt text as its description is in the dump (content-desc=shot, count $DRAWN). A build with no image code has no such node, so this cannot pass on 'no crash'" $([ "$DRAWN" -ge 1 ] && echo 1 || echo 0) "see mdi-preview.png"
 
 MISS=$(grep -c 'cannot read' "$OUT/mdi-preview.xml")
-PATHC=$(grep -c 'kpproj/missing.png' "$OUT/mdi-preview.xml")
+# THE PATH THE APP NAMES IS A CONTENT URI, SO ITS SEPARATORS ARE PERCENT-ENCODED. Run 50608190305 printed
+# content://com.android.externalstorage.documents/tree/primary%3ADocuments%2Fkpproj/document/primary%3ADocuments%2Fkpproj%2Fmissing.png
+# and this row grepped the plain 'kpproj/missing.png', counted 0, and redded a correct fix. Both forms are accepted.
+PATHC=$(grep -cE 'kpproj(/|%2F)missing\.png' "$OUT/mdi-preview.xml")
 # A MISSING FILE AND AN UNREADABLE ONE PRINT THE SAME SENTENCE. On run 50602791739 this row PASSED while the image that IS on
 # the device was reported 'cannot read' too - so the phrase proved nothing about missingness, it proved the reader was broken.
 # The row now requires the present image to read cleanly: it can only say "a missing image is named" on a pane that can name
 # a present one. SHOT_BAD is that count, and it belongs in the cell where it can be read.
 SHOT_BAD=$(grep -cE 'cannot read[^]]*shot\.png' "$OUT/mdi-preview.xml")
-res MD-IMG-MISSING "conditional on MD-IMG-FIXTURE and on the present image reading: a missing image is named rather than silently blank: the pane carries 'cannot read' ($MISS) and the path it looked at ($PATHC, expect the missing.png path); the PRESENT image is reported unreadable in $SHOT_BAD place(s), and this row requires 0 - on run 50602791739 it was 1 and the pass was false" $([ "$MISS" -ge 1 ] && [ "$PATHC" -ge 1 ] && [ "$SHOT_BAD" = 0 ] && echo 1 || echo 0) "see mdi-preview.png"
+res MD-IMG-MISSING "conditional on MD-IMG-FIXTURE and on the present image reading: a missing image is named rather than silently blank: the pane carries 'cannot read' ($MISS) and the path it looked at ($PATHC, matching kpproj/missing.png in either its plain or its percent-encoded form); the PRESENT image is reported unreadable in $SHOT_BAD place(s), and this row requires 0 - on run 50602791739 it was 1 and the pass was false" $([ "$MISS" -ge 1 ] && [ "$PATHC" -ge 1 ] && [ "$SHOT_BAD" = 0 ] && echo 1 || echo 0) "see mdi-preview.png"
 
 key esc; sleep 2; shot mdi-after-esc; texts mdi-after-esc >/dev/null
 # ESC IS A NAVIGATION CLAIM. Whether the editor's styled source line survives a dump is a property of the dump; whether the
