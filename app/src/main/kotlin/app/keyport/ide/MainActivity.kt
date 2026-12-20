@@ -1712,7 +1712,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                       }
                     }
 
-                    preview?.let { MdPreviewView.Preview(it, previewCtl) { preview = null; previewLoader.cancel() } }
+                    preview?.let { MdPreviewView.Preview(it, previewCtl, onClose = { preview = null; previewLoader.cancel() }, onOpenLink = { url -> openMarkdownLink(url) }) }
                     bigViewer?.let { BigViewer.Content(it) { bigViewer = null } }
                     diffView?.let { DiffView.Content(it) { diffView = null } }
                     if (openMenu != null) MenuDropdown()
@@ -4357,6 +4357,25 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     toast("Renamed here (unsaved) and in ${written.size} files: $names" + (if (followed > 0) " ($followed open tab(s) updated)" else "") + ProjectReplace.skipNote(skips.map { it.first }) + ". Undo: palette 'Undo Last Replace'")
                 }
             }
+        }
+    }
+
+    /**
+     * A tap on a link in the markdown preview. The pane hands the url it drew; MdLinks decides what that means
+     * against the document being previewed, so the rules are tested in JVM and not by reading this function.
+     *
+     * A link that cannot be opened says why rather than doing nothing: it is drawn live, so silence would read as
+     * a broken app. An anchor needs no opening - the heading is already in the document on screen - and says so.
+     */
+    private fun openMarkdownLink(target: String) {
+        val docPath = docs.getOrNull(active)?.let { MdImages.documentPath(it.uri?.toString()) ?: it.name }
+        when (val r = MdLinks.resolve(docPath, target)) {
+            is MdLinkTarget.Browser -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.url))) }
+                .onFailure { toast("Nothing on this device opens ${r.url}") }
+            is MdLinkTarget.Document -> openUri(Uri.parse(r.uri))
+            is MdLinkTarget.File -> openUri(Uri.fromFile(java.io.File(r.path)))
+            is MdLinkTarget.Anchor -> toast("This document, near #${r.fragment}")
+            is MdLinkTarget.Unsupported -> toast("Cannot open this link: ${r.why}")
         }
     }
 

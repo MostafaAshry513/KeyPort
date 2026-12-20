@@ -24,11 +24,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
@@ -76,8 +79,30 @@ object MdPreviewView {
         }
     }
 
-    private fun styled(pieces: List<MdPiece>): AnnotatedString = buildAnnotatedString {
+    /**
+     * A link is underlined and blue in every build; it is CLICKABLE only because of the annotation added here.
+     * The pane had no clickable and no LinkAnnotation, so a README's links were decoration - on the one device
+     * where tapping is the only way to follow one. A link that cannot be resolved still looks live on purpose:
+     * the tap calls back and the activity says why, which is the difference between a dead link that explains
+     * itself and a dead link that looks like a broken image.
+     */
+    private fun styled(pieces: List<MdPiece>, onOpenLink: (String) -> Unit): AnnotatedString = buildAnnotatedString {
         for (p in pieces) {
+            val url = p.link
+            if (url != null) {
+                withLink(
+                    LinkAnnotation.Url(
+                        url,
+                        TextLinkStyles(style = SpanStyle(color = Color(0xFF6CB6FF), textDecoration = TextDecoration.Underline)),
+                        object : LinkInteractionListener {
+                            override fun onClick(link: LinkAnnotation) { onOpenLink(url) }
+                        },
+                    )
+                ) {
+                    withStyle(SpanStyle(fontWeight = if (p.bold) FontWeight.Bold else null, fontStyle = if (p.italic) FontStyle.Italic else null)) { append(p.text) }
+                }
+                continue
+            }
             val deco = when {
                 p.strike && p.link != null -> TextDecoration.combine(listOf(TextDecoration.LineThrough, TextDecoration.Underline))
                 p.strike -> TextDecoration.LineThrough
@@ -98,13 +123,13 @@ object MdPreviewView {
     }
 
     @Composable
-    fun Preview(display: MdDisplay, controller: Controller, onClose: (() -> Unit)? = null) {
+    fun Preview(display: MdDisplay, controller: Controller, onClose: (() -> Unit)? = null, onOpenLink: (String) -> Unit = {}) {
         val state = rememberLazyListState()
         val scope = rememberCoroutineScope()
         SideEffect { controller.attach(state, scope, display.items.size) }
         Box(Modifier.fillMaxSize().background(Pal.bg)) {
             LazyColumn(state = state, modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                items(display.items.size, key = { it }) { i -> Item(display.items[i]) }
+                items(display.items.size, key = { it }) { i -> Item(display.items[i], onOpenLink) }
                 if (display.placeholder) {
                     // Deliberate, not a blank pane: the top of the document is already readable and the
                     // line below says the rest is on its way.
@@ -125,13 +150,13 @@ object MdPreviewView {
         else this.padding(start = (it.depth * 10).dp)
 
     @Composable
-    private fun Item(it: MdItem) {
+    private fun Item(it: MdItem, onOpenLink: (String) -> Unit) {
         val fg = Pal.text
         when (it) {
-            is MdItem.Heading -> Text(styled(it.pieces), color = Pal.hi,
+            is MdItem.Heading -> Text(styled(it.pieces, onOpenLink), color = Pal.hi,
                 fontSize = (28 - it.level * 3).coerceAtLeast(14).sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.placed(it).padding(top = 12.dp, bottom = 6.dp))
-            is MdItem.Para -> Text(styled(it.pieces), color = fg, fontSize = 14.sp,
+            is MdItem.Para -> Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp,
                 modifier = Modifier.placed(it).padding(vertical = 4.dp))
             is MdItem.Code -> Text(it.code, color = Pal.text2, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
                 modifier = Modifier.fillMaxWidth().background(Pal.panel)
@@ -139,10 +164,10 @@ object MdPreviewView {
                     .padding(top = if (it.opensBlock) 8.dp else 0.dp, bottom = if (it.closesBlock) 8.dp else 0.dp))
             is MdItem.Bullet -> Row(Modifier.placed(it)) {
                 Text(it.marker, color = fg, fontSize = 14.sp)
-                Text(styled(it.pieces), color = fg, fontSize = 14.sp)
+                Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp)
             }
             is MdItem.TableRow -> Row(Modifier.placed(it).padding(vertical = 2.dp)) {
-                for (c in it.cells) Text(styled(c),
+                for (c in it.cells) Text(styled(c, onOpenLink),
                     color = if (it.header) Pal.hi else fg,
                     fontWeight = if (it.header) FontWeight.Bold else null,
                     fontSize = 13.sp, modifier = Modifier.width(110.dp).padding(2.dp))

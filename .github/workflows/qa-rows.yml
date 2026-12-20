@@ -2195,3 +2195,137 @@ jobs:
         if: always()
         run: |
           { echo '## Markdown preview: images'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat mdimage-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
+
+  # MD-LINK: md_link_rows.sh, a tap on a link in the markdown preview. The signal is the foreground activity -
+  # an http link hands off to a browser, and a link the preview cannot open leaves the app where it was.
+  mdlink:
+    # A DISPATCH THAT CAN ONLY RUN EVERYTHING DISCOURAGES SMALL DISPATCHES, and most of this week's are
+    # small. `only` names the jobs to run; empty runs them all, which is what a full producer pass means.
+    if: ${{ inputs.only == '' || contains(format(',{0},', inputs.only), ',mdlink,') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get debug APK from the build run
+        uses: actions/github-script@v7
+        id: dl
+        with:
+          script: |
+            const fs = require('fs');
+            const runId = Number(context.payload.inputs.build_run_id);
+            if (!runId) throw new Error('build_run_id is required');
+            let a = null, build = null;
+            for (let i = 0; i < 120 && !a; i++) {
+              build = await github.rest.actions.getWorkflowRun({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              if (build.data.name !== 'Build debug APK') throw new Error(`run ${runId} is not a Build debug APK run`);
+              if (build.data.status === 'completed' && build.data.conclusion !== 'success') {
+                throw new Error(`build run ${runId} finished ${build.data.conclusion}`);
+              }
+              const arts = await github.rest.actions.listWorkflowRunArtifacts({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk' && !x.expired) || null;
+              if (!a) await new Promise(r => setTimeout(r, 5000));
+            }
+            if (!a) throw new Error('KeyPort-debug-apk artifact never appeared in build run');
+            const z = await github.rest.actions.downloadArtifact({
+              owner: context.repo.owner, repo: context.repo.repo,
+              artifact_id: a.id, archive_format: 'zip' });
+            fs.writeFileSync('apk.zip', Buffer.from(z.data));
+            // THE LEDGER NAMES THE BUILD IT MEASURED, from the run object this step already holds. exportVariable
+            // rather than setOutput because every later step in this job needs it - the row script stamps its
+            // ledger from the environment (lib/provenance.inc.sh), and a job-level env cannot read a step's outputs.
+            core.exportVariable('QA_PRODUCT_SHA', build.data.head_sha);
+            core.exportVariable('QA_BUILD_RUN_ID', String(runId));
+            core.setOutput('run', runId);
+      - run: unzip -o apk.zip -d apk && ls -la apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      - name: Save the AVD snapshot cache even when the rows fail
+        if: always() && steps.avd-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      # THE KEYBOARD IS PART OF THE MEASUREMENT, SO THE RUNNER SETS IT INSTEAD OF INHERITING IT. pty_rows.sh's PTY12 rows
+      # read a chord the terminal has to let through, and whether the editor or the terminal sees Ctrl+Shift+P depends on
+      # hw.keyboard - a property of the AVD, not a device setting, so a row cannot change it at runtime. qa_guest2.sh
+      # already rewrites it with this sed; a gate that does not is measuring whatever the action's pixel_6 profile
+      # happened to carry. The value is printed so a ledger can name the keyboard it measured in.
+      - name: Pin the AVD's keyboard, and say which one
+        run: |
+          shopt -s nullglob
+          for f in "$HOME"/.android/avd/*.avd/config.ini; do
+            sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
+            grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+          done
+          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+
+      - name: Pillow for the pixel measurement (MD-LINK-CLIPARROW reads -1 without it)
+        run: python3 -m pip install --quiet pillow
+
+      - name: Run md_link_rows on the pinned APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: bash tools/qa/md_link_rows.sh apk/app-debug.apk mdlink-out
+      # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
+      # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
+      - name: The population - every declared row has a row
+        if: always()
+        run: python3 tools/qa/row_population_check.py --index --script tools/qa/md_link_rows.sh --results mdlink-out/results.md
+
+      - name: Anchor the results to the tested build
+        if: always()
+        run: |
+          f=mdlink-out/results.md
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-md_link_rows.sh
+          path: mdlink-out/
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## Markdown preview: links'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat mdlink-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
