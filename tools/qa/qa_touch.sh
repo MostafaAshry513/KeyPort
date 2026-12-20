@@ -604,15 +604,24 @@ xy=$(tap_text tt4x '^Close terminal$') && adb shell input tap $xy; sleep 1.5   #
 # unchanged (the served view must be the editor) and a view that never becomes the editor is still a FAIL.
 # PER ATTEMPT, the same reasoning as TT5: the tap that attaches the IME has to land on the editor the loop is looking at
 # now, and if the keyboard comes up mid-loop the editor's bottom edge has moved since the previous reading.
+# AN ANCHOR THAT IS NOT THERE YET IS A TRANSITION, NOT A VERDICT ON THE ROW. editor_point reads the status bar's span and
+# the tab node out of one dump and gives up after three reads a second apart, and this loop used to take that first
+# exhausted budget as the end of the row: three seconds after a terminal close, on a runner whose layout had not settled,
+# TT4 wrote NO-SIGNAL having made no tap at all. The gap was real - the dump carried neither reading - but the row had
+# seven more attempts it never spent. The point is derived again on every attempt now, and the row reports the no-anchor
+# gap only when its own eight attempts are spent: the same bound the served-view read has, and 24s of settling instead of
+# 3. The assert is unchanged - a view that never becomes the editor is still a FAIL, and a row that never found its
+# anchor is still NO-SIGNAL, with the cause named.
 # no-signal allowed: TT4 token=no-anchor-node - the row taps a point it derives from two readings in one dump, the status bar's "Ln n, Col n"
-# span and the tab strip's file node, and a dump taken while the terminal is closing can carry neither: after three reads
-# it makes no tap, so whether the IME attaches to the editor was never exercised. Allowance until 2026-12-27
+# span and the tab strip's file node, and a dump taken while the terminal is closing can carry neither: when its eight
+# attempts find no anchor the row makes no tap, so whether the IME attaches to the editor was never exercised.
+# Allowance until 2026-12-27
 T4W=0; T4WHY=""; EP_EV=""; EP_X=""; EP_Y=""
 for i in $(seq 1 8); do
   sleep 1; adb shell dumpsys input_method > "$OUT/ime-ed.txt"; SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-ed.txt")
-  echo "$SV" | grep -qiE "KpEditor|CodeEditor" && { T4W=$i; break; }
-  if ! editor_point tt4point; then T4WHY="$EDITOR_POINT_WHY"; break; fi
-  adb shell input tap $EP_X $EP_Y
+  echo "$SV" | grep -qiE "KpEditor|CodeEditor" && { T4W=$i; T4WHY=""; break; }
+  if ! editor_point tt4point; then T4WHY="$EDITOR_POINT_WHY"; continue; fi
+  T4WHY=""; adb shell input tap $EP_X $EP_Y
 done
 SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-ed.txt" 2>/dev/null)
 if [ -n "$T4WHY" ]; then

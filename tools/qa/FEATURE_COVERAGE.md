@@ -99,17 +99,17 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - FOLD7: fold_rows.sh:288
 - FOLD8: fold_rows.sh:294
 - FOLD9: fold_rows.sh:299
-- GT1: qa_touch.sh:660
-- GT3: qa_touch.sh:691
-- GT4: qa_touch.sh:695
-- GT5: pty_rows.sh:260, pty_rows.sh:261, qa_touch.sh:707, maestro/run_maestro.sh:199
-- GT6: qa_touch.sh:716, qa_touch.sh:718, qa_touch.sh:720
-- GT7: qa_touch.sh:724
-- GT8: qa_touch.sh:726, maestro/run_maestro.sh:205
-- HF0: qa_touch.sh:730
-- HF1: qa_touch.sh:732
-- HF2: qa_touch.sh:735
-- HF3: qa_touch.sh:737
+- GT1: qa_touch.sh:669
+- GT3: qa_touch.sh:700
+- GT4: qa_touch.sh:704
+- GT5: pty_rows.sh:260, pty_rows.sh:261, qa_touch.sh:716, maestro/run_maestro.sh:199
+- GT6: qa_touch.sh:725, qa_touch.sh:727, qa_touch.sh:729
+- GT7: qa_touch.sh:733
+- GT8: qa_touch.sh:735, maestro/run_maestro.sh:205
+- HF0: qa_touch.sh:739
+- HF1: qa_touch.sh:741
+- HF2: qa_touch.sh:744
+- HF3: qa_touch.sh:746
 - IM-OVERLAY: ime_overlay_rows.sh:77, ime_overlay_rows.sh:81, ime_overlay_rows.sh:82, ime_overlay_rows.sh:109, ime_overlay_rows.sh:116, ime_overlay_rows.sh:119, ime_overlay_rows.sh:126
 - L3: landscape_rows.sh:378
 - L4: landscape_rows.sh:418
@@ -147,7 +147,7 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R16a-TREE-5000: r16_rows.sh:164, r16_rows.sh:166
 - TABS-NEW-IN-VIEW: run_f01_f22.sh:2407
 - TREE: run_f01_f22.sh:2374, run_f01_f22.sh:2404
-- TT5: qa_touch.sh:644, qa_touch.sh:646
+- TT5: qa_touch.sh:653, qa_touch.sh:655
 - TV1: qa_touch.sh:423, qa_touch.sh:424, qa_touch.sh:425
 - TV2: qa_touch.sh:446, qa_touch.sh:447, qa_touch.sh:448
 - TV3: qa_touch.sh:453, qa_touch.sh:454, qa_touch.sh:455
