@@ -5733,16 +5733,6 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     }
 
     override fun onPause() {
-        // THE PICKER MAY ONLY PAUSE US, AND THE RELEASE HUNG ON onStop. onStop set pickerSawStop, and the release in
-        // onResume is gated on it, so a picker that shares this task and merely pauses the activity never armed the
-        // release: the restored flag stayed true and every later Ctrl+Shift+O logged "folder.picker ignored, one is
-        // already open" for the life of the process. onPause is the callback that always runs when the picker comes to
-        // the front, so the mark is set here too and the rule in onResume - a result is delivered before onResume, so a
-        // flag still set at onResume means none is coming - becomes reachable whichever way the picker covers us.
-        // THE TRADE: a rotation that restores the flag while the picker is genuinely still open now releases it on the
-        // next resume. That is the safe side of it - a released flag costs one extra Ctrl+Shift+O, a stuck flag costs
-        // the command for the life of the process.
-        if (folderPickerOpen || filePickerOpen || savePickerOpen) pickerSawStop = true
         handler.removeCallbacks(hotTick)
         saveHot(true)
         // Never write on the main thread here (slow providers cause ANR). The hot copy above already protects the text.
