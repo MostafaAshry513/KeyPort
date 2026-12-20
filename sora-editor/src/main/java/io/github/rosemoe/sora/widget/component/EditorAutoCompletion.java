@@ -412,7 +412,12 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
                 + (geometry == null ? "" : " " + geometry.extra());
         setLocation(placeX, placeY);
         setSize(placeW, placeH);
-        publishPlacement(posHead, posTail, edScreen[1] + placeY, editor.getRowHeight(), 0);
+        // THE ANCHOR IS THE EDITOR'S OWN TOP PLUS panelY, AND offsetY IS NOT ADDED. panelY is already a view coordinate -
+        // aboveY subtracts editor.getOffsetY() before the flip arithmetic touches it - so adding the scroll again counts
+        // it twice. Run 50583973977 is that number: the two-item list was placed at 294 + 851 = 1145, which is exactly
+        // where its content view reported itself, and the line said 2074 because 929 of editor scroll had been added on
+        // top. setLocation below keeps panelY + offsetY, which is a window coordinate and is not the same quantity.
+        publishPlacement(posHead, posTail, placementScreenY(edScreen[1], (int) panelY), editor.getRowHeight(), 0);
     }
 
     /** How many frames publishPlacement may wait for the popup's content to be laid out at the placement it just made. */
@@ -430,6 +435,16 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
     public static boolean posSettled(int childY, int childH, int anchorY, int tolerancePx) {
         if (childH <= 0) return false;
         return Math.abs(childY - anchorY) <= Math.max(1, tolerancePx);
+    }
+
+    /**
+     * Where the placement puts the popup on screen: the editor's own screen y plus panelY, which is already a view
+     * coordinate. The scroll offset is not part of it - {@code aboveY} has subtracted it before the flip arithmetic
+     * runs, so adding {@code editor.getOffsetY()} here counts it twice and reports a position under the keyboard (run
+     * 50583973977: 294 + 851 = 1145, reported as 2074 with 929 of scroll added).
+     */
+    public static int placementScreenY(int editorScreenY, int panelY) {
+        return editorScreenY + panelY;
     }
 
     /**
