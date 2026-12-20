@@ -29,6 +29,12 @@
 # pure test asserts exactly.
 
 ROWS="RCLOSE-ARM RCLOSE-DIRTY RCLOSE-CLEAN RCLOSE-EMPTY"
+# THE HARNESS ROWS ARE PART OF THIS SCRIPT'S POPULATION. env_precondition kvm adb writes ENV-KVM and ENV-ADB
+# into the same results.md, so a population line that counted only the feature rows read 4 declared against 6
+# written - the defect row_population_check names from the other side. They are listed here, and the include is
+# sourced as `$(dirname "$0")/lib/...` because that is the form the checker reads the probe mapping through.
+PROBE_ROWS="ENV-KVM ENV-ADB"
+ALL_ROWS="$PROBE_ROWS $ROWS"
 
 APK=$1; OUT=${2:-reopen-out}; PKG=app.keyport.ide
 
@@ -58,7 +64,7 @@ fi
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
-. "$(cd "$(dirname "$0")" && pwd)/lib/env_precondition.inc.sh"
+. "$(dirname "$0")/lib/env_precondition.inc.sh"
 env_precondition kvm adb || { kill $LCPID 2>/dev/null; exit 2; }
 
 CTRL=113; SHIFT=59
@@ -187,11 +193,11 @@ kill $LCPID 2>/dev/null
 
 # POPULATION, stated before the verdicts are read.
 MISSING=0
-for r in $ROWS; do
+for r in $ALL_ROWS; do
   grep -q "| $r |" "$OUT/results.md" || { echo "| $r | declared, never written | SKIP | the run ended before this row; see the rows above it |" >> "$OUT/results.md"; MISSING=$((MISSING+1)); row_window_close; }
 done
 written=$(grep -cE '^\| [^|]+ \| [^|]* \| (PASS|FAIL|MANUAL|SKIP) \|' "$OUT/results.md" || true)
-{ echo; echo "Declared rows: $(echo $ROWS | wc -w); written: $written; skipped: $MISSING; invalid: $(grep -c '| INVALID |' "$OUT/results.md" || true)"; } >> "$OUT/results.md"
+{ echo; echo "Declared rows: $(echo $ALL_ROWS | wc -w) ($(echo $ROWS | wc -w) feature, $(echo $PROBE_ROWS | wc -w) harness); written: $written; skipped: $MISSING; invalid: $(grep -c '| INVALID |' "$OUT/results.md" || true)"; } >> "$OUT/results.md"
 if grep -q '| INVALID |' "$OUT/results.md"; then
   { echo; echo "INVALID rows - the screen was never obtained, so these rows measured nothing (not a product failure):"
     grep '| INVALID |' "$OUT/results.md" | sed -E 's/^\| ([^ ]+) \|.*\| INVALID \| (.*) \|$/  \1 - \2/'; } >> "$OUT/results.md"
