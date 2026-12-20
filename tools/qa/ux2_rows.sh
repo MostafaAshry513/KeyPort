@@ -199,23 +199,55 @@ res UX2-CHROME "landscape: chrome above the editor is ${DP0}dp (${T0}px of ${H0}
 adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1
 # ---- overlays stay inside the editor: a foldable row half above the top edge must not draw into the menu bar (landscape, keyboard up) ----
 land; adb shell dumpsys input_method | grep -q 'mInputShown=true' || { adb shell input tap 800 300; sleep 1.5; }
-goto 1; sleep 1; adb shell input swipe 600 360 600 240 900; sleep 1.5; shot ux2-clip-arrow
-CL=$(python3 - "$OUT/ux2-clip-arrow.png" <<'PYX'
-import sys
+goto 1; sleep 1; adb shell input swipe 600 360 600 240 900; sleep 1.5; shot ux2-clip-arrow; texts ux2-clip-arrow >/dev/null
+# THE BAND IS THE MENU BAR'S OWN, AND THE COLUMN IS THE EDITOR'S OWN - NOT A SCREEN CONSTANT SCALED BY W/2400. The old
+# sampler multiplied a hardcoded band (x 150-200, y 88-122 at 2400 wide) by the screenshot's width, so its y moved with
+# the width: a landscape window whose menu bar sits lower put the sampled band in the editor, and one whose bar sat
+# higher sampled the status bar. Both read as a product verdict. The dump's bounds and the screenshot are the same frame
+# in the same pixels - screencap returns device pixels - so nothing here is scaled.
+CL=$(python3 - "$OUT/ux2-clip-arrow.png" "$OUT/ux2-clip-arrow.xml" <<'PYX'
+import sys, re, html
 try:
     from PIL import Image
-    im=Image.open(sys.argv[1]).convert('RGB'); W,H=im.size; sx=W/2400.0
-    bad=0
-    for x in range(int(150*sx),int(200*sx)):
-        for y in range(int(88*sx),int(122*sx)):
-            r,g,b=im.getpixel((x,y))
-            if max(r,g,b)>110: bad+=1
-    print(bad)
-except Exception as e:
-    print(-1)
+    im = Image.open(sys.argv[1]).convert('RGB'); W, H = im.size
+except Exception:
+    print(-1); sys.exit()
+x = open(sys.argv[2], errors='ignore').read()
+LAB = re.compile(r'^(File|Settings|Edit|Search|View|Go|Code|Run|Terminal|Git|Remote)$')
+items = []; ed = None
+for m in re.finditer(r'<node(?:[^>"\']|"[^"]*"|\'[^\']*\')*>', x):
+    n = m.group(0)
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if not b: continue
+    a = list(map(int, b.groups()))
+    t = re.search(r' text="([^"]*)"', n)
+    if t and LAB.match(html.unescape(t.group(1))): items.append(a)
+    c = re.search(r'class="([^"]*)"', n)
+    if c and 'CodeEditor' in c.group(1):
+        ed = a[0] if ed is None else min(ed, a[0])
+# THE BAND IS THE TOPMOST ROW OF MENU ITEMS, not every node whose text matches. The rail carries Search, Git, Run and
+# Settings too, so a union over all of them covers most of the screen and every pixel counts as a leak - which is exactly
+# what this sampler did on the first try (17,037 bright px on a frame with no leak at all). The menu bar is the row at
+# the smallest y, so the items are clustered by y and the topmost cluster is the bar.
+if not items or ed is None or ed <= 0:
+    print(-1); sys.exit()
+items.sort(key=lambda a: a[1])
+top = items[0][1]
+band = [a for a in items if abs(a[1] - top) <= 20]
+l = min(a[0] for a in band); r = max(a[2] for a in band); t = min(a[1] for a in band); bt = max(a[3] for a in band)
+def in_item(px):
+    return any(a[0] <= px <= a[2] for a in band)
+bad = 0
+for px in range(max(l, ed), min(W, r, ed + 90)):
+    if in_item(px): continue
+    for py in range(max(0, t), min(H, bt)):
+        rr, gg, bb = im.getpixel((px, py))
+        if max(rr, gg, bb) > 110: bad += 1
+print(bad)
+
 PYX
 )
-resm UX2-CLIPARROW "landscape + keyboard, editor scrolled so a foldable row sits half above its top edge: no bright pixels (fold arrow) in the menu-bar band at x 150-200, y 88-122 (bright px $CL; -1 = could not measure)" 1 "see ux2-clip-arrow.png"
+resm UX2-CLIPARROW "landscape + keyboard, editor scrolled so a foldable row sits half above its top edge: no bright pixels (fold arrow) in the menu bar's own band, sampled in the gutter beside the editor's own left edge (bright px $CL; -1 = the bar or the editor was not in the dump, so nothing was measured)" 1 "ux2-clip-arrow.png ux2-clip-arrow.xml (the band and the editor edge the sample came from)"
 adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1
 # ---- Settings panel scrolled to its last row, landscape ----
 adb shell input tap 60 855; sleep 2; shot ux2-settings-land-top
