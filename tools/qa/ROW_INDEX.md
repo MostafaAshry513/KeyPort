@@ -459,21 +459,21 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-RENAME | run_f01_f22.sh | 1792 | manual | - | RDLG | - |
 | F14-RENAME | run_f01_f22.sh | 1795 | asserting | - | RDLG | - |
 | F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 111 | manual | - | - | F14 |
-| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 142 | manual | - | - | F14 |
-| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 156 | manual | - | - | F14 |
-| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 167 | asserting | - | - | F14 |
+| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 146 | manual | - | - | F14 |
+| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 160 | manual | - | - | F14 |
+| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 171 | asserting | - | - | F14 |
 | F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 112 | manual | - | - | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 143 | manual | - | - | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 157 | manual | - | - | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 181 | asserting | - | - | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 147 | manual | - | - | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 161 | manual | - | - | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 185 | asserting | - | - | F14 |
 | F14-RENAME-TAB | lsp_rename_cross_rows.sh | 113 | manual | - | - | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 144 | manual | - | - | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 158 | manual | - | - | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 209 | asserting | - | T0 | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 148 | manual | - | - | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 162 | manual | - | - | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 213 | asserting | - | T0 | F14 |
 | F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 114 | manual | - | - | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 145 | manual | - | - | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 159 | manual | - | - | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 233 | asserting | - | C0 | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 149 | manual | - | - | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 163 | manual | - | - | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 237 | asserting | - | C0 | F14 |
 | F15-PREVIEW | run_f01_f22.sh | 1592 | asserting | - | - | ambiguous (F15, F16) |
 | F15-SNIPPET | run_f01_f22.sh | 1807 | manual | - | RDLG (proximity) | ambiguous (F15, F16) |
 | F15-SNIPPET | run_f01_f22.sh | 1809 | asserting | - | RDLG (proximity) | ambiguous (F15, F16) |

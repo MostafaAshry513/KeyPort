@@ -120,7 +120,7 @@ fi
 # greet), and F2 is textDocument/rename. The rename is answered for lib.py too, and this row reads lib.py's bytes.
 tapt f '^ *app\.py$'; sleep 5; shot f14-cross-open
 $ADB shell input keyevent 122; sleep 1                      # Home
-$ADB shell input keycombination $CTRL 46; sleep 1           # Ctrl+G: go to line
+ctrl g; sleep 1           # Ctrl+G: go to line
 txt "3"; key enter; sleep 3                                 # line 3 = print(greet())
 $ADB shell input keyevent 122; sleep 1                      # Home
 for i in 1 2 3 4 5 6; do $ADB shell input keycombination $SHIFT 22; sleep 0.3; done   # Shift+Right x6: at the call
@@ -134,9 +134,13 @@ CARET=$(grep -o 'Ln [0-9]*, Col [0-9]*' "$OUT/cxcaret.xml" 2>/dev/null | head -1
 # THE SELECTION, NOT ONLY THE LINE. The status bar carries the symbol the app has under the caret as well as the position,
 # so the row asks the app both questions: line 3, and the symbol 'greet'. A caret on the right line with the wrong word
 # selected renames the wrong thing, which is why the line alone is not the assertion.
+# THE SYMBOL IS READ FROM THE STATUS BAR, NOT FROM THE DUMP. 'greet' appears in the buffer text as well, so a grep over the
+# whole dump passes on a caret sitting in line 1 - which is what the first cut of this assertion did. And there is ONE case
+# clause now: the first cut left the original NO-SIGNAL branch after a new "*) : ;;" arm, and bash takes the first matching
+# arm, so the assertion could never fire at all.
+STATUS=$(grep -o 'text="[^"]*Ln [0-9]*, Col [0-9]*[^"]*"' "$OUT/cxcaret.xml" 2>/dev/null | head -1)
 case "$CARET" in
-  "Ln 3"*) grep -q 'greet' "$OUT/cxcaret.xml" || CARET="$CARET without greet under the caret" ;;
-  *) : ;;
+  "Ln 3"*) case "$STATUS" in *greet*) : ;; *) CARET="$CARET with no symbol under the caret" ;; esac ;;
   *)
     WHY="the caret never reached line 3 of app.py - the status bar read '${CARET:-nothing}' after Ctrl+G and the line number - so no rename was requested and nothing below was measured"
     resn F14-RENAME-CROSS "renaming a call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone" "$WHY"
@@ -193,7 +197,7 @@ tapt h '^ *lib\.py$'; sleep 5; shot f14-tab-lib-open
 ctrl p; sleep 2
 tapt i '^ *app\.py$'; sleep 5; shot f14-tab-app-open
 $ADB shell input keyevent 122; sleep 1
-$ADB shell input keycombination $CTRL 46; sleep 1           # Ctrl+G
+ctrl g; sleep 1           # Ctrl+G
 txt "3"; key enter; sleep 3
 $ADB shell input keyevent 122; sleep 1
 for i in 1 2 3 4 5 6; do $ADB shell input keycombination $SHIFT 22; sleep 0.3; done
@@ -220,7 +224,7 @@ tapt k '^ *app\.py$'; sleep 5; shot f14-tabc-app-open
 pull lib.py tabc-lib-before.py
 C0=$(grep -c 'id=replace.skip' "$OUT/logcat-full.txt" || true)
 $ADB shell input keyevent 122; sleep 1
-$ADB shell input keycombination $CTRL 46; sleep 1
+ctrl g; sleep 1
 txt "3"; key enter; sleep 3
 $ADB shell input keyevent 122; sleep 1
 for i in 1 2 3 4 5 6; do $ADB shell input keycombination $SHIFT 22; sleep 0.3; done
