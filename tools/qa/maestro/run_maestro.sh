@@ -44,8 +44,10 @@ sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 res()   { local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  [ "${PICKER_USED:-0}" = 1 ] && set -- "$1" "$2" "$3" "${4:+$4; }picker $(picker_cell)"
   echo "| $1 | $2 | $r | $4 |" >> "$R"; echo "$1 $r $4"; row_window_close; }
 resm()  { local r=MANUAL; alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL
+  [ "${PICKER_USED:-0}" = 1 ] && set -- "$1" "$2" "$3" "${4:+$4; }picker $(picker_cell)"
   echo "| $1 | $2 | $r | $4 |" >> "$R"; echo "$1 $r $4"; row_window_close; }
 flow()  { local id=$1 f=$2
   ( cd "$HERE" && maestro test --format JUNIT --output "$OUTABS/junit/$id.xml" \
@@ -71,6 +73,20 @@ PYX
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 ADB=${ADB:-adb}
 . "$(cd "$(dirname "$0")" && pwd)/../lib/safpick.inc.sh"   # the picker scroll: the list's own bounds and movement, not a coordinate and a count
+. "$(cd "$(dirname "$0")" && pwd)/../lib/editor_point.inc.sh"   # the editor tap point, read from the dump instead of 400 600
+
+# THE TERMINAL PANE'S POINT COMES FROM THE TERMINAL'S OWN HEADER, not from 540 1900 - a point in a 1080x2400 screen. The
+# header the app draws ('Terminal 1/1') is in the dump and the pane is below it, which is the derivation qa_touch.sh
+# already uses. When the header is not on screen nothing is tapped and TERM_TAP_WHY says so, rather than the tap landing
+# in whatever happens to be at that coordinate.
+TERM_TAP_WHY=""
+tap_terminal() { # dump name -> 0 when the pane was tapped, 1 with TERM_TAP_WHY
+  TERM_TAP_WHY=""
+  local xy
+  if xy=$(tap_text "$1" 'Terminal [0-9]+/[0-9]+'); then adb shell input tap ${xy% *} $((${xy#* }+200)); return 0; fi
+  TERM_TAP_WHY="the dump carried no 'Terminal n/m' header, so the terminal pane was not tapped"
+  return 1
+}
 ime()  { adb shell dumpsys input_method 2>/dev/null | grep -m1 mServedView; }
 
 adb install -r -t "$APK" >/dev/null || { echo "| install | APK install | FAIL | adb install failed |" >> "$R"; exit 1; }
@@ -99,8 +115,8 @@ V=$(adb shell cat /sdcard/Download/m_touch.txt 2>/dev/null | tr -d '\r')
 res MA02 "tapping the terminal body focuses it; typed command runs in the shell ('$V')" $([ "$rc" = 0 ] && [ "$V" = "TOUCH_MARK" ] && echo 1 || echo 0) "maestro rc=$rc; file /sdcard/Download/m_touch.txt"
 
 # ---------------------------------------------------------------- flow 03: tap editor refocus (user bug)
-fresh clear; adb shell input tap 400 600; sleep 1; txt "abc"; S0=$(status b0)
-ctrl j; sleep 3; adb shell input tap 540 1900; sleep 2
+fresh clear; tap_editor m03; sleep 1; txt "abc"; S0=$(status b0)
+ctrl j; sleep 3; tap_terminal m03t; sleep 2
 rc=$(flow 03 03_editor_refocus.yaml); sleep 1
 dump f03 >/dev/null; S1=$(status f03); T=$(grep -c 'abcback' "$OUT/f03.xml")
 res MA03 "tap on the editor takes focus back from the terminal (text 'abcback', status '$S0' -> '$S1')" $([ "$rc" = 0 ] && [ "$T" -ge 1 ] && echo 1 || echo 0) "maestro rc=$rc; abcback nodes=$T; see shots/03"
@@ -132,7 +148,7 @@ UP=$([ "$(sha1sum "$OUT/05-h0.png"|cut -c1-12)" != "$(sha1sum "$OUT/05-h1.png"|c
 res MA05 "finger drag scrolls a 300-line document opened through SAF (opened=$OPENED, screens differ=$UP)" $([ "$rc" = 0 ] && [ "$OPENED" -ge 1 ] && [ "$UP" = 1 ] && echo 1 || echo 0) "maestro rc=$rc; see shots/05"
 
 # ---------------------------------------------------------------- flow 06: tab switching by touch
-fresh clear; adb shell input tap 400 600; sleep 1; txt "tabone"; ctrl n; txt "tabtwo"; ctrl n; txt "tabthree"; sleep 1
+fresh clear; tap_editor m06; sleep 1; txt "tabone"; ctrl n; txt "tabtwo"; ctrl n; txt "tabthree"; sleep 1
 shot 06-tabs
 rc=$(flow 06 06_tabs_touch.yaml); sleep 1
 dump f06 >/dev/null; T1=$(grep -c 'tabone' "$OUT/f06.xml"); T3=$(grep -c 'tabthree' "$OUT/f06.xml")
@@ -140,7 +156,7 @@ res MA06 "tapping the first tab switches to it ('tabone' nodes $T1, 'tabthree' n
 resm MA06b "tab strip shows the tapped tab as selected (judge shots/06/g06-after-tap.png)" 1 "screenshot"
 
 # ---------------------------------------------------------------- flow 07: palette row tap
-fresh clear; adb shell input tap 400 600; sleep 1; txt "wrap me"; sleep 1
+fresh clear; tap_editor m07; sleep 1; txt "wrap me"; sleep 1
 B=$(sha); cshift p; sleep 2
 rc=$(flow 07 07_palette_touch.yaml); sleep 2
 A=$(sha); PAL=$(texts f07 >/dev/null; grep -c 'wrap' "$OUT/f07.xml")
@@ -161,7 +177,7 @@ dump f08 >/dev/null; PY=$(grep -c 'Python' "$OUT/f08.xml"); P5=$(grep -c 'p5.py'
 res MA08 "tapping the p5.py tree row opens it (tree nodes $TREE, Python status $PY, p5.py nodes $P5)" $([ "$rc" = 0 ] && [ "$PY" -ge 1 ] && echo 1 || echo 0) "maestro rc=$rc; see shots/08"
 
 # ---------------------------------------------------------------- flow 09: rotate with content
-fresh clear; adb shell input tap 400 600; sleep 1; txt "rotate"; S0=$(status r0)
+fresh clear; tap_editor m08; sleep 1; txt "rotate"; S0=$(status r0)
 rc=$(flow 09 09_rotate.yaml); sleep 2
 dump f09 >/dev/null; S1=$(status f09); RT=$(grep -c 'rotate' "$OUT/f09.xml")
 res MA09 "rotate to landscape and back keeps the text ('rotate' nodes $RT, status '$S0' -> '$S1')" $([ "$rc" = 0 ] && [ "$RT" -ge 1 ] && echo 1 || echo 0) "maestro rc=$rc; see shots/09"
