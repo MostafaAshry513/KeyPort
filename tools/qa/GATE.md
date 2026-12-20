@@ -510,6 +510,12 @@ with the run that showed the row cannot be driven - and the step counts the ones
 So a red gate cannot be greened by deleting a line from `gate_entry.json`: the line is the only thing that says the
 member was ever accounted for, and its absence is the finding.
 
+`landscape_rows.sh` and `fold_rows.sh` are the scripts the gate does not run, so they have no entry here and their
+absence is not that red: they run in their own jobs (`qa-landscape.yml`, and `qa-gate.yml`'s second emulator), and their
+evidence lives in those runs and is certified in `CERTIFICATE.md` - the tree column's rows are certified there, under the
+ids `landscape_rows.sh` emits from its geometry suffix, and never in `gate_entry.json`, so a reader looking for them should
+not go to the entry file.
+
 A GATE RUN AND A SOLO DO NOT CERTIFY THE SAME WAY, and a member can be certifiable by one and not the other. The gate
 mints an entry from the run's own build-guard record - it never reads the ledger's `Tested build:` line - so any member
 can be gate-certified whether or not its ledger names its apk. A solo run is merged by `qa-multi.yml`, which refuses a
@@ -579,7 +585,7 @@ did not define (`lib_closure_check`), the driver parsed nodes with a pattern tha
 attribute (`window_lint`'s ratchet), and it took the first of several candidates with nothing refusing the choice
 (`first_of_many_check`). None was a product finding and all three were real. The set below is what reads a driver; run it
 before sending one rather than after the integrator's prepush finds them one at a time. `prepush.py` runs the whole
-registry (119 subjects), and every check here is in it except the three named at the end, which run in their own jobs.
+registry in `host_all.py`'s `CHECKS`, and every check here is in it except the three named at the end, which run in their own jobs.
 
 | check | what it catches in a driver |
 | --- | --- |
