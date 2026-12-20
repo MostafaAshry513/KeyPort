@@ -44,6 +44,10 @@ CHECKS = [
     # THE COMMIT IDENTITY, IN THE GATE AND IN PREPUSH. The rule has been recorded since 2026-11-29 and nothing
     # enforced it; the 2026-12-20 audit found 130 of 2426 commits on main under another author or committer. It is
     # registered here so the gate runs it and so prepush derives it (prepush imports THIS registry).
+    # A FUNCTION NAME DEFINED TWICE IN lib/*.inc.sh. Bash runs the last definition and every call site reads it, which
+    # is how text_attrs_node broke nine call sites on 2026-12-20 and how mark_written came to be copied three times.
+    ('duplicate definitions', [PY, 'tools/qa/dupdef_check.py'], {}),
+    ('duplicate definitions self-test', [PY, 'tools/qa/dupdef_selftest.py'], {}),
     ('commit identity check', [PY, 'tools/qa/commit_identity_check.py'], {}),
     ('commit identity check self-test', [PY, 'tools/qa/commit_identity_check.py', '--self-test'], {}),
     ('declaration check', [PY, 'tools/qa/declaration_check.py'], {}),
