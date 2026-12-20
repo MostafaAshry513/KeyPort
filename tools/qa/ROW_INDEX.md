@@ -30,7 +30,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-ESC | accept_rows.sh | 184 | asserting | - | - | - |
 | ACCEPT-ESC-CLOSED | accept_rows.sh | 193 | asserting | - | - | - |
 | ACCEPT-ESC-FLIP | merged_flip_rows.sh | 115 | asserting | - | - | - |
-| ACCEPT-ESC-TAP | merged_flip_rows.sh | 390 | asserting | - | FM1 | - |
+| ACCEPT-ESC-TAP | merged_flip_rows.sh | 398 | asserting | - | FM1 | - |
 | ACCEPT-FILE | accept_rows.sh | 278 | asserting | - | - | - |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 284 | asserting | - | - | - |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 286 | manual | - | - | - |
@@ -63,8 +63,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-PY-Z | accept_rows.sh | 391 | manual | - | PYK2 (proximity) | - |
 | ACCEPT-PY-Z | accept_rows.sh | 393 | asserting | - | PYK2 (proximity) | - |
 | ACCEPT-RESTART | accept_rows.sh | 175 | asserting | - | - | - |
-| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 334 | asserting | - | RP_POS_AFTER | - |
-| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 382 | asserting | - | FM1 | - |
+| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 342 | asserting | - | RP_POS_AFTER | - |
+| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 390 | asserting | - | FM1 | - |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 274 | manual | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 276 | asserting | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 249 | manual | - | - | F17b |
@@ -74,9 +74,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-SETTINGS-POPUP-TS | ts_settings_popup.sh | 138 | asserting | - | - | - |
 | ACCEPT-SIDE-BELOW | merged_flip_rows.sh | 162 | asserting | - | - | - |
 | ACCEPT-SIDE-RIGHT | merged_flip_rows.sh | 182 | asserting | - | - | - |
-| ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 265 | asserting | - | FLOORPX | - |
-| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 328 | asserting | - | TALLIDX (proximity) | - |
-| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 330 | manual | - | TALLIDX (proximity) | - |
+| ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 273 | asserting | - | FLOORPX | - |
+| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 336 | asserting | - | TALLIDX (proximity) | - |
+| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 338 | manual | - | TALLIDX (proximity) | - |
 | ACCEPT-TAB | accept_rows.sh | 239 | asserting | - | - | - |
 | ACCEPT-TAB-FLIP | merged_flip_rows.sh | 121 | asserting | - | - | - |
 | ACCEPT-TAB-LIVE | completion_ime_rows.sh | 131 | asserting | - | - | - |

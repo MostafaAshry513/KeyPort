@@ -215,7 +215,15 @@ land; sleep 3; shot rotate-popup-land
 # the same frame sequence as the hide (run 50565712739: popup-pos 01:42:44.452, popup-hide n=13 01:42:44.456,
 # finishDrawing 01:42:44.491); counting from the rotation command counted that line as "after the rotation".
 # So: find the layout-change hide inside the window, then count popup-pos STRICTLY AFTER it - zero expected.
-RP_HIDE_LINE=$(grep -n 'popup-hide n=[0-9]* reason=layout-change' "$OUT/logcat-full.txt" 2>/dev/null | awk -F: -v m="${RP_MARK:-0}" '$1 > m {print $1; exit}')
+# THE HIDE READ WAITS FOR THE LOG, IT DOES NOT SLEEP A FIXED TIME. logcat is buffered: the hide line can be
+# written four milliseconds after the popup-pos but not yet in the file when the read runs (run 50565712739: one
+# grep saw n=13, the other saw nothing, on the same file). Poll for the line, bounded: 20 tries x 0.5 s = 10 s.
+RP_HIDE_LINE=""
+for _i in $(seq 1 20); do
+  RP_HIDE_LINE=$(grep -n 'popup-hide n=[0-9]* reason=layout-change' "$OUT/logcat-full.txt" 2>/dev/null | awk -F: -v m="${RP_MARK:-0}" '$1 > m {print $1; exit}')
+  [ -n "$RP_HIDE_LINE" ] && break
+  sleep 0.5
+done
 RP_HIDE=$(awk -v l="${RP_HIDE_LINE:-0}" 'NR==l' "$OUT/logcat-full.txt" 2>/dev/null | grep -o 'popup-hide n=[0-9]* reason=[a-z-]*')
 RP_HIDE_N=$(printf '%s' "$RP_HIDE" | sed -n 's/.*popup-hide n=\([0-9]*\).*/\1/p')
 RP_HIDE_R=$(printf '%s' "$RP_HIDE" | sed -n 's/.*reason=\([a-z-]*\).*/\1/p')
