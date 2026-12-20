@@ -59,6 +59,11 @@ m=re.search(r'Ln \d+, Col \d+[^"<]{0,80}?([A-Za-z0-9-]+(?: BOM)?)\s+(CRLF|LF|CR)
 print(m.group(2) if m else 'NOFILE')
 PYF
 }
+. "$(dirname "${BASH_SOURCE[0]}")/lib/editor_point.inc.sh"   # the editor tap point, read from the dump instead of 400 700
+# THE TAP AFTER THE OPEN IS DERIVED, NOT 400 700. 400 700 is a point in a 1080x2400 screen: on another geometry it misses
+# the editor, no keyboard appears, and the row reports a status line the app never had a chance to draw. The point is now
+# the middle of the app's own CodeEditor node from a dump taken at that moment, and a dump without one taps nothing and
+# says why.
 # Open the fixture and make sure the editor is showing it. Two picker failures show up here and neither is the feature:
 # the picker can hang and leave its ANR dialog ("Files isn't responding") over the editor, which reads NOSTATUS, or it
 # can return without handing the file over, which reads NOFILE on the empty start screen. Run 47721453042 hit the second
@@ -82,7 +87,7 @@ openfix() { # file  expected-state  dump-suffix
   if [ "${OPEN_FAIL_ONCE:-0}" = 1 ] && [ -z "$3" ]; then
     : # the forced failure: leave the start screen, so the state below cannot match and the retry has to open for real
   else
-    saf_open "$1" 4; adb shell input tap 400 700; sleep 1
+    saf_open "$1" 4; tap_editor "e19tap$3" || echo "  $EDITOR_TAP_WHY" >&2; sleep 1
   fi
   # A dump that cannot be certified is not "the fixture was not open": it is a screen nobody read. It says DUMPFAIL so
   # the row reports the dump and the reason it gave, not the file it was supposed to be showing.
@@ -93,7 +98,7 @@ openfix() { # file  expected-state  dump-suffix
     tapt "anr$3" 'Wait|Close app' >/dev/null 2>&1 || true
     adb shell am force-stop com.google.android.documentsui >/dev/null 2>&1 || true
     sleep 2
-    saf_open "$1" 4; adb shell input tap 400 700; sleep 1
+    saf_open "$1" 4; tap_editor "e19tap${3}r" || echo "  $EDITOR_TAP_WHY" >&2; sleep 1
     if ! dump "e19f$3" >/dev/null; then echo "DUMPFAIL $(dump_reason)"; return; fi
     st=$(EOLSTATE "$OUT/e19f$3.xml")
   fi
