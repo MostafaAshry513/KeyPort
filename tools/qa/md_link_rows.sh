@@ -77,8 +77,11 @@ want_open
 tapt tree '^kpproj$' >/dev/null 2>&1; sleep 1
 tapt tree '^notes\.md$' || tapt tree 'notes'; sleep 3
 cshift v; sleep 5; shot mdl-preview; texts mdl-preview >/dev/null
-HAS_EX=$(grep -c 'text="example"' "$OUT/mdl-preview.xml")
-HAS_GONE=$(grep -c 'text="gone"' "$OUT/mdl-preview.xml")
+# OCCURRENCE COUNTS, not line counts: a uiautomator dump is ONE line, so `grep -c` here returns 1 for one match and
+# 1 for fifty - a number that can never be anything but 0 or 1. single_line_count_check refused it in the tree it
+# landed in, correctly: `grep -o | wc -l` counts matches and can tell the difference.
+HAS_EX=$(grep -o 'text="example"' "$OUT/mdl-preview.xml" | wc -l)
+HAS_GONE=$(grep -o 'text="gone"' "$OUT/mdl-preview.xml" | wc -l)
 res MD-LINK-CONTROL "control: the preview shows both links as their own text - 'example' ($HAS_EX) and 'gone' ($HAS_GONE) - so the taps below have something to hit" $([ "$HAS_EX" -ge 1 ] && [ "$HAS_GONE" -ge 1 ] && echo 1 || echo 0) "see mdl-preview.png"
 
 # THE TAP THAT MUST LEAVE THE APP: an http link is handed to the browser, so the resumed activity is no longer

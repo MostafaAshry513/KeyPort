@@ -353,6 +353,7 @@ object MdPreviewTest {
 
     private fun itemText(it: MdItem): String = when (it) {
         is MdItem.Image -> "[image ${it.alt}]"   // a picture is its own item now; this helper only flattens text
+        is MdItem.Checkbox -> (if (it.checked) "[x] " else "[ ] ") + flat(it.pieces)
         is MdItem.Heading -> flat(it.pieces)
         is MdItem.Para -> flat(it.pieces)
         is MdItem.Code -> it.code

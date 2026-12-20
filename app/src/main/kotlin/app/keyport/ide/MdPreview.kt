@@ -40,6 +40,13 @@ sealed class MdItem {
     /** A slice of a code block; long blocks are split so one item never holds thousands of lines. */
     data class Code(val code: String, val opensBlock: Boolean, val closesBlock: Boolean, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
     data class Bullet(val marker: String, val pieces: List<MdPiece>, override val depth: Int, override val quote: Boolean = false) : MdItem()
+
+    /**
+     * A task-list item: `- [ ] thing` / `- [x] thing`. The parser has recorded the state since it was written
+     * (MdListItem.checked), and the flattener used to turn it into a bullet whose MARKER was the literal string
+     * "[x] " - so a README's checklist previewed as punctuation instead of boxes. The pane draws a box now.
+     */
+    data class Checkbox(val checked: Boolean, val pieces: List<MdPiece>, override val depth: Int, override val quote: Boolean = false) : MdItem()
     data class TableRow(val cells: List<List<MdPiece>>, val header: Boolean, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
     data class Rule(override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
     /** The first lines of the document, drawn dimmed while the real model is being built. */
@@ -124,12 +131,15 @@ object MdFlatten {
             }
             is MdBlock.BlockQuote -> walk(b.blocks, depth + 1, true, out, docPath)
             is MdBlock.ListBlock -> b.items.forEachIndexed { i, item ->
-                val marker = when {
-                    item.checked == true -> "[x] "
-                    item.checked == false -> "[ ] "
-                    b.ordered -> "${b.start + i}. "
-                    else -> "\u2022 "
+                // a task item is a checkbox, not a bullet whose marker happens to be "[x] "
+                if (item.checked != null) {
+                    val head = item.blocks.firstOrNull()
+                    val spans = if (head is MdBlock.Paragraph) pieces(head.spans) else emptyList()
+                    out.add(MdItem.Checkbox(item.checked == true, spans, depth, quote))
+                    walk(if (head is MdBlock.Paragraph) item.blocks.drop(1) else item.blocks, depth + 1, quote, out, docPath)
+                    return@forEachIndexed
                 }
+                val marker = if (b.ordered) "${b.start + i}. " else "\u2022 "
                 // the first block of the item carries the marker; the rest hang under it
                 val first = item.blocks.firstOrNull()
                 if (first is MdBlock.Paragraph) {

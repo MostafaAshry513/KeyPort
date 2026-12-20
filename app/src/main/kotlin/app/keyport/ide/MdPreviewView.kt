@@ -162,6 +162,12 @@ object MdPreviewView {
                 modifier = Modifier.fillMaxWidth().background(Pal.panel)
                     .padding(horizontal = 8.dp)
                     .padding(top = if (it.opensBlock) 8.dp else 0.dp, bottom = if (it.closesBlock) 8.dp else 0.dp))
+            is MdItem.Checkbox -> Row(Modifier.placed(it)) {
+                // a glyph rather than a drawn Box, so the state is in the accessibility tree as text and a row
+                // can read it: \u2611 checked, \u2610 unchecked
+                Text(if (it.checked) "\u2611 " else "\u2610 ", color = if (it.checked) Pal.hi else fg, fontSize = 14.sp)
+                Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp)
+            }
             is MdItem.Bullet -> Row(Modifier.placed(it)) {
                 Text(it.marker, color = fg, fontSize = 14.sp)
                 Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp)
