@@ -1228,12 +1228,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | RT-MC-LTR | split_rows.sh | 227 | asserting | - | - | R07 |
 | RT5 | qa_features.sh | 165 | asserting | - | - | - |
 | RT6 | qa_features.sh | 168 | asserting | - | - | - |
-| SA2-NOOP | save_all_rows.sh | 166 | asserting | - | NAMED (proximity) | F01 |
-| SA2-OPEN | save_all_rows.sh | 118 | manual | - | - | F01 |
-| SA2-OPEN | save_all_rows.sh | 123 | manual | - | - | F01 |
-| SA2-OPEN | save_all_rows.sh | 129 | asserting | - | - | F01 |
-| SA2-SAVES-ALL | save_all_rows.sh | 142 | asserting | - | - | F01 |
-| SA2-SKIPS-UNTITLED | save_all_rows.sh | 156 | asserting | - | - | F01 |
+| SA2-NOOP | save_all_rows.sh | 179 | asserting | - | NAMED (proximity) | F01 |
+| SA2-OPEN | save_all_rows.sh | 131 | manual | - | - | F01 |
+| SA2-OPEN | save_all_rows.sh | 136 | manual | - | - | F01 |
+| SA2-OPEN | save_all_rows.sh | 142 | asserting | - | - | F01 |
+| SA2-SAVES-ALL | save_all_rows.sh | 155 | asserting | - | - | F01 |
+| SA2-SKIPS-UNTITLED | save_all_rows.sh | 169 | asserting | - | - | F01 |
 | SB1 | qa_touch.sh | 855 | asserting | - | AB3R | - |
 | SB2 | qa_touch.sh | 859 | asserting | - | SB1H | - |
 | SESSION-SAME | term_cwd_identity.sh | 231 | asserting | - | - | F06 |
