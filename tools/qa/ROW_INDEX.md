@@ -15,7 +15,7 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 492 carry a guard, 250 derived, 242 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 72 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+Counts, computed from the rows below: 489 carry a guard, 250 derived, 239 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 72 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
 The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1500 rows below, 715 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 764 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
@@ -786,11 +786,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MB3-CLOSE | qa_touch.sh | 654 | asserting | - | - | - |
 | MB3-OPEN | qa_touch.sh | 649 | asserting | - | - | - |
 | MC-SCROLL | fold_mc_rows.sh | 256 | asserting | - | - | - |
-| MD-IMG-CONTROL | md_image_rows.sh | 117 | asserting | - | DEV_SIZE (proximity) | - |
-| MD-IMG-DRAWN | md_image_rows.sh | 121 | asserting | - | DEV_SIZE (proximity) | - |
-| MD-IMG-ESC | md_image_rows.sh | 130 | asserting | - | - | - |
-| MD-IMG-FIXTURE | md_image_rows.sh | 101 | asserting | - | DEV_SIZE | - |
-| MD-IMG-MISSING | md_image_rows.sh | 125 | asserting | - | DEV_SIZE (proximity) | - |
+| MD-IMG-CONTROL | md_image_rows.sh | 136 | asserting | - | - | - |
+| MD-IMG-DRAWN | md_image_rows.sh | 140 | asserting | - | - | - |
+| MD-IMG-ESC | md_image_rows.sh | 149 | asserting | - | - | - |
+| MD-IMG-FIXTURE | md_image_rows.sh | 110 | asserting | - | MD_B | - |
+| MD-IMG-MISSING | md_image_rows.sh | 144 | asserting | - | - | - |
 | NAV1 | qa_touch.sh | 664 | asserting | - | P3 | - |
 | NAV2 | qa_touch.sh | 686 | asserting | - | P3 (proximity) | - |
 | NAV2 | qa_touch.sh | 688 | manual | - | NAV2NODES | - |
