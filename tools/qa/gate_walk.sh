@@ -14,7 +14,15 @@ anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 stamp_provenance || true
-adb wait-for-device
+# BOUNDED, AND IT SAYS SO. adb wait-for-device prints nothing while it waits, so an emulator that never answers makes
+# this script block forever with no output at all - which is exactly what three runs did tonight (50579941679 at 48m,
+# 50584317662 at 15m35s, 50585868478 at 30m09s, none of them ever publishing a log blob, all past the 22m42s this job
+# took when it last finished, 50458056024). A wait with no ceiling is not a wait, it is a hang.
+if ! timeout 180 adb wait-for-device; then
+  echo "FATAL: no device answered adb wait-for-device within 180s" >&2
+  printf '| GATE-DEVICE | the emulator answers adb | NO-SIGNAL: no device answered adb wait-for-device within 180s | adb wait-for-device timed out |\n' >> "$OUT/results.md"
+  exit 4
+fi
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
@@ -34,8 +42,8 @@ calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
 key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; }
-shot()  { adb exec-out screencap -p > "$OUT/$1.png"; echo "$1.png" >> "$OUT/frames.txt"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+shot()  { timeout 60 adb exec-out screencap -p > "$OUT/$1.png" || echo "shot: screencap did not answer within 60s" >&2; echo "$1.png" >> "$OUT/frames.txt"; }
+dump()  { timeout 60 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || echo "dump: uiautomator dump did not answer within 60s" >&2; timeout 30 adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 alive() { adb shell pidof $PKG >/dev/null; }
@@ -48,7 +56,7 @@ done
 frame() { shot "$1"
   if [ -s "$OUT/$1.png" ]; then resm "$2" "$3 (REQUIRED frame $1.png)" 1 "$1.png"
   else res "$2" "$3 (REQUIRED frame $1.png missing)" 0 "no frame captured"; fi; }
-tap_text() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+tap_text() { timeout 60 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || echo "tap_text: uiautomator dump did not answer within 60s" >&2; timeout 30 adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -62,7 +70,7 @@ PYX
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 skipaf() { texts af | grep -q 'Allow all files access?' && { tapt afn '^[Nn][Oo][Tt] [Nn][Oo][Ww]$'; sleep 2; }; return 0; }  # dismiss the app's all-files prompt once, never tap its Allow
 imeup() { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
-raw() { adb exec-out screencap > "$OUT/$1.raw"; }
+raw() { timeout 60 adb exec-out screencap > "$OUT/$1.raw" || echo "raw: screencap did not answer within 60s" >&2; }
 diffraw() { python3 - "$OUT/$1.raw" "$OUT/$2.raw" <<'PYX'
 import sys
 a=open(sys.argv[1],'rb').read(); b=open(sys.argv[2],'rb').read()
