@@ -127,6 +127,29 @@ class GitRemote(private val exec: (String) -> String) {
         parseLog(gitOut(dir, "log --pretty=format:%h%x1f%an%x1f%ad%x1f%s%x1e --date=short ${q(name)} --not HEAD"))
 
     /** The branch's upstream, or null when it has none: deleting the local ref leaves that remote branch alone. */
+    /**
+     * Take the last commit back and keep its content: `reset --soft HEAD~1` moves HEAD to the parent and leaves the
+     * index exactly as the commit left it, so the change is still there and still staged.
+     *
+     * `--soft` is the whole point. A `--hard` here would discard the work the user was trying to keep, and the two are
+     * one word apart in the command they read about; the row that covers this asserts the file's bytes are unchanged,
+     * which is the fact that separates them.
+     */
+    fun undoLastCommit(dir: String): Pair<Boolean, String> {
+        // The exit status is on its own marker, the same way gitOut takes it, because "the undo did not happen" has to be
+        // told apart from "the undo happened and printed nothing". A refusal here is git's own words - a root commit, a
+        // lock, an index git will not touch - and the caller reports it rather than a success it cannot vouch for.
+        val r = exec("git -C ${q(dir)} reset --soft HEAD~1 2>&1; echo KPRC=$?")
+        val i = r.lastIndexOf("KPRC=")
+        if (i < 0) return false to r
+        val code = r.substring(i + 5).trim().takeWhile { it.isDigit() }
+        return (code == "0") to r.substring(0, i)
+    }
+
+    /** False on a root commit, where HEAD~1 does not exist and git refuses the undo with its own words. */
+    fun hasParent(dir: String): Boolean =
+        try { gitOut(dir, "rev-parse --verify --quiet HEAD~1").isNotBlank() } catch (e: Throwable) { false }
+
     fun branchUpstream(dir: String, name: String): String? =
         try { gitOut(dir, "rev-parse --abbrev-ref ${q("$name@{u}")}").trim().ifEmpty { null } } catch (e: Throwable) { null }
     fun stageAll(dir: String) = git(dir, "add -A")

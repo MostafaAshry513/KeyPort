@@ -479,6 +479,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         // mistake. `-d` first: git refuses a branch whose commits are not merged, so the refusal is shown with the
         // commits it would have left behind, and a second run of the same command deletes it with `-D`.
         Cmd("Git: Delete Branch...", "") { gitDeleteBranch() },
+        // Undo is the counterpart of amend: amend rewrites the message, this takes the commit back and keeps its content.
+        // --soft only, and the document says which of the two happened.
+        Cmd("Git: Undo Last Commit (keep changes)", "") { undoLastCommitRun() },
         Cmd("Git: Stash Changes", "") { gitRun("Stash") { git.stashPush(remoteFs.cwd) } },
         Cmd("Git: Stash Pop", "") { gitRun("Stash pop") { git.stashPop(remoteFs.cwd) } },
         Cmd("Go: Current Block Range", "") { val r = foldCurrent(); toast(if (r.isEmpty()) "No enclosing block" else "Block lines $r") },
@@ -4460,6 +4463,43 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
      * Delete a local branch. The list is the local branches only: a remote branch is not this command's subject, and a
      * row that offered one would be offering a network write behind a word that says delete.
      */
+    /**
+     * Take the last commit back, keeping its content staged.
+     *
+     * Three outcomes, and the document names the one that happened rather than a success it cannot vouch for: `undone`
+     * when HEAD moved, `root` when there is no commit before it (git refuses, and its own words are shown), `refused`
+     * when HEAD did not move for any other reason. The published case carries the same warning amend does, because the
+     * undo of a pushed commit leaves the branch behind its upstream and the next plain push is refused.
+     */
+    private fun undoLastCommitRun() {
+        toast("Undo last commit...")
+        Thread {
+            try {
+                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val root = remoteFs.cwd
+                val ahead = git.unpushedCount(root)
+                val pushed = ahead == 0
+                val hadParent = git.hasParent(root)
+                val before = git.log(root, 1).firstOrNull()
+                val (accepted, out) = git.undoLastCommit(root)
+                val after = git.log(root, 1).firstOrNull()
+                // refused covers both ways this can fail: git said no (a root commit, a lock, an index it will not touch),
+                // or git said yes and HEAD did not move. The row reads this field in every case, so it is written in
+                // every case - a field only filled on the happy path leaves the row blind exactly where it is needed.
+                val result = when {
+                    !accepted && !hadParent -> "root"
+                    !accepted -> "refused"
+                    before != null && after != null && before.hash == after.hash -> "refused"
+                    else -> "undone"
+                }
+                if (perfLog) android.util.Log.i("KeyPort", "git.undo-commit result=$result pushed=$pushed ahead=${ahead ?: -1} now=${after?.hash?.take(8) ?: "none"}")
+                val note = if (pushed) "\n\nThe commit this undid was already on the server. The branch is now one commit behind its upstream, and pushing it needs --force-with-lease." else ""
+                val title = "git Undo last commit ($result${if (pushed) ": was pushed" else ""}).txt"
+                runOnUiThread { showText(title, out.ifBlank { "(no output)" } + note) }
+            } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+        }.start()
+    }
+
     private fun gitDeleteBranch() {
         Thread {
             try {

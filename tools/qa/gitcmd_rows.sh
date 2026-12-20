@@ -35,6 +35,11 @@ gitcmd_order_ok() { # newest-node  older-node -> both present, and the newest ap
   { [ -n "$1" ] && [ -n "$2" ] && [ "$1" -lt "$2" ]; } && echo 1 || echo 0; }
 gitcmd_title_ok() { # occurrences-of-title -> the document named after the hash was opened
   { [ "${1:-0}" -ge 1 ]; } && echo 1 || echo 0; }
+gitcmd_undo_ok() { # count-after count-want subject-after subject-want staged-lines bytes-before bytes-after
+  # The commit is gone (the count moved down by one and HEAD is the commit that came before it), the work is still
+  # there (something is staged) and the file's bytes are the ones it had before the undo. --soft gives all three;
+  # --hard gives the first two and fails the bytes, which is the difference the control patch runs.
+  { [ -n "$1" ] && [ "$1" = "$2" ] && [ -n "$3" ] && [ "$3" = "$4" ] && [ "${5:-0}" -ge 1 ] && [ -n "$6" ] && [ "$6" = "$7" ]; } && echo 1 || echo 0; }
 gitcmd_ref_ok() { # ref-lines want -> a branch ref is gone (0) or still there (1)
   # Counted from git for-each-ref on the server, never from the app's own words: the question this answers is whether the
   # ref is still in the repository, and the app's document cannot say that.
@@ -353,6 +358,53 @@ else
   res GITCMD-BRANCH-DELETE-UPSTREAM "deleting a tracking branch locally leaves the branch on the server (refs/heads/trk still in the bare remote) and the app names the upstream it did not touch" \
     $( [ "$(gitcmd_ref_ok "$TRKL" 0)" = 1 ] && [ "$(gitcmd_ref_ok "$TRKR" 1)" = 1 ] && [ "$(gitcmd_logline_ok "$UPL")" = 1 ] && echo 1 || echo 0 ) \
     "server: local refs/heads/trk lines=$TRKL, remote refs/heads/trk lines=$TRKR; app log 'upstream=origin/trk' x$UPL; frame gdel_trk.png"
+fi
+
+# ===== the undo route: the commit goes, its content stays, and the file's bytes are the ones it had =====
+# CASE 1, a commit nobody has. The count moves down by one, HEAD becomes the commit that came before it, something is
+# staged, and the working file's bytes are byte-for-byte what they were before the undo - which is the fact that tells
+# --soft from --hard.
+undo_setup() { # message line-to-append
+  sudo -u qa bash -c "cd /home/qa/gitcmd && printf '$2\\n' >> log.txt && git add log.txt && git commit -qm '$1'"
+}
+FILE=/home/qa/gitcmd/log.txt
+undo_run() { markl; palcmd "Git: Undo Last Commit (keep changes)"; sleep 8; }
+undo_setup "gitcmd undo target GITCMD47" five
+BYTES_B=$(sudo -u qa md5sum "$FILE" 2>/dev/null | cut -d' ' -f1)
+CNT_B=$(SRV rev-list --count HEAD 2>/dev/null)
+PREV_S=$(SRV log -1 --skip=1 --pretty=%s 2>/dev/null)
+undo_run
+BYTES_A=$(sudo -u qa md5sum "$FILE" 2>/dev/null | cut -d' ' -f1)
+CNT_A=$(SRV rev-list --count HEAD 2>/dev/null)
+SUBJ_A=$(SRV log -1 --pretty=%s 2>/dev/null)
+STAGED_A=$(SRV status --porcelain 2>/dev/null | grep -c '^[MADRC]')
+LOG_U=$(logtail | grep -c 'git.undo-commit result=undone pushed=false')
+res GITCMD-UNDO-COMMIT "undoing the last commit takes the commit back (count $CNT_B -> ${CNT_A:-?}, HEAD is the commit before it), leaves its change staged, and leaves the working file's bytes unchanged" \
+  $( [ "$(gitcmd_undo_ok "$CNT_A" "$((CNT_B - 1))" "$SUBJ_A" "$PREV_S" "$STAGED_A" "$BYTES_B" "$BYTES_A")" = 1 ] && [ "$(gitcmd_logline_ok "$LOG_U")" = 1 ] && echo 1 || echo 0 ) \
+  "server: commits $CNT_B -> ${CNT_A:-?}, HEAD subject '${SUBJ_A:-none}' (expected '${PREV_S:-none}'), staged entries=$STAGED_A, file md5 ${BYTES_B:-none} -> ${BYTES_A:-none}; app log 'undone pushed=false' x$LOG_U"
+
+# CASE 2, a commit that is already on the server. The undo still runs, and it leaves the branch one commit BEHIND its
+# upstream - the divergence the warning is about, counted on the server rather than taken from the app's words.
+undo_setup "gitcmd undo pushed GITCMD48" six
+sudo -u qa bash -c 'cd /home/qa/gitcmd && git push -q origin HEAD' >/dev/null 2>&1
+AHEAD_B=$(SRV rev-list --count '@{u}..HEAD' 2>/dev/null)
+if [ "${AHEAD_B:-x}" != 0 ]; then
+  resn GITCMD-UNDO-COMMIT-PUSHED "undoing a commit that is already on the server still takes it back, and the branch is left one commit behind its upstream" \
+    "the fixture could not put the commit on the server (rev-list @{u}..HEAD = '${AHEAD_B:-none}'), so the case was never reached"
+else
+  BYTES_PB=$(sudo -u qa md5sum "$FILE" 2>/dev/null | cut -d' ' -f1)
+  CNT_PB=$(SRV rev-list --count HEAD 2>/dev/null)
+  PREV_PS=$(SRV log -1 --skip=1 --pretty=%s 2>/dev/null)
+  undo_run
+  BYTES_PA=$(sudo -u qa md5sum "$FILE" 2>/dev/null | cut -d' ' -f1)
+  CNT_PA=$(SRV rev-list --count HEAD 2>/dev/null)
+  SUBJ_PA=$(SRV log -1 --pretty=%s 2>/dev/null)
+  STAGED_PA=$(SRV status --porcelain 2>/dev/null | grep -c '^[MADRC]')
+  BEHIND=$(SRV rev-list --count 'HEAD..@{u}' 2>/dev/null)
+  LOG_UP=$(logtail | grep -c 'git.undo-commit result=undone pushed=true')
+  res GITCMD-UNDO-COMMIT-PUSHED "undoing a published commit still takes it back and keeps its content, and the branch is left one commit behind its upstream ($BEHIND), which is the state the app says needs --force-with-lease" \
+    $( [ "$(gitcmd_undo_ok "$CNT_PA" "$((CNT_PB - 1))" "$SUBJ_PA" "$PREV_PS" "$STAGED_PA" "$BYTES_PB" "$BYTES_PA")" = 1 ] && [ "$(gitcmd_ref_ok "$BEHIND" 1)" = 1 ] && [ "$(gitcmd_logline_ok "$LOG_UP")" = 1 ] && echo 1 || echo 0 ) \
+    "server: commits $CNT_PB -> ${CNT_PA:-?}, HEAD subject '${SUBJ_PA:-none}' (expected '${PREV_PS:-none}'), staged entries=$STAGED_PA, file md5 ${BYTES_PB:-none} -> ${BYTES_PA:-none}, HEAD behind @{u} by ${BEHIND:-?}; app log 'undone pushed=true' x$LOG_UP"
 fi
 
 # The stub leg states what it is for: the mutation drops the subject field, so the two rows that read the subject must

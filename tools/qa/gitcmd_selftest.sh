@@ -49,6 +49,11 @@ ck "a ref counted differently from what was asked does not match" "$(gitcmd_ref_
 ck "an unreadable ref count never matches" "$(gitcmd_ref_ok '' 0)" 0
 ck "the app wrote the line this case is about" "$(gitcmd_logline_ok 1)" 1
 ck "no line is not the line" "$(gitcmd_logline_ok 0)" 0
+ck "an undo that kept the work: count down one, HEAD is the previous commit, something staged, same bytes" "$(gitcmd_undo_ok 2 2 prev prev 1 aaa aaa)" 1
+ck "an undo that left the count alone is not the undo" "$(gitcmd_undo_ok 3 2 prev prev 1 aaa aaa)" 0
+ck "an undo that landed on another commit is not the undo" "$(gitcmd_undo_ok 2 2 other prev 1 aaa aaa)" 0
+ck "an undo with nothing staged lost the work" "$(gitcmd_undo_ok 2 2 prev prev 0 aaa aaa)" 0
+ck "an undo that changed the file is a --hard, not this" "$(gitcmd_undo_ok 2 2 prev prev 1 aaa bbb)" 0
 ck "no such document is not an open" "$(gitcmd_title_ok 0)" 0
 
 # The format the predicate copies must still be the one the app renders (MainActivity.gitLogList()).
