@@ -146,8 +146,16 @@ saf_pick_folder() { # -> 0 when the picker finished on $FOLDER, 1 with PICK_WHY
   else
     cp "$OUT/picker-open.xml" "$OUT/picker-downloads.xml"
   fi
+  # THE PICKER'S LISTING CAN LAG THE MKDIR. DocumentsUI indexes Downloads when it opens; a folder created seconds earlier
+  # under a loaded emulator can be absent from the first listing and present in the next. Gate run 50619265878 redded both
+  # rows here with no FIXTURE row at all - the push had landed and `ls` on the device showed both files - while the same
+  # script passed solo twelve minutes earlier. Three reads, three seconds apart, and the last one is the one cited.
+  tries=0
+  while [ "$(tree_has picker-downloads "$FOLDER")" != 1 ] && [ "$tries" -lt 2 ]; do
+    tries=$((tries+1)); sleep 3; dump "picker-downloads-$tries" >/dev/null 2>&1; cp "$OUT/picker-downloads-$tries.xml" "$OUT/picker-downloads.xml" 2>/dev/null
+  done
   if [ "$(tree_has picker-downloads "$FOLDER")" != 1 ]; then
-    PICK_WHY="the picker never showed a row named $FOLDER (picker-downloads.xml; the roots list carries: $(texts picker-downloads | tr '\n' '|' | cut -c1-200))"
+    PICK_WHY="the picker never showed a row named $FOLDER after $((tries+1)) reads of its Downloads listing, $((tries*3))s apart (picker-downloads.xml; the roots list carries: $(texts picker-downloads | tr '\n' '|' | cut -c1-200))"
     return 1
   fi
   # THE DUMP THAT CARRIED THE ROW IS THE ONE JUDGED AND THE ONE CITED, AND THE WINDOW IS NAMED. This loop used to re-dump
@@ -247,7 +255,11 @@ $ADB push "$OUT/a.py" "/sdcard/Download/$FOLDER/a.py" >/dev/null 2>&1
 $ADB push "$OUT/b.py" "/sdcard/Download/$FOLDER/b.py" >/dev/null 2>&1
 $ADB push "$OUT/$PARENT_ONLY" "/sdcard/Download/$PARENT_ONLY" >/dev/null 2>&1
 FIXLIST=$($ADB shell ls "/sdcard/Download/$FOLDER" 2>/dev/null | tr -d '\r' | tr '\n' ' ')
-case "$FIXLIST" in *a.py*b.py*) : ;; *) echo "| FIXTURE | the fixture folder carries a.py and b.py | NO-SIGNAL | the push did not land: ls /sdcard/Download/$FOLDER read '$FIXLIST' |" >> "$OUT/results.md"; kill $LCPID; exit 2 ;; esac
+# A FIXTURE THAT CANNOT BE BUILT IS THE FIXTURE, NOT THE ROWS. This path used to write a NO-SIGNAL row and exit 2, so the
+# gate read "the row set failed" and the ledger read "nothing was measured" - both true and neither actionable. The row
+# is named FO-FIXTURE and it is a FAIL with the listing that produced it, so the verdict says which layer broke.
+case "$FIXLIST" in *a.py*b.py*) echo "| FO-FIXTURE | the fixture folder carries a.py and b.py | PASS | ls /sdcard/Download/$FOLDER read '$FIXLIST' |" >> "$OUT/results.md"
+  ;; *) echo "| FO-FIXTURE | the fixture folder carries a.py and b.py | FAIL | the push did not land: ls /sdcard/Download/$FOLDER read '$FIXLIST'; no row below had a subject |" >> "$OUT/results.md"; kill $LCPID; exit 0 ;; esac
 
 # ===== FO-OPEN and FO-FILE: ONE PICKER PASS, TWO ROWS. A second pass would double the cost and the risk of a picker
 # that does not come up, and the second row reads the screen the first one left: the tree it just opened. =====
