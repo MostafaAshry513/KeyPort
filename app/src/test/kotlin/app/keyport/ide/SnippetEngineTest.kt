@@ -146,6 +146,23 @@ class SnippetEngineTest {
         assertEquals("", SnippetEngine.expand("\${TM_SELECTED_TEXT}", SnippetEngine.contextFor("a.py", text, 3, selection = 3..2)).text)
     }
 
+    // ---- the remote path derives its pack from the file's extension, not the server's languageId ----
+    @Test fun aUriReachesTheSamePackAsTheSameFileLocally() {
+        // RemoteCompletion passes the document uri, so a full file:// URI has to resolve to the same pack a
+        // local path does. If it did not, a .ts over ssh would offer a different set of snippets from the same
+        // .ts opened locally - the popup defect one layer down.
+        for ((uri, lang) in mapOf(
+            "file:///sdcard/proj/app.ts" to "javascript",
+            "file:///home/qa/foo.ts" to "javascript",
+            "file:///home/qa/deploy.sh" to "shell",
+            "file:///home/qa/q.sql" to "sql",
+            "file:///sdcard/x/main.go" to "go"
+        )) {
+            assertEquals(uri, lang, Snippets.canonicalLanguage(uri))
+            assertEquals("$uri reaches the $lang pack", Snippets.forLanguage(lang), Snippets.forLanguage(Snippets.languageForFile(uri)))
+        }
+    }
+
     // ---- the popup merge: snippets beside the server's words, each text once ----
     @Test fun snippetsComeFirstAndAWordTheSnippetAlsoHasAppearsOnce() {
         // the server offers the same word a snippet has ("if"), plus two of its own

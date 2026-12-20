@@ -81,6 +81,21 @@ class RemoteCompletionLanguage(
                     publisher.addItem(SimpleCompletionItem(i.label, i.kindName, prefix.length, stripSnippet(i.insertText, i.isSnippet)).kind(kindOf(i.kind)))
                 }
             }
+            // SNIPPETS BESIDE TSSERVER'S WORDS. The local python path publishes these (PythonCompletion);
+            // this path did not, so a .ts or .js file opened over ssh got a popup that never mentioned the
+            // snippets its own language has - same editor, same pack, different popup. Same merge, so both
+            // paths answer one question: the language's snippets for the typed prefix first, a server word
+            // that is also a snippet prefix offered once as the snippet, the cap applied after the merge.
+            //
+            // THE LANGUAGE COMES FROM THE FILE'S EXTENSION, not from the server's languageId. The local path
+            // derives its pack from the name it is editing, and taking languageId here would give a .ts over
+            // ssh a different pack from the same .ts locally - the same defect one layer down. The row
+            // commits plain text because the popup cannot start a tab-stop session yet.
+            for (row in SnippetEngine.completionRows(p, Snippets.languageForFile(uri), items.map { it.label })) {
+                publisher.addItem(
+                    SimpleCompletionItem(row.label, "snippet: " + row.detail, prefix.length, row.plain).kind(CompletionItemKind.Text),
+                )
+            }
         } catch (_: Exception) {
             base.requireAutoComplete(content, position, publisher, extraArguments)
         }
