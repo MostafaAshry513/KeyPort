@@ -165,17 +165,17 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 50532333361,
-   "build_run": 50527202212,
-   "date": "2026-12-19",
-   "script_sha256": "5467a0e42c5209aafc814eb2d9c2e1d6a8ed1f4e4511e815a362770f0367f8d3",
-   "run_commit": "5e5f302b400707dc6de45c3481135bf57bd315f2",
-   "product_tree": "b2c8f90e74b1cd0383b8012c0d69003986fb3662",
-   "product_commit": "ac288676fb123c6c501ddedcd8690cdf2be3d057",
+   "passing_run": 50564642262,
+   "build_run": 50564000275,
+   "date": "2026-12-20",
+   "script_sha256": "51f6154ee95890ff7c6f35e35049043bccf7f9b845d9d5454a527c6d8c4ac1a1",
+   "run_commit": "8a5b12f6a8740158114643284190865b6828f953",
+   "product_tree": "f58ca9595a99c75623a0c0dfe38078a2ca20e245",
+   "product_commit": "8a5b12f6a8740158114643284190865b6828f953",
    "sources": [
     {
      "path": "tools/qa/caret_rows.sh",
-     "blob": "edfa3ea0305f441fe3ae720b2aebb186d32363fe"
+     "blob": "17e6f662da4fd13721c4ed4f9567f77b72700a4b"
     },
     {
      "path": "tools/qa/cold_start_split.py",
@@ -239,14 +239,14 @@
     },
     {
      "path": "tools/qa/lib/text_attrs.inc.sh",
-     "blob": "1409631bc9c8b1474143d7eef42dce30554d0fd8"
+     "blob": "e64870fbf531dcd70ec7d91b634680960bcc0fe7"
     },
     {
      "path": "tools/qa/lib/type_verified.inc.sh",
      "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
     }
    ],
-   "sources_sha256": "4e9400d6bcf6b68536057d775cc6ce427820529eb1c6f01964b685c629435696",
+   "sources_sha256": "65755ad1aac154d2a66660d031d0152bf3e2f35694bddc75aaa5a332c7371ece",
    "row_ids_sha256": "a3a95b5dc8b502d4c22d1ffa14736319770c4a19139dc8186af6249da7a6c6ae",
    "rows": {
     "pass": 33,
@@ -849,13 +849,13 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 50532319728,
-   "build_run": 50527202212,
-   "date": "2026-12-19",
+   "passing_run": 50564640573,
+   "build_run": 50564000275,
+   "date": "2026-12-20",
    "script_sha256": "a3d2de5bc9a13a166810f2293e77a18c7ff7716049acf21f51de0dbcece3a1b3",
-   "run_commit": "5e5f302b400707dc6de45c3481135bf57bd315f2",
-   "product_tree": "b2c8f90e74b1cd0383b8012c0d69003986fb3662",
-   "product_commit": "ac288676fb123c6c501ddedcd8690cdf2be3d057",
+   "run_commit": "8a5b12f6a8740158114643284190865b6828f953",
+   "product_tree": "f58ca9595a99c75623a0c0dfe38078a2ca20e245",
+   "product_commit": "8a5b12f6a8740158114643284190865b6828f953",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -895,7 +895,7 @@
     },
     {
      "path": "tools/qa/lib/text_attrs.inc.sh",
-     "blob": "1409631bc9c8b1474143d7eef42dce30554d0fd8"
+     "blob": "e64870fbf531dcd70ec7d91b634680960bcc0fe7"
     },
     {
      "path": "tools/qa/lib/type_verified.inc.sh",
@@ -906,13 +906,13 @@
      "blob": "e6a94cf618cacaa95c55696d8a8a2ab62f25cdc8"
     }
    ],
-   "sources_sha256": "9ac0276d0a272144a320e9136c9b912cd4a2b11d9af97959351b775e9dad3dc5",
+   "sources_sha256": "7f7a16302fa44db89d3b37fd7d8757e7df290667c9cc0e743c4d4cea733e55ce",
    "row_ids_sha256": "a7762f9b0b38b98a3ca82d53fb1790cfc41a65a265c42cfffec5f8962445989a",
    "rows": {
-    "pass": 24,
+    "pass": 23,
     "manual": 5,
     "fail": 0,
-    "no_signal": 0,
+    "no_signal": 1,
     "manual_ids": [
      "PTY0a",
      "PTY0a-hw",
@@ -920,9 +920,11 @@
      "PTY12-EXPLORER",
      "PTY12-KEEP"
     ],
-    "no_signal_ids": []
+    "no_signal_ids": [
+     "PTY12-PALETTE"
+    ]
    },
-   "covers": "certifies 24 measured pass(es) and names 5 judgement(s) it does not certify (PTY0a, PTY0a-hw, PTY10, PTY12-EXPLORER, PTY12-KEEP)"
+   "covers": "certifies 23 measured pass(es) and names 5 judgement(s) it does not certify (PTY0a, PTY0a-hw, PTY10, PTY12-EXPLORER, PTY12-KEEP) and 1 row(s) that measured nothing (PTY12-PALETTE)"
   },
   {
    "script": "qa_touch.sh",
