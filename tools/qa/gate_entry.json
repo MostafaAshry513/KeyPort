@@ -365,28 +365,16 @@
   },
   {
    "script": "folder_open_rows.sh",
-   "solo_jobs": 1,
-   "population": {
-    "written": 5,
-    "fail": 0,
-    "declared": 5,
-    "matched": 5
-   },
-   "rows": {
-    "pass": 5,
-    "manual": 0,
-    "fail": 0,
-    "no_signal": 0,
-    "no_signal_ids": []
-   },
    "basis": "solo",
+   "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 50501753510,
-   "build_run": 49926223227,
-   "run_commit": "872de3b3b9b3d9fa538e120a12300062dfaba629",
-   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
-   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
+   "passing_run": 50579934191,
+   "build_run": 50576241636,
+   "date": "2026-12-20",
    "script_sha256": "59f812c868339666471ce52623cfb3d797a4402782bdc77980abbba09a8bf8be",
+   "run_commit": "6e72731e1105f0c83184a8e5cabe9596f5e60033",
+   "product_tree": "4805e0aa0f230e60f098b2db35b753c2f5eff8ae",
+   "product_commit": "605eb79002ba3952fe8e9a1614cc550d49babc54",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -422,11 +410,11 @@
     },
     {
      "path": "tools/qa/lib/row_cell_text.inc.sh",
-     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+     "blob": "89aa42cf3a17daa844f68804fe97911e97fc2a14"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
-     "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
+     "blob": "626fcbd96e7278a5ee8df444ace22ba5e43314fe"
     },
     {
      "path": "tools/qa/lib/row_window.inc.sh",
@@ -434,7 +422,7 @@
     },
     {
      "path": "tools/qa/lib/rows.inc.sh",
-     "blob": "2e7fa50145f2803b21256afa92af3ecdc6b826fd"
+     "blob": "e471f9e199da0f4c7f0dc8c79f77e10003ebdbd8"
     },
     {
      "path": "tools/qa/lib/storage.inc.sh",
@@ -442,24 +430,36 @@
     },
     {
      "path": "tools/qa/lib/text_attrs.inc.sh",
-     "blob": "1409631bc9c8b1474143d7eef42dce30554d0fd8"
+     "blob": "e64870fbf531dcd70ec7d91b634680960bcc0fe7"
     }
    ],
-   "sources_sha256": "ea68985e58469c173106189fe6a50fd70ae95ac81f8bef56ea13f410e0be41fc",
+   "sources_sha256": "c0a9b36e85ef52b4539c78e9ad02a314abf11ffd16cf142a9636edec4b7016c9",
    "row_ids_sha256": "8c54aa7f03b977dc390ad3935044e02c8d90373cd17057c35b1dfde889c9d879",
-   "same_rows_as": null,
-   "date": "2026-12-19"
+   "rows": {
+    "pass": 3,
+    "manual": 0,
+    "fail": 0,
+    "no_signal": 2,
+    "manual_ids": [],
+    "no_signal_ids": [
+     "FO-OPEN",
+     "FO-FILE"
+    ]
+   },
+   "covers": "certifies 3 measured pass(es) and 2 row(s) that measured nothing (FO-OPEN, FO-FILE)"
   },
   {
    "script": "gap_rows.sh",
-   "basis": "gate-same-rows",
+   "basis": "solo",
+   "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 50458056024,
-   "build_run": 49926223227,
-   "run_commit": "37200589d13a3928b0514bbddc899273573fd5f2",
-   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
-   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
+   "passing_run": 50579937885,
+   "build_run": 50576241636,
+   "date": "2026-12-20",
    "script_sha256": "035d6888e0135d2cfbdd1071f4489bd3b71d45eb0a8e9a528c410923644a8459",
+   "run_commit": "6e72731e1105f0c83184a8e5cabe9596f5e60033",
+   "product_tree": "4805e0aa0f230e60f098b2db35b753c2f5eff8ae",
+   "product_commit": "605eb79002ba3952fe8e9a1614cc550d49babc54",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -487,11 +487,11 @@
     },
     {
      "path": "tools/qa/lib/row_cell_text.inc.sh",
-     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+     "blob": "89aa42cf3a17daa844f68804fe97911e97fc2a14"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
-     "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
+     "blob": "626fcbd96e7278a5ee8df444ace22ba5e43314fe"
     },
     {
      "path": "tools/qa/lib/row_window.inc.sh",
@@ -507,7 +507,7 @@
     },
     {
      "path": "tools/qa/lib/text_attrs.inc.sh",
-     "blob": "1409631bc9c8b1474143d7eef42dce30554d0fd8"
+     "blob": "e64870fbf531dcd70ec7d91b634680960bcc0fe7"
     },
     {
      "path": "tools/qa/lib/type_verified.inc.sh",
@@ -518,14 +518,25 @@
      "blob": "40e46cf787c855a603d66bb4d050a738ee9c7cd5"
     }
    ],
-   "sources_sha256": "f437bbdb01a318560a50005317ab3bfb67183ee4556d296bfe429c30f168cc1f",
+   "sources_sha256": "d69dc3dc0db60a0386638a0bed9aefe74f2630c48e699dfafec1603429055c25",
    "row_ids_sha256": "9b066e53bb5788a202953d9c697fd648a6d8159ed20ce77d329ef2ebf6bb5940",
-   "same_rows_as": 50275249880,
-   "date": "2026-12-19",
-   "review_by": "2027-01-07",
-   "no_signal_ids": [
-    "GAP-FS-REVOKE"
-   ]
+   "rows": {
+    "pass": 24,
+    "manual": 5,
+    "fail": 0,
+    "no_signal": 1,
+    "manual_ids": [
+     "GAP-FS-PROMPT-PORT",
+     "GAP-FS-DENIED-PORT",
+     "GAP-FS-PORT-NOTERM",
+     "GAP-FS-LAND-PANES",
+     "GAP-FS-BANNER-GRANTED"
+    ],
+    "no_signal_ids": [
+     "GAP-FS-REVOKE"
+    ]
+   },
+   "covers": "certifies 24 measured pass(es) and names 5 judgement(s) it does not certify (GAP-FS-PROMPT-PORT, GAP-FS-DENIED-PORT, GAP-FS-PORT-NOTERM, GAP-FS-LAND-PANES, GAP-FS-BANNER-GRANTED) and 1 row(s) that measured nothing (GAP-FS-REVOKE)"
   },
   {
    "script": "gate_walk.sh",
