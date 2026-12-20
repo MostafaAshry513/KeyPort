@@ -215,6 +215,38 @@ for m in re.finditer(r'<node [^>]*>',x):
 sys.exit(1)
 PYX
 }
+# THE EDITOR TAP POINT IS DERIVED FROM THE SCREEN, NOT A CONSTANT (todo-01MA728AN4KWDK7F0FEJESTBCP). 540 600 is a
+# point in a 1080x2400 screen: right there, and a red on the app anywhere else, because a tap that misses the editor
+# never raises the keyboard and the row then reports a product failure for a device size. The editor column is the span
+# the status bar reports - it starts right of the rail - and the editor's height is between the tab strip and that status
+# bar, so the point is the middle of those two readings, both taken from one dump. Two text readings, no constant, and
+# the row prints what it derived so a wrong derivation is visible as numbers.
+editor_point() { # dump name; sets EP_X, EP_Y, EP_EV, or EDITOR_POINT_WHY and returns 1
+  EDITOR_POINT_WHY=""
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  local out
+  out=$(python3 - "$OUT/$1.xml" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read()
+def find(pat):
+    for m in re.finditer(r'<node(?:[^>"\']|"[^"]*"|\'[^\']*\')*>',x):
+        n=m.group(0)
+        t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n)
+        s=(t.group(1) if t else '')+(d.group(1) if d else '')
+        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+        if b and re.search(pat,s): return tuple(map(int,b.groups()))
+    return None
+st=find(r'Ln \d+, Col \d+')
+tab=find(r'[A-Za-z0-9_.-]+\.(py|kt|js|sh|txt|md|java|c|rs|go|sql)\b')
+if not st or not tab:
+    print('MISSING '+('status ' if not st else '')+('tab' if not tab else '')); sys.exit(1)
+print('%d %d tab=[%d,%d][%d,%d] status=[%d,%d][%d,%d]' % ((st[0]+st[2])//2, (tab[3]+st[1])//2,
+      tab[0],tab[1],tab[2],tab[3], st[0],st[1],st[2],st[3]))
+PYX
+) || { EDITOR_POINT_WHY="the screen does not carry both readings the point is derived from (${out:-no dump written}), so nothing was tapped"; return 1; }
+  EP_X=${out%% *}; local rest=${out#* }; EP_Y=${rest%% *}; EP_EV=${rest#* }
+}
+
 # v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
 fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; adb shell uiautomator dump /sdcard/fg.xml >/dev/null 2>&1; adb exec-out cat /sdcard/fg.xml 2>/dev/null | grep -o 'package="[^"]*"' | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
 fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
@@ -503,14 +535,22 @@ res TT4 "with the terminal hidden, tapping the editor attaches the IME to the ed
 # keyboard up after one tap in both geometries - the red belonged to the reading point, not to the app. The keyboard
 # is read here, in its own file, after this row's own tap, bounded to five attempts like TT4, and the last read is
 # printed with the served view.
-T5W=0; IMS=0; for i in $(seq 1 5); do
-  adb shell input tap 540 600; sleep 1
+# THE POINT IS DERIVED PER ATTEMPT: the keyboard appearing moves the editor's bottom edge, and a point derived from the
+# screen before it appeared is the right point for the tap that brings it up, not for the next attempt.
+T5W=0; IMS=0; T5WHY=""; EP_EV=""; EP_X=""; EP_Y=""
+for i in $(seq 1 5); do
+  if ! editor_point tt5point; then T5WHY="$EDITOR_POINT_WHY"; break; fi
+  adb shell input tap $EP_X $EP_Y; sleep 1
   adb shell dumpsys input_method > "$OUT/ime-ed-shown.txt"
   IMS=$(grep -c "mInputShown=true" "$OUT/ime-ed-shown.txt"); T5W=$i
   [ "$IMS" -ge 1 ] && break
 done
-SV5=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-ed-shown.txt")
-res TT5 "soft keyboard appears on tapping the editor (needs hw.keyboard=no; mInputShown=true count $IMS after tap $T5W of 5; served ${SV5:-none})" $([ "$IMS" -ge 1 ] && echo 1 || echo 0) "ime-ed-shown.txt"
+SV5=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-ed-shown.txt" 2>/dev/null)
+if [ -n "$T5WHY" ]; then
+  resn TT5 "soft keyboard appears on tapping the editor (needs hw.keyboard=no; mInputShown=true count $IMS after tap $T5W of 5; served ${SV5:-none})" 0 "no tap was made: $T5WHY"
+else
+  res TT5 "soft keyboard appears on tapping the editor (needs hw.keyboard=no; mInputShown=true count $IMS after tap $T5W of 5; tap ${EP_X},${EP_Y} derived from ${EP_EV}; served ${SV5:-none})" $([ "$IMS" -ge 1 ] && echo 1 || echo 0) "ime-ed-shown.txt tt5point.xml"
+fi
 # terminal switch keeps focus in the terminal (review finding on a1fa2467)
 adb shell input keycombination $CTRL $SHIFT 68; sleep 2; adb shell input keycombination $CTRL 92 2>/dev/null; sleep 0.5
 adb shell input keycombination $CTRL 93; sleep 1.5; TH=($(termhdr tt6)); G6=${TH[0]}; raw tt6; B6=$(borderblue tt6 ${TH[1]} ${TH[2]} ${TH[3]})
