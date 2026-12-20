@@ -1,5 +1,7 @@
 package app.keyport.ide
 
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
@@ -19,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -27,6 +30,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
@@ -145,9 +149,63 @@ object MdPreviewView {
             }
             is MdItem.Rule -> Text("\u2500".repeat(30), color = Color(0xFF5A5D63),
                 modifier = Modifier.placed(it).padding(vertical = 6.dp))
+            is MdItem.Image -> MdImageItem(it)
             is MdItem.Pending -> Column(Modifier.placed(it)) {
                 for (line in it.lines) Text(line, color = Pal.text2, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
             }
         }
     }
+
+    /**
+     * A markdown image. A local file is decoded at a bounded size and drawn; everything else is a labelled
+     * line rather than a broken picture, because the reason matters: a remote url is not fetched (a preview
+     * does not make network requests the user did not ask for), a data: uri is not decoded, a target outside
+     * the document's folder is named, and a file that will not decode says which path it looked at.
+     */
+    @Composable
+    private fun MdImageItem(it: MdItem.Image) {
+        val label = it.alt.ifEmpty { "image" }
+        when (val t = it.target) {
+            is MdImageTarget.Local -> {
+                val bmp = androidx.compose.runtime.remember(t.path) { decodeCapped(t.path) }
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = label,
+                        contentScale = ContentScale.FillWidth,
+                        modifier = Modifier.placed(it).fillMaxWidth().padding(vertical = 6.dp),
+                    )
+                } else {
+                    Text("[$label: cannot read ${t.path}]", color = Pal.text2, fontSize = 12.sp,
+                        modifier = Modifier.placed(it).padding(vertical = 4.dp))
+                }
+            }
+            is MdImageTarget.Remote -> Text("[$label: ${t.url} — not loaded in the preview]", color = Pal.text2, fontSize = 12.sp,
+                modifier = Modifier.placed(it).padding(vertical = 4.dp))
+            is MdImageTarget.Unsupported -> Text("[$label: ${t.why}]", color = Pal.text2, fontSize = 12.sp,
+                modifier = Modifier.placed(it).padding(vertical = 4.dp))
+            is MdImageTarget.OutsideDocument -> Text("[$label: outside this document — ${t.path}]", color = Pal.text2, fontSize = 12.sp,
+                modifier = Modifier.placed(it).padding(vertical = 4.dp))
+        }
+    }
+
+    /**
+     * Decodes at most [MAX_IMAGE_PX] on the long edge. A 12 MP photo decoded at full size is ~48 MB of heap
+     * for a row that is at most a phone screen wide, so the sample size is computed from the bounds first and
+     * the pixels are only allocated once. Returns null for a file that is not there or not an image.
+     */
+    private fun decodeCapped(path: String): android.graphics.Bitmap? {
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            var sample = 1
+            while (bounds.outWidth / sample > MAX_IMAGE_PX || bounds.outHeight / sample > MAX_IMAGE_PX) sample *= 2
+            BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private const val MAX_IMAGE_PX = 1024
 }

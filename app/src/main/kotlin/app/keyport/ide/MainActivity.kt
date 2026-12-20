@@ -4290,6 +4290,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (d.scope != "text.html.markdown") { toast("Preview works for .md files"); return }
         // Returns what to draw now (the old pane, or the top of the document on a first preview) and
         // calls back with the parsed model; a result superseded by a newer preview is dropped.
+        // the document a relative image target resolves against; the loader keeps it for the worker thread
+        previewLoader.docPath = d.uri?.path ?: d.name
         preview = previewLoader.load(d.content.toString(), preview) { preview = it }
     }
 
