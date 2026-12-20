@@ -433,10 +433,29 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
     }
 
     /**
-     * Writes the popup-pos line once the content view's own position agrees with the placement, asking again next frame
-     * while it does not. Never hides a disagreement: a content view that is still away from the placement after
-     * {@link #PLACEMENT_SETTLE_ATTEMPTS} frames is published with {@code posSrc=view-unsettled} and its own numbers, so
-     * a row reading the line sees the position the app really is at.
+     * The y the line reports: the content view's own position when it agrees with the placement, the placement when it
+     * does not. A child that never settles is not a position the app is at, so reporting it is how run 50582614654 read
+     * a flush popup as y=0.
+     */
+    public static int reportedY(int childY, int childH, int anchorY, int tolerancePx) {
+        return posSettled(childY, childH, anchorY, tolerancePx) ? childY : anchorY;
+    }
+
+    /**
+     * The height the line reports: the content view's own when it agrees, the window's own otherwise - a child that has
+     * not been laid out for the new list is still carrying the previous list's height (525 for a two-item popup in run
+     * 50579930462).
+     */
+    public static int reportedH(int childY, int childH, int anchorY, int windowH, int tolerancePx) {
+        return posSettled(childY, childH, anchorY, tolerancePx) ? childH : windowH;
+    }
+
+    /**
+     * Writes the popup-pos line, asking again next frame while the content view's own position disagrees with the
+     * placement. Never hides a disagreement: after {@link #PLACEMENT_SETTLE_ATTEMPTS} frames the line is published from
+     * the placement with {@code posSrc=anchor-unsettled}, and the child's own stale numbers go on it as
+     * {@code childY}/{@code childH}. A placement that is genuinely wrong therefore still reads wrong in {@code y} and
+     * {@code h}; what it never does is read a position the app is not at.
      */
     private void publishPlacement(final String head, final String tail, final int anchorY, final int tolerancePx, final int attempt) {
         final View content = layout == null ? null : layout.getCompletionList();
@@ -447,24 +466,27 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
             y = loc[1];
             h = content.getHeight();
         }
-        String src = "view";
-        if (y < 0) {
-            y = anchorY;
-            h = getHeight();
-            src = "anchor";
-        } else if (!posSettled(y, h, anchorY, tolerancePx)) {
-            if (attempt < PLACEMENT_SETTLE_ATTEMPTS && isShowing()) {
-                editor.postDelayed(new Runnable() {
-                    @Override
-                    public void run() {
-                        publishPlacement(head, tail, anchorY, tolerancePx, attempt + 1);
-                    }
-                }, 16);
-                return;
-            }
-            src = "view-unsettled";
+        final int childY = y, childH = h;
+        final boolean settled = posSettled(childY, childH, anchorY, tolerancePx);
+        if (!settled && attempt < PLACEMENT_SETTLE_ATTEMPTS && isShowing()) {
+            editor.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    publishPlacement(head, tail, anchorY, tolerancePx, attempt + 1);
+                }
+            }, 16);
+            return;
         }
-        final String msg = head + " y=" + y + " h=" + h + " posSrc=" + src + tail;
+        // THE PLACEMENT IS WHAT IS REPORTED WHEN THE CONTENT VIEW WILL NOT SETTLE. Publishing the child's numbers there
+        // was the second half of this defect: run 50582614654 read y=0 h=515 for a short list that had been placed
+        // flush, because the child was still reporting the window origin and the previous list's height and the line
+        // said so with posSrc=view-unsettled. The child's own numbers stay on the line as childY/childH, so a placement
+        // that is really wrong still reads wrong - it reads wrong in y and h, which is where a reader looks.
+        final String src = settled ? "view" : (childY < 0 ? "anchor" : "anchor-unsettled");
+        final int outY = reportedY(childY, childH, anchorY, tolerancePx);
+        final int outH = reportedH(childY, childH, anchorY, getHeight(), tolerancePx);
+        final String msg = head + " y=" + outY + " h=" + outH + " posSrc=" + src
+                + (settled ? "" : " childY=" + childY + " childH=" + childH) + tail;
         if (!msg.equals(lastPosLog)) {
             lastPosLog = msg;
             android.util.Log.i("KeyPort", msg);
