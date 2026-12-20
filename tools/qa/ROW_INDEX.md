@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 467 carry a guard, 240 derived, 227 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 70 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1432 rows below, 651 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 762 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 478 carry a guard, 243 derived, 235 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 70 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1439 rows below, 659 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 761 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -496,7 +496,21 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F20-HOTEXIT-TAB | run_f01_f22.sh | 1143 | manual | - | FRESH_RC (proximity) | F20 |
 | F20-HOTEXIT-TAB | run_f01_f22.sh | 1145 | asserting | - | FRESH_RC (proximity) | F20 |
 | F20-HOTEXIT-TAB-CTL | run_f01_f22.sh | 1147 | control | - | FRESH_RC (proximity) | F20 |
+| F20-ROTATE-RESUME | rotate_rows.sh | 301 | asserting | - | FRESH_RC | F20 |
+| F20-ROTATE-RESUME | rotate_rows.sh | 303 | asserting | - | KP | F20 |
+| F20-ROTATE-RESUME | rotate_rows.sh | 305 | asserting | - | KP (proximity) | F20 |
+| F20-ROTATE-RESUME | rotate_rows.sh | 307 | asserting | - | KP (proximity) | F20 |
+| F20-ROTATE-RESUME | rotate_rows.sh | 309 | asserting | - | KP (proximity) | F20 |
+| F20-ROTATE-RESUME | rotate_rows.sh | 317 | asserting | - | KP (proximity) | F20 |
+| F20-ROTATE-RESUME | rotate_rows.sh | 323 | asserting | - | KP (proximity) | F20 |
 | F20-ROTATE-RESUME | rotate_rows.sh | 329 | asserting | - | - | F20 |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 367 | asserting | - | FRESH_RC | F20 |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 369 | asserting | - | FRESH_RC (proximity) | F20 |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 371 | asserting | - | FRESH_RC (proximity) | F20 |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 373 | asserting | - | FRESH_RC (proximity) | F20 |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 375 | asserting | - | FRESH_RC (proximity) | F20 |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 378 | asserting | - | FRESH_RC (proximity) | F20 |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 382 | asserting | - | FRESH_RC (proximity) | F20 |
 | F20-ROTATE-RESUME-TAB | rotate_rows.sh | 384 | asserting | - | FRESH_RC (proximity) | F20 |
 | F20-ROTATE-RESUME-TAB-CTL | rotate_rows.sh | 386 | control | - | FRESH_RC (proximity) | F20 |
 | F20-SETTINGS-RESTORE | run_f01_f22.sh | 994 | asserting | - | TQB1 (proximity) | F20 |
@@ -787,19 +801,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PICKER-CANCEL-RELEASE | picker_guard_rows.sh | 86 | asserting | - | - | F03 |
 | PICKER-FILE-CANCEL-RELEASE | picker_guard_rows.sh | 101 | asserting | - | - | F03 |
 | PICKER-ONE-LAUNCH | picker_guard_rows.sh | 69 | asserting | - | - | F03 |
-| PICKER-ONE-LAUNCH | picker_guard_rows.sh | 72 | manual | - | - | F03 |
+| PICKER-ONE-LAUNCH | picker_guard_rows.sh | 72 | asserting | - | - | F03 |
 | PICKER-ONE-LAUNCH | picker_guard_rows.sh | 75 | asserting | - | - | F03 |
 | PICKER-RESTORE-STRANDED | picker_guard_rows.sh | 139 | asserting | - | - | F03 |
-| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 92 | manual | - | - | - |
 | PICKER-URI-ENTER | picker_initial_uri_probe.sh | 101 | manual | - | - | - |
-| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 107 | manual | - | - | - |
 | PICKER-URI-ENTER | picker_initial_uri_probe.sh | 118 | manual | - | - | - |
 | PICKER-URI-ENTER | picker_initial_uri_probe.sh | 120 | asserting | - | - | - |
 | PICKER-URI-ENTER | picker_initial_uri_probe.sh | 124 | manual | - | - | - |
 | PICKER-URI-OPEN | picker_initial_uri_probe.sh | 92 | manual | - | - | - |
 | PICKER-URI-OPEN | picker_initial_uri_probe.sh | 97 | asserting | - | - | - |
 | PICKER-URI-OPEN | picker_initial_uri_probe.sh | 99 | manual | - | - | - |
-| PICKER-URI-USE | picker_initial_uri_probe.sh | 92 | manual | - | - | - |
 | PICKER-URI-USE | picker_initial_uri_probe.sh | 100 | manual | - | - | - |
 | PICKER-URI-USE | picker_initial_uri_probe.sh | 107 | manual | - | - | - |
 | PICKER-URI-USE | picker_initial_uri_probe.sh | 114 | asserting | - | - | - |
@@ -874,10 +885,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | QP1 | qa_touch.sh | 821 | asserting | - | - | - |
 | R-ARM | qa_release.sh | 95 | asserting | - | - | - |
 | R-ARM1 | qa_release.sh | 88 | asserting | - | - | - |
-| R-ARM1 | qa_release.sh | 88 | asserting | - | - | - |
 | R-ARM1b | qa_release.sh | 89 | asserting | - | - | - |
-| R-ARM1b | qa_release.sh | 89 | asserting | - | - | - |
-| R-ARM2 | qa_release.sh | 91 | asserting | - | - | - |
 | R-ARM2 | qa_release.sh | 91 | asserting | - | - | - |
 | R-ENC | restore_enc_rows.sh | 235 | manual | - | - | - |
 | R-ENC | restore_enc_rows.sh | 237 | manual | - | - | - |
@@ -920,20 +928,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R-ENC-STATUS | restore_enc_rows.sh | 295 | asserting | - | RS (proximity) | - |
 | R-FRESH | qa_release.sh | 45 | asserting | - | FRESH_OK | - |
 | R-FRESH | qa_release.sh | 50 | asserting | - | FRESH_OK (proximity) | - |
-| R-FRESH | qa_release.sh | 50 | asserting | - | FRESH_OK (proximity) | - |
 | R-REL1 | qa_release.sh | 79 | asserting | - | - | - |
 | R-REL1 | qa_release.sh | 83 | asserting | - | - | - |
 | R-REL2 | qa_release.sh | 80 | asserting | - | - | - |
-| R-REL2 | qa_release.sh | 80 | asserting | - | - | - |
 | R-REL3 | qa_release.sh | 81 | asserting | - | - | - |
-| R-REL3 | qa_release.sh | 81 | asserting | - | - | - |
-| R-UPG1 | qa_release.sh | 68 | asserting | - | FRESH_OK (proximity) | - |
 | R-UPG1 | qa_release.sh | 68 | asserting | - | FRESH_OK (proximity) | - |
 | R-UPG1 | qa_release.sh | 72 | asserting | - | - | - |
 | R-UPG1 | qa_release.sh | 74 | asserting | - | - | - |
 | R-UPG2 | qa_release.sh | 69 | asserting | - | FRESH_OK (proximity) | - |
-| R-UPG2 | qa_release.sh | 69 | asserting | - | FRESH_OK (proximity) | - |
-| R-UPG3 | qa_release.sh | 70 | asserting | - | - | - |
 | R-UPG3 | qa_release.sh | 70 | asserting | - | - | - |
 | R01-SAF-12MB | run_f01_f22.sh | 1573 | asserting | - | - | R01a |
 | R01-SAF-12MB-TEXT | run_f01_f22.sh | 1579 | manual | - | - | R01a |
@@ -1175,10 +1177,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | REMOTE-LIST | remote_open_probe.sh | 277 | asserting | - | - | F06 |
 | REMOTE-LIST | remote_open_probe.sh | 279 | asserting | - | - | F06 |
 | REMOTE-OPEN | remote_open_probe.sh | 249 | asserting | - | - | F06 |
-| REMOTE-OPEN | remote_open_probe.sh | 259 | asserting | - | - | F06 |
-| REMOTE-OPEN | remote_open_probe.sh | 261 | asserting | - | - | F06 |
 | REMOTE-OPEN | remote_open_probe.sh | 267 | asserting | - | - | F06 |
-| REMOTE-OPEN | remote_open_probe.sh | 271 | asserting | - | - | F06 |
 | REMOTE-OPEN | remote_open_probe.sh | 274 | asserting | - | - | F06 |
 | REMOTE-OPEN | remote_open_probe.sh | 280 | asserting | - | - | F06 |
 | REMOTE-OPEN | remote_open_probe.sh | 287 | asserting | - | - | F06 |
@@ -1366,19 +1365,19 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TT6 | qa_touch.sh | 517 | asserting | - | B6 | F06 |
 | TV0 | qa_touch.sh | 323 | asserting | - | - | - |
 | TV1 | qa_touch.sh | 328 | asserting | - | LAUNCHED | - |
-| TV1 | qa_touch.sh | 329 | manual | - | LAUNCHED | - |
+| TV1 | qa_touch.sh | 329 | asserting | - | LAUNCHED | - |
 | TV1 | qa_touch.sh | 330 | asserting | - | TAP_SENT | - |
 | TV1d | qa_touch.sh | 384 | asserting | - | TAP_SENT (proximity) | - |
 | TV2 | qa_touch.sh | 351 | asserting | - | CHOOSER_STUCK | - |
-| TV2 | qa_touch.sh | 352 | manual | - | LAUNCHED | - |
+| TV2 | qa_touch.sh | 352 | asserting | - | LAUNCHED | - |
 | TV2 | qa_touch.sh | 353 | asserting | - | TAP_SENT | - |
 | TV3 | qa_touch.sh | 358 | asserting | - | TAP_SENT | - |
-| TV3 | qa_touch.sh | 359 | manual | - | LAUNCHED | - |
+| TV3 | qa_touch.sh | 359 | asserting | - | LAUNCHED | - |
 | TV3 | qa_touch.sh | 360 | asserting | - | TAP_SENT | - |
 | TV3d | qa_touch.sh | 394 | asserting | - | N1D | - |
 | TV4 | qa_touch.sh | 376 | manual | - | TAP_SENT (proximity) | - |
 | TV4 | qa_touch.sh | 377 | manual | - | TAP_SENT (proximity) | - |
-| TV5 | qa_touch.sh | 343 | manual | - | LAUNCHED | - |
+| TV5 | qa_touch.sh | 343 | asserting | - | LAUNCHED | - |
 | TV5 | qa_touch.sh | 344 | asserting | - | CHOOSER_STUCK | - |
 | TV5 | qa_touch.sh | 345 | asserting | - | CHOOSER_STUCK | - |
 | TV5d | qa_touch.sh | 390 | manual | - | N1D | - |
@@ -1391,11 +1390,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TXT-ROUTE | term_text_rows.sh | 261 | asserting | - | - | F06 |
 | TXT-ROUTE | term_text_rows.sh | 262 | manual | - | - | F06 |
 | TXT-ROUTE | term_text_rows.sh | 263 | asserting | - | - | F06 |
-| TXT-ROUTE | term_text_selftest.sh | 95 | asserting | - | - | F06 |
 | TXT-ROUTE | term_text_selftest.sh | 109 | asserting | - | - | F06 |
 | TXT0 | term_text_rows.sh | 272 | asserting | - | - | F06 |
-| TXT0 | term_text_selftest.sh | 117 | asserting | - | - | F06 |
-| TXT0 | term_text_selftest.sh | 119 | asserting | - | - | F06 |
 | TXT0 | term_text_selftest.sh | 123 | asserting | - | - | F06 |
 | TXT1 | term_text_rows.sh | 280 | asserting | - | - | F06 |
 | TXT2 | term_text_rows.sh | 287 | asserting | - | - | F06 |
@@ -1425,22 +1421,33 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | UX2-MENUSCROLL | ux2_rows.sh | 163 | manual | - | MOPEN | - |
 | UX2-MENUSCROLL-PRE | ux2_rows.sh | 159 | asserting | - | MOPEN | - |
 | UX2-SETTINGS | ux2_rows.sh | 223 | manual | - | - | - |
+| W01 | gate_walk.sh | 112 | asserting | - | - | - |
 | W01-NODES | gate_walk.sh | 114 | asserting | - | - | - |
+| W02 | gate_walk.sh | 115 | asserting | - | - | - |
 | W02-NODES | gate_walk.sh | 117 | asserting | - | - | - |
+| W03 | gate_walk.sh | 118 | asserting | - | - | - |
 | W03-NODES | gate_walk.sh | 120 | asserting | - | - | - |
+| W04 | gate_walk.sh | 121 | asserting | - | - | - |
 | W04-NODES | gate_walk.sh | 123 | asserting | - | - | - |
+| W05 | gate_walk.sh | 133 | asserting | - | - | - |
 | W05-NODES | gate_walk.sh | 135 | asserting | - | - | - |
+| W06 | gate_walk.sh | 136 | asserting | - | - | - |
 | W06-NODES | gate_walk.sh | 139 | asserting | - | - | - |
+| W07 | gate_walk.sh | 140 | asserting | - | - | - |
 | W07-NODES | gate_walk.sh | 142 | asserting | - | - | - |
+| W08 | gate_walk.sh | 144 | asserting | - | - | - |
 | W08-SETTINGS-CLOSED | gate_walk.sh | 148 | asserting | - | - | - |
 | W08-THEME-PIXELS | gate_walk.sh | 146 | asserting | - | - | - |
+| W10 | gate_walk.sh | 157 | asserting | - | - | - |
 | W10-BANNER-IME | gate_walk.sh | 159 | asserting | - | - | - |
 | W10-BANNER-IME | gate_walk.sh | 177 | manual | - | - | - |
 | W10-PTY-NONEWLINE | gate_walk.sh | 167 | manual | - | - | - |
 | W10-PTY-NONEWLINE | gate_walk.sh | 170 | asserting | - | - | - |
 | W10-PTY-NONEWLINE | gate_walk.sh | 178 | manual | - | - | - |
+| W11 | gate_walk.sh | 183 | asserting | - | - | - |
 | W11-NODES | gate_walk.sh | 185 | asserting | - | - | - |
 | W11-TERMINAL-CLOSED | gate_walk.sh | 181 | asserting | - | - | - |
+| W12 | gate_walk.sh | 192 | asserting | - | - | - |
 | W12-ARABIC-SAVED | gate_walk.sh | 201 | asserting | - | ARN | - |
 | W12-EDITOR-FOCUS | gate_walk.sh | 188 | asserting | - | - | - |
 | W13-GAP-ROWS | gate_walk.sh | 287 | asserting | - | - | - |

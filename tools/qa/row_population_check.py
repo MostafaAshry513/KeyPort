@@ -108,23 +108,9 @@ def emitter_names(lines, path=None, _seen=None):
 
     Braces inside a heredoc (the scripts embed python) are not shell structure, so a heredoc body is skipped
     whole; a one-line function is closed on its own definition line, not by the next `}` anywhere below it.
+    The names are the keys of emitter_positions(), so the two readers of "is this an emitter" cannot drift apart.
     """
-    names = _own_emitters(lines)
-    if not path:
-        return names
-    seen = _seen if _seen is not None else set()
-    seen.add(os.path.abspath(path))
-    for inc in _sourced_files(lines, path):
-        if os.path.abspath(inc) in seen:
-            continue
-        try:
-            inc_lines = strip_comments(open(inc, errors='replace').read())
-        except OSError:
-            continue
-        for n in emitter_names(inc_lines, inc, seen):
-            if n not in names:
-                names.append(n)
-    return names
+    return list(emitter_positions(lines, path, _seen).keys())
 
 
 # A script's rows are usually declared through a helper it sources: bracket_rows.sh and arabic_ime_rows.sh define no
@@ -164,6 +150,164 @@ def writes_row(line):
     return 'results.md' in line and LEDGER_WRITE.search(line) is not None
 
 
+ARG_STOP = ' \t;&|<>()'
+
+
+def _call_args(rest):
+    """The shell arguments of a call site's tail, quote-aware: `shot.png "$2" W01` -> ['shot.png', '"$2"', 'W01'].
+
+    A WRAPPER'S ID IS NOT ALWAYS ITS FIRST ARGUMENT. gate_walk.sh's frame() passes the row id as "$2" because its "$1" is
+    the screenshot name, and this reader counted only a first argument, so eleven rows that script writes unconditionally
+    entered the population as nothing at all - the reader was conservative in a way that was simply wrong about where the
+    id lives. Reading the argument at a position needs the tail split the way the shell splits it, not on whitespace: a
+    quoted argument may hold spaces, and a redirection is not an argument.
+    """
+    args, buf, q, i = [], '', None, 0
+    while i < len(rest):
+        ch = rest[i]
+        if q:
+            buf += ch
+            if ch == q:
+                q = None
+            i += 1
+            continue
+        if ch in ('"', "'"):
+            q = ch
+            buf += ch
+            i += 1
+            continue
+        if ch == '\\' and i + 1 < len(rest):
+            buf += rest[i:i + 2]
+            i += 2
+            continue
+        if ch in '<>':
+            if buf.isdigit():          # 2> is a file descriptor, not an argument
+                buf = ''
+            break
+        if ch in ARG_STOP:
+            if buf:
+                args.append(buf)
+                buf = ''
+            if ch in ';&|()':
+                break
+            i += 1
+            continue
+        buf += ch
+        i += 1
+    if buf:
+        args.append(buf)
+    return args
+
+
+ID_PARAM = re.compile(r'^\$(?:(\d+)|\{(\d+)\})$|^"\$(?:(\d+)|\{(\d+)\})"$')
+
+
+def _id_param(arg):
+    """The position this argument forwards, when it is a bare positional parameter: `"$2"` -> 2, else None.
+
+    THE WHOLE POINT OF THE WIDENING IS WHAT THIS RETURNS None FOR. A wrapper that builds the id ("$1-CTRL"), or passes a
+    literal, or passes a variable that is not the caller's own parameter, does not forward the caller's row: its call
+    sites declare nothing, and that is the answer, not a guess.
+    """
+    m = ID_PARAM.match(arg or '')
+    if not m:
+        return None
+    return int(next(g for g in m.groups() if g))
+
+
+def _func_bodies(lines):
+    """[(name, body_lines)] for every function in these lines, heredoc bodies skipped whole."""
+    funcs, cur, depth, body, heredoc = [], None, 0, [], None
+    for line in lines:
+        if heredoc:
+            if line.strip() == heredoc:
+                heredoc = None
+            continue
+        h = HEREDOC.search(line)
+        if cur is None:
+            m = FUNC_DEF.match(line)
+            if not m:
+                continue
+            cur, body = m.group(1), [line]
+            depth = line.count('{') - line.count('}')
+            if depth <= 0:
+                funcs.append((cur, list(body)))
+                cur = None
+            if h:
+                heredoc = h.group(1)
+            continue
+        body.append(line)
+        depth += line.count('{') - line.count('}')
+        if depth <= 0:
+            funcs.append((cur, list(body)))
+            cur, body = None, []
+            continue
+        if h:
+            heredoc = h.group(1)
+    return funcs
+
+
+def emitter_positions(lines, path=None, _seen=None, extra=None):
+    """{emitter name: the argument position its own id arrives in}.
+
+    THE POSITION COMES FROM THE WRAPPER'S OWN BODY, not from a table someone maintains: a function that calls an emitter
+    with a bare positional parameter at that emitter's id position declares the caller's row at that position. The
+    fixpoint makes a wrapper of a wrapper work without a second name written by hand, and the two shapes that must NOT
+    count are excluded by construction rather than by a list:
+      - a helper that builds the id ("$1-CTRL") forwards no bare parameter, so it has no position and declares nothing;
+      - a helper that passes a literal at the id position has no position either, so its call sites declare nothing.
+    A function that forwards different positions to different emitters has no single answer, so it has none: silence is
+    the honest reading, and inventing one would put rows in the index that no call site writes.
+    """
+    funcs = _func_bodies(lines)
+    pos = {name: 1 for name, body in funcs if any(writes_row(l) for l in body)}
+    # A CALLER MAY KNOW EMITTERS THIS FILE CANNOT SEE. doc_rows_check carries a floor of emitter names for the scripts
+    # whose emitter is only defined at run time (a heredoc they write out and source), and a wrapper that forwards into
+    # one of those is a declaration in exactly the same sense. Seeding the floor here is what keeps grammar_row's
+    # F13-TS/F13-YAML rows visible: it calls `row "$1"`, `row` is the floor's, and without it the wrapper resolved to no
+    # position and two ids that had been in the index since the file landed disappeared from it.
+    for name, k in (extra or {}).items():
+        pos.setdefault(name, k)
+    if path:
+        seen = _seen if _seen is not None else set()
+        seen.add(os.path.abspath(path))
+        for inc in _sourced_files(lines, path):
+            if os.path.abspath(inc) in seen:
+                continue
+            try:
+                inc_lines = strip_comments(open(inc, errors='replace').read())
+            except OSError:
+                continue
+            for n, k in emitter_positions(inc_lines, inc, seen).items():
+                pos.setdefault(n, k)
+    changed = True
+    while changed:
+        changed = False
+        for name, body in funcs:
+            if name in pos:
+                continue
+            ks = set()
+            for line in body:
+                if line.lstrip().startswith('#'):
+                    continue
+                for callee in pos:
+                    for m in re.finditer(r'(?<![\w.-])' + re.escape(callee) + r'\s+(.*)$', line):
+                        args = _call_args(m.group(1))
+                        k = pos[callee]
+                        # `"$@"` FORWARDS EVERY POSITION UNCHANGED, so it is not a disagreement: resl() calls
+                        # `res "$@"` in one branch and `resn "$1" ...` in the other, and both say the id is the first
+                        # argument. Reading $@ as "not a bare parameter" made resl declare nothing and hid the very row
+                        # this rule exists for.
+                        if len(args) >= k and args[k - 1] in ('"$@"', '$@', '"${@}"'):
+                            ks.add(k)
+                        else:
+                            ks.add(_id_param(args[k - 1]) if len(args) >= k else None)
+            if len(ks) == 1 and None not in ks:
+                pos[name] = ks.pop()
+                changed = True
+    return pos
+
+
 def _forwards(body, names):
     """True when this body calls one of NAMES with the caller's own first argument: `resnc() { precondition_row "$1" ... }`.
 
@@ -193,51 +337,13 @@ def _forwards(body, names):
 
 
 def _own_emitters(lines):
-    """Functions defined in these lines whose body appends a row to results.md, or forwards to one that does."""
-    names, cur, depth, body, heredoc = [], None, 0, [], None
-    funcs = []
-    for line in lines:
-        if heredoc:
-            if line.strip() == heredoc:
-                heredoc = None
-            continue
-        h = HEREDOC.search(line)
-        if cur is None:
-            m = FUNC_DEF.match(line)
-            if not m:
-                continue
-            cur, body = m.group(1), [line]
-            depth = line.count('{') - line.count('}')
-            if depth <= 0:
-                if writes_row(line):
-                    names.append(cur)
-                funcs.append((cur, [line]))
-                cur = None
-            if h:
-                heredoc = h.group(1)
-            continue
-        body.append(line)
-        depth += line.count('{') - line.count('}')
-        if depth <= 0:
-            if any(writes_row(b) for b in body[1:]):
-                names.append(cur)
-            funcs.append((cur, list(body)))
-            cur, body = None, []
-            continue
-        if h:
-            heredoc = h.group(1)
-    # THE FORWARDING PASS, TO A FIXPOINT: a wrapper of a wrapper is a declaration too, and the loop is what makes that true
-    # without anyone adding a second name by hand.
-    changed = True
-    while changed:
-        changed = False
-        for name, fbody in funcs:
-            if name in names:
-                continue
-            if _forwards(fbody, names):
-                names.append(name)
-                changed = True
-    return names
+    """Functions defined in these lines whose body appends a row to results.md.
+
+    The forwarding pass that used to live here is emitter_positions() now: a wrapper is an emitter when it forwards a
+    bare positional parameter into an emitter's id position, which is a fact about the wrapper's body and not about
+    whether it happens to pass "$1".
+    """
+    return [name for name, body in _func_bodies(lines) if any(writes_row(l) for l in body)]
 
 
 def _composed_id(line):
@@ -284,19 +390,39 @@ def composed_emitters(lines):
     return out
 
 
-def declared_ids(lines, emitters, composed=()):
-    """Row ids at the call sites of the emitters, plus call sites whose id is not a literal."""
+def declared_ids(lines, emitters, composed=(), positions=None):
+    """Row ids at the call sites of the emitters, plus call sites whose id is not a literal.
+
+    THE ID IS READ AT THE POSITION THAT EMITTER TAKES IT. gate_walk.sh's frame() takes the screenshot name first and the
+    row id second, so reading only a first argument saw none of its eleven rows while the script wrote every one of them;
+    a reader that cannot see where the id lives is not conservative, it is wrong about the ledger it is checking. The
+    position comes from the wrapper's own body (emitter_positions), never from a per-helper table.
+
+    A CALL SITE WHOSE ARGUMENT AT THAT POSITION IS NOT SHAPED LIKE A ROW ID CLAIMS NOTHING - a variable, a built string or
+    a prose word declares no row, and it is reported as a call site this reader could not read rather than turned into an
+    id or a status.
+    """
+    pos = positions or {}
     ids, dynamic = [], []
     for n, line in enumerate(lines, 1):
         for name in emitters:
+            k = pos.get(name, 1)
             for m in re.finditer(r'(?<![\w.])' + re.escape(name) + r'\s+(.*)$', line):
-                rest = m.group(1).strip()
-                if not rest:
+                args = _call_args(m.group(1))
+                if not args or len(args) < k or name in composed:
+                    dynamic.append((n, name))
                     continue
-                lit = re.match(r'(' + ROW_ID + r')\b', rest)
-                if lit and name not in composed:
+                arg = args[k - 1]
+                if arg[:1] in ('"', "'", '$'):
+                    dynamic.append((n, name))
+                    continue
+                # A BUILT ID AT THE CALL SITE STILL NAMES ITS BASE. `res L1$T` declares L1, and unsatisfied()'s suffix
+                # rule is what makes L1 cover the L1A/L1B rows a per-pass script writes; requiring the argument to be a
+                # whole literal id threw that away and redded a run that wrote every row it has.
+                lit = re.match(r'(' + ROW_ID + r')\b', arg)
+                if lit:
                     ids.append(lit.group(1))
-                elif re.match(r'["\'$]', rest) or name in composed:
+                else:
                     dynamic.append((n, name))
     return ids, dynamic
 
@@ -612,7 +738,8 @@ def check(script, results):
     with open(script, errors='ignore') as f:
         raw = f.read()
     lines = strip_comments(raw)
-    emitters = emitter_names(lines, script)
+    positions = emitter_positions(lines, script)
+    emitters = list(positions)
     if not emitters:
         # A script that writes rows through no function at all - a raw echo, or an emitter it only has at run time -
         # used to stop at this one message, which hid the rows behind it: the ledger could carry twenty-six and the
@@ -622,7 +749,7 @@ def check(script, results):
         defects = ['no emitter function found: no function in %s appends to results.md' % script]
         defects += ['emitted, not declared (something other than a declaration wrote it): %s' % i for i in emitted]
         return defects, 0, len(emitted), [], []
-    declared, dynamic = declared_ids(lines, emitters, composed_emitters(lines))
+    declared, dynamic = declared_ids(lines, emitters, composed_emitters(lines), positions)
     emitted = ledger_ids(results)
     # THE PROBES THE SCRIPT INVOKES DECLARE THEIR ROWS HERE TOO - see probe_rows(), which the index mode already called.
     dset, eset = set(declared) | probe_rows(script, raw), set(emitted)
@@ -714,7 +841,7 @@ res "$DYN" "not a literal id"
     # held 67 of the script's 75 rows and W14's "qa_touch:ok" certified the gap. TV0 was a raw echo, the same hole with
     # a different shape. These five cases are the control on that bug: the two shapes that hid rows must red, the
     # shape that replaced them must not, and an emitter that lives in a sourced include must be found.
-    def run_decl(text, ledger, label, expect_defects, expect_ids=(), include=None):
+    def run_decl(text, ledger, label, expect_defects, expect_ids=(), include=None, expect_declared=None):
         d = tempfile.mkdtemp()
         sp, rp = os.path.join(d, 'rows.sh'), os.path.join(d, 'results.md')
         open(sp, 'w').write(text)
@@ -725,6 +852,8 @@ res "$DYN" "not a literal id"
         defects, nd, ne, dyn, cond = check(sp, rp)
         text_of = ' '.join(map(str, defects))
         ok = len(defects) == expect_defects and all(i in text_of for i in expect_ids)
+        if expect_declared is not None:
+            ok = ok and nd == expect_declared
         cases.append((ok, label, defects, nd, ne, dyn))
 
     forward = """#!/usr/bin/env bash
@@ -748,9 +877,34 @@ res() { echo "| $1 | x | PASS | e |" >> "$OUT/results.md"; }
 helper() { res "$2" "$3" 1 "$4"; }
 helper X L2 "f" "e"
 '''
+    # THIS CASE ASSERTED THE OPPOSITE UNTIL 2026-12-20, and the inversion is the point of the position rule. `helper` passes
+    # the row id as "$2" because its "$1" is a screenshot name, so the old rule - which counted only a wrapper forwarding
+    # "$1" - saw no declaration and reported the row the call site writes as "emitted, not declared". gate_walk.sh's frame()
+    # is the same shape, and eleven of its rows entered the population as nothing. A fixture that keeps asserting the old
+    # rule is how a defect gets restored by the next person who trusts the suite.
     run_decl(indirect, head + '| L2 | f | PASS | e |\n',
-             'a wrapper that forwards something OTHER than "$1" is not a declaration - the way this rule could invent rows',
-             1, ('L2',))
+             'a wrapper that forwards the id at "$2" IS a declaration: the position comes from its own body',
+             0, (), expect_declared=1)
+    # AND THE TWO SHAPES THAT MUST STILL DECLARE NOTHING, because the rule could otherwise invent rows no call site writes.
+    suffix_wrapper = '''#!/usr/bin/env bash
+res() { echo "| $1 | x | PASS | e |" >> "$OUT/results.md"; }
+ctl() { res "$1-CTRL" "$2" 1 "$3"; }
+ctl A1 "f" "e"
+'''
+    run_decl(suffix_wrapper, head,
+             'a wrapper that builds the id forwards no bare parameter, so it declares nothing', 0, (),
+             expect_declared=0)
+    literal_wrapper = '''#!/usr/bin/env bash
+res() { echo "| $1 | x | PASS | e |" >> "$OUT/results.md"; }
+setup() { res SETUP "$2" 1 "$3"; }
+setup A1 "f" "e"
+'''
+    # THE CALL SITE DECLARES NOTHING; THE LITERAL INSIDE THE BODY IS A REAL ROW. `res SETUP` writes a row called SETUP
+    # whenever the wrapper runs, so SETUP is declared - what must not happen is the caller's A1 arriving in the population
+    # from an argument the wrapper never forwards. One declared id, and it is the literal.
+    run_decl(literal_wrapper, head,
+             'a wrapper that passes a literal at the id position declares the literal, not the caller\'s row', 1,
+             ('SETUP',), expect_declared=1)
     own = """#!/usr/bin/env bash
 resl() { if [ "$3" = 1 ]; then echo "| $1 | x | PASS | e |" >> "$OUT/results.md"; else echo "| $1 | x | MANUAL | NO-SIGNAL: $4 |" >> "$OUT/results.md"; fi; }
 resl L2 "f" 0 "e"

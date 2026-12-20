@@ -133,7 +133,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F03 file tree, quick open: 14 ids, 20 emissions
 - F04 find / replace / go to line: 8 ids, 15 emissions
 - F05 Python completion (jedi): 1 id, 1 emission
-- F06 terminal + SSH, no host-key row yet: 60 ids, 123 emissions
+- F06 terminal + SSH, no host-key row yet: 60 ids, 117 emissions
 - F06b terminal frame judgement: 1 id, 2 emissions
 - F07 SFTP browse / edit / save: 6 ids, 9 emissions
 - F08 command palette: 7 ids, 16 emissions
@@ -149,7 +149,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F17b Settings panel and IME restore: 17 ids, 41 emissions
 - F18 bracket jump, outline: 7 ids, 11 emissions
 - F19 encoding and CRLF: 6 ids, 18 emissions
-- F20 hot exit, restore, rotate: 17 ids, 22 emissions
+- F20 hot exit, restore, rotate: 17 ids, 36 emissions
 - F21 emulator build, logcat: 2 ids, 2 emissions
 - F22 CI and release: 0 ids, 0 emissions
 - R01a large file policy: 9 ids, 14 emissions
@@ -228,8 +228,8 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - tree_rows.sh: 12 of 12 ids named
 - ux1_rows.sh: 8 of 8 ids named
 - ux2_rows.sh: 7 of 7 ids named
-- 30 scripts emit ids no feature row touches at all (251 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, picker_initial_uri_probe.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
+- 30 scripts emit ids no feature row touches at all (262 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, picker_initial_uri_probe.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 47 feature rows naming 448 ids in 864 emissions; the scripts emit 872 ids in 1432 emissions, so 424 ids are named by no feature row and are listed by script above.
+Counted at this tree: 47 feature rows naming 448 ids in 872 emissions; the scripts emit 883 ids in 1439 emissions, so 435 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->

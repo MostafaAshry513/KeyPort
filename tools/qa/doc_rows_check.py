@@ -51,11 +51,41 @@ ID = re.compile(r'^[A-Z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)*$')
 KNOWN_EMITTERS = {'res', 'resm', 'resn', 'resnc', 'row'}
 
 
-def decl_re(lines, path=None):
-    """The declaration pattern for one script: every function in it that can write a row, plus `row`."""
-    import row_population_check as _rpc        # no cycle: that module imports this one only inside a function
-    names = sorted(set(_rpc.emitter_names(lines, path)) | KNOWN_EMITTERS, key=len, reverse=True)
-    return re.compile(r"(?<![A-Za-z0-9_.$-])(?:%s)\s+([A-Za-z0-9_.\-]+)" % '|'.join(re.escape(n) for n in names))
+TOKEN = re.compile(r'[A-Za-z0-9_.\-]+')
+
+
+def _rpc():
+    import row_population_check as _mod        # no cycle: that module imports this one only inside a function
+    return _mod
+
+
+def decl_positions(lines, path=None):
+    """{emitter: the argument position its own id arrives in}, derived, plus the floor.
+
+    THE SAME MAP THE POPULATION READER USES, so the index and the ledger comparison cannot disagree about where an id
+    lives. gate_walk.sh's frame() takes the screenshot name first and the row id second; reading a first argument saw none
+    of its eleven rows, and both readers said so in the same silence.
+    """
+    return _rpc().emitter_positions(lines, path, extra={n: 1 for n in KNOWN_EMITTERS})
+
+
+def call_sites(line, positions):
+    """[(start, name, the token at that emitter's id position or '')] for every emitter call on this line.
+
+    The token is the leading id-shaped run of that argument, which is how a call site that builds its id (`res L1$T`)
+    still declares its base id: the suffix rule in row_population_check.unsatisfied() is what makes L1 cover L1A and L1B.
+    A quoted argument, a variable or a position the call does not reach yields '' and declares nothing.
+    """
+    out = []
+    mod = _rpc()
+    for name in sorted(positions, key=len, reverse=True):
+        k = positions[name]
+        for m in re.finditer(r'(?<![A-Za-z0-9_.$-])' + re.escape(name) + r'\s+(.*)$', line):
+            args = mod._call_args(m.group(1))
+            arg = args[k - 1] if len(args) >= k else ''
+            t = TOKEN.match(arg)
+            out.append((m.start(), name, t.group(0) if t else ''))
+    return out
 
 
 def code_position(line, pos):
@@ -256,7 +286,7 @@ def script_rows(root):
             rel = os.path.relpath(p, root)
             lines = open(p, errors='ignore').read().split('\n')
             hd = heredoc_ranges(lines)
-            decl = decl_re(lines, p)
+            positions = decl_positions(lines, p)
 
             def generated(ln):
                 return any(a <= ln <= b for a, b in hd)
@@ -282,11 +312,10 @@ def script_rows(root):
             text = '\n'.join(lines)
             helpers = _helpers(text)
             for ln, line in enumerate(lines, 1):
-                for m in decl.finditer(line):
-                    if not code_position(line, m.start()):         # commented out, or inside a quoted string
+                for start, name, arg in call_sites(line, positions):
+                    if not code_position(line, start):            # commented out, or inside a quoted string
                         continue
-                    arg = m.group(1)
-                    if arg.startswith('"') or arg.startswith('$') or arg in ('"$1"',):
+                    if not arg or arg.startswith('$'):
                         continue
                     i = is_id(arg)
                     if not i:
@@ -302,12 +331,13 @@ def script_rows(root):
                                         'why': 'this script declares the id for real in its own body as well as '
                                                'listing it as a fixture, so the skip would hide the real row'})
                         continue
-                    call = re.match(r'(res|resm|row)$', line[max(0, m.start() - 4):m.start()].strip()) if False else None
                     kind = 'asserting'
                     # resm and resn both write MANUAL; they are one verdict under two names, and this
                     # reader used to know only the first, so every row declared through resn was
                     # invisible here and in ROW_INDEX. Counted as manual, which is what they are.
-                    if line[m.start():m.start() + 4] in ('resm', 'resn'):
+                    # THE KIND COMES FROM THE EMITTER'S NAME now, not from four characters of the line: the name is
+                    # what decides the verdict, and slicing the line at the match would read a wrapper's name instead.
+                    if name in ('resm', 'resn'):
                         kind = 'manual'
                     elif re.search(r'(CTRL|CTL)', i):
                         kind = 'control'
