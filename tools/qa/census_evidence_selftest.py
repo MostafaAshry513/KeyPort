@@ -148,6 +148,25 @@ def main():
         if f.get('classes_reported') != str(classes - 1):
             fails.append('red census: classes_reported=%r, expected %d' % (f.get('classes_reported'), classes - 1))
 
+    # THE DIRECTION DECIDES THE VERDICT, AND BOTH DIRECTIONS ARE TESTED HERE. A landing that adds tests without moving the
+    # constant is a stale number, not a lost test: it must pass and say what to set. A tree that runs fewer tests than the
+    # constant names is the failure the check exists for: it must be red. Without these two cases the split above is a
+    # claim in a comment, and the drop_class case below would pass on a census that had stopped counting methods at all.
+    p, body = run(script, classes=classes, tests=tests + 1)
+    f = fields(body)
+    if p.returncode != 0:
+        fails.append('a census with a positive delta exited %d - a stale constant is not a lost test' % p.returncode)
+    elif f.get('verdict') != 'stale':
+        fails.append('positive delta: verdict=%r, expected stale' % f.get('verdict'))
+    elif f.get('tests_reported') != str(tests + 1):
+        fails.append('positive delta: tests_reported=%r, expected %d' % (f.get('tests_reported'), tests + 1))
+    p, body = run(script, classes=classes, tests=tests - 1)
+    f = fields(body)
+    if p.returncode == 0:
+        fails.append('a census with a negative delta exited 0 - tests stopped running and the build passed')
+    elif f.get('verdict') != 'incomplete':
+        fails.append('negative delta: verdict=%r, expected incomplete' % f.get('verdict'))
+
     # THE CONTROL. Strip the record() calls: the file must not appear, or this check passes on any census at all.
     stripped = re.sub(r'^[ \t]*record\(.*\)[ \t]*$', 'pass', script, flags=re.M)
     if re.search(r'^[ \t]*record\(', stripped, flags=re.M):
@@ -182,7 +201,7 @@ def main():
 
     for m in fails:
         print('FAIL:', m)
-    print('census_evidence_selftest: 12 checks, %d failed' % len(fails))
+    print('census_evidence_selftest: 15 checks, %d failed' % len(fails))
     sys.exit(1 if fails else 0)
 
 

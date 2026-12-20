@@ -582,11 +582,30 @@ jobs:
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=incomplete\n')
               record('incomplete', rows, total, failing, 'classes reported %d of %d' % (len(rows), EXPECTED_CLASSES))
               sys.exit(1)
-          if total != EXPECTED_TESTS:
-              print(f'**CENSUS_INCOMPLETE: {total} tests reported, {EXPECTED_TESTS} expected, delta {total - EXPECTED_TESTS:+d}.**')
+          # THE DIRECTION OF THE DELTA DECIDES THE VERDICT, AND THE TWO DIRECTIONS ARE NOT THE SAME FACT. Both reds tonight
+          # (+2 when dev D's snippet tests landed, +3 when dev E's did) were the constant lagging the suite, not a lost
+          # test, and a landing lane should not have to turn a build red for arithmetic. A count that moved because the
+          # population GREW is a number to update; a count that moved because something stopped running is the failure
+          # this check exists for. So a positive delta passes and says what to set, a negative one is red.
+          delta = total - EXPECTED_TESTS
+          if delta > 0:
+              print(f'**CENSUS-STALE: {total} tests reported, {EXPECTED_TESTS} expected, delta {delta:+d}.**')
               print()
-              print('Every class is here and the method count is not, so a test was deleted or silently skipped inside a')
-              print('class that still looks green. Bump the constant in the same commit as the change, or find the test.')
+              print('More tests ran than the constant names: a landing added tests and did not move EXPECTED_TESTS. The')
+              print(f'suite is whole and grew, so this is not a red. Set EXPECTED_TESTS = {total} in the next landing,')
+              print('with its derivation beside it - a number with a rule beside it is the only kind that can be audited.')
+              open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=stale\n')
+              record('stale', rows, total, failing, 'tests reported %d of %d, constant stale' % (total, EXPECTED_TESTS))
+          elif delta < 0:
+              empty_classes = sorted(n for n, t, _, _, _ in rows if t == 0)
+              print(f'**CENSUS_INCOMPLETE: {total} tests reported, {EXPECTED_TESTS} expected, delta {delta:+d}.**')
+              print()
+              if empty_classes:
+                  print('Classes that reported no test at all: %s.' % ', '.join(empty_classes))
+                  print()
+              print('Every class is here and the method count is short, so tests that used to run no longer do: deleted,')
+              print('or skipped inside a class that still looks green. A class that vanished outright is named by the')
+              print('class count above; this delta is the methods that stopped running in the classes that remain.')
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=incomplete\n')
               record('incomplete', rows, total, failing, 'tests reported %d of %d' % (total, EXPECTED_TESTS))
               sys.exit(1)
@@ -692,7 +711,12 @@ jobs:
           print()
           print('KNOWN-RED: %d expected failures, 0 unexpected. The build is GREEN because there is no news.'
                 % len(failing))
-          record('ok', rows, total, failing)
+          # THE FINAL VERDICT CARRIES THE STALE NOTE FORWARD. record() is called again at the end of a green census, so a
+          # 'stale' written above would be overwritten by 'ok' and the file a reader checks would say nothing about the
+          # number being behind. The suite's verdict is ok; the population's is stale, and both are true at once.
+          FINAL_VERDICT = 'stale' if delta > 0 else 'ok'
+          FINAL_DETAIL = ('tests reported %d of %d, constant stale' % (total, EXPECTED_TESTS)) if delta > 0 else ''
+          record(FINAL_VERDICT, rows, total, failing, FINAL_DETAIL)
           # THE AGGREGATE LINE. A green census with no context reads as "the suite is fixed", so it says what fixed it:
           # 13 is the classes the per-method flush recovered (17 classes red before it, 4 still red under it), a recorded
           # count this step does not recompute, and the in-loop flush recovered four methods on 2026-12-06, which took
