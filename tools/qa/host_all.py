@@ -342,6 +342,11 @@ CHECKS = [
     # toy prompt "keyport$ " strips to empty, so a dead pane passed it. shell_assert reads the terminal header and the
     # pane node, both from recordings in fixtures/shell_assert/, and the fixture goes red with the old behaviour restored.
     ('shell assert self-test', ['bash', 'tools/qa/shell_assert_selftest.sh'], {}),
+    # NAMED CONDITIONS, SO A COMPLAINT CANNOT BE ABSORBED. A row that builds one verdict string, appends to it when
+    # something is wrong and then tests the string for something else has an assertion that cannot fail - three times on
+    # lsp_rename_cross_rows.sh, the last time producing a false PASS on its own CONTROL row. This fixture drives the helper
+    # that replaces the shape, and it reds if the first false condition is not the one reported.
+    ('named conditions report the first failure', ['bash', 'tools/qa/expect_selftest.sh'], {}),
     # THE TWIN OF THE CHECK ABOVE, AND IT WAS IN NO LIST EITHER. helper_defs_check catches a call with no definition
     # behind it; unassigned_reads_check catches a name that is read and nothing assigns, which is how caret_rows.sh sent
     # `input keycombination 113` for every Ctrl chord across three runs with no red anywhere in this suite. apply_patch.sh

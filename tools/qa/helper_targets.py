@@ -187,6 +187,11 @@ TARGETS = {
     # decides whether a retry may run at all has to red the fixture that drives both branches.
     'vline_retry_selftest.sh':      ('lib/vline_retry.inc.sh', 'the retry helper it drives with vline and the discard stubbed'),
     'shell_assert_selftest.sh':     ('lib/shell_assert.inc.sh', 'the shell guard it drives with the two recorded dumps as fixtures'),
+    # THE HELPER THAT RETIRES THE ASSERTION THAT COULD NOT FIRE. Three runs of lsp_rename_cross_rows.sh carried an assertion
+    # that appended a complaint to a string and then tested the string for something else, so the third run renamed 'print'
+    # to 'welcome' and its CONTROL row passed. first_failure() reports the first false condition by name; break it and the
+    # fixture reds on the case that matters - a later false shadowing an earlier one.
+    'expect_selftest.sh':           ('lib/expect.inc.sh', 'the named-condition helper it drives through eight cases, including the shadowing case'),
     # The precondition row shape and its overridable close: the fixture extracts four callers' own bodies and drives them
     # through precondition_row, so breaking it has to red the fixture.
     'row_precondition_selftest.sh': ('lib/row_precondition.inc.sh', 'the row a script writes when it could not reach its subject, driven through four callers own bodies'),

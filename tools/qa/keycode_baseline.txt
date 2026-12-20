@@ -69,11 +69,11 @@ tools/qa/landscape_rows.sh:97:72
 tools/qa/lib/panel.inc.sh:47:38
 tools/qa/lib/panel.inc.sh:64:38
 tools/qa/lib/welcome.sh:33:51
-tools/qa/lsp_rename_cross_rows.sh:135:22
-tools/qa/lsp_rename_cross_rows.sh:194:22
-tools/qa/lsp_rename_cross_rows.sh:217:22
-tools/qa/lsp_rename_cross_rows.sh:222:61
-tools/qa/lsp_rename_cross_rows.sh:244:22
+tools/qa/lsp_rename_cross_rows.sh:136:22
+tools/qa/lsp_rename_cross_rows.sh:205:22
+tools/qa/lsp_rename_cross_rows.sh:235:22
+tools/qa/lsp_rename_cross_rows.sh:240:61
+tools/qa/lsp_rename_cross_rows.sh:266:22
 tools/qa/merged_flip_rows.sh:112:123
 tools/qa/merged_flip_rows.sh:119:123
 tools/qa/merged_flip_rows.sh:126:123

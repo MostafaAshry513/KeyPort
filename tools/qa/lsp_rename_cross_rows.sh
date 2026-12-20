@@ -37,6 +37,7 @@ ADB=${ADB:-adb}
 . "$(dirname "$0")/lib/anr.inc.sh"         # crashed(): the windowed crash reader
 . "$(dirname "$0")/lib/text_attrs.inc.sh"  # text_attrs_center(): the quote-aware node reader
 . "$(dirname "$0")/lib/provenance.inc.sh"  # stamp_provenance: the ledger names its build
+. "$(dirname "$0")/lib/expect.inc.sh"      # first_failure(): named conditions, first failure reported
 # WHAT THIS SCRIPT WRITES. row_evidence_missing() treats any .xml/.png/.txt token in an evidence cell as a file the run
 # must have written, and this script's cells carry names in prose as well as frames. Declaring the outputs keeps a quoted
 # name from being read as an artifact while a frame the row names and never takes still reds.
@@ -151,18 +152,22 @@ STATUS=$(grep -o 'text="[^"]*Ln [0-9]*, Col [0-9]*[^"]*"' "$OUT/cxcaret.xml" 2>/
 # THE SYMBOL VERDICT IS ITS OWN VALUE, AND IT IS TESTED AS ONE. The first cut appended a complaint to CARET and then
 # matched CARET against "Ln 3"* - which still matched, so the symbol check could never fail. That is the third check
 # tonight that could not fire, and the reason is the same every time: the thing tested was not the thing observed.
-SYM=no; case "$STATUS" in *greet*) SYM=yes ;; esac
-case "$CARET:$SYM" in
-  "Ln 3"*:yes) : ;;
-  *)
-    WHY="the caret never reached line 3 of app.py - the status bar read '${CARET:-nothing}' after Ctrl+G and the line number - so no rename was requested and nothing below was measured"
-    [ "$SYM" = no ] && [ "${CARET#Ln 3}" != "$CARET" ] && WHY="the caret is on line 3 but 'greet' is not the symbol under it (status bar: '${STATUS:-nothing}'), so the rename would take the wrong word - run 50644714532 renamed 'print' this way and then measured a rename that touches no other file"
-    resn F14-RENAME-CROSS "renaming a call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone" "$WHY"
-    resn F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$WHY"
-    resn F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$WHY"
-    resn F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
-    printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0 ;;
-esac
+# FOUR CONDITIONS, EACH OF WHICH FAILS ON ITS OWN, AND THE FIRST FAILURE IS WHAT THE ROW REPORTS. The previous shape built a
+# verdict string, appended a complaint to it, and then tested the string for something else - three times, and the third time
+# it renamed 'print' to 'welcome' and its CONTROL row passed. first_failure() cannot absorb a complaint: every condition is
+# computed on its own line, the names are the sentences, and the row reports the first name that is false.
+LINE_OK=0; case "$CARET" in "Ln 3"*) LINE_OK=1 ;; esac
+SYM_OK=0; case "$STATUS" in *greet*) SYM_OK=1 ;; esac
+WHY=$(first_failure \
+  "the caret never reached line 3 of app.py - the status bar read '${CARET:-nothing}' after Ctrl+G and the line number - so no rename was requested and nothing below was measured" "$LINE_OK" \
+  "the caret is on line 3 but 'greet' is not the symbol under it (status bar: '${STATUS:-nothing}'), so the rename would take the wrong word - run 50644714532 renamed 'print' this way and then measured a rename that touches no other file" "$SYM_OK")
+if [ -n "$WHY" ]; then
+  resn F14-RENAME-CROSS "renaming a call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone" "$WHY"
+  resn F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$WHY"
+  resn F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$WHY"
+  resn F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 pull lib.py cx-lib-before.py; pull other.py cx-other-before.py; pull app.py cx-app-before.py
 L0=$(md5 "cx-lib-before.py"); O0=$(md5 "cx-other-before.py"); A0=$(md5 "cx-app-before.py")
 $ADB shell input keyevent 132; sleep 6                      # F2: rename (KEYCODE_F1 is 131, F2 is 132)
@@ -182,7 +187,13 @@ pull lib.py cx-lib-after.py; pull other.py cx-other-after.py; pull app.py cx-app
 L1=$(md5 "cx-lib-after.py"); O1=$(md5 "cx-other-after.py"); A1=$(md5 "cx-app-after.py")
 LIBOK=$(cmp -s "$OUT/lib-expect.py" "$OUT/cx-lib-after.py" && echo 1 || echo 0)
 OTHEROK=$([ -n "$O0" ] && [ "$O0" = "$O1" ] && echo 1 || echo 0)
-res F14-RENAME-CROSS "renaming the call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone: lib.py is the expected transform ($LIBOK expect 1), other.py keeps its md5 ($O0 -> $O1, expect equal), and app.py's own disk bytes are not this row's subject (it is renamed in the unsaved buffer; md5 $A0 -> $A1)" $([ "$LIBOK" = 1 ] && [ "$OTHEROK" = 1 ] && echo 1 || echo 0) "cmp of lib.py against the bytes the rename must produce, md5 of other.py before and after; f14-cross-open.png, f14-cross-caret.png, f14-cross-renamed.png"
+# TWO CONDITIONS, NAMED, EACH FAILING ON ITS OWN. The previous shape collapsed both into one `&&` chain, so a red said the
+# row failed and never which of the two it was - and a red that does not name its condition is the same defect as a
+# complaint absorbed by a test that was not looking at it.
+WHY=$(first_failure \
+  "lib.py on disk is not the bytes the rename must produce (cmp against lib-expect.py failed; lib.py md5 $L0 -> $L1)" "$LIBOK" \
+  "other.py changed, and renaming a call must write no other file (md5 $O0 -> $O1)" "$OTHEROK")
+res F14-RENAME-CROSS "renaming the call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone: lib.py is the expected transform ($LIBOK expect 1), other.py keeps its md5 ($O0 -> $O1, expect equal), and app.py's own disk bytes are not this row's subject (it is renamed in the unsaved buffer; md5 $A0 -> $A1)" "$([ -z "$WHY" ] && echo 1 || echo 0)" "cmp of lib.py against the bytes the rename must produce, md5 of other.py before and after${WHY:+; FIRST FAILURE: $WHY}; f14-cross-open.png, f14-cross-caret.png, f14-cross-renamed.png"
 
 # ===== F14-RENAME-CROSS-CONTROL =====
 # A name that lives in one file only. The open file is renamed in its buffer, which is not a disk write, so NO fixture
@@ -196,7 +207,14 @@ $ADB shell input keyevent 132; sleep 6                      # F2: rename (KEYCOD
 txt "y"; key enter; sleep 12; shot f14-cross-ctl-renamed
 pull lib.py ctl-lib-after.py; pull other.py ctl-other-after.py; pull app.py ctl-app-after.py
 CL1=$(md5 "ctl-lib-after.py"); CO1=$(md5 "ctl-other-after.py"); CA1=$(md5 "ctl-app-after.py")
-res F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all: lib.py, other.py and app.py all keep their md5 (lib $CL0 -> $CL1, other $CO0 -> $CO1, app $CA0 -> $CA1, expect each pair equal), so the row above cannot pass on a build that writes every file in the project" $([ -n "$CL0" ] && [ "$CL0" = "$CL1" ] && [ "$CO0" = "$CO1" ] && [ "$CA0" = "$CA1" ] && echo 1 || echo 0) "md5 of all three fixtures before and after a single-file rename; f14-cross-ctl-open.png, f14-cross-ctl-renamed.png"
+CTL_LIB=0; [ -n "$CL0" ] && [ "$CL0" = "$CL1" ] && CTL_LIB=1
+CTL_OTH=0; [ -n "$CO0" ] && [ "$CO0" = "$CO1" ] && CTL_OTH=1
+CTL_APP=0; [ -n "$CA0" ] && [ "$CA0" = "$CA1" ] && CTL_APP=1
+WHY=$(first_failure \
+  "lib.py changed under a rename that names a one-file symbol (md5 $CL0 -> $CL1)" "$CTL_LIB" \
+  "other.py changed under a rename that names a one-file symbol (md5 $CO0 -> $CO1)" "$CTL_OTH" \
+  "app.py's disk bytes changed under a rename that names a one-file symbol (md5 $CA0 -> $CA1)" "$CTL_APP")
+res F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all: lib.py, other.py and app.py all keep their md5 (lib $CL0 -> $CL1, other $CO0 -> $CO1, app $CA0 -> $CA1, expect each pair equal), so the row above cannot pass on a build that writes every file in the project" "$([ -z "$WHY" ] && echo 1 || echo 0)" "md5 of all three fixtures before and after a single-file rename${WHY:+; FIRST FAILURE: $WHY}; f14-cross-ctl-open.png, f14-cross-ctl-renamed.png"
 
 # ===== F14-RENAME-TAB =====
 # The disk said welcome and an open tab of the same file still said greet, so the next Ctrl+S on that tab put the old
@@ -224,7 +242,11 @@ shot f14-tab-switched
 $ADB shell input keycombination $CTRL 47; sleep 6           # Ctrl+S on that tab
 pull lib.py tab-lib-after.py
 TABOK=$(cmp -s "$OUT/lib-expect.py" "$OUT/tab-lib-after.py" && echo 1 || echo 0)
-res F14-RENAME-TAB "an open tab of a file the rename wrote follows the write: the app logged the refresh ($LTAB, $T0 line(s)) and saving that tab left the file byte-for-byte the renamed text ($TABOK expect 1 - a stale tab writes greet back over the rename)" $([ "$TABOK" = 1 ] && [ "${T0:-0}" -ge 1 ] && echo 1 || echo 0) "cmp of lib.py after saving its open tab against the bytes the rename must produce, and the id=rename.tabs line; f14-tab-app-open.png, f14-tab-lib-open.png, f14-tab-renamed.png, f14-tab-switched.png"
+TAB_LOGGED=0; [ "${T0:-0}" -ge 1 ] && TAB_LOGGED=1
+WHY=$(first_failure \
+  "the app logged no tab refresh at all (id=rename.tabs count $T0), so this row cannot say the open tab followed the write - it is UNMEASURED, not passing" "$TAB_LOGGED" \
+  "saving the open tab of lib.py wrote greet back over the rename, so the tab did not follow the write (cmp against lib-expect.py failed; md5 $L0 -> $L1)" "$TABOK")
+res F14-RENAME-TAB "an open tab of a file the rename wrote follows the write: the app logged the refresh ($LTAB, $T0 line(s)) and saving that tab left the file byte-for-byte the renamed text ($TABOK expect 1 - a stale tab writes greet back over the rename)" "$([ -z "$WHY" ] && echo 1 || echo 0)" "cmp of lib.py after saving its open tab against the bytes the rename must produce, and the id=rename.tabs line${WHY:+; FIRST FAILURE: $WHY}; f14-tab-app-open.png, f14-tab-lib-open.png, f14-tab-renamed.png, f14-tab-switched.png"
 
 # ===== F14-RENAME-TAB-CONTROL =====
 # The other side: a tab with an unsaved edit must be SKIPPED, named, and its file left alone. Without this the row above
@@ -248,7 +270,14 @@ C1=$(grep -c 'id=replace.skip' "$OUT/logcat-full.txt" || true)
 LSK=$(grep 'id=replace.skip' "$OUT/logcat-full.txt" | grep 'lib.py' | tail -1)
 pull lib.py tabc-lib-after.py
 M0=$(md5 "tabc-lib-before.py"); M1=$(md5 "tabc-lib-after.py")
-res F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes: replace.skip named lib.py with the unsaved token ($LSK, $C1 after $C0 before) and lib.py's md5 is unchanged ($M0 -> $M1, expect equal)" $([ "${C1:-0}" -gt "${C0:-0}" ] && echo "$LSK" | grep -q 'lib.py reason=unsaved' && [ -n "$M0" ] && [ "$M0" = "$M1" ] && echo 1 || echo 0) "the id=replace.skip line from logcat-full.txt and md5 of lib.py before and after; f14-tabc-app-open.png, f14-tabc-lib-open.png, f14-tabc-renamed.png"
+TC_SKIP=0
+if [ "${C1:-0}" -gt "${C0:-0}" ]; then printf '%s\n' "$LSK" | grep -q 'lib.py reason=unsaved' && TC_SKIP=1; fi
+TC_KEPT=0; [ -n "$M0" ] && [ "$M0" = "$M1" ] && TC_KEPT=1
+WHY=$(first_failure \
+  "the app logged no replace.skip line at all ($C1 after $C0), so nothing says a tab was considered and skipped - UNMEASURED, not passing" "$([ "${C1:-0}" -gt "${C0:-0}" ] && echo 1 || echo 0)" \
+  "a tab was skipped but not named lib.py with reason=unsaved (replace.skip: '${LSK:-nothing}'), so a user would not be told which tab was held back" "$TC_SKIP" \
+  "lib.py's bytes changed under a rename that skipped its tab (md5 $M0 -> $M1), which is the write the skip exists to prevent" "$TC_KEPT")
+res F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes: replace.skip named lib.py with the unsaved token ($LSK, $C1 after $C0 before) and lib.py's md5 is unchanged ($M0 -> $M1, expect equal)" "$([ -z "$WHY" ] && echo 1 || echo 0)" "the id=replace.skip line from logcat-full.txt and md5 of lib.py before and after${WHY:+; FIRST FAILURE: $WHY}; f14-tabc-app-open.png, f14-tabc-lib-open.png, f14-tabc-renamed.png"
 
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null
