@@ -39,14 +39,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-FLIP-ONE | completion_ime_rows.sh | 140 | asserting | - | - | - |
 | ACCEPT-FUZZY | accept_rows.sh | 222 | asserting | - | - | - |
 | ACCEPT-IME-EOF | completion_ime_rows.sh | 110 | asserting | - | - | - |
-| ACCEPT-IME-EOF-LAND | completion_ime_rows.sh | 185 | asserting | - | - | - |
-| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 219 | manual | - | IMEV_WINTOP (proximity) | - |
-| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 221 | manual | - | IMEV_WINTOP (proximity) | - |
-| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 223 | asserting | - | IMEV_WINTOP | - |
-| ACCEPT-IME-FILE | completion_ime_rows.sh | 231 | asserting | - | G3 | - |
-| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 173 | manual | - | - | - |
-| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 175 | manual | - | - | - |
-| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 177 | asserting | - | - | - |
+| ACCEPT-IME-EOF-LAND | completion_ime_rows.sh | 190 | asserting | - | - | - |
+| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 224 | manual | - | IMEV_WINTOP (proximity) | - |
+| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 226 | manual | - | IMEV_WINTOP (proximity) | - |
+| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 228 | asserting | - | IMEV_WINTOP | - |
+| ACCEPT-IME-FILE | completion_ime_rows.sh | 236 | asserting | - | G3 | - |
+| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 178 | manual | - | - | - |
+| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 180 | manual | - | - | - |
+| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 182 | asserting | - | - | - |
 | ACCEPT-IME-MID | completion_ime_rows.sh | 105 | asserting | - | - | - |
 | ACCEPT-MID | accept_rows.sh | 251 | asserting | - | - | - |
 | ACCEPT-MID-OTHER | accept_rows.sh | 267 | asserting | - | - | - |

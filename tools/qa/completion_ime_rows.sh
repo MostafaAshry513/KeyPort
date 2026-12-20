@@ -148,24 +148,29 @@ res ACCEPT-FLIP-ONE "IME up, EOF: narrow A. -> A.o -> A.on, popup stays flipped 
 # less; the caret row covered is y+h > caretTop. When the only line in the window is posSrc=anchor the row reports
 # NO-SIGNAL naming that, rather than comparing an estimate against a measurement.
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; key o; key n; sleep 3; shot ime-flush-short; LB=$(stlnr ifs)
-IMEF_S=$(grep -o 'popup-pos .*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+# THE FIX PUBLISHES THE LINE AFTER THE PLACEMENT IS LAID OUT, so the settled line can land a frame or two after the
+# key. Sampling once with tail -1 caught the posSrc=anchor estimate and read NO-SIGNAL on a build that does publish a
+# measurement. The window now waits up to 4s for a settled line (posSrc=view or view-unsettled) and falls back to the
+# last line it saw, so an estimate is still an estimate and a missing line is still missing.
+imepos(){ local i l; for i in 1 2 3 4 5 6 7 8; do l=$(grep -o 'popup-pos .*' "$OUT/logcat-full.txt" 2>/dev/null | grep -E 'posSrc=(view|view-unsettled)' | tail -1); [ -n "$l" ] && { echo "$l"; return 0; }; sleep 0.5; done; grep -o 'popup-pos .*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1; }
+IMEF_S=$(imepos)
 adb shell input keyevent 111; sleep 1
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-flush-long
-IMEF_L=$(grep -o 'popup-pos .*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+IMEF_L=$(imepos)
 IMEF_OK=$(python3 - "$IMEF_S" "$IMEF_L" <<'PYX'
 import re, sys
 def check(line):
     m = re.search(r'y=(-?\d+) h=(-?\d+) posSrc=([a-z]+)', line)
     if not m: return ('none', 0)
     y, h, src = int(m.group(1)), int(m.group(2)), m.group(3)
-    if src != 'view': return (src, 0)
+    if src not in ('view', 'view-unsettled'): return (src, 0)
     c = re.search(r'caretTop=(-?\d+)', line)
     if not c: return ('nocaret', 0)
     ct = int(c.group(1))
     return ('view', 1 if y + h <= ct and y + h >= ct - 200 else 0)
 s = check(sys.argv[1]); l = check(sys.argv[2])
 if s[0] == 'anchor' or l[0] == 'anchor': print('anchor')
-elif s[0] != 'view' or l[0] != 'view': print('none')
+elif s[0] not in ('view', 'view-unsettled') or l[0] not in ('view', 'view-unsettled'): print('none')
 else: print(1 if s[1] and l[1] else 0)
 PYX
 )
