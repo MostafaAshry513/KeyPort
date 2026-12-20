@@ -182,6 +182,32 @@ def _lock_path():
     return os.path.join(d, 'prepush.lock')
 
 
+def _process_alive(pid):
+    """True when the pid is a LIVE process - a zombie answers os.kill(pid, 0) with success, which is not the question.
+
+    THE DEFECT THIS EXISTS FOR: a pass killed mid-run left .git/prepush.lock naming a pid that had died but not been
+    reaped. os.kill(pid, 0) succeeds for a zombie - the process still exists until its parent collects it - so the check
+    read "another offline pass is live" and refused every later push, for ever, until someone deleted the file by hand
+    (four times tonight). The state is what decides, not the existence: /proc/<pid>/stat field 3, where Z is a zombie and
+    X a dead task. Where there is no procfs the existence test is all there is, and it says so by being the fallback.
+    """
+    try:
+        with open('/proc/%d/stat' % pid, errors='replace') as fh:
+            data = fh.read()
+    except OSError:
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            return False
+    # the comm field can hold spaces and parentheses, so the state is read after the LAST ')'
+    try:
+        state = data[data.rindex(')') + 2]
+    except (ValueError, IndexError):
+        return True
+    return state not in ('Z', 'X')
+
+
 def acquire_pass_lock():
     """Take the pass lock, or refuse naming the live pass. Returns the path held, or None when it could not be taken."""
     path = _lock_path()
@@ -197,11 +223,7 @@ def acquire_pass_lock():
             pass
         alive = False
         if pid.isdigit():
-            try:
-                os.kill(int(pid), 0)
-                alive = True
-            except OSError:
-                alive = False
+            alive = _process_alive(int(pid))
         if alive:
             print('prepush: REFUSED - another offline pass is live in this clone: pid %s started %s on %s.'
                   % (pid, started or 'unknown', host or 'unknown'), file=sys.stderr)
@@ -440,6 +462,26 @@ def self_test():
         held = acquire_pass_lock()
         cases.append((held is not None, 'a stale record left by a dead pid is cleared, not obeyed'))
         release_pass_lock(held)
+        # A ZOMBIE IS NOT A LIVE PASS. A killed pass leaves a lock naming a pid that has exited but not been reaped, and
+        # os.kill(pid, 0) succeeds for a zombie - so the next attempt was refused as "another offline pass is live" until
+        # someone deleted the file by hand. The case forks a child that exits at once, reads it before reaping it, then
+        # reaps it so the test leaves nothing behind.
+        zpid = None
+        try:
+            zpid = os.fork()
+            if zpid == 0:
+                os._exit(0)
+            time.sleep(0.3)
+            zombie_dead = not _process_alive(zpid)
+            live_self = _process_alive(os.getpid())
+        finally:
+            if zpid:
+                try:
+                    os.waitpid(zpid, 0)
+                except OSError:
+                    pass
+        cases.append((zombie_dead, 'a zombie pid is not a live pass (os.kill(pid, 0) would say it is)'))
+        cases.append((live_self, 'a running pid is still a live pass'))
     finally:
         if was and saved is not None:
             with open(lock, 'w') as fh:

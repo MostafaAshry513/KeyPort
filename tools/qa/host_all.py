@@ -560,6 +560,13 @@ def terminate_live_child(grace=8.0):
             p.kill()
         except OSError:
             pass
+        # AND THEN REAP IT. A killed child that is never waited for stays a zombie until this process exits, and a zombie
+        # answers os.kill(pid, 0) - which is how a dead pass came to look like a live one in .git/prepush.lock. The lock
+        # now reads the process state as well, and this stops the zombie existing at all.
+        try:
+            p.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
     LIVE['proc'] = None
     return True
 

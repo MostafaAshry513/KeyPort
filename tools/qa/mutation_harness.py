@@ -67,6 +67,40 @@ ORIGINAL = {v: k for k, v in INVERT.items()}
 # mutated library. So the restore is registered before the first write, and it fires on EXIT, SIGTERM, SIGINT and SIGHUP
 # alike. A restore that only fires on the happy path is not a restore.
 _INFLIGHT = {}
+# SCRATCH COPIES THE OPERATOR WRITES AND MUST DELETE ITSELF. The mutated copy of a python subject is written beside it and
+# removed in a finally - and a finally does not run on SIGKILL, and it does run on SIGTERM but only after the tree has
+# already been read by whoever is watching. Worse, the name was derived from the subject's: `_hmut_fixture_lint.py` is a
+# TRACKED file in this tree (a leftover from a run that wrote its temp copy here and had it committed), so the operator
+# wrote over a committed file and then deleted it. The worktree showed "D tools/qa/_hmut_fixture_lint.py" and the
+# restore-on-kill subject read that as the harness failing to restore.
+_SCRATCH = set()
+
+
+def _tracked(path):
+    """True when git knows this path, so a scratch copy may never take its name."""
+    r = subprocess.run(['git', '-C', QA, 'ls-files', '--error-unmatch', os.path.relpath(path, QA)],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return r.returncode == 0
+
+
+def free_scratch(preferred):
+    """A path the operator may write and delete: the preferred name only when nothing is there AND git does not know it."""
+    base, ext = os.path.splitext(preferred)
+    for k in range(0, 1000):
+        cand = preferred if k == 0 else '%s-%d%s' % (base, k, ext)
+        if not os.path.exists(cand) and not _tracked(cand):
+            return cand
+    raise RuntimeError('no free scratch name beside %s' % preferred)
+
+
+def drop_scratch():
+    """Remove every scratch copy this process made. Called from the same place restore_inflight is."""
+    for path in list(_SCRATCH):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+        _SCRATCH.discard(path)
 
 # THE MEMORY IS NOT ENOUGH, BECAUSE SIGKILL DOES NOT RUN A HANDLER. install_traps covers EXIT, SIGTERM, SIGINT and SIGHUP,
 # and the pre-push pass's wall sends SIGKILL to a chunk that has outlived it: the process dies with a lib mutated, no
@@ -143,7 +177,8 @@ def journal_recover(qa=None):
     return restored
 
 def restore_inflight(*_a):
-    """Put every file this process has mutated back, whatever killed it."""
+    """Put every file this process has mutated back, whatever killed it - and remove the copies it wrote."""
+    drop_scratch()
     for path, body in list(_INFLIGHT.items()):
         try:
             with open(path, 'w') as f:
@@ -1066,7 +1101,8 @@ def check_helper(kind, path):
         if not cands:
             return False, 'no invertible comparison inside the declared helper %s()' % target, None
         stem = os.path.basename(path)[:-3]
-        mut = os.path.join(QA, '_hmut_%s.py' % stem)
+        mut = free_scratch(os.path.join(QA, '_hmut_%s.py' % stem))
+        _SCRATCH.add(mut)
         try:
             for line, seg, mutated in cands:
                 with open(mut, 'w') as f:
