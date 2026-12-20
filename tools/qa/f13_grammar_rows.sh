@@ -162,7 +162,29 @@ printf '#include <stdio.h>\n\nint main(void) { return 0; }\n' > /tmp/f13in/f13.c
 printf '#include <iostream>\n\nint main() { std::cout << 1; return 0; }\n' > /tmp/f13in/f13.cpp
 printf 'fn main() {\n    let x: i32 = 1;\n    println!("{}", x);\n}\n' > /tmp/f13in/f13.rs
 printf 'FROM alpine:3.19\nRUN apk add --no-cache curl\n' > /tmp/f13in/Dockerfile
+# THE FIXTURE HAS TO BE LONGER THAN THE LIST, OR THE ROW NEVER SCROLLS. The first proof run's eleven cells all read
+# "picker no scroll needed (the row was on the picker's first dump)": nine targets fit on a 1080x2340 list, so every one
+# was above the fold and the derived swipe was never exercised - the fix was unproven exactly where the red appeared, and
+# only the cell said so. These fillers sort before every target in both orderings (a digit sorts before 'D' and before
+# 'f' whether or not the comparator ignores case), so f13.rs and Dockerfile are below the fold and a scroll is the only
+# way to reach them.
+#
+# THEY MUST NOT MOVE ANY OTHER ROW. Nothing in this script counts the folder's files, and the rows below open their own
+# file by name, so the only thing the fillers change is how far the picker has to scroll - which is the point.
+for i in $(seq -w 1 28); do printf 'filler %s\n' "$i" > "/tmp/f13in/0-filler-$i.txt"; done
 $ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+# PUSHED ONCE, BEFORE THE FIRST ROW, and they stay for the run. The count is checked, because a fixture that did not land
+# would put every target back above the fold and produce eleven green cells that prove nothing.
+for f in /tmp/f13in/0-filler-*.txt; do $ADB push "$f" "/sdcard/Download/$(basename "$f")" >/dev/null 2>&1; done
+$ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download >/dev/null 2>&1
+FILLERS=$($ADB shell 'ls /sdcard/Download/0-filler-*.txt 2>/dev/null | wc -l' | tr -d '\r ')
+printf '\nFixture: %s filler file(s) in /sdcard/Download before the rows (the picker must scroll past them to reach any target)\n' "${FILLERS:-0}" >> "$OUT/results.md"
+if [ "${FILLERS:-0}" -lt 20 ]; then
+  echo "PRECONDITION NOT ESTABLISHED: only ${FILLERS:-0} of 28 filler files reached /sdcard/Download, so the picker's list may still fit the screen and the derived scroll would never run; nothing below this line measured anything" >&2
+  echo '| FIXTURE | the picker fixture is longer than the list | NO-SIGNAL: the filler files did not land, so no row below could exercise the scroll | results.md |' >> "$OUT/results.md"
+  kill $LCPID 2>/dev/null
+  exit 3
+fi
 $ADB shell settings put global window_animation_scale 0
 $ADB shell settings put global transition_animation_scale 0
 $ADB shell settings put global animator_duration_scale 0
@@ -242,5 +264,7 @@ if [ "${GRAMMAR_OFF:-0}" = 1 ]; then
   res F13CTL "control build (extra grammars removed): all $ROWN F13 rows must go red (they passed: $ROWPASS)" $CTRL_OK \
     "each row above is inverted; a grammar that silently falls back to plain text would pass and fail this control"
 fi
+# THE FILLERS GO WHEN THE ROWS ARE DONE, so a later script in the same job sees the folder it expects.
+$ADB shell 'rm -f /sdcard/Download/0-filler-*.txt' >/dev/null 2>&1
 kill $LCPID 2>/dev/null
 echo; echo "results: $OUT/results.md"
