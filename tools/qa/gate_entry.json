@@ -200,13 +200,13 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 50579926578,
-   "build_run": 50576241636,
+   "passing_run": 50614434011,
+   "build_run": 50610597191,
    "date": "2026-12-20",
    "script_sha256": "51f6154ee95890ff7c6f35e35049043bccf7f9b845d9d5454a527c6d8c4ac1a1",
-   "run_commit": "9f0e7f229b4f58021c0f437010948709ea601156",
-   "product_tree": "4805e0aa0f230e60f098b2db35b753c2f5eff8ae",
-   "product_commit": "605eb79002ba3952fe8e9a1614cc550d49babc54",
+   "run_commit": "96055cdf0d16239060b5ccef46fb750577724066",
+   "product_tree": "b9d999c7e488332ebc1c535d1091221c8c956e1e",
+   "product_commit": "e77161bc5b228a7cb8acef4b117efedf17ee46ab",
    "sources": [
     {
      "path": "tools/qa/caret_rows.sh",
@@ -226,7 +226,7 @@
     },
     {
      "path": "tools/qa/lib/env_precondition.inc.sh",
-     "blob": "b438ef37cdd391ff06a58717c3558b2fc6e552ca"
+     "blob": "8b6e3fcbcd58691a8dca01e70b0433cfbb99fd05"
     },
     {
      "path": "tools/qa/lib/panel.inc.sh",
@@ -281,7 +281,7 @@
      "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
     }
    ],
-   "sources_sha256": "bcd03344de1aa08802c919513c923f78f008e5ce4743b7277cb3295261edfb9e",
+   "sources_sha256": "d0c600432c5080629cb347132a69e9baa66b16f80a08188156a45c1f2088b70e",
    "row_ids_sha256": "a3a95b5dc8b502d4c22d1ffa14736319770c4a19139dc8186af6249da7a6c6ae",
    "rows": {
     "pass": 33,
