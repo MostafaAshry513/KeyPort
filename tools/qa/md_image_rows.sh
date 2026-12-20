@@ -57,7 +57,8 @@ tapt() { dump "$1" >/dev/null 2>&1; tap_text "$1" "$2"; }
 python3 - "$OUT/shot.png" <<'PYX'
 import struct, sys, zlib
 w = h = 64
-raw = b''.join(b'\x00' + bytes([(x * 4) % 256, 80, 160] * w) for _ in range(h))
+row = bytes(v for x in range(w) for v in ((x * 4) % 256, 80, 160))
+raw = b''.join(b'\x00' + row for _ in range(h))
 def chunk(t, d):
     c = t + d
     return struct.pack('>I', len(d)) + c + struct.pack('>I', zlib.crc32(c) & 0xffffffff)
@@ -67,15 +68,42 @@ png = (b'\x89PNG\r\n\x1a\n'
        + chunk(b'IEND', b''))
 open(sys.argv[1], 'wb').write(png)
 PYX
+# THE GENERATOR CHECKS ITS OWN OUTPUT, because it did not and a broken one looked exactly like a good one: the
+# first version raised NameError, wrote nothing, and the script went on to push a file that was not there.
+python3 - "$OUT/shot.png" <<'PYX'
+import struct, sys, zlib
+d = open(sys.argv[1], 'rb').read()
+assert d[:8] == b'\x89PNG\r\n\x1a\n', 'not a PNG'
+w, h = struct.unpack('>II', d[16:24])
+i, idat = 8, b''
+while i < len(d):
+    ln = struct.unpack('>I', d[i:i + 4])[0]; typ = d[i + 4:i + 8]; data = d[i + 8:i + 8 + ln]; i += 12 + ln
+    if typ == b'IDAT': idat += data
+assert len(zlib.decompress(idat)) == h * (1 + w * 3), 'pixel payload is the wrong size'
+print('fixture png: %dx%d, %d bytes' % (w, h, len(d)))
+PYX
 printf '# Images\n\n![shot](shot.png)\n\n![gone](missing.png)\n' > "$OUT/notes.md"
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 adb shell mkdir -p /sdcard/Documents/kpproj
-adb push "$OUT/shot.png" /sdcard/Documents/kpproj/shot.png >/dev/null
+# THE PUSH NAMES ITS OWN FILE BEFORE IT SENDS IT. A fixture that is not there fails the push, and every row
+# after it then measures a device where the thing it wanted never existed - which is how MD-IMG-MISSING passed
+# on a run where nothing had been pushed. ls -l of the exact path, into the log, before adb sees it.
+echo "== fixture on the host:"; ls -l "$OUT/shot.png" "$OUT/notes.md" 2>&1
+if [ ! -s "$OUT/shot.png" ] || [ ! -s "$OUT/notes.md" ]; then
+  echo "| MD-IMG-FIXTURE | the fixture image and markdown exist on the runner | FAIL | the generator wrote no shot.png or no notes.md (see ls above); no row below it can mean anything |" >> "$OUT/results.md"
+  echo "MD-IMG-FIXTURE FAIL the generator wrote no fixture"; kill $LCPID 2>/dev/null; exit 1
+fi
+adb push "$OUT/shot.png" /sdcard/Documents/kpproj/shot.png
 adb push "$OUT/notes.md" /sdcard/Documents/kpproj/notes.md >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/shot.png >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear
+
+DEV_IMG=$(adb shell ls -l /sdcard/Documents/kpproj/shot.png 2>/dev/null | tr -d '\r')
+DEV_MD=$(adb shell ls -l /sdcard/Documents/kpproj/notes.md 2>/dev/null | tr -d '\r')
+DEV_SIZE=$(echo "$DEV_IMG" | awk '{print $4}')
+res MD-IMG-FIXTURE "precondition, read from the device: the fixture image is on it and not empty ('$DEV_IMG') and so is the markdown ('$DEV_MD'). Every row below is conditional on this one - MD-IMG-MISSING in particular would otherwise pass on a device where nothing was pushed, which is what happened in run 50598571587" $([ -n "$DEV_IMG" ] && [ "${DEV_SIZE:-0}" -gt 0 ] 2>/dev/null && [ -n "$DEV_MD" ] && echo 1 || echo 0) "see the ls output in this run's log"
 
 # Open the folder, then the markdown file from the tree. Same picker path the other rows use, because a .md
 # has to be a real file for the preview to be allowed at all.
@@ -99,7 +127,7 @@ res MD-IMG-DRAWN "the pane draws the image: a node carrying the author's alt tex
 
 MISS=$(grep -c 'cannot read' "$OUT/mdi-preview.xml")
 PATHC=$(grep -c 'kpproj/missing.png' "$OUT/mdi-preview.xml")
-res MD-IMG-MISSING "a missing image is named rather than silently blank: the pane carries 'cannot read' ($MISS) and the path it looked at ($PATHC, expect the missing.png path)" $([ "$MISS" -ge 1 ] && [ "$PATHC" -ge 1 ] && echo 1 || echo 0) "see mdi-preview.png"
+res MD-IMG-MISSING "conditional on MD-IMG-FIXTURE: a missing image is named rather than silently blank: the pane carries 'cannot read' ($MISS) and the path it looked at ($PATHC, expect the missing.png path)" $([ "$MISS" -ge 1 ] && [ "$PATHC" -ge 1 ] && echo 1 || echo 0) "see mdi-preview.png"
 
 key esc; sleep 2; shot mdi-after-esc; texts mdi-after-esc >/dev/null
 BACK=$(grep -c 'text="!\[shot\](shot.png)"' "$OUT/mdi-after-esc.xml")
