@@ -451,13 +451,13 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 50579937885,
-   "build_run": 50576241636,
+   "passing_run": 50611186756,
+   "build_run": 50610597191,
    "date": "2026-12-20",
-   "script_sha256": "035d6888e0135d2cfbdd1071f4489bd3b71d45eb0a8e9a528c410923644a8459",
-   "run_commit": "6e72731e1105f0c83184a8e5cabe9596f5e60033",
-   "product_tree": "4805e0aa0f230e60f098b2db35b753c2f5eff8ae",
-   "product_commit": "605eb79002ba3952fe8e9a1614cc550d49babc54",
+   "script_sha256": "0b696537ffeb6dc2211f1c75b1cae28c5c5d7a92632923993a89f139010f7c93",
+   "run_commit": "b85e39106985496b56b625eebd7a1108befda8dd",
+   "product_tree": "b9d999c7e488332ebc1c535d1091221c8c956e1e",
+   "product_commit": "e77161bc5b228a7cb8acef4b117efedf17ee46ab",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -465,7 +465,7 @@
     },
     {
      "path": "tools/qa/gap_rows.sh",
-     "blob": "65be9178d2d11a6aade4303652f6512fca505e96"
+     "blob": "2e4dc813613687cbb2e5721f7e7c8f4b28225a92"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
@@ -516,25 +516,22 @@
      "blob": "40e46cf787c855a603d66bb4d050a738ee9c7cd5"
     }
    ],
-   "sources_sha256": "d69dc3dc0db60a0386638a0bed9aefe74f2630c48e699dfafec1603429055c25",
+   "sources_sha256": "38d06c4ec062fbbf79a5bf384579937d0814c1438955b99e5bfe888d6ec731e8",
    "row_ids_sha256": "9b066e53bb5788a202953d9c697fd648a6d8159ed20ce77d329ef2ebf6bb5940",
    "rows": {
-    "pass": 24,
-    "manual": 5,
+    "pass": 27,
+    "manual": 2,
     "fail": 0,
     "no_signal": 1,
     "manual_ids": [
      "GAP-FS-PROMPT-PORT",
-     "GAP-FS-DENIED-PORT",
-     "GAP-FS-PORT-NOTERM",
-     "GAP-FS-LAND-PANES",
-     "GAP-FS-BANNER-GRANTED"
+     "GAP-FS-DENIED-PORT"
     ],
     "no_signal_ids": [
      "GAP-FS-REVOKE"
     ]
    },
-   "covers": "certifies 24 measured pass(es) and names 5 judgement(s) it does not certify (GAP-FS-PROMPT-PORT, GAP-FS-DENIED-PORT, GAP-FS-PORT-NOTERM, GAP-FS-LAND-PANES, GAP-FS-BANNER-GRANTED) and 1 row(s) that measured nothing (GAP-FS-REVOKE)"
+   "covers": "certifies 27 measured pass(es) and names 2 judgement(s) it does not certify (GAP-FS-PROMPT-PORT, GAP-FS-DENIED-PORT) and 1 row(s) that measured nothing (GAP-FS-REVOKE)"
   },
   {
    "script": "gate_walk.sh",
