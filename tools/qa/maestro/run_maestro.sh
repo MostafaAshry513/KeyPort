@@ -69,6 +69,8 @@ sys.exit(1)
 PYX
 }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+ADB=${ADB:-adb}
+. "$(cd "$(dirname "$0")" && pwd)/../lib/safpick.inc.sh"   # the picker scroll: the list's own bounds and movement, not a coordinate and a count
 ime()  { adb shell dumpsys input_method 2>/dev/null | grep -m1 mServedView; }
 
 adb install -r -t "$APK" >/dev/null || { echo "| install | APK install | FAIL | adb install failed |" >> "$R"; exit 1; }
@@ -119,7 +121,10 @@ adb push /tmp/long.txt /sdcard/Download/long.txt >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/long.txt >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh
 ctrl o; sleep 4
-n=0; while [ $n -lt 5 ]; do tapt "saf_$n" '^long.txt$' && break; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
+# MA05's precondition, and the same picker as everywhere else: the list's own bounds and its own movement, stopping when
+# long.txt appears or when the list stops moving. A file that never came into view is a NO-SIGNAL with the scroll count,
+# not a MA05 red on the app's drag.
+picker_scroll_to 'long.txt' || echo "  SAF-PICKER NO-SIGNAL: $PICKER_WHY" >&2
 sleep 5; shot 05-editor-open; texts e5 >/dev/null
 OPENED=$(grep -c 'long.txt' "$OUT/e5.xml")
 shot 05-h0; rc=$(flow 05 05_editor_scroll.yaml); sleep 1; shot 05-h1
