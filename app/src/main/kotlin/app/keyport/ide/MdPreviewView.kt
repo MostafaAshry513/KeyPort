@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -94,9 +95,10 @@ object MdPreviewView {
                     LinkAnnotation.Url(
                         url,
                         TextLinkStyles(style = SpanStyle(color = Color(0xFF6CB6FF), textDecoration = TextDecoration.Underline)),
-                        object : LinkInteractionListener {
-                            override fun onClick(link: LinkAnnotation) { onOpenLink(url) }
-                        },
+                        // ui-text 1.7.5 (BOM 2024.10.01) declares `fun interface LinkInteractionListener { fun onClick(link: LinkAnnotation) }`,
+                        // so the listener is a SAM lambda and not an anonymous object - the object form was what failed to compile,
+                        // because the type it was created against was never imported.
+                        LinkInteractionListener { onOpenLink(url) },
                     )
                 ) {
                     withStyle(SpanStyle(fontWeight = if (p.bold) FontWeight.Bold else null, fontStyle = if (p.italic) FontStyle.Italic else null)) { append(p.text) }
