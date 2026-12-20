@@ -32,6 +32,10 @@ ADB=${ADB:-adb}
 . "$(dirname "$0")/lib/anr.inc.sh"         # crashed(): the windowed crash reader
 . "$(dirname "$0")/lib/text_attrs.inc.sh"  # text_attrs_center(): the quote-aware node reader
 . "$(dirname "$0")/lib/provenance.inc.sh"  # stamp_provenance: the ledger names its build
+# WHAT THIS SCRIPT WRITES. row_evidence_missing() treats any .xml/.png/.txt token in an evidence cell as a file the run
+# must have written, and this script's cells carry names in prose as well as frames. Declaring the outputs keeps a quoted
+# name from being read as an artifact while a frame the row names and never takes still reds.
+ROW_OUTPUTS="results.md logcat-full.txt openchk.xml f14-cross-open.png f14-cross-caret.png f14-cross-renamed.png f14-cross-ctl-open.png f14-cross-ctl-renamed.png f14-tab-app-open.png f14-tab-lib-open.png f14-tab-renamed.png f14-tab-switched.png f14-tabc-app-open.png f14-tabc-lib-open.png f14-tabc-renamed.png"
 stamp_provenance || true
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/ready.inc.sh"       # fresh(): the cold start, in the one place that owns it
@@ -116,29 +120,45 @@ txt "3"; key enter; sleep 3                                 # line 3 = print(gre
 $ADB shell input keyevent 122; sleep 1                      # Home
 for i in 1 2 3 4 5 6; do $ADB shell input keycombination $SHIFT 22; sleep 0.3; done   # Shift+Right x6: at the call
 shot f14-cross-caret
+# THE CARET IS WHERE THE ROW THINKS IT IS, OR NOTHING BELOW IS A MEASUREMENT. Run 50639765807 typed the new name into line
+# 1: the screenshot taken after the rename reads "welcomelib import greet" with the status bar at Ln 1, Col 8, because
+# Ctrl+G never opened a go-to-line prompt, the "3" went into the buffer at column 1, and the row pressed on and reported a
+# verdict about a rename nobody had asked for. The status bar is the app's own answer, so the row reads it before it types.
+texts cxcaret >/dev/null 2>&1
+CARET=$(grep -o 'Ln [0-9]*, Col [0-9]*' "$OUT/cxcaret.xml" 2>/dev/null | head -1)
+case "$CARET" in
+  "Ln 3"*) : ;;
+  *)
+    WHY="the caret never reached line 3 of app.py - the status bar read '${CARET:-nothing}' after Ctrl+G and the line number - so no rename was requested and nothing below was measured"
+    resn F14-RENAME-CROSS "renaming a call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone" "$WHY"
+    resn F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$WHY"
+    resn F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$WHY"
+    resn F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
+    printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0 ;;
+esac
 pull lib.py cx-lib-before.py; pull other.py cx-other-before.py; pull app.py cx-app-before.py
-L0=$(md5 "$OUT/cx-lib-before.py"); O0=$(md5 "$OUT/cx-other-before.py"); A0=$(md5 "$OUT/cx-app-before.py")
+L0=$(md5 "cx-lib-before.py"); O0=$(md5 "cx-other-before.py"); A0=$(md5 "cx-app-before.py")
 $ADB shell input keyevent 131; sleep 6                      # F2: rename
 txt "welcome"; key enter; sleep 12; shot f14-cross-renamed
 pull lib.py cx-lib-after.py; pull other.py cx-other-after.py; pull app.py cx-app-after.py
-L1=$(md5 "$OUT/cx-lib-after.py"); O1=$(md5 "$OUT/cx-other-after.py"); A1=$(md5 "$OUT/cx-app-after.py")
+L1=$(md5 "cx-lib-after.py"); O1=$(md5 "cx-other-after.py"); A1=$(md5 "cx-app-after.py")
 LIBOK=$(cmp -s "$OUT/lib-expect.py" "$OUT/cx-lib-after.py" && echo 1 || echo 0)
 OTHEROK=$([ -n "$O0" ] && [ "$O0" = "$O1" ] && echo 1 || echo 0)
-res F14-RENAME-CROSS "renaming the call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone: lib.py is the expected transform ($LIBOK expect 1), other.py keeps its md5 ($O0 -> $O1, expect equal), and app.py's own disk bytes are not this row's subject (it is renamed in the unsaved buffer; md5 $A0 -> $A1)" $([ "$LIBOK" = 1 ] && [ "$OTHEROK" = 1 ] && echo 1 || echo 0) "cmp of lib.py against the bytes the rename must produce, md5 of other.py before and after; f14-cross-*.png"
+res F14-RENAME-CROSS "renaming the call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone: lib.py is the expected transform ($LIBOK expect 1), other.py keeps its md5 ($O0 -> $O1, expect equal), and app.py's own disk bytes are not this row's subject (it is renamed in the unsaved buffer; md5 $A0 -> $A1)" $([ "$LIBOK" = 1 ] && [ "$OTHEROK" = 1 ] && echo 1 || echo 0) "cmp of lib.py against the bytes the rename must produce, md5 of other.py before and after; f14-cross-open.png, f14-cross-caret.png, f14-cross-renamed.png"
 
 # ===== F14-RENAME-CROSS-CONTROL =====
 # A name that lives in one file only. The open file is renamed in its buffer, which is not a disk write, so NO fixture
 # may change: a build that rewrote every file in the project whenever a rename ran would fail here and pass the row above.
 tapt g '^ *other\.py$'; sleep 5; shot f14-cross-ctl-open
 pull lib.py ctl-lib-before.py; pull other.py ctl-other-before.py; pull app.py ctl-app-before.py
-CL0=$(md5 "$OUT/ctl-lib-before.py"); CO0=$(md5 "$OUT/ctl-other-before.py"); CA0=$(md5 "$OUT/ctl-app-before.py")
+CL0=$(md5 "ctl-lib-before.py"); CO0=$(md5 "ctl-other-before.py"); CA0=$(md5 "ctl-app-before.py")
 $ADB shell input keyevent 122; sleep 1                      # Home, caret on 'x'
 $ADB shell input keycombination $SHIFT 22; sleep 1          # Shift+Right: select 'x'
 $ADB shell input keyevent 131; sleep 6                      # F2: rename
 txt "y"; key enter; sleep 12; shot f14-cross-ctl-renamed
 pull lib.py ctl-lib-after.py; pull other.py ctl-other-after.py; pull app.py ctl-app-after.py
-CL1=$(md5 "$OUT/ctl-lib-after.py"); CO1=$(md5 "$OUT/ctl-other-after.py"); CA1=$(md5 "$OUT/ctl-app-after.py")
-res F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all: lib.py, other.py and app.py all keep their md5 (lib $CL0 -> $CL1, other $CO0 -> $CO1, app $CA0 -> $CA1, expect each pair equal), so the row above cannot pass on a build that writes every file in the project" $([ -n "$CL0" ] && [ "$CL0" = "$CL1" ] && [ "$CO0" = "$CO1" ] && [ "$CA0" = "$CA1" ] && echo 1 || echo 0) "md5 of all three fixtures before and after a single-file rename; f14-cross-ctl-*.png"
+CL1=$(md5 "ctl-lib-after.py"); CO1=$(md5 "ctl-other-after.py"); CA1=$(md5 "ctl-app-after.py")
+res F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all: lib.py, other.py and app.py all keep their md5 (lib $CL0 -> $CL1, other $CO0 -> $CO1, app $CA0 -> $CA1, expect each pair equal), so the row above cannot pass on a build that writes every file in the project" $([ -n "$CL0" ] && [ "$CL0" = "$CL1" ] && [ "$CO0" = "$CO1" ] && [ "$CA0" = "$CA1" ] && echo 1 || echo 0) "md5 of all three fixtures before and after a single-file rename; f14-cross-ctl-open.png, f14-cross-ctl-renamed.png"
 
 # ===== F14-RENAME-TAB =====
 # The disk said welcome and an open tab of the same file still said greet, so the next Ctrl+S on that tab put the old
@@ -166,7 +186,7 @@ shot f14-tab-switched
 $ADB shell input keycombination $CTRL 47; sleep 6           # Ctrl+S on that tab
 pull lib.py tab-lib-after.py
 TABOK=$(cmp -s "$OUT/lib-expect.py" "$OUT/tab-lib-after.py" && echo 1 || echo 0)
-res F14-RENAME-TAB "an open tab of a file the rename wrote follows the write: the app logged the refresh ($LTAB, $T0 line(s)) and saving that tab left the file byte-for-byte the renamed text ($TABOK expect 1 - a stale tab writes greet back over the rename)" $([ "$TABOK" = 1 ] && [ "${T0:-0}" -ge 1 ] && echo 1 || echo 0) "cmp of lib.py after saving its open tab against the bytes the rename must produce, and the id=rename.tabs line; f14-tab-*.png"
+res F14-RENAME-TAB "an open tab of a file the rename wrote follows the write: the app logged the refresh ($LTAB, $T0 line(s)) and saving that tab left the file byte-for-byte the renamed text ($TABOK expect 1 - a stale tab writes greet back over the rename)" $([ "$TABOK" = 1 ] && [ "${T0:-0}" -ge 1 ] && echo 1 || echo 0) "cmp of lib.py after saving its open tab against the bytes the rename must produce, and the id=rename.tabs line; f14-tab-app-open.png, f14-tab-lib-open.png, f14-tab-renamed.png, f14-tab-switched.png"
 
 # ===== F14-RENAME-TAB-CONTROL =====
 # The other side: a tab with an unsaved edit must be SKIPPED, named, and its file left alone. Without this the row above
@@ -189,8 +209,8 @@ txt "welcome"; key enter; sleep 12; shot f14-tabc-renamed
 C1=$(grep -c 'id=replace.skip' "$OUT/logcat-full.txt" || true)
 LSK=$(grep 'id=replace.skip' "$OUT/logcat-full.txt" | grep 'lib.py' | tail -1)
 pull lib.py tabc-lib-after.py
-M0=$(md5 "$OUT/tabc-lib-before.py"); M1=$(md5 "$OUT/tabc-lib-after.py")
-res F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes: replace.skip named lib.py with the unsaved token ($LSK, $C1 after $C0 before) and lib.py's md5 is unchanged ($M0 -> $M1, expect equal)" $([ "${C1:-0}" -gt "${C0:-0}" ] && echo "$LSK" | grep -q 'lib.py reason=unsaved' && [ -n "$M0" ] && [ "$M0" = "$M1" ] && echo 1 || echo 0) "the id=replace.skip line from logcat-full.txt and md5 of lib.py before and after; f14-tabc-*.png"
+M0=$(md5 "tabc-lib-before.py"); M1=$(md5 "tabc-lib-after.py")
+res F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes: replace.skip named lib.py with the unsaved token ($LSK, $C1 after $C0 before) and lib.py's md5 is unchanged ($M0 -> $M1, expect equal)" $([ "${C1:-0}" -gt "${C0:-0}" ] && echo "$LSK" | grep -q 'lib.py reason=unsaved' && [ -n "$M0" ] && [ "$M0" = "$M1" ] && echo 1 || echo 0) "the id=replace.skip line from logcat-full.txt and md5 of lib.py before and after; f14-tabc-app-open.png, f14-tabc-lib-open.png, f14-tabc-renamed.png"
 
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null
