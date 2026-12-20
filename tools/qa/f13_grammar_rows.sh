@@ -244,6 +244,10 @@ else
     "$(f13intact_ok "$UNREAD" "$COUNTN" "$ENTRIES")" "logcat-full.txt; count line: '${COUNT:-none}', index lists ${ENTRIES:-?} entries, unreadable lines: $UNREAD"
 fi
 
+# conditional row: F13ABSENT-MISSING - written only when a grammar mutation is applied (GRAMMARS_ABSENT=1 or GRAMMARS_MISSING=1), where control_assert.py requires it against grammars-absent.patch and grammars-missing-grammar.patch; never due on a normal run, and a solo dispatch cannot produce it.
+# conditional row: F13CTL - written only on the control build (GRAMMAR_OFF=1), where control_assert.py requires it
+# against grammars-off.patch; never due on a normal run.
+
 # ===== a file that is not there at all: same user-visible state, a different failure =====
 # tools/qa/mutations/grammars-absent.patch deletes the index; grammars-missing-grammar.patch deletes one grammar file
 # the intact index points at. Both must end in the app naming what it could not read, still running, still colouring

@@ -443,11 +443,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F13-TOML | f13_grammar_rows.sh | 219 | asserting | - | - | F13 |
 | F13-TS | f13_grammar_rows.sh | 217 | asserting | - | - | F13 |
 | F13-YAML | f13_grammar_rows.sh | 218 | asserting | - | - | F13 |
-| F13ABSENT-CONTROL | f13_grammar_rows.sh | 258 | asserting | grammars-absent.patch | GRAMMARS_MISSING (proximity) | F13 |
-| F13ABSENT-MISSING | f13_grammar_rows.sh | 254 | asserting | grammars-absent.patch | GRAMMARS_MISSING | F13 |
+| F13ABSENT-CONTROL | f13_grammar_rows.sh | 262 | asserting | grammars-absent.patch | GRAMMARS_MISSING (proximity) | F13 |
+| F13ABSENT-MISSING | f13_grammar_rows.sh | 258 | asserting | grammars-absent.patch | GRAMMARS_MISSING | F13 |
 | F13BROKEN | f13_grammar_rows.sh | 238 | asserting | - | GRAMMARS_BROKEN | - |
 | F13BROKEN | f13_grammar_rows.sh | 243 | asserting | - | GRAMMARS_BROKEN (proximity) | - |
-| F13CTL | f13_grammar_rows.sh | 264 | control | grammars-absent.patch | GRAMMAR_OFF | - |
+| F13CTL | f13_grammar_rows.sh | 268 | control | grammars-absent.patch | GRAMMAR_OFF | - |
 | F14-DEFINITION | run_f01_f22.sh | 1782 | manual | - | SAF_NAMED (proximity) | - |
 | F14-DEFINITION | run_f01_f22.sh | 1784 | asserting | - | SAF_NAMED (proximity) | - |
 | F14-FORMAT | run_f01_f22.sh | 1829 | manual | - | FM (proximity) | - |
