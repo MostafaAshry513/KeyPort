@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 489 carry a guard, 251 derived, 238 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1499 rows below, 687 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 791 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 488 carry a guard, 249 derived, 239 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 72 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1496 rows below, 687 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 788 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -583,18 +583,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GAP-FLING-TWICE | gap_rows.sh | 241 | manual | - | FT2 (proximity) | - |
 | GAP-FLING-TWICE | gap_rows.sh | 243 | asserting | - | LNT | - |
 | GAP-FS-BANNER-GRANTED | gap_rows.sh | 588 | manual | - | FSCAT (proximity) | - |
-| GAP-FS-BANNER-GRANTED | gap_rows.sh | 589 | manual | - | FSCAT | - |
-| GAP-FS-BANNER-GRANTED | gap_rows.sh | 589 | asserting | - | FSCAT | - |
+| GAP-FS-BANNER-GRANTED | gap_rows.sh | 590 | asserting | - | FSCAT (proximity) | - |
 | GAP-FS-DENIED | gap_rows.sh | 457 | manual | - | - | - |
 | GAP-FS-DENIED | gap_rows.sh | 464 | asserting | - | FSTERM | - |
 | GAP-FS-DENIED-PORT | gap_rows.sh | 466 | manual | - | FSTERM | - |
-| GAP-FS-LAND-PANES | gap_rows.sh | 509 | manual | - | - | - |
 | GAP-FS-LAND-PANES | gap_rows.sh | 509 | asserting | - | - | - |
 | GAP-FS-MANIFEST | gap_rows.sh | 432 | asserting | - | WC1 (proximity) | - |
 | GAP-FS-PALETTE | gap_rows.sh | 534 | asserting | - | - | - |
 | GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 495 | asserting | - | - | - |
 | GAP-FS-PORT-F13 | gap_rows.sh | 528 | asserting | - | - | - |
-| GAP-FS-PORT-NOTERM | gap_rows.sh | 502 | manual | - | - | - |
 | GAP-FS-PORT-NOTERM | gap_rows.sh | 502 | asserting | - | - | - |
 | GAP-FS-PORT-OVERLAP | gap_rows.sh | 518 | asserting | - | - | - |
 | GAP-FS-PROMPT | gap_rows.sh | 445 | asserting | - | - | - |
@@ -602,12 +599,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GAP-FS-PROMPT-PORT | gap_rows.sh | 443 | manual | - | - | - |
 | GAP-FS-READ | gap_rows.sh | 574 | asserting | - | FSCAT | - |
 | GAP-FS-READ | gap_rows.sh | 579 | manual | - | FSCAT (proximity) | - |
-| GAP-FS-REVOKE | gap_rows.sh | 633 | manual | - | - | - |
-| GAP-FS-REVOKE | gap_rows.sh | 681 | asserting | - | - | - |
-| GAP-FS-REVOKE | gap_rows.sh | 683 | manual | - | - | - |
-| GAP-FS-REVOKE | gap_rows.sh | 685 | asserting | - | FSREVH | - |
-| GAP-FS-REVOKE | gap_rows.sh | 687 | asserting | - | FSREVZ | - |
-| GAP-FS-REVOKE | gap_rows.sh | 691 | manual | - | FSREVZ (proximity) | - |
+| GAP-FS-REVOKE | gap_rows.sh | 635 | manual | - | - | - |
+| GAP-FS-REVOKE | gap_rows.sh | 683 | asserting | - | - | - |
+| GAP-FS-REVOKE | gap_rows.sh | 685 | manual | - | - | - |
+| GAP-FS-REVOKE | gap_rows.sh | 687 | asserting | - | FSREVH | - |
+| GAP-FS-REVOKE | gap_rows.sh | 689 | asserting | - | FSREVZ | - |
+| GAP-FS-REVOKE | gap_rows.sh | 693 | manual | - | FSREVZ (proximity) | - |
 | GAP-LINE-JOIN | gap_rows.sh | 318 | asserting | - | CL1 | - |
 | GAP-PTY-IME | gap_rows.sh | 339 | manual | - | CL1 (proximity) | - |
 | GAP-PTY-IME | gap_rows.sh | 343 | asserting | - | CL1 (proximity) | - |

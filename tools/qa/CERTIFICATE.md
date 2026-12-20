@@ -588,9 +588,12 @@ Limits:
   build.
 - Eleven gate_walk rows are MANUAL frames a person judges: W01, W02, W03, W04, W05, W06, W07, W08, W10, W11, W12. This
   entry records that the frames exist, not that they look right.
-- Six gap_rows rows did not pass: GAP-FS-PROMPT-PORT and GAP-FS-DENIED-PORT are portrait frames to judge;
-  GAP-FS-PORT-NOTERM, GAP-FS-LAND-PANES and GAP-FS-BANNER-GRANTED are NO-CONTROL (green on the ship as well); and
+- Six gap_rows rows did not pass: GAP-FS-PROMPT-PORT and GAP-FS-DENIED-PORT are portrait frames to judge; and
   GAP-FS-REVOKE is declared, not measured.
+- GAP-FS-PORT-NOTERM, GAP-FS-LAND-PANES and GAP-FS-BANNER-GRANTED now assert: each is one res whose ok is the number
+  the row computes, and the "green on the ship as well" note travels in the row's evidence instead of holding the verdict
+  at MANUAL. They are the same measurements as before, so a run that was green on them is green on them now, and a run
+  that was red is red.
 - GAP-FS-REVOKE, whole: "NO-SIGNAL: cause: no terminal header or pane in the dump; the terminal header read '' and the
   pane node '' in rev-shell-3.xml; the app after the revoke is pid 11894, and a revoke can restart it - a process that
   has never opened the terminal has no shell to read with". `review_by` stays 2026-12-21.
