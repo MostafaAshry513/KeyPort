@@ -41,7 +41,7 @@ tap_text() {
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
 alive() { $ADB shell pidof $PKG >/dev/null; }
 # A command that has no chord is reached the way the user reaches it: the command palette.
-pal_cmd() { cshift p; sleep 3; txt "$1"; sleep 2; shot "cmd-$2"; key enter; sleep 8; }
+palcmd() { cshift p; sleep 3; txt "$1"; sleep 2; shot "cmd-$2"; key enter; sleep 8; }
 declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54)
 pull()  { $ADB exec-out cat "/sdcard/Documents/kpproj/$1" > "$OUT/$2" 2>/dev/null; }
 
@@ -164,7 +164,7 @@ ctrl p; sleep 2                                               # the file palette
 # measuring nothing, so the row asserts the refusal by its id and the absence of the attempt.
 N0=$(grep -c 'id=replace.none' "$OUT/logcat-full.txt" || true)
 A0=$(grep -c 'id=replace.again' "$OUT/logcat-full.txt" || true)
-pal_cmd "Replace in Files Again" again0; sleep 4; shot r09-again-none
+palcmd "Search: Replace in Files Again (last find/replace)" again0; sleep 4; shot r09-again-none
 N1=$(grep -c 'id=replace.none' "$OUT/logcat-full.txt" || true)
 A1=$(grep -c 'id=replace.again' "$OUT/logcat-full.txt" || true)
 res R09-REPLACE-AGAIN-CONTROL "with no replace yet in the session the command says replace.none and builds no plan: the id appeared ($N1 after $N0 before) and replace.again did not ($A1, unchanged from $A0)" $([ "${N1:-0}" -gt "${N0:-0}" ] && [ "${A1:-0}" = "${A0:-0}" ] && echo 1 || echo 0) "the id=replace.none and id=replace.again counts in logcat-full.txt around the command; r09-again-none.png"
@@ -245,10 +245,10 @@ if [ "$P1" != 1 ] || [ "$P2" != 1 ]; then
   resn R09-UNDO-STACK "a replace and the replace after it can both be undone, newest first" "the two replaces did not both land (first $P1, second $P2, expect 1 each), so no second undo level existed to reach"
   resn R09-UNDO-STACK-CONTROL "a third undo with nothing left does not touch the file and says undo.nothing" "the two replaces did not both land (first $P1, second $P2), so an empty stack was never reached"
 else
-  pal_cmd "Undo Last Replace" undo1; sleep 6; shot r09-undo-1
+  palcmd "Search: Undo Last Replace in Files" undo1; sleep 6; shot r09-undo-1
   pull undo1.py un-u1.py
   U1=$(cmp -s "$OUT/undo1-expect1.py" "$OUT/un-u1.py" && echo 1 || echo 0)
-  pal_cmd "Undo Last Replace" undo2; sleep 6; shot r09-undo-2
+  palcmd "Search: Undo Last Replace in Files" undo2; sleep 6; shot r09-undo-2
   pull undo1.py un-u2.py
   U2=$(cmp -s "$OUT/un-before.py" "$OUT/un-u2.py" && echo 1 || echo 0)
   res R09-UNDO-STACK "a replace and the replace after it can both be undone, newest first: the two replaces landed first (first $P1, second $P2), then undo #1 left the file byte-for-byte at the state the first replace made ($U1 expect 1) and undo #2 left it byte-for-byte at the original ($U2 expect 1, sha before $S0 after $(sha256sum "$OUT/un-u2.py" | cut -d' ' -f1))" $([ "$U1" = 1 ] && [ "$U2" = 1 ] && echo 1 || echo 0) "cmp of the pulled file after each undo against the bytes that undo must leave; r09-undo-1.png, r09-undo-2.png"
@@ -256,7 +256,7 @@ else
   # The stack is empty here. A third undo must do nothing to the file AND say so, and the two halves are read
   # separately: the bytes come off the device, the id comes from logcat.
   S3=$(sha256sum "$OUT/un-u2.py" | cut -d' ' -f1)
-  pal_cmd "Undo Last Replace" undo3; sleep 6; shot r09-undo-3
+  palcmd "Search: Undo Last Replace in Files" undo3; sleep 6; shot r09-undo-3
   pull undo1.py un-u3.py
   S4=$(sha256sum "$OUT/un-u3.py" | cut -d' ' -f1)
   grep -q 'id=undo.nothing' "$OUT/logcat-full.txt" && SL=1 || SL=0
@@ -301,11 +301,11 @@ cshift h; sleep 2; txt "zzz9"; key enter; sleep 2; txt "QQQ"; key enter; sleep 4
 key enter; sleep 6; shot r09-again-applied1
 pull again1.py ag-1.py
 P1=$(cmp -s "$OUT/again1-expect.py" "$OUT/ag-1.py" && echo 1 || echo 0)
-pal_cmd "Undo Last Replace" againundo; sleep 6; shot r09-again-undone
+palcmd "Search: Undo Last Replace in Files" againundo; sleep 6; shot r09-again-undone
 pull again1.py ag-2.py
 U1=$(cmp -s "$OUT/again1-orig.py" "$OUT/ag-2.py" && echo 1 || echo 0)
 B0=$(grep -c 'id=replace.again' "$OUT/logcat-full.txt" || true)
-pal_cmd "Replace in Files Again" again1; sleep 6; shot r09-again-plan2
+palcmd "Search: Replace in Files Again (last find/replace)" again1; sleep 6; shot r09-again-plan2
 B1=$(grep -c 'id=replace.again' "$OUT/logcat-full.txt" || true)
 LAG=$(grep 'id=replace.again' "$OUT/logcat-full.txt" | tail -1)
 key enter; sleep 8; shot r09-again-applied2

@@ -93,7 +93,7 @@ key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 alive() { adb shell pidof $PKG >/dev/null; }
 # The command has no default chord (VS Code has none either), so it is reached the way a user reaches it.
-palette_cmd() { cshift p; txt "$1"; sleep 1; key enter; sleep 2; }
+palcmd() { cshift p; txt "$1"; sleep 1; key enter; sleep 2; }
 
 screen() { dump_to "$1" || return 1; grep -o 'text="[^"]*"' "$OUT/$1.xml" | sed 's/text="//;s/"$//'; }
 rowdump() { # id dumpname what
@@ -175,7 +175,7 @@ fi
 if S=$(rowdump REVERT-DONE typed2 "the tab before the revert"); then
   M2="GONE$NONCE"
   txt "$M2"; sleep 1
-  palette_cmd 'Revert'; palette_cmd 'Revert'
+  palcmd "File: Revert File to Saved"; palcmd "File: Revert File to Saved"
   ctrl s; sleep 2
   D=$(disk "$A")
   EXPECT_D="${BASE_A}${M1}"
@@ -196,7 +196,7 @@ if S=$(rowdump REVERT-ARM typed "the tab before an armed run"); then
   txt "$M3"; sleep 1
   if S=$(rowdump REVERT-ARM typed2 "the tab with the marker typed"); then
     DIRTY_BEFORE=$(dirty_tab "$S" "$A")
-    palette_cmd 'Revert'
+    palcmd "File: Revert File to Saved"
     if S1=$(rowdump REVERT-ARM armed "the tab right after one run"); then
       DIRTY_AFTER=$(dirty_tab "$S1" "$A")
       ctrl s; sleep 2
@@ -220,7 +220,7 @@ if S=$(rowdump REVERT-REFUSE untitled "an untitled tab with text in it"); then
     resn REVERT-REFUSE "an untitled tab is refused and keeps its text" \
       "the typed marker never reached a buffer: the untitled tab was not dirty after typing, so there was no text for a refusal to keep and this row measured its own setup (untitled.xml)"
   else
-    palette_cmd 'Revert'; palette_cmd 'Revert'
+    palcmd "File: Revert File to Saved"; palcmd "File: Revert File to Saved"
     if S2=$(rowdump REVERT-REFUSE untitled2 "the untitled tab after two runs"); then
       D1=$(dirty_tab "$S2" untitled.txt)
       res REVERT-REFUSE "an untitled tab is refused and keeps its text" \

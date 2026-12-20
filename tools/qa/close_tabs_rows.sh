@@ -66,7 +66,7 @@ cshift(){ kc $CTRL $SHIFT ${K[$1]}; }
 key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 alive() { adb shell pidof $PKG >/dev/null; }
-palette_cmd() { cshift p; txt "$1"; sleep 1; key enter; sleep 2; }
+palcmd() { cshift p; txt "$1"; sleep 1; key enter; sleep 2; }
 
 screen() { dump_to "$1" || return 1; grep -o 'text="[^"]*"' "$OUT/$1.xml" | sed 's/text="//;s/"$//'; }
 rowdump() { # id dumpname what
@@ -161,7 +161,7 @@ fi
 
 # ---- CT-ALL: Close All Tabs leaves a usable app - one fresh tab, not an editor that refuses typing. Palette-only, as it
 # ---- ships, so it is reached the way a user reaches it.
-palette_cmd 'Close All'
+palcmd "File: Close All Tabs"
 if S=$(rowdump CT-ALL all "the strip after Close All Tabs"); then
   HA=$(has "$S" "$A"); HB=$(has "$S" "$B"); HC=$(has "$S" "$C")
   NU=$(has "$S" "untitled.txt"); ED=$(editor_up "$S" && echo 1 || echo 0)
