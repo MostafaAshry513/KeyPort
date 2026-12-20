@@ -1005,13 +1005,13 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 50579962121,
-   "build_run": 50576241636,
+   "passing_run": 50620990354,
+   "build_run": 50610597191,
    "date": "2026-12-20",
-   "script_sha256": "844abd2d50e8a566d892a6550b449a5b10a015421733bd6aa1af043ddbb3257d",
-   "run_commit": "7862ffab1f6227e6f4fa1a45ee3b98f75ae37d63",
-   "product_tree": "4805e0aa0f230e60f098b2db35b753c2f5eff8ae",
-   "product_commit": "605eb79002ba3952fe8e9a1614cc550d49babc54",
+   "script_sha256": "13ff505b688bd9cbcfe15cda0c1e2a157406cdb3aa75f4c7d2a94dafd8a438a8",
+   "run_commit": "09458a7dd82ffb0a19521b1f323ad4e477aabf90",
+   "product_tree": "b9d999c7e488332ebc1c535d1091221c8c956e1e",
+   "product_commit": "e77161bc5b228a7cb8acef4b117efedf17ee46ab",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -1059,7 +1059,7 @@
     },
     {
      "path": "tools/qa/qa_touch.sh",
-     "blob": "bc3f28a7190a523a14e22c860565c38c9a413dd5"
+     "blob": "e358616fe394990aea0a2a61602f61f34c58a4bf"
     },
     {
      "path": "tools/qa/qatouch_nocontrol_selftest.sh",
@@ -1070,21 +1070,23 @@
      "blob": "e7f5f073d18ea7704071c052c448d83918cacc8f"
     }
    ],
-   "sources_sha256": "ee6ca18fef1c45e82ae31fcab4c2f7f2dac811b6607e049d014397fb237e9453",
+   "sources_sha256": "91d0ae27fe387e68a52397ee832cec7edae5a8de30fcf90906f78edbd556e862",
    "row_ids_sha256": "5531bc34918d88fb9ab26665322ac8d1c39ffc2d046278cf6192574ac8ade1c9",
    "rows": {
-    "pass": 73,
+    "pass": 72,
     "manual": 3,
     "fail": 0,
-    "no_signal": 0,
+    "no_signal": 1,
     "manual_ids": [
      "TV4",
      "GT8",
      "HF5"
     ],
-    "no_signal_ids": []
+    "no_signal_ids": [
+     "TT4"
+    ]
    },
-   "covers": "certifies 73 measured pass(es) and names 3 judgement(s) it does not certify (TV4, GT8, HF5)"
+   "covers": "certifies 72 measured pass(es) and names 3 judgement(s) it does not certify (TV4, GT8, HF5) and 1 row(s) that measured nothing (TT4)"
   },
   {
    "script": "tablet_rows.sh",
