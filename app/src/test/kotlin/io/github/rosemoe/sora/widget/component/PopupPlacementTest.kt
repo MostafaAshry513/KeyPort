@@ -1,6 +1,7 @@
 package io.github.rosemoe.sora.widget.component
 
 import app.keyport.ide.KpRobolectricRunner
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -79,5 +80,25 @@ class PopupPlacementTest {
     @Test
     fun anUnmeasuredChildIsNotSettled() {
         assertFalse(EditorAutoCompletion.posSettled(0, 0, 0, row))
+    }
+
+    /**
+     * THE SECOND HALF OF THE DEFECT, from the re-run. Run 50582614654 read `y=0 h=515` for the short list with
+     * `posSrc=view-unsettled`: the child was still at the window origin carrying the previous list's height, and the
+     * line published the child's numbers instead of the placement's. The placement was flush. So the reported y is the
+     * placement's when the child will not settle, and the reported height is the window's own, not the stale child's.
+     */
+    @Test
+    fun theLineReportsThePlacementWhenTheChildWillNotSettle() {
+        // short list, run 50582614654: child still at the origin with 515 from the previous list, placed at 1270
+        assertEquals(1270, EditorAutoCompletion.reportedY(0, 515, 1270, row))
+        assertEquals(96, EditorAutoCompletion.reportedH(0, 515, 1270, 96, row))
+    }
+
+    /** And when the child does agree, the child's own numbers are what is reported - they are the measured ones. */
+    @Test
+    fun theLineReportsTheChildWhenItSettles() {
+        assertEquals(866, EditorAutoCompletion.reportedY(866, 515, 881, row))
+        assertEquals(515, EditorAutoCompletion.reportedH(866, 515, 881, 500, row))
     }
 }
