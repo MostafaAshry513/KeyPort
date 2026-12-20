@@ -17,6 +17,8 @@ $ADB wait-for-device
 . "$(dirname "$0")/lib/rows.inc.sh"        # resn(): the shared no-signal writer
 . "$(dirname "$0")/lib/row_cells.inc.sh"   # res(), resm(), row_flatten(): the shared writers
 . "$(dirname "$0")/lib/anr.inc.sh"                        # crashed(): the windowed crash reader
+anr_suppress "$OUT" setup || true                          # the dialog that would sit over the app and make every row lie
+. "$(dirname "$0")/lib/ready.inc.sh"                       # fresh(): the cold start, in the one place that owns it
 . "$(dirname "$0")/lib/text_attrs.inc.sh"                 # text_attrs_center(): the quote-aware node reader
 . "$(dirname "$0")/lib/provenance.inc.sh"                 # stamp_provenance: the ledger names its build
 stamp_provenance || true
@@ -32,6 +34,7 @@ txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sle
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }   # what lib/ready.inc.sh's fresh() waits on
 tap_text() {
   $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   text_attrs_center "$OUT/$1.xml" "$2"; }
@@ -40,7 +43,6 @@ alive() { $ADB shell pidof $PKG >/dev/null; }
 # A command that has no chord is reached the way the user reaches it: the command palette.
 pal_cmd() { cshift p; sleep 3; txt "$1"; sleep 2; shot "cmd-$2"; key enter; sleep 8; }
 declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54)
-fresh() { $ADB shell am force-stop $PKG; sleep 1; $ADB shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; }
 pull()  { $ADB exec-out cat "/sdcard/Documents/kpproj/$1" > "$OUT/$2" 2>/dev/null; }
 
 DIR=/sdcard/Documents/kpproj
@@ -77,25 +79,31 @@ printf 'u = BBB\nv = 2\n' > "$OUT/undo1-expect2.py"
 
 $ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 $ADB shell settings put global window_animation_scale 0; $ADB shell settings put global transition_animation_scale 0; $ADB shell settings put global animator_duration_scale 0
-fresh
+# THE COLD START IS THE LIBRARY'S, AND ITS FAILURE IS THIS SCRIPT'S TO REPORT. fresh() returns 1 when the editor never
+# arrived and leaves FRESH_FAILED in the dump's own words; a run that went on to the picker anyway would report the
+# picker's absence as the product's answer, which is the shape every NO-SIGNAL here is meant to avoid.
+COLD=0
+fresh || COLD=1
 for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
 
 # ---- the folder, through the picker, exactly as the other local rows do it ----
 OPENED=0
-for try in 1 2 3; do
+[ "$COLD" = 0 ] && for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 3; done
   tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
   tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 4
   texts openchk >/dev/null 2>&1
   grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && { OPENED=1; break; }
 done
-if [ "$OPENED" = 0 ]; then
-  resn R09-BYTES-CRLF "a replace on a CRLF file changes the token and nothing else (the rest of the bytes identical)" "the project folder never opened through the picker after three tries (openchk.xml), so no file could be replaced"
-  resn R09-NOMATCH "a replace with no matches writes nothing at all (the file's bytes are unchanged)" "the project folder never opened through the picker after three tries (openchk.xml)"
-  resn R09-MULTI "a replace across the folder changes every file that holds the token and leaves the others alone" "the project folder never opened through the picker after three tries (openchk.xml)"
-  resn R09-CASE "the [aa]/[Aa] toggle decides which casings a replace touches, both ways round" "the project folder never opened through the picker after three tries (openchk.xml)"
-  resn R09-UNDO-STACK "a replace and the replace after it can both be undone, newest first" "the project folder never opened through the picker after three tries (openchk.xml)"
-  resn R09-UNDO-STACK-CONTROL "a third undo with nothing left does not touch the file and says undo.nothing" "the project folder never opened through the picker after three tries (openchk.xml)"
+if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
+  WHY="the project folder never opened through the picker after three tries (openchk.xml), so no file could be replaced"
+  [ "$COLD" = 1 ] && WHY="the app never reached the editor, so nothing below was measured: $FRESH_FAILED"
+  resn R09-BYTES-CRLF "a replace on a CRLF file changes the token and nothing else (the rest of the bytes identical)" "$WHY"
+  resn R09-NOMATCH "a replace with no matches writes nothing at all (the file's bytes are unchanged)" "$WHY"
+  resn R09-MULTI "a replace across the folder changes every file that holds the token and leaves the others alone" "$WHY"
+  resn R09-CASE "the [aa]/[Aa] toggle decides which casings a replace touches, both ways round" "$WHY"
+  resn R09-UNDO-STACK "a replace and the replace after it can both be undone, newest first" "$WHY"
+  resn R09-UNDO-STACK-CONTROL "a third undo with nothing left does not touch the file and says undo.nothing" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 
