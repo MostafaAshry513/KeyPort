@@ -97,8 +97,17 @@ adb shell am force-stop com.google.android.documentsui; fresh clear
 
 DEV_IMG=$(adb shell ls -l /sdcard/Documents/kpproj/shot.png 2>/dev/null | tr -d '\r')
 DEV_MD=$(adb shell ls -l /sdcard/Documents/kpproj/notes.md 2>/dev/null | tr -d '\r')
-DEV_SIZE=$(echo "$DEV_IMG" | awk '{print $4}')
-res MD-IMG-FIXTURE "precondition, read from the device: the fixture image is on it and not empty ('$DEV_IMG') and so is the markdown ('$DEV_MD'). Every row below is conditional on this one - MD-IMG-MISSING in particular would otherwise pass on a device where nothing was pushed, which is what happened in run 50598571587" $([ -n "$DEV_IMG" ] && [ "${DEV_SIZE:-0}" -gt 0 ] 2>/dev/null && [ -n "$DEV_MD" ] && echo 1 || echo 0) "see the ls output in this run's log"
+# THE SIZE IS READ WITH wc -c, NOT PARSED OUT OF ls. Toybox ls prints owner and group, so the size is the fifth
+# field on this device and the fourth on one without a group column - the first version read $4, got "media_rw",
+# compared that to 0, and wrote FAIL on a device where the file was there and 280 bytes long. The verdict is now
+# a function of the two numbers this cell prints, and when it fails the cell says which of them failed and why.
+IMG_B=$(adb shell "wc -c < /sdcard/Documents/kpproj/shot.png 2>/dev/null" | tr -dc '0-9')
+MD_B=$(adb shell "wc -c < /sdcard/Documents/kpproj/notes.md 2>/dev/null" | tr -dc '0-9')
+IMG_B=${IMG_B:-0}; MD_B=${MD_B:-0}
+FIX_WHY=""
+{ [ "$IMG_B" -gt 0 ] 2>/dev/null; } || FIX_WHY="$FIX_WHY shot.png is absent or empty ($IMG_B bytes);"
+{ [ "$MD_B" -gt 0 ] 2>/dev/null; } || FIX_WHY="$FIX_WHY notes.md is absent or empty ($MD_B bytes);"
+res MD-IMG-FIXTURE "precondition, read from the device: shot.png is $IMG_B bytes and notes.md is $MD_B bytes (ls: '$DEV_IMG' / '$DEV_MD'). Every row below is conditional on this one - MD-IMG-MISSING in particular would otherwise pass on a device where nothing was pushed, which is what happened in run 50598571587${FIX_WHY:+ | WHY: $FIX_WHY}" $([ -z "$FIX_WHY" ] && echo 1 || echo 0) "see the ls output in this run's log"
 
 # Open the folder, then the markdown file from the tree. Same picker path the other rows use, because a .md
 # has to be a real file for the preview to be allowed at all.
