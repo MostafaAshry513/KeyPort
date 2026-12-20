@@ -21,9 +21,7 @@
 # script that sources this emitter without lib/anr.inc.sh would expand an unset name - unassigned_reads_check.py is right
 # about that, and the answer is not to make every caller adopt the reader: it is to say here that the name is optional.
 CRASH_WHY=${CRASH_WHY:-}
-. "$(dirname "${BASH_SOURCE[0]}")/row_cell_text.inc.sh"   # row_flatten: the cells are flattened at assembly
-
-mark_written() { :; }
+. "$(dirname "${BASH_SOURCE[0]}")/row_cell_text.inc.sh"   # row_flatten: the cells are flattened at assembly, and mark_written's one no-op
 
 # resn_note() WAS HERE AND HAS NO CALLER. It let a script append its own reading of the app to the evidence; the
 # emitter now computes the app's state itself (alive / gone / unknown), which is what the four scripts that had

@@ -83,9 +83,9 @@ row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma 
 . "$(dirname "${BASH_SOURCE[0]}")/row_cell_text.inc.sh"
 
 # EVERY EMITTER MARKS ITS OWN ROW. A script that wants the written-ids set defines mark_written after sourcing this file; one that
-# does not gets this no-op. The writers call it themselves so the guarantee stops depending on each call site remembering to, which is
-# how run 49109478633 lost a row: a branch fell through and nothing noticed.
-mark_written() { :; }
+# does not gets the no-op in row_cell_text.inc.sh, which is where it is defined and the only place it is defined. The writers
+# call it themselves so the guarantee stops depending on each call site remembering to, which is how run 49109478633 lost a
+# row: a branch fell through and nothing noticed.
 
 # FRESH_FAILED IS THE READER'S NAME AND A CALLER MAY NOT HAVE SOURCED ready.inc.sh. res() and resm() both turn a cold start
 # that never arrived into NO-SIGNAL by reading it, and unassigned_reads_check is right that a script sourcing this file

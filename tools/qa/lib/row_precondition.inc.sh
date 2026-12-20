@@ -19,12 +19,12 @@
 #       "ID VERDICT NO-SIGNAL" to stdout, marks the id written and closes the row's window. VERDICT defaults to MANUAL.
 #   precondition_close   the post-write step. The default closes the shared window; a script with its own cursor (qa_touch's
 #                        win_advance, which moves a log mark as well as the window) defines its own after sourcing this file.
-#   mark_written         a no-op here, as in lib/row_cells.inc.sh: a script that tracks written ids defines its own.
+#   mark_written         the no-op from row_cell_text.inc.sh, defined there once for all three writer libraries: a script that
+#                        tracks written ids defines its own after sourcing this file.
 
 . "$(dirname "${BASH_SOURCE[0]}")/row_cell_text.inc.sh"   # row_flatten
 . "$(dirname "${BASH_SOURCE[0]}")/row_window.inc.sh"      # row_window_close
 
-mark_written() { :; }
 precondition_close() { row_window_close; }
 
 precondition_row() { # id feature reason [verdict]

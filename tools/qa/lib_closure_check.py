@@ -38,6 +38,12 @@ EXTERNAL = {'adb'}
 STRING_RE = re.compile(r"'[^']*'|\"[^\"]*\"")
 SRC_RE = re.compile(r'^\s*\.\s+"?\$\(dirname "\$0"\)/(lib/[^"]+)"?', re.M)
 SRC_ANY = re.compile(r'^\s*\.\s+"?\$\(dirname "\$\{?BASH_SOURCE\[0\]\}?"\)/(lib/[^"]+)"?', re.M)
+# A LIB SOURCES ITS SIBLING WITHOUT THE lib/ PREFIX - ". "$(dirname "${BASH_SOURCE[0]}")/row_cell_text.inc.sh" - and neither
+# pattern above matches that shape, so sources_of() returned nothing for a lib and the "followed transitively" in the header
+# was not true of any lib-to-lib edge. That is what made the closure of a driver that sources rows.inc.sh look as if
+# mark_written() were defined nowhere, and it is why one no-op hook ended up defined in three includes: the only way to keep
+# this check green was to define it again in each lib that called it. A sibling .inc.sh source line inside lib/ IS a lib edge.
+SRC_SIBLING = re.compile(r'^\s*\.\s+"?\$\(dirname "\$\{?BASH_SOURCE\[0\]\}?"\)/([A-Za-z0-9_.-]+\.inc\.sh)"?', re.M)
 
 
 def read(p):
@@ -93,6 +99,8 @@ def commands(path):
 def sources_of(path):
     t = read(path)
     out = set(SRC_RE.findall(t)) | set(SRC_ANY.findall(t))
+    if os.path.dirname(os.path.abspath(path)) == os.path.join(ROOT, 'lib'):
+        out |= set(SRC_SIBLING.findall(t))
     return {os.path.basename(p) for p in out}
 
 
