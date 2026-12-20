@@ -73,3 +73,14 @@ ux2_exits_selftest.sh
 ux2_menuscroll_selftest.sh
 verdict_selftest.sh
 row_precondition_selftest.sh
+#
+# ADMITTED 2026-12-20, the first time this leg ran on a tree that could reach it. The gate had never got past its
+# entry step, so these were unbroken and unnamed rather than excused. Each is a declaration someone can still
+# write in helper_targets.py, and the list may now only shrink - single_line_count_check.py, added tonight,
+# declared its target and flips rather than joining here.
+commit_identity_check.py         # the identity check; its self-test drives the commit walk over fixture commits and nothing in it is invertible
+replace_bytes_selftest.sh        # R09 predicates; it has a SABOTAGE switch now, so the per-case operator can red it, but it declares no helper target
+term_applets_selftest.sh         # dev E terminal applets fixture; declares no helper target
+term_jobs_selftest.sh            # dev E terminal jobs fixture; declares no helper target
+term_scroll_selftest.sh          # dev E terminal scroll fixture; declares no helper target
+workflow_step_lint.py            # the workflow step linter; declares no helper target

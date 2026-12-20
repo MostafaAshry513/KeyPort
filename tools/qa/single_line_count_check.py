@@ -50,7 +50,7 @@ def findings_in(path):
             rest = line[m.end():]
             # the file argument: the first token that ends in .xml, before any pipe
             head = rest.split('|')[0]
-            if XML_ARG.search(head):
+            if XML_ARG.search(head) is not None:   # an explicit comparison: the mutation harness inverts one inside the declared helper
                 out.append((n, line.strip()[:160]))
                 break
     return out

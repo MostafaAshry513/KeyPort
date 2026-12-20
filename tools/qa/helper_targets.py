@@ -136,6 +136,9 @@ TARGETS = {
     'helper_defs_check.py':         ('scan', 3),
     'host_all.py':                  ('run_checks', 1),
     'hotenc_bytes.py':              ('check_file', 4),
+    # The lint that found 198 line counts over single-line dumps. Its self-test drives findings_in() four times - the
+    # bad line, the occurrence count, the log line count, the exemption - so breaking that scan has to red the fixture.
+    'single_line_count_check.py':   ('findings_in', 4),
     'ledger_collect.py':            ('parse_rows', 10),
     # The ledger generator's parser is what its self-test drives: every case reads the rows it returns from a results
     # table, so breaking that parse has to red the fixture. Its self-test also had to learn to red at all - it returned
