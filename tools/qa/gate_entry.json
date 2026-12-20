@@ -304,9 +304,9 @@
    "build_run": 50584868902,
    "date": "2026-12-20",
    "script_sha256": "d94b2d0eb1a5545b9c965adec4fa6e2ef310ac344ce86a1ae4afa350afe81e3b",
-   "run_commit": "6ea7bfecf67a6549dab7dc1533ab5fb10dca3847",
+   "run_commit": "8bb1f92811d3900c99aaf5cb9c482cb2956f87df",
    "product_tree": "a796ab7300fe84133f41aacb1b363699bc79b5b1",
-   "product_commit": "3f0c89e514c95a03fdc616d9dd01fd7075af0991",
+   "product_commit": "6ea7bfecf67a6549dab7dc1533ab5fb10dca3847",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -359,7 +359,7 @@
     "manual_ids": [],
     "no_signal_ids": []
    },
-   "covers": "certifies 10 measured pass(es)"
+   "covers": "certifies 10 measured pass(es). The run measured the lane commit 3f0c89e514c95a03fdc616d9dd01fd7075af0991 (the fixer's fix/ime-flush head, whose APK build 50584868902 is); those app bytes are in main at 6ea7bfecf (landed as c06ed47a and cbf14705). Verified by comparison, not asserted: `git diff --quiet 3f0c89e5 6ea7bfec -- app sora-editor` is empty, so the app bytes are identical, while the trees are not identical (main also carries the census and the row change). ACCEPT-IME-FLUSH: short arm y=1155 h=226 posSrc=view, bottom 1381 exactly caretTop, no tolerance spent; long arm flush at 1381. This row's first two runs failed on the app's own geometry line, not on the placement: it published before layout, then its fallback added the editor's scroll twice. The popup was flush the whole time."
   },
   {
    "script": "folder_open_rows.sh",
