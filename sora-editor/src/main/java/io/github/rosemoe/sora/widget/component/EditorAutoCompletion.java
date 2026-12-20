@@ -418,7 +418,14 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         // where its content view reported itself, and the line said 2074 because 929 of editor scroll had been added on
         // top. setLocation below keeps panelY + offsetY, which is a window coordinate and is not the same quantity.
         final int gen = ++placementGen;
-        publishPlacement(posHead, posTail, placementScreenY(edScreen[1], (int) panelY), editor.getRowHeight(), gen, 0);
+        // A PLACEMENT MADE FOR A VISIBLE POPUP PUBLISHES NOTHING IF THE POPUP HAS BEEN DISMISSED BY THE TIME THE LINE IS
+        // WRITTEN (ACCEPT-ROTATE-POPUP, run 50595680905). The publish waits up to three frames for the content view to
+        // be laid out at the new position, and a rotation hides the popup inside that window: the log has
+        // `popup-hide n=12 reason=layout-change` at 07:24:18.029 and a `popup-pos ... posSrc=anchor-unsettled` at
+        // 07:24:18.109, with no show and no trigger between them. A hidden popup must not publish a position, and before
+        // the wait existed it could not, because the line was written inside the placement.
+        final boolean wasShowing = isShowing();
+        publishPlacement(posHead, posTail, placementScreenY(edScreen[1], (int) panelY), editor.getRowHeight(), gen, wasShowing, 0);
     }
 
     /** How many frames publishPlacement may wait for the popup's content to be laid out at the placement it just made. */
@@ -444,6 +451,16 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
     public static boolean posSettled(int childY, int childH, int anchorY, int tolerancePx) {
         if (childH <= 0) return false;
         return Math.abs(childY - anchorY) <= Math.max(1, tolerancePx);
+    }
+
+    /**
+     * May this line be written at all? A placement made for a popup that was on screen publishes nothing once that popup
+     * has been dismissed - the position of a popup that is not there is not a fact about the app, and ACCEPT-ROTATE-POPUP
+     * requires zero of them after the layout change that hid it. A placement made before the first show still publishes,
+     * because the popup is about to be on screen and that is the position it will be shown at.
+     */
+    public static boolean shouldPublish(boolean wasShowing, boolean showing) {
+        return !(wasShowing && !showing);
     }
 
     /**
@@ -481,8 +498,9 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
      * {@code childY}/{@code childH}. A placement that is genuinely wrong therefore still reads wrong in {@code y} and
      * {@code h}; what it never does is read a position the app is not at.
      */
-    private void publishPlacement(final String head, final String tail, final int anchorY, final int tolerancePx, final int gen, final int attempt) {
+    private void publishPlacement(final String head, final String tail, final int anchorY, final int tolerancePx, final int gen, final boolean wasShowing, final int attempt) {
         if (gen != placementGen) return;   // a newer placement has already decided what the line says
+        if (!shouldPublish(wasShowing, isShowing())) return;   // it was dismissed while this line waited to be written
         final View content = layout == null ? null : layout.getCompletionList();
         int y = -1, h = -1;
         if (content != null && content.getHeight() > 0) {
@@ -497,7 +515,7 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
             editor.postDelayed(new Runnable() {
                 @Override
                 public void run() {
-                    publishPlacement(head, tail, anchorY, tolerancePx, gen, attempt + 1);
+                    publishPlacement(head, tail, anchorY, tolerancePx, gen, wasShowing, attempt + 1);
                 }
             }, 16);
             return;

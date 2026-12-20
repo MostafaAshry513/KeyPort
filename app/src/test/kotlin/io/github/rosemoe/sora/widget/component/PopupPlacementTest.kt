@@ -127,4 +127,28 @@ class PopupPlacementTest {
         assertEquals(1145, EditorAutoCompletion.reportedY(1145, 236, anchor, row))
         assertEquals(236, EditorAutoCompletion.reportedH(1145, 236, anchor, 236, row))
     }
+
+    /**
+     * A HIDDEN POPUP PUBLISHES NOTHING (ACCEPT-ROTATE-POPUP, run 50595680905). The log has
+     * `popup-hide n=12 reason=layout-change` at 07:24:18.029 and a `popup-pos ... posSrc=anchor-unsettled` at
+     * 07:24:18.109, with no show and no trigger between them: the placement was decided while the popup was up, the
+     * rotation hid it, and the line was written anyway because the publish waits up to three frames.
+     */
+    @Test
+    fun aPopupDismissedWhileTheLineWaitedPublishesNothing() {
+        assertFalse(EditorAutoCompletion.shouldPublish(true, false))
+    }
+
+    /** The first placement happens before show(); the popup is about to be on screen, so that line is published. */
+    @Test
+    fun aPlacementMadeBeforeTheFirstShowStillPublishes() {
+        assertTrue(EditorAutoCompletion.shouldPublish(false, false))
+        assertTrue(EditorAutoCompletion.shouldPublish(false, true))
+    }
+
+    /** And a popup that is still up publishes as before. */
+    @Test
+    fun aPopupStillUpPublishes() {
+        assertTrue(EditorAutoCompletion.shouldPublish(true, true))
+    }
 }
