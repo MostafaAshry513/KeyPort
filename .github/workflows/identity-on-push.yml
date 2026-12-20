@@ -1,0 +1,38 @@
+name: identity on push
+
+# THE RED THIS REMOVES: a commit that did not come through push.sh.
+#
+# tools/qa/push.sh refuses a commit that is not authored and committed as him, and it is the only path this clone uses -
+# but a direct `git push <url>` walks past it, which is exactly how fa292541 reached main on 2026-12-20 with an author
+# that is not his. GitHub cannot prevent a push from a clone it does not control, so this does the next best thing: it
+# makes a bypassed push a RED RUN on the commit, named, instead of a fact nobody notices.
+#
+# IT IS NOT IN THE GATE. It is a repo check on pushed history, not a device step, and an entry that stands unrun must
+# never block the gate's verdict on the product.
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  identity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # the whole pushed range, so the check judges the commits this push carried rather than the tip alone
+          fetch-depth: 0
+      - name: Every commit this push carried is authored and committed as him
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: |
+          set -eu
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            RANGE="$AFTER"
+          else
+            RANGE="$BEFORE..$AFTER"
+          fi
+          echo "identity on push: judging $RANGE"
+          python3 tools/qa/commit_identity_check.py --range "$RANGE"
