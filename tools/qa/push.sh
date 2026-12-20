@@ -33,6 +33,18 @@ else
   python3 tools/qa/commit_identity_check.py || { echo "push: REFUSED - a commit in this range is not authored and committed as him; nothing was pushed. Re-author it (trees and messages unchanged) and push again." >&2; exit 1; }
 fi
 
+# AND THE COMMITS THIS PUSH WOULD ACTUALLY SEND ARE JUDGED, NOT JUST HEAD'S RANGE. The range above is origin/main..HEAD,
+# which is the wrong population twice: a push of another ref sends commits that range never saw, and a clone whose
+# origin/main is stale judges a range that is not what leaves. On 2026-12-20 a `git am` kept a patch author, an amend kept
+# it too, commit_identity_check refused - and the push ran anyway because the caller had chained the commands. A check in
+# the caller's command chain is a habit, not a gate; this is the gate, and it names the commits it is about.
+PUSH_REF="${2:-HEAD}"
+SENDING=$(git rev-list "$PUSH_REF" --not --remotes 2>/dev/null)
+if [ -n "$SENDING" ]; then
+  # shellcheck disable=SC2086
+  python3 tools/qa/commit_identity_check.py --commits $SENDING || { echo "push: REFUSED - $PUSH_REF would send commit(s) that are not authored and committed as him; nothing was pushed." >&2; exit 1; }
+fi
+
 # AND THE HOOK IS INSTALLED BY THE PATH THAT PREPARES THE CLONE, NOT BY SOMEONE REMEMBERING. wf_lint redded the commit that
 # added install_hooks.sh because no workflow called it, no matrix entry named it and no reachable script ran it - which is
 # the same defect one level up: the enforcement existed and nothing ran it. This is the call that makes it reachable, and
