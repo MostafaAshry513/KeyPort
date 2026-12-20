@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 480 carry a guard, 243 derived, 237 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 70 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1462 rows below, 661 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 780 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1466 rows below, 665 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 780 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1177,11 +1177,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R16a-TREE-SCROLL | r16_rows.sh | 243 | asserting | - | - | - |
 | R16a-TREE-SCROLL | r16_rows.sh | 246 | asserting | - | - | - |
 | R16a-TREE-SCROLL-CTL | r16_rows.sh | 248 | control | - | - | - |
-| RCLOSE-ARM | reopen_rows.sh | 158 | asserting | - | - | F01 |
-| RCLOSE-CLEAN | reopen_rows.sh | 203 | asserting | - | - | F01 |
-| RCLOSE-DIRTY | reopen_rows.sh | 171 | manual | - | - | F01 |
-| RCLOSE-DIRTY | reopen_rows.sh | 186 | asserting | - | - | F01 |
-| RCLOSE-EMPTY | reopen_rows.sh | 218 | asserting | - | - | F01 |
+| RCLOSE-ARM | reopen_rows.sh | 145 | manual | - | - | F01 |
+| RCLOSE-ARM | reopen_rows.sh | 165 | asserting | - | - | F01 |
+| RCLOSE-CLEAN | reopen_rows.sh | 208 | manual | - | - | F01 |
+| RCLOSE-CLEAN | reopen_rows.sh | 218 | asserting | - | - | F01 |
+| RCLOSE-DIRTY | reopen_rows.sh | 180 | manual | - | - | F01 |
+| RCLOSE-DIRTY | reopen_rows.sh | 183 | manual | - | - | F01 |
+| RCLOSE-DIRTY | reopen_rows.sh | 198 | asserting | - | - | F01 |
+| RCLOSE-EMPTY | reopen_rows.sh | 229 | manual | - | - | F01 |
+| RCLOSE-EMPTY | reopen_rows.sh | 237 | asserting | - | - | F01 |
 | RD-DIRTY | subfolder_restart_dirty.sh | 239 | manual | - | - | R18 |
 | RD-DIRTY | subfolder_restart_dirty.sh | 414 | asserting | - | LAYOUT_N | R18 |
 | RD-RESTART | subfolder_restart_dirty.sh | 238 | manual | - | - | R18 |
@@ -1208,12 +1212,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | RESULT | preview_scale.sh | 69 | asserting | - | - | - |
 | RESULT | preview_scale.sh | 224 | asserting | - | - | - |
 | RESULT | preview_scale.sh | 229 | asserting | - | - | - |
-| REVERT-ARM | revert_rows.sh | 210 | asserting | - | - | F01 |
-| REVERT-DONE | revert_rows.sh | 191 | asserting | - | - | F01 |
-| REVERT-OPEN | revert_rows.sh | 162 | manual | - | - | F01 |
-| REVERT-OPEN | revert_rows.sh | 173 | asserting | - | - | F01 |
-| REVERT-REFUSE | revert_rows.sh | 225 | manual | - | - | F01 |
-| REVERT-REFUSE | revert_rows.sh | 231 | asserting | - | - | F01 |
+| REVERT-ARM | revert_rows.sh | 205 | asserting | - | - | F01 |
+| REVERT-DONE | revert_rows.sh | 186 | asserting | - | - | F01 |
+| REVERT-OPEN | revert_rows.sh | 157 | manual | - | - | F01 |
+| REVERT-OPEN | revert_rows.sh | 168 | asserting | - | - | F01 |
+| REVERT-REFUSE | revert_rows.sh | 220 | manual | - | - | F01 |
+| REVERT-REFUSE | revert_rows.sh | 226 | asserting | - | - | F01 |
 | ROWHEIGHT | diff_frames.sh | 318 | asserting | - | - | - |
 | RT-MC | split_rows.sh | 217 | asserting | - | - | R07 |
 | RT-MC-LTR | split_rows.sh | 227 | asserting | - | - | R07 |
