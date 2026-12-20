@@ -125,6 +125,40 @@ if ! bash tools/qa/derived_tables.sh --check; then
   echo "push: REFUSED - a derived table is stale; nothing was pushed. Regenerate with tools/qa/derived_tables.sh --stage" >&2
   exit 1
 fi
+# MAIN ONLY TAKES A TREE THAT HAS A GREEN BUILD, AND IT IS CHECKED HERE RATHER THAN REMEMBERED. On 2026-12-20 two commits
+# went onto main whose Kotlin did not compile - both authors had said "NOT COMPILED, no SDK" on their bundles, and nobody
+# treated it as a blocker, because the offline pass cannot compile an Android app and never says so. A broken tree may sit
+# on a feature branch; that is what a branch is for. It may not sit on main.
+# THE ORDER IS BRANCH, BUILD, MAIN: the branch push is what triggers the build, so this reads the build the branch push
+# already started rather than starting one.
+if [ "${2:-}" = "main" ]; then
+  sha=$(git rev-parse HEAD)
+  state=$(python3 - "$sha" <<'PYMAIN'
+import json, subprocess, sys
+sha = sys.argv[1]
+try:
+    out = subprocess.run(['gh', 'run', 'list', '--workflow', 'build.yml', '--limit', '30', '--json',
+                          'headSha,status,conclusion'], capture_output=True, text=True, timeout=60)
+    runs = json.loads(out.stdout or '[]')
+except Exception as e:                                    # noqa: BLE001 - any failure is "unknown", never "green"
+    print('UNKNOWN no build could be read (%s)' % e)
+    raise SystemExit(0)
+mine = [r for r in runs if r.get('headSha') == sha]
+if not mine:
+    print('NONE no build has been started for %s' % sha[:12])
+elif any(r.get('status') == 'completed' and r.get('conclusion') == 'success' for r in mine):
+    print('GREEN')
+else:
+    r = mine[0]
+    print('%s %s' % (r.get('status'), r.get('conclusion') or 'no conclusion yet'))
+PYMAIN
+)
+  case "$state" in
+    GREEN) echo "push: main takes $sha - its build is green" ;;
+    *) echo "push: REFUSED - refs/heads/main only takes a sha whose build is green, and $sha reads '$state'. Push the branch, let its build finish, then push main. A broken tree may sit on a branch; it may not sit on main." >&2
+       exit 1 ;;
+  esac
+fi
 git push "$@" 2>&1 | sed -E 's#x-access-token:[^@]*@#x-access-token:***@#g'
 st=${PIPESTATUS[0]}
 [ "$st" = 0 ] || { echo "push: git push exited $st" >&2; exit "$st"; }

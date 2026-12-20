@@ -877,6 +877,13 @@ def summary(names=None, runner=None, path=None, wall=None):
     # environment and printed only when it was set, so a pass that skipped subjects named them against a number nobody
     # recorded - the green could not be reproduced or audited afterwards, and a second machine replaying it got a different
     # count. Off is a state and it is now SAID: "guard off" and "guard satisfied" must not read the same in a green.
+    # WHAT THIS PASS DID NOT MEASURE, SAID OUT LOUD. On 2026-12-20 this pass reported 132 subjects and 0 red on a tree that
+    # cannot compile an Android app: every subject it knows how to run is static, and none of them is "does this build".
+    # A green that does not say what it left out is the count-without-its-population defect one layer up, and the sentence
+    # below is the one that would have stopped a push to main.
+    print('prepush: NOT MEASURED - no build was checked. This pass cannot compile an Android app; a green here says every '
+          'static subject ran, and says nothing about whether the tree builds. push.sh refuses to move refs/heads/main '
+          'onto a sha whose build is not green for exactly this reason.')
     print('prepush: wall %ds (KP_PREPUSH_WALL)%s'
           % (int(wall), '' if wall else ' - GUARD OFF: no subject was skipped for the wall, and nothing in this pass is '
                                         'bounded by one; set KP_PREPUSH_WALL to make the budget a recorded fact'))
