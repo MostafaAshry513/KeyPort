@@ -32,6 +32,11 @@ cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 key()   { adb shell input keyevent "${K[$1]}"; sleep 0.5; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.7; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+# THE GUARD'S OWN HELPER. row_cells.inc.sh's row_guard_fail() calls alive() to tell a dead app from a missing helper, and
+# a driver that does not define it makes bash answer 127, which the guard correctly reports as a harness fault - all four
+# rows of this file came back NO-SIGNAL for exactly that on run 50644709821. The retry is caret_rows.sh's: one failed pidof
+# is not a death certificate, because adb drops calls under load, and this row must not read that as a crash.
+alive() { adb shell pidof "$PKG" >/dev/null 2>&1 || { sleep 2; adb shell pidof "$PKG" >/dev/null 2>&1; }; }
 
 . "$(cd "$(dirname "$0")" && pwd)/lib/dump.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_window.inc.sh"

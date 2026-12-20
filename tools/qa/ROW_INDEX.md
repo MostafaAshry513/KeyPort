@@ -714,10 +714,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | HF4 | maestro/run_maestro.sh | 200 | asserting | - | - | F06 |
 | HF5 | qa_touch.sh | 755 | manual | - | LB | - |
 | HF6 | qa_touch.sh | 757 | asserting | - | LB | - |
-| IDENT-COMPLETE-CONTROL | md_ident_complete_rows.sh | 106 | asserting | - | - | - |
-| IDENT-COMPLETE-NAME | md_ident_complete_rows.sh | 95 | asserting | - | - | - |
-| IDENT-FIXTURE | md_ident_complete_rows.sh | 68 | asserting | - | DEV | - |
-| IDENT-PATH | md_ident_complete_rows.sh | 85 | asserting | - | DEV (proximity) | - |
+| IDENT-COMPLETE-CONTROL | md_ident_complete_rows.sh | 111 | asserting | - | - | - |
+| IDENT-COMPLETE-NAME | md_ident_complete_rows.sh | 100 | asserting | - | - | - |
+| IDENT-FIXTURE | md_ident_complete_rows.sh | 73 | asserting | - | DEV | - |
+| IDENT-PATH | md_ident_complete_rows.sh | 90 | asserting | - | DEV (proximity) | - |
 | IDENTITY | preview_scale.sh | 182 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 77 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 81 | asserting | - | - | - |
@@ -826,10 +826,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-LINK-FIXTURE | md_link_rows.sh | 67 | asserting | - | DEV_MD | - |
 | MD-LINK-OPENS | md_link_rows.sh | 93 | asserting | - | - | - |
 | MD-LINK-UNSUPPORTED | md_link_rows.sh | 100 | asserting | - | - | - |
-| MD-TASK-BOX | md_task_rows.sh | 89 | asserting | - | DEV_MD (proximity) | - |
-| MD-TASK-FIXTURE | md_task_rows.sh | 67 | asserting | - | DEV_MD | - |
-| MD-TASK-NEST | md_task_rows.sh | 96 | asserting | - | - | - |
-| MD-TASK-NEST | md_task_rows.sh | 99 | asserting | - | - | - |
+| MD-TASK-BOX | md_task_rows.sh | 94 | asserting | - | DEV_MD (proximity) | - |
+| MD-TASK-FIXTURE | md_task_rows.sh | 72 | asserting | - | DEV_MD | - |
+| MD-TASK-NEST | md_task_rows.sh | 101 | asserting | - | - | - |
+| MD-TASK-NEST | md_task_rows.sh | 104 | asserting | - | - | - |
 | NAV1 | qa_touch.sh | 809 | asserting | - | P3 | - |
 | NAV2 | qa_touch.sh | 839 | asserting | - | - | - |
 | NAV2 | qa_touch.sh | 841 | manual | - | NAV2NODES | - |
