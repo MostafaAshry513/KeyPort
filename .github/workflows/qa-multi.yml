@@ -130,10 +130,10 @@ jobs:
               # term_scroll_rows.sh rides with the terminal rows: touch scrolling is a terminal behaviour and it had no row
               # anywhere, so the nightly is the only place it would ever run.
               'ime': ['stack_restore_rows.sh', 'term_chords_rows.sh', 'term_scroll_rows.sh', 'term_jobs_rows.sh', 'term_applets_rows.sh', 'term_run_local_rows.sh', 'term_zoom_rows.sh', 'ux1_rows.sh', 'pty_resize_rows.sh'],
-              # r11a_newfile_rows.sh rides with the git group: it is the other half of R11a - the same pane, on the one
-              # file `git diff` answers with nothing at all - and it owns its own fixture at /home/qa/r11a-new, so it
-              # does not share state with r11a_hunk_rows.sh's /home/qa/r11a.
-              'git': ['r11a_hunk_rows.sh', 'r11a_newfile_rows.sh', 'f13_grammar_rows.sh', 'fold_mc_rows.sh'],
+              # r11a_newfile_rows.sh and r11a_partial_rows.sh ride with the git group: the same pane, on the file
+              # `git diff` answers with nothing at all, and one level finer than a block. Each owns its fixture
+              # (/home/qa/r11a-new, /home/qa/r11a-part), so none of them shares state with r11a_hunk_rows.sh's /home/qa/r11a.
+              'git': ['r11a_hunk_rows.sh', 'r11a_newfile_rows.sh', 'r11a_partial_rows.sh', 'f13_grammar_rows.sh', 'fold_mc_rows.sh'],
               # The paste row is minutes of work, and it lived in run_f01_f22.sh, which has no row filter: every arm of
               # its red/green control paid a full ~59 minute run there.
               'paste': ['paste_rows.sh'],

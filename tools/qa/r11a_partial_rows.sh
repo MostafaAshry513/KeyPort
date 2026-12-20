@@ -1,0 +1,225 @@
+#!/usr/bin/env bash
+# KeyPort R11a partial rows: a person can stage SOME of a change block's lines, not only the whole block.
+# Usage: r11a_partial_rows.sh app-debug.apk outdir
+# Needs the throwaway sshd on the runner (qa@10.0.2.2, never the user's VPS) and owns its fixture at /home/qa/r11a-part.
+#
+# WHY THESE ROWS EXIST. A block is one contiguous change run, and until now the pane could stage a block and nothing
+# finer: a debug print written inside the same run as a real fix forced the reader to stage both or edit the file by
+# hand. `m` marks the changed line under the view and Enter stages the marked lines only; the index content is built
+# from the pane's two sides and written with `git hash-object` + `git update-index`, so no patch geometry is involved.
+#
+# THE ROUTE IS THE PANEL'S. `Git: Diff View (working tree vs HEAD)` opens a pane with no staging at all, so a row that
+# pressed it would measure the wrong pane on any build. These rows open the git panel, step to the one changed file's
+# row and press Ctrl+Enter (MainActivity.kt:2035), and every row counts the pane's own title in its dump.
+#
+# THE VERDICT IS THE INDEX, BYTE FOR BYTE. `git cat-file -p :path` is compared with cmp against the exact file the row
+# expects, because "something was staged" is satisfied by staging the wrong lines. Each row also asserts the two
+# statuses together: the file must read as staged AND unstaged, which is the fact that separates a partial stage from a
+# whole-file stage.
+#
+# THE RED EACH ROW NAMES.
+#   R11A-PART-STAGE red when Enter stages the block: the index would hold all three added lines, not the one marked.
+#   R11A-PART-MODE  red when the entry's mode is not carried: a staged blob with the wrong mode is a file git reports as
+#                   modified when not one byte changed.
+#   R11A-PART-NEW   red when a path git has never seen cannot be staged line by line: the index would have no entry.
+#   R11A-PART-CTL   the control: with NOTHING marked, Enter must still stage the whole block. An implementation that
+#                   makes Enter "stage the marked lines" and so stages nothing passes every row above and fails here.
+#
+# VERDICTS. PASS, FAIL, MANUAL, SKIP; MANUAL carries 'NO-SIGNAL:' at the front of its evidence, INVALID means the dump
+# was never certified, and either makes the run exit 2 rather than green. Exit 1 is a product red only.
+
+ROWS="R11A-PART-STAGE R11A-PART-MODE R11A-PART-NEW R11A-PART-CTL"
+PROBE_ROWS="ENV-KVM ENV-ADB ENV-SSHD"   # this script needs the runner's sshd, so it invokes three probes
+ALL_ROWS="$PROBE_ROWS $ROWS"
+
+APK=$1; OUT=${2:-r11a-partial-out}; PKG=app.keyport.ide
+REPO=/home/qa/r11a-part
+
+. "$(dirname "$0")/lib/dump.inc.sh"
+. "$(dirname "$0")/lib/row_window.inc.sh"
+mkdir -p "$OUT"; : > "$OUT/results.md"
+. "$(dirname "$0")/lib/anr.inc.sh"
+. "$(dirname "$0")/lib/ready.inc.sh"
+. "$(dirname "$0")/lib/row_cells.inc.sh"
+. "$(dirname "$0")/lib/rows.inc.sh"      # resn: the one shared NO-SIGNAL emitter, not a local copy
+. "$(dirname "$0")/lib/sshkey.inc.sh"    # the app-key step: guard, read-back, sshd log
+. "$(dirname "$0")/lib/panel.inc.sh"     # ensure_panel/ensure_hidden: the terminal panel is a toggle, so read it
+. "$(dirname "$0")/lib/env_precondition.inc.sh"
+anr_suppress "$OUT" setup || true
+printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+env_precondition kvm adb sshd || { kill $LCPID 2>/dev/null; exit 2; }
+
+CTRL=113; SHIFT=59; ALT=57
+declare -A K=([d]=32 [j]=38 [m]=41 [n]=42 [p]=44 [enter]=66 [esc]=111)
+kc()    { adb shell input keycombination "$@"; sleep 1; }
+ctrl()  { kc $CTRL ${K[$1]}; }
+cshift(){ kc $CTRL $SHIFT ${K[$1]}; }
+centry(){ kc $CTRL ${K[enter]}; }
+alt()   { kc $ALT ${K[$1]}; }
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+line()  { txt "$1"; key enter; sleep 1; }
+alive() { adb shell pidof $PKG >/dev/null; }
+palcmd(){ cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 2; }
+markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
+logwait_new() { local i; for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
+
+screen() { dump_to "$1" || return 1; grep -o 'text="[^"]*"' "$OUT/$1.xml" | sed 's/text="//;s/"$//'; }
+cnt() { printf '%s\n' "$1" | grep -o -- "$2" | wc -l; }   # `grep -o | wc -l`: a dump is one line, so -c answers 1 for anything
+rowdump() { # id dumpname what
+  local id=$1 name=$2 what=$3 t
+  dump_row "$id"
+  if t=$(screen "$name"); then printf '%s\n' "$t"; return 0; fi
+  resx "$id" "$what" "$name" "$(dump_reason)"
+  return 1; }
+resx() { # id what dumpname reason -> the screen was never obtained
+  local r=INVALID
+  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
+  echo "| $1 | $2 | $r | INVALID: the dump $3 could not be certified - $4 |" >> "$OUT/results.md"; echo "$1 $r $3 $4"; row_window_close; }
+
+# SERVER-SIDE READERS. Counts are `grep -o ... | wc -l` on the matched text, never `grep -c` on a stream that is one line.
+srv() { sudo -u qa git -C "$REPO" "$@" 2>/dev/null; }
+exists() { sudo -u qa test -f "$REPO/$1" && echo 1 || echo 0; }
+mode_of() { srv ls-files -s -- "$1" | tr -d '\r' | cut -c1-6; }
+status_of() { srv status --porcelain -- "$1" | tr -d '\r' | sed -n '1p'; }
+index_is() { # path, expect-file-name: the index blob compared BYTE FOR BYTE against a file this row wrote
+  srv cat-file -p ":$1" > "$OUT/actual-$1" 2>/dev/null
+  cmp -s "$OUT/expect-$2" "$OUT/actual-$1" && echo 1 || echo 0
+}
+expect() { local f=$1; shift; printf '%s\n' "$@" > "$OUT/expect-$f"; }
+mkfile() { local f=$1; shift; printf '%s\n' "$@" | sudo -u qa tee "$REPO/$f" >/dev/null; }
+rmfile() { sudo -u qa rm -f "$REPO/$1"; }
+clean_repo() { srv reset -q --hard HEAD; sudo -u qa git -C "$REPO" clean -qfd; }
+
+# THE FIXTURE. A fresh repo with one committed file; each row builds the file it needs and cleans the repo first, so a
+# leftover index from an earlier row cannot satisfy it.
+sudo -u qa bash -c "rm -rf $REPO && mkdir -p $REPO && cd $REPO && git init -q . && git config user.email qa@example.com && git config user.name qa && printf 'base\n' > base.txt && git add base.txt && git commit -qm init" || true
+FIX=$(srv ls-files | grep -o 'base.txt' | wc -l)
+res FIXTURE "the fixture is a fresh repo with one committed file and a clean index" \
+  $([ "$FIX" = 1 ] && [ "$(srv diff --cached --name-only | wc -l)" = 0 ] && echo 1 || echo 0) \
+  "base.txt tracked x$FIX, paths in the index: $(srv diff --cached --name-only | wc -l)"
+
+# Landscape, the same phone the screenshot tests use, no soft keyboard over the frames.
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
+adb shell wm size 1604x720; adb shell wm density 280; sleep 4
+for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime"; done; sleep 2
+
+# The app's key, authorized on the throwaway sshd, and the shell the remote git commands ride on.
+fresh clear; sshkey_authorize; PUB="$SSHKEY_PUB"
+res R11A-PART-KEY "the app generated an ssh key for the test server" $([ -n "$PUB" ] && echo 1 || echo 0) "pub key present: $([ -n "$PUB" ] && echo yes || echo no)"
+markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3
+SSHOK=0; logwait_new "KeyPort : ssh: shell open" 30 || SSHOK=1
+res R11A-PART-SSH "ssh to the test server opens a shell (prerequisite: every git command here runs over it)" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no)"
+line exit; sleep 2
+palcmd "Terminal: Close Terminal"; sleep 2
+
+# Open a file from the server through the app's own browser, so the remote working folder is the fixture repo.
+CDONE=0
+openfile() { # name
+  palcmd "Remote: Browse Server Files (SFTP)"; sleep 3
+  if [ "$CDONE" != 1 ]; then txt "r11a-part"; sleep 1; key enter; sleep 5; CDONE=1; fi
+  txt "$1"; sleep 2; key enter; sleep 7
+}
+# The panel route: open the git panel, step past "Refresh" and "Commit staged..." onto the one change, Ctrl+Enter.
+panel_pane() { palcmd "View: Git Panel"; sleep 3; key j; key j; centry; sleep 4; }
+
+# ---- R11A-PART-STAGE: three added lines in one block, mark the middle one, Enter stages only it.
+clean_repo
+mkfile notes.txt "one" "two" "three"
+sudo -u qa bash -c "cd $REPO && git add notes.txt && git commit -qm notes && printf 'one\ntwo\nthree\nfour\nfive\nsix\n' > notes.txt" || true
+openfile notes.txt
+panel_pane
+if P=$(rowdump R11A-PART-STAGE st-pane "the hunk pane for the three added lines"); then
+  TITLE=$(cnt "$P" 'stage a hunk')
+  key n; sleep 1; key j; sleep 1; key m; sleep 1; key enter; sleep 5; key esc; sleep 2
+  expect notes "one" "two" "three" "five"
+  IDX=$(index_is notes.txt notes); ST=$(status_of notes.txt)
+  res R11A-PART-STAGE "Enter stages the marked line and leaves the rest of the block unstaged" \
+    $([ "$IDX" = 1 ] && [ "$ST" = "MM notes.txt" ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
+    "the index blob equals the expected four lines byte for byte=$IDX (a whole-block stage would hold six lines); git status reads '$ST' (both sides is the fact a whole-file stage cannot produce); staging pane x$TITLE; st-pane.xml"
+fi
+
+# ---- R11A-PART-MODE: an executable file whose third line changed, both changed rows marked, and the mode must survive.
+clean_repo
+sudo -u qa bash -c "printf '#!/bin/sh\necho one\necho two\n' > $REPO/run.sh && chmod 755 $REPO/run.sh && cd $REPO && git add run.sh && git commit -qm run && printf '#!/bin/sh\necho one\necho TWO\n' > run.sh && chmod 755 run.sh" || true
+openfile run.sh
+panel_pane
+if P=$(rowdump R11A-PART-MODE md-pane "the hunk pane for the changed line in an executable file"); then
+  TITLE=$(cnt "$P" 'stage a hunk')
+  key n; sleep 1; key m; sleep 1; key m; sleep 1; key enter; sleep 5; key esc; sleep 2
+  expect run "#!/bin/sh" "echo one" "echo TWO"
+  IDX=$(index_is run.sh run); MODE=$(mode_of run.sh); ST=$(status_of run.sh)
+  res R11A-PART-MODE "a staged line keeps the file's mode: the entry is still 100755" \
+    $([ "$IDX" = 1 ] && [ "$MODE" = 100755 ] && [ "$ST" = "M  run.sh" ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
+    "the index blob equals the expected three lines=$IDX; the index entry's mode is $MODE (must be 100755: 100644 is the red, a file git then reports as modified with no byte changed); git status reads '$ST'; staging pane x$TITLE; md-pane.xml"
+fi
+
+# ---- R11A-PART-NEW: a path git has never seen, one of its three lines marked, and the index must hold that line alone.
+clean_repo
+mkfile fresh.txt "alpha" "beta" "gamma"
+openfile fresh.txt
+panel_pane
+if P=$(rowdump R11A-PART-NEW nw-pane "the hunk pane for the untracked file"); then
+  TITLE=$(cnt "$P" 'stage a hunk')
+  key n; sleep 1; key j; sleep 1; key m; sleep 1; key enter; sleep 5; key esc; sleep 2
+  expect fresh "beta"
+  IDX=$(index_is fresh.txt fresh); ST=$(status_of fresh.txt)
+  res R11A-PART-NEW "a path git has never seen stages the marked line alone" \
+    $([ "$IDX" = 1 ] && [ "$ST" = "AM fresh.txt" ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
+    "the index blob equals 'beta' byte for byte=$IDX (no entry at all is the red); git status reads '$ST'; staging pane x$TITLE; nw-pane.xml"
+fi
+
+# ---- R11A-PART-CTL: the control. Nothing marked, Enter stages the whole block - so an implementation that made Enter
+# ---- mean "stage the marked lines" and therefore staged nothing cannot pass every row above and this one too.
+clean_repo
+mkfile whole.txt "w1" "w2" "w3"
+sudo -u qa bash -c "cd $REPO && git add whole.txt && git commit -qm whole && printf 'w1\nw2\nw3\nw4\nw5\n' > whole.txt" || true
+openfile whole.txt
+panel_pane
+if P=$(rowdump R11A-PART-CTL ct-pane "the hunk pane for the unmarked block"); then
+  TITLE=$(cnt "$P" 'stage a hunk')
+  key n; sleep 1; key enter; sleep 5; key esc; sleep 2
+  expect whole "w1" "w2" "w3" "w4" "w5"
+  IDX=$(index_is whole.txt whole); ST=$(status_of whole.txt)
+  res R11A-PART-CTL "with nothing marked, Enter still stages the whole block" \
+    $([ "$IDX" = 1 ] && [ "$ST" = "M  whole.txt" ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
+    "the index blob equals all five lines=$IDX; git status reads '$ST' (staged only: nothing left in the working tree); staging pane x$TITLE; ct-pane.xml"
+fi
+
+kill $LCPID 2>/dev/null
+
+MISSING=0
+for r in $ALL_ROWS; do
+  grep -q "| $r |" "$OUT/results.md" || { echo "| $r | declared, never written | SKIP | the run ended before this row; see the rows above it |" >> "$OUT/results.md"; MISSING=$((MISSING+1)); row_window_close; }
+done
+written=$(grep -cE '^\| [^|]+ \| [^|]* \| (PASS|FAIL|MANUAL|SKIP) \|' "$OUT/results.md" || true)
+{ echo; echo "Declared rows: $(echo $ALL_ROWS | wc -w) ($(echo $ROWS | wc -w) feature, $(echo $PROBE_ROWS | wc -w) harness); written: $written; skipped: $MISSING; invalid: $(grep -c '| INVALID |' "$OUT/results.md" || true)"; } >> "$OUT/results.md"
+if grep -q '| INVALID |' "$OUT/results.md"; then
+  { echo; echo "INVALID rows - the screen was never obtained, so these rows measured nothing (not a product failure):"
+    grep '| INVALID |' "$OUT/results.md" | sed -E 's/^\| ([^ ]+) \|.*\| INVALID \| (.*) \|$/  \1 - \2/'; } >> "$OUT/results.md"
+fi
+cat "$OUT/results.md"
+
+DUMPLOG=${DUMP_STATS:-$OUT/dump-stats.txt}
+LAUNDER=0
+if [ -s "$DUMPLOG" ]; then
+  for r in $(grep 'outcome=FAIL' "$DUMPLOG" 2>/dev/null | sed 's/^row=\([^ ]*\).*/\1/' | sort -u); do
+    if grep -qE "^\| $r \| .* \| (PASS|FAIL) \|" "$OUT/results.md"; then
+      LAUNDER=$((LAUNDER+1))
+      sed -i -E "s/^\| $r \| (.*) \| (PASS|FAIL) \| (.*) \|$/| $r | \1 | INVALID | a verdict was computed from a dump the helper could not certify; see dump-stats.txt |/" "$OUT/results.md"
+    fi
+  done
+fi
+if [ "$LAUNDER" -gt 0 ]; then
+  { echo; echo "INVALID RUN: $LAUNDER row(s) carried a verdict computed from a dump the helper could not certify; they are rewritten INVALID above. $(dump_stats)"; } | tee -a "$OUT/results.md"
+  exit 2
+fi
+BAD=$(grep -c '| FAIL |' "$OUT/results.md" || true)
+EMPTY=$(grep -cE '\| SKIP \||\| MANUAL \| NO-SIGNAL:|\| INVALID \|' "$OUT/results.md" || true)
+echo "rows that must not have failed: $BAD; rows that measured nothing: $EMPTY"
+[ "$BAD" = 0 ] || exit 1
+[ "$EMPTY" = 0 ] || exit 2

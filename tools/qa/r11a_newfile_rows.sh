@@ -8,17 +8,28 @@
 # whole content is new was the one file that could not be staged a block at a time; the only route left was Stage All,
 # which stages everything in the tree. The pane now runs `git add -N` on the press, and undoes it if the press fails.
 #
+# THE ROUTE IS THE PANEL'S, NOT THE READ-ONLY VIEW'S. `Git: Diff View (working tree vs HEAD)` opens a pane with no
+# staging at all - Enter there does nothing on any build - so a row that presses it measures the wrong pane and comes
+# back red about the product. These rows open the git panel, step to the one changed file's row and press Ctrl+Enter,
+# which is the chord that opens the hunk pane (MainActivity.kt:2035). Every row also counts the pane's own title
+# ("stage a hunk") in its dump, so landing on the read-only pane fails the row instead of passing it by accident.
+#
+# ONE CHANGE AT A TIME. The panel lists the tree's changes in git's order, so with two files present "j j" lands on
+# whichever git names first. Each row therefore creates its file just before it opens the panel and removes it after,
+# and the row asserts the panel's row for that file is the one it stepped onto.
+#
 # THE RED EACH ROW NAMES.
 #   R11A-NEW-STAGE   red without the intent-to-add step: the index stays empty and the file is not staged.
-#   R11A-NEW-REOPEN  red if `-N` left state behind: the pane opens on the file again and the remaining block stages
-#                    normally, which a half-added index would refuse.
+#   R11A-NEW-REOPEN  red if `-N` left state behind: the index still holds exactly the file's bytes and the file on disk
+#                    is untouched after a second open of the same pane.
 #   R11A-NEW-DISCARD red if a single D removes the file: the first press must only arm, and the footer must name the
 #                    file it would delete.
-#   R11A-NEW-CTL     the control: the same Enter on a committed file with no changes must still say "no unstaged hunk"
-#                    and leave the index untouched, so no row here can pass on "Enter stages whatever is under the view".
+#   R11A-NEW-CTL     the control: a file whose only change is its mode has no line blocks at all, so the same Enter must
+#                    leave the index exactly as it was - no staged path, mode still 100644. An implementation that
+#                    stages "whatever is under the view" fails here and nowhere else.
 #
-# Every verdict is read from the SERVER repo (git diff --cached --name-only, the file on disk), never from the pane's
-# footer: a footer that says "staged" is not evidence that anything was staged.
+# Every verdict is read from the SERVER repo (git cat-file -p :path, git status --porcelain, the file on disk), never
+# from the pane's footer: a footer that says "staged" is not evidence that anything was staged.
 #
 # VERDICTS. PASS, FAIL, MANUAL, SKIP; MANUAL carries 'NO-SIGNAL:' at the front of its evidence, INVALID means the dump
 # was never certified, and either makes the run exit 2 rather than green. Exit 1 is a product red only.
@@ -49,10 +60,11 @@ LCPID=$!
 env_precondition kvm adb sshd || { kill $LCPID 2>/dev/null; exit 2; }
 
 CTRL=113; SHIFT=59; ALT=57
-declare -A K=([d]=32 [j]=38 [n]=42 [p]=44 [enter]=66 [esc]=111)
+declare -A K=([d]=32 [j]=38 [m]=41 [n]=42 [p]=44 [enter]=66 [esc]=111)
 kc()    { adb shell input keycombination "$@"; sleep 1; }
 ctrl()  { kc $CTRL ${K[$1]}; }
 cshift(){ kc $CTRL $SHIFT ${K[$1]}; }
+centry(){ kc $CTRL ${K[enter]}; }
 alt()   { kc $ALT ${K[$1]}; }
 key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
@@ -63,6 +75,8 @@ markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logwait_new() { local i; for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
 
 screen() { dump_to "$1" || return 1; grep -o 'text="[^"]*"' "$OUT/$1.xml" | sed 's/text="//;s/"$//'; }
+has() { grep -q "$1" "$OUT/$2.xml"; }
+cnt() { printf '%s\n' "$1" | grep -o -- "$2" | wc -l; }   # `grep -o | wc -l`: a dump is one line, so -c answers 1 for anything
 rowdump() { # id dumpname what
   local id=$1 name=$2 what=$3 t
   dump_row "$id"
@@ -81,14 +95,23 @@ cached_names() { srv diff --cached --name-only | tr -d '\r' | grep -o '^[^[:spac
 cached_has() { srv diff --cached --name-only | grep -o -- "$1" | wc -l; }
 exists() { sudo -u qa test -f "$REPO/$1" && echo 1 || echo 0; }
 work_has() { sudo -u qa cat "$REPO/$1" 2>/dev/null | grep -o -- "$2" | wc -l; }
+mode_of() { srv ls-files -s -- "$1" | tr -d '\r' | cut -c1-6; }
+status_of() { srv status --porcelain -- "$1" | tr -d '\r' | sed -n '1p'; }
+index_is() { # path, expect-file-name: the index blob compared BYTE FOR BYTE against a file this row wrote
+  srv cat-file -p ":$1" > "$OUT/actual-$1" 2>/dev/null
+  cmp -s "$OUT/expect-$2" "$OUT/actual-$1" && echo 1 || echo 0
+}
+expect() { local f=$1; shift; printf '%s\n' "$@" > "$OUT/expect-$f"; }
+mkfile() { local f=$1; shift; printf '%s\n' "$@" | sudo -u qa tee "$REPO/$f" >/dev/null; }
+rmfile() { sudo -u qa rm -f "$REPO/$1"; }
 
-# THE FIXTURE. One committed clean file (the control), one new file to stage, one new file to discard. A fresh repo so a
-# leftover index from an earlier run cannot satisfy a row.
-sudo -u qa bash -c "rm -rf $REPO && mkdir -p $REPO && cd $REPO && git init -q . && git config user.email qa@example.com && git config user.name qa && printf 'clean one\nclean two\n' > clean.txt && git add clean.txt && git commit -qm init && printf 'new one\nnew two\nnew three\n' > newfile.txt && printf 'doomed one\ndoomed two\n' > doomed.txt" || true
-FIX=$(exists newfile.txt)$(exists doomed.txt)$(srv ls-files | grep -o 'clean.txt' | wc -l)
-res FIXTURE "the fixture is a repo with a committed file, a new file and a second new file" \
-  $([ "$FIX" = 111 ] && echo 1 || echo 0) \
-  "newfile.txt on disk=$(exists newfile.txt), doomed.txt on disk=$(exists doomed.txt), clean.txt tracked=$(srv ls-files | grep -o 'clean.txt' | wc -l)"
+# THE FIXTURE. A fresh repo with one committed file, and the file each row needs created just before that row opens the
+# panel - so the panel's first change row is always the file the row is about.
+sudo -u qa bash -c "rm -rf $REPO && mkdir -p $REPO && cd $REPO && git init -q . && git config user.email qa@example.com && git config user.name qa && printf 'clean one\nclean two\n' > clean.txt && git add clean.txt && git commit -qm init" || true
+FIX=$(srv ls-files | grep -o 'clean.txt' | wc -l)
+res FIXTURE "the fixture is a fresh repo with one committed file and no other change" \
+  $([ "$FIX" = 1 ] && [ "$(cached_names | wc -l)" = 0 ] && echo 1 || echo 0) \
+  "clean.txt tracked x$FIX, paths in the index: $(cached_names | wc -l)"
 
 # Landscape, the same phone the screenshot tests use, no soft keyboard over the frames.
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
@@ -111,70 +134,77 @@ openfile() { # name
   if [ "$CDONE" != 1 ]; then txt "r11a-new"; sleep 1; key enter; sleep 5; CDONE=1; fi
   txt "$1"; sleep 2; key enter; sleep 7
 }
+# The panel route: open the git panel, step past "Refresh" and "Commit staged..." onto the one change, Ctrl+Enter.
+panel_pane() { palcmd "View: Git Panel"; sleep 3; key j; key j; centry; sleep 4; }
 
-# ---- R11A-NEW-STAGE: open the new file, open its diff pane, Enter on the block, and the INDEX must hold the file.
+# ---- R11A-NEW-STAGE: open the new file, open its hunk pane, Enter on the block, and the INDEX must hold the file.
+rmfile doomed.txt; rmfile newfile.txt
+mkfile newfile.txt "new one" "new two" "new three"
 openfile newfile.txt
-if S=$(rowdump R11A-NEW-STAGE opened "the new file opened in the editor"); then
-  palcmd "Git: Diff View (working tree vs HEAD)"; sleep 4
-  if P=$(rowdump R11A-NEW-STAGE pane "the diff pane for the new file"); then
-    key n; sleep 1
-    key enter; sleep 5
-    key esc; sleep 2
-    N=$(cached_has newfile.txt)
-    res R11A-NEW-STAGE "Enter on a new file's block stages it into the index" \
-      $([ "$N" -ge 1 ] && echo 1 || echo 0) \
-      "git diff --cached --name-only lists newfile.txt x$N (0 is the red this row removes: without the intent-to-add step the block list is empty and the press answers 'no unstaged hunk'); pane dump carried the hunk route: $(printf '%s\n' "$P" | grep -c 'stage a hunk' || true); opened.xml pane.xml"
-  fi
-fi
-
-# ---- R11A-NEW-REOPEN: the pane opens on the same file again and the remaining work still stages, which a half-added
-# ---- index would refuse. The file must also still be on disk with its own bytes.
-openfile newfile.txt
-if P=$(rowdump R11A-NEW-REOPEN reopen "the diff pane for the new file, opened again"); then
+panel_pane
+if P=$(rowdump R11A-NEW-STAGE st-pane "the hunk pane for the new file"); then
+  TITLE=$(cnt "$P" 'stage a hunk')
   key n; sleep 1
   key enter; sleep 5
   key esc; sleep 2
-  N=$(cached_has newfile.txt); W=$(work_has newfile.txt 'new three')
-  res R11A-NEW-REOPEN "the pane opens again on the new file and the file is intact" \
-    $([ "$N" -ge 1 ] && [ "$W" -ge 1 ] && echo 1 || echo 0) \
-      "after the second pane and Enter: git diff --cached still lists newfile.txt x$N; the file on disk still has 'new three' x$W; a half-added index would refuse the second stage or lose the file; reopen.xml"
+  N=$(cached_has newfile.txt)
+  expect newfile new one "new two" "new three"
+  IDX=$(index_is newfile.txt newfile)
+  res R11A-NEW-STAGE "Enter on a new file's block stages it into the index" \
+    $([ "$N" -ge 1 ] && [ "$IDX" = 1 ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
+    "git diff --cached lists newfile.txt x$N (0 is the red this row removes: without the intent-to-add step the block list is empty and the press answers 'no unstaged hunk'); the index blob equals the file byte for byte=$IDX; the pane that opened is the staging pane ('stage a hunk' x$TITLE, 0 means the read-only view was opened instead); pane.xml"
+fi
+
+# ---- R11A-NEW-REOPEN: the pane opens on the same file again and the index still holds exactly the file's bytes, which
+# ---- a half-added index would not. The file on disk must also be untouched.
+openfile newfile.txt
+panel_pane
+if P=$(rowdump R11A-NEW-REOPEN ro-pane "the hunk pane for the new file, opened again"); then
+  TITLE=$(cnt "$P" 'stage a hunk')
+  key esc; sleep 2
+  IDX=$(index_is newfile.txt newfile); W=$(work_has newfile.txt 'new three')
+  res R11A-NEW-REOPEN "the pane opens again on the new file and the index still holds exactly its bytes" \
+    $([ "$IDX" = 1 ] && [ "$W" -ge 1 ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
+      "after a second open of the same pane: the index blob still equals the file byte for byte=$IDX; the file on disk still has 'new three' x$W; staging pane x$TITLE; a half-added index would leave a blob that is not the file; ro-pane.xml"
 fi
 
 # ---- R11A-NEW-DISCARD: a discard on a new file DELETES it, so one press must only arm and must name the file. The
 # ---- second press removes it, and the file is then gone from the server.
+rmfile newfile.txt
+mkfile doomed.txt "doomed one" "doomed two"
 openfile doomed.txt
-if P=$(rowdump R11A-NEW-DISCARD opened "the second new file in the editor"); then
-  palcmd "Git: Diff View (working tree vs HEAD)"; sleep 4
-  if Q=$(rowdump R11A-NEW-DISCARD pane "the diff pane for the file to discard"); then
-    key n; sleep 1
-    key d; sleep 2
-    if A=$(rowdump R11A-NEW-DISCARD armed "the pane after one D"); then
-      STILL=$(exists doomed.txt); NAMED=$(printf '%s\n' "$A" | grep -o 'DELETES' | wc -l)
-      key d; sleep 5
-      key esc; sleep 2
-      GONE=$([ "$(exists doomed.txt)" = 0 ] && echo 1 || echo 0)
-      res R11A-NEW-DISCARD "one D arms a delete that names the file, the second deletes it" \
-        $([ "$STILL" = 1 ] && [ "$NAMED" -ge 1 ] && [ "$GONE" = 1 ] && echo 1 || echo 0) \
-        "after one D the file is still on the server=$STILL and the footer named it x$NAMED; after the second D it is gone=$GONE; armed.xml"
-    fi
+panel_pane
+if Q=$(rowdump R11A-NEW-DISCARD dc-pane "the hunk pane for the file to discard"); then
+  TITLE=$(cnt "$Q" 'stage a hunk')
+  key n; sleep 1
+  key d; sleep 2
+  if A=$(rowdump R11A-NEW-DISCARD dc-armed "the pane after one D"); then
+    STILL=$(exists doomed.txt); NAMED=$(cnt "$A" 'DELETES')
+    key d; sleep 5
+    key esc; sleep 2
+    GONE=$([ "$(exists doomed.txt)" = 0 ] && echo 1 || echo 0)
+    res R11A-NEW-DISCARD "one D arms a delete that names the file, the second deletes it" \
+      $([ "$STILL" = 1 ] && [ "$NAMED" -ge 1 ] && [ "$GONE" = 1 ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
+      "after one D the file is still on the server=$STILL and the footer named it x$NAMED; after the second D it is gone=$GONE; staging pane x$TITLE; dc-armed.xml"
   fi
 fi
 
-# ---- R11A-NEW-CTL: the control. The same Enter on a committed file with no changes must still answer "no unstaged
-# ---- hunk" and must not put anything in the index - so no row here can pass on "Enter stages whatever is under the view".
-openfile clean.txt
-if P=$(rowdump R11A-NEW-CTL opened "the committed file with no changes"); then
-  palcmd "Git: Diff View (working tree vs HEAD)"; sleep 4
-  if Q=$(rowdump R11A-NEW-CTL pane "the diff pane for the unchanged file"); then
-    key n; sleep 1
-    key enter; sleep 4
-    NOHUNK=$(printf '%s\n' "$Q" | grep -o 'no unstaged hunk' | wc -l)
-    key esc; sleep 2
-    N=$(cached_has clean.txt)
-    res R11A-NEW-CTL "Enter on an unchanged file still says no unstaged hunk and stages nothing" \
-      $([ "$NOHUNK" -ge 1 ] && [ "$N" -eq 0 ] && echo 1 || echo 0) \
-      "the pane said 'no unstaged hunk' x$NOHUNK; git diff --cached lists clean.txt x$N (must be 0); a command that staged whatever was under the view would fail here; pane.xml"
-  fi
+# ---- R11A-NEW-CTL: the control. A file whose only change is its mode has no line block at all, so the same Enter must
+# ---- leave the index exactly as it was: nothing staged and the entry still 100644. A build that stages whatever is
+# ---- under the view stages the mode change here, and this is the only row that would say so.
+rmfile doomed.txt
+sudo -u qa bash -c "printf '#!/bin/sh\necho one\n' > $REPO/mode.sh && chmod 644 $REPO/mode.sh && git -C $REPO add mode.sh && git -C $REPO commit -qm mode" || true
+sudo -u qa chmod +x "$REPO/mode.sh"
+openfile mode.sh
+panel_pane
+if P=$(rowdump R11A-NEW-CTL ct-pane "the hunk pane for the mode-only change"); then
+  TITLE=$(cnt "$P" 'stage a hunk')
+  key enter; sleep 4
+  key esc; sleep 2
+  N=$(cached_names | wc -l); M=$(mode_of mode.sh)
+  res R11A-NEW-CTL "Enter on a change with no line blocks stages nothing and leaves the mode unstaged" \
+    $([ "$N" -eq 0 ] && [ "$M" = 100644 ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
+    "paths in the index after Enter: $N (must be 0); mode.sh's index entry: $M (must be 100644, the chmod is the unstaged change); staging pane x$TITLE; ct-pane.xml"
 fi
 
 kill $LCPID 2>/dev/null
