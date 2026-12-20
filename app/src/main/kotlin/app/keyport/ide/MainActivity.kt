@@ -4854,25 +4854,49 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 if (root == null) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
                 val rel = full.removePrefix(root.trimEnd('/') + "/")
                 val name = full.substringAfterLast('/')
+                // A FILE IN NEITHER THE INDEX NOR HEAD IS THE ONE CASE `git diff` ANSWERS WITH NOTHING. Its change
+                // blocks could not be staged or discarded from this pane at all, and the only route left was Git: Stage
+                // All, which stages everything. `git add -N` makes it a real one-hunk diff; it runs lazily, on the key
+                // press rather than when the pane opens, so a reader who only looks at a new file's diff does not change
+                // its git status - and it is undone if the action the user asked for then fails, because a failed press
+                // must not leave the index changed behind it.
+                val inIndex = git.indexText(root, rel) != null
+                val inHead = remoteFs.exec("git -C ${shq(root)} cat-file -e ${shq("HEAD:$rel")} 2>/dev/null; echo KPRC=$?").contains("KPRC=0")
+                val isNew = GitPatch.needsIntentAdd(inIndex, inHead)
+                fun withHunks(): Pair<List<GitHunk>, Boolean> {
+                    val first = git.unstagedHunks(root, rel)
+                    if (first.isNotEmpty() || !isNew) return first to false
+                    runCatching { git.addIntent(root, rel) }
+                    return git.unstagedHunks(root, rel) to true
+                }
+                fun undoIntent(added: Boolean) { if (added) runCatching { git.resetPath(root, rel) } }
                 val state = if (!staged) DiffViewState(
                     "$name  stage a hunk", rel,
                     head = { git.indexText(root, rel)?.let { DiffBase.Text(it) } ?: DiffBase.NotInHead },
                     buffer = { remoteFs.read(full) },
                     applyBlock = { line ->
-                        val hs = git.unstagedHunks(root, rel)
+                        val (hs, added) = withHunks()
                         val i = GitPatch.hunkIndexForNewLine(hs, line)
-                        val r = if (i == null) "no unstaged hunk at line $line" else git.stageHunks(root, rel, setOf(i))
-                        runOnUiThread { gitTick++ }
-                        r
+                        if (i == null) { undoIntent(added); "no unstaged hunk at line $line" } else {
+                            val r = try { git.stageHunks(root, rel, setOf(i)) } catch (e: Throwable) { undoIntent(added); throw e }
+                            // git refusing without throwing is still a failed press: the intent-to-add must not stay.
+                            if (added && r.startsWith("no hunk")) undoIntent(added)
+                            runOnUiThread { gitTick++ }
+                            r
+                        }
                     },
                     applyVerb = "stage",
                     discardBlock = { line ->
-                        val hs = git.unstagedHunks(root, rel)
+                        val (hs, added) = withHunks()
                         val i = GitPatch.hunkIndexForNewLine(hs, line)
-                        val r = if (i == null) "no unstaged hunk at line $line" else git.discardHunks(root, rel, setOf(i))
-                        runOnUiThread { gitTick++ }
-                        r
+                        if (i == null) { undoIntent(added); "no unstaged hunk at line $line" } else {
+                            val r = try { git.discardHunks(root, rel, setOf(i)) } catch (e: Throwable) { undoIntent(added); throw e }
+                            if (added && r.startsWith("no hunk")) undoIntent(added)
+                            runOnUiThread { gitTick++ }
+                            r
+                        }
                     },
+                    discardLabel = if (isNew) name else null,
                 ) else DiffViewState(
                     "$name  unstage a hunk", rel,
                     head = { remoteHead(full) },

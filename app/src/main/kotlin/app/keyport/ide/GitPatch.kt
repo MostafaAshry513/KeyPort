@@ -43,6 +43,13 @@ object GitPatch {
     }
 
     /**
+     * True when a path needs `git add -N` before its change blocks can be listed: it is in neither the index nor HEAD,
+     * which is the one case `git diff` answers with nothing at all. Pure, because "is this file new" is the whole fix and
+     * a wrong answer here either stages a file the reader was not looking at or leaves a real new file unstageable.
+     */
+    fun needsIntentAdd(hasIndexEntry: Boolean, hasHeadEntry: Boolean): Boolean = !hasIndexEntry && !hasHeadEntry
+
+    /**
      * Which hunk of a `git diff -U0` a new-file line belongs to, for the pane that stages the block under the view.
      *
      * A hunk covers the new lines [GitHunk.newStart] to `newStart + newCount - 1`; a deletion-only hunk has no new

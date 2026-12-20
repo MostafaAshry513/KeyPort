@@ -52,6 +52,12 @@ class DiffViewState(
      * discard route: a staged pane must not offer it, because throwing a change away there would mean something else.
      */
     private val discardBlock: ((anchorNewLine: Int) -> String)? = null,
+    /**
+     * The file a discard DELETES rather than reverts - a new file, where there is no committed version to go back to.
+     * The footer names it, because "D again discards this hunk" is the wrong sentence for a key that removes the file
+     * the user just wrote.
+     */
+    private val discardLabel: String? = null,
 ) {
     var diff by mutableStateOf<WorkingDiff?>(null)
         private set
@@ -168,11 +174,14 @@ class DiffViewState(
         val b = d.blockAt(top)
         if (b == null) { message = "put the view on a change (n / N) to discard it"; return }
         val line = d.anchorOf(b)
-        if (!discardGate.press(line)) { message = discardGate.prompt(line); return }
-        message = "discarding..."
+        if (!discardGate.press(line)) {
+            message = if (discardLabel != null) "D again DELETES $discardLabel - there is no committed version" else discardGate.prompt(line)
+            return
+        }
+        message = if (discardLabel != null) "deleting $discardLabel..." else "discarding..."
         Thread {
             val out = try { discard(line) } catch (e: Throwable) { e.message ?: "failed" }
-            message = applyResultMessage("discard", out)
+            message = applyResultMessage("discard", out) + (discardLabel?.let { " - $it" } ?: "")
             reload()
         }.start()
     }

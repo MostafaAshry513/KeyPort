@@ -99,6 +99,16 @@ class GitRemote(private val exec: (String) -> String) {
         return if (patch.isEmpty()) "no hunk $indices in $path" else applyToTree(dir, patch)
     }
 
+    /**
+     * `git add -N` - intent to add. An untracked file has no index entry, so `git diff` lists nothing for it and its
+     * change blocks cannot be staged or discarded; with an intent-to-add entry it is a real one-hunk diff like any
+     * other file. It changes the index, so [resetPath] is the way back when the action the user asked for fails.
+     */
+    fun addIntent(dir: String, path: String) = git(dir, "add -N -- ${q(path)}")
+
+    /** Undo [addIntent]: drop the path from the index without touching the file on disk. */
+    fun resetPath(dir: String, path: String) = git(dir, "reset -q -- ${q(path)}")
+
     fun discard(dir: String, path: String, notInHead: Boolean) =
         if (notInHead) git(dir, "rm -f -q --cached -- ${q(path)}; git -C ${q(dir)} clean -f -q -- ${q(path)}")
         else git(dir, "checkout HEAD -- ${q(path)}")
