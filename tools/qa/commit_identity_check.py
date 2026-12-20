@@ -65,8 +65,36 @@ def fields(sha, cwd=None):
     return out.rstrip('\n').split('\x00')
 
 
+def ci_range():
+    """The range a push event carried, from the event GitHub hands the job.
+
+    WHY THIS EXISTS. In this sandbox git is invoked with core.hooksPath=/dev/null on every command line, so a pre-push
+    hook cannot fire here no matter where it is installed. The enforcement that binds on this box is therefore the gate:
+    host_all runs this check, and in CI the range is the push's own before..HEAD, so a commit with someone else's identity
+    turns the build red instead of leaving quietly. A red build is a refusal a person sees.
+    """
+    path = os.environ.get('GITHUB_EVENT_PATH')
+    if not path or not os.path.exists(path):
+        return None
+    try:
+        import json
+        with open(path, encoding='utf-8') as fh:
+            ev = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    before = (ev.get('before') or '').strip()
+    if not before or set(before) == {'0'}:
+        # A new branch: judge the tip's own commit rather than nothing. A branch creation carries its whole history,
+        # which the audit handles; what a build can refuse is the commit it is about.
+        return 'HEAD~1..HEAD'
+    return '%s..HEAD' % before
+
+
 def default_range(cwd=None):
     """What is about to leave: HEAD minus origin/main, and minus this branch's upstream when it has one."""
+    r = ci_range()
+    if r:
+        return r
     code, out, _ = git('rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}', cwd=cwd)
     upstream = out.strip() if code == 0 and out.strip() else None
     bases = []
@@ -151,11 +179,32 @@ def self_test():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--range', default=None, help='revision range to judge (default: what HEAD has over origin/main)')
+    ap.add_argument('--commits', nargs='+', default=None,
+                    help='explicit shas to judge (the pre-push hook uses this for a ref with no remote side yet)')
     ap.add_argument('--self-test', action='store_true')
     a = ap.parse_args()
     if a.self_test:
         return self_test()
     name, email = identity()
+    if a.commits:
+        bad = []
+        for sha in a.commits:
+            f = fields(sha)
+            if f is None:
+                raise SystemExit('commit_identity_check: cannot read %s' % sha)
+            subject = git('log', '-1', '--format=%s', sha)[1].strip()
+            for field, want, got in (('author name', name, f[0]), ('author email', email, f[1]),
+                                     ('committer name', name, f[2]), ('committer email', email, f[3])):
+                if got != want:
+                    bad.append((sha, subject, field, got, want))
+        for sha, subject, field, got, want in bad:
+            print('::error::%s %s - %s is %r, must be %r' % (sha[:9], subject[:70], field, got, want))
+        if bad:
+            print('commit_identity_check: REFUSED - %d of %d commit(s) carry an identity that is not his.'
+                  % (len(bad), len(a.commits)))
+            return 1
+        print('commit identity: %d commit(s), all authored and committed as %s <%s>' % (len(a.commits), name, email))
+        return 0
     rng = a.range or default_range()
     if not rng:
         print('commit_identity_check: no range and no origin/main to compare against; nothing to judge is not a pass '
