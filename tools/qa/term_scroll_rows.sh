@@ -39,6 +39,8 @@ dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out
 . "$(dirname "$0")/lib/text_attrs.inc.sh"  # text_attrs_node_text(): the quote-aware node reader, one home
 . "$(dirname "$0")/lib/rows.inc.sh"        # resn(): the shared no-signal writer text_attrs_row calls
 . "$(dirname "$0")/lib/anr.inc.sh"        # crashed(): the crash check the shared writer calls
+
+anr_suppress "$OUT" setup || true   # SOURCING THE LIB IS NOT SETUP: without this the ANR dialog can sit over the app and every row reads NO-SIGNAL.
 . "$(dirname "$0")/lib/row_cells.inc.sh"  # res(): the shared writer, not a copy of it
 
 # alive() IS PART OF row_cells.inc.sh's CONTRACT AND IS NOT IN IT. res() and resn() call it to tell a dead app from a

@@ -28,6 +28,8 @@ ctrl()  { adb shell input keycombination $CTRL "${K[$1]}"; sleep 1; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 . "$(dirname "$0")/lib/anr.inc.sh"
+
+anr_suppress "$OUT" setup || true   # SOURCING THE LIB IS NOT SETUP: without this the ANR dialog can sit over the app and every row reads NO-SIGNAL.
 . "$(dirname "$0")/lib/row_cells.inc.sh"
 
 # alive() IS PART OF row_cells.inc.sh's CONTRACT AND IS NOT IN IT - res() and resn() call it to tell a dead app
