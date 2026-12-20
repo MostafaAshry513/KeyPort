@@ -432,22 +432,22 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F12-REMOTE-CRLF | run_f01_f22.sh | 1633 | asserting | - | - | ambiguous (F07, F19) |
 | F12-REMOTE-END | run_f01_f22.sh | 1623 | asserting | - | - | ambiguous (F07, F19) |
 | F12-REMOTE-TYPE | run_f01_f22.sh | 1629 | asserting | - | - | ambiguous (F07, F19) |
-| F13-C | f13_grammar_rows.sh | 199 | asserting | - | - | F13 |
-| F13-CPP | f13_grammar_rows.sh | 200 | asserting | - | - | F13 |
-| F13-DOCKER | f13_grammar_rows.sh | 202 | asserting | - | - | F13 |
+| F13-C | f13_grammar_rows.sh | 221 | asserting | - | - | F13 |
+| F13-CPP | f13_grammar_rows.sh | 222 | asserting | - | - | F13 |
+| F13-DOCKER | f13_grammar_rows.sh | 224 | asserting | - | - | F13 |
 | F13-GIT-LIST | run_f01_f22.sh | 1638 | asserting | - | - | - |
-| F13-GO | f13_grammar_rows.sh | 194 | asserting | - | - | F13 |
+| F13-GO | f13_grammar_rows.sh | 216 | asserting | - | - | F13 |
 | F13-NOGRAMMAR | run_f01_f22.sh | 1755 | asserting | - | PRE | - |
-| F13-RS | f13_grammar_rows.sh | 201 | asserting | - | - | F13 |
-| F13-SQL | f13_grammar_rows.sh | 198 | asserting | - | - | F13 |
-| F13-TOML | f13_grammar_rows.sh | 197 | asserting | - | - | F13 |
-| F13-TS | f13_grammar_rows.sh | 195 | asserting | - | - | F13 |
-| F13-YAML | f13_grammar_rows.sh | 196 | asserting | - | - | F13 |
-| F13ABSENT-CONTROL | f13_grammar_rows.sh | 236 | asserting | grammars-absent.patch | GRAMMARS_MISSING (proximity) | F13 |
-| F13ABSENT-MISSING | f13_grammar_rows.sh | 232 | asserting | grammars-absent.patch | GRAMMARS_MISSING | F13 |
-| F13BROKEN | f13_grammar_rows.sh | 216 | asserting | - | GRAMMARS_BROKEN | - |
-| F13BROKEN | f13_grammar_rows.sh | 221 | asserting | - | GRAMMARS_BROKEN (proximity) | - |
-| F13CTL | f13_grammar_rows.sh | 242 | control | grammars-absent.patch | GRAMMAR_OFF | - |
+| F13-RS | f13_grammar_rows.sh | 223 | asserting | - | - | F13 |
+| F13-SQL | f13_grammar_rows.sh | 220 | asserting | - | - | F13 |
+| F13-TOML | f13_grammar_rows.sh | 219 | asserting | - | - | F13 |
+| F13-TS | f13_grammar_rows.sh | 217 | asserting | - | - | F13 |
+| F13-YAML | f13_grammar_rows.sh | 218 | asserting | - | - | F13 |
+| F13ABSENT-CONTROL | f13_grammar_rows.sh | 258 | asserting | grammars-absent.patch | GRAMMARS_MISSING (proximity) | F13 |
+| F13ABSENT-MISSING | f13_grammar_rows.sh | 254 | asserting | grammars-absent.patch | GRAMMARS_MISSING | F13 |
+| F13BROKEN | f13_grammar_rows.sh | 238 | asserting | - | GRAMMARS_BROKEN | - |
+| F13BROKEN | f13_grammar_rows.sh | 243 | asserting | - | GRAMMARS_BROKEN (proximity) | - |
+| F13CTL | f13_grammar_rows.sh | 264 | control | grammars-absent.patch | GRAMMAR_OFF | - |
 | F14-DEFINITION | run_f01_f22.sh | 1782 | manual | - | SAF_NAMED (proximity) | - |
 | F14-DEFINITION | run_f01_f22.sh | 1784 | asserting | - | SAF_NAMED (proximity) | - |
 | F14-FORMAT | run_f01_f22.sh | 1829 | manual | - | FM (proximity) | - |
