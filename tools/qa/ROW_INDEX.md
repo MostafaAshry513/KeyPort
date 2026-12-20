@@ -182,11 +182,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | COLD-TYPE-WAIT | caret_rows.sh | 1131 | asserting | - | - | R06 |
 | COPYCTL | r05_copy_rows.sh | 141 | control | - | COPY_OFF (proximity) | - |
 | COPYCTL | r05_copy_rows.sh | 144 | manual | - | COPY_OFF (proximity) | - |
-| CT-ALL | close_tabs_rows.sh | 156 | asserting | - | - | F01 |
-| CT-ARM | close_tabs_rows.sh | 131 | asserting | - | - | F01 |
-| CT-CLOSED | close_tabs_rows.sh | 144 | asserting | - | - | F01 |
-| CT-OPEN | close_tabs_rows.sh | 115 | manual | - | - | F01 |
-| CT-OPEN | close_tabs_rows.sh | 120 | asserting | - | - | F01 |
+| CT-ALL | close_tabs_rows.sh | 168 | asserting | - | - | F01 |
+| CT-ARM | close_tabs_rows.sh | 143 | asserting | - | - | F01 |
+| CT-CLOSED | close_tabs_rows.sh | 156 | asserting | - | - | F01 |
+| CT-OPEN | close_tabs_rows.sh | 127 | manual | - | - | F01 |
+| CT-OPEN | close_tabs_rows.sh | 132 | asserting | - | - | F01 |
 | CWD-AFTER | term_cwd_identity.sh | 240 | asserting | - | - | F06 |
 | D00 | diff_frames.sh | 196 | asserting | - | - | - |
 | D01 | diff_frames.sh | 198 | asserting | - | - | - |
