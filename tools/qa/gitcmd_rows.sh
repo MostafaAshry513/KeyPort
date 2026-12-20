@@ -104,6 +104,27 @@ texts() { dump "$1" >/dev/null; text_attrs_read "$OUT/$1.xml" "$OUT/$1.textsrc.t
 line_count() { texts "$1" | grep -Fxc -- "$2"; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 has()   { grep -qF "$1" "$OUT/$2.xml"; }
+# WHAT THIS SCRIPT WRITES, SO A QUOTED TITLE IS NOT MISTAKEN FOR A FILE. row_evidence_missing() treats any .xml/.png/.txt
+# token in an evidence cell as an artifact the run must have written; without this list it demanded log.txt, af07bbd.txt,
+# HEAD:log.txt and "failed).txt" - a server path, a document title and the parenthesised half of 'git Log (failed).txt' -
+# and turned nine rows NO-SIGNAL for citing a name in prose. With it, only the files below are demanded, so a frame the
+# script names and never takes still reds, which is the half of this rule worth keeping.
+ROW_OUTPUTS="results.md logcat-full.txt device-setup.txt dump-stats.txt anr.txt anr-setup.xml boot.xml gfail.xml gfail.textsrc.txt glog.xml gshow.xml gcommit.xml gamend.xml gamendp.xml gstash.xml gstash2.xml gdel_gone.xml gdel_unm.xml gdel_trk.xml gitcmd-log.png gitcmd-show.png gitcmd-commit-prompt.png gitcmd-amend-prompt.png gitcmd-amend-pushed.png gitcmd-failure.png gdel_gone.png gdel_unm.png gdel_unm2.png gdel_trk.png"
+# A LOG READING THAT WAITS FOR ITS OWN LINE. logtail reads a file that adb logcat writes through a shell redirect, and the
+# line for an action can land in it seconds after the action returns. Run 50638235079 read 0 for all nine app-log fields
+# while its own logcat-full.txt carried the exact strings - "14:41:22 KeyPort : git.branch-delete name=unm result=armed-unmerged
+# unmerged=1", "14:42:36 KeyPort : git.undo-commit result=undone pushed=false" - because each row grepped a snapshot taken
+# before adb flushed. The count is now taken after the line appears or after the timeout, so a zero means the app did not
+# log it, not that the harness read too early. Every caller here expects at least one line, so waiting is always right.
+logcount() { # pattern [seconds]
+  local i n
+  for i in $(seq 1 ${2:-15}); do
+    n=$(tail -n +${LOGMARK:-1} "$OUT/logcat-full.txt" | grep -c -- "$1")
+    [ "${n:-0}" -gt 0 ] && { printf '%s\n' "$n"; return 0; }
+    sleep 1
+  done
+  printf '0\n'
+}
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
 palcmd() { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
@@ -267,7 +288,7 @@ else
   CNT_A=$(SRV rev-list --count HEAD 2>/dev/null)
   TREE_A=$(SRV rev-parse 'HEAD^{tree}' 2>/dev/null)
   PREV_A=$(SRV log -1 --skip=1 --pretty=%s 2>/dev/null)
-  LOG_A=$(logtail | grep -c 'git amend: already-pushed=false')
+  LOG_A=$(logcount 'git amend: already-pushed=false')
   res GITCMD-AMEND "the palette's amend row rewrites HEAD's message: the subject is the message typed ('$MSG_A'), the commit count did not move, the tree object is unchanged, and the commit before HEAD is the same one" \
     $( [ "$(gitcmd_amend_ok "$SUBJ_A" "$MSG_A" "$CNT_A" "$CNT_B" "$TREE_A" "$TREE_B" "$PREV_A" "$PREV_B")" = 1 ] && [ "$LOG_A" -ge 1 ] && echo 1 || echo 0 ) \
     "server: HEAD subject '${SUBJ_A:-none}', commits $CNT_B -> ${CNT_A:-?}, tree ${TREE_B:-?} -> ${TREE_A:-?}, HEAD~1 '${PREV_A:-none}'; app log 'already-pushed=false' x$LOG_A; frame gitcmd-amend-prompt.png"
@@ -296,7 +317,7 @@ else
     CNT_P=$(SRV rev-list --count HEAD 2>/dev/null)
     TREE_P=$(SRV rev-parse 'HEAD^{tree}' 2>/dev/null)
     PREV_P=$(SRV log -1 --skip=1 --pretty=%s 2>/dev/null)
-    LOG_P=$(logtail | grep -c 'git amend: already-pushed=true')
+    LOG_P=$(logcount 'git amend: already-pushed=true')
     res GITCMD-AMEND-PUSHED "an amend on a branch whose HEAD is already published still amends it (subject '$MSG_P', count $CNT_PB -> ${CNT_P:-?}, tree unchanged), and the app says the push will need --force-with-lease instead of leaving it to the next push to refuse" \
       $( [ "$(gitcmd_amend_ok "$SUBJ_P" "$MSG_P" "$CNT_P" "$CNT_PB" "$TREE_P" "$TREE_PB" "$PREV_P" "$PREV_PB")" = 1 ] && [ "$LOG_P" -ge 1 ] && echo 1 || echo 0 ) \
       "server: HEAD subject '${SUBJ_P:-none}', commits $CNT_PB -> ${CNT_P:-?}, tree ${TREE_PB:-?} -> ${TREE_P:-?}, HEAD~1 '${PREV_P:-none}'; app log 'already-pushed=true' x$LOG_P; frame gitcmd-amend-pushed.png"
@@ -335,6 +356,7 @@ else
   delbranch gone
   GONE=$(SRV for-each-ref refs/heads/gone 2>/dev/null | wc -l)
   HEADAFTER=$(SRV rev-parse --abbrev-ref HEAD 2>/dev/null)
+  shot gdel_gone
   res GITCMD-BRANCH-DELETE "deleting a merged branch from the palette removes its ref (refs/heads/gone gone on the server) and leaves HEAD on '$BR_HEAD'" \
     $( [ "$(gitcmd_ref_ok "$GONE" 0)" = 1 ] && [ "$HEADAFTER" = "$BR_HEAD" ] && echo 1 || echo 0 ) \
     "server: refs/heads/gone lines=$GONE, HEAD '$BR_HEAD' -> '${HEADAFTER:-?}'; frame gdel_gone.png"
@@ -342,7 +364,8 @@ else
   # commits, and arms. The ref still being there is the proof that the warning was not a message printed after a delete.
   delbranch unm
   UNM1=$(SRV for-each-ref refs/heads/unm 2>/dev/null | wc -l)
-  ARM=$(logtail | grep -c 'git.branch-delete name=unm result=armed-unmerged unmerged=1')
+  ARM=$(logcount 'git.branch-delete name=unm result=armed-unmerged unmerged=1')
+  shot gdel_unm
   res GITCMD-BRANCH-DELETE-UNMERGED "the first attempt on a branch whose commit is not merged deletes nothing: the ref is still on the server and the app reports the armed case with the commit it named" \
     $( [ "$(gitcmd_ref_ok "$UNM1" 1)" = 1 ] && [ "$(gitcmd_logline_ok "$ARM")" = 1 ] && echo 1 || echo 0 ) \
     "server: refs/heads/unm lines=$UNM1 (1 = nothing was deleted); app log 'armed-unmerged unmerged=1' x$ARM; frame gdel_unm.png"
@@ -351,7 +374,8 @@ else
   delbranch unm
   UNM2=$(SRV for-each-ref refs/heads/unm 2>/dev/null | wc -l)
   OBJ=$(SRV cat-file -e "$UNMSHA^{commit}" >/dev/null 2>&1 && echo 1 || echo 0)
-  FORCED=$(logtail | grep -c 'git.branch-delete name=unm result=deleted-force')
+  FORCED=$(logcount 'git.branch-delete name=unm result=deleted-force')
+  shot gdel_unm2
   res GITCMD-BRANCH-DELETE-FORCE "the second attempt deletes the unmerged branch with -D (ref gone) and the commit it carried is still an object in the repository" \
     $( [ "$(gitcmd_ref_ok "$UNM2" 0)" = 1 ] && [ "$OBJ" = 1 ] && [ "$(gitcmd_logline_ok "$FORCED")" = 1 ] && echo 1 || echo 0 ) \
     "server: refs/heads/unm lines=$UNM2, cat-file -e ${UNMSHA:-none}^{commit} = $OBJ; app log 'deleted-force' x$FORCED; frame gdel_unm2.png"
@@ -359,7 +383,8 @@ else
   delbranch trk
   TRKL=$(SRV for-each-ref refs/heads/trk 2>/dev/null | wc -l)
   TRKR=$(sudo -u qa git --git-dir=/home/qa/gitcmd-remote.git for-each-ref refs/heads/trk 2>/dev/null | wc -l)
-  UPL=$(logtail | grep -c 'git.branch-delete name=trk .*upstream=origin/trk')
+  UPL=$(logcount 'git.branch-delete name=trk .*upstream=origin/trk')
+  shot gdel_trk
   res GITCMD-BRANCH-DELETE-UPSTREAM "deleting a tracking branch locally leaves the branch on the server (refs/heads/trk still in the bare remote) and the app names the upstream it did not touch" \
     $( [ "$(gitcmd_ref_ok "$TRKL" 0)" = 1 ] && [ "$(gitcmd_ref_ok "$TRKR" 1)" = 1 ] && [ "$(gitcmd_logline_ok "$UPL")" = 1 ] && echo 1 || echo 0 ) \
     "server: local refs/heads/trk lines=$TRKL, remote refs/heads/trk lines=$TRKR; app log 'upstream=origin/trk' x$UPL; frame gdel_trk.png"
@@ -383,7 +408,7 @@ BYTES_A=$(sudo -u qa md5sum "$FILE" 2>/dev/null | cut -d' ' -f1)
 CNT_A=$(SRV rev-list --count HEAD 2>/dev/null)
 SUBJ_A=$(SRV log -1 --pretty=%s 2>/dev/null)
 STAGED_A=$(SRV status --porcelain 2>/dev/null | grep -c '^[MADRC]')
-LOG_U=$(logtail | grep -c 'git.undo-commit result=undone pushed=false')
+LOG_U=$(logcount 'git.undo-commit result=undone pushed=false')
 res GITCMD-UNDO-COMMIT "undoing the last commit takes the commit back (count $CNT_B -> ${CNT_A:-?}, HEAD is the commit before it), leaves its change staged, and leaves the working file's bytes unchanged" \
   $( [ "$(gitcmd_undo_ok "$CNT_A" "$((CNT_B - 1))" "$SUBJ_A" "$PREV_S" "$STAGED_A" "$BYTES_B" "$BYTES_A")" = 1 ] && [ "$(gitcmd_logline_ok "$LOG_U")" = 1 ] && echo 1 || echo 0 ) \
   "server: commits $CNT_B -> ${CNT_A:-?}, HEAD subject '${SUBJ_A:-none}' (expected '${PREV_S:-none}'), staged entries=$STAGED_A, file md5 ${BYTES_B:-none} -> ${BYTES_A:-none}; app log 'undone pushed=false' x$LOG_U"
@@ -406,7 +431,7 @@ else
   SUBJ_PA=$(SRV log -1 --pretty=%s 2>/dev/null)
   STAGED_PA=$(SRV status --porcelain 2>/dev/null | grep -c '^[MADRC]')
   BEHIND=$(SRV rev-list --count 'HEAD..@{u}' 2>/dev/null)
-  LOG_UP=$(logtail | grep -c 'git.undo-commit result=undone pushed=true')
+  LOG_UP=$(logcount 'git.undo-commit result=undone pushed=true')
   res GITCMD-UNDO-COMMIT-PUSHED "undoing a published commit still takes it back and keeps its content, and the branch is left one commit behind its upstream ($BEHIND), which is the state the app says needs --force-with-lease" \
     $( [ "$(gitcmd_undo_ok "$CNT_PA" "$((CNT_PB - 1))" "$SUBJ_PA" "$PREV_PS" "$STAGED_PA" "$BYTES_PB" "$BYTES_PA")" = 1 ] && [ "$(gitcmd_ref_ok "$BEHIND" 1)" = 1 ] && [ "$(gitcmd_logline_ok "$LOG_UP")" = 1 ] && echo 1 || echo 0 ) \
     "server: commits $CNT_PB -> ${CNT_PA:-?}, HEAD subject '${SUBJ_PA:-none}' (expected '${PREV_PS:-none}'), staged entries=$STAGED_PA, file md5 ${BYTES_PB:-none} -> ${BYTES_PA:-none}, HEAD behind @{u} by ${BEHIND:-?}; app log 'undone pushed=true' x$LOG_UP"
@@ -428,7 +453,7 @@ else
   markl; palcmd "Git: Stash Apply (keep the stash)"; sleep 6
   ST_A=$(SRV stash list 2>/dev/null | wc -l)
   MARK=$(sudo -u qa grep -c '^seven$' "$FILE" 2>/dev/null)
-  APPLOG=$(logtail | grep -c 'git.stash-apply result=applied count=1 tree=changed')
+  APPLOG=$(logcount 'git.stash-apply result=applied count=1 tree=changed')
   res GITCMD-STASH-APPLY "apply brings the stashed change back into the tree ('seven' is in the file again) and keeps the entry: the stash list still holds it, and the app reports the applied case" \
     "$(gitcmd_stash_apply_ok "$ST_A" 1 "$MARK" "$APPLOG")" \
     "server: stash entries $ST_B -> ${ST_A:-?} (must stay 1), 'seven' in log.txt x${MARK:-0}; app log 'applied count=1 tree=changed' x$APPLOG; frame/step: palcmd Git: Stash Apply"
@@ -438,11 +463,11 @@ else
   MD5_B=$(sudo -u qa md5sum "$FILE" 2>/dev/null | cut -d' ' -f1)
   markl; palcmd "Git: Stash Drop..."; sleep 3; hidekb; dump gstash; txt "GITCMD49"; sleep 1; key enter; sleep 5
   ST_ARM=$(SRV stash list 2>/dev/null | wc -l)
-  ARMLOG=$(logtail | grep -c 'git.stash-drop .*result=armed')
+  ARMLOG=$(logcount 'git.stash-drop .*result=armed')
   markl; palcmd "Git: Stash Drop..."; sleep 3; hidekb; dump gstash2; txt "GITCMD49"; sleep 1; key enter; sleep 5
   ST_D=$(SRV stash list 2>/dev/null | wc -l)
   MD5_A=$(sudo -u qa md5sum "$FILE" 2>/dev/null | cut -d' ' -f1)
-  DROPLOG=$(logtail | grep -c 'git.stash-drop .*result=dropped count=0')
+  DROPLOG=$(logcount 'git.stash-drop .*result=dropped count=0')
   res GITCMD-STASH-DROP "dropping a stash takes the entry out of the list (first press only arms and drops nothing) and leaves the working file's bytes exactly as they were" \
     $( [ "$(gitcmd_ref_ok "$ST_ARM" 1)" = 1 ] && [ "$(gitcmd_ref_ok "$ST_D" 0)" = 1 ] && [ "$(gitcmd_logline_ok "$ARMLOG")" = 1 ] && [ "$(gitcmd_logline_ok "$DROPLOG")" = 1 ] && [ -n "$MD5_B" ] && [ "$MD5_B" = "$MD5_A" ] && echo 1 || echo 0 ) \
     "server: stash entries after the armed press=${ST_ARM:-?} (must stay 1), after the drop=${ST_D:-?} (must be 0), log.txt md5 ${MD5_B:-none} -> ${MD5_A:-none}; app log 'armed' x$ARMLOG, 'dropped count=0' x$DROPLOG; frames gstash.png gstash2.png"
@@ -458,8 +483,8 @@ NOTREPO=0; sudo -u qa git -C /home/qa/notarepo rev-parse --show-toplevel >/dev/n
 markl; palcmd "Remote: Browse Server Files (SFTP)"; sleep 3; txt "notarepo"; sleep 1; key enter; sleep 5; txt "plain.txt"; sleep 2; key enter; sleep 7
 markl; palcmd "Git: Log"; sleep 6; hidekb; dump gfail; shot gitcmd-failure
 FTITLE=$(line_count gfail "git Log (failed).txt")
-FLOG=$(logtail | grep -c 'git.failure title=Log kind=git args=log')
-FWORDS=$(logtail | grep -c 'words=fatal: not a git repository')
+FLOG=$(logcount 'git.failure title=Log kind=git args=log')
+FWORDS=$(logcount 'words=fatal: not a git repository')
 res GITCMD-FAILURE-DOC "a git command that fails opens a document named after it, carrying git's own sentence (the folder is not a repository on the server), read from the log line; the row asserts the document, the title and the log line, and asserts nothing about a toast - the toast path is what the control leg establishes, because a build that keeps the toast in that branch has no title and no log line and cannot pass this row" \
   $( [ "$(gitcmd_ref_ok "$NOTREPO" 1)" = 1 ] && [ "$(gitcmd_ref_ok "$FTITLE" 1)" = 1 ] && [ "$(gitcmd_logline_ok "$FLOG")" = 1 ] && [ "$(gitcmd_logline_ok "$FWORDS")" = 1 ] && echo 1 || echo 0 ) \
   "server: 'git -C /home/qa/notarepo rev-parse --show-toplevel' fails=$NOTREPO (1 = it really is not a repo); gfail.xml: 'git Log (failed).txt' x${FTITLE:-0}; app log 'git.failure title=Log kind=git' x${FLOG:-0}, 'words=fatal: not a git repository' x${FWORDS:-0}; frame gitcmd-failure.png"
