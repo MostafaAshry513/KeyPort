@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 492 carry a guard, 250 derived, 242 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 72 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1500 rows below, 687 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 792 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1500 rows below, 688 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 791 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1381,7 +1381,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-SHELL-TOY-CTL | pty_rows.sh | 728 | control | - | CTLMARK (proximity) | F06 |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 156 | manual | - | - | - |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 157 | asserting | - | - | - |
-| TERM-ZOOM | term_zoom_rows.sh | 71 | asserting | - | - | - |
+| TERM-ZOOM | term_zoom_rows.sh | 71 | asserting | - | - | F06 |
 | TERMCHORD-CTRL | term_chords_rows.sh | 74 | control | - | - | - |
 | TERMCHORD-E | term_chords_rows.sh | 103 | manual | - | SZ | - |
 | TERMCHORD-G | term_chords_rows.sh | 91 | asserting | - | SZ | - |
