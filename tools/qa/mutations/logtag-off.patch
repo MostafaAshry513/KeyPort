@@ -101,7 +101,7 @@ index 55d3565f..9a64d2d5 100644
      }
  
 diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
-index e8c8e1a4..35c016ea 100644
+index 3e53dc23..4d2c3551 100644
 --- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
 @@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
@@ -519,7 +519,16 @@ index e8c8e1a4..35c016ea 100644
          runOnUiThread {
              res.exceptionOrNull()?.let { lspSay("format", "error", l, c, uri, text, it.message ?: it.javaClass.simpleName); toast("Format failed: ${it.message ?: it.javaClass.simpleName}"); return@runOnUiThread }
              val out = LspFeatures.applyFormat(text, edits)
-@@ -4523,7 +4523,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -4508,7 +4508,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+                 // human reads it: the row that covers this case has to be able to see that git spoke, not only that a tab
+                 // opened. One line, newlines folded, so a log reader can grep it.
+                 val said = git?.words?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()?.replace('\n', ' ') ?: ""
+-                if (perfLog) android.util.Log.i("KeyPort", "git.failure title=$title kind=${if (git != null) "git" else "other"}" + (if (git != null) " args=${git.args} code=${git.code} words=$said" else ""))
++                if (perfLog) android.util.Log.i("KPort", "git.failure title=$title kind=${if (git != null) "git" else "other"}" + (if (git != null) " args=${git.args} code=${git.code} words=$said" else ""))
+                 runOnUiThread { showText("git $title (failed).txt", body.ifBlank { "(no output)" }) }
+             }
+         }.start()
+@@ -4535,7 +4535,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                  // Debug builds only, same gate as the other diagnostics in this file. The row that covers the pushed
                  // case reads this line rather than the document's title: a title is a tab label that a narrow screen
                  // truncates, and a row that greps a truncated label would pass on a build that never said it.
@@ -528,7 +537,7 @@ index e8c8e1a4..35c016ea 100644
                  val title = if (pushed) "git Amend (already pushed: pushing needs --force-with-lease).txt" else "git Amend.txt"
                  runOnUiThread { showText(title, out.ifBlank { "(no output)" }) }
              } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
-@@ -4570,7 +4570,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -4582,7 +4582,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                      out.contains("CONFLICT") -> "conflict"
                      else -> "refused"
                  }
@@ -537,7 +546,7 @@ index e8c8e1a4..35c016ea 100644
                  runOnUiThread {
                      showText("git Stash apply ($result).txt",
                          out.ifBlank { "(no output)" } +
-@@ -4605,7 +4605,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -4617,7 +4617,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                  val before = git.stashEntries(root).size
                  if (!stashArm.holds(ref, listOf(entry))) {
                      stashArm.arm(ref, listOf(entry))
@@ -546,7 +555,7 @@ index e8c8e1a4..35c016ea 100644
                      runOnUiThread {
                          showText("git Stash drop $ref (armed).txt",
                              "$entry\n\nNothing was dropped. Run Git: Stash Drop... and choose it again to drop it.\n" +
-@@ -4617,7 +4617,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -4629,7 +4629,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                  val out = git.stashDrop(root, ref)
                  val after = git.stashEntries(root).size
                  val result = if (after < before) "dropped" else "refused"
@@ -555,7 +564,7 @@ index e8c8e1a4..35c016ea 100644
                  runOnUiThread { showText("git Stash drop $ref ($result).txt", out.ifBlank { "(no output)" } + "\n\nStashes before: $before, after: $after.") }
              } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
          }.start()
-@@ -4644,7 +4644,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -4656,7 +4656,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                      before != null && after != null && before.hash == after.hash -> "refused"
                      else -> "undone"
                  }
@@ -564,7 +573,7 @@ index e8c8e1a4..35c016ea 100644
                  val note = if (pushed) "\n\nThe commit this undid was already on the server. The branch is now one commit behind its upstream, and pushing it needs --force-with-lease." else ""
                  val title = "git Undo last commit ($result${if (pushed) ": was pushed" else ""}).txt"
                  runOnUiThread { showText(title, out.ifBlank { "(no output)" } + note) }
-@@ -4682,7 +4682,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -4694,7 +4694,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                  val note = if (upstream != null) "\n\nThe branch tracked $upstream. Deleting it here removed the local ref only: the branch on the server is still there. Push the deletion (git push origin --delete $name) if that is what you meant." else ""
                  if (unmerged.isNotEmpty() && !branchArm.holds(name, unmerged)) {
                      branchArm.arm(name, unmerged)
@@ -573,7 +582,7 @@ index e8c8e1a4..35c016ea 100644
                      runOnUiThread {
                          showText("git Delete branch $name (refused: not merged).txt",
                              "git branch -d refused $name: it carries ${unmerged.size} commit(s) that are not merged into HEAD.\n\n" +
-@@ -4697,7 +4697,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -4709,7 +4709,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                  val out = git.deleteBranch(root, name, force)
                  val still = git.branchExists(root, name)
                  val result = if (still) "refused" else if (force) "deleted-force" else "deleted"
@@ -582,7 +591,7 @@ index e8c8e1a4..35c016ea 100644
                  runOnUiThread { showText("git Delete branch $name ($result).txt", out.ifBlank { "(no output)" } + note) }
              } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
          }.start()
-@@ -4919,7 +4919,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -4931,7 +4931,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
       */
      private fun gitBlame() {
          val path = docs.getOrNull(active)?.remote ?: run {
@@ -591,7 +600,7 @@ index e8c8e1a4..35c016ea 100644
              hoverText = "Blame: open a server file first"
              return
          }
-@@ -4928,19 +4928,19 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -4940,19 +4940,19 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
              try {
                  val root = repoRootOf(remoteFs.exec(toplevelCommand(path.substringBeforeLast('/'))))
                  if (root == null) {
@@ -614,7 +623,7 @@ index e8c8e1a4..35c016ea 100644
                          hoverText = buildString {
                              append("blame ${b.hash}  ${b.author}")
                              if (b.date.isNotEmpty()) append("  ").append(b.date)
-@@ -4949,7 +4949,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -4961,7 +4961,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                      }
                  }
              } catch (e: Throwable) {
@@ -623,7 +632,7 @@ index e8c8e1a4..35c016ea 100644
                  runOnUiThread { hoverText = "Blame failed: ${e.message}" }
              }
          }.start()
-@@ -5440,7 +5440,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -5452,7 +5452,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
              b.requestFocus()
              imm?.restartInput(b)
              bridgeIme = true   // the overlay's own keyboard: not the user's editor/terminal IME state
@@ -632,7 +641,7 @@ index e8c8e1a4..35c016ea 100644
              b.post { imm?.showSoftInput(b, 0) }
          } else if (b.hasFocus() && (focus == Focus.EDITOR || focus == Focus.TERMINAL)) {
              // bridgeIme stays set: the bridge's show animation can still be in flight and its end must stay
-@@ -5830,10 +5830,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -5842,10 +5842,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                      pr.policy.takeIf { it.mode != FileMode.NORMAL }?.let { toast(it.reason) }
                  }
              } catch (e: SecurityException) {
@@ -645,7 +654,7 @@ index e8c8e1a4..35c016ea 100644
                  runOnUiThread { openFailed("Open failed: ${e.message ?: e.javaClass.simpleName}", uri, e) }
              }
          }.start()
-@@ -5886,12 +5886,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -5898,12 +5898,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
          val (saving, skipped) = SaveAll.count(final)
          val wasActive = active
          docs.forEachIndexed { i, d ->
@@ -660,7 +669,7 @@ index e8c8e1a4..35c016ea 100644
          toast(SaveAll.summary(saving, skipped))
      }
  
-@@ -6101,7 +6101,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -6113,7 +6113,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                          // after a restart; an older store has none and restores as UTF-8, as it always did.
                          it.enc = HotStore.restoredEncoding(meta, eols[e.id])
                          // Debug builds only: the restore rows read this line to know which branch ran.
@@ -669,7 +678,7 @@ index e8c8e1a4..35c016ea 100644
                          if (it.remote != null) { /* a server file that happens to be named settings.json is not the app settings */ } else if (e.name == "settings.json") it.isSettings = true else if (e.name == "keybindings.json") it.isKeys = true
                          // A restored copy that equals the file on disk is not an unsaved change.
                          val disk = if (it.isKeys) (if (keysFile.exists()) keysFile.readText() else "[\n]\n") else if (it.isSettings && settingsFile.exists()) settingsFile.readText() else null
-@@ -6109,7 +6109,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -6121,7 +6121,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                      })
                  } else {
                      val k = loaded.indexOfFirst { it.uri?.toString() == e.uri }
@@ -678,7 +687,7 @@ index e8c8e1a4..35c016ea 100644
                          // The unsaved buffer keeps the encoding hot exit stored. The file on disk is what the tab will
                          // overwrite, not what it is: re-detecting it here made a UTF-16LE tab come back as whatever the
                          // file had been rewritten to, and save in that instead. An older store has no charset and keeps
-@@ -6122,7 +6122,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -6134,7 +6134,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                          // treat the other app's bytes as its own baseline and overwrite them without a word.
                          it.contentHash = metas[e.id]?.hash; it.contentSize = metas[e.id]?.size ?: 0 } }
                      else {
@@ -687,7 +696,7 @@ index e8c8e1a4..35c016ea 100644
                          unavailable.add(e.name)
                      }
                  }
-@@ -6224,7 +6224,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -6236,7 +6236,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
          if (restoredPickerFlags) {
              restoredPickerFlags = false
              if (folderPickerOpen || filePickerOpen || savePickerOpen) {
@@ -696,7 +705,7 @@ index e8c8e1a4..35c016ea 100644
                  folderPickerOpen = false
                  filePickerOpen = false
                  savePickerOpen = false
-@@ -6233,7 +6233,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
+@@ -6245,7 +6245,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
          if (pickerSawStop) {
              pickerSawStop = false
              if (folderPickerOpen || filePickerOpen || savePickerOpen) {
