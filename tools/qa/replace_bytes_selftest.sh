@@ -5,6 +5,11 @@
 set -u
 F=${1:-/tmp/r09-self}; rm -rf "$F"; mkdir -p "$F"
 P=0; BAD=0
+# SABOTAGE=1 MAKES ONE CASE'S EXPECTATION WRONG, so mutation_harness.py can prove this file is able to fail. The gate's
+# self-tests-can-fail job named this file as the one subject of 109 that could not be made to fail: "no sabotage switch:
+# this self-test has no case that can be flipped". A self-test nothing can red is a self-test whose PASS is a constant.
+SAB=0; [ "${SABOTAGE:-0}" = 1 ] && SAB=1
+want1() { [ "$SAB" = 1 ] && echo 0 || echo 1; }
 ok() { if [ "$2" = "$3" ]; then P=$((P+1)); echo "PASS $1"; else BAD=1; echo "FAIL $1: want <$2> got <$3>"; fi; }
 printf 'alpha = 1\r\nbeta = hello 2\r\ngamma = 3\r\n' > "$F/orig.py"
 sed 's/hello/HOLA/' "$F/orig.py" > "$F/expect.py"
@@ -14,7 +19,7 @@ crlfIntact() { local n c; n=$(wc -l < "$1" | tr -d ' '); c=$(grep -c $'\r$' "$1"
 
 # 1. the right outcome
 cp "$F/expect.py" "$F/good.py"
-ok "correct transform matches"      1 "$(bytesMatch "$F/good.py")"
+ok "correct transform matches"      "$(want1)" "$(bytesMatch "$F/good.py")"
 ok "correct transform keeps CRLF"   1 "$(crlfIntact "$F/good.py")"
 # 2. the failure this row exists for: same text, line endings rewritten to LF
 tr -d '\r' < "$F/expect.py" > "$F/lf.py"
