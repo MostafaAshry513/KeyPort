@@ -25,7 +25,13 @@ WHAT IT ENFORCES, and one direction it deliberately does not
       declares allowances for ten rows and one of them fired, so the entry naming one and not the nine says what
       happened. THE SET THIS CHECK COMPARES IS THE FIRED SET, not the declared set - an allowance is a permission, and
       a permission that is not spent is neither required in the entry nor forbidden by it. What stays a red is the
-      other direction, an entry naming a gap the script never declared, because that gap is invisible to the aggregate;
+      other direction, an entry naming a gap the script never declared, because that gap is invisible to the aggregate.
+      THE RULE IS TWO-WAY, AND THIS FILE ONLY OWNS ONE SIDE OF IT. The other side - an entry naming a declared row the
+      run did not fire - is checked where the ledger is: gate_entry_check compares the entry's no_signal_ids with the
+      run's own set and reds "names gap row(s) X but run N measured nothing on Y" when they differ, which is set
+      equality and therefore catches a named-but-unfired id as well as an unnamed-but-fired one. This file has no ledger
+      and cannot check it; saying "printed, not required" here was imprecise, and it is corrected here so a reader does
+      not conclude the second direction is unguarded;
     - the declaration's `until` and the entry's review_by are not the same date;
     - an entry gap whose declaration carries no `until`, or whose entry carries no review_by;
     - a declaration with no reason, or an entry gap recorded with no id at all.

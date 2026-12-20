@@ -2545,6 +2545,15 @@ def self_test():
                                           rows={"pass": 2, "manual": 1, "fail": 0, "no_signal": 1,
                                                 "no_signal_ids": ["ZZ"]},
                                           review_by="2026-12-20"), entry("b_rows.sh")]), {}, 1),
+        # THE OTHER DIRECTION OF THE NAMED-GAP RULE, which is the one a reader of allowance_entry_check could believe is
+        # unchecked: an entry naming a row the script DOES declare but run 4 did not measure. A2 is declared and the
+        # ledger fired only A1, so naming A2 is a claim about a tree the run did not check out - the writer-gap defect
+        # one file over. allowance_entry_check cannot see this: it has no ledger. This is where it reds.
+        ("gap names a declared row this run did not measure",
+         write("gap_unfired.json", [entry("a_rows.sh", passing_run=4,
+                                          rows={"pass": 2, "manual": 1, "fail": 0, "no_signal": 2,
+                                                "no_signal_ids": ["A1", "A2"]},
+                                          review_by="2026-12-20"), entry("b_rows.sh")]), {}, 1),
         ("gap without a review date",
          write("gap_noreview.json", [entry("a_rows.sh", passing_run=4,
                                            rows={"pass": 2, "manual": 1, "fail": 0, "no_signal": 1,
