@@ -20,7 +20,12 @@ WHY THIS EXISTS
 WHAT IT ENFORCES, and one direction it deliberately does not
   Red:
     - the entry records a gap id the script does not declare (the aggregate reds, so the two disagree);
-    - the script declares ids the entry's gap does not name, while the entry has a gap (which of them is the gap?);
+    - NO LONGER A RED: the script declares ids the entry's gap does not name. It was one, on the theory that an entry
+      with a gap must account for every declaration, and pty_rows proved that theory wrong on 2026-12-20: the script
+      declares allowances for ten rows and one of them fired, so the entry naming one and not the nine says what
+      happened. THE SET THIS CHECK COMPARES IS THE FIRED SET, not the declared set - an allowance is a permission, and
+      a permission that is not spent is neither required in the entry nor forbidden by it. What stays a red is the
+      other direction, an entry naming a gap the script never declared, because that gap is invisible to the aggregate;
     - the declaration's `until` and the entry's review_by are not the same date;
     - an entry gap whose declaration carries no `until`, or whose entry carries no review_by;
     - a declaration with no reason, or an entry gap recorded with no id at all.
@@ -140,16 +145,24 @@ def check(entry_path=DEFAULT_ENTRY, scripts_dir=DEFAULT_SCRIPTS):
             dormant.append('%s declares %s and its entry records no gap, so the tolerance was not needed by the '
                            'certifying run' % (script, ', '.join(sorted(decl))))
             continue
+        # THE FIRED SET, NOT THE DECLARED SET. The entry is written from one run, so the ids it names are the rows that
+        # refused IN THAT RUN; the script's declarations are permissions, one per row that may refuse, and a permission
+        # nobody spent says nothing about the run. The red is therefore one direction only: an entry naming a gap the
+        # script does not declare, because the aggregate reads the script and would not see it. A declaration the run
+        # did not fire is printed, never required - requiring it is what made pty_rows (ten declared, one fired) a
+        # disagreement it was not.
         only_entry = sorted(set(ids) - set(decl))
         only_script = sorted(set(decl) - set(ids))
-        if only_entry or only_script:
+        if only_entry:
             problems.append('%s and gate_entry.json disagree about which rows are the gap: the entry names %s, the '
-                            'script declares %s%s%s'
+                            'script declares %s; the entry names %s and the script does not declare it'
                             % (script, ', '.join(sorted(ids)) or 'none', ', '.join(sorted(decl)) or 'none',
-                               '; the entry names %s and the script does not declare it' % ', '.join(only_entry)
-                               if only_entry else '',
-                               '; the script declares %s and the entry does not name it' % ', '.join(only_script)
-                               if only_script else ''))
+                               ', '.join(only_entry)))
+            continue
+        if only_script:
+            notes.append('%s declares an allowance for %s and the run this entry was written from did not fire it: an '
+                         'allowance that is not spent is neither required in the entry nor forbidden by it'
+                         % (script, ', '.join(only_script)))
             continue
         if not review_by:
             problems.append('%s records gap %s with no review_by while the script dates its allowance: one side has '
@@ -228,6 +241,10 @@ SELF_TEST_CASES = [
     ('the entry records a gap and the script is silent', 'a_rows.sh', ['AAA-ONE'], '2026-12-18',
      '# nothing declared here\n', 1,
      'run 48718186345: the entry names a gap the aggregate cannot see'),
+    ('one of two declarations fired, and only the fired one is required', 'a_rows.sh', ['AAA-ONE'], '2026-12-18',
+     '# no-signal allowed: AAA-ONE - the revoke was not measured. Allowance until 2026-12-18\n'
+     '# no-signal allowed: AAA-TWO - a different row that may also refuse. Allowance until 2026-12-18\n', 0,
+     'the pty_rows shape on 2026-12-20: ten declared, one fired, and the entry naming the one that fired'),
     ('the script declares and the entry records no gap', 'a_rows.sh', [], None,
      '# no-signal allowed: AAA-ONE - the revoke was not measured. Allowance until 2026-12-18\n', 0,
      'CONTROL: a standing tolerance the certifying run did not need is not a disagreement (pal_rail, ime_overlay)'),
