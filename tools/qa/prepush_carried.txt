@@ -25,3 +25,4 @@ lib closure check	defined nowhere
 control leg subjects	control legs:
 an entry gap and its script's allowance agree	declares no
 an entry gap and its script's allowance agree	names no cause token
+every helper can be broken (shard 2 of 4)	NEW      keycode_check.py

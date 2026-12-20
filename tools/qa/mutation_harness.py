@@ -1329,6 +1329,11 @@ def main(argv):
             bad += 1
             print('  UNACTIONABLE %-30s %s' % (n, why_of[n]))
         new = [n for n in unbroken if n not in debt and n not in unactionable]
+        # A COUNT WITHOUT ITS POPULATION IS THE DEFECT THIS SUITE SPENDS ITS NIGHTS ON. "1 new" named nothing, so a reader
+        # could not tell which subject had gone blind without re-running the walk by hand - and the walk takes minutes.
+        for n in new:
+            print('  NEW      %-30s cannot be made to fail, and is in no baseline: %s'
+                  % (n, why_of.get(n, 'no reason recorded')))
         bad += len(new) + len(stale)
         if named:
             print('  named    %d subject(s) carried in %s as admitted debt (the header says which kinds may grow)' % (len(named), HELPER_BASELINE))
