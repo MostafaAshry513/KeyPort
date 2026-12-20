@@ -77,6 +77,17 @@ COLD=0
 fresh || COLD=1
 for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
 
+# THE ALL-FILES GRANT, AS SETUP, AND READ BACK BEFORE A KEY IS SENT. `fresh` starts the app on a cleared profile, which
+# revokes MANAGE_EXTERNAL_STORAGE; on a build without it the app opens Settings' "All files access" page instead of the
+# picker. Run 50637809946 was exactly that and measured nothing: all four rows NO-SIGNAL on "the project folder never
+# opened through the picker", and its own openchk.xml holds 'Allow access to manage all files', 'All files access' - a
+# system settings page, not a picker, so every tap after it landed on a system screen. The same grant accept_rows.sh:322
+# and r03_tab_rows.sh:197 make for their folder flows. A grant that was made is not a grant that took, so it is read
+# back and the rows below say which one failed rather than pressing on.
+$ADB shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
+$ADB shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1
+AFG=$($ADB shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r' | grep -c 'MANAGE_EXTERNAL_STORAGE: allow')
+
 OPENED=0
 [ "$COLD" = 0 ] && for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 3; done
@@ -86,7 +97,7 @@ OPENED=0
   grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && { OPENED=1; break; }
 done
 if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
-  WHY="the project folder never opened through the picker after three tries (openchk.xml), so no file could be renamed"
+  WHY="the project folder never opened through the picker after three tries (openchk.xml), so no file could be renamed (MANAGE_EXTERNAL_STORAGE read back as ${AFG:-unreadable}, 1 = granted)"
   [ "$COLD" = 1 ] && WHY="the app never reached the editor, so nothing below was measured: $FRESH_FAILED"
   resn F14-RENAME-CROSS "renaming a call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone" "$WHY"
   resn F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$WHY"
