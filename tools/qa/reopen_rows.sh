@@ -56,6 +56,7 @@ tapt() { # dumpname ERE : tap the centre of the node whose text matches, 1 when 
   dump_to "$1" >/dev/null 2>&1 || return 1
   _anr_tap_text "$OUT/$1.xml" "$2" || return 1
   sleep 1.5; return 0; }
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn: the one shared NO-SIGNAL emitter, not a local copy
 anr_suppress "$OUT" setup || true
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -98,12 +99,6 @@ rowdump() { # id dumpname what -> the screen's text on stdout, or the row writte
 # INVALID IS ITS OWN VERDICT, and it is written here rather than sourced: row_cells.inc.sh carries res and resn, and a
 # script that calls a resx it never defined ends the block with "command not found" instead of failing (helper_defs_check
 # says exactly that). Same body as term_text_rows.sh's, for the same reason.
-# resn IS DEFINED HERE, not sourced: row_cells.inc.sh carries res and resm, and a script that calls a resn it never
-# defined ends its block with "command not found" instead of writing a NO-SIGNAL row (helper_defs_check says so). Same
-# body as term_text_rows.sh's.
-resn() { # id what reason -> the row measured nothing; this is NOT a product failure and NOT a pass
-  local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || { dump_last_ok && r=FAIL; }; crashed "${ROWLOG:-}" && r=FAIL; fi
-  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL: $3"; row_window_close; }
 resx() { # id what dumpname reason -> the screen was never obtained
   local r=INVALID
   if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
