@@ -208,6 +208,29 @@ class GitRemote(private val exec: (String) -> String) {
     fun stashDrop(dir: String, ref: String) = git(dir, "stash drop -q ${q(ref)}")
     fun stashPush(dir: String) = git(dir, "stash push -u")
     fun stashPop(dir: String) = git(dir, "stash pop")
+    /**
+     * Puts [content] in the index for [path] without touching the working tree, which is what stages a chosen set of
+     * lines: `git hash-object -w --stdin` writes the blob and `git update-index --cacheinfo` points the entry at it.
+     *
+     * The mode is the one the index already holds, because a staged blob with the wrong mode is a file git reports as
+     * modified when not one byte of it changed; a path git has never seen has no entry and takes 100644, which is what
+     * `git add` gives it. `--add` is what lets the same call create the entry for that new path.
+     *
+     * The content travels as the argument of `printf '%s'`, quoted by [q], so a line ending in a backslash or holding a
+     * quote arrives as itself. A file too large for one command line is refused by name rather than truncated: half a
+     * file in the index is worse than a stage the reader has to do another way.
+     */
+    fun stageLines(dir: String, path: String, content: String): String {
+        if (content.length > MAX_STAGE_CHARS) return "this file is too large to stage line by line (${content.length} chars); stage the block or the file"
+        val mode = exec("git -C ${q(dir)} ls-files -s -- ${q(path)} 2>/dev/null")
+            .lineSequence().firstOrNull()?.substringBefore(' ')
+            ?.takeIf { it.length == 6 && it.all { c -> c in '0'..'7' } } ?: "100644"
+        val sha = exec("printf '%s' ${q(content)} | git -C ${q(dir)} hash-object -w --stdin 2>/dev/null")
+            .lineSequence().lastOrNull { it.length == 40 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
+            ?: return "git hash-object wrote no object"
+        return markerOut(exec("git -C ${q(dir)} update-index --add --cacheinfo ${q("$mode,$sha,$path")} 2>/dev/null; echo KPRC=$?"), "git update-index")
+    }
+
     fun hunks(dir: String, path: String): List<GitHunk> =
         GitParse.parseHunks(gitOut(dir, "diff HEAD --no-color -U0 -- ${q(path)}"))
 
@@ -298,6 +321,12 @@ class GitRemote(private val exec: (String) -> String) {
     }
 
     companion object {
+        /**
+         * The largest file [stageLines] will hand to one command line. The content travels as a shell argument, and a
+         * command line is not a file transport: past this the press is refused by name, never truncated.
+         */
+        const val MAX_STAGE_CHARS = 100_000
+
         /** The characters a porcelain v1 XY status code can hold. Anything else is not an entry. */
         private const val PORCELAIN = " MADRCU?!T"
 

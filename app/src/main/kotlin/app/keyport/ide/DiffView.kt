@@ -58,6 +58,11 @@ class DiffViewState(
      * the user just wrote.
      */
     private val discardLabel: String? = null,
+    /**
+     * Stages only the marked lines, and returns what git said. Null when this pane has no line-level route, which is
+     * every pane but the one that stages: an unstage pane marks nothing, so it never reaches here.
+     */
+    private val applyLines: ((added: Set<Int>, removed: Set<Int>) -> String)? = null,
 ) {
     var diff by mutableStateOf<WorkingDiff?>(null)
         private set
@@ -70,10 +75,23 @@ class DiffViewState(
     /** What the last Enter did, in the footer: git's own words when it refused, so a no-op never looks like success. */
     var message by mutableStateOf("")
         private set
+    /**
+     * The lines marked with m, by the number the pane draws beside them: added lines by their new-file number, removed
+     * lines by their old-file number. Two sets rather than one, because those numbers are from different files and a
+     * removed line 4 and an added line 4 are different lines.
+     */
+    var markedAdded by mutableStateOf<Set<Int>>(emptySet())
+        private set
+    var markedRemoved by mutableStateOf<Set<Int>>(emptySet())
+        private set
+    val markCount: Int get() = markedAdded.size + markedRemoved.size
+    /** True when m does something here, so the footer only offers the key where it works. */
+    val applyLinesVisible: Boolean get() = applyLines != null
     /** The footer's Enter hint, empty for a read-only pane. */
     val applyHint: String
         get() = when {
-            applyBlock == null -> ""
+            applyBlock == null && applyLines == null -> ""
+            applyLines != null -> "Enter ${applyVerb}s this hunk, or the ${if (markCount > 0) "$markCount marked " else ""}lines marked with m"
             discardBlock == null -> "Enter ${applyVerb}s this hunk"
             else -> "Enter ${applyVerb}s this hunk   D discards it"
         }
@@ -186,6 +204,40 @@ class DiffViewState(
         }.start()
     }
 
+    /**
+     * m marks the changed line under the view and steps down one row, so a run of lines is marked by holding the same
+     * key along it. A row that is not a changed line has nothing to mark and says so instead of marking its neighbour.
+     */
+    fun toggleMark() {
+        if (applyLines == null) return
+        val r = diff?.rows?.getOrNull(top)?.takeIf { it.changed }
+        if (r == null) { message = "put the view on a changed line to mark it"; return }
+        val n = r.newLine
+        val o = r.oldLine
+        if (n != null) markedAdded = if (n in markedAdded) markedAdded - n else markedAdded + n
+        else if (o != null) markedRemoved = if (o in markedRemoved) markedRemoved - o else markedRemoved + o
+        top = minOf(top + 1, maxOf(0, (diff?.rows?.size ?: 1) - 1))
+        message = if (markCount == 0) "nothing marked" else "$markCount line(s) marked - Enter stages them"
+    }
+
+    /**
+     * Enter with marks stages those lines and nothing else. The marks are cleared before the reload: the numbers they
+     * hold describe the diff that was just changed, and a mark left behind would point at whatever line took its place.
+     */
+    private fun applyMarkedLines() {
+        val apply = applyLines ?: return
+        val add = markedAdded
+        val del = markedRemoved
+        message = "staging ${markCount} line(s)..."
+        Thread {
+            val out = try { apply(add, del) } catch (e: Throwable) { e.message ?: "failed" }
+            message = applyResultMessage("stage", out)
+            markedAdded = emptySet()
+            markedRemoved = emptySet()
+            reload()
+        }.start()
+    }
+
     private fun applyCurrentBlock() {
         val apply = applyBlock ?: return
         val d = diff ?: return
@@ -223,7 +275,10 @@ class DiffViewState(
             KeyEvent.KEYCODE_H, KeyEvent.KEYCODE_DPAD_LEFT -> col = (col - 8).coerceAtLeast(0)
             KeyEvent.KEYCODE_N -> diff?.nextChange(top, forward = !e.isShiftPressed)?.let { jump(it) }
             KeyEvent.KEYCODE_D -> if (!e.isCtrlPressed && !e.isAltPressed) discardCurrentBlock()
-            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> applyCurrentBlock()
+            // m marks a line for a line-level stage; it does nothing in a pane that cannot stage lines at all.
+            KeyEvent.KEYCODE_M -> if (!e.isCtrlPressed && !e.isAltPressed) toggleMark()
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
+                if (applyLines != null && markCount > 0) applyMarkedLines() else applyCurrentBlock()
         }
         return true
     }
@@ -304,7 +359,12 @@ object DiffView {
                                         textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width((width * 7 + 10).dp))
                                     Text((r.newLine?.toString() ?: "").padStart(width), color = Pal.dim, fontSize = 11.sp, fontFamily = FontFamily.Monospace,
                                         textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width((width * 7 + 10).dp))
-                                    Text(r.marker.toString(), color = fg, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
+                                    // A marked line shows '*' where its +/- was: the mark is the thing the next Enter
+                                    // acts on, and it has to be visible without scrolling to a counter.
+                                    val marked = (r.newLine != null && r.newLine in s.markedAdded) ||
+                                        (r.oldLine != null && r.oldLine in s.markedRemoved)
+                                    Text(if (marked) "*" else r.marker.toString(), color = if (marked) curAccent else fg,
+                                        fontSize = 12.sp, fontFamily = FontFamily.Monospace,
                                         textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.width(12.dp))
                                     Text(if (pan > 0) r.text.drop(pan) else r.text, color = fg, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = FontFamily.Monospace,
                                         maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).padding(start = 4.dp))
@@ -320,7 +380,8 @@ object DiffView {
                 Text(
                     (if (pos != null) "change ${pos.index}/${pos.count}   " else "") + (if (note.isNotEmpty()) "$note   " else "") +
                         (if (s.applyHint.isNotEmpty()) "${s.applyHint}   " else "") + (if (s.message.isNotEmpty()) "${s.message}   " else "") +
-                        "j/k PgUp/PgDn Home/End  h/l pan  n next change  N previous  Ctrl+R refresh  Esc close",
+                        "j/k PgUp/PgDn Home/End  h/l pan  n next change  N previous  " +
+                        (if (s.applyLinesVisible) "m mark  " else "") + "Ctrl+R refresh  Esc close",
                     color = Pal.hi, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().background(Pal.line).padding(8.dp),
                 )

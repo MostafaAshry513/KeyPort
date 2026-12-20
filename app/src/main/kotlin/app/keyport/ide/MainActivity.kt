@@ -4916,6 +4916,19 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                         }
                     },
                     discardLabel = if (isNew) name else null,
+                    // Line-level staging: the index content is built from the pane's own two sides (the index text and the
+                    // file on disk) with only the marked lines taken from the buffer, then written with hash-object and
+                    // update-index. There is no patch to get wrong, so a press stages exactly the marked lines - and a
+                    // press with nothing marked never reaches here, because the pane stages the block under the view.
+                    applyLines = fun(add: Set<Int>, del: Set<Int>): String {
+                        val base = git.indexText(root, rel) ?: ""
+                        val work = remoteFs.read(full)   // throws on a failed read; the pane's thread turns that into the footer
+                        val content = GitStage.stagedContent(base, work, add, del)
+                        if (content == base) return "nothing marked to stage"
+                        val r = git.stageLines(root, rel, content)
+                        runOnUiThread { gitTick++ }
+                        r
+                    },
                 ) else DiffViewState(
                     "$name  unstage a hunk", rel,
                     head = { remoteHead(full) },
