@@ -179,8 +179,14 @@ grammar_row() { # id  file  scope  label
   local tab; tab=$(texts "$1" >/dev/null; grep -oE "text=\"(● )?$2\"" "$OUT/$1.xml" | head -1 | sed 's/text="//;s/"$//;s/^● //')
   local ok; ok=$(f13_ok "$tab" "$line" "$3")
   [ "$opened" = 0 ] || ok=0
-  row "$1" "$4: a $2 file opens and the app resolves $3 (tab '${tab:-none}', log '${line:-none}'${PICKER_WHY:+; picker: $PICKER_WHY})" \
-    "$ok" "$1.xml; logcat '$PKG' tm line: ${line:-none}${PICKER_WHY:+; picker: $PICKER_WHY}"
+  # THE BOUNDS ARE IN THE CELL ON A PASS TOO. lib/safpick.inc.sh derives the swipe from the scrollable node and keeps the
+  # old constant for a dump that carries none - and a pass that used the constant reads exactly like a pass that derived,
+  # which is a green that tells you nothing. So every F13 row states the bounds it scrolled over, and a run where the
+  # derivation did not happen says DERIVATION-NOT-RUN in its own words instead of leaving it to a log line.
+  local deriv="bounds ${PICKER_BOUNDS:-unknown}"
+  case "${PICKER_BOUNDS:-}" in none*|"") deriv="DERIVATION-NOT-RUN (${PICKER_BOUNDS:-no bounds recorded}); the old constant was used" ;; esac
+  row "$1" "$4: a $2 file opens and the app resolves $3 (tab '${tab:-none}', log '${line:-none}'; picker $deriv${PICKER_WHY:+; picker: $PICKER_WHY})" \
+    "$ok" "$1.xml; logcat '$PKG' tm line: ${line:-none}; picker $deriv${PICKER_WHY:+; picker: $PICKER_WHY}"
 }
 grammar_row F13-GO    f13.go     source.go         "Go grammar"
 grammar_row F13-TS    f13.ts     source.ts         "TypeScript grammar"
