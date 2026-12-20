@@ -221,7 +221,8 @@ PYX
 # the status bar reports - it starts right of the rail - and the editor's height is between the tab strip and that status
 # bar, so the point is the middle of those two readings, both taken from one dump. Two text readings, no constant, and
 # the row prints what it derived so a wrong derivation is visible as numbers.
-editor_point() { # dump name; sets EP_X, EP_Y, EP_EV, or EDITOR_POINT_WHY and returns 1
+editor_point() { # dump name [top]; sets EP_X, EP_Y, EP_EV, or EDITOR_POINT_WHY and returns 1
+  local mode=${2:-middle}
   EDITOR_POINT_WHY=""
   local tries=3 out=""
   # BOUNDED RETRIES, because the rows that call this tap right after a screen change - TT1b closes the fullscreen
@@ -245,7 +246,7 @@ st=find(r'Ln \d+, Col \d+')
 tab=find(r'[A-Za-z0-9_.-]+\.(py|kt|js|sh|txt|md|java|c|rs|go|sql)\b')
 if not st or not tab:
     print('MISSING '+('status ' if not st else '')+('tab' if not tab else '')); sys.exit(1)
-print('%d %d tab=[%d,%d][%d,%d] status=[%d,%d][%d,%d]' % ((st[0]+st[2])//2, (tab[3]+st[1])//2,
+print('%d %d %d tab=[%d,%d][%d,%d] status=[%d,%d][%d,%d]' % ((st[0]+st[2])//2, (tab[3]+st[1])//2, tab[3]+24,
       tab[0],tab[1],tab[2],tab[3], st[0],st[1],st[2],st[3]))
 PYX
 )
@@ -253,7 +254,15 @@ PYX
       MISSING*) EDITOR_POINT_WHY="the screen does not carry both readings the point is derived from (${out#MISSING }), so nothing was tapped"; [ "$tries" -gt 0 ] && sleep 1; continue ;;
     esac
     [ -n "$out" ] || { EDITOR_POINT_WHY="the dump could not be read, so nothing was tapped"; [ "$tries" -gt 0 ] && sleep 1; continue; }
-    EP_X=${out%% *}; local rest=${out#* }; EP_Y=${rest%% *}; EP_EV=${rest#* }
+    EP_X=${out%% *}; local rest=${out#* }; local ymid=${rest%% *}; rest=${rest#* }; local ytop=${rest%% *}; EP_EV=${rest#* }
+    # MIDDLE BY DEFAULT, AND THE TOP OF THE COLUMN WHEN ASKED FOR. The middle is the editor's centre only while the
+    # editor owns the column down to the status bar; with the terminal panel open the panel takes the bottom of the
+    # column, so in a squeezed landscape window the midpoint can land inside the panel. Just below the tab strip is
+    # inside the editor whatever is below it, and a caller that only needs to focus the editor asks for that.
+    case "$mode" in
+      top) EP_Y=$ytop; EP_EV="top-anchored: $EP_EV" ;;
+      *)   EP_Y=$ymid ;;
+    esac
     return 0
   done
   return 1
@@ -528,13 +537,21 @@ else
   res TT1b "after closing the terminal, tapping the editor moves focus to it (terminal header nodes $G1B, expect 0; $T1B_EV)" $([ "$G1B" = 0 ] && echo 1 || echo 0) "TT1b-editor-tap.png tt1b.xml tt1bpoint.xml"
 fi
 adb shell dumpsys input_method | grep -q 'mInputShown=true' && alive && { adb shell input keyevent 4; sleep 1; }   # the soft keyboard squeezes the editor away: hide it first
-adb shell input tap 300 400; sleep 1.5   # focus the editor while the terminal panel stays open
+# THE TT2 PRECONDITION TAP IS DERIVED TOO, AND ANCHORED UNDER THE TAB STRIP. With the terminal panel open the panel takes
+# the bottom of the editor column, so the column's midpoint can fall inside the panel - in a squeezed landscape window it
+# would - while just below the tab strip is inside the editor whatever is below it. A precondition that taps a constant
+# reds TT2 on a geometry change, and the row that reds would not be the row that is wrong.
+if editor_point tt2point top; then
+  adb shell input tap $EP_X $EP_Y; sleep 1.5; T2_EV="tap ${EP_X},${EP_Y} derived from ${EP_EV}"
+else
+  T2_EV="no precondition tap was made: $EDITOR_POINT_WHY"
+fi
 xy=$(tap_text tt2h 'Terminal [0-9]/[0-9]'); HX=${xy% *}; HY=${xy#* }   # locate the header after the layout settled
 TH=($(termhdr tt2pre)); raw tt2pre; PB=($(panebounds tt2pre)); B2P=$(borderleft tt2pre ${TH[1]} ${TH[2]})
 for k in 1 2 3; do [ "${B2P:-0}" -le 3 ] && break; adb shell input keyevent 136; sleep 1; raw tt2pre; B2P=$(borderleft tt2pre ${TH[1]} ${TH[2]}); done   # F6 cycles focus to the editor when the tap did not take it
 adb shell input tap $HX $((HY+150)); sleep 1.5; TH=($(termhdr tt2)); G2=${TH[0]}; raw tt2; PB=($(panebounds tt2)); B2=$(borderleft tt2 ${TH[1]} ${TH[2]}); shot TT2
-if [ "${B2P:-9}" -gt 3 ]; then resn TT2 "the editor never took focus before the tap (terminal border pixels $B2P of 40, expect <=3): the precondition failed, the row cannot judge" 0 "TT2.png tt2pre.raw"
-else res TT2 "tap in the terminal moves focus from the editor to it (blue pixels on the terminal pane left border below its header with the editor focused $B2P of 40, expect <=3; after the tap $B2, expect >=8; header node $G2, expect 1)" $([ "$G2" = 1 ] && [ "${B2P:-9}" -le 3 ] && [ "${B2:-0}" -ge 8 ] && echo 1 || echo 0) "TT2.png tt2.xml tt2pre.raw tt2.raw"; fi
+if [ "${B2P:-9}" -gt 3 ]; then resn TT2 "the editor never took focus before the tap (terminal border pixels $B2P of 40, expect <=3): the precondition failed, the row cannot judge" 0 "TT2.png tt2pre.raw $T2_EV"
+else res TT2 "tap in the terminal moves focus from the editor to it (blue pixels on the terminal pane left border below its header with the editor focused $B2P of 40, expect <=3; after the tap $B2, expect >=8; header node $G2, expect 1)" $([ "$G2" = 1 ] && [ "${B2P:-9}" -le 3 ] && [ "${B2:-0}" -ge 8 ] && echo 1 || echo 0) "TT2.png tt2.xml tt2pre.raw tt2.raw $T2_EV"; fi
 adb shell dumpsys input_method > "$OUT/ime-term.txt"; grep -E "^ *mServedView=|mInputShown|mCurFocusedWindow" "$OUT/ime-term.txt" | head -5 > "$OUT/TT3-ime.txt"
 SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-term.txt")
 res TT3 "after tapping the terminal the IME is attached to the terminal view, not the editor (${SV:-no mServedView})" $(echo "$SV" | grep -qi "TerminalPane" && echo 1 || echo 0) "TT3-ime.txt"
