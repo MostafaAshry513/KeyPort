@@ -51,6 +51,20 @@ tapt() { # dumpname ERE : tap the centre of the node whose text matches, 1 when 
 anr_suppress "$OUT" setup || true
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
+
+# THE APK IS INSTALLED HERE AND THE INSTALL IS READ BACK, because a run whose app was never on the device measures
+# whatever was in front of it. Run 50558854326 is what the missing half looks like: ActivityManager logged "Invalid
+# packageName: app.keyport.ide" and every START, the cold start and both VIEW intents, returned result code -92
+# (START_NOT_INSTALLED); the dumps then show the launcher's home-screen menu and a browser searching for the typed
+# marker, and all eight rows came back NO-SIGNAL with the sentence "the app never reached the editor". The sentence was
+# true and it was the wrong question. So the install is attempted, the package is read back from the device, and a
+# device without it is the row that says so rather than eight rows that say something else.
+# (the install is the provable one above: attempted, then read back with pm list packages)
+if ! adb shell pm list packages 2>/dev/null | tr -d '\r' | grep -qx "package:$PKG"; then
+  echo "| (precondition) | the APK is installed on this device | FAIL | adb install -r -t reported no error but pm list packages does not carry $PKG, so every row below would have measured whatever was in front instead of the app |" >> "$OUT/results.md"
+  kill $LCPID 2>/dev/null
+  exit 2
+fi
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
