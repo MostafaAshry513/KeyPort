@@ -120,9 +120,36 @@ def bare_literals(text, where=''):
     return out
 
 
+KEY_CALL = re.compile(r'(?:^|[;|&({]\s*)key ([a-z]+)(?:\s|;|$)')
+KEY_METHOD = re.compile(r'key\(\)\s*\{[^}]*K\[\$1\]')
+
+
+def missing_named_keys(text, where=''):
+    """A `key <name>` in a script whose key() reads K[$1], where the map has no entry for <name>.
+
+    THE EXPANSION IS EMPTY AND THE KEYPRESS IS NOTHING. `key enter` with no [enter] in the map sends
+    `input keyevent ""`, which presses no key at all and does not fail. lsp_rename_cross_rows.sh had four runs that never
+    left line 1 for exactly this: Ctrl+G opened the go-to-line field, "3" went into it, and the Enter that would have
+    committed it pressed nothing. A wrong keycode presses the wrong key; a missing one presses none, and the second is
+    quieter.
+    """
+    if not KEY_METHOD.search(text):
+        return []
+    kmap = set(re.findall(r'\[([a-z]+)\]\s*=', text))
+    out = []
+    for ln, line in enumerate(text.splitlines(), 1):
+        if line.lstrip().startswith('#'):
+            continue
+        for m in KEY_CALL.finditer(line.split('#')[0]):
+            if m.group(1) not in kmap:
+                out.append('%s:%d:key-%s' % (where, ln, m.group(1)))
+    return out
+
+
 def scan(paths):
     problems = []
     literals = []
+    keys = []
     for p in paths:
         try:
             text = open(p, encoding='utf-8', errors='ignore').read()
@@ -133,7 +160,8 @@ def scan(paths):
         problems += dead_arm_problems(text, where)
         literals += [(where, ln, v) for where, ln, v in
                      (tuple(x.split(':')) for x in bare_literals(text, where))]
-    return problems, literals
+        keys += missing_named_keys(text, where)
+    return problems, literals, keys
 
 
 def self_test():
@@ -188,12 +216,12 @@ def main(argv):
     if '--self-test' in argv:
         return self_test()
     paths = sorted(glob.glob(os.path.join(HERE, '**', '*.sh'), recursive=True))
-    problems, literals = scan(paths)
+    problems, literals, keys = scan(paths)
     known = set()
     if os.path.exists(BASELINE):
         with open(BASELINE, encoding='utf-8') as f:
             known = {l.strip() for l in f if l.strip() and not l.startswith('#')}
-    now = {'%s:%s:%s' % t for t in literals}
+    now = {'%s:%s:%s' % t for t in literals} | set(keys)
     new = sorted(now - known)
     gone = sorted(known - now)
     if '--rebaseline' in argv:
@@ -211,8 +239,8 @@ def main(argv):
         print('  RED bare keycode literal %s: write the key\'s name, not its number' % p)
     for p in gone:
         print('  RED baseline entry %s no longer exists: the debt shrank, so drop the line' % p)
-    print('keycode check: %d script(s), %d finding(s), %d bare literal(s) against a baseline of %d'
-          % (len(paths), len(problems) + len(new) + len(gone), len(now), len(known)))
+    print('keycode check: %d script(s), %d finding(s), %d bare literal(s) and %d unnamed key(s) against a baseline of %d'
+          % (len(paths), len(problems) + len(new) + len(gone), len(literals), len(keys), len(known)))
     return 0 if not (problems or new or gone) else 1
 
 

@@ -64,7 +64,11 @@ tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $x
 alive() { $ADB shell pidof $PKG >/dev/null; }
 pull()  { $ADB exec-out cat "/sdcard/Documents/kpproj/$1" > "$OUT/$2" 2>/dev/null; }
 md5()   { md5sum "$OUT/$1" | cut -d' ' -f1; }
-declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54)
+# THE NAMED KEYS ARE IN THE MAP, NOT ONLY THE LETTERS. key() reads K[$1] and sends it; with no entry the expansion is
+# empty and `input keyevent ""` sends nothing at all. That is why four runs never left line 1: Ctrl+G opened the go-to-line
+# field, "3" went into it, and `key enter` pressed nothing, so the field stayed open and the caret never moved. A key that
+# resolves to nothing is the same defect as a wrong keycode - it just fails quieter.
+declare -A K=([enter]=66 [esc]=111 [home]=122 [tab]=61 [del]=67 [space]=62 [back]=4 [a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54)
 
 DIR=/sdcard/Documents/kpproj
 # lib.py holds the definition, app.py calls it (so the rename crosses files), other.py is never mentioned by it.
