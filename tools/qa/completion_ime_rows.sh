@@ -160,7 +160,10 @@ IMEF_L=$(imepos)
 IMEF_OK=$(python3 - "$IMEF_S" "$IMEF_L" <<'PYX'
 import re, sys
 def check(line):
-    m = re.search(r'y=(-?\d+) h=(-?\d+) posSrc=([a-z]+)', line)
+    # [a-z-]+ NOT [a-z]+: 'anchor-unsettled' was captured as 'anchor' because the hyphen ended the class, so the row
+    # refused the placement's own line as an estimate even after it learned to accept it. Run 50583973977 read NO-SIGNAL
+    # on a line that says posSrc=anchor-unsettled.
+    m = re.search(r'y=(-?\d+) h=(-?\d+) posSrc=([a-z-]+)', line)
     if not m: return ('none', 0)
     y, h, src = int(m.group(1)), int(m.group(2)), m.group(3)
     if src not in ('view', 'view-unsettled', 'anchor-unsettled'): return (src, 0)
