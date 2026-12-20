@@ -37,6 +37,19 @@ APK=$1; OUT=${2:-save-all-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
 . "$(dirname "$0")/lib/ready.inc.sh"
+
+# ready.inc.sh's fresh() CALLS texts(), status() AND tapt(), AND THIS DRIVER DEFINED NONE OF THEM - lib_closure_check
+# named it the hour it landed (53 findings, 3 new, all here). Without them fresh()'s cold-start wait and its welcome
+# dismissal die on "command not found", exhaust their iterations and return the sentence every row then quotes, so every
+# row in this file would have read NO-SIGNAL and looked like a product answer. Same shape as the reopen_rows fix: the
+# driver supplies what the lib it sources needs.
+texts()  { screen "$1"; }
+status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
+tapt() { # dumpname ERE : tap the centre of the node whose text matches, 1 when it is there
+  dump_to "$1" >/dev/null 2>&1 || return 1
+  _anr_tap_text "$OUT/$1.xml" "$2" || return 1
+  sleep 1.5; return 0; }
+
 . "$(dirname "$0")/lib/row_cells.inc.sh"
 . "$(dirname "$0")/lib/rows.inc.sh"   # resn: the one shared NO-SIGNAL emitter, not a local copy
 anr_suppress "$OUT" setup || true
