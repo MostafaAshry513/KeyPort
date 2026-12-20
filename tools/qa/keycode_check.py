@@ -48,6 +48,9 @@ CODE.update({'right': 22, 'left': 21, 'up': 19, 'down': 20, 'enter': 66, 'tab': 
              ';': 74, '`': 68})
 
 MODIFIER_CODES = {59, 113, 57, 62, 114, 58}   # shift/ctrl/alt, left and right
+# The named keys a chord map is expected to carry beside the letters.
+NAMED_KEYS = {'enter': 66, 'esc': 111, 'home': 122, 'end': 123, 'tab': 61, 'del': 67, 'space': 62, 'back': 4,
+              'left': 21, 'right': 22, 'up': 19, 'down': 20}
 BASELINE = os.path.join(HERE, 'keycode_baseline.txt')
 CHORD_RE = re.compile(r'(?:Ctrl|Shift|Alt)\s*\+\s*([A-Za-z0-9])\b')
 CALL_RE = re.compile(r'keycombination((?:\s+(?:\$\w+|\d+))+)')
@@ -136,11 +139,16 @@ def missing_named_keys(text, where=''):
     if not KEY_METHOD.search(text):
         return []
     kmap = set(re.findall(r'\[([a-z]+)\]\s*=', text))
+    # ONLY A KEY NAME IS A KEY. 'key code', 'key shows' and 'key dispatched' are the English word in prose, and flagging
+    # them would teach a reader that this check is noise - the first cut found 188 of those.
+    names = set(CODE) | set(NAMED_KEYS)
     out = []
     for ln, line in enumerate(text.splitlines(), 1):
         if line.lstrip().startswith('#'):
             continue
         for m in KEY_CALL.finditer(line.split('#')[0]):
+            if m.group(1) not in names:
+                continue
             if m.group(1) not in kmap:
                 out.append('%s:%d:key-%s' % (where, ln, m.group(1)))
     return out

@@ -52,7 +52,7 @@ declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]
 F9=139; F10=140; F11=141; F6=136; F5=135
 ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
-key()   { $ADB shell input keyevent "${K[$1]}"; sleep 0.6; }
+key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
 fkey()  { $ADB shell input keyevent "$1"; sleep 1; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; }

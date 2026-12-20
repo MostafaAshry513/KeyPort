@@ -91,7 +91,7 @@ declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]
 # happens. So they are defined here, before any row, in the same shape the rest of tools/qa uses.
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
-key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 kbup()  { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
 hidekb(){ [ "$KBOK" = 1 ] || return 0; local i; for i in 1 2 3; do kbup || return 0; adb shell input keyevent 4; sleep 1; done; }

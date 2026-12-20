@@ -341,7 +341,7 @@ F2=132; F12=142
 ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 altk()  { $ADB shell input keycombination $ALT ${K[$1]}; sleep 1; }
 ashift(){ $ADB shell input keycombination $ALT $SHIFT ${K[$1]}; sleep 1; }
-key()   { $ADB shell input keyevent "${K[$1]}"; sleep 0.6; }
+key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
 right() { $ADB shell input keyevent 22; sleep 0.4; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }

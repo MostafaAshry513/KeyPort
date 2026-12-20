@@ -63,7 +63,7 @@ declare -A K=([p]=44 [t]=48 [w]=51 [enter]=66)
 kc()    { adb shell input keycombination "$@"; sleep 1; }
 calt()  { kc $CTRL $ALT ${K[$1]}; }
 cshift(){ kc $CTRL $SHIFT ${K[$1]}; }
-key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 alive() { adb shell pidof $PKG >/dev/null; }
 palcmd() { cshift p; txt "$1"; sleep 1; key enter; sleep 2; }

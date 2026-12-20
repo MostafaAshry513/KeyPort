@@ -16,3 +16,4 @@ viewer_fit.sh
 # are recorded here as unreachable, which is the truth the check could not see before, and each line
 # comes off in the commit that wires the script into a workflow.
 popup_themes.sh
+pre_push.sh

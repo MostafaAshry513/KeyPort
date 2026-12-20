@@ -96,7 +96,7 @@ ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 
-key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
 
 # THE INJECTION'S OWN ANSWER IS PART OF THE READING. Run 48763204498's F08-RUN ended at 184 of 200 after three passes: the
 # first landed characters, the last two changed nothing at all, and nothing recorded whether adb had failed or the editor
