@@ -47,6 +47,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 tools/qa/gate_entry_check.py --self-test
+          # THE CACHE IS BUILT HERE, NOT ASSUMED. `--mode pre` reads each entry's ledger out of a cache directory and
+          # refuses with "no cached build-guard log" for every run when that directory is empty - which is what run
+          # 50613458321 did to all fifteen entries: the check never ran, and the step failed as though the entries were
+          # wrong. gate_entry_cache.py is the tool's own instruction for building it, and it fetches from the API with
+          # the token this step already exports.
+          python3 tools/qa/gate_entry_cache.py --from-entries --out .entry-cache
           python3 tools/qa/gate_entry_check.py --mode pre --cache .entry-cache
       # EVERY HELPER A SCRIPT CALLS MUST BE DEFINED IN IT OR IN SOMETHING IT SOURCES. bash -n cannot see an undefined command -
       # it is a runtime error - so a mechanical move that drops four definitions costs a whole device run before anyone knows
