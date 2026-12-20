@@ -4831,6 +4831,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         inputAction = action
         palMode = PalMode.INPUT
         query = preset
+        querySelected = false
         palRows = emptyList()
         palInfo = ""
         paletteSel = 0
@@ -4915,13 +4916,25 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (!remote && workspace == null) { toast("Open a folder first (Ctrl+Shift+O)"); return }
         planRemote = remote
         inputFlags = true
-        promptInput("Find in ${if (remote) "server folder" else "folder"}", noTrim = true) { f ->
+        // A selection is the search text, the same rule the in-file find follows (openFind), and it wins over any
+        // remembered search text: what the user has hold of in the editor is what they meant to act on. The folder
+        // prompt is one line, so a selection with a line break in it is not used rather than searched for as something
+        // the user never saw (ProjectReplace.selectionForFind holds those rules). The text starts selected so the
+        // first keystroke replaces it. The replace field that follows is opened empty on purpose, never pre-filled.
+        val raw = editor?.cursor?.let { c -> if (c.isSelected) editor?.text?.substring(c.left, c.right) else null }
+        logSaid("replace.sel", "chars=${raw?.length ?: 0}")
+        val sel = ProjectReplace.selectionForFind(raw)
+        logSaid("replace.fromsel", "chars=${sel.length} text=$sel")
+        promptInput("Find in ${if (remote) "server folder" else "folder"}", sel, noTrim = true) { f ->
             planFind = f
             promptInput("Replace with (empty deletes, \\n newline, \\t tab, \$1 group in regex mode only)", allowEmpty = true) { r ->
                 planRepl = r
                 buildPlan()
             }
         }
+        // Set after the prompt opens, not inside it: the prompt's own lambda runs on Enter, long after the first
+        // keystroke. A selected preset is what makes typing replace the selection instead of appending to it.
+        querySelected = sel.isNotEmpty()
     }
 
     private fun buildPlan() {

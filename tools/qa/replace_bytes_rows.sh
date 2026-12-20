@@ -56,6 +56,8 @@ printf 'e = 5\nf = 6\n' > "$OUT/multi3-orig.py"
 # Case fixtures: the same token in three casings. The [aa] default must change all three; [Aa] must change one.
 printf 'x = token\ny = Token\nz = TOKEN\n' > "$OUT/case1-orig.py"
 printf 'u = token\nv = 2\n' > "$OUT/undo1-orig.py"
+# The selection row reads the word off the top of this file: one line, so Home then Shift+Right selects the token.
+printf 'token = 1\nb = 2\n' > "$OUT/seltok-orig.py"
 cp "$OUT/case1-orig.py" "$OUT/case2-orig.py"
 $ADB shell mkdir -p $DIR
 $ADB push "$OUT/crlf-orig.py" $DIR/crlf.py >/dev/null
@@ -66,6 +68,7 @@ $ADB push "$OUT/multi3-orig.py" $DIR/multi3.py >/dev/null
 $ADB push "$OUT/case1-orig.py" $DIR/case1.py >/dev/null
 $ADB push "$OUT/case2-orig.py" $DIR/case2.py >/dev/null
 $ADB push "$OUT/undo1-orig.py" $DIR/undo1.py >/dev/null
+$ADB push "$OUT/seltok-orig.py" $DIR/seltok.py >/dev/null
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/crlf.py >/dev/null 2>&1
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/nomatch.py >/dev/null 2>&1
 # The exact bytes crlf.py must hold after the replace: the same file with only that token changed.
@@ -102,11 +105,44 @@ if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
   resn R09-NOMATCH "a replace with no matches writes nothing at all (the file's bytes are unchanged)" "$WHY"
   resn R09-MULTI "a replace across the folder changes every file that holds the token and leaves the others alone" "$WHY"
   resn R09-CASE "the [aa]/[Aa] toggle decides which casings a replace touches, both ways round" "$WHY"
+  resn R09-REPLACE-FROM-SEL "Ctrl+Shift+H opens the find box with the word selected in the editor" "$WHY"
+  resn R09-REPLACE-FROM-SEL-CONTROL "with nothing selected the same command opens the find box empty" "$WHY"
   resn R09-UNDO-STACK "a replace and the replace after it can both be undone, newest first" "$WHY"
   resn R09-UNDO-STACK-CONTROL "a third undo with nothing left does not touch the file and says undo.nothing" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 
+# ===== R09-REPLACE-FROM-SEL =====
+# Ctrl+Shift+H opened an empty find box even with a word selected in the editor, while the in-file find already opens
+# with the selection (openFind), so the user retyped the word they had just selected. The row selects the token the way
+# a keyboard user does (Home, then Shift+Right) and reads two ids the app writes when the prompt opens:
+# id=replace.sel is the editor selection that was actually there, and id=replace.fromsel is what the prompt was given.
+# The first is the precondition and the second is the subject, so the row does not assume a selection existed.
+# CONTROL: the same command with nothing selected must log replace.sel chars=0 AND replace.fromsel chars=0, so the row
+# cannot pass on a box that is always filled from something else, such as the last search.
+tapt k '^ *seltok\.py$'; sleep 4; shot r09-sel-open
+$ADB shell input keyevent 122; sleep 1                       # Home: start of the line
+for i in 1 2 3 4 5; do $ADB shell input keycombination $SHIFT 22; sleep 0.3; done   # Shift+Right x5 = the token
+shot r09-sel-selected
+C0=$(grep -c 'id=replace.sel' "$OUT/logcat-full.txt")
+cshift h; sleep 3; shot r09-sel-prompt
+C1=$(grep -c 'id=replace.sel' "$OUT/logcat-full.txt")
+LS=$(grep 'id=replace.sel' "$OUT/logcat-full.txt" | tail -1)
+LF=$(grep 'id=replace.fromsel' "$OUT/logcat-full.txt" | tail -1)
+SELOK=$([ "${C1:-0}" -gt "${C0:-0}" ] && echo "$LS" | grep -q 'chars=5' && echo 1 || echo 0)
+FROMOK=$(echo "$LF" | grep -q 'chars=5 text=token' && echo 1 || echo 0)
+res R09-REPLACE-FROM-SEL "Ctrl+Shift+H opens the find box with the word selected in the editor: the selection was there before the command (replace.sel chars=5: $SELOK expect 1) and the prompt was given exactly it (replace.fromsel chars=5 text=token: $FROMOK expect 1); lines: $LS / $LF" $([ "$SELOK" = 1 ] && [ "$FROMOK" = 1 ] && echo 1 || echo 0) "the id=replace.sel and id=replace.fromsel lines this invocation wrote to logcat-full.txt, plus r09-sel-selected.png (the selection) and r09-sel-prompt.png (the prompt)"
+$ADB shell input keyevent 4; sleep 2                          # Back: close the prompt, the selection stays
+$ADB shell input keyevent 22; sleep 1                         # Right: collapse the selection to a caret
+shot r09-sel-collapsed
+C2=$(grep -c 'id=replace.sel' "$OUT/logcat-full.txt")
+cshift h; sleep 3; shot r09-sel-prompt-empty
+C3=$(grep -c 'id=replace.sel' "$OUT/logcat-full.txt")
+LS3=$(grep 'id=replace.sel' "$OUT/logcat-full.txt" | tail -1)
+LF3=$(grep 'id=replace.fromsel' "$OUT/logcat-full.txt" | tail -1)
+res R09-REPLACE-FROM-SEL-CONTROL "with nothing selected the same command opens the find box empty: replace.sel chars=0 ($C3 line(s) after $C2 before: $LS3) and replace.fromsel chars=0 ($LF3)" $([ "${C3:-0}" -gt "${C2:-0}" ] && echo "$LS3" | grep -q 'chars=0' && echo "$LF3" | grep -q 'chars=0' && echo 1 || echo 0) "the two id lines this invocation wrote, plus r09-sel-collapsed.png and r09-sel-prompt-empty.png"
+$ADB shell input keyevent 4; sleep 2                          # Back out of the prompt
+ctrl p; sleep 2                                               # the file palette again, for the rows that follow
 # ===== R09-BYTES-CRLF =====
 tapt f '^ *crlf\.py$'; sleep 4; shot r09-crlf-open
 pull crlf.py crlf-before.py

@@ -28,6 +28,25 @@ object ProjectReplace {
 
     class BadPattern(msg: String) : Exception(msg)
 
+    /** Longest selection used as a search text; a whole file selected is not what the user meant to search for. */
+    const val MAX_SELECTION = 200
+
+    /**
+     * The editor selection as the search text of the folder prompts, or "" when it cannot be one.
+     *
+     * One line only: the prompt is a single line, so a selection with a line break in it would be searched for as
+     * something the user never saw. Trimmed at both ends, because a selection dragged over a line often carries the
+     * spaces around the word; a selection that is only spaces gives "" rather than an empty search. Bounded by
+     * [MAX_SELECTION]. Callers pass null when nothing is selected, which also gives "".
+     */
+    fun selectionForFind(raw: String?): String {
+        if (raw == null) return ""
+        if (raw.contains('\n') || raw.contains('\r')) return ""
+        val t = raw.trim()
+        if (t.isEmpty() || t.length > MAX_SELECTION) return ""
+        return t
+    }
+
     fun compile(q: String, o: SearchOpts): Regex {
         if (q.isEmpty()) throw BadPattern("empty pattern")
         val flags = HashSet<RegexOption>()

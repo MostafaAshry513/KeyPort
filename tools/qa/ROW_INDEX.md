@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 481 carry a guard, 243 derived, 238 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 70 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1483 rows below, 675 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 787 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 485 carry a guard, 247 derived, 238 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 73 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1487 rows below, 679 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 787 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1086,22 +1086,26 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R08-RESTORED | run_f01_f22.sh | 2349 | asserting | - | R8RB | R08 |
 | R08-RESTORED | run_f01_f22.sh | 2351 | manual | - | R8RB (proximity) | R08 |
 | R08-USER-BINDING | run_f01_f22.sh | 2327 | asserting | - | - | R08 |
-| R09-BYTES-CRLF | replace_bytes_rows.sh | 101 | manual | - | - | R09 |
-| R09-BYTES-CRLF | replace_bytes_rows.sh | 119 | asserting | - | - | R09 |
-| R09-CASE | replace_bytes_rows.sh | 104 | manual | - | - | R09 |
-| R09-CASE | replace_bytes_rows.sh | 160 | asserting | - | - | R09 |
-| R09-MULTI | replace_bytes_rows.sh | 103 | manual | - | - | R09 |
-| R09-MULTI | replace_bytes_rows.sh | 142 | asserting | - | - | R09 |
-| R09-NOMATCH | replace_bytes_rows.sh | 102 | manual | - | - | R09 |
-| R09-NOMATCH | replace_bytes_rows.sh | 129 | asserting | - | - | R09 |
+| R09-BYTES-CRLF | replace_bytes_rows.sh | 104 | manual | - | - | R09 |
+| R09-BYTES-CRLF | replace_bytes_rows.sh | 155 | asserting | - | C2 | R09 |
+| R09-CASE | replace_bytes_rows.sh | 107 | manual | - | - | R09 |
+| R09-CASE | replace_bytes_rows.sh | 196 | asserting | - | - | R09 |
+| R09-MULTI | replace_bytes_rows.sh | 106 | manual | - | - | R09 |
+| R09-MULTI | replace_bytes_rows.sh | 178 | asserting | - | - | R09 |
+| R09-NOMATCH | replace_bytes_rows.sh | 105 | manual | - | - | R09 |
+| R09-NOMATCH | replace_bytes_rows.sh | 165 | asserting | - | C2 | R09 |
 | R09-REPLACE | run_f01_f22.sh | 2307 | asserting | - | - | R09 |
+| R09-REPLACE-FROM-SEL | replace_bytes_rows.sh | 108 | manual | - | - | R09 |
+| R09-REPLACE-FROM-SEL | replace_bytes_rows.sh | 134 | asserting | - | C0 | R09 |
+| R09-REPLACE-FROM-SEL-CONTROL | replace_bytes_rows.sh | 109 | manual | - | - | R09 |
+| R09-REPLACE-FROM-SEL-CONTROL | replace_bytes_rows.sh | 143 | asserting | - | C2 | R09 |
 | R09-UNDO | run_f01_f22.sh | 2309 | asserting | - | - | R09 |
-| R09-UNDO-STACK | replace_bytes_rows.sh | 105 | manual | - | - | R09 |
-| R09-UNDO-STACK | replace_bytes_rows.sh | 182 | manual | - | - | R09 |
-| R09-UNDO-STACK | replace_bytes_rows.sh | 191 | asserting | - | - | R09 |
-| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 106 | manual | - | - | R09 |
-| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 183 | manual | - | - | R09 |
-| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 200 | asserting | - | - | R09 |
+| R09-UNDO-STACK | replace_bytes_rows.sh | 110 | manual | - | - | R09 |
+| R09-UNDO-STACK | replace_bytes_rows.sh | 218 | manual | - | - | R09 |
+| R09-UNDO-STACK | replace_bytes_rows.sh | 227 | asserting | - | - | R09 |
+| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 111 | manual | - | - | R09 |
+| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 219 | manual | - | - | R09 |
+| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 236 | asserting | - | - | R09 |
 | R11A-CTL-PALETTE | r11a_hunk_rows.sh | 305 | control | - | - | - |
 | R11A-CTL-PANEL | r11a_hunk_rows.sh | 246 | control | - | - | - |
 | R11A-DISCARD | r11a_hunk_rows.sh | 263 | asserting | - | - | - |
