@@ -3830,7 +3830,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         handler.postDelayed({
             if (seq != hlSeq) return@postDelayed
             val doc = docs.getOrNull(active) ?: return@postDelayed
-            val ed = editor ?: return@postDelayed
+            // KpEditor, not CodeEditor: highlightRanges is the editor's own field, and `editor` is declared as Sora's
+            // base type here. A member added to the base type would compile and paint nothing.
+            val ed = editor as? KpEditor ?: return@postDelayed
             val line = ed.cursor.leftLine
             val col = ed.cursor.leftColumn
             val text = doc.content.toString()
@@ -3849,7 +3851,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
 
     private fun clearHighlights() {
         hlSeq++
-        editor?.let { if (it.highlightRanges.isNotEmpty()) { it.highlightRanges = emptyList(); it.postInvalidate() } }
+        (editor as? KpEditor)?.let { if (it.highlightRanges.isNotEmpty()) { it.highlightRanges = emptyList(); it.postInvalidate() } }
     }
 
     private fun scheduleSignature() {
