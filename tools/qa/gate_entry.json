@@ -986,13 +986,13 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 50564644003,
-   "build_run": 50564000275,
+   "passing_run": 50579962121,
+   "build_run": 50576241636,
    "date": "2026-12-20",
    "script_sha256": "844abd2d50e8a566d892a6550b449a5b10a015421733bd6aa1af043ddbb3257d",
-   "run_commit": "1c8d6287a2c98aef5e22eaf30928bade6464855c",
-   "product_tree": "f58ca9595a99c75623a0c0dfe38078a2ca20e245",
-   "product_commit": "8a5b12f6a8740158114643284190865b6828f953",
+   "run_commit": "7862ffab1f6227e6f4fa1a45ee3b98f75ae37d63",
+   "product_tree": "4805e0aa0f230e60f098b2db35b753c2f5eff8ae",
+   "product_commit": "605eb79002ba3952fe8e9a1614cc550d49babc54",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -1016,15 +1016,15 @@
     },
     {
      "path": "tools/qa/lib/row_cell_text.inc.sh",
-     "blob": "b6c5b64f06be6a5e447e5debff5f85f7dc06f45f"
+     "blob": "89aa42cf3a17daa844f68804fe97911e97fc2a14"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
-     "blob": "51916b28fe01eb7dc4764e1226234af5179d8bbf"
+     "blob": "626fcbd96e7278a5ee8df444ace22ba5e43314fe"
     },
     {
      "path": "tools/qa/lib/row_precondition.inc.sh",
-     "blob": "83ae02a99a22cac105bb13805a66f1a6bd35aabe"
+     "blob": "0037c84051fbdb0b165ddf14e7e926605340a01f"
     },
     {
      "path": "tools/qa/lib/row_window.inc.sh",
@@ -1051,7 +1051,7 @@
      "blob": "e7f5f073d18ea7704071c052c448d83918cacc8f"
     }
    ],
-   "sources_sha256": "c44d4d57d2203d9c144c07ba249291200eea731a36859ae803fb0529041b4d74",
+   "sources_sha256": "ee6ca18fef1c45e82ae31fcab4c2f7f2dac811b6607e049d014397fb237e9453",
    "row_ids_sha256": "5531bc34918d88fb9ab26665322ac8d1c39ffc2d046278cf6192574ac8ade1c9",
    "rows": {
     "pass": 73,
