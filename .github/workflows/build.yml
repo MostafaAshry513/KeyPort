@@ -448,6 +448,20 @@ jobs:
           # reported 86 against 85 and 528 tests against 524 before this line moved, which is the census doing its job.
           # 87 = 86 + 1: RevertTest, which arrives with File: Revert File to Saved (49fe0615). Build 50554611655 reported
           # 87 against 86 and 538 tests against 528 before this line moved.
+          # DATED DEBT, 2026-12-20, AND THE DATE IS THE POINT. Both of these are stored counts of a population that the tree
+          # already knows, and three builds tonight redded because a landing grew the tree and the number lagged (the test
+          # census twice, the class census once). The fix is to derive them, not to keep them current by hand.
+          #   - EXPECTED_TESTS IS EXACT AND CAN GO: counting @Test-annotated methods in app/src/test/**/*.kt reads 589 on
+          #     a79ed6954, which is what build 50571716594 reported. Deriving it means updating census_evidence_selftest,
+          #     whose fixtures carry the numbers by regex, so it is one change with its own test and not a five-minute edit.
+          #   - EXPECTED_CLASSES CANNOT BE PARSED OUT OF THE SOURCE. Two candidates were measured and both are wrong: every
+          #     class declaration in a file holding a @Test reads 106 against 93 reported, and every class whose body up to
+          #     the next declaration holds a @Test reads 98. The definition is "the classes JUnit would run", which is the
+          #     runner's answer, not the file layout's - so the honest source is Gradle's own discovered test classes, and
+          #     if that is not reachable in one pass this stays a constant with the direction split (a positive delta with
+          #     nothing missing is stale, never_ran is red either way) until it is.
+          # Neither is a correctness risk tonight because the direction split makes growth non-fatal; both are the reason a
+          # good tree has redded three times, which is why they are written down here with a date rather than remembered.
           EXPECTED_CLASSES = 93
           # 528 = 524 + 4: ClosedTabsTest's four methods, from File: Reopen Closed File (81e66a80). Build 50553153229
           # reported 528 against 524.
