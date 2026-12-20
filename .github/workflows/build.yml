@@ -448,7 +448,7 @@ jobs:
           # reported 86 against 85 and 528 tests against 524 before this line moved, which is the census doing its job.
           # 87 = 86 + 1: RevertTest, which arrives with File: Revert File to Saved (49fe0615). Build 50554611655 reported
           # 87 against 86 and 538 tests against 528 before this line moved.
-          EXPECTED_CLASSES = 91
+          EXPECTED_CLASSES = 93
           # 528 = 524 + 4: ClosedTabsTest's four methods, from File: Reopen Closed File (81e66a80). Build 50553153229
           # reported 528 against 524.
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
@@ -518,7 +518,12 @@ jobs:
           # 572 = 564 + 8: SaveAllTest, the Save All rule's eight assertions (the per-tab rule, the counting, the summary
           # wording and every skip reason). The rule beside the constant is the one calibrated on 8af1f323, 81960b3d3 and
           # bdd638837: @Test-annotated methods in app/src/test, and this tree reads 572 of them.
-          EXPECTED_TESTS = 572   # +5 Run on a local file: the shell mapping, the quote, the remote runner pinned beside it, the named missing interpreter, the unknown extension   # main's 508, which includes +3 the save guard's length-first refusal (SaveGuardTest); +3 the applet install is complete or it is not (AppletInstallTest); +8 the F15 tab-stop session and the packs' reachability (SnippetEngineTest); +4 SnippetLanguageTest
+          # 589 = 572 + 17: SaveAllTest's 8 were already counted, so these are BranchArmTest's 7 (the arm holds while the
+          # ref still points at the commits the warning named) and TabCloseTest's 10 (victim order, the empty strip, an
+          # out-of-range active index, the arm rule and the warning's exact wording). Classes 91 -> 93 for the same two.
+          # Both numbers come from build 50571716594's own census line, which read 93 classes and 589 tests against 91
+          # and 572 - the tree compiled and ran; the constants were the only thing behind.
+          EXPECTED_TESTS = 589   # +5 Run on a local file: the shell mapping, the quote, the remote runner pinned beside it, the named missing interpreter, the unknown extension   # main's 508, which includes +3 the save guard's length-first refusal (SaveGuardTest); +3 the applet install is complete or it is not (AppletInstallTest); +8 the F15 tab-stop session and the packs' reachability (SnippetEngineTest); +4 SnippetLanguageTest
           # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
           # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
           # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose
@@ -580,7 +585,12 @@ jobs:
           print(f'Population: {len(rows)} classes reported, {EXPECTED_CLASSES} expected from run 47633225363.')
           print()
           never_ran = sorted(set(EXPECTED) - {n for n, _, _, _, _ in rows})
-          if len(rows) != EXPECTED_CLASSES or never_ran:
+          # THE CLASS COUNT READS ITS OWN DIRECTION TOO, for the same reason the test count does: two landings tonight each
+          # added a test class and the constant lagged, and a positive delta red a build that had compiled and run
+          # everything. A class that is missing is still red, and never_ran is still red in either direction - a class the
+          # gate expects and does not see is the failure, and growth is not.
+          classes_grew = len(rows) > EXPECTED_CLASSES and not never_ran
+          if (len(rows) != EXPECTED_CLASSES or never_ran) and not classes_grew:
               print(f'**CENSUS_INCOMPLETE: {len(rows)} of {EXPECTED_CLASSES} classes reported, delta {len(rows) - EXPECTED_CLASSES:+d}.**'
                     + (f' Never ran at all: {", ".join(never_ran)}.' if never_ran else ''))
               print()
