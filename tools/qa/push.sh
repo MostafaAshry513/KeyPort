@@ -163,3 +163,16 @@ git push "$@" 2>&1 | sed -E 's#x-access-token:[^@]*@#x-access-token:***@#g'
 st=${PIPESTATUS[0]}
 [ "$st" = 0 ] || { echo "push: git push exited $st" >&2; exit "$st"; }
 echo "push: landed"
+# THE BRANCH PUSH STARTS THE BUILD ITS OWN MAIN PUSH WILL REQUIRE, AND IT DOES IT HERE RATHER THAN IN A LIST SOMEWHERE.
+# build.yml fires on pushes to main and master, on pull requests, and on dispatch - NOT on the landing branch. So "branch,
+# build, main" had a hole in the middle that whoever remembered filled by hand, and the guard below it fails closed on a sha
+# with no build, which means a forgotten dispatch reads as "main cannot be pushed" rather than as the missing step it is.
+# Found by using the guard within a minute of writing it, which is the only way a guard like that gets tested.
+if [ "${2:-}" != "main" ]; then
+  if gh workflow run build.yml --ref "$2" >/dev/null 2>&1; then
+    echo "push: started a build of $2 at $(git rev-parse --short HEAD) - wait for it green before pushing main"
+  else
+    echo "push: WARNING - the branch landed but its build could not be dispatched (gh workflow run build.yml --ref $2)." >&2
+    echo "push: refs/heads/main cannot take this sha until a build of it is green; dispatch it by hand and re-run with main." >&2
+  fi
+fi
