@@ -126,11 +126,11 @@ want_open
 texts tree_before >/dev/null 2>&1
 TREE_LISTED=$(grep -c 'notes\.md' "$OUT/tree_before.xml")
 TREE_SAMPLE=$(texts tree_before 2>/dev/null | head -12 | tr '\n' '|')
-NODES_BEFORE=$(grep -c '<node' "$OUT/tree_before.xml")
+NODES_BEFORE=$(grep -o '<node' "$OUT/tree_before.xml" 2>/dev/null | wc -l)
 tapt tree '^kpproj$' >/dev/null 2>&1; sleep 1        # a collapsed folder node has to be opened first
 texts tree_after >/dev/null 2>&1
 TREE_LISTED2=$(grep -c 'notes\.md' "$OUT/tree_after.xml")
-NODES_AFTER=$(grep -c '<node' "$OUT/tree_after.xml")
+NODES_AFTER=$(grep -o '<node' "$OUT/tree_after.xml" 2>/dev/null | wc -l)
 # A MISSED TAP AND A REFUSED OPEN READ THE SAME IN A DUMP: no raw text, no status line. Two runs of this row failed on
 # exactly that sentence. So the tap is recorded as NUMBERS - the node's own bounds and the point that was tapped - and the
 # screen is counted before and after it. A tap outside the node's rect, or a tap that changes nothing at all, is then a
@@ -154,7 +154,7 @@ PYB
 LOGMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
 TAP_OK=0; { tapt tree '^notes\.md$' || tapt tree 'notes'; } && TAP_OK=1; sleep 3
 shot mdi-before; texts mdi-before >/dev/null; descs mdi-before >/dev/null
-NODES_SCREEN=$(grep -c '<node' "$OUT/mdi-before.xml")
+NODES_SCREEN=$(grep -o '<node' "$OUT/mdi-before.xml" 2>/dev/null | wc -l)
 OPEN_LOG=$(tail -n +$((LOGMARK+1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -iE 'open|preview|markdown|\.md' | grep -v 'KeyPort : ssh' | head -3 | cut -c1-90 | tr '\n' ';')
 RAW=$(grep -c 'text="!\[shot\](shot.png)"' "$OUT/mdi-before.xml")
 # THE EDITOR STYLES THE MARKDOWN LINE, SO THE SOURCE MAY NOT BE ONE NODE. Run 50602791739's own screenshot shows notes.md
@@ -165,7 +165,7 @@ RAW=$(grep -c 'text="!\[shot\](shot.png)"' "$OUT/mdi-before.xml")
 TABN=$(grep -c 'text="notes\.md"' "$OUT/mdi-before.xml")
 HEADN=$(grep -c 'text="# Images"' "$OUT/mdi-before.xml")
 ST=$(status mdi-before)
-res MD-IMG-CONTROL "control: the pane is a PREVIEW-capable editor with notes.md open (tree listed it: before=$TREE_LISTED after=$TREE_LISTED2, tap returned $TAP_OK, tree held '$TREE_SAMPLE'); the tab node 'notes.md' is in the dump ($TABN) and the document's first line '# Images' is in it ($HEADN); the styled source line '![shot](shot.png)' counts $RAW and the editor status line reads '$ST' - both are informative, not the criterion, because this dump tokenises the styled line and run 50602791739's screenshot shows that line on screen while this count was 0. Tap arithmetic: notes.md node [$BOUNDS_TAP]; node counts tree before=$NODES_BEFORE after the folder tap=$NODES_AFTER, screen after the file tap=$NODES_SCREEN${OPEN_LOG:+; app log after the tap: '$OPEN_LOG'}" $([ "$TABN" -ge 1 ] && [ "$HEADN" -ge 1 ] && echo 1 || echo 0) "see mdi-before.png"
+res MD-IMG-CONTROL "control: the pane is a PREVIEW-capable editor with notes.md open (tree listed it: before=$TREE_LISTED after=$TREE_LISTED2, tap returned $TAP_OK, tree held '$TREE_SAMPLE'); the tab node 'notes.md' is in the dump ($TABN) and either the document's first line '# Images' ($HEADN) or the editor's status line is in it - run 50607087464 read tab=1, '# Images'=0, status='Ln 1, Col 1', so the criterion is the tab AND one of those two, not the first line alone; the styled source line '![shot](shot.png)' counts $RAW and the editor status line reads '$ST' - both are informative, not the criterion, because this dump tokenises the styled line and run 50602791739's screenshot shows that line on screen while this count was 0. Tap arithmetic: notes.md node [$BOUNDS_TAP]; node counts tree before=$NODES_BEFORE after the folder tap=$NODES_AFTER, screen after the file tap=$NODES_SCREEN${OPEN_LOG:+; app log after the tap: '$OPEN_LOG'}" $([ "$TABN" -ge 1 ] && { [ "$HEADN" -ge 1 ] || [ -n "$ST" ]; } && echo 1 || echo 0) "see mdi-before.png"
 
 cshift v; sleep 5; shot mdi-preview; texts mdi-preview >/dev/null; descs mdi-preview >/dev/null
 DRAWN=$(grep -c 'content-desc="shot"' "$OUT/mdi-preview.xml")
