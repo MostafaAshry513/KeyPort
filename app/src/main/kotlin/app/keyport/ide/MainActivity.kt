@@ -1363,6 +1363,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (folderPickerOpen || filePickerOpen) {
             android.util.Log.i("KeyPort", "picker.flags restored folder=$folderPickerOpen file=$filePickerOpen")
         }
+        // A restored true is a promise this instance cannot keep by itself: see restoredPickerFlags.
+        restoredPickerFlags = folderPickerOpen || filePickerOpen || savePickerOpen
         // Says once that this build writes the structured line at all. Without it a row that sees no op= line
         // cannot tell "the action never ran" from "this build has no instrumentation", and those are different
         // answers: the first is a product finding, the second is a stale APK.
@@ -5697,6 +5699,21 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     /** Set when a picker covers this activity, so onResume can tell "the picker is gone" from "it is still in front". */
     private var pickerSawStop = false
 
+    /**
+     * Set in onCreate when the three picker flags come back TRUE from saved state, and consumed by the first onResume.
+     *
+     * THE STRAND THIS EXISTS FOR. pickerSawStop is an ordinary field: it is set by onStop and onPause, it is NOT saved, and
+     * a recreated activity starts with it false. So after a recreation that restores folderPickerOpen true - the picker's
+     * process killed, its task removed, or it finishing by itself while the app sat behind it - onResume finds the mark
+     * false, skips the release block entirely, and the restored true is never cleared: every later Ctrl+Shift+O logs
+     * "folder.picker ignored, one is already open" for the life of the process.
+     *
+     * The evidence that no result is coming is the restore itself plus a resume with the flag still set: a result is
+     * delivered BEFORE onResume, so if one had arrived the callback would have cleared the flag first. That is why this
+     * needs no lifecycle change - only the fact that this instance was born from a restore.
+     */
+    private var restoredPickerFlags = false
+
     override fun onStop() {
         if (folderPickerOpen || filePickerOpen || savePickerOpen) pickerSawStop = true
         super.onStop()
@@ -5718,6 +5735,19 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         // picker is gone is the app being back in front: a result is delivered BEFORE onResume, so a flag still set here,
         // after the activity was stopped by a picker covering it, means no result is coming. Released with its own line,
         // so a stuck flag reads differently from the guard doing its job.
+        // THE RESTORED CASE, RELEASED BY THE RESTORE ITSELF. A flag carried through recreation whose picker never came back
+        // has no result coming - a result is delivered before onResume, so the callback would have cleared it first - and
+        // pickerSawStop cannot say so because it does not survive the recreation. Its own line, so a run can tell this
+        // path from the stopped-then-resumed one instead of reading one release as the other.
+        if (restoredPickerFlags) {
+            restoredPickerFlags = false
+            if (folderPickerOpen || filePickerOpen || savePickerOpen) {
+                android.util.Log.i("KeyPort", "picker.flag released reason=restored-no-result folder=$folderPickerOpen file=$filePickerOpen save=$savePickerOpen")
+                folderPickerOpen = false
+                filePickerOpen = false
+                savePickerOpen = false
+            }
+        }
         if (pickerSawStop) {
             pickerSawStop = false
             if (folderPickerOpen || filePickerOpen || savePickerOpen) {
