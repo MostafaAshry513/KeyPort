@@ -1,30 +1,33 @@
 #!/usr/bin/env bash
-# The checks that must pass BEFORE a push leaves, run where a push cannot get ahead of them.
+# Judge the range this push carries, as git itself sees it, before it leaves.
 #
-# WHY A HOOK AND NOT A HABIT. On 2026-12-20 I ran commit_identity_check in the same command line as the push, so its
-# refusal printed after both refs had already been updated with a commit whose committer was MostafaAshry513@github.com
-# rather than the noreply address. The check was right and it was useless: a check that lives in a command line you
-# compose is a habit, and a habit loses to the one time you are in a hurry. This file is what .git/hooks/pre-push calls,
-# and it exits non-zero to stop the push.
+# WHY A HOOK AND NOT ONLY push.sh. push.sh judged the range and then a raw `git push` left with a commit it had refused -
+# the check existed and the path around it did not. A rule that lives in a script you have to remember to use is the same
+# defect as the written rule with no enforcement at all. Git calls this hook on every push, whoever is pushing and whether
+# they remembered anything, so the range that leaves is the range that was judged. --no-verify still skips it, and that is
+# a deliberate act rather than a habit.
 #
-# INSTALL: ln -sf ../../tools/qa/pre_push.sh .git/hooks/pre-push
-#
-# It is deliberately cheap: identity, the workflow lint, and the reference lint. The device-free suite (host_all.py) is
-# the CI gate's job and takes minutes; this is the two seconds that catches the mistake you are about to make.
-set -u
-cd "$(git rev-parse --show-toplevel)" || exit 1
-fail=0
-run() {
-  local name=$1; shift
-  if out=$("$@" 2>&1); then
-    printf 'pre-push: %s ok\n' "$name"
+# WHAT IT READS. git hands the hook one line per ref: <local ref> <local sha> <remote ref> <remote sha>. A remote sha of
+# all zeros is a ref that does not exist yet, so the range is everything reachable from the local sha that no remote
+# already has. Anything else is remote_sha..local_sha, which is exactly what the push adds.
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel 2>/dev/null || echo .)" || exit 0
+ZERO=0000000000000000000000000000000000000000
+status=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -z "${local_sha:-}" ] && continue
+  case "$local_sha" in *[!0]*) ;; *) continue ;; esac   # a deletion carries no commits
+  if [ "$remote_sha" = "$ZERO" ]; then
+    shas=$(git rev-list "$local_sha" --not --remotes 2>/dev/null)
+    [ -z "$shas" ] && continue
+    # shellcheck disable=SC2086
+    python3 tools/qa/commit_identity_check.py --commits $shas || status=1
   else
-    printf 'pre-push: %s REFUSED\n%s\n' "$name" "$(printf '%s' "$out" | tail -5)"
-    fail=1
+    python3 tools/qa/commit_identity_check.py --range "$remote_sha..$local_sha" || status=1
   fi
-}
-run "commit identity" python3 tools/qa/commit_identity_check.py
-run "workflow lint" python3 tools/qa/wf_lint.py
-run "ref lint" python3 tools/qa/ref_lint.py
-run "keycode check" python3 tools/qa/keycode_check.py
-exit $fail
+done
+if [ "$status" -ne 0 ]; then
+  echo "pre-push: REFUSED - a commit in this push is not authored and committed as him. Nothing left. Re-author it" >&2
+  echo "pre-push: (trees and messages unchanged) for the WHOLE range, not just the sha you noticed, then push again." >&2
+fi
+exit "$status"

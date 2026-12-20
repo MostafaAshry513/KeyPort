@@ -406,7 +406,19 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/ux2_rows.sh apk/app-debug.apk ux2-out
+          # IS $ADB IN THIS ENVIRONMENT? Fifty-seven scripts read it and nothing in this repository sets it: no workflow
+          # env block, no sourced lib, and this action passes only EMULATOR_PORT and ANDROID_SERIAL into the script. If it
+          # is UNSET here, then `$ADB shell input tap ...` has been running as `shell input tap ...` in those rows, which
+          # is a finding about the harness and not about the app. One line, printed in the job log, and a warning
+          # annotation so it shows in the run summary rather than only in the raw log.
+          script: |
+            if [ -z "${ADB:-}" ]; then
+              echo "::warning title=ADB is not set in this step::57 scripts read \$ADB and nothing in the repository sets it; if this is UNSET in the emulator step, those rows ran their adb commands as 'shell ...'"
+              echo "ADB=UNSET ANDROID_SERIAL=${ANDROID_SERIAL:-UNSET}"
+            else
+              echo "ADB=$ADB ANDROID_SERIAL=${ANDROID_SERIAL:-UNSET}"
+            fi
+            bash tools/qa/ux2_rows.sh apk/app-debug.apk ux2-out
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
       - name: The population - every declared row has a row
