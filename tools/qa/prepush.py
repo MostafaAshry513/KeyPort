@@ -107,6 +107,48 @@ def _incomplete(signum, frame):
 #  - A SKIP NEVER READS AS A PASS. The summary always prints how many ran and how many were skipped, and at which tree.
 #  - ONLY GREEN SUBJECTS ARE RECORDED, and a record naming a subject the registry no longer holds is ignored.
 RECORD = os.path.join(os.path.expanduser('~'), '.cache', 'keyport-prepush-record.json')
+# THE CARRIED REDS LIVE IN THE TREE, NOT IN A CACHE, because they are a claim about this tree that a reader has to be able
+# to see and diff. See the file's own header for the rule.
+CARRIED = os.path.join('tools', 'qa', 'prepush_carried.txt')
+
+
+def load_carried():
+    """subject -> reason token. A missing file carries nothing, which is the safe direction: no carries, no leniency."""
+    out = {}
+    try:
+        with open(CARRIED, errors='ignore') as fh:
+            for line in fh:
+                if line.startswith('#') or not line.strip():
+                    continue
+                parts = line.rstrip('\n').split('\t')
+                if len(parts) == 2 and parts[0].strip() and parts[1].strip():
+                    out[parts[0].strip()] = parts[1].strip()
+    except OSError:
+        pass
+    return out
+
+
+def head_message():
+    r = subprocess.run(['git', 'log', '-1', '--format=%B'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                       universal_newlines=True)
+    return r.stdout
+
+
+def commit_message(rev):
+    r = subprocess.run(['git', 'log', '-1', '--format=%B', rev], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                       universal_newlines=True)
+    return r.stdout
+
+
+def carried_file_in_range():
+    """The commit in the range being pushed that touches the carried list, or ''. Its own commit, or nothing."""
+    rng = os.environ.get('KP_PUSHED_RANGE', '')
+    if not rng:
+        return ''
+    r = subprocess.run(['git', 'log', '--format=%h', rng, '--', CARRIED], stdout=subprocess.PIPE,
+                       stderr=subprocess.DEVNULL, universal_newlines=True)
+    return r.stdout.strip().splitlines()[0] if r.stdout.strip() else ''
+
 
 
 def _git(root, *args):
@@ -664,6 +706,7 @@ def summary(names=None, runner=None, path=None, wall=None):
     green = dict(done)
     skipped = 0
     red = []
+    outputs = {}
     if done:
         # THE SKIP LINE CANNOT SHOW A MISMATCH, SO THE LINE THAT CAN GOES HERE. load_record has already refused the record
         # unless its tree and pass are this tree and this pass, so printing a tree id beside every SKIP states something
@@ -740,6 +783,7 @@ def summary(names=None, runner=None, path=None, wall=None):
               flush=True)
         if rc != 0:
             red.append(n)
+            outputs[n] = buf.getvalue()
             for line in buf.getvalue().rstrip().splitlines()[-40:]:
                 print('      ' + line, flush=True)
         else:
@@ -765,6 +809,46 @@ def summary(names=None, runner=None, path=None, wall=None):
             except OSError:
                 pass
             return 1
+    # CARRIED REDS. A subject that is red at the base as well, for the same reason, does not block a push - it is named
+    # and carried. See tools/qa/prepush_carried.txt for the rule and for why a pass that refuses on ANY red is a deadlock:
+    # four subjects were red at 035ebe10f on 2026-12-20, so "any red refuses" refused every batch, including the ones that
+    # would fix them. The token is the reason: a failure whose output does not contain it is a NEW failure wearing an old
+    # name, and it blocks.
+    carried_now = []
+    if red and runner is None:
+        carried_map = load_carried()
+        still_red = []
+        for n in red:
+            token = carried_map.get(n)
+            out = outputs.get(n, '')
+            if token and token in out:
+                carried_now.append((n, token))
+                print('CARRIED  %s  - red at the base for the same reason (%r); not blocking' % (n, token), flush=True)
+            elif token:
+                print('RED      %s  - carried at the base for %r, but it fails differently now: this is a NEW failure '
+                      'wearing an old name, and it blocks' % (n, token), flush=True)
+                still_red.append(n)
+            else:
+                still_red.append(n)
+        for n in carried_map:
+            if n not in red and n not in [c[0] for c in carried_now] and n in names and n not in skipped:
+                print('RECOVERED  %s  - carried as red at the base and green now; drop it from prepush_carried.txt' % n,
+                      flush=True)
+        red = still_red
+        if carried_now:
+            unnamed = [n for n, _t in carried_now if n not in head_message()]
+            if unnamed:
+                print('prepush: REFUSED - this push carries %d red(s) that are red at the base as well, and the commit '
+                      'does not name them: %s. Add one line per subject to the message, with the reason, so a carried red '
+                      'is a red somebody remembers rather than a number that moved.'
+                      % (len(unnamed), ', '.join(unnamed)), file=sys.stderr)
+                return 1
+            touched = carried_file_in_range()
+            if touched and 'carried reds:' not in commit_message(touched):
+                print('prepush: REFUSED - %s changes in %s, and the list of carried reds is not something the person '
+                      'pushing edits in the same breath. Land the change to that file as its own commit, with the line '
+                      '"carried reds:" and the reason.' % (touched, CARRIED), file=sys.stderr)
+                return 1
     STATE['done'] = len(green)
     STATE['red'] = list(red)
     unmeasured = len(UNMEASURABLE_HERE) if runner is None else 0
