@@ -53,6 +53,11 @@ NAMED_KEYS = {'enter': 66, 'esc': 111, 'home': 122, 'end': 123, 'tab': 61, 'del'
               'left': 21, 'right': 22, 'up': 19, 'down': 20}
 BASELINE = os.path.join(HERE, 'keycode_baseline.txt')
 CHORD_RE = re.compile(r'(?:Ctrl|Shift|Alt)\s*\+\s*([A-Za-z0-9])\b')
+# F-KEYS ARE A NUMBER TOO, AND OFF BY ONE. The rename rows sent 131 for F2 - 131 is F1, F2 is 132 - so F2 pressed F1 and
+# the rename prompt never opened, twice, with the caret assertion passing and the screen showing nothing wrong. A comment
+# that names F<n> is a claim about the number beside it, and this is the same check one table over.
+FKEY_RE = re.compile(r'\bF([1-9]|1[0-2])\b')
+KEYEVENT_RE = re.compile(r'keyevent\s+(\d{1,3})')
 CALL_RE = re.compile(r'keycombination((?:\s+(?:\$\w+|\d+))+)')
 COMMENT_RE = re.compile(r'#\s*(.*)$')
 
@@ -102,6 +107,28 @@ def dead_arm_problems(text, where=''):
                         out.append('%s:%d a bare *) arm before another arm (%s:%d): bash takes the first match, so '
                                    'every arm after it is dead' % (where, aln, blk['arms'][i + 1][1],
                                                                    blk['arms'][i + 1][0]))
+    return out
+
+
+def fkey_problems(text, where=''):
+    """Every `keyevent <n>` whose comment names F<n> where n is not 131 + (n-1)."""
+    out = []
+    for ln, line in enumerate(text.splitlines(), 1):
+        if line.lstrip().startswith('#'):
+            continue
+        cm = COMMENT_RE.search(line)
+        if not cm:
+            continue
+        f = FKEY_RE.search(cm.group(1))
+        if not f:
+            continue
+        want = 131 + int(f.group(1)) - 1
+        m = KEYEVENT_RE.search(line.split('#')[0])
+        if not m:
+            continue
+        if int(m.group(1)) != want:
+            out.append('%s:%d sends keyevent %s for F%s (Android code %d): the F keys are one apart and 131 is F1'
+                       % (where, ln, m.group(1), f.group(1), want))
     return out
 
 
@@ -165,6 +192,7 @@ def scan(paths):
             continue
         where = os.path.relpath(p)
         problems += keycode_problems(text, where)
+        problems += fkey_problems(text, where)
         problems += dead_arm_problems(text, where)
         literals += [(where, ln, v) for where, ln, v in
                      (tuple(x.split(':')) for x in bare_literals(text, where))]
@@ -208,6 +236,10 @@ def self_test():
          dead_arm_problems('case "$x" in\n  a) : ;;\n  *) : ;;\nesac\n'), [])
     case('nested cases are read as separate blocks',
          dead_arm_problems('case "$x" in\n  a) case "$y" in\n       b) : ;;\n       *) : ;;\n     esac ;;\n  *) : ;;\nesac\n'), [])
+    case('keyevent 131 for F2 is caught, naming 132',
+         len(fkey_problems('adb shell input keyevent 131; sleep 6   # F2: rename\n')), 1)
+    case('keyevent 132 for F2 is quiet',
+         fkey_problems('adb shell input keyevent 132; sleep 6   # F2: rename\n'), [])
     # THE BARE LITERAL RULE: a number nobody can name is the class this file exists for, and a script's own K map is the
     # one way a number in a chord can be checked at all.
     case('a bare letter code is a literal the check cannot name',

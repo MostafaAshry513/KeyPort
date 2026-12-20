@@ -155,7 +155,7 @@ case "$CARET" in
 esac
 pull lib.py cx-lib-before.py; pull other.py cx-other-before.py; pull app.py cx-app-before.py
 L0=$(md5 "cx-lib-before.py"); O0=$(md5 "cx-other-before.py"); A0=$(md5 "cx-app-before.py")
-$ADB shell input keyevent 131; sleep 6                      # F2: rename
+$ADB shell input keyevent 132; sleep 6                      # F2: rename (KEYCODE_F1 is 131, F2 is 132)
 # AN F2 THAT OPENED NO PROMPT IS NOT A RENAME. python_lsp_rows.sh reads the same prompt for PY4 ("Rename to"), and this
 # row types into whatever is up if the prompt never appeared - which is how run 50639765807 put a new name into line 1.
 texts cxren >/dev/null 2>&1
@@ -182,7 +182,7 @@ pull lib.py ctl-lib-before.py; pull other.py ctl-other-before.py; pull app.py ct
 CL0=$(md5 "ctl-lib-before.py"); CO0=$(md5 "ctl-other-before.py"); CA0=$(md5 "ctl-app-before.py")
 $ADB shell input keyevent 122; sleep 1                      # Home, caret on 'x'
 $ADB shell input keycombination $SHIFT 22; sleep 1          # Shift+Right: select 'x'
-$ADB shell input keyevent 131; sleep 6                      # F2: rename
+$ADB shell input keyevent 132; sleep 6                      # F2: rename (KEYCODE_F1 is 131, F2 is 132)
 txt "y"; key enter; sleep 12; shot f14-cross-ctl-renamed
 pull lib.py ctl-lib-after.py; pull other.py ctl-other-after.py; pull app.py ctl-app-after.py
 CL1=$(md5 "ctl-lib-after.py"); CO1=$(md5 "ctl-other-after.py"); CA1=$(md5 "ctl-app-after.py")
@@ -205,7 +205,7 @@ ctrl g; sleep 1           # Ctrl+G
 txt "3"; key enter; sleep 3
 $ADB shell input keyevent 122; sleep 1
 for i in 1 2 3 4 5 6; do $ADB shell input keycombination $SHIFT 22; sleep 0.3; done
-$ADB shell input keyevent 131; sleep 6                      # F2
+$ADB shell input keyevent 132; sleep 6                      # F2 (KEYCODE_F1 is 131, F2 is 132)
 txt "welcome"; key enter; sleep 12; shot f14-tab-renamed
 T0=$(grep -c 'id=rename.tabs' "$OUT/logcat-full.txt" || true)
 LTAB=$(grep 'id=rename.tabs' "$OUT/logcat-full.txt" | tail -1)
@@ -232,7 +232,7 @@ ctrl g; sleep 1
 txt "3"; key enter; sleep 3
 $ADB shell input keyevent 122; sleep 1
 for i in 1 2 3 4 5 6; do $ADB shell input keycombination $SHIFT 22; sleep 0.3; done
-$ADB shell input keyevent 131; sleep 6
+$ADB shell input keyevent 132; sleep 6                      # F2 (KEYCODE_F1 is 131, F2 is 132)
 txt "welcome"; key enter; sleep 12; shot f14-tabc-renamed
 C1=$(grep -c 'id=replace.skip' "$OUT/logcat-full.txt" || true)
 LSK=$(grep 'id=replace.skip' "$OUT/logcat-full.txt" | grep 'lib.py' | tail -1)
