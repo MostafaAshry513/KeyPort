@@ -61,6 +61,7 @@ PYX
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
 resn() { # id feature evidence : PRECONDITION. The row ran and could not measure; never a pass, never a FAIL.
   local r=MANUAL; if $ADB get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
+  [ "${PICKER_USED:-0}" = 1 ] && set -- "$1" "$2" "${3:+$3; }picker $(picker_cell)"
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 tap_text() { dump "$1" >/dev/null
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
@@ -86,6 +87,7 @@ res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   fi
+  [ "${PICKER_USED:-0}" = 1 ] && set -- "$1" "$2" "$3" "${4:+$4; }picker $(picker_cell)"
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 row() { if [ "${FOCUS_OFF:-0}" = 1 ]; then
     if [ "$3" = 1 ]; then res "$1-CTRL" "$2 [control build: focus does not move]" 0 "$4"; else res "$1-CTRL" "$2 [control build: focus does not move]" 1 "$4"; fi
