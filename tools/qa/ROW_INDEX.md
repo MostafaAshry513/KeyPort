@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 492 carry a guard, 250 derived, 242 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 72 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1500 rows below, 694 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 785 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1500 rows below, 715 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 764 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -142,13 +142,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BAR-SEL-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 212 | control | - | - | - |
 | BAR-SEL-CTRL-A-TYPE | bar_clipboard_rows.sh | 201 | control | - | - | - |
 | BAR-SEL-DRAWN | bar_clipboard_rows.sh | 218 | manual | - | - | - |
-| BC0 | breadcrumb_rows.sh | 153 | asserting | - | - | - |
-| BC1 | breadcrumb_rows.sh | 128 | asserting | - | - | - |
-| BC2 | breadcrumb_rows.sh | 133 | asserting | - | - | - |
-| BC3 | breadcrumb_rows.sh | 138 | asserting | - | - | - |
-| BC4 | breadcrumb_rows.sh | 143 | asserting | - | - | - |
-| BC5 | breadcrumb_rows.sh | 158 | asserting | - | - | - |
-| BCPRE | breadcrumb_rows.sh | 123 | asserting | - | - | - |
+| BC0 | breadcrumb_rows.sh | 153 | asserting | - | - | R13 |
+| BC1 | breadcrumb_rows.sh | 128 | asserting | - | - | R13 |
+| BC2 | breadcrumb_rows.sh | 133 | asserting | - | - | R13 |
+| BC3 | breadcrumb_rows.sh | 138 | asserting | - | - | R13 |
+| BC4 | breadcrumb_rows.sh | 143 | asserting | - | - | R13 |
+| BC5 | breadcrumb_rows.sh | 158 | asserting | - | - | R13 |
+| BCPRE | breadcrumb_rows.sh | 123 | asserting | - | - | R13 |
 | BIG-CAP | bigfile_rows.sh | 621 | asserting | - | BIG_SIZE | R01a |
 | BIG-CAP-GOTO | bigfile_rows.sh | 1033 | asserting | - | KENTER (proximity; the row reads BIG_SIZE) | R01a |
 | BIG-NO-EDIT | bigfile_rows.sh | 873 | asserting | - | - | R01a |
@@ -539,25 +539,25 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 91 | asserting | - | AFG | - |
 | FOLD-SCROLL | fold_mc_rows.sh | 263 | manual | - | - | - |
 | FOLD0 | fold_rows.sh | 247 | asserting | - | AFG (proximity) | - |
-| FOLD1 | fold_rows.sh | 254 | asserting | - | AFG (proximity) | - |
-| FOLD10 | fold_rows.sh | 308 | asserting | - | - | - |
-| FOLD11 | fold_rows.sh | 313 | asserting | - | - | - |
+| FOLD1 | fold_rows.sh | 254 | asserting | - | AFG (proximity) | R13 |
+| FOLD10 | fold_rows.sh | 308 | asserting | - | - | R13 |
+| FOLD11 | fold_rows.sh | 313 | asserting | - | - | R13 |
 | FOLD12-CARET | fold_rows.sh | 348 | asserting | - | - | R15 |
 | FOLD12-DOWN | fold_rows.sh | 342 | asserting | - | FIXTAB | R15 |
 | FOLD12-FOLD | fold_rows.sh | 337 | asserting | - | FIXTAB | R15 |
 | FOLD12-MARKER | fold_rows.sh | 344 | asserting | - | FIXTAB | R15 |
 | FOLD12-UNFOLD | fold_rows.sh | 339 | asserting | - | FIXTAB | R15 |
-| FOLD13 | fold_rows.sh | 354 | asserting | - | - | - |
-| FOLD14 | fold_rows.sh | 360 | asserting | - | - | - |
-| FOLD2 | fold_rows.sh | 259 | asserting | - | AFG (proximity) | - |
+| FOLD13 | fold_rows.sh | 354 | asserting | - | - | R13 |
+| FOLD14 | fold_rows.sh | 360 | asserting | - | - | R13 |
+| FOLD2 | fold_rows.sh | 259 | asserting | - | AFG (proximity) | R13 |
 | FOLD3-REPLACE | fold_rows.sh | 266 | asserting | - | - | R15 |
 | FOLD3-TYPE | fold_rows.sh | 264 | asserting | - | - | R15 |
-| FOLD4 | fold_rows.sh | 271 | asserting | - | - | - |
-| FOLD5 | fold_rows.sh | 278 | asserting | - | - | - |
-| FOLD6 | fold_rows.sh | 283 | asserting | - | - | - |
-| FOLD7 | fold_rows.sh | 288 | asserting | - | - | - |
-| FOLD8 | fold_rows.sh | 294 | asserting | - | - | - |
-| FOLD9 | fold_rows.sh | 299 | asserting | - | - | - |
+| FOLD4 | fold_rows.sh | 271 | asserting | - | - | R13 |
+| FOLD5 | fold_rows.sh | 278 | asserting | - | - | R13 |
+| FOLD6 | fold_rows.sh | 283 | asserting | - | - | R13 |
+| FOLD7 | fold_rows.sh | 288 | asserting | - | - | R13 |
+| FOLD8 | fold_rows.sh | 294 | asserting | - | - | R13 |
+| FOLD9 | fold_rows.sh | 299 | asserting | - | - | R13 |
 | FR-MC | fold_mc_rows.sh | 282 | asserting | - | - | - |
 | G0 | qa_guest2.sh | 78 | asserting | - | - | - |
 | G0 | qa_guest2.sh | 79 | asserting | - | - | - |
@@ -738,8 +738,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | L3b | landscape_rows.sh | 410 | manual | - | - | - |
 | L3b | landscape_rows.sh | 412 | asserting | - | - | - |
 | L4 | landscape_rows.sh | 417 | manual | - | - | - |
-| L5 | landscape_rows.sh | 424 | manual | - | - | - |
-| L5 | landscape_rows.sh | 426 | asserting | - | - | - |
+| L5 | landscape_rows.sh | 424 | manual | - | - | R13 |
+| L5 | landscape_rows.sh | 426 | asserting | - | - | R13 |
 | L6 | landscape_rows.sh | 261 | manual | - | LAND_H (proximity) | - |
 | L6 | landscape_rows.sh | 266 | manual | - | LAND_H (proximity) | - |
 | L6 | landscape_rows.sh | 271 | manual | - | LAND_H (proximity) | - |
