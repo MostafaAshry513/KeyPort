@@ -165,7 +165,7 @@ PYX
 # what a terminal screen holds, so the node parsed as if it carried nothing - and the copy read `text` only, while the pane
 # publishes its screen in content-desc (see the header above). The pattern and the attribute order have one home now, and
 # these three ask it.
-text_attrs_node() { # xml sidecar class-substring [text|both] : that node's text, one line per line
+text_attrs_node_text() { # xml sidecar class-substring [text|both] : that node's text, one line per line
   python3 - "$1" "${2:-}" "${3:-both}" "$4" <<'PYX'
 import html, re, sys
 NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
