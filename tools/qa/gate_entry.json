@@ -262,14 +262,16 @@
   },
   {
    "script": "completion_ime_rows.sh",
-   "basis": "gate-same-rows",
+   "basis": "solo",
+   "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 50275249880,
-   "build_run": 49926223227,
-   "run_commit": "838cece92b327235fc4e1ffbc710bc9e5a381f1d",
-   "product_tree": "e6819ac797c900e172a85f0064c5925369426348",
-   "product_commit": "ae2c2203e918202b3bec9e413c9ec1cb58697238",
-   "script_sha256": "da231e278dcbe53253269d74534b26e09f6a75e98adcf52736424535d1e7e2da",
+   "passing_run": 50565710719,
+   "build_run": 50564000275,
+   "date": "2026-12-20",
+   "script_sha256": "9b9a9bd7a1189ab33825678d296933419a79a6a02700ec958c0e9b225a3daead",
+   "run_commit": "c5f4028e7800f2c17b00fe4d27374b677cd1b4e8",
+   "product_tree": "f58ca9595a99c75623a0c0dfe38078a2ca20e245",
+   "product_commit": "8a5b12f6a8740158114643284190865b6828f953",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -277,7 +279,7 @@
     },
     {
      "path": "tools/qa/completion_ime_rows.sh",
-     "blob": "ebe5b22961266b5c89d89eca422c846e87615c13"
+     "blob": "e00e53e4fb2d60cb4412ce6a66b811925c3e533b"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
@@ -304,14 +306,27 @@
      "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
     },
     {
+     "path": "tools/qa/lib/rows.inc.sh",
+     "blob": "2e7fa50145f2803b21256afa92af3ecdc6b826fd"
+    },
+    {
      "path": "tools/qa/lib/storage.inc.sh",
      "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     }
    ],
-   "sources_sha256": "cc9351974d140a1214597a16a2871004e98ac5088bc064bfcd7a7cea9b4bc652",
+   "sources_sha256": "46aea6e146b2c5741a6050f32f3582168f5689dc21c957211c1c1d350f3133c9",
    "row_ids_sha256": "14c052cd80142e7ae1a623471de0d5ecbb7713e365ab04701dd503c7f0247aaf",
-   "same_rows_as": 49969444456,
-   "date": "2026-12-18"
+   "rows": {
+    "pass": 9,
+    "manual": 0,
+    "fail": 0,
+    "no_signal": 1,
+    "manual_ids": [],
+    "no_signal_ids": [
+     "ACCEPT-IME-FLUSH"
+    ]
+   },
+   "covers": "certifies 9 measured pass(es) and 1 row(s) that measured nothing (ACCEPT-IME-FLUSH)"
   },
   {
    "script": "folder_open_rows.sh",
