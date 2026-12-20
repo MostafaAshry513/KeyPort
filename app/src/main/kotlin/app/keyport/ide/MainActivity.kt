@@ -391,6 +391,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Cmd("File: Open Folder at Path", "") { openFolderAtPathPrompt() },
         Cmd("File: New File", "Ctrl+N") { newDoc() },
         Cmd("File: Close File", "Ctrl+W") { closeActive() },
+        Cmd("File: Close Other Tabs", "Ctrl+Alt+W") { closeTabs(true) },
+        Cmd("File: Close All Tabs", "") { closeTabs(false) },
         Cmd("File: Reopen Closed File", "Ctrl+Shift+T") { reopenClosed() },
         Cmd("File: Revert File to Saved", "") { revertActive() },
         Cmd("File: Save All", "Ctrl+Alt+S") { saveAll() },
@@ -549,7 +551,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private var keyPendingToast = 0L
 
     private val cmdIds: Map<String, () -> Unit> by lazy { mapOf(
-        "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() }, "file.reopenClosed" to { reopenClosed() }, "file.revert" to { revertActive() }, "file.saveAll" to { saveAll() },
+        "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() }, "file.reopenClosed" to { reopenClosed() }, "file.closeOthers" to { closeTabs(true) }, "file.closeAll" to { closeTabs(false) }, "file.revert" to { revertActive() }, "file.saveAll" to { saveAll() },
         "file.open" to { launchFilePicker() }, "file.openFolder" to { launchFolderPicker(null) },
         "tab.close" to { closeActive() }, "tab.next" to { switchBy(1) }, "tab.prev" to { switchBy(-1) },
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
@@ -2142,6 +2144,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (i !in docs.indices) return
         if (i != active) {
             clearRevertArm()
+            bulkCloseArmedAt = -1
             active = i
             docs.getOrNull(active)?.let { cursorText = "Ln ${it.caretLine + 1}, Col ${it.caretCol + 1}"; updateCrumbs(it.caretLine) }
         }
@@ -2409,6 +2412,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             }
             if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_T) { cycleTheme(); return true }
             if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_S) { saveAll(); return true }
+            if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_W) { closeTabs(true); return true }
             if (ctrl && alt && !shift && event.repeatCount == 0 && event.keyCode == KeyEvent.KEYCODE_RIGHT_BRACKET && focus == Focus.EDITOR) { selectEnclosingBrackets(); return true }
             if (alt && !ctrl && event.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9) {
                 val idx = event.keyCode - KeyEvent.KEYCODE_1
@@ -5278,6 +5282,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private fun switchBy(delta: Int) {
         if (docs.size < 2) return
         clearRevertArm()
+        bulkCloseArmedAt = -1
         active = (active + delta + docs.size) % docs.size
         docs.getOrNull(active)?.let { cursorText = "Ln ${it.caretLine + 1}, Col ${it.caretCol + 1}"; updateCrumbs(it.caretLine) }
     }
@@ -5384,6 +5389,56 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             toast("Unsaved changes. Save, or close again to discard.")
             return
         }
+        closeAt(active)
+    }
+
+    /**
+     * File: Close Other Tabs / File: Close All Tabs - the same close as Ctrl+W, applied to a set of tabs.
+     *
+     * ONE CLOSE, TWO DOORS. The per-tab work lives in closeAt, so a bulk close cannot drift from the single one: the same
+     * closedTabs entry (which is what makes this recoverable), the same lspClose, the same empty-strip handling and the
+     * same IME hide.
+     *
+     * ARMED ONCE, BECAUSE IT CANNOT BE UNDONE PAST TEN. A bulk close can discard several buffers and the stack holds ten,
+     * so the first run only warns - how many tabs, how many of them modified, and that Ctrl+Shift+T brings them back -
+     * and the arm dies with any edit since the warning, the same rule a revert's arm follows. Clean tabs need no warning.
+     */
+    private var bulkCloseArmedAt = -1
+
+    private fun closeTabs(keepActive: Boolean) {
+        val victims = TabClose.victims(docs.size, active, keepActive)
+        val dirty = victims.count { docs.getOrNull(it)?.dirty == true }
+        val armed = bulkCloseArmedAt >= 0 && TabClose.stillArmed(bulkCloseArmedAt, edits)
+        when (TabClose.step(victims.size, dirty, armed)) {
+            TabClose.Step.NOTHING -> {
+                bulkCloseArmedAt = -1
+                toast(if (keepActive) "No other tab to close" else "No tab to close")
+                return
+            }
+            TabClose.Step.WARN -> {
+                bulkCloseArmedAt = edits
+                toast(TabClose.warning(victims.size, dirty))
+                return
+            }
+            TabClose.Step.CLOSE -> bulkCloseArmedAt = -1
+        }
+        val keep = docs.getOrNull(active)
+        for (i in victims) closeAt(i)   // descending, so every index still names its own tab
+        if (keepActive && keep != null) {
+            val at = docs.indexOf(keep)
+            if (at >= 0) active = at
+        } else {
+            active = 0
+        }
+        if (TabClose.reseed(docs.size)) newDoc()
+        editor?.tag = null
+        toast("Closed ${victims.size} tab${if (victims.size == 1) "" else "s"}")
+    }
+
+    /** Close the tab at [i] - everything closeActive did inline, so the bulk path and the single path are one close. */
+    private fun closeAt(i: Int) {
+        val doc = docs.getOrNull(i) ?: return
+        bulkCloseArmedAt = -1
         // REMEMBER IT BEFORE IT IS DROPPED. The Doc is the only copy of a discarded buffer (ClosedTabs says why),
         // so the entry is taken here, from the Doc itself, and the close below runs exactly as it did. Synthetic tabs
         // (Welcome, Settings, keybindings) and a truncated light tab are not remembered: one would come back as a
@@ -5397,7 +5452,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     dirty = doc.dirty,
                     caretLine = doc.caretLine,
                     caretCol = doc.caretCol,
-                    index = active,
+                    index = i,
                     remote = doc.remote,
                 )
             )
@@ -5406,7 +5461,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         clearRevertArm()
         snippetSession = null
         lspClose(doc)
-        docs.removeAt(active)
+        docs.removeAt(i)
         tabClosedByUser = true
         // Closing Welcome (or the last tab) leaves an empty editor: no tab is created and none comes back.
         active = active.coerceAtMost(docs.size - 1).coerceAtLeast(0)
