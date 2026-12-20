@@ -227,3 +227,24 @@ for m in re.finditer(NODE, x):
 sys.exit(1)
 PYX
 }
+
+# A ROW THAT READS THE PANE SAYS SO WHEN THE PANE PUBLISHED NOTHING. The pane is a canvas-backed view whose text arrives
+# through its accessibility node, so an empty read is a fact about the node and not a verdict about the app: written as a
+# pass it would be a green on a screen nobody read, and written as a FAIL it would be a product finding about a surface the
+# row never saw. NO-SIGNAL is the only status that says that, and it is what this writes. The verdict the row computed is
+# discarded on purpose when there was no text to compute it from.
+# THE WRITERS ARE CALLED WITH THE CALLER'S OWN PARAMETERS, "$1" "$2" "$3" "$4", AND NOT WITH LOCALS. That is what lets the
+# population reader see the call sites of this helper at all: emitter_positions() derives a wrapper's id position from the
+# bare positional it forwards into an emitter's id position, so a body that passes named locals declares nothing and every
+# row written through it disappears from the index. Measured on this very helper: with locals the tree's id count fell 883
+# to 875 - the eight rows of the three term scripts - and nothing failed, which is the shape the reader was widened for.
+text_attrs_row() { # id feature verdict evidence text... : NO-SIGNAL when any of the texts is empty
+  local empty="" n=$#
+  [ "$n" -ge 5 ] || empty=1
+  while [ "$n" -ge 5 ]; do [ -n "${!n}" ] || empty=1; n=$((n - 1)); done
+  if [ -n "$empty" ]; then
+    resn "$1" "$2" "the pane node published no text in $4, so nothing about this row's subject was measured"
+  else
+    res "$1" "$2" "$3" "$4"
+  fi
+}

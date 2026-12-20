@@ -14,8 +14,8 @@ $ADB wait-for-device
 # adb get-state guard (a device that is gone redded the row as if the app had died - emitter_guard named it), its own
 # resn() and its own crashed(), which read the whole accumulated logcat so an ANR from a later row redded this one
 # (window_lint named it). The shared bodies carry all three rules, and row_cells brings the row window with them.
-. "$(cd "$(dirname "$0")" && pwd)/lib/rows.inc.sh"        # resn(): the shared no-signal writer
-. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # res(), resm(), row_flatten(): the shared writers
+. "$(dirname "$0")/lib/rows.inc.sh"        # resn(): the shared no-signal writer
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res(), resm(), row_flatten(): the shared writers
 . "$(dirname "$0")/lib/anr.inc.sh"                        # crashed(): the windowed crash reader
 . "$(dirname "$0")/lib/text_attrs.inc.sh"                 # text_attrs_center(): the quote-aware node reader
 . "$(dirname "$0")/lib/provenance.inc.sh"                 # stamp_provenance: the ledger names its build

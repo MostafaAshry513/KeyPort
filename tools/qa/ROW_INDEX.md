@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 478 carry a guard, 243 derived, 235 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 70 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1439 rows below, 659 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 761 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1439 rows below, 661 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 759 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -113,9 +113,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ANR-TRACE | run_f01_f22.sh | 361 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
 | ANR-TRACE | run_f01_f22.sh | 362 | manual | - | ANR_TRACE_OLDER (proximity) | R16 |
 | ANR-TRACE | run_f01_f22.sh | 363 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
-| APPLET-CORE | term_applets_rows.sh | 79 | asserting | - | - | F06 |
-| APPLET-HASH | term_applets_rows.sh | 88 | asserting | - | - | F06 |
-| APPLET-TEXT | term_applets_rows.sh | 83 | asserting | - | - | F06 |
+| APPLET-CORE | term_applets_rows.sh | 72 | asserting | - | - | F06 |
+| APPLET-HASH | term_applets_rows.sh | 81 | asserting | - | - | F06 |
+| APPLET-TEXT | term_applets_rows.sh | 76 | asserting | - | - | F06 |
 | AR-BACKSPACE-LAND | arabic_ime_rows.sh | 161 | asserting | - | BD3 | - |
 | AR-CARET-LAND | arabic_ime_rows.sh | 147 | asserting | - | ARX | - |
 | AR-FIXTURE | arabic_ime_rows.sh | 135 | asserting | - | ARDEV | - |
@@ -691,9 +691,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | IME-STALE-TYPE | fold_mc_rows.sh | 227 | asserting | - | - | - |
 | IME-TAB | fold_mc_rows.sh | 190 | manual | - | - | - |
 | INSTALL | preview_scale.sh | 178 | asserting | - | - | - |
-| JOBS-BG | term_jobs_rows.sh | 71 | asserting | - | - | F06 |
-| JOBS-BG-RESUME | term_jobs_rows.sh | 82 | asserting | - | - | F06 |
-| JOBS-CTRL-Z | term_jobs_rows.sh | 79 | control | - | - | F06 |
+| JOBS-BG | term_jobs_rows.sh | 63 | asserting | - | - | F06 |
+| JOBS-BG-RESUME | term_jobs_rows.sh | 74 | asserting | - | - | F06 |
+| JOBS-CTRL-Z | term_jobs_rows.sh | 71 | control | - | - | F06 |
 | KB | diff_frames.sh | 486 | asserting | - | - | - |
 | KFLOW-GRANT | land_keyboard_flow.sh | 670 | asserting | - | - | F03 |
 | KFLOW-OPEN | land_keyboard_flow.sh | 602 | asserting | - | - | F03 |
@@ -1329,8 +1329,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERMRESIZE1 | qa_touch.sh | 458 | manual | - | - | F06 |
 | TERMRESIZE1 | qa_touch.sh | 460 | asserting | - | - | F06 |
 | TERMRESIZE1-CTL | qa_touch.sh | 462 | control | - | - | F06 |
-| TERMSCROLL-DOWN | term_scroll_rows.sh | 94 | asserting | - | - | F06 |
-| TERMSCROLL-UP | term_scroll_rows.sh | 99 | asserting | - | - | F06 |
+| TERMSCROLL-DOWN | term_scroll_rows.sh | 87 | asserting | - | - | F06 |
+| TERMSCROLL-UP | term_scroll_rows.sh | 92 | asserting | - | - | F06 |
 | TREE | run_f01_f22.sh | 2353 | manual | - | TREE_ROW | - |
 | TREE | run_f01_f22.sh | 2383 | asserting | - | P5 | - |
 | TS-COMPLETE | ts_rows.sh | 199 | manual | - | - | - |
@@ -1429,7 +1429,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | W03-NODES | gate_walk.sh | 120 | asserting | - | - | - |
 | W04 | gate_walk.sh | 121 | asserting | - | - | - |
 | W04-NODES | gate_walk.sh | 123 | asserting | - | - | - |
-| W05 | gate_walk.sh | 133 | asserting | - | - | - |
+| W05 | gate_walk.sh | 133 | asserting | - | - | F03 |
 | W05-NODES | gate_walk.sh | 135 | asserting | - | - | - |
 | W06 | gate_walk.sh | 136 | asserting | - | - | - |
 | W06-NODES | gate_walk.sh | 139 | asserting | - | - | - |
@@ -1438,7 +1438,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | W08 | gate_walk.sh | 144 | asserting | - | - | - |
 | W08-SETTINGS-CLOSED | gate_walk.sh | 148 | asserting | - | - | - |
 | W08-THEME-PIXELS | gate_walk.sh | 146 | asserting | - | - | - |
-| W10 | gate_walk.sh | 157 | asserting | - | - | - |
+| W10 | gate_walk.sh | 157 | asserting | - | - | F06 |
 | W10-BANNER-IME | gate_walk.sh | 159 | asserting | - | - | - |
 | W10-BANNER-IME | gate_walk.sh | 177 | manual | - | - | - |
 | W10-PTY-NONEWLINE | gate_walk.sh | 167 | manual | - | - | - |

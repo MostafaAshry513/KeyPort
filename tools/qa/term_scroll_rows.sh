@@ -37,6 +37,7 @@ dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out
 # no reason: lib/row_cells.inc.sh carries the same writer the gate's members share, with the pipe sanitiser and the
 # evidence check that a local copy would silently lack.
 . "$(dirname "$0")/lib/text_attrs.inc.sh"  # text_attrs_node(): the quote-aware node reader, one home
+. "$(dirname "$0")/lib/rows.inc.sh"        # resn(): the shared no-signal writer text_attrs_row calls
 . "$(dirname "$0")/lib/anr.inc.sh"        # crashed(): the crash check the shared writer calls
 . "$(dirname "$0")/lib/row_cells.inc.sh"  # res(): the shared writer, not a copy of it
 
@@ -48,14 +49,6 @@ alive() { adb shell pidof $PKG >/dev/null; }
 # The terminal's node text: the pane exposes its visible region under its own class name.
 node_text() { # dump-id -> the text of the TerminalPane node, one line per line
   dump "$1" >/dev/null; text_attrs_node "$OUT/$1.xml" "$OUT/$1.textsrc.txt" app.keyport.ide.TerminalPane both; return 0
-
-# THE PANE PUBLISHES ITS SCREEN IN content-desc, so this reads BOTH text and content-desc: a row reading an attribute the
-# pane does not publish is measuring nothing. And an empty read is the other half of that - it is NO-SIGNAL, never a pass.
-pane_precondition() { # dump-id -> 0 with the pane's text, 1 and a NO-SIGNAL note when the read is empty
-  local t; t=$(node_text "$1" 2>/dev/null) || true
-  [ -n "$t" ] && { printf '%s\n' "$t"; return 0; }
-  echo "| (precondition) | the terminal pane's text is non-empty | NO-SIGNAL | the pane node read empty from text AND content-desc in $1, so no row below it measured anything |" >> "$OUT/results.md"
-  return 1; }
 }
 bounds() { # dump-id -> "x1 y1 x2 y2" of the terminal node
   dump "$1" >/dev/null; text_attrs_bounds "$OUT/$1.xml" app.keyport.ide.TerminalPane; }
@@ -91,12 +84,12 @@ set -- $B; X=$(( ($1 + $3) / 2 )); YTOP=$(( $2 + ($4 - $2) / 4 )); YBOT=$(( $2 +
 swipe "$X" "$YTOP" "$X" "$YBOT"
 AFTER=$(node_text ts-after)
 OLDER=$(printf '%s\n' "$AFTER" | grep -E '^L[0-9]{3}$' | while read -r l; do printf '%s\n' "$BEFORE" | grep -qxF "$l" || { echo "$l"; break; }; done)
-res TERMSCROLL-DOWN "a finger dragged down the terminal reveals older lines and pushes the newest out (before: L040 $(ts_has "$BEFORE" L040), after: L040 $(ts_has "$AFTER" L040), arrived: ${OLDER:-none}; expect L040 1 -> 0 and a numbered line that was not on screen)" "$(ts_down_ok "$BEFORE" "$AFTER" L040 "${OLDER:-L000}")" "ts-before.xml ts-after.xml"
+text_attrs_row TERMSCROLL-DOWN "a finger dragged down the terminal reveals older lines and pushes the newest out (before: L040 $(ts_has "$BEFORE" L040), after: L040 $(ts_has "$AFTER" L040), arrived: ${OLDER:-none}; expect L040 1 -> 0 and a numbered line that was not on screen)" "$(ts_down_ok "$BEFORE" "$AFTER" L040 "${OLDER:-L000}")" "ts-before.xml ts-after.xml" "$BEFORE" "$AFTER"
 
 # TERMSCROLL-UP: the return swipe brings the newest line back.
 swipe "$X" "$YBOT" "$X" "$YTOP"
 BACK=$(node_text ts-back)
-res TERMSCROLL-UP "the return swipe brings the newest line back (after: L040 $(ts_has "$BACK" L040), expect 1)" "$(ts_up_ok "$BACK" L040)" "ts-back.xml"
+text_attrs_row TERMSCROLL-UP "the return swipe brings the newest line back (after: L040 $(ts_has "$BACK" L040), expect 1)" "$(ts_up_ok "$BACK" L040)" "ts-back.xml" "$BACK"
 
 kill $LCPID 2>/dev/null
 echo; cat "$OUT/results.md"; echo "results: $OUT/results.md"

@@ -26,6 +26,7 @@ txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; slee
 line()  { txt "$1"; key enter; }
 dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 . "$(dirname "$0")/lib/text_attrs.inc.sh"  # text_attrs_node(): the quote-aware node reader, one home
+. "$(dirname "$0")/lib/rows.inc.sh"        # resn(): the shared no-signal writer text_attrs_row calls
 . "$(dirname "$0")/lib/anr.inc.sh"
 . "$(dirname "$0")/lib/row_cells.inc.sh"
 
@@ -34,14 +35,6 @@ dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out
 alive() { adb shell pidof $PKG >/dev/null; }
 . "$(dirname "$0")/lib/term_applets.inc.sh"
 node_text() { dump "$1" >/dev/null; text_attrs_node "$OUT/$1.xml" "$OUT/$1.textsrc.txt" app.keyport.ide.TerminalPane both; }
-
-# THE PANE PUBLISHES ITS SCREEN IN content-desc, so this reads BOTH text and content-desc: a row reading an attribute the
-# pane does not publish is measuring nothing. And an empty read is the other half of that - it is NO-SIGNAL, never a pass.
-pane_precondition() { # dump-id -> 0 with the pane's text, 1 and a NO-SIGNAL note when the read is empty
-  local t; t=$(node_text "$1" 2>/dev/null) || true
-  [ -n "$t" ] && { printf '%s\n' "$t"; return 0; }
-  echo "| (precondition) | the terminal pane's text is non-empty | NO-SIGNAL | the pane node read empty from text AND content-desc in $1, so no row below it measured anything |" >> "$OUT/results.md"
-  return 1; }
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put global window_animation_scale 0
@@ -76,16 +69,16 @@ for f in kp_core.sh kp_text.sh kp_hash.sh; do adb push "$OUT/$f" /sdcard/Downloa
 
 line "sh /sdcard/Download/kp_core.sh"; sleep 4
 CORE=$(node_text ta-core)
-res APPLET-CORE "mkdir/cp/mv/rm/ls on the device: the file survived the round trip and the directory was removed (expect APPLET-CORE-OK and APPLET-GONE)" "$(ta_core_ok "$CORE")" "ta-core.xml"
+text_attrs_row APPLET-CORE "mkdir/cp/mv/rm/ls on the device: the file survived the round trip and the directory was removed (expect APPLET-CORE-OK and APPLET-GONE)" "$(ta_core_ok "$CORE")" "ta-core.xml" "$CORE"
 
 line "sh /sdcard/Download/kp_text.sh"; sleep 4
 TEXT=$(node_text ta-text)
-res APPLET-TEXT "sort | uniq -c, awk, sed and cut answer with the right text (expect '2 b', '1 a' and TEXT-OK)" "$(ta_text_ok "$TEXT")" "ta-text.xml"
+text_attrs_row APPLET-TEXT "sort | uniq -c, awk, sed and cut answer with the right text (expect '2 b', '1 a' and TEXT-OK)" "$(ta_text_ok "$TEXT")" "ta-text.xml" "$TEXT"
 
 WANT=$(printf kp | sha256sum | cut -c1-16)
 line "sh /sdcard/Download/kp_hash.sh"; sleep 3
 HASH=$(node_text ta-hash)
-res APPLET-HASH "sha256sum on the device returns the digest of the same bytes on the host (expect ${WANT})" "$(ta_hash_ok "$HASH" "$WANT")" "ta-hash.xml"
+text_attrs_row APPLET-HASH "sha256sum on the device returns the digest of the same bytes on the host (expect ${WANT})" "$(ta_hash_ok "$HASH" "$WANT")" "ta-hash.xml" "$HASH"
 
 kill $LCPID 2>/dev/null
 echo; cat "$OUT/results.md"; echo "results: $OUT/results.md"

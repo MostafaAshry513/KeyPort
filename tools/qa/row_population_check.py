@@ -258,19 +258,17 @@ def emitter_positions(lines, path=None, _seen=None, extra=None):
       - a helper that passes a literal at the id position has no position either, so its call sites declare nothing.
     A function that forwards different positions to different emitters has no single answer, so it has none: silence is
     the honest reading, and inventing one would put rows in the index that no call site writes.
+
+    ONE FIXPOINT OVER THE SCRIPT AND EVERY INCLUDE IT SOURCES, not one per file. A helper in a library can forward into
+    an emitter that a DIFFERENT library defines - lib/text_attrs.inc.sh's text_attrs_row calls res() from
+    lib/row_cells.inc.sh - and resolving each file alone left that helper with no position, so the eight rows written
+    through it vanished from the index while nothing failed. Measured: the tree's id count fell 883 to 875.
     """
-    funcs = _func_bodies(lines)
-    pos = {name: 1 for name, body in funcs if any(writes_row(l) for l in body)}
-    # A CALLER MAY KNOW EMITTERS THIS FILE CANNOT SEE. doc_rows_check carries a floor of emitter names for the scripts
-    # whose emitter is only defined at run time (a heredoc they write out and source), and a wrapper that forwards into
-    # one of those is a declaration in exactly the same sense. Seeding the floor here is what keeps grammar_row's
-    # F13-TS/F13-YAML rows visible: it calls `row "$1"`, `row` is the floor's, and without it the wrapper resolved to no
-    # position and two ids that had been in the index since the file landed disappeared from it.
-    for name, k in (extra or {}).items():
-        pos.setdefault(name, k)
+    seen = _seen if _seen is not None else set()
     if path:
-        seen = _seen if _seen is not None else set()
         seen.add(os.path.abspath(path))
+    bodies = list(_func_bodies(lines))
+    if path:
         for inc in _sourced_files(lines, path):
             if os.path.abspath(inc) in seen:
                 continue
@@ -278,12 +276,23 @@ def emitter_positions(lines, path=None, _seen=None, extra=None):
                 inc_lines = strip_comments(open(inc, errors='replace').read())
             except OSError:
                 continue
-            for n, k in emitter_positions(inc_lines, inc, seen).items():
-                pos.setdefault(n, k)
+            bodies += list(_func_bodies(inc_lines))
+            seen.add(os.path.abspath(inc))
+    pos = {name: 1 for name, body in bodies if any(writes_row(l) for l in body)}
+    for name, k in (extra or {}).items():
+        pos.setdefault(name, k)
+    if path:
+        for inc in _sourced_files(lines, path):
+            try:
+                inc_lines = strip_comments(open(inc, errors='replace').read())
+            except OSError:
+                continue
+            for name, k in emitter_positions(inc_lines, inc, set(seen), extra=pos).items():
+                pos.setdefault(name, k)
     changed = True
     while changed:
         changed = False
-        for name, body in funcs:
+        for name, body in bodies:
             if name in pos:
                 continue
             ks = set()
@@ -294,10 +303,6 @@ def emitter_positions(lines, path=None, _seen=None, extra=None):
                     for m in re.finditer(r'(?<![\w.-])' + re.escape(callee) + r'\s+(.*)$', line):
                         args = _call_args(m.group(1))
                         k = pos[callee]
-                        # `"$@"` FORWARDS EVERY POSITION UNCHANGED, so it is not a disagreement: resl() calls
-                        # `res "$@"` in one branch and `resn "$1" ...` in the other, and both say the id is the first
-                        # argument. Reading $@ as "not a bare parameter" made resl declare nothing and hid the very row
-                        # this rule exists for.
                         if len(args) >= k and args[k - 1] in ('"$@"', '$@', '"${@}"'):
                             ks.add(k)
                         else:
@@ -306,44 +311,6 @@ def emitter_positions(lines, path=None, _seen=None, extra=None):
                 pos[name] = ks.pop()
                 changed = True
     return pos
-
-
-def _forwards(body, names):
-    """True when this body calls one of NAMES with the caller's own first argument: `resnc() { precondition_row "$1" ... }`.
-
-    A WRAPPER THAT DELEGATES IS A DECLARATION. A function whose body appends a row is found by writes_row(); a function whose
-    body CALLS such a function is not, and every call site of the wrapper then stops being a declaration the reader can see
-    while the row still runs. That happened to resl (which is why KNOWN_EMITTERS exists) and again to resnc on 2026-12-14,
-    when it became `precondition_row "$1" "$2" "$3" "$r"` and four call sites (TV1, TV2, TV3, TV5) vanished from the count
-    with no row lost. The floor was the first answer; this is the rule, so the next refactor needs no entry.
-
-    "$1" IS THE TEST, not "calls an emitter": a helper that passes a computed id, a different argument or a literal is not
-    declaring the caller's row, and counting it would put rows in the index that no call site writes.
-
-    AND A WRAPPER THAT EMITS "$1" PLUS A LITERAL SUFFIX IS NOT A DECLARATION HERE EITHER. Three scripts emit a control id that
-    way - f13_grammar_rows.sh:105, r05_copy_rows.sh:79, r06_focus_rows.sh all write "$1-CTRL" through a suffixing helper - and
-    those ids are real in a control ledger and declared nowhere in this one. Nothing reds, because qa-control-builds.yml runs
-    the script and then control_assert.py and never runs this check: a control id is judged by control_assert against the
-    mutation it exists to catch, and the population reader never sees that ledger. Two populations that deliberately do not
-    meet. Extending this rule to suffixes would make this reader invent rows for another reader's ledger.
-    """
-    for line in body:
-        if line.lstrip().startswith('#'):
-            continue
-        for name in names:
-            if re.search(r'(?<![\w.-])' + re.escape(name) + r'\s+"\$1"', line):
-                return True
-    return False
-
-
-def _own_emitters(lines):
-    """Functions defined in these lines whose body appends a row to results.md.
-
-    The forwarding pass that used to live here is emitter_positions() now: a wrapper is an emitter when it forwards a
-    bare positional parameter into an emitter's id position, which is a fact about the wrapper's body and not about
-    whether it happens to pass "$1".
-    """
-    return [name for name, body in _func_bodies(lines) if any(writes_row(l) for l in body)]
 
 
 def _composed_id(line):
