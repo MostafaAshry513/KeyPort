@@ -692,19 +692,18 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             runInTerminal(cmd, rp.substringBeforeLast('/', "/").ifEmpty { "/" })
             return
         }
+        // A LOCAL FILE RUNS IN THE LOCAL SHELL. It used to go to the server and nowhere else: with no SSH connection -
+        // the default state of a fresh install - Run on a local script wrote nothing and toasted "Could not copy to
+        // the server", so a script being edited on the phone could not be run at all. The buffer is written into the
+        // shell's own HOME (filesDir, see LocalShell.env), the one directory the shell can read, and the command names
+        // the shell the app actually ships: sh, which in this app is BusyBox ash.
         val fileName = runFileName(doc)
-        if (Tasks.runner(fileName) == null) { say("runner.none", "No runner for ${doc.name}. Add a task in tasks.json"); return }
-        val text = doc.content.toString()
-        toast("Copying to the server and running...")
-        Thread {
-            try {
-                val dir = remoteRunDir()
-                val dest = "$dir/$fileName"
-                val cmd = Tasks.runner(dest) ?: error("No runner for ${doc.name}")
-                remoteFs.write(dest, text)
-                runOnUiThread { runInTerminal(cmd, dir) }
-            } catch (e: Throwable) { runOnUiThread { toast("Could not copy to the server: ${e.message}") } }
-        }.start()
+        if (Tasks.localRunner(fileName) == null) { say("runner.none", Tasks.localRunnerWhy(doc.name)); return }
+        val dir = java.io.File(filesDir, "run").apply { mkdirs() }
+        val dest = java.io.File(dir, fileName)
+        try { dest.writeText(doc.content.toString()) } catch (e: Throwable) { toast("Could not write ${dest.name}: ${e.message}"); return }
+        val cmd = Tasks.localRunner(dest.absolutePath) ?: return
+        runInTerminal(cmd, dir.absolutePath)
     }
 
     // ---- Debug basics (R14): pdb in the server terminal ----

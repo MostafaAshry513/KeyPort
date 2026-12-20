@@ -125,7 +125,7 @@ jobs:
               'lsp': ['ts_rows.sh', 'r12_kotlin_rows.sh'],
               # term_scroll_rows.sh rides with the terminal rows: touch scrolling is a terminal behaviour and it had no row
               # anywhere, so the nightly is the only place it would ever run.
-              'ime': ['stack_restore_rows.sh', 'term_chords_rows.sh', 'term_scroll_rows.sh', 'term_jobs_rows.sh', 'term_applets_rows.sh', 'ux1_rows.sh', 'pty_resize_rows.sh'],
+              'ime': ['stack_restore_rows.sh', 'term_chords_rows.sh', 'term_scroll_rows.sh', 'term_jobs_rows.sh', 'term_applets_rows.sh', 'term_run_local_rows.sh', 'ux1_rows.sh', 'pty_resize_rows.sh'],
               'git': ['r11a_hunk_rows.sh', 'f13_grammar_rows.sh', 'fold_mc_rows.sh'],
               # The paste row is minutes of work, and it lived in run_f01_f22.sh, which has no row filter: every arm of
               # its red/green control paid a full ~59 minute run there.
@@ -289,7 +289,7 @@ jobs:
       # below, and a script that is NOT on the list must have a remote row or it is paying for nothing.
       - name: Throwaway sshd for the remote split rows (runner only, never the user's VPS)
         if: >-
-          !contains(fromJSON('["fold_rows.sh","landscape_rows.sh","pty_rows.sh","qa_features.sh","qa_touch.sh","r15a_rows.sh","r16_rows.sh","tree_rows.sh","fold_mc_rows.sh","f13_grammar_rows.sh","pty_resize_rows.sh","ux1_rows.sh","term_chords_rows.sh","term_scroll_rows.sh","term_jobs_rows.sh","term_applets_rows.sh","stack_restore_rows.sh","caret_rows.sh","r07_rows.sh","land_keyboard_flow.sh","picker_guard_rows.sh","reopen_rows.sh","revert_rows.sh"]'), matrix.script)
+          !contains(fromJSON('["fold_rows.sh","landscape_rows.sh","pty_rows.sh","qa_features.sh","qa_touch.sh","r15a_rows.sh","r16_rows.sh","tree_rows.sh","fold_mc_rows.sh","f13_grammar_rows.sh","pty_resize_rows.sh","ux1_rows.sh","term_chords_rows.sh","term_scroll_rows.sh","term_jobs_rows.sh","term_applets_rows.sh","term_run_local_rows.sh","stack_restore_rows.sh","caret_rows.sh","r07_rows.sh","land_keyboard_flow.sh","picker_guard_rows.sh","reopen_rows.sh","revert_rows.sh"]'), matrix.script)
         run: |
           # EVERY COMMAND THAT CAN WAIT IS BOUNDED. Job 151185608348 sat in this step for 50 minutes and produced
           # nothing; an unbounded install is how a setup step becomes an outage.

@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# KeyPort Run-on-a-local-file row: F5 in the editor runs the file in the LOCAL shell.
+# Usage: term_run_local_rows.sh app-debug.apk outdir
+#
+# What was missing: runCurrentFile sent every local file to the server and nowhere else, so with no SSH connection -
+# the default on a fresh install - Run on a local script wrote nothing and toasted "Could not copy to the server".
+# The feature writes the buffer into the shell's own HOME (filesDir/run) and runs it with sh, which in this app is
+# the BusyBox ash it ships.
+#
+# THE ROW RUNS THE FILE TWICE, AND THE SECOND RUN IS THE POINT. A stale copy left in filesDir would make a second run
+# print the first version and read as working. So the buffer is replaced between the two runs: the first script prints
+# RUN-V1, the second prints RUN-V2, and the verdict requires RUN-V2 - a build that ran the file it wrote the first time
+# cannot produce it.
+#
+# EXPECT=fix (default): the row must pass. EXPECT=norun: the same steps against a build whose localRunner returns null
+# (tools/qa/mutations/local-run-off.patch), where the row must come back RED.
+APK=$1; OUT=${2:-tl-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+F5=135; CTRL=113
+declare -A K=([j]=38 [a]=29)
+key()   { adb shell input keyevent "$1"; sleep 0.6; }
+ctrl()  { adb shell input keycombination $CTRL "${K[$1]}"; sleep 1; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/anr.inc.sh"
+. "$(dirname "$0")/lib/row_cells.inc.sh"
+
+# alive() IS PART OF row_cells.inc.sh's CONTRACT AND IS NOT IN IT - res() and resn() call it to tell a dead app
+# from a row that measured nothing. Without it every row here answers 127 and writes NO-SIGNAL.
+alive() { adb shell pidof $PKG >/dev/null; }
+. "$(dirname "$0")/lib/doc_open.inc.sh"
+node_text() { dump "$1" >/dev/null
+  python3 - "$OUT/$1.xml" <<'PYX'
+import re,sys,html
+x=open(sys.argv[1],errors='ignore').read()
+for m in re.finditer(r'<node [^>]*>', x):
+    n=m.group(0)
+    if 'app.keyport.ide.TerminalPane' not in n: continue
+    t=re.search(r' text="([^"]*)"', n)
+    if t: print(html.unescape(t.group(1)).replace('\\n','\n')); break
+PYX
+}
+
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
+adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 12
+for i in 1 2 3; do adb shell input tap 400 600; sleep 1; done
+
+printf 'echo RUN-V1\n' > "$OUT/kp_run.sh"
+adb push "$OUT/kp_run.sh" /sdcard/Download/kp_run.sh >/dev/null 2>&1
+if ! OPEN=$(doc_open_file kp_run.sh text/x-sh 25); then
+  row="| TERM-RUN-LOCAL | F5 runs the open script in the local shell | NO-SIGNAL: $(doc_open_why) | tl-open.xml |"
+  echo "$row" >> "$OUT/results.md"; echo "$row"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2
+fi
+printf '%s' "$OPEN" > "$OUT/tl-open.xml"
+
+key $F5; sleep 5
+V1=$(node_text tl-v1)
+# Replace the buffer, so the second run cannot be satisfied by the file the first run wrote.
+ctrl j; sleep 2
+ctrl a; sleep 1; txt "echo RUN-V2"; sleep 1
+key $F5; sleep 5
+V2=$(node_text tl-v2)
+printf '%s\n' "$V1" > "$OUT/tl-v1.txt"; printf '%s\n' "$V2" > "$OUT/tl-v2.txt"
+res TERM-RUN-LOCAL "F5 on a local .sh runs it in the local shell, and the second run runs the EDITED buffer (first run: RUN-V1 $(printf '%s\n' "$V1" | grep -qxF RUN-V1 && echo yes || echo no); second run: RUN-V2 $(printf '%s\n' "$V2" | grep -qxF RUN-V2 && echo yes || echo no), which a stale copy cannot print)" "$(printf '%s\n' "$V2" | grep -qxF RUN-V2 && echo 1 || echo 0)" "tl-v1.txt tl-v2.txt"
+
+kill $LCPID 2>/dev/null
+echo; cat "$OUT/results.md"; echo "results: $OUT/results.md"
+if [ "$EXPECT" = norun ]; then
+  grep -q "| TERM-RUN-LOCAL |.*| PASS |" "$OUT/results.md" && { echo "QA CONTROL FAILED: the row passed on a build where localRunner returns null, so it does not measure the feature"; exit 1; }
+  echo "EXPECT=norun: the row went red on the build without the local runner, which is what this leg asks for"; exit 0
+fi
+grep -q "| FAIL |" "$OUT/results.md" && { echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; }
+grep -q "NO-SIGNAL:" "$OUT/results.md" && exit 2
+exit 0

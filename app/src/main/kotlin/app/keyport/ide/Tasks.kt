@@ -52,6 +52,35 @@ object Tasks {
 
     private val tlds = setOf("com", "org", "net", "io", "dev", "edu", "gov", "co", "me", "app", "ai", "eg", "uk", "de", "ru", "cn")
 
+    /**
+     * The command that runs [path] in the LOCAL shell, or null when this device carries no interpreter for it.
+     *
+     * [runner] is not a template for this one. It answers "bash" for a shell script because it is written for the
+     * server, and bash is neither in the bundled BusyBox (353 applets, none of them bash) nor on a stock Android -
+     * so a local run has to name the shell that is actually there, which is the ash the app ships. Everything else
+     * in [runner]'s list - python3, node, npx, go, ruby, php, lua - is absent from the device for the same reason,
+     * and a command naming one of them would fail in the terminal with "not found" instead of saying why.
+     */
+    fun localRunner(path: String): String? = when (path.substringAfterLast('.', "").lowercase()) {
+        "sh", "bash" -> "sh " + shellQuote(path)
+        else -> null
+    }
+
+    /** What to tell the user when [localRunner] has nothing for this file: the interpreter the device does not carry. */
+    fun localRunnerWhy(path: String): String {
+        val needs = when (path.substringAfterLast('.', "").lowercase()) {
+            "py" -> "python3"
+            "js", "mjs", "cjs" -> "node"
+            "ts" -> "npx"
+            "go" -> "go"
+            "rb" -> "ruby"
+            "php" -> "php"
+            "lua" -> "lua"
+            else -> return "No local runner for this file: only shell scripts run on the device"
+        }
+        return "No $needs on this device: only shell scripts run here, other files run on the server"
+    }
+
     /** Command to run a file by extension, or null when unknown. [path] must already be absolute. */
     fun runner(path: String): String? {
         val q = shellQuote(path)

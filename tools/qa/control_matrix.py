@@ -205,6 +205,14 @@ ENTRIES = [
      'binary, which a patch here cannot do, and the failure the row exists for - a PATH without the applet directory, '
      'a noexec mount, a SELinux denial - is a property of the device, not of a code path a patch can invert', '',
      'green:3'),
+    # Run on a LOCAL file. The pair is the point: the fix tree must run the edited buffer, and the mutated tree -
+    # localRunner returning null - must refuse, so a row that passed there would be reading the terminal rather than
+    # the feature.
+    ('term_run_local_rows.sh', '', '', '', '', 'green:1'),
+    # EXPECT=norun is a guard, not a second judge: the run refuses with the reason the feature prints, so the row reds
+    # on its own evidence, and a row that still passed there is reported rather than counted.
+    ('term_run_local_rows.sh', 'tools/qa/mutations/local-run-off.patch', 'EXPECT=norun', '',
+     '', 'rows:TERM-RUN-LOCAL=FAIL'),
     # The corrected F19 pair as it ships, on a branch cut from the tree under test. A control branch is never
     # cut from a historical branch that happens to carry the right script: the thing being mutated has to be
     # the thing that is correct. kp-f19-roundtrip was 80 commits behind main and still held the pre-fix encode

@@ -1,0 +1,15 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/Tasks.kt b/app/src/main/kotlin/app/keyport/ide/Tasks.kt
+--- a/app/src/main/kotlin/app/keyport/ide/Tasks.kt
++++ b/app/src/main/kotlin/app/keyport/ide/Tasks.kt
+@@ -61,10 +61,7 @@
+      * in [runner]'s list - python3, node, npx, go, ruby, php, lua - is absent from the device for the same reason,
+      * and a command naming one of them would fail in the terminal with "not found" instead of saying why.
+      */
+-    fun localRunner(path: String): String? = when (path.substringAfterLast('.', "").lowercase()) {
+-        "sh", "bash" -> "sh " + shellQuote(path)
+-        else -> null
+-    }
++    fun localRunner(path: String): String? = null   // QA mutation local-run-off: a local file has no runner
+ 
+     /** What to tell the user when [localRunner] has nothing for this file: the interpreter the device does not carry. */
+     fun localRunnerWhy(path: String): String {
