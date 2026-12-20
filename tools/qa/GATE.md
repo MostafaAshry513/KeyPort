@@ -617,17 +617,17 @@ registry in `host_all.py`'s `CHECKS`, and every check here is in it except the t
 - ENV-APP: lib/env_precondition.inc.sh:108
 - ENV-KVM: lib/env_precondition.inc.sh:73
 - ENV-SSHD: lib/env_precondition.inc.sh:121
-- F06-FOCUS: run_f01_f22.sh:1028
-- F07-SFTP-SAVE: run_f01_f22.sh:1611
-- F12-REMOTE-CRLF: run_f01_f22.sh:1628
-- F12-REMOTE-END: run_f01_f22.sh:1618
-- F12-REMOTE-TYPE: run_f01_f22.sh:1624
-- F19-WIN1252: run_f01_f22.sh:1937
+- F06-FOCUS: run_f01_f22.sh:1029
+- F07-SFTP-SAVE: run_f01_f22.sh:1612
+- F12-REMOTE-CRLF: run_f01_f22.sh:1629
+- F12-REMOTE-END: run_f01_f22.sh:1619
+- F12-REMOTE-TYPE: run_f01_f22.sh:1625
+- F19-WIN1252: run_f01_f22.sh:1953
 - GIT-WRAP-PERF: split_rows.sh:293, split_rows.sh:295
 - PY4: python_lsp_rows.sh:554
 - PY6: python_lsp_rows.sh:591
 - PY6C: python_lsp_rows.sh:608, python_lsp_selftest.sh:150, python_lsp_selftest.sh:154
 - R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:434, restore_enc_rows.sh:439, restore_enc_rows.sh:445, restore_enc_rows.sh:448, restore_enc_rows.sh:467, restore_enc_rows.sh:470, restore_enc_rows.sh:473, restore_enc_rows.sh:476, restore_enc_rows.sh:500, restore_enc_rows.sh:504, restore_enc_rows.sh:506
-- R09-REPLACE: run_f01_f22.sh:2291
+- R09-REPLACE: run_f01_f22.sh:2307
 - W14-REGRESSION: gate_walk.sh:275
 <!-- END ROW COORDINATES -->

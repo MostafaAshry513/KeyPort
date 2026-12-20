@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 480 carry a guard, 243 derived, 237 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 70 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1458 rows below, 659 name a step, 19 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 780 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1462 rows below, 661 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 780 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -84,35 +84,35 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-ZZ | accept_rows.sh | 231 | asserting | - | - | - |
 | AF-FIRSTOPEN | r03_tab_rows.sh | 155 | asserting | - | - | - |
 | AF-FIRSTOPEN-EXPLAIN | r03_tab_rows.sh | 201 | asserting | - | - | - |
-| ALL | run_f01_f22.sh | 2470 | manual | - | ANRN (proximity) | - |
-| ALL | run_f01_f22.sh | 2472 | asserting | - | ANRN | - |
-| ALL | run_f01_f22.sh | 2474 | asserting | - | ANRN (proximity) | - |
-| ALL | run_f01_f22.sh | 2476 | asserting | - | ANRN (proximity) | - |
-| ALL | run_f01_f22.sh | 2478 | asserting | - | ANRN (proximity) | - |
-| ALL | run_f01_f22.sh | 2480 | asserting | - | ANRN (proximity) | - |
-| ANR-INDUCE | run_f01_f22.sh | 590 | manual | - | - | R16 |
-| ANR-INDUCE | run_f01_f22.sh | 592 | manual | - | - | R16 |
-| ANR-INDUCE | run_f01_f22.sh | 608 | manual | - | - | R16 |
-| ANR-INDUCE | run_f01_f22.sh | 615 | manual | - | - | R16 |
-| ANR-INDUCE | run_f01_f22.sh | 619 | manual | - | - | R16 |
-| ANR-INDUCE | run_f01_f22.sh | 738 | asserting | - | - | R16 |
-| ANR-INDUCE | run_f01_f22.sh | 740 | manual | - | - | R16 |
-| ANR-INDUCE | run_f01_f22.sh | 742 | manual | - | - | R16 |
-| ANR-INDUCE | run_f01_f22.sh | 751 | manual | - | - | R16 |
-| ANR-REPLAY | run_f01_f22.sh | 2648 | asserting | - | ANR_C | R16 |
-| ANR-REPLAY | run_f01_f22.sh | 2650 | asserting | - | INJS | R16 |
-| ANR-REPLAY | run_f01_f22.sh | 2652 | manual | - | INJS | R16 |
-| ANR-SAMPLE | run_f01_f22.sh | 2662 | manual | - | INJS | R16 |
-| ANR-SAMPLE | run_f01_f22.sh | 2664 | asserting | - | ANR_C | R16 |
+| ALL | run_f01_f22.sh | 2486 | manual | - | ANRN (proximity) | - |
+| ALL | run_f01_f22.sh | 2488 | asserting | - | ANRN | - |
+| ALL | run_f01_f22.sh | 2490 | asserting | - | ANRN (proximity) | - |
+| ALL | run_f01_f22.sh | 2492 | asserting | - | ANRN (proximity) | - |
+| ALL | run_f01_f22.sh | 2494 | asserting | - | ANRN (proximity) | - |
+| ALL | run_f01_f22.sh | 2496 | asserting | - | ANRN (proximity) | - |
+| ANR-INDUCE | run_f01_f22.sh | 591 | manual | - | - | R16 |
+| ANR-INDUCE | run_f01_f22.sh | 593 | manual | - | - | R16 |
+| ANR-INDUCE | run_f01_f22.sh | 609 | manual | - | - | R16 |
+| ANR-INDUCE | run_f01_f22.sh | 616 | manual | - | - | R16 |
+| ANR-INDUCE | run_f01_f22.sh | 620 | manual | - | - | R16 |
+| ANR-INDUCE | run_f01_f22.sh | 739 | asserting | - | - | R16 |
+| ANR-INDUCE | run_f01_f22.sh | 741 | manual | - | - | R16 |
+| ANR-INDUCE | run_f01_f22.sh | 743 | manual | - | - | R16 |
+| ANR-INDUCE | run_f01_f22.sh | 752 | manual | - | - | R16 |
+| ANR-REPLAY | run_f01_f22.sh | 2664 | asserting | - | ANR_C | R16 |
+| ANR-REPLAY | run_f01_f22.sh | 2666 | asserting | - | INJS | R16 |
+| ANR-REPLAY | run_f01_f22.sh | 2668 | manual | - | INJS | R16 |
+| ANR-SAMPLE | run_f01_f22.sh | 2678 | manual | - | INJS | R16 |
+| ANR-SAMPLE | run_f01_f22.sh | 2680 | asserting | - | ANR_C | R16 |
 | ANR-STALL | anr_stall_cell.sh | 59 | manual | - | - | R16 |
-| ANR-STALL | run_f01_f22.sh | 2691 | manual | - | - | R16 |
-| ANR-STALL | run_f01_f22.sh | 2695 | manual | - | - | R16 |
-| ANR-STALL | run_f01_f22.sh | 2705 | asserting | - | - | R16 |
 | ANR-STALL | run_f01_f22.sh | 2707 | manual | - | - | R16 |
-| ANR-TRACE | run_f01_f22.sh | 340 | manual | - | - | R16 |
-| ANR-TRACE | run_f01_f22.sh | 361 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
-| ANR-TRACE | run_f01_f22.sh | 362 | manual | - | ANR_TRACE_OLDER (proximity) | R16 |
-| ANR-TRACE | run_f01_f22.sh | 363 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
+| ANR-STALL | run_f01_f22.sh | 2711 | manual | - | - | R16 |
+| ANR-STALL | run_f01_f22.sh | 2721 | asserting | - | - | R16 |
+| ANR-STALL | run_f01_f22.sh | 2723 | manual | - | - | R16 |
+| ANR-TRACE | run_f01_f22.sh | 341 | manual | - | - | R16 |
+| ANR-TRACE | run_f01_f22.sh | 362 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
+| ANR-TRACE | run_f01_f22.sh | 363 | manual | - | ANR_TRACE_OLDER (proximity) | R16 |
+| ANR-TRACE | run_f01_f22.sh | 364 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
 | APPLET-CORE | term_applets_rows.sh | 72 | asserting | - | - | F06 |
 | APPLET-HASH | term_applets_rows.sh | 81 | asserting | - | - | F06 |
 | APPLET-TEXT | term_applets_rows.sh | 76 | asserting | - | - | F06 |
@@ -319,9 +319,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ENV-SSHD | lib/env_precondition.inc.sh | 121 | asserting | - | - | - |
 | ERR-SHOWN | term_pane_facts.sh | 250 | asserting | - | - | F06 |
 | EXTERNAL-CHANGE | bigfile_rows.sh | 558 | asserting | - | - | R01a |
-| F01-CLEAN-START | run_f01_f22.sh | 849 | manual | - | FRESH_RC | F01 |
-| F01-CLEAN-START | run_f01_f22.sh | 851 | asserting | - | FRESH_RC (proximity) | F01 |
-| F01-CLOSETAB | run_f01_f22.sh | 886 | asserting | - | - | F01 |
+| F01-CLEAN-START | run_f01_f22.sh | 850 | manual | - | FRESH_RC | F01 |
+| F01-CLEAN-START | run_f01_f22.sh | 852 | asserting | - | FRESH_RC (proximity) | F01 |
+| F01-CLOSETAB | run_f01_f22.sh | 887 | asserting | - | - | F01 |
 | F01-LASTTAB-EMPTY | paste_rows.sh | 260 | manual | - | - | F01 |
 | F01-LASTTAB-EMPTY | paste_rows.sh | 262 | manual | - | - | F01 |
 | F01-LASTTAB-EMPTY | paste_rows.sh | 268 | manual | - | NE | F01 |
@@ -331,10 +331,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F01-LASTTAB-EMPTY | paste_rows.sh | 292 | manual | - | NEC | F01 |
 | F01-LASTTAB-EMPTY | paste_rows.sh | 294 | asserting | - | NEC | F01 |
 | F01-LASTTAB-EMPTY-CTL | paste_rows.sh | 300 | control | - | NEC (proximity) | F01 |
-| F01-LASTTAB-NOTE | run_f01_f22.sh | 941 | manual | - | NT1 | F01 |
-| F01-LASTTAB-NOTE | run_f01_f22.sh | 943 | asserting | - | NT1 (proximity) | F01 |
-| F01-LASTTAB-NOTE | run_f01_f22.sh | 945 | manual | - | NT1 (proximity) | F01 |
-| F01-LASTTAB-NOTE-CTL | run_f01_f22.sh | 947 | control | - | NT1 (proximity) | F01 |
+| F01-LASTTAB-NOTE | run_f01_f22.sh | 942 | manual | - | NT1 | F01 |
+| F01-LASTTAB-NOTE | run_f01_f22.sh | 944 | asserting | - | NT1 (proximity) | F01 |
+| F01-LASTTAB-NOTE | run_f01_f22.sh | 946 | manual | - | NT1 (proximity) | F01 |
+| F01-LASTTAB-NOTE-CTL | run_f01_f22.sh | 948 | control | - | NT1 (proximity) | F01 |
 | F01-LASTTAB-PASTE | paste_rows.sh | 191 | manual | - | - | F01 |
 | F01-LASTTAB-PASTE | paste_rows.sh | 199 | manual | - | NT9 | F01 |
 | F01-LASTTAB-PASTE | paste_rows.sh | 205 | manual | - | NT9 (proximity) | F01 |
@@ -344,24 +344,24 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F01-LASTTAB-PASTE | paste_rows.sh | 225 | manual | - | NTF | F01 |
 | F01-LASTTAB-PASTE | paste_rows.sh | 230 | asserting | - | NTF (proximity) | F01 |
 | F01-LASTTAB-PASTE-CTL | paste_rows.sh | 236 | control | - | NTF (proximity) | F01 |
-| F01-LASTTAB-REFUSE | run_f01_f22.sh | 903 | manual | - | FRESH_RC | F01 |
-| F01-LASTTAB-REFUSE | run_f01_f22.sh | 905 | manual | - | FRESH_RC (proximity) | F01 |
-| F01-LASTTAB-REFUSE | run_f01_f22.sh | 907 | manual | - | NT1 | F01 |
-| F01-LASTTAB-REFUSE | run_f01_f22.sh | 909 | asserting | - | NT1 | F01 |
-| F01-LASTTAB-REFUSE-CTL | run_f01_f22.sh | 911 | control | - | NT1 (proximity) | F01 |
-| F01-NEWTAB | run_f01_f22.sh | 884 | asserting | - | - | F01 |
-| F01-NEWTAB-STATUS | run_f01_f22.sh | 2312 | asserting | - | - | F01 |
-| F01-TYPING | run_f01_f22.sh | 877 | manual | - | - | F01 |
-| F01-TYPING | run_f01_f22.sh | 879 | asserting | - | - | F01 |
-| F01-WELCOME-CLOSE | run_f01_f22.sh | 860 | manual | - | FRESH_RC (proximity) | - |
-| F01-WELCOME-CLOSE | run_f01_f22.sh | 862 | asserting | - | FRESH_RC (proximity) | - |
-| F03 | run_f01_f22.sh | 2282 | asserting | - | - | - |
-| F04-FIND | run_f01_f22.sh | 1888 | asserting | - | - | F04 |
-| F04-FIND-REQUERY | run_f01_f22.sh | 966 | manual | - | RQB1 | - |
-| F04-FIND-REQUERY | run_f01_f22.sh | 968 | asserting | - | RQB2 | - |
-| F04-FIND-REQUERY-TAB | run_f01_f22.sh | 982 | manual | - | TQB1 | F04 |
-| F04-FIND-REQUERY-TAB | run_f01_f22.sh | 984 | asserting | - | TQB1 (proximity) | F04 |
-| F04-FIND-REQUERY-TAB-CTL | run_f01_f22.sh | 986 | control | - | TQB1 (proximity) | F04 |
+| F01-LASTTAB-REFUSE | run_f01_f22.sh | 904 | manual | - | FRESH_RC | F01 |
+| F01-LASTTAB-REFUSE | run_f01_f22.sh | 906 | manual | - | FRESH_RC (proximity) | F01 |
+| F01-LASTTAB-REFUSE | run_f01_f22.sh | 908 | manual | - | NT1 | F01 |
+| F01-LASTTAB-REFUSE | run_f01_f22.sh | 910 | asserting | - | NT1 | F01 |
+| F01-LASTTAB-REFUSE-CTL | run_f01_f22.sh | 912 | control | - | NT1 (proximity) | F01 |
+| F01-NEWTAB | run_f01_f22.sh | 885 | asserting | - | - | F01 |
+| F01-NEWTAB-STATUS | run_f01_f22.sh | 2328 | asserting | - | - | F01 |
+| F01-TYPING | run_f01_f22.sh | 878 | manual | - | - | F01 |
+| F01-TYPING | run_f01_f22.sh | 880 | asserting | - | - | F01 |
+| F01-WELCOME-CLOSE | run_f01_f22.sh | 861 | manual | - | FRESH_RC (proximity) | - |
+| F01-WELCOME-CLOSE | run_f01_f22.sh | 863 | asserting | - | FRESH_RC (proximity) | - |
+| F03 | run_f01_f22.sh | 2298 | asserting | - | - | - |
+| F04-FIND | run_f01_f22.sh | 1904 | asserting | - | - | F04 |
+| F04-FIND-REQUERY | run_f01_f22.sh | 967 | manual | - | RQB1 | - |
+| F04-FIND-REQUERY | run_f01_f22.sh | 969 | asserting | - | RQB2 | - |
+| F04-FIND-REQUERY-TAB | run_f01_f22.sh | 983 | manual | - | TQB1 | F04 |
+| F04-FIND-REQUERY-TAB | run_f01_f22.sh | 985 | asserting | - | TQB1 (proximity) | F04 |
+| F04-FIND-REQUERY-TAB-CTL | run_f01_f22.sh | 987 | control | - | TQB1 (proximity) | F04 |
 | F04-GOTO | caret_rows.sh | 724 | manual | - | - | F04 |
 | F04-GOTO | caret_rows.sh | 726 | manual | - | TY | F04 |
 | F04-GOTO | caret_rows.sh | 771 | manual | - | - | F04 |
@@ -371,19 +371,19 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F04-GOTO-TAB | caret_rows.sh | 800 | manual | - | TFB (proximity) | F04 |
 | F04-GOTO-TAB | caret_rows.sh | 802 | asserting | - | TFB (proximity; the row reads ANRROW) | F04 |
 | F04-GOTO-TAB-CTL | caret_rows.sh | 805 | control | - | TFB (proximity; the row reads ANRROW) | F04 |
-| F04-REPLACE-ALL | run_f01_f22.sh | 1883 | asserting | - | - | F04 |
-| F05 | run_f01_f22.sh | 1702 | asserting | - | PG | - |
-| F06-FOCUS | run_f01_f22.sh | 1028 | asserting | - | - | F06 |
-| F06-KEYGEN | run_f01_f22.sh | 1040 | asserting | - | - | F06 |
-| F06-SSH | run_f01_f22.sh | 1059 | manual | - | - | F06 |
-| F06-SSH | run_f01_f22.sh | 1062 | manual | - | - | F06 |
-| F06-SSH | run_f01_f22.sh | 1095 | asserting | - | SSHREC | F06 |
-| F06-SSH | run_f01_f22.sh | 1097 | asserting | - | SSHREC | F06 |
-| F06-SSH | run_f01_f22.sh | 1099 | manual | - | SSHREC | F06 |
-| F06-SSH | run_f01_f22.sh | 1101 | manual | - | SSHREC (proximity) | F06 |
-| F06-SSH | run_f01_f22.sh | 1103 | asserting | - | SSHREC (proximity) | F06 |
-| F07-SFTP-LIST | run_f01_f22.sh | 1599 | asserting | - | - | - |
-| F07-SFTP-SAVE | run_f01_f22.sh | 1611 | asserting | - | - | - |
+| F04-REPLACE-ALL | run_f01_f22.sh | 1899 | asserting | - | - | F04 |
+| F05 | run_f01_f22.sh | 1703 | asserting | - | PG | - |
+| F06-FOCUS | run_f01_f22.sh | 1029 | asserting | - | - | F06 |
+| F06-KEYGEN | run_f01_f22.sh | 1041 | asserting | - | - | F06 |
+| F06-SSH | run_f01_f22.sh | 1060 | manual | - | - | F06 |
+| F06-SSH | run_f01_f22.sh | 1063 | manual | - | - | F06 |
+| F06-SSH | run_f01_f22.sh | 1096 | asserting | - | SSHREC | F06 |
+| F06-SSH | run_f01_f22.sh | 1098 | asserting | - | SSHREC | F06 |
+| F06-SSH | run_f01_f22.sh | 1100 | manual | - | SSHREC | F06 |
+| F06-SSH | run_f01_f22.sh | 1102 | manual | - | SSHREC (proximity) | F06 |
+| F06-SSH | run_f01_f22.sh | 1104 | asserting | - | SSHREC (proximity) | F06 |
+| F07-SFTP-LIST | run_f01_f22.sh | 1600 | asserting | - | - | - |
+| F07-SFTP-SAVE | run_f01_f22.sh | 1612 | asserting | - | - | - |
 | F08-PALETTE | caret_rows.sh | 503 | manual | - | CR0 | F08 |
 | F08-PALETTE | caret_rows.sh | 505 | asserting | - | CR0 | F08 |
 | F08-RUN | caret_rows.sh | 607 | manual | - | - | F08 |
@@ -396,43 +396,43 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F08-RUN | caret_rows.sh | 674 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
 | F08-RUN | caret_rows.sh | 676 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
 | F08-RUN-CTL | caret_rows.sh | 682 | control | - | - | F08 |
-| F09-FIND-FILES | run_f01_f22.sh | 2286 | asserting | - | - | F09 |
-| F09-FROM-TREE | run_f01_f22.sh | 1672 | manual | - | GT (proximity) | - |
-| F09-FROM-TREE | run_f01_f22.sh | 1674 | asserting | - | TR | - |
-| F09-GREP-ROW | run_f01_f22.sh | 1656 | manual | - | - | F09 |
-| F09-GREP-ROW | run_f01_f22.sh | 1658 | asserting | - | GT | F09 |
-| F09-SERVER-GREP | run_f01_f22.sh | 1647 | asserting | - | - | F09 |
-| F09-TREE-RESTORE | run_f01_f22.sh | 1680 | asserting | - | PG | - |
-| F10-DELETE-LINE | run_f01_f22.sh | 1821 | asserting | - | FB (proximity) | F10 |
-| F10-DUPLICATE | run_f01_f22.sh | 1820 | asserting | - | FB (proximity) | F10 |
-| F10-FONT | run_f01_f22.sh | 1869 | manual | - | - | F10 |
-| F10-FONT | run_f01_f22.sh | 1871 | asserting | - | - | F10 |
-| F10-FONT | run_f01_f22.sh | 1873 | asserting | - | - | F10 |
-| F10-FONT-CTL | run_f01_f22.sh | 1875 | control | - | - | F10 |
-| F10-INDENT | run_f01_f22.sh | 1878 | asserting | - | - | F10 |
-| F10-MOVE-DOWN | run_f01_f22.sh | 1818 | asserting | - | FB (proximity) | F10 |
-| F10-MOVE-UNDO | run_f01_f22.sh | 1819 | asserting | - | FB (proximity) | F10 |
-| F10-OUTDENT | run_f01_f22.sh | 1880 | asserting | - | - | F10 |
-| F10-SAF-PICKER | run_f01_f22.sh | 1693 | asserting | - | PG | F10 |
-| F10-WRAP | run_f01_f22.sh | 1845 | manual | - | - | F10 |
-| F10-WRAP | run_f01_f22.sh | 1847 | asserting | - | - | F10 |
-| F10-WRAP | run_f01_f22.sh | 1849 | asserting | - | - | F10 |
-| F10-WRAP-CTL | run_f01_f22.sh | 1851 | control | - | - | F10 |
-| F11-BRACKET | run_f01_f22.sh | 1742 | asserting | - | PRE | ambiguous (F07, F09, F11, R04) |
-| F11-JSON | run_f01_f22.sh | 1738 | asserting | - | PRE | ambiguous (F07, F09, F11, R04) |
-| F11-UNDEFINED | run_f01_f22.sh | 1724 | manual | - | PANEL | ambiguous (F07, F09, F11, R04) |
-| F11-UNDEFINED | run_f01_f22.sh | 1726 | manual | - | PRE | ambiguous (F07, F09, F11, R04) |
-| F11-UNDEFINED | run_f01_f22.sh | 1728 | asserting | - | PRE (proximity) | ambiguous (F07, F09, F11, R04) |
-| F11-UNDEFINED | run_f01_f22.sh | 1730 | asserting | - | PRE (proximity) | ambiguous (F07, F09, F11, R04) |
-| F12-REMOTE-CRLF | run_f01_f22.sh | 1628 | asserting | - | - | ambiguous (F07, F19) |
-| F12-REMOTE-END | run_f01_f22.sh | 1618 | asserting | - | - | ambiguous (F07, F19) |
-| F12-REMOTE-TYPE | run_f01_f22.sh | 1624 | asserting | - | - | ambiguous (F07, F19) |
+| F09-FIND-FILES | run_f01_f22.sh | 2302 | asserting | - | - | F09 |
+| F09-FROM-TREE | run_f01_f22.sh | 1673 | manual | - | GT (proximity) | - |
+| F09-FROM-TREE | run_f01_f22.sh | 1675 | asserting | - | TR | - |
+| F09-GREP-ROW | run_f01_f22.sh | 1657 | manual | - | - | F09 |
+| F09-GREP-ROW | run_f01_f22.sh | 1659 | asserting | - | GT | F09 |
+| F09-SERVER-GREP | run_f01_f22.sh | 1648 | asserting | - | - | F09 |
+| F09-TREE-RESTORE | run_f01_f22.sh | 1681 | asserting | - | PG | - |
+| F10-DELETE-LINE | run_f01_f22.sh | 1837 | asserting | - | FB (proximity) | F10 |
+| F10-DUPLICATE | run_f01_f22.sh | 1836 | asserting | - | FB (proximity) | F10 |
+| F10-FONT | run_f01_f22.sh | 1885 | manual | - | - | F10 |
+| F10-FONT | run_f01_f22.sh | 1887 | asserting | - | - | F10 |
+| F10-FONT | run_f01_f22.sh | 1889 | asserting | - | - | F10 |
+| F10-FONT-CTL | run_f01_f22.sh | 1891 | control | - | - | F10 |
+| F10-INDENT | run_f01_f22.sh | 1894 | asserting | - | - | F10 |
+| F10-MOVE-DOWN | run_f01_f22.sh | 1834 | asserting | - | FB (proximity) | F10 |
+| F10-MOVE-UNDO | run_f01_f22.sh | 1835 | asserting | - | FB (proximity) | F10 |
+| F10-OUTDENT | run_f01_f22.sh | 1896 | asserting | - | - | F10 |
+| F10-SAF-PICKER | run_f01_f22.sh | 1694 | asserting | - | PG | F10 |
+| F10-WRAP | run_f01_f22.sh | 1861 | manual | - | - | F10 |
+| F10-WRAP | run_f01_f22.sh | 1863 | asserting | - | - | F10 |
+| F10-WRAP | run_f01_f22.sh | 1865 | asserting | - | - | F10 |
+| F10-WRAP-CTL | run_f01_f22.sh | 1867 | control | - | - | F10 |
+| F11-BRACKET | run_f01_f22.sh | 1743 | asserting | - | PRE | ambiguous (F07, F09, F11, R04) |
+| F11-JSON | run_f01_f22.sh | 1739 | asserting | - | PRE | ambiguous (F07, F09, F11, R04) |
+| F11-UNDEFINED | run_f01_f22.sh | 1725 | manual | - | PANEL | ambiguous (F07, F09, F11, R04) |
+| F11-UNDEFINED | run_f01_f22.sh | 1727 | manual | - | PRE | ambiguous (F07, F09, F11, R04) |
+| F11-UNDEFINED | run_f01_f22.sh | 1729 | asserting | - | PRE (proximity) | ambiguous (F07, F09, F11, R04) |
+| F11-UNDEFINED | run_f01_f22.sh | 1731 | asserting | - | PRE (proximity) | ambiguous (F07, F09, F11, R04) |
+| F12-REMOTE-CRLF | run_f01_f22.sh | 1629 | asserting | - | - | ambiguous (F07, F19) |
+| F12-REMOTE-END | run_f01_f22.sh | 1619 | asserting | - | - | ambiguous (F07, F19) |
+| F12-REMOTE-TYPE | run_f01_f22.sh | 1625 | asserting | - | - | ambiguous (F07, F19) |
 | F13-C | f13_grammar_rows.sh | 216 | asserting | - | - | F13 |
 | F13-CPP | f13_grammar_rows.sh | 217 | asserting | - | - | F13 |
 | F13-DOCKER | f13_grammar_rows.sh | 219 | asserting | - | - | F13 |
-| F13-GIT-LIST | run_f01_f22.sh | 1633 | asserting | - | - | - |
+| F13-GIT-LIST | run_f01_f22.sh | 1634 | asserting | - | - | - |
 | F13-GO | f13_grammar_rows.sh | 211 | asserting | - | - | F13 |
-| F13-NOGRAMMAR | run_f01_f22.sh | 1750 | asserting | - | PRE | - |
+| F13-NOGRAMMAR | run_f01_f22.sh | 1751 | asserting | - | PRE | - |
 | F13-RS | f13_grammar_rows.sh | 218 | asserting | - | - | F13 |
 | F13-SQL | f13_grammar_rows.sh | 215 | asserting | - | - | F13 |
 | F13-TOML | f13_grammar_rows.sh | 214 | asserting | - | - | F13 |
@@ -443,36 +443,38 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F13BROKEN | f13_grammar_rows.sh | 233 | asserting | - | GRAMMARS_BROKEN | - |
 | F13BROKEN | f13_grammar_rows.sh | 238 | asserting | - | GRAMMARS_BROKEN (proximity) | - |
 | F13CTL | f13_grammar_rows.sh | 259 | control | grammars-absent.patch | GRAMMAR_OFF | - |
-| F14-DEFINITION | run_f01_f22.sh | 1777 | manual | - | SAF_NAMED (proximity) | F14 |
-| F14-DEFINITION | run_f01_f22.sh | 1779 | asserting | - | SAF_NAMED (proximity) | F14 |
-| F14-FORMAT | run_f01_f22.sh | 1809 | manual | - | FM (proximity) | F14 |
-| F14-FORMAT | run_f01_f22.sh | 1811 | manual | - | FB | F14 |
-| F14-FORMAT | run_f01_f22.sh | 1813 | asserting | - | FB | F14 |
-| F14-HOVER | run_f01_f22.sh | 1769 | manual | - | SAF_NAMED (proximity) | F14 |
-| F14-HOVER | run_f01_f22.sh | 1771 | asserting | - | SAF_NAMED (proximity) | F14 |
-| F14-RENAME | run_f01_f22.sh | 1783 | manual | - | SAF_NAMED (proximity) | F14 |
-| F14-RENAME | run_f01_f22.sh | 1787 | manual | - | RDLG | F14 |
-| F14-RENAME | run_f01_f22.sh | 1790 | asserting | - | RDLG | F14 |
-| F15-PREVIEW | run_f01_f22.sh | 1587 | asserting | - | - | ambiguous (F15, F16) |
-| F15-SNIPPET | run_f01_f22.sh | 1795 | asserting | - | RDLG (proximity) | ambiguous (F15, F16) |
-| F15-SNIPPET-B | run_f01_f22.sh | 1798 | asserting | - | RDLG (proximity) | ambiguous (F15, F16) |
-| F16 | run_f01_f22.sh | 1592 | asserting | - | - | - |
+| F14-DEFINITION | run_f01_f22.sh | 1778 | manual | - | SAF_NAMED (proximity) | F14 |
+| F14-DEFINITION | run_f01_f22.sh | 1780 | asserting | - | SAF_NAMED (proximity) | F14 |
+| F14-FORMAT | run_f01_f22.sh | 1825 | manual | - | FM (proximity) | F14 |
+| F14-FORMAT | run_f01_f22.sh | 1827 | manual | - | FB | F14 |
+| F14-FORMAT | run_f01_f22.sh | 1829 | asserting | - | FB | F14 |
+| F14-HOVER | run_f01_f22.sh | 1770 | manual | - | SAF_NAMED (proximity) | F14 |
+| F14-HOVER | run_f01_f22.sh | 1772 | asserting | - | SAF_NAMED (proximity) | F14 |
+| F14-RENAME | run_f01_f22.sh | 1784 | manual | - | SAF_NAMED (proximity) | F14 |
+| F14-RENAME | run_f01_f22.sh | 1788 | manual | - | RDLG | F14 |
+| F14-RENAME | run_f01_f22.sh | 1791 | asserting | - | RDLG | F14 |
+| F15-PREVIEW | run_f01_f22.sh | 1588 | asserting | - | - | ambiguous (F15, F16) |
+| F15-SNIPPET | run_f01_f22.sh | 1803 | manual | - | RDLG (proximity) | ambiguous (F15, F16) |
+| F15-SNIPPET | run_f01_f22.sh | 1805 | asserting | - | RDLG (proximity) | ambiguous (F15, F16) |
+| F15-SNIPPET-B | run_f01_f22.sh | 1811 | manual | - | - | ambiguous (F15, F16) |
+| F15-SNIPPET-B | run_f01_f22.sh | 1813 | asserting | - | - | ambiguous (F15, F16) |
+| F16 | run_f01_f22.sh | 1593 | asserting | - | - | - |
 | F16-PREVIEW-BLOCKS | f16_preview_rows.sh | 82 | asserting | - | - | F16 |
 | F16-PREVIEW-CONTROL | f16_preview_rows.sh | 70 | asserting | - | - | F16 |
 | F16-PREVIEW-ESC | f16_preview_rows.sh | 87 | asserting | - | - | F16 |
 | F16-PREVIEW-HEADING | f16_preview_rows.sh | 76 | asserting | - | - | F16 |
-| F17-SETTINGS | run_f01_f22.sh | 991 | asserting | - | TQB1 (proximity) | ambiguous (F02, F17) |
-| F17-THEME | run_f01_f22.sh | 1004 | manual | - | TQB1 (proximity) | ambiguous (F02, F17) |
-| F17-THEME | run_f01_f22.sh | 1006 | asserting | - | TQB1 (proximity) | ambiguous (F02, F17) |
-| F17-WRAP-ZOOM | run_f01_f22.sh | 1014 | manual | - | - | ambiguous (F02, F17) |
-| F17-WRAP-ZOOM | run_f01_f22.sh | 1016 | asserting | - | - | ambiguous (F02, F17) |
-| F17-WRAP-ZOOM | run_f01_f22.sh | 1018 | asserting | - | - | ambiguous (F02, F17) |
-| F17-WRAP-ZOOM | run_f01_f22.sh | 1020 | asserting | - | - | ambiguous (F02, F17) |
-| F18-BRACKET | run_f01_f22.sh | 1901 | manual | - | BJ | F18 |
-| F18-BRACKET | run_f01_f22.sh | 1903 | asserting | - | BJ (proximity) | F18 |
-| F18-OUTLINE | run_f01_f22.sh | 1920 | manual | - | BJ (proximity) | F18 |
-| F18-OUTLINE | run_f01_f22.sh | 1922 | manual | - | OFP | F18 |
-| F18-OUTLINE | run_f01_f22.sh | 1926 | asserting | - | OFP | F18 |
+| F17-SETTINGS | run_f01_f22.sh | 992 | asserting | - | TQB1 (proximity) | ambiguous (F02, F17) |
+| F17-THEME | run_f01_f22.sh | 1005 | manual | - | TQB1 (proximity) | ambiguous (F02, F17) |
+| F17-THEME | run_f01_f22.sh | 1007 | asserting | - | TQB1 (proximity) | ambiguous (F02, F17) |
+| F17-WRAP-ZOOM | run_f01_f22.sh | 1015 | manual | - | - | ambiguous (F02, F17) |
+| F17-WRAP-ZOOM | run_f01_f22.sh | 1017 | asserting | - | - | ambiguous (F02, F17) |
+| F17-WRAP-ZOOM | run_f01_f22.sh | 1019 | asserting | - | - | ambiguous (F02, F17) |
+| F17-WRAP-ZOOM | run_f01_f22.sh | 1021 | asserting | - | - | ambiguous (F02, F17) |
+| F18-BRACKET | run_f01_f22.sh | 1917 | manual | - | BJ | F18 |
+| F18-BRACKET | run_f01_f22.sh | 1919 | asserting | - | BJ (proximity) | F18 |
+| F18-OUTLINE | run_f01_f22.sh | 1936 | manual | - | BJ (proximity) | F18 |
+| F18-OUTLINE | run_f01_f22.sh | 1938 | manual | - | OFP | F18 |
+| F18-OUTLINE | run_f01_f22.sh | 1942 | asserting | - | OFP | F18 |
 | F19-CRLF | f19_pair.inc.sh | 156 | manual | - | - | F19 |
 | F19-CRLF | f19_pair.inc.sh | 158 | manual | - | - | F19 |
 | F19-CRLF | f19_pair.inc.sh | 160 | manual | - | - | F19 |
@@ -487,15 +489,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F19-LF | f19_pair.inc.sh | 139 | manual | - | - | F19 |
 | F19-LF | f19_pair.inc.sh | 141 | manual | - | - | F19 |
 | F19-LF | f19_pair.inc.sh | 143 | asserting | - | - | F19 |
-| F19-LOCAL-CRLF | run_f01_f22.sh | 1931 | asserting | - | OFP (proximity) | - |
-| F19-WIN1252 | run_f01_f22.sh | 1937 | asserting | - | OFP (proximity) | - |
-| F20-HOTEXIT | run_f01_f22.sh | 1120 | manual | - | FRESH_RC | F20 |
-| F20-HOTEXIT | run_f01_f22.sh | 1122 | manual | - | HT | F20 |
-| F20-HOTEXIT | run_f01_f22.sh | 1124 | asserting | - | HT (proximity) | F20 |
-| F20-HOTEXIT-TAB | run_f01_f22.sh | 1141 | manual | - | FRESH_RC | F20 |
-| F20-HOTEXIT-TAB | run_f01_f22.sh | 1143 | manual | - | FRESH_RC (proximity) | F20 |
-| F20-HOTEXIT-TAB | run_f01_f22.sh | 1145 | asserting | - | FRESH_RC (proximity) | F20 |
-| F20-HOTEXIT-TAB-CTL | run_f01_f22.sh | 1147 | control | - | FRESH_RC (proximity) | F20 |
+| F19-LOCAL-CRLF | run_f01_f22.sh | 1947 | asserting | - | OFP (proximity) | - |
+| F19-WIN1252 | run_f01_f22.sh | 1953 | asserting | - | OFP (proximity) | - |
+| F20-HOTEXIT | run_f01_f22.sh | 1121 | manual | - | FRESH_RC | F20 |
+| F20-HOTEXIT | run_f01_f22.sh | 1123 | manual | - | HT | F20 |
+| F20-HOTEXIT | run_f01_f22.sh | 1125 | asserting | - | HT (proximity) | F20 |
+| F20-HOTEXIT-TAB | run_f01_f22.sh | 1142 | manual | - | FRESH_RC | F20 |
+| F20-HOTEXIT-TAB | run_f01_f22.sh | 1144 | manual | - | FRESH_RC (proximity) | F20 |
+| F20-HOTEXIT-TAB | run_f01_f22.sh | 1146 | asserting | - | FRESH_RC (proximity) | F20 |
+| F20-HOTEXIT-TAB-CTL | run_f01_f22.sh | 1148 | control | - | FRESH_RC (proximity) | F20 |
 | F20-ROTATE-RESUME | rotate_rows.sh | 301 | asserting | - | FRESH_RC | F20 |
 | F20-ROTATE-RESUME | rotate_rows.sh | 303 | asserting | - | KP | F20 |
 | F20-ROTATE-RESUME | rotate_rows.sh | 305 | asserting | - | KP (proximity) | F20 |
@@ -513,9 +515,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F20-ROTATE-RESUME-TAB | rotate_rows.sh | 382 | asserting | - | FRESH_RC (proximity) | F20 |
 | F20-ROTATE-RESUME-TAB | rotate_rows.sh | 384 | asserting | - | FRESH_RC (proximity) | F20 |
 | F20-ROTATE-RESUME-TAB-CTL | rotate_rows.sh | 386 | control | - | FRESH_RC (proximity) | F20 |
-| F20-SETTINGS-RESTORE | run_f01_f22.sh | 994 | asserting | - | TQB1 (proximity) | F20 |
-| F21-ABI | run_f01_f22.sh | 868 | asserting | - | FRESH_RC (proximity) | F21 |
-| F21-LOGTAG | run_f01_f22.sh | 866 | asserting | - | FRESH_RC (proximity) | F21 |
+| F20-SETTINGS-RESTORE | run_f01_f22.sh | 995 | asserting | - | TQB1 (proximity) | F20 |
+| F21-ABI | run_f01_f22.sh | 869 | asserting | - | FRESH_RC (proximity) | F21 |
+| F21-LOGTAG | run_f01_f22.sh | 867 | asserting | - | FRESH_RC (proximity) | F21 |
 | FIXTURE | r11a_hunk_rows.sh | 137 | asserting | - | - | - |
 | FIXTURE | r11a_hunk_rows.sh | 139 | asserting | - | - | - |
 | FIXTURE2 | r11a_hunk_rows.sh | 271 | asserting | - | - | - |
@@ -826,7 +828,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PICKER-URI-USE | picker_initial_uri_probe.sh | 123 | manual | - | - | - |
 | PREFLIGHT | preview_scale.sh | 63 | asserting | - | - | - |
 | PREFLIGHT | preview_scale.sh | 65 | asserting | - | - | - |
-| PREREQ-SSH | run_f01_f22.sh | 1597 | asserting | - | - | - |
+| PREREQ-SSH | run_f01_f22.sh | 1598 | asserting | - | - | - |
 | PTY0 | pty_rows.sh | 195 | asserting | - | - | - |
 | PTY0a | pty_rows.sh | 216 | manual | - | HN | - |
 | PTY0a-hw | pty_rows.sh | 219 | manual | - | HN | - |
@@ -946,57 +948,57 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R-UPG1 | qa_release.sh | 74 | asserting | - | - | - |
 | R-UPG2 | qa_release.sh | 69 | asserting | - | FRESH_OK (proximity) | - |
 | R-UPG3 | qa_release.sh | 70 | asserting | - | - | - |
-| R01-SAF-12MB | run_f01_f22.sh | 1573 | asserting | - | - | R01a |
-| R01-SAF-12MB-TEXT | run_f01_f22.sh | 1579 | manual | - | - | R01a |
-| R01-SAF-12MB-TEXT | run_f01_f22.sh | 1581 | manual | - | - | R01a |
-| R01-SAF-2MB | run_f01_f22.sh | 1551 | asserting | - | - | R01a |
-| R01-SAF-OPEN | run_f01_f22.sh | 1490 | asserting | - | - | R01a |
-| R01-SAF-OPEN | run_f01_f22.sh | 1492 | asserting | - | - | R01a |
-| R01-SAF-OPEN | run_f01_f22.sh | 1494 | manual | - | - | R01a |
-| R01B-FIND | run_f01_f22.sh | 2062 | manual | - | FBF (proximity) | R01b |
-| R01B-FIND | run_f01_f22.sh | 2064 | asserting | - | VFLN | R01b |
-| R01B-FIND-ANSWER | run_f01_f22.sh | 2018 | manual | - | - | - |
-| R01B-FIND-ANSWER | run_f01_f22.sh | 2033 | manual | - | ANRC0 | - |
-| R01B-FIND-ANSWER | run_f01_f22.sh | 2038 | asserting | - | ANRC0 | - |
-| R01B-FIND-FLOOR | run_f01_f22.sh | 2019 | manual | - | - | - |
-| R01B-FIND-FLOOR | run_f01_f22.sh | 2036 | manual | - | ANRC0 | - |
-| R01B-FIND-FLOOR | run_f01_f22.sh | 2043 | asserting | - | FBF | - |
-| R01B-GOTO | run_f01_f22.sh | 1957 | manual | - | - | R01b |
-| R01B-GOTO | run_f01_f22.sh | 1959 | asserting | - | - | R01b |
-| R01B-GOTO | run_f01_f22.sh | 1961 | manual | - | - | R01b |
-| R01B-MODE | run_f01_f22.sh | 1966 | asserting | - | - | R01b |
-| R01B-REFUSED | run_f01_f22.sh | 2106 | manual | - | - | R01b |
-| R01B-REFUSED | run_f01_f22.sh | 2108 | manual | - | RO1 | R01b |
-| R01B-REFUSED | run_f01_f22.sh | 2110 | asserting | - | RFCH | R01b |
-| R01B-SCROLL | run_f01_f22.sh | 1994 | manual | - | SC_MARK (proximity) | R01b |
-| R01B-SCROLL | run_f01_f22.sh | 1996 | manual | - | SC_MARK (proximity) | R01b |
-| R01B-SCROLL | run_f01_f22.sh | 1998 | asserting | - | SC_MARK (proximity) | R01b |
-| R01B-SCROLL | run_f01_f22.sh | 2000 | asserting | - | SC_MARK (proximity) | R01b |
-| R01B-TAIL | run_f01_f22.sh | 2074 | manual | - | VFLN (proximity) | R01b |
-| R01B-TAIL | run_f01_f22.sh | 2076 | asserting | - | VFLN (proximity) | R01b |
-| R01B-TRUNC | run_f01_f22.sh | 1971 | manual | - | - | R01b |
-| R01B-TRUNC | run_f01_f22.sh | 1973 | asserting | - | - | R01b |
-| R01a | run_f01_f22.sh | 1610 | asserting | - | - | - |
+| R01-SAF-12MB | run_f01_f22.sh | 1574 | asserting | - | - | R01a |
+| R01-SAF-12MB-TEXT | run_f01_f22.sh | 1580 | manual | - | - | R01a |
+| R01-SAF-12MB-TEXT | run_f01_f22.sh | 1582 | manual | - | - | R01a |
+| R01-SAF-2MB | run_f01_f22.sh | 1552 | asserting | - | - | R01a |
+| R01-SAF-OPEN | run_f01_f22.sh | 1491 | asserting | - | - | R01a |
+| R01-SAF-OPEN | run_f01_f22.sh | 1493 | asserting | - | - | R01a |
+| R01-SAF-OPEN | run_f01_f22.sh | 1495 | manual | - | - | R01a |
+| R01B-FIND | run_f01_f22.sh | 2078 | manual | - | FBF (proximity) | R01b |
+| R01B-FIND | run_f01_f22.sh | 2080 | asserting | - | VFLN | R01b |
+| R01B-FIND-ANSWER | run_f01_f22.sh | 2034 | manual | - | - | - |
+| R01B-FIND-ANSWER | run_f01_f22.sh | 2049 | manual | - | ANRC0 | - |
+| R01B-FIND-ANSWER | run_f01_f22.sh | 2054 | asserting | - | ANRC0 | - |
+| R01B-FIND-FLOOR | run_f01_f22.sh | 2035 | manual | - | - | - |
+| R01B-FIND-FLOOR | run_f01_f22.sh | 2052 | manual | - | ANRC0 | - |
+| R01B-FIND-FLOOR | run_f01_f22.sh | 2059 | asserting | - | FBF | - |
+| R01B-GOTO | run_f01_f22.sh | 1973 | manual | - | - | R01b |
+| R01B-GOTO | run_f01_f22.sh | 1975 | asserting | - | - | R01b |
+| R01B-GOTO | run_f01_f22.sh | 1977 | manual | - | - | R01b |
+| R01B-MODE | run_f01_f22.sh | 1982 | asserting | - | - | R01b |
+| R01B-REFUSED | run_f01_f22.sh | 2122 | manual | - | - | R01b |
+| R01B-REFUSED | run_f01_f22.sh | 2124 | manual | - | RO1 | R01b |
+| R01B-REFUSED | run_f01_f22.sh | 2126 | asserting | - | RFCH | R01b |
+| R01B-SCROLL | run_f01_f22.sh | 2010 | manual | - | SC_MARK (proximity) | R01b |
+| R01B-SCROLL | run_f01_f22.sh | 2012 | manual | - | SC_MARK (proximity) | R01b |
+| R01B-SCROLL | run_f01_f22.sh | 2014 | asserting | - | SC_MARK (proximity) | R01b |
+| R01B-SCROLL | run_f01_f22.sh | 2016 | asserting | - | SC_MARK (proximity) | R01b |
+| R01B-TAIL | run_f01_f22.sh | 2090 | manual | - | VFLN (proximity) | R01b |
+| R01B-TAIL | run_f01_f22.sh | 2092 | asserting | - | VFLN (proximity) | R01b |
+| R01B-TRUNC | run_f01_f22.sh | 1987 | manual | - | - | R01b |
+| R01B-TRUNC | run_f01_f22.sh | 1989 | asserting | - | - | R01b |
+| R01a | run_f01_f22.sh | 1611 | asserting | - | - | - |
 | R03-DELOPEN | r03_tab_rows.sh | 274 | asserting | - | - | - |
 | R03-DELOPEN-SAY | r03_tab_rows.sh | 282 | asserting | - | - | - |
 | R03-EXPAND | r03_tab_rows.sh | 239 | asserting | - | - | - |
 | R03-TABRENAME | r03_tab_rows.sh | 228 | asserting | - | - | - |
-| R04 | run_f01_f22.sh | 1635 | asserting | - | - | - |
-| R05-CLOSE | run_f01_f22.sh | 1214 | asserting | - | - | R05 |
-| R05-COPYMODE | run_f01_f22.sh | 1212 | asserting | - | - | R05 |
-| R05-CTRLC | run_f01_f22.sh | 1232 | control | - | - | R05 |
-| R05-CTRLC | run_f01_f22.sh | 1234 | manual | - | - | R05 |
-| R05-CTRLC | run_f01_f22.sh | 1254 | control | - | - | R05 |
-| R05-CTRLC | run_f01_f22.sh | 1256 | manual | - | - | R05 |
-| R05-CTRLC | run_f01_f22.sh | 1258 | control | - | - | R05 |
-| R05-SECOND | run_f01_f22.sh | 1208 | asserting | - | - | R05 |
+| R04 | run_f01_f22.sh | 1636 | asserting | - | - | - |
+| R05-CLOSE | run_f01_f22.sh | 1215 | asserting | - | - | R05 |
+| R05-COPYMODE | run_f01_f22.sh | 1213 | asserting | - | - | R05 |
+| R05-CTRLC | run_f01_f22.sh | 1233 | control | - | - | R05 |
+| R05-CTRLC | run_f01_f22.sh | 1235 | manual | - | - | R05 |
+| R05-CTRLC | run_f01_f22.sh | 1255 | control | - | - | R05 |
+| R05-CTRLC | run_f01_f22.sh | 1257 | manual | - | - | R05 |
+| R05-CTRLC | run_f01_f22.sh | 1259 | control | - | - | R05 |
+| R05-SECOND | run_f01_f22.sh | 1209 | asserting | - | - | R05 |
 | R05-SEL | r05_copy_rows.sh | 122 | manual | - | - | - |
 | R05-SEL | r05_copy_rows.sh | 132 | asserting | - | - | - |
-| R05-SWITCH | run_f01_f22.sh | 1210 | asserting | - | - | R05 |
+| R05-SWITCH | run_f01_f22.sh | 1211 | asserting | - | - | R05 |
 | R06-CARET | caret_rows.sh | 1166 | manual | - | EP (proximity) | R06 |
 | R06-CARET | caret_rows.sh | 1169 | manual | - | EP (proximity) | R06 |
 | R06-CARET | caret_rows.sh | 1172 | manual | - | EP (proximity) | R06 |
-| R06-CARET | caret_rows.sh | 1192 | asserting | - | - | R06 |
+| R06-CARET | caret_rows.sh | 1199 | asserting | - | - | R06 |
 | R06-CARET-PANES | caret_rows.sh | 929 | manual | - | - | R06 |
 | R06-CARET-PANES | caret_rows.sh | 952 | manual | - | - | R06 |
 | R06-CARET-PANES | caret_rows.sh | 954 | asserting | - | - | R06 |
@@ -1027,11 +1029,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R06-SPLIT-MIRROR | caret_rows.sh | 865 | asserting | - | EDZ (proximity; the row reads ANRROW) | R06 |
 | R06-SPLIT-MIRROR | caret_rows.sh | 867 | asserting | - | EDZ (proximity; the row reads ANRROW) | R06 |
 | R06-SPLIT-MIRROR-CTL | caret_rows.sh | 869 | control | - | EDZ (proximity; the row reads ANRROW) | R06 |
-| R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1194 | manual | - | - | R06 |
-| R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1196 | manual | - | - | R06 |
-| R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1198 | manual | - | - | R06 |
-| R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1200 | asserting | - | - | R06 |
-| R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1202 | asserting | - | - | R06 |
+| R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1195 | manual | - | - | R06 |
+| R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1197 | manual | - | - | R06 |
+| R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1199 | manual | - | - | R06 |
+| R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1201 | asserting | - | - | R06 |
+| R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1203 | asserting | - | - | R06 |
 | R06-TERMINAL | caret_rows.sh | 1052 | asserting | - | - | R06 |
 | R06-TERMINAL | caret_rows.sh | 1067 | asserting | - | - | R06 |
 | R06-TERMINAL | caret_rows.sh | 1069 | manual | - | - | R06 |
@@ -1041,18 +1043,20 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R06-TOGGLE-RAPID | caret_rows.sh | 1032 | asserting | - | - | R06 |
 | R06-TOGGLE-RAPID | caret_rows.sh | 1034 | asserting | - | - | R06 |
 | R06-TOGGLE-RAPID | caret_rows.sh | 1036 | asserting | - | - | R06 |
-| R06-TYPE-AFTER-CLOSE | caret_rows.sh | 1211 | asserting | - | - | R06 |
+| R06-TYPE-AFTER-CLOSE | caret_rows.sh | 1222 | asserting | - | - | R06 |
 | R06-TYPE-AFTER-TOGGLE | caret_rows.sh | 1167 | manual | - | EP (proximity) | R06 |
 | R06-TYPE-AFTER-TOGGLE | caret_rows.sh | 1170 | manual | - | EP (proximity) | R06 |
 | R06-TYPE-AFTER-TOGGLE | caret_rows.sh | 1173 | manual | - | EP (proximity) | R06 |
-| R06-TYPE-AFTER-TOGGLE | caret_rows.sh | 1187 | asserting | - | - | R06 |
-| R06-TYPE-LEFT | caret_rows.sh | 1203 | manual | - | - | R06 |
-| R06-TYPE-LEFT | caret_rows.sh | 1205 | asserting | - | - | R06 |
-| R06-TYPE-LEFT | caret_rows.sh | 1207 | asserting | - | - | R06 |
-| R06-TYPE-PANE-CTL | caret_rows.sh | 1209 | control | - | - | R06 |
-| R06-TYPE-RIGHT | caret_rows.sh | 1195 | manual | - | - | R06 |
-| R06-TYPE-RIGHT | caret_rows.sh | 1197 | asserting | - | - | R06 |
-| R06-TYPE-RIGHT | caret_rows.sh | 1199 | asserting | - | - | R06 |
+| R06-TYPE-AFTER-TOGGLE | caret_rows.sh | 1194 | asserting | - | - | R06 |
+| R06-TYPE-LEFT | caret_rows.sh | 1212 | manual | - | - | R06 |
+| R06-TYPE-LEFT | caret_rows.sh | 1214 | manual | - | - | R06 |
+| R06-TYPE-LEFT | caret_rows.sh | 1216 | asserting | - | - | R06 |
+| R06-TYPE-LEFT | caret_rows.sh | 1218 | asserting | - | - | R06 |
+| R06-TYPE-PANE-CTL | caret_rows.sh | 1220 | control | - | - | R06 |
+| R06-TYPE-RIGHT | caret_rows.sh | 1202 | manual | - | - | R06 |
+| R06-TYPE-RIGHT | caret_rows.sh | 1204 | manual | - | - | R06 |
+| R06-TYPE-RIGHT | caret_rows.sh | 1206 | asserting | - | - | R06 |
+| R06-TYPE-RIGHT | caret_rows.sh | 1208 | asserting | - | - | R06 |
 | R06-TYPED-CTL | caret_rows.sh | 871 | control | - | EDZ (proximity; the row reads ANRROW) | R06 |
 | R06-UNDO | caret_rows.sh | 970 | manual | - | - | R06 |
 | R06-UNDO | caret_rows.sh | 972 | manual | - | - | R06 |
@@ -1064,14 +1068,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R07-ESC | r07_rows.sh | 96 | asserting | - | - | R07 |
 | R07-MULTI-TYPE | r07_rows.sh | 84 | asserting | - | - | R07 |
 | R07-MULTI-UNDO | r07_rows.sh | 86 | asserting | - | - | R07 |
-| R08-CTRLK-SHELL | run_f01_f22.sh | 2300 | control | - | - | R08 |
-| R08-KEYBINDINGS | run_f01_f22.sh | 2304 | asserting | - | - | R08 |
-| R08-KEYBINDINGS-PRE | run_f01_f22.sh | 2309 | asserting | - | - | R08 |
-| R08-REMOVE-DEFAULT | run_f01_f22.sh | 2322 | asserting | - | R8NB | R08 |
-| R08-REMOVE-DEFAULT | run_f01_f22.sh | 2324 | manual | - | R8NB (proximity) | R08 |
-| R08-RESTORED | run_f01_f22.sh | 2333 | asserting | - | R8RB | R08 |
-| R08-RESTORED | run_f01_f22.sh | 2335 | manual | - | R8RB (proximity) | R08 |
-| R08-USER-BINDING | run_f01_f22.sh | 2311 | asserting | - | - | R08 |
+| R08-CTRLK-SHELL | run_f01_f22.sh | 2316 | control | - | - | R08 |
+| R08-KEYBINDINGS | run_f01_f22.sh | 2320 | asserting | - | - | R08 |
+| R08-KEYBINDINGS-PRE | run_f01_f22.sh | 2325 | asserting | - | - | R08 |
+| R08-REMOVE-DEFAULT | run_f01_f22.sh | 2338 | asserting | - | R8NB | R08 |
+| R08-REMOVE-DEFAULT | run_f01_f22.sh | 2340 | manual | - | R8NB (proximity) | R08 |
+| R08-RESTORED | run_f01_f22.sh | 2349 | asserting | - | R8RB | R08 |
+| R08-RESTORED | run_f01_f22.sh | 2351 | manual | - | R8RB (proximity) | R08 |
+| R08-USER-BINDING | run_f01_f22.sh | 2327 | asserting | - | - | R08 |
 | R09-BYTES-CRLF | replace_bytes_rows.sh | 93 | manual | - | - | R09 |
 | R09-BYTES-CRLF | replace_bytes_rows.sh | 111 | asserting | - | - | R09 |
 | R09-CASE | replace_bytes_rows.sh | 96 | manual | - | - | R09 |
@@ -1080,8 +1084,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R09-MULTI | replace_bytes_rows.sh | 134 | asserting | - | - | R09 |
 | R09-NOMATCH | replace_bytes_rows.sh | 94 | manual | - | - | R09 |
 | R09-NOMATCH | replace_bytes_rows.sh | 121 | asserting | - | - | R09 |
-| R09-REPLACE | run_f01_f22.sh | 2291 | asserting | - | - | R09 |
-| R09-UNDO | run_f01_f22.sh | 2293 | asserting | - | - | R09 |
+| R09-REPLACE | run_f01_f22.sh | 2307 | asserting | - | - | R09 |
+| R09-UNDO | run_f01_f22.sh | 2309 | asserting | - | - | R09 |
 | R09-UNDO-STACK | replace_bytes_rows.sh | 97 | manual | - | - | R09 |
 | R09-UNDO-STACK | replace_bytes_rows.sh | 174 | manual | - | - | R09 |
 | R09-UNDO-STACK | replace_bytes_rows.sh | 183 | asserting | - | - | R09 |
@@ -1298,10 +1302,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | T04-VISUAL | r04_rows.sh | 217 | manual | - | - | R04 |
 | TA1 | qa_touch.sh | 434 | asserting | - | - | - |
 | TA2 | qa_touch.sh | 438 | asserting | - | - | - |
-| TABS-NEW-IN-VIEW | run_f01_f22.sh | 2386 | asserting | - | P5 (proximity) | F01 |
-| TABS-NINTH | run_f01_f22.sh | 2352 | manual | - | TREE_ROW | F01 |
-| TABS-NINTH | run_f01_f22.sh | 2382 | manual | - | P5 | F01 |
-| TABS-NINTH | run_f01_f22.sh | 2382 | asserting | - | P5 | F01 |
+| TABS-NEW-IN-VIEW | run_f01_f22.sh | 2402 | asserting | - | P5 (proximity) | F01 |
+| TABS-NINTH | run_f01_f22.sh | 2368 | manual | - | TREE_ROW | F01 |
+| TABS-NINTH | run_f01_f22.sh | 2398 | manual | - | P5 | F01 |
+| TABS-NINTH | run_f01_f22.sh | 2398 | asserting | - | P5 | F01 |
 | TABX1 | qa_touch.sh | 413 | asserting | - | N1D | - |
 | TEP-ACCESS | terminal_exec_probe.sh | 236 | asserting | - | - | F06 |
 | TEP-CWD-ROOT | terminal_exec_probe.sh | 249 | asserting | - | - | F06 |
@@ -1350,8 +1354,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERMRESIZE1-CTL | qa_touch.sh | 462 | control | - | - | F06 |
 | TERMSCROLL-DOWN | term_scroll_rows.sh | 87 | asserting | - | - | F06 |
 | TERMSCROLL-UP | term_scroll_rows.sh | 92 | asserting | - | - | F06 |
-| TREE | run_f01_f22.sh | 2353 | manual | - | TREE_ROW | - |
-| TREE | run_f01_f22.sh | 2383 | asserting | - | P5 | - |
+| TREE | run_f01_f22.sh | 2369 | manual | - | TREE_ROW | - |
+| TREE | run_f01_f22.sh | 2399 | asserting | - | P5 | - |
 | TS-COMPLETE | ts_rows.sh | 199 | manual | - | - | - |
 | TS-COMPLETE | ts_rows.sh | 201 | asserting | - | RHIT | - |
 | TS-COMPLETE | ts_rows.sh | 203 | asserting | - | RHIT (proximity) | - |

@@ -1183,6 +1183,13 @@ CAREL1R=$(tlines | grep -E 'KeyPort.*caret pane=L' | tail -1)
 ctrl 1; sleep 2
 CAREL0L=$(grep -E 'KeyPort.*caret pane=L' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
 tmark; txt "cc"; sleep 1; texts s42 >/dev/null; T3=$(grep -c 'cc' $OUT/s42.xml); shot 40-notap
+# THE EDITOR NODE HAS TO HAVE SAID SOMETHING BEFORE THESE TWO ROWS COUNT. It publishes its buffer as the node's text
+# because it is an editable view - a property of io.github.rosemoe.sora.widget.CodeEditor, not a decision this harness made:
+# DSH's dump on this build carries text="MARK1797726340" beside content-desc="Code editor" on one node. If a future change
+# stops that exposure, the 'bb'/'cc' counts read 0 while the verdict comes from the caret line, so a PASS would carry an
+# evidence cell contradicting itself and a FAIL would blame the product for a buffer no reader could see.
+EDT41=$(text_attrs_node "$OUT/s41.xml" io.github.rosemoe.sora.widget.CodeEditor "$OUT/s41.edtattr" 2>/dev/null)
+EDT42=$(text_attrs_node "$OUT/s42.xml" io.github.rosemoe.sora.widget.CodeEditor "$OUT/s42.edtattr" 2>/dev/null)
 CAREL1L=$(tlines | grep -E 'KeyPort.*caret pane=L' | tail -1)
 res_guarded R06-TYPE-AFTER-TOGGLE "typing right after Ctrl+backslash reaches editor (no tap)" $([ -n "$S40" ] && [ "$S40" != 'Ln 1, Col 5' ] && echo 1 || echo 0) "status after typing aa: $S40 (changed from Col 5 = typing reached an editor; see 40-notap.png)"
 # WHAT AN OLDER BUILD DID IS HISTORY, NOT EVIDENCE. This cell used to end "v0.28.5 screenshot showed aabbccbase = caret
@@ -1191,7 +1198,9 @@ res_guarded R06-TYPE-AFTER-TOGGLE "typing right after Ctrl+backslash reaches edi
 # same defect as a cell that names no artifact: it says something the run did not measure. The history lives here.
 res_guarded R06-CARET "split toggle keeps the caret (typed text lands at the end: baseaa, status Col 7)" $([ "$S40" = 'Ln 1, Col 7' ] && echo 1 || echo 0) "status $S40 after the typing reached the editor, which is the end of the typed text (s40.xml)"
 TPR=$(r06_type_pane_ok "$CAREL0R" "$CAREL1R" R 2)
-if [ "$TPR" = 2 ]; then
+if [ -z "$EDT41" ]; then
+  resn R06-TYPE-RIGHT "typing after Ctrl+2 reaches editor (no tap)" "the editor node (io.github.rosemoe.sora.widget.CodeEditor) published no text in s41.xml, so neither the 'bb' count nor the caret line says whether the typing landed: there was no buffer to read (attribute seen: $(cat "$OUT/s41.edtattr" 2>/dev/null))"
+elif [ "$TPR" = 2 ]; then
   resn R06-TYPE-RIGHT "typing after Ctrl+2 reaches editor (no tap)" "no caret line on one side of the typing: before it '${CAREL0R:-none}', after it '${CAREL1R:-none}', so this row cannot say which pane took the two characters ('bb' nodes on screen: $T2; s41.xml). The count alone cannot answer it - both panes mirror one document, so the word is in the dump whichever pane received it"
 elif [ "$TPR" = 0 ]; then
   res_guarded R06-TYPE-RIGHT "typing after Ctrl+2 reaches editor (no tap)" 0 "the right pane's own column did not advance by the two characters typed: pane=R col $(r06_caret_cols "$CAREL0R" R) before the typing, $(r06_caret_cols "$CAREL1R" R) after it, while the row typed 'bb'. The 'bb' nodes are on screen ($T2 in s41.xml) either way, which is exactly why the count could not decide: a Ctrl+2 that moved focus and one that did nothing both leave the word in a mirrored split"
@@ -1199,7 +1208,9 @@ else
   res_guarded R06-TYPE-RIGHT "typing after Ctrl+2 reaches editor (no tap)" 1 "pane=R col $(r06_caret_cols "$CAREL0R" R) -> $(r06_caret_cols "$CAREL1R" R), which is the two characters typed, so the keystrokes reached the right pane's own caret; pane=L col $(r06_caret_cols "$CAREL1R" L) on the same settle ('bb' nodes $T2 in s41.xml, which the other pane would also show, so the column is the witness and the count is corroboration)"
 fi
 TPL=$(r06_type_pane_ok "$CAREL0L" "$CAREL1L" L 2)
-if [ "$TPL" = 2 ]; then
+if [ -z "$EDT42" ]; then
+  resn R06-TYPE-LEFT "typing after Ctrl+1 reaches editor (no tap)" "the editor node (io.github.rosemoe.sora.widget.CodeEditor) published no text in s42.xml, so neither the 'cc' count nor the caret line says whether the typing landed: there was no buffer to read (attribute seen: $(cat "$OUT/s42.edtattr" 2>/dev/null))"
+elif [ "$TPL" = 2 ]; then
   resn R06-TYPE-LEFT "typing after Ctrl+1 reaches editor (no tap)" "no caret line on one side of the typing: before it '${CAREL0L:-none}', after it '${CAREL1L:-none}', so this row cannot say which pane took the two characters ('cc' nodes on screen: $T3; s42.xml)"
 elif [ "$TPL" = 0 ]; then
   res_guarded R06-TYPE-LEFT "typing after Ctrl+1 reaches editor (no tap)" 0 "the left pane's own column did not advance by the two characters typed: pane=L col $(r06_caret_cols "$CAREL0L" L) before the typing, $(r06_caret_cols "$CAREL1L" L) after it, while the row typed 'cc' after Ctrl+1. The 'cc' nodes are on screen ($T3 in s42.xml) either way, so a Ctrl+1 that returned focus and one that did not both leave the word in a mirrored split"

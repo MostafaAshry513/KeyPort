@@ -17,7 +17,8 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
 . "$(dirname "$0")/lib/panel.inc.sh"   # ensure_panel/ensure_hidden: the panel is a toggle, so read it
 . "$(dirname "$0")/lib/precondition.inc.sh"   # one predicate for "this row could not see its subject"   # the one copy of the ANR-dialog suppression: put, read back, ledger
-. "$(dirname "$0")/lib/ready.inc.sh"   # the one copy of the cold-start wait: the editor took a character, document empty
+. "$(dirname "$0")/lib/ready.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"   # text_attrs_node(): the editor node's published text, quote-aware, so an empty read is a fact and not a blank   # the one copy of the cold-start wait: the editor took a character, document empty
 
 # THE HELPERS THIS SCRIPT'S SSHKEY ROUTES NEED. lib/sshkey.inc.sh reads the terminal panel state through ensure_panel /
 # ensure_hidden instead of pressing Ctrl+J and Ctrl+` blind, so the lib and the assertion have to be here, at top level,
@@ -1792,10 +1793,25 @@ fi
 # F15 snippet tab stops: for<Tab> n<Tab> xs
 snp() { shot "$1"; texts "d$1" >/dev/null; echo "$1: $(grep -o 'Ln [0-9]*, Col [0-9]*' $OUT/d$1.xml | head -1) size $(wc -c < $OUT/d$1.xml)" >> "$OUT/f15-diag.txt"; }; : > "$OUT/f15-diag.txt"
 saf_open snp.py 4; adb shell input tap 400 700; sleep 1; CE; txt "for"; key tab; sleep 1; snp 85a-expanded; txt "n"; sleep 1; snp 85b-typed-n; key tab; sleep 1; snp 85c-second-tab; txt "xs"; sleep 1; snp 85d-typed-xs; shot 85-snippet
-SN=$(texts s85 | grep -c 'for n in xs'); res F15-SNIPPET "snippet: for<Tab>, n, Tab, xs gives 'for n in xs:'" $([ "$SN" -gt 0 ] && echo 1 || echo 0) "nodes: $SN"
+# THE EDITOR NODE HAS TO HAVE SAID SOMETHING BEFORE THIS ROW COUNTS. It publishes its buffer as the node's text because
+# it is an editable view, and that is a property of io.github.rosemoe.sora.widget.CodeEditor rather than a decision this
+# harness made: DSH's dump on this build carries text="MARK1797726340" beside content-desc="Code editor" on one node. If
+# a future change stops that exposure, a count of 0 reads as "the snippet did not expand" when the reader simply saw no
+# text - so the empty read is NO-SIGNAL naming the node, never a FAIL about a marker it never saw.
+EDT85=$(text_attrs_node "$OUT/s85.xml" io.github.rosemoe.sora.widget.CodeEditor "$OUT/s85.edtattr" 2>/dev/null)
+if [ -z "$EDT85" ]; then
+  resn F15-SNIPPET "snippet: for<Tab>, n, Tab, xs gives 'for n in xs:'" "the editor node (io.github.rosemoe.sora.widget.CodeEditor) published no text in s85.xml, so a count of 0 says nothing about the snippet: there was no buffer for the reader to read (attribute seen: $(cat "$OUT/s85.edtattr" 2>/dev/null))"
+else
+  SN=$(texts s85 | grep -c 'for n in xs'); res F15-SNIPPET "snippet: for<Tab>, n, Tab, xs gives 'for n in xs:'" $([ "$SN" -gt 0 ] && echo 1 || echo 0) "nodes: $SN (editor text ${#EDT85} chars, attr $(cat "$OUT/s85.edtattr" 2>/dev/null))"
+fi
 # F15 variant B: same keys through `input keyevent` (not `input text`) to tell injection from product; NUL check on the dump
 dl snp2.py '\n'; saf_open snp2.py 4; adb shell input tap 400 700; sleep 1; CE; txt "for"; key tab; sleep 1; adb shell input keyevent 42; sleep 1; snp 86a-B-typed-n; key tab; sleep 1; adb shell input keyevent 52 47; sleep 1; snp 86b-B-typed-xs
-SB=$(texts s86b >/dev/null; grep -c 'for n in xs' $OUT/d86b-B-typed-xs.xml); res F15-SNIPPET-B "variant B (keyevents n, Tab, x s) gives 'for n in xs:' (injection vs product)" $([ "$SB" -gt 0 ] && echo 1 || echo 0) "nodes: $SB; dump bytes $(wc -c < $OUT/d86b-B-typed-xs.xml)"
+EDT86=$(text_attrs_node "$OUT/d86b-B-typed-xs.xml" io.github.rosemoe.sora.widget.CodeEditor "$OUT/d86b.edtattr" 2>/dev/null)
+if [ -z "$EDT86" ]; then
+  resn F15-SNIPPET-B "variant B (keyevents n, Tab, x s) gives 'for n in xs:' (injection vs product)" "the editor node (io.github.rosemoe.sora.widget.CodeEditor) published no text in d86b-B-typed-xs.xml, so the keyevent leg cannot be told from a leg the reader could not see: no buffer was readable (attribute seen: $(cat "$OUT/d86b.edtattr" 2>/dev/null))"
+else
+  SB=$(texts s86b >/dev/null; grep -c 'for n in xs' $OUT/d86b-B-typed-xs.xml); res F15-SNIPPET-B "variant B (keyevents n, Tab, x s) gives 'for n in xs:' (injection vs product)" $([ "$SB" -gt 0 ] && echo 1 || echo 0) "nodes: $SB; dump bytes $(wc -c < $OUT/d86b-B-typed-xs.xml); editor text ${#EDT86} chars"
+fi
 # F14 format: Alt+Shift+F on x=1 gives x = 1
 dl fmt.py 'x=1\ny  =  2\n'; saf_open fmt.py 4; adb shell input tap 400 700; sleep 1
 # This row read the screen ONCE, ten seconds after the keystroke, and it came back 0 here and 1 on 849cc4e with the same

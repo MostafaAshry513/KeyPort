@@ -143,8 +143,8 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F12 git on the server: 11 ids, 19 emissions
 - F13 extra grammars: 11 ids, 11 emissions
 - F14 Python LSP: 4 ids, 10 emissions
-- F15 snippets with tab stops: 3 ids, 3 emissions
-- F16 markdown preview: 7 ids, 7 emissions
+- F15 snippets with tab stops: 3 ids, 5 emissions
+- F16 markdown preview: 7 ids, 9 emissions
 - F17 settings.json live apply: 5 ids, 9 emissions
 - F17b Settings panel and IME restore: 17 ids, 41 emissions
 - F18 bracket jump, outline: 7 ids, 11 emissions
@@ -158,7 +158,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - R03 tree file operations: 13 ids, 15 emissions
 - R04 remote tree in sidebar: 15 ids, 19 emissions
 - R05 multiple terminals, copy mode: 5 ids, 9 emissions
-- R06 split editor: 25 ids, 68 emissions
+- R06 split editor: 25 ids, 70 emissions
 - R07 multi-cursor: 8 ids, 8 emissions
 - R08 keymap, keybindings.json: 6 ids, 8 emissions
 - R09 replace in files: 8 ids, 16 emissions
@@ -231,5 +231,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 32 scripts emit ids no feature row touches at all (267 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, indent_sel_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, picker_initial_uri_probe.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, term_run_local_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 47 feature rows naming 452 ids in 886 emissions; the scripts emit 892 ids in 1458 emissions, so 440 ids are named by no feature row and are listed by script above.
+Counted at this tree: 47 feature rows naming 452 ids in 892 emissions; the scripts emit 892 ids in 1462 emissions, so 440 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->
