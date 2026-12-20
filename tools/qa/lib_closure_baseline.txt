@@ -1,7 +1,7 @@
 # Accepted lib-closure findings, one "driver	lib	helper" per line. A LINE HERE IS DEBT, NOT A PASS:
 # the helper really is called by a lib that driver sources and really is defined nowhere in its closure.
 # Remove lines as the tree is cleaned up. Never add a line to make a new failure quiet - fix the driver.
-# count: 50
+# count: 49
 anr_stall_cell.sh	ready.inc.sh	ctrl
 anr_stall_cell.sh	ready.inc.sh	status
 anr_stall_cell.sh	ready.inc.sh	txt
@@ -15,7 +15,6 @@ f13_grammar_rows.sh	ready.inc.sh	txt
 land_keyboard_flow.sh	ready.inc.sh	status
 land_keyboard_flow.sh	ready.inc.sh	texts
 land_keyboard_flow.sh	ready.inc.sh	txt
-land_keyboard_flow.sh	term_verified.inc.sh	line
 paste_rows.sh	ready.inc.sh	tapt
 pty_resize_rows.sh	ready.inc.sh	status
 pty_resize_rows.sh	ready.inc.sh	tapt

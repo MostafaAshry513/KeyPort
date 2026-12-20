@@ -57,6 +57,99 @@ def definitions(path):
 HEREDOC = re.compile(r"<<-?\s*'?([A-Za-z_][A-Za-z0-9_]*)'?")
 
 
+def unquoted(line, stack):
+    """(the line with string contents and any comment blanked, the parse stack still open at its end).
+
+    A QUOTED STRING CAN SPAN LINES, AND THIS READER COULD NOT SEE ONE. lib/env_precondition.inc.sh hands env_probe_file a
+    double-quoted payload that runs across four lines and carries command substitutions of its own:
+
+        why="$why$(env_probe_file env-kvm "device $dev
+        exists $([ -e "$dev" ] && echo yes || echo no)
+        ...
+        writable ..." "$ok")"
+
+    STRING_RE paired quotes inside one line, so `exists` on the second line had no quote left to strip and read as a name
+    in command position - eight findings over eight drivers for a word that is literal text in a probe file a row writes,
+    not a function anything calls.
+
+    A COUNTER IS NOT ENOUGH, AND THAT IS THE WHOLE POINT OF THIS FUNCTION. Inside `"..."` a `$(` opens a command
+    substitution, and inside that substitution quoting starts fresh: the `"` before `device` above OPENS an inner string
+    rather than closing the outer one, so a line that toggles a boolean sees those four lines as balanced and reads the
+    payload as shell. The stack keeps the nesting: 'dq' and 'sq' are string contents, which are blanked, and 'sub' is a
+    command substitution, which is shell code and is read - a real call inside `$( )` is still a call.
+
+    `$(( ))` IS ARITHMETIC, NOT A COMMAND SUBSTITUTION, AND IT HAS TO BE A FRAME OF ITS OWN. Read as `$(` it made
+    logcount.inc.sh's `n=$(tail -n "+$(( mark + 1 ))" ...)` a call to mark() on qa_touch.sh - a variable inside
+    arithmetic read as a command, which is the same false positive the strings had, one layer down. The arithmetic frame
+    is blanked like a string, because nothing inside it is a command.
+
+    THE COMMENT RULE LIVES HERE BECAUSE THE TWO ARE ONE QUESTION. A '#' inside a string is text, and stripping the
+    comment first would leave a quote unpaired for every line after it; the other order reads an apostrophe in a comment
+    as an opening quote. A '#' starts a comment only at the start of a word, so `foo#bar` stays a word.
+
+    LIKE THE HEREDOC SKIP, THIS CAN ONLY REMOVE FINDINGS, so the baseline over-states and a removed line goes stale
+    rather than red. A rule that swallowed a real closure gap would turn the check off without saying so, which is why
+    the self-test keeps a real call inside and beside the multi-line string and asserts both are still findings.
+    """
+    out = []
+    i = 0
+    n = len(line)
+    while i < n:
+        c = line[i]
+        top = stack[-1] if stack else None
+        if top == 'arith':
+            if c == ')' and line[i + 1:i + 2] == ')':
+                stack.pop()
+                out.append('  ')
+                i += 2
+                continue
+            out.append(' ')
+        elif top == 'sq':
+            if c == "'":
+                stack.pop()
+            out.append(' ')
+        elif top == 'dq':
+            if c == '\\' and i + 1 < n:
+                out.append('  ')
+                i += 2
+                continue
+            if c == '"':
+                stack.pop()
+            elif c == '$' and line[i + 1:i + 3] == '((':
+                stack.append('arith')
+                out.append('   ')
+                i += 3
+                continue
+            elif c == '$' and i + 1 < n and line[i + 1] == '(':
+                stack.append('sub')
+                out.append('  ')
+                i += 2
+                continue
+            out.append(' ')
+        elif c in ('"', "'"):
+            stack.append('dq' if c == '"' else 'sq')
+            out.append(' ')
+        elif c == '#' and (i == 0 or line[i - 1] in ' \t;&|('):
+            break
+        elif c == '$' and line[i + 1:i + 3] == '((':
+            stack.append('arith')
+            out.append('   ')
+            i += 3
+            continue
+        elif c == '$' and i + 1 < n and line[i + 1] == '(':
+            stack.append('sub')
+            out.append('  ')
+            i += 2
+            continue
+        elif c == ')' and top == 'sub':
+            stack.pop()
+            out.append(c)
+        else:
+            out.append(c)
+        i += 1
+    return ''.join(out), stack
+
+
 def commands(path):
     """The names this file invokes in SHELL command position, comments, quoted strings and heredoc BODIES removed.
 
@@ -75,6 +168,7 @@ def commands(path):
     hooks = set(HOOK_RE.findall(text))
     out = set()
     delim = None
+    stack = []
     for line in text.splitlines():
         if delim is not None:
             if line.strip() == delim:
@@ -83,8 +177,7 @@ def commands(path):
         m = HEREDOC.search(line)
         if m:
             delim = m.group(1)
-        line = re.sub(r'(^|\s)#.*$', '', line)
-        line = STRING_RE.sub(' ', line)
+        line, stack = unquoted(line, stack)
         for m in CALL_RE.finditer(line):
             name = m.group(1)
             # A CASE LABEL IS NOT A CALL: "ok) if ..." opens an arm, and the arm's body is what runs.
@@ -216,6 +309,32 @@ def self_test():
          not [g for g in got3 if g[0] == 'f.sh'])
     case('the real call beside the five shapes is still a finding on the driver that lacks it',
          [g for g in got3 if g[0] == 'g.sh'] == [('g.sh', 'z.inc.sh', 'helper_b')])
+    # A STRING THAT SPANS LINES, WITH COMMAND SUBSTITUTIONS INSIDE IT, AND AN ARITHMETIC EXPRESSION INSIDE THAT. Every
+    # word below was a real false positive on lib/env_precondition.inc.sh or lib/logcount.inc.sh, and the two real calls
+    # sit in the same fixture - one after the string and one inside a `$( )` that is shell - so a rule that swallowed
+    # real closure gaps could not pass by being quiet.
+    open(os.path.join(d, 'lib', 'w.inc.sh'), 'w').write(
+        'probe() {\n'
+        '  why="$why$(emit kvm "device $dev\n'
+        'exists $([ -e "$dev" ] && echo yes || echo no)\n'
+        'count=$(tail -n "+$(( mark + 1 ))" "$OUT/log")\n'
+        'writable yes" "$ok")"\n'
+        '  helper_c\n'
+        '  inner=$([ -n "$x" ] && helper_d)\n'
+        '}\n')
+    open(os.path.join(d, 'h.sh'), 'w').write('. "$(dirname "$0")/lib/w.inc.sh"\nhelper_c() { :; }\nhelper_d() { :; }\n')
+    open(os.path.join(d, 'i.sh'), 'w').write('. "$(dirname "$0")/lib/w.inc.sh"\n')
+    was, ROOT = ROOT, d
+    try:
+        got4 = findings()
+    finally:
+        ROOT = was
+    case('a call-shaped word inside a multi-line quoted payload is not a call',
+         not [g for g in got4 if g[2] in ('exists', 'mark')])
+    case('a real call after the payload is still a finding on the driver that lacks it',
+         [g for g in got4 if g[0] == 'i.sh'] == [('i.sh', 'w.inc.sh', 'helper_c'), ('i.sh', 'w.inc.sh', 'helper_d')])
+    case('a call inside a command substitution is read as shell, and the driver that defines both is quiet',
+         not [g for g in got4 if g[0] == 'h.sh'])
     # THE BASELINE'S OWN GUARD: a file that declares a size it does not hold, or declares none, must red rather than pass.
     case('a baseline with no declared count reds', baseline_problem({('a', 'b', 'c')}, None) is not None)
     case('a baseline holding more than it declares reds', baseline_problem({('a', 'b', 'c')}, 0) is not None)
