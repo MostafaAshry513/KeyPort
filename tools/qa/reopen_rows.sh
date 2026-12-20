@@ -44,17 +44,26 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
 . "$(dirname "$0")/lib/ready.inc.sh"
 . "$(dirname "$0")/lib/row_cells.inc.sh"
+
+# ready.inc.sh's fresh() CALLS texts(), status() AND tapt(), AND THIS FILE DEFINED NONE OF THEM. Its own header says what
+# it needs from the calling script: txt, ctrl, status and adb. Without them fresh()'s cold-start wait and its welcome
+# dismissal both die on "command not found", exhaust their iterations, and return the sentence every row then quotes:
+# "the app never reached the editor". lib_closure_check named it on 2026-12-20, after four NO-SIGNAL rows had been read
+# as a product answer.
+texts()  { screen "$1"; }
+status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
+tapt() { # dumpname ERE : tap the centre of the node whose text matches, 1 when it is there
+  dump_to "$1" >/dev/null 2>&1 || return 1
+  _anr_tap_text "$OUT/$1.xml" "$2" || return 1
+  sleep 1.5; return 0; }
 anr_suppress "$OUT" setup || true
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
 
-# THE APK IS INSTALLED HERE AND THE INSTALL IS READ BACK, because a run whose app was never on the device measures
-# whatever was in front of it. Run 50558854326 is what the missing half looks like: ActivityManager logged "Invalid
-# packageName: app.keyport.ide" and every START, the cold start and both VIEW intents, returned result code -92
-# (START_NOT_INSTALLED); the dumps then show the launcher's home-screen menu and a browser searching for the typed
-# marker, and all eight rows came back NO-SIGNAL with the sentence "the app never reached the editor". The sentence was
-# true and it was the wrong question. So the install is attempted, the package is read back from the device, and a
-# device without it is the row that says so rather than eight rows that say something else.
+# THE APK IS INSTALLED HERE AND READ BACK, because a run whose app was never on the device measures whatever was in
+# front of it. Run 50558854326 is the shape: ActivityManager logged "Invalid packageName: app.keyport.ide" and every
+# START returned result code -92, START_NOT_INSTALLED; the dumps showed the launcher's home-screen menu and a browser
+# searching for the typed marker, and eight rows reported NO-SIGNAL on a device with no app on it.
 adb install -r -t "$APK" >/dev/null 2>&1
 if ! adb shell pm list packages 2>/dev/null | tr -d '\r' | grep -qx "package:$PKG"; then
   echo "PRECONDITION FAILED: adb install -r -t reported no error but pm list packages does not carry $PKG, so every row below would have measured whatever was in front instead of the app" >> "$OUT/results.md"
@@ -69,8 +78,9 @@ env_precondition kvm adb || { kill $LCPID 2>/dev/null; exit 2; }
 
 CTRL=113; SHIFT=59
 declare -A K=([n]=42 [t]=48 [w]=51 [right]=22)
-ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
-cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+kc()    { adb shell input keycombination "$@"; sleep 1; }
+ctrl()  { kc $CTRL ${K[$1]}; }
+cshift(){ kc $CTRL $SHIFT ${K[$1]}; }
 key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 alive() { adb shell pidof $PKG >/dev/null; }
@@ -88,6 +98,12 @@ rowdump() { # id dumpname what -> the screen's text on stdout, or the row writte
 # INVALID IS ITS OWN VERDICT, and it is written here rather than sourced: row_cells.inc.sh carries res and resn, and a
 # script that calls a resx it never defined ends the block with "command not found" instead of failing (helper_defs_check
 # says exactly that). Same body as term_text_rows.sh's, for the same reason.
+# resn IS DEFINED HERE, not sourced: row_cells.inc.sh carries res and resm, and a script that calls a resn it never
+# defined ends its block with "command not found" instead of writing a NO-SIGNAL row (helper_defs_check says so). Same
+# body as term_text_rows.sh's.
+resn() { # id what reason -> the row measured nothing; this is NOT a product failure and NOT a pass
+  local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || { dump_last_ok && r=FAIL; }; crashed "${ROWLOG:-}" && r=FAIL; fi
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL: $3"; row_window_close; }
 resx() { # id what dumpname reason -> the screen was never obtained
   local r=INVALID
   if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
@@ -99,78 +115,94 @@ caret_of() { printf '%s\n' "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head 
 tabs_named() { printf '%s\n' "$1" | grep -o 'untitled\.txt' | wc -l; }
 dirty_tab() { printf '%s\n' "$1" | grep -qxF -- '● untitled.txt' && echo 1 || echo 0; }
 
-# THE WAY IN, AND WHY IT IS NOT Ctrl+N ALONE. Run 50553729967 wrote all four rows NO-SIGNAL with "the app never reached
-# the editor in 91s over 27 dump(s)": fresh() gave up, and every row after it measured a screen that was not the editor.
-# lib/doc_open.inc.sh carries the one idiom that gets a document open from adb - a content URI with
-# --grant-read-uri-permission, not the Ctrl+P palette, which lists the open project and has nothing to list on a fresh
-# install. So the cold start is allowed to fall back to it, and the reason is written down either way.
-. "$(dirname "$0")/lib/doc_open.inc.sh"
-
-# ready.inc.sh's fresh() CALLS texts(), status() AND tapt(), AND THIS FILE DEFINED NONE OF THEM. Its own header says what
-# it needs from the calling script: txt, ctrl, status and adb. This driver had txt and ctrl, so fresh()'s cold-start wait
-# and its welcome-overlay dismissal both died on "command not found", exhausted their iterations, and returned the
-# sentence every row then quoted: "the app never reached the editor in 91s over 27 dump(s)". lib_closure_check named it
-# on 2026-12-20, after four NO-SIGNAL rows had been read as a product answer.
-texts()  { screen "$1"; }
-status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
-tapt() { # dumpname ERE : tap the centre of the node whose text matches, 1 when it is there
-  dump_to "$1" >/dev/null 2>&1 || return 1
-  _anr_tap_text "$OUT/$1.xml" "$2" || return 1
-  sleep 1.5; return 0; }
-SEED=kp_reopen_seed.txt
-adb shell "mkdir -p /sdcard/Download; test -f /sdcard/Download/$SEED || echo seed > /sdcard/Download/$SEED" >/dev/null 2>&1
+# A strip reset between rows. Every reopen row counts the tabs it made, and the row before it leaves one behind: without
+# this, RCLOSE-CLEAN saw two tabs - the dirty one RCLOSE-DIRTY restored and its own clean one - and failed on a strip
+# that was correct (run 50556391191, clean2.xml). Two Ctrl+W per tab (arm, then discard) closes whatever is open.
+strip_reset() {
+  local i=0
+  while [ "$i" -lt 8 ]; do ctrl w; sleep 0.6; i=$((i+1)); done
+  sleep 1
+}
+# THE CARET THE ROWS ASSERT IS A PRECONDITION, NOT A WISH. Two Enters on a fresh tab are supposed to leave the caret on
+# line 3, and on 50556391191 they did not land at all: the buffer stayed one line and RCLOSE-DIRTY read Ln 1 Col 17 and
+# failed a build that had restored exactly the caret it was given. So the fixture is built, then MEASURED, and a row
+# whose fixture never reached the lines it needs says NO-SIGNAL with the caret it got instead of judging the product.
+three_lines() { # -> 0 when the buffer behind the given dump has at least three lines
+  local c l
+  c=$(caret_of "$1"); l=${c#Ln }; l=${l%%,*}
+  [ -n "$l" ] && [ "$l" -ge 3 ] 2>/dev/null
+}
 fresh clear; sleep 2
-if ! editor_on_screen "$(screen boot)"; then
-  if doc_open_file "$SEED" text/plain 20 >/dev/null; then
-    echo "NOTE (precondition): the editor was reached through the VIEW intent, not the palette - doc_open_file opened $SEED with --grant-read-uri-permission" >> "$OUT/results.md"
-  else
-    echo "NOTE (precondition): the editor was NOT reached - $(doc_open_why)" >> "$OUT/results.md"
-  fi
-  sleep 2
-fi
 
 # ---- RCLOSE-ARM: the first Ctrl+W on a modified tab must NOT close it. A build that closed on the first press would
 # ---- discard the buffer with no warning, and this row is what says the guard ran before the close it guards.
 NONCE=$(date +%s)
+strip_reset
 ctrl n; sleep 1
-txt "RCLOSE$NONCE"; key enter; key enter; sleep 1
+txt "RCLOSE$NONCE"; sleep 1
+key enter; key enter; sleep 1
 if S=$(rowdump RCLOSE-ARM arm "one Ctrl+W on a modified tab leaves it open"); then
   BEFORE=$(caret_of "$S")
+  if ! three_lines "$S"; then
+    # A second way to move the caret down, so one input path failing does not decide the run.
+    kc $CTRL 66; kc $CTRL 66; sleep 1
+    if S=$(rowdump RCLOSE-ARM arm1b "the fixture after two more line inserts"); then
+      BEFORE=$(caret_of "$S")
+    else
+      S=""; BEFORE=""   # rowdump wrote this row INVALID; the close below would judge a screen it never read
+    fi
+  fi
+  if [ -n "$S" ]; then
   ctrl w; sleep 1
   if S2=$(rowdump RCLOSE-ARM arm2 "the tab after one Ctrl+W"); then
     res RCLOSE-ARM "one Ctrl+W on a modified tab arms it instead of discarding" \
       $([ "$(dirty_tab "$S2")" = 1 ] && [ -n "$BEFORE" ] && echo 1 || echo 0) \
       "caret before close '$BEFORE'; tab after one Ctrl+W: dirty=$([ "$(dirty_tab "$S2")" = 1 ] && echo yes || echo no); arm.xml arm2.xml"
   fi
-fi
-
-# ---- RCLOSE-DIRTY: the second Ctrl+W discards; Ctrl+Shift+T must bring the BUFFER back - dirty, and with its caret
-# ---- where the close left it. A restored empty document would read Ln 1 and fail, which is what makes this a buffer
-# ---- claim and not a "a tab came back" claim.
-if S=$(rowdump RCLOSE-DIRTY gone "the second Ctrl+W discards the tab"); then
-  GONE=$(tabs_named "$S")
-  cshift t; sleep 2
-  key right; sleep 1
-  if S2=$(rowdump RCLOSE-DIRTY back "Ctrl+Shift+T restores the closed buffer"); then
-    AFTER=$(caret_of "$S2")
-    res RCLOSE-DIRTY "Ctrl+Shift+T brings the discarded buffer back, still dirty, at the caret it was closed at" \
-      $([ "$GONE" = 0 ] && [ "$(dirty_tab "$S2")" = 1 ] && [ "$AFTER" = "Ln 3, Col 2" ] && echo 1 || echo 0) \
-      "tab present before restore=$GONE (0 = the discard really removed it); after restore dirty=$([ "$(dirty_tab "$S2")" = 1 ] && echo yes || echo no), caret '$AFTER' (a restored empty document reads Ln 1); expected Ln 3, Col 2; gone.xml back.xml"
   fi
 fi
 
-# ---- RCLOSE-CLEAN: the control in the other direction. A clean tab closed once and restored must come back CLEAN -
-# ---- the dirty mark in RCLOSE-DIRTY has to be the entry's, not something the restore paints on every tab.
-if S=$(rowdump RCLOSE-CLEAN clean0 "a fresh clean tab"); then
-  ctrl n; sleep 1
+# ---- RCLOSE-DIRTY: the second Ctrl+W discards; Ctrl+Shift+T must bring the BUFFER back - dirty, and with its caret
+# ---- where the close left it. A restored empty document reads Ln 1 Col 1, so the caret is what separates a restored
+# ---- buffer from a fresh tab; the fixture's own line count is asserted first so the row cannot fail on its own setup.
+if S=$(rowdump RCLOSE-DIRTY gone "the second Ctrl+W discards the tab"); then
+  GONE=$(tabs_named "$S")
+  if ! three_lines "$S"; then
+    resn RCLOSE-DIRTY "Ctrl+Shift+T brings the discarded buffer back at the caret it was closed at" \
+      "the fixture never reached three lines, so there is no line-3 caret to assert: the caret before the close was '$(caret_of "$S")' and neither two Enters nor two Insert-Line-Below chords moved it; the row measured its own setup, not the restore (gone.xml)"
+  else
+    WANT=$(caret_of "$S")
+    cshift t; sleep 2
+    key right; sleep 1
+    # The Right press moves the caret one column, so the recorded caret or the one to its right is what a restore that
+    # kept the position can show - and either is a world away from the Ln 1, Col 1 a fresh document reads.
+    WANT_NEXT=""
+    if [ -n "$WANT" ]; then
+      wl=${WANT%%Col*}; wc=${WANT##*Col }
+      case "$wc" in ''|*[!0-9]*) ;; *) WANT_NEXT="${wl}Col $((wc + 1))";; esac
+    fi
+    if S2=$(rowdump RCLOSE-DIRTY back "Ctrl+Shift+T restores the closed buffer"); then
+      AFTER=$(caret_of "$S2")
+      res RCLOSE-DIRTY "Ctrl+Shift+T brings the discarded buffer back, still dirty, at the caret it was closed at" \
+        $([ "$GONE" = 0 ] && [ "$(dirty_tab "$S2")" = 1 ] && { [ "$AFTER" = "$WANT" ] || { [ -n "$WANT_NEXT" ] && [ "$AFTER" = "$WANT_NEXT" ]; }; } && echo 1 || echo 0) \
+        "tab present before restore=$GONE (0 = the discard really removed it); caret before the close '$WANT'; after restore dirty=$([ "$(dirty_tab "$S2")" = 1 ] && echo yes || echo no), caret '$AFTER' (a restored empty document reads Ln 1, Col 1); gone.xml back.xml"
+    fi
+  fi
+fi
+
+# ---- RCLOSE-CLEAN: the control in the other direction, on a strip of its own. A clean tab closed once and restored must
+# ---- come back CLEAN - the dirty mark in RCLOSE-DIRTY has to be the entry's, not something the restore paints.
+strip_reset
+ctrl n; sleep 1
+if S=$(rowdump RCLOSE-CLEAN clean0 "a fresh clean tab on an empty strip"); then
   ctrl w; sleep 1
   if S1=$(rowdump RCLOSE-CLEAN clean1 "the clean tab after one Ctrl+W"); then
     CLEAN_GONE=$(tabs_named "$S1")
     cshift t; sleep 2
     if S2=$(rowdump RCLOSE-CLEAN clean2 "the clean tab after Ctrl+Shift+T"); then
       res RCLOSE-CLEAN "a clean tab comes back clean, so the dirty mark in RCLOSE-DIRTY is the entry's" \
-        $([ "$CLEAN_GONE" = 0 ] && [ "$(tabs_named "$S2")" -ge 1 ] && [ "$(dirty_tab "$S2")" = 0 ] && echo 1 || echo 0) \
-        "tab present before restore=$CLEAN_GONE; after restore tabs=$(( $(tabs_named "$S2") )) dirty=$([ "$(dirty_tab "$S2")" = 1 ] && echo yes || echo no); clean1.xml clean2.xml"
+        $([ "$CLEAN_GONE" = 0 ] && [ "$(tabs_named "$S2")" = 1 ] && [ "$(dirty_tab "$S2")" = 0 ] && echo 1 || echo 0) \
+        "tabs before the restore=$CLEAN_GONE; after restore tabs=$(tabs_named "$S2") (the strip was reset first, so 1 is the restored tab alone) dirty=$([ "$(dirty_tab "$S2")" = 1 ] && echo yes || echo no); clean1.xml clean2.xml"
     fi
   fi
 fi
