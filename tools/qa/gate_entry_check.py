@@ -762,7 +762,11 @@ def parse_build_line(text):
     m = re.search(r"build guard: build run (\d+) is ([0-9a-f]{7,40})", text or "")
     if not m:
         return None
-    return {"build": int(m.group(1)), "sha": m.group(2)}
+    # THE TREE THE RUN CHECKED OUT, when the line names it. A harness-branch run prints "the workflow itself is at <sha>"
+    # and that sha is the one fact about the run that the operator does not supply. The same-commit shape names no
+    # workflow, and there the run's tree IS the build's commit, so the reader falls back to that.
+    w = re.search(r"the workflow itself is at ([0-9a-f]{7,40})", text or "")
+    return {"build": int(m.group(1)), "sha": m.group(2), "workflow": (w.group(1) if w else None)}
 
 
 def build_record_from_dir(path):
@@ -905,6 +909,19 @@ def entry_from_solo_run(script, run, build_run, ref="HEAD", ledger_at=None, buil
     commit = git_commit_of(ref, root)
     if commit is None:
         raise EntryWriteRefused("the tree %r is not in this repository, so the closure cannot be read from it" % ref)
+    # THE RUN'S OWN TREE, NOT THE OPERATOR'S WORD FOR IT. On 2026-12-20 a writer named run_commit b8c5fbcb2 for a run that
+    # checked out 852e2e835, because --sources-ref HEAD was resolved when the entry was written and the run had finished
+    # an hour earlier. gate_entry_lineage_check did not catch it: it asks whether the named commit is an ancestor of
+    # origin/main, and a commit made after the run finished is an ancestor too. A check satisfiable by the wrong value is
+    # worse than no check, because it reads as having verified the lineage. So the writer refuses: the entry is a claim
+    # about one tree, and a claim about the wrong tree is false however plausible it reads.
+    ran_tree = rec.get("workflow") or rec.get("sha")
+    if ran_tree:
+        ran_full = git_commit_of(ran_tree, root) or ran_tree
+        if not (ran_full.startswith(commit) or commit.startswith(ran_full) or ran_full == commit):
+            raise EntryWriteRefused(
+                "the run checked out %s and this write names %s: an entry is a claim about one tree, and this run is a "
+                "claim about another" % (ran_full[:8], commit[:8]))
     src = sources_at_commit(commit, script, root=root)
     if src is None:
         raise EntryWriteRefused("the tree %s does not carry %s and its closure" % (commit[:8], script))
@@ -2119,6 +2136,26 @@ def self_test():
         inline_ok("  FAIL a ledger that counts a judgement without naming it was written")
     except EntryWriteRefused:
         inline_ok("  ok   a ledger that counts a judgement without naming it is refused")
+
+    # THE TREE THE RUN CHECKED OUT, ASSERTED IN BOTH DIRECTIONS. The red is the one that happened: a harness-branch run
+    # checked out 852e2e835, the writer was handed HEAD (a commit made an hour later), and the entry it wrote named the
+    # later commit. The self-test cannot use a fake sha for the passing side - git_commit_of has to resolve it - so the
+    # two commits are real ancestors of HEAD.
+    _other = git_commit_of("HEAD~1")
+    _bat_wf = lambda run: {"build": 50527202212, "sha": _head, "workflow": _other}
+    try:
+        entry_from_solo_run("pty_rows.sh", 50532319728, 50527202212, ref="HEAD", ledger_at=_led, build_at=_bat_wf)
+        inline_ok("  FAIL a write that names a tree the run did not check out was accepted")
+    except EntryWriteRefused as ex:
+        inline_ok("  %s a run that checked out %s is refused a write naming HEAD, and the refusal names both"
+                  % ("ok  " if (_other[:8] in str(ex) and _head[:8] in str(ex)) else "FAIL", _other[:8]))
+    _bat_wf_ok = lambda run: {"build": 50527202212, "sha": _head, "workflow": _head}
+    try:
+        _ew = entry_from_solo_run("pty_rows.sh", 50532319728, 50527202212, ref="HEAD", ledger_at=_led,
+                                  build_at=_bat_wf_ok)
+        inline_ok("  %s a run whose own tree is HEAD is still written" % ("ok  " if _ew["run_commit"] == _head else "FAIL"))
+    except EntryWriteRefused as ex:
+        inline_ok("  FAIL a run whose own tree is HEAD was refused: %s" % ex)
 
     for _name, _args in (
             ("a build the run did not test is refused",
