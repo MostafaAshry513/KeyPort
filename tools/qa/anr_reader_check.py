@@ -74,7 +74,42 @@ def scan(root):
 
 
 WINDOW_BASELINE = 'anr_window_baseline.txt'
-WINDOW_CALL = re.compile(r'crashed\s+"\$\{ROWLOG:-\}"')
+# ANY crashed() CALL THAT CARRIES AN ARGUMENT, NOT ONE SPELLING OF IT. This was `crashed\s+"\$\{ROWLOG:-\}"`, so
+# preview_scale.sh's `crashed "$win"` - a legitimate per-sample window, computed at its own line 123 - was invisible, and
+# so was the half of this check that asks whether the caller sources the window lib. A new script could have called
+# crashed with an empty variable and never sourced anything, and this checker would have stayed silent about both. The
+# rule is not "one call form" (that would forbid a per-sample window, which is what preview_scale needs); it is: see the
+# call, then ask where its window comes from - ROWLOG needs the window lib, a variable needs an assignment, a literal is
+# the same window on every row and is a finding.
+CALL = re.compile(r'(?<![\w.])crashed[ \t]+(?P<arg>"[^"]*"|\'[^\']*\'|[^\s;|&)]+)')
+ROWLOG_ARG = re.compile(r'^["\']?\$\{?ROWLOG\b')
+VAR_ARG = re.compile(r'^["\']?\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?["\']?$')
+# a call with no argument at all: `crashed && ...`, `crashed || ...`, `crashed;`, or a definition's `crashed () {`
+NO_ARG = {'&&', '||', ';', '&', ')'}
+
+# A HEREDOC BODY IS A SCRIPT THE FILE WRITES, NOT A CALL THE FILE MAKES. row_window_selftest.sh writes five
+# `crashed "\$ROWLOG"` lines into a generated fixture; counting them as call sites would inflate every coverage number
+# this checker prints, and a coverage number that includes generated text is a number nobody can use. They are counted
+# separately and never checked.
+HEREDOC = re.compile(r'<<-?\s*[\'"]?([A-Za-z_][A-Za-z0-9_]*)[\'"]?')
+
+
+def split_heredocs(text):
+    """(live text, number of crashed calls inside heredoc bodies)."""
+    live, fixture, delim = [], 0, None
+    for line in text.split('\n'):
+        if delim is not None:
+            if line.strip() == delim:
+                delim = None
+            else:
+                fixture += len(CALL.findall(line))
+            live.append('')
+            continue
+        m = HEREDOC.search(line)
+        live.append(line)
+        if m and not line.lstrip().startswith('#'):
+            delim = m.group(1)
+    return '\n'.join(live), fixture
 WINDOW_SRC = ('row_window.inc.sh', 'lib/rows.inc.sh', 'lib/row_cells.inc.sh')
 # the line that actually sources one of them: a leading dot and the file, on a line that is not a comment
 SOURCE_LINE = re.compile(r'^\s*\.\s+.*(?:' + '|'.join(re.escape(w) for w in WINDOW_SRC) + r')')
@@ -96,16 +131,25 @@ def scan_windows(root):
     advance, or advance at points their own code chose, and changing that moves verdicts, so it is named debt and not a
     silent fix here. Like the reader baseline, the list only shrinks - a listed file that is clean is a finding."""
     bad = []
+    LIVE_CALLS = FIXTURE_CALLS = 0
     for path in sorted(glob.glob(os.path.join(root, '*.sh')) + glob.glob(os.path.join(root, '*', '*.sh'))):
         rel = os.path.relpath(path, root)
-        if rel.endswith('_selftest.sh') or rel.startswith('lib' + os.sep):
-            continue
         try:
             text = open(path, errors='replace').read()
         except OSError:
             continue
-        if not WINDOW_CALL.search(text):
+        live, fixture = split_heredocs(text)
+        # COUNTED BEFORE THE SKIPS, so the number the check prints is every heredoc call in the tree - a self-test's
+        # generated fixture included. A count that only covers the files this pass happened to look at is the kind of
+        # number that reads as coverage and is not.
+        FIXTURE_CALLS += fixture
+        if rel.endswith('_selftest.sh') or rel.startswith('lib' + os.sep):
             continue
+        calls = [m.group('arg') for m in CALL.finditer(live)
+                 if m.group('arg') not in NO_ARG and not m.group('arg').startswith('(')]
+        if not calls:
+            continue
+        LIVE_CALLS += len(calls)
         if DEF.search(text):
             # IT DEFINES ITS OWN READER, WHICH IGNORES THE ARGUMENT: that debt is the reader baseline's finding, not this
             # one. THE HOLE THIS SKIP LEAVES, and it is the same shape as the defects this checker exists to catch: after
@@ -120,10 +164,33 @@ def scan_windows(root):
         # find scripts that never sourced it. Measured at d6d8e7f8: 63 scripts call crashed with a window, all 63 have a
         # real source line, none pass only by a mention. The rule was sound in fact and one comment away from unsound in
         # form, which is the defect this migration exists to remove arriving inside the check that removes it.
-        if not any(SOURCE_LINE.search(line) for line in text.split('\n') if not line.lstrip().startswith('#')):
-            bad.append((rel, 'calls crashed with a window but never sources the row window, so ROWLOG is empty and the '
+        if any(ROWLOG_ARG.match(a) for a in calls) and not any(
+                SOURCE_LINE.search(line) for line in text.split('\n') if not line.lstrip().startswith('#')):
+            bad.append((rel, 'calls crashed with ROWLOG but never sources the row window, so ROWLOG is empty and the '
                               'reader gets no window at all - every row would pass having read nothing'))
-        for n, line in enumerate(text.split('\n'), 1):
+        # A WINDOW PASSED AS A VARIABLE HAS TO COME FROM SOMEWHERE. preview_scale.sh computes its own offset and passes
+        # that; a script that passes a name nothing assigns passes an empty string, and crashed() returns 1 having read
+        # nothing - the row then passes on no reading, which is the silent shape this check exists for.
+        for a in calls:
+            if ROWLOG_ARG.match(a):
+                continue
+            m = VAR_ARG.match(a)
+            if m:
+                var = m.group(1)
+                if not re.search(r'(?:^|[;&|(]\s*|\blocal\s+|\breadonly\s+|\bexport\s+)' + re.escape(var) + r'=',
+                                 live, re.M):
+                    bad.append((rel, 'calls crashed with $%s, and nothing in this file assigns %s: the window it passes '
+                                     'is empty, so the reader reads nothing and the row passes having measured nothing'
+                                     % (var, var)))
+            elif re.fullmatch(r'""|\'\'|[0-9]+', a):
+                bad.append((rel, 'calls crashed with the literal window %s, which is the same window on every row - the '
+                                 'defect the window exists to remove' % a))
+        # THE CLOSE RULE BELONGS TO THE ROWLOG WINDOW. A file that computes its own per-sample window advances it itself
+        # and has no cursor to close; applying the rule there reds preview_scale.sh, which moved to the shared reader and
+        # passes its own offset. The rule is about the cursor lib/row_window.inc.sh keeps, so it is checked only where
+        # that cursor is the window.
+        uses_rowlog = any(ROWLOG_ARG.match(a) for a in calls)
+        for n, line in enumerate(text.split('\n') if uses_rowlog else [], 1):
             if '| --- |' in line or 'exit 1' in line or '| while' in line:
                 continue    # a table header, a row written as the script leaves, or a row written in a subshell pipeline
             if ROWWRITE.search(line) and ROWCELL.search(line) and 'row_window_close' not in line:
@@ -135,6 +202,8 @@ def scan_windows(root):
     for rel in sorted(base - listed):
         kept.append((rel, 'is on the window baseline but closes every row it writes now: take the line out, the list '
                           'only shrinks'))
+    scan_windows.live_calls = LIVE_CALLS
+    scan_windows.fixture_calls = FIXTURE_CALLS
     return kept
 
 
@@ -194,6 +263,26 @@ def self_test():
     cases.append(([b[0] for b in scan_windows(root)] == ['a_rows.sh'] and 'never sources' in scan_windows(root)[0][1],
                   'a script whose only mention of the window lib is a COMMENT is still named (%r)' % (scan_windows(root),)))
 
+    # ANY CALL FORM, NOT ONE SPELLING: preview_scale.sh's shape is a window the file computes itself, and it is clean
+    defs, bad = build({OWNER: OWN, 'a_rows.sh': 'local win; win=$(wc -l < "$OUT/logcat-full.txt")\n'
+                                        'crashed "$win" && echo hi\n'})
+    cases.append((scan_windows(root) == [], 'a per-sample window that the file assigns is clean (%r)' % (scan_windows(root),)))
+
+    defs, bad = build({OWNER: OWN, 'a_rows.sh': 'crashed "$win" && echo hi\n'})
+    cases.append(([b[0] for b in scan_windows(root)] == ['a_rows.sh'] and '$win' in scan_windows(root)[0][1],
+                  'a window passed as a variable nothing assigns is named (%r)' % (scan_windows(root),)))
+
+    defs, bad = build({OWNER: OWN, 'a_rows.sh': 'crashed "" && echo hi\n'})
+    cases.append(([b[0] for b in scan_windows(root)] == ['a_rows.sh'] and 'literal' in scan_windows(root)[0][1],
+                  'a literal window is named as the same window on every row (%r)' % (scan_windows(root),)))
+
+    # A HEREDOC BODY IS GENERATED TEXT, NOT A CALL: it must not be checked, and it must be counted where a reader can see it
+    defs, bad = build({OWNER: OWN, 'a_rows.sh': 'cat <<EOF > gen.sh\ncrashed "\\$ROWLOG"\nEOF\necho hi\n'})
+    sw = scan_windows(root)
+    cases.append((sw == [] and scan_windows.fixture_calls == 1,
+                  'a crashed() call inside a heredoc is excluded and counted separately (%r, fixture %r)'
+                  % (sw, scan_windows.fixture_calls)))
+
     shutil.rmtree(root)
     bad_n = 0
     for ok, label in cases:
@@ -212,6 +301,8 @@ def main(argv):
     defs, bad = scan(root)
     bad += scan_windows(root)
     print('crashed() defined in %d file(s); shared reader in %s' % (len(defs), OWNER))
+    print('crashed() call sites: %d live, %d inside heredoc fixture text (counted separately, never checked)'
+          % (getattr(scan_windows, 'live_calls', 0), getattr(scan_windows, 'fixture_calls', 0)))
     if not bad:
         print('anr reader: one definition, no copy outside the baseline')
         return 0
