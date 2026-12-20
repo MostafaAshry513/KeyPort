@@ -199,7 +199,14 @@ def blessed(before, now, accepted):
     """
     out = []
     for script, ids in sorted(now.items()):
-        added = sorted(ids - before.get(script, set()) - set(accepted))
+        # THE SAME THREE CASES AS --check, FOR THE SAME REASON. A script the section does not carry has no baseline, so
+        # every id it emits would read as newly blessed; those ids were already unlisted and merely invisible, and a
+        # regeneration that starts spelling them out is making an existing fact visible rather than blessing a new one.
+        if script not in before:
+            print('  no baseline line for %s: the generated section does not carry it, so nothing it emits is compared '
+                  'against anything - a new id there is invisible to this rule and only the totals move' % script)
+            continue
+        added = sorted(ids - before[script] - set(accepted))
         if added:
             out.append((script, added))
     return out
@@ -257,10 +264,21 @@ def main():
             before_untouched, now_untouched = untouched_scripts(have), untouched_scripts(block)
             violations = []
             for s, ids in sorted(now.items()):
-                added = sorted(ids - before.get(s, set()))
+                # THREE CASES, AND THE MIDDLE ONE IS A NO-SIGNAL RATHER THAN A PASS. The section carries a line for a script
+                # it knows about, with that script's unlisted ids spelled out; a script it says nothing about (today: the
+                # ones in the "no feature row touches at all" summary, which names scripts and not ids) has no baseline at
+                # all, and `before.get(s, set())` cannot tell "zero unlisted" from "never mentioned" - it hands back an
+                # empty set for both, so every id such a script emits read as newly added by whatever row touched it and
+                # the first honest claim on any of them was refused. Absent is said out loud instead of counted.
+                if s not in before:
+                    print('  no baseline line for %s: the generated section does not carry it, so this change is not '
+                          'compared against anything - a new id there is invisible to this rule and only the totals move'
+                          % s)
+                    continue
+                added = sorted(ids - before[s])
                 if added:
                     violations.append('%s: unlisted %d -> %d; this change added %s'
-                                      % (s, len(before.get(s, set())), len(ids), ', '.join(added)))
+                                      % (s, len(before[s]), len(ids), ', '.join(added)))
             for s in sorted(now_untouched - before_untouched):
                 violations.append('%s: no feature row names any of its ids, and it was not emitting before' % s)
             if violations:
@@ -290,7 +308,9 @@ def main():
                 print('  the section has %d lines and the matrix now has %d' % (len(got), len(want)))
             return 1
         print('matrix counts: %d feature rows, %d ids in the feature table, %d emissions; the scripts emit %d ids '
-              'in %d emissions, all of them as the section says' % (nfeat, nids, nem, ntids, ntem))
+              'in %d emissions, all of them as the section says. A script the section does not carry has no baseline, '
+              'so a new id in one is not flagged per script - only the totals move.'
+              % (nfeat, nids, nem, ntids, ntem))
         return 0
 
     print(block)
@@ -347,6 +367,27 @@ def self_test():
             fails += 1
             print('    ' + (acc.stdout or acc.stderr).strip()[:400])
 
+        # THE FIRST CLAIM ON A SCRIPT NOTHING TOUCHED IS A FALL, NOT A RISE. The section names such a script without its
+        # ids, so the checker's before-set for it is empty and every id that script emits reads as newly added - which
+        # refused the first honest claim on any of the untouched scripts, one row at a time, forever.
+        with open(doc, encoding='utf-8') as f:
+            text = f.read()
+        lines = text.split('\n')
+        row = ('| R21 selftest untouched-script claim | the instrument | - | - | - | DF-KEY; a remote run generates its '
+               'key before the diff rows judge anything [DF-KEY] |')
+        k = [i for i, l in enumerate(lines) if l.startswith('| R19 ')][0]
+        lines.insert(k + 1, row)
+        open(doc, 'w', encoding='utf-8').write('\n'.join(lines))
+        claim = run('--emit')
+        said = 'no baseline line for diff_frames.sh' in (claim.stdout + claim.stderr)
+        accepted = claim.returncode == 0 and said
+        print('%-64s %s (exit %d, want 0)  an id claimed from a script the section does not carry is a fall, and the '
+              'missing baseline is said out loud' % ('--emit accepts the first claim on an untouched script',
+                                                     'ok' if accepted else 'WRONG', claim.returncode))
+        if not accepted:
+            fails += 1
+            print('    ' + (claim.stdout or claim.stderr).strip()[:400])
+
         chk = run('--check')
         consistent = chk.returncode == 0
         print('%-64s %s (exit %d, want 0)  the accepted id is the baseline from then on'
@@ -359,7 +400,7 @@ def self_test():
     if fails:
         print('matrix_counts self-test: %d case(s) wrong' % fails)
         return 1
-    print('matrix_counts self-test: 4 of 4 cases as expected')
+    print('matrix_counts self-test: 5 of 5 cases as expected')
     return 0
 
 
