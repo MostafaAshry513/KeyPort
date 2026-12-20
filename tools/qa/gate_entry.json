@@ -946,13 +946,13 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 50533072884,
-   "build_run": 50527202212,
-   "date": "2026-12-19",
+   "passing_run": 50564644003,
+   "build_run": 50564000275,
+   "date": "2026-12-20",
    "script_sha256": "844abd2d50e8a566d892a6550b449a5b10a015421733bd6aa1af043ddbb3257d",
-   "run_commit": "c68ded109299966ba7e74a9b97197aa8b7795442",
-   "product_tree": "b2c8f90e74b1cd0383b8012c0d69003986fb3662",
-   "product_commit": "ac288676fb123c6c501ddedcd8690cdf2be3d057",
+   "run_commit": "1c8d6287a2c98aef5e22eaf30928bade6464855c",
+   "product_tree": "f58ca9595a99c75623a0c0dfe38078a2ca20e245",
+   "product_commit": "8a5b12f6a8740158114643284190865b6828f953",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -1014,19 +1014,18 @@
    "sources_sha256": "c44d4d57d2203d9c144c07ba249291200eea731a36859ae803fb0529041b4d74",
    "row_ids_sha256": "5531bc34918d88fb9ab26665322ac8d1c39ffc2d046278cf6192574ac8ade1c9",
    "rows": {
-    "pass": 72,
-    "manual": 4,
+    "pass": 73,
+    "manual": 3,
     "fail": 0,
     "no_signal": 0,
     "manual_ids": [
      "TV4",
-     "GT3",
      "GT8",
      "HF5"
     ],
     "no_signal_ids": []
    },
-   "covers": "certifies 72 measured pass(es) and names 4 judgement(s) it does not certify (TV4, GT3, GT8, HF5)"
+   "covers": "certifies 73 measured pass(es) and names 3 judgement(s) it does not certify (TV4, GT8, HF5)"
   },
   {
    "script": "tablet_rows.sh",
