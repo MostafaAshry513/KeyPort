@@ -170,12 +170,28 @@ dismiss_welcome() { # $1 = dump name; prints nothing on stdout (the exit code is
   return 0
 }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+ADB=${ADB:-adb}
+. "$(dirname "$0")/lib/safpick.inc.sh"   # the picker scroll: the list's own bounds and movement, not a coordinate and a count
+SAF_WHY=
 saf_open() { # name  (file must already be in /sdcard/Download); v4.6: kills a stale picker, scrolls the picker to find the file
   adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$1 >/dev/null 2>&1; sleep 2
   adb shell am force-stop com.google.android.documentsui; fresh; ctrl o; sleep 4
-  local n=0 ok=0
-  while [ $n -lt 5 ]; do tapt "saf_${1}_$n" "^$1\$" && { ok=1; break; }; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
-  if [ $ok = 0 ]; then tapt "saf_$1_b" 'Show roots|Open drawer|Navigate up'; tapt "saf_$1_c" '^Downloads$'; n=0; while [ $n -lt 5 ]; do tapt "saf_${1}_d$n" "^$1\$" && break; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done; fi
+# THE SCROLL IS THE LIST'S OWN BOUNDS AND THE LIST'S OWN MOVEMENT, NOT A COORDINATE AND A COUNT.
+# `input swipe 400 1300 400 500` up to five times is a point in a 1080x2400 screen and an assumed depth: on a shorter
+# screen the list was still showing rows when the loop gave up, and on any other width the swipe started outside the
+# list. lib/safpick.inc.sh swipes a distance across the list's own bounds, stops when the row appears or when two
+# successive dumps carry the same labels (a list that ended), and keeps the two failures apart: a list that ENDED is a
+# NO-SIGNAL naming the rows it last showed, a list still moving when the bound ran out says it was still moving.
+# The fallback below is KEPT, and it is why this was not converted blind: the picker can open on Recents or on another
+# root, and scrolling that listing to its end never shows a Download file. The taps go back to Downloads and the same
+# bounded scroll runs again from the top of that listing.
+  SAF_WHY=
+  if ! picker_scroll_to "$1"; then
+    SAF_WHY="$PICKER_WHY"
+    tapt "saf_$1_b" 'Show roots|Open drawer|Navigate up'; tapt "saf_$1_c" '^Downloads$'; sleep 2
+    if picker_scroll_to "$1"; then SAF_WHY=; else SAF_WHY="$SAF_WHY; after switching to Downloads: $PICKER_WHY"; fi
+  fi
+  [ -n "$SAF_WHY" ] && echo "  SAF-PICKER NO-SIGNAL: $SAF_WHY" >&2
   sleep ${2:-4}
 }
 CE() { adb shell input keycombination $CTRL 123; sleep 1; }   # Ctrl+End
