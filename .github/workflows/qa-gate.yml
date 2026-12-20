@@ -51,6 +51,11 @@ jobs:
         run: |
           git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
           python3 tools/qa/gate_entry_lineage_check.py --base origin/main
+      # A LINE COUNT IS NOT A NODE COUNT. A uiautomator dump is one line, so `grep -c '<node' dump.xml` returns 1 for
+      # every screen and the row on top of it can neither fail nor pass. This is a lint with a ratchet, not a sweep: it
+      # refuses a NEW line count over a dump and prints the population so it can be watched down.
+      - name: No row counts lines of a dump and calls them nodes
+        run: python3 tools/qa/single_line_count_check.py
 
   features:
     runs-on: ubuntu-latest
