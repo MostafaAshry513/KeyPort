@@ -223,9 +223,14 @@ PYX
 # the row prints what it derived so a wrong derivation is visible as numbers.
 editor_point() { # dump name; sets EP_X, EP_Y, EP_EV, or EDITOR_POINT_WHY and returns 1
   EDITOR_POINT_WHY=""
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
-  local out
-  out=$(python3 - "$OUT/$1.xml" <<'PYX'
+  local tries=3 out=""
+  # BOUNDED RETRIES, because the rows that call this tap right after a screen change - TT1b closes the fullscreen
+  # terminal, TT4 waits for the IME to re-attach - and a dump taken mid-transition can carry neither reading yet. Three
+  # reads a second apart, then NO-SIGNAL with the last reason: a retry loop with no bound is a hang with a story.
+  while [ "$tries" -gt 0 ]; do
+    tries=$((tries - 1))
+    adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+    out=$(python3 - "$OUT/$1.xml" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read()
 def find(pat):
@@ -243,8 +248,15 @@ if not st or not tab:
 print('%d %d tab=[%d,%d][%d,%d] status=[%d,%d][%d,%d]' % ((st[0]+st[2])//2, (tab[3]+st[1])//2,
       tab[0],tab[1],tab[2],tab[3], st[0],st[1],st[2],st[3]))
 PYX
-) || { EDITOR_POINT_WHY="the screen does not carry both readings the point is derived from (${out:-no dump written}), so nothing was tapped"; return 1; }
-  EP_X=${out%% *}; local rest=${out#* }; EP_Y=${rest%% *}; EP_EV=${rest#* }
+)
+    case "$out" in
+      MISSING*) EDITOR_POINT_WHY="the screen does not carry both readings the point is derived from (${out#MISSING }), so nothing was tapped"; [ "$tries" -gt 0 ] && sleep 1; continue ;;
+    esac
+    [ -n "$out" ] || { EDITOR_POINT_WHY="the dump could not be read, so nothing was tapped"; [ "$tries" -gt 0 ] && sleep 1; continue; }
+    EP_X=${out%% *}; local rest=${out#* }; EP_Y=${rest%% *}; EP_EV=${rest#* }
+    return 0
+  done
+  return 1
 }
 
 # v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
@@ -501,9 +513,20 @@ TH=($(termhdr tt1pre)); raw tt1pre; B0=$(borderblue tt1pre ${TH[1]} ${TH[2]} ${T
 adb shell input tap $HX $((HY-300)); sleep 1.5; TH=($(termhdr tt1)); G1=${TH[0]}; raw tt1; B1=$(borderblue tt1 ${TH[1]} ${TH[2]} ${TH[3]}); shot TT1
 res TT1 "with the terminal fullscreen a tap on its surface keeps focus on it (header node $G1, expect 1; blue border samples before $B0 after $B1 of 40, expect >=4 both)" $([ "$G1" = 1 ] && [ "${B0:-0}" -ge 4 ] && [ "${B1:-0}" -ge 4 ] && echo 1 || echo 0) "TT1.png tt1.xml tt1pre.raw tt1.raw"
 xy=$(tap_text tt1x '^Close terminal$') && adb shell input tap $xy; sleep 1.5   # the header x closes the fullscreen terminal, editor returns
-adb shell input tap 540 600; sleep 1.5; TH=($(termhdr tt1b)); G1B=${TH[0]}; shot TT1b-editor-tap
+# ONE READING, AND THAT IS RIGHT HERE: this is a single focus tap with no keyboard to move the editor's bottom edge
+# between the reading and the tap, so a per-attempt derivation would re-read the same screen.
+if editor_point tt1bpoint; then
+  adb shell input tap $EP_X $EP_Y; sleep 1.5; TH=($(termhdr tt1b)); G1B=${TH[0]}; shot TT1b-editor-tap
+  T1B_EV="tap ${EP_X},${EP_Y} derived from ${EP_EV}"
+else
+  G1B=""; T1B_EV="no tap was made: $EDITOR_POINT_WHY"
+fi
 adb shell input keycombination $CTRL 68; sleep 2   # reopen the terminal for the TT2/TT3 focus rows
-res TT1b "after closing the terminal, tapping the editor moves focus to it (terminal header nodes $G1B, expect 0)" $([ "$G1B" = 0 ] && echo 1 || echo 0) "TT1b-editor-tap.png tt1b.xml"
+if [ -z "$G1B" ]; then
+  resn TT1b "after closing the terminal, tapping the editor moves focus to it (terminal header nodes none, expect 0)" 0 "$T1B_EV"
+else
+  res TT1b "after closing the terminal, tapping the editor moves focus to it (terminal header nodes $G1B, expect 0; $T1B_EV)" $([ "$G1B" = 0 ] && echo 1 || echo 0) "TT1b-editor-tap.png tt1b.xml tt1bpoint.xml"
+fi
 adb shell dumpsys input_method | grep -q 'mInputShown=true' && alive && { adb shell input keyevent 4; sleep 1; }   # the soft keyboard squeezes the editor away: hide it first
 adb shell input tap 300 400; sleep 1.5   # focus the editor while the terminal panel stays open
 xy=$(tap_text tt2h 'Terminal [0-9]/[0-9]'); HX=${xy% *}; HY=${xy#* }   # locate the header after the layout settled
@@ -520,12 +543,21 @@ xy=$(tap_text tt4x '^Close terminal$') && adb shell input tap $xy; sleep 1.5   #
 # on 67d9c6f56, with the same product code, it was still a detached ImeBridge (bounds 0,0-3,3) when the row read it
 # 1.5 s after the close. So tap and read, bounded, and print how long it took and the last read: the assert is
 # unchanged (the served view must be the editor) and a view that never becomes the editor is still a FAIL.
-T4W=0; for i in $(seq 1 8); do
+# PER ATTEMPT, the same reasoning as TT5: the tap that attaches the IME has to land on the editor the loop is looking at
+# now, and if the keyboard comes up mid-loop the editor's bottom edge has moved since the previous reading.
+T4W=0; T4WHY=""; EP_EV=""; EP_X=""; EP_Y=""
+for i in $(seq 1 8); do
   sleep 1; adb shell dumpsys input_method > "$OUT/ime-ed.txt"; SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-ed.txt")
   echo "$SV" | grep -qiE "KpEditor|CodeEditor" && { T4W=$i; break; }
-  adb shell input tap 540 600
+  if ! editor_point tt4point; then T4WHY="$EDITOR_POINT_WHY"; break; fi
+  adb shell input tap $EP_X $EP_Y
 done
-res TT4 "with the terminal hidden, tapping the editor attaches the IME to the editor (${SV:-none}; attached on read ${T4W} of 8)" $(echo "$SV" | grep -qiE "KpEditor|CodeEditor" && echo 1 || echo 0) "ime-ed.txt"
+SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-ed.txt" 2>/dev/null)
+if [ -n "$T4WHY" ]; then
+  resn TT4 "with the terminal hidden, tapping the editor attaches the IME to the editor (${SV:-none}; attached on read ${T4W:-0} of 8)" 0 "no tap was made: $T4WHY"
+else
+  res TT4 "with the terminal hidden, tapping the editor attaches the IME to the editor (${SV:-none}; attached on read ${T4W:-0} of 8; tap ${EP_X:-none},${EP_Y:-none} derived from ${EP_EV:-none})" $(echo "$SV" | grep -qiE "KpEditor|CodeEditor" && echo 1 || echo 0) "ime-ed.txt tt4point.xml"
+fi
 # TT5 MEASURES A TAP, SO IT MAKES ITS OWN TAP AND READS AFTER IT. TT4's loop writes ime-ed.txt BEFORE its tap
 # (`sleep; dumpsys; if served==editor then break; tap`), and closing the terminal hands the editor the IME without
 # raising the keyboard, so a build whose close already serves the editor breaks the loop on read 1 with
