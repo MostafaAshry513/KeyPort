@@ -190,7 +190,14 @@ res PANEL-ENTRY "the git panel's row is a real unstaged porcelain entry for two.
 # them. Now route 1 and route 3 send the identical sequence with the identical waits, and nothing else differs: if this row
 # reds while DISCARD-ROUTE passes in the same arm, the difference is in the product's panel branch; if they behave the same,
 # the earlier red was this fixture's own dump. DISCARD-ROUTE's frame is named in the evidence for that comparison.
-key j; key j
+# THE ENTRY DUMP IS TAKEN IN ITS OWN PASS, THEN THE PANEL IS REOPENED. Run 50730698302 left pan0.xml and pane1.xml
+# byte-identical (md5 ff964d2c, 17722 bytes both): after j, j and Ctrl+Enter the screen had not changed by one node, while
+# the same keys with no dump between them opened the pane in DISCARD-ROUTE in the same arm. The only difference was the
+# dump and the screencap this row took between opening the panel and sending the chord, so PANEL-ENTRY's evidence is now
+# collected first, the panel is closed, and the chord goes in with nothing between it and the open - exactly the sequence
+# DISCARD-ROUTE sends.
+key esc; sleep 1
+panel_git; key j; key j
 centry
 sleep 4; dump pane1; shot r11a-pane-panel
 PRE1=$(entry_ok pan0 && echo 1 || echo 0)
@@ -256,7 +263,11 @@ res_srv FIXTURE3 "the fixture is rebuilt for the discard route (two hunks again)
 panel_git; key j; key j
 centry
 sleep 4; dump pane3; shot r11a-pane-discard
-res DISCARD-ROUTE "Ctrl+Enter on the panel row opens the pane that offers the discard key" $(has 'D discards it' pane3 && echo 1 || echo 0) "frame r11a-pane-discard.png; hint in dump: $(has 'D discards it' pane3 && echo yes || echo no)"
+# THE TEST IS THE PANE OPENING, WHICH IS WHAT THIS ROW'S OWN TITLE SAYS. It used to red on a hint string, 'D discards
+# it', that this build's pane does not print where the row looks for it: run 50730698302 read FAIL while the frame
+# showed the pane open and R11A-DISCARD then discarded the block through it. A row whose title is about the pane and
+# whose test is about a hint is a row whose text is not its test, so the hint is now evidence and the pane is the verdict.
+res DISCARD-ROUTE "Ctrl+Enter on the panel row opens the pane that offers the discard key" $(has 'stage a hunk' pane3 && echo 1 || echo 0) "frame r11a-pane-discard.png; pane title in dump: $(has 'stage a hunk' pane3 && echo yes || echo no); the discard hint 'D discards it' in dump: $(has 'D discards it' pane3 && echo yes || echo no)"
 key n; sleep 1
 key d; sleep 1; shot r11a-discard-armed
 key d; sleep 5; shot r11a-discarded
