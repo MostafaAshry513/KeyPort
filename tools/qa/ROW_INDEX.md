@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 503 carry a guard, 259 derived, 244 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1563 rows below, 891 name a step, 13 say ambiguous with the rows that name the id and no step, 8 say CONFLICT, and 651 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1563 rows below, 931 name a step, 13 say ambiguous with the rows that name the id and no step, 8 say CONFLICT, and 611 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -188,21 +188,21 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | CT-OPEN | close_tabs_rows.sh | 128 | manual | - | - | F01 |
 | CT-OPEN | close_tabs_rows.sh | 133 | asserting | - | - | F01 |
 | CWD-AFTER | term_cwd_identity.sh | 240 | asserting | - | - | F06 |
-| D00 | diff_frames.sh | 197 | asserting | - | - | - |
-| D01 | diff_frames.sh | 199 | asserting | - | - | - |
-| D02 | diff_frames.sh | 203 | asserting | - | - | - |
-| D03 | diff_frames.sh | 205 | asserting | - | - | - |
-| D04 | diff_frames.sh | 216 | asserting | - | - | - |
-| D05 | diff_frames.sh | 372 | asserting | - | - | - |
-| D06 | diff_frames.sh | 377 | asserting | - | - | - |
-| D06P | diff_frames.sh | 380 | asserting | - | - | - |
-| D08 | diff_frames.sh | 388 | asserting | - | - | - |
-| D09 | diff_frames.sh | 390 | asserting | - | - | - |
+| D00 | diff_frames.sh | 197 | asserting | - | - | F12 |
+| D01 | diff_frames.sh | 199 | asserting | - | - | F12 |
+| D02 | diff_frames.sh | 203 | asserting | - | - | F12 |
+| D03 | diff_frames.sh | 205 | asserting | - | - | F12 |
+| D04 | diff_frames.sh | 216 | asserting | - | - | F12 |
+| D05 | diff_frames.sh | 372 | asserting | - | - | F12 |
+| D06 | diff_frames.sh | 377 | asserting | - | - | F12 |
+| D06P | diff_frames.sh | 380 | asserting | - | - | F12 |
+| D08 | diff_frames.sh | 388 | asserting | - | - | F12 |
+| D09 | diff_frames.sh | 390 | asserting | - | - | F12 |
 | D10 | diff_frames.sh | 392 | asserting | - | - | - |
 | D11 | diff_frames.sh | 394 | asserting | - | - | - |
 | D13 | diff_frames.sh | 396 | asserting | - | - | - |
 | D14 | diff_frames.sh | 430 | asserting | - | DJFULL (proximity) | - |
-| D15 | diff_frames.sh | 432 | asserting | - | DJFULL (proximity) | - |
+| D15 | diff_frames.sh | 432 | asserting | - | DJFULL (proximity) | F12 |
 | DBG-IMEUP | ime_dbg.sh | 112 | asserting | - | - | - |
 | DBG-POST-SETTINGS | ime_dbg.sh | 122 | asserting | - | - | - |
 | DBG-TOGGLE | ime_dbg.sh | 117 | asserting | - | - | - |
@@ -261,26 +261,26 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | DBG9 | debug_rows.sh | 449 | manual | - | - | R14 |
 | DBG9 | debug_rows.sh | 450 | asserting | - | - | R14 |
 | DBG9-CONTROL | debug_rows.sh | 417 | asserting | - | - | R14 |
-| DEND | diff_frames.sh | 454 | asserting | - | - | - |
-| DF-KEY | diff_frames.sh | 138 | asserting | - | - | - |
-| DF-SSH | diff_frames.sh | 143 | asserting | - | - | - |
-| DFIT | diff_frames.sh | 320 | asserting | - | - | - |
-| DFS13A | diff_frames.sh | 366 | asserting | - | - | - |
-| DFS13B | diff_frames.sh | 361 | asserting | - | - | - |
-| DIMS | diff_frames.sh | 193 | asserting | - | - | - |
+| DEND | diff_frames.sh | 454 | asserting | - | - | F12 |
+| DF-KEY | diff_frames.sh | 138 | asserting | - | - | F12 |
+| DF-SSH | diff_frames.sh | 143 | asserting | - | - | F12 |
+| DFIT | diff_frames.sh | 320 | asserting | - | - | F12 |
+| DFS13A | diff_frames.sh | 366 | asserting | - | - | F12 |
+| DFS13B | diff_frames.sh | 361 | asserting | - | - | F12 |
+| DIMS | diff_frames.sh | 193 | asserting | - | - | F12 |
 | DIRTY1 | qa_touch.sh | 983 | asserting | - | - | - |
 | DISCARD-ROUTE | r11a_hunk_rows.sh | 259 | asserting | - | - | - |
-| DJSTEP | diff_frames.sh | 427 | asserting | - | DJFULL | - |
-| DLAND | diff_frames.sh | 353 | asserting | - | - | - |
-| DMENU | diff_frames.sh | 211 | asserting | - | - | - |
+| DJSTEP | diff_frames.sh | 427 | asserting | - | DJFULL | F12 |
+| DLAND | diff_frames.sh | 353 | asserting | - | - | F12 |
+| DMENU | diff_frames.sh | 211 | asserting | - | - | F12 |
 | DOC | preview_scale.sh | 110 | asserting | - | - | - |
-| DPAGE | diff_frames.sh | 447 | asserting | - | - | - |
-| DSTATE1 | diff_frames.sh | 462 | asserting | - | - | - |
-| DSTATE2 | diff_frames.sh | 464 | asserting | - | - | - |
-| DSTATE3 | diff_frames.sh | 470 | asserting | - | - | - |
-| DSTATE4 | diff_frames.sh | 473 | asserting | - | - | - |
-| DTERM | diff_frames.sh | 170 | asserting | - | - | - |
-| DTERM | diff_frames.sh | 171 | asserting | - | - | - |
+| DPAGE | diff_frames.sh | 447 | asserting | - | - | F12 |
+| DSTATE1 | diff_frames.sh | 462 | asserting | - | - | F12 |
+| DSTATE2 | diff_frames.sh | 464 | asserting | - | - | F12 |
+| DSTATE3 | diff_frames.sh | 470 | asserting | - | - | F12 |
+| DSTATE4 | diff_frames.sh | 473 | asserting | - | - | F12 |
+| DTERM | diff_frames.sh | 170 | asserting | - | - | F12 |
+| DTERM | diff_frames.sh | 171 | asserting | - | - | F12 |
 | EF01 | qa_features.sh | 80 | asserting | - | ROW_EXPECT_DEAD | F10 |
 | EF02 | qa_features.sh | 82 | asserting | - | ROW_EXPECT_DEAD | F10 |
 | EF03 | qa_features.sh | 84 | asserting | - | ROW_EXPECT_DEAD | F10 |
@@ -646,17 +646,17 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GAP-WELCOME-RELAUNCH-NEVER | gap_rows.sh | 395 | asserting | - | WA1 | - |
 | GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 412 | manual | - | PALLEFT | - |
 | GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 414 | asserting | - | WC1 | - |
-| GIT-SCROLL | split_rows.sh | 259 | manual | - | - | - |
-| GIT-WRAP | split_rows.sh | 264 | manual | - | - | - |
-| GIT-WRAP-CLIP | split_rows.sh | 327 | manual | - | - | - |
-| GIT-WRAP-PERF | split_rows.sh | 294 | asserting | - | - | - |
-| GIT-WRAP-PERF | split_rows.sh | 296 | manual | - | - | - |
-| GIT-WRAP-PERF-1000 | split_rows.sh | 311 | asserting | - | - | - |
-| GIT-WRAP-PERF-1000 | split_rows.sh | 313 | manual | - | - | - |
-| GIT-WRAP-PERF-ABS | split_rows.sh | 321 | asserting | - | - | - |
-| GIT-WRAP-PERF-ABS | split_rows.sh | 323 | manual | - | - | - |
-| GIT-WRAP-PERF-CTRL | split_rows.sh | 281 | control | - | - | - |
-| GIT-WRAP-PERF-FLOOR | split_rows.sh | 291 | asserting | - | - | - |
+| GIT-SCROLL | split_rows.sh | 259 | manual | - | - | F12 |
+| GIT-WRAP | split_rows.sh | 264 | manual | - | - | F12 |
+| GIT-WRAP-CLIP | split_rows.sh | 327 | manual | - | - | F12 |
+| GIT-WRAP-PERF | split_rows.sh | 294 | asserting | - | - | F12 |
+| GIT-WRAP-PERF | split_rows.sh | 296 | manual | - | - | F12 |
+| GIT-WRAP-PERF-1000 | split_rows.sh | 311 | asserting | - | - | F12 |
+| GIT-WRAP-PERF-1000 | split_rows.sh | 313 | manual | - | - | F12 |
+| GIT-WRAP-PERF-ABS | split_rows.sh | 321 | asserting | - | - | F12 |
+| GIT-WRAP-PERF-ABS | split_rows.sh | 323 | manual | - | - | F12 |
+| GIT-WRAP-PERF-CTRL | split_rows.sh | 281 | control | - | - | F12 |
+| GIT-WRAP-PERF-FLOOR | split_rows.sh | 291 | asserting | - | - | F12 |
 | GITCMD-AMEND | gitcmd_rows.sh | 284 | manual | - | HEADHAS (proximity) | F12 |
 | GITCMD-AMEND | gitcmd_rows.sh | 293 | asserting | - | HEADHAS (proximity) | F12 |
 | GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 305 | manual | - | - | F12 |
@@ -1305,7 +1305,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | REVERT-OPEN | revert_rows.sh | 169 | asserting | - | - | F01 |
 | REVERT-REFUSE | revert_rows.sh | 221 | manual | - | - | F01 |
 | REVERT-REFUSE | revert_rows.sh | 227 | asserting | - | - | F01 |
-| ROWHEIGHT | diff_frames.sh | 319 | asserting | - | - | - |
+| ROWHEIGHT | diff_frames.sh | 319 | asserting | - | - | F12 |
 | RT-MC | split_rows.sh | 218 | asserting | - | - | R07 |
 | RT-MC-LTR | split_rows.sh | 228 | asserting | - | - | R07 |
 | RT5 | qa_features.sh | 166 | asserting | - | - | - |
