@@ -78,6 +78,16 @@ has_only() { # required forbidden dumpname : 0 only when the dump carries the fi
 pane_armed() { # dumpname : 0 when the staging pane is on screen and the staged pane is not
   has_only 'stage a hunk' 'unstage a hunk' "$1"
 }
+
+# THE PANEL LOGS WHICH ROW A KEY ACTED ON, AND IT IS THE ONLY THING IN THE APP THAT CAN SAY SO - no dump carries
+# selected="true", so a row that reads only the prompt cannot tell "the key never arrived", "it acted on another row"
+# and "it acted on this row and nothing opened" apart. The line is
+#   panel key code=66 ctrl=false sel=1 of 3 'Commit staged...' -> act
+# and a MISSING line is NO-SIGNAL, not a red: the row cannot accuse the product of a key it cannot see, and an app that
+# does not emit the line has not been measured by this row at all.
+panel_key_line() { # logcat start line -> the last panel-key line for Enter after that line, or empty
+  tail -n +"${1:-1}" "$OUT/logcat-full.txt" 2>/dev/null | grep -F 'panel key' | grep -E 'code=(66|160) ' | tail -1
+}
 # THE PANE IS NOT A LOCAL RENDER, SO A FIXED WAIT MEASURES THE WAIT AND NOT THE PRODUCT. openHunkDiff
 # (MainActivity.kt:4907-4992) runs on a Thread and makes four remote round trips before it can draw anything -
 # repoRootOf's toplevel exec, git.indexText, cat-file -e HEAD:<rel>, then unstagedHunks - and only then does
@@ -284,18 +294,27 @@ panel_git; key k; key k; key k; key j; sleep 1
 # So the precondition is gone. The prompt's presence is the verdict, and NO-SIGNAL is kept only for the case a dump can
 # actually distinguish: the panel's own rows not being on screen at all.
 dump commitpre1; shot r11a-commitpre1
-key enter; sleep 3; dump commitrow1; shot r11a-commitrow1
+markl; key enter; sleep 3; dump commitrow1; shot r11a-commitrow1
 PROMPT1=$(has 'Commit message' commitrow1 && echo 1 || echo 0)
 PANEL1=$(has 'Commit staged' commitrow1 && echo 1 || echo 0)
-if [ "$PROMPT1" = 1 ]; then
-  res PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" \
-    1 "frame r11a-commitrow1.png; commit prompt in dump: yes; the panel's rows were on screen before the Enter: $PANEL1; the screen before Enter is commitpre1.xml"
-elif [ "$PANEL1" = 0 ]; then
+KEY1=$(panel_key_line "$LOGMARK")
+if [ -z "$KEY1" ]; then
   resn PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" 0 \
-    "the git panel's own rows are not in commitrow1.xml after three k's, one j and Enter, so this row cannot say whether the row opens the prompt (frame r11a-commitrow1.png, commitpre1.xml for the screen before the Enter)"
+    "the app logged no 'panel key' line for the Enter (logcat-full.txt after line $LOGMARK), so this row cannot say which row the key acted on; the panel's own rows were on screen before it: $PANEL1 (commitrow1.xml, frame r11a-commitrow1.png, commitpre1.xml for the screen before the Enter)"
+elif printf '%s' "$KEY1" | grep -q -- '-> none'; then
+  resn PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" 0 \
+    "the key reached the panel and the panel had no action for the selected row: $KEY1 (the list was still loading, or the selection was on a row with no action). The prompt on screen afterwards: $PROMPT1 (commitrow1.xml, frame r11a-commitrow1.png)"
+elif printf '%s' "$KEY1" | grep -q 'Commit staged'; then
+  if [ "$PROMPT1" = 1 ]; then
+    res PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" \
+      1 "frame r11a-commitrow1.png; the key acted on the commit row: $KEY1; commit prompt in dump: yes; the screen before Enter is commitpre1.xml"
+  else
+    res PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" 0 \
+      "the key acted on the commit row - $KEY1 - and no commit prompt opened (commitrow1.xml, frame r11a-commitrow1.png); the screen before the Enter is commitpre1.xml"
+  fi
 else
   res PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" 0 \
-    "the panel was on screen with 'Commit staged...' and Enter did not open the commit prompt (commitrow1.xml, frame r11a-commitrow1.png); the screen before the Enter is commitpre1.xml"
+    "the key acted on a different row, not on 'Commit staged...': $KEY1 (commitrow1.xml, frame r11a-commitrow1.png)"
 fi
 [ "$PROMPT1" = 1 ] && { txt "r11a panel hunk"; key enter; sleep 6; }
 shot r11a-committed1
@@ -363,18 +382,27 @@ panel_git; key k; key k; key k; key j; sleep 1
 # did not, and that the screen did not change at all across the Enter (commitpre2.xml and commitrow2.xml are
 # byte-identical), which is a red about this route rather than a NO-SIGNAL.
 dump commitpre2; shot r11a-commitpre2
-key enter; sleep 3; dump commitrow2; shot r11a-commitrow2
+markl; key enter; sleep 3; dump commitrow2; shot r11a-commitrow2
 PROMPT2=$(has 'Commit message' commitrow2 && echo 1 || echo 0)
 PANEL2=$(has 'Commit staged' commitrow2 && echo 1 || echo 0)
-if [ "$PROMPT2" = 1 ]; then
-  res PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" \
-    1 "frame r11a-commitrow2.png; commit prompt in dump: yes; the panel's rows were on screen before the Enter: $PANEL2; the screen before Enter is commitpre2.xml"
-elif [ "$PANEL2" = 0 ]; then
+KEY2=$(panel_key_line "$LOGMARK")
+if [ -z "$KEY2" ]; then
   resn PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" 0 \
-    "the git panel's own rows are not in commitrow2.xml after three k's, one j and Enter, so this row cannot say whether the row opens the prompt (frame r11a-commitrow2.png, commitpre2.xml for the screen before the Enter)"
+    "the app logged no 'panel key' line for the Enter (logcat-full.txt after line $LOGMARK), so this row cannot say which row the key acted on; the panel's own rows were on screen before it: $PANEL2 (commitrow2.xml, frame r11a-commitrow2.png, commitpre2.xml for the screen before the Enter)"
+elif printf '%s' "$KEY2" | grep -q -- '-> none'; then
+  resn PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" 0 \
+    "the key reached the panel and the panel had no action for the selected row: $KEY2 (the list was still loading, or the selection was on a row with no action). The prompt on screen afterwards: $PROMPT2 (commitrow2.xml, frame r11a-commitrow2.png)"
+elif printf '%s' "$KEY2" | grep -q 'Commit staged'; then
+  if [ "$PROMPT2" = 1 ]; then
+    res PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" \
+      1 "frame r11a-commitrow2.png; the key acted on the commit row: $KEY2; commit prompt in dump: yes; the screen before Enter is commitpre2.xml"
+  else
+    res PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" 0 \
+      "the key acted on the commit row - $KEY2 - and no commit prompt opened (commitrow2.xml, frame r11a-commitrow2.png); the screen before the Enter is commitpre2.xml"
+  fi
 else
   res PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" 0 \
-    "the panel was on screen with 'Commit staged...' and Enter did not open the commit prompt (commitrow2.xml, frame r11a-commitrow2.png); the screen before the Enter is commitpre2.xml"
+    "the key acted on a different row, not on 'Commit staged...': $KEY2 (commitrow2.xml, frame r11a-commitrow2.png)"
 fi
 [ "$PROMPT2" = 1 ] && { txt "r11a palette hunk"; key enter; sleep 6; }
 shot r11a-committed2
