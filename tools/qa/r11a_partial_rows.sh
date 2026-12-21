@@ -106,7 +106,7 @@ CACHED=$(srv diff --cached --name-only | wc -l)
 printf 'repo %s: base.txt tracked -> %s; paths in the index -> %s\n' "$REPO" "$FIX" "$CACHED" > "$OUT/fixture.txt"
 res_srv FIXTURE "the fixture is a fresh repo with one committed file and a clean index" \
   $([ "$FIX" = 1 ] && [ "$CACHED" = 0 ] && echo 1 || echo 0) \
-  "repo $REPO: base.txt tracked -> $FIX; paths in the index -> $CACHED (fixture.txt)"
+  "repo $REPO: the one tracked file -> $FIX; paths in the index -> $CACHED (fixture.txt)"
 
 # Landscape, the same phone the screenshot tests use, no soft keyboard over the frames.
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3

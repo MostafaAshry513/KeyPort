@@ -549,7 +549,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F21-LOGTAG | run_f01_f22.sh | 868 | asserting | - | FRESH_RC (proximity) | F21 |
 | FIXTURE | r11a_hunk_rows.sh | 138 | asserting | - | - | - |
 | FIXTURE | r11a_hunk_rows.sh | 140 | asserting | - | - | - |
-| FIXTURE | r11a_newfile_rows.sh | 120 | asserting | - | - | - |
+| FIXTURE | r11a_newfile_rows.sh | 123 | asserting | - | - | - |
 | FIXTURE | r11a_partial_rows.sh | 107 | asserting | - | - | - |
 | FIXTURE2 | r11a_hunk_rows.sh | 294 | asserting | - | - | - |
 | FIXTURE3 | r11a_hunk_rows.sh | 273 | asserting | - | - | - |
@@ -1173,13 +1173,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R11A-CTL-PANEL | r11a_hunk_rows.sh | 265 | control | - | - | R11 |
 | R11A-DISCARD | r11a_hunk_rows.sh | 286 | asserting | - | - | R11 |
 | R11A-KEY | r11a_hunk_rows.sh | 159 | asserting | - | - | R11 |
-| R11A-NEW-CTL | r11a_newfile_rows.sh | 228 | control | - | - | R11 |
-| R11A-NEW-DISCARD | r11a_newfile_rows.sh | 209 | asserting | - | - | R11 |
-| R11A-NEW-KEY | r11a_newfile_rows.sh | 146 | asserting | - | - | R11 |
-| R11A-NEW-REOPEN | r11a_newfile_rows.sh | 189 | asserting | - | - | R11 |
-| R11A-NEW-SSH | r11a_newfile_rows.sh | 149 | asserting | - | - | R11 |
-| R11A-NEW-STAGE | r11a_newfile_rows.sh | 176 | asserting | - | - | R11 |
-| R11A-NEW-START | r11a_newfile_rows.sh | 141 | asserting | - | - | R11 |
+| R11A-NEW-CTL | r11a_newfile_rows.sh | 231 | control | - | - | R11 |
+| R11A-NEW-DISCARD | r11a_newfile_rows.sh | 212 | asserting | - | - | R11 |
+| R11A-NEW-KEY | r11a_newfile_rows.sh | 149 | asserting | - | - | R11 |
+| R11A-NEW-REOPEN | r11a_newfile_rows.sh | 192 | asserting | - | - | R11 |
+| R11A-NEW-SSH | r11a_newfile_rows.sh | 152 | asserting | - | - | R11 |
+| R11A-NEW-STAGE | r11a_newfile_rows.sh | 179 | asserting | - | - | R11 |
+| R11A-NEW-START | r11a_newfile_rows.sh | 144 | asserting | - | - | R11 |
 | R11A-PALETTE | r11a_hunk_rows.sh | 332 | asserting | - | - | R11 |
 | R11A-PANEL | r11a_hunk_rows.sh | 263 | asserting | - | - | R11 |
 | R11A-PART-CTL | r11a_partial_rows.sh | 208 | control | - | - | R11 |

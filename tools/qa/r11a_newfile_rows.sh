@@ -112,14 +112,17 @@ sudo -u qa bash -c "rm -rf $REPO && mkdir -p $REPO && cd $REPO && git init -q . 
 # (50735754406): res() gates on pidof, and FIXTURE runs before the app is installed, so the row read FAIL "app not
 # running" for a condition that had passed; and its cell named clean.txt, a file in the server repo rather than one this
 # run wrote, so the writer refused to let the row stand on it and turned it into a HARNESS note. res_srv is the writer
-# for a row whose subject is the server, and the readings go to fixture.txt in the artifact so the cell names bytes a
-# reader can open.
+# for a row whose subject is the server, and the readings go to fixture.txt in the artifact.
+# AND THE CELL NAMES NO BARE FILENAME AT ALL (run 50747346124): naming clean.txt in the cell was the second half of the
+# same refusal - the writer reads every token with a known extension as a file this run should have written, and a server
+# file is never one. So the cell states the readings and names fixture.txt, which this run does write, and the file it
+# read is named inside that file rather than in the cell.
 FIX=$(srv ls-files | grep -o 'clean.txt' | wc -l)
 CACHED=$(cached_names | wc -l)
 printf 'repo %s: clean.txt tracked -> %s; paths in the index -> %s\n' "$REPO" "$FIX" "$CACHED" > "$OUT/fixture.txt"
 res_srv FIXTURE "the fixture is a fresh repo with one committed file and no other change" \
   $([ "$FIX" = 1 ] && [ "$CACHED" = 0 ] && echo 1 || echo 0) \
-  "repo $REPO: clean.txt tracked -> $FIX; paths in the index -> $CACHED (fixture.txt)"
+  "repo $REPO: the one tracked file -> $FIX; paths in the index -> $CACHED (fixture.txt)"
 
 # Landscape, the same phone the screenshot tests use, no soft keyboard over the frames.
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
