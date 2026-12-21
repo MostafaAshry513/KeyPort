@@ -199,7 +199,14 @@ jobs:
     # own inputs are missing, never because a different leg is red. The entry verdict is still decided, by
     # gate-entry-post, and the aggregate still reds on it.
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # THIRTY, MEASURED, BECAUSE TWENTY WAS A WALL AND NOT A VERDICT. The same 49 checks took 18m29s on run 50883758303
+    # (19:44:56 -> 20:03:25) against a 20-minute wall - ninety seconds of headroom - and on run 50891024823, where this
+    # leg ran beside fifteen rows jobs on the same box, it was CANCELLED at 20m15s (20:23:57 -> 20:44:12) without ever
+    # reporting a red. A cancelled leg is read by the aggregate as a missing one, so the harness verdict disappeared
+    # exactly when the box was busy, and the leg that exists to catch a harness defect reported nothing about it. Ten
+    # more minutes is the measurement plus the contention, not a guess: self-tests-can-fail, the job that runs the
+    # mutation walk itself, finished in 12 minutes in the same run.
+    timeout-minutes: 30
     steps:
       # FULL HISTORY, because gate_entry_check resolves run_commit with `git show <commit>:tools/qa/<script>`.
       - uses: actions/checkout@v4
