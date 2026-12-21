@@ -19,6 +19,11 @@ WHAT THIS IS NOT. It is not a check for a function defined twice in one file onl
 the case that bites, because both are sourced into one shell); it reports both. It says nothing about a name
 defined in a lib AND in a row script that sources it - that is a deliberate override in some scripts and the
 scripts own that decision - so a name defined in a non-lib file is reported only as a note.
+And it reads shell includes only: a Python reader whose new helper takes the name of a function already defined in the
+same file is outside it, and that collision is as silent here as it is in bash because the later definition wins. It
+nearly happened on 2026-12-21 in row_population_check.py, where a new `ledger_data_rows` would have shadowed the counter
+that answers whether the ledger held any row; CHECKER_CENSUS.md, "A reader's name is not free", is where that rule is
+written down.
 """
 import argparse
 import os

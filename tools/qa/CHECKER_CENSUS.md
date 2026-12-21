@@ -26,6 +26,32 @@ self-test case is literally "a call site with a non-literal id is reported, not 
 2. Does it report what it could not read, with a line number, or does it skip it?
 3. Does it print its count with its population?
 
+## A reader's name is not free, and the collision is silent
+
+**A function added to a reader must not take the name of anything that already answers a question in the same file.** The
+rule is not "pick a distinct name". It is that a name in a file is a question the file can be asked, and a second
+definition answers it in the wrong place, silently, while every check still passes.
+
+The instance, on 2026-12-21, in `row_population_check.py`. A new shared reader for the ledger's data rows was first named
+`ledger_data_rows`. That name already belonged to the counter further down the same file that answers "did this ledger
+hold any row at all", and `check_index` asks it as `if missing and ledger_data_rows(results) == 0:`. The later definition
+wins in Python exactly as it does in bash, so the call would have compared a GENERATOR to zero - always False - and the
+empty-ledger finding would have gone quiet. That finding exists because a leg with a header and no rows once read green
+over nothing: run 50792902840's family is the reason it is there. Nothing would have failed. The self-test cases that
+prove the finding reds would have kept passing, because the mutation harness mutates the comparison and not the name.
+
+What the person writing the reader can do, in the order that costs least:
+
+1. `grep -n 'def NAME\|NAME(' file.py` before defining it, and read what comes back. A function that answers a question
+   in this file owns its name even when it is 300 lines below the new code.
+2. Prefer a name that says which question it answers, not which data it walks: `ledger_rows` reads a file, `ledger_data_rows`
+   answers whether the file held anything, and only one of those is a reader.
+3. Where a reader is genuinely shared by two callers, say so in its docstring and name both callers, so the next person
+   looking for a helper to reuse finds that one rather than growing a second.
+
+`dupdef_check.py` does not cover this: it reads function definitions in `tools/qa/lib/*.inc.sh` and says so in its own
+WHAT THIS IS NOT. A duplicate name inside one Python file is outside every check on the tree today.
+
 ## The conclusion
 
 **Every blind checker in this census parses SHELL CALLS. Every checker that reads dumps, evidence or documents finds its
