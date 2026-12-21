@@ -88,6 +88,43 @@ pane_armed() { # dumpname : 0 when the staging pane is on screen and the staged 
 panel_key_line() { # logcat start line -> the last panel-key line for Enter after that line, or empty
   tail -n +"${1:-1}" "$OUT/logcat-full.txt" 2>/dev/null | grep -F 'panel key' | grep -E 'code=(66|160) ' | tail -1
 }
+
+# NAVIGATE BY THE APP'S OWN ANSWER, NOT BY COUNTING ROWS. panelKey logs one line per key it takes, naming the row the
+# key acted on and what it did (MainActivity.kt:304-308: "sel=<from>-><to> of <n> '<label>' -> <did>"). Counting presses
+# assumed one list shape - [Refresh, Commit staged..., file...] - and run 50773545175 showed the panel's list is not that
+# shape: k,k,k,j logged "sel=1->1 of 10 'Refresh' -> act", so Enter landed on Refresh, no commit prompt opened, and
+# R11A-PANEL then red the product for a commit the row never asked for. The palette's list (18 rows) did match, and
+# PALETTE-COMMIT-ROW passed in the same run on the same build, which is the proof that the two lists are not the same
+# shape and that a row cannot count on either. A row that moves one step and asks the app what it acted on cannot be
+# fooled by a row appearing above Refresh, and that is the pattern for every navigation in this suite.
+panel_key_tail() { # logcat start line -> the panel-key lines after it
+  tail -n +"${1:-1}" "$OUT/logcat-full.txt" 2>/dev/null | grep -F 'panel key'
+}
+panel_key_label() { # logcat start line -> the label the last panel key acted on (empty when there is no line)
+  panel_key_tail "$1" | tail -1 | sed -n "s/.* of [0-9]* '\(.*\)' -> .*/\1/p"
+}
+PANEL_GOTO_WHY=""
+panel_goto() { # label-substring [max-steps] : 0 when the app says a key acted on that row; 1 with PANEL_GOTO_WHY set
+  local target=$1 max=${2:-15} i line label
+  PANEL_GOTO_WHY=""
+  key k; key k; key k; key k; key k           # five ups clamp at the first row, whatever the list holds
+  for i in $(seq 1 "$max"); do
+    markl; key j
+    line=$(panel_key_tail "$LOGMARK" | tail -1)
+    if [ -z "$line" ]; then
+      PANEL_GOTO_WHY="the panel logged no key line for a j press (logcat-full.txt after line $LOGMARK), so this row cannot say where the selection is"
+      return 1
+    fi
+    case "$line" in *"-> no-move"*)
+      PANEL_GOTO_WHY="the list ended before a row matching '$target' appeared; the last line was: $line"
+      return 1 ;;
+    esac
+    label=$(printf '%s' "$line" | sed -n "s/.* of [0-9]* '\(.*\)' -> .*/\1/p")
+    case "$label" in *"$target"*) return 0 ;; esac
+  done
+  PANEL_GOTO_WHY="the panel's own log named no row matching '$target' in $max presses; the last line was: $line"
+  return 1
+}
 # THE PANE IS NOT A LOCAL RENDER, SO A FIXED WAIT MEASURES THE WAIT AND NOT THE PRODUCT. openHunkDiff
 # (MainActivity.kt:4907-4992) runs on a Thread and makes four remote round trips before it can draw anything -
 # repoRootOf's toplevel exec, git.indexText, cat-file -e HEAD:<rel>, then unstagedHunks - and only then does
@@ -286,10 +323,21 @@ key esc; sleep 2; dump afteresc1; shot r11a-after-esc1
 # be on screen BEFORE anything is typed. Typing into the wrong focus corrupts the fixture and hides the real result.
 # THE PROMPT NEEDS THE ENTER, AND THIS ROW NEVER SENT ONE. It opened the panel, pressed j once and dumped, then asserted
 # the commit prompt was on screen - which no build can satisfy, while the comment above it says Enter is what opens the
-# message prompt. The keys are deterministic now: three ups clamp at the top of the list, one down lands on
-# "Commit staged...", Enter opens the prompt, and only then is the screen read. A screen that does not even carry the
-# panel's rows is the fixture's problem and reports NO-SIGNAL, not a red about the row's key.
-panel_git; key k; key k; key k; key j; sleep 1
+# message prompt. The row is found by its own label now, read back out of the app's panel-key log one press at a time
+# (panel_goto), because counting presses was an assumption about the list's shape and the list did not keep it: run
+# 50773545175 pressed k,k,k,j and the app logged "sel=1->1 of 10 'Refresh' -> act". Only when the app says the selection
+# is on 'Commit staged...' is Enter sent, and then the screen is read. A panel whose log never names that row is the
+# harness's problem and reports NO-SIGNAL naming the last line, not a red about the product.
+panel_git
+REACHED1=0
+panel_goto 'Commit staged' && REACHED1=1
+if [ "$REACHED1" = 0 ]; then
+  resn PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" 0 \
+    "$PANEL_GOTO_WHY, so no Enter was sent into the panel and nothing was committed; the panel's own rows were on screen before the navigation"
+  resn R11A-PANEL "panel route: the commit takes only the hunk under the view and the other hunk stays in the working tree" 0 \
+    "nothing was committed: $PANEL_GOTO_WHY. HEAD:two.txt has 'line 3 FIRST' x$(commit_has "line 3 FIRST"), 'line 25 SECOND' x$(commit_has "line 25 SECOND"); the file on disk still has 'line 25 SECOND' x$(work_has "line 25 SECOND")"
+  [ "$EXPECT" = stub ] && resn R11A-CTL-PANEL "control: on the stub build the panel row must be RED (whole-file staging takes both hunks)" 0 "the row above measured nothing, so this control says nothing: $PANEL_GOTO_WHY"
+else
 # THE HINT IS NOT A SELECTION READING, AND THE PRECONDITION BUILT ON IT IS WITHDRAWN. Every file row paints its own hint -
 # MainActivity.kt:2036-2037 at this tip: (if (c.isStaged) "Enter unstages the file" else "Enter stages the file") +
 # "   Ctrl+Enter: one hunk" - and the "Commit staged..." row paints an empty one, so the file row's hint is on screen
@@ -337,6 +385,8 @@ if [ "$EXPECT" = stub ]; then
   res R11A-CTL-PANEL "control: on the stub build the panel row must be RED (whole-file staging takes both hunks)" $([ "$FIX1" = 0 ] && echo 1 || echo 0) "the row above must read FAIL here; $E1"
 fi
 
+fi
+
 # ===== route 3: discard one change from the pane, and leave the other one in the file =====
 # D arms the block under the view and a second D discards it, so a stray key cannot destroy work. The row reads the
 # file on the server, not the footer: a footer saying "discarded" is not evidence that only one change went.
@@ -354,9 +404,9 @@ res_srv FIXTURE3 "the fixture is rebuilt for the discard route (two hunks again)
 # a panel that never shows it says so instead of sending the chord into a view that is already empty.
 panel_git
 READY3=0
-if wait_panel_row pp3 entry_ok; then
-  key k; key k; key k; key enter; sleep 2
-  wait_panel_row pp3 row_unstaged && READY3=1
+if panel_goto 'Refresh'; then
+  key enter; sleep 2                 # the Refresh row reads the status again, so the list is not the remembered one
+  if wait_panel_row pp3 row_unstaged && panel_goto 'two.txt'; then READY3=1; fi
 fi
 if [ "$READY3" = 0 ]; then
   resn DISCARD-ROUTE "Ctrl+Enter on the panel row opens the pane that offers the discard key" 0 \
@@ -364,8 +414,7 @@ if [ "$READY3" = 0 ]; then
   resn R11A-DISCARD "discard route: D twice throws away the block under the view and leaves the other change in the file" 0 \
     "nothing was sent: the panel never showed the file as an unstaged row in ${ROWWAIT}s (pp3.xml), so D was not measured. The file still holds both changes ('line 3 FIRST' x$(work_has "line 3 FIRST"), 'line 25 SECOND' x$(work_has "line 25 SECOND"))"
 else
-key j; key j
-centry
+centry                              # the selection is already on the file's own row: panel_goto put it there
 wait_pane pane3 || true; shot r11a-pane-discard
 # THE TEST IS THE PANE OPENING, WHICH IS WHAT THIS ROW'S OWN TITLE SAYS. It used to red on a hint string, 'D discards
 # it', that this build's pane does not print where the row looks for it: run 50730698302 read FAIL while the frame
@@ -409,7 +458,15 @@ res PALETTE-STAGE "Enter on the SECOND block stages the second hunk alone into t
   "git diff --cached has 'line 25 SECOND' x$S2_SECOND, 'line 3 FIRST' x$S2_FIRST"
 key esc; sleep 2; dump afteresc2; shot r11a-after-esc2
 # Ctrl+Enter left focus in the editor, so the panel opens from the palette; row 1 is "Commit staged...".
-panel_git; key k; key k; key k; key j; sleep 1
+panel_git
+REACHED2=0
+panel_goto 'Commit staged' && REACHED2=1
+if [ "$REACHED2" = 0 ]; then
+  resn PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" 0 \
+    "$PANEL_GOTO_WHY, so no Enter was sent into the panel and nothing was committed"
+  resn R11A-PALETTE "palette route: the block under the view is the one staged, and it is the second block, not the first" 0 \
+    "nothing was committed: $PANEL_GOTO_WHY. HEAD:two.txt has 'line 25 SECOND' x$(commit_has "line 25 SECOND"), 'line 3 FIRST' x$(commit_has "line 3 FIRST"); the file on disk still has 'line 3 FIRST' x$(work_has "line 3 FIRST")"
+else
 # THE SAME WITHDRAWAL HERE, for the reason the panel route states: the file row's hint is painted on every file row, so it
 # cannot say where the selection is. What this row can say is whether the prompt opened; run 50735754406 measured that it
 # did not, and that the screen did not change at all across the Enter (commitpre2.xml and commitrow2.xml are
@@ -449,6 +506,7 @@ C2_FIRST=$(commit_has "line 3 FIRST"); C2_SECOND=$(commit_has "line 25 SECOND");
 FIX2=0; [ "$C2_SECOND" -ge 1 ] && [ "$C2_FIRST" -eq 0 ] && [ "$W2_FIRST" -ge 1 ] && FIX2=1
 E2="HEAD:two.txt has 'line 25 SECOND' x$C2_SECOND, 'line 3 FIRST' x$C2_FIRST; the file on disk still has 'line 3 FIRST' x$W2_FIRST"
 res R11A-PALETTE "palette route: the block under the view is the one staged, and it is the second block, not the first" $FIX2 "$E2"
+fi
 if [ "$EXPECT" = stub ]; then
   res R11A-CTL-PALETTE "control: on the stub build the palette row must be RED (the second block cannot be staged alone)" $([ "$FIX2" = 0 ] && echo 1 || echo 0) "the row above must read FAIL here; $E2"
 fi
