@@ -52,7 +52,11 @@ def git(*args, cwd=None):
 
 
 def commits_in(rng, cwd=None):
-    code, out, err = git('rev-list', '--reverse', rng, cwd=cwd)
+    # shlex.split, because a range is not always one revision: a force-push's fallback is "AFTER --not <other branch
+    # heads>", and git reads that as arguments, not as one revision string. Hex shas and the literal --not carry no
+    # quoting, so this splits the two shapes and nothing else.
+    import shlex
+    code, out, err = git('rev-list', '--reverse', *shlex.split(rng), cwd=cwd)
     if code != 0:
         return None, err.strip()
     return [l for l in out.splitlines() if l], ''
@@ -112,6 +116,61 @@ def default_range(cwd=None):
         if ref and git('rev-parse', '--verify', '--quiet', ref, cwd=cwd)[0] == 0:
             return '%s..HEAD' % ref
     return None
+
+
+def introduced_by(rng, cwd=None):
+    """What a force-push introduced, from a range whose base is no longer in the repository. None when it cannot tell.
+
+    WHY THIS EXISTS. A force-push rewrites the commits the remote had, so the push event's `before` is not an ancestor of
+    `after` and is usually not in the repository at all: `git rev-list before..after` answers "Invalid revision range" and
+    the check could not judge the push at all. On 2026-12-21 the force-push at 11:35 reddened identity-on-push with
+    exactly that message - the check failed closed on the one operation where a wrong committer could slip in unseen.
+
+    WHICH SHAPE, AND WHY THIS ONE. Two were possible: exclude every other ref AND tag, or exclude every other BRANCH HEAD
+    only. This takes the second, because the first can be fooled: a tag pointing into the rewritten history would exclude
+    every commit it reaches - and those are exactly the commits the push just introduced - so a tag would become a way to
+    hide a commit from this check. A branch head cannot do that dishonestly: if another branch already carries a commit,
+    that commit is genuinely published and this push is not the thing publishing it.
+
+    WHAT IT COSTS, SAID PLAINLY. After a rewrite this judges everything reachable from `after` and from no other branch
+    head, which includes older commits inside the rewritten history that were published before the rule existed. That is
+    the strict direction: a false refusal is visible and arguable, and a silent pass is neither. It only applies when the
+    range cannot be read, so a normal push is judged exactly as before.
+    """
+    parts = rng.split('..')
+    after = parts[-1].strip() if parts else ''
+    if not after or git('rev-parse', '--verify', '--quiet', after + '^{commit}', cwd=cwd)[0] != 0:
+        return None
+    full = git('rev-parse', after, cwd=cwd)[1].strip()
+    code, out, _ = git('for-each-ref', '--format=%(objectname) %(refname)', 'refs/heads', 'refs/remotes', cwd=cwd)
+    if code != 0:
+        return None
+    others = []
+    for line in out.splitlines():
+        bits = line.split(None, 1)
+        if len(bits) != 2:
+            continue
+        sha, ref = bits
+        if ref.endswith('/HEAD') or sha == full or sha in others:
+            continue
+        others.append(sha)
+    if not others:
+        return after
+    return '%s --not %s' % (after, ' '.join(others))
+
+
+def readable_range(rng, cwd=None):
+    """(range to judge, the error the original raised) - the original when it reads, what the push introduced otherwise."""
+    shas, err = commits_in(rng, cwd=cwd)
+    if shas is not None:
+        return rng, None
+    alt = introduced_by(rng, cwd=cwd)
+    if alt is None:
+        return None, err
+    shas2, err2 = commits_in(alt, cwd=cwd)
+    if shas2 is None:
+        return None, err2
+    return alt, err
 
 
 def judge(rng, name, email, cwd=None):
@@ -238,9 +297,91 @@ def self_test():
     if not any(b[2] == 'committer email' and b[3] == 'agent@instinct.com' for b in bad3):
         fails.append('a NEW commit with the wrong committer was not caught: %r' % (bad3,))
 
+    # A FORCE-PUSH REWRITES THE BASE THE PUSH EVENT NAMES, so before..after cannot be read at all and the check used to
+    # fail closed on it - the one operation where a wrong committer could slip in unseen. This fixture is a real
+    # force-push: a bare remote, two commits, then the branch is reset and force-pushed, and the clone the check runs in
+    # has never seen the old tip. Four cases, and the plain push is one of them, because a regression there would be
+    # worse than the bug.
+    r3 = tempfile.mkdtemp()
+    remote, work = os.path.join(r3, 'remote.git'), os.path.join(r3, 'w')
+    clone = os.path.join(r3, 'c')
+
+    def g3(cwd, *args):
+        return subprocess.run(['git'] + list(args), cwd=cwd, capture_output=True, text=True)
+
+    def commit3(path, msg, cn, ce):
+        with open(os.path.join(work, path), 'w') as fh:
+            fh.write(msg + '\n')
+        g3(work, 'add', path)
+        env = {k: v for k, v in os.environ.items()
+               if k not in ('GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL')}
+        env.update(GIT_AUTHOR_NAME=name, GIT_AUTHOR_EMAIL=email, GIT_COMMITTER_NAME=cn, GIT_COMMITTER_EMAIL=ce)
+        q = subprocess.run(['git', 'commit', '-q', '-m', msg], cwd=work, capture_output=True, text=True, env=env)
+        if q.returncode != 0:
+            raise SystemExit('self-test could not commit: %s' % q.stderr.strip())
+        return g3(work, 'rev-parse', 'HEAD').stdout.strip()
+
+    subprocess.run(['git', 'init', '-q', '--bare', remote])
+    subprocess.run(['git', 'init', '-q', '-b', 'main', work])
+    a1 = commit3('a', 'first', name, email)
+    b1 = commit3('b', 'second', name, email)
+    g3(work, 'remote', 'add', 'origin', remote)
+    g3(work, 'push', '-q', 'origin', 'main')
+    # THE BARE REPO'S HEAD STILL POINTS AT ITS INIT DEFAULT, so a clone of it checks nothing out and the plain-push case
+    # below would commit into no worktree. Point it at main, which is what a remote whose default branch was pushed has.
+    g3(remote, 'symbolic-ref', 'HEAD', 'refs/heads/main')
+    g3(work, 'checkout', '-q', '-B', 'main', a1)
+    c1 = commit3('c', 'rewritten, clean', name, email)
+    g3(work, 'push', '-q', '--force', 'origin', 'main')
+    # A LOCAL CLONE COPIES THE OBJECT DATABASE, unreachable commits included, so the old tip would still be here and the
+    # range would read fine - the fixture would reproduce nothing. The file:// URL forces the transport, which sends only
+    # what the remote's refs reach: the shape the runner is in after a force-push.
+    subprocess.run(['git', 'clone', '-q', 'file://' + remote, clone])
+    # THE OLD TIP IS NOT HERE: that is what makes the range unreadable, and it is asserted rather than assumed.
+    if g3(clone, 'cat-file', '-e', b1).returncode == 0:
+        fails.append('the force-push fixture still carries the old tip, so it does not reproduce the defect')
+    rng3 = '%s..%s' % (b1, c1)
+    if commits_in(rng3, cwd=clone)[0] is not None:
+        fails.append('the force-push fixture range %s is readable, so it does not reproduce the defect' % rng3)
+    got3, _ = readable_range(rng3, cwd=clone)
+    bad3, n3 = judge(got3, name, email, cwd=clone) if got3 else ([('', '', '', '', '')], 0)
+    if got3 is None or bad3:
+        fails.append('a force-push of clean commits did not pass: range %r, bad %r' % (got3, bad3[:1]))
+    if n3 != 2:
+        fails.append('the force-push judged %d commit(s), expected the two the new tip publishes' % n3)
+    # A TAG INSIDE THE REWRITTEN HISTORY MUST NOT HIDE ANYTHING. Excluding tags would drop every commit a tag reaches,
+    # which is exactly the set the push introduced, so the tag is placed on the oldest commit and the count must not move.
+    g3(clone, 'tag', 'inside', a1)
+    got4, _ = readable_range(rng3, cwd=clone)
+    bad4, n4 = judge(got4, name, email, cwd=clone) if got4 else ([('', '', '', '', '')], 0)
+    if bad4 or n4 != 2:
+        fails.append('a tag inside the rewritten history changed the judged set: %d commit(s), bad %r' % (n4, bad4[:1]))
+    # AND A FORCE-PUSH THAT INTRODUCES A WRONG COMMITTER STILL FAILS.
+    g3(work, 'checkout', '-q', '-B', 'main', a1)
+    d1 = commit3('d', 'rewritten, wrong committer', 'Instinct Agent', 'agent@instinct.com')
+    g3(work, 'push', '-q', '--force', 'origin', 'main')
+    subprocess.run(['git', 'clone', '-q', 'file://' + remote, clone + '2'])
+    got5, _ = readable_range('%s..%s' % (b1, d1), cwd=clone + '2')
+    bad5, _ = judge(got5, name, email, cwd=clone + '2') if got5 else ([], 0)
+    if not any(b[2] == 'committer email' and b[3] == 'agent@instinct.com' for b in bad5):
+        fails.append('a force-push that introduced a wrong committer was not caught: %r' % (bad5,))
+    # THE PLAIN PUSH IS UNTOUCHED: a readable range is judged as it was, with no fallback line and no exclusions.
+    with open(os.path.join(clone, 'e'), 'w') as fh:
+        fh.write('plain\n')
+    g3(clone, 'add', 'e')
+    g3(clone, '-c', 'user.name=' + name, '-c', 'user.email=' + email, 'commit', '-q', '-m', 'plain push')
+    e1 = g3(clone, 'rev-parse', 'HEAD').stdout.strip()
+    plain = '%s..%s' % (c1, e1)
+    got6, why6 = readable_range(plain, cwd=clone)
+    if got6 != plain or why6 is not None:
+        fails.append('a readable range was rewritten by the fallback: %r (error %r)' % (got6, why6))
+    bad6, n6 = judge(got6, name, email, cwd=clone)
+    if bad6 or n6 != 1:
+        fails.append('a plain push of one clean commit judged %d commit(s), bad %r' % (n6, bad6[:1]))
+
     for m in fails:
         print('FAIL:', m)
-    print('commit_identity_check --self-test: 5 checks, %d failed' % len(fails))
+    print('commit_identity_check --self-test: 9 checks, %d failed' % len(fails))
     return 1 if fails else 0
 
 
@@ -278,13 +419,28 @@ def main():
         print('commit_identity_check: no range and no origin/main to compare against; nothing to judge is not a pass '
               'for a check that decides whether a push may leave, so pass --range')
         return 2
+    readable, why = readable_range(rng)
+    if readable is None:
+        print('commit_identity_check: cannot read %s: %s' % (rng, why))
+        return 2
+    if readable != rng:
+        # SAID OUT LOUD, because a range that is not the one the caller asked for must never look like the one it asked
+        # for: this line is how a reader tells a force-push judgement from a plain one.
+        print('commit identity: %s is not readable in this clone - a force-push rewrote its base - so the commits this '
+              'push introduced are judged instead: %s' % (rng, readable))
+    rng = readable
     bad, n = judge(rng, name, email)
     for sha, subject, field, got, want in bad:
         print('::error::%s %s - %s is %r, must be %r (%s)'
               % (sha[:9], subject[:70], field, got, want, 'author and committer are both his'))
     if bad:
+        # THE NUMERATOR COUNTS COMMITS, NOT FIELDS. It counted the violation list, so one commit with a wrong committer
+        # name AND address read "2 of 2 commit(s)" - two offenders where there was one, and on a two-commit range the
+        # denominator made it look like the whole push. A red that overstates how much is wrong is read as a bigger
+        # problem than it is, and the per-field lines above already say exactly which fields.
         print('commit_identity_check: REFUSED - %d of %d commit(s) in %s carry an identity that is not his. '
-              'Re-author them (trees and messages unchanged) before this push leaves.' % (len(bad), n, rng))
+              'Re-author them (trees and messages unchanged) before this push leaves.'
+              % (len({b[0] for b in bad}), n, rng))
         return 1
     print('commit identity: %d commit(s) in %s, all authored and committed as %s <%s>' % (n, rng, name, email))
     return 0
