@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 507 carry a guard, 259 derived, 248 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1583 rows below, 1110 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 459 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1583 rows below, 1126 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 443 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1368,24 +1368,24 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SH-1-ssh | split_rows.sh | 348 | asserting | - | - | F06 |
 | SH-2 | split_rows.sh | 345 | asserting | - | - | F06 |
 | SHIM | split_rows.sh | 338 | asserting | - | - | F06 |
-| SP1 | split_rows.sh | 146 | asserting | - | - | - |
-| SP10 | split_rows.sh | 254 | manual | - | - | - |
-| SP11 | split_rows.sh | 182 | asserting | - | - | - |
-| SP12 | split_rows.sh | 248 | asserting | - | - | - |
-| SP12pre | split_rows.sh | 241 | asserting | - | - | - |
-| SP13 | split_rows.sh | 178 | asserting | - | - | - |
+| SP1 | split_rows.sh | 146 | asserting | - | - | R06 |
+| SP10 | split_rows.sh | 254 | manual | - | - | R06 |
+| SP11 | split_rows.sh | 182 | asserting | - | - | R06 |
+| SP12 | split_rows.sh | 248 | asserting | - | - | R06 |
+| SP12pre | split_rows.sh | 241 | asserting | - | - | R06 |
+| SP13 | split_rows.sh | 178 | asserting | - | - | R06 |
 | SP14 | fold_mc_rows.sh | 150 | asserting | - | - | - |
 | SP15 | fold_mc_rows.sh | 154 | asserting | - | - | - |
-| SP16 | split_rows.sh | 331 | manual | - | - | - |
-| SP2 | split_rows.sh | 150 | asserting | - | - | - |
-| SP3 | split_rows.sh | 154 | manual | - | - | - |
-| SP4 | split_rows.sh | 156 | manual | - | - | - |
-| SP4b | split_rows.sh | 170 | manual | - | - | - |
-| SP5 | split_rows.sh | 159 | asserting | - | - | - |
-| SP6 | split_rows.sh | 163 | asserting | - | - | - |
-| SP8 | split_rows.sh | 174 | asserting | - | - | - |
-| SP9 | split_rows.sh | 186 | manual | - | - | - |
-| SPISO | split_rows.sh | 167 | asserting | - | - | - |
+| SP16 | split_rows.sh | 331 | manual | - | - | R06 |
+| SP2 | split_rows.sh | 150 | asserting | - | - | R06 |
+| SP3 | split_rows.sh | 154 | manual | - | - | R06 |
+| SP4 | split_rows.sh | 156 | manual | - | - | R06 |
+| SP4b | split_rows.sh | 170 | manual | - | - | R06 |
+| SP5 | split_rows.sh | 159 | asserting | - | - | R06 |
+| SP6 | split_rows.sh | 163 | asserting | - | - | R06 |
+| SP8 | split_rows.sh | 174 | asserting | - | - | R06 |
+| SP9 | split_rows.sh | 186 | manual | - | - | R06 |
+| SPISO | split_rows.sh | 167 | asserting | - | - | R06 |
 | SPLIT-FOLD-14 | split_rows.sh | 194 | asserting | - | - | R13 |
 | SPLIT-FOLD-15 | split_rows.sh | 198 | asserting | - | - | R13 |
 | SUB-BACK | subfolder_back_to_root.sh | 249 | asserting | - | - | R18 |
