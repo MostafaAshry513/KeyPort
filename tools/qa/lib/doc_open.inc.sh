@@ -37,13 +37,18 @@ doc_uri() { # name-under-Download -> content URI
 }
 
 # Push a fixture and open it. Returns 0 when a certified dump shows the tab, 1 with DOC_OPEN_WHY otherwise.
+# Write the current reason where a caller that captured stdout can still find it.
+doc_open_note() { printf '%s' "${DOC_OPEN_WHY:-}" > "$(doc_open_reason_file)" 2>/dev/null || true; }
+
 doc_open_file() { # name-under-Download [mime] [wait-seconds]
   local name=$1 mime=${2:-text/plain} wait=${3:-20} uri i
   uri="$(doc_uri "$name")"
   DOC_OPEN_WHY=""
+  : > "$(doc_open_reason_file)" 2>/dev/null || true
   adb shell mkdir -p /sdcard/Download >/dev/null 2>&1
   if ! adb shell "test -f /sdcard/Download/$name" >/dev/null 2>&1; then
     DOC_OPEN_WHY="the fixture /sdcard/Download/$name is not on the device, so there is nothing to open"
+    doc_open_note
     return 1
   fi
   adb shell appops set "$PKG" MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
@@ -58,6 +63,7 @@ doc_open_file() { # name-under-Download [mime] [wait-seconds]
     fi
   done
   DOC_OPEN_WHY="the document $name never appeared in a dump ${wait}s after the VIEW intent (uri $uri); a SecurityException here means the read grant did not arrive"
+  doc_open_note
   return 1
 }
 
@@ -67,5 +73,24 @@ editor_on_screen() { # the screen's text, one node per line
   printf '%s\n' "$1" | grep -qE 'Ln [0-9]+, Col [0-9]+|untitled\.txt|[A-Za-z0-9_.-]+\.(py|kt|js|sh|txt|md|java|c|rs|go|sql)'
 }
 
+# THE REASON HAS TO SURVIVE A CALLER THAT CAPTURES STDOUT. doc_open_file prints the dump's text, so a caller that wants
+# that text MUST write `OPEN=$(doc_open_file ...)` - and a command substitution runs in a subshell, so DOC_OPEN_WHY set
+# inside it is thrown away. term_run_local_rows.sh:55 does exactly that, and this reader then printed its default for
+# every failure: the row reported "the app never reached the editor" on every build, a confident cause it had never read.
+# Found by dev E on TERM-RUN-LOCAL, 21 Dec.
+#
+# So the reason travels in a FILE as well as a variable. The file is the one that survives a subshell, the variable is
+# the one that costs nothing when it does, and this reader prefers the variable and falls back to the file. A reason that
+# only ever lives in a variable is a reason a caller can lose without knowing.
+doc_open_reason_file() { printf '%s/doc-open.why' "${OUT:-/tmp}"; }
+
 # The sentence a precondition row writes when the editor is not there. One shape, so a reader can grep it.
-doc_open_why() { printf '%s' "${DOC_OPEN_WHY:-the app never reached the editor}"; }
+doc_open_why() {
+  if [ -n "${DOC_OPEN_WHY:-}" ]; then
+    printf '%s' "$DOC_OPEN_WHY"
+  elif [ -s "$(doc_open_reason_file)" ]; then
+    cat "$(doc_open_reason_file)"
+  else
+    printf '%s' 'the app never reached the editor, and this reader found no reason recorded'
+  fi
+}
