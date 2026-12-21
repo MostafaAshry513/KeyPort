@@ -377,6 +377,22 @@ def self_test():
                'key before the diff rows judge anything [DF-KEY] |')
         k = [i for i, l in enumerate(lines) if l.startswith('| R19 ')][0]
         lines.insert(k + 1, row)
+        # THE PRECONDITION IS SET, NOT INHERITED. The property is about a script the generated section does NOT carry, and
+        # the case used to rely on diff_frames.sh happening to be absent at that moment: the case before it runs --emit,
+        # which writes the section, so once diff_frames.sh appeared there the sentence could never print again and this
+        # case reded on every tree that had one more row than the fixture was written against. The line is removed here
+        # so the case tests its own subject whatever the section looked like a moment ago.
+        inside = False
+        kept = []
+        for l in lines:
+            if l.strip() == BEGIN:
+                inside = True
+            if inside and 'diff_frames.sh' in l:
+                continue
+            kept.append(l)
+            if l.strip() == END:
+                inside = False
+        lines = kept
         open(doc, 'w', encoding='utf-8').write('\n'.join(lines))
         claim = run('--emit')
         said = 'no baseline line for diff_frames.sh' in (claim.stdout + claim.stderr)
