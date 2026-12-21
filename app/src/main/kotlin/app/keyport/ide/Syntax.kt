@@ -181,6 +181,10 @@ object Syntax {
         log("tm: $scope -> resolved")
         if (scope == "source.python") return PythonLanguage(base, filePath)
         if (remoteClient != null && remoteUri != null && remoteSync != null && RemoteLangs.forScope(scope) != null) return RemoteCompletionLanguage(base, remoteClient, remoteUri, remoteSync)
+        // THE SNIPPET PACKS REACH THIS PATH NOW. Only the jedi and tsserver paths published them, so a kotlin, go, rust,
+        // java, c, shell, sql, dockerfile or javascript file had a popup that offered identifiers and never a snippet.
+        // Wrapped only when the file's language actually has a pack, so plain text and markdown keep the bare language.
+        if (Snippets.forLanguage(Snippets.languageForFile(filePath ?: "")).isNotEmpty()) return SnippetLanguage(base, filePath)
         return base
     }
 }
