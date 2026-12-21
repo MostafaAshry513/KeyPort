@@ -436,9 +436,14 @@ def declared_ids(lines, emitters, composed=(), positions=None):
     return ids, dynamic
 
 
-def ledger_ids(path):
-    """Row ids in the ledger, skipping the header row (its first two cells are the column names)."""
-    ids = []
+def ledger_rows(path):
+    """(id, cells) for every data row in the ledger, skipping header rows.
+
+    ONE READER, TWO CALLERS. ledger_ids wants the ids and double_reports wants the verdicts, and a second copy of the
+    header rule is how the two readers would start disagreeing about which line is a row. NOT CALLED ledger_data_rows:
+    that name already belongs to the counter at the bottom of this file, and a second definition of it would shadow the
+    counter at the call site that asks whether the ledger holds any row at all.
+    """
     with open(path, errors='ignore') as f:
         for line in f:
             m = LEDGER_ROW.match(line)
@@ -452,8 +457,27 @@ def ledger_ids(path):
             if any(c.lower() in ('result', 'verdict', 'findings', 'screenshot', 'evidence', 'state') for c in cells) \
                     and not any(c.upper() in ('PASS', 'FAIL', 'MANUAL', 'NO-SIGNAL') for c in cells):
                 continue
-            ids.append(m.group(1))
-    return ids
+            yield m.group(1), cells
+
+
+def ledger_ids(path):
+    """Row ids in the ledger, skipping the header row (its first two cells are the column names)."""
+    return [i for i, _cells in ledger_rows(path)]
+
+
+def double_reports(path):
+    """[(id, [verdicts in file order])] for the ids this ledger reports more than once.
+
+    A ROW THAT REPORTS TWICE IN ONE RUN HAS TWO ANSWERS AND NO READER SHOULD HAVE TO PICK ONE. The ledger is deduped on
+    (run, job, row, verdict), so two records for one id survive only when the verdicts differ: on 2026-12-21 the branch
+    carried 70 such pairs, every one of them from 6-17 Dec and every one sharing a ts to the second. This reads the run's
+    own results.md and nothing else - it never opens the ledger - so history cannot red a run that produced one answer
+    per row, and a run that produced two is refused on its own output.
+    """
+    out = {}
+    for i, cells in ledger_rows(path):
+        out.setdefault(i, []).append(cells[2] if len(cells) > 2 else '')
+    return [(i, v) for i, v in sorted(out.items()) if len(v) > 1]
 
 
 def _covers(d, w):
@@ -645,6 +669,23 @@ def check_index(script, results, excepted=None):
         print('  note %d row id(s) the script declares conditional, so this run is not required to write them: %s'
               % (len(cond_here), '; '.join('%s (%s)' % (i, cond_reasons.get(i, '')) for i in cond_here)))
     written = set(ledger_ids(results))
+    # A ROW THAT REPORTS TWICE IN THIS RUN WITH TWO VERDICTS HAS TWO ANSWERS, and no reader should have to pick one. The
+    # rule is row_dup_check's, read from row_dup_check rather than copied: different verdicts red, and a repeat that
+    # agrees is a note, because a real ledger in this tree carries RFILE-FOCUS three times all agreeing and reddening
+    # that is noise nobody can act on. Scoped to this run: the rule is applied to this results file and the ledger is
+    # never opened, so history cannot red a green run.
+    sys.path.insert(0, HERE)
+    import row_dup_check as _dup
+    conflicts, repeats = _dup.classify_file(results)
+    dup_red = ''
+    if conflicts:
+        dup_red = ('  RED %d row id(s) report two verdicts in this run: %s'
+                   % (len(conflicts), '; '.join('%s (%s)' % (i, ' then '.join(v for v, _e in cells))
+                                                for i, cells in conflicts)))
+        print(dup_red)
+    if repeats:
+        print('  note %d row id(s) repeat with one verdict, which hides nothing and is not a red: %s'
+              % (len(repeats), '; '.join('%s (%s x%d)' % (i, cells[0][0], len(cells)) for i, cells in repeats)))
     evidence = ledger_evidence(results)
     for i in sorted(set(cond) & written):
         # A conditional row that DID run has to say what it did not measure; appearing with an empty evidence cell is
@@ -688,7 +729,7 @@ def check_index(script, results, excepted=None):
         print('  RED %d declared id(s) have no row, so the run stopped before them: %s'
               % (len(missing), ', '.join(missing[:20])))
         return 1
-    return 0
+    return 1 if dup_red else 0
 
 
 def check_cases(cases, results):
@@ -775,6 +816,11 @@ def check(script, results):
         if not evidence.get(i, '').strip():
             defects.append('conditional row %s is in the ledger with no evidence: it has to say what it did not '
                            'measure' % i)
+    # the same rule, the same reader: a repeat that agrees is not a defect
+    import row_dup_check as _dup2
+    for i, cells in _dup2.classify_file(results)[0]:
+        defects.append('reported twice in this run with two verdicts: %s (%s)'
+                       % (i, ' then '.join(v for v, _e in cells)))
     for i in unsatisfied(dset - cset, eset):
         defects.append('declared, never emitted (the row did not run): %s' % i)
     for i in sorted(eset - dset - cset):
@@ -1061,6 +1107,16 @@ l6_row C
     icondempty = os.path.join(px, 'icondempty.md')
     open(icondempty, 'w').write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n'
                                 '| I1 | one | PASS | e |\n| I2 | two | NO-SIGNAL |  |\n')
+    # A ROW THAT REPORTS TWICE IN ONE RUN. The ledger keeps both records because it is deduped on (run, job, row,
+    # verdict), so the pair only survives when the answers differ - 70 such pairs on the branch on 2026-12-21, every one
+    # from 6-17 Dec and every one sharing a ts to the second. The check refuses the run's own output, and it reads the
+    # results file rather than the ledger, so those 70 cannot red a green run.
+    idup = os.path.join(px, 'idup.md')
+    open(idup, 'w').write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n'
+                          '| I1 | one | FAIL | e |\n| I2 | two | PASS | e |\n| I1 | one | PASS | e |\n')
+    idupagree = os.path.join(px, 'idupagree.md')
+    open(idupagree, 'w').write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n'
+                               '| I1 | one | PASS | e |\n| I2 | two | PASS | e |\n| I1 | one | PASS | e |\n')
     for label, got, want in (
         ('an id built by concatenation matches its row', check_index(isp, suf), 0),
         ('a tag with no separator is a suffix too', check_index(isp, sufbare), 0),
@@ -1072,6 +1128,8 @@ l6_row C
         ('a conditional row the script declares is not a missing row', check_index(icond, ishort), 0),
         ('a conditional marker with no reason is a red in index mode too', check_index(icondbad, ishort), 1),
         ('a conditional row that ran with no evidence is a red in index mode too', check_index(icond, icondempty), 1),
+        ('a row that reports twice with two verdicts is a red', check_index(isp, idup), 1),
+        ('a repeat that agrees hides nothing, so it is not a red', check_index(isp, idupagree), 0),
         ('every case in the list has a row', check_cases(cp, cfull), 0),
         ('a case that never produced a row is a red', check_cases(cp, cshort), 1),
     ):
@@ -1086,13 +1144,42 @@ l6_row C
         # same shape as gate_entry_check.py's self-test - a case that cannot fail. Found by mutation_harness.py's
         # per-case rule, not by reading.
         failed += 0 if ok else 1
+    import contextlib, io
+    # THE RETURN VALUE CANNOT SAY WHICH ROW REPORTED TWICE, and "reported twice" without the verdicts sends the next
+    # reader looking for them. This reads the sentence, and it also proves the scoping: the same script and a ledger that
+    # reports one answer per row stays green, so the red is about this run's output and not about the reader's history.
+    _buf = io.StringIO()
+    with contextlib.redirect_stdout(_buf):
+        _rc_dup = check_index(isp, idup)
+    _dup_said = 'report two verdicts' in _buf.getvalue() and 'I1 (FAIL then PASS)' in _buf.getvalue()
+    _ok_dup = (_rc_dup == 1 and _dup_said)
+    print('%-58s %s' % ('two verdicts on one row name the row and both verdicts', 'ok' if _ok_dup else 'FAIL'))
+    if not _ok_dup:
+        print('       exit %d, want 1; said: %s' % (_rc_dup, _buf.getvalue().strip().splitlines()[-1:]))
+    cases.append((_ok_dup, 'double report sentence', [], 0, 0, []))
+    failed += 0 if _ok_dup else 1
+
+    # THE BODY-ONLY MODE CARRIES THE SAME FINDING through the same reader, because the rows job is not the only caller:
+    # a script whose own body writes the ledger goes through check(), and a rule only one of the two modes applies is
+    # the hole the conditional marker was fixed for.
+    _bd = tempfile.mkdtemp()
+    _bsp, _brp = os.path.join(_bd, 'dup.sh'), os.path.join(_bd, 'dup.md')
+    open(_bsp, 'w').write('#!/bin/sh\nres() { echo "| $1 | x | PASS | e |" >> "$OUT/results.md"; }\nres I1 "one"\n')
+    open(_brp, 'w').write(head + '| I1 | one | FAIL | e |\n| I1 | one | PASS | e |\n')
+    _d, _nd, _ne, _dyn, _c = check(_bsp, _brp)
+    _ok_body = any('two verdicts' in d and 'FAIL then PASS' in d for d in _d)
+    print('%-58s %s' % ('the body-only mode names a double report too', 'ok' if _ok_body else 'FAIL'))
+    if not _ok_body:
+        print('       defects: %s' % _d)
+    cases.append((_ok_body, 'double report in the body-only mode', [], 0, 0, []))
+    failed += 0 if _ok_body else 1
+
     # THE EMPTY LEDGER IS A DIFFERENT FINDING FROM A PARTIAL ONE, AND THE RETURN CANNOT CARRY THE DIFFERENCE. Both branches
     # of check_index return 1 - "the run stopped before its first row" and "the run stopped before these ids" are both a red
     # population - so an assertion on the return value sees nothing, and nothing would stop the two branches being merged
     # into one. This case reads the sentence, which is the only thing that tells them apart. Do not merge them.
     empty_ledger = os.path.join(px, 'empty.md')
     open(empty_ledger, 'w').write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n')
-    import contextlib, io
     _buf = io.StringIO()
     with contextlib.redirect_stdout(_buf):
         _rc_empty = check_index(isp, empty_ledger)

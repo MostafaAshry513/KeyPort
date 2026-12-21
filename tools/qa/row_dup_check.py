@@ -75,6 +75,19 @@ def classify(text):
     return conflicts, repeats
 
 
+def classify_file(path):
+    """(conflicts, repeats) for one script's ledger, read from a path.
+
+    THE ONE RULE, IN ONE PLACE, WITH TWO CALLERS. row_population_check asks this question too - a run that writes a row
+    twice has two answers and no reader should pick between them - and it used to ask it with its own copy of the rule,
+    which is how a tree ends up with two answers for one question. Different verdicts conflict and red; agreeing repeats
+    are a note and do not, because r12-rows-results-48363730508 carries RFILE-FOCUS three times all agreeing (one block
+    walked the same files three times) and reddening a real ledger for that is noise nobody can act on.
+    """
+    with open(path, encoding='utf-8', errors='replace') as f:
+        return classify(f.read())
+
+
 def self_test():
     head = "| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n"
     clean = head + "| A1 | one | PASS | a1.xml |\n| A2 | two | PASS | a2.xml |\n"
@@ -127,7 +140,7 @@ def main(argv):
         print("row dup check: cannot read %s: %s" % (path, e), file=sys.stderr)
         return 2
     every = rows(text)
-    conflicts, repeats = classify(text)
+    conflicts, repeats = classify_file(path)
     print("row dup check: %d row(s), %d distinct id(s), %d id(s) with conflicting verdicts, %d id(s) repeated with "
           "the same verdict, in one script's ledger %s"
           % (len(every), len({r[0] for r in every}), len(conflicts), len(repeats), path))
