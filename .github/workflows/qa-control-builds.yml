@@ -263,16 +263,38 @@ jobs:
       - name: Read the emulator's own version, so the snapshot is only restored by the emulator that wrote it
         id: emuver
         run: |
-          emu="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/emulator/emulator"
-          if [ -x "$emu" ]; then
-            v="$("$emu" -version 2>/dev/null | head -1)"
-          else
-            v=""
+          set -e
+          # IT READ `unknown` ON THE FIRST RUN AND THE KEY BECAME A CONSTANT. `emulator -version 2>/dev/null | head -1`
+          # came back empty - the banner is not on stdout on every build - so the component degraded to the string
+          # "unknown", the key was the shape it had before, the restore was a hit on the old entry, and the six jobs
+          # that died of an offline snapshot were going to die again. A KEY COMPONENT THAT DEGRADES TO A CONSTANT IS
+          # WORSE THAN NO COMPONENT: the restore line still looks keyed, so nobody looks.
+          #
+          # So the version is read from the SDK's own package record first - a file, not a process, and the thing the
+          # emulator package is versioned by - then from the binary with stderr captured, and an empty answer FAILS
+          # THE STEP. A cache key nobody can build is a red job, which is the honest outcome; it is not a green job with
+          # a key that does nothing.
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          emu="$sdk/emulator/emulator"
+          raw=""; src="none"
+          if [ -f "$sdk/emulator/source.properties" ]; then
+            raw=$(sed -n 's/^Pkg\.Revision=//p' "$sdk/emulator/source.properties" | head -1 | tr -d '\r')
+            [ -n "$raw" ] && src="source.properties"
           fi
-          # One token, whatever the banner says: a cache key cannot carry spaces, slashes or commas.
-          v="$(printf '%s' "${v:-unknown}" | tr -d '\r' | sed 's/[^A-Za-z0-9._-]/_/g')"
-          echo "version=${v:-unknown}" >> "$GITHUB_OUTPUT"
-          echo "emulator version for the snapshot key: ${v:-unknown}"
+          if [ -z "$raw" ] && [ -x "$emu" ]; then
+            raw=$("$emu" -version 2>&1 | head -1 | tr -d '\r')
+            [ -n "$raw" ] && src="emulator -version"
+          fi
+          if [ -z "$raw" ]; then
+            echo "::error::no emulator version could be read, so the snapshot cache key cannot name the emulator:" >&2
+            echo "  looked for $sdk/emulator/source.properties and ran $emu -version (stderr included)" >&2
+            echo "  a key that cannot name the emulator restores a snapshot written by another one, which is how six" >&2
+            echo "  stub-arm jobs came up offline on 21 Dec; refusing rather than writing a constant into the key" >&2
+            exit 1
+          fi
+          v="$(printf '%s' "$raw" | sed 's/[^A-Za-z0-9._-]/_/g')"
+          echo "version=${v}" >> "$GITHUB_OUTPUT"
+          echo "emulator version for the snapshot key: ${v} (read from ${src})"
 
       - name: AVD cache
         uses: actions/cache@v4
