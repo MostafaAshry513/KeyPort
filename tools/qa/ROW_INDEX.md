@@ -1003,45 +1003,45 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R-ARM1 | qa_release.sh | 88 | asserting | - | - | - |
 | R-ARM1b | qa_release.sh | 89 | asserting | - | - | - |
 | R-ARM2 | qa_release.sh | 91 | asserting | - | - | - |
-| R-ENC | restore_enc_rows.sh | 274 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 276 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 278 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 299 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 301 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 303 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 305 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 313 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 315 | asserting | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 473 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 478 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 484 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 487 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 506 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 509 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 512 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 515 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 539 | manual | - | CSMARK (proximity) | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 543 | manual | - | CSMARK (proximity) | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 545 | asserting | - | CSMARK (proximity) | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 405 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 408 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 411 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 414 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 417 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 420 | asserting | - | - | - |
+| R-ENC | restore_enc_rows.sh | 292 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 294 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 296 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 317 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 319 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 321 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 323 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 331 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 333 | asserting | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 491 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 496 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 502 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 505 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 524 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 527 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 530 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 533 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 557 | manual | - | CSMARK (proximity) | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 561 | manual | - | CSMARK (proximity) | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 563 | asserting | - | CSMARK (proximity) | - |
 | R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 423 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 426 | asserting | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 430 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 359 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 368 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 371 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 374 | asserting | - | - | - |
-| R-ENC-16LE-STATUS | restore_enc_rows.sh | 442 | manual | - | - | - |
-| R-ENC-16LE-STATUS | restore_enc_rows.sh | 449 | asserting | - | - | - |
-| R-ENC-16LE-STATUS | restore_enc_rows.sh | 452 | manual | - | - | - |
-| R-ENC-STATUS | restore_enc_rows.sh | 330 | manual | - | RS | - |
-| R-ENC-STATUS | restore_enc_rows.sh | 332 | manual | - | RS (proximity) | - |
-| R-ENC-STATUS | restore_enc_rows.sh | 334 | asserting | - | RS (proximity) | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 426 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 429 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 432 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 435 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 438 | asserting | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 441 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 444 | asserting | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 448 | manual | - | - | - |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 377 | manual | - | - | - |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 386 | manual | - | - | - |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 389 | manual | - | - | - |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 392 | asserting | - | - | - |
+| R-ENC-16LE-STATUS | restore_enc_rows.sh | 460 | manual | - | - | - |
+| R-ENC-16LE-STATUS | restore_enc_rows.sh | 467 | asserting | - | - | - |
+| R-ENC-16LE-STATUS | restore_enc_rows.sh | 470 | manual | - | - | - |
+| R-ENC-STATUS | restore_enc_rows.sh | 348 | manual | - | RS | - |
+| R-ENC-STATUS | restore_enc_rows.sh | 350 | manual | - | RS (proximity) | - |
+| R-ENC-STATUS | restore_enc_rows.sh | 352 | asserting | - | RS (proximity) | - |
 | R-FRESH | qa_release.sh | 45 | asserting | - | FRESH_OK | - |
 | R-FRESH | qa_release.sh | 50 | asserting | - | FRESH_OK (proximity) | - |
 | R-REL1 | qa_release.sh | 79 | asserting | - | - | - |

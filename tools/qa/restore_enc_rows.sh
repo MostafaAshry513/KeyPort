@@ -223,6 +223,24 @@ setup_ssh() { # regenerate the key (earlier steps wipe app data), authorize it, 
   if [ -z "$PUB" ]; then
     SSH_PRE="$SSHKEY_WHY"; [ -n "$SSH_PRE" ] || SSH_PRE="no key: the terminal never produced the app's ssh key"; return 1
   fi
+  # THE KEY STEP CHANGES WHERE THE FOCUS IS, SO THE PANEL IS READ AGAIN BEFORE ANYTHING IS TYPED. sshkey_authorize's
+  # route A ends with ensure_hidden - the palette command opens the terminal panel and every other call site wants it
+  # closed again - so on a build where the key already exists, or where the palette route produced it, this row typed
+  # the ssh command into the editor. Run 50790883763 is exactly that, read off the screen: "the ssh command is on screen
+  # but not in the terminal pane". The panel is brought back up and the pane is confirmed in a dump before the typing,
+  # so the row no longer depends on a lib's side effect staying out of its way.
+  # HIDDEN THEN SHOWN, NOT JUST "SHOWN". A panel that is already up can still be up WITHOUT the keyboard focus - the
+  # palette command leaves it up and the editor focused - and ensure_panel alone would then see it up and press nothing,
+  # leaving the same failure in place. The cycle below puts the panel through a hide and a show, which is the one route
+  # that ends with the terminal focused whatever state it started in.
+  ensure_hidden ssh-term-h 3 || SSH_PRE="$SSH_PRE; the terminal panel could not be hidden before re-focusing it"
+  ensure_panel ssh-term 3 || { SSH_PRE="the terminal panel could not be brought back up after the key step, so the ssh command was not typed"; return 1; }
+  sleep 1
+  if ! dump ssh0b >/dev/null; then
+    SSH_PRE="no dump after bringing the terminal back up ($(dump_reason)), so this row cannot say whether the pane is there"; return 1
+  fi
+  grep -q 'app.keyport.ide.TerminalPane' "$OUT/ssh0b.xml" || {
+    SSH_PRE="the terminal pane is not on screen after the key step (ssh0b.xml), so the ssh command had nowhere to go"; return 1; }
   markl; line "ssh qa@10.0.2.2"
   # WHERE THE TEXT LANDED IS READ OFF THE SCREEN, NOT INFERRED FROM A MISSING LOG LINE. The old cell said "it was typed
   # into something that is not a terminal" whenever 'ssh: connecting' never appeared - an inference that cannot tell a
