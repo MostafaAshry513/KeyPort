@@ -49,3 +49,34 @@ anywhere else. Each line is something that actually happened, not a precaution.
 same trap that stopped F11's conversion. Do not pass `--accept-unlisted` to get past it - ask for a clause in
 the row that should own the id. On 2026-12-21 one unowned id (MD-TASK-OPEN, from a row bundle) blocked every
 patch in a twenty-three patch series at the same line.
+
+## When a patch's base blobs are not in the repo
+
+`git apply -3` cannot three-way a patch whose base blobs this clone does not have, and it says so
+("repository lacks the necessary blob to perform 3-way merge") before falling back to a plain apply
+whose context no longer matches. A queue cut against an older tree looks exactly like this, and it is
+the case that cost 2026-12-21 the most time: fifteen patches were cut on a tree that is not in the
+branch's history (their context carries the old F10 row, the pre-amendment F16 row, and rows that
+a5769053 and 78cc82c1 renamed).
+
+The correct response is to re-cut the patch on the tip, not to hand-resolve a cell. Hand-resolving a
+cell is how a row ends up claiming what a later commit deliberately removed - the F01 title is the
+worked example: the patch wanted "F01 editor, tabs, SAF open/save", and a5769053 had already taken
+"SAF open/save" and "open via picker" out because the rows do not assert them.
+
+What does work, and what was used here, is a block-replacement applier: for each hunk, find the exact
+block of lines the patch removes and replace it with the lines it adds; when the whole hunk does not
+match because only its context has drifted, apply the hunk change-region by change-region; skip a
+region only when every line it removes belongs to a generated block (the ROW COUNTS sentence and its
+per-row bullets), because the generator rewrites those. A region that is not found and is not
+generated is a refusal, never a skip - and `apply_patch.sh`'s coarse fallback is worse than a refusal,
+because it silently drops a hand-written hunk for a generated file (it dropped the UX2 checks cell
+from the UX1/UX2 promotion on 2026-12-21).
+
+## A patch may need a declaration written at landing
+
+`row_cells_check.py` arrived with a self-test and no line in `tools/qa/helper_targets.py`, which the
+landing guard refuses: a new subject declares the helper its self-test leans on, or the operator
+cannot know what to break. Writing that declaration at landing is legitimate only when the count is
+derived from the thing being declared - here `('check', 4)`, four calls counted from the check()
+calls its own self_test makes - and the commit message says the declaration was added and why.
