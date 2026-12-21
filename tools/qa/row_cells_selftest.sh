@@ -352,6 +352,20 @@ check "the fix: the same dead-app state through res_srv() still writes PASS, bec
   'grep -q "| GITCMD-FIXTURE | srv-d | PASS |" "$sd/results.md"'
 rm -rf "$sd"
 
+# A NAME INSIDE QUOTES IS SOMETHING THE ROW READ, NOT A FILE IT STANDS ON. Run 50792902840 rewrote four measured
+# verdicts because a cell quoting `git status` output - "git status reads 'MM notes.txt'" - was tokenised, notes.txt was
+# looked for in $OUT, and the row was turned into NO-SIGNAL over a line of porcelain. Both directions are asserted here,
+# because a rule that stops reading quoted names must still refuse an unquoted one.
+sd=$(mktemp -d); echo "<hierarchy/>" > "$sd/pane1.xml"
+OUT=$sd
+row_evidence_missing "the pane opened (pane1.xml); git status reads 'MM notes.txt'" && q=0 || q=1
+check "a filename inside quotes is a reading, not a citation, so it does not make a row NO-SIGNAL" '[ "$q" = 0 ]'
+row_evidence_missing "the row stands on notes.txt" && q2=0 || q2=1
+check "an unquoted filename the run never wrote is still a citation, so the check still bites" '[ "$q2" = 1 ]'
+row_evidence_missing 'the pane said "unstage a hunk" and it cited notes.txt' && q3=0 || q3=1
+check "a double-quoted name is treated the same as a single-quoted one" '[ "$q3" = 1 ]'
+rm -rf "$sd"
+
 echo "row_cells_selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ] || exit 1
 exit 0

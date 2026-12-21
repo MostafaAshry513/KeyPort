@@ -48,7 +48,19 @@ row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma 
   local tok t
   ROW_EVIDENCE_MISSING=""
   ROW_EVIDENCE_GLOBS=""
-  for tok in $1; do
+  # A NAME INSIDE QUOTES IS SOMETHING THE ROW READ, NOT A FILE THE ROW STANDS ON. Run 50792902840's R11A-PART-STAGE
+  # measured PASS - "index blob equals the expected four lines byte for byte=1; git status reads 'MM notes.txt'" - and
+  # this function tokenised the cell, found notes.txt, looked for it in $OUT, did not find it, and rewrote the row to
+  # NO-SIGNAL. notes.txt is a line of porcelain output the row quoted; three more rows lost their verdicts the same way
+  # in that run (R11A-NEW-STAGE from FAIL, R11A-PART-CTL, R11A-PART-NEW).
+  #
+  # THE RULE THAT FAILED: any word in a cell that ends in a file extension was treated as a citation. The rule now is
+  # that a citation is a name the row wrote as its own, OUTSIDE quotes - a quoted name is a reading of something else,
+  # which is exactly what a row's evidence is full of. This is the harness's own syntax, not a heuristic about content:
+  # the cell quotes what it saw with ' or ", and it cites what it stands on without them.
+  local scan
+  scan=$(printf '%s' "$1" | sed "s/'[^']*'/ /g; s/\"[^\"]*\"/ /g")
+  for tok in $scan; do
     t=$(printf '%s' "$tok" | sed 's/^[^A-Za-z0-9_.-]*//; s/[^A-Za-z0-9_.-]*$//')
     [ -n "$t" ] || continue
     case "$t" in
