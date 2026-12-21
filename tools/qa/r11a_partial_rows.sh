@@ -70,6 +70,12 @@ palcmd(){ cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 2; }
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logwait_new() { local i; for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
 
+# THIS SCRIPT'S OWN DUMP READER, DEFINED HERE AND NOT BORROWED. r11a_hunk_rows.sh, r11a_newfile_rows.sh and
+# diff_frames.sh each define `has`, which is why it read as available; a script that does not define it gets
+# "has: command not found" inside wait_panel_row's predicate, and that exit is not 0, so the predicate can never pass:
+# the wait burns its whole 20s and the row then reads a screen with no pane on it. Sourcing another row script to get
+# the one line would drag in its rows and its fixture, so the line is here, the same one its sibling defines.
+has() { grep -q "$1" "$OUT/$2.xml"; }
 rowdump() { # id dumpname what
   local id=$1 name=$2 what=$3 t
   dump_row "$id"
@@ -152,7 +158,14 @@ openfile() { # name
   txt "$1"; sleep 2; key enter; sleep 7
 }
 # The panel route: open the git panel, step past "Refresh" and "Commit staged..." onto the one change, Ctrl+Enter.
-panel_pane() { palcmd "View: Git Panel"; sleep 3; key j; key j; centry; sleep 4; }
+# THE PANEL'S OWN ROW BEFORE THE CHORD, for the reason lib/panel.inc.sh states at wait_panel_row: the first open of a
+# run composes "Refresh" and nothing else until its status read returns, and a chord sent then invokes a null action, so
+# the pane never opens and every row downstream of it reads a screen it never had. The predicate is this script's own:
+# a file row is on screen when its hint line is.
+pane_row_ready() { has 'Enter stages the file' "$1" || has 'Enter unstages the file' "$1"; }
+panel_pane() { palcmd "View: Git Panel"; sleep 1
+  wait_panel_row pp-row pane_row_ready || return 1
+  key j; key j; centry; sleep 4; }
 
 # ---- R11A-PART-STAGE: three added lines in one block, mark the middle one, Enter stages only it.
 clean_repo
@@ -180,9 +193,13 @@ if P=$(rowdump R11A-PART-MODE md-pane "the hunk pane for the changed line in an 
   key n; sleep 1; key m; sleep 1; key m; sleep 1; key enter; sleep 5; key esc; sleep 2
   expect run "#!/bin/sh" "echo one" "echo TWO"
   IDX=$(index_is run.sh run); MODE=$(mode_of run.sh); ST=$(status_of run.sh)
+  # EVERY TERM IS NAMED WITH ITS OWN VERDICT. The cell used to read "the index blob equals the expected three lines=0;
+  # the index entry's mode is 100755 (must be 100755: 100644 is the red...)", which reports the mode matching its
+  # expectation in the same breath as the red - run 50760920912 was read as a mode failure by two readers who could not
+  # tell which term had failed. The mode is a term like the others and now says so.
   res R11A-PART-MODE "a staged line keeps the file's mode: the entry is still 100755" \
     $([ "$IDX" = 1 ] && [ "$MODE" = 100755 ] && [ "$ST" = "M  run.sh" ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
-    "the index blob equals the expected three lines=$IDX; the index entry's mode is $MODE (must be 100755: 100644 is the red, a file git then reports as modified with no byte changed); git status reads '$ST'; staging pane x$TITLE; md-pane.xml"
+    "term by term: index blob is the expected three lines: $([ "$IDX" = 1 ] && echo yes || echo NO); index entry mode is 100755: $([ "$MODE" = 100755 ] && echo yes || echo "NO (read $MODE)"); git status reads 'M  run.sh' (staged only): $([ "$ST" = "M  run.sh" ] && echo yes || echo "NO (read '$ST')"); staging pane on screen: $([ "$TITLE" -ge 1 ] && echo yes || echo NO); md-pane.xml"
 fi
 
 # ---- R11A-PART-NEW: a path git has never seen, one of its three lines marked, and the index must hold that line alone.

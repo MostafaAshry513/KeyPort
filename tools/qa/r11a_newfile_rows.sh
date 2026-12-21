@@ -168,7 +168,14 @@ openfile() { # name
   txt "$1"; sleep 2; key enter; sleep 7
 }
 # The panel route: open the git panel, step past "Refresh" and "Commit staged..." onto the one change, Ctrl+Enter.
-panel_pane() { palcmd "View: Git Panel"; sleep 3; key j; key j; centry; sleep 4; }
+# THE PANEL'S OWN ROW BEFORE THE CHORD, for the reason lib/panel.inc.sh states at wait_panel_row: the first open of a
+# run composes "Refresh" and nothing else until its status read returns, and a chord sent then invokes a null action, so
+# the pane never opens and every row downstream of it reads a screen it never had. The predicate is this script's own:
+# a file row is on screen when its hint line is.
+pane_row_ready() { has 'Enter stages the file' "$1" || has 'Enter unstages the file' "$1"; }
+panel_pane() { palcmd "View: Git Panel"; sleep 1
+  wait_panel_row pp-row pane_row_ready || return 1
+  key j; key j; centry; sleep 4; }
 
 # ---- R11A-NEW-STAGE: open the new file, open its hunk pane, Enter on the block, and the INDEX must hold the file.
 rmfile doomed.txt; rmfile newfile.txt

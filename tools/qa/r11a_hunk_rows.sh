@@ -66,6 +66,11 @@ has()   { grep -q "$1" "$OUT/$2.xml"; }
 #
 # The forbidden phrase is one the harness OWNS, not one it reads from the app: a guard must be able to say what must be
 # absent without depending on the app's label set, or it is back to a substring that some future label can satisfy.
+#
+# THIS IS THE ONE FUNCTION THAT ASKS THE QUESTION. dev E's cut of the same guard also required the footer hint
+# "Enter stages this hunk"; that is folded in here rather than kept beside it, because the hint is a footer that can be
+# scrolled or absent while the opposite TITLE is the thing that actually fooled the route, and has_only already refuses
+# a dump carrying the opposite title. One question, one answer, one place.
 has_only() { # required forbidden dumpname : 0 only when the dump carries the first and not the second
   has "$1" "$3" || return 1
   ! has "$2" "$3"
@@ -90,20 +95,10 @@ wait_pane() { # dumpname : 0 when the pane title is in the dump, 1 after 20s; se
   return 1
 }
 
-# AND THE KEYS ARE NOT SENT INTO A LIST THAT HAS NOT RENDERED. panelKey clamps panelSel to the rows it has
-# (MainActivity.kt:277-283); GitPanel composes "Refresh" unconditionally (:2009) and composes "Commit staged..." and the
-# file rows only once the status read returns (:2013-2038); Refresh's onAlt is null, so a chord sent before the list lands
-# invokes nothing at all and no pane can appear. Measured on 34e1c144: ten dumps over 20s after the chord, no pane, while
-# the palette and discard routes opened in 2s. So the row waits for the panel's own row for the fixture file and records
-# how long the panel took to show it - a number nobody has measured and every user feels.
-wait_panel_row() { # dumpname : 0 when the panel's own row for the fixture file is in the dump, 1 after 20s; sets ROWWAIT
-  ROWWAIT=0
-  while [ "$ROWWAIT" -lt 20 ]; do
-    sleep 2; ROWWAIT=$((ROWWAIT + 2)); dump "$1"
-    entry_ok "$1" && return 0
-  done
-  return 1
-}
+# AND THE KEYS ARE NOT SENT INTO A LIST THAT HAS NOT RENDERED: lib/panel.inc.sh carries wait_panel_row, the one copy, and
+# the predicate here is entry_ok because only this script knows what its fixture's row looks like in a dump. The panel's
+# first open of a run renders before its status read returns, so the chord sent then invoked Refresh's null action and
+# the pane never opened - measured on 34e1c144, ten dumps over twenty seconds.
 # A row that can go red on the parser bug this run exists to expose: the list must show a porcelain entry
 # ("  M  two.txt" in the panel, " M two.txt" in the palette), not the text of git's own stderr. When git's warning
 # lines are folded into the stream the app parses, the entry's status code becomes "wa" and its path becomes the rest
@@ -239,12 +234,10 @@ panel_git() { palcmd "View: Git Panel"; sleep 3; }
 # panel is covered - and no node in any of them carries selected="true". A dump can say whether the pane opened and
 # nothing else, so no verdict here may rest on where the panel's selection was.
 panel_git
-if wait_panel_row pan0; then
+if wait_panel_row pan0 entry_ok; then
   key j; key j
   centry
   wait_pane pane1 || true; shot r11a-pane-panel
-  if pane_armed pane1; then key esc; sleep 2; dump pan0; fi
-  shot r11a-panel
   PRE1=$(entry_ok pan0 && echo 1 || echo 0)
   res PANEL-ENTRY "the git panel's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr" "$PRE1" "frame r11a-panel.png; row offers to stage it: $(has 'Enter stages the file' pan0 && echo yes || echo no); git stderr in the dump: $(has 'unable to access' pan0 && echo yes || echo no); the panel showed its own row for the file after ${ROWWAIT}s of loading"
   if pane_armed pane1; then
@@ -252,7 +245,7 @@ if wait_panel_row pan0; then
   elif [ "$PRE1" = 0 ]; then
     resn PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 0 "pan0.xml, the dump taken after the chord, carries no panel row for two.txt (frame r11a-panel.png), so this arm cannot say whether the chord reached the panel at all; the pane title never appeared in ${PANEWAIT}s"
   else
-    res PANEL-ROUTE "Ctrl+Enter on the panel row opened no diff pane: pane1.xml carries no 'stage a hunk' after the chord (frame r11a-pane-panel.png), on the identical keys and waits that opened the discard pane in DISCARD-ROUTE in the same arm (frame r11a-pane-discard.png)" 0 "pane1.xml, dumped every 2s for ${PANEWAIT}s after the chord, never carried a hunk-staging title; the panel's own row for two.txt was on screen before the keys were sent, ${ROWWAIT}s after it opened (pan0.xml, frame r11a-panel.png), so the panel was loaded and up when the chord arrived. Where its selection was, a dump cannot say: no node carries selected=true and the only focused node is the CodeEditor"
+    res PANEL-ROUTE "Ctrl+Enter on the panel row opened no staging pane: pane1.xml carries no 'stage a hunk' with the 'Enter stages this hunk' hint after the chord (frame r11a-pane-panel.png), on the identical keys and waits that opened the discard pane in DISCARD-ROUTE in the same arm (frame r11a-pane-discard.png)" 0 "pane1.xml, dumped every 2s for ${PANEWAIT}s after the chord, never carried a hunk-staging title; the panel's own row for two.txt was on screen before the keys were sent, ${ROWWAIT}s after it opened (pan0.xml, frame r11a-panel.png), so the panel was loaded and up when the chord arrived. Where its selection was, a dump cannot say: no node carries selected=true and the only focused node is the CodeEditor"
   fi
 else
   resn PANEL-ENTRY "the git panel's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr" 0 "the git panel never rendered its own row for two.txt: dumped every 2s for ${ROWWAIT}s after it opened (pan0.xml), so the row had nothing to read and nothing was sent into the panel"
@@ -328,13 +321,23 @@ wait_pane pane3 || true; shot r11a-pane-discard
 # showed the pane open and R11A-DISCARD then discarded the block through it. A row whose title is about the pane and
 # whose test is about a hint is a row whose text is not its test, so the hint is now evidence and the pane is the verdict.
 res DISCARD-ROUTE "Ctrl+Enter on the panel row opens the pane that offers the discard key" $(pane_armed pane3 && echo 1 || echo 0) "frame r11a-pane-discard.png; staging pane in dump: $(has 'stage a hunk' pane3 && echo yes || echo no), the staged pane's own title 'unstage a hunk' in dump: $(has 'unstage a hunk' pane3 && echo yes || echo no) (a pane that carries both is not this row's pane), after ${PANEWAIT}s; the discard hint 'D discards it' in dump: $(has 'D discards it' pane3 && echo yes || echo no)"
+# THE PANE MUST HAVE SOMETHING IN IT BEFORE THE KEYS GO IN. Run 50760920912 opened the UNSTAGE view of a file with
+# nothing staged - its own frame reads "two.txt  unstage a hunk   working tree vs HEAD   No changes vs HEAD" - and the
+# n and the two D presses then acted on an empty pane. The file kept both changes and the row wrote a red about the
+# discard, which is the one thing that had not been measured. An empty pane is NO-SIGNAL: it says nothing about whether
+# D works, and the cell now carries what the pane said instead of only what the file ended up as.
+if has 'No changes vs HEAD' pane3; then
+  resn R11A-DISCARD "discard route: D twice throws away the block under the view and leaves the other change in the file" 0 \
+    "the pane opened with nothing in it: pane3.xml reads 'No changes vs HEAD' (frame r11a-pane-discard.png), so there was no block under the view and no key was sent. The file still holds both changes ('line 3 FIRST' x$(work_has "line 3 FIRST"), 'line 25 SECOND' x$(work_has "line 25 SECOND")), which is what an empty pane leaves behind and not a verdict about D"
+else
 key n; sleep 1
 key d; sleep 1; shot r11a-discard-armed
 key d; sleep 5; shot r11a-discarded
 D3_FIRST=$(work_has "line 3 FIRST"); D3_SECOND=$(work_has "line 25 SECOND")
 res R11A-DISCARD "discard route: D twice throws away the block under the view and leaves the other change in the file" \
   $([ "$D3_FIRST" -eq 0 ] && [ "$D3_SECOND" -ge 1 ] && echo 1 || echo 0) \
-  "the file on disk has 'line 3 FIRST' x$D3_FIRST, 'line 25 SECOND' x$D3_SECOND; commits $(commits)"
+  "the file on disk has 'line 3 FIRST' x$D3_FIRST, 'line 25 SECOND' x$D3_SECOND; commits $(commits); the pane before the keys was the staging view with its blocks (pane3.xml, frame r11a-discard-armed.png shows the armed block)"
+fi
 key esc; sleep 1
 
 # ===== route 2: the git palette, same chord, and the SECOND block, so the anchor has to follow the view =====

@@ -69,3 +69,19 @@ ensure_hidden() { # name [tries] : 0 when the panel is provably not on screen
   PANEL_WHY="not proven hidden after $tries checks (last read: ${PANEL_LAST:-unknown})"
   return 1
 }
+
+# THE GIT PANEL'S ROWS ARRIVE AFTER IT OPENS, AND A CHORD SENT BEFORE THEY DO INVOKES NOTHING. GitPanel composes
+# "Refresh" unconditionally (MainActivity.kt:2009) and composes "Commit staged..." and the file rows only once its
+# status read returns (:2013-2038); panelKey clamps the selection to the rows it has (:277-283), and Refresh's second
+# action is null, so j/j/Ctrl+Enter against a one-row panel calls nothing at all. Measured three times today, in three
+# scripts, as a pane that never opens. So every route that presses Ctrl+Enter on a panel row waits for the row it means
+# to press it on, and records how long the panel took to show it.
+# The predicate is the CALLER's: only the script knows what its own file's row looks like in a dump.
+wait_panel_row() { # dumpname predicate-fn : 0 when the predicate passes on a fresh dump, 1 after 20s; sets ROWWAIT
+  ROWWAIT=0
+  while [ "$ROWWAIT" -lt 20 ]; do
+    sleep 2; ROWWAIT=$((ROWWAIT + 2)); dump "$1"
+    "$2" "$1" && return 0
+  done
+  return 1
+}
