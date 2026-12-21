@@ -359,7 +359,32 @@ def tested_build(text):
     return (m.group(1) if m else '', h.group(1) if h else '')
 
 
-def collect(repo, ledger, days, workdir, dry_run, log, workflows=ROW_WORKFLOWS):
+def corrections(path=None):
+    """The records a person wrote to say what a row measured before the instrument overwrote it.
+
+    A CORRECTION IS NOT A REWRITE, AND THE LEDGER HAS TO CARRY BOTH. The ledger is append-only, so a row whose verdict was
+    changed after it was measured appears twice: the line the rewriter wrote and a correction naming what the row said.
+    Run 50792902840's rows were turned into NO-SIGNAL by row_evidence_missing reading a quoted `git status` line as a
+    file the row stood on, and the measurement was still in the cell - the artifact cannot be edited, and rewriting the
+    artifact's line would hide the defect that produced it. A demotion and a correction are different events.
+    """
+    path = path or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ledger_corrections.jsonl')
+    out = []
+    if not os.path.exists(path):
+        return out
+    with open(path, encoding='utf-8') as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith('#'):
+                continue
+            try:
+                out.append(json.loads(line))
+            except ValueError:
+                continue
+    return out
+
+
+def collect(repo, ledger, days, workdir, dry_run, log, workflows=ROW_WORKFLOWS, corrections_at=None):
     since = (datetime.datetime.now(datetime.timezone.utc)
              - datetime.timedelta(days=days)).strftime('%Y-%m-%dT%H:%M:%SZ')
     progress = {'runs_total': 0, 'runs_done': 0, 'files_parsed': 0, 'records': 0}
@@ -475,6 +500,23 @@ def collect(repo, ledger, days, workdir, dry_run, log, workflows=ROW_WORKFLOWS):
         log('runs skipped, by workflow (not on the rows-workflow list):')
         for name, n in sorted(skipped.items(), key=lambda kv: -kv[1])[:12]:
             log('  %-60s %d' % (name, n))
+    # THE CORRECTIONS GO IN BESIDE THE RECORDS, ONCE. They are deduped on the same key as everything else, so a second
+    # collection writes nothing and a correction cannot be appended twice.
+    for rec in corrections(corrections_at):
+        key = (str(rec.get('run')), str(rec.get('job')), str(rec.get('row')), str(rec.get('verdict')))
+        if key in keys:
+            continue
+        keys.add(key)
+        new.append(rec)
+        if not dry_run:
+            # A FRESH HANDLE, because the collection's own is closed by the finally above before this runs: a correction
+            # that silently failed to write would be worse than none.
+            os.makedirs(os.path.dirname(os.path.abspath(ledger)) or '.', exist_ok=True)
+            with open(ledger, 'a', encoding='utf-8') as cf:
+                cf.write(json.dumps(rec, sort_keys=True) + '\n')
+                cf.flush()
+        log('correction: run %s row %s measured %s (the ledger had %s)'
+            % (rec.get('run'), rec.get('row'), rec.get('verdict'), rec.get('rewritten_to')))
     if dry_run:
         for rec in new[:5]:
             print(json.dumps(rec, sort_keys=True))
@@ -559,8 +601,10 @@ def self_test():
         ledger = os.path.join(wd, 'ledger.jsonl')
         err = None
         try:
+            # NO CORRECTIONS IN A FIXTURE: the real corrections file names real runs, and a fixture that picked it up
+            # would assert its own counts against another run's records.
             collect('O/N', ledger, 2, os.path.join(wd, 'work'), False, lambda m: None,
-                    ('KeyPort QA gate',))
+                    ('KeyPort QA gate',), corrections_at=os.path.join(wd, 'no-corrections.jsonl'))
         except Stopped as e:
             err = e
         finally:
@@ -613,8 +657,10 @@ def self_test():
         ledger = os.path.join(wd, 'ledger.jsonl')
         err = None
         try:
+            # NO CORRECTIONS IN A FIXTURE: the real corrections file names real runs, and a fixture that picked it up
+            # would assert its own counts against another run's records.
             collect('O/N', ledger, 2, os.path.join(wd, 'work'), False, lambda m: None,
-                    ('KeyPort QA gate',))
+                    ('KeyPort QA gate',), corrections_at=os.path.join(wd, 'no-corrections.jsonl'))
         except Stopped as e:
             err = e
         finally:
