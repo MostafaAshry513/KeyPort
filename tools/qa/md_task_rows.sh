@@ -44,6 +44,7 @@ alive() { adb shell pidof "$PKG" >/dev/null 2>&1 || { sleep 2; adb shell pidof "
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/storage.inc.sh"   # the all-files grant the picker needs
 . "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"   # text_attrs_tap()/text_attrs_bounds(): the node readers
+. "$(cd "$(dirname "$0")" && pwd)/lib/rows.inc.sh"   # resn(): NO-SIGNAL with its cause named, for a row that measured nothing
 
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 tree_open() { dump tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
@@ -78,27 +79,56 @@ for try in 1 2 3; do
   tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
-want_open
-tapt tree '^kpproj$' >/dev/null 2>&1; sleep 1
-tapt tree '^tasks\.md$' || tapt tree 'tasks'; sleep 3
+# OPENING THE FIXTURE IS A MEASUREMENT, NOT A HOPE. Run 50672212786 read a screen the fixture was never on: the editor dump
+# carried zero literal markers, which is MD-TASK-BOX's own control, so BOX and NEST had nothing to measure - and the route
+# was the cause. It tapped the folder and then the file, and the tree is a TOGGLE: tapping an already-expanded folder
+# collapses it and the file row goes away. The folder is now tapped only when the file row is not on screen, and the open
+# is verified by waiting for the fixture's own text before anything is read.
+open_fixture() {
+  local i k
+  for i in 1 2 3; do
+    dump tree >/dev/null 2>&1
+    if grep -q 'text="tasks\.md"' "$OUT/tree.xml"; then tapt tree '^tasks\.md$' >/dev/null 2>&1
+    else tapt tree '^kpproj$' >/dev/null 2>&1; fi
+    for k in 1 2 3 4 5 6; do
+      texts ed >/dev/null 2>&1
+      grep -q 'text="[^"]*todo item' "$OUT/ed.xml" && return 0
+      sleep 1
+    done
+  done
+  return 1
+}
 
+want_open
+OPENED=0; open_fixture && OPENED=1
+shot md-task-editor
 # THE CONTROL: the editor is showing the raw markdown, so the literals ARE there. Counted as occurrences, because a
 # uiautomator dump is one line and `grep -c` on it can only ever say 0 or 1.
-texts ed >/dev/null 2>&1; shot md-task-editor
 LIT_ED=$(grep -o 'text="[^"]*\[[ xX]\]' "$OUT/ed.xml" | wc -l)
+res MD-TASK-OPEN "the fixture is on screen in the editor before either row below reads anything: after the tree route the editor dump carries its text ($LIT_ED literal markers, expect 2 or more). This is the precondition run 50672212786 was missing - without it BOX and NEST report on a screen the fixture was never on" $([ "$OPENED" = 1 ] && [ "$LIT_ED" -ge 2 ] 2>/dev/null && echo 1 || echo 0) "see md-task-editor.png"
 
 cshift v; sleep 5; shot md-task; texts md-task >/dev/null
 BOX=$(grep -o 'text="☐' "$OUT/md-task.xml" | wc -l)
 CHK=$(grep -o 'text="☑' "$OUT/md-task.xml" | wc -l)
 LIT_PREV=$(grep -o 'text="[^"]*\[[ xX]\]' "$OUT/md-task.xml" | wc -l)
-res MD-TASK-BOX "a task item previews as a box, not as punctuation: two open items (☐ x$BOX), one done (☑ x$CHK), and no node carrying a literal '[ ]' or '[x]' any more ($LIT_PREV). The control is the editor dump taken first: it carried $LIT_ED of those literals, so the reader can see them where they certainly are" $([ "$BOX" = 2 ] && [ "$CHK" = 1 ] && [ "$LIT_PREV" = 0 ] && [ "$LIT_ED" -ge 2 ] 2>/dev/null && echo 1 || echo 0) "editor: md-task-editor.png ($LIT_ED literal markers); preview: md-task.png (☐ x$BOX, ☑ x$CHK, $LIT_PREV literal)"
+if [ "$LIT_ED" -lt 2 ] 2>/dev/null; then
+  # AN UNMEASURED QUANTITY IS NOT A PRODUCT VERDICT. The control is empty, so the preview's zeros are not evidence that the
+  # product is broken - they are evidence that nothing was on screen. NO-SIGNAL with the cause, and MD-TASK-OPEN above says why.
+  resn MD-TASK-BOX "a task item previews as a box, not as punctuation" "the editor dump carried $LIT_ED literal markers, which is this row's control, so the fixture was not on screen; the preview's $BOX box(es) and $LIT_PREV literal(s) are not evidence of anything. Not a product finding - see MD-TASK-OPEN"
+else
+  res MD-TASK-BOX "a task item previews as a box, not as punctuation: two open items (☐ x$BOX), one done (☑ x$CHK), and no node carrying a literal '[ ]' or '[x]' any more ($LIT_PREV). The control is the editor dump taken first: it carried $LIT_ED of those literals, so the reader can see them where they certainly are" $([ "$BOX" = 2 ] && [ "$CHK" = 1 ] && [ "$LIT_PREV" = 0 ] && [ "$LIT_ED" -ge 2 ] 2>/dev/null && echo 1 || echo 0) "editor: md-task-editor.png ($LIT_ED literal markers); preview: md-task.png (☐ x$BOX, ☑ x$CHK, $LIT_PREV literal)"
+fi
 
 # THE NESTING, as a differential: the bullet pair proves the reader sees indentation at all, then the checkbox pair
 # has to land on the same x. Comparing the two CHILDREN rather than each child to its own parent keeps the measure
 # independent of how wide a bullet marker or a box glyph happens to be.
 LB=$(left_of md-task 'bullet parent'); CB=$(left_of md-task 'child of bullet'); CX=$(left_of md-task 'child of box')
-if [ -z "$LB" ] || [ -z "$CB" ] || [ -z "$CX" ]; then
-  res MD-TASK-NEST "the child of a checkbox item hangs where the child of a bullet hangs - a checkbox item must not change how a nested list sits" 0 "no-signal: node bounds missing (bullet parent '${LB:-none}', child of bullet '${CB:-none}', child of box '${CX:-none}'); the dump did not carry the fixture's items, so nothing was measured"
+if [ "$LIT_ED" -lt 2 ] 2>/dev/null; then
+  resn MD-TASK-NEST "the child of a checkbox item hangs where the child of a bullet hangs - a checkbox item must not change how a nested list sits" "the fixture was not on screen (the editor dump carried $LIT_ED literal markers), so there were no node bounds to compare: bullet parent '${LB:-none}', child of bullet '${CB:-none}', child of box '${CX:-none}'. Not a product finding - see MD-TASK-OPEN"
+elif [ -z "$LB" ] || [ -z "$CB" ] || [ -z "$CX" ]; then
+  # THE FIXTURE WAS ON SCREEN AND THE PREVIEW DUMP STILL CARRIED NONE OF ITS ITEMS. That is the preview not drawing, so it is
+  # a product finding rather than an instrument one, and the cell says which bounds were missing.
+  res MD-TASK-NEST "the child of a checkbox item hangs where the child of a bullet hangs - a checkbox item must not change how a nested list sits" 0 "the editor showed the fixture ($LIT_ED literal markers) and the preview dump carried none of its items: bullet parent '${LB:-none}', child of bullet '${CB:-none}', child of box '${CX:-none}'"
 else
   D_CTRL=$((CB - LB)); D_BOX=$((CX - CB)); [ "$D_BOX" -lt 0 ] && D_BOX=$((-D_BOX))
   res MD-TASK-NEST "the child of a checkbox item hangs where the child of a bullet hangs - a checkbox item must not change how a nested list sits. Control: the bullet's child sits $D_CTRL px right of its parent, so the reader can see indentation; the checkbox's child is $D_BOX px off the bullet's child (allowed 4)" $([ "$D_CTRL" -gt 0 ] && [ "$D_BOX" -le 4 ] && echo 1 || echo 0) "left edges in md-task.xml: bullet parent $LB, child of bullet $CB, child of box $CX; see md-task.png"

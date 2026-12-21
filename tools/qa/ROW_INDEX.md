@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 503 carry a guard, 259 derived, 244 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1554 rows below, 887 name a step, 13 say ambiguous with the rows that name the id and no step, 8 say CONFLICT, and 646 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 502 carry a guard, 259 derived, 243 proximity (48%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1557 rows below, 887 name a step, 13 say ambiguous with the rows that name the id and no step, 8 say CONFLICT, and 649 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -826,10 +826,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-LINK-FIXTURE | md_link_rows.sh | 67 | asserting | - | DEV_MD | - |
 | MD-LINK-OPENS | md_link_rows.sh | 93 | asserting | - | - | - |
 | MD-LINK-UNSUPPORTED | md_link_rows.sh | 100 | asserting | - | - | - |
-| MD-TASK-BOX | md_task_rows.sh | 94 | asserting | - | DEV_MD (proximity) | - |
-| MD-TASK-FIXTURE | md_task_rows.sh | 72 | asserting | - | DEV_MD | - |
-| MD-TASK-NEST | md_task_rows.sh | 101 | asserting | - | - | - |
-| MD-TASK-NEST | md_task_rows.sh | 104 | asserting | - | - | - |
+| MD-TASK-BOX | md_task_rows.sh | 117 | manual | - | - | - |
+| MD-TASK-BOX | md_task_rows.sh | 119 | asserting | - | - | - |
+| MD-TASK-FIXTURE | md_task_rows.sh | 73 | asserting | - | DEV_MD | - |
+| MD-TASK-NEST | md_task_rows.sh | 127 | manual | - | - | - |
+| MD-TASK-NEST | md_task_rows.sh | 131 | asserting | - | - | - |
+| MD-TASK-NEST | md_task_rows.sh | 134 | asserting | - | - | - |
+| MD-TASK-OPEN | md_task_rows.sh | 108 | asserting | - | - | - |
 | NAV1 | qa_touch.sh | 809 | asserting | - | P3 | - |
 | NAV2 | qa_touch.sh | 839 | asserting | - | - | - |
 | NAV2 | qa_touch.sh | 841 | manual | - | NAV2NODES | - |
