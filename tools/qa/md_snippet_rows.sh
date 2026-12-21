@@ -40,6 +40,13 @@ txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; slee
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 # THE GUARD'S OWN HELPER: row_cells.inc.sh's row_guard_fail() calls alive(), and a driver without it makes bash answer 127.
 alive() { adb shell pidof "$PKG" >/dev/null 2>&1 || { sleep 2; adb shell pidof "$PKG" >/dev/null 2>&1; }; }
+# THE POPUP'S OWN COUNT, from the app's log rather than from the buffer. sora writes "popup-pos ... items=N" when it
+# places the window (EditorAutoCompletion:411), including when the list is empty, and that line is the only way to tell
+# "the list was empty" from "the row did not pick anything". $1 is the line number the log had before the keystrokes, so
+# the reading is scoped to this attempt and cannot pick up an earlier popup.
+log_mark() { wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0; }
+popup_line_since() { tail -n +"$(( $1 + 1 ))" "$OUT/logcat-full.txt" 2>/dev/null | grep -o 'popup-pos .*items=[0-9]*' | tail -1; }
+popup_items_since() { local l; l=$(popup_line_since "$1"); echo "$l" | grep -o 'items=[0-9]*' | tail -1 | cut -d= -f2; }
 
 . "$(cd "$(dirname "$0")" && pwd)/lib/dump.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_window.inc.sh"
@@ -110,10 +117,13 @@ res MD-SNIPPET-OPEN "the fixture is on screen in the editor before either row be
 # produce - a word row would have inserted "fun" and nothing else.
 if [ "$OPENED" = 1 ]; then
   key enter; txt "fun"; sleep 1; shot md-snippet-before
-  ctrl space; sleep 2; shot md-snippet-popup
+  MK=$(log_mark); ctrl space; sleep 2; shot md-snippet-popup
+  ITEMS_FUN=$(popup_items_since "$MK"); LINE_FUN=$(popup_line_since "$MK")
   key enter; sleep 1; shot md-snippet-after; texts md-snippet-after >/dev/null
   BODY=$(grep -o 'text="fun name(args)[^"]*"' "$OUT/md-snippet-after.xml" | head -1)
-  res MD-SNIPPET-KT "the popup offers the language's snippets: in probe.kt the prefix 'fun' plus Ctrl+Space plus Enter commits the EXPANDED BODY, not the word - the editor carries '$BODY' (expect fun name(args): Unit {). An identifier row would have committed 'fun' alone" $([ -n "$BODY" ] && echo 1 || echo 0) "see md-snippet-before.png md-snippet-popup.png md-snippet-after.png"
+  # THE CELL NAMES THE MECHANISM, NOT JUST THE SYMPTOM. Run 50840493511's cell read "the expanded body did not arrive",
+  # which sends the next reader to look at insertion - while the app had already said the list was empty ("items=0").
+  res MD-SNIPPET-KT "the popup offers the language's snippets: in probe.kt the prefix 'fun' plus Ctrl+Space plus Enter commits the EXPANDED BODY, not the word - the editor carries '$BODY' (expect fun name(args): Unit {). The app's own log at that keystroke says items=${ITEMS_FUN:-none} ('$LINE_FUN'), so an empty list is reported as an empty list rather than as a missing body" $([ -n "$BODY" ] && echo 1 || echo 0) "see md-snippet-before.png md-snippet-popup.png md-snippet-after.png"
 else
   resn MD-SNIPPET-KT "the popup offers the language's snippets in a TextMate language" "the fixture was not on screen (MD-SNIPPET-OPEN failed), so nothing was typed into a .kt file and nothing was measured. Not a product finding"
 fi
@@ -135,6 +145,39 @@ if [ "$OPENED" = 1 ]; then
   fi
 else
   resn MD-SNIPPET-CONTROL "the same keystrokes where the language has no pack commit nothing" "the .kt fixture was not on screen, so the control's comparison had no positive half either; nothing was measured. Not a product finding"
+fi
+
+# WHICH OF THE TWO IT WAS. MD-SNIPPET-KT's empty list cannot say whether identifier completion works in a .kt file: the
+# only identifier in the buffer is "Probe" and the prefix typed was "fun", so a healthy prefix-matching completer returns
+# nothing there too. This row asks the question that separates them - type a prefix the buffer DOES hold and read the
+# popup's own count. Non-zero means identifiers are offered and the empty list at "fun" was filtering, which leaves the
+# finding as "the pack does not reach the popup"; zero again means identifier completion is broken in this language too,
+# which is a bigger and separate defect. Same fixture, same route, one more keystroke.
+if [ "$OPENED" = 1 ]; then
+  key enter; txt "Pro"; sleep 1; shot md-word-before
+  MK2=$(log_mark); ctrl space; sleep 2; shot md-word-popup
+  ITEMS_PRO=$(popup_items_since "$MK2"); LINE_PRO=$(popup_line_since "$MK2")
+  key esc; sleep 1
+  res MD-SNIPPET-WORD "identifier completion in a .kt file, asked the way a user asks it: the buffer holds 'Probe', the prefix 'Pro' is typed, Ctrl+Space - the popup's own log line must report a non-empty list ('$LINE_PRO', items=${ITEMS_PRO:-none}). A non-zero count here means the empty list MD-SNIPPET-KT saw at 'fun' was prefix filtering and the finding stays 'the pack never reaches the popup'; a zero would make identifier completion itself the defect, which is separate and bigger" $([ -n "${ITEMS_PRO:-}" ] && [ "${ITEMS_PRO:-0}" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "see md-word-before.png md-word-popup.png; log line: ${LINE_PRO:-none}"
+else
+  resn MD-SNIPPET-WORD "identifier completion in a .kt file, asked with a prefix the buffer holds" "the fixture was not on screen (MD-SNIPPET-OPEN failed), so no prefix was typed into a .kt file and nothing was measured. Not a product finding"
+fi
+
+# THE CONTROL for that reading: the same keystrokes where there is no grammar and no completer at all, so a count above
+# zero there would mean the reader is reading someone else's popup.
+if [ "$OPENED" = 1 ]; then
+  W2=0; open_fixture 'ctrl\.zzz' 'class Ctrl' && W2=1
+  if [ "$W2" = 1 ]; then
+    key enter; txt "Pro"; sleep 1
+    MK3=$(log_mark); ctrl space; sleep 2; shot md-word-ctrl
+    ITEMS_Z=$(popup_items_since "$MK3"); LINE_Z=$(popup_line_since "$MK3")
+    key esc; sleep 1
+    res MD-SNIPPET-WORD-CTRL "control: the same prefix and Ctrl+Space in ctrl.zzz, where the language has no completer, must not report a non-empty popup - the log says items=${ITEMS_Z:-none} ('${LINE_Z:-no popup-pos line}'). A count above zero here would mean the reading above is not reading this file's popup" $([ -z "${ITEMS_Z:-}" ] || [ "${ITEMS_Z:-1}" = 0 ] && echo 1 || echo 0) "see md-word-ctrl.png; log line: ${LINE_Z:-none}"
+  else
+    resn MD-SNIPPET-WORD-CTRL "the same prefix in a file with no completer" "ctrl.zzz could not be opened (the tree route did not reach it), so the control was not run. Not a product finding"
+  fi
+else
+  resn MD-SNIPPET-WORD-CTRL "the same prefix in a file with no completer" "the .kt fixture was not on screen, so the control's comparison had no positive half; nothing was measured. Not a product finding"
 fi
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
