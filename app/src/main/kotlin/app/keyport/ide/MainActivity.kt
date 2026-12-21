@@ -3631,6 +3631,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     }
 
     private fun updateMatches() {
+        // THE APP TIMES ITS OWN ANSWER, BECAUSE NOTHING ELSE ON THIS TREE CAN RESOLVE ONE SECOND. F03 claims Ctrl+P
+        // lists a file out of a 5000-file folder in under 1 s, and the row that measures it (R16a-QUICKOPEN-1S) reads
+        // this line: the row's own external instrument is a uiautomator dump, ~1 s per poll, which is wider than the
+        // threshold it would have to judge - the same defect as the 8000 ms tripwire, one layer down. The number is the
+        // match pass over the list the scan has published so far, which is the work the chord asks for. The row still
+        // requires the file on screen and a tab after Enter, so this line cannot pass on its own word, and it carries
+        // paths= so a query over a half-published list is not read as a slow search.
+        val pt0 = if (perfLog) System.nanoTime() else 0L
         when (palMode) {
             PalMode.FILES -> {
                 val ws = workspace
@@ -3691,6 +3699,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             }
         }
         paletteSel = paletteSel.coerceIn(0, (palRows.size - 1).coerceAtLeast(0))
+        if (perfLog) android.util.Log.d("KpPerf", "perf: quickopen mode=$palMode q=${query.replace(' ', '_')} paths=${filePaths.size} rows=${palRows.size} ms=${(System.nanoTime() - pt0) / 1_000_000}")
     }
 
     private fun parentOf(p: String): String? =

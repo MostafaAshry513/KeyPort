@@ -60,8 +60,9 @@ env_precondition kvm adb || { kill $LCPID 2>/dev/null; exit 2; }
 # (dismiss_welcome). The key map carries the one combination the includes name; a table of thirty keys this script never
 # presses would be capability that measures nothing.
 CTRL=113; SHIFT=59
-declare -A K=([a]=29)
+declare -A K=([a]=29 [b]=30 [e]=33 [up]=19 [down]=20 [left]=21 [right]=22 [enter]=66 [home]=122 [end]=123)
 ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]:-$1}; sleep 1; }
+cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]:-$1}; sleep 1; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 alive() { $ADB shell pidof $PKG >/dev/null || { sleep 2; $ADB shell pidof $PKG >/dev/null; }; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
@@ -249,10 +250,11 @@ $ADB shell settings put global animator_duration_scale 0
 # THE FIXTURE IS BUILT ON THE DEVICE AND READ BACK. A push that landed nothing would make every row below a statement
 # about an empty folder, so the folder's own listing is the precondition and the file beside it is the parent marker.
 $ADB shell rm -rf "/sdcard/Download/$FOLDER" >/dev/null 2>&1
-$ADB shell mkdir -p "/sdcard/Download/$FOLDER" >/dev/null 2>&1
-printf 'value = 1\n' > "$OUT/a.py"; printf 'value = 2\n' > "$OUT/b.py"; printf 'parent = 1\n' > "$OUT/$PARENT_ONLY"
+$ADB shell mkdir -p "/sdcard/Download/$FOLDER/sub" >/dev/null 2>&1
+printf 'value = 1\n' > "$OUT/a.py"; printf 'value = 2\n' > "$OUT/b.py"; printf 'value = 3\n' > "$OUT/c.py"; printf 'parent = 1\n' > "$OUT/$PARENT_ONLY"
 $ADB push "$OUT/a.py" "/sdcard/Download/$FOLDER/a.py" >/dev/null 2>&1
 $ADB push "$OUT/b.py" "/sdcard/Download/$FOLDER/b.py" >/dev/null 2>&1
+$ADB push "$OUT/c.py" "/sdcard/Download/$FOLDER/sub/c.py" >/dev/null 2>&1
 $ADB push "$OUT/$PARENT_ONLY" "/sdcard/Download/$PARENT_ONLY" >/dev/null 2>&1
 FIXLIST=$($ADB shell ls "/sdcard/Download/$FOLDER" 2>/dev/null | tr -d '\r' | tr '\n' ' ')
 # A FIXTURE THAT CANNOT BE BUILT IS THE FIXTURE, NOT THE ROWS. This path used to write a NO-SIGNAL row and exit 2, so the
@@ -302,6 +304,289 @@ printf '%s' "<node text=\"$FOLDER/a.py (unsaved)\" bounds=\"[0,0][10,10]\"/>" > 
 CTL_OK=$([ "$(tree_has_file "$OUT/ctl-folder.xml" a.py)" = 1 ] && [ "$(tree_has_file "$OUT/ctl-parent.xml" a.py)" = 0 ] && [ "$(tree_has_file "$OUT/ctl-substr.xml" a.py)" = 0 ] && echo 1 || echo 0)
 res FO-OPEN-CTL "the tree reader reads a row's own text: the folder's screen says yes, the parent's says no, and a longer string that carries the name says no" $CTL_OK \
   "three literal screens read by lib/text_attrs.inc.sh, the same reader the two rows above use: ctl-folder.xml -> 1, ctl-parent.xml -> 0, ctl-substr.xml -> 0"
+
+# ===== F03-TREE-KB-*: Ctrl+B, and the tree's keyboard, which F03 claims and nothing measured =====
+# F03's first criterion is "Ctrl+Shift+O picks a folder; Ctrl+B shows tree; arrows/Enter expand and open". The folder half
+# is FO-OPEN's and FO-FILE's. The tree half had no row anywhere on this tree: TREE is a touch tap, R03's T03-* are file
+# operations driven from a tree that already holds the keyboard, AB1/AB4 and SB1/SB2 judge the sidebar's sections and its
+# touch box, and R15's rows are tablet layout. Each row below asserts one clause of that sentence and nothing else.
+#
+# THE READERS ARE THE APP'S OWN STATEMENTS, NOT THE HARNESS'S MEMORY.
+#   tree_order   the tree's rows in screen order: a node whose TEXT is exactly a fixture name inside the sidebar's own
+#                column, the column's right edge being the folder header's own right edge. That column test is what keeps
+#                the tab carrying 'a.py' after the file opens from being read as a tree row, and it is why the row does not
+#                count DOWNs against a list it assumed: the count comes from the order the app itself drew.
+#   tk_marker    the sidebar header renders "  ◀" only while Focus.TREE (MainActivity.Sidebar), so this says which part
+#                holds the keyboard rather than the harness remembering a chord it pressed.
+#   status_of / doc_line  the editor's own status line and its own first line. The fixture writes 'value = 1' in a.py,
+#                'value = 2' in b.py and 'value = 3' in sub/c.py, so which document is on the screen is the app's text.
+#
+# WHAT THE PRODUCT DOES, AND WHY THE ROWS ARE SHAPED THIS WAY. Ctrl+B toggles the sidebar and leaves the keyboard where it
+# was (MainActivity.toggleSidebar); the arrows reach the tree only once the tree holds the keyboard, and Ctrl+Shift+E is
+# the chord that gives it to the tree (MainActivity.focusTree, the chord AB5 names). So SHOW and HIDE measure that chord,
+# and MOVE/ENTER/EXPAND press the focus chord first and READ the marker before driving: a leg whose marker is 0 writes
+# NO-SIGNAL naming it, because a row that pressed a chord and assumed it landed would be judging its own assumption.
+# Opening a file from the tree closes the sidebar on a phone-width screen (closeOverlaySidebar), so a leg that needs the
+# tree back presses the focus chord again; the cells say the close happened and do not charge it to the row.
+tree_order() { # dump-name -> the fixture's tree rows in screen order, one per line; nothing when the tree is not shown
+  python3 - "$OUT/$1.xml" "$FOLDER" a.py b.py sub c.py <<'PYX'
+import html, re, sys
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+x = open(sys.argv[1], errors='ignore').read()
+folder, names = sys.argv[2], set(sys.argv[3:])
+nodes = []
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    t = re.search(r' text="([^"]*)"', n); b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if not (t and b):
+        continue
+    nodes.append((html.unescape(t.group(1)).strip(),) + tuple(int(v) for v in b.groups()))
+# THE SIDEBAR'S RIGHT EDGE IS THE FOLDER HEADER'S OWN RIGHT EDGE. Without a header the tree is not on the screen, and
+# "no rows" then means "the tree is not shown" rather than "the tree is empty".
+edge = None
+for t, x1, y1, x2, y2 in nodes:
+    if t == folder or t == folder + '  \u25c0':
+        edge = x2
+if edge is None:
+    raise SystemExit(0)
+rows = [(y1, t) for t, x1, y1, x2, y2 in nodes if x1 < edge and t in names]
+for y, t in sorted(rows):
+    print(t)
+PYX
+}
+tk_idx() { # dump-name name -> the row's index in the tree's own order, or exit 1 when it is not a row
+  local i=0 n
+  while IFS= read -r n; do
+    [ "$n" = "$2" ] && { echo "$i"; return 0; }
+    i=$((i + 1))
+  done <<< "$(tree_order "$1")"
+  return 1
+}
+tk_marker() { # dump-name -> 1 when the sidebar header carries the tree-focus marker, read from that dump
+  text_attrs_read "$OUT/$1.xml" "$OUT/$1.marker.txt" text 2>/dev/null | grep -Fxq -- "$FOLDER  ◀" && echo 1 || echo 0
+}
+status_of() { # dump-name -> the editor's own "Ln x, Col y" from that dump
+  text_attrs_read "$OUT/$1.xml" "$OUT/$1.status.txt" text 2>/dev/null | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1
+}
+doc_line() { # dump-name -> the editor's own first line, which identifies the document on screen
+  text_attrs_read "$OUT/$1.xml" "$OUT/$1.doc.txt" text 2>/dev/null | grep -Fx -m1 -e 'value = 1' -e 'value = 2' -e 'value = 3'
+}
+tk_key() { # a key from the map below, pressed once
+  local _k="${K[$1]:-}"
+  [ -n "$_k" ] || { echo "harness: tk_key has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }
+  $ADB shell input keyevent "$_k"; sleep 0.6
+}
+tk_tree() { # put the keyboard in the tree and wait for the panel: Ctrl+Shift+E
+  cshift e; sleep 2
+}
+tk_leg() { # dump-name  downs  ups : HOME, that many DOWNs, that many UPs, Enter, then the editor's own first line
+  tk_tree; tk_key home
+  local i
+  for i in $(seq 1 "${2:-0}"); do tk_key down; done
+  for i in $(seq 1 "${3:-0}"); do tk_key up; done
+  tk_key enter; sleep 3
+  dump "$1" >/dev/null; shot "$1"
+  doc_line "$1"
+}
+
+# ---------- F03-TREE-KB-SHOW ----------
+# The chord is a toggle, so the row reads its own precondition rather than assuming it: the tree has to be hidden before
+# the press that is being measured. On this profile the sidebar closed itself when FO-FILE opened a.py from it. If it is
+# still open (a wider screen), the row presses the chord once to hide it and the cell says the measurement is the second
+# press, because a cell that hid the tree and then claimed the first press showed it would be describing a different
+# press than the one it made.
+dump tk-pre >/dev/null
+TK_PRE=$(tree_order tk-pre | tr '\n' ' ')
+SHOW_NOTE=""
+if [ -n "$TK_PRE" ]; then
+  ctrl b; sleep 2
+  SHOW_NOTE="; the sidebar was already open when this row began (rows: ${TK_PRE% }), so the chord was pressed once to hide it and the show below is the second press"
+fi
+dump tk-show-before >/dev/null; shot tk-show-before
+SHOW_BEFORE=$(tree_order tk-show-before | tr '\n' ' ')
+ctrl b; sleep 2
+dump tk-show-after >/dev/null; shot tk-show-after
+SHOW_AFTER=$(tree_order tk-show-after | tr '\n' ' ')
+SHOW_SIDE=$(sidebar_has tk-show-after)
+f03_tree_show_ok() { # $1 rows before, $2 rows after, $3 the header names the folder (1/0)
+  [ -z "$1" ] || { echo 0; return; }
+  [ -n "$2" ] || { echo 0; return; }
+  [ "$3" = 1 ] || { echo 0; return; }
+  echo 1
+}
+res F03-TREE-KB-SHOW "Ctrl+B shows the tree with the project in it: the tree was not on the screen before the chord (rows: '${SHOW_BEFORE% }') and its own rows are there after it (rows: '${SHOW_AFTER% }'), under the header that names $FOLDER ($SHOW_SIDE)$SHOW_NOTE" \
+  "$(f03_tree_show_ok "$SHOW_BEFORE" "$SHOW_AFTER" "$SHOW_SIDE")" \
+  "tk-pre.xml tk-show-before.xml tk-show-before.png tk-show-after.xml tk-show-after.png"
+
+# ---------- F03-TREE-KB-FOCUS ----------
+# The chord that gives the tree the keyboard, measured with both halves. The negative half is what makes it a measurement
+# and not a restatement: the state the SHOW row left behind is the tree ON THE SCREEN with the keyboard still in the
+# editor - that is what Ctrl+B alone does - and the app's own focus marker is absent there and present only after
+# Ctrl+Shift+E. Without the negative half a row could pass on a build that drew the marker always, which is the same
+# defect as a row that cannot fail. This is the claim four other rows stand on: if the chord stops focusing the tree, this
+# row is the one that goes red and names the marker it read, instead of four rows going quiet.
+dump tk-focus-neg >/dev/null; shot tk-focus-neg
+FOCUS_ROWS=$(tree_order tk-focus-neg | tr '\n' ' ')
+FOCUS_NEG=$(tk_marker tk-focus-neg)
+cshift e; sleep 2
+dump tk-focus-pos >/dev/null; shot tk-focus-pos
+FOCUS_POS=$(tk_marker tk-focus-pos)
+f03_tree_focus_ok() { # $1 the tree's rows on the screen, $2 the marker after Ctrl+B alone, $3 the marker after Ctrl+Shift+E
+  [ -n "$1" ] || { echo 0; return; }
+  [ "$2" = 0 ] || { echo 0; return; }
+  [ "$3" = 1 ] || { echo 0; return; }
+  echo 1
+}
+res F03-TREE-KB-FOCUS "Ctrl+Shift+E puts the keyboard in the tree, and Ctrl+B alone does not: with the tree already on the screen (rows '${FOCUS_ROWS% }') the sidebar header carried no focus marker after the Ctrl+B that showed it ($FOCUS_NEG) and carried it after Ctrl+Shift+E ($FOCUS_POS)" \
+  "$(f03_tree_focus_ok "$FOCUS_ROWS" "$FOCUS_NEG" "$FOCUS_POS")" \
+  "tk-focus-neg.xml tk-focus-neg.png tk-focus-pos.xml tk-focus-pos.png"
+
+# ---------- F03-TREE-KB-MOVE ----------
+# THE SELECTION IS NOT IN THE ACCESSIBILITY TREE - the row paints it as a background - so the row reads it through the one
+# thing Enter does with it: the file that opens. Same chord, same tree, two DOWN counts, two different documents; then a
+# DOWN past a row and an UP back to it, which is the only leg that can tell UP from a no-op. The index each leg drives to
+# is read from the app's own row order in the same dump the marker came from, not assumed from the fixture.
+tk_tree; dump tk-move-focus >/dev/null; shot tk-move-focus
+MOVE_MARK=$(tk_marker tk-move-focus)
+MOVE_ORDER=$(tree_order tk-move-focus | tr '\n' ' ')
+IA=$(tk_idx tk-move-focus a.py || true); IB=$(tk_idx tk-move-focus b.py || true)
+if [ -n "$IA" ] && [ -n "$IB" ] && [ "$IB" -eq $((IA + 1)) ]; then MOVE_ADJ=1; else MOVE_ADJ=0; fi
+L1=$(tk_leg tk-move-a "$IA" 0)
+L2=$(tk_leg tk-move-b "$IB" 0)
+L3=$(tk_leg tk-move-c "$IB" 1)
+f03_tree_move_ok() { # $1 the focus marker, $2 the document Enter opened at a.py's row, $3 at b.py's row, $4 after DOWN past b.py then UP, $5 1 when b.py sits directly below a.py
+  [ "$1" = 1 ] || { echo 0; return; }
+  [ "$5" = 1 ] || { echo 0; return; }
+  [ -n "$2" ] && [ -n "$3" ] && [ -n "$4" ] || { echo 0; return; }
+  [ "$2" != "$3" ] || { echo 0; return; }
+  [ "$4" = "$2" ] || { echo 0; return; }
+  echo 1
+}
+if [ "$MOVE_MARK" != 1 ]; then
+  resn F03-TREE-KB-MOVE "arrows move the tree's selection, DOWN to the next row and UP back to it, read from the file Enter then opens" \
+    "the tree never took the keyboard: after Ctrl+Shift+E the sidebar header carried no focus marker (tk-move-focus.xml), so the arrows were never addressed to the tree and nothing about them was measured; tree rows read: ${MOVE_ORDER:-none}"
+else
+  res F03-TREE-KB-MOVE "arrows move the tree's selection: DOWN from a.py's row (index ${IA:-?}) to b.py's row (index ${IB:-?}) opens '${L2:-nothing}' where the same Enter at a.py's row opened '${L1:-nothing}', and DOWN past b.py then UP opens '${L3:-nothing}' again; the tree held the keyboard throughout (marker $MOVE_MARK, rows '${MOVE_ORDER% }')" \
+    "$(f03_tree_move_ok "$MOVE_MARK" "$L1" "$L2" "$L3" "$MOVE_ADJ")" \
+    "tk-move-focus.xml tk-move-focus.png tk-move-a.xml tk-move-b.xml tk-move-c.xml"
+fi
+
+# ---------- F03-TREE-KB-ENTER ----------
+# Enter on the selected file row: the document that comes up is the row's own file, read from the editor's own first line
+# ('value = 1' is a.py's), and a node carrying the file's name is on the screen after the open. On this profile the tree
+# closes when a file opens from it, so that node is the tab and not a tree row - the cell says which profile it assumes.
+tk_tree; dump tk-enter-focus >/dev/null
+ENTER_MARK=$(tk_marker tk-enter-focus)
+tk_tree; tk_key home
+for i in $(seq 1 "${IA:-0}"); do tk_key down; done
+tk_key enter; sleep 3
+dump tk-enter >/dev/null; shot tk-enter
+ENTER_DOC=$(doc_line tk-enter)
+ENTER_NAME=$(tree_has tk-enter a.py)
+ENTER_TREE_AFTER=$(tree_order tk-enter | tr '\n' ' ')
+f03_tree_enter_ok() { # $1 the editor's own first line, $2 a node carrying the file's name after the open
+  [ "$1" = "value = 1" ] || { echo 0; return; }
+  [ "$2" = 1 ] || { echo 0; return; }
+  echo 1
+}
+if [ "$ENTER_MARK" != 1 ]; then
+  resn F03-TREE-KB-ENTER "Enter on the selected file row opens that file in the editor" \
+    "the tree never took the keyboard: after Ctrl+Shift+E the sidebar header carried no focus marker (tk-enter-focus.xml), so Enter was never addressed to the tree"
+else
+  res F03-TREE-KB-ENTER "Enter on the selected row opens that row's file: a.py's row (index ${IA:-?}) was selected with HOME and ${IA:-?} DOWN(s), Enter put '${ENTER_DOC:-nothing}' in the editor, and a node carrying a.py is on the screen afterwards ($ENTER_NAME; the tree itself reads '${ENTER_TREE_AFTER% }', which is what the app's own close-on-open leaves on a phone-width screen)" \
+    "$(f03_tree_enter_ok "$ENTER_DOC" "$ENTER_NAME")" \
+    "tk-enter-focus.xml tk-enter.xml tk-enter.png"
+fi
+
+# ---------- F03-TREE-KB-EXPAND ----------
+# "arrows/Enter expand and open": RIGHT on a folder row expands it, and the child row is the witness; LEFT on the same row
+# collapses it and the child row goes. Enter on a folder row toggles it too (MainActivity.treeKey), which is why this row
+# uses the arrows: the criterion names them.
+tk_tree; dump tk-expand-focus >/dev/null; shot tk-expand-focus
+EXP_MARK=$(tk_marker tk-expand-focus)
+IS=$(tk_idx tk-expand-focus sub || true)
+tk_tree; tk_key home
+for i in $(seq 1 "${IS:-0}"); do tk_key down; done
+tk_key right; sleep 3
+dump tk-expand-open >/dev/null; shot tk-expand-open
+EXP_OPEN=$(tree_has tk-expand-open c.py)
+EXP_ORDER_OPEN=$(tree_order tk-expand-open | tr '\n' ' ')
+tk_key left; sleep 2
+dump tk-expand-closed >/dev/null; shot tk-expand-closed
+EXP_CLOSED=$(tree_has tk-expand-closed c.py)
+EXP_ORDER_CLOSED=$(tree_order tk-expand-closed | tr '\n' ' ')
+f03_tree_expand_ok() { # $1 the focus marker, $2 the child row after RIGHT, $3 the child row after LEFT
+  [ "$1" = 1 ] || { echo 0; return; }
+  [ "$2" = 1 ] || { echo 0; return; }
+  [ "$3" = 0 ] || { echo 0; return; }
+  echo 1
+}
+if [ "$EXP_MARK" != 1 ]; then
+  resn F03-TREE-KB-EXPAND "RIGHT expands the selected folder row and LEFT collapses it" \
+    "the tree never took the keyboard: after Ctrl+Shift+E the sidebar header carried no focus marker (tk-expand-focus.xml), so RIGHT and LEFT were never addressed to the tree"
+else
+  res F03-TREE-KB-EXPAND "RIGHT on the folder row (sub, index ${IS:-?}) publishes its child and LEFT takes it back: rows after RIGHT '${EXP_ORDER_OPEN% }' with the child row present ($EXP_OPEN), rows after LEFT '${EXP_ORDER_CLOSED% }' with it gone ($EXP_CLOSED)" \
+    "$(f03_tree_expand_ok "$EXP_MARK" "$EXP_OPEN" "$EXP_CLOSED")" \
+    "tk-expand-focus.xml tk-expand-open.xml tk-expand-open.png tk-expand-closed.xml tk-expand-closed.png"
+fi
+
+# ---------- F03-TREE-KB-HIDE ----------
+# Ctrl+B again closes the tree, and the useful half of that is the keyboard coming back: the editor's own status line is
+# the witness (End puts the caret at the end of a.py's nine-character line, Col 10, and Home puts it back at Col 1). A
+# chord that hid the sidebar and left the keys nowhere would read as a tree that went away and an editor that ignored End.
+tk_tree; dump tk-hide-before >/dev/null; shot tk-hide-before
+HIDE_BEFORE=$(tree_order tk-hide-before | tr '\n' ' ')
+ctrl b; sleep 2
+dump tk-hide-after >/dev/null; shot tk-hide-after
+HIDE_AFTER=$(tree_order tk-hide-after | tr '\n' ' ')
+tk_key end; sleep 1; dump tk-hide-end >/dev/null
+HIDE_END=$(status_of tk-hide-end)
+tk_key home; sleep 1; dump tk-hide-home >/dev/null
+HIDE_HOME=$(status_of tk-hide-home)
+f03_tree_hide_ok() { # $1 rows before, $2 rows after, $3 the status line after End, $4 the status line after Home
+  [ -n "$1" ] || { echo 0; return; }
+  [ -z "$2" ] || { echo 0; return; }
+  [ "$3" = "Ln 1, Col 10" ] || { echo 0; return; }
+  [ "$4" = "Ln 1, Col 1" ] || { echo 0; return; }
+  echo 1
+}
+res F03-TREE-KB-HIDE "Ctrl+B closes the tree and gives the keyboard back to the editor: the tree's rows were '${HIDE_BEFORE% }' before the chord and '${HIDE_AFTER% }' after it, and the editor's own status line then moved to '${HIDE_END:-nothing}' on End and '${HIDE_HOME:-nothing}' on Home, which a tree holding the keyboard could not do" \
+  "$(f03_tree_hide_ok "$HIDE_BEFORE" "$HIDE_AFTER" "$HIDE_END" "$HIDE_HOME")" \
+  "tk-hide-before.xml tk-hide-before.png tk-hide-after.xml tk-hide-after.png tk-hide-end.xml tk-hide-home.xml"
+
+# ---------- F03-TREE-KB-CTL: the control the five verdicts above are read against =====
+# Each verdict is fed the worlds it must refuse, so a green row above is a measurement and not a function that always
+# answers 1: a tree that was already open before the chord, a chord that showed nothing, a DOWN that moved nothing, an UP
+# that moved nothing, a row whose two files are the same, an Enter that opened another file, an Enter that opened no tab,
+# a RIGHT that published nothing, a LEFT that left the child behind, and a chord that hid the tree but left the editor
+# deaf to End.
+TK_CTL_OK=1
+[ "$(f03_tree_focus_ok 'a.py b.py sub' 0 1)" = 1 ] || TK_CTL_OK=0
+[ "$(f03_tree_focus_ok 'a.py b.py sub' 1 1)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_focus_ok 'a.py b.py sub' 0 0)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_focus_ok '' 0 1)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_show_ok '' 'a.py b.py sub' 1)" = 1 ] || TK_CTL_OK=0
+[ "$(f03_tree_show_ok 'a.py b.py' 'a.py b.py sub' 1)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_show_ok '' '' 1)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_show_ok '' 'a.py' 0)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_move_ok 1 'value = 1' 'value = 2' 'value = 1' 1)" = 1 ] || TK_CTL_OK=0
+[ "$(f03_tree_move_ok 1 'value = 1' 'value = 1' 'value = 1' 1)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_move_ok 1 'value = 1' 'value = 2' 'value = 2' 1)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_move_ok 0 'value = 1' 'value = 2' 'value = 1' 1)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_move_ok 1 'value = 1' 'value = 2' 'value = 1' 0)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_enter_ok 'value = 1' 1)" = 1 ] || TK_CTL_OK=0
+[ "$(f03_tree_enter_ok 'value = 2' 1)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_enter_ok 'value = 1' 0)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_enter_ok '' 1)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_expand_ok 1 1 0)" = 1 ] || TK_CTL_OK=0
+[ "$(f03_tree_expand_ok 1 0 0)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_expand_ok 1 1 1)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_expand_ok 0 1 0)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_hide_ok 'a.py b.py sub' '' 'Ln 1, Col 10' 'Ln 1, Col 1')" = 1 ] || TK_CTL_OK=0
+[ "$(f03_tree_hide_ok 'a.py b.py sub' 'a.py' 'Ln 1, Col 10' 'Ln 1, Col 1')" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_hide_ok 'a.py b.py sub' '' 'Ln 1, Col 1' 'Ln 1, Col 1')" = 0 ] || TK_CTL_OK=0
+res F03-TREE-KB-CTL "the six F03 tree verdicts refuse their failure shapes: a marker drawn with the keyboard still in the editor, a marker missing after the focus chord, a tree already open before the chord, a chord that showed nothing, a DOWN and an UP that moved nothing, a file that did not change, an Enter that opened another file, an Enter with no tab, a RIGHT that published nothing, a LEFT that left the child behind, and a hide that left the editor deaf to End" $TK_CTL_OK \
+  "twenty-four literal worlds fed to the six verdict functions the rows above use: focus (4), show (4), move (5), enter (4), expand (4), hide (3)"
 
 kill $LCPID 2>/dev/null
 echo; cat "$OUT/results.md"; echo "results: $OUT/results.md"

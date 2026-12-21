@@ -191,6 +191,59 @@ shot 401-5k-quickopen; key enter; sleep 3; texts qo2 >/dev/null; OPENED=$(grep -
 # reading and the trend and keeps failing on the number it has, rather than being given a ceiling that hides a regression.
 res R16a-QUICKOPEN "quick open over 5000 files: f4999.py listed after ${HIT} ms (0 = never), Enter opens a tab (nodes $OPENED); of that, ${QPRE} ms is the row's own prefix (sleeps after Ctrl+P and after typing) and the poll that saw it was ${QP} of 15 at ~${QPOLL} ms, so the app's own answer sits in ${QLO}..${QHI} ms and the row cannot resolve finer than one poll; tripwire < 8000 ms, $(trend "$HIT" "$BASEQO")" "$(r16_quickopen_ok "$HIT" "$OPENED")" "401-5k-quickopen.png qo.xml qo2.xml: listed after ${HIT:-0} ms = prefix ${QPRE} ms + ${QP} polls (dump ${QDMP} ms + 0.5 s wait each), app-side bracket ${QLO}..${QHI} ms, tab nodes after Enter ${OPENED}, previous arm ${BASEARM:-none} at ${BASEQO:-no value} ms ($(trend "$HIT" "$BASEQO"))"
 res R16a-QUICKOPEN-CTL "the R16a-QUICKOPEN verdict refuses a file that was never listed, a listing past the tripwire and an Enter that opened no tab" $([ "$(r16_quickopen_ok 2000 1)" = 1 ] && [ "$(r16_quickopen_ok 0 1)" = 0 ] && [ "$(r16_quickopen_ok 9000 1)" = 0 ] && [ "$(r16_quickopen_ok 2000 0)" = 0 ] && echo 1 || echo 0) "listed in 2000 ms with a tab -> 1; never listed -> 0; 9000 ms -> 0; listed but Enter opened no tab -> 0"
+# ===== R16a-QUICKOPEN-1S: F03's one second, measured instead of assumed =====
+# F03's second criterion is "Ctrl+P finds a file by fuzzy name in a 5000-file folder in under 1 s", and until this row no
+# row asserted it: R16a-QUICKOPEN's bracket is one uiautomator dump wide (~1 s per poll) and its ceiling is an 8000 ms
+# hang tripwire, so that row claims the measurement and not the threshold - a number no instrument of its own can reach.
+# This row reads the app's own answer instead. The app logs the match pass it just ran, to the millisecond:
+#   perf: quickopen mode=FILES q=<query> paths=<list the filter ran over> rows=<rows the palette got> ms=<elapsed>
+# (MainActivity.updateMatches, debug builds only), so the number is the app's, and the verdict below compares it to the
+# roadmap's 1000 ms and to nothing else. The scan must be finished before the query: the line carries paths=, and the row
+# waits for the full fixture count, because a query over a half-published list measures the scan and not the search.
+# WHAT A RUN MUST SHOW: a line for q=f4999 with paths=5000 and ms below 1000, the row on screen, and a tab after Enter.
+# A build that carries no perf line writes NO-SIGNAL naming that, never a PASS and never a FAIL.
+# IF THIS MEASURES 1000 ms OR MORE, THE ROADMAP'S NUMBER IS WRONG AND THE ROADMAP LINE CHANGES TO THE MEASURED ONE - the
+# row is not widened to keep it green, and the correction is the same sentence as the measurement.
+QP_SETTLE=0
+for i in $(seq 1 30); do
+  ctrl p; sleep 1
+  QP_SETTLE=$(grep -o 'perf: quickopen mode=FILES q= paths=[0-9]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1 | sed 's/.*paths=//')
+  [ -n "$QP_SETTLE" ] && [ "$QP_SETTLE" -ge 5000 ] 2>/dev/null && break
+  key esc; sleep 2
+done
+ctrl p; sleep 1; txt "f4999"; sleep 1
+QPLINE=""
+for i in $(seq 1 5); do
+  QPLINE=$(grep -o 'perf: quickopen mode=FILES q=f4999 paths=[0-9]* rows=[0-9]* ms=[0-9]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+  [ -n "$QPLINE" ] && break
+  sleep 1
+done
+QP_MS=$(printf '%s' "$QPLINE" | sed -n 's/.*ms=\([0-9]*\)$/\1/p')
+QP_ROWS=$(printf '%s' "$QPLINE" | sed -n 's/.*rows=\([0-9]*\).*/\1/p')
+QP_PATHS=$(printf '%s' "$QPLINE" | sed -n 's/.*paths=\([0-9]*\).*/\1/p')
+shot 404-5k-quickopen-1s; texts qo1s >/dev/null
+QP_LISTED=$(grep -c 'f4999.py' "$OUT/qo1s.xml")
+key enter; sleep 3; texts qo1s2 >/dev/null
+QP_OPENED=$(grep -c 'f4999.py' "$OUT/qo1s2.xml")
+BASEQO1S=$(base_val quickopen_app_ms)
+r16_quickopen_1s_ok() { # $1 the app's own ms (empty = no line), $2 paths the filter ran over, $3 rows the palette got, $4 nodes carrying the file after Enter
+  case "${1:-}" in ''|*[!0-9]*) echo 0; return ;; esac
+  [ "$1" -lt 1000 ] || { echo 0; return; }
+  [ "${2:-0}" -ge 5000 ] 2>/dev/null || { echo 0; return; }
+  [ "${3:-0}" -ge 1 ] 2>/dev/null || { echo 0; return; }
+  [ "${4:-0}" -ge 1 ] 2>/dev/null || { echo 0; return; }
+  echo 1
+}
+if [ -z "$QPLINE" ]; then
+  resn R16a-QUICKOPEN-1S "the app's own quick-open time over the 5000-file list is under 1000 ms" \
+    "no 'perf: quickopen' line for q=f4999 appeared in logcat-full.txt in 5 s after the query was typed, so this build does not carry the debug perf log (perfLog is FLAG_DEBUGGABLE only) and the app's own number was not on the device to read; the query itself did list the file ($QP_LISTED node(s) in qo1s.xml, $QP_OPENED after Enter), and the palette had reported paths=${QP_SETTLE:-unknown} before the query"
+else
+  res R16a-QUICKOPEN-1S "the app's own quick-open time over the 5000-file list is ${QP_MS:-unread} ms against the roadmap's 1000 ms: the match pass ran over ${QP_PATHS:-?} paths and the palette got ${QP_ROWS:-?} row(s), f4999.py was on the screen ($QP_LISTED node) and Enter opened it ($QP_OPENED node); the scan was settled at ${QP_SETTLE:-?} paths before the query, and no earlier arm carries this number ($(trend "$QP_MS" "$BASEQO1S"))" \
+    "$(r16_quickopen_1s_ok "$QP_MS" "$QP_PATHS" "$QP_ROWS" "$QP_OPENED")" \
+    "logcat-full.txt: '$QPLINE'; qo1s.xml qo1s2.xml 404-5k-quickopen-1s.png; app-side ms read from the app's own perf line, the external bracket is R16a-QUICKOPEN's and cannot resolve below one dump"
+fi
+res R16a-QUICKOPEN-1S-CTL "the R16a-QUICKOPEN-1S verdict refuses a run at the threshold, a list short of the fixture, a palette that listed nothing, an Enter that opened no tab, and a missing perf line" $([ "$(r16_quickopen_1s_ok 5 5000 1 1)" = 1 ] && [ "$(r16_quickopen_1s_ok 1000 5000 1 1)" = 0 ] && [ "$(r16_quickopen_1s_ok 999 4999 1 1)" = 0 ] && [ "$(r16_quickopen_1s_ok 12 5000 0 1)" = 0 ] && [ "$(r16_quickopen_1s_ok 12 5000 1 0)" = 0 ] && [ "$(r16_quickopen_1s_ok "" 5000 1 1)" = 0 ] && echo 1 || echo 0) "5 ms over 5000 paths with a row and a tab -> 1; exactly 1000 ms -> 0 (the criterion is under a second, not at it); 999 ms over 4999 paths -> 0; a palette that listed nothing -> 0; no tab after Enter -> 0; no perf line -> 0"
+
 # quick open for a name with several hits, keep the UI responsive: type then clear
 ctrl p; sleep 1; txt "f20"; sleep 2; shot 402-5k-quickopen-many; key esc; sleep 1
 resm R16a-QUICKOPEN-100 "quick open with 100 matches (f20xx) does not hang or crash (screenshot 402 shows a list)" 1 "402-5k-quickopen-many.png (judge the list)"

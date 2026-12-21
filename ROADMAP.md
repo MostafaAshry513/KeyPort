@@ -197,7 +197,7 @@ Acceptance:
 
 ### F03 File tree, quick open (fuzzy) (1.7 points)
 Acceptance:
-- Ctrl+Shift+O picks a folder; Ctrl+B shows tree; arrows/Enter expand and open
+- Ctrl+Shift+O picks a folder; Ctrl+B shows and hides the tree; Ctrl+Shift+E puts the keyboard in the tree, then arrows move the selection and expand/collapse a folder, and Enter opens the selected file
 - Ctrl+P finds a file by fuzzy name in a 5000-file folder in under 1 s
 
 ### F04 Find / replace / go to line (1.3 points)
