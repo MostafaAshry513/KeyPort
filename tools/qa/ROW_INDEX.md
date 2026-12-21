@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 506 carry a guard, 259 derived, 247 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1632 rows below, 1160 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 458 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1633 rows below, 1158 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 461 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -275,9 +275,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | DLAND | diff_frames.sh | 353 | asserting | - | - | F12 |
 | DMENU | diff_frames.sh | 211 | asserting | - | - | F12 |
 | DOC | preview_scale.sh | 110 | asserting | - | - | - |
-| DOC-INTENT | doc_intent_rows.sh | 59 | asserting | - | - | F03 |
-| DOC-INTENT | doc_intent_rows.sh | 64 | manual | - | - | F03 |
-| DOC-INTENT | doc_intent_rows.sh | 67 | manual | - | - | F03 |
+| DOC-INTENT | doc_intent_rows.sh | 59 | asserting | - | - | - |
+| DOC-INTENT | doc_intent_rows.sh | 64 | manual | - | - | - |
+| DOC-INTENT | doc_intent_rows.sh | 67 | manual | - | - | - |
 | DPAGE | diff_frames.sh | 447 | asserting | - | - | F12 |
 | DSTATE1 | diff_frames.sh | 462 | asserting | - | - | F12 |
 | DSTATE2 | diff_frames.sh | 464 | asserting | - | - | F12 |
@@ -570,7 +570,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F21-LOGTAG | run_f01_f22.sh | 868 | asserting | - | FRESH_RC (proximity) | F21 |
 | FIXTURE | r11a_hunk_rows.sh | 212 | asserting | - | - | - |
 | FIXTURE | r11a_hunk_rows.sh | 214 | asserting | - | - | - |
-| FIXTURE | r11a_newfile_rows.sh | 123 | asserting | - | - | - |
+| FIXTURE | r11a_newfile_rows.sh | 127 | asserting | - | - | - |
 | FIXTURE | r11a_partial_rows.sh | 157 | asserting | - | - | - |
 | FIXTURE2 | r11a_hunk_rows.sh | 454 | asserting | - | - | - |
 | FIXTURE3 | r11a_hunk_rows.sh | 402 | asserting | - | - | - |
@@ -1225,17 +1225,18 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R11A-DISCARD | r11a_hunk_rows.sh | 437 | manual | - | - | R11 |
 | R11A-DISCARD | r11a_hunk_rows.sh | 444 | asserting | - | - | R11 |
 | R11A-KEY | r11a_hunk_rows.sh | 233 | asserting | - | - | R11 |
-| R11A-NEW-CTL | r11a_newfile_rows.sh | 266 | control | - | - | R11 |
-| R11A-NEW-CTL | r11a_newfile_rows.sh | 270 | manual | - | - | R11 |
-| R11A-NEW-DISCARD | r11a_newfile_rows.sh | 245 | asserting | - | - | R11 |
-| R11A-NEW-DISCARD | r11a_newfile_rows.sh | 250 | manual | - | - | R11 |
-| R11A-NEW-KEY | r11a_newfile_rows.sh | 156 | asserting | - | - | R11 |
-| R11A-NEW-REOPEN | r11a_newfile_rows.sh | 223 | asserting | - | - | R11 |
-| R11A-NEW-REOPEN | r11a_newfile_rows.sh | 227 | manual | - | - | R11 |
-| R11A-NEW-SSH | r11a_newfile_rows.sh | 159 | asserting | - | - | R11 |
-| R11A-NEW-STAGE | r11a_newfile_rows.sh | 208 | asserting | - | - | R11 |
-| R11A-NEW-STAGE | r11a_newfile_rows.sh | 212 | manual | - | - | R11 |
-| R11A-NEW-START | r11a_newfile_rows.sh | 151 | asserting | - | - | R11 |
+| R11A-NEW-CTL | r11a_newfile_rows.sh | 300 | control | - | - | R11 |
+| R11A-NEW-CTL | r11a_newfile_rows.sh | 304 | manual | - | - | R11 |
+| R11A-NEW-DISCARD | r11a_newfile_rows.sh | 279 | asserting | - | - | R11 |
+| R11A-NEW-DISCARD | r11a_newfile_rows.sh | 284 | manual | - | - | R11 |
+| R11A-NEW-KEY | r11a_newfile_rows.sh | 160 | asserting | - | - | R11 |
+| R11A-NEW-LIST | r11a_newfile_rows.sh | 267 | asserting | - | - | R11 |
+| R11A-NEW-REOPEN | r11a_newfile_rows.sh | 251 | asserting | - | - | R11 |
+| R11A-NEW-REOPEN | r11a_newfile_rows.sh | 255 | manual | - | - | R11 |
+| R11A-NEW-SSH | r11a_newfile_rows.sh | 163 | asserting | - | - | R11 |
+| R11A-NEW-STAGE | r11a_newfile_rows.sh | 236 | asserting | - | - | R11 |
+| R11A-NEW-STAGE | r11a_newfile_rows.sh | 240 | manual | - | - | R11 |
+| R11A-NEW-START | r11a_newfile_rows.sh | 155 | asserting | - | - | R11 |
 | R11A-PALETTE | r11a_hunk_rows.sh | 478 | manual | - | - | R11 |
 | R11A-PALETTE | r11a_hunk_rows.sh | 519 | asserting | - | - | R11 |
 | R11A-PALETTE | r11a_hunk_rows.sh | 529 | manual | - | - | R11 |

@@ -16,7 +16,10 @@
 # its old entry read as deleted, which is a manual edit somebody has to make twice. The map is namespaced because this
 # file is sourced by every panel row in the suite: a bare K here would clobber the caller's own map, and r11a_hunk_rows.sh
 # has one. This is the file the next person copies from, so the rule lives here and not only in that script.
-declare -A PANEL_K=([ctrl]=113 [j]=38 [k]=39)
+# home and enter are here because the git panel's own Refresh row is reached by HOME (MainActivity.panelKey maps
+# KEYCODE_MOVE_HOME to "sel = 0") and run by ENTER, which is how panel_refresh below asks the app to re-read its list
+# without counting rows or assuming which row the selection was on.
+declare -A PANEL_K=([ctrl]=113 [j]=38 [k]=39 [home]=122 [enter]=66)
 
 # NAVIGATE BY THE APP'S OWN ANSWER, NOT BY COUNTING ROWS. panelKey logs one line per key it takes, naming the row the key
 # acted on and what it did (MainActivity.kt:304-308: "sel=<from>-><to> of <n> '<label>' -> <did>"). Counting presses
@@ -129,5 +132,34 @@ wait_panel_row() { # dumpname predicate-fn : 0 when the predicate passes on a fr
     sleep 2; ROWWAIT=$((ROWWAIT + 2)); dump "$1"
     "$2" "$1" && return 0
   done
+  return 1
+}
+
+# THE GIT PANEL'S LIST IS REMEMBERED, AND ONLY ITS OWN REFRESH RE-READS IT. GitPanel keeps the status list in a `remember`
+# and re-reads it when gitTick changes (MainActivity.kt GitPanel: the LaunchedEffect keyed on tick), and the Refresh row's
+# action is `gitTick++`. So a file created after the list was read is not in it until something presses Refresh - which is
+# what run 50801800230 showed when the later rows created doomed.txt and mode.sh and the panel still listed the file from
+# the open before. Whether opening the panel again re-reads it is the question a row has to MEASURE, not assume, so this
+# presses the row and says whether the app's own log shows Refresh taking the press. It does not decide anything: the
+# caller reads its own dumps either side and reports which one carried the row.
+PANEL_REFRESH_WHY=""
+panel_refresh() { # [seconds to wait for the log line] : 0 when the panel's own log says the key acted on 'Refresh'
+  local wait=${1:-6} mark line i A=${ADB:-adb}
+  PANEL_REFRESH_WHY=""
+  mark=$(wc -l < "${OUT:-}/logcat-full.txt" 2>/dev/null || echo 0)
+  # HOME THEN ENTER, SO THE PRESS DOES NOT DEPEND ON WHERE THE SELECTION WAS. panelKey sets sel=0 on KEYCODE_MOVE_HOME and
+  # ENTER runs the row it is on, and the same function logs the row's label - so the line this reads is the app saying
+  # which row took the key, which is the only way to know the press was Refresh and not the row above or below it.
+  $A shell input keyevent ${PANEL_K[home]} >/dev/null 2>&1; sleep 0.6
+  $A shell input keyevent ${PANEL_K[enter]} >/dev/null 2>&1
+  for i in $(seq 1 "$wait"); do
+    sleep 1
+    line=$(panel_key_tail $((mark + 1)) | tail -1)
+    [ -n "$line" ] && break
+  done
+  case "$line" in
+    *"'Refresh'"*"-> act"*) PANEL_REFRESH_WHY="the panel's own log says the key acted on 'Refresh': $line"; return 0 ;;
+  esac
+  PANEL_REFRESH_WHY="no 'Refresh' -> act line in the log after Home+Enter (last line: ${line:-none}), so this run cannot say the panel re-read its list"
   return 1
 }

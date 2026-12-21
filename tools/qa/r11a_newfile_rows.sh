@@ -20,6 +20,10 @@
 #
 # THE RED EACH ROW NAMES.
 #   R11A-NEW-STAGE   red without the intent-to-add step: the index stays empty and the file is not staged.
+#   R11A-NEW-LIST   red if the panel's list never carries a file that was created just before it opened, even after the
+#                    panel's own Refresh row took a press: every row below reaches its file through that list, and the two
+#                    dumps either side of the Refresh are the evidence. It does not assert WHEN the list should re-read -
+#                    it reports which read carried the row, so a list that needs a Refresh passes and says so.
 #   R11A-NEW-REOPEN  red if `-N` left state behind: the index still holds exactly the file's bytes and the file on disk
 #                    is untouched after a second open of the same pane.
 #   R11A-NEW-DISCARD red if a single D removes the file: the first press must only arm, and the footer must name the
@@ -34,7 +38,7 @@
 # VERDICTS. PASS, FAIL, MANUAL, SKIP; MANUAL carries 'NO-SIGNAL:' at the front of its evidence, INVALID means the dump
 # was never certified, and either makes the run exit 2 rather than green. Exit 1 is a product red only.
 
-ROWS="R11A-NEW-START R11A-NEW-STAGE R11A-NEW-REOPEN R11A-NEW-DISCARD R11A-NEW-CTL"
+ROWS="R11A-NEW-START R11A-NEW-STAGE R11A-NEW-LIST R11A-NEW-REOPEN R11A-NEW-DISCARD R11A-NEW-CTL"
 PROBE_ROWS="ENV-KVM ENV-ADB ENV-SSHD"   # this script needs the runner's sshd, so it invokes three probes
 ALL_ROWS="$PROBE_ROWS $ROWS"
 
@@ -178,11 +182,35 @@ pane_row_ready() { has 'Enter stages the file' "$1" || has 'Enter unstages the f
 # landed on, so the pane never opened and the row red the product for a key that never reached a pane (run 50792902840:
 # R11A-NEW-REOPEN, R11A-NEW-DISCARD and R11A-PART-MODE all read "staging pane x0"). panel_goto lives in
 # lib/panel.inc.sh with the other panel readers, and the file's own name is what it looks for.
+# A ROW IS NOT A NAME ON THE SCREEN. openfile leaves the file's own tab on screen, so a dump that greps for the name finds
+# the tab and reports a row that is not there - the hole that let run 50801800230 say "mode.sh IS in pp-row.xml" about a
+# panel that listed another file. A row's label is the git code and the path ("  ?? doomed.txt", "+ M  x.py"), so the name
+# has to be preceded by whitespace to count here; a tab's title is the bare name.
+panel_row_node() { # dumpname file -> how many nodes carry that name as a panel row rather than as a tab title
+  local pat; pat=$(printf '%s' "$2" | sed 's/\./\\./g')
+  grep -o "text=\"[^\"]*[[:space:]]$pat\"" "$OUT/$1.xml" 2>/dev/null | wc -l
+}
+# THE LIST MAY BE ONE OPEN OLD, AND THE ROW MEASURES IT RATHER THAN ASSUMING EITHER ANSWER. GitPanel keeps its status list
+# in a remember and re-reads it when its Refresh row runs (see lib/panel.inc.sh:panel_refresh), so a file created after the
+# list was read may not be in it. The route therefore reads the list twice - as the panel opens, and after pressing the
+# panel's own Refresh - records which read carried the file's row, and only then steps the selection onto it. On
+# 50801800230 the later rows created doomed.txt and mode.sh and the panel still listed the file from the open before; this
+# is the reading that says whether a Refresh brings the new one in or the list never re-reads at all.
+PANEL_LIST_BRANCH=""; PANEL_LIST_BEFORE=0; PANEL_LIST_AFTER=0; PANEL_LIST_WHY=""
 panel_pane() { # name : open the git panel and put the selection on the row for that file
   palcmd "View: Git Panel"; sleep 1
   wait_panel_row pp-row pane_row_ready || return 1
-  panel_goto "$1" || return 1
-  centry; sleep 4; }
+  dump pp-list-before; PANEL_LIST_BEFORE=$(panel_row_node pp-list-before "$1")
+  if panel_goto "$1"; then PANEL_LIST_BRANCH=before; return 0; fi
+  PANEL_LIST_WHY="the list as the panel opened did not reach the row: $PANEL_GOTO_WHY"
+  panel_refresh || PANEL_LIST_WHY="$PANEL_LIST_WHY; the refresh press: $PANEL_REFRESH_WHY"
+  # THE STATUS READ IS THE PANEL'S OWN GIT CALL OVER SFTP, measured at six to eight seconds in run 50747346124, and the
+  # old list stays on screen while it runs. Eight seconds is the wait, and the branch below says whether it was enough.
+  sleep 8; dump pp-list-after; PANEL_LIST_AFTER=$(panel_row_node pp-list-after "$1")
+  if panel_goto "$1"; then PANEL_LIST_BRANCH=after; return 0; fi
+  PANEL_LIST_BRANCH=absent
+  PANEL_LIST_WHY="$PANEL_LIST_WHY; after the panel's own Refresh: $PANEL_GOTO_WHY"
+  return 1; }
 
 # ---- R11A-NEW-STAGE: open the new file, open its hunk pane, Enter on the block, and the INDEX must hold the file.
 rmfile doomed.txt; rmfile newfile.txt
@@ -209,7 +237,7 @@ if [ "$PANE" = 1 ] && P=$(rowdump R11A-NEW-STAGE st-pane "the hunk pane for the 
     $([ "$N" -ge 1 ] && [ "$IDX" = 1 ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
     "git diff --cached lists newfile.txt x$N (0 is the red this row removes: without the intent-to-add step the block list is empty and the press answers 'no unstaged hunk'); the index blob equals the expected ${#NEWFILE_LINES[@]} lines byte for byte=$IDX (the expectation and the file are written from one list - run 50801800230 built them from two and the row reded the app for it); the pane that opened is the staging pane ('stage a hunk' x$TITLE, 0 means the read-only view was opened instead); pane.xml"
 else
-  [ "$PANE" = 0 ] && resn R11A-NEW-STAGE "the hunk pane for the new file" 0 "not reached: the panel route did not reach the file's row, so no chord was sent and nothing was staged: $PANEL_GOTO_WHY"
+  [ "$PANE" = 0 ] && resn R11A-NEW-STAGE "the hunk pane for the new file" 0 "not reached: the panel route did not reach the file's row after the list was read twice - as the panel opened and again after its own Refresh row took a press (pp-list-before.xml, pp-list-after.xml; branch $PANEL_LIST_BRANCH) - so no chord was sent and nothing was staged: $PANEL_GOTO_WHY"
 fi
 
 # ---- R11A-NEW-REOPEN: the pane opens on the same file again and the index still holds exactly the file's bytes, which
@@ -224,7 +252,7 @@ if [ "$PANE" = 1 ] && P=$(rowdump R11A-NEW-REOPEN ro-pane "the hunk pane for the
     $([ "$IDX" = 1 ] && [ "$W" -ge 1 ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
       "after a second open of the same pane: the index blob still equals the expected ${#NEWFILE_LINES[@]} lines byte for byte=$IDX (built from the same list the file was written with, so this row no longer inherits STAGE's construction); the file on disk still has 'new three' x$W; staging pane x$TITLE; a half-added index would leave a blob that is not the file; ro-pane.xml"
 else
-  [ "$PANE" = 0 ] && resn R11A-NEW-REOPEN "the hunk pane for the new file, opened again" 0 "not reached: the panel route did not reach the file's row, so no chord was sent and nothing was staged: $PANEL_GOTO_WHY"
+  [ "$PANE" = 0 ] && resn R11A-NEW-REOPEN "the hunk pane for the new file, opened again" 0 "not reached: the panel route did not reach the file's row after the list was read twice - as the panel opened and again after its own Refresh row took a press (pp-list-before.xml, pp-list-after.xml; branch $PANEL_LIST_BRANCH) - so no chord was sent and nothing was staged: $PANEL_GOTO_WHY"
 fi
 
 # ---- R11A-NEW-DISCARD: a discard on a new file DELETES it, so one press must only arm and must name the file. The
@@ -233,6 +261,12 @@ rmfile newfile.txt
 mkfile doomed.txt "doomed one" "doomed two"
 openfile doomed.txt
 PANE=0; panel_pane doomed.txt && PANE=1
+# ---- R11A-NEW-LIST: the reading, taken at the open where it bit - the third of this run, with a file created just before.
+LIST_TAIL=""
+[ "$PANEL_LIST_BRANCH" = absent ] && LIST_TAIL=" - no press found it while the file exists on the server, so the panel did not list a file that is there: $PANEL_LIST_WHY"
+res R11A-NEW-LIST "a file created just before the git panel opens is listed in it, or the panel's own Refresh brings it in" \
+  $([ "$PANEL_LIST_BRANCH" != absent ] && echo 1 || echo 0) \
+  "the file is on the server=$(exists doomed.txt); the panel's dump as it opened carried a row-shaped node for it x$PANEL_LIST_BEFORE and the dump after the panel's own Refresh x$PANEL_LIST_AFTER (pp-list-before.xml, pp-list-after.xml - a node counts as a row only when whitespace precedes the name, so the editor's own tab cannot stand in for one); the app's own key lines found the row on the '$PANEL_LIST_BRANCH' read; branch=$PANEL_LIST_BRANCH$LIST_TAIL"
 if [ "$PANE" = 1 ] && Q=$(rowdump R11A-NEW-DISCARD dc-pane "the hunk pane for the file to discard"); then
   TITLE=$(cnt "$Q" 'stage a hunk')
   key n; sleep 1
@@ -247,7 +281,7 @@ if [ "$PANE" = 1 ] && Q=$(rowdump R11A-NEW-DISCARD dc-pane "the hunk pane for th
       "after one D the file is still on the server=$STILL and the footer named it x$NAMED; after the second D it is gone=$GONE; staging pane x$TITLE; dc-armed.xml"
   fi
 else
-  [ "$PANE" = 0 ] && resn R11A-NEW-DISCARD "the hunk pane for the file to discard" 0 "not reached: the panel route did not reach the file's row, so no chord was sent and nothing was staged: $PANEL_GOTO_WHY"
+  [ "$PANE" = 0 ] && resn R11A-NEW-DISCARD "the hunk pane for the file to discard" 0 "not reached: the panel route did not reach the file's row after the list was read twice - as the panel opened and again after its own Refresh row took a press (pp-list-before.xml, pp-list-after.xml; branch $PANEL_LIST_BRANCH) - so no chord was sent and nothing was staged: $PANEL_GOTO_WHY"
 fi
 
 # ---- R11A-NEW-CTL: the control. A file whose only change is its mode has no line block at all, so the same Enter must
@@ -267,7 +301,7 @@ if [ "$PANE" = 1 ] && P=$(rowdump R11A-NEW-CTL ct-pane "the hunk pane for the mo
     $([ "$N" -eq 0 ] && [ "$M" = 100644 ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
     "paths in the index after Enter: $N (must be 0); mode.sh's index entry: $M (must be 100644, the chmod is the unstaged change); staging pane x$TITLE; ct-pane.xml"
 else
-  [ "$PANE" = 0 ] && resn R11A-NEW-CTL "the hunk pane for the mode-only change" 0 "not reached: the panel route did not reach the file's row, so no chord was sent and nothing was staged: $PANEL_GOTO_WHY"
+  [ "$PANE" = 0 ] && resn R11A-NEW-CTL "the hunk pane for the mode-only change" 0 "not reached: the panel route did not reach the file's row after the list was read twice - as the panel opened and again after its own Refresh row took a press (pp-list-before.xml, pp-list-after.xml; branch $PANEL_LIST_BRANCH) - so no chord was sent and nothing was staged: $PANEL_GOTO_WHY"
 fi
 
 kill $LCPID 2>/dev/null
