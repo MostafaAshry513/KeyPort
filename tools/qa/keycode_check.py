@@ -248,8 +248,24 @@ def self_test():
          bare_literals('declare -A K=([v]=50)\nadb shell input keycombination $CTRL ${K[v]}\n'), [])
     case('a modifier is not a literal',
          bare_literals('adb shell input keycombination 113 50; sleep 1\n'), [':1:50'])
+    # THE VERDICT PREDICATE ITSELF, BOTH WAYS. Every case above tests a scanner; none of them ran the decision main()
+    # makes, so breaking debt_moved() left this self-test green and the mutation walk reported the subject as a checker
+    # that cannot be shown to fail. A baseline that agrees with the tree is green, and debt that appeared or shrank is a
+    # red - asserted here so inverting the predicate reds the self-test rather than nothing.
+    case('the verdict moves when the tree and the baseline disagree',
+         (debt_moved({'a:1:4'}, {'a:1:4'}), debt_moved({'a:1:4'}, set()), debt_moved(set(), {'a:1:4'})),
+         (False, True, True))
     print('keycode check self-test: %d of %d cases as expected' % (ok, ok + bad))
     return 0 if bad == 0 else 1
+
+
+def debt_moved(now, known):
+    """Whether the tree's findings disagree with the baseline at all - the decision main()'s verdict turns on.
+
+    New debt and shrunk debt are both a red, so the answer is one comparison against the empty pair. Named so the
+    mutation harness can invert it: inverted, it says the debt moved on a tree where it did not, and every run reds.
+    """
+    return (now - known, known - now) != (set(), set())
 
 
 def main(argv):
@@ -281,7 +297,7 @@ def main(argv):
         print('  RED baseline entry %s no longer exists: the debt shrank, so drop the line' % p)
     print('keycode check: %d script(s), %d finding(s), %d bare literal(s) and %d unnamed key(s) against a baseline of %d'
           % (len(paths), len(problems) + len(new) + len(gone), len(literals), len(keys), len(known)))
-    return 0 if not (problems or new or gone) else 1
+    return 0 if not (problems or new or gone or debt_moved(now, known)) else 1
 
 
 if __name__ == '__main__':

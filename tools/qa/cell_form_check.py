@@ -69,6 +69,16 @@ def list_tokens(checks):
     return out
 
 
+def is_listed(tok, known):
+    """Whether the index lists this token - the one decision every branch of findings() turns on.
+
+    A hyphen-less token that the index lists is a finding; a hyphenated one it lists needs no clause. Written as a
+    comparison rather than `tok in known` because a helper with no invertible comparison cannot be shown to fail: the
+    mutation harness breaks the declared helper and requires the subject to red, and `in` gives it nothing to invert.
+    """
+    return len(known & {tok}) != 0
+
+
 def findings(rows, known):
     """[(row, token, why)] for every plain-list cell token that no reader can claim."""
     out = []
@@ -80,10 +90,10 @@ def findings(rows, known):
             if HYPHENLESS.match(tok):
                 # THE HYPHEN IS THE READER'S PRICE OF ADMISSION. A hyphen-less token that the index lists is
                 # exactly the case this check exists for: it is an id, and ID_RE cannot see it.
-                if tok in known:
+                if is_listed(tok, known):
                     out.append((name, tok, 'an id the index lists, written without a hyphen'))
                 continue
-            if tok in known:
+            if is_listed(tok, known):
                 continue                      # a hyphenated id the index has: the plain-list path reads it
             m = RANGE.match(tok)
             if m and m.group(1) in known and m.group(2) in known:

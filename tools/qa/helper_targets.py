@@ -47,6 +47,21 @@ TARGETS = {
     # comparisons reds the case that asserts a survivor is a red. The walk found this file as "1 new" when it arrived
     # without this line, which is the finding the table exists to produce.
     'mutation_coverage_check.py':   ('check_one', 5),
+    # THE THREE CHECKERS THAT COULD NOT BE FLIPPED UNTIL THEY HAD A HELPER TO FLIP. Each decided its verdict inside
+    # run() or main() with no invertible comparison anywhere a declaration could point: findings() and bare_literals()
+    # are list builders, and a list builder gives the operator nothing to break. The decision each one makes is now a
+    # named predicate with exactly one comparison in it, and the verdict reads that predicate:
+    #   is_listed      - cell_form's rule is "is this token an id the index lists", asked twice per cell.
+    #   baseline_moved - baseline_write's rule is "did a self-test move a baseline file's bytes".
+    #   debt_moved     - keycode's rule is "do the tree's findings still agree with the baseline".
+    # Inverting any of the three inverts the checker's answer, so the subject reds when its helper is broken, which is
+    # the only thing that shows a checker can fail. THE SHAPE TO COPY: one predicate, one comparison, and a verdict that
+    # reads the predicate and nothing else - a check whose decision is a `return 1 if x else 0` at the bottom of main()
+    # cannot be audited by this operator at all. The count is 0 for each because the self-test's cases reach these
+    # through findings()/run()/main() rather than calling them; the harness reads only the name.
+    'cell_form_check.py':           ('is_listed', 0),
+    'baseline_write_check.py':      ('baseline_moved', 0),
+    'keycode_check.py':             ('debt_moved', 0),
     'entry_preserve.py':            ('findings', 6),
     'gate_entry_cache.py':          ('verify', 7),
     'aggregate_expected_check.py':  ('check', 1),

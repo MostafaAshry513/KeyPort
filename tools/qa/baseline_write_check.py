@@ -66,6 +66,16 @@ def digest(paths):
     return out
 
 
+def baseline_moved(before, after, watch):
+    """The watched baselines whose bytes differ between two digests - the one decision the verdict turns on.
+
+    Per file and not `after != before`: a checker may rewrite a baseline and put it back, and what this check reports is
+    the file that moved. A named helper with a comparison inside it, so the mutation harness can invert it - inverted, it
+    reports every watched file as moved and this subject reds, which is how the check is shown to be able to fail.
+    """
+    return [w for w in watch if after.get(w) != before.get(w)]
+
+
 def run(dirpath=HERE, py=sys.executable, timeout=TIMEOUT):
     """(watched, targets, changed, not_exercised) - changed is [(checker, [baseline files])]."""
     watch = watched(dirpath)
@@ -80,7 +90,7 @@ def run(dirpath=HERE, py=sys.executable, timeout=TIMEOUT):
         except subprocess.TimeoutExpired:
             not_exercised.append((name, 'timed out after %ds' % timeout))
         after = digest(watch)
-        diff = [w for w in watch if after.get(w) != before.get(w)]
+        diff = baseline_moved(before, after, watch)
         if diff:
             changed.append((name, [os.path.basename(d) for d in diff]))
         before = after
