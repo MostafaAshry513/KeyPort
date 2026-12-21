@@ -423,12 +423,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F10-WRAP | run_f01_f22.sh | 1868 | asserting | - | - | F10 |
 | F10-WRAP | run_f01_f22.sh | 1870 | asserting | - | - | F10 |
 | F10-WRAP-CTL | run_f01_f22.sh | 1872 | control | - | - | F10 |
-| F11-BRACKET | run_f01_f22.sh | 1748 | asserting | - | PRE | CONFLICT: F07 and F09 and F11 and R04 |
-| F11-JSON | run_f01_f22.sh | 1744 | asserting | - | PRE | CONFLICT: F07 and F09 and F11 and R04 |
-| F11-UNDEFINED | run_f01_f22.sh | 1730 | manual | - | PANEL | CONFLICT: F07 and F09 and F11 and R04 |
-| F11-UNDEFINED | run_f01_f22.sh | 1732 | manual | - | PRE | CONFLICT: F07 and F09 and F11 and R04 |
-| F11-UNDEFINED | run_f01_f22.sh | 1734 | asserting | - | PRE (proximity) | CONFLICT: F07 and F09 and F11 and R04 |
-| F11-UNDEFINED | run_f01_f22.sh | 1736 | asserting | - | PRE (proximity) | CONFLICT: F07 and F09 and F11 and R04 |
+| F11-BRACKET | run_f01_f22.sh | 1748 | asserting | - | PRE | CONFLICT: F07 and F11 and R04 |
+| F11-JSON | run_f01_f22.sh | 1744 | asserting | - | PRE | CONFLICT: F07 and F11 and R04 |
+| F11-UNDEFINED | run_f01_f22.sh | 1730 | manual | - | PANEL | CONFLICT: F07 and F11 and R04 |
+| F11-UNDEFINED | run_f01_f22.sh | 1732 | manual | - | PRE | CONFLICT: F07 and F11 and R04 |
+| F11-UNDEFINED | run_f01_f22.sh | 1734 | asserting | - | PRE (proximity) | CONFLICT: F07 and F11 and R04 |
+| F11-UNDEFINED | run_f01_f22.sh | 1736 | asserting | - | PRE (proximity) | CONFLICT: F07 and F11 and R04 |
 | F12-REMOTE-CRLF | run_f01_f22.sh | 1634 | asserting | - | - | CONFLICT: F07 and F19 |
 | F12-REMOTE-END | run_f01_f22.sh | 1624 | asserting | - | - | CONFLICT: F07 and F19 |
 | F12-REMOTE-TYPE | run_f01_f22.sh | 1630 | asserting | - | - | CONFLICT: F07 and F19 |
