@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 503 carry a guard, 259 derived, 244 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1563 rows below, 989 name a step, 7 say ambiguous with the rows that name the id and no step, 12 say CONFLICT, and 555 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1563 rows below, 991 name a step, 7 say ambiguous with the rows that name the id and no step, 12 say CONFLICT, and 553 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1217,8 +1217,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R12-KT-PRE | r12_kotlin_rows.sh | 203 | asserting | - | - | R12 |
 | R12-OUTLINE | r12_rows.sh | 316 | asserting | - | - | R12 |
 | R12-RENAME | r12_rows.sh | 332 | asserting | - | R_CALL | R12 |
-| R12INSTALL | r12_rows.sh | 298 | asserting | - | - | - |
-| R12PRE | r12_rows.sh | 297 | asserting | - | - | - |
+| R12INSTALL | r12_rows.sh | 298 | asserting | - | - | R12 |
+| R12PRE | r12_rows.sh | 297 | asserting | - | - | R12 |
 | R15-FIXTURE | tablet_rows.sh | 119 | asserting | - | - | - |
 | R15-LAYOUT-LINE | tablet_rows.sh | 141 | asserting | - | ANY | - |
 | R15MENU-411-OVERFLOW | tablet_rows.sh | 212 | asserting | - | OFF | - |
