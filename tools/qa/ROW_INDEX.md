@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 508 carry a guard, 260 derived, 248 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1629 rows below, 1157 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 458 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1632 rows below, 1160 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 458 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -275,6 +275,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | DLAND | diff_frames.sh | 353 | asserting | - | - | F12 |
 | DMENU | diff_frames.sh | 211 | asserting | - | - | F12 |
 | DOC | preview_scale.sh | 110 | asserting | - | - | - |
+| DOC-INTENT | doc_intent_rows.sh | 59 | asserting | - | - | F03 |
+| DOC-INTENT | doc_intent_rows.sh | 64 | manual | - | - | F03 |
+| DOC-INTENT | doc_intent_rows.sh | 67 | manual | - | - | F03 |
 | DPAGE | diff_frames.sh | 447 | asserting | - | - | F12 |
 | DSTATE1 | diff_frames.sh | 462 | asserting | - | - | F12 |
 | DSTATE2 | diff_frames.sh | 464 | asserting | - | - | F12 |
