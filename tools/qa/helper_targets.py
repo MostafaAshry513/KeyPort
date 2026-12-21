@@ -30,6 +30,19 @@ this table on purpose: an absent declaration is a finding, not a pass.
 
 USAGE  read by mutation_harness.py --helper
 """
+# A REGEX OVER SHELL IS NOT A PARSE OF SHELL, AND THIS FILE IS WHERE THE COST OF FORGETTING IT WAS PAID. On 21 Dec a
+# sweep for one shape - a lib function that sets a reason variable, called by a caller that captures stdout in a
+# subshell, so the reason is thrown away and the row reports a cause it never read - produced 22 candidates and then 175,
+# and BOTH SETS WERE ENTIRELY FALSE. The first split function bodies on the next `^name() {` and so attributed every
+# variable to the wrong function; the second matched `||` as a pipeline. Attributed by brace-balanced body and checked
+# against the readers that print the variable, the answer was ONE instance, term_run_local_rows.sh:55.
+#
+# The negative result belongs in the record with the positive one, so nobody redoes it: the other shape - a lib call in a
+# pipeline whose reason variable is read afterwards - has NO live instance in this tree. Every hit was a `||` branch,
+# where the function runs in the current shell and its variables survive. A sweep that reports 175 findings in a tree
+# with one is not a sweep; it is a grep with a verdict attached, which is the same defect as a check that cannot fail,
+# one level up.
+
 TARGETS = {
     # ---- python: the helper its self_test calls most, and how many times the self_test calls it
     'aggregate_counts.py':          ('aggregate', 10),
