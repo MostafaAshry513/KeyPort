@@ -356,6 +356,7 @@ rm -rf "$sd"
 # verdicts because a cell quoting `git status` output - "git status reads 'MM notes.txt'" - was tokenised, notes.txt was
 # looked for in $OUT, and the row was turned into NO-SIGNAL over a line of porcelain. Both directions are asserted here,
 # because a rule that stops reading quoted names must still refuse an unquoted one.
+# PAYLOAD kind=synthetic assumption="the only property this fixture needs is a dump that exists and is not empty: the code under test is row_evidence_missing, which asks whether a cited file is present and non-empty and never parses its contents, so a one-line hierarchy is a sufficient stand-in for a uiautomator dump here"
 sd=$(mktemp -d); echo "<hierarchy/>" > "$sd/pane1.xml"
 OUT=$sd
 row_evidence_missing "the pane opened (pane1.xml); git status reads 'MM notes.txt'" && q=0 || q=1
