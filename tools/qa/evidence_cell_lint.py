@@ -95,7 +95,19 @@ def load_baseline(path=BASELINE):
     return entries
 
 
-def run(root, baseline_path=BASELINE, list_only=False):
+def _annotate(where):
+    """The GitHub annotation prefix, or nothing when this run is a fixture rather than the tree.
+
+    A SELF-TEST THAT PROVES A REFUSAL MUST NOT ANNOTATE THE RUN. This lint proves it refuses a stale baseline entry by
+    driving one, and the proof printed `::error file=tools/qa/rows.sh::...` - so a green self-test put error annotations
+    on every host run that read as stale entries in the tree. On 21 Dec that cost a cycle chasing three entries that do
+    not exist: two from this fixture and one from dump_anchor_lint's, on a green tree. A fixture's refusal belongs in the
+    log, not in the run's annotation stream.
+    """
+    return "::error " + where if where else ""
+
+
+def run(root, baseline_path=BASELINE, list_only=False, annotate=True):
     found, judged = scan(root)
     base = load_baseline(baseline_path)
     new = [f for f in found if (f[0], f[2]) not in base]
@@ -105,12 +117,13 @@ def run(root, baseline_path=BASELINE, list_only=False):
             print("%s:%d  %s  evidence=%s" % (f, n, rid, ev or '""'))
         return 0
     for f, n, rid, ev in new:
-        print("::error file=tools/qa/%s,line=%d::row %s writes %s in its evidence cell - the cell is the row's only "
-              "claim to have measured something, so an empty one or a dash cites nothing"
-              % (f, n, rid, 'an empty cell' if not ev else '"%s"' % ev))
+        print(_annotate("file=tools/qa/%s,line=%d::" % (f, n) if annotate else "") +
+              "row %s writes %s in its evidence cell - the cell is the row's only claim to have measured something, so "
+              "an empty one or a dash cites nothing" % (rid, 'an empty cell' if not ev else '"%s"' % ev))
     for f, rid in stale:
-        print("::error file=tools/qa/%s::the baseline lists %s but that row now cites something - remove the entry, so "
-              "the list keeps meaning something" % (f, rid))
+        print(_annotate("file=tools/qa/%s::" % f if annotate else "") +
+              "the baseline lists %s but that row now cites something - remove the entry, so the list keeps meaning "
+              "something" % rid)
     if judged == 0:
         print("evidence cells: 0 call site(s) judged - a scan that looked at nothing is not a clean tree, so this is "
               "a red and not a pass")
@@ -164,13 +177,13 @@ def self_test():
         os.remove(os.path.join(qa, "shift.sh"))
         b = os.path.join(d, "baseline.txt")
         open(b, "w").write("# named debt, not a silence\nrows.sh BARE1\nrows.sh BARE2\n")
-        if run(d, b) == 0:
+        if run(d, b, annotate=False) == 0:
             print("PASS both violations, listed in the baseline, are green")
         else:
             print("FAIL a baseline entry did not turn a violation green")
             ok = False
         open(os.path.join(qa, "rows.sh"), "w").write('res() { echo "| $1 | $2 | $3 | $4 |"; }\nres OK1 "cites" 1 "s1.xml"\n')
-        if run(d, b) == 1:
+        if run(d, b, annotate=False) == 1:
             print("PASS a baseline entry whose row now cites something is red, so the list can only shrink")
         else:
             print("FAIL a stale baseline entry was accepted")

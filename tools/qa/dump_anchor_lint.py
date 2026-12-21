@@ -97,7 +97,18 @@ def load_baseline(path=BASELINE):
     return entries
 
 
-def run(root, baseline_path=BASELINE, list_only=False):
+def _annotate(where):
+    """The GitHub annotation prefix, or nothing when this run is a fixture rather than the tree.
+
+    A SELF-TEST THAT PROVES A REFUSAL MUST NOT ANNOTATE THE RUN. This lint proves it refuses a stale baseline entry by
+    driving one, and the proof printed `::error file=tools/qa/rows.sh::the baseline lists ^Open with$ ...` - so a green
+    self-test put an error annotation on every host run that read as a stale entry in the tree, and on 21 Dec it cost a
+    cycle chasing a UI string that no row had dropped. A fixture's refusal belongs in the log.
+    """
+    return "::error " + where if where else ""
+
+
+def run(root, baseline_path=BASELINE, list_only=False, annotate=True):
     found = scan(root)
     base = load_baseline(baseline_path)
     keys = [(f, pat) for f, _n, pat, _l in found]
@@ -108,11 +119,14 @@ def run(root, baseline_path=BASELINE, list_only=False):
             print("%s:%d  %s" % (f, n, pat))
         return 0
     for f, n, pat, line in new:
-        print("::error file=tools/qa/%s,line=%d::an anchored pattern %s is applied to a raw uiautomator dump, which is "
-              "one line with no newlines, so this can never match on any screen: %s" % (f, n, pat, line[:120]))
+        print(_annotate("file=tools/qa/%s,line=%d::" % (f, n) if annotate else "")
+              + ("an anchored pattern %s is applied to a raw uiautomator dump, which is one line with no newlines, so "
+                 "this can never match on any screen: %s" % (pat, line[:120])))
     for f, pat in stale:
-        print("::error file=tools/qa/%s::the baseline lists %s but no line applies it to a dump any more - remove the "
-              "entry, so the list keeps meaning something" % (f, pat))
+        print(_annotate("file=tools/qa/%s::" % f if annotate else "")
+              + ("the baseline lists %s but no line applies it to a dump any more - remove the entry, so the list keeps "
+                 "meaning something" % pat))
+
     if new or stale:
         print("dump anchors: %d violation(s) not in the baseline, %d stale baseline entry(s), %d known in the baseline"
               % (len(new), len(stale), len(found) - len(new)))
@@ -145,7 +159,7 @@ def self_test():
         # The baseline entry turns it green, which is the half that makes a ratchet rather than a sweep.
         b = os.path.join(d, "baseline.txt")
         open(b, "w").write("# a deliberate negative control is listed like any other debt\nrows.sh ^Open with$\n")
-        rc = run(d, b)
+        rc = run(d, b, annotate=False)
         if rc == 0:
             print("PASS the same violation, listed in the baseline, is green")
         else:
@@ -153,7 +167,7 @@ def self_test():
             ok = False
         # And a stale entry is red: the list may only shrink, so an entry that stopped applying must be removed.
         open(os.path.join(qa, "rows.sh"), "w").write('texts chooser | grep -v \'^$\'\n')
-        rc = run(d, b)
+        rc = run(d, b, annotate=False)
         if rc == 1:
             print("PASS a baseline entry that no longer applies is red, so the list can only shrink")
         else:
