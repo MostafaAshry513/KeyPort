@@ -1,0 +1,11 @@
+# A FIXTURE, AND IT IS NOT A WORKFLOW THE TREE RUNS. It sits under tools/qa/fixtures so the tree glob for
+# .github/workflows never reaches it; env_reads_check's self-test parses it from disk as its always-available positive.
+# The step runs a script that reads GITHUB_TOKEN with no fallback and maps nothing, so the check must name that read.
+name: env-reads positive fixture
+on: workflow_dispatch
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    steps:
+      - name: a step that runs a check reading a required variable
+        run: python3 tools/qa/probe_fixture.py

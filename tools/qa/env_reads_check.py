@@ -126,6 +126,70 @@ def _is_environ(node):
     return isinstance(node, ast.Attribute) and node.attr == "environ"
 
 
+def _parents(tree):
+    par = {}
+    for node in ast.walk(tree):
+        for child in ast.iter_child_nodes(node):
+            par[child] = node
+    return par
+
+
+def _literal_keys(node):
+    """True when node is a literal or a tuple/list/set of literals: a set of names, not a computed key."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return True
+    if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
+        return bool(node.elts) and all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in node.elts)
+    return False
+
+
+def _subtracts(test, kname):
+    """True when this comprehension filter only REMOVES named keys, which is not a read of any of them."""
+    if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+        # `not k == "X"` removes X, exactly as `k != "X"` does; `not k != "X"` keeps only X, which is a read.
+        inner = test.operand
+        if isinstance(inner, ast.Compare) and len(inner.ops) == 1 and isinstance(inner.left, ast.Name) \
+                and inner.left.id == kname:
+            op, right = inner.ops[0], inner.comparators[0]
+            if isinstance(op, (ast.Eq, ast.In)):
+                return _literal_keys(right)
+            return False
+        return _subtracts(inner, kname)
+    if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And):
+        return all(_subtracts(t, kname) for t in test.values)
+    if isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.left, ast.Name) \
+            and test.left.id == kname:
+        op, right = test.ops[0], test.comparators[0]
+        if isinstance(op, (ast.NotEq, ast.NotIn)):
+            return _literal_keys(right)
+    return False
+
+
+def _is_environment_copy(call, parents):
+    """True when this items()/keys()/values() call only feeds a copy of the environment.
+
+    A copy that subtracts named keys reads nothing: every key passes through and the named ones are removed, which is
+    the opposite of a read. The shape is real, and it is what a self-test uses to hand a child process a clean
+    environment - commit_identity_check.py builds one to strip the GIT_* identity variables before committing a fixture.
+
+    A copy that KEEPS keys by name (if k == "GH_TOKEN", if k in ("A", "B")) is a read through a filter, and it stays
+    blind: which keys it needs is decided by a comparison that cannot be resolved to one variable.
+    """
+    gen = parents.get(call)
+    if not isinstance(gen, ast.comprehension):
+        return False
+    comp = parents.get(gen)
+    if not isinstance(comp, ast.DictComp):
+        return False
+    target = gen.target
+    if not isinstance(target, ast.Tuple) or len(target.elts) != 2:
+        return False
+    if not isinstance(comp.key, ast.Name) or not isinstance(target.elts[0], ast.Name) \
+            or comp.key.id != target.elts[0].id:
+        return False
+    return all(_subtracts(t, target.elts[0].id) for t in gen.ifs)
+
+
 def env_reads(path):
     """(required, optional, blind) for one python file.
 
@@ -139,6 +203,7 @@ def env_reads(path):
         return None, None, ["cannot be parsed (%s)" % e]
 
     required, optional, blind, self_set = {}, set(), [], set()
+    parents = _parents(tree)
     for node in ast.walk(tree):
         if isinstance(node, ast.Assign):
             for target in node.targets:
@@ -159,7 +224,12 @@ def env_reads(path):
                         if k:
                             self_set.add(k)
                 elif f.attr in ("items", "keys", "values"):
-                    blind.append("iterates os.environ at line %d" % node.lineno)
+                    # A COPY THAT SUBTRACTS IS NOT A BLIND READ. Iterating the environment to hand a child process the
+                    # same one minus a few names requires nothing of the workflow, so reporting it as undecidable was a
+                    # false positive on a real self-test (commit_identity_check.py strips the GIT_* identity variables
+                    # so a fixture commit cannot inherit the sandbox identity). A copy that keeps keys by name is blind.
+                    if not _is_environment_copy(node, parents):
+                        blind.append("iterates os.environ at line %d" % node.lineno)
             if isinstance(f, ast.Attribute) and f.attr == "putenv" and isinstance(f.value, ast.Name) \
                     and f.value.id == "os" and node.args:
                 k = _literal(node.args[0])
@@ -396,6 +466,19 @@ _case("a computed key", _wf([("check", _RUN, None)]),
       'import os\nk = "GITHUB_" + "TOKEN"\nT = os.environ.get(k)\n', 1, ["through a key it computes"])
 _case("iterating the environment", _wf([("check", _RUN, None)]),
       'import os\nfor k in os.environ.items():\n    pass\n', 1, ["iterates os.environ"])
+# A COPY THAT SUBTRACTS NAMES IS NOT A READ. The shape that produced three false defects at af6769cb: a self-test
+# handing a child process the same environment minus the four GIT_* identity variables, so a fixture commit cannot
+# inherit the sandbox identity. Nothing there is required of a workflow, and the blind branch said otherwise on every
+# workflow that runs the file.
+_case("a copy of the environment with names removed", _wf([("check", _RUN, None)]),
+      'import os\nenv = {k: v for k, v in os.environ.items()\n'
+      '       if k not in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME")}\n', 0, [])
+_case("a copy that removes names with != and not ==", _wf([("check", _RUN, None)]),
+      'import os\nenv = {k: v for k, v in os.environ.items()\n'
+      '       if k != "GIT_AUTHOR_NAME" and not k == "GIT_AUTHOR_EMAIL"}\n', 0, [])
+_case("a copy that keeps one name is still a read", _wf([("check", _RUN, None)]),
+      'import os\nenv = {k: v for k, v in os.environ.items() if k == "GH_TOKEN"}\n', 1,
+      ["iterates os.environ"])
 _case("a declared optional read that IS mapped is a defect",
       _wf([("check", "python3 tools/qa/emit_cost_check.py", "SABOTAGE")]),
       'import os\nS = os.environ.get("SABOTAGE")\n', 1,
@@ -448,8 +531,26 @@ def self_test(out=sys.stdout):
             failed += 1
             for p in problems:
                 print("    %s" % p, file=out)
-    print("env_reads_check self-test: %d of %d cases as expected" % (len(_SELF_TEST_CASES) - failed,
-                                                                     len(_SELF_TEST_CASES)), file=out)
+    # THE POSITIVE IS ON DISK, NOT CONSTRUCTED FOR THIS RUN. Every case above builds its workflow in a temporary
+    # directory, which proves the code can red on a case this file writes; it does not prove the parser reaches a real
+    # file and resolves a real script through it. tools/qa/env_reads_fixture holds a workflow and the script it runs -
+    # one required read, no fallback, nothing mapped - and the tree's own workflow glob never reaches it, because the
+    # glob is .github/workflows/*.yml and this lives beside the check. It is not under fixtures/, which is the device
+    # payload directory and requires a PAYLOAD declaration and a recorded-build .assert beside every file there. So the
+    # positive is available on every run
+    # rather than on a tree that happens to carry an unmapped read.
+    fixture = os.path.join(os.path.dirname(os.path.abspath(__file__)), "env_reads_fixture")
+    fixture_wf = os.path.join(fixture, ".github", "workflows", "probe.yml")
+    problems, notes = check_workflow(fixture_wf, root=fixture, out=out)
+    ok = len(problems) == 1 and "reads GITHUB_TOKEN" in problems[0] and "probe_fixture.py" in problems[0]
+    print("%-58s %s (%d problem(s), want 1)" % ("the fixture workflow on disk", "ok" if ok else "WRONG",
+                                                len(problems)), file=out)
+    if not ok:
+        failed += 1
+        for p in problems:
+            print("    %s" % p, file=out)
+    total = len(_SELF_TEST_CASES) + 1
+    print("env_reads_check self-test: %d of %d cases as expected" % (total - failed, total), file=out)
     return 0 if failed == 0 else 2
 
 
