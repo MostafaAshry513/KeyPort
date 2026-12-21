@@ -523,6 +523,37 @@ res GITCMD-FAILURE-DOC "a git command that fails opens a document named after it
   "server: 'git -C /home/qa/notarepo rev-parse --show-toplevel' fails=$NOTREPO (1 = it really is not a repo); gnotrepo.xml: cwd '/home/qa/notarepo' x$CD_OK; gfail.xml: 'git Log (failed).txt' x${FTITLE:-0}; app log 'git.failure title=Log kind=git' x${FLOG:-0}, 'words=fatal: not a git repository' x${FWORDS:-0}; frames gitcmd-notrepo.png gitcmd-failure.png"
 fi
 
+# ===== fetch: the remote moves, fetch brings the ref, and the panel's counts move with it =====
+# A DIFFERENTIAL, not a number: the fixture is put in sync, the count is recorded, the remote is moved by a clone that
+# pushes, the count is recorded again while the local refs are still stale, and only then does the palette fetch. A build
+# that hardcodes "0 ahead / 1 behind" in the panel passes nothing here, because the same string has to be absent before
+# the fetch and present after it, and the ref has to equal the remote's tip.
+BRN=$(SRV rev-parse --abbrev-ref HEAD 2>/dev/null)
+REMOTE=/home/qa/gitcmd-remote.git
+sudo -u qa bash -c "cd /home/qa/gitcmd && git fetch -q origin && git checkout -q -B '$BRN' 'origin/$BRN'" >/dev/null 2>&1
+sudo -u qa bash -c 'cd /home/qa/gitcmd && git reset -q && git checkout -q -- .' >/dev/null 2>&1
+BEHIND_B=$(SRV rev-list --count 'HEAD..@{u}' 2>/dev/null)
+MD5_FB=$(sudo -u qa md5sum /home/qa/gitcmd/log.txt 2>/dev/null | cut -d' ' -f1)
+# The remote moves, and the local repository is left not knowing it.
+sudo -u qa bash -c "rm -rf /home/qa/gitcmd-clone && git clone -q $REMOTE /home/qa/gitcmd-clone && cd /home/qa/gitcmd-clone && git config user.email qa@example.com && git config user.name qa && git config commit.gpgsign false && printf 'remote\n' >> log.txt && git commit -qam 'remote commit GITCMD50' && git push -q origin HEAD" >/dev/null 2>&1
+RTIP=$(sudo -u qa git --git-dir=$REMOTE rev-parse "$BRN" 2>/dev/null)
+BEHIND_STALE=$(SRV rev-list --count 'HEAD..@{u}' 2>/dev/null)
+if [ "${BEHIND_B:-x}" != 0 ] || [ "${BEHIND_STALE:-x}" != 0 ] || [ -z "$RTIP" ]; then
+  resn GITCMD-FETCH "fetch brings the moved remote ref and the panel's ahead/behind counts move with it, while the working tree is untouched" \
+    "the fixture could not be put in the state the row needs (behind before=$BEHIND_B, behind after the remote moved but before the fetch=$BEHIND_STALE, remote tip='${RTIP:-none}'), so the fetch was never reached"
+else
+  markl; palcmd "Git: Fetch"; sleep 8
+  BEHIND_A=$(SRV rev-list --count 'HEAD..@{u}' 2>/dev/null)
+  UP=$(SRV rev-parse '@{u}' 2>/dev/null)
+  MD5_FA=$(sudo -u qa md5sum /home/qa/gitcmd/log.txt 2>/dev/null | cut -d' ' -f1)
+  DIRT_FA=$(SRV status --porcelain 2>/dev/null | wc -l)
+  hidekb; palcmd "Git: Status / Changes"; sleep 4; hidekb; dump gfetch; shot gitcmd-fetch
+  PANEL=$(texts gfetch | grep -c '0 ahead / 1 behind')
+  res GITCMD-FETCH "fetch moves the remote-tracking ref to the remote's tip (behind 0 -> 1 in the differential the fixture sets up), the panel's line says '0 ahead / 1 behind', and the working tree is untouched" \
+    $( [ "$(gitcmd_ref_ok "$BEHIND_A" 1)" = 1 ] && [ "$UP" = "$RTIP" ] && [ "$(gitcmd_logline_ok "$PANEL")" = 1 ] && [ -n "$MD5_FB" ] && [ "$MD5_FB" = "$MD5_FA" ] && [ "$DIRT_FA" = 0 ] && echo 1 || echo 0 ) \
+    "server: behind before=$BEHIND_B (stale refs, the remote had already moved), after=${BEHIND_A:-?}, @{u}=${UP:-none} vs remote tip ${RTIP:-none}, log.txt md5 ${MD5_FB:-none} -> ${MD5_FA:-none}, dirty entries after=${DIRT_FA:-?}; panel: '0 ahead / 1 behind' x${PANEL:-0}; frame gitcmd-fetch.png"
+fi
+
 # The stub leg states what it is for: the mutation drops the subject field, so the two rows that read the subject must
 # go red. A stub build where nothing reds is a mutation that never reached the row, and it must not read as a control.
 if [ "$EXPECT" = stub ]; then

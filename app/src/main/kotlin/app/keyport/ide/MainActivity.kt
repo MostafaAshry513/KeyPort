@@ -462,6 +462,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Cmd("View: Problems", "Ctrl+Shift+M") { openPalette(PalMode.PROBLEMS) },
         Cmd("Git: Status / Changes", "Ctrl+Shift+G") { openPalette(PalMode.GIT) },
         Cmd("Git: Commit All Tracked", "") { promptInput("Commit message") { m -> gitRun("Commit") { git.commit(remoteFs.cwd, m) } } },
+        // Fetch before pull: it is the read that tells you whether a pull is what you want, and it touches neither the
+        // working tree nor the branch.
+        Cmd("Git: Fetch", "") { gitRun("Fetch") { git.fetch(remoteFs.cwd) } },
         Cmd("Git: Pull", "") { gitRun("Pull") { remoteFs.exec("git -C ${shq(remoteFs.cwd)} pull 2>&1") } },
         Cmd("Git: Push", "") { gitRun("Push") { remoteFs.exec("git -C ${shq(remoteFs.cwd)} push 2>&1") } },
         Cmd("Git: Log", "") { gitRun("Log") { git.log(remoteFs.cwd, 30).joinToString("\n") { "${it.hash.take(8)} ${it.date} ${it.author}: ${it.subject}" } } },
@@ -5102,6 +5105,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 if (root0 == null) { runOnUiThread { palInfo = "Not a git repo: ${remoteFs.cwd} (browse to it with Ctrl+Shift+R)" }; return@Thread }
                 gitRoot = root0
                 val br = git.branch(remoteFs.cwd)
+                // The divergence, from one command, beside the branch: "0 ahead / 2 behind" is the sentence that decides
+                // between pull and push, and a branch with no upstream says so instead of claiming 0 and 0.
+                val ab = git.aheadBehind(remoteFs.cwd)
+                val abText = if (ab == null) ", no upstream" else ", ${ab.second} ahead / ${ab.first} behind"
                 var skipped = emptyList<String>()
                 val ch = git.status(remoteFs.cwd) { skipped = it }
                 val rows = ch.map { c ->
@@ -5118,7 +5125,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                         alt = { openHunkDiff(c.path, c.isStaged) },
                     )
                 }
-                runOnUiThread { palRows = rows; paletteSel = keepSel.coerceIn(0, (rows.size - 1).coerceAtLeast(0)); palInfo = "branch $br, ${ch.size} changes  (Enter stages/unstages the file, Ctrl+Enter stages one hunk)" + (if (skipped.isEmpty()) "" else "  -  git printed ${skipped.size} line(s) that are not file entries: ${skipped.first()}") }            } catch (e: Throwable) { runOnUiThread { palInfo = "Failed: ${e.message}" } }
+                runOnUiThread { palRows = rows; paletteSel = keepSel.coerceIn(0, (rows.size - 1).coerceAtLeast(0)); palInfo = "branch $br, ${ch.size} changes" + abText + "  (Enter stages/unstages the file, Ctrl+Enter stages one hunk)" + (if (skipped.isEmpty()) "" else "  -  git printed ${skipped.size} line(s) that are not file entries: ${skipped.first()}") }            } catch (e: Throwable) { runOnUiThread { palInfo = "Failed: ${e.message}" } }
         }.start()
     }
 

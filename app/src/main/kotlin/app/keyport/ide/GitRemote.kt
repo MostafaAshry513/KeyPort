@@ -148,6 +148,43 @@ class GitRemote(private val exec: (String) -> String) {
     fun unmergedCommits(dir: String, name: String): List<GitCommit> =
         parseLog(gitOut(dir, "log --pretty=format:%h%x1f%an%x1f%ad%x1f%s%x1e --date=short ${q(name)} --not HEAD"))
 
+    /**
+     * Fetch the remote's refs and stop there: nothing in the working tree, nothing merged, nothing checked out.
+     *
+     * This is the command a user needs before deciding whether to pull at all, and the app had no way to run it - so the
+     * only route to "is there anything new on the server" was a pull, which merges into the tree they are editing.
+     */
+    fun fetch(dir: String, timeoutSec: Int = 30): String {
+        // `timeout` because this is the one command here that waits on a network, and a phone on a bad connection must
+        // not sit in a fetch forever. The exit status comes back on its own marker so a failure is thrown rather than
+        // returned as text: gitRun already has one failure surface - git <Title> (failed).txt - and a fetch that failed
+        // must not arrive looking like a fetch that worked.
+        val r = exec("timeout $timeoutSec git -C ${q(dir)} fetch --prune 2>&1; echo KPRC=$?")
+        val i = r.lastIndexOf("KPRC=")
+        if (i < 0) return r
+        val code = r.substring(i + 5).trim().takeWhile { it.isDigit() }
+        val out = r.substring(0, i).trim()
+        if (code == "0") return out
+        if (code == "124") throw GitFailure("fetch --prune", "124 (no answer within ${timeoutSec}s)",
+            out.ifBlank { "the network did not answer within ${timeoutSec}s; nothing was fetched and nothing in the working tree changed" })
+        throw GitFailure("fetch --prune", code, out)
+    }
+
+    /**
+     * How many commits HEAD is behind its upstream and ahead of it, or null when the branch has no upstream.
+     *
+     * `rev-list --count --left-right @{u}...HEAD` prints the left side first (reachable from the upstream and not from
+     * HEAD: behind), then the right side (ahead). Both numbers come from one command so they describe one moment: two
+     * calls can straddle a fetch and report a state that never existed.
+     */
+    fun aheadBehind(dir: String): Pair<Int, Int>? =
+        try {
+            val f = gitOut(dir, "rev-list --count --left-right @{u}...HEAD").trim().split(Regex("\\s+"))
+            val behind = f.getOrNull(0)?.toIntOrNull()
+            val ahead = f.getOrNull(1)?.toIntOrNull()
+            if (behind != null && ahead != null) behind to ahead else null
+        } catch (e: Throwable) { null }
+
     /** The branch's upstream, or null when it has none: deleting the local ref leaves that remote branch alone. */
     /**
      * Take the last commit back and keep its content: `reset --soft HEAD~1` moves HEAD to the parent and leaves the

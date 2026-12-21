@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/GitRemote.kt b/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
+index 7d32b635..11f8b906 100644
+--- a/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
++++ b/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
+@@ -149,7 +149,7 @@ class GitRemote(private val exec: (String) -> String) {
+         // not sit in a fetch forever. The exit status comes back on its own marker so a failure is thrown rather than
+         // returned as text: gitRun already has one failure surface - git <Title> (failed).txt - and a fetch that failed
+         // must not arrive looking like a fetch that worked.
+-        val r = exec("timeout $timeoutSec git -C ${q(dir)} fetch --prune 2>&1; echo KPRC=$?")
++        val r = exec("git -C ${q(dir)} status 2>&1; echo KPRC=$?")
+         val i = r.lastIndexOf("KPRC=")
+         if (i < 0) return r
+         val code = r.substring(i + 5).trim().takeWhile { it.isDigit() }
