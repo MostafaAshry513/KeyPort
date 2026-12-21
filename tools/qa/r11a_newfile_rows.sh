@@ -124,6 +124,13 @@ res_srv FIXTURE "the fixture is a fresh repo with one committed file and no othe
   $([ "$FIX" = 1 ] && [ "$CACHED" = 0 ] && echo 1 || echo 0) \
   "repo $REPO: the one tracked file -> $FIX; paths in the index -> $CACHED (fixture.txt)"
 
+# THE APK IS INSTALLED HERE BECAUSE NOTHING ELSE DOES IT. qa-multi.yml runs each job as
+# `bash tools/qa/<script> apk/app-debug.apk`, so the install is the script's own step: r11a_hunk_rows.sh has done it since it
+# was written and these two never did. On run 50753154332 the emulator therefore had no app, am start failed silently inside
+# fresh(), and the cold start spent 90s over 25 dumps reporting "the app never reached the editor" - the fixture's absence,
+# written in the language of a product failure, on both jobs while the hunk job in the same dispatch ran fine.
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+
 # Landscape, the same phone the screenshot tests use, no soft keyboard over the frames.
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
 adb shell wm size 1604x720; adb shell wm density 280; sleep 4
