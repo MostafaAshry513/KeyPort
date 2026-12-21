@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 503 carry a guard, 259 derived, 244 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1554 rows below, 881 name a step, 16 say ambiguous with the rows that name the id and no step, 5 say CONFLICT, and 652 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1554 rows below, 887 name a step, 13 say ambiguous with the rows that name the id and no step, 8 say CONFLICT, and 646 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -429,9 +429,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F11-UNDEFINED | run_f01_f22.sh | 1732 | manual | - | PRE | ambiguous (F07, F09, F11, R04) |
 | F11-UNDEFINED | run_f01_f22.sh | 1734 | asserting | - | PRE (proximity) | ambiguous (F07, F09, F11, R04) |
 | F11-UNDEFINED | run_f01_f22.sh | 1736 | asserting | - | PRE (proximity) | ambiguous (F07, F09, F11, R04) |
-| F12-REMOTE-CRLF | run_f01_f22.sh | 1634 | asserting | - | - | ambiguous (F07, F19) |
-| F12-REMOTE-END | run_f01_f22.sh | 1624 | asserting | - | - | ambiguous (F07, F19) |
-| F12-REMOTE-TYPE | run_f01_f22.sh | 1630 | asserting | - | - | ambiguous (F07, F19) |
+| F12-REMOTE-CRLF | run_f01_f22.sh | 1634 | asserting | - | - | CONFLICT: F07 and F19 |
+| F12-REMOTE-END | run_f01_f22.sh | 1624 | asserting | - | - | CONFLICT: F07 and F19 |
+| F12-REMOTE-TYPE | run_f01_f22.sh | 1630 | asserting | - | - | CONFLICT: F07 and F19 |
 | F13-C | f13_grammar_rows.sh | 221 | asserting | - | - | F13 |
 | F13-CPP | f13_grammar_rows.sh | 222 | asserting | - | - | F13 |
 | F13-DOCKER | f13_grammar_rows.sh | 224 | asserting | - | - | F13 |
@@ -1301,12 +1301,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | RT-MC-LTR | split_rows.sh | 228 | asserting | - | - | R07 |
 | RT5 | qa_features.sh | 166 | asserting | - | - | - |
 | RT6 | qa_features.sh | 169 | asserting | - | - | - |
-| SA2-NOOP | save_all_rows.sh | 180 | asserting | - | NAMED (proximity) | - |
-| SA2-OPEN | save_all_rows.sh | 132 | manual | - | - | - |
-| SA2-OPEN | save_all_rows.sh | 137 | manual | - | - | - |
-| SA2-OPEN | save_all_rows.sh | 143 | asserting | - | - | - |
-| SA2-SAVES-ALL | save_all_rows.sh | 156 | asserting | - | - | - |
-| SA2-SKIPS-UNTITLED | save_all_rows.sh | 170 | asserting | - | - | - |
+| SA2-NOOP | save_all_rows.sh | 180 | asserting | - | NAMED (proximity) | F19 |
+| SA2-OPEN | save_all_rows.sh | 132 | manual | - | - | F19 |
+| SA2-OPEN | save_all_rows.sh | 137 | manual | - | - | F19 |
+| SA2-OPEN | save_all_rows.sh | 143 | asserting | - | - | F19 |
+| SA2-SAVES-ALL | save_all_rows.sh | 156 | asserting | - | - | F19 |
+| SA2-SKIPS-UNTITLED | save_all_rows.sh | 170 | asserting | - | - | F19 |
 | SB1 | qa_touch.sh | 1008 | asserting | - | AB3R | - |
 | SB2 | qa_touch.sh | 1012 | asserting | - | SB1H | - |
 | SESSION-SAME | term_cwd_identity.sh | 231 | asserting | - | - | F06 |
