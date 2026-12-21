@@ -63,7 +63,28 @@ jobs:
             git push -q -u origin qa-ledger
           fi
 
+      # A LINE BEFORE THE WORK, BECAUSE THE CASE THIS EXISTS FOR IS THE WORK THAT DOES NOT FINISH. A heartbeat written
+      # after a successful collection is absent in exactly the case it is for: on 21 Dec this pipeline was read as
+      # stopped for a day, and the first honest thing anyone could say was that "did not fire" and "fired and died"
+      # could not be told apart. The line is committed and pushed here, before anything reads a run, so a night that
+      # dies at the first API call still leaves the branch saying it began. The end line is written further down, in a
+      # step that runs whatever the collection did.
+      - name: Say on the branch that the collection started, before it starts
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          python3 tools/qa/ledger_heartbeat.py start --file ledger/tools/qa/ledger-heartbeat.jsonl \
+            --run "$GITHUB_RUN_ID" --sha "$GITHUB_SHA" --days "${{ inputs.days || '2' }}"
+          cd ledger
+          git add tools/qa/ledger-heartbeat.jsonl
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -qm "qa ledger heartbeat: run $GITHUB_RUN_ID started $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push origin qa-ledger
+
       - name: Collect every completed run's rows into the ledger
+        id: collect
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -78,12 +99,21 @@ jobs:
       # collect step failed: without it a failure discards the partial ledger, and the next night downloads
       # the same runs again to reach the same place. The job still ends red - the collection did not finish -
       # and the guard job stays as it was, because a partial ledger can only miss a demotion, never invent one.
-      - name: Append to the ledger branch
-        if: always() && hashFiles('ledger/tools/qa/ledger.jsonl') != ''
+      # THE END LINE IS WRITTEN HERE BECAUSE THIS STEP RUNS WHATEVER THE COLLECTION DID - that is the whole contract.
+      # It runs on a night that collected nothing as well as one that collected everything, so the branch always carries
+      # either a start and an end, or a start alone, and the difference between the two is the difference between a
+      # collection that finished and one that died.
+      - name: Append to the ledger branch, and say the collection ended
+        if: always()
         working-directory: ledger
         run: |
           set -e
-          git add tools/qa/ledger.jsonl
+          cd ..
+          python3 tools/qa/ledger_heartbeat.py end --file ledger/tools/qa/ledger-heartbeat.jsonl \
+            --run "$GITHUB_RUN_ID" --outcome "${{ steps.collect.outcome }}" \
+            --records "$(cd ledger && git diff --numstat -- tools/qa/ledger.jsonl 2>/dev/null | cut -f1 | head -1)"
+          cd ledger
+          git add tools/qa/ledger.jsonl tools/qa/ledger-heartbeat.jsonl 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "no new records tonight"
           else
