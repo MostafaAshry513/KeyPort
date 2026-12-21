@@ -2181,8 +2181,15 @@ def self_test():
             entry_from_solo_run("a_rows.sh", "1", "2", **_kw)
             inline_ok("  FAIL a writer with no %s source refused nothing" % _want, ok=False)
         except EntryWriteRefused as _ex:
+            # ONE VALUE, PRINTED AND COUNTED. The first version computed the word and the verdict separately - the word
+            # from `"ok  " if _want in str(_ex) else "FAIL"` and the count from a second `ok=_want in str(_ex)` - so
+            # the mutation harness flipped one comparison and got a line that said FAIL inside a suite that exited 0.
+            # That is the exact defect inline_ok was fixed to stop, reintroduced by a case written to enforce a
+            # different rule, and it redded the gate's host job: "NO FLIP gate_entry_check.py ... line 2185: FAIL a
+            # writer with no source names the flag ... and still exit 0". named is computed once; both read it.
+            named = _want in str(_ex)
             inline_ok("  %s a writer with no source names the flag that supplies one (%s)"
-                      % ("ok  " if _want in str(_ex) else "FAIL", _want), ok=_want in str(_ex))
+                      % ("ok  " if named else "FAIL", _want), ok=named)
     # THE MIXED LEDGER: a judgement and a row that measured nothing are recorded, named, and never counted as passes.
     # THE NAMES HAVE TO BE ROWS THE SCRIPT REALLY DECLARES, or the reader is right to refuse them: that is the rule this
     # block exists to assert. The ids come from the script's own declaration at HEAD, so the case cannot rot into a
