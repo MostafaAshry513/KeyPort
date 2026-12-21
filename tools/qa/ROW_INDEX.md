@@ -688,8 +688,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GITCMD-COMMIT | gitcmd_rows.sh | 274 | asserting | - | - | F12 |
 | GITCMD-FAILURE-DOC | gitcmd_rows.sh | 518 | manual | - | CD_OK | F12 |
 | GITCMD-FAILURE-DOC | gitcmd_rows.sh | 521 | asserting | - | CD_OK (proximity) | F12 |
-| GITCMD-FETCH | gitcmd_rows.sh | 542 | manual | - | FWORDS (proximity) | F12 |
-| GITCMD-FETCH | gitcmd_rows.sh | 552 | asserting | - | - | F12 |
+| GITCMD-FETCH | gitcmd_rows.sh | 547 | manual | - | FWORDS (proximity) | F12 |
+| GITCMD-FETCH | gitcmd_rows.sh | 557 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | gitcmd_rows.sh | 176 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | gitcmd_rows.sh | 179 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | row_cells_selftest.sh | 341 | asserting | - | - | F12 |

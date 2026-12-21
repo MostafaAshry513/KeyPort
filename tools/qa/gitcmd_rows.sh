@@ -530,8 +530,13 @@ fi
 # the fetch and present after it, and the ref has to equal the remote's tip.
 BRN=$(SRV rev-parse --abbrev-ref HEAD 2>/dev/null)
 REMOTE=/home/qa/gitcmd-remote.git
-sudo -u qa bash -c "cd /home/qa/gitcmd && git fetch -q origin && git checkout -q -B '$BRN' 'origin/$BRN'" >/dev/null 2>&1
-sudo -u qa bash -c 'cd /home/qa/gitcmd && git reset -q && git checkout -q -- .' >/dev/null 2>&1
+# THE SYNC MOVES THE BRANCH, AND A DIRTY TREE MUST NOT STOP IT. On 50759805042 every gitcmd leg read NO-SIGNAL with
+# "behind before=1": the rows above leave log.txt modified and the commit history one ahead of the remote after the undo
+# rows, and `git checkout -B` refuses to switch with local changes, so the branch never moved to origin and the fixture's
+# own precondition (behind 0 before the fetch) was never met. The row then measured nothing on every build, including its
+# own mutation leg. The discard comes first, then the fetch, then the branch is moved hard onto the remote: the tree the
+# row measures starts in sync, and MD5_FB is taken after all of it.
+sudo -u qa bash -c "cd /home/qa/gitcmd && git reset -q && git checkout -q -- . && git fetch -q origin && git reset -q --hard 'origin/$BRN'" >/dev/null 2>&1
 BEHIND_B=$(SRV rev-list --count 'HEAD..@{u}' 2>/dev/null)
 MD5_FB=$(sudo -u qa md5sum /home/qa/gitcmd/log.txt 2>/dev/null | cut -d' ' -f1)
 # The remote moves, and the local repository is left not knowing it.
