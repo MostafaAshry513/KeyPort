@@ -277,25 +277,38 @@ def self_test():
     branch = run2('symbolic-ref', '--short', 'HEAD').stdout.strip()
     run2('config', 'branch.%s.remote' % branch, 'origin')
     run2('config', 'branch.%s.merge' % branch, 'refs/heads/harness')
-    rng2 = default_range(cwd=r2)
-    if rng2 != 'origin/main..HEAD':
-        fails.append('the range over a behind upstream is %r, not origin/main..HEAD' % (rng2,))
-    bad2, n2 = judge(rng2, name, email, cwd=r2)
-    if bad2 or n2 != 2:
-        fails.append('a commit already on the remote was judged: %d bad of %d in %s (%r)'
-                     % (len(bad2), n2, rng2, bad2[:1]))
-    # THE OLD SHAPE, ON THE SAME FIXTURE, IS THE RED THIS CASE EXISTS FOR - computed here so the case states the defect
-    # rather than trusting that it was there.
-    octo = run2('merge-base', '--octopus', 'origin/main', 'origin/harness', 'HEAD').stdout.strip()
-    old_bad_range = '%s..HEAD' % octo
-    old_bad_judged, _ = judge(old_bad_range, name, email, cwd=r2)
-    if not old_bad_judged:
-        fails.append('the fixture does not reproduce the defect: %s does not judge the remote commit' % old_bad_range)
-    # AND A NEW WRONG COMMIT STILL FAILS, on the range the fix chose.
-    commit2('r4', 'new, wrong committer', name, email, 'Instinct Agent', 'agent@instinct.com')
-    bad3, _ = judge(default_range(cwd=r2), name, email, cwd=r2)
-    if not any(b[2] == 'committer email' and b[3] == 'agent@instinct.com' for b in bad3):
-        fails.append('a NEW commit with the wrong committer was not caught: %r' % (bad3,))
+    # THE CASE MUST NOT READ THE CI ENVIRONMENT IT RUNS IN. On the gate runner GITHUB_EVENT_PATH is set, so ci_range()
+    # answered for this fixture - 'HEAD~1..HEAD' when the event's before is all zeros - and default_range() never reached
+    # origin/main at all. The case then redded on main with the very sentence it prints for the defect, on a tree where
+    # the defect was fixed: full gate 50787525850, job self-tests-can-fail, "the range over a behind upstream is
+    # 'HEAD~1..HEAD', not origin/main..HEAD". Same trap as the GIT_* identity variables above, one environment variable
+    # over, so the variable is removed for this fixture and the removal is asserted rather than trusted.
+    _ev = os.environ.pop('GITHUB_EVENT_PATH', None)
+    try:
+        if ci_range() is not None:
+            fails.append('the fixture still sees a CI push event (%r), so it is not judging its own tree' % (ci_range(),))
+        rng2 = default_range(cwd=r2)
+        if rng2 != 'origin/main..HEAD':
+            fails.append('the range over a behind upstream is %r, not origin/main..HEAD' % (rng2,))
+        bad2, n2 = judge(rng2, name, email, cwd=r2)
+        if bad2 or n2 != 2:
+            fails.append('a commit already on the remote was judged: %d bad of %d in %s (%r)'
+                         % (len(bad2), n2, rng2, bad2[:1]))
+        # THE OLD SHAPE, ON THE SAME FIXTURE, IS THE RED THIS CASE EXISTS FOR - computed here so the case states the
+        # defect rather than trusting that it was there.
+        octo = run2('merge-base', '--octopus', 'origin/main', 'origin/harness', 'HEAD').stdout.strip()
+        old_bad_range = '%s..HEAD' % octo
+        old_bad_judged, _ = judge(old_bad_range, name, email, cwd=r2)
+        if not old_bad_judged:
+            fails.append('the fixture does not reproduce the defect: %s does not judge the remote commit' % old_bad_range)
+        # AND A NEW WRONG COMMIT STILL FAILS, on the range the fix chose.
+        commit2('r4', 'new, wrong committer', name, email, 'Instinct Agent', 'agent@instinct.com')
+        bad3, _ = judge(default_range(cwd=r2), name, email, cwd=r2)
+        if not any(b[2] == 'committer email' and b[3] == 'agent@instinct.com' for b in bad3):
+            fails.append('a NEW commit with the wrong committer was not caught: %r' % (bad3,))
+    finally:
+        if _ev is not None:
+            os.environ['GITHUB_EVENT_PATH'] = _ev
 
     # A FORCE-PUSH REWRITES THE BASE THE PUSH EVENT NAMES, so before..after cannot be read at all and the check used to
     # fail closed on it - the one operation where a wrong committer could slip in unseen. This fixture is a real
