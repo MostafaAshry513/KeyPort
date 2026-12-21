@@ -177,36 +177,37 @@ openfile two.txt
 
 # ===== route 1: the git panel, Ctrl+Enter on the changed file, Enter stages the hunk under the view =====
 panel_git() { palcmd "View: Git Panel"; sleep 3; }
+# THE CHORD IS SENT WITH NOTHING BETWEEN IT AND THE OPEN, AND THE ENTRY EVIDENCE IS READ AFTER IT. Two arms have failed
+# this row and each ruled out one cause: run 50730698302 took a dump and a screencap between the open and the keys, and
+# 50735754406 removed that by closing the panel with Esc and opening it again - the chord still opened nothing, while
+# DISCARD-ROUTE, which sends panel_git; j; j; Ctrl+Enter with nothing between, opened the pane in the same run on the same
+# build. The sequence below is now that sequence and no other, so the two arms differ by the product's own branch and by
+# nothing in this script.
+# PANEL-ENTRY MOVES BEHIND THE CHORD, because the dump it needs is the panel's own row and the panel is still there
+# afterwards: if the chord opened the pane, Esc closes it and the panel is back on screen; if it opened nothing, pane1 IS
+# the panel, so its bytes are copied to pan0 rather than dumped twice.
+# WHAT A DUMP CANNOT SETTLE, MEASURED RATHER THAN ASSUMED: in pan0.xml, pane1.xml and pane3.xml from run 50730698302 the
+# only node carrying focused="true" is the CodeEditor, in all three - including the dump where the pane is open and the
+# panel is covered - and no node in any of them carries selected="true". A dump can say whether the pane opened and
+# nothing else, so no verdict here may rest on where the panel's selection was.
 panel_git
-dump pan0; shot r11a-panel
-res PANEL-ENTRY "the git panel's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr" $(entry_ok pan0 && echo 1 || echo 0) "frame r11a-panel.png; row offers to stage it: $(has 'Enter stages the file' pan0 && echo yes || echo no); git stderr in the dump: $(has 'unable to access' pan0 && echo yes || echo no)"
-# Refresh (row 0) then Commit staged... (row 1) then the change (row 2): two steps down from the top.
-# A frame after EACH step, because "the chord did nothing" and "the panel lost the selection on the way there" are
-# different defects and the row cannot tell them apart from the end state alone.
-# THE KEYS AND THE TIMING ARE THE DISCARD ROUTE'S OWN, ON PURPOSE. This row used to take a dump and a screenshot between the
-# two j presses, and the two routes then disagreed in the same arm while the frame showed the panel open with no selection
-# background on the row - a state the dump cannot read, because the selection background is painted, not exposed as a node.
-# Presence of the row in a dump is not focus on the row, so a verdict built on it named a candidate instead of separating
-# them. Now route 1 and route 3 send the identical sequence with the identical waits, and nothing else differs: if this row
-# reds while DISCARD-ROUTE passes in the same arm, the difference is in the product's panel branch; if they behave the same,
-# the earlier red was this fixture's own dump. DISCARD-ROUTE's frame is named in the evidence for that comparison.
-# THE ENTRY DUMP IS TAKEN IN ITS OWN PASS, THEN THE PANEL IS REOPENED. Run 50730698302 left pan0.xml and pane1.xml
-# byte-identical (md5 ff964d2c, 17722 bytes both): after j, j and Ctrl+Enter the screen had not changed by one node, while
-# the same keys with no dump between them opened the pane in DISCARD-ROUTE in the same arm. The only difference was the
-# dump and the screencap this row took between opening the panel and sending the chord, so PANEL-ENTRY's evidence is now
-# collected first, the panel is closed, and the chord goes in with nothing between it and the open - exactly the sequence
-# DISCARD-ROUTE sends.
-key esc; sleep 1
-panel_git; key j; key j
+key j; key j
 centry
 sleep 4; dump pane1; shot r11a-pane-panel
-PRE1=$(entry_ok pan0 && echo 1 || echo 0)
-if [ "$(has 'stage a hunk' pane1 && echo 1 || echo 0)" = 1 ]; then
-  res PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 1 "frame r11a-pane-panel.png; pane title in dump: yes; the panel was open with its row for the fixture file on screen (pan0.xml, frame r11a-panel.png)"
-elif [ "$PRE1" = 0 ]; then
-  resn PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 0 "pan0.xml, the dump taken with the panel open, does not carry the panel's own row for two.txt (frame r11a-panel.png), so the keys were sent to a window that was not the panel"
+if has 'stage a hunk' pane1; then
+  key esc; sleep 2; dump pan0; shot r11a-panel
 else
-  res PANEL-ROUTE "Ctrl+Enter on the panel row opened no diff pane: pane1.xml carries no 'stage a hunk' after the chord (frame r11a-pane-panel.png), on the identical keys and waits that opened the discard pane in DISCARD-ROUTE in the same arm (frame r11a-pane-discard.png)" 0 "pane1.xml, the dump 4s after the chord, has no hunk-staging title; the panel was open with two.txt's row on screen in pan0.xml (frame r11a-panel.png). This row measures the absence of the pane, not the cause: the panel's selection state is painted and cannot be read from a dump, so whether the row was focused when Ctrl+Enter arrived is settled by DISCARD-ROUTE, which sends the same keys and passed (r11a-pane-discard.png)"
+  cp "$OUT/pane1.xml" "$OUT/pan0.xml" 2>/dev/null
+  cp "$OUT/r11a-pane-panel.png" "$OUT/r11a-panel.png" 2>/dev/null
+fi
+PRE1=$(entry_ok pan0 && echo 1 || echo 0)
+res PANEL-ENTRY "the git panel's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr" "$PRE1" "frame r11a-panel.png; row offers to stage it: $(has 'Enter stages the file' pan0 && echo yes || echo no); git stderr in the dump: $(has 'unable to access' pan0 && echo yes || echo no)"
+if [ "$(has 'stage a hunk' pane1 && echo 1 || echo 0)" = 1 ]; then
+  res PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 1 "frame r11a-pane-panel.png; pane title in dump: yes; the panel's row for the fixture file was on screen afterwards in pan0.xml (frame r11a-panel.png)"
+elif [ "$PRE1" = 0 ]; then
+  resn PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 0 "pan0.xml, the dump taken after the chord, carries no panel row for two.txt (frame r11a-panel.png), so this arm cannot say whether the chord reached the panel at all"
+else
+  res PANEL-ROUTE "Ctrl+Enter on the panel row opened no diff pane: pane1.xml carries no 'stage a hunk' after the chord (frame r11a-pane-panel.png), on the identical keys and waits that opened the discard pane in DISCARD-ROUTE in the same arm (frame r11a-pane-discard.png)" 0 "pane1.xml, the dump 4s after the chord, has no hunk-staging title; the panel's row for two.txt was on screen afterwards in pan0.xml (frame r11a-panel.png), so the panel was up when the keys arrived. Where the panel's selection was, this dump cannot say: no node in any dump of this arm carries selected=true and the only focused node is the CodeEditor, so the row reports the absence of the pane and nothing about its cause"
 fi
 key n; sleep 1; shot r11a-block1     # the view lands on the first change block
 key enter; sleep 5; shot r11a-staged1
@@ -232,30 +233,27 @@ key esc; sleep 2; dump afteresc1; shot r11a-after-esc1
 # "Commit staged...", Enter opens the prompt, and only then is the screen read. A screen that does not even carry the
 # panel's rows is the fixture's problem and reports NO-SIGNAL, not a red about the row's key.
 panel_git; key k; key k; key k; key j; sleep 1
-# THE ROW VERIFIES ITS OWN PRECONDITION BEFORE IT PRESSES ENTER. Run 50730698302's frame r11a-commitrow2.png showed the
-# panel's hint line describing the FILE row ("Enter unstages the file") at the moment Enter arrived, so the keys had not
-# landed on "Commit staged..." and the red was about the navigation, not about the prompt. The selection itself is painted
-# and cannot be read from a dump, but the hint line can: either file-row hint on screen is evidence the selection is the
-# file, and this row then says NO-SIGNAL instead of accusing the prompt of something the keys never asked it to do.
+# THE HINT IS NOT A SELECTION READING, AND THE PRECONDITION BUILT ON IT IS WITHDRAWN. Every file row paints its own hint -
+# MainActivity.kt:2036-2037 at this tip: (if (c.isStaged) "Enter unstages the file" else "Enter stages the file") +
+# "   Ctrl+Enter: one hunk" - and the "Commit staged..." row paints an empty one, so the file row's hint is on screen
+# whenever a file row is rendered, selected or not. Run 50735754406 measured what the old precondition cost: commitpre1.xml
+# carried "Enter stages the file" and commitrow1.xml then carried "Commit message" once, so the prompt HAD opened while the
+# hint the row was gating on was still on screen - the row wrote NO-SIGNAL over a PASS it had just measured.
+# So the precondition is gone. The prompt's presence is the verdict, and NO-SIGNAL is kept only for the case a dump can
+# actually distinguish: the panel's own rows not being on screen at all.
 dump commitpre1; shot r11a-commitpre1
-ONFILE1=0
-has 'Enter stages the file' commitpre1 && ONFILE1=1
-has 'Enter unstages the file' commitpre1 && ONFILE1=1
 key enter; sleep 3; dump commitrow1; shot r11a-commitrow1
 PROMPT1=$(has 'Commit message' commitrow1 && echo 1 || echo 0)
 PANEL1=$(has 'Commit staged' commitrow1 && echo 1 || echo 0)
-if [ "$ONFILE1" = 1 ]; then
-  resn PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" 0 \
-    "the navigation did not leave the panel on the commit row: commitpre1.xml, taken after three k's and one j, carries the file row's own hint, so Enter could only act on the file and this row cannot say whether the prompt opens (frame r11a-commitpre1.png, commitrow1.xml for what Enter did next)"
-elif [ "$PROMPT1" = 1 ]; then
+if [ "$PROMPT1" = 1 ]; then
   res PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" \
-    1 "frame r11a-commitrow1.png; commit prompt in dump: yes; the panel's rows were on screen before the Enter: $PANEL1"
+    1 "frame r11a-commitrow1.png; commit prompt in dump: yes; the panel's rows were on screen before the Enter: $PANEL1; the screen before Enter is commitpre1.xml"
 elif [ "$PANEL1" = 0 ]; then
   resn PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" 0 \
-    "the git panel's own rows are not in commitrow1.xml after it was opened and stepped to 'Commit staged...', so this row cannot say whether the row opens the prompt (frame r11a-commitrow1.png)"
+    "the git panel's own rows are not in commitrow1.xml after three k's, one j and Enter, so this row cannot say whether the row opens the prompt (frame r11a-commitrow1.png, commitpre1.xml for the screen before the Enter)"
 else
   res PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" 0 \
-    "the panel was on screen with 'Commit staged...' and Enter did not open the commit prompt (commitrow1.xml, frame r11a-commitrow1.png)"
+    "the panel was on screen with 'Commit staged...' and Enter did not open the commit prompt (commitrow1.xml, frame r11a-commitrow1.png); the screen before the Enter is commitpre1.xml"
 fi
 [ "$PROMPT1" = 1 ] && { txt "r11a panel hunk"; key enter; sleep 6; }
 shot r11a-committed1
@@ -308,27 +306,23 @@ res PALETTE-STAGE "Enter on the SECOND block stages the second hunk alone into t
 key esc; sleep 2; dump afteresc2; shot r11a-after-esc2
 # Ctrl+Enter left focus in the editor, so the panel opens from the palette; row 1 is "Commit staged...".
 panel_git; key k; key k; key k; key j; sleep 1
-# THE SAME PRECONDITION HERE, for the same reason: this is the route whose frame showed the file row selected when Enter
-# arrived. NO-SIGNAL when the hint says the selection is the file, a verdict about the prompt only when it is not.
+# THE SAME WITHDRAWAL HERE, for the reason the panel route states: the file row's hint is painted on every file row, so it
+# cannot say where the selection is. What this row can say is whether the prompt opened; run 50735754406 measured that it
+# did not, and that the screen did not change at all across the Enter (commitpre2.xml and commitrow2.xml are
+# byte-identical), which is a red about this route rather than a NO-SIGNAL.
 dump commitpre2; shot r11a-commitpre2
-ONFILE2=0
-has 'Enter stages the file' commitpre2 && ONFILE2=1
-has 'Enter unstages the file' commitpre2 && ONFILE2=1
 key enter; sleep 3; dump commitrow2; shot r11a-commitrow2
 PROMPT2=$(has 'Commit message' commitrow2 && echo 1 || echo 0)
 PANEL2=$(has 'Commit staged' commitrow2 && echo 1 || echo 0)
-if [ "$ONFILE2" = 1 ]; then
-  resn PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" 0 \
-    "the navigation did not leave the panel on the commit row: commitpre2.xml, taken after three k's and one j, carries the file row's own hint, so Enter could only act on the file and this row cannot say whether the prompt opens (frame r11a-commitpre2.png, commitrow2.xml for what Enter did next)"
-elif [ "$PROMPT2" = 1 ]; then
+if [ "$PROMPT2" = 1 ]; then
   res PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" \
-    1 "frame r11a-commitrow2.png; commit prompt in dump: yes; the panel's rows were on screen before the Enter: $PANEL2"
+    1 "frame r11a-commitrow2.png; commit prompt in dump: yes; the panel's rows were on screen before the Enter: $PANEL2; the screen before Enter is commitpre2.xml"
 elif [ "$PANEL2" = 0 ]; then
   resn PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" 0 \
-    "the git panel's own rows are not in commitrow2.xml after it was opened and stepped to 'Commit staged...', so this row cannot say whether the row opens the prompt (frame r11a-commitrow2.png)"
+    "the git panel's own rows are not in commitrow2.xml after three k's, one j and Enter, so this row cannot say whether the row opens the prompt (frame r11a-commitrow2.png, commitpre2.xml for the screen before the Enter)"
 else
   res PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" 0 \
-    "the panel was on screen with 'Commit staged...' and Enter did not open the commit prompt (commitrow2.xml, frame r11a-commitrow2.png)"
+    "the panel was on screen with 'Commit staged...' and Enter did not open the commit prompt (commitrow2.xml, frame r11a-commitrow2.png); the screen before the Enter is commitpre2.xml"
 fi
 [ "$PROMPT2" = 1 ] && { txt "r11a palette hunk"; key enter; sleep 6; }
 shot r11a-committed2
