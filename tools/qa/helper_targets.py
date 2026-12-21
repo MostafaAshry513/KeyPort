@@ -40,6 +40,11 @@ TARGETS = {
     # commit - and the self-test's four "names no commit" cases go red. That is a real break, not a cosmetic one: it is
     # the difference between exiting 4 and writing a label for a tree nobody named. Five calls from the self-test.
     'run_commit.py':                ('resolve', 5),
+    # THE HEARTBEAT'S PROPERTY IS "A START WITH NO END IS A NIGHT THAT DIED", and ended() is that property in one
+    # comparison. Inverted, every start counts as ended, a collection that died reads as a normal night, and the
+    # self-test's case asserting the died message goes red. A target that cannot break that sentence would be the
+    # defect this table exists to prevent: the file would exist and could never be shown to say anything.
+    'ledger_heartbeat.py':          ('ended', 4),
     # The entry-fields check exists because a field nobody looked at reded a gate. Its target is problems_for and not
     # sources_hash: the hash helper is a pure sha256 with no comparison in it for an operator to invert, so a declaration
     # pointing at it can never be flipped and the walk reported the fixture as unable to fail. problems_for is what the

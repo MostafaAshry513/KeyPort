@@ -1047,6 +1047,17 @@ if __name__ == '__main__':
     finally:
         globals()['JOURNAL'] = saved_journal
 
+    # A CHECKER WITH NO TARGET IS A CHECKER NOTHING HAS SHOWN CAN FAIL, AND THIS IS WHERE THAT HAS TO BITE. prepush
+    # catches it a shard later, as "cannot be made to fail" about a file its author has moved on from; four checkers
+    # arrived undeclared on 21 Dec and each cost a cycle to discover. The rule is checked here, against the tree the
+    # harness is standing on, so adding a checker without its declaration fails the suite that runs the self-test.
+    undeclared = [os.path.basename(path) for _kind, path in subjects()
+                  if os.path.basename(path) not in helper_targets.TARGETS
+                  and os.path.basename(path) not in helper_debt()]
+    cases.append((not undeclared,
+                  'every subject on this tree declares a target or is named debt (%s)'
+                  % (', '.join(sorted(undeclared)) if undeclared else 'all declared')))
+
     for ok, label in cases:
         print(('  ok   ' if ok else '  FAIL ') + label)
         bad += 0 if ok else 1

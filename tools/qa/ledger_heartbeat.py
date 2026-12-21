@@ -73,6 +73,17 @@ def nights(lines):
     return [(d, by[d][0], by[d][1]) for d in order]
 
 
+def ended(start, ends):
+    """Whether this run's start line has an end line - the whole property, in one comparison.
+
+    The file exists to tell a collection that did not fire from one that fired and died, and this is the line that does
+    it. Written as a comparison so the mutation harness can invert it: inverted, every start counts as ended, a night
+    that died reads as a normal night, and the self-test's "started and never ended" case goes red - which is the only
+    thing that shows this property can fail.
+    """
+    return len([e for e in ends if e.get("run") == start.get("run")]) != 0
+
+
 def problems(lines):
     """What the heartbeat says is wrong, one sentence each. Empty means every night it names started and ended."""
     out = []
@@ -82,12 +93,15 @@ def problems(lines):
                        "began cannot be told from one that never ran" % day)
             continue
         started = {s.get("run") for s in starts}
-        ended = {e.get("run") for e in ends}
-        for run in sorted(started - ended):
-            last = [s for s in starts if s.get("run") == run][-1]
+        ended_runs = {e.get("run") for e in ends}
+        for start in starts:
+            if ended(start, ends):
+                continue
+            run = start.get("run")
+            last = start
             out.append("%s run %s started at %s and never ended: the collection died after it began, which is the "
                        "case a heartbeat written at the end cannot report" % (day, run, last.get("ts")))
-        for run in sorted(ended - started):
+        for run in sorted(ended_runs - started):
             out.append("%s run %s ended without a start line" % (day, run))
     return out
 
