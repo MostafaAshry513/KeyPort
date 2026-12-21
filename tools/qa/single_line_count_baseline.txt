@@ -18,7 +18,6 @@ r04_rows.sh 1
 r07_rows.sh 5
 r12_rows.sh 3
 r15a_rows.sh 6
-r16_rows.sh 1
 restore_enc_rows.sh 12
 rotate_rows.sh 2
 run_f01_f22.sh 34

@@ -184,7 +184,7 @@ r16_quickopen_ok() { # $1 ms to list the file (0 = never), $2 tab nodes carrying
   [ "${2:-0}" -ge 1 ] || { echo 0; return; }
   echo 1
 }
-shot 401-5k-quickopen; key enter; sleep 3; texts qo2 >/dev/null; OPENED=$(grep -c 'f4999.py' "$OUT/qo2.xml")
+shot 401-5k-quickopen; key enter; sleep 3; texts qo2 >/dev/null; OPENED=$(grep -o 'f4999.py' "$OUT/qo2.xml" | wc -l)
 # THE THRESHOLD HERE IS STILL THE OLD ONE ON PURPOSE. This query runs while the 5000-file scan is still publishing, so the
 # number is scan-bound rather than query-bound, and the first arm's 5812 ms cannot be judged against 3000 without knowing
 # what the scan itself cost. Until the ratio against R16a-TREE-5000's first-rows figure is measured, the row reports the
@@ -222,9 +222,9 @@ QP_MS=$(printf '%s' "$QPLINE" | sed -n 's/.*ms=\([0-9]*\)$/\1/p')
 QP_ROWS=$(printf '%s' "$QPLINE" | sed -n 's/.*rows=\([0-9]*\).*/\1/p')
 QP_PATHS=$(printf '%s' "$QPLINE" | sed -n 's/.*paths=\([0-9]*\).*/\1/p')
 shot 404-5k-quickopen-1s; texts qo1s >/dev/null
-QP_LISTED=$(grep -c 'f4999.py' "$OUT/qo1s.xml")
+QP_LISTED=$(grep -o 'f4999.py' "$OUT/qo1s.xml" | wc -l)
 key enter; sleep 3; texts qo1s2 >/dev/null
-QP_OPENED=$(grep -c 'f4999.py' "$OUT/qo1s2.xml")
+QP_OPENED=$(grep -o 'f4999.py' "$OUT/qo1s2.xml" | wc -l)
 BASEQO1S=$(base_val quickopen_app_ms)
 r16_quickopen_1s_ok() { # $1 the app's own ms (empty = no line), $2 paths the filter ran over, $3 rows the palette got, $4 nodes carrying the file after Enter
   case "${1:-}" in ''|*[!0-9]*) echo 0; return ;; esac
