@@ -186,7 +186,16 @@ panel_pane() { # name : open the git panel and put the selection on the row for 
 
 # ---- R11A-NEW-STAGE: open the new file, open its hunk pane, Enter on the block, and the INDEX must hold the file.
 rmfile doomed.txt; rmfile newfile.txt
-mkfile newfile.txt "new one" "new two" "new three"
+# THE FILE AND THE EXPECTATION COME FROM ONE LIST, BECAUSE THEY WERE TWO LISTS AND THEY DISAGREED. Run 50801800230 reded
+# R11A-NEW-REOPEN and printed IDX=0 in R11A-NEW-STAGE's cell while the product had staged the file correctly: the fixture
+# was written from three words ("new one" "new two" "new three") and the expectation was built from four, because the first
+# of them reached expect() unquoted and split into new / one. index_is compares byte for byte, so the comparison could not
+# be true on any build, and the row reded the app for its own construction. One array feeds both writers now, so a word
+# with a space in it cannot split in one and not the other, and the expectation no longer depends on STAGE having run -
+# REOPEN builds its own comparison from the same list.
+NEWFILE_LINES=("new one" "new two" "new three")
+mkfile newfile.txt "${NEWFILE_LINES[@]}"
+expect newfile "${NEWFILE_LINES[@]}"
 openfile newfile.txt
 PANE=0; panel_pane newfile.txt && PANE=1
 if [ "$PANE" = 1 ] && P=$(rowdump R11A-NEW-STAGE st-pane "the hunk pane for the new file"); then
@@ -195,11 +204,10 @@ if [ "$PANE" = 1 ] && P=$(rowdump R11A-NEW-STAGE st-pane "the hunk pane for the 
   key enter; sleep 5
   key esc; sleep 2
   N=$(cached_has newfile.txt)
-  expect newfile new one "new two" "new three"
   IDX=$(index_is newfile.txt newfile)
   res R11A-NEW-STAGE "Enter on a new file's block stages it into the index" \
     $([ "$N" -ge 1 ] && [ "$IDX" = 1 ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
-    "git diff --cached lists newfile.txt x$N (0 is the red this row removes: without the intent-to-add step the block list is empty and the press answers 'no unstaged hunk'); the index blob equals the file byte for byte=$IDX; the pane that opened is the staging pane ('stage a hunk' x$TITLE, 0 means the read-only view was opened instead); pane.xml"
+    "git diff --cached lists newfile.txt x$N (0 is the red this row removes: without the intent-to-add step the block list is empty and the press answers 'no unstaged hunk'); the index blob equals the expected ${#NEWFILE_LINES[@]} lines byte for byte=$IDX (the expectation and the file are written from one list - run 50801800230 built them from two and the row reded the app for it); the pane that opened is the staging pane ('stage a hunk' x$TITLE, 0 means the read-only view was opened instead); pane.xml"
 else
   [ "$PANE" = 0 ] && resn R11A-NEW-STAGE "the hunk pane for the new file" 0 "not reached: the panel route did not reach the file's row, so no chord was sent and nothing was staged: $PANEL_GOTO_WHY"
 fi
@@ -214,7 +222,7 @@ if [ "$PANE" = 1 ] && P=$(rowdump R11A-NEW-REOPEN ro-pane "the hunk pane for the
   IDX=$(index_is newfile.txt newfile); W=$(work_has newfile.txt 'new three')
   res R11A-NEW-REOPEN "the pane opens again on the new file and the index still holds exactly its bytes" \
     $([ "$IDX" = 1 ] && [ "$W" -ge 1 ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
-      "after a second open of the same pane: the index blob still equals the file byte for byte=$IDX; the file on disk still has 'new three' x$W; staging pane x$TITLE; a half-added index would leave a blob that is not the file; ro-pane.xml"
+      "after a second open of the same pane: the index blob still equals the expected ${#NEWFILE_LINES[@]} lines byte for byte=$IDX (built from the same list the file was written with, so this row no longer inherits STAGE's construction); the file on disk still has 'new three' x$W; staging pane x$TITLE; a half-added index would leave a blob that is not the file; ro-pane.xml"
 else
   [ "$PANE" = 0 ] && resn R11A-NEW-REOPEN "the hunk pane for the new file, opened again" 0 "not reached: the panel route did not reach the file's row, so no chord was sent and nothing was staged: $PANEL_GOTO_WHY"
 fi
