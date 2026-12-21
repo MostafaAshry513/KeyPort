@@ -112,27 +112,45 @@ env_app() { # $1 package, $2 a command that prints the current screen's texts fo
 env_sshd() { # the rows that drive a host over ssh need THE FIXTURE's sshd, not any listener on 22
   # A LISTENER ON 22 IS NOT THE FIXTURE. A GitHub-hosted runner already runs its own sshd on port 22, so the old probe -
   # "something answered on 127.0.0.1:22" - read PASS on runs where the qa account the remote rows log in as did not exist
-  # at all, and nine rows behind it failed with "user 'qa' not found". The row now asserts the fixture itself: the account,
-  # its .ssh directory, and sshd's own log recording the start plus the password-authentication setting the rows rely on.
-  local ok=0 why listening=0 log=/tmp/sshd.log
+  # at all, and nine rows behind it failed with "user 'qa' not found". The row asserts the fixture itself: the account,
+  # its .ssh directory, and sshd's effective config.
+  #
+  # THE LOG IS ONE WITNESS, NOT THE ONLY ONE. qa-multi.yml starts a second sshd with `-E /tmp/sshd.log`, but on a runner
+  # whose own sshd already holds port 22 that start cannot bind and the log never records "Server listening" - so this
+  # probe wrote MANUAL for a listener that was never going to exist, while the rows behind it ran fine over the runner's
+  # sshd with the qa account and the key the script authorized (r11a_hunk_rows.sh does exactly that, and its rows passed
+  # in the same run where r11a_newfile_rows.sh and r11a_partial_rows.sh reported this row MANUAL - run 50730698302,
+  # jobs 156543851690 against 156543851686 and 156543851764). The fixture is proven by what the rows actually need: the
+  # account exists, its .ssh exists, and the effective config authenticates it. The log still counts when it is there,
+  # and the cell names which witness proved it, so a reader can see that the fixture sshd did not start rather than
+  # having to guess.
+  local ok=0 why listening=0 log=/tmp/sshd.log started=0 cfg=0
   if [ "${ENV_SIM:-}" = nosshd ]; then
     why="sshd hidden by ENV_SIM=nosshd"
   else
     (exec 3<>/dev/tcp/127.0.0.1/22) 2>/dev/null && listening=1
+    { grep -q 'Server listening' "$log" 2>/dev/null || sudo -n grep -q 'Server listening' "$log" 2>/dev/null; } && started=1
+    { /usr/sbin/sshd -T 2>/dev/null || sudo -n /usr/sbin/sshd -T 2>/dev/null; } | grep -qi '^passwordauthentication yes' && cfg=1
     if [ "$listening" != 1 ]; then
       why="nothing answered on 127.0.0.1:22, so the remote rows below cannot reach the server"
     elif ! id qa >/dev/null 2>&1; then
       why="something answers on 127.0.0.1:22 but the qa account the remote rows log in as does not exist - that listener is the runner's own sshd, not the fixture"
     elif [ ! -d /home/qa/.ssh ]; then
       why="/home/qa/.ssh is missing, so the key the remote rows authorize cannot be written"
-    elif ! { grep -q 'Server listening' "$log" 2>/dev/null || sudo -n grep -q 'Server listening' "$log" 2>/dev/null; }; then
-      why="sshd's own log ($log) is absent or records no start, so the listener's config is unproven"
-    elif ! { /usr/sbin/sshd -T 2>/dev/null || sudo -n /usr/sbin/sshd -T 2>/dev/null; } | grep -qi '^passwordauthentication yes'; then
-      why="the fixture's effective config does not have PasswordAuthentication yes, which the remote rows need"
+    elif [ "$cfg" != 1 ]; then
+      why="the effective sshd config does not have PasswordAuthentication yes, which the remote rows need"
+    elif [ "$started" = 1 ]; then
+      ok=1; why="the fixture answered: 'id qa' succeeded, /home/qa/.ssh exists, sshd's own log records its start and its effective config has PasswordAuthentication yes (127.0.0.1:22)"
     else
-      ok=1; why="the fixture answered: 'id qa' succeeded, /home/qa/.ssh exists, sshd's log records its start and its effective config has PasswordAuthentication yes (127.0.0.1:22)"
+      ok=1; why="the fixture answered: 'id qa' succeeded, /home/qa/.ssh exists and the effective config has PasswordAuthentication yes (127.0.0.1:22); sshd's own log records no start, because the runner's own sshd holds port 22 and the second one cannot bind it - the account, its .ssh and the config are the witnesses here"
     fi
   fi
+  why="$why$(env_probe_file env-sshd "listener on 22 $listening
+id qa $([ "$(id qa >/dev/null 2>&1 && echo 1 || echo 0)" = 1 ] && echo ok || echo missing)
+home qa ssh $([ -d /home/qa/.ssh ] && echo present || echo missing)
+log $log $([ -e "$log" ] && echo "size $(wc -c < "$log" 2>/dev/null)" || echo absent)
+log records a start $started
+effective passwordauthentication $cfg" "$ok")"
   env_row ENV-SSHD "the fixture's own sshd answers on 127.0.0.1:22 (qa account, /home/qa/.ssh, sshd log and config)" "$ok" "$why"
   [ "$ok" = 1 ]
 }

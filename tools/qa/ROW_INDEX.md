@@ -321,7 +321,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ENV-ADB | lib/env_precondition.inc.sh | 90 | asserting | - | - | - |
 | ENV-APP | lib/env_precondition.inc.sh | 108 | asserting | - | - | - |
 | ENV-KVM | lib/env_precondition.inc.sh | 73 | asserting | - | - | - |
-| ENV-SSHD | lib/env_precondition.inc.sh | 136 | asserting | - | - | - |
+| ENV-SSHD | lib/env_precondition.inc.sh | 154 | asserting | - | - | - |
 | ERR-SHOWN | term_pane_facts.sh | 250 | asserting | - | - | F06 |
 | EXTERNAL-CHANGE | bigfile_rows.sh | 558 | asserting | - | - | R01a |
 | F01-CLEAN-START | run_f01_f22.sh | 851 | manual | - | FRESH_RC | F01 |
