@@ -94,6 +94,13 @@ WHAT IT ENFORCES, in both directions so the file cannot drift:
     a backdated date on a new script cannot buy a skip of the solo rule;
   - a deferred entry has a reason and the run that proved it, and is not also claiming a pass.
 
+HOW TO MINT A SOLO ENTRY, which is the one path nobody could find:
+  1. dispatch the script alone (a solo pass is one rows job, so one script per run);
+  2. python3 tools/qa/gate_entry_check.py --mode write --script <script> --run <run id> --build-run <build run id>
+     - where a token and GITHUB_REPOSITORY are set, the run's ledger and its build-guard log are read over the API;
+     - offline, download each run's build-guard log to <dir>/<run>.log and add --build-log-dir <dir>;
+  3. add --write to merge it, then let entry_fields_check.py and --mode pre decide whether it may land.
+
 Usage: gate_entry_check.py [--workflow PATH] [--file PATH] [--scripts DIR] [--self-test]
 """
 
@@ -848,9 +855,16 @@ def entry_from_solo_run(script, run, build_run, ref="HEAD", ledger_at=None, buil
     compared with, so taking them from the run would make the comparison a tautology.
     """
     if ledger_at is None:
-        raise EntryWriteRefused("no ledger source: a solo run's rows have to be read from somewhere")
+        raise EntryWriteRefused(
+            "no ledger source: a solo run's rows have to be read from somewhere. Pass --ledger-dir DIR holding the "
+            "runs' results artifacts, or --cache DIR built by gate_entry_cache.py")
     if build_at is None:
-        raise EntryWriteRefused("no build-record source: the build the run tested has to be read, not assumed")
+        raise EntryWriteRefused(
+            "no build-record source: the build the run tested has to be read, not assumed. Either run this where "
+            "GITHUB_TOKEN and GITHUB_REPOSITORY are set (write mode then reads each run's build-guard log itself), or "
+            "pass --build-log-dir DIR holding one saved build-guard log per run named <run>.log, or --cache DIR built "
+            "by gate_entry_cache.py. The offline recipe: download each cited run's build-guard log (GET "
+            "/repos/<owner>/<repo>/actions/jobs/<job id>/logs), point --build-log-dir at that directory, then write")
     if not script.endswith(".sh"):
         raise EntryWriteRefused("%r is not a gate script name" % script)
     try:
@@ -2157,6 +2171,18 @@ def self_test():
                   % ("ok  " if e["sources_sha256"] == sources_hash(sources_at_commit(_head, "pty_rows.sh")) else "FAIL"))
     except EntryWriteRefused as ex:
         inline_ok("  FAIL a clean solo pass was refused: %s" % ex)
+    # A REFUSAL THAT NAMES NOTHING IS A WALL. The writer answered "no build-record source: the build the run tested has
+    # to be read, not assumed" and stopped; the caller then had to read this file to learn that --build-log-dir existed
+    # and that it wanted one saved build-guard log per run. Both source refusals are read here for the flag they name,
+    # so the sentence that tells the next person what to do cannot be edited away without a red.
+    for _kw, _want in ((dict(ledger_at=None, build_at=lambda r: {}), "--ledger-dir"),
+                       (dict(ledger_at=lambda r, s: {}, build_at=None), "--build-log-dir")):
+        try:
+            entry_from_solo_run("a_rows.sh", "1", "2", **_kw)
+            inline_ok("  FAIL a writer with no %s source refused nothing" % _want, ok=False)
+        except EntryWriteRefused as _ex:
+            inline_ok("  %s a writer with no source names the flag that supplies one (%s)"
+                      % ("ok  " if _want in str(_ex) else "FAIL", _want), ok=_want in str(_ex))
     # THE MIXED LEDGER: a judgement and a row that measured nothing are recorded, named, and never counted as passes.
     # THE NAMES HAVE TO BE ROWS THE SCRIPT REALLY DECLARES, or the reader is right to refuse them: that is the rule this
     # block exists to assert. The ids come from the script's own declaration at HEAD, so the case cannot rot into a
@@ -3023,7 +3049,10 @@ def main(argv):
                          "bound to a run id")
     ap.add_argument("--build-log-dir", default=None,
                     help="read one saved build-guard log per run (<dir>/<run>.log) instead of the live job log: offline, "
-                         "so the build arm can be proved without a token")
+                         "so the build arm can be proved without a token. The offline recipe for --mode write: download "
+                         "each cited run's build-guard log (GET /repos/<owner>/<repo>/actions/jobs/<job id>/logs), save "
+                         "it as <dir>/<run>.log, point --build-log-dir at <dir>, then write. With GITHUB_TOKEN and "
+                         "GITHUB_REPOSITORY set the writer reads those logs itself and this flag is not needed")
     ap.add_argument("--print-ledger", nargs=2, metavar=("RUN", "SCRIPT"),
                     help="print the rows summary one run's results artifact holds; the entry derives this itself, so "
                          "this is for reading, and for an entry that already carries a block to compare against")
@@ -3136,6 +3165,14 @@ def main(argv):
     elif a.build_log_dir:
         print("gate entry: reading build-guard logs from %s, one file per run" % a.build_log_dir)
         build_at = build_record_from_dir(a.build_log_dir)
+    elif (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")) and (a.repo or os.environ.get("GITHUB_REPOSITORY")):
+        # THE SAME LIVE PATH THE LEDGER HAS, and it was missing here: a writer run where the ledger came off the API had
+        # no way to read the build record, so it refused with "no build-record source" and the caller had to work out
+        # that --build-log-dir existed, download one log per run and pass the directory. The tool was right and the
+        # refusal named nothing; this is the arm that removes the wall, and the refusal below is what remains when
+        # there is genuinely no source - a token or a directory, either one, said in the sentence.
+        print("gate entry: reading each run's build-guard log over the API")
+        build_at = lambda run: github_build_record(run, repo=a.repo)
     else:
         build_at = None
     if a.mode == "write":
