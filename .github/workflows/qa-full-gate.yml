@@ -900,6 +900,11 @@ jobs:
           case "${HOST:-}" in
             success) POPSUM="$POPSUM host-checks:ok" ;;
             "") POPSUM="$POPSUM host-checks:missing"; BAD=1; printf '\nHOST-CHECKS: the host-checks job reported nothing at all - it did not run, or the aggregate no longer needs it. A job in the graph is not a job that decides, and silence is not a pass.\n\n' >> $out ;;
+            # CANCELLED IS ITS OWN STATE, AND IT IS NOT RED. A leg stopped by its own wall has not judged anything, so
+            # calling it failed sends a reader to a check that never ran while calling it missing hides that it started
+            # and ran out of time. host-checks was cancelled at 20m15s against a 20-minute wall on run 50891024823 and
+            # the gate said "the 49 text-side checks did not pass on this tree", which was not a thing anyone measured.
+            cancelled) POPSUM="$POPSUM host-checks:not-judged"; BAD=1; printf '\nHOST-CHECKS: not judged - the job was cancelled before it reported, so nothing here says whether the 49 text-side checks hold. This is neither a red nor a pass: it was never judged, and a gate with an unjudged leg is not green. Check the job wall and the box before the tree.\n\n' >> $out ;;
             *) POPSUM="$POPSUM host-checks:failed"; BAD=1; printf '\nHOST-CHECKS: %s - the 49 text-side checks did not pass on this tree; the rows above can all be OK and the gate is still red\n\n' "$HOST" >> $out ;;
           esac
           # THE INSTRUMENT'S OWN TWO VERDICTS, each its own token so a red says which one. A suite whose self-tests cannot
@@ -907,10 +912,12 @@ jobs:
           # both are invisible in a row table, which is why they are jobs rather than comments.
           case "${SELFTEST:-}" in
             success) POPSUM="$POPSUM self-tests-can-fail:ok" ;;
+            cancelled) POPSUM="$POPSUM self-tests-can-fail:not-judged"; BAD=1; printf '\nSELF-TESTS-CAN-FAIL: not judged - the walk was cancelled before it reported, so nothing here says whether this tree can be made to fail. Neither a red nor a pass.\n\n' >> $out ;;
             *) POPSUM="$POPSUM self-tests-can-fail:failed"; BAD=1; printf '\nSELF-TESTS-CAN-FAIL: %s - at least one harness in this tree cannot be made to fail, so its green means nothing\n\n' "${SELFTEST:-missing}" >> $out ;;
           esac
           case "${CANDIDATE:-}" in
             success) POPSUM="$POPSUM one-candidate-or-refusal:ok" ;;
+            cancelled) POPSUM="$POPSUM one-candidate-or-refusal:not-judged"; BAD=1; printf '\nONE-CANDIDATE-OR-REFUSAL: not judged - the job was cancelled before it reported, so nothing here says whether a reader refuses an ambiguous candidate. Neither a red nor a pass.\n\n' >> $out ;;
             *) POPSUM="$POPSUM one-candidate-or-refusal:failed"; BAD=1; printf '\nONE-CANDIDATE-OR-REFUSAL: %s - a reader in this tree picks one of several candidates without refusing, so a row may be measuring a file nobody chose\n\n' "${CANDIDATE:-missing}" >> $out ;;
           esac
           # THE ENTRY POST-CONDITION DECIDES HERE, NOT THROUGH ITS EDGE. This job carries if: always(), so needs: never

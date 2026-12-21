@@ -111,7 +111,19 @@ case "$(w14)" in
 esac
 grep -q '^HOST-CHECKS: failure' "$tmp/aggregate.md" 2>/dev/null && ok "case 2: the artifact carries the HOST-CHECKS line naming the failure" || nok "case 2: the artifact has no HOST-CHECKS line, so the reader sees a red table with no reason for it"
 
-# Case 3: the job never reported - skipped, cancelled, or removed from needs. Silence is not a pass, and this is the
+# Case 2b: the job was CANCELLED. It started and stopped without a verdict - its own wall on a busy box is the usual
+# cause - and the gate has to say "not judged" rather than either "failed" (which sends a reader to a check that never
+# ran) or "missing" (which hides that it did start). Run 50891024823 is the case: host-checks was cancelled at 20m15s
+# against a 20-minute wall and the artifact read "the 49 text-side checks did not pass on this tree".
+run_block cancelled
+[ "$RC" -ne 0 ] && ok "case 2b: HOST=cancelled exits non-zero ($RC)" || nok "case 2b: HOST=cancelled exited 0, so an unjudged leg leaves the gate green"
+case "$(w14)" in
+  *host-checks:not-judged*) ok "case 2b: the W14 line names host-checks:not-judged" ;;
+  *) nok "case 2b: the W14 line does not name host-checks:not-judged: $(w14 | cut -c1-160)" ;;
+esac
+grep -q '^HOST-CHECKS: not judged' "$tmp/aggregate.md" 2>/dev/null && ok "case 2b: the artifact says not judged and not failed" || nok "case 2b: the artifact does not carry the not-judged sentence, so a cancelled leg still reads as a red check"
+
+# Case 3: the job never reported - skipped, or removed from needs. Silence is not a pass, and this is the
 # case that catches a workflow edit that drops host-checks from the aggregate's needs while leaving the branch in place.
 run_block unset
 [ "$RC" -ne 0 ] && ok "case 3: no HOST at all exits non-zero ($RC)" || nok "case 3: a missing host result exited 0, so a job that never ran counts as one that passed"
