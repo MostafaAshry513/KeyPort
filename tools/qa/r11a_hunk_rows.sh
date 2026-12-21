@@ -13,6 +13,13 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # The assertions read the server repo (git show HEAD:two.txt, git diff --cached and the file on disk), never the
 # pane's footer text: a footer saying "staged" is not evidence that anything was staged.
 #
+# ROWS NAVIGATE BY THE LABEL THE APP NAMES, NEVER BY COUNTING PRESSES. panelKey logs the row each key acted on
+# (MainActivity.kt:304-308, "panel key ... sel=<from>-><to> of <n> '<label>' -> <did>") and panel_goto reads that label
+# back one step at a time. A row that counts presses asserts a list shape it does not own, and the two lists here are not
+# the same shape: run 50773545175 pressed k,k,k,j and the ten-row git panel logged "sel=1->1 of 10 'Refresh' -> act",
+# so Enter landed on Refresh and no commit prompt opened, while the eighteen-row palette took the same keys to
+# 'Commit staged...' and passed on the same build. A row that needs to reach a particular row asks the app where it is.
+#
 # RECORD, and it invalidates rows that were already quoted as evidence: run 47631277682 (886b018) dispatched the
 # feature job and the control job together, and qa-multi.yml takes ONE build_run_id, so the control job downloaded the
 # FEATURE apk - both jobs report app-debug.apk 44,007,987 bytes, the same file. Every R11A-CTL-* row in that run was
@@ -287,7 +294,7 @@ panel_git() { palcmd "View: Git Panel"; sleep 3; }
 # nothing else, so no verdict here may rest on where the panel's selection was.
 panel_git
 if wait_panel_row pan0 entry_ok; then
-  key j; key j
+  if panel_goto 'two.txt'; then
   centry
   wait_pane pane1 || true; shot r11a-pane-panel
   PRE1=$(entry_ok pan0 && echo 1 || echo 0)
@@ -298,6 +305,10 @@ if wait_panel_row pan0 entry_ok; then
     resn PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 0 "pan0.xml, the dump taken after the chord, carries no panel row for two.txt (frame r11a-panel.png), so this arm cannot say whether the chord reached the panel at all; the pane title never appeared in ${PANEWAIT}s"
   else
     res PANEL-ROUTE "Ctrl+Enter on the panel row opened no staging pane: pane1.xml carries no 'stage a hunk' with the 'Enter stages this hunk' hint after the chord (frame r11a-pane-panel.png), on the identical keys and waits that opened the discard pane in DISCARD-ROUTE in the same arm (frame r11a-pane-discard.png)" 0 "pane1.xml, dumped every 2s for ${PANEWAIT}s after the chord, never carried a hunk-staging title; the panel's own row for two.txt was on screen before the keys were sent, ${ROWWAIT}s after it opened (pan0.xml, frame r11a-panel.png), so the panel was loaded and up when the chord arrived. Where its selection was, a dump cannot say: no node carries selected=true and the only focused node is the CodeEditor"
+  fi
+  else
+    resn PANEL-ENTRY "the git panel's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr" 0 "the panel rendered its row but the app never named it as the selection: $PANEL_GOTO_WHY (pan0.xml is the dump the panel wait took, before any key)"
+    resn PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 0 "the chord was never sent: $PANEL_GOTO_WHY, so nothing reached the panel's row and no pane could open"
   fi
 else
   resn PANEL-ENTRY "the git panel's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr" 0 "the git panel never rendered its own row for two.txt: dumped every 2s for ${ROWWAIT}s after it opened (pan0.xml), so the row had nothing to read and nothing was sent into the panel"
