@@ -46,11 +46,11 @@ jobs:
             echo "post mode needs a run id: the entries are verified against a run, and a missing run is not-certifiable rather than green" >&2
             exit 4
           fi
-          sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${{ inputs.run }}" --jq .head_sha)
-          if [ -z "$sha" ] || [ "$sha" = "null" ]; then
+          # ONE PROGRAM ANSWERS THIS FOR EVERY WRITER, so a third caller cannot invent a third meaning for the field.
+          sha=$(python3 tools/qa/run_commit.py "${{ inputs.run }}") || {
             echo "run ${{ inputs.run }} did not report the commit it checked out, so its tree cannot be hashed" >&2
             exit 4
-          fi
+          }
           echo "commit=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:

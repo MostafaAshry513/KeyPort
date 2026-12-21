@@ -1726,9 +1726,68 @@ POST_GREEN, POST_RED, POST_NOT_CERTIFIABLE = 0, 1, 4
 POST_TOKEN = {POST_GREEN: "green", POST_RED: "stale", POST_NOT_CERTIFIABLE: "not-certifiable"}
 
 
+def run_head_commit(run, repo=None, token=None, timeout=20):
+    """The commit a run reported it checked out - the only value an entry's run_commit may hold."""
+    repo = repo or os.environ.get("GITHUB_REPOSITORY")
+    token = token or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if not repo:
+        raise LedgerUnavailable("GITHUB_REPOSITORY is not set, so run %s cannot be resolved to a commit" % run)
+    if not token:
+        raise LedgerUnavailable("no GITHUB_TOKEN or GH_TOKEN here, so run %s cannot be resolved to a commit" % run)
+    url = "https://api.github.com/repos/%s/actions/runs/%s" % (repo, run)
+    req = urllib.request.Request(url, headers={"Authorization": "Bearer " + token,
+                                              "Accept": "application/vnd.github+json",
+                                              "X-GitHub-Api-Version": "2022-11-28",
+                                              "User-Agent": "keyport-gate-entry-check"})
+    try:
+        with urllib.request.build_opener(_StripAuthOnRedirect).open(req, timeout=timeout) as r:
+            body = r.read()
+    except urllib.error.HTTPError as e:
+        raise LedgerUnavailable("the GitHub API answered %s for run %s" % (e.code, run))
+    except (urllib.error.URLError, OSError) as e:
+        raise LedgerUnavailable("the GitHub API could not be reached for run %s (%s)" % (run, e))
+    try:
+        return json.loads(body.decode("utf-8")).get("head_sha") or ""
+    except ValueError:
+        raise LedgerUnavailable("the API answer for run %s was not JSON" % run)
+
+
+def run_commit_refusal(run, given, current_run=None, current_sha=None, run_head_at=None):
+    """Why a --run-commit may not be written, or None when it may.
+
+    run_commit is documented as "the commit the passing run checked out", and it is what lets a reader resolve the tree
+    a row ran on. Two writers filled it two ways: the entry workflow reads the cited run's own head_sha, while a job
+    certifying itself passes its own GITHUB_SHA - correct there, because the cited run IS that job. THE TWO CASES ARE
+    TOLD APART BY IDENTITY, NOT BY WORKFLOW NAME: when the cited run is the run doing the check, the checkout this job
+    made is that run's own, and it is accepted; any other pair names a tree the run never measured.
+
+    Nothing else in this file can catch that. The label is checked against the script's hash at run_commit, and a
+    refresh is normally authored at a commit where the script has not changed - gap_rows.sh is the same blob at both
+    ends of one real instance - so a wrong label is invisible exactly when it is wrong.
+    """
+    if not run or not given:
+        return None
+    current_run = current_run if current_run is not None else os.environ.get("GITHUB_RUN_ID")
+    current_sha = current_sha if current_sha is not None else os.environ.get("GITHUB_SHA")
+    if current_run and str(run) == str(current_run):
+        if current_sha and given != current_sha:
+            return ("run %s is this job, and this job checked out %s, so an entry written here cannot name %s: the "
+                    "label would name a tree the run never measured" % (run, current_sha[:12], given[:12]))
+        return None
+    fetch = run_head_at or run_head_commit
+    head = fetch(run)
+    if not head:
+        raise LedgerUnavailable("run %s did not report the commit it checked out" % run)
+    if given != head:
+        return ("run %s checked out %s, and --run-commit says %s: an entry cannot record bytes the run it certifies "
+                "never measured. Pass the run's own commit (%s) - the label is the tree, not the tree you are on"
+                % (run, head[:12], given[:12], head[:12]))
+    return None
+
+
 def post_check(workflow, path, scripts_dir=SCRIPTS, run=None, out=sys.stdout, ledger_at=None, build_at=None,
                rows_result=None, run_commit=None, today=None, sources_at=None, declared_at=None, product_at=None,
-               sha_of=None, excused_at=None):
+               sha_of=None, excused_at=None, run_head_at=None):
     """Verify every gate entry against the tree and against one run's own ledgers.
 
     Returns POST_GREEN (0), POST_RED (1) or POST_NOT_CERTIFIABLE (4). What is wrong with the record is red; what this run
@@ -1743,6 +1802,17 @@ def post_check(workflow, path, scripts_dir=SCRIPTS, run=None, out=sys.stdout, le
     sha_of = sha_of or sha256_of
     today = today or datetime.date.today().isoformat()
     run_commit = run_commit or os.environ.get("GITHUB_SHA")
+    # THE LABEL HAS TO BE THE RUN'S OWN TREE. Checked before anything is verified, because a refusal here is the
+    # difference between a record and a plausible-looking record: see run_commit_refusal for why no other check reaches
+    # it, and for how the self-certifying case is told apart from a refresh.
+    try:
+        refusal = run_commit_refusal(run, run_commit, run_head_at=run_head_at)
+    except LedgerUnavailable as ex:
+        print("gate entry: NOT CERTIFIABLE %s" % ex, file=out)
+        return POST_NOT_CERTIFIABLE
+    if refusal:
+        print("gate entry: REFUSED %s" % refusal, file=out)
+        return POST_RED
 
     def say(line):
         print(line, file=out)
@@ -2723,8 +2793,29 @@ def self_test():
         return trees["c1"] if str(sha) == "f" * 40 else trees.get(str(sha))
     post_entries = write("post_fail.json", [entry("a_rows.sh", script_sha256="1" * 64), entry("b_rows.sh")])
     buf = io.StringIO()
+    # THE LABEL IS THE RUN'S OWN TREE, AND THE SELF-CERTIFYING CASE IS ACCEPTED BY IDENTITY. Both directions here,
+    # because a refusal that also refuses a run certifying itself would break the one path that was always right.
+    got_ref = run_commit_refusal("77", "deadbeef" * 5, current_run=None, current_sha=None,
+                                 run_head_at=lambda r: "1234567" * 5 + "abc")
+    got_same = run_commit_refusal("77", "1234567" * 5 + "abc", current_run=None, current_sha=None,
+                                  run_head_at=lambda r: "1234567" * 5 + "abc")
+    got_self = run_commit_refusal("77", "abcdef1234567", current_run="77", current_sha="abcdef1234567",
+                                  run_head_at=lambda r: "should-not-be-asked")
+    got_self_bad = run_commit_refusal("77", "9999999", current_run="77", current_sha="abcdef1234567",
+                                      run_head_at=lambda r: "should-not-be-asked")
+    for _ok, _label in ((got_ref is not None and "never measured" in got_ref,
+                         'a run_commit that is not the cited run\'s own is refused, and says why'),
+                        (got_same is None, "the cited run's own commit is accepted"),
+                        (got_self is None and got_self_bad is not None,
+                         "a job certifying itself passes on its own checkout and is refused on any other commit")):
+        extra += 1
+        if not _ok:
+            print("FAIL %s" % _label)
+            fails += 1
+        else:
+            print("PASS %s" % _label)
     got = post_check(wf, post_entries, scripts_dir=sd, run="3", out=buf, ledger_at=ledger_at, build_at=build_at,
-                     run_commit="c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
+                     run_commit="c1", run_head_at=lambda r: "c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
                      product_at=post_products)
     body = buf.getvalue()
     extra += 1
@@ -2754,7 +2845,7 @@ def self_test():
                 "precondition_ids": []}
     buf = io.StringIO()
     got = post_check(wf, post_entries, scripts_dir=sd, run="1", out=buf, ledger_at=clean_ledger, build_at=build_at,
-                     run_commit="c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
+                     run_commit="c1", run_head_at=lambda r: "c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
                      product_at=post_products)
     body = buf.getvalue()
     extra += 1
@@ -2777,7 +2868,7 @@ def self_test():
                                   ("a missing id the table does not name", lambda sc: set(), False)):
         buf = io.StringIO()
         got = post_check(wf, post_entries, scripts_dir=sd, run="1", out=buf, ledger_at=short_ledger, build_at=build_at,
-                         run_commit="c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
+                         run_commit="c1", run_head_at=lambda r: "c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
                          product_at=post_products, excused_at=exc)
         body = buf.getvalue()
         extra += 1
@@ -2787,7 +2878,7 @@ def self_test():
     for name, led_fn, want_green in (("extra ids", extra_ledger, True), ("a missing declared id", short_ledger, False)):
         buf = io.StringIO()
         got = post_check(wf, post_entries, scripts_dir=sd, run="1", out=buf, ledger_at=led_fn, build_at=build_at,
-                         run_commit="c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
+                         run_commit="c1", run_head_at=lambda r: "c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
                          product_at=post_products)
         body = buf.getvalue()
         extra += 1
@@ -2804,7 +2895,7 @@ def self_test():
                                           entry("b_rows.sh")])
     buf = io.StringIO()
     got = post_check(wf, row_entries, scripts_dir=sd, run="1", out=buf, ledger_at=clean_ledger, build_at=build_at,
-                     run_commit="c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
+                     run_commit="c1", run_head_at=lambda r: "c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
                      product_at=post_products)
     body = buf.getvalue()
     extra += 1
@@ -2823,7 +2914,7 @@ def self_test():
 
     buf = io.StringIO()
     got = post_check(wf, post_entries, scripts_dir=sd, run="1", out=buf, ledger_at=clean_ledger, build_at=build_at,
-                     run_commit="c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
+                     run_commit="c1", run_head_at=lambda r: "c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
                      product_at=post_products)
     extra += 1
     if got != POST_GREEN or token_of(buf) != ["green"]:
@@ -2833,7 +2924,7 @@ def self_test():
         print("PASS the green path publishes verdict=green beside exit 0")
     buf = io.StringIO()
     got = post_check(wf, post_entries, scripts_dir=sd, run="3", out=buf, ledger_at=ledger_at, build_at=build_at,
-                     run_commit="c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
+                     run_commit="c1", run_head_at=lambda r: "c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
                      product_at=post_products)
     extra += 1
     if got != POST_RED or token_of(buf) != ["stale"]:
@@ -2842,7 +2933,7 @@ def self_test():
     else:
         print("PASS the stale path publishes verdict=stale beside exit 1")
     buf = io.StringIO()
-    got = post_check(wf, post_entries, scripts_dir=sd, run=None, out=buf, build_at=build_at, run_commit="c1",
+    got = post_check(wf, post_entries, scripts_dir=sd, run=None, out=buf, build_at=build_at, run_commit="c1", run_head_at=lambda r: "c1",
                      today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at, product_at=post_products)
     extra += 1
     if got != POST_NOT_CERTIFIABLE or token_of(buf) != ["not-certifiable"]:
@@ -2857,7 +2948,7 @@ def self_test():
     # "failure" for both.
     buf = io.StringIO()
     got = post_check(wf, post_entries, scripts_dir=sd, run="1", rows_result="cancelled", out=buf, build_at=build_at,
-                     run_commit="c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
+                     run_commit="c1", run_head_at=lambda r: "c1", today="2026-12-11", sources_at=sources_at, declared_at=gap_ids_at,
                      product_at=post_products)
     extra += 1
     if got != POST_NOT_CERTIFIABLE or token_of(buf) != ["not-certifiable"] or "cancelled" not in buf.getvalue():

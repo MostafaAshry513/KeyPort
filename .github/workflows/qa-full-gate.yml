@@ -548,8 +548,16 @@ jobs:
           set +e
           python3 tools/qa/gate_entry_check.py --self-test > /tmp/post.log 2>&1
           st=$?
+          # THE LABEL IS THE RUN'S OWN TREE, READ FROM THE RUN. This job is normally the run it certifies, where
+          # GITHUB_SHA and the run's answer are the same commit - but a refresh dispatched against another run's
+          # ledger is not that case, and there GITHUB_SHA named a tree the cited run never measured. One program
+          # answers it for every writer: tools/qa/run_commit.py, and gate_entry_check refuses a mismatch anyway.
+          RC=$(python3 tools/qa/run_commit.py "$GITHUB_RUN_ID") || {
+            echo "run $GITHUB_RUN_ID did not report the commit it checked out, so no entry can name a tree" >&2
+            exit 4
+          }
           python3 tools/qa/gate_entry_check.py --mode post --run "$GITHUB_RUN_ID" \
-            --rows-result "$ROWS_RESULT" --run-commit "$GITHUB_SHA" >> /tmp/post.log 2>&1
+            --rows-result "$ROWS_RESULT" --run-commit "$RC" >> /tmp/post.log 2>&1
           rc=$?
           # THE SELF-TEST DECIDES FIRST: a post verdict from a checker whose own cases cannot fail is not a verdict.
           [ "$st" = 0 ] || rc=$st
