@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 503 carry a guard, 259 derived, 244 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1554 rows below, 845 name a step, 16 say ambiguous with the rows that name the id and no step, 5 say CONFLICT, and 688 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1554 rows below, 853 name a step, 16 say ambiguous with the rows that name the id and no step, 5 say CONFLICT, and 680 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1536,19 +1536,19 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | UX2-MENUSCROLL | ux2_rows.sh | 164 | manual | - | MOPEN | - |
 | UX2-MENUSCROLL-PRE | ux2_rows.sh | 160 | asserting | - | MOPEN | - |
 | UX2-SETTINGS | ux2_rows.sh | 256 | manual | - | - | - |
-| W01 | gate_walk.sh | 149 | asserting | - | - | - |
+| W01 | gate_walk.sh | 149 | asserting | - | - | R20 |
 | W01-NODES | gate_walk.sh | 151 | asserting | - | - | R20 |
-| W02 | gate_walk.sh | 152 | asserting | - | - | - |
+| W02 | gate_walk.sh | 152 | asserting | - | - | R20 |
 | W02-NODES | gate_walk.sh | 154 | asserting | - | - | R20 |
-| W03 | gate_walk.sh | 155 | asserting | - | - | - |
+| W03 | gate_walk.sh | 155 | asserting | - | - | R20 |
 | W03-NODES | gate_walk.sh | 157 | asserting | - | - | R20 |
-| W04 | gate_walk.sh | 158 | asserting | - | - | - |
+| W04 | gate_walk.sh | 158 | asserting | - | - | R20 |
 | W04-NODES | gate_walk.sh | 160 | asserting | - | - | R20 |
-| W05 | gate_walk.sh | 170 | asserting | - | - | - |
+| W05 | gate_walk.sh | 170 | asserting | - | - | R20 |
 | W05-NODES | gate_walk.sh | 172 | asserting | - | - | R20 |
-| W06 | gate_walk.sh | 173 | asserting | - | - | - |
+| W06 | gate_walk.sh | 173 | asserting | - | - | R20 |
 | W06-NODES | gate_walk.sh | 176 | asserting | - | - | R20 |
-| W07 | gate_walk.sh | 177 | asserting | - | - | - |
+| W07 | gate_walk.sh | 177 | asserting | - | - | R20 |
 | W07-NODES | gate_walk.sh | 179 | asserting | - | - | R20 |
 | W08 | gate_walk.sh | 181 | asserting | - | - | - |
 | W08-SETTINGS-CLOSED | gate_walk.sh | 185 | asserting | - | - | - |
@@ -1559,7 +1559,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | W10-PTY-NONEWLINE | gate_walk.sh | 204 | manual | - | - | - |
 | W10-PTY-NONEWLINE | gate_walk.sh | 207 | asserting | - | - | - |
 | W10-PTY-NONEWLINE | gate_walk.sh | 215 | manual | - | - | - |
-| W11 | gate_walk.sh | 220 | asserting | - | - | - |
+| W11 | gate_walk.sh | 220 | asserting | - | - | R20 |
 | W11-NODES | gate_walk.sh | 222 | asserting | - | - | R20 |
 | W11-TERMINAL-CLOSED | gate_walk.sh | 218 | asserting | - | - | - |
 | W12 | gate_walk.sh | 229 | asserting | - | - | - |
