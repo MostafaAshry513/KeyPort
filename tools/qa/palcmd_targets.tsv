@@ -23,6 +23,14 @@ r11a_hunk_rows.sh	Terminal: SSH connect	Terminal: SSH connect
 r11a_hunk_rows.sh	Terminal: Close Terminal	Terminal: Close Terminal
 r11a_hunk_rows.sh	Remote: Browse Server Files (SFTP)	Remote: Browse Server Files (SFTP)
 r11a_hunk_rows.sh	View: Git Panel	View: Git Panel
+r11a_newfile_rows.sh	Terminal: SSH connect	Terminal: SSH connect
+r11a_newfile_rows.sh	Terminal: Close Terminal	Terminal: Close Terminal
+r11a_newfile_rows.sh	Remote: Browse Server Files (SFTP)	Remote: Browse Server Files (SFTP)
+r11a_newfile_rows.sh	View: Git Panel	View: Git Panel
+r11a_partial_rows.sh	Terminal: SSH connect	Terminal: SSH connect
+r11a_partial_rows.sh	Terminal: Close Terminal	Terminal: Close Terminal
+r11a_partial_rows.sh	Remote: Browse Server Files (SFTP)	Remote: Browse Server Files (SFTP)
+r11a_partial_rows.sh	View: Git Panel	View: Git Panel
 r12_kotlin_rows.sh	Terminal: SSH connect	Terminal: SSH connect
 r12_rows.sh	File: New File	File: New File
 r12_rows.sh	Terminal: SSH connect	Terminal: SSH connect

@@ -34,7 +34,7 @@
 # VERDICTS. PASS, FAIL, MANUAL, SKIP; MANUAL carries 'NO-SIGNAL:' at the front of its evidence, INVALID means the dump
 # was never certified, and either makes the run exit 2 rather than green. Exit 1 is a product red only.
 
-ROWS="R11A-NEW-STAGE R11A-NEW-REOPEN R11A-NEW-DISCARD R11A-NEW-CTL"
+ROWS="R11A-NEW-START R11A-NEW-STAGE R11A-NEW-REOPEN R11A-NEW-DISCARD R11A-NEW-CTL"
 PROBE_ROWS="ENV-KVM ENV-ADB ENV-SSHD"   # this script needs the runner's sshd, so it invokes three probes
 ALL_ROWS="$PROBE_ROWS $ROWS"
 
@@ -66,7 +66,7 @@ ctrl()  { kc $CTRL ${K[$1]}; }
 cshift(){ kc $CTRL $SHIFT ${K[$1]}; }
 centry(){ kc $CTRL ${K[enter]}; }
 alt()   { kc $ALT ${K[$1]}; }
-key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; adb shell input keyevent "$_k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; sleep 1; }
 alive() { adb shell pidof $PKG >/dev/null; }
@@ -76,6 +76,16 @@ logwait_new() { local i; for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/
 
 screen() { dump_to "$1" || return 1; grep -o 'text="[^"]*"' "$OUT/$1.xml" | sed 's/text="//;s/"$//'; }
 has() { grep -q "$1" "$OUT/$2.xml"; }
+# THE THREE HELPERS lib/ready.inc.sh NAMES IN ITS HEADER, defined here because no lib carries them: its
+# cold start calls texts() and tapt() (dismiss_welcome, the ANR retry) and its col() reads status(). A driver
+# that sources the lib without them calls a command that is not there, gets "command not found", and goes on
+# to measure a screen nobody read.
+texts() { screen "$1"; }
+status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }   # the editor status bar
+tapt() { # dumpname, ERE: a certified dump, then a tap on the first node whose text matches
+  texts "$1" >/dev/null || return 1
+  _anr_tap_text "$OUT/$1.xml" "$2" || return 1
+  sleep 1.5; return 0; }
 cnt() { printf '%s\n' "$1" | grep -o -- "$2" | wc -l; }   # `grep -o | wc -l`: a dump is one line, so -c answers 1 for anything
 rowdump() { # id dumpname what
   local id=$1 name=$2 what=$3 t
@@ -119,7 +129,22 @@ adb shell wm size 1604x720; adb shell wm density 280; sleep 4
 for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime"; done; sleep 2
 
 # The app's key, authorized on the throwaway sshd, and the shell the remote git commands ride on.
-fresh clear; sshkey_authorize; PUB="$SSHKEY_PUB"
+# ---- THE COLD START PROVES IT RAN, BEFORE ANY ROW READS A SCREEN. fresh() calls texts() and tapt() on its own paths
+# ---- (dismiss_welcome, the ANR retry) and its col() reads status(); a driver missing any of them gets "command not
+# ---- found" and carries on. So the three are required to exist, then exercised here: texts and status on the boot
+# ---- dump, dismiss_welcome through the lib's own path, and tapt on a node that is on screen.
+FRESHRC=0; fresh clear || FRESHRC=1
+MISSING_FN=""
+for fn in texts tapt status txt ctrl; do declare -F "$fn" >/dev/null || MISSING_FN="$MISSING_FN $fn"; done
+dismiss_welcome boot || true
+texts boot >/dev/null 2>&1; ST=$(status boot)
+BOOTTAP=0; tapt boottap 'Ln [0-9]+, Col' >/dev/null 2>&1 || BOOTTAP=1
+ST2=$(status boottap)
+res R11A-NEW-START "the cold start reached the editor, and the helpers its paths call all ran" \
+  $([ "$FRESHRC" = 0 ] && [ -z "$MISSING_FN" ] && [ -n "$ST" ] && [ "$BOOTTAP" = 0 ] && echo 1 || echo 0) \
+  "fresh clear rc=$FRESHRC (iterations $FRESH_ITERATIONS, ${FRESH_SECONDS}s); helpers undefined:[$MISSING_FN] (empty is what this row needs); status on the boot dump: '$ST'; tapt found and tapped a node=$([ "$BOOTTAP" = 0 ] && echo yes || echo no), status after the tap: '$ST2'; boot.xml boottap.xml"
+
+sshkey_authorize; PUB="$SSHKEY_PUB"   # the app is already up from the cold start above; one clear is enough
 res R11A-NEW-KEY "the app generated an ssh key for the test server" $([ -n "$PUB" ] && echo 1 || echo 0) "pub key present: $([ -n "$PUB" ] && echo yes || echo no)"
 markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3
 SSHOK=0; logwait_new "KeyPort : ssh: shell open" 30 || SSHOK=1
