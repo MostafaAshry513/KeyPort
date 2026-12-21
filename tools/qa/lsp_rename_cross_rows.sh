@@ -89,7 +89,7 @@ goto_greet() {
   txt "3"; key enter; sleep 3
   $ADB shell input keyevent 122; sleep 1
   for i in 1 2 3 4 5 6; do $ADB shell input keycombination ${K[right]}; sleep 0.2; done
-  for i in 1 2 3 4 5; do $ADB shell input keycombination $SHIFT 22; sleep 0.3; done
+  for i in 1 2 3 4 5; do $ADB shell input keycombination $SHIFT ${K[right]}; sleep 0.3; done
 }
 
 # THE APP'S OWN ANSWER, READ BEFORE ANYTHING IS TYPED. statusText() writes the line, the column and, when there is a
@@ -231,7 +231,7 @@ tapt g '^ *other\.py$'; sleep 5; shot f14-cross-ctl-open
 pull lib.py ctl-lib-before.py; pull other.py ctl-other-before.py; pull app.py ctl-app-before.py
 CL0=$(md5 "ctl-lib-before.py"); CO0=$(md5 "ctl-other-before.py"); CA0=$(md5 "ctl-app-before.py")
 $ADB shell input keyevent 122; sleep 1                      # Home, caret on 'x'
-$ADB shell input keycombination $SHIFT 22; sleep 1          # Shift+Right: select 'x'
+$ADB shell input keycombination $SHIFT ${K[right]}; sleep 1          # Shift+Right: select 'x'
 # THE CONTROL NEEDS ITS OWN PRECONDITION, BECAUSE ITS PASS IS 'NOTHING HAPPENED'. A caret that never reached 'x' also
 # writes no file, so without this the row passes on a rename of nothing at all.
 CSELWHY=$(caret_is cxctlcaret "Ln 1, Col 1" "(1 selected)")
@@ -282,7 +282,7 @@ REN=$(renamed_word); WORD=$(word_of "$REN")
 WORDOK=0; [ "$WORD" = greet ] && WORDOK=1
 T0=$(grep -c 'id=rename.tabs' "$OUT/logcat-full.txt" || true)
 LTAB=$(grep 'id=rename.tabs' "$OUT/logcat-full.txt" | tail -1)
-$ADB shell input keycombination $CTRL 61; sleep 3           # Ctrl+Tab: back to lib.py's tab
+$ADB shell input keycombination $CTRL ${K[tab]}; sleep 3           # Ctrl+Tab: back to lib.py's tab
 shot f14-tab-switched
 $ADB shell input keycombination $CTRL 47; sleep 6           # Ctrl+S on that tab
 pull lib.py tab-lib-after.py
