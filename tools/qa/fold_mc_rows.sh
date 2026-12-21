@@ -145,13 +145,15 @@ DOCW=""
 # needs it, and a new id would only duplicate the sentence in a table that already names the grant it depends on.
 
 ctrl bsl; sleep 2; ctrl 1
-# SP14 fold lines 4-7 (primary on 4), Ctrl+Alt+Down: new caret on visible line 8, fold stays
-unfoldall; goto 4; foldk; sleep 1; shot sp14a; calt down; sleep 1; shot sp14; ST=$(status sp14s)
-res SP14 "fold lines 4-7, primary on 4, Ctrl+Alt+Down: caret goes to visible line 8 (status '$ST', expect Ln 8)" $([ "$ST" = "Ln 8, Col 1" ] || echo "$ST" | grep -q "Ln 8," && echo 1 || echo 0) "see sp14a.png (folded) sp14.png (after)"
-# SP15 carets on 5 and 6, then fold via the palette command, type Z
-key esc; unfoldall; goto 5; calt down; shot sp15a; palcmd "Fold: Fold Block At Caret"; sleep 1; shot sp15b; txt "Z"; sleep 1; shot sp15; unfoldall; sleep 1; texts sp15x >/dev/null
-Z=$(grep -o 'Z        item = 1\|Z        b = 2\|Z        return item + b' $OUT/sp15x.xml | wc -l)
-res SP15 "carets on 5 and 6, fold block at line 4 via palette, type Z: hidden lines 5-7 unchanged (Z hidden-line nodes $Z, expect 0)" $([ "$Z" = 0 ] && echo 1 || echo 0) "see sp15a/b/sp15.png"
+# TWO ROWS USED TO BE HERE AND THEY WERE DELETED, NOT RENAMED. SP14 and SP15 asserted the fold-and-caret
+# measurements this block still sets up, and split_rows.sh asserts the same two things as SPLIT-FOLD-14 and
+# SPLIT-FOLD-15. The ids differed and the code did not: this script opens the split with `ctrl bsl; ctrl 1`
+# on the line above, which is the same two commands split_rows.sh:149 and :244 use, so both scripts fold in
+# the same pane through the same key and read the same status line. One id per distinct code path means one
+# id here, and the measurement is the one split_rows.sh already owns. The comment there used to say these
+# rows ran "in a single pane", which is what let the duplicate survive: this script opens a split too. If a
+# fold row is ever wanted from the multi-caret script, it has to measure something this block does not - not
+# restate it under a second name.
 fresh; ctrl p; sleep 3; txt "zzime"; sleep 1; key down; key enter; sleep 5   # clean session: untouched 14-line fixture
 # IME-MC: carets on lines 5 and 6, type x on the SOFT keyboard: x must land at both carets
 key esc; unfoldall; goto 5; sleep 1

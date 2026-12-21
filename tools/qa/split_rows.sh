@@ -186,9 +186,12 @@ ctrl 1; goto 32; shot sp9-split-wrapoff; wrapk; goto 32; shot sp9-split-wrapon
 resm SP9 "split x RTL long line (line 32 of sp.py): Arabic glyphs drawn in both panes with wrap off (sp9-split-wrapoff.png) and wrapped on 2+ rows with wrap on (sp9-split-wrapon.png)" 1 "see sp9-*.png"
 wrapk
 
-# SPLIT-FOLD-14 and SPLIT-FOLD-15 ARE THIS SCRIPT'S OWN IDS. They used to emit SP14/SP15, which fold_mc_rows.sh also emits for
-# the same assertions in a single pane, so one id could red from two scripts and a per-id report could not say which. The
-# assertion here is the fold taken with a split open (Ctrl+B opened it above, ctrl 1/2 pick the pane), and the claim says so.
+# SPLIT-FOLD-14 and SPLIT-FOLD-15 ARE THIS SCRIPT'S OWN IDS, AND THEY ARE THE ONLY ONES. They used to emit SP14/SP15, which
+# fold_mc_rows.sh emitted for the same two assertions, so one id could red from two scripts and a per-id report could not say
+# which. The duplicate was deleted at its source in fold_mc_rows.sh: that script opens a split with the same `ctrl bsl; ctrl 1`
+# this file uses (fold_mc_rows.sh:147), so the two were the same code path under two names, not a single-pane and a split-pane
+# pair. This comment used to say "in a single pane", which was wrong and is why the duplicate survived. The assertion here is
+# the fold taken with a split open (Ctrl+B opened it above, ctrl 1/2 pick the pane), and the claim says so.
 # SPLIT-FOLD-14 fold lines 4-7 (primary on 4), Ctrl+Alt+Down: new caret on visible line 8, fold stays
 wrapk; sleep 1; unfoldall; goto 4; foldk; sleep 0.5; texts t14 >/dev/null; grep -q 'Turn off word wrap' $OUT/t14.xml && { wrapk; sleep 1; goto 4; foldk; }; sleep 1; shot sp14a; calt down; sleep 1; shot sp14; ST=$(status sp14s)
 res SPLIT-FOLD-14 "in the split, fold lines 4-7, primary on 4, Ctrl+Alt+Down: caret goes to visible line 8 (status '$ST', expect Ln 8)" $([ "$ST" = "Ln 8, Col 1" ] || echo "$ST" | grep -q "Ln 8," && echo 1 || echo 0) "see sp14a.png (folded) sp14.png (after)"

@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 507 carry a guard, 259 derived, 248 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1583 rows below, 1126 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 443 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1581 rows below, 1126 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 441 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -573,7 +573,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 84 | manual | - | AFG | - |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 90 | asserting | - | AFG | - |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 91 | asserting | - | AFG | - |
-| FOLD-SCROLL | fold_mc_rows.sh | 264 | manual | - | - | - |
+| FOLD-SCROLL | fold_mc_rows.sh | 266 | manual | - | - | - |
 | FOLD0 | fold_rows.sh | 247 | asserting | - | AFG (proximity) | R13 |
 | FOLD1 | fold_rows.sh | 254 | asserting | - | AFG (proximity) | R13 |
 | FOLD10 | fold_rows.sh | 308 | asserting | - | - | R13 |
@@ -594,7 +594,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | FOLD7 | fold_rows.sh | 288 | asserting | - | - | R13 |
 | FOLD8 | fold_rows.sh | 294 | asserting | - | - | R13 |
 | FOLD9 | fold_rows.sh | 299 | asserting | - | - | R13 |
-| FR-MC | fold_mc_rows.sh | 283 | asserting | - | - | - |
+| FR-MC | fold_mc_rows.sh | 285 | asserting | - | - | - |
 | G0 | qa_guest2.sh | 78 | asserting | - | - | - |
 | G0 | qa_guest2.sh | 79 | asserting | - | - | - |
 | G0b | qa_guest2.sh | 83 | asserting | - | - | - |
@@ -656,17 +656,17 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GAP-WELCOME-RELAUNCH-NEVER | gap_rows.sh | 395 | asserting | - | WA1 | - |
 | GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 412 | manual | - | PALLEFT | - |
 | GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 414 | asserting | - | WC1 | - |
-| GIT-SCROLL | split_rows.sh | 259 | manual | - | - | F12 |
-| GIT-WRAP | split_rows.sh | 264 | manual | - | - | F12 |
-| GIT-WRAP-CLIP | split_rows.sh | 327 | manual | - | - | F12 |
-| GIT-WRAP-PERF | split_rows.sh | 294 | asserting | - | - | F12 |
-| GIT-WRAP-PERF | split_rows.sh | 296 | manual | - | - | F12 |
-| GIT-WRAP-PERF-1000 | split_rows.sh | 311 | asserting | - | - | F12 |
-| GIT-WRAP-PERF-1000 | split_rows.sh | 313 | manual | - | - | F12 |
-| GIT-WRAP-PERF-ABS | split_rows.sh | 321 | asserting | - | - | F12 |
-| GIT-WRAP-PERF-ABS | split_rows.sh | 323 | manual | - | - | F12 |
-| GIT-WRAP-PERF-CTRL | split_rows.sh | 281 | control | - | - | F12 |
-| GIT-WRAP-PERF-FLOOR | split_rows.sh | 291 | asserting | - | - | F12 |
+| GIT-SCROLL | split_rows.sh | 262 | manual | - | - | F12 |
+| GIT-WRAP | split_rows.sh | 267 | manual | - | - | F12 |
+| GIT-WRAP-CLIP | split_rows.sh | 330 | manual | - | - | F12 |
+| GIT-WRAP-PERF | split_rows.sh | 297 | asserting | - | - | F12 |
+| GIT-WRAP-PERF | split_rows.sh | 299 | manual | - | - | F12 |
+| GIT-WRAP-PERF-1000 | split_rows.sh | 314 | asserting | - | - | F12 |
+| GIT-WRAP-PERF-1000 | split_rows.sh | 316 | manual | - | - | F12 |
+| GIT-WRAP-PERF-ABS | split_rows.sh | 324 | asserting | - | - | F12 |
+| GIT-WRAP-PERF-ABS | split_rows.sh | 326 | manual | - | - | F12 |
+| GIT-WRAP-PERF-CTRL | split_rows.sh | 284 | control | - | - | F12 |
+| GIT-WRAP-PERF-FLOOR | split_rows.sh | 294 | asserting | - | - | F12 |
 | GITCMD-AMEND | gitcmd_rows.sh | 289 | manual | - | HEADHAS (proximity) | F12 |
 | GITCMD-AMEND | gitcmd_rows.sh | 298 | asserting | - | HEADHAS (proximity) | F12 |
 | GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 310 | manual | - | - | F12 |
@@ -747,18 +747,18 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | IM-OVERLAY | ime_overlay_rows.sh | 116 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 119 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 126 | asserting | - | - | - |
-| IME-KEYS | fold_mc_rows.sh | 184 | manual | - | - | - |
-| IME-KEYS | fold_mc_rows.sh | 186 | asserting | - | - | - |
-| IME-MC | fold_mc_rows.sh | 163 | asserting | - | - | - |
-| IME-MC | fold_mc_rows.sh | 166 | asserting | - | - | - |
-| IME-MC2 | fold_mc_rows.sh | 203 | asserting | - | - | - |
-| IME-MC2 | fold_mc_rows.sh | 205 | manual | - | - | - |
-| IME-MC2 | fold_mc_rows.sh | 208 | manual | - | - | - |
-| IME-STALE-COMPOSE | fold_mc_rows.sh | 249 | asserting | - | - | - |
-| IME-STALE-HIDE | fold_mc_rows.sh | 242 | asserting | - | - | - |
-| IME-STALE-KBKEYS | fold_mc_rows.sh | 245 | asserting | - | - | - |
-| IME-STALE-TYPE | fold_mc_rows.sh | 228 | asserting | - | - | - |
-| IME-TAB | fold_mc_rows.sh | 191 | manual | - | - | - |
+| IME-KEYS | fold_mc_rows.sh | 186 | manual | - | - | - |
+| IME-KEYS | fold_mc_rows.sh | 188 | asserting | - | - | - |
+| IME-MC | fold_mc_rows.sh | 165 | asserting | - | - | - |
+| IME-MC | fold_mc_rows.sh | 168 | asserting | - | - | - |
+| IME-MC2 | fold_mc_rows.sh | 205 | asserting | - | - | - |
+| IME-MC2 | fold_mc_rows.sh | 207 | manual | - | - | - |
+| IME-MC2 | fold_mc_rows.sh | 210 | manual | - | - | - |
+| IME-STALE-COMPOSE | fold_mc_rows.sh | 251 | asserting | - | - | - |
+| IME-STALE-HIDE | fold_mc_rows.sh | 244 | asserting | - | - | - |
+| IME-STALE-KBKEYS | fold_mc_rows.sh | 247 | asserting | - | - | - |
+| IME-STALE-TYPE | fold_mc_rows.sh | 230 | asserting | - | - | - |
+| IME-TAB | fold_mc_rows.sh | 193 | manual | - | - | - |
 | INDENT-SEL-CONTROL | indent_sel_rows.sh | 51 | asserting | - | - | F10 |
 | INDENT-SEL-NOSEL | indent_sel_rows.sh | 66 | asserting | - | - | F10 |
 | INDENT-SEL-SHIFTTAB | indent_sel_rows.sh | 60 | asserting | - | - | F10 |
@@ -837,7 +837,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MB2 | qa_touch.sh | 785 | asserting | - | - | UX1 |
 | MB3-CLOSE | qa_touch.sh | 799 | asserting | - | - | F06 |
 | MB3-OPEN | qa_touch.sh | 794 | asserting | - | - | F06 |
-| MC-SCROLL | fold_mc_rows.sh | 257 | asserting | - | - | - |
+| MC-SCROLL | fold_mc_rows.sh | 259 | asserting | - | - | - |
 | MD-IMG-CONTROL | md_image_rows.sh | 177 | asserting | - | - | F16 |
 | MD-IMG-DRAWN | md_image_rows.sh | 181 | asserting | - | - | F16 |
 | MD-IMG-ESC | md_image_rows.sh | 203 | asserting | - | - | F16 |
@@ -1326,8 +1326,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | REVERT-REFUSE | revert_rows.sh | 221 | manual | - | - | F01 |
 | REVERT-REFUSE | revert_rows.sh | 227 | asserting | - | - | F01 |
 | ROWHEIGHT | diff_frames.sh | 319 | asserting | - | - | F12 |
-| RT-MC | split_rows.sh | 218 | asserting | - | - | R07 |
-| RT-MC-LTR | split_rows.sh | 228 | asserting | - | - | R07 |
+| RT-MC | split_rows.sh | 221 | asserting | - | - | R07 |
+| RT-MC-LTR | split_rows.sh | 231 | asserting | - | - | R07 |
 | RT5 | qa_features.sh | 166 | asserting | - | - | - |
 | RT6 | qa_features.sh | 169 | asserting | - | - | - |
 | SA2-NOOP | save_all_rows.sh | 180 | asserting | - | NAMED (proximity) | F19 |
@@ -1364,19 +1364,17 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SETTINGS-IME-TERM-VIS | stack_restore_rows.sh | 421 | manual | - | TSET (proximity) | F17b |
 | SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 740 | manual | - | PR (proximity) | F17b |
 | SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 742 | asserting | - | PR (proximity) | F17b |
-| SH-1-key | split_rows.sh | 351 | manual | - | - | F06 |
-| SH-1-ssh | split_rows.sh | 348 | asserting | - | - | F06 |
-| SH-2 | split_rows.sh | 345 | asserting | - | - | F06 |
-| SHIM | split_rows.sh | 338 | asserting | - | - | F06 |
+| SH-1-key | split_rows.sh | 354 | manual | - | - | F06 |
+| SH-1-ssh | split_rows.sh | 351 | asserting | - | - | F06 |
+| SH-2 | split_rows.sh | 348 | asserting | - | - | F06 |
+| SHIM | split_rows.sh | 341 | asserting | - | - | F06 |
 | SP1 | split_rows.sh | 146 | asserting | - | - | R06 |
-| SP10 | split_rows.sh | 254 | manual | - | - | R06 |
+| SP10 | split_rows.sh | 257 | manual | - | - | R06 |
 | SP11 | split_rows.sh | 182 | asserting | - | - | R06 |
-| SP12 | split_rows.sh | 248 | asserting | - | - | R06 |
-| SP12pre | split_rows.sh | 241 | asserting | - | - | R06 |
+| SP12 | split_rows.sh | 251 | asserting | - | - | R06 |
+| SP12pre | split_rows.sh | 244 | asserting | - | - | R06 |
 | SP13 | split_rows.sh | 178 | asserting | - | - | R06 |
-| SP14 | fold_mc_rows.sh | 150 | asserting | - | - | - |
-| SP15 | fold_mc_rows.sh | 154 | asserting | - | - | - |
-| SP16 | split_rows.sh | 331 | manual | - | - | R06 |
+| SP16 | split_rows.sh | 334 | manual | - | - | R06 |
 | SP2 | split_rows.sh | 150 | asserting | - | - | R06 |
 | SP3 | split_rows.sh | 154 | manual | - | - | R06 |
 | SP4 | split_rows.sh | 156 | manual | - | - | R06 |
@@ -1386,8 +1384,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SP8 | split_rows.sh | 174 | asserting | - | - | R06 |
 | SP9 | split_rows.sh | 186 | manual | - | - | R06 |
 | SPISO | split_rows.sh | 167 | asserting | - | - | R06 |
-| SPLIT-FOLD-14 | split_rows.sh | 194 | asserting | - | - | R13 |
-| SPLIT-FOLD-15 | split_rows.sh | 198 | asserting | - | - | R13 |
+| SPLIT-FOLD-14 | split_rows.sh | 197 | asserting | - | - | R13 |
+| SPLIT-FOLD-15 | split_rows.sh | 201 | asserting | - | - | R13 |
 | SUB-BACK | subfolder_back_to_root.sh | 249 | asserting | - | - | R18 |
 | SUB-OPEN | subfolder_switch.sh | 232 | asserting | - | - | R18 |
 | SUB-SWITCH | subfolder_switch.sh | 254 | asserting | - | - | R18 |
