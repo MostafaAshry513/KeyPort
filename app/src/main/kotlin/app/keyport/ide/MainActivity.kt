@@ -2010,8 +2010,15 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             if (err.isNotEmpty()) Text(err, color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
             if (note.isNotEmpty()) Text(note, color = Pal.dim, fontSize = 11.sp, modifier = Modifier.padding(10.dp))
             val list = changes
-            if (err.isEmpty() && list != null) {
-                if (list.isEmpty()) Text("Clean working tree", color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+            // THE COMMIT ROW IS ON SCREEN BEFORE THE INDEX IS READ, AND IT HAS TO BE. The row a key sequence reaches is
+            // whichever rows exist at that instant, and the status call runs off the UI thread over SFTP: measured at
+            // six to eight seconds on the palette route in run 50747346124, where the panel was opened at 07:06:44 and
+            // the file row was on screen by 07:06:52. While it was in flight this panel had ONE row, Refresh, so
+            // k/k/k/j - the sequence that reaches the commit row on a loaded panel - landed on Refresh, whose action
+            // reloads a list that was already loading. Enter therefore changed nothing at all and the two dumps either
+            // side of it were byte-identical, which reads like a dead row and is really a row that was not there yet.
+            // Committing the index does not depend on the list, so this row no longer waits for it.
+            if (err.isEmpty()) {
                 PanelRow("Commit staged...", "") {
                     promptInput("Commit message") { msg ->
                         Thread({
@@ -2020,6 +2027,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                         }, "git-commit").start()
                     }
                 }
+            }
+            // AND THE PANEL SAYS WHY THE FILES ARE NOT THERE YET, as text rather than a row: a row would move every
+            // index below it for as long as the load lasts, which is the defect above in a second form.
+            if (err.isEmpty() && list == null) {
+                Text("Reading the index...", color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+            }
+            if (err.isEmpty() && list != null) {
+                if (list.isEmpty()) Text("Clean working tree", color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     for (i in list.indices) {
                         val c = list[i]
