@@ -22,7 +22,7 @@ adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 F5=135; CTRL=113
-declare -A K=([j]=38 [a]=29)
+declare -A K=([j]=38 [a]=29 [o]=43)
 key()   { adb shell input keyevent "$1"; sleep 0.6; }
 ctrl()  { adb shell input keycombination $CTRL "${K[$1]}"; sleep 1; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
@@ -35,6 +35,9 @@ anr_suppress "$OUT" setup || true   # SOURCING THE LIB IS NOT SETUP: without thi
 # alive() IS PART OF row_cells.inc.sh's CONTRACT AND IS NOT IN IT - res() and resn() call it to tell a dead app
 # from a row that measured nothing. Without it every row here answers 127 and writes NO-SIGNAL.
 alive() { adb shell pidof $PKG >/dev/null; }
+# lib/doc_open.inc.sh IS SOURCED AND NO LONGER USED BY THIS ROW, which is stated rather than left to be discovered: this
+# was its only caller, the picker route above replaced it, and helper_defs_check reds an include that no script sources.
+# Deleting the lib is a decision for the parent, not a side effect of this change, so it stays sourced until that call.
 . "$(dirname "$0")/lib/doc_open.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"   # text_attrs_node(): the pane's text, quote-aware, and which attribute it came from
 # THE PANE'S TEXT IS READ THROUGH lib/text_attrs.inc.sh, NOT BY A COPY OF THE NODE PATTERN. The copy that stood here
@@ -52,20 +55,37 @@ for i in 1 2 3; do adb shell input tap 400 600; sleep 1; done
 
 printf 'echo RUN-V1\n' > "$OUT/kp_run.sh"
 # THE FIXTURE IS A STEP WITH ITS OWN EVIDENCE, and the push is no longer silent: `> /dev/null 2>&1` hid the one failure
-# that makes the row unmeasurable, and doc_open_file's first branch would then have named the missing file as the reason.
+# that makes the row unmeasurable - a file that never reached the device reads exactly like a picker that did not offer it.
 if ! adb push "$OUT/kp_run.sh" /sdcard/Download/kp_run.sh > "$OUT/tl-push.txt" 2>&1; then
   row="| TERM-RUN-LOCAL | F5 runs the open script in the local shell | NO-SIGNAL: the fixture could not be pushed to the device, so there was nothing to open (tl-push.txt) | tl-push.txt |"
   echo "$row" >> "$OUT/results.md"; echo "$row"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2
 fi
-# THE REASON SURVIVES THE CALL. `OPEN=$(doc_open_file ...)` ran the lib in a command substitution, so DOC_OPEN_WHY was set
-# inside a subshell and thrown away - and doc_open_why then printed its default, "the app never reached the editor", for
-# every failure, including a missing fixture and a read grant that never arrived. That default is what a control leg
-# reported on a green build (one NO-SIGNAL row, no cause). Redirecting the call's output to a file keeps the reason in
-# this shell, so the cell names the failure the lib actually recorded.
-if ! doc_open_file kp_run.sh text/x-sh 25 > "$OUT/tl-open.xml"; then
-  row="| TERM-RUN-LOCAL | F5 runs the open script in the local shell | NO-SIGNAL: $(doc_open_why) | tl-open.xml |"
+# THE FILE IS OPENED THE WAY A USER OPENS ONE. The route here was a VIEW intent carrying a content:// URI, started from
+# adb shell, and run 50790880303 measured what it produces: "the document kp_run.sh never appeared in a dump 25s after the
+# VIEW intent". Two mechanisms can produce that and a device dump cannot tell them apart - the shell cannot delegate a URI
+# grant it does not itself hold, or the app does not open a document handed to it by another app. This row does not need
+# to tell them apart, because its subject is F5 on a local file: a user reaches that file through the app's own Open
+# picker (Ctrl+O), and the picker route is proven on the same build - restore_enc's R-ENC-16LE-OPEN opens a local file
+# through it in the same run. The VIEW-intent question, if it is one, is a question about the app and belongs in a row
+# about the app rather than folded into this one.
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/kp_run.sh >/dev/null 2>&1; sleep 2
+adb shell am force-stop com.google.android.documentsui
+ctrl o; sleep 4
+open_failed() { # reason
+  row="| TERM-RUN-LOCAL | F5 runs the open script in the local shell | NO-SIGNAL: $1 | tl-open.xml |"
   echo "$row" >> "$OUT/results.md"; echo "$row"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2
-fi
+}
+dump tl-open >/dev/null || open_failed "the picker's screen could not be read after Ctrl+O, so nothing was tapped"
+_anr_tap_text "$OUT/tl-open.xml" '^kp_run\.sh$' || {
+  # The picker can open on Recents or on another root, where a Downloads file is never listed. Two taps back to
+  # Downloads and the same look again, the fallback restore_enc's saf_open carries for the same reason.
+  dump tl-roots >/dev/null && _anr_tap_text "$OUT/tl-roots.xml" 'Show roots|Open drawer|Navigate up' || true
+  dump tl-dl >/dev/null && _anr_tap_text "$OUT/tl-dl.xml" '^Downloads$' || true
+  sleep 2; dump tl-open >/dev/null || true
+  _anr_tap_text "$OUT/tl-open.xml" '^kp_run\.sh$' || open_failed "the Open picker never showed kp_run.sh, in Downloads or after switching to it (tl-open.xml is the last screen the picker had)"
+}
+sleep 4; dump tl-open >/dev/null || open_failed "no dump after tapping kp_run.sh in the picker"
+grep -q 'kp_run\.sh' "$OUT/tl-open.xml" || open_failed "the picker was tapped but the editor shows no kp_run.sh tab (tl-open.xml)"
 
 key $F5; sleep 5
 V1=$(node_text tl-v1)
