@@ -209,25 +209,27 @@ openfile() { # name
 openfile log.txt
 
 # ===== the log list: the newest commit as the server names it, and the order behind it =====
+# THE ROWS ARE THE EVIDENCE, NOT THE LIST'S TITLE. These two rows first gated on a header line ("<n> commits (Enter
+# shows the commit)"). The list paints that title where a dump does not carry it: on build 50671819425 glog.xml held
+# both commit lines, in git's order, and both rows still reported NO-SIGNAL about a title they could not read. A gate on
+# something the screen does not expose measures the row's own expectation, not the build. The gate is the dump being
+# non-empty, and the commit lines are what the verdict rests on - which is what reds a build whose list drops or
+# reorders them.
 markl; palcmd "Git: Browse Log (Enter shows commit)"; sleep 4; hidekb; dump glog; shot gitcmd-log
-INFO=$(texts glog | grep -m1 -E '^[0-9]+ commits' || true)
 LNEW=$(line_count glog "$NEWEST")
 LOLD=$(line_count glog "$OLDER")
-if [ ! -s "$OUT/glog.xml" ] || ! grep -q 'commits' "$OUT/glog.xml"; then
-  resn GITCMD-LOG-NEWEST "the log list names the newest commit as the server does (hash, date, author, subject)" "glog.xml carries no list header, so the list was never read; expected line '$NEWEST'"
-  resn GITCMD-LOG-ORDER "the log list shows the previous commit as the second entry, not the first" "glog.xml carries no list header, so the order was never read; expected second line '$OLDER'"
+FIRSTLINE=$(texts glog | grep -F -n "$NEWEST" | head -1 | cut -d: -f1)
+OLDLINE=$(texts glog | grep -F -n "$OLDER" | head -1 | cut -d: -f1)
+if [ ! -s "$OUT/glog.xml" ]; then
+  resn GITCMD-LOG-NEWEST "the log list names the newest commit as the server does (hash, date, author, subject)" "glog.xml is empty, so the screen after the log command was never read; expected line '$NEWEST'"
+  resn GITCMD-LOG-ORDER "the log list shows the previous commit as the second entry, not the first" "glog.xml is empty, so the order was never read; expected second line '$OLDER'"
 else
-  # The count in the header is structural: it is the server's own commit count, not a literal, so adding a commit to
-  # the fixture cannot red this row for the wrong reason and a list that drops commits does red it.
-  HDR_OK=$(gitcmd_count_ok "$INFO" "$NCOMMITS")
-  res GITCMD-LOG-NEWEST "the log list names the newest commit exactly as the server does ('$NEWEST'), and its header counts the server's $NCOMMITS commits" \
-    $( [ "$(gitcmd_line_ok "$LNEW" "$NEWEST")" = 1 ] && [ "$HDR_OK" = 1 ] && echo 1 || echo 0 ) \
-    "glog.xml: '$NEWEST' x$LNEW; header ${INFO:-none}; server: $NCOMMITS commits, HEAD $HEAD_H"
+  res GITCMD-LOG-NEWEST "the log list names the newest commit exactly as the server does ('$NEWEST'); the row lines are the evidence and no list title is read, because the title is painted where a dump does not carry it" \
+    $(gitcmd_line_ok "$LNEW" "$NEWEST") \
+    "glog.xml: '$NEWEST' x$LNEW; server: HEAD $HEAD_H, $NCOMMITS commits"
   # Order, not presence: the older commit must be in the list, and the list must not be showing it as the newest row.
   # The first row is the one under the selection, which the dump marks by the row's own text order; the row asserts the
   # older line is present AND the newest line appears before it in the dump.
-  FIRSTLINE=$(texts glog | grep -F -n "$NEWEST" | head -1 | cut -d: -f1)
-  OLDLINE=$(texts glog | grep -F -n "$OLDER" | head -1 | cut -d: -f1)
   ORDER_OK=0
   if [ "$(gitcmd_line_ok "$LOLD" "$OLDER")" = 1 ] && [ "$(gitcmd_order_ok "$FIRSTLINE" "$OLDLINE")" = 1 ]; then ORDER_OK=1; fi
   res GITCMD-LOG-ORDER "the log list shows the previous commit ('$OLDER') after the newest one, in git's own order" "$ORDER_OK" \
@@ -329,6 +331,10 @@ fi
 # The fixture gets three branches to delete, each for a different reason: a merged one (-d works), one that carries a
 # commit HEAD does not have (-d refuses, so the arm is what the second press is for), and one that tracks a branch on the
 # bare remote (deleting it here must not touch the server).
+# trk is cut from the CHECKED-OUT branch, not from HEAD-as-it-happens-to-be: the line above leaves HEAD on unm, and a
+# trk built from unm carries a commit HEAD does not have, so the app takes the armed-unmerged path and the upstream
+# case is never reached (build 50671819425: result=armed-unmerged unmerged=1 upstream=origin/trk). A fixture that
+# makes the product answer a different question than the row asks is the row's defect, not the product's.
 BR_HEAD=$(SRV rev-parse --abbrev-ref HEAD 2>/dev/null)
 sudo -u qa bash -c '
   set -e
@@ -337,7 +343,7 @@ sudo -u qa bash -c '
   git checkout -q -B unm HEAD
   printf "unmerged\n" > unm.txt
   git add unm.txt && git commit -qm "unmerged commit GITCMD46"
-  git checkout -q -B trk HEAD
+  git checkout -q -B trk '"$BR_HEAD"'
   git push -q -u origin trk
   git checkout -q '"$BR_HEAD"'
 ' >/dev/null 2>&1
@@ -417,7 +423,10 @@ res GITCMD-UNDO-COMMIT "undoing the last commit takes the commit back (count $CN
 # CASE 2, a commit that is already on the server. The undo still runs, and it leaves the branch one commit BEHIND its
 # upstream - the divergence the warning is about, counted on the server rather than taken from the app's words.
 undo_setup "gitcmd undo pushed GITCMD48" six
-sudo -u qa bash -c 'cd /home/qa/gitcmd && git push -q origin HEAD' >/dev/null 2>&1
+# -f, and only here: this bare remote is the throwaway fixture. The amend rows above rewrote a commit that was already
+# published, so the branch has diverged from origin and a plain push is non-fast-forward - which is how this row came
+# back NO-SIGNAL with rev-list @{u}..HEAD = 2 on build 50671819425.
+sudo -u qa bash -c 'cd /home/qa/gitcmd && git push -q -f origin HEAD' >/dev/null 2>&1
 AHEAD_B=$(SRV rev-list --count '@{u}..HEAD' 2>/dev/null)
 if [ "${AHEAD_B:-x}" != 0 ]; then
   resn GITCMD-UNDO-COMMIT-PUSHED "undoing a commit that is already on the server still takes it back, and the branch is left one commit behind its upstream" \
@@ -481,14 +490,27 @@ fi
 # really failed rather than being made to look as if it had.
 sudo -u qa bash -c 'rm -rf /home/qa/notarepo && mkdir -p /home/qa/notarepo && printf "not a repo\n" > /home/qa/notarepo/plain.txt' >/dev/null 2>&1
 NOTREPO=0; sudo -u qa git -C /home/qa/notarepo rev-parse --show-toplevel >/dev/null 2>&1 || NOTREPO=1
-markl; palcmd "Remote: Browse Server Files (SFTP)"; sleep 3; txt "notarepo"; sleep 1; key enter; sleep 5; txt "plain.txt"; sleep 2; key enter; sleep 7
+# THE FOLDER IS NAMED ABSOLUTELY AND THE MOVE IS READ BACK. The browse palette is a cd: a bare "notarepo" resolves
+# against the folder the app is already in (/home/qa/gitcmd), so on build 50671819425 the cd failed, the working folder
+# never left the repository, git log SUCCEEDED, and the row read a success document and called it a missing failure
+# document. The absolute path cannot resolve to the wrong folder, and the dump taken after the cd proves the app moved
+# before the row asks git to fail there.
+markl; palcmd "Remote: Browse Server Files (SFTP)"; sleep 3; txt "/home/qa/notarepo"; sleep 1; key enter; sleep 5
+dump gnotrepo; shot gitcmd-notrepo
+CD_OK=$(line_count gnotrepo "/home/qa/notarepo")
+txt "plain.txt"; sleep 2; key enter; sleep 7
 markl; palcmd "Git: Log"; sleep 6; hidekb; dump gfail; shot gitcmd-failure
 FTITLE=$(line_count gfail "git Log (failed).txt")
 FLOG=$(logcount 'git.failure title=Log kind=git args=log')
 FWORDS=$(logcount 'words=fatal: not a git repository')
+if [ "${CD_OK:-0}" -lt 1 ]; then
+  resn GITCMD-FAILURE-DOC "a git command that fails opens a document named after it, carrying git's own sentence" \
+    "the browse palette never moved the working folder to /home/qa/notarepo (gnotrepo.xml carries that path x${CD_OK:-0}), so the failing command was never reached - and a git log that runs in the repository succeeds, which is what a missing failure document would look like if it were believed"
+else
 res GITCMD-FAILURE-DOC "a git command that fails opens a document named after it, carrying git's own sentence (the folder is not a repository on the server), read from the log line; the row asserts the document, the title and the log line, and asserts nothing about a toast - the toast path is what the control leg establishes, because a build that keeps the toast in that branch has no title and no log line and cannot pass this row" \
   $( [ "$(gitcmd_ref_ok "$NOTREPO" 1)" = 1 ] && [ "$(gitcmd_ref_ok "$FTITLE" 1)" = 1 ] && [ "$(gitcmd_logline_ok "$FLOG")" = 1 ] && [ "$(gitcmd_logline_ok "$FWORDS")" = 1 ] && echo 1 || echo 0 ) \
-  "server: 'git -C /home/qa/notarepo rev-parse --show-toplevel' fails=$NOTREPO (1 = it really is not a repo); gfail.xml: 'git Log (failed).txt' x${FTITLE:-0}; app log 'git.failure title=Log kind=git' x${FLOG:-0}, 'words=fatal: not a git repository' x${FWORDS:-0}; frame gitcmd-failure.png"
+  "server: 'git -C /home/qa/notarepo rev-parse --show-toplevel' fails=$NOTREPO (1 = it really is not a repo); gnotrepo.xml: cwd '/home/qa/notarepo' x$CD_OK; gfail.xml: 'git Log (failed).txt' x${FTITLE:-0}; app log 'git.failure title=Log kind=git' x${FLOG:-0}, 'words=fatal: not a git repository' x${FWORDS:-0}; frames gitcmd-notrepo.png gitcmd-failure.png"
+fi
 
 # The stub leg states what it is for: the mutation drops the subject field, so the two rows that read the subject must
 # go red. A stub build where nothing reds is a mutation that never reached the row, and it must not read as a control.
