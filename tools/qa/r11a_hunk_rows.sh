@@ -59,6 +59,22 @@ hidekb(){ [ "$KBOK" = 1 ] || return 0; local i; for i in 1 2 3; do kbup || retur
 shot()  { hidekb; adb exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { hidekb; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
 has()   { grep -q "$1" "$OUT/$2.xml"; }
+# THE PANE IS NOT A LOCAL RENDER, SO A FIXED WAIT MEASURES THE WAIT AND NOT THE PRODUCT. openHunkDiff
+# (MainActivity.kt:4907-4992) runs on a Thread and makes four remote round trips before it can draw anything -
+# repoRootOf's toplevel exec, git.indexText, cat-file -e HEAD:<rel>, then unstagedHunks - and only then does
+# runOnUiThread { diffView = state }. On the first git interaction of a run those are cold, and the entry arm is the only
+# arm that runs cold: it read FAIL at a fixed 4s while DISCARD-ROUTE and PALETTE-ROUTE, warm and later in the same run,
+# passed on the same wait. So every route waits for the pane's own title, bounded, and records how long it took.
+# THE INTERVAL IS NOT TUNED TO MAKE A ROW PASS. If the pane needs 6s the evidence says 6s; a pane that never comes says
+# that too, with the seconds it waited.
+wait_pane() { # dumpname : 0 when the pane title is in the dump, 1 after 20s; sets PANEWAIT to the seconds spent
+  PANEWAIT=0
+  while [ "$PANEWAIT" -lt 20 ]; do
+    sleep 2; PANEWAIT=$((PANEWAIT + 2)); dump "$1"
+    has 'stage a hunk' "$1" && return 0
+  done
+  return 1
+}
 # A row that can go red on the parser bug this run exists to expose: the list must show a porcelain entry
 # ("  M  two.txt" in the panel, " M two.txt" in the palette), not the text of git's own stderr. When git's warning
 # lines are folded into the stream the app parses, the entry's status code becomes "wa" and its path becomes the rest
@@ -193,7 +209,7 @@ panel_git() { palcmd "View: Git Panel"; sleep 3; }
 panel_git
 key j; key j
 centry
-sleep 4; dump pane1; shot r11a-pane-panel
+wait_pane pane1 || true; shot r11a-pane-panel
 if has 'stage a hunk' pane1; then
   key esc; sleep 2; dump pan0; shot r11a-panel
 else
@@ -203,11 +219,11 @@ fi
 PRE1=$(entry_ok pan0 && echo 1 || echo 0)
 res PANEL-ENTRY "the git panel's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr" "$PRE1" "frame r11a-panel.png; row offers to stage it: $(has 'Enter stages the file' pan0 && echo yes || echo no); git stderr in the dump: $(has 'unable to access' pan0 && echo yes || echo no)"
 if [ "$(has 'stage a hunk' pane1 && echo 1 || echo 0)" = 1 ]; then
-  res PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 1 "frame r11a-pane-panel.png; pane title in dump: yes; the panel's row for the fixture file was on screen afterwards in pan0.xml (frame r11a-panel.png)"
+  res PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 1 "frame r11a-pane-panel.png; pane title in dump: yes, after ${PANEWAIT}s of waiting (pane1.xml); the panel's row for the fixture file was on screen afterwards in pan0.xml (frame r11a-panel.png)"
 elif [ "$PRE1" = 0 ]; then
-  resn PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 0 "pan0.xml, the dump taken after the chord, carries no panel row for two.txt (frame r11a-panel.png), so this arm cannot say whether the chord reached the panel at all"
+  resn PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 0 "pan0.xml, the dump taken after the chord, carries no panel row for two.txt (frame r11a-panel.png), so this arm cannot say whether the chord reached the panel at all; the pane title never appeared in ${PANEWAIT}s"
 else
-  res PANEL-ROUTE "Ctrl+Enter on the panel row opened no diff pane: pane1.xml carries no 'stage a hunk' after the chord (frame r11a-pane-panel.png), on the identical keys and waits that opened the discard pane in DISCARD-ROUTE in the same arm (frame r11a-pane-discard.png)" 0 "pane1.xml, the dump 4s after the chord, has no hunk-staging title; the panel's row for two.txt was on screen afterwards in pan0.xml (frame r11a-panel.png), so the panel was up when the keys arrived. Where the panel's selection was, this dump cannot say: no node in any dump of this arm carries selected=true and the only focused node is the CodeEditor, so the row reports the absence of the pane and nothing about its cause"
+  res PANEL-ROUTE "Ctrl+Enter on the panel row opened no diff pane: pane1.xml carries no 'stage a hunk' after the chord (frame r11a-pane-panel.png), on the identical keys and waits that opened the discard pane in DISCARD-ROUTE in the same arm (frame r11a-pane-discard.png)" 0 "pane1.xml, dumped every 2s for ${PANEWAIT}s after the chord, never carried a hunk-staging title; the panel's row for two.txt was on screen afterwards in pan0.xml (frame r11a-panel.png), so the panel was up when the keys arrived. Where the panel's selection was, this dump cannot say: no node in any dump of this arm carries selected=true and the only focused node is the CodeEditor, so the row reports the absence of the pane and nothing about its cause"
 fi
 key n; sleep 1; shot r11a-block1     # the view lands on the first change block
 key enter; sleep 5; shot r11a-staged1
@@ -273,12 +289,12 @@ HUNKS3=$(sudo -u qa git -C /home/qa/r11a diff --no-color -U0 -- two.txt | grep -
 res_srv FIXTURE3 "the fixture is rebuilt for the discard route (two hunks again)" $([ "$HUNKS3" = 2 ] && echo 1 || echo 0) "git diff -U0 shows $HUNKS3 hunks"
 panel_git; key j; key j
 centry
-sleep 4; dump pane3; shot r11a-pane-discard
+wait_pane pane3 || true; shot r11a-pane-discard
 # THE TEST IS THE PANE OPENING, WHICH IS WHAT THIS ROW'S OWN TITLE SAYS. It used to red on a hint string, 'D discards
 # it', that this build's pane does not print where the row looks for it: run 50730698302 read FAIL while the frame
 # showed the pane open and R11A-DISCARD then discarded the block through it. A row whose title is about the pane and
 # whose test is about a hint is a row whose text is not its test, so the hint is now evidence and the pane is the verdict.
-res DISCARD-ROUTE "Ctrl+Enter on the panel row opens the pane that offers the discard key" $(has 'stage a hunk' pane3 && echo 1 || echo 0) "frame r11a-pane-discard.png; pane title in dump: $(has 'stage a hunk' pane3 && echo yes || echo no); the discard hint 'D discards it' in dump: $(has 'D discards it' pane3 && echo yes || echo no)"
+res DISCARD-ROUTE "Ctrl+Enter on the panel row opens the pane that offers the discard key" $(has 'stage a hunk' pane3 && echo 1 || echo 0) "frame r11a-pane-discard.png; pane title in dump: $(has 'stage a hunk' pane3 && echo yes || echo no), after ${PANEWAIT}s; the discard hint 'D discards it' in dump: $(has 'D discards it' pane3 && echo yes || echo no)"
 key n; sleep 1
 key d; sleep 1; shot r11a-discard-armed
 key d; sleep 5; shot r11a-discarded
@@ -295,8 +311,8 @@ res_srv FIXTURE2 "the fixture is rebuilt for the palette route (two hunks again)
 cshift g; sleep 4; dump pal0; shot r11a-palette
 res PALETTE-ENTRY "the git palette's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr" $(entry_ok pal0 && echo 1 || echo 0) "frame r11a-palette.png; git stderr in the dump: $(has 'unable to access' pal0 && echo yes || echo no)"
 centry
-sleep 4; dump pane2; shot r11a-pane-palette
-res PALETTE-ROUTE "Ctrl+Enter on the palette row opens the diff route for that file with hunk staging armed" $(has 'stage a hunk' pane2 && echo 1 || echo 0) "frame r11a-pane-palette.png; pane title in dump: $(has 'stage a hunk' pane2 && echo yes || echo no)"
+wait_pane pane2 || true; shot r11a-pane-palette
+res PALETTE-ROUTE "Ctrl+Enter on the palette row opens the diff route for that file with hunk staging armed" $(has 'stage a hunk' pane2 && echo 1 || echo 0) "frame r11a-pane-palette.png; pane title in dump: $(has 'stage a hunk' pane2 && echo yes || echo no), after ${PANEWAIT}s"
 key n; sleep 1; key n; sleep 1; shot r11a-block2   # the view lands on the SECOND change block
 key enter; sleep 5; shot r11a-staged2
 S2_FIRST=$(cached_has "line 3 FIRST"); S2_SECOND=$(cached_has "line 25 SECOND")
