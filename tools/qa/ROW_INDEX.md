@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 507 carry a guard, 259 derived, 248 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1590 rows below, 1133 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 443 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 508 carry a guard, 260 derived, 248 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1597 rows below, 1133 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 450 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -492,13 +492,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 276 | manual | - | - | F14 |
 | F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 315 | manual | - | T0 (proximity) | F14 |
 | F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 334 | asserting | - | C0 | F14 |
-| F14-TYPEDEF | lsp_typedef_rows.sh | 118 | manual | - | - | F14 |
-| F14-TYPEDEF | lsp_typedef_rows.sh | 134 | manual | - | - | F14 |
-| F14-TYPEDEF | lsp_typedef_rows.sh | 150 | asserting | - | - | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 119 | manual | - | - | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 135 | manual | - | - | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 163 | manual | - | - | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 176 | asserting | - | - | F14 |
+| F14-TYPEDEF | lsp_typedef_rows.sh | 122 | manual | - | - | F14 |
+| F14-TYPEDEF | lsp_typedef_rows.sh | 138 | manual | - | - | F14 |
+| F14-TYPEDEF | lsp_typedef_rows.sh | 154 | asserting | - | - | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 123 | manual | - | - | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 139 | manual | - | - | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 167 | manual | - | - | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 180 | asserting | - | - | F14 |
 | F15-PREVIEW | run_f01_f22.sh | 1593 | asserting | - | - | F15 |
 | F15-SNIPPET | run_f01_f22.sh | 1808 | manual | - | RDLG (proximity) | F15 |
 | F15-SNIPPET | run_f01_f22.sh | 1810 | asserting | - | RDLG (proximity) | F15 |
@@ -854,6 +854,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-LINK-FIXTURE | md_link_rows.sh | 67 | asserting | - | DEV_MD | F16 |
 | MD-LINK-OPENS | md_link_rows.sh | 93 | asserting | - | - | F16 |
 | MD-LINK-UNSUPPORTED | md_link_rows.sh | 100 | asserting | - | - | F16 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 132 | asserting | - | - | - |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 134 | manual | - | - | - |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 137 | manual | - | - | - |
+| MD-SNIPPET-FIXTURE | md_snippet_rows.sh | 77 | asserting | - | DEV | - |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 116 | asserting | - | - | - |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 118 | manual | - | - | - |
+| MD-SNIPPET-OPEN | md_snippet_rows.sh | 106 | asserting | - | - | - |
 | MD-TASK-BOX | md_task_rows.sh | 117 | manual | - | - | F16 |
 | MD-TASK-BOX | md_task_rows.sh | 119 | asserting | - | - | F16 |
 | MD-TASK-FIXTURE | md_task_rows.sh | 73 | asserting | - | DEV_MD | F16 |
