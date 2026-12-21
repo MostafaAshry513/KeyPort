@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 503 carry a guard, 259 derived, 244 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1563 rows below, 1000 name a step, 7 say ambiguous with the rows that name the id and no step, 3 say CONFLICT, and 553 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1563 rows below, 1012 name a step, 7 say ambiguous with the rows that name the id and no step, 3 say CONFLICT, and 541 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -706,8 +706,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GT7 | qa_touch.sh | 733 | asserting | - | B7 | F06 |
 | GT8 | qa_touch.sh | 735 | manual | - | B7 | F06b |
 | GT8 | maestro/run_maestro.sh | 205 | manual | - | - | F06b |
-| GUEST0 | qa_touch.sh | 512 | asserting | - | - | - |
-| GUEST1 | qa_touch.sh | 520 | asserting | - | - | - |
+| GUEST0 | qa_touch.sh | 512 | asserting | - | - | F24 |
+| GUEST1 | qa_touch.sh | 520 | asserting | - | - | F24 |
 | HF0 | qa_touch.sh | 739 | asserting | - | B7 | - |
 | HF1 | qa_touch.sh | 741 | asserting | - | B7 | - |
 | HF2 | qa_touch.sh | 744 | asserting | - | B7 | R15 |
@@ -790,19 +790,19 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | L9 | landscape_rows.sh | 511 | manual | - | LANDLOG (proximity) | R15 |
 | L9 | landscape_rows.sh | 513 | manual | - | LANDLOG (proximity) | R15 |
 | L9 | landscape_rows.sh | 515 | asserting | - | LANDLOG (proximity) | R15 |
-| LINK0 | qa_touch.sh | 890 | asserting | - | - | - |
-| LINK0b | qa_touch.sh | 894 | asserting | - | - | - |
-| LINK0c | qa_touch.sh | 898 | asserting | - | - | - |
-| LINK1 | qa_touch.sh | 958 | asserting | - | - | - |
-| LINK10 | qa_touch.sh | 965 | asserting | - | - | - |
+| LINK0 | qa_touch.sh | 890 | asserting | - | - | F24 |
+| LINK0b | qa_touch.sh | 894 | asserting | - | - | F24 |
+| LINK0c | qa_touch.sh | 898 | asserting | - | - | F24 |
+| LINK1 | qa_touch.sh | 958 | asserting | - | - | F24 |
+| LINK10 | qa_touch.sh | 965 | asserting | - | - | F24 |
 | LINK2 | qa_touch.sh | 959 | asserting | - | - | - |
-| LINK3 | qa_touch.sh | 960 | asserting | - | - | - |
+| LINK3 | qa_touch.sh | 960 | asserting | - | - | F24 |
 | LINK4 | qa_touch.sh | 961 | asserting | - | - | - |
-| LINK5 | qa_touch.sh | 962 | asserting | - | - | - |
+| LINK5 | qa_touch.sh | 962 | asserting | - | - | F24 |
 | LINK6 | qa_touch.sh | 963 | asserting | - | - | - |
-| LINK7 | qa_touch.sh | 966 | asserting | - | - | - |
-| LINK8 | qa_touch.sh | 899 | asserting | - | - | - |
-| LINK9 | qa_touch.sh | 905 | asserting | - | - | - |
+| LINK7 | qa_touch.sh | 966 | asserting | - | - | F24 |
+| LINK8 | qa_touch.sh | 899 | asserting | - | - | F24 |
+| LINK9 | qa_touch.sh | 905 | asserting | - | - | F24 |
 | LS-SHOWN | term_pane_facts.sh | 238 | asserting | - | - | F06 |
 | MA01 | maestro/run_maestro.sh | 107 | asserting | - | - | F01 |
 | MA02 | maestro/run_maestro.sh | 115 | asserting | - | - | F06 |
