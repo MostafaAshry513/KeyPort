@@ -111,6 +111,18 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
 
+      # THE LEDGER NAMES THE TREE IT MEASURED. This job builds its own APK, so there is no build run to download and no
+      # product_sha to pass in - and the ledger said "product unknown, build run unknown" for that reason (run 50738674084:
+      # "provenance gap: QA_PRODUCT_SHA is not in this job's environment"). The product here IS the checked-out commit, and
+      # the build that produced the APK IS this run, so both are exported before the mutation patch is applied: the base
+      # commit is the product, and the patch the entry names is what was added on top of it. A reader holding only the
+      # ledger can then name the tree, the mutation and the run that built it.
+      - name: Name the tree this job builds and measures
+        run: |
+          echo "QA_PRODUCT_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "QA_BUILD_RUN_ID=$GITHUB_RUN_ID" >> "$GITHUB_ENV"
+          echo "product $(git rev-parse HEAD), built by this run $GITHUB_RUN_ID"
+
       - name: Preflight - a patch without its guard is not a control build
         env:
           PATCHES: ${{ matrix.patches }}
@@ -211,8 +223,16 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle :app:assembleDebug --stacktrace
 
+      # THE STEP RUNS FOR EVERY ENTRY WHOSE SCRIPT TOUCHES THE qa ACCOUNT, not for the one script it was written for.
+      # It was gated to restore_enc_rows.sh alone, so any other entry that needs /home/qa got "sudo: user 'qa' not found",
+      # built no fixture, and red its FIXTURE row before reaching the rows it exists to control - run 50738674084, the
+      # r11a_hunk_rows.sh stub arm: two "user 'qa' not found" lines, FIXTURE "git diff -U0 shows 0 hunks, expected 2", and
+      # the six rows the entry names reported by control_assert as never written. The eight gitcmd_rows.sh entries in this
+      # matrix need the same account and would have failed the same way.
+      # THE LIST IS COMPUTED FROM THE SCRIPTS, NOT REMEMBERED: every matrix script that contains 'sudo -u qa' or
+      # '/home/qa' is here, and a script added to the matrix that needs the account belongs here in the same edit.
       - name: Throwaway sshd for the remote rows (runner only, never the user's VPS)
-        if: matrix.script == 'restore_enc_rows.sh'
+        if: contains(fromJSON('["restore_enc_rows.sh","gitcmd_rows.sh","r11a_hunk_rows.sh"]'), matrix.script)
         run: |
           sudo apt-get install -y -qq openssh-server || { sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server; }
           sudo useradd -m -s /bin/bash qa && echo 'qa:qa-test-pass' | sudo chpasswd
