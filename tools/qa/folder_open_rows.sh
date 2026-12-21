@@ -341,18 +341,28 @@ for m in re.finditer(NODE, x):
     if not (t and b):
         continue
     nodes.append((html.unescape(t.group(1)).strip(),) + tuple(int(v) for v in b.groups()))
-# THE SIDEBAR'S RIGHT EDGE IS THE FOLDER HEADER'S OWN RIGHT EDGE. Without a header the tree is not on the screen, and
-# "no rows" then means "the tree is not shown" rather than "the tree is empty".
-edge = None
+# A ROW IS BELOW THE HEADER, AND THAT IS THE ONLY THING THAT MAKES IT A ROW. The first cut asked whether the node sat
+# inside the sidebar's own column, taking the header's right edge as the column - and on a phone-width screen the sidebar
+# FLOATS OVER the editor (MainActivity.closeOverlaySidebar says so in its own comment), so the tab strip is laid out at
+# x=0 underneath it and every open tab passed the column test. Run 50778676536's own EXPAND cell showed it: the order read
+# 'a.py b.py sub a.py b.py', which is two tabs and then three tree rows, and a tree cannot hold a.py twice. The header is
+# the top of the sidebar, so a tree row starts at or below its bottom edge and a tab, which is level with it, does not.
+header = None
 for t, x1, y1, x2, y2 in nodes:
     if t == folder or t == folder + '  \u25c0':
-        edge = x2
-if edge is None:
+        header = (y1, y2)
+if header is None:
     raise SystemExit(0)
-rows = [(y1, t) for t, x1, y1, x2, y2 in nodes if x1 < edge and t in names]
+rows = [(y1, t) for t, x1, y1, x2, y2 in nodes if y1 >= header[1] and t in names]
 for y, t in sorted(rows):
     print(t)
 PYX
+}
+tk_unique() { # dump-name -> 1 when every fixture name in the tree's order appears at most once
+  local order dups
+  order=$(tree_order "$1")
+  dups=$(printf '%s\n' "$order" | grep -v '^$' | sort | uniq -d | wc -l)
+  [ "${dups:-0}" -eq 0 ] && echo 1 || echo 0
 }
 tk_idx() { # dump-name name -> the row's index in the tree's own order, or exit 1 when it is not a row
   local i=0 n
@@ -450,13 +460,15 @@ tk_tree; dump tk-move-focus >/dev/null; shot tk-move-focus
 MOVE_MARK=$(tk_marker tk-move-focus)
 MOVE_ORDER=$(tree_order tk-move-focus | tr '\n' ' ')
 IA=$(tk_idx tk-move-focus a.py || true); IB=$(tk_idx tk-move-focus b.py || true)
+MOVE_UNIQ=$(tk_unique tk-move-focus)
 if [ -n "$IA" ] && [ -n "$IB" ] && [ "$IB" -eq $((IA + 1)) ]; then MOVE_ADJ=1; else MOVE_ADJ=0; fi
 L1=$(tk_leg tk-move-a "$IA" 0)
 L2=$(tk_leg tk-move-b "$IB" 0)
 L3=$(tk_leg tk-move-c "$IB" 1)
-f03_tree_move_ok() { # $1 the focus marker, $2 the document Enter opened at a.py's row, $3 at b.py's row, $4 after DOWN past b.py then UP, $5 1 when b.py sits directly below a.py
+f03_tree_move_ok() { # $1 the focus marker, $2 the document Enter opened at a.py's row, $3 at b.py's row, $4 after DOWN past b.py then UP, $5 1 when b.py sits directly below a.py, $6 1 when no fixture name appears twice in the order the drive was built from
   [ "$1" = 1 ] || { echo 0; return; }
   [ "$5" = 1 ] || { echo 0; return; }
+  [ "$6" = 1 ] || { echo 0; return; }
   [ -n "$2" ] && [ -n "$3" ] && [ -n "$4" ] || { echo 0; return; }
   [ "$2" != "$3" ] || { echo 0; return; }
   [ "$4" = "$2" ] || { echo 0; return; }
@@ -466,8 +478,8 @@ if [ "$MOVE_MARK" != 1 ]; then
   resn F03-TREE-KB-MOVE "arrows move the tree's selection, DOWN to the next row and UP back to it, read from the file Enter then opens" \
     "the tree never took the keyboard: after Ctrl+Shift+E the sidebar header carried no focus marker (tk-move-focus.xml), so the arrows were never addressed to the tree and nothing about them was measured; tree rows read: ${MOVE_ORDER:-none}"
 else
-  res F03-TREE-KB-MOVE "arrows move the tree's selection: DOWN from a.py's row (index ${IA:-?}) to b.py's row (index ${IB:-?}) opens '${L2:-nothing}' where the same Enter at a.py's row opened '${L1:-nothing}', and DOWN past b.py then UP opens '${L3:-nothing}' again; the tree held the keyboard throughout (marker $MOVE_MARK, rows '${MOVE_ORDER% }')" \
-    "$(f03_tree_move_ok "$MOVE_MARK" "$L1" "$L2" "$L3" "$MOVE_ADJ")" \
+  res F03-TREE-KB-MOVE "arrows move the tree's selection: DOWN from a.py's row (index ${IA:-?}) to b.py's row (index ${IB:-?}) opens '${L2:-nothing}' where the same Enter at a.py's row opened '${L1:-nothing}', and DOWN past b.py then UP opens '${L3:-nothing}' again; the tree held the keyboard throughout (marker $MOVE_MARK, rows '${MOVE_ORDER% }', b.py directly below a.py $MOVE_ADJ, every name once $MOVE_UNIQ)" \
+    "$(f03_tree_move_ok "$MOVE_MARK" "$L1" "$L2" "$L3" "$MOVE_ADJ" "$MOVE_UNIQ")" \
     "tk-move-focus.xml tk-move-focus.png tk-move-a.xml tk-move-b.xml tk-move-c.xml"
 fi
 
@@ -509,24 +521,29 @@ tk_tree; tk_key home
 for i in $(seq 1 "${IS:-0}"); do tk_key down; done
 tk_key right; sleep 3
 dump tk-expand-open >/dev/null; shot tk-expand-open
-EXP_OPEN=$(tree_has tk-expand-open c.py)
 EXP_ORDER_OPEN=$(tree_order tk-expand-open | tr '\n' ' ')
+# THE CHILD IS A TREE ROW, NOT A NAME SOMEWHERE ON THE SCREEN. tree_has reads any node whose text is exactly c.py, and a
+# tab carrying that name would satisfy it - the same hole the column test left in the order. The row reads the child out
+# of the order the app itself drew, so a name elsewhere cannot stand in for a row.
+EXP_OPEN=$(printf '%s\n' "$EXP_ORDER_OPEN" | grep -c '^c\.py$')
 tk_key left; sleep 2
 dump tk-expand-closed >/dev/null; shot tk-expand-closed
-EXP_CLOSED=$(tree_has tk-expand-closed c.py)
 EXP_ORDER_CLOSED=$(tree_order tk-expand-closed | tr '\n' ' ')
-f03_tree_expand_ok() { # $1 the focus marker, $2 the child row after RIGHT, $3 the child row after LEFT
+EXP_CLOSED=$(printf '%s\n' "$EXP_ORDER_CLOSED" | grep -c '^c\.py$')
+EXP_UNIQ=$(tk_unique tk-expand-open)
+f03_tree_expand_ok() { # $1 the focus marker, $2 the child row after RIGHT, $3 the child row after LEFT, $4 1 when no fixture name appears twice in the order the drive was built from
   [ "$1" = 1 ] || { echo 0; return; }
-  [ "$2" = 1 ] || { echo 0; return; }
+  [ "$2" -ge 1 ] 2>/dev/null || { echo 0; return; }
   [ "$3" = 0 ] || { echo 0; return; }
+  [ "$4" = 1 ] || { echo 0; return; }
   echo 1
 }
 if [ "$EXP_MARK" != 1 ]; then
   resn F03-TREE-KB-EXPAND "RIGHT expands the selected folder row and LEFT collapses it" \
     "the tree never took the keyboard: after Ctrl+Shift+E the sidebar header carried no focus marker (tk-expand-focus.xml), so RIGHT and LEFT were never addressed to the tree"
 else
-  res F03-TREE-KB-EXPAND "RIGHT on the folder row (sub, index ${IS:-?}) publishes its child and LEFT takes it back: rows after RIGHT '${EXP_ORDER_OPEN% }' with the child row present ($EXP_OPEN), rows after LEFT '${EXP_ORDER_CLOSED% }' with it gone ($EXP_CLOSED)" \
-    "$(f03_tree_expand_ok "$EXP_MARK" "$EXP_OPEN" "$EXP_CLOSED")" \
+  res F03-TREE-KB-EXPAND "RIGHT on the folder row (sub, index ${IS:-?}) publishes its child and LEFT takes it back: rows after RIGHT '${EXP_ORDER_OPEN% }' with the child row present ($EXP_OPEN), rows after LEFT '${EXP_ORDER_CLOSED% }' with it gone ($EXP_CLOSED); every name once in the order the drive used $EXP_UNIQ" \
+    "$(f03_tree_expand_ok "$EXP_MARK" "$EXP_OPEN" "$EXP_CLOSED" "$EXP_UNIQ")" \
     "tk-expand-focus.xml tk-expand-open.xml tk-expand-open.png tk-expand-closed.xml tk-expand-closed.png"
 fi
 
@@ -560,7 +577,20 @@ res F03-TREE-KB-HIDE "Ctrl+B closes the tree and gives the keyboard back to the 
 # that moved nothing, a row whose two files are the same, an Enter that opened another file, an Enter that opened no tab,
 # a RIGHT that published nothing, a LEFT that left the child behind, and a chord that hid the tree but left the editor
 # deaf to End.
+# THE READER IS JUDGED ON THREE LITERAL SCREENS, because the defect the first run showed was in the reader and not in any
+# verdict: a tab laid out under a floating sidebar, and a name that appears twice. The healthy screen is the fixture's own
+# order below a header; the contaminated one puts two tabs at the header's own height, which is what a phone-width screen
+# looks like, and the reader must not count them; the third holds a name twice and the uniqueness reader must refuse it.
+printf '%s' '<node text="kp_saf_split  ◀" bounds="[0,0][400,90]"/><node text="sub" bounds="[0,90][400,150]"/><node text="a.py" bounds="[0,150][400,210]"/><node text="b.py" bounds="[0,210][400,270]"/>' > "$OUT/ctl-tree-healthy.xml"
+printf '%s' '<node text="a.py" bounds="[0,0][200,80]"/><node text="b.py" bounds="[200,0][400,80]"/><node text="kp_saf_split  ◀" bounds="[0,0][400,90]"/><node text="sub" bounds="[0,90][400,150]"/><node text="a.py" bounds="[0,150][400,210]"/><node text="b.py" bounds="[0,210][400,270]"/>' > "$OUT/ctl-tree-tabs.xml"
+printf '%s' '<node text="kp_saf_split  ◀" bounds="[0,0][400,90]"/><node text="a.py" bounds="[0,90][400,150]"/><node text="a.py" bounds="[0,150][400,210]"/>' > "$OUT/ctl-tree-dup.xml"
+TK_HEALTHY=$(tree_order ctl-tree-healthy | tr '\n' ' ')
+TK_TABS=$(tree_order ctl-tree-tabs | tr '\n' ' ')
+TK_DUP=$(tk_unique ctl-tree-dup)
 TK_CTL_OK=1
+[ "$TK_HEALTHY" = "sub a.py b.py " ] || TK_CTL_OK=0
+[ "$TK_TABS" = "sub a.py b.py " ] || TK_CTL_OK=0
+[ "$TK_DUP" = 0 ] || TK_CTL_OK=0
 [ "$(f03_tree_focus_ok 'a.py b.py sub' 0 1)" = 1 ] || TK_CTL_OK=0
 [ "$(f03_tree_focus_ok 'a.py b.py sub' 1 1)" = 0 ] || TK_CTL_OK=0
 [ "$(f03_tree_focus_ok 'a.py b.py sub' 0 0)" = 0 ] || TK_CTL_OK=0
@@ -569,24 +599,26 @@ TK_CTL_OK=1
 [ "$(f03_tree_show_ok 'a.py b.py' 'a.py b.py sub' 1)" = 0 ] || TK_CTL_OK=0
 [ "$(f03_tree_show_ok '' '' 1)" = 0 ] || TK_CTL_OK=0
 [ "$(f03_tree_show_ok '' 'a.py' 0)" = 0 ] || TK_CTL_OK=0
-[ "$(f03_tree_move_ok 1 'value = 1' 'value = 2' 'value = 1' 1)" = 1 ] || TK_CTL_OK=0
-[ "$(f03_tree_move_ok 1 'value = 1' 'value = 1' 'value = 1' 1)" = 0 ] || TK_CTL_OK=0
-[ "$(f03_tree_move_ok 1 'value = 1' 'value = 2' 'value = 2' 1)" = 0 ] || TK_CTL_OK=0
-[ "$(f03_tree_move_ok 0 'value = 1' 'value = 2' 'value = 1' 1)" = 0 ] || TK_CTL_OK=0
-[ "$(f03_tree_move_ok 1 'value = 1' 'value = 2' 'value = 1' 0)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_move_ok 1 'value = 1' 'value = 2' 'value = 1' 1 1)" = 1 ] || TK_CTL_OK=0
+[ "$(f03_tree_move_ok 1 'value = 1' 'value = 1' 'value = 1' 1 1)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_move_ok 1 'value = 1' 'value = 2' 'value = 2' 1 1)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_move_ok 0 'value = 1' 'value = 2' 'value = 1' 1 1)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_move_ok 1 'value = 1' 'value = 2' 'value = 1' 0 1)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_move_ok 1 'value = 1' 'value = 2' 'value = 1' 1 0)" = 0 ] || TK_CTL_OK=0
 [ "$(f03_tree_enter_ok 'value = 1' 1)" = 1 ] || TK_CTL_OK=0
 [ "$(f03_tree_enter_ok 'value = 2' 1)" = 0 ] || TK_CTL_OK=0
 [ "$(f03_tree_enter_ok 'value = 1' 0)" = 0 ] || TK_CTL_OK=0
 [ "$(f03_tree_enter_ok '' 1)" = 0 ] || TK_CTL_OK=0
-[ "$(f03_tree_expand_ok 1 1 0)" = 1 ] || TK_CTL_OK=0
-[ "$(f03_tree_expand_ok 1 0 0)" = 0 ] || TK_CTL_OK=0
-[ "$(f03_tree_expand_ok 1 1 1)" = 0 ] || TK_CTL_OK=0
-[ "$(f03_tree_expand_ok 0 1 0)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_expand_ok 1 1 0 1)" = 1 ] || TK_CTL_OK=0
+[ "$(f03_tree_expand_ok 1 0 0 1)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_expand_ok 1 1 0 0)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_expand_ok 1 1 1 1)" = 0 ] || TK_CTL_OK=0
+[ "$(f03_tree_expand_ok 0 1 0 1)" = 0 ] || TK_CTL_OK=0
 [ "$(f03_tree_hide_ok 'a.py b.py sub' '' 'Ln 1, Col 10' 'Ln 1, Col 1')" = 1 ] || TK_CTL_OK=0
 [ "$(f03_tree_hide_ok 'a.py b.py sub' 'a.py' 'Ln 1, Col 10' 'Ln 1, Col 1')" = 0 ] || TK_CTL_OK=0
 [ "$(f03_tree_hide_ok 'a.py b.py sub' '' 'Ln 1, Col 1' 'Ln 1, Col 1')" = 0 ] || TK_CTL_OK=0
 res F03-TREE-KB-CTL "the six F03 tree verdicts refuse their failure shapes: a marker drawn with the keyboard still in the editor, a marker missing after the focus chord, a tree already open before the chord, a chord that showed nothing, a DOWN and an UP that moved nothing, a file that did not change, an Enter that opened another file, an Enter with no tab, a RIGHT that published nothing, a LEFT that left the child behind, and a hide that left the editor deaf to End" $TK_CTL_OK \
-  "twenty-four literal worlds fed to the six verdict functions the rows above use: focus (4), show (4), move (5), enter (4), expand (4), hide (3)"
+  "twenty-nine literal worlds fed to the six verdict functions the rows above use: focus (4), show (4), move (6), enter (4), expand (5), hide (3), and three screens read by the tree reader itself - the fixture order, the same rows with two tabs laid out at the header's height, and a name that appears twice"
 
 kill $LCPID 2>/dev/null
 echo; cat "$OUT/results.md"; echo "results: $OUT/results.md"

@@ -362,16 +362,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F01-WELCOME-CLOSE | run_f01_f22.sh | 862 | manual | - | FRESH_RC (proximity) | - |
 | F01-WELCOME-CLOSE | run_f01_f22.sh | 864 | asserting | - | FRESH_RC (proximity) | - |
 | F03 | run_f01_f22.sh | 2303 | asserting | - | - | F03 |
-| F03-TREE-KB-CTL | folder_open_rows.sh | 588 | control | - | - | F03 |
-| F03-TREE-KB-ENTER | folder_open_rows.sh | 493 | manual | - | IA (proximity) | F03 |
-| F03-TREE-KB-ENTER | folder_open_rows.sh | 496 | asserting | - | IA | F03 |
-| F03-TREE-KB-EXPAND | folder_open_rows.sh | 525 | manual | - | IS (proximity) | F03 |
-| F03-TREE-KB-EXPAND | folder_open_rows.sh | 528 | asserting | - | IS | F03 |
-| F03-TREE-KB-FOCUS | folder_open_rows.sh | 440 | asserting | - | - | F03 |
-| F03-TREE-KB-HIDE | folder_open_rows.sh | 553 | asserting | - | - | F03 |
-| F03-TREE-KB-MOVE | folder_open_rows.sh | 466 | manual | - | - | F03 |
-| F03-TREE-KB-MOVE | folder_open_rows.sh | 469 | asserting | - | - | F03 |
-| F03-TREE-KB-SHOW | folder_open_rows.sh | 417 | asserting | - | - | F03 |
+| F03-TREE-KB-CTL | folder_open_rows.sh | 620 | control | - | - | F03 |
+| F03-TREE-KB-ENTER | folder_open_rows.sh | 505 | manual | - | IA (proximity) | F03 |
+| F03-TREE-KB-ENTER | folder_open_rows.sh | 508 | asserting | - | IA | F03 |
+| F03-TREE-KB-EXPAND | folder_open_rows.sh | 542 | manual | - | IS (proximity) | F03 |
+| F03-TREE-KB-EXPAND | folder_open_rows.sh | 545 | asserting | - | IS | F03 |
+| F03-TREE-KB-FOCUS | folder_open_rows.sh | 450 | asserting | - | - | F03 |
+| F03-TREE-KB-HIDE | folder_open_rows.sh | 570 | asserting | - | - | F03 |
+| F03-TREE-KB-MOVE | folder_open_rows.sh | 478 | manual | - | - | F03 |
+| F03-TREE-KB-MOVE | folder_open_rows.sh | 481 | asserting | - | - | F03 |
+| F03-TREE-KB-SHOW | folder_open_rows.sh | 427 | asserting | - | - | F03 |
 | F04-FIND | run_f01_f22.sh | 1909 | asserting | - | - | F04 |
 | F04-FIND-REQUERY | run_f01_f22.sh | 968 | manual | - | RQB1 | - |
 | F04-FIND-REQUERY | run_f01_f22.sh | 970 | asserting | - | RQB2 | - |
