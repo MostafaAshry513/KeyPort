@@ -48,6 +48,11 @@ CHECKS = [
     # is how text_attrs_node broke nine call sites on 2026-12-20 and how mark_written came to be copied three times.
     ('duplicate definitions', [PY, 'tools/qa/dupdef_check.py'], {}),
     ('duplicate definitions self-test', [PY, 'tools/qa/dupdef_selftest.py'], {}),
+    # THE SAME QUESTION ONE LANGUAGE OVER. dupdef_check reads bash includes and cannot see inside a .py file, so a
+    # Python reader that defines a top-level name twice was outside every check on the tree until this one: ast.Module.body
+    # is exactly what runs at import, so the second definition wins and the first is dead code nothing calls.
+    ('python duplicate definitions', [PY, 'tools/qa/py_dupdef_check.py'], {}),
+    ('python duplicate definitions self-test', [PY, 'tools/qa/py_dupdef_check.py', '--self-test'], {}),
     ('commit identity check', [PY, 'tools/qa/commit_identity_check.py'], {}),
     ('commit identity check self-test', [PY, 'tools/qa/commit_identity_check.py', '--self-test'], {}),
     ('declaration check', [PY, 'tools/qa/declaration_check.py'], {}),

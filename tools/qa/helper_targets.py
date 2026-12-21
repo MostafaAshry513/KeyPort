@@ -208,6 +208,11 @@ TARGETS = {
     # that the red names the row and its line), counted from the check() calls its self_test makes. check()
     # holds the rule under test - a row's cell count against the expected six - so inverting that comparison
     # reds the fixture. Declared on the commit that adds the tool: a tool added today is not admitted debt.
+    # EIGHT CALLS: one per fixture the self-test builds (clean, duplicate, two branches, two classes, top level plus
+    # conditional, @overload, unparseable) and one more for the sentence case that reads the red back. scan() holds every
+    # comparison under test - what is a duplicate, what is legal, what this check will not decide - so inverting any of
+    # them reds a fixture. Declared on the commit that adds the tool: a tool added today is not admitted debt.
+    'py_dupdef_check.py':           ('scan', 8),
     'row_cells_check.py':           ('check', 4),
     'row_population_check.py':      ('check_index', 5),
     # Three calls: one per fixture the self-test builds (a row script that sources the helper, one that does not, and a
