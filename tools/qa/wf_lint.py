@@ -337,6 +337,208 @@ def _group_pairing_self_test():
     return failed
 
 
+JUDGING_BASELINE = os.path.join('tools', 'qa', 'judging_baseline.txt')
+
+# A CHECKER PROVING IT CAN FAIL IS NOT A CHECKER JUDGING THE TREE. A push can only be stopped by a check that runs in a
+# mode which reads the tree and returns a verdict on it: `--self-test` proves the fixture reds, and `--list` prints ids.
+# Both are useful and neither can stop a push, which is the whole difference this pass exists to measure.
+NON_JUDGING_FLAG = re.compile(r'--(?:self-test|self_test|list|only)\b')
+
+
+def _triggers(text):
+    """The workflow's trigger names, read from the YAML and not from a regex over the file."""
+    try:
+        doc = yaml.safe_load(text) or {}
+    except Exception:
+        return set()
+    on = doc.get(True, doc.get('on'))
+    if isinstance(on, str):
+        return {on}
+    if isinstance(on, list):
+        return set(str(x) for x in on)
+    if isinstance(on, dict):
+        return set(str(x) for x in on)
+    return set()
+
+
+def _checkers(root):
+    """Every file under tools/qa that is a checker or carries a self-test.
+
+    THE POPULATION IS NAMED, NOT GUESSED: a file whose name ends _check/_lint/_selftest, or one that mentions
+    --self-test, is a thing that can return a verdict. Anything else under tools/qa is a tool or a lib and is not
+    counted, so the denominator is the checkers the tree has rather than every file it carries.
+    """
+    qa = os.path.join(root, 'tools', 'qa')
+    out = []
+    for p in sorted(glob.glob(os.path.join(qa, '*.py')) + glob.glob(os.path.join(qa, '*.sh'))):
+        n = os.path.basename(p)
+        try:
+            t = open(p, encoding='utf-8', errors='replace').read()
+        except OSError:
+            continue
+        if re.search(r'_(?:check|lint|selftest)\.(?:py|sh)$', n) or '--self-test' in t or '--self_test' in t:
+            out.append(n)
+    return out
+
+
+def _host_entries(root):
+    """{name: [mode, ...]} for every file a host_all.CHECKS entry names, with the mode each occurrence uses.
+
+    THE MODE BELONGS TO THE COMMAND, NOT TO THE ENTRY. An entry is often two commands - the self-test and then the bare
+    run - and it comes in two shapes: one string holding both ("... --self-test && ... X"), or a list where the flag is
+    its own literal ([PY, 'tools/qa/X', '--self-test']). So the tail of an occurrence runs to the next occurrence, not
+    to the end of the line and not to the closing quote: either of those loses the flag in one shape or the bare
+    invocation in the other.
+    """
+    runner = os.path.join(root, 'tools', 'qa', 'host_all.py')
+    out = {}
+    if not os.path.exists(runner):
+        return out
+    text = open(runner, encoding='utf-8', errors='replace').read()
+    blk = text[text.index('CHECKS = ['):] if 'CHECKS = [' in text else text
+    hits = [(m.start(), m.group(1)) for m in re.finditer(r'tools/qa/([A-Za-z0-9_.-]+\.(?:py|sh))', blk)]
+    for i, (pos, name) in enumerate(hits):
+        end = hits[i + 1][0] if i + 1 < len(hits) else len(blk)
+        tail = blk[pos + len('tools/qa/') + len(name):min(end, pos + 240)]
+        out.setdefault(name, []).append('self' if NON_JUDGING_FLAG.search(tail) else 'judge')
+    return out
+
+
+def _judging(root):
+    """(population, judges, why) - the checkers a PUSH-triggered job runs in a mode that judges the tree.
+
+    Two routes, both read structurally. A workflow that triggers on push or pull_request and whose run block names the
+    checker without a self-test/list flag; and the host runner, which qa-host.yml runs on push, where an entry counts
+    when any of its commands invokes the checker bare. A name in a comment does not count - _without_comments() is
+    applied first, the same rule the reachability pass already learned.
+    """
+    qa = os.path.join(root, 'tools', 'qa')
+    pop = _checkers(root)
+    judges, why = set(), {}
+    push_wf = set()
+    for p in glob.glob(os.path.join(root, '.github', 'workflows', '*.yml')):
+        text = open(p, encoding='utf-8', errors='replace').read()
+        if not ({'push', 'pull_request'} & _triggers(text)):
+            continue
+        push_wf.add(os.path.basename(p))
+        body = _without_comments(text)
+        for line in body.splitlines():
+            for m in re.finditer(r'tools/qa/([A-Za-z0-9_.-]+\.(?:py|sh))([^\n]*)', line):
+                if m.group(1) in pop and not NON_JUDGING_FLAG.search(m.group(2)):
+                    judges.add(m.group(1))
+    entries = _host_entries(root)
+    for name, modes in entries.items():
+        if name in pop and 'judge' in modes:
+            judges.add(name)
+    for name in pop:
+        if name in judges:
+            continue
+        if name in entries:
+            why[name] = 'the host job runs it only as --self-test or --list'
+        else:
+            named = [w for w in sorted(push_wf)
+                     if re.search(re.escape(name), _without_comments(open(os.path.join(root, '.github', 'workflows', w),
+                                                                          encoding='utf-8', errors='replace').read()))]
+            why[name] = ('named in %s, but only in a mode that does not judge' % ', '.join(named)) if named else \
+                'no push-triggered job names it'
+    return pop, judges, why
+
+
+def judging_defects(root='.'):
+    """A checker that no push-triggered job runs in a judging mode is a defect unless the baseline names it.
+
+    THE SAME DEFECT AS A ROW THAT MEASURES NOTHING, ONE LEVEL UP. 133 files on this tree are checkers or carry a
+    self-test; the ones that can stop a push are the ones a push-triggered job runs in a mode that returns a verdict on
+    the tree. A checker whose only route is its own self-test can be red for months and stop nothing, which is exactly
+    what happened to row_population_check.py and row_dup_check.py until 2026-12-21, both of which had caught real defects
+    from a position where they could not stop a run.
+
+    The baseline is debt with a name and a reason. It may only shrink: an entry that now judges, or that no longer names
+    a checker, is a defect too, so the list cannot rot into a permanent excuse.
+    """
+    pop, judges, why = _judging(root)
+    path = os.path.join(root, JUDGING_BASELINE)
+    base = set()
+    if os.path.exists(path):
+        for line in open(path, encoding='utf-8'):
+            line = line.strip()
+            if line and not line.startswith('#'):
+                base.add(line.split()[0])
+    bad = []
+    for f in sorted(set(pop) - judges):
+        if f not in base:
+            bad.append('tools/qa/%s: %s, so a push cannot stop on it, and it is not in %s'
+                       % (f, why.get(f, 'no push-triggered job runs it in a judging mode'), JUDGING_BASELINE))
+    for f in sorted(base):
+        if f not in pop:
+            bad.append('%s: names %s, which is not a checker on this tree' % (JUDGING_BASELINE, f))
+        elif f in judges:
+            bad.append('%s: names %s, which a push-triggered job now judges; drop the entry' % (JUDGING_BASELINE, f))
+    return bad
+
+
+def _judging_self_test():
+    """A tree where the same checker is reached four ways, so each route is proven on its own."""
+    import tempfile
+    root = tempfile.mkdtemp()
+    try:
+        qa = os.path.join(root, 'tools', 'qa')
+        wfd = os.path.join(root, '.github', 'workflows')
+        os.makedirs(qa)
+        os.makedirs(wfd)
+        for n in ('bare_check.py', 'selftest_check.py', 'dispatch_check.py', 'orphan_check.py', 'runner.py'):
+            open(os.path.join(qa, n), 'w').write('#!/usr/bin/env python3\nimport sys\nif "--self-test" in sys.argv: pass\n')
+        open(os.path.join(qa, 'not_a_checker.py'), 'w').write('#!/usr/bin/env python3\n')
+        open(os.path.join(wfd, 'push.yml'), 'w').write(
+            'on: [push]\njobs:\n  a:\n    steps:\n      - run: python3 tools/qa/bare_check.py\n'
+            '      - run: python3 tools/qa/selftest_check.py --self-test\n'
+            '      # python3 tools/qa/orphan_check.py\n')
+        open(os.path.join(wfd, 'disp.yml'), 'w').write(
+            'on:\n  workflow_dispatch:\njobs:\n  a:\n    steps:\n      - run: python3 tools/qa/dispatch_check.py\n')
+        open(os.path.join(qa, 'host_all.py'), 'w').write(
+            'CHECKS = [\n'
+            "    ('one', [PY, 'tools/qa/bare_check.py'], {}),\n"
+            "    ('two', [PY, 'tools/qa/selftest_check.py', '--self-test'], {}),\n"
+            ']\n')
+        pop, judges, why = _judging(root)
+        cases = [
+            ('a bare invocation in a push workflow judges', 'bare_check.py' in judges, True),
+            ('a self-test in a push workflow does not judge', 'selftest_check.py' in judges, False),
+            ('a dispatch-only workflow does not judge', 'dispatch_check.py' in judges, False),
+            ('a name in a comment is not a route', 'orphan_check.py' in judges, False),
+            ('a file that is not a checker is not in the population', 'not_a_checker.py' in pop, False),
+            ('the population is the checkers', len([p for p in pop if p.endswith('_check.py')]), 4),
+        ]
+        failed = 0
+        for label, got, want in cases:
+            ok = got == want
+            print('%-58s %s' % (label, 'ok' if ok else 'FAIL (got %r want %r)' % (got, want)))
+            failed += 0 if ok else 1
+        # the red, and the two ways the baseline must not rot. The expected set is FOUR, not two: host_all.py itself
+        # carries the literal --self-test in its entries, so it is in the population by the same rule as everything
+        # else, and runner.py does too. A fixture that expected two would be a fixture written to suit the reader.
+        open(os.path.join(root, JUDGING_BASELINE), 'w').write('orphan_check.py\n')
+        bad = judging_defects(root)
+        reds = {b.split(':')[0].split('/')[-1] for b in bad}
+        ok = reds == {'dispatch_check.py', 'selftest_check.py', 'host_all.py', 'runner.py'}
+        print('%-58s %s' % ('an unbaselined checker reds, the baselined one does not', 'ok' if ok else 'FAIL %r' % bad))
+        failed += 0 if ok else 1
+        open(os.path.join(root, JUDGING_BASELINE), 'w').write('orphan_check.py\nbare_check.py\n')
+        bad = judging_defects(root)
+        ok = any('bare_check.py' in b and 'drop the entry' in b for b in bad)
+        print('%-58s %s' % ('a baseline entry that now judges reds', 'ok' if ok else 'FAIL %r' % bad))
+        failed += 0 if ok else 1
+        open(os.path.join(root, JUDGING_BASELINE), 'w').write('orphan_check.py\ngone_check.py\n')
+        bad = judging_defects(root)
+        ok = any('gone_check.py' in b and 'not a checker' in b for b in bad)
+        print('%-58s %s' % ('a baseline entry naming nothing reds', 'ok' if ok else 'FAIL %r' % bad))
+        failed += 0 if ok else 1
+    finally:
+        import shutil
+        shutil.rmtree(root, ignore_errors=True)
+    return failed
+
+
 def self_test():
     cases = [
         ('clean file', 'on: push\njobs:\n  a:\n    steps:\n      - run: echo hi\n', False),
@@ -354,6 +556,7 @@ def self_test():
             failed += 1
     failed += _reach_self_test()
     failed += _group_pairing_self_test()
+    failed += _judging_self_test()
     print('%d failed across the cases above' % failed)
     return 0 if failed == 0 else 2
 
@@ -386,6 +589,14 @@ def main(argv):
         if pairing:
             bad += 1
         print('workflow group pairing: %d defect(s)' % len(pairing))
+        pop, judges, _why = _judging('.')
+        judging = judging_defects('.')
+        for d in judging:
+            print(d)
+        if judging:
+            bad += 1
+        print('checkers judged by a push-triggered job: %d of %d (the rest are named in %s)'
+              % (len([p for p in pop if p in judges]), len(pop), JUDGING_BASELINE))
     print('%d files, %d with defects' % (len(paths), bad))
     return 0 if bad == 0 else 1
 

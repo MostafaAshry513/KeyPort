@@ -1,0 +1,51 @@
+# Checkers no push-triggered job runs in a mode that judges the tree.
+# Written by the pass that measures it (wf_lint.judging_defects) on 2026-12-21: 48 of 132.
+# The list may only SHRINK: an entry that starts judging, or that names no checker, reds. <file>  <why>
+aggregate_counts.py              no push-triggered job names it
+allowance_check.py               the host job runs it only as --self-test or --list
+anr_keyline.py                   the host job runs it only as --self-test or --list
+anr_stallwatch.py                the host job runs it only as --self-test or --list
+anr_trace_read.py                no push-triggered job names it
+anr_window.py                    the host job runs it only as --self-test or --list
+apk_check.py                     no push-triggered job names it
+bracket_selftest.sh              no push-triggered job names it
+build_guard.py                   the host job runs it only as --self-test or --list
+cold_start_split.py              the host job runs it only as --self-test or --list
+control_assert.py                no push-triggered job names it
+control_matrix.py                no push-triggered job names it
+emitter_shadow_check.py          no push-triggered job names it
+entry_fields_check.py            the host job runs it only as --self-test or --list
+env_reads_check.py               no push-triggered job names it
+evidence_token_check.py          the host job runs it only as --self-test or --list
+f13_grammar_selftest.sh          no push-triggered job names it
+fresh_certified_selftest.sh      no push-triggered job names it
+gate_entry_block.py              no push-triggered job names it
+gate_walk_selftest.sh            no push-triggered job names it
+generator_selfread_check.py      the host job runs it only as --self-test or --list
+gitcmd_selftest.sh               no push-triggered job names it
+gitwrap_perf_selftest.sh         no push-triggered job names it
+helper_targets.py                no push-triggered job names it
+hotenc_bytes.py                  no push-triggered job names it
+layout_check.py                  no push-triggered job names it
+ledger_collect.py                no push-triggered job names it
+ledger_from_artifacts.py         the host job runs it only as --self-test or --list
+ledger_heartbeat.py              no push-triggered job names it
+lib_entries_check.py             the host job runs it only as --self-test or --list
+lib_src_lines.py                 no push-triggered job names it
+manual_guard.py                  the host job runs it only as --self-test or --list
+mutation_provenance.py           the host job runs it only as --self-test or --list
+palcmd_check.py                  no push-triggered job names it
+prepush.py                       the host job runs it only as --self-test or --list
+pty_texts_selftest.sh            no push-triggered job names it
+pty_vline_selftest.sh            no push-triggered job names it
+python_lsp_selftest.sh           no push-triggered job names it
+qatouch_nocontrol_selftest.sh    no push-triggered job names it
+r12_hover_selftest.sh            no push-triggered job names it
+row_cells_check.py               no push-triggered job names it
+row_dup_check.py                 the host job runs it only as --self-test or --list
+row_population_check.py          the host job runs it only as --self-test or --list
+rt_mc_status_selftest.sh         no push-triggered job names it
+run_commit.py                    no push-triggered job names it
+run_f01_f22.sh                   no push-triggered job names it
+ux2_exits_selftest.sh            no push-triggered job names it
+ux2_menuscroll_selftest.sh       no push-triggered job names it
