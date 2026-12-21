@@ -627,7 +627,7 @@ registry in `host_all.py`'s `CHECKS`, and every check here is in it except the t
 - PY4: python_lsp_rows.sh:575
 - PY6: python_lsp_rows.sh:612
 - PY6C: python_lsp_rows.sh:629, python_lsp_selftest.sh:150, python_lsp_selftest.sh:154
-- R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:454, restore_enc_rows.sh:459, restore_enc_rows.sh:465, restore_enc_rows.sh:468, restore_enc_rows.sh:487, restore_enc_rows.sh:490, restore_enc_rows.sh:493, restore_enc_rows.sh:496, restore_enc_rows.sh:520, restore_enc_rows.sh:524, restore_enc_rows.sh:526
+- R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:473, restore_enc_rows.sh:478, restore_enc_rows.sh:484, restore_enc_rows.sh:487, restore_enc_rows.sh:506, restore_enc_rows.sh:509, restore_enc_rows.sh:512, restore_enc_rows.sh:515, restore_enc_rows.sh:539, restore_enc_rows.sh:543, restore_enc_rows.sh:545
 - R09-REPLACE: run_f01_f22.sh:2312
 - W14-REGRESSION: gate_walk.sh:312
 <!-- END ROW COORDINATES -->

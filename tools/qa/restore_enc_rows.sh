@@ -43,6 +43,7 @@ shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 # control_assert refuses to count any row on a table that carries one. This is the one script wired for ENV-APP: the
 # status line it waits for is this script's own ("Ln N, Col"), so the check cannot be shared.
 . "$(cd "$(dirname "$0")" && pwd)/lib/env_precondition.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"   # text_attrs_node(): the terminal pane's own screen, quote-aware, and which attribute it came from
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 # ===== Reading the status line =====
@@ -223,11 +224,29 @@ setup_ssh() { # regenerate the key (earlier steps wipe app data), authorize it, 
     SSH_PRE="$SSHKEY_WHY"; [ -n "$SSH_PRE" ] || SSH_PRE="no key: the terminal never produced the app's ssh key"; return 1
   fi
   markl; line "ssh qa@10.0.2.2"
+  # WHERE THE TEXT LANDED IS READ OFF THE SCREEN, NOT INFERRED FROM A MISSING LOG LINE. The old cell said "it was typed
+  # into something that is not a terminal" whenever 'ssh: connecting' never appeared - an inference that cannot tell a
+  # terminal which never got the text from an editor that took it, and run 5078's control leg read that sentence as the
+  # cause of two NO-SIGNAL rows. The terminal pane publishes its screen, so the row dumps once after the typing and asks
+  # which surface holds the command before it waits on the log: in the pane, elsewhere on screen, or nowhere.
+  if ! dump ssh1 >/dev/null; then
+    SSH_PRE="no dump after typing the ssh command ($(dump_reason)), so this row cannot say where the text went"
+    shot 49-ssh2; return 1
+  fi
+  PANE1=$(text_attrs_node "$OUT/ssh1.xml" app.keyport.ide.TerminalPane "$OUT/ssh1.termattr")
+  if ! printf '%s\n' "$PANE1" | grep -q 'qa@10\.0\.2\.2'; then
+    if grep -q 'qa@10\.0\.2\.2' "$OUT/ssh1.xml"; then
+      SSH_PRE="the ssh command is on screen but not in the terminal pane (ssh1.xml, ssh1.termattr): it landed in another surface, so no ssh was ever asked for"
+    else
+      SSH_PRE="the ssh command is on no surface in ssh1.xml - not in the terminal pane and not elsewhere - so the typing was swallowed and no ssh was asked for"
+    fi
+    shot 49-ssh2; return 1
+  fi
   if ! logwait_new "KeyPort : ssh: shell open" 30; then
     if tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q 'ssh: connecting'; then
       SSH_PRE="the ssh command reached the app but the session did not open within 30s (ssh: connecting is there, no shell open)"
     else
-      SSH_PRE="the ssh command never reached the app: no 'ssh: connecting' line, so it was typed into something that is not a terminal"
+      SSH_PRE="the ssh command is in the terminal pane (ssh1.xml) and the app logged no 'ssh: connecting' within 30s, so the command was delivered and no attempt was logged"
     fi
     shot 49-ssh2; return 1
   fi

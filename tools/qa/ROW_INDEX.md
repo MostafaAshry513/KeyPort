@@ -1003,45 +1003,45 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R-ARM1 | qa_release.sh | 88 | asserting | - | - | - |
 | R-ARM1b | qa_release.sh | 89 | asserting | - | - | - |
 | R-ARM2 | qa_release.sh | 91 | asserting | - | - | - |
-| R-ENC | restore_enc_rows.sh | 255 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 257 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 259 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 280 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 282 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 284 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 286 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 294 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 296 | asserting | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 454 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 459 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 465 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 468 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 274 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 276 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 278 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 299 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 301 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 303 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 305 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 313 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 315 | asserting | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 473 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 478 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 484 | manual | - | - | - |
 | R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 487 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 490 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 493 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 496 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 520 | manual | - | CSMARK (proximity) | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 524 | manual | - | CSMARK (proximity) | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 526 | asserting | - | CSMARK (proximity) | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 386 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 389 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 392 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 395 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 398 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 401 | asserting | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 404 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 407 | asserting | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 506 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 509 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 512 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 515 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 539 | manual | - | CSMARK (proximity) | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 543 | manual | - | CSMARK (proximity) | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 545 | asserting | - | CSMARK (proximity) | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 405 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 408 | manual | - | - | - |
 | R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 411 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 340 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 349 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 352 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 355 | asserting | - | - | - |
-| R-ENC-16LE-STATUS | restore_enc_rows.sh | 423 | manual | - | - | - |
-| R-ENC-16LE-STATUS | restore_enc_rows.sh | 430 | asserting | - | - | - |
-| R-ENC-16LE-STATUS | restore_enc_rows.sh | 433 | manual | - | - | - |
-| R-ENC-STATUS | restore_enc_rows.sh | 311 | manual | - | RS | - |
-| R-ENC-STATUS | restore_enc_rows.sh | 313 | manual | - | RS (proximity) | - |
-| R-ENC-STATUS | restore_enc_rows.sh | 315 | asserting | - | RS (proximity) | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 414 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 417 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 420 | asserting | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 423 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 426 | asserting | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 430 | manual | - | - | - |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 359 | manual | - | - | - |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 368 | manual | - | - | - |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 371 | manual | - | - | - |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 374 | asserting | - | - | - |
+| R-ENC-16LE-STATUS | restore_enc_rows.sh | 442 | manual | - | - | - |
+| R-ENC-16LE-STATUS | restore_enc_rows.sh | 449 | asserting | - | - | - |
+| R-ENC-16LE-STATUS | restore_enc_rows.sh | 452 | manual | - | - | - |
+| R-ENC-STATUS | restore_enc_rows.sh | 330 | manual | - | RS | - |
+| R-ENC-STATUS | restore_enc_rows.sh | 332 | manual | - | RS (proximity) | - |
+| R-ENC-STATUS | restore_enc_rows.sh | 334 | asserting | - | RS (proximity) | - |
 | R-FRESH | qa_release.sh | 45 | asserting | - | FRESH_OK | - |
 | R-FRESH | qa_release.sh | 50 | asserting | - | FRESH_OK (proximity) | - |
 | R-REL1 | qa_release.sh | 79 | asserting | - | - | - |
