@@ -473,7 +473,13 @@ jobs:
           # reads one at a time: run 50624993296 died with "/usr/bin/sh: 1: Syntax error: end of file unexpected (expecting
           # \"fi\")" after every row had already passed, on the `if [ "$QA_GEOMETRY" = "short" ]; then` line alone. The
           # comment above this step has said "one line" since the geometry choice was added; this is what ignoring it costs.
-          script: 'if [ "$QA_GEOMETRY" = "gate_walk" ]; then adb shell wm size 2400x1080; adb shell wm density 420; sleep 3; adb shell wm size; adb shell wm density; fi; if [ "$QA_GEOMETRY" = "short" ]; then adb shell wm size 1080x2340; sleep 3; adb shell wm size; adb shell wm density; fi; bash tools/qa/${{ matrix.script }} apk/app-debug.apk split-out; if [ "$QA_GEOMETRY" = "short" ]; then echo "geometry: this run measured at a size override - wm size 1080x2340 with the emulator''s own density, not a different physical panel" >> split-out/results.md; fi'
+          # THE SCRIPT'S OWN EXIT STATUS LEAVES THIS LINE. rc=$? is captured immediately after the row script and
+          # re-exited at the end, because the line used to end with the short-geometry `if`, and a false `if` returns 0 -
+          # so the wrapper's status was always 0 and a row script that exited 1 or 2 (its own "measured a red" or
+          # "measured nothing") was invisible in the job colour. Runs 50923797125 and 50927048748 read "script step
+          # succeeded" for scripts that had exited non-zero, and the only thing that saw the verdict was step #15 below.
+          # Do not simplify this back to a bare command: the rc capture is the reason the step's colour is the rows' colour.
+          script: 'if [ "$QA_GEOMETRY" = "gate_walk" ]; then adb shell wm size 2400x1080; adb shell wm density 420; sleep 3; adb shell wm size; adb shell wm density; fi; if [ "$QA_GEOMETRY" = "short" ]; then adb shell wm size 1080x2340; sleep 3; adb shell wm size; adb shell wm density; fi; bash tools/qa/${{ matrix.script }} apk/app-debug.apk split-out; rc=$?; if [ "$QA_GEOMETRY" = "short" ]; then echo "geometry: this run measured at a size override - wm size 1080x2340 with the emulator''s own density, not a different physical panel" >> split-out/results.md; fi; exit $rc'
 
       - uses: actions/upload-artifact@v4
         if: always()
