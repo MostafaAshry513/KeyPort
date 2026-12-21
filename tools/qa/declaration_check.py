@@ -24,6 +24,7 @@ USAGE
   python3 tools/qa/declaration_check.py            both checks, exit 1 on any red
   python3 tools/qa/declaration_check.py --self-test  prove each red fires on a fixture and a clean cell stays quiet
 """
+import datetime
 import importlib.util
 import os
 import sys
@@ -33,6 +34,22 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import step_map  # noqa: E402
 
+# A CLAUSE WITH NO POPULATION IS A RED, AND THESE FOUR ARE THE WHOLE ALLOWANCE.
+# A cell that writes criteria and declares no id list names them against nothing: this file compares its two readers
+# only once declared_ids() returns something, and doc_rows_check never reads a bracketed id, so until now such a cell
+# passed every check in the tree and produced no signal anywhere. F03 sat in that state with ten clauses and its
+# seventeen ids inside a parenthetical note both readers strip.
+# THE ALLOWANCE NAMES A COUNT, NOT A CELL. An entry covers a cell only while it writes exactly that many clauses, so a
+# sixth clause-only cell reds the moment it appears and a listed one that grows reds too: the list cannot quietly grow,
+# which is the failure a bare name list would have invited. The date is the review, not the expiry of the finding: past
+# it the entry stops covering the cell and the red returns, so the exception has to be looked at rather than inherited.
+CLAUSE_ONLY_ALLOWANCE = {
+    'R07': (8, '2027-01-10'),
+    'R09': (14, '2027-01-10'),
+    'R14': (8, '2027-01-10'),
+    'R18': (8, '2027-01-10'),
+}
+
 
 def _progress():
     spec = importlib.util.spec_from_file_location('kp_progress', os.path.join(ROOT, 'tools', 'progress.py'))
@@ -41,7 +58,7 @@ def _progress():
     return mod
 
 
-def reader_problems(step, cell):
+def reader_problems(step, cell, today=None):
     """([problem], undeclared) for one cell.
 
     TWO DIFFERENT THINGS, AND ONLY ONE OF THEM IS A RED.
@@ -58,6 +75,20 @@ def reader_problems(step, cell):
     out = ['%s: %s' % (step, p) for p in problems]
     if not clauses:
         return out, (1 if declared else 0)
+    # CLAUSES AND NO POPULATION IS THE FOURTH WAY A CLAIM IS LOST, and the only one that used to be silent in both
+    # readers at once. Allowed only for the cells named above, at the count named above, before the review date.
+    if not declared:
+        allowed = CLAUSE_ONLY_ALLOWANCE.get(step)
+        if allowed is None:
+            out.append('%s: the cell writes %d clause(s) and declares no id list, so its criteria are named against no '
+                       'population' % (step, len(clauses)))
+        elif len(clauses) != allowed[0]:
+            out.append('%s: allowed as a clause-only cell at %d clause(s) and now writes %d - the allowance names a '
+                       'count, so it cannot grow' % (step, allowed[0], len(clauses)))
+        elif today and today > allowed[1]:
+            out.append('%s: the clause-only allowance was due for review on %s and the cell still declares no id list'
+                       % (step, allowed[1]))
+        return out, 0
     if declared:
         unnamed = [i for i in declared if i not in named]
         if unnamed:
@@ -80,11 +111,18 @@ def run(matrix=None, roadmap=None):
         p.ROADMAP = roadmap
     problems = p.denominator_problems(p.effort_weights(), p.status_rows(), p.effort_rows())
     undeclared = 0
+    today = datetime.date.today().isoformat()
+    allowed_cells = []
     for step, _name, cell in step_map.feature_rows(matrix):
-        probs, und = reader_problems(step, cell)
+        probs, und = reader_problems(step, cell, today)
         problems += probs
         undeclared += und
-    return problems, undeclared
+        declared = step_map.declared_ids(cell)
+        clauses, _p = step_map.criterion_pairs(cell)
+        entry = CLAUSE_ONLY_ALLOWANCE.get(step)
+        if clauses and not declared and entry and len(clauses) == entry[0] and today <= entry[1]:
+            allowed_cells.append((step, entry[0]))
+    return problems, undeclared, allowed_cells
 
 
 p = _progress()
@@ -122,8 +160,19 @@ def self_test():
          reader_problems('F06', 'GT5; a real shell [GT5, HF4]'))
     case('a cell with a population and no clause is COUNTED, not failed - that is the pass in progress',
          reader_problems('F06', 'GT5, HF4') == ([], 1), reader_problems('F06', 'GT5, HF4'))
-    case('a cell with clauses and no population is quiet - a clause-only cell declares no list to disagree with',
-         reader_problems('F03', 'a clause [KFLOW-OPEN]') == ([], 0))
+    case('a cell with clauses and no population is a red, and it names the count it found',
+         any('declares no id list' in x for x in reader_problems('F04', 'a clause [F04-FIND]')[0]),
+         reader_problems('F04', 'a clause [F04-FIND]'))
+    eight = ('a [GT5]; b [HF4]; c [TXT0]; d [F06-FOCUS]; e [FO-OPEN]; f [MA08]; g [KFLOW-OPEN]; h [R16a-QUICKOPEN]')
+    case('an allowed clause-only cell at its allowed count is quiet',
+         reader_problems('R07', eight, '2026-12-20') == ([], 0),
+         reader_problems('R07', eight, '2026-12-20'))
+    case('an allowed cell that grows a clause reds - the allowance names a count, not a cell',
+         any('cannot grow' in x for x in reader_problems('R07', eight + '; i [TREE]', '2026-12-20')[0]),
+         reader_problems('R07', eight + '; i [TREE]', '2026-12-20'))
+    case('an allowance past its review date stops covering the cell',
+         any('due for review' in x for x in reader_problems('R07', eight, '2027-02-01')[0]),
+         reader_problems('R07', eight, '2027-02-01'))
     case('a cell with neither is quiet, because it declares nothing to disagree about',
          reader_problems('F06', 'prose only, with no ids at all') == ([], 0))
     print('declaration_check self-test: %d case(s) wrong' % fails)
@@ -133,11 +182,14 @@ def self_test():
 def main(argv):
     if '--self-test' in argv:
         return self_test()
-    problems, undeclared = run()
+    problems, undeclared, allowed = run()
     for p in problems:
         print('DECLARATION: ' + p)
     print('declaration check: %d reader disagreement(s), %d cell(s) declared with no clause answering them (the '
           'declaration pass, counted and not failed)' % (len(problems), undeclared))
+    if allowed:
+        print('clause-only allowances in force: %d (%s), each naming its clause count and due for review on its own '
+              'date; a fifth such cell reds' % (len(allowed), ', '.join('%s %d' % (s, n) for s, n in allowed)))
     return 0 if not problems else 1
 
 
