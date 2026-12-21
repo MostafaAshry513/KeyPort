@@ -24,6 +24,16 @@ on:
         description: Product commit this run is about (empty = this run's own commit)
         default: ''
         type: string
+      # WHICH RUN'S LEDGERS CERTIFY THE ENTRIES. Empty means this run, which is what a normal dispatch wants - but
+      # the post step read `$GITHUB_RUN_ID` from the environment, and on 2026-12-21 two consecutive gate runs reached
+      # gate-entry-post with that variable empty: "NOT-CERTIFIABLE no run was named, so there is no evidence to verify
+      # the entries against", so the thirteen drifted entries were never re-recorded and the drift red was permanent.
+      # The value now comes from the workflow context, which is resolved before any shell runs, and a dispatch can
+      # name another run explicitly when it is refreshing against that run's ledger.
+      certify_run:
+        description: Run id whose ledgers certify the entries (empty = this run)
+        default: ''
+        type: string
 
 jobs:
   # EVERY MEMBER HAS PASSED ONCE ON ITS OWN. IM-OVERLAY joined this gate at 6c9a77c and its first ever execution was
@@ -544,6 +554,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ROWS_RESULT: ${{ needs.rows.result }}
+          # RESOLVED BY THE CONTEXT, NOT READ FROM THE SHELL. `$GITHUB_RUN_ID` was empty in this step on 2026-12-21
+          # (the step's own env block carried only the token and ROWS_RESULT), and the checker answered NOT-CERTIFIABLE
+          # "no run was named" - correctly, because it was handed nothing. github.run_id is always resolvable here.
+          CERTIFY_RUN: ${{ inputs.certify_run || github.run_id }}
         run: |
           set +e
           python3 tools/qa/gate_entry_check.py --self-test > /tmp/post.log 2>&1
@@ -552,11 +566,11 @@ jobs:
           # GITHUB_SHA and the run's answer are the same commit - but a refresh dispatched against another run's
           # ledger is not that case, and there GITHUB_SHA named a tree the cited run never measured. One program
           # answers it for every writer: tools/qa/run_commit.py, and gate_entry_check refuses a mismatch anyway.
-          RC=$(python3 tools/qa/run_commit.py "$GITHUB_RUN_ID") || {
-            echo "run $GITHUB_RUN_ID did not report the commit it checked out, so no entry can name a tree" >&2
+          RC=$(python3 tools/qa/run_commit.py "$CERTIFY_RUN") || {
+            echo "run $CERTIFY_RUN did not report the commit it checked out, so no entry can name a tree" >&2
             exit 4
           }
-          python3 tools/qa/gate_entry_check.py --mode post --run "$GITHUB_RUN_ID" \
+          python3 tools/qa/gate_entry_check.py --mode post --run "$CERTIFY_RUN" \
             --rows-result "$ROWS_RESULT" --run-commit "$RC" >> /tmp/post.log 2>&1
           rc=$?
           # THE SELF-TEST DECIDES FIRST: a post verdict from a checker whose own cases cannot fail is not a verdict.
