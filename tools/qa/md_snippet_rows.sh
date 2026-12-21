@@ -215,9 +215,11 @@ fi
 # reader not shown to draw a popup anywhere has no grounds to say one did not open here.
 if [ "$OPENED" != 1 ]; then
   resn MD-SNIPPET-WORD "identifier completion in a .kt file, asked with a prefix the buffer holds" "the fixture was not on screen (MD-SNIPPET-OPEN failed), so no prefix was typed into a .kt file and nothing was measured. Not a product finding"
-elif [ "$PY_OK" != 1 ]; then
-  resn MD-SNIPPET-WORD "identifier completion in a .kt file, asked with a prefix the buffer holds" "the python arm did not produce a drawn popup (items=${PY_ITEMS:-none}, line '${PY_LINE:-none}'), so a missing popup here cannot be told from a reader that cannot see one. Not a product finding - the control has to work before this row can"
 else
+  # THE MEASUREMENT HAPPENS WHETHER OR NOT THE CONTROL WORKS. "In .kt the popup drew two items and they were the built-ins,
+  # not the pack" is a fact that does not depend on python at all, and a failed control makes it UNCONTROLLED rather than
+  # invisible. So the reading is taken either way; what changes is the state it is written in - MANUAL with the caveat when
+  # the python arm did not draw, an assertion when it did. NO-SIGNAL stays reserved for a row that could not see.
   key enter; txt "Pro"; sleep 1; shot md-word-before; texts md-word-before >/dev/null
   TYPED_PRO=$(grep -o 'text="[^"]*Pro[^"]*"' "$OUT/md-word-before.xml" | head -1)
   MK2=$(log_mark); ctrl space; sleep 1
@@ -226,15 +228,17 @@ else
   ITEMS_PRO=$(popup_items_since "$MK2"); LINE_PRO=$(popup_line_since "$MK2")
   key esc; sleep 1; shot md-word-after
   ART_W=$(artifact_state md-word-before.png md-word-popup.png md-word-after.png)
-  res MD-SNIPPET-WORD "identifier completion in a .kt file, asked the way a user asks it: the buffer holds 'Probe', the prefix 'Pro' is typed ($TYPED_PRO in the editor dump) and Ctrl+Space is pressed - the popup must be DRAWN with items ('${WORD_DRAWN:-no drawn line}', last line '${LINE_PRO:-none}', items=${ITEMS_PRO:-none}). The reader is known to draw one because the python arm did. A drawn popup whose items are not the pack's is the finding; no drawn popup at all would make identifier completion itself the defect, which is separate and bigger" $([ -n "$WORD_DRAWN" ] && echo 1 || echo 0) "see md-word-before.png md-word-popup.png md-word-after.png; $ART_W; drawn: ${WORD_DRAWN:-none}"
+  if [ "$PY_OK" = 1 ]; then
+    res MD-SNIPPET-WORD "identifier completion in a .kt file, asked the way a user asks it: the buffer holds 'Probe', the prefix 'Pro' is typed ($TYPED_PRO in the editor dump) and Ctrl+Space is pressed - the popup must be DRAWN with items ('${WORD_DRAWN:-no drawn line}', last line '${LINE_PRO:-none}', items=${ITEMS_PRO:-none}). The reader is known to draw one because the python arm did. A drawn popup whose items are not the pack's is the finding; no drawn popup at all would make identifier completion itself the defect, which is separate and bigger" $([ -n "$WORD_DRAWN" ] && echo 1 || echo 0) "see md-word-before.png md-word-popup.png md-word-after.png; $ART_W; drawn: ${WORD_DRAWN:-none}"
+  else
+    resm MD-SNIPPET-WORD "identifier completion in a .kt file, measured with its control unavailable" 1 "UNCONTROLLED READING, not an absence: in probe.kt the prefix 'Pro' is typed ($TYPED_PRO in the editor dump), Ctrl+Space is pressed, and the popup line reads '${WORD_DRAWN:-nothing drawn}' (last line '${LINE_PRO:-none}', items=${ITEMS_PRO:-none}). The python arm drew nothing (items=${PY_ITEMS:-none}, '${PY_LINE:-no line}'), so this is an observation with no working control beside it - not the same as having seen nothing, which is why it is not a silence. $ART_W"
+  fi
 fi
 
 # THE CONTROL for that reading: the same keystrokes where there is no grammar and no completer at all, so a drawn popup
 # there would mean the reader is reading someone else's window.
 if [ "$OPENED" != 1 ]; then
   resn MD-SNIPPET-WORD-CTRL "the same prefix in a file with no completer" "the .kt fixture was not on screen, so the control's comparison had no positive half; nothing was measured. Not a product finding"
-elif [ "$PY_OK" != 1 ]; then
-  resn MD-SNIPPET-WORD-CTRL "the same prefix in a file with no completer" "the python arm did not produce a drawn popup, so 'nothing was drawn here' cannot be told from 'the row cannot see one' - the same reason WORD is not measured. Not a product finding"
 else
   W2=0; open_fixture 'ctrl\.zzz' 'class Ctrl' && W2=1
   if [ "$W2" = 1 ]; then
@@ -245,7 +249,11 @@ else
     ITEMS_Z=$(popup_items_since "$MK3"); LINE_Z=$(popup_line_since "$MK3")
     key esc; sleep 1
     ART_C=$(artifact_state md-word-ctrl-before.png md-word-ctrl.png)
-    res MD-SNIPPET-WORD-CTRL "control: the same prefix and Ctrl+Space in ctrl.zzz, where the language has no completer, must not draw a popup - '${CTRL_DRAWN:-nothing drawn}' (items=${ITEMS_Z:-none}). A drawn popup here would mean the reading above is not reading this file's window, and the python arm is what makes 'nothing drawn' here mean something" $([ -z "$CTRL_DRAWN" ] && echo 1 || echo 0) "see md-word-ctrl-before.png md-word-ctrl.png; $ART_C; drawn: ${CTRL_DRAWN:-none}"
+    if [ "$PY_OK" = 1 ]; then
+      res MD-SNIPPET-WORD-CTRL "control: the same prefix and Ctrl+Space in ctrl.zzz, where the language has no completer, must not draw a popup - '${CTRL_DRAWN:-nothing drawn}' (items=${ITEMS_Z:-none}). A drawn popup here would mean the reading above is not reading this file's window, and the python arm is what makes 'nothing drawn' here mean something" $([ -z "$CTRL_DRAWN" ] && echo 1 || echo 0) "see md-word-ctrl-before.png md-word-ctrl.png; $ART_C; drawn: ${CTRL_DRAWN:-none}"
+    else
+      resm MD-SNIPPET-WORD-CTRL "the same prefix in a file with no completer, measured with its control unavailable" 1 "UNCONTROLLED READING: in ctrl.zzz, where the language has no completer, the same keystrokes left '${CTRL_DRAWN:-nothing drawn}' (items=${ITEMS_Z:-none}). With the python arm drawing nothing (items=${PY_ITEMS:-none}) this is an observation rather than a controlled negative - it cannot rule out that the row sees no popup anywhere. $ART_C"
+    fi
   else
     resn MD-SNIPPET-WORD-CTRL "the same prefix in a file with no completer" "ctrl.zzz could not be opened (the tree route did not reach it), so the control was not run. Not a product finding"
   fi
