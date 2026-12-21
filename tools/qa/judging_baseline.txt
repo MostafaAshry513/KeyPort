@@ -14,7 +14,6 @@ cold_start_split.py              the host job runs it only as --self-test or --l
 control_assert.py                no push-triggered job names it
 control_matrix.py                no push-triggered job names it
 emitter_shadow_check.py          no push-triggered job names it
-entry_fields_check.py            the host job runs it only as --self-test or --list
 env_reads_check.py               no push-triggered job names it
 evidence_token_check.py          the host job runs it only as --self-test or --list
 f13_grammar_selftest.sh          no push-triggered job names it

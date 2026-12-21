@@ -72,6 +72,14 @@ CHECKS = [
     # the check is not relaxed there - it still refuses an entry naming bytes the tree does not have. Its self-test stays
     # here, because a check nothing runs locally is a check nobody has, and the self-test is what proves the refusal.
     ('entry fields check self-test', [PY, 'tools/qa/entry_fields_check.py', '--self-test'], {}),
+    # THE RECORD'S OWN CONSISTENCY IS THE HALF A PUSH CAN CHECK. script_sha256 records the bytes that ran at run_commit,
+    # so a landing that changes a script makes the record legitimately stale, and the next green gate run is what
+    # re-baselines it - which the push has to happen for. Red that at push and the landing that necessitates the
+    # re-record is the one thing the check forbids. So the push asks what a push can answer: every block field is present
+    # and shaped like what it claims. Hash-against-tree stays in the full check, which the gate's post step runs, where a
+    # red means the tree moved and a re-record is owed. That distinction is written into --record-only's own docstring,
+    # because the next person to read this file will see a check that could obviously compare one more thing.
+    ('entry records are complete and shaped', [PY, 'tools/qa/entry_fields_check.py', '--record-only'], {}),
     ('wf_lint', [PY, 'tools/qa/wf_lint.py'], {}),
     # THE SCREEN READERS ARE PINNED TO REAL DUMPS. Every BIG and ENC row's verdict comes from a reader that parses what the app
     # rendered, so a wording change anywhere reds this check here instead of a device run - the shape the empty status line taught.

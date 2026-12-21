@@ -49,6 +49,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -277,6 +278,78 @@ def announced_stale(rng, repo=None, entries=None):
     return lib_entries_check.announced_scripts(rng, root=repo)
 
 
+SHA256 = re.compile(r'^[0-9a-f]{64}$')
+COMMIT = re.compile(r'^[0-9a-f]{40}$')
+DATE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+RUN = re.compile(r'^\d{6,}$')
+
+
+def record_problems(entry):
+    """[problem] for an entry's OWN record: the fields the emitter writes are present and shaped like what they claim.
+
+    WHAT THIS IS FOR, AND THE ONE THING IT DELIBERATELY DOES NOT DO. script_sha256 records the bytes that ran at
+    run_commit. A landing that changes a script makes the record legitimately stale, and the thing that re-baselines it is
+    the next green gate run, which the push has to happen for. So a check that reds hash-against-tree at push forbids the
+    very landing that necessitates the re-record. Hash-versus-tree stays in the full check, where the gate's post step
+    runs it, and there a red means "the tree moved since the last recorded run and a re-record is owed": true at that
+    moment, false at push time.
+
+    THIS MODE IS WHAT A PUSH CAN SAY: the record is complete and internally shaped - every field the block emitter writes
+    is there, every hash is a sha256, every commit and tree is a git object name, the date is a date, the runs are run
+    ids, and the sources list is a list of path/blob pairs. The next person to look at this file will see a check that
+    could obviously compare one more thing to the tree; that comparison is above, in the full check, for the reason in
+    the paragraph before this one. Do not add it here.
+    """
+    out = []
+    script = entry.get('script')
+    if not isinstance(script, str) or not script.strip():
+        out.append('an entry names no script, so nothing it records can be attributed')
+        return out
+    import gate_entry_block
+    # same_rows_as IS A CLAIM ABOUT A PAIR OF RUNS AND IS ABSENT WHEN THERE IS NO PAIR. The block emitter writes it as
+    # null and json drops a null, so requiring it would red every solo entry on the tree for a field that has nothing to
+    # say. Every other block field is a claim the record makes and must be there.
+    required = [f for f in gate_entry_block.BLOCK_FIELDS if f != 'same_rows_as']
+    missing = [f for f in required if f not in entry]
+    if missing:
+        out.append('%s is missing field(s) the block emitter writes: %s - a reader cannot tell a field that was never '
+                   'written from one that was dropped' % (script, ', '.join(missing)))
+    for field, pat, what in (('script_sha256', SHA256, 'a sha256'), ('sources_sha256', SHA256, 'a sha256'),
+                             ('row_ids_sha256', SHA256, 'a sha256'), ('run_commit', COMMIT, 'a commit'),
+                             ('product_tree', COMMIT, 'a tree'), ('product_commit', COMMIT, 'a commit')):
+        v = entry.get(field)
+        if v is None:
+            continue
+        if not isinstance(v, str) or not pat.match(v):
+            out.append('%s records %s %r, which is not %s' % (script, field, v, what))
+    d = entry.get('date')
+    if d is not None:
+        ok = isinstance(d, str) and bool(DATE.match(d))
+        if ok:
+            try:
+                import datetime
+                datetime.date.fromisoformat(d)
+            except ValueError:
+                ok = False
+        if not ok:
+            out.append('%s records date %r, which is not a date' % (script, d))
+    for field in ('passing_run', 'build_run'):
+        v = entry.get(field)
+        # A RUN ID ARRIVES AS A STRING OR AS A NUMBER depending on who wrote the block, and both are the same claim.
+        if v is not None and not RUN.match(str(v)):
+            out.append('%s records %s %r, which is not a run id' % (script, field, v))
+    srcs = entry.get('sources')
+    if srcs is not None:
+        if not isinstance(srcs, list) or not srcs:
+            out.append('%s records a sources list that is not a non-empty list, so its closure names nothing' % script)
+        else:
+            for i, src in enumerate(srcs):
+                if not isinstance(src, dict) or not src.get('path') or not COMMIT.match(str(src.get('blob') or '')):
+                    out.append('%s sources[%d] is not a path/blob pair (blob %r)' % (script, i, (src or {}).get('blob')
+                                                                                      if isinstance(src, dict) else src))
+    return out
+
+
 def self_test():
     fails = 0
 
@@ -318,6 +391,28 @@ def self_test():
     other = problems_for(dict(bad2, script='y.sh'), '/nonexistent', read_file=lambda p: b'body', stale_ok={'x.sh'})
     case('a stale entry the announcement does not name is still a problem',
          any('names bytes the tree' in p for p in other), other)
+    # THE RECORD MODE: complete and shaped, and NOT the tree. The cases below are the four ways a record goes wrong
+    # without the tree being involved, plus the one that must stay quiet in this mode even though the full check reds it.
+    rec = {'script': 'x.sh', 'basis': 'solo', 'row': 'PASS', 'passing_run': '50579917182', 'build_run': '50576241636',
+           'run_commit': '9f0e7f229b4f58021c0f437010948709ea601156',
+           'product_tree': '4805e0aa0f230e60f098b2db35b753c2f5eff8ae',
+           'product_commit': '605eb79002ba3952fe8e9a1614cc550d49babc54',
+           'script_sha256': '0' * 64, 'sources': [{'path': 'tools/qa/x.sh', 'blob': '1' * 40}],
+           'sources_sha256': '2' * 64, 'row_ids_sha256': '3' * 64, 'same_rows_as': None, 'date': '2026-12-20'}
+    case('a complete record is quiet in record mode', record_problems(rec) == [], record_problems(rec))
+    case('a record missing a field the emitter writes is a red',
+         any('missing field' in p for p in record_problems({k: v for k, v in rec.items() if k != 'date'})),
+         record_problems({k: v for k, v in rec.items() if k != 'date'}))
+    case('a hash that is not a sha256 is a red',
+         any('not a sha256' in p for p in record_problems(dict(rec, script_sha256='abc'))))
+    case('a run that is not a run id is a red',
+         any('not a run id' in p for p in record_problems(dict(rec, passing_run='latest'))))
+    case('a date that is not a date is a red',
+         any('not a date' in p for p in record_problems(dict(rec, date='2026-13-45'))))
+    # THE ONE THAT MUST STAY QUIET HERE: the record names bytes the tree does not have, which the full check reds and
+    # this mode must not, because at push time that is what a landing looks like.
+    case('a record naming bytes the tree does not have is quiet in record mode',
+         record_problems(dict(rec, script_sha256='f' * 64)) == [])
     print('entry_fields_check self-test: %d case(s) wrong' % fails)
     return 0 if fails == 0 else 1
 
@@ -327,11 +422,22 @@ def main(argv):
     ap.add_argument('--entries', default=os.path.join(HERE, 'gate_entry.json'))
     ap.add_argument('--repo', default=ROOT)
     ap.add_argument('--self-test', action='store_true')
+    ap.add_argument('--record-only', action='store_true',
+                    help='the record is complete and shaped; NOT whether it matches the tree, which is the gate post step')
     ap.add_argument('--pushed-range', default=os.environ.get('KP_PUSHED_RANGE'),
                     help='the range a push is adding; a member it announces as moved is reported STALE, not failed')
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
+    if a.record_only:
+        doc = json.load(open(a.entries, encoding='utf-8'))
+        entries = doc.get('entries', [])
+        probs = [p for e in entries for p in record_problems(e)]
+        for p in probs:
+            print('RECORD: ' + p)
+        print('entry record check: %d problem(s) across %d entry(ies); the tree is not compared here, by design'
+              % (len(probs), len(entries)))
+        return 0 if not probs else 1
     stale_ok, refusal = (set(), [])
     if a.pushed_range:
         doc = json.load(open(a.entries, encoding='utf-8'))
