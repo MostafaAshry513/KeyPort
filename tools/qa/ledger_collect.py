@@ -23,6 +23,23 @@ WHAT IT RECORDS
     results.md, "seed:PROGRESS.md" when a person entered it. A seeded record still counts as evidence;
     the difference is what a reader needs to weigh it.
 
+    sha names the tree the rows were measured on: the product build's commit when results.md names the
+    build run, and the run's own head_sha when it does not. FOR RECORDS COLLECTED BEFORE 2026-12-21 IT IS
+    UNKNOWN WHICH OF THE TWO A RECORD'S sha IS when the header named no build run: the reader matched only
+    the older "Tested build: run <id>" shape, so the newer "product <sha>, build run <id>, harness <sha>,
+    run <id>" fell through and the field was filled from head_sha instead. It is not known to be the wrong
+    commit - head_sha and the checkout are the same commit unless the branch moved in between - and it is
+    not known to be the right one either. A record from before that date whose header named no build run
+    should be read as "this tree is unresolved", not as a checkout and not as a ref tip. Those records are
+    left exactly as the run wrote them: rewriting a historical record would invent provenance for a run
+    whose artifact has aged out, and a field that is right for new records and absent for old ones reads as
+    "this old one is fine".
+
+    harness, collected from 2026-12-21, is the commit the job checked out, read from the header's own
+    words. It is the field to check a gate entry's run_commit against. cause, collected from the same
+    date, is the token a NO-SIGNAL row named; a record from before it has the verdict and not the cause,
+    which is why the entries written from those runs recorded three gaps and no causes between them.
+
 USAGE
     ledger_collect.py --repo OWNER/NAME --ledger FILE [--days 2] [--work-dir DIR] [--dry-run]
     ledger_collect.py --self-test
