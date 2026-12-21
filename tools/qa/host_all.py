@@ -153,6 +153,10 @@ CHECKS = [
     # A DASH IS NOT A CITATION. The evidence cell is the row's only claim to have measured something, so an empty one
     # or a bare "-" is the row saying it has nothing, in the column that exists to say what it has.
     ('evidence cells', bash('python3 tools/qa/evidence_cell_lint.py --self-test && python3 tools/qa/evidence_cell_lint.py'), {}),
+    # A PLAIN-LIST CELL CAN NAME AN ID NO READER CAN CLAIM. step_map reads a list through ID_RE, which requires a
+    # hyphen, so DBG4, TT0 and a range like DBG0-DBG2 are ids the row carries and the reader cannot see. The check
+    # names the token and never claims it: the fix is a clause, and that belongs to the row's owner.
+    ('cell form', bash('python3 tools/qa/cell_form_check.py --self-test && python3 tools/qa/cell_form_check.py'), {}),
     # A WINDOW IS WHAT MAKES A CRASH READING ABOUT THIS ROW. The capture grows all run, so an unwindowed read reports a
     # later row's crash as this one's. Second rule: a node parse that stops at a '>' inside an attribute.
     ('evidence windows', bash('python3 tools/qa/window_lint.py --self-test && python3 tools/qa/window_lint.py'), {}),

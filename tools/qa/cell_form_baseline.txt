@@ -1,0 +1,11 @@
+# Plain-list cells whose ids no reader can claim, one per line: "<row> TAB <token>".
+# The check reds on a violation that is not listed and on a listed entry that no longer applies, so this
+# list can only shrink. Each entry is a row whose cell needs a clause, which is a conversion and belongs to
+# the row owner rather than to the checker.
+F05 Python completion (jedi)	F05
+F17 settings.json live apply	EF17
+F17 settings.json live apply	EF18
+F20 hot exit, restore, rotate	EF24
+F20 hot exit, restore, rotate	HF2
+F20 hot exit, restore, rotate	HF3
+F20 hot exit, restore, rotate	MA09
