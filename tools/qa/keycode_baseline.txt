@@ -65,8 +65,6 @@ tools/qa/ime_dbg.sh:86:71
 tools/qa/indent_sel_rows.sh:58:61
 tools/qa/landscape_rows.sh:97:71
 tools/qa/landscape_rows.sh:98:72
-tools/qa/lib/panel.inc.sh:47:38
-tools/qa/lib/panel.inc.sh:64:38
 tools/qa/lib/welcome.sh:33:51
 tools/qa/merged_flip_rows.sh:113:123
 tools/qa/merged_flip_rows.sh:120:123

@@ -10,6 +10,13 @@
 # is recovered at the next check. Both record what they FOUND rather than what they assumed, in $OUT/panel.txt.
 #
 # Needs: OUT, dump (lib/dump.inc.sh), pane_state (lib/term_verified.inc.sh), adb.
+#
+# CHORDS ARE NAMED, NEVER TYPED. A keycode written as a number is a key nobody can read, and keycode_check counts it
+# against a baseline keyed path:line:code - so a line that moves by seven makes the same chord read as a new finding and
+# its old entry read as deleted, which is a manual edit somebody has to make twice. The map is namespaced because this
+# file is sourced by every panel row in the suite: a bare K here would clobber the caller's own map, and r11a_hunk_rows.sh
+# has one. This is the file the next person copies from, so the rule lives here and not only in that script.
+declare -A PANEL_K=([ctrl]=113 [j]=38)
 panel_state3() { # name : 0 the panel is up, 1 it is not, 2 the screen could not be read
   # THREE ANSWERS, BECAUSE TWO MERGE A HOLE INTO A FACT. A dump that failed or was killed leaves no file, and a grep over a
   # missing file answers "no pane" - identical to a genuinely hidden panel. In the ensure_hidden direction that would return
@@ -44,7 +51,7 @@ ensure_panel() { # name [tries] : 0 when the terminal panel is on screen
       0) PANEL_LAST=up; printf 'panel: up on check %s (no chord pressed)\n' "$i" >> "$OUT/panel.txt"; return 0 ;;
       2) PANEL_LAST=unreadable; printf 'panel: screen unreadable on check %s\n' "$i" >> "$OUT/panel.txt" ;;
       *) PANEL_LAST=not-up; printf 'panel: not on screen on check %s, pressing Ctrl+J\n' "$i" >> "$OUT/panel.txt"
-         adb shell input keycombination 113 38; sleep 2 ;;
+         adb shell input keycombination ${PANEL_K[ctrl]} ${PANEL_K[j]}; sleep 2 ;;
     esac
     sleep 1
   done
@@ -61,7 +68,7 @@ ensure_hidden() { # name [tries] : 0 when the panel is provably not on screen
       1) PANEL_LAST=hidden; printf 'panel: hidden on check %s (no chord pressed)\n' "$i" >> "$OUT/panel.txt"; return 0 ;;
       2) PANEL_LAST=unreadable; printf 'panel: screen unreadable on check %s, so the panel state is unknown\n' "$i" >> "$OUT/panel.txt" ;;
       *) PANEL_LAST=up; printf 'panel: on screen on check %s, pressing Ctrl+J to hide it\n' "$i" >> "$OUT/panel.txt"
-         adb shell input keycombination 113 38; sleep 2 ;;
+         adb shell input keycombination ${PANEL_K[ctrl]} ${PANEL_K[j]}; sleep 2 ;;
     esac
     sleep 1
   done
