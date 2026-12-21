@@ -260,41 +260,45 @@ jobs:
       # lib/env_precondition.inc.sh (tries over getprop sys.boot_completed, reporting "adb never reported
       # sys.boot_completed=1 within Ns"), and those six never reached it: the failing wait was the emulator action's,
       # before the row script was entered. A retry added to a row would be added to a layer that never ran.
-      - name: Read the emulator's own version, so the snapshot is only restored by the emulator that wrote it
+      # THE SNAPSHOT IS KEYED BY THE RUNNER IMAGE, BECAUSE THAT IS WHAT EXISTS AT THIS POINT IN THE JOB. The first cut
+      # keyed on the emulator's version and wrote "unknown" (inert: the key was the shape it had before, and the six
+      # jobs that died of an offline snapshot were going to die again). The second cut refused when it could not read
+      # one, and it refused on all 38 emulator jobs on 21 Dec: the cache step runs BEFORE the emulator action installs
+      # the emulator, so there is nothing to read at this point and never was. A probe that blocks every emulator job to
+      # avoid a bad cache key has traded a slow failure for a total one.
+      #
+      # So: the runner image is the component, because a snapshot written on one image and restored on another is the
+      # hazard, and ImageOS/ImageVersion are set by the runner before any step runs. The emulator version is added only
+      # when it can be read with no fallback - empty when it cannot, which leaves a key that is honest rather than one
+      # that says "unknown". Unreadable is a WARNING and never a refusal, and the key is printed so the restore line
+      # and this line can be compared: that print is what caught both previous cuts.
+      - name: Name the runner image, and the emulator when it is there, for the snapshot cache key
         id: emuver
         run: |
-          set -e
-          # IT READ `unknown` ON THE FIRST RUN AND THE KEY BECAME A CONSTANT. `emulator -version 2>/dev/null | head -1`
-          # came back empty - the banner is not on stdout on every build - so the component degraded to the string
-          # "unknown", the key was the shape it had before, the restore was a hit on the old entry, and the six jobs
-          # that died of an offline snapshot were going to die again. A KEY COMPONENT THAT DEGRADES TO A CONSTANT IS
-          # WORSE THAN NO COMPONENT: the restore line still looks keyed, so nobody looks.
-          #
-          # So the version is read from the SDK's own package record first - a file, not a process, and the thing the
-          # emulator package is versioned by - then from the binary with stderr captured, and an empty answer FAILS
-          # THE STEP. A cache key nobody can build is a red job, which is the honest outcome; it is not a green job with
-          # a key that does nothing.
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           emu="$sdk/emulator/emulator"
-          raw=""; src="none"
+          san() { printf '%s' "$1" | sed 's/[^A-Za-z0-9._-]/_/g'; }
+          image="$(san "${ImageOS:-unknown-os}-${ImageVersion:-unknown-version}")"
+          case "$image" in
+            unknown-os*) echo "::warning::the runner did not set ImageOS/ImageVersion, so the key's image component is a constant: every job on that runner will share ONE snapshot cache entry, and when a snapshot is restored on an image it was not written for the emulator comes up offline - so a bad restore will look like an emulator or harness fault and not like a cache problem, and the key line above is the only place it is visible. It is a warning rather than a refusal because a probe that blocks every emulator job to protect a cache key is a worse failure than a key that names less." ;;
+          esac
+          ver=""
           if [ -f "$sdk/emulator/source.properties" ]; then
-            raw=$(sed -n 's/^Pkg\.Revision=//p' "$sdk/emulator/source.properties" | head -1 | tr -d '\r')
-            [ -n "$raw" ] && src="source.properties"
+            ver=$(sed -n 's/^Pkg\.Revision=//p' "$sdk/emulator/source.properties" | head -1 | tr -d '\r')
           fi
-          if [ -z "$raw" ] && [ -x "$emu" ]; then
-            raw=$("$emu" -version 2>&1 | head -1 | tr -d '\r')
-            [ -n "$raw" ] && src="emulator -version"
+          if [ -z "$ver" ] && [ -x "$emu" ]; then
+            ver=$("$emu" -version 2>&1 | head -1 | tr -d '\r' | sed 's/^[^0-9]*//')
           fi
-          if [ -z "$raw" ]; then
-            echo "::error::no emulator version could be read, so the snapshot cache key cannot name the emulator:" >&2
-            echo "  looked for $sdk/emulator/source.properties and ran $emu -version (stderr included)" >&2
-            echo "  a key that cannot name the emulator restores a snapshot written by another one, which is how six" >&2
-            echo "  stub-arm jobs came up offline on 21 Dec; refusing rather than writing a constant into the key" >&2
-            exit 1
+          version=""
+          if [ -n "$ver" ]; then
+            version="$(san "$ver")"
+            echo "emulator version at this step: $version (from $sdk)"
+          else
+            echo "::warning::no emulator is installed at this step, so the key names the runner image only ($image). The cache step runs before the emulator action installs it, which is why there is nothing to read here."
           fi
-          v="$(printf '%s' "$raw" | sed 's/[^A-Za-z0-9._-]/_/g')"
-          echo "version=${v}" >> "$GITHUB_OUTPUT"
-          echo "emulator version for the snapshot key: ${v} (read from ${src})"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "snapshot cache key: avd-api${{ inputs.api_level || '34' }}-${image}-emu${version}-x86_64-google_apis-pixel_6-v2-control"
 
       - name: AVD cache
         uses: actions/cache@v4
@@ -303,7 +307,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-api${{ inputs.api_level || '34' }}-emu${{ steps.emuver.outputs.version }}-x86_64-google_apis-pixel_6-v2-control
+          key: avd-api${{ inputs.api_level || '34' }}-${{ steps.emuver.outputs.image }}-emu${{ steps.emuver.outputs.version }}-x86_64-google_apis-pixel_6-v2-control
 
       - name: Create AVD and generate snapshot for caching
         if: steps.avd-cache.outputs.cache-hit != 'true'
@@ -326,7 +330,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-api${{ inputs.api_level || '34' }}-emu${{ steps.emuver.outputs.version }}-x86_64-google_apis-pixel_6-v2-control
+          key: avd-api${{ inputs.api_level || '34' }}-${{ steps.emuver.outputs.image }}-emu${{ steps.emuver.outputs.version }}-x86_64-google_apis-pixel_6-v2-control
 
       # THE KEYBOARD IS PART OF THE MEASUREMENT, SO THE RUNNER SETS IT INSTEAD OF INHERITING IT. pty_rows.sh's PTY12 rows
       # read a chord the terminal has to let through, and whether the editor or the terminal sees Ctrl+Shift+P depends on
