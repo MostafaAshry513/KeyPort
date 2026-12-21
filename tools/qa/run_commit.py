@@ -22,11 +22,12 @@ import urllib.error
 import urllib.request
 
 
-def head_sha(run, repo=None, token=None, timeout=20):
+def fetch(run, repo=None, token=None, timeout=20):
+    """The run's API answer as bytes, or b"" when it cannot be read. Reading and judging are separate on purpose."""
     repo = repo or os.environ.get("GITHUB_REPOSITORY")
     token = token or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if not repo or not token:
-        raise SystemExit(4)
+        return b""
     url = "https://api.github.com/repos/%s/actions/runs/%s" % (repo, run)
     req = urllib.request.Request(url, headers={"Authorization": "Bearer " + token,
                                               "Accept": "application/vnd.github+json",
@@ -34,21 +35,40 @@ def head_sha(run, repo=None, token=None, timeout=20):
                                               "User-Agent": "keyport-run-commit"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            body = r.read()
+            return r.read()
     except (urllib.error.URLError, OSError):
-        return ""
+        return b""
+
+
+def answer_of(body):
+    """The answer as a mapping, {} when it is not JSON at all - a body nobody can parse names no commit."""
     try:
-        return json.loads(body.decode("utf-8")).get("head_sha") or ""
-    except ValueError:
-        return ""
+        got = json.loads(body.decode("utf-8") if isinstance(body, bytes) else body)
+    except (ValueError, AttributeError):
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
+def resolve(answer):
+    """(commit, exit code) for one run's answer - the whole decision this program makes, in one comparison.
+
+    A run that did not report the commit it checked out cannot have its tree named, and the caller must get exit 4
+    rather than an empty string that reads like a commit. Written as a comparison so the mutation harness can invert it:
+    inverted, an answer naming no commit resolves to ("", 0), and the self-test's cases go red - which is the only thing
+    that shows this decision can fail.
+    """
+    sha = (answer or {}).get("head_sha") or ""
+    return (sha, 0) if sha != "" else ("", 4)
 
 
 def self_test():
     cases = [
-        ("a run's own answer is the commit", head_sha_of('{"head_sha": "abc123"}'), "abc123"),
-        ("a null commit is nothing, not the string null", head_sha_of('{"head_sha": null}'), ""),
-        ("an answer without the field is nothing", head_sha_of('{"conclusion": "success"}'), ""),
-        ("a body that is not JSON is nothing", head_sha_of('not json'), ""),
+        ("a run's own answer is the commit",
+         resolve(answer_of('{"head_sha": "abc123"}')), ("abc123", 0)),
+        ("a null commit is nothing, and the caller is told to stop", resolve(answer_of('{"head_sha": null}')), ("", 4)),
+        ("an answer without the field names no commit", resolve(answer_of('{"conclusion": "success"}')), ("", 4)),
+        ("a body that is not JSON names no commit", resolve(answer_of('not json')), ("", 4)),
+        ("an answer that is not an object names no commit", resolve(answer_of('[1, 2]')), ("", 4)),
     ]
     bad = 0
     for name, got, want in cases:
@@ -61,14 +81,6 @@ def self_test():
     return 1 if bad else 0
 
 
-def head_sha_of(body):
-    """The same parse, over a body a test supplies instead of a request."""
-    try:
-        return json.loads(body).get("head_sha") or ""
-    except ValueError:
-        return ""
-
-
 def main(argv):
     if "--self-test" in argv:
         return self_test()
@@ -76,11 +88,11 @@ def main(argv):
     if not run:
         print("run_commit: a run id is required: the commit is the run's own answer, never this job's", file=sys.stderr)
         return 4
-    sha = head_sha(run)
-    if not sha:
+    sha, rc = resolve(answer_of(fetch(run)))
+    if rc:
         print("run_commit: run %s did not report the commit it checked out, so its tree cannot be named" % run,
               file=sys.stderr)
-        return 4
+        return rc
     print(sha)
     return 0
 

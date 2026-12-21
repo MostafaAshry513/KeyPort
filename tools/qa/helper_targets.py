@@ -33,6 +33,13 @@ USAGE  read by mutation_harness.py --helper
 TARGETS = {
     # ---- python: the helper its self_test calls most, and how many times the self_test calls it
     'aggregate_counts.py':          ('aggregate', 10),
+    # A NEW HELPER ARRIVES WITHOUT A DECLARATION UNLESS THE SAME EDIT ADDS IT - three today, so the rule is written here
+    # rather than remembered: if you add a checker, add its target in the same patch. run_commit.py's whole decision is
+    # resolve(): (commit, exit code) for one run's answer, and the comparison is `sha != ""`. Inverted, an answer naming
+    # no commit resolves to ("", 0) - the caller is told to carry on and prints an empty string that reads like a
+    # commit - and the self-test's four "names no commit" cases go red. That is a real break, not a cosmetic one: it is
+    # the difference between exiting 4 and writing a label for a tree nobody named. Five calls from the self-test.
+    'run_commit.py':                ('resolve', 5),
     # The entry-fields check exists because a field nobody looked at reded a gate. Its target is problems_for and not
     # sources_hash: the hash helper is a pure sha256 with no comparison in it for an operator to invert, so a declaration
     # pointing at it can never be flipped and the walk reported the fixture as unable to fail. problems_for is what the
