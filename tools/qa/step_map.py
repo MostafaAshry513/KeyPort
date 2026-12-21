@@ -143,7 +143,7 @@ def group_is_claim(group, known):
             continue
         return False
     return True
-STEP_RE = re.compile(r'^([FR]\d{1,2}[a-z]?)\b')
+STEP_RE = re.compile(r'^((?:[FR]\d{1,2}[a-z]?|UX\d+))\b')
 
 
 def feature_rows(path=MATRIX):

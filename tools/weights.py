@@ -15,10 +15,10 @@ writer and the checker use them.
 import csv, re, sys
 
 DAYS = r'\d+(?:\.\d+)?'
-STATUS_ROW = re.compile(r'^\| ([FR]\d+[ab]?) \| ([^|]*) \| ([\d.]+) \| ([^|]*) \| ([^|]*) \|$', re.M)
-DETAIL_ROW = re.compile(r'^\| ([FR]\d+[ab]?) \| (' + DAYS + r') \| (\d+) \| (\d+) \| ([\d.]+) \| ([\d.]+) \| ([^|]*) \|$',
+STATUS_ROW = re.compile(r'^\| ((?:[FR]\d+[ab]?|UX\d+)) \| ([^|]*) \| ([\d.]+) \| ([^|]*) \| ([^|]*) \|$', re.M)
+DETAIL_ROW = re.compile(r'^\| ((?:[FR]\d+[ab]?|UX\d+)) \| (' + DAYS + r') \| (\d+) \| (\d+) \| ([\d.]+) \| ([\d.]+) \| ([^|]*) \|$',
                         re.M)
-POINTS = re.compile(r'^### ([FR]\d+[ab]?) (.*) \([\d.]+ points\)$', re.M)
+POINTS = re.compile(r'^### ((?:[FR]\d+[ab]?|UX\d+)) (.*) \([\d.]+ points\)$', re.M)
 TOTAL = re.compile(r'^Total weighted effort: [\d.]+ units\.$', re.M)
 
 
