@@ -124,25 +124,49 @@ env_sshd() { # the rows that drive a host over ssh need THE FIXTURE's sshd, not 
   # account exists, its .ssh exists, and the effective config authenticates it. The log still counts when it is there,
   # and the cell names which witness proved it, so a reader can see that the fixture sshd did not start rather than
   # having to guess.
-  local ok=0 why listening=0 log=/tmp/sshd.log started=0 cfg=0
+  local ok=0 why listening=0 log=/tmp/sshd.log started=0 keyok=0
   if [ "${ENV_SIM:-}" = nosshd ]; then
     why="sshd hidden by ENV_SIM=nosshd"
   else
     (exec 3<>/dev/tcp/127.0.0.1/22) 2>/dev/null && listening=1
     { grep -q 'Server listening' "$log" 2>/dev/null || sudo -n grep -q 'Server listening' "$log" 2>/dev/null; } && started=1
-    { /usr/sbin/sshd -T 2>/dev/null || sudo -n /usr/sbin/sshd -T 2>/dev/null; } | grep -qi '^passwordauthentication yes' && cfg=1
+    # WHAT THE ROWS NEED IS A KEY, NOT A PASSWORD, AND NO CONFIG FILE CAN PROVE EITHER. Every remote row here
+    # authenticates with the app's key written into /home/qa/.ssh/authorized_keys (lib/sshkey.inc.sh), and no script in
+    # the tree sends a password. The term this replaces read `sshd -T | grep '^passwordauthentication yes'`, which
+    # reports the FIRST value sshd finds - and Ubuntu's sshd_config puts `Include /etc/ssh/sshd_config.d/*.conf` near the
+    # top, so a drop-in saying `PasswordAuthentication no` beats the setup step's sed at the bottom of the file. Run
+    # 50773545175 measured what that costs: job 156682114947 read "effective passwordauthentication 0" and the whole
+    # partial lane went dark, while the same run's r11a_hunk_rows.sh job logged 'Accepted publickey for qa' over the same
+    # fixture and ran its rows. A term that can be false while the rows work is not a precondition, it is a coin flip.
+    # So the probe now logs in the way the rows do: a throwaway key, authorized for qa exactly as sshkey.inc.sh
+    # authorizes the app's, a BatchMode login, and the key removed again - and it names "no ssh client here" rather than
+    # guessing if the runner has none.
+    if command -v ssh >/dev/null 2>&1 && command -v ssh-keygen >/dev/null 2>&1 \
+       && [ "$listening" = 1 ] && id qa >/dev/null 2>&1 && [ -d /home/qa/.ssh ]; then
+      local kd; kd=$(mktemp -d)
+      if ssh-keygen -q -t ed25519 -N '' -f "$kd/id" >/dev/null 2>&1 \
+         && sudo -u qa tee -a /home/qa/.ssh/authorized_keys < "$kd/id.pub" >/dev/null 2>&1 \
+         && ssh -i "$kd/id" -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+              -o ConnectTimeout=10 qa@127.0.0.1 'id -un' 2>/dev/null | grep -qx qa; then
+        keyok=1
+      fi
+      sudo -u qa sed -i "\|$(cut -d' ' -f2 "$kd/id.pub" 2>/dev/null)|d" /home/qa/.ssh/authorized_keys 2>/dev/null
+      rm -rf "$kd"
+    fi
     if [ "$listening" != 1 ]; then
       why="nothing answered on 127.0.0.1:22, so the remote rows below cannot reach the server"
     elif ! id qa >/dev/null 2>&1; then
       why="something answers on 127.0.0.1:22 but the qa account the remote rows log in as does not exist - that listener is the runner's own sshd, not the fixture"
     elif [ ! -d /home/qa/.ssh ]; then
       why="/home/qa/.ssh is missing, so the key the remote rows authorize cannot be written"
-    elif [ "$cfg" != 1 ]; then
-      why="the effective sshd config does not have PasswordAuthentication yes, which the remote rows need"
+    elif ! command -v ssh >/dev/null 2>&1; then
+      why="this runner has no ssh client, so the key channel every remote row uses cannot be proven from here"
+    elif [ "$keyok" != 1 ]; then
+      why="a throwaway key authorized for qa did not log in as qa on 127.0.0.1:22 - the channel every remote row uses; sshd's PasswordAuthentication is not consulted because no row in this tree sends a password"
     elif [ "$started" = 1 ]; then
-      ok=1; why="the fixture answered: 'id qa' succeeded, /home/qa/.ssh exists, sshd's own log records its start and its effective config has PasswordAuthentication yes (127.0.0.1:22)"
+      ok=1; why="the fixture answered: 'id qa' succeeded, /home/qa/.ssh exists, sshd's own log records its start and a throwaway key logged in as qa over the channel the rows use (127.0.0.1:22)"
     else
-      ok=1; why="the fixture answered: 'id qa' succeeded, /home/qa/.ssh exists and the effective config has PasswordAuthentication yes (127.0.0.1:22); sshd's own log records no start, because the runner's own sshd holds port 22 and the second one cannot bind it - the account, its .ssh and the config are the witnesses here"
+      ok=1; why="the fixture answered: 'id qa' succeeded, /home/qa/.ssh exists and a throwaway key logged in as qa over the channel the rows use (127.0.0.1:22); sshd's own log records no start, because the runner's own sshd holds port 22 and the second one cannot bind it - the account, its .ssh and the config are the witnesses here"
     fi
   fi
   why="$why$(env_probe_file env-sshd "listener on 22 $listening
@@ -150,7 +174,7 @@ id qa $([ "$(id qa >/dev/null 2>&1 && echo 1 || echo 0)" = 1 ] && echo ok || ech
 home qa ssh $([ -d /home/qa/.ssh ] && echo present || echo missing)
 log $log $([ -e "$log" ] && echo "size $(wc -c < "$log" 2>/dev/null)" || echo absent)
 log records a start $started
-effective passwordauthentication $cfg" "$ok")"
+key login as qa $keyok" "$ok")"
   env_row ENV-SSHD "the fixture's own sshd answers on 127.0.0.1:22 (qa account, /home/qa/.ssh, sshd log and config)" "$ok" "$why"
   [ "$ok" = 1 ]
 }

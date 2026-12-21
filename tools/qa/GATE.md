@@ -616,7 +616,7 @@ registry in `host_all.py`'s `CHECKS`, and every check here is in it except the t
 - ENV-ADB: lib/env_precondition.inc.sh:90
 - ENV-APP: lib/env_precondition.inc.sh:108
 - ENV-KVM: lib/env_precondition.inc.sh:73
-- ENV-SSHD: lib/env_precondition.inc.sh:154
+- ENV-SSHD: lib/env_precondition.inc.sh:178
 - F06-FOCUS: run_f01_f22.sh:1030
 - F07-SFTP-SAVE: run_f01_f22.sh:1617
 - F12-REMOTE-CRLF: run_f01_f22.sh:1634
