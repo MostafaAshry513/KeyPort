@@ -181,7 +181,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F11 diagnostics + Problems: 4 ids, 7 emissions
 - F12 git on the server: 20 ids, 32 emissions
 - F13 extra grammars: 11 ids, 11 emissions
-- F14 Python LSP: 10 ids, 30 emissions
+- F14 Python LSP: 10 ids, 34 emissions
 - F15 snippets with tab stops: 7 ids, 9 emissions
 - F16 markdown preview: 7 ids, 9 emissions
 - F17 settings.json live apply: 5 ids, 9 emissions
@@ -283,5 +283,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 31 scripts emit ids no feature row touches at all (248 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, completion_ime_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, md_image_rows.sh, md_link_rows.sh, md_task_rows.sh, merged_flip_rows.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, r11a_newfile_rows.sh, r11a_partial_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 48 feature rows naming 531 ids in 1018 emissions; the scripts emit 953 ids in 1559 emissions, so 422 ids are named by no feature row and are listed by script above.
+Counted at this tree: 48 feature rows naming 531 ids in 1022 emissions; the scripts emit 953 ids in 1563 emissions, so 422 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->
