@@ -372,6 +372,14 @@ tk_idx() { # dump-name name -> the row's index in the tree's own order, or exit 
   done <<< "$(tree_order "$1")"
   return 1
 }
+
+# THE COUNT IS TAKEN OVER THE ORDER, ONE ROW PER LINE, NEVER OVER A JOINED STRING. An anchored pattern run against
+# "sub c.py a.py b.py" - the same rows joined with spaces - matches nothing, so a count written that way reads 0 in every
+# state and no row built on it can fail. It is a function rather than an inline grep so the control below can feed it a
+# world where the row IS there, which is the world that was missing when the row redded a product that had published it.
+tk_rows_matching() { # an order (one row per line), a row name -> how many rows are exactly that name
+  printf '%s\n' "$1" | grep -c -x -- "$2"
+}
 tk_marker() { # dump-name -> 1 when the sidebar header carries the tree-focus marker, read from that dump
   text_attrs_read "$OUT/$1.xml" "$OUT/$1.marker.txt" text 2>/dev/null | grep -Fxq -- "$FOLDER  ◀" && echo 1 || echo 0
 }
@@ -521,15 +529,24 @@ tk_tree; tk_key home
 for i in $(seq 1 "${IS:-0}"); do tk_key down; done
 tk_key right; sleep 3
 dump tk-expand-open >/dev/null; shot tk-expand-open
-EXP_ORDER_OPEN=$(tree_order tk-expand-open | tr '\n' ' ')
+# THE ORDER IS KEPT AS ROWS AND JOINED ONLY FOR THE CELL, BECAUSE THE JOIN IS WHAT BROKE THIS ROW. Run 50801711119 printed
+# "rows after RIGHT 'sub c.py a.py b.py'" and "the child row present (0)" in one breath: the anchored count was run against
+# the space-joined order, which has no line beginning with c.py, so the row reded a product that had published the child
+# and would have done so on every build in every state. The count is now taken over the rows the app drew, before any
+# join, and the joined count is kept beside it so the cell can print both numbers and the record shows which one measured.
+EXP_ORDER_OPEN_ROWS=$(tree_order tk-expand-open)
+EXP_ORDER_OPEN=$(printf '%s\n' "$EXP_ORDER_OPEN_ROWS" | tr '\n' ' ')
 # THE CHILD IS A TREE ROW, NOT A NAME SOMEWHERE ON THE SCREEN. tree_has reads any node whose text is exactly c.py, and a
 # tab carrying that name would satisfy it - the same hole the column test left in the order. The row reads the child out
 # of the order the app itself drew, so a name elsewhere cannot stand in for a row.
-EXP_OPEN=$(printf '%s\n' "$EXP_ORDER_OPEN" | grep -c '^c\.py$')
+EXP_OPEN=$(tk_rows_matching "$EXP_ORDER_OPEN_ROWS" c.py)
+EXP_OPEN_JOINED=$(printf '%s\n' "$EXP_ORDER_OPEN" | grep -c '^c\.py$')
 tk_key left; sleep 2
 dump tk-expand-closed >/dev/null; shot tk-expand-closed
-EXP_ORDER_CLOSED=$(tree_order tk-expand-closed | tr '\n' ' ')
-EXP_CLOSED=$(printf '%s\n' "$EXP_ORDER_CLOSED" | grep -c '^c\.py$')
+EXP_ORDER_CLOSED_ROWS=$(tree_order tk-expand-closed)
+EXP_ORDER_CLOSED=$(printf '%s\n' "$EXP_ORDER_CLOSED_ROWS" | tr '\n' ' ')
+EXP_CLOSED=$(tk_rows_matching "$EXP_ORDER_CLOSED_ROWS" c.py)
+EXP_CLOSED_JOINED=$(printf '%s\n' "$EXP_ORDER_CLOSED" | grep -c '^c\.py$')
 EXP_UNIQ=$(tk_unique tk-expand-open)
 f03_tree_expand_ok() { # $1 the focus marker, $2 the child row after RIGHT, $3 the child row after LEFT, $4 1 when no fixture name appears twice in the order the drive was built from
   [ "$1" = 1 ] || { echo 0; return; }
@@ -542,7 +559,7 @@ if [ "$EXP_MARK" != 1 ]; then
   resn F03-TREE-KB-EXPAND "RIGHT expands the selected folder row and LEFT collapses it" \
     "the tree never took the keyboard: after Ctrl+Shift+E the sidebar header carried no focus marker (tk-expand-focus.xml), so RIGHT and LEFT were never addressed to the tree"
 else
-  res F03-TREE-KB-EXPAND "RIGHT on the folder row (sub, index ${IS:-?}) publishes its child and LEFT takes it back: rows after RIGHT '${EXP_ORDER_OPEN% }' with the child row present ($EXP_OPEN), rows after LEFT '${EXP_ORDER_CLOSED% }' with it gone ($EXP_CLOSED); every name once in the order the drive used $EXP_UNIQ" \
+  res F03-TREE-KB-EXPAND "RIGHT on the folder row (sub, index ${IS:-?}) publishes its child and LEFT takes it back: rows after RIGHT '${EXP_ORDER_OPEN% }' with the child row present ($EXP_OPEN rows named c.py in the order the app drew; the count over the space-joined order reads $EXP_OPEN_JOINED, which is this row's old defect and never a product state), rows after LEFT '${EXP_ORDER_CLOSED% }' with it gone ($EXP_CLOSED rows named c.py; joined order $EXP_CLOSED_JOINED); every name once in the order the drive used $EXP_UNIQ" \
     "$(f03_tree_expand_ok "$EXP_MARK" "$EXP_OPEN" "$EXP_CLOSED" "$EXP_UNIQ")" \
     "tk-expand-focus.xml tk-expand-open.xml tk-expand-open.png tk-expand-closed.xml tk-expand-closed.png"
 fi
@@ -614,11 +631,22 @@ TK_CTL_OK=1
 [ "$(f03_tree_expand_ok 1 1 0 0)" = 0 ] || TK_CTL_OK=0
 [ "$(f03_tree_expand_ok 1 1 1 1)" = 0 ] || TK_CTL_OK=0
 [ "$(f03_tree_expand_ok 0 1 0 1)" = 0 ] || TK_CTL_OK=0
+# THE COUNTER IS ITSELF A THING THAT CAN BE WRONG, SO IT IS FED WORLDS TOO. Every expand world above feeds the VERDICT a
+# literal 1 or 0, so a counter that always answers 0 arrives at the verdict as "a RIGHT that published nothing" - a shape
+# the control expects 0 for - and nothing distinguishes a product that published nothing from a counter that cannot see
+# what it published. The two below are the order itself, with the child row in it and without: 1 and 0.
+[ "$(tk_rows_matching 'sub
+c.py
+a.py
+b.py' c.py)" = 1 ] || TK_CTL_OK=0
+[ "$(tk_rows_matching 'sub
+a.py
+b.py' c.py)" = 0 ] || TK_CTL_OK=0
 [ "$(f03_tree_hide_ok 'a.py b.py sub' '' 'Ln 1, Col 10' 'Ln 1, Col 1')" = 1 ] || TK_CTL_OK=0
 [ "$(f03_tree_hide_ok 'a.py b.py sub' 'a.py' 'Ln 1, Col 10' 'Ln 1, Col 1')" = 0 ] || TK_CTL_OK=0
 [ "$(f03_tree_hide_ok 'a.py b.py sub' '' 'Ln 1, Col 1' 'Ln 1, Col 1')" = 0 ] || TK_CTL_OK=0
-res F03-TREE-KB-CTL "the six F03 tree verdicts refuse their failure shapes: a marker drawn with the keyboard still in the editor, a marker missing after the focus chord, a tree already open before the chord, a chord that showed nothing, a DOWN and an UP that moved nothing, a file that did not change, an Enter that opened another file, an Enter with no tab, a RIGHT that published nothing, a LEFT that left the child behind, and a hide that left the editor deaf to End" $TK_CTL_OK \
-  "twenty-nine literal worlds fed to the six verdict functions the rows above use: focus (4), show (4), move (6), enter (4), expand (5), hide (3), and three screens read by the tree reader itself - the fixture order, the same rows with two tabs laid out at the header's height, and a name that appears twice"
+res F03-TREE-KB-CTL "the six F03 tree verdicts refuse their failure shapes, and the tree's row counter finds a child row when one is there: a marker drawn with the keyboard still in the editor, a marker missing after the focus chord, a tree already open before the chord, a chord that showed nothing, a DOWN and an UP that moved nothing, a file that did not change, an Enter that opened another file, an Enter with no tab, a RIGHT that published nothing, a LEFT that left the child behind, a hide that left the editor deaf to End, an order with the child row in it counted 1 and the same order without it counted 0" $TK_CTL_OK \
+  "thirty-one literal worlds: focus (4), show (4), move (6), enter (4), expand (5) and the row counter (2) fed to the six verdict functions and to tk_rows_matching, and three screens read by the tree reader itself - the fixture order, the same rows with two tabs laid out at the header's height, and a name that appears twice"
 
 kill $LCPID 2>/dev/null
 echo; cat "$OUT/results.md"; echo "results: $OUT/results.md"
