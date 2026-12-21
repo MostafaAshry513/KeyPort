@@ -38,7 +38,9 @@ REPO=/home/qa/r11a-part
 . "$(dirname "$0")/lib/dump.inc.sh"
 . "$(dirname "$0")/lib/row_window.inc.sh"
 mkdir -p "$OUT"; : > "$OUT/results.md"
-. "$(dirname "$0")/lib/anr.inc.sh"
+. "$(dirname "$0")/lib/anr.inc.sh"       # _anr_tap_text, which tapt() taps through
+. "$(dirname "$0")/lib/screen.inc.sh"    # screen/texts/status/tapt/cnt - the three lib/ready.inc.sh
+                                         # names as its caller's contract, in one place rather than two copies
 . "$(dirname "$0")/lib/ready.inc.sh"
 . "$(dirname "$0")/lib/row_cells.inc.sh"
 . "$(dirname "$0")/lib/rows.inc.sh"      # resn: the one shared NO-SIGNAL emitter, not a local copy
@@ -68,18 +70,6 @@ palcmd(){ cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 2; }
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logwait_new() { local i; for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
 
-screen() { dump_to "$1" || return 1; grep -o 'text="[^"]*"' "$OUT/$1.xml" | sed 's/text="//;s/"$//'; }
-# THE THREE HELPERS lib/ready.inc.sh NAMES IN ITS HEADER, defined here because no lib carries them: its
-# cold start calls texts() and tapt() (dismiss_welcome, the ANR retry) and its col() reads status(). A driver
-# that sources the lib without them calls a command that is not there, gets "command not found", and goes on
-# to measure a screen nobody read.
-texts() { screen "$1"; }
-status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }   # the editor status bar
-tapt() { # dumpname, ERE: a certified dump, then a tap on the first node whose text matches
-  texts "$1" >/dev/null || return 1
-  _anr_tap_text "$OUT/$1.xml" "$2" || return 1
-  sleep 1.5; return 0; }
-cnt() { printf '%s\n' "$1" | grep -o -- "$2" | wc -l; }   # `grep -o | wc -l`: a dump is one line, so -c answers 1 for anything
 rowdump() { # id dumpname what
   local id=$1 name=$2 what=$3 t
   dump_row "$id"
