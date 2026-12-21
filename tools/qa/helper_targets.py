@@ -213,6 +213,11 @@ TARGETS = {
     # comparison under test - what is a duplicate, what is legal, what this check will not decide - so inverting any of
     # them reds a fixture. Declared on the commit that adds the tool: a tool added today is not admitted debt.
     'py_dupdef_check.py':           ('scan', 8),
+    # FIVE CALLS, one per case its self-test builds (fresh, drifted, short hash, missing script, no script). judge()
+    # holds every comparison under test - the recorded hash against the tree's, the length of a hash, and whether the
+    # script is in the tree at all - so inverting any of them reds a case rather than the fixture. Declared on the
+    # commit that adds the tool, for the same reason as the two above.
+    'entry_drift_check.py':         ('judge', 5),
     'row_cells_check.py':           ('check', 4),
     'row_population_check.py':      ('check_index', 5),
     # Three calls: one per fixture the self-test builds (a row script that sources the helper, one that does not, and a
