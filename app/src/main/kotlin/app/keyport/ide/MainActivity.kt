@@ -266,6 +266,10 @@ class MainActivity : ComponentActivity() {
     // Keyboard selection inside the Search / Git / Run / Devices panels. Rows register their action in composition order.
     private var panelSel by mutableIntStateOf(0)
     private val panelActs = ArrayList<() -> Unit>()
+    /** Each row's label, by the same index: the log line names the row a key acted on, not just its number. */
+    private val panelLabels = ArrayList<String>()
+    /** Last row count the panel logged, so the line is written when the rows change rather than every recomposition. */
+    private var panelRowsLogged = -1
     /** The Ctrl+Enter action of each panel row, by the same index: R11a opens a file's hunks from the git panel. */
     private val panelAltActs = ArrayList<(() -> Unit)?>()
     private var panelCount = 0
@@ -282,21 +286,32 @@ class MainActivity : ComponentActivity() {
     private fun panelVisible() = sidebar && sidePanel != SidePanel.EXPLORER
     private fun panelKey(event: KeyEvent) {
         val n = panelActs.size.coerceAtMost(panelCount)
+        val before = panelSel
+        // THE SELECTION IS LOGGED, BECAUSE NO DUMP CAN CARRY IT. No dump in this app has ever held a selected="true"
+        // node - dev E's own comment in the row script says so - so a row that needs to know which row Enter acted on
+        // has to read it here. One line per key: the index it moved from and to, the row count, the row's own label,
+        // and what the key did. Without it every report of "Enter did nothing" is a guess about which row was selected.
+        fun log(did: String) {
+            android.util.Log.i("KeyPort", "panel key code=${event.keyCode} ctrl=${event.isCtrlPressed} " +
+                "sel=$before->$panelSel of $n '${panelLabels.getOrNull(panelSel) ?: ""}' -> $did")
+        }
         // Ctrl+Enter is the row's second action (the git panel opens the file's hunks with it), so it is read
         // before the bail-out that hands every other Ctrl chord back to the activity.
         if (event.isCtrlPressed && (event.keyCode == KeyEvent.KEYCODE_ENTER || event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
             val alt = if (panelSel < n) panelAltActs.getOrNull(panelSel) else null
-            if (alt != null) { panelNote = ""; alt.invoke() }
-            else panelSay(if (panelBusy) panelBusyNote() else "Ctrl+Enter: the selected row has no second action")
+            if (alt != null) { panelNote = ""; alt.invoke(); log("alt") }
+            else { panelSay(if (panelBusy) panelBusyNote() else "Ctrl+Enter: the selected row has no second action"); log("none") }
             return
         }
-        if (event.isCtrlPressed || event.isAltPressed) return
+        if (event.isCtrlPressed || event.isAltPressed) { log("ignored"); return }
         if (n == 0) {
             if (event.keyCode == KeyEvent.KEYCODE_ESCAPE || event.keyCode == KeyEvent.KEYCODE_BACK) goFocus(Focus.EDITOR)
             else panelSay(if (panelBusy) panelBusyNote() else "This panel has no rows to act on")
+            log("none")
             return
         }
         panelSel = panelSel.coerceIn(0, n - 1)
+        var did = "none"
         when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> {
                 val was = panelSel
@@ -304,19 +319,23 @@ class MainActivity : ComponentActivity() {
                 // A MOVE THAT COULD NOT MOVE IS THE OTHER SILENT SWALLOW. It happens while a panel is reading, when the
                 // rows that would have received the selection are not on screen yet.
                 if (panelSel == was && panelBusy) panelSay(panelBusyNote()) else if (panelSel != was) panelNote = ""
+                did = if (panelSel == was) "no-move" else "move"
             }
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> {
                 val was = panelSel
                 panelSel = (panelSel - 1).coerceAtLeast(0)
                 if (panelSel == was && panelBusy) panelSay(panelBusyNote()) else if (panelSel != was) panelNote = ""
+                did = if (panelSel == was) "no-move" else "move"
             }
-            KeyEvent.KEYCODE_MOVE_HOME -> { panelSel = 0; panelNote = "" }
-            KeyEvent.KEYCODE_MOVE_END -> { panelSel = (n - 1).coerceAtLeast(0); panelNote = "" }
+            KeyEvent.KEYCODE_MOVE_HOME -> { panelSel = 0; panelNote = ""; did = "home" }
+            KeyEvent.KEYCODE_MOVE_END -> { panelSel = (n - 1).coerceAtLeast(0); panelNote = ""; did = "end" }
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE ->
-                if (panelSel < n) { panelNote = ""; panelActs[panelSel].invoke() }
-                else panelSay(if (panelBusy) panelBusyNote() else "Nothing selected to act on")
-            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> { panelNote = ""; goFocus(Focus.EDITOR) }
+                if (panelSel < n) { panelNote = ""; panelActs[panelSel].invoke(); did = "act" }
+                else { panelSay(if (panelBusy) panelBusyNote() else "Nothing selected to act on"); did = "none" }
+            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> { panelNote = ""; goFocus(Focus.EDITOR); did = "close" }
+            else -> did = "other"
         }
+        log(did)
     }
     private fun panelSay(note: String) { panelNote = note }
     private fun panelBusyNote() = "Still reading this panel's data: the rows that take this key are not on screen yet"
@@ -2001,6 +2020,22 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             if (panelNote.isNotEmpty()) Text(panelNote, color = Pal.dim, fontSize = 11.sp,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp))
             body()
+            // THE SELECTION IS PLACED WHEN THE ROWS CHANGE, NOT ONLY WHEN A KEY IS PRESSED. A panel whose rows shrink -
+            // the git panel after a stage, a list that reloads shorter - left panelSel pointing past the last row. No
+            // row then carried the highlight, and Enter's `panelSel < n` guard turned every press into a no-op with
+            // nothing on screen to show for it. Measured, not inferred: in all four frames of run 50753154332 no pixel
+            // of Pal.sel (0x2E436E) appears anywhere in the panel while the title shows it has focus, so the selection
+            // the app believed in was not any row that was drawn.
+            androidx.compose.runtime.SideEffect {
+                val last = panelCount - 1
+                if (last < 0) { if (panelSel != 0) panelSel = 0 }
+                else if (panelSel > last) panelSel = last
+                if (panelRowsLogged != panelCount) {
+                    panelRowsLogged = panelCount
+                    android.util.Log.i("KeyPort", "panel rows=$panelCount sel=$panelSel " +
+                        (0 until panelCount).mapNotNull { panelLabels.getOrNull(it) })
+                }
+            }
         }
     }
 
@@ -2009,6 +2044,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private fun PanelRow(label: String, info: String = "", onAlt: (() -> Unit)? = null, onTap: () -> Unit) {
         val idx = panelCount++
         if (idx < panelActs.size) panelActs[idx] = onTap else panelActs.add(onTap)
+        if (idx < panelLabels.size) panelLabels[idx] = label else panelLabels.add(label)
         if (idx < panelAltActs.size) panelAltActs[idx] = onAlt else panelAltActs.add(onAlt)
         val sel = focus == Focus.PANEL && panelSel == idx
         val bring = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
