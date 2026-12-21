@@ -231,10 +231,23 @@ key esc; sleep 2; dump afteresc1; shot r11a-after-esc1
 # message prompt. The keys are deterministic now: three ups clamp at the top of the list, one down lands on
 # "Commit staged...", Enter opens the prompt, and only then is the screen read. A screen that does not even carry the
 # panel's rows is the fixture's problem and reports NO-SIGNAL, not a red about the row's key.
-panel_git; key k; key k; key k; key j; sleep 1; key enter; sleep 3; dump commitrow1; shot r11a-commitrow1
+panel_git; key k; key k; key k; key j; sleep 1
+# THE ROW VERIFIES ITS OWN PRECONDITION BEFORE IT PRESSES ENTER. Run 50730698302's frame r11a-commitrow2.png showed the
+# panel's hint line describing the FILE row ("Enter unstages the file") at the moment Enter arrived, so the keys had not
+# landed on "Commit staged..." and the red was about the navigation, not about the prompt. The selection itself is painted
+# and cannot be read from a dump, but the hint line can: either file-row hint on screen is evidence the selection is the
+# file, and this row then says NO-SIGNAL instead of accusing the prompt of something the keys never asked it to do.
+dump commitpre1; shot r11a-commitpre1
+ONFILE1=0
+has 'Enter stages the file' commitpre1 && ONFILE1=1
+has 'Enter unstages the file' commitpre1 && ONFILE1=1
+key enter; sleep 3; dump commitrow1; shot r11a-commitrow1
 PROMPT1=$(has 'Commit message' commitrow1 && echo 1 || echo 0)
 PANEL1=$(has 'Commit staged' commitrow1 && echo 1 || echo 0)
-if [ "$PROMPT1" = 1 ]; then
+if [ "$ONFILE1" = 1 ]; then
+  resn PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" 0 \
+    "the navigation did not leave the panel on the commit row: commitpre1.xml, taken after three k's and one j, carries the file row's own hint, so Enter could only act on the file and this row cannot say whether the prompt opens (frame r11a-commitpre1.png, commitrow1.xml for what Enter did next)"
+elif [ "$PROMPT1" = 1 ]; then
   res PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" \
     1 "frame r11a-commitrow1.png; commit prompt in dump: yes; the panel's rows were on screen before the Enter: $PANEL1"
 elif [ "$PANEL1" = 0 ]; then
@@ -294,10 +307,20 @@ res PALETTE-STAGE "Enter on the SECOND block stages the second hunk alone into t
   "git diff --cached has 'line 25 SECOND' x$S2_SECOND, 'line 3 FIRST' x$S2_FIRST"
 key esc; sleep 2; dump afteresc2; shot r11a-after-esc2
 # Ctrl+Enter left focus in the editor, so the panel opens from the palette; row 1 is "Commit staged...".
-panel_git; key k; key k; key k; key j; sleep 1; key enter; sleep 3; dump commitrow2; shot r11a-commitrow2
+panel_git; key k; key k; key k; key j; sleep 1
+# THE SAME PRECONDITION HERE, for the same reason: this is the route whose frame showed the file row selected when Enter
+# arrived. NO-SIGNAL when the hint says the selection is the file, a verdict about the prompt only when it is not.
+dump commitpre2; shot r11a-commitpre2
+ONFILE2=0
+has 'Enter stages the file' commitpre2 && ONFILE2=1
+has 'Enter unstages the file' commitpre2 && ONFILE2=1
+key enter; sleep 3; dump commitrow2; shot r11a-commitrow2
 PROMPT2=$(has 'Commit message' commitrow2 && echo 1 || echo 0)
 PANEL2=$(has 'Commit staged' commitrow2 && echo 1 || echo 0)
-if [ "$PROMPT2" = 1 ]; then
+if [ "$ONFILE2" = 1 ]; then
+  resn PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" 0 \
+    "the navigation did not leave the panel on the commit row: commitpre2.xml, taken after three k's and one j, carries the file row's own hint, so Enter could only act on the file and this row cannot say whether the prompt opens (frame r11a-commitpre2.png, commitrow2.xml for what Enter did next)"
+elif [ "$PROMPT2" = 1 ]; then
   res PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" \
     1 "frame r11a-commitrow2.png; commit prompt in dump: yes; the panel's rows were on screen before the Enter: $PANEL2"
 elif [ "$PANEL2" = 0 ]; then
