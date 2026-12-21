@@ -59,6 +59,20 @@ hidekb(){ [ "$KBOK" = 1 ] || return 0; local i; for i in 1 2 3; do kbup || retur
 shot()  { hidekb; adb exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { hidekb; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
 has()   { grep -q "$1" "$OUT/$2.xml"; }
+# A GUARD THE OPPOSITE LABEL CANNOT SATISFY. `has 'stage a hunk'` is true on the staged pane as well, because
+# "unstage a hunk" CONTAINS "stage a hunk" - so a route that greps for the staging title passes on the pane whose
+# staging is already done, and the row that exists to tell those two states apart certifies the one it is meant to
+# catch. Found on the discard route by dev E: the row read green while measuring the opposite pane.
+#
+# The forbidden phrase is one the harness OWNS, not one it reads from the app: a guard must be able to say what must be
+# absent without depending on the app's label set, or it is back to a substring that some future label can satisfy.
+has_only() { # required forbidden dumpname : 0 only when the dump carries the first and not the second
+  has "$1" "$3" || return 1
+  ! has "$2" "$3"
+}
+pane_armed() { # dumpname : 0 when the staging pane is on screen and the staged pane is not
+  has_only 'stage a hunk' 'unstage a hunk' "$1"
+}
 # THE PANE IS NOT A LOCAL RENDER, SO A FIXED WAIT MEASURES THE WAIT AND NOT THE PRODUCT. openHunkDiff
 # (MainActivity.kt:4907-4992) runs on a Thread and makes four remote round trips before it can draw anything -
 # repoRootOf's toplevel exec, git.indexText, cat-file -e HEAD:<rel>, then unstagedHunks - and only then does
@@ -71,7 +85,7 @@ wait_pane() { # dumpname : 0 when the pane title is in the dump, 1 after 20s; se
   PANEWAIT=0
   while [ "$PANEWAIT" -lt 20 ]; do
     sleep 2; PANEWAIT=$((PANEWAIT + 2)); dump "$1"
-    has 'stage a hunk' "$1" && return 0
+    pane_armed "$1" && return 0
   done
   return 1
 }
@@ -229,11 +243,11 @@ if wait_panel_row pan0; then
   key j; key j
   centry
   wait_pane pane1 || true; shot r11a-pane-panel
-  if has 'stage a hunk' pane1; then key esc; sleep 2; dump pan0; fi
+  if pane_armed pane1; then key esc; sleep 2; dump pan0; fi
   shot r11a-panel
   PRE1=$(entry_ok pan0 && echo 1 || echo 0)
   res PANEL-ENTRY "the git panel's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr" "$PRE1" "frame r11a-panel.png; row offers to stage it: $(has 'Enter stages the file' pan0 && echo yes || echo no); git stderr in the dump: $(has 'unable to access' pan0 && echo yes || echo no); the panel showed its own row for the file after ${ROWWAIT}s of loading"
-  if [ "$(has 'stage a hunk' pane1 && echo 1 || echo 0)" = 1 ]; then
+  if pane_armed pane1; then
     res PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 1 "frame r11a-pane-panel.png; pane title in dump: yes, after ${PANEWAIT}s of waiting (pane1.xml); the panel's row for the fixture file was on screen before the keys, ${ROWWAIT}s after it opened (pan0.xml, frame r11a-panel.png)"
   elif [ "$PRE1" = 0 ]; then
     resn PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 0 "pan0.xml, the dump taken after the chord, carries no panel row for two.txt (frame r11a-panel.png), so this arm cannot say whether the chord reached the panel at all; the pane title never appeared in ${PANEWAIT}s"
@@ -313,7 +327,7 @@ wait_pane pane3 || true; shot r11a-pane-discard
 # it', that this build's pane does not print where the row looks for it: run 50730698302 read FAIL while the frame
 # showed the pane open and R11A-DISCARD then discarded the block through it. A row whose title is about the pane and
 # whose test is about a hint is a row whose text is not its test, so the hint is now evidence and the pane is the verdict.
-res DISCARD-ROUTE "Ctrl+Enter on the panel row opens the pane that offers the discard key" $(has 'stage a hunk' pane3 && echo 1 || echo 0) "frame r11a-pane-discard.png; pane title in dump: $(has 'stage a hunk' pane3 && echo yes || echo no), after ${PANEWAIT}s; the discard hint 'D discards it' in dump: $(has 'D discards it' pane3 && echo yes || echo no)"
+res DISCARD-ROUTE "Ctrl+Enter on the panel row opens the pane that offers the discard key" $(pane_armed pane3 && echo 1 || echo 0) "frame r11a-pane-discard.png; staging pane in dump: $(has 'stage a hunk' pane3 && echo yes || echo no), the staged pane's own title 'unstage a hunk' in dump: $(has 'unstage a hunk' pane3 && echo yes || echo no) (a pane that carries both is not this row's pane), after ${PANEWAIT}s; the discard hint 'D discards it' in dump: $(has 'D discards it' pane3 && echo yes || echo no)"
 key n; sleep 1
 key d; sleep 1; shot r11a-discard-armed
 key d; sleep 5; shot r11a-discarded
@@ -331,7 +345,7 @@ cshift g; sleep 4; dump pal0; shot r11a-palette
 res PALETTE-ENTRY "the git palette's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr" $(entry_ok pal0 && echo 1 || echo 0) "frame r11a-palette.png; git stderr in the dump: $(has 'unable to access' pal0 && echo yes || echo no)"
 centry
 wait_pane pane2 || true; shot r11a-pane-palette
-res PALETTE-ROUTE "Ctrl+Enter on the palette row opens the diff route for that file with hunk staging armed" $(has 'stage a hunk' pane2 && echo 1 || echo 0) "frame r11a-pane-palette.png; pane title in dump: $(has 'stage a hunk' pane2 && echo yes || echo no), after ${PANEWAIT}s"
+res PALETTE-ROUTE "Ctrl+Enter on the palette row opens the diff route for that file with hunk staging armed" $(pane_armed pane2 && echo 1 || echo 0) "frame r11a-pane-palette.png; staging pane in dump: $(has 'stage a hunk' pane2 && echo yes || echo no), the staged pane's own title 'unstage a hunk' in dump: $(has 'unstage a hunk' pane2 && echo yes || echo no) (a pane that carries both is not this row's pane), after ${PANEWAIT}s"
 key n; sleep 1; key n; sleep 1; shot r11a-block2   # the view lands on the SECOND change block
 key enter; sleep 5; shot r11a-staged2
 S2_FIRST=$(cached_has "line 3 FIRST"); S2_SECOND=$(cached_has "line 25 SECOND")
