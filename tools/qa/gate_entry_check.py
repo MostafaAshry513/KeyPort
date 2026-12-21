@@ -2831,11 +2831,17 @@ def self_test():
     with contextlib.redirect_stdout(buf):
         got = main(["--mode", "post", "--workflow", wf, "--file", post_entries, "--scripts", sd])
     extra += 1
-    if got != POST_NOT_CERTIFIABLE:
-        print("FAIL post mode with no run: expected exit 4, got %d (%r)" % (got, buf.getvalue()))
+    # THE EXIT CODE ALONE PASSED WHILE THE TEXT WENT SOMEWHERE ELSE. This case redirected stdout and asserted only the
+    # code, so when main() took post_check's import-bound `out=sys.stdout` default the refusal printed to the real
+    # stdout - into gate-entry-post's log, in front of the run's own verdict - and the case still said PASS. The
+    # sentence is the case's subject: it is the thing a reader of the log mistook for the run's verdict, so its
+    # presence in the buffer is what this case asserts.
+    if got != POST_NOT_CERTIFIABLE or "no run was named" not in buf.getvalue():
+        print("FAIL post mode with no run: expected exit 4 and the refusal captured, got %d (%r)"
+              % (got, buf.getvalue()))
         fails += 1
     else:
-        print("PASS post mode with no run is not-certifiable (exit 4), never green")
+        print("PASS post mode with no run is not-certifiable (exit 4), never green, and says it into the caller's stream")
 
     # (4) POST MODE, the same moved script and a run that did measure it: exit 0, and the paste block is printed with
     # the tree's bytes and this run's id, so the refresh is a copy rather than a derivation.
@@ -3151,8 +3157,14 @@ def main(argv):
         write_entry(entry, a.file)
         return 0
     if a.mode == "post":
+        # THE OUT STREAM IS RESOLVED HERE, NOT IN THE SIGNATURE. post_check's default is `out=sys.stdout`, bound when
+        # the module is imported, so a caller that redirects stdout around main() got the text on the real stdout
+        # instead - which is how the self-test's "post mode with no run" case wrote
+        # "NOT-CERTIFIABLE no run was named" into gate-entry-post's own log, twice, on the gate dispatched to prove
+        # CERTIFY_RUN reached the checker. Both gates read as a refusal that neither run made. Passing sys.stdout at
+        # call time makes the redirect work and keeps one signature for every caller.
         return post_check(a.workflow, a.file, a.scripts, run=a.run, ledger_at=fetcher, build_at=build_at,
-                          rows_result=a.rows_result, run_commit=a.run_commit)
+                          out=sys.stdout, rows_result=a.rows_result, run_commit=a.run_commit)
     # PRE MODE NO LONGER FAILS ON A MOVED FILE OR CLOSURE. It reports the staleness and exits 0, because the run that
     # would refresh the entry is the run this check was blocking; the post job is what turns it red, with that run's
     # ledgers in hand.
