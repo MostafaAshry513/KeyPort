@@ -80,3 +80,34 @@ landing guard refuses: a new subject declares the helper its self-test leans on,
 cannot know what to break. Writing that declaration at landing is legitimate only when the count is
 derived from the thing being declared - here `('check', 4)`, four calls counted from the check()
 calls its own self_test makes - and the commit message says the declaration was added and why.
+
+## A row script and ROW_INDEX land in ONE commit
+
+ROW_INDEX.md carries each row's line number, so a commit that adds, removes or moves rows in a script
+makes the committed index stale. On 2026-12-21 a fix to `lsp_typedef_rows.sh` landed without it and
+`ROW_INDEX is fresh` plus `doc and row check` were red on main for four minutes, until the next commit
+regenerated the file. Regenerate in the same commit:
+
+    python3 tools/qa/doc_rows_check.py --scripts tools/qa --emit-index tools/qa/ROW_INDEX.md
+
+## A dispatch takes the full 40-character sha
+
+`build_guard.py` compares the commit a build was made from with the commit the gate says it runs, as
+two strings. A dispatch that names `product_sha` as an abbreviation (`d9571848b`) is refused with
+"this gate runs d9571848b: a results file whose build does not match is not evidence" - before any
+emulator starts, so the rows job is skipped and the merge job then refuses the partial suite. Run
+50759791898, 2026-12-21, measured nothing and took six minutes to say so.
+
+The short form belongs in a report, never in an input:
+
+    product_sha: d9571848b239e09dfa6fc63d17a2951e4bba9f07
+
+The guard stays strict on purpose: a prefix rule is one more thing that has to be right before a result
+can be trusted, and a wrong match is worse than a refusal.
+
+## A clause may not spell a verdict word
+
+Writing NO-SIGNAL (or PASS/FAIL) inside a clause's prose makes `doc_citations` read it as a row id no
+script emits, and `derived_tables` then refuses every table until the sentence is reworded. A clause that
+talks about a verdict says "the row reports no signal" or names the id in brackets instead. Hit by dev D's
+MD-SNIPPET-FIXTURE clause, 2026-12-21.
