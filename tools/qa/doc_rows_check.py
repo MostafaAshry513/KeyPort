@@ -617,10 +617,16 @@ def step_lookup():
     """{id: (cell, kind)} for the Step column: the step a row evidences, read from its feature row's declaration.
 
     A LOOKUP, NOT A GUESS. step_map reads each feature row's declared clauses; an id claimed by exactly one step gets
-    that step, an id claimed by two at criterion level gets both and says CONFLICT (0 today), an id that appears only in
-    the plain id lists of several rows gets no step at all and says so with the rows that name it, and an id no feature
-    row names gets "-". The Guard column's 206 "(proximity)" cells are the counter-example: those are a rule's guess, and
-    a guessed step would be exactly as free.
+    that step, an id claimed by two at criterion level gets both and says CONFLICT, an id that appears only in the plain
+    id lists of several rows gets no step at all and says so with the rows that name it, and an id no feature row names
+    gets "-". The Guard column's 206 "(proximity)" cells are the counter-example: those are a rule's guess, and a guessed
+    step would be exactly as free.
+
+    A CONFLICT IS PRINTED AND COUNTED, NEVER FAILED, and that is the whole reason this paragraph exists. The count in
+    ROW_INDEX's header is the only place it surfaces and no gate exits non-zero on it, so a second claim on one id lands
+    quietly: a cell that declares an id another cell already declares is how it happens (UX2-SETTINGS, declared by UX2
+    and proposed for F17b, measured at 290d415e), and the reader is the only thing that catches it. Two steps claiming one
+    row is a claim that the row evidences both, so treat a rising count as a defect to read rather than a table to trust.
     """
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import step_map
