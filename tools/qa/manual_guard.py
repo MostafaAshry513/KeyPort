@@ -167,7 +167,12 @@ def unreachable_proofs(ledger, emitters, baseline):
     for row, recs in sorted(ledger.items()):
         if not any(v == 'PASS' for _, v, _, _ in recs):
             continue
-        ts, _, run, src = max((r for r in recs if r[1] == 'PASS'))
+        # THE LAST PASS IN FILE ORDER IS THE NEWEST WRITE. max() over (ts, verdict, run, source) broke a tie in
+        # the same second by comparing the verdict, then the run id, then the source - so two records written in
+        # one second were ordered by the alphabet, and the message could cite the earlier run as the proof. The
+        # ledger is append-only and deduped on (run, job, row, verdict) (ledger_collect.py:64), so a later line is
+        # a later write, and on 2026-12-21 all 70 double reports on the branch shared one ts to the second.
+        ts, _, run, src = [r for r in recs if r[1] == 'PASS'][-1]
         where = emitters.get(row, [])
         if not where:
             bad.append('%s: the ledger holds a device PASS at %s (run %s, %s) but no script emits it any '
@@ -188,7 +193,9 @@ def defects(manual, ledger, reasons, emitters=None, baseline=None):
     for row, recs in ledger.items():
         passes = [(ts, run, src) for ts, v, run, src in recs if v == 'PASS']
         if passes:
-            ever_pass[row] = max(passes)
+            # Same reason as the citation above: the newest PASS is the last one written, not the alphabetically
+            # largest (ts, run, source) tuple.
+            ever_pass[row] = passes[-1]
     for row, where in sorted(manual.items()):
         if row in ever_pass and row not in reasons:
             ts, run, src = ever_pass[row]
