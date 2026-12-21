@@ -157,6 +157,10 @@ CHECKS = [
     # hyphen, so DBG4, TT0 and a range like DBG0-DBG2 are ids the row carries and the reader cannot see. The check
     # names the token and never claims it: the fix is a clause, and that belongs to the row's owner.
     ('cell form', bash('python3 tools/qa/cell_form_check.py --self-test && python3 tools/qa/cell_form_check.py'), {}),
+    # A SELF-TEST MAY NOT WRITE THE FILE IT IS JUDGED AGAINST. cell_form_check's first self-test truncated the real
+    # baseline to prove an empty one lists nothing - it passed, and it erased the list it should have been red
+    # against. This runs every checker that has a baseline with every baseline file hashed before and after.
+    ('baseline writes', bash('python3 tools/qa/baseline_write_check.py --self-test && python3 tools/qa/baseline_write_check.py'), {}),
     # A WINDOW IS WHAT MAKES A CRASH READING ABOUT THIS ROW. The capture grows all run, so an unwindowed read reports a
     # later row's crash as this one's. Second rule: a node parse that stops at a '>' inside an attribute.
     ('evidence windows', bash('python3 tools/qa/window_lint.py --self-test && python3 tools/qa/window_lint.py'), {}),
