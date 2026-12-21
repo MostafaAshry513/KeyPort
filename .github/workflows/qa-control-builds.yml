@@ -246,6 +246,34 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
 
+      # THE SNAPSHOT BELONGS TO THE EMULATOR THAT WROTE IT, SO THE KEY NAMES THE EMULATOR. On 21 Dec six stub-arm
+      # jobs (term_jobs, term_run_local, term_scroll, term_zoom, term_applets, restore_enc) came up offline the moment
+      # the cached snapshot loaded - "adb: device offline" straight after "Successfully loaded snapshot 'default_boot'",
+      # zero hierarchies, exit 1 - and one cache entry serves every job that matches the key, which is why six went dark
+      # together rather than one. The key pinned the API level, the arch, the target, the profile and the hand-bumped
+      # "-v2-control" suffix, and it did not pin the emulator build: a snapshot written by one emulator and restored by
+      # another is exactly how a device comes up offline. The suffix IS the previous instance of this hazard being
+      # patched by hand, which is the argument against doing it that way again - a version bump is now a cache miss
+      # instead of a remembered edit.
+      #
+      # NOT A SUBSTITUTE FOR A WAIT, AND NOT CURED BY A RETRY IN A ROW. The harness already retries inside
+      # lib/env_precondition.inc.sh (tries over getprop sys.boot_completed, reporting "adb never reported
+      # sys.boot_completed=1 within Ns"), and those six never reached it: the failing wait was the emulator action's,
+      # before the row script was entered. A retry added to a row would be added to a layer that never ran.
+      - name: Read the emulator's own version, so the snapshot is only restored by the emulator that wrote it
+        id: emuver
+        run: |
+          emu="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/emulator/emulator"
+          if [ -x "$emu" ]; then
+            v="$("$emu" -version 2>/dev/null | head -1)"
+          else
+            v=""
+          fi
+          # One token, whatever the banner says: a cache key cannot carry spaces, slashes or commas.
+          v="$(printf '%s' "${v:-unknown}" | tr -d '\r' | sed 's/[^A-Za-z0-9._-]/_/g')"
+          echo "version=${v:-unknown}" >> "$GITHUB_OUTPUT"
+          echo "emulator version for the snapshot key: ${v:-unknown}"
+
       - name: AVD cache
         uses: actions/cache@v4
         id: avd-cache
@@ -253,7 +281,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-control
+          key: avd-api${{ inputs.api_level || '34' }}-emu${{ steps.emuver.outputs.version }}-x86_64-google_apis-pixel_6-v2-control
 
       - name: Create AVD and generate snapshot for caching
         if: steps.avd-cache.outputs.cache-hit != 'true'
@@ -276,7 +304,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-control
+          key: avd-api${{ inputs.api_level || '34' }}-emu${{ steps.emuver.outputs.version }}-x86_64-google_apis-pixel_6-v2-control
 
       # THE KEYBOARD IS PART OF THE MEASUREMENT, SO THE RUNNER SETS IT INSTEAD OF INHERITING IT. pty_rows.sh's PTY12 rows
       # read a chord the terminal has to let through, and whether the editor or the terminal sees Ctrl+Shift+P depends on
