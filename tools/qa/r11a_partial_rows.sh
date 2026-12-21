@@ -49,6 +49,50 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/env_precondition.inc.sh"
 anr_suppress "$OUT" setup || true
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+
+# THE LEDGER CANNOT BE EMPTY, WHATEVER WAY THIS SCRIPT ENDS. Run 50773545175's partial job (156682114947) produced no
+# row at all - not a FAIL, not a NO-SIGNAL, nothing - and the sweep that writes "declared, never written" sat at the end
+# of the body, so any early exit (env_precondition, a key() with no map entry, a helper that exits) skipped it. A job
+# that reports nothing looks like a job that passed, which is worse than a red. The sweep and the summary are an EXIT
+# trap now, so every path out writes the rows it owes and names the status it ended with.
+finish() {
+  local rc=$? rc_final=$?
+  trap - EXIT
+  kill "${LCPID:-}" 2>/dev/null || true
+  [ -n "${OUT:-}" ] || exit "$rc"
+  MISSING=0
+  for r in $ALL_ROWS; do
+    grep -q "| $r |" "$OUT/results.md" || { echo "| $r | declared, never written | SKIP | the run ended before this row (script exit rc=$rc); see the rows above it |" >> "$OUT/results.md"; MISSING=$((MISSING+1)); declare -F row_window_close >/dev/null && row_window_close; }
+  done
+  written=$(grep -cE '^\| [^|]+ \| [^|]* \| (PASS|FAIL|MANUAL|SKIP) \|' "$OUT/results.md" || true)
+  { echo; echo "Declared rows: $(echo $ALL_ROWS | wc -w) ($(echo $ROWS | wc -w) feature, $(echo $PROBE_ROWS | wc -w) harness); written: $written; skipped: $MISSING; invalid: $(grep -c '| INVALID |' "$OUT/results.md" || true); script exit rc=$rc"; } >> "$OUT/results.md"
+  if grep -q '| INVALID |' "$OUT/results.md"; then
+    { echo; echo "INVALID rows - the screen was never obtained, so these rows measured nothing (not a product failure):"
+      grep '| INVALID |' "$OUT/results.md" | sed -E 's/^\| ([^ ]+) \|.*\| INVALID \| (.*) \|$/  \1 - \2/'; } >> "$OUT/results.md"
+  fi
+  cat "$OUT/results.md"
+  local DUMPLOG=${DUMP_STATS:-$OUT/dump-stats.txt} LAUNDER=0
+  if [ -s "$DUMPLOG" ]; then
+    for r in $(grep 'outcome=FAIL' "$DUMPLOG" 2>/dev/null | sed 's/^row=\([^ ]*\).*/\1/' | sort -u); do
+      if grep -qE "^\| $r \| .* \| (PASS|FAIL) \|" "$OUT/results.md"; then
+        LAUNDER=$((LAUNDER+1))
+        sed -i -E "s/^\| $r \| (.*) \| (PASS|FAIL) \| (.*) \|$/| $r | \1 | INVALID | a verdict was computed from a dump the helper could not certify; see dump-stats.txt |/" "$OUT/results.md"
+      fi
+    done
+  fi
+  if [ "$LAUNDER" -gt 0 ]; then
+    { echo; echo "INVALID RUN: $LAUNDER row(s) carried a verdict computed from a dump the helper could not certify; they are rewritten INVALID above. $(dump_stats)"; } | tee -a "$OUT/results.md"
+    exit 2
+  fi
+  BAD=$(grep -c '| FAIL |' "$OUT/results.md" || true)
+  EMPTY=$(grep -cE '\| SKIP \||\| MANUAL \| NO-SIGNAL:|\| INVALID \|' "$OUT/results.md" || true)
+  echo "rows that must not have failed: $BAD; rows that measured nothing: $EMPTY; script exit rc=$rc"
+  [ "$BAD" = 0 ] || rc_final=1
+  [ "$EMPTY" = 0 ] || rc_final=2
+  [ "$rc" = 0 ] || [ "$rc_final" != 0 ] || rc_final=$rc
+  exit "$rc_final"
+}
+trap finish 0   # 0 is EXIT: the ledger is written on every path out, and the word EXIT in command position read as a row id to matrix_counts
 adb wait-for-device
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
@@ -234,36 +278,3 @@ if P=$(rowdump R11A-PART-CTL ct-pane "the hunk pane for the unmarked block"); th
     "the index blob equals all five lines=$IDX; git status reads '$ST' (staged only: nothing left in the working tree); staging pane x$TITLE; ct-pane.xml"
 fi
 
-kill $LCPID 2>/dev/null
-
-MISSING=0
-for r in $ALL_ROWS; do
-  grep -q "| $r |" "$OUT/results.md" || { echo "| $r | declared, never written | SKIP | the run ended before this row; see the rows above it |" >> "$OUT/results.md"; MISSING=$((MISSING+1)); row_window_close; }
-done
-written=$(grep -cE '^\| [^|]+ \| [^|]* \| (PASS|FAIL|MANUAL|SKIP) \|' "$OUT/results.md" || true)
-{ echo; echo "Declared rows: $(echo $ALL_ROWS | wc -w) ($(echo $ROWS | wc -w) feature, $(echo $PROBE_ROWS | wc -w) harness); written: $written; skipped: $MISSING; invalid: $(grep -c '| INVALID |' "$OUT/results.md" || true)"; } >> "$OUT/results.md"
-if grep -q '| INVALID |' "$OUT/results.md"; then
-  { echo; echo "INVALID rows - the screen was never obtained, so these rows measured nothing (not a product failure):"
-    grep '| INVALID |' "$OUT/results.md" | sed -E 's/^\| ([^ ]+) \|.*\| INVALID \| (.*) \|$/  \1 - \2/'; } >> "$OUT/results.md"
-fi
-cat "$OUT/results.md"
-
-DUMPLOG=${DUMP_STATS:-$OUT/dump-stats.txt}
-LAUNDER=0
-if [ -s "$DUMPLOG" ]; then
-  for r in $(grep 'outcome=FAIL' "$DUMPLOG" 2>/dev/null | sed 's/^row=\([^ ]*\).*/\1/' | sort -u); do
-    if grep -qE "^\| $r \| .* \| (PASS|FAIL) \|" "$OUT/results.md"; then
-      LAUNDER=$((LAUNDER+1))
-      sed -i -E "s/^\| $r \| (.*) \| (PASS|FAIL) \| (.*) \|$/| $r | \1 | INVALID | a verdict was computed from a dump the helper could not certify; see dump-stats.txt |/" "$OUT/results.md"
-    fi
-  done
-fi
-if [ "$LAUNDER" -gt 0 ]; then
-  { echo; echo "INVALID RUN: $LAUNDER row(s) carried a verdict computed from a dump the helper could not certify; they are rewritten INVALID above. $(dump_stats)"; } | tee -a "$OUT/results.md"
-  exit 2
-fi
-BAD=$(grep -c '| FAIL |' "$OUT/results.md" || true)
-EMPTY=$(grep -cE '\| SKIP \||\| MANUAL \| NO-SIGNAL:|\| INVALID \|' "$OUT/results.md" || true)
-echo "rows that must not have failed: $BAD; rows that measured nothing: $EMPTY"
-[ "$BAD" = 0 ] || exit 1
-[ "$EMPTY" = 0 ] || exit 2

@@ -119,6 +119,11 @@ entry_ok() { # dumpname
   has 'unable to access' "$1" && return 1
   grep -qE 'text="[ +]*M +two\.txt"' "$OUT/$1.xml"
 }
+# THE DISCARD ROUTE NEEDS THE ROW IN ITS UNSTAGED FORM, not merely a row. `entry_ok` says the panel holds a real
+# porcelain entry; the hint says which side of the index it is on, and openHunkDiff(c.path, c.isStaged) opens a
+# different view for each. A row offering "Enter stages the file" is the only one whose Ctrl+Enter can open the
+# working-tree view with hunks in it.
+row_unstaged() { entry_ok "$1" && has 'Enter stages the file' "$1"; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, AND A ROW THAT RECORDS A DEATH SAYS SO. The app-death checks below
@@ -298,9 +303,15 @@ markl; key enter; sleep 3; dump commitrow1; shot r11a-commitrow1
 PROMPT1=$(has 'Commit message' commitrow1 && echo 1 || echo 0)
 PANEL1=$(has 'Commit staged' commitrow1 && echo 1 || echo 0)
 KEY1=$(panel_key_line "$LOGMARK")
-if [ -z "$KEY1" ]; then
+# A MISSING LINE IS NOW THE APP'S FACT, NOT THE RUN'S. The fixer added a build test that fails when any path out
+# of panelKey returns without logging, so the line's absence is a defect in the product: this row reds on it.
+# NO-SIGNAL is kept for the one case that really is "could not measure" - a logcat this row never got at all.
+if [ ! -s "$OUT/logcat-full.txt" ]; then
   resn PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" 0 \
-    "the app logged no 'panel key' line for the Enter (logcat-full.txt after line $LOGMARK), so this row cannot say which row the key acted on; the panel's own rows were on screen before it: $PANEL1 (commitrow1.xml, frame r11a-commitrow1.png, commitpre1.xml for the screen before the Enter)"
+    "logcat-full.txt is missing or empty, so this row could not read the app's log at all and cannot say which row the Enter acted on; nothing was measured"
+elif [ -z "$KEY1" ]; then
+  res PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" 0 \
+    "the app logged no 'panel key' line for the Enter (logcat-full.txt after line $LOGMARK), so the panel cannot say which row the key acted on; the panel's own rows were on screen before it: $PANEL1 (commitrow1.xml, frame r11a-commitrow1.png, commitpre1.xml for the screen before the Enter)"
 elif printf '%s' "$KEY1" | grep -q -- '-> none'; then
   resn PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" 0 \
     "the key reached the panel and the panel had no action for the selected row: $KEY1 (the list was still loading, or the selection was on a row with no action). The prompt on screen afterwards: $PROMPT1 (commitrow1.xml, frame r11a-commitrow1.png)"
@@ -332,7 +343,28 @@ fi
 make_fixture
 HUNKS3=$(sudo -u qa git -C /home/qa/r11a diff --no-color -U0 -- two.txt | grep -c '^@@ ')
 res_srv FIXTURE3 "the fixture is rebuilt for the discard route (two hunks again)" $([ "$HUNKS3" = 2 ] && echo 1 || echo 0) "git diff -U0 shows $HUNKS3 hunks"
-panel_git; key j; key j
+# THE ROUTE MUST NOT OPEN THE PANE FROM THE PANEL'S REMEMBERED LIST. make_fixture builds a NEW repo, so the index is
+# clean and two.txt carries two unstaged hunks - but the app's list is the one it read before this run's panel route
+# staged a hunk, and openHunkDiff(c.path, c.isStaged) opens the view for THAT flag. Run 50773545175's discard arm
+# therefore opened the UNSTAGE view of a file with nothing staged and read "No changes vs HEAD": the fixture was right
+# and the app was looking at its own memory. The panel's own Refresh row is the affordance that reads the status again
+# (MainActivity.kt:2013, PanelRow("Refresh") { gitTick++ }), so this arm presses it - three k's clamp the selection at
+# the top row, the clamp the commit rows already rely on - and then waits for the row to come back in its UNSTAGED form
+# before the chord. Only a row offering "Enter stages the file" can open the working-tree view this route measures, and
+# a panel that never shows it says so instead of sending the chord into a view that is already empty.
+panel_git
+READY3=0
+if wait_panel_row pp3 entry_ok; then
+  key k; key k; key k; key enter; sleep 2
+  wait_panel_row pp3 row_unstaged && READY3=1
+fi
+if [ "$READY3" = 0 ]; then
+  resn DISCARD-ROUTE "Ctrl+Enter on the panel row opens the pane that offers the discard key" 0 \
+    "the panel never showed two.txt as an UNSTAGED row: pp3.xml, dumped every 2s for ${ROWWAIT}s after Refresh, and no chord was sent. The pane this route would otherwise open is the unstage view of a file with nothing staged - run 50773545175's empty pane - so sending it would measure nothing. The file still holds both changes ('line 3 FIRST' x$(work_has "line 3 FIRST"), 'line 25 SECOND' x$(work_has "line 25 SECOND"))"
+  resn R11A-DISCARD "discard route: D twice throws away the block under the view and leaves the other change in the file" 0 \
+    "nothing was sent: the panel never showed the file as an unstaged row in ${ROWWAIT}s (pp3.xml), so D was not measured. The file still holds both changes ('line 3 FIRST' x$(work_has "line 3 FIRST"), 'line 25 SECOND' x$(work_has "line 25 SECOND"))"
+else
+key j; key j
 centry
 wait_pane pane3 || true; shot r11a-pane-discard
 # THE TEST IS THE PANE OPENING, WHICH IS WHAT THIS ROW'S OWN TITLE SAYS. It used to red on a hint string, 'D discards
@@ -356,6 +388,7 @@ D3_FIRST=$(work_has "line 3 FIRST"); D3_SECOND=$(work_has "line 25 SECOND")
 res R11A-DISCARD "discard route: D twice throws away the block under the view and leaves the other change in the file" \
   $([ "$D3_FIRST" -eq 0 ] && [ "$D3_SECOND" -ge 1 ] && echo 1 || echo 0) \
   "the file on disk has 'line 3 FIRST' x$D3_FIRST, 'line 25 SECOND' x$D3_SECOND; commits $(commits); the pane before the keys was the staging view with its blocks (pane3.xml, frame r11a-discard-armed.png shows the armed block)"
+fi
 fi
 key esc; sleep 1
 
@@ -386,9 +419,15 @@ markl; key enter; sleep 3; dump commitrow2; shot r11a-commitrow2
 PROMPT2=$(has 'Commit message' commitrow2 && echo 1 || echo 0)
 PANEL2=$(has 'Commit staged' commitrow2 && echo 1 || echo 0)
 KEY2=$(panel_key_line "$LOGMARK")
-if [ -z "$KEY2" ]; then
+# A MISSING LINE IS NOW THE APP'S FACT, NOT THE RUN'S. The fixer added a build test that fails when any path out
+# of panelKey returns without logging, so the line's absence is a defect in the product: this row reds on it.
+# NO-SIGNAL is kept for the one case that really is "could not measure" - a logcat this row never got at all.
+if [ ! -s "$OUT/logcat-full.txt" ]; then
   resn PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" 0 \
-    "the app logged no 'panel key' line for the Enter (logcat-full.txt after line $LOGMARK), so this row cannot say which row the key acted on; the panel's own rows were on screen before it: $PANEL2 (commitrow2.xml, frame r11a-commitrow2.png, commitpre2.xml for the screen before the Enter)"
+    "logcat-full.txt is missing or empty, so this row could not read the app's log at all and cannot say which row the Enter acted on; nothing was measured"
+elif [ -z "$KEY2" ]; then
+  res PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" 0 \
+    "the app logged no 'panel key' line for the Enter (logcat-full.txt after line $LOGMARK), so the panel cannot say which row the key acted on; the panel's own rows were on screen before it: $PANEL2 (commitrow2.xml, frame r11a-commitrow2.png, commitpre2.xml for the screen before the Enter)"
 elif printf '%s' "$KEY2" | grep -q -- '-> none'; then
   resn PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" 0 \
     "the key reached the panel and the panel had no action for the selected row: $KEY2 (the list was still loading, or the selection was on a row with no action). The prompt on screen afterwards: $PROMPT2 (commitrow2.xml, frame r11a-commitrow2.png)"
