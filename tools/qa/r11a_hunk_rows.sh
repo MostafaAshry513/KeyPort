@@ -126,12 +126,16 @@ panel_goto() { # label-substring [max-steps] : 0 when the app says a key acted o
       PANEL_GOTO_WHY="the panel logged no key line for a j press (logcat-full.txt after line $LOGMARK), so this row cannot say where the selection is"
       return 1
     fi
+    label=$(printf '%s' "$line" | sed -n "s/.* of [0-9]* '\(.*\)' -> .*/\1/p")
+    # THE LABEL IS CHECKED BEFORE "NO-MOVE", BECAUSE A ROW ALREADY ON THE TARGET CANNOT MOVE. Run 50792902840's panel
+    # held ONE row - "sel=0->0 of 1 '  M  two.txt' -> no-move" - and the row the row wanted was the row it was already
+    # on: the no-move branch below fired first and the arm reported "the list ended before a row matching 'two.txt'
+    # appeared" about a screen that named two.txt in the same line. A key that cannot move is not a list that ended.
+    case "$label" in *"$target"*) return 0 ;; esac
     case "$line" in *"-> no-move"*)
       PANEL_GOTO_WHY="the list ended before a row matching '$target' appeared; the last line was: $line"
       return 1 ;;
     esac
-    label=$(printf '%s' "$line" | sed -n "s/.* of [0-9]* '\(.*\)' -> .*/\1/p")
-    case "$label" in *"$target"*) return 0 ;; esac
   done
   PANEL_GOTO_WHY="the panel's own log named no row matching '$target' in $max presses; the last line was: $line"
   return 1
@@ -318,13 +322,26 @@ else
   resn PANEL-ENTRY "the git panel's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr" 0 "the git panel never rendered its own row for two.txt: dumped every 2s for ${ROWWAIT}s after it opened (pan0.xml), so the row had nothing to read and nothing was sent into the panel"
   resn PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 0 "the chord was never sent: the panel had not rendered its file row in ${ROWWAIT}s (pan0.xml), and a chord sent into a list that holds only Refresh invokes a null action and can open nothing"
 fi
-key n; sleep 1; shot r11a-block1     # the view lands on the first change block
-key enter; sleep 5; shot r11a-staged1
+# THE BLOCK KEYS BELONG TO THE PANE, SO THEY ARE NOT SENT WHEN THE PANE IS NOT THERE. Run 50792902840's chord was never
+# sent (PANEL-ROUTE NO-SIGNAL), and these two lines ran anyway: with no pane, Enter acted on the panel's selected row -
+# the file's own row - whose action stages the WHOLE file. PANEL-STAGE then read "line 3 FIRST x1, line 25 SECOND x1" and
+# the run looked like the panel path staging two hunks where the palette path staged one. It was a row that sent a key
+# into a screen it had not checked, and the product had done nothing.
+ARMED1=0; pane_armed pane1 && ARMED1=1
+if [ "$ARMED1" = 1 ]; then
+  key n; sleep 1; shot r11a-block1     # the view lands on the first change block
+  key enter; sleep 5; shot r11a-staged1
+fi
 # The stage itself, read off the index before any commit exists to confuse it with.
 S1_FIRST=$(cached_has "line 3 FIRST"); S1_SECOND=$(cached_has "line 25 SECOND")
-res PANEL-STAGE "Enter on the block under the view stages that hunk into the index (read before any commit)" \
-  $([ "$S1_FIRST" -ge 1 ] && [ "$S1_SECOND" -eq 0 ] && echo 1 || echo 0) \
-  "git diff --cached has 'line 3 FIRST' x$S1_FIRST, 'line 25 SECOND' x$S1_SECOND"
+if [ "$ARMED1" = 1 ]; then
+  res PANEL-STAGE "Enter on the block under the view stages that hunk into the index (read before any commit)" \
+    $([ "$S1_FIRST" -ge 1 ] && [ "$S1_SECOND" -eq 0 ] && echo 1 || echo 0) \
+    "git diff --cached has 'line 3 FIRST' x$S1_FIRST, 'line 25 SECOND' x$S1_SECOND"
+else
+  resn PANEL-STAGE "Enter on the block under the view stages that hunk into the index (read before any commit)" 0 \
+    "not reached: the staging pane never opened (pane1.xml), so no block key was sent and nothing was staged. Enter into the panel instead would have acted on the file row and staged the whole file, which is the reading run 50792902840 produced and is not a verdict about the pane"
+fi
 key esc; sleep 2; dump afteresc1; shot r11a-after-esc1
 # Commit what the index holds, from the panel's own row: Esc closed the pane and left focus in the panel with the
 # selection still on the changed file's row, so k moves up to "Commit staged..." and Enter opens the message prompt.
@@ -343,6 +360,7 @@ key esc; sleep 2; dump afteresc1; shot r11a-after-esc1
 # 50773545175 pressed k,k,k,j and the app logged "sel=1->1 of 10 'Refresh' -> act". Only when the app says the selection
 # is on 'Commit staged...' is Enter sent, and then the screen is read. A panel whose log never names that row is the
 # harness's problem and reports NO-SIGNAL naming the last line, not a red about the product.
+if [ "$ARMED1" = 1 ]; then
 panel_git
 REACHED1=0
 panel_goto 'Commit staged' && REACHED1=1
@@ -400,6 +418,13 @@ if [ "$EXPECT" = stub ]; then
   res R11A-CTL-PANEL "control: on the stub build the panel row must be RED (whole-file staging takes both hunks)" $([ "$FIX1" = 0 ] && echo 1 || echo 0) "the row above must read FAIL here; $E1"
 fi
 
+fi
+else
+  resn PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" 0 \
+    "not reached: no hunk was staged, because the staging pane never opened (pane1.xml), so this row would be asking the panel to commit an empty index"
+  resn R11A-PANEL "panel route: the commit takes only the hunk under the view and the other hunk stays in the working tree" 0 \
+    "not reached: nothing was staged, so there was nothing to commit; HEAD:two.txt has 'line 3 FIRST' x$(commit_has "line 3 FIRST"), 'line 25 SECOND' x$(commit_has "line 25 SECOND")"
+  [ "$EXPECT" = stub ] && resn R11A-CTL-PANEL "control: on the stub build the panel row must be RED (whole-file staging takes both hunks)" 0 "the row above measured nothing, so this control says nothing: no hunk was staged"
 fi
 
 # ===== route 3: discard one change from the pane, and leave the other one in the file =====
@@ -465,6 +490,10 @@ res PALETTE-ENTRY "the git palette's row is a real unstaged porcelain entry for 
 centry
 wait_pane pane2 || true; shot r11a-pane-palette
 res PALETTE-ROUTE "Ctrl+Enter on the palette row opens the diff route for that file with hunk staging armed" $(pane_armed pane2 && echo 1 || echo 0) "frame r11a-pane-palette.png; staging pane in dump: $(has 'stage a hunk' pane2 && echo yes || echo no), the staged pane's own title 'unstage a hunk' in dump: $(has 'unstage a hunk' pane2 && echo yes || echo no) (a pane that carries both is not this row's pane), after ${PANEWAIT}s"
+# THE SAME GATE AS ROUTE 1, for the same reason: a block key sent without the pane lands on the panel's file row, whose
+# action stages the whole file, and the row then reads a staging it did not ask for.
+ARMED2=0; pane_armed pane2 && ARMED2=1
+if [ "$ARMED2" = 1 ]; then
 key n; sleep 1; key n; sleep 1; shot r11a-block2   # the view lands on the SECOND change block
 key enter; sleep 5; shot r11a-staged2
 S2_FIRST=$(cached_has "line 3 FIRST"); S2_SECOND=$(cached_has "line 25 SECOND")
@@ -524,6 +553,15 @@ res R11A-PALETTE "palette route: the block under the view is the one staged, and
 fi
 if [ "$EXPECT" = stub ]; then
   res R11A-CTL-PALETTE "control: on the stub build the palette row must be RED (the second block cannot be staged alone)" $([ "$FIX2" = 0 ] && echo 1 || echo 0) "the row above must read FAIL here; $E2"
+fi
+else
+  resn PALETTE-STAGE "Enter on the SECOND block stages the second hunk alone into the index (read before any commit)" 0 \
+    "not reached: the staging pane never opened (pane2.xml), so no block key was sent and nothing was staged"
+  resn PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" 0 \
+    "not reached: no hunk was staged, because the staging pane never opened (pane2.xml), so this row would be asking the panel to commit an empty index"
+  resn R11A-PALETTE "palette route: the block under the view is the one staged, and it is the second block, not the first" 0 \
+    "not reached: nothing was staged, so there was nothing to commit; HEAD:two.txt has 'line 25 SECOND' x$(commit_has "line 25 SECOND"), 'line 3 FIRST' x$(commit_has "line 3 FIRST")"
+  [ "$EXPECT" = stub ] && resn R11A-CTL-PALETTE "control: on the stub build the palette row must be RED (the second block cannot be staged alone)" 0 "the row above measured nothing, so this control says nothing: no hunk was staged"
 fi
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
