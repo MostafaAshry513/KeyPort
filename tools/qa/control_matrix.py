@@ -65,7 +65,21 @@ ENTRIES = [
     # the rows can go red and says nothing about the real build; the green producer that measures an unmutated APK is a
     # separate leg the fix owner wires, and until it exists FO-OPEN's PASS is earned only where someone runs the script
     # by hand. wf_lint counts this leg as reachability, which is why folder_open_rows.sh is not on the baseline.
-    ('folder_open_rows.sh', 'tools/qa/mutations/folder-open-noop.patch', '', '', '', 'red:1'),
+    # WHY_NO_GUARD, stated rather than left blank, because the leg applies a patch and a patched leg that names neither
+    # a guard nor a reason is refused before it runs. No row is inverted here: the mutation makes openFolder() return
+    # before the workspace exists, which is the app's own no-op and needs no environment flag. MEANT TO RED: FO-OPEN (no
+    # sidebar name, no tree) and FO-FILE (no row to open). COLLATERAL, and named so a reader does not mistake it for
+    # evidence about the mutation: every F03-TREE-KB row has the project as its subject, so a build with no project has
+    # no tree to show, focus, move in, expand or hide - SHOW, FOCUS and HIDE red on rows they cannot find, and MOVE,
+    # ENTER and EXPAND write NO-SIGNAL naming the missing focus marker, because the mutation removed their subject and
+    # not their behaviour. FO-OPEN-CTL keeps passing on the three literal screens, which is the "at least one still
+    # passed" half of red:1.
+    ('folder_open_rows.sh', 'tools/qa/mutations/folder-open-noop.patch', '',
+     "no row is inverted, so no guard exists: the mutation makes openFolder() return before the workspace is built, "
+     "which is the app's own no-op and needs no environment flag. MEANT TO RED: FO-OPEN and FO-FILE. COLLATERAL: every "
+     "F03-TREE-KB row loses its subject with the project - SHOW, FOCUS and HIDE red, MOVE, ENTER and EXPAND write "
+     "NO-SIGNAL naming the missing focus marker - so those verdicts say nothing about the mutation. FO-OPEN-CTL still "
+     "passes, which is the at-least-one-still-passed half of red:1", '', 'red:1'),
     # Eleven rows on the re-cut: PY0 by res, PY1..PY7 by row(), PY2N, PY4C and PY6C, and PYCTL is LSP_OFF-only.
     # This was green:8 on main (PY0, PY1..PY7), and the commit that lands the re-cut moves it, as this comment said it
     # would. Population: the seam run on 6d159da4d measured 11 PASS, 0 FAIL, 0 NO-SIGNAL, 2 harness rows.
