@@ -4961,6 +4961,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     // file on disk) with only the marked lines taken from the buffer, then written with hash-object and
                     // update-index. There is no patch to get wrong, so a press stages exactly the marked lines - and a
                     // press with nothing marked never reaches here, because the pane stages the block under the view.
+                    // AN ANONYMOUS FUNCTION WITH AN EXPLICIT RETURN TYPE DOES NOT RETURN ITS LAST EXPRESSION, and this
+                    // one did not: `r` on the last line returned nothing and the whole module failed to compile with
+                    // "missing return statement". The two lambdas above are not this shape - a lambda's last
+                    // expression is its value - which is exactly why the difference is invisible until the compiler
+                    // says so. The type stays explicit so the early return below keeps working.
                     applyLines = fun(add: Set<Int>, del: Set<Int>): String {
                         val base = git.indexText(root, rel) ?: ""
                         val work = remoteFs.read(full)   // throws on a failed read; the pane's thread turns that into the footer

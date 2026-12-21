@@ -91,7 +91,8 @@ class DiffViewState(
     val applyHint: String
         get() = when {
             applyBlock == null && applyLines == null -> ""
-            applyLines != null -> "Enter ${applyVerb}s this hunk, or the ${if (markCount > 0) "$markCount marked " else ""}lines marked with m"
+            applyLines != null && markCount > 0 -> "Enter ${applyVerb}s the $markCount marked line(s)"
+            applyLines != null -> "Enter ${applyVerb}s this hunk   m marks a line"
             discardBlock == null -> "Enter ${applyVerb}s this hunk"
             else -> "Enter ${applyVerb}s this hunk   D discards it"
         }
