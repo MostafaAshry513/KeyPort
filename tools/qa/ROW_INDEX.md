@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 511 carry a guard, 260 derived, 251 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1638 rows below, 1166 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 458 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 516 carry a guard, 262 derived, 254 proximity (49%), and 18 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1643 rows below, 1171 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 458 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -858,18 +858,23 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-LINK-FIXTURE | md_link_rows.sh | 67 | asserting | - | DEV_MD | F16 |
 | MD-LINK-OPENS | md_link_rows.sh | 93 | asserting | - | - | F16 |
 | MD-LINK-UNSUPPORTED | md_link_rows.sh | 100 | asserting | - | - | F16 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 142 | asserting | - | - | F15 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 144 | manual | - | - | F15 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 147 | manual | - | - | F15 |
-| MD-SNIPPET-FIXTURE | md_snippet_rows.sh | 84 | asserting | - | DEV | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 126 | asserting | - | - | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 128 | manual | - | - | F15 |
-| MD-SNIPPET-OPEN | md_snippet_rows.sh | 113 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 161 | asserting | - | ITEMS_PRO | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 163 | manual | - | ITEMS_PRO (proximity) | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 175 | control | - | ITEMS_PRO (proximity) | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 177 | manual | - | ITEMS_PRO (proximity) | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 180 | manual | - | ITEMS_PRO (proximity) | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 146 | asserting | - | - | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 148 | manual | - | - | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 151 | manual | - | - | F15 |
+| MD-SNIPPET-FIXTURE | md_snippet_rows.sh | 88 | asserting | - | DEV | F15 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 130 | asserting | - | - | F15 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 132 | manual | - | - | F15 |
+| MD-SNIPPET-OPEN | md_snippet_rows.sh | 117 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 186 | manual | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 188 | manual | - | PY_ITEMS | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 195 | asserting | - | ITEMS_PRO | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 202 | manual | - | ITEMS_PRO (proximity) | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 204 | manual | - | ITEMS_PRO (proximity; the row reads PY_ITEMS) | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 212 | control | - | ITEMS_PRO (proximity; the row reads PY_ITEMS) | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 214 | manual | - | ITEMS_PRO (proximity) | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 170 | asserting | - | PY_ITEMS | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 172 | manual | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 175 | manual | - | PY_ITEMS (proximity) | F15 |
 | MD-TASK-BOX | md_task_rows.sh | 117 | manual | - | - | F16 |
 | MD-TASK-BOX | md_task_rows.sh | 119 | asserting | - | - | F16 |
 | MD-TASK-FIXTURE | md_task_rows.sh | 73 | asserting | - | DEV_MD | F16 |

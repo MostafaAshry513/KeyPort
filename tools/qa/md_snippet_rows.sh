@@ -67,6 +67,9 @@ tapt() { dump "$1" >/dev/null 2>&1; tap_text "$1" "$2"; }
 # difference between the rows is that.
 printf 'class Probe\n' > "$OUT/probe.kt"
 printf 'class Ctrl\n' > "$OUT/ctrl.zzz"
+# A language whose popup is known to open: the jedi path has called completionRows since before this work, so a
+# python file is the positive control for the READER - if no popup-pos line appears there either, the row is blind.
+printf 'alpha = 1\n' > "$OUT/probe.py"
 echo "== fixtures on the host:"; ls -l "$OUT/probe.kt" "$OUT/ctrl.zzz" 2>&1
 if [ ! -s "$OUT/probe.kt" ] || [ ! -s "$OUT/ctrl.zzz" ]; then
   echo "| MD-SNIPPET-FIXTURE | both fixtures exist on the runner | FAIL | the generator wrote no probe.kt/ctrl.zzz; no row below it can mean anything |" >> "$OUT/results.md"
@@ -78,6 +81,7 @@ adb shell settings put global window_animation_scale 0; adb shell settings put g
 adb shell mkdir -p /sdcard/Documents/kpproj
 adb push "$OUT/probe.kt" /sdcard/Documents/kpproj/probe.kt >/dev/null
 adb push "$OUT/ctrl.zzz" /sdcard/Documents/kpproj/ctrl.zzz >/dev/null
+adb push "$OUT/probe.py" /sdcard/Documents/kpproj/probe.py >/dev/null
 adb shell am force-stop com.google.android.documentsui; fresh clear
 
 DEV=$(adb shell "wc -c < /sdcard/Documents/kpproj/probe.kt 2>/dev/null" | tr -dc '0-9'); DEV=${DEV:-0}
@@ -147,37 +151,68 @@ else
   resn MD-SNIPPET-CONTROL "the same keystrokes where the language has no pack commit nothing" "the .kt fixture was not on screen, so the control's comparison had no positive half either; nothing was measured. Not a product finding"
 fi
 
+# THE READER'S OWN POSITIVE CONTROL, BEFORE ANY READING OF .kt. Run 50895300957 came back "log line: none" for WORD and for
+# WORD-CTRL, and the two screenshots were byte-identical - so the control passed for the wrong reason and nothing about .kt
+# could be concluded. A python file is where the popup is known to open: the jedi path has published completionRows since
+# before this work. If no popup-pos line appears there either, the row cannot see a popup at all and says so instead of
+# reporting on the language it was aimed at. The typed prefix is checked in the editor dump first, so "no line" cannot be
+# a keystroke that never landed - the shape of PANEL-ROUTE, where the dump was taken between the open and the key.
+PY_OK=0; PY_ITEMS=""; PY_LINE=""
+if [ "$OPENED" = 1 ]; then
+  P2=0; open_fixture 'probe\.py' 'alpha' && P2=1
+  if [ "$P2" = 1 ]; then
+    key enter; txt "al"; sleep 1; texts md-py-before >/dev/null
+    TYPED=$(grep -o 'text="[^"]*al[^"]*"' "$OUT/md-py-before.xml" | head -1)
+    MKP=$(log_mark); ctrl space; sleep 3; shot md-py-popup
+    PY_ITEMS=$(popup_items_since "$MKP"); PY_LINE=$(popup_line_since "$MKP")
+    key esc; sleep 1
+    [ -n "$PY_ITEMS" ] && [ "${PY_ITEMS:-0}" -gt 0 ] 2>/dev/null && PY_OK=1
+    res MD-SNIPPET-WORD-PY "the reader can see a popup at all: in probe.py, where completion has had a caller all along, the prefix 'al' is typed ($TYPED in the editor dump), Ctrl+Space is pressed and the app's own log must report a non-empty list ('${PY_LINE:-no popup-pos line}', items=${PY_ITEMS:-none}). This is the positive control for the two .kt readings below - without it a 'no line' there cannot be told from a row that is blind" $PY_OK "see md-py-before.png md-py-popup.png; log line: ${PY_LINE:-none}"
+  else
+    resn MD-SNIPPET-WORD-PY "the reader can see a popup at all, measured in a python file" "probe.py could not be opened (the tree route did not reach it), so the positive control was not run. Not a product finding"
+  fi
+else
+  resn MD-SNIPPET-WORD-PY "the reader can see a popup at all, measured in a python file" "the .kt fixture was not on screen, so the run had already lost its route and the control was not attempted. Not a product finding"
+fi
+
 # WHICH OF THE TWO IT WAS. MD-SNIPPET-KT's empty list cannot say whether identifier completion works in a .kt file: the
 # only identifier in the buffer is "Probe" and the prefix typed was "fun", so a healthy prefix-matching completer returns
 # nothing there too. This row asks the question that separates them - type a prefix the buffer DOES hold and read the
 # popup's own count. Non-zero means identifiers are offered and the empty list at "fun" was filtering, which leaves the
 # finding as "the pack does not reach the popup"; zero again means identifier completion is broken in this language too,
-# which is a bigger and separate defect. Same fixture, same route, one more keystroke.
-if [ "$OPENED" = 1 ]; then
-  key enter; txt "Pro"; sleep 1; shot md-word-before
-  MK2=$(log_mark); ctrl space; sleep 2; shot md-word-popup
+# which is a bigger and separate defect. Its verdict is conditional on the python arm: a reader that has not been shown to
+# see a popup anywhere has no grounds to say one did not open here.
+if [ "$OPENED" != 1 ]; then
+  resn MD-SNIPPET-WORD "identifier completion in a .kt file, asked with a prefix the buffer holds" "the fixture was not on screen (MD-SNIPPET-OPEN failed), so no prefix was typed into a .kt file and nothing was measured. Not a product finding"
+elif [ "$PY_OK" != 1 ]; then
+  resn MD-SNIPPET-WORD "identifier completion in a .kt file, asked with a prefix the buffer holds" "the reader was not shown to see a popup anywhere: the python arm returned items=${PY_ITEMS:-none} ('${PY_LINE:-no popup-pos line}'), so a missing line here cannot be told from a blind row. Not a product finding - fix the reader first"
+else
+  key enter; txt "Pro"; sleep 1; shot md-word-before; texts md-word-before >/dev/null
+  TYPED_PRO=$(grep -o 'text="[^"]*Pro[^"]*"' "$OUT/md-word-before.xml" | head -1)
+  MK2=$(log_mark); ctrl space; sleep 3; shot md-word-popup
   ITEMS_PRO=$(popup_items_since "$MK2"); LINE_PRO=$(popup_line_since "$MK2")
   key esc; sleep 1
-  res MD-SNIPPET-WORD "identifier completion in a .kt file, asked the way a user asks it: the buffer holds 'Probe', the prefix 'Pro' is typed, Ctrl+Space - the popup's own log line must report a non-empty list ('$LINE_PRO', items=${ITEMS_PRO:-none}). A non-zero count here means the empty list MD-SNIPPET-KT saw at 'fun' was prefix filtering and the finding stays 'the pack never reaches the popup'; a zero would make identifier completion itself the defect, which is separate and bigger" $([ -n "${ITEMS_PRO:-}" ] && [ "${ITEMS_PRO:-0}" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "see md-word-before.png md-word-popup.png; log line: ${LINE_PRO:-none}"
-else
-  resn MD-SNIPPET-WORD "identifier completion in a .kt file, asked with a prefix the buffer holds" "the fixture was not on screen (MD-SNIPPET-OPEN failed), so no prefix was typed into a .kt file and nothing was measured. Not a product finding"
+  res MD-SNIPPET-WORD "identifier completion in a .kt file, asked the way a user asks it: the buffer holds 'Probe', the prefix 'Pro' is typed ($TYPED_PRO in the editor dump) and Ctrl+Space pressed - the popup's own log line must report a non-empty list ('${LINE_PRO:-no popup-pos line}', items=${ITEMS_PRO:-none}). The reader is known to work here because the python arm saw items=$PY_ITEMS. A non-zero count means the empty list MD-SNIPPET-KT saw at 'fun' was prefix filtering and the finding stays 'the pack never reaches the popup'; a zero would make identifier completion itself the defect, which is separate and bigger" $([ -n "${ITEMS_PRO:-}" ] && [ "${ITEMS_PRO:-0}" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "see md-word-before.png md-word-popup.png; log line: ${LINE_PRO:-none}; python arm: ${PY_LINE:-none}"
 fi
 
 # THE CONTROL for that reading: the same keystrokes where there is no grammar and no completer at all, so a count above
-# zero there would mean the reader is reading someone else's popup.
-if [ "$OPENED" = 1 ]; then
+# zero there would mean the reader is reading someone else's popup. Like WORD it is only a measurement once the python arm
+# has shown the reader can see one - otherwise "no line" here is the same blindness and not a control.
+if [ "$OPENED" != 1 ]; then
+  resn MD-SNIPPET-WORD-CTRL "the same prefix in a file with no completer" "the .kt fixture was not on screen, so the control's comparison had no positive half; nothing was measured. Not a product finding"
+elif [ "$PY_OK" != 1 ]; then
+  resn MD-SNIPPET-WORD-CTRL "the same prefix in a file with no completer" "the python arm returned items=${PY_ITEMS:-none}, so this control cannot tell 'the completer offered nothing' from 'the row cannot see a popup' - the same reason WORD is not measured. Not a product finding"
+else
   W2=0; open_fixture 'ctrl\.zzz' 'class Ctrl' && W2=1
   if [ "$W2" = 1 ]; then
     key enter; txt "Pro"; sleep 1
-    MK3=$(log_mark); ctrl space; sleep 2; shot md-word-ctrl
+    MK3=$(log_mark); ctrl space; sleep 3; shot md-word-ctrl
     ITEMS_Z=$(popup_items_since "$MK3"); LINE_Z=$(popup_line_since "$MK3")
     key esc; sleep 1
-    res MD-SNIPPET-WORD-CTRL "control: the same prefix and Ctrl+Space in ctrl.zzz, where the language has no completer, must not report a non-empty popup - the log says items=${ITEMS_Z:-none} ('${LINE_Z:-no popup-pos line}'). A count above zero here would mean the reading above is not reading this file's popup" $([ -z "${ITEMS_Z:-}" ] || [ "${ITEMS_Z:-1}" = 0 ] && echo 1 || echo 0) "see md-word-ctrl.png; log line: ${LINE_Z:-none}"
+    res MD-SNIPPET-WORD-CTRL "control: the same prefix and Ctrl+Space in ctrl.zzz, where the language has no completer, must not report a non-empty popup - the log says items=${ITEMS_Z:-none} ('${LINE_Z:-no popup-pos line}'). A count above zero here would mean the reading above is not reading this file's popup, and the python arm (items=$PY_ITEMS) is what makes 'no line' here mean something" $([ -z "${ITEMS_Z:-}" ] || [ "${ITEMS_Z:-1}" = 0 ] && echo 1 || echo 0) "see md-word-ctrl.png; log line: ${LINE_Z:-none}"
   else
     resn MD-SNIPPET-WORD-CTRL "the same prefix in a file with no completer" "ctrl.zzz could not be opened (the tree route did not reach it), so the control was not run. Not a product finding"
   fi
-else
-  resn MD-SNIPPET-WORD-CTRL "the same prefix in a file with no completer" "the .kt fixture was not on screen, so the control's comparison had no positive half; nothing was measured. Not a product finding"
 fi
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
