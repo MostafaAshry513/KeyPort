@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 503 carry a guard, 259 derived, 244 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1554 rows below, 853 name a step, 16 say ambiguous with the rows that name the id and no step, 5 say CONFLICT, and 680 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1554 rows below, 865 name a step, 16 say ambiguous with the rows that name the id and no step, 5 say CONFLICT, and 668 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1550,21 +1550,21 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | W06-NODES | gate_walk.sh | 176 | asserting | - | - | R20 |
 | W07 | gate_walk.sh | 177 | asserting | - | - | R20 |
 | W07-NODES | gate_walk.sh | 179 | asserting | - | - | R20 |
-| W08 | gate_walk.sh | 181 | asserting | - | - | - |
-| W08-SETTINGS-CLOSED | gate_walk.sh | 185 | asserting | - | - | - |
-| W08-THEME-PIXELS | gate_walk.sh | 183 | asserting | - | - | - |
-| W10 | gate_walk.sh | 194 | asserting | - | - | - |
-| W10-BANNER-IME | gate_walk.sh | 196 | asserting | - | - | - |
-| W10-BANNER-IME | gate_walk.sh | 214 | manual | - | - | - |
-| W10-PTY-NONEWLINE | gate_walk.sh | 204 | manual | - | - | - |
-| W10-PTY-NONEWLINE | gate_walk.sh | 207 | asserting | - | - | - |
-| W10-PTY-NONEWLINE | gate_walk.sh | 215 | manual | - | - | - |
+| W08 | gate_walk.sh | 181 | asserting | - | - | R20 |
+| W08-SETTINGS-CLOSED | gate_walk.sh | 185 | asserting | - | - | R20 |
+| W08-THEME-PIXELS | gate_walk.sh | 183 | asserting | - | - | R20 |
+| W10 | gate_walk.sh | 194 | asserting | - | - | R20 |
+| W10-BANNER-IME | gate_walk.sh | 196 | asserting | - | - | R20 |
+| W10-BANNER-IME | gate_walk.sh | 214 | manual | - | - | R20 |
+| W10-PTY-NONEWLINE | gate_walk.sh | 204 | manual | - | - | R20 |
+| W10-PTY-NONEWLINE | gate_walk.sh | 207 | asserting | - | - | R20 |
+| W10-PTY-NONEWLINE | gate_walk.sh | 215 | manual | - | - | R20 |
 | W11 | gate_walk.sh | 220 | asserting | - | - | R20 |
 | W11-NODES | gate_walk.sh | 222 | asserting | - | - | R20 |
 | W11-TERMINAL-CLOSED | gate_walk.sh | 218 | asserting | - | - | - |
-| W12 | gate_walk.sh | 229 | asserting | - | - | - |
-| W12-ARABIC-SAVED | gate_walk.sh | 238 | asserting | - | ARN | - |
-| W12-EDITOR-FOCUS | gate_walk.sh | 225 | asserting | - | - | - |
+| W12 | gate_walk.sh | 229 | asserting | - | - | R20 |
+| W12-ARABIC-SAVED | gate_walk.sh | 238 | asserting | - | ARN | R20 |
+| W12-EDITOR-FOCUS | gate_walk.sh | 225 | asserting | - | - | R20 |
 | W13-GAP-ROWS | gate_walk.sh | 324 | asserting | - | - | - |
 | W13-GAP-ROWS | gate_walk.sh | 326 | asserting | - | - | - |
 | W14-REGRESSION | gate_walk.sh | 312 | asserting | - | - | - |
