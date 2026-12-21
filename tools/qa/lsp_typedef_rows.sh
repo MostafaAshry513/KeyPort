@@ -56,6 +56,10 @@ txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sle
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+# ready.inc.sh's col() asks the calling script for status(): the dump's own "Ln N, Col M". This driver reads the status
+# bar through caret_is() below, but the helper it sources needs the name to exist, so it is defined here as it is in the
+# other drivers rather than left to a library that does not define it.
+status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 tap_text() { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   text_attrs_center "$OUT/$1.xml" "$2"; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }

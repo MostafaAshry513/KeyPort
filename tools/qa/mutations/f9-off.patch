@@ -1,5 +1,5 @@
 diff --git a/app/src/main/kotlin/app/keyport/ide/Settings.kt b/app/src/main/kotlin/app/keyport/ide/Settings.kt
-index 4a9f6c3b..dfd1d372 100644
+index f40b4327..aed275ac 100644
 --- a/app/src/main/kotlin/app/keyport/ide/Settings.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/Settings.kt
 @@ -369,7 +369,7 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
@@ -9,5 +9,5 @@ index 4a9f6c3b..dfd1d372 100644
 -            "f5" to "run.start", "f9" to "debug.toggleBreakpoint", "ctrl+f5" to "debug.start",
 +            "f5" to "run.start", "ctrl+f5" to "debug.start",
              "f10" to "debug.next", "f11" to "debug.step", "shift+f11" to "debug.return", "f6" to "debug.continue", "shift+f6" to "debug.quit",
-             "ctrl+shift+g" to "git.status", "ctrl+shift+e" to "view.explorerPanel", "alt+d" to "git.diff"
-         ).map { (k, c) -> Binding(KeySeq.parse(k)!!, c) }
+             "ctrl+shift+g" to "git.status", "ctrl+shift+e" to "view.explorerPanel", "alt+d" to "git.diff",
+             "ctrl+shift+y" to "lsp.typeDefinition"
