@@ -250,6 +250,10 @@ class MainActivity : ComponentActivity() {
     private fun showSidePanel(p: SidePanel) {
         sidePanel = p
         sidebar = true
+        panelNote = ""
+        // Cleared on a panel switch rather than in panelBegin(), because a write to this state during composition would
+        // be undone by the panel that owns it after composition and put the two in a recomposition loop.
+        panelBusy = false
         if (p == SidePanel.EXPLORER) goFocus(Focus.TREE) else { panelSel = 0; goFocus(Focus.PANEL) }
     }
 
@@ -265,6 +269,15 @@ class MainActivity : ComponentActivity() {
     /** The Ctrl+Enter action of each panel row, by the same index: R11a opens a file's hunks from the git panel. */
     private val panelAltActs = ArrayList<(() -> Unit)?>()
     private var panelCount = 0
+    /**
+     * TRUE WHILE A PANEL'S OWN DATA IS STILL BEING READ. The Git panel sets it while the index read is in flight, so a
+     * key that has nowhere to go can say which state it landed in instead of doing nothing. A key that is silently
+     * eaten is indistinguishable from a dead row: the entry arm's Ctrl+Enter was swallowed for twenty seconds because
+     * Refresh was the only row and Refresh has no second action, and nothing on screen said so.
+     */
+    private var panelBusy by mutableStateOf(false)
+    /** Why the last key did nothing, shown in the panel; cleared as soon as a key does something. */
+    private var panelNote by mutableStateOf("")
     private fun panelBegin() { panelCount = 0 }
     private fun panelVisible() = sidebar && sidePanel != SidePanel.EXPLORER
     private fun panelKey(event: KeyEvent) {
@@ -272,21 +285,41 @@ class MainActivity : ComponentActivity() {
         // Ctrl+Enter is the row's second action (the git panel opens the file's hunks with it), so it is read
         // before the bail-out that hands every other Ctrl chord back to the activity.
         if (event.isCtrlPressed && (event.keyCode == KeyEvent.KEYCODE_ENTER || event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
-            if (panelSel < n) panelAltActs.getOrNull(panelSel)?.invoke()
+            val alt = if (panelSel < n) panelAltActs.getOrNull(panelSel) else null
+            if (alt != null) { panelNote = ""; alt.invoke() }
+            else panelSay(if (panelBusy) panelBusyNote() else "Ctrl+Enter: the selected row has no second action")
             return
         }
         if (event.isCtrlPressed || event.isAltPressed) return
-        if (n == 0) { if (event.keyCode == KeyEvent.KEYCODE_ESCAPE || event.keyCode == KeyEvent.KEYCODE_BACK) goFocus(Focus.EDITOR); return }
+        if (n == 0) {
+            if (event.keyCode == KeyEvent.KEYCODE_ESCAPE || event.keyCode == KeyEvent.KEYCODE_BACK) goFocus(Focus.EDITOR)
+            else panelSay(if (panelBusy) panelBusyNote() else "This panel has no rows to act on")
+            return
+        }
         panelSel = panelSel.coerceIn(0, n - 1)
         when (event.keyCode) {
-            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> panelSel = (panelSel + 1).coerceAtMost(n - 1)
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> panelSel = (panelSel - 1).coerceAtLeast(0)
-            KeyEvent.KEYCODE_MOVE_HOME -> panelSel = 0
-            KeyEvent.KEYCODE_MOVE_END -> panelSel = (n - 1).coerceAtLeast(0)
-            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE -> if (panelSel < n) panelActs[panelSel].invoke()
-            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> goFocus(Focus.EDITOR)
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> {
+                val was = panelSel
+                panelSel = (panelSel + 1).coerceAtMost(n - 1)
+                // A MOVE THAT COULD NOT MOVE IS THE OTHER SILENT SWALLOW. It happens while a panel is reading, when the
+                // rows that would have received the selection are not on screen yet.
+                if (panelSel == was && panelBusy) panelSay(panelBusyNote()) else if (panelSel != was) panelNote = ""
+            }
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> {
+                val was = panelSel
+                panelSel = (panelSel - 1).coerceAtLeast(0)
+                if (panelSel == was && panelBusy) panelSay(panelBusyNote()) else if (panelSel != was) panelNote = ""
+            }
+            KeyEvent.KEYCODE_MOVE_HOME -> { panelSel = 0; panelNote = "" }
+            KeyEvent.KEYCODE_MOVE_END -> { panelSel = (n - 1).coerceAtLeast(0); panelNote = "" }
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE ->
+                if (panelSel < n) { panelNote = ""; panelActs[panelSel].invoke() }
+                else panelSay(if (panelBusy) panelBusyNote() else "Nothing selected to act on")
+            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> { panelNote = ""; goFocus(Focus.EDITOR) }
         }
     }
+    private fun panelSay(note: String) { panelNote = note }
+    private fun panelBusyNote() = "Still reading this panel's data: the rows that take this key are not on screen yet"
     private var matches by mutableStateOf<List<Entry>>(emptyList())
     private enum class SidePanel { EXPLORER, SEARCH, GIT, RUN, DEVICES }
 
@@ -1962,6 +1995,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             // everything else. Same marker, same place, readable from a dump without a screenshot.
             Text(title + if (focus == Focus.PANEL) "  \u25C0" else "", color = Pal.hi, fontSize = 12.sp, maxLines = 1,
                 modifier = Modifier.fillMaxWidth().background(Pal.line).padding(8.dp))
+            // WHY THE LAST KEY DID NOTHING, ON THE PANEL ITSELF. A note that only lived in a toast would not be in any
+            // dump, so no row could read it, and a reader who looked away would have lost it - the same reason blame
+            // and the git refusals are text surfaces rather than toasts.
+            if (panelNote.isNotEmpty()) Text(panelNote, color = Pal.dim, fontSize = 11.sp,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp))
             body()
         }
     }
@@ -2014,6 +2052,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             if (err.isNotEmpty()) Text(err, color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
             if (note.isNotEmpty()) Text(note, color = Pal.dim, fontSize = 11.sp, modifier = Modifier.padding(10.dp))
             val list = changes
+            // THE PANEL KNOWS IT IS READING, and says so through the state the key handler reads. Set after composition
+            // so the write does not happen during it; panelBegin() clears it for every panel that is not reading.
+            androidx.compose.runtime.SideEffect { panelBusy = err.isEmpty() && list == null }
             // THE COMMIT ROW IS ON SCREEN BEFORE THE INDEX IS READ, AND IT HAS TO BE. The row a key sequence reaches is
             // whichever rows exist at that instant, and the status call runs off the UI thread over SFTP: measured at
             // six to eight seconds on the palette route in run 50747346124, where the panel was opened at 07:06:44 and
