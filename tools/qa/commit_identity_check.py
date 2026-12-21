@@ -91,22 +91,27 @@ def ci_range():
 
 
 def default_range(cwd=None):
-    """What is about to leave: HEAD minus origin/main, and minus this branch's upstream when it has one."""
+    """What is about to leave: HEAD minus origin/main, and the branch's upstream only when origin/main does not exist.
+
+    ONE BASE, THE HIGHEST ONE - NOT THE MERGE OF SEVERAL. This used to take `merge-base --octopus` of origin/main AND the
+    checked-out branch's upstream, which is the LOWEST commit both share with HEAD. On a harness branch whose upstream
+    sits behind main that answer is older than main itself: on 2026-12-21 it produced f6a78b63..HEAD - 41 commits - so
+    the check judged history that was already on the remote, two commits pushed before the rule existed failed it, and
+    every push was refused. A guard that asks about commits it is not pushing refuses the pushes that are right.
+
+    origin/main is what a push adds to, so it is the base. The upstream is the fallback for a clone that has no
+    origin/main at all, and it is used as a ref, not as a merge base: `ref..HEAD` is exactly the commits reachable from
+    HEAD and not from ref, which is the set the push carries.
+    """
     r = ci_range()
     if r:
         return r
     code, out, _ = git('rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}', cwd=cwd)
     upstream = out.strip() if code == 0 and out.strip() else None
-    bases = []
     for ref in ('origin/main', upstream):
         if ref and git('rev-parse', '--verify', '--quiet', ref, cwd=cwd)[0] == 0:
-            bases.append(ref)
-    if not bases:
-        return None
-    code, out, _ = git('merge-base', '--octopus', *bases + ['HEAD'], cwd=cwd)
-    if code != 0:
-        return None
-    return '%s..HEAD' % out.strip()
+            return '%s..HEAD' % ref
+    return None
 
 
 def judge(rng, name, email, cwd=None):
@@ -177,9 +182,65 @@ def self_test():
     if not any(b[2] == 'committer email' and b[3] == 'agent@instinct.com' for b in bad):
         fails.append('a commit committed by Instinct Agent was not caught on the committer email: %r' % (bad,))
 
+    # THE RANGE IS WHAT THE PUSH ADDS, NOT EVERYTHING THAT SHARES AN ANCESTOR WITH IT. The fixture below has a
+    # wrong-committer commit that is ALREADY on origin/main and a branch upstream that sits behind it - the shape that
+    # refused every push on 2026-12-21, because merge-base --octopus answered the upstream and the bad commit came back
+    # into the range. Both directions are held: the old commit must not be judged, and a NEW wrong one must be.
+    r2 = tempfile.mkdtemp()
+
+    def run2(*args):
+        return subprocess.run(['git'] + list(args), cwd=r2, capture_output=True, text=True)
+
+    def commit2(path, msg, an, ae, cn, ce):
+        with open(os.path.join(r2, path), 'w') as fh:
+            fh.write(msg + '\n')
+        run2('add', path)
+        env = {k: v for k, v in os.environ.items()
+               if k not in ('GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL')}
+        env.update(GIT_AUTHOR_NAME=an, GIT_AUTHOR_EMAIL=ae, GIT_COMMITTER_NAME=cn, GIT_COMMITTER_EMAIL=ce)
+        q = subprocess.run(['git', 'commit', '-q', '-m', msg], cwd=r2, capture_output=True, text=True, env=env)
+        if q.returncode != 0:
+            raise SystemExit('self-test could not commit: %s' % q.stderr.strip())
+        return run2('rev-parse', 'HEAD').stdout.strip()
+
+    run2('init', '-q')
+    behind = commit2('r0', 'root', name, email, name, email)
+    old_bad = commit2('r1', 'wrong committer, already on the remote', name, email, 'Instinct Agent', 'agent@instinct.com')
+    commit2('r2', 'clean one', name, email, name, email)
+    commit2('r3', 'clean two', name, email, name, email)
+    run2('update-ref', 'refs/remotes/origin/main', old_bad)
+    run2('update-ref', 'refs/remotes/origin/harness', behind)
+    # A REMOTE-TRACKING REF IS NOT AN UPSTREAM UNTIL GIT CAN MAP ONE TO THE OTHER. Without this refspec, `@{u}` answers
+    # "upstream branch 'refs/heads/harness' not stored as a remote-tracking branch" and resolves to nothing - so the first
+    # cut of this case had no upstream at all and passed for a reason that had nothing to do with the defect.
+    run2('config', 'remote.origin.url', r2)
+    run2('config', 'remote.origin.fetch', '+refs/heads/*:refs/remotes/origin/*')
+    branch = run2('symbolic-ref', '--short', 'HEAD').stdout.strip()
+    run2('config', 'branch.%s.remote' % branch, 'origin')
+    run2('config', 'branch.%s.merge' % branch, 'refs/heads/harness')
+    rng2 = default_range(cwd=r2)
+    if rng2 != 'origin/main..HEAD':
+        fails.append('the range over a behind upstream is %r, not origin/main..HEAD' % (rng2,))
+    bad2, n2 = judge(rng2, name, email, cwd=r2)
+    if bad2 or n2 != 2:
+        fails.append('a commit already on the remote was judged: %d bad of %d in %s (%r)'
+                     % (len(bad2), n2, rng2, bad2[:1]))
+    # THE OLD SHAPE, ON THE SAME FIXTURE, IS THE RED THIS CASE EXISTS FOR - computed here so the case states the defect
+    # rather than trusting that it was there.
+    octo = run2('merge-base', '--octopus', 'origin/main', 'origin/harness', 'HEAD').stdout.strip()
+    old_bad_range = '%s..HEAD' % octo
+    old_bad_judged, _ = judge(old_bad_range, name, email, cwd=r2)
+    if not old_bad_judged:
+        fails.append('the fixture does not reproduce the defect: %s does not judge the remote commit' % old_bad_range)
+    # AND A NEW WRONG COMMIT STILL FAILS, on the range the fix chose.
+    commit2('r4', 'new, wrong committer', name, email, 'Instinct Agent', 'agent@instinct.com')
+    bad3, _ = judge(default_range(cwd=r2), name, email, cwd=r2)
+    if not any(b[2] == 'committer email' and b[3] == 'agent@instinct.com' for b in bad3):
+        fails.append('a NEW commit with the wrong committer was not caught: %r' % (bad3,))
+
     for m in fails:
         print('FAIL:', m)
-    print('commit_identity_check --self-test: 3 checks, %d failed' % len(fails))
+    print('commit_identity_check --self-test: 5 checks, %d failed' % len(fails))
     return 1 if fails else 0
 
 
