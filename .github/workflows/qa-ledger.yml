@@ -75,6 +75,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
+          # A SILENT FAILURE HERE PUTS BACK THE EXACT AMBIGUITY THIS STEP EXISTS TO REMOVE. continue-on-error is right -
+          # a heartbeat that cannot be written must not stop a collection that could still produce rows - but the step is
+          # the only thing on the branch that says a night began, so if it fails and says nothing, the branch looks like a
+          # night that did not fire, which is the reading this file was written to end. The annotation is the whole fix:
+          # the job stays green and the log says which of the three cases happened.
+          trap 'echo "::error::the heartbeat start line was not written; this night will be indistinguishable on the branch from one that did not fire"' ERR
           python3 tools/qa/ledger_heartbeat.py start --file ledger/tools/qa/ledger-heartbeat.jsonl \
             --run "$GITHUB_RUN_ID" --sha "$GITHUB_SHA" --days "${{ inputs.days || '2' }}"
           cd ledger
