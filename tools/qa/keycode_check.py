@@ -181,6 +181,36 @@ def missing_named_keys(text, where=''):
     return out
 
 
+def enclosing_functions(text):
+    """{line number: name} for the top-level function each line sits in, or '-' at file scope.
+
+    THE KEY USED TO BE path:line:code, AND A LINE IS NOT AN IDENTITY. Any edit that moves a line - a comment, a blank
+    line, a new row above - made the same literal look new and its baseline entry look deleted at the same time, so the
+    check reded on a tree where nothing about the keycodes had changed. It cost three cycles in one day, and dev B moved
+    an entry by hand each time (53 to 60, then 201 to 202), correctly and at the price of a pass. The function a literal
+    sits in is the stable thing: it survives an edit that shifts lines and it changes when a literal moves to a different
+    piece of the script, which is a change worth a red.
+
+    A brace count from the function's own line to the line it closes. These scripts do not nest functions, and a literal
+    outside any function is keyed '-' rather than attributed to whichever function happens to precede it.
+    """
+    out = {}
+    name, depth = None, 0
+    for ln, line in enumerate(text.splitlines(), 1):
+        if name is None:
+            m = re.match(r'^([A-Za-z_][A-Za-z0-9_]*)\s*\(\)\s*\{', line)
+            if m:
+                name, depth = m.group(1), 0
+        if name is not None:
+            depth += line.count('{') - line.count('}')
+            out[ln] = name
+            if depth <= 0:
+                name = None
+        else:
+            out[ln] = '-'
+    return out
+
+
 def scan(paths):
     problems = []
     literals = []
@@ -194,8 +224,16 @@ def scan(paths):
         problems += keycode_problems(text, where)
         problems += fkey_problems(text, where)
         problems += dead_arm_problems(text, where)
-        literals += [(where, ln, v) for where, ln, v in
-                     (tuple(x.split(':')) for x in bare_literals(text, where))]
+        # THE KEY IS path:function#n:code - stable under an edit that moves lines, and different when the literal moves
+        # to another function or another identical literal is added to the same one.
+        fns = enclosing_functions(text)
+        seen = {}
+        for x in bare_literals(text, where):
+            where_, ln, v = tuple(x.split(':'))
+            fn = fns.get(int(ln), '-')
+            n = seen.get((fn, v), 0) + 1
+            seen[(fn, v)] = n
+            literals.append((where_, '%s#%d' % (fn, n), v))
         keys += missing_named_keys(text, where)
     return problems, literals, keys
 
