@@ -150,6 +150,11 @@ TARGETS = {
     'palcmd_check.py':              ('load_weights', 1),
     'palette_chord_check.py':       ('check', 1),
     'parse_written.py':             ('check_paths', 1),
+    # FOUR CALLS, one per self-test case (the six-cell fixture, the duplicate, the short row, and the case
+    # that the red names the row and its line), counted from the check() calls its self_test makes. check()
+    # holds the rule under test - a row's cell count against the expected six - so inverting that comparison
+    # reds the fixture. Declared on the commit that adds the tool: a tool added today is not admitted debt.
+    'row_cells_check.py':           ('check', 4),
     'row_population_check.py':      ('check_index', 5),
     # Three calls: one per fixture the self-test builds (a row script that sources the helper, one that does not, and a
     # script that emits no rows at all), each asking gaps() what it finds in that tree.
