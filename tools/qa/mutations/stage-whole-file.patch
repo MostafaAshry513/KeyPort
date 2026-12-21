@@ -1,0 +1,16 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/GitRemote.kt b/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
+index 7f79eb83..f35fdc7d 100644
+--- a/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
++++ b/app/src/main/kotlin/app/keyport/ide/GitRemote.kt
+@@ -244,7 +244,10 @@ class GitRemote(private val exec: (String) -> String) {
+      * nobody chose. A `-U0` patch only applies with `--unidiff-zero`, which is why [applyToIndex] passes it.
+      */
+     fun stageHunks(dir: String, path: String, indices: Set<Int>): String {
+-        val patch = GitPatch.select(git(dir, "diff --no-color -U0 -- ${q(path)}"), indices)
++        // QA mutation stage-whole-file: control build only, stage the whole file instead of the hunks the caller asked for. A press that
++        // names one hunk stages every hunk of the file, which is the defect R11A-CTL-PANEL and R11A-CTL-PALETTE exist
++        // to catch. Nothing else changes, so a leg that reds on it is measuring the stage operation and not the build.
++        val patch = git(dir, "diff --no-color -U0 -- ${q(path)}")
+         return if (patch.isEmpty()) "no hunk $indices in $path" else applyToIndex(dir, patch, reverse = false)
+     }
+ 

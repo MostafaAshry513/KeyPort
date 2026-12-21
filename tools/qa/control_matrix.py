@@ -339,6 +339,29 @@ ENTRIES = [
     # BRACKET-JUMP rows exist to catch; the patch has been in tools/qa/mutations since the jump rows were written and
     # nothing ran it.
     ('bracket_rows.sh', 'tools/qa/mutations/bracket-off-target.patch', '', 'the mutation inverts nothing: jumpTarget returns a caret one character right of where the match is, so the row that asserts a landing on the same line reds directly. MEANT TO RED: BRACKET-JUMP-SAME, and MEASURED AT run 49665791102: it reds with "want detail=at=8:14, got detail=at=8:13" while BRACKET-JUMP-STRING and BRACKET-JUMP-COMMENT still PASS - this entry first claimed all three red and the leg disproved it, so the claim is withdrawn rather than repeated. BRACKET-JUMP-NONE asserts that a jump with no match does nothing and the mutation leaves the null return alone, so it stays green. red:3 is a floor of THREE PASS ROWS beside at least one FAIL (control_assert reads red:<n> as a required PASS count, not a FAIL count, which this entry also had wrong), and the leg measured 11 PASS and 1 FAIL.', '', 'red:3'),
+    # THE HUNK-STAGING STUB ARM, which is what R11A-CTL-PANEL and R11A-CTL-PALETTE exist for and had never had: no
+    # patch in tools/qa/mutations touched stageHunks, so the two controls could only be run by hand against a build
+    # nobody had. stage-whole-file.patch drops the GitPatch.select() call, so the single press that stages the block
+    # under the view stages every hunk of the file instead - the defect the two controls describe.
+    # EXPECT=stub is the script's own arm, not a mutation guard: the same steps run, and on this build the four
+    # staging rows must red while the two controls pass, because a control PASSES exactly when the row above it reds
+    # (r11a_hunk_rows.sh:267 and :340 assert FIX=0, so a control that redded here would be the arm failing, not the
+    # control working). The four reds are direct: PANEL-STAGE and PALETTE-STAGE read the index before any commit
+    # exists and require the other hunk to be absent from git diff --cached, and R11A-PANEL and R11A-PALETTE read
+    # HEAD and require the commit to carry one hunk; whole-file staging puts both hunks in the index and therefore in
+    # the commit.
+    # *=PASS is the other half, and it is what the route precondition needs now that the two commit rows can say
+    # NO-SIGNAL: r11a_hunk_rows.sh:248, :254, :321 and :327 write a resn row when the navigation left the panel's
+    # selection on the file row, and a NO-SIGNAL there means no commit was made at all - so the guarded row reds for
+    # the route's reason and the control passes on a route that never reached the commit. The script's own gate at
+    # :344-356 cannot see it, because it greps for '| FAIL |' and a resn row writes MANUAL. An unnamed row that does
+    # not PASS reds this entry instead of being counted as a red.
+    ('r11a_hunk_rows.sh', 'tools/qa/mutations/stage-whole-file.patch', 'EXPECT=stub',
+     'the mutation stages every hunk instead of the one asked for, so the stage and commit rows red on the index and '
+     'on HEAD directly; no row is inverted, so no guard exists beyond EXPECT=stub, which is the arm rather than a '
+     'mutation guard', '',
+     'rows:R11A-PANEL=FAIL,R11A-PALETTE=FAIL,PANEL-STAGE=FAIL,PALETTE-STAGE=FAIL,'
+     'R11A-CTL-PANEL=PASS,R11A-CTL-PALETTE=PASS,*=PASS'),
 ]
 
 
