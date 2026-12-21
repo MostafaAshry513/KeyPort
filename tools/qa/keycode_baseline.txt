@@ -104,7 +104,6 @@ tools/qa/qa_touch.sh:803:68
 tools/qa/r07_rows.sh:82:122
 tools/qa/r07_rows.sh:88:122
 tools/qa/r07_rows.sh:99:122
-tools/qa/r11a_hunk_rows.sh:53:66
 tools/qa/r12_rows.sh:386:123
 tools/qa/r12_rows.sh:388:123
 tools/qa/r15a_rows.sh:130:123

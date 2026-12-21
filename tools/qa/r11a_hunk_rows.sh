@@ -52,17 +52,21 @@ adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
-declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [enter]=66 [esc]=111 [up]=19 [down]=20 [left]=21 [right]=22)
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [enter]=66 [esc]=111 [up]=19 [down]=20 [left]=21 [right]=22 [back]=4)
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
 # Ctrl+Enter is the second action of a git panel or git palette row: it opens the file's hunks.
-centry(){ adb shell input keycombination $CTRL 66; sleep 1; }
+# THE CHORD'S KEY IS NAMED, NOT TYPED. A bare 66 here was the one keycode in this script written as a number: every
+# other chord reads ${K[...]}, and keycode_check counts a bare number against a baseline entry keyed path:line:code - so
+# moving this line by seven made the same Ctrl+Enter look like a new finding and its old entry look deleted, and dev B had
+# to hand-move the baseline. Naming the key retires the entry instead of maintaining it.
+centry(){ adb shell input keycombination $CTRL ${K[enter]}; sleep 1; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; sleep 1; }
 KBOK=0
 kbup()  { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
-hidekb(){ [ "$KBOK" = 1 ] || return 0; local i; for i in 1 2 3; do kbup || return 0; adb shell input keyevent 4; sleep 1; done; }
+hidekb(){ [ "$KBOK" = 1 ] || return 0; local i; for i in 1 2 3; do kbup || return 0; adb shell input keyevent ${K[back]}; sleep 1; done; }
 shot()  { hidekb; adb exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { hidekb; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
 has()   { grep -q "$1" "$OUT/$2.xml"; }
