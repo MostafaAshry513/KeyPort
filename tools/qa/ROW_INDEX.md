@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 503 carry a guard, 259 derived, 244 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1554 rows below, 877 name a step, 16 say ambiguous with the rows that name the id and no step, 5 say CONFLICT, and 656 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1554 rows below, 881 name a step, 16 say ambiguous with the rows that name the id and no step, 5 say CONFLICT, and 652 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -738,10 +738,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | IME-STALE-KBKEYS | fold_mc_rows.sh | 245 | asserting | - | - | - |
 | IME-STALE-TYPE | fold_mc_rows.sh | 228 | asserting | - | - | - |
 | IME-TAB | fold_mc_rows.sh | 191 | manual | - | - | - |
-| INDENT-SEL-CONTROL | indent_sel_rows.sh | 51 | asserting | - | - | - |
-| INDENT-SEL-NOSEL | indent_sel_rows.sh | 66 | asserting | - | - | - |
-| INDENT-SEL-SHIFTTAB | indent_sel_rows.sh | 60 | asserting | - | - | - |
-| INDENT-SEL-TAB | indent_sel_rows.sh | 56 | asserting | - | - | - |
+| INDENT-SEL-CONTROL | indent_sel_rows.sh | 51 | asserting | - | - | F10 |
+| INDENT-SEL-NOSEL | indent_sel_rows.sh | 66 | asserting | - | - | F10 |
+| INDENT-SEL-SHIFTTAB | indent_sel_rows.sh | 60 | asserting | - | - | F10 |
+| INDENT-SEL-TAB | indent_sel_rows.sh | 56 | asserting | - | - | F10 |
 | INSTALL | preview_scale.sh | 178 | asserting | - | - | - |
 | JOBS-BG | term_jobs_rows.sh | 68 | asserting | - | - | F06 |
 | JOBS-BG-RESUME | term_jobs_rows.sh | 79 | asserting | - | - | F06 |
