@@ -38,6 +38,16 @@ class LspFeatures(private val rpc: LspRpc, private val timeoutMs: Long = 5_000) 
 
     suspend fun definition(uri: String, line: Int, col: Int) = locations(call("textDocument/definition", pos(uri, line, col)))
 
+    /**
+     * textDocument/typeDefinition: the type of the expression at the position, as a location. Measured on the server the
+     * APK installs (python-lsp-server 1.15.0, jedi 0.19.2): with 'g = Greeter()' the position on g answers the class
+     * Greeter's own range in the same file, 'm = make()' answers Greeter too because jedi follows the call's return, a
+     * blank line and a comment answer nothing at all, and a position on an int literal answers the typeshed stub of
+     * builtins. The app never asked, so the class of an instance was reachable only through Find References and then
+     * reading the file.
+     */
+    suspend fun typeDefinition(uri: String, line: Int, col: Int) = locations(call("textDocument/typeDefinition", pos(uri, line, col)))
+
     suspend fun references(uri: String, line: Int, col: Int, includeDeclaration: Boolean = true): List<LspLocation> =
         locations(call("textDocument/references", pos(uri, line, col) + mapOf("context" to mapOf("includeDeclaration" to includeDeclaration))))
 

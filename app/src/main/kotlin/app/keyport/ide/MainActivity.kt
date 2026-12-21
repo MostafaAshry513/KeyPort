@@ -433,6 +433,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Cmd("Python: Hover Docs at Cursor (pylsp)", "Alt+H") { hoverAtCursor() },
         Cmd("Markdown: Preview", "Ctrl+Shift+V") { showPreview() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
+        Cmd("Python: Go to Type Definition", "Ctrl+Shift+Y") { lspTypeDefinition() },
         Cmd("Python: Find References", "Shift+F12") { lspReferences() },
         Cmd("Terminal: Next", "Ctrl+PgDn") { switchTerminal(1) },
         Cmd("Terminal: Previous", "Ctrl+PgUp") { switchTerminal(-1) },
@@ -600,7 +601,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         "view.split" to { toggleSplit() }, "view.focusLeft" to { focusPane(false) }, "view.focusRight" to { focusPane(true) },
         "settings.open" to { openSettings() }, "settings.ui" to { showSettingsUi = true }, "settings.keybindings" to { openKeybindings() },
         "settings.defaultKeybindings" to { showKeyList() },
-        "lsp.gotoDefinition" to { lspDefinition() }, "lsp.references" to { lspReferences() }, "lsp.rename" to { lspRename() },
+        "lsp.gotoDefinition" to { lspDefinition() }, "lsp.typeDefinition" to { lspTypeDefinition() }, "lsp.references" to { lspReferences() }, "lsp.rename" to { lspRename() },
         "lsp.format" to { lspFormat() }, "lsp.hover" to { hoverAtCursor() },
         "git.status" to { openPalette(PalMode.GIT) }, "git.diff" to { openDiffView() }, "go.outline" to { outline() }, "go.selectBlock" to { selectBlock() }, "go.bracket" to { jumpBracket() }, "go.encloseBrackets" to { selectEnclosingBrackets() },
         "remote.tree" to { toggleRemoteTree() }, "remote.browse" to { openPalette(PalMode.REMOTE) },
@@ -4287,6 +4288,29 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 }
                 locs.isNotEmpty() -> { lspSay("def", "elsewhere", l, c, uri, text, "file=" + locs[0].uri.substringAfterLast('/') + ":" + (locs[0].range.start.line + 1)); toast("Defined outside this file: " + locs[0].uri.substringAfterLast('/') + ":" + (locs[0].range.start.line + 1)) }
                 else -> { lspSay("def", "empty", l, c, uri, text); say("lsp.nodef", "No definition found") }
+            }
+        }
+    }
+
+    /**
+     * Ctrl+Shift+Y: the type of the expression at the caret, as a jump. The three outcomes and their log vocabulary are
+     * the definition command's, because a row has to be able to read WHICH one happened: at= for a jump inside this
+     * file, file= for another file, empty for an answer with no location. What is new is that the question is asked at
+     * all: the server has answered textDocument/typeDefinition since before this app could jump to a definition, and an
+     * instance's class was reachable only by Find References and reading the file.
+     */
+    private fun lspTypeDefinition() = lspPython("typedef") { _, f, uri, l, c, text, _ ->
+        val locs = kotlinx.coroutines.runBlocking { f.typeDefinition(uri, l, c) }
+        runOnUiThread {
+            val here = locs.filter { it.uri == uri }
+            when {
+                here.isNotEmpty() -> { lspSay("typedef", "ok", l, c, uri, text, "at=" + (here[0].range.start.line + 1) + ":" + (here[0].range.start.character + 1)); jumpTo(here[0].range) }
+                locs.isNotEmpty() && RemoteLangs.pathFromUri(locs[0].uri) != null && docs.getOrNull(active)?.remote != null -> {
+                    lspSay("typedef", "ok", l, c, uri, text, "file=" + locs[0].uri.substringAfterLast('/'))
+                    openRemote(RemoteLangs.pathFromUri(locs[0].uri)!!, locs[0].range.start.line + 1)
+                }
+                locs.isNotEmpty() -> { lspSay("typedef", "elsewhere", l, c, uri, text, "file=" + locs[0].uri.substringAfterLast('/') + ":" + (locs[0].range.start.line + 1)); toast("Type defined outside this file: " + locs[0].uri.substringAfterLast('/') + ":" + (locs[0].range.start.line + 1)) }
+                else -> { lspSay("typedef", "empty", l, c, uri, text); say("lsp.notypedef", "No type definition found") }
             }
         }
     }
