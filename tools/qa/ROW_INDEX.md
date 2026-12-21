@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 503 carry a guard, 259 derived, 244 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1554 rows below, 865 name a step, 16 say ambiguous with the rows that name the id and no step, 5 say CONFLICT, and 668 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1554 rows below, 877 name a step, 16 say ambiguous with the rows that name the id and no step, 5 say CONFLICT, and 656 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -281,14 +281,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | DSTATE4 | diff_frames.sh | 473 | asserting | - | - | - |
 | DTERM | diff_frames.sh | 170 | asserting | - | - | - |
 | DTERM | diff_frames.sh | 171 | asserting | - | - | - |
-| EF01 | qa_features.sh | 80 | asserting | - | ROW_EXPECT_DEAD | - |
-| EF02 | qa_features.sh | 82 | asserting | - | ROW_EXPECT_DEAD | - |
-| EF03 | qa_features.sh | 84 | asserting | - | ROW_EXPECT_DEAD | - |
+| EF01 | qa_features.sh | 80 | asserting | - | ROW_EXPECT_DEAD | F10 |
+| EF02 | qa_features.sh | 82 | asserting | - | ROW_EXPECT_DEAD | F10 |
+| EF03 | qa_features.sh | 84 | asserting | - | ROW_EXPECT_DEAD | F10 |
 | EF03b | qa_features.sh | 86 | asserting | - | ROW_EXPECT_DEAD | - |
 | EF04 | qa_features.sh | 88 | asserting | - | ROW_EXPECT_DEAD | - |
 | EF05 | qa_features.sh | 90 | asserting | - | ROW_EXPECT_DEAD | F04 |
-| EF06 | qa_features.sh | 92 | asserting | - | ROW_EXPECT_DEAD | - |
-| EF07 | qa_features.sh | 94 | asserting | - | - | - |
+| EF06 | qa_features.sh | 92 | asserting | - | ROW_EXPECT_DEAD | F10 |
+| EF07 | qa_features.sh | 94 | asserting | - | - | F10 |
 | EF08 | qa_features.sh | 96 | manual | - | - | - |
 | EF08c | qa_features.sh | 100 | asserting | - | - | - |
 | EF08e | qa_features.sh | 104 | asserting | - | - | - |
@@ -296,11 +296,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | EF08t | qa_features.sh | 108 | asserting | - | - | - |
 | EF08u | qa_features.sh | 98 | asserting | - | - | - |
 | EF08x | qa_features.sh | 102 | asserting | - | - | - |
-| EF09 | qa_features.sh | 192 | manual | - | - | - |
-| EF09 | qa_features.sh | 194 | asserting | - | - | - |
-| EF09 | qa_features.sh | 196 | asserting | - | - | - |
+| EF09 | qa_features.sh | 192 | manual | - | - | F10 |
+| EF09 | qa_features.sh | 194 | asserting | - | - | F10 |
+| EF09 | qa_features.sh | 196 | asserting | - | - | F10 |
 | EF09-CTL | qa_features.sh | 198 | control | - | - | F10 |
-| EF10 | qa_features.sh | 201 | manual | - | - | - |
+| EF10 | qa_features.sh | 201 | manual | - | - | F10 |
 | EF11 | qa_features.sh | 203 | asserting | - | - | - |
 | EF12 | qa_features.sh | 206 | asserting | - | - | F08 |
 | EF13 | qa_features.sh | 208 | asserting | - | - | F08 |
@@ -1532,9 +1532,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | UX2-CLIPARROW | ux2_rows.sh | 251 | manual | - | - | R15 |
 | UX2-EXITS | ux2_rows.sh | 146 | asserting | - | - | F08 |
 | UX2-KBSHIFT | ux2_rows.sh | 186 | asserting | - | MOPEN (proximity) | R15 |
-| UX2-MENUSCROLL | ux2_rows.sh | 162 | asserting | - | MOPEN | - |
-| UX2-MENUSCROLL | ux2_rows.sh | 164 | manual | - | MOPEN | - |
-| UX2-MENUSCROLL-PRE | ux2_rows.sh | 160 | asserting | - | MOPEN | - |
+| UX2-MENUSCROLL | ux2_rows.sh | 162 | asserting | - | MOPEN | F10 |
+| UX2-MENUSCROLL | ux2_rows.sh | 164 | manual | - | MOPEN | F10 |
+| UX2-MENUSCROLL-PRE | ux2_rows.sh | 160 | asserting | - | MOPEN | F10 |
 | UX2-SETTINGS | ux2_rows.sh | 256 | manual | - | - | - |
 | W01 | gate_walk.sh | 149 | asserting | - | - | R20 |
 | W01-NODES | gate_walk.sh | 151 | asserting | - | - | R20 |
