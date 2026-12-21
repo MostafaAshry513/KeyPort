@@ -197,6 +197,27 @@ res() { # id feature ok evidence
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; mark_written "$1"; row_post_write; }
 
+# res_srv: A ROW WHOSE SUBJECT IS THE SERVER, WRITTEN WITHOUT THE APP GUARD. Rows that measure the runner's own git repo
+# run before the app is installed (gitcmd's fixture row, and the two r11a fixture rows), and res() cannot write them: it
+# gates on pidof, so on run 50735754406 the r11a fixture rows read FAIL "app not running" for a condition that had passed,
+# and its evidence check refuses a name the run never wrote, which a cell citing a file inside the server repo always is.
+# This writer keeps the two checks that still apply to such a row - the shell-fault net and the evidence check - and drops
+# the app and device guards, because the app is not its subject. The readings still have to reach the artifact: the caller
+# writes them to a file in $OUT and names it, so a reader can open the bytes the verdict came from.
+res_srv() { # id feature ok evidence
+  local r=PASS; [ "$3" = 1 ] || r=FAIL
+  case "$4" in
+    *"command not found"*|*"unbound variable"*)
+      r=NO-SIGNAL; set -- "$1" "$2" 0 "NO-SIGNAL: the row's own evidence carries a shell fault (${4}), so this is an instrument fault and not a verdict about the server" ;;
+  esac
+  if ! row_evidence_missing "$4"; then
+    local measured=$r
+    [ "$r" = PASS ] && measured="PASS (a row cannot stand on a file that does not exist)"
+    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
+  fi
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; mark_written "$1"; row_post_write; }
+
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death.
   if [ -n "${FRESH_FAILED:-}" ]; then
     row_flatten "$1"; local i0=$ROWCELL

@@ -181,7 +181,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F09 find in files / server grep: 3 ids, 4 emissions
 - F10 line commands, wrap, zoom: 25 ids, 32 emissions
 - F11 diagnostics + Problems: 4 ids, 7 emissions
-- F12 git on the server: 56 ids, 72 emissions
+- F12 git on the server: 56 ids, 76 emissions
 - F13 extra grammars: 11 ids, 11 emissions
 - F14 Python LSP: 10 ids, 34 emissions
 - F15 snippets with tab stops: 7 ids, 9 emissions
@@ -267,6 +267,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - replace_bytes_rows.sh: 12 of 12 ids named
 - revert_rows.sh: 4 of 4 ids named
 - rotate_rows.sh: 3 of 3 ids named
+- row_cells_selftest.sh: 1 of 1 ids named
 - run_f01_f22.sh: 92 of 106 ids named; unlisted: ALL, F01-WELCOME-CLOSE, F04-FIND-REQUERY, F07-SFTP-LIST, F07-SFTP-SAVE, F09-FROM-TREE, F09-TREE-RESTORE, F19-LOCAL-CRLF, F19-WIN1252, PREREQ-SSH, R01B-FIND-ANSWER, R01B-FIND-FLOOR, R01a, R04
 - save_all_rows.sh: 4 of 4 ids named
 - split_rows.sh: 16 of 32 ids named; unlisted: SP1, SP10, SP11, SP12, SP12pre, SP13, SP16, SP2, SP3, SP4, SP4b, SP5, SP6, SP8, SP9, SPISO
@@ -294,5 +295,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 24 scripts emit ids no feature row touches at all (167 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, completion_ime_rows.sh, fold_mc_rows.sh, fold_open_probe.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 50 feature rows naming 666 ids in 1139 emissions; the scripts emit 953 ids in 1565 emissions, so 287 ids are named by no feature row and are listed by script above.
+Counted at this tree: 50 feature rows naming 666 ids in 1143 emissions; the scripts emit 953 ids in 1569 emissions, so 287 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->

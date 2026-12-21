@@ -322,6 +322,36 @@ check "an evidence cell naming a file the run did not write still fails" \
   'OUT="$gd"; . "$INC_ABS"; ! row_evidence_missing "absent.xml"'
 rm -rf "$gd"
 
+# A SERVER ROW IS NOT GATED ON THE APP, AND ITS CELL STILL HAS TO NAME BYTES THE RUN WROTE. res_srv exists for the rows
+# whose subject is the runner's own git repo - gitcmd's fixture row and the two r11a fixture rows, which run before the
+# app is installed. On run 50735754406 the r11a fixture rows read FAIL "app not running" for a condition that had passed,
+# and their cells named a file inside the server repo, which the writer refuses as evidence. The four cases pin both
+# halves and carry their own control: the same state and the same cell written by res() must still produce that FAIL,
+# so the pair is shown to differ by the writer rather than by the fixture.
+sd=$(mktemp -d); printf 'readings\n' > "$sd/fixture.txt"; : > "$sd/results.md"
+OUT="$sd"; . "$INC_ABS"
+# THE STUBS ARE THE HOST those rows ran on: a device adb can see, an app pidof cannot find, no crash in the window.
+# row_guard_fail is the LIBRARY's, not a stub: the control has to go through the same app-liveness check every row goes
+# through, or it would be measuring a stub. alive() is what that check calls, and returning 1 is pidof not finding the app.
+adb() { return 0; }; alive() { return 1; }; crashed() { return 1; }
+mark_written() { :; }; row_post_write() { :; }
+# THE ID IS BORROWED FROM THE ROW THIS WRITER SERVES, not invented: a new id in a script is a row the matrix does not
+# name, and doc_rows_check reds a script row named in no doc. GITCMD-FIXTURE is the server-side fixture row, so the four
+# fixtures below write under it and are told apart by their feature cell.
+res_srv GITCMD-FIXTURE "srv-a" 1 "repo /home/qa/x: tracked -> 1 (fixture.txt)" >/dev/null
+res_srv GITCMD-FIXTURE "srv-b" 0 "clean.txt tracked x1, paths in the index: 0" >/dev/null
+res GITCMD-FIXTURE "srv-c" 1 "repo /home/qa/x: tracked -> 1 (fixture.txt)" >/dev/null
+res_srv GITCMD-FIXTURE "srv-d" 1 "repo /home/qa/x: tracked -> 1 (fixture.txt)" >/dev/null
+check "res_srv writes PASS for a server row whose cell names a file the run wrote" \
+  'grep -q "| GITCMD-FIXTURE | srv-a | PASS |" "$sd/results.md"'
+check "res_srv turns a cell naming a file the run never wrote into NO-SIGNAL, not a FAIL" \
+  'grep -q "| GITCMD-FIXTURE | srv-b | NO-SIGNAL |" "$sd/results.md"'
+check "the control: the same cell through res() is the FAIL app-not-running that this writer exists to stop" \
+  'grep -q "| GITCMD-FIXTURE | srv-c | FAIL | app not running" "$sd/results.md"'
+check "the fix: the same dead-app state through res_srv() still writes PASS, because the app is not its subject" \
+  'grep -q "| GITCMD-FIXTURE | srv-d | PASS |" "$sd/results.md"'
+rm -rf "$sd"
+
 echo "row_cells_selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ] || exit 1
 exit 0

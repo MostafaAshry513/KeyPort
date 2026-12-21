@@ -108,10 +108,18 @@ rmfile() { sudo -u qa rm -f "$REPO/$1"; }
 # THE FIXTURE. A fresh repo with one committed file, and the file each row needs created just before that row opens the
 # panel - so the panel's first change row is always the file the row is about.
 sudo -u qa bash -c "rm -rf $REPO && mkdir -p $REPO && cd $REPO && git init -q . && git config user.email qa@example.com && git config user.name qa && printf 'clean one\nclean two\n' > clean.txt && git add clean.txt && git commit -qm init" || true
+# THE FIXTURE IS A SERVER ROW, AND IT IS WRITTEN LIKE ONE. Two defects met on this line the first time a run reached it
+# (50735754406): res() gates on pidof, and FIXTURE runs before the app is installed, so the row read FAIL "app not
+# running" for a condition that had passed; and its cell named clean.txt, a file in the server repo rather than one this
+# run wrote, so the writer refused to let the row stand on it and turned it into a HARNESS note. res_srv is the writer
+# for a row whose subject is the server, and the readings go to fixture.txt in the artifact so the cell names bytes a
+# reader can open.
 FIX=$(srv ls-files | grep -o 'clean.txt' | wc -l)
-res FIXTURE "the fixture is a fresh repo with one committed file and no other change" \
-  $([ "$FIX" = 1 ] && [ "$(cached_names | wc -l)" = 0 ] && echo 1 || echo 0) \
-  "clean.txt tracked x$FIX, paths in the index: $(cached_names | wc -l)"
+CACHED=$(cached_names | wc -l)
+printf 'repo %s: clean.txt tracked -> %s; paths in the index -> %s\n' "$REPO" "$FIX" "$CACHED" > "$OUT/fixture.txt"
+res_srv FIXTURE "the fixture is a fresh repo with one committed file and no other change" \
+  $([ "$FIX" = 1 ] && [ "$CACHED" = 0 ] && echo 1 || echo 0) \
+  "repo $REPO: clean.txt tracked -> $FIX; paths in the index -> $CACHED (fixture.txt)"
 
 # Landscape, the same phone the screenshot tests use, no soft keyboard over the frames.
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3

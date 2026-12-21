@@ -98,10 +98,15 @@ clean_repo() { srv reset -q --hard HEAD; sudo -u qa git -C "$REPO" clean -qfd; }
 # THE FIXTURE. A fresh repo with one committed file; each row builds the file it needs and cleans the repo first, so a
 # leftover index from an earlier row cannot satisfy it.
 sudo -u qa bash -c "rm -rf $REPO && mkdir -p $REPO && cd $REPO && git init -q . && git config user.email qa@example.com && git config user.name qa && printf 'base\n' > base.txt && git add base.txt && git commit -qm init" || true
+# THE FIXTURE IS A SERVER ROW, AND IT IS WRITTEN LIKE ONE, for the reason r11a_newfile_rows.sh's copy of this row states:
+# res() gates on pidof and this row runs before the app is installed, and its cell named a file inside the server repo,
+# which the writer refuses as evidence. res_srv writes it, and the readings go to fixture.txt in the artifact.
 FIX=$(srv ls-files | grep -o 'base.txt' | wc -l)
-res FIXTURE "the fixture is a fresh repo with one committed file and a clean index" \
-  $([ "$FIX" = 1 ] && [ "$(srv diff --cached --name-only | wc -l)" = 0 ] && echo 1 || echo 0) \
-  "base.txt tracked x$FIX, paths in the index: $(srv diff --cached --name-only | wc -l)"
+CACHED=$(srv diff --cached --name-only | wc -l)
+printf 'repo %s: base.txt tracked -> %s; paths in the index -> %s\n' "$REPO" "$FIX" "$CACHED" > "$OUT/fixture.txt"
+res_srv FIXTURE "the fixture is a fresh repo with one committed file and a clean index" \
+  $([ "$FIX" = 1 ] && [ "$CACHED" = 0 ] && echo 1 || echo 0) \
+  "repo $REPO: base.txt tracked -> $FIX; paths in the index -> $CACHED (fixture.txt)"
 
 # Landscape, the same phone the screenshot tests use, no soft keyboard over the frames.
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
