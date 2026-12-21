@@ -27,13 +27,28 @@ def effort(row):
 
 
 def weights(rows):
-    """{id: weight} for the effort table, the largest step taking the rounding remainder so the column sums to 100."""
+    """{id: weight} for the effort table, the largest step taking the rounding remainder so the column sums to 100.
+
+    THE REMAINDER IS ANNOUNCED, NOT SILENTLY PLACED. One row carries the rounding difference between the column of
+    rounded shares and 100, and it is the largest step by share. That row is therefore the one place where "every row
+    moves by the same factor" is not literally true, and a rule that quietly picks a winner is worse than the rule.
+    remainder(rows) names it and the amount, and the writer prints it.
+    """
     eff = {r["id"]: effort(r) for r in rows}
     tot = sum(eff.values())
     w = {i: round(e * 100 / tot, 1) for i, e in eff.items()}
     big = max(w, key=w.get)
     w[big] = round(w[big] + 100 - sum(w.values()), 1)
     return w, tot
+
+
+def remainder(rows):
+    """(step id, points) the row that carries the rounding remainder, and how much it moved."""
+    eff = {r["id"]: effort(r) for r in rows}
+    tot = sum(eff.values())
+    raw = {i: round(e * 100 / tot, 1) for i, e in eff.items()}
+    big = max(raw, key=raw.get)
+    return big, round(100 - sum(raw.values()), 1)
 
 
 def read_tables(text):
@@ -97,6 +112,11 @@ def self_test():
                   (True,), (any('stale' in p for p in problems_for(stale, rows, w)),)))
     written = write_tables(text.replace('Total weighted effort: 1.0 units.', 'Total weighted effort: 9.9 units.'), rows, w, tot)
     cases.append(('the total is rewritten from the table', (True,), ('Total weighted effort: %.1f units.' % tot in written,)))
+    flat = [{"id": i, "impl_days": "1", "risk": "1", "test": "1", "reason": "x"} for i in ("F01", "F02", "F03")]
+    cases.append(('the remainder names the row that carries it and its size, on a table that drifts',
+                  ('F01', 0.1), remainder(flat)))
+    cases.append(('a table whose rounded shares already sum to 100 reports no remainder',
+                  ('F06', 0.0), remainder(rows)))
     bad = 0
     for name, want, got in cases:
         if got == want:
@@ -116,6 +136,9 @@ if __name__ == '__main__':
     text = open("ROADMAP.md", encoding="utf-8").read()
     open("ROADMAP.md", "w", encoding="utf-8").write(write_tables(text, rows, w, tot))
     print("total", round(sum(w.values()), 1))
+    rid, rpts = remainder(rows)
+    print("remainder %s %+.1f point(s): the largest step carries the rounding difference, so it is the one row whose "
+          "move is not the shared factor alone" % (rid, rpts))
     text = open("ROADMAP.md", encoding="utf-8").read()
     problems = problems_for(text, rows, w)
     for line in problems:
