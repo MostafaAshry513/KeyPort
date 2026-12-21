@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 503 carry a guard, 259 derived, 244 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1563 rows below, 1012 name a step, 7 say ambiguous with the rows that name the id and no step, 3 say CONFLICT, and 541 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1563 rows below, 1033 name a step, 7 say ambiguous with the rows that name the id and no step, 3 say CONFLICT, and 520 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1165,27 +1165,27 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 126 | manual | - | - | R09 |
 | R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 246 | manual | - | - | R09 |
 | R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 263 | asserting | - | - | R09 |
-| R11A-CTL-PALETTE | r11a_hunk_rows.sh | 306 | control | - | - | - |
-| R11A-CTL-PANEL | r11a_hunk_rows.sh | 247 | control | - | - | - |
-| R11A-DISCARD | r11a_hunk_rows.sh | 264 | asserting | - | - | - |
-| R11A-KEY | r11a_hunk_rows.sh | 159 | asserting | - | - | - |
-| R11A-NEW-CTL | r11a_newfile_rows.sh | 220 | control | - | - | - |
-| R11A-NEW-DISCARD | r11a_newfile_rows.sh | 201 | asserting | - | - | - |
-| R11A-NEW-KEY | r11a_newfile_rows.sh | 138 | asserting | - | - | - |
-| R11A-NEW-REOPEN | r11a_newfile_rows.sh | 181 | asserting | - | - | - |
-| R11A-NEW-SSH | r11a_newfile_rows.sh | 141 | asserting | - | - | - |
-| R11A-NEW-STAGE | r11a_newfile_rows.sh | 168 | asserting | - | - | - |
-| R11A-NEW-START | r11a_newfile_rows.sh | 133 | asserting | - | - | - |
-| R11A-PALETTE | r11a_hunk_rows.sh | 304 | asserting | - | - | - |
-| R11A-PANEL | r11a_hunk_rows.sh | 245 | asserting | - | - | - |
-| R11A-PART-CTL | r11a_partial_rows.sh | 203 | control | - | - | - |
-| R11A-PART-KEY | r11a_partial_rows.sh | 128 | asserting | - | - | - |
-| R11A-PART-MODE | r11a_partial_rows.sh | 171 | asserting | - | - | - |
-| R11A-PART-NEW | r11a_partial_rows.sh | 186 | asserting | - | - | - |
-| R11A-PART-SSH | r11a_partial_rows.sh | 131 | asserting | - | - | - |
-| R11A-PART-STAGE | r11a_partial_rows.sh | 156 | asserting | - | - | - |
-| R11A-PART-START | r11a_partial_rows.sh | 123 | asserting | - | - | - |
-| R11A-SSH | r11a_hunk_rows.sh | 164 | asserting | - | - | - |
+| R11A-CTL-PALETTE | r11a_hunk_rows.sh | 306 | control | - | - | R11 |
+| R11A-CTL-PANEL | r11a_hunk_rows.sh | 247 | control | - | - | R11 |
+| R11A-DISCARD | r11a_hunk_rows.sh | 264 | asserting | - | - | R11 |
+| R11A-KEY | r11a_hunk_rows.sh | 159 | asserting | - | - | R11 |
+| R11A-NEW-CTL | r11a_newfile_rows.sh | 220 | control | - | - | R11 |
+| R11A-NEW-DISCARD | r11a_newfile_rows.sh | 201 | asserting | - | - | R11 |
+| R11A-NEW-KEY | r11a_newfile_rows.sh | 138 | asserting | - | - | R11 |
+| R11A-NEW-REOPEN | r11a_newfile_rows.sh | 181 | asserting | - | - | R11 |
+| R11A-NEW-SSH | r11a_newfile_rows.sh | 141 | asserting | - | - | R11 |
+| R11A-NEW-STAGE | r11a_newfile_rows.sh | 168 | asserting | - | - | R11 |
+| R11A-NEW-START | r11a_newfile_rows.sh | 133 | asserting | - | - | R11 |
+| R11A-PALETTE | r11a_hunk_rows.sh | 304 | asserting | - | - | R11 |
+| R11A-PANEL | r11a_hunk_rows.sh | 245 | asserting | - | - | R11 |
+| R11A-PART-CTL | r11a_partial_rows.sh | 203 | control | - | - | R11 |
+| R11A-PART-KEY | r11a_partial_rows.sh | 128 | asserting | - | - | R11 |
+| R11A-PART-MODE | r11a_partial_rows.sh | 171 | asserting | - | - | R11 |
+| R11A-PART-NEW | r11a_partial_rows.sh | 186 | asserting | - | - | R11 |
+| R11A-PART-SSH | r11a_partial_rows.sh | 131 | asserting | - | - | R11 |
+| R11A-PART-STAGE | r11a_partial_rows.sh | 156 | asserting | - | - | R11 |
+| R11A-PART-START | r11a_partial_rows.sh | 123 | asserting | - | - | R11 |
+| R11A-SSH | r11a_hunk_rows.sh | 164 | asserting | - | - | R11 |
 | R12-COMP | r12_rows.sh | 391 | asserting | - | F1 (proximity) | R12 |
 | R12-DEF | r12_rows.sh | 364 | asserting | - | - | R12 |
 | R12-DIAG | r12_rows.sh | 344 | asserting | - | R_CALL (proximity) | R12 |
