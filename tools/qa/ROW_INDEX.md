@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 503 carry a guard, 259 derived, 244 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1563 rows below, 984 name a step, 13 say ambiguous with the rows that name the id and no step, 10 say CONFLICT, and 556 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1563 rows below, 988 name a step, 13 say ambiguous with the rows that name the id and no step, 6 say CONFLICT, and 556 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1537,10 +1537,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | UX1-WELCOME-UNTITLED | ux1_rows.sh | 176 | asserting | - | U2 | UX1 |
 | UX1-WELCOME-UNTITLED | ux1_rows.sh | 178 | manual | - | U2 | UX1 |
 | UX1-WELCOME2 | ux1_rows.sh | 183 | manual | - | U2 (proximity) | UX1 |
-| UX2-CHROME | ux2_rows.sh | 199 | asserting | - | - | CONFLICT: R15 and UX2 |
-| UX2-CLIPARROW | ux2_rows.sh | 251 | manual | - | - | CONFLICT: R15 and UX2 |
-| UX2-EXITS | ux2_rows.sh | 146 | asserting | - | - | CONFLICT: F08 and UX2 |
-| UX2-KBSHIFT | ux2_rows.sh | 186 | asserting | - | MOPEN (proximity) | CONFLICT: R15 and UX2 |
+| UX2-CHROME | ux2_rows.sh | 199 | asserting | - | - | UX2 |
+| UX2-CLIPARROW | ux2_rows.sh | 251 | manual | - | - | UX2 |
+| UX2-EXITS | ux2_rows.sh | 146 | asserting | - | - | UX2 |
+| UX2-KBSHIFT | ux2_rows.sh | 186 | asserting | - | MOPEN (proximity) | UX2 |
 | UX2-MENUSCROLL | ux2_rows.sh | 162 | asserting | - | MOPEN | CONFLICT: F10 and UX2 |
 | UX2-MENUSCROLL | ux2_rows.sh | 164 | manual | - | MOPEN | CONFLICT: F10 and UX2 |
 | UX2-MENUSCROLL-PRE | ux2_rows.sh | 160 | asserting | - | MOPEN | CONFLICT: F10 and UX2 |
