@@ -128,7 +128,6 @@ tools/qa/r16_rows.sh:unfoldk#1:72
 tools/qa/remote_open_probe.sh:run_flow#1:44
 tools/qa/remote_open_probe.sh:run_flow#1:68
 tools/qa/replace_bytes_rows.sh:-#1:22
-tools/qa/restore_enc_rows.sh:CE#1:123
 tools/qa/run_f01_f22.sh:-#1:122
 tools/qa/run_f01_f22.sh:-#1:123
 tools/qa/run_f01_f22.sh:-#1:20

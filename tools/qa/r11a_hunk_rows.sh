@@ -97,49 +97,11 @@ pane_armed() { # dumpname : 0 when the staging pane is on screen and the staged 
 # and a MISSING line is NO-SIGNAL, not a red: the row cannot accuse the product of a key it cannot see, and an app that
 # does not emit the line has not been measured by this row at all.
 panel_key_line() { # logcat start line -> the last panel-key line for Enter after that line, or empty
-  tail -n +"${1:-1}" "$OUT/logcat-full.txt" 2>/dev/null | grep -F 'panel key' | grep -E 'code=(66|160) ' | tail -1
+  panel_key_tail "${1:-1}" | grep -E 'code=(66|160) ' | tail -1
 }
 
-# NAVIGATE BY THE APP'S OWN ANSWER, NOT BY COUNTING ROWS. panelKey logs one line per key it takes, naming the row the
-# key acted on and what it did (MainActivity.kt:304-308: "sel=<from>-><to> of <n> '<label>' -> <did>"). Counting presses
-# assumed one list shape - [Refresh, Commit staged..., file...] - and run 50773545175 showed the panel's list is not that
-# shape: k,k,k,j logged "sel=1->1 of 10 'Refresh' -> act", so Enter landed on Refresh, no commit prompt opened, and
-# R11A-PANEL then red the product for a commit the row never asked for. The palette's list (18 rows) did match, and
-# PALETTE-COMMIT-ROW passed in the same run on the same build, which is the proof that the two lists are not the same
-# shape and that a row cannot count on either. A row that moves one step and asks the app what it acted on cannot be
-# fooled by a row appearing above Refresh, and that is the pattern for every navigation in this suite.
-panel_key_tail() { # logcat start line -> the panel-key lines after it
-  tail -n +"${1:-1}" "$OUT/logcat-full.txt" 2>/dev/null | grep -F 'panel key'
-}
-panel_key_label() { # logcat start line -> the label the last panel key acted on (empty when there is no line)
-  panel_key_tail "$1" | tail -1 | sed -n "s/.* of [0-9]* '\(.*\)' -> .*/\1/p"
-}
-PANEL_GOTO_WHY=""
-panel_goto() { # label-substring [max-steps] : 0 when the app says a key acted on that row; 1 with PANEL_GOTO_WHY set
-  local target=$1 max=${2:-15} i line label
-  PANEL_GOTO_WHY=""
-  key k; key k; key k; key k; key k           # five ups clamp at the first row, whatever the list holds
-  for i in $(seq 1 "$max"); do
-    markl; key j
-    line=$(panel_key_tail "$LOGMARK" | tail -1)
-    if [ -z "$line" ]; then
-      PANEL_GOTO_WHY="the panel logged no key line for a j press (logcat-full.txt after line $LOGMARK), so this row cannot say where the selection is"
-      return 1
-    fi
-    label=$(printf '%s' "$line" | sed -n "s/.* of [0-9]* '\(.*\)' -> .*/\1/p")
-    # THE LABEL IS CHECKED BEFORE "NO-MOVE", BECAUSE A ROW ALREADY ON THE TARGET CANNOT MOVE. Run 50792902840's panel
-    # held ONE row - "sel=0->0 of 1 '  M  two.txt' -> no-move" - and the row the row wanted was the row it was already
-    # on: the no-move branch below fired first and the arm reported "the list ended before a row matching 'two.txt'
-    # appeared" about a screen that named two.txt in the same line. A key that cannot move is not a list that ended.
-    case "$label" in *"$target"*) return 0 ;; esac
-    case "$line" in *"-> no-move"*)
-      PANEL_GOTO_WHY="the list ended before a row matching '$target' appeared; the last line was: $line"
-      return 1 ;;
-    esac
-  done
-  PANEL_GOTO_WHY="the panel's own log named no row matching '$target' in $max presses; the last line was: $line"
-  return 1
-}
+# panel_goto, panel_key_tail and panel_key_label live in lib/panel.inc.sh: three row scripts navigate panels and one copy
+# is the point. panel_key_line below is this script's own question - the last Enter's line - and is built on that tail.
 # THE PANE IS NOT A LOCAL RENDER, SO A FIXED WAIT MEASURES THE WAIT AND NOT THE PRODUCT. openHunkDiff
 # (MainActivity.kt:4907-4992) runs on a Thread and makes four remote round trips before it can draw anything -
 # repoRootOf's toplevel exec, git.indexText, cat-file -e HEAD:<rel>, then unstagedHunks - and only then does

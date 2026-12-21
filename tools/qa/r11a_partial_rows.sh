@@ -207,17 +207,24 @@ openfile() { # name
 # the pane never opens and every row downstream of it reads a screen it never had. The predicate is this script's own:
 # a file row is on screen when its hint line is.
 pane_row_ready() { has 'Enter stages the file' "$1" || has 'Enter unstages the file' "$1"; }
-panel_pane() { palcmd "View: Git Panel"; sleep 1
+# THE ROW IS FOUND BY THE LABEL THE APP NAMES, NOT BY TWO j PRESSES. "key j; key j" assumed the list was
+# [Refresh, Commit staged..., file...]; on this build it is not, and the chord then went to whatever row the presses
+# landed on, so the pane never opened and the row red the product for a key that never reached a pane (run 50792902840:
+# R11A-NEW-REOPEN, R11A-NEW-DISCARD and R11A-PART-MODE all read "staging pane x0"). panel_goto lives in
+# lib/panel.inc.sh with the other panel readers, and the file's own name is what it looks for.
+panel_pane() { # name : open the git panel and put the selection on the row for that file
+  palcmd "View: Git Panel"; sleep 1
   wait_panel_row pp-row pane_row_ready || return 1
-  key j; key j; centry; sleep 4; }
+  panel_goto "$1" || return 1
+  centry; sleep 4; }
 
 # ---- R11A-PART-STAGE: three added lines in one block, mark the middle one, Enter stages only it.
 clean_repo
 mkfile notes.txt "one" "two" "three"
 sudo -u qa bash -c "cd $REPO && git add notes.txt && git commit -qm notes && printf 'one\ntwo\nthree\nfour\nfive\nsix\n' > notes.txt" || true
 openfile notes.txt
-panel_pane
-if P=$(rowdump R11A-PART-STAGE st-pane "the hunk pane for the three added lines"); then
+PANE=0; panel_pane notes.txt && PANE=1
+if [ "$PANE" = 1 ] && P=$(rowdump R11A-PART-STAGE st-pane "the hunk pane for the three added lines"); then
   TITLE=$(cnt "$P" 'stage a hunk')
   key n; sleep 1; key j; sleep 1; key m; sleep 1; key enter; sleep 5; key esc; sleep 2
   expect notes "one" "two" "three" "five"
@@ -225,14 +232,16 @@ if P=$(rowdump R11A-PART-STAGE st-pane "the hunk pane for the three added lines"
   res R11A-PART-STAGE "Enter stages the marked line and leaves the rest of the block unstaged" \
     $([ "$IDX" = 1 ] && [ "$ST" = "MM notes.txt" ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
     "the index blob equals the expected four lines byte for byte=$IDX (a whole-block stage would hold six lines); git status reads '$ST' (both sides is the fact a whole-file stage cannot produce); staging pane x$TITLE; st-pane.xml"
+else
+  [ "$PANE" = 0 ] && resn R11A-PART-STAGE "the hunk pane for the three added lines" 0 "not reached: the panel route did not reach the file's row, so no chord was sent and nothing was staged: $PANEL_GOTO_WHY"
 fi
 
 # ---- R11A-PART-MODE: an executable file whose third line changed, both changed rows marked, and the mode must survive.
 clean_repo
 sudo -u qa bash -c "printf '#!/bin/sh\necho one\necho two\n' > $REPO/run.sh && chmod 755 $REPO/run.sh && cd $REPO && git add run.sh && git commit -qm run && printf '#!/bin/sh\necho one\necho TWO\n' > run.sh && chmod 755 run.sh" || true
 openfile run.sh
-panel_pane
-if P=$(rowdump R11A-PART-MODE md-pane "the hunk pane for the changed line in an executable file"); then
+PANE=0; panel_pane run.sh && PANE=1
+if [ "$PANE" = 1 ] && P=$(rowdump R11A-PART-MODE md-pane "the hunk pane for the changed line in an executable file"); then
   TITLE=$(cnt "$P" 'stage a hunk')
   key n; sleep 1; key m; sleep 1; key m; sleep 1; key enter; sleep 5; key esc; sleep 2
   expect run "#!/bin/sh" "echo one" "echo TWO"
@@ -244,14 +253,16 @@ if P=$(rowdump R11A-PART-MODE md-pane "the hunk pane for the changed line in an 
   res R11A-PART-MODE "a staged line keeps the file's mode: the entry is still 100755" \
     $([ "$IDX" = 1 ] && [ "$MODE" = 100755 ] && [ "$ST" = "M  run.sh" ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
     "term by term: index blob is the expected three lines: $([ "$IDX" = 1 ] && echo yes || echo NO); index entry mode is 100755: $([ "$MODE" = 100755 ] && echo yes || echo "NO (read $MODE)"); git status reads 'M  run.sh' (staged only): $([ "$ST" = "M  run.sh" ] && echo yes || echo "NO (read '$ST')"); staging pane on screen: $([ "$TITLE" -ge 1 ] && echo yes || echo NO); md-pane.xml"
+else
+  [ "$PANE" = 0 ] && resn R11A-PART-MODE "the hunk pane for the changed line in an executable file" 0 "not reached: the panel route did not reach the file's row, so no chord was sent and nothing was staged: $PANEL_GOTO_WHY"
 fi
 
 # ---- R11A-PART-NEW: a path git has never seen, one of its three lines marked, and the index must hold that line alone.
 clean_repo
 mkfile fresh.txt "alpha" "beta" "gamma"
 openfile fresh.txt
-panel_pane
-if P=$(rowdump R11A-PART-NEW nw-pane "the hunk pane for the untracked file"); then
+PANE=0; panel_pane fresh.txt && PANE=1
+if [ "$PANE" = 1 ] && P=$(rowdump R11A-PART-NEW nw-pane "the hunk pane for the untracked file"); then
   TITLE=$(cnt "$P" 'stage a hunk')
   key n; sleep 1; key j; sleep 1; key m; sleep 1; key enter; sleep 5; key esc; sleep 2
   expect fresh "beta"
@@ -259,6 +270,8 @@ if P=$(rowdump R11A-PART-NEW nw-pane "the hunk pane for the untracked file"); th
   res R11A-PART-NEW "a path git has never seen stages the marked line alone" \
     $([ "$IDX" = 1 ] && [ "$ST" = "AM fresh.txt" ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
     "the index blob equals 'beta' byte for byte=$IDX (no entry at all is the red); git status reads '$ST'; staging pane x$TITLE; nw-pane.xml"
+else
+  [ "$PANE" = 0 ] && resn R11A-PART-NEW "the hunk pane for the untracked file" 0 "not reached: the panel route did not reach the file's row, so no chord was sent and nothing was staged: $PANEL_GOTO_WHY"
 fi
 
 # ---- R11A-PART-CTL: the control. Nothing marked, Enter stages the whole block - so an implementation that made Enter
@@ -267,8 +280,8 @@ clean_repo
 mkfile whole.txt "w1" "w2" "w3"
 sudo -u qa bash -c "cd $REPO && git add whole.txt && git commit -qm whole && printf 'w1\nw2\nw3\nw4\nw5\n' > whole.txt" || true
 openfile whole.txt
-panel_pane
-if P=$(rowdump R11A-PART-CTL ct-pane "the hunk pane for the unmarked block"); then
+PANE=0; panel_pane whole.txt && PANE=1
+if [ "$PANE" = 1 ] && P=$(rowdump R11A-PART-CTL ct-pane "the hunk pane for the unmarked block"); then
   TITLE=$(cnt "$P" 'stage a hunk')
   key n; sleep 1; key enter; sleep 5; key esc; sleep 2
   expect whole "w1" "w2" "w3" "w4" "w5"
@@ -276,5 +289,7 @@ if P=$(rowdump R11A-PART-CTL ct-pane "the hunk pane for the unmarked block"); th
   res R11A-PART-CTL "with nothing marked, Enter still stages the whole block" \
     $([ "$IDX" = 1 ] && [ "$ST" = "M  whole.txt" ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
     "the index blob equals all five lines=$IDX; git status reads '$ST' (staged only: nothing left in the working tree); staging pane x$TITLE; ct-pane.xml"
+else
+  [ "$PANE" = 0 ] && resn R11A-PART-CTL "the hunk pane for the unmarked block" 0 "not reached: the panel route did not reach the file's row, so no chord was sent and nothing was staged: $PANEL_GOTO_WHY"
 fi
 

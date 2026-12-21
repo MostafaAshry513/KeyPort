@@ -16,7 +16,46 @@
 # its old entry read as deleted, which is a manual edit somebody has to make twice. The map is namespaced because this
 # file is sourced by every panel row in the suite: a bare K here would clobber the caller's own map, and r11a_hunk_rows.sh
 # has one. This is the file the next person copies from, so the rule lives here and not only in that script.
-declare -A PANEL_K=([ctrl]=113 [j]=38)
+declare -A PANEL_K=([ctrl]=113 [j]=38 [k]=39)
+
+# NAVIGATE BY THE APP'S OWN ANSWER, NOT BY COUNTING ROWS. panelKey logs one line per key it takes, naming the row the key
+# acted on and what it did (MainActivity.kt:304-308: "sel=<from>-><to> of <n> '<label>' -> <did>"). Counting presses
+# assumes a list shape no row owns: run 50773545175 pressed k,k,k,j and the ten-row git panel logged "sel=1->1 of 10
+# 'Refresh' -> act", so Enter landed on Refresh while the eighteen-row palette took the same keys to 'Commit staged...' on
+# the same build. It lives here because three row scripts need it and one copy is the point; it reads the caller's
+# $OUT/logcat-full.txt and presses j/k with the same keycodes the panel itself uses.
+panel_key_tail() { # logcat start line -> the panel-key lines after it
+  tail -n +"${1:-1}" "${OUT:-}/logcat-full.txt" 2>/dev/null | grep -F 'panel key'
+}
+panel_key_label() { # logcat start line -> the label the last panel key acted on (empty when there is no line)
+  panel_key_tail "$1" | tail -1 | sed -n "s/.* of [0-9]* '\(.*\)' -> .*/\1/p"
+}
+PANEL_GOTO_WHY=""
+panel_goto() { # label-substring [max-steps] : 0 when the app says a key acted on that row; 1 with PANEL_GOTO_WHY set
+  local target=$1 max=${2:-15} i line label mark A=${ADB:-adb}
+  PANEL_GOTO_WHY=""
+  for i in 1 2 3 4 5; do $A shell input keyevent ${PANEL_K[k]} >/dev/null 2>&1; sleep 0.6; done
+  for i in $(seq 1 "$max"); do
+    mark=$(wc -l < "${OUT:-}/logcat-full.txt" 2>/dev/null || echo 0)
+    $A shell input keyevent ${PANEL_K[j]} >/dev/null 2>&1; sleep 0.6
+    line=$(panel_key_tail $((mark + 1)) | tail -1)
+    if [ -z "$line" ]; then
+      PANEL_GOTO_WHY="the panel logged no key line for a j press (logcat-full.txt after line $mark), so this row cannot say where the selection is"
+      return 1
+    fi
+    label=$(printf '%s' "$line" | sed -n "s/.* of [0-9]* '\(.*\)' -> .*/\1/p")
+    # THE LABEL IS CHECKED BEFORE "NO-MOVE", BECAUSE A ROW ALREADY ON THE TARGET CANNOT MOVE. Run 50792902840's panel held
+    # ONE row - "sel=0->0 of 1 '  M  two.txt' -> no-move" - and the row the row wanted was the row it was already on: the
+    # no-move branch fired first and the arm reported "the list ended" about a line that named two.txt in the same breath.
+    case "$label" in *"$target"*) return 0 ;; esac
+    case "$line" in *"-> no-move"*)
+      PANEL_GOTO_WHY="the list ended before a row matching '$target' appeared; the last line was: $line"
+      return 1 ;;
+    esac
+  done
+  PANEL_GOTO_WHY="the panel's own log named no row matching '$target' in $max presses; the last line was: $line"
+  return 1
+}
 panel_state3() { # name : 0 the panel is up, 1 it is not, 2 the screen could not be read
   # THREE ANSWERS, BECAUSE TWO MERGE A HOLE INTO A FACT. A dump that failed or was killed leaves no file, and a grep over a
   # missing file answers "no pane" - identical to a genuinely hidden panel. In the ensure_hidden direction that would return

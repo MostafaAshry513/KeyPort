@@ -173,16 +173,23 @@ openfile() { # name
 # the pane never opens and every row downstream of it reads a screen it never had. The predicate is this script's own:
 # a file row is on screen when its hint line is.
 pane_row_ready() { has 'Enter stages the file' "$1" || has 'Enter unstages the file' "$1"; }
-panel_pane() { palcmd "View: Git Panel"; sleep 1
+# THE ROW IS FOUND BY THE LABEL THE APP NAMES, NOT BY TWO j PRESSES. "key j; key j" assumed the list was
+# [Refresh, Commit staged..., file...]; on this build it is not, and the chord then went to whatever row the presses
+# landed on, so the pane never opened and the row red the product for a key that never reached a pane (run 50792902840:
+# R11A-NEW-REOPEN, R11A-NEW-DISCARD and R11A-PART-MODE all read "staging pane x0"). panel_goto lives in
+# lib/panel.inc.sh with the other panel readers, and the file's own name is what it looks for.
+panel_pane() { # name : open the git panel and put the selection on the row for that file
+  palcmd "View: Git Panel"; sleep 1
   wait_panel_row pp-row pane_row_ready || return 1
-  key j; key j; centry; sleep 4; }
+  panel_goto "$1" || return 1
+  centry; sleep 4; }
 
 # ---- R11A-NEW-STAGE: open the new file, open its hunk pane, Enter on the block, and the INDEX must hold the file.
 rmfile doomed.txt; rmfile newfile.txt
 mkfile newfile.txt "new one" "new two" "new three"
 openfile newfile.txt
-panel_pane
-if P=$(rowdump R11A-NEW-STAGE st-pane "the hunk pane for the new file"); then
+PANE=0; panel_pane newfile.txt && PANE=1
+if [ "$PANE" = 1 ] && P=$(rowdump R11A-NEW-STAGE st-pane "the hunk pane for the new file"); then
   TITLE=$(cnt "$P" 'stage a hunk')
   key n; sleep 1
   key enter; sleep 5
@@ -193,19 +200,23 @@ if P=$(rowdump R11A-NEW-STAGE st-pane "the hunk pane for the new file"); then
   res R11A-NEW-STAGE "Enter on a new file's block stages it into the index" \
     $([ "$N" -ge 1 ] && [ "$IDX" = 1 ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
     "git diff --cached lists newfile.txt x$N (0 is the red this row removes: without the intent-to-add step the block list is empty and the press answers 'no unstaged hunk'); the index blob equals the file byte for byte=$IDX; the pane that opened is the staging pane ('stage a hunk' x$TITLE, 0 means the read-only view was opened instead); pane.xml"
+else
+  [ "$PANE" = 0 ] && resn R11A-NEW-STAGE "the hunk pane for the new file" 0 "not reached: the panel route did not reach the file's row, so no chord was sent and nothing was staged: $PANEL_GOTO_WHY"
 fi
 
 # ---- R11A-NEW-REOPEN: the pane opens on the same file again and the index still holds exactly the file's bytes, which
 # ---- a half-added index would not. The file on disk must also be untouched.
 openfile newfile.txt
-panel_pane
-if P=$(rowdump R11A-NEW-REOPEN ro-pane "the hunk pane for the new file, opened again"); then
+PANE=0; panel_pane newfile.txt && PANE=1
+if [ "$PANE" = 1 ] && P=$(rowdump R11A-NEW-REOPEN ro-pane "the hunk pane for the new file, opened again"); then
   TITLE=$(cnt "$P" 'stage a hunk')
   key esc; sleep 2
   IDX=$(index_is newfile.txt newfile); W=$(work_has newfile.txt 'new three')
   res R11A-NEW-REOPEN "the pane opens again on the new file and the index still holds exactly its bytes" \
     $([ "$IDX" = 1 ] && [ "$W" -ge 1 ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
       "after a second open of the same pane: the index blob still equals the file byte for byte=$IDX; the file on disk still has 'new three' x$W; staging pane x$TITLE; a half-added index would leave a blob that is not the file; ro-pane.xml"
+else
+  [ "$PANE" = 0 ] && resn R11A-NEW-REOPEN "the hunk pane for the new file, opened again" 0 "not reached: the panel route did not reach the file's row, so no chord was sent and nothing was staged: $PANEL_GOTO_WHY"
 fi
 
 # ---- R11A-NEW-DISCARD: a discard on a new file DELETES it, so one press must only arm and must name the file. The
@@ -213,8 +224,8 @@ fi
 rmfile newfile.txt
 mkfile doomed.txt "doomed one" "doomed two"
 openfile doomed.txt
-panel_pane
-if Q=$(rowdump R11A-NEW-DISCARD dc-pane "the hunk pane for the file to discard"); then
+PANE=0; panel_pane doomed.txt && PANE=1
+if [ "$PANE" = 1 ] && Q=$(rowdump R11A-NEW-DISCARD dc-pane "the hunk pane for the file to discard"); then
   TITLE=$(cnt "$Q" 'stage a hunk')
   key n; sleep 1
   key d; sleep 2
@@ -227,6 +238,8 @@ if Q=$(rowdump R11A-NEW-DISCARD dc-pane "the hunk pane for the file to discard")
       $([ "$STILL" = 1 ] && [ "$NAMED" -ge 1 ] && [ "$GONE" = 1 ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
       "after one D the file is still on the server=$STILL and the footer named it x$NAMED; after the second D it is gone=$GONE; staging pane x$TITLE; dc-armed.xml"
   fi
+else
+  [ "$PANE" = 0 ] && resn R11A-NEW-DISCARD "the hunk pane for the file to discard" 0 "not reached: the panel route did not reach the file's row, so no chord was sent and nothing was staged: $PANEL_GOTO_WHY"
 fi
 
 # ---- R11A-NEW-CTL: the control. A file whose only change is its mode has no line block at all, so the same Enter must
@@ -236,8 +249,8 @@ rmfile doomed.txt
 sudo -u qa bash -c "printf '#!/bin/sh\necho one\n' > $REPO/mode.sh && chmod 644 $REPO/mode.sh && git -C $REPO add mode.sh && git -C $REPO commit -qm mode" || true
 sudo -u qa chmod +x "$REPO/mode.sh"
 openfile mode.sh
-panel_pane
-if P=$(rowdump R11A-NEW-CTL ct-pane "the hunk pane for the mode-only change"); then
+PANE=0; panel_pane mode.sh && PANE=1
+if [ "$PANE" = 1 ] && P=$(rowdump R11A-NEW-CTL ct-pane "the hunk pane for the mode-only change"); then
   TITLE=$(cnt "$P" 'stage a hunk')
   key enter; sleep 4
   key esc; sleep 2
@@ -245,6 +258,8 @@ if P=$(rowdump R11A-NEW-CTL ct-pane "the hunk pane for the mode-only change"); t
   res R11A-NEW-CTL "Enter on a change with no line blocks stages nothing and leaves the mode unstaged" \
     $([ "$N" -eq 0 ] && [ "$M" = 100644 ] && [ "$TITLE" -ge 1 ] && echo 1 || echo 0) \
     "paths in the index after Enter: $N (must be 0); mode.sh's index entry: $M (must be 100644, the chmod is the unstaged change); staging pane x$TITLE; ct-pane.xml"
+else
+  [ "$PANE" = 0 ] && resn R11A-NEW-CTL "the hunk pane for the mode-only change" 0 "not reached: the panel route did not reach the file's row, so no chord was sent and nothing was staged: $PANEL_GOTO_WHY"
 fi
 
 kill $LCPID 2>/dev/null
