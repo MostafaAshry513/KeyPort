@@ -1,0 +1,144 @@
+# The checker census
+
+**53 checkers under `tools/qa` compile a pattern and judge the tree with it.** This is what they were measured against,
+what the measurement found, and the rule that came out of it. Written 2026-12-20, after five of the first nine turned out
+to be blind in the same way; re-measured 2026-12-21 on `7824a3d2`, the head of `qa/land-keyboard-flow`, which is where the work is.
+
+The population, stated so the count can be checked rather than believed:
+`git grep -l 're\.compile' 7824a3d2 -- 'tools/qa/*.py'` - every Python file under `tools/qa`, subdirectories included,
+that compiles a pattern. It is 53 at `7824a3d2` and 54 at `035ebe10`, and the difference is one file:
+`tools/qa/_hmut_fixture_lint.py`, the stale tracked copy of `fixture_lint.py` that the harness fix deleted. A count whose
+population is a glob is only honest while the glob is written down beside it.
+
+## The rule
+
+**A checker finds its population, prints its count with it, and names its exclusions with a number and a reason.**
+
+The population is what the checker claims to guard, found by the checker itself rather than handed to it in a list. The
+count goes in the output every run, so `0 findings` can never stand in for `0 of 0`. An exclusion - a call site it cannot
+read, a file whose emitter is resolved at run time, a row whose id is a variable - is printed with its line and a reason,
+not skipped.
+
+Three questions sort a checker, and they came from one that already passed all three (`row_population_check.py`, whose
+self-test case is literally "a call site with a non-literal id is reported, not skipped"):
+
+1. Does it find its population, or is it handed one?
+2. Does it report what it could not read, with a line number, or does it skip it?
+3. Does it print its count with its population?
+
+## The conclusion
+
+**Every blind checker in this census parses SHELL CALLS. Every checker that reads dumps, evidence or documents finds its
+population and prints its count.**
+
+That is not luck. The call-form checkers each grew a private regex, anchored on the shape of the call they were written
+against; the dump readers share one text reader (`lib/text_attrs.inc.sh`), and the evidence readers were written after the
+lesson. The next person writing a checker should expect the defect to be in the reading of a call, not in the reading of an
+artifact.
+
+Re-measured on `7824a3d2` (2026-12-21): the population is still 53, and **no checker has been added since the first
+pass**, so nothing new has gone in blind. The five blinds are the same five. What did change is which of their fixes are
+on the branch: `anr_reader_check` and `lib_closure_check` are fixed there, and `single_line_count_check`'s widening sat
+outside it until this page's bundle carried it in.
+
+The other 14 files under `tools/qa` are tools rather than standing checks - four need arguments, two need a run's
+artifacts, the rest print counts and have failing self-tests - and none of them reads a shell call, which is why none is
+in the table above.
+
+## The ref this page describes
+
+The work is on `qa/land-keyboard-flow`, not on main: main is fast-forwarded from it, so a page measured on main describes
+a tree nobody is working on. This one is measured on **`7824a3d2`**, seventeen commits ahead of `af6769cb`.
+
+Three arrivals were named as landed since the first pass. Two of them are **in the fix owner's queue, not on the
+branch**, which is a different state and this page says so rather than calling them missing:
+
+- **the quote-state machine in `lib_closure`**: landed as `d9e94c1b`, and it lives inside `lib_closure_check.py` rather
+  than in a separate module. Measured: `55 finding(s), 6 new`, the 8 false findings gone.
+- **dev D's MD-TASK-OPEN row**: queued, not at `7824a3d2`. `tools/qa/md_task_rows.sh` there carries `MD-TASK-FIXTURE`,
+  `MD-TASK-BOX` and `MD-TASK-NEST`, and the string `TASK-OPEN` appears nowhere in the tree or in `QA_MATRIX.md`. When
+  the row lands, its id joins the population `doc_rows_check` reads, and that is the number to re-measure.
+- **the clause-only check**: queued, not at `7824a3d2`. No file under `tools/qa` matches `*clause*` in any ref and none
+  was ever added in this history; the only occurrence of the phrase on the branch is a self-test case label in
+  `declaration_check.py` ("a cell with clauses and no population is quiet"). It is a checker, so when it lands it joins
+  the 53 and this page needs re-running: the population rule is one command, and the five blinds are five self-tests
+  plus two greps.
+
+## The five blinds
+
+State is measured on `7824a3d2` plus the widening this page lands with. Three of the five are fixed; `provenance_gap_check`
+and `ref_lint` are open.
+
+| checker | what it could not see | state on `7824a3d2` |
+| --- | --- | --- |
+| `single_line_count_check` | a `grep -c` whose PATTERN contains a `\|` - the split on a pipe treated a quoted alternation as a pipeline, so the dump argument was never reached | **fixed by the commit this page lands with** (`c98ef12d`, rebased onto the branch): `shell_quotes.py` masks quoted text and comments in one pass. With it applied, `185 finding(s) across 28 file(s)` against a baseline of 179 across 30, three files red by the new sites and two now clean because their matches were comment text |
+| `lib_closure_check` | a word inside a four-line double-quoted payload read as a function call (`exists` in a probe file) | fixed on the branch (`d9e94c1b`): a quote-state machine that carries across lines. `55 finding(s), 6 new`; the 8 false findings are gone. It was QA's instrument and QA fixed it |
+| `anr_reader_check` | one spelling of `crashed`, so a per-sample window (`crashed "$win"`) was invisible, and so was the half that asks whether the caller sources the window | fixed on the branch (`eefe9349`): any call with an argument, a variable must be assigned, a literal is named |
+| `provenance_gap_check` | a row declared after `want X &&` or in a case arm - the matcher is anchored to the start of the line | open: `EMITS` is `^\s*res(?:n|m)?\s+[A-Z0-9"\']`, so a row after `&&` or in a case arm is invisible; real sites in `accept_rows.sh`, `anr_stall_cell.sh` |
+| `ref_lint` | a row whose id or text is a variable, so those rows' verdicts are never read for a deferral | open, and currently harmless: it reads 1326 rows in 163 scripts and reports 0 deferrals, because the variables resolve rather than hide a deferral |
+
+Two of the five share one cause: a regex that does not know what a quoted string is. `lib_closure_check` now carries a
+quote-state machine (`unquoted(line, stack)`) whose state survives the line break, because a four-line payload and an
+apostrophe in a comment are the two shapes a per-line reader gets wrong in opposite directions. `single_line_count_check`
+still splits a pattern on a pipe, which is the same blindness on the other axis: the text inside quotes is read as shell
+syntax. Its repair is `c98ef12d`, and that is the one still sitting outside the branch.
+
+## The models
+
+These pass all three questions and are the standard the rest are measured against: `row_population_check`,
+`emitter_args_check` (`1472 call site(s) over 93 script(s)`, plus `37 call site(s) in 5 file(s) unjudged - their emitter is
+supplied at run time`), `needle_witness_check` (grades its own ignorance: RED where an artifact is held, DEBT where none
+is), `evidence_product_name_lint` (`3 latent on an emitter that runs no evidence check`), `window_lint`, `fixture_lint`,
+`evidence_cell_lint`, `keycode_check`, `control_assert` (exits 2 rather than judging nothing).
+
+## The switches: a declared optional read is not a silencer
+
+Six variables in this tree exist to make a check stop working: `SABOTAGE` in five checkers, and `KP_PUSHED_RANGE` in
+`entry_fields_check`. Each one is a switch whose only job is to let someone watch the check go red, so the check can be
+believed when it goes green. Two files turn `SABOTAGE` on rather than read it: `host_all.py` runs the shell self-tests
+with `SABOTAGE=1`, and the mutation harness's shell arm uses it as the flip.
+
+| file | what the switch does when it is set |
+| --- | --- |
+| `emit_cost_check.py` | makes the compare function pass everything, so its redcheck proves the comparison can go red |
+| `emitter_guard_check.py` | judges an unguarded emitter body as if the sweep had not happened |
+| `lib_entries_check.py` | stops a member's own bytes from moving its entry, so its redcheck can prove that rule can go red |
+| `palette_chord_check.py` | replaces the check with one that finds nothing |
+| `ledger_collect.py` | turns a real collection run into a deliberate failure |
+| `entry_fields_check.py` (`KP_PUSHED_RANGE`) | not a sabotage switch: the range a push is adding, which a gate run must not map or every entry is judged against a range no push produced |
+
+Three facts about them, and the third is the one that matters:
+
+1. Every one is compared against `'1'` inside a guard whose comment names the redcheck it exists for, so a reader can
+   tell a switch from a read without running anything.
+2. Every one is declared in `env_reads_check.DECLARED_OPTIONAL` with a sentence saying what setting it would do to a
+   real run. The declaration is printed as a note on every run that relies on it, so it is a record, not a silencer.
+3. **None is mapped in any workflow, and a workflow that mapped one is itself reported as a defect.** A mapped switch
+   turns a real run into a deliberate pass, which is the silent-green shape these files exist to catch; the branch in
+   `env_reads_check` that reports it was added for exactly that, and a self-test case covers it.
+
+Measured on 2026-12-20 rather than read off the comments, so the next reader does not have to run them again:
+
+- `SABOTAGE=1 python3 tools/qa/lib_entries_check.py --self-test` -> **3 case(s) wrong**; without it, 0.
+- `SABOTAGE=1 python3 tools/qa/emitter_guard_check.py --self-test` -> `ok sabotage: an unguarded body is 1 finding(s),
+  and the check must not pass it`.
+
+And the other direction, the one that would turn a switch into a wound: a file left flipped by an interrupted mutation
+run. `committed_mutation_check.py` reports "no declared helper target carries a single-operator flip" on this tree, and
+the mutation harness names a leftover by name before it measures anything. So a switch that is set on purpose is a
+fixture, a switch left set in a file is a wound, and the tree carries a check for the second one.
+
+## What the measurement turned up besides blindness
+
+- `tools/qa/_hmut_fixture_lint.py` was a tracked copy of `fixture_lint.py` at an older revision, left behind by a run of
+  the mutation harness that wrote its scratch copy into the tree. It reported **408 findings** and failed its own
+  self-test twice, so any glob-driven run of "all checks" saw 408 phantom findings. Deleted before `7824a3d2`.
+- Before the widening, `single_line_count_check` read 179 findings across 30 files at `7824a3d2` and its baseline
+  agreed exactly. That is what
+  a blind checker with a matching baseline looks like: the agreement is not evidence, because the reader cannot see the
+  part of the population it splits wrong. Its baseline also carried comment text as defects - 3 of the 186 entries - so
+  the number it agreed with had never been counted from the tree alone.
+- `doc_rows_check` reads declared ids from one of three grammars a row can declare in, and 885 distinct literal ids are
+  passed to `res`/`resm`/`resn` across the tree. Every consumer of that population multiplies whatever the reader cannot
+  see; `control_legs_check` already inherits it. The fix is not a fourth grammar, it is one form and the others made
+  impossible.
