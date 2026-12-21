@@ -57,6 +57,12 @@ CHECKS = [
     ('commit identity check self-test', [PY, 'tools/qa/commit_identity_check.py', '--self-test'], {}),
     ('declaration check', [PY, 'tools/qa/declaration_check.py'], {}),
     ('declaration check self-test', [PY, 'tools/qa/declaration_check.py', '--self-test'], {}),
+    # A LANDING THAT CHANGES A SCRIPT MAKES ITS GATE ENTRY STALE, AND NOTHING SAID SO BEFORE THE PUSH. Run 50801711119
+    # redded at gate-entry-post with thirteen of them. The hash cannot be rewritten from the tree - it records the bytes
+    # that ran - so this says which entries are waiting for the next green run, and reds only a record that names no
+    # file at all, which no run can re-baseline.
+    ('entry drift', [PY, 'tools/qa/entry_drift_check.py'], {}),
+    ('entry drift self-test', [PY, 'tools/qa/entry_drift_check.py', '--self-test'], {}),
     # THE LEDGER A CERTIFICATE CITES MUST BE REPRODUCIBLE BY SOMEONE WHO WAS NOT THERE. This is the generator: the one-off
     # extract that wrote 249 rows for a run that wrote 262 kept ids with ^[A-Z0-9][A-Z0-9_-]*$ and dropped every lowercase
     # suffix. The self-test is what the gate can run (the fetch needs a token, and a check that needs one must say so
