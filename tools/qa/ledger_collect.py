@@ -310,6 +310,23 @@ def _write(fh, recs):
     fh.flush()
 
 
+def no_signal_cause(evidence):
+    """The cause token a NO-SIGNAL row names, or '' when it names none.
+
+    One parse, shared in shape with gate_entry_check.py's reader: the marker, then the token, and the token has to be one
+    of control_assert.NO_SIGNAL_TOKENS. A cell that says "NO-SIGNAL: the row's own evidence carries ..." names no token,
+    which is the older shape, and it comes back empty rather than as a refusal with a made-up cause.
+    """
+    m = re.match(r'\s*NO-SIGNAL:\s*([A-Za-z0-9_-]+)', evidence or '')
+    if not m:
+        return ''
+    try:
+        from control_assert import NO_SIGNAL_TOKENS
+    except Exception:
+        return ''
+    return m.group(1) if m.group(1) in NO_SIGNAL_TOKENS else ''
+
+
 def collect(repo, ledger, days, workdir, dry_run, log, workflows=ROW_WORKFLOWS):
     since = (datetime.datetime.now(datetime.timezone.utc)
              - datetime.timedelta(days=days)).strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -370,7 +387,7 @@ def collect(repo, ledger, days, workdir, dry_run, log, workflows=ROW_WORKFLOWS):
                             # APK built by another run, so when results.md names that run, its head_sha is the
                             # tree; the QA run's own head_sha is recorded beside it rather than instead of it.
                             sha = head_sha(repo, build_run, shas) if build_run else run['head_sha']
-                            for row, verdict, _cls, _ev in rows:
+                            for row, verdict, _cls, ev in rows:
                                 key = (str(run['id']), art['name'], row, verdict)
                                 if key in keys:
                                     continue
@@ -385,6 +402,16 @@ def collect(repo, ledger, days, workdir, dry_run, log, workflows=ROW_WORKFLOWS):
                                     'job': art['name'],
                                     'source': 'artifact',
                                 }
+                                # THE CAUSE TRAVELS WITH THE ROW. A row that cannot measure writes "NO-SIGNAL:
+                                # <token>; ..." into its evidence cell, and a resn() row writes the same marker on a
+                                # MANUAL status. The ledger kept the verdict and dropped the cell, so the cause could
+                                # only be recovered from that run's artifact - and an artifact ages out of the API
+                                # before the entry that needs it is written. That is how gate_entry.json came to
+                                # record three gaps and not one cause between them. Written only when the row names a
+                                # token, like build_run below, so an old record and a new one stay comparable.
+                                cause = no_signal_cause(ev)
+                                if cause:
+                                    rec['cause'] = cause
                                 if build_run:
                                     rec['build_run'] = build_run
                                     rec['head_sha'] = run['head_sha']
@@ -612,6 +639,12 @@ def self_test():
          len([r for r in parse_rows(resn) if r[1] == 'MANUAL' and r[2] == 'NO-SIGNAL']), 2),
         ('the evidence cell travels out of the reader',
          len([r for r in parse_rows(resn) if r[3].startswith('NO-SIGNAL:')]), 2),
+        ('the cause a row names travels with its record',
+         no_signal_cause('NO-SIGNAL: control-token-missing; fs-cat2 is empty'), 'control-token-missing'),
+        ('a row that names no cause carries none',
+         no_signal_cause("NO-SIGNAL: the row's own evidence carries a shell fault"), ''),
+        ('a token outside the cause set is not a cause',
+         no_signal_cause('NO-SIGNAL: looked-fine-to-me; ...'), ''),
         ('a call that never succeeds is tried exactly ATTEMPTS times', retry_attempts(), ATTEMPTS),
         ('a call that fails once is retried, and its rows are read', retry_then_rows(), 2),
         ('a call that fails once still finishes the collection, whole path', transient_through_gh(), 1),
