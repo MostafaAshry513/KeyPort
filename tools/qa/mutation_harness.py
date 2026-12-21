@@ -491,10 +491,16 @@ def check_python(path, name_silent=False):
     open_suspects = [(l, s, o) for (l, s, o) in suspects if l not in reviewed]
     # THE LIST ONLY SHRINKS: an entry that is no longer a suspect is a stale exemption, and a stale exemption is how a
     # cosmetic list quietly becomes a place to put real findings.
-    stale = sorted(reviewed - {l for l, _s, _o in suspects})
+    mism = cosmetic_mismatches(reviewed, suspects)
+    if mism:
+        return False, ('%s: %s' % (COSMETICS, '; '.join(
+            'line %d records fp=%s but the comparison there now is fp=%s: the entry excuses a flip that is no longer in '
+            'the file while a different one goes unread - re-key the entry to the comparison it is about'
+            % (l, rec, act) for l, rec, act in mism))), None
+    stale = {l: reviewed[l] for l in reviewed if l not in {s[0] for s in suspects}}
     if stale:
-        return False, ('%s lists line(s) %s as cosmetic, but they are no longer suspects: take the entry out'
-                       % (COSMETICS, ', '.join(str(x) for x in stale))), None
+        verdicts = stale_verdicts(stale, suspects)
+        return False, ('%s: %s' % (COSMETICS, '; '.join(v[2] for v in verdicts))), None
     # THE POPULATION, NOT JUST THE COUNT. This line said "case(s)", and a reader compared it with the subject's own
     # "27 passed, 0 failed" and concluded the harness had run a different file. It had not: the number is how many
     # comparisons inside self_test were flipped, which is a property of the operator - delete two comparisons from the
@@ -721,6 +727,72 @@ def debt_split(names, baseline):
     return named, stale, new
 
 
+def _fp(seg):
+    """A short fingerprint of a comparison's own text, stable when its line moves.
+
+    THE LINE IS NOT THE FLIP. dev B moved one comparison two lines down in manual_guard.py and the harness said "line 241 is
+    no longer a suspect: take the entry out" - twice, because the reader did the reasonable thing with the wrong sentence
+    and the entry was then keyed to the new line while the next move put it back. Three line-keyed records cost a cycle
+    each on 2026-12-21. The comparison's text does not move when its line does, so the entry carries a fingerprint of it and
+    the message can say which of the two things happened.
+    """
+    import hashlib
+    return hashlib.sha1(' '.join((seg or '').split()).encode('utf-8')).hexdigest()[:8]
+
+
+def cosmetic_mismatches(reviewed, suspects):
+    """[(line, recorded_fp, actual_fp)] for an entry whose line IS a suspect but a different comparison than recorded.
+
+    A LINE NUMBER IS NOT AN IDENTITY. If the flip at a recorded line has been replaced by a different one, the entry is
+    excusing a comparison nobody read: the old one is gone and the new one is a suspect being silently accepted. An entry
+    with no fingerprint cannot be checked this way and is left to apply by line, which is what it always meant.
+    """
+    out = []
+    for line, seg, _o in suspects:
+        fp = reviewed.get(line)
+        if fp and fp != _fp(seg):
+            out.append((line, fp, _fp(seg)))
+    return out
+
+
+def stale_verdicts(stale, suspects):
+    """[(kind, line, sentence)] for each recorded line that is no longer a suspect.
+
+    kind is one of:
+      moved    the same comparison is in the file at another line - move the entry, do NOT take it out;
+      gone     the comparison is not in the file any more - the entry has genuinely stopped applying;
+      unknown  the entry carries no fp= fingerprint, so this run cannot tell moved from gone, and says so with the
+               lines that ARE suspects so the reader can decide in one look.
+    A sentence that says "take the entry out" when the truth is "a different line is now the suspect" destroys the record,
+    and it is the message rather than the reader that has to get this right.
+    """
+    by_fp = {}
+    for l, seg, _o in suspects:
+        by_fp.setdefault(_fp(seg), []).append(l)
+    out = []
+    for line, fp in sorted(stale.items()):
+        if fp and fp in by_fp and all(x == line for x in by_fp[fp]):
+            out.append(('same', line, 'the entry records a flip at line %d and that line is a suspect again, so nothing is '
+                                      'stale here' % line))
+        elif fp and fp in by_fp:
+            where = by_fp[fp]
+            out.append(('moved', line,
+                        'the entry records a flip at line %d, which is no longer a suspect, but the SAME comparison is at '
+                        'line %s now: move the entry to %s and keep the reason - do not take it out'
+                        % (line, ' and '.join(str(x) for x in where), ' and '.join(str(x) for x in where))))
+        elif fp:
+            out.append(('gone', line,
+                        'the entry records a flip at line %d, and this file no longer carries that comparison anywhere: '
+                        'the flip has genuinely gone, so take the entry out' % line))
+        else:
+            here = '; '.join('line %d fp=%s: %s' % (l, _fp(seg), (seg or '')[:60]) for l, seg, _o in suspects[:4]) or 'none'
+            out.append(('unknown', line,
+                        'the entry records a flip at line %d with no fp= fingerprint, so this run cannot tell a flip that '
+                        'moved from one that was deleted; the suspects now are %s. Add fp=<fingerprint> to the entry to '
+                        'make it decidable' % (line, here)))
+    return out
+
+
 def reviewed_cosmetics(path):
     """Line numbers of flips already read and recorded as cosmetic, with their reason, for this file."""
     root = os.path.dirname(QA)
@@ -728,14 +800,14 @@ def reviewed_cosmetics(path):
     if not os.path.exists(p):
         return set()
     want = os.path.basename(path)
-    out = set()
+    out = {}
     for line in open(p, errors='replace'):
         line = line.split('#')[0].strip()
-        m = re.match(r'^(\S+):(\d+)\b', line)      # "file.py:123   the reason, on the same line or the next one"
+        m = re.match(r'^(\S+):(\d+)\b\s*(?:fp=([0-9a-f]{8}))?', line)   # "file.py:123 fp=abcdef12   the reason"
         if not m:
             continue
         if os.path.basename(m.group(1)) == want:
-            out.add(int(m.group(2)))
+            out[int(m.group(2))] = m.group(3)
     return out
 
 
@@ -1046,6 +1118,32 @@ if __name__ == '__main__':
         cases.append((journal_recover(qa=jqa) == [], 'a journal naming a path outside the QA directory restores nothing'))
     finally:
         globals()['JOURNAL'] = saved_journal
+
+    # THE THREE STALE-ENTRY VERDICTS. The sentence is the whole value: "take the entry out" is right when the flip has
+    # gone and destroys the record when the comparison merely moved two lines down, which is what happened twice to dev B
+    # on 2026-12-21. Each case asserts the KIND and the words a reader acts on.
+    _sus = [(10, "'a' in b", 'FAIL x'), (20, "'c' in d", 'FAIL y')]
+    _v = stale_verdicts({99: _fp("'c' in d")}, _sus)
+    cases.append((len(_v) == 1 and _v[0][0] == 'moved' and 'line 20' in _v[0][2]
+                  and 'do not take it out' in _v[0][2],
+                  'a recorded line whose comparison moved says where it went, and says not to delete the entry'))
+    _v = stale_verdicts({99: 'deadbeef'}, _sus)
+    cases.append((len(_v) == 1 and _v[0][0] == 'gone' and 'take the entry out' in _v[0][2],
+                  'a recorded line whose comparison is gone says to take the entry out'))
+    _v = stale_verdicts({99: None}, _sus)
+    cases.append((len(_v) == 1 and _v[0][0] == 'unknown' and 'cannot tell' in _v[0][2] and 'fp=' in _v[0][2],
+                  'an entry with no fingerprint says it cannot tell, and offers the fingerprint to paste'))
+    _v = stale_verdicts({10: _fp("'a' in b")}, _sus)
+    cases.append((len(_v) == 1 and _v[0][0] == 'same' and 'nothing is stale' in _v[0][2],
+                  'a line that is still a suspect is not reported as a stale entry'))
+    _m = cosmetic_mismatches({10: _fp("'other' in b")}, _sus)
+    cases.append((len(_m) == 1 and _m[0][0] == 10 and _m[0][1] != _m[0][2],
+                  'an entry whose line now holds a DIFFERENT comparison is reported, not silently accepted'))
+    cases.append((cosmetic_mismatches({10: None}, _sus) == [],
+                  'an entry with no fingerprint still applies by line'))
+    _v = stale_verdicts({99: _fp("'z' in q")}, [(30, "'z' in q", 'FAIL z')])
+    cases.append((len(_v) == 1 and _v[0][0] == 'moved' and 'line 30' in _v[0][2],
+                  'a flip that moved to a different line in the same file is found by its fingerprint'))
 
     # A CHECKER WITH NO TARGET IS A CHECKER NOTHING HAS SHOWN CAN FAIL, AND THIS IS WHERE THAT HAS TO BITE. prepush
     # catches it a shard later, as "cannot be made to fail" about a file its author has moved on from; four checkers
