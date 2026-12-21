@@ -270,6 +270,16 @@ class MainActivity : ComponentActivity() {
     private val panelLabels = ArrayList<String>()
     /** Last row count the panel logged, so the line is written when the rows change rather than every recomposition. */
     private var panelRowsLogged = -1
+    /**
+     * Each row's stable identity, by the same index, and the identity of the row the selection is on.
+     *
+     * AN INDEX IS NOT A ROW. A reload that replaces the list with the same number of rows - one file staged and another
+     * appearing, a status that re-sorts - leaves panelSel pointing at the same slot and a different file, which is
+     * quieter than pointing past the end: the highlight is on a row, Enter acts, and it acts on the wrong one. The
+     * selection is therefore kept by identity and re-placed when the rows change.
+     */
+    private val panelKeys = ArrayList<String?>()
+    private var panelSelKey: String? = null
     /** The Ctrl+Enter action of each panel row, by the same index: R11a opens a file's hunks from the git panel. */
     private val panelAltActs = ArrayList<(() -> Unit)?>()
     private var panelCount = 0
@@ -312,6 +322,7 @@ class MainActivity : ComponentActivity() {
         }
         panelSel = panelSel.coerceIn(0, n - 1)
         var did = "none"
+        fun settle() { panelSelKey = panelKeys.getOrNull(panelSel) }
         when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> {
                 val was = panelSel
@@ -320,17 +331,19 @@ class MainActivity : ComponentActivity() {
                 // rows that would have received the selection are not on screen yet.
                 if (panelSel == was && panelBusy) panelSay(panelBusyNote()) else if (panelSel != was) panelNote = ""
                 did = if (panelSel == was) "no-move" else "move"
+                settle()
             }
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> {
                 val was = panelSel
                 panelSel = (panelSel - 1).coerceAtLeast(0)
                 if (panelSel == was && panelBusy) panelSay(panelBusyNote()) else if (panelSel != was) panelNote = ""
                 did = if (panelSel == was) "no-move" else "move"
+                settle()
             }
-            KeyEvent.KEYCODE_MOVE_HOME -> { panelSel = 0; panelNote = ""; did = "home" }
-            KeyEvent.KEYCODE_MOVE_END -> { panelSel = (n - 1).coerceAtLeast(0); panelNote = ""; did = "end" }
+            KeyEvent.KEYCODE_MOVE_HOME -> { panelSel = 0; panelNote = ""; did = "home"; settle() }
+            KeyEvent.KEYCODE_MOVE_END -> { panelSel = (n - 1).coerceAtLeast(0); panelNote = ""; did = "end"; settle() }
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE ->
-                if (panelSel < n) { panelNote = ""; panelActs[panelSel].invoke(); did = "act" }
+                if (panelSel < n) { panelNote = ""; settle(); panelActs[panelSel].invoke(); did = "act" }
                 else { panelSay(if (panelBusy) panelBusyNote() else "Nothing selected to act on"); did = "none" }
             KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> { panelNote = ""; goFocus(Focus.EDITOR); did = "close" }
             else -> did = "other"
@@ -2029,7 +2042,15 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             androidx.compose.runtime.SideEffect {
                 val last = panelCount - 1
                 if (last < 0) { if (panelSel != 0) panelSel = 0 }
-                else if (panelSel > last) panelSel = last
+                else {
+                    if (panelSel > last) panelSel = last
+                    // AND THEN BY IDENTITY, which is the case a clamp cannot see: the same count with different rows.
+                    val want = panelSelKey
+                    if (want != null) {
+                        val at = (0 until panelCount).firstOrNull { panelKeys.getOrNull(it) == want }
+                        if (at == null) panelSelKey = null else if (at != panelSel) panelSel = at
+                    }
+                }
                 if (panelRowsLogged != panelCount) {
                     panelRowsLogged = panelCount
                     android.util.Log.i("KeyPort", "panel rows=$panelCount sel=$panelSel " +
@@ -2041,11 +2062,13 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
 
     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     @androidx.compose.runtime.Composable
-    private fun PanelRow(label: String, info: String = "", onAlt: (() -> Unit)? = null, onTap: () -> Unit) {
+    private fun PanelRow(label: String, info: String = "", onAlt: (() -> Unit)? = null, key: String? = null,
+                         onTap: () -> Unit) {
         val idx = panelCount++
         if (idx < panelActs.size) panelActs[idx] = onTap else panelActs.add(onTap)
         if (idx < panelLabels.size) panelLabels[idx] = label else panelLabels.add(label)
         if (idx < panelAltActs.size) panelAltActs[idx] = onAlt else panelAltActs.add(onAlt)
+        if (idx < panelKeys.size) panelKeys[idx] = key else panelKeys.add(key)
         val sel = focus == Focus.PANEL && panelSel == idx
         val bring = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
         androidx.compose.runtime.LaunchedEffect(sel) { if (sel) bring.bringIntoView() }
@@ -2084,7 +2107,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     }
                 }.getOrElse { err = "not a git repo (${it.javaClass.simpleName})"; null }
             }
-            PanelRow("Refresh") { gitTick++ }
+            PanelRow("Refresh", key = "git:refresh") { gitTick++ }
             if (err.isNotEmpty()) Text(err, color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
             if (note.isNotEmpty()) Text(note, color = Pal.dim, fontSize = 11.sp, modifier = Modifier.padding(10.dp))
             val list = changes
@@ -2100,7 +2123,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             // side of it were byte-identical, which reads like a dead row and is really a row that was not there yet.
             // Committing the index does not depend on the list, so this row no longer waits for it.
             if (err.isEmpty()) {
-                PanelRow("Commit staged...", "") {
+                PanelRow("Commit staged...", "", key = "git:commit") {
                     promptInput("Commit message") { msg ->
                         Thread({
                             val said = runCatching { git.commitStaged(remoteFs.cwd, msg.trim()) }.getOrElse { "Failed: ${it.message}" }
@@ -2121,6 +2144,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                         val c = list[i]
                         PanelRow((if (c.isStaged) "+ " else "  ") + c.code.trim().padEnd(2) + " " + c.path,
                             (if (c.isStaged) "Enter unstages the file" else "Enter stages the file") + "   Ctrl+Enter: one hunk",
+                            key = "git:" + c.path,
                             onTap = {
                                 Thread({
                                     val said = runCatching { if (c.isStaged) git.unstage(remoteFs.cwd, c.path) else git.stage(remoteFs.cwd, c.path) }
