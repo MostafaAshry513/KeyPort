@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 503 carry a guard, 259 derived, 244 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1563 rows below, 1074 name a step, 7 say ambiguous with the rows that name the id and no step, 3 say CONFLICT, and 479 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1563 rows below, 1093 name a step, 7 say ambiguous with the rows that name the id and no step, 4 say CONFLICT, and 459 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1245,25 +1245,25 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R15a-VIEW-TEXT | r15a_rows.sh | 102 | asserting | - | - | R15 |
 | R15a-WARM | r15a_rows.sh | 114 | asserting | - | - | R15 |
 | R15a-WIDTH | r15a_rows.sh | 143 | asserting | - | - | R15 |
-| R16a-COLD-MEDIAN | r16_rows.sh | 120 | asserting | - | - | - |
-| R16a-COLD-STATUSBAR | r16_rows.sh | 124 | asserting | - | - | - |
-| R16a-QUICKOPEN | r16_rows.sh | 192 | asserting | - | HIT | F03 |
-| R16a-QUICKOPEN-100 | r16_rows.sh | 196 | manual | - | HIT | - |
-| R16a-QUICKOPEN-CTL | r16_rows.sh | 193 | control | - | HIT | - |
-| R16a-SOAK | r16_rows.sh | 292 | asserting | - | P0 | - |
-| R16a-THEME-CYCLE | r16_rows.sh | 263 | manual | - | - | - |
-| R16a-THEME-CYCLE | r16_rows.sh | 265 | asserting | - | - | - |
-| R16a-THEME-SURVIVE | r16_rows.sh | 272 | manual | - | - | - |
-| R16a-THEME-SURVIVE | r16_rows.sh | 274 | asserting | - | - | - |
-| R16a-THEME-SURVIVE | r16_rows.sh | 276 | asserting | - | - | - |
-| R16a-THEME-SURVIVE | r16_rows.sh | 278 | asserting | - | - | - |
-| R16a-TREE-5000 | r16_rows.sh | 164 | manual | - | - | - |
-| R16a-TREE-5000 | r16_rows.sh | 166 | asserting | - | - | - |
-| R16a-TREE-5000-CTL | r16_rows.sh | 168 | control | - | - | - |
-| R16a-TREE-SCROLL | r16_rows.sh | 242 | manual | - | - | - |
-| R16a-TREE-SCROLL | r16_rows.sh | 244 | asserting | - | - | - |
-| R16a-TREE-SCROLL | r16_rows.sh | 247 | asserting | - | - | - |
-| R16a-TREE-SCROLL-CTL | r16_rows.sh | 249 | control | - | - | - |
+| R16a-COLD-MEDIAN | r16_rows.sh | 120 | asserting | - | - | R16 |
+| R16a-COLD-STATUSBAR | r16_rows.sh | 124 | asserting | - | - | R16 |
+| R16a-QUICKOPEN | r16_rows.sh | 192 | asserting | - | HIT | CONFLICT: F03 and R16 |
+| R16a-QUICKOPEN-100 | r16_rows.sh | 196 | manual | - | HIT | R16 |
+| R16a-QUICKOPEN-CTL | r16_rows.sh | 193 | control | - | HIT | R16 |
+| R16a-SOAK | r16_rows.sh | 292 | asserting | - | P0 | R16 |
+| R16a-THEME-CYCLE | r16_rows.sh | 263 | manual | - | - | R16 |
+| R16a-THEME-CYCLE | r16_rows.sh | 265 | asserting | - | - | R16 |
+| R16a-THEME-SURVIVE | r16_rows.sh | 272 | manual | - | - | R16 |
+| R16a-THEME-SURVIVE | r16_rows.sh | 274 | asserting | - | - | R16 |
+| R16a-THEME-SURVIVE | r16_rows.sh | 276 | asserting | - | - | R16 |
+| R16a-THEME-SURVIVE | r16_rows.sh | 278 | asserting | - | - | R16 |
+| R16a-TREE-5000 | r16_rows.sh | 164 | manual | - | - | R16 |
+| R16a-TREE-5000 | r16_rows.sh | 166 | asserting | - | - | R16 |
+| R16a-TREE-5000-CTL | r16_rows.sh | 168 | control | - | - | R16 |
+| R16a-TREE-SCROLL | r16_rows.sh | 242 | manual | - | - | R16 |
+| R16a-TREE-SCROLL | r16_rows.sh | 244 | asserting | - | - | R16 |
+| R16a-TREE-SCROLL | r16_rows.sh | 247 | asserting | - | - | R16 |
+| R16a-TREE-SCROLL-CTL | r16_rows.sh | 249 | control | - | - | R16 |
 | RCLOSE-ARM | reopen_rows.sh | 146 | manual | - | - | F01 |
 | RCLOSE-ARM | reopen_rows.sh | 166 | asserting | - | - | F01 |
 | RCLOSE-CLEAN | reopen_rows.sh | 209 | manual | - | - | F01 |
@@ -1452,8 +1452,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERMRESIZE1-CTL | qa_touch.sh | 557 | control | - | - | F06 |
 | TERMSCROLL-DOWN | term_scroll_rows.sh | 90 | asserting | - | - | F06 |
 | TERMSCROLL-UP | term_scroll_rows.sh | 95 | asserting | - | - | F06 |
-| TREE | run_f01_f22.sh | 2374 | manual | - | TREE_ROW | - |
-| TREE | run_f01_f22.sh | 2404 | asserting | - | P5 | - |
+| TREE | run_f01_f22.sh | 2374 | manual | - | TREE_ROW | F03 |
+| TREE | run_f01_f22.sh | 2404 | asserting | - | P5 | F03 |
 | TS-COMPLETE | ts_rows.sh | 200 | manual | - | - | - |
 | TS-COMPLETE | ts_rows.sh | 202 | asserting | - | RHIT | - |
 | TS-COMPLETE | ts_rows.sh | 204 | asserting | - | RHIT (proximity) | - |
