@@ -11,14 +11,28 @@
 # WHAT IT NEEDS FROM THE DRIVER: $OUT (where the dumps live), and lib/dump.inc.sh for dump_to(), which is the certified
 # dump - it deletes the device file and the local copy first, so a failed uiautomator run cannot hand back the previous
 # screen. tapt() also uses _anr_tap_text() from lib/anr.inc.sh, so source that first.
+#
+# IT SOURCES lib/text_attrs.inc.sh ITSELF, because every read here goes through it and a driver that had to remember
+# would be a driver that could forget: the read that matters is the one every caller gets.
+. "$(dirname "${BASH_SOURCE[0]}")/text_attrs.inc.sh"
 
 # The whole dump's text attributes, one per line. Returns non-zero when the dump could not be certified, and prints
 # nothing then: a reader that gets an empty string knows the screen was never read.
-screen() { dump_to "$1" || return 1; grep -o 'text="[^"]*"' "$OUT/$1.xml" | sed 's/text="//;s/"$//'; }
+#
+# IT READS THROUGH lib/text_attrs.inc.sh, NOT WITH A GREP OVER text="...". The grep was the defect that library exists to
+# replace, and this include reintroduced it when it was written: `grep -o 'text="[^"]*"'` cannot see a value carrying an
+# escaped newline (it reads one line and stops), and it cannot see a node that publishes its content in content-desc and
+# leaves text empty - which is exactly the terminal pane (run 48951416345's PTY0b.xml holds the whole visible shell screen
+# in content-desc). The library unescapes, keeps both attributes, and writes a sidecar recording which one each line came
+# from, so a cell can say where its text came from instead of implying it.
+#
+# MODE. The default is `text`, which is what the grep did - a claim about what a node DISPLAYS. A driver that wants a
+# surface that may publish either asks for `both` by passing it, and then a content-desc-only node is read too.
+screen() { dump_to "$1" || return 1; text_attrs_read "$OUT/$1.xml" "$OUT/$1.textsrc.txt" "${2:-text}"; }
 
 # The same read under the name lib/ready.inc.sh calls it by. Kept as a name rather than an alias so a driver can see
 # in one grep which of its calls the cold start depends on.
-texts() { screen "$1"; }
+texts() { screen "$1" "${2:-text}"; }
 
 # The editor's status bar: "Ln N, Col M", or empty when the screen has no editor.
 status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
