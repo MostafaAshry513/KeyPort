@@ -139,6 +139,11 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
   NO-SIGNAL. The rule is that a row's gap is reported only when the row's own budget is spent, and any reason
   captured on the way is cleared on success, so a failure that was recovered cannot be quoted later for a row that
   passed.
+- THE BASELINE IS NOT A FLOOR OF OWNED IDS: `step_baseline.txt` is a snapshot of what was unclaimed when it was
+  written, and it contains ids no feature row names at all - EF12, EF13 and MA07 sat in it with "-" in
+  ROW_INDEX's Step cell, so every "new unclaimed" count that drove the population batches was structurally unable
+  to see them. A report that measures only what is above the baseline will never name them; when the question is
+  "what has no owner", read ROW_INDEX's Step column or step_map's unclaimed total, not the delta.
 - WHAT A DECLARATION CONVERSION COSTS, NOT WHAT IT MOVES: `step_map.py --check` counts unclaimed ids, and that
   count is not a measure of the work left. A cell with no bracketed clause declares no criteria at all, so every
   id it lists is unclaimed; claiming them costs one clause per id, and adding a first bracket to such a cell
