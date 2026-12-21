@@ -30,6 +30,20 @@ this table on purpose: an absent declaration is a finding, not a pass.
 
 USAGE  read by mutation_harness.py --helper
 """
+# THE SHAPE BEHIND FOUR OF TODAY'S FAILURES, AND IT IS ONE SHAPE: AN INSTRUMENT THAT REPORTS ON A TREE IT DID NOT
+# MEASURE. Each instance looked like a different bug and each cost a cycle:
+#   - a regex over shell reported 175 findings in a tree with one, because it was not a parse of the shell (this file,
+#     below);
+#   - a self-test read GITHUB_EVENT_PATH and answered about the real event rather than its fixture;
+#   - a check measured a worktree that was not the commit anyone thought, because `git worktree add` said nothing and left
+#     an older checkout;
+#   - a self-test annotated the run with ::error for its own fixtures, so a green check put three stale-baseline entries
+#     on a tree that had none.
+# The general rule, and it is cheap to apply: WHEN A CHECK BOTH SELF-TESTS AND REPORTS, THE TWO STREAMS MUST BE SEPARATE,
+# and a check that reads the environment must be able to say which tree it read. A green result and a result that never
+# looked are indistinguishable until one is made to fail on purpose - so make one fail, and make the instrument print
+# what it measured rather than inferring it from the outcome.
+#
 # A REGEX OVER SHELL IS NOT A PARSE OF SHELL, AND THIS FILE IS WHERE THE COST OF FORGETTING IT WAS PAID. On 21 Dec a
 # sweep for one shape - a lib function that sets a reason variable, called by a caller that captures stdout in a
 # subshell, so the reason is thrown away and the row reports a cause it never read - produced 22 candidates and then 175,
