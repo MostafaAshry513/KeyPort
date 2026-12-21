@@ -920,6 +920,15 @@ def summary(names=None, runner=None, path=None, wall=None):
           % (len(names), len(names) - skipped - len(red) - unmeasured - len(wall_skipped), skipped, tree, unmeasured,
              ', '.join(sorted(UNMEASURABLE_HERE)) if unmeasured else 'none', len(red),
              (': ' + ', '.join(red)) if red else ''))
+    if unmeasured:
+        # A GREEN THAT DOES NOT COVER WHAT IT LOOKS LIKE IT COVERS. On 2026-12-21 this pass printed "139 subject(s), 0 red"
+        # at 10de1fa77 and the host job redded the same tree minutes later on 'every self-test can fail', which is one of
+        # the subjects this pass names above and cannot run. Naming it in a parenthetical was not enough: the verdict read
+        # as the host job's green. So the pass says what it did NOT do in the same breath as what it did, and says who
+        # judges the rest - the same rule as the wall line below, applied to the exclusions that are not about the wall.
+        print('prepush: THIS PASS DID NOT RUN %d subject(s): %s - a green here is the other %d and is not their green; '
+              'the gate host job judges them, and a push that reds there four minutes later is this line, not a surprise'
+              % (unmeasured, ', '.join(sorted(UNMEASURABLE_HERE)), len(names) - unmeasured))
     if wall_skipped:
         # COVERAGE LOST IS SAID OUT LOUD, WITH THE NUMBER. A pass that skipped for the wall and said only "0 red" would be
         # the absent-input-read-as-a-pass shape at the top of the tool chain: the push would go out over subjects nothing
