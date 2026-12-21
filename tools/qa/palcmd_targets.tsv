@@ -58,3 +58,5 @@ replace_bytes_rows.sh	Search: Replace in Files Again (last find/replace)	Search:
 replace_bytes_rows.sh	Search: Undo Last Replace in Files	Search: Undo Last Replace in Files
 revert_rows.sh	File: Revert File to Saved	File: Revert File to Saved
 gitcmd_rows.sh	Git: Log	Git: Log
+gitcmd_rows.sh	Git: Fetch	Git: Fetch
+gitcmd_rows.sh	Git: Status / Changes	Git: Status / Changes
