@@ -45,6 +45,7 @@ alive() { adb shell pidof $PKG >/dev/null; }
 # redirects - so a pane whose screen carries one parsed as if it carried nothing. The lib's reader is quote-aware, prefers
 # text and falls back to content-desc (the pane publishes its screen there), and records which attribute answered.
 node_text() { dump "$1" >/dev/null; text_attrs_node "$OUT/$1.xml" app.keyport.ide.TerminalPane "$OUT/$1.termattr"; }
+markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0); }
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put global window_animation_scale 0
@@ -60,6 +61,13 @@ if ! adb push "$OUT/kp_run.sh" /sdcard/Download/kp_run.sh > "$OUT/tl-push.txt" 2
   row="| TERM-RUN-LOCAL | F5 runs the open script in the local shell | NO-SIGNAL: the fixture could not be pushed to the device, so there was nothing to open (tl-push.txt) | tl-push.txt |"
   echo "$row" >> "$OUT/results.md"; echo "$row"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2
 fi
+# THE FILE IS READ BACK OFF THE DEVICE, because a push that reports success and a file the picker can see are two facts.
+# Run 50798667866's cell said the picker never showed kp_run.sh and could not say whether the file was there; this is the
+# reading that tells a fixture that never landed from a picker that did not list it.
+PRESENT=$(adb shell "test -f /sdcard/Download/kp_run.sh && echo 1 || echo 0" | tr -d '\r')
+[ "$PRESENT" = 1 ] || {
+  row="| TERM-RUN-LOCAL | F5 runs the open script in the local shell | NO-SIGNAL: the fixture is not on the device at /sdcard/Download/kp_run.sh after a push that reported success, so there was nothing for the picker to show | tl-push.txt |"
+  echo "$row" >> "$OUT/results.md"; echo "$row"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2; }
 # THE FILE IS OPENED THE WAY A USER OPENS ONE. The route here was a VIEW intent carrying a content:// URI, started from
 # adb shell, and run 50790880303 measured what it produces: "the document kp_run.sh never appeared in a dump 25s after the
 # VIEW intent". Two mechanisms can produce that and a device dump cannot tell them apart - the shell cannot delegate a URI
@@ -69,8 +77,13 @@ fi
 # through it in the same run. The VIEW-intent question, if it is one, is a question about the app and belongs in a row
 # about the app rather than folded into this one.
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/kp_run.sh >/dev/null 2>&1; sleep 2
-adb shell am force-stop com.google.android.documentsui
+# THE APP SAYS WHETHER IT OPENED A PICKER, AND THAT IS A FACT NO DUMP CARRIES. launchFilePicker (MainActivity.kt:1330)
+# logs "file.picker launched", and returns early with "file.picker ignored, one is already open" when its own state says a
+# picker is still open - which is what a picker killed from under the app leaves behind. A row that reads only the screen
+# cannot tell "the picker opened and did not list the file" from "no picker ever opened".
+markl
 ctrl o; sleep 4
+PICKLOG=$(tail -n +$((LOGMARK + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -E 'file\.picker (launched|ignored|failed)' | tail -1)
 open_failed() { # reason
   row="| TERM-RUN-LOCAL | F5 runs the open script in the local shell | NO-SIGNAL: $1 | tl-open.xml |"
   echo "$row" >> "$OUT/results.md"; echo "$row"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2
@@ -82,7 +95,7 @@ _anr_tap_text "$OUT/tl-open.xml" '^kp_run\.sh$' || {
   dump tl-roots >/dev/null && _anr_tap_text "$OUT/tl-roots.xml" 'Show roots|Open drawer|Navigate up' || true
   dump tl-dl >/dev/null && _anr_tap_text "$OUT/tl-dl.xml" '^Downloads$' || true
   sleep 2; dump tl-open >/dev/null || true
-  _anr_tap_text "$OUT/tl-open.xml" '^kp_run\.sh$' || open_failed "the Open picker never showed kp_run.sh, in Downloads or after switching to it (tl-open.xml is the last screen the picker had)"
+  _anr_tap_text "$OUT/tl-open.xml" '^kp_run\.sh$' || open_failed "the Open picker never showed kp_run.sh, in Downloads or after switching to it; the app's log says: ${PICKLOG:-no file.picker line at all}; the last screen carried: $(grep -o 'text=\"[^\"]*\"' "$OUT/tl-open.xml" 2>/dev/null | sed 's/text=\"//;s/\"$//' | head -12 | tr '\n' '/')"
 }
 sleep 4; dump tl-open >/dev/null || open_failed "no dump after tapping kp_run.sh in the picker"
 grep -q 'kp_run\.sh' "$OUT/tl-open.xml" || open_failed "the picker was tapped but the editor shows no kp_run.sh tab (tl-open.xml)"
