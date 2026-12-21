@@ -402,7 +402,21 @@ object SnippetEngine {
     }
 
     /** One row a completion popup can show for a snippet. */
-    data class SnippetRow(val label: String, val detail: String, val body: String, val plain: String)
+    data class SnippetRow(
+        val label: String, val detail: String, val body: String, val plain: String,
+        /** True for a row from the language's pack, false for a word. A caller publishes snippets only - see [publishPlan]. */
+        val isSnippet: Boolean = false,
+    )
+
+    /**
+     * What a popup should add, and which of the caller's own words it must not add again.
+     *
+     * The merge used to return the server's words as rows as well as the snippets, and both callers publish their own
+     * words first - so every word was offered twice, the second time as a plain-text row whose detail read "snippet: ".
+     * One function owns both halves now: [rows] are the snippet rows to publish, [covered] are the labels the caller
+     * must skip because a snippet already carries that text.
+     */
+    data class PublishPlan(val rows: List<SnippetRow>, val covered: Set<String>)
 
     /**
      * The snippet rows to offer beside a language server's words, for the prefix the user has typed.
@@ -413,19 +427,22 @@ object SnippetEngine {
      * because a short prefix typed in full is a deliberate request for that snippet, and the rows are
      * capped after the merge so a server that returns 200 words cannot hide them.
      */
-    fun completionRows(prefix: String, language: String, serverWords: List<String>, max: Int = 50): List<SnippetRow> {
+    fun publishPlan(prefix: String, language: String, serverWords: List<String>, max: Int = 50): PublishPlan {
         val pack = Snippets.forLanguage(language)
-        val snippetPrefixes = pack.map { it.prefix }.toSet()
         val rows = pack.filter { it.prefix.startsWith(prefix) && it.prefix.isNotEmpty() }
             .sortedWith(compareBy({ it.prefix.length }, { it.prefix }))
-            .map { SnippetRow(it.prefix, it.name, it.body, plainBody(it.body)) }
-        val words = serverWords.asSequence()
-            .filter { it.isNotEmpty() && it.startsWith(prefix, ignoreCase = true) && it !in snippetPrefixes }
-            .distinct()
-            .map { SnippetRow(it, "", it, it) }
-            .toList()
-        return (rows + words).take(max)
+            .take(max)
+            .map { SnippetRow(it.prefix, it.name, it.body, plainBody(it.body), isSnippet = true) }
+        // A WORD THE PACK ALSO HAS IS THE CALLER'S TO DROP, because the caller already holds it and a popup that lists
+        // the same text twice makes the second pick insert a body with no tab stops. The snippet wins.
+        val words = serverWords.filter { it.isNotEmpty() && it.startsWith(prefix, ignoreCase = true) }
+        val snippetPrefixes = rows.map { it.label }.toSet()
+        return PublishPlan(rows, words.filter { it in snippetPrefixes }.toSet())
     }
+
+    /** The snippet rows alone, for a caller that does not need the covered-word set. */
+    fun completionRows(prefix: String, language: String, serverWords: List<String>, max: Int = 50): List<SnippetRow> =
+        publishPlan(prefix, language, serverWords, max).rows
 
     /**
      * The text a snippet body inserts when nothing can start a tab-stop session: placeholders become their

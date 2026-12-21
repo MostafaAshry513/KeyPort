@@ -164,29 +164,30 @@ class SnippetEngineTest {
     }
 
     // ---- the popup merge: snippets beside the server's words, each text once ----
-    @Test fun snippetsComeFirstAndAWordTheSnippetAlsoHasAppearsOnce() {
-        // the server offers the same word a snippet has ("if"), plus two of its own
-        val rows = SnippetEngine.completionRows("if", "shell", listOf("if", "ifconfig", "IFS"))
-        assertEquals("snippet first, then the server's words in its order",
-            listOf("if", "ifconfig", "IFS"), rows.map { it.label })
-        assertEquals("the shared word is offered once, as the snippet", 1, rows.count { it.label == "if" })
-        assertEquals("and it is the snippet row, not a plain word", "if", rows.first().detail)
-        assertEquals("the plain word row carries no detail", "", rows.last().detail)
+    @Test fun aSnippetAndTheWordItSharesComeOutAsOneRow() {
+        // THE CONTRACT CHANGED HERE, deliberately. This case used to assert that completionRows returned the server's
+        // words as rows too ("snippet first, then the server's words in its order"). Both callers publish their own
+        // words first, so that contract made every jedi and tsserver name appear TWICE in the popup - once with its
+        // kind and once as a plain-text row detailed "snippet: ". The assertion was describing the defect. Words are an
+        // input now, and what comes back is the snippet rows plus the labels the caller must not add again.
+        val plan = SnippetEngine.publishPlan("if", "shell", listOf("if", "ifconfig", "IFS"))
+        assertEquals("only the snippet is a row", listOf("if"), plan.rows.map { it.label })
+        assertEquals("and the caller is told to skip its own copy of that word", setOf("if"), plan.covered)
+        assertFalse("a word the pack does not have is not covered", "ifconfig" in plan.covered)
     }
 
     @Test fun theMergeFiltersCapsAndSaysNothingWhenNothingMatches() {
-        assertEquals("a prefix nothing has", emptyList<String>(), SnippetEngine.completionRows("qqq", "shell", listOf("zzzebra")).map { it.label })
-        // the server's words match case-insensitively, as the popup's own scoring does: IFS is offered for "if"
-        assertTrue(SnippetEngine.completionRows("if", "shell", listOf("IFS")).any { it.label == "IFS" })
-        // the cap applies after the merge, so a long server list cannot push the snippets out of the popup
-        val many = (1..80).map { "ifx$it" }
-        val capped = SnippetEngine.completionRows("if", "shell", many, max = 5)
-        assertEquals(5, capped.size)
-        assertEquals("if", capped.first().label)
-        // a server word that does not start with the prefix is not offered
-        assertTrue(SnippetEngine.completionRows("st", "go", listOf("struct", "String")).map { it.label }.contains("struct"))
-        assertTrue("a capitalised word matches a lower-case prefix", SnippetEngine.completionRows("st", "go", listOf("String")).any { it.label == "String" })
-        assertTrue("a word that does not start with the prefix is not offered", SnippetEngine.completionRows("st", "go", listOf("xstruct")).none { it.label == "xstruct" })
+        assertEquals("a prefix nothing has", emptyList<String>(), SnippetEngine.publishPlan("qqq", "shell", listOf("zzzebra")).rows.map { it.label })
+        // a word is never a row now, whatever it starts with - the caller holds it already
+        assertTrue(SnippetEngine.publishPlan("st", "go", listOf("String")).rows.none { it.label == "String" })
+        // the cap applies to the snippet rows: the kotlin pack has twelve and a cap of five keeps five, shortest first
+        val capped = SnippetEngine.publishPlan("", "kotlin", emptyList(), max = 5)
+        assertEquals(5, capped.rows.size)
+        assertEquals("if", capped.rows.first().label)
+        assertEquals("the shell pack has one snippet for 'if', whatever the server returns", 1, SnippetEngine.publishPlan("if", "shell", (1..80).map { "ifx$it" }).rows.size)
+        // the go pack's "struct" snippet covers a server word of the same name
+        assertEquals("a word the pack also has is covered", setOf("struct"), SnippetEngine.publishPlan("st", "go", listOf("struct")).covered)
+        assertTrue(SnippetEngine.publishPlan("st", "go", listOf("struct")).rows.any { it.label == "struct" })
     }
 
     @Test fun aSnippetRowInsertsItsDefaultsAndNeverItsPlaceholders() {

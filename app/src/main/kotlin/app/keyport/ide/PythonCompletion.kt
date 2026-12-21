@@ -66,9 +66,13 @@ class PythonLanguage(private val base: TextMateLanguage, private val filePath: S
             // jedi re-parses the whole file on every keystroke: cap what we send.
             val source = if (full.length > MAX_SOURCE) full.substring(0, MAX_SOURCE) else full
             val result = m.callAttr("complete", source, position.line + 1, full.codePointCount(ls, end), filePath)
-            for (item in result.asList()) {
-                val t = item.asList()
+            val items = result.asList().map { it.asList() }
+            // ONE PLAN FOR BOTH HALVES: which snippets to add, and which of jedi's own words the snippets already carry.
+            // Publishing jedi's list and then the merged list offered every name twice - see SnippetPublishTest.
+            val plan = SnippetEngine.publishPlan(prefix.toString(), Snippets.languageForFile(filePath ?: ""), items.map { it[0].toString() })
+            for (t in items) {
                 val name = t[0].toString()
+                if (name in plan.covered) continue
                 val type = t[1].toString()
                 val desc = t[2].toString()
                 publisher.addItem(
@@ -77,16 +81,11 @@ class PythonLanguage(private val base: TextMateLanguage, private val filePath: S
             }
             // SNIPPETS BESIDE JEDI'S WORDS. Until now the popup only ever showed what the analysis engine
             // returned, so a snippet existed only for a user who already knew its prefix and pressed Tab.
-            // SnippetEngine.completionRows drops a server word that is also a snippet prefix, so the same
-            // text is offered once and as the snippet. The row commits its plain text, not its body: the
-            // popup cannot start a tab-stop session yet, and a body carrying ${1:name} would land in the
-            // file verbatim. The detail marks it as a snippet so it is not mistaken for a jedi result.
-            val words = result.asList().map { it.asList()[0].toString() }
-            for (row in SnippetEngine.completionRows(prefix, Snippets.languageForFile(filePath ?: ""), words)) {
-                publisher.addItem(
-                    SimpleCompletionItem(row.label, "snippet: " + row.detail, prefix.length, row.plain).kind(CompletionItemKind.Text),
-                )
-            }
+            // The plan above drops a jedi word that a snippet also carries - that text is offered once, as the
+            // snippet - and what is published here is snippets only, so nothing is listed twice. The row commits
+            // its plain text, not its body: the popup cannot start a tab-stop session yet, and a body carrying
+            // ${1:name} would land in the file verbatim. The detail marks it as a snippet.
+            publishSnippetRows(publisher, prefix.length, plan.rows)
         } catch (_: Exception) {
             base.requireAutoComplete(content, position, publisher, extraArguments)
         }

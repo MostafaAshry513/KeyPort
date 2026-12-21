@@ -56,10 +56,14 @@ class RemoteCompletionLanguage(
             val p = prefix.toString()
             val t0 = android.os.SystemClock.uptimeMillis()
             val items = c.completionBlocking(uri, position.line, position.column)
+            // the same plan the local path uses: snippets to add, and the words they already carry. It needs the
+            // server's list, so it is built after the request and before anything is published.
+            val plan0 = SnippetEngine.publishPlan(p, Snippets.languageForFile(uri), items.map { it.label })
             val pref = items.filter { matchesPrefix(it, p) }
             val sub = if (p.length >= 2) items.filter { !matchesPrefix(it, p) && matchesSubsequence(it, p) } else emptyList()
             android.util.Log.i("KeyPortLsp", "completion: ${position.line}:${position.column} prefix='$p' raw=${items.size} prefixHits=${pref.size} subseqHits=${sub.size} textLen=${txt.length} ms=${android.os.SystemClock.uptimeMillis() - t0}")
             for (i in (pref + sub).take(50)) {
+                if (i.label in plan0.covered) continue   // the snippet carries this text; publishing both lists it twice
                 // LSP: a textEdit is the authoritative commit - it names the range to replace. typescript-
                 // language-server covers the trigger dot itself (range "." -> newText ".alpha"), so using
                 // insertText alone double-inserts the dot ("foo..alpha"). Translate the edit into sora's
@@ -91,11 +95,7 @@ class RemoteCompletionLanguage(
             // derives its pack from the name it is editing, and taking languageId here would give a .ts over
             // ssh a different pack from the same .ts locally - the same defect one layer down. The row
             // commits plain text because the popup cannot start a tab-stop session yet.
-            for (row in SnippetEngine.completionRows(p, Snippets.languageForFile(uri), items.map { it.label })) {
-                publisher.addItem(
-                    SimpleCompletionItem(row.label, "snippet: " + row.detail, prefix.length, row.plain).kind(CompletionItemKind.Text),
-                )
-            }
+            publishSnippetRows(publisher, prefix.length, plan0.rows)
         } catch (_: Exception) {
             base.requireAutoComplete(content, position, publisher, extraArguments)
         }
