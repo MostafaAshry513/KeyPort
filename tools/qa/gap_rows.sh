@@ -671,9 +671,13 @@ FSREVD="grant revoked at runtime: fs-cat2 holds ${FSREVZ:-no} byte(s) (read exit
 # (tools/qa/gate_entry.json: rows.no_signal_ids GAP-FS-REVOKE, review_by 2026-12-18), and
 # tools/qa/allowance_entry_check.py reds if the two files stop naming the same id or the same date. The aggregate
 # counts this line as ALLOW; without it the gate reds on a NO-SIGNAL row that is already recorded and dated.
-# no-signal allowed: GAP-FS-REVOKE token=no-terminal-node - the row asserts the shell before it types, and when the dump
-# holds no terminal header and no pane node there is no prompt to type into, so nothing was typed and the revoke was not
-# measured. The token names THAT refusal; the empty-fs-cat2 branch below is a different cause and is not covered here.
+# no-signal allowed: GAP-FS-REVOKE token=control-token-missing - after the revoke the row reads fs-cat2 back, and when
+# the ledger holds zero bytes and the control token arrived 0 times there is no reading of the revoke to take: the row
+# says so and measures nothing. The token names THAT refusal, which is the one the renewal below is about and the one
+# run 50623144088 spent - its own cell begins with this token, and the gate entry records it. The no-terminal-node
+# refusal earlier in the row is a different cause and is not covered here. Until this line the token named the other
+# branch: 0aedcb12 gave the empty-fs-cat2 branch its own cause and left the declaration's token pointing at the refusal
+# this row does not reach in practice, which the entry then had no way to agree with.
 # Allowance until 2027-01-07
 # RENEWED 2026-12-17, review_by 2026-12-18 -> 2027-01-07, and not closed, because nothing this row can read tells a
 # refusal from a command that never ran: the ledger holds zero bytes in fs-cat2 and the control token arrived 0 times,

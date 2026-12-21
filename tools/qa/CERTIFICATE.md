@@ -470,8 +470,12 @@ the broken commit.
 Not covered:
 
 - Any step other than F03. The 218 PASS rows named above certify rows, not weight, because no step declares them as clauses.
-- `gap_rows.sh`'s one NO-SIGNAL row (GAP-FS-REVOKE, MANUAL, `review_by 2026-12-21`): the run could not read its own probe.
-  That is a harness read failure and it is recorded as a gap in the gate entry, not as a product finding.
+- `gap_rows.sh`'s one NO-SIGNAL row (GAP-FS-REVOKE, MANUAL, `review_by 2027-01-07`, cause `control-token-missing`): the
+  run could not read its own probe. That is a harness read failure and it is recorded as a gap in the gate entry, not as
+  a product finding.
+- `qa_touch.sh`'s one NO-SIGNAL row (TT4, `review_by 2026-12-27`): the run made no tap, because the anchor it derives from
+  the status bar and the editor was not readable in one dump. That run's row wrote no cause token (the token landed after
+  it, as `no-anchor-node`), so the gate entry records the gap without one and the cause is the declaration's alone.
 - The product's behaviour at any sha other than `0f648853`. The harness sha names the scripts, not the app.
 
 ---
@@ -538,11 +542,12 @@ Limits:
 - The entry populations are solo numbers and this certificate is a gate: gate_walk ran with `GATE_WALK_ONLY` here, so
   `results-gate_walk.sh` holds 15 rows (15 PASS) against the entry's 28. Read an entry's population as its solo run's, and
   the ledger's row count as this run's.
-- `gap_rows.sh`'s one NO-SIGNAL row (GAP-FS-REVOKE, MANUAL, `review_by 2026-12-21`): the row could not read its own probe
-  and it does not yet name which cause stopped it. Its evidence says fs-cat2 is empty with the control token arriving 0
+- `gap_rows.sh`'s one NO-SIGNAL row (GAP-FS-REVOKE, MANUAL, `review_by 2027-01-07`): the row could not read its own probe
+  and it names the cause `control-token-missing`. Its evidence says fs-cat2 is empty with the control token arriving 0
   times, and the app's pid after the revoke is 12179 while the two shells this run started are 8408 and 10376 - a revoke
-  that restarts the app leaves a process that has never opened a shell. The row refuses correctly; naming that cause in the
-  row itself is held on a branch and is not in this tree.
+  that restarts the app leaves a process that has never opened a shell. The row refuses correctly, the empty-fs-cat2
+  branch has carried that token since 0aedcb12, and the gate entry records it as of this commit. The earlier note here
+  said the naming was held on a branch and not in this tree; it was not, and the entry says what the run said now.
 
 Not covered:
 

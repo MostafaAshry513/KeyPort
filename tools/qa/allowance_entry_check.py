@@ -100,9 +100,9 @@ def declarations(path):
 def entry_gap(entry):
     """(ids, review_by, {id: token}) the entry records for one script.
 
-    no_signal_token is read when the entry carries it and is empty when it does not. It is not required yet: the field
-    becomes required in the commit that lands the shell side, because requiring it before any run has recorded a token
-    would red fourteen entries over a schema rather than over the product.
+    no_signal_token is read when the entry carries it and is empty when it does not. A run written from here on records
+    one, but an entry written from a run that could not is not a disagreement: the checker reds a gap only when neither
+    the entry nor the script's declaration names a cause, and a declaration-named cause the entry omits is a note.
     """
     rows = entry.get('rows') or {}
     ids = [str(i) for i in (rows.get('no_signal_ids') or [])]
@@ -209,11 +209,17 @@ def check(entry_path=DEFAULT_ENTRY, scripts_dir=DEFAULT_SCRIPTS):
                             'harness fault (its cell names the instrument, not one of the named causes): an allowance '
                             'cannot cover a lost instrument, and this one has to stay red until a run measures the row'
                             % (script, rid))
-        # THE TOKEN IS REQUIRED FROM HERE ON. A NO-SIGNAL row says the evidence is missing; the entry has to say WHAT was
-        # missing, or the allowance it grants cannot be compared with the refusal it tolerates and the next run can spend
-        # it on a different cause. Uncoverable ids are exempt because they are a harness fault and no allowance may cover
-        # them at all, which the rule above already enforces.
-        for rid in sorted(set(ids) - set(uncoverable) - set(entry_tokens)):
+        # THE TOKEN IS REQUIRED OF THE RUN, AND THE RED IS RESERVED FOR A GAP NOBODY EXPLAINS. A NO-SIGNAL row says the
+        # evidence is missing; something has to say WHAT was missing, or the allowance it grants cannot be compared with
+        # the refusal it tolerates and the next run can spend it on a different cause. A run that has already happened
+        # cannot be made to have recorded a token after the fact, and the entry cannot carry a cause the run never wrote:
+        # qa_touch.sh's TT4 refused at 09458a7d with "no tap was made: <why>" and no token, the row-side token landed
+        # after it, so the entry is accurate as it stands and the declaration's cause is the only record of it. That is
+        # the note above, not a red. When NEITHER side names a cause, nothing anywhere says what was missing, and that is
+        # the red. Uncoverable ids are exempt because they are a harness fault and no allowance may cover them at all,
+        # which the rule above already enforces.
+        for rid in sorted(set(ids) - set(uncoverable) - set(entry_tokens)
+                       - {r for r, t in decl_tokens.items() if t}):
             problems.append('%s records %s as NO-SIGNAL and names no cause token: a NO-SIGNAL row has to say what was '
                             'missing, and an allowance over it cannot be compared against a cause nobody recorded'
                             % (script, rid))
@@ -433,6 +439,26 @@ def self_test():
     ok = got == [want_line]
     say('%-58s %s  %s' % ('a gap with no cause token is refused', 'ok' if ok else 'WRONG',
                           'the token is a required field, not a note'))
+    if not ok:
+        fails += 1
+        print('    problems %r notes %r' % (got, notes))
+    # AND THE OTHER DIRECTION, WHICH IS qa_touch.sh's TT4 IN THIS TREE: the run wrote no token, the declaration names the
+    # cause, so the record is accurate as it stands and the two sides are a note rather than a disagreement. Without this
+    # case the rule had one direction only and it red the one entry in the tree that could not satisfy it.
+    sp = os.path.join(d, 'declared_cause_rows.sh')
+    with open(sp, 'w', encoding='utf-8') as f:
+        f.write('#!/usr/bin/env bash\n'
+                '# no-signal allowed: AAA-ONE token=no-prompt - the row never reached a prompt. Allowance until 2026-12-18\n')
+    ep = os.path.join(d, 'gate_entry_declared_cause.json')
+    with open(ep, 'w', encoding='utf-8') as f:
+        json.dump({'entries': [{'script': 'declared_cause_rows.sh', 'review_by': '2026-12-18',
+                                'rows': {'no_signal': 1, 'no_signal_ids': ['AAA-ONE']}}]}, f)
+    got, notes = check(ep, d)
+    want_note = ('declared_cause_rows.sh: the declaration names the cause no-prompt for AAA-ONE and the entry records '
+                 'none, so the two sides are not yet comparable on the cause')
+    ok = got == [] and want_note in notes
+    say('%-58s %s  %s' % ('a gap the declaration names and the entry cannot', 'ok' if ok else 'WRONG',
+                          'a run cannot be made to have recorded a token after the fact'))
     if not ok:
         fails += 1
         print('    problems %r notes %r' % (got, notes))

@@ -526,7 +526,10 @@
         ],
         "no_signal_ids": [
           "GAP-FS-REVOKE"
-        ]
+        ],
+        "no_signal_token": {
+          "GAP-FS-REVOKE": "control-token-missing"
+        }
       },
       "covers": "certifies 27 measured pass(es) and names 2 judgement(s) it does not certify (GAP-FS-PROMPT-PORT, GAP-FS-DENIED-PORT) and 1 row(s) that measured nothing (GAP-FS-REVOKE) The review date is the allowance's own date: gap_rows.sh renewed GAP-FS-REVOKE's allowance to 2027-01-07 on 2026-12-17 and the script's declaration is authoritative for when the tolerance ends - the entry carried 2026-12-27 from before that renewal, and two files telling a reader two dates is worse than either date.",
       "review_by": "2027-01-07"
