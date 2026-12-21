@@ -15,6 +15,15 @@ WHAT IT DOES
   derived list is named and reds, because a pre-push pass that silently skips a check is the defect this file exists to
   prevent, one level up.
 
+RESUMABLE IN EVERY MODE, AND THAT IS A CLAIM ABOUT THE RECORD, NOT ABOUT THE HANDLER
+  A pass killed at the wall prints INCOMPLETE and leaves a record of the subjects it already proved green; the next call
+  skips those and continues. That is true of a plain `prepush.py`, of `--summary`, of `--push` and of `--from`: they are
+  one pass with one record (in ~/.cache, outside the tree, keyed to this exact tree and this exact pass), and a plain run
+  is not a second, unrecorded way to measure the same set. The record is written after each green subject, not by the
+  handler - the handler's job is to stop the subject that was running so its own traps can put back anything a mutation
+  changed, and to say INCOMPLETE rather than exit like a verdict. A SIGKILL still loses the subject that was running and
+  nothing else, which is what "resumes where it stopped" means here.
+
 PROVED
   --self-test asserts the derived set equals the registry, that nothing is reported missing when nothing is dropped, and
   that a dropped subject is named rather than skipped. The third case is the one that can go red on the bug: it drops a
@@ -75,6 +84,11 @@ def _incomplete(signum, frame):
     child ran, so a mutation the harness had applied stayed in the real file and the next pass refused the tree. Telling
     the child first gives mutation_harness the SIGTERM its own restore is written for.
     """
+    # THE SENTENCE GOES TO THE REAL STDOUT, NOT THE SUBJECT'S BUFFER. summary() wraps each subject in a redirect_stdout, so
+    # a wall that lands while one is running used to write INCOMPLETE into that buffer - which is then thrown away - and the
+    # killed pass said nothing at all, which is the same defect as having no handler. Measured on 2026-12-21: a plain pass
+    # killed at 35s recorded 36 subjects and printed no INCOMPLETE line, because the kill landed inside a subject.
+    out = sys.__stdout__ or sys.stdout
     try:
         import host_all
         stopped = host_all.terminate_live_child()
@@ -82,15 +96,15 @@ def _incomplete(signum, frame):
         stopped = False
     if stopped:
         print('\nprepush: the subject that was running was told to stop before this pass ended, so anything it had '
-              'changed in the tree could be put back by its own traps rather than killed with the pass', flush=True)
+              'changed in the tree could be put back by its own traps rather than killed with the pass', flush=True, file=out)
     done, total = STATE['done'], STATE['total']
     print('\nprepush: INCOMPLETE - the pass did not finish: %d of %d subject(s) recorded at tree %s, %d remaining. '
           'This is NOT a verdict about the tree: no subject has failed, the pass simply ran out of wall. Run it again '
-          'and it resumes where this one stopped.' % (done, total, STATE['tree'], max(0, total - done)), flush=True)
+          'and it resumes where this one stopped.' % (done, total, STATE['tree'], max(0, total - done)), flush=True, file=out)
     if STATE.get('current'):
         print('prepush: stopped inside subject %d of %d, "%s", which had been running %ds when the call ended - a slow subject, '
               'not a wedge, if that number is under its known wall; run it again and it is recorded once it finishes inside a call.'
-              % (STATE['index'], total, STATE['current'], int(time.time() - STATE['started'])), flush=True)
+              % (STATE['index'], total, STATE['current'], int(time.time() - STATE['started'])), flush=True, file=out)
     raise SystemExit(3)
 
 
@@ -560,6 +574,34 @@ def self_test():
                   'one red subject exits non-zero and is named (the shape a tail -1 lost)'))
     cases.append((out.count('PASS  ') == 1 and out.count('FAIL  ') == 1,
                   'a red subject does not turn the others green or hide them'))
+    # THE RUNNING COUNT IS WHAT THE INCOMPLETE SENTENCE READS, so it is held here. When the second subject starts, exactly
+    # one subject is recorded; this read zero before the fix, because the count was taken before the green went into the
+    # set. A count that lags is a resume that looks like it lost the work it had.
+    seen = []
+    rc, out = _quiet(lambda: summary(['a', 'b'], runner=lambda n: (seen.append(STATE['done']), 0)[1]))
+    cases.append((seen == [0, 1],
+                  'the running count is how many subjects are recorded when the next one starts (%r)' % (seen,)))
+    # THE HANDLER IS INSTALLED FOR THE WHOLE RUN, NOT FOR ONE BRANCH. self_test() is reached through _main_locked, which is
+    # the line every mode passes through; with the install inside the --summary branch, a plain pass had no handler at all
+    # and a killed plain pass said nothing and left no record.
+    import signal as _signal
+    cases.append((_signal.getsignal(_signal.SIGTERM) is _incomplete,
+                  'the wall handler is installed for the whole run, so a plain pass says INCOMPLETE too'))
+    # AND IT MUST REACH THE TERMINAL. Every subject runs inside a redirect_stdout, so a wall that lands during one wrote its
+    # sentence into a buffer that is thrown away: measured on 2026-12-21, a plain pass killed at 35s recorded 36 subjects
+    # and printed nothing. The case holds both halves - the sentence is on the real stdout, and it is NOT in the buffer.
+    _real, _cap, _buf = sys.__stdout__, _io.StringIO(), _io.StringIO()
+    sys.__stdout__ = _cap
+    try:
+        with _cl.redirect_stdout(_buf):
+            try:
+                _incomplete(_signal.SIGTERM, None)
+            except SystemExit:
+                pass
+    finally:
+        sys.__stdout__ = _real
+    cases.append(('INCOMPLETE' in _cap.getvalue() and 'INCOMPLETE' not in _buf.getvalue(),
+                  'the wall sentence reaches the real stdout, not the buffer the running subject was captured in'))
     # THE WALL GUARD, BOTH DIRECTIONS. A subject that cannot fit in the wall that is left must be NAMED AND SKIPPED rather
     # than allowed to end the pass unrecorded, and a pass with no wall known must never skip anything - the second case is
     # the permissive direction, and it is the one a wrong default would take.
@@ -800,9 +842,13 @@ def summary(names=None, runner=None, path=None, wall=None):
             for line in buf.getvalue().rstrip().splitlines()[-40:]:
                 print('      ' + line, flush=True)
         else:
-            STATE['done'] = len(green)
             green[n] = time.strftime('%Y-%m-%dT%H:%M:%S')
             elapsed[n] = took
+            # COUNTED AFTER THE SUBJECT IS IN THE SET, NOT BEFORE. This line ran first, so the INCOMPLETE sentence named
+            # one fewer recorded subject than the record held and one more remaining than were left: a resume that
+            # under-reports what it already proved reads as a pass that lost work, and the number is the only thing the
+            # reader has. The self-test's running-count case holds this.
+            STATE['done'] = len(green)
             if runner is None:
                 # WRITTEN AFTER EACH GREEN SUBJECT, because a pass that is killed by a wall keeps what it proved.
                 save_record(green, path, tree, pid, elapsed)
@@ -989,6 +1035,13 @@ def main(argv):
 
 
 def _main_locked(argv):
+    # THE WALL DOES NOT KNOW WHICH FLAG STARTED THE PASS. This handler used to be installed inside the --summary branch
+    # only, so a plain pass - the shape a person runs, and the shape that costs the most to lose - was killed with no
+    # sentence and no record, and "run it again and it is recorded" was false for exactly the runs that needed it. Two
+    # full passes were lost that way on 2026-12-21 before this line moved here. Every mode that runs subjects now passes
+    # through this line first, so every mode that is killed says INCOMPLETE.
+    import signal
+    signal.signal(signal.SIGTERM, _incomplete)
     if '--self-test' in argv:
         return self_test()
     if '--regenerate' in argv:
@@ -1000,8 +1053,6 @@ def _main_locked(argv):
             return 1
         print('prepush: regenerating the tree changed nothing, so it agrees with itself; running every check')
     if '--summary' in argv:
-        import signal
-        signal.signal(signal.SIGTERM, _incomplete)
         gone = missing()
         if gone:
             print('prepush: RED - %d subject(s) in host_all.CHECKS would not run here: %s'
@@ -1054,19 +1105,21 @@ def _main_locked(argv):
               % (len(gone), ', '.join(gone)))
         return 1
     if start:
-        # A CHUNK RUNS EXACTLY ITS CHUNK. host_all.main([]) runs the whole registry, so a resumed pass that called it
-        # would print a start point and then quietly run everything - the same "smaller set than you think" defect this
-        # file exists to stop, pointing the other way. Each subject is invoked on its own, in registry order.
-        for n in names:
-            rc = host_all.main(['--only', n])
-            if rc != 0:
-                print('prepush: RED at %s (chunk started at %s)' % (n, start))
-                return rc
-        print('prepush: chunk %s..end passed %d subject(s); %d before it were run in an earlier chunk'
-              % (start, len(names), skipped))
-        return 0
+        # A CHUNK RUNS EXACTLY ITS CHUNK, AND IT RECORDS WHAT IT PROVES. host_all.main([]) runs the whole registry, so a
+        # chunk that called it would print a start point and then quietly run everything - the same "smaller set than you
+        # think" defect this file exists to stop, pointing the other way. The names are passed to summary() rather than
+        # looped here, because a chunk that wrote no record was a resume with a blind spot: killed at the wall it left
+        # nothing behind, so the next chunk started at the top of its own range and the pass could never be completed by
+        # chunking either. Same wall, same record, same skip line as every other mode.
+        print('prepush: chunk %s..end: %d subject(s), %d before it are not run here' % (start, len(names), skipped))
+        return summary(names)
+    # A PLAIN PASS IS THE RECORDED PASS. This branch used to hand the whole registry to host_all.main([]) in one call,
+    # which has no per-subject result to write down and no place to skip a subject already proved green here - so a plain
+    # pass could not resume at all, and a plain pass is what a person runs. The registry is still host_all's, in host_all's
+    # order, and every subject is still host_all's own entry: summary() runs each one as host_all.main(['--only', n]),
+    # which is the same call the chunk below makes.
     print('prepush: running all %d subject(s) from host_all.CHECKS, in its order' % len(derived()))
-    return host_all.main([])
+    return summary()
 
 
 if __name__ == '__main__':

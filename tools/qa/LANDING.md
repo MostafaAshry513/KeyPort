@@ -35,6 +35,12 @@ anywhere else. Each line is something that actually happened, not a precaution.
 
 - `tools/qa/push.sh <url> <branch>` is the only push path. It runs the offline pass, which is resumable across
   calls that get cut at the wall; a cut pass prints INCOMPLETE and nothing failed.
+- A PLAIN `python3 tools/qa/prepush.py` IS THAT SAME PASS, and it is resumable too. Every mode that runs subjects
+  (plain, `--summary`, `--push`, `--from`) installs the wall handler and records each subject it proves green in
+  `~/.cache/keyport-prepush-record.json`, keyed to this exact tree and this exact pass; the next call skips those and
+  continues. Until 2026-12-21 the handler was installed only in the `--summary` branch and the plain pass ran
+  `host_all.main([])` in one call with no per-subject record, so a plain pass killed at the wall left nothing and two
+  full passes were lost to it. If a pass is cut, run it again - do not start a fresh one and do not switch modes.
 - THE CARRIED-REDS BLOCK MUST SIT ON THE **HEAD** COMMIT. `prepush.py` reads `head_message()` only. Adding it
   to an earlier commit in the range looks right and refuses exactly as if it were missing.
 - The block has to contain each carried subject's NAME and its reason TOKEN verbatim (`now claimed`,
