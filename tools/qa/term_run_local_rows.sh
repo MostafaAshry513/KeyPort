@@ -51,12 +51,21 @@ adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/nul
 for i in 1 2 3; do adb shell input tap 400 600; sleep 1; done
 
 printf 'echo RUN-V1\n' > "$OUT/kp_run.sh"
-adb push "$OUT/kp_run.sh" /sdcard/Download/kp_run.sh >/dev/null 2>&1
-if ! OPEN=$(doc_open_file kp_run.sh text/x-sh 25); then
+# THE FIXTURE IS A STEP WITH ITS OWN EVIDENCE, and the push is no longer silent: `> /dev/null 2>&1` hid the one failure
+# that makes the row unmeasurable, and doc_open_file's first branch would then have named the missing file as the reason.
+if ! adb push "$OUT/kp_run.sh" /sdcard/Download/kp_run.sh > "$OUT/tl-push.txt" 2>&1; then
+  row="| TERM-RUN-LOCAL | F5 runs the open script in the local shell | NO-SIGNAL: the fixture could not be pushed to the device, so there was nothing to open (tl-push.txt) | tl-push.txt |"
+  echo "$row" >> "$OUT/results.md"; echo "$row"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2
+fi
+# THE REASON SURVIVES THE CALL. `OPEN=$(doc_open_file ...)` ran the lib in a command substitution, so DOC_OPEN_WHY was set
+# inside a subshell and thrown away - and doc_open_why then printed its default, "the app never reached the editor", for
+# every failure, including a missing fixture and a read grant that never arrived. That default is what a control leg
+# reported on a green build (one NO-SIGNAL row, no cause). Redirecting the call's output to a file keeps the reason in
+# this shell, so the cell names the failure the lib actually recorded.
+if ! doc_open_file kp_run.sh text/x-sh 25 > "$OUT/tl-open.xml"; then
   row="| TERM-RUN-LOCAL | F5 runs the open script in the local shell | NO-SIGNAL: $(doc_open_why) | tl-open.xml |"
   echo "$row" >> "$OUT/results.md"; echo "$row"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2
 fi
-printf '%s' "$OPEN" > "$OUT/tl-open.xml"
 
 key $F5; sleep 5
 V1=$(node_text tl-v1)
