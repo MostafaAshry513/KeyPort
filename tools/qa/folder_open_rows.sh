@@ -60,7 +60,7 @@ env_precondition kvm adb || { kill $LCPID 2>/dev/null; exit 2; }
 # (dismiss_welcome). The key map carries the one combination the includes name; a table of thirty keys this script never
 # presses would be capability that measures nothing.
 CTRL=113; SHIFT=59
-declare -A K=([a]=29 [b]=30 [e]=33 [up]=19 [down]=20 [left]=21 [right]=22 [enter]=66 [home]=122 [end]=123)
+declare -A K=([a]=29 [b]=30 [e]=33 [o]=43 [up]=19 [down]=20 [left]=21 [right]=22 [enter]=66 [home]=122 [end]=123)
 ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]:-$1}; sleep 1; }
 cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]:-$1}; sleep 1; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
@@ -120,7 +120,7 @@ app_start() { # a cold app with no remembered root: pm clear takes the grant and
 # coordinates: the picker's layout is the system's and it changes between images.
 saf_pick_folder() { # -> 0 when the picker finished on $FOLDER, 1 with PICK_WHY
   PICK_WHY=
-  $ADB shell input keycombination $CTRL $SHIFT 43 >/dev/null; sleep 3   # Ctrl+Shift+O = "File: Open Folder" (MainActivity.kt:347)
+  $ADB shell input keycombination $CTRL $SHIFT ${K[o]} >/dev/null; sleep 3   # Ctrl+Shift+O = "File: Open Folder" (MainActivity.kt:347)
   local i
   for i in $(seq 1 25); do
     dump picker-open >/dev/null

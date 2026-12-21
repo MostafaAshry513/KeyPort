@@ -50,7 +50,6 @@ tools/qa/fold_rows.sh:160:123
 tools/qa/fold_rows.sh:265:66
 tools/qa/fold_rows.sh:276:122
 tools/qa/fold_rows.sh:287:123
-tools/qa/folder_open_rows.sh:122:43
 tools/qa/gap_rows.sh:146:73
 tools/qa/gap_rows.sh:149:73
 tools/qa/gap_rows.sh:221:122
