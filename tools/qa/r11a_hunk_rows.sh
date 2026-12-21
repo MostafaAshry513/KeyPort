@@ -13,6 +13,11 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # The assertions read the server repo (git show HEAD:two.txt, git diff --cached and the file on disk), never the
 # pane's footer text: a footer saying "staged" is not evidence that anything was staged.
 #
+# conditional row: R11A-CTL-PANEL - written only on the control build (EXPECT=stub), where control_assert.py requires it
+# against mutations/stage-whole-file.patch; never due on the fix run, whose own rows are the measurement it guards.
+# conditional row: R11A-CTL-PALETTE - written only on the control build (EXPECT=stub), where control_assert.py requires it
+# against mutations/stage-whole-file.patch; never due on the fix run, whose own rows are the measurement it guards.
+#
 # ROWS NAVIGATE BY THE LABEL THE APP NAMES, NEVER BY COUNTING PRESSES. panelKey logs the row each key acted on
 # (MainActivity.kt:304-308, "panel key ... sel=<from>-><to> of <n> '<label>' -> <did>") and panel_goto reads that label
 # back one step at a time. A row that counts presses asserts a list shape it does not own, and the two lists here are not
