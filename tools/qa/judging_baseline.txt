@@ -41,8 +41,8 @@ python_lsp_selftest.sh           no push-triggered job names it
 qatouch_nocontrol_selftest.sh    no push-triggered job names it
 r12_hover_selftest.sh            no push-triggered job names it
 row_cells_check.py               no push-triggered job names it
-row_dup_check.py                 the host job runs it only as --self-test or --list
-row_population_check.py          the host job runs it only as --self-test or --list
+row_dup_check.py                   its rule needs one run's ledger, which a push does not produce; and its static form - one id declared twice - cannot be told from a legitimate if/else pair without an arm map: 33 sites share an id and an evidence string today and the three opened are all branch pairs, so the static rule reds on correct code until the tree can read arms
+row_population_check.py            its rule compares a script's declarations with ONE RUN's rows, and a push produces no run; it judges in qa-multi and qa-full-gate, where the job fails on it. A static form would need the arm structure of a row script, which this tree does not read
 rt_mc_status_selftest.sh         no push-triggered job names it
 run_commit.py                    no push-triggered job names it
 run_f01_f22.sh                   no push-triggered job names it
