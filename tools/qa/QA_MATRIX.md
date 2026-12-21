@@ -278,19 +278,8 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - tree_rows.sh: 12 of 12 ids named
 - ux1_rows.sh: 8 of 8 ids named
 - ux2_rows.sh: 7 of 7 ids named
-<<<<<<< HEAD
-- 34 scripts emit ids no feature row touches at all (256 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, completion_ime_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, ime_dbg.sh, ime_overlay_rows.sh, indent_sel_rows.sh, lib/env_precondition.inc.sh, md_image_rows.sh, md_link_rows.sh, md_task_rows.sh, merged_flip_rows.sh, pal_rail_rows.sh, picker_initial_uri_probe.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, r11a_newfile_rows.sh, r11a_partial_rows.sh, restore_enc_rows.sh, save_all_rows.sh, tablet_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
+- 33 scripts emit ids no feature row touches at all (253 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, completion_ime_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, ime_dbg.sh, ime_overlay_rows.sh, indent_sel_rows.sh, lib/env_precondition.inc.sh, md_image_rows.sh, md_link_rows.sh, md_task_rows.sh, merged_flip_rows.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, r11a_newfile_rows.sh, r11a_partial_rows.sh, restore_enc_rows.sh, save_all_rows.sh, tablet_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-<<<<<<< HEAD
-Counted at this tree: 48 feature rows naming 499 ids in 971 emissions; the scripts emit 950 ids in 1554 emissions, so 451 ids are named by no feature row and are listed by script above.
-=======
-Counted at this tree: 48 feature rows naming 503 ids in 971 emissions; the scripts emit 950 ids in 1554 emissions, so 447 ids are named by no feature row and are listed by script above.
->>>>>>> 4e5c779a56 (Matrix: F15 claims the four identifier-completion ids, and this is F15's claim)
-=======
-- 34 scripts emit ids no feature row touches at all (257 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, completion_ime_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, ime_dbg.sh, ime_overlay_rows.sh, indent_sel_rows.sh, lib/env_precondition.inc.sh, md_ident_complete_rows.sh, md_image_rows.sh, md_link_rows.sh, md_task_rows.sh, merged_flip_rows.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, r11a_newfile_rows.sh, r11a_partial_rows.sh, restore_enc_rows.sh, save_all_rows.sh, tablet_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
-- The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
-
-Counted at this tree: 48 feature rows naming 502 ids in 992 emissions; the scripts emit 950 ids in 1554 emissions, so 448 ids are named by no feature row and are listed by script above.
->>>>>>> 44b90bb823 (Check: a clause with no population is a red, with four named allowances)
+Counted at this tree: 48 feature rows naming 506 ids in 985 emissions; the scripts emit 950 ids in 1554 emissions, so 444 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->

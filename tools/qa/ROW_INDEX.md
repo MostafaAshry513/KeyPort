@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 503 carry a guard, 259 derived, 244 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1554 rows below, 821 name a step, 21 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 712 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1554 rows below, 845 name a step, 16 say ambiguous with the rows that name the id and no step, 5 say CONFLICT, and 688 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -360,7 +360,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F01-TYPING | run_f01_f22.sh | 881 | asserting | - | - | F01 |
 | F01-WELCOME-CLOSE | run_f01_f22.sh | 862 | manual | - | FRESH_RC (proximity) | - |
 | F01-WELCOME-CLOSE | run_f01_f22.sh | 864 | asserting | - | FRESH_RC (proximity) | - |
-| F03 | run_f01_f22.sh | 2303 | asserting | - | - | - |
+| F03 | run_f01_f22.sh | 2303 | asserting | - | - | F03 |
 | F04-FIND | run_f01_f22.sh | 1909 | asserting | - | - | F04 |
 | F04-FIND-REQUERY | run_f01_f22.sh | 968 | manual | - | RQB1 | - |
 | F04-FIND-REQUERY | run_f01_f22.sh | 970 | asserting | - | RQB2 | - |
@@ -478,12 +478,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 168 | manual | - | - | F14 |
 | F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 182 | manual | - | - | F14 |
 | F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 280 | asserting | - | C0 | F14 |
-| F15-PREVIEW | run_f01_f22.sh | 1593 | asserting | - | - | ambiguous (F15, F16) |
-| F15-SNIPPET | run_f01_f22.sh | 1808 | manual | - | RDLG (proximity) | ambiguous (F15, F16) |
-| F15-SNIPPET | run_f01_f22.sh | 1810 | asserting | - | RDLG (proximity) | ambiguous (F15, F16) |
-| F15-SNIPPET-B | run_f01_f22.sh | 1816 | manual | - | - | ambiguous (F15, F16) |
-| F15-SNIPPET-B | run_f01_f22.sh | 1818 | asserting | - | - | ambiguous (F15, F16) |
-| F16 | run_f01_f22.sh | 1598 | asserting | - | - | - |
+| F15-PREVIEW | run_f01_f22.sh | 1593 | asserting | - | - | CONFLICT: F15 and F16 |
+| F15-SNIPPET | run_f01_f22.sh | 1808 | manual | - | RDLG (proximity) | CONFLICT: F15 and F16 |
+| F15-SNIPPET | run_f01_f22.sh | 1810 | asserting | - | RDLG (proximity) | CONFLICT: F15 and F16 |
+| F15-SNIPPET-B | run_f01_f22.sh | 1816 | manual | - | - | CONFLICT: F15 and F16 |
+| F15-SNIPPET-B | run_f01_f22.sh | 1818 | asserting | - | - | CONFLICT: F15 and F16 |
+| F16 | run_f01_f22.sh | 1598 | asserting | - | - | R02 |
 | F16-PREVIEW-BLOCKS | f16_preview_rows.sh | 93 | asserting | - | - | F16 |
 | F16-PREVIEW-CONTROL | f16_preview_rows.sh | 81 | asserting | - | - | F16 |
 | F16-PREVIEW-ESC | f16_preview_rows.sh | 98 | asserting | - | - | F16 |
@@ -554,7 +554,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | FO-FILE | folder_open_rows.sh | 290 | manual | - | - | F03 |
 | FO-OPEN | folder_open_rows.sh | 273 | asserting | - | - | F03 |
 | FO-OPEN | folder_open_rows.sh | 289 | manual | - | - | F03 |
-| FO-OPEN-CTL | folder_open_rows.sh | 303 | control | - | - | - |
+| FO-OPEN-CTL | folder_open_rows.sh | 303 | control | - | - | F03 |
 | FOCUSCTL | r06_focus_rows.sh | 171 | control | - | FOCUS_OFF | - |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 84 | manual | - | AFG | - |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 90 | asserting | - | AFG | - |
@@ -714,10 +714,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | HF4 | maestro/run_maestro.sh | 200 | asserting | - | - | F06 |
 | HF5 | qa_touch.sh | 755 | manual | - | LB | - |
 | HF6 | qa_touch.sh | 757 | asserting | - | LB | - |
-| IDENT-COMPLETE-CONTROL | md_ident_complete_rows.sh | 111 | asserting | - | - | - |
-| IDENT-COMPLETE-NAME | md_ident_complete_rows.sh | 100 | asserting | - | - | - |
-| IDENT-FIXTURE | md_ident_complete_rows.sh | 73 | asserting | - | DEV | - |
-| IDENT-PATH | md_ident_complete_rows.sh | 90 | asserting | - | DEV (proximity) | - |
+| IDENT-COMPLETE-CONTROL | md_ident_complete_rows.sh | 111 | asserting | - | - | F15 |
+| IDENT-COMPLETE-NAME | md_ident_complete_rows.sh | 100 | asserting | - | - | F15 |
+| IDENT-FIXTURE | md_ident_complete_rows.sh | 73 | asserting | - | DEV | F15 |
+| IDENT-PATH | md_ident_complete_rows.sh | 90 | asserting | - | DEV (proximity) | F15 |
 | IDENTITY | preview_scale.sh | 182 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 77 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 81 | asserting | - | - | - |
@@ -809,7 +809,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MA06 | maestro/run_maestro.sh | 155 | asserting | - | - | F01 |
 | MA06b | maestro/run_maestro.sh | 156 | manual | - | - | - |
 | MA07 | maestro/run_maestro.sh | 163 | asserting | - | - | F08 |
-| MA08 | maestro/run_maestro.sh | 177 | asserting | - | - | - |
+| MA08 | maestro/run_maestro.sh | 177 | asserting | - | - | F03 |
 | MA09 | maestro/run_maestro.sh | 183 | asserting | - | - | R15 |
 | MA10 | maestro/run_maestro.sh | 189 | asserting | - | - | R15 |
 | MB1 | qa_touch.sh | 777 | asserting | - | LB (proximity) | - |
@@ -869,17 +869,17 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PICKER-ONE-LAUNCH | picker_guard_rows.sh | 72 | asserting | - | - | F03 |
 | PICKER-ONE-LAUNCH | picker_guard_rows.sh | 75 | asserting | - | - | F03 |
 | PICKER-RESTORE-STRANDED | picker_guard_rows.sh | 139 | manual | - | - | F03 |
-| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 101 | manual | - | - | - |
-| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 118 | manual | - | - | - |
-| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 120 | asserting | - | - | - |
-| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 124 | manual | - | - | - |
-| PICKER-URI-OPEN | picker_initial_uri_probe.sh | 92 | manual | - | - | - |
-| PICKER-URI-OPEN | picker_initial_uri_probe.sh | 97 | asserting | - | - | - |
-| PICKER-URI-OPEN | picker_initial_uri_probe.sh | 99 | manual | - | - | - |
-| PICKER-URI-USE | picker_initial_uri_probe.sh | 100 | manual | - | - | - |
-| PICKER-URI-USE | picker_initial_uri_probe.sh | 107 | manual | - | - | - |
-| PICKER-URI-USE | picker_initial_uri_probe.sh | 114 | asserting | - | - | - |
-| PICKER-URI-USE | picker_initial_uri_probe.sh | 123 | manual | - | - | - |
+| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 101 | manual | - | - | F03 |
+| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 118 | manual | - | - | F03 |
+| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 120 | asserting | - | - | F03 |
+| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 124 | manual | - | - | F03 |
+| PICKER-URI-OPEN | picker_initial_uri_probe.sh | 92 | manual | - | - | F03 |
+| PICKER-URI-OPEN | picker_initial_uri_probe.sh | 97 | asserting | - | - | F03 |
+| PICKER-URI-OPEN | picker_initial_uri_probe.sh | 99 | manual | - | - | F03 |
+| PICKER-URI-USE | picker_initial_uri_probe.sh | 100 | manual | - | - | F03 |
+| PICKER-URI-USE | picker_initial_uri_probe.sh | 107 | manual | - | - | F03 |
+| PICKER-URI-USE | picker_initial_uri_probe.sh | 114 | asserting | - | - | F03 |
+| PICKER-URI-USE | picker_initial_uri_probe.sh | 123 | manual | - | - | F03 |
 | PREFLIGHT | preview_scale.sh | 63 | asserting | - | - | - |
 | PREFLIGHT | preview_scale.sh | 65 | asserting | - | - | - |
 | PREREQ-SSH | run_f01_f22.sh | 1603 | asserting | - | - | - |
@@ -1238,7 +1238,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R15a-WIDTH | r15a_rows.sh | 143 | asserting | - | - | R15 |
 | R16a-COLD-MEDIAN | r16_rows.sh | 120 | asserting | - | - | - |
 | R16a-COLD-STATUSBAR | r16_rows.sh | 124 | asserting | - | - | - |
-| R16a-QUICKOPEN | r16_rows.sh | 192 | asserting | - | HIT | - |
+| R16a-QUICKOPEN | r16_rows.sh | 192 | asserting | - | HIT | F03 |
 | R16a-QUICKOPEN-100 | r16_rows.sh | 196 | manual | - | HIT | - |
 | R16a-QUICKOPEN-CTL | r16_rows.sh | 193 | control | - | HIT | - |
 | R16a-SOAK | r16_rows.sh | 292 | asserting | - | P0 | - |
@@ -1528,10 +1528,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | UX1-WELCOME-UNTITLED | ux1_rows.sh | 176 | asserting | - | U2 | - |
 | UX1-WELCOME-UNTITLED | ux1_rows.sh | 178 | manual | - | U2 | - |
 | UX1-WELCOME2 | ux1_rows.sh | 183 | manual | - | U2 (proximity) | - |
-| UX2-CHROME | ux2_rows.sh | 199 | asserting | - | - | - |
-| UX2-CLIPARROW | ux2_rows.sh | 251 | manual | - | - | - |
-| UX2-EXITS | ux2_rows.sh | 146 | asserting | - | - | - |
-| UX2-KBSHIFT | ux2_rows.sh | 186 | asserting | - | MOPEN (proximity) | - |
+| UX2-CHROME | ux2_rows.sh | 199 | asserting | - | - | R15 |
+| UX2-CLIPARROW | ux2_rows.sh | 251 | manual | - | - | R15 |
+| UX2-EXITS | ux2_rows.sh | 146 | asserting | - | - | F08 |
+| UX2-KBSHIFT | ux2_rows.sh | 186 | asserting | - | MOPEN (proximity) | R15 |
 | UX2-MENUSCROLL | ux2_rows.sh | 162 | asserting | - | MOPEN | - |
 | UX2-MENUSCROLL | ux2_rows.sh | 164 | manual | - | MOPEN | - |
 | UX2-MENUSCROLL-PRE | ux2_rows.sh | 160 | asserting | - | MOPEN | - |
