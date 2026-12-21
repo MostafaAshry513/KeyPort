@@ -75,6 +75,21 @@ wait_pane() { # dumpname : 0 when the pane title is in the dump, 1 after 20s; se
   done
   return 1
 }
+
+# AND THE KEYS ARE NOT SENT INTO A LIST THAT HAS NOT RENDERED. panelKey clamps panelSel to the rows it has
+# (MainActivity.kt:277-283); GitPanel composes "Refresh" unconditionally (:2009) and composes "Commit staged..." and the
+# file rows only once the status read returns (:2013-2038); Refresh's onAlt is null, so a chord sent before the list lands
+# invokes nothing at all and no pane can appear. Measured on 34e1c144: ten dumps over 20s after the chord, no pane, while
+# the palette and discard routes opened in 2s. So the row waits for the panel's own row for the fixture file and records
+# how long the panel took to show it - a number nobody has measured and every user feels.
+wait_panel_row() { # dumpname : 0 when the panel's own row for the fixture file is in the dump, 1 after 20s; sets ROWWAIT
+  ROWWAIT=0
+  while [ "$ROWWAIT" -lt 20 ]; do
+    sleep 2; ROWWAIT=$((ROWWAIT + 2)); dump "$1"
+    entry_ok "$1" && return 0
+  done
+  return 1
+}
 # A row that can go red on the parser bug this run exists to expose: the list must show a porcelain entry
 # ("  M  two.txt" in the panel, " M two.txt" in the palette), not the text of git's own stderr. When git's warning
 # lines are folded into the stream the app parses, the entry's status code becomes "wa" and its path becomes the rest
@@ -193,37 +208,41 @@ openfile two.txt
 
 # ===== route 1: the git panel, Ctrl+Enter on the changed file, Enter stages the hunk under the view =====
 panel_git() { palcmd "View: Git Panel"; sleep 3; }
-# THE CHORD IS SENT WITH NOTHING BETWEEN IT AND THE OPEN, AND THE ENTRY EVIDENCE IS READ AFTER IT. Two arms have failed
-# this row and each ruled out one cause: run 50730698302 took a dump and a screencap between the open and the keys, and
-# 50735754406 removed that by closing the panel with Esc and opening it again - the chord still opened nothing, while
-# DISCARD-ROUTE, which sends panel_git; j; j; Ctrl+Enter with nothing between, opened the pane in the same run on the same
-# build. The sequence below is now that sequence and no other, so the two arms differ by the product's own branch and by
-# nothing in this script.
-# PANEL-ENTRY MOVES BEHIND THE CHORD, because the dump it needs is the panel's own row and the panel is still there
-# afterwards: if the chord opened the pane, Esc closes it and the panel is back on screen; if it opened nothing, pane1 IS
-# the panel, so its bytes are copied to pan0 rather than dumped twice.
+# THE KEYS FOLLOW THE PANEL'S OWN ROW, NOT THE OPEN. Four arms have failed this row, and 34e1c144 ruled out the last
+# explanation that was not the product's: with the chord sent straight after the open, the pane title never appeared in
+# ten dumps over twenty seconds, while PALETTE-ROUTE and DISCARD-ROUTE opened in two seconds in the same arm on the same
+# build. The reason is in MainActivity.kt: panelKey clamps panelSel to the rows the panel has (:277-283), GitPanel
+# composes "Refresh" unconditionally (:2009) and composes "Commit staged..." and the file rows only once the status read
+# returns (:2013-2038), and Refresh's onAlt is null - so a chord sent before the list lands invokes nothing at all, and
+# no pane can open however long the row waits afterwards. The first open of the panel is the only one that renders
+# before its read returns, which is why only this arm failed.
+# So the row waits for the panel's own row for the fixture file, bounded, and records how long the panel took to show it.
+# If it never appears the row says NO-SIGNAL and names the wait: nothing was sent, so there is nothing to judge.
+# PANEL-ENTRY's evidence is the dump the wait produced; when the chord opens the pane, Esc closes it and the panel is
+# dumped again, because the row's own text is what that row reads.
 # WHAT A DUMP CANNOT SETTLE, MEASURED RATHER THAN ASSUMED: in pan0.xml, pane1.xml and pane3.xml from run 50730698302 the
 # only node carrying focused="true" is the CodeEditor, in all three - including the dump where the pane is open and the
 # panel is covered - and no node in any of them carries selected="true". A dump can say whether the pane opened and
 # nothing else, so no verdict here may rest on where the panel's selection was.
 panel_git
-key j; key j
-centry
-wait_pane pane1 || true; shot r11a-pane-panel
-if has 'stage a hunk' pane1; then
-  key esc; sleep 2; dump pan0; shot r11a-panel
+if wait_panel_row pan0; then
+  key j; key j
+  centry
+  wait_pane pane1 || true; shot r11a-pane-panel
+  if has 'stage a hunk' pane1; then key esc; sleep 2; dump pan0; fi
+  shot r11a-panel
+  PRE1=$(entry_ok pan0 && echo 1 || echo 0)
+  res PANEL-ENTRY "the git panel's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr" "$PRE1" "frame r11a-panel.png; row offers to stage it: $(has 'Enter stages the file' pan0 && echo yes || echo no); git stderr in the dump: $(has 'unable to access' pan0 && echo yes || echo no); the panel showed its own row for the file after ${ROWWAIT}s of loading"
+  if [ "$(has 'stage a hunk' pane1 && echo 1 || echo 0)" = 1 ]; then
+    res PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 1 "frame r11a-pane-panel.png; pane title in dump: yes, after ${PANEWAIT}s of waiting (pane1.xml); the panel's row for the fixture file was on screen before the keys, ${ROWWAIT}s after it opened (pan0.xml, frame r11a-panel.png)"
+  elif [ "$PRE1" = 0 ]; then
+    resn PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 0 "pan0.xml, the dump taken after the chord, carries no panel row for two.txt (frame r11a-panel.png), so this arm cannot say whether the chord reached the panel at all; the pane title never appeared in ${PANEWAIT}s"
+  else
+    res PANEL-ROUTE "Ctrl+Enter on the panel row opened no diff pane: pane1.xml carries no 'stage a hunk' after the chord (frame r11a-pane-panel.png), on the identical keys and waits that opened the discard pane in DISCARD-ROUTE in the same arm (frame r11a-pane-discard.png)" 0 "pane1.xml, dumped every 2s for ${PANEWAIT}s after the chord, never carried a hunk-staging title; the panel's own row for two.txt was on screen before the keys were sent, ${ROWWAIT}s after it opened (pan0.xml, frame r11a-panel.png), so the panel was loaded and up when the chord arrived. Where its selection was, a dump cannot say: no node carries selected=true and the only focused node is the CodeEditor"
+  fi
 else
-  cp "$OUT/pane1.xml" "$OUT/pan0.xml" 2>/dev/null
-  cp "$OUT/r11a-pane-panel.png" "$OUT/r11a-panel.png" 2>/dev/null
-fi
-PRE1=$(entry_ok pan0 && echo 1 || echo 0)
-res PANEL-ENTRY "the git panel's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr" "$PRE1" "frame r11a-panel.png; row offers to stage it: $(has 'Enter stages the file' pan0 && echo yes || echo no); git stderr in the dump: $(has 'unable to access' pan0 && echo yes || echo no)"
-if [ "$(has 'stage a hunk' pane1 && echo 1 || echo 0)" = 1 ]; then
-  res PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 1 "frame r11a-pane-panel.png; pane title in dump: yes, after ${PANEWAIT}s of waiting (pane1.xml); the panel's row for the fixture file was on screen afterwards in pan0.xml (frame r11a-panel.png)"
-elif [ "$PRE1" = 0 ]; then
-  resn PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 0 "pan0.xml, the dump taken after the chord, carries no panel row for two.txt (frame r11a-panel.png), so this arm cannot say whether the chord reached the panel at all; the pane title never appeared in ${PANEWAIT}s"
-else
-  res PANEL-ROUTE "Ctrl+Enter on the panel row opened no diff pane: pane1.xml carries no 'stage a hunk' after the chord (frame r11a-pane-panel.png), on the identical keys and waits that opened the discard pane in DISCARD-ROUTE in the same arm (frame r11a-pane-discard.png)" 0 "pane1.xml, dumped every 2s for ${PANEWAIT}s after the chord, never carried a hunk-staging title; the panel's row for two.txt was on screen afterwards in pan0.xml (frame r11a-panel.png), so the panel was up when the keys arrived. Where the panel's selection was, this dump cannot say: no node in any dump of this arm carries selected=true and the only focused node is the CodeEditor, so the row reports the absence of the pane and nothing about its cause"
+  resn PANEL-ENTRY "the git panel's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr" 0 "the git panel never rendered its own row for two.txt: dumped every 2s for ${ROWWAIT}s after it opened (pan0.xml), so the row had nothing to read and nothing was sent into the panel"
+  resn PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 0 "the chord was never sent: the panel had not rendered its file row in ${ROWWAIT}s (pan0.xml), and a chord sent into a list that holds only Refresh invokes a null action and can open nothing"
 fi
 key n; sleep 1; shot r11a-block1     # the view lands on the first change block
 key enter; sleep 5; shot r11a-staged1
