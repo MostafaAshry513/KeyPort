@@ -44,3 +44,4 @@ R18,2,2,3,"Keyboard-first landscape workflow on one build: a palette command, sw
 R19,1,1,3,"First authorization by finger and a physical keyboard: the SAF folder grant done by a finger on his phone, and every row of R18 repeated on a Bluetooth keyboard - the emulator can measure neither"
 UX1,4.5,2,3,"App chrome: the open-link screen, the welcome tab and its untitled successor, the binary-file guard, the settings panel, and the menu bar with its eleven groups and overflow state"
 UX2,2.5,2,3,"Status bar and menu bar: the on-screen Close, menu group scrolling, the keyboard-shift indicator, the fold arrow in the menu bar band, and chrome height with and without the keyboard"
+F23,3,3,3,"All-files access: the prompt, the denial banner, the grant and its revoke, the manifest permission, and the portrait and landscape layouts around them"
