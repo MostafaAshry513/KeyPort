@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 503 carry a guard, 259 derived, 244 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1563 rows below, 931 name a step, 13 say ambiguous with the rows that name the id and no step, 8 say CONFLICT, and 611 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1563 rows below, 935 name a step, 13 say ambiguous with the rows that name the id and no step, 8 say CONFLICT, and 607 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1344,10 +1344,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SETTINGS-IME-TERM-VIS | stack_restore_rows.sh | 421 | manual | - | TSET (proximity) | F17b |
 | SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 740 | manual | - | PR (proximity) | F17b |
 | SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 742 | asserting | - | PR (proximity) | F17b |
-| SH-1-key | split_rows.sh | 351 | manual | - | - | - |
-| SH-1-ssh | split_rows.sh | 348 | asserting | - | - | - |
-| SH-2 | split_rows.sh | 345 | asserting | - | - | - |
-| SHIM | split_rows.sh | 338 | asserting | - | - | - |
+| SH-1-key | split_rows.sh | 351 | manual | - | - | F06 |
+| SH-1-ssh | split_rows.sh | 348 | asserting | - | - | F06 |
+| SH-2 | split_rows.sh | 345 | asserting | - | - | F06 |
+| SHIM | split_rows.sh | 338 | asserting | - | - | F06 |
 | SP1 | split_rows.sh | 146 | asserting | - | - | - |
 | SP10 | split_rows.sh | 254 | manual | - | - | - |
 | SP11 | split_rows.sh | 182 | asserting | - | - | - |
