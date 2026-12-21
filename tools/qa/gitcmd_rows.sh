@@ -215,6 +215,9 @@ openfile log.txt
 # something the screen does not expose measures the row's own expectation, not the build. The gate is the dump being
 # non-empty, and the commit lines are what the verdict rests on - which is what reds a build whose list drops or
 # reorders them.
+# MEASURES NOW: the commit lines the list renders, against git log on the server. It used to gate on the list's own
+# title ("<n> commits (Enter shows the commit)"), which a dump does not carry - so it measured the row's expectation of
+# a title and said NO-SIGNAL about a screen that had already answered it.
 markl; palcmd "Git: Browse Log (Enter shows commit)"; sleep 4; hidekb; dump glog; shot gitcmd-log
 LNEW=$(line_count glog "$NEWEST")
 LOLD=$(line_count glog "$OLDER")
@@ -387,6 +390,9 @@ else
     $( [ "$(gitcmd_ref_ok "$UNM2" 0)" = 1 ] && [ "$OBJ" = 1 ] && [ "$(gitcmd_logline_ok "$FORCED")" = 1 ] && echo 1 || echo 0 ) \
     "server: refs/heads/unm lines=$UNM2, cat-file -e ${UNMSHA:-none}^{commit} = $OBJ; app log 'deleted-force' x$FORCED; frame gdel_unm2.png"
   # CASE 4: a branch that tracks a remote. The local ref goes, the branch on the bare remote stays, and the app says so.
+  # MEASURES NOW: deleting a MERGED tracking branch, where -d is the delete and the only thing left to say is that the
+  # remote ref stays. It used to run on a trk cut from the unmerged branch, so the app answered the unmerged question
+  # (arm, warn, delete nothing) and the upstream case was never reached.
   delbranch trk
   TRKL=$(SRV for-each-ref refs/heads/trk 2>/dev/null | wc -l)
   TRKR=$(sudo -u qa git --git-dir=/home/qa/gitcmd-remote.git for-each-ref refs/heads/trk 2>/dev/null | wc -l)
@@ -422,6 +428,8 @@ res GITCMD-UNDO-COMMIT "undoing the last commit takes the commit back (count $CN
 
 # CASE 2, a commit that is already on the server. The undo still runs, and it leaves the branch one commit BEHIND its
 # upstream - the divergence the warning is about, counted on the server rather than taken from the app's words.
+# MEASURES NOW: undoing a commit that is really on the server, because the fixture's push lands. It used to run after a
+# non-fast-forward push that never landed, so the case was never reached and the row could only say NO-SIGNAL.
 undo_setup "gitcmd undo pushed GITCMD48" six
 # -f, and only here: this bare remote is the throwaway fixture. The amend rows above rewrote a commit that was already
 # published, so the branch has diverged from origin and a plain push is non-fast-forward - which is how this row came
@@ -490,6 +498,9 @@ fi
 # really failed rather than being made to look as if it had.
 sudo -u qa bash -c 'rm -rf /home/qa/notarepo && mkdir -p /home/qa/notarepo && printf "not a repo\n" > /home/qa/notarepo/plain.txt' >/dev/null 2>&1
 NOTREPO=0; sudo -u qa git -C /home/qa/notarepo rev-parse --show-toplevel >/dev/null 2>&1 || NOTREPO=1
+# MEASURES NOW: the document a failing command opens, in a folder the app has really moved to. It used to assume the
+# browse palette had moved it, so it measured git log SUCCEEDING in the repository and read that success document as a
+# missing failure document.
 # THE FOLDER IS NAMED ABSOLUTELY AND THE MOVE IS READ BACK. The browse palette is a cd: a bare "notarepo" resolves
 # against the folder the app is already in (/home/qa/gitcmd), so on build 50671819425 the cd failed, the working folder
 # never left the repository, git log SUCCEEDED, and the row read a success document and called it a missing failure
