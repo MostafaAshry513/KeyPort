@@ -16,6 +16,8 @@
 # (tools/qa/mutations/local-run-off.patch), where the row must come back RED.
 APK=$1; OUT=${2:-tl-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
 mkdir -p "$OUT"; : > "$OUT/results.md"
+. "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+stamp_provenance || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
 adb logcat -c

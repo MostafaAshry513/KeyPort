@@ -48,6 +48,8 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/panel.inc.sh"     # ensure_panel/ensure_hidden: the terminal panel is a toggle, so read it
 . "$(dirname "$0")/lib/env_precondition.inc.sh"
 anr_suppress "$OUT" setup || true
+. "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+stamp_provenance || true
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 
 # THE LEDGER CANNOT BE EMPTY, WHATEVER WAY THIS SCRIPT ENDS. Run 50773545175's partial job (156682114947) produced no
