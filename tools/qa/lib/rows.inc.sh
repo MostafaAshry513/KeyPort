@@ -29,6 +29,15 @@ CRASH_WHY=${CRASH_WHY:-}
 # emitter instead. An unused hook is a guess about the future; if a caller ever needs more than the state, it comes
 # back with that caller.
 
+# A resn ROW IS MANUAL IN THE VERDICT COLUMN AND NO-SIGNAL IN ITS EVIDENCE, AND THAT IS NOT A CONTRADICTION - IT IS TWO
+# COLUMNS OF ONE ROW, AND IT IS WHY THE LEDGER AND THE GATE ENTRY DISAGREE ABOUT THE SAME RUN. The emitter sets the status
+# column to MANUAL (never PASS: a row that could not measure has not measured anything) and writes "NO-SIGNAL: <token>;
+# ..." at the front of the evidence cell. The ledger's record keeps the verdict column, so a NO-SIGNAL row appears there
+# as MANUAL; gate_entry.json's no_signal_ids is read from the evidence marker, so the same row appears there as a gap.
+# Both are right. A reader that compares the two files directly will see one row in two buckets and conclude one of them
+# is wrong - it is not, and the way to tell them apart is the marker, not the verdict. The row's cause token is the word
+# after the marker, which is also what ledger_collect.py now carries as `cause` and what an entry records as
+# rows.no_signal_token. gap_rows.sh:54 carries its own copy of this emitter, so the same split holds there.
 resn() { local r=MANUAL
   # THE 3-ARGUMENT FORM IS AN ARITY, NOT A GUESS FROM AN EMPTY CELL. Of the copies this emitter replaces, 35 are called as
   # `resn ID FEATURE REASON` - their own third argument is the reason - while this body takes ID FEATURE OK EVIDENCE and

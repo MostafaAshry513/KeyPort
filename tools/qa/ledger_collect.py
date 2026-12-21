@@ -77,7 +77,15 @@ ATTEMPTS = 3
 RETRY_BACKOFF = 2.0
 # The seam the self-test uses to drive the retry without waiting for it.
 SLEEP = time.sleep
-TESTED_BUILD = re.compile(r'Tested build: run (\d+)')
+# THE HEADER'S OWN WORDS, IN BOTH SHAPES IT HAS BEEN WRITTEN IN. It used to be "Tested build: run <id>"; it is now
+# "Tested build: product <sha>, build run <id>, harness <sha>, run <id>". The narrow regex matched neither the new build
+# run nor the harness, so a record fell through to run['head_sha'] - the tip of the ref at dispatch time, which is not
+# what the job checked out - and then looked like provenance while naming a commit the run never measured. Run
+# 50623144088 is the instance: its records carry 93843ade, the branch tip when it was dispatched, while the entry it
+# certifies names 1267006f, and 1267006f is the commit whose gap_rows.sh is the blob the entry cites.
+TESTED_BUILD = re.compile(r'Tested build:.*?\bbuild run (\d+)')
+TESTED_BUILD_OLD = re.compile(r'Tested build: run (\d+)')
+TESTED_HARNESS = re.compile(r'Tested build:.*?\bharness ([0-9a-f]{7,40})')
 
 # The workflows whose artifacts carry row tables. Extend it when a new rows workflow lands; the count of
 # skipped runs per workflow is printed at the end so an omission is visible instead of silent.
@@ -327,6 +335,13 @@ def no_signal_cause(evidence):
     return m.group(1) if m.group(1) in NO_SIGNAL_TOKENS else ''
 
 
+def tested_build(text):
+    """(build_run, harness) as the results header names them, either shape, empty when it names neither."""
+    m = TESTED_BUILD.search(text) or TESTED_BUILD_OLD.search(text)
+    h = TESTED_HARNESS.search(text)
+    return (m.group(1) if m else '', h.group(1) if h else '')
+
+
 def collect(repo, ledger, days, workdir, dry_run, log, workflows=ROW_WORKFLOWS):
     since = (datetime.datetime.now(datetime.timezone.utc)
              - datetime.timedelta(days=days)).strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -381,8 +396,10 @@ def collect(repo, ledger, days, workdir, dry_run, log, workflows=ROW_WORKFLOWS):
                             if not rows:
                                 continue
                             parsed_files += 1
-                            m = TESTED_BUILD.search(text)
+                            m = TESTED_BUILD.search(text) or TESTED_BUILD_OLD.search(text)
                             build_run = m.group(1) if m else ''
+                            hm = TESTED_HARNESS.search(text)
+                            harness = hm.group(1) if hm else ''
                             # The sha that matters is the tree the rows were measured on. A QA run measures an
                             # APK built by another run, so when results.md names that run, its head_sha is the
                             # tree; the QA run's own head_sha is recorded beside it rather than instead of it.
@@ -412,6 +429,11 @@ def collect(repo, ledger, days, workdir, dry_run, log, workflows=ROW_WORKFLOWS):
                                 cause = no_signal_cause(ev)
                                 if cause:
                                     rec['cause'] = cause
+                                # THE COMMIT THE JOB CHECKED OUT, WHICH IS THE ONE AN ENTRY MAY NAME. head_sha is the
+                                # tip of the ref at dispatch and the two differ whenever the branch moved between the
+                                # two, so this is recorded when the artifact says it rather than inferred from a ref.
+                                if harness:
+                                    rec['harness'] = harness
                                 if build_run:
                                     rec['build_run'] = build_run
                                     rec['head_sha'] = run['head_sha']
@@ -639,6 +661,10 @@ def self_test():
          len([r for r in parse_rows(resn) if r[1] == 'MANUAL' and r[2] == 'NO-SIGNAL']), 2),
         ('the evidence cell travels out of the reader',
          len([r for r in parse_rows(resn) if r[3].startswith('NO-SIGNAL:')]), 2),
+        ('the new header yields the build run', tested_build('Tested build: product ae2c2203e918202b3bec9e413c9ec1cb58697238, build run 49926223227, harness 37200589d13a3928b0514bbddc899273573fd5f2, run 50458056024')[0], '49926223227'),
+        ('the new header yields the commit the job checked out', tested_build('Tested build: product ae2c2203e918202b3bec9e413c9ec1cb58697238, build run 49926223227, harness 37200589d13a3928b0514bbddc899273573fd5f2, run 50458056024')[1], '37200589d13a3928b0514bbddc899273573fd5f2'),
+        ('the older header still yields its build run', tested_build('Tested build: run 12345')[0], '12345'),
+        ('a header with no harness names none', tested_build('Tested build: run 12345')[1], ''),
         ('the cause a row names travels with its record',
          no_signal_cause('NO-SIGNAL: control-token-missing; fs-cat2 is empty'), 'control-token-missing'),
         ('a row that names no cause carries none',
