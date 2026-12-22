@@ -2329,6 +2329,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         val headerPrefix = when (palMode) { PalMode.COMMANDS -> "> "; PalMode.SEARCH -> "/ "; PalMode.REMOTE -> "sftp "; PalMode.RFILES -> "rfile "; PalMode.RGREP -> "rgrep "; PalMode.INPUT -> "$inputPrompt: "; PalMode.GIT -> "git "; PalMode.LIST -> "> "; PalMode.PROBLEMS -> "problems "; else -> "" }
         PaletteView(headerPrefix, query, querySelected, hint, palRows.map { it.label }, paletteSel, onRowTap = { i ->
             paletteSel = i
+            paletteCommit("tap", i)
             val r = palRows.getOrNull(i)
             if (r != null && r.stay) r.run() else { goFocus(palReturn); r?.run?.invoke() }
         }, onClose = { goFocus(palReturn) })
@@ -5702,7 +5703,30 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         }, 300)
     }
 
+    /**
+     * A COMMITTED PALETTE ROW SAYS WHICH ROW IT WAS, AND A COMMIT THAT TOOK NO ROW SAYS THAT TOO.
+     *
+     * No dump in this app carries which palette row is selected, so on 1e0de47b a row opened the palette, saw
+     * "Run: Run Current File (server terminal)    F5" on screen, pressed Enter, and nothing happened - and nothing in
+     * the log could say whether the commit took a row, took no row, or never arrived at all. The side panel got this
+     * line first (see panelKey); this is the palette's.
+     *
+     * Enter and a tap both come through here, because a tap is a commit too: a row that logged the keyboard and not
+     * the tap would leave the next reader exactly where this one started. Logging only - the index, the row count and
+     * the row's own label, which is what a reader needs to tell "wrong row" from "no row".
+     */
+    private fun paletteCommit(where: String, i: Int) {
+        val row = palRows.getOrNull(i)
+        android.util.Log.i("KeyPort", "palette $where mode=$palMode index=$i of ${palRows.size} " +
+            (if (row == null) "row=<none> committed=nothing reason=no-row-at-index"
+             else "row='${row.label}' committed=row"))
+    }
+
     private fun paletteKey(event: KeyEvent) {
+        // A HANDLER THAT IS NEVER ENTERED SAYS NOTHING, WHICH IS THE SAME SILENCE ONE LEVEL DOWN. dispatchKeyEvent logs
+        // every key it is given (dpad-key) and then routes a key with focus=PALETTE here at the palette branch, so this
+        // line is what tells "the activity never saw the key" from "the activity saw it and this handler did not run".
+        android.util.Log.i("KeyPort", "palette key code=${event.keyCode} action=${event.action} mode=$palMode rows=${palRows.size} index=$paletteSel")
         if (palMode == PalMode.REMOTE && remoteKey(event)) return
         val last = (palRows.size - 1).coerceAtLeast(0)
         // Ctrl+A/C/X/V on the query itself. These are the only Ctrl chords the palette owns besides Ctrl+P and
@@ -5740,6 +5764,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 }
                 if (palMode == PalMode.RGREP && query != searchedQuery) { runRemoteGrep(); return }
                 if (palMode == PalMode.SEARCH && query != searchedQuery) { runSearch(); return }
+                paletteCommit("enter", paletteSel)
                 val r = palRows.getOrNull(paletteSel)
                 if (r != null && r.stay) { r.run(); return }
                 // palReturn is the pane the palette was opened from. Enter used to hardcode the editor, so a command
