@@ -93,6 +93,11 @@ row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma 
 # row_flatten() LIVES IN row_cell_text.inc.sh, because rows.inc.sh's resn needs the same sanitiser and must not
 # inherit res() and resm() to get it. Sourced here so every script that sources this file keeps the function.
 . "$(dirname "${BASH_SOURCE[0]}")/row_cell_text.inc.sh"
+# THE INPUT WATCH TRAVELS WITH THE WRITER, so a script gets it by sourcing the writer it already sources. It shadows
+# `adb` and passes everything through unchanged except `shell input`, which it records and - when the device refuses to
+# parse it - hands to res() below as an instrument fault. See lib/input_checked.inc.sh for why 931 call sites are not
+# edited one by one, and for the transparency this owes them.
+. "$(dirname "${BASH_SOURCE[0]}")/input_checked.inc.sh"
 
 # EVERY EMITTER MARKS ITS OWN ROW. A script that wants the written-ids set defines mark_written after sourcing this file; one that
 # does not gets the no-op in row_cell_text.inc.sh, which is where it is defined and the only place it is defined. The writers
@@ -155,6 +160,16 @@ row_post_write() {
 }
 
 res() { # id feature ok evidence
+  # A ROW WHOSE OWN KEYSTROKES THE DEVICE REFUSED HAS NOT MEASURED ANYTHING. lib/input_checked.inc.sh sets this when an
+  # `adb shell input` came back 255 with the device's parse exception: no event was sent, so whatever the row read
+  # afterwards is a screen nobody keyed. It outranks every other branch here because the command, the rc and the device's
+  # own words are the whole finding, and a verdict without them is the silence this file exists to end.
+  if [ -n "${INPUT_REFUSED_WHY:-}" ]; then
+    row_flatten "$1"; local ir0=$ROWCELL
+    row_flatten "$2"; local fr0=$ROWCELL
+    row_flatten "$INPUT_REFUSED_WHY (${INPUT_REFUSED})"; local er0=$ROWCELL
+    echo "| $ir0 | $fr0 | NO-SIGNAL | $er0 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL"; mark_written "$1"; row_post_write; return
+  fi
   # A ROW AFTER A COLD START THAT NEVER ARRIVED HAS NO READING. fresh() sets FRESH_FAILED when it gives up, and this turns
   # it into NO-SIGNAL rather than a verdict about a screen that was never ready - the caller does not have to remember to
   # check, which is the whole reason the guard lives in the emitter.
