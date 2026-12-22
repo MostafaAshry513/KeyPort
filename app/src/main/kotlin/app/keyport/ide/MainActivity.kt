@@ -978,7 +978,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             toast("Save first (Ctrl+S), the server copy is older"); return
         }
         val bps = doc.breakpoints.toList()
-        if (rp != null) { debugRun(Pdb.command(rp, bps), rp.substringBeforeLast('/', "/").ifEmpty { "/" }, rp); return }
+        if (rp != null) { debugRun(Pdb.command(rp, bps), rp.substringBeforeLast('/', "/").ifEmpty { "/" }, rp, "remote"); return }
         val text = doc.content.toString()
         toast("Copying to the server and starting pdb...")
         Thread {
@@ -986,7 +986,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 val dir = remoteRunDir()
                 val dest = "$dir/" + runFileName(doc)
                 remoteFs.write(dest, text)
-                runOnUiThread { debugRun(Pdb.command(dest, bps), dir, dest) }
+                runOnUiThread { debugRun(Pdb.command(dest, bps), dir, dest, "local") }
             } catch (e: Throwable) {
                 android.util.Log.i("KeyPort", "debug.pdb fail reason=copyfail file='${doc.name}' msg=${e.message}")
                 runOnUiThread { toast("Could not copy to the server: ${e.message}") }
@@ -1031,7 +1031,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     /** Set once the first (Pdb) prompt appears: before it, keys must not end the debug session (pdb is still starting). */
     private var debugSawPrompt = false
 
-    private fun debugRun(cmd: String, cwd: String, file: String) {
+    private fun debugRun(cmd: String, cwd: String, file: String, src: String) {
         if (runInTerminal(cmd, cwd)) {
             debugTerm = term; debugSawPrompt = false; debugFile = file
             // THE PROMPT IS WATCHED FOR, not waited for on a keypress: pdb prints its prompt into the terminal on its
@@ -1044,10 +1044,15 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             // exposed), so any number printed here would be a different process than the debugger. A field that says
             // none is a fact a row can assert; a guessed pid is a lie the row would trust.
             val t = term
-            android.util.Log.i("KeyPort", "debug.pdb start file='$file' cwd='$cwd' transport=${if (t?.isConnected == true) "ssh" else "local"} target='${t?.title ?: "none"}' bps=${bpsOf(cmd)} pid=none")
+            // src= IS WHERE THE DOCUMENT CAME FROM, transport= IS WHICH TERMINAL CARRIED THE COMMAND, and they are
+            // different questions: a local Python file is copied to the server cache and debugged there (this device
+            // carries no python3 - see Tasks.localRunnerWhy), so src=local can land on transport=ssh. Reading only
+            // transport= made a local document look like it had taken the remote path; src= says which side it started
+            // on and file= says where it landed.
+            android.util.Log.i("KeyPort", "debug.pdb start src=$src file='$file' cwd='$cwd' transport=${if (t?.isConnected == true) "ssh" else "local"} target='${t?.title ?: "none"}' bps=${bpsOf(cmd)} pid=none")
             toast("pdb: F10 next, F11 step, Shift+F11 return, F6 continue, Shift+F6 quit")
         } else {
-            android.util.Log.i("KeyPort", "debug.pdb fail reason=noterminal file='$file'")
+            android.util.Log.i("KeyPort", "debug.pdb fail reason=noterminal src=$src file='$file' cwd='$cwd'")
         }
     }
 
