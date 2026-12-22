@@ -41,6 +41,34 @@ cshift(){ adb shell input keycombination $CTRL $SHIFT "${K[$1]}"; sleep 1; }
 # reached runCurrentFile. The palette's own command "Run: Run Current File (server terminal)" (MainActivity.kt:579) calls
 # the same function and it ran the file perfectly. So this row measures the local runner through the route that reaches
 # it, and the swallowed key gets a row of its own (term_f5_rows.sh) where it can be named instead of hiding here.
+_menubar_xy() { # <dump.xml> -> "x y" for the top-most node whose text is exactly Run
+  python3 - "$1" <<'PYX'
+import re, sys
+x = open(sys.argv[1], errors="ignore").read() if len(sys.argv) > 1 else ""
+best = None
+for m in re.finditer(r"<node [^>]*>", x):
+    n = m.group(0)
+    t = re.search(r' text="Run"', n)
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if t and b:
+        a = list(map(int, b.groups()))
+        cy = (a[1] + a[3]) // 2
+        if best is None or cy < best[0]:
+            best = (cy, (a[0] + a[2]) // 2, cy)
+if best:
+    print(best[1], best[2])
+PYX
+}
+menurun() { # <name> : open the top menu bar's Run menu and choose Run Current File; fail if the item is not offered
+  local xy
+  dump "$1a" >/dev/null || return 1
+  xy=$(_menubar_xy "$OUT/$1a.xml")
+  [ -n "$xy" ] || return 1
+  adb shell input tap $xy; sleep 2
+  dump "$1b" >/dev/null || return 1
+  _anr_tap_text "$OUT/$1b.xml" '^Run Current File' || return 1
+  sleep 1
+}
 palrun() { # dumpname : open the palette, type the command, and press Enter only when the palette offers it
   cshift p; sleep 2; txt "Run Current File"; sleep 2
   dump "$1" >/dev/null || return 1
@@ -128,24 +156,27 @@ grep -q 'kp_run\.sh' "$OUT/tl-open.xml" || open_failed "the picker was tapped bu
 ctrl j; sleep 3
 ctrl j; sleep 1
 markl
-palrun pal-run1 || {
-  row="| TERM-RUN-LOCAL | the local runner runs the open script | NO-SIGNAL: the palette did not offer 'Run Current File' after Ctrl+Shift+P, so nothing was run (pal-run1.xml) | pal-run1.xml |"
+menurun pal-run1 || {
+  row="| TERM-RUN-LOCAL | the local runner runs the open script | NO-SIGNAL: the Run menu did not offer 'Run Current File' after Ctrl+Shift+P, so nothing was run (pal-run1.xml) | pal-run1.xml |"
   echo "$row" >> "$OUT/results.md"; echo "$row"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2; }
-sleep 5
-ctrl j; sleep 3
-V1=$(node_text tl-v1)
+sleep 8
+V1=""
+for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do V1=$(node_text tl-v1); printf "%s\n" "$V1" | grep -qxF RUN-V1 && break; sleep 1; done
+if ! printf "%s\n" "$V1" | grep -qxF RUN-V1; then
+  row="| TERM-RUN-LOCAL | the local runner runs the open script | NO-SIGNAL: the first run printed nothing the row could read within 10 s of the Run command (tl-v1.txt, tl-v1.xml) | tl-v1.xml |"
+  echo "$row" >> "$OUT/results.md"; echo "$row"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2
+fi
 # Replace the buffer IN THE EDITOR, so the second run cannot be satisfied by the file the first run wrote - and so the edit
 # cannot land in the shell, which is what it did when this was typed after Ctrl+J (tl-v2.txt held "keyport$ echo RUN-V2").
 ctrl j; sleep 1
 ctrl a; sleep 1; txt "echo RUN-V2"; sleep 1
-palrun pal-run2 || {
-  row="| TERM-RUN-LOCAL | the local runner runs the open script | NO-SIGNAL: the palette did not offer 'Run Current File' for the second run, so the edited buffer was never run (pal-run2.xml) | pal-run2.xml |"
+menurun pal-run2 || {
+  row="| TERM-RUN-LOCAL | the local runner runs the open script | NO-SIGNAL: the Run menu did not offer 'Run Current File' for the second run, so the edited buffer was never run (pal-run2.xml) | pal-run2.xml |"
   echo "$row" >> "$OUT/results.md"; echo "$row"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2; }
 sleep 5
-ctrl j; sleep 3
 V2=$(node_text tl-v2)
 printf '%s\n' "$V1" > "$OUT/tl-v1.txt"; printf '%s\n' "$V2" > "$OUT/tl-v2.txt"
-res TERM-RUN-LOCAL "the Run command on a local .sh runs it in the local shell, and the second run runs the EDITED buffer (driven from the palette's 'Run: Run Current File', the same runCurrentFile F5 calls, because F5 does not reach it on this build - that is term_f5_rows.sh's row and not this one; the buffer was edited in the editor between the runs) (first run: RUN-V1 $(printf '%s\n' "$V1" | grep -qxF RUN-V1 && echo yes || echo no); second run: RUN-V2 $(printf '%s\n' "$V2" | grep -qxF RUN-V2 && echo yes || echo no), which a stale copy cannot print)" "$(printf '%s\n' "$V2" | grep -qxF RUN-V2 && echo 1 || echo 0)" "tl-v1.txt tl-v2.txt pal-run1.xml pal-run2.xml"
+res TERM-RUN-LOCAL "the Run command on a local .sh runs it in the local shell, and the second run runs the EDITED buffer (driven from the top menu bar's Run > Run Current File (server terminal), the same runCurrentFile F5 calls, because F5 does not reach it on this build - that is term_f5_rows.sh's row and not this one; the buffer was edited in the editor between the runs) (first run: RUN-V1 $(printf '%s\n' "$V1" | grep -qxF RUN-V1 && echo yes || echo no); second run: RUN-V2 $(printf '%s\n' "$V2" | grep -qxF RUN-V2 && echo yes || echo no), which a stale copy cannot print)" "$(printf '%s\n' "$V1" | grep -qxF RUN-V1 && printf '%s\n' "$V2" | grep -qxF RUN-V2 && echo 1 || echo 0)" "tl-v1.txt tl-v2.txt pal-run1b.xml pal-run2b.xml"
 
 kill $LCPID 2>/dev/null
 echo; cat "$OUT/results.md"; echo "results: $OUT/results.md"
