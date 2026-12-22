@@ -2523,7 +2523,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_F6) { focusNextPart(if (event.isShiftPressed) -1 else 1); return true }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
             KeyEvent.KEYCODE_F12 -> { if (event.isShiftPressed) lspReferences() else lspDefinition(); return true }
-            KeyEvent.KEYCODE_F5 -> { if (event.isShiftPressed) rerunLast() else runCurrentFile(); return true }
+            // CTRL+F5 STARTS PDB; IT USED TO RUN THE FILE INSTEAD. This arm tested Shift only, so the chord the DEFAULTS
+            // table binds to debug.start fell into the plain-F5 branch: a user pressing Ctrl+F5 to debug a script ran it
+            // un-debugged in the shell, and nothing said so. The three arms are the three Cmds' own lambdas.
+            KeyEvent.KEYCODE_F5 -> { if (event.isCtrlPressed) debugCurrentFile() else if (event.isShiftPressed) rerunLast() else runCurrentFile(); return true }
             KeyEvent.KEYCODE_F8 -> { showTerminalErrors(); return true }
             KeyEvent.KEYCODE_F2 -> { lspRename(); return true }
         }
