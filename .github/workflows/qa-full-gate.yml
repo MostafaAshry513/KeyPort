@@ -439,11 +439,18 @@ jobs:
       - name: Pin the AVD's keyboard, and say which one
         run: |
           shopt -s nullglob
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
             grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+            n=$((n+1))
           done
-          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+          # A PIN THAT CANNOT FAIL IS NOT A PIN. The loop above matches nothing when the AVD cache was cold, and the echo
+          # that followed it returned 0 either way, so a run that pinned nothing read exactly like one that pinned
+          # hw.keyboard=no. The count now decides: zero matched files is a red with the sentence, and the value printed
+          # below is the evidence a reader has for which keyboard the AVD booted with.
+          if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
+          echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Run split rows on pinned APK
         uses: reactivecircus/android-emulator-runner@v2

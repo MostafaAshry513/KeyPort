@@ -111,11 +111,18 @@ jobs:
       - name: Pin the AVD's keyboard, and say which one
         run: |
           shopt -s nullglob
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
             grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+            n=$((n+1))
           done
-          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+          # A PIN THAT CANNOT FAIL IS NOT A PIN. The loop above matches nothing when the AVD cache was cold, and the echo
+          # that followed it returned 0 either way, so a run that pinned nothing read exactly like one that pinned
+          # hw.keyboard=no. The count now decides: zero matched files is a red with the sentence, and the value printed
+          # below is the evidence a reader has for which keyboard the AVD booted with.
+          if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
+          echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Run r06_focus_rows on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
@@ -245,11 +252,18 @@ jobs:
       - name: Pin the AVD's keyboard, and say which one
         run: |
           shopt -s nullglob
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
             grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+            n=$((n+1))
           done
-          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+          # A PIN THAT CANNOT FAIL IS NOT A PIN. The loop above matches nothing when the AVD cache was cold, and the echo
+          # that followed it returned 0 either way, so a run that pinned nothing read exactly like one that pinned
+          # hw.keyboard=no. The count now decides: zero matched files is a red with the sentence, and the value printed
+          # below is the evidence a reader has for which keyboard the AVD booted with.
+          if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
+          echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Run term_probe_rows on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
@@ -389,11 +403,18 @@ jobs:
       - name: Pin the AVD's keyboard, and say which one
         run: |
           shopt -s nullglob
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
             grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+            n=$((n+1))
           done
-          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+          # A PIN THAT CANNOT FAIL IS NOT A PIN. The loop above matches nothing when the AVD cache was cold, and the echo
+          # that followed it returned 0 either way, so a run that pinned nothing read exactly like one that pinned
+          # hw.keyboard=no. The count now decides: zero matched files is a red with the sentence, and the value printed
+          # below is the evidence a reader has for which keyboard the AVD booted with.
+          if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
+          echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Pillow for the pixel measurement (UX2-CLIPARROW reads -1 without it)
         run: python3 -m pip install --quiet pillow
@@ -557,11 +578,18 @@ jobs:
       - name: Pin the AVD's keyboard, and say which one
         run: |
           shopt -s nullglob
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
             grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+            n=$((n+1))
           done
-          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+          # A PIN THAT CANNOT FAIL IS NOT A PIN. The loop above matches nothing when the AVD cache was cold, and the echo
+          # that followed it returned 0 either way, so a run that pinned nothing read exactly like one that pinned
+          # hw.keyboard=no. The count now decides: zero matched files is a red with the sentence, and the value printed
+          # below is the evidence a reader has for which keyboard the AVD booted with.
+          if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
+          echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Run r12_rows on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
@@ -692,11 +720,18 @@ jobs:
       - name: Pin the AVD's keyboard, and say which one
         run: |
           shopt -s nullglob
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
             grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+            n=$((n+1))
           done
-          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+          # A PIN THAT CANNOT FAIL IS NOT A PIN. The loop above matches nothing when the AVD cache was cold, and the echo
+          # that followed it returned 0 either way, so a run that pinned nothing read exactly like one that pinned
+          # hw.keyboard=no. The count now decides: zero matched files is a red with the sentence, and the value printed
+          # below is the evidence a reader has for which keyboard the AVD booted with.
+          if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
+          echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Pillow for the pixel measurement (TSS remote TS accept guards-CLIPARROW reads -1 without it)
         run: python3 -m pip install --quiet pillow
@@ -827,11 +862,18 @@ jobs:
       - name: Pin the AVD's keyboard, and say which one
         run: |
           shopt -s nullglob
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
             grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+            n=$((n+1))
           done
-          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+          # A PIN THAT CANNOT FAIL IS NOT A PIN. The loop above matches nothing when the AVD cache was cold, and the echo
+          # that followed it returned 0 either way, so a run that pinned nothing read exactly like one that pinned
+          # hw.keyboard=no. The count now decides: zero matched files is a red with the sentence, and the value printed
+          # below is the evidence a reader has for which keyboard the AVD booted with.
+          if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
+          echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Pillow for the pixel measurement (Breadcrumb symbol path-CLIPARROW reads -1 without it)
         run: python3 -m pip install --quiet pillow
@@ -962,11 +1004,18 @@ jobs:
       - name: Pin the AVD's keyboard, and say which one
         run: |
           shopt -s nullglob
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
             grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+            n=$((n+1))
           done
-          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+          # A PIN THAT CANNOT FAIL IS NOT A PIN. The loop above matches nothing when the AVD cache was cold, and the echo
+          # that followed it returned 0 either way, so a run that pinned nothing read exactly like one that pinned
+          # hw.keyboard=no. The count now decides: zero matched files is a red with the sentence, and the value printed
+          # below is the evidence a reader has for which keyboard the AVD booted with.
+          if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
+          echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Run python_lsp_rows on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
@@ -1091,11 +1140,18 @@ jobs:
       - name: Pin the AVD's keyboard, and say which one
         run: |
           shopt -s nullglob
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
             grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+            n=$((n+1))
           done
-          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+          # A PIN THAT CANNOT FAIL IS NOT A PIN. The loop above matches nothing when the AVD cache was cold, and the echo
+          # that followed it returned 0 either way, so a run that pinned nothing read exactly like one that pinned
+          # hw.keyboard=no. The count now decides: zero matched files is a red with the sentence, and the value printed
+          # below is the evidence a reader has for which keyboard the AVD booted with.
+          if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
+          echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Run rotate_rows on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
@@ -1249,11 +1305,18 @@ jobs:
       - name: Pin the AVD's keyboard, and say which one
         run: |
           shopt -s nullglob
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
             grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+            n=$((n+1))
           done
-          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+          # A PIN THAT CANNOT FAIL IS NOT A PIN. The loop above matches nothing when the AVD cache was cold, and the echo
+          # that followed it returned 0 either way, so a run that pinned nothing read exactly like one that pinned
+          # hw.keyboard=no. The count now decides: zero matched files is a red with the sentence, and the value printed
+          # below is the evidence a reader has for which keyboard the AVD booted with.
+          if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
+          echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Run run_f01_f22 on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
@@ -1380,11 +1443,18 @@ jobs:
       - name: Pin the AVD's keyboard, and say which one
         run: |
           shopt -s nullglob
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
             grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+            n=$((n+1))
           done
-          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+          # A PIN THAT CANNOT FAIL IS NOT A PIN. The loop above matches nothing when the AVD cache was cold, and the echo
+          # that followed it returned 0 either way, so a run that pinned nothing read exactly like one that pinned
+          # hw.keyboard=no. The count now decides: zero matched files is a red with the sentence, and the value printed
+          # below is the evidence a reader has for which keyboard the AVD booted with.
+          if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
+          echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Run folder_open_rows on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
@@ -1513,11 +1583,18 @@ jobs:
       - name: Pin the AVD's keyboard, and say which one
         run: |
           shopt -s nullglob
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
             grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+            n=$((n+1))
           done
-          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+          # A PIN THAT CANNOT FAIL IS NOT A PIN. The loop above matches nothing when the AVD cache was cold, and the echo
+          # that followed it returned 0 either way, so a run that pinned nothing read exactly like one that pinned
+          # hw.keyboard=no. The count now decides: zero matched files is a red with the sentence, and the value printed
+          # below is the evidence a reader has for which keyboard the AVD booted with.
+          if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
+          echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Pillow for the pixel measurement (F16-CLIPARROW reads -1 without it)
         run: python3 -m pip install --quiet pillow
@@ -1649,11 +1726,18 @@ jobs:
       - name: Pin the AVD's keyboard, and say which one
         run: |
           shopt -s nullglob
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
             grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+            n=$((n+1))
           done
-          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+          # A PIN THAT CANNOT FAIL IS NOT A PIN. The loop above matches nothing when the AVD cache was cold, and the echo
+          # that followed it returned 0 either way, so a run that pinned nothing read exactly like one that pinned
+          # hw.keyboard=no. The count now decides: zero matched files is a red with the sentence, and the value printed
+          # below is the evidence a reader has for which keyboard the AVD booted with.
+          if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
+          echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Pillow for the pixel measurement (INDENT-SEL-CLIPARROW reads -1 without it)
         run: python3 -m pip install --quiet pillow
@@ -1785,11 +1869,18 @@ jobs:
       - name: Pin the AVD's keyboard, and say which one
         run: |
           shopt -s nullglob
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
             grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+            n=$((n+1))
           done
-          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+          # A PIN THAT CANNOT FAIL IS NOT A PIN. The loop above matches nothing when the AVD cache was cold, and the echo
+          # that followed it returned 0 either way, so a run that pinned nothing read exactly like one that pinned
+          # hw.keyboard=no. The count now decides: zero matched files is a red with the sentence, and the value printed
+          # below is the evidence a reader has for which keyboard the AVD booted with.
+          if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
+          echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Pillow for the pixel measurement (INDENT-SEL-CLIPARROW reads -1 without it)
         run: python3 -m pip install --quiet pillow
@@ -1918,11 +2009,18 @@ jobs:
       - name: Pin the AVD's keyboard, and say which one
         run: |
           shopt -s nullglob
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
             grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+            n=$((n+1))
           done
-          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+          # A PIN THAT CANNOT FAIL IS NOT A PIN. The loop above matches nothing when the AVD cache was cold, and the echo
+          # that followed it returned 0 either way, so a run that pinned nothing read exactly like one that pinned
+          # hw.keyboard=no. The count now decides: zero matched files is a red with the sentence, and the value printed
+          # below is the evidence a reader has for which keyboard the AVD booted with.
+          if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
+          echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Pillow for the pixel measurement (INDENT-SEL-CLIPARROW reads -1 without it)
         run: python3 -m pip install --quiet pillow
@@ -2051,11 +2149,18 @@ jobs:
       - name: Pin the AVD's keyboard, and say which one
         run: |
           shopt -s nullglob
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
             grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+            n=$((n+1))
           done
-          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+          # A PIN THAT CANNOT FAIL IS NOT A PIN. The loop above matches nothing when the AVD cache was cold, and the echo
+          # that followed it returned 0 either way, so a run that pinned nothing read exactly like one that pinned
+          # hw.keyboard=no. The count now decides: zero matched files is a red with the sentence, and the value printed
+          # below is the evidence a reader has for which keyboard the AVD booted with.
+          if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
+          echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Pillow for the pixel measurement (INDENT-SEL-CLIPARROW reads -1 without it)
         run: python3 -m pip install --quiet pillow
@@ -2187,11 +2292,18 @@ jobs:
       - name: Pin the AVD's keyboard, and say which one
         run: |
           shopt -s nullglob
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
             grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+            n=$((n+1))
           done
-          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+          # A PIN THAT CANNOT FAIL IS NOT A PIN. The loop above matches nothing when the AVD cache was cold, and the echo
+          # that followed it returned 0 either way, so a run that pinned nothing read exactly like one that pinned
+          # hw.keyboard=no. The count now decides: zero matched files is a red with the sentence, and the value printed
+          # below is the evidence a reader has for which keyboard the AVD booted with.
+          if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
+          echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Pillow for the pixel measurement (MD-IMG-CLIPARROW reads -1 without it)
         run: python3 -m pip install --quiet pillow
@@ -2322,11 +2434,18 @@ jobs:
       - name: Pin the AVD's keyboard, and say which one
         run: |
           shopt -s nullglob
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
             grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+            n=$((n+1))
           done
-          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+          # A PIN THAT CANNOT FAIL IS NOT A PIN. The loop above matches nothing when the AVD cache was cold, and the echo
+          # that followed it returned 0 either way, so a run that pinned nothing read exactly like one that pinned
+          # hw.keyboard=no. The count now decides: zero matched files is a red with the sentence, and the value printed
+          # below is the evidence a reader has for which keyboard the AVD booted with.
+          if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
+          echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
       - name: Pillow for the pixel measurement (MD-LINK-CLIPARROW reads -1 without it)
         run: python3 -m pip install --quiet pillow
@@ -2460,11 +2579,18 @@ jobs:
       - name: Pin the AVD's keyboard, and say which one
         run: |
           shopt -s nullglob
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
             grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+            n=$((n+1))
           done
-          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+          # A PIN THAT CANNOT FAIL IS NOT A PIN. The loop above matches nothing when the AVD cache was cold, and the echo
+          # that followed it returned 0 either way, so a run that pinned nothing read exactly like one that pinned
+          # hw.keyboard=no. The count now decides: zero matched files is a red with the sentence, and the value printed
+          # below is the evidence a reader has for which keyboard the AVD booted with.
+          if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
+          echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
 
       - name: Run md_task_rows on the pinned APK
@@ -2595,11 +2721,18 @@ jobs:
       - name: Pin the AVD's keyboard, and say which one
         run: |
           shopt -s nullglob
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
             grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+            n=$((n+1))
           done
-          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+          # A PIN THAT CANNOT FAIL IS NOT A PIN. The loop above matches nothing when the AVD cache was cold, and the echo
+          # that followed it returned 0 either way, so a run that pinned nothing read exactly like one that pinned
+          # hw.keyboard=no. The count now decides: zero matched files is a red with the sentence, and the value printed
+          # below is the evidence a reader has for which keyboard the AVD booted with.
+          if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
+          echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
 
       - name: Run md_ident_complete_rows on the pinned APK
@@ -2731,11 +2864,18 @@ jobs:
       - name: Pin the AVD's keyboard, and say which one
         run: |
           shopt -s nullglob
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"
             grep -q '^hw\.keyboard=' "$f" || echo 'hw.keyboard=no' >> "$f"
+            n=$((n+1))
           done
-          echo "hw.keyboard pinned:"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
+          # A PIN THAT CANNOT FAIL IS NOT A PIN. The loop above matches nothing when the AVD cache was cold, and the echo
+          # that followed it returned 0 either way, so a run that pinned nothing read exactly like one that pinned
+          # hw.keyboard=no. The count now decides: zero matched files is a red with the sentence, and the value printed
+          # below is the evidence a reader has for which keyboard the AVD booted with.
+          if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
+          echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
 
       - name: Run md_snippet_rows on the pinned APK
