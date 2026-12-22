@@ -146,6 +146,12 @@ open_fixture() { # $1 = file name as the tree shows it, $2 = text that must appe
   return 1
 }
 
+# THE EXPECTATIONS ARE SET BEFORE THE ROW THAT COMPARES THEM. They used to be assigned 25 lines below this one, so
+# MD-SNIPPET-OPEN printed "expect ''" and compared the status line against an empty string: had the language been
+# unreadable while the fixture was up, that clause would have passed with nothing to compare to. A precondition row
+# that can only fail for the wrong reason is worse than none, because it reads as the check that worked.
+KOTLIN_EXPECT="Kotlin"; PYTHON_EXPECT="Python"; PLAIN_EXPECT="Plain text"
+
 OPENED=0; open_fixture 'probe\.kt' 'class Probe' && OPENED=1
 shot md-snippet-editor
 LANG_OPEN=$(editor_lang md-snippet-editor)
@@ -156,7 +162,6 @@ res MD-SNIPPET-OPEN "the fixture is on screen in the editor before any row below
 # cell named the wrong subject. Every reading below opens its own fixture, reads the status line's LANGUAGE out of the same
 # dump it reads the popup from, and fails when that is not the file the row meant - a row that does not check which file
 # came up will happily measure whichever tab won.
-KOTLIN_EXPECT="Kotlin"; PYTHON_EXPECT="Python"; PLAIN_EXPECT="Plain text"
 
 # THE FEATURE: a kotlin file, the "fun" prefix, Ctrl+Space, Enter. The kotlin pack's plain body for "fun" is
 # "fun name(args): Unit {" over three lines, so the committed text is not something the identifier completer can

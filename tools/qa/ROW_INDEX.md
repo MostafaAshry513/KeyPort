@@ -881,30 +881,30 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-LINK-FIXTURE | md_link_rows.sh | 67 | asserting | - | DEV_MD | F16 |
 | MD-LINK-OPENS | md_link_rows.sh | 93 | asserting | - | - | F16 |
 | MD-LINK-UNSUPPORTED | md_link_rows.sh | 100 | asserting | - | - | F16 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 192 | asserting | - | - | F15 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 198 | asserting | - | - | F15 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 201 | manual | - | - | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 197 | asserting | - | - | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 203 | asserting | - | - | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 206 | manual | - | - | F15 |
 | MD-SNIPPET-FIXTURE | md_snippet_rows.sh | 122 | asserting | - | DEV | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 169 | asserting | - | - | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 177 | asserting | - | - | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 180 | manual | - | - | F15 |
-| MD-SNIPPET-OPEN | md_snippet_rows.sh | 152 | asserting | - | - | F15 |
-| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 214 | asserting | - | - | F15 |
-| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 221 | asserting | - | - | F15 |
-| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 224 | manual | - | - | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 270 | manual | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 275 | asserting | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 286 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 288 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 297 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 302 | control | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 313 | control | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 315 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 242 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 253 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 255 | asserting | - | PY_ITEMS | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 257 | asserting | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 261 | manual | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 174 | asserting | - | - | F15 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 182 | asserting | - | - | F15 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 185 | manual | - | - | F15 |
+| MD-SNIPPET-OPEN | md_snippet_rows.sh | 158 | asserting | - | - | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 219 | asserting | - | - | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 226 | asserting | - | - | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 229 | manual | - | - | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 275 | manual | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 280 | asserting | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 291 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 293 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 302 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 307 | control | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 318 | control | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 320 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 247 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 258 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 260 | asserting | - | PY_ITEMS | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 262 | asserting | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 266 | manual | - | PY_ITEMS (proximity) | F15 |
 | MD-TASK-BOX | md_task_rows.sh | 117 | manual | - | - | F16 |
 | MD-TASK-BOX | md_task_rows.sh | 119 | asserting | - | - | F16 |
 | MD-TASK-FIXTURE | md_task_rows.sh | 73 | asserting | - | DEV_MD | F16 |
