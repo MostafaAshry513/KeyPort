@@ -134,4 +134,24 @@ else
   res MD-TASK-NEST "the child of a checkbox item hangs where the child of a bullet hangs - a checkbox item must not change how a nested list sits. Control: the bullet's child sits $D_CTRL px right of its parent, so the reader can see indentation; the checkbox's child is $D_BOX px off the bullet's child (allowed 4)" $([ "$D_CTRL" -gt 0 ] && [ "$D_BOX" -le 4 ] && echo 1 || echo 0) "left edges in md-task.xml: bullet parent $LB, child of bullet $CB, child of box $CX; see md-task.png"
 fi
 
+# TICKING A BOX FROM THE PANE. The pane draws the box; this taps it and then reads the EDITOR, because the edit has to
+# land in the open buffer - undoable, and saved by the normal path - and not on disk behind the editor's back. The
+# control is the editor dump taken BEFORE the tap: it carries "[ ] todo item", so a "[x] todo item" afterwards is this
+# row's own change and not a fixture that was written ticked. A row that only re-read the pane would pass on a build
+# whose box redraws itself and writes nothing.
+ED_OPEN=$(grep -o 'text="[^"]*\[ \] todo item' "$OUT/ed.xml" | wc -l)
+TAPPED=0
+if [ "$LIT_ED" -ge 2 ] 2>/dev/null; then tap_text md-task '^\u2610' >/dev/null 2>&1 && TAPPED=1; fi
+sleep 2; shot md-task-ticked; texts md-task-ticked >/dev/null 2>&1
+cshift v; sleep 3; shot md-task-ticked-editor; texts ed3 >/dev/null 2>&1
+ED_TICK=$(grep -o 'text="[^"]*\[[xX]\] todo item' "$OUT/ed3.xml" | wc -l)
+ED_STILL=$(grep -o 'text="[^"]*\[ \] todo item' "$OUT/ed3.xml" | wc -l)
+if [ "$LIT_ED" -lt 2 ] 2>/dev/null; then
+  resn MD-TASK-TICK "tapping a task item's box in the preview ticks it in the open document - the edit lands in the buffer, not on disk" "the fixture was not on screen (the editor dump carried $LIT_ED literal markers), so no box was tapped. Not a product finding - see MD-TASK-OPEN"
+elif [ "$TAPPED" != 1 ]; then
+  resn MD-TASK-TICK "tapping a task item's box in the preview ticks it in the open document - the edit lands in the buffer, not on disk" "the pane carried no node whose text starts with the open box glyph, so there was nothing to tap; the editor still reads $ED_OPEN unticked line(s). Not a product finding - see md-task.png"
+else
+  res MD-TASK-TICK "tapping a task item's box in the preview ticks it in the open document: after the tap and Esc, the editor's own dump carries the line ticked ($ED_TICK) and no longer carries it open ($ED_STILL). The control is the dump taken before the tap, which carried $ED_OPEN unticked line(s)" $([ "$ED_OPEN" -ge 1 ] && [ "$ED_TICK" -ge 1 ] && [ "$ED_STILL" = 0 ] 2>/dev/null && echo 1 || echo 0) "before: ed.xml ($ED_OPEN unticked); after: md-task-ticked.png, then the editor in md-task-ticked-editor.png ($ED_TICK ticked, $ED_STILL open)"
+fi
+
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
