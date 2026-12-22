@@ -2621,7 +2621,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                         return true
                     }
                     KeyEvent.KEYCODE_P -> { openPalette(if (shift) PalMode.COMMANDS else PalMode.FILES); return true }
-                    KeyEvent.KEYCODE_D -> if (focus == Focus.EDITOR) { editOp { EditOps.selectNext(it) }; return true }
+                    // CTRL+SHIFT+D DUPLICATES THE LINE; IT USED TO SELECT THE NEXT OCCURRENCE. This branch ignored Shift,
+                    // so the chord bound to edit.duplicateLine ran selectNext: the caret moved under the user's hands and
+                    // the line they meant to copy was never copied.
+                    KeyEvent.KEYCODE_D -> if (focus == Focus.EDITOR) { if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.selectNext(it) }; return true }
                     KeyEvent.KEYCODE_L -> if (focus == Focus.EDITOR) { editOp { EditOps.selectLine(it) }; return true }
                     KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD -> { zoom(2f); return true }
                     KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> { zoom(-2f); return true }
