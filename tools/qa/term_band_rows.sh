@@ -15,9 +15,13 @@ APK=$1; OUT=${2:-tb-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
 . "$(dirname "$0")/lib/row_window.inc.sh"
-. "$(dirname "$0")/lib/ready.inc.sh"
 . "$(dirname "$0")/lib/provenance.inc.sh"
 . "$(dirname "$0")/lib/doc_open.inc.sh"
+# NO ready.inc.sh HERE, AND THAT IS THE FIX RATHER THAN A MISSING LINE. Its fresh() is the only thing this driver would
+# take from it, and this driver does not call fresh(): it opens a document through doc_open_file and types its marker
+# itself. Sourcing it pulled in a closure that calls ctrl(), txt(), texts(), tapt() and status() - five functions each row
+# defines for itself, which this one does not - so the lib closure check found five undefined calls in a library this
+# script never used. Removing the source is smaller and truer than defining five functions to satisfy it.
 stamp_provenance || true
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
