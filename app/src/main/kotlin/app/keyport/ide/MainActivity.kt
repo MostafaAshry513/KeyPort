@@ -270,6 +270,8 @@ class MainActivity : ComponentActivity() {
     private val panelLabels = ArrayList<String>()
     /** Last row count the panel logged, so the line is written when the rows change rather than every recomposition. */
     private var panelRowsLogged = -1
+    /** The directory the last row-set line named, so a tree that is captured without the row count moving still gets a line. */
+    private var panelDirLogged: String? = null
     /**
      * Each row's stable identity, by the same index, and the identity of the row the selection is on.
      *
@@ -2175,9 +2177,20 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                         if (at == null) panelSelKey = null else if (at != panelSel) panelSel = at
                     }
                 }
-                if (panelRowsLogged != panelCount) {
+                // A LINE WHEN THE ROWS CHANGE **OR** WHEN THE DIRECTORY IS NAMED. The count alone was the trigger, and the
+                // Git panel's directory is captured after the first composition - inside the LaunchedEffect that does the
+                // read - so a panel whose row count is the same before and after that read (a clean working tree, or any
+                // repo where nothing changed) printed no line at all and the tree was named on screen and never in the
+                // log. Two triggers, one line: a read that changes the count, and a read that only changes the directory.
+                // Nothing else can fire it - a keystroke does not re-run this scope, and panelGitDir is written only by
+                // that read (to remoteFs.cwd, or to "" when no server folder is open).
+                if (panelRowsLogged != panelCount || panelDirLogged != subtitle) {
                     panelRowsLogged = panelCount
-                    android.util.Log.i("KeyPort", "panel rows=$panelCount sel=$panelSel panel=$title dir=${subtitle ?: "-"} " +
+                    panelDirLogged = subtitle
+                    // NO FIELD WHEN THERE IS NOTHING TO PUT IN IT. The open line used to carry dir=-, which beside a header
+                    // naming /home/kpqa/proj reads as "no directory" - the opposite of what the field is for.
+                    android.util.Log.i("KeyPort", "panel rows=$panelCount sel=$panelSel panel=$title" +
+                        (if (subtitle != null) " dir=$subtitle" else "") + " " +
                         (0 until panelCount).mapNotNull { panelLabels.getOrNull(it) })
                 }
             }
