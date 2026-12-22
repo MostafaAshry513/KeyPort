@@ -28,10 +28,8 @@ if [ ! -f "$FIX" ]; then echo "  FAIL  the excerpt is missing: $FIX"; echo "lsp 
 SRC=$(cat "$FIX")
 if [ "$SABOTAGE" = 1 ]; then SRC=$(printf '%s\n' "$SRC" | sed 's/result=ok/result=empty/'); fi
 
-# --- the extraction the row uses ------------------------------------------------------------------------------------
-lsp_term()     { printf '%s\n' "$1" | grep -o 'term=[01]' | head -1; }
-lsp_typedefs() { printf '%s\n' "$1" | grep -o 'op=typedef result=[a-z]* caret0=[0-9]*:[0-9]* word=[^ ]*\( uri=[^ ]*\)\?\( detail=at=[0-9]*:[0-9]*\)\?'; }
-lsp_statuses() { printf '%s\n' "$1" | grep -o 'op=status result=[a-z]* id=[^ ]*\( detail=[^ ]*\)\?\( word=[^ ]*\)\?'; }
+# --- the extraction the rows use, from the one library ---------------------------------------------------------------
+. "$HERE/lib/lsp_lines.inc.sh"
 
 # --- the baseline --------------------------------------------------------------------------------------------------
 case "$(lsp_term "$SRC")" in

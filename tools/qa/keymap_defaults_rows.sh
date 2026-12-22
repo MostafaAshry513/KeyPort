@@ -74,6 +74,7 @@ ADB=${ADB:-adb}
 . "$HERE/lib/ready.inc.sh"       # fresh(): the cold start
 . "$HERE/lib/screen.inc.sh"      # texts(): the screen reader this row opens its fixture through
 . "$HERE/lib/keycodes.inc.sh" # K[] and keycode_of(): the one keycode map
+. "$HERE/lib/lsp_lines.inc.sh" # lsp_term()/lsp_typedefs()/lsp_statuses(): the one parser for the app's own LSP lines, shared with the self-test that proves the shapes
 # THE KEYCODE MAP'S SELF-CHECK LIVES IN keymap_keycodes_selftest.sh, not here: a device row cannot run on a push, so a
 # check inside it is a check nothing runs until someone dispatches an emulator. The self-test needs no device, so it is
 # its own file and the host job runs it on every push.
@@ -142,7 +143,7 @@ km_open() { # 0 when the fixture is the open document; on failure KM_OPEN_STEP s
   # and every chord that needs a caret answers noeditor. That state is reachable from this row's own setup: the box hit it
   # twice after a folder preview plus ALLOW, with the Git panel having had focus earlier. It is a value in the log, not a
   # mystery, so it is read as a value and the refusal names it.
-  KM_TERM=$($ADB shell "logcat -d -s KeyPort 2>/dev/null | grep -o 'layout .*term=[01]' | tail -1 | grep -o 'term=[01]'" 2>/dev/null | tr -d '\r')
+  KM_TERM=$(lsp_term "$($ADB shell "logcat -d -s KeyPort 2>/dev/null | grep 'layout ' | tail -1" 2>/dev/null | tr -d '\r')")
   case "$KM_TERM" in
     term=1)
       KM_OPEN_STEP="the terminal is up (the app's own layout line says term=1), so the editor body is not composed and the dump names no document - the folder opened, and the editor is behind !showTerm"
