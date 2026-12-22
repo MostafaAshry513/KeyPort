@@ -1,13 +1,11 @@
-diff --git a/app/src/main/kotlin/app/keyport/ide/Settings.kt b/app/src/main/kotlin/app/keyport/ide/Settings.kt
-index f40b4327..aed275ac 100644
 --- a/app/src/main/kotlin/app/keyport/ide/Settings.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/Settings.kt
-@@ -369,7 +369,7 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
+@@ -369,7 +369,7 @@
              "ctrl+-" to "view.zoomOut", "ctrl+k ctrl+t" to "view.cycleTheme",
              "ctrl+k ctrl+s" to "settings.keybindings", "ctrl+," to "settings.open",
              "f12" to "lsp.gotoDefinition", "shift+f12" to "lsp.references", "f2" to "lsp.rename",
 -            "f5" to "run.start", "f9" to "debug.toggleBreakpoint", "ctrl+f5" to "debug.start",
 +            "f5" to "run.start", "ctrl+f5" to "debug.start",
-             "f10" to "debug.next", "f11" to "debug.step", "shift+f11" to "debug.return", "f6" to "debug.continue", "shift+f6" to "debug.quit",
-             "ctrl+shift+g" to "git.status", "ctrl+shift+e" to "view.explorerPanel", "alt+d" to "git.diff",
-             "ctrl+shift+y" to "lsp.typeDefinition"
+             "f11" to "debug.step", "shift+f11" to "debug.return",
+             // F10, F6 AND SHIFT+F6 ARE NOT DEBUG CHORDS OUTSIDE A PDB SESSION, and the table used to say they were: F10
+             // opens the menu bar (MainActivity.kt:2466, unless pdb is at its prompt), F6 and Shift+F6 cycle the focus
