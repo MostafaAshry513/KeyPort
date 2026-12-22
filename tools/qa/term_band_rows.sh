@@ -26,7 +26,10 @@ stamp_provenance || true
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 
-CTRL=113; SHIFT=59; F5=135
+# KEYS BY NAME. A keycode written as a number is a key nobody can read and a wrong one does not fail - 135 and 133 are one
+# digit apart and F5 and F1 are a whole test apart. The names are the same ones the other rows use.
+CTRL=113; SHIFT=59
+declare -A K=([j]=38 [p]=44 [enter]=66 [back]=4 [f5]=135 [b]=30 [e]=33)
 adb wait-for-device
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
@@ -65,7 +68,7 @@ doc_open_file kp_band.txt || true
 sleep 2
 $ADB shell input text 'bandmark'; sleep 1
 # Ctrl+J opens the terminal panel (view.toggleTerminal).
-$ADB shell input keycombination $CTRL 38; sleep 2
+$ADB shell input keycombination $CTRL ${K[j]}; sleep 2
 
 L=$(layout)
 if ! printf '%s' "$L" | grep -q 'band='; then
@@ -116,7 +119,7 @@ fi
 
 # --- TERM-BAND-DEBUGKEY: Ctrl+F5 reaches the debugger from the terminal ------------------------------------------------------
 $ADB logcat -c; sleep 1
-$ADB shell input keycombination $CTRL $F5; sleep 3
+$ADB shell input keycombination $CTRL ${K[f5]}; sleep 3
 RAN=$(grep -o 'keymap run=[a-z.]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
 PDB=$(grep -o 'debug.pdb [a-z]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
 if printf '%s' "$RAN" | grep -q 'run=debug.start'; then
@@ -126,9 +129,9 @@ else
 fi
 
 # --- TERM-BAND-FULL: the toggle gives the terminal the whole column back ------------------------------------------------
-$ADB shell input keycombination $CTRL $SHIFT 44; sleep 1   # Ctrl+Shift+P: the command palette
+$ADB shell input keycombination $CTRL $SHIFT ${K[p]}; sleep 1   # Ctrl+Shift+P: the command palette
 $ADB shell input text 'Terminal%sFull'; sleep 1
-$ADB shell input keyevent 66; sleep 2                      # Enter
+$ADB shell input keyevent ${K[enter]}; sleep 2                      # Enter
 L2=$(layout)
 BAND2=$(printf '%s' "$L2" | sed -n 's/.* band=\([0-9]*\).*/\1/p')
 FULL2=$(printf '%s' "$L2" | sed -n 's/.* full=\([0-9]*\).*/\1/p')
@@ -147,7 +150,7 @@ BEFORE=$BAND
 $ADB shell input tap 400 300; sleep 3        # a tap on the pane raises the IME in landscape
 LIME=$(layout)
 BAND_IME=$(printf '%s' "$LIME" | sed -n 's/.* band=\([0-9]*\).*/\1/p')
-$ADB shell input keyevent 4; sleep 3          # BACK closes the IME
+$ADB shell input keyevent ${K[back]}; sleep 3          # BACK closes the IME
 LRET=$(layout)
 BAND_RET=$(printf '%s' "$LRET" | sed -n 's/.* band=\([0-9]*\).*/\1/p')
 if [ "${BAND_IME:-$BEFORE}" = "$BEFORE" ] && [ "${BAND_RET:-x}" = "$BEFORE" ]; then
@@ -172,8 +175,8 @@ elif [ "$W" -ge 600 ]; then
   resn TERM-BAND-DRAWER "the floating sidebar sits above the terminal, not below it" \
     "the window is ${W}dp wide, so the sidebar is docked beside the editor and DrawerTop's terminal term is never used - this row needs a window under 600dp wide (portrait on a phone, or a small landscape) to have anything to measure"
 else
-  $ADB shell input keycombination $CTRL 30; sleep 2   # Ctrl+B: the sidebar
-  $ADB shell input keycombination $CTRL $SHIFT 33; sleep 2   # Ctrl+Shift+E: the explorer, so the panel has a header
+  $ADB shell input keycombination $CTRL ${K[b]}; sleep 2   # Ctrl+B: the sidebar
+  $ADB shell input keycombination $CTRL $SHIFT ${K[e]}; sleep 2   # Ctrl+Shift+E: the explorer, so the panel has a header
   D=$(dump banddrawer)
   # The sidebar's own header text and the terminal's header text, with the top of each node's bounds.
   SIDE_TOP=$(printf '%s' "$D" | grep -o 'text="Files"[^>]*bounds="\[[0-9]*,[0-9]*\]' | head -1 | sed -n 's/.*bounds="\[[0-9]*, *\([0-9]*\)\].*/\1/p')
