@@ -691,14 +691,46 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     }
 
     /** Returns true when the key was consumed by the keymap layer. [passThrough] is set when a removed default must reach the view unhandled. */
+    /**
+     * A KEY THAT IS TAKEN BEFORE THE SHORTCUTS SEE IT SAYS SO.
+     *
+     * Every block in [dispatchKeyEvent] above the explicit shortcut cases returns true for every key it is given -
+     * bigViewer, diffView, an open menu bar, the markdown preview, a live pdb session - and a key eaten there is
+     * indistinguishable from a key that never arrived: on 1e0de47b F5 did nothing at all and printed nothing, and no
+     * reading of the dumps could say which of them took it. This line names the block, the key and where focus was, so
+     * one press answers what a day of inference could not.
+     */
+    private fun keyEaten(block: String, event: KeyEvent) {
+        android.util.Log.i("KeyPort", "key eaten block=$block code=${event.keyCode} action=${event.action} focus=$focus")
+    }
+
     private fun keymapKey(event: KeyEvent, out: BooleanArray): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN) return false
         if (keyUser == null) reloadKeymap()
         val d = keyUser ?: return false
-        val inp = KeyBridge.input(event) ?: return false
-        if (!d.isPending && !(inp.ctrl || inp.alt || inp.meta || inp.key.startsWith("f") && inp.key.length > 1)) return false
-        if (focus == Focus.PALETTE && d.isPending.not() && !inp.ctrl && !inp.alt) return false
-        when (val r = d.dispatch(inp)) {
+        val inp = KeyBridge.input(event) ?: run {
+            android.util.Log.i("KeyPort", "keymap key=code:${event.keyCode} skipped=not-a-key-input")
+            return false
+        }
+        if (!d.isPending && !(inp.ctrl || inp.alt || inp.meta || inp.key.startsWith("f") && inp.key.length > 1)) {
+            android.util.Log.i("KeyPort", "keymap key=${inp.toChord()} skipped=not-a-chord-shape pending=${d.isPending}")
+            return false
+        }
+        if (focus == Focus.PALETTE && d.isPending.not() && !inp.ctrl && !inp.alt) {
+            android.util.Log.i("KeyPort", "keymap key=${inp.toChord()} skipped=palette-focus")
+            return false
+        }
+        // THE DECISION, IN THE APP'S OWN LOG. A pending chord eats the next key whatever it is - an unbound f-key
+        // included, which is the shape that was suspected here - and this line is the only way to see whether that
+        // happened without reproducing it by hand.
+        val r = d.dispatch(inp)
+        android.util.Log.i("KeyPort", "keymap key=${inp.toChord()} pending=${d.isPending} result=" + when (r) {
+            is DispatchResult.Command -> "command:" + r.id
+            is DispatchResult.Pending -> "pending"
+            is DispatchResult.Cancelled -> "cancelled"
+            else -> "none"
+        })
+        when (r) {
             is DispatchResult.Command -> {
                 keyPendingToast = 0
                 runCmdId(r.id)
@@ -2395,20 +2427,23 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         // subtraction helper read them - and nothing is computed here beyond the template that was already built.
         android.util.Log.i("KeyPort", "dpad-key code=${event.keyCode} action=${event.action} focus=$focus edFocus=${editor?.hasFocus()} primary=${editor === ed1}")
         bigViewer?.let { v ->
+            keyEaten("bigViewer", event)
             v.handleKey(event)
             if (v.closeRequested) bigViewer = null
             return true
         }
         diffView?.let { v ->
+            keyEaten("diffView", event)
             v.handleKey(event)
             if (v.closeRequested) { v.dispose(); diffView = null }
             return true
         }
-        if (openMenu != null) return menuKey(event)
+        if (openMenu != null) { keyEaten("openMenu", event); return menuKey(event) }
         if (event.action == KeyEvent.ACTION_DOWN && !event.isCtrlPressed && focus != Focus.PALETTE && focus != Focus.FIND && focus != Focus.GOTO &&
             ((event.keyCode == KeyEvent.KEYCODE_F10 && !event.isAltPressed && !(debugTerm?.let { it.isConnected && DebugKeys.atPdbPrompt(it.recentLines(6)) } == true)) ||
                 (event.isAltPressed && !event.isShiftPressed && event.keyCode == KeyEvent.KEYCODE_F))) { openMenuBar(); return true }   // Alt+Shift+F is Format Document, not the menu bar
         if (preview != null) {
+            keyEaten("preview", event)
             if (event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
                 KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_Q -> { preview = null; previewLoader.cancel() }
                 KeyEvent.KEYCODE_V -> if (event.isCtrlPressed) { preview = null; previewLoader.cancel() }
@@ -2436,7 +2471,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     }
                 }
                 val pc = DebugKeys.pdbCommand(event.keyCode, event.isShiftPressed)
-                if (pc != null) { pdbKey(pc); return true }
+                if (pc != null) { keyEaten("debugPdb", event); pdbKey(pc); return true }
             } else if (dt.isConnected && debugSawPrompt) { debugTerm = null; debugSawPrompt = false; showPausedLine(null) }   // pdb has ended: F6 cycles focus again
         }
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_F6) { focusNextPart(if (event.isShiftPressed) -1 else 1); return true }
