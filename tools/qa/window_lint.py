@@ -51,7 +51,9 @@ USAGE
   window_lint.py [--root .] [--list] [--self-test]
 """
 import argparse
+import contextlib
 import datetime
+import io
 import os
 import re
 import sys
@@ -355,6 +357,27 @@ def run(root, baseline_path=BASELINE, list_only=False, node_baseline=NODE_BASELI
     return 1 if (rule1 or rule2) else 0
 
 
+def _expected_red(fn, *a, **kw):
+    """Run a checker against a fixture that is SUPPOSED to red it, and reprint what it said as a plain line.
+
+    THE MARKER IS THE WHOLE POINT OF THIS FUNCTION. `::error file=...::` is the right output for a real run: the job
+    page should carry the finding where the tree really has one. But the self-test below feeds the same checker
+    deliberately broken baselines, so every expected red was published as a workflow command, GitHub turned each into
+    a failure-level annotation, and the host job page showed six failures over one failed subject - a reader counting
+    the page concluded four more reds than the run had (run 51046708935, 2026-12-22).
+
+    The checker is left alone: it must keep reding the tree. The fixture captures what it said and reprints it with the
+    marker replaced by a word that cannot be mistaken for the run's own verdict, so the fixture's reds stay visible
+    where they belong - under the PASS line that claims the case was exercised - and stop being annotations.
+    """
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        r = fn(*a, **kw)
+    for line in buf.getvalue().splitlines():
+        print(line.replace("::error", "[expected-red]"))
+    return r
+
+
 def self_test():
     import tempfile
     ok = True
@@ -373,7 +396,7 @@ def self_test():
         '  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0\n'
         '  return 1; }\n')
     d = fixture(real)
-    found = scan(d)
+    found = _expected_red(scan, d)
     if found.get("rows.sh") and len(found["rows.sh"]) == 2:
         print("PASS the real script's shape fires, both of its reads")
     else:
@@ -388,15 +411,15 @@ def self_test():
         '  logcount "ANR in $PKG" && return 0\n'
         '  return 1; }\n')
     d = fixture(windowed)
-    if not scan(d):
+    if not _expected_red(scan, d):
         print("PASS a windowed read is quiet: tail -n +$from, sed -n range, and the logcount helper")
     else:
-        print("FAIL a windowed read was flagged: %s" % scan(d))
+        print("FAIL a windowed read was flagged: %s" % _expected_red(scan, d))
         ok = False
 
     # NOT THIS LINT'S SUBJECT: a plain wait for a string is a read of the capture with no crash pattern in it.
     d = fixture('logwait() { for i in 1 2 3; do grep -q "$1" "$OUT/logcat-full.txt" && return 0; done; return 1; }\n')
-    if not scan(d):
+    if not _expected_red(scan, d):
         print("PASS a non-crash read of the capture is not flagged")
     else:
         print("FAIL a plain logwait was flagged")
@@ -404,7 +427,7 @@ def self_test():
 
     # A PIPE IS ONE COMMAND: splitting at | would hide the tail from the grep it feeds.
     d = fixture('x=$(tail -n +$MARK "$OUT/logcat-full.txt" | grep -c "FATAL EXCEPTION")\n')
-    if not scan(d):
+    if not _expected_red(scan, d):
         print("PASS a pipeline is judged whole, so the tail counts as the window")
     else:
         print("FAIL the pipeline was split and flagged")
@@ -418,19 +441,19 @@ def self_test():
     nb0 = os.path.join(d, "no-nodes.txt")
     open(nb0, "w").write("# ratchet: start 2026-12-16 copies 0 budget 8/week empty-by 2099-01-01\n")
     open(b, "w").write("# named debt\nrows.sh 2\n")
-    if run(d, b, node_baseline=nb0) == 0:
+    if _expected_red(run, d, b, node_baseline=nb0) == 0:
         print("PASS a listed count turns the violation green")
     else:
         print("FAIL a correct baseline entry did not")
         ok = False
     open(b, "w").write("rows.sh 3\n")
-    if run(d, b, node_baseline=nb0) == 1:
+    if _expected_red(run, d, b, node_baseline=nb0) == 1:
         print("PASS a count the file does not match is red, so the list can only shrink")
     else:
         print("FAIL a stale count was accepted")
         ok = False
     open(os.path.join(d, "tools", "qa", "rows.sh"), "w").write(windowed)
-    if run(d, b, node_baseline=nb0) == 1:
+    if _expected_red(run, d, b, node_baseline=nb0) == 1:
         print("PASS a file that no longer has an unwindowed read is red until its entry goes")
     else:
         print("FAIL a stale entry for a migrated file was accepted")
@@ -454,13 +477,13 @@ def self_test():
     nb = os.path.join(d, "nodes.txt")
     hdr = "# ratchet: start 2026-12-16 copies 1 budget 8/week empty-by 2099-01-01\n"
     open(nb, "w").write(hdr + "rows.sh 1  # a copy the touch rule has not reached - Allowance until 2099-01-01\n")
-    if run_nodes(d, nb) == 0:
+    if _expected_red(run_nodes, d, nb) == 0:
         print("PASS a listed node copy turns rule 2 green")
     else:
         print("FAIL a listed node copy did not")
         ok = False
     open(os.path.join(d, "tools", "qa", "rows.sh"), "w").write('print("reads through the library now")\n')
-    if run_nodes(d, nb) == 1:
+    if _expected_red(run_nodes, d, nb) == 1:
         print("PASS a file migrated to the library is red until its entry goes")
     else:
         print("FAIL a migrated file kept its entry")
@@ -475,14 +498,14 @@ def self_test():
     d2 = node_tree(); nb2 = os.path.join(d2, "nodes.txt")
     open(nb2, "w").write("# ratchet: start 2026-12-16 copies 1 budget 8/week empty-by 2099-01-01\n"
                          "rows.sh 1  # not converted yet - Allowance until 2099-01-01\n")
-    if run_nodes(d2, nb2) == 0:
+    if _expected_red(run_nodes, d2, nb2) == 0:
         print("PASS a list on its ratchet with dated reasons is green")
     else:
         print("FAIL a list on its ratchet reded")
         ok = False
     open(nb2, "w").write("# ratchet: start 2026-12-16 copies 1 budget 8/week empty-by 2099-01-01\n"
                          "rows.sh 1  # not converted yet\n")
-    if run_nodes(d2, nb2) == 1:
+    if _expected_red(run_nodes, d2, nb2) == 1:
         print("PASS an entry with no review-by date reds")
     else:
         print("FAIL an undated entry stayed green")
@@ -491,13 +514,13 @@ def self_test():
     # suggestion, so the case has to move the calendar and not only the numbers.
     open(nb2, "w").write("# ratchet: start 2026-12-02 copies 2 budget 8/week empty-by 2099-01-01\n"
                          "rows.sh 1  # not converted yet - Allowance until 2099-01-01\n")
-    if run_nodes(d2, nb2) == 1:
+    if _expected_red(run_nodes, d2, nb2) == 1:
         print("PASS a list that is behind its budget reds")
     else:
         print("FAIL a list behind its budget stayed green")
         ok = False
     open(nb2, "w").write("rows.sh 1  # not converted yet - Allowance until 2099-01-01\n")
-    if run_nodes(d2, nb2) == 1:
+    if _expected_red(run_nodes, d2, nb2) == 1:
         print("PASS a baseline with no ratchet header reds")
     else:
         print("FAIL a baseline with no ratchet header stayed green")
@@ -516,7 +539,24 @@ def main():
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
     if a.self_test:
-        return self_test()
+        # THE FIXTURE'S OWN MARKERS ARE CHECKED HERE, SO THE NEXT ONE CANNOT QUIETLY COME BACK. Every case that expects
+        # a red goes through _expected_red(), which reprints the checker's `::error` as a plain line. A case added later
+        # that calls the checker directly would publish its red as a workflow command again, GitHub would turn it into a
+        # failure-level annotation, and the job page would show more failures than the run had - the defect of
+        # 2026-12-22, run 51046708935. So the self-test's own output is captured and scanned: any workflow command in it
+        # reds this subject and names the line, instead of riding along as an annotation on a green job.
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = self_test()
+        leaked = [l for l in buf.getvalue().splitlines() if "::error" in l]
+        for line in buf.getvalue().splitlines():
+            print(line.replace("::error", "[UNWRAPPED expected-red]"))
+        if leaked:
+            print("FAIL the self-test published %d workflow command(s): a red the fixture expected would become an "
+                  "annotation on the job page and a reader counting it would see more failures than the run had - "
+                  "wrap the call in _expected_red()" % len(leaked))
+            return 1
+        return rc
     return run(a.root, a.baseline, a.list, a.node_baseline)
 
 
