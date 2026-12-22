@@ -799,7 +799,13 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private fun projectDir(): String = remoteFs.cwd.ifEmpty { "~" }
 
     private fun runCurrentFile() {
-        val doc = docs.getOrNull(active) ?: return
+        // EVERY EXIT FROM A RUN SAYS WHICH ONE IT TOOK. A run that does nothing is the hardest thing to measure from
+        // outside: on 1020445b F5 with a document on screen wrote nothing, said nothing, and left the status row exactly
+        // as it was, so a hand reading of the device could not tell "the key never arrived" from "the run had no
+        // document". The three refusals now speak on the said channel, which the rows already read, and the one that
+        // proves a stale index names the index and the size it was stale against.
+        val doc = docs.getOrNull(active)
+        if (doc == null) { say("run.nodoc", "Run: no document at index $active of ${docs.size}"); return }
         val rp = doc.remote
         if (rp != null) {
             if (doc.dirty) { toast("Save first (Ctrl+S), the server copy is older"); return }
@@ -816,8 +822,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (Tasks.localRunner(fileName) == null) { say("runner.none", Tasks.localRunnerWhy(doc.name)); return }
         val dir = java.io.File(filesDir, "run").apply { mkdirs() }
         val dest = java.io.File(dir, fileName)
-        try { dest.writeText(doc.content.toString()) } catch (e: Throwable) { toast("Could not write ${dest.name}: ${e.message}"); return }
-        val cmd = Tasks.localRunner(dest.absolutePath) ?: return
+        try { dest.writeText(doc.content.toString()) }
+        catch (e: Throwable) { say("run.writefail", "Could not write ${dest.name}: ${e.message}"); return }
+        val cmd = Tasks.localRunner(dest.absolutePath) ?: run { say("runner.none", Tasks.localRunnerWhy(doc.name)); return }
+        // THE BUFFER IS ON DISK AND THE COMMAND IS ABOUT TO GO. A row can tell a run that never wrote from one that
+        // wrote and never reached a shell, which are two different defects that looked identical from a dump.
+        say("run.local", "Run ${doc.name} as ${dest.name}")
         runInTerminal(cmd, dir.absolutePath, local = true)
     }
 
