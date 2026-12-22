@@ -263,6 +263,52 @@ object ExternalChange {
     }
 }
 
+/**
+ * THE PHONE-LINK BRIDGE'S REFUSAL RULE, as a pure decision so it can be tested without a socket.
+ *
+ * A guest with Project access can send T_WRITE (LinkHost.kt:242) and overwrite a file in the open project. That is the
+ * feature working as designed - and it is also a second writer racing the host's own tab, so it gets the same question
+ * the save path asks: is anything of the host's about to be lost? Two ways it can be:
+ *   UNSAVED - the host has that file open and dirty, so the guest's bytes would replace edits the host has not saved.
+ *   CHANGED - the host has it open and clean, but the file no longer holds what that tab last read or wrote.
+ *
+ * AND THE ONE THING IT MUST NOT BECOME: "the bridge refuses everything". With no tab holding the file, or a tab whose
+ * baseline predates the hash, there is nothing to compare and nothing of the host's to lose - the write goes ahead and
+ * the link-write line records it. A missing baseline is not evidence of a conflict, and a rule that treated it as one
+ * would refuse every guest write to every file the host had merely opened.
+ *
+ * It is not ExternalChange.decide because the shapes differ on purpose: that one has an arm and a second press, this one
+ * is a single yes or no answered to a remote operator who cannot see the host's screen.
+ */
+object LinkWrite {
+    const val UNSAVED = "unsaved"
+    const val CHANGED = "changed"
+
+    /** null when the guest may write; otherwise which of the two refusals it is. */
+    fun reason(
+        dirty: Boolean, recordedHash: String?, recordedSize: Int, recordedFileLength: Long,
+        currentHash: String, currentSize: Int, currentFileLength: Long,
+    ): String? = when {
+        dirty -> UNSAVED
+        recordedHash == null -> null
+        recordedHash != currentHash || recordedSize != currentSize -> CHANGED
+        recordedFileLength > 0 && currentFileLength > 0 && recordedFileLength != currentFileLength -> CHANGED
+        else -> null
+    }
+
+    /** What the guest is told: the reason, because a guest operator cannot see the host's screen. */
+    fun guestSays(reason: String): String = when (reason) {
+        UNSAVED -> "!the host has unsaved changes in this file"
+        else -> "!the file changed on disk since the host opened it; the host must save or revert first"
+    }
+
+    /** What the host is told on the status line: a paired device was refused, and why. */
+    fun hostSays(reason: String, name: String): String = "A linked device was refused writing $name: " + when (reason) {
+        UNSAVED -> "the tab has unsaved changes"
+        else -> "the file changed on disk"
+    }
+}
+
 /** Async results computed from a text snapshot are applied only if the document still holds that exact text. */
 object Fresh {
     fun <T> ifUnchanged(snapshot: String, current: String, apply: () -> T): T? = if (snapshot == current) apply() else null

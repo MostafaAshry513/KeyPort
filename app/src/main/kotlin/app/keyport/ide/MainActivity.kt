@@ -2999,6 +2999,28 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                             ws.create(parent, segs.last(), false) ?: return "!cannot create $path"
                         }
                     }.getOrElse { return "!error: ${it.javaClass.simpleName}" }
+                    // A PAIRED DEVICE MUST NOT WIN OVER THE HOST'S OWN TAB, nor over a file that moved under it. Same
+                    // question as the save path, one deliberate difference: the bridge has no second press to arm, so
+                    // it is a single yes or no, and a tab with no baseline cannot answer "changed" - the write goes
+                    // ahead and the link-write line records it. The rule itself is pure and lives in LinkWrite.
+                    val refusal = runCatching {
+                        val cur = contentResolver.openInputStream(uri)?.use { LargeOpen.readCapped(it) }
+                        if (cur == null) null else {
+                            val curLen = runCatching { contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: 0L }.getOrNull() ?: 0L
+                            val tab = runOnUiThreadResult { docs.firstOrNull { it.uri?.toString() == uri.toString() } }
+                            val why = LinkWrite.reason(tab?.dirty == true, tab?.contentHash, tab?.contentSize ?: 0, tab?.fileLength ?: 0,
+                                ContentHash.of(cur), cur.size, curLen)
+                            if (why == null) null else {
+                                val name = tab?.name ?: segs.last()
+                                // THE HOST IS TOLD TOO. A guest refused in silence retries; a host told their phone was
+                                // refused knows someone is writing to their project. The status line is the channel the
+                                // app already speaks on, so this is a sentence, not new plumbing.
+                                runOnUiThread { say("link.write-refused", LinkWrite.hostSays(why, name)) }
+                                LinkWrite.guestSays(why)
+                            }
+                        }
+                    }.getOrNull()
+                    if (refusal != null) return refusal
                     runCatching {
                         contentResolver.openOutputStream(uri, "wt")?.use { it.write(content.toByteArray(Charsets.UTF_8)) } ?: return "!cannot write $path"
                         "ok"
