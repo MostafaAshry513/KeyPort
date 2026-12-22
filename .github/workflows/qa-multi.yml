@@ -79,6 +79,14 @@ jobs:
         with:
           script: |
             let runId = Number(context.payload.inputs.build_run_id);
+            // THE FALLBACK BELONGS TO THE SCHEDULE, NOT TO EVERY RUN THAT NAMED NOTHING. A dispatch says which build it
+            // tests; when it says nothing it stops here, with the sentence that says what is missing, instead of taking
+            // the newest successful build - which twenty minutes after a push is the PARENT commit, so the guard below
+            // refused a build nobody asked for and every one of its five sentences named the wrong subject (run
+            // 51001958809 on 7be54322). The guard is right; the caller was the silent side, and silence is the defect.
+            if (!runId && context.eventName !== 'schedule') {
+              throw new Error(`a dispatch must name the build it tests: build_run_id is empty and this is a ${context.eventName} run, so there is no build to fall back to (only the schedule takes the newest successful build)`);
+            }
             // A SCHEDULED RUN HAS NO INPUTS, so it takes the newest successful Build debug APK run - the same fallback
             // qa-gate's jobs use. A dispatch that names one still wins, and a dispatch that names a bad one still throws.
             if (!runId) {
@@ -280,6 +288,12 @@ jobs:
           script: |
             const fs = require('fs');
             let runId = Number(context.payload.inputs.build_run_id);
+            // THE SAME CONDITION AS THE GUARD'S, because this is the guard's fallback copied verbatim. The guard throws
+            // on a dispatch that names no build, so this copy is unreachable today; it is here so that deleting the
+            // guard's copy cannot quietly restore the fallback one job later.
+            if (!runId && context.eventName !== 'schedule') {
+              throw new Error(`a dispatch must name the build it tests: build_run_id is empty and this is a ${context.eventName} run, so there is no build to fall back to (only the schedule takes the newest successful build)`);
+            }
             if (!runId) {
               const recent = await github.rest.actions.listWorkflowRuns({
                 owner: context.repo.owner, repo: context.repo.repo, workflow_id: 'build.yml', status: 'success', per_page: 5 });
