@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 513 carry a guard, 262 derived, 251 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1707 rows below, 1384 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1713 rows below, 1390 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -972,6 +972,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PANEL-ROUTE | r11a_hunk_rows.sh | 290 | manual | - | - | R11 |
 | PANEL-STAGE | r11a_hunk_rows.sh | 305 | asserting | - | - | R11 |
 | PANEL-STAGE | r11a_hunk_rows.sh | 309 | manual | - | - | R11 |
+| PARSE-NOTICE | parse_notice_rows.sh | 113 | manual | - | - | F14 |
+| PARSE-NOTICE | parse_notice_rows.sh | 128 | manual | - | - | F14 |
+| PARSE-NOTICE | parse_notice_rows.sh | 143 | asserting | - | - | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 114 | manual | - | - | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 129 | manual | - | - | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 164 | control | - | - | F14 |
 | PERSIST-KILL-KIND | persist_rows.sh | 279 | manual | - | - | F20 |
 | PERSIST-KILL-KIND | persist_rows.sh | 295 | asserting | - | - | F20 |
 | PERSIST-REOPEN | persist_rows.sh | 327 | asserting | - | LSP_N | F20 |

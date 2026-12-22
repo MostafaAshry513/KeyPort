@@ -4521,7 +4521,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         lspDiags[uri] = ds
         runOnUiThread {
             for (doc in listOfNotNull(docs.getOrNull(active), otherDoc).distinct()) {
-            if (doc.remote != null && RemoteLangs.forScope(doc.scope) != null && lspUri(doc) == uri) applyProblems(doc, ds.map { Diag(it.range.start.line, it.range.start.character, if (it.severity == 1) 1 else 2, it.message) })
+            if (doc.remote != null && RemoteLangs.forScope(doc.scope) != null && lspUri(doc) == uri) applyProblems(doc, ds.map { Diag(it.range.start.line, it.range.start.character, if (it.severity == 1) 1 else 2, it.message, it.source, it.code, if (it.code == "E999") "parse" else null) })
             }
         }
     }
@@ -4780,7 +4780,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         }
     }
 
-    private fun lspDefinition() = lspPython("def") { _, f, uri, l, c, text, _ ->
+    private fun lspDefinition() = lspPython("def") { cl, f, uri, l, c, text, doc ->
         val locs = kotlinx.coroutines.runBlocking { f.definition(uri, l, c) }
         runOnUiThread {
             val here = locs.filter { it.uri == uri }
@@ -4791,7 +4791,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     openRemote(RemoteLangs.pathFromUri(locs[0].uri)!!, locs[0].range.start.line + 1)
                 }
                 locs.isNotEmpty() -> { lspSay("def", "elsewhere", l, c, uri, text, "file=" + locs[0].uri.substringAfterLast('/') + ":" + (locs[0].range.start.line + 1)); toast("Defined outside this file: " + locs[0].uri.substringAfterLast('/') + ":" + (locs[0].range.start.line + 1)) }
-                else -> { lspSay("def", "empty", l, c, uri, text); say("lsp.nodef", "No definition found") }
+                else -> { lspSay("def", "empty", l, c, uri, text); sayNoAnswer(cl, doc, uri, "lsp.nodef", "No definition found") }
             }
         }
     }
@@ -4803,7 +4803,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * all: the server has answered textDocument/typeDefinition since before this app could jump to a definition, and an
      * instance's class was reachable only by Find References and reading the file.
      */
-    private fun lspTypeDefinition() = lspPython("typedef") { _, f, uri, l, c, text, _ ->
+    private fun lspTypeDefinition() = lspPython("typedef") { cl, f, uri, l, c, text, doc ->
         val locs = kotlinx.coroutines.runBlocking { f.typeDefinition(uri, l, c) }
         runOnUiThread {
             val here = locs.filter { it.uri == uri }
@@ -4814,7 +4814,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     openRemote(RemoteLangs.pathFromUri(locs[0].uri)!!, locs[0].range.start.line + 1)
                 }
                 locs.isNotEmpty() -> { lspSay("typedef", "elsewhere", l, c, uri, text, "file=" + locs[0].uri.substringAfterLast('/') + ":" + (locs[0].range.start.line + 1)); toast("Type defined outside this file: " + locs[0].uri.substringAfterLast('/') + ":" + (locs[0].range.start.line + 1)) }
-                else -> { lspSay("typedef", "empty", l, c, uri, text); say("lsp.notypedef", "No type definition found") }
+                else -> { lspSay("typedef", "empty", l, c, uri, text); sayNoAnswer(cl, doc, uri, "lsp.notypedef", "No type definition found") }
             }
         }
     }
@@ -5088,7 +5088,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             // Keep the server's copy in step with the typing: its next diagnostics arrive through onServerDiagnostics.
             Thread { try { clientFor(doc, false)?.let { lspSync(it, uri, text, lspLangId(doc)) } } catch (_: Throwable) { } }.start()
             val ds = lspDiags[uri]
-            applyProblems(doc, ds?.map { Diag(it.range.start.line, it.range.start.character, if (it.severity == 1) 1 else 2, it.message) } ?: emptyList())
+            applyProblems(doc, ds?.map { Diag(it.range.start.line, it.range.start.character, if (it.severity == 1) 1 else 2, it.message, it.source, it.code, if (it.code == "E999") "parse" else null) } ?: emptyList())
             return@Runnable
         }
         val text = doc.content.toString()
@@ -5190,6 +5190,29 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 openAt(s.uri, s.line + 1)
             }
         }
+    }
+
+    /**
+     * The sentence for an answer that carried no location, which is three different facts.
+     *
+     * The server answers [] when it has nowhere to send the caret, and the app used to say "No definition found" for
+     * all of it. Three sentences is the honest shape, because a user acts differently on each: the symbol is not
+     * defined, the file does not parse, or the document was never given to the server.
+     *
+     * WHAT THE PARSE SENTENCE CLAIMS AND WHAT IT DOES NOT. It reports a fact the app's own checker established - this
+     * file does not parse, at this line - and it does not claim that the parse error is why the answer was empty. That
+     * causal claim was made here once and is withdrawn: a probe that asked at a line the fixture did not have returned
+     * empty, which looked like jedi giving up on the module, and asked at a line that exists the same files answer
+     * normally. What is measured is only that an empty answer has more than one cause.
+     *
+     * The two facts needed are already in the app: the tab's own diagnostics say whether the file parses, and the
+     * client knows whether it ever sent this document.
+     */
+    private fun sayNoAnswer(cl: LspClient, doc: Doc, uri: String, id: String, plain: String) {
+        val parse = Problems.parseError(if (problemsDoc === doc) problems else emptyList())
+        if (parse != null) { say("lsp.parse", "This file does not parse: line " + (parse.line + 1) + ": " + parse.message); return }
+        if (!cl.isOpen(uri)) { say("lsp.notsent", "No answer: the language server was not given this document"); return }
+        say(id, plain)
     }
 
     /**

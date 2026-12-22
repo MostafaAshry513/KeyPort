@@ -28,7 +28,7 @@ on:
         # EVERY GROUP IN THE PREP TABLE IS LISTED HERE. A choice input rejects a value it does not list, so a group the
         # table knows and this list does not is a group no dispatch can name - the same unreachable-script shape wf_lint
         # exists to catch, one layer out. The two lists are one edit.
-        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'r07', 'replace', 'rename', 'highlight', 'typedef', 'problems', 'symbols', 'files', 'cert', 'cert2', 'term', 'termb', 'probe', 'picker', 'persist', 'bigfile', 'remote', 'rotate', 'anrcell', 'docintent', 'f5', 'keymap', 'clobber']
+        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'r07', 'replace', 'rename', 'highlight', 'typedef', 'problems', 'symbols', 'parsenotice', 'files', 'cert', 'cert2', 'term', 'termb', 'probe', 'picker', 'persist', 'bigfile', 'remote', 'rotate', 'anrcell', 'docintent', 'f5', 'keymap', 'clobber']
       scripts:
         description: Space-separated QA scripts under tools/qa, each runs in its own parallel job (max 4); ignored when group is not none
         required: true
@@ -188,6 +188,10 @@ jobs:
               # nothing else: the indexer reads every file the folder scan lists, so the fixture has to be the only
               # thing in the project for the timing to mean anything.
               'symbols': ['symbol_rows.sh'],
+              # THE EMPTY-ANSWER WORDING. PARSE-NOTICE needs a file that does not parse and PARSE-NOTICE-CTRL a file
+              # that parses with an ordinary problem, so neither needs a language server: the app's own checker
+              # produces the diagnostic both rows read.
+              'parsenotice': ['parse_notice_rows.sh'],
               # THE TWO FILE-COMMAND ROWS. Neither was reachable by any workflow: reopen_rows.sh and
               # revert_rows.sh were written for File: Reopen Closed File and File: Revert File to Saved and wf_lint
               # counted both unreachable on 2026-12-20. They are dispatched as their own group rather than on the

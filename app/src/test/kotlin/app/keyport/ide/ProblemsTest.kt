@@ -50,6 +50,25 @@ class ProblemsTest {
         assertNull(Problems.next(emptyList(), 7, 3, false))
     }
 
+    @Test fun parseErrorIsTheOneLintLabelsAsSuch() {
+        val list = listOf(Diag(1, 0, 1, "invalid syntax", "compile", null, "parse"), Diag(5, 6, 2, "undefined name", "pyflakes"))
+        assertEquals("invalid syntax", Problems.parseError(list)!!.message)
+    }
+
+    @Test fun parseErrorIsAlsoPycodestylesE999() {
+        val list = listOf(Diag(3, 0, 1, "syntax error", "pycodestyle", "E999"))
+        assertEquals(3, Problems.parseError(list)!!.line)
+    }
+
+    @Test fun anOrdinaryProblemIsNotAParseError() {
+        val list = listOf(Diag(5, 6, 2, "undefined name 'x'", "pyflakes"), Diag(9, 0, 2, "unused import", "pyflakes"))
+        assertNull(Problems.parseError(list))
+    }
+
+    @Test fun anEmptyListHasNoParseError() {
+        assertNull(Problems.parseError(emptyList()))
+    }
+
     @Test fun severityDoesNotFilter() {
         val warn = Diag(2, 0, 2, "unused import")
         val s = Problems.next(listOf(d(5, 0), warn), 0, 0, true)

@@ -10,7 +10,18 @@ import org.json.JSONTokener
  *
  * [line] is 0-based, [col] is 0-based, [severity] is 1 = error, 2 = warning.
  */
-data class Diag(val line: Int, val col: Int, val severity: Int, val message: String)
+data class Diag(
+    val line: Int,
+    val col: Int,
+    val severity: Int,
+    val message: String,
+    /** Who produced it, when that is known: "pyflakes", "pycodestyle", the app's own bracket check. */
+    val source: String? = null,
+    /** The producer's own code, e.g. pycodestyle's E999 for a file it could not parse. */
+    val code: String? = null,
+    /** "parse" when the checker could not parse the file at all, so nothing in it can be resolved. */
+    val kind: String? = null,
+)
 
 /**
  * Synchronous diagnostics for the editor.
@@ -102,7 +113,10 @@ object Diagnostics {
             val sev = o.optInt("severity", 2).let { if (it == 1) 1 else 2 }
             val msg = o.optString("message", "")
             if (msg.isEmpty()) continue
-            out.add(Diag(line, col, sev, msg))
+            // lint.py names the parse failures it produces itself (a file that does not compile) so the caller can
+            // tell "this file does not parse" from "this name is wrong" without guessing from the message text.
+            val kind = o.optString("kind", "").ifEmpty { null }
+            out.add(Diag(line, col, sev, msg, o.optString("source", "").ifEmpty { "pyflakes" }, o.optString("code", "").ifEmpty { null }, kind))
         }
         return out.sortedWith(compareBy({ it.line }, { it.col }))
     }

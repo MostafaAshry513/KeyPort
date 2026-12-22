@@ -12,6 +12,13 @@ data class ProblemStep(val diag: Diag, val ordinal: Int, val total: Int)
 
 object Problems {
     /**
+     * The diagnostic that says the file cannot be parsed, or null. Three producers spell it three ways and this is
+     * the one place that knows them: the app's own Python check labels it "parse" in lint.py, pycodestyle calls it
+     * E999, and pylsp's pyflakes plugin names the message type syntax-error where it sets a code at all.
+     */
+    fun parseError(list: List<Diag>): Diag? = list.firstOrNull { it.kind == "parse" || it.code == "E999" || it.code == "syntax-error" }
+
+    /**
      * The problem after ([line], [col]) in reading order, or before it when [forward] is false.
      *
      * Wraps in both directions: after the last problem comes the first, and before the first comes the last, which is

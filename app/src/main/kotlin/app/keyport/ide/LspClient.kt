@@ -294,6 +294,9 @@ class LspClient(
         )
     }
 
+    /** True when the server holds this uri: it was sent and not closed. The answer to "did it ever see this document". */
+    fun isOpen(uri: String): Boolean = docs.containsKey(uri)
+
     fun didClose(uri: String) {
         if (docs.remove(uri) == null) return
         diagnostics.remove(uri)

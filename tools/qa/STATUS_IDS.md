@@ -21,6 +21,8 @@ next person has to read the code to find, and one that will be duplicated by acc
 | problems.none | MainActivity.problemStep | No problems in this file |
 | problems.pending | MainActivity.problemStep | Checking this file, press again |
 | problems.step | MainActivity.problemStep | n of m: line L:C <message> |
+| lsp.parse | MainActivity.sayNoAnswer | This file does not parse: line N: <message> |
+| lsp.notsent | MainActivity.sayNoAnswer | No answer: the language server was not given this document |
 | block.none | MainActivity.selectBlock | No enclosing block |
 | tree.deleted | MainActivity (tree delete, open tabs kept) | the file was deleted and which tabs still hold unsaved text |
 | runner.none | MainActivity.runCurrentFile (two sites) | No runner for <file>. Add a task in tasks.json |
