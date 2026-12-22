@@ -1509,7 +1509,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-DEATH-SPENT | pty_rows.sh | 605 | manual | - | DMARK (proximity) | F06 |
 | TERM-DEATH-SPENT | pty_rows.sh | 607 | asserting | - | DMARK (proximity) | F06 |
 | TERM-EXPLICIT | term_newroot_explicit.sh | 407 | asserting | - | KEY_MARK (proximity) | R18 |
-| TERM-F5-LOCAL | term_f5_rows.sh | 86 | asserting | - | - | R10 |
+| TERM-F5-LOCAL | term_f5_rows.sh | 92 | asserting | - | - | R10 |
 | TERM-FS-READ | term_probe_rows.sh | 150 | asserting | - | - | - |
 | TERM-NEWROOT | term_newroot_explicit.sh | 490 | asserting | - | - | R18 |
 | TERM-NOTICE-UNGRANTED | term_notice_ungranted.sh | 187 | asserting | - | LSP_N (proximity) | F06 |
