@@ -42,7 +42,17 @@ object PythonRuntime {
 /** TextMate highlighting plus jedi completion for Python. Falls back to word completion if jedi is not ready. */
 class PythonLanguage(private val base: TextMateLanguage, private val filePath: String?) : Language by base {
 
-    private companion object { const val MAX_SOURCE = 500_000 }
+    private companion object {
+        const val MAX_SOURCE = 500_000
+
+        /**
+         * What this path did, in one line, because a popup that never opens cannot say whether jedi answered with
+         * nothing or was never asked. Run 51073685453 could not tell those apart from the outside: the row saw no
+         * placement line for the python arm, and every candidate cause - a slow jedi, an exception, an empty
+         * answer, a cancelled request - looks identical from there.
+         */
+        fun log(s: String) { android.util.Log.i("KeyPort", "py-complete $s") }
+    }
 
     override fun requireAutoComplete(
         content: ContentReference,
@@ -52,9 +62,11 @@ class PythonLanguage(private val base: TextMateLanguage, private val filePath: S
     ) {
         val m = PythonRuntime.module
         if (m == null) {
+            log("fallback=no-runtime")
             base.requireAutoComplete(content, position, publisher, extraArguments)
             return
         }
+        val t0 = System.nanoTime()
         val prefix = CompletionHelper.computePrefix(content, position, MyCharacter::isJavaIdentifierPart)
         try {
             val full = content.reference.toString()
@@ -67,6 +79,7 @@ class PythonLanguage(private val base: TextMateLanguage, private val filePath: S
             val source = if (full.length > MAX_SOURCE) full.substring(0, MAX_SOURCE) else full
             val result = m.callAttr("complete", source, position.line + 1, full.codePointCount(ls, end), filePath)
             val items = result.asList().map { it.asList() }
+            log("jedi items=${items.size} prefix='$prefix' ms=${(System.nanoTime() - t0) / 1_000_000}")
             // ONE PLAN FOR BOTH HALVES: which snippets to add, and which of jedi's own words the snippets already carry.
             // Publishing jedi's list and then the merged list offered every name twice - see SnippetPublishTest.
             val plan = SnippetEngine.publishPlan(prefix.toString(), Snippets.languageForFile(filePath ?: ""), items.map { it[0].toString() })
@@ -86,7 +99,9 @@ class PythonLanguage(private val base: TextMateLanguage, private val filePath: S
             // its plain text, not its body: the popup cannot start a tab-stop session yet, and a body carrying
             // ${1:name} would land in the file verbatim. The detail marks it as a snippet.
             publishSnippetRows(publisher, prefix.length, plan.rows)
-        } catch (_: Exception) {
+            log("published jedi=${items.count { it[0].toString() !in plan.covered }} snippets=${plan.rows.size} prefix='$prefix' ms=${(System.nanoTime() - t0) / 1_000_000}")
+        } catch (e: Exception) {
+            log("fallback=exception:${e.javaClass.simpleName} prefix='$prefix' ms=${(System.nanoTime() - t0) / 1_000_000}")
             base.requireAutoComplete(content, position, publisher, extraArguments)
         }
     }
