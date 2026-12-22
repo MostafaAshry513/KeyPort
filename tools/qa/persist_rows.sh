@@ -280,8 +280,19 @@ run_flow() {
     # MARKED WRITTEN IN BOTH BRANCHES: without this a later block at STAGE=0 walks the not-run loop over indices 1..2 and re-emits
     # this id, which is the duplicate the written-ids set exists to close.
   else
-    # NEVER PASS: it is a recorded fact about the run, and its sentence carries the limit PERSIST-REOPEN inherits.
-    ROW_EXPECT_DEAD=1 resm PERSIST-KILL-KIND "${FEAT['PERSIST-KILL-KIND']}" 1 "paths.txt (kill_kind=$KILL_KIND, line: $(printf '%s' "$KILL_LINE" | cut -c1-120)); a restore after $KILL_KIND proves less than a restore after an OS kill, and PERSIST-REOPEN is read with that limit"
+    # ASSERTING, NOT ANNOTATING. The row's claim is not "a kill happened": it is that the record this run wrote says WHICH
+    # kill, and that the record still agrees with the logcat window it came from. All three parts are read back OUT OF
+    # paths.txt rather than from the variables above, because a file that disagrees with the shell is the one defect a
+    # variable-only check cannot see - the writer and the reader would be the same variable, and it would agree with itself.
+    local KK_RB KL_RB KL_HEAD KOK
+    KK_RB=$(sed -n 's/^kill_kind=//p' "$OUT/paths.txt" | tail -1)
+    KL_RB=$(sed -n 's/^kill_line=//p' "$OUT/paths.txt" | tail -1)
+    KL_HEAD=$(printf '%s' "$KL_RB" | cut -c1-40)
+    KOK=0
+    if [ "$KK_RB" = "$KILL_KIND" ] && [ -n "$KL_RB" ] && grep -Fq -- "$KL_HEAD" "$OUT/logcat-full.txt"; then KOK=1; fi
+    # ROW_EXPECT_DEAD STAYS: the predicate behind this row is still "the device is gone", and a row that measured a kill
+    # is not a row that can be checked for liveness afterwards.
+    ROW_EXPECT_DEAD=1 res PERSIST-KILL-KIND "${FEAT['PERSIST-KILL-KIND']}" "$KOK" "paths.txt (kill_kind=$KK_RB, the kind derived from the logcat is '$KILL_KIND'; recorded line ${#KL_RB} chars, its first 40 still in logcat-full.txt: $([ "$KOK" = 1 ] && echo yes || echo no)); a restore after $KK_RB proves less than a restore after an OS kill, and PERSIST-REOPEN is read with that limit"
   fi
 
   # ---- restart, then PERSIST-REOPEN reads the restore against the tag ------------------------------------

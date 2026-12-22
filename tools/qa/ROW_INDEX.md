@@ -932,9 +932,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PANEL-STAGE | r11a_hunk_rows.sh | 305 | asserting | - | - | - |
 | PANEL-STAGE | r11a_hunk_rows.sh | 309 | manual | - | - | - |
 | PERSIST-KILL-KIND | persist_rows.sh | 279 | manual | - | - | F20 |
-| PERSIST-KILL-KIND | persist_rows.sh | 284 | manual | - | - | F20 |
-| PERSIST-REOPEN | persist_rows.sh | 316 | asserting | - | LSP_N | F20 |
-| PERSIST-UNSAVED | persist_rows.sh | 348 | asserting | - | - | F20 |
+| PERSIST-KILL-KIND | persist_rows.sh | 295 | asserting | - | - | F20 |
+| PERSIST-REOPEN | persist_rows.sh | 327 | asserting | - | LSP_N | F20 |
+| PERSIST-UNSAVED | persist_rows.sh | 359 | asserting | - | - | F20 |
 | PICKER-CANCEL-RELEASE | picker_guard_rows.sh | 86 | asserting | - | - | F03 |
 | PICKER-FILE-CANCEL-RELEASE | picker_guard_rows.sh | 101 | asserting | - | - | F03 |
 | PICKER-ONE-LAUNCH | picker_guard_rows.sh | 69 | asserting | - | - | F03 |
