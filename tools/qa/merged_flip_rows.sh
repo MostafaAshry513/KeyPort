@@ -375,28 +375,60 @@ savedcnt() { # savedcnt <prevA> <prevM> -> "a m tries"
   done
   echo "${a:-0} ${m:-0} 15"
 }
+# THE PRESS IS RETRIED SEPARATELY FROM THE SAVE, BECAUSE THE TWO FAIL FOR DIFFERENT REASONS. savedcnt below
+# re-issues ctrl+s up to fifteen times, and that was the only retry this row had - so when the keypresses after a
+# rotation did not land there was nothing to save, fifteen save retries found nothing, and the cell read "+0 +0,
+# retries 15 of 15" with no way to tell which of the two had failed. That is gate 50891024823: rot-rt-port.png
+# shows the caret still after "A.mro" with no new line, so the presses were what went missing, and the same bytes
+# passed alone in 50897268406 on the first save retry.
+# The keyboard was pinned soft in that run (the pin step printed one "1 hw.keyboard=no"), so the presses were not
+# going into a hardware keyboard - what they were going into was a soft IME that had not come back yet after the
+# rotation. Hence: wait for the IME with a bound before the first press, and after the press read the caret back
+# and re-send the pair when it did not move. The cell counts PRESS re-sends beside SAVE retries so the next reader
+# can tell which of the two failed without opening the log.
+imewait() { # imewait <secs> -> "yes after Ns" | "no after Ns"   (a bound, never a sleep long enough to hide a bug)
+  local n=${1:-10} i
+  for i in $(seq 1 "$n"); do imeup && { echo "yes after ${i}s"; return; }; sleep 1; done
+  echo "no after ${n}s"
+}
+caretread() { local v=""; for i in 1 2 3; do v=$(status "$1"); [ -n "$v" ] && break; sleep 1; done; echo "$v"; }
+pressre() { # pressre <dump-name> <caret-before> -> how many RE-SENDS it took for the caret to move (0 = the first press landed)
+  local d=$1 prev=$2 tries=0 cur
+  while :; do
+    tries=$((tries+1))
+    adb shell input keyevent 66; sleep 1.2
+    adot; sleep 4; shot "$d"
+    cur=$(caretread "${d}c")
+    if [ -n "$prev" ] && [ -n "$cur" ] && [ "$cur" != "$prev" ]; then echo "$((tries-1))"; return; fi
+    # ONE PRESS PLUS AT MOST THREE RE-SENDS. A press that never lands must not become an unbounded loop, and a row
+    # that cannot move the caret at all still fails on the file counts - this only says how hard it tried.
+    [ "$tries" -ge 4 ] && { echo "$((tries-1))"; return; }
+  done
+}
 port; sleep 2
 ctrl s; sleep 3                                          # flush what the earlier rows left unsaved
 FA0=$(adb shell grep -c '^A\.$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'); FM0=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r')
 goto 12; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 3; shot rot-rt-before
 land; sleep 3; shot rot-rt-land
+IME1=$(imewait 10)                                       # the soft IME has to be back before a press can land
 adb shell input keyevent 66; sleep 1.2                   # popup gone: a plain newline, the A. line must stay "A."
 adot; sleep 4; shot rot-rt-retrigger                      # next keystroke must re-trigger the popup
 adb shell input keyevent 66; sleep 1.2                   # commit -> A.mro
-port; sleep 2; ctrl s; sleep 3
+port; sleep 2; IME1P=$(imewait 10); ctrl s; sleep 3
 read -r FA1 FM1 TR1 <<< "$(savedcnt "${FA0:-0}" "${FM0:-0}")"
 B1=$(badcnt); ST1=$(statline)
 # other direction: popup up in landscape, rotate to portrait
 land; sleep 2; adb shell input keyevent 66; sleep 1; adot; sleep 4; shot rot-rt-land-before
 port; sleep 3; shot rot-rt-port
-adb shell input keyevent 66; sleep 1.2
-adot; sleep 4; shot rot-rt-port-retrigger
+IME2=$(imewait 10)                                       # the same bound on the way back, where the gate lost its presses
+P2PRE=$(caretread rtp0)                                  # caret before the press, read in portrait where the status bar exists
+PR2=$(pressre rot-rt-port-retrigger "$P2PRE")             # Enter + A., caret read back, re-sent only when it did not move
 adb shell input keyevent 66; sleep 1.2
 ctrl s; sleep 3
 read -r FA2 FM2 TR2 <<< "$(savedcnt "${FA1:-0}" "${FM1:-0}")"
 B2=$(badcnt); ST2=$(statline)
 D1A=$((FA1-FA0)); D1M=$((FM1-FM0)); D2A=$((FA2-FA1)); D2M=$((FM2-FM1))
-res ACCEPT-ROTATE-POPUP-RETRIGGER "popup open -> land: Enter is a PLAIN NEWLINE and the next keystroke re-triggers it. phase 1 port->land: before A.=$FA0 mro=$FM0, after A.=$FA1 mro=$FM1 (deltas +$D1A +$D1M, expect 1 and 1; ctrl+s retries $TR1 of 15; 'A.mroA.' lines $B1, expect 0; sp.py size/mtime '$ST1') -> popup open -> port: before A.=$FA1 mro=$FM1, after A.=$FA2 mro=$FM2 (deltas +$D2A +$D2M, expect 1 and 1; retries $TR2 of 15; 'A.mroA.' lines $B2, expect 0; sp.py size/mtime '$ST2')" $([ "$D1A" = 1 ] && [ "$D1M" = 1 ] && [ "$D2A" = 1 ] && [ "$D2M" = 1 ] && [ "${B1:-1}" = 0 ] && [ "${B2:-1}" = 0 ] && [ -n "$ST1" ] && [ -n "$ST2" ] && echo 1 || echo 0) "see rot-rt-before.png rot-rt-land.png rot-rt-retrigger.png rot-rt-land-before.png rot-rt-port.png rot-rt-port-retrigger.png"
+res ACCEPT-ROTATE-POPUP-RETRIGGER "popup open -> land: Enter is a PLAIN NEWLINE and the next keystroke re-triggers it. phase 1 port->land: before A.=$FA0 mro=$FM0, after A.=$FA1 mro=$FM1 (deltas +$D1A +$D1M, expect 1 and 1; ctrl+s retries $TR1 of 15; IME up $IME1 before the press and $IME1P after the way back; 'A.mroA.' lines $B1, expect 0; sp.py size/mtime '$ST1') -> popup open -> port: before A.=$FA1 mro=$FM1, after A.=$FA2 mro=$FM2 (deltas +$D2A +$D2M, expect 1 and 1; IME up $IME2; press re-sends $PR2 of 3 (caret before the press '$P2PRE'); ctrl+s retries $TR2 of 15; 'A.mroA.' lines $B2, expect 0; sp.py size/mtime '$ST2')" $([ "$D1A" = 1 ] && [ "$D1M" = 1 ] && [ "$D2A" = 1 ] && [ "$D2M" = 1 ] && [ "${B1:-1}" = 0 ] && [ "${B2:-1}" = 0 ] && [ -n "$ST1" ] && [ -n "$ST2" ] && echo 1 || echo 0) "see rot-rt-before.png rot-rt-land.png rot-rt-retrigger.png rot-rt-land-before.png rot-rt-port.png rot-rt-port-retrigger.png"
 
 # ACCEPT-ESC-TAP: Esc closes the popup and the tab strip is tappable right after (a stuck window over
 # the strip would eat the tap and the status would not come back).

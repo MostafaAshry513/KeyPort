@@ -30,7 +30,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-ESC | accept_rows.sh | 185 | asserting | - | - | - |
 | ACCEPT-ESC-CLOSED | accept_rows.sh | 194 | asserting | - | - | - |
 | ACCEPT-ESC-FLIP | merged_flip_rows.sh | 116 | asserting | - | - | - |
-| ACCEPT-ESC-TAP | merged_flip_rows.sh | 407 | asserting | - | FM1 | - |
+| ACCEPT-ESC-TAP | merged_flip_rows.sh | 439 | asserting | - | FM1 | - |
 | ACCEPT-FILE | accept_rows.sh | 279 | asserting | - | - | - |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 285 | asserting | - | - | - |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 287 | manual | - | - | - |
@@ -64,7 +64,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-PY-Z | accept_rows.sh | 394 | asserting | - | PYK2 (proximity) | - |
 | ACCEPT-RESTART | accept_rows.sh | 176 | asserting | - | - | - |
 | ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 351 | asserting | - | RP_POS_AFTER | - |
-| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 399 | asserting | - | FM1 | - |
+| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 431 | asserting | - | FM1 | - |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 275 | manual | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 277 | asserting | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 250 | manual | - | - | F17b |
