@@ -607,11 +607,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Cmd("Run: Run Current File (server terminal)", "F5") { runCurrentFile() },
         Cmd("Debug: Toggle Breakpoint", "F9") { toggleBreakpoint() },
         Cmd("Debug: Run Current File Under pdb", "Ctrl+F5") { debugCurrentFile() },
-        Cmd("Debug: Next (n)", "F10") { pdbKey("n") },
+        Cmd("Debug: Next (n)", "") { pdbKey("n") },   // F10 is the menu bar outside a session; inside one DebugKeys sends n
         Cmd("Debug: Step Into (s)", "F11") { pdbKey("s") },
         Cmd("Debug: Step Out (return)", "Shift+F11") { pdbKey("r") },
-        Cmd("Debug: Continue (c)", "F6") { pdbKey("c") },
-        Cmd("Debug: Stop (q)", "Shift+F6") { pdbKey("q") },
+        Cmd("Debug: Continue (c)", "") { pdbKey("c") },   // F6 cycles focus outside a session; inside one DebugKeys sends c
+        Cmd("Debug: Stop (q)", "") { pdbKey("q") },
         Cmd("Debug: Clear All Breakpoints", "") { docs.getOrNull(active)?.breakpoints?.clear(); editor?.postInvalidate() },
         Cmd("Run: Rerun Last Task", "Shift+F5") { rerunLast() },
         Cmd("Tasks: Edit tasks.json", "") { openTasksFile() },
@@ -692,6 +692,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         "view.togglePanel" to { togglePanel() }, "view.toggleWrap" to { toggleWrap() },
         "view.zoomIn" to { zoom(2f) }, "view.zoomOut" to { zoom(-2f) }, "view.cycleTheme" to { cycleTheme() },
         "view.split" to { toggleSplit() }, "view.focusLeft" to { focusPane(false) }, "view.focusRight" to { focusPane(true) },
+        "view.menuBar" to { openMenuBar() }, "view.nextPart" to { focusNextPart(1) }, "view.prevPart" to { focusNextPart(-1) },
         "settings.open" to { openSettings() }, "settings.ui" to { showSettingsUi = true }, "settings.keybindings" to { openKeybindings() },
         "settings.defaultKeybindings" to { showKeyList() },
         "lsp.gotoDefinition" to { lspDefinition() }, "lsp.typeDefinition" to { lspTypeDefinition() }, "lsp.references" to { lspReferences() }, "lsp.rename" to { lspRename() },

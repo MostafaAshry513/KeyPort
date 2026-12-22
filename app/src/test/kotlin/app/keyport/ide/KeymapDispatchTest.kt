@@ -40,9 +40,6 @@ class KeymapDispatchTest {
      * told to remove its line.
      */
     private val known: Map<String, String> = mapOf(
-        "f10" to "menu bar outside a pdb session by design (MainActivity.kt:2466); the DEFAULTS entry says debug.next",
-        "f6" to "focus cycling, ruled not a defect at 8:52 on 2026-12-22; the DEFAULTS entry says debug.continue",
-        "shift+f6" to "focus cycling, same ruling; the DEFAULTS entry says debug.quit",
         "ctrl+shift+e" to "focusTree() is showSidePanel(EXPLORER) plus focus (MainActivity.kt:3253); same target, different call"
     )
 

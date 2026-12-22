@@ -40,11 +40,11 @@ f2	lsp.rename	router
 f5	run.start	router
 f9	debug.toggleBreakpoint	router
 ctrl+f5	debug.start	router
-f10	debug.next	router
 f11	debug.step	router
 shift+f11	debug.return	router
-f6	debug.continue	router
-shift+f6	debug.quit	router
+f10	view.menuBar	router
+f6	view.nextPart	router
+shift+f6	view.prevPart	router
 ctrl+shift+g	git.status	router
 ctrl+shift+e	view.explorerPanel	router
 alt+d	git.diff	router

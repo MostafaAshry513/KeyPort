@@ -370,7 +370,12 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
             "ctrl+k ctrl+s" to "settings.keybindings", "ctrl+," to "settings.open",
             "f12" to "lsp.gotoDefinition", "shift+f12" to "lsp.references", "f2" to "lsp.rename",
             "f5" to "run.start", "f9" to "debug.toggleBreakpoint", "ctrl+f5" to "debug.start",
-            "f10" to "debug.next", "f11" to "debug.step", "shift+f11" to "debug.return", "f6" to "debug.continue", "shift+f6" to "debug.quit",
+            "f11" to "debug.step", "shift+f11" to "debug.return",
+            // F10, F6 AND SHIFT+F6 ARE NOT DEBUG CHORDS OUTSIDE A PDB SESSION, and the table used to say they were: F10
+            // opens the menu bar (MainActivity.kt:2466, unless pdb is at its prompt), F6 and Shift+F6 cycle the focus
+            // between parts. The palette shows a command's keys from its own Cmd, so this table was the last place still
+            // advertising debug.next / debug.continue / debug.quit for keys that do something else.
+            "f10" to "view.menuBar", "f6" to "view.nextPart", "shift+f6" to "view.prevPart",
             "ctrl+shift+g" to "git.status", "ctrl+shift+e" to "view.explorerPanel", "alt+d" to "git.diff",
             "ctrl+shift+y" to "lsp.typeDefinition"
         ).map { (k, c) -> Binding(KeySeq.parse(k)!!, c) }
