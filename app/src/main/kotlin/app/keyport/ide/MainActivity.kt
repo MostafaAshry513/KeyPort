@@ -2856,15 +2856,32 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             return true
         }
         if (focus == Focus.TERMINAL) {
-            // THE TWO KEYS THE BAND GIVES BACK, AND NOTHING ELSE. With the terminal as a band the editor is on screen
-            // beside it, so F5 and Ctrl+F5 have to reach the run and the debugger even while the terminal has the focus -
-            // otherwise the band would exist and the debugger would still be unreachable, which is the defect it fixes.
-            // It is a whitelist of two keys rather than a focus change on open: stealing the focus costs the user on
-            // every open, and widening two keys later is cheaper than taking that back.
-            if (event.action == KeyEvent.ACTION_DOWN && termBandDp > 0 && event.keyCode == KeyEvent.KEYCODE_F5) {
-                keyRan(if (event.isCtrlPressed) "debug.start" else "run.start")
-                if (event.isCtrlPressed) debugCurrentFile() else runCurrentFile()
-                return true
+            // THE DEBUG KEYS THE BAND GIVES BACK, AND NOTHING ELSE. With the terminal as a band the editor is on screen
+            // beside it, so the debug keys have to reach the app even while the terminal has the focus - otherwise the
+            // band would exist and the debugger would still be unreachable, which is the defect it fixes. Measured on
+            // d9009139: with a band up, Ctrl+F5 started pdb and then two F9 presses logged `result=none` with no `bp
+            // line=` at all, because the session had moved the focus into the terminal.
+            //
+            // IT IS A NAMED LIST, NOT A HOLE. F5, Ctrl+F5, F9, F11 and Shift+F11 mean nothing as terminal input - no
+            // shell reads them - and they are the whole keyboard vocabulary of a debugging session. Everything else the
+            // terminal keeps, including Ctrl+C and the app chords below, because a terminal is a text surface first. A
+            // focus change on open would cover this without a list and costs the user on every open; a list of five can
+            // be widened when a sixth is found, and a focus change cannot be taken back as cheaply.
+            if (event.action == KeyEvent.ACTION_DOWN && termBandDp > 0) when (event.keyCode) {
+                KeyEvent.KEYCODE_F5 -> {
+                    keyRan(if (event.isCtrlPressed) "debug.start" else "run.start")
+                    if (event.isCtrlPressed) debugCurrentFile() else runCurrentFile()
+                    return true
+                }
+                KeyEvent.KEYCODE_F9 -> { keyRan("debug.toggleBreakpoint"); toggleBreakpoint(); return true }
+                // F11 AND SHIFT+F11 ARE STEP AND RETURN IN A SESSION, and outside one they say so rather than doing
+                // nothing: pdbKey answers with the app's own sentence (pdb.notdebug), which is the same answer the editor
+                // gives these keys, so the two routes agree about a key that has nothing to step.
+                KeyEvent.KEYCODE_F11 -> {
+                    keyRan(if (event.isShiftPressed) "debug.return" else "debug.step")
+                    pdbKey(if (event.isShiftPressed) "r" else "s")
+                    return true
+                }
             }
             val ac = TermKeys.appChord(event.keyCode, event.isCtrlPressed, event.isShiftPressed, event.isAltPressed)
             if (ac != null) {

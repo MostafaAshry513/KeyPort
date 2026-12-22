@@ -29,7 +29,7 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> 
 # KEYS BY NAME. A keycode written as a number is a key nobody can read and a wrong one does not fail - 135 and 133 are one
 # digit apart and F5 and F1 are a whole test apart. The names are the same ones the other rows use.
 CTRL=113; SHIFT=59
-declare -A K=([j]=38 [p]=44 [enter]=66 [back]=4 [f5]=135 [b]=30 [e]=33)
+declare -A K=([j]=38 [p]=44 [enter]=66 [back]=4 [f5]=135 [b]=30 [e]=33 [f9]=138 [f11]=140)
 adb wait-for-device
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
@@ -115,10 +115,18 @@ $ADB logcat -c; sleep 1
 $ADB shell input keycombination $CTRL ${K[f5]}; sleep 3
 RAN=$(grep -o 'keymap run=[a-z.]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
 PDB=$(grep -o 'debug.pdb [a-z]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
-if printf '%s' "$RAN" | grep -q 'run=debug.start'; then
-  res TERM-BAND-DEBUGKEY "Ctrl+F5 with the focus in the terminal reaches the debugger" 1 "keymap run=debug.start with the band up (${PDB:-no debug.pdb line yet}) - the chord left the terminal route instead of being swallowed"
+# THE SESSION MOVES THE FOCUS INTO THE TERMINAL, SO THE THREE DEBUG KEYS ARE PRESSED AFTER IT STARTS. Measured on d9009139:
+# Ctrl+F5 started pdb and then two F9 presses logged `result=none` with no `bp line=` at all, because the session had put the
+# focus in the terminal - the whitelist covered F5 and stopped there. These two presses prove the key left the terminal route
+# and reached its command; whether the breakpoint lands is the bp rows' question, not this one's.
+$ADB shell input keyevent ${K[f9]}; sleep 2
+RAN9=$(grep -o 'keymap run=[a-z.]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+$ADB shell input keyevent ${K[f11]}; sleep 2
+RAN11=$(grep -o 'keymap run=[a-z.]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+if printf '%s' "$RAN" | grep -q 'run=debug.start' && printf '%s' "$RAN9" | grep -q 'run=debug.toggleBreakpoint' && printf '%s' "$RAN11" | grep -q 'run=debug.step'; then
+  res TERM-BAND-DEBUGKEY "the debug keys reach the app with the focus in the terminal" 1 "with the band up: Ctrl+F5 gave keymap run=debug.start (${PDB:-no debug.pdb line yet}), F9 gave run=debug.toggleBreakpoint and F11 gave run=debug.step - all three left the terminal route instead of being swallowed"
 else
-  res TERM-BAND-DEBUGKEY "Ctrl+F5 with the focus in the terminal reaches the debugger" 0 "no 'keymap run=debug.start' after Ctrl+F5 while term=1 band=${BAND} (last keymap line: ${RAN:-none}): the terminal route still owns the key"
+  res TERM-BAND-DEBUGKEY "the debug keys reach the app with the focus in the terminal" 0 "with term=1 band=${BAND}: Ctrl+F5 last keymap line ${RAN:-none}, F9 ${RAN9:-none}, F11 ${RAN11:-none} - expected run=debug.start, run=debug.toggleBreakpoint and run=debug.step; a key whose last line is result=none never reached its command"
 fi
 
 # --- TERM-BAND-FULL: the toggle gives the terminal the whole column back ------------------------------------------------
