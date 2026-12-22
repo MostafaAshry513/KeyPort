@@ -192,6 +192,15 @@ def calls_of(text):
             continue
         if not s or s.startswith('#'):
             continue
+        # A CASE LABEL IS A PATTERN LIST, AND SPLITTING THE LINE FIRST TURNS IT INTO A COMMAND WORD. The label is
+        # everything up to the first `)`, with no whitespace in it: `grave)`, `grave|backtick)`, `*)`. Splitting on `|`
+        # makes `grave|backtick) printf 68` into a segment `grave`, which CMDPOS reads as a call - invisible until the
+        # label happens to share its name with a helper defined elsewhere in the tree, and then a brand-new script is
+        # accused of calling a helper it never calls. diff_frames.sh defines grave(), and a keymap row's keycode map
+        # has a `grave|backtick` label, which is exactly how this surfaced.
+        head = s.split(')', 1)[0]
+        if ')' in s and head and not re.search(r'\s', head) and '$(' not in head:
+            continue
         segs, q = split_unquoted(ln)
         for seg in segs:
             prev = None
@@ -204,6 +213,7 @@ def calls_of(text):
                 continue
             if re.match(r'^[A-Za-z_][A-Za-z0-9_]*\)', seg):
                 continue
+
             m = CMDPOS.match(seg)
             if m:
                 out.add(m.group(1))
@@ -420,7 +430,15 @@ def self_test():
     cases.append(('a helper borrowed from a sibling script is named',
                   [('b.sh', 'borrowed')], brief(f)))
 
-    # 11. the baseline: a hit it covers is not new, and an entry it carries that no longer reproduces is red. The
+    # 11. a case label that shares its name with a helper elsewhere is not a call to it. This is the shape that
+    #     accused a brand-new keymap row of calling diff_frames.sh's grave(): the label `grave|backtick)` was read as a
+    #     command word because the single-word label rule could not see a pipe.
+    f = fixture('case-label', {'a.sh': 'grave() { :; }\n',
+                               'b.sh': 'keycode_of() {\n  case "$1" in\n    grave|backtick) printf 68 ;;\n'
+                                       '    *) return 1 ;;\n  esac\n}\nkeycode_of grave\n'})
+    cases.append(('a case label is not a call to a helper of the same name', [], brief(f)))
+
+    # 12. the baseline: a hit it covers is not new, and an entry it carries that no longer reproduces is red. The
     #     point of the pair is that the file can only shrink - a fixed entry has to be deleted, not left behind.
     f = fixture('baseline', {'a.sh': 'tapt() { :; }\n', 'b.sh': "tapt anr1 'Wait' || break\n"})
     hits = scan(f)

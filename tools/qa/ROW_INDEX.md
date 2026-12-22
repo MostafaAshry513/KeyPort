@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 511 carry a guard, 260 derived, 251 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1661 rows below, 1338 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1684 rows below, 1361 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -779,6 +779,29 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | JOBS-BG-RESUME | term_jobs_rows.sh | 79 | asserting | - | - | F06 |
 | JOBS-CTRL-Z | term_jobs_rows.sh | 76 | control | - | - | F06 |
 | KB | diff_frames.sh | 487 | asserting | - | - | - |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 138 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 155 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 172 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 178 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 186 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 198 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 204 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 210 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 335 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 338 | asserting | - | - | R08 |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 340 | asserting | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 137 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 154 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 171 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 177 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 185 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 197 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 203 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 209 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 250 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 252 | asserting | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 254 | asserting | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 256 | asserting | - | - | R08 |
 | KFLOW-GRANT | land_keyboard_flow.sh | 670 | asserting | - | - | F03 |
 | KFLOW-OPEN | land_keyboard_flow.sh | 602 | asserting | - | - | F03 |
 | KFLOW-RETURN | land_keyboard_flow.sh | 648 | asserting | - | - | F03 |

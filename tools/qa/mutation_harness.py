@@ -1018,6 +1018,38 @@ if __name__ == '__main__':
                   and not is_operator_copy('rows.py') and not is_operator_copy('rows_hmut_.py'),
                   'a helper copy is an operator copy, and a subject whose name merely contains the prefix is not'))
 
+    # A TARGET THAT IS DATA IS PROVABLE TOO, AND THAT IS THE POINT OF THE DATA MODE. A keycode map has no comparison for
+    # the flip to break, and before this the operator answered "not established", which reads as the fixture's fault. Four
+    # cases: the three perturbations exist and differ from the original, a one-entry table gets only the value change, a
+    # subject that READS the table reds with the perturbation named, and a subject that ignores it does not - which is the
+    # honest negative, since a fixture that never looks at the table must not be reported as reading it.
+    table = 'declare -A K=([a]=29 [b]=30 [c]=31)\n'
+    dm = data_mutations(table)
+    cases.append((len(dm) == 3 and all(m != table for _l, m in dm)
+                  and any('one value changed' in l for l, _m in dm)
+                  and any('one entry removed' in l for l, _m in dm)
+                  and any('one key duplicated' in l for l, _m in dm),
+                  'a table target yields three data mutations, each different from it (%r)' % ([l for l, _m in dm],)))
+    one = data_mutations('X=([a]=29)\n')
+    cases.append((len(one) == 1 and 'one value changed' in one[0][0],
+                  'a table with one entry yields the value change and no removal or duplicate (%r)' % ([l for l, _m in one],)))
+    ddt = tempfile.mkdtemp(prefix='mh-data-')
+    os.makedirs(os.path.join(ddt, 'lib'), exist_ok=True)
+    tpath = os.path.join(ddt, 'lib', 'inc.sh')
+    open(tpath, 'w').write(table)
+    reads = os.path.join(ddt, 'reads.sh')
+    open(reads, 'w').write('#!/usr/bin/env bash\n. %s\n[ "${K[a]}" = 29 ] || { echo "FAIL K[a] is ${K[a]:-empty}"; exit 1; }\n'
+                           'echo ok\n' % tpath)
+    label, first = break_data(tpath, table, reads)
+    open(tpath, 'w').write(table)
+    cases.append((label is not None and 'one value changed' in label and 'FAIL K[a]' in (first or ''),
+                  'a subject that reads the table reds on a perturbed value and names the assertion (%r, %r)' % (label, first)))
+    ignores = os.path.join(ddt, 'ignores.sh')
+    open(ignores, 'w').write('#!/usr/bin/env bash\necho ok\nexit 0\n')
+    label2, _f2 = break_data(tpath, table, ignores)
+    open(tpath, 'w').write(table)
+    cases.append((label2 is None, 'a subject that never reads the table is not reported as reading it (%r)' % (label2,)))
+
     # A DECLARATION IS CHECKED AGAINST HEAD BEFORE THE WALK, AND THAT CHECK MUST BE ABLE TO FAIL. Five cases on fixtures:
     # a matching declaration, a python target the subject no longer has, a shell path that is not there, a subject that
     # cannot be read at all, and a declaration for a subject this walk never visits (the outside-the-walk finding owns
@@ -1199,6 +1231,58 @@ def flips_in(src, fname):
     return out
 
 
+DATA_PAIR = re.compile(r'\[([A-Za-z0-9_]+)\]=(\d+)')
+
+
+def data_mutations(text):
+    """(label, mutated) for a target that is DATA rather than logic: one value changed, one entry removed, one key duplicated.
+
+    A keycode map, a syntax table, an allowance list - a self-test whose subject is a table has nothing for the comparison
+    flip to break. The operator used to report that as "not established", which reads as the fixture's fault and gets the
+    fixture rewritten to please the instrument. These three are the failures a table actually has: a wrong value, a
+    missing entry, and a key that shadows another.
+    """
+    out = []
+    pairs = list(DATA_PAIR.finditer(text))
+    if pairs:
+        m = pairs[0]
+        nxt = int(m.group(2)) + 1
+        out.append(('one value changed: [%s]=%s -> %s' % (m.group(1), m.group(2), nxt),
+                    text[:m.start(2)] + str(nxt) + text[m.end(2):]))
+        if len(pairs) > 1:
+            last = pairs[-1]
+            out.append(('one entry removed: [%s]=%s' % (last.group(1), last.group(2)),
+                        text[:last.start()] + text[last.end():]))
+            out.append(('one key duplicated: [%s]=%s' % (m.group(1), m.group(2)),
+                        text[:m.start()] + m.group(0) + ' ' + text[m.start():]))
+        return out
+    lines = [l for l in text.splitlines(keepends=True) if l.strip() and not l.lstrip().startswith('#')]
+    if len(lines) >= 2:
+        victim = lines[len(lines) // 2]
+        out.append(('one line removed: %s' % victim.strip()[:60], text.replace(victim, '', 1)))
+    return out
+
+
+def break_data(target_path, original, subject_path):
+    """(label, the subject's first FAIL line) for the first data mutation that reds it, or (None, None).
+
+    THE CALLER OWNS THE RESTORE: this writes the target in place, the way the comparison flip does, and check_helper's
+    finally puts the original back and clears the journal.
+    """
+    for label, mutated in data_mutations(original):
+        if mutated == original:
+            continue
+        with open(target_path, 'w') as f:
+            f.write(mutated)
+        if open(target_path, errors='replace').read() != mutated:
+            return 'the mutation did not land on disk', None
+        rc2, out2 = run(['bash', subject_path])
+        if rc2 != 0:
+            first = next((l.strip() for l in (out2 or '').splitlines() if 'FAIL' in l), '')
+            return label, first
+    return None, None
+
+
 def check_helper(kind, path):
     """Break the subject's DECLARED helper and require the subject to red.
 
@@ -1266,8 +1350,18 @@ def check_helper(kind, path):
         # conclusion it cannot reach - on 2026-12-14 a subject reported this way turned out to read its target correctly
         # when the target was broken by hand (dropping the "NO-SIGNAL: " prefix redded 6 of its 16 cases). Naming the
         # operator's blindness as the fixture's defect is how a sound fixture gets rewritten to satisfy a check.
-        return False, ('no comparison inside the declared target %s for this operator to flip, so the subject was not run '
-                       'against a semantic break; whether the fixture reads the target is not established here' % target), None
+        # A TARGET THAT IS DATA HAS NO COMPARISON TO FLIP. Perturb the table itself - a value, an entry, a key - and
+        # require the subject to red, which is the same proof the flip gives for logic: the fixture is looking at the
+        # thing it declares. The label names the perturbation and the subject's own FAIL line says which assertion caught it.
+        label, first = break_data(target_path, original, path)
+        if label:
+            if first is None and label.startswith('the mutation did not land'):
+                return False, label + ' in ' + target, None
+            return True, '', '%s: %s; the subject redded%s' % (
+                target, label, (': %s' % first[:80]) if first else '')
+        return False, ('no comparison inside the declared target %s for this operator to flip, and none of the three data '
+                       'mutations redded the subject (a value, an entry, a key), so whether the fixture reads the target is '
+                       'not established here' % target), None
     finally:
         # THE HAPPY-PATH RESTORE CLEARS THE JOURNAL TOO. It did not, so every ordinary run left its entries behind and the
         # file grew to 63KB of subjects that had already been put back - a journal that never empties cannot tell a killed

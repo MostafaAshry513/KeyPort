@@ -243,6 +243,7 @@ TARGETS = {
     # The palette-band row measures with the enclosing-node reader, so a flip in that reader has to make its own cases red.
     'text_attrs_selftest.sh':       ('lib/text_attrs.inc.sh', 'the enclosing-node reader the palette-band row measures with'),
     'input_checked_selftest.sh':    ('lib/input_checked.inc.sh', 'the input watch the shared writer installs for every row that sources it'),
+    'keymap_keycodes_selftest.sh':  ('lib/keycodes.inc.sh', 'the keycode map every chord the keymap row presses is resolved through'),
     # kp-237's fixture drives the library's certified dump: the file this call just wrote, or nothing at all.
     'fresh_certified_selftest.sh':  ('lib/ready.inc.sh', 'the certified dump read every converted member waits through'),
     'pty_vline_selftest.sh':        ('lib/type_verified.inc.sh', 'the typing helper vline() drives: type, read back, retry with the suffix'),

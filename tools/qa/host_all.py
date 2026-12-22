@@ -370,6 +370,11 @@ CHECKS = [
     # toy prompt "keyport$ " strips to empty, so a dead pane passed it. shell_assert reads the terminal header and the
     # pane node, both from recordings in fixtures/shell_assert/, and the fixture goes red with the old behaviour restored.
     ('shell assert self-test', ['bash', 'tools/qa/shell_assert_selftest.sh'], {}),
+    # THE MAP A ROW SENDS WITH IS NOT THE MAP IT ASSERTS WITH UNLESS SOMETHING CHECKS. A keymap row read `$K` without
+    # declaring it anywhere and sent empty keycodes for every chord: the row's cells looked like measurements and the
+    # device was never pressed. The fixture resolves the map, needs no device, and takes about a second, so it belongs
+    # here rather than inside the row where only an emulator dispatch would run it.
+    ('keymap keycode map self-test', ['bash', 'tools/qa/keymap_keycodes_selftest.sh'], {}),
     # NAMED CONDITIONS, SO A COMPLAINT CANNOT BE ABSORBED. A row that builds one verdict string, appends to it when
     # something is wrong and then tests the string for something else has an assertion that cannot fail - three times on
     # lsp_rename_cross_rows.sh, the last time producing a false PASS on its own CONTROL row. This fixture drives the helper
