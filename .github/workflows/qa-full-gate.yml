@@ -129,8 +129,13 @@ jobs:
       # runs for it, in the job that already decides whether a member may run at all.
       - name: The generated index matches the scripts it indexes
         run: |
-          bash tools/qa/index_stage.sh --check
-          cd tools/qa && python3 doc_rows_check.py
+          # THE FIRST CHECK'S FAILURE WAS DISCARDED. The step's status was the doc_rows_check on the second line, so
+          # index_stage.sh --check could red on a stale ROW_INDEX and this gate stayed green - which is the exact red it
+          # was added for (main at f93ecdc2, 849b576 moved gap_rows' rows and the index was never regenerated). Both
+          # checks run, and the step carries either one's red.
+          bash tools/qa/index_stage.sh --check; rc=$?
+          cd tools/qa && python3 doc_rows_check.py || rc=1
+          exit $rc
       # A CHECK THAT READS A NEW INPUT NEEDS THAT INPUT REACHABLE FROM WHERE THE CHECK RUNS. The entry check was taught
       # to read each entry's ledger from the run, and nothing mapped a token into this job: from 499516d the gate red
       # every entry in 26 seconds with "no GITHUB_TOKEN or GH_TOKEN here", and no self-test could see it, because a
