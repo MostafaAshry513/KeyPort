@@ -340,6 +340,14 @@ jobs:
           printf '{"compilerOptions":{"strict":true,"target":"es2020"}}\n' | sudo tee /home/qa/tsconfig.json >/dev/null
           sudo chown qa:qa /home/qa/a.ts /home/qa/tsconfig.json
           sudo mkdir -p /run/sshd && timeout 30 sudo /usr/sbin/sshd -E /tmp/sshd.log -o LogLevel=VERBOSE; sleep 1; sudo chmod 644 /tmp/sshd.log
+          # THE START ABOVE RETURNS THE chmod's STATUS, SO A THROWAWAY sshd THAT NEVER CAME UP WAS GREEN. These three
+          # asserts are the shape qa-rows.yml:1150 already uses in this same tree: the account, its key directory, and
+          # sshd's own log naming it. A listener alone proves nothing here - the hosted runner runs its own sshd on 22,
+          # so "something is on 22" says nothing about this fixture.
+          id qa || { echo "fixture: the qa account does not exist after the setup step" >&2; exit 1; }
+          test -d /home/qa/.ssh || { echo "fixture: /home/qa/.ssh is missing after the setup step" >&2; exit 1; }
+          sudo grep -q 'qa' /tmp/sshd.log || { echo "fixture: sshd's log does not mention the qa account" >&2; exit 1; }
+          echo "fixture: qa exists, /home/qa/.ssh exists, sshd logged its start"
 
       - name: AVD cache
         uses: actions/cache@v4
