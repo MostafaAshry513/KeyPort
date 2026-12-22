@@ -4281,7 +4281,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
 
     /** TextMate highlighting; remote tabs (TypeScript/JavaScript/Go/Kotlin on the server) also get LSP member completion. */
     private fun editorLanguage(doc: Doc): io.github.rosemoe.sora.lang.Language {
-        if (doc.remote == null || RemoteLangs.forScope(doc.scope) == null) return Syntax.language(doc.scope)
+        // THE DOCUMENT'S NAME GOES WITH THE SCOPE. A language is chosen from the scope, but the snippet pack is chosen
+        // from the file's extension, and this call passed only the scope - so Syntax.language's wrapper test was
+        // always false and every local .kt, .go, .rs, .java, .sh, .sql, .c and dockerfile got the bare TextMate
+        // language. The popup then offered identifiers that matched the prefix and nothing else, which is exactly
+        // what run 51073685453 measured: in probe.kt, "fun" plus Ctrl+Space gave items=none, because the only word
+        // in that buffer is "Probe" and no pack row existed to match the prefix.
+        val filePath = doc.name
+        if (doc.remote == null || RemoteLangs.forScope(doc.scope) == null) return Syntax.language(doc.scope, filePath)
         val uri = lspUri(doc)
         // Passive clientFor everywhere on the completion path: no error toasts and no retry-storm per keystroke.
         return Syntax.language(doc.scope,
