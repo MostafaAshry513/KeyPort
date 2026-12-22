@@ -85,6 +85,8 @@ popup_was_showing_since() { tail -n +"$(( $1 + 1 ))" "$OUT/logcat-full.txt" 2>/d
 . "$(cd "$(dirname "$0")" && pwd)/lib/dump.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_window.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/anr.inc.sh"   # crashed(): row_cells calls it on every cell, and without it every
+# row prints "crashed: command not found" and the crash clause silently stops judging (run 51053153126).
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/storage.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"
@@ -121,13 +123,29 @@ adb shell am force-stop com.google.android.documentsui; fresh clear
 DEV=$(adb shell "wc -c < /sdcard/Documents/kpproj/probe.kt 2>/dev/null" | tr -dc '0-9'); DEV=${DEV:-0}
 res MD-SNIPPET-FIXTURE "precondition, read from the device: probe.kt is $DEV bytes there and ctrl.zzz was pushed beside it" $([ "$DEV" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "see the ls output in this run's log"
 
+# THE PICKER IS CHECKED BEFORE THE FOLDER IS GRANTED, not inferred afterwards from the arms. Run 51053153126 pressed
+# "USE THIS FOLDER" while the picker was still at the root of storage, where Android refuses the grant ("Can't use this
+# folder - To protect your privacy, choose another folder"), and the Files app then hung on an ANR dialog over it. The
+# route never reached kpproj, so the fixture was never on screen and all six arms came back NO-SIGNAL while the job was
+# green. A route that grants the wrong folder is a route that failed, and it has to say so here rather than leave it to
+# be guessed from what the arms did not measure.
+PICK_STATE=none
 for try in 1 2 3; do
   cshift o; sleep 12
   for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done
   tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
-  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+  dump picker >/dev/null 2>&1
+  IN_PICK=$(grep -o 'text="kpproj"' "$OUT/picker.xml" 2>/dev/null | wc -l)
+  REFUSED=$(grep -o 'Can.t use this folder' "$OUT/picker.xml" 2>/dev/null | wc -l)
+  if [ "$IN_PICK" -ge 1 ] && [ "$REFUSED" = 0 ]; then
+    PICK_STATE=inside
+    tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+  elif [ "$REFUSED" -ge 1 ]; then
+    PICK_STATE=refused
+  fi
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
+res MD-SNIPPET-PICKER "the folder grant is taken inside kpproj, not at the root of storage: the picker dump carries 'kpproj' and does not carry Android's 'Can't use this folder' refusal, read before 'USE THIS FOLDER' is pressed. Run 51053153126 pressed it at the root, was refused, and the Files app then hung, so every arm below reported nothing on a screen the fixture never reached" $([ "$PICK_STATE" = inside ] && echo 1 || echo 0) "picker state: $PICK_STATE (kpproj nodes: ${IN_PICK:-0}, refusal: ${REFUSED:-0}); see $OUT/picker.xml"
 
 # The folder is a TOGGLE: tapping it while it is already expanded collapses it and the file row disappears (run
 # 50672212786). Tap it only when the file row is not on screen, then wait for the fixture's own text.

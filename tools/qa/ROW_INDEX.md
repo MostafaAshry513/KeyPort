@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 511 carry a guard, 260 derived, 251 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1684 rows below, 1361 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 512 carry a guard, 261 derived, 251 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1685 rows below, 1362 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -779,29 +779,29 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | JOBS-BG-RESUME | term_jobs_rows.sh | 79 | asserting | - | - | F06 |
 | JOBS-CTRL-Z | term_jobs_rows.sh | 76 | control | - | - | F06 |
 | KB | diff_frames.sh | 487 | asserting | - | - | - |
-| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 138 | manual | - | - | R08 |
-| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 155 | manual | - | - | R08 |
-| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 172 | manual | - | - | R08 |
-| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 178 | manual | - | - | R08 |
-| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 186 | manual | - | - | R08 |
-| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 198 | manual | - | - | R08 |
-| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 204 | manual | - | - | R08 |
-| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 210 | manual | - | - | R08 |
-| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 335 | manual | - | - | R08 |
-| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 338 | asserting | - | - | R08 |
-| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 340 | asserting | - | - | R08 |
-| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 137 | manual | - | - | R08 |
-| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 154 | manual | - | - | R08 |
-| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 171 | manual | - | - | R08 |
-| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 177 | manual | - | - | R08 |
-| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 185 | manual | - | - | R08 |
-| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 197 | manual | - | - | R08 |
-| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 203 | manual | - | - | R08 |
-| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 209 | manual | - | - | R08 |
-| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 250 | manual | - | - | R08 |
-| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 252 | asserting | - | - | R08 |
-| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 254 | asserting | - | - | R08 |
-| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 256 | asserting | - | - | R08 |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 175 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 192 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 209 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 215 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 223 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 235 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 241 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 247 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 372 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 375 | asserting | - | - | R08 |
+| KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 377 | asserting | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 174 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 191 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 208 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 214 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 222 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 234 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 240 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 246 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 287 | manual | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 289 | asserting | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 291 | asserting | - | - | R08 |
+| KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 293 | asserting | - | - | R08 |
 | KFLOW-GRANT | land_keyboard_flow.sh | 670 | asserting | - | - | F03 |
 | KFLOW-OPEN | land_keyboard_flow.sh | 602 | asserting | - | - | F03 |
 | KFLOW-RETURN | land_keyboard_flow.sh | 648 | asserting | - | - | F03 |
@@ -881,30 +881,31 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-LINK-FIXTURE | md_link_rows.sh | 67 | asserting | - | DEV_MD | F16 |
 | MD-LINK-OPENS | md_link_rows.sh | 93 | asserting | - | - | F16 |
 | MD-LINK-UNSUPPORTED | md_link_rows.sh | 100 | asserting | - | - | F16 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 197 | asserting | - | - | F15 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 203 | asserting | - | - | F15 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 206 | manual | - | - | F15 |
-| MD-SNIPPET-FIXTURE | md_snippet_rows.sh | 122 | asserting | - | DEV | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 174 | asserting | - | - | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 182 | asserting | - | - | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 185 | manual | - | - | F15 |
-| MD-SNIPPET-OPEN | md_snippet_rows.sh | 158 | asserting | - | - | F15 |
-| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 219 | asserting | - | - | F15 |
-| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 226 | asserting | - | - | F15 |
-| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 229 | manual | - | - | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 275 | manual | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 280 | asserting | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 291 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 293 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 302 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 307 | control | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 318 | control | - | - | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 215 | asserting | - | - | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 221 | asserting | - | - | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 224 | manual | - | - | F15 |
+| MD-SNIPPET-FIXTURE | md_snippet_rows.sh | 124 | asserting | - | DEV | F15 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 192 | asserting | - | - | F15 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 200 | asserting | - | - | F15 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 203 | manual | - | - | F15 |
+| MD-SNIPPET-OPEN | md_snippet_rows.sh | 176 | asserting | - | - | F15 |
+| MD-SNIPPET-PICKER | md_snippet_rows.sh | 148 | asserting | - | REFUSED | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 237 | asserting | - | - | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 244 | asserting | - | - | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 247 | manual | - | - | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 293 | manual | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 298 | asserting | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 309 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 311 | manual | - | - | F15 |
 | MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 320 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 247 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 258 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 260 | asserting | - | PY_ITEMS | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 262 | asserting | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 266 | manual | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 325 | control | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 336 | control | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 338 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 265 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 276 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 278 | asserting | - | PY_ITEMS | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 280 | asserting | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 284 | manual | - | PY_ITEMS (proximity) | F15 |
 | MD-TASK-BOX | md_task_rows.sh | 117 | manual | - | - | F16 |
 | MD-TASK-BOX | md_task_rows.sh | 119 | asserting | - | - | F16 |
 | MD-TASK-FIXTURE | md_task_rows.sh | 73 | asserting | - | DEV_MD | F16 |
