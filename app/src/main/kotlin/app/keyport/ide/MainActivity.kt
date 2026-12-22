@@ -6782,7 +6782,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // THE APP'S OWN ANSWER TO "OPEN THIS", in one line, before anything else can fail. A picker return says what the
         // user chose; this says the app took it, so a row can follow pick -> open -> document without inferring the
         // middle step from the absence of an error.
-        android.util.Log.i("KeyPort", "file.open name=${displayName(uri)}")
+        //
+        // THE NAME IS LOOKED UP DEFENSIVELY. displayName queries the ContentResolver, so on a uri whose grant was revoked
+        // it throws SecurityException - and this line sat before the guard that shows "No permission", so the instrument
+        // crashed the Activity for exactly the case that guard exists for (S11Test, scratch build). A log line is not
+        // free: anything that calls a function rather than formatting values has to be wrapped or moved after the guards.
+        android.util.Log.i("KeyPort", "file.open name=" + (runCatching { displayName(uri) }.getOrNull() ?: "?"))
         showEditorColumn()      // a document the user asked for has to be visible, terminal or not
         closeOverlaySidebar()   // phone widths: the floating sidebar covers the status bar, so any file open closes it
         val existing = docs.indexOfFirst { it.uri == uri }

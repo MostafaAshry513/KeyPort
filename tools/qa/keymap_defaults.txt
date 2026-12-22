@@ -50,5 +50,5 @@ ctrl+shift+e	view.explorerTree	router	global
 alt+d	git.diff	router	editor-scope
 ctrl+shift+y	lsp.typeDefinition	router	editor-scope
 alt+f8	problems.next	router	global
-alt+shift+f8	problems.prev	router	global
+shift+alt+f8	problems.prev	router	global
 ctrl+t	symbols.project	router	global

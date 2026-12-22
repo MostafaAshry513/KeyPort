@@ -55,14 +55,34 @@ ALIASES = {
 }
 
 
+# THE MODIFIERS ARE REORDERED, NOT KEPT AS WRITTEN. KeyChord.toString() (Settings.kt:318) prints them in the order
+# ctrl, shift, alt, meta, so "alt+shift+f8" in DEFAULTS renders as "shift+alt+f8" - and chordIs compares the rendered
+# text. A generator that preserved the source order wrote a row the route could never match, and the one chord whose
+# source order is not ctrl/shift/alt was exactly that: problems.prev. A python mirror reading the same file agreed with
+# the bug, which is why the JVM test found it and the mirror did not.
+MOD_ORDER = ["ctrl", "shift", "alt", "meta"]
+MOD_ALIAS = {
+    "ctrl": "ctrl", "control": "ctrl", "shift": "shift", "alt": "alt", "option": "alt",
+    "meta": "meta", "cmd": "meta", "win": "meta", "super": "meta",
+}
+
+
 def normalise_chord(raw):
-    """'ctrl+shift+plus' -> 'ctrl+shift++', the form the app logs and the dispatcher compares."""
+    """'alt+shift+plus' -> 'shift+alt++': aliases resolved, modifiers in the order the app prints them."""
     parts = []
     for chord in raw.split():
         bits = chord.split("+")
         key = bits[-1].lower()
         key = ALIASES.get(key, key)
-        parts.append("+".join([b.lower() for b in bits[:-1]] + [key]))
+        mods, unknown = [], []
+        for b in bits[:-1]:
+            m = MOD_ALIAS.get(b.lower())
+            if m is None:
+                unknown.append(b.lower())
+            elif m not in mods:
+                mods.append(m)
+        mods.sort(key=MOD_ORDER.index)
+        parts.append("+".join(mods + unknown + [key]))
     return " ".join(parts)
 
 
