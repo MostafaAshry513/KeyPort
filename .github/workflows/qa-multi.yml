@@ -100,7 +100,14 @@ jobs:
           python3 tools/qa/build_guard.py --ref-sha "${{ inputs.product_sha || github.sha }}" \
             --workflow-sha "$GITHUB_SHA" --build-run "${{ inputs.build_run_id }}" \
             --build-name "$BUILD_NAME" --build-sha "$BUILD_SHA" --build-branch "$BUILD_BRANCH"
+          # THE GUARD'S STATUS IS THIS STEP'S STATUS. The echo below publishes build_sha and returns 0, so while it was
+          # the last command the guard's verdict never left this job: qa-fold, qa-full-gate, qa-matrix and qa-split run
+          # this same step and end on the guard, and this copy - the one whose output every later job reads - discarded
+          # it. rc is captured before the echo so build_sha is still written when the guard reds, and re-exited after it
+          # so the job reds too.
+          rc=$?
           echo "sha=$BUILD_SHA" >> "$GITHUB_OUTPUT"
+          exit $rc
   prep:
     needs: build-guard
     runs-on: ubuntu-latest
