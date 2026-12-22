@@ -56,7 +56,6 @@ helper_defs_check.py
 host_gate_selftest.sh
 hotenc_bytes.py
 kill_restore_selftest.sh
-logcount_selftest.sh
 manual_guard.py
 matrix_counts.py
 menubar_seen_selftest.sh
@@ -72,7 +71,6 @@ unassigned_reads_check.py
 ux2_exits_selftest.sh
 ux2_menuscroll_selftest.sh
 verdict_selftest.sh
-row_precondition_selftest.sh
 #
 # ADMITTED 2026-12-20, the first time this leg ran on a tree that could reach it. The gate had never got past its
 # entry step, so these were unbroken and unnamed rather than excused. Each is a declaration someone can still
