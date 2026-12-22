@@ -293,6 +293,17 @@ class MainActivity : ComponentActivity() {
     /** Why the last key did nothing, shown in the panel; cleared as soon as a key does something. */
     private var panelNote by mutableStateOf("")
     /**
+     * THE DIRECTORY THE GIT PANEL'S ROWS WERE READ FROM, NAMED ON THE PANEL ITSELF.
+     *
+     * Every git call in the panel goes through `git`, which is `GitRemote { remoteFs.exec(it) }` - one construction, over
+     * SSH - so the rows are always the SERVER's tree. A local folder can be open in the editor at the same time, and
+     * nothing on screen said which tree the panel was describing: a user could stage or commit against the server while
+     * looking at their own project, and only find out afterwards. This is the state the header reads, set at the moment
+     * of the read rather than read from remoteFs.cwd at draw time, so the path shown is the one those rows came from and
+     * cannot disagree with them.
+     */
+    private var panelGitDir by mutableStateOf("")
+    /**
      * THE ROW COUNT IS DECIDED BY THE BODY, NOT BY THE ROWS, AND THAT IS THE WHOLE POINT OF PASSING THE INDEX IN.
      *
      * Each panel body reads this as `PanelRow(panelCount++, ...)`, so the index is assigned by the scope that always
@@ -2116,13 +2127,20 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     }
 
     @androidx.compose.runtime.Composable
-    private fun PanelShell(title: String, body: @androidx.compose.runtime.Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    private fun PanelShell(title: String, subtitle: String? = null, body: @androidx.compose.runtime.Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
         Column(Modifier.width(panelW()).fillMaxHeight().background(Pal.panel)) {
             // The tree already says which pane has focus with a marker in its header (U+25C0); the panel had no
             // equivalent, so a dump could only tell a focused panel from an unfocused one by the absence of
             // everything else. Same marker, same place, readable from a dump without a screenshot.
             Text(title + if (focus == Focus.PANEL) "  \u25C0" else "", color = Pal.hi, fontSize = 12.sp, maxLines = 1,
                 modifier = Modifier.fillMaxWidth().background(Pal.line).padding(8.dp))
+            // WHICH TREE THIS PANEL IS DESCRIBING, SAID OUT LOUD. The panel is narrow - 0.28 of the screen, 160dp at the
+            // bottom of its range - so a deep path wraps to a second line rather than being shortened: a path cut to
+            // ".../proj" identifies nothing. Two lines hold about forty characters, which covers the paths this app
+            // produces (an SFTP home and a project under it); anything longer is clipped at the panel edge by the width
+            // itself, which is visible, rather than replaced by an ellipsis that reads like a complete shorter path.
+            if (subtitle != null) Text(subtitle, color = Pal.dim, fontSize = 11.sp, maxLines = 2,
+                modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 4.dp))
             // WHY THE LAST KEY DID NOTHING, ON THE PANEL ITSELF. A note that only lived in a toast would not be in any
             // dump, so no row could read it, and a reader who looked away would have lost it - the same reason blame
             // and the git refusals are text surfaces rather than toasts.
@@ -2149,7 +2167,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 }
                 if (panelRowsLogged != panelCount) {
                     panelRowsLogged = panelCount
-                    android.util.Log.i("KeyPort", "panel rows=$panelCount sel=$panelSel panel=$title " +
+                    android.util.Log.i("KeyPort", "panel rows=$panelCount sel=$panelSel panel=$title dir=${subtitle ?: "-"} " +
                         (0 until panelCount).mapNotNull { panelLabels.getOrNull(it) })
                 }
             }
@@ -2186,13 +2204,17 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     /** Git panel: changes in the server repo, tap to stage/unstage, commit staged. */
     @androidx.compose.runtime.Composable
     private fun GitPanel() {
-        PanelShell("Git") { panelBegin()
+        PanelShell("Git", subtitle = panelGitDir.ifEmpty { null }) { panelBegin()
             val tick = gitTick
             var changes by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<GitChange>?>(null) }
             var err by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
             var note by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
             androidx.compose.runtime.LaunchedEffect(tick) {
-                if (remoteFs.cwd.isEmpty()) { err = "Open a server folder (SFTP) to use Git here"; changes = null; return@LaunchedEffect }
+                if (remoteFs.cwd.isEmpty()) { panelGitDir = ""; err = "Open a server folder (SFTP) to use Git here"; changes = null; return@LaunchedEffect }
+                // THE TREE THESE ROWS COME FROM, RECORDED WHERE THE READ HAPPENS. Reading remoteFs.cwd at draw time would
+                // let the header name a directory the rows were not read from, which is the very disagreement this line
+                // exists to prevent.
+                panelGitDir = remoteFs.cwd
                 err = ""; note = ""
                 changes = runCatching {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
