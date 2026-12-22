@@ -2529,6 +2529,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             KeyEvent.KEYCODE_F5 -> { if (event.isCtrlPressed) debugCurrentFile() else if (event.isShiftPressed) rerunLast() else runCurrentFile(); return true }
             KeyEvent.KEYCODE_F8 -> { showTerminalErrors(); return true }
             KeyEvent.KEYCODE_F2 -> { lspRename(); return true }
+            // F9 IS debug.toggleBreakpoint, AND KEYCODE_F9 APPEARED IN NO FILE AT ALL - not this one, not DebugKeys, not the
+            // editor. A bound, documented chord with no handler anywhere: the breakpoint the user set was never set.
+            KeyEvent.KEYCODE_F9 -> { toggleBreakpoint(); return true }
         }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && multiKey(event)) return true
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_TAB &&
