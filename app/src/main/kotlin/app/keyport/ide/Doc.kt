@@ -80,6 +80,12 @@ class Doc(uri: Uri?, name: String, text: String) {
     var enc: EncodingInfo? = null
     var remoteMtime: Long = 0
     var overwriteArmed = false
+    /**
+     * True once an autosave refusal has been said on the status line for this episode. Autosave runs on a timer, so a
+     * refusal that spoke on every cycle would rewrite the status line under the user and write a said record per
+     * cycle, which is the record a row counts. One refusal, one line; a save that lands clears it.
+     */
+    var externalSaid = false
     var light = false
     var readOnly = false
     /** Set when the provider refused a write (shared content:// grant). Save and autosave skip it; Save As still works. */

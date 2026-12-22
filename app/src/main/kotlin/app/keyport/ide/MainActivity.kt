@@ -6615,9 +6615,19 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     " verdict=" + verdict.name.lowercase() + " why=changed-on-disk")
                 // THE REFUSAL NAMES THE TWO READINGS IT COMPARED, in the log and on screen. "changed on disk" alone leaves
                 // the next person unable to tell a real edit from a stale baseline, and the lengths are what say which.
-                runOnUiThread { if (!auto) { doc.overwriteArmed = true
-                    toast("${doc.name} changed on disk (" + (if (recordedFileLength > 0) "$recordedFileLength" else "?") +
-                          " -> " + (if (diskLength > 0) "$diskLength" else "?") + " bytes). Save again to overwrite it") } }
+                //
+                // AN AUTOSAVE THAT REFUSES DOES NOT DO SO IN SILENCE. Autosave runs without the user asking, so a refusal
+                // that said nothing left their work unsaved with no reason to look: the file changed under the tab,
+                // autosave declined, and the tab still read as saved. It says so on the status line - the channel this
+                // app already speaks on - once per episode rather than once per timer cycle, and it arms the same
+                // overwrite the explicit path arms, so the next Ctrl+S does what the design already intends. A save
+                // that lands clears both the arm and the flag.
+                runOnUiThread {
+                    doc.overwriteArmed = true
+                    val msg = "${doc.name} changed on disk (" + (if (recordedFileLength > 0) "$recordedFileLength" else "?") +
+                        " -> " + (if (diskLength > 0) "$diskLength" else "?") + " bytes). Save again to overwrite it"
+                    if (auto) { if (!doc.externalSaid) { doc.externalSaid = true; say("save.autorefused", msg) } } else toast(msg)
+                }
                 return@Runnable
             }
             try {
@@ -6633,6 +6643,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     if (doc.content.toString() == text) doc.dirty = false
                     doc.closeArmed = false
                     doc.overwriteArmed = false
+                    doc.externalSaid = false
                     // The baseline for the next save is the bytes THIS save put on disk, after the charset and BOM
                     // decisions - never the in-memory text, which would not match a file that carries a BOM, a CRLF
                     // line ending or a charset that is not UTF-8.
