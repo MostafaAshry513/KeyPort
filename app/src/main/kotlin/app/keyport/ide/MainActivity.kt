@@ -1618,7 +1618,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 // Save As writes a different file. The bytes of the file the tab came from are not this target's
                 // baseline: keeping them would compare one file's contents against another's and refuse the save.
                 doc.contentHash = null; doc.contentSize = 0
-                write(doc, adoptBaseline = true)
+                writeNewTarget(doc)
             }
         }
 
@@ -6559,11 +6559,18 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     }.getOrDefault(0L)
 
     /**
-     * [adoptBaseline] is for Save As and nothing else: the tab has never seen the target, the picker has already asked
-     * the user whether to replace it, and there is no baseline of theirs to protect. Without it, a Save As onto a file
-     * whose provider reports no stamp would come back as UNVOUCHED and demand a second Ctrl+S for a save the user had
-     * just confirmed in the picker.
+     * SAVE AS, AND ONLY SAVE AS. The tab has never seen this target, the picker has already asked the user whether to
+     * replace it, and there is no baseline of theirs to protect - so the guard must not ask a second time. Without
+     * this, a Save As onto a file whose provider reports no stamp would come back as UNVOUCHED and demand a second
+     * Ctrl+S for a save the user had just confirmed in the picker.
+     *
+     * IT IS A FUNCTION AND NOT A FLAG AT THE CALL SITE ON PURPOSE. A named boolean at a call site reads like
+     * something to copy; this name says what it is, there is exactly one of them, and SaveGuardTest asserts that the
+     * only place the adopt flag is passed is inside this function, which is called from the Save As result callback
+     * and nowhere else.
      */
+    private fun writeNewTarget(doc: Doc) = write(doc, adoptBaseline = true)
+
     private fun write(doc: Doc, sync: Boolean = false, auto: Boolean = false, adoptBaseline: Boolean = false) {
         val uri = doc.uri ?: return
         if (doc.noWrite) { if (!sync) toast("No write access to ${doc.name}. Use Save As (Ctrl+Shift+S)"); return }

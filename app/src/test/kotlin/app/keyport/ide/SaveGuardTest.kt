@@ -3,6 +3,7 @@ package app.keyport.ide
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -96,6 +97,33 @@ class SaveGuardTest {
         // a known hash on either side still decides on the bytes, whatever the stamps say
         assertEquals(ExternalChange.Verdict.SAVE, ExternalChange.decide("aa", 2, 0L, "aa", 2, 0L))
         assertEquals(ExternalChange.Verdict.REFUSE, ExternalChange.decide("aa", 2, 0L, "bb", 2, 0L))
+    }
+
+    /**
+     * ONLY SAVE AS MAY ADOPT A BASELINE.
+     *
+     * `adoptBaseline` skips the external-change guard, and a bypass that anyone can reach for in a hurry is the way a
+     * guard stops guarding: one call site today, a second one the first time a save misbehaves. So the flag is written
+     * once, inside one function whose name says what it is, and that function is called from the Save As result
+     * callback and nowhere else. This is a source check, like KeymapDispatchTest: it cannot see behaviour, it can see
+     * that the only way to skip the guard is the path the user confirmed in the picker.
+     */
+    @Test fun onlySaveAsMayAdoptABaseline() {
+        val src = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        val flags = Regex("adoptBaseline\\s*=\\s*true").findAll(src).toList()
+        assertEquals("adoptBaseline = true must appear exactly once in the tree", 1, flags.size)
+        val fn = src.indexOf("private fun writeNewTarget")
+        assertTrue("writeNewTarget is missing: the adopt path must have a name", fn >= 0)
+        val fnEnd = src.indexOf("private fun write(", fn)
+        assertTrue("writeNewTarget does not sit immediately before write()", fnEnd > fn)
+        assertTrue("the only adoptBaseline = true is outside writeNewTarget", flags[0].range.first in fn until fnEnd)
+        val calls = Regex("writeNewTarget\\(doc\\)").findAll(src).toList()
+        assertEquals("writeNewTarget must be called exactly once", 1, calls.size)
+        val saveAs = src.indexOf("private val saveAsLauncher")
+        val next = src.indexOf("private fun handleViewIntent")
+        assertTrue("saveAsLauncher and handleViewIntent must both be found", saveAs >= 0 && next > saveAs)
+        assertTrue("writeNewTarget is called outside the Save As result callback",
+            calls[0].range.first in saveAs until next)
     }
 
     @Test fun theHashIsOfTheBytesAndNotOfTheText() {
