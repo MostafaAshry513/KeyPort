@@ -189,6 +189,11 @@ jobs:
           [ "${FEATURES_RC:-0}" = "0" ] || { echo "qa_features.sh exited ${FEATURES_RC}"; rc=1; }
           [ "${TOUCH_RC:-0}" = "0" ] || { echo "qa_touch.sh exited ${TOUCH_RC}"; rc=1; }
           [ "${PTY_RC:-0}" = "0" ] || { echo "pty_rows.sh exited ${PTY_RC}"; rc=1; }
+          # E2E_RC IS THE FOURTH SUITE AND WAS THE ONE THIS GATE DID NOT READ. The script writes it at :162 on both
+          # arms: "skip" when tools/qa/e2e_flows.sh is not on the tree, which is not a failure because the suite was
+          # never there to run, and its own exit status otherwise. Without this line an e2e run that exited non-zero
+          # without writing a FAIL row was invisible in the step and in this gate.
+          [ "${E2E_RC:-0}" = "0" ] || [ "${E2E_RC:-}" = "skip" ] || { echo "e2e_flows.sh exited ${E2E_RC}"; rc=1; }
           exit $rc
 
   layouts:
