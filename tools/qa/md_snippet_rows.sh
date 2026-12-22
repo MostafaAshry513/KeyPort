@@ -65,9 +65,22 @@ popup_drawn_since() { # $1 = log mark, $2 = seconds to wait -> the last line wit
   return 1
 }
 # AN ARTIFACT FIELD, NOT A SENTENCE IN THE CELL. A row that cites an image the run did not write is a harness fault, and it
-# has to be legible as one without a reader noticing prose. artifact=none means every named file is on disk with bytes.
+# has to be legible as one without a reader noticing prose. artifact=present means every named file is on disk with bytes.
 artifact_state() { local miss="" f; for f in "$@"; do [ -s "$OUT/$f" ] || miss="$miss${miss:+,}$f"; done
-  [ -z "$miss" ] && echo "artifact=none" || echo "artifact-missing=$miss"; }
+  [ -z "$miss" ] && echo "artifact=present" || echo "artifact-missing=$miss"; }
+
+# WHICH FILE THIS IS, from the same dump the popup is read from. The status line is composed as "<language>  Ln x, Col y"
+# (MainActivity:1743-1744, StatusLine.text(Syntax.languageName(...), cursorText, ...)), so the language is everything before
+# "Ln". Run 50904563399 typed into probe.py while its cell said probe.kt - a row that does not check which file came up
+# measures whichever tab won.
+status_node() { texts "$1" | grep -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
+editor_lang() { status_node "$1" | sed -E 's/[[:space:]]*Ln [0-9]+, Col.*$//'; }
+
+# THE SECOND CARRIER. sora writes "popup-hide n=<counter> reason=<why> selection=<n>" only when the window WAS showing at
+# dismissal (EditorAutoCompletion:662) and "popup-hide-notshowing" otherwise. Run 50899229527's python arm read h=0 from the
+# placement line while its own screenshot showed a drawn popup with one row, so "was it on screen" cannot rest on the
+# placement fields alone: either carrier counts, and the cell says which answered.
+popup_was_showing_since() { tail -n +"$(( $1 + 1 ))" "$OUT/logcat-full.txt" 2>/dev/null | grep -o 'popup-hide n=[0-9]* reason=[a-z-]*[^ ]*' | tail -1; }
 
 . "$(cd "$(dirname "$0")" && pwd)/lib/dump.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_window.inc.sh"
@@ -135,127 +148,149 @@ open_fixture() { # $1 = file name as the tree shows it, $2 = text that must appe
 
 OPENED=0; open_fixture 'probe\.kt' 'class Probe' && OPENED=1
 shot md-snippet-editor
-res MD-SNIPPET-OPEN "the fixture is on screen in the editor before either row below reads anything: the editor dump carries 'class Probe'. Run 50672212786 reported on a screen the fixture never reached" $OPENED "see md-snippet-editor.png"
+LANG_OPEN=$(editor_lang md-snippet-editor)
+res MD-SNIPPET-OPEN "the fixture is on screen in the editor before any row below reads anything: the editor dump carries 'class Probe' and the status line reads '$LANG_OPEN' (expect '$KOTLIN_EXPECT', so the .kt file is the one that came up). Run 50672212786 reported on a screen the fixture never reached, and run 50904563399 measured probe.py while its cell said probe.kt" $([ "$OPENED" = 1 ] && [ "$LANG_OPEN" = "$KOTLIN_EXPECT" ] && echo 1 || echo 0) "see md-snippet-editor.png; file: ${LANG_OPEN:-none}"
+
+# THE FILE THE ROW IS IN IS PART OF THE MEASUREMENT. Run 50904563399 measured probe.py while its cell said probe.kt: the
+# python arm had opened probe.py and WORD typed into whatever was on screen, so its popup was python's builtins and the
+# cell named the wrong subject. Every reading below opens its own fixture, reads the status line's LANGUAGE out of the same
+# dump it reads the popup from, and fails when that is not the file the row meant - a row that does not check which file
+# came up will happily measure whichever tab won.
+KOTLIN_EXPECT="Kotlin"; PYTHON_EXPECT="Python"; PLAIN_EXPECT="Plain text"
 
 # THE FEATURE: a kotlin file, the "fun" prefix, Ctrl+Space, Enter. The kotlin pack's plain body for "fun" is
 # "fun name(args): Unit {" over three lines, so the committed text is not something the identifier completer can
 # produce - a word row would have inserted "fun" and nothing else.
-if [ "$OPENED" = 1 ]; then
-  key enter; txt "fun"; sleep 1; shot md-snippet-before
-  MK=$(log_mark); ctrl space; sleep 2; shot md-snippet-popup
-  ITEMS_FUN=$(popup_items_since "$MK"); LINE_FUN=$(popup_line_since "$MK")
-  key enter; sleep 1; shot md-snippet-after; texts md-snippet-after >/dev/null
-  BODY=$(grep -o 'text="fun name(args)[^"]*"' "$OUT/md-snippet-after.xml" | head -1)
-  # THE CELL NAMES THE MECHANISM, NOT JUST THE SYMPTOM. Run 50840493511's cell read "the expanded body did not arrive",
-  # which sends the next reader to look at insertion - while the app had already said the list was empty ("items=0").
-  res MD-SNIPPET-KT "the popup offers the language's snippets: in probe.kt the prefix 'fun' plus Ctrl+Space plus Enter commits the EXPANDED BODY, not the word - the editor carries '$BODY' (expect fun name(args): Unit {). The app's own log at that keystroke says items=${ITEMS_FUN:-none} ('$LINE_FUN'), so an empty list is reported as an empty list rather than as a missing body" $([ -n "$BODY" ] && echo 1 || echo 0) "see md-snippet-before.png md-snippet-popup.png md-snippet-after.png"
+K1=0; open_fixture 'probe\.kt' 'class Probe' && K1=1
+if [ "$K1" = 1 ]; then
+  key enter; txt "fun"; sleep 1; shot md-snippet-before; texts md-snippet-before >/dev/null
+  LANG_KT=$(editor_lang md-snippet-before); TYPED_FUN=$(grep -o 'text="[^"]*fun[^"]*"' "$OUT/md-snippet-before.xml" | head -1)
+  if [ "$LANG_KT" != "$KOTLIN_EXPECT" ]; then
+    res MD-SNIPPET-KT "the popup offers the language's snippets: in probe.kt the prefix 'fun' plus Ctrl+Space plus Enter commits the EXPANDED BODY, not the word" 0 "WRONG FILE: the status line reads '$LANG_KT' where this row means '$KOTLIN_EXPECT', so anything read from this screen is about another file. Run 50904563399 measured probe.py this way and named probe.kt in its cell"
+  else
+    MK=$(log_mark); ctrl space; sleep 2; shot md-snippet-popup
+    ITEMS_FUN=$(popup_items_since "$MK"); LINE_FUN=$(popup_line_since "$MK")
+    key enter; sleep 1; shot md-snippet-after; texts md-snippet-after >/dev/null
+    BODY=$(grep -o 'text="fun name(args)[^"]*"' "$OUT/md-snippet-after.xml" | head -1)
+    # THE CELL NAMES THE MECHANISM, NOT JUST THE SYMPTOM, AND THE FILE IT NAMED. Run 50840493511's cell read "the expanded
+    # body did not arrive", which sends the next reader to look at insertion while the app had already said items=0.
+    res MD-SNIPPET-KT "the popup offers the language's snippets: in probe.kt (status line '$LANG_KT', prefix '$TYPED_FUN' in the dump) the prefix 'fun' plus Ctrl+Space plus Enter commits the EXPANDED BODY, not the word - the editor carries '$BODY' (expect fun name(args): Unit {). The app's own log at that keystroke says items=${ITEMS_FUN:-none} ('${LINE_FUN:-no popup-pos line}')" $([ -n "$BODY" ] && echo 1 || echo 0) "see md-snippet-before.png md-snippet-popup.png md-snippet-after.png; file: $LANG_KT; items at 'fun': ${ITEMS_FUN:-none}"
+  fi
 else
-  resn MD-SNIPPET-KT "the popup offers the language's snippets in a TextMate language" "the fixture was not on screen (MD-SNIPPET-OPEN failed), so nothing was typed into a .kt file and nothing was measured. Not a product finding"
+  resn MD-SNIPPET-KT "the popup offers the language's snippets in a TextMate language" "probe.kt could not be opened (the tree route did not reach it), so nothing was typed into a .kt file and nothing was measured. Not a product finding"
 fi
 
 # THE CONTROL: the same keystrokes where the language has no pack and no grammar. Nothing may be committed: the caret
 # must be on a fresh line at column 1. Without this the row above would pass on a build that commits the same text
-# everywhere, which is exactly what a hardcoded list would do.
-if [ "$OPENED" = 1 ]; then
-  C2=0; open_fixture 'ctrl\.zzz' 'class Ctrl' && C2=1
-  if [ "$C2" = 1 ]; then
-    key enter; txt "fun"; sleep 1
+# everywhere, which is exactly what a hardcoded list would do. It asserts its file too, for the reason every reading here
+# does - a control in the wrong file is not a control.
+SC=0; open_fixture 'ctrl\.zzz' 'class Ctrl' && SC=1
+if [ "$SC" = 1 ]; then
+  key enter; txt "fun"; sleep 1; texts md-snippet-ctrl-before >/dev/null
+  LANG_S=$(editor_lang md-snippet-ctrl-before)
+  if ! echo "$LANG_S" | grep -q "^$PLAIN_EXPECT"; then
+    res MD-SNIPPET-CONTROL "the same keystrokes where the language has no pack commit nothing" 0 "WRONG FILE: the status line reads '$LANG_S' where this row means a file with no grammar ('$PLAIN_EXPECT'), so this is not the control it claims to be"
+  else
     ctrl space; sleep 2
     key enter; sleep 1; shot md-snippet-ctrl; texts md-snippet-ctrl >/dev/null
     CBODY=$(grep -o 'text="fun name(args)[^"]*"' "$OUT/md-snippet-ctrl.xml" | wc -l)
     CST=$(status md-snippet-ctrl)
-    res MD-SNIPPET-CONTROL "control: the same keystrokes in ctrl.zzz, where the language has no grammar and no pack, commit nothing - the editor carries no expanded body ($CBODY, expect 0) and the caret is on a fresh line ('$CST', expect Col 1). A build that expanded the snippet here too would be inserting text it was never asked for" $([ "$CBODY" = 0 ] && echo "$CST" | grep -q 'Col 1' && echo 1 || echo 0) "see md-snippet-ctrl.png"
-  else
-    resn MD-SNIPPET-CONTROL "the same keystrokes where the language has no pack commit nothing" "ctrl.zzz could not be opened (the tree route did not reach it), so the control was not run. Not a product finding"
+    res MD-SNIPPET-CONTROL "control: the same keystrokes in ctrl.zzz (status line '$LANG_S'), where the language has no grammar and no pack, commit nothing - the editor carries no expanded body ($CBODY, expect 0) and the caret is on a fresh line ('$CST', expect Col 1). A build that expanded the snippet here too would be inserting text it was never asked for" $([ "$CBODY" = 0 ] && echo "$CST" | grep -q 'Col 1' && echo 1 || echo 0) "see md-snippet-ctrl.png; file: $LANG_S"
   fi
 else
-  resn MD-SNIPPET-CONTROL "the same keystrokes where the language has no pack commit nothing" "the .kt fixture was not on screen, so the control's comparison had no positive half either; nothing was measured. Not a product finding"
+  resn MD-SNIPPET-CONTROL "the same keystrokes where the language has no pack commit nothing" "ctrl.zzz could not be opened (the tree route did not reach it), so the control was not run. Not a product finding"
 fi
 
 # THE READER'S OWN POSITIVE CONTROL, BEFORE ANY READING OF .kt. Run 50895300957 came back "log line: none" for WORD and for
 # WORD-CTRL with two byte-identical screenshots, so the control passed for the wrong reason; run 50899229527 then gave the
-# python arm items=1 with h=0 and no child, which is a list counted and nothing drawn. Neither state proves a pack-fed popup
-# can be drawn at all, so this arm requires a DRAWN popup - h>0 with a child - and writes both captures every time.
-# If python cannot produce one at this prefix, the cell says so and calls the arm unusable rather than green: a control
-# whose green means less than its name is worse than no control.
-PY_OK=0; PY_ITEMS=""; PY_LINE=""; PY_DRAWN=""
-if [ "$OPENED" = 1 ]; then
-  P2=0; open_fixture 'probe\.py' 'alpha' && P2=1
-  if [ "$P2" = 1 ]; then
-    # THE PYTHON RUNTIME WARMS UP IN THE BACKGROUND (PythonRuntime.start), so the first request in a session can
-    # return a short list or none at all. Three identifiers and a pause give the arm its best chance of drawing one;
-    # if it still cannot, the cell says the arm is unusable rather than calling it green.
-    sleep 4
-    key enter; txt "al"; sleep 2; shot md-py-before; texts md-py-before >/dev/null
-    TYPED=$(grep -o 'text="[^"]*al[^"]*"' "$OUT/md-py-before.xml" | head -1)
+# python arm items=1 with h=0 and no child, while its own screenshot showed a drawn popup with one row ("all", "def all").
+# Two carriers disagree about the same moment, so this arm accepts EITHER: a placement line with h>0 and a child, or a
+# popup-hide line with a counter, which sora writes only when the window was showing when it was dismissed. Polling cannot
+# fix a field that popup never populates, so the second carrier is the answer rather than a longer wait.
+PY_OK=0; PY_ITEMS=""; PY_LINE=""; PY_DRAWN=""; PY_HIDE=""
+P2=0; open_fixture 'probe\.py' 'alpha' && P2=1
+if [ "$P2" = 1 ]; then
+  # THE PYTHON RUNTIME WARMS UP IN THE BACKGROUND (PythonRuntime.start), so the first request in a session can return a
+  # short list or none at all. Three identifiers and a pause give the arm its best chance of drawing one.
+  sleep 4
+  key enter; txt "al"; sleep 2; shot md-py-before; texts md-py-before >/dev/null
+  LANG_PY=$(editor_lang md-py-before); TYPED_PY=$(grep -o 'text="[^"]*al[^"]*"' "$OUT/md-py-before.xml" | head -1)
+  if [ "$LANG_PY" != "$PYTHON_EXPECT" ]; then
+    res MD-SNIPPET-WORD-PY "the reader can see a DRAWN popup at all, measured in a python file" 0 "WRONG FILE: the status line reads '$LANG_PY' where this arm means '$PYTHON_EXPECT', so this is not the python editor and nothing here is a control for anything"
+  else
     MKP=$(log_mark); ctrl space; sleep 1
     PY_DRAWN=$(popup_drawn_since "$MKP" 8) || true
     shot md-py-popup
     PY_ITEMS=$(popup_items_since "$MKP"); PY_LINE=$(popup_line_since "$MKP")
     key esc; sleep 1; shot md-py-after
+    PY_HIDE=$(popup_was_showing_since "$MKP")
     ART_PY=$(artifact_state md-py-before.png md-py-popup.png md-py-after.png)
-    if [ -n "$PY_DRAWN" ]; then
-      PY_OK=1
-      res MD-SNIPPET-WORD-PY "the reader can see a DRAWN popup at all: in probe.py, where completion has had a caller all along, the prefix 'al' is typed ($TYPED in the editor dump), Ctrl+Space is pressed and the window must be placed with h>0 and a child - '$PY_DRAWN'. items alone would not do: run 50899229527 read items=1 with h=0 and nothing on screen" 1 "see md-py-before.png md-py-popup.png md-py-after.png; $ART_PY; drawn: $PY_DRAWN"
+    [ -n "$PY_DRAWN" ] || [ -n "$PY_HIDE" ] && PY_OK=1
+    if [ "$PY_OK" = 1 ]; then
+      res MD-SNIPPET-WORD-PY "the reader can see a DRAWN popup at all: in probe.py (status line '$LANG_PY', prefix '$TYPED_PY' in the dump), where completion has had a caller all along, Ctrl+Space produces a window on screen - ${PY_DRAWN:-no placement line with a height}${PY_HIDE:+ / '$PY_HIDE'}. The second carrier is what run 50899229527 needed: its placement line said h=0 while its own screenshot showed a drawn popup" 1 "see md-py-before.png md-py-popup.png md-py-after.png; $ART_PY; file: $LANG_PY; drawn: ${PY_DRAWN:-none}; hide: ${PY_HIDE:-none}"
     elif [ -n "${PY_ITEMS:-}" ] && [ "${PY_ITEMS:-0}" -gt 0 ] 2>/dev/null; then
-      res MD-SNIPPET-WORD-PY "the reader can see a DRAWN popup at all, measured in a python file" 0 "the list was counted and nothing was drawn: items=$PY_ITEMS with '${PY_LINE:-no line}'. This arm is not a usable control in this state - it cannot tell 'python has no completion here' from 'the arm cannot draw one' - so the .kt readings below are not measured by it. $ART_PY"
+      res MD-SNIPPET-WORD-PY "the reader can see a DRAWN popup at all, measured in a python file" 0 "the list was counted and neither carrier saw a window: items=$PY_ITEMS with '${PY_LINE:-no line}', and no popup-hide line either. This arm is not a usable control in this state. $ART_PY"
     else
-      res MD-SNIPPET-WORD-PY "the reader can see a DRAWN popup at all, measured in a python file" 0 "no popup-pos line at all after the prefix was confirmed in the dump ('${PY_LINE:-none}'), so this arm cannot show the reader a popup and is not a usable control. $ART_PY"
+      res MD-SNIPPET-WORD-PY "the reader can see a DRAWN popup at all, measured in a python file" 0 "no placement line at all after the prefix was confirmed in the dump ('${PY_LINE:-none}') and no popup-hide line, so this arm cannot show the reader a popup and is not a usable control. $ART_PY"
     fi
-  else
-    resn MD-SNIPPET-WORD-PY "the reader can see a DRAWN popup at all, measured in a python file" "probe.py could not be opened (the tree route did not reach it), so the positive control was not run. Not a product finding"
   fi
 else
-  resn MD-SNIPPET-WORD-PY "the reader can see a DRAWN popup at all, measured in a python file" "the .kt fixture was not on screen, so the run had already lost its route and the control was not attempted. Not a product finding"
+  resn MD-SNIPPET-WORD-PY "the reader can see a DRAWN popup at all, measured in a python file" "probe.py could not be opened (the tree route did not reach it), so the positive control was not run. Not a product finding"
 fi
 
-# WHICH OF THE TWO IT WAS. MD-SNIPPET-KT's empty list cannot say whether identifier completion works in a .kt file: the
-# only identifier in the buffer is "Probe" and the prefix typed was "fun", so a healthy prefix-matching completer returns
-# nothing there too. This row asks the question that separates them, and its verdict is conditional on the python arm: a
-# reader not shown to draw a popup anywhere has no grounds to say one did not open here.
-if [ "$OPENED" != 1 ]; then
-  resn MD-SNIPPET-WORD "identifier completion in a .kt file, asked with a prefix the buffer holds" "the fixture was not on screen (MD-SNIPPET-OPEN failed), so no prefix was typed into a .kt file and nothing was measured. Not a product finding"
+# WHICH OF THE TWO IT WAS, IN THE FILE IT MEANS. MD-SNIPPET-KT's empty list cannot say whether identifier completion works
+# in a .kt file: the only identifier in the buffer is "Probe" and the prefix typed was "fun", so a healthy prefix-matching
+# completer returns nothing there too. This row asks the question that separates them - and it re-opens probe.kt itself,
+# because run 50904563399's WORD typed into probe.py, which the python arm above had left on screen.
+W1=0; open_fixture 'probe\.kt' 'class Probe' && W1=1
+if [ "$W1" != 1 ]; then
+  resn MD-SNIPPET-WORD "identifier completion in a .kt file, asked with a prefix the buffer holds" "probe.kt could not be opened (the tree route did not reach it), so no prefix was typed into a .kt file and nothing was measured. Not a product finding"
 else
-  # THE MEASUREMENT HAPPENS WHETHER OR NOT THE CONTROL WORKS. "In .kt the popup drew two items and they were the built-ins,
-  # not the pack" is a fact that does not depend on python at all, and a failed control makes it UNCONTROLLED rather than
-  # invisible. So the reading is taken either way; what changes is the state it is written in - MANUAL with the caveat when
-  # the python arm did not draw, an assertion when it did. NO-SIGNAL stays reserved for a row that could not see.
   key enter; txt "Pro"; sleep 1; shot md-word-before; texts md-word-before >/dev/null
-  TYPED_PRO=$(grep -o 'text="[^"]*Pro[^"]*"' "$OUT/md-word-before.xml" | head -1)
-  MK2=$(log_mark); ctrl space; sleep 1
-  WORD_DRAWN=$(popup_drawn_since "$MK2" 8) || true
-  shot md-word-popup
-  ITEMS_PRO=$(popup_items_since "$MK2"); LINE_PRO=$(popup_line_since "$MK2")
-  key esc; sleep 1; shot md-word-after
-  ART_W=$(artifact_state md-word-before.png md-word-popup.png md-word-after.png)
-  if [ "$PY_OK" = 1 ]; then
-    res MD-SNIPPET-WORD "identifier completion in a .kt file, asked the way a user asks it: the buffer holds 'Probe', the prefix 'Pro' is typed ($TYPED_PRO in the editor dump) and Ctrl+Space is pressed - the popup must be DRAWN with items ('${WORD_DRAWN:-no drawn line}', last line '${LINE_PRO:-none}', items=${ITEMS_PRO:-none}). The reader is known to draw one because the python arm did. A drawn popup whose items are not the pack's is the finding; no drawn popup at all would make identifier completion itself the defect, which is separate and bigger" $([ -n "$WORD_DRAWN" ] && echo 1 || echo 0) "see md-word-before.png md-word-popup.png md-word-after.png; $ART_W; drawn: ${WORD_DRAWN:-none}"
+  LANG_W=$(editor_lang md-word-before); TYPED_PRO=$(grep -o 'text="[^"]*Pro[^"]*"' "$OUT/md-word-before.xml" | head -1)
+  if [ "$LANG_W" != "$KOTLIN_EXPECT" ]; then
+    res MD-SNIPPET-WORD "identifier completion in a .kt file, asked the way a user asks it" 0 "WRONG FILE: the status line reads '$LANG_W' where this row means '$KOTLIN_EXPECT'. That is exactly what run 50904563399 did - it typed 'Pro' into probe.py and read python's builtins as if they were Kotlin's - so nothing is claimed about identifier completion here"
   else
-    resm MD-SNIPPET-WORD "identifier completion in a .kt file, measured with its control unavailable" 1 "UNCONTROLLED READING, not an absence: in probe.kt the prefix 'Pro' is typed ($TYPED_PRO in the editor dump), Ctrl+Space is pressed, and the popup line reads '${WORD_DRAWN:-nothing drawn}' (last line '${LINE_PRO:-none}', items=${ITEMS_PRO:-none}). The python arm drew nothing (items=${PY_ITEMS:-none}, '${PY_LINE:-no line}'), so this is an observation with no working control beside it - not the same as having seen nothing, which is why it is not a silence. $ART_W"
+    MK2=$(log_mark); ctrl space; sleep 1
+    WORD_DRAWN=$(popup_drawn_since "$MK2" 8) || true
+    shot md-word-popup
+    ITEMS_PRO=$(popup_items_since "$MK2"); LINE_PRO=$(popup_line_since "$MK2")
+    key esc; sleep 1; shot md-word-after
+    WORD_HIDE=$(popup_was_showing_since "$MK2")
+    ART_W=$(artifact_state md-word-before.png md-word-popup.png md-word-after.png)
+    W_DRAWN=0; { [ -n "$WORD_DRAWN" ] || [ -n "$WORD_HIDE" ]; } && W_DRAWN=1
+    if [ "$PY_OK" = 1 ]; then
+      res MD-SNIPPET-WORD "identifier completion in a .kt file, asked the way a user asks it: probe.kt (status line '$LANG_W', prefix '$TYPED_PRO' in the dump) holds 'Probe', the prefix 'Pro' is typed and Ctrl+Space is pressed - a window must appear (${WORD_DRAWN:-no placement line}${WORD_HIDE:+ / '$WORD_HIDE'}). The reader is known to see one because the python arm did. A window whose items are not the pack's is the finding; no window at all would make identifier completion itself the defect" $W_DRAWN "see md-word-before.png md-word-popup.png md-word-after.png; $ART_W; file: $LANG_W; drawn: ${WORD_DRAWN:-none}; hide: ${WORD_HIDE:-none}"
+    else
+      resm MD-SNIPPET-WORD "identifier completion in a .kt file, measured with its control unavailable" 1 "UNCONTROLLED READING, not an absence: in probe.kt (status line '$LANG_W', prefix '$TYPED_PRO' in the dump) Ctrl+Space gave '${WORD_DRAWN:-no placement line}'${WORD_HIDE:+ / '$WORD_HIDE'} (items=${ITEMS_PRO:-none}). The python arm drew nothing, so this is an observation with no working control beside it - not the same as having seen nothing. $ART_W"
+    fi
   fi
 fi
 
-# THE CONTROL for that reading: the same keystrokes where there is no grammar and no completer at all, so a drawn popup
-# there would mean the reader is reading someone else's window.
-if [ "$OPENED" != 1 ]; then
-  resn MD-SNIPPET-WORD-CTRL "the same prefix in a file with no completer" "the .kt fixture was not on screen, so the control's comparison had no positive half; nothing was measured. Not a product finding"
+# THE CONTROL for that reading: the same keystrokes where there is no grammar and no completer at all, so a window there
+# would mean the reader is reading someone else's popup.
+C3=0; open_fixture 'ctrl\.zzz' 'class Ctrl' && C3=1
+if [ "$C3" != 1 ]; then
+  resn MD-SNIPPET-WORD-CTRL "the same prefix in a file with no completer" "ctrl.zzz could not be opened (the tree route did not reach it), so the control was not run. Not a product finding"
 else
-  W2=0; open_fixture 'ctrl\.zzz' 'class Ctrl' && W2=1
-  if [ "$W2" = 1 ]; then
-    key enter; txt "Pro"; sleep 1; shot md-word-ctrl-before
+  key enter; txt "Pro"; sleep 1; shot md-word-ctrl-before; texts md-word-ctrl-before >/dev/null
+  LANG_C=$(editor_lang md-word-ctrl-before)
+  if ! echo "$LANG_C" | grep -q "^$PLAIN_EXPECT"; then
+    res MD-SNIPPET-WORD-CTRL "the same prefix in a file with no completer" 0 "WRONG FILE: the status line reads '$LANG_C' where this row means a file with no grammar ('$PLAIN_EXPECT'), so this is not the control it claims to be"
+  else
     MK3=$(log_mark); ctrl space; sleep 1
     CTRL_DRAWN=$(popup_drawn_since "$MK3" 6) || true
     shot md-word-ctrl
     ITEMS_Z=$(popup_items_since "$MK3"); LINE_Z=$(popup_line_since "$MK3")
     key esc; sleep 1
+    CTRL_HIDE=$(popup_was_showing_since "$MK3")
     ART_C=$(artifact_state md-word-ctrl-before.png md-word-ctrl.png)
+    C_DRAWN=0; { [ -n "$CTRL_DRAWN" ] || [ -n "$CTRL_HIDE" ]; } && C_DRAWN=1
     if [ "$PY_OK" = 1 ]; then
-      res MD-SNIPPET-WORD-CTRL "control: the same prefix and Ctrl+Space in ctrl.zzz, where the language has no completer, must not draw a popup - '${CTRL_DRAWN:-nothing drawn}' (items=${ITEMS_Z:-none}). A drawn popup here would mean the reading above is not reading this file's window, and the python arm is what makes 'nothing drawn' here mean something" $([ -z "$CTRL_DRAWN" ] && echo 1 || echo 0) "see md-word-ctrl-before.png md-word-ctrl.png; $ART_C; drawn: ${CTRL_DRAWN:-none}"
+      res MD-SNIPPET-WORD-CTRL "control: the same prefix and Ctrl+Space in ctrl.zzz (status line '$LANG_C'), where the language has no completer, must not open a window - '${CTRL_DRAWN:-nothing}${CTRL_HIDE:+ / '$CTRL_HIDE'}' (items=${ITEMS_Z:-none}). A window here would mean the reading above is not reading this file's popup" $([ "$C_DRAWN" = 0 ] && echo 1 || echo 0) "see md-word-ctrl-before.png md-word-ctrl.png; $ART_C; file: $LANG_C; drawn: ${CTRL_DRAWN:-none}; hide: ${CTRL_HIDE:-none}"
     else
-      resm MD-SNIPPET-WORD-CTRL "the same prefix in a file with no completer, measured with its control unavailable" 1 "UNCONTROLLED READING: in ctrl.zzz, where the language has no completer, the same keystrokes left '${CTRL_DRAWN:-nothing drawn}' (items=${ITEMS_Z:-none}). With the python arm drawing nothing (items=${PY_ITEMS:-none}) this is an observation rather than a controlled negative - it cannot rule out that the row sees no popup anywhere. $ART_C"
+      resm MD-SNIPPET-WORD-CTRL "the same prefix in a file with no completer, measured with its control unavailable" 1 "UNCONTROLLED READING: in ctrl.zzz (status line '$LANG_C') the same keystrokes left '${CTRL_DRAWN:-nothing}${CTRL_HIDE:+ / '$CTRL_HIDE'}' (items=${ITEMS_Z:-none}). With the python arm drawing nothing this is an observation rather than a controlled negative. $ART_C"
     fi
-  else
-    resn MD-SNIPPET-WORD-CTRL "the same prefix in a file with no completer" "ctrl.zzz could not be opened (the tree route did not reach it), so the control was not run. Not a product finding"
   fi
 fi
 
