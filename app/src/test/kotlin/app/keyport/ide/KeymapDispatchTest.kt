@@ -1,0 +1,181 @@
+package app.keyport.ide
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.io.File
+
+/**
+ * EVERY DEFAULT CHORD MUST REACH ITS OWN COMMAND.
+ *
+ * Seven of the default bindings did not do what the table said, and nothing noticed for weeks: four were dead
+ * (Ctrl+Shift+Y, F9, F11, Shift+F11) and three ran a different command (Ctrl+F5 ran the file instead of starting pdb,
+ * Ctrl+Shift+D selected the next match instead of duplicating the line, Ctrl+Shift+Z undid instead of redoing). The
+ * cause is structural: `reloadKeymap` hands the keymap dispatcher only user bindings and multi-chord sequences, so
+ * every default single-chord binding is implemented by hand in `dispatchKeyEvent`. The table is documentation and the
+ * handlers are the implementation, and nothing compared them.
+ *
+ * This compares them. It reads the population from `tools/qa/keymap_defaults.txt` - written by
+ * `tools/qa/gen_keymap_defaults.py`, which is the only parser of Keymap.DEFAULTS, and read by the device row too - so
+ * there is one parser and two consumers rather than a second list that rots the same way the router did.
+ *
+ * WHAT IT CATCHES. A default with no branch at all, and a branch whose action is not the one its command id runs. The
+ * second half is the important one: a check for absence alone passed on the day the three mis-routed chords were live.
+ *
+ * WHAT IT CANNOT CATCH, said plainly. It matches the *action name*, not its arguments: two chords can share a call and
+ * differ in parameters (`openPalette(FILES)` against `openPalette(COMMANDS)`), and a parameter swap would pass here.
+ * The device row that presses every chord is the witness for that half.
+ */
+class KeymapDispatchTest {
+    private val repo = File("..")
+    private val table = File(repo, "tools/qa/keymap_defaults.txt")
+    private val src = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+    private val sora = File(repo, "sora-editor/src/main/java/io/github/rosemoe/sora/widget/EditorKeyEventHandler.java").readText()
+
+    /**
+     * THE DISAGREEMENTS THAT ARE DECISIONS RATHER THAN DEFECTS, each with the reason it is one. The test asserts they
+     * are still disagreements, so an entry cannot sit here after the code or the table is fixed: whoever fixes one is
+     * told to remove its line.
+     */
+    private val known: Map<String, String> = mapOf(
+        "f10" to "menu bar outside a pdb session by design (MainActivity.kt:2466); the DEFAULTS entry says debug.next",
+        "f6" to "focus cycling, ruled not a defect at 8:52 on 2026-12-22; the DEFAULTS entry says debug.continue",
+        "shift+f6" to "focus cycling, same ruling; the DEFAULTS entry says debug.quit",
+        "ctrl+shift+e" to "focusTree() is showSidePanel(EXPLORER) plus focus (MainActivity.kt:3253); same target, different call"
+    )
+
+    private fun rows(): List<List<String>> =
+        table.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split("\t") }
+
+    private fun keycodes(key: String): List<String> = when (key) {
+        "+" -> listOf("KEYCODE_PLUS", "KEYCODE_EQUALS", "KEYCODE_NUMPAD_ADD")
+        "-" -> listOf("KEYCODE_MINUS", "KEYCODE_NUMPAD_SUBTRACT")
+        "," -> listOf("KEYCODE_COMMA")
+        "/" -> listOf("KEYCODE_SLASH")
+        "`" -> listOf("KEYCODE_GRAVE")
+        "\\" -> listOf("KEYCODE_BACKSLASH")
+        "tab" -> listOf("KEYCODE_TAB")
+        "up" -> listOf("KEYCODE_DPAD_UP")
+        "down" -> listOf("KEYCODE_DPAD_DOWN")
+        "left" -> listOf("KEYCODE_DPAD_LEFT")
+        "right" -> listOf("KEYCODE_DPAD_RIGHT")
+        "escape" -> listOf("KEYCODE_ESCAPE")
+        "enter" -> listOf("KEYCODE_ENTER")
+        "space" -> listOf("KEYCODE_SPACE")
+        "backspace" -> listOf("KEYCODE_DEL")
+        "delete" -> listOf("KEYCODE_FORWARD_DEL")
+        "insert" -> listOf("KEYCODE_INSERT")
+        "home" -> listOf("KEYCODE_MOVE_HOME")
+        "end" -> listOf("KEYCODE_MOVE_END")
+        "pageup" -> listOf("KEYCODE_PAGE_UP")
+        "pagedown" -> listOf("KEYCODE_PAGE_DOWN")
+        else -> if (key.matches(Regex("f\\d+"))) listOf("KEYCODE_" + key.uppercase())
+        else if (key.length == 1 && key[0].isLetterOrDigit()) listOf("KEYCODE_" + key.uppercase())
+        else emptyList()
+    }
+
+    /** The chord's own key: everything after the last modifier, and "ctrl++" ends in "+". */
+    private fun keyOf(chord: String): String =
+        if (chord.endsWith("++")) "+" else chord.substringAfterLast('+')
+
+    /**
+     * The action a command id runs, taken from the one place the app maps ids to lambdas. The first call in that
+     * lambda's text is the action: `"edit.duplicateLine" to { editOp { EditOps.duplicate(it) } }` gives `editOp`, and
+     * the router's branch for Ctrl+Shift+D carries the same text.
+     */
+    /** The text of a command id's own lambda, brace-matched, or null when the id is not in the map at all. */
+    private fun lambdaOf(cmd: String): String? {
+        val at = src.indexOf("\"$cmd\" to {")
+        if (at < 0) return null
+        val open = src.indexOf('{', at)
+        if (open < 0) return null
+        var depth = 0
+        var i = open
+        while (i < src.length) {
+            when (src[i]) {
+                '{' -> depth++
+                '}' -> { depth--; if (depth == 0) return src.substring(open + 1, i) }
+            }
+            i++
+        }
+        return null
+    }
+
+    /** The first call in the id's lambda, or null when the lambda is assignments only (`goto.line` is). */
+    private fun actionOf(cmd: String): String? {
+        val body = lambdaOf(cmd) ?: return null
+        return Regex("([A-Za-z_][A-Za-z0-9_]*)\\s*\\(").find(body)?.groupValues?.get(1)
+    }
+
+    /**
+     * The lines of `dispatchKeyEvent` that could answer a chord: a line naming the keycode, joined with the four that
+     * follow it, because a branch may wrap. A neighbouring branch inside that window is a possible false pass, which is
+     * the price of not writing a Kotlin parser here; the device row is the other witness.
+     */
+    private fun routerWindows(code: String): List<String> {
+        val lines = src.lines()
+        val out = ArrayList<String>()
+        for ((i, l) in lines.withIndex()) {
+            if (!Regex("\\b$code\\b").containsMatchIn(l)) continue
+            out.add(lines.subList(i, minOf(lines.size, i + 5)).joinToString("\n"))
+        }
+        return out
+    }
+
+    /** Null when the chord is fine, otherwise the reason it is not. */
+    private fun problem(chord: String, cmd: String, where: String): String? {
+        val codes = keycodes(keyOf(chord))
+        if (codes.isEmpty()) return "no keycode known for '${keyOf(chord)}'"
+        if (where == "editor") {
+            val handled = codes.any { Regex("\\b$it\\b").containsMatchIn(sora) }
+            return if (handled) null else "marked editor but the base editor has no case for $codes"
+        }
+        if (lambdaOf(cmd) == null) return "command id '$cmd' is not in cmdIds, so nothing can dispatch it"
+        val windows = codes.flatMap { routerWindows(it) }
+        if (windows.isEmpty()) return "no router branch names ${codes.first()}"
+        // A lambda that is assignments only (goto.line sets a field and a focus) has no action name to look for, so
+        // only the branch's presence is asserted for it. Everything else must name its own action.
+        val action = actionOf(cmd) ?: return null
+        if (windows.none { it.contains(action) }) return "the branch for ${codes.first()} never calls '$action' (the action of $cmd)"
+        return null
+    }
+
+    @Test fun theTableIsThePopulationTheRowMeasures() {
+        val data = rows()
+        assertEquals("keymap_defaults.txt has ${data.size} bindings; regenerate it with tools/qa/gen_keymap_defaults.py",
+            50, data.size)
+        val header = table.readLines().first()
+        assertTrue("the header must state the count it was generated with", header.contains("50 single-chord bindings"))
+        for (r in data) {
+            assertEquals("a row must carry three columns: ${r.joinToString("\\t")}", 3, r.size)
+            assertTrue("column 3 must be router or editor: ${r.joinToString("\\t")}", r[2] == "router" || r[2] == "editor")
+        }
+    }
+
+    @Test fun everyDefaultChordReachesItsOwnCommand() {
+        val bad = ArrayList<String>()
+        for (r in rows()) {
+            val (chord, cmd, where) = r
+            val p = problem(chord, cmd, where)
+            if (p == null) {
+                if (chord in known) bad.add("$chord -> $cmd: listed as a known disagreement but it now agrees - remove its line from `known`")
+                continue
+            }
+            if (chord !in known) bad.add("$chord -> $cmd ($where): $p")
+            else assertNotNull("known disagreement for $chord has no reason", known[chord])
+        }
+        if (bad.isNotEmpty()) fail("default chords that do not reach their command:\n  " + bad.joinToString("\n  "))
+    }
+
+    @Test fun theKnownDisagreementsAreStillDisagreements() {
+        val stillBad = ArrayList<String>()
+        for ((chord, reason) in known) {
+            val row = rows().firstOrNull { it[0] == chord }
+                ?: fail("the known disagreement '$chord' is not in keymap_defaults.txt any more - remove its line from `known`") as Nothing
+            if (problem(row[0], row[1], row[2]) == null) stillBad.add("$chord now reaches its command - remove its line from `known` ($reason)")
+        }
+        if (stillBad.isNotEmpty()) fail(stillBad.joinToString("\n  "))
+    }
+}
