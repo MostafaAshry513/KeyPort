@@ -108,6 +108,13 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - APPLYING A PATCH THAT ADDS FILES: `git apply -3` prints one line per file and then rolls the WHOLE patch back when a hunk
   targets a file that does not exist in the index, so the output reads like success and nothing changes. Use `git apply --reject`
   for anything that creates files, and read `git status --short` afterwards, not the per-file lines.
+- THE PALETTE'S DOOR HAS NO WITNESS: `runCmdId` (MainActivity.kt:828 at f811d598) runs a command id without saying
+  which one, and `KeymapDispatchTest.everyRouterCommandIsSaidByItsBranch` reads the `keyRan(<id>)` literals the hand
+  branches emit. So a command reachable only from the palette - a `cmdIds` entry with no hand branch and no router
+  row - is invisible to every row and to that test. The keymap rows themselves are covered, because each has a
+  branch that says its id; this is the hole a future row would fall into if it asserted "every command in cmdIds
+  can be seen running". The honest fix then is a witness at that door saying it came from the palette, designed
+  together with the test, because the test reads every string literal inside a `keyRan(...)` call.
 - COUNTING TESTS vs CLASSES: `grep -rho '@Test' app/src/test | wc -l` is the population EXPECTED_TESTS counts (verified: main's
   file-level total equalled the constant). It is NOT the class count - 56 files carry @Test against 69 classes - so a new test
   class is counted from the files added, not from a file total.

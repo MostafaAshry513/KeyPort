@@ -825,6 +825,21 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         }
     }
 
+    /**
+     * THE PALETTE'S DOOR, AND THE ONE PLACE A COMMAND CAN RUN WITHOUT SAYING SO.
+     *
+     * Every hand branch in dispatchKeyEvent says `keyRan(<id>)`, and KeymapDispatchTest reads those literals to prove
+     * each keymap row reaches its own command. This door has no such line, so a command that exists only in cmdIds -
+     * no hand branch, no router row - is reachable from the palette and invisible to every row and to that test. The
+     * keymap rows are covered without it, so this is not a defect in them; it is the hole a future row would fall into
+     * if it asserted "every command in cmdIds can be seen running".
+     *
+     * The honest fix, if that row is ever written, is a witness here that says it came from the palette
+     * (`keyRan(id, via = "palette")`-shaped, with the id as its own literal), NOT one that claims a key ran. Note that
+     * KeymapDispatchTest finds a chord's witness by reading the string literals inside keyRan(...) calls, so a
+     * via = "palette" literal in the same call would be read as a witness too - which is why this is recorded rather
+     * than done: the witness and the test have to be designed together.
+     */
     private fun runCmdId(id: String) {
         val f = cmdIds[id]
         if (f != null) { f(); return }
