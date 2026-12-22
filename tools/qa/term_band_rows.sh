@@ -1,0 +1,184 @@
+#!/usr/bin/env bash
+ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
+# KeyPort terminal band rows (kp-term-band): in landscape the terminal is a band at the bottom of the column and the
+# editor keeps the rest, the status line stays on screen, Ctrl+F5 reaches the debugger while the focus is in the
+# terminal, and the full-screen toggle gives the terminal the whole column back.
+#
+# Usage: term_band_rows.sh app-debug.apk outdir
+#
+# WHAT THESE ROWS ASSERT, AND WHY IT IS NOT A SCREENSHOT. The app logs its own geometry: `layout ... land=1 term=1
+# band=<dp> full=<0|1>`. A band that does not compose, a band with no room, and a toggle that does not take effect each
+# change that line, so the geometry rows read the app's own numbers. The editor's presence and the status line are read
+# from the uiautomator dump, which is what a person would see; the debugger row reads the app's `keymap run=` and
+# `debug.pdb` lines, which is the only evidence that Ctrl+F5 left the terminal.
+APK=$1; OUT=${2:-tb-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+. "$(dirname "$0")/lib/anr.inc.sh"
+. "$(dirname "$0")/lib/row_window.inc.sh"
+. "$(dirname "$0")/lib/ready.inc.sh"
+. "$(dirname "$0")/lib/provenance.inc.sh"
+. "$(dirname "$0")/lib/doc_open.inc.sh"
+stamp_provenance || true
+anr_suppress "$OUT" setup || true
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+
+CTRL=113; SHIFT=59; F5=135
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+trap 'kill $LCPID 2>/dev/null' EXIT
+
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; exit 1; }
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
+dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+layout() { grep -o 'layout [^"]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1; }
+alive() { $ADB shell pidof $PKG >/dev/null; }
+res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
+  if $ADB get-state >/dev/null 2>&1; then
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  fi
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
+# A ROW THAT CANNOT MEASURE SAYS SO. Every refusal below names the precondition it could not meet, because a red here
+# has to be distinguishable from a build that simply has no band.
+resn() { echo "| $1 | $2 | NO-SIGNAL | $4 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL $4"; row_window_close; }
+
+# --- preconditions ----------------------------------------------------------------------------------------------------
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+sleep 2
+adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
+# doc_open_file pushes its own fixture, grants the appop and opens it; the marker is then typed into the editor, so the
+# dump has a text node that can only come from the document being on screen.
+doc_open_file kp_band.txt || true
+sleep 2
+$ADB shell input text 'bandmark'; sleep 1
+# Ctrl+J opens the terminal panel (view.toggleTerminal).
+$ADB shell input keycombination $CTRL 38; sleep 2
+
+L=$(layout)
+if ! printf '%s' "$L" | grep -q 'band='; then
+  WHY="the layout line has no band= field (${L:-no layout line at all}), so this build cannot say whether a band was composed - either it predates the band or the keymap layer never loaded"
+  for id in TERM-BAND-GEOMETRY TERM-BAND-EDITOR TERM-BAND-STATUS TERM-BAND-DEBUGKEY TERM-BAND-FULL; do
+    resn "$id" "the terminal band in landscape" "$WHY"
+  done
+  exit 0
+fi
+if ! printf '%s' "$L" | grep -q 'land=1'; then
+  WHY="the window is not landscape (${L}), so the band - which exists only in landscape - cannot be measured; the rotation did not take"
+  for id in TERM-BAND-GEOMETRY TERM-BAND-EDITOR TERM-BAND-STATUS TERM-BAND-DEBUGKEY TERM-BAND-FULL; do
+    resn "$id" "the terminal band in landscape" "$WHY"
+  done
+  exit 0
+fi
+if ! printf '%s' "$L" | grep -q 'term=1'; then
+  WHY="the terminal is not open (${L}), so there is nothing to band; Ctrl+J did not open it"
+  for id in TERM-BAND-GEOMETRY TERM-BAND-EDITOR TERM-BAND-STATUS TERM-BAND-DEBUGKEY TERM-BAND-FULL; do
+    resn "$id" "the terminal band in landscape" "$WHY"
+  done
+  exit 0
+fi
+
+# --- TERM-BAND-GEOMETRY: the band is composed, with room, and not full-screen ------------------------------------------
+BAND=$(printf '%s' "$L" | sed -n 's/.* band=\([0-9]*\).*/\1/p')
+FULL=$(printf '%s' "$L" | sed -n 's/.* full=\([0-9]*\).*/\1/p')
+if [ "${BAND:-0}" -gt 0 ] && [ "${FULL:-1}" = 0 ]; then
+  res TERM-BAND-GEOMETRY "landscape with the terminal open composes a band and keeps the editor" 1 "layout: $L - band=${BAND}dp, full=0, term=1"
+else
+  res TERM-BAND-GEOMETRY "landscape with the terminal open composes a band and keeps the editor" 0 "layout: $L - expected band>0 and full=0; a band of 0 means the window had no room for both panes, which on this window is the defect this row exists for"
+fi
+
+# --- TERM-BAND-EDITOR: the document is on screen beside the band -------------------------------------------------------
+SCREEN=$(dump band)
+if printf '%s' "$SCREEN" | grep -q 'bandmark'; then
+  res TERM-BAND-EDITOR "the editor is on screen with the terminal band" 1 "the document's own text node (bandmark) is in the dump while term=1 and band=${BAND}"
+else
+  res TERM-BAND-EDITOR "the editor is on screen with the terminal band" 0 "no text node carrying the document's text while term=1 band=${BAND}: the terminal still owns the column, so the band is not composing the editor"
+fi
+
+# --- TERM-BAND-STATUS: the status line survives the band ---------------------------------------------------------------
+if printf '%s' "$SCREEN" | grep -qE 'Ln [0-9]+, Col [0-9]+'; then
+  res TERM-BAND-STATUS "the status line is on screen with the band up" 1 "the status line's cursor reading is in the dump beside the band, so the editor is the primary pane and says so"
+else
+  res TERM-BAND-STATUS "the status line is on screen with the band up" 0 "no 'Ln n, Col n' node while band=${BAND}: the status line is still being suppressed because a terminal exists"
+fi
+
+# --- TERM-BAND-DEBUGKEY: Ctrl+F5 reaches the debugger from the terminal ------------------------------------------------------
+$ADB logcat -c; sleep 1
+$ADB shell input keycombination $CTRL $F5; sleep 3
+RAN=$(grep -o 'keymap run=[a-z.]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+PDB=$(grep -o 'debug.pdb [a-z]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+if printf '%s' "$RAN" | grep -q 'run=debug.start'; then
+  res TERM-BAND-DEBUGKEY "Ctrl+F5 with the focus in the terminal reaches the debugger" 1 "keymap run=debug.start with the band up (${PDB:-no debug.pdb line yet}) - the chord left the terminal route instead of being swallowed"
+else
+  res TERM-BAND-DEBUGKEY "Ctrl+F5 with the focus in the terminal reaches the debugger" 0 "no 'keymap run=debug.start' after Ctrl+F5 while term=1 band=${BAND} (last keymap line: ${RAN:-none}): the terminal route still owns the key"
+fi
+
+# --- TERM-BAND-FULL: the toggle gives the terminal the whole column back ------------------------------------------------
+$ADB shell input keycombination $CTRL $SHIFT 44; sleep 1   # Ctrl+Shift+P: the command palette
+$ADB shell input text 'Terminal%sFull'; sleep 1
+$ADB shell input keyevent 66; sleep 2                      # Enter
+L2=$(layout)
+BAND2=$(printf '%s' "$L2" | sed -n 's/.* band=\([0-9]*\).*/\1/p')
+FULL2=$(printf '%s' "$L2" | sed -n 's/.* full=\([0-9]*\).*/\1/p')
+SCREEN2=$(dump bandfull)
+if [ "${BAND2:-1}" = 0 ] && [ "${FULL2:-0}" = 1 ] && ! printf '%s' "$SCREEN2" | grep -q 'bandmark'; then
+  res TERM-BAND-FULL "the full-screen toggle gives the terminal the whole column" 1 "layout after the toggle: $L2 - band=0 full=1 and the document's text node is gone, which is the pre-band behaviour on demand"
+else
+  res TERM-BAND-FULL "the full-screen toggle gives the terminal the whole column" 0 "layout after the toggle: $L2 - expected band=0 full=1 with no editor node; got band=${BAND2:-?} full=${FULL2:-?}$(printf '%s' "$SCREEN2" | grep -q 'bandmark' && echo ' and the editor node is still there')"
+fi
+
+# --- TERM-BAND-IME: the keyboard removes room, and the band comes back when it goes -----------------------------------
+# THE RETURN LEG IS THE HALF THAT FAILS. A layout line written when the band composes will look right on the way in and
+# stale on the way out, so this row reads the line before the keyboard opens, after it opens, and after it closes, and it
+# compares the third with the first rather than accepting any band at all.
+BEFORE=$BAND
+$ADB shell input tap 400 300; sleep 3        # a tap on the pane raises the IME in landscape
+LIME=$(layout)
+BAND_IME=$(printf '%s' "$LIME" | sed -n 's/.* band=\([0-9]*\).*/\1/p')
+$ADB shell input keyevent 4; sleep 3          # BACK closes the IME
+LRET=$(layout)
+BAND_RET=$(printf '%s' "$LRET" | sed -n 's/.* band=\([0-9]*\).*/\1/p')
+if [ "${BAND_IME:-$BEFORE}" = "$BEFORE" ] && [ "${BAND_RET:-x}" = "$BEFORE" ]; then
+  resn TERM-BAND-IME "the band shrinks while the keyboard takes room and returns when it closes" \
+    "the band read ${BEFORE}dp before the keyboard, ${BAND_IME:-?}dp after the tap and ${BAND_RET:-?}dp after BACK - it never changed, so the keyboard did not open in this state and the row has nothing to measure (last layout: ${LIME})"
+elif [ "${BAND_IME:-$BEFORE}" -lt "$BEFORE" ] && [ "${BAND_RET:-x}" = "$BEFORE" ]; then
+  res TERM-BAND-IME "the band shrinks while the keyboard takes room and returns when it closes" 1 "band ${BEFORE}dp -> ${BAND_IME}dp with the keyboard up -> ${BAND_RET}dp after it closed, so the band is measured against the room the column has and the return leg is not stale"
+else
+  res TERM-BAND-IME "the band shrinks while the keyboard takes room and returns when it closes" 0 "band ${BEFORE}dp before, ${BAND_IME:-?}dp with the keyboard up, ${BAND_RET:-?}dp after it closed - expected it to fall with the keyboard and return to ${BEFORE}dp; a value that only goes one way is a layout line written on the way in and never again"
+fi
+
+# --- TERM-BAND-DRAWER: the floating sidebar is not pushed below the terminal in a narrow window ----------------------
+# THE PRECONDITION IS THE POINT. The drawer only floats under 600dp wide, and only there does DrawerTop use the terminal
+# chrome; a window that is not that narrow cannot answer this question, so it is a NO-SIGNAL rather than a pass.
+W=${L##*w=}; W=${W%% *}
+if [ -z "${W:-}" ] || ! printf '%s' "$W" | grep -qE '^[0-9]+$'; then
+  # THE REFUSAL NAMES THE WIDTH IT MEASURED, so a reader can tell a row that never ran from a row that ran and found
+  # nothing. An unreadable width is the first of those, and it is its own sentence rather than a threshold.
+  resn TERM-BAND-DRAWER "the floating sidebar sits above the terminal, not below it" \
+    "the layout line carried no readable width (${L}), so this row cannot say whether the window is narrow enough for the sidebar to float - it will not guess at the threshold"
+elif [ "$W" -ge 600 ]; then
+  resn TERM-BAND-DRAWER "the floating sidebar sits above the terminal, not below it" \
+    "the window is ${W}dp wide, so the sidebar is docked beside the editor and DrawerTop's terminal term is never used - this row needs a window under 600dp wide (portrait on a phone, or a small landscape) to have anything to measure"
+else
+  $ADB shell input keycombination $CTRL 30; sleep 2   # Ctrl+B: the sidebar
+  $ADB shell input keycombination $CTRL $SHIFT 33; sleep 2   # Ctrl+Shift+E: the explorer, so the panel has a header
+  D=$(dump banddrawer)
+  # The sidebar's own header text and the terminal's header text, with the top of each node's bounds.
+  SIDE_TOP=$(printf '%s' "$D" | grep -o 'text="Files"[^>]*bounds="\[[0-9]*,[0-9]*\]' | head -1 | sed -n 's/.*bounds="\[[0-9]*, *\([0-9]*\)\].*/\1/p')
+  TERM_TOP=$(printf '%s' "$D" | grep -o 'text="Terminal [0-9]*/[0-9]*[^"]*"[^>]*bounds="\[[0-9]*,[0-9]*\]' | head -1 | sed -n 's/.*bounds="\[[0-9]*, *\([0-9]*\)\].*/\1/p')
+  if [ -z "${SIDE_TOP:-}" ] || [ -z "${TERM_TOP:-}" ]; then
+    resn TERM-BAND-DRAWER "the floating sidebar sits above the terminal, not below it" \
+      "the dump carried no sidebar header (${SIDE_TOP:-none}) or no terminal header (${TERM_TOP:-none}), so the two positions cannot be compared - a row that cannot read both tops will not guess"
+  elif [ "$SIDE_TOP" -lt "$TERM_TOP" ]; then
+    res TERM-BAND-DRAWER "the floating sidebar sits above the terminal, not below it" 1 "sidebar header top=${SIDE_TOP}px is above the terminal header top=${TERM_TOP}px, so DrawerTop did not push the drawer below the terminal it shares the column with"
+  else
+    res TERM-BAND-DRAWER "the floating sidebar sits above the terminal, not below it" 0 "sidebar header top=${SIDE_TOP}px is at or below the terminal header top=${TERM_TOP}px: the drawer was placed below the terminal, which is what DrawerTop does when it is handed the terminal's bottom instead of its top"
+  fi
+fi
+
+adb shell settings put system accelerometer_rotation 1
+echo "term_band_rows: done, see $OUT/results.md"

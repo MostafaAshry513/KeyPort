@@ -42,8 +42,44 @@ object IndentCaret {
 /** Layout rules for short and landscape windows with the keyboard up. */
 object DrawerTop {
     /** Top edge (px, inside the content box) of the phone-width floating sidebar: below the menu and tab strip, and below the terminal header and banner while the terminal shows. */
-    fun px(squeezed: Boolean, menuBarBottom: Int, tabBarBottom: Int, termChromeBottom: Int, showTerm: Boolean, contentTop: Int): Int =
-        if (squeezed) 0 else (maxOf(menuBarBottom, tabBarBottom, if (showTerm) termChromeBottom else 0) - contentTop).coerceAtLeast(0)
+}
+
+/**
+ * HOW TALL THE TERMINAL BAND IS IN LANDSCAPE, AND WHEN THERE IS NO ROOM FOR ONE.
+ *
+ * The terminal used to replace the editor column in every orientation, so there was no state where a document and a
+ * terminal were both on screen - which is why the debugger could not be driven from the keyboard at all: term=1
+ * swallowed Ctrl+F5 and term=0 gave `debug.pdb fail reason=noterminal`.
+ *
+ * BOTH FLOORS PROTECT THE EDITOR, NOT THE TERMINAL. The band takes at most [FRACTION] of the window, never less than
+ * [BAND_MIN_DP] (below that the terminal header and one prompt line do not fit), and never so much that the editor drops
+ * under [EDITOR_MIN_DP] - about eight text lines. When both floors cannot hold at once there is no band and the
+ * terminal keeps the whole column, which is the pre-band behaviour rather than a layout that eats the pane the band
+ * exists to sit beside.
+ */
+object TermBand {
+    const val BAND_MIN_DP = 120
+    const val EDITOR_MIN_DP = 200
+    /** What one editor pane needs when the editor is split into stacked panes: the floor is per pane, not per column. */
+    const val PANE_MIN_DP = 120
+    const val FRACTION = 0.4f
+
+    /**
+     * Band height in dp, or 0 when the window has no room for both.
+     *
+     * [paneRows] is how many panes the editor stacks vertically: 1 for a single pane or a side-by-side split, 2 for a
+     * stacked split (the editor split with Ctrl+backslash in a window too narrow to put the panes beside each other).
+     * A stacked split halves whatever the editor gets, so the floor has to be per pane - otherwise a band that leaves a
+     * single editor 200dp leaves two panes 100dp each, and the band eats the thing it exists to sit beside.
+     */
+    fun height(windowDp: Int, paneRows: Int = 1): Int {
+        if (windowDp <= 0 || paneRows < 1) return 0
+        val editorFloor = if (paneRows <= 1) EDITOR_MIN_DP else PANE_MIN_DP * paneRows
+        val wanted = (windowDp * FRACTION).toInt()
+        val room = windowDp - editorFloor
+        if (room < BAND_MIN_DP) return 0
+        return wanted.coerceIn(BAND_MIN_DP, room)
+    }
 }
 
 object Squeeze {

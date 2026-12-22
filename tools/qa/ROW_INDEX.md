@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 513 carry a guard, 262 derived, 251 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1713 rows below, 1390 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 524 carry a guard, 268 derived, 256 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1731 rows below, 1408 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1557,6 +1557,24 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TEP-CWD-ROOT | terminal_exec_probe.sh | 249 | asserting | - | - | F06 |
 | TEP-CWD-SUB | terminal_exec_probe.sh | 295 | asserting | - | - | F06 |
 | TEP-WITNESS | terminal_exec_probe.sh | 225 | asserting | - | - | F06 |
+| TERM-BAND-DEBUGKEY | term_band_rows.sh | 115 | asserting | - | - | F06c |
+| TERM-BAND-DEBUGKEY | term_band_rows.sh | 117 | asserting | - | - | F06c |
+| TERM-BAND-DRAWER | term_band_rows.sh | 161 | manual | - | - | F06c |
+| TERM-BAND-DRAWER | term_band_rows.sh | 164 | manual | - | - | F06c |
+| TERM-BAND-DRAWER | term_band_rows.sh | 174 | manual | - | - | F06c |
+| TERM-BAND-DRAWER | term_band_rows.sh | 177 | asserting | - | - | F06c |
+| TERM-BAND-DRAWER | term_band_rows.sh | 179 | asserting | - | - | F06c |
+| TERM-BAND-EDITOR | term_band_rows.sh | 97 | asserting | - | BAND | F06c |
+| TERM-BAND-EDITOR | term_band_rows.sh | 99 | asserting | - | BAND | F06c |
+| TERM-BAND-FULL | term_band_rows.sh | 129 | asserting | - | FULL2 | F06c |
+| TERM-BAND-FULL | term_band_rows.sh | 131 | asserting | - | FULL2 | F06c |
+| TERM-BAND-GEOMETRY | term_band_rows.sh | 89 | asserting | - | BAND | F06c |
+| TERM-BAND-GEOMETRY | term_band_rows.sh | 91 | asserting | - | BAND (proximity) | F06c |
+| TERM-BAND-IME | term_band_rows.sh | 146 | manual | - | FULL2 (proximity) | F06c |
+| TERM-BAND-IME | term_band_rows.sh | 149 | asserting | - | FULL2 (proximity) | F06c |
+| TERM-BAND-IME | term_band_rows.sh | 151 | asserting | - | FULL2 (proximity) | F06c |
+| TERM-BAND-STATUS | term_band_rows.sh | 104 | asserting | - | BAND (proximity) | F06c |
+| TERM-BAND-STATUS | term_band_rows.sh | 106 | asserting | - | BAND | F06c |
 | TERM-CONTINUES | term_newroot_explicit.sh | 439 | asserting | - | SUB_T (proximity) | R18 |
 | TERM-CONTINUES | term_newroot_explicit.sh | 440 | asserting | - | SUB_T (proximity) | R18 |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 166 | manual | - | - | - |

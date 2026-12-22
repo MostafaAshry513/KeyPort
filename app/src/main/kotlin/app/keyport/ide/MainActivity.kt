@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
@@ -559,6 +560,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Python: Find References", "Shift+F12") { lspReferences() },
         Cmd("Terminal: Next", "Ctrl+PgDn") { switchTerminal(1) },
         Cmd("Terminal: Previous", "Ctrl+PgUp") { switchTerminal(-1) },
+        Cmd("View: Terminal Full Screen", "") {
+            termFull = !termFull
+            android.util.Log.i("KeyPort", "term.band full=$termFull")
+            say("term.band", if (termFull) "Terminal takes the whole column" else "Terminal shares the column again")
+        },
         Cmd("Terminal: Copy mode", "Ctrl+Shift+M") { term?.let { it.startCopyMode(); termOpen = true; goFocus(Focus.TERMINAL) } },
         Cmd("Terminal: Show SSH Public Key", "") { if (term == null) newTerminal(); term?.let { it.showSshKey(); termOpen = true; goFocus(Focus.TERMINAL) } },
         Cmd("Terminal: SSH connect", "") { promptInput("ssh user@host[:port]") { t -> if (term == null) newTerminal(); term?.let { it.sshConnect(t.trim().removePrefix("ssh ").trim()); termOpen = true; goFocus(Focus.TERMINAL) } } },
@@ -1293,6 +1299,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var insertSpacesUi by mutableStateOf(true)
     private var wrap by mutableStateOf(false)
     private var termOpen by mutableStateOf(false)
+    /** The terminal takes the whole column even in landscape, instead of the band that shares it with the editor. */
+    private var termFull by mutableStateOf(false)
+    /**
+     * The band height the layout last composed, in dp (0 = no band). dispatchKeyEvent cannot see composition state, and
+     * the two keys the band gives back have to know whether the editor is on screen beside the terminal.
+     */
+    private var termBandDp = 0
     private var allFilesOk by mutableStateOf(true)
     private fun allFilesGranted(): Boolean = android.os.Build.VERSION.SDK_INT < 30 || runCatching { android.os.Environment.isExternalStorageManager() }.getOrDefault(true)
     private fun refreshAllFiles() { allFilesOk = allFilesGranted() }
@@ -1857,6 +1870,26 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 val landscapeTop = cfg.screenWidthDp > cfg.screenHeightDp
                 // The terminal replaces the editor column, so the editor tab strip and the rail step aside for it.
                 val showTerm = termOpen && !squeezed
+                // THE TERMINAL IS A BAND IN LANDSCAPE, NOT A REPLACEMENT. Band by default, because a keyboard-first IDE
+                // whose terminal and editor can never share the screen cannot drive a debugger; `termFull` gives the
+                // terminal the whole column back for the cases that need it. 0 means no room for both, and then the old
+                // behaviour stands rather than a layout that eats the editor.
+                // A STACKED EDITOR SPLIT HALVES WHAT THE EDITOR GETS, so the band's floor is per pane: with the split
+                // stacked (narrow landscape) the editor is two rows of panes and each needs its own room. A side-by-side
+                // split keeps one row, so it is one.
+                val stackedSplit = splitActive() && cfg.screenWidthDp < 600
+                // THE BAND IS MEASURED AGAINST THE ROOM THE COLUMN ACTUALLY HAS, NOT THE WINDOW. LocalConfiguration reports
+                // the window, which does not change when the IME takes a third of it - and with the focus in the terminal
+                // Squeeze.squeezed is false, so the band would keep its full height while the editor above it lost the
+                // IME's share. contentTop/contentBottom are the root box's own edges, which already carry imePadding, so
+                // the same floors are applied to the space the user can actually see: with no room left the band returns
+                // 0 and the terminal takes the column, which is the pre-band behaviour rather than a starved editor.
+                val density = androidx.compose.ui.platform.LocalDensity.current.density
+                val availDp = if (contentBottom - contentTop > 0) ((contentBottom - contentTop) / density).toInt() else cfg.screenHeightDp
+                val bandDp = if (landscapeTop && showTerm && !squeezed && !termFull)
+                    TermBand.height(availDp, if (stackedSplit) 2 else 1) else 0
+                val band = bandDp > 0
+                androidx.compose.runtime.SideEffect { termBandDp = bandDp }
                 // The status line is drawn only if (!showTerm && !squeezed), so with a terminal open - or the window
                 // squeezed - this is the only thing that can carry a message. termNotice outlives keystrokes; statusMsg
                 // does not, and it is still what everything else writes.
@@ -1889,11 +1922,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                             if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { if (oneRow) {
                                 // One chrome row in short landscape: menu groups on the left, file tabs fill the rest.
                                 // Menus, tabs, tab close buttons and every on-screen exit stay; only the second row goes.
-                                MenuBar(if (problems.isNotEmpty()) "${problems.size} problems" else null, if (showTerm) null else ({ TabBar() }))
+                                MenuBar(if (problems.isNotEmpty()) "${problems.size} problems" else null, if (showTerm && !band) null else ({ TabBar() }))
                                 androidx.compose.runtime.SideEffect { tabBarBottom = 0 }
                             } else {
                                 MenuBar(if (squeezed) docs.getOrNull(active)?.let { d -> (if (d.isWelcome && (d.dirty || d.content.isNotEmpty())) "untitled.txt" else d.name) + (if (d.dirty) " \u25CF" else "") + (if (problems.isNotEmpty()) "  ${problems.size} problems" else "") } else null)
-                                if (!(showTerm && shortH) && !squeezed) Box(Modifier.onGloballyPositioned { tabBarBottom = it.positionInRoot().y.toInt() + it.size.height }) { TabBar() } else androidx.compose.runtime.SideEffect { tabBarBottom = 0 }
+                                if (!(showTerm && shortH && !band) && !squeezed) Box(Modifier.onGloballyPositioned { tabBarBottom = it.positionInRoot().y.toInt() + it.size.height }) { TabBar() } else androidx.compose.runtime.SideEffect { tabBarBottom = 0 }
                             } }
                             val doc = docs.getOrNull(active)
                             val splitOn = splitActive()
@@ -1910,10 +1943,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                             val layoutSide = if (!sidebar) "closed" else if (overlaySide) "float" else "dock"
                             val layoutSplit = if (!splitOn) "none" else if (wide) "side" else "stack"
                             val layoutChrome = if (oneRow) 1 else 2
-                            androidx.compose.runtime.LaunchedEffect(cfg.screenWidthDp, cfg.screenHeightDp, layoutSide, sidePanel, layoutSplit, showTerm, squeezed, layoutChrome) {
-                                android.util.Log.w("KeyPort", "layout w=${cfg.screenWidthDp} h=${cfg.screenHeightDp} land=${if (landscapeTop) 1 else 0} short=${if (shortH) 1 else 0} squeeze=${if (squeezed) 1 else 0} side=$layoutSide panel=$layoutPanel split=$layoutSplit term=${if (showTerm) 1 else 0} chrome=$layoutChrome rail=46")
+                            androidx.compose.runtime.LaunchedEffect(cfg.screenWidthDp, cfg.screenHeightDp, layoutSide, sidePanel, layoutSplit, showTerm, bandDp, termFull, squeezed, layoutChrome) {
+                                android.util.Log.w("KeyPort", "layout w=${cfg.screenWidthDp} h=${cfg.screenHeightDp} land=${if (landscapeTop) 1 else 0} short=${if (shortH) 1 else 0} squeeze=${if (squeezed) 1 else 0} side=$layoutSide panel=$layoutPanel split=$layoutSplit term=${if (showTerm) 1 else 0} band=$bandDp full=${if (termFull) 1 else 0} chrome=$layoutChrome rail=46")
                             }
-                            if (!showTerm) {
+                            // THE EDITOR IS COMPOSED WHENEVER IT HAS ROOM: with no terminal, and with the band, which
+                            // is the whole point of the band.
+                            if (!showTerm || band) {
                             if (!splitOn) {
                                 PaneWithWelcome(Modifier.weight(1f).fillMaxWidth(), true, doc, false)
                             } else if (wide) {
@@ -1931,7 +1966,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                             if (showTerm) {
                                 if (terms.isEmpty()) terms.add(newPane())
                                 val cur = terms[termIdx.coerceIn(0, terms.size - 1)]
-                                Column(Modifier.fillMaxWidth().onGloballyPositioned { termChromeBottom = it.positionInRoot().y.toInt() + it.size.height }) {
+                                // In a band the terminal gets a fixed height at the bottom of the column and the editor
+                                // keeps weight(1f); with no band it still takes the whole column.
+                                Column(Modifier.fillMaxWidth().then(if (band) Modifier.height(bandDp.dp) else Modifier).onGloballyPositioned { termChromeBottom = it.positionInRoot().y.toInt() + it.size.height }) {
                                 Row(
                                     Modifier.fillMaxWidth().semantics(mergeDescendants = false) { if (focus == Focus.TERMINAL) stateDescription = "focused" }.background(if (focus == Focus.TERMINAL) Pal.sel else Pal.panel).padding(horizontal = 8.dp, vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -2031,7 +2068,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                             // composed at all, which is why the landscape rows L2A, L2B and L6A had no status line to
                             // read (run 49789853360: "the status line was not on screen (top y=0)"). The guard now
                             // excludes only the terminal, which draws the pane and carries the message itself.
-                            if (!showTerm) Text(
+                            // A BAND KEEPS THE STATUS LINE, because the editor is the primary pane and a debugging
+                            // session with no status line is worse than no terminal band.
+                            if (!showTerm || band) Text(
                                 text = if (shortH || squeezed) StatusLine.compact(Syntax.languageName(doc?.scope, doc?.name), cursorText, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) }, notice, trunc = doc?.statusNote)
                                 else StatusLine.text(Syntax.languageName(doc?.scope, doc?.name), cursorText, crumbs, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName, message = notice, trunc = doc?.statusNote),
                                 color = Pal.text2,
@@ -2045,14 +2084,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                         // The status bar is not composed while the terminal fills the column, so the floating
                         // panel must not pad for the position it had before. It is composed in the squeezed
                         // window now, so that state keeps the position the line actually has.
-                        if (showTerm) androidx.compose.runtime.SideEffect { statusTop = 0 }
+                        if (showTerm && !band) androidx.compose.runtime.SideEffect { statusTop = 0 }
                     }
                     // On a phone the open section floats over the editor instead of squeezing it to a sliver.
                     if (sidebar && cfg.screenWidthDp < 600) Box(
                         Modifier.fillMaxSize().padding(start = 46.dp)
                             .padding(top = with(androidx.compose.ui.platform.LocalDensity.current) {
                                 // below the tab strip too, so the floating panel does not cover the tabs and their close buttons
-                                DrawerTop.px(squeezed, menuBarBottom, tabBarBottom, termChromeBottom, showTerm, contentTop).toDp()
+                                DrawerTop.px(squeezed, menuBarBottom, tabBarBottom, termChromeBottom, showTerm && !band, contentTop).toDp()
                             })
                             .padding(bottom = with(androidx.compose.ui.platform.LocalDensity.current) {
                                 if (statusTop <= contentTop) 0.dp else (contentBottom - statusTop).coerceAtLeast(0).toDp()
@@ -2811,6 +2850,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             return true
         }
         if (focus == Focus.TERMINAL) {
+            // THE TWO KEYS THE BAND GIVES BACK, AND NOTHING ELSE. With the terminal as a band the editor is on screen
+            // beside it, so F5 and Ctrl+F5 have to reach the run and the debugger even while the terminal has the focus -
+            // otherwise the band would exist and the debugger would still be unreachable, which is the defect it fixes.
+            // It is a whitelist of two keys rather than a focus change on open: stealing the focus costs the user on
+            // every open, and widening two keys later is cheaper than taking that back.
+            if (event.action == KeyEvent.ACTION_DOWN && termBandDp > 0 && event.keyCode == KeyEvent.KEYCODE_F5) {
+                keyRan(if (event.isCtrlPressed) "debug.start" else "run.start")
+                if (event.isCtrlPressed) debugCurrentFile() else runCurrentFile()
+                return true
+            }
             val ac = TermKeys.appChord(event.keyCode, event.isCtrlPressed, event.isShiftPressed, event.isAltPressed)
             if (ac != null) {
                 if (event.action == KeyEvent.ACTION_DOWN) when (ac) {
