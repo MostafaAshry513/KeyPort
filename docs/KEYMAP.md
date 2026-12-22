@@ -149,6 +149,24 @@ Terminal commands: `ssh user@host[:port]`, `ssh` (reconnect to the last target),
 - Tab expands a snippet prefix (Python, Kotlin, JS) and jumps between tab stops; Esc ends the snippet.
 - Ctrl+Shift+V Markdown preview (Esc closes). Alt+H Python hover docs.
 
+## Whose chord it is: global and editor-scope
+
+A chord is either global, meaning it acts on the app, the session or the workspace and is answered wherever the focus
+is, or editor-scope, meaning it needs a caret or a buffer. The split is written once, in `Keymap.EDITOR_SCOPED`
+(Settings.kt), and two things derive from it: `ChordScope.route` (the panel and tree route in `dispatchKeyEvent`) and
+the fourth column of `tools/qa/keymap_defaults.txt`, which `gen_keymap_defaults.py` parses out of that set. A chord
+cannot be added to the table without a scope, and the row and the route cannot disagree because they read one list.
+
+The panel and the tree used to be a wall: any key no earlier branch claimed was consumed there, so a bound global
+chord died in silence. Now a global chord runs through the same command table the palette uses, and an editor chord is
+kept by the pane and logged as `keymap pane-keeps chord=<c> cmd=<id> why=editor-scope` - the pane cannot act on it, and
+the line says that rather than leaving `result=none` to mean both "deliberately left" and "never bound".
+
+Two commands resolve their subject rather than assume it: F5 and Ctrl+F5 run the open document when there is one, and
+otherwise the tree's selected file, which they open first and then run (`run.treefile` / `debug.treefile`). A folder,
+an empty selection, or the remote tree - whose rows have no local path to open - falls through to the command's own
+refusal instead of running something nobody chose.
+
 ## Every key a row must prove says so on the log
 
 A feature a person can trigger with a key has to be observable from logcat, without changing what they see. This is
