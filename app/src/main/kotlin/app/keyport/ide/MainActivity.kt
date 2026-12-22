@@ -3319,12 +3319,18 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         }
     }
 
-    /** Ctrl+`: move focus between editor and terminal (panel stays visible). Ctrl+J shows/hides the panel. */
-    private fun toggleTerminal() {
-        if (focus == Focus.TERMINAL) { termOpen = false; goFocus(Focus.EDITOR); return }
-        termOpen = true
-        goFocus(Focus.TERMINAL)
-    }
+    /**
+     * CTRL+` SHOWS OR HIDES THE TERMINAL, WHATEVER THE FOCUS IS. It used to hide the panel only when the focus was
+     * already the terminal: with the panel open and the focus anywhere else - the Git panel, the tree, the editor after
+     * a tab tap - it set termOpen = true again and moved the focus to the terminal, so the press looked like nothing
+     * happened and the editor stayed uncomposed behind the panel. A user who alternated "Ctrl+`, tap the file" could
+     * never get out; a restart was the only exit they found.
+     *
+     * The old shape was a focus toggle, and this layout cannot have one: an open terminal REPLACES the editor column
+     * (showTerm, :1808), so "move focus between editor and terminal" has no second half to perform - there is no
+     * editor view to focus while the panel is up. It is now the same thing as Ctrl+J, one behaviour for both commands.
+     */
+    private fun toggleTerminal() = togglePanel()
 
     /** Ctrl+\: show the current file in a second pane (same text, edits stay in sync); again closes the second pane. */
     /** After recomposition the focused pane may be a new view; give it focus once it exists. */
