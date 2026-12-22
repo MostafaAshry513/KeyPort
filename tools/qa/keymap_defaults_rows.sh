@@ -98,10 +98,23 @@ km_pull() { $ADB exec-out cat "$KM_DIR/$KM_FILE" 2>/dev/null | tr -d '\r'; }
 #   THE TWO BUTTONS ARE TAPS, NOT CHORDS, and they are found by their own text through lib/text_attrs.inc.sh rather than by
 #   the box's coordinates at one geometry, because the gate runs this row at two screen sizes.
 KM_OPEN_STEP=""
-km_tap_text() { # ERE -> 0 when a node whose text or description matches it was tapped
-  texts kmtap >/dev/null 2>&1 || return 1
-  local xy; xy=$(text_attrs_tap "$OUT/kmtap.xml" "$1" 2>/dev/null) || return 1
-  [ -n "$xy" ] || return 1
+# A DUMP THAT DID NOT HAPPEN IS NOT A BUTTON THAT IS NOT THERE. The first cut read `texts kmtap || return 1` and then said
+# "the screen is in kmtap.xml" - a sentence about a file that, on the first run of this route, did not exist at all: the
+# artifact came back with three files and no xml. Two states, two sentences: 2 means "no dump", 1 means "dumped, and the
+# node is not in it", and KM_TAP_WHY carries the dump's own exit status and stderr for the first.
+KM_TAP_WHY=""
+km_tap_text() { # ERE -> 0 tapped, 1 no such node, 2 the dump itself failed
+  local rc xy
+  texts kmtap >/dev/null 2>"$OUT/kmtap.err"; rc=$?
+  if [ ! -s "$OUT/kmtap.xml" ]; then
+    KM_TAP_WHY="the screen dump for this step produced no file (texts kmtap exited $rc; stderr: $(head -2 "$OUT/kmtap.err" 2>/dev/null | tr '\n' ' '); OUT=${OUT:-unset})"
+    return 2
+  fi
+  xy=$(text_attrs_tap "$OUT/kmtap.xml" "$1" 2>/dev/null) || xy=""
+  if [ -z "$xy" ]; then
+    KM_TAP_WHY="the dump exists ($(wc -c < "$OUT/kmtap.xml" | tr -d ' ') bytes, texts kmtap exited $rc) and no node's text or description matches /$1/"
+    return 1
+  fi
   $ADB shell input tap $xy >/dev/null 2>&1
   return 0
 }
@@ -111,10 +124,11 @@ km_open() { # 0 when the fixture is the open document; on failure KM_OPEN_STEP s
   $ADB shell input keyevent 66; sleep 2
   $ADB shell "input text '$KM_DIR'"; sleep 1.5
   $ADB shell input keyevent 66; sleep 3
-  if ! km_tap_text 'USE THIS FOLDER'; then
-    KM_OPEN_STEP="the folder preview never offered USE THIS FOLDER for $KM_DIR (the screen is in kmtap.xml), so the folder was never opened"
-    return 1
-  fi
+  km_tap_text 'USE THIS FOLDER'; case $? in
+    0) ;;
+    1) KM_OPEN_STEP="the folder preview was dumped and never offered USE THIS FOLDER for $KM_DIR: ${KM_TAP_WHY}"; return 1 ;;
+    *) KM_OPEN_STEP="the folder preview could not be read at all, so whether it offered USE THIS FOLDER is unknown: ${KM_TAP_WHY}"; return 1 ;;
+  esac
   sleep 2
   km_tap_text 'ALLOW' && sleep 2
   $ADB shell input keycombination $CTRL ${K[p]}; sleep 1.5
