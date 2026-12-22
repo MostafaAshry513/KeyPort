@@ -275,7 +275,14 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/term_probe_rows.sh apk/app-debug.apk termprobe-out
+          # THE BAND ROWS RUN IN LANDSCAPE, AND THE ROW PUTS THE DEVICE THERE ITSELF. term_band_rows.sh rotates to
+          # landscape (user_rotation 1) before it reads anything and rotates back at the end, because the band exists only
+          # in landscape and a job that ran it in portrait would produce seven no-signals and a green ledger. The row says
+          # which of the two happened: a rotation that did not take refuses with the layout line it read (land=0), which is
+          # a different sentence from a band that did not compose (land=1 term=1 band=0).
+          script: |
+            bash tools/qa/term_probe_rows.sh apk/app-debug.apk termprobe-out
+            bash tools/qa/term_band_rows.sh apk/app-debug.apk termband-out
 
       # THE ROW GATE, BECAUSE NOTHING ELSE WOULD RED ON A FAIL ROW HERE. term_probe_rows.sh carried rows that no
       # workflow invoked (tools/qa/unreachable_baseline.txt), and until this job existed its rows produced no result at
@@ -312,6 +319,32 @@ jobs:
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/term_probe_rows.sh --results termprobe-out/results.md
 
+      # THE BAND'S LEDGER IS GATED THE SAME WAY, BECAUSE A ROW NOBODY GATES IS A ROW NOBODY HEARS. The four events are
+      # the same four: no ledger at all, a ledger with no data rows, any FAIL row, and zero PASS rows - the last because
+      # seven no-signal rows on a portrait device would otherwise be green here.
+      - name: The band row gate - something was measured, and none of it failed
+        if: always()
+        run: |
+          f=termband-out/results.md
+          if [ ! -f "$f" ]; then echo "termband: the ledger was never written, so nothing was measured"; exit 2; fi
+          total=$(grep -v -e '^| Step |' -e '^| --- |' "$f" | grep -c '^| ' || true); total=${total:-0}
+          n=$(grep -c '| FAIL |' "$f" || true); n=${n:-0}
+          passes=$(grep -c '| PASS |' "$f" || true); passes=${passes:-0}
+          nosig=$(grep -c '| NO-SIGNAL |' "$f" || true); nosig=${nosig:-0}
+          echo "termband: $total row(s), $passes PASS, $nosig NO-SIGNAL, $n FAIL in $f"
+          grep -o 'land=[01]' "$f" | sort | uniq -c || true
+          if [ "$total" -eq 0 ]; then echo "the band rows wrote no data row: $f carries its header and nothing else"; exit 1; fi
+          if [ "$n" -ne 0 ]; then grep '| FAIL |' "$f"; echo "this job is red because its band rows are red"; exit 1; fi
+          if [ "$passes" -eq 0 ]; then
+            grep '^| ' "$f" | grep -v -e '^| Step |' -e '^| --- |'
+            echo "0 PASS row(s): every band row refused, which is what a device that never reached landscape looks like"
+            exit 1
+          fi
+
+      - name: The band population - every declared row has a row
+        if: always()
+        run: python3 tools/qa/row_population_check.py --index --script tools/qa/term_band_rows.sh --results termband-out/results.md
+
       - name: Anchor the results to the tested build
         if: always()
         run: |
@@ -326,10 +359,18 @@ jobs:
           path: termprobe-out/
           if-no-files-found: warn
 
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-term_band_rows.sh
+          path: termband-out/
+          if-no-files-found: warn
+
       - name: Summary
         if: always()
         run: |
           { echo '## TERM probe rows'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat termprobe-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '## TERM band rows (landscape)'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat termband-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
   # UX2: the bars and the menu bar. UX2-EXITS asserts the Close node is present before the tap, gone
   # after it, and the caret moved a line - without the first condition a build with no palette at all
   # would pass, because the tap lands on nothing.
