@@ -644,7 +644,6 @@ jobs:
               print(r.stdout, r.stderr)
           print('refreshed %d entr(y|ies) this run re-certified' % len(blocks))
           PY
-          [ "$rc" = 0 ] || true
           cat /tmp/refresh.log
           # THE FIELD CHECK JUDGES THE REFRESHED TREE. Its self-test runs first for the same reason the post step's does.
           python3 tools/qa/entry_fields_check.py --self-test || rc=1
