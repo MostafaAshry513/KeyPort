@@ -1989,6 +1989,15 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         ed.typefaceText = Fonts.mono(this@MainActivity)
         ed.colorScheme = Syntax.colorScheme()
         ed.onExtrasChanged = { if (ed === editor) cursorText = statusText(ed) }
+        // THE POPUP'S SNIPPETS JOIN THE SAME SESSION AS THE TAB TRIGGER. The item selected the first stop already, so the
+        // session is advanced past it - exactly what snippetTab does after its own insert - and the next Tab reaches the
+        // second placeholder. One mechanism, two ways in: a snippet typed and Tabbed, and a snippet picked from Ctrl+Space.
+        ed.onSnippetInserted = { sess ->
+            if (ed === editor) {
+                sess.next()
+                snippetSession = if (sess.finished) null else sess
+            }
+        }
         ed.subscribeAlways(SelectionChangeEvent::class.java) { ev ->
             // The caret belongs to this view's pane. Recording it against the pane is what lets a rebuilt pane come back
             // to its own caret, and the document's own pair stays the focused pane's caret for the status line.

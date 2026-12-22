@@ -79,6 +79,17 @@ data class TabRange(val index: Int, val start: Int, val end: Int, val mirrors: L
 
 object SnippetEngine {
 
+    /**
+     * An expansion's tab stops moved to where the expansion was placed in the document.
+     *
+     * The popup inserts a body at (line, column - prefixLength) and the stops come back relative to the body, so every
+     * one of them has to be shifted by the body's start before the editor can select it. Pure, and tested: a stop that
+     * lands one character out selects the wrong text, which is the kind of defect a device row would blame on the popup.
+     */
+    fun placeStops(ex: Expansion, base: Int): List<TabStop> =
+        ex.tabStops.map { it.copy(start = base + it.start, end = base + it.end) }
+
+
     // ------------------------------------------------------------------ AST
     private sealed class Node {
         class Lit(val s: String) : Node()

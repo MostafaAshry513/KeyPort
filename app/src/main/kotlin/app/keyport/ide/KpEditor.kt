@@ -18,6 +18,8 @@ import io.github.rosemoe.sora.widget.CodeEditor
 class KpEditor(ctx: Context) : CodeEditor(ctx) {
     /** Called whenever the extra-caret list changes (the status bar shows the caret count). */
     var onExtrasChanged: (() -> Unit)? = null
+    /** Set when a snippet was inserted from the completion popup, so the activity can keep its tab-stop session. */
+    var onSnippetInserted: ((SnippetSession) -> Unit)? = null
     var extras: List<Sel> = emptyList()
         private set(v) { field = v; onExtrasChanged?.invoke() }
     private var busy = false

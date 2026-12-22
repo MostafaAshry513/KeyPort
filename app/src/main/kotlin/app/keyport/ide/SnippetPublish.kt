@@ -3,9 +3,7 @@ package app.keyport.ide
 import android.os.Bundle
 import io.github.rosemoe.sora.lang.Language
 import io.github.rosemoe.sora.lang.completion.CompletionHelper
-import io.github.rosemoe.sora.lang.completion.CompletionItemKind
 import io.github.rosemoe.sora.lang.completion.CompletionPublisher
-import io.github.rosemoe.sora.lang.completion.SimpleCompletionItem
 import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
 import io.github.rosemoe.sora.text.CharPosition
 import io.github.rosemoe.sora.text.ContentReference
@@ -25,8 +23,10 @@ fun publishSnippetRows(
     rows: List<SnippetEngine.SnippetRow>,
 ) {
     for (row in rows) {
+        // THE BODY, NOT THE FLATTENED TEXT: the item expands it and starts a tab-stop session, so the placeholders the
+        // pack wrote are still there to tab through. row.plain is kept for callers that cannot start a session.
         publisher.addItem(
-            SimpleCompletionItem(row.label, "snippet: " + row.detail, prefixLength, row.plain).kind(CompletionItemKind.Text),
+            SnippetCompletionItem(row.label, "snippet: " + row.detail, prefixLength, row.body),
         )
     }
 }
