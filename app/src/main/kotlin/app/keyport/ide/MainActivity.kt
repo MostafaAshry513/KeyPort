@@ -1885,7 +1885,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // the same floors are applied to the space the user can actually see: with no room left the band returns
                 // 0 and the terminal takes the column, which is the pre-band behaviour rather than a starved editor.
                 val density = androidx.compose.ui.platform.LocalDensity.current.density
-                val availDp = if (contentBottom - contentTop > 0) ((contentBottom - contentTop) / density).toInt() else cfg.screenHeightDp
+                // THE ROOT BOX CAN BE TALLER THAN THE WINDOW, SO THE WINDOW IS THE CEILING. Measured on device: a 363dp
+                // landscape window gave band=154 where the rule says 145, which is 40% of 385 - the root box's own height,
+                // 22dp more than the window, because it is measured with the padding the window does not include. The room
+                // the column has is the smaller of the two: the box when the IME has taken its share (the box is smaller
+                // then), the window when it has not (the box is bigger by the system bars).
+                val boxDp = if (contentBottom - contentTop > 0) ((contentBottom - contentTop) / density).toInt() else cfg.screenHeightDp
+                val availDp = minOf(boxDp, cfg.screenHeightDp)
                 val bandDp = if (landscapeTop && showTerm && !squeezed && !termFull)
                     TermBand.height(availDp, if (stackedSplit) 2 else 1) else 0
                 val band = bandDp > 0
