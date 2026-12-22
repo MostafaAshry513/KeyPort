@@ -190,6 +190,10 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
         val q = early.markReady()
         val sh = shell
         if (sh != null && q.isNotEmpty()) writeShell(sh, q)
+        // THE SHELL IS UP, AND WHOEVER STARTED IT MAY HAVE A COMMAND FOR IT. Run (F5) on a local file opens this pane
+        // and has nothing to type into yet; the command waits in the activity until this line runs, and then goes in
+        // through sendCommand - the same door a keystroke uses, so it is held and paced exactly like one.
+        onShellReady?.invoke()
     }
 
     private fun sendRaw(s: String) {
@@ -689,6 +693,8 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
     fun startCopyMode() = enterCopyMode(false)
     internal val inCopyMode: Boolean get() = copyMode
     var onNotice: ((String) -> Unit)? = null
+    /** Called once the shell is up: a run that opened this pane sends its command here. */
+    var onShellReady: (() -> Unit)? = null
 
     private fun enterCopyMode(search: Boolean) {
         val e = emu ?: return

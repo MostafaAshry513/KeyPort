@@ -758,16 +758,41 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private val tasksFile by lazy { java.io.File(filesDir, "tasks.json") }
     private var lastRun: Pair<String, String>? = null // command, cwd
     private var lastRunCwd = ""
+    /** True when [lastRun] was a local file, so Re-run sends it down the same path instead of demanding a server terminal. */
+    private var lastRunLocal = false
+    /** A local run waiting for the shell it started: the command, already resolved against its directory. */
+    private var pendingRun: String? = null
 
-    private fun runInTerminal(command: String, cwdAbs: String): Boolean {
+    /**
+     * A RUN OF A LOCAL FILE STARTS THE LOCAL SHELL ITSELF, and that is the decision this function used to get wrong. The
+     * old precondition was one line for both kinds of run - a terminal must already be connected or have a shell - and
+     * a local script has no server in it at all: F5 on a file from the picker wrote the buffer, refused with "Terminal
+     * not ready. For the server: palette > Terminal: SSH connect", and ran nothing. The refusal named an SSH connection
+     * for a run that needs none, which sends a person looking for a server that is not in their way.
+     *
+     * So [local] says which run this is. A local run opens the pane - which is what composes it and starts the shell -
+     * and leaves the command for the shell to take when it reports ready; the server path keeps its precondition,
+     * because a server command really does need the SSH session that carries it.
+     */
+    private fun runInTerminal(command: String, cwdAbs: String, local: Boolean = false): Boolean {
         debugTerm = null   // debugRun sets it again after a successful start
-        val t = term
-        if (t == null || !(t.isConnected || t.hasShell)) { toast("Terminal not ready. For the server: palette > Terminal: SSH connect"); return false }
         lastRun = command to cwdAbs
         lastRunCwd = cwdAbs
+        lastRunLocal = local
+        val full = Tasks.fullCommand(cwdAbs, command)
+        val t = term
+        if (t != null && t.sendCommand(full)) {
+            termOpen = true
+            goFocus(Focus.TERMINAL)
+            return true
+        }
+        if (!local) { toast("Terminal not ready. For the server: palette > Terminal: SSH connect"); return false }
+        // THE PANE MAY NOT EXIST AT ALL: F5 on a fresh install has never opened one. Creating it here is the same call
+        // the link room and the palette use, and the shell starts as soon as the pane is laid out.
+        if (term == null) { terms.add(newPane()); termIdx = 0 }
+        pendingRun = full
         termOpen = true
         goFocus(Focus.TERMINAL)
-        t.sendCommand(Tasks.fullCommand(cwdAbs, command))
         return true
     }
 
@@ -793,7 +818,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         val dest = java.io.File(dir, fileName)
         try { dest.writeText(doc.content.toString()) } catch (e: Throwable) { toast("Could not write ${dest.name}: ${e.message}"); return }
         val cmd = Tasks.localRunner(dest.absolutePath) ?: return
-        runInTerminal(cmd, dir.absolutePath)
+        runInTerminal(cmd, dir.absolutePath, local = true)
     }
 
     // ---- Debug basics (R14): pdb in the server terminal ----
@@ -878,7 +903,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
 
     private fun rerunLast() {
         val l = lastRun ?: run { say("rerun.nothing", "Nothing to rerun yet"); return }
-        runInTerminal(l.first, l.second)
+        runInTerminal(l.first, l.second, local = lastRunLocal)
     }
 
     private fun loadTasks(onDone: (List<TaskDef>, List<String>) -> Unit) {
@@ -3064,6 +3089,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         // over the pane while the IME can still be bound to it, so keystrokes typed there must not reach the shell.
         p.ownsFocus = { focus == Focus.TERMINAL && !showSettingsUi }
         p.onNotice = { toast(it) }
+        // THE SHELL TELLS THE ACTIVITY IT IS READY, and the run that started it goes in here. Queuing it in the pane's
+        // own start buffer would only work on the path that unpacks applets; this covers every way a shell starts.
+        p.onShellReady = {
+            val cmd = pendingRun
+            if (cmd != null) { pendingRun = null; p.sendCommand(cmd) }
+        }
         p.onTapped = {
             if (focus == Focus.EDITOR || focus == Focus.TERMINAL || focus == Focus.TREE || focus == Focus.PANEL) {
                 focus = Focus.TERMINAL
