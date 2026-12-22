@@ -395,6 +395,19 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private var previewDoc: Doc? = null
     // Scroll handle for the preview's lazy list, which owns its own scroll state.
     private val previewCtl = MdPreviewView.Controller()
+    /** the document the pane is drawing, so the position it is left at is recorded against that document */
+    private var previewDoc: Doc? = null
+    /** where each document was last left in the pane: the tab remembers, so a second tab never inherits it */
+    private val previewTop = HashMap<String, Int>()
+
+    private fun previewKey(d: Doc): String = d.uri?.toString() ?: d.name
+
+    /** closes the pane, keeping the place it was left at for that document */
+    private fun closePreview() {
+        previewDoc?.let { previewTop[previewKey(it)] = previewCtl.top() }
+        preview = null
+        previewLoader.cancel()
+    }
     private var remoteTree by mutableStateOf<RemoteTree?>(null)
     private var showRemoteTree by mutableStateOf(false)
     private var bigViewer by mutableStateOf<BigViewerState?>(null)
@@ -2024,7 +2037,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                       }
                     }
 
-                    preview?.let { MdPreviewView.Preview(it, previewCtl, onClose = { preview = null; previewLoader.cancel() }, onOpenLink = { url -> openMarkdownLink(url) }, onToggle = { line, checked -> togglePreviewTask(line, checked) }) }
+                    preview?.let { MdPreviewView.Preview(it, previewCtl, onClose = { closePreview() }, onOpenLink = { url -> openMarkdownLink(url) }, onToggle = { line, checked -> togglePreviewTask(line, checked) }) }
                     bigViewer?.let { BigViewer.Content(it) { bigViewer = null } }
                     diffView?.let { DiffView.Content(it) { diffView = null } }
                     if (openMenu != null) MenuDropdown()
@@ -2649,8 +2662,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (preview != null) {
             keyEaten("preview", event)
             if (event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
-                KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_Q -> { preview = null; previewLoader.cancel() }
-                KeyEvent.KEYCODE_V -> if (event.isCtrlPressed) { preview = null; previewLoader.cancel() }
+                KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_Q -> closePreview()
+                KeyEvent.KEYCODE_V -> if (event.isCtrlPressed) closePreview()
                 KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> previewCtl.scrollBy(120f)
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> previewCtl.scrollBy(-120f)
                 KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_SPACE -> previewCtl.scrollBy(900f)
@@ -4987,6 +5000,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         // resolver needs the uri itself, and it knows what to do with file:// and with a plain path.
         previewLoader.docPath = MdImages.documentPath(d.uri?.toString()) ?: d.name
         previewDoc = d
+        previewCtl.startIndex = previewTop[previewKey(d)] ?: 0
         preview = previewLoader.load(d.content.toString(), preview) { preview = it }
     }
 

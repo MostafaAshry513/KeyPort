@@ -55,6 +55,12 @@ object MdPreviewView {
 
     /** Handle the activity holds so its key bindings keep working against the lazy list. */
     class Controller {
+        /**
+         * Where the pane opens, in items. The tab owns it, not the pane: MainActivity sets it from the position this
+         * document was left at, so reopening a long README lands where the reader was and a second tab on another
+         * file never inherits the first one's offset.
+         */
+        var startIndex: Int = 0
         private var state: LazyListState? = null
         private var scope: CoroutineScope? = null
         private var count: Int = 0
@@ -70,6 +76,9 @@ object MdPreviewView {
             val sc = scope
             if (sc == null) s.dispatchRawDelta(px) else sc.launch { s.scrollBy(px) }
         }
+
+        /** the item the reader is looking at, so it can be remembered when the pane closes */
+        fun top(): Int = state?.firstVisibleItemIndex ?: 0
 
         fun home() { val s = state ?: return; scope?.launch { s.scrollToItem(0) } }
 
@@ -127,7 +136,7 @@ object MdPreviewView {
     @Composable
     fun Preview(display: MdDisplay, controller: Controller, onClose: (() -> Unit)? = null, onOpenLink: (String) -> Unit = {},
                 onToggle: ((line: Int, checked: Boolean) -> Unit)? = null) {
-        val state = rememberLazyListState()
+        val state = rememberLazyListState(initialFirstVisibleItemIndex = controller.startIndex)
         val scope = rememberCoroutineScope()
         SideEffect { controller.attach(state, scope, display.items.size) }
         Box(Modifier.fillMaxSize().background(Pal.bg)) {

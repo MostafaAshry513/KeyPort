@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 512 carry a guard, 261 derived, 251 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1698 rows below, 1375 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1698 rows below, 1370 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 314 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -921,11 +921,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-TASK-NEST | md_task_rows.sh | 131 | asserting | - | - | F16 |
 | MD-TASK-NEST | md_task_rows.sh | 134 | asserting | - | - | F16 |
 | MD-TASK-OPEN | md_task_rows.sh | 108 | asserting | - | - | F16 |
-| MD-TASK-TICK | md_task_rows.sh | 162 | manual | - | - | F16 |
-| MD-TASK-TICK | md_task_rows.sh | 164 | manual | - | - | F16 |
-| MD-TASK-TICK | md_task_rows.sh | 166 | asserting | - | - | F16 |
-| MD-TASK-TICK-PANE | md_task_rows.sh | 154 | manual | - | - | F16 |
-| MD-TASK-TICK-PANE | md_task_rows.sh | 156 | asserting | - | - | F16 |
+| MD-TASK-TICK | md_task_rows.sh | 162 | manual | - | - | - |
+| MD-TASK-TICK | md_task_rows.sh | 164 | manual | - | - | - |
+| MD-TASK-TICK | md_task_rows.sh | 166 | asserting | - | - | - |
+| MD-TASK-TICK-PANE | md_task_rows.sh | 154 | manual | - | - | - |
+| MD-TASK-TICK-PANE | md_task_rows.sh | 156 | asserting | - | - | - |
 | NAV1 | qa_touch.sh | 809 | asserting | - | P3 | - |
 | NAV2 | qa_touch.sh | 839 | asserting | - | - | - |
 | NAV2 | qa_touch.sh | 841 | manual | - | NAV2NODES | - |
