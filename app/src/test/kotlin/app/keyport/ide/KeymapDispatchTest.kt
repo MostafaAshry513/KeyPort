@@ -170,6 +170,30 @@ class KeymapDispatchTest {
         if (bad.isNotEmpty()) fail("default chords that do not reach their command:\n  " + bad.joinToString("\n  "))
     }
 
+    /**
+     * EVERY ROUTER ROW'S COMMAND ID IS SAID BY THE BRANCH THAT RUNS IT.
+     *
+     * The 50-chord row could not tell "the dispatcher ran it" from "a hand branch ran it" from "nothing ran": a
+     * hand-implemented default logged `result=none` and stopped there, so the reading that proves a chord works was
+     * the reading a dead chord gave. Each hand branch now emits `keymap run=<id>` - the dispatcher's own field shape.
+     * This asserts the population: every command id the router table names is said by some branch. A chord with no
+     * branch is an absence; a branch that says another chord's id is a wrong target. What it cannot see is the
+     * argument a branch passes (`openPalette(FILES)` against `openPalette(COMMANDS)`), which is the device row's half.
+     */
+    @Test fun everyRouterCommandIsSaidByItsBranch() {
+        val said = Regex("keyRan\\(").findAll(src).map { m ->
+            var i = m.range.last + 1
+            var depth = 1
+            while (i < src.length && depth > 0) {
+                if (src[i] == '(') depth++ else if (src[i] == ')') depth--
+                i++
+            }
+            src.substring(m.range.last + 1, i - 1)
+        }.flatMap { arg -> Regex("\"([^\"]+)\"").findAll(arg).map { it.groupValues[1] } }.toSet()
+        val missing = rows().filter { it[2] == "router" }.map { it[1] }.filter { it !in said }
+        assertTrue("router rows whose command id no keyRan() branch says: " + missing.joinToString(", "), missing.isEmpty())
+    }
+
     @Test fun theKnownDisagreementsAreStillDisagreements() {
         val stillBad = ArrayList<String>()
         for ((chord, reason) in known) {

@@ -751,6 +751,16 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         android.util.Log.i("KeyPort", "key eaten block=$block code=${event.keyCode} action=${event.action} focus=$focus")
     }
 
+    /**
+     * SAYS WHICH COMMAND A HAND-WRITTEN CHORD BRANCH RAN, in the dispatcher's own field shape.
+     * A default single-chord binding never reaches the keymap dispatcher (see reloadKeymap), so it is implemented by
+     * hand in dispatchKeyEvent - and until now a hand branch said nothing about which command it ran. The three
+     * readings are now distinguishable: `result=command:<id>` means the dispatcher ran it; `result=none` together with
+     * `run=<id>` means a hand branch ran it; neither means the chord is dead. One line per branch, and no more: this
+     * is a log line, not a status message, so nothing a user sees and no record a row counts changes.
+     */
+    private fun keyRan(id: String) { android.util.Log.i("KeyPort", "keymap run=$id") }
+
     private fun keymapKey(event: KeyEvent, out: BooleanArray): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN) return false
         if (keyUser == null) reloadKeymap()
@@ -2526,7 +2536,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (openMenu != null) { keyEaten("openMenu", event); return menuKey(event) }
         if (event.action == KeyEvent.ACTION_DOWN && !event.isCtrlPressed && focus != Focus.PALETTE && focus != Focus.FIND && focus != Focus.GOTO &&
             ((event.keyCode == KeyEvent.KEYCODE_F10 && !event.isAltPressed && !(debugTerm?.let { it.isConnected && DebugKeys.atPdbPrompt(it.recentLines(6)) } == true)) ||
-                (event.isAltPressed && !event.isShiftPressed && event.keyCode == KeyEvent.KEYCODE_F))) { openMenuBar(); return true }   // Alt+Shift+F is Format Document, not the menu bar
+                (event.isAltPressed && !event.isShiftPressed && event.keyCode == KeyEvent.KEYCODE_F))) { keyRan("view.menuBar"); openMenuBar(); return true }   // Alt+Shift+F is Format Document, not the menu bar
         if (preview != null) {
             keyEaten("preview", event)
             if (event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
@@ -2559,7 +2569,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 if (pc != null) { keyEaten("debugPdb", event); pdbKey(pc); return true }
             } else if (dt.isConnected && debugSawPrompt) { debugTerm = null; debugSawPrompt = false; showPausedLine(null) }   // pdb has ended: F6 cycles focus again
         }
-        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_F6) { focusNextPart(if (event.isShiftPressed) -1 else 1); return true }
+        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_F6) { keyRan(if (event.isShiftPressed) "view.prevPart" else "view.nextPart"); focusNextPart(if (event.isShiftPressed) -1 else 1); return true }
         // Alt+F8 steps to the next problem in this file and Alt+Shift+F8 steps back; F8 alone stays the terminal
         // error list it has always been. Its own line above the when, because that when switches on keyCode alone
         // and a KEYCODE_F8 case in it would take the plain key with it.
@@ -2567,21 +2577,21 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             problemStep(!event.isShiftPressed); return true
         }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
-            KeyEvent.KEYCODE_F12 -> { if (event.isShiftPressed) lspReferences() else lspDefinition(); return true }
+            KeyEvent.KEYCODE_F12 -> { keyRan(if (event.isShiftPressed) "lsp.references" else "lsp.gotoDefinition"); if (event.isShiftPressed) lspReferences() else lspDefinition(); return true }
             // CTRL+F5 STARTS PDB; IT USED TO RUN THE FILE INSTEAD. This arm tested Shift only, so the chord the DEFAULTS
             // table binds to debug.start fell into the plain-F5 branch: a user pressing Ctrl+F5 to debug a script ran it
             // un-debugged in the shell, and nothing said so. The three arms are the three Cmds' own lambdas.
-            KeyEvent.KEYCODE_F5 -> { if (event.isCtrlPressed) debugCurrentFile() else if (event.isShiftPressed) rerunLast() else runCurrentFile(); return true }
+            KeyEvent.KEYCODE_F5 -> { keyRan(if (event.isCtrlPressed) "debug.start" else if (event.isShiftPressed) "run.rerun" else "run.start"); if (event.isCtrlPressed) debugCurrentFile() else if (event.isShiftPressed) rerunLast() else runCurrentFile(); return true }
             KeyEvent.KEYCODE_F8 -> { showTerminalErrors(); return true }
-            KeyEvent.KEYCODE_F2 -> { lspRename(); return true }
+            KeyEvent.KEYCODE_F2 -> { keyRan("lsp.rename"); lspRename(); return true }
             // F9 IS debug.toggleBreakpoint, AND KEYCODE_F9 APPEARED IN NO FILE AT ALL - not this one, not DebugKeys, not the
             // editor. A bound, documented chord with no handler anywhere: the breakpoint the user set was never set.
-            KeyEvent.KEYCODE_F9 -> { toggleBreakpoint(); return true }
+            KeyEvent.KEYCODE_F9 -> { keyRan("debug.toggleBreakpoint"); toggleBreakpoint(); return true }
             // F11 AND SHIFT+F11 ARE debug.step AND debug.return, AND KEYCODE_F11 EXISTED ONLY IN DebugKeys.kt, which is
             // consulted only while a pdb session is live - so outside a session the two chords were dead. They now call
             // pdbKey, the commands' own function, and pdbKey already names the state when there is no session
             // ("Not debugging. Ctrl+F5 starts pdb") instead of doing nothing.
-            KeyEvent.KEYCODE_F11 -> { pdbKey(if (event.isShiftPressed) "r" else "s"); return true }
+            KeyEvent.KEYCODE_F11 -> { keyRan(if (event.isShiftPressed) "debug.return" else "debug.step"); pdbKey(if (event.isShiftPressed) "r" else "s"); return true }
         }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && multiKey(event)) return true
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_TAB &&
@@ -2633,7 +2643,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             }
         }
         if (event.keyCode == KeyEvent.KEYCODE_GRAVE && event.isCtrlPressed) {
-            if (event.action == KeyEvent.ACTION_DOWN) toggleTerminal()
+            if (event.action == KeyEvent.ACTION_DOWN) { keyRan("view.toggleTerminal"); toggleTerminal() }
             return true
         }
         if (focus == Focus.TERMINAL) {
@@ -2670,63 +2680,64 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             if (ctrl && !alt) {
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_O -> {
+                        keyRan(if (shift) "file.openFolder" else "file.open")
                         if (shift) launchFolderPicker(null) else launchFilePicker()
                         return true
                     }
-                    KeyEvent.KEYCODE_P -> { openPalette(if (shift) PalMode.COMMANDS else PalMode.FILES); return true }
+                    KeyEvent.KEYCODE_P -> { keyRan(if (shift) "palette.commands" else "palette.files"); openPalette(if (shift) PalMode.COMMANDS else PalMode.FILES); return true }
                     // CTRL+SHIFT+D DUPLICATES THE LINE; IT USED TO SELECT THE NEXT OCCURRENCE. This branch ignored Shift,
                     // so the chord bound to edit.duplicateLine ran selectNext: the caret moved under the user's hands and
                     // the line they meant to copy was never copied.
-                    KeyEvent.KEYCODE_D -> if (focus == Focus.EDITOR) { if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.selectNext(it) }; return true }
-                    KeyEvent.KEYCODE_L -> if (focus == Focus.EDITOR) { editOp { EditOps.selectLine(it) }; return true }
-                    KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD -> { zoom(2f); return true }
-                    KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> { zoom(-2f); return true }
+                    KeyEvent.KEYCODE_D -> if (focus == Focus.EDITOR) { keyRan(if (shift) "edit.duplicateLine" else "edit.selectNext"); if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.selectNext(it) }; return true }
+                    KeyEvent.KEYCODE_L -> if (focus == Focus.EDITOR) { keyRan("edit.selectLine"); editOp { EditOps.selectLine(it) }; return true }
+                    KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD -> { keyRan("view.zoomIn"); zoom(2f); return true }
+                    KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> { keyRan("view.zoomOut"); zoom(-2f); return true }
                     KeyEvent.KEYCODE_V -> if (shift && focus == Focus.EDITOR) { showPreview(); return true }
                     KeyEvent.KEYCODE_M -> if (shift) { openPalette(PalMode.PROBLEMS); return true }
-                    KeyEvent.KEYCODE_G -> if (shift) { openPalette(PalMode.GIT); return true } else { gotoText = ""; focus = Focus.GOTO; return true }
+                    KeyEvent.KEYCODE_G -> if (shift) { keyRan("git.status"); openPalette(PalMode.GIT); return true } else { keyRan("goto.line"); gotoText = ""; focus = Focus.GOTO; return true }
                     KeyEvent.KEYCODE_R -> if (shift && focus == Focus.EDITOR) { openPalette(PalMode.REMOTE); return true }
-                    KeyEvent.KEYCODE_F -> { if (shift) openPalette(PalMode.SEARCH) else openFind(false); return true }
-                    KeyEvent.KEYCODE_COMMA -> if (focus == Focus.EDITOR) { openSettings(); return true }
+                    KeyEvent.KEYCODE_F -> { keyRan(if (shift) "search.project" else "find.open"); if (shift) openPalette(PalMode.SEARCH) else openFind(false); return true }
+                    KeyEvent.KEYCODE_COMMA -> if (focus == Focus.EDITOR) { keyRan("settings.open"); openSettings(); return true }
                     KeyEvent.KEYCODE_BACKSLASH -> if (shift && focus == Focus.EDITOR) { jumpBracket(); return true } else if (!shift) { toggleSplit(); return true }
                     KeyEvent.KEYCODE_1 -> if (!alt) { focusPane(false); return true }
                     KeyEvent.KEYCODE_2 -> if (!alt) { focusPane(true); return true }
-                    KeyEvent.KEYCODE_SLASH -> if (focus == Focus.EDITOR) { editOp { EditOps.toggleComment(it, docs.getOrNull(active)?.scope) }; return true }
+                    KeyEvent.KEYCODE_SLASH -> if (focus == Focus.EDITOR) { keyRan("edit.toggleComment"); editOp { EditOps.toggleComment(it, docs.getOrNull(active)?.scope) }; return true }
                     KeyEvent.KEYCODE_ENTER -> if (focus == Focus.EDITOR) { editOp { EditOps.insertLine(it, !shift) }; return true }
-                    KeyEvent.KEYCODE_K -> if (shift && focus == Focus.EDITOR) { editOp { EditOps.deleteLines(it) }; return true }
+                    KeyEvent.KEYCODE_K -> if (shift && focus == Focus.EDITOR) { keyRan("edit.deleteLine"); editOp { EditOps.deleteLines(it) }; return true }
                     KeyEvent.KEYCODE_RIGHT_BRACKET -> if (focus == Focus.EDITOR) { if (shift) unfoldHere() else editOp { IndentCaret.apply(it, false); syncCaretStatus(it) }; return true }
                     KeyEvent.KEYCODE_LEFT_BRACKET -> if (focus == Focus.EDITOR) { if (shift) foldHere() else editOp { IndentCaret.apply(it, true); syncCaretStatus(it) }; return true }
-                    KeyEvent.KEYCODE_H -> { if (shift) startReplace(false) else openFind(true); return true }
-                    KeyEvent.KEYCODE_B -> { toggleSidebar(); return true }
-                    KeyEvent.KEYCODE_E -> if (shift) { focusTree(); return true } else if (focus != Focus.PALETTE) { showRecentFiles(); return true }
-                    KeyEvent.KEYCODE_N -> { newDoc(); return true }
-                    KeyEvent.KEYCODE_S -> { save(shift); return true }
-                    KeyEvent.KEYCODE_W -> { closeActive(); return true }
+                    KeyEvent.KEYCODE_H -> { keyRan(if (shift) "search.replaceInFiles" else "find.replace"); if (shift) startReplace(false) else openFind(true); return true }
+                    KeyEvent.KEYCODE_B -> { keyRan("view.toggleSidebar"); toggleSidebar(); return true }
+                    KeyEvent.KEYCODE_E -> if (shift) { keyRan("view.explorerTree"); focusTree(); return true } else if (focus != Focus.PALETTE) { keyRan("palette.recent"); showRecentFiles(); return true }
+                    KeyEvent.KEYCODE_N -> { keyRan("file.new"); newDoc(); return true }
+                    KeyEvent.KEYCODE_S -> { keyRan(if (shift) "file.saveAs" else "file.save"); save(shift); return true }
+                    KeyEvent.KEYCODE_W -> { keyRan("tab.close"); closeActive(); return true }
                     KeyEvent.KEYCODE_T -> if (shift) { reopenClosed(); return true }
-                    KeyEvent.KEYCODE_TAB -> { switchBy(if (shift) -1 else 1); return true }
+                    KeyEvent.KEYCODE_TAB -> { keyRan(if (shift) "tab.prev" else "tab.next"); switchBy(if (shift) -1 else 1); return true }
                     // CTRL+SHIFT+Z IS edit.redo AND IT RAN undo. The vendored editor's Ctrl handler has
                     // `case KEYCODE_Z -> editor.undo()` with no shift check (sora-editor .../EditorKeyEventHandler.java:473),
                     // so the chord bound to edit.redo undid the user's last edit. Shift is answered here; plain Ctrl+Z is
                     // left to fall through to that same handler, which is where undo lives.
-                    KeyEvent.KEYCODE_Z -> if (shift && focus == Focus.EDITOR) { editor?.redo(); return true }
+                    KeyEvent.KEYCODE_Z -> if (shift && focus == Focus.EDITOR) { keyRan("edit.redo"); editor?.redo(); return true }
                     // CTRL+Y AND CTRL+SHIFT+Y WERE BOUND, LISTED, AND DEAD. Neither had a case anywhere in the app: Ctrl+Y
                     // is edit.redo and Ctrl+Shift+Y is lsp.typeDefinition in the DEFAULTS table, and a default single-chord
                     // binding never reaches the keymap dispatcher (see reloadKeymap), so the table entry was the only place
                     // they existed. Both call what their Cmd calls, so the chord and the palette are one path.
-                    KeyEvent.KEYCODE_Y -> if (focus == Focus.EDITOR) { if (shift) lspTypeDefinition() else editor?.redo(); return true }
+                    KeyEvent.KEYCODE_Y -> if (focus == Focus.EDITOR) { keyRan(if (shift) "lsp.typeDefinition" else "edit.redo"); if (shift) lspTypeDefinition() else editor?.redo(); return true }
                 }
             }
             if (alt && !ctrl && focus == Focus.EDITOR) {
                 when (event.keyCode) {
-                    KeyEvent.KEYCODE_Z -> { toggleWrap(); return true }
+                    KeyEvent.KEYCODE_Z -> { keyRan("view.toggleWrap"); toggleWrap(); return true }
                     KeyEvent.KEYCODE_O -> { outline(); return true }
                     KeyEvent.KEYCODE_F -> if (shift) { lspFormat(); return true }
                     KeyEvent.KEYCODE_H -> { hoverAtCursor(); return true }
                     KeyEvent.KEYCODE_P -> { openPalette(PalMode.RFILES); return true }
                     KeyEvent.KEYCODE_E -> { toggleRemoteTree(); return true }
-                    KeyEvent.KEYCODE_D -> { openDiffView(); return true }
+                    KeyEvent.KEYCODE_D -> { keyRan("git.diff"); openDiffView(); return true }
                     KeyEvent.KEYCODE_G -> { openPalette(PalMode.RGREP); return true }
-                    KeyEvent.KEYCODE_DPAD_UP -> { if (shift) editOp { EditOps.duplicateUp(it) } else editOp { EditOps.moveLines(it, -1) }; return true }
-                    KeyEvent.KEYCODE_DPAD_DOWN -> { if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.moveLines(it, 1) }; return true }
+                    KeyEvent.KEYCODE_DPAD_UP -> { keyRan(if (shift) "edit.duplicateUp" else "edit.moveLineUp"); if (shift) editOp { EditOps.duplicateUp(it) } else editOp { EditOps.moveLines(it, -1) }; return true }
+                    KeyEvent.KEYCODE_DPAD_DOWN -> { keyRan(if (shift) "edit.duplicateLine" else "edit.moveLineDown"); if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.moveLines(it, 1) }; return true }
                 }
             }
             if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_T) { cycleTheme(); return true }
