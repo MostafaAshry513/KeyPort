@@ -1,8 +1,8 @@
 diff --git a/app/src/main/kotlin/app/keyport/ide/FoldingLayout.kt b/app/src/main/kotlin/app/keyport/ide/FoldingLayout.kt
-index 91619144..c92abbe2 100644
+index 916191447..c92abbe24 100644
 --- a/app/src/main/kotlin/app/keyport/ide/FoldingLayout.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/FoldingLayout.kt
-@@ -55,7 +55,7 @@ class FoldingLayout(editor: CodeEditor, text: Content) : LineBreakLayout(editor,
+@@ -55,7 +55,7 @@
      private fun changed() {
          // Debug builds only: this formats four stack frames on every fold change, and a release build pays for
          // it on every one of them. Same gate as the perf lines in KpEditor and MainActivity.
@@ -12,10 +12,10 @@ index 91619144..c92abbe2 100644
          val snap = snapshot()
          (editor.tag as? Doc)?.setFolds(paneIsPrimary(), snap)
 diff --git a/app/src/main/kotlin/app/keyport/ide/KpEditor.kt b/app/src/main/kotlin/app/keyport/ide/KpEditor.kt
-index a54e7e55..23662ea2 100644
+index a54e7e558..23662ea20 100644
 --- a/app/src/main/kotlin/app/keyport/ide/KpEditor.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/KpEditor.kt
-@@ -291,7 +291,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
+@@ -291,7 +291,7 @@
          // no Sora-internal call, and the row fails if the decision stops being taken rather than passing
          // on a missing log line.
          val msg = "sticky-rows editorH=$height rowH=$rowH rows=$rows sticky=$want"
@@ -24,7 +24,7 @@ index a54e7e55..23662ea2 100644
      }
  
      /** Last sticky-rows line written, so the decision log fires on a change and not on every layout pass. */
-@@ -690,7 +690,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
+@@ -690,7 +690,7 @@
  
      override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
          if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN || keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP)
@@ -33,7 +33,7 @@ index a54e7e55..23662ea2 100644
          return super.onKeyDown(keyCode, event)
      }
  
-@@ -710,11 +710,11 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
+@@ -710,11 +710,11 @@
          }
          if (layout is FoldingLayout) {
              when (e.actionMasked) {
@@ -47,7 +47,7 @@ index a54e7e55..23662ea2 100644
                      if (upHit == line) {
                          val fl = layout as FoldingLayout
                          if (fl.isFoldedStart(line)) fl.unfoldAt(line)
-@@ -748,7 +748,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
+@@ -748,7 +748,7 @@
                  val fm = android.graphics.Matrix(canvas.matrix)
                  val fv = FloatArray(9); fm.getValues(fv)
                  val row0 = fl.rowOfLine(r0.startLine)
@@ -57,10 +57,10 @@ index a54e7e55..23662ea2 100644
          }
          for (r in rs) {
 diff --git a/app/src/main/kotlin/app/keyport/ide/LinkHost.kt b/app/src/main/kotlin/app/keyport/ide/LinkHost.kt
-index 55d3565f..9a64d2d5 100644
+index 55d3565fc..9a64d2d52 100644
 --- a/app/src/main/kotlin/app/keyport/ide/LinkHost.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/LinkHost.kt
-@@ -119,10 +119,10 @@ class LinkHost(
+@@ -119,10 +119,10 @@
                  val s = ServerSocket()
                  s.reuseAddress = true
                  s.bind(java.net.InetSocketAddress(a, LinkProtocol.DEFAULT_PORT), 50)
@@ -73,7 +73,7 @@ index 55d3565f..9a64d2d5 100644
                  try { Thread.sleep(150) } catch (_: InterruptedException) { }
              }
          }
-@@ -139,7 +139,7 @@ class LinkHost(
+@@ -139,7 +139,7 @@
          openedAt = android.os.SystemClock.uptimeMillis()
          fails = 0; lockedUntil = 0
          val sockets = addrs.mapNotNull { a -> bindOne(a) }
@@ -82,7 +82,7 @@ index 55d3565f..9a64d2d5 100644
          if (sockets.isEmpty()) { running = false; ui.post { onState("Could not open the room on this network") }; return }
          servers = sockets
          advertise(sockets.first().localPort)
-@@ -210,7 +210,7 @@ class LinkHost(
+@@ -210,7 +210,7 @@
                          readLoop(c)
                      }
                  }
@@ -91,7 +91,7 @@ index 55d3565f..9a64d2d5 100644
          }, "link-host-client").start()
      }
  
-@@ -248,7 +248,7 @@ class LinkHost(
+@@ -248,7 +248,7 @@
                      else -> { }
                  }
              }
@@ -101,10 +101,9 @@ index 55d3565f..9a64d2d5 100644
      }
  
 diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
-index 79a8416f..c0503599 100644
 --- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
-@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
+@@ -114,7 +114,7 @@
                  val c = e.cursor
                  return "pane=$tag ln=${c.leftLine + 1} col=${c.leftColumn + 1} sel=${c.left}-${c.right}"
              }
@@ -113,7 +112,7 @@ index 79a8416f..c0503599 100644
          }, 400)
      }
  
-@@ -332,7 +332,7 @@ class MainActivity : ComponentActivity() {
+@@ -333,7 +333,7 @@
          // has to read it here. One line per key: the index it moved from and to, the row count, the row's own label,
          // and what the key did. Without it every report of "Enter did nothing" is a guess about which row was selected.
          fun log(did: String) {
@@ -122,7 +121,16 @@ index 79a8416f..c0503599 100644
                  "sel=$before->$panelSel of $n '${panelLabels.getOrNull(panelSel) ?: ""}' -> $did")
          }
          // Ctrl+Enter is the row's second action (the git panel opens the file's hunks with it), so it is read
-@@ -754,7 +754,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -562,7 +562,7 @@
+         Cmd("Terminal: Previous", "Ctrl+PgUp") { switchTerminal(-1) },
+         Cmd("View: Terminal Full Screen", "") {
+             termFull = !termFull
+-            android.util.Log.i("KeyPort", "term.band full=$termFull")
++            android.util.Log.i("KPort", "term.band full=$termFull")
+             say("term.band", if (termFull) "Terminal takes the whole column" else "Terminal shares the column again")
+         },
+         Cmd("Terminal: Copy mode", "Ctrl+Shift+M") { term?.let { it.startCopyMode(); termOpen = true; goFocus(Focus.TERMINAL) } },
+@@ -760,7 +760,7 @@
          // running. tools/qa/keymap_defaults.txt states the single-chord count it was generated with; a build whose own
          // count differs is a build whose table describes something else, and the row should refuse rather than press
          // chords against the wrong list.
@@ -131,7 +139,7 @@ index 79a8416f..c0503599 100644
              " single=" + km.bindings.count { it.seq.chords.size == 1 } +
              " multi=" + km.bindings.count { it.seq.chords.size > 1 } +
              " dispatchable=" + dispatchable.size)
-@@ -771,7 +771,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -777,7 +777,7 @@
       * one press answers what a day of inference could not.
       */
      private fun keyEaten(block: String, event: KeyEvent) {
@@ -140,7 +148,7 @@ index 79a8416f..c0503599 100644
      }
  
      /**
-@@ -782,29 +782,29 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -788,29 +788,29 @@
       * `run=<id>` means a hand branch ran it; neither means the chord is dead. One line per branch, and no more: this
       * is a log line, not a status message, so nothing a user sees and no record a row counts changes.
       */
@@ -175,7 +183,7 @@ index 79a8416f..c0503599 100644
              is DispatchResult.Command -> "command:" + r.id
              is DispatchResult.Pending -> "pending"
              is DispatchResult.Cancelled -> "cancelled"
-@@ -947,7 +947,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -953,7 +953,7 @@
          // the instrument rather than on the app. An instrument may not change what a person sees or how many records a
          // row can count. Same four facts, same KeyPort tag as dpad-key and keymap, and the said channel is untouched:
          // one run, one said line, still run.local.
@@ -184,7 +192,7 @@ index 79a8416f..c0503599 100644
          if (rp != null) {
              if (doc.dirty) { toast("Save first (Ctrl+S), the server copy is older"); return }
              val cmd = Tasks.runner(rp) ?: run { say("runner.none", "No runner for ${doc.name}. Add a task in tasks.json"); return }
-@@ -993,11 +993,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -999,11 +999,11 @@
          if (lines == null) {
              all.remove(k)
              prefs.edit().putString("breakpoints", Breakpoints.encode(all)).apply()
@@ -198,7 +206,7 @@ index 79a8416f..c0503599 100644
      }
  
      private fun saveBreakpoints(d: Doc) {
-@@ -1014,22 +1014,22 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1020,22 +1020,22 @@
          // line per press, in the shape the rest of this log uses: the line number as the toast says it (1-based) and
          // set or cleared, never any file text. The three refusals name themselves for the same reason.
          val doc = docs.getOrNull(active) ?: run {
@@ -225,7 +233,7 @@ index 79a8416f..c0503599 100644
          toast(if (set) "Breakpoint on line ${line + 1}" else "Breakpoint removed")
      }
  
-@@ -1041,16 +1041,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1047,16 +1047,16 @@
          // so "no line at all" and "a line saying it failed" are different facts. No prompt text and nothing the user
          // types is ever written: these lines carry paths, a target and a count.
          val doc = docs.getOrNull(active) ?: run {
@@ -245,7 +253,7 @@ index 79a8416f..c0503599 100644
              toast("Save first (Ctrl+S), the server copy is older"); return
          }
          val bps = doc.breakpoints.toList()
-@@ -1064,7 +1064,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1070,7 +1070,7 @@
                  remoteFs.write(dest, text)
                  runOnUiThread { debugRun(Pdb.command(dest, bps), dir, dest, "local", bps.size) }
              } catch (e: Throwable) {
@@ -254,7 +262,7 @@ index 79a8416f..c0503599 100644
                  runOnUiThread { toast("Could not copy to the server: ${e.message}") }
              }
          }.start()
-@@ -1130,10 +1130,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1136,10 +1136,10 @@
              // carries no python3 - see Tasks.localRunnerWhy), so src=local can land on transport=ssh. Reading only
              // transport= made a local document look like it had taken the remote path; src= says which side it started
              // on and file= says where it landed.
@@ -267,7 +275,7 @@ index 79a8416f..c0503599 100644
          }
      }
  
-@@ -1146,7 +1146,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1152,7 +1152,7 @@
      private fun debugLive(t: TerminalPane) {
          if (debugTerm !== t || debugSawPrompt) return
          debugSawPrompt = true
@@ -276,7 +284,7 @@ index 79a8416f..c0503599 100644
      }
  
      /** Sends a pdb command, only to the terminal that debugCurrentFile started. */
-@@ -1365,7 +1365,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1378,7 +1378,7 @@
              }
              // The row reports where it settled, so a QA row can assert that opening a group by keyboard really
              // brought it on screen instead of judging the pixels by eye.
@@ -285,7 +293,7 @@ index 79a8416f..c0503599 100644
          }
          // One line per measured row: whether the group row is wider than the bar at all. At 411dp portrait it is
          // (File..Run visible, Terminal/Git/Remote hidden); at tablet width it is not.
-@@ -1381,7 +1381,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1394,7 +1394,7 @@
              // So w == content means the row wrapped its content, and w > content means it filled the cap.
              val cw = groupPos.values.maxOfOrNull { it[0] + it[1] } ?: 0
              val ov = barScroll.maxValue in 1 until Int.MAX_VALUE
@@ -294,7 +302,7 @@ index 79a8416f..c0503599 100644
          }
          var barRightPx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
          androidx.compose.foundation.layout.BoxWithConstraints(Modifier.onGloballyPositioned { barRightPx = it.positionInRoot().x.toInt() + it.size.width }) {
-@@ -1475,7 +1475,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1488,7 +1488,7 @@
                              " contentBottom=$contentBottom"
                          if (msg != lastMenuBoxLog) {
                              lastMenuBoxLog = msg
@@ -303,7 +311,7 @@ index 79a8416f..c0503599 100644
                          }
                      },
              ) {
-@@ -1529,7 +1529,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1542,7 +1542,7 @@
              // App-observed state only: the palette's bridge raises the IME on the way here, so a rootWindowInsets
              // snapshot reads up (full height) even when the user had put the keyboard down (runs 47211310757, 47214449983).
              val imeWasUp = keyboardUp
@@ -312,7 +320,7 @@ index 79a8416f..c0503599 100644
              val prevFocus = focus   // the terminal may own focus with the IME up: restore it there, not into the file (QA pre-review)
              androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
              keyboardUp = false
-@@ -1610,14 +1610,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1623,14 +1623,14 @@
       */
      private fun launchFilePicker() {
          if (filePickerOpen) {
@@ -330,7 +338,7 @@ index 79a8416f..c0503599 100644
              say("file.nopicker", "The file picker could not open")
          }
      }
-@@ -1629,7 +1629,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1642,7 +1642,7 @@
              // that saw the picker on screen and no document afterwards could not tell a cancel from a pick that never
              // reached the app - TERM-RUN-LOCAL read that absence as "the app never logs the picker" for two days. The
              // three outcomes are named, because "no line at all" and "a line saying cancel" are different facts.
@@ -339,7 +347,7 @@ index 79a8416f..c0503599 100644
                  uris.isEmpty() -> "cancel"
                  else -> "path:" + uris.joinToString(",") { displayName(it) }
              } + " count=${uris.size}")
-@@ -1658,14 +1658,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1671,14 +1671,14 @@
       */
      private fun launchFolderPicker(initial: Uri?, failure: String = "The folder picker could not open") {
          if (folderPickerOpen) {
@@ -357,7 +365,7 @@ index 79a8416f..c0503599 100644
              say("folder.nopicker", failure)
          }
      }
-@@ -1675,7 +1675,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1688,7 +1688,7 @@
              folderPickerOpen = false
              // The ALLOW dialog belongs only to this flow, so a row needs to see the picker return before it can tell a
              // refused grant from a cancel. The path is the folder the user chose, not the tree it sits in.
@@ -366,7 +374,7 @@ index 79a8416f..c0503599 100644
              if (uri != null) openFolder(uri, remember = true)
          }
  
-@@ -1688,14 +1688,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1701,14 +1701,14 @@
       */
      private fun launchSavePicker(name: String) {
          if (savePickerOpen) {
@@ -384,7 +392,7 @@ index 79a8416f..c0503599 100644
              say("file.nosavepicker", "The save dialog could not open")
          }
      }
-@@ -1721,7 +1721,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1734,7 +1734,7 @@
      private fun handleViewIntent(i: Intent?) {
          if (i == null || (i.action != Intent.ACTION_VIEW && i.action != Intent.ACTION_EDIT)) return
          val u = i.data ?: return
@@ -393,7 +401,7 @@ index 79a8416f..c0503599 100644
          i.action = null
          // Held until session restore finished, so restore cannot override the opened tab.
          viewQueue.offer(u.toString())?.let { openUri(Uri.parse(it)) }
-@@ -1742,7 +1742,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1755,7 +1755,7 @@
          filePickerOpen = savedInstanceState?.getBoolean("keyport.filePickerOpen", false) ?: false
          savePickerOpen = savedInstanceState?.getBoolean("keyport.savePickerOpen", false) ?: false
          if (folderPickerOpen || filePickerOpen) {
@@ -402,7 +410,7 @@ index 79a8416f..c0503599 100644
          }
          // A restored true is a promise this instance cannot keep by itself: see restoredPickerFlags.
          restoredPickerFlags = folderPickerOpen || filePickerOpen || savePickerOpen
-@@ -1753,7 +1753,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1766,7 +1766,7 @@
          // Says once that this build writes the per-key line for every key. Without it a row that sees no line for a key
          // cannot tell "the key never arrived" from "this build only logs the DPAD pair", and those are different answers:
          // the first is a product finding, the second is a stale APK.
@@ -411,7 +419,7 @@ index 79a8416f..c0503599 100644
          // One focus owner: Android view focus follows `focus`, and tapping a pane moves `focus` to it.
          FocusSync.install(window.decorView, { focus == Focus.EDITOR || focus == Focus.TERMINAL }) { t -> focus = if (t) Focus.TERMINAL else Focus.EDITOR }
          autosave = prefs.getBoolean("autosave", false)
-@@ -1765,7 +1765,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1778,7 +1778,7 @@
          Pal.name = themeName
          showWelcomeOn = prefs.getBoolean("showWelcome", true)
          linkAccessDefault = prefs.getString("linkAccess", "terminal") ?: "terminal"
@@ -420,7 +428,7 @@ index 79a8416f..c0503599 100644
          // THE GRAMMARS LOAD OFF THIS THREAD (Syntax.init), so a document opened before they register is drawn plain.
          // This is where it gets its language back: the callback runs on the main thread once both indexes are in.
          // IT ATTACHES TO THE BUFFER ON SCREEN, NOT TO THE ONE THAT EXISTED AT FIRST FRAME. The user may have typed,
-@@ -1795,7 +1795,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1808,7 +1808,7 @@
              // Counted after the re-apply posts above have run (same main looper, FIFO), so the line names how many
              // editors actually took their language back rather than how many were queued.
              android.os.Handler(android.os.Looper.getMainLooper()).post {
@@ -429,7 +437,7 @@ index 79a8416f..c0503599 100644
              }
          }
          Syntax.init(this, themeName)
-@@ -1809,7 +1809,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1822,7 +1822,7 @@
          applyOrientationBars()
          androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, insets ->
              val up = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
@@ -438,7 +446,7 @@ index 79a8416f..c0503599 100644
              // The keyboard's top edge in window pixels: the editor knows its caret row, only the app knows where the
              // keyboard starts, and the popup's placement line reports both so a row can compare them. -1 when down.
              // Screen px, the same frame as the editor's own getLocationOnScreen readings: the decor's screen y plus its
-@@ -1826,12 +1826,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1839,12 +1839,12 @@
                  if (animation.typeMask and androidx.core.view.WindowInsetsCompat.Type.ime() != 0) {
                      val up = androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
                      if (up) {
@@ -455,16 +463,16 @@ index 79a8416f..c0503599 100644
                          keyboardUp = false; bridgeIme = false
                      }
                  }
-@@ -1911,7 +1911,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -1944,7 +1944,7 @@
                              val layoutSplit = if (!splitOn) "none" else if (wide) "side" else "stack"
                              val layoutChrome = if (oneRow) 1 else 2
-                             androidx.compose.runtime.LaunchedEffect(cfg.screenWidthDp, cfg.screenHeightDp, layoutSide, sidePanel, layoutSplit, showTerm, squeezed, layoutChrome) {
--                                android.util.Log.w("KeyPort", "layout w=${cfg.screenWidthDp} h=${cfg.screenHeightDp} land=${if (landscapeTop) 1 else 0} short=${if (shortH) 1 else 0} squeeze=${if (squeezed) 1 else 0} side=$layoutSide panel=$layoutPanel split=$layoutSplit term=${if (showTerm) 1 else 0} chrome=$layoutChrome rail=46")
-+                                android.util.Log.w("KPort", "layout w=${cfg.screenWidthDp} h=${cfg.screenHeightDp} land=${if (landscapeTop) 1 else 0} short=${if (shortH) 1 else 0} squeeze=${if (squeezed) 1 else 0} side=$layoutSide panel=$layoutPanel split=$layoutSplit term=${if (showTerm) 1 else 0} chrome=$layoutChrome rail=46")
+                             androidx.compose.runtime.LaunchedEffect(cfg.screenWidthDp, cfg.screenHeightDp, layoutSide, sidePanel, layoutSplit, showTerm, bandDp, termFull, squeezed, layoutChrome) {
+-                                android.util.Log.w("KeyPort", "layout w=${cfg.screenWidthDp} h=${cfg.screenHeightDp} land=${if (landscapeTop) 1 else 0} short=${if (shortH) 1 else 0} squeeze=${if (squeezed) 1 else 0} side=$layoutSide panel=$layoutPanel split=$layoutSplit term=${if (showTerm) 1 else 0} band=$bandDp full=${if (termFull) 1 else 0} chrome=$layoutChrome rail=46")
++                                android.util.Log.w("KPort", "layout w=${cfg.screenWidthDp} h=${cfg.screenHeightDp} land=${if (landscapeTop) 1 else 0} short=${if (shortH) 1 else 0} squeeze=${if (squeezed) 1 else 0} side=$layoutSide panel=$layoutPanel split=$layoutSplit term=${if (showTerm) 1 else 0} band=$bandDp full=${if (termFull) 1 else 0} chrome=$layoutChrome rail=46")
                              }
-                             if (!showTerm) {
-                             if (!splitOn) {
-@@ -2184,7 +2184,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+                             // THE EDITOR IS COMPOSED WHENEVER IT HAS ROOM: with no terminal, and with the band, which
+                             // is the whole point of the band.
+@@ -2223,7 +2223,7 @@
              scheduleGitMarks(ed)
              if (ev.action == io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_INSERT && ev.changedText.indexOf('\u0000') >= 0) {
                  // A NUL must never reach the document (it corrupts saves). Remove it once this event is done.
@@ -473,7 +481,7 @@ index 79a8416f..c0503599 100644
                  ed.post {
                      val t = ed.text
                      var i = t.length - 1
-@@ -2372,7 +2372,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -2411,7 +2411,7 @@
                      panelDirLogged = subtitle
                      // NO FIELD WHEN THERE IS NOTHING TO PUT IN IT. The open line used to carry dir=-, which beside a header
                      // naming /home/kpqa/proj reads as "no directory" - the opposite of what the field is for.
@@ -482,7 +490,7 @@ index 79a8416f..c0503599 100644
                          (if (subtitle != null) " dir=$subtitle" else "") + " " +
                          (0 until panelCount).mapNotNull { panelLabels.getOrNull(it) })
                  }
-@@ -2679,7 +2679,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -2718,7 +2718,7 @@
          // The ANR that opened the arm was a TV_NETWORK(241) that this line could not see at all, so the row could not tell a
          // key that never arrived from a key handled instantly. The format and the fields are unchanged - rows and the
          // subtraction helper read them - and nothing is computed here beyond the template that was already built.
@@ -491,7 +499,7 @@ index 79a8416f..c0503599 100644
          bigViewer?.let { v ->
              keyEaten("bigViewer", event)
              v.handleKey(event)
-@@ -2960,7 +2960,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -3009,7 +3009,7 @@
                  // line the only trace was panelKey's `result=none`, which does not distinguish a chord that was
                  // deliberately left to the pane from one nobody ever bound. An instrument only: Log.i, nothing shown.
                  if (chord != null) Keymap.boundCommand(chord, keymap.bindings)?.let {
@@ -500,7 +508,7 @@ index 79a8416f..c0503599 100644
                  }
              }
              if (focus == Focus.PANEL) { if (!panelVisible()) goFocus(Focus.EDITOR) else { panelKey(event); return true } }
-@@ -3011,7 +3011,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -3060,7 +3060,7 @@
                  val v = window.currentFocus
                  val ic = v?.onCreateInputConnection(android.view.inputmethod.EditorInfo())
                  if (ic != null) ic.commitText(pending.toString(), 1)
@@ -509,7 +517,7 @@ index 79a8416f..c0503599 100644
                  pending.setLength(0)
              }
              while (i < s.length) {
-@@ -3216,19 +3216,19 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -3265,19 +3265,19 @@
                  // stall naming the step, so a hang shows up as a failure instead of being retried away silently.
                  fun await(sec: LinkCrypto.Secure?, step: String, want: (Int, ByteArray) -> Boolean): Boolean {
                      if (sec == null) {
@@ -532,7 +540,7 @@ index 79a8416f..c0503599 100644
                      return false
                  }
  
-@@ -3243,7 +3243,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -3292,7 +3292,7 @@
                      gotScreen
                  }
                  val link1 = bad.sec == null && c1.sec != null && gotScreen
@@ -541,7 +549,7 @@ index 79a8416f..c0503599 100644
  
                  // LINK2: the linked device drives the host's own session in the host's project directory
                  // The host shell can still be starting on a fresh install: wait for it before sending the key.
-@@ -3253,15 +3253,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -3302,15 +3302,15 @@
                      shellUp = term?.let { it.hasShell && it.shellReady } == true
                      if (!shellUp) Thread.sleep(100)
                  }
@@ -561,7 +569,7 @@ index 79a8416f..c0503599 100644
                      if (tt == LinkProtocol.T_SCREEN) {
                          val text = LinkProtocol.decodeScreen(payload).lines.joinToString("\n")
                          if (text.contains("LINKOK7")) marker = true
-@@ -3272,7 +3272,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -3321,7 +3321,7 @@
                  }
                  val wantCwd = term?.linkCwd() ?: ""
                  val cwdOk = cwdSeen.isNotEmpty() && (wantCwd.isEmpty() || runCatching { java.io.File(cwdSeen).canonicalPath.startsWith(java.io.File(wantCwd).canonicalPath) }.getOrDefault(cwdSeen.startsWith(wantCwd)))
@@ -570,7 +578,7 @@ index 79a8416f..c0503599 100644
  
                  // LINK3: a second device; terminal-only refused files, promoted reads them, demoted refused again (live access)
                  val c2 = dial(code)
-@@ -3297,7 +3297,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -3346,7 +3346,7 @@
                          demoted
                      }
                      val multi = denied && fullRead && demoted && linkHost.linkedCount >= 2
@@ -579,7 +587,7 @@ index 79a8416f..c0503599 100644
  
                      // LINK5: kicking rotates the code - the kicked device cannot rejoin on the old one
                      linkHost.kick(devId)
-@@ -3305,12 +3305,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -3354,12 +3354,12 @@
                      val kicked = dial(code)
                      val revoke = kicked.sec == null
                      kicked.sock.close()
@@ -595,7 +603,7 @@ index 79a8416f..c0503599 100644
                  }
  
                  // LINK10: Project mode: promoted guest gets T_LEVEL then a JPEG of the host window, its touch/keys are accepted, demotion re-routes it
-@@ -3349,7 +3349,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -3398,7 +3398,7 @@
                          c3.sock.close()
                      }
                      val ok = lvlFull && jpeg && pong && lvlTerm && scr
@@ -604,7 +612,7 @@ index 79a8416f..c0503599 100644
                  }
  
                  // LINK4: a client whose HMAC proof is wrong never gets a session
-@@ -3359,7 +3359,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -3408,7 +3408,7 @@
                  try { LinkProtocol.readFrame(tampered.rawR) } catch (e: Throwable) { cryptoRejected = true }
                  if (!cryptoRejected) cryptoRejected = tampered.sock.isClosed
                  tampered.sock.close()
@@ -613,7 +621,7 @@ index 79a8416f..c0503599 100644
                  c1.sock.close()
  
                  // LINK6: five wrong codes lock new joins for a minute, even with the right code
-@@ -3368,10 +3368,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -3417,10 +3417,10 @@
                  val locked = dial(linkHost.code)
                  val lockout = locked.helloType == LinkProtocol.T_HELLO_FAIL
                  locked.sock.close()
@@ -626,7 +634,7 @@ index 79a8416f..c0503599 100644
                  runCatching { linkHost.stop() }
              } finally {
                  // The self-test stopped the room: put hosting back the way it was.
-@@ -3407,7 +3407,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -3456,7 +3456,7 @@
              // The handoff starts here, not wherever the claim happens to get started: the pane does not exist yet on a
              // first Ctrl+J, and a later reordering of who calls claimFocus must not move what a row measures. PTY0f reads
              // this line and the pane's 'focus ok' line and subtracts, so the number is the interval a person waits.
@@ -635,7 +643,7 @@ index 79a8416f..c0503599 100644
              term?.claimFocus()
          }
      }
-@@ -3632,7 +3632,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -3681,7 +3681,7 @@
          // THE ONLY PLACE THIS QUESTION CAN BE ANSWERED. The flow already captures logcat, so this line travels with the
          // evidence: the path, the tree URI, the URI actually launched, whether each is a tree URI, and the id the picker
          // is being asked to open.
@@ -644,7 +652,7 @@ index 79a8416f..c0503599 100644
              "treeIsTree=${android.provider.DocumentsContract.isTreeUri(uri)} " +
              "launchIsTree=${android.provider.DocumentsContract.isTreeUri(launchUri)} " +
              "launchId=${android.provider.DocumentsContract.getDocumentId(launchUri)}")
-@@ -4475,7 +4475,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -4524,7 +4524,7 @@
              val col = ed.cursor.leftColumn
              val lineText = try { ed.text.getLineString(line) } catch (_: Throwable) { return@postDelayed }
              val ctx = callContext(lineText, col)
@@ -653,7 +661,7 @@ index 79a8416f..c0503599 100644
              if (ctx == null) { if (sigText.isNotEmpty()) sigText = ""; return@postDelayed }
              val text = doc.content.toString()
              val uri = lspUri(doc)
-@@ -4483,14 +4483,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -4532,14 +4532,14 @@
              Thread {
                  try {
                      val c = ensureLsp()
@@ -670,7 +678,7 @@ index 79a8416f..c0503599 100644
                      runOnUiThread {
                          if (seq != sigSeq) return@runOnUiThread
                          val sig = h?.signatures?.getOrNull(h.activeSignature.coerceAtLeast(0))
-@@ -4500,7 +4500,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -4549,7 +4549,7 @@
                              sig.label + if (p != null) "   > $p" else ""
                          }
                      }
@@ -679,7 +687,7 @@ index 79a8416f..c0503599 100644
              }.start()
          }, 250)
      }
-@@ -4537,16 +4537,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -4586,16 +4586,16 @@
      private fun ensureLsp(): LspClient? = synchronized(lspLock) {
          lsp?.let { if (it.isRunning) return it }
          lspOpen.clear()
@@ -700,7 +708,7 @@ index 79a8416f..c0503599 100644
          lsp = c
          c
      }
-@@ -4713,7 +4713,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -4762,7 +4762,7 @@
          }
          // One line, so a row reads the app's own answer instead of inferring it from a marker that may or may not be
          // in the dump.
@@ -709,7 +717,7 @@ index 79a8416f..c0503599 100644
      }
  
      private fun openSettings() {
-@@ -4930,7 +4930,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -4979,7 +4979,7 @@
      private fun lspFormat() = lspPython("format") { _, f, uri, l, c, text, doc ->
          val res = kotlinx.coroutines.runBlocking { f.formatChecked(uri, tabSize.coerceIn(Settings.TAB_MIN, Settings.TAB_MAX), IndentStyle.insertSpaces) }
          val edits = res.getOrNull() ?: emptyList()
@@ -718,7 +726,7 @@ index 79a8416f..c0503599 100644
          runOnUiThread {
              res.exceptionOrNull()?.let { lspSay("format", "error", l, c, uri, text, it.message ?: it.javaClass.simpleName); toast("Format failed: ${it.message ?: it.javaClass.simpleName}"); return@runOnUiThread }
              val out = LspFeatures.applyFormat(text, edits)
-@@ -5225,7 +5225,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5274,7 +5274,7 @@
          // started" look identical from a log, and one of those is a bug in the app while the other is a row that
          // waited too little. Both counts are derived: this one is how many files the folder scan offered, the one at
          // the end is how many of them were actually read.
@@ -727,7 +735,7 @@ index 79a8416f..c0503599 100644
          Thread {
              val out = ArrayList<ProjectSymbol>()
              var scanned = 0
-@@ -5249,7 +5249,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5298,7 +5298,7 @@
                  symbolsBuilding = false
                  // The app's own line, for the row that measures this: how many definitions in how many files, counted
                  // from the scan rather than asserted anywhere.
@@ -736,7 +744,7 @@ index 79a8416f..c0503599 100644
                  if (palMode == PalMode.SYMBOLS) {
                      palInfo = if (found == 0) "No symbols found" else "$found symbols in $read files"
                      updateMatches()
-@@ -5271,7 +5271,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5320,7 +5320,7 @@
          return order.map { i ->
              val s = projectSymbols[i]
              PRow(s.kind + " " + s.name + "  " + s.path + ":" + (s.line + 1)) {
@@ -745,7 +753,7 @@ index 79a8416f..c0503599 100644
                  openAt(s.uri, s.line + 1)
              }
          }
-@@ -5322,13 +5322,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5371,13 +5371,13 @@
          if (problemsDoc !== doc) {
              scheduleLint()
              say("problems.pending", "Checking this file, press again")
@@ -761,7 +769,7 @@ index 79a8416f..c0503599 100644
              return
          }
          val d = st.diag
-@@ -5337,7 +5337,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5386,7 +5386,7 @@
          ed.setSelection(target, at)
          // The app's own line, for the row that measures this: which step, which problem of how many, where the caret
          // was sent and where it was. Severity is in it because "next" must not quietly skip a warning the list shows.
@@ -770,7 +778,7 @@ index 79a8416f..c0503599 100644
          say("problems.step", "${st.ordinal} of ${st.total}: line ${d.line + 1}:${d.col + 1} ${d.message}")
      }
  
-@@ -5388,7 +5388,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5437,7 +5437,7 @@
                  // human reads it: the row that covers this case has to be able to see that git spoke, not only that a tab
                  // opened. One line, newlines folded, so a log reader can grep it.
                  val said = git?.words?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()?.replace('\n', ' ') ?: ""
@@ -779,7 +787,7 @@ index 79a8416f..c0503599 100644
                  runOnUiThread { showText("git $title (failed).txt", body.ifBlank { "(no output)" }) }
              }
          }.start()
-@@ -5415,7 +5415,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5464,7 +5464,7 @@
                  // Debug builds only, same gate as the other diagnostics in this file. The row that covers the pushed
                  // case reads this line rather than the document's title: a title is a tab label that a narrow screen
                  // truncates, and a row that greps a truncated label would pass on a build that never said it.
@@ -788,7 +796,7 @@ index 79a8416f..c0503599 100644
                  val title = if (pushed) "git Amend (already pushed: pushing needs --force-with-lease).txt" else "git Amend.txt"
                  runOnUiThread { showText(title, out.ifBlank { "(no output)" }) }
              } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
-@@ -5462,7 +5462,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5511,7 +5511,7 @@
                      out.contains("CONFLICT") -> "conflict"
                      else -> "refused"
                  }
@@ -797,7 +805,7 @@ index 79a8416f..c0503599 100644
                  runOnUiThread {
                      showText("git Stash apply ($result).txt",
                          out.ifBlank { "(no output)" } +
-@@ -5497,7 +5497,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5546,7 +5546,7 @@
                  val before = git.stashEntries(root).size
                  if (!stashArm.holds(ref, listOf(entry))) {
                      stashArm.arm(ref, listOf(entry))
@@ -806,7 +814,7 @@ index 79a8416f..c0503599 100644
                      runOnUiThread {
                          showText("git Stash drop $ref (armed).txt",
                              "$entry\n\nNothing was dropped. Run Git: Stash Drop... and choose it again to drop it.\n" +
-@@ -5509,7 +5509,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5558,7 +5558,7 @@
                  val out = git.stashDrop(root, ref)
                  val after = git.stashEntries(root).size
                  val result = if (after < before) "dropped" else "refused"
@@ -815,7 +823,7 @@ index 79a8416f..c0503599 100644
                  runOnUiThread { showText("git Stash drop $ref ($result).txt", out.ifBlank { "(no output)" } + "\n\nStashes before: $before, after: $after.") }
              } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
          }.start()
-@@ -5536,7 +5536,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5585,7 +5585,7 @@
                      before != null && after != null && before.hash == after.hash -> "refused"
                      else -> "undone"
                  }
@@ -824,7 +832,7 @@ index 79a8416f..c0503599 100644
                  val note = if (pushed) "\n\nThe commit this undid was already on the server. The branch is now one commit behind its upstream, and pushing it needs --force-with-lease." else ""
                  val title = "git Undo last commit ($result${if (pushed) ": was pushed" else ""}).txt"
                  runOnUiThread { showText(title, out.ifBlank { "(no output)" } + note) }
-@@ -5574,7 +5574,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5623,7 +5623,7 @@
                  val note = if (upstream != null) "\n\nThe branch tracked $upstream. Deleting it here removed the local ref only: the branch on the server is still there. Push the deletion (git push origin --delete $name) if that is what you meant." else ""
                  if (unmerged.isNotEmpty() && !branchArm.holds(name, unmerged)) {
                      branchArm.arm(name, unmerged)
@@ -833,7 +841,7 @@ index 79a8416f..c0503599 100644
                      runOnUiThread {
                          showText("git Delete branch $name (refused: not merged).txt",
                              "git branch -d refused $name: it carries ${unmerged.size} commit(s) that are not merged into HEAD.\n\n" +
-@@ -5589,7 +5589,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5638,7 +5638,7 @@
                  val out = git.deleteBranch(root, name, force)
                  val still = git.branchExists(root, name)
                  val result = if (still) "refused" else if (force) "deleted-force" else "deleted"
@@ -842,7 +850,7 @@ index 79a8416f..c0503599 100644
                  runOnUiThread { showText("git Delete branch $name ($result).txt", out.ifBlank { "(no output)" } + note) }
              } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
          }.start()
-@@ -5853,7 +5853,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5902,7 +5902,7 @@
       */
      private fun gitBlame() {
          val path = docs.getOrNull(active)?.remote ?: run {
@@ -851,7 +859,7 @@ index 79a8416f..c0503599 100644
              hoverText = "Blame: open a server file first"
              return
          }
-@@ -5862,19 +5862,19 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5911,19 +5911,19 @@
              try {
                  val root = repoRootOf(remoteFs.exec(toplevelCommand(path.substringBeforeLast('/'))))
                  if (root == null) {
@@ -874,7 +882,7 @@ index 79a8416f..c0503599 100644
                          hoverText = buildString {
                              append("blame ${b.hash}  ${b.author}")
                              if (b.date.isNotEmpty()) append("  ").append(b.date)
-@@ -5883,7 +5883,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5932,7 +5932,7 @@
                      }
                  }
              } catch (e: Throwable) {
@@ -883,7 +891,7 @@ index 79a8416f..c0503599 100644
                  runOnUiThread { hoverText = "Blame failed: ${e.message}" }
              }
          }.start()
-@@ -6303,7 +6303,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -6352,7 +6352,7 @@
       */
      private fun paletteCommit(where: String, i: Int) {
          val row = palRows.getOrNull(i)
@@ -892,7 +900,7 @@ index 79a8416f..c0503599 100644
              (if (row == null) "row=<none> committed=nothing reason=no-row-at-index"
               else "row='${row.label}' committed=row"))
      }
-@@ -6312,7 +6312,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -6361,7 +6361,7 @@
          // A HANDLER THAT IS NEVER ENTERED SAYS NOTHING, WHICH IS THE SAME SILENCE ONE LEVEL DOWN. dispatchKeyEvent logs
          // every key it is given (dpad-key) and then routes a key with focus=PALETTE here at the palette branch, so this
          // line is what tells "the activity never saw the key" from "the activity saw it and this handler did not run".
@@ -901,7 +909,7 @@ index 79a8416f..c0503599 100644
          if (palMode == PalMode.REMOTE && remoteKey(event)) return
          val last = (palRows.size - 1).coerceAtLeast(0)
          // Ctrl+A/C/X/V on the query itself. These are the only Ctrl chords the palette owns besides Ctrl+P and
-@@ -6402,7 +6402,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -6451,7 +6451,7 @@
              b.requestFocus()
              imm?.restartInput(b)
              bridgeIme = true   // the overlay's own keyboard: not the user's editor/terminal IME state
@@ -910,7 +918,7 @@ index 79a8416f..c0503599 100644
              b.post { imm?.showSoftInput(b, 0) }
          } else if (b.hasFocus() && (focus == Focus.EDITOR || focus == Focus.TERMINAL)) {
              // bridgeIme stays set: the bridge's show animation can still be in flight and its end must stay
-@@ -6787,7 +6787,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -6836,7 +6836,7 @@
          // it throws SecurityException - and this line sat before the guard that shows "No permission", so the instrument
          // crashed the Activity for exactly the case that guard exists for (S11Test, scratch build). A log line is not
          // free: anything that calls a function rather than formatting values has to be wrapped or moved after the guards.
@@ -919,7 +927,7 @@ index 79a8416f..c0503599 100644
          showEditorColumn()      // a document the user asked for has to be visible, terminal or not
          closeOverlaySidebar()   // phone widths: the floating sidebar covers the status bar, so any file open closes it
          val existing = docs.indexOfFirst { it.uri == uri }
-@@ -6843,10 +6843,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -6892,10 +6892,10 @@
                      pr.policy.takeIf { it.mode != FileMode.NORMAL }?.let { toast(it.reason) }
                  }
              } catch (e: SecurityException) {
@@ -932,7 +940,7 @@ index 79a8416f..c0503599 100644
                  runOnUiThread { openFailed("Open failed: ${e.message ?: e.javaClass.simpleName}", uri, e) }
              }
          }.start()
-@@ -6901,12 +6901,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -6950,12 +6950,12 @@
          val (saving, skipped) = SaveAll.count(final)
          val wasActive = active
          docs.forEachIndexed { i, d ->
@@ -947,7 +955,7 @@ index 79a8416f..c0503599 100644
          toast(SaveAll.summary(saving, skipped))
      }
  
-@@ -7165,7 +7165,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -7214,7 +7214,7 @@
                          // after a restart; an older store has none and restores as UTF-8, as it always did.
                          it.enc = HotStore.restoredEncoding(meta, eols[e.id])
                          // Debug builds only: the restore rows read this line to know which branch ran.
@@ -956,7 +964,7 @@ index 79a8416f..c0503599 100644
                          if (it.remote != null) { /* a server file that happens to be named settings.json is not the app settings */ } else if (e.name == "settings.json") it.isSettings = true else if (e.name == "keybindings.json") it.isKeys = true
                          // A restored copy that equals the file on disk is not an unsaved change.
                          val disk = if (it.isKeys) (if (keysFile.exists()) keysFile.readText() else "[\n]\n") else if (it.isSettings && settingsFile.exists()) settingsFile.readText() else null
-@@ -7173,7 +7173,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -7222,7 +7222,7 @@
                      })
                  } else {
                      val k = loaded.indexOfFirst { it.uri?.toString() == e.uri }
@@ -965,7 +973,7 @@ index 79a8416f..c0503599 100644
                          // The unsaved buffer keeps the encoding hot exit stored. The file on disk is what the tab will
                          // overwrite, not what it is: re-detecting it here made a UTF-16LE tab come back as whatever the
                          // file had been rewritten to, and save in that instead. An older store has no charset and keeps
-@@ -7186,7 +7186,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -7235,7 +7235,7 @@
                          // treat the other app's bytes as its own baseline and overwrite them without a word.
                          it.contentHash = metas[e.id]?.hash; it.contentSize = metas[e.id]?.size ?: 0 } }
                      else {
@@ -974,7 +982,7 @@ index 79a8416f..c0503599 100644
                          unavailable.add(e.name)
                      }
                  }
-@@ -7284,7 +7284,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -7333,7 +7333,7 @@
          // ENOUGH TO PLACE IT IN A SEQUENCE. This fires on ordinary transitions too, so a bare focus=false among two
          // hundred others decides nothing: the app's own focus, whether the panel and the terminal are on screen, how
          // many dialogs are up and whether the editor view holds the focus are what turn the line into an interval.
@@ -983,7 +991,7 @@ index 79a8416f..c0503599 100644
      }
  
      /**
-@@ -7297,10 +7297,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -7346,10 +7346,10 @@
      private fun showTrackedDialog(name: String, dlg: android.app.AlertDialog) {
          dlg.setOnDismissListener {
              dialogsUp = (dialogsUp - 1).coerceAtLeast(0)
@@ -996,7 +1004,7 @@ index 79a8416f..c0503599 100644
          dlg.show()
      }
  
-@@ -7320,7 +7320,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -7369,7 +7369,7 @@
          if (restoredPickerFlags) {
              restoredPickerFlags = false
              if (folderPickerOpen || filePickerOpen || savePickerOpen) {
@@ -1005,7 +1013,7 @@ index 79a8416f..c0503599 100644
                  folderPickerOpen = false
                  filePickerOpen = false
                  savePickerOpen = false
-@@ -7329,7 +7329,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -7378,7 +7378,7 @@
          if (pickerSawStop) {
              pickerSawStop = false
              if (folderPickerOpen || filePickerOpen || savePickerOpen) {
@@ -1015,10 +1023,10 @@ index 79a8416f..c0503599 100644
                  filePickerOpen = false
                  savePickerOpen = false
 diff --git a/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt b/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt
-index 3970ebb5..64044a19 100644
+index 3970ebb53..64044a192 100644
 --- a/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt
-@@ -30,10 +30,10 @@ object PythonRuntime {
+@@ -30,10 +30,10 @@
                  val m = Python.getInstance().getModule("completer")
                  m.callAttr("warmup")
                  module = m
@@ -1031,7 +1039,7 @@ index 3970ebb5..64044a19 100644
              }
          }.start()
      }
-@@ -51,7 +51,7 @@ class PythonLanguage(private val base: TextMateLanguage, private val filePath: S
+@@ -51,7 +51,7 @@
           * placement line for the python arm, and every candidate cause - a slow jedi, an exception, an empty
           * answer, a cancelled request - looks identical from there.
           */
@@ -1041,10 +1049,10 @@ index 3970ebb5..64044a19 100644
  
      override fun requireAutoComplete(
 diff --git a/app/src/main/kotlin/app/keyport/ide/RemoteFs.kt b/app/src/main/kotlin/app/keyport/ide/RemoteFs.kt
-index afb52205..ab90ca40 100644
+index afb522056..ab90ca408 100644
 --- a/app/src/main/kotlin/app/keyport/ide/RemoteFs.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/RemoteFs.kt
-@@ -38,7 +38,7 @@ class RemoteFs(private val vault: SshVault) {
+@@ -38,7 +38,7 @@
          s.setConfig("StrictHostKeyChecking", "yes")
          s.setConfig("PreferredAuthentications", "publickey")
          s.setServerAliveInterval(20000)
@@ -1054,10 +1062,10 @@ index afb52205..ab90ca40 100644
          try {
              s.connect(15000)
 diff --git a/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt b/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt
-index 54b20851..47bbec9d 100644
+index 54b208516..47bbec9d7 100644
 --- a/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt
-@@ -154,12 +154,12 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -154,12 +154,12 @@
              val now = android.os.SystemClock.uptimeMillis()
              // t= is the same clock the handoff marker logs, so a row can measure marker -> focus ok and never depend on when
              // the claim started. after= stays for the claim's own budget.
@@ -1072,7 +1080,7 @@ index 54b20851..47bbec9d 100644
              return
          }
          ui.postDelayed({ ensureFocus() }, FOCUS_CLAIM_STEP_MS)
-@@ -179,7 +179,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -179,7 +179,7 @@
          super.onFocusChanged(gain, dir, prev)
          if (gain) firstTouch = true
          else if (ownsFocus()) {
@@ -1081,7 +1089,7 @@ index 54b20851..47bbec9d 100644
              ui.postDelayed({ ensureFocus() }, FOCUS_CLAIM_STEP_MS)
          }
      }
-@@ -206,7 +206,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -206,7 +206,7 @@
                  firstTouch = false
                  // The first keys after the pane takes focus are the ones that used to vanish with no trace: record the state
                  // they arrived in, so a row that loses a command can say whether it ever reached this pane.
@@ -1090,7 +1098,7 @@ index 54b20851..47bbec9d 100644
                  if (early.ready) holdInput(450)
              }
              val now = early.offer(s) ?: return
-@@ -286,7 +286,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -286,7 +286,7 @@
       *  unexpectedly says who ended it. */
      fun leaveShell(reason: String) {
          val s = shell ?: return
@@ -1099,7 +1107,7 @@ index 54b20851..47bbec9d 100644
          ui.removeCallbacks(applyResize)
          shell = null
          runCatching { s.finishIfRunning() }
-@@ -331,7 +331,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -331,7 +331,7 @@
              offer -> "shell exited ($kind) - press R to restart"
              else -> "shell exited ($kind) - restart offer spent, Ctrl+Shift+` opens a new terminal"
          }
@@ -1108,7 +1116,7 @@ index 54b20851..47bbec9d 100644
          restartAvailable = offer
          lastLine = ""; typedLine.setLength(0); eofTyped = false
          ui.removeCallbacks(applyResize)
-@@ -349,11 +349,11 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -349,11 +349,11 @@
          val c = emu?.mColumns ?: lastCols
          val r = emu?.mRows ?: lastRows
          if (!startShell(c, r)) {
@@ -1122,7 +1130,7 @@ index 54b20851..47bbec9d 100644
      }
  
      /**
-@@ -368,11 +368,11 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -368,11 +368,11 @@
          val c = emu?.mColumns ?: lastCols
          val r = emu?.mRows ?: lastRows
          if (!startShell(c, r)) {
@@ -1136,7 +1144,7 @@ index 54b20851..47bbec9d 100644
      }
  
      /** SSH from the palette or a shortcut: works from the real shell tab too. */
-@@ -495,7 +495,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -495,7 +495,7 @@
          // The IME can still be bound to this pane while an overlay is drawn on top of it. Every IME commit comes through here,
          // so input that arrives while the app says this pane does not own input is dropped here - and said out loud, because a
          // silent drop is how a command typed over Settings ends up running in the shell with nothing in the log.
@@ -1145,7 +1153,7 @@ index 54b20851..47bbec9d 100644
          if (busy && !connected && shell == null) return
          val s = t.toString()
          var i = 0
-@@ -542,7 +542,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -542,7 +542,7 @@
              if (needsInstall()) {
                  starting = true
                  prepStart = android.os.SystemClock.uptimeMillis()
@@ -1154,7 +1162,7 @@ index 54b20851..47bbec9d 100644
                  emu = TerminalEmulator(out, cols, rows, 2000, client)
                  print("KeyPort: preparing shell...\r\n")
                  val bb = bbPath(); val dir = appletDir()
-@@ -555,11 +555,11 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -555,11 +555,11 @@
                              val startedOk = startShell(lastCols, lastRows)
                              if (startedOk) {
                                  val q = synchronized(startQueue) { val t = startQueue.toString(); startQueue.setLength(0); t }
@@ -1168,7 +1176,7 @@ index 54b20851..47bbec9d 100644
                                  synchronized(startQueue) { startQueue.setLength(0) }
                                  if (emu == null) emu = TerminalEmulator(out, lastCols, lastRows, 2000, client)
                                  print("KeyPort terminal. Type 'help'.\r\n")
-@@ -798,7 +798,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -798,7 +798,7 @@
          return true
      }
  
@@ -1177,7 +1185,7 @@ index 54b20851..47bbec9d 100644
  
      private fun scroll(d: Int) {
          val e = emu ?: return
-@@ -856,7 +856,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -856,7 +856,7 @@
                      // Unreachable from the prompt - the PTY owns the keys while a shell is alive - but the command must
                      // never start a second shell if some future path reaches the dispatcher: two shells would be two
                      // readers on one emulator.
@@ -1186,7 +1194,7 @@ index 54b20851..47bbec9d 100644
                      print("A shell is already running here.\r\n"); prompt()
                  } else startToyShell()
              }
-@@ -910,7 +910,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -910,7 +910,7 @@
          val hostPort = st.hostPort
          busy = true
          print("Connecting to $user@$hostPort ...\r\n")
@@ -1195,7 +1203,7 @@ index 54b20851..47bbec9d 100644
          val cols = emu?.mColumns ?: 80
          val rows = emu?.mRows ?: 24
          Thread {
-@@ -935,7 +935,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -935,7 +935,7 @@
                  ch.connect(10000)
                  channel = ch
                  vault.saveTarget("$user@$hostPort")
@@ -1204,7 +1212,7 @@ index 54b20851..47bbec9d 100644
                  ui.post { connected = true; busy = false; title = "$user@$hostPort"; print("Connected.\r\n") }
                  val inp = ch.inputStream
                  val buf = ByteArray(8192)
-@@ -954,7 +954,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -954,7 +954,7 @@
              } catch (t: Throwable) {
                  ui.post {
                      val m = t.message ?: t.javaClass.simpleName
@@ -1213,7 +1221,7 @@ index 54b20851..47bbec9d 100644
                      print("\u001b[31mFailed: $m\u001b[0m\r\n")
                      if (m.contains("changed", true)) print("\u001b[31mHOST KEY CHANGED for $hostPort. Refusing to connect. If you reinstalled the server, run: forget\u001b[0m\r\n")
                      if (m.contains("Auth", true)) print("Server rejected the key. Run 'key' and add it to authorized_keys.\r\n")
-@@ -983,7 +983,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -983,7 +983,7 @@
  
      /** Bytes from the paired terminal phone: into the shell (or the ssh channel) exactly like typed keys. */
      fun linkInput(b: ByteArray) {
@@ -1223,10 +1231,10 @@ index 54b20851..47bbec9d 100644
          linkTextForTest?.invoke(t)
          if (starting) { synchronized(startQueue) { startQueue.append(t) }; return }
 diff --git a/app/src/main/kotlin/app/keyport/ide/Workspace.kt b/app/src/main/kotlin/app/keyport/ide/Workspace.kt
-index ea9d73aa..0aca4873 100644
+index ea9d73aac..0aca48737 100644
 --- a/app/src/main/kotlin/app/keyport/ide/Workspace.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/Workspace.kt
-@@ -70,7 +70,7 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
+@@ -70,7 +70,7 @@
              }
          } catch (e: Exception) {
              listErrors++
@@ -1235,29 +1243,3 @@ index ea9d73aa..0aca4873 100644
          }
          return out.sortedWith(compareBy({ !it.isDir }, { it.name.lowercase() }))
      }
-diff --git a/sora-editor/src/main/java/io/github/rosemoe/sora/widget/component/EditorAutoCompletion.java b/sora-editor/src/main/java/io/github/rosemoe/sora/widget/component/EditorAutoCompletion.java
-index 7feac818..6ffcdeae 100644
---- a/sora-editor/src/main/java/io/github/rosemoe/sora/widget/component/EditorAutoCompletion.java
-+++ b/sora-editor/src/main/java/io/github/rosemoe/sora/widget/component/EditorAutoCompletion.java
-@@ -532,7 +532,7 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
-                 + (settled ? "" : " childY=" + childY + " childH=" + childH) + tail;
-         if (!msg.equals(lastPosLog)) {
-             lastPosLog = msg;
--            android.util.Log.i("KeyPort", msg);
-+            android.util.Log.i("KPort", msg);
-         }
-     }
- 
-@@ -659,10 +659,10 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
-         requestHide = System.currentTimeMillis();
-         if (wasShowing) {
-             hideCount++;
--            android.util.Log.i("KeyPort", "popup-hide n=" + hideCount + " reason=" + reason + " selection=" + currentSelection);
-+            android.util.Log.i("KPort", "popup-hide n=" + hideCount + " reason=" + reason + " selection=" + currentSelection);
-         } else if (!reason.equals(lastHideWhenHidden)) {
-             lastHideWhenHidden = reason;
--            android.util.Log.i("KeyPort", "popup-hide-notshowing reason=" + reason);
-+            android.util.Log.i("KPort", "popup-hide-notshowing reason=" + reason);
-         }
-     }
- 
