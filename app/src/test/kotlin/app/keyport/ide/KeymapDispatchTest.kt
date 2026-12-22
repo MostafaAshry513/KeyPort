@@ -139,10 +139,16 @@ class KeymapDispatchTest {
 
     @Test fun theTableIsThePopulationTheRowMeasures() {
         val data = rows()
-        assertEquals("keymap_defaults.txt has ${data.size} bindings; regenerate it with tools/qa/gen_keymap_defaults.py",
-            50, data.size)
+        // THE COUNT IS READ FROM THE HEADER, NOT TYPED HERE. Three populations were typed by a person in one day and
+        // every one of them was wrong: a generator's pattern dropped a chord, the device row asserted a count that
+        // would have refused a correct build, and this test's literal redded a build whose feature was fine. The
+        // header and the rows are written by gen_keymap_defaults.py in one pass, so a header that disagrees with its
+        // own rows is a hand-edited file - which is what this asserts, and it fails on exactly that.
         val header = table.readLines().first()
-        assertTrue("the header must state the count it was generated with", header.contains("50 single-chord bindings"))
+        val stated = Regex("# Keymap\\.DEFAULTS: (\\d+) single-chord bindings").find(header)?.groupValues?.get(1)?.toInt()
+            ?: fail("the header must state the count it was generated with, as '# Keymap.DEFAULTS: <n> single-chord bindings': $header") as Nothing
+        assertEquals("the header states $stated single-chord bindings but the file carries ${data.size} rows; regenerate it with tools/qa/gen_keymap_defaults.py",
+            stated, data.size)
         for (r in data) {
             assertEquals("a row must carry three columns: ${r.joinToString("\\t")}", 3, r.size)
             assertTrue("column 3 must be router or editor: ${r.joinToString("\\t")}", r[2] == "router" || r[2] == "editor")
