@@ -2636,7 +2636,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         // error list it has always been. Its own line above the when, because that when switches on keyCode alone
         // and a KEYCODE_F8 case in it would take the plain key with it.
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_F8) {
-            problemStep(!event.isShiftPressed); return true
+            keyRan(if (event.isShiftPressed) "problems.prev" else "problems.next"); problemStep(!event.isShiftPressed); return true
         }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
             KeyEvent.KEYCODE_F12 -> { keyRan(if (event.isShiftPressed) "lsp.references" else "lsp.gotoDefinition"); if (event.isShiftPressed) lspReferences() else lspDefinition(); return true }
