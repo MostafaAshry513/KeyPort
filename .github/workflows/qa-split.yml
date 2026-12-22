@@ -123,7 +123,11 @@ jobs:
               owner: context.repo.owner, repo: context.repo.repo,
               artifact_id: a.id, archive_format: 'zip' });
             fs.writeFileSync('apk-old.zip', Buffer.from(z.data));
-      - run: if [ -f apk-old.zip ]; then unzip -o apk-old.zip -d apk-old && ls -la apk-old; fi
+      # THE ZIP IS WRITTEN BY THE STEP ABOVE AND UNPACKED HERE. When it was absent this line did nothing and returned
+      # 0, so a download that produced no file left the upgrade rows to fail later on a path that never existed.
+      - run: |
+          if [ -f apk-old.zip ]; then unzip -o apk-old.zip -d apk-old && ls -la apk-old
+          else echo "::error::apk-old.zip was not downloaded, so the upgrade rows below have no OLD build to measure"; exit 1; fi
 
       - name: Get release APK for debug-flag checks
         if: ${{ inputs.script == 'qa_release.sh' }}
@@ -140,7 +144,10 @@ jobs:
               owner: context.repo.owner, repo: context.repo.repo,
               artifact_id: a.id, archive_format: 'zip' });
             fs.writeFileSync('apk-rel.zip', Buffer.from(z.data));
-      - run: if [ -f apk-rel.zip ]; then unzip -o apk-rel.zip -d apk-rel && ls -la apk-rel; fi
+      # Same condition as the OLD build above, and the same reason: a missing release zip is a red here, not a no-op.
+      - run: |
+          if [ -f apk-rel.zip ]; then unzip -o apk-rel.zip -d apk-rel && ls -la apk-rel
+          else echo "::error::apk-rel.zip was not downloaded, so the debug-flag checks below have no release build to measure"; exit 1; fi
 
       - name: Enable KVM
         run: |
