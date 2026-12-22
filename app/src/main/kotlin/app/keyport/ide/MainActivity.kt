@@ -843,7 +843,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         // press that produces nothing at all still has to be readable: this line says which document, whether it carries
         // a remote path, whether it is dirty, and where it sits in the list - the four facts that decide which exit the
         // press will take. A row that reads it can tell a wrong document from a wrong key.
-        say("run.entry", "Run: doc='${doc.name}' remote=${rp != null} dirty=${doc.dirty} index=$active of ${docs.size}")
+        //
+        // IT IS A LOG LINE AND NOT A `say`, and that is the correction: `say` also sets statusMsg and emits a said
+        // record, so this line painted the status row with the document's state before run.local replaced it, and made
+        // one run produce two said records where there had been one - a row counting said lines per run would red on
+        // the instrument rather than on the app. An instrument may not change what a person sees or how many records a
+        // row can count. Same four facts, same KeyPort tag as dpad-key and keymap, and the said channel is untouched:
+        // one run, one said line, still run.local.
+        android.util.Log.i("KeyPort", "run.entry doc='${doc.name}' remote=${rp != null} dirty=${doc.dirty} index=$active of ${docs.size}")
         if (rp != null) {
             if (doc.dirty) { toast("Save first (Ctrl+S), the server copy is older"); return }
             val cmd = Tasks.runner(rp) ?: run { say("runner.none", "No runner for ${doc.name}. Add a task in tasks.json"); return }
