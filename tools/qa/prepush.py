@@ -42,6 +42,53 @@ import host_all
 PY = sys.executable or 'python3'
 
 
+BASE_REF = os.environ.get('KP_PREPUSH_BASE', 'main')
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def _git_run(*args):
+    """(rc, out, err) for one git command in this tree. Named apart from _git below, which is a text helper: the second
+    definition of a name wins at import, so a helper that shadows it is a crash at the first call rather than a red."""
+    p = subprocess.run(['git', '-C', ROOT] + list(args), capture_output=True, text=True)
+    return p.returncode, p.stdout, p.stderr
+
+
+def fetch_base():
+    """Fetch the base ref this pass judges against and say which sha that is - or refuse to report a verdict at all.
+
+    A PASS THAT JUDGES A BASE OLDER THAN THE BRANCH APPROVES A TREE IT NEVER LOOKED AT, and it looks exactly like a
+    correct pass: same subjects, same green, same silence. On 2026-12-22 this pass printed 140 subjects and 0 red for a
+    branch based on a commit main had already moved past, because the range checks read origin/main..HEAD and a push by
+    URL never updates origin/main. git rejected the push as non-fast-forward; the gate had approved a tree it had not
+    judged, and nothing in its output said which base it had used.
+
+    SO IT ASKS THE REMOTE, EVERY TIME, AND NAMES THE ANSWER. The ref is fetched before any range is computed, and the
+    base sha and the range are printed, so a reader of a green run can see which tree was compared to which.
+
+    A FETCH THAT FAILS IS A REFUSAL, NOT A FALLBACK. Without the remote's answer the base is unknown, and an unknown base
+    is the same defect in a different coat: a verdict about a tree nobody identified.
+    """
+    frc, fout, ferr = _git_run('fetch', '--quiet', '--no-tags', 'origin',
+                               '+refs/heads/%s:refs/remotes/origin/%s' % (BASE_REF, BASE_REF))
+    if frc != 0:
+        why = (ferr or fout).strip().splitlines()
+        print('prepush: REFUSED - the base ref origin/%s could not be fetched from origin: %s'
+              % (BASE_REF, why[0] if why else 'git said nothing'))
+        print('prepush: no verdict is reported here: a pass against a base it could not read is a pass that approved a '
+              'tree it never looked at')
+        return 1
+    brc, bout, _berr = _git_run('rev-parse', 'refs/remotes/origin/%s' % BASE_REF)
+    if brc != 0:
+        print('prepush: REFUSED - origin/%s could not be resolved after the fetch' % BASE_REF)
+        return 1
+    sha = bout.strip()
+    crc, cout, _cerr = _git_run('rev-list', '--count', '%s..HEAD' % sha)
+    _hrc, hout, _herr = _git_run('rev-parse', '--short', 'HEAD')
+    print('prepush: base origin/%s at %s (fetched), range %s..%s = %s commit(s)'
+          % (BASE_REF, sha, sha[:8], hout.strip(), cout.strip() if crc == 0 else '?'))
+    return 0
+
+
 def registry():
     return [c[0] for c in host_all.CHECKS]
 
@@ -1061,6 +1108,12 @@ def _main_locked(argv):
             print('prepush: commit them, then run this again - a second regeneration must be byte-identical')
             return 1
         print('prepush: regenerating the tree changed nothing, so it agrees with itself; running every check')
+    if '--list-checks' not in argv:
+        # THE BASE COMES FROM THE REMOTE BEFORE ANY RANGE IS COMPUTED. See fetch_base(): the gate judged a stale base on
+        # 2026-12-22 and printed a green for a tree it had not looked at.
+        rc = fetch_base()
+        if rc != 0:
+            return rc
     if '--summary' in argv:
         gone = missing()
         if gone:
