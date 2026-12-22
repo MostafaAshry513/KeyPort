@@ -2532,6 +2532,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             // F9 IS debug.toggleBreakpoint, AND KEYCODE_F9 APPEARED IN NO FILE AT ALL - not this one, not DebugKeys, not the
             // editor. A bound, documented chord with no handler anywhere: the breakpoint the user set was never set.
             KeyEvent.KEYCODE_F9 -> { toggleBreakpoint(); return true }
+            // F11 AND SHIFT+F11 ARE debug.step AND debug.return, AND KEYCODE_F11 EXISTED ONLY IN DebugKeys.kt, which is
+            // consulted only while a pdb session is live - so outside a session the two chords were dead. They now call
+            // pdbKey, the commands' own function, and pdbKey already names the state when there is no session
+            // ("Not debugging. Ctrl+F5 starts pdb") instead of doing nothing.
+            KeyEvent.KEYCODE_F11 -> { pdbKey(if (event.isShiftPressed) "r" else "s"); return true }
         }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && multiKey(event)) return true
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_TAB &&
