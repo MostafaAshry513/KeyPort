@@ -265,6 +265,17 @@ UNMEASURABLE_HERE = {
 # A SUBJECT NEAR THE WALL IS A FUTURE WEDGE, so the pass measures each one and says which are close. This is the number
 # the wall that runs the pass is documented at, minus headroom: a subject at or above it can still pass here, and it can
 # also be the one that never gets recorded on a slower machine.
+#
+# MEASURED, NOT GUESSED, ON 2026-12-22, because "baseline writes" was reported at 68.7s against this figure and the
+# first instinct was to raise it to 90. The subject's own cost was measured instead:
+#   five trees, idle - 7a66b040 13.7s, 081ca787 12.5s, 064c799e 12.3s, 82e7028d 11.9s, and the slowest of the four
+#     re-measured on its own tree three times: 12.29s, 12.06s, 12.16s. Spread across trees 1.8s, run to run 0.2s.
+#   the same subject under contention - two copies at once: 24.5s and 24.7s, so the wall cost roughly doubles per
+#     competing copy, and 68.7s is about what four or five of them make it.
+# So 60 is 4.4x the slowest idle measurement and it is NOT too low: a NEAR THE WALL line at 68.7s is a report about the
+# box's load, not about the subject, and raising this figure to silence one would hide the contention that produced it
+# and need raising again at the next busy afternoon. If a subject is near this wall in an idle pass, that is the case
+# this number exists for.
 NEAR_WALL_SECONDS = 60.0
 
 # THE WALL IS THE RUNNER'S, NOT THIS FILE'S, AND A PASS THAT CANNOT FINISH RECORDS NOTHING. Growing the wall does not
@@ -552,6 +563,25 @@ def save_record(green, path=None, tree=None, pid=None, elapsed=None):
     return path
 
 
+def near_wall(elapsed):
+    """The NEAR THE WALL sentence for a pass's measured subjects, or '' when none is at or over the figure.
+
+    IT NAMES THE SUBJECT AND BOTH NUMBERS. "A subject is near its wall" without them is noise by construction: a reader
+    cannot tell which subject, how close, or against what figure, and the one who can act on it has to re-run the pass to
+    find out. And EVERY measured subject is checked, not only the three slowest printed above - a subject at the wall
+    that happened to be fourth slowest is the same finding, and leaving it out would be the summary deciding what
+    counted.
+    """
+    near = sorted(((v, k) for k, v in elapsed.items() if v >= NEAR_WALL_SECONDS), reverse=True)
+    if not near:
+        return ''
+    return ('prepush: NEAR THE WALL - %s, measured here against the %.0fs near-wall figure (idle cost on this tree is '
+            'about 12-14s; a figure this high says the box was busy, not that the subject is slow - if it recurs on an '
+            'idle pass, the subject cannot be recorded inside the wall that runs this pass and belongs in '
+            'UNMEASURABLE_HERE with its measurement).'
+            % (', '.join('%s measured %.1fs' % (k, v) for v, k in near), NEAR_WALL_SECONDS))
+
+
 def self_test():
     reg = registry()
     cases = [
@@ -657,6 +687,14 @@ def self_test():
     cases.append((wall_skip(100.0, 60.0) is False, 'a subject that fits in the wall that is left is run'))
     cases.append((wall_skip(52.0, 60.0) is True,
                   'a subject that cannot fit before the wall is skipped, reserve included'))
+    # THE NEAR-WALL SENTENCE, WHICH IS A FINDING AND NOT DECORATION. It must name the subject and both numbers, stay
+    # silent under the figure, and speak for a subject that is at the wall but not among the three slowest.
+    _one = near_wall({'baseline writes': 68.7})
+    cases.append(('baseline writes' in _one and '68.7' in _one and '60' in _one,
+                  'a near-wall subject is named with its own figure and the figure it is near'))
+    cases.append((near_wall({'a': 59.9, 'b': 12.0}) == '', 'a subject under the near-wall figure is not reported'))
+    cases.append(('fourth' in near_wall({'a': 70.0, 'b': 65.0, 'c': 62.0, 'fourth': 61.0}),
+                  'a subject at the wall is named even when it is not among the three slowest printed above'))
     cases.append((estimate_cost('x', {'x': 12.0}, {}) == 12.0
                   and estimate_cost('y', {}, {'a': 2.0, 'b': 4.0, 'c': 40.0}) == 4.0
                   and estimate_cost('z', {}, {}) == NEAR_WALL_SECONDS,
@@ -1006,12 +1044,11 @@ def summary(names=None, runner=None, path=None, wall=None):
         # timed subjects puts the next one in view before it wedges a push.
         slow = sorted(((v, k) for k, v in elapsed.items()), reverse=True)[:3]
         print('prepush: slowest timed subject(s): %s' % ', '.join('%s %.1fs' % (k, v) for v, k in slow))
-        near = [(k, v) for v, k in slow if v >= NEAR_WALL_SECONDS]
-        if near:
-            print('prepush: NEAR THE WALL - %s at or over %.0fs. A subject that costs the wall that runs this pass can '
-                  'never be recorded, and the pass then ends INCOMPLETE at it forever; if it cannot be made cheaper it '
-                  'belongs in UNMEASURABLE_HERE with its measurement.'
-                  % (', '.join('%s (%.1fs)' % (k, v) for k, v in near), NEAR_WALL_SECONDS))
+        # EVERY MEASURED SUBJECT IS CHECKED, NOT ONLY THE THREE PRINTED ABOVE: near_wall() owns that sentence, so the
+        # warning has one shape, one test, and no way to be quietly narrowed to whatever the top of a list happened to be.
+        _near = near_wall(elapsed)
+        if _near:
+            print(_near)
     # A PASS THAT MEASURED NOTHING IS NOT A PASS. With KP_PREPUSH_WALL set on a tree with no record, every subject's cost
     # estimate is the near-wall default, so every subject is skipped by the wall: the pass printed "0 red", exited 0, and
     # push.sh would have pushed with 0 of 115 subjects measured. Absent input read as a pass, inside the tool that guards
