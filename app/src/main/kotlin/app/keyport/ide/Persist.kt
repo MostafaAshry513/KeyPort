@@ -216,8 +216,14 @@ object ExternalChange {
      * ASK    - neither side can be vouched for (a store written before the hash existed, a remote tab, a failed
      *          read) AND the timestamps disagree. Behaviourally this takes the same path as REFUSE today; it is a
      *          separate value so the log can say "we could not vouch for either side" instead of "the bytes differ".
+     * UNVOUCHED - neither side can be vouched for AND at least one stamp is unknown, so there is nothing to compare at
+     *          all. This used to answer SAVE, which is the one answer a data-loss path must not guess: a tab with no
+     *          baseline hash on a provider that reports no stamp (a file:// uri under shared storage) wrote over
+     *          whatever was there and said nothing. It refuses now, with its own toast, and the cost is one extra
+     *          Ctrl+S in a rare state - the write that follows re-baselines the hash, so the next save compares bytes
+     *          like any other.
      */
-    enum class Verdict { SAVE, REFUSE, ASK }
+    enum class Verdict { SAVE, REFUSE, ASK, UNVOUCHED }
 
     fun decide(
         recordedHash: String?, recordedSize: Int, recordedMtime: Long,
@@ -243,10 +249,17 @@ object ExternalChange {
         if (recordedHash != null && currentHash != null) {
             return if (recordedHash == currentHash && recordedSize == currentSize) Verdict.SAVE else Verdict.REFUSE
         }
-        // Unknown on either side. Both stamps known and different is the only thing that counts as evidence here; a
-        // provider that reports no stamp (0) cannot say the file moved, and refusing on that would refuse every save
-        // on a provider that never reports one - the behaviour this guard had before the hash existed.
-        return if (recordedMtime > 0 && currentMtime > 0 && recordedMtime != currentMtime) Verdict.ASK else Verdict.SAVE
+        // NO HASH ON EITHER SIDE, SO THE STAMPS ARE ALL THAT IS LEFT. Two stamps that agree are evidence the file did
+        // not move and still save: a tab restored from a store written before the hash existed would otherwise refuse
+        // its first save on every provider that stamps its files, which is not a state worth an extra press.
+        if (recordedMtime > 0 && currentMtime > 0) {
+            return if (recordedMtime != currentMtime) Verdict.ASK else Verdict.SAVE
+        }
+        // NOTHING TO COMPARE AT ALL: at least one side reports no stamp, and neither side has bytes to vouch for. The
+        // guard cannot tell whether the file moved, and the one answer it must not give on a data-loss path is SAVE.
+        // It used to, and that is how a no-baseline tab on a file:// uri - which has no DocumentsContract stamp at all -
+        // wrote over a file someone else had just replaced, without a word to anyone.
+        return Verdict.UNVOUCHED
     }
 }
 

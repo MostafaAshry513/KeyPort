@@ -76,10 +76,26 @@ class SaveGuardTest {
     }
 
     @Test fun anUnknownHashWithTheSameStampSaves() {
+        // two stamps that agree are evidence the file did not move, and a tab restored from a store written before the
+        // hash existed must not refuse its first save on a provider that stamps its files
         assertEquals(ExternalChange.Verdict.SAVE, ExternalChange.decide(null, 0, 10L, "bb", 2, 10L))
-        // a provider that reports no stamp at all cannot say the file moved; refusing there would refuse every save
-        // on that provider, which is the behaviour this guard had before the hash existed
-        assertEquals(ExternalChange.Verdict.SAVE, ExternalChange.decide(null, 0, 0L, "bb", 2, 0L))
+    }
+
+    @Test fun aGuardThatCannotTellRefusesRatherThanSaving() {
+        // NEITHER SIDE VOUCHED FOR AND NO STAMP TO FALL BACK ON. The guard cannot tell whether the file moved, and it
+        // used to answer SAVE - the one answer a data-loss path must not guess. This is the state a no-baseline tab on
+        // a file:// uri is in: shared storage reports no DocumentsContract stamp, so there was nothing to compare and
+        // the save went through over whatever was there.
+        assertEquals(ExternalChange.Verdict.UNVOUCHED, ExternalChange.decide(null, 0, 0L, "bb", 2, 0L))
+        assertEquals(ExternalChange.Verdict.UNVOUCHED, ExternalChange.decide(null, 0, 0L, null, 0, 0L))
+        // one stamp unknown is the same state: there is still nothing to compare
+        assertEquals(ExternalChange.Verdict.UNVOUCHED, ExternalChange.decide(null, 0, 10L, "bb", 2, 0L))
+        assertEquals(ExternalChange.Verdict.UNVOUCHED, ExternalChange.decide(null, 0, 0L, "bb", 2, 10L))
+        // and it is not the same answer as "the bytes differ": the toast and the log say which of the two it is
+        assertNotEquals(ExternalChange.Verdict.REFUSE, ExternalChange.decide(null, 0, 0L, "bb", 2, 0L))
+        // a known hash on either side still decides on the bytes, whatever the stamps say
+        assertEquals(ExternalChange.Verdict.SAVE, ExternalChange.decide("aa", 2, 0L, "aa", 2, 0L))
+        assertEquals(ExternalChange.Verdict.REFUSE, ExternalChange.decide("aa", 2, 0L, "bb", 2, 0L))
     }
 
     @Test fun theHashIsOfTheBytesAndNotOfTheText() {

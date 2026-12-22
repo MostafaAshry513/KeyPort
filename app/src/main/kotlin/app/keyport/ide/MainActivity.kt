@@ -1618,7 +1618,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 // Save As writes a different file. The bytes of the file the tab came from are not this target's
                 // baseline: keeping them would compare one file's contents against another's and refuse the save.
                 doc.contentHash = null; doc.contentSize = 0
-                write(doc)
+                write(doc, adoptBaseline = true)
             }
         }
 
@@ -6558,7 +6558,13 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         } ?: 0L
     }.getOrDefault(0L)
 
-    private fun write(doc: Doc, sync: Boolean = false, auto: Boolean = false) {
+    /**
+     * [adoptBaseline] is for Save As and nothing else: the tab has never seen the target, the picker has already asked
+     * the user whether to replace it, and there is no baseline of theirs to protect. Without it, a Save As onto a file
+     * whose provider reports no stamp would come back as UNVOUCHED and demand a second Ctrl+S for a save the user had
+     * just confirmed in the picker.
+     */
+    private fun write(doc: Doc, sync: Boolean = false, auto: Boolean = false, adoptBaseline: Boolean = false) {
         val uri = doc.uri ?: return
         if (doc.noWrite) { if (!sync) toast("No write access to ${doc.name}. Use Save As (Ctrl+Shift+S)"); return }
         val text = doc.content.toString()
@@ -6602,8 +6608,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             val diskLength = runCatching {
                 contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: 0L
             }.getOrNull() ?: 0L
-            val verdict = ExternalChange.decide(recordedHash, recordedSize, recordedMtime, currentHash, currentSize, diskNow,
-                recordedFileLength, diskLength)
+            val verdict = if (adoptBaseline) ExternalChange.Verdict.SAVE
+                else ExternalChange.decide(recordedHash, recordedSize, recordedMtime, currentHash, currentSize, diskNow,
+                    recordedFileLength, diskLength)
             if (verdict != ExternalChange.Verdict.SAVE && !doc.overwriteArmed) {
                 // The whole refusal on one line: the two mtimes, the two hashes and the two sizes, so the next refusal
                 // can be diagnosed from the log alone rather than from a re-run.
@@ -6612,7 +6619,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     " recordedHash=" + (recordedHash ?: "unknown") + " diskHash=" + (currentHash ?: "unknown") +
                     " recordedSize=" + recordedSize + " diskSize=" + (if (currentBytes != null) currentSize.toString() else "unknown") +
                     " recordedFileLength=" + recordedFileLength + " diskFileLength=" + diskLength +
-                    " verdict=" + verdict.name.lowercase() + " why=changed-on-disk")
+                    " verdict=" + verdict.name.lowercase() + " why=" +
+                    (if (verdict == ExternalChange.Verdict.UNVOUCHED) "cannot-tell" else "changed-on-disk"))
                 // THE REFUSAL NAMES THE TWO READINGS IT COMPARED, in the log and on screen. "changed on disk" alone leaves
                 // the next person unable to tell a real edit from a stale baseline, and the lengths are what say which.
                 //
@@ -6624,7 +6632,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 // that lands clears both the arm and the flag.
                 runOnUiThread {
                     doc.overwriteArmed = true
-                    val msg = "${doc.name} changed on disk (" + (if (recordedFileLength > 0) "$recordedFileLength" else "?") +
+                    // A REFUSAL SAYS WHICH OF THE TWO IT IS. "changed on disk" is a claim about the file; UNVOUCHED is
+                    // the guard admitting it cannot tell, and telling the user so instead of inventing an explanation.
+                    val msg = if (verdict == ExternalChange.Verdict.UNVOUCHED)
+                        "Cannot tell whether ${doc.name} changed on disk. Ctrl+S again to overwrite it"
+                    else "${doc.name} changed on disk (" + (if (recordedFileLength > 0) "$recordedFileLength" else "?") +
                         " -> " + (if (diskLength > 0) "$diskLength" else "?") + " bytes). Save again to overwrite it"
                     if (auto) { if (!doc.externalSaid) { doc.externalSaid = true; say("save.autorefused", msg) } } else toast(msg)
                 }
