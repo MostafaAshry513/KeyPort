@@ -292,6 +292,23 @@ class MainActivity : ComponentActivity() {
     private var panelBusy by mutableStateOf(false)
     /** Why the last key did nothing, shown in the panel; cleared as soon as a key does something. */
     private var panelNote by mutableStateOf("")
+    /**
+     * THE ROW COUNT IS DECIDED BY THE BODY, NOT BY THE ROWS, AND THAT IS THE WHOLE POINT OF PASSING THE INDEX IN.
+     *
+     * Each panel body reads this as `PanelRow(panelCount++, ...)`, so the index is assigned by the scope that always
+     * runs when a panel is composed, and never by a row's own recomposition. Before this the counter lived inside
+     * PanelRow (`val idx = panelCount++`), and because a row reads panelSel and focus in its own body it recomposes
+     * independently of the panel body that resets the count here. That produced the defect in BOTH directions, and both
+     * were seen on the device:
+     *
+     *   row runs, body skipped  -> the same row registers again at a new index: "panel rows=1" at 06:54:53 became
+     *                              "panel rows=2 [Refresh, Refresh]" at 06:54:58 with one Refresh on screen.
+     *   body runs, row skipped  -> the count is reset here and the skipped row registers nothing: "panel rows=0 []"
+     *                              with a row still drawn, and every key then answered "This panel has no rows to act on".
+     *
+     * An index computed at the call site cannot fail either way: a body pass counts every row it declares, whether or
+     * not Compose re-runs that row, and a row that recomposes on its own never touches the counter.
+     */
     private fun panelBegin() { panelCount = 0 }
     private fun panelVisible() = sidebar && sidePanel != SidePanel.EXPLORER
     private fun panelKey(event: KeyEvent) {
@@ -2132,7 +2149,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 }
                 if (panelRowsLogged != panelCount) {
                     panelRowsLogged = panelCount
-                    android.util.Log.i("KeyPort", "panel rows=$panelCount sel=$panelSel " +
+                    android.util.Log.i("KeyPort", "panel rows=$panelCount sel=$panelSel panel=$title " +
                         (0 until panelCount).mapNotNull { panelLabels.getOrNull(it) })
                 }
             }
@@ -2141,9 +2158,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
 
     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     @androidx.compose.runtime.Composable
-    private fun PanelRow(label: String, info: String = "", onAlt: (() -> Unit)? = null, key: String? = null,
+    private fun PanelRow(idx: Int, label: String, info: String = "", onAlt: (() -> Unit)? = null, key: String? = null,
                          onTap: () -> Unit) {
-        val idx = panelCount++
         if (idx < panelActs.size) panelActs[idx] = onTap else panelActs.add(onTap)
         if (idx < panelLabels.size) panelLabels[idx] = label else panelLabels.add(label)
         if (idx < panelAltActs.size) panelAltActs[idx] = onAlt else panelAltActs.add(onAlt)
@@ -2161,9 +2177,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     @androidx.compose.runtime.Composable
     private fun SearchPanel() {
         PanelShell("Search") { panelBegin()
-            PanelRow("Find in files", "Ctrl+Shift+F") { openPalette(PalMode.SEARCH) }
-            PanelRow("Replace in files", "") { startReplace(false) }
-            PanelRow("Search the server (grep)", "Alt+G") { openPalette(PalMode.RGREP) }
+            PanelRow(panelCount++, "Find in files", "Ctrl+Shift+F") { openPalette(PalMode.SEARCH) }
+            PanelRow(panelCount++, "Replace in files", "") { startReplace(false) }
+            PanelRow(panelCount++, "Search the server (grep)", "Alt+G") { openPalette(PalMode.RGREP) }
         }
     }
 
@@ -2186,7 +2202,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     }
                 }.getOrElse { err = "not a git repo (${it.javaClass.simpleName})"; null }
             }
-            PanelRow("Refresh", key = "git:refresh") { gitTick++ }
+            PanelRow(panelCount++, "Refresh", key = "git:refresh") { gitTick++ }
             if (err.isNotEmpty()) Text(err, color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
             if (note.isNotEmpty()) Text(note, color = Pal.dim, fontSize = 11.sp, modifier = Modifier.padding(10.dp))
             val list = changes
@@ -2202,7 +2218,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             // side of it were byte-identical, which reads like a dead row and is really a row that was not there yet.
             // Committing the index does not depend on the list, so this row no longer waits for it.
             if (err.isEmpty()) {
-                PanelRow("Commit staged...", "", key = "git:commit") {
+                PanelRow(panelCount++, "Commit staged...", "", key = "git:commit") {
                     promptInput("Commit message") { msg ->
                         Thread({
                             val said = runCatching { git.commitStaged(remoteFs.cwd, msg.trim()) }.getOrElse { "Failed: ${it.message}" }
@@ -2221,7 +2237,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     for (i in list.indices) {
                         val c = list[i]
-                        PanelRow((if (c.isStaged) "+ " else "  ") + c.code.trim().padEnd(2) + " " + c.path,
+                        PanelRow(panelCount++, (if (c.isStaged) "+ " else "  ") + c.code.trim().padEnd(2) + " " + c.path,
                             (if (c.isStaged) "Enter unstages the file" else "Enter stages the file") + "   Ctrl+Enter: one hunk",
                             key = "git:" + c.path,
                             onTap = {
@@ -2242,11 +2258,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     @androidx.compose.runtime.Composable
     private fun RunPanel() {
         PanelShell("Run") { panelBegin()
-            PanelRow("Run current file", "F5") { runCurrentFile() }
-            PanelRow("Re-run last command", "") { rerunLast() }
-            PanelRow("Edit tasks.json", "") { openTasksFile() }
+            PanelRow(panelCount++, "Run current file", "F5") { runCurrentFile() }
+            PanelRow(panelCount++, "Re-run last command", "") { rerunLast() }
+            PanelRow(panelCount++, "Edit tasks.json", "") { openTasksFile() }
             val tasks = androidx.compose.runtime.remember { runCatching { Tasks.parse(tasksFile.readText()).tasks }.getOrDefault(emptyList()) }
-            for (t in tasks) PanelRow(t.label, t.command) { runInTerminal(t.command, Tasks.resolveCwd(projectDir(), t.cwd)) }
+            for (t in tasks) PanelRow(panelCount++, t.label, t.command) { runInTerminal(t.command, Tasks.resolveCwd(projectDir(), t.cwd)) }
         }
     }
 
@@ -2255,7 +2271,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private fun DevicesPanel() {
         PanelShell("Devices") { panelBegin()
             val tick = linkTick
-            PanelRow(if (linkHost.running) "Close the room" else "Pair devices (room code)...", "") { toggleLinkPairing(); linkTick++ }
+            PanelRow(panelCount++, if (linkHost.running) "Close the room" else "Pair devices (room code)...", "") { toggleLinkPairing(); linkTick++ }
             if (linkHost.running) {
                 Text("Room code: ${linkHost.code}", color = Pal.hi, fontSize = 14.sp, modifier = Modifier.padding(10.dp))
                 Text("New devices: " + if (linkHost.roomAccess == LinkProtocol.ACCESS_FULL) "Project (same screen as host)" else "Terminal",
@@ -2263,10 +2279,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 val devs = linkHost.devices()
                 if (devs.isEmpty()) Text("No devices linked yet", color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
                 for ((id, name, level) in devs) {
-                    PanelRow("$name - " + if (level == LinkProtocol.ACCESS_FULL) "Project" else "Terminal", "tap to switch mode") {
+                    PanelRow(panelCount++, "$name - " + if (level == LinkProtocol.ACCESS_FULL) "Project" else "Terminal", "tap to switch mode") {
                         linkHost.setAccess(id, if (level == LinkProtocol.ACCESS_FULL) LinkProtocol.ACCESS_TERMINAL else LinkProtocol.ACCESS_FULL); linkTick++
                     }
-                    PanelRow("Kick $name", "") { linkHost.kick(id); linkTick++ }
+                    PanelRow(panelCount++, "Kick $name", "") { linkHost.kick(id); linkTick++ }
                 }
             }
         }
