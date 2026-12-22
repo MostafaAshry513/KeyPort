@@ -807,6 +807,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         val doc = docs.getOrNull(active)
         if (doc == null) { say("run.nodoc", "Run: no document at index $active of ${docs.size}"); return }
         val rp = doc.remote
+        // THE STATE THE RUN ACTED ON, NAMED BEFORE ANY BRANCH IS TAKEN. Every exit below can say what it refused, but a
+        // press that produces nothing at all still has to be readable: this line says which document, whether it carries
+        // a remote path, whether it is dirty, and where it sits in the list - the four facts that decide which exit the
+        // press will take. A row that reads it can tell a wrong document from a wrong key.
+        say("run.entry", "Run: doc='${doc.name}' remote=${rp != null} dirty=${doc.dirty} index=$active of ${docs.size}")
         if (rp != null) {
             if (doc.dirty) { toast("Save first (Ctrl+S), the server copy is older"); return }
             val cmd = Tasks.runner(rp) ?: run { say("runner.none", "No runner for ${doc.name}. Add a task in tasks.json"); return }
