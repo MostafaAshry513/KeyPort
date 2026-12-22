@@ -978,7 +978,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             toast("Save first (Ctrl+S), the server copy is older"); return
         }
         val bps = doc.breakpoints.toList()
-        if (rp != null) { debugRun(Pdb.command(rp, bps), rp.substringBeforeLast('/', "/").ifEmpty { "/" }, rp, "remote"); return }
+        if (rp != null) { debugRun(Pdb.command(rp, bps), rp.substringBeforeLast('/', "/").ifEmpty { "/" }, rp, "remote", bps.size); return }
         val text = doc.content.toString()
         toast("Copying to the server and starting pdb...")
         Thread {
@@ -986,7 +986,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 val dir = remoteRunDir()
                 val dest = "$dir/" + runFileName(doc)
                 remoteFs.write(dest, text)
-                runOnUiThread { debugRun(Pdb.command(dest, bps), dir, dest, "local") }
+                runOnUiThread { debugRun(Pdb.command(dest, bps), dir, dest, "local", bps.size) }
             } catch (e: Throwable) {
                 android.util.Log.i("KeyPort", "debug.pdb fail reason=copyfail file='${doc.name}' msg=${e.message}")
                 runOnUiThread { toast("Could not copy to the server: ${e.message}") }
@@ -1031,7 +1031,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     /** Set once the first (Pdb) prompt appears: before it, keys must not end the debug session (pdb is still starting). */
     private var debugSawPrompt = false
 
-    private fun debugRun(cmd: String, cwd: String, file: String, src: String) {
+    private fun debugRun(cmd: String, cwd: String, file: String, src: String, bps: Int) {
         if (runInTerminal(cmd, cwd)) {
             debugTerm = term; debugSawPrompt = false; debugFile = file
             // THE PROMPT IS WATCHED FOR, not waited for on a keypress: pdb prints its prompt into the terminal on its
@@ -1044,12 +1044,17 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             // exposed), so any number printed here would be a different process than the debugger. A field that says
             // none is a fact a row can assert; a guessed pid is a lie the row would trust.
             val t = term
+            // bps IS THE BREAKPOINT SET'S OWN SIZE, PASSED IN, NOT PARSED OUT OF THE COMMAND LINE. It used to be counted
+            // from the command (every " -c " in it), and Pdb.command appends " -c continue" whenever there is at least
+            // one breakpoint - so one breakpoint read as two and the field the row trusted said a count that did not
+            // follow the presses. The set is the fact; the command line is a rendering of it.
+            //
             // src= IS WHERE THE DOCUMENT CAME FROM, transport= IS WHICH TERMINAL CARRIED THE COMMAND, and they are
             // different questions: a local Python file is copied to the server cache and debugged there (this device
             // carries no python3 - see Tasks.localRunnerWhy), so src=local can land on transport=ssh. Reading only
             // transport= made a local document look like it had taken the remote path; src= says which side it started
             // on and file= says where it landed.
-            android.util.Log.i("KeyPort", "debug.pdb start src=$src file='$file' cwd='$cwd' transport=${if (t?.isConnected == true) "ssh" else "local"} target='${t?.title ?: "none"}' bps=${bpsOf(cmd)} pid=none")
+            android.util.Log.i("KeyPort", "debug.pdb start src=$src file='$file' cwd='$cwd' transport=${if (t?.isConnected == true) "ssh" else "local"} target='${t?.title ?: "none"}' bps=$bps pid=none")
             toast("pdb: F10 next, F11 step, Shift+F11 return, F6 continue, Shift+F6 quit")
         } else {
             android.util.Log.i("KeyPort", "debug.pdb fail reason=noterminal src=$src file='$file' cwd='$cwd'")
@@ -1067,9 +1072,6 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         debugSawPrompt = true
         android.util.Log.i("KeyPort", "debug.pdb live file='${debugFile ?: "none"}' target='${t.title}'")
     }
-
-    /** How many breakpoints a pdb command line sets, counted from the command itself: no file content is logged. */
-    private fun bpsOf(cmd: String): Int = Regex("\\s-c ").findAll(cmd).count()
 
     /** Sends a pdb command, only to the terminal that debugCurrentFile started. */
     private fun pdbKey(c: String) {
