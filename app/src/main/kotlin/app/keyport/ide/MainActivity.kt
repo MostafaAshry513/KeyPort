@@ -2710,7 +2710,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // Ctrl+T is the project's symbols; Ctrl+Shift+T stays the closed-tab restore it has always been, which is why
         // shift is excluded here rather than handled below.
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.isCtrlPressed && !event.isShiftPressed && !event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_T) {
-            openPalette(PalMode.SYMBOLS); return true
+            keyRan("symbols.project"); openPalette(PalMode.SYMBOLS); return true
         }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
             KeyEvent.KEYCODE_F12 -> { keyRan(if (event.isShiftPressed) "lsp.references" else "lsp.gotoDefinition"); if (event.isShiftPressed) lspReferences() else lspDefinition(); return true }
