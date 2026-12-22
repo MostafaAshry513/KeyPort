@@ -391,6 +391,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private var preview by mutableStateOf<MdDisplay?>(null)
     // Parses and flattens off the UI thread; the lambda is the hop back to it.
     private val previewLoader = MdPreview.Loader(mainPost = { runOnUiThread(it) })
+    /** the document the pane is drawing, so a tick can refuse when the editor has moved to another tab */
+    private var previewDoc: Doc? = null
     // Scroll handle for the preview's lazy list, which owns its own scroll state.
     private val previewCtl = MdPreviewView.Controller()
     private var remoteTree by mutableStateOf<RemoteTree?>(null)
@@ -2022,7 +2024,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                       }
                     }
 
-                    preview?.let { MdPreviewView.Preview(it, previewCtl, onClose = { preview = null; previewLoader.cancel() }, onOpenLink = { url -> openMarkdownLink(url) }) }
+                    preview?.let { MdPreviewView.Preview(it, previewCtl, onClose = { preview = null; previewLoader.cancel() }, onOpenLink = { url -> openMarkdownLink(url) }, onToggle = { line, checked -> togglePreviewTask(line, checked) }) }
                     bigViewer?.let { BigViewer.Content(it) { bigViewer = null } }
                     diffView?.let { DiffView.Content(it) { diffView = null } }
                     if (openMenu != null) MenuDropdown()
@@ -4916,6 +4918,32 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         }
     }
 
+    /**
+     * Ticks a task item from the preview. It edits the open buffer, never the file: the change lands in undo
+     * history like a keystroke and cannot race a save. It refuses in three cases, each for the same reason -
+     * a tap must never change a document the reader is not looking at.
+     */
+    private fun togglePreviewTask(line: Int, checked: Boolean) {
+        val target = previewDoc ?: return
+        val openAt = docs.indexOfFirst { it === target }
+        if (openAt < 0) { toast("${target.name} is closed; open it to tick a box"); return }
+        if (openAt != active) { toast("${target.name} is open in another tab; switch to it to tick"); return }
+        val ed = editor ?: return
+        val d = docs[openAt]
+        val before = ed.text.toString()
+        val after = MdTaskToggle.toggle(before, line, checked) ?: return
+        // toggle changes one character and nothing else, so the edit is that one character
+        var k = 0
+        while (k < before.length && k < after.length && before[k] == after[k]) k++
+        if (k >= after.length) return
+        val p = ed.text.indexer.getCharPosition(k)
+        ed.text.replace(p.line, p.column, p.line, p.column + 1, after.substring(k, k + 1))
+        d.dirty = true
+        // the same path Ctrl+Shift+V uses: no second way to render a document
+        previewLoader.docPath = MdImages.documentPath(d.uri?.toString()) ?: d.name
+        preview = previewLoader.load(d.content.toString(), preview) { preview = it }
+    }
+
     private fun showPreview() {
         val d = docs.getOrNull(active) ?: return
         if (d.scope != "text.html.markdown") { toast("Preview works for .md files"); return }
@@ -4926,6 +4954,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         // "/tree/primary:..." and every relative image resolved to a path with the tree id inside it. The
         // resolver needs the uri itself, and it knows what to do with file:// and with a plain path.
         previewLoader.docPath = MdImages.documentPath(d.uri?.toString()) ?: d.name
+        previewDoc = d
         preview = previewLoader.load(d.content.toString(), preview) { preview = it }
     }
 

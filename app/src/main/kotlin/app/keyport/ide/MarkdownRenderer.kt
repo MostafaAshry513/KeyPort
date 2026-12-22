@@ -26,7 +26,10 @@ sealed class MdSpan {
 
 enum class MdAlign { NONE, LEFT, CENTER, RIGHT }
 
-data class MdListItem(val blocks: List<MdBlock>, val checked: Boolean? = null)
+/* [line] is the document line the item's first line sits on, so a task item can be edited where it is drawn.
+ * -1 means the parser could not place it (the item came from a slice whose offset was lost), and nothing may
+ * write to it: a toggle that guesses a line corrupts a file the reader is not looking at. */
+data class MdListItem(val blocks: List<MdBlock>, val checked: Boolean? = null, val line: Int = -1)
 
 sealed class MdBlock {
     data class Heading(val level: Int, val spans: List<MdSpan>) : MdBlock()
@@ -173,13 +176,13 @@ class MarkdownParser {
         return cells
     }
 
-    private fun parseBlocks(lines: List<String>): List<MdBlock> {
+    private fun parseBlocks(lines: List<String>, base: Int = 0): List<MdBlock> {
         if (blockDepth >= 32) return listOf(MdBlock.CodeBlock(null, lines.joinToString("\n"), false))
         blockDepth++
-        try { return parseBlocksInner(lines) } finally { blockDepth-- }
+        try { return parseBlocksInner(lines, base) } finally { blockDepth-- }
     }
 
-    private fun parseBlocksInner(lines: List<String>): List<MdBlock> {
+    private fun parseBlocksInner(lines: List<String>, base: Int): List<MdBlock> {
         val out = ArrayList<MdBlock>()
         var i = 0
         while (i < lines.size) {
@@ -233,6 +236,7 @@ class MarkdownParser {
             // block quote
             if (line.trimStart().startsWith(">") && indentOf(line) < 4) {
                 val inner = ArrayList<String>()
+                val q0 = i
                 while (i < lines.size) {
                     val l = lines[i]
                     if (isBlank(l)) break
@@ -246,14 +250,14 @@ class MarkdownParser {
                     } else break
                     i++
                 }
-                out.add(MdBlock.BlockQuote(parseBlocks(inner)))
+                out.add(MdBlock.BlockQuote(parseBlocks(inner, if (base < 0) -1 else base + q0)))
                 continue
             }
 
             // list
             val lm = reListMarker.find(line)
             if (lm != null && !reHr.matches(line)) {
-                i = parseList(lines, i, out)
+                i = parseList(lines, i, out, base)
                 continue
             }
 
@@ -318,7 +322,7 @@ class MarkdownParser {
         return out
     }
 
-    private fun parseList(lines: List<String>, start: Int, out: MutableList<MdBlock>): Int {
+    private fun parseList(lines: List<String>, start: Int, out: MutableList<MdBlock>, base: Int): Int {
         var i = start
         val first = reListMarker.find(lines[i])!!
         val ordered = first.groupValues[2].first().isDigit()
@@ -329,6 +333,7 @@ class MarkdownParser {
         var sawBlankBetween = false
 
         while (i < lines.size) {
+            val itemStart = i
             val m = reListMarker.find(lines[i]) ?: break
             if (reHr.matches(lines[i])) break
             val mk = m.groupValues[2]
@@ -367,7 +372,9 @@ class MarkdownParser {
                 if (t.startsWith("[ ] ") || t == "[ ]") { checked = false; itemLines[0] = t.drop(4) }
                 else if (t.startsWith("[x] ") || t.startsWith("[X] ") || t == "[x]" || t == "[X]") { checked = true; itemLines[0] = t.drop(4) }
             }
-            items.add(MdListItem(parseBlocks(itemLines), checked))
+            val itemLine = if (base < 0) -1 else base + itemStart
+            // the item's own lines are the document lines from itemStart on, so a nested list keeps its place
+            items.add(MdListItem(parseBlocks(itemLines, itemLine), checked, itemLine))
 
             if (pendingBlank > 0) {
                 // blank line between items: loose if another item of this list follows

@@ -46,7 +46,7 @@ sealed class MdItem {
      * (MdListItem.checked), and the flattener used to turn it into a bullet whose MARKER was the literal string
      * "[x] " - so a README's checklist previewed as punctuation instead of boxes. The pane draws a box now.
      */
-    data class Checkbox(val checked: Boolean, val pieces: List<MdPiece>, override val depth: Int, override val quote: Boolean = false) : MdItem()
+    data class Checkbox(val checked: Boolean, val pieces: List<MdPiece>, override val depth: Int, override val quote: Boolean = false, val line: Int = -1) : MdItem()
     data class TableRow(val cells: List<List<MdPiece>>, val header: Boolean, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
     data class Rule(override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
     /** The first lines of the document, drawn dimmed while the real model is being built. */
@@ -135,7 +135,7 @@ object MdFlatten {
                 if (item.checked != null) {
                     val head = item.blocks.firstOrNull()
                     val spans = if (head is MdBlock.Paragraph) pieces(head.spans) else emptyList()
-                    out.add(MdItem.Checkbox(item.checked == true, spans, depth, quote))
+                    out.add(MdItem.Checkbox(item.checked == true, spans, depth, quote, item.line))
                     walk(if (head is MdBlock.Paragraph) item.blocks.drop(1) else item.blocks, depth + 1, quote, out, docPath)
                     return@forEachIndexed
                 }

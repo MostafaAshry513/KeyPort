@@ -125,13 +125,14 @@ object MdPreviewView {
     }
 
     @Composable
-    fun Preview(display: MdDisplay, controller: Controller, onClose: (() -> Unit)? = null, onOpenLink: (String) -> Unit = {}) {
+    fun Preview(display: MdDisplay, controller: Controller, onClose: (() -> Unit)? = null, onOpenLink: (String) -> Unit = {},
+                onToggle: ((line: Int, checked: Boolean) -> Unit)? = null) {
         val state = rememberLazyListState()
         val scope = rememberCoroutineScope()
         SideEffect { controller.attach(state, scope, display.items.size) }
         Box(Modifier.fillMaxSize().background(Pal.bg)) {
             LazyColumn(state = state, modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                items(display.items.size, key = { it }) { i -> Item(display.items[i], onOpenLink) }
+                items(display.items.size, key = { it }) { i -> Item(display.items[i], onOpenLink, onToggle) }
                 if (display.placeholder) {
                     // Deliberate, not a blank pane: the top of the document is already readable and the
                     // line below says the rest is on its way.
@@ -152,7 +153,7 @@ object MdPreviewView {
         else this.padding(start = (it.depth * 10).dp)
 
     @Composable
-    private fun Item(it: MdItem, onOpenLink: (String) -> Unit) {
+    private fun Item(it: MdItem, onOpenLink: (String) -> Unit, onToggle: ((line: Int, checked: Boolean) -> Unit)? = null) {
         val fg = Pal.text
         when (it) {
             is MdItem.Heading -> Text(styled(it.pieces, onOpenLink), color = Pal.hi,
@@ -164,7 +165,10 @@ object MdPreviewView {
                 modifier = Modifier.fillMaxWidth().background(Pal.panel)
                     .padding(horizontal = 8.dp)
                     .padding(top = if (it.opensBlock) 8.dp else 0.dp, bottom = if (it.closesBlock) 8.dp else 0.dp))
-            is MdItem.Checkbox -> Row(Modifier.placed(it)) {
+            is MdItem.Checkbox -> Row(Modifier.placed(it).then(
+                // the box is the control, not the whole line: a tap on the text must still select it
+                if (onToggle != null && it.line >= 0) Modifier.clickable { onToggle(it.line, it.checked) } else Modifier
+            )) {
                 // a glyph rather than a drawn Box, so the state is in the accessibility tree as text and a row
                 // can read it: \u2611 checked, \u2610 unchecked
                 Text(if (it.checked) "\u2611 " else "\u2610 ", color = if (it.checked) Pal.hi else fg, fontSize = 14.sp)
