@@ -3415,12 +3415,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (force) { if (granted) toast("All-files access is on") else openAllFilesSettings(); return }
         if (!AllFilesAccess.shouldAsk(android.os.Build.VERSION.SDK_INT, granted, projectFsPath(), prefs.getBoolean("allfiles_asked", false))) return
         prefs.edit().putBoolean("allfiles_asked", true).apply()
-        android.app.AlertDialog.Builder(this)
+        // A DIALOG OWNS THE WINDOW WHILE IT IS UP, so keys go to it and not to dispatchKeyEvent - which is invisible
+        // unless it says so. Two lines bracket the interval a row can subtract, and a dialog that shows and never
+        // dismisses is the shape of a window that keeps the keyboard after the user is back in the editor.
+        showTrackedDialog("allfiles", android.app.AlertDialog.Builder(this)
             .setTitle("Allow all files access?")
             .setMessage(AllFilesAccess.ASK_MESSAGE)
             .setPositiveButton("Allow") { _, _ -> openAllFilesSettings() }
             .setNegativeButton("Not now", null)
-            .show()
+            .create())
     }
 
     private fun newPane(): TerminalPane = TerminalPane(this, vault, LocalShell.sizeSp(fontSize)).also { p ->
@@ -4229,12 +4232,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     /** A binary file is not dumped into a viewer unasked: confirm first. Cancel is the default (Enter on "Open anyway" needs a deliberate move). */
     private fun askBinary(name: String, open: () -> Unit) {
         runOnUiThread {
-            android.app.AlertDialog.Builder(this)
+            showTrackedDialog("binary", android.app.AlertDialog.Builder(this)
                 .setTitle("Binary file")
                 .setMessage("$name looks like a binary file (not text). Opening it shows unreadable characters. Open it in the read-only viewer anyway?")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Open anyway") { _, _ -> open() }
-                .show()
+                .create())
         }
     }
 
@@ -6764,8 +6767,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     /** A failed open stays on screen until dismissed (a toast is easy to miss) and says which file and why. */
     private fun openFailed(msg: String, uri: Uri, e: Throwable) {
         runCatching {
-            android.app.AlertDialog.Builder(this).setTitle("Cannot open file")
-                .setMessage("$msg\n\n${uri}\n(${e.javaClass.simpleName})").setPositiveButton("OK", null).show()
+            showTrackedDialog("openfail", android.app.AlertDialog.Builder(this).setTitle("Cannot open file")
+                .setMessage("$msg\n\n${uri}\n(${e.javaClass.simpleName})").setPositiveButton("OK", null).create())
         }.onFailure { toast(msg) }
     }
 
@@ -7177,6 +7180,38 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         outState.putBoolean("keyport.folderPickerOpen", folderPickerOpen)
         outState.putBoolean("keyport.filePickerOpen", filePickerOpen)
         outState.putBoolean("keyport.savePickerOpen", savePickerOpen)
+    }
+
+    /**
+     * WHETHER THIS WINDOW HAS THE INPUT FOCUS, SAID OUT LOUD. dispatchKeyEvent logs every key before any branch
+     * (dpad-key, :2570), so a chord that produces no line at all did not reach this activity - and until now nothing
+     * recorded the one fact that explains it: whether the app's window was focused at the time. A dialog left up, the
+     * system Settings screen opened from the ALLOW prompt, or any overlay that took the window shows here and nowhere
+     * else. Log only; nothing decides from it.
+     */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // ENOUGH TO PLACE IT IN A SEQUENCE. This fires on ordinary transitions too, so a bare focus=false among two
+        // hundred others decides nothing: the app's own focus, whether the panel and the terminal are on screen, how
+        // many dialogs are up and whether the editor view holds the focus are what turn the line into an interval.
+        android.util.Log.i("KeyPort", "window focus=$hasFocus focus=$focus panel=${if (panelVisible()) sidePanel.name.lowercase() else "none"} sidebar=${if (sidebar) 1 else 0} term=${if (termOpen) 1 else 0} dialogs=$dialogsUp edFocus=${editor?.hasFocus()}")
+    }
+
+    /**
+     * DIALOGS THAT OWN THE WINDOW, COUNTED. A dialog takes input focus while it is up, so keys go to it and not to
+     * dispatchKeyEvent - which is invisible unless something says so. Every dialog in this activity goes through here,
+     * so the count on the window line is the number of windows that could be holding the keyboard.
+     */
+    private var dialogsUp = 0
+
+    private fun showTrackedDialog(name: String, dlg: android.app.AlertDialog) {
+        dlg.setOnDismissListener {
+            dialogsUp = (dialogsUp - 1).coerceAtLeast(0)
+            android.util.Log.i("KeyPort", "dialog dismissed name=$name up=$dialogsUp")
+        }
+        dialogsUp++
+        android.util.Log.i("KeyPort", "dialog shown name=$name up=$dialogsUp")
+        dlg.show()
     }
 
     override fun onResume() {
