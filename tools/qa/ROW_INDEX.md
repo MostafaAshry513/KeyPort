@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 511 carry a guard, 260 derived, 251 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1658 rows below, 1186 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 458 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1661 rows below, 1189 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 458 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -866,19 +866,22 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-SNIPPET-KT | md_snippet_rows.sh | 177 | asserting | - | - | F15 |
 | MD-SNIPPET-KT | md_snippet_rows.sh | 180 | manual | - | - | F15 |
 | MD-SNIPPET-OPEN | md_snippet_rows.sh | 152 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 247 | manual | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 252 | asserting | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 263 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 265 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 274 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 279 | control | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 290 | control | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 292 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 219 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 230 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 232 | asserting | - | PY_ITEMS | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 234 | asserting | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 238 | manual | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 214 | asserting | - | - | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 221 | asserting | - | - | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 224 | manual | - | - | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 270 | manual | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 275 | asserting | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 286 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 288 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 297 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 302 | control | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 313 | control | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 315 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 242 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 253 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 255 | asserting | - | PY_ITEMS | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 257 | asserting | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 261 | manual | - | PY_ITEMS (proximity) | F15 |
 | MD-TASK-BOX | md_task_rows.sh | 117 | manual | - | - | F16 |
 | MD-TASK-BOX | md_task_rows.sh | 119 | asserting | - | - | F16 |
 | MD-TASK-FIXTURE | md_task_rows.sh | 73 | asserting | - | DEV_MD | F16 |

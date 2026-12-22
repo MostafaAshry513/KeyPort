@@ -201,6 +201,29 @@ else
   resn MD-SNIPPET-CONTROL "the same keystrokes where the language has no pack commit nothing" "ctrl.zzz could not be opened (the tree route did not reach it), so the control was not run. Not a product finding"
 fi
 
+# THE PLACEHOLDERS ARE LIVE, NOT FLATTENED TEXT. Before this feature the popup inserted the body with every placeholder
+# replaced by its default, so the user got "fun name(args): Unit {" and had to delete each default by hand. Now the first
+# stop is SELECTED when the body lands, so typing replaces it. That is the whole difference and it is measurable without
+# reading the popup: type "x" straight after the commit and the editor must read "fun x(args)..." - a build that inserted
+# flattened text has no selection, so the same keystroke appends and the line reads "fun name(args)x...".
+T1=0; open_fixture 'probe\.kt' 'class Probe' && T1=1
+if [ "$T1" = 1 ]; then
+  key enter; txt "fun"; sleep 1; texts md-tab-before >/dev/null
+  LANG_T=$(editor_lang md-tab-before)
+  if [ "$LANG_T" != "$KOTLIN_EXPECT" ]; then
+    res MD-SNIPPET-TABSTOP "a snippet picked from the popup leaves its placeholders live, so typing replaces the first default" 0 "WRONG FILE: the status line reads '$LANG_T' where this row means '$KOTLIN_EXPECT', so nothing is claimed about the popup here"
+  else
+    ctrl space; sleep 2
+    key enter; sleep 1
+    txt "x"; sleep 1; shot md-tab-after; texts md-tab-after >/dev/null
+    REPLACED=$(grep -o 'text="[^"]*fun x(args)[^"]*"' "$OUT/md-tab-after.xml" | head -1)
+    APPENDED=$(grep -o 'text="[^"]*fun name(args)[^"]*x[^"]*"' "$OUT/md-tab-after.xml" | head -1)
+    res MD-SNIPPET-TABSTOP "a snippet picked from the popup leaves its placeholders live: after 'fun' plus Ctrl+Space plus Enter in probe.kt (status line '$LANG_T'), typing 'x' replaces the first default - the editor carries '$REPLACED' (expect fun x(args)...). A build that inserted flattened text has no selection, so the same keystroke appends and the line reads '${APPENDED:-fun name(args)...x}'" $([ -n "$REPLACED" ] && [ -z "$APPENDED" ] && echo 1 || echo 0) "see md-tab-before.png md-tab-after.png; file: $LANG_T"
+  fi
+else
+  resn MD-SNIPPET-TABSTOP "a snippet picked from the popup leaves its placeholders live" "probe.kt could not be opened (the tree route did not reach it), so nothing was typed into a .kt file and nothing was measured. Not a product finding"
+fi
+
 # THE READER'S OWN POSITIVE CONTROL, BEFORE ANY READING OF .kt. Run 50895300957 came back "log line: none" for WORD and for
 # WORD-CTRL with two byte-identical screenshots, so the control passed for the wrong reason; run 50899229527 then gave the
 # python arm items=1 with h=0 and no child, while its own screenshot showed a drawn popup with one row ("all", "def all").

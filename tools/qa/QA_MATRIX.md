@@ -184,7 +184,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F12 git on the server: 57 ids, 79 emissions
 - F13 extra grammars: 11 ids, 11 emissions
 - F14 Python LSP: 12 ids, 41 emissions
-- F15 snippets with tab stops: 14 ids, 30 emissions
+- F15 snippets with tab stops: 15 ids, 33 emissions
 - F16 markdown preview: 17 ids, 20 emissions
 - F17 settings.json live apply: 5 ids, 9 emissions
 - F17b Settings panel and IME restore: 17 ids, 41 emissions
@@ -247,7 +247,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - md_ident_complete_rows.sh: 4 of 4 ids named
 - md_image_rows.sh: 5 of 5 ids named
 - md_link_rows.sh: 4 of 4 ids named
-- md_snippet_rows.sh: 7 of 7 ids named
+- md_snippet_rows.sh: 8 of 8 ids named
 - md_task_rows.sh: 4 of 4 ids named
 - paste_rows.sh: 4 of 4 ids named
 - persist_rows.sh: 3 of 3 ids named
@@ -300,5 +300,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 24 scripts emit ids no feature row touches at all (165 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, completion_ime_rows.sh, fold_mc_rows.sh, fold_open_probe.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 50 feature rows naming 707 ids in 1238 emissions; the scripts emit 976 ids in 1658 emissions, so 269 ids are named by no feature row and are listed by script above.
+Counted at this tree: 50 feature rows naming 708 ids in 1241 emissions; the scripts emit 977 ids in 1661 emissions, so 269 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->
