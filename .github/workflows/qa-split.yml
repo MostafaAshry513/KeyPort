@@ -148,9 +148,19 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
 
       # Only scripts with remote rows need this sshd (run_f01_f22.sh, split_rows.sh); local-only scripts skip the install.
+      - name: Does this script open an ssh session?
+        id: sshneed
+        run: |
+          # THE TEST IS WHAT THE SCRIPT CONTAINS, NOT A LIST SOMEBODY REMEMBERS. merged_flip_rows.sh is nine rows on
+          # /sdcard/Documents/kpproj/sp.py and opens no ssh session, but it inherited this setup step, and a failure in
+          # the fixture stopped a row that never touched it (run 50969172602). A deny list is right until someone adds a
+          # script; the script and the includes it sources are the fact, so they are what is read here.
+          f="tools/qa/${{ inputs.script || 'split_rows.sh' }}"
+          hits=$( { grep -hE 'sshkey\.inc\.sh|ssh +[^ ]|sftp|/home/qa|sudo -u qa' "$f"; for i in $(grep -ohE 'lib/[A-Za-z0-9_]+\.inc\.sh' "$f" | sort -u); do grep -hE 'ssh +[^ ]|sftp|/home/qa|sudo -u qa' "tools/qa/$i"; done; } 2>/dev/null | wc -l )
+          echo "ssh need: $hits line(s) in $f and the includes it sources name an ssh or sftp call"
+          echo "need=$([ "$hits" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - name: Throwaway sshd for the remote split rows (runner only, never the user's VPS)
-        if: >-
-          !contains(fromJSON('["fold_rows.sh","landscape_rows.sh","pty_rows.sh","qa_features.sh","qa_touch.sh","r15a_rows.sh","r16_rows.sh","caret_rows.sh"]'), inputs.script || 'split_rows.sh')
+        if: steps.sshneed.outputs.need == 'true'
         run: |
           sudo apt-get install -y -qq openssh-server || { sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server; }
           sudo useradd -m -s /bin/bash qa && echo 'qa:qa-test-pass' | sudo chpasswd
@@ -185,6 +195,10 @@ jobs:
           rm -rf "$kd"
           echo "fixture: qa exists, /home/qa/.ssh exists, and a throwaway key logged in as qa on 127.0.0.1:22"
 
+      - name: No sshd for a script that does not use ssh
+        if: steps.sshneed.outputs.need != 'true'
+        run: |
+          echo "sshd setup skipped: ${{ inputs.script || 'split_rows.sh' }} and the includes it sources contain no ssh or sftp call, so no row in it can reach a server - the fixture would have been one nothing used"
       - name: AVD cache
         uses: actions/cache@v4
         id: avd-cache

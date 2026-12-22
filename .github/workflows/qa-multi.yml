@@ -315,9 +315,19 @@ jobs:
       # happened to be local when someone wrote it - land_keyboard_flow.sh was local-only and missing, so every dispatch
       # of it paid for an sshd it never used. Adding a script is a one-word edit by the person writing it, on the line
       # below, and a script that is NOT on the list must have a remote row or it is paying for nothing.
+      - name: Does this script open an ssh session?
+        id: sshneed
+        run: |
+          # THE TEST IS WHAT THE SCRIPT CONTAINS, NOT A LIST SOMEBODY REMEMBERS. merged_flip_rows.sh is nine rows on
+          # /sdcard/Documents/kpproj/sp.py and opens no ssh session, but it inherited this setup step, and a failure in
+          # the fixture stopped a row that never touched it (run 50969172602). A deny list is right until someone adds a
+          # script; the script and the includes it sources are the fact, so they are what is read here.
+          f="tools/qa/${{ matrix.script }}"
+          hits=$( { grep -hE 'sshkey\.inc\.sh|ssh +[^ ]|sftp|/home/qa|sudo -u qa' "$f"; for i in $(grep -ohE 'lib/[A-Za-z0-9_]+\.inc\.sh' "$f" | sort -u); do grep -hE 'ssh +[^ ]|sftp|/home/qa|sudo -u qa' "tools/qa/$i"; done; } 2>/dev/null | wc -l )
+          echo "ssh need: $hits line(s) in $f and the includes it sources name an ssh or sftp call"
+          echo "need=$([ "$hits" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - name: Throwaway sshd for the remote split rows (runner only, never the user's VPS)
-        if: >-
-          !contains(fromJSON('["fold_rows.sh","landscape_rows.sh","pty_rows.sh","qa_features.sh","qa_touch.sh","r15a_rows.sh","r16_rows.sh","tree_rows.sh","fold_mc_rows.sh","f13_grammar_rows.sh","pty_resize_rows.sh","ux1_rows.sh","term_chords_rows.sh","term_scroll_rows.sh","term_jobs_rows.sh","term_applets_rows.sh","term_run_local_rows.sh","term_zoom_rows.sh","stack_restore_rows.sh","caret_rows.sh","r07_rows.sh","land_keyboard_flow.sh","picker_guard_rows.sh","reopen_rows.sh","revert_rows.sh"]'), matrix.script)
+        if: steps.sshneed.outputs.need == 'true'
         run: |
           # EVERY COMMAND THAT CAN WAIT IS BOUNDED. Job 151185608348 sat in this step for 50 minutes and produced
           # nothing; an unbounded install is how a setup step becomes an outage.
@@ -360,6 +370,10 @@ jobs:
           rm -rf "$kd"
           echo "fixture: qa exists, /home/qa/.ssh exists, and a throwaway key logged in as qa on 127.0.0.1:22"
 
+      - name: No sshd for a script that does not use ssh
+        if: steps.sshneed.outputs.need != 'true'
+        run: |
+          echo "sshd setup skipped: ${{ matrix.script }} and the includes it sources contain no ssh or sftp call, so no row in it can reach a server - the fixture would have been one nothing used"
       - name: AVD cache
         uses: actions/cache@v4
         id: avd-cache
