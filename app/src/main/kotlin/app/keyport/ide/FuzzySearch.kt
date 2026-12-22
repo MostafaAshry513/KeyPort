@@ -40,6 +40,39 @@ object FuzzySearch {
 
     fun score(query: String, candidate: String): Int? = match(query, candidate)?.first
 
+    /**
+     * The order quick-open starts in when nothing has been typed yet: the files this session has been in, most recent
+     * first, then the rest of the folder in the order the scan published them.
+     *
+     * WHY. Ctrl+P with an empty query used to list the first few paths the folder scan produced, so the top row was
+     * whichever file the scanner reached first and Enter opened it. The list looked like a suggestion and was really an
+     * arbitrary slice. A user opens the chord to get back to the file they were just in, and that file is knowable: the
+     * app already records it.
+     *
+     * [recent] is in path form, most recent first. Paths that are no longer in [paths] are skipped - a file deleted or
+     * outside this folder must not hold a row - and a path named twice keeps its most recent place. Returns indices into
+     * [paths], at most [limit] of them.
+     */
+    fun recentFirst(paths: List<String>, recent: List<String>, limit: Int = 8): List<Int> {
+        if (limit <= 0) return emptyList()
+        val byPath = HashMap<String, Int>(paths.size)
+        for (i in paths.indices) byPath.putIfAbsent(paths[i], i)
+        val out = ArrayList<Int>(minOf(limit, paths.size))
+        val seen = HashSet<Int>()
+        for (r in recent) {
+            val i = byPath[r] ?: continue
+            if (!seen.add(i)) continue
+            out.add(i)
+            if (out.size == limit) return out
+        }
+        for (i in paths.indices) {
+            if (i in seen) continue
+            out.add(i)
+            if (out.size == limit) break
+        }
+        return out
+    }
+
     /** Returns (score, positions) or null when query is not a subsequence. */
     fun match(query: String, candidate: String): Pair<Int, List<Int>>? {
         val full = matchCore(query, candidate) ?: return null

@@ -4085,7 +4085,13 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             PalMode.FILES -> {
                 val ws = workspace
                 if (ws != null && ws.files !== filesSrc) { filesSrc = ws.files; filePaths = ws.files.map { it.path } }
-                matches = if (ws == null) emptyList() else FuzzySearch.filter(query, filePaths, 8).map { ws.files[it.index] }
+                // AN EMPTY QUERY IS NOT A SEARCH, IT IS "THE FILE I WAS JUST IN". A blank query used to take the first
+                // eight paths the scan published, so Enter opened whichever file the scanner reached first and the list
+                // read as a suggestion it was not. The session's own recent files come first, in the order they were
+                // opened, and the scan order fills the rest - see FuzzySearch.recentFirst.
+                matches = if (ws == null) emptyList() else if (query.isBlank())
+                    FuzzySearch.recentFirst(filePaths, recentPathsIn(ws)).map { ws.files[it] }
+                else FuzzySearch.filter(query, filePaths, 8).map { ws.files[it.index] }
                 palRows = matches.map { e -> PRow(e.path) { openUri(e.uri) } }
             }
             PalMode.COMMANDS -> {
@@ -6474,6 +6480,38 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (i < 0) return
         if (new != null) l[i] = new.toString() else l.removeAt(i)
         prefs.edit().putString("recent_files", l.joinToString("\n")).apply()
+    }
+
+    /**
+     * The recent files that are in [ws], most recent first, as the workspace spells their paths.
+     *
+     * The store holds URIs and the quick-open list holds workspace paths, so the two are joined here rather than by
+     * string surgery at the call site: a URI is matched whole first, and a document-provider URI is then matched on the
+     * path it carries, because the same file can be reached through either. Anything that does not resolve inside this
+     * folder is dropped - a recent file from another folder is not a row in this one.
+     */
+    private var recentSrc: List<Entry>? = null
+    private var recentStored: String? = null
+    private var recentPathCache: List<String> = emptyList()
+    private fun recentPathsIn(ws: Workspace): List<String> {
+        val raw = prefs.getString("recent_files", null).orEmpty()
+        // CACHED, BECAUSE THIS RUNS ON EVERY KEYSTROKE THAT LEAVES THE QUERY EMPTY. The cache is keyed on both the scan
+        // result and the stored list: the file list moving means the paths changed, and the stored list moving means the
+        // order did - opening a file and pressing Ctrl+P again has to show that file on top.
+        if (ws.files === recentSrc && raw == recentStored) return recentPathCache
+        val stored = raw.split("\n").filter { it.isNotBlank() }
+        val byUri = HashMap<String, String>(ws.files.size)
+        for (f in ws.files) byUri.putIfAbsent(f.uri.toString(), f.path)
+        val out = ArrayList<String>(stored.size)
+        for (s in stored) {
+            val direct = byUri[s]
+            if (direct != null) { out.add(direct); continue }
+            val p = Uri.parse(s).path ?: continue
+            val hit = ws.files.firstOrNull { f -> f.path == p || p.endsWith("/" + f.path) } ?: continue
+            out.add(hit.path)
+        }
+        recentSrc = ws.files; recentStored = raw; recentPathCache = out
+        return out
     }
 
     private fun recentNames(): List<String> =
