@@ -190,7 +190,14 @@ jobs:
       - name: Fail on any FAIL row
         if: always()
         run: |
+          # A GATE GREEN OVER A SUITE THAT MEASURED NOTHING IS THE SAME LIE AS A GREEN STEP OVER A RED SCRIPT. The row
+          # grep below is false when the ledger is absent, so a suite that exited 0 and wrote no results.md left this
+          # gate green with nothing behind it. The ledger is its own condition, before the rows and before the exit
+          # codes: no ledger is not "no FAIL rows", it is no verdict at all.
           rc=0
+          for d in features touch pty e2e; do
+            [ -f "gate-out/$d/results.md" ] || { echo "::error::gate-out/$d/results.md was never written, so that suite's verdict does not exist"; rc=1; }
+          done
           for d in features touch pty e2e; do
             if grep -q '| FAIL |' "gate-out/$d/results.md" 2>/dev/null; then echo "FAIL rows in $d:"; grep '| FAIL |' "gate-out/$d/results.md"; rc=1; fi
           done
@@ -307,7 +314,14 @@ jobs:
       - name: Fail on any FAIL row
         if: always()
         run: |
+          # A GATE GREEN OVER A SUITE THAT MEASURED NOTHING IS THE SAME LIE AS A GREEN STEP OVER A RED SCRIPT. The row
+          # grep below is false when the ledger is absent, so a suite that exited 0 and wrote no results.md left this
+          # gate green with nothing behind it. The ledger is its own condition, before the rows and before the exit
+          # codes: no ledger is not "no FAIL rows", it is no verdict at all.
           rc=0
+          for d in landscape fold; do
+            [ -f "gate-out/$d/results.md" ] || { echo "::error::gate-out/$d/results.md was never written, so that suite's verdict does not exist"; rc=1; }
+          done
           for d in landscape fold; do
             if grep -q '| FAIL |' "gate-out/$d/results.md" 2>/dev/null; then echo "FAIL rows in $d:"; grep '| FAIL |' "gate-out/$d/results.md"; rc=1; fi
           done
