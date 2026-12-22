@@ -48,16 +48,30 @@ object EditOps {
         return true
     }
 
-    /** Wraps the selected lines in block delimiters, or takes them out when they are already wrapped. One undo step. */
+    /**
+     * Wraps the selected lines in block delimiters, or takes them out when they are already wrapped. One undo step.
+     *
+     * A SELECTION THAT IS ONLY HALF WRAPPED GOES ONE WAY AND ONLY ONE WAY: it becomes fully wrapped. The two ends are
+     * handled separately - an opener is added only when the first selected line has none, and a closer only when the
+     * last has none - so a selection whose first line already carries `<!--` gets the closer it is missing instead of a
+     * second opener in front of the first. Taking markers out happens only when both ends are present, which is the
+     * only state the row can be sure is a wrap it made.
+     *
+     * WHAT THIS CANNOT TELL. A line that merely begins with the marker as text - `<!--` inside a Markdown code fence,
+     * an HTML example in a document about HTML - is indistinguishable from a wrapped line here, because the file's text
+     * is all there is to read: this works on lines, not on a parse tree. Such a line is treated as wrapped and its
+     * markers are removed. Naming it is the honest option; pretending the check is a parser is not.
+     */
     private fun toggleBlock(ed: CodeEditor, open: String, close: String): Boolean {
         val (a, b) = ed.range()
         val t = ed.text
         val first = t.getLineString(a)
         val last = t.getLineString(b)
         val indent = first.length - first.trimStart().length
-        val wrapped = first.trimStart().startsWith(open) && last.trimEnd().endsWith(close)
+        val hasOpen = first.trimStart().startsWith(open)
+        val hasClose = last.trimEnd().endsWith(close)
         t.beginBatchEdit()
-        if (wrapped) {
+        if (hasOpen && hasClose) {
             val i = first.indexOf(open)
             if (i >= 0) {
                 val after = if (i + open.length < first.length && first[i + open.length] == ' ') i + open.length + 1 else i + open.length
@@ -70,8 +84,8 @@ object EditOps {
                 t.delete(b, from, b, j + close.length)
             }
         } else {
-            t.insert(a, indent, open)
-            t.insert(b, t.getColumnCount(b), close)
+            if (!hasOpen) t.insert(a, indent, open)
+            if (!hasClose) t.insert(b, t.getColumnCount(b), close)
         }
         t.endBatchEdit()
         return true
