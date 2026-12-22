@@ -170,15 +170,20 @@ jobs:
           # would run with. A listener proves nothing here - the hosted runner runs its own sshd on 22.
           id qa || { echo "fixture: the qa account does not exist after the setup step" >&2; exit 1; }
           test -d /home/qa/.ssh || { echo "fixture: /home/qa/.ssh is missing after the setup step" >&2; exit 1; }
-          # THE DAEMON'S EFFECTIVE CONFIG IS THE WITNESS, NOT ITS LOG. On a hosted runner the machine's own sshd holds
-          # port 22, so the throwaway one cannot bind, and its log then carries the bind failure and nothing about the
-          # qa account: an assert on that log reds on correct work (run 50969172602, step "Throwaway sshd for the remote
-          # split rows"). r11a_partial's ENV-SSHD cell already says the account, its .ssh and the config are the
-          # witnesses here. -T dumps the configuration the daemon would run with, and it needs no socket to do it.
-          sshd_t=$(sudo /usr/sbin/sshd -T 2>/dev/null) || { echo "fixture: sshd -T could not dump the configuration, so nothing here says the qa fixture is configured" >&2; exit 1; }
-          printf '%s\n' "$sshd_t" | grep -qi '^passwordauthentication yes' || { echo "fixture: the sshd configuration does not allow password authentication, so the qa fixture cannot log in" >&2; exit 1; }
-          printf '%s\n' "$sshd_t" | grep -qi '^kexalgorithms .*diffie-hellman-group14-sha1' || { echo "fixture: the sshd configuration does not offer diffie-hellman-group14-sha1, which the app's SSH library needs" >&2; exit 1; }
-          echo "fixture: qa exists, /home/qa/.ssh exists, sshd -T allows password authentication and the older kex"
+          # THE FIXTURE IS PROVEN THE WAY THE ROWS USE IT, NOT BY A CONFIG TERM. lib/env_precondition.inc.sh removed a
+          # `sshd -T | grep passwordauthentication yes` probe for cause: Ubuntu's sshd_config includes the drop-ins near
+          # the top and the first value wins, so a drop-in saying PasswordAuthentication no beats the sed below it. Run
+          # 50773545175 read "effective passwordauthentication 0" and the whole partial lane went blind, while the same
+          # run logged "Accepted publickey for qa" and its rows passed. What the rows need is a key: a throwaway ed25519
+          # authorized for qa the way lib/sshkey.inc.sh authorizes the app's, a BatchMode login on 127.0.0.1:22, and the
+          # key removed again. That is the replacement that file wrote, used here rather than a second opinion about it.
+          kd=$(mktemp -d)
+          ssh-keygen -q -t ed25519 -N '' -f "$kd/id" >/dev/null 2>&1 || { echo "fixture: ssh-keygen could not make the throwaway key, so the key channel every remote row uses cannot be proven from here" >&2; rm -rf "$kd"; exit 1; }
+          sudo -u qa tee -a /home/qa/.ssh/authorized_keys < "$kd/id.pub" >/dev/null || { echo "fixture: the throwaway key could not be authorized for qa, so the key channel every remote row uses is broken" >&2; rm -rf "$kd"; exit 1; }
+          ssh -i "$kd/id" -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 qa@127.0.0.1 'id -un' 2>/dev/null | grep -qx qa || { echo "fixture: a throwaway key authorized for qa did not log in as qa on 127.0.0.1:22 - the channel every remote row uses" >&2; sudo -u qa sed -i "\|$(cut -d' ' -f2 "$kd/id.pub" 2>/dev/null)|d" /home/qa/.ssh/authorized_keys 2>/dev/null; rm -rf "$kd"; exit 1; }
+          sudo -u qa sed -i "\|$(cut -d' ' -f2 "$kd/id.pub" 2>/dev/null)|d" /home/qa/.ssh/authorized_keys 2>/dev/null
+          rm -rf "$kd"
+          echo "fixture: qa exists, /home/qa/.ssh exists, and a throwaway key logged in as qa on 127.0.0.1:22"
 
       - name: AVD cache
         uses: actions/cache@v4
