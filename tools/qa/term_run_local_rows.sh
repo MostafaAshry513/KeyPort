@@ -101,6 +101,7 @@ adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | 
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
+adb shell pm clear $PKG >/dev/null 2>&1 || true
 adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 12
 for i in 1 2 3; do adb shell input tap 400 600; sleep 1; done
 
@@ -149,6 +150,10 @@ _anr_tap_text "$OUT/tl-open.xml" '^kp_run\.sh$' || {
 }
 sleep 4; dump tl-open >/dev/null || open_failed "no dump after tapping kp_run.sh in the picker"
 grep -q 'kp_run\.sh' "$OUT/tl-open.xml" || open_failed "the picker was tapped but the editor shows no kp_run.sh tab (tl-open.xml)"
+# THE BUFFER IS THE ROW'S OWN OR IT IS NO MEASUREMENT. The app writes a dirty buffer back over the file it opened,
+# so a fixture pushed to /sdcard/Download can be replaced by whatever the app was carrying before the run. The editor
+# must read the fixture the row pushed, or the row is measuring a file it does not control.
+grep -q "echo RUN-V1" "$OUT/tl-open.xml" || open_failed "the editor opened kp_run.sh but its buffer does not read echo RUN-V1, so the app is carrying a buffer it did not take from the pushed fixture (tl-open.xml)"
 
 # THE TERMINAL HAS TO EXIST BEFORE THE RUN, and the shell is created when the panel is opened and focused (Ctrl+J,
 # togglePanel at MainActivity.kt:3104). The panel is then closed again so the keyboard is back in the editor: the run
