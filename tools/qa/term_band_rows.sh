@@ -43,19 +43,12 @@ adb shell settings put global animator_duration_scale 0
 dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 layout() { grep -o 'layout [^"]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1; }
 alive() { $ADB shell pidof $PKG >/dev/null; }
-# A ROW THAT EXPECTS THE APP TO DIE MUST NOT READ THAT DEATH AS ITS OWN FAILURE. The exemption is the same one every
-# other emitter carries (accept_rows.sh:63, :78): ROW_EXPECT_DEAD=1 skips the liveness and crash checks entirely, because
-# a row measuring a deliberate death cannot tell it from its own measurement breaking. The emitter guard reds a private
-# emitter that checks get-state/alive/crashed without it, and it was right to.
-res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
-  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif $ADB get-state >/dev/null 2>&1; then
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
-# A ROW THAT CANNOT MEASURE SAYS SO. Every refusal below names the precondition it could not meet, because a red here
-# has to be distinguishable from a build that simply has no band.
-resn() { echo "| $1 | $2 | NO-SIGNAL | $4 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL $4"; row_window_close; }
+# THE EMITTERS ARE THE SHARED ONES, NOT A COPY. res and resn are lib/row_cells.inc.sh's and lib/rows.inc.sh's: a private
+# copy is a second place for the ROW_EXPECT_DEAD exemption, the INPUT_REFUSED_WHY guard and the freshness guard to fall out
+# of - which is exactly what happened when this row first shipped, and the plain-copies budget says a new copy costs a
+# reviewed line. rows.inc.sh's resn takes both the 3-argument and the 4-argument form, so the call sites here are unchanged.
+. "$(dirname "$0")/lib/row_cells.inc.sh"
+. "$(dirname "$0")/lib/rows.inc.sh"
 
 # --- preconditions ----------------------------------------------------------------------------------------------------
 adb shell settings put system accelerometer_rotation 0
