@@ -2658,6 +2658,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     KeyEvent.KEYCODE_W -> { closeActive(); return true }
                     KeyEvent.KEYCODE_T -> if (shift) { reopenClosed(); return true }
                     KeyEvent.KEYCODE_TAB -> { switchBy(if (shift) -1 else 1); return true }
+                    // CTRL+SHIFT+Z IS edit.redo AND IT RAN undo. The vendored editor's Ctrl handler has
+                    // `case KEYCODE_Z -> editor.undo()` with no shift check (sora-editor .../EditorKeyEventHandler.java:473),
+                    // so the chord bound to edit.redo undid the user's last edit. Shift is answered here; plain Ctrl+Z is
+                    // left to fall through to that same handler, which is where undo lives.
+                    KeyEvent.KEYCODE_Z -> if (shift && focus == Focus.EDITOR) { editor?.redo(); return true }
                     // CTRL+Y AND CTRL+SHIFT+Y WERE BOUND, LISTED, AND DEAD. Neither had a case anywhere in the app: Ctrl+Y
                     // is edit.redo and Ctrl+Shift+Y is lsp.typeDefinition in the DEFAULTS table, and a default single-chord
                     // binding never reaches the keymap dispatcher (see reloadKeymap), so the table entry was the only place
