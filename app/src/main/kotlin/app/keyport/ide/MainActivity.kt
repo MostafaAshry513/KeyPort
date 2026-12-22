@@ -6684,7 +6684,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             val verdict = if (adoptBaseline) ExternalChange.Verdict.SAVE
                 else ExternalChange.decide(recordedHash, recordedSize, recordedMtime, currentHash, currentSize, diskNow,
                     recordedFileLength, diskLength)
-            if (verdict != ExternalChange.Verdict.SAVE && !doc.overwriteArmed) {
+            // THE ARM IS READ ONCE, HERE, AND CARRIED INTO THE OK LINE. It decides whether the guard is consulted at all,
+            // so a save that went through armed has to say so - otherwise "the guard let it through" and "the guard was
+            // never asked" are the same reading, which is exactly the ambiguity a reproduced overwrite ran into.
+            val armedAtGuard = doc.overwriteArmed
+            if (verdict != ExternalChange.Verdict.SAVE && !armedAtGuard) {
                 // The whole refusal on one line: the two mtimes, the two hashes and the two sizes, so the next refusal
                 // can be diagnosed from the log alone rather than from a re-run.
                 if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, LspOutcome.save("refused", doc.name, uri.toString(), text.length, text.hashCode()) +
@@ -6751,9 +6755,20 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     // read. Nothing decides from wroteMtime2.
                     if (lspLogEnabled) handler.postDelayed({
                         val wroteMtime2 = diskMtimeOf(uri)
+                        // THE OK LINE CARRIES WHAT THE REFUSAL LINE CARRIES. It used to print the stamps and the hash it
+                        // wrote and nothing about the decision, so a save that went through could not say which branch
+                        // allowed it - and the case that matters most, a write that lands, was the least instrumented
+                        // line in the save path. verdict= is the branch, armed= says whether the guard was consulted at
+                        // all, read= says whether the file was re-read, and the two hash/size/length pairs are what the
+                        // branch compared.
                         android.util.Log.i(LspOutcome.TAG, "op=save result=ok file=" + doc.name +
-                            " bytes=" + bytes.size + " uri=" + uri + " recordedMtime=" + recordedMtime +
-                            " diskMtime=" + diskNow + " wroteMtime=" + wroteMtime + " wroteMtime2=" + wroteMtime2 +
+                            " bytes=" + bytes.size + " uri=" + uri + " verdict=" + verdict.name.lowercase() +
+                            " armed=" + armedAtGuard + " read=" + (if (currentBytes != null) "ok" else "none") +
+                            " recordedMtime=" + recordedMtime + " diskMtime=" + diskNow +
+                            " wroteMtime=" + wroteMtime + " wroteMtime2=" + wroteMtime2 +
+                            " recordedHash=" + (recordedHash ?: "unknown") + " diskHash=" + (currentHash ?: "unknown") +
+                            " recordedSize=" + recordedSize + " diskSize=" + (if (currentBytes != null) currentSize.toString() else "unknown") +
+                            " recordedFileLength=" + recordedFileLength + " diskFileLength=" + diskLength +
                             " wroteHash=" + doc.contentHash)
                     }, 2000L)
                     if (converted) { doc.enc = usedInfo; toast("Saved ${doc.name} as UTF-8: ${info.charset} cannot hold some characters") }
