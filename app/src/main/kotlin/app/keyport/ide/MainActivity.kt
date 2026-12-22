@@ -2650,6 +2650,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     KeyEvent.KEYCODE_W -> { closeActive(); return true }
                     KeyEvent.KEYCODE_T -> if (shift) { reopenClosed(); return true }
                     KeyEvent.KEYCODE_TAB -> { switchBy(if (shift) -1 else 1); return true }
+                    // CTRL+Y AND CTRL+SHIFT+Y WERE BOUND, LISTED, AND DEAD. Neither had a case anywhere in the app: Ctrl+Y
+                    // is edit.redo and Ctrl+Shift+Y is lsp.typeDefinition in the DEFAULTS table, and a default single-chord
+                    // binding never reaches the keymap dispatcher (see reloadKeymap), so the table entry was the only place
+                    // they existed. Both call what their Cmd calls, so the chord and the palette are one path.
+                    KeyEvent.KEYCODE_Y -> if (focus == Focus.EDITOR) { if (shift) lspTypeDefinition() else editor?.redo(); return true }
                 }
             }
             if (alt && !ctrl && focus == Focus.EDITOR) {
