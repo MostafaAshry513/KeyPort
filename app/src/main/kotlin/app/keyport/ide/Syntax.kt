@@ -41,6 +41,13 @@ object Syntax {
         "hpp" to "source.cpp", "hh" to "source.cpp", "hxx" to "source.cpp", "h++" to "source.cpp", "ino" to "source.cpp",
         "go" to "source.go", "rs" to "source.rust",
         "ts" to "source.ts", "mts" to "source.ts", "cts" to "source.ts",
+        // REACT FILES GET THEIR BASE LANGUAGE. A .tsx file opened as plain text because nothing mapped the extension:
+        // the TypeScript and JavaScript grammars shipped, but not the two React ones, and the only React grammar in
+        // vscode's tree is a separate TypeScriptReact.tmLanguage.json with its own dependency on source.ts. Until that
+        // asset is vendored, tsx is coloured by the TypeScript grammar and jsx by the JavaScript one - the script half of
+        // the file is right, the tags are only partly scoped - which is a coloured file instead of a grey one. The outline
+        // already treats them as js (SymbolOutline.languageFor), and the status line names the base language.
+        "tsx" to "source.ts", "jsx" to "source.js",
         "yaml" to "source.yaml", "yml" to "source.yaml", "toml" to "source.toml",
         "sql" to "source.sql", "dockerfile" to "source.dockerfile",
         "sh" to "source.shell", "bash" to "source.shell", "zsh" to "source.shell",
