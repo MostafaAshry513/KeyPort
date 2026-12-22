@@ -40,6 +40,21 @@ node_text() { dump "$1" >/dev/null; text_attrs_node "$OUT/$1.xml" app.keyport.id
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0); }
 runs_ls() { adb shell "run-as $PKG ls files/run 2>&1" | tr -d '\r'; }
 runs_n()  { runs_ls | grep -c 'kp_run\.sh'; }
+# THE VERDICT IS THE FILE'S CONTENT, NOT THE NUMBER OF NAMES. runCurrentFile writes the buffer into
+# files/run/<hash>_kp_run.sh, and the name is derived from the document - so the same document always writes the same
+# name, a second run overwrites it, and a count of names passes once per install and reads FAIL forever after while the
+# key works. The counts stay in the cell as evidence; the verdict asks whether any file there holds the buffer the row
+# pushed.
+runs_files() { runs_ls | grep 'kp_run\.sh$'; }
+runs_hit() {
+  local f
+  for f in $(runs_files); do
+    if [ "$(adb shell "run-as $PKG cat files/run/$f" 2>/dev/null | tr -d '\r')" = "echo RUN-V1" ]; then
+      printf '%s' "$f"; return 0
+    fi
+  done
+  return 1
+}
 adb wait-for-device
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
@@ -86,12 +101,13 @@ BEFORE=$(runs_n)
 markl
 key $F5; sleep 6
 AFTER=$(runs_n)
+HIT=$(runs_hit)
 SAID=$(tail -n +$((LOGMARK + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -cE 'runner\.none|term: handoff start')
 ctrl j; sleep 3
 V=$(node_text f5-v1)
-res TERM-F5-LOCAL "the F5 key on a local .sh reaches runCurrentFile (key sent: adb shell input keyevent $F5): the buffer is written into files/run before anything is handed to a terminal, so a new file there is proof the key got that far" \
-  $([ "$AFTER" -gt "$BEFORE" ] && echo 1 || echo 0) \
-  "files/run held $BEFORE kp_run.sh file(s) before the key and $AFTER after it; the app's own log after the key carries $SAID line(s) matching 'runner.none' or 'term: handoff start' (0 is what a swallowed key leaves, and it is what run 1020445b's hand run found beside 'dpad-key code=131'); the terminal pane read '${V:-nothing}' (information, not this row's verdict - TERM-RUN-LOCAL judges the run itself through the palette command that reaches it); f5-v1.xml"
+res TERM-F5-LOCAL "the F5 key on a local .sh reaches runCurrentFile (key sent: adb shell input keyevent $F5): the buffer is written into files/run before anything is handed to a terminal, so a file there whose bytes are the buffer is proof the key got that far - judged by content, not by how many names are present, because the name is derived from the document and a second run overwrites it" \
+  $([ -n "$HIT" ] && echo 1 || echo 0) \
+  "the file carrying the buffer was '${HIT:-none}'; files/run held $BEFORE kp_run.sh file(s) before the key and $AFTER after it (information, not this row's verdict); the app's own log after the key carries $SAID line(s) matching 'runner.none' or 'term: handoff start' (0 is what a swallowed key leaves, and it is what run 1020445b's hand run found beside 'dpad-key code=131'); the terminal pane read '${V:-nothing}' (information, not this row's verdict - TERM-RUN-LOCAL judges the run itself through the palette command that reaches it); f5-v1.xml"
 kill $LCPID 2>/dev/null
 echo; cat "$OUT/results.md"; echo "results: $OUT/results.md"
 grep -q "| FAIL |" "$OUT/results.md" && exit 1
