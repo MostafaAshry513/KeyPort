@@ -394,12 +394,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var preview by mutableStateOf<MdDisplay?>(null)
     // Parses and flattens off the UI thread; the lambda is the hop back to it.
     private val previewLoader = MdPreview.Loader(mainPost = { runOnUiThread(it) })
-    /** the document the pane is drawing, so a tick can refuse when the editor has moved to another tab */
+    /**
+     * The document the pane is drawing. Two features read it: a tick refuses when the editor has moved to another
+     * tab, and closing the pane records the position against this document rather than against the pane.
+     *
+     * It is declared once. The two branches that added it landed in the same batch and each carried its own copy,
+     * so main had it twice - a conflicting declaration, which is a compile error rather than a shadowing bug.
+     */
     private var previewDoc: Doc? = null
     // Scroll handle for the preview's lazy list, which owns its own scroll state.
     private val previewCtl = MdPreviewView.Controller()
-    /** the document the pane is drawing, so the position it is left at is recorded against that document */
-    private var previewDoc: Doc? = null
     /** where each document was last left in the pane: the tab remembers, so a second tab never inherits it */
     private val previewTop = HashMap<String, Int>()
 
