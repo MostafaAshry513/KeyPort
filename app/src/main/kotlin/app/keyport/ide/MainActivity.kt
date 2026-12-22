@@ -4490,8 +4490,17 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     }
 
     private fun lspPython(op: String, f: (LspClient, LspFeatures, String, Int, Int, String, Doc) -> Unit) {
-        val doc = docs.getOrNull(active) ?: return
-        val ed = editor ?: return
+        // A LANGUAGE COMMAND THAT CANNOT RUN SAYS SO ON THE OP CHANNEL. These two returns were silent, so a chord that
+        // reached the command with no document or no editor attached left no trace at all: the row saw no op= line and
+        // read it as a client failure or as a dead key, and both are wrong. Same shape as the dead Ctrl+Shift+Y.
+        val doc = docs.getOrNull(active) ?: run {
+            if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, "op=$op result=nodoc active=$active docs=${docs.size}")
+            return
+        }
+        val ed = editor ?: run {
+            if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, "op=$op result=noeditor doc=${doc.name}")
+            return
+        }
         val line = ed.cursor.leftLine
         val col = ed.cursor.leftColumn
         val text = doc.content.toString()
