@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 512 carry a guard, 261 derived, 251 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1685 rows below, 1362 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1693 rows below, 1370 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -174,6 +174,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BRACKET-SOFTKEY-HAND | bracket_rows.sh | 310 | manual | - | - | - |
 | BRACKET-SURROUND | bracket_rows.sh | 275 | asserting | - | - | - |
 | CARET-READY | caret_rows.sh | 477 | asserting | - | ED00 (proximity; the row reads ANRROW) | F08 |
+| CLOBBER-CTRL | clobber_rows.sh | 109 | control | - | - | F19 |
+| CLOBBER-CTRL | clobber_rows.sh | 120 | control | - | - | F19 |
+| CLOBBER-CTRL | clobber_rows.sh | 168 | control | - | - | F19 |
+| CLOBBER-NOSAVE | clobber_rows.sh | 136 | asserting | - | - | F19 |
+| CLOBBER-OPEN | clobber_rows.sh | 124 | asserting | - | - | F19 |
+| CLOBBER-PUSH | clobber_rows.sh | 106 | asserting | - | - | F19 |
+| CLOBBER-SAVE | clobber_rows.sh | 151 | manual | - | - | F19 |
+| CLOBBER-SAVE | clobber_rows.sh | 162 | asserting | - | - | F19 |
 | CLOSE1 | qa_touch.sh | 502 | asserting | - | N1D | F01 |
 | COLD-TYPE-CTL | caret_rows.sh | 1126 | control | - | - | R06 |
 | COLD-TYPE-NOWAIT | caret_rows.sh | 1134 | manual | - | - | R06 |

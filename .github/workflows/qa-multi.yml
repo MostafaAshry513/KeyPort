@@ -28,7 +28,7 @@ on:
         # EVERY GROUP IN THE PREP TABLE IS LISTED HERE. A choice input rejects a value it does not list, so a group the
         # table knows and this list does not is a group no dispatch can name - the same unreachable-script shape wf_lint
         # exists to catch, one layer out. The two lists are one edit.
-        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'r07', 'replace', 'rename', 'highlight', 'typedef', 'problems', 'files', 'cert', 'cert2', 'term', 'termb', 'probe', 'picker', 'persist', 'bigfile', 'remote', 'rotate', 'anrcell', 'docintent', 'f5', 'keymap']
+        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'r07', 'replace', 'rename', 'highlight', 'typedef', 'problems', 'files', 'cert', 'cert2', 'term', 'termb', 'probe', 'picker', 'persist', 'bigfile', 'remote', 'rotate', 'anrcell', 'docintent', 'f5', 'keymap', 'clobber']
       scripts:
         description: Space-separated QA scripts under tools/qa, each runs in its own parallel job (max 4); ignored when group is not none
         required: true
@@ -238,6 +238,9 @@ jobs:
               # THE KEYMAP TABLE, its own group: the only row that presses every single-chord default in
               # tools/qa/keymap_defaults.txt, and it needs an open file so the keymap loads.
               'keymap': ['keymap_defaults_rows.sh'],
+              # THE SILENT-CLOBBER PATH, its own group because it needs an adb push AND an open document, and must not
+              # share a fixture directory with a row that rewrites files underneath it.
+              'clobber': ['clobber_rows.sh'],
           }
           g=os.environ.get('GROUP','none')
           if g != 'none':
