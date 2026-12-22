@@ -3689,6 +3689,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     /** On phone widths the sidebar floats over the editor, so opening a file from it closes it. */
     private fun closeOverlaySidebar() {
         if (sidebar && resources.configuration.screenWidthDp < 600) sidebar = false
+        // A PANEL FOCUS WITH NO PANEL ON SCREEN IS A STATE THAT SAYS ONE THING WHILE THE SCREEN SAYS ANOTHER. This is
+        // not the blackout fix and does not claim to be: the stale state heals on the next key (the guard in
+        // dispatchKeyEvent restores the editor when the panel is gone), so it cannot explain a keyboard that received
+        // nothing at all. It is removed so the real fix does not have to reason around a focus value that outlived the
+        // thing it pointed at.
+        if (!panelVisible() && focus == Focus.PANEL) goFocus(Focus.EDITOR)
     }
 
     private fun treeKey(event: KeyEvent) {
