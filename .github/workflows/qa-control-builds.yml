@@ -119,9 +119,14 @@ jobs:
       # ledger can then name the tree, the mutation and the run that built it.
       - name: Name the tree this job builds and measures
         run: |
-          echo "QA_PRODUCT_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          # THE TREE IS READ ONCE, AND A READ THAT FAILS IS A RED. Both lines ran `git rev-parse HEAD` inside a command
+          # substitution, whose failure produced only an empty QA_PRODUCT_SHA, and the echo at the end returned 0 - so a
+          # run that could not name its tree stamped every row with an empty product sha and stayed green.
+          sha=$(git rev-parse HEAD) || { echo "::error::git rev-parse HEAD failed, so this run cannot name the tree it measures"; exit 1; }
+          [ -n "$sha" ] || { echo "::error::git rev-parse HEAD returned nothing, so this run cannot name the tree it measures"; exit 1; }
+          echo "QA_PRODUCT_SHA=$sha" >> "$GITHUB_ENV"
           echo "QA_BUILD_RUN_ID=$GITHUB_RUN_ID" >> "$GITHUB_ENV"
-          echo "product $(git rev-parse HEAD), built by this run $GITHUB_RUN_ID"
+          echo "product $sha, built by this run $GITHUB_RUN_ID"
 
       - name: Preflight - a patch without its guard is not a control build
         env:
