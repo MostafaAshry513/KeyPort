@@ -57,8 +57,20 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
+          # THE STEP'S NAME PROMISES THE KEYSTORE AND THE if DOES NOT DELIVER IT WHEN THE SECRET IS ABSENT, which is the
+          # documented fallback to the debug key on forks and PRs - the colour is right either way, so the log has to say
+          # which case this build is in. A green here has been read as "signed with the CI key" when it meant the
+          # opposite; the two sentences below are what a reader can check.
+          # THE DECODE'S STATUS IS CHECKED BEFORE THE SENTENCE IS PRINTED, not after it: an echo at the end of the
+          # then-branch would be the if's status, which is the same defect one level down - a corrupt secret would print
+          # "restored" and exit 0.
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > app/keyport-ci.jks
+            rc=$?
+            [ "$rc" = 0 ] || { echo "::error::KEYSTORE_BASE64 is set but base64 could not decode it, so this build has no CI keystore and must not be treated as signed"; exit 1; }
+            echo "signing keystore: restored from KEYSTORE_BASE64 ($(wc -c < app/keyport-ci.jks) bytes)"
+          else
+            echo "signing keystore: KEYSTORE_BASE64 is absent on this event, so this build signs with the local debug key - not with the CI key the step is named for"
           fi
 
       # Debug APK first and uploaded at once, so a QA run can start on it while the unit tests and the release compile still run.
