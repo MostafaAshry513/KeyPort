@@ -79,6 +79,7 @@ Each line command is a single undo step.
 | Alt+H | Python hover documentation |
 | Alt+F8 | Next problem in this file (squiggle from the checker or the language server) |
 | Alt+Shift+F8 | Previous problem in this file |
+| Ctrl+T | Go to a symbol (class, function, heading) anywhere in the project |
 
 ## Find and replace
 

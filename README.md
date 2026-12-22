@@ -97,6 +97,7 @@ The full list, including find/replace, tree and terminal keys, is in [docs/KEYMA
 | Alt+H | Python hover docs |
 | Alt+F8 | Next problem in this file |
 | Alt+Shift+F8 | Previous problem in this file |
+| Ctrl+T | Go to a symbol in the project |
 | F12 / Shift+F12 | Python definition / references |
 | F2 | Rename Python symbol |
 | Alt+O | Symbol outline |

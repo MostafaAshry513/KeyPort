@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 512 carry a guard, 261 derived, 251 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1699 rows below, 1376 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 513 carry a guard, 262 derived, 251 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1707 rows below, 1384 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1506,6 +1506,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SUB-BACK | subfolder_back_to_root.sh | 249 | asserting | - | - | R18 |
 | SUB-OPEN | subfolder_switch.sh | 232 | asserting | - | - | R18 |
 | SUB-SWITCH | subfolder_switch.sh | 254 | asserting | - | - | R18 |
+| SYMBOL-CTRL | symbol_rows.sh | 127 | manual | - | - | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 146 | manual | - | - | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 153 | control | - | - | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 201 | control | - | POSOF | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 126 | manual | - | - | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 145 | manual | - | - | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 152 | asserting | - | - | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 171 | asserting | - | - | F03 |
 | T03-COLLIDE | tree_rows.sh | 130 | asserting | - | OPKG | R03 |
 | T03-COPY | tree_rows.sh | 157 | asserting | - | - | R03 |
 | T03-DEL | tree_rows.sh | 173 | asserting | - | - | R03 |

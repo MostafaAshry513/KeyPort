@@ -380,7 +380,7 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
             "ctrl+shift+y" to "lsp.typeDefinition",
             // The problems step. A single-chord default is documented here and handled in the editor's own key
             // block, the way F2 and F12 are: the keymap layer dispatches user bindings and multi-chord sequences.
-            "alt+f8" to "problems.next", "alt+shift+f8" to "problems.prev"
+            "alt+f8" to "problems.next", "alt+shift+f8" to "problems.prev", "ctrl+t" to "symbols.project"
         ).map { (k, c) -> Binding(KeySeq.parse(k)!!, c) }
             // Alt+D is the diff view only where the editor has focus: in the terminal Alt+D is readline kill-word,
             // and it has to reach the shell instead of opening a pane over it.

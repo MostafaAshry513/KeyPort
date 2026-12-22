@@ -386,7 +386,10 @@ class MainActivity : ComponentActivity() {
     private enum class SidePanel { EXPLORER, SEARCH, GIT, RUN, DEVICES }
 
 private class PRow(val label: String, val stay: Boolean = false, val alt: (() -> Unit)? = null, val run: () -> Unit)
-    private enum class PalMode { FILES, COMMANDS, SEARCH, REMOTE, INPUT, RFILES, RGREP, GIT, PROBLEMS, LIST }
+
+/** One definition in the project index: what to show, where it is, and the file it came from. */
+private class ProjectSymbol(val name: String, val kind: String, val path: String, val uri: Uri, val line: Int)
+    private enum class PalMode { FILES, COMMANDS, SEARCH, REMOTE, INPUT, RFILES, RGREP, GIT, PROBLEMS, SYMBOLS, LIST }
     private var listAll: List<PRow> = emptyList()
     private var preview by mutableStateOf<MdDisplay?>(null)
     // Parses and flattens off the UI thread; the lambda is the hop back to it.
@@ -578,6 +581,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Cmd("View: Problems", "Ctrl+Shift+M") { openPalette(PalMode.PROBLEMS) },
         Cmd("Go: Next Problem", "Alt+F8") { problemStep(true) },
         Cmd("Go: Previous Problem", "Alt+Shift+F8") { problemStep(false) },
+        Cmd("Go: Symbol in Project", "Ctrl+T") { openPalette(PalMode.SYMBOLS) },
         Cmd("Git: Status / Changes", "Ctrl+Shift+G") { openPalette(PalMode.GIT) },
         Cmd("Git: Commit All Tracked", "") { promptInput("Commit message") { m -> gitRun("Commit") { git.commit(remoteFs.cwd, m) } } },
         // Fetch before pull: it is the read that tells you whether a pull is what you want, and it touches neither the
@@ -687,7 +691,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
         "palette.recent" to { showRecentFiles() }, "palette.problems" to { openPalette(PalMode.PROBLEMS) },
         "find.open" to { openFind(false) }, "find.replace" to { openFind(true) },
-        "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "problems.next" to { problemStep(true) }, "problems.prev" to { problemStep(false) }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO },
+        "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "problems.next" to { problemStep(true) }, "problems.prev" to { problemStep(false) }, "symbols.project" to { openPalette(PalMode.SYMBOLS) }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
         "edit.cut" to { editor?.cutText() }, "edit.copy" to { editor?.copyText() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() },
@@ -2535,13 +2539,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             palMode == PalMode.FILES && matches.isEmpty() -> if (ws?.scanning == true) "Scanning..." else "No match" + (ws?.scanNote?.takeIf { it.isNotEmpty() }?.let { " ($it)" } ?: "")
             palMode == PalMode.GIT -> palInfo
             palMode == PalMode.PROBLEMS && palRows.isEmpty() -> "No problems"
+            palMode == PalMode.SYMBOLS && palRows.isEmpty() -> if (symbolsBuilding) "Indexing symbols..." else "No symbols match"
             palMode == PalMode.REMOTE -> palInfo + "   Ctrl+N file  Ctrl+Shift+N folder  F2 rename  Del delete"
             palMode == PalMode.RFILES || palMode == PalMode.RGREP -> if (palInfo.isEmpty()) "Type, Enter to search" + (if (palMode == PalMode.RGREP) flagsLabel() else "") else palInfo
             palMode == PalMode.INPUT && inputFlags -> flagsLabel().trim()
             palMode == PalMode.COMMANDS && palRows.isEmpty() -> "No command"
             else -> ""
         }
-        val headerPrefix = when (palMode) { PalMode.COMMANDS -> "> "; PalMode.SEARCH -> "/ "; PalMode.REMOTE -> "sftp "; PalMode.RFILES -> "rfile "; PalMode.RGREP -> "rgrep "; PalMode.INPUT -> "$inputPrompt: "; PalMode.GIT -> "git "; PalMode.LIST -> "> "; PalMode.PROBLEMS -> "problems "; else -> "" }
+        val headerPrefix = when (palMode) { PalMode.COMMANDS -> "> "; PalMode.SEARCH -> "/ "; PalMode.REMOTE -> "sftp "; PalMode.RFILES -> "rfile "; PalMode.RGREP -> "rgrep "; PalMode.INPUT -> "$inputPrompt: "; PalMode.GIT -> "git "; PalMode.LIST -> "> "; PalMode.PROBLEMS -> "problems "; PalMode.SYMBOLS -> "@ "; else -> "" }
         PaletteView(headerPrefix, query, querySelected, hint, palRows.map { it.label }, paletteSel, onRowTap = { i ->
             paletteSel = i
             paletteCommit("tap", i)
@@ -2697,6 +2702,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         // and a KEYCODE_F8 case in it would take the plain key with it.
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_F8) {
             keyRan(if (event.isShiftPressed) "problems.prev" else "problems.next"); problemStep(!event.isShiftPressed); return true
+        }
+        // Ctrl+T is the project's symbols; Ctrl+Shift+T stays the closed-tab restore it has always been, which is why
+        // shift is excluded here rather than handled below.
+        if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.isCtrlPressed && !event.isShiftPressed && !event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_T) {
+            openPalette(PalMode.SYMBOLS); return true
         }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
             KeyEvent.KEYCODE_F12 -> { keyRan(if (event.isShiftPressed) "lsp.references" else "lsp.gotoDefinition"); if (event.isShiftPressed) lspReferences() else lspDefinition(); return true }
@@ -4098,6 +4108,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         focus = Focus.PALETTE
         if (mode == PalMode.REMOTE) remoteCd(remoteFs.cwd.ifEmpty { null })
         if (mode == PalMode.GIT) loadGit()
+        if (mode == PalMode.SYMBOLS) ensureSymbolIndex()
         if (mode == PalMode.RFILES) {
             palInfo = "Listing files..."
             Thread {
@@ -4168,6 +4179,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     editor?.let { it.jumpToLine(d.line.coerceIn(0, it.text.lineCount - 1)) }
                 }
             }
+            PalMode.SYMBOLS -> palRows = symbolRows(query)
             PalMode.GIT -> {}
             PalMode.LIST -> palRows = listAll.filter { query.isEmpty() || it.label.contains(query, ignoreCase = true) }.take(40)
             PalMode.INPUT -> palRows = emptyList()
@@ -5088,6 +5100,94 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             runOnUiThread {
                 if (docs.getOrNull(active) !== doc || seq != lintSeq) return@runOnUiThread
                 applyProblems(doc, res)
+            }
+        }
+    }
+
+    /** The project's definitions, read once from the files the folder scan already lists. */
+    private var projectSymbols: List<ProjectSymbol> = emptyList()
+    private var symbolsBuilt = false
+    private var symbolsBuilding = false
+    private var symbolsRetries = 0
+
+    /**
+     * Reads every file the workspace lists that the app has a grammar for, and keeps the definitions each one carries.
+     *
+     * WHY A SCAN AND NOT A REQUEST. workspace/symbol is Method Not Found on the server the app installs, and
+     * documentSymbol answers one open file at a time, so a project-wide jump has to come from the files themselves.
+     * The population is the tree's, not a list here: the files are what the folder scan found, the languages are the
+     * ones [Syntax] already assigns to them, and a file whose language [SymbolIndex] has no patterns for is skipped
+     * rather than guessed at.
+     *
+     * The folder scan fills the list in the background, so a first Ctrl+T right after opening a folder may find it
+     * empty. That is a "not yet", not a "nothing": it says so and asks again rather than answering with zero symbols.
+     */
+    private fun ensureSymbolIndex() {
+        if (symbolsBuilt || symbolsBuilding) return
+        val ws = workspace ?: run { palInfo = "No folder open"; return }
+        val files = ws.files
+        if (files.isEmpty()) {
+            if (ws.scanning && symbolsRetries < 30) {
+                symbolsRetries++
+                palInfo = "Listing files..."
+                handler.postDelayed({ if (palMode == PalMode.SYMBOLS) ensureSymbolIndex() }, 1000)
+            } else palInfo = "No files to read"
+            return
+        }
+        symbolsBuilding = true
+        palInfo = "Indexing symbols..."
+        // A START LINE AS WELL AS A FINISH LINE. Reading a project is slow enough that "still building" and "never
+        // started" look identical from a log, and one of those is a bug in the app while the other is a row that
+        // waited too little. Both counts are derived: this one is how many files the folder scan offered, the one at
+        // the end is how many of them were actually read.
+        android.util.Log.i("KeyPort", "symbols index start files=" + files.size)
+        Thread {
+            val out = ArrayList<ProjectSymbol>()
+            var scanned = 0
+            for (e in files) {
+                if (e.isDir) continue
+                val scope = Syntax.scopeFor(e.name) ?: continue
+                val lang = Syntax.languageName(scope, e.name)
+                if (lang !in SymbolIndex.languages()) continue
+                val bytes = try {
+                    contentResolver.openInputStream(e.uri)?.use { readLimited(it, ProjectReplace.MAX_FILE_BYTES) }
+                } catch (_: Throwable) { null } ?: continue
+                if (bytes.take(2000).any { it == 0.toByte() }) continue
+                scanned++
+                for (h in SymbolIndex.scan(lang, String(bytes))) out.add(ProjectSymbol(h.name, h.kind, e.path, e.uri, h.line))
+            }
+            val found = out.size
+            val read = scanned
+            runOnUiThread {
+                projectSymbols = out
+                symbolsBuilt = true
+                symbolsBuilding = false
+                // The app's own line, for the row that measures this: how many definitions in how many files, counted
+                // from the scan rather than asserted anywhere.
+                android.util.Log.i("KeyPort", "symbols index=$found files=$read")
+                if (palMode == PalMode.SYMBOLS) {
+                    palInfo = if (found == 0) "No symbols found" else "$found symbols in $read files"
+                    updateMatches()
+                }
+            }
+        }.start()
+    }
+
+    /**
+     * The rows for a query, ranked by [FuzzySearch] over "name  path" so a name beats a path and a closer match beats a
+     * shorter one. A blank query lists the index itself, which is why the cap below is the index's own size rather than
+     * a number: what the user can pick is exactly what was found.
+     */
+    private fun symbolRows(q: String): List<PRow> {
+        if (!symbolsBuilt) { if (!symbolsBuilding) ensureSymbolIndex(); return emptyList() }
+        val labels = projectSymbols.map { it.name + "  " + it.path }
+        val order = if (q.isBlank()) labels.indices.toList()
+                    else FuzzySearch.filter(q, labels, labels.size).map { it.index }
+        return order.map { i ->
+            val s = projectSymbols[i]
+            PRow(s.kind + " " + s.name + "  " + s.path + ":" + (s.line + 1)) {
+                android.util.Log.i("KeyPort", "symbols open name=" + s.name + " path=" + s.path + " line=" + (s.line + 1))
+                openAt(s.uri, s.line + 1)
             }
         }
     }
