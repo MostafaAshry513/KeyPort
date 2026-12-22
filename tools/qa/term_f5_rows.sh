@@ -45,6 +45,8 @@ adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 anr_suppress "$OUT" setup || true
 adb install -r -t "$APK" >/dev/null || { echo '| TERM-F5-LOCAL | the F5 key on a local file reaches the runner | FAIL | adb install failed | results.md |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+. "$(dirname "$0")/lib/apk_identity.inc.sh"
+apk_identity_or_nosignal "$APK" TERM-F5-LOCAL "$OUT" || { kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2; }
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
