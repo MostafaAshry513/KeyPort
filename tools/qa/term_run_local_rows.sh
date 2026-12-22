@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # KeyPort Run-on-a-local-file row: F5 in the editor runs the file in the LOCAL shell.
-# Usage: term_run_local_rows.sh app-debug.apk outdir
+# Usage: term_run_local_rows.sh app-debug.apk outdir [product-sha] [build-run]
 #
 # What was missing: runCurrentFile sent every local file to the server and nowhere else, so with no SSH connection -
 # the default on a fresh install - Run on a local script wrote nothing and toasted "Could not copy to the server".
@@ -15,6 +15,13 @@
 # EXPECT=fix (default): the row must pass. EXPECT=norun: the same steps against a build whose localRunner returns null
 # (tools/qa/mutations/local-run-off.patch), where the row must come back RED.
 APK=$1; OUT=${2:-tl-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
+# THE BOX RUNS THIS ROW ALL DAY AND HAS NO CI ENVIRONMENT, so its own two values are put where the ledger reader already
+# looks. Without this the line read "product unknown, build run unknown, harness unknown, run unknown (provenance gap:
+# QA_PRODUCT_SHA is not in this job's environment)" - honest and useless. The third and fourth arguments are the product
+# sha and the build run; an environment that already sets them wins, so CI is unchanged.
+PRODUCT_SHA=${3:-}; BUILD_RUN=${4:-}
+[ -n "$PRODUCT_SHA" ] && [ -z "${QA_PRODUCT_SHA:-}" ] && export QA_PRODUCT_SHA="$PRODUCT_SHA"
+[ -n "$BUILD_RUN" ] && [ -z "${QA_BUILD_RUN_ID:-}" ] && export QA_BUILD_RUN_ID="$BUILD_RUN"
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 stamp_provenance || true
