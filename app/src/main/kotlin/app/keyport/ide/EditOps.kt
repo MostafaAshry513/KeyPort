@@ -4,12 +4,8 @@ import io.github.rosemoe.sora.widget.CodeEditor
 
 /** VS Code style line commands, all keyboard driven. Each edit is one undo step. */
 object EditOps {
-    fun commentPrefix(scope: String?): String? = when (scope) {
-        "source.python", "source.shell", "source.yaml", "source.toml", "source.dockerfile" -> "# "
-        "source.kotlin", "source.java", "source.js", "source.c", "source.cpp", "source.go", "source.rust", "source.ts" -> "// "
-        "source.sql" -> "-- "
-        else -> null
-    }
+    /** The line-comment prefix, or null when the language has none. The table lives in [CommentSyntax]. */
+    fun commentPrefix(scope: String?): String? = CommentSyntax.linePrefix(scope)
 
     private fun CodeEditor.range(): Pair<Int, Int> {
         val c = cursor
@@ -23,7 +19,13 @@ object EditOps {
     private fun CodeEditor.len(l: Int) = text.getColumnCount(l)
 
     fun toggleComment(ed: CodeEditor, scope: String?): Boolean {
-        val p = commentPrefix(scope) ?: return false
+        val p = commentPrefix(scope)
+        if (p == null) {
+            // NO LINE PREFIX, BUT A COMMENT ALL THE SAME: HTML, XML, Markdown and CSS. Ctrl+/ used to answer false here,
+            // so the one comment chord in the app did nothing in a .html or .css file and said nothing about why.
+            val b = CommentSyntax.block(scope) ?: return false
+            return toggleBlock(ed, b.first, b.second)
+        }
         val (a, b) = ed.range()
         val t = ed.text
         val lines = (a..b).filter { t.getLineString(it).isNotBlank() }
@@ -41,6 +43,35 @@ object EditOps {
         } else {
             val col = lines.minOf { l -> t.getLineString(l).let { it.length - it.trimStart().length } }
             for (l in lines) t.insert(l, col, p)
+        }
+        t.endBatchEdit()
+        return true
+    }
+
+    /** Wraps the selected lines in block delimiters, or takes them out when they are already wrapped. One undo step. */
+    private fun toggleBlock(ed: CodeEditor, open: String, close: String): Boolean {
+        val (a, b) = ed.range()
+        val t = ed.text
+        val first = t.getLineString(a)
+        val last = t.getLineString(b)
+        val indent = first.length - first.trimStart().length
+        val wrapped = first.trimStart().startsWith(open) && last.trimEnd().endsWith(close)
+        t.beginBatchEdit()
+        if (wrapped) {
+            val i = first.indexOf(open)
+            if (i >= 0) {
+                val after = if (i + open.length < first.length && first[i + open.length] == ' ') i + open.length + 1 else i + open.length
+                t.delete(a, i, a, after)
+            }
+            val ln = t.getLineString(b)
+            val j = ln.lastIndexOf(close)
+            if (j >= 0) {
+                val from = if (j > 0 && ln[j - 1] == ' ') j - 1 else j
+                t.delete(b, from, b, j + close.length)
+            }
+        } else {
+            t.insert(a, indent, open)
+            t.insert(b, t.getColumnCount(b), close)
         }
         t.endBatchEdit()
         return true
