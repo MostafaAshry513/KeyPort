@@ -84,9 +84,14 @@ jobs:
       # apk/app-debug.apk, could not install it. Measured on run 47856494090: "the debug APK would not install".
       - name: Stage APKs
         run: |
+          # THE SECOND cp WAS THE STEP'S STATUS, so a missing app-debug.apk - the one every QA job installs - left this
+          # step green as long as the androidTest APK staged. set -e makes the first failure the step's, and the listing
+          # at the end says what is actually in the directory the artifact is uploaded from.
+          set -e
           mkdir -p apk-stage
           cp app/build/outputs/apk/debug/app-debug.apk apk-stage/
           cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apk-stage/
+          ls -l apk-stage/
 
       # THE DIFF VIEW IS PACKAGED, OR IT IS NOT, AND NOTHING CHECKED. diff_rows.py reads the dex string pool of the
       # APK this job just built and looks for the pane's own words and types. It needs no device, so it belongs here
