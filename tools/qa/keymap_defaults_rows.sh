@@ -86,12 +86,49 @@ km_write() { # bytes -> 0 when the fixture holds exactly those bytes
   $ADB push "$OUT/kmfx.src" "$KM_DIR/$KM_FILE" >/dev/null 2>&1
 }
 km_pull() { $ADB exec-out cat "$KM_DIR/$KM_FILE" 2>/dev/null | tr -d '\r'; }
-km_open() { # 0 when the fixture is the open document
+# THE ROW OPENS THE FOLDER ITSELF, IN THE FIVE STEPS THE DEVICE BOX PROVED. Measured on 064c799e at 14:10: palette ->
+# "Open Folder at Path" -> the full path -> a preview screen with USE THIS FOLDER -> a system dialog "Allow KeyPort to
+# access files in <folder>" -> ALLOW -> Ctrl+P -> the file name -> Enter. Three properties of that sequence decide this code:
+#
+#   THE GRANT DIALOG COMES BACK AFTER EVERY INSTALL. It reappeared after `adb install -r` of the same build, on the same
+#   folder, with the same app data, so a row that assumes the grant survives will sit on a dialog it is not looking for -
+#   and a hang reads exactly like the NO-SIGNAL this row has been producing.
+#   THE FIXTURE IS PUSHED BEFORE THE FOLDER IS OPENED. The box pushed its file after opening the folder and Ctrl+P never
+#   found it: the index is built when the folder is opened. km_write() runs before this call for that reason.
+#   THE TWO BUTTONS ARE TAPS, NOT CHORDS, and they are found by their own text through lib/text_attrs.inc.sh rather than by
+#   the box's coordinates at one geometry, because the gate runs this row at two screen sizes.
+KM_OPEN_STEP=""
+km_tap_text() { # ERE -> 0 when a node whose text or description matches it was tapped
+  texts kmtap >/dev/null 2>&1 || return 1
+  local xy; xy=$(text_attrs_tap "$OUT/kmtap.xml" "$1" 2>/dev/null) || return 1
+  [ -n "$xy" ] || return 1
+  $ADB shell input tap $xy >/dev/null 2>&1
+  return 0
+}
+km_open() { # 0 when the fixture is the open document; on failure KM_OPEN_STEP says which stage it died in
+  $ADB shell input keycombination $CTRL ${K[p]}; sleep 1.5
+  $ADB shell "input text 'Open%sFolder%sAt%sPath'"; sleep 1.5
+  $ADB shell input keyevent 66; sleep 2
+  $ADB shell "input text '$KM_DIR'"; sleep 1.5
+  $ADB shell input keyevent 66; sleep 3
+  if ! km_tap_text 'USE THIS FOLDER'; then
+    KM_OPEN_STEP="the folder preview never offered USE THIS FOLDER for $KM_DIR (the screen is in kmtap.xml), so the folder was never opened"
+    return 1
+  fi
+  sleep 2
+  km_tap_text 'ALLOW' && sleep 2
   $ADB shell input keycombination $CTRL ${K[p]}; sleep 1.5
   $ADB shell "input text '$KM_FILE'"; sleep 1.5
   $ADB shell input keyevent 66; sleep 4
   texts kmopen >/dev/null 2>&1
-  grep -q "$KM_FILE" "$OUT/kmopen.xml" 2>/dev/null
+  if grep -q "$KM_FILE" "$OUT/kmopen.xml" 2>/dev/null; then KM_OPEN_STEP="opened"; return 0; fi
+  # TWO STATES LOOK ALIKE IN THE DUMP AND ARE DIFFERENT FIXES, so they get different sentences.
+  if grep -qi 'allow keyport\|access files in' "$OUT/kmopen.xml" 2>/dev/null; then
+    KM_OPEN_STEP="the grant dialog was on screen when the file was opened (kmopen.xml names it), so the ALLOW tap did not take - a dialog problem, not a palette one"
+  else
+    KM_OPEN_STEP="the folder was opened but Ctrl+P did not open $KM_FILE (kmopen.xml does not name it), so the palette is not indexing $KM_DIR"
+  fi
+  return 1
 }
 km_save() { $ADB shell input keycombination $CTRL ${K[s]}; sleep 2; }
 km_effect() { # label chord-name... ; sets KM_GOT/KM_WANT/KM_OK
@@ -150,7 +187,7 @@ fi
 km_write 'abc
 ' >/dev/null 2>&1
 if ! km_open; then
-  WHY="the row could not open a file (kmopen.xml does not name $KM_FILE), so the keymap was never loaded and neither the count line nor any chord could be measured"
+  WHY="the row could not open a file (kmopen.xml does not name $KM_FILE), so the keymap was never loaded and neither the count line nor any chord could be measured: ${KM_OPEN_STEP:-the open produced no reading}"
   resn KEYMAP-DEFAULTS-ROUTER "every single-chord default binding in the keymap dispatches its own command" "$WHY"
   resn KEYMAP-DEFAULTS-EDITOR "the seven editor-handled bindings do what the table says (undo, cut, copy, paste, select-all, indent, outdent)" "$WHY"
   printf '\n' >> "$OUT/results.md"; exit 0
