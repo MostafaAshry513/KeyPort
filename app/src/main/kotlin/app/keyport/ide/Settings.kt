@@ -351,31 +351,34 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
 
     fun forCommand(cmd: String) = bindings.filter { it.command == cmd }
 
-    /**
-     * A BINDING IS ONE CHORD AND THAT CHORD IS THIS ONE. "+" and "=" are one key: the table writes Ctrl+plus, and the
-     * device reports the physical key as KEYCODE_EQUALS, so a lookup that compared only the rendered text would say
-     * Ctrl+= is unbound and leave a global chord to the pane. (The hand branches already treat the two as one key.)
-     */
-    private fun chordIs(b: Binding, chord: String): Boolean {
-        if (b.seq.chords.size != 1) return false
-        val c = b.seq.chords[0]
-        return c.toString() == chord || (c.key == "+" && c.copy(key = "=").toString() == chord)
-    }
-
-    /** The command a single-chord [chord] is bound to, whatever its scope, or null when nothing binds it. */
-    fun boundCommand(chord: String, bindings: List<Binding> = DEFAULTS): String? =
-        bindings.firstOrNull { !it.command.startsWith("-") && chordIs(it, chord) }?.command
-
-    /**
-     * The command a chord runs when the focus is a pane with no caret - the panel or the tree - or null when the chord
-     * is editor-scoped (the pane keeps it, because the command would have nothing to act on) or unbound. A user binding
-     * with no `when` is global too, which is why [bindings] defaults to the shipped table but the route passes the
-     * loaded one.
-     */
-    fun globalCommand(chord: String, bindings: List<Binding> = DEFAULTS): String? =
-        bindings.firstOrNull { it.whenCtx == null && !it.command.startsWith("-") && chordIs(it, chord) }?.command
-
     companion object {
+        /**
+         * THE COMMAND A CHORD RUNS WHEN THE FOCUS IS A PANE WITH NO CARET - the panel or the tree - or null when the
+         * chord is editor-scoped (the pane keeps it, because the command would have nothing to act on) or unbound.
+         *
+         * These live on the companion, not on an instance, because both callers hold only the chord and a binding list:
+         * ChordScope.route and the panel/tree route in dispatchKeyEvent. An instance method here would have read as
+         * `Keymap.globalCommand(...)` at every call site and been unresolved, which is exactly what the first cut of
+         * this did.
+         */
+        fun globalCommand(chord: String, bindings: List<Binding> = DEFAULTS): String? =
+            bindings.firstOrNull { it.whenCtx == null && !it.command.startsWith("-") && chordIs(it, chord) }?.command
+
+        /** The command a single-chord [chord] is bound to, whatever its scope, or null when nothing binds it. */
+        fun boundCommand(chord: String, bindings: List<Binding> = DEFAULTS): String? =
+            bindings.firstOrNull { !it.command.startsWith("-") && chordIs(it, chord) }?.command
+
+        /**
+         * A BINDING IS ONE CHORD AND THAT CHORD IS THIS ONE. "+" and "=" are one key: the table writes Ctrl+plus, and
+         * the device reports the physical key as KEYCODE_EQUALS, so a lookup that compared only the rendered text would
+         * say Ctrl+= is unbound and leave a global chord to the pane. (The hand branches treat the two as one key.)
+         */
+        private fun chordIs(b: Binding, chord: String): Boolean {
+            if (b.seq.chords.size != 1) return false
+            val c = b.seq.chords[0]
+            return c.toString() == chord || (c.key == "+" && c.copy(key = "=").toString() == chord)
+        }
+
         /**
          * THE COMMANDS THAT NEED A CARET OR A BUFFER. Everything else is global: it acts on the app, the session or the
          * workspace and is answered wherever the focus is. This set is the only place the split is written down; the
