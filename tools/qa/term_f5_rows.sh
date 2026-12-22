@@ -31,6 +31,7 @@ printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\
 . "$(dirname "$0")/lib/text_attrs.inc.sh"
 alive() { adb shell pidof $PKG >/dev/null; }
 F5=135; CTRL=113
+[ "$F5" = 135 ] || { echo "| TERM-F5-LOCAL | the F5 key on a local file reaches the runner | NO-SIGNAL: the row F5 constant is $F5, not 135, so the key it presses is not F5 | results.md |" >> "$OUT/results.md"; exit 2; }
 declare -A K=([j]=38 [o]=43)
 key()   { adb shell input keyevent "$1"; sleep 0.6; }
 ctrl()  { adb shell input keycombination $CTRL "${K[$1]}"; sleep 1; }
@@ -83,7 +84,7 @@ AFTER=$(runs_n)
 SAID=$(tail -n +$((LOGMARK + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -cE 'runner\.none|term: handoff start')
 ctrl j; sleep 3
 V=$(node_text f5-v1)
-res TERM-F5-LOCAL "the F5 key on a local .sh reaches runCurrentFile: the buffer is written into files/run before anything is handed to a terminal, so a new file there is proof the key got that far" \
+res TERM-F5-LOCAL "the F5 key on a local .sh reaches runCurrentFile (key sent: adb shell input keyevent $F5): the buffer is written into files/run before anything is handed to a terminal, so a new file there is proof the key got that far" \
   $([ "$AFTER" -gt "$BEFORE" ] && echo 1 || echo 0) \
   "files/run held $BEFORE kp_run.sh file(s) before the key and $AFTER after it; the app's own log after the key carries $SAID line(s) matching 'runner.none' or 'term: handoff start' (0 is what a swallowed key leaves, and it is what run 1020445b's hand run found beside 'dpad-key code=131'); the terminal pane read '${V:-nothing}' (information, not this row's verdict - TERM-RUN-LOCAL judges the run itself through the palette command that reaches it); f5-v1.xml"
 kill $LCPID 2>/dev/null
