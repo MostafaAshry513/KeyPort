@@ -1625,6 +1625,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private val openLauncher =
         registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             filePickerOpen = false
+            // WHAT CAME BACK, AND HOW MANY. The launch line said the picker opened and nothing said it returned, so a row
+            // that saw the picker on screen and no document afterwards could not tell a cancel from a pick that never
+            // reached the app - TERM-RUN-LOCAL read that absence as "the app never logs the picker" for two days. The
+            // three outcomes are named, because "no line at all" and "a line saying cancel" are different facts.
+            android.util.Log.i("KeyPort", "file.picker return result=" + when {
+                uris.isEmpty() -> "cancel"
+                else -> "path:" + uris.joinToString(",") { displayName(it) }
+            } + " count=${uris.size}")
             uris.forEach { openUri(it) }
         }
 
@@ -1665,6 +1673,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private val folderLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             folderPickerOpen = false
+            // The ALLOW dialog belongs only to this flow, so a row needs to see the picker return before it can tell a
+            // refused grant from a cancel. The path is the folder the user chose, not the tree it sits in.
+            android.util.Log.i("KeyPort", "folder.picker return result=" + (uri?.let { "path:" + (it.lastPathSegment ?: it.toString()) } ?: "cancel"))
             if (uri != null) openFolder(uri, remember = true)
         }
 
@@ -6768,6 +6779,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     }
 
     private fun openUri(uri: Uri) {
+        // THE APP'S OWN ANSWER TO "OPEN THIS", in one line, before anything else can fail. A picker return says what the
+        // user chose; this says the app took it, so a row can follow pick -> open -> document without inferring the
+        // middle step from the absence of an error.
+        android.util.Log.i("KeyPort", "file.open name=${displayName(uri)}")
         showEditorColumn()      // a document the user asked for has to be visible, terminal or not
         closeOverlaySidebar()   // phone widths: the floating sidebar covers the status bar, so any file open closes it
         val existing = docs.indexOfFirst { it.uri == uri }
