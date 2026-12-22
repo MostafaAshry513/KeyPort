@@ -460,6 +460,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
     private val client = object : TerminalSessionClient {
         override fun onTextChanged(s: TerminalSession?) {
             postInvalidate()
+            ui.post { onOutput?.invoke() }
             if (!early.ready && s != null && s === shell) ui.post { if (!early.ready && android.os.SystemClock.uptimeMillis() >= holdUntil && PromptCheck.looksReady(s.emulator?.screen?.transcriptText ?: "")) markShellReady() }
         }
         override fun onTitleChanged(s: TerminalSession?) {
@@ -693,6 +694,13 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
     fun startCopyMode() = enterCopyMode(false)
     internal val inCopyMode: Boolean get() = copyMode
     var onNotice: ((String) -> Unit)? = null
+    /**
+     * Called on the UI thread after output lands in the terminal. A debug session started in here watches this for
+     * pdb's first prompt, because the prompt arrives on its own: the key path alone would only notice it on the next
+     * keypress, and a row that pressed Ctrl+F5 and stopped would read "no pdb line" and call a live session dead.
+     * One callback per chunk of output, never a log line.
+     */
+    var onOutput: (() -> Unit)? = null
     /** Called once the shell is up: a run that opened this pane sends its command here. */
     var onShellReady: (() -> Unit)? = null
 
@@ -940,6 +948,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
                             val all = synchronized(inbox) { val l = ArrayList(inbox); inbox.clear(); inboxPosted = false; l }
                             for (c in all) emu?.append(c, c.size)
                             top = 0; invalidate()
+                            onOutput?.invoke()
                         } }
                 }
             } catch (t: Throwable) {

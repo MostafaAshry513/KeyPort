@@ -944,12 +944,27 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     }
 
     private fun debugCurrentFile() {
-        val doc = docs.getOrNull(active) ?: return
-        if (!doc.name.endsWith(".py")) { toast("Debug runs Python files (pdb)"); return }
+        // EVERY EXIT FROM A DEBUG START NAMES ITSELF. "pdb started" was unmeasurable from outside: the terminal is a
+        // canvas, uiautomator cannot read it, and nothing on the log said a session began - so a Ctrl+F5 that reached
+        // the shell and one that was refused at the door read the same, and a row had to call the cell NO-SIGNAL.
+        // Each refusal below writes `debug.pdb fail reason=<why>`, and a start writes `debug.pdb start` (see debugRun),
+        // so "no line at all" and "a line saying it failed" are different facts. No prompt text and nothing the user
+        // types is ever written: these lines carry paths, a target and a count.
+        val doc = docs.getOrNull(active) ?: run {
+            android.util.Log.i("KeyPort", "debug.pdb fail reason=nodoc index=$active of ${docs.size}")
+            return
+        }
+        if (!doc.name.endsWith(".py")) {
+            android.util.Log.i("KeyPort", "debug.pdb fail reason=notpython file='${doc.name}'")
+            toast("Debug runs Python files (pdb)"); return
+        }
         val rp = doc.remote
-        if (rp != null && doc.dirty) { toast("Save first (Ctrl+S), the server copy is older"); return }
+        if (rp != null && doc.dirty) {
+            android.util.Log.i("KeyPort", "debug.pdb fail reason=dirty file='$rp'")
+            toast("Save first (Ctrl+S), the server copy is older"); return
+        }
         val bps = doc.breakpoints.toList()
-        if (rp != null) { debugRun(Pdb.command(rp, bps), rp.substringBeforeLast('/', "/").ifEmpty { "/" }); return }
+        if (rp != null) { debugRun(Pdb.command(rp, bps), rp.substringBeforeLast('/', "/").ifEmpty { "/" }, rp); return }
         val text = doc.content.toString()
         toast("Copying to the server and starting pdb...")
         Thread {
@@ -957,12 +972,17 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 val dir = remoteRunDir()
                 val dest = "$dir/" + runFileName(doc)
                 remoteFs.write(dest, text)
-                runOnUiThread { debugRun(Pdb.command(dest, bps), dir) }
-            } catch (e: Throwable) { runOnUiThread { toast("Could not copy to the server: ${e.message}") } }
+                runOnUiThread { debugRun(Pdb.command(dest, bps), dir, dest) }
+            } catch (e: Throwable) {
+                android.util.Log.i("KeyPort", "debug.pdb fail reason=copyfail file='${doc.name}' msg=${e.message}")
+                runOnUiThread { toast("Could not copy to the server: ${e.message}") }
+            }
         }.start()
     }
 
     private var debugTerm: TerminalPane? = null
+    /** The file the live debug session is on, so a later line can name it without reading the terminal. */
+    private var debugFile: String? = null
     /** The line pdb is paused on (1-based), or null when no session is paused. Read from pdb's own frame line. */
     private var debugPausedLine by mutableStateOf<Int?>(null)
 
@@ -997,19 +1017,47 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     /** Set once the first (Pdb) prompt appears: before it, keys must not end the debug session (pdb is still starting). */
     private var debugSawPrompt = false
 
-    private fun debugRun(cmd: String, cwd: String) {
+    private fun debugRun(cmd: String, cwd: String, file: String) {
         if (runInTerminal(cmd, cwd)) {
-            debugTerm = term; debugSawPrompt = false
+            debugTerm = term; debugSawPrompt = false; debugFile = file
+            // THE PROMPT IS WATCHED FOR, not waited for on a keypress: pdb prints its prompt into the terminal on its
+            // own, and a row that presses Ctrl+F5 and stops would otherwise never see the live line.
+            term?.let { p -> p.onOutput = { debugLive(p) } }
+            // THE SESSION IS HANDED TO A SHELL, AND THIS SAYS SO: the file it will debug, the directory it starts in,
+            // whether the terminal carrying it is the SSH session or the local PTY, and that session's own address -
+            // user@host:port over ssh, which is the socket the debugger is on. The pid is `none` on purpose: the pdb
+            // child runs inside a PTY this app does not own (a JSch channel, or a vendored terminal whose pid is not
+            // exposed), so any number printed here would be a different process than the debugger. A field that says
+            // none is a fact a row can assert; a guessed pid is a lie the row would trust.
+            val t = term
+            android.util.Log.i("KeyPort", "debug.pdb start file='$file' cwd='$cwd' transport=${if (t?.isConnected == true) "ssh" else "local"} target='${t?.title ?: "none"}' bps=${bpsOf(cmd)} pid=none")
             toast("pdb: F10 next, F11 step, Shift+F11 return, F6 continue, Shift+F6 quit")
+        } else {
+            android.util.Log.i("KeyPort", "debug.pdb fail reason=noterminal file='$file'")
         }
     }
+
+    /**
+     * THE PROMPT ANSWERED, which is the only proof that pdb is live: the handoff can succeed and the interpreter still
+     * never come up (no python3 on the server, a shell that ate the command). Said once per session, from whichever
+     * comes first - the terminal's own output callback, or a key pressed while the prompt is on screen. No prompt text
+     * and nothing the user typed is written: the file and the terminal's address, nothing the debugger printed.
+     */
+    private fun debugLive(t: TerminalPane) {
+        if (debugTerm !== t || debugSawPrompt) return
+        debugSawPrompt = true
+        android.util.Log.i("KeyPort", "debug.pdb live file='${debugFile ?: "none"}' target='${t.title}'")
+    }
+
+    /** How many breakpoints a pdb command line sets, counted from the command itself: no file content is logged. */
+    private fun bpsOf(cmd: String): Int = Regex("\\s-c ").findAll(cmd).count()
 
     /** Sends a pdb command, only to the terminal that debugCurrentFile started. */
     private fun pdbKey(c: String) {
         val t = debugTerm
         if (t == null || !t.isConnected || !terms.contains(t)) { showPausedLine(null); say("pdb.notdebug", "Not debugging. Ctrl+F5 starts pdb"); return }
         t.sendCommand(c)
-        if (c == "q") { debugTerm = null; showPausedLine(null) }
+        if (c == "q") { debugTerm = null; debugFile = null; showPausedLine(null) }
     }
 
     private fun rerunLast() {
@@ -2555,7 +2603,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (event.action == KeyEvent.ACTION_DOWN) debugTerm?.let { dt ->
             if (!terms.contains(dt)) debugTerm = null
             else if (dt.isConnected && DebugKeys.atPdbPrompt(dt.recentLines(6))) {
-                debugSawPrompt = true
+                debugLive(dt)
                 // The paused line, said once per stop: a row reads op=debug, and the status line tells the user
                 // which line the program is on without reading the terminal.
                 DebugKeys.pausedLine(dt.recentLines(14))?.let { ln ->
@@ -2567,7 +2615,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 }
                 val pc = DebugKeys.pdbCommand(event.keyCode, event.isShiftPressed)
                 if (pc != null) { keyEaten("debugPdb", event); pdbKey(pc); return true }
-            } else if (dt.isConnected && debugSawPrompt) { debugTerm = null; debugSawPrompt = false; showPausedLine(null) }   // pdb has ended: F6 cycles focus again
+            } else if (dt.isConnected && debugSawPrompt) { debugTerm = null; debugSawPrompt = false; debugFile = null; showPausedLine(null) }   // pdb has ended: F6 cycles focus again
         }
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_F6) { keyRan(if (event.isShiftPressed) "view.prevPart" else "view.nextPart"); focusNextPart(if (event.isShiftPressed) -1 else 1); return true }
         // Alt+F8 steps to the next problem in this file and Alt+Shift+F8 steps back; F8 alone stays the terminal
