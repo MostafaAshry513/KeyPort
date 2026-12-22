@@ -35,7 +35,22 @@ class RecentFirstTest {
     @Test fun theLimitIsRespectedAndNeverExceedsTheList() {
         assertEquals(listOf(1, 3), FuzzySearch.recentFirst(paths, listOf("src/a.py", "tests/t.py"), 2))
         assertEquals(emptyList<Int>(), FuzzySearch.recentFirst(paths, listOf("src/a.py"), 0))
-        assertEquals(listOf(1), FuzzySearch.recentFirst(listOf("src/a.py"), listOf("src/a.py")))
+        assertEquals(listOf(0), FuzzySearch.recentFirst(listOf("src/a.py"), listOf("src/a.py")))
+    }
+
+    /**
+     * The counts here are the folder's and the limit's, not numbers written into the test: a list of four files is four
+     * rows whatever the folder holds tomorrow, and a list cut at two is two. The order assertions above are the intent
+     * and stay literal; only the sizes can be derived, so they are.
+     */
+    @Test fun aFullListIsAPermutationOfEveryIndexAndACutListIsExactlyTheLimit() {
+        val recents = listOf("tests/t.py", "src/a.py")
+        val full = FuzzySearch.recentFirst(paths, recents)
+        assertEquals(paths.size, full.size)
+        assertEquals(paths.indices.toSet(), full.toSet())
+        for (limit in 1 until paths.size) {
+            assertEquals(limit, FuzzySearch.recentFirst(paths, recents, limit).size)
+        }
     }
 
     @Test fun anEmptyFolderProducesNoRows() {
