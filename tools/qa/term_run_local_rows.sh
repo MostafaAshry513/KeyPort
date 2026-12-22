@@ -46,7 +46,9 @@ _menubar_xy() { # <dump.xml> -> "x y" for the top-most node whose text is exactl
 import re, sys
 x = open(sys.argv[1], errors="ignore").read() if len(sys.argv) > 1 else ""
 best = None
-for m in re.finditer(r"<node [^>]*>", x):
+# The node pattern allows a '>' inside a quoted attribute, the same one lib/text_attrs.inc.sh uses: a terminal
+# screen carries shell redirects in content-desc, and `<node [^>]*>` stops inside it.
+for m in re.finditer(r"<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>", x):
     n = m.group(0)
     t = re.search(r' text="Run"', n)
     b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
