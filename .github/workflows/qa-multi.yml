@@ -604,7 +604,9 @@ jobs:
           python3 tools/qa/row_population_check.py --index --script tools/qa/${{ matrix.script }} --results split-out/results.md
 
   merge:
-    needs: [prep, rows]
+    # build-guard IS IN THE LIST SO THIS JOB CAN NAME IT. The merge runs with `if: always()` and reports on what the run
+    # measured; when the guard refuses, nothing was measured and the row has to say whose failure that was.
+    needs: [build-guard, prep, rows]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -623,17 +625,27 @@ jobs:
           want=os.environ['SCRIPTS'].split()
           out=['| Step | Feature | Result | Evidence |','| --- | --- | --- | --- |']
           bad=0
+          # A HOLE READS AS A HOLE, AND THE JOB STAYS RED. qa-full-gate.yml:852-856 already draws this line for its own
+          # table - "FAIL (no rows)" versus "NO ROWS MEASURED (all NO-SIGNAL)", both red - and this job is the one place
+          # that did not: it wrote FAIL for "produced no results.md" and named "script crashed or was cancelled" when the
+          # truth was that build-guard refused and the rows job never started. A FAIL in the ledger is a statement about
+          # the build, and a run that measured nothing has not earned one. Every row below still sets bad, so the merge
+          # fails exactly as it did before; what changes is only what the row claims.
+          UP = {'build-guard': os.environ.get('UPSTREAM_BUILD_GUARD', ''),
+                'prep': os.environ.get('UPSTREAM_PREP', ''),
+                'rows': os.environ.get('UPSTREAM_ROWS', '')}
+          stopped = ', '.join('%s %s' % (k, v) for k, v in UP.items() if v and v != 'success') or 'every upstream job succeeded'
           # A MERGE OVER NO SCRIPTS IS A GREEN OVER NOTHING. Run 49135071126's prep failed, so this job was handed an empty
           # list, looped over nothing, and exited 0 with a table holding a header and the certificate line: the run was red
           # because prep failed, and the merge - the job whose whole purpose is to say what the run measured - said success.
           # Every other shape of "nothing was measured" is a red here; an empty list is the extreme case of it.
           if not want:
-              out.append('| MULTI | this run carried no scripts | FAIL | the prep step produced no script list, so nothing was merged and this merge certifies nothing; the failure is in prep, and its own log says why |')
+              out.append('| MULTI | this run carried no scripts | NO-SIGNAL | the prep step produced no script list, so nothing was merged and this merge certifies nothing: %s. The failure is upstream and its own log says why |' % stopped)
               bad+=1
           for s in want:
               rp=f'parts/multi-{s}/results.md'
               if not os.path.exists(rp):
-                  out.append(f'| MULTI | {s} produced no results.md | FAIL | script crashed or was cancelled |'); bad+=1; continue
+                  out.append(f'| MULTI | {s} produced no results.md | NO-SIGNAL | the run stopped before this script wrote anything: {stopped}; its artifact multi-{s} is absent, so no row from this arm was measured |'); bad+=1; continue
               n=0
               for l in open(rp,errors='replace'):
                   l=l.rstrip('\n')
@@ -655,12 +667,12 @@ jobs:
                   if l.startswith('Tested build:'):
                       stamp = l.strip(); break
               if stamp is None:
-                  out.append(f'| MULTI | {s} does not say which build it measured | FAIL | its results.md carries no '
+                  out.append(f'| MULTI | {s} does not say which build it measured | NO-SIGNAL | its results.md carries no '
                              f'"Tested build:" line, so no row in it can be tied to an apk or compared to a later build; '
-                             f'lib/provenance.inc.sh writes that line and this script does not source it |'); bad+=1
+                             f'lib/provenance.inc.sh writes that line and this script does not source it ({stopped}) |'); bad+=1
               elif 'product unknown' in stamp:
-                  out.append(f'| MULTI | {s} does not say which build it measured | FAIL | its line reads "{stamp}": the job '
-                             f'did not pass QA_PRODUCT_SHA, so the ledger names a gap where a build should be |'); bad+=1
+                  out.append(f'| MULTI | {s} does not say which build it measured | NO-SIGNAL | its line reads "{stamp}": the job '
+                             f'did not pass QA_PRODUCT_SHA, so the ledger names a gap where a build should be ({stopped}) |'); bad+=1
               # A LEDGER SHORTER THAN ITS ROWS IS A SILENT LOSS, so the merge compares the population the script declared with the rows
               # it wrote. A script that falls through a branch writes a FAIL row for the id it never reached, and this catches the case
               # where even that did not happen.
@@ -681,7 +693,7 @@ jobs:
                   out.append(f'| MULTI | {s} carries no paths.txt | MANUAL | this ledger makes no population claim for this script, so the declared-vs-written comparison had nothing to read; the "Every script wrote the rows the index declares" step compares from the index instead |')
               elif d and w:
                   if d!=w:
-                      out.append(f'| MULTI | {s} wrote {w} of the {d} rows it declares | FAIL | the ledger is shorter than its population, so a row was lost rather than measured |'); bad+=1
+                      out.append(f'| MULTI | {s} wrote {w} of the {d} rows it declares | NO-SIGNAL | the ledger is shorter than its population, so a row was lost rather than measured: {stopped} |'); bad+=1
               else:
                   out.append(f'| MULTI | {s} carries a paths.txt with no rows_declared/rows_written | MANUAL | this ledger makes no population claim for this script, so the declared-vs-written comparison had nothing to read; the "Every script wrote the rows the index declares" step compares from the index instead |')
               if n==0:
@@ -689,7 +701,7 @@ jobs:
                   # the ids the population check then named as missing were never reached, let alone lost. An arm that
                   # stops early writes its rows now (r12_kotlin_rows.sh flush_rows), so a ledger with no row in it is an
                   # arm that died before its first row; either way the evidence is in that arm's own artifact.
-                  out.append(f'| MULTI | {s} stopped before writing any row | FAIL | results.md carries the header only, so no row from this arm was measured; its dumps, logcat and probe window are in the multi-{s} artifact |'); bad+=1
+                  out.append(f'| MULTI | {s} stopped before writing any row | NO-SIGNAL | results.md carries the header only, so no row from this arm was measured ({stopped}); its dumps, logcat and probe window are in the multi-{s} artifact |'); bad+=1
           # THE LEDGER POINTS AT THE CERTIFICATE, AND ONLY AT IT. The certificate carries the scope and the limits in its own
           # words; this line is what makes a ledger readable without a second document being remembered.
           out.append('')
@@ -698,9 +710,15 @@ jobs:
           print('\n'.join(out))
           sys.exit(1 if bad else 0)
           PYU
+        # ONE env BLOCK, AND IT IS THIS ONE. The keys above the run block were a second `env:` on the same step, and YAML
+        # keeps the last: the upstream results would have been silently dropped and every row below would have said "every
+        # upstream job succeeded" while the guard was red. Parsed, not eyeballed.
         env:
           SCRIPTS: ${{ needs.prep.outputs.scripts }}
           RUN_ID: ${{ github.run_id }}
+          UPSTREAM_BUILD_GUARD: ${{ needs.build-guard.result }}
+          UPSTREAM_PREP: ${{ needs.prep.result }}
+          UPSTREAM_ROWS: ${{ needs.rows.result }}
       # A NEEDLE IS JUDGED AGAINST THE ARTIFACTS THE RUN THAT ASKED IT WROTE. Offline the needle check can only judge the
       # few dumps a person has downloaded - 4 of 22 dump names on 16 December - and its external-app rule (a needle that
       # names another app's window must carry package= or resource-id=) needs a node to read. Here every dump this run
