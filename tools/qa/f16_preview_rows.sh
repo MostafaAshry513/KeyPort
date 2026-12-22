@@ -30,7 +30,7 @@ adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59
-declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [space]=62 [1]=8 [2]=9)
+declare -A K=([pagedown]=93 [a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [space]=62 [1]=8 [2]=9)
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.5; }
@@ -96,5 +96,25 @@ key esc; sleep 2; shot f16-after-esc; texts f16-after-esc >/dev/null
 BACK_P=$(grep -o 'text="[^"]*|' "$OUT/f16-after-esc.xml" | wc -l)
 BACK_ST=$(status f16-after-esc)
 res F16-PREVIEW-ESC "Esc returns to the editor: the raw text is back ('|' in the dump $BACK_P, expect >=1) and the status bar with it ('$BACK_ST')" $([ "$BACK_P" -ge 1 ] && [ -n "$BACK_ST" ] && echo 1 || echo 0) "see f16-after-esc.png"
+
+# A LONG DOCUMENT, typed into a second buffer. The fixture above never fills a phone screen, so a position row run on
+# it would pass on a pane that cannot scroll at all. This one has more headings than the pane holds, and the row uses
+# the same instrument before and after the close: "section 1" is on screen at the top, gone after three pages, and
+# still gone after Esc and Ctrl+Shift+V. A pane that reopened at the top would carry it again, which is the failure
+# this row exists for - the reader scrolling back to their place every time they look at the source.
+ctrl n; sleep 2
+for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24; do txt "section $i"; key enter; done
+sleep 1
+cshift v; sleep 4; shot f16-scroll-top; texts f16-scroll-top >/dev/null
+TOP1=$(grep -o 'text="section 1"' "$OUT/f16-scroll-top.xml" | wc -l)
+key pagedown; sleep 1; key pagedown; sleep 1; key pagedown; sleep 2
+shot f16-scroll-mid; texts f16-scroll-mid >/dev/null
+MID1=$(grep -o 'text="section 1"' "$OUT/f16-scroll-mid.xml" | wc -l)
+MIDLATE=$(grep -o -E 'text="section (1[0-9]|2[0-4])"' "$OUT/f16-scroll-mid.xml" | wc -l)
+key esc; sleep 2
+cshift v; sleep 4; shot f16-scroll-reopen; texts f16-scroll-reopen >/dev/null
+AGAIN1=$(grep -o 'text="section 1"' "$OUT/f16-scroll-reopen.xml" | wc -l)
+AGAINLATE=$(grep -o -E 'text="section (1[0-9]|2[0-4])"' "$OUT/f16-scroll-reopen.xml" | wc -l)
+res F16-PREVIEW-SCROLL "the pane reopens where the reader left it: 'section 1' is on screen at the top ($TOP1), gone after three pages ($MID1) with a later heading in its place ($MIDLATE), and still gone after Esc and Ctrl+Shift+V ($AGAIN1) with the later heading still there ($AGAINLATE). The first three numbers are the control: a reader that cannot see a heading, or a pane that did not scroll, cannot satisfy them" $([ "$TOP1" -ge 1 ] && [ "$MID1" -eq 0 ] && [ "$MIDLATE" -ge 1 ] && [ "$AGAIN1" -eq 0 ] && [ "$AGAINLATE" -ge 1 ] && echo 1 || echo 0) "top: f16-scroll-top.png; after three pages: f16-scroll-mid.png; after reopen: f16-scroll-reopen.png"
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
