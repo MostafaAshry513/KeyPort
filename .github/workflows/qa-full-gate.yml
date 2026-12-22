@@ -469,7 +469,8 @@ jobs:
           # aggregate reads with `tail -1` and what ledger_collect parses, so it stays last and keeps its words - but it
           # now repeats the product sha, because a reader who greps for the line and stops at the first match was getting
           # a run id and no product at all, which is the ledger's most important fact lost by reading it correctly.
-          if [ -f "$f" ]; then printf '\nTested build: run %s (product %s)\n' "${{ steps.dl.outputs.run }}" "${QA_PRODUCT_SHA:-unknown}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s (product %s)\n' "${{ steps.dl.outputs.run }}" "${QA_PRODUCT_SHA:-unknown}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       # A FAIL row inside a green leg used to surface only in the aggregate, after all eleven artifacts were
       # uploaded: the leg that carries the row stayed green and the red landed on a job that measures nothing.

@@ -266,7 +266,8 @@ jobs:
         if: always()
         run: |
           f=split-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       # The ledger must be exactly the rows the script declares, in both directions - but only when the run was
       # asked to run every row. This job exports SHARD_ROWS from inputs.rows, and a script that honours it writes a
@@ -555,7 +556,8 @@ jobs:
         if: always()
         run: |
           f=split-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ inputs.build_run_id }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ inputs.build_run_id }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       # The ledger must be exactly the rows the script declares, in both directions: a row in the ledger that no
       # declaration wrote means the count is not a count, and a declared row that never ran is coverage that looks

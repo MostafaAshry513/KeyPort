@@ -138,7 +138,8 @@ jobs:
         if: always()
         run: |
           f=r06-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -283,7 +284,8 @@ jobs:
         if: always()
         run: |
           f=termprobe-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -429,7 +431,8 @@ jobs:
         if: always()
         run: |
           f=ux2-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -581,7 +584,8 @@ jobs:
         if: always()
         run: |
           f=r12-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -718,7 +722,8 @@ jobs:
         if: always()
         run: |
           f=tss-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -852,7 +857,8 @@ jobs:
         if: always()
         run: |
           f=breadcrumb-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -982,7 +988,8 @@ jobs:
         if: always()
         run: |
           f=py-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -1110,7 +1117,8 @@ jobs:
         if: always()
         run: |
           f=rotate-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -1267,7 +1275,8 @@ jobs:
         if: always()
         run: |
           f=f01-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -1397,7 +1406,8 @@ jobs:
         if: always()
         run: |
           f=fo-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -1533,7 +1543,8 @@ jobs:
         if: always()
         run: |
           f=f16-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -1668,7 +1679,8 @@ jobs:
         if: always()
         run: |
           f=indentsel-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -1803,7 +1815,8 @@ jobs:
         if: always()
         run: |
           f=saveall-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -1935,7 +1948,8 @@ jobs:
         if: always()
         run: |
           f=closeall-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -2067,7 +2081,8 @@ jobs:
         if: always()
         run: |
           f=termzoom-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -2202,7 +2217,8 @@ jobs:
         if: always()
         run: |
           f=mdimage-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -2336,7 +2352,8 @@ jobs:
         if: always()
         run: |
           f=mdlink-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -2471,7 +2488,8 @@ jobs:
         if: always()
         run: |
           f=mdtask-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -2605,7 +2623,8 @@ jobs:
         if: always()
         run: |
           f=identcomp-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -2740,7 +2759,8 @@ jobs:
         if: always()
         run: |
           f=mdsnippet-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
