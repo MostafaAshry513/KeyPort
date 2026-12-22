@@ -36,8 +36,12 @@ adb shell settings put global animator_duration_scale 0
 dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 layout() { grep -o 'layout [^"]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1; }
 alive() { $ADB shell pidof $PKG >/dev/null; }
+# A ROW THAT EXPECTS THE APP TO DIE MUST NOT READ THAT DEATH AS ITS OWN FAILURE. The exemption is the same one every
+# other emitter carries (accept_rows.sh:63, :78): ROW_EXPECT_DEAD=1 skips the liveness and crash checks entirely, because
+# a row measuring a deliberate death cannot tell it from its own measurement breaking. The emitter guard reds a private
+# emitter that checks get-state/alive/crashed without it, and it was right to.
 res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
-  if $ADB get-state >/dev/null 2>&1; then
+  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif $ADB get-state >/dev/null 2>&1; then
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   fi
