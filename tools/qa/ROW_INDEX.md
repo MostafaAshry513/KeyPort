@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 511 carry a guard, 260 derived, 251 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1648 rows below, 1176 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 458 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1658 rows below, 1186 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 458 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -955,6 +955,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PREFLIGHT | preview_scale.sh | 63 | asserting | - | - | - |
 | PREFLIGHT | preview_scale.sh | 65 | asserting | - | - | - |
 | PREREQ-SSH | run_f01_f22.sh | 1603 | asserting | - | - | - |
+| PROBLEM-NEXT | problems_rows.sh | 128 | manual | - | - | F11 |
+| PROBLEM-NEXT | problems_rows.sh | 143 | manual | - | - | F11 |
+| PROBLEM-NEXT | problems_rows.sh | 165 | asserting | - | - | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 129 | manual | - | - | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 144 | manual | - | - | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 187 | asserting | - | - | F11 |
+| PROBLEM-NONE | problems_rows.sh | 130 | manual | - | - | F11 |
+| PROBLEM-NONE | problems_rows.sh | 145 | manual | - | - | F11 |
+| PROBLEM-NONE | problems_rows.sh | 199 | manual | - | - | F11 |
+| PROBLEM-NONE | problems_rows.sh | 212 | asserting | - | - | F11 |
 | PTY0 | pty_rows.sh | 196 | asserting | - | - | - |
 | PTY0a | pty_rows.sh | 217 | manual | - | HN | - |
 | PTY0a-hw | pty_rows.sh | 220 | manual | - | HN | - |

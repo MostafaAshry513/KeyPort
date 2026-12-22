@@ -77,6 +77,8 @@ Each line command is a single undo step.
 | Ctrl+J | Show / hide terminal panel |
 | Ctrl+Shift+V | Markdown preview (Esc closes) |
 | Alt+H | Python hover documentation |
+| Alt+F8 | Next problem in this file (squiggle from the checker or the language server) |
+| Alt+Shift+F8 | Previous problem in this file |
 
 ## Find and replace
 

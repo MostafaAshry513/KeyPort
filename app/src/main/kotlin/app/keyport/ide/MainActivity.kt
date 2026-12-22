@@ -400,6 +400,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private var snippetSession: SnippetSession? = null
     private var applyingSnippet = false
     private var problems by mutableStateOf<List<Diag>>(emptyList())
+    /** The document [problems] describes. A tab switch does not re-check until the next edit, so the list
+     *  outlives the document it came from; a key that stepped the caret by it would jump in a file it says
+     *  nothing about. */
+    private var problemsDoc: Doc? = null
     private val git by lazy { GitRemote { remoteFs.exec(it) } }
     private var hoverText by mutableStateOf("")
     private var sigText by mutableStateOf("")
@@ -557,6 +561,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Cmd("File: Reopen with Encoding UTF-8", "") { reopenAs("UTF-8") },
         Cmd("File: Reopen with Encoding Windows-1252", "") { reopenAs("windows-1252") },
         Cmd("View: Problems", "Ctrl+Shift+M") { openPalette(PalMode.PROBLEMS) },
+        Cmd("Go: Next Problem", "Alt+F8") { problemStep(true) },
+        Cmd("Go: Previous Problem", "Alt+Shift+F8") { problemStep(false) },
         Cmd("Git: Status / Changes", "Ctrl+Shift+G") { openPalette(PalMode.GIT) },
         Cmd("Git: Commit All Tracked", "") { promptInput("Commit message") { m -> gitRun("Commit") { git.commit(remoteFs.cwd, m) } } },
         // Fetch before pull: it is the read that tells you whether a pull is what you want, and it touches neither the
@@ -666,7 +672,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
         "palette.recent" to { showRecentFiles() }, "palette.problems" to { openPalette(PalMode.PROBLEMS) },
         "find.open" to { openFind(false) }, "find.replace" to { openFind(true) },
-        "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO },
+        "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "problems.next" to { problemStep(true) }, "problems.prev" to { problemStep(false) }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
         "edit.cut" to { editor?.cutText() }, "edit.copy" to { editor?.copyText() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() },
@@ -2544,6 +2550,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             } else if (dt.isConnected && debugSawPrompt) { debugTerm = null; debugSawPrompt = false; showPausedLine(null) }   // pdb has ended: F6 cycles focus again
         }
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_F6) { focusNextPart(if (event.isShiftPressed) -1 else 1); return true }
+        // Alt+F8 steps to the next problem in this file and Alt+Shift+F8 steps back; F8 alone stays the terminal
+        // error list it has always been. Its own line above the when, because that when switches on keyCode alone
+        // and a KEYCODE_F8 case in it would take the plain key with it.
+        if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_F8) {
+            problemStep(!event.isShiftPressed); return true
+        }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
             KeyEvent.KEYCODE_F12 -> { if (event.isShiftPressed) lspReferences() else lspDefinition(); return true }
             // CTRL+F5 STARTS PDB; IT USED TO RUN THE FILE INSTEAD. This arm tested Shift only, so the chord the DEFAULTS
@@ -4856,12 +4868,53 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         }
     }
 
+    /**
+     * Alt+F8 / Alt+Shift+F8: the next / previous problem in the open file, without opening the list.
+     *
+     * WHY A KEY AND NOT ONLY THE LIST. Ctrl+Shift+M lists the problems, and a list is the wrong shape for the loop
+     * that fixing a file is: open it, read a row, jump, come back, open it again. The squiggles and the status-line
+     * count already say there are problems; this is the step between them, and it is the one thing a keyboard user
+     * does between two fixes.
+     *
+     * THE LIST IT WALKS IS THE TAB'S OWN, from both sources that already feed it: the app's checker (pyflakes, JSON,
+     * brackets) for a local file, the language server's publishDiagnostics for a remote one. A tab whose list belongs
+     * to another document is checked instead of stepped through, because jumping by another file's line numbers is
+     * worse than not jumping.
+     */
+    private fun problemStep(forward: Boolean) {
+        val ed = editor ?: return
+        val doc = docs.getOrNull(active) ?: return
+        val line = ed.cursor.leftLine
+        val col = ed.cursor.leftColumn
+        val dir = if (forward) "next" else "prev"
+        if (problemsDoc !== doc) {
+            scheduleLint()
+            say("problems.pending", "Checking this file, press again")
+            android.util.Log.i("KeyPort", "problems step=$dir result=pending caret=${line + 1}:${col + 1}")
+            return
+        }
+        val st = Problems.next(problems, line, col, forward)
+        if (st == null) {
+            say("problems.none", "No problems in this file")
+            android.util.Log.i("KeyPort", "problems step=$dir result=none caret=${line + 1}:${col + 1}")
+            return
+        }
+        val d = st.diag
+        val target = d.line.coerceIn(0, ed.text.lineCount - 1)
+        val at = d.col.coerceIn(0, ed.text.getLineString(target).length)
+        ed.setSelection(target, at)
+        // The app's own line, for the row that measures this: which step, which problem of how many, where the caret
+        // was sent and where it was. Severity is in it because "next" must not quietly skip a warning the list shows.
+        android.util.Log.i("KeyPort", "problems step=$dir result=at at=${d.line + 1}:${d.col + 1} n=${st.ordinal}/${st.total} sev=${d.severity} caret=${line + 1}:${col + 1}")
+        say("problems.step", "${st.ordinal} of ${st.total}: line ${d.line + 1}:${d.col + 1} ${d.message}")
+    }
+
     /** Show [res] as squiggles in the editor and in the Problems list. UI thread. */
     private fun applyProblems(doc: Doc, res: List<Diag>) {
         // Squiggles go to every pane that shows this doc (same file in both split panes, or the other pane's doc).
         val targets = listOfNotNull(ed1, ed2).filter { it.tag === doc }.ifEmpty { listOfNotNull(editor).filter { docs.getOrNull(active) === doc } }
         if (targets.isEmpty()) return
-        if (docs.getOrNull(active) === doc) problems = res
+        if (docs.getOrNull(active) === doc) { problems = res; problemsDoc = doc }
         for (ed in targets) {
         val c = io.github.rosemoe.sora.lang.diagnostic.DiagnosticsContainer()
         val t = ed.text

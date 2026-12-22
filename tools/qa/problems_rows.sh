@@ -1,0 +1,215 @@
+#!/usr/bin/env bash
+# KeyPort problems-step rows: Alt+F8 walks to the next problem in the open file, Alt+Shift+F8 back.
+# Usage: problems_rows.sh app-debug.apk outdir
+#
+# WHY THIS SCRIPT EXISTS. The app paints a squiggle for every problem and counts them in the status line, and
+# Ctrl+Shift+M lists them - but a list is the wrong shape for the loop that fixing a file is: open it, read a row,
+# jump, come back, open it again. The step is the missing half: one key from wherever the caret is to the next
+# problem, one key back. The list is the Problems list; this is the same list walked with a key.
+#
+# WHAT THE ROW MEASURES, AND WHAT IT REFUSES TO MEASURE. The product of the key is the caret: where it went, and
+# whether it stayed where it was when there was nothing to go to. Both are read from the app's own status bar
+# ('Ln N, Col M'), the same field F04-GOTO reads, and from the app's own log line ('problems step=next result=at
+# at=L:C n=i/total'), which is written by the same function that moves the caret. A keypress that reached no
+# command therefore cannot read as a pass: there is no line and no movement, and the row says NO-SIGNAL.
+#
+# THE PRECONDITION IS THE APP'S OWN WORD FOR "THIS FILE HAS BEEN CHECKED". Diagnostics are asynchronous: opening a
+# file schedules a check 800 ms later, and until it lands the step answers 'result=pending' and asks for the check.
+# So the row presses the key until the app answers something other than pending, and reports how many presses that
+# took. A file that never got checked reads as NO-SIGNAL with the pending count, not as a failure of the step.
+#
+# THE FIXTURE'S PROBLEMS ARE REAL ONES. pyflakes reports an undefined name where the name is, so 'print(undefined_one)'
+# on line 2 and 'print(undefined_two)' on line 4 are two problems at two known positions, in reading order, with a
+# clean line between them. The control is a second file with no problems at all: the same key must leave the caret
+# alone and say so, which a build that always jumps somewhere cannot do.
+#
+# VERDICTS. PASS, FAIL, MANUAL - the shapes tools/qa/lib writes. A row whose precondition was never reached is MANUAL
+# with 'NO-SIGNAL:' in front of its evidence, never a PASS.
+
+ROWS="PROBLEM-NEXT PROBLEM-NEXT-WRAP PROBLEM-NONE"
+
+APK=$1; OUT=${2:-problems-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+ADB=${ADB:-adb}
+. "$(dirname "$0")/lib/rows.inc.sh"        # resn(): the shared no-signal writer
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res(): the shared writer
+. "$(dirname "$0")/lib/anr.inc.sh"         # crashed(): the windowed crash reader
+. "$(dirname "$0")/lib/text_attrs.inc.sh"  # text_attrs_center(): the quote-aware node reader
+. "$(dirname "$0")/lib/provenance.inc.sh"  # stamp_provenance: the ledger names its build
+. "$(dirname "$0")/lib/expect.inc.sh"      # first_failure(): named conditions, first failure reported
+ROW_OUTPUTS="results.md logcat-full.txt openchk.xml pstep-open.png pstep-caret.png pstep-1.png pstep-2.png pstep-3.png pclean-open.png pclean-before.png pclean-after.png"
+stamp_provenance || true
+anr_suppress "$OUT" setup || true
+. "$(dirname "$0")/lib/ready.inc.sh"       # fresh(): the cold start, in the one place that owns it
+$ADB wait-for-device
+$ADB logcat -c
+$ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+
+CTRL=113; SHIFT=59; ALT=57
+ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
+shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
+tap_text() { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  text_attrs_center "$OUT/$1.xml" "$2"; }
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
+alive() { $ADB shell pidof $PKG >/dev/null; }
+# wait_log PATTERN SECONDS: the last matching logcat line, or non-zero after SECONDS.
+wait_log() { local pat=$1 secs=${2:-25} end=$(( $(date +%s) + secs ))
+  while [ "$(date +%s)" -lt "$end" ]; do
+    if grep -q -- "$pat" "$OUT/logcat-full.txt" 2>/dev/null; then grep -- "$pat" "$OUT/logcat-full.txt" | tail -1; return 0; fi
+    sleep 1
+  done
+  return 1; }
+# last_step: the newest 'problems step=' line in the log, or empty. The rows judge the newest one, because a step
+# that answered 'pending' and then answered 'at' has one line each and only the second one is the answer.
+last_step() { grep -o 'problems step=.*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1; }
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [right]=22 [left]=21 [home]=122 [enter]=66 [f8]=138)
+
+# step_next: press Alt+F8 and return the app's answer line. The app writes one line per press, so the newest line
+# after the press is this press's answer.
+step_next() { $ADB shell input keycombination $ALT ${K[f8]}; sleep 1.2; last_step; }
+step_prev() { $ADB shell input keycombination $ALT $SHIFT ${K[f8]}; sleep 1.2; last_step; }
+# checked: press until the app stops saying 'pending', which is the app's own word for 'this file is not checked
+# yet'. Prints "<line>|<presses>"; a non-zero press count means the row waited on the checker, not on a sleep.
+checked() { local i=1 l
+  while [ "$i" -le 10 ]; do
+    l=$(step_next); printf '%s' "$l" | grep -q 'result=pending' || { printf '%s|%s' "$l" "$i"; return 0; }
+    sleep 1; i=$((i + 1))
+  done
+  printf '%s|%s' "$(last_step)" 10; return 1; }
+# caret_is: $1 dump tag, $2 expected 'Ln N, Col M'; prints what the status bar read, 1 on mismatch.
+caret_is() { local tag=$1 caret
+  texts "$tag" >/dev/null 2>&1
+  caret=$(grep -o 'Ln [0-9]*, Col [0-9]*' "$OUT/$tag.xml" 2>/dev/null | head -1)
+  [ "$caret" = "$2" ] && return 0
+  printf 'status bar read %s' "${caret:-nothing}"; return 1
+}
+# landed_on LOGLINE: the 'Ln N, Col M' the log line says the caret was sent to.
+landed_on() { printf '%s' "$1" | grep -o 'at=[0-9]*:[0-9]*' | head -1 | sed 's/at=\([0-9]*\):\([0-9]*\)/Ln \1, Col \2/'; }
+
+DIR=/sdcard/Documents/kpproj
+# line 2 and line 4 carry the two problems; line 3 is clean, so a step that only moves one line down cannot pass.
+printf 'a = 1\nprint(undefined_one)\nb = 2\nprint(undefined_two)\n' > "$OUT/pstep-orig.py"
+printf 'x = 1\ny = x + 1\nprint(y)\n' > "$OUT/pclean-orig.py"
+$ADB shell mkdir -p $DIR
+$ADB push "$OUT/pstep-orig.py" $DIR/pstep.py >/dev/null
+$ADB push "$OUT/pclean-orig.py" $DIR/pclean.py >/dev/null
+$ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/pstep.py >/dev/null 2>&1
+$ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/pclean.py >/dev/null 2>&1
+
+$ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+$ADB shell settings put global window_animation_scale 0; $ADB shell settings put global transition_animation_scale 0; $ADB shell settings put global animator_duration_scale 0
+COLD=0
+fresh || COLD=1
+for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
+
+$ADB shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
+$ADB shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1
+AFG=$($ADB shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r' | grep -c 'MANAGE_EXTERNAL_STORAGE: allow')
+
+OPENED=0
+[ "$COLD" = 0 ] && for try in 1 2 3; do
+  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 3; done
+  tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
+  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 4
+  texts openchk >/dev/null 2>&1
+  grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && { OPENED=1; break; }
+done
+if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
+  WHY="the project folder never opened through the picker after three tries (openchk.xml), so no file could be opened (MANAGE_EXTERNAL_STORAGE read back as ${AFG:-unreadable}, 1 = granted)"
+  [ "$COLD" = 1 ] && WHY="the app never reached the editor, so nothing below was measured: $FRESH_FAILED"
+  resn PROBLEM-NEXT "Alt+F8 moves the caret to the next problem in the open file" "$WHY"
+  resn PROBLEM-NEXT-WRAP "the step wraps: after the last problem the next press goes back to the first" "$WHY"
+  resn PROBLEM-NONE "a file with no problems is left alone and the status line says so" "$WHY"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+
+# ===== FIXTURE: pstep.py, caret at 1:1, file checked =====
+tapt f '^ *pstep\.py$'; sleep 6; shot pstep-open
+ctrl g; sleep 1
+txt "1"; key enter; sleep 2
+$ADB shell input keyevent ${K[home]}; sleep 1
+shot pstep-caret
+PREWHY=$(caret_is pstep-caret "Ln 1, Col 1")
+if [ -n "$PREWHY" ]; then
+  WHY="the caret is not at 1:1 before the first step: ${PREWHY} - the walk needs Ln 1, Col 1, so nothing was stepped and nothing below was measured"
+  resn PROBLEM-NEXT "Alt+F8 moves the caret to the next problem in the open file" "$WHY"
+  resn PROBLEM-NEXT-WRAP "the step wraps: after the last problem the next press goes back to the first" "$WHY"
+  resn PROBLEM-NONE "a file with no problems is left alone and the status line says so" "$WHY"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+
+CHECKED=$(checked); CHK=$?
+L1=${CHECKED%|*}; PRESSES=${CHECKED#*|}
+shot pstep-1
+texts pstep-1 >/dev/null 2>&1
+S1=$(status pstep-1)
+OK1=0
+if [ "$CHK" = 0 ] && printf '%s' "$L1" | grep -q 'result=at' && printf '%s' "$L1" | grep -q 'at=2:' && printf '%s' "$L1" | grep -q 'n=1/2'; then
+  WANT1=$(landed_on "$L1")
+  [ "$S1" = "$WANT1" ] && OK1=1
+fi
+WHY=$(first_failure \
+  "the file was still not checked after 10 presses (newest line: '${L1:-none}'), so the step was never reached - NO-SIGNAL, not a failure of the step" "$([ "$CHK" = 0 ] && echo 1 || echo 0)" \
+  "the app logged no step to a problem (newest line: '${L1:-none}'), so the key reached no command or the file has no problems to step to" "$(printf '%s' "$L1" | grep -q 'result=at' && echo 1 || echo 0)" \
+  "the first step did not land on the problem on line 2 (line: '${L1:-none}') - pyflakes reports 'undefined_one' on line 2 and the walk starts at 1:1" "$(printf '%s' "$L1" | grep -q 'at=2:' && echo 1 || echo 0)" \
+  "the step was not the first of two (line: '${L1:-none}') - the fixture has exactly two problems, so a different count means the file was not the one the row pushed" "$(printf '%s' "$L1" | grep -q 'n=1/2' && echo 1 || echo 0)" \
+  "the caret is not where the log says it was sent (status bar: '${S1:-nothing}', log: '${WANT1:-nothing}'), so the line was written and the caret was not moved" "$([ "$S1" = "$WANT1" ] && echo 1 || echo 0)")
+res PROBLEM-NEXT "Alt+F8 moves the caret to the next problem: from 1:1 in a file whose line 2 holds an undefined name, the app logged the step ($L1) and the status bar reads '${S1:-nothing}' afterwards (expected the line's own at= target), after ${PRESSES:-?} press(es) waiting for the checker" "$OK1" "the problems step line with its target and its ordinal, and the status bar after the step${WHY:+; FIRST FAILURE: $WHY}; pstep-open.png, pstep-caret.png, pstep-1.png"
+
+# ===== PROBLEM-NEXT-WRAP =====
+# Second press: line 4. Third press: back to line 2, the first problem. A step that stops at the last problem, or
+# that walks the list by index without wrapping, cannot answer both.
+L2=$(step_next); shot pstep-2
+texts pstep-2 >/dev/null 2>&1
+S2=$(status pstep-2)
+L3=$(step_next); shot pstep-3
+texts pstep-3 >/dev/null 2>&1
+S3=$(status pstep-3)
+OK2=0
+if printf '%s' "$L2" | grep -q 'at=4:' && printf '%s' "$L2" | grep -q 'n=2/2' && printf '%s' "$L3" | grep -q 'at=2:' && printf '%s' "$L3" | grep -q 'n=1/2'; then
+  WANT2=$(landed_on "$L2"); WANT3=$(landed_on "$L3")
+  [ "$S2" = "$WANT2" ] && [ "$S3" = "$WANT3" ] && OK2=1
+fi
+WHY=$(first_failure \
+  "the second press did not land on the second problem on line 4 (line: '${L2:-none}') - the fixture's second problem is 'undefined_two'" "$(printf '%s' "$L2" | grep -q 'at=4:' && echo 1 || echo 0)" \
+  "the second press was not the second of two (line: '${L2:-none}')" "$(printf '%s' "$L2" | grep -q 'n=2/2' && echo 1 || echo 0)" \
+  "the press after the last problem did not wrap to the first (line: '${L3:-none}'), so the walk stops at the end of the file instead of continuing" "$(printf '%s' "$L3" | grep -q 'at=2:' && echo 1 || echo 0)" \
+  "the wrap did not report itself as the first of two (line: '${L3:-none}')" "$(printf '%s' "$L3" | grep -q 'n=1/2' && echo 1 || echo 0)" \
+  "a caret does not match its own log line (after the second press: '${S2:-nothing}' vs '${WANT2:-nothing}'; after the third: '${S3:-nothing}' vs '${WANT3:-nothing}')" "$([ "$S2" = "$WANT2" ] && [ "$S3" = "$WANT3" ] && echo 1 || echo 0)")
+res PROBLEM-NEXT-WRAP "the step wraps: the second press lands on the second problem ($L2, status bar '${S2:-nothing}') and the press after the last one goes back to the first ($L3, status bar '${S3:-nothing}')" "$OK2" "two step lines with their targets and ordinals, and the status bar after each${WHY:+; FIRST FAILURE: $WHY}; pstep-2.png, pstep-3.png"
+
+# ===== PROBLEM-NONE (control) =====
+# pclean.py has no problems. The same key must leave the caret exactly where it was and say so: a build that jumps
+# to line 1 on every press, or that keeps a stale list from the previous file, fails here while the rows above pass.
+tapt g '^ *pclean\.py$'; sleep 6; shot pclean-open
+ctrl g; sleep 1
+txt "2"; key enter; sleep 2
+$ADB shell input keyevent ${K[home]}; sleep 1
+shot pclean-before
+BW=$(caret_is pclean-before "Ln 2, Col 1")
+if [ -n "$BW" ]; then
+  resn PROBLEM-NONE "a file with no problems is left alone and the status line says so" "the caret is not at 2:1 in the clean file before the key: ${BW} - nothing was stepped, so this control measured nothing"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+CHECKED2=$(checked); CHK2=$?
+LN=${CHECKED2%|*}; PRESSES2=${CHECKED2#*|}
+shot pclean-after
+AW=$(caret_is pclean-after "Ln 2, Col 1")
+OK3=0
+if [ "$CHK2" = 0 ] && printf '%s' "$LN" | grep -q 'result=none' && [ -z "$AW" ]; then OK3=1; fi
+WHY=$(first_failure \
+  "the clean file was still not checked after 10 presses (newest line: '${LN:-none}') - NO-SIGNAL, not a pass" "$([ "$CHK2" = 0 ] && echo 1 || echo 0)" \
+  "the app did not say the file has no problems (newest line: '${LN:-none}'), so this control cannot say what the key does when there is nothing to step to" "$(printf '%s' "$LN" | grep -q 'result=none' && echo 1 || echo 0)" \
+  "the caret moved in a file with no problems (${AW:-the status bar did not read Ln 2, Col 1 afterwards}), so the step is not tied to a problem existing" "$([ -z "$AW" ] && echo 1 || echo 0)")
+res PROBLEM-NONE "a file with no problems is left alone and the status line says so: on a clean file the app answered '$LN' and the status bar still reads Ln 2, Col 1, after ${PRESSES2:-?} press(es)" "$OK3" "the problems step line for a file with no problems and the status bar before and after${WHY:+; FIRST FAILURE: $WHY}; pclean-open.png, pclean-before.png, pclean-after.png"
+
+printf '\n' >> "$OUT/results.md"
+kill $LCPID 2>/dev/null
