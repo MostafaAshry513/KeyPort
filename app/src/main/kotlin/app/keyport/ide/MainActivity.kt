@@ -934,13 +934,27 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
 
     // ---- Debug basics (R14): pdb in the server terminal ----
     private fun toggleBreakpoint() {
-        val doc = docs.getOrNull(active) ?: return
-        val ed = editor ?: return
-        if (!doc.name.endsWith(".py")) { toast("Breakpoints work on Python files"); return }
+        // THE MARK IS A PIXEL AND THE TOAST FADES. F9's keycode arrives (code=139 on the device) and the gutter mark
+        // was unprovable: once the toast was gone, a row had nothing to read that said a breakpoint had been set. One
+        // line per press, in the shape the rest of this log uses: the line number as the toast says it (1-based) and
+        // set or cleared, never any file text. The three refusals name themselves for the same reason.
+        val doc = docs.getOrNull(active) ?: run {
+            android.util.Log.i("KeyPort", "bp fail reason=nodoc index=$active of ${docs.size}")
+            return
+        }
+        val ed = editor ?: run {
+            android.util.Log.i("KeyPort", "bp fail reason=noeditor file='${doc.name}'")
+            return
+        }
+        if (!doc.name.endsWith(".py")) {
+            android.util.Log.i("KeyPort", "bp fail reason=notpython file='${doc.name}'")
+            toast("Breakpoints work on Python files"); return
+        }
         val line = ed.cursor.leftLine
-        if (!doc.breakpoints.remove(line)) doc.breakpoints.add(line)
+        val set = if (!doc.breakpoints.remove(line)) { doc.breakpoints.add(line); true } else false
         ed.postInvalidate()
-        toast(if (line in doc.breakpoints) "Breakpoint on line ${line + 1}" else "Breakpoint removed")
+        android.util.Log.i("KeyPort", "bp line=${line + 1} ${if (set) "set" else "cleared"} file='${doc.name}'")
+        toast(if (set) "Breakpoint on line ${line + 1}" else "Breakpoint removed")
     }
 
     private fun debugCurrentFile() {
