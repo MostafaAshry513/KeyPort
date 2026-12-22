@@ -39,9 +39,7 @@ class KeymapDispatchTest {
      * are still disagreements, so an entry cannot sit here after the code or the table is fixed: whoever fixes one is
      * told to remove its line.
      */
-    private val known: Map<String, String> = mapOf(
-        "ctrl+shift+e" to "focusTree() is showSidePanel(EXPLORER) plus focus (MainActivity.kt:3253); same target, different call"
-    )
+    private val known: Map<String, String> = emptyMap()
 
     private fun rows(): List<List<String>> =
         table.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split("\t") }

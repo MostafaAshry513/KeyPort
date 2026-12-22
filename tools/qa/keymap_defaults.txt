@@ -46,6 +46,6 @@ f10	view.menuBar	router
 f6	view.nextPart	router
 shift+f6	view.prevPart	router
 ctrl+shift+g	git.status	router
-ctrl+shift+e	view.explorerPanel	router
+ctrl+shift+e	view.explorerTree	router
 alt+d	git.diff	router
 ctrl+shift+y	lsp.typeDefinition	router

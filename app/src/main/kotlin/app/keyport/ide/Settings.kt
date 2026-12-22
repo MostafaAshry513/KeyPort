@@ -376,7 +376,7 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
             // between parts. The palette shows a command's keys from its own Cmd, so this table was the last place still
             // advertising debug.next / debug.continue / debug.quit for keys that do something else.
             "f10" to "view.menuBar", "f6" to "view.nextPart", "shift+f6" to "view.prevPart",
-            "ctrl+shift+g" to "git.status", "ctrl+shift+e" to "view.explorerPanel", "alt+d" to "git.diff",
+            "ctrl+shift+g" to "git.status", "ctrl+shift+e" to "view.explorerTree", "alt+d" to "git.diff",
             "ctrl+shift+y" to "lsp.typeDefinition"
         ).map { (k, c) -> Binding(KeySeq.parse(k)!!, c) }
             // Alt+D is the diff view only where the editor has focus: in the terminal Alt+D is readline kill-word,
