@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KeyPort Run-on-a-local-file row: F5 in the editor runs the file in the LOCAL shell.
+# KeyPort Run-on-a-local-file row: the Run command runs the open file in the LOCAL shell.
 # Usage: term_run_local_rows.sh app-debug.apk outdir [product-sha] [build-run]
 #
 # What was missing: runCurrentFile sent every local file to the server and nowhere else, so with no SSH connection -
@@ -30,10 +30,23 @@ adb wait-for-device
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
-F5=135; CTRL=113
-declare -A K=([j]=38 [a]=29 [o]=43)
+F5=135; CTRL=113; SHIFT=59
+declare -A K=([j]=38 [a]=29 [o]=43 [p]=44)
 key()   { adb shell input keyevent "$1"; sleep 0.6; }
 ctrl()  { adb shell input keycombination $CTRL "${K[$1]}"; sleep 1; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT "${K[$1]}"; sleep 1; }
+# THE RUN COMMAND IS DRIVEN FROM THE PALETTE, NOT FROM F5, AND THAT IS THE POINT OF THIS ROW. The device box measured the
+# product on 1020445b: with a terminal opened and the keyboard back in the editor, F5 wrote nothing, logged no "said" line
+# and no "term: handoff start", and left only "dpad-key code=131 action=0 focus=EDITOR edFocus=true" - the key never
+# reached runCurrentFile. The palette's own command "Run: Run Current File (server terminal)" (MainActivity.kt:579) calls
+# the same function and it ran the file perfectly. So this row measures the local runner through the route that reaches
+# it, and the swallowed key gets a row of its own (term_f5_rows.sh) where it can be named instead of hiding here.
+palrun() { # dumpname : open the palette, type the command, and press Enter only when the palette offers it
+  cshift p; sleep 2; txt "Run Current File"; sleep 2
+  dump "$1" >/dev/null || return 1
+  grep -q 'Run Current File' "$OUT/$1.xml" || return 1
+  key enter; sleep 2
+}
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 . "$(dirname "$0")/lib/anr.inc.sh"
@@ -109,15 +122,30 @@ _anr_tap_text "$OUT/tl-open.xml" '^kp_run\.sh$' || {
 sleep 4; dump tl-open >/dev/null || open_failed "no dump after tapping kp_run.sh in the picker"
 grep -q 'kp_run\.sh' "$OUT/tl-open.xml" || open_failed "the picker was tapped but the editor shows no kp_run.sh tab (tl-open.xml)"
 
-key $F5; sleep 5
+# THE TERMINAL HAS TO EXIST BEFORE THE RUN, and the shell is created when the panel is opened and focused (Ctrl+J,
+# togglePanel at MainActivity.kt:3104). The panel is then closed again so the keyboard is back in the editor: the run
+# command needs the editor, and the pane stays alive behind it.
+ctrl j; sleep 3
+ctrl j; sleep 1
+markl
+palrun pal-run1 || {
+  row="| TERM-RUN-LOCAL | the local runner runs the open script | NO-SIGNAL: the palette did not offer 'Run Current File' after Ctrl+Shift+P, so nothing was run (pal-run1.xml) | pal-run1.xml |"
+  echo "$row" >> "$OUT/results.md"; echo "$row"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2; }
+sleep 5
+ctrl j; sleep 3
 V1=$(node_text tl-v1)
-# Replace the buffer, so the second run cannot be satisfied by the file the first run wrote.
-ctrl j; sleep 2
+# Replace the buffer IN THE EDITOR, so the second run cannot be satisfied by the file the first run wrote - and so the edit
+# cannot land in the shell, which is what it did when this was typed after Ctrl+J (tl-v2.txt held "keyport$ echo RUN-V2").
+ctrl j; sleep 1
 ctrl a; sleep 1; txt "echo RUN-V2"; sleep 1
-key $F5; sleep 5
+palrun pal-run2 || {
+  row="| TERM-RUN-LOCAL | the local runner runs the open script | NO-SIGNAL: the palette did not offer 'Run Current File' for the second run, so the edited buffer was never run (pal-run2.xml) | pal-run2.xml |"
+  echo "$row" >> "$OUT/results.md"; echo "$row"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2; }
+sleep 5
+ctrl j; sleep 3
 V2=$(node_text tl-v2)
 printf '%s\n' "$V1" > "$OUT/tl-v1.txt"; printf '%s\n' "$V2" > "$OUT/tl-v2.txt"
-res TERM-RUN-LOCAL "F5 on a local .sh runs it in the local shell, and the second run runs the EDITED buffer (first run: RUN-V1 $(printf '%s\n' "$V1" | grep -qxF RUN-V1 && echo yes || echo no); second run: RUN-V2 $(printf '%s\n' "$V2" | grep -qxF RUN-V2 && echo yes || echo no), which a stale copy cannot print)" "$(printf '%s\n' "$V2" | grep -qxF RUN-V2 && echo 1 || echo 0)" "tl-v1.txt tl-v2.txt"
+res TERM-RUN-LOCAL "the Run command on a local .sh runs it in the local shell, and the second run runs the EDITED buffer (driven from the palette's 'Run: Run Current File', the same runCurrentFile F5 calls, because F5 does not reach it on this build - that is term_f5_rows.sh's row and not this one; the buffer was edited in the editor between the runs) (first run: RUN-V1 $(printf '%s\n' "$V1" | grep -qxF RUN-V1 && echo yes || echo no); second run: RUN-V2 $(printf '%s\n' "$V2" | grep -qxF RUN-V2 && echo yes || echo no), which a stale copy cannot print)" "$(printf '%s\n' "$V2" | grep -qxF RUN-V2 && echo 1 || echo 0)" "tl-v1.txt tl-v2.txt pal-run1.xml pal-run2.xml"
 
 kill $LCPID 2>/dev/null
 echo; cat "$OUT/results.md"; echo "results: $OUT/results.md"
