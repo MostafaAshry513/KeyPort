@@ -19,6 +19,7 @@ regen() {
   python3 tools/qa/doc_rows_check.py --scripts tools/qa --emit-index tools/qa/ROW_INDEX.md >/dev/null || return 1
   python3 tools/qa/matrix_counts.py --emit >/dev/null || return 1
   python3 tools/qa/doc_citations.py --scripts tools/qa --emit >/dev/null || return 1
+  python3 tools/qa/gen_keymap_defaults.py >/dev/null || return 1
 }
 
 check() {
@@ -35,6 +36,10 @@ check() {
     echo "derived_tables: the doc coordinate blocks are stale - regenerate with: tools/qa/derived_tables.sh --stage"
     tail -4 /tmp/dt-cite.log | sed 's/^/derived_tables:   /'
     bad=1; }
+  python3 tools/qa/gen_keymap_defaults.py --check >/tmp/dt-keys.log 2>&1 || {
+    echo "derived_tables: tools/qa/keymap_defaults.txt is stale - regenerate with: tools/qa/derived_tables.sh --stage"
+    tail -6 /tmp/dt-keys.log | sed 's/^/derived_tables:   /'
+    bad=1; }
   python3 tools/qa/row_cells_check.py >/tmp/dt-cells.log 2>&1 || {
     echo "derived_tables: a table row does not carry six cells - a reader takes the last cell, so it is reading a cell that row did not mean"
     grep 'ROW CELLS' /tmp/dt-cells.log | head -6 | sed 's/^/derived_tables:   /'
@@ -49,7 +54,7 @@ check() {
 case "$mode" in
   --stage)
     regen || { echo "derived_tables: a generator failed; nothing staged" >&2; exit 1; }
-    git add tools/qa/ROW_INDEX.md tools/qa/QA_MATRIX.md tools/qa/FEATURE_COVERAGE.md tools/qa/GATE.md 2>/dev/null || true
+    git add tools/qa/ROW_INDEX.md tools/qa/QA_MATRIX.md tools/qa/FEATURE_COVERAGE.md tools/qa/GATE.md tools/qa/keymap_defaults.txt 2>/dev/null || true
     check || { echo "derived_tables: REFUSED - the regenerated tables still red a checker" >&2; exit 1; }
     echo "derived_tables: regenerated and staged (ROW_INDEX, QA_MATRIX counts, doc coordinate blocks); every checker green"
     ;;
