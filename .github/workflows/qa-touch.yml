@@ -80,11 +80,20 @@ jobs:
 
       - name: Phone profile (no hardware keyboard) so the soft IME shows
         run: |
+          # THE LOOP'S STATUS WAS THE LAST FILE'S grep. With no config.ini at all the loop never ran, so the step was
+          # green over a run that pinned nothing and measured whatever profile the action carried; and when the last
+          # file happened to lack the line the step redded on setup instead of on anything the build did. The count is
+          # the condition: no file matched is a red that says so, and every file that did match is printed with the
+          # value it now holds.
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             [ -f "$f" ] || continue
             if grep -q '^hw.keyboard' "$f"; then sed -i 's/^hw.keyboard=.*/hw.keyboard=no/' "$f"; else echo 'hw.keyboard=no' >> "$f"; fi
             echo "$f:"; grep -E '^hw.keyboard' "$f"
+            n=$((n+1))
           done
+          [ "$n" -gt 0 ] || { echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; }
+          echo "phone profile applied to $n config.ini"
 
       - name: Run the touch and IME gate
         uses: reactivecircus/android-emulator-runner@v2

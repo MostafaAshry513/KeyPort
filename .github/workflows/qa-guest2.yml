@@ -71,10 +71,19 @@ jobs:
 
       - name: Phone profile (no hardware keyboard) so the soft IME shows
         run: |
+          # THE LOOP'S STATUS WAS THE LAST FILE'S grep, and with no config.ini at all it never ran, so the step was
+          # green over a run that pinned nothing. The count is the condition now, and every file that matched is
+          # printed with the value it holds.
+          n=0
           for f in "$HOME"/.android/avd/*.avd/config.ini; do
             [ -f "$f" ] || continue
-            if grep -q '^hw.keyboard' "$f"; then sed -i 's/^hw.keyboard=.*/hw.keyboard=no/' "$f"; else echo 'hw.keyboard=no' >> "$f"; fi
+            if grep -q '^hw.keyboard' "$f"; then sed -i 's/^hw\.keyboard=.*/hw.keyboard=no/' "$f"; else echo 'hw.keyboard=no' >> "$f"; fi
+            echo "$f:"; grep -E '^hw.keyboard' "$f"
+            n=$((n+1))
           done
+          [ "$n" -gt 0 ] || { echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; }
+          echo "phone profile applied to $n config.ini"
+
 
       - name: Run the two-emulator guest check
         uses: reactivecircus/android-emulator-runner@v2
