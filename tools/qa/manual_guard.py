@@ -56,7 +56,14 @@ import argparse, glob, json, os, re, sys
 DEF = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)\(\)')
 MANUAL = ('resm', 'resn')
 ALL = ('res', 'resm', 'resn')
-CALL = r'(?:^|[;&|{(]|\bthen\b|\belse\b|\bdo\b)\s*%s\s+"?([A-Za-z][A-Za-z0-9_-]*)'
+# A CALL IS AT A STATEMENT POSITION, AND A PARENTHESIS IS NOT ONE. The class used to hold a bare `(`, so a human
+# sentence inside a row's own text - r12_rows.sh:394 writes "needs ssh + typescript-language-server (prereq failed)" -
+# read as an emission of an id called `failed`, because `prereq` forwards to a writer and the reader took the prose
+# after it for the id. That id never reached ROW_INDEX, so it was a census artifact rather than a phantom row, but the
+# census is what decides which rows exist for the wiring population: an instrument that reads a shape resembling an
+# emission is the same defect as an assertion that cannot fail. `$(` is kept, because a call inside a command
+# substitution is a real emission and no script writes one today; a bare `(` is not.
+CALL = r'(?:^|[;&|{]|\$\(|\bthen\b|\belse\b|\bdo\b)\s*%s\s+"?([A-Za-z][A-Za-z0-9_-]*)'
 
 
 def _defs(lines):
@@ -247,6 +254,34 @@ def self_test():
         found = manual_ids(d)
         print('%-58s %s' % ('scanner finds SP10', 'ok' if 'SP10' in found else 'FAIL'))
         ok = ok and 'SP10' in found
+
+    # A PROSE PARENTHETICAL IS NOT AN EMISSION. This is the shape that produced an id called `failed` on the real tree:
+    # a row's own text says "(prereq failed)", `prereq` forwards to a writer, and the reader took the next word for an id.
+    prose = ('#!/usr/bin/env bash\n'
+             'resm() { echo "| $1 | $2 | MANUAL |" >> "$OUT/results.md"; }\n'
+             'prereq() { resm "$1" "$2"; }\n'
+             'resm REAL1 "a row"\n'
+             'resm R12PRE "needs ssh + the server (prereq failed)"\n')
+    with tempfile.TemporaryDirectory() as d:
+        open(os.path.join(d, 'p_rows.sh'), 'w').write(prose)
+        got = set(manual_ids(d))
+        good = 'REAL1' in got and 'R12PRE' in got and 'failed' not in got
+        print('%-58s %s' % ('a prose parenthetical is not an emission',
+                            'ok' if good else 'FAIL: %s' % sorted(got)))
+        ok = ok and good
+
+    # AND THE POSITIVE CONTROL: a call inside a command substitution is still an emission, so the fix above is narrow.
+    subst = ('#!/usr/bin/env bash\n'
+             'resm() { echo "| $1 | $2 | MANUAL |" >> "$OUT/results.md"; }\n'
+             'resm SUB1 "a row"\n'
+             'X=$(resm SUB2 "another")\n')
+    with tempfile.TemporaryDirectory() as d:
+        open(os.path.join(d, 's_rows.sh'), 'w').write(subst)
+        got = set(manual_ids(d))
+        good = 'SUB1' in got and 'SUB2' in got
+        print('%-58s %s' % ('a call inside $( ) is still an emission',
+                            'ok' if good else 'FAIL: %s' % sorted(got)))
+        ok = ok and good
 
     ledger = {'SP10': [('2026-12-01T00:19:03Z', 'PASS', '46917344532', 'artifact')]}
     case('demoted row, no reason', {'SP10': ['split_rows.sh:176']}, ledger, {}, 1)

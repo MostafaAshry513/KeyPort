@@ -151,8 +151,18 @@ def render(doc, rows):
     # ANR-REPLAY when it was added - ran without moving the total. Per-id is coverage, per-emission is how many rows
     # ran, and neither is a population until it says what it is counting.
     body.append('Counted at this tree: %d feature rows naming %d ids in %d emissions; the scripts emit %d ids in %d '
-                'emissions, so %d ids are named by no feature row and are listed by script above.'
+                'emissions, so %d of the emitted ids are named by no feature row and are listed by script above.'
                 % (len(feats), len(named), em_named, tree_ids, tree_em, len(unlisted)))
+    # THE NUMBER SAYS WHAT IT IS A DIFFERENCE OF, because two readers print a number in this area and a reader who has to
+    # open the source to learn which question a number answers will eventually compare two that are not comparable. This
+    # one is a set difference - emitted minus named - over the emitters THIS reader derives from the index. The wiring
+    # census in manual_guard.py follows wrappers to derive its own emitter set and prints its own difference, so the two
+    # differ by a few ids in both directions and neither total is the other's subset. They are compared by name.
+    body.append('The count above is emitted-minus-named over the emitters this reader derives: declarations read the way '
+                'doc_rows_check reads them, including the ones a sourced library makes. It is NOT the wiring census in '
+                'tools/qa/manual_guard.py, which walks the top-level scripts and follows wrappers, so the two emitter '
+                'sets differ in both directions - a library emits ids the census never sees, and a self-test script '
+                'declares ids this reader treats as fixtures. Neither total is the other\'s subset: compare them by id.')
     body.append(END)
     return '\n'.join(body), len(feats), len(named), em_named, tree_ids, tree_em
 

@@ -14,6 +14,15 @@ reported as unclaimed rather than assigned to the nearest step.
 WHAT IT REFUSES. Two feature rows claiming the same id is a conflict when their steps differ - one id cannot evidence two
 steps - and it is reported with both steps rather than resolved by which came first in the file.
 
+WHAT "CLAIMED" MEANS, WRITTEN DOWN BECAUSE TWO READINGS OF IT DISAGREED BY FIFTY. An id is claimed when it appears in a
+feature row's Checks cell, in a bracketed clause group OR in that row's declared population list, and the union of those
+two places is the rule. Read only the brackets and the population list a row writes out is invisible; read only the
+population and every clause's bracket is. Both half-rules were tried on 3950fd40 and neither is the number: bracketed
+groups alone leave 317 ids unclaimed, declared lists alone leave 338, and the union leaves 290 of the 955 ids the scripts
+emit in 1635 emissions. The 21 Dec figure of 269 was measured on c5c08333 under a third rule that is no longer
+reconstructible, which is exactly why the rule is here and not in a message. If a future reading disagrees, it is this
+paragraph that says which reading is wrong.
+
 USAGE
   python3 tools/qa/step_map.py                     every id, its step, and the conflicts
   python3 tools/qa/step_map.py --step R18          one step's clauses and the ids asserting each

@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 511 carry a guard, 260 derived, 251 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1661 rows below, 1189 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 458 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1661 rows below, 1338 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -25,46 +25,46 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | AB3 | qa_touch.sh | 995 | asserting | - | - | F03 |
 | AB4 | qa_touch.sh | 999 | asserting | - | AB3R | F03 |
 | AB5 | qa_touch.sh | 1002 | asserting | - | AB3R | F03 |
-| ACCEPT-AL | accept_rows.sh | 213 | asserting | - | - | - |
-| ACCEPT-CLEAN | accept_rows.sh | 163 | asserting | - | - | - |
-| ACCEPT-ESC | accept_rows.sh | 185 | asserting | - | - | - |
-| ACCEPT-ESC-CLOSED | accept_rows.sh | 194 | asserting | - | - | - |
-| ACCEPT-ESC-FLIP | merged_flip_rows.sh | 116 | asserting | - | - | - |
-| ACCEPT-ESC-TAP | merged_flip_rows.sh | 439 | asserting | - | FM1 | - |
-| ACCEPT-FILE | accept_rows.sh | 279 | asserting | - | - | - |
-| ACCEPT-FILE-FOO-DOT | accept_rows.sh | 285 | asserting | - | - | - |
-| ACCEPT-FILE-FOO-DOT | accept_rows.sh | 287 | manual | - | - | - |
-| ACCEPT-FILE-NO-SUBJECT | accept_rows.sh | 305 | manual | - | - | - |
-| ACCEPT-FLIP-KEYS | completion_ime_rows.sh | 125 | asserting | - | - | - |
-| ACCEPT-FLIP-ONE | completion_ime_rows.sh | 141 | asserting | - | - | - |
-| ACCEPT-FUZZY | accept_rows.sh | 223 | asserting | - | - | - |
-| ACCEPT-IME-EOF | completion_ime_rows.sh | 111 | asserting | - | - | - |
-| ACCEPT-IME-EOF-LAND | completion_ime_rows.sh | 194 | asserting | - | - | - |
-| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 228 | manual | - | IMEV_WINTOP (proximity) | - |
-| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 230 | manual | - | IMEV_WINTOP (proximity) | - |
-| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 232 | asserting | - | IMEV_WINTOP | - |
-| ACCEPT-IME-FILE | completion_ime_rows.sh | 240 | asserting | - | G3 | - |
-| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 182 | manual | - | - | - |
-| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 184 | manual | - | - | - |
-| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 186 | asserting | - | - | - |
-| ACCEPT-IME-MID | completion_ime_rows.sh | 106 | asserting | - | - | - |
-| ACCEPT-MID | accept_rows.sh | 252 | asserting | - | - | - |
-| ACCEPT-MID-OTHER | accept_rows.sh | 268 | asserting | - | - | - |
-| ACCEPT-NEG | completion_ime_rows.sh | 116 | asserting | - | - | - |
-| ACCEPT-PY | accept_rows.sh | 346 | manual | - | AFG (proximity) | - |
-| ACCEPT-PY | accept_rows.sh | 362 | manual | - | PYL2 (proximity) | - |
-| ACCEPT-PY | accept_rows.sh | 364 | asserting | - | PYL2 (proximity) | - |
-| ACCEPT-PY-OK | accept_rows.sh | 347 | manual | - | AFG (proximity) | - |
-| ACCEPT-PY-OK | accept_rows.sh | 379 | manual | - | PYK2 (proximity) | - |
-| ACCEPT-PY-OK | accept_rows.sh | 381 | asserting | - | PYK2 (proximity) | - |
-| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 135 | manual | - | PF3 (proximity) | - |
-| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 137 | asserting | - | PF3 (proximity) | - |
-| ACCEPT-PY-Z | accept_rows.sh | 348 | manual | - | AFG (proximity) | - |
-| ACCEPT-PY-Z | accept_rows.sh | 392 | manual | - | PYK2 (proximity) | - |
-| ACCEPT-PY-Z | accept_rows.sh | 394 | asserting | - | PYK2 (proximity) | - |
-| ACCEPT-RESTART | accept_rows.sh | 176 | asserting | - | - | - |
-| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 351 | asserting | - | RP_POS_AFTER | - |
-| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 431 | asserting | - | FM1 | - |
+| ACCEPT-AL | accept_rows.sh | 213 | asserting | - | - | R02 |
+| ACCEPT-CLEAN | accept_rows.sh | 163 | asserting | - | - | R02 |
+| ACCEPT-ESC | accept_rows.sh | 185 | asserting | - | - | R02 |
+| ACCEPT-ESC-CLOSED | accept_rows.sh | 194 | asserting | - | - | R02 |
+| ACCEPT-ESC-FLIP | merged_flip_rows.sh | 116 | asserting | - | - | R02 |
+| ACCEPT-ESC-TAP | merged_flip_rows.sh | 439 | asserting | - | FM1 | R02 |
+| ACCEPT-FILE | accept_rows.sh | 279 | asserting | - | - | R02 |
+| ACCEPT-FILE-FOO-DOT | accept_rows.sh | 285 | asserting | - | - | R02 |
+| ACCEPT-FILE-FOO-DOT | accept_rows.sh | 287 | manual | - | - | R02 |
+| ACCEPT-FILE-NO-SUBJECT | accept_rows.sh | 305 | manual | - | - | R02 |
+| ACCEPT-FLIP-KEYS | completion_ime_rows.sh | 125 | asserting | - | - | R02 |
+| ACCEPT-FLIP-ONE | completion_ime_rows.sh | 141 | asserting | - | - | R02 |
+| ACCEPT-FUZZY | accept_rows.sh | 223 | asserting | - | - | R02 |
+| ACCEPT-IME-EOF | completion_ime_rows.sh | 111 | asserting | - | - | R02 |
+| ACCEPT-IME-EOF-LAND | completion_ime_rows.sh | 194 | asserting | - | - | R02 |
+| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 228 | manual | - | IMEV_WINTOP (proximity) | R02 |
+| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 230 | manual | - | IMEV_WINTOP (proximity) | R02 |
+| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 232 | asserting | - | IMEV_WINTOP | R02 |
+| ACCEPT-IME-FILE | completion_ime_rows.sh | 240 | asserting | - | G3 | R02 |
+| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 182 | manual | - | - | R02 |
+| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 184 | manual | - | - | R02 |
+| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 186 | asserting | - | - | R02 |
+| ACCEPT-IME-MID | completion_ime_rows.sh | 106 | asserting | - | - | R02 |
+| ACCEPT-MID | accept_rows.sh | 252 | asserting | - | - | R02 |
+| ACCEPT-MID-OTHER | accept_rows.sh | 268 | asserting | - | - | R02 |
+| ACCEPT-NEG | completion_ime_rows.sh | 116 | asserting | - | - | F05 |
+| ACCEPT-PY | accept_rows.sh | 346 | manual | - | AFG (proximity) | F05 |
+| ACCEPT-PY | accept_rows.sh | 362 | manual | - | PYL2 (proximity) | F05 |
+| ACCEPT-PY | accept_rows.sh | 364 | asserting | - | PYL2 (proximity) | F05 |
+| ACCEPT-PY-OK | accept_rows.sh | 347 | manual | - | AFG (proximity) | F05 |
+| ACCEPT-PY-OK | accept_rows.sh | 379 | manual | - | PYK2 (proximity) | F05 |
+| ACCEPT-PY-OK | accept_rows.sh | 381 | asserting | - | PYK2 (proximity) | F05 |
+| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 135 | manual | - | PF3 (proximity) | R02 |
+| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 137 | asserting | - | PF3 (proximity) | R02 |
+| ACCEPT-PY-Z | accept_rows.sh | 348 | manual | - | AFG (proximity) | F05 |
+| ACCEPT-PY-Z | accept_rows.sh | 392 | manual | - | PYK2 (proximity) | F05 |
+| ACCEPT-PY-Z | accept_rows.sh | 394 | asserting | - | PYK2 (proximity) | F05 |
+| ACCEPT-RESTART | accept_rows.sh | 176 | asserting | - | - | R02 |
+| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 351 | asserting | - | RP_POS_AFTER | R02 |
+| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 431 | asserting | - | FM1 | R02 |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 275 | manual | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 277 | asserting | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 250 | manual | - | - | F17b |
@@ -72,16 +72,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 263 | manual | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 265 | asserting | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-TS | ts_settings_popup.sh | 139 | asserting | - | - | - |
-| ACCEPT-SIDE-BELOW | merged_flip_rows.sh | 163 | asserting | - | - | - |
-| ACCEPT-SIDE-RIGHT | merged_flip_rows.sh | 183 | asserting | - | - | - |
-| ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 282 | asserting | - | FLOORPX | - |
-| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 345 | asserting | - | TALLIDX (proximity) | - |
-| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 347 | manual | - | TALLIDX (proximity) | - |
-| ACCEPT-TAB | accept_rows.sh | 240 | asserting | - | - | - |
+| ACCEPT-SIDE-BELOW | merged_flip_rows.sh | 163 | asserting | - | - | R02 |
+| ACCEPT-SIDE-RIGHT | merged_flip_rows.sh | 183 | asserting | - | - | R02 |
+| ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 282 | asserting | - | FLOORPX | R02 |
+| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 345 | asserting | - | TALLIDX (proximity) | R02 |
+| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 347 | manual | - | TALLIDX (proximity) | R02 |
+| ACCEPT-TAB | accept_rows.sh | 240 | asserting | - | - | R02 |
 | ACCEPT-TAB-FLIP | merged_flip_rows.sh | 122 | asserting | - | - | - |
-| ACCEPT-TAB-LIVE | completion_ime_rows.sh | 132 | asserting | - | - | - |
-| ACCEPT-Z | accept_rows.sh | 204 | asserting | - | - | - |
-| ACCEPT-ZZ | accept_rows.sh | 232 | asserting | - | - | - |
+| ACCEPT-TAB-LIVE | completion_ime_rows.sh | 132 | asserting | - | - | R02 |
+| ACCEPT-Z | accept_rows.sh | 204 | asserting | - | - | R02 |
+| ACCEPT-ZZ | accept_rows.sh | 232 | asserting | - | - | R02 |
 | AF-FIRSTOPEN | r03_tab_rows.sh | 156 | asserting | - | - | - |
 | AF-FIRSTOPEN-EXPLAIN | r03_tab_rows.sh | 202 | asserting | - | - | - |
 | ALL | run_f01_f22.sh | 2491 | manual | - | ANRN (proximity) | - |
@@ -269,8 +269,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | DFS13B | diff_frames.sh | 361 | asserting | - | - | F12 |
 | DIMS | diff_frames.sh | 193 | asserting | - | - | F12 |
 | DIRTY1 | qa_touch.sh | 983 | asserting | - | - | - |
-| DISCARD-ROUTE | r11a_hunk_rows.sh | 419 | manual | - | - | - |
-| DISCARD-ROUTE | r11a_hunk_rows.sh | 430 | asserting | - | - | - |
+| DISCARD-ROUTE | r11a_hunk_rows.sh | 419 | manual | - | - | R11 |
+| DISCARD-ROUTE | r11a_hunk_rows.sh | 430 | asserting | - | - | R11 |
 | DJSTEP | diff_frames.sh | 427 | asserting | - | DJFULL | F12 |
 | DLAND | diff_frames.sh | 353 | asserting | - | - | F12 |
 | DMENU | diff_frames.sh | 211 | asserting | - | - | F12 |
@@ -391,7 +391,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F04-GOTO-TAB | caret_rows.sh | 803 | asserting | - | TFB (proximity; the row reads ANRROW) | F04 |
 | F04-GOTO-TAB-CTL | caret_rows.sh | 806 | control | - | TFB (proximity; the row reads ANRROW) | F04 |
 | F04-REPLACE-ALL | run_f01_f22.sh | 1904 | asserting | - | - | F04 |
-| F05 | run_f01_f22.sh | 1708 | asserting | - | PG | - |
+| F05 | run_f01_f22.sh | 1708 | asserting | - | PG | F05 |
 | F06-FOCUS | run_f01_f22.sh | 1030 | asserting | - | - | F06 |
 | F06-KEYGEN | run_f01_f22.sh | 1042 | asserting | - | - | F06 |
 | F06-SSH | run_f01_f22.sh | 1061 | manual | - | - | F06 |
@@ -401,8 +401,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F06-SSH | run_f01_f22.sh | 1101 | manual | - | SSHREC | F06 |
 | F06-SSH | run_f01_f22.sh | 1103 | manual | - | SSHREC (proximity) | F06 |
 | F06-SSH | run_f01_f22.sh | 1105 | asserting | - | SSHREC (proximity) | F06 |
-| F07-SFTP-LIST | run_f01_f22.sh | 1605 | asserting | - | - | - |
-| F07-SFTP-SAVE | run_f01_f22.sh | 1617 | asserting | - | - | - |
+| F07-SFTP-LIST | run_f01_f22.sh | 1605 | asserting | - | - | F07 |
+| F07-SFTP-SAVE | run_f01_f22.sh | 1617 | asserting | - | - | F07 |
 | F08-PALETTE | caret_rows.sh | 504 | manual | - | CR0 | F08 |
 | F08-PALETTE | caret_rows.sh | 506 | asserting | - | CR0 | F08 |
 | F08-RUN | caret_rows.sh | 608 | manual | - | - | F08 |
@@ -897,18 +897,18 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | NAV3 | qa_touch.sh | 856 | asserting | - | NAV2NODES (proximity) | - |
 | OPEN | preview_scale.sh | 206 | asserting | - | - | - |
 | OPEN | preview_scale.sh | 208 | asserting | - | - | - |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 476 | manual | - | - | - |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 494 | manual | - | - | - |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 497 | asserting | - | - | - |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 500 | manual | - | - | - |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 504 | asserting | - | - | - |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 507 | asserting | - | - | - |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 511 | asserting | - | - | - |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 527 | manual | - | - | - |
-| PALETTE-ENTRY | r11a_hunk_rows.sh | 456 | asserting | - | - | - |
-| PALETTE-ROUTE | r11a_hunk_rows.sh | 459 | asserting | - | - | - |
-| PALETTE-STAGE | r11a_hunk_rows.sh | 467 | asserting | - | - | - |
-| PALETTE-STAGE | r11a_hunk_rows.sh | 525 | manual | - | - | - |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 476 | manual | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 494 | manual | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 497 | asserting | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 500 | manual | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 504 | asserting | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 507 | asserting | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 511 | asserting | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 527 | manual | - | - | R11 |
+| PALETTE-ENTRY | r11a_hunk_rows.sh | 456 | asserting | - | - | R11 |
+| PALETTE-ROUTE | r11a_hunk_rows.sh | 459 | asserting | - | - | R11 |
+| PALETTE-STAGE | r11a_hunk_rows.sh | 467 | asserting | - | - | R11 |
+| PALETTE-STAGE | r11a_hunk_rows.sh | 525 | manual | - | - | R11 |
 | PALRAIL-CTRL | pal_rail_rows.sh | 167 | control | - | S1 | - |
 | PALRAIL-ESC | pal_rail_rows.sh | 197 | manual | - | - | - |
 | PALRAIL-ESC | pal_rail_rows.sh | 208 | asserting | - | S1 | - |
@@ -916,24 +916,24 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PALRAIL-IME411 | pal_rail_rows.sh | 240 | asserting | - | N0 | - |
 | PALRAIL-IME411 | pal_rail_rows.sh | 244 | asserting | - | N0 | - |
 | PALRAIL-IME411 | pal_rail_rows.sh | 247 | asserting | - | N0 | - |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 335 | manual | - | - | - |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 358 | manual | - | - | - |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 361 | asserting | - | - | - |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 364 | manual | - | - | - |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 368 | asserting | - | - | - |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 371 | asserting | - | - | - |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 375 | asserting | - | - | - |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 390 | manual | - | - | - |
-| PANEL-ENTRY | r11a_hunk_rows.sh | 276 | asserting | - | - | - |
-| PANEL-ENTRY | r11a_hunk_rows.sh | 285 | manual | - | - | - |
-| PANEL-ENTRY | r11a_hunk_rows.sh | 289 | manual | - | - | - |
-| PANEL-ROUTE | r11a_hunk_rows.sh | 278 | asserting | - | - | - |
-| PANEL-ROUTE | r11a_hunk_rows.sh | 280 | manual | - | - | - |
-| PANEL-ROUTE | r11a_hunk_rows.sh | 282 | asserting | - | - | - |
-| PANEL-ROUTE | r11a_hunk_rows.sh | 286 | manual | - | - | - |
-| PANEL-ROUTE | r11a_hunk_rows.sh | 290 | manual | - | - | - |
-| PANEL-STAGE | r11a_hunk_rows.sh | 305 | asserting | - | - | - |
-| PANEL-STAGE | r11a_hunk_rows.sh | 309 | manual | - | - | - |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 335 | manual | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 358 | manual | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 361 | asserting | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 364 | manual | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 368 | asserting | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 371 | asserting | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 375 | asserting | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 390 | manual | - | - | R11 |
+| PANEL-ENTRY | r11a_hunk_rows.sh | 276 | asserting | - | - | R11 |
+| PANEL-ENTRY | r11a_hunk_rows.sh | 285 | manual | - | - | R11 |
+| PANEL-ENTRY | r11a_hunk_rows.sh | 289 | manual | - | - | R11 |
+| PANEL-ROUTE | r11a_hunk_rows.sh | 278 | asserting | - | - | R11 |
+| PANEL-ROUTE | r11a_hunk_rows.sh | 280 | manual | - | - | R11 |
+| PANEL-ROUTE | r11a_hunk_rows.sh | 282 | asserting | - | - | R11 |
+| PANEL-ROUTE | r11a_hunk_rows.sh | 286 | manual | - | - | R11 |
+| PANEL-ROUTE | r11a_hunk_rows.sh | 290 | manual | - | - | R11 |
+| PANEL-STAGE | r11a_hunk_rows.sh | 305 | asserting | - | - | R11 |
+| PANEL-STAGE | r11a_hunk_rows.sh | 309 | manual | - | - | R11 |
 | PERSIST-KILL-KIND | persist_rows.sh | 279 | manual | - | - | F20 |
 | PERSIST-KILL-KIND | persist_rows.sh | 295 | asserting | - | - | F20 |
 | PERSIST-REOPEN | persist_rows.sh | 327 | asserting | - | LSP_N | F20 |
@@ -968,48 +968,48 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PROBLEM-NONE | problems_rows.sh | 145 | manual | - | - | F11 |
 | PROBLEM-NONE | problems_rows.sh | 199 | manual | - | - | F11 |
 | PROBLEM-NONE | problems_rows.sh | 212 | asserting | - | - | F11 |
-| PTY0 | pty_rows.sh | 196 | asserting | - | - | - |
-| PTY0a | pty_rows.sh | 217 | manual | - | HN | - |
-| PTY0a-hw | pty_rows.sh | 220 | manual | - | HN | - |
-| PTY0b | pty_rows.sh | 237 | asserting | - | - | - |
-| PTY0b | pty_rows.sh | 239 | manual | - | - | - |
-| PTY0f | pty_rows.sh | 213 | asserting | - | HN | - |
-| PTY1 | pty_rows.sh | 245 | asserting | - | - | - |
-| PTY1 | pty_rows.sh | 246 | manual | - | - | - |
-| PTY10 | pty_rows.sh | 331 | manual | - | - | - |
-| PTY11-CLOSE | pty_rows.sh | 338 | asserting | - | - | - |
-| PTY11-REOPEN | pty_rows.sh | 341 | asserting | - | - | - |
-| PTY12-EXPLORER | pty_rows.sh | 438 | manual | - | - | - |
-| PTY12-GIT | pty_rows.sh | 390 | asserting | - | - | - |
-| PTY12-GIT | pty_rows.sh | 392 | manual | - | - | - |
-| PTY12-GIT | pty_rows.sh | 394 | manual | - | - | - |
-| PTY12-GIT | pty_rows.sh | 396 | asserting | - | - | - |
-| PTY12-GIT | pty_rows.sh | 421 | manual | - | - | - |
-| PTY12-KEEP | pty_rows.sh | 442 | manual | - | - | - |
-| PTY12-PALETTE | pty_rows.sh | 374 | asserting | - | - | - |
-| PTY12-PALETTE | pty_rows.sh | 376 | manual | - | - | - |
-| PTY12-PALETTE | pty_rows.sh | 378 | manual | - | - | - |
-| PTY12-PALETTE | pty_rows.sh | 380 | asserting | - | - | - |
-| PTY12-PALETTE | pty_rows.sh | 420 | manual | - | - | - |
-| PTY12-SETTINGS | pty_rows.sh | 408 | asserting | - | - | - |
-| PTY12-SETTINGS | pty_rows.sh | 410 | manual | - | - | - |
-| PTY12-SETTINGS | pty_rows.sh | 412 | manual | - | - | - |
-| PTY12-SETTINGS | pty_rows.sh | 414 | asserting | - | - | - |
-| PTY12-SETTINGS | pty_rows.sh | 422 | manual | - | - | - |
-| PTY2 | pty_rows.sh | 253 | asserting | - | - | - |
-| PTY2 | pty_rows.sh | 254 | manual | - | - | - |
-| PTY5 | pty_rows.sh | 274 | asserting | - | - | - |
-| PTY5 | pty_rows.sh | 275 | manual | - | - | - |
-| PTY6 | pty_rows.sh | 287 | manual | - | - | - |
-| PTY6 | pty_rows.sh | 290 | asserting | - | - | - |
-| PTY6 | pty_rows.sh | 291 | manual | - | - | - |
-| PTY6 | pty_rows.sh | 293 | manual | - | - | - |
-| PTY6 | pty_rows.sh | 295 | manual | - | - | - |
-| PTY8 | pty_rows.sh | 318 | manual | - | - | - |
-| PTY8 | pty_rows.sh | 320 | asserting | - | - | - |
-| PTY8 | pty_rows.sh | 322 | manual | - | - | - |
-| PTY8 | pty_rows.sh | 324 | manual | - | - | - |
-| PTY9 | pty_rows.sh | 330 | asserting | - | - | - |
+| PTY0 | pty_rows.sh | 196 | asserting | - | - | F06 |
+| PTY0a | pty_rows.sh | 217 | manual | - | HN | F06 |
+| PTY0a-hw | pty_rows.sh | 220 | manual | - | HN | F06 |
+| PTY0b | pty_rows.sh | 237 | asserting | - | - | F06 |
+| PTY0b | pty_rows.sh | 239 | manual | - | - | F06 |
+| PTY0f | pty_rows.sh | 213 | asserting | - | HN | F06 |
+| PTY1 | pty_rows.sh | 245 | asserting | - | - | F06 |
+| PTY1 | pty_rows.sh | 246 | manual | - | - | F06 |
+| PTY10 | pty_rows.sh | 331 | manual | - | - | F06 |
+| PTY11-CLOSE | pty_rows.sh | 338 | asserting | - | - | F06 |
+| PTY11-REOPEN | pty_rows.sh | 341 | asserting | - | - | F06 |
+| PTY12-EXPLORER | pty_rows.sh | 438 | manual | - | - | F06 |
+| PTY12-GIT | pty_rows.sh | 390 | asserting | - | - | F06 |
+| PTY12-GIT | pty_rows.sh | 392 | manual | - | - | F06 |
+| PTY12-GIT | pty_rows.sh | 394 | manual | - | - | F06 |
+| PTY12-GIT | pty_rows.sh | 396 | asserting | - | - | F06 |
+| PTY12-GIT | pty_rows.sh | 421 | manual | - | - | F06 |
+| PTY12-KEEP | pty_rows.sh | 442 | manual | - | - | F06 |
+| PTY12-PALETTE | pty_rows.sh | 374 | asserting | - | - | F06 |
+| PTY12-PALETTE | pty_rows.sh | 376 | manual | - | - | F06 |
+| PTY12-PALETTE | pty_rows.sh | 378 | manual | - | - | F06 |
+| PTY12-PALETTE | pty_rows.sh | 380 | asserting | - | - | F06 |
+| PTY12-PALETTE | pty_rows.sh | 420 | manual | - | - | F06 |
+| PTY12-SETTINGS | pty_rows.sh | 408 | asserting | - | - | F06 |
+| PTY12-SETTINGS | pty_rows.sh | 410 | manual | - | - | F06 |
+| PTY12-SETTINGS | pty_rows.sh | 412 | manual | - | - | F06 |
+| PTY12-SETTINGS | pty_rows.sh | 414 | asserting | - | - | F06 |
+| PTY12-SETTINGS | pty_rows.sh | 422 | manual | - | - | F06 |
+| PTY2 | pty_rows.sh | 253 | asserting | - | - | F06 |
+| PTY2 | pty_rows.sh | 254 | manual | - | - | F06 |
+| PTY5 | pty_rows.sh | 274 | asserting | - | - | F06 |
+| PTY5 | pty_rows.sh | 275 | manual | - | - | F06 |
+| PTY6 | pty_rows.sh | 287 | manual | - | - | F06 |
+| PTY6 | pty_rows.sh | 290 | asserting | - | - | F06 |
+| PTY6 | pty_rows.sh | 291 | manual | - | - | F06 |
+| PTY6 | pty_rows.sh | 293 | manual | - | - | F06 |
+| PTY6 | pty_rows.sh | 295 | manual | - | - | F06 |
+| PTY8 | pty_rows.sh | 318 | manual | - | - | F06 |
+| PTY8 | pty_rows.sh | 320 | asserting | - | - | F06 |
+| PTY8 | pty_rows.sh | 322 | manual | - | - | F06 |
+| PTY8 | pty_rows.sh | 324 | manual | - | - | F06 |
+| PTY9 | pty_rows.sh | 330 | asserting | - | - | F06 |
 | PWD-SHOWN | term_pane_facts.sh | 226 | asserting | - | - | F06 |
 | PY0 | python_lsp_rows.sh | 461 | asserting | - | - | - |
 | PY1 | python_lsp_rows.sh | 470 | asserting | - | - | - |
@@ -1315,21 +1315,21 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R12-RENAME | r12_rows.sh | 332 | asserting | - | R_CALL | R12 |
 | R12INSTALL | r12_rows.sh | 298 | asserting | - | - | R12 |
 | R12PRE | r12_rows.sh | 297 | asserting | - | - | R12 |
-| R15-FIXTURE | tablet_rows.sh | 119 | asserting | - | - | - |
-| R15-LAYOUT-LINE | tablet_rows.sh | 141 | asserting | - | ANY | - |
-| R15MENU-411-OVERFLOW | tablet_rows.sh | 212 | asserting | - | OFF | - |
-| R15MENU-411-VIS | tablet_rows.sh | 213 | manual | - | OFF | - |
-| R15MENU-LAND-ROW | tablet_rows.sh | 195 | asserting | - | CW | - |
-| R15MENU-LAND-VIS | tablet_rows.sh | 196 | manual | - | CW | - |
-| R15SHORT-ALIVE | tablet_rows.sh | 167 | asserting | - | - | - |
-| R15SHORT-LAYOUT | tablet_rows.sh | 168 | manual | - | - | - |
-| R15SHORT-LINE | tablet_rows.sh | 165 | asserting | - | ANY | - |
-| R15SHORT-SPLIT | tablet_rows.sh | 166 | asserting | - | - | - |
-| R15TAB-ALIVE | tablet_rows.sh | 144 | asserting | - | ANY | - |
-| R15TAB-DOCK | tablet_rows.sh | 142 | asserting | - | ANY | - |
-| R15TAB-LAYOUT | tablet_rows.sh | 145 | manual | - | ANY | - |
-| R15TAB-RESTORE | tablet_rows.sh | 203 | asserting | - | CW | - |
-| R15TAB-SPLIT | tablet_rows.sh | 143 | asserting | - | ANY | - |
+| R15-FIXTURE | tablet_rows.sh | 119 | asserting | - | - | R15 |
+| R15-LAYOUT-LINE | tablet_rows.sh | 141 | asserting | - | ANY | R15 |
+| R15MENU-411-OVERFLOW | tablet_rows.sh | 212 | asserting | - | OFF | R15 |
+| R15MENU-411-VIS | tablet_rows.sh | 213 | manual | - | OFF | R15 |
+| R15MENU-LAND-ROW | tablet_rows.sh | 195 | asserting | - | CW | R15 |
+| R15MENU-LAND-VIS | tablet_rows.sh | 196 | manual | - | CW | R15 |
+| R15SHORT-ALIVE | tablet_rows.sh | 167 | asserting | - | - | R15 |
+| R15SHORT-LAYOUT | tablet_rows.sh | 168 | manual | - | - | R15 |
+| R15SHORT-LINE | tablet_rows.sh | 165 | asserting | - | ANY | R15 |
+| R15SHORT-SPLIT | tablet_rows.sh | 166 | asserting | - | - | R15 |
+| R15TAB-ALIVE | tablet_rows.sh | 144 | asserting | - | ANY | R15 |
+| R15TAB-DOCK | tablet_rows.sh | 142 | asserting | - | ANY | R15 |
+| R15TAB-LAYOUT | tablet_rows.sh | 145 | manual | - | ANY | R15 |
+| R15TAB-RESTORE | tablet_rows.sh | 203 | asserting | - | CW | R15 |
+| R15TAB-SPLIT | tablet_rows.sh | 143 | asserting | - | ANY | R15 |
 | R15a-ARABIC-CARET | r15a_rows.sh | 135 | asserting | - | - | R15 |
 | R15a-ARABIC-WRAP | r15a_rows.sh | 132 | asserting | - | - | R15 |
 | R15a-BACK | r15a_rows.sh | 125 | manual | - | - | R15 |
@@ -1558,12 +1558,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TS-COMPLETE-FAST | ts_rows.sh | 167 | asserting | - | - | - |
 | TS-DIAG | ts_rows.sh | 138 | asserting | - | - | - |
 | TS-HOVER | ts_rows.sh | 145 | asserting | - | - | - |
-| TS-INSTALL | accept_rows.sh | 143 | asserting | - | - | - |
-| TS-INSTALL | ts_rows.sh | 129 | asserting | - | - | - |
+| TS-INSTALL | accept_rows.sh | 143 | asserting | - | - | R02 |
+| TS-INSTALL | ts_rows.sh | 129 | asserting | - | - | R02 |
 | TS-RESTART | ts_rows.sh | 215 | asserting | - | RHIT (proximity) | - |
 | TS-RESTART-COMPLETE | ts_rows.sh | 220 | asserting | - | RHIT (proximity) | - |
-| TSPRE | accept_rows.sh | 135 | asserting | - | - | - |
-| TSPRE | ts_rows.sh | 121 | asserting | - | - | - |
+| TSPRE | accept_rows.sh | 135 | asserting | - | - | R02 |
+| TSPRE | ts_rows.sh | 121 | asserting | - | - | R02 |
 | TSS-ESC-TAB | ts_settings_popup.sh | 163 | asserting | - | - | - |
 | TSS-FILE | ts_settings_popup.sh | 169 | asserting | - | - | - |
 | TSS-INSTALL | ts_settings_popup.sh | 125 | asserting | - | - | - |
@@ -1668,13 +1668,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | W10-PTY-NONEWLINE | gate_walk.sh | 215 | manual | - | - | R20 |
 | W11 | gate_walk.sh | 220 | asserting | - | - | R20 |
 | W11-NODES | gate_walk.sh | 222 | asserting | - | - | R20 |
-| W11-TERMINAL-CLOSED | gate_walk.sh | 218 | asserting | - | - | - |
+| W11-TERMINAL-CLOSED | gate_walk.sh | 218 | asserting | - | - | R20 |
 | W12 | gate_walk.sh | 229 | asserting | - | - | R20 |
 | W12-ARABIC-SAVED | gate_walk.sh | 238 | asserting | - | ARN | R20 |
 | W12-EDITOR-FOCUS | gate_walk.sh | 225 | asserting | - | - | R20 |
-| W13-GAP-ROWS | gate_walk.sh | 324 | asserting | - | - | - |
-| W13-GAP-ROWS | gate_walk.sh | 326 | asserting | - | - | - |
-| W14-REGRESSION | gate_walk.sh | 312 | asserting | - | - | - |
+| W13-GAP-ROWS | gate_walk.sh | 324 | asserting | - | - | R20 |
+| W13-GAP-ROWS | gate_walk.sh | 326 | asserting | - | - | R20 |
+| W14-REGRESSION | gate_walk.sh | 312 | asserting | - | - | R20 |
 | WEL1 | qa_touch.sh | 495 | asserting | - | N1D | UX1 |
 | WELCOME-TAB | r12_rows.sh | 111 | asserting | - | - | - |
 | WELCOME-TAB | r12_rows.sh | 138 | asserting | - | BOOT_ROWS | - |
