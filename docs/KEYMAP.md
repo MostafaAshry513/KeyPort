@@ -147,3 +147,27 @@ Terminal commands: `ssh user@host[:port]`, `ssh` (reconnect to the last target),
 - Ctrl+/ comment, Alt+Up/Down move line, Shift+Alt+Up/Down duplicate, Ctrl+Shift+K delete line, Ctrl+] / Ctrl+[ indent, Ctrl+D next occurrence, Ctrl+L select line, Alt+Z wrap, Ctrl+= / Ctrl+- zoom.
 - Tab expands a snippet prefix (Python, Kotlin, JS) and jumps between tab stops; Esc ends the snippet.
 - Ctrl+Shift+V Markdown preview (Esc closes). Alt+H Python hover docs.
+
+## Every key a row must prove says so on the log
+
+A feature a person can trigger with a key has to be observable from logcat, without changing what they see. This is
+a design property of the app, not a favour to the QA lane. A row that cannot read what happened either calls the
+cell NO-SIGNAL or presses until the toast fades and guesses, and both have hidden real defects for weeks: F9, F11,
+Shift+F11 and Ctrl+Shift+Y were bound, listed and dead; a hand-written branch that worked logged `result=none`,
+which was the same reading a dead chord gave.
+
+What a line carries:
+
+- that it happened, in one line, and what it did: `keymap run=<id>`, `bp line=N set|cleared file=<name>`,
+  `debug.pdb start|live|fail reason=<why>`, `run.entry`, `panel key code=... -> <did>`.
+- ids and counts, not content: a command id, a file name or path, a line number, a transport and its address, a
+  count of breakpoints.
+- every exit, including refusals. A key that does nothing says the state it landed in, because "no line at all" and
+  "a line saying it failed" are different facts and only one of them is a defect.
+
+What a line must never carry: file text or a buffer, the user's keystrokes beyond the chord itself, a terminal or
+pdb transcript, anything they typed. Logcat is evidence we quote.
+
+Use `android.util.Log.i("KeyPort", ...)` only. An instrument may not change what a person sees or how many records
+a row can count: `say()` sets the status line and writes a said record, so it belongs to what the app tells the
+user, never to an instrument.
