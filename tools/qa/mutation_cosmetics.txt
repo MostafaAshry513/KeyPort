@@ -9,7 +9,7 @@
 # flip has genuinely gone - take the entry out". Without it the check can only say it cannot tell, and on 2026-12-21 the
 # older wording told dev B to take the entry out for a comparison that had moved two lines down; it did, and the next
 # run redded at the new line. Add the fingerprint the check prints for you.
-manual_guard.py:248 fp=b173fb82   The flip lands inside a print's label - 'ok' if 'SP10' in found else 'FAIL' - and the verdict is the
+manual_guard.py:255 fp=b173fb82   The flip lands inside a print's label - 'ok' if 'SP10' in found else 'FAIL' - and the verdict is the
                       next line, ok = ok and 'SP10' in found. Flipping the label makes the file print FAIL about a case
                       that passed; it cannot change the case's outcome. Cosmetic, and the label should still be read as
                       part of the evidence rather than as the check.
