@@ -3,7 +3,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # KeyPort git-command rows, lane GIT BEYOND STATUS: the log list, the order it shows commits in, and the commit it
 # opens. Read against the server repository, never against the app's own words.
 # Usage: gitcmd_rows.sh app-debug.apk outdir
-# Needs the throwaway sshd on the runner (qa@10.0.2.2, never the user's VPS) and owns its fixture at /home/qa/gitcmd.
+# Needs the throwaway sshd on the runner ($GITCMD_USER@10.0.2.2, never the user's VPS) and owns its fixture at "$GITCMD_HOME"/gitcmd.
 #
 # WHY THESE ROWS. The coverage table marks git "status only" and cites F13-* for it; F13-* are the TextMate grammar
 # rows (f13_grammar_rows.sh), so git's real row coverage is one status row (F13-GIT-LIST in run_f01_f22.sh) and
@@ -24,6 +24,14 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # red, and the rows that do not read the subject (fixture, key, ssh, the show title) still pass - that is the count
 # the stub entry expects.
 APK=$1; OUT=${2:-gitcmd-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
+# THE SERVER ACCOUNT IS A PARAMETER, AND THE OUTPUT NAMES IT. This row's fixture lived on the runner's throwaway sshd at
+# $GITCMD_USER@10.0.2.2 with "$GITCMD_HOME"/gitcmd, and every site hardcoded all three: on a box with no `qa` account the row died at
+# `sudo: unknown user qa` before it ever reached its SSH step, which read for two days as "the row NO-SIGNALs at SSH".
+# The defaults keep the runner exactly as it was. They are NOT a silent default: the account and home are printed in the
+# row's own evidence, because a pass on another account proves the row's logic and says nothing about the runner.
+GITCMD_USER=${GITCMD_USER:-qa}
+GITCMD_HOME=${GITCMD_HOME:-/home/qa}
+GITCMD_WHERE="$GITCMD_USER@10.0.2.2:$GITCMD_HOME/gitcmd"
 
 # ---- row predicates: pure, so gitcmd_selftest.sh can run them on synthetic strings and prove each one can go red ----
 # The rendered line gitLogList() prints for a commit is "<hash> <date> <author>: <subject>" (MainActivity.kt:4195).
@@ -150,12 +158,12 @@ adb shell settings put global window_animation_scale 0; adb shell settings put g
 # --- "warning: unable to access .../.config/git/ignore" on stderr in the sshd session (r11a's fixture explains the
 # --- same trap at length); without them the log rows would measure git noise instead of the feature.
 make_fixture() {
-  sudo -u qa bash -c '
+  sudo -u "$GITCMD_USER" GITCMD_HOME="$GITCMD_HOME" bash -c '
     set -e
-    rm -rf /home/qa/gitcmd && mkdir -p /home/qa/gitcmd && cd /home/qa/gitcmd
+    rm -rf "$GITCMD_HOME"/gitcmd && mkdir -p "$GITCMD_HOME"/gitcmd && cd "$GITCMD_HOME"/gitcmd
     git init -q . && git config user.email qa@example.com && git config user.name qa && git config commit.gpgsign false
-    : > /home/qa/.gitignore && git config core.excludesFile /home/qa/.gitignore
-    : > /home/qa/.gitattributes && git config core.attributesFile /home/qa/.gitattributes
+    : > "$GITCMD_HOME"/.gitignore && git config core.excludesFile "$GITCMD_HOME"/.gitignore
+    : > "$GITCMD_HOME"/.gitattributes && git config core.attributesFile "$GITCMD_HOME"/.gitattributes
     printf "one\ntwo\n" > log.txt
     git add log.txt && GIT_AUTHOR_DATE="2026-01-02T03:04:05" GIT_COMMITTER_DATE="2026-01-02T03:04:05" git commit -qm "base commit GITCMD41"
     printf "three\n" >> log.txt
@@ -163,7 +171,7 @@ make_fixture() {
   '
 }
 make_fixture
-SRV() { sudo -u qa git -C /home/qa/gitcmd "$@"; }
+SRV() { sudo -u "$GITCMD_USER" git -C "$GITCMD_HOME"/gitcmd "$@"; }
 NCOMMITS=$(SRV rev-list --count HEAD 2>/dev/null)
 HEAD_H=$(SRV log -1 --pretty=%h 2>/dev/null)
 HEAD_D=$(SRV log -1 --date=short --pretty=%ad 2>/dev/null)
@@ -174,7 +182,7 @@ OLD_S=$(SRV log -1 --skip=1 --pretty=%s 2>/dev/null)
 DIRTY=$(SRV status --porcelain 2>/dev/null | wc -l)
 if [ "$NCOMMITS" = 2 ] && [ -n "$HEAD_H" ] && [ -n "$OLD_H" ] && [ "$DIRTY" = 0 ]; then
   res_srv GITCMD-FIXTURE "the fixture is a clean repo with exactly two commits whose subjects are distinct ($NCOMMITS commits, $DIRTY dirty entries)" 1 \
-    "git -C /home/qa/gitcmd: rev-list --count HEAD=$NCOMMITS; HEAD=$HEAD_H '$HEAD_S'; HEAD~1=$OLD_H '$OLD_S'"
+    "git -C "$GITCMD_HOME"/gitcmd: rev-list --count HEAD=$NCOMMITS; HEAD=$HEAD_H '$HEAD_S'; HEAD~1=$OLD_H '$OLD_S'"
 else
   res_srv GITCMD-FIXTURE "the fixture is a clean repo with exactly two commits whose subjects are distinct" 0 \
     "rev-list --count HEAD=${NCOMMITS:-none}, dirty entries=${DIRTY:-?}, HEAD=${HEAD_H:-none}, HEAD~1=${OLD_H:-none}"
@@ -193,9 +201,9 @@ KBOK=1   # the palette prompt leaves the soft keyboard up; shot() and dump() hid
 # --- the app's ssh key, authorized on the throwaway sshd, then the shell the remote git commands ride on
 fresh clear; sshkey_authorize; PUB="$SSHKEY_PUB"   # key generated, authorized and read back by lib/sshkey.inc.sh
 res GITCMD-KEY "the app generated an ssh key for the test server" $([ -n "$PUB" ] && echo 1 || echo 0) "pub key present: $([ -n "$PUB" ] && echo yes || echo no)"
-markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3
+markl; palcmd "Terminal: SSH connect"; sleep 1; txt "$GITCMD_USER@10.0.2.2"; key enter; sleep 3
 logwait_new "KeyPort : ssh: shell open" 30; SSHOK=$?
-res GITCMD-SSH "ssh to the test server opens a shell (prerequisite: every git command here runs over it)" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no)"
+res GITCMD-SSH "ssh to the test server opens a shell (prerequisite: every git command here runs over it) - against ${GITCMD_WHERE}, the account this run was pointed at" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no)"
 txt "exit"; key enter; sleep 2
 palcmd "Terminal: Close Terminal"; sleep 2
 
@@ -258,7 +266,7 @@ fi
 # half of this row is read there: the message git recorded, the commit count, the working tree, and HEAD's copy of the
 # file the fixture changed.
 MSG="gitcmd commit GITCMD43"
-sudo -u qa bash -c 'printf "four\n" >> /home/qa/gitcmd/log.txt'
+sudo -u "$GITCMD_USER" GITCMD_HOME="$GITCMD_HOME" bash -c 'printf "four\n" >> "$GITCMD_HOME"/gitcmd/log.txt'
 BEFORE=$(SRV rev-list --count HEAD 2>/dev/null)
 DIRTYB=$(SRV status --porcelain 2>/dev/null | wc -l)
 markl; palcmd "Git: Commit All Tracked"; sleep 3; hidekb; dump gcommit; shot gitcmd-commit-prompt
@@ -302,8 +310,8 @@ fi
 
 # CASE 2, a commit that is already on a server. The amend still succeeds and the next plain push is refused, so the app
 # has to say which case it took: the row reads that line, and reads the server for the same facts as case 1.
-REMOTE=/home/qa/gitcmd-remote.git
-sudo -u qa bash -c "rm -rf $REMOTE && git init -q --bare $REMOTE && cd /home/qa/gitcmd && (git remote remove origin 2>/dev/null || true) && git remote add origin $REMOTE && git push -q -u origin HEAD" >/dev/null 2>&1
+REMOTE="$GITCMD_HOME"/gitcmd-remote.git
+sudo -u "$GITCMD_USER" bash -c "rm -rf $REMOTE && git init -q --bare $REMOTE && cd "$GITCMD_HOME"/gitcmd && (git remote remove origin 2>/dev/null || true) && git remote add origin $REMOTE && git push -q -u origin HEAD" >/dev/null 2>&1
 AHEAD=$(SRV rev-list --count '@{u}..HEAD' 2>/dev/null)
 MSG_P="gitcmd amended pushed GITCMD45"
 if [ "${AHEAD:-x}" != 0 ]; then
@@ -339,9 +347,9 @@ fi
 # case is never reached (build 50671819425: result=armed-unmerged unmerged=1 upstream=origin/trk). A fixture that
 # makes the product answer a different question than the row asks is the row's defect, not the product's.
 BR_HEAD=$(SRV rev-parse --abbrev-ref HEAD 2>/dev/null)
-sudo -u qa bash -c '
+sudo -u "$GITCMD_USER" GITCMD_HOME="$GITCMD_HOME" bash -c '
   set -e
-  cd /home/qa/gitcmd
+  cd "$GITCMD_HOME"/gitcmd
   git branch -f gone HEAD
   git checkout -q -B unm HEAD
   printf "unmerged\n" > unm.txt
@@ -395,7 +403,7 @@ else
   # (arm, warn, delete nothing) and the upstream case was never reached.
   delbranch trk
   TRKL=$(SRV for-each-ref refs/heads/trk 2>/dev/null | wc -l)
-  TRKR=$(sudo -u qa git --git-dir=/home/qa/gitcmd-remote.git for-each-ref refs/heads/trk 2>/dev/null | wc -l)
+  TRKR=$(sudo -u "$GITCMD_USER" git --git-dir="$GITCMD_HOME"/gitcmd-remote.git for-each-ref refs/heads/trk 2>/dev/null | wc -l)
   UPL=$(logcount 'git.branch-delete name=trk .*upstream=origin/trk')
   shot gdel_trk
   res GITCMD-BRANCH-DELETE-UPSTREAM "deleting a tracking branch locally leaves the branch on the server (refs/heads/trk still in the bare remote) and the app names the upstream it did not touch" \
@@ -408,16 +416,16 @@ fi
 # staged, and the working file's bytes are byte-for-byte what they were before the undo - which is the fact that tells
 # --soft from --hard.
 undo_setup() { # message line-to-append
-  sudo -u qa bash -c "cd /home/qa/gitcmd && printf '$2\\n' >> log.txt && git add log.txt && git commit -qm '$1'"
+  sudo -u "$GITCMD_USER" bash -c "cd "$GITCMD_HOME"/gitcmd && printf '$2\\n' >> log.txt && git add log.txt && git commit -qm '$1'"
 }
-FILE=/home/qa/gitcmd/log.txt
+FILE="$GITCMD_HOME"/gitcmd/log.txt
 undo_run() { markl; palcmd "Git: Undo Last Commit (keep changes)"; sleep 8; }
 undo_setup "gitcmd undo target GITCMD47" five
-BYTES_B=$(sudo -u qa md5sum "$FILE" 2>/dev/null | cut -d' ' -f1)
+BYTES_B=$(sudo -u "$GITCMD_USER" md5sum "$FILE" 2>/dev/null | cut -d' ' -f1)
 CNT_B=$(SRV rev-list --count HEAD 2>/dev/null)
 PREV_S=$(SRV log -1 --skip=1 --pretty=%s 2>/dev/null)
 undo_run
-BYTES_A=$(sudo -u qa md5sum "$FILE" 2>/dev/null | cut -d' ' -f1)
+BYTES_A=$(sudo -u "$GITCMD_USER" md5sum "$FILE" 2>/dev/null | cut -d' ' -f1)
 CNT_A=$(SRV rev-list --count HEAD 2>/dev/null)
 SUBJ_A=$(SRV log -1 --pretty=%s 2>/dev/null)
 STAGED_A=$(SRV status --porcelain 2>/dev/null | grep -c '^[MADRC]')
@@ -434,17 +442,17 @@ undo_setup "gitcmd undo pushed GITCMD48" six
 # -f, and only here: this bare remote is the throwaway fixture. The amend rows above rewrote a commit that was already
 # published, so the branch has diverged from origin and a plain push is non-fast-forward - which is how this row came
 # back NO-SIGNAL with rev-list @{u}..HEAD = 2 on build 50671819425.
-sudo -u qa bash -c 'cd /home/qa/gitcmd && git push -q -f origin HEAD' >/dev/null 2>&1
+sudo -u "$GITCMD_USER" GITCMD_HOME="$GITCMD_HOME" bash -c 'cd "$GITCMD_HOME"/gitcmd && git push -q -f origin HEAD' >/dev/null 2>&1
 AHEAD_B=$(SRV rev-list --count '@{u}..HEAD' 2>/dev/null)
 if [ "${AHEAD_B:-x}" != 0 ]; then
   resn GITCMD-UNDO-COMMIT-PUSHED "undoing a commit that is already on the server still takes it back, and the branch is left one commit behind its upstream" \
     "the fixture could not put the commit on the server (rev-list @{u}..HEAD = '${AHEAD_B:-none}'), so the case was never reached"
 else
-  BYTES_PB=$(sudo -u qa md5sum "$FILE" 2>/dev/null | cut -d' ' -f1)
+  BYTES_PB=$(sudo -u "$GITCMD_USER" md5sum "$FILE" 2>/dev/null | cut -d' ' -f1)
   CNT_PB=$(SRV rev-list --count HEAD 2>/dev/null)
   PREV_PS=$(SRV log -1 --skip=1 --pretty=%s 2>/dev/null)
   undo_run
-  BYTES_PA=$(sudo -u qa md5sum "$FILE" 2>/dev/null | cut -d' ' -f1)
+  BYTES_PA=$(sudo -u "$GITCMD_USER" md5sum "$FILE" 2>/dev/null | cut -d' ' -f1)
   CNT_PA=$(SRV rev-list --count HEAD 2>/dev/null)
   SUBJ_PA=$(SRV log -1 --pretty=%s 2>/dev/null)
   STAGED_PA=$(SRV status --porcelain 2>/dev/null | grep -c '^[MADRC]')
@@ -458,8 +466,8 @@ fi
 # ===== the stash routes: apply keeps the entry and brings the work back; drop removes the entry and touches nothing =====
 # The fixture is made clean first, then the change is stashed, so the apply cannot conflict: a row that reds on a
 # conflict is measuring the fixture, not the feature, and the cell says so.
-FILE=/home/qa/gitcmd/log.txt
-sudo -u qa bash -c 'cd /home/qa/gitcmd && git reset -q && git checkout -q -- . && printf "seven\n" >> log.txt && git stash push -u -q -m "gitcmd stash GITCMD49"' >/dev/null 2>&1
+FILE="$GITCMD_HOME"/gitcmd/log.txt
+sudo -u "$GITCMD_USER" GITCMD_HOME="$GITCMD_HOME" bash -c 'cd "$GITCMD_HOME"/gitcmd && git reset -q && git checkout -q -- . && printf "seven\n" >> log.txt && git stash push -u -q -m "gitcmd stash GITCMD49"' >/dev/null 2>&1
 ST_B=$(SRV stash list 2>/dev/null | wc -l)
 DIRT_B=$(SRV status --porcelain 2>/dev/null | wc -l)
 if [ "$ST_B" != 1 ] || [ "$DIRT_B" != 0 ]; then
@@ -470,7 +478,7 @@ if [ "$ST_B" != 1 ] || [ "$DIRT_B" != 0 ]; then
 else
   markl; palcmd "Git: Stash Apply (keep the stash)"; sleep 6
   ST_A=$(SRV stash list 2>/dev/null | wc -l)
-  MARK=$(sudo -u qa grep -c '^seven$' "$FILE" 2>/dev/null)
+  MARK=$(sudo -u "$GITCMD_USER" grep -c '^seven$' "$FILE" 2>/dev/null)
   APPLOG=$(logcount 'git.stash-apply result=applied count=1 tree=changed')
   res GITCMD-STASH-APPLY "apply brings the stashed change back into the tree ('seven' is in the file again) and keeps the entry: the stash list still holds it, and the app reports the applied case" \
     "$(gitcmd_stash_apply_ok "$ST_A" 1 "$MARK" "$APPLOG")" \
@@ -478,13 +486,13 @@ else
 
   # DROP. The tree already carries the applied change; the drop must not touch a byte of it. First press arms and drops
   # nothing - the entry still being in the list is the proof - and the second press removes it.
-  MD5_B=$(sudo -u qa md5sum "$FILE" 2>/dev/null | cut -d' ' -f1)
+  MD5_B=$(sudo -u "$GITCMD_USER" md5sum "$FILE" 2>/dev/null | cut -d' ' -f1)
   markl; palcmd "Git: Stash Drop..."; sleep 3; hidekb; dump gstash; txt "GITCMD49"; sleep 1; key enter; sleep 5
   ST_ARM=$(SRV stash list 2>/dev/null | wc -l)
   ARMLOG=$(logcount 'git.stash-drop .*result=armed')
   markl; palcmd "Git: Stash Drop..."; sleep 3; hidekb; dump gstash2; txt "GITCMD49"; sleep 1; key enter; sleep 5
   ST_D=$(SRV stash list 2>/dev/null | wc -l)
-  MD5_A=$(sudo -u qa md5sum "$FILE" 2>/dev/null | cut -d' ' -f1)
+  MD5_A=$(sudo -u "$GITCMD_USER" md5sum "$FILE" 2>/dev/null | cut -d' ' -f1)
   DROPLOG=$(logcount 'git.stash-drop .*result=dropped count=0')
   res GITCMD-STASH-DROP "dropping a stash takes the entry out of the list (first press only arms and drops nothing) and leaves the working file's bytes exactly as they were" \
     $( [ "$(gitcmd_ref_ok "$ST_ARM" 1)" = 1 ] && [ "$(gitcmd_ref_ok "$ST_D" 0)" = 1 ] && [ "$(gitcmd_logline_ok "$ARMLOG")" = 1 ] && [ "$(gitcmd_logline_ok "$DROPLOG")" = 1 ] && [ -n "$MD5_B" ] && [ "$MD5_B" = "$MD5_A" ] && echo 1 || echo 0 ) \
@@ -496,19 +504,19 @@ fi
 # The document body is an editor buffer, so the row reads git's sentence from the debug line the same branch writes
 # (words=<git's first line>) and reads the failure itself from the server: the directory is not a repo, so the command
 # really failed rather than being made to look as if it had.
-sudo -u qa bash -c 'rm -rf /home/qa/notarepo && mkdir -p /home/qa/notarepo && printf "not a repo\n" > /home/qa/notarepo/plain.txt' >/dev/null 2>&1
-NOTREPO=0; sudo -u qa git -C /home/qa/notarepo rev-parse --show-toplevel >/dev/null 2>&1 || NOTREPO=1
+sudo -u "$GITCMD_USER" GITCMD_HOME="$GITCMD_HOME" bash -c 'rm -rf "$GITCMD_HOME"/notarepo && mkdir -p "$GITCMD_HOME"/notarepo && printf "not a repo\n" > "$GITCMD_HOME"/notarepo/plain.txt' >/dev/null 2>&1
+NOTREPO=0; sudo -u "$GITCMD_USER" git -C "$GITCMD_HOME"/notarepo rev-parse --show-toplevel >/dev/null 2>&1 || NOTREPO=1
 # MEASURES NOW: the document a failing command opens, in a folder the app has really moved to. It used to assume the
 # browse palette had moved it, so it measured git log SUCCEEDING in the repository and read that success document as a
 # missing failure document.
 # THE FOLDER IS NAMED ABSOLUTELY AND THE MOVE IS READ BACK. The browse palette is a cd: a bare "notarepo" resolves
-# against the folder the app is already in (/home/qa/gitcmd), so on build 50671819425 the cd failed, the working folder
+# against the folder the app is already in ("$GITCMD_HOME"/gitcmd), so on build 50671819425 the cd failed, the working folder
 # never left the repository, git log SUCCEEDED, and the row read a success document and called it a missing failure
 # document. The absolute path cannot resolve to the wrong folder, and the dump taken after the cd proves the app moved
 # before the row asks git to fail there.
-markl; palcmd "Remote: Browse Server Files (SFTP)"; sleep 3; txt "/home/qa/notarepo"; sleep 1; key enter; sleep 5
+markl; palcmd "Remote: Browse Server Files (SFTP)"; sleep 3; txt "$GITCMD_HOME/notarepo"; sleep 1; key enter; sleep 5
 dump gnotrepo; shot gitcmd-notrepo
-CD_OK=$(line_count gnotrepo "/home/qa/notarepo")
+CD_OK=$(line_count gnotrepo "$GITCMD_HOME/notarepo")
 txt "plain.txt"; sleep 2; key enter; sleep 7
 markl; palcmd "Git: Log"; sleep 6; hidekb; dump gfail; shot gitcmd-failure
 FTITLE=$(line_count gfail "git Log (failed).txt")
@@ -516,11 +524,11 @@ FLOG=$(logcount 'git.failure title=Log kind=git args=log')
 FWORDS=$(logcount 'words=fatal: not a git repository')
 if [ "${CD_OK:-0}" -lt 1 ]; then
   resn GITCMD-FAILURE-DOC "a git command that fails opens a document named after it, carrying git's own sentence" \
-    "the browse palette never moved the working folder to /home/qa/notarepo (gnotrepo.xml carries that path x${CD_OK:-0}), so the failing command was never reached - and a git log that runs in the repository succeeds, which is what a missing failure document would look like if it were believed"
+    "the browse palette never moved the working folder to "$GITCMD_HOME"/notarepo (gnotrepo.xml carries that path x${CD_OK:-0}), so the failing command was never reached - and a git log that runs in the repository succeeds, which is what a missing failure document would look like if it were believed"
 else
 res GITCMD-FAILURE-DOC "a git command that fails opens a document named after it, carrying git's own sentence (the folder is not a repository on the server), read from the log line; the row asserts the document, the title and the log line, and asserts nothing about a toast - the toast path is what the control leg establishes, because a build that keeps the toast in that branch has no title and no log line and cannot pass this row" \
   $( [ "$(gitcmd_ref_ok "$NOTREPO" 1)" = 1 ] && [ "$(gitcmd_ref_ok "$FTITLE" 1)" = 1 ] && [ "$(gitcmd_logline_ok "$FLOG")" = 1 ] && [ "$(gitcmd_logline_ok "$FWORDS")" = 1 ] && echo 1 || echo 0 ) \
-  "server: 'git -C /home/qa/notarepo rev-parse --show-toplevel' fails=$NOTREPO (1 = it really is not a repo); gnotrepo.xml: cwd '/home/qa/notarepo' x$CD_OK; gfail.xml: 'git Log (failed).txt' x${FTITLE:-0}; app log 'git.failure title=Log kind=git' x${FLOG:-0}, 'words=fatal: not a git repository' x${FWORDS:-0}; frames gitcmd-notrepo.png gitcmd-failure.png"
+  "server: 'git -C "$GITCMD_HOME"/notarepo rev-parse --show-toplevel' fails=$NOTREPO (1 = it really is not a repo); gnotrepo.xml: cwd '"$GITCMD_HOME"/notarepo' x$CD_OK; gfail.xml: 'git Log (failed).txt' x${FTITLE:-0}; app log 'git.failure title=Log kind=git' x${FLOG:-0}, 'words=fatal: not a git repository' x${FWORDS:-0}; frames gitcmd-notrepo.png gitcmd-failure.png"
 fi
 
 # ===== fetch: the remote moves, fetch brings the ref, and the panel's counts move with it =====
@@ -529,19 +537,19 @@ fi
 # that hardcodes "0 ahead / 1 behind" in the panel passes nothing here, because the same string has to be absent before
 # the fetch and present after it, and the ref has to equal the remote's tip.
 BRN=$(SRV rev-parse --abbrev-ref HEAD 2>/dev/null)
-REMOTE=/home/qa/gitcmd-remote.git
+REMOTE="$GITCMD_HOME"/gitcmd-remote.git
 # THE SYNC MOVES THE BRANCH, AND A DIRTY TREE MUST NOT STOP IT. On 50759805042 every gitcmd leg read NO-SIGNAL with
 # "behind before=1": the rows above leave log.txt modified and the commit history one ahead of the remote after the undo
 # rows, and `git checkout -B` refuses to switch with local changes, so the branch never moved to origin and the fixture's
 # own precondition (behind 0 before the fetch) was never met. The row then measured nothing on every build, including its
 # own mutation leg. The discard comes first, then the fetch, then the branch is moved hard onto the remote: the tree the
 # row measures starts in sync, and MD5_FB is taken after all of it.
-sudo -u qa bash -c "cd /home/qa/gitcmd && git reset -q && git checkout -q -- . && git fetch -q origin && git reset -q --hard 'origin/$BRN'" >/dev/null 2>&1
+sudo -u "$GITCMD_USER" bash -c "cd "$GITCMD_HOME"/gitcmd && git reset -q && git checkout -q -- . && git fetch -q origin && git reset -q --hard 'origin/$BRN'" >/dev/null 2>&1
 BEHIND_B=$(SRV rev-list --count 'HEAD..@{u}' 2>/dev/null)
-MD5_FB=$(sudo -u qa md5sum /home/qa/gitcmd/log.txt 2>/dev/null | cut -d' ' -f1)
+MD5_FB=$(sudo -u "$GITCMD_USER" md5sum "$GITCMD_HOME"/gitcmd/log.txt 2>/dev/null | cut -d' ' -f1)
 # The remote moves, and the local repository is left not knowing it.
-sudo -u qa bash -c "rm -rf /home/qa/gitcmd-clone && git clone -q $REMOTE /home/qa/gitcmd-clone && cd /home/qa/gitcmd-clone && git config user.email qa@example.com && git config user.name qa && git config commit.gpgsign false && printf 'remote\n' >> log.txt && git commit -qam 'remote commit GITCMD50' && git push -q origin HEAD" >/dev/null 2>&1
-RTIP=$(sudo -u qa git --git-dir=$REMOTE rev-parse "$BRN" 2>/dev/null)
+sudo -u "$GITCMD_USER" bash -c "rm -rf "$GITCMD_HOME"/gitcmd-clone && git clone -q $REMOTE "$GITCMD_HOME"/gitcmd-clone && cd "$GITCMD_HOME"/gitcmd-clone && git config user.email qa@example.com && git config user.name qa && git config commit.gpgsign false && printf 'remote\n' >> log.txt && git commit -qam 'remote commit GITCMD50' && git push -q origin HEAD" >/dev/null 2>&1
+RTIP=$(sudo -u "$GITCMD_USER" git --git-dir=$REMOTE rev-parse "$BRN" 2>/dev/null)
 BEHIND_STALE=$(SRV rev-list --count 'HEAD..@{u}' 2>/dev/null)
 if [ "${BEHIND_B:-x}" != 0 ] || [ "${BEHIND_STALE:-x}" != 0 ] || [ -z "$RTIP" ]; then
   resn GITCMD-FETCH "fetch brings the moved remote ref and the panel's ahead/behind counts move with it, while the working tree is untouched" \
@@ -550,7 +558,7 @@ else
   markl; palcmd "Git: Fetch"; sleep 8
   BEHIND_A=$(SRV rev-list --count 'HEAD..@{u}' 2>/dev/null)
   UP=$(SRV rev-parse '@{u}' 2>/dev/null)
-  MD5_FA=$(sudo -u qa md5sum /home/qa/gitcmd/log.txt 2>/dev/null | cut -d' ' -f1)
+  MD5_FA=$(sudo -u "$GITCMD_USER" md5sum "$GITCMD_HOME"/gitcmd/log.txt 2>/dev/null | cut -d' ' -f1)
   DIRT_FA=$(SRV status --porcelain 2>/dev/null | wc -l)
   hidekb; palcmd "Git: Status / Changes"; sleep 4; hidekb; dump gfetch; shot gitcmd-fetch
   PANEL=$(texts gfetch | grep -c '0 ahead / 1 behind')
