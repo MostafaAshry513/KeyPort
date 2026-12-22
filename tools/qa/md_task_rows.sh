@@ -143,6 +143,18 @@ ED_OPEN=$(grep -o 'text="[^"]*\[ \] todo item' "$OUT/ed.xml" | wc -l)
 TAPPED=0
 if [ "$LIT_ED" -ge 2 ] 2>/dev/null; then tap_text md-task '^\u2610' >/dev/null 2>&1 && TAPPED=1; fi
 sleep 2; shot md-task-ticked; texts md-task-ticked >/dev/null 2>&1
+# THE PANE HAS TO AGREE WITH THE BUFFER, and this is a row of its own because MD-TASK-TICK cannot see it: that row reads
+# the editor after Esc and passes on a pane that is showing the state from before the tap. A preview that disagrees with
+# the document it is previewing is a defect even when the edit landed, and a green TICK over a stale pane is exactly the
+# pass-over-a-visible-defect this file exists to avoid. The control is MD-TASK-BOX's own count from the dump taken before
+# the tap (two open boxes, one done): if the reader could not see those, this row says so instead of reading the silence.
+BOX_AFTER=$(grep -o 'text="\u2610' "$OUT/md-task-ticked.xml" | wc -l)
+CHK_AFTER=$(grep -o 'text="\u2611' "$OUT/md-task-ticked.xml" | wc -l)
+if [ "$LIT_ED" -lt 2 ] 2>/dev/null || [ "$TAPPED" != 1 ]; then
+  resn MD-TASK-TICK-PANE "the pane redraws after a tick, so the preview and the buffer never disagree" "no box was tapped in this run (editor literals $LIT_ED, tapped $TAPPED), so there is no after-state to read. Not a product finding - see MD-TASK-OPEN and MD-TASK-BOX"
+else
+  res MD-TASK-TICK-PANE "the pane redraws after a tick, so the preview and the buffer never disagree: the dump taken after the tap carries $BOX_AFTER open box(es) and $CHK_AFTER done one(s), against $BOX and $CHK in the dump before it - the box that was tapped is drawn ticked. Control: the before-dump's own counts, so a reader that could not see a box at all says so in MD-TASK-BOX rather than passing here" $([ "$BOX_AFTER" = 1 ] && [ "$CHK_AFTER" = 2 ] 2>/dev/null && echo 1 || echo 0) "before: md-task.png ($BOX open, $CHK done); after the tap: md-task-ticked.png ($BOX_AFTER open, $CHK_AFTER done). A red here with a green MD-TASK-TICK is a stale pane: the edit landed and the preview did not redraw"
+fi
 cshift v; sleep 3; shot md-task-ticked-editor; texts ed3 >/dev/null 2>&1
 ED_TICK=$(grep -o 'text="[^"]*\[[xX]\] todo item' "$OUT/ed3.xml" | wc -l)
 ED_STILL=$(grep -o 'text="[^"]*\[ \] todo item' "$OUT/ed3.xml" | wc -l)
