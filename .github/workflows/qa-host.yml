@@ -40,9 +40,16 @@ jobs:
     steps:
       # Full history: the gate-entry check resolves each entry's run_commit with `git show <commit>:<script>`, and at
       # the default depth of 1 the cited commit is absent, so the comparison degrades instead of failing.
+      # A PULL REQUEST CHECKS OUT THE HEAD COMMIT, NOT GITHUB'S SYNTHETIC MERGE. Without `ref:`, a pull_request event
+      # resolves refs/pull/N/merge - a merge commit GitHub generates, whose committer is "GitHub <noreply@github.com>".
+      # commit_identity_check.py falls back to HEAD~1..HEAD when the payload carries no `before`, so on every PR it judged
+      # that merge commit and failed on a commit nobody on this project authored: runs 51101289017 and 51103283261, four
+      # annotations each, three of them the merge commit's metadata. On push the expression is empty and the checkout
+      # behaves exactly as it did.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || '' }}
 
       # The runner's own control: a failing check must not stop the check behind it, the run must still
       # fail, and a sabotage check that stays green must count as a failure. Without this, a runner that
