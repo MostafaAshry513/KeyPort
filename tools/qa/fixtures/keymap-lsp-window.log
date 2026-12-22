@@ -1,0 +1,8 @@
+12-22 13:48:21.983 W/KeyPort (27154): layout w=411 h=842 land=0 short=0 squeeze=0 side=closed panel=160 split=none term=0 chrome=2 rail=46
+12-22 13:49:33.779 I/KeyPortLsp(27154): op=typedef result=empty caret0=1:1 word=class uri=file:///keyport/local/0a36016f-67d4-4b66-9e39-2615353635c3/td.py
+12-22 13:49:33.788 I/KeyPortLsp(27154): op=status result=said id=lsp.notypedef detail=No type definition found
+12-22 13:50:07.692 I/KeyPortLsp(27154): op=typedef result=empty caret0=3:0 word=- uri=file:///keyport/local/0a36016f-67d4-4b66-9e39-2615353635c3/td.py
+12-22 13:50:43.830 I/KeyPort (27154): keymap key=ctrl+shift+y pending=false result=none
+12-22 13:50:43.830 I/KeyPort (27154): keymap run=lsp.typeDefinition
+12-22 13:50:43.930 I/KeyPortLsp(27154): op=typedef result=ok caret0=4:0 word=item uri=file:///keyport/local/0a36016f-67d4-4b66-9e39-2615353635c3/td.py detail=at=2:7
+12-22 13:50:44.301 I/KeyPortLsp(27154): op=status result=said id=highlight.ranges detail=ranges=3 word=Thing

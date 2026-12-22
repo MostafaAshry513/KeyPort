@@ -53,6 +53,9 @@ CHECKS = [
     # is exactly what runs at import, so the second definition wins and the first is dead code nothing calls.
     ('python duplicate definitions', [PY, 'tools/qa/py_dupdef_check.py'], {}),
     ('python duplicate definitions self-test', [PY, 'tools/qa/py_dupdef_check.py', '--self-test'], {}),
+    ('LSP witness lines, parsed from the committed excerpt', bash(
+        'bash tools/qa/lsp_witness_selftest.sh\n'
+        'SABOTAGE=1 bash tools/qa/lsp_witness_selftest.sh >/dev/null 2>&1 && exit 1 || true'), {}),
     ('commit identity check', [PY, 'tools/qa/commit_identity_check.py'], {}),
     ('commit identity check self-test', [PY, 'tools/qa/commit_identity_check.py', '--self-test'], {}),
     ('declaration check', [PY, 'tools/qa/declaration_check.py'], {}),
