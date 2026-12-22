@@ -280,14 +280,32 @@ jobs:
       # THE ROW GATE, BECAUSE NOTHING ELSE WOULD RED ON A FAIL ROW HERE. term_probe_rows.sh carried rows that no
       # workflow invoked (tools/qa/unreachable_baseline.txt), and until this job existed its rows produced no result at
       # all; the member now exits 0 on a FAIL row by design, so the colour has to come from the ledger, here.
-      - name: The row gate - no FAIL row in what this job wrote
+      # FOUR EVENTS RED HERE, NOT TWO, AND THE NAME SAYS SO. The gate used to check only that the ledger existed and
+      # carried no FAIL row, so a ledger of pure NO-SIGNAL rows - a script that refused before it reached the app writes
+      # one per id it declares - went green here while the aggregate redded the same ledger. That is the hole qa-multi's
+      # row gate closed on 2026-12-22 (0 data rows, 0 PASS rows); this is the same gate in the other workflow, and a fix
+      # that only covers one of the two files is a fix that depends on which workflow a run happens to use.
+      - name: The row gate - something was measured, and none of it failed
         if: always()
         run: |
           f=termprobe-out/results.md
           if [ ! -f "$f" ]; then echo "termprobe: the ledger was never written, so nothing was measured"; exit 2; fi
+          # DATA ROWS, NOT LINES: '^|' counts the header and its separator, and an arm that stopped inside its first leg
+          # then read as "2 row lines, 0 FAIL".
+          total=$(grep -v -e '^| Step |' -e '^| --- |' "$f" | grep -c '^| ' || true); total=${total:-0}
           n=$(grep -c '| FAIL |' "$f" || true); n=${n:-0}
-          echo "termprobe: FAIL rows $n of $(grep -c '^|' "$f" || true) table lines in $f"
+          passes=$(grep -c '| PASS |' "$f" || true); passes=${passes:-0}
+          echo "termprobe: $total row(s), $passes PASS, $n FAIL in $f"
+          if [ "$total" -eq 0 ]; then
+            echo "the arm stopped before it wrote any row: $f carries its header and nothing else, so this job measured nothing"
+            exit 1
+          fi
           if [ "$n" -ne 0 ]; then grep '| FAIL |' "$f"; echo "this job is red because its rows are red"; exit 1; fi
+          if [ "$passes" -eq 0 ]; then
+            grep '^| ' "$f" | grep -v -e '^| Step |' -e '^| --- |'
+            echo "0 PASS row(s): every row in this ledger measured nothing"
+            exit 1
+          fi
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
       - name: The population - every declared row has a row
