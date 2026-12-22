@@ -565,7 +565,10 @@ jobs:
       # writes a FAIL row still exits 0. This job therefore used to go green while the merge job went red: run
       # 47967163784 showed `rows (qa_touch.sh)` success with seven FAIL rows inside it, and anyone reading the job
       # colour got a false green. The job now asserts the row verdict itself, so its colour is the rows' colour.
-      - name: The row gate - no FAIL row in what this job wrote
+      # THE NAME SAYS WHAT THE STEP DOES. It reds on four events, not one: no ledger, zero rows, a FAIL row, and a
+      # ledger whose every row is NO-SIGNAL. The old name promised only the third, so a reader who saw this step red
+      # on an all-NO-SIGNAL ledger concluded the gate was hunting the wrong condition - while the gate was right.
+      - name: The row gate - something was measured, and none of it failed
         if: always()
         run: |
           f=split-out/results.md
