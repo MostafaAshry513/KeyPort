@@ -716,6 +716,13 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             }
         }
         keyRemoved = Keymap.DEFAULTS.filter { d -> km.bindings.none { it.seq == d.seq } && d.seq.chords.size == 1 }.map { it.seq.chords[0] }.toSet()
+        // HOW MANY BINDINGS THIS BUILD CARRIES, so a device row can check the table it was handed against the app that is
+        // running. tools/qa/keymap_defaults.txt names 50 single-chord defaults; a build whose own count differs is a build
+        // whose table describes something else, and the row should refuse rather than press chords against the wrong list.
+        android.util.Log.i("KeyPort", "keymap defaults=" + km.bindings.size +
+            " single=" + km.bindings.count { it.seq.chords.size == 1 } +
+            " multi=" + km.bindings.count { it.seq.chords.size > 1 } +
+            " dispatchable=" + dispatchable.size)
     }
 
     /** Returns true when the key was consumed by the keymap layer. [passThrough] is set when a removed default must reach the view unhandled. */
