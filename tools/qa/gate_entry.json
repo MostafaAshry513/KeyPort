@@ -752,13 +752,13 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 50863989882,
-   "build_run": 50855912178,
-   "date": "2026-12-21",
-   "script_sha256": "8eba25652d610c88841e870d849f30dd0e0ff7ab5b78ee0edd96f784b32103f0",
-   "run_commit": "7f57e20cf9192b94080a468ac22e5f9d72bf27e1",
+   "passing_run": 50973976266,
+   "build_run": 50973039122,
+   "date": "2026-12-22",
+   "script_sha256": "55dc07d9f5a21f9ef167096aeed922a5f14f928f9e403615724245f72a29d7b7",
+   "run_commit": "1020445b653b74de92327a090bf3d9b1d0efc8ca",
    "product_tree": "578d98d41bc46114d15b352690159d0c8724dffe",
-   "product_commit": "7f57e20cf9192b94080a468ac22e5f9d72bf27e1",
+   "product_commit": "1020445b653b74de92327a090bf3d9b1d0efc8ca",
    "sources": [
     {
      "path": "tools/qa/cold_start_split.py",
@@ -798,10 +798,10 @@
     },
     {
      "path": "tools/qa/merged_flip_rows.sh",
-     "blob": "278ed3a7f4a10fb14ce2656d71dcc58cb22898d9"
+     "blob": "b4a64f6d69d3515be9d697820f3918dc5115e489"
     }
    ],
-   "sources_sha256": "3b3895d8b1126db06d007275fc4d8c26213b5be919a788415260920b963736c6",
+   "sources_sha256": "527de0e0f6f26eaf70e4462f433fb65d06003f5eff513960d76c70d6e53612b0",
    "row_ids_sha256": "bcef1494495d4cd3164a282b44288ffd9f709b2e92d6457e2ac8697ae6f0234a",
    "rows": {
     "pass": 10,
