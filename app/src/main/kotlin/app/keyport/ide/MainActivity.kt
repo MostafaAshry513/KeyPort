@@ -2546,6 +2546,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     /** Tap on a file tab: same as switching with the keyboard, and the editor takes focus. */
     private fun selectTab(i: Int) {
         if (i !in docs.indices) return
+        showEditorColumn()
         if (i != active) {
             clearRevertArm()
             bulkCloseArmedAt = -1
@@ -3442,6 +3443,25 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             termNotice = ""
             if (focus == Focus.TERMINAL) goFocus(Focus.EDITOR)
         } else if (focus == Focus.TERMINAL) goFocus(Focus.TERMINAL)
+    }
+
+    /**
+     * THE USER ASKED TO SEE A DOCUMENT, SO SHOW THE EDITOR COLUMN.
+     *
+     * In this layout an open terminal REPLACES the editor (showTerm, :1808), so opening a file or tapping its tab while
+     * the panel was up changed the active document and nothing on screen: the file was open and invisible, and every
+     * chord that needs a caret answered `noeditor` until a restart. "Open this file" and "keep the terminal filling the
+     * column" cannot both be honoured, and the file is what the user asked for.
+     *
+     * HIDING IS A COMPOSITION CHANGE, NOT A TEARDOWN. The panes live in `terms`, and the terminal's AndroidView is
+     * composed with `factory = { cur }` and no onRelease (:1917-1922), so leaving the tree detaches the view and
+     * nothing else: the PTY, the shell and anything running in it keep going, and the panel comes back with the
+     * session when it is shown again. That is the same thing the panel's own Hide button has always done.
+     */
+    private fun showEditorColumn() {
+        if (!termOpen) return
+        termOpen = false
+        if (focus == Focus.TERMINAL) goFocus(Focus.EDITOR)
     }
 
     private fun togglePanel() {
@@ -6249,6 +6269,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
 
     private fun switchBy(delta: Int) {
         if (docs.size < 2) return
+        showEditorColumn()
         clearRevertArm()
         bulkCloseArmedAt = -1
         active = (active + delta + docs.size) % docs.size
@@ -6536,6 +6557,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     }
 
     private fun openUri(uri: Uri) {
+        showEditorColumn()      // a document the user asked for has to be visible, terminal or not
         closeOverlaySidebar()   // phone widths: the floating sidebar covers the status bar, so any file open closes it
         val existing = docs.indexOfFirst { it.uri == uri }
         if (existing >= 0) { recordRecent("recent_files", uri); active = existing; return }
