@@ -254,9 +254,13 @@ if [ -n "$KBJ" ] && printf '%s' "$KBJ" | grep -q 'keybindings.json'; then
 fi
 
 # --- the population, from the generated table ------------------------------------------------------------------------
-mapfile -t ROUTER < <(awk -F'\t' '!/^#/ && NF==3 && $3=="router" {print $1"\t"$2}' "$TABLE")
-mapfile -t EDITOR < <(awk -F'\t' '!/^#/ && NF==3 && $3=="editor" {print $1"\t"$2}' "$TABLE")
-BADLINES=$(awk -F'\t' '!/^#/ && $0!="" && NF!=3 {print NR}' "$TABLE" | tr '\n' ' ')
+# THE FOURTH COLUMN IS THE CHORD'S SCOPE, AND THIS ROW READS THE FIRST THREE. The table carries
+# <chord><TAB><command id><TAB><router|editor><TAB><global|editor-scope>; this row presses chords and asserts what the
+# router and the editor do, which is the first three columns' business. It requires at least three and does not care how
+# many follow, so a further generated column cannot red a row that measures something else.
+mapfile -t ROUTER < <(awk -F'\t' '!/^#/ && NF>=3 && $3=="router" {print $1"\t"$2}' "$TABLE")
+mapfile -t EDITOR < <(awk -F'\t' '!/^#/ && NF>=3 && $3=="editor" {print $1"\t"$2}' "$TABLE")
+BADLINES=$(awk -F'\t' '!/^#/ && $0!="" && NF<3 {print NR}' "$TABLE" | tr '\n' ' ')
 TOTAL=$(( ${#ROUTER[@]} + ${#EDITOR[@]} ))
 if [ -z "$APP_SINGLE" ]; then
   WHY="the app logged no 'keymap defaults=... single=...' line in this run, so the row cannot tell how many single-chord bindings the build actually has and will not compare a table against a guess"
@@ -271,7 +275,7 @@ if [ "$APP_SINGLE" != "$TOTAL" ]; then
   printf '\n' >> "$OUT/results.md"; exit 0
 fi
 if [ -n "$BADLINES" ] || [ "$TOTAL" -eq 0 ]; then
-  WHY="tools/qa/keymap_defaults.txt has ${TOTAL} usable binding(s) and malformed line(s) at: ${BADLINES:-none} - every line must be <chord><TAB><command id><TAB><router|editor>"
+  WHY="tools/qa/keymap_defaults.txt has ${TOTAL} usable binding(s) and malformed line(s) at: ${BADLINES:-none} - every line must be <chord><TAB><command id><TAB><router|editor>[<TAB>global|editor-scope]"
   resn KEYMAP-DEFAULTS-ROUTER "every single-chord default binding in the keymap dispatches its own command" "$WHY"
   resn KEYMAP-DEFAULTS-EDITOR "the bindings the vendored editor handles are dispatched by it and not by the router" "$WHY"
   printf '\n' >> "$OUT/results.md"; exit 0

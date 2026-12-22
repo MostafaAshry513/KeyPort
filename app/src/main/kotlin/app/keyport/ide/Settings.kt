@@ -351,7 +351,48 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
 
     fun forCommand(cmd: String) = bindings.filter { it.command == cmd }
 
+    /**
+     * A BINDING IS ONE CHORD AND THAT CHORD IS THIS ONE. "+" and "=" are one key: the table writes Ctrl+plus, and the
+     * device reports the physical key as KEYCODE_EQUALS, so a lookup that compared only the rendered text would say
+     * Ctrl+= is unbound and leave a global chord to the pane. (The hand branches already treat the two as one key.)
+     */
+    private fun chordIs(b: Binding, chord: String): Boolean {
+        if (b.seq.chords.size != 1) return false
+        val c = b.seq.chords[0]
+        return c.toString() == chord || (c.key == "+" && c.copy(key = "=").toString() == chord)
+    }
+
+    /** The command a single-chord [chord] is bound to, whatever its scope, or null when nothing binds it. */
+    fun boundCommand(chord: String, bindings: List<Binding> = DEFAULTS): String? =
+        bindings.firstOrNull { !it.command.startsWith("-") && chordIs(it, chord) }?.command
+
+    /**
+     * The command a chord runs when the focus is a pane with no caret - the panel or the tree - or null when the chord
+     * is editor-scoped (the pane keeps it, because the command would have nothing to act on) or unbound. A user binding
+     * with no `when` is global too, which is why [bindings] defaults to the shipped table but the route passes the
+     * loaded one.
+     */
+    fun globalCommand(chord: String, bindings: List<Binding> = DEFAULTS): String? =
+        bindings.firstOrNull { it.whenCtx == null && !it.command.startsWith("-") && chordIs(it, chord) }?.command
+
     companion object {
+        /**
+         * THE COMMANDS THAT NEED A CARET OR A BUFFER. Everything else is global: it acts on the app, the session or the
+         * workspace and is answered wherever the focus is. This set is the only place the split is written down; the
+         * generated table (tools/qa/keymap_defaults.txt, fourth column) and ChordScope both derive from it, and
+         * gen_keymap_defaults.py parses it out of this file so there is no second copy to drift.
+         */
+        val EDITOR_SCOPED: Set<String> = setOf(
+            "edit.selectNext", "edit.selectLine", "edit.toggleComment", "edit.deleteLine", "edit.duplicateLine",
+            "edit.moveLineUp", "edit.moveLineDown", "edit.redo", "edit.indent", "edit.outdent", "find.replace",
+            // UNDO, CUT, COPY, PASTE AND SELECT-ALL ARE BUFFER COMMANDS. They act on a caret and a selection, and a pane
+            // has neither, so running them from the panel or the tree would silently edit or overwrite a document the
+            // user is not looking at. The pane keeps the chord; nothing happens, which is the honest outcome.
+            "edit.undo", "edit.cut", "edit.copy", "edit.paste", "edit.selectAll",
+            "lsp.gotoDefinition", "lsp.references", "lsp.rename", "lsp.typeDefinition",
+            "debug.toggleBreakpoint", "debug.step", "debug.return", "git.diff",
+        )
+
         /** Command ids use "area.action". UI owner maps them to real actions. */
         val DEFAULTS: List<Binding> = listOf(
             "ctrl+s" to "file.save",  "ctrl+shift+s" to "file.saveAs", "ctrl+n" to "file.new",
@@ -385,6 +426,12 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
             // Alt+D is the diff view only where the editor has focus: in the terminal Alt+D is readline kill-word,
             // and it has to reach the shell instead of opening a pane over it.
             .map { if (it.command == "git.diff") it.copy(whenCtx = "editorFocus") else it }
+            // THE SCOPE OF EACH CHORD, WRITTEN ONCE. `editorFocus` means the chord needs a caret or a buffer and must not
+            // be answered from a pane that has neither; a null context is global and is answered wherever the focus is.
+            // The panel and tree routes read this same list through ChordScope (see dispatchKeyEvent), and
+            // tools/qa/keymap_defaults.txt carries it as a generated fourth column - so the route and the row read one
+            // table instead of two descriptions of one thing.
+            .map { if (it.command in EDITOR_SCOPED) it.copy(whenCtx = "editorFocus") else it }
 
         /**
          * User file: JSON array of {"key": "ctrl+k ctrl+x", "command": "foo.bar", "when": "editorFocus"}.
@@ -439,6 +486,22 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
             return out
         }
     }
+}
+
+/**
+ * WHAT A PANE WITH NO CARET SHOULD DO WITH A CHORD.
+ *
+ * The panel and the tree used to be a wall: any key that no earlier branch claimed was consumed by panelKey/treeKey and
+ * nothing said why, so Ctrl+Shift+Y in the Git panel ran nothing and logged only `result=none` - the chord died because
+ * no decision had been made about it, which is worse than a decision that says no. This is that decision, in one place
+ * and pure, so a JVM test can hold it: a global chord is run through the command table wherever the focus is, and an
+ * editor chord is left to the pane.
+ */
+object ChordScope {
+    enum class Route { RUN_GLOBAL, PANE_HANDLES }
+
+    fun route(focusIsPane: Boolean, chord: String, bindings: List<Binding> = Keymap.DEFAULTS): Route =
+        if (focusIsPane && Keymap.globalCommand(chord, bindings) != null) Route.RUN_GLOBAL else Route.PANE_HANDLES
 }
 
 // ------------------------------------------------------------------ dispatcher

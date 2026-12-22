@@ -889,6 +889,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var lastRunLocal = false
     /** A local run waiting for the shell it started: the command, already resolved against its directory. */
     private var pendingRun: String? = null
+    /** A global chord waiting for the file it was aimed at to open: run.start or debug.start from the tree's selection. */
+    private var pendingRunCmd: String? = null
 
     /**
      * A RUN OF A LOCAL FILE STARTS THE LOCAL SHELL ITSELF, and that is the decision this function used to get wrong. The
@@ -2911,6 +2913,43 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     KeyEvent.KEYCODE_G -> { openPalette(PalMode.RGREP); return true }
                     KeyEvent.KEYCODE_P -> { openPalette(PalMode.RFILES); return true }
                     KeyEvent.KEYCODE_E -> { toggleRemoteTree(); return true }
+                }
+            }
+            // A GLOBAL CHORD IS ANSWERED WHEREVER THE FOCUS IS, AND AN EDITOR CHORD IS NOT.
+            //
+            // The panel and the tree used to be a wall: every key that no earlier branch claimed was consumed by
+            // panelKey/treeKey and nothing said why, so Ctrl+Shift+Y in the Git panel ran nothing and logged only
+            // `result=none` - it died because no decision had been made about it, which is worse than a decision that
+            // says no. The decision is now ChordScope.route, read from the same table the row reads: a chord whose
+            // scope is global runs through the command table the palette uses, and an editor-scoped chord is left to
+            // the pane, because it needs a caret the pane does not have.
+            if (focus == Focus.PANEL || focus == Focus.TREE) {
+                val chord = KeyBridge.input(event)?.toChord()?.toString()
+                if (chord != null && ChordScope.route(true, chord, keymap.bindings) == ChordScope.Route.RUN_GLOBAL) {
+                    val gid = Keymap.globalCommand(chord, keymap.bindings)!!
+                    keyRan(gid)
+                    // THE SUBJECT OF A GLOBAL RUN IS NAMED, NOT ASSUMED. With no document open, the tree's selection is
+                    // what the chord runs, and it is opened first so the run has a buffer to act on; the pending id is
+                    // drained by openUri when the document lands. A folder or an empty selection falls through to the
+                    // command itself, which refuses with its own sentence rather than running something nobody chose.
+                    if ((gid == "run.start" || gid == "debug.start") && docs.getOrNull(active) == null) {
+                        val row = workspace?.let { ws -> ws.rows.getOrNull(ws.selected) }
+                        if (row != null && !row.entry.isDir) {
+                            say(if (gid == "run.start") "run.treefile" else "debug.treefile",
+                                "Running ${row.entry.name} (tree selection)")
+                            pendingRunCmd = gid
+                            openUri(row.entry.uri)
+                            return true
+                        }
+                    }
+                    runCmdId(gid)
+                    return true
+                }
+                // A BOUND CHORD THE PANE KEEPS SAYS SO. It needs a caret, so the pane cannot run it - and before this
+                // line the only trace was panelKey's `result=none`, which does not distinguish a chord that was
+                // deliberately left to the pane from one nobody ever bound. An instrument only: Log.i, nothing shown.
+                if (chord != null) Keymap.boundCommand(chord, keymap.bindings)?.let {
+                    android.util.Log.i("KeyPort", "keymap pane-keeps chord=$chord cmd=$it why=editor-scope")
                 }
             }
             if (focus == Focus.PANEL) { if (!panelVisible()) goFocus(Focus.EDITOR) else { panelKey(event); return true } }
@@ -6762,7 +6801,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 if (pr == null) { askBinary(name) { showBigViewer(name) { f -> contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { o -> i.copyTo(o) } } ?: error("cannot read") } }; return@Thread }
                 val text = pr.text
                 runOnUiThread {
-                    if (docs.any { it.uri == uri }) return@runOnUiThread
+                    // The file is already open: the run aimed at it can go now, and the pending id must not survive to
+                    // the next file that opens.
+                    if (docs.any { it.uri == uri }) {
+                        pendingRunCmd?.let { id -> pendingRunCmd = null; active = docs.indexOfFirst { it.uri == uri }; runCmdId(id) }
+                        return@runOnUiThread
+                    }
                     // Replace an untouched empty untitled tab instead of stacking tabs.
                     val first = docs.singleOrNull()
                     if (first != null && first.uri == null && first.remote == null && !first.dirty && first.content.length == 0) docs.clear()
@@ -6773,6 +6817,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     recordRecent("recent_files", uri)
                     prefs.edit().putString("recent_names", RecentNames.put(prefs.getString("recent_names", null), uri.toString(), name)).apply()
                     active = docs.size - 1
+                    // A GLOBAL RUN AIMED AT A TREE SELECTION: the file it was aimed at is open now, so run it. The id
+                    // is cleared before the call, so a run that opens another file cannot recurse through here.
+                    pendingRunCmd?.let { id -> pendingRunCmd = null; runCmdId(id) }
                     pr.policy.takeIf { it.mode != FileMode.NORMAL }?.let { toast(it.reason) }
                 }
             } catch (e: SecurityException) {
@@ -6787,6 +6834,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
 
     /** A failed open stays on screen until dismissed (a toast is easy to miss) and says which file and why. */
     private fun openFailed(msg: String, uri: Uri, e: Throwable) {
+        // A run aimed at this file has no file now, so it must not fire on the next one that opens.
+        pendingRunCmd = null
         runCatching {
             showTrackedDialog("openfail", android.app.AlertDialog.Builder(this).setTitle("Cannot open file")
                 .setMessage("$msg\n\n${uri}\n(${e.javaClass.simpleName})").setPositiveButton("OK", null).create())
