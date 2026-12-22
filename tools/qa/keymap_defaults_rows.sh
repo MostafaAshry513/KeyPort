@@ -131,6 +131,21 @@ km_open() { # 0 when the fixture is the open document; on failure KM_OPEN_STEP s
   esac
   sleep 2
   km_tap_text 'ALLOW' && sleep 2
+  # THE LAYOUT LINE SAYS WHETHER THERE IS AN EDITOR AT ALL, BEFORE ANY CHORD IS PRESSED. The app logs its composition on
+  # every layout change - `layout w=.. h=.. land=0 short=0 squeeze=0 side=closed panel=160 split=none term=1 chrome=2 rail=46`
+  # - and term=1 means the terminal is up and the editor body is inside !showTerm, so a dump taken now names no document
+  # and every chord that needs a caret answers noeditor. That state is reachable from this row's own setup: the box hit it
+  # twice after a folder preview plus ALLOW, with the Git panel having had focus earlier. It is a value in the log, not a
+  # mystery, so it is read as a value and the refusal names it.
+  KM_TERM=$($ADB shell "logcat -d -s KeyPort 2>/dev/null | grep -o 'layout .*term=[01]' | tail -1 | grep -o 'term=[01]'" 2>/dev/null | tr -d '\r')
+  case "$KM_TERM" in
+    term=1)
+      KM_OPEN_STEP="the terminal is up (the app's own layout line says term=1), so the editor body is not composed and the dump names no document - the folder opened, and the editor is behind !showTerm"
+      return 1 ;;
+    term=0) ;;
+    *) KM_OPEN_STEP="the app logged no layout line, so this row cannot tell whether an editor is composed at all; it will not press a chord that needs a caret and call the silence a product answer"
+       return 1 ;;
+  esac
   $ADB shell input keycombination $CTRL ${K[p]}; sleep 1.5
   $ADB shell "input text '$KM_FILE'"; sleep 1.5
   $ADB shell input keyevent 66; sleep 4
