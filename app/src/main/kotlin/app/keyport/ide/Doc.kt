@@ -106,6 +106,8 @@ class Doc(uri: Uri?, name: String, text: String) {
     fun foldsFor(primary: Boolean) = if (primary) foldsPrimary else foldsSecondary
     fun setFolds(primary: Boolean, a: IntArray) { if (primary) foldsPrimary = a else foldsSecondary = a }
     val breakpoints = java.util.TreeSet<Int>()
+    /** True once this Doc has asked the breakpoint store for its lines: one load per tab, however often it is activated. */
+    var bpLoaded = false
 
     init {
         content.addContentListener(object : ContentListener {

@@ -621,7 +621,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Cmd("Debug: Step Out (return)", "Shift+F11") { pdbKey("r") },
         Cmd("Debug: Continue (c)", "") { pdbKey("c") },   // F6 cycles focus outside a session; inside one DebugKeys sends c
         Cmd("Debug: Stop (q)", "") { pdbKey("q") },
-        Cmd("Debug: Clear All Breakpoints", "") { docs.getOrNull(active)?.breakpoints?.clear(); editor?.postInvalidate() },
+        Cmd("Debug: Clear All Breakpoints", "") { docs.getOrNull(active)?.let { d -> d.breakpoints.clear(); saveBreakpoints(d) }; editor?.postInvalidate() },
         Cmd("Run: Rerun Last Task", "Shift+F5") { rerunLast() },
         Cmd("Tasks: Edit tasks.json", "") { openTasksFile() },
         Cmd("Terminal: Go to Error Location in Output", "F8") { showTerminalErrors() },
@@ -933,6 +933,41 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     }
 
     // ---- Debug basics (R14): pdb in the server terminal ----
+    /**
+     * BREAKPOINTS OUTLIVE THE TAB. They are stored per document (Breakpoints in Persist.kt) when a press changes them,
+     * and asked for once when a Doc is first activated - so closing a tab, reopening a folder or restarting the app no
+     * longer loses them, and a breakpoint whose file has moved on is dropped rather than left on a line that is no
+     * longer the user's. Both outcomes say so on the log, because "my breakpoints vanished" needs a reading that says
+     * whether they were restored, dropped, or never stored.
+     */
+    private fun loadBreakpoints(d: Doc) {
+        if (d.bpLoaded) return
+        d.bpLoaded = true
+        val k = Breakpoints.key(d.uri?.toString(), d.remote) ?: return
+        val all = Breakpoints.decode(prefs.getString("breakpoints", null))
+        val e = all[k] ?: return
+        // A REMOTE TAB HAS NO BYTE BASELINE OF ITS OWN (its staleness is the server mtime), so it never claims one
+        // here: an unknown hash keeps the lines instead of dropping them on a comparison that was never made.
+        val diskHash = if (d.remote != null) null else d.contentHash
+        val lines = Breakpoints.restore(e, diskHash)
+        if (lines == null) {
+            all.remove(k)
+            prefs.edit().putString("breakpoints", Breakpoints.encode(all)).apply()
+            android.util.Log.i("KeyPort", "bp dropped file='${d.name}' why=changed-on-disk stored=${e.hash ?: "unknown"} disk=${diskHash ?: "unknown"}")
+            return
+        }
+        d.breakpoints.addAll(lines)
+        android.util.Log.i("KeyPort", "bp restored file='${d.name}' lines=${lines.size}")
+    }
+
+    private fun saveBreakpoints(d: Doc) {
+        val k = Breakpoints.key(d.uri?.toString(), d.remote) ?: return
+        val all = Breakpoints.decode(prefs.getString("breakpoints", null))
+        val hash = if (d.remote != null) null else d.contentHash
+        if (d.breakpoints.isEmpty()) all.remove(k) else Breakpoints.put(all, k, hash, d.breakpoints)
+        prefs.edit().putString("breakpoints", Breakpoints.encode(all)).apply()
+    }
+
     private fun toggleBreakpoint() {
         // THE MARK IS A PIXEL AND THE TOAST FADES. F9's keycode arrives (code=139 on the device) and the gutter mark
         // was unprovable: once the toast was gone, a row had nothing to read that said a breakpoint had been set. One
@@ -953,6 +988,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         val line = ed.cursor.leftLine
         val set = if (!doc.breakpoints.remove(line)) { doc.breakpoints.add(line); true } else false
         ed.postInvalidate()
+        saveBreakpoints(doc)
         android.util.Log.i("KeyPort", "bp line=${line + 1} ${if (set) "set" else "cleared"} file='${doc.name}'")
         toast(if (set) "Breakpoint on line ${line + 1}" else "Breakpoint removed")
     }
@@ -2132,6 +2168,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             }
             if (doc != null && ed.tag !== doc) {
                 ed.tag = doc
+                loadBreakpoints(doc)   // one place a tab becomes active, so one place its breakpoints come back
                 refreshPausedMark()   // one view, many tabs: the mark follows the file, not the view
                 if (focused) snippetSession = null
                 if (doc.scope == "source.python") warmLsp() else warmRemoteLsp(doc)
@@ -6697,6 +6734,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     // line ending or a charset that is not UTF-8.
                     doc.contentHash = ContentHash.of(bytes)
                     doc.contentSize = bytes.size
+                    // A SAVE MOVES THE BASELINE THE BREAKPOINTS ARE STORED AGAINST. Without this the next open would
+                    // compare the lines against the file as it was before this save and drop them - the breakpoints
+                    // would die on the first save rather than on a real change, which is the worst of both rules.
+                    if (doc.breakpoints.isNotEmpty()) saveBreakpoints(doc)
                     // The length baseline moves with the write, or the next save compares the file it just wrote against
                     // the length it had before, and every save after an edit that changed the length would refuse.
                     doc.fileLength = (back?.size?.toLong() ?: bytes.size.toLong())

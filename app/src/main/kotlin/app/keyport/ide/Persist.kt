@@ -309,6 +309,66 @@ object LinkWrite {
     }
 }
 
+/**
+ * BREAKPOINTS OUTLIVE THE TAB, AND DROP THEMSELVES WHEN THE FILE MOVES.
+ *
+ * They used to live only on the Doc, so closing a tab, closing and reopening a folder, or restarting the app lost
+ * every one of them in silence - the kind of loss a user discovers by debugging a line that is not theirs. They are
+ * stored per document now, in one preferences string, and the rule for restoring them is the one the product decided:
+ * a breakpoint whose file no longer holds the bytes it was set against is DROPPED, not moved. A breakpoint on the wrong
+ * line stops somewhere plausible and the user debugs someone else's line; a missing breakpoint is visible and costs one
+ * press to put back.
+ *
+ * The cap is here and only here: [MAX_FILES] documents and [MAX_LINES] lines each, oldest entry evicted first. The app
+ * has one project open at a time, so this is a per-project bound in practice; a per-project key would need a project
+ * identity that a local SAF folder does not have, and a bound that can be stated is worth more than one that cannot.
+ */
+object Breakpoints {
+    const val MAX_FILES = 200
+    const val MAX_LINES = 200
+
+    /** The lines stored for one document, and the file hash they were set against (null when it was unknown). */
+    class Entry(val hash: String?, val lines: List<Int>)
+
+    /** The key a document's breakpoints are stored under: its uri, or its server path. Null when it has neither. */
+    fun key(uri: String?, remote: String?): String? = when {
+        uri != null -> "u:" + uri
+        remote != null -> "r:" + remote
+        else -> null
+    }
+
+    fun decode(raw: String?): LinkedHashMap<String, Entry> {
+        val m = LinkedHashMap<String, Entry>()
+        raw?.lineSequence()?.forEach { line ->
+            val p = line.split('\t')
+            if (p.size == 3 && p[0].isNotEmpty()) {
+                val lines = p[2].split(',').mapNotNull { it.toIntOrNull() }.filter { it >= 0 }.distinct().sorted().take(MAX_LINES)
+                m[p[0]] = Entry(p[1].takeIf { it != "-" }, lines)
+            }
+        }
+        return m
+    }
+
+    fun encode(m: Map<String, Entry>): String =
+        m.entries.joinToString("\n") { e -> e.key + "\t" + (e.value.hash ?: "-") + "\t" + e.value.lines.joinToString(",") }
+
+    fun put(m: MutableMap<String, Entry>, key: String, hash: String?, lines: Collection<Int>) {
+        m.remove(key)
+        m[key] = Entry(hash, lines.filter { it >= 0 }.distinct().sorted().take(MAX_LINES))
+        while (m.size > MAX_FILES) m.remove(m.keys.first())
+    }
+
+    /**
+     * The lines to restore, or null when the entry must be dropped: the file no longer holds the bytes the breakpoints
+     * were set against. A hash unknown on either side is not evidence that the file moved, so it keeps them.
+     */
+    fun restore(e: Entry?, contentHash: String?): List<Int>? {
+        if (e == null) return null
+        if (e.hash != null && contentHash != null && e.hash != contentHash) return null
+        return e.lines
+    }
+}
+
 /** Async results computed from a text snapshot are applied only if the document still holds that exact text. */
 object Fresh {
     fun <T> ifUnchanged(snapshot: String, current: String, apply: () -> T): T? = if (snapshot == current) apply() else null
