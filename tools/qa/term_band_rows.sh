@@ -125,14 +125,24 @@ fi
 $ADB shell input keycombination $CTRL $SHIFT ${K[p]}; sleep 1   # Ctrl+Shift+P: the command palette
 $ADB shell input text 'Terminal%sFull'; sleep 1
 $ADB shell input keyevent ${K[enter]}; sleep 2                      # Enter
+# THE PALETTE LEAVES THE KEYBOARD UP, AND A SQUEEZED WINDOW HIDES THE TERMINAL BY DESIGN. Measured on d9009139: running the
+# toggle from the palette gave `term=0 band=0 full=1` with the editor still on screen, which is the squeezed state - IME up,
+# focus in the palette, so Squeeze.squeezed is true and showTerm is false whatever the toggle did. Reading the layout there
+# charges the toggle with a defect it does not have. One Back closes the keyboard, and the squeeze field is quoted in every
+# evidence cell so a squeezed reading can never be mistaken for a toggle that did nothing.
+$ADB shell input keyevent ${K[back]}; sleep 3                       # Back: close the palette's keyboard
 L2=$(layout)
 BAND2=$(printf '%s' "$L2" | sed -n 's/.* band=\([0-9]*\).*/\1/p')
 FULL2=$(printf '%s' "$L2" | sed -n 's/.* full=\([0-9]*\).*/\1/p')
+SQ2=$(printf '%s' "$L2" | sed -n 's/.* squeeze=\([0-9]*\).*/\1/p')
 SCREEN2=$(dump bandfull)
-if [ "${BAND2:-1}" = 0 ] && [ "${FULL2:-0}" = 1 ] && ! printf '%s' "$SCREEN2" | grep -q 'bandmark'; then
-  res TERM-BAND-FULL "the full-screen toggle gives the terminal the whole column" 1 "layout after the toggle: $L2 - band=0 full=1 and the document's text node is gone, which is the pre-band behaviour on demand"
+if [ "${SQ2:-1}" != 0 ]; then
+  resn TERM-BAND-FULL "the full-screen toggle gives the terminal the whole column" \
+    "the layout after the toggle still reads squeeze=${SQ2:-?} (${L2}), so the keyboard was up and the terminal was hidden by the squeeze rule rather than by the toggle - this reading cannot answer the question"
+elif [ "${BAND2:-1}" = 0 ] && [ "${FULL2:-0}" = 1 ] && ! printf '%s' "$SCREEN2" | grep -q 'bandmark'; then
+  res TERM-BAND-FULL "the full-screen toggle gives the terminal the whole column" 1 "layout after the toggle: $L2 - squeeze=0 band=0 full=1 and the document's text node is gone, which is the pre-band behaviour on demand"
 else
-  res TERM-BAND-FULL "the full-screen toggle gives the terminal the whole column" 0 "layout after the toggle: $L2 - expected band=0 full=1 with no editor node; got band=${BAND2:-?} full=${FULL2:-?}$(printf '%s' "$SCREEN2" | grep -q 'bandmark' && echo ' and the editor node is still there')"
+  res TERM-BAND-FULL "the full-screen toggle gives the terminal the whole column" 0 "layout after the toggle: $L2 - expected squeeze=0 band=0 full=1 with no editor node; got band=${BAND2:-?} full=${FULL2:-?}$(printf '%s' "$SCREEN2" | grep -q 'bandmark' && echo ' and the editor node is still there')"
 fi
 
 # --- TERM-BAND-IME: the keyboard removes room, and the band comes back when it goes -----------------------------------

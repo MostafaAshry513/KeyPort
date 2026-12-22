@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 524 carry a guard, 268 derived, 256 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1731 rows below, 1408 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1732 rows below, 1409 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1559,20 +1559,21 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TEP-WITNESS | terminal_exec_probe.sh | 225 | asserting | - | - | F06 |
 | TERM-BAND-DEBUGKEY | term_band_rows.sh | 119 | asserting | - | - | F06c |
 | TERM-BAND-DEBUGKEY | term_band_rows.sh | 121 | asserting | - | - | F06c |
-| TERM-BAND-DRAWER | term_band_rows.sh | 165 | manual | - | - | F06c |
-| TERM-BAND-DRAWER | term_band_rows.sh | 168 | manual | - | - | F06c |
+| TERM-BAND-DRAWER | term_band_rows.sh | 175 | manual | - | - | F06c |
 | TERM-BAND-DRAWER | term_band_rows.sh | 178 | manual | - | - | F06c |
-| TERM-BAND-DRAWER | term_band_rows.sh | 181 | asserting | - | - | F06c |
-| TERM-BAND-DRAWER | term_band_rows.sh | 183 | asserting | - | - | F06c |
+| TERM-BAND-DRAWER | term_band_rows.sh | 188 | manual | - | - | F06c |
+| TERM-BAND-DRAWER | term_band_rows.sh | 191 | asserting | - | - | F06c |
+| TERM-BAND-DRAWER | term_band_rows.sh | 193 | asserting | - | - | F06c |
 | TERM-BAND-EDITOR | term_band_rows.sh | 101 | asserting | - | BAND | F06c |
 | TERM-BAND-EDITOR | term_band_rows.sh | 103 | asserting | - | BAND | F06c |
-| TERM-BAND-FULL | term_band_rows.sh | 133 | asserting | - | FULL2 | F06c |
-| TERM-BAND-FULL | term_band_rows.sh | 135 | asserting | - | FULL2 | F06c |
+| TERM-BAND-FULL | term_band_rows.sh | 140 | manual | - | - | F06c |
+| TERM-BAND-FULL | term_band_rows.sh | 143 | asserting | - | FULL2 | F06c |
+| TERM-BAND-FULL | term_band_rows.sh | 145 | asserting | - | FULL2 | F06c |
 | TERM-BAND-GEOMETRY | term_band_rows.sh | 93 | asserting | - | BAND | F06c |
 | TERM-BAND-GEOMETRY | term_band_rows.sh | 95 | asserting | - | BAND (proximity) | F06c |
-| TERM-BAND-IME | term_band_rows.sh | 150 | manual | - | FULL2 (proximity) | F06c |
-| TERM-BAND-IME | term_band_rows.sh | 153 | asserting | - | FULL2 (proximity) | F06c |
-| TERM-BAND-IME | term_band_rows.sh | 155 | asserting | - | FULL2 (proximity) | F06c |
+| TERM-BAND-IME | term_band_rows.sh | 160 | manual | - | FULL2 (proximity) | F06c |
+| TERM-BAND-IME | term_band_rows.sh | 163 | asserting | - | FULL2 (proximity) | F06c |
+| TERM-BAND-IME | term_band_rows.sh | 165 | asserting | - | FULL2 (proximity) | F06c |
 | TERM-BAND-STATUS | term_band_rows.sh | 108 | asserting | - | BAND (proximity) | F06c |
 | TERM-BAND-STATUS | term_band_rows.sh | 110 | asserting | - | BAND | F06c |
 | TERM-CONTINUES | term_newroot_explicit.sh | 439 | asserting | - | SUB_T (proximity) | R18 |
