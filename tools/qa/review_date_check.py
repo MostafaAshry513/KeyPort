@@ -30,6 +30,10 @@ FOUR KINDS, AND ONLY ONE OF THEM IS A PROMISE NOBODY KEPT
                  strings, so its whole corpus is a fixture, and `2020-01-01` is a marker rather than a date.
       document   a date in a .md file, which records a decision rather than promising a look.
       selftest   a date in a *_selftest* / *_self_test* file, or inside a top-level `def self_test`.
+      mention    the phrase inside quotation marks, which is prose ABOUT the grammar rather than a declaration using
+                 it: control_assert.py says `the allowance "had no end at all until 2026-12-15"` while explaining why
+                 a bare `until` is not the phrase, and reading that as a promise nobody kept is reading the file's own
+                 docstring as a broken promise.
     Each hit is labelled with its kind, and the summary counts by kind.
 
 WHEN THIS BECOMES A FAILING CHECK
@@ -71,9 +75,11 @@ FIXTURE_FILES = ('allowance_entry_check.py',)
 FIXTURE_DATES = (datetime.date(2020, 1, 1),)
 
 
-def kind_of(path, d):
-    """Which of the four kinds this hit is. Only `promise` is a lapsed promise."""
+def kind_of(path, d, quoted=False):
+    """Which of the kinds this hit is. Only `promise` is a lapsed promise."""
     name = os.path.basename(path)
+    if quoted:
+        return 'mention'
     if d in FIXTURE_DATES or name in FIXTURE_FILES:
         return 'fixture'
     if name.endswith('.md'):
@@ -122,11 +128,13 @@ def dates(root='.', today=None):
                 if n in skip:
                     continue
                 for m in PATTERN.finditer(line):
+                    # QUOTED IS A MENTION: the phrase is being talked about, not used.
+                    quoted = line[:m.start()].rstrip()[-1:] in ('"', "'", '`')
                     try:
                         d = datetime.date.fromisoformat(m.group(1))
                     except ValueError:
                         continue
-                    out.append((d, os.path.relpath(p, root), n, line.strip()[:120], kind_of(p, d)))
+                    out.append((d, os.path.relpath(p, root), n, line.strip()[:120], kind_of(p, d, quoted)))
     return out
 
 
@@ -183,6 +191,9 @@ def _fixtures():
         'a_selftest_date': ('x_selftest.sh', '# Allowance until 2021-06-01\n', 0),
         'the_fixture_corpus': ('allowance_entry_check.py', "X = 'Allowance until 2026-12-18'\n", 0),
         'a_fixture_marker_date': ('x.txt', 'Allowance until 2020-01-01\n', 0),
+        # QUIET BY KIND: the phrase in quotation marks is prose about the grammar, not a declaration using it.
+        'a_quoted_mention': ('x.py', 'says the allowance "had no end at all until 2021-06-01" before\n', 0),
+        'a_backticked_mention': ('x.py', 'ends with `Allowance until 2021-06-01` and then\n', 0),
     }
 
 
