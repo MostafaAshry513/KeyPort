@@ -53,36 +53,70 @@ cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+# A DUMP THAT IS PROVEN TO BE THIS ATTEMPT'S. uiautomator writes /sdcard/u.xml and fails without saying so when it cannot
+# get an idle state; the file from the previous dump then survives, so a reader that simply cats it re-reads the same stale
+# screen for every poll of a wait loop. That is how the highlight guard failed on 01937d56 while later dumps in the same run
+# carried the text it was looking for. The device file is removed first, the copy is kept only when it is a real hierarchy,
+# and a failed dump therefore yields nothing rather than the last screen that worked.
+dump()  { local tag=$1; $ADB shell rm -f /sdcard/u.xml >/dev/null 2>&1
+  $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
+  rm -f "$OUT/$tag.xml" 2>/dev/null
+  $ADB exec-out cat /sdcard/u.xml > "$OUT/$tag.xml" 2>/dev/null
+  grep -q '<hierarchy' "$OUT/$tag.xml" 2>/dev/null || { rm -f "$OUT/$tag.xml" 2>/dev/null; return 1; }
+  cat "$OUT/$tag.xml"; }
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
-tap_text() { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+tap_text() { dump "$1" >/dev/null 2>&1 || return 1
   text_attrs_center "$OUT/$1.xml" "$2"; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
 
-# tab_is TAG NAME MARK [SECONDS]: the file this row is about to measure is the file on screen. Prints a sentence and
-# returns 1 when it is not. A tap on a tree row is not proof that its file came to the front: a restored tab keeps its own
-# name in the strip and its own text in the editor, so the caret would move inside the wrong file and every answer below
-# would be about that file. The load-bearing half is the editor's own text - a string only the fixture carries, which no
-# other file this project holds has, so the tab strip naming the file cannot satisfy it on its own.
+# tab_is TAG NAME MARK [SECONDS] [FO0] [switch]: the file this row is about to measure is the file on screen. Prints a
+# sentence and returns 1 when it is not, and writes the signal that answered - and how many dumps it took - to
+# $OUT/tab-signal.txt and $OUT/tab-dumps.txt for the row's cell.
 #
-# IT WAITS, BECAUSE ONE DUMP IS A RACE. The first version sampled the screen once, five seconds after the tap, and on
-# f17aee25 it read a dump carrying every .py name in the tree and not app.py's own line - while the same run went on to
-# rename at uri=.../app.py caret0=2:6, so the file had opened and the dump had caught the tab before its text was on
-# screen. A guard that cannot tell "not yet" from "the wrong file" repeats the defect it exists to catch, one layer up, so
-# this one polls for the mark and decides only when the deadline passes. On failure it prints the longest text the dump
-# carries, which is the editor's own text: that is what says which file the row was actually looking at.
+# WHY A TAP IS NOT PROOF. A restored tab keeps its own name in the strip and its own text in the editor, so the caret would
+# move inside the wrong file and every answer below would be about that file.
+#
+# TWO SIGNALS, AND THE STRONGER ONE WINS WHEREVER IT EXISTS. The editor's own text, with a mark only that fixture carries,
+# is the proof that the fixture's bytes are on screen: the tab strip naming the file cannot satisfy it. The fallback is the
+# app's own open line, `file.open name=<file>`, written in openUri() as "the app's own answer to 'open this'", and it can
+# still go red because a wrong file never logs its name. The fallback exists because a dump can be wrong in two ways that
+# have both been measured: the file it is read from survives a failed uiautomator run, so a poll can read the previous
+# screen, and the buffer itself can be dirty from a stray keystroke - on 01937d56 a single 'x' typed into the app turned
+# `only_once` into `oxnly_` and every dump carried that, across installs, while the file on disk was clean. A mark that is
+# not found therefore cannot, on its own, say "the wrong file": it says "not this text". FO0 is the count of open lines
+# taken BEFORE the tap, so a line that was already in the capture cannot satisfy the guard.
+#
+# IT WAITS, AND EACH POLL IS A FRESH CAPTURE. The first version sampled once, five seconds after the tap, and on f17aee25 it
+# read a dump carrying every .py name in the tree and not app.py's own line while the same run renamed at uri=.../app.py.
+# The second version polled but read whatever dump() left behind, so a failed capture re-read the same screen for 15 s. The
+# count of dumps it took, and which one answered, is printed in the cell.
 #
 # The mark is grepped out of the raw dump, so it must carry no character the XML escapes: a quote arrives as &quot;.
+tabsig() { cat "$OUT/tab-signal.txt" 2>/dev/null || true; }
+tabdumps() { cat "$OUT/tab-dumps.txt" 2>/dev/null || true; }
 tab_is() {
-  local tag=$1 want=$2 mark=$3 secs=${4:-15} end names shown
+  local tag=$1 want=$2 mark=$3 secs=${4:-15} fo0=${5:-0} sw=${6:-0} end node nodetext names shown fcount last n=0
+  : > "$OUT/tab-signal.txt"; : > "$OUT/tab-dumps.txt"
   end=$(( $(date +%s) + secs ))
   while :; do
+    n=$((n + 1))
     texts "$tag" >/dev/null 2>&1
-    grep -qF -- "$mark" "$OUT/$tag.xml" 2>/dev/null && return 0
+    node=$(grep -o '<node[^>]*CodeEditor[^>]*>' "$OUT/$tag.xml" 2>/dev/null | head -1)
+    nodetext=$(printf '%s' "$node" | grep -o 'text="[^"]*"' | head -1 | sed 's/^text="//;s/"$//')
+    if [ -n "$nodetext" ]; then
+      grep -qF -- "$mark" "$OUT/$tag.xml" 2>/dev/null && { printf 'text' > "$OUT/tab-signal.txt"; printf '%s' "$n" > "$OUT/tab-dumps.txt"; return 0; }
+    elif [ "$sw" = 0 ]; then
+      fcount=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true); fcount=${fcount:-0}
+      if [ "$fcount" -gt "$fo0" ]; then
+        last=$(grep 'file.open name=' "$OUT/logcat-full.txt" | tail -1)
+        case "$last" in *"file.open name=$want"*) printf 'file.open' > "$OUT/tab-signal.txt"; printf '%s' "$n" > "$OUT/tab-dumps.txt"; return 0 ;; esac
+      fi
+    fi
     [ "$(date +%s)" -ge "$end" ] && break
     sleep 1.5
   done
+  printf '%s' "$n" > "$OUT/tab-dumps.txt"
   names=$(texts "$tag" 2>/dev/null | grep -oE '[A-Za-z0-9_.-]+\.py' | sort -u | paste -sd, -)
   shown=$(python3 - "$OUT/$tag.xml" <<'PYX'
 import html, re, sys
@@ -90,19 +124,26 @@ try:
     x = open(sys.argv[1], errors='ignore').read()
 except OSError:
     print(''); raise SystemExit
-best = ''
-for m in re.finditer(r' text="([^"]*)"', x):
-    t = html.unescape(m.group(1))
-    if len(t) > len(best):
-        best = t
-print(best.replace('\n', '\u23ce')[:120])
+m = re.search(r'<node[^>]*CodeEditor[^>]*>', x)
+t = re.search(r' text="([^"]*)"', m.group(0)) if m else None
+print(html.unescape(t.group(1)).replace('\n', '\u23ce')[:120] if t else '')
 PYX
 )
-  if ! grep -qF "text=\"$want\"" "$OUT/$tag.xml" 2>/dev/null; then
-    printf 'the tab for %s is not in the dump at all after %ss (the .py names it carries: %s)' "$want" "$secs" "${names:-none}"
+  if [ -n "$shown" ]; then
+    printf 'the editor text after %s dumps in %ss reads "%s" and does not carry %s, which only %s has (the .py names the dump carries: %s)' "$n" "$secs" "$shown" "'$mark'" "$want" "${names:-none}"
     return 1
   fi
-  printf 'the editor is not showing %s after %ss: no text carries %s, which only that file has; the longest text on screen reads "%s" (the .py names the dump carries: %s)' "$want" "$secs" "'$mark'" "${shown:-nothing}" "${names:-none}"
+  if [ "$sw" = 1 ]; then
+    printf 'no identity signal after %s dumps in %ss: the dump carries no editor text node and a tab switch logs no file.open line, so this row cannot say which tab is in front (the .py names the dump carries: %s)' "$n" "$secs" "${names:-none}"
+    return 1
+  fi
+  fcount=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true); fcount=${fcount:-0}
+  if [ "$fcount" -eq 0 ]; then
+    printf 'neither signal names a file after %s dumps in %ss: the dump carries no editor text node and the capture holds no file.open line at all in this window, so the app open was never logged (the .py names the dump carries: %s)' "$n" "$secs" "${names:-none}"
+    return 1
+  fi
+  last=$(grep 'file.open name=' "$OUT/logcat-full.txt" | tail -1)
+  printf 'the tap did not open %s after %s dumps in %ss: the editor text node is empty and the capture has no new file.open line for it - the last one reads "%s" (the .py names the dump carries: %s)' "$want" "$n" "$secs" "$last" "${names:-none}"
   return 1
 }
 alive() { $ADB shell pidof $PKG >/dev/null; }
@@ -185,8 +226,9 @@ if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
 fi
 
 # ===== FIXTURE: pstep.py, caret at 1:1, file checked =====
+TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
 tapt f '^ *pstep\.py$'; sleep 6; shot pstep-open
-TABWHY=$(tab_is tabchk-pstep pstep.py 'undefined_two')
+TABWHY=$(tab_is tabchk-pstep pstep.py 'undefined_two' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened pstep.py: ${TABWHY} - so nothing below was measured"
   resn PROBLEM-NEXT "Alt+F8 moves the caret to the next problem in the open file" "$WHY"
@@ -223,7 +265,7 @@ WHY=$(first_failure \
   "the first step did not land on the problem on line 2 (line: '${L1:-none}') - pyflakes reports 'undefined_one' on line 2 and the walk starts at 1:1" "$(printf '%s' "$L1" | grep -q 'at=2:' && echo 1 || echo 0)" \
   "the step was not the first of two (line: '${L1:-none}') - the fixture has exactly two problems, so a different count means the file was not the one the row pushed" "$(printf '%s' "$L1" | grep -q 'n=1/2' && echo 1 || echo 0)" \
   "the caret is not where the log says it was sent (status bar: '${S1:-nothing}', log: '${WANT1:-nothing}'), so the line was written and the caret was not moved" "$([ "$S1" = "$WANT1" ] && echo 1 || echo 0)")
-res PROBLEM-NEXT "Alt+F8 moves the caret to the next problem: from 1:1 in a file whose line 2 holds an undefined name, the app logged the step ($L1) and the status bar reads '${S1:-nothing}' afterwards (expected the line's own at= target), after ${PRESSES:-?} press(es) waiting for the checker" "$OK1" "the problems step line with its target and its ordinal, and the status bar after the step${WHY:+; FIRST FAILURE: $WHY}; pstep-open.png, pstep-caret.png, pstep-1.png"
+res PROBLEM-NEXT "Alt+F8 moves the caret to the next problem: from 1:1 in a file whose line 2 holds an undefined name, the app logged the step ($L1) and the status bar reads '${S1:-nothing}' afterwards (expected the line's own at= target), after ${PRESSES:-?} press(es) waiting for the checker" "$OK1" "the problems step line with its target and its ordinal, and the status bar after the step${WHY:+; FIRST FAILURE: $WHY}; pstep-open.png, pstep-caret.png, pstep-1.png; tab identity: $(tabsig) in $(tabdumps) dump(s)"
 
 # ===== PROBLEM-NEXT-WRAP =====
 # Second press: line 4. Third press: back to line 2, the first problem. A step that stops at the last problem, or
@@ -245,13 +287,14 @@ WHY=$(first_failure \
   "the press after the last problem did not wrap to the first (line: '${L3:-none}'), so the walk stops at the end of the file instead of continuing" "$(printf '%s' "$L3" | grep -q 'at=2:' && echo 1 || echo 0)" \
   "the wrap did not report itself as the first of two (line: '${L3:-none}')" "$(printf '%s' "$L3" | grep -q 'n=1/2' && echo 1 || echo 0)" \
   "a caret does not match its own log line (after the second press: '${S2:-nothing}' vs '${WANT2:-nothing}'; after the third: '${S3:-nothing}' vs '${WANT3:-nothing}')" "$([ "$S2" = "$WANT2" ] && [ "$S3" = "$WANT3" ] && echo 1 || echo 0)")
-res PROBLEM-NEXT-WRAP "the step wraps: the second press lands on the second problem ($L2, status bar '${S2:-nothing}') and the press after the last one goes back to the first ($L3, status bar '${S3:-nothing}')" "$OK2" "two step lines with their targets and ordinals, and the status bar after each${WHY:+; FIRST FAILURE: $WHY}; pstep-2.png, pstep-3.png"
+res PROBLEM-NEXT-WRAP "the step wraps: the second press lands on the second problem ($L2, status bar '${S2:-nothing}') and the press after the last one goes back to the first ($L3, status bar '${S3:-nothing}')" "$OK2" "two step lines with their targets and ordinals, and the status bar after each${WHY:+; FIRST FAILURE: $WHY}; pstep-2.png, pstep-3.png; tab identity: $(tabsig) in $(tabdumps) dump(s)"
 
 # ===== PROBLEM-NONE (control) =====
 # pclean.py has no problems. The same key must leave the caret exactly where it was and say so: a build that jumps
 # to line 1 on every press, or that keeps a stale list from the previous file, fails here while the rows above pass.
+TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
 tapt g '^ *pclean\.py$'; sleep 6; shot pclean-open
-TABWHY=$(tab_is tabchk-pclean pclean.py 'y = x + 1')
+TABWHY=$(tab_is tabchk-pclean pclean.py 'y = x + 1' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened pclean.py: ${TABWHY} - so nothing below was measured"
   resn PROBLEM-NONE "a file with no problems is left alone and the status line says so" "$WHY"
@@ -276,7 +319,7 @@ WHY=$(first_failure \
   "the clean file was still not checked after 10 presses (newest line: '${LN:-none}') - NO-SIGNAL, not a pass" "$([ "$CHK2" = 0 ] && echo 1 || echo 0)" \
   "the app did not say the file has no problems (newest line: '${LN:-none}'), so this control cannot say what the key does when there is nothing to step to" "$(printf '%s' "$LN" | grep -q 'result=none' && echo 1 || echo 0)" \
   "the caret moved in a file with no problems (${AW:-the status bar did not read Ln 2, Col 1 afterwards}), so the step is not tied to a problem existing" "$([ -z "$AW" ] && echo 1 || echo 0)")
-res PROBLEM-NONE "a file with no problems is left alone and the status line says so: on a clean file the app answered '$LN' and the status bar still reads Ln 2, Col 1, after ${PRESSES2:-?} press(es)" "$OK3" "the problems step line for a file with no problems and the status bar before and after${WHY:+; FIRST FAILURE: $WHY}; pclean-open.png, pclean-before.png, pclean-after.png"
+res PROBLEM-NONE "a file with no problems is left alone and the status line says so: on a clean file the app answered '$LN' and the status bar still reads Ln 2, Col 1, after ${PRESSES2:-?} press(es)" "$OK3" "the problems step line for a file with no problems and the status bar before and after${WHY:+; FIRST FAILURE: $WHY}; pclean-open.png, pclean-before.png, pclean-after.png; tab identity: $(tabsig) in $(tabdumps) dump(s)"
 
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null

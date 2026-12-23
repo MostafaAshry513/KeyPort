@@ -63,36 +63,70 @@ cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+# A DUMP THAT IS PROVEN TO BE THIS ATTEMPT'S. uiautomator writes /sdcard/u.xml and fails without saying so when it cannot
+# get an idle state; the file from the previous dump then survives, so a reader that simply cats it re-reads the same stale
+# screen for every poll of a wait loop. That is how the highlight guard failed on 01937d56 while later dumps in the same run
+# carried the text it was looking for. The device file is removed first, the copy is kept only when it is a real hierarchy,
+# and a failed dump therefore yields nothing rather than the last screen that worked.
+dump()  { local tag=$1; $ADB shell rm -f /sdcard/u.xml >/dev/null 2>&1
+  $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
+  rm -f "$OUT/$tag.xml" 2>/dev/null
+  $ADB exec-out cat /sdcard/u.xml > "$OUT/$tag.xml" 2>/dev/null
+  grep -q '<hierarchy' "$OUT/$tag.xml" 2>/dev/null || { rm -f "$OUT/$tag.xml" 2>/dev/null; return 1; }
+  cat "$OUT/$tag.xml"; }
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
-tap_text() { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+tap_text() { dump "$1" >/dev/null 2>&1 || return 1
   text_attrs_center "$OUT/$1.xml" "$2"; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
 
-# tab_is TAG NAME MARK [SECONDS]: the file this row is about to measure is the file on screen. Prints a sentence and
-# returns 1 when it is not. A tap on a tree row is not proof that its file came to the front: a restored tab keeps its own
-# name in the strip and its own text in the editor, so the caret would move inside the wrong file and every answer below
-# would be about that file. The load-bearing half is the editor's own text - a string only the fixture carries, which no
-# other file this project holds has, so the tab strip naming the file cannot satisfy it on its own.
+# tab_is TAG NAME MARK [SECONDS] [FO0] [switch]: the file this row is about to measure is the file on screen. Prints a
+# sentence and returns 1 when it is not, and writes the signal that answered - and how many dumps it took - to
+# $OUT/tab-signal.txt and $OUT/tab-dumps.txt for the row's cell.
 #
-# IT WAITS, BECAUSE ONE DUMP IS A RACE. The first version sampled the screen once, five seconds after the tap, and on
-# f17aee25 it read a dump carrying every .py name in the tree and not app.py's own line - while the same run went on to
-# rename at uri=.../app.py caret0=2:6, so the file had opened and the dump had caught the tab before its text was on
-# screen. A guard that cannot tell "not yet" from "the wrong file" repeats the defect it exists to catch, one layer up, so
-# this one polls for the mark and decides only when the deadline passes. On failure it prints the longest text the dump
-# carries, which is the editor's own text: that is what says which file the row was actually looking at.
+# WHY A TAP IS NOT PROOF. A restored tab keeps its own name in the strip and its own text in the editor, so the caret would
+# move inside the wrong file and every answer below would be about that file.
+#
+# TWO SIGNALS, AND THE STRONGER ONE WINS WHEREVER IT EXISTS. The editor's own text, with a mark only that fixture carries,
+# is the proof that the fixture's bytes are on screen: the tab strip naming the file cannot satisfy it. The fallback is the
+# app's own open line, `file.open name=<file>`, written in openUri() as "the app's own answer to 'open this'", and it can
+# still go red because a wrong file never logs its name. The fallback exists because a dump can be wrong in two ways that
+# have both been measured: the file it is read from survives a failed uiautomator run, so a poll can read the previous
+# screen, and the buffer itself can be dirty from a stray keystroke - on 01937d56 a single 'x' typed into the app turned
+# `only_once` into `oxnly_` and every dump carried that, across installs, while the file on disk was clean. A mark that is
+# not found therefore cannot, on its own, say "the wrong file": it says "not this text". FO0 is the count of open lines
+# taken BEFORE the tap, so a line that was already in the capture cannot satisfy the guard.
+#
+# IT WAITS, AND EACH POLL IS A FRESH CAPTURE. The first version sampled once, five seconds after the tap, and on f17aee25 it
+# read a dump carrying every .py name in the tree and not app.py's own line while the same run renamed at uri=.../app.py.
+# The second version polled but read whatever dump() left behind, so a failed capture re-read the same screen for 15 s. The
+# count of dumps it took, and which one answered, is printed in the cell.
 #
 # The mark is grepped out of the raw dump, so it must carry no character the XML escapes: a quote arrives as &quot;.
+tabsig() { cat "$OUT/tab-signal.txt" 2>/dev/null || true; }
+tabdumps() { cat "$OUT/tab-dumps.txt" 2>/dev/null || true; }
 tab_is() {
-  local tag=$1 want=$2 mark=$3 secs=${4:-15} end names shown
+  local tag=$1 want=$2 mark=$3 secs=${4:-15} fo0=${5:-0} sw=${6:-0} end node nodetext names shown fcount last n=0
+  : > "$OUT/tab-signal.txt"; : > "$OUT/tab-dumps.txt"
   end=$(( $(date +%s) + secs ))
   while :; do
+    n=$((n + 1))
     texts "$tag" >/dev/null 2>&1
-    grep -qF -- "$mark" "$OUT/$tag.xml" 2>/dev/null && return 0
+    node=$(grep -o '<node[^>]*CodeEditor[^>]*>' "$OUT/$tag.xml" 2>/dev/null | head -1)
+    nodetext=$(printf '%s' "$node" | grep -o 'text="[^"]*"' | head -1 | sed 's/^text="//;s/"$//')
+    if [ -n "$nodetext" ]; then
+      grep -qF -- "$mark" "$OUT/$tag.xml" 2>/dev/null && { printf 'text' > "$OUT/tab-signal.txt"; printf '%s' "$n" > "$OUT/tab-dumps.txt"; return 0; }
+    elif [ "$sw" = 0 ]; then
+      fcount=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true); fcount=${fcount:-0}
+      if [ "$fcount" -gt "$fo0" ]; then
+        last=$(grep 'file.open name=' "$OUT/logcat-full.txt" | tail -1)
+        case "$last" in *"file.open name=$want"*) printf 'file.open' > "$OUT/tab-signal.txt"; printf '%s' "$n" > "$OUT/tab-dumps.txt"; return 0 ;; esac
+      fi
+    fi
     [ "$(date +%s)" -ge "$end" ] && break
     sleep 1.5
   done
+  printf '%s' "$n" > "$OUT/tab-dumps.txt"
   names=$(texts "$tag" 2>/dev/null | grep -oE '[A-Za-z0-9_.-]+\.py' | sort -u | paste -sd, -)
   shown=$(python3 - "$OUT/$tag.xml" <<'PYX'
 import html, re, sys
@@ -100,19 +134,26 @@ try:
     x = open(sys.argv[1], errors='ignore').read()
 except OSError:
     print(''); raise SystemExit
-best = ''
-for m in re.finditer(r' text="([^"]*)"', x):
-    t = html.unescape(m.group(1))
-    if len(t) > len(best):
-        best = t
-print(best.replace('\n', '\u23ce')[:120])
+m = re.search(r'<node[^>]*CodeEditor[^>]*>', x)
+t = re.search(r' text="([^"]*)"', m.group(0)) if m else None
+print(html.unescape(t.group(1)).replace('\n', '\u23ce')[:120] if t else '')
 PYX
 )
-  if ! grep -qF "text=\"$want\"" "$OUT/$tag.xml" 2>/dev/null; then
-    printf 'the tab for %s is not in the dump at all after %ss (the .py names it carries: %s)' "$want" "$secs" "${names:-none}"
+  if [ -n "$shown" ]; then
+    printf 'the editor text after %s dumps in %ss reads "%s" and does not carry %s, which only %s has (the .py names the dump carries: %s)' "$n" "$secs" "$shown" "'$mark'" "$want" "${names:-none}"
     return 1
   fi
-  printf 'the editor is not showing %s after %ss: no text carries %s, which only that file has; the longest text on screen reads "%s" (the .py names the dump carries: %s)' "$want" "$secs" "'$mark'" "${shown:-nothing}" "${names:-none}"
+  if [ "$sw" = 1 ]; then
+    printf 'no identity signal after %s dumps in %ss: the dump carries no editor text node and a tab switch logs no file.open line, so this row cannot say which tab is in front (the .py names the dump carries: %s)' "$n" "$secs" "${names:-none}"
+    return 1
+  fi
+  fcount=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true); fcount=${fcount:-0}
+  if [ "$fcount" -eq 0 ]; then
+    printf 'neither signal names a file after %s dumps in %ss: the dump carries no editor text node and the capture holds no file.open line at all in this window, so the app open was never logged (the .py names the dump carries: %s)' "$n" "$secs" "${names:-none}"
+    return 1
+  fi
+  last=$(grep 'file.open name=' "$OUT/logcat-full.txt" | tail -1)
+  printf 'the tap did not open %s after %s dumps in %ss: the editor text node is empty and the capture has no new file.open line for it - the last one reads "%s" (the .py names the dump carries: %s)' "$want" "$n" "$secs" "$last" "${names:-none}"
   return 1
 }
 alive() { $ADB shell pidof $PKG >/dev/null; }
@@ -234,8 +275,9 @@ fi
 # ===== F14-RENAME-CROSS =====
 # The caret goes to the call site in app.py (line 3, 'print(greet())': Home then six Rights puts it on the 'g' of
 # greet), and F2 is textDocument/rename. The rename is answered for lib.py too, and this row reads lib.py's bytes.
+TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
 tapt f '^ *app\.py$'; sleep 5; shot f14-cross-open
-TABWHY=$(tab_is tabchk-app1 app.py 'from lib import greet')
+TABWHY=$(tab_is tabchk-app1 app.py 'from lib import greet' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened app.py: ${TABWHY} - so nothing below was measured"
   resn F14-RENAME-CROSS "renaming a call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone" "$WHY"
@@ -300,13 +342,14 @@ WHY=$(first_failure \
   "the app renamed '${WORD:-nothing}', not 'greet' (op=rename: '${REN:-nothing}'), so lib.py was correctly left alone and this row's subject was never reached" "$WORDOK" \
   "lib.py on disk is not the bytes the rename must produce (cmp against lib-expect.py failed; lib.py md5 $L0 -> $L1)" "$LIBOK" \
   "other.py changed, and renaming a call must write no other file (md5 $O0 -> $O1)" "$OTHEROK")
-res F14-RENAME-CROSS "renaming the call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone: lib.py is the expected transform ($LIBOK expect 1), other.py keeps its md5 ($O0 -> $O1, expect equal), and app.py's own disk bytes are not this row's subject (it is renamed in the unsaved buffer; md5 $A0 -> $A1)" "$([ -z "$WHY" ] && echo 1 || echo 0)" "cmp of lib.py against the bytes the rename must produce, md5 of other.py before and after, and the app's own op=rename line naming the word it took ('${REN:-nothing}')${WHY:+; FIRST FAILURE: $WHY}; f14-cross-open.png, f14-cross-caret.png, f14-cross-renamed.png"
+res F14-RENAME-CROSS "renaming the call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone: lib.py is the expected transform ($LIBOK expect 1), other.py keeps its md5 ($O0 -> $O1, expect equal), and app.py's own disk bytes are not this row's subject (it is renamed in the unsaved buffer; md5 $A0 -> $A1)" "$([ -z "$WHY" ] && echo 1 || echo 0)" "cmp of lib.py against the bytes the rename must produce, md5 of other.py before and after, and the app's own op=rename line naming the word it took ('${REN:-nothing}')${WHY:+; FIRST FAILURE: $WHY}; f14-cross-open.png, f14-cross-caret.png, f14-cross-renamed.png; tab identity: $(tabsig) in $(tabdumps) dump(s)"
 
 # ===== F14-RENAME-CROSS-CONTROL =====
 # A name that lives in one file only. The open file is renamed in its buffer, which is not a disk write, so NO fixture
 # may change: a build that rewrote every file in the project whenever a rename ran would fail here and pass the row above.
+TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
 tapt g '^ *other\.py$'; sleep 5; shot f14-cross-ctl-open
-TABWHY=$(tab_is tabchk-other other.py 'x = 1')
+TABWHY=$(tab_is tabchk-other other.py 'x = 1' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened other.py: ${TABWHY} - so nothing below was measured"
   resn F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$WHY"
@@ -343,7 +386,7 @@ WHY=$(first_failure \
   "lib.py changed under a rename that names a one-file symbol (md5 $CL0 -> $CL1)" "$CTL_LIB" \
   "other.py changed under a rename that names a one-file symbol (md5 $CO0 -> $CO1)" "$CTL_OTH" \
   "app.py's disk bytes changed under a rename that names a one-file symbol (md5 $CA0 -> $CA1)" "$CTL_APP")
-res F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all: the app answered the rename ('${CTL_REN:-nothing}'), and lib.py, other.py and app.py all keep their md5 (lib $CL0 -> $CL1, other $CO0 -> $CO1, app $CA0 -> $CA1, expect each pair equal), so the row above cannot pass on a build that writes every file in the project" "$([ -z "$WHY" ] && echo 1 || echo 0)" "md5 of all three fixtures before and after a single-file rename${WHY:+; FIRST FAILURE: $WHY}; f14-cross-ctl-open.png, f14-cross-ctl-renamed.png"
+res F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all: the app answered the rename ('${CTL_REN:-nothing}'), and lib.py, other.py and app.py all keep their md5 (lib $CL0 -> $CL1, other $CO0 -> $CO1, app $CA0 -> $CA1, expect each pair equal), so the row above cannot pass on a build that writes every file in the project" "$([ -z "$WHY" ] && echo 1 || echo 0)" "md5 of all three fixtures before and after a single-file rename${WHY:+; FIRST FAILURE: $WHY}; f14-cross-ctl-open.png, f14-cross-ctl-renamed.png; tab identity: $(tabsig) in $(tabdumps) dump(s)"
 
 # ===== F14-RENAME-TAB =====
 # The disk said welcome and an open tab of the same file still said greet, so the next Ctrl+S on that tab put the old
@@ -354,8 +397,9 @@ res F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes n
 $ADB push "$OUT/lib-orig.py" $DIR/lib.py >/dev/null; $ADB push "$OUT/app-orig.py" $DIR/app.py >/dev/null
 $ADB push "$OUT/other-orig.py" $DIR/other.py >/dev/null
 ctrl p; sleep 2
+TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
 tapt h '^ *lib\.py$'; sleep 5; shot f14-tab-lib-open
-TABWHY=$(tab_is tabchk-lib1 lib.py '    return')
+TABWHY=$(tab_is tabchk-lib1 lib.py '    return' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened lib.py: ${TABWHY} - so nothing below was measured"
   resn F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$WHY"
@@ -363,8 +407,9 @@ if [ -n "$TABWHY" ]; then
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 ctrl p; sleep 2
+TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
 tapt i '^ *app\.py$'; sleep 5; shot f14-tab-app-open
-TABWHY=$(tab_is tabchk-app2 app.py 'from lib import greet')
+TABWHY=$(tab_is tabchk-app2 app.py 'from lib import greet' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened app.py: ${TABWHY} - so nothing below was measured"
   resn F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$WHY"
@@ -395,7 +440,7 @@ LTAB=$(grep 'id=rename.tabs' "$OUT/logcat-full.txt" | tail -1)
 shot f14-tab-renamed
 $ADB shell input keycombination $CTRL ${K[tab]}; sleep 3           # Ctrl+Tab: back to lib.py's tab
 shot f14-tab-switched
-TABWHY=$(tab_is tabchk-switch lib.py '    return')
+TABWHY=$(tab_is tabchk-switch lib.py '    return' 15 0 1)
 if [ -n "$TABWHY" ]; then
   WHY="Ctrl+Tab did not bring lib.py's tab to the front: ${TABWHY} - so nothing below was measured"
   resn F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$WHY"
@@ -411,15 +456,16 @@ WHY=$(first_failure \
   "the app renamed '${WORD:-nothing}', not 'greet' (op=rename: '${REN:-nothing}'), so no tab of lib.py was ever due a refresh - this row's subject was never reached" "$WORDOK" \
   "the app logged no tab refresh at all (id=rename.tabs count $T0), so this row cannot say the open tab followed the write - it is UNMEASURED, not passing" "$TAB_LOGGED" \
   "saving the open tab of lib.py wrote greet back over the rename, so the tab did not follow the write (cmp against lib-expect.py failed; md5 $L0 -> $L1)" "$TABOK")
-res F14-RENAME-TAB "an open tab of a file the rename wrote follows the write: the app logged the refresh ($LTAB, $T0 line(s)) and saving that tab left the file byte-for-byte the renamed text ($TABOK expect 1 - a stale tab writes greet back over the rename)" "$([ -z "$WHY" ] && echo 1 || echo 0)" "cmp of lib.py after saving its open tab against the bytes the rename must produce, the id=rename.tabs line, and the app's own op=rename line naming the word it took ('${REN:-nothing}')${WHY:+; FIRST FAILURE: $WHY}; f14-tab-app-open.png, f14-tab-lib-open.png, f14-tab-renamed.png, f14-tab-switched.png"
+res F14-RENAME-TAB "an open tab of a file the rename wrote follows the write: the app logged the refresh ($LTAB, $T0 line(s)) and saving that tab left the file byte-for-byte the renamed text ($TABOK expect 1 - a stale tab writes greet back over the rename)" "$([ -z "$WHY" ] && echo 1 || echo 0)" "cmp of lib.py after saving its open tab against the bytes the rename must produce, the id=rename.tabs line, and the app's own op=rename line naming the word it took ('${REN:-nothing}')${WHY:+; FIRST FAILURE: $WHY}; f14-tab-app-open.png, f14-tab-lib-open.png, f14-tab-renamed.png, f14-tab-switched.png; tab identity: $(tabsig) in $(tabdumps) dump(s)"
 
 # ===== F14-RENAME-TAB-CONTROL =====
 # The other side: a tab with an unsaved edit must be SKIPPED, named, and its file left alone. Without this the row above
 # could pass on a build that overwrites every open tab whatever the user had in it.
 $ADB push "$OUT/lib-orig.py" $DIR/lib.py >/dev/null; $ADB push "$OUT/app-orig.py" $DIR/app.py >/dev/null
 ctrl p; sleep 2
+TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
 tapt j '^ *lib\.py$'; sleep 5; shot f14-tabc-lib-open
-TABWHY=$(tab_is tabchk-lib2 lib.py '    return')
+TABWHY=$(tab_is tabchk-lib2 lib.py '    return' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened lib.py: ${TABWHY} - so nothing below was measured"
   resn F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
@@ -427,8 +473,9 @@ if [ -n "$TABWHY" ]; then
 fi
 txt "x"; sleep 2                                            # an unsaved edit: this tab is dirty
 ctrl p; sleep 2
+TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
 tapt k '^ *app\.py$'; sleep 5; shot f14-tabc-app-open
-TABWHY=$(tab_is tabchk-app3 app.py 'from lib import greet')
+TABWHY=$(tab_is tabchk-app3 app.py 'from lib import greet' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened app.py: ${TABWHY} - so nothing below was measured"
   resn F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
@@ -466,7 +513,7 @@ WHY=$(first_failure \
   "the app logged no replace.skip line at all ($C1 after $C0), so nothing says a tab was considered and skipped - UNMEASURED, not passing" "$([ "${C1:-0}" -gt "${C0:-0}" ] && echo 1 || echo 0)" \
   "a tab was skipped but not named lib.py with reason=unsaved (replace.skip: '${LSK:-nothing}'), so a user would not be told which tab was held back" "$TC_SKIP" \
   "lib.py's bytes changed under a rename that skipped its tab (md5 $M0 -> $M1), which is the write the skip exists to prevent" "$TC_KEPT")
-res F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes: replace.skip named lib.py with the unsaved token ($LSK, $C1 after $C0 before) and lib.py's md5 is unchanged ($M0 -> $M1, expect equal)" "$([ -z "$WHY" ] && echo 1 || echo 0)" "the id=replace.skip line from logcat-full.txt, md5 of lib.py before and after, and the app's own op=rename line naming the word it took ('${REN:-nothing}')${WHY:+; FIRST FAILURE: $WHY}; f14-tabc-app-open.png, f14-tabc-lib-open.png, f14-tabc-renamed.png"
+res F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes: replace.skip named lib.py with the unsaved token ($LSK, $C1 after $C0 before) and lib.py's md5 is unchanged ($M0 -> $M1, expect equal)" "$([ -z "$WHY" ] && echo 1 || echo 0)" "the id=replace.skip line from logcat-full.txt, md5 of lib.py before and after, and the app's own op=rename line naming the word it took ('${REN:-nothing}')${WHY:+; FIRST FAILURE: $WHY}; f14-tabc-app-open.png, f14-tabc-lib-open.png, f14-tabc-renamed.png; tab identity: $(tabsig) in $(tabdumps) dump(s)"
 
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null
