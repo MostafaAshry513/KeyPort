@@ -379,8 +379,19 @@ def _expected_red(fn, *a, **kw):
 
 
 def self_test():
+    import datetime as _dt
     import tempfile
     ok = True
+
+    # NO FIXTURE CARRIES A CALENDAR DATE. The ratchet arithmetic runs from the day it is called, so a fixture with a
+    # hardcoded start - `start 2026-12-16` - quietly became a different test every week: on 2026-12-23 it computed a
+    # requirement of -8 against a list holding 0 and three cases that assert "this is green" went red. That is a row
+    # that cannot tell "the rule is wrong" from "the date moved", in the self-test of the mechanism that exists to stop
+    # exactly that. Every start below is relative to the day the test runs, so what is asserted is the rule.
+    _today = _dt.date.today()
+
+    def _start(days_ago=0):
+        return (_today - _dt.timedelta(days=days_ago)).isoformat()
 
     def fixture(body):
         d = tempfile.mkdtemp(prefix="windowlint-")
@@ -439,7 +450,7 @@ def self_test():
     # rule 1 is the subject here, so rule 2 is given an empty baseline: otherwise the tree's node list would be read
     # against a fixture that has no node parses and would red for the wrong reason.
     nb0 = os.path.join(d, "no-nodes.txt")
-    open(nb0, "w").write("# ratchet: start 2026-12-16 copies 0 budget 8/week empty-by 2099-01-01\n")
+    open(nb0, "w").write("# ratchet: start %s copies 0 budget 8/week empty-by 2099-01-01\n" % _start())
     open(b, "w").write("# named debt\nrows.sh 2\n")
     if _expected_red(run, d, b, node_baseline=nb0) == 0:
         print("PASS a listed count turns the violation green")
@@ -475,7 +486,7 @@ def self_test():
         print("FAIL the library file was flagged: %s" % scan_nodes(d))
         ok = False
     nb = os.path.join(d, "nodes.txt")
-    hdr = "# ratchet: start 2026-12-16 copies 1 budget 8/week empty-by 2099-01-01\n"
+    hdr = "# ratchet: start %s copies 1 budget 8/week empty-by 2099-01-01\n" % _start()
     open(nb, "w").write(hdr + "rows.sh 1  # a copy the touch rule has not reached - Allowance until 2099-01-01\n")
     if _expected_red(run_nodes, d, nb) == 0:
         print("PASS a listed node copy turns rule 2 green")
@@ -496,15 +507,15 @@ def self_test():
         return d2
 
     d2 = node_tree(); nb2 = os.path.join(d2, "nodes.txt")
-    open(nb2, "w").write("# ratchet: start 2026-12-16 copies 1 budget 8/week empty-by 2099-01-01\n"
-                         "rows.sh 1  # not converted yet - Allowance until 2099-01-01\n")
+    open(nb2, "w").write(("# ratchet: start %s copies 1 budget 8/week empty-by 2099-01-01\n"
+                          "rows.sh 1  # not converted yet - Allowance until 2099-01-01\n") % _start())
     if _expected_red(run_nodes, d2, nb2) == 0:
         print("PASS a list on its ratchet with dated reasons is green")
     else:
         print("FAIL a list on its ratchet reded")
         ok = False
-    open(nb2, "w").write("# ratchet: start 2026-12-16 copies 1 budget 8/week empty-by 2099-01-01\n"
-                         "rows.sh 1  # not converted yet\n")
+    open(nb2, "w").write(("# ratchet: start %s copies 1 budget 8/week empty-by 2099-01-01\n"
+                          "rows.sh 1  # not converted yet\n") % _start())
     if _expected_red(run_nodes, d2, nb2) == 1:
         print("PASS an entry with no review-by date reds")
     else:
@@ -512,8 +523,8 @@ def self_test():
         ok = False
     # TWO WHOLE WEEKS AFTER A START OF 2 COPIES AT 8 A WEEK, one copy left is far behind: the budget is the rate, not a
     # suggestion, so the case has to move the calendar and not only the numbers.
-    open(nb2, "w").write("# ratchet: start 2026-12-02 copies 2 budget 8/week empty-by 2099-01-01\n"
-                         "rows.sh 1  # not converted yet - Allowance until 2099-01-01\n")
+    open(nb2, "w").write(("# ratchet: start %s copies 2 budget 8/week empty-by 2099-01-01\n"
+                          "rows.sh 1  # not converted yet - Allowance until 2099-01-01\n") % _start(14))
     if _expected_red(run_nodes, d2, nb2) == 1:
         print("PASS a list that is behind its budget reds")
     else:

@@ -131,3 +131,11 @@ A `sed`/`python` rewrite over a tree is a textual edit, not a semantic one: on 2
 parameterise a server account also rewrote the word inside a comment, and on 2026-12-22/23 three of QA's replacements
 changed something they did not intend. `grep -rn '<old text>'` on the applied tree and reading every match is the check;
 a match in a comment or a literal string is a question for whoever owns the patch, not a local fix.
+
+## A self-test whose fixture carries an absolute date reds on a Tuesday
+
+A check that computes a rule against today, tested with a fixture that names a fixed day, passes on the day it is written
+and fails later with nothing wrong with the tree: on 2026-12-23 `window_lint`'s ratchet cases asked a fixture holding 0
+copies for "-8 or below" and three of its own cases failed, and `plain_copies_check`'s green cases had the same shape one
+layer down. The check to write into a new self-test: it states the day it judges from, and its fixture's start is relative
+to the day the test runs.

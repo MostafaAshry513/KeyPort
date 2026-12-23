@@ -149,13 +149,13 @@ def self_test():
 
     hdr = "# ratchet: start 2026-12-16 copies 1 budget 5 files/week empty-by 2099-01-01\n"
     d = tree()
-    case("a copy with no entry reds", any("has no entry" in p for p in problems(scan(d), {}, {"start": datetime.date(2026, 12, 16), "copies": 1, "budget": 5, "empty_by": datetime.date(2099, 1, 1)})))
+    case("a copy with no entry reds", any("has no entry" in p for p in problems(scan(d), {}, {"start": datetime.date(2026, 12, 16), "copies": 1, "budget": 5, "empty_by": datetime.date(2099, 1, 1)}, today=datetime.date(2026, 12, 16))))
     case("a dated entry on budget is green", problems(scan(d), {"a_rows.sh": "a_rows.sh 1  # not reached - Allowance until 2099-01-01"},
-                                                    {"start": datetime.date(2026, 12, 16), "copies": 1, "budget": 5, "empty_by": datetime.date(2099, 1, 1)}) == [])
+                                                    {"start": datetime.date(2026, 12, 16), "copies": 1, "budget": 5, "empty_by": datetime.date(2099, 1, 1)}, today=datetime.date(2026, 12, 16)) == [])
     case("an undated entry reds", any("no review-by date" in p for p in problems(scan(d), {"a_rows.sh": "a_rows.sh 1  # not reached"},
-                                                                                 {"start": datetime.date(2026, 12, 16), "copies": 1, "budget": 5, "empty_by": datetime.date(2099, 1, 1)})))
+                                                                                 {"start": datetime.date(2026, 12, 16), "copies": 1, "budget": 5, "empty_by": datetime.date(2099, 1, 1)}, today=datetime.date(2026, 12, 16))))
     case("an entry whose file has no copy reds", any("delete its line" in p for p in problems({}, {"b_rows.sh": "b_rows.sh 1  # x - Allowance until 2099-01-01"},
-                                                                                              {"start": datetime.date(2026, 12, 16), "copies": 1, "budget": 5, "empty_by": datetime.date(2099, 1, 1)})))
+                                                                                              {"start": datetime.date(2026, 12, 16), "copies": 1, "budget": 5, "empty_by": datetime.date(2099, 1, 1)}, today=datetime.date(2026, 12, 16))))
     # TWO WEEKS AFTER A START OF 3 FILES AT 5 A WEEK, one file left is behind: the calendar is part of the rule.
     case("a list behind its budget reds", any("budget is behind" in p for p in problems(scan(d), {"a_rows.sh": "a_rows.sh 1  # x - Allowance until 2099-01-01"},
                                                                                           {"start": datetime.date(2026, 12, 2), "copies": 3, "budget": 5, "empty_by": datetime.date(2099, 1, 1)})))
