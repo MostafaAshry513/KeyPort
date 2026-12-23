@@ -4520,13 +4520,29 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // what run 51073685453 measured: in probe.kt, "fun" plus Ctrl+Space gave items=none, because the only word
         // in that buffer is "Probe" and no pack row existed to match the prefix.
         val filePath = doc.name
-        if (doc.remote == null || RemoteLangs.forScope(doc.scope) == null) return Syntax.language(doc.scope, filePath)
-        val uri = lspUri(doc)
-        // Passive clientFor everywhere on the completion path: no error toasts and no retry-storm per keystroke.
-        return Syntax.language(doc.scope,
-            remoteClient = { clientFor(doc, false) },
-            remoteUri = uri,
-            remoteSync = { txt -> clientFor(doc, false)?.let { lspSync(it, uri, txt, lspLangId(doc)) } })
+        val lang: io.github.rosemoe.sora.lang.Language
+        if (doc.remote == null || RemoteLangs.forScope(doc.scope) == null) {
+            lang = Syntax.language(doc.scope, filePath)
+        } else {
+            val uri = lspUri(doc)
+            // Passive clientFor everywhere on the completion path: no error toasts and no retry-storm per keystroke.
+            lang = Syntax.language(doc.scope,
+                remoteClient = { clientFor(doc, false) },
+                remoteUri = uri,
+                remoteSync = { txt -> clientFor(doc, false)?.let { lspSync(it, uri, txt, lspLangId(doc)) } })
+        }
+        // WHAT THE EDITOR IS ACTUALLY HOLDING, SAID ONCE PER APPLICATION. Every argument about a completion popup that
+        // never appeared has had to infer this line from greps, because nothing between setEditorLanguage and the
+        // language's own body logs anything. An editor holding EmptyLanguage passes every gate in EditorAutoCompletion,
+        // calls a requireAutoComplete that is an empty body (EmptyLanguage.java:64) and publishes nothing, so the popup
+        // never opens, Enter is a newline, and no line anywhere says why. light is the fact that decides it and leaves no
+        // trace: LargeOpen.apply sets it from pr.policy.mode != FileMode.NORMAL, openRemote calls exactly that on a
+        // remote open, and the non-NORMAL reason is a toast, which never reaches logcat, so a light remote tab is
+        // invisible in an artifact. The fields are the four that choose the branch and the class that came out, and
+        // nothing else: a null scope and a null remote both mean "not the remote wrapper", and only the class says
+        // which language the keystrokes actually reach.
+        android.util.Log.i("KeyPort", "lang name=${doc.name} scope=${doc.scope} remote=${doc.remote != null} light=${doc.light} ro=${doc.readOnly} -> ${lang.javaClass.simpleName}")
+        return lang
     }
 
     /** Alt+H: pylsp hover (docs/signature) at the cursor, Python tabs only. */
