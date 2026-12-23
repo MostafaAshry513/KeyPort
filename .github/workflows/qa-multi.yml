@@ -713,7 +713,14 @@ jobs:
           UP = {'build-guard': os.environ.get('UPSTREAM_BUILD_GUARD', ''),
                 'prep': os.environ.get('UPSTREAM_PREP', ''),
                 'rows': os.environ.get('UPSTREAM_ROWS', '')}
-          stopped = ', '.join('%s %s' % (k, v) for k, v in UP.items() if v and v != 'success') or 'every upstream job succeeded'
+          # THE RESULT AND WHAT IT MEANS, NOT THE RESULT ALONE. 'rows cancelled' and 'rows failed' are different facts
+          # about the run: a cancelled job measured nothing and that is not the suite's fault, a failed one measured
+          # something and it was red. One phrase for both is how a reader learns to ignore the phrase.
+          MEANING = {'failure': 'measured something and it failed',
+                     'cancelled': 'measured nothing, cancelled before it could',
+                     'skipped': 'never started, so nothing was measured'}
+          stopped = ', '.join('%s %s (%s)' % (k, v, MEANING.get(v, 'not a state this merge knows'))
+                              for k, v in UP.items() if v and v != 'success') or 'every upstream job succeeded'
           # A MERGE OVER NO SCRIPTS IS A GREEN OVER NOTHING. Run 49135071126's prep failed, so this job was handed an empty
           # list, looped over nothing, and exited 0 with a table holding a header and the certificate line: the run was red
           # because prep failed, and the merge - the job whose whole purpose is to say what the run measured - said success.
@@ -895,8 +902,21 @@ jobs:
           ROWS_RESULT: ${{ needs.rows.result }}
         run: |
           echo "rows matrix result: ${ROWS_RESULT}"
+          # FOUR CAUSES, FOUR SENTENCES. failure, cancelled and skipped all red here and all mean something different
+          # about the run: a failed job measured something and it was red, a cancelled one measured nothing and that is
+          # not the suite's fault, a skipped one never started. One sentence for the three taught readers to read the
+          # annotation as "the merge is unhappy" instead of as which of the three happened.
           if [ "${ROWS_RESULT}" != "success" ]; then
-            echo "::error::a rows job in this run ended '${ROWS_RESULT}', so at least one ledger is a partial suite and this merge certifies nothing from it"
+            case "${ROWS_RESULT}" in
+              failure)
+                echo "::error::a rows job in this run ended 'failure': a job measured something and it failed, so at least one ledger is a partial suite and this merge certifies nothing from it" ;;
+              cancelled)
+                echo "::error::a rows job in this run ended 'cancelled': it measured nothing before it was cancelled, so this merge certifies nothing from it - that is the run being cut short, not the suite being red" ;;
+              skipped)
+                echo "::error::a rows job in this run ended 'skipped': it never started, so nothing was measured and there is nothing here to certify" ;;
+              *)
+                echo "::error::a rows job in this run ended '${ROWS_RESULT}', which is not a state this merge knows: nothing here says what was measured" ;;
+            esac
             exit 1
           fi
 
