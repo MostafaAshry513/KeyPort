@@ -402,6 +402,31 @@ ENTRIES = [
     # the id that exists in that mode and nothing else. Without it the leg above proves the control mode can pass, not
     # that it passes only because the mutation is there.
     ('r06_focus_rows.sh', '', '', '', '', 'rows:R06-FOCUS=PASS'),
+    # THE FOUR THE CENSUS CALLED COMMENT-ONLY, each with a row that already measures its subject. None of them needed a
+    # new row: what was missing was a build that carries the sabotage and a leg that requires the row to notice.
+    ('r07_rows.sh', 'tools/qa/mutations/esc-keeps-cursors.patch', '',
+     'the mutation drops ed.clearExtras(), so Esc leaves the four carets live and typing z lands four times: R07-ESC '
+     'counts the z characters in the document and reds directly. No row is inverted, so no guard exists. '
+     'closure_redcheck.sh already runs a SYNTHETIC version of this mutation (ZT=4 against the row source); this is the '
+     'half that check says it cannot prove - that a real build carrying the mutation reaches the row', '',
+     'rows:R07-ESC=FAIL'),
+    ('r07_rows.sh', '', '', '', '', 'rows:R07-ESC=PASS'),
+    ('f13_grammar_rows.sh', 'tools/qa/mutations/go-scope-wrong.patch', '',
+     'the mutation renames the "go" extension key to "go2" in Syntax.kt, so a .go file resolves to no grammar: F13-GO '
+     'asserts the tab reads source.go and reds directly. No row is inverted, so no guard exists, and GRAMMAR_OFF is not '
+     'set - this is one grammar missing from the map, not the extra grammars being removed', '',
+     'rows:F13-GO=FAIL'),
+    ('f13_grammar_rows.sh', '', '', '', '', 'rows:F13-GO=PASS'),
+    ('debug_rows.sh', 'tools/qa/mutations/pdb-route-off.patch', 'DBG_EXPECT_RED=1',
+     'the mutation makes DebugKeys.pdbCommand return null, so F10/F11/F6 never reach pdb: the fixture markers all land '
+     'and DBG1 reds. debug_rows.sh already carries the control mode for exactly this build (DBG_EXPECT_RED=1), and '
+     'DBG1-CONTROL is the row that passes only when DBG1 redded', '', 'rows:DBG1=FAIL,DBG1-CONTROL=PASS'),
+    ('debug_rows.sh', 'tools/qa/mutations/f9-off.patch', 'DBG_EXPECT_RED=1',
+     'the mutation removes the f9 binding from the keymap, so no breakpoint is set and pdb runs to the end: DBG1 reds '
+     'through the same control mode. The expected rows are the same as the pdb-route-off leg and the mechanisms are not: '
+     'one is a keybinding missing from Settings.kt, the other is the pdb route returning null, and a leg that named one '
+     'mechanism for both would leave the other unproven', '', 'rows:DBG1=FAIL,DBG1-CONTROL=PASS'),
+    ('debug_rows.sh', '', '', '', '', 'rows:DBG1=PASS'),
 ]
 
 
