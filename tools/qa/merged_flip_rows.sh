@@ -283,11 +283,12 @@ res ACCEPT-STICKY-ROWS "landscape with the IME up (the frame rotate-popup-land.p
 sleep 4; shot rotate-popup-land-late
 port; sleep 3; shot rotate-popup-port; sleep 4; shot rotate-popup-port-late
 adb shell input keyevent 111; sleep 1
-# no-signal allowed: ACCEPT-STICKY-ROWS-TALL - the portrait layout line is written by the app on a change and the
-# rotation back can land after this leg reads, so on a run where no portrait, unsqueezed line exists in the window
-# the row has no witness for the configuration it read and measures nothing (run 50014250101 on 2026-12-17 read a
-# portrait sticky line with no portrait layout line before it). The leg now waits for the line; this declaration is
-# the dated tolerance for the runs where it still does not arrive. Allowance until 2026-12-31
+# NO DATED TOLERANCE ON THIS ROW, AND THE DELETION IS THE POINT. The one that stood here to 2026-12-31 let a run with no
+# portrait unsqueezed layout line in its window return NO-SIGNAL. It was written when the witness really was missing -
+# run 50014250101 on 2026-12-17 read a portrait sticky line with no portrait layout line before it - and the leg now
+# waits for that line. Since then the witness has arrived on every run, so the tolerance was buying nothing while
+# keeping alive the one outcome that hides a leg which still misses: a run with no witness now FAILs and the leg gets
+# fixed. A tolerance that outlives its cause is an excuse, and this one had.
 # ACCEPT-STICKY-ROWS-TALL: THE FIVE-ROW FLOOR WHERE FIVE IS STILL REQUIRED. On 2026-12-17 the owner was asked whether to
 # hold five whole content rows in the squeezed landscape window or to take four, and left it to the lead; four was taken
 # there (ACCEPT-STICKY-ROWS above) and five is kept here, in portrait and with the IME down. Without this row the decision

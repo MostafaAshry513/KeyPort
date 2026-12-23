@@ -680,13 +680,18 @@ FSREVD="grant revoked at runtime: fs-cat2 holds ${FSREVZ:-no} byte(s) (read exit
 # this row does not reach in practice, which the entry then had no way to agree with.
 # Allowance until 2027-01-07
 # RENEWED 2026-12-17, review_by 2026-12-18 -> 2027-01-07, and not closed, because nothing this row can read tells a
-# refusal from a command that never ran: the ledger holds zero bytes in fs-cat2 and the control token arrived 0 times,
-# and a clean rerun of the same unverified input would not settle which of the two it was. Closing it needs a verified
+# refusal from a command that never ran. TWO RUNS ABSTAINED, FOR TWO DIFFERENT REASONS, AND THIS RECORD USED TO GIVE ONE
+# OF THEM FOR BOTH. Run 48708627795 abstained on the empty-fs-cat2 branch the token above names: device wc none, the
+# ledger holding zero bytes in fs-cat2, and the control token arriving 0 times. Run 50028258994 abstained as NO-SIGNAL
+# no-terminal-node, which never reached those reads at all: the terminal header and the pane node were both empty in
+# rev-shell-3.xml and the app had restarted to pid 11945, so the command was typed into nothing and the file reads never
+# ran. Both shapes mean "not measured" and the allowance covers both; neither run exercised the other's branch. Closing it needs a verified
 # terminal readback, an execution marker captured independently of the line under test, and a pre-revoke successful read
 # of the same file - none of which this harness has, and the work sits behind the ANR arm extraction. What changed since
 # 2026-12-12 changed how the refusal is WORDED, not what is observed: 61687793 names why the row refused, 7d4f718e names
 # the cause its token carries, 7f9797a0 gives the empty-fs-cat2 branch its own cause. The separate dated allowance to
-# 2026-12-31 belongs to ACCEPT-STICKY-ROWS-TALL and is a different record; it is not renewed here.
+# 2026-12-31 that this paragraph used to point at belonged to ACCEPT-STICKY-ROWS-TALL and has been deleted, not renewed:
+# its cause was fixed, so it was covering a witness that now arrives.
 FSREVE="fs-cat2.txt fs-cat2.read.txt fs-ctl2.txt fs-revoke-pid.txt"
 if [ "$FSA2" = 0 ] || crashed "${ROWLOG:-}"; then
   res GAP-FS-REVOKE "the revoke did not leave the app alive: $FSREVD" 0 "$FSREVE"
