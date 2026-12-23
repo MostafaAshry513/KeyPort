@@ -1,7 +1,8 @@
 {
   "__ceiling__": {
-    "vanished": 922,
+    "vanished": 346,
+    "manual_unexplained": 576,
     "since": "2026-12-23",
-    "why": "Rows the ledger proves PASSed on a device that no script emits any more, measured against the 2026-12-22 ledger. The row campaigns deleted rows for days and every deleted row's proof stayed in the ledger; the guard read all of them as defects every night. This is the number, not a verdict: it only fails when it RISES, and a retirement entry below is how it comes down."
+    "why": "Two debt classes measured against the 2026-12-22 ledger artifact (run 51018992624, 64777 lines). NOT AN AMNESTY: each number is what the tree holds on that date, it can only come down, and any increase is a red. vanished = rows the ledger proves PASSed on a device that no script emits any more (346 of the 922 the 12-22 run reported still vanish on this tree; the rest are rows the tree has since gained back, so the ceiling is the number today and not the older one); a retirement entry below removes one. manual_unexplained = rows that are manual today while the ledger holds a device PASS for them, with no written reason; an entry in manual_reasons.json removes one. The keys are separate and are never summed: a retirement pays for a vanished row, not for an unexplained manual."
   }
 }

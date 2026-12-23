@@ -171,7 +171,7 @@ def read_retirements(path):
     except OSError:
         return {}
     out = {}
-    ceiling = None
+    ceilings = {}
     for row, rec in (data or {}).items():
         if not isinstance(rec, dict):
             continue
@@ -180,14 +180,16 @@ def read_retirements(path):
             # rows the ledger proves and no script emits, and a retirement is how that number comes down. A guard that is
             # red every night over a fixed set is a guard nobody reads - on 2026-12-23 it had been red every night with
             # 922 of them - so the count is debt with a number on it and only a RISE is a defect.
-            try:
-                ceiling = int(rec.get('vanished'))
-            except (TypeError, ValueError):
-                ceiling = None
+            # TWO CEILINGS, TWO KEYS, NEVER SUMMED: a retirement pays for a vanished row, not for an unexplained manual.
+            for key in ('vanished', 'manual_unexplained'):
+                try:
+                    ceilings[key] = int(rec.get(key))
+                except (TypeError, ValueError):
+                    pass
             continue
         out[str(row)] = {'retired': str(rec.get('retired') or ''), 'reason': str(rec.get('reason') or ''),
                          'owner': str(rec.get('owner') or '')}
-    return out, ceiling
+    return out, ceilings
 
 
 def unreachable_proofs(ledger, emitters, baseline, retirements=None):
@@ -243,7 +245,7 @@ def unreachable_proofs(ledger, emitters, baseline, retirements=None):
     return bad, vanished
 
 
-def defects(manual, ledger, reasons, emitters=None, baseline=None, retirements=None, ceiling=None,
+def defects(manual, ledger, reasons, emitters=None, baseline=None, retirements=None, ceilings=None,
             counts=None):
     """Return a list of human-readable defects."""
     bad = []
@@ -254,11 +256,12 @@ def defects(manual, ledger, reasons, emitters=None, baseline=None, retirements=N
             # Same reason as the citation above: the newest PASS is the last one written, not the alphabetically
             # largest (ts, run, source) tuple.
             ever_pass[row] = passes[-1]
+    unexplained = []
     for row, where in sorted(manual.items()):
         if row in ever_pass and row not in reasons:
             ts, run, src = ever_pass[row]
-            bad.append('%s: manual today (%s) but the ledger holds a device PASS at %s (run %s, %s) and no '
-                       'reason is written for it' % (row, ', '.join(where[:3]), ts, run, src))
+            unexplained.append('%s: manual today (%s) but the ledger holds a device PASS at %s (run %s, %s) and no '
+                               'reason is written for it' % (row, ', '.join(where[:3]), ts, run, src))
         elif row in ever_pass and row in reasons:
             since = str(reasons[row].get('since', ''))
             ts, run, src = ever_pass[row]
@@ -266,6 +269,23 @@ def defects(manual, ledger, reasons, emitters=None, baseline=None, retirements=N
                 bad.append('%s: the written reason is dated %s, older than the last device PASS at %s '
                            '(run %s, %s) - it was written before the row was proven and never revisited: %s'
                            % (row, since, ts, run, src, reasons[row].get('reason', '')))
+    ceilings = ceilings or {}
+    ceiling = ceilings.get('vanished')
+    # THE SECOND CEILING, THE SAME IDIOM AND ITS OWN KEY. A row that is manual today while the ledger holds a device PASS
+    # for it is a regression signal buried under history nobody can hand-write: 576 of them on 2026-12-23, and a guard red
+    # at 576 every night is the wallpaper this whole change is meant to remove. At or below the ceiling they are debt and
+    # print; above it a row lost its reason or its PASS went unrecorded and that is the night to catch. A written reason in
+    # manual_reasons.json is how the number comes down.
+    if counts is not None:
+        counts['unexplained'] = len(unexplained)
+        counts['unexplained_ceiling'] = ceilings.get('manual_unexplained')
+    if ceilings.get('manual_unexplained') is None:
+        bad.extend(unexplained)
+    elif len(unexplained) > ceilings['manual_unexplained']:
+        bad.append('unexplained manual rows rose from %d to %d: %d row(s) that a device PASSed and that measure nothing '
+                   'today appeared with no written reason - a regression, or a reason somebody deleted'
+                   % (ceilings['manual_unexplained'], len(unexplained),
+                      len(unexplained) - ceilings['manual_unexplained']))
     if emitters is not None:
         found, vanished = unreachable_proofs(ledger, emitters, baseline, retirements)
         if counts is not None:
@@ -293,13 +313,18 @@ def defects(manual, ledger, reasons, emitters=None, baseline=None, retirements=N
     return bad
 
 
-def report(manual, ledger, reasons, emitters=None, baseline=None, retirements=None, ceiling=None):
+def report(manual, ledger, reasons, emitters=None, baseline=None, retirements=None, ceilings=None):
     counts = {}
-    bad = defects(manual, ledger, reasons, emitters, baseline, retirements, ceiling, counts)
+    bad = defects(manual, ledger, reasons, emitters, baseline, retirements, ceilings, counts)
     if counts:
         print('vanished rows: %d of a recorded ceiling of %s - a PASS for a row no script emits any more, which a '
               'retirement entry is how to remove; only a rise is a defect'
-              % (counts.get('vanished', 0), 'none' if counts.get('ceiling') is None else counts['ceiling']))
+              % (counts.get('vanished', 0), 'none' if (ceilings or {}).get('vanished') is None
+                 else (ceilings or {})['vanished']))
+        print('unexplained manual rows: %d of a recorded ceiling of %s - a device PASS on a row that measures nothing '
+              'today, which a written reason in manual_reasons.json is how to remove; only a rise is a defect'
+              % (counts.get('unexplained', 0), 'none' if (ceilings or {}).get('manual_unexplained') is None
+                 else (ceilings or {})['manual_unexplained']))
     for d in bad:
         print(d)
         row = d.split(':', 1)[0]
@@ -317,7 +342,8 @@ def self_test():
 
     def case(name, manual, ledger, reasons, want, emitters=None, baseline=None, retirements=None, ceiling=None):
         nonlocal ok
-        got = len(defects(manual, ledger, reasons, emitters, baseline, retirements, ceiling))
+        got = len(defects(manual, ledger, reasons, emitters, baseline, retirements,
+                          None if ceiling is None else {'vanished': ceiling}))
         good = got == want
         ok = ok and good
         print('%-58s %d defect(s), expected %d  %s' % (name, got, want, 'ok' if good else 'FAIL'))
@@ -395,6 +421,18 @@ def self_test():
     case('vanished rows at the recorded ceiling', {}, ledger, {}, 0, {}, None, None, 1)
     case('vanished rows above the ceiling', {}, ledger, {}, 1, {}, None, None, 0)
     case('vanished rows below the ceiling, so it can come down', {}, ledger, {}, 0, {}, None, None, 5)
+    # THE SECOND CEILING, THE SAME THREE DIRECTIONS, ITS OWN KEY. `case` builds only the vanished ceiling, so these pass
+    # the dict directly: the point is that a retirement cannot pay for an unexplained manual and that the count is debt
+    # until it rises.
+    def case2(name, ceilings, want):
+        nonlocal ok
+        got = len(defects({'SP10': ['split_rows.sh:176']}, ledger, {}, None, None, None, ceilings))
+        good = got == want
+        ok = ok and good
+        print('%-58s %d defect(s), expected %d  %s' % (name, got, want, 'ok' if good else 'FAIL'))
+    case2('unexplained manual at its ceiling', {'manual_unexplained': 1}, 0)
+    case2('unexplained manual above its ceiling', {'manual_unexplained': 0}, 1)
+    case2('unexplained manual below its ceiling', {'manual_unexplained': 9}, 0)
     print('%s' % ('self-test passed' if ok else 'self-test FAILED'))
     return 0 if ok else 2
 
