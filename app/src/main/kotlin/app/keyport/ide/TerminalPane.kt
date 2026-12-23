@@ -470,6 +470,11 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
             // shell output arrives and the PTY, its scrollback and its working directory all survive. `ssh` does
             // replace the local shell, which is what the user asked for when they typed it.
             if (cmd == "key") { ui.post { showKey(promptAfter = shell == null) }; return }
+            // python3 IS RUN IN THIS PROCESS AND MUST NOT REPLACE THE SHELL, which is why it is handled here beside `key`
+            // rather than falling through to leaveShell: the shell, its scrollback and its working directory all survive a
+            // script run, and the user gets their prompt back.
+            if (cmd == "pyv") { ui.post { printPythonVersion() }; return }
+            if (cmd.startsWith("py ")) { ui.post { runPythonFile(cmd.removePrefix("py ")) }; return }
             ui.post { leaveShell("shim:$cmd"); run(cmd) }
         }
         override fun onSessionFinished(s: TerminalSession?) { if (s != null && s === shell) ui.post { shellExited(s) } }
@@ -603,6 +608,45 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
             c.drawRect(0f, y - hintPaint.textSize - 4f, width.toFloat(), height.toFloat(), p)
             c.drawText(msg, 6f, y, hintPaint)
         }
+    }
+
+    /**
+     * RUNS A PYTHON FILE IN THE APP'S OWN INTERPRETER, and says so plainly: this is in-process, not a process.
+     *
+     * Chaquopy ships Python as a native library with no standalone binary, so there is no `python3` on PATH to exec. The
+     * shell function hands the path here through the same token channel `ssh` and `key` use, and keyport_run.py runs the
+     * file with __name__ == '__main__' while handing every write back to this pane as it happens - so a script that prints
+     * for ten seconds shows ten seconds of output, and one that hangs looks hung instead of blank.
+     *
+     * WHAT IT COSTS, SAID HERE SO NOBODY DISCOVERS IT BY SURPRISE: no pipes, no redirection and no `$?` in the shell. The
+     * shell function refuses those forms before it emits anything, so the refusal is a sentence the user reads rather than
+     * a redirect that quietly did nothing.
+     */
+    private fun runPythonFile(path: String) {
+        val full = if (path.startsWith("/")) path else java.io.File(startedCwd, path).absolutePath
+        print("python3 $path\r\n")
+        Thread {
+            val write = java.util.function.Consumer<String> { chunk ->
+                val crlf = chunk.replace("\r\n", "\n").replace("\n", "\r\n")
+                ui.post { print(crlf) }
+            }
+            val code = try {
+                com.chaquo.python.Python.getInstance().getModule("keyport_run")
+                    .callAttr("run", full, com.chaquo.python.PyObject.fromJava(write)).toInt()
+            } catch (t: Throwable) {
+                ui.post { print("python3: " + (t.message ?: t.javaClass.simpleName) + "\r\n") }
+                -1
+            }
+            ui.post { print("[exit $code]\r\n") }
+        }.start()
+    }
+
+    /** The real interpreter's version, from the interpreter - not a constant this app wrote down. */
+    private fun printPythonVersion() {
+        val v = runCatching {
+            com.chaquo.python.Python.getInstance().getModule("sys").get("version").toString().trim()
+        }.getOrElse { "python3: the interpreter is not available (" + (it.message ?: it.javaClass.simpleName) + ")" }
+        print(v + "\r\n")
     }
 
     private fun print(s: String) {

@@ -117,9 +117,23 @@ object LocalShell {
         "ssh() { case \"\$1\" in -*) echo \"ssh: flags are not supported, use: ssh [user@]host[:port] (the KeyPort key is used)\"; return 1;; esac\n" +
         "  [ \$# -le 1 ] || { echo \"usage: ssh [user@]host[:port]\"; return 1; }\n" +
         "  KP_N=\$((KP_N+1)); printf '\\033]2;KP:$token:%s:ssh:%s\\007' \"\$KP_N\" \"\$(printf %s \"\$1\" | tr -cd 'A-Za-z0-9._@:-')\"; }\n" +
-        "key() { KP_N=\$((KP_N+1)); printf '\\033]2;KP:$token:%s:key:\\007' \"\$KP_N\"; }\n"
+        "key() { KP_N=\$((KP_N+1)); printf '\\033]2;KP:$token:%s:key:\\007' \"\$KP_N\"; }\n" +
+        // python3 IS A THIRD VERB ON THE SAME CHANNEL, NOT A BINARY. Chaquopy ships the interpreter as a native library with
+        // no standalone binary, so there is nothing on PATH to exec; the app runs the file in its own process instead. The
+        // shell function refuses every form it cannot honour BEFORE emitting a title - pipes, redirects, background, flags -
+        // because a runner that silently dropped a redirect would be worse than one that says it cannot take it. -V and
+        // --version are let through: the version query is the cheapest proof the runtime is alive, and it is the first
+        // thing anyone types.
+        "python3() { case \"\$1\" in -V|--version) KP_N=\$((KP_N+1)); printf '\\033]2;KP:$token:%s:pyv:\\007' \"\$KP_N\"; return 0;; esac\n" +
+        "  case \"\$*\" in *\\|*|*\\>*|*\\<*|*\\&*) echo 'python3: pipes, redirects and background are not supported in this terminal yet - run the file on its own'; return 2;; esac\n" +
+        "  case \"\$1\" in -*) echo 'python3: python3 FILE runs a file, python3 -V prints the version; other flags are not supported yet'; return 2;; esac\n" +
+        "  [ \$# -eq 1 ] || { echo 'usage: python3 FILE'; return 2; }\n" +
+        "  KP_N=\$((KP_N+1)); printf '\\033]2;KP:$token:%s:py:%s\\007' \"\$KP_N\" \"\$(printf %s \"\$1\" | tr -cd 'A-Za-z0-9._/-')\" ; }\n" +
+        "python() { python3 \"\$@\"; }\n"
 
     private val TARGET = Regex("[A-Za-z0-9._@:-]{1,200}")
+    /** A path the shell may hand to the in-process runner: no spaces, no shell metacharacters, and no leading dash. */
+    private val PY_PATH = Regex("[A-Za-z0-9._/-]{1,300}")
 
     /** The shell command a title asks for, or null when it is an ordinary title, has the wrong token or a bad target. */
     fun shimCommand(title: String?, token: String): String? {
@@ -129,6 +143,8 @@ object LocalShell {
         return when (p[3]) {
             "key" -> if (p[4].isEmpty()) "key" else null
             "ssh" -> if (p[4].isEmpty()) "ssh" else if (!p[4].startsWith("-") && TARGET.matches(p[4])) "ssh " + p[4] else null
+            "py" -> if (PY_PATH.matches(p[4]) && !p[4].startsWith("-")) "py " + p[4] else null
+            "pyv" -> if (p[4].isEmpty()) "pyv" else null
             else -> null
         }
     }

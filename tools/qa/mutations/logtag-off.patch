@@ -1105,7 +1105,7 @@ index afb52205..ab90ca40 100644
          try {
              s.connect(15000)
 diff --git a/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt b/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt
-index 54b20851..47bbec9d 100644
+index bd893b73..768d02ae 100644
 --- a/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt
 @@ -154,12 +154,12 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
@@ -1187,7 +1187,7 @@ index 54b20851..47bbec9d 100644
      }
  
      /** SSH from the palette or a shortcut: works from the real shell tab too. */
-@@ -495,7 +495,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -500,7 +500,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
          // The IME can still be bound to this pane while an overlay is drawn on top of it. Every IME commit comes through here,
          // so input that arrives while the app says this pane does not own input is dropped here - and said out loud, because a
          // silent drop is how a command typed over Settings ends up running in the shell with nothing in the log.
@@ -1196,7 +1196,7 @@ index 54b20851..47bbec9d 100644
          if (busy && !connected && shell == null) return
          val s = t.toString()
          var i = 0
-@@ -542,7 +542,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -547,7 +547,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
              if (needsInstall()) {
                  starting = true
                  prepStart = android.os.SystemClock.uptimeMillis()
@@ -1205,7 +1205,7 @@ index 54b20851..47bbec9d 100644
                  emu = TerminalEmulator(out, cols, rows, 2000, client)
                  print("KeyPort: preparing shell...\r\n")
                  val bb = bbPath(); val dir = appletDir()
-@@ -555,11 +555,11 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -560,11 +560,11 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
                              val startedOk = startShell(lastCols, lastRows)
                              if (startedOk) {
                                  val q = synchronized(startQueue) { val t = startQueue.toString(); startQueue.setLength(0); t }
@@ -1219,7 +1219,7 @@ index 54b20851..47bbec9d 100644
                                  synchronized(startQueue) { startQueue.setLength(0) }
                                  if (emu == null) emu = TerminalEmulator(out, lastCols, lastRows, 2000, client)
                                  print("KeyPort terminal. Type 'help'.\r\n")
-@@ -798,7 +798,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -842,7 +842,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
          return true
      }
  
@@ -1228,7 +1228,7 @@ index 54b20851..47bbec9d 100644
  
      private fun scroll(d: Int) {
          val e = emu ?: return
-@@ -856,7 +856,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -900,7 +900,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
                      // Unreachable from the prompt - the PTY owns the keys while a shell is alive - but the command must
                      // never start a second shell if some future path reaches the dispatcher: two shells would be two
                      // readers on one emulator.
@@ -1237,7 +1237,7 @@ index 54b20851..47bbec9d 100644
                      print("A shell is already running here.\r\n"); prompt()
                  } else startToyShell()
              }
-@@ -910,7 +910,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -954,7 +954,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
          val hostPort = st.hostPort
          busy = true
          print("Connecting to $user@$hostPort ...\r\n")
@@ -1246,7 +1246,7 @@ index 54b20851..47bbec9d 100644
          val cols = emu?.mColumns ?: 80
          val rows = emu?.mRows ?: 24
          Thread {
-@@ -935,7 +935,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -979,7 +979,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
                  ch.connect(10000)
                  channel = ch
                  vault.saveTarget("$user@$hostPort")
@@ -1255,7 +1255,7 @@ index 54b20851..47bbec9d 100644
                  ui.post { connected = true; busy = false; title = "$user@$hostPort"; print("Connected.\r\n") }
                  val inp = ch.inputStream
                  val buf = ByteArray(8192)
-@@ -954,7 +954,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -998,7 +998,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
              } catch (t: Throwable) {
                  ui.post {
                      val m = t.message ?: t.javaClass.simpleName
@@ -1264,7 +1264,7 @@ index 54b20851..47bbec9d 100644
                      print("\u001b[31mFailed: $m\u001b[0m\r\n")
                      if (m.contains("changed", true)) print("\u001b[31mHOST KEY CHANGED for $hostPort. Refusing to connect. If you reinstalled the server, run: forget\u001b[0m\r\n")
                      if (m.contains("Auth", true)) print("Server rejected the key. Run 'key' and add it to authorized_keys.\r\n")
-@@ -983,7 +983,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
+@@ -1027,7 +1027,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14)
  
      /** Bytes from the paired terminal phone: into the shell (or the ssh channel) exactly like typed keys. */
      fun linkInput(b: ByteArray) {
