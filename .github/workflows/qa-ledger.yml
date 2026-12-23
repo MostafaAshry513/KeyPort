@@ -115,8 +115,14 @@ jobs:
         run: |
           set -e
           cd ..
+          # THE PHASES ARE NAMED, NOT ASSUMED. This line recorded steps.collect.outcome, so on 22 Dec a night whose
+          # collection succeeded and whose guard failed wrote outcome=success and the branch carried a cheerful line for a
+          # run that was red. It now records this job's own status and names the phases the run attempts, and a phase with
+          # no line of its own is reported by ledger_heartbeat.py read as a hole.
+          python3 tools/qa/ledger_heartbeat.py phase --file ledger/tools/qa/ledger-heartbeat.jsonl \
+            --run "$GITHUB_RUN_ID" --phase collect --outcome "${{ steps.collect.outcome }}"
           python3 tools/qa/ledger_heartbeat.py end --file ledger/tools/qa/ledger-heartbeat.jsonl \
-            --run "$GITHUB_RUN_ID" --outcome "${{ steps.collect.outcome }}" \
+            --run "$GITHUB_RUN_ID" --outcome "${{ job.status }}" --phases collect,guard \
             --records "$(cd ledger && git diff --numstat -- tools/qa/ledger.jsonl 2>/dev/null | cut -f1 | head -1)"
           cd ledger
           git add tools/qa/ledger.jsonl tools/qa/ledger-heartbeat.jsonl 2>/dev/null || true
@@ -162,3 +168,19 @@ jobs:
             echo "no tools/qa/manual_reasons.json on this tree: every demoted row will read as unexplained"
             python3 tools/qa/manual_guard.py --scripts tools/qa --ledger ledger-out/ledger.jsonl
           fi
+
+      # THE GUARD'S OWN OUTCOME GOES ON THE BRANCH, because a job that writes nothing is invisible: on 22 Dec the guard
+      # failed with 922 findings and the branch said the night succeeded, and manual_guard runs in a job whose red nobody
+      # could see from the ledger. `if: always()` so a failed guard still reports, and the status is this job's.
+      - name: Say on the branch how the guard went
+        if: always()
+        run: |
+          set -e
+          git fetch -q origin qa-ledger
+          git checkout -q -B qa-ledger FETCH_HEAD
+          python3 tools/qa/ledger_heartbeat.py phase --file tools/qa/ledger-heartbeat.jsonl \
+            --run "$GITHUB_RUN_ID" --phase guard --outcome "${{ job.status }}"
+          git add tools/qa/ledger-heartbeat.jsonl
+          git -c user.name="qa ledger" -c user.email="qa@example.com" \
+            commit -qm "qa ledger heartbeat: run $GITHUB_RUN_ID guard ${{ job.status }}" || true
+          git push origin qa-ledger

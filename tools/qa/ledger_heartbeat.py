@@ -10,13 +10,20 @@ WHY THIS EXISTS, STATED PLAINLY BECAUSE IT WAS ASSUMED FOR TOO LONG
 
 WHAT IT WRITES, ONE JSON OBJECT PER LINE, APPENDED AND NEVER REWRITTEN
     {"event": "start", "run": "<id>", "ts": "<utc>", "sha": "<commit>", "days": N}
-    {"event": "end",   "run": "<id>", "ts": "<utc>", "outcome": "success|failed|stopped", "records": N}
+    {"event": "phase", "run": "<id>", "ts": "<utc>", "phase": "<name>", "outcome": "success|failure|skipped"}
+    {"event": "end",   "run": "<id>", "ts": "<utc>", "outcome": "success|failed|stopped", "records": N, "phases": "a,b"}
     A start with no end for the same run is a night that died, and the last line before the stop says how far it got.
+    A PHASE LINE PER PHASE, because the end line recorded the COLLECT step's outcome and nothing else: on 22 Dec the
+    collection succeeded and the guard behind it failed, so the branch carried {"outcome": "success"} for a night that
+    collected nothing useful and a red run. The end line names the phases the run will attempt, and a phase it names with
+    no phase line of its own is a hole rather than a silence - the absence is asserted, which is the only thing that makes
+    an absence a signal.
     A date with no start at all is a schedule that did not fire. Both, plus a row commit, is a normal night.
 
 USAGE
     ledger_heartbeat.py start --file F --run R [--sha S] [--days N]
-    ledger_heartbeat.py end   --file F --run R --outcome O [--records N]
+    ledger_heartbeat.py phase --file F --run R --phase NAME --outcome O
+    ledger_heartbeat.py end   --file F --run R --outcome O [--records N] [--phases a,b]
     ledger_heartbeat.py read  --file F          the nights, as the reader sees them
     ledger_heartbeat.py --self-test
 """
@@ -73,6 +80,15 @@ def nights(lines):
     return [(d, by[d][0], by[d][1]) for d in order]
 
 
+def phases_of(lines, run):
+    """{phase: [lines]} for one run, so a phase the end line names can be looked for rather than assumed."""
+    out = {}
+    for rec in lines:
+        if rec.get("event") == "phase" and str(rec.get("run")) == str(run):
+            out.setdefault(str(rec.get("phase") or "?"), []).append(rec)
+    return out
+
+
 def ended(start, ends):
     """Whether this run's start line has an end line - the whole property, in one comparison.
 
@@ -103,6 +119,19 @@ def problems(lines):
                        "case a heartbeat written at the end cannot report" % (day, run, last.get("ts")))
         for run in sorted(ended_runs - started):
             out.append("%s run %s ended without a start line" % (day, run))
+        # A PHASE THE END LINE NAMES AND NOTHING RECORDED IS A HOLE. This is the line that would have caught 22 Dec: the
+        # end line said success because it carried the collect step's outcome, and the guard behind it failed with
+        # nothing on the branch to say so.
+        for end in ends:
+            named = str(end.get("phases") or "")
+            if not named:
+                continue
+            got = phases_of(lines, end.get("run"))
+            for want in [p.strip() for p in named.split(",") if p.strip()]:
+                if want not in got:
+                    out.append("%s run %s names phase %r and recorded no phase line for it: that phase did not report, "
+                               "and an unreported phase reads as success unless it is asserted"
+                               % (day, end.get("run"), want))
     return out
 
 
@@ -127,6 +156,24 @@ def self_test():
     append(p2, "start", "9", ts="2026-12-24T02:23:00Z")
     cases.append(("a collection killed after the start line still says it began",
                   "9" in " ".join(problems(read(p2))), True))
+    # A PHASE THE END LINE NAMES AND NOTHING RECORDED IS THE 22 DEC SHAPE: collection succeeded, the guard behind it
+    # failed, and the branch said success. Both directions are held here - the phase line present is clean, absent is a
+    # hole - because a rule that only ever sees its passing case cannot show it can fail.
+    p3 = os.path.join(d, "phase.jsonl")
+    append(p3, "start", "10", ts="2026-12-25T02:23:00Z")
+    append(p3, "phase", "10", ts="2026-12-25T02:24:00Z", phase="collect", outcome="success")
+    append(p3, "phase", "10", ts="2026-12-25T02:25:00Z", phase="guard", outcome="failure")
+    append(p3, "end", "10", ts="2026-12-25T02:26:00Z", outcome="success", phases="collect,guard")
+    cases.append(("every phase the end line names has its own line, so nothing is missing",
+                  problems(read(p3)), []))
+    p4 = os.path.join(d, "phase-hole.jsonl")
+    append(p4, "start", "11", ts="2026-12-26T02:23:00Z")
+    append(p4, "phase", "11", ts="2026-12-26T02:24:00Z", phase="collect", outcome="success")
+    append(p4, "end", "11", ts="2026-12-26T02:26:00Z", outcome="success", phases="collect,guard")
+    got = problems(read(p4))
+    cases.append(("a named phase with no line is a hole, and it is named",
+                  any("names phase 'guard'" in g for g in got), True))
+
     bad = 0
     for name, got, want in cases:
         if got == want:
@@ -156,8 +203,17 @@ def main(argv):
         append(path, "start", run, sha=opt("--sha"), days=opt("--days"))
         print("ledger heartbeat: started, run %s" % run)
         return 0
+    if cmd == "phase":
+        name = opt("--phase")
+        if not name:
+            print("ledger_heartbeat: phase needs --phase NAME", file=sys.stderr)
+            return 2
+        append(path, "phase", run, phase=name, outcome=opt("--outcome", "success"))
+        print("ledger heartbeat: phase %s ended, run %s" % (name, run))
+        return 0
     if cmd == "end":
-        append(path, "end", run, outcome=opt("--outcome", "success"), records=opt("--records"))
+        append(path, "end", run, outcome=opt("--outcome", "success"), records=opt("--records"),
+               phases=opt("--phases"))
         print("ledger heartbeat: ended, run %s" % run)
         return 0
     if cmd == "read":

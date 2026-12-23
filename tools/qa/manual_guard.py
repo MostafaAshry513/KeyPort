@@ -156,7 +156,30 @@ def read_baseline(path):
                if l.strip() and not l.strip().startswith('#'))
 
 
-def unreachable_proofs(ledger, emitters, baseline):
+def read_retirements(path):
+    """{row: {"retired": "YYYY-MM-DD", "reason": ..., "owner": ...}} - the rows a campaign deleted on purpose.
+
+    A HISTORICAL PASS FOR A ROW THAT EXISTED IS HISTORY, NOT A DEFECT. The row campaigns deleted rows for days, and every
+    deleted row's proof stayed in the ledger: on 2026-12-23 the guard read 922 of them as defects and had done so every
+    night, into a job that writes nothing. This file is the retirement: it names the id, the day it left and why, so the
+    guard expects the old PASS instead of reporting it, and a PASS written AFTER the retirement date is still a defect -
+    a row cannot be asserted once it is gone.
+    """
+    try:
+        with open(path, encoding='utf-8') as f:
+            data = json.load(f)
+    except OSError:
+        return {}
+    out = {}
+    for row, rec in (data or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        out[str(row)] = {'retired': str(rec.get('retired') or ''), 'reason': str(rec.get('reason') or ''),
+                         'owner': str(rec.get('owner') or '')}
+    return out
+
+
+def unreachable_proofs(ledger, emitters, baseline, retirements=None):
     """Rows the ledger says passed that no run can produce any more.
 
     emitters is row -> ['script.sh:line', ...] for every row any script emits, whatever the verdict.
@@ -181,9 +204,23 @@ def unreachable_proofs(ledger, emitters, baseline):
         # a later write, and on 2026-12-21 all 70 double reports on the branch shared one ts to the second.
         ts, _, run, src = [r for r in recs if r[1] == 'PASS'][-1]
         where = emitters.get(row, [])
+        retired = (retirements or {}).get(row)
         if not where:
+            # A RETIRED ROW'S OLD PASS IS EXPECTED. The retirement names the day it left, and a PASS written after that
+            # day is a defect: it says a run asserted a row that no longer exists, which cannot be true.
+            if retired:
+                if str(ts)[:10] <= retired['retired']:
+                    continue
+                bad.append('%s: retired on %s ("%s") but the ledger holds a device PASS at %s (run %s, %s) after that '
+                           'date - a row cannot be asserted once it is gone'
+                           % (row, retired['retired'], retired['reason'], ts, run, src))
+                continue
             bad.append('%s: the ledger holds a device PASS at %s (run %s, %s) but no script emits it any '
                        'more - the row was deleted while its proof stayed in the ledger' % (row, ts, run, src))
+            continue
+        if retired:
+            bad.append('%s: retired on %s ("%s") and a script still emits it - the retirement list can only shrink, so '
+                       'this entry is stale' % (row, retired['retired'], retired['reason']))
             continue
         scripts = set(w.split(':')[0] for w in where)
         if baseline is not None and scripts and scripts <= baseline:
@@ -193,7 +230,7 @@ def unreachable_proofs(ledger, emitters, baseline):
     return bad
 
 
-def defects(manual, ledger, reasons, emitters=None, baseline=None):
+def defects(manual, ledger, reasons, emitters=None, baseline=None, retirements=None):
     """Return a list of human-readable defects."""
     bad = []
     ever_pass = {}
@@ -216,7 +253,7 @@ def defects(manual, ledger, reasons, emitters=None, baseline=None):
                            '(run %s, %s) - it was written before the row was proven and never revisited: %s'
                            % (row, since, ts, run, src, reasons[row].get('reason', '')))
     if emitters is not None:
-        bad.extend(unreachable_proofs(ledger, emitters, baseline))
+        bad.extend(unreachable_proofs(ledger, emitters, baseline, retirements))
     for row in sorted(reasons):
         if row not in manual:
             bad.append('%s: a reason is written for it but it is not a manual row today - drop the entry'
@@ -224,8 +261,8 @@ def defects(manual, ledger, reasons, emitters=None, baseline=None):
     return bad
 
 
-def report(manual, ledger, reasons, emitters=None, baseline=None):
-    bad = defects(manual, ledger, reasons, emitters, baseline)
+def report(manual, ledger, reasons, emitters=None, baseline=None, retirements=None):
+    bad = defects(manual, ledger, reasons, emitters, baseline, retirements)
     for d in bad:
         print(d)
         row = d.split(':', 1)[0]
@@ -241,9 +278,9 @@ def self_test():
     import tempfile
     ok = True
 
-    def case(name, manual, ledger, reasons, want, emitters=None, baseline=None):
+    def case(name, manual, ledger, reasons, want, emitters=None, baseline=None, retirements=None):
         nonlocal ok
-        got = len(defects(manual, ledger, reasons, emitters, baseline))
+        got = len(defects(manual, ledger, reasons, emitters, baseline, retirements))
         good = got == want
         ok = ok and good
         print('%-58s %d defect(s), expected %d  %s' % (name, got, want, 'ok' if good else 'FAIL'))
@@ -303,6 +340,17 @@ def self_test():
     case('proven row with a reachable emitter too', {}, ledger, {}, 0,
          {'SP10': ['lsp_rows.sh:116', 'split_rows.sh:176']}, base)
     case('proven row no script emits any more', {}, ledger, {}, 1, {}, base)
+    # THE RETIREMENT PATH, BOTH DIRECTIONS. A deleted row's old PASS is history once the retirement names the day it left;
+    # a retirement for a row a script still emits is a stale entry, and a PASS written after the retirement date is a row
+    # asserted after it was gone. Without the first case the path could be dead and every night would still be red; without
+    # the other two it could swallow anything.
+    case('proven row retired before its PASS', {}, ledger, {}, 0, {},
+         None, {'SP10': {'retired': '2026-12-02', 'reason': 'row deleted with its feature', 'owner': 'dev B'}})
+    case('retirement older than the PASS', {}, ledger, {}, 1, {},
+         None, {'SP10': {'retired': '2026-11-01', 'reason': 'row deleted with its feature', 'owner': 'dev B'}})
+    case('retirement for a row a script still emits', {}, ledger, {}, 1,
+         {'SP10': ['split_rows.sh:176']}, None,
+         {'SP10': {'retired': '2026-12-02', 'reason': 'row deleted with its feature', 'owner': 'dev B'}})
     case('proven row on a reachable script', {}, ledger, {}, 0, em | {'SP10': ['split_rows.sh:176']}, base)
     print('%s' % ('self-test passed' if ok else 'self-test FAILED'))
     return 0 if ok else 2
@@ -334,6 +382,7 @@ def main(argv):
     ap.add_argument('--ledger', default='tools/qa/ledger.jsonl')
     ap.add_argument('--reasons', default='tools/qa/manual_reasons.json')
     ap.add_argument('--baseline', default='tools/qa/unreachable_baseline.txt')
+    ap.add_argument('--retirements', default='tools/qa/row_retirements.json')
     ap.add_argument('--self-test', action='store_true')
     a = ap.parse_args(argv[1:])
     if a.self_test:
@@ -347,7 +396,8 @@ def main(argv):
     emitters = manual_ids(a.scripts, ALL)
     ledger = read_ledger(a.ledger)
     reasons = read_reasons(a.reasons)
-    return 1 if report(manual, ledger, reasons, emitters, read_baseline(a.baseline)) else 0
+    retirements = read_retirements(a.retirements)
+    return 1 if report(manual, ledger, reasons, emitters, read_baseline(a.baseline), retirements) else 0
 
 
 if __name__ == '__main__':
