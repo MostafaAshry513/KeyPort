@@ -72,6 +72,7 @@ jobs:
     # named 6c3ce185 and 49757279374 in the same run, which is a ledger no certificate can cite.
     outputs:
       build_sha: ${{ steps.guard.outputs.sha }}
+      build_run: ${{ steps.publish.outputs.run }}
     steps:
       - uses: actions/checkout@v4
       - name: Read the build run's commit
@@ -95,6 +96,10 @@ jobs:
               runId = recent.data.workflow_runs[0]?.id || 0;
             }
             if (!runId) throw new Error('build_run_id is required (and no successful build run was found for the schedule)');
+            // THE ID ITSELF, NOT ONLY WHAT IT BUILT. Every later job that has to talk about this build - the merge's
+            // verdict above all - needs the run it measured, and on a schedule that run was chosen here. Handing it on as
+            // an environment variable keeps it inside this job; the step below turns it into a job output.
+            core.exportVariable('BUILD_RUN_ID', String(runId));
             const build = (await github.rest.actions.getWorkflowRun({
               owner: context.repo.owner, repo: context.repo.repo, run_id: runId })).data;
             core.exportVariable('BUILD_SHA', build.head_sha || '');
@@ -116,6 +121,18 @@ jobs:
           rc=$?
           echo "sha=$BUILD_SHA" >> "$GITHUB_OUTPUT"
           exit $rc
+      # THE RUN THE ROWS WILL MEASURE, PUBLISHED WHATEVER THE GUARD DECIDED. It is a step of its own and it is
+      # `always()` for one reason: GitHub's default shell for a run step is `bash -e`, so when the guard reds the step
+      # above aborts at the failing command and the echo after `rc=$?` never runs. The comment up there says build_sha is
+      # still written when the guard reds; with that shell it is not, and a job output that only exists on success is
+      # exactly the value the merge needs when the guard refuses. This step reads the environment the script exported, so
+      # it does not depend on the guard's verdict at all.
+      - name: Publish the build run the rows will measure
+        id: publish
+        if: always()
+        run: |
+          echo "run=$BUILD_RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "published build run: ${BUILD_RUN_ID:-none}"
   prep:
     needs: build-guard
     runs-on: ubuntu-latest
@@ -860,15 +877,20 @@ jobs:
       - name: Build verdict (the build may have still been running when the rows started)
         if: always()
         uses: actions/github-script@v7
+        env:
+          BUILD_RUN: ${{ needs.build-guard.outputs.build_run }}
         with:
           script: |
-            // STILL THE DISPATCH'S ID, AND ON THE SCHEDULE THAT IS NOTHING. A scheduled run has no `inputs` at all, so
-            // this line throws before it reaches the API - the same defect the guard's and the download's copies had
-            // until they were made to survive a missing object. It is not fixed here because the id it needs is not the
-            // input: on a schedule the build was chosen by the guard, and re-resolving "the newest successful build"
-            // twenty minutes later can name a different run than the one the rows actually measured. The fix is to
-            // publish the id the guard resolved as a job output and read it here, which is a change of its own.
-            const runId = Number(context.payload.inputs.build_run_id);
+            // THE RUN THE ROWS MEASURED, NOT THE ONE THIS RUN NAMED. A scheduled run has no `inputs` at all, so reading
+            // the input here threw on the nightly; and even with a value it would be the wrong id, because on a schedule
+            // the build is whichever run the guard chose. Re-resolving "the newest successful build" here twenty minutes
+            // later can name a different run than the rows actually measured, which is a verdict about a build nobody
+            // tested. The guard publishes the id it resolved and this reads it.
+            const runId = Number(process.env.BUILD_RUN || 0);
+            if (!runId) {
+              core.setFailed('no build run was resolved for this run, so there is no build to judge: the guard did not name one and nothing here can substitute for it');
+              return;
+            }
             for (let i = 0; i < 120; i++) {
               const b = await github.rest.actions.getWorkflowRun({ owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
               if (b.data.status === 'completed') {
