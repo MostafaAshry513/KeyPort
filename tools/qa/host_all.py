@@ -98,6 +98,8 @@ CHECKS = [
     ('emitter guard check self-test', [PY, 'tools/qa/emitter_guard_check.py', '--self-test'], {}),
     ('reader lint self-test', [PY, 'tools/qa/reader_lint.py', '--self-test'], {}),
     ('fixture lint self-test', [PY, 'tools/qa/fixture_lint.py', '--self-test'], {}),
+    ('measurement queue self-test', [PY, 'tools/qa/measurement_queue_check.py', '--self-test'], {}),
+    ('measurement queue agrees with the tree', [PY, 'tools/qa/measurement_queue_check.py'], {}),
     ('fixture lint', [PY, 'tools/qa/fixture_lint.py', '--check'], {}),
     ('wf_lint self-test', [PY, 'tools/qa/wf_lint.py', '--self-test'], {}),
     # A LEDGER THAT CANNOT NAME ITS BUILD IS THE ABSENCE ONE LEVEL ABOVE THE ROWS. lib/provenance.inc.sh writes the

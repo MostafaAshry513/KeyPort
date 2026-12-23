@@ -86,6 +86,10 @@ TARGETS = {
     # comparisons reds the case that asserts a survivor is a red. The walk found this file as "1 new" when it arrived
     # without this line, which is the finding the table exists to produce.
     'mutation_coverage_check.py':   ('check_one', 5),
+    # FOUR CALLS, one per self-test case, and the same rule again: a tool added today is not admitted debt. problems()
+    # holds the only comparison the verdict turns on - whether the evidence string is in the tree - so inverting it
+    # reds both directions at once. The walk found this file as "1 new" when it arrived without this line.
+    'measurement_queue_check.py':   ('problems', 4),
     # THE THREE CHECKERS THAT COULD NOT BE FLIPPED UNTIL THEY HAD A HELPER TO FLIP. Each decided its verdict inside
     # run() or main() with no invertible comparison anywhere a declaration could point: findings() and bare_literals()
     # are list builders, and a list builder gives the operator nothing to break. The decision each one makes is now a
