@@ -120,13 +120,26 @@ object BracketTools {
 
     private fun isWordChar(c: Char) = c.isLetterOrDigit() || c == '_'
 
+    /**
+     * Typing a character that is already the one after the caret skips over it instead of inserting a second copy: the
+     * skip is what makes an auto-inserted closer usable, and the character after the caret being the same one is the
+     * whole of the decision.
+     *
+     * It has its own entry point because a closing quote is typed from INSIDE a string, which is exactly where the
+     * caller's "do not pair inside a string" check stops it: the skip has to be asked for before that check, or the
+     * branch below can never run for a quote. It ran as a branch of [autoClose] alone until 2026-12-23, and typing
+     * `print("A")` saved `print("A""` - every literal gained a quote, and the SyntaxError blamed the user's own line.
+     */
+    fun typeOver(text: String, caret: Int, typed: Char): TextEdit? =
+        if ((typed in CLOSE || typed in QUOTES) && text.getOrNull(caret) == typed) TextEdit(caret, caret, "", caret + 1)
+        else null
+
     /** Edit for typing [typed] at caret with no selection; null = let the editor insert it normally. */
     fun autoClose(text: String, caret: Int, typed: Char): TextEdit? {
         val next = text.getOrNull(caret)
         val prev = text.getOrNull(caret - 1)
-        if (typed in CLOSE && next == typed) return TextEdit(caret, caret, "", caret + 1) // type-over
+        typeOver(text, caret, typed)?.let { return it }
         if (typed in QUOTES) {
-            if (next == typed) return TextEdit(caret, caret, "", caret + 1)
             if (prev != null && (isWordChar(prev) || prev == typed)) return null // apostrophe / """ start
             if (next != null && isWordChar(next)) return null
             return TextEdit(caret, caret, "$typed$typed", caret + 1)

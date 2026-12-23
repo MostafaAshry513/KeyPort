@@ -45,6 +45,34 @@ class BracketImeTest {
         assertEquals(3, ed.cursor.left)
     }
 
+    @Test fun softQuoteTypesOverInsideTheString() {
+        // The defect: the auto-inserted closing quote was typed over from inside the string, where the "do not pair in a
+        // string" check stopped the skip, so the second quote was inserted as a literal. `print("A")` saved `print("A""`.
+        val ed = build("")
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        ic.commitText("\"", 1); ic.commitText("A", 1); ic.commitText("\"", 1)
+        assertEquals("\"A\"", ed.text.toString())
+        assertEquals(3, ed.cursor.left)
+    }
+
+    @Test fun softQuoteAwayFromThePairStillInserts() {
+        // The control a naive skip breaks: with the caret past the closing quote there is nothing to skip, so the
+        // character is a literal and the text grows.
+        val ed = build("\"A\"")
+        ed.setSelection(0, 3)
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        ic.commitText("\"", 1)
+        assertEquals("\"A\"\"", ed.text.toString())
+    }
+
+    @Test fun softEmptyLiteralStaysEmpty() {
+        val ed = build("")
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        ic.commitText("\"", 1); ic.commitText("\"", 1)
+        assertEquals("\"\"", ed.text.toString())
+        assertEquals(2, ed.cursor.left)   // the second quote skipped over the closing one, so the caret is past it
+    }
+
     @Test fun softBackspaceRemovesEmptyPair() {
         val ed = build("")
         val ic = ed.onCreateInputConnection(EditorInfo())!!

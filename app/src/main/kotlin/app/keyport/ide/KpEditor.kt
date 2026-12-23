@@ -96,6 +96,11 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             val e = BracketTools.surround(w.s, a, b, ch) ?: return false
             applyBracketEdit(e, w.base); return true
         }
+        // THE SKIP IS ASKED FOR BEFORE THE STRING CHECK, because a closing quote is typed from inside a string by
+        // definition: inNonCode() is true there, so checking it first returned false and let the character through as a
+        // literal, and every auto-inserted pair ended up with a second closer on top of it. Nothing else moves: the
+        // skip needs the character after the caret to be the same one, and a caret anywhere else still inserts.
+        BracketTools.typeOver(w.s, a, ch)?.let { applyBracketEdit(it, w.base); return true }
         if (inNonCode(w, a)) return false
         val e = BracketTools.autoClose(w.s, a, ch) ?: return false
         applyBracketEdit(e, w.base); return true
