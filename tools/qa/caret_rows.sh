@@ -500,8 +500,19 @@ PN0=$(grep -o 'text="&gt;' "$OUT/04pal.xml" 2>/dev/null | wc -l | tr -d ' '); PN
 CR0=$(grep -o 'text="[^"]*: [^"]*"' "$OUT/04pal.xml" 2>/dev/null | wc -l | tr -d ' '); CR0=${CR0:-0}
 # A PALETTE THAT DID NOT OPEN IS ONLY A READING OF THE CHORD IF THE EDITOR HAD FOCUS WHEN THE CHORD WAS TYPED.
 # CARET-READY carries that state; when it did not hold, this row says so instead of reddening the palette.
-if [ "$CAREREADY" != 1 ]; then
-  resn F08-PALETTE "Ctrl+Shift+P opens palette" "the precondition CARET-READY names was not established ($CAREWHY), so a palette that did not open says nothing about the chord; 04pal.xml carries $PN0 '> ' prompt node(s) and $CR0 'Command: Name' row(s) and frame 04-palette.png is the screen the chord landed on (artifacts 04pal.xml, 04-palette.png)"
+# A WELCOME PANEL STILL UP IS A PRECONDITION OF THIS ROW, NOT A READING OF THE CHORD. `dismiss_welcome 04w || true` above
+# is allowed to miss - the panel may not be there, and the dismissal is best effort - but the row cannot then judge the
+# chord on a screen the welcome still covers, which is a red about the palette for a reason that has nothing to do with
+# it. CARET-READY cannot speak for this screen: it was established before the `fresh` at the top of this section, and a
+# cold start is exactly what brings the panel back.
+WN0=$(grep -c "Don.t show this again" "$OUT/04pal.xml" 2>/dev/null); WN0=${WN0:-0}
+if [ "$CAREREADY" != 1 ] || [ "${WN0:-0}" -ge 1 ]; then
+  if [ "${WN0:-0}" -ge 1 ]; then
+    PAL_WHY="the Welcome panel was still on screen in 04pal.xml (${WN0} node(s) matching 'Don't show this again'), so the chord landed on a panel this row's own dismissal did not close and a palette that did not open says nothing about the chord"
+  else
+    PAL_WHY="the precondition CARET-READY names was not established ($CAREWHY), so a palette that did not open says nothing about the chord"
+  fi
+  resn F08-PALETTE "Ctrl+Shift+P opens palette" "$PAL_WHY; 04pal.xml carries $PN0 '> ' prompt node(s) and $CR0 'Command: Name' row(s) and frame 04-palette.png is the screen the chord landed on (artifacts 04pal.xml, 04-palette.png)"
 else
   res_guarded F08-PALETTE "Ctrl+Shift+P opens palette" $([ "$(pal_up 04pal)" -ge 1 ] && echo 1 || echo 0) "04pal.xml holds $PN0 '> ' prompt node(s) and $CR0 'Command: Name' row(s), counted as occurrences because a uiautomator dump is one line and a line count reports 0 or 1 for any number; the verdict is whether a prompt node is there, the same pal_up() detector every other palette row in this file judges with, and the command rows are evidence only; screen ${B} -> ${A}; frame 04-palette.png"
 fi
