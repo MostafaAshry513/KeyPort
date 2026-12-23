@@ -58,13 +58,16 @@ def main(argv=None):
     if a.self_test:
         return self_test()
     bad = check(a.doc)
+    # THE POPULATION IS PRINTED WITH THE COUNT. "Every table row has 6 cells" is a claim about a number nobody can see,
+    # and a document with no table rows at all would print it just as happily.
+    total = len(rows(a.doc))
     if not bad:
-        print('row cells: every table row in %s has %d cells' % (os.path.basename(a.doc), CELLS))
+        print('row cells: all %d table row(s) in %s have %d cells' % (total, os.path.basename(a.doc), CELLS))
         return 0
     for n, name, c in bad:
         print('ROW CELLS: %s: line %d has %d cells, not %d - a reader takes the last cell, so the checks cell it reads '
               'is not the one this row meant' % (name or '(no name)', n, c, CELLS))
-    print('row cells: %d row(s) with a cell count other than %d' % (len(bad), CELLS))
+    print('row cells: %d of %d row(s) with a cell count other than %d' % (len(bad), total, CELLS))
     return 1
 
 

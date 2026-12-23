@@ -200,7 +200,15 @@ def main(argv):
     got = findings(rng)
     for g in got:
         print('lib entries: ' + g)
-    print('lib entries: %d finding(s) in %s' % (len(got), rng))
+    # THE POPULATION IS PRINTED WITH THE COUNT, BECAUSE A RANGE CAN BE EMPTY. In a clone whose HEAD is main the default
+    # range holds no commits, and "0 finding(s)" then reads as "clean" while nothing was judged at all. A green over
+    # nothing is the shape this check was added to catch in other people's work, so it must not print one itself.
+    commits = [c for c in git('rev-list', rng).split() if c]
+    if not commits:
+        print('lib entries: nothing to judge - %s holds no commit in this clone (a clone whose HEAD is main has an empty '
+              'default range), so this is not a clean result' % rng)
+        return 0
+    print('lib entries: %d finding(s) in %s, over %d commit(s)' % (len(got), rng, len(commits)))
     return 1 if got else 0
 
 

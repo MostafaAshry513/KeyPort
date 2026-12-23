@@ -612,6 +612,13 @@ registry in `host_all.py`'s `CHECKS`, and every check here is in it except the t
 | `lib_entries_check.py` | a commit touching `tools/qa` that does not say how many gate entries it moves |
 | not `host_all` subjects: `control_matrix.py --self-test`, `control_legs_check.py`, `env_reads_check.py` | a control leg whose patch no longer applies or whose rows the script does not declare; a workflow mapping a knob |
 
+**A CHECK PRINTS ITS POPULATION WITH ITS COUNT, OR IT IS A GREEN NOBODY CAN SIZE.** Every subject above names how
+many things it looked at - 225 scripts, 174 scripts, 42 patches, 51 rows - because a count of findings over a population
+of zero is indistinguishable from a clean tree. The case that taught it is `lib_entries_check.py`, whose default range in
+a clone whose HEAD is main holds no commit: it printed `0 finding(s) in origin/main..HEAD` and that read as clean while
+nothing had been judged. **An empty population is printed as an empty population, never as a zero.** A check that cannot
+say how many things it read has not said whether it read anything.
+
 ## 6. A reader that matches too precisely reports a product absence
 
 Three rows in one week failed on their own instrument and each one read, at first, as a product defect:
