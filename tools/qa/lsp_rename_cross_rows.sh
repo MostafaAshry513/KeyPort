@@ -70,25 +70,50 @@ tap_text() { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exe
   text_attrs_center "$OUT/$1.xml" "$2"; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
 
-# tab_is TAG NAME MARK: the file this row is about to measure is the file on screen. Prints a sentence and returns 1 when
-# it is not. A tap on a tree row is not proof that its file came to the front: a restored tab keeps its own name in the
-# strip and its own text in the editor, so the caret would move inside the wrong file and every answer below would be
-# about that file. The load-bearing half is the editor's own text - a string only the fixture carries, which no other
-# file this project holds has, so the tab strip naming the file cannot satisfy it on its own. The mark is grepped out of
-# the raw dump, so it must carry no character the XML escapes: a quote arrives as &quot; and would never match.
+# tab_is TAG NAME MARK [SECONDS]: the file this row is about to measure is the file on screen. Prints a sentence and
+# returns 1 when it is not. A tap on a tree row is not proof that its file came to the front: a restored tab keeps its own
+# name in the strip and its own text in the editor, so the caret would move inside the wrong file and every answer below
+# would be about that file. The load-bearing half is the editor's own text - a string only the fixture carries, which no
+# other file this project holds has, so the tab strip naming the file cannot satisfy it on its own.
+#
+# IT WAITS, BECAUSE ONE DUMP IS A RACE. The first version sampled the screen once, five seconds after the tap, and on
+# f17aee25 it read a dump carrying every .py name in the tree and not app.py's own line - while the same run went on to
+# rename at uri=.../app.py caret0=2:6, so the file had opened and the dump had caught the tab before its text was on
+# screen. A guard that cannot tell "not yet" from "the wrong file" repeats the defect it exists to catch, one layer up, so
+# this one polls for the mark and decides only when the deadline passes. On failure it prints the longest text the dump
+# carries, which is the editor's own text: that is what says which file the row was actually looking at.
+#
+# The mark is grepped out of the raw dump, so it must carry no character the XML escapes: a quote arrives as &quot;.
 tab_is() {
-  local tag=$1 want=$2 mark=$3 names
-  texts "$tag" >/dev/null 2>&1
+  local tag=$1 want=$2 mark=$3 secs=${4:-15} end names shown
+  end=$(( $(date +%s) + secs ))
+  while :; do
+    texts "$tag" >/dev/null 2>&1
+    grep -qF -- "$mark" "$OUT/$tag.xml" 2>/dev/null && return 0
+    [ "$(date +%s)" -ge "$end" ] && break
+    sleep 1.5
+  done
   names=$(texts "$tag" 2>/dev/null | grep -oE '[A-Za-z0-9_.-]+\.py' | sort -u | paste -sd, -)
+  shown=$(python3 - "$OUT/$tag.xml" <<'PYX'
+import html, re, sys
+try:
+    x = open(sys.argv[1], errors='ignore').read()
+except OSError:
+    print(''); raise SystemExit
+best = ''
+for m in re.finditer(r' text="([^"]*)"', x):
+    t = html.unescape(m.group(1))
+    if len(t) > len(best):
+        best = t
+print(best.replace('\n', '\u23ce')[:120])
+PYX
+)
   if ! grep -qF "text=\"$want\"" "$OUT/$tag.xml" 2>/dev/null; then
-    printf 'the tab for %s is not in the dump at all (the .py names it carries: %s)' "$want" "${names:-none}"
+    printf 'the tab for %s is not in the dump at all after %ss (the .py names it carries: %s)' "$want" "$secs" "${names:-none}"
     return 1
   fi
-  if ! grep -qF -- "$mark" "$OUT/$tag.xml" 2>/dev/null; then
-    printf 'the editor is not showing %s: its text does not carry %s, which only that file has (the .py names the dump carries: %s)' "$want" "'$mark'" "${names:-none}"
-    return 1
-  fi
-  return 0
+  printf 'the editor is not showing %s after %ss: no text carries %s, which only that file has; the longest text on screen reads "%s" (the .py names the dump carries: %s)' "$want" "$secs" "'$mark'" "${shown:-nothing}" "${names:-none}"
+  return 1
 }
 alive() { $ADB shell pidof $PKG >/dev/null; }
 pull()  { $ADB exec-out cat "/sdcard/Documents/kpproj/$1" > "$OUT/$2" 2>/dev/null; }
