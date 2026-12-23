@@ -4582,7 +4582,29 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun lspUri(doc: Doc) =
         if (doc.remote != null && RemoteLangs.forScope(doc.scope) != null) RemoteLangs.fileUri(doc.remote!!)   // the server sees real paths
         else if (doc.remote != null) "file:///keyport/remote/" + Uri.encode(doc.remote!!.trimStart('/'), "/")
-        else "file:///keyport/local/" + doc.hotId + "/" + Uri.encode(doc.name)
+        else Uri.fromFile(java.io.File(lspStageDir(doc), doc.name)).toString()
+
+    /**
+     * A LOCAL DOCUMENT IS STAGED AT A REAL PATH, BECAUSE ONE SERVER FEATURE READS THE FILE.
+     *
+     * Definition, type definition and hover answer on any uri at all: they resolve inside the buffer the server was
+     * handed. documentHighlight does not - pylsp's plugin calls jedi's get_references, which reads the MODULE from disk
+     * to find usages - so with a virtual uri (`file:///keyport/local/<uuid>/hl.py`, a path no filesystem has) jedi
+     * raises FileNotFoundError, the server logs it, and the request comes back with no ranges. Measured on the device:
+     * `highlight.py", line 13, in pylsp_document_highlight` and `highlight.ranges ranges=0 word=class`.
+     *
+     * So a local document gets a path the server can actually open, under this app's own files directory, one directory
+     * per tab so two documents never share a file. The buffer stays the source of truth: lspSync rewrites the staged
+     * copy on every sync, so what is on disk is what the user last typed, and the directory is deleted when the tab
+     * closes.
+     */
+    private fun lspStageDir(doc: Doc): java.io.File = java.io.File(java.io.File(filesDir, "lsp"), doc.hotId)
+
+    /** The staged root, so lspSync can tell a local document's uri from a remote one's without being handed the Doc. */
+    private val lspStageRoot: String by lazy { "file://" + java.io.File(filesDir, "lsp").absolutePath + "/" }
+
+    private fun stagedFileOf(uri: String): java.io.File? =
+        try { java.io.File(java.net.URI(uri)) } catch (_: Throwable) { null }
 
     private val lspLock = Any()
     private val lspOpen = HashSet<String>()
@@ -4610,6 +4632,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun ensureLsp(): LspClient? = synchronized(lspLock) {
         lsp?.let { if (it.isRunning) return it }
         lspOpen.clear()
+        // A CRASH LEAVES STAGED COPIES BEHIND, and they are only ever read by the server for a document that is open.
+        // Clearing them once per process is what keeps the directory bounded without depending on every close path.
+        runCatching { java.io.File(filesDir, "lsp").listFiles()?.forEach { it.deleteRecursively() } }
         android.util.Log.i("KeyPort", "lsp: starting pylsp")
         val c = LspClient(LspServers.localSocketServer(onError = { android.util.Log.e("KeyPort", "lsp: pylsp crashed", it) }) { port ->
             synchronized(com.chaquo.python.Python::class.java) {
@@ -4625,6 +4650,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     }
 
     private fun lspSync(c: LspClient, uri: String, text: String, languageId: String = "python") = synchronized(lspLock) {
+        // THE STAGED COPY IS REWRITTEN ON EVERY SYNC, NOT ONLY ON OPEN. A feature that reads the module from disk would
+        // otherwise answer about the text the file had when the tab opened, which is the quietest kind of wrong.
+        if (uri.startsWith(lspStageRoot)) runCatching {
+            val f = stagedFileOf(uri) ?: return@runCatching
+            f.parentFile?.mkdirs()
+            f.writeText(text)
+        }
         val v = (lspVersions[uri] ?: 0) + 1
         lspVersions[uri] = v
         if (lspOpen.add(uri)) c.didOpen(uri, languageId, v, text) else c.didChangeFull(uri, v, text)
@@ -4701,7 +4733,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         lspDiags.remove(uri)
         Thread {   // the lock can be held while a server starts, so never take it on the UI thread
             val c = (if (key != null) synchronized(remoteStartLock) { remoteLsp[key] } else lsp) ?: return@Thread
-            synchronized(lspLock) { if (lspOpen.remove(uri)) runCatching { c.didClose(uri) } }
+            synchronized(lspLock) {
+                if (lspOpen.remove(uri)) runCatching { c.didClose(uri) }
+                // The staged copy exists only while the document is open: one directory per tab, removed with it, so
+                // filesDir does not accumulate a directory per document ever opened.
+                if (uri.startsWith(lspStageRoot)) runCatching { stagedFileOf(uri)?.parentFile?.deleteRecursively() }
+            }
         }.start()
     }
 
