@@ -98,10 +98,17 @@ declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]
 # line) and adb - and its fresh() also taps and reads texts. A script that sources that include without defining them is
 # the trap that left folder_open's rows dead: the include loads, every row runs, and the cold start it depends on never
 # happens. So they are defined here, before any row, in the same shape the rest of tools/qa uses.
-ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
-cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
-key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+# A SLEEPING EMULATOR EATS INPUT. On 2026-12-23 the box lost two of nineteen characters to a screen that had gone dark
+# while the chord itself looked as if it had worked, so a row can measure a truncated command and report it as a product
+# failure. Every helper that sends input wakes the screen first and refuses to type into a screen that did not come back:
+# a harness precondition that failed exits 2, the way a key with no map entry does, rather than writing a row about the app.
+awake() { $ADB shell dumpsys power 2>/dev/null | grep -q 'mWakefulness=Awake'; }
+wake()  { awake && return 0; $ADB shell input keyevent 224; sleep 1; awake; }
+nowake(){ echo "harness: the screen is not awake after keyevent 224, so '$1' would be typed into a sleeping device and measure nothing" >&2; exit 2; }
+ctrl()  { wake || nowake "$1"; adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ wake || nowake "$1"; adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; wake || nowake "$1"; $ADB shell input keyevent "$_k"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; wake || nowake "text"; adb shell "input text '$t'"; sleep 0.8; }
 kbup()  { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
 hidekb(){ [ "$KBOK" = 1 ] || return 0; local i; for i in 1 2 3; do kbup || return 0; adb shell input keyevent 4; sleep 1; done; }
 shot()  { hidekb; adb exec-out screencap -p > "$OUT/$1.png"; }
@@ -118,7 +125,7 @@ has()   { grep -qF "$1" "$OUT/$2.xml"; }
 # HEAD:log.txt and "failed).txt" - a server path, a document title and the parenthesised half of 'git Log (failed).txt' -
 # and turned nine rows NO-SIGNAL for citing a name in prose. With it, only the files below are demanded, so a frame the
 # script names and never takes still reds, which is the half of this rule worth keeping.
-ROW_OUTPUTS="results.md logcat-full.txt device-setup.txt dump-stats.txt anr.txt anr-setup.xml boot.xml gfail.xml gfail.textsrc.txt glog.xml gshow.xml gcommit.xml gamend.xml gamendp.xml gstash.xml gstash2.xml gdel_gone.xml gdel_unm.xml gdel_trk.xml gitcmd-log.png gitcmd-show.png gitcmd-commit-prompt.png gitcmd-amend-prompt.png gitcmd-amend-pushed.png gitcmd-failure.png gdel_gone.png gdel_unm.png gdel_unm2.png gdel_trk.png"
+ROW_OUTPUTS="results.md logcat-full.txt device-setup.txt dump-stats.txt anr.txt anr-setup.xml boot.xml gbrowse0.xml gbrowse0.textsrc.txt gbrowse1.xml gbrowse1.textsrc.txt gfail.xml gfail.textsrc.txt glog.xml gshow.xml gcommit.xml gamend.xml gamendp.xml gstash.xml gstash2.xml gdel_gone.xml gdel_unm.xml gdel_trk.xml gitcmd-log.png gitcmd-show.png gitcmd-commit-prompt.png gitcmd-amend-prompt.png gitcmd-amend-pushed.png gitcmd-failure.png gdel_gone.png gdel_unm.png gdel_unm2.png gdel_trk.png"
 # A LOG READING THAT WAITS FOR ITS OWN LINE. logtail reads a file that adb logcat writes through a shell redirect, and the
 # line for an action can land in it seconds after the action returns. Run 50638235079 read 0 for all nine app-log fields
 # while its own logcat-full.txt carried the exact strings - "14:41:22 KeyPort : git.branch-delete name=unm result=armed-unmerged
@@ -139,7 +146,7 @@ logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-fu
 palcmd() { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
 alive() { adb shell pidof $PKG >/dev/null; }
 # The tap reader is the library's too: text_attrs_tap compares the label unescaped, the way the screen shows it.
-tapt() { local xy; xy=$(text_attrs_tap "$OUT/$1.xml" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+tapt() { local xy; xy=$(text_attrs_tap "$OUT/$1.xml" "$2") || return 1; wake || nowake "tap $2"; adb shell input tap $xy; sleep 1.5; return 0; }
 # res() comes from lib/row_cells.inc.sh and resn() from lib/rows.inc.sh: the two writers ten gate members carried
 # identically live in one place now, and a script that defines its own copy is a new line in the copy budget rather than
 # a reviewed difference. Their contracts are the ones this file already used - res ID FEATURE OK EVIDENCE, and
@@ -516,12 +523,18 @@ NOTREPO=0; sudo -u "$GITCMD_USER" git -C "$GITCMD_HOME"/notarepo rev-parse --sho
 # MEASURES NOW: the document a failing command opens, in a folder the app has really moved to. It used to assume the
 # browse palette had moved it, so it measured git log SUCCEEDING in the repository and read that success document as a
 # missing failure document.
-# THE FOLDER IS NAMED ABSOLUTELY AND THE MOVE IS READ BACK. The browse palette is a cd: a bare "notarepo" resolves
-# against the folder the app is already in ("$GITCMD_HOME"/gitcmd), so on build 50671819425 the cd failed, the working folder
-# never left the repository, git log SUCCEEDED, and the row read a success document and called it a missing failure
-# document. The absolute path cannot resolve to the wrong folder, and the dump taken after the cd proves the app moved
-# before the row asks git to fail there.
-markl; palcmd "Remote: Browse Server Files (SFTP)"; sleep 3; txt "$GITCMD_HOME/notarepo"; sleep 1; key enter; sleep 5
+# THE MOVE IS READ BACK BEFORE ANYTHING IS ASKED OF IT. A bare "notarepo" typed into this palette filtered the listing
+# instead of moving the folder on build 50671819425, the working folder never left the repository, git log SUCCEEDED, and
+# the row read a success document and called it a missing failure document. The dump taken after the navigation is what
+# proves the app moved before the row asks git to fail there.
+# ROW NAVIGATION, NOT A TYPED PATH. In REMOTE mode the palette's text is a FILTER over the listing, not a destination:
+# measured on c8fe5369 at 06:14 on 2026-12-23, the palette held three rows ("../", ".git/", one entry), typing the absolute
+# path filtered them to zero, and Enter on zero rows logged `reason=no-row-at-index` and committed nothing. The folder is
+# reached the way a user reaches it - the parent row, then the entry - and the move is read back before anything is asked
+# of it. A typed path is not a cd target in this palette and is not made into one here.
+markl; palcmd "Remote: Browse Server Files (SFTP)"; sleep 3
+dump gbrowse0; tapt gbrowse0 "../"; sleep 3; dump gbrowse1
+tapt gbrowse1 "notarepo"; sleep 4
 dump gnotrepo; shot gitcmd-notrepo
 CD_OK=$(line_count gnotrepo "$GITCMD_HOME/notarepo")
 txt "plain.txt"; sleep 2; key enter; sleep 7
