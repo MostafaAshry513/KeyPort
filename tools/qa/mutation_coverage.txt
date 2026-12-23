@@ -11,8 +11,12 @@
 # Two rules for an entry:
 #   - the pattern must match at least one line of the tree, or the claim is stale and the check reds rather than passing;
 #   - after the patch is applied, nothing under the root may match it. A survivor is named file:line.
+#   - AN EMPTY ROOT MEANS THE WHOLE TREE, and that is what a claim about "this construct is gone" means. A root of
+#     app/src/main/kotlin was written for the app and left sora-editor outside it: on 2026-12-23 a regenerated
+#     logtag-off.patch had lost the three flips in sora-editor/.../EditorAutoCompletion.java and this check still read
+#     2 of 2 clean, because a population that cannot see a site cannot miss it.
 # An entry is added when a mutation's own meaning is "this construct is gone", not for every patch: a mutation that changes
 # behaviour on three lines is not claiming those three lines were the only ones of their kind.
 
-logtag-off.patch | Log\.[a-z]\("KeyPort" | app/src/main/kotlin
+logtag-off.patch | Log\.[a-z]\("KeyPort" |
 pdb-route-off.patch | KEYCODE_F10 -> "n" | app/src/main/kotlin
