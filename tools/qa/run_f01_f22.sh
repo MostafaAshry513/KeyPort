@@ -2223,6 +2223,12 @@ walk_tap() { # $1 = dump prefix, $2 = tap ERE, $3 = the screen this step must re
   FOLDER_STOP="$3"; FOLDER_STOP_WHY="$FOLDER_TRIES"
   return 1
 }
+# THE RETURN CODE IS NOT A VERDICT; FOLDER_STOP IS. These taps are best-effort (a picker may label them differently), so
+# this function returns 0 whether or not the grant landed, and what happened lives in FOLDER_STOP and FOLDER_STOP_WHY -
+# which every row after it reads. That is safe only as long as a consumer reads the text: a caller that branches on the
+# return code instead of on FOLDER_STOP would treat a swallowed tap as a granted folder, which is the shape of the
+# swallowed-action defect this tree keeps finding. If a caller ever needs the code to mean something, this comment is the
+# place to change it, together with every consumer.
 folder_use() {
   # THE GRANT IS TAPPED AND THEN READ BACK, AND THE READ-BACK ASKS WHICH WINDOW IT IS. These two taps were swallowed and
   # folder_use returned with FOLDER_STOP unset either way, so a pair that landed nowhere left no stop behind: the walk

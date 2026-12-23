@@ -736,6 +736,6 @@ row is the only place that difference can be recorded.
 - PY6: python_lsp_rows.sh:612
 - PY6C: python_lsp_rows.sh:629, python_lsp_selftest.sh:150, python_lsp_selftest.sh:154
 - R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:491, restore_enc_rows.sh:496, restore_enc_rows.sh:502, restore_enc_rows.sh:505, restore_enc_rows.sh:524, restore_enc_rows.sh:527, restore_enc_rows.sh:530, restore_enc_rows.sh:533, restore_enc_rows.sh:557, restore_enc_rows.sh:561, restore_enc_rows.sh:563
-- R09-REPLACE: run_f01_f22.sh:2325
+- R09-REPLACE: run_f01_f22.sh:2351
 - W14-REGRESSION: gate_walk.sh:312
 <!-- END ROW COORDINATES -->
