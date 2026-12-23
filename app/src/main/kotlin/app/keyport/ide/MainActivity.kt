@@ -4898,27 +4898,59 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private val remoteLspFailedAt = HashMap<String, Long>()
     private val remoteLspRetryMs = 60_000L
 
+    /**
+     * EVERY WAY OUT OF ensureRemoteLsp THAT HANDS BACK NULL, SAID OUT LOUD. Four routes return null there and every one of
+     * them reported only through a toast guarded by `explicit || failed == null`, so a passive caller inside the
+     * sixty-second lock-out left no trace anywhere: completion simply stopped, and nothing in an artifact said which of
+     * the four it was. `locked` is the field that matters most, because "returned null because it just failed" and
+     * "returned null because it is still inside the window" are the same null and opposite diagnoses. It prints for
+     * passive callers too, which is the whole point: a diagnostic that only fired on explicit use would miss the case
+     * this exists to find.
+     */
+    private fun remoteLspSay(key: String, why: String, explicit: Boolean, detail: String = "") {
+        val failed = remoteLspFailedAt[key]
+        val age = failed?.let { System.currentTimeMillis() - it } ?: -1L
+        android.util.Log.i("KeyPort", "remote-lsp key=$key why=$why explicit=$explicit locked=${failed != null && age in 0 until remoteLspRetryMs} failedAgoMs=$age" + (if (detail.isEmpty()) "" else " detail=$detail"))
+    }
+
     /** Passive callers (typing, warm-up) skip a server that failed to start in the last minute; explicit feature use retries at once. */
     private fun ensureRemoteLsp(doc: Doc, lang: RemoteLang, explicit: Boolean = true): LspClient? = synchronized(remoteStartLock) {
-        val path = doc.remote ?: return null
+        val path = doc.remote
+        if (path == null) { remoteLspSay("-", "no-path", explicit, "lang=${lang.id}"); return null }
         val dir = path.substringBeforeLast('/', "/").ifEmpty { "/" }
-        val root = doc.lspRoot ?: (runCatching { remoteFs.exec(RemoteLangs.rootCommand(lang, dir)) }.getOrDefault("").trim().lineSequence().lastOrNull { it.startsWith("/") } ?: dir).also { doc.lspRoot = it }
+        val root = doc.lspRoot ?: run {
+            val r = runCatching { remoteFs.exec(RemoteLangs.rootCommand(lang, dir)) }
+            r.exceptionOrNull()?.let { remoteLspSay(lang.id + "|" + dir, "root-threw", explicit, it.javaClass.simpleName) }
+            (r.getOrDefault("").trim().lineSequence().lastOrNull { it.startsWith("/") } ?: dir).also { doc.lspRoot = it }
+        }
         val key = lang.id + "|" + root
         remoteLsp[key]?.let { if (it.isRunning) return it }
         val failed = remoteLspFailedAt[key]
-        if (!explicit && failed != null && System.currentTimeMillis() - failed < remoteLspRetryMs) return null
-        val present = runCatching { remoteFs.exec(RemoteLangs.checkCommand(lang)) }.getOrDefault("")
+        if (!explicit && failed != null && System.currentTimeMillis() - failed < remoteLspRetryMs) { remoteLspSay(key, "locked", explicit); return null }
+        val check = runCatching { remoteFs.exec(RemoteLangs.checkCommand(lang)) }
+        val present = check.getOrDefault("")
         if (!present.contains("KP_OK")) {
+            remoteLspSay(key, if (check.isFailure) "check-threw" else "check-missing", explicit, check.exceptionOrNull()?.javaClass?.simpleName ?: "present=" + present.trim().take(40))
             if (explicit || failed == null) runOnUiThread { toast("${lang.bin} is not installed on the server. Install it with: ${lang.install}") }
             remoteLspFailedAt[key] = System.currentTimeMillis()
             return null
         }
-        val tsPath = if (lang.id == "ts") runCatching { remoteFs.exec(RemoteLangs.tsserverPathCommand(root)) }.getOrDefault("").trim().lineSequence().lastOrNull { it.startsWith("/") } else null
+        val tsPath = if (lang.id == "ts") {
+            val t = runCatching { remoteFs.exec(RemoteLangs.tsserverPathCommand(root)) }
+            t.exceptionOrNull()?.let { remoteLspSay(key, "tsserver-threw", explicit, it.javaClass.simpleName) }
+            t.getOrDefault("").trim().lineSequence().lastOrNull { it.startsWith("/") }
+        } else null
         val c = LspClient({ remoteFs.openStdio(RemoteLangs.startCommand(lang, root)) }, rootUri = RemoteLangs.fileUri(root), requestTimeoutMs = 30_000, initializationOptions = RemoteLangs.initializationOptions(lang, tsPath))
         c.onDiagnostics = { uri, ds -> onServerDiagnostics(uri, ds) }
         val rootUri = RemoteLangs.fileUri(root)
         c.onDisconnected = { synchronized(lspLock) { lspOpen.removeAll { it.startsWith(rootUri.trimEnd('/') + "/") }; if (remoteLsp[key] === c) remoteLsp.remove(key) } }
-        if (!c.start()) { if (explicit || failed == null) runOnUiThread { toast("${lang.bin} did not start on the server" + (c.lastError?.let { ": " + it.substringAfter("failed with message: ").take(140) } ?: "")) }; remoteLspFailedAt[key] = System.currentTimeMillis(); return null }
+        if (!c.start()) {
+            remoteLspSay(key, "start-failed", explicit, c.lastError?.substringAfter("failed with message: ")?.take(160) ?: "")
+            if (explicit || failed == null) runOnUiThread { toast("${lang.bin} did not start on the server" + (c.lastError?.let { ": " + it.substringAfter("failed with message: ").take(140) } ?: "")) }
+            remoteLspFailedAt[key] = System.currentTimeMillis()
+            return null
+        }
+        remoteLspSay(key, "started", explicit)
         remoteLspFailedAt.remove(key)
         remoteLsp[key] = c
         c
