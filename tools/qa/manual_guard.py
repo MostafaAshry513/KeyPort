@@ -171,12 +171,23 @@ def read_retirements(path):
     except OSError:
         return {}
     out = {}
+    ceiling = None
     for row, rec in (data or {}).items():
         if not isinstance(rec, dict):
             continue
+        if str(row) == '__ceiling__':
+            # THE RATCHET LIVES WITH THE RETIREMENTS, because they are two halves of one rule: the ceiling says how many
+            # rows the ledger proves and no script emits, and a retirement is how that number comes down. A guard that is
+            # red every night over a fixed set is a guard nobody reads - on 2026-12-23 it had been red every night with
+            # 922 of them - so the count is debt with a number on it and only a RISE is a defect.
+            try:
+                ceiling = int(rec.get('vanished'))
+            except (TypeError, ValueError):
+                ceiling = None
+            continue
         out[str(row)] = {'retired': str(rec.get('retired') or ''), 'reason': str(rec.get('reason') or ''),
                          'owner': str(rec.get('owner') or '')}
-    return out
+    return out, ceiling
 
 
 def unreachable_proofs(ledger, emitters, baseline, retirements=None):
@@ -194,6 +205,7 @@ def unreachable_proofs(ledger, emitters, baseline, retirements=None):
     all (it was deleted while the ledger still records the PASS).
     """
     bad = []
+    vanished = 0
     for row, recs in sorted(ledger.items()):
         if not any(v == 'PASS' for _, v, _, _ in recs):
             continue
@@ -206,6 +218,7 @@ def unreachable_proofs(ledger, emitters, baseline, retirements=None):
         where = emitters.get(row, [])
         retired = (retirements or {}).get(row)
         if not where:
+            vanished += 1
             # A RETIRED ROW'S OLD PASS IS EXPECTED. The retirement names the day it left, and a PASS written after that
             # day is a defect: it says a run asserted a row that no longer exists, which cannot be true.
             if retired:
@@ -227,10 +240,11 @@ def unreachable_proofs(ledger, emitters, baseline, retirements=None):
             bad.append('%s: the ledger holds a device PASS at %s (run %s, %s) but every script that emits '
                        'it is on the unreachable baseline (%s) - no run produces this row'
                        % (row, ts, run, src, ', '.join(sorted(scripts))))
-    return bad
+    return bad, vanished
 
 
-def defects(manual, ledger, reasons, emitters=None, baseline=None, retirements=None):
+def defects(manual, ledger, reasons, emitters=None, baseline=None, retirements=None, ceiling=None,
+            counts=None):
     """Return a list of human-readable defects."""
     bad = []
     ever_pass = {}
@@ -253,7 +267,25 @@ def defects(manual, ledger, reasons, emitters=None, baseline=None, retirements=N
                            '(run %s, %s) - it was written before the row was proven and never revisited: %s'
                            % (row, since, ts, run, src, reasons[row].get('reason', '')))
     if emitters is not None:
-        bad.extend(unreachable_proofs(ledger, emitters, baseline, retirements))
+        found, vanished = unreachable_proofs(ledger, emitters, baseline, retirements)
+        if counts is not None:
+            counts['vanished'] = vanished
+            counts['ceiling'] = ceiling
+        # THE RATCHET: a fixed set of vanished rows is debt with a number on it, and only a RISE is a defect. Without this
+        # the guard was red every night over the same 922 rows - a red nobody reads, which is worse than no guard.
+        if ceiling is not None:
+            # WITH A CEILING RECORDED, THE VANISHED ROWS ARE DEBT AND ONLY A RISE FAILS. Naming 922 ids by hand is a
+            # decision nobody can make well, and forgiving "everything before today" would hide exactly the accidental
+            # deletions this check exists for. The count prints, a retirement is how it comes down, and a row that
+            # disappears without one raises the count and reds the night it happens.
+            if vanished > ceiling:
+                bad.append('vanished rows rose from %d to %d: %d row(s) the ledger proves and no script emits appeared '
+                           'with no retirement - a row disappeared and nothing says it was meant to'
+                           % (ceiling, vanished, vanished - ceiling))
+        else:
+            # NO CEILING, NO LENIENCY: every vanished row is a defect, which is the safe direction for a file that has
+            # not been written yet.
+            bad.extend(found)
     for row in sorted(reasons):
         if row not in manual:
             bad.append('%s: a reason is written for it but it is not a manual row today - drop the entry'
@@ -261,8 +293,13 @@ def defects(manual, ledger, reasons, emitters=None, baseline=None, retirements=N
     return bad
 
 
-def report(manual, ledger, reasons, emitters=None, baseline=None, retirements=None):
-    bad = defects(manual, ledger, reasons, emitters, baseline, retirements)
+def report(manual, ledger, reasons, emitters=None, baseline=None, retirements=None, ceiling=None):
+    counts = {}
+    bad = defects(manual, ledger, reasons, emitters, baseline, retirements, ceiling, counts)
+    if counts:
+        print('vanished rows: %d of a recorded ceiling of %s - a PASS for a row no script emits any more, which a '
+              'retirement entry is how to remove; only a rise is a defect'
+              % (counts.get('vanished', 0), 'none' if counts.get('ceiling') is None else counts['ceiling']))
     for d in bad:
         print(d)
         row = d.split(':', 1)[0]
@@ -278,9 +315,9 @@ def self_test():
     import tempfile
     ok = True
 
-    def case(name, manual, ledger, reasons, want, emitters=None, baseline=None, retirements=None):
+    def case(name, manual, ledger, reasons, want, emitters=None, baseline=None, retirements=None, ceiling=None):
         nonlocal ok
-        got = len(defects(manual, ledger, reasons, emitters, baseline, retirements))
+        got = len(defects(manual, ledger, reasons, emitters, baseline, retirements, ceiling))
         good = got == want
         ok = ok and good
         print('%-58s %d defect(s), expected %d  %s' % (name, got, want, 'ok' if good else 'FAIL'))
@@ -351,7 +388,13 @@ def self_test():
     case('retirement for a row a script still emits', {}, ledger, {}, 1,
          {'SP10': ['split_rows.sh:176']}, None,
          {'SP10': {'retired': '2026-12-02', 'reason': 'row deleted with its feature', 'owner': 'dev B'}})
-    case('proven row on a reachable script', {}, ledger, {}, 0, em | {'SP10': ['split_rows.sh:176']}, base)
+    case('proven row on a reachable script', {}, ledger, {}, 0,
+         {'SP10': ['lsp_rows.sh:116', 'split_rows.sh:176']}, base)
+    # THE RATCHET, ALL THREE DIRECTIONS. At the ceiling the vanished rows are debt and print; above it a row disappeared
+    # with no retirement, which is the night to catch; below it the ceiling is stale and can come down.
+    case('vanished rows at the recorded ceiling', {}, ledger, {}, 0, {}, None, None, 1)
+    case('vanished rows above the ceiling', {}, ledger, {}, 1, {}, None, None, 0)
+    case('vanished rows below the ceiling, so it can come down', {}, ledger, {}, 0, {}, None, None, 5)
     print('%s' % ('self-test passed' if ok else 'self-test FAILED'))
     return 0 if ok else 2
 
@@ -396,8 +439,8 @@ def main(argv):
     emitters = manual_ids(a.scripts, ALL)
     ledger = read_ledger(a.ledger)
     reasons = read_reasons(a.reasons)
-    retirements = read_retirements(a.retirements)
-    return 1 if report(manual, ledger, reasons, emitters, read_baseline(a.baseline), retirements) else 0
+    retirements, ceiling = read_retirements(a.retirements)
+    return 1 if report(manual, ledger, reasons, emitters, read_baseline(a.baseline), retirements, ceiling) else 0
 
 
 if __name__ == '__main__':

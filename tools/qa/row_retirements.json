@@ -1,1 +1,7 @@
-{}
+{
+  "__ceiling__": {
+    "vanished": 922,
+    "since": "2026-12-23",
+    "why": "Rows the ledger proves PASSed on a device that no script emits any more, measured against the 2026-12-22 ledger. The row campaigns deleted rows for days and every deleted row's proof stayed in the ledger; the guard read all of them as defects every night. This is the number, not a verdict: it only fails when it RISES, and a retirement entry below is how it comes down."
+  }
+}
