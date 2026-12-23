@@ -533,7 +533,13 @@ NOTREPO=0; sudo -u "$GITCMD_USER" git -C "$GITCMD_HOME"/notarepo rev-parse --sho
 # reached the way a user reaches it - the parent row, then the entry - and the move is read back before anything is asked
 # of it. A typed path is not a cd target in this palette and is not made into one here.
 markl; palcmd "Remote: Browse Server Files (SFTP)"; sleep 3
-dump gbrowse0; tapt gbrowse0 "../"; sleep 3; dump gbrowse1
+# THE ROW IS NAMED AS A LITERAL, NOT AS A PATTERN. tapt hands its argument to text_attrs_tap, which compiles it with
+# re.compile and taps the FIRST node whose text matches - and "../" is the regular expression "any three characters".
+# On 00162585 it matched a node outside the palette, the tap landed in the editor (the two dumps differ in exactly one
+# node: Ln 1, Col 1 -> Ln 2, Col 1), no palette row was ever tapped - zero `palette tap` lines against 31
+# `palette enter` - and GITCMD-FAILURE-DOC reported MANUAL about a folder the palette was never asked to leave. Anchored
+# and escaped, this taps the "../" row and nothing else.
+dump gbrowse0; tapt gbrowse0 '^\.\./$'; sleep 3; dump gbrowse1
 tapt gbrowse1 "notarepo"; sleep 4
 dump gnotrepo; shot gitcmd-notrepo
 CD_OK=$(line_count gnotrepo "$GITCMD_HOME/notarepo")

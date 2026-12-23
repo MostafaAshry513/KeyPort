@@ -724,10 +724,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GITCMD-BRANCH-DELETE-UPSTREAM | gitcmd_rows.sh | 423 | asserting | - | - | F12 |
 | GITCMD-COMMIT | gitcmd_rows.sh | 288 | manual | - | - | F12 |
 | GITCMD-COMMIT | gitcmd_rows.sh | 296 | asserting | - | - | F12 |
-| GITCMD-FAILURE-DOC | gitcmd_rows.sh | 546 | manual | - | CD_OK | F12 |
-| GITCMD-FAILURE-DOC | gitcmd_rows.sh | 549 | asserting | - | CD_OK (proximity) | F12 |
-| GITCMD-FETCH | gitcmd_rows.sh | 575 | manual | - | FWORDS (proximity) | F12 |
-| GITCMD-FETCH | gitcmd_rows.sh | 585 | asserting | - | - | F12 |
+| GITCMD-FAILURE-DOC | gitcmd_rows.sh | 552 | manual | - | CD_OK | F12 |
+| GITCMD-FAILURE-DOC | gitcmd_rows.sh | 555 | asserting | - | CD_OK (proximity) | F12 |
+| GITCMD-FETCH | gitcmd_rows.sh | 581 | manual | - | FWORDS (proximity) | F12 |
+| GITCMD-FETCH | gitcmd_rows.sh | 591 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | gitcmd_rows.sh | 191 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | gitcmd_rows.sh | 194 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | row_cells_selftest.sh | 341 | asserting | - | - | F12 |
