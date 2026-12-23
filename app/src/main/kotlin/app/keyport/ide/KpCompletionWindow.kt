@@ -45,6 +45,21 @@ class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
     }
 
     override fun onKeyEvent(event: EditorKeyEvent, unsubscribe: Unsubscribe) {
+        // THE KEY DECISION, WRITTEN DOWN. Sora's commit branch (EditorAutoCompletion.onKeyEvent:245) takes a key only
+        // when isShowing() and then commits only when currentSelection != -1, and neither fact survives the keystroke:
+        // a newline through that branch can mean the window was not up, or was up with an adapter holding nothing, or
+        // held items with no row selected, and nothing in an artifact says which. Every argument about it tonight has
+        // been read off a screenshot. This prints on the three keys that branch owns and it prints the components
+        // separately rather than one boolean, because isShowing is the sum of three different facts here: the real
+        // PopupWindow (super.isShowing, which is what the branch tests), a pending show request, and a request thread
+        // still running. A single showing=true would reproduce the ambiguity this exists to remove.
+        if (event.eventType == EditorKeyEvent.Type.DOWN &&
+            (event.keyCode == KeyEvent.KEYCODE_ENTER || event.keyCode == KeyEvent.KEYCODE_TAB ||
+                event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN)
+        ) {
+            val count = runCatching { layout.getCompletionList().getAdapter()?.getCount() ?: -1 }.getOrDefault(-1)
+            android.util.Log.i("KeyPort", "commit-key k=${event.keyCode} showing=$isShowing inProgress=$isCompletionInProgress sel=$currentSelection thread=${completionThread != null} count=$count")
+        }
         // Sora's default Esc only clears the selection and never dismisses this window, so Esc-then-Enter
         // committed the selected item. Ide behaviour: Esc closes the popup and nothing else.
         if (event.eventType == EditorKeyEvent.Type.DOWN && isShowing &&
