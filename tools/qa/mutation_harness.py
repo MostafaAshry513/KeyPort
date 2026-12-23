@@ -190,6 +190,12 @@ def restore_inflight(*_a):
 
 
 # A SUBJECT AT OR OVER THIS COST IS PRINTED BY NAME, so a shard that is still a wedge says which subject did it.
+# A SUBJECT MAY NOT EAT THE WALK. One module on this tree has 104 comparisons to flip at 2.9s a run, which is five minutes
+# for one subject of 124: the walk then reaches the wall with nothing printed, and the subject that reds is the one whose
+# job is to catch decorative self-tests. The budget is per subject and it is a CEILING, not a pass: a subject that runs out
+# is reported as unproven and still reds, because a slow subject that came back green would be the same lie as a case that
+# cannot fail. Override with --subject-budget SECONDS.
+SUBJECT_BUDGET_SECONDS = 900.0
 SLOW_SUBJECT_SECONDS = 10.0
 
 # THE SUBJECTS THAT COST MORE THAN A SHARD MAY, MEASURED AND NAMED. Sharding by index cannot help these: pty_vline_selftest.sh
@@ -379,6 +385,9 @@ def first_changed_line(before_seg, after_seg):
     return (bl[0].strip() if bl else ''), (al[0].strip() if al else '')
 
 
+SUBJECT_DEADLINE = None   # set per subject in main(); None means no budget
+
+
 def check_python(path, name_silent=False):
     """Every case the subject declares must be able to fail ON ITS OWN, and a flip that changes nothing is not a case.
 
@@ -410,7 +419,13 @@ def check_python(path, name_silent=False):
     mut = os.path.join(QA, '_mut_%s.py' % stem)
     suspects, silent, insensitive, red, unmeasured = [], 0, 0, [], []
     try:
-        for line, seg, mutated in cands:
+        for ci, (line, seg, mutated) in enumerate(cands, 1):
+            # THE BUDGET IS CHECKED BEFORE EACH CANDIDATE, NOT AROUND THE SUBJECT. A wall-clock kill leaves the mutated copy
+            # on disk and no record of how far the walk got; this leaves both the count of candidates actually flipped and
+            # the reason, so the next reader knows whether the subject is unproven or merely unfinished.
+            if SUBJECT_DEADLINE and time.time() > SUBJECT_DEADLINE:
+                return False, ('ran out of its %ds budget after %d of %d candidate(s): this subject was not finished, so '
+                               'it is not proven either way' % (int(SUBJECT_BUDGET_SECONDS), ci - 1, len(cands))), None
             with open(mut, 'w') as f:
                 f.write(mutated)
             # THE OPERATOR PROVES ITS OWN WORK. A flip that did not land on disk is a finding against this harness, not a
@@ -1430,6 +1445,12 @@ def check_helper(kind, path):
         _INFLIGHT.pop(target_path, None)
 
 def main(argv):
+    # UNBUFFERED BY DEFAULT, because this walk's normal end is not an end: it is a kill at the wall. See the progress line
+    # below for what that cost three PR runs.
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except (AttributeError, ValueError):
+        pass
     install_traps()
     recovered = journal_recover()
     if recovered:
@@ -1479,6 +1500,9 @@ def main(argv):
                 print('mutation harness: shard %d of %d is not a slice' % (k, n), file=sys.stderr)
                 return 2
             shard = (k, n)
+    global SUBJECT_BUDGET_SECONDS
+    if '--subject-budget' in argv:
+        SUBJECT_BUDGET_SECONDS = float(argv[argv.index('--subject-budget') + 1])
     if '--kind' in argv:
         want_kind = argv[argv.index('--kind') + 1]
         subs = [s for s in subs if s[0] == want_kind]
@@ -1532,8 +1556,15 @@ def main(argv):
         # A PARTIAL WALK MUST NOT SPEAK FOR THE WHOLE BASELINE: a baselined subject outside this slice was not looked at,
         # and calling it new debt would red a shard for the work of another one.
         filtered = True
-    for kind, path in walk:
+    global SUBJECT_DEADLINE
+    for idx, (kind, path) in enumerate(walk, 1):
         name = os.path.basename(path)
+        # THE PROGRESS LINE IS THE POINT OF THE FLUSH. A walk killed at the wall used to leave a log that named no subject
+        # at all, which is why three PR runs redded this check with no case in the log: every finding goes through print()
+        # into a pipe, where Python block-buffers, and a killed process writes nothing it has not flushed. Line buffering
+        # plus a line before each subject means the log always names the subject it died on.
+        print('  walking  %-34s %d/%d' % (name, idx, len(walk)), flush=True)
+        SUBJECT_DEADLINE = (time.time() + SUBJECT_BUDGET_SECONDS) if SUBJECT_BUDGET_SECONDS else None
         # PER-SUBJECT SECONDS, FOR THE SAME REASON THE PRE-PUSH PASS PRINTS THEM: a shard is only a fix for the wall if the
         # cost is spread, and index-modulo sharding put one subject costing most of the walk into a slice of its own. The
         # number is what tells a reader which slice is the wedge instead of leaving it to be inferred from a total.
@@ -1544,16 +1575,16 @@ def main(argv):
             ok, why, case = check_python(path, name_silent) if kind == 'python' else check_shell(path)
         took = time.time() - t0
         if took >= SLOW_SUBJECT_SECONDS:
-            print('  slow     %-34s %.1fs' % (name, took))
+            print('  slow     %-34s %.1fs' % (name, took), flush=True)
         if ok:
             flipped_names.append(name)
-            print('  flipped  %-34s %s' % (name, case))
+            print('  flipped  %-34s %s' % (name, case), flush=True)
         else:
             unbroken.append(name)
             why_of[name] = why
             if not helper_mode:
                 bad += 1
-            print('  NO FLIP  %-34s %s' % (name, why))
+            print('  NO FLIP  %-34s %s' % (name, why), flush=True)
     if helper_mode:
         # A baseline entry that now flips, or one that names nothing on the tree, is a stale line and reds. The debt
         # list is a ratchet: it can shrink and never grow, so a new helper that declares no target still reds here.
