@@ -5227,9 +5227,23 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     // sentence is the whole answer and that is not a shortfall.
                     val target = RemoteLangs.pathFromUri(locs[0].uri)?.let { java.io.File(it) }
                     if (target != null && target.isFile && target.canRead() && target.length() <= 2_000_000) {
+                        val at = locs[0].range.start.line.coerceAtLeast(0)
+                        // ONE TAB PER FILE, and read-only. A stub opened twice used to appear twice, so every
+                        // Ctrl+Shift+Y added a tab, and the tab it added was editable: a key typed into builtins.pyi
+                        // changed the text under a name that says it is the stub. The tab is found by the file's own
+                        // uri, and it refuses typing the way every other read-only tab does.
+                        val open = docs.indexOfFirst { it.uri?.toString() == locs[0].uri }
+                        if (open >= 0) {
+                            active = open
+                            docs[open].also { d -> d.caretLine = at; d.caretCol = locs[0].range.start.character; d.setCaret(true, at, locs[0].range.start.character, true) }
+                            return@runOnUiThread
+                        }
                         runCatching { target.readText() }.getOrNull()?.let { body ->
-                            val at = locs[0].range.start.line.coerceAtLeast(0)
-                            docs.add(Doc(null, name, body).also { d -> d.caretLine = at; d.caretCol = 0; d.setCaret(true, at, 0, true) })
+                            docs.add(Doc(android.net.Uri.fromFile(target), name, body).also { d ->
+                                d.readOnly = true
+                                d.statusNote = "read-only: outside this project"
+                                d.caretLine = at; d.caretCol = 0; d.setCaret(true, at, 0, true)
+                            })
                             active = docs.size - 1
                         }
                     }
