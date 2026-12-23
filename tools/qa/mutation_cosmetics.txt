@@ -9,7 +9,13 @@
 # flip has genuinely gone - take the entry out". Without it the check can only say it cannot tell, and on 2026-12-21 the
 # older wording told dev B to take the entry out for a comparison that had moved two lines down; it did, and the next
 # run redded at the new line. Add the fingerprint the check prints for you.
-manual_guard.py:355 fp=b173fb82   (line-keyed, not fingerprint-keyed: this file carries 'SP10' in found twice - at the
+# A LINE-KEYED ENTRY IS A DEBT THAT EVERY EDIT ABOVE IT COLLECTS. On 2026-12-23 this manual_guard entry read :355 and
+# the same comparison had moved to :394 on one tree and :434 on the next, because manual_guard.py grew between them.
+# So any commit that shifts lines in manual_guard.py moves this entry in the SAME commit; the harness prints the new
+# line when it notices, and its wording is the instruction - move the entry, do not take it out. Same shape as
+# tools/qa/mutations/logtag-off.patch, which needs a re-cut for the same reason: a line-keyed artefact goes stale
+# under an edit that never mentions it.
+manual_guard.py:434 fp=b173fb82   (line-keyed, not fingerprint-keyed: this file carries 'SP10' in found twice - at the
                                         print below and in the `ok = ok and` line after it - so a fingerprint names both)
                                     The flip lands inside a print's label - 'ok' if 'SP10' in found else 'FAIL' - and the verdict is the
                       next line, ok = ok and 'SP10' in found. Flipping the label makes the file print FAIL about a case
