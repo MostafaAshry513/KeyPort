@@ -367,6 +367,19 @@ row_evidence_missing 'the pane said "unstage a hunk" and it cited notes.txt' && 
 check "a double-quoted name is treated the same as a single-quoted one" '[ "$q3" = 1 ]'
 rm -rf "$sd"
 
+# logcap_why: a capture that never wrote a line is the instrument not running, and a row that passes on a zero count
+# must carry that sentence instead of a verdict. The middle case is the one that keeps it from firing on a live run.
+ld="$tmp/logcap"; mkdir -p "$ld"; : > "$ld/logcat-full.txt"
+w_empty=$(OUT="$ld" logcap_why); q_empty=$?
+printf 'a line\n' > "$ld/logcat-full.txt"
+w_live=$(OUT="$ld" logcap_why); q_live=$?
+rm -f "$ld/logcat-full.txt"
+w_gone=$(OUT="$ld" logcap_why); q_gone=$?
+check "an empty capture yields the sentence, so a zero count cannot be reported as a quiet app" '[ -n "$w_empty" ] && [ "$q_empty" = 0 ]'
+check "a capture with lines yields nothing, so a live run is untouched" '[ -z "$w_live" ] && [ "$q_live" = 0 ]'
+check "a missing capture yields the sentence too, which is the shape every || true read leaves behind" '[ -n "$w_gone" ]'
+rm -rf "$ld"
+
 echo "row_cells_selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ] || exit 1
 exit 0

@@ -298,3 +298,14 @@ qa_adb_version() {
   } > "$OUT/adb-version.txt" 2>/dev/null || true
 }
 qa_adb_version
+
+# THE CAPTURE IS THE INSTRUMENT, AND A DEAD INSTRUMENT IS NOT A QUIET APP. Every log-derived count in this tree reads
+# $OUT/logcat-full.txt through a command that tolerates a missing file (`2>/dev/null` or `|| true`), so a capture that
+# never wrote a line gives 0 for every pattern - and a row that passes on "no new ANR" or "no keymap line" then reports
+# the app quiet when nothing was listening. logcap_why prints the sentence such a row must carry instead of a verdict, and
+# prints nothing when the capture has lines. It is a predicate rather than a writer so a script keeps its own emitter:
+# the verdict branch is the caller's, the fact is this one.
+logcap_why() { # -> nothing when the capture has lines; else the sentence a NO-SIGNAL row carries
+  [ -s "${OUT:?OUT is not set}/logcat-full.txt" ] && return 0
+  printf '%s' "the logcat capture wrote nothing to logcat-full.txt, so this row had no log to read and a zero here would mean the instrument did not run, not that the app logged nothing"
+}
