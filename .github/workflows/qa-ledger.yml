@@ -125,7 +125,12 @@ jobs:
             --run "$GITHUB_RUN_ID" --outcome "${{ job.status }}" --phases collect,guard \
             --records "$(cd ledger && git diff --numstat -- tools/qa/ledger.jsonl 2>/dev/null | cut -f1 | head -1)"
           cd ledger
-          git add tools/qa/ledger.jsonl tools/qa/ledger-heartbeat.jsonl 2>/dev/null || true
+          # THE BRANCH SAYS WHAT IT IS, IN ITS OWN ROOT, GENERATED FROM WHAT THIS STEP JUST WROTE. A hand-written "newest
+          # record" line goes stale in the direction that matters - it keeps claiming currency after the collection dies -
+          # so the newest date and run id are read out of the ledger at write time. The script is in the tree, not on this
+          # branch, so it is called from ../ ; the README is committed with the records it describes.
+          python3 ../tools/qa/ledger_readme.py --ledger tools/qa/ledger.jsonl --out README.md
+          git add tools/qa/ledger.jsonl tools/qa/ledger-heartbeat.jsonl README.md 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "no new records tonight"
           else

@@ -579,6 +579,14 @@ CHECKS = [
     # one millisecond over the tolerance all have to read as they say, and the tolerance has to be in the clause.
     ('the cold start parts compose into the total printed beside them', bash(
         'python3 tools/qa/cold_start_split.py --self-test'), {}),
+    # THE LEDGER BRANCH'S OWN README, CHECKED THE WAY A PUSH CAN STOP ON IT. --self-test proves the generator computes; it
+    # does not prove the branch's README still says what the generator would write, which is the only thing a reader of
+    # that branch depends on. --verify regenerates from the committed sample ledger and compares with the committed
+    # expectation, so a change to the wording reds here on the push that makes it. Registered here rather than in
+    # judging_baseline.txt because the baseline is debt with a reason, and this check can be made to judge today.
+    ('the ledger branch README still says what the ledger generates', [
+        PY, 'tools/qa/ledger_readme.py', '--verify', 'tools/qa/ledger_readme.sample.jsonl',
+        '--out', 'tools/qa/ledger_readme.expected.md'], {}),
 ]
 
 
