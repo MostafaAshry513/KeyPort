@@ -436,6 +436,12 @@ def sources_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
         for line in (body(path) or "").splitlines():
             if re.match(r"^\s*#", line) or not re.match(r"^\s*(?:\.|source)\s", line):
                 continue
+            # THIS READER WALKS THE COMMENT AS SOURCE: it takes every .sh/.inc.sh name on a source line, including one
+            # written in the trailing comment, and resolves it as a path. On 2026-12-23 two comments in pty_rows.sh named
+            # ready.inc.sh and screen.inc.sh as prose, the closure resolved them to tools/qa/ready.inc.sh and
+            # tools/qa/screen.inc.sh, neither of which exists, and every entry for that script refused with "the tree
+            # does not carry pty_rows.sh and its closure" - a red naming the wrong thing. So: no .sh or .inc.sh name in
+            # prose on a gate script's source line. Say "the cold start's helpers", not "the helpers ready.inc.sh calls".
             named = re.findall(r"([A-Za-z0-9_./-]+\.(?:sh|inc\.sh))", line)
             # AN UNRESOLVABLE SOURCE LINE IS A REFUSAL, NOT A SHORTER CLOSURE. A line this reader cannot turn into a
             # path used to be skipped, so the closure came back one member short and every check agreed with it: the
