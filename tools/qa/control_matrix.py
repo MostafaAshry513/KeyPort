@@ -382,7 +382,26 @@ ENTRIES = [
      'on HEAD directly; no row is inverted, so no guard exists beyond EXPECT=stub, which is the arm rather than a '
      'mutation guard', '',
      'rows:R11A-PANEL=FAIL,R11A-PALETTE=FAIL,PANEL-STAGE=FAIL,PALETTE-STAGE=FAIL,'
-     'R11A-CTL-PANEL=PASS,R11A-CTL-PALETTE=PASS,*=PASS'),
+     'R11A-CTL-PANEL=PASS,R11A-CTL-PALETTE=PASS,*=PASS'),    # THE CONTROL MODE WAS WRITTEN AND NOTHING EVER RAN IT. r06_focus_rows.sh carries FOCUS_OFF=1, under which its own
+    # `row` helper writes the verdict INVERTED as R06-FOCUS-CTRL and FOCUSCTL requires that row to have PASSED - which it
+    # can only do when the real row went red. That is a complete control, and until this entry no workflow and no matrix
+    # line ever set the flag, so the mode had never run once. It is the cheapest leg in the tree because the only new
+    # thing in it is this line.
+    #
+    # THE ROW KEEPS ITS OWN ID ON THE CONTROL BUILD, which is the one change this leg needed in the script: it used to
+    # write "$1-CTRL" with the verdict inverted, so the ledger of a control run carried a row that PASSED and nothing that
+    # redded, under an id built from a variable that no reader could name. Now R06-FOCUS reds on the mutated build and
+    # FOCUSCTL reads that FAIL, so the leg names both: the row that must red and the row that says the script noticed.
+    ('r06_focus_rows.sh', 'tools/qa/mutations/split-focus-off.patch', 'FOCUS_OFF=1',
+     'the mutation stops Ctrl+1/Ctrl+2 from moving the focus, so the typing lands in the other pane and R06-FOCUS '
+     'reds. Under FOCUS_OFF=1 the script keeps that row under its own id with its own verdict - it does not rename '
+     'the row to say it passed - and FOCUSCTL reds unless R06-FOCUS redded, so this leg proves both halves: the '
+     'row reds on the mutated build and the script noticed', '',
+     'rows:R06-FOCUS=FAIL,FOCUSCTL=PASS'),
+    # THE GREEN HALF. On an unmutated build the script writes R06-FOCUS itself and no FOCUSCTL at all, so the twin names
+    # the id that exists in that mode and nothing else. Without it the leg above proves the control mode can pass, not
+    # that it passes only because the mutation is there.
+    ('r06_focus_rows.sh', '', '', '', '', 'rows:R06-FOCUS=PASS'),
 ]
 
 
