@@ -114,6 +114,14 @@ object LocalShell {
      */
     fun shims(token: String): String =
         "KP_N=0\n" +
+        // WHERE A REFUSAL IS SPOKEN. stdout is what the user pointed somewhere, so a refusal printed there is exactly the
+        // case that hides it: `python3 x.py > out.txt` put the sentence in the file and left the screen blank, and the
+        // pipe only looked fine because head printed the line for us. The terminal's own device is resolved once, here,
+        // and a subshell can still write to /dev/pts/N because that needs no controlling terminal - which is the reason
+        // this is not /dev/tty, the thing that failed in a pipeline and was taken back out.
+        "KP_TTY=\$(tty 2>/dev/null)\n" +
+        "[ -n \"\$KP_TTY\" ] && [ -w \"\$KP_TTY\" ] || KP_TTY=\n" +
+        "kp_say() { if [ -n \"\$KP_TTY\" ]; then printf '%s\\n' \"\$1\" > \"\$KP_TTY\"; else printf '%s\\n' \"\$1\" >&2; fi; }\n" +
         "ssh() { case \"\$1\" in -*) echo \"ssh: flags are not supported, use: ssh [user@]host[:port] (the KeyPort key is used)\"; return 1;; esac\n" +
         "  [ \$# -le 1 ] || { echo \"usage: ssh [user@]host[:port]\"; return 1; }\n" +
         "  KP_N=\$((KP_N+1)); printf '\\033]2;KP:$token:%s:ssh:%s\\007' \"\$KP_N\" \"\$(printf %s \"\$1\" | tr -cd 'A-Za-z0-9._@:-')\"; }\n" +
@@ -130,7 +138,7 @@ object LocalShell {
         // and `python3 payoff.py > out.txt` would print to the screen and leave out.txt empty. Saying that is the honest
         // answer; making either look as if it worked is the silence this whole family of fixes exists to remove. The
         // redirect that would otherwise swallow the title is the same check, so nothing is dropped quietly either way.
-        "python3() { [ -t 1 ] || { echo 'python3: this terminal does not support a pipe or a redirect yet - run the file on its own line'; return 2; }\n" +
+        "python3() { [ -t 1 ] || { kp_say 'python3: this terminal does not support a pipe or a redirect yet - run the file on its own line'; return 2; }\n" +
         "  case \"\$1\" in -V|--version) KP_N=\$((KP_N+1)); printf '\\033]2;KP:$token:%s:pyv:\\007' \"\$KP_N\"; return 0;; esac\n" +
         "  case \"\$*\" in *\\|*|*\\>*|*\\<*|*\\&*) echo 'python3: pipes, redirects and background are not supported in this terminal yet - run the file on its own'; return 2;; esac\n" +
         "  case \"\$1\" in -*) echo 'python3: python3 FILE runs a file, python3 -V prints the version; other flags are not supported yet'; return 2;; esac\n" +

@@ -15,6 +15,8 @@ class LocalShellTest {
         assertTrue("and refuses a pipe rather than dropping it", rc.contains("pipes, redirects and background are not supported"))
         assertTrue("and lets the version query through", rc.contains("pyv"))
         assertTrue("and refuses a pipe or a redirect before sending anything", rc.contains("[ -t 1 ]"))
+        assertTrue("and says it on the terminal, which a redirect cannot swallow", rc.contains("KP_TTY=$(tty"))
+        assertTrue("with stderr when the shell has no terminal device", rc.contains("kp_say()"))
         assertTrue("and refuses a path it cannot carry instead of shortening it",
                    rc.contains("the path has a character this terminal cannot hand to the runner yet"))
         assertEquals("a plain file is accepted", "py flow.py", LocalShell.shimCommand("KP:$t:1:py:flow.py", t))
