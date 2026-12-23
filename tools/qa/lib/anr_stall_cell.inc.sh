@@ -43,6 +43,11 @@ anr_stall_pre() {
 MONKEY_EVENTS=1000
 MONKEY_THROTTLE=300
 ANR_SEED=1796819447468
+# WHAT THIS STREAM MEASURED, AGAINST THE BAR :30 DEFINES. Run 49208773838's largest stall was 118 frames, about 1971ms:
+# 1.27x short of the 150-frame bar and 2.5x short of the 5000ms defect, so the stream never fired the cell and the
+# cell correctly said NO-SIGNAL. Both numbers, because the first alone reads like a stream that nearly works while the second
+# is the one that decides whether the arm means anything - and a green at this bar is a HALF-BUDGET stall, not a
+# reproduction of the ANR. The rule itself is stated once, at :30; this is the reading of it.
 ANR_TRIGGER_FRAMES=150        # about 2505ms at 16.7ms a frame: the half-budget bar, in the unit Choreographer prints
 ANR_TRIGGER_OFF_FRAMES=999999 # out of reach by construction, so the second leg's silence is the trigger's doing
 ANR_WATCH_MAX_FIRES=2         # a dump stops the world, so two per stream and no more

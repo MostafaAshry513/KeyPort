@@ -282,6 +282,32 @@ MARK=$(anr_log_lines)
 STOPF=$REPLAY.stop; rm -f "$STOPF"
 anr_stall_watch "$MARK" "$ANR_TRIGGER_FRAMES" "$REPLAY" "$ANR_WATCH_MAX_FIRES" 300 "$STOPF" &
 W=$!
+# WHAT THIS STREAM SENDS, WHAT IT CANNOT, AND WHY THE ANR'S KEY IS NOT THE THING TO CHASE.
+#
+# The ANR this arm exists for read "Waited 5000ms for KeyEvent(... keyCode=TV_NETWORK(241))". That names the event the input
+# dispatcher could not DELIVER while the app's main thread was blocked - the bystander, not the cause. The app has no TV-key
+# handling anywhere, so 241 cannot spend five seconds; injecting it would prove only that a key the app ignores is ignored.
+# The state the timeout needed is a main-thread block of at least 5000ms with any input pending.
+#
+# WHERE 241 CAME FROM IS NOT ANSWERABLE FROM THIS COMMAND LINE, AND THAT IS THE POINT. monkey's syskeys bucket is HOME, BACK,
+# CALL, ENDCALL, VOLUME_UP, VOLUME_DOWN, MUTE and POWER - 241 is none of them - and with --pct-anyevent absent no bucket here
+# generates it at all. So the event was already outstanding from outside the stream, and the cell does not need to know which
+# producer sent it: an input that is pending when the main thread blocks is all the dispatcher's message requires.
+#
+# AND THIS STREAM HAS NO ARROW KEYS AT ALL. --pct-nav 0 and --pct-majornav 0 remove monkey's two largest default buckets
+# (~25% and ~15%), and nav is the input that scrolls a document - which is what produces sustained main-thread work on a 12 MB
+# buffer. The original run (48192680555) used monkey's own default mix with a 12 MB read-only tab open, so this is not a
+# lighter version of that stream; it is that stream with the input that makes the document work taken out.
+#
+# THE FIRST EXPERIMENT, IF THIS IS EVER REOPENED: restore --pct-nav 25 --pct-majornav 15, leave syskeys at 0, same seed,
+# fixture and trigger. Two buckets move at once, so a rise past 150 frames shares the credit between them; if the largest
+# stall does NOT rise, the next variable is nav alone at a higher weight - not the throttle, which changes the density of the
+# load and is a different question from whether nav can make a document work hard enough to block for five seconds.
+#
+# WHAT THE NEXT ATTEMPT MUST RECORD, because this one cannot be reconstructed and a plausible reconstruction is worse than
+# an honest gap: the full monkey command line with every --pct-*, --throttle and -s; the "Events injected:" count; the
+# emulator's API level and core count; the watcher's window in seconds; and the /data/anr trace pulled while the device still
+# has it. The trace is the one this cell already keeps, and it is why the next attempt is worth more than this one.
 stdbuf -oL adb shell monkey -p $PKG -s $ANR_SEED -v --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 \
   --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$REPLAY/monkey-stall.txt" 2>&1 &
 MK=$!
