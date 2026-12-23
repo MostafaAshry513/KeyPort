@@ -134,11 +134,28 @@ caret_is() {   # $1 dump tag, $2 expected caret, $3 expected selection; prints w
 }
 greet_selected() { caret_is "$1" "Ln 3, Col 7" "(5 selected)"; }
 
-# THE WORD THE APP RENAMED, FROM THE LINE THE APP WROTE. LspOutcome.line() puts the word under the caret on every
-# op=rename line ('word=greet'), so the row can ask the app which word it took instead of inferring it from bytes that
-# a wrong rename leaves untouched. Empty means no rename was logged at all, which is its own condition at each call.
-renamed_word() { grep -o 'op=rename result=[a-z]* caret0=[0-9]*:[0-9]* word=[^ ]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1; }
+# THE WORD THE APP RENAMED, FROM THE LINE THE APP WROTE, AND ONLY ONCE IT HAS WRITTEN IT. LspOutcome.line() puts the word
+# under the caret on every op=rename line ('word=greet'), so the row can ask the app which word it took instead of inferring
+# it from bytes that a wrong rename leaves untouched. Empty means no rename was logged at all, which is its own condition at
+# each call - and that condition has to be about THIS arm's rename, not the arm above it.
+#
+# WHY A WAIT AND NOT sleep 12 THEN ONE GREP. That shape is what made the typedef rows read a silent app beside a line the
+# app had written: a rename that lands at 13 s under load was reported as "the app logged no rename at all", a red about
+# the instrument. A bare wait for 'op=rename result=' would be worse still, because every arm below renames something, so
+# the arm above satisfies it instantly and this row reads the previous rename's word as its own answer.
 word_of() { printf '%s' "$1" | sed -n 's/.* word=\([^ ]*\).*/\1/p'; }   # tolerates anything after the word
+# wait_new PATTERN WAS SECONDS: the last line matching PATTERN once the capture holds MORE than WAS of them, or non-zero
+# after SECONDS. The count is the whole point: it is what separates this arm's answer from the arm above it. The deadline is
+# computed on its own line, not inside `local`, because `local a=$1 b=$(( $(date +%s) + b ))` expands before `local` assigns
+# and the wait becomes zero seconds long - the defect the five wait_log copies carried until kp-waitlog.
+wait_new() { local pat=$1 was=$2 secs=${3:-25} end now
+  end=$(( $(date +%s) + secs ))
+  while [ "$(date +%s)" -lt "$end" ]; do
+    now=$(grep -c -- "$pat" "$OUT/logcat-full.txt" 2>/dev/null || true); now=${now:-0}
+    if [ "$now" -gt "$was" ]; then grep -- "$pat" "$OUT/logcat-full.txt" | tail -1; return 0; fi
+    sleep 1
+  done
+  return 1; }
 
 DIR=/sdcard/Documents/kpproj
 # lib.py holds the definition, app.py calls it (so the rename crosses files), other.py is never mentioned by it.
@@ -237,11 +254,14 @@ if ! grep -q 'Rename to' "$OUT/cxren.xml" 2>/dev/null; then
   resn F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
-txt "welcome"; key enter; sleep 12; shot f14-cross-renamed
+R0=$(grep -c 'op=rename result=' "$OUT/logcat-full.txt" || true)
+txt "welcome"; key enter; sleep 2
 # THE RENAME THAT HAPPENED IS THE RENAME THIS ROW ASKS ABOUT. op=rename carries the word the app took under the caret,
 # and a run that renamed 'print' logs word=print with result=ok and no other file mentioned - which is why the byte
 # comparison below would have been green about a rename nobody wanted.
-REN=$(renamed_word); WORD=$(word_of "$REN")
+REN=$(wait_new 'op=rename result=' "${R0:-0}" 25) || REN=""
+shot f14-cross-renamed
+WORD=$(word_of "$REN")
 WORDOK=0; [ "$WORD" = greet ] && WORDOK=1
 pull lib.py cx-lib-after.py; pull other.py cx-other-after.py; pull app.py cx-app-after.py
 L1=$(md5 "cx-lib-after.py"); O1=$(md5 "cx-other-after.py"); A1=$(md5 "cx-app-after.py")
@@ -282,17 +302,23 @@ if [ -n "$CSELWHY" ]; then
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 $ADB shell input keyevent 132; sleep 6                      # F2: rename (KEYCODE_F1 is 131, F2 is 132)
-txt "y"; key enter; sleep 12; shot f14-cross-ctl-renamed
+# THIS ROW PASSES WHEN NOTHING HAPPENED, so it has to know a rename was attempted: a build that never answered the rename
+# writes no file either, and without this wait the control would go green on no answer at all.
+R1=$(grep -c 'op=rename result=' "$OUT/logcat-full.txt" || true)
+txt "y"; key enter; sleep 2
+CTL_REN=$(wait_new 'op=rename result=' "${R1:-0}" 25) || CTL_REN=""
+shot f14-cross-ctl-renamed
 pull lib.py ctl-lib-after.py; pull other.py ctl-other-after.py; pull app.py ctl-app-after.py
 CL1=$(md5 "ctl-lib-after.py"); CO1=$(md5 "ctl-other-after.py"); CA1=$(md5 "ctl-app-after.py")
 CTL_LIB=0; [ -n "$CL0" ] && [ "$CL0" = "$CL1" ] && CTL_LIB=1
 CTL_OTH=0; [ -n "$CO0" ] && [ "$CO0" = "$CO1" ] && CTL_OTH=1
 CTL_APP=0; [ -n "$CA0" ] && [ "$CA0" = "$CA1" ] && CTL_APP=1
 WHY=$(first_failure \
+  "the app logged no rename at all for 'x' (no new op=rename line), so 'nothing happened' is a build that never answered and this control is UNMEASURED, not passing" "$([ -n "$CTL_REN" ] && echo 1 || echo 0)" \
   "lib.py changed under a rename that names a one-file symbol (md5 $CL0 -> $CL1)" "$CTL_LIB" \
   "other.py changed under a rename that names a one-file symbol (md5 $CO0 -> $CO1)" "$CTL_OTH" \
   "app.py's disk bytes changed under a rename that names a one-file symbol (md5 $CA0 -> $CA1)" "$CTL_APP")
-res F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all: lib.py, other.py and app.py all keep their md5 (lib $CL0 -> $CL1, other $CO0 -> $CO1, app $CA0 -> $CA1, expect each pair equal), so the row above cannot pass on a build that writes every file in the project" "$([ -z "$WHY" ] && echo 1 || echo 0)" "md5 of all three fixtures before and after a single-file rename${WHY:+; FIRST FAILURE: $WHY}; f14-cross-ctl-open.png, f14-cross-ctl-renamed.png"
+res F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all: the app answered the rename ('${CTL_REN:-nothing}'), and lib.py, other.py and app.py all keep their md5 (lib $CL0 -> $CL1, other $CO0 -> $CO1, app $CA0 -> $CA1, expect each pair equal), so the row above cannot pass on a build that writes every file in the project" "$([ -z "$WHY" ] && echo 1 || echo 0)" "md5 of all three fixtures before and after a single-file rename${WHY:+; FIRST FAILURE: $WHY}; f14-cross-ctl-open.png, f14-cross-ctl-renamed.png"
 
 # ===== F14-RENAME-TAB =====
 # The disk said welcome and an open tab of the same file still said greet, so the next Ctrl+S on that tab put the old
@@ -332,11 +358,16 @@ if [ -n "$SELWHY" ]; then
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 $ADB shell input keyevent 132; sleep 6                      # F2: rename (KEYCODE_F1 is 131, F2 is 132)
-txt "welcome"; key enter; sleep 12; shot f14-tab-renamed
-REN=$(renamed_word); WORD=$(word_of "$REN")
+R2=$(grep -c 'op=rename result=' "$OUT/logcat-full.txt" || true)
+TB0=$(grep -c 'id=rename.tabs' "$OUT/logcat-full.txt" || true)
+txt "welcome"; key enter; sleep 2
+REN=$(wait_new 'op=rename result=' "${R2:-0}" 25) || REN=""
+WORD=$(word_of "$REN")
 WORDOK=0; [ "$WORD" = greet ] && WORDOK=1
+wait_new 'id=rename.tabs' "${TB0:-0}" 15 >/dev/null     # the refresh is written after the write, so it is waited for too
 T0=$(grep -c 'id=rename.tabs' "$OUT/logcat-full.txt" || true)
 LTAB=$(grep 'id=rename.tabs' "$OUT/logcat-full.txt" | tail -1)
+shot f14-tab-renamed
 $ADB shell input keycombination $CTRL ${K[tab]}; sleep 3           # Ctrl+Tab: back to lib.py's tab
 shot f14-tab-switched
 TABWHY=$(tab_is tabchk-switch lib.py '    return')
@@ -391,11 +422,15 @@ if [ -n "$SELWHY" ]; then
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 $ADB shell input keyevent 132; sleep 6                      # F2: rename (KEYCODE_F1 is 131, F2 is 132)
-txt "welcome"; key enter; sleep 12; shot f14-tabc-renamed
-REN=$(renamed_word); WORD=$(word_of "$REN")
+R3=$(grep -c 'op=rename result=' "$OUT/logcat-full.txt" || true)
+txt "welcome"; key enter; sleep 2
+REN=$(wait_new 'op=rename result=' "${R3:-0}" 25) || REN=""
+WORD=$(word_of "$REN")
 WORDOK=0; [ "$WORD" = greet ] && WORDOK=1
+wait_new 'id=replace.skip' "${C0:-0}" 20 >/dev/null      # the skip line is this row's subject, so it is waited for
 C1=$(grep -c 'id=replace.skip' "$OUT/logcat-full.txt" || true)
 LSK=$(grep 'id=replace.skip' "$OUT/logcat-full.txt" | grep 'lib.py' | tail -1)
+shot f14-tabc-renamed
 pull lib.py tabc-lib-after.py
 M0=$(md5 "tabc-lib-before.py"); M1=$(md5 "tabc-lib-after.py")
 TC_SKIP=0
