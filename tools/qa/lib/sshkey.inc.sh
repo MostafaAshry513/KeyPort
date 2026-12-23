@@ -3,12 +3,12 @@
 #
 # WHY THIS EXISTS
 #   Every script with a remote row carried its own copy of the same four lines: run the palette command that makes
-#   the app generate its key, read the key out of shared_prefs/keyport_ssh.xml, write it to /home/qa/.ssh/authorized_keys,
+#   the app generate its key, read the key out of shared_prefs/keyport_ssh.xml, write it to "$GITCMD_HOME"/.ssh/authorized_keys,
 #   connect. Eight of those copies wrote the file without asking whether the read came back empty, so a key that was
 #   never generated wrote an EMPTY authorized_keys, the server refused the app's handshake, and the row blamed the
 #   feature. Run 48359423868 is the shape of it: debug_rows.sh's DBG0 failed for a server that never had a key, the
 #   terminal showed the app's own "Server rejected the key. Run 'key' and add it to authorized_keys." and the fixture
-#   script /home/qa/dbg.py was never reached (dbgopen.xml: the Welcome tab only, 'Ln 1, Col 1'). The same run's
+#   script "$GITCMD_HOME"/dbg.py was never reached (dbgopen.xml: the Welcome tab only, 'Ln 1, Col 1'). The same run's
 #   dbg-key frame shows a local BusyBox prompt and no key at all: the palette selection never reached showSshKey().
 #   One copy, one guard, one read-back, and a reason the row can print.
 #
@@ -26,6 +26,12 @@
 # REQUIRES: $OUT (an existing directory, for the sshd log copy) and $PKG. Uses ${ADB:-adb}. The terminal route below
 # is the app's own instruction to the user - run 'key' - and it needs no dump: Ctrl+J focuses the terminal (F06-FOCUS
 # asserts that, and run_f01_f22.sh and restore_enc_rows.sh already type 'key' this way).
+
+# THE PANEL HELPERS ARE THIS FILE'S, AND IT CALLED THEM WITHOUT THE FILE THAT DEFINES THEM. ensure_hidden and
+# ensure_panel live in lib/panel.inc.sh; this library called both at lines 66 and 74 and sourced nothing, so on a device
+# the authorise step died at "ensure_hidden: command not found" and never left the panel in the state it wanted. That is
+# the same missing-edge defect as row_cells calling crashed() without anr.inc.sh, in the file that authorises the key.
+. "$(dirname "${BASH_SOURCE[0]}")/panel.inc.sh"   # ensure_hidden()/ensure_panel()
 
 _SSHKEY_K_CTRL=113; _SSHKEY_K_SHIFT=59; _SSHKEY_K_P=44; _SSHKEY_K_J=38; _SSHKEY_K_GRAVE=68; _SSHKEY_K_ENTER=66
 
@@ -54,6 +60,10 @@ _sshkey_waitpub() { # $1 tries  $2 seconds between: prints the key and returns 0
 
 sshkey_authorize() {
   SSHKEY_PUB=""; SSHKEY_WHY=""; SSHKEY_ROUTE=""
+  # THE SERVER ACCOUNT IS THE ROW'S, NOT THIS FILE'S: the row parameterises GITCMD_USER/GITCMD_HOME and this library
+  # wrote the key into /home/qa for a qa account, so on any box without that account the authorise step
+  # silently did nothing while the row reported the key as present.
+  GITCMD_USER=${GITCMD_USER:-qa}; GITCMD_HOME=${GITCMD_HOME:-/home/qa}
   SSHKEY_PUB=$(_sshkey_waitpub 5 1) || SSHKEY_PUB=""
   [ -n "$SSHKEY_PUB" ] && SSHKEY_ROUTE=preexisting
   if [ -z "$SSHKEY_PUB" ]; then
@@ -84,11 +94,11 @@ sshkey_authorize() {
   fi
   # The write, and the proof it landed. sshd refuses a key file whose owner or modes are wrong, so set both, and read
   # the key back out of the file as qa: a write that did not land must never look like a server rejecting a good key.
-  sudo -u qa mkdir -p /home/qa/.ssh && sudo chown -R qa:qa /home/qa/.ssh && sudo chmod 700 /home/qa/.ssh \
-    && printf '%s\n' "$SSHKEY_PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null \
-    && sudo chmod 600 /home/qa/.ssh/authorized_keys && sudo chown qa:qa /home/qa/.ssh/authorized_keys
-  sudo -u qa grep -qF "$SSHKEY_PUB" /home/qa/.ssh/authorized_keys || {
-    SSHKEY_WHY="the app's public key could not be written to /home/qa/.ssh/authorized_keys (write or read-back failed)"
+  sudo -u "$GITCMD_USER" mkdir -p "$GITCMD_HOME"/.ssh && sudo chown -R "$GITCMD_USER":"$GITCMD_USER" "$GITCMD_HOME"/.ssh && sudo chmod 700 "$GITCMD_HOME"/.ssh \
+    && printf '%s\n' "$SSHKEY_PUB" | sudo -u "$GITCMD_USER" tee "$GITCMD_HOME"/.ssh/authorized_keys >/dev/null \
+    && sudo chmod 600 "$GITCMD_HOME"/.ssh/authorized_keys && sudo chown qa:qa "$GITCMD_HOME"/.ssh/authorized_keys
+  sudo -u "$GITCMD_USER" grep -qF "$SSHKEY_PUB" "$GITCMD_HOME"/.ssh/authorized_keys || {
+    SSHKEY_WHY="the app's public key could not be written to "$GITCMD_HOME"/.ssh/authorized_keys (write or read-back failed)"
     return 1
   }
   return 0

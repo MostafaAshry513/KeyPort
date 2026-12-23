@@ -243,8 +243,15 @@ else
   # older line is present AND the newest line appears before it in the dump.
   ORDER_OK=0
   if [ "$(gitcmd_line_ok "$LOLD" "$OLDER")" = 1 ] && [ "$(gitcmd_order_ok "$FIRSTLINE" "$OLDLINE")" = 1 ]; then ORDER_OK=1; fi
+  # NO SHELL, NO GIT OUTPUT TO ORDER. The list on screen when the SSH step failed is the app's own message, not a log, and
+  # a FAIL here reads as a product defect in a run where the product was never reached. The prerequisite is named instead.
+  if [ "${SSHOK:-1}" != 0 ]; then
+    resn GITCMD-LOG-ORDER "the log list shows the previous commit ('$OLDER') after the newest one, in git's own order" \
+      "no shell to $GITCMD_WHERE was opened in this run, so whatever the screen shows is not the server's git output and its order was never measured - a prerequisite, not a product finding"
+  else
   res GITCMD-LOG-ORDER "the log list shows the previous commit ('$OLDER') after the newest one, in git's own order" "$ORDER_OK" \
     "glog.xml: newest x$LNEW at node $FIRSTLINE, previous x$LOLD at node $OLDLINE; server order: HEAD then HEAD~1"
+  fi
 fi
 
 # ===== Enter on the list opens that commit, and the document it opens is named after the hash it opened =====
