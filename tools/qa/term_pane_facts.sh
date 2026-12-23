@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# THREE FACTS ABOUT THIS TERMINAL PANE, read from the pane itself, after a project folder is open.
+# TWO FACTS ABOUT THIS TERMINAL PANE, read from the pane itself, after a project folder is open.
 #
 # WHY. Run 49079360483's control leg stopped on the granted root, before any root switch, with the pane showing
 #   keyport$ cat flow.py
@@ -7,12 +7,16 @@
 #   keyport$
 # - the command echoed, the prompt came back, and nothing else was drawn. On the same build and the same emulator a
 # fresh session draws stdout normally: PTY0a shows "keyport$ echo hi" followed by "hi". So the silence is not the pane's
-# general ability to draw. Three separable questions remain, and this probe asks each one on its own line:
-#   PWD-SHOWN  where the shell actually is (stdout, one line)
+# general ability to draw. Two separable questions remain, and this probe asks each one on its own line:
 #   LS-SHOWN   what it lists there, which is the same fact from the other side
 #   ERR-SHOWN  whether a failing command's message reaches the pane at all, because a cwd that is not the project root
 #              would make 'cat flow.py' fail with a message, and a pane that does not draw stderr would show nothing
 # This probe states what it sees. It does not decide the cwd row and it does not call the silence a rendering defect.
+# PWD-SHOWN IS GONE, DELETED RATHER THAN RENAMED. It ran `pwd` and passed if ANY absolute path appeared in the pane, so it
+# passed on /storage/emulated/0/Documents/KpFlow while CWD-AFTER in term_cwd_identity.sh fails on that exact string - the
+# same path in a PASS evidence cell here and a FAIL sentence there, and the PASS cell is the one a reader meets first. It
+# anchored on a shape (^/[^ ]*) where the two rows beside it anchor on their fixtures (flow.py, inner.py) and on an error
+# vocabulary, so it added no coverage; the cwd fact is asserted once, strictly, by CWD-AFTER.
 #
 # The folder is opened with taps as SETUP: first authorization is not solved and this script does not claim it.
 #
@@ -54,9 +58,8 @@ frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
 resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
-ROWS=(PWD-SHOWN LS-SHOWN ERR-SHOWN)
+ROWS=(LS-SHOWN ERR-SHOWN)
 FEAT=(
- 'the shell says where it is: pwd prints an absolute path in the pane after a project folder is open'
  'the shell lists what it sees: ls prints the folder contents in the pane'
  'a failing command message reaches the pane: cat of a name that does not exist draws its error line')
 STAGE=0
@@ -211,22 +214,8 @@ run_flow() {
   idle_wait pane-open 15; local irc=$?
   [ "$irc" != 0 ] && { blocked open "the terminal pane could not be read after Ctrl+J (idle_wait exit $irc)"; return 1; }
 
-  # ---- 1. pwd -----------------------------------------------------------------------------------------
+  # ---- 1. ls ------------------------------------------------------------------------------------------
   STAGE=0
-  vline "pwd" || { blocked pwd "the command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
-  wait_pane_pattern pwd '^/[^d]' 12 || true
-  [ -s "$OUT/pwd.pane.txt" ] || pane_to_file pwd >/dev/null
-  frame pwd
-  local pathline
-  pathline=$(grep -o '/[^ ]*' "$OUT/pwd.pane.txt" | grep -v '^/dev/pts' | head -1)
-  if [ -z "$pathline" ]; then
-    blocked pwd "pwd drew no absolute path in the pane: the pane holds '$(tr '\n' '|' < "$OUT/pwd.pane.txt" | cut -c1-200)' (pwd.pane.txt)" fail
-    return 1
-  fi
-  res PWD-SHOWN "${FEAT[0]}" 1 "pwd.pane.txt pwd.png (the pane drew '${pathline}' after the command)"
-
-  # ---- 2. ls ------------------------------------------------------------------------------------------
-  STAGE=1
   vline "ls" || { blocked ls "the command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
   wait_pane_pattern ls 'flow.py\|inner.py' 12 || true
   [ -s "$OUT/ls.pane.txt" ] || pane_to_file ls >/dev/null
@@ -235,10 +224,10 @@ run_flow() {
     blocked ls "ls drew neither flow.py nor inner.py in the pane: the pane holds '$(tr '\n' '|' < "$OUT/ls.pane.txt" | cut -c1-200)' (ls.pane.txt)" fail
     return 1
   fi
-  res LS-SHOWN "${FEAT[1]}" 1 "ls.pane.txt ls.png (the pane listed the folder contents)"
+  res LS-SHOWN "${FEAT[0]}" 1 "ls.pane.txt ls.png (the pane listed the folder contents)"
 
-  # ---- 3. a failing command's message ------------------------------------------------------------------
-  STAGE=2
+  # ---- 2. a failing command's message ------------------------------------------------------------------
+  STAGE=1
   vline "cat nosuchname-xyz" || { blocked err "the command never reached the shell's input line: ${TV_WHY:-no reason}"; return 1; }
   wait_pane_pattern err 'No such file\|no such file\|not found\|Not found\|cannot\|Cannot' 12 || true
   [ -s "$OUT/err.pane.txt" ] || pane_to_file err >/dev/null
@@ -247,7 +236,7 @@ run_flow() {
     blocked err "a command that must fail drew no message in the pane: the pane holds '$(tr '\n' '|' < "$OUT/err.pane.txt" | cut -c1-200)' (err.pane.txt)" fail
     return 1
   fi
-  res ERR-SHOWN "${FEAT[2]}" 1 "err.pane.txt err.png (the failing command's message was drawn)"
+  res ERR-SHOWN "${FEAT[1]}" 1 "err.pane.txt err.png (the failing command's message was drawn)"
   return 0
 }
 run_flow

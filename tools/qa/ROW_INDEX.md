@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 581 carry a guard, 284 derived, 297 proximity (51%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 78 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1772 rows below, 1449 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1771 rows below, 1448 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -333,7 +333,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ENV-APP | lib/env_precondition.inc.sh | 108 | asserting | - | - | - |
 | ENV-KVM | lib/env_precondition.inc.sh | 73 | asserting | - | - | - |
 | ENV-SSHD | lib/env_precondition.inc.sh | 178 | asserting | - | - | - |
-| ERR-SHOWN | term_pane_facts.sh | 250 | asserting | - | - | F06 |
+| ERR-SHOWN | term_pane_facts.sh | 239 | asserting | - | - | F06 |
 | EXTERNAL-CHANGE | bigfile_rows.sh | 558 | asserting | - | - | R01a |
 | F01-CLEAN-START | run_f01_f22.sh | 851 | manual | - | FRESH_RC | F01 |
 | F01-CLEAN-START | run_f01_f22.sh | 853 | asserting | - | FRESH_RC (proximity) | F01 |
@@ -889,7 +889,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | LINK7 | qa_touch.sh | 966 | asserting | - | - | F24 |
 | LINK8 | qa_touch.sh | 899 | asserting | - | - | F24 |
 | LINK9 | qa_touch.sh | 905 | asserting | - | - | F24 |
-| LS-SHOWN | term_pane_facts.sh | 238 | asserting | - | - | F06 |
+| LS-SHOWN | term_pane_facts.sh | 227 | asserting | - | - | F06 |
 | MA01 | maestro/run_maestro.sh | 107 | asserting | - | - | F01 |
 | MA02 | maestro/run_maestro.sh | 115 | asserting | - | - | F06 |
 | MA03 | maestro/run_maestro.sh | 122 | asserting | - | - | F06 |
@@ -1087,7 +1087,6 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PTY8 | pty_rows.sh | 322 | manual | - | - | F06 |
 | PTY8 | pty_rows.sh | 324 | manual | - | - | F06 |
 | PTY9 | pty_rows.sh | 330 | asserting | - | - | F06 |
-| PWD-SHOWN | term_pane_facts.sh | 226 | asserting | - | - | F06 |
 | PY0 | python_lsp_rows.sh | 461 | asserting | - | - | - |
 | PY1 | python_lsp_rows.sh | 470 | asserting | - | - | - |
 | PY2 | python_lsp_rows.sh | 487 | asserting | - | - | - |
