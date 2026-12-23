@@ -14,6 +14,7 @@ class LocalShellTest {
         assertTrue("python3 is defined", rc.contains("python3() {"))
         assertTrue("and refuses a pipe rather than dropping it", rc.contains("pipes, redirects and background are not supported"))
         assertTrue("and lets the version query through", rc.contains("pyv"))
+        assertTrue("and sends the request to the terminal, so a pipe cannot swallow it", rc.contains("/dev/tty"))
         assertTrue("and refuses a path it cannot carry instead of shortening it",
                    rc.contains("the path has a character this terminal cannot hand to the runner yet"))
         assertEquals("a plain file is accepted", "py flow.py", LocalShell.shimCommand("KP:$t:1:py:flow.py", t))
