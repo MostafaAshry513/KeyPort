@@ -75,14 +75,21 @@ ctrl n; sleep 2; type_fixture; sleep 1; shot f16-before; texts f16-before >/dev/
 # contains a pipe: the lint's GREP_C capture excludes `|` and so stops matching before the flags, and the site is
 # invisible to it. If you are reading this in a month and wondering why those three lines changed when no checker
 # named them, that is why - do not read their absence from a lint report as evidence that they were ever correct.
-RAW_H=$(grep -o 'text="# Heading"' "$OUT/f16-before.xml" | wc -l)
+# THE READER MUST MATCH THE WAY THE EDITOR PUBLISHES ITS TEXT, and run 51096543916 showed it did not: the status line
+# read "Ln 10, Col 25" - the whole fixture was in the buffer - while an EXACT grep for text="# Heading" found nothing and
+# a SUBSTRING grep for a "|" found one node. That is what a single node carrying the whole buffer looks like from here,
+# and every exact grep in this file would fail against it while the substring ones pass. So the presence greps are
+# substrings, and the first nodes are printed in the cell: the next reader should be able to see the shape of the dump
+# rather than infer it from four zeros.
+RAW_H=$(grep -o 'text="[^"]*# Heading' "$OUT/f16-before.xml" | wc -l)
+NODES=$(texts f16-before | head -3 | cut -c1-60 | tr '\n' ' ')
 RAW_P=$(grep -o 'text="[^"]*|' "$OUT/f16-before.xml" | wc -l)
 RAW_ST=$(status f16-before)
-res F16-PREVIEW-CONTROL "control: before the key the editor holds the raw markdown - the '# Heading' line is in the dump ($RAW_H) and a table line carries '|' ($RAW_P), status '$RAW_ST'" $([ "$RAW_H" -ge 1 ] && [ "$RAW_P" -ge 1 ] && echo 1 || echo 0) "see f16-before.png"
+res F16-PREVIEW-CONTROL "control: before the key the editor holds the raw markdown - the '# Heading' line is in the dump ($RAW_H) and a table line carries '|' ($RAW_P), status '$RAW_ST'" $([ "$RAW_H" -ge 1 ] && [ "$RAW_P" -ge 1 ] && echo 1 || echo 0) "see f16-before.png; first nodes: ${NODES:-none}"
 
 cshift v; sleep 4; shot f16-preview; texts f16-preview >/dev/null
-HASH=$(grep -o 'text="# Heading"' "$OUT/f16-preview.xml" | wc -l)
-HEAD=$(grep -o 'text="Heading"' "$OUT/f16-preview.xml" | wc -l)
+HASH=$(grep -o 'text="[^"]*# Heading' "$OUT/f16-preview.xml" | wc -l)
+HEAD=$(grep -o 'text="[^"]*Heading' "$OUT/f16-preview.xml" | wc -l)
 PIPE=$(grep -o 'text="[^"]*|' "$OUT/f16-preview.xml" | wc -l)
 res F16-PREVIEW-HEADING "Ctrl+Shift+V renders the heading: the 'Heading' node is present ($HEAD) and the '#' is gone ($HASH, expect 0)" $([ "$HEAD" -ge 1 ] && [ "$HASH" -eq 0 ] && echo 1 || echo 0) "see f16-preview.png"
 
@@ -106,15 +113,15 @@ ctrl n; sleep 2
 for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24; do txt "section $i"; key enter; done
 sleep 1
 cshift v; sleep 4; shot f16-scroll-top; texts f16-scroll-top >/dev/null
-TOP1=$(grep -o 'text="section 1"' "$OUT/f16-scroll-top.xml" | wc -l)
+TOP1=$(grep -o 'text="[^"]*section 1' "$OUT/f16-scroll-top.xml" | wc -l)
 key pagedown; sleep 1; key pagedown; sleep 1; key pagedown; sleep 2
 shot f16-scroll-mid; texts f16-scroll-mid >/dev/null
-MID1=$(grep -o 'text="section 1"' "$OUT/f16-scroll-mid.xml" | wc -l)
-MIDLATE=$(grep -o -E 'text="section (1[0-9]|2[0-4])"' "$OUT/f16-scroll-mid.xml" | wc -l)
+MID1=$(grep -o 'text="[^"]*section 1' "$OUT/f16-scroll-mid.xml" | wc -l)
+MIDLATE=$(grep -o -E 'text="[^"]*section (1[0-9]|2[0-4])' "$OUT/f16-scroll-mid.xml" | wc -l)
 key esc; sleep 2
 cshift v; sleep 4; shot f16-scroll-reopen; texts f16-scroll-reopen >/dev/null
-AGAIN1=$(grep -o 'text="section 1"' "$OUT/f16-scroll-reopen.xml" | wc -l)
-AGAINLATE=$(grep -o -E 'text="section (1[0-9]|2[0-4])"' "$OUT/f16-scroll-reopen.xml" | wc -l)
+AGAIN1=$(grep -o 'text="[^"]*section 1' "$OUT/f16-scroll-reopen.xml" | wc -l)
+AGAINLATE=$(grep -o -E 'text="[^"]*section (1[0-9]|2[0-4])' "$OUT/f16-scroll-reopen.xml" | wc -l)
 res F16-PREVIEW-SCROLL "the pane reopens where the reader left it: 'section 1' is on screen at the top ($TOP1), gone after three pages ($MID1) with a later heading in its place ($MIDLATE), and still gone after Esc and Ctrl+Shift+V ($AGAIN1) with the later heading still there ($AGAINLATE). The first three numbers are the control: a reader that cannot see a heading, or a pane that did not scroll, cannot satisfy them" $([ "$TOP1" -ge 1 ] && [ "$MID1" -eq 0 ] && [ "$MIDLATE" -ge 1 ] && [ "$AGAIN1" -eq 0 ] && [ "$AGAINLATE" -ge 1 ] && echo 1 || echo 0) "top: f16-scroll-top.png; after three pages: f16-scroll-mid.png; after reopen: f16-scroll-reopen.png"
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"

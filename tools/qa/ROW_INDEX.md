@@ -536,11 +536,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F15-SNIPPET-B | run_f01_f22.sh | 1816 | manual | - | - | F15 |
 | F15-SNIPPET-B | run_f01_f22.sh | 1818 | asserting | - | - | F15 |
 | F16 | run_f01_f22.sh | 1598 | asserting | - | - | R02 |
-| F16-PREVIEW-BLOCKS | f16_preview_rows.sh | 93 | asserting | - | - | F16 |
-| F16-PREVIEW-CONTROL | f16_preview_rows.sh | 81 | asserting | - | - | F16 |
-| F16-PREVIEW-ESC | f16_preview_rows.sh | 98 | asserting | - | - | F16 |
-| F16-PREVIEW-HEADING | f16_preview_rows.sh | 87 | asserting | - | - | F16 |
-| F16-PREVIEW-SCROLL | f16_preview_rows.sh | 118 | asserting | - | - | F16 |
+| F16-PREVIEW-BLOCKS | f16_preview_rows.sh | 100 | asserting | - | - | F16 |
+| F16-PREVIEW-CONTROL | f16_preview_rows.sh | 88 | asserting | - | - | F16 |
+| F16-PREVIEW-ESC | f16_preview_rows.sh | 105 | asserting | - | - | F16 |
+| F16-PREVIEW-HEADING | f16_preview_rows.sh | 94 | asserting | - | - | F16 |
+| F16-PREVIEW-SCROLL | f16_preview_rows.sh | 125 | asserting | - | - | F16 |
 | F17-SETTINGS | run_f01_f22.sh | 993 | asserting | - | TQB1 (proximity) | ambiguous (F02, F17) |
 | F17-THEME | run_f01_f22.sh | 1006 | manual | - | TQB1 (proximity) | ambiguous (F02, F17) |
 | F17-THEME | run_f01_f22.sh | 1008 | asserting | - | TQB1 (proximity) | ambiguous (F02, F17) |
