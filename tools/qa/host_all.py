@@ -90,6 +90,12 @@ CHECKS = [
     # because the next person to read this file will see a check that could obviously compare one more thing.
     ('entry records are complete and shaped', [PY, 'tools/qa/entry_fields_check.py', '--record-only'], {}),
     ('wf_lint', [PY, 'tools/qa/wf_lint.py'], {}),
+    # A VERDICT BUILT ON A READING THAT MAY NOT EXIST. The rows copy things off the device with `|| true` and then
+    # judge the app by a count taken from the file that was never written; the silent half of that is a PASS on nothing,
+    # which is how a failed logcat pull reports "no new ANR". REPORT-ONLY (exit 0 with hits): the sites are existing debt
+    # and each one has to be proven by hand before a row changes, which the check's own docstring says to its reader.
+    ('verdict reading guard', [PY, 'tools/qa/verdict_reading_guard_check.py'], {}),
+    ('verdict reading guard self-test', [PY, 'tools/qa/verdict_reading_guard_check.py', '--self-test'], {}),
     # THE SCREEN READERS ARE PINNED TO REAL DUMPS. Every BIG and ENC row's verdict comes from a reader that parses what the app
     # rendered, so a wording change anywhere reds this check here instead of a device run - the shape the empty status line taught.
     ('reader lint', [PY, 'tools/qa/reader_lint.py'], {}),

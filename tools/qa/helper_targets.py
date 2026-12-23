@@ -246,6 +246,9 @@ TARGETS = {
     # Three calls: one per fixture the self-test builds (a row script that sources the helper, one that does not, and a
     # script that emits no rows at all), each asking gaps() what it finds in that tree.
     'provenance_gap_check.py':      ('gaps', 3),
+    # The guard is the predicate the fixtures judge: breaking it reports a guarded site as a finding, which the
+    # 'guarded_by_s' fixture refuses. One call per reading it sees, so no fixed count is claimed.
+    'verdict_reading_guard_check.py': ('_guarded', 0),
     'unassigned_reads_check.py':    ('scan', 11),
     'verdict_arg_check.py':         ('verdict_defects', 1),
     'wf_lint.py':                   ('lint_text', 1),
