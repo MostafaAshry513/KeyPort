@@ -96,7 +96,7 @@ sshkey_authorize() {
   # the key back out of the file as qa: a write that did not land must never look like a server rejecting a good key.
   sudo -u "$GITCMD_USER" mkdir -p "$GITCMD_HOME"/.ssh && sudo chown -R "$GITCMD_USER":"$GITCMD_USER" "$GITCMD_HOME"/.ssh && sudo chmod 700 "$GITCMD_HOME"/.ssh \
     && printf '%s\n' "$SSHKEY_PUB" | sudo -u "$GITCMD_USER" tee "$GITCMD_HOME"/.ssh/authorized_keys >/dev/null \
-    && sudo chmod 600 "$GITCMD_HOME"/.ssh/authorized_keys && sudo chown qa:qa "$GITCMD_HOME"/.ssh/authorized_keys
+    && sudo chmod 600 "$GITCMD_HOME"/.ssh/authorized_keys && sudo chown "$GITCMD_USER":"$GITCMD_USER" "$GITCMD_HOME"/.ssh/authorized_keys
   sudo -u "$GITCMD_USER" grep -qF "$SSHKEY_PUB" "$GITCMD_HOME"/.ssh/authorized_keys || {
     SSHKEY_WHY="the app's public key could not be written to "$GITCMD_HOME"/.ssh/authorized_keys (write or read-back failed)"
     return 1
