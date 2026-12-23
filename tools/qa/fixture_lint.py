@@ -369,7 +369,21 @@ def screen_equality(site, root, spec):
     if body is None:
         return False, '', 'the reader %r is gone from %s; a rename is a change to the contract the rows rely on' % (
             spec['func'], spec['lib'])
+    # A READER THAT CALLS A SIBLING HELPER IN ITS OWN LIB GETS '' HERE AND AN ANSWER BY HAND. The harness extracts ONE
+    # function and runs it with OUT set, so a reader whose body calls a helper defined a few lines above it dies with
+    # "command not found" - or, if the failure sits inside a pipeline, exits 0 and prints nothing. The linter then reports
+    # "returned ''", which reads as the reader's answer rather than as the harness never having given it what it needs.
+    # So the siblings are named before the run: a body that calls a function this lib defines elsewhere is a gap in the
+    # harness, and it is reported as one.
     import tempfile, shlex
+    lib_text = open(os.path.join(root, spec['lib']), encoding='utf-8', errors='replace').read()
+    siblings = set(re.findall(r'(?m)^\s*(?:function\s+)?([A-Za-z_][A-Za-z0-9_]*)\(\)\s*\{', lib_text)) - {spec['func']}
+    missing = sorted(s for s in siblings
+                     if re.search(r'(?m)(?:^|[;|&{]\s*|\$\(|\bthen\s+|\belse\s+|\bdo\s+)' + re.escape(s) + r'\b', body))
+    if missing:
+        return False, '', ('the reader %r calls %s, which %s defines and this harness does not include: the reader was '
+                           'run without the helper it needs, so its answer here says nothing about the dump'
+                           % (spec['func'], ', '.join(missing), spec['lib']))
     tmp = tempfile.mkdtemp()
     try:
         dump = 'dump'
@@ -387,7 +401,20 @@ def screen_equality(site, root, spec):
         # trailing newline is the transport rather than the answer - trailing blank lines are stripped, and nothing else is.
         got = proc.stdout.rstrip('\n')
         want = '' if site.decl.get('expect_empty') == 'yes' else site.decl.get('expect', '')
-        return got == want, got, ''
+        # AN EMPTY ANSWER FROM A NON-EMPTY EXPECTATION SAYS NOTHING ON ITS OWN. The reader exited 0 and printed nothing,
+        # which is either "the dump does not carry it" or "the reader never looked" - so the same body is re-run with a
+        # trace and the last lines of it are carried in the message. The verdict does not change; what changes is that the
+        # red names the reader's own behaviour instead of reporting silence as an answer.
+        why = ''
+        if not got and want:
+            run2 = os.path.join(tmp, 'run-trace.sh')
+            lines = ['set -u', 'OUT=%s' % shlex.quote(tmp), 'export PS4="+ "', 'set -x', body, call]
+            with open(run2, 'w') as f:
+                f.write(chr(10).join(lines) + chr(10))
+            tr = subprocess.run(['bash', run2], capture_output=True, text=True, timeout=60)
+            tail = [l for l in tr.stderr.strip().split('\n') if l.strip()][-4:]
+            why = 'the reader exited 0 and printed nothing; its trace ends: %s' % ' | '.join(tail)
+        return got == want, got, why
     except (OSError, subprocess.SubprocessError) as exc:
         return False, '', 'the reader could not be run: %s' % exc
     finally:
@@ -623,6 +650,41 @@ def self_test():
         else:
             print('  FAIL  the unwrapped payload was not reported UNMEASURED\n' + proc.stdout)
             fails += 1
+        # THE HARNESS'S OWN TWO BLIND SPOTS, driven directly rather than through the spec table.
+        # (1) A READER THAT CALLS A SIBLING. The harness extracts one function, so a reader whose body calls a helper
+        # defined above it in the same lib runs without that helper - and the message used to read as the reader's
+        # answer. It must now name the missing sibling as a gap in the harness.
+        sibdir = os.path.join(tmp, 'sib')
+        os.makedirs(sibdir, exist_ok=True)
+        siblib = os.path.join(sibdir, 'sib_rows.sh')
+        with open(siblib, 'w', encoding='utf-8') as fh:
+            fh.write('inner_term() { grep -o "term=[01]" "$OUT/$1.xml" | head -1; }' + chr(10)
+                     + 'sib_term() { inner_term "$1"; }' + chr(10))
+        class _Site:
+            body = '<node term="0" />' + chr(10)
+            decl = {'expect': 'term=0', 'arg': ''}
+        spec = {'lib': os.path.relpath(siblib, tmp), 'func': 'sib_term', 'call': '{func} {dump}'}
+        ok, got, why = screen_equality(_Site, tmp, spec)
+        if ok or 'inner_term' not in why:
+            print('  FAIL  a reader that calls a missing sibling was not reported as a harness gap: %r' % (why,))
+            fails += 1
+        else:
+            print('  PASS  a reader that calls a missing sibling names the sibling, not the reader')
+        # (2) A PIPELINE THAT HIDES THE FAILURE. grep finds nothing, head exits 0, the run exits 0 and prints nothing,
+        # and the old message said only "returned ''". The trace has to be carried so the red says what happened.
+        with open(siblib, 'w', encoding='utf-8') as fh:
+            fh.write('pipe_term() { grep -o "term=[01]" "$OUT/$1.xml" 2>/dev/null | head -1; }' + chr(10))
+        class _Empty:
+            body = '<node />' + chr(10)
+            decl = {'expect': 'term=0', 'arg': ''}
+        spec = {'lib': os.path.relpath(siblib, tmp), 'func': 'pipe_term', 'call': '{func} {dump}'}
+        ok, got, why = screen_equality(_Empty, tmp, spec)
+        if ok or got != '' or 'trace ends' not in why:
+            print('  FAIL  an empty answer from a zero exit did not carry its trace: %r %r' % (got, why))
+            fails += 1
+        else:
+            print('  PASS  a zero exit with no output carries the reader trace, not just a blank')
+
         # the empty-census guards: a wrong root and a root with nothing to census both exit non-zero
         proc = subprocess.run([sys.executable, os.path.abspath(__file__), '--root', os.path.join(tmp, 'tools', 'qa')],
                               capture_output=True, text=True)
