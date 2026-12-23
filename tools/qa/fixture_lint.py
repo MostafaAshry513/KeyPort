@@ -75,6 +75,13 @@ ADAPTERS = {
     # in, and calls the function the way the row calls it. {dump} and {arg} are filled from the sidecar, and a reader that
     # takes a second argument declares arg= beside it rather than having one guessed for it.
     'status_line': {'lib': 'tools/qa/bigfile_rows.sh', 'func': 'status_line', 'call': '{func} {dump}'},
+    # THE LSP LINES. Not a dump: these readers take the log TEXT as their argument, so the adapter hands them the
+    # recorded bytes rather than a file name. lsp_term is the one-value reader - the last layout line's term=
+    # field - which is what the keymap row's precondition stands on, so it is what a recording can assert.
+    # lsp_term takes the log text in $1, so it is a content reader: the harness hands it the recorded bytes. It was
+    # registered as a call-style reader reading {dump}, and {dump} names 'dump' while screen_equality writes
+    # 'dump.xml' - so `cat dump` printed nothing and the reader was called with an empty string.
+    'lsp_term': {'lib': 'tools/qa/lib/lsp_lines.inc.sh', 'func': 'lsp_term', 'mode': 'raw'},
     'status_fields': {'lib': 'tools/qa/bigfile_rows.sh', 'func': 'status_fields', 'call': '{func} {arg}',
                       'needs_arg': 'the status line to parse'},
     'tab_open': {'lib': 'tools/qa/bigfile_rows.sh', 'func': 'tab_open', 'call': '{func} {dump} {arg}',
@@ -342,7 +349,11 @@ def equality(site, root):
         return False, '', 'the reader could not be run: %s' % exc
     if proc.returncode != 0:
         return False, proc.stdout, 'the reader exited %d: %s' % (proc.returncode, proc.stderr.strip()[:200])
-    return proc.stdout == site.decl.get('expect', ''), proc.stdout, ''
+    # ONE TRAILING NEWLINE IS THE TRANSPORT, NOT THE ANSWER: a shell function that prints a line ends with one, and
+    # the sidecar's expect= is a single line with no newline in it. screen_equality already strips it for the
+    # call-style readers; the content readers compare the same way or every line-printing reader reds on the
+    # newline instead of on its answer.
+    return proc.stdout.rstrip('\n') == site.decl.get('expect', ''), proc.stdout, ''
 
 
 def shell_function(path, name):

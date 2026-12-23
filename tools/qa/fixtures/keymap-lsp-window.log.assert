@@ -1,0 +1,1 @@
+kind=recorded build=064c799e provenance=unrecorded note="hand run on the DSH device box, 2026-12-22 13:48:21-13:53:44, pid 27154, build 064c799e; no dispatch id exists because the window was driven by hand, and the eight lines here are the baseline, the two empty controls, the chord and the reading it produced" row=KEYMAP-DEFAULTS-ROUTER reader=lsp_term expect="term=0"
