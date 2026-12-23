@@ -124,13 +124,14 @@ object LocalShell {
         // because a runner that silently dropped a redirect would be worse than one that says it cannot take it. -V and
         // --version are let through: the version query is the cheapest proof the runtime is alive, and it is the first
         // thing anyone types.
-        // THE TITLE GOES TO THE TERMINAL, NOT TO STDOUT. These verbs talk to the app through an OSC title, and stdout is
-        // whatever the user pointed it at: `python3 payoff.py | head -1` sent the title into the pipe, the app never saw
-        // the request, and the line neither ran nor was refused - it was dropped in silence. /dev/tty is the terminal the
-        // shell is attached to, so a pipe or a redirect cannot carry the request away; where there is no writable tty the
-        // old sink is kept, which is the case the harness runs in.
-        "python3() { KP_OUT=/dev/stdout; [ -w /dev/tty ] && KP_OUT=/dev/tty\n" +
-        "  case \"\$1\" in -V|--version) KP_N=\$((KP_N+1)); printf '\\033]2;KP:$token:%s:pyv:\\007' \"\$KP_N\" > \$KP_OUT; return 0;; esac\n" +
+        // A PIPE OR A REDIRECT IS REFUSED BY NAME, BEFORE ANY REQUEST IS SENT. The request travels as an OSC title on
+        // fd 1, and the app writes the program's output back into the pane, not into the shell's fd 1 - so the shell is
+        // not in the data path at all. `python3 payoff.py | head -1` would print the whole run and never satisfy head,
+        // and `python3 payoff.py > out.txt` would print to the screen and leave out.txt empty. Saying that is the honest
+        // answer; making either look as if it worked is the silence this whole family of fixes exists to remove. The
+        // redirect that would otherwise swallow the title is the same check, so nothing is dropped quietly either way.
+        "python3() { [ -t 1 ] || { echo 'python3: this terminal does not support a pipe or a redirect yet - run the file on its own line'; return 2; }\n" +
+        "  case \"\$1\" in -V|--version) KP_N=\$((KP_N+1)); printf '\\033]2;KP:$token:%s:pyv:\\007' \"\$KP_N\"; return 0;; esac\n" +
         "  case \"\$*\" in *\\|*|*\\>*|*\\<*|*\\&*) echo 'python3: pipes, redirects and background are not supported in this terminal yet - run the file on its own'; return 2;; esac\n" +
         "  case \"\$1\" in -*) echo 'python3: python3 FILE runs a file, python3 -V prints the version; other flags are not supported yet'; return 2;; esac\n" +
         "  [ \$# -eq 1 ] || { echo 'usage: python3 FILE'; return 2; }\n" +
@@ -141,7 +142,7 @@ object LocalShell {
         // change is refused here by name instead of being handed over as something the user did not type.
         "  KP_CLEAN=\$(printf %s \"\$1\" | tr -cd 'A-Za-z0-9._/-')\n" +
         "  [ \"\$KP_CLEAN\" = \"\$1\" ] || { echo 'python3: the path has a character this terminal cannot hand to the runner yet - letters, digits, dot, underscore, slash and dash only'; return 2; }\n" +
-        "  KP_N=\$((KP_N+1)); printf '\\033]2;KP:$token:%s:py:%s\\007' \"\$KP_N\" \"\$KP_CLEAN\" > \$KP_OUT ; }\n" +
+        "  KP_N=\$((KP_N+1)); printf '\\033]2;KP:$token:%s:py:%s\\007' \"\$KP_N\" \"\$KP_CLEAN\" ; }\n" +
         "python() { python3 \"\$@\"; }\n"
 
     private val TARGET = Regex("[A-Za-z0-9._@:-]{1,200}")
