@@ -238,4 +238,33 @@ G1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null); G
 NM=$(( ${G1:-0} + ${G2:-0} + ${G3:-0} ))
 adb shell tail -14 /sdcard/Documents/kpproj/sp.py | tr -d '\r' > "$OUT/accept-ime-file.txt" 2>/dev/null || true   # the reading the cell cites, kept in the archive
 res ACCEPT-IME-FILE "saved sp.py holds the committed member lines (A.mro=$G1 A.one=$G2 A.two=$G3 total=$NM, expect 6: IME-MID + IME-EOF + FLIP-KEYS Down+Enter + FLIP-KEYS Tab-commit + FLIP-ONE + LAND)" $([ "$NM" = 6 ] && echo 1 || echo 0) "accept-ime-file.txt (the last 14 lines of the saved sp.py, pulled off the device): $(tr '\n' '|' < "$OUT/accept-ime-file.txt" 2>/dev/null)"
+# ---- THE PROVIDER'S OWN PUBLISH, AND THE ADAPTER'S COUNT, EACH READ IN A BOUNDED WINDOW ----
+# A popup being up says nothing about what it holds, and its item count says nothing about whether those items are
+# members. Two lines say it: the provider's own publish line (py-complete published jedi=N snippets=M) and the one
+# number the commit path reads (commit-key ... count=C). Neither was asserted anywhere, which is why a popup full of
+# the editor's own identifiers could pass for a member list for weeks.
+# A ROW THAT CAN PASS ON A LINE FROM AN EARLIER ROW IS NOT A MEASUREMENT, so the window is bounded by line count
+# rather than by grepping the whole cumulative log.
+PYW0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
+txt "A"; sleep 1; key period; sleep 3
+shot accept-py-before
+adb shell input keyevent 61; sleep 2
+shot accept-py-after
+tail -n +$((PYW0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-window.txt" 2>/dev/null || : > "$OUT/accept-py-window.txt"
+PY_PUB=$(grep -o 'py-complete published jedi=[0-9]* snippets=[0-9]*' "$OUT/accept-py-window.txt" 2>/dev/null | tail -1)
+PY_J=$(printf '%s' "$PY_PUB" | sed -n 's/.*jedi=\([0-9]*\).*/\1/p')
+PY_S=$(printf '%s' "$PY_PUB" | sed -n 's/.*snippets=\([0-9]*\).*/\1/p')
+if [ -z "$PY_PUB" ]; then
+  resn ACCEPT-PY-PUBLISHED "after typing A. in a python tab, the provider publishes its members (published jedi=N with N > 0)" "no 'py-complete published' line in the bounded window ($OUT/accept-py-window.txt); that window carried $(grep -c 'py-complete' "$OUT/accept-py-window.txt" 2>/dev/null || echo 0) py-complete line(s). A request that threw before publishing and a build without the line read the same here, and both mean the members never reached the publisher"
+else
+  res ACCEPT-PY-PUBLISHED "after typing A. in a python tab, jedi's members reach the publisher: jedi=$PY_J asserted > 0, snippets=$PY_S reported only (a snippet row is not a member and must never satisfy this row)" "$([ "${PY_J:-0}" -gt 0 ] && echo 1 || echo 0)" "published line: $PY_PUB; accept-py-before.png"
+fi
+CK=$(grep -o 'commit-key k=61.*' "$OUT/accept-py-window.txt" 2>/dev/null | tail -1)
+CKC=$(printf '%s' "$CK" | sed -n 's/.*count=\([0-9]*\).*/\1/p')
+if [ -z "$CK" ]; then
+  resn ACCEPT-PY-COUNT "with the member list up, Tab commits from a list the adapter is holding (commit-key ... count=C with C > 0)" "no commit-key line for Tab (k=61) in the bounded window, so the adapter's count cannot be read at the key - the build does not carry the commit-key instrument"
+else
+  res ACCEPT-PY-COUNT "with the member list up, the adapter holds the published rows at the moment Tab is pressed: count=$CKC asserted > 0" "$([ "${CKC:-0}" -gt 0 ] && echo 1 || echo 0)" "commit-key line: $CK; accept-py-after.png"
+fi
+
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
