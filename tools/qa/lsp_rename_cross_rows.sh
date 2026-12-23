@@ -88,7 +88,10 @@ goto_greet() {
   ctrl g; sleep 1
   txt "3"; key enter; sleep 3
   $ADB shell input keyevent 122; sleep 1
-  for i in 1 2 3 4 5 6; do $ADB shell input keycombination ${K[right]}; sleep 0.2; done
+  # `input keycombination` REFUSES ONE KEYCODE ("requires at least 2 keycodes"), so a single move is a keyevent.
+  # Written as keycombination this loop threw on every iteration and the caret never left column 1, which is the
+  # `Ln 3, Col 1 (5 selected)` the status bar reported while the row waited for column 7.
+  for i in 1 2 3 4 5 6; do $ADB shell input keyevent ${K[right]}; sleep 0.2; done
   for i in 1 2 3 4 5; do $ADB shell input keycombination $SHIFT ${K[right]}; sleep 0.3; done
 }
 
