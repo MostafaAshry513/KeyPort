@@ -78,7 +78,7 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            let runId = Number(context.payload.inputs.build_run_id);
+            let runId = Number(context.payload.inputs?.build_run_id || 0);
             // THE FALLBACK BELONGS TO THE SCHEDULE, NOT TO EVERY RUN THAT NAMED NOTHING. A dispatch says which build it
             // tests; when it says nothing it stops here, with the sentence that says what is missing, instead of taking
             // the newest successful build - which twenty minutes after a push is the PARENT commit, so the guard below
@@ -306,7 +306,7 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            let runId = Number(context.payload.inputs.build_run_id);
+            let runId = Number(context.payload.inputs?.build_run_id || 0);
             // THE SAME CONDITION AS THE GUARD'S, because this is the guard's fallback copied verbatim. The guard throws
             // on a dispatch that names no build, so this copy is unreachable today; it is here so that deleting the
             // guard's copy cannot quietly restore the fallback one job later.
@@ -862,6 +862,12 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
+            // STILL THE DISPATCH'S ID, AND ON THE SCHEDULE THAT IS NOTHING. A scheduled run has no `inputs` at all, so
+            // this line throws before it reaches the API - the same defect the guard's and the download's copies had
+            // until they were made to survive a missing object. It is not fixed here because the id it needs is not the
+            // input: on a schedule the build was chosen by the guard, and re-resolving "the newest successful build"
+            // twenty minutes later can name a different run than the one the rows actually measured. The fix is to
+            // publish the id the guard resolved as a job output and read it here, which is a change of its own.
             const runId = Number(context.payload.inputs.build_run_id);
             for (let i = 0; i < 120; i++) {
               const b = await github.rest.actions.getWorkflowRun({ owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
