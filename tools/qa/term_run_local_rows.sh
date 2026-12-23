@@ -142,15 +142,64 @@ open_failed() { # reason
   row="| TERM-RUN-LOCAL | F5 runs the open script in the local shell | NO-SIGNAL: $1 | tl-open.xml |"
   echo "$row" >> "$OUT/results.md"; echo "$row"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2
 }
-dump tl-open >/dev/null || open_failed "the picker's screen could not be read after Ctrl+O, so nothing was tapped"
-_anr_tap_text "$OUT/tl-open.xml" '^kp_run\.sh$' || {
-  # The picker can open on Recents or on another root, where a Downloads file is never listed. Two taps back to
-  # Downloads and the same look again, the fallback restore_enc's saf_open carries for the same reason.
-  dump tl-roots >/dev/null && _anr_tap_text "$OUT/tl-roots.xml" 'Show roots|Open drawer|Navigate up' || true
-  dump tl-dl >/dev/null && _anr_tap_text "$OUT/tl-dl.xml" '^Downloads$' || true
-  sleep 2; dump tl-open >/dev/null || true
-  _anr_tap_text "$OUT/tl-open.xml" '^kp_run\.sh$' || open_failed "the Open picker never showed kp_run.sh, in Downloads or after switching to it; the app's log says: ${PICKLOG:-no file.picker line at all}; the last screen carried: $(grep -o 'text=\"[^\"]*\"' "$OUT/tl-open.xml" 2>/dev/null | sed 's/text=\"//;s/\"$//' | head -12 | tr '\n' '/')"
+# THE PICKER'S LISTING HAS TO HAVE ARRIVED BEFORE ITS CONTENTS MEAN ANYTHING. This step used to take one dump four
+# seconds after Ctrl+O and ask whether some node said kp_run.sh. A dump that arrived while the folder was still
+# populating and a folder that genuinely lacks the file were the same input to it, so "the picker never showed it" was a
+# claim about the file built out of a fact about the harness - and it was made on builds where the picker does list the
+# file (fbcf9a00: text="kp_run.sh" text="12 B" under Files in Download). The three reads below are the picker's own
+# facts: container_save is its confirm id and exists only while it is up, "Files in <folder>" is its listing title and
+# exists only once a folder has rendered, and the size cells say what it is actually showing. None of them is a sleep
+# long enough to hope with, and exhausting the poll is a NO-SIGNAL that names the picker rather than the file.
+picker_title() { grep -o 'text="Files in [^"]*"' "$OUT/tl-open.xml" 2>/dev/null | head -1 | sed 's/text="//;s/"$//'; }
+picker_items() { grep -o 'text="[0-9.]* [kMG]*B"' "$OUT/tl-open.xml" 2>/dev/null | wc -l | tr -d ' '; }
+picker_screen() { grep -o 'text="[^"]*"' "$OUT/tl-open.xml" 2>/dev/null | sed 's/text="//;s/"$//' | head -12 | tr '\n' '/'; }
+# row_cells.inc.sh gives every member res() and resm(); a NO-SIGNAL row has no writer there, and this script's own
+# private writers are the raw echoes below. So the picker row's not-measured case gets one here, in the same four
+# columns, rather than a FAIL or a private echo the row index cannot see.
+resn() { # <id> <claim> <why it was not measured>
+  echo "| $1 | $2 | NO-SIGNAL: $3 | tl-open.xml |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL $3"
 }
+picker_settled() { # 0 when the picker is up AND a folder listing has rendered; 1 when it never got there
+  local i
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    dump tl-open >/dev/null 2>&1
+    grep -q 'container_save' "$OUT/tl-open.xml" 2>/dev/null && [ -n "$(picker_title)" ] && return 0
+    sleep 1
+  done
+  return 1
+}
+# THE OPEN STEP IS ITS OWN ROW, because it is its own claim. When the listing arrives and the file is not in it, that is
+# a reading about the app's Open path and belongs in a row that says so; when no listing arrives, the run below has not
+# been measured and this row says which of the two happened instead of folding both into one sentence. It is written with
+# the shared res/resn emitters rather than a private echo, so the row index and every gate that reads it see the same
+# thing the ledger does.
+picker_settled || {
+  resn TERM-OPEN-PICKER "the Open picker lists a script pushed to Download" "no folder listing rendered within 10 polls of Ctrl+O: no node carried the picker's container_save id and no 'Files in <folder>' title appeared, so nothing could be tapped (app log: ${PICKLOG:-no file.picker line at all}; last screen: $(picker_screen))"
+  open_failed "the Open picker never rendered a folder listing within 10 polls of Ctrl+O, so the file was never looked for and the run below was not measured (last screen: $(picker_screen))"
+}
+TITLE=$(picker_title)
+_anr_tap_text "$OUT/tl-open.xml" '^kp_run\.sh$' || {
+  # THE FALLBACK TAPS ONLY A NODE IT CAN SEE, AND NAMES WHAT IT COULD NOT DO. It used to tap 'Show roots|Open drawer|
+  # Navigate up' and then '^Downloads$' with both failures swallowed by `|| true`, and the sentence it wrote said the
+  # file was missing "in Downloads or after switching to it" - a route it had never reached, because the picker's root
+  # node is `Download`, singular, and the drawer's "Show roots" does nothing when tapped.
+  if [ "$TITLE" != "Files in Download" ]; then
+    _anr_tap_text "$OUT/tl-open.xml" '^Download$' || {
+      resn TERM-OPEN-PICKER "the Open picker lists a script pushed to Download" "the picker was listing '$TITLE' and offers no node named Download, so the folder the fixture was pushed to could not be reached; this is about the picker's navigation and not about the file (last screen: $(picker_screen))"
+      open_failed "the picker was listing '$TITLE' and offers no node named Download, so kp_run.sh was never looked for (last screen: $(picker_screen))"
+    }
+    picker_settled || {
+      resn TERM-OPEN-PICKER "the Open picker lists a script pushed to Download" "after tapping Download the picker rendered no folder listing within 10 polls, so the file was never looked for (last screen: $(picker_screen))"
+      open_failed "after tapping Download the picker rendered no folder listing within 10 polls (last screen: $(picker_screen))"
+    }
+    TITLE=$(picker_title)
+  fi
+  _anr_tap_text "$OUT/tl-open.xml" '^kp_run\.sh$' || {
+    res TERM-OPEN-PICKER "the Open picker lists a script pushed to Download" 0 "the listing arrived and reads '$TITLE' with $(picker_items) item(s), and kp_run.sh is not among them, while the file is on the device (read back after the push above); the listing is the picker's own, so this is a reading about the Open path rather than a dump that came too early (last screen: $(picker_screen))"
+    open_failed "the picker listed '$TITLE' with $(picker_items) item(s) and kp_run.sh was not among them, so the file could not be opened and the run below was not measured (last screen: $(picker_screen))"
+  }
+}
+res TERM-OPEN-PICKER "the Open picker lists a script pushed to Download" 1 "the listing arrived and reads '$(picker_title)' with $(picker_items) item(s), and kp_run.sh was in it and was tapped (tl-open.xml)"
 sleep 4; dump tl-open >/dev/null || open_failed "no dump after tapping kp_run.sh in the picker"
 grep -q 'kp_run\.sh' "$OUT/tl-open.xml" || open_failed "the picker was tapped but the editor shows no kp_run.sh tab (tl-open.xml)"
 # THE BUFFER IS THE ROW'S OWN OR IT IS NO MEASUREMENT. The app writes a dirty buffer back over the file it opened,

@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 581 carry a guard, 284 derived, 297 proximity (51%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 78 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1771 rows below, 1448 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1776 rows below, 1453 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1636,7 +1636,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-FS-READ | term_probe_rows.sh | 150 | asserting | - | - | - |
 | TERM-NEWROOT | term_newroot_explicit.sh | 495 | asserting | - | - | R18 |
 | TERM-NOTICE-UNGRANTED | term_notice_ungranted.sh | 192 | asserting | - | LSP_N (proximity) | F06 |
-| TERM-RUN-LOCAL | term_run_local_rows.sh | 187 | asserting | - | - | R10 |
+| TERM-OPEN-PICKER | term_run_local_rows.sh | 177 | manual | - | - | F06 |
+| TERM-OPEN-PICKER | term_run_local_rows.sh | 188 | manual | - | - | F06 |
+| TERM-OPEN-PICKER | term_run_local_rows.sh | 192 | manual | - | - | F06 |
+| TERM-OPEN-PICKER | term_run_local_rows.sh | 198 | asserting | - | - | F06 |
+| TERM-OPEN-PICKER | term_run_local_rows.sh | 202 | asserting | - | - | F06 |
+| TERM-RUN-LOCAL | term_run_local_rows.sh | 236 | asserting | - | - | R10 |
 | TERM-SHELL-TOY | pty_rows.sh | 668 | manual | - | - | F06 |
 | TERM-SHELL-TOY | pty_rows.sh | 686 | manual | - | - | F06 |
 | TERM-SHELL-TOY | pty_rows.sh | 710 | manual | - | TOYMARK (proximity) | F06 |
