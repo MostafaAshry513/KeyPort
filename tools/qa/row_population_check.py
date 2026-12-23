@@ -341,8 +341,15 @@ def emitter_positions(lines, path=None, _seen=None, extra=None):
             for line in body:
                 if line.lstrip().startswith('#'):
                     continue
+                # THE SAME RULE AS declared_ids, so the two readers cannot drift: a match inside a quoted run is prose
+                # and forwards nothing. Measured on the same tree it changes no script's positions, so it is a no-op
+                # today - which is exactly why it is cheap to keep them in agreement rather than relying on agreement by
+                # accident.
+                spans = _quoted_spans(line)
                 for callee in pos:
                     for m in _callee_re(callee).finditer(line):
+                        if any(a <= m.start() < b for a, b in spans):
+                            continue
                         args = _call_args(m.group(1))
                         k = pos[callee]
                         if len(args) >= k and args[k - 1] in ('"$@"', '$@', '"${@}"'):
@@ -399,6 +406,35 @@ def composed_emitters(lines):
     return out
 
 
+def _quoted_spans(line):
+    """[(start, end)] of the single- and double-quoted runs on one line, escapes respected.
+
+    THE READER MUST NOT MATCH A CALL INSIDE A QUOTED ARGUMENT. It searched every line for an emitter name, so prose in an
+    evidence string declared rows: at 342e7275 python_lsp_rows.sh's "...the row never reached..." declared a row called
+    `never` (five occurrences, on real call lines - the prose is the second argument of a `precond` call) and its wrapped
+    "a row that still passes..." declared `that`, which --from-workflow reported as "RED declared, never emitted (the row
+    did not run)": a false red on a script that can never emit it. A real call site's emitter name is never inside a
+    quote, so the spans are the boundary between code and prose, and they are computable rather than guessable - which is
+    why this is a reader fix and not a lint over evidence strings.
+    """
+    spans, i, q, start = [], 0, None, 0
+    while i < len(line):
+        ch = line[i]
+        if q:
+            if ch == '\\' and q == '"':
+                i += 2
+                continue
+            if ch == q:
+                spans.append((start, i))
+                q = None
+        elif ch in ('"', "'"):
+            q, start = ch, i
+        i += 1
+    if q is not None:
+        spans.append((start, len(line)))
+    return spans
+
+
 def declared_ids(lines, emitters, composed=(), positions=None):
     """Row ids at the call sites of the emitters, plus call sites whose id is not a literal.
 
@@ -414,9 +450,14 @@ def declared_ids(lines, emitters, composed=(), positions=None):
     pos = positions or {}
     ids, dynamic = [], []
     for n, line in enumerate(lines, 1):
+        spans = _quoted_spans(line)
         for name in emitters:
             k = pos.get(name, 1)
             for m in re.finditer(r'(?<![\w.])' + re.escape(name) + r'\s+(.*)$', line):
+                # A MATCH INSIDE A QUOTED RUN IS PROSE, NOT A CALL SITE. A real call's emitter name is never quoted, and
+                # the span is a fact about the line rather than a guess about which words are prose.
+                if any(a <= m.start() < b for a, b in spans):
+                    continue
                 args = _call_args(m.group(1))
                 if not args or len(args) < k or name in composed:
                     dynamic.append((n, name))
@@ -1004,6 +1045,41 @@ l6_row C
              'a wrapper that composes its own id takes a tag at the call site, and the composed id declares the row it writes',
              0)
 
+    # PROSE INSIDE A QUOTED ARGUMENT IS NOT A CALL SITE. The reader searched every line for an emitter name, so an
+    # evidence string that says "the row never reached..." declared a row called `never` - and at 342e7275
+    # python_lsp_rows.sh did exactly that on five real call lines, through its own row() helper. A lint over evidence
+    # strings would have to guess which words in a sentence are prose; the quoted span is a fact about the line.
+    prose_arg = '''#!/usr/bin/env bash
+row() { echo "| $1 | x | PASS | e |" >> "$OUT/results.md"; }
+precond() { echo "| $1 | x | PASS | e |" >> "$OUT/results.md"; }
+precond A1 "the row never reached the behaviour it measures"
+'''
+    run_decl(prose_arg, head + '| A1 | f | PASS | e |\n',
+             'prose inside a quoted argument declares nothing: "the row never reached" is not a row called never, '
+             'and the call it sits in is read at its own emitter', 0, (), expect_declared=1)
+    # THE WRAPPED FORM OF THE SAME THING, which is how it was found: python_lsp_rows.sh:649's evidence string continues
+    # onto a line of its own, and --from-workflow reported the phantom as "RED declared, never emitted (the row did not
+    # run)" - a false red on a script that can never emit it.
+    wrapped = '''#!/usr/bin/env bash
+row() { echo "| $1 | x | PASS | e |" >> "$OUT/results.md"; }
+row A2 "two" \\
+  "a row that still passes on this build cannot go red on the bug it claims to catch"
+'''
+    run_decl(wrapped, head + '| A2 | f | PASS | e |\n',
+             'a wrapped evidence line declares nothing: the continuation is prose, not a call site', 0, (),
+             expect_declared=1)
+    # AND THE SHAPE THE RULE MUST NOT SWALLOW. fold_open_probe.sh:90 is a real call site on a line that begins with a
+    # case pattern - a quoted run before the emitter - so a rule that skipped quote-led lines would lose a row that runs.
+    case_pattern = '''#!/usr/bin/env bash
+row() { echo "| $1 | x | PASS | e |" >> "$OUT/results.md"; }
+case "$S" in
+  "Python Ln "*) row A3 "opened" ;;
+  *) : ;;
+esac
+'''
+    run_decl(case_pattern, head + '| A3 | f | PASS | e |\n',
+             'a call site after a case pattern is still declared: the quote before it is a pattern, not a continuation',
+             0, (), expect_declared=1)
     # THE '#' INSIDE A WORD. bracket_rows.sh's landof() strips a prefix with ${g#*x}. A reader that treats every '#'
     # as the start of a comment cuts that line in half, leaves one unmatched brace, and makes every function below it
     # part of landof()'s body - so the script's own res/resm/resn were never seen and its ledger had no declarations
