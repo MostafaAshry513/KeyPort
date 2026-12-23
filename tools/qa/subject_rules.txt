@@ -1,0 +1,41 @@
+# Kinds of file under tools/qa that are NOT host_all subjects, and why.
+#
+# A rule is `<glob>: <reason>`, and the reason has to be prose about why that whole kind of file cannot run as a gate
+# subject. A script matching no rule is a finding in orphan_check_check.py, so a new check cannot appear silently and a
+# new KIND of file has to be described here before it is exempt. A line whose reason is under six words is ignored on
+# purpose: "not a subject" is a flag, and a flag is not a reason.
+#
+# These are exemptions, not judgements about importance. A device row script is the most important thing in this tree
+# and it still cannot run in host_all, which has no emulator.
+
+# A FIXTURE IS RUN BY ITS OWN SUBJECT. host_all runs the check; the check writes the fixtures and asserts on them, so
+# running a *_selftest.sh here would run the same cases twice with nothing to attribute the second run to.
+*_selftest.sh: a fixture its own subject writes and runs, so host_all runs the subject and never the fixture directly
+
+# DEVICE SCRIPTS NEED AN EMULATOR AND A RUN ID. These are the rows: they drive the app over adb, and their home is a
+# workflow job with a device attached, not a host pass that has neither adb nor an apk.
+*_rows.sh: a device row script, it drives the app over adb and runs in a workflow job with an emulator
+*_probe.sh: a device probe, it reads a screen over adb and is run by hand or by the row that needs it
+subfolder_*.sh: a device row script for the folder picker, it needs an emulator and a run's apk
+term_*.sh: a device row script for the terminal, it needs an emulator and the app installed
+terminal_*.sh: a device probe for the terminal, it needs a device and is run by hand or by its row
+bigfile_rows.sh: a device row script, it needs a 12 MB fixture on a device and a run's apk
+anr_stall_cell.sh: one cell of the ANR stall sweep, it needs a device and is dispatched as its own job
+persist_rows.sh: a device row script for persistence across a restart, it needs an emulator and a run's apk
+land_keyboard_flow.sh: a device flow script for the landscape keyboard, it needs an emulator and a run's apk
+
+# TOOLING AND GENERATORS: they move files or write records, they do not judge the tree. A red from any of them would
+# mean "the tool could not do its job here", which is not a fact about the product or the harness.
+push.sh: a landing tool, it moves refs and its job is to fail loudly on its own line rather than as a subject
+push_sha.sh: a landing tool, it pushes one named sha and is never part of a gate pass
+pre_push.sh: the shell entry to the pre-push pass, it runs the subjects rather than being one
+precommit_branch.sh: a git hook, it runs on commit and cannot be a subject of the pass it belongs to
+apply_patch.sh: a patch tool, it applies a forwarded patch and has nothing to judge
+install_hooks.sh: a setup tool, it writes the hooks into .git and has nothing to judge
+run_commit.py: a landing tool, it creates the commit and is run by a person
+ledger_*.py: a ledger tool, it collects or stamps artifacts rather than judging the tree
+gen_keymap_defaults.py: a generator, it writes the keymap defaults and the check that reads them is the subject
+derived_tables.sh: a generator, it rewrites the derived tables and the freshness check is the subject
+index_stage.sh: a generator, it stages ROW_INDEX and the freshness check is the subject
+host_all.py: the runner itself, it is the list these subjects are compared against
+prepush.py: the pass itself, its own registry check is a subject and the runner is not
