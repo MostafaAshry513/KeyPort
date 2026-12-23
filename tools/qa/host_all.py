@@ -698,6 +698,13 @@ def main(argv):
         skipped = bool(rest and rest[0])
         print('  %s  %s%s' % ('SKIPPED' if skipped else ('PASS' if ok else 'FAIL'), label,
                               '' if ok else ' (exit %d)' % rc))
+        # A FAILED SUBJECT IS ANNOTATED BY THE THING THAT DECIDED IT. On 2026-12-23 a run page showed three error
+        # annotations - two budget ratchets and the step's own exit code - while the one real failure was a plain FAIL
+        # row in the log and nothing on the page. Anyone reading the run summary rather than the log saw a run with two
+        # findings when it had three. A subject reds on its own exit status, so that status is what has to speak here;
+        # the row stays exactly as it was for every reader and every parser that counts rows.
+        if not ok and not skipped:
+            print('::error title=host check failed::%s (exit %d)' % (label, rc))
     return 1 if failed else 0
 
 
