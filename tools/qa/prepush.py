@@ -187,8 +187,11 @@ def load_carried():
                 if line.startswith('#') or not line.strip():
                     continue
                 parts = line.rstrip('\n').split('\t')
-                if len(parts) == 2 and parts[0].strip() and parts[1].strip():
-                    out.setdefault(parts[0].strip(), []).append(parts[1].strip())
+                # TWO FORMS: "subject<TAB>token" (the original) and "subject<TAB>numbers<TAB>token". The token is the
+                # last field either way, because the token is what this reader is for; the numbers are read by the
+                # check itself, which is the only place that knows what it counted.
+                if len(parts) >= 2 and parts[0].strip() and parts[-1].strip():
+                    out.setdefault(parts[0].strip(), []).append(parts[-1].strip())
     except OSError:
         pass
     return out
