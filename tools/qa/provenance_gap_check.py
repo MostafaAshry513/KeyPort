@@ -36,27 +36,78 @@ import os
 import re
 import sys
 
-# TWO WAYS A SCRIPT EMITS A ROW, AND THE SECOND WAS INVISIBLE UNTIL 18 DEC. The first is the shared emitter: a line
-# beginning res/resn/resm followed by a row id. The second is a script that writes the row line itself - a printf or echo
-# of a pipe-delimited line into the ledger - which is what ime_overlay_rows.sh does through its own row() function. A
+# TWO WAYS A SCRIPT EMITS A ROW, AND THE SECOND WAS INVISIBLE UNTIL 18 DEC. The first is the shared emitter: a call to
+# res/resn/resm followed by a row id. The second is a script that writes the row line itself - a printf or echo of a
+# pipe-delimited line into the ledger - which is what ime_overlay_rows.sh does through its own row() function. A
 # population of only the first kind reported a subset as if it were the whole set: the check said "30 scripts cannot name
 # their build" while a script that writes rows by hand was never counted at all.
 #
-# WHAT THIS STILL DOES NOT CATCH, stated here because a checker that names its blind spot is worth more than one that
-# reads zero: a row assembled somewhere this file cannot see - a row written by a function sourced from lib/ (the caller
-# names the helper, not the write), a row built in a python heredoc, or a ledger written to a variable and appended later.
-# Those scripts are counted as non-emitters, so they are silent here; the number is a floor, not a census.
-EMITS = re.compile(r'^\s*res(?:n|m)?\s+[A-Z0-9"\']', re.M)
-EMITS_ROW = re.compile(r'^\s*(?:echo|printf)\b[^\n]*\|[^\n]*>>\s*"?\$\{?OUT\}?/results\.md', re.M)
+# AND THE MATCHER IS A COMMAND POSITION, NOT THE START OF A LINE (23 DEC). `^\s*res` saw only a row written as its own
+# statement. `want TSPRE && res TSPRE ...` in accept_rows.sh, `*)    resn ANR-STALL ...` in anr_stall_cell.sh and the
+# hand-written `r() { ... echo "| $1 | ..." >> "$OUT/results.md"; }` in qa_release.sh were all read as non-emitters, so
+# the check never asked whether those scripts name their build: 79 row call sites in 27 files were outside the
+# population, and six scripts were counted as writing no rows at all. The matcher reads a row call wherever a command can
+# start - the line, or after && || ; { ( then do, or a case arm's ).
+#
+# WHAT IT STILL DOES NOT COUNT, and each of these is a self-test case rather than a paragraph: a call in a comment
+# (proof.inc.sh documents the shape and the check read the comment as a call); a call inside a quoted string, which is a
+# fixture payload printed into another script (doc_rows_check_selftest.sh does exactly that); and a call on the same line
+# as a function definition, which is a wrapper (`res_sel() { want "$1" && res "$@"; }`) or a fixture body
+# (verdict_selftest's `t_pass() { res F01 ... }`), not a row this script writes at its own level. A row written by a
+# function the script defines IS still counted for the hand-written form, because that is how qa_release.sh writes every
+# row it has - so the function-line skip applies to the emitter call, and to the hand-written form only in a *_selftest.
+#
+# WHAT IT STILL CANNOT SEE, stated because a checker that names its blind spot is worth more than one that reads zero: a
+# row assembled somewhere this file cannot see - a row written by a function sourced from lib/ (the caller names the
+# helper, not the write), a row built in a python heredoc, or a ledger written to a variable and appended later. Those
+# scripts are counted as non-emitters, so they are silent here; the number is a floor, not a census.
+COMMAND_POSITION = r'(?:^|[;&|({]|\bthen\b|\bdo\b|\))'
+EMITS = re.compile(COMMAND_POSITION + r'\s*res(?:n|m)?\s+[A-Z0-9"\']', re.M)
+EMITS_ROW = re.compile(COMMAND_POSITION + r'\s*(?:echo|printf)\b[^\n]*\|[^\n]*>>\s*"?\$\{?OUT\}?/results\.md', re.M)
+FUNC_LINE = re.compile(r'[A-Za-z_][\w-]*\(\)\s*\{')
 HELPER = 'provenance.inc.sh'
 
 
 SELF_STAMPS = re.compile(r'Tested build:', re.M)
 
 
-def emits_rows(body):
+def strip_comments(body):
+    """The script with comment text removed, so a documented shape cannot be read as a call.
+
+    A `#` starts a comment only at the start of a word: `$#` and `${#x}` keep theirs.
+    """
+    return re.sub(r'(^|\s)#[^\n]*', r'\1', body, flags=re.M)
+
+
+def strip_quotes(body):
+    """The script with quoted strings emptied, so a fixture payload cannot be read as a call.
+
+    The call NAME is never inside the quotes, so emptying them loses no real call: `res X "a row" 1 "e"` survives as
+    `res X "" 1 ""` and still matches. Only the hand-written form is matched on unquoted text, because its ledger path
+    is itself inside quotes.
+    """
+    return re.sub(r'"[^"]*"', '""', re.sub(r"'[^']*'", "''", body))
+
+
+def _row_call(rx, text, skip_function_lines):
+    """The first match of rx that is not the body of a function defined on its own line."""
+    for m in rx.finditer(text):
+        # THE MATCH MAY BE THE BRACE ITSELF OR A LATER `||` IN THE SAME BODY, so the head runs from the start of the line
+        # through the matched character and any definition on that line before it makes the call a body: both
+        # `t_pass() { res ...` and `t_toast() { proof_ok toast '' || resn ...` are fixtures, and a row written after a
+        # definition that has already closed on the same line is the price of reading this without a shell parser.
+        if skip_function_lines and FUNC_LINE.search(text[text.rfind('\n', 0, m.start()) + 1:m.start() + 1]):
+            continue
+        return m
+    return None
+
+
+def emits_rows(body, path=''):
     """True when the script writes a row, by the shared emitter or by hand. The one place the predicate lives."""
-    return bool(EMITS.search(body)) or bool(EMITS_ROW.search(body))
+    plain = strip_comments(body)
+    if _row_call(EMITS, strip_quotes(plain), True):
+        return True
+    return bool(_row_call(EMITS_ROW, plain, os.path.basename(path).endswith('_selftest.sh')))
 
 
 def self_stamps(body):
@@ -88,7 +139,7 @@ def gaps(root='.'):
             body = open(p, encoding='utf-8', errors='replace').read()
         except OSError:
             continue
-        if not emits_rows(body):
+        if not emits_rows(body, p):
             continue
         # A SCRIPT THAT NAMES ITS OWN BUILD IS NOT A GAP, and a fixture writer has no ledger to name.
         if self_stamps(body) or generates_fixtures(p, body):
@@ -114,6 +165,12 @@ def _fixtures():
     row = '#!/bin/sh\nres F00-X "a row" 1 "evidence"\n'
     hand = '#!/bin/sh\necho "| IM-OVERLAY | a row | PASS | e |" >> "$OUT/results.md"\n'
     hidden = '#!/bin/sh\nrow() { echo "| X | y |" >> "$OUT/results.md"; }\n'
+    # THE FOUR SHAPES THE LINE-ANCHORED MATCHER COULD NOT SEE, and the three it must not start seeing.
+    guarded = '#!/bin/sh\nwant TSPRE && res TSPRE "a row" 1 "e"\n'
+    casearm = '#!/bin/sh\ncase "$R" in\n  *) resn X "a row" 0 "e" ;;\nesac\n'
+    commented = '#!/bin/sh\n# proof_ok m "$M" || { resn F19 "$(reason)"; return; }\necho hi\n'
+    printed = '#!/bin/sh\nprintf \'res MIDROW "d" 1 "e"\\n\' > "$d/rows.sh"\n'
+    fixture_fn = '#!/bin/sh\nt_pass() { res F01 \'a feature\' 1 \'marker\'; }\n'
     return {
         'sources': (row + '. "$(dirname "$0")/lib/provenance.inc.sh"\n', 0),
         'silent': (row, 1),
@@ -121,11 +178,22 @@ def _fixtures():
         # THE KIND THAT WAS INVISIBLE: a row line written by hand rather than through res.
         'hand_written_row': (hand, 1),
         'hand_written_row_with_the_helper': (hand + '. "$(dirname "$0")/lib/provenance.inc.sh"\n', 0),
-        # AND THE BLIND SPOT, ASSERTED SO IT CANNOT BE FORGOTTEN: a row built where this file cannot see the write is
-        # counted as a non-emitter, so the report is a floor, not a census.
-        'row_written_inside_a_function': (hidden, 0),
+        # THE BLIND SPOT THAT WAS ASSERTED HERE AS PERMANENT IS NOW CLOSED: a row written by a function the script defines
+        # is a row the script writes, and qa_release.sh writes every row it has that way. The case stays so that closing it
+        # again would be caught.
+        'row_written_inside_a_function': (hidden, 1),
         # NOT GAPS: a script that writes its own stamp.
         'self_stamped': (hand + 'printf "Tested build: run %s" "$B" >> "$OUT/results.md"\n', 0),
+        # THE WIDENING, one case per shape, because a matcher that reads a command position has to prove it reads the
+        # position and not just the word.
+        'row_after_a_guard': (guarded, 1),
+        'row_in_a_case_arm': (casearm, 1),
+        'hand_written_row_in_a_function': (hidden, 1),
+        # AND THE THREE IT MUST NOT COUNT: a shape in a comment, a shape printed into another script, and a fixture body
+        # in a self-test - the last one written to a *_selftest.sh, which is where the exclusion applies.
+        'row_only_in_a_comment': (commented, 0),
+        'row_inside_a_printed_fixture': (printed, 0),
+        'fixture_body_in_a_selftest_selftest': (fixture_fn, 0),
     }
 
 
@@ -137,7 +205,8 @@ def self_test():
         d = tempfile.mkdtemp()
         try:
             os.makedirs(os.path.join(d, 'tools', 'qa'))
-            open(os.path.join(d, 'tools', 'qa', 'x_rows.sh'), 'w').write(body)
+            name_on_disk = 'x_selftest.sh' if name.endswith('_selftest') else 'x_rows.sh'
+            open(os.path.join(d, 'tools', 'qa', name_on_disk), 'w').write(body)
             got = len(gaps(d))
             if got != want:
                 print('self-test %s: expected %d, got %d' % (name, want, got))

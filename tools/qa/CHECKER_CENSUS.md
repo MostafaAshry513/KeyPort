@@ -92,15 +92,14 @@ branch**, which is a different state and this page says so rather than calling t
 
 ## The five blinds
 
-State is measured on `7824a3d2` plus the widening this page lands with. Three of the five are fixed; `provenance_gap_check`
-and `ref_lint` are open.
+State is measured on `7824a3d2` plus the widening this page lands with. Four of the five are fixed; `ref_lint` is open.
 
 | checker | what it could not see | state on `7824a3d2` |
 | --- | --- | --- |
 | `single_line_count_check` | a `grep -c` whose PATTERN contains a `\|` - the split on a pipe treated a quoted alternation as a pipeline, so the dump argument was never reached | **fixed by the commit this page lands with** (`c98ef12d`, rebased onto the branch): `shell_quotes.py` masks quoted text and comments in one pass. With it applied, `185 finding(s) across 28 file(s)` against a baseline of 179 across 30, three files red by the new sites and two now clean because their matches were comment text |
 | `lib_closure_check` | a word inside a four-line double-quoted payload read as a function call (`exists` in a probe file) | fixed on the branch (`d9e94c1b`): a quote-state machine that carries across lines. `55 finding(s), 6 new`; the 8 false findings are gone. It was QA's instrument and QA fixed it |
 | `anr_reader_check` | one spelling of `crashed`, so a per-sample window (`crashed "$win"`) was invisible, and so was the half that asks whether the caller sources the window | fixed on the branch (`eefe9349`): any call with an argument, a variable must be assigned, a literal is named |
-| `provenance_gap_check` | a row declared after `want X &&` or in a case arm - the matcher is anchored to the start of the line | open: `EMITS` is `^\s*res(?:n|m)?\s+[A-Z0-9"\']`, so a row after `&&` or in a case arm is invisible; real sites in `accept_rows.sh`, `anr_stall_cell.sh` |
+| `provenance_gap_check` | a row declared after `want X &&` or in a case arm - the matcher is anchored to the start of the line | fixed: `EMITS` and `EMITS_ROW` read a command position (the line, or after `&&` `\|\|` `;` `{` `(` `then` `do`, or a case arm's `)`), comments and quoted payloads are stripped before the match, and a call that is a function body on its own line is not a call. The population went from 40 to 43: `anr_stall_cell.sh` (a `*)` arm), `qa_guest2.sh` and `qa_release.sh` (both write every row through their own `r()`), and the three shapes it must NOT read - `proof.inc.sh`'s documented comment, `doc_rows_check_selftest.sh`'s printed fixture, `verdict_selftest.sh`'s `t_pass() { res ... }` - are self-test cases |
 | `ref_lint` | a row whose id or text is a variable, so those rows' verdicts are never read for a deferral | open, and currently harmless: it reads 1326 rows in 163 scripts and reports 0 deferrals, because the variables resolve rather than hide a deferral |
 
 Two of the five share one cause: a regex that does not know what a quoted string is. `lib_closure_check` now carries a
