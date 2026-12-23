@@ -1591,28 +1591,28 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TEP-CWD-ROOT | terminal_exec_probe.sh | 254 | asserting | - | - | F06 |
 | TEP-CWD-SUB | terminal_exec_probe.sh | 300 | asserting | - | - | F06 |
 | TEP-WITNESS | terminal_exec_probe.sh | 230 | asserting | - | - | F06 |
-| TERM-BAND-DEBUGKEY | term_band_rows.sh | 133 | asserting | - | - | F06c |
-| TERM-BAND-DEBUGKEY | term_band_rows.sh | 135 | asserting | - | - | F06c |
-| TERM-BAND-DEBUGKEY-FULL | term_band_rows.sh | 227 | manual | - | FULLF | F06c |
-| TERM-BAND-DEBUGKEY-FULL | term_band_rows.sh | 238 | asserting | - | BANDF | F06c |
-| TERM-BAND-DEBUGKEY-FULL | term_band_rows.sh | 240 | asserting | - | BANDF | F06c |
-| TERM-BAND-DRAWER | term_band_rows.sh | 189 | manual | - | - | F06c |
-| TERM-BAND-DRAWER | term_band_rows.sh | 192 | manual | - | - | F06c |
-| TERM-BAND-DRAWER | term_band_rows.sh | 202 | manual | - | - | F06c |
-| TERM-BAND-DRAWER | term_band_rows.sh | 205 | asserting | - | - | F06c |
-| TERM-BAND-DRAWER | term_band_rows.sh | 207 | asserting | - | - | F06c |
-| TERM-BAND-EDITOR | term_band_rows.sh | 101 | asserting | - | BAND | F06c |
-| TERM-BAND-EDITOR | term_band_rows.sh | 103 | asserting | - | BAND | F06c |
-| TERM-BAND-FULL | term_band_rows.sh | 154 | manual | - | - | F06c |
-| TERM-BAND-FULL | term_band_rows.sh | 157 | asserting | - | FULL2 | F06c |
-| TERM-BAND-FULL | term_band_rows.sh | 159 | asserting | - | FULL2 | F06c |
-| TERM-BAND-GEOMETRY | term_band_rows.sh | 93 | asserting | - | BAND | F06c |
-| TERM-BAND-GEOMETRY | term_band_rows.sh | 95 | asserting | - | BAND (proximity) | F06c |
-| TERM-BAND-IME | term_band_rows.sh | 174 | manual | - | FULL2 (proximity) | F06c |
-| TERM-BAND-IME | term_band_rows.sh | 177 | asserting | - | FULL2 (proximity) | F06c |
-| TERM-BAND-IME | term_band_rows.sh | 179 | asserting | - | FULL2 (proximity) | F06c |
-| TERM-BAND-STATUS | term_band_rows.sh | 108 | asserting | - | BAND (proximity) | F06c |
-| TERM-BAND-STATUS | term_band_rows.sh | 110 | asserting | - | BAND | F06c |
+| TERM-BAND-DEBUGKEY | term_band_rows.sh | 144 | asserting | - | - | F06c |
+| TERM-BAND-DEBUGKEY | term_band_rows.sh | 146 | asserting | - | - | F06c |
+| TERM-BAND-DEBUGKEY-FULL | term_band_rows.sh | 238 | manual | - | FULLF | F06c |
+| TERM-BAND-DEBUGKEY-FULL | term_band_rows.sh | 249 | asserting | - | BANDF | F06c |
+| TERM-BAND-DEBUGKEY-FULL | term_band_rows.sh | 251 | asserting | - | BANDF | F06c |
+| TERM-BAND-DRAWER | term_band_rows.sh | 200 | manual | - | - | F06c |
+| TERM-BAND-DRAWER | term_band_rows.sh | 203 | manual | - | - | F06c |
+| TERM-BAND-DRAWER | term_band_rows.sh | 213 | manual | - | - | F06c |
+| TERM-BAND-DRAWER | term_band_rows.sh | 216 | asserting | - | - | F06c |
+| TERM-BAND-DRAWER | term_band_rows.sh | 218 | asserting | - | - | F06c |
+| TERM-BAND-EDITOR | term_band_rows.sh | 112 | asserting | - | BAND | F06c |
+| TERM-BAND-EDITOR | term_band_rows.sh | 114 | asserting | - | BAND | F06c |
+| TERM-BAND-FULL | term_band_rows.sh | 165 | manual | - | - | F06c |
+| TERM-BAND-FULL | term_band_rows.sh | 168 | asserting | - | FULL2 | F06c |
+| TERM-BAND-FULL | term_band_rows.sh | 170 | asserting | - | FULL2 | F06c |
+| TERM-BAND-GEOMETRY | term_band_rows.sh | 104 | asserting | - | BAND | F06c |
+| TERM-BAND-GEOMETRY | term_band_rows.sh | 106 | asserting | - | BAND (proximity) | F06c |
+| TERM-BAND-IME | term_band_rows.sh | 185 | manual | - | FULL2 (proximity) | F06c |
+| TERM-BAND-IME | term_band_rows.sh | 188 | asserting | - | FULL2 (proximity) | F06c |
+| TERM-BAND-IME | term_band_rows.sh | 190 | asserting | - | FULL2 (proximity) | F06c |
+| TERM-BAND-STATUS | term_band_rows.sh | 119 | asserting | - | BAND (proximity) | F06c |
+| TERM-BAND-STATUS | term_band_rows.sh | 121 | asserting | - | BAND | F06c |
 | TERM-CONTINUES | term_newroot_explicit.sh | 444 | asserting | - | SUB_T (proximity) | R18 |
 | TERM-CONTINUES | term_newroot_explicit.sh | 445 | asserting | - | SUB_T (proximity) | R18 |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 166 | manual | - | - | - |
@@ -1632,16 +1632,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-DEATH-SPENT | pty_rows.sh | 611 | manual | - | DMARK (proximity) | F06 |
 | TERM-DEATH-SPENT | pty_rows.sh | 613 | asserting | - | DMARK (proximity) | F06 |
 | TERM-EXPLICIT | term_newroot_explicit.sh | 412 | asserting | - | KEY_MARK (proximity) | R18 |
-| TERM-F5-LOCAL | term_f5_rows.sh | 108 | asserting | - | - | R10 |
+| TERM-F5-LOCAL | term_f5_rows.sh | 124 | asserting | - | - | R10 |
 | TERM-FS-READ | term_probe_rows.sh | 150 | asserting | - | - | - |
 | TERM-NEWROOT | term_newroot_explicit.sh | 495 | asserting | - | - | R18 |
 | TERM-NOTICE-UNGRANTED | term_notice_ungranted.sh | 192 | asserting | - | LSP_N (proximity) | F06 |
+| TERM-OPEN-PICKER | term_run_local_rows.sh | 160 | manual | - | - | F06 |
 | TERM-OPEN-PICKER | term_run_local_rows.sh | 171 | manual | - | - | F06 |
-| TERM-OPEN-PICKER | term_run_local_rows.sh | 182 | manual | - | - | F06 |
-| TERM-OPEN-PICKER | term_run_local_rows.sh | 186 | manual | - | - | F06 |
-| TERM-OPEN-PICKER | term_run_local_rows.sh | 192 | asserting | - | - | F06 |
-| TERM-OPEN-PICKER | term_run_local_rows.sh | 196 | asserting | - | - | F06 |
-| TERM-RUN-LOCAL | term_run_local_rows.sh | 230 | asserting | - | - | R10 |
+| TERM-OPEN-PICKER | term_run_local_rows.sh | 175 | manual | - | - | F06 |
+| TERM-OPEN-PICKER | term_run_local_rows.sh | 181 | asserting | - | - | F06 |
+| TERM-OPEN-PICKER | term_run_local_rows.sh | 185 | asserting | - | - | F06 |
+| TERM-RUN-LOCAL | term_run_local_rows.sh | 219 | asserting | - | - | R10 |
 | TERM-SHELL-TOY | pty_rows.sh | 668 | manual | - | - | F06 |
 | TERM-SHELL-TOY | pty_rows.sh | 686 | manual | - | - | F06 |
 | TERM-SHELL-TOY | pty_rows.sh | 710 | manual | - | TOYMARK (proximity) | F06 |

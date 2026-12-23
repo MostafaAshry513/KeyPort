@@ -57,7 +57,18 @@ sleep 2
 adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
 # doc_open_file pushes its own fixture, grants the appop and opens it; the marker is then typed into the editor, so the
 # dump has a text node that can only come from the document being on screen.
-doc_open_file kp_band.txt || true
+# THE PREMISE IS CHECKED, NOT SWALLOWED. doc_open_file's own contract says a failed premise must never become a product
+# verdict - it returns 1 with DOC_OPEN_WHY set for exactly this - and this row used to discard that with `|| true`. Every
+# band row below either reads the layout line or looks for the marker typed into the editor, so a document that never
+# opened turns into "the terminal still owns the column" about a screen the app was never on.
+if ! doc_open_file kp_band.txt; then
+  BAND_WHY="the document these rows need never opened (${DOC_OPEN_WHY:-doc_open_file gave no reason}), so the editor beside the band was never on screen and no row here can judge the layout"
+  for id in TERM-BAND-GEOMETRY TERM-BAND-EDITOR TERM-BAND-STATUS TERM-BAND-DEBUGKEY TERM-BAND-DEBUGKEY-FULL TERM-BAND-FULL TERM-BAND-IME TERM-BAND-DRAWER; do
+    resn "$id" "the terminal band in landscape" "$BAND_WHY"
+  done
+  adb shell settings put system accelerometer_rotation 1
+  echo "term_band_rows: stopped, see $OUT/results.md"; exit 2
+fi
 sleep 2
 $ADB shell input text 'bandmark'; sleep 1
 # Ctrl+J opens the terminal panel (view.toggleTerminal).
@@ -66,21 +77,21 @@ $ADB shell input keycombination $CTRL ${K[j]}; sleep 2
 L=$(layout)
 if ! printf '%s' "$L" | grep -q 'band='; then
   WHY="the layout line has no band= field (${L:-no layout line at all}), so this build cannot say whether a band was composed - either it predates the band or the keymap layer never loaded"
-  for id in TERM-BAND-GEOMETRY TERM-BAND-EDITOR TERM-BAND-STATUS TERM-BAND-DEBUGKEY TERM-BAND-FULL; do
+  for id in TERM-BAND-GEOMETRY TERM-BAND-EDITOR TERM-BAND-STATUS TERM-BAND-DEBUGKEY TERM-BAND-DEBUGKEY-FULL TERM-BAND-FULL TERM-BAND-IME TERM-BAND-DRAWER; do
     resn "$id" "the terminal band in landscape" "$WHY"
   done
   exit 0
 fi
 if ! printf '%s' "$L" | grep -q 'land=1'; then
   WHY="the window is not landscape (${L}), so the band - which exists only in landscape - cannot be measured; the rotation did not take"
-  for id in TERM-BAND-GEOMETRY TERM-BAND-EDITOR TERM-BAND-STATUS TERM-BAND-DEBUGKEY TERM-BAND-FULL; do
+  for id in TERM-BAND-GEOMETRY TERM-BAND-EDITOR TERM-BAND-STATUS TERM-BAND-DEBUGKEY TERM-BAND-DEBUGKEY-FULL TERM-BAND-FULL TERM-BAND-IME TERM-BAND-DRAWER; do
     resn "$id" "the terminal band in landscape" "$WHY"
   done
   exit 0
 fi
 if ! printf '%s' "$L" | grep -q 'term=1'; then
   WHY="the terminal is not open (${L}), so there is nothing to band; Ctrl+J did not open it"
-  for id in TERM-BAND-GEOMETRY TERM-BAND-EDITOR TERM-BAND-STATUS TERM-BAND-DEBUGKEY TERM-BAND-FULL; do
+  for id in TERM-BAND-GEOMETRY TERM-BAND-EDITOR TERM-BAND-STATUS TERM-BAND-DEBUGKEY TERM-BAND-DEBUGKEY-FULL TERM-BAND-FULL TERM-BAND-IME TERM-BAND-DRAWER; do
     resn "$id" "the terminal band in landscape" "$WHY"
   done
   exit 0

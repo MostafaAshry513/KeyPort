@@ -26,6 +26,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 stamp_provenance || true
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
+. "$(dirname "$0")/lib/picker.inc.sh"   # picker_title/items/screen/settled
 . "$(dirname "$0")/lib/row_cells.inc.sh"
 . "$(dirname "$0")/lib/rows.inc.sh"      # resn: the shared NO-SIGNAL emitter that lib/text_attrs.inc.sh calls
 . "$(dirname "$0")/lib/text_attrs.inc.sh"
@@ -80,13 +81,28 @@ PRESENT=$(adb shell "test -f /sdcard/Download/kp_run.sh && echo 1 || echo 0" | t
   echo '| TERM-F5-LOCAL | the F5 key on a local file reaches the runner | NO-SIGNAL: the fixture is not on the device at /sdcard/Download/kp_run.sh, so there was nothing to run (f5-push.txt) | f5-push.txt |' >> "$OUT/results.md"
   kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2; }
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/kp_run.sh >/dev/null 2>&1; sleep 2
-ctrl o; sleep 4
-dump f5-open >/dev/null || { echo "| TERM-F5-LOCAL | the F5 key on a local file reaches the runner | NO-SIGNAL: the picker's screen could not be read after Ctrl+O (f5-open.xml) | f5-open.xml |" >> "$OUT/results.md"; kill $LCPID; cat "$OUT/results.md"; exit 2; }
-_anr_tap_text "$OUT/f5-open.xml" '^kp_run\.sh$' || true
+# THE PICKER'S LISTING IS WAITED FOR AND READ, NOT ASSUMED. This step used to take one dump four seconds after Ctrl+O,
+# swallow the tap's failure with `|| true`, and then write "the editor never showed a kp_run.sh tab" - a sentence about the
+# editor built from a fact about the picker, from a dump that could have arrived while the folder was still populating. The
+# picker's own facts are read instead (lib/picker.inc.sh, the same readers term_run_local_rows.sh uses), and every refusal
+# below names the picker state it saw rather than the editor it never reached.
+f5_nosig() { # <why>
+  echo "| TERM-F5-LOCAL | the F5 key on a local file reaches the runner | NO-SIGNAL: $1 | f5-open.xml |" >> "$OUT/results.md"
+  kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2
+}
+ctrl o; sleep 2
+picker_settled f5-open || f5_nosig "the Open picker never rendered a folder listing within 10 polls of Ctrl+O (no container_save node and no 'Files in <folder>' title), so the file was never looked for; last screen: $(picker_screen f5-open)"
+TITLE=$(picker_title f5-open)
+_anr_tap_text "$OUT/f5-open.xml" '^kp_run\.sh$' || {
+  if [ "$TITLE" != "Files in Download" ]; then
+    _anr_tap_text "$OUT/f5-open.xml" '^Download$' || f5_nosig "the picker was listing '$TITLE' and offers no node named Download, so the folder the fixture was pushed to could not be reached; last screen: $(picker_screen f5-open)"
+    picker_settled f5-open || f5_nosig "after tapping Download the picker rendered no folder listing within 10 polls; last screen: $(picker_screen f5-open)"
+    TITLE=$(picker_title f5-open)
+  fi
+  _anr_tap_text "$OUT/f5-open.xml" '^kp_run\.sh$' || f5_nosig "the listing arrived and reads '$TITLE' with $(picker_items f5-open) item(s), and kp_run.sh is not among them while the file is on the device - that is the Open picker's listing and not the editor; last screen: $(picker_screen f5-open)"
+}
 sleep 4; dump f5-open >/dev/null
-grep -q 'kp_run\.sh' "$OUT/f5-open.xml" || {
-  echo '| TERM-F5-LOCAL | the F5 key on a local file reaches the runner | NO-SIGNAL: the editor never showed a kp_run.sh tab, so there was no open file to run (f5-open.xml) | f5-open.xml |' >> "$OUT/results.md"
-  kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2; }
+grep -q 'kp_run\.sh' "$OUT/f5-open.xml" || f5_nosig "kp_run.sh was tapped in the picker's '$TITLE' listing but the editor shows no kp_run.sh tab, so there was no open file to run (f5-open.xml)"
 # THE TERMINAL IS OPENED FIRST, because the box's own hand run did that and the question is about the KEY, not about the
 # terminal. Ctrl+J opens the panel and starts the shell; Ctrl+J again closes it with the keyboard back in the editor.
 ctrl j; sleep 3

@@ -92,6 +92,7 @@ alive() { adb shell pidof $PKG >/dev/null; }
 # was its only caller, the picker route above replaced it, and helper_defs_check reds an include that no script sources.
 # Deleting the lib is a decision for the parent, not a side effect of this change, so it stays sourced until that call.
 . "$(dirname "$0")/lib/doc_open.inc.sh"
+. "$(dirname "$0")/lib/picker.inc.sh"   # picker_title/items/screen/settled: the picker's own facts, shared with term_f5_rows.sh
 . "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"   # text_attrs_node(): the pane's text, quote-aware, and which attribute it came from
 # THE PANE'S TEXT IS READ THROUGH lib/text_attrs.inc.sh, NOT BY A COPY OF THE NODE PATTERN. The copy that stood here
 # matched `<node [^>]*>`, which stops at the first '>' inside a quoted attribute - and a terminal screen holds shell
@@ -150,28 +151,16 @@ open_failed() { # reason
 # facts: container_save is its confirm id and exists only while it is up, "Files in <folder>" is its listing title and
 # exists only once a folder has rendered, and the size cells say what it is actually showing. None of them is a sleep
 # long enough to hope with, and exhausting the poll is a NO-SIGNAL that names the picker rather than the file.
-picker_title() { grep -o 'text="Files in [^"]*"' "$OUT/tl-open.xml" 2>/dev/null | head -1 | sed 's/text="//;s/"$//'; }
-picker_items() { grep -o 'text="[0-9.]* [kMG]*B"' "$OUT/tl-open.xml" 2>/dev/null | wc -l | tr -d ' '; }
-picker_screen() { grep -o 'text="[^"]*"' "$OUT/tl-open.xml" 2>/dev/null | sed 's/text="//;s/"$//' | head -12 | tr '\n' '/'; }
-picker_settled() { # 0 when the picker is up AND a folder listing has rendered; 1 when it never got there
-  local i
-  for i in 1 2 3 4 5 6 7 8 9 10; do
-    dump tl-open >/dev/null 2>&1
-    grep -q 'container_save' "$OUT/tl-open.xml" 2>/dev/null && [ -n "$(picker_title)" ] && return 0
-    sleep 1
-  done
-  return 1
-}
 # THE OPEN STEP IS ITS OWN ROW, because it is its own claim. When the listing arrives and the file is not in it, that is
 # a reading about the app's Open path and belongs in a row that says so; when no listing arrives, the run below has not
 # been measured and this row says which of the two happened instead of folding both into one sentence. It is written with
 # the shared res/resn emitters rather than a private echo, so the row index and every gate that reads it see the same
 # thing the ledger does.
-picker_settled || {
-  resn TERM-OPEN-PICKER "the Open picker lists a script pushed to Download" "no folder listing rendered within 10 polls of Ctrl+O: no node carried the picker's container_save id and no 'Files in <folder>' title appeared, so nothing could be tapped (app log: ${PICKLOG:-no file.picker line at all}; last screen: $(picker_screen)); tl-open.xml"
-  open_failed "the Open picker never rendered a folder listing within 10 polls of Ctrl+O, so the file was never looked for and the run below was not measured (last screen: $(picker_screen))"
+picker_settled tl-open || {
+  resn TERM-OPEN-PICKER "the Open picker lists a script pushed to Download" "no folder listing rendered within 10 polls of Ctrl+O: no node carried the picker's container_save id and no 'Files in <folder>' title appeared, so nothing could be tapped (app log: ${PICKLOG:-no file.picker line at all}; last screen: $(picker_screen tl-open)); tl-open.xml"
+  open_failed "the Open picker never rendered a folder listing within 10 polls of Ctrl+O, so the file was never looked for and the run below was not measured (last screen: $(picker_screen tl-open))"
 }
-TITLE=$(picker_title)
+TITLE=$(picker_title tl-open)
 _anr_tap_text "$OUT/tl-open.xml" '^kp_run\.sh$' || {
   # THE FALLBACK TAPS ONLY A NODE IT CAN SEE, AND NAMES WHAT IT COULD NOT DO. It used to tap 'Show roots|Open drawer|
   # Navigate up' and then '^Downloads$' with both failures swallowed by `|| true`, and the sentence it wrote said the
@@ -179,21 +168,21 @@ _anr_tap_text "$OUT/tl-open.xml" '^kp_run\.sh$' || {
   # node is `Download`, singular, and the drawer's "Show roots" does nothing when tapped.
   if [ "$TITLE" != "Files in Download" ]; then
     _anr_tap_text "$OUT/tl-open.xml" '^Download$' || {
-      resn TERM-OPEN-PICKER "the Open picker lists a script pushed to Download" "the picker was listing '$TITLE' and offers no node named Download, so the folder the fixture was pushed to could not be reached; this is about the picker's navigation and not about the file (last screen: $(picker_screen)); tl-open.xml"
-      open_failed "the picker was listing '$TITLE' and offers no node named Download, so kp_run.sh was never looked for (last screen: $(picker_screen))"
+      resn TERM-OPEN-PICKER "the Open picker lists a script pushed to Download" "the picker was listing '$TITLE' and offers no node named Download, so the folder the fixture was pushed to could not be reached; this is about the picker's navigation and not about the file (last screen: $(picker_screen tl-open)); tl-open.xml"
+      open_failed "the picker was listing '$TITLE' and offers no node named Download, so kp_run.sh was never looked for (last screen: $(picker_screen tl-open))"
     }
-    picker_settled || {
-      resn TERM-OPEN-PICKER "the Open picker lists a script pushed to Download" "after tapping Download the picker rendered no folder listing within 10 polls, so the file was never looked for (last screen: $(picker_screen)); tl-open.xml"
-      open_failed "after tapping Download the picker rendered no folder listing within 10 polls (last screen: $(picker_screen))"
+    picker_settled tl-open || {
+      resn TERM-OPEN-PICKER "the Open picker lists a script pushed to Download" "after tapping Download the picker rendered no folder listing within 10 polls, so the file was never looked for (last screen: $(picker_screen tl-open)); tl-open.xml"
+      open_failed "after tapping Download the picker rendered no folder listing within 10 polls (last screen: $(picker_screen tl-open))"
     }
-    TITLE=$(picker_title)
+    TITLE=$(picker_title tl-open)
   fi
   _anr_tap_text "$OUT/tl-open.xml" '^kp_run\.sh$' || {
-    res TERM-OPEN-PICKER "the Open picker lists a script pushed to Download" 0 "the listing arrived and reads '$TITLE' with $(picker_items) item(s), and kp_run.sh is not among them, while the file is on the device (read back after the push above); the listing is the picker's own, so this is a reading about the Open path rather than a dump that came too early (last screen: $(picker_screen))"
-    open_failed "the picker listed '$TITLE' with $(picker_items) item(s) and kp_run.sh was not among them, so the file could not be opened and the run below was not measured (last screen: $(picker_screen))"
+    res TERM-OPEN-PICKER "the Open picker lists a script pushed to Download" 0 "the listing arrived and reads '$TITLE' with $(picker_items tl-open) item(s), and kp_run.sh is not among them, while the file is on the device (read back after the push above); the listing is the picker's own, so this is a reading about the Open path rather than a dump that came too early (last screen: $(picker_screen tl-open))"
+    open_failed "the picker listed '$TITLE' with $(picker_items tl-open) item(s) and kp_run.sh was not among them, so the file could not be opened and the run below was not measured (last screen: $(picker_screen tl-open))"
   }
 }
-res TERM-OPEN-PICKER "the Open picker lists a script pushed to Download" 1 "the listing arrived and reads '$(picker_title)' with $(picker_items) item(s), and kp_run.sh was in it and was tapped (tl-open.xml)"
+res TERM-OPEN-PICKER "the Open picker lists a script pushed to Download" 1 "the listing arrived and reads '$(picker_title tl-open)' with $(picker_items tl-open) item(s), and kp_run.sh was in it and was tapped (tl-open.xml)"
 sleep 4; dump tl-open >/dev/null || open_failed "no dump after tapping kp_run.sh in the picker"
 grep -q 'kp_run\.sh' "$OUT/tl-open.xml" || open_failed "the picker was tapped but the editor shows no kp_run.sh tab (tl-open.xml)"
 # THE BUFFER IS THE ROW'S OWN OR IT IS NO MEASUREMENT. The app writes a dirty buffer back over the file it opened,
