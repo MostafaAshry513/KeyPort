@@ -2044,7 +2044,7 @@ jobs:
       - name: Pillow for the pixel measurement (INDENT-SEL-CLIPARROW reads -1 without it)
         run: python3 -m pip install --quiet pillow
 
-      - name: Run indent_sel_rows on the pinned APK
+      - name: Run save_all_rows on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ inputs.api_level || '34' }}
@@ -2191,7 +2191,7 @@ jobs:
       - name: Pillow for the pixel measurement (INDENT-SEL-CLIPARROW reads -1 without it)
         run: python3 -m pip install --quiet pillow
 
-      - name: Run indent_sel_rows on the pinned APK
+      - name: Run close_tabs_rows on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ inputs.api_level || '34' }}
@@ -2338,7 +2338,7 @@ jobs:
       - name: Pillow for the pixel measurement (INDENT-SEL-CLIPARROW reads -1 without it)
         run: python3 -m pip install --quiet pillow
 
-      - name: Run indent_sel_rows on the pinned APK
+      - name: Run term_zoom_rows on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ inputs.api_level || '34' }}
