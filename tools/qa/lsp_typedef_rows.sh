@@ -66,7 +66,14 @@ tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $x
 alive() { $ADB shell pidof $PKG >/dev/null; }
 # wait_log PATTERN SECONDS: the last matching logcat line, or non-zero after SECONDS. The rows wait for the line the app
 # writes for the thing they did, never for a guessed sleep.
-wait_log() { local pat=$1 secs=${2:-25} end=$(( $(date +%s) + secs ))
+wait_log() { local pat=$1 secs=${2:-25} end
+  # THE DEADLINE IS COMPUTED ON ITS OWN LINE, AND THAT IS THE WHOLE FIX. Written as
+  # `local pat=$1 secs=${2:-N} end=$(( $(date +%s) + secs ))` the arithmetic is expanded before `local` assigns
+  # anything, so `secs` is still unset and counts as 0: end becomes now, the loop never runs, and the wait returns
+  # "not found" in the same second it was asked. Every wait in this script then reported the app as silent while
+  # the app had answered - seen on the device as an op=typedef result=ok line in the capture beside a cell saying
+  # "no type definition at all", and reproduced on a desk box in one second.
+  end=$(( $(date +%s) + secs ))
   while [ "$(date +%s)" -lt "$end" ]; do
     if grep -q -- "$pat" "$OUT/logcat-full.txt" 2>/dev/null; then grep -- "$pat" "$OUT/logcat-full.txt" | tail -1; return 0; fi
     sleep 1

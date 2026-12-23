@@ -475,10 +475,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-FORMAT | run_f01_f22.sh | 1830 | manual | - | FM (proximity) | F14 |
 | F14-FORMAT | run_f01_f22.sh | 1832 | manual | - | FB | F14 |
 | F14-FORMAT | run_f01_f22.sh | 1834 | asserting | - | FB | F14 |
-| F14-HIGHLIGHT | lsp_highlight_rows.sh | 88 | manual | - | - | F14 |
-| F14-HIGHLIGHT | lsp_highlight_rows.sh | 102 | asserting | - | - | F14 |
-| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 89 | manual | - | - | F14 |
-| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 114 | asserting | - | - | F14 |
+| F14-HIGHLIGHT | lsp_highlight_rows.sh | 95 | manual | - | - | F14 |
+| F14-HIGHLIGHT | lsp_highlight_rows.sh | 109 | asserting | - | - | F14 |
+| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 96 | manual | - | - | F14 |
+| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 121 | asserting | - | - | F14 |
 | F14-HOVER | run_f01_f22.sh | 1775 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-HOVER | run_f01_f22.sh | 1777 | asserting | - | SAF_NAMED (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1789 | manual | - | SAF_NAMED (proximity) | F14 |
@@ -504,13 +504,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 276 | manual | - | - | F14 |
 | F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 315 | manual | - | T0 (proximity) | F14 |
 | F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 334 | asserting | - | C0 | F14 |
-| F14-TYPEDEF | lsp_typedef_rows.sh | 122 | manual | - | - | F14 |
-| F14-TYPEDEF | lsp_typedef_rows.sh | 138 | manual | - | - | F14 |
-| F14-TYPEDEF | lsp_typedef_rows.sh | 154 | asserting | - | - | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 123 | manual | - | - | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 139 | manual | - | - | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 167 | manual | - | - | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 180 | asserting | - | - | F14 |
+| F14-TYPEDEF | lsp_typedef_rows.sh | 129 | manual | - | - | F14 |
+| F14-TYPEDEF | lsp_typedef_rows.sh | 145 | manual | - | - | F14 |
+| F14-TYPEDEF | lsp_typedef_rows.sh | 161 | asserting | - | - | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 130 | manual | - | - | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 146 | manual | - | - | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 174 | manual | - | - | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 187 | asserting | - | - | F14 |
 | F15-PREVIEW | run_f01_f22.sh | 1593 | asserting | - | - | F15 |
 | F15-SNIPPET | run_f01_f22.sh | 1808 | manual | - | RDLG (proximity) | F15 |
 | F15-SNIPPET | run_f01_f22.sh | 1810 | asserting | - | RDLG (proximity) | F15 |
@@ -973,12 +973,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PANEL-ROUTE | r11a_hunk_rows.sh | 290 | manual | - | - | R11 |
 | PANEL-STAGE | r11a_hunk_rows.sh | 305 | asserting | - | - | R11 |
 | PANEL-STAGE | r11a_hunk_rows.sh | 309 | manual | - | - | R11 |
-| PARSE-NOTICE | parse_notice_rows.sh | 113 | manual | - | - | F14 |
-| PARSE-NOTICE | parse_notice_rows.sh | 128 | manual | - | - | F14 |
-| PARSE-NOTICE | parse_notice_rows.sh | 143 | asserting | - | - | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 114 | manual | - | - | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 129 | manual | - | - | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 164 | control | - | - | F14 |
+| PARSE-NOTICE | parse_notice_rows.sh | 120 | manual | - | - | F14 |
+| PARSE-NOTICE | parse_notice_rows.sh | 135 | manual | - | - | F14 |
+| PARSE-NOTICE | parse_notice_rows.sh | 150 | asserting | - | - | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 121 | manual | - | - | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 136 | manual | - | - | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 171 | control | - | - | F14 |
 | PERSIST-KILL-KIND | persist_rows.sh | 279 | manual | - | - | F20 |
 | PERSIST-KILL-KIND | persist_rows.sh | 295 | asserting | - | - | F20 |
 | PERSIST-REOPEN | persist_rows.sh | 327 | asserting | - | LSP_N | F20 |
@@ -1003,16 +1003,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PREFLIGHT | preview_scale.sh | 63 | asserting | - | - | - |
 | PREFLIGHT | preview_scale.sh | 65 | asserting | - | - | - |
 | PREREQ-SSH | run_f01_f22.sh | 1603 | asserting | - | - | - |
-| PROBLEM-NEXT | problems_rows.sh | 128 | manual | - | - | F11 |
-| PROBLEM-NEXT | problems_rows.sh | 143 | manual | - | - | F11 |
-| PROBLEM-NEXT | problems_rows.sh | 165 | asserting | - | - | F11 |
-| PROBLEM-NEXT-WRAP | problems_rows.sh | 129 | manual | - | - | F11 |
-| PROBLEM-NEXT-WRAP | problems_rows.sh | 144 | manual | - | - | F11 |
-| PROBLEM-NEXT-WRAP | problems_rows.sh | 187 | asserting | - | - | F11 |
-| PROBLEM-NONE | problems_rows.sh | 130 | manual | - | - | F11 |
-| PROBLEM-NONE | problems_rows.sh | 145 | manual | - | - | F11 |
-| PROBLEM-NONE | problems_rows.sh | 199 | manual | - | - | F11 |
-| PROBLEM-NONE | problems_rows.sh | 212 | asserting | - | - | F11 |
+| PROBLEM-NEXT | problems_rows.sh | 135 | manual | - | - | F11 |
+| PROBLEM-NEXT | problems_rows.sh | 150 | manual | - | - | F11 |
+| PROBLEM-NEXT | problems_rows.sh | 172 | asserting | - | - | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 136 | manual | - | - | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 151 | manual | - | - | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 194 | asserting | - | - | F11 |
+| PROBLEM-NONE | problems_rows.sh | 137 | manual | - | - | F11 |
+| PROBLEM-NONE | problems_rows.sh | 152 | manual | - | - | F11 |
+| PROBLEM-NONE | problems_rows.sh | 206 | manual | - | - | F11 |
+| PROBLEM-NONE | problems_rows.sh | 219 | asserting | - | - | F11 |
 | PTY0 | pty_rows.sh | 196 | asserting | - | - | F06 |
 | PTY0a | pty_rows.sh | 217 | manual | - | HN | F06 |
 | PTY0a-hw | pty_rows.sh | 220 | manual | - | HN | F06 |
@@ -1513,14 +1513,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SUB-BACK | subfolder_back_to_root.sh | 249 | asserting | - | - | R18 |
 | SUB-OPEN | subfolder_switch.sh | 232 | asserting | - | - | R18 |
 | SUB-SWITCH | subfolder_switch.sh | 254 | asserting | - | - | R18 |
-| SYMBOL-CTRL | symbol_rows.sh | 127 | manual | - | - | F03 |
-| SYMBOL-CTRL | symbol_rows.sh | 146 | manual | - | - | F03 |
-| SYMBOL-CTRL | symbol_rows.sh | 153 | control | - | - | F03 |
-| SYMBOL-CTRL | symbol_rows.sh | 201 | control | - | POSOF | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 126 | manual | - | - | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 145 | manual | - | - | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 152 | asserting | - | - | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 171 | asserting | - | - | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 134 | manual | - | - | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 153 | manual | - | - | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 160 | control | - | - | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 208 | control | - | POSOF | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 133 | manual | - | - | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 152 | manual | - | - | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 159 | asserting | - | - | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 178 | asserting | - | - | F03 |
 | T03-COLLIDE | tree_rows.sh | 130 | asserting | - | OPKG | R03 |
 | T03-COPY | tree_rows.sh | 157 | asserting | - | - | R03 |
 | T03-DEL | tree_rows.sh | 173 | asserting | - | - | R03 |
