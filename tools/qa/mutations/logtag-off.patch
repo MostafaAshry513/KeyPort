@@ -101,7 +101,7 @@ index 55d3565f..9a64d2d5 100644
      }
  
 diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
-index 6e98260e..fa47321b 100644
+index 69728b84..66a9e518 100644
 --- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
 @@ -114,7 +114,7 @@ class MainActivity : ComponentActivity() {
@@ -796,7 +796,7 @@ index 6e98260e..fa47321b 100644
                  openAt(s.uri, s.line + 1)
              }
          }
-@@ -5599,13 +5599,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5609,13 +5609,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
          if (problemsDoc !== doc) {
              scheduleLint()
              say("problems.pending", "Checking this file, press again")
@@ -812,7 +812,7 @@ index 6e98260e..fa47321b 100644
              return
          }
          val d = st.diag
-@@ -5614,7 +5614,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5624,7 +5624,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
          ed.setSelection(target, at)
          // The app's own line, for the row that measures this: which step, which problem of how many, where the caret
          // was sent and where it was. Severity is in it because "next" must not quietly skip a warning the list shows.
@@ -821,7 +821,7 @@ index 6e98260e..fa47321b 100644
          say("problems.step", "${st.ordinal} of ${st.total}: line ${d.line + 1}:${d.col + 1} ${d.message}")
      }
  
-@@ -5665,7 +5665,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5675,7 +5675,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                  // human reads it: the row that covers this case has to be able to see that git spoke, not only that a tab
                  // opened. One line, newlines folded, so a log reader can grep it.
                  val said = git?.words?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()?.replace('\n', ' ') ?: ""
@@ -830,7 +830,7 @@ index 6e98260e..fa47321b 100644
                  runOnUiThread { showText("git $title (failed).txt", body.ifBlank { "(no output)" }) }
              }
          }.start()
-@@ -5692,7 +5692,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5702,7 +5702,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                  // Debug builds only, same gate as the other diagnostics in this file. The row that covers the pushed
                  // case reads this line rather than the document's title: a title is a tab label that a narrow screen
                  // truncates, and a row that greps a truncated label would pass on a build that never said it.
@@ -839,7 +839,7 @@ index 6e98260e..fa47321b 100644
                  val title = if (pushed) "git Amend (already pushed: pushing needs --force-with-lease).txt" else "git Amend.txt"
                  runOnUiThread { showText(title, out.ifBlank { "(no output)" }) }
              } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
-@@ -5739,7 +5739,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5749,7 +5749,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                      out.contains("CONFLICT") -> "conflict"
                      else -> "refused"
                  }
@@ -848,7 +848,7 @@ index 6e98260e..fa47321b 100644
                  runOnUiThread {
                      showText("git Stash apply ($result).txt",
                          out.ifBlank { "(no output)" } +
-@@ -5774,7 +5774,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5784,7 +5784,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                  val before = git.stashEntries(root).size
                  if (!stashArm.holds(ref, listOf(entry))) {
                      stashArm.arm(ref, listOf(entry))
@@ -857,7 +857,7 @@ index 6e98260e..fa47321b 100644
                      runOnUiThread {
                          showText("git Stash drop $ref (armed).txt",
                              "$entry\n\nNothing was dropped. Run Git: Stash Drop... and choose it again to drop it.\n" +
-@@ -5786,7 +5786,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5796,7 +5796,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                  val out = git.stashDrop(root, ref)
                  val after = git.stashEntries(root).size
                  val result = if (after < before) "dropped" else "refused"
@@ -866,7 +866,7 @@ index 6e98260e..fa47321b 100644
                  runOnUiThread { showText("git Stash drop $ref ($result).txt", out.ifBlank { "(no output)" } + "\n\nStashes before: $before, after: $after.") }
              } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
          }.start()
-@@ -5813,7 +5813,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5823,7 +5823,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                      before != null && after != null && before.hash == after.hash -> "refused"
                      else -> "undone"
                  }
@@ -875,7 +875,7 @@ index 6e98260e..fa47321b 100644
                  val note = if (pushed) "\n\nThe commit this undid was already on the server. The branch is now one commit behind its upstream, and pushing it needs --force-with-lease." else ""
                  val title = "git Undo last commit ($result${if (pushed) ": was pushed" else ""}).txt"
                  runOnUiThread { showText(title, out.ifBlank { "(no output)" } + note) }
-@@ -5851,7 +5851,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5861,7 +5861,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                  val note = if (upstream != null) "\n\nThe branch tracked $upstream. Deleting it here removed the local ref only: the branch on the server is still there. Push the deletion (git push origin --delete $name) if that is what you meant." else ""
                  if (unmerged.isNotEmpty() && !branchArm.holds(name, unmerged)) {
                      branchArm.arm(name, unmerged)
@@ -884,7 +884,7 @@ index 6e98260e..fa47321b 100644
                      runOnUiThread {
                          showText("git Delete branch $name (refused: not merged).txt",
                              "git branch -d refused $name: it carries ${unmerged.size} commit(s) that are not merged into HEAD.\n\n" +
-@@ -5866,7 +5866,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -5876,7 +5876,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                  val out = git.deleteBranch(root, name, force)
                  val still = git.branchExists(root, name)
                  val result = if (still) "refused" else if (force) "deleted-force" else "deleted"
@@ -893,7 +893,7 @@ index 6e98260e..fa47321b 100644
                  runOnUiThread { showText("git Delete branch $name ($result).txt", out.ifBlank { "(no output)" } + note) }
              } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
          }.start()
-@@ -6130,7 +6130,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -6140,7 +6140,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
       */
      private fun gitBlame() {
          val path = docs.getOrNull(active)?.remote ?: run {
@@ -902,7 +902,7 @@ index 6e98260e..fa47321b 100644
              hoverText = "Blame: open a server file first"
              return
          }
-@@ -6139,19 +6139,19 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -6149,19 +6149,19 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
              try {
                  val root = repoRootOf(remoteFs.exec(toplevelCommand(path.substringBeforeLast('/'))))
                  if (root == null) {
@@ -925,7 +925,7 @@ index 6e98260e..fa47321b 100644
                          hoverText = buildString {
                              append("blame ${b.hash}  ${b.author}")
                              if (b.date.isNotEmpty()) append("  ").append(b.date)
-@@ -6160,7 +6160,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -6170,7 +6170,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                      }
                  }
              } catch (e: Throwable) {
@@ -934,7 +934,7 @@ index 6e98260e..fa47321b 100644
                  runOnUiThread { hoverText = "Blame failed: ${e.message}" }
              }
          }.start()
-@@ -6589,7 +6589,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -6599,7 +6599,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
       */
      private fun paletteCommit(where: String, i: Int) {
          val row = palRows.getOrNull(i)
@@ -943,7 +943,7 @@ index 6e98260e..fa47321b 100644
              (if (row == null) "row=<none> committed=nothing reason=no-row-at-index"
               else "row='${row.label}' committed=row"))
      }
-@@ -6598,7 +6598,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -6608,7 +6608,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
          // A HANDLER THAT IS NEVER ENTERED SAYS NOTHING, WHICH IS THE SAME SILENCE ONE LEVEL DOWN. dispatchKeyEvent logs
          // every key it is given (dpad-key) and then routes a key with focus=PALETTE here at the palette branch, so this
          // line is what tells "the activity never saw the key" from "the activity saw it and this handler did not run".
@@ -952,7 +952,7 @@ index 6e98260e..fa47321b 100644
          if (palMode == PalMode.REMOTE && remoteKey(event)) return
          val last = (palRows.size - 1).coerceAtLeast(0)
          // Ctrl+A/C/X/V on the query itself. These are the only Ctrl chords the palette owns besides Ctrl+P and
-@@ -6688,7 +6688,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -6698,7 +6698,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
              b.requestFocus()
              imm?.restartInput(b)
              bridgeIme = true   // the overlay's own keyboard: not the user's editor/terminal IME state
@@ -961,7 +961,7 @@ index 6e98260e..fa47321b 100644
              b.post { imm?.showSoftInput(b, 0) }
          } else if (b.hasFocus() && (focus == Focus.EDITOR || focus == Focus.TERMINAL)) {
              // bridgeIme stays set: the bridge's show animation can still be in flight and its end must stay
-@@ -7073,7 +7073,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -7083,7 +7083,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
          // it throws SecurityException - and this line sat before the guard that shows "No permission", so the instrument
          // crashed the Activity for exactly the case that guard exists for (S11Test, scratch build). A log line is not
          // free: anything that calls a function rather than formatting values has to be wrapped or moved after the guards.
@@ -970,7 +970,7 @@ index 6e98260e..fa47321b 100644
          showEditorColumn()      // a document the user asked for has to be visible, terminal or not
          closeOverlaySidebar()   // phone widths: the floating sidebar covers the status bar, so any file open closes it
          val existing = docs.indexOfFirst { it.uri == uri }
-@@ -7129,10 +7129,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -7139,10 +7139,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                      pr.policy.takeIf { it.mode != FileMode.NORMAL }?.let { toast(it.reason) }
                  }
              } catch (e: SecurityException) {
@@ -983,7 +983,7 @@ index 6e98260e..fa47321b 100644
                  runOnUiThread { openFailed("Open failed: ${e.message ?: e.javaClass.simpleName}", uri, e) }
              }
          }.start()
-@@ -7187,12 +7187,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -7197,12 +7197,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
          val (saving, skipped) = SaveAll.count(final)
          val wasActive = active
          docs.forEachIndexed { i, d ->
@@ -998,7 +998,7 @@ index 6e98260e..fa47321b 100644
          toast(SaveAll.summary(saving, skipped))
      }
  
-@@ -7451,7 +7451,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -7461,7 +7461,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                          // after a restart; an older store has none and restores as UTF-8, as it always did.
                          it.enc = HotStore.restoredEncoding(meta, eols[e.id])
                          // Debug builds only: the restore rows read this line to know which branch ran.
@@ -1007,7 +1007,7 @@ index 6e98260e..fa47321b 100644
                          if (it.remote != null) { /* a server file that happens to be named settings.json is not the app settings */ } else if (e.name == "settings.json") it.isSettings = true else if (e.name == "keybindings.json") it.isKeys = true
                          // A restored copy that equals the file on disk is not an unsaved change.
                          val disk = if (it.isKeys) (if (keysFile.exists()) keysFile.readText() else "[\n]\n") else if (it.isSettings && settingsFile.exists()) settingsFile.readText() else null
-@@ -7459,7 +7459,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -7469,7 +7469,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                      })
                  } else {
                      val k = loaded.indexOfFirst { it.uri?.toString() == e.uri }
@@ -1016,7 +1016,7 @@ index 6e98260e..fa47321b 100644
                          // The unsaved buffer keeps the encoding hot exit stored. The file on disk is what the tab will
                          // overwrite, not what it is: re-detecting it here made a UTF-16LE tab come back as whatever the
                          // file had been rewritten to, and save in that instead. An older store has no charset and keeps
-@@ -7472,7 +7472,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -7482,7 +7482,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                          // treat the other app's bytes as its own baseline and overwrite them without a word.
                          it.contentHash = metas[e.id]?.hash; it.contentSize = metas[e.id]?.size ?: 0 } }
                      else {
@@ -1025,7 +1025,7 @@ index 6e98260e..fa47321b 100644
                          unavailable.add(e.name)
                      }
                  }
-@@ -7575,7 +7575,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -7585,7 +7585,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
          // the app, and the line said dialogs=0 truthfully: those windows are not tracked here and cannot be. A field that
          // answers a narrower question than its name suggests is how a reader concludes the opposite of what it says, so
          // the field now says what it counts.
@@ -1034,7 +1034,7 @@ index 6e98260e..fa47321b 100644
      }
  
      /**
-@@ -7588,10 +7588,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -7598,10 +7598,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      private fun showTrackedDialog(name: String, dlg: android.app.AlertDialog) {
          dlg.setOnDismissListener {
              dialogsUp = (dialogsUp - 1).coerceAtLeast(0)
@@ -1047,7 +1047,7 @@ index 6e98260e..fa47321b 100644
          dlg.show()
      }
  
-@@ -7611,7 +7611,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -7621,7 +7621,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
          if (restoredPickerFlags) {
              restoredPickerFlags = false
              if (folderPickerOpen || filePickerOpen || savePickerOpen) {
@@ -1056,7 +1056,7 @@ index 6e98260e..fa47321b 100644
                  folderPickerOpen = false
                  filePickerOpen = false
                  savePickerOpen = false
-@@ -7620,7 +7620,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+@@ -7630,7 +7630,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
          if (pickerSawStop) {
              pickerSawStop = false
              if (folderPickerOpen || filePickerOpen || savePickerOpen) {

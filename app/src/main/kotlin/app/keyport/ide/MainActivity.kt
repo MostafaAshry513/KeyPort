@@ -5571,10 +5571,20 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * client knows whether it ever sent this document.
      */
     private fun sayNoAnswer(cl: LspClient, doc: Doc, uri: String, id: String, plain: String) {
-        val parse = Problems.parseError(if (problemsDoc === doc) problems else emptyList())
-        if (parse != null) { say("lsp.parse", "This file does not parse: line " + (parse.line + 1) + ": " + parse.message); return }
-        if (!cl.isOpen(uri)) { say("lsp.notsent", "No answer: the language server was not given this document"); return }
-        say(id, plain)
+        // THE SENTENCE HAS TO BE ABOUT THE BUFFER AS IT IS NOW, NOT AS THE LAST CHECKER RUN LEFT IT. The tab's list is
+        // written by the debounced checker 800 ms after an edit, so a half-typed file asked about immediately still
+        // carried the clean list from before the keystroke - and the user was told "No definition found" about a file
+        // that does not parse, which is the wrong thing to say about their own code and reads as the tool not seeing it.
+        // The cached list is used when it belongs to this document; when it carries no parse error, the current text is
+        // checked once here. Every path that reaches this function is already off the UI thread, and the check only runs
+        // for an answer that came back empty, which is the rare case.
+        val cached = if (problemsDoc === doc) problems else emptyList()
+        val d = NoAnswer.decide(cached, cl.isOpen(uri)) { Diagnostics.check(doc.content.toString(), doc.scope) }
+        when (d.kind) {
+            NoAnswer.Kind.PARSE -> say("lsp.parse", "This file does not parse: line " + ((d.parse?.line ?: 0) + 1) + ": " + (d.parse?.message ?: ""))
+            NoAnswer.Kind.NOT_SENT -> say("lsp.notsent", "No answer: the language server was not given this document")
+            NoAnswer.Kind.PLAIN -> say(id, plain)
+        }
     }
 
     /**
