@@ -117,3 +117,17 @@ Writing NO-SIGNAL (or PASS/FAIL) inside a clause's prose makes `doc_citations` r
 script emits, and `derived_tables` then refuses every table until the sentence is reworded. A clause that
 talks about a verdict says "the row reports no signal" or names the id in brackets instead. Hit by dev D's
 MD-SNIPPET-FIXTURE clause, 2026-12-21.
+
+## A patch regenerated into the file it patches writes a hunk against itself
+
+`git diff > tools/qa/mutations/logtag-off.patch` truncates the target before `git diff` reads the tree, so the diff
+contains a hunk for the patch file being emptied and `git apply --check` then refuses it. Write to `/tmp` and `cp`:
+`git diff > /tmp/x.patch && cp /tmp/x.patch tools/qa/mutations/...`. Hit twice on 2026-12-22, and the first time it cost
+a whole prepush pass before the reason was read.
+
+## After a scripted substitution, grep the result for the text you replaced
+
+A `sed`/`python` rewrite over a tree is a textual edit, not a semantic one: on 2026-12-22 a substitution meant to
+parameterise a server account also rewrote the word inside a comment, and on 2026-12-22/23 three of QA's replacements
+changed something they did not intend. `grep -rn '<old text>'` on the applied tree and reading every match is the check;
+a match in a comment or a literal string is a question for whoever owns the patch, not a local fix.
