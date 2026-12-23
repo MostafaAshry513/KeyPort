@@ -43,36 +43,70 @@ cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 key()   { $ADB shell input keyevent "${K[$1]}"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+# A DUMP THAT IS PROVEN TO BE THIS ATTEMPT'S. uiautomator writes /sdcard/u.xml and fails without saying so when it cannot
+# get an idle state; the file from the previous dump then survives, so a reader that simply cats it re-reads the same stale
+# screen for every poll of a wait loop. That is how the highlight guard failed on 01937d56 while later dumps in the same run
+# carried the text it was looking for. The device file is removed first, the copy is kept only when it is a real hierarchy,
+# and a failed dump therefore yields nothing rather than the last screen that worked.
+dump()  { local tag=$1; $ADB shell rm -f /sdcard/u.xml >/dev/null 2>&1
+  $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
+  rm -f "$OUT/$tag.xml" 2>/dev/null
+  $ADB exec-out cat /sdcard/u.xml > "$OUT/$tag.xml" 2>/dev/null
+  grep -q '<hierarchy' "$OUT/$tag.xml" 2>/dev/null || { rm -f "$OUT/$tag.xml" 2>/dev/null; return 1; }
+  cat "$OUT/$tag.xml"; }
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
-tap_text() { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+tap_text() { dump "$1" >/dev/null 2>&1 || return 1
   text_attrs_center "$OUT/$1.xml" "$2"; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
 
-# tab_is TAG NAME MARK [SECONDS]: the file this row is about to measure is the file on screen. Prints a sentence and
-# returns 1 when it is not. A tap on a tree row is not proof that its file came to the front: a restored tab keeps its own
-# name in the strip and its own text in the editor, so the caret would move inside the wrong file and every answer below
-# would be about that file. The load-bearing half is the editor's own text - a string only the fixture carries, which no
-# other file this project holds has, so the tab strip naming the file cannot satisfy it on its own.
+# tab_is TAG NAME MARK [SECONDS] [FO0] [switch]: the file this row is about to measure is the file on screen. Prints a
+# sentence and returns 1 when it is not, and writes the signal that answered - and how many dumps it took - to
+# $OUT/tab-signal.txt and $OUT/tab-dumps.txt for the row's cell.
 #
-# IT WAITS, BECAUSE ONE DUMP IS A RACE. The first version sampled the screen once, five seconds after the tap, and on
-# f17aee25 it read a dump carrying every .py name in the tree and not app.py's own line - while the same run went on to
-# rename at uri=.../app.py caret0=2:6, so the file had opened and the dump had caught the tab before its text was on
-# screen. A guard that cannot tell "not yet" from "the wrong file" repeats the defect it exists to catch, one layer up, so
-# this one polls for the mark and decides only when the deadline passes. On failure it prints the longest text the dump
-# carries, which is the editor's own text: that is what says which file the row was actually looking at.
+# WHY A TAP IS NOT PROOF. A restored tab keeps its own name in the strip and its own text in the editor, so the caret would
+# move inside the wrong file and every answer below would be about that file.
+#
+# TWO SIGNALS, AND THE STRONGER ONE WINS WHEREVER IT EXISTS. The editor's own text, with a mark only that fixture carries,
+# is the proof that the fixture's bytes are on screen: the tab strip naming the file cannot satisfy it. The fallback is the
+# app's own open line, `file.open name=<file>`, written in openUri() as "the app's own answer to 'open this'", and it can
+# still go red because a wrong file never logs its name. The fallback exists because a dump can be wrong in two ways that
+# have both been measured: the file it is read from survives a failed uiautomator run, so a poll can read the previous
+# screen, and the buffer itself can be dirty from a stray keystroke - on 01937d56 a single 'x' typed into the app turned
+# `only_once` into `oxnly_` and every dump carried that, across installs, while the file on disk was clean. A mark that is
+# not found therefore cannot, on its own, say "the wrong file": it says "not this text". FO0 is the count of open lines
+# taken BEFORE the tap, so a line that was already in the capture cannot satisfy the guard.
+#
+# IT WAITS, AND EACH POLL IS A FRESH CAPTURE. The first version sampled once, five seconds after the tap, and on f17aee25 it
+# read a dump carrying every .py name in the tree and not app.py's own line while the same run renamed at uri=.../app.py.
+# The second version polled but read whatever dump() left behind, so a failed capture re-read the same screen for 15 s. The
+# count of dumps it took, and which one answered, is printed in the cell.
 #
 # The mark is grepped out of the raw dump, so it must carry no character the XML escapes: a quote arrives as &quot;.
+tabsig() { cat "$OUT/tab-signal.txt" 2>/dev/null || true; }
+tabdumps() { cat "$OUT/tab-dumps.txt" 2>/dev/null || true; }
 tab_is() {
-  local tag=$1 want=$2 mark=$3 secs=${4:-15} end names shown
+  local tag=$1 want=$2 mark=$3 secs=${4:-15} fo0=${5:-0} sw=${6:-0} end node nodetext names shown fcount last n=0
+  : > "$OUT/tab-signal.txt"; : > "$OUT/tab-dumps.txt"
   end=$(( $(date +%s) + secs ))
   while :; do
+    n=$((n + 1))
     texts "$tag" >/dev/null 2>&1
-    grep -qF -- "$mark" "$OUT/$tag.xml" 2>/dev/null && return 0
+    node=$(grep -o '<node[^>]*CodeEditor[^>]*>' "$OUT/$tag.xml" 2>/dev/null | head -1)
+    nodetext=$(printf '%s' "$node" | grep -o 'text="[^"]*"' | head -1 | sed 's/^text="//;s/"$//')
+    if [ -n "$nodetext" ]; then
+      grep -qF -- "$mark" "$OUT/$tag.xml" 2>/dev/null && { printf 'text' > "$OUT/tab-signal.txt"; printf '%s' "$n" > "$OUT/tab-dumps.txt"; return 0; }
+    elif [ "$sw" = 0 ]; then
+      fcount=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true); fcount=${fcount:-0}
+      if [ "$fcount" -gt "$fo0" ]; then
+        last=$(grep 'file.open name=' "$OUT/logcat-full.txt" | tail -1)
+        case "$last" in *"file.open name=$want"*) printf 'file.open' > "$OUT/tab-signal.txt"; printf '%s' "$n" > "$OUT/tab-dumps.txt"; return 0 ;; esac
+      fi
+    fi
     [ "$(date +%s)" -ge "$end" ] && break
     sleep 1.5
   done
+  printf '%s' "$n" > "$OUT/tab-dumps.txt"
   names=$(texts "$tag" 2>/dev/null | grep -oE '[A-Za-z0-9_.-]+\.py' | sort -u | paste -sd, -)
   shown=$(python3 - "$OUT/$tag.xml" <<'PYX'
 import html, re, sys
@@ -80,19 +114,26 @@ try:
     x = open(sys.argv[1], errors='ignore').read()
 except OSError:
     print(''); raise SystemExit
-best = ''
-for m in re.finditer(r' text="([^"]*)"', x):
-    t = html.unescape(m.group(1))
-    if len(t) > len(best):
-        best = t
-print(best.replace('\n', '\u23ce')[:120])
+m = re.search(r'<node[^>]*CodeEditor[^>]*>', x)
+t = re.search(r' text="([^"]*)"', m.group(0)) if m else None
+print(html.unescape(t.group(1)).replace('\n', '\u23ce')[:120] if t else '')
 PYX
 )
-  if ! grep -qF "text=\"$want\"" "$OUT/$tag.xml" 2>/dev/null; then
-    printf 'the tab for %s is not in the dump at all after %ss (the .py names it carries: %s)' "$want" "$secs" "${names:-none}"
+  if [ -n "$shown" ]; then
+    printf 'the editor text after %s dumps in %ss reads "%s" and does not carry %s, which only %s has (the .py names the dump carries: %s)' "$n" "$secs" "$shown" "'$mark'" "$want" "${names:-none}"
     return 1
   fi
-  printf 'the editor is not showing %s after %ss: no text carries %s, which only that file has; the longest text on screen reads "%s" (the .py names the dump carries: %s)' "$want" "$secs" "'$mark'" "${shown:-nothing}" "${names:-none}"
+  if [ "$sw" = 1 ]; then
+    printf 'no identity signal after %s dumps in %ss: the dump carries no editor text node and a tab switch logs no file.open line, so this row cannot say which tab is in front (the .py names the dump carries: %s)' "$n" "$secs" "${names:-none}"
+    return 1
+  fi
+  fcount=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true); fcount=${fcount:-0}
+  if [ "$fcount" -eq 0 ]; then
+    printf 'neither signal names a file after %s dumps in %ss: the dump carries no editor text node and the capture holds no file.open line at all in this window, so the app open was never logged (the .py names the dump carries: %s)' "$n" "$secs" "${names:-none}"
+    return 1
+  fi
+  last=$(grep 'file.open name=' "$OUT/logcat-full.txt" | tail -1)
+  printf 'the tap did not open %s after %s dumps in %ss: the editor text node is empty and the capture has no new file.open line for it - the last one reads "%s" (the .py names the dump carries: %s)' "$want" "$n" "$secs" "$last" "${names:-none}"
   return 1
 }
 alive() { $ADB shell pidof $PKG >/dev/null; }
@@ -146,8 +187,9 @@ fi
 # ===== F14-HIGHLIGHT =====
 # The caret goes to 'greet' on line 1 ('def greet(name):'): a selection over the word, collapsed, leaves the caret
 # inside it. The row waits for the line the app writes for THIS word and reads the count from it.
+TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
 tapt f '^ *hl\.py$'; sleep 5; shot f14-hl-open
-TABWHY=$(tab_is tabchk-hl hl.py 'only_once = 1')
+TABWHY=$(tab_is tabchk-hl hl.py 'only_once = 1' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened hl.py: ${TABWHY} - so nothing below was measured"
   resn F14-HIGHLIGHT "the identifier under the caret is highlighted where else it appears, and the count follows the word" "$WHY"
@@ -158,8 +200,19 @@ $ADB shell input keyevent ${K[home]}; sleep 1                # Home
 for i in 1 2 3 4 5; do $ADB shell input keycombination $SHIFT ${K[right]}; sleep 0.2; done   # Shift+Right: select 'greet'
 $ADB shell input keyevent ${K[right]}; sleep 1               # Right: collapse, caret inside the word
 LG=$(wait_log 'word=greet' 20); W1=$?
+# lspLogEnabled GATES EVERY id= LINE, AND IT IS FLAG_DEBUGGABLE - these rows run app-debug.apk, so it is on, but a build
+# that is not debuggable writes nothing at all and an absent highlight.ranges would then be "I did not look", not "nothing
+# happened". Any id= line in the window proves the log was live; without one, this row cannot be red about the app.
+LSP_LOG_ON=$(grep -c 'id=' "$OUT/logcat-full.txt" 2>/dev/null || true); LSP_LOG_ON=${LSP_LOG_ON:-0}
+if [ "$W1" != 0 ] && [ "$LSP_LOG_ON" -eq 0 ]; then
+  WHY="the app wrote no id= line at all in this window, so lspLogEnabled was off (it is FLAG_DEBUGGABLE and these rows run app-debug.apk) and the absence of highlight.ranges is the instrument not looking, not the app not answering"
+  resn F14-HIGHLIGHT "the identifier under the caret is highlighted where else it appears, and the count follows the word" "$WHY"
+  resn F14-HIGHLIGHT-CONTROL "a name that appears once answers one range after a name that answered three" "$WHY"
+  resm F14-HIGHLIGHT-DRAWN "the ranges are drawn as a wash behind the text" 1 "not judged: the answer was never asserted, so there was nothing to judge a frame against"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 shot f14-hl-greet
-res F14-HIGHLIGHT "the identifier under the caret is highlighted where else it appears: with the caret on 'greet' (three occurrences in this file) the app logged highlight.ranges for that word carrying the server's three ranges ($LG), and the wash is in f14-hl-greet.png" $([ "$W1" = 0 ] && echo "$LG" | grep -q 'ranges=3 word=greet' && echo 1 || echo 0) "the id=highlight.ranges line the row waited for, with its count, and the editor screenshot; f14-hl-greet.png"
+res F14-HIGHLIGHT "the identifier under the caret is asked about and answered: with the caret on 'greet' (three occurrences in this file) the app's own buffer held 'greet' at that position and the server answered three ranges for it - one id=highlight.ranges line carrying both, so the word comes from the buffer and the count from the server ($LG). The painting is a separate MANUAL cell: no dump in this tree can show a wash" $([ "$W1" = 0 ] && echo "$LG" | grep -q 'ranges=3 word=greet' && echo 1 || echo 0) "the id=highlight.ranges line with the word from the buffer and the server's count, written only when lspLogEnabled is on (FLAG_DEBUGGABLE, $LSP_LOG_ON id= line(s) in this window); f14-hl-greet.png; tab identity: $(tabsig) in $(tabdumps) dump(s)"
 
 # ===== F14-HIGHLIGHT-CONTROL =====
 # A name that appears once. The server still reports the caret's own occurrence, so the answer is ONE range and not zero
@@ -171,7 +224,14 @@ $ADB shell input keyevent ${K[home]}; sleep 1
 $ADB shell input keyevent ${K[right]}; sleep 1
 L2=$(wait_log 'word=only_once' 20); W2=$?
 shot f14-hl-once
-res F14-HIGHLIGHT-CONTROL "a name that appears once answers one range after a name that answered three: greet answered three ranges, then only_once answered one ($L2), so a build that paints everything, paints nothing, or never clears the previous word cannot satisfy both" $([ "$W1" = 0 ] && [ "$W2" = 0 ] && echo "$LG" | grep -q 'ranges=3 word=greet' && echo "$L2" | grep -q 'ranges=1 word=only_once' && echo 1 || echo 0) "the two id=highlight.ranges lines in order, and the editor screenshot after the caret moved; f14-hl-once.png"
+res F14-HIGHLIGHT-CONTROL "a name that appears once answers one range after a name that answered three: the buffer held 'greet' and the server answered three ranges, then the buffer held 'only_once' and the server answered one ($L2), so a build that answers everything, answers nothing, or reuses the previous word cannot satisfy both" $([ "$W1" = 0 ] && [ "$W2" = 0 ] && echo "$LG" | grep -q 'ranges=3 word=greet' && echo "$L2" | grep -q 'ranges=1 word=only_once' && echo 1 || echo 0) "the two id=highlight.ranges lines in order, and the editor screenshot after the caret moved; f14-hl-once.png; tab identity: $(tabsig) in $(tabdumps) dump(s)"
+
+# ===== F14-HIGHLIGHT-DRAWN =====
+# THE ANSWER IS PROVABLE TODAY; THE PAINTING IS NOT. The row above asserts, from the app's own line, that the buffer held the
+# word and the server answered three ranges. Nothing in this tree can assert that those ranges were DRAWN: a range is a view
+# field, and a dump carries text, not a wash - there is no node for it to appear in, on any build. This cell is MANUAL for
+# that reason: not NO-SIGNAL, because the answer was measured, and not FAIL, because the painting was not judged.
+resm F14-HIGHLIGHT-DRAWN "the three ranges are drawn as a wash behind the text: in f14-hl-greet.png 'greet' on lines 1, 4 and 5 carries a background wash and no other word does, and f14-hl-once.png shows a single washed word after the caret moved - a frame a person judges, because a range is a view field and no dump carries a wash" 1 "f14-hl-greet.png and f14-hl-once.png (judged by eye), with the id=highlight.ranges lines the two cells above asserted"
 
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null
