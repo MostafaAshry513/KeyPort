@@ -4602,6 +4602,27 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun stagedFileOf(uri: String): java.io.File? =
         try { java.io.File(java.net.URI(uri)) } catch (_: Throwable) { null }
 
+    /**
+     * The project folder as a path the language server can be given as its workspace root, or null.
+     *
+     * WHY THE SERVER NEEDS ONE. Without a root it can only see the document it was handed, so a cross-file rename answers
+     * with edits for that file alone: measured against the real server (python-lsp-server 1.15.0), a staged document with
+     * no rootUri and the server's cwd outside the project came back `files=1` - the staged copy - while the same document
+     * with rootUri = the project folder came back `files=3`: the real app.py, the real lib.py and the staged copy. That is
+     * the `edits=1` the rename row measured while lib.py's bytes never moved.
+     *
+     * The mapping is the one this app already uses in the other direction (treeUriForPath): shared storage names its
+     * volume "primary", so /storage/emulated/0/Documents/kpproj is primary:Documents/kpproj. A root on another volume or
+     * behind a provider that does not answer to that rule gets null, because a wrong root is worse than none - it would
+     * resolve a rename against a project that is not the one on screen and write files the user is not looking at.
+     */
+    private fun lspRootPath(): String? {
+        val id = workspace?.rootDocId ?: return null
+        if (id.startsWith("/")) return id.trimEnd('/')                                  // opened by path
+        if (id.startsWith("primary:")) return "/storage/emulated/0/" + id.removePrefix("primary:").trimEnd('/')
+        return null
+    }
+
     private companion object {
         /**
          * Process-wide, deliberately not an instance field. A recreated activity would otherwise clear the staging root a
@@ -4682,8 +4703,24 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     ))
 
     /** One shared pylsp client; created once, restarted if it died. */
+    /** The root the live client was created with, so a folder change can be seen rather than silently kept. */
+    private var lspRootUri: String? = null
+
+    /** One shared pylsp client; created once, restarted if it died, restarted again if the project folder changed. */
     private fun ensureLsp(): LspClient? = synchronized(lspLock) {
-        lsp?.let { if (it.isRunning) return it }
+        val root = lspRootPath()?.let { "file://" + it }
+        lsp?.let { if (it.isRunning && root == lspRootUri) return it }
+        // A STALE ROOT IS A SILENT WRONG ANSWER. After opening a different folder, every cross-file rename would resolve
+        // against the old project and write files the user is not looking at, so a changed root stops the client and the
+        // next request starts one on the new root. Folder changes are rare and a cold start is cheap; a wrong write is not.
+        if (lsp != null && root != lspRootUri) {
+            android.util.Log.i("KeyPort", "lsp: root changed, restarting client root=${root ?: "none"} was=${lspRootUri ?: "none"}")
+            runCatching { lsp?.stop() }
+            lsp = null
+            lspOpen.clear()
+            lspVersions.clear()
+        }
+        lspRootUri = root
         lspOpen.clear()
         // NOT HERE. The staging root used to be cleared at this line, on the reasoning that a crash leaves copies behind
         // and they are only ever read by the server for an open document. But this is the FIRST-REQUEST path: a document
@@ -4698,7 +4735,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 if (!com.chaquo.python.Python.isStarted()) com.chaquo.python.Python.start(com.chaquo.python.android.AndroidPlatform(applicationContext))
             }
             com.chaquo.python.Python.getInstance().getModule("keyport_pylsp").callAttr("serve", port)
-        }, requestTimeoutMs = 15_000, initializationOptions = PYTHON_LSP_OPTIONS)
+        }, rootUri = root, requestTimeoutMs = 15_000, initializationOptions = PYTHON_LSP_OPTIONS)
         c.onDisconnected = { synchronized(lspLock) { lspOpen.clear(); if (lsp === c) lsp = null } }
         if (!c.start()) { android.util.Log.e("KeyPort", "lsp: start failed"); runOnUiThread { toast("Python language server did not start") }; return null }
         android.util.Log.i("KeyPort", "lsp: ready")
@@ -5170,10 +5207,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 class Pending(val uri: String, val label: String, val old: ByteArray, val new: ByteArray)
                 val pending = ArrayList<Pending>()
                 val skips = ArrayList<Pair<String, ProjectReplace.Skip>>()
+                // THE OPEN DOCUMENT IS NOT WRITTEN BEHIND THE USER. With a workspace root the server names the REAL path of
+                // the file on screen as well as the staged copy it was given, so its edits would land on disk while the tab
+                // still says unsaved - "the file I am looking at changed without me saving" is the worst outcome a rename
+                // can have, and it would happen on a buffer replace that had not yet marked the tab dirty.
+                val openReal = doc.uri?.toString()
                 for (u in plan.otherFiles) {
                     val label = u.substringAfterLast('/')
                     try {
                         val parsed = Uri.parse(u)
+                        if (openReal != null && u == openReal) { logSaid("rename.skip", "file=$label reason=open-document path=$u"); continue }
                         val dirtyOpen = runOnUiThreadResult { docs.any { d -> d.dirty && d.uri?.toString() == u } }
                         if (dirtyOpen) { skips.add(label to ProjectReplace.Skip.UNSAVED); continue }
                         val raw = contentResolver.openInputStream(parsed)?.use { readLimited(it, ProjectReplace.MAX_FILE_BYTES) }
@@ -5201,6 +5244,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                         if (os == null) { skips.add(p.label to ProjectReplace.Skip.WRITE_FAILED); continue }
                         os.use { it.write(p.new) }
                         entries.add(ReplaceUndo.Entry(false, p.uri, p.label, p.old, p.new))
+                        // WHICH PATH EACH EDIT LANDED ON, so a run can tell "wrote the real file" from "wrote the staged
+                        // copy" without inferring it from bytes.
+                        logSaid("rename.write", "file=" + p.label + " path=" + p.uri + " bytes=" + p.new.size)
                         written.add(p.label)
                         refresh.add(p.uri to EncodingTools.decode(p.new).text)
                     } catch (e: Throwable) { skips.add(p.label to ProjectReplace.Skip.WRITE_FAILED) }
