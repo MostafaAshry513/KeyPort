@@ -1244,3 +1244,29 @@ index ea9d73aa..0aca4873 100644
          }
          return out.sortedWith(compareBy({ !it.isDir }, { it.name.lowercase() }))
      }
+diff --git a/sora-editor/src/main/java/io/github/rosemoe/sora/widget/component/EditorAutoCompletion.java b/sora-editor/src/main/java/io/github/rosemoe/sora/widget/component/EditorAutoCompletion.java
+index 7feac818..6ffcdeae 100644
+--- a/sora-editor/src/main/java/io/github/rosemoe/sora/widget/component/EditorAutoCompletion.java
++++ b/sora-editor/src/main/java/io/github/rosemoe/sora/widget/component/EditorAutoCompletion.java
+@@ -532,7 +532,7 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
+                 + (settled ? "" : " childY=" + childY + " childH=" + childH) + tail;
+         if (!msg.equals(lastPosLog)) {
+             lastPosLog = msg;
+-            android.util.Log.i("KeyPort", msg);
++            android.util.Log.i("KPort", msg);
+         }
+     }
+ 
+@@ -659,10 +659,10 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
+         requestHide = System.currentTimeMillis();
+         if (wasShowing) {
+             hideCount++;
+-            android.util.Log.i("KeyPort", "popup-hide n=" + hideCount + " reason=" + reason + " selection=" + currentSelection);
++            android.util.Log.i("KPort", "popup-hide n=" + hideCount + " reason=" + reason + " selection=" + currentSelection);
+         } else if (!reason.equals(lastHideWhenHidden)) {
+             lastHideWhenHidden = reason;
+-            android.util.Log.i("KeyPort", "popup-hide-notshowing reason=" + reason);
++            android.util.Log.i("KPort", "popup-hide-notshowing reason=" + reason);
+         }
+     }
+ 
