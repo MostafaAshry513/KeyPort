@@ -135,7 +135,16 @@ AFTER=$(grep -c 'keymap run=' "$OUT/logcat-full.txt" 2>/dev/null)
 GOT=$(rd tc5.txt)
 DELTA=$(( ${AFTER:-0} - ${BASE:-0} ))
 COPYC=$(grep -c 'keymap run=edit.copy' "$OUT/logcat-full.txt" 2>/dev/null)
+# A DEAD CAPTURE IS NOT A QUIET KEYMAP. Both counts this row's verdict reads come out of logcat-full.txt through a
+# command that tolerates a missing file, so a capture that never wrote a line gives DELTA=0 and COPYC=0 - and the row
+# then PASSES on "no command runs" measured from a log that never ran, while the trap file still proves the interrupt
+# arrived. The two halves are separated here: the trap file is a fact about the shell, the counts are facts about the
+# instrument, and the instrument has to have been running before its zero means anything.
+if [ ! -s "$OUT/logcat-full.txt" ]; then
+  resn TERMCHORD-CTRLC "Ctrl+C with the terminal focused is the shell's, not the app's: the interrupt is delivered and no command runs" "the logcat capture wrote nothing to logcat-full.txt, so the 'no command runs' half of this row was not measured: the shell's trap wrote '${GOT:-nothing}' to /sdcard/Download/tc5.txt and that is the interrupt arriving, but no keymap line could be read, and a zero here would mean the instrument did not run rather than that the app ran nothing"
+else
 res TERMCHORD-CTRLC "Ctrl+C with the terminal focused is the shell's, not the app's: the interrupt is delivered and no command runs ('${GOT:-nothing}', expect KPSIGINT from the shell's own trap; keymap lines from the key: ${DELTA}, of which edit.copy: ${COPYC:-0})" $([ "$GOT" = KPSIGINT ] && [ "$DELTA" = 0 ] && [ "${COPYC:-0}" = 0 ] && echo 1 || echo 0) "/sdcard/Download/tc5.txt"
+fi
 
 # TERMCHORD-E: Ctrl+Shift+E focuses the explorer (with no workspace open it raises the folder picker instead).
 catfile tc4.txt
