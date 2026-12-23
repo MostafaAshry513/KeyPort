@@ -14,10 +14,15 @@
 # "carried reds:" with its reason, so the diff says why the list moved rather than only that it did. A carried red that is
 # not named in the pushed commit becomes a red nobody remembers.
 #
-# FORMAT: <subject name><TAB><reason token the failure output must contain>
+# FORMAT: <subject name><TAB><have> against <want><TAB><reason token the failure output must contain>
+#
+# THE NUMBERS ARE PART OF THE CARRY, added 2026-12-23. Without them the carry said "this check is red for
+# this reason" and a check whose overrun grew from 64 to 70 was still carried - an old name wearing a new,
+# bigger failure. A two-field line still loads (prepush accepts it) and carries by reason only, which cannot
+# carry a numeric overrun at all; both ratchet checks now read this file themselves and compare the number.
 # THE OWNERS, so a reader knows who to ask rather than guessing:
 #   declaration check, step declarations   QA - the two-grammar population batch
 #   lib closure check                      the fixer - census entry #2, the exists() probe-payload false positives
 #   control leg subjects                   the fixer - one defect in 37 entries, an instrument subject
-plain emitter copies on a budget	the budget is behind
-evidence windows	the ratchet is behind
+plain emitter copies on a budget	64 against 59	the budget is behind
+evidence windows	75 against 67	the ratchet is behind

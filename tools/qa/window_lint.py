@@ -62,8 +62,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from control_assert import allowance_until  # noqa: E402  - the row allowances' own date rule, not a second copy
+import carried_red  # noqa: E402  - the carried-red reader both ratchet checks share
 BASELINE = os.path.join(HERE, "window_baseline.txt")
 NODE_BASELINE = os.path.join(HERE, "node_reader_baseline.txt")
+# The host_all subject name, which is the key the carried list uses.
+SUBJECT = "evidence windows"
 NODE_COPY = re.compile(r"<node \[\^>\]\*>")
 NODE_READER = os.path.join("lib", "text_attrs.inc.sh")
 
@@ -570,7 +573,26 @@ def main():
                   "wrap the call in _expected_red()" % len(leaked))
             return 1
         return rc
-    return run(a.root, a.baseline, a.list, a.node_baseline)
+    # THE CHECK ITSELF SAYS WHEN ITS RED IS A CARRIED DEBT, and it says it with the numbers it just printed. The
+    # subject runs `--self-test && window_lint.py`, so the self-test path above is untouched: the carry only decides the
+    # verdict of a run against the tree, which is the one a gate reads.
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = run(a.root, a.baseline, a.list, a.node_baseline)
+    out = buf.getvalue()
+    findings = [l for l in out.splitlines() if l.startswith("::error")]
+    if rc and findings:
+        ok, sentence = carried_red.decision(SUBJECT, findings, carried_red.numbers_from(findings))
+        if ok:
+            # The markers are neutralised on the way out: a carried red is not a failure of this run, and publishing it
+            # as a workflow command would put a failure annotation on a green job - the defect of run 51046708935.
+            print(out.replace("::error", "[carried-red]"), end="")
+            print(sentence)
+            return 0
+        if sentence:
+            print(sentence)
+    print(out, end="")
+    return rc
 
 
 if __name__ == "__main__":

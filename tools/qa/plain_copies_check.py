@@ -29,8 +29,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from control_assert import allowance_until  # noqa: E402
+import carried_red  # noqa: E402  - the carried-red reader both ratchet checks share
 
 BASELINE = os.path.join(HERE, "plain_copies_baseline.txt")
+# The host_all subject name, which is the key the carried list uses.
+SUBJECT = "plain emitter copies on a budget"
 PROVIDERS = {"lib/row_cells.inc.sh", "lib/rows.inc.sh"}
 DEF_RE = re.compile(r'^(res|resn|resm)\(\)', re.M)
 RATCHET_RE = re.compile(r"^#\s*ratchet:\s*start (\d{4}-\d{2}-\d{2}) copies (\d+) budget (\d+) files/week empty-by "
@@ -128,6 +131,18 @@ def main(argv):
         return 0
     entries, ratchet = load_baseline()
     probs = problems(found, entries, ratchet)
+    if probs:
+        # THE CHECK ITSELF SAYS WHEN ITS RED IS A CARRIED DEBT. See tools/qa/carried_red.py for why this is not an
+        # allow-list beside the checks: the subject that decided the verdict is the subject that reports it, and the
+        # carry is strict by number, by reason, and in both directions, so a new failure here cannot ride behind it.
+        ok, sentence = carried_red.decision(SUBJECT, probs, carried_red.numbers_from(probs))
+        if ok:
+            for p in probs:
+                print(p)
+            print(sentence)
+            return 0
+        if sentence:
+            print(sentence)
     for p in probs:
         print("::error file=tools/qa/plain_copies_baseline.txt::%s" % p)
     if probs:
@@ -162,6 +177,23 @@ def self_test():
     # TWO WEEKS AFTER A START OF 3 FILES AT 5 A WEEK, one file left is behind: the calendar is part of the rule.
     case("a list behind its budget reds", any("budget is behind" in p for p in problems(scan(d), {"a_rows.sh": "a_rows.sh 1  # x - Allowance until 2099-01-01"},
                                                                                           {"start": datetime.date(2026, 12, 2), "copies": 3, "budget": 5, "empty_by": datetime.date(2099, 1, 1)})))
+    # THE CARRY IS A VERDICT, SO IT IS TESTED IN BOTH DIRECTIONS AND AGAINST ITS OWN NUMBERS. A carry that matched only
+    # the reason would let a growing overrun ride behind an old name, and a carry that matched only the number would let
+    # a second, unrelated failure in the same check through - the two ways a "carried" verdict can be a lie.
+    import carried_red as _cr
+    _carry = tempfile.mktemp(prefix="carry-")
+    open(_carry, "w").write("plain emitter copies on a budget\t64 against 59\tthe budget is behind\n")
+    _f = ["the budget is behind: 1 week(s) after 2026-12-16 at 5 file(s)/week the list must be at 59 or below and it "
+          "holds 64 - one file leaving is not progress, the budget is"]
+    case("a carried overrun at its own numbers is carried", _cr.decision(SUBJECT, _f, "64 against 59", _carry)[0])
+    case("a bigger overrun is not carried", not _cr.decision(SUBJECT, _f, "70 against 59", _carry)[0])
+    case("a second, unrelated failure in the same check is not carried",
+         not _cr.decision(SUBJECT, _f + ["a_rows.sh: its entry's review-by date 2026-01-01 has passed - convert it"],
+                          "64 against 59", _carry)[0])
+    case("a finding the carry does not name is not carried",
+         not _cr.decision(SUBJECT, ["something else entirely"], "64 against 59", _carry)[0])
+    os.unlink(_carry)
+
     case("a date that has passed with copies left reds", any("date has arrived" in p for p in problems(scan(d), {"a_rows.sh": "a_rows.sh 1  # x - Allowance until 2099-01-01"},
                                                                                                            {"start": datetime.date(2026, 12, 16), "copies": 1, "budget": 5, "empty_by": datetime.date(2026, 12, 17)}, today=datetime.date(2026, 12, 18))))
     case("no ratchet header reds", any("states no" in p for p in problems(scan(d), {}, None)))
