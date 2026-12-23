@@ -25,3 +25,6 @@ an entry gap and its script's allowance agree	names no cause token
 every helper can be broken (shard 2 of 4)	NEW      keycode_check.py
 plain emitter copies on a budget	the budget is behind
 evidence windows	the ratchet is behind
+evidence windows	a correct baseline entry did not
+evidence windows	a listed node copy did not
+evidence windows	a list on its ratchet reded
