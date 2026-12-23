@@ -2224,7 +2224,13 @@ walk_tap() { # $1 = dump prefix, $2 = tap ERE, $3 = the screen this step must re
   return 1
 }
 folder_use() {
-  tapt fo_c 'USE THIS FOLDER|Use this folder' || true; sleep 1; tapt fo_d '^ALLOW$|^Allow$' || true; sleep 5
+  # THE GRANT IS TAPPED AND THEN READ BACK. These two taps were swallowed and folder_use returned with FOLDER_STOP unset
+  # either way, so a pair that landed nowhere left no stop behind: the walk reported that USE THIS FOLDER was tapped, and
+  # the rows after it counted an empty tree as a product failure. The taps stay best-effort (the picker may label them
+  # differently), but the screen after them decides: the app's own all-files prompt, or a toolbar naming the project, is
+  # what a granted folder looks like, and neither means the grant did not happen.
+  local T=0
+  tapt fo_c 'USE THIS FOLDER|Use this folder' || T=1; sleep 1; tapt fo_d '^ALLOW$|^Allow$' || T=2; sleep 5
   # THE APP'S OWN PROMPT COVERS THE PROJECT AFTER THE GRANT. KeyPort raises "Allow all files access?" over the opened
   # folder, so run 48261630647's tree count read 0 on a walk that had succeeded (93-folder.png, s93.xml: f.py and p5.py
   # behind the modal) and five rows reported the taps as missed. Answer it with NOT NOW (never ALLOW, the same rule
@@ -2232,6 +2238,11 @@ folder_use() {
   # the rows say NO-SIGNAL for the right reason instead of counting a tree nobody can see.
   local m=0
   if dump_to fo_m0; then
+    if [ -z "${FOLDER_STOP:-}" ] && ! grep -q 'Allow all files access?' "$OUT/fo_m0.xml" \
+       && ! grep -q 'kpproj' "$OUT/fo_m0.xml"; then
+      FOLDER_STOP="the folder grant"
+      FOLDER_STOP_WHY="USE THIS FOLDER and ALLOW were tapped and the screen after them carries neither the app's 'Allow all files access?' prompt nor a toolbar naming kpproj (fo_m0.xml), so the folder was not granted; a tap that found no node to press: ${T}"
+    fi
     if grep -q 'Allow all files access?' "$OUT/fo_m0.xml"; then
       m=1; tapt fo_n '^[Nn][Oo][Tt] [Nn][Oo][Ww]$' || true; sleep 2
       if dump_to fo_m1; then
