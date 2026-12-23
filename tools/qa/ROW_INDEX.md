@@ -489,41 +489,41 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-RENAME | run_f01_f22.sh | 1789 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1793 | manual | - | RDLG | F14 |
 | F14-RENAME | run_f01_f22.sh | 1796 | asserting | - | RDLG | F14 |
-| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 268 | manual | - | - | F14 |
-| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 283 | manual | - | TABFO (proximity) | F14 |
-| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 304 | manual | - | TABFO (proximity) | F14 |
-| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 318 | manual | - | - | F14 |
-| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 345 | asserting | - | R0 | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 269 | manual | - | - | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 284 | manual | - | TABFO (proximity) | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 305 | manual | - | TABFO (proximity) | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 319 | manual | - | - | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 355 | manual | - | TABFO (proximity) | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 369 | manual | - | TABFO (proximity) | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 389 | asserting | - | R1 | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 270 | manual | - | - | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 285 | manual | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 306 | manual | - | - | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 320 | manual | - | - | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 356 | manual | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 405 | manual | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 415 | manual | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 426 | manual | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 446 | manual | - | TB0 (proximity) | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 459 | asserting | - | T0 | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 271 | manual | - | - | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 286 | manual | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 307 | manual | - | - | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 321 | manual | - | - | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 357 | manual | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 406 | manual | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 416 | manual | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 427 | manual | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 448 | manual | - | TB0 (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 471 | manual | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 481 | manual | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 493 | manual | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 516 | asserting | - | C0 | F14 |
+| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 328 | asserting | - | - | F14 |
+| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 345 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 366 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 380 | asserting | - | - | F14 |
+| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 407 | asserting | - | R0 | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 329 | asserting | - | - | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 346 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 367 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 381 | asserting | - | - | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 420 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 434 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 454 | asserting | - | R1 | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 330 | asserting | - | - | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 347 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 368 | asserting | - | - | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 382 | asserting | - | - | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 421 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 473 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 483 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 494 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 514 | asserting | - | TB0 (proximity) | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 527 | asserting | - | T0 | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 331 | asserting | - | - | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 348 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 369 | asserting | - | - | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 383 | asserting | - | - | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 422 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 474 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 484 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 495 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 516 | asserting | - | TB0 (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 542 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 552 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 564 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 587 | asserting | - | C0 | F14 |
 | F14-TYPEDEF | lsp_typedef_rows.sh | 216 | manual | - | - | F14 |
 | F14-TYPEDEF | lsp_typedef_rows.sh | 229 | manual | - | TABFO (proximity) | F14 |
 | F14-TYPEDEF | lsp_typedef_rows.sh | 240 | manual | - | TABFO (proximity) | F14 |
