@@ -687,44 +687,44 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GIT-WRAP-PERF-ABS | split_rows.sh | 326 | manual | - | - | F12 |
 | GIT-WRAP-PERF-CTRL | split_rows.sh | 284 | control | - | - | F12 |
 | GIT-WRAP-PERF-FLOOR | split_rows.sh | 294 | asserting | - | - | F12 |
-| GITCMD-AMEND | gitcmd_rows.sh | 304 | manual | - | HEADHAS (proximity) | F12 |
-| GITCMD-AMEND | gitcmd_rows.sh | 313 | asserting | - | HEADHAS (proximity) | F12 |
-| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 325 | manual | - | - | F12 |
-| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 333 | manual | - | - | F12 |
-| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 342 | asserting | - | - | F12 |
-| GITCMD-BRANCH-DELETE | gitcmd_rows.sh | 378 | manual | - | - | F12 |
-| GITCMD-BRANCH-DELETE | gitcmd_rows.sh | 385 | asserting | - | - | F12 |
-| GITCMD-BRANCH-DELETE-FORCE | gitcmd_rows.sh | 404 | asserting | - | - | F12 |
-| GITCMD-BRANCH-DELETE-UNMERGED | gitcmd_rows.sh | 394 | asserting | - | - | F12 |
-| GITCMD-BRANCH-DELETE-UPSTREAM | gitcmd_rows.sh | 416 | asserting | - | - | F12 |
-| GITCMD-COMMIT | gitcmd_rows.sh | 281 | manual | - | - | F12 |
-| GITCMD-COMMIT | gitcmd_rows.sh | 289 | asserting | - | - | F12 |
-| GITCMD-FAILURE-DOC | gitcmd_rows.sh | 533 | manual | - | CD_OK | F12 |
-| GITCMD-FAILURE-DOC | gitcmd_rows.sh | 536 | asserting | - | CD_OK (proximity) | F12 |
-| GITCMD-FETCH | gitcmd_rows.sh | 562 | manual | - | FWORDS (proximity) | F12 |
-| GITCMD-FETCH | gitcmd_rows.sh | 572 | asserting | - | - | F12 |
-| GITCMD-FIXTURE | gitcmd_rows.sh | 184 | asserting | - | - | F12 |
-| GITCMD-FIXTURE | gitcmd_rows.sh | 187 | asserting | - | - | F12 |
+| GITCMD-AMEND | gitcmd_rows.sh | 311 | manual | - | HEADHAS (proximity) | F12 |
+| GITCMD-AMEND | gitcmd_rows.sh | 320 | asserting | - | HEADHAS (proximity) | F12 |
+| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 332 | manual | - | - | F12 |
+| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 340 | manual | - | - | F12 |
+| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 349 | asserting | - | - | F12 |
+| GITCMD-BRANCH-DELETE | gitcmd_rows.sh | 385 | manual | - | - | F12 |
+| GITCMD-BRANCH-DELETE | gitcmd_rows.sh | 392 | asserting | - | - | F12 |
+| GITCMD-BRANCH-DELETE-FORCE | gitcmd_rows.sh | 411 | asserting | - | - | F12 |
+| GITCMD-BRANCH-DELETE-UNMERGED | gitcmd_rows.sh | 401 | asserting | - | - | F12 |
+| GITCMD-BRANCH-DELETE-UPSTREAM | gitcmd_rows.sh | 423 | asserting | - | - | F12 |
+| GITCMD-COMMIT | gitcmd_rows.sh | 288 | manual | - | - | F12 |
+| GITCMD-COMMIT | gitcmd_rows.sh | 296 | asserting | - | - | F12 |
+| GITCMD-FAILURE-DOC | gitcmd_rows.sh | 546 | manual | - | CD_OK | F12 |
+| GITCMD-FAILURE-DOC | gitcmd_rows.sh | 549 | asserting | - | CD_OK (proximity) | F12 |
+| GITCMD-FETCH | gitcmd_rows.sh | 575 | manual | - | FWORDS (proximity) | F12 |
+| GITCMD-FETCH | gitcmd_rows.sh | 585 | asserting | - | - | F12 |
+| GITCMD-FIXTURE | gitcmd_rows.sh | 191 | asserting | - | - | F12 |
+| GITCMD-FIXTURE | gitcmd_rows.sh | 194 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | row_cells_selftest.sh | 341 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | row_cells_selftest.sh | 342 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | row_cells_selftest.sh | 343 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | row_cells_selftest.sh | 344 | asserting | - | - | F12 |
-| GITCMD-KEY | gitcmd_rows.sh | 203 | asserting | - | - | F12 |
-| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 235 | manual | - | - | F12 |
-| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 238 | asserting | - | - | F12 |
-| GITCMD-LOG-ORDER | gitcmd_rows.sh | 236 | manual | - | - | F12 |
-| GITCMD-LOG-ORDER | gitcmd_rows.sh | 249 | manual | - | - | F12 |
-| GITCMD-LOG-ORDER | gitcmd_rows.sh | 252 | asserting | - | - | F12 |
-| GITCMD-LOG-SHOW | gitcmd_rows.sh | 261 | manual | - | - | F12 |
-| GITCMD-LOG-SHOW | gitcmd_rows.sh | 266 | asserting | - | - | F12 |
-| GITCMD-SSH | gitcmd_rows.sh | 206 | asserting | - | - | F12 |
-| GITCMD-STASH-APPLY | gitcmd_rows.sh | 481 | manual | - | - | F12 |
-| GITCMD-STASH-APPLY | gitcmd_rows.sh | 490 | asserting | - | - | F12 |
-| GITCMD-STASH-DROP | gitcmd_rows.sh | 483 | manual | - | - | F12 |
-| GITCMD-STASH-DROP | gitcmd_rows.sh | 504 | asserting | - | MARK | F12 |
-| GITCMD-UNDO-COMMIT | gitcmd_rows.sh | 440 | asserting | - | - | F12 |
-| GITCMD-UNDO-COMMIT-PUSHED | gitcmd_rows.sh | 455 | manual | - | - | F12 |
-| GITCMD-UNDO-COMMIT-PUSHED | gitcmd_rows.sh | 468 | asserting | - | - | F12 |
+| GITCMD-KEY | gitcmd_rows.sh | 210 | asserting | - | - | F12 |
+| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 242 | manual | - | - | F12 |
+| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 245 | asserting | - | - | F12 |
+| GITCMD-LOG-ORDER | gitcmd_rows.sh | 243 | manual | - | - | F12 |
+| GITCMD-LOG-ORDER | gitcmd_rows.sh | 256 | manual | - | - | F12 |
+| GITCMD-LOG-ORDER | gitcmd_rows.sh | 259 | asserting | - | - | F12 |
+| GITCMD-LOG-SHOW | gitcmd_rows.sh | 268 | manual | - | - | F12 |
+| GITCMD-LOG-SHOW | gitcmd_rows.sh | 273 | asserting | - | - | F12 |
+| GITCMD-SSH | gitcmd_rows.sh | 213 | asserting | - | - | F12 |
+| GITCMD-STASH-APPLY | gitcmd_rows.sh | 488 | manual | - | - | F12 |
+| GITCMD-STASH-APPLY | gitcmd_rows.sh | 497 | asserting | - | - | F12 |
+| GITCMD-STASH-DROP | gitcmd_rows.sh | 490 | manual | - | - | F12 |
+| GITCMD-STASH-DROP | gitcmd_rows.sh | 511 | asserting | - | MARK | F12 |
+| GITCMD-UNDO-COMMIT | gitcmd_rows.sh | 447 | asserting | - | - | F12 |
+| GITCMD-UNDO-COMMIT-PUSHED | gitcmd_rows.sh | 462 | manual | - | - | F12 |
+| GITCMD-UNDO-COMMIT-PUSHED | gitcmd_rows.sh | 475 | asserting | - | - | F12 |
 | GT1 | qa_touch.sh | 669 | asserting | - | B6 | F01 |
 | GT2 | qa_touch.sh | 678 | manual | - | CE2 | F01 |
 | GT2 | qa_touch.sh | 680 | manual | - | CE2 (proximity) | F01 |
