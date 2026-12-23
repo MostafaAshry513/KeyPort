@@ -513,6 +513,29 @@ def main(argv):
     # status column, and counting the two together is what made this guard's 576 read as a count of missing reasons
     # when it was a count of NO-SIGNAL-capable rows: 576 of them, exactly the ceiling. They are judged apart from
     # here, each against its own ceiling, and the reasons file only ever answers for resm.
+    # MIGRATION NOTE - READ THIS BEFORE RETIRING manual_ids INTO THE ONE CENSUS READER.
+    #
+    # "A row's verdict kind is a property of the emitter that wrote it, resolved statically from the script with includes
+    # followed, never inferred from the ledger verdict - resm and resn both record MANUAL."
+    #
+    # That is the whole contract, and it is why the split above is not a manual_guard-local thing. In results.md and in the
+    # ledger resm (row_cells.inc.sh:254) and resn (rows.inc.sh:41) are the same word, MANUAL, and resm also writes
+    # NO-SIGNAL when a fresh start failed. A reader that starts from the artifact can therefore see one word for two things
+    # and cannot tell a row a human must judge from one that captured and will be read later. Retire this function without
+    # carrying the distinction and the two ceilings silently merge back into the single number they were split out of -
+    # today's defect, reintroduced by a migration rather than by a person.
+    #
+    # THE READER ALREADY HAS THE MACHINERY, SO THE WORK IS SMALL. row_population_check.py:16 defines an emitter as any
+    # function in the script whose body appends a ledger row into results.md, and emitter_names()/emitter_positions()
+    # resolve that with includes followed. What the census does not carry is each emitter's verdict kind. That is ONE FIELD
+    # ON THE EMITTER RECORD - assert / judge / capture - and every row that emitter writes inherits it. One field is a
+    # day's work; a per-row computation is a rewrite, and it would have to redo the wrapper resolution this function does
+    # by hand.
+    #
+    # THE NUMBERS ARE BRIDGES AND THE DISTINCTION IS NOT. 0 and 576 are dated facts about the ledger and will move as the
+    # tree changes - that is what a ratchet is for. resm and resn meaning different things stays as long as both writers
+    # exist. Key the two ceilings by writer kind, not by which module computed them, so the keys outlive this module; a
+    # migrator who reads the ceilings as the contract will move the wrong thing.
     manual = manual_ids(a.scripts, ('resm',))
     nosig = manual_ids(a.scripts, ('resn',))
     if not manual:
