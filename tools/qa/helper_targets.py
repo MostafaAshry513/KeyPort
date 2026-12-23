@@ -90,6 +90,12 @@ TARGETS = {
     # holds the only comparison the verdict turns on - whether the evidence string is in the tree - so inverting it
     # reds both directions at once. The walk found this file as "1 new" when it arrived without this line.
     'measurement_queue_check.py':   ('problems', 4),
+    # THE COMPARISON IS IN newest(), NOT IN render(). render() interpolates three values and compares nothing, so a
+    # declaration pointing at it gave the operator nothing to invert - the walk said so in those words. newest() holds
+    # the only comparison in the file, `str(rec.get('ts') or '') > ts`, which is the rule the whole page exists for: a
+    # hand-written "newest record" line goes stale in the direction that matters. Inverting it reds the arm that
+    # asserts the page names the newest record the ledger holds.
+    'ledger_readme.py':             ('newest', 5),
     # THE THREE CHECKERS THAT COULD NOT BE FLIPPED UNTIL THEY HAD A HELPER TO FLIP. Each decided its verdict inside
     # run() or main() with no invertible comparison anywhere a declaration could point: findings() and bare_literals()
     # are list builders, and a list builder gives the operator nothing to break. The decision each one makes is now a
