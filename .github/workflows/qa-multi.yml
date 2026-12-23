@@ -102,6 +102,27 @@ jobs:
             core.exportVariable('BUILD_RUN_ID', String(runId));
             const build = (await github.rest.actions.getWorkflowRun({
               owner: context.repo.owner, repo: context.repo.repo, run_id: runId })).data;
+            // HOW FAR THIS RUN'S COMMIT IS FROM THE BUILD'S, WHEN THEY DIFFER. On a schedule the build is the newest
+            // successful one, so any push since then puts the tip ahead of it and the guard would refuse every night
+            // anything landed. The guard needs two facts to tell that case apart from a wrong build: the relationship
+            // (ahead / behind / diverged / identical, from the build as the base and this run's sha as the head) and the
+            // distance. It is asked here because this is where the API is; the guard stays a pure function of its
+            // arguments and refuses anything it is not told, so a failed comparison here is a refusal there rather than
+            // a silent pass.
+            let rel = '', ahead = '';
+            if (build.head_sha && build.head_sha !== context.sha) {
+              try {
+                const cmp = await github.rest.repos.compareCommits({
+                  owner: context.repo.owner, repo: context.repo.repo, base: build.head_sha, head: context.sha });
+                rel = cmp.data.status || '';
+                ahead = String(cmp.data.ahead_by == null ? '' : cmp.data.ahead_by);
+                core.info(`compare ${build.head_sha}...${context.sha}: ${rel || 'no status'}, ahead_by ${ahead || 'unknown'}`);
+              } catch (e) {
+                core.info(`compare ${build.head_sha}...${context.sha} failed (${e.message}); the guard will refuse the mismatch because it was told nothing about the relationship`);
+              }
+            }
+            core.exportVariable('BUILD_REL', rel);
+            core.exportVariable('BUILD_AHEAD', ahead);
             core.exportVariable('BUILD_SHA', build.head_sha || '');
             core.exportVariable('BUILD_NAME', build.name || '');
             core.exportVariable('BUILD_BRANCH', build.head_branch || '');
@@ -112,7 +133,8 @@ jobs:
           python3 tools/qa/build_guard.py --self-test
           python3 tools/qa/build_guard.py --ref-sha "${{ inputs.product_sha || github.sha }}" \
             --workflow-sha "$GITHUB_SHA" --build-run "${{ inputs.build_run_id }}" \
-            --build-name "$BUILD_NAME" --build-sha "$BUILD_SHA" --build-branch "$BUILD_BRANCH"
+            --build-name "$BUILD_NAME" --build-sha "$BUILD_SHA" --build-branch "$BUILD_BRANCH" \
+            --event "${{ github.event_name }}" --build-rel "$BUILD_REL" --build-ahead "$BUILD_AHEAD"
           # THE GUARD'S STATUS IS THIS STEP'S STATUS. The echo below publishes build_sha and returns 0, so while it was
           # the last command the guard's verdict never left this job: qa-fold, qa-full-gate, qa-matrix and qa-split run
           # this same step and end on the guard, and this copy - the one whose output every later job reads - discarded
