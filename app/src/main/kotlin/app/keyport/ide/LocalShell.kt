@@ -91,8 +91,12 @@ object LocalShell {
     } catch (_: Throwable) { null }
 
     fun env(shell: String, home: String, rcPath: String, appletDir: String? = null,
-            searchable: (String) -> Boolean = { java.io.File(it).canExecute() }): Array<String> {
+            searchable: (String) -> Boolean = { dir -> java.io.File(dir).let { !it.exists() || it.canExecute() } }): Array<String> {
         val termuxBin = "/data/data/com.termux/files/usr/bin"
+        // THE DEFAULT ASKS ABOUT DIRECTORIES THAT EXIST, because only those can answer EACCES. A directory that is not
+        // there resolves nothing and costs nothing, and dropping it would change PATH on every host that has no
+        // /system/bin - which is every JVM test and every CI runner - to fix a sentence that only a real unsearchable
+        // directory produces. So: absent stays, present-but-unsearchable goes.
         // A PATH DIRECTORY THE APP CANNOT SEARCH IS NOT A MISSING COMMAND, IT IS "PERMISSION DENIED". /system/xbin is
         // drwxr-x--- root:shell on the emulator images, so this uid can neither be root nor in shell, cannot search it,
         // and ash reports EACCES for every command that is not there: `python3 -V` answered "ash: python3: Permission
