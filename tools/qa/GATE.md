@@ -638,6 +638,48 @@ skipped at the moment it matters.
    every symptom is not evidence that it is the explanation: two of us diagnosed a dirty tree from two facts a dirty
    tree explains perfectly, and the real cause was a stacked patch that had outlived its base - which the message that
    delivered it had said outright.
+9. **`git am` RE-COMMITS WITH THE APPLIER'S GIT CONFIG**, so the landed commit's committer is whoever ran the apply
+   and not whoever wrote the patch. A worktree with no identity configured produced `committer=Instinct Agent
+   <agent@instinct.com>` and `commit_identity_check.py` refused it: "committer name is 'Instinct Agent', must be
+   'Mostafa Ashry'". The patch's own commit had both correct and the apply destroyed the committer. **Set
+   `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL` explicitly when applying a patch.**
+10. **AND A REFUSAL FOR AN ENVIRONMENT REASON MUST BE DISTINGUISHABLE FROM ONE FOR A CONTENT REASON, FROM ITS MESSAGE
+   ALONE.** `commit_identity_check`'s message names the wrong committer and not where it came from, so it reads as
+   content and sends the reader to their git config, which is correct. A message saying "the committer is X, which
+   usually means the patch was applied without `GIT_COMMITTER_NAME` set" would have cost nothing to diagnose.
+11. **A REBASE CAN REPORT SUCCESS AND PRODUCE A BRANCH CARRYING NONE OF THE WORK.** `git rebase <target>` printed
+   `Successfully rebased` and left the branch ON the target with all three commits dropped: nothing errored, nothing
+   warned, and the only thing that caught it was reading the tree afterwards - `7719cc4a` where the batch's tree should
+   have been `82263530`. So the rule is not "rebases can conflict": **after any rebase read `git rev-parse HEAD` and the
+   tree, and treat a tip equal to the rebase target as a stop - it means the commits were dropped, not applied.**
+   Rebuild from the patches rather than recovering the branch, because a branch you repaired is a branch whose history
+   you cannot describe.
+
+12. **A CLAUSE WHOSE SUBJECT THE HARNESS CREATED IS A CONTROL, AND A CONTROL MUST SAY SO OR IT IS READ AS A VERDICT.**
+   `apk-static` asserted that a name appears in a test and called that the conversion being reachable: a name in a test
+   proves the conversion is reachable from a test, not that the test asserts it. `BRACKET-FIXTURE` grepped the device
+   copy it had pushed itself, and `AR-SAVE-ARABIC` compared the screen against its own fixture - three clauses that pass
+   whatever the product does. So when a sentence's subject is a file, string or value the row itself wrote, the sentence
+   says so and says what it cannot conclude; otherwise its green is a green about the harness wearing a product's name.
+
+13. **A MUTATION WHOSE CLAIM IS "EVERY LINE MATCHING X" IS RE-CUT IN THE SAME COMMIT THAT ADDS A LINE MATCHING X.**
+   `logtag-off.patch` claims to silence every `Log.*("KeyPort")` line and the coverage check is what proves the claim
+   is still whole: `168 line(s) match before the apply, 2 survive it`. The two survivors were the diagnostic lines
+   `0038` and `0039` had just added, so the mutation covered 168 of 170 and the red it produced proved less than the
+   entry says. Nothing else in the tree notices, because the mutation still reds - it just reds about less. Written as
+   the general shape rather than as "remember to re-cut logtag-off", because there will be other mutations of it.
+14. **WRITE A PATCH TO `/tmp` AND COPY IT; NEVER `git diff >` ONTO THE FILE THE PATCH IS ABOUT.** A diff of a file
+   written onto itself writes a hunk onto itself, and the result applies and means nothing. The same applies to
+   `git format-patch -o` into a directory that holds the file being changed.
+
+15. **A PR BRANCH FORKS FROM THE CURRENT MAIN TIP, AND A BRANCH THAT DOES NOT IS REBUILT, NOT REBASED.** PR #63 was
+   branched from `342e7275`, before the date fix landed: its tree still carried the fifty `node_reader` entries dated
+   2026-12-23, so `evidence windows` was red on the branch and `prepush` refused with "this push carries 1 red(s) that
+   are red at the base as well, and the commit does not name them: evidence windows". It also could not fast-forward
+   onto main, because it did not descend from it, and the only way in would have been a rebase plus a force-push, which
+   is not allowed - the five commits were cherry-picked onto the new main as a second PR. So the checkable part is the
+   fork point, not the symptom: before opening a PR, `git merge-base --is-ancestor origin/main HEAD`, and a branch that
+   fails is rebuilt from its patches.
 
 **RUN THE GATES FROM THE REPO ROOT.** Four of them resolve their paths relative to the working directory - `dupdef`,
 `evidence_cell_lint`, `ref_lint` and `keycode_check` - so from inside `tools/qa` they report defects that do not exist,
@@ -677,6 +719,8 @@ instrument could not see it". An instrument that is blind and a product that is 
 row is the only place that difference can be recorded.
 
 <!-- BEGIN ROW COORDINATES: generated by tools/qa/doc_citations.py, do not edit by hand -->
+- AR-SAVE-ARABIC: arabic_ime_rows.sh:168
+- BRACKET-FIXTURE: bracket_rows.sh:207
 - ENV-ADB: lib/env_precondition.inc.sh:90
 - ENV-APP: lib/env_precondition.inc.sh:108
 - ENV-KVM: lib/env_precondition.inc.sh:73
