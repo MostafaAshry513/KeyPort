@@ -99,16 +99,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ANR-INDUCE | run_f01_f22.sh | 742 | manual | - | - | R16 |
 | ANR-INDUCE | run_f01_f22.sh | 744 | manual | - | - | R16 |
 | ANR-INDUCE | run_f01_f22.sh | 753 | manual | - | - | R16 |
-| ANR-REPLAY | run_f01_f22.sh | 2669 | asserting | - | ANR_C | R16 |
-| ANR-REPLAY | run_f01_f22.sh | 2671 | asserting | - | INJS | R16 |
-| ANR-REPLAY | run_f01_f22.sh | 2673 | manual | - | INJS | R16 |
-| ANR-SAMPLE | run_f01_f22.sh | 2683 | manual | - | INJS | R16 |
-| ANR-SAMPLE | run_f01_f22.sh | 2685 | asserting | - | ANR_C | R16 |
+| ANR-REPLAY | run_f01_f22.sh | 2673 | asserting | - | ANR_C | R16 |
+| ANR-REPLAY | run_f01_f22.sh | 2675 | asserting | - | INJS | R16 |
+| ANR-REPLAY | run_f01_f22.sh | 2677 | manual | - | INJS | R16 |
+| ANR-SAMPLE | run_f01_f22.sh | 2687 | manual | - | INJS | R16 |
+| ANR-SAMPLE | run_f01_f22.sh | 2689 | asserting | - | ANR_C | R16 |
 | ANR-STALL | anr_stall_cell.sh | 59 | manual | - | - | R16 |
-| ANR-STALL | run_f01_f22.sh | 2712 | manual | - | - | R16 |
 | ANR-STALL | run_f01_f22.sh | 2716 | manual | - | - | R16 |
-| ANR-STALL | run_f01_f22.sh | 2726 | asserting | - | - | R16 |
-| ANR-STALL | run_f01_f22.sh | 2728 | manual | - | - | R16 |
+| ANR-STALL | run_f01_f22.sh | 2720 | manual | - | - | R16 |
+| ANR-STALL | run_f01_f22.sh | 2730 | asserting | - | - | R16 |
+| ANR-STALL | run_f01_f22.sh | 2732 | manual | - | - | R16 |
 | ANR-TRACE | run_f01_f22.sh | 342 | manual | - | - | R16 |
 | ANR-TRACE | run_f01_f22.sh | 363 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
 | ANR-TRACE | run_f01_f22.sh | 364 | manual | - | ANR_TRACE_OLDER (proximity) | R16 |

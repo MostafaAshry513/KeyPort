@@ -2557,8 +2557,12 @@ if [ "$DEVROOT" != yes ]; then
 elif [ -z "$SPID" ]; then
   SAMPLE_WHY="the app's pid was not resolved after the restart, so no dump could be aimed at the stream"
 fi
-# stdbuf -oL: monkey's event lines have to reach the file as they happen, because the sampler now counts them
-stdbuf -oL adb shell monkey -p $PKG -s $ANR_SEED -v --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$OUT/monkey-seed.txt" 2>&1 &
+# NO stdbuf, BECAUSE NOTHING HERE BUFFERS. The line used to be `stdbuf -oL adb shell monkey ...`, on the theory that monkey's
+# event lines had to reach the file as they happen for the sampler that counts them. Measured, not reasoned: one plain redirect
+# of the same command, grepped for ":Monkey" two seconds after it started, found one line - so the events are in the file while
+# the stream is still running, the pipe through adb shell does not hold them, and stdbuf had nothing to switch off. The arm that
+# proved it is a count, and it is written here because the next person to wonder should not have to re-run it.
+adb shell monkey -p $PKG -s $ANR_SEED -v --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$OUT/monkey-seed.txt" 2>&1 &
 MKPID=$!
 if [ -z "$SAMPLE_WHY" ]; then
   T0=$(date +%s); TOTALS=$(( MONKEY_EVENTS * MONKEY_THROTTLE / 1000 )); SDEAD=$(( TOTALS + 300 ))

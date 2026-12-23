@@ -308,7 +308,9 @@ W=$!
 # an honest gap: the full monkey command line with every --pct-*, --throttle and -s; the "Events injected:" count; the
 # emulator's API level and core count; the watcher's window in seconds; and the /data/anr trace pulled while the device still
 # has it. The trace is the one this cell already keeps, and it is why the next attempt is worth more than this one.
-stdbuf -oL adb shell monkey -p $PKG -s $ANR_SEED -v --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 \
+# NO stdbuf: see the note on the same command in run_f01_f22.sh - one plain redirect, grepped for ":Monkey" two seconds in,
+# found the events already in the file, so nothing on this path buffers and the wrapper only looked like it did something.
+adb shell monkey -p $PKG -s $ANR_SEED -v --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 \
   --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$REPLAY/monkey-stall.txt" 2>&1 &
 MK=$!
 # THE REPLAY HAS TO BE DRIVING THE OPEN DOCUMENT, AND THE CELL ASKS RATHER THAN ASSUMES. `monkey -p` sends a launch intent
