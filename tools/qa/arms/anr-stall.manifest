@@ -190,6 +190,7 @@ unused func  saf_name_re                -                                  | a r
 unused func  saf_scroll_tap             -                                  | a row helper this cell does not call
 unused func  saf_search_tap             -                                  | a row helper this cell does not call
 unused func  saf_reach                  -                                  | a row helper this cell does not call
+unused func  saf_reveal_where           -                                  | the SAF evidence sentence saf_reach() reads its location from: the file-open path inside the monolith that this cell does not run
 unused func  chooser_answer             -                                  | a row helper this cell does not call
 unused func  saf_open                   -                                  | a row helper this cell does not call
 unused func  saf_opened                 -                                  | a row helper this cell does not call
