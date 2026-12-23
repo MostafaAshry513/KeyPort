@@ -205,6 +205,23 @@ sys.exit(1)
 PYX
 }
 
+# EVERY NODE'S BOX, IN THE ORDER THE DUMP WRITES THEM: one "l t r b" line per node that carries bounds, and nothing for a
+# node that does not. A row that wants the screen's own height, or the box of the node carrying a marker, answered it with
+# its own copy of `<node [^>]*>` - the same defect the readers above exist to replace, asked about a box instead of a text:
+# a node whose content-desc holds a '>' parsed as a node with no bounds at all. The arithmetic stays with the caller (a
+# maximum, the root's width, an inside-the-display test); what is here is the pattern and the parse, which have one home.
+text_attrs_boxes() { # xml : "l t r b", one line per node that carries bounds
+  python3 - "$1" <<'PYX'
+import re, sys
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+x = open(sys.argv[1], errors='ignore').read()
+for m in re.finditer(NODE, x):
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', m.group(0))
+    if b:
+        print(' '.join(b.groups()))
+PYX
+}
+
 text_attrs_center() { # xml python-regex : "x y" of the first node whose text or content-desc matches
   python3 - "$1" "$2" <<'PYX'
 import html, re, sys

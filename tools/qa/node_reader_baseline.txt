@@ -82,6 +82,5 @@ tree_rows.sh 1  # converted on its next run touch, and no run has touched it sin
 ts_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
 ts_settings_popup.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
 ux1_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
-ux2_rows.sh 4  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
 viewer_fit.py 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
 viewer_fit.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23

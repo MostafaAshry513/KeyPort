@@ -10,6 +10,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 . "$(dirname "$0")/lib/chrome_budget.inc.sh"   # the chrome budget in dp, one definition for every row that asserts it
+. "$(dirname "$0")/lib/text_attrs.inc.sh"   # the one quote-aware node reader: text_attrs_tap, text_attrs_bounds, text_attrs_boxes
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -64,37 +65,28 @@ resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL;
 . "$(dirname "$0")/ux2_exits_pred.sh"   # the UX2-EXITS verdict, tested in ux2_exits_selftest.sh
 . "$(dirname "$0")/ux2_menuscroll_pred.sh"   # the UX2-MENUSCROLL verdict, tested in ux2_menuscroll_selftest.sh
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
-tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
+tap_text() { # "x y" of the first node whose text/content-desc matches $2 (ERE) in dump $1; 1 when there is none
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
-  python3 - "$OUT/$1.xml" "$2" <<'PYX'
-import re,sys
-x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
-        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
-sys.exit(1)
-PYX
+  # THE READER IS THE LIBRARY'S. The copy here was `<node [^>]*>`, which stops at the first '>' inside an attribute - and a
+  # terminal screen's content-desc holds shell redirects, so a node parsed as if it carried nothing. text_attrs_tap carries
+  # the quote-aware match, compares the label unescaped the way the screen shows it (a dump writes '>' as '-&gt;'), and
+  # answers what this did: the centre of the first matching node, nothing and status 1 when no node matches.
+  text_attrs_tap "$OUT/$1.xml" "$2"
 }
 # v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
 fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; adb shell uiautomator dump /sdcard/fg.xml >/dev/null 2>&1; adb exec-out cat /sdcard/fg.xml 2>/dev/null | grep -o 'package="[^"]*"' | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
 fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
   local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
 onscreen() { # dump-name exact-text -> 1 when a node with that text has bounds inside the display
-  python3 - "$OUT/$1.xml" "$2" <<'PYX'
-import re, sys
-x = open(sys.argv[1], errors='ignore').read(); want = sys.argv[2]
-m = re.search(r'<node [^>]*bounds="\[0,0\]\[(\d+),(\d+)\]"', x)
-W = int(m.group(1)) if m else 0
-for n in re.finditer(r'<node [^>]*>', x):
-    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n.group(0))
-    t = re.search(r' text="([^"]*)"', n.group(0))
-    if b and t and t.group(1) == want:
-        l, tp, r, bt = map(int, b.groups())
-        if W and 0 <= l and r <= W and bt > tp:
-            print(1); sys.exit(0)
-print(0)
-PYX
+  # TWO QUESTIONS ABOUT THE SAME NODES, AND BOTH ASK THE LIBRARY. The node whose text is exactly this one: text_attrs_bounds
+  # takes an attribute=value pair, so `text="X"` selects what `t.group(1) == want` selected and, like that loop, passes over
+  # a node that carries no bounds. The display's own width: the root node's box, which is the box the old search took - the
+  # first one starting at 0,0.
+  local box W l tp r bt
+  box=$(text_attrs_bounds "$OUT/$1.xml" "text=\"$2\"" 2>/dev/null) || { echo 0; return 0; }
+  W=$(text_attrs_boxes "$OUT/$1.xml" 2>/dev/null | awk '$1 == 0 && $2 == 0 { print $3; exit }')
+  read -r l tp r bt <<< "$box"
+  if [ "${W:-0}" -gt 0 ] && [ "$l" -ge 0 ] && [ "$r" -le "$W" ] && [ "$bt" -gt "$tp" ]; then echo 1; else echo 0; fi
 }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 
@@ -164,20 +156,18 @@ else
   resn UX2-MENUSCROLL "not reached: the menu never opened, see UX2-MENUSCROLL-PRE" 0 "menu items in the dump: ${MOPEN:-0}"
 fi
 # ---- landscape chrome budget: editor top/height with and without the soft keyboard ----
-edbounds() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
-  python3 - "$OUT/$1.xml" <<'PYX'
-import re,sys
-x=open(sys.argv[1],errors='ignore').read()
-H=0
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-    if b: H=max(H,int(b.group(4)))
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0)
-    if 'content-desc="Code editor"' in n:   # the marker MainActivity puts on the editor View
-        b=list(map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups())); print(b[1],b[3]-b[1],H); sys.exit(0)
-print(0,0,H)
-PYX
+edbounds() { # dump name -> "editor-top editor-height screen-bottom"
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  # THE SCREEN'S BOTTOM IS THE DEEPEST NODE, NOT THE ROOT'S EDGE. A list can report rows below the display, which is why
+  # the old reader took the maximum over every node rather than the root's height; text_attrs_boxes lists the same boxes,
+  # so the number keeps that meaning instead of quietly becoming the root node's own bottom.
+  local H box l t r bt
+  H=$(text_attrs_boxes "$OUT/$1.xml" 2>/dev/null | awk '{ if ($4 + 0 > m) m = $4 + 0 } END { print m + 0 }')
+  # THE EDITOR'S MARKER IS AN ATTRIBUTE, SO THE SELECTION IS A SUBSTRING: content-desc="Code editor" is what MainActivity
+  # puts on the editor View, and text_attrs_bounds answers the box of the first node carrying it.
+  box=$(text_attrs_bounds "$OUT/$1.xml" 'content-desc="Code editor"' 2>/dev/null) || { echo "0 0 ${H:-0}"; return 0; }
+  read -r l t r bt <<< "$box"
+  echo "$t $((bt - t)) ${H:-0}"
 }
 # ---- portrait: opening the soft keyboard must not move the editor top (only its bottom may shrink) ----
 port; adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1; want_close; sleep 1
