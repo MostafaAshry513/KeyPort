@@ -106,6 +106,12 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/qa_touch.sh apk/app-debug.apk touch-out
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. The row script exits 0 on a FAIL row by design
+      # (exit_gate_lint) and nothing in this workflow greps its ledger for one, so a run carrying FAIL rows was called
+      # success. row_gate.py is the gate qa-rows and qa-multi already use, so every workflow measures by one rule.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job touch touch-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
       - name: The population - every declared row has a row

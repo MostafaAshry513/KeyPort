@@ -277,6 +277,11 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/fold_open_probe.sh apk/app-debug.apk probe-out
 
+      # THE PROBE WRITES A LEDGER TOO, so it is gated like every other producer: the split rows stand on this probe,
+      # and a FAIL here is the palette not opening the file those rows then measure.
+      - name: The probe's row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job probe probe-out/results.md
       - uses: actions/upload-artifact@v4
         if: always() && inputs.open_probe == '1'
         with:
@@ -299,6 +304,13 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/${{ inputs.script || 'split_rows.sh' }} apk/app-debug.apk split-out
 
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. The row script exits 0 on a FAIL row by design
+      # (exit_gate_lint) and nothing in this workflow greps its ledger for one, so a run carrying FAIL rows was called
+      # success. row_gate.py is the gate qa-rows and qa-multi already use, so every workflow measures by one rule.
+      # The merge job's union reds on the same rows one job later; this puts the colour on the job that produced them.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job split split-out/results.md
       # The results file is what QA rules on and what the fix owner quotes; without the build it was run
       # against, a PASS cannot be tied to a build (and after a history rewrite every SHA in the prose moves).
       - name: Anchor the results to the tested build

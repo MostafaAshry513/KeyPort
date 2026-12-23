@@ -125,6 +125,12 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/run_f01_f22.sh apk/app-debug.apk qa-out
 
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. The row script exits 0 on a FAIL row by design
+      # (exit_gate_lint) and nothing in this workflow greps its ledger for one, so a run carrying FAIL rows was called
+      # success. row_gate.py is the gate qa-rows and qa-multi already use, so every workflow measures by one rule.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job qa qa-out/results.md
       - uses: actions/upload-artifact@v4
         if: always()
         with:

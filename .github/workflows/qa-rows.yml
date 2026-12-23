@@ -1891,9 +1891,6 @@ jobs:
           if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
           echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
-      - name: Pillow for the pixel measurement (INDENT-SEL-CLIPARROW reads -1 without it)
-        run: python3 -m pip install --quiet pillow
-
       - name: Run indent_sel_rows on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -1935,7 +1932,7 @@ jobs:
       - name: Summary
         if: always()
         run: |
-          { echo '## File: Save All - every modified tab, and the tab that is not in front'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat indentsel-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '## File: Tab on a selection indents every selected line'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat indentsel-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
 
   # INDENT-SEL: save_all_rows.sh, Tab and Shift+Tab on a selection. It measures the selection size the
   # status bar reports, so a build that indents only the first line of a block is told apart from one that
@@ -2040,9 +2037,6 @@ jobs:
           # below is the evidence a reader has for which keyboard the AVD booted with.
           if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
           echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
-
-      - name: Pillow for the pixel measurement (INDENT-SEL-CLIPARROW reads -1 without it)
-        run: python3 -m pip install --quiet pillow
 
       - name: Run save_all_rows on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
@@ -2188,9 +2182,6 @@ jobs:
           if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
           echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
-      - name: Pillow for the pixel measurement (INDENT-SEL-CLIPARROW reads -1 without it)
-        run: python3 -m pip install --quiet pillow
-
       - name: Run close_tabs_rows on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -2334,9 +2325,6 @@ jobs:
           # below is the evidence a reader has for which keyboard the AVD booted with.
           if [ "$n" -eq 0 ]; then echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; fi
           echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
-
-      - name: Pillow for the pixel measurement (INDENT-SEL-CLIPARROW reads -1 without it)
-        run: python3 -m pip install --quiet pillow
 
       - name: Run term_zoom_rows on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2

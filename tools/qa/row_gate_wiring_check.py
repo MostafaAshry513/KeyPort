@@ -47,7 +47,18 @@ try:
 except ImportError:  # the tools box has no PyYAML; CI and the workspace box do
     yaml = None
 
-DEFAULT = os.path.join('.github', 'workflows', 'qa-rows.yml')
+WFDIR = os.path.join('.github', 'workflows')
+# THE SUBJECTS: every workflow whose jobs are one script and one ledger, and the one job in qa-split that is. A file
+# with None means every job that writes a ledger; a list names the jobs, for a workflow whose other jobs (qa-split's
+# merge, which rewrites the union and reds on it itself) are a different shape.
+SUBJECTS = [
+    ('qa-rows.yml', None),
+    ('qa-touch.yml', None),
+    ('qa-fold.yml', None),
+    ('qa-emulator.yml', None),
+    ('capture-features.yml', None),
+    ('qa-split.yml', ['split']),
+]
 GATE = 'row_gate.py'
 LEDGER = re.compile(r'([A-Za-z0-9_.-]+)/results\.md')
 OUTDIR = re.compile(r'(?:^|[\s\'"])([A-Za-z0-9_.-]+-out)(?=[\s\'"]|$)')
@@ -95,12 +106,17 @@ def gates(job):
     return out
 
 
-def defects(doc):
-    """Every job that writes a ledger nothing gates, and every gate watching a file its job does not write."""
+def defects(doc, only=None):
+    """Every job that writes a ledger nothing gates, and every gate watching a file its job does not write.
+
+    `only` names the jobs to judge, for a workflow where some jobs are a different shape; None judges every job.
+    """
     bad = []
     jobs = (doc or {}).get('jobs') or {}
     for name, job in jobs.items():
         if not isinstance(job, dict):
+            continue
+        if only is not None and name not in only:
             continue
         written, gated = ledgers(job), gates(job)
         reads = set()
@@ -133,7 +149,7 @@ def _load(path):
     return doc, None
 
 
-def self_test(path=DEFAULT):
+def self_test(path=os.path.join(WFDIR, 'qa-rows.yml')):
     """Four ways a gate goes missing, each built from the real file so the cases cannot drift from it.
 
     Every case is a mutation of the document this tree ships, judged by the same defects() the check runs, so
@@ -198,18 +214,19 @@ def self_test(path=DEFAULT):
 def main(argv):
     if '--self-test' in argv:
         return self_test()
-    paths = [a for a in argv[1:] if not a.startswith('-')] or [DEFAULT]
+    paths = [a for a in argv[1:] if not a.startswith('-')]
+    subjects = [(p, None) for p in paths] if paths else [(os.path.join(WFDIR, f), only) for f, only in SUBJECTS]
     rc = 0
-    for p in paths:
+    for p, only in subjects:
         doc, err = _load(p)
         if err:
             print(err)
             return 2
-        bad = defects(doc)
+        bad = defects(doc, only)
         for b in bad:
             print(b)
-        print('%s: %d job(s), %d gate step(s), %d defect(s)' % (
-            p, len(doc['jobs']), sum(len(gates(j)) for j in doc['jobs'].values()), len(bad)))
+        print('%s: %d job(s) judged, %d gate step(s), %d defect(s)' % (
+            p, len(only) if only else len(doc['jobs']), sum(len(gates(j)) for j in doc['jobs'].values()), len(bad)))
         rc = 1 if bad else rc
     return rc
 
