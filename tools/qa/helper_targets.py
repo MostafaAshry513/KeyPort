@@ -250,6 +250,9 @@ TARGETS = {
     # 'guarded_by_s' fixture refuses. One call per reading it sees, so no fixed count is claimed.
     'verdict_reading_guard_check.py': ('_guarded', 0),
     'unassigned_reads_check.py':    ('scan', 11),
+    # The reason test is what makes an exemption honest: inverted, a rule with no reason counts as a rule and the
+    # 'rule_without_a_reason' fixture reds.
+    'orphan_check_check.py':        ('rules', 0),
     'verdict_arg_check.py':         ('verdict_defects', 1),
     'wf_lint.py':                   ('lint_text', 1),
     'window_lint.py':               ('unwindowed', 1),

@@ -90,6 +90,13 @@ CHECKS = [
     # because the next person to read this file will see a check that could obviously compare one more thing.
     ('entry records are complete and shaped', [PY, 'tools/qa/entry_fields_check.py', '--record-only'], {}),
     ('wf_lint', [PY, 'tools/qa/wf_lint.py'], {}),
+    # A CHECK NOTHING RUNS IS NOT A CHECK. Two lists decide whether this tree is measured - the scripts under tools/qa
+    # and the subjects registered here - and nothing compared them: lib_entries_check.py is registered only as its own
+    # --self-test, so the "moves N gate entries" rule was enforced by the precommit hook and by nothing the gate runs.
+    # REPORT-ONLY (exit 0 with hits): the 62 it finds are existing debt, and the fix is registering or describing, never
+    # deleting. subject_rules.txt carries the kinds of file that cannot run here, each with the reason it cannot.
+    ('orphan check', [PY, 'tools/qa/orphan_check_check.py'], {}),
+    ('orphan check self-test', [PY, 'tools/qa/orphan_check_check.py', '--self-test'], {}),
     # A VERDICT BUILT ON A READING THAT MAY NOT EXIST. The rows copy things off the device with `|| true` and then
     # judge the app by a count taken from the file that was never written; the silent half of that is a PASS on nothing,
     # which is how a failed logcat pull reports "no new ANR". REPORT-ONLY (exit 0 with hits): the sites are existing debt
