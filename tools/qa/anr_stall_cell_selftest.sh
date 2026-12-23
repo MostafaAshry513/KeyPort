@@ -119,5 +119,31 @@ chk "the ok wrapper accepts a capped tab when it is given the size" "$(anr_stall
 chk "and the why clause names all three signals it tried" "$(anr_stall_open_why "$TO/nothing.xml" "$FIXNAME" "$FSIZE_CAP" | grep -c 'capped status line')" "1"
 rm -rf "$TO"
 
+# ---- THE CELL'S OWN FRAME TOOLS, BEFORE IT STARTS ANYTHING ----------------------------------------------------------
+# THE WORLD THE CELL FAILED IN, 2026-12-23: a two-value copy at /tmp/anrleg carried anr_stall_cell.sh, its lib symlink and
+# nothing else, so `$(dirname "$0")/anr_stallwatch.py` did not exist. python died into watch.err, the background job was
+# gone, and all four legs ran to a verdict with no watcher - which the row read as a quiet stream. The first case is that
+# copy; the last one states, as a fact about the launch rather than an opinion, that a missing file is silent.
+TT=/tmp/anr_cell_tools_selftest.$$
+mkdir -p "$TT/full" "$TT/watcher-only" "$TT/none"
+for d in full watcher-only; do : > "$TT/$d/anr_stallwatch.py"; done
+: > "$TT/full/anr_window.py"
+# MODE 644 ON PURPOSE: python3 reads the file it is handed, so a tree where these two are not executable is a tree that
+# works, and a -x predicate would refuse it. This case is what keeps that from being re-litigated as a tightening.
+chmod 644 "$TT/full/anr_stallwatch.py" "$TT/full/anr_window.py"
+full=$(anr_stall_tools "$TT/full" 2>&1 && echo ok)
+bad=$(anr_stall_tools "$TT/watcher-only" 2>&1)
+if [ "${SABOTAGE:-0}" = 1 ]; then bad=$(anr_stall_tools "$TT/full" 2>&1); fi
+chk "a directory with both frame tools is accepted, at mode 644" "$full" "ok"
+chk "a copy without the window reader is refused" "$(anr_stall_tools "$TT/watcher-only" >/dev/null 2>&1 && echo ok || echo refused)" "refused"
+chk "and the refusal names the file that is missing" "$(echo "$bad" | grep -c "$TT/watcher-only/anr_window.py")" "1"
+chk "and the directory it resolved them from" "$(echo "$bad" | grep -c "resolved them from $TT/watcher-only")" "1"
+chk "a copy with neither is refused and names both" "$(anr_stall_tools "$TT/none" 2>&1 | grep -c 'anr_stallwatch.py, .*anr_window.py')" "1"
+chk "the refusal says why it is a refusal and not a warning" "$(echo "$bad" | grep -c 'refusal and not a warning')" "1"
+chk "and what a launch that fails leaves behind" "$(echo "$bad" | grep -c 'reads like a measurement of the app')" "1"
+chk "the ANR_STALLWATCH override is the path that is checked" "$(ANR_STALLWATCH=/nonexistent/anr_stallwatch.py anr_stall_tools "$TT/full" 2>&1 | grep -c '/nonexistent/anr_stallwatch.py')" "1"
+chk "and in this tree, with no argument, the two real tools are found" "$(anr_stall_tools && echo ok)" "ok"
+rm -rf "$TT"
+
 if [ "$fails" -eq 0 ]; then echo "anr_stall_cell: $cases cases, $cases PASS"; else echo "anr_stall_cell: $cases cases, $((cases-fails)) PASS, $fails FAIL"; fi
 exit $((fails > 0))

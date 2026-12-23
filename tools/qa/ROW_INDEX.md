@@ -104,7 +104,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ANR-REPLAY | run_f01_f22.sh | 2677 | manual | - | INJS | R16 |
 | ANR-SAMPLE | run_f01_f22.sh | 2687 | manual | - | INJS | R16 |
 | ANR-SAMPLE | run_f01_f22.sh | 2689 | asserting | - | ANR_C | R16 |
-| ANR-STALL | anr_stall_cell.sh | 59 | manual | - | - | R16 |
+| ANR-STALL | anr_stall_cell.sh | 67 | manual | - | - | R16 |
 | ANR-STALL | run_f01_f22.sh | 2716 | manual | - | - | R16 |
 | ANR-STALL | run_f01_f22.sh | 2720 | manual | - | - | R16 |
 | ANR-STALL | run_f01_f22.sh | 2730 | asserting | - | - | R16 |

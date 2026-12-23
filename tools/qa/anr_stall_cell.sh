@@ -23,6 +23,14 @@ mkdir -p "$OUT"; : > "$OUT/cell.log"
 . "$(dirname "$0")/lib/anr.inc.sh"
 . "$(dirname "$0")/lib/ready.inc.sh"
 . "$(dirname "$0")/lib/anr_stall_cell.inc.sh"
+# THE CELL REFUSES BEFORE IT TOUCHES THE DEVICE WHEN ITS OWN FRAME TOOLS ARE NOT THERE. anr_stall_tools carries the why:
+# a leg whose watcher never started writes a NO-SIGNAL that reads like a quiet app, so a missing tool is a cell that did
+# not finish rather than a cell with a reading. It goes here, before the install, so a bad copy costs one second instead of
+# an install, a cold start and a 12 MB open that end in four empty leg directories.
+if ! _tools_refusal=$(anr_stall_tools 2>&1); then
+  printf '%s\n' "$_tools_refusal" | tee -a "$OUT/cell.log"
+  exit 1
+fi
 . "$(dirname "$0")/lib/dump.inc.sh"
 # THE CELL WRITES ITS OWN ROW, through the one implementation of that emitter this tree has. Run 49183159009 stopped at
 # setup with a real reason in cell.env and the run reported "split-out/results.md was absent" - so the outcome a reader

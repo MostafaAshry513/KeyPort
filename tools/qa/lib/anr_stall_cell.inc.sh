@@ -17,6 +17,35 @@ anr_stall_pre() {
     "$bar" "$secs" "$stalls" "$maxf"
 }
 
+# THE CELL'S OWN FRAME TOOLS, CHECKED BEFORE IT STARTS ANYTHING.
+#
+# WHY THIS IS A REFUSAL AND NOT A WARNING. Both python tools are launched in the background - anr_stall_watch starts
+# anr_stallwatch.py with `&`, anr_stall_end runs anr_window.py - and a background launch that fails stops nothing: python
+# writes "can't open file" into watch.err, the job dies, and the leg carries on with raw.jsonl and dumps.log empty and
+# every WATCH_* unset. The leg then writes a NO-SIGNAL that reads like a measurement of the app. That is exactly what
+# happened on 2026-12-23 to a copy of this cell at /tmp/anrleg: four leg directories, four identical empty watch.errs, no
+# watcher on any leg, and a verdict that looked like a quiet stream.
+#
+# THE RESOLVED PATH IS THE WHOLE TRAP, SO THE REFUSAL PRINTS IT. Both tools are launched as `$(dirname "$0")/<tool>`, so a
+# copy of this script that does not bring its two python files looks for them beside itself and finds nothing. Printing
+# the path it resolved is what makes the next bad copy obvious rather than mysterious - and it is why a copy of one
+# script plus a lib symlink is not a copy of the cell.
+#
+# READABLE, NOT EXECUTABLE. python3 is handed the path and reads the file, so -r is the predicate that decides whether it
+# runs at all; a -x check would refuse a tree whose two tools are mode 644 and work.
+#
+# USAGE: anr_stall_tools || exit 1    (the optional argument is the directory to resolve from, for the host self-test)
+anr_stall_tools() {
+  local dir=${1:-$(dirname "$0")} p missing=""
+  for p in "${ANR_STALLWATCH:-$dir/anr_stallwatch.py}" "$dir/anr_window.py"; do
+    [ -r "$p" ] || missing="${missing}${missing:+, }$p"
+  done
+  [ -z "$missing" ] && return 0
+  printf 'the cell cannot read its own frame tools: %s. It resolved them from %s, the directory of the script that started it. This is a refusal and not a warning: both tools are launched in the background, and a launch that fails leaves raw.jsonl and dumps.log empty while the leg carries on to write a NO-SIGNAL that reads like a measurement of the app.\n' \
+    "$missing" "$dir" >&2
+  return 1
+}
+
 # MOVED HERE UNCHANGED from run_f01_f22.sh: the constants, anr_stall_dump, anr_stall_watch, anr_stall_end, anr_key_seen and
 # anr_stall_leg, with their comments. anr_stall_row stays in the script that owns its ledger.
 
