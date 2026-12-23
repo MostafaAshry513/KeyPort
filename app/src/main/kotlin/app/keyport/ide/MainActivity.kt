@@ -2268,6 +2268,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 refreshPausedMark()   // one view, many tabs: the mark follows the file, not the view
                 if (focused) snippetSession = null
                 if (doc.scope == "source.python") warmLsp() else warmRemoteLsp(doc)
+                lspStageOpen(doc)   // stage + open now, so a read-from-disk feature finds the file before it asks
                 val (keepLine, keepCol) = doc.caretFor(primary)
                 val savedFolds = doc.foldsFor(primary).copyOf()
                 ed.setText(doc.content)
@@ -4627,6 +4628,27 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         runCatching { java.io.File(filesDir, "lsp").listFiles()?.forEach { it.deleteRecursively() } }
     }
 
+    /**
+     * Stages a local document and tells the server about it the moment its tab is shown, so a feature that READS THE FILE
+     * finds one. documentHighlight does: pylsp's highlight plugin resolves the document's path and reads it through jedi,
+     * so it needs the bytes on disk, not just the text the server was sent.
+     *
+     * WITHOUT THIS A TAB THAT IS ONLY LOOKED AT IS NEVER STAGED. The document used to reach the server from request paths
+     * only - a language command, or the signature bar when the caret sits inside a call - so opening a file and moving the
+     * caret over a word asked for highlights of a document the server had never been sent and a path that had never been
+     * written. Measured: files/lsp absent at four samples across a run, and pylsp answering with FileNotFoundError rather
+     * than an empty list.
+     *
+     * A WRITE PER TAB SWITCH IS THE PRICE, and it is bounded: anything over 1 MB opens as a read-only preview, so the
+     * largest buffer staged here is that cap. A stale file would be the quietest kind of wrong - the answer would be
+     * about text the user has already changed - and it is the case this app has been burned by once already.
+     */
+    private fun lspStageOpen(doc: Doc) {
+        if (doc.remote != null || !hasLspFor(doc)) return
+        val text = doc.content.toString()
+        Thread { try { clientFor(doc, false)?.let { lspSync(it, lspUri(doc), text, lspLangId(doc)) } } catch (_: Throwable) { } }.start()
+    }
+
     private val lspLock = Any()
     private val lspOpen = HashSet<String>()
     private val lspVersions = HashMap<String, Int>()
@@ -4677,11 +4699,28 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun lspSync(c: LspClient, uri: String, text: String, languageId: String = "python") = synchronized(lspLock) {
         // THE STAGED COPY IS REWRITTEN ON EVERY SYNC, NOT ONLY ON OPEN. A feature that reads the module from disk would
         // otherwise answer about the text the file had when the tab opened, which is the quietest kind of wrong.
-        if (uri.startsWith(lspStageRoot)) runCatching {
-            val f = stagedFileOf(uri) ?: return@runCatching
-            clearLspStageOnce()     // before the write, in this block, so no ordering depends on a caller
-            f.parentFile?.mkdirs()
-            f.writeText(text)
+        //
+        // DIAGNOSTICS, TEMPORARY, AND THE POINT IS THAT THIS BLOCK WAS SILENT. The staged file has never appeared on the
+        // device - files/lsp was sampled four times across a run and did not exist at any of them - while the server was
+        // asked for exactly that path. Every way this block can fail used to leave no trace: a prefix mismatch fell past
+        // the if, a null file left through return@runCatching, and a thrown write was swallowed by it. These lines make
+        // the device say which of the three it is, and they come out once the answer is in.
+        val staged = uri.startsWith(lspStageRoot)
+        android.util.Log.i("KeyPort", "lsp.stage sync uri=$uri staged=$staged root=$lspStageRoot")
+        if (staged) {
+            val f = stagedFileOf(uri)
+            if (f == null) {
+                android.util.Log.e("KeyPort", "lsp.stage null uri=$uri")
+            } else {
+                try {
+                    clearLspStageOnce()     // before the write, in this block, so no ordering depends on a caller
+                    f.parentFile?.mkdirs()
+                    f.writeText(text)
+                    android.util.Log.i("KeyPort", "lsp.stage wrote path=${f.absolutePath} bytes=${f.length()} dir=${f.parentFile?.exists()}")
+                } catch (t: Throwable) {
+                    android.util.Log.e("KeyPort", "lsp.stage write failed path=${f.absolutePath} msg=${t.message}", t)
+                }
+            }
         }
         val v = (lspVersions[uri] ?: 0) + 1
         lspVersions[uri] = v
@@ -5314,6 +5353,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         }
         val text = doc.content.toString()
         val scope = doc.scope
+        // THE STAGED COPY FOLLOWS THE TYPING. Highlight reads the file, so a copy that matched the buffer only when the
+        // tab opened would answer about text the user has since changed, and nothing on screen would say so. This is the
+        // debounced path that already runs on every edit, so it costs one write per 800 ms of typing, not one per key.
+        if (hasLspFor(doc)) Thread { try { clientFor(doc, false)?.let { lspSync(it, lspUri(doc), text, lspLangId(doc)) } } catch (_: Throwable) { } }.start()
         val seq = ++lintSeq
         lintExec.execute {
             if (seq != lintSeq) return@execute
