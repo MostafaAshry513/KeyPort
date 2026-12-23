@@ -98,6 +98,44 @@ S=$(texts tc-settings-dump | grep -c 'settings\.json')
 res TERMCHORD-SETTINGS "Ctrl+, with the terminal focused: settings.json opens in the editor ($S dump nodes, expect 1+) and the chord does not reach the shell (tc3.txt empty)" $([ "${S:-0}" -ge 1 ] && [ -z "$(rd tc3.txt)" ] && echo 1 || echo 0) "tc-settings.png /sdcard/Download/tc3.txt"
 ctrl j; sleep 1; ctrl j; sleep 2; endcat            # recover: back to the terminal, end cat
 
+# ===== THE PROOF PAIR FOR "THE CHORD BELONGS TO THE APP OR TO THE SHELL", one row each way ==================
+# The terminal's app-chord set became a flag on a binding plus a named set of command ids instead of two hand-written
+# lists, so the thing that needs proving is not a chord but the boundary: a chord in the set reaches its command and
+# never reaches the shell, and a chord out of the set reaches the shell and runs no command. The pair below is that
+# boundary, and the negative half is the one that has to keep working - a set that quietly grows to swallow Ctrl+C
+# breaks every shell in the app at once, and nothing else here would notice.
+
+# TERMCHORD-CTRLP: Ctrl+P with the terminal focused runs palette.files, opens the palette, and never reaches the shell.
+# Two signals, because either alone can be a coincidence: the app's own keymap line names the command it ran, and the
+# palette's close button is in the dump, so a key that ran the command and drew nothing fails here too. The shell's own
+# bytes are the third: after Esc the next line is the only thing cat receives, so a leaked chord shows up as extra bytes.
+catfile tc4.txt
+$ADB logcat -c; sleep 1
+ctrl p; sleep 2; dump tc-ctrlp >/dev/null; shot tc-ctrlp-palette
+RANP=$(grep -o 'keymap run=[a-z.]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+PALP=$(grep -c 'content-desc="Close palette"' "$OUT/tc-ctrlp.xml" 2>/dev/null)
+key esc; sleep 1
+txt "gamma"; key enter; sleep 1; endcat
+F=$(rd tc4.txt); SZ=$(adb shell wc -c /sdcard/Download/tc4.txt 2>/dev/null | awk '{print $1}' | tr -d '\r')
+res TERMCHORD-CTRLP "Ctrl+P with the terminal focused runs palette.files and opens the palette, and the chord does not reach the shell ('${RANP:-no keymap line}', palette close-button nodes ${PALP:-0}; after Esc the shell receives '${F:-nothing}' / ${SZ:-0} bytes, expect gamma / 6)" $([ "$RANP" = "keymap run=palette.files" ] && [ "${PALP:-0}" -ge 1 ] && [ "$F" = gamma ] && [ "${SZ:-0}" = 6 ] && echo 1 || echo 0) "tc-ctrlp.xml tc-ctrlp-palette.png /sdcard/Download/tc4.txt"
+
+# TERMCHORD-CTRLC: Ctrl+C with the terminal focused is the SHELL's key - the interrupt is delivered and no command runs.
+# A trap in the shell writes its own marker when the signal lands, which is a fact a quiet-looking prompt cannot fake: the
+# alternative - inferring delivery from "no output appeared" - asserts the absence of something the row never saw. The
+# keymap count is a DELTA around the key rather than a count of the whole log, because typing the command can legitimately
+# log lines of its own and a baseline that moves would turn harness noise into a product failure. edit.copy is named
+# separately so a future Ctrl+C that copies under a different id still fails here.
+rmf tc5.txt
+$ADB logcat -c; sleep 1
+line "trap \"echo KPSIGINT > /sdcard/Download/tc5.txt\" INT; sleep 10"; sleep 2
+BASE=$(grep -c 'keymap run=' "$OUT/logcat-full.txt" 2>/dev/null)
+ctrl c; sleep 3
+AFTER=$(grep -c 'keymap run=' "$OUT/logcat-full.txt" 2>/dev/null)
+GOT=$(rd tc5.txt)
+DELTA=$(( ${AFTER:-0} - ${BASE:-0} ))
+COPYC=$(grep -c 'keymap run=edit.copy' "$OUT/logcat-full.txt" 2>/dev/null)
+res TERMCHORD-CTRLC "Ctrl+C with the terminal focused is the shell's, not the app's: the interrupt is delivered and no command runs ('${GOT:-nothing}', expect KPSIGINT from the shell's own trap; keymap lines from the key: ${DELTA}, of which edit.copy: ${COPYC:-0})" $([ "$GOT" = KPSIGINT ] && [ "$DELTA" = 0 ] && [ "${COPYC:-0}" = 0 ] && echo 1 || echo 0) "/sdcard/Download/tc5.txt"
+
 # TERMCHORD-E: Ctrl+Shift+E focuses the explorer (with no workspace open it raises the folder picker instead).
 catfile tc4.txt
 cshift e; sleep 3; shot tc-explorer

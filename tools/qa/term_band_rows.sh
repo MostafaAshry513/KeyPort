@@ -111,6 +111,12 @@ else
 fi
 
 # --- TERM-BAND-DEBUGKEY: Ctrl+F5 reaches the debugger from the terminal ------------------------------------------------------
+# THE RULE THIS ROW JUDGES IS ABOUT THE SURFACE, NOT THE LAYOUT. Whether a debug key reaches the app depends on which pane
+# owns the chord, and the band was never the reason it should: it was only the layout the whitelist was first tested in.
+# The product moved to that rule deliberately - the same five keys answer from a full-screen terminal - and the second leg
+# below is the half that proves it. So band= and full= stay in this row's evidence because a reader needs to know what the
+# window looked like, and they must not come back as a condition: a row that required band>0 here would go red for a layout
+# the app no longer cares about, and would hide the case that matters.
 $ADB logcat -c; sleep 1
 $ADB shell input keycombination $CTRL ${K[f5]}; sleep 3
 RAN=$(grep -o 'keymap run=[a-z.]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
@@ -124,9 +130,9 @@ RAN9=$(grep -o 'keymap run=[a-z.]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1
 $ADB shell input keyevent ${K[f11]}; sleep 2
 RAN11=$(grep -o 'keymap run=[a-z.]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
 if printf '%s' "$RAN" | grep -q 'run=debug.start' && printf '%s' "$RAN9" | grep -q 'run=debug.toggleBreakpoint' && printf '%s' "$RAN11" | grep -q 'run=debug.step'; then
-  res TERM-BAND-DEBUGKEY "the debug keys reach the app with the focus in the terminal" 1 "with the band up: Ctrl+F5 gave keymap run=debug.start (${PDB:-no debug.pdb line yet}), F9 gave run=debug.toggleBreakpoint and F11 gave run=debug.step - all three left the terminal route instead of being swallowed"
+  res TERM-BAND-DEBUGKEY "the debug keys reach the app with the focus in the terminal" 1 "from the band (band=${BAND}, full=0 - the geometry is quoted as information, not as the condition this row tests): Ctrl+F5 gave keymap run=debug.start (${PDB:-no debug.pdb line yet}), F9 gave run=debug.toggleBreakpoint and F11 gave run=debug.step - all three left the terminal route instead of being swallowed"
 else
-  res TERM-BAND-DEBUGKEY "the debug keys reach the app with the focus in the terminal" 0 "with term=1 band=${BAND}: Ctrl+F5 last keymap line ${RAN:-none}, F9 ${RAN9:-none}, F11 ${RAN11:-none} - expected run=debug.start, run=debug.toggleBreakpoint and run=debug.step; a key whose last line is result=none never reached its command"
+  res TERM-BAND-DEBUGKEY "the debug keys reach the app with the focus in the terminal" 0 "from the band (band=${BAND}, full=0, quoted as information): Ctrl+F5 last keymap line ${RAN:-none}, F9 ${RAN9:-none}, F11 ${RAN11:-none} - expected run=debug.start, run=debug.toggleBreakpoint and run=debug.step; a key whose last line is result=none never reached its command"
 fi
 
 # --- TERM-BAND-FULL: the toggle gives the terminal the whole column back ------------------------------------------------
@@ -199,6 +205,39 @@ else
     res TERM-BAND-DRAWER "the floating sidebar sits above the terminal, not below it" 1 "sidebar header top=${SIDE_TOP}px is above the terminal header top=${TERM_TOP}px, so DrawerTop did not push the drawer below the terminal it shares the column with"
   else
     res TERM-BAND-DRAWER "the floating sidebar sits above the terminal, not below it" 0 "sidebar header top=${SIDE_TOP}px is at or below the terminal header top=${TERM_TOP}px: the drawer was placed below the terminal, which is what DrawerTop does when it is handed the terminal's bottom instead of its top"
+  fi
+fi
+
+# --- TERM-BAND-DEBUGKEY-FULL: the same three keys, with the terminal owning the whole column ---------------------------
+# THE SECOND LEG OF THE RULE ABOVE, AND THE ONE THE PRODUCT CHANGE IS ABOUT. The band leg passing proves nothing about this
+# one: before the change the five debug keys answered only while the band was up, so a full-screen terminal swallowed them.
+# This row puts the terminal in exactly that state - the toggle the FULL row already proved - and asks the same three keys
+# for the same three answers. It sits at the end of the script because it leaves the terminal full-screen, and a state
+# change that late cannot reach a row that has already written its verdict.
+$ADB shell input keycombination $CTRL ${K[b]}; sleep 1              # the drawer row above left the sidebar open
+$ADB shell input keycombination $CTRL $SHIFT ${K[p]}; sleep 1       # the command palette
+$ADB shell input text 'Terminal%sFull'; sleep 1
+$ADB shell input keyevent ${K[enter]}; sleep 2
+$ADB shell input keyevent ${K[back]}; sleep 3                       # Back closes the palette's keyboard
+LF=$(layout)
+BANDF=$(printf '%s' "$LF" | sed -n 's/.* band=\([0-9]*\).*/\1/p')
+FULLF=$(printf '%s' "$LF" | sed -n 's/.* full=\([0-9]*\).*/\1/p')
+SQF=$(printf '%s' "$LF" | sed -n 's/.* squeeze=\([0-9]*\).*/\1/p')
+if [ "${SQF:-1}" != 0 ] || [ "${FULLF:-0}" != 1 ]; then
+  resn TERM-BAND-DEBUGKEY-FULL "the debug keys reach the app from a full-screen terminal too" \
+    "the layout after the toggle reads squeeze=${SQF:-?} full=${FULLF:-?} band=${BANDF:-?} (${LF}), so the terminal does not own the column and this row has nothing to measure - a keyboard that was still up would hide the terminal for a reason that is not the toggle"
+else
+  $ADB logcat -c; sleep 1
+  $ADB shell input keycombination $CTRL ${K[f5]}; sleep 3
+  GF1=$(grep -o 'keymap run=[a-z.]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+  $ADB shell input keyevent ${K[f9]}; sleep 2
+  GF2=$(grep -o 'keymap run=[a-z.]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+  $ADB shell input keyevent ${K[f11]}; sleep 2
+  GF3=$(grep -o 'keymap run=[a-z.]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+  if printf '%s' "$GF1" | grep -q 'run=debug.start' && printf '%s' "$GF2" | grep -q 'run=debug.toggleBreakpoint' && printf '%s' "$GF3" | grep -q 'run=debug.step'; then
+    res TERM-BAND-DEBUGKEY-FULL "the debug keys reach the app from a full-screen terminal too" 1 "with the terminal full-screen (band=${BANDF:-0}, full=${FULLF:-1}): Ctrl+F5 gave keymap run=debug.start, F9 gave run=debug.toggleBreakpoint and F11 gave run=debug.step - the same three answers the band leg got, so the route is decided by which pane owns the chord and not by how the terminal is docked"
+  else
+    res TERM-BAND-DEBUGKEY-FULL "the debug keys reach the app from a full-screen terminal too" 0 "with the terminal full-screen (band=${BANDF:-0}, full=${FULLF:-1}): Ctrl+F5 last keymap line ${GF1:-none}, F9 ${GF2:-none}, F11 ${GF3:-none} - expected run=debug.start, run=debug.toggleBreakpoint and run=debug.step. A swallowed key here is the pre-change behaviour: the whitelist answered only while the band was up"
   fi
 fi
 
