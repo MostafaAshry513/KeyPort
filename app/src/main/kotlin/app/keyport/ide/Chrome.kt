@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 /** Empty-state content: the shortcuts a new user should know. Keyboard first. */
 object Welcome {
     val shortcuts: List<Pair<String, String>> = listOf(
+        "Ctrl+Shift+O" to "Open folder",
         "Ctrl+P" to "Open file by name",
         "Ctrl+Shift+P" to "Command palette (every command)",
         "Ctrl+F / Ctrl+H" to "Find / replace",

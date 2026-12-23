@@ -230,6 +230,7 @@ class MainActivity : ComponentActivity() {
     /** A tap on a Welcome row runs that shortcut's command, the same one the menu bar and the palette run. */
     private fun runWelcomeShortcut(key: String) {
         when (key) {
+            "Ctrl+Shift+O" -> runCmdId("File: Open Folder")
             "Ctrl+P" -> runCmdId("Go: Quick Open File")
             "Ctrl+Shift+P" -> openPalette(PalMode.COMMANDS)
             "Ctrl+F / Ctrl+H" -> runCmdId("Search: Find")
@@ -2144,7 +2145,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                         if (showTerm && !band) androidx.compose.runtime.SideEffect { statusTop = 0 }
                     }
                     // On a phone the open section floats over the editor instead of squeezing it to a sliver.
-                    if (sidebar && cfg.screenWidthDp < 600) Box(
+                    // NOT WHILE THE WELCOME PANEL IS UP. The floating drawer's own tap catcher is fillMaxSize(), so it owns
+                    // every point from 46dp to the right edge of the band and anything composed under it is untouchable:
+                    // on 360dp the panel's "Don't show this again" sits entirely inside that rectangle, and 33 taps
+                    // across it dismissed nothing while the drawer was open - the sidebar took them. The panel is the
+                    // first screen a person sees, so nothing is composed above it while it is showing. The drawer is not
+                    // lost: Ctrl+B, the menu and the command palette all still open it, and the panel itself now carries
+                    // Ctrl+Shift+O. The palette has the same exposure and is recorded as its own item, because it closes
+                    // by its own route and that has to be checked before its surface changes.
+                    if (sidebar && cfg.screenWidthDp < 600 && !welcomePanelUp()) Box(
                         Modifier.fillMaxSize().padding(start = 46.dp)
                             .padding(top = with(androidx.compose.ui.platform.LocalDensity.current) {
                                 // below the tab strip too, so the floating panel does not cover the tabs and their close buttons
@@ -2178,6 +2187,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 }
             }
         }
+    }
+
+    /** True when the active tab is the Welcome panel - the one surface the floating drawer must not be composed over. */
+    private fun welcomePanelUp(): Boolean {
+        val d = docs.getOrNull(active) ?: return false
+        return Welcome.shouldShow(d.uri == null && d.isWelcome, d.remote != null, d.isSettings || d.isKeys || d.isTasks || d.readOnly, d.dirty, d.content.length == 0)
     }
 
     /** An editor pane, with the Welcome content drawn over it when that pane's tab is a Welcome tab (each pane of a split decides for itself). */
