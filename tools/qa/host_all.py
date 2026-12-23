@@ -90,6 +90,35 @@ CHECKS = [
     # because the next person to read this file will see a check that could obviously compare one more thing.
     ('entry records are complete and shaped', [PY, 'tools/qa/entry_fields_check.py', '--record-only'], {}),
     ('wf_lint', [PY, 'tools/qa/wf_lint.py'], {}),
+    # THE CHECKS THE GATE'S OWN DOCUMENT CITES AND THE GATE DID NOT RUN. A document citing a check the gate never
+    # runs is not weak evidence, it is a citation that is currently unsupported - and sixteen of these twenty are cited
+    # by GATE.md itself. Each passes on the tree this lands on, so a red after this is that check's invocation and not
+    # a reason to undo the batch.
+    #
+    # REGISTERING IS NOT THE END OF IT. That a check passes says nothing about whether it can fail: the can-it-fail pass
+    # over these twenty is its own work, and a registered check that cannot fail is at least a red we can see rather
+    # than a green we cannot. The eight unregistered checks that no document cites are left out on purpose - they are
+    # spare parts and there is no claim to make true.
+    ('allowance entry check', [PY, 'tools/qa/allowance_entry_check.py'], {}),
+    ('anr setup check', [PY, 'tools/qa/anr_setup_check.py'], {}),
+    ('cell form check', [PY, 'tools/qa/cell_form_check.py'], {}),
+    ('control legs check', [PY, 'tools/qa/control_legs_check.py'], {}),
+    ('control matrix', [PY, 'tools/qa/control_matrix.py'], {}),
+    ('doc citations', [PY, 'tools/qa/doc_citations.py'], {}),
+    ('dump anchor lint', [PY, 'tools/qa/dump_anchor_lint.py'], {}),
+    ('emitter shadow check', [PY, 'tools/qa/emitter_shadow_check.py'], {}),
+    ('first of many check', [PY, 'tools/qa/first_of_many_check.py'], {}),
+    ('fresh def lint', [PY, 'tools/qa/fresh_def_lint.py'], {}),
+    ('helper defs check', [PY, 'tools/qa/helper_defs_check.py'], {}),
+    ('lib entries check', [PY, 'tools/qa/lib_entries_check.py'], {}),
+    ('manual guard', [PY, 'tools/qa/manual_guard.py'], {}),
+    ('palette chord check', [PY, 'tools/qa/palette_chord_check.py'], {}),
+    ('plain copies check', [PY, 'tools/qa/plain_copies_check.py'], {}),
+    ('row cells check', [PY, 'tools/qa/row_cells_check.py'], {}),
+    ('unassigned reads check', [PY, 'tools/qa/unassigned_reads_check.py'], {}),
+    ('verdict arg check', [PY, 'tools/qa/verdict_arg_check.py'], {}),
+    ('verdict expr check', [PY, 'tools/qa/verdict_expr_check.py'], {}),
+    ('window lint', [PY, 'tools/qa/window_lint.py'], {}),
     # A CHECK NOTHING RUNS IS NOT A CHECK. Two lists decide whether this tree is measured - the scripts under tools/qa
     # and the subjects registered here - and nothing compared them: lib_entries_check.py is registered only as its own
     # --self-test, so the "moves N gate entries" rule was enforced by the precommit hook and by nothing the gate runs.

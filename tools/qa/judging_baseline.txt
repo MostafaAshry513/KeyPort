@@ -12,8 +12,6 @@ bracket_selftest.sh              no push-triggered job names it
 build_guard.py                   the host job runs it only as --self-test or --list
 cold_start_split.py              the host job runs it only as --self-test or --list
 control_assert.py                no push-triggered job names it
-control_matrix.py                no push-triggered job names it
-emitter_shadow_check.py          no push-triggered job names it
 env_reads_check.py               no push-triggered job names it
 evidence_token_check.py          the host job runs it only as --self-test or --list
 f13_grammar_selftest.sh          no push-triggered job names it
@@ -29,9 +27,7 @@ layout_check.py                  no push-triggered job names it
 ledger_collect.py                no push-triggered job names it
 ledger_from_artifacts.py         the host job runs it only as --self-test or --list
 ledger_heartbeat.py              no push-triggered job names it
-lib_entries_check.py             the host job runs it only as --self-test or --list
 lib_src_lines.py                 no push-triggered job names it
-manual_guard.py                  the host job runs it only as --self-test or --list
 mutation_provenance.py           the host job runs it only as --self-test or --list
 palcmd_check.py                  no push-triggered job names it
 prepush.py                       the host job runs it only as --self-test or --list
@@ -40,7 +36,6 @@ pty_vline_selftest.sh            no push-triggered job names it
 python_lsp_selftest.sh           no push-triggered job names it
 qatouch_nocontrol_selftest.sh    no push-triggered job names it
 r12_hover_selftest.sh            no push-triggered job names it
-row_cells_check.py               no push-triggered job names it
 row_dup_check.py                   its rule needs one run's ledger, which a push does not produce; and its static form - one id declared twice - cannot be told from a legitimate if/else pair without an arm map: 33 sites share an id and an evidence string today and the three opened are all branch pairs, so the static rule reds on correct code until the tree can read arms
 row_gate.py                        its subject is one run's ledger and a push writes none; it judges in qa-rows.yml, where the job fails on it. The half a push can see is row_gate_wiring_check.py, which reds a job that stops calling it
 row_population_check.py            its rule compares a script's declarations with ONE RUN's rows, and a push produces no run; it judges in qa-multi and qa-full-gate, where the job fails on it. A static form would need the arm structure of a row script, which this tree does not read
