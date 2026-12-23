@@ -276,3 +276,25 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
 # THE WINDOW IS CLOSED BY THE EMITTER. See lib/row_window.inc.sh: ROWLOG is where crashed() starts reading, and a row that
 # writes without closing it hands the next row the whole log, which is run 48225957126.
 . "$(dirname "${BASH_SOURCE[0]}")/row_window.inc.sh"
+
+# WHICH ADB THIS RUN MEASURED, WRITTEN ONCE PER OUTPUT DIRECTORY. Every row in this tree reads its verdict out of adb's
+# own output, and the capture idiom assumes adb puts each line in the file as it is logged: logcat flushes after every
+# message when it is blocking, which is its default (logcat.cpp:1052, `if (blocking && output_file_ == stdout)
+# fflush(stdout);`), and the adb client fflushes each chunk it copies to stdout (commandline.cpp:389-391). That is a fact
+# about a binary, so the run records which binary it was: the version goes beside the results, once, however many scripts
+# share the output directory. Written per script it would be ninety-one copies of the same line and still say nothing
+# about the run, which is why the marker file, not the call site, is what makes it once.
+qa_adb_version() {
+  [ -n "${OUT:-}" ] && [ -d "$OUT" ] || return 0
+  [ -e "$OUT/adb-version.txt" ] && return 0
+  { printf '# recorded by %s at %s\n' "${0##*/}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    # `command adb`, NOT `adb`, AND NOT `command -v adb`. This file sources lib/input_checked.inc.sh, which defines a shell
+    # function named adb, so `command -v adb` answers yes on a machine with no adb binary at all - and the line it then
+    # records is that wrapper's "command not found". A record of which binary measured the run cannot be a record of a
+    # function that was not there: only the binary's own answer counts.
+    if command adb version > "$OUT/.adb-version.tmp" 2>&1; then head -2 "$OUT/.adb-version.tmp"
+    else printf 'adb: no binary answered `adb version` in this job\n'; fi
+    rm -f "$OUT/.adb-version.tmp"
+  } > "$OUT/adb-version.txt" 2>/dev/null || true
+}
+qa_adb_version
