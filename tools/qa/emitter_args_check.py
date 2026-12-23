@@ -440,6 +440,16 @@ def scan(root):
         slot = {name: feature_slot(src, name) for name in EMITTERS}
         for line, name, argc, row_id, args in call_sites(src):
             want = want_of.get(name)
+            # A FORWARDER HAS NO ARITY OF ITS OWN, SO JUDGING IT JUDGES THE WRAPPER AND NOT THE CALL. lsp_rename_cross_rows.sh
+            # writes `res_sel() { want "$1" && res "$@"; }` so that a cell the selector did not pick is not emitted by a guard
+            # either, and `res "$@"` reads as one argument to this reader - a short call, reported against a line that is
+            # correct. Skipping the forwarder does not make the row unjudged in the way that matters here: the emitters it
+            # forwards to are judged at every DIRECT call site in the tree, which is where a short call is a defect rather
+            # than a pass-through. The limit is worth naming: a caller that passes two arguments to a wrapper is not caught
+            # by this reader, because following the wrapper to its callers is a different check and this one does not pretend
+            # to be it.
+            if len(args) == 1 and args[0].strip() in ('"$@"', '$@'):
+                continue
             rows.append((os.path.relpath(path, root), line, name, argc, want, row_id))
             if want is not None and argc < low_of[name]:
                 defects.append((os.path.relpath(path, root), line, name, argc, want, row_id))
