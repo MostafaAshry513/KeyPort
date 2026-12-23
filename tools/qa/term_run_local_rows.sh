@@ -166,10 +166,10 @@ _anr_tap_text "$OUT/tl-open.xml" '^kp_run\.sh$' || {
   # Navigate up' and then '^Downloads$' with both failures swallowed by `|| true`, and the sentence it wrote said the
   # file was missing "in Downloads or after switching to it" - a route it had never reached, because the picker's root
   # node is `Download`, singular, and the drawer's "Show roots" does nothing when tapped.
-  if [ "$TITLE" != "Files in Download" ]; then
-    _anr_tap_text "$OUT/tl-open.xml" '^Download$' || {
-      resn TERM-OPEN-PICKER "the Open picker lists a script pushed to Download" "the picker was listing '$TITLE' and offers no node named Download, so the folder the fixture was pushed to could not be reached; this is about the picker's navigation and not about the file (last screen: $(picker_screen tl-open)); tl-open.xml"
-      open_failed "the picker was listing '$TITLE' and offers no node named Download, so kp_run.sh was never looked for (last screen: $(picker_screen tl-open))"
+  if ! picker_in_download tl-open; then
+    _anr_tap_text "$OUT/tl-open.xml" "^$PICKER_DOWNLOAD$" || {
+      resn TERM-OPEN-PICKER "the Open picker lists a script pushed to Download" "the picker was listing '$TITLE' and offers no node named $PICKER_DOWNLOAD, so the folder the fixture was pushed to could not be reached; this is about the picker's navigation and not about the file (last screen: $(picker_screen tl-open)); tl-open.xml"
+      open_failed "the picker was listing '$TITLE' and offers no node named $PICKER_DOWNLOAD, so kp_run.sh was never looked for (last screen: $(picker_screen tl-open))"
     }
     picker_settled tl-open || {
       resn TERM-OPEN-PICKER "the Open picker lists a script pushed to Download" "after tapping Download the picker rendered no folder listing within 10 polls, so the file was never looked for (last screen: $(picker_screen tl-open)); tl-open.xml"

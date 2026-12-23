@@ -21,6 +21,17 @@
 #   picker_settled tl-open || open_failed "the picker never rendered a listing"
 #   title=$(picker_title tl-open); n=$(picker_items tl-open)
 
+# THE FOLDER THE FIXTURES LIVE IN, NAMED ONCE. Measured on the emulator, character for character: the root row is
+# `Download`, singular, and the listing title once it opens is "Files in Download", also singular. A crumb with the same
+# name exists too, but only after you are already inside, which is why a caller taps the row only when picker_in_download
+# is false - from outside there is no crumb to hit by mistake. Eight scripts in this tree tap `^Downloads$`, plural, and
+# swallow the miss, which is why the wrong label survived as long as it did.
+PICKER_DOWNLOAD=Download
+
+picker_in_download() { # <dump base> -> 0 when the listing on screen is the Download folder
+  [ "$(picker_title "$1")" = "Files in $PICKER_DOWNLOAD" ]
+}
+
 picker_title() { # <dump base> -> "Files in Download" and friends, or nothing when no folder has rendered
   grep -o 'text="Files in [^"]*"' "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's/text="//;s/"$//'
 }
