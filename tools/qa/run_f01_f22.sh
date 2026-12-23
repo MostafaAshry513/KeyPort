@@ -2224,11 +2224,20 @@ walk_tap() { # $1 = dump prefix, $2 = tap ERE, $3 = the screen this step must re
   return 1
 }
 folder_use() {
-  # THE GRANT IS TAPPED AND THEN READ BACK. These two taps were swallowed and folder_use returned with FOLDER_STOP unset
-  # either way, so a pair that landed nowhere left no stop behind: the walk reported that USE THIS FOLDER was tapped, and
-  # the rows after it counted an empty tree as a product failure. The taps stay best-effort (the picker may label them
-  # differently), but the screen after them decides: the app's own all-files prompt, or a toolbar naming the project, is
-  # what a granted folder looks like, and neither means the grant did not happen.
+  # THE GRANT IS TAPPED AND THEN READ BACK, AND THE READ-BACK ASKS WHICH WINDOW IT IS. These two taps were swallowed and
+  # folder_use returned with FOLDER_STOP unset either way, so a pair that landed nowhere left no stop behind: the walk
+  # reported that USE THIS FOLDER was tapped, and the rows after it counted an empty tree as a product failure.
+  #
+  # THE FIRST READ-BACK ASKED FOR THE WRONG TWO THINGS. It wanted the app's own "Allow all files access?" prompt or a
+  # toolbar naming kpproj, and neither can be there on a run this harness makes: AllFilesAccess.shouldAsk is
+  # `sdk >= 30 && !granted && fsPath != null && !alreadyAsked`, and lib/storage.inc.sh grants MANAGE_EXTERNAL_STORAGE
+  # before the rows and reads it back, so `granted` is true and the prompt is suppressed by design; and the tree that
+  # would name kpproj is not open yet at this point in the walk. picker_selftest's own fixture is that screen - the app's
+  # editor with p5.py and f.py - so the read-back named a stop on a correct grant and redded the selftest case.
+  #
+  # THE WINDOW IS THE FACT. A picker that returned to the app leaves the app's window on screen; a picker or a system
+  # dialog still holding the screen means the walk has not finished driving it, which is a fixture finding for the rows
+  # and not a product one.
   local T=0
   tapt fo_c 'USE THIS FOLDER|Use this folder' || T=1; sleep 1; tapt fo_d '^ALLOW$|^Allow$' || T=2; sleep 5
   # THE APP'S OWN PROMPT COVERS THE PROJECT AFTER THE GRANT. KeyPort raises "Allow all files access?" over the opened
@@ -2238,10 +2247,10 @@ folder_use() {
   # the rows say NO-SIGNAL for the right reason instead of counting a tree nobody can see.
   local m=0
   if dump_to fo_m0; then
-    if [ -z "${FOLDER_STOP:-}" ] && ! grep -q 'Allow all files access?' "$OUT/fo_m0.xml" \
-       && ! grep -q 'kpproj' "$OUT/fo_m0.xml"; then
-      FOLDER_STOP="the folder grant"
-      FOLDER_STOP_WHY="USE THIS FOLDER and ALLOW were tapped and the screen after them carries neither the app's 'Allow all files access?' prompt nor a toolbar naming kpproj (fo_m0.xml), so the folder was not granted; a tap that found no node to press: ${T}"
+    local win; win=$(grep -o 'package="[^"]*"' "$OUT/fo_m0.xml" 2>/dev/null | sort -u | tr '\n' ' ')
+    if [ -z "${FOLDER_STOP:-}" ] && ! printf '%s' "$win" | grep -q 'app\.keyport\.ide'; then
+      FOLDER_STOP="the system dialog after the grant"
+      FOLDER_STOP_WHY="USE THIS FOLDER and ALLOW were tapped and the screen after them is not the app's window (packages on fo_m0.xml: ${win:-none}), so the picker or a system dialog still holds the screen and the app's tree was never read; a tap that found no node to press: ${T}"
     fi
     if grep -q 'Allow all files access?' "$OUT/fo_m0.xml"; then
       m=1; tapt fo_n '^[Nn][Oo][Tt] [Nn][Oo][Ww]$' || true; sleep 2

@@ -212,13 +212,21 @@ def extract_functions(path, names):
     return "\n".join(out) + "\n"
 
 
+# EVERY NODE CARRIES THE PACKAGE IT CAME FROM, because the walk now reads it. A real dump has one on every node, and the
+# read-back after the folder grant asks which window is on screen: the app's own (package="app.keyport.ide") means the
+# picker returned, and anything else means a system dialog still holds the screen. A fixture without packages could not
+# tell those apart, which is how the old read-back came to assert a prompt the harness itself suppresses.
+PICKER_PKG = "com.google.android.documentsui"
+APP_PKG = "app.keyport.ide"
+
+
 def node(text, x1, y1, x2, y2, desc=False, cls="android.widget.TextView"):
     attr = "content-desc" if desc else "text"
-    return ('<node index="0" %s="%s" class="%s" bounds="[%d,%d][%d,%d]" />' % (attr, text, cls, x1, y1, x2, y2))
+    return ('<node index="0" %s="%s" class="%s" package="%%PKG%%" bounds="[%d,%d][%d,%d]" />' % (attr, text, cls, x1, y1, x2, y2))
 
 
-def screen(*nodes):
-    return '<hierarchy rotation="0">' + "".join(nodes) + "</hierarchy>"
+def screen(*nodes, pkg=PICKER_PKG):
+    return '<hierarchy rotation="0">' + "".join(n.replace("%PKG%", pkg) for n in nodes) + "</hierarchy>"
 
 
 SCREENS = {
@@ -231,14 +239,14 @@ SCREENS = {
     "kpproj":  screen(node("kpproj", 60, 120, 500, 190), node("p5.py", 200, 480, 900, 540),
                       node("f.py", 200, 580, 900, 640), node("USE THIS FOLDER", 600, 2180, 1000, 2260)),
     "app":     screen(node("Ln 1, Col 1", 100, 120, 500, 190), node("p5.py", 200, 480, 900, 540),
-                      node("f.py", 200, 580, 900, 640)),
+                      node("f.py", 200, 580, 900, 640), pkg=APP_PKG),
     "filetop": screen(node("Search", 980, 100, 1060, 160, desc=True), node("d.py", 200, 480, 900, 540),
                       node("p5.py", 200, 580, 900, 640), node("small.txt", 200, 680, 900, 740),
                       node("row %SCROLL%", 200, 780, 900, 840)),
     "filebot": screen(node("Search", 980, 100, 1060, 160, desc=True), node("d.py", 200, 480, 900, 540),
                       node("p5.py", 200, 580, 900, 640), node("small.txt", 200, 680, 900, 740),
                       node("big12.txt", 200, 1780, 900, 1840)),
-    "app12":   screen(node("Ln 1, Col 1", 100, 120, 500, 190), node("big12.txt", 100, 220, 700, 280)),
+    "app12":   screen(node("Ln 1, Col 1", 100, 120, 500, 190), node("big12.txt", 100, 220, 700, 280), pkg=APP_PKG),
     "frozen":  screen(node("d.py", 200, 480, 900, 540), node("p5.py", 200, 580, 900, 640)),
     "search":  screen(node("Search", 980, 100, 1060, 160, desc=True), node("d.py", 200, 480, 900, 540),
                       node("p5.py", 200, 580, 900, 640)),
@@ -351,6 +359,24 @@ def main():
             ("USE THIS FOLDER tapped once", acts.count("action=use-this-folder") == 1),
         ], out, acts))
 
+        # A POST-TAP SCREEN THAT IS STILL THE PICKER IS A STOP, and this is the case the read-back exists for: when the
+        # ALLOW tap has not dismissed the system dialog, the walk has not finished driving it, and the rows must say so
+        # rather than read the picker's own rows as an app tree. Before the read-back asked for the window, this screen
+        # was indistinguishable from a correct grant.
+        still = [dict(t) for t in WALK_OK]
+        for t in still:
+            if t.get("action") == "use-this-folder":
+                t["next"] = "kpproj"
+        out, acts = run_case(tmp, "still_picker", walk_body, SCREENS, still, {})
+        # THE WALK'S RETURN IS NOT THE ASSERTION: folder_use taps best-effort and returns 0, and the stop it names is the
+        # finding the rows read. What this case proves is that a picker still on screen is named as one, with the window
+        # it read in the reason, instead of being read as a granted folder.
+        cases.append(("a grant that leaves the picker on screen names the system dialog", [
+            ("the step is named", field(out, "STOP") == "the system dialog after the grant"),
+            ("the reason names the window it read", PICKER_PKG in field(out, "WHY")),
+            ("the reason is not a guess about the taps", "the folder was not granted" not in field(out, "WHY")),
+        ], out, acts))
+
         stuck = [dict(t) for t in WALK_OK]
         for t in stuck:
             if t["text"] == "sdk_gphone64_x86_64":
@@ -380,7 +406,7 @@ def main():
         # not open. The walk must take the shortest path when the list is already up.
         root_trans = [{"screen": "start", "text": "Documents", "next": "docs"},
                       {"screen": "docs", "text": "kpproj", "next": "kpproj"},
-                      {"screen": "kpproj", "text": "USE THIS FOLDER", "action": "use-this-folder"}]
+                      {"screen": "kpproj", "text": "USE THIS FOLDER", "next": "app", "action": "use-this-folder"}]
         rscr = dict(SCREENS); rscr["start"] = SCREENS["pickerroot"]
         out, acts = run_case(tmp, "picker_at_root", walk_body, rscr, root_trans, {})
         cases.append(("a picker that opens on its folder list is walked without the drawer or the search", [
@@ -398,7 +424,7 @@ def main():
                    {"screen": "start", "text": "Search", "next": "sfield"},
                    {"screen": "sfield", "text_input": "kpproj", "next": "sres"},
                    {"screen": "sres", "text": "kpproj", "next": "kpproj"},
-                   {"screen": "kpproj", "text": "USE THIS FOLDER", "action": "use-this-folder"}]
+                   {"screen": "kpproj", "text": "USE THIS FOLDER", "next": "app", "action": "use-this-folder"}]
         sscr = dict(SCREENS); sscr["start"] = SCREENS["startsearch"]
         out, acts = run_case(tmp, "drawer_dead_search", walk_body, sscr, ssearch, {})
         cases.append(("a drawer that will not open is walked around through the picker's search", [
