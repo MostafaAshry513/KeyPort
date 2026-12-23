@@ -14,12 +14,12 @@ class LocalShellTest {
         assertTrue("python3 is defined", rc.contains("python3() {"))
         assertTrue("and refuses a pipe rather than dropping it", rc.contains("pipes, redirects and background are not supported"))
         assertTrue("and lets the version query through", rc.contains("pyv"))
-        assertEquals("a plain file is accepted", "py flow.py", LocalShell.shimCommand("KP:\$t:1:py:flow.py", t))
+        assertEquals("a plain file is accepted", "py flow.py", LocalShell.shimCommand("KP:$t:1:py:flow.py", t))
         assertEquals("and a path with directories",
-                     "py /sdcard/Documents/flow.py", LocalShell.shimCommand("KP:\$t:2:py:/sdcard/Documents/flow.py", t))
-        assertEquals("the version verb", "pyv", LocalShell.shimCommand("KP:\$t:3:pyv:", t))
+                     "py /sdcard/Documents/flow.py", LocalShell.shimCommand("KP:$t:2:py:/sdcard/Documents/flow.py", t))
+        assertEquals("the version verb", "pyv", LocalShell.shimCommand("KP:$t:3:pyv:", t))
         assertEquals("a wrong token is refused", null, LocalShell.shimCommand("KP:zzz:1:py:flow.py", t))
-        assertEquals("a flag is not a path", null, LocalShell.shimCommand("KP:\$t:4:py:-c", t))
+        assertEquals("a flag is not a path", null, LocalShell.shimCommand("KP:$t:4:py:-c", t))
     }
 
     @Test fun usesTermuxBashOnlyWhenExecutable() {
