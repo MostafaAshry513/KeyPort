@@ -3659,7 +3659,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     /** Ask for a folder path and open the picker inside it, so the only control left to reach is USE THIS FOLDER. */
     private fun openFolderAtPathPrompt() {
         val preset = projectFsPath() ?: prefs.getString("folder_path", null) ?: "/storage/emulated/0/Documents"
-        promptInput("Folder path", preset) { p -> openFolderAtPath(p) }
+        // THE PRESET IS A STARTING POINT HERE, NOT A NAME TO EDIT, so it opens selected. See promptInput's selectPreset.
+        promptInput("Folder path", preset, selectPreset = true) { p -> openFolderAtPath(p) }
     }
 
     /**
@@ -3939,7 +3940,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     }
 
     private fun treePrompt(label: String, preset: String, action: (String) -> Unit) {
-        promptInput(label, preset, false, false, action)
+        promptInput(label, preset, false, false, action = action)
         inputReturn = Focus.TREE
         focus = Focus.PALETTE
     }
@@ -6028,7 +6029,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     /** Pane a palette returns to on Esc (terminal when a terminal chord opened it, else the editor). */
     private var palReturn = Focus.EDITOR
 
-    private fun promptInput(label: String, preset: String = "", allowEmpty: Boolean = false, noTrim: Boolean = false, action: (String) -> Unit) {
+    private fun promptInput(label: String, preset: String = "", allowEmpty: Boolean = false, noTrim: Boolean = false,
+                            selectPreset: Boolean = false, action: (String) -> Unit) {
         inputAllowEmpty = allowEmpty
         inputNoTrim = noTrim
         inputReturn = Focus.EDITOR
@@ -6036,7 +6038,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         inputAction = action
         palMode = PalMode.INPUT
         query = preset
-        querySelected = false
+        // A PROMPT THAT APPENDS TO A VALUE THE USER DID NOT TYPE OPENS ITS PRESET SELECTED, AND THAT IS NOT THE DEFAULT.
+        // The key handler below appends unless querySelected is set (paletteKey: `query = (if (querySelected) "" else
+        // query) + t`), so a prompt whose preset is a starting point - a folder path the user means to replace - took
+        // the typed path and concatenated it onto the open folder: /storage/emulated/0/Documents/localfix plus a typed
+        // /sdcard/Documents/localfix. treeUriForPath accepts the result because it begins with an accepted prefix, the
+        // document id does not exist, and documentsui opens the last-used folder instead - a wrong folder with no error,
+        // which is why it went unnoticed. A rename prompt is the other case: there the preset is the name being edited,
+        // so it stays unselected and typing appends to it. Both are right; the flag is how the caller says which it has.
+        querySelected = selectPreset && preset.isNotEmpty()
         palRows = emptyList()
         palInfo = ""
         paletteSel = 0
@@ -7356,7 +7366,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // ENOUGH TO PLACE IT IN A SEQUENCE. This fires on ordinary transitions too, so a bare focus=false among two
         // hundred others decides nothing: the app's own focus, whether the panel and the terminal are on screen, how
         // many dialogs are up and whether the editor view holds the focus are what turn the line into an interval.
-        android.util.Log.i("KeyPort", "window focus=$hasFocus focus=$focus panel=${if (panelVisible()) sidePanel.name.lowercase() else "none"} sidebar=${if (sidebar) 1 else 0} term=${if (termOpen) 1 else 0} dialogs=$dialogsUp edFocus=${editor?.hasFocus()}")
+        // dialogs= COUNTS THIS APP'S OWN DIALOGS AND NOTHING ELSE. It was read as "nothing is in front of me" while a
+        // system window - the folder picker's own confirmation, a Settings screen opened from the ALLOW prompt - was over
+        // the app, and the line said dialogs=0 truthfully: those windows are not tracked here and cannot be. A field that
+        // answers a narrower question than its name suggests is how a reader concludes the opposite of what it says, so
+        // the field now says what it counts.
+        android.util.Log.i("KeyPort", "window focus=$hasFocus focus=$focus panel=${if (panelVisible()) sidePanel.name.lowercase() else "none"} sidebar=${if (sidebar) 1 else 0} term=${if (termOpen) 1 else 0} dialogs=$dialogsUp(kp-only) edFocus=${editor?.hasFocus()}")
     }
 
     /**
