@@ -355,11 +355,31 @@ def self_test():
     if os.path.exists(real):
         clean = os.path.join(d, 'real_clean.sh')
         dirty = os.path.join(d, 'real_dirty.sh')
+        # THE COPY NEEDS THE INCLUDES THE SCRIPT READS, OR IT IS NOT THE SAME SCRIPT. Every row this file declares goes
+        # through an emitter in lib/rows.inc.sh, and the population reader follows the include by the name the script
+        # names - so a copy alone in a temp dir resolves no include, knows only the emitters the body itself names, and
+        # declared no rows at all. On 2026-12-23 that turned this case green for the wrong reason: BRACKET-JUMP-CHANNEL
+        # moved from resn to res, res was no longer an emitter the copy could see, and the fixture stopped declaring the
+        # row the dirty copy was supposed to be an allowance for. The lib comes with the copy now.
+        lib = os.path.join(HERE, 'lib')
+        if os.path.isdir(lib) and not os.path.isdir(os.path.join(d, 'lib')):
+            shutil.copytree(lib, os.path.join(d, 'lib'))
         shutil.copyfile(real, clean)
         with open(real, encoding='utf-8', errors='replace') as f:
             text = f.read()
         with open(dirty, 'w', encoding='utf-8') as f:
             f.write(text + '\n# no-signal allowed: NOT-A-ROW - a reason until 2099-01-01\n')
+        # A FIXTURE THAT DECLARES NOTHING PASSES EVERY CASE ABOUT DECLARATIONS. The case above is only meaningful while
+        # this copy really declares rows, so that is asserted rather than assumed: if the copy resolves no include again,
+        # the self-test says so instead of reporting two green cases about nothing.
+        with open(clean, encoding='utf-8', errors='replace') as f:
+            _body = strip_comments(f.read())
+        _rows, _dyn = declared_ids(_body, emitter_names(_body, clean))
+        say('%-58s %s  %s'
+            % ('the fixture copy declares the rows it is about to test', 'ok' if _rows else 'WRONG',
+               '%d row(s) visible in the copy' % len(_rows)))
+        if not _rows:
+            fails += 1
         empty = os.path.join(d, 'real_results.md')
         with open(empty, 'w', encoding='utf-8') as f:
             f.write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n| X | f | PASS | ok |\n')
