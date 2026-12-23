@@ -146,6 +146,24 @@ def read_ledger(path):
     return out
 
 
+def read_fail_workflows(path):
+    """{(row, run): workflow} for every FAIL record, so a red can name where it was produced."""
+    out = {}
+    if not path or not os.path.exists(path):
+        return out
+    for line in open(path, encoding='utf-8'):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if (rec.get('verdict') or '').upper() == 'FAIL' and rec.get('row'):
+            out[(rec['row'], rec.get('run', ''))] = rec.get('workflow') or 'unknown workflow'
+    return out
+
+
 def read_reasons(path):
     if not path or not os.path.exists(path):
         return {}
@@ -254,9 +272,28 @@ def unreachable_proofs(ledger, emitters, baseline, retirements=None):
 
 
 def defects(manual, ledger, reasons, emitters=None, baseline=None, retirements=None, ceilings=None,
-            counts=None, nosig=None):
+            counts=None, nosig=None, fail_workflows=None):
     """Return a list of human-readable defects."""
     bad = []
+    # A FAIL IS A FINDING, AND IT WAS NOT COLLECTED ANYWHERE. Only qa-gate runs on push, so a red row from qa-multi,
+    # qa-matrix, qa-rows or qa-maestro could not block a merge - and nothing else read it either. A NO-SIGNAL there
+    # moves a ceiling, but a FAIL moved nothing at all: the check ran, caught a product defect, and the record sat in
+    # the ledger with no reader obliged to act on it. That is the same as not running the check.
+    #
+    # SO THE ROW'S NEWEST VERDICT DECIDES, whatever workflow wrote it. Newest rather than "ever", because the ledger is
+    # append-only and a row that FAILed on Tuesday and PASSed on Wednesday is a row that is currently measured; the
+    # same last-write rule the PASS citations above use. The workflow is named so a reader can tell a merge-blocking red
+    # from a nightly one - neither is silent, and the provenance is what keeps them distinguishable.
+    for row, recs in sorted(ledger.items()):
+        if not recs:
+            continue
+        ts, verdict, run, _src = recs[-1]
+        if (verdict or '').upper() != 'FAIL':
+            continue
+        where = (fail_workflows or {}).get((row, run)) or 'a workflow the ledger does not name'
+        bad.append('%s: FAILed at %s in run %s (%s) and that is the newest record the ledger holds for it - a red '
+                   'that no workflow is obliged to act on is the same as a check that never ran'
+                   % (row, ts, run, where))
     ever_pass = {}
     for row, recs in ledger.items():
         passes = [(ts, run, src) for ts, v, run, src in recs if v == 'PASS']
@@ -344,9 +381,11 @@ def defects(manual, ledger, reasons, emitters=None, baseline=None, retirements=N
     return bad
 
 
-def report(manual, ledger, reasons, emitters=None, baseline=None, retirements=None, ceilings=None, nosig=None):
+def report(manual, ledger, reasons, emitters=None, baseline=None, retirements=None, ceilings=None, nosig=None,
+           fail_workflows=None):
     counts = {}
-    bad = defects(manual, ledger, reasons, emitters, baseline, retirements, ceilings, counts, nosig)
+    bad = defects(manual, ledger, reasons, emitters, baseline, retirements, ceilings, counts, nosig,
+                  fail_workflows)
     if counts:
         print('vanished rows: %d of a recorded ceiling of %s - a PASS for a row no script emits any more, which a '
               'retirement entry is how to remove; only a rise is a defect'
@@ -379,10 +418,11 @@ def self_test():
     import tempfile
     ok = True
 
-    def case(name, manual, ledger, reasons, want, emitters=None, baseline=None, retirements=None, ceiling=None):
+    def case(name, manual, ledger, reasons, want, emitters=None, baseline=None, retirements=None, ceiling=None,
+             fails=None):
         nonlocal ok
         got = len(defects(manual, ledger, reasons, emitters, baseline, retirements,
-                          None if ceiling is None else {'vanished': ceiling}))
+                          None if ceiling is None else {'vanished': ceiling}, None, None, fails))
         good = got == want
         ok = ok and good
         print('%-58s %d defect(s), expected %d  %s' % (name, got, want, 'ok' if good else 'FAIL'))
@@ -435,6 +475,16 @@ def self_test():
          {'SP10': [('2026-12-01T00:00:00Z', 'MANUAL', '1', 'artifact')]}, {}, 0)
     case('seeded PASS still counts as evidence', {'SP10': ['split_rows.sh:176']},
          {'SP10': [('2026-12-01T00:19:03Z', 'PASS', '46917344532', 'seed:PROGRESS.md')]}, {}, 1)
+    # A FAIL IS COLLECTED NOW, WHATEVER WORKFLOW WROTE IT. Only qa-gate runs on push, so a red from qa-multi, qa-matrix,
+    # qa-rows or qa-maestro could not block a merge and nothing else read it: the check ran, caught a defect, and the
+    # record sat in the ledger with no reader. These two cases are that rule and its boundary.
+    case('a row whose newest record is a FAIL is collected', {},
+         {'SP10': [('2026-12-23T01:00:00Z', 'FAIL', '2', 'artifact')]}, {}, 1,
+         fails={('SP10', '2'): 'qa-rows'})
+    case('and a later PASS clears it, because the newest record is what counts', {},
+         {'SP10': [('2026-12-23T01:00:00Z', 'FAIL', '2', 'artifact'),
+                   ('2026-12-23T02:00:00Z', 'PASS', '3', 'artifact')]}, {}, 0,
+         {'SP10': ['split_rows.sh:176']}, fails={('SP10', '2'): 'qa-rows'})
     base = {'lsp_rows.sh'}
     em = {'R12-HOVER': ['lsp_rows.sh:116']}
     case('proven row whose only emitter is on the baseline', {}, ledger, {}, 1,
@@ -547,7 +597,7 @@ def main(argv):
     reasons = read_reasons(a.reasons)
     retirements, ceiling = read_retirements(a.retirements)
     return 1 if report(manual, ledger, reasons, emitters, read_baseline(a.baseline), retirements, ceiling,
-                       nosig) else 0
+                       nosig, read_fail_workflows(a.ledger)) else 0
 
 
 if __name__ == '__main__':
