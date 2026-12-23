@@ -176,9 +176,15 @@ jobs:
         if: always()
         run: |
           set -e
+          # THE SCRIPT HAS TO OUTLIVE THE CHECKOUT IT RUNS AFTER. This step switches the working tree to the ledger
+          # branch, which holds only the two jsonl files - so the next line, `python3 tools/qa/ledger_heartbeat.py`, found
+          # no such file and exited 2 on run 51291530039, and the night's guard outcome was never written to the branch.
+          # The script was in the tree the whole time (it is at 1b763cfb, and on main today); it is the checkout two
+          # lines down that removes it. Copy it out first, then switch, then call the copy.
+          cp tools/qa/ledger_heartbeat.py "$RUNNER_TEMP/ledger_heartbeat.py"
           git fetch -q origin qa-ledger
           git checkout -q -B qa-ledger FETCH_HEAD
-          python3 tools/qa/ledger_heartbeat.py phase --file tools/qa/ledger-heartbeat.jsonl \
+          python3 "$RUNNER_TEMP/ledger_heartbeat.py" phase --file tools/qa/ledger-heartbeat.jsonl \
             --run "$GITHUB_RUN_ID" --phase guard --outcome "${{ job.status }}"
           git add tools/qa/ledger-heartbeat.jsonl
           git -c user.name="qa ledger" -c user.email="qa@example.com" \
