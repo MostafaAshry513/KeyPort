@@ -116,9 +116,9 @@ jobs:
                   owner: context.repo.owner, repo: context.repo.repo, base: build.head_sha, head: context.sha });
                 rel = cmp.data.status || '';
                 ahead = String(cmp.data.ahead_by == null ? '' : cmp.data.ahead_by);
-                core.info(`compare ${build.head_sha}...${context.sha}: ${rel || 'no status'}, ahead_by ${ahead || 'unknown'}`);
+                core.info(`compare: ${rel || 'no status'} ahead=${ahead || 'unknown'} (${build.head_sha}...${context.sha})`);
               } catch (e) {
-                core.info(`compare ${build.head_sha}...${context.sha} failed (${e.message}); the guard will refuse the mismatch because it was told nothing about the relationship`);
+                core.info(`compare: error ${e.message} (${build.head_sha}...${context.sha}); the guard will refuse the mismatch because it was told nothing about the relationship`);
               }
             }
             core.exportVariable('BUILD_REL', rel);
