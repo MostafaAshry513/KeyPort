@@ -244,6 +244,22 @@ def geometry(site):
     return 'ok', ''
 
 
+def missing_arg(reader, decl):
+    """The 'arg' problem for a reader whose call needs a second argument, or None.
+
+    A PLACEHOLDER THAT NEEDS AN ARGUMENT SAYS SO BY ITSELF. needs_arg was only enforced when the adapter declared it, so
+    a call of '{func} {arg}' without it rendered the missing value as '' and the reader answered nothing: the lint then
+    reported an equality red, which reads as the reader's fault, and that is how a registered-but-unpassed argument cost
+    an investigation. The placeholder IS the declaration; needs_arg only adds the sentence that says what the argument
+    is. Adapters that declare it behave exactly as before.
+    """
+    spec = ADAPTERS.get(reader or '', {})
+    needs = spec.get('needs_arg') or ('an argument the recording must name' if '{arg}' in spec.get('call', '') else None)
+    if needs and not decl.get('arg'):
+        return ('arg', 'the reader %r takes a second argument (%s); name it with arg=' % (reader, needs))
+    return None
+
+
 def validate(site):
     """Every rule except the equality check. Returns a list of (code, message)."""
     problems = []
@@ -310,10 +326,9 @@ def validate(site):
                 problems.append(('field', 'recorded payload is missing %s=' % field))
         if empty_expect and site.decl.get('expect'):
             problems.append(('field', 'expect= and expect_empty=yes contradict each other: drop one'))
-        spec = ADAPTERS.get(site.decl.get('reader') or '', {})
-        if spec.get('needs_arg') and not site.decl.get('arg'):
-            problems.append(('arg', 'the reader %r takes a second argument (%s); name it with arg='
-                             % (site.decl['reader'], spec['needs_arg'])))
+        problem = missing_arg(site.decl.get('reader'), site.decl)
+        if problem:
+            problems.append(problem)
         if site.decl.get('reader') and site.decl['reader'] not in ADAPTERS:
             problems.append(('reader', 'unknown reader %r (known: %s)'
                              % (site.decl['reader'], ', '.join(sorted(ADAPTERS)))))
@@ -638,6 +653,19 @@ def self_test():
         expect('a recording whose reader disagrees with its assertion reds (equality)', ['equality'], do_check=True)
         expect('a SCREEN reader whose answer disagrees with the recording reds (equality)', ['equality'], do_check=True)
         expect('a screen reader that takes a second argument and is given none reds', ['arg'])
+        # AND THE SAME MISTAKE IN A NEW ADAPTER: '{arg}' in the call, no needs_arg declared, no arg= in the recording.
+        # This one is checked in process rather than through the tree, because the adapters are a module constant and a
+        # subprocess run cannot be given a new one - the rule is what is being witnessed, not the tree around it.
+        ADAPTERS['selftest_arg_only'] = {'lib': 'tools/qa/bigfile_rows.sh', 'func': 'status_line', 'call': '{func} {arg}'}
+        try:
+            got = missing_arg('selftest_arg_only', {})
+        finally:
+            del ADAPTERS['selftest_arg_only']
+        if got and got[0] == 'arg':
+            print('  PASS  a {arg} call with no needs_arg reds for the missing argument')
+        else:
+            print('  FAIL  a {arg} call with no needs_arg stayed green: %r' % (got,))
+            fails += 1
         expect('a recording that says the answer is EMPTY, against a reader that answers, reds (equality)', ['equality'],
                do_check=True)
         expect('a recorded payload with no .assert reds', ['assertion'])
