@@ -5253,6 +5253,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                         entries.add(ReplaceUndo.Entry(false, p.uri, p.label, p.old, p.new))
                         // WHICH PATH EACH EDIT LANDED ON, so a run can tell "wrote the real file" from "wrote the staged
                         // copy" without inferring it from bytes.
+                        //
+                        // TWO PATHS IN ONE OPERATION, BOTH CORRECT, AND NOTHING ELSE IN THE LINE SAYS WHICH IS WHICH. The
+                        // request went out on the STAGING uri - that is `uri=` on the op=rename line,
+                        // file:///data/user/0/<pkg>/files/lsp/<hotId>/app.py - because that is the document the server was
+                        // handed. The edits come back on the REAL paths, which is what a workspace root buys (lspRootPath),
+                        // and this loop writes those: `path=` here is file:///storage/emulated/0/.../lib.py. A reader who
+                        // puts uri= and path= side by side and finds two different files is looking at the design and not at
+                        // a bug - measured on 9e37471c, where both writes named the sdcard path while the request named the
+                        // staging one.
                         logSaid("rename.write", "file=" + p.label + " path=" + p.uri + " bytes=" + p.new.size)
                         written.add(p.label)
                         refresh.add(p.uri to EncodingTools.decode(p.new).text)
