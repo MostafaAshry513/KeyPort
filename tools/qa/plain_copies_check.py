@@ -83,7 +83,10 @@ def problems(found, entries, ratchet, today=None):
                 "<date>` header, so the list has no rate and no date and nothing here can say whether it is keeping up"]
     total = len(found)
     weeks = max(0, (today - ratchet["start"]).days // 7)
-    allowed = ratchet["copies"] - ratchet["budget"] * weeks
+    # A LIST CANNOT HOLD FEWER THAN NO COPIES, AND THE ARITHMETIC USED TO ASK FOR IT. Fourteen days after a start of
+    # 1 at 5 a week the budget read "must be at -4 or below", so a list that had converted its last copy was red for
+    # being empty. Zero is the floor: an empty list has kept up with any rate.
+    allowed = max(0, ratchet["copies"] - ratchet["budget"] * weeks)
     if total > allowed:
         out.append("the budget is behind: %d week(s) after %s at %d file(s)/week the list must be at %d or below and it "
                    "holds %d - one file leaving is not progress, the budget is" % (weeks, ratchet["start"],

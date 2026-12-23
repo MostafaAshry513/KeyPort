@@ -256,7 +256,9 @@ def ratchet_problems(path, total, today=None):
         return ["node_reader_baseline.txt states no `# ratchet: start <date> copies <n> budget <k>/week empty-by "
                 "<date>` header, so the list has no rate and no date and nothing here can say whether it is keeping up"]
     weeks = max(0, (today - r["start"]).days // 7)
-    allowed = r["copies"] - r["budget"] * weeks
+    # THE FLOOR IS ZERO, for the reason plain_copies_check.problems states: a budget that asks for a negative number of
+    # copies reds a list that has already converted every one.
+    allowed = max(0, r["copies"] - r["budget"] * weeks)
     if total > allowed:
         out.append("the ratchet is behind: %d week(s) after %s at %d copy(ies)/week the list must be at %d or below and "
                    "it holds %d - converting one copy is not progress, the budget is" % (weeks, r["start"], r["budget"],
