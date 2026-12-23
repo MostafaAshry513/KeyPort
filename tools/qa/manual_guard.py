@@ -186,8 +186,10 @@ def read_retirements(path):
             # rows the ledger proves and no script emits, and a retirement is how that number comes down. A guard that is
             # red every night over a fixed set is a guard nobody reads - on 2026-12-23 it had been red every night with
             # 922 of them - so the count is debt with a number on it and only a RISE is a defect.
-            # TWO CEILINGS, TWO KEYS, NEVER SUMMED: a retirement pays for a vanished row, not for an unexplained manual.
-            for key in ('vanished', 'manual_unexplained'):
+            # THREE CEILINGS, THREE KEYS, NEVER SUMMED: a retirement pays for a vanished row, not for an unexplained
+            # manual, and a reason entry pays for neither - it takes a row out of manual_unexplained and leaves
+            # no_signal_capable alone, because a NO-SIGNAL row's reason is the writer contract, not an entry.
+            for key in ('vanished', 'manual_unexplained', 'no_signal_capable'):
                 try:
                     ceilings[key] = int(rec.get(key))
                 except (TypeError, ValueError):
@@ -252,7 +254,7 @@ def unreachable_proofs(ledger, emitters, baseline, retirements=None):
 
 
 def defects(manual, ledger, reasons, emitters=None, baseline=None, retirements=None, ceilings=None,
-            counts=None):
+            counts=None, nosig=None):
     """Return a list of human-readable defects."""
     bad = []
     ever_pass = {}
@@ -263,6 +265,7 @@ def defects(manual, ledger, reasons, emitters=None, baseline=None, retirements=N
             # largest (ts, run, source) tuple.
             ever_pass[row] = passes[-1]
     unexplained = []
+    reasons = {k: v for k, v in (reasons or {}).items() if not k.startswith('_')}
     for row, where in sorted(manual.items()):
         if row in ever_pass and row not in reasons:
             ts, run, src = ever_pass[row]
@@ -292,6 +295,28 @@ def defects(manual, ledger, reasons, emitters=None, baseline=None, retirements=N
                    'today appeared with no written reason - a regression, or a reason somebody deleted'
                    % (ceilings['manual_unexplained'], len(unexplained),
                       len(unexplained) - ceilings['manual_unexplained']))
+    # THE NO-SIGNAL POPULATION IS WATCHED, AND IT IS NOT A REASON DEBT. resn is the capture-never-judge emitter: a human
+    # reads the capture later, and that reason is written once, in the writer (lib/rows.inc.sh, resn), not once per row.
+    # The population is counted by the EMITTER, so the move from a MANUAL status column to a NO-SIGNAL one does not move
+    # it - and a ledger written before that move is still counted, because the marker is what classifies the row. So it keeps a ceiling on the same ratchet - a script that starts reporting
+    # NO-SIGNAL far more often than the tree did yesterday still reds, and a rise needs a named row and a reason - but the
+    # number is a population, not a debt, and nothing in manual_reasons.json can bring it down.
+    if nosig is not None:
+        ns = sorted(row for row in nosig if row in ever_pass)
+        ns_ceiling = ceilings.get('no_signal_capable')
+        if counts is not None:
+            counts['no_signal'] = len(ns)
+            counts['no_signal_ceiling'] = ns_ceiling
+        if ns_ceiling is None:
+            # ONE DEFECT, NOT 576. The idiom above prints every row when its ceiling is unset, which is right for a
+            # population small enough to name; here it would bury the rest of the report under a list nobody reads.
+            bad.append('%d row(s) can report NO-SIGNAL and the ledger holds a device PASS for them, and no '
+                       'no_signal_capable ceiling is recorded for that population in row_retirements.json'
+                       % len(ns))
+        elif len(ns) > ns_ceiling:
+            bad.append('no-signal-capable rows with a device PASS rose from %d to %d: %d row(s) that capture and do not '
+                       'judge appeared with nobody saying why the tree grew'
+                       % (ns_ceiling, len(ns), len(ns) - ns_ceiling))
     if emitters is not None:
         found, vanished = unreachable_proofs(ledger, emitters, baseline, retirements)
         if counts is not None:
@@ -319,18 +344,26 @@ def defects(manual, ledger, reasons, emitters=None, baseline=None, retirements=N
     return bad
 
 
-def report(manual, ledger, reasons, emitters=None, baseline=None, retirements=None, ceilings=None):
+def report(manual, ledger, reasons, emitters=None, baseline=None, retirements=None, ceilings=None, nosig=None):
     counts = {}
-    bad = defects(manual, ledger, reasons, emitters, baseline, retirements, ceilings, counts)
+    bad = defects(manual, ledger, reasons, emitters, baseline, retirements, ceilings, counts, nosig)
     if counts:
         print('vanished rows: %d of a recorded ceiling of %s - a PASS for a row no script emits any more, which a '
               'retirement entry is how to remove; only a rise is a defect'
               % (counts.get('vanished', 0), 'none' if (ceilings or {}).get('vanished') is None
                  else (ceilings or {})['vanished']))
-        print('unexplained manual rows: %d of a recorded ceiling of %s - a device PASS on a row that measures nothing '
-              'today, which a written reason in manual_reasons.json is how to remove; only a rise is a defect'
+        print('unexplained manual rows: %d of a recorded ceiling of %s - a resm row a human judges, with a device PASS '
+              'in the ledger and no reason entry; a written reason in manual_reasons.json is how the number comes down, '
+              'and only a rise is a defect. THE CEILING WAS 576 UNTIL 2026-12-23 AND THAT NUMBER WAS NEVER A COUNT OF '
+              'MISSING REASONS: it counted this population and the NO-SIGNAL one below as one thing, because the reasons '
+              'file it named had never existed. Read a red against this line, not against the old prose.'
               % (counts.get('unexplained', 0), 'none' if (ceilings or {}).get('manual_unexplained') is None
                  else (ceilings or {})['manual_unexplained']))
+        print('no-signal-capable rows: %d of a recorded ceiling of %s - a row that captures and does not judge, with a '
+              'device PASS in the ledger. Its reason is the writer contract in lib/rows.inc.sh, written once, not a '
+              'per-row entry: this is a watched population, not debt, and only a rise is a defect'
+              % (counts.get('no_signal', 0), 'none' if counts.get('no_signal_ceiling') is None
+                 else counts.get('no_signal_ceiling')))
     for d in bad:
         print(d)
         row = d.split(':', 1)[0]
@@ -338,7 +371,7 @@ def report(manual, ledger, reasons, emitters=None, baseline=None, retirements=No
             print('    reason on file: %s' % reasons[row]['reason'])
     proven = sum(1 for recs in ledger.values() if any(v == 'PASS' for _, v, _, _ in recs))
     print('%d manual rows, %d ledger rows (%d with a PASS), %d reason entries, %d defect(s)'
-          % (len(manual), len(ledger), proven, len(reasons), len(bad)))
+          % (len(manual), len(ledger), proven, len([k for k in reasons if not k.startswith('_')]), len(bad)))
     return bad
 
 
@@ -475,7 +508,13 @@ def main(argv):
     if a.self_test:
         return self_test()
     enter_tree()
-    manual = manual_ids(a.scripts)
+    # TWO POPULATIONS, TWO CEILINGS, ONE WORD FEWER. `manual` here is resm only - the writer whose contract says a
+    # row needs a human or a screenshot judgement. resn, the capture-never-judge emitter, also writes MANUAL in the
+    # status column, and counting the two together is what made this guard's 576 read as a count of missing reasons
+    # when it was a count of NO-SIGNAL-capable rows: 576 of them, exactly the ceiling. They are judged apart from
+    # here, each against its own ceiling, and the reasons file only ever answers for resm.
+    manual = manual_ids(a.scripts, ('resm',))
+    nosig = manual_ids(a.scripts, ('resn',))
     if not manual:
         print('could not look: no manual rows under %s - the ledger is judged against the rows the scripts write, so '
               'an empty row set proves nothing about the ledger' % a.scripts, file=sys.stderr)
@@ -484,7 +523,8 @@ def main(argv):
     ledger = read_ledger(a.ledger)
     reasons = read_reasons(a.reasons)
     retirements, ceiling = read_retirements(a.retirements)
-    return 1 if report(manual, ledger, reasons, emitters, read_baseline(a.baseline), retirements, ceiling) else 0
+    return 1 if report(manual, ledger, reasons, emitters, read_baseline(a.baseline), retirements, ceiling,
+                       nosig) else 0
 
 
 if __name__ == '__main__':

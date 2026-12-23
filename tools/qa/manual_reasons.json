@@ -1,0 +1,27 @@
+{
+  "_about": "One entry per resm row that a human judges, has a device PASS in the ledger, and would otherwise count as unexplained. The reason is the row's own words from the cell it writes, not a summary of them: a reader can disagree with the row by quoting it back. This file did not exist until 2026-12-23, which is why the guard's 576 was never a count of missing reasons - it counted the resm and the NO-SIGNAL populations together. manual_guard.py now counts resm here and resn on its own ceiling.",
+  "HF5": {
+    "reason": "'clear' empties the terminal, no 'Unknown command' (judge HF5-clear.png)",
+    "since": "2026-12-23",
+    "owner": "qa",
+    "where": "qa_touch.sh:755"
+  },
+  "IME-TAB": {
+    "reason": "carets on 5 and 6, Tab: 4 spaces at both carets, no literal tab (screenshot judgement: the caret sits mid-line, so a 4-space delta cannot be counted in the buffer the way IME-KEYS counts its insert)",
+    "since": "2026-12-23",
+    "owner": "qa",
+    "where": "fold_mc_rows.sh:193"
+  },
+  "MD-SNIPPET-WORD": {
+    "reason": "identifier completion in a .kt file, measured with its control unavailable",
+    "since": "2026-12-23",
+    "owner": "qa",
+    "where": "md_snippet_rows.sh:311"
+  },
+  "MD-SNIPPET-WORD-CTRL": {
+    "reason": "the same prefix in a file with no completer, measured with its control unavailable",
+    "since": "2026-12-23",
+    "owner": "qa",
+    "where": "md_snippet_rows.sh:338"
+  }
+}

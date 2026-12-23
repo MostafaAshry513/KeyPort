@@ -41,6 +41,13 @@ CRASH_WHY=${CRASH_WHY:-}
 # both shapes: a row is a NO-SIGNAL row when its status is NO-SIGNAL or its evidence begins with the marker. The row's
 # cause token is the word after the marker, which ledger_collect.py carries as `cause` and an entry records as
 # rows.no_signal_token.
+#
+# A NO-SIGNAL ROW OWES NO PER-ROW REASON, AND THAT IS A CONTRACT RATHER THAN AN OMISSION. A row written here captured
+# something and judged nothing, and the person who reads that capture later is the judgement - so there is nothing per row
+# to explain. manual_guard.py counts these rows on their own ceiling (no_signal_capable in row_retirements.json) instead of
+# asking for an entry each, and it counts them by the EMITTER that writes them, not by the status column, so the move above
+# from MANUAL to NO-SIGNAL does not move the population. The manual rows that DO need a reason are the resm ones - a verdict
+# a person has to make from a frame - and theirs is in manual_reasons.json, quoted from the cell the row writes.
 resn() { local r=NO-SIGNAL
   # THE 3-ARGUMENT FORM IS AN ARITY, NOT A GUESS FROM AN EMPTY CELL. Of the copies this emitter replaces, 35 are called as
   # `resn ID FEATURE REASON` - their own third argument is the reason - while this body takes ID FEATURE OK EVIDENCE and
