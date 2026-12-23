@@ -1585,7 +1585,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             // App-observed state only: the palette's bridge raises the IME on the way here, so a rootWindowInsets
             // snapshot reads up (full height) even when the user had put the keyboard down (runs 47211310757, 47214449983).
             val imeWasUp = keyboardUp
-            android.util.Log.d("KeyPort", "settings-ime keyboardUp=$keyboardUp bridgeIme=$bridgeIme imeShown=$imeShown imeWasUp=$imeWasUp focus=$focus")
+            android.util.Log.d("KeyPort", "settings-ime keyboardUp=$keyboardUp bridgeIme=$bridgeIme imeShown=$imeShown imeWasUp=$imeWasUp focus=$focus palReturn=$palReturn")
             val prevFocus = focus   // the terminal may own focus with the IME up: restore it there, not into the file (QA pre-review)
             androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
             keyboardUp = false
@@ -2437,7 +2437,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clickable { if (focus == Focus.PALETTE) goFocus(if (palMode == PalMode.INPUT) inputReturn else palReturn); showSettingsUi = true }.padding(vertical = 9.dp),   // the palette must not stay open behind Settings: Esc would close Settings and strand the palette with no keyboard
+                Modifier.fillMaxWidth().clickable {
+                    // WHAT THE CLICK DID TO FOCUS, SAID AT THE CLICK. The compose line below reports focus as it stands when the
+                    // panel appears, and a reader seeing PALETTE there cannot tell "the palette was left holding the keys" from
+                    // "the click moved focus and something moved it back". Both values are recorded here, at the one place that
+                    // changes them, and palReturn names the pane the palette would have handed focus back to.
+                    val focusBefore = focus
+                    if (focus == Focus.PALETTE) goFocus(if (palMode == PalMode.INPUT) inputReturn else palReturn)
+                    showSettingsUi = true
+                    android.util.Log.d("KeyPort", "settings-open focusBefore=$focusBefore focusAfter=$focus palReturn=$palReturn palMode=$palMode")
+                }.padding(vertical = 9.dp),   // the palette must not stay open behind Settings: Esc would close Settings and strand the palette with no keyboard
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 KpIcon(KpIcons.SETTINGS, Pal.dim, 22.dp)
