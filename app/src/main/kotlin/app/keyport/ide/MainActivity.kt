@@ -2781,6 +2781,23 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         run { val o = BooleanArray(1); if (keymapKey(event, o)) { if (o[0]) return super.dispatchKeyEvent(event); return true } }
         if (event.action == KeyEvent.ACTION_DOWN) debugTerm?.let { dt ->
             if (!terms.contains(dt)) debugTerm = null
+            // F9 IS THE DEBUGGER'S OWN KEY AND IT NEVER REACHED THE DEBUGGER FROM THE TERMINAL. This block runs before the
+            // focus gate at :2802 and handles F10, F11 and F6 through DebugKeys.pdbCommand, which returns null for F9 - so
+            // F9 fell through to an arm that requires editor focus, while runInTerminal puts focus in the terminal at :921.
+            // A user who had just pressed Ctrl+F5 could not set a breakpoint without tapping the editor first, and in
+            // landscape before the band fix there was no editor on screen to tap. Handled here, F9 works from either focus.
+            //
+            // IT ACTS ON THE FILE ON SCREEN AND REFUSES BY NAME OTHERWISE. toggleBreakpoint already names its three
+            // refusals - bp fail reason=nodoc, noeditor and notpython - and returns without touching anything, so a press
+            // with no document open says why instead of setting a mark in whatever the editor last had.
+            //
+            // AND IT DOES NOT REACH A RUNNING SESSION: toggleBreakpoint only edits doc.breakpoints and repaints the gutter;
+            // the command line pdb was started with was composed at the start. So this sets the mark the next Ctrl+F5 will
+            // use, which is a real thing to do mid-session, but it is not "add a breakpoint to the pdb that is running" and
+            // this comment says so rather than letting the key look like more than it is.
+            else if (event.keyCode == KeyEvent.KEYCODE_F9 && !event.isShiftPressed && !event.isCtrlPressed && !event.isAltPressed) {
+                keyRan("debug.toggleBreakpoint"); toggleBreakpoint(); return true
+            }
             else if (dt.isConnected && DebugKeys.atPdbPrompt(dt.recentLines(6))) {
                 debugLive(dt)
                 // The paused line, said once per stop: a row reads op=debug, and the status line tells the user
