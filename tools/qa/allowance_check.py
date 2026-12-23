@@ -121,6 +121,15 @@ UNBUYABLE = (
     ('the app\'s state could not be read', re.compile(r'app alive at row end: unknown')),
     ('a crash was in the row\'s window', re.compile(r'a crash was in this row\'s window')),
     ('the crash check had no log window', re.compile(r'the crash check had no log window')),
+    # THE MEASURING INSTRUMENT FAILED, SO THE SCREEN WAS NEVER READ. This is the class the list was missing on
+    # 2026-12-23. rows.inc.sh's callers write "the dump this row judges with (X) failed: ... the screen was never read,
+    # so this row has no reading of the feature" - four scripts carry that sentence verbatim - and it matched none of the
+    # four phrases above, so one declaration could buy every dump-judging row in the run. The defect that opens: an app
+    # that hangs hard enough that uiautomator's dump fails turns every one of those rows NO-SIGNAL at once, one
+    # declaration buys them all, and the run goes green over a frozen UI. A row whose own subject is the instrument it
+    # judges with is not an ordinary gap, and it is not the row's business to declare it away.
+    ('the row\'s own dump failed, so its screen was never read',
+     re.compile(r'the screen was never read|the dump this row judges with \S* ?failed')),
 )
 
 
@@ -279,6 +288,17 @@ SELF_TEST_CASES = [
      '# no-signal allowed: AAA-TWO - two until 2099-01-01\n',
      '| AAA-ONE | one | PASS | ok |\n| AAA-TWO | two | PASS | ok |\n', 1,
      'the last-date-only reader read 2099 and stayed green'),
+    ('a declaration cannot buy a row whose own dump failed',
+     ['AAA-ONE'],
+     '# no-signal allowed: AAA-ONE - a reason until 2099-01-01\n',
+     '| AAA-ONE | one | MANUAL | NO-SIGNAL: the dump this row judges with (01.xml) failed: exit 1; the screen was never '
+     'read, so this row has no reading of the feature |\n', 1,
+     'the instrument failed: an ordinary gap this is not, and the declaration cannot buy it'),
+    ('and the same declaration still buys an ordinary gap',
+     ['AAA-ONE'],
+     '# no-signal allowed: AAA-ONE - a reason until 2099-01-01\n',
+     '| AAA-ONE | one | MANUAL | NO-SIGNAL: precondition |\n', 0,
+     'the boundary: only the instrument-failed class is unbuyable, everything else is unchanged'),
     ('NO-SIGNAL row with no declaration at all',
      ['AAA-ONE'],
      '# nothing declared here\n',
