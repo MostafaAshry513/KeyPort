@@ -1347,6 +1347,18 @@ saf_search_tap() { # $1 = file name, $2 = dump prefix -> 0 when the picker's sea
   if [ "$rc" = 2 ]; then SAF_REVEAL_WHY="the search found it and the screen before its tap could not be read (${p}_st: $(dump_reason))"; SAF_DUMPFAIL=1; return 1; fi
   return 1
 }
+# THE FOLDER IS NAMED ONLY WHEN A DUMP NAMES IT. The sentence said "in Downloads" whenever the second scroll found the
+# file, whether the picker had left the root it opened on or not - and the tap meant to move it aimed at a label the
+# picker does not carry, so the claim was routinely false. The listing title is the fact: 'Files in Download' is on
+# screen only once that folder has rendered. Where the title is not there, the sentence says what the screen was.
+saf_reveal_where() { # $1 = dump prefix of the first screen after the Downloads tap -> the phrase the evidence carries
+  if grep -q 'text="Files in Download"' "$OUT/$1_0.xml" 2>/dev/null; then
+    printf "in Download (the listing was titled 'Files in Download')"
+  else
+    printf "on the picker screen the Download tap landed on (no listing titled 'Files in Download' was on it)"
+  fi
+}
+
 saf_reach() { # $1 = file name, $2 = dump prefix -> 0 when a tap meant to open the file was made; sets SAF_REVEAL_WHY
   # THE REASON MUST BELONG TO THE ATTEMPT THE ROW IS DESCRIBING. This returned 0 without touching SAF_REVEAL_WHY, so a
   # second scroll that found the name and tapped it left the FIRST scroll's failure in place, and saf_open printed that as
@@ -1364,11 +1376,12 @@ saf_reach() { # $1 = file name, $2 = dump prefix -> 0 when a tap meant to open t
   # one alternation let dump order pick between three different actions, so the reach could tap "up" out of the picker.
   tapt "${p}_b" 'Show roots|Open drawer' || tapt "${p}_b2" 'Navigate up' || true
   tapt "${p}_c" '^Downloads$' || true; sleep 1
+  local where; where=$(saf_reveal_where "${p}_d")
   if saf_scroll_tap "$f" "${p}_d" 12; then
-    SAF_REVEAL_WHY="$acc; in Downloads: the list showed it after ${SAF_SWIPES:-0} swipe(s) and its tap was made"; SAF_TAPPED=1; return 0
+    SAF_REVEAL_WHY="$acc; $where: the list showed it after ${SAF_SWIPES:-0} swipe(s) and its tap was made"; SAF_TAPPED=1; return 0
   fi
-  if [ "${SAF_DUMPFAIL:-0}" = 1 ]; then SAF_REVEAL_WHY="$acc; in Downloads: $SAF_REVEAL_WHY"; return 1; fi
-  acc="$acc; in Downloads: $SAF_REVEAL_WHY"
+  if [ "${SAF_DUMPFAIL:-0}" = 1 ]; then SAF_REVEAL_WHY="$acc; $where: $SAF_REVEAL_WHY"; return 1; fi
+  acc="$acc; $where: $SAF_REVEAL_WHY"
   if saf_search_tap "$f" "$p"; then
     SAF_REVEAL_WHY="$acc; the search found it and its tap was made"; SAF_TAPPED=1; return 0
   fi
