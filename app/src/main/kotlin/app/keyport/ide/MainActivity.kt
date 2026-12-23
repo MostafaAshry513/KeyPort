@@ -2006,13 +2006,22 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                                 if (AllFilesAccess.bannerVisible(android.os.Build.VERSION.SDK_INT, allFilesOk, projectFsPath(), imeShown)) {
                                     AllFilesBanner(cfg.screenWidthDp, { maybeAskAllFiles(true) })
                                 }
-                                }
+                                // THE BODY IS INSIDE THE BAND, NOT BESIDE IT. This AndroidView used to sit after the Column
+                                // above closed, so the band's 145dp box held the header and nothing else while the terminal's
+                                // body kept a weight(1f) of its own beside the editor's - two weighted siblings splitting what
+                                // was left, and a 145dp void between them. Measured on 9e37471c in landscape: the editor was
+                                // 438px with the terminal shut and 92px with it open, the terminal body also 92px, and the
+                                // band box ended at exactly the y where the body began (214 + 254 = 468). Inside the Column the
+                                // body's weight is satisfied by the band's height, so the band is the whole terminal and the
+                                // editor keeps the column above it; with band false the Column has no height and the same
+                                // structure gives the terminal the whole column, which is what it did before.
                                 androidx.compose.runtime.key(cur) {
                                     AndroidView(
                                         modifier = Modifier.fillMaxWidth().weight(1f)
                                             .border(1.dp, if (focus == Focus.TERMINAL) Color(0xFF3574F0) else Color.Transparent),
                                         factory = { cur },
                                     )
+                                }
                                 }
                             }
                             androidx.compose.runtime.key("imebridge") {
