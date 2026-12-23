@@ -263,6 +263,8 @@ TARGETS = {
     # The guard is the predicate the fixtures judge: breaking it reports a guarded site as a finding, which the
     # 'guarded_by_s' fixture refuses. One call per reading it sees, so no fixed count is claimed.
     'verdict_reading_guard_check.py': ('_guarded', 0),
+    # The past-date test is the whole check: inverted, a future date reads as passed and the fixture reds.
+    'review_date_check.py':         ('passed', 0),
     # scan() has no invertible comparison; reads() is the reading the check is, and it flips.
     'unassigned_reads_check.py':    ('reads', 0),
     'fresh_def_lint.py':            ('scan', 0),

@@ -90,6 +90,13 @@ CHECKS = [
     # because the next person to read this file will see a check that could obviously compare one more thing.
     ('entry records are complete and shaped', [PY, 'tools/qa/entry_fields_check.py', '--record-only'], {}),
     ('wf_lint', [PY, 'tools/qa/wf_lint.py'], {}),
+    # A REVIEW-BY DATE THAT HAS ALREADY PASSED. Twice in one night the gate went red on a tree nobody touched, because a
+    # file's dates expired together: node_reader_baseline.txt's fifty on one day, and the conversions GAPS' own expired
+    # on 2026-12-22 inside converter_tests.py --self-check, which no gate runs. It reports the dates GROUPED, because
+    # the defect is the cliff and not the individual date. REPORT-ONLY (exit 0 with hits): the dates it finds are
+    # existing debt and each one is a decision to renew or to do the work.
+    ('review dates', [PY, 'tools/qa/review_date_check.py'], {}),
+    ('review dates self-test', [PY, 'tools/qa/review_date_check.py', '--self-test'], {}),
     # THE CHECKS THE GATE'S OWN DOCUMENT CITES AND THE GATE DID NOT RUN. A document citing a check the gate never
     # runs is not weak evidence, it is a citation that is currently unsupported - and sixteen of these twenty are cited
     # by GATE.md itself. Each passes on the tree this lands on, so a red after this is that check's invocation and not
