@@ -135,6 +135,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/r06_focus_rows.sh apk/app-debug.apk r06-out
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. r06_focus_rows.sh exits 0 on a FAIL row by design
+      # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
+      # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
+      # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job r06 r06-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
       - name: The population - every declared row has a row
@@ -501,6 +508,13 @@ jobs:
               echo "ADB=$ADB ANDROID_SERIAL=${ANDROID_SERIAL:-UNSET}"
             fi
             bash tools/qa/ux2_rows.sh apk/app-debug.apk ux2-out
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. ux2_rows.sh exits 0 on a FAIL row by design
+      # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
+      # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
+      # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job ux2 ux2-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
       - name: The population - every declared row has a row
@@ -672,6 +686,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/r12_rows.sh apk/app-debug.apk r12-out
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. r12_rows.sh exits 0 on a FAIL row by design
+      # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
+      # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
+      # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job r12 r12-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
       - name: The population - every declared row has a row
@@ -817,6 +838,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/ts_settings_popup.sh apk/app-debug.apk tss-out
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. ts_settings_popup.sh exits 0 on a FAIL row by design
+      # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
+      # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
+      # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job tss tss-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
       - name: The population - every declared row has a row
@@ -959,6 +987,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/breadcrumb_rows.sh apk/app-debug.apk breadcrumb-out
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. breadcrumb_rows.sh exits 0 on a FAIL row by design
+      # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
+      # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
+      # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job breadcrumb breadcrumb-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
       - name: The population - every declared row has a row
@@ -1099,6 +1134,13 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/python_lsp_rows.sh apk/app-debug.apk py-out
 
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. python_lsp_rows.sh exits 0 on a FAIL row by design
+      # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
+      # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
+      # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job pythonlsp py-out/results.md
       - name: The population - every declared row has a row
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/python_lsp_rows.sh --results py-out/results.md
@@ -1235,6 +1277,13 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/rotate_rows.sh apk/app-debug.apk rotate-out
 
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. rotate_rows.sh exits 0 on a FAIL row by design
+      # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
+      # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
+      # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job rotate rotate-out/results.md
       - name: The population - every declared row has a row
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/rotate_rows.sh --results rotate-out/results.md
@@ -1412,6 +1461,13 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/run_f01_f22.sh apk/app-debug.apk f01-out
 
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. run_f01_f22.sh exits 0 on a FAIL row by design
+      # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
+      # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
+      # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job f01 f01-out/results.md
       - name: The population - every declared row has a row
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/run_f01_f22.sh --results f01-out/results.md
@@ -1550,6 +1606,13 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/folder_open_rows.sh apk/app-debug.apk fo-out
 
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. folder_open_rows.sh exits 0 on a FAIL row by design
+      # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
+      # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
+      # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job folderopen fo-out/results.md
       - name: The population - every declared row has a row
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/folder_open_rows.sh --results fo-out/results.md
@@ -1692,6 +1755,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/f16_preview_rows.sh apk/app-debug.apk f16-out
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. f16_preview_rows.sh exits 0 on a FAIL row by design
+      # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
+      # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
+      # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job f16 f16-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
       - name: The population - every declared row has a row
@@ -1835,6 +1905,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/indent_sel_rows.sh apk/app-debug.apk indentsel-out
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. indent_sel_rows.sh exits 0 on a FAIL row by design
+      # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
+      # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
+      # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job indentsel indentsel-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
       - name: The population - every declared row has a row
@@ -1978,6 +2055,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/save_all_rows.sh apk/app-debug.apk saveall-out
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. save_all_rows.sh exits 0 on a FAIL row by design
+      # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
+      # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
+      # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job saveall saveall-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
       - name: The population - every declared row has a row
@@ -2118,6 +2202,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/close_tabs_rows.sh apk/app-debug.apk closeall-out
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. close_tabs_rows.sh exits 0 on a FAIL row by design
+      # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
+      # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
+      # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job closeall closeall-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
       - name: The population - every declared row has a row
@@ -2258,6 +2349,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/term_zoom_rows.sh apk/app-debug.apk termzoom-out
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. term_zoom_rows.sh exits 0 on a FAIL row by design
+      # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
+      # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
+      # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job termzoom termzoom-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
       - name: The population - every declared row has a row
@@ -2401,6 +2499,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/md_image_rows.sh apk/app-debug.apk mdimage-out
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. md_image_rows.sh exits 0 on a FAIL row by design
+      # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
+      # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
+      # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job mdimage mdimage-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
       - name: The population - every declared row has a row
@@ -2543,6 +2648,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/md_link_rows.sh apk/app-debug.apk mdlink-out
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. md_link_rows.sh exits 0 on a FAIL row by design
+      # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
+      # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
+      # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job mdlink mdlink-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
       - name: The population - every declared row has a row
@@ -2686,6 +2798,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/md_task_rows.sh apk/app-debug.apk mdtask-out
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. md_task_rows.sh exits 0 on a FAIL row by design
+      # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
+      # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
+      # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job mdtask mdtask-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
       - name: The population - every declared row has a row
@@ -2828,6 +2947,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/md_ident_complete_rows.sh apk/app-debug.apk identcomp-out
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. md_ident_complete_rows.sh exits 0 on a FAIL row by design
+      # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
+      # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
+      # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job identcomp identcomp-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
       - name: The population - every declared row has a row
@@ -2971,6 +3097,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/md_snippet_rows.sh apk/app-debug.apk mdsnippet-out
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. md_snippet_rows.sh exits 0 on a FAIL row by design
+      # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
+      # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
+      # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job mdsnippet mdsnippet-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
       - name: The population - every declared row has a row

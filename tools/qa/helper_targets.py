@@ -222,6 +222,15 @@ TARGETS = {
     # script is in the tree at all - so inverting any of them reds a case rather than the fixture. Declared on the
     # commit that adds the tool, for the same reason as the two above.
     'entry_drift_check.py':         ('judge', 5),
+    # SEVEN CALLS, one per case its self-test builds (an artificial FAIL row, a green ledger, a header with no data row,
+    # rows that all refused, a MANUAL row, no file at all, and a PASS row whose evidence carries the word FAIL). gate()
+    # holds every comparison under test - the file's presence, the FAIL count, the PASS count - so inverting one of them
+    # reds a case rather than the fixture. Declared on the commit that adds the tool: a tool added today is not debt.
+    'row_gate.py':                  ('gate', 7),
+    # NO COUNT, BECAUSE THE COUNT SAYS NOTHING HERE: gates() is called once per job per case (20 jobs, five cases), and
+    # the property an operator can break is the one comparison inside it - a step's `if:` against 'always()'. Inverted,
+    # every gate reads as unconditional, and the case that requires a missing if: always() to be named goes red.
+    'row_gate_wiring_check.py':     ('gates', 0),
     'row_cells_check.py':           ('check', 4),
     'row_population_check.py':      ('check_index', 5),
     # Three calls: one per fixture the self-test builds (a row script that sources the helper, one that does not, and a

@@ -102,6 +102,15 @@ CHECKS = [
     ('measurement queue agrees with the tree', [PY, 'tools/qa/measurement_queue_check.py'], {}),
     ('fixture lint', [PY, 'tools/qa/fixture_lint.py', '--check'], {}),
     ('wf_lint self-test', [PY, 'tools/qa/wf_lint.py', '--self-test'], {}),
+    # THE ROW GATE, AND THE CHECK THAT KEEPS IT ON EVERY JOB THAT WRITES A LEDGER. A row script exits 0 on a FAIL row
+    # by design (exit_gate_lint), so a job with no row gate is green over a red ledger: run 51096543916 called job f16
+    # success while its ledger carried four FAIL rows, and 21 ledgers in qa-rows.yml were ungated. The first subject is
+    # the gate refusing an artificial FAIL row - a gate nobody has seen refuse is the same class of defect as the guard
+    # that stopped being run. The second is the absence made visible: a job that writes a ledger and does not gate on it
+    # reds here, so the fix cannot be a batch of steps that the next job quietly does not get.
+    ('row gate self-test', [PY, 'tools/qa/row_gate.py', '--self-test'], {}),
+    ('row gate wiring', [PY, 'tools/qa/row_gate_wiring_check.py'], {}),
+    ('row gate wiring self-test', [PY, 'tools/qa/row_gate_wiring_check.py', '--self-test'], {}),
     # A LEDGER THAT CANNOT NAME ITS BUILD IS THE ABSENCE ONE LEVEL ABOVE THE ROWS. lib/provenance.inc.sh writes the
     # "Tested build:" line and names a missing QA_PRODUCT_SHA as a gap; 62 of the 72 row-emitting scripts never source it,
     # so their ledgers cannot say which apk was on the device. Report-only here (exit 0) because that is existing debt and
