@@ -46,6 +46,34 @@ anr_stall_tools() {
   return 1
 }
 
+# THE HOLD ITSELF HAS TO HAVE LANDED, AND THIS IS THE CLAUSE THAT SAYS IT DID NOT.
+#
+# Two ways a leg can be silent about a hold it never applied: `kill -STOP` can fail, and the frame source can decline to
+# account for the window. Both used to be printed and walked past - `srs` was captured at the freeze and only echoed, and a
+# WIN_SELFCHECK that was not ok left the leg to be judged on dump counts alone. On 2026-12-23 four legs ran with no watcher
+# at all and every one of them reached a verdict; the exit status and the selfcheck were the two facts in hand that said so,
+# and neither was read.
+#
+# WHAT THIS DOES NOT SAY. It does not say a freeze is a poor trigger probe. It is a good one: on 2026-12-23 the armed leg
+# held pid 3228 for 3000ms and read 181 frames, about 3023ms, and the dump carried this app's stack, while the same hold
+# with the trigger at ANR_TRIGGER_OFF_FRAMES read 182 frames and dumped nothing. That pair is the cleanest this cell has
+# produced, and it is the reason a silent leg is a fact about the leg and not about the mechanism.
+#
+# USAGE: why=$(anr_stall_hold_pre "$srs" "$apid" "$WIN_SELFCHECK")
+anr_stall_hold_pre() { # $1 kill -STOP exit, $2 the pid it went to, $3 the leg's WIN_SELFCHECK
+  local srs=${1:-?} pid=${2:-?} self=${3:-}
+  if [ "$srs" != 0 ]; then
+    printf 'the hold did not land: kill -STOP on pid %s exited %s, so this leg never stopped the app and its silence belongs to the leg, not to the app; ' \
+      "$pid" "$srs"
+    return 0
+  fi
+  case "$self" in
+    ok) return 0 ;;
+    '') printf 'the hold landed on pid %s but the frame source returned no window at all, so nothing here says what the %s did to the frame path; ' "$pid" "hold" ;;
+    *) printf 'the hold landed on pid %s, and the frame source cannot account for it: %s; ' "$pid" "$self" ;;
+  esac
+}
+
 # MOVED HERE UNCHANGED from run_f01_f22.sh: the constants, anr_stall_dump, anr_stall_watch, anr_stall_end, anr_key_seen and
 # anr_stall_leg, with their comments. anr_stall_row stays in the script that owns its ledger.
 
@@ -336,4 +364,14 @@ anr_stall_leg() { # $1 frames, $2 dir, $3 label, $4 freeze ms, $5 lead s: freeze
   sleep 2
   : > "$stopf"; wait "$W" 2>/dev/null || true; wait "$B" 2>/dev/null || true
   eval "$(anr_stall_end "$dir")"
+  # A LEG THAT NEVER APPLIED ITS HOLD, OR WHOSE WINDOW THE FRAME SOURCE WILL NOT ACCOUNT FOR, IS NOT A LEG THAT MEASURED
+  # SILENCE. It is refused by name here, where the exit status and the selfcheck are both in hand, rather than left to a
+  # dump count that reads the same either way.
+  if [ -n "${apid:-}" ]; then
+    local holdwhy; holdwhy=$(anr_stall_hold_pre "${srs:-?}" "$apid" "${WIN_SELFCHECK:-}")
+    if [ -n "$holdwhy" ]; then
+      HOLD_REFUSAL="$label: $holdwhy"
+      printf '%s\n' "$HOLD_REFUSAL" >> "${ARM:-$dir}/row.log"
+    fi
+  fi
 }

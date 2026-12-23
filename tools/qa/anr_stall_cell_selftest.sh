@@ -145,5 +145,19 @@ chk "the ANR_STALLWATCH override is the path that is checked" "$(ANR_STALLWATCH=
 chk "and in this tree, with no argument, the two real tools are found" "$(anr_stall_tools && echo ok)" "ok"
 rm -rf "$TT"
 
+# ---- THE HOLD ITSELF: A LEG THAT NEVER APPLIED IT DID NOT MEASURE SILENCE -------------------------------------------
+# 2026-12-23: four legs ran with no watcher, every one reached a verdict, and the two facts that said so - the freeze's own
+# exit status and the frame source's selfcheck - were printed and never read. These cases are those two facts.
+landed=$(anr_stall_hold_pre 0 3228 ok)
+nostop=$(anr_stall_hold_pre 1 3228 ok)
+nowin=$(anr_stall_hold_pre 0 3228 "held 3000ms, gap 3023ms, watcher read 181 frame(s)")
+if [ "${SABOTAGE:-0}" = 1 ]; then nostop=$(anr_stall_hold_pre 0 3228 ok); fi
+chk "a hold that landed and a window that accounts for it says nothing" "$landed" ""
+chk "a freeze whose kill -STOP failed is refused" "$(echo "$nostop" | grep -c 'the hold did not land')" "1"
+chk "and it names the pid and the exit status" "$(echo "$nostop" | grep -c 'pid 3228 exited 1')" "1"
+chk "and says the silence belongs to the leg, not to the app" "$(echo "$nostop" | grep -c 'belongs to the leg, not to the app')" "1"
+chk "a landed hold the frame source will not account for is refused too" "$(echo "$nowin" | grep -c 'cannot account for it: held 3000ms, gap 3023ms')" "1"
+chk "and a selfcheck that is empty says there was no window at all" "$(anr_stall_hold_pre 0 3228 '' | grep -c 'no window at all')" "1"
+
 if [ "$fails" -eq 0 ]; then echo "anr_stall_cell: $cases cases, $cases PASS"; else echo "anr_stall_cell: $cases cases, $((cases-fails)) PASS, $fails FAIL"; fi
 exit $((fails > 0))

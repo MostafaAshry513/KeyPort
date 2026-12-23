@@ -256,6 +256,8 @@ esac
 # NOT a product comparison and must not be put in a sentence about input-dispatch latency; the leg exists to prove the
 # trigger fires, and that is the only claim it carries.
 ARM=$OUT/anr-stall; rm -rf "$ARM"; mkdir -p "$ARM"; : > "$ARM/row.log"
+# A LEG THAT NEVER APPLIED ITS HOLD IS NOT A LEG THAT MEASURED SILENCE, so the refusal is set by the leg and read here.
+HOLD_REFUSAL=""
 anr_stall_leg "$ANR_TRIGGER_FRAMES" "$ARM/ctl-on" "leg 1 (trigger armed at $ANR_TRIGGER_FRAMES frames, 3000ms freeze)" 3000 1.5
 ondump=$(grep -c "carries this app's stack" "$ARM/ctl-on/dumps.log" 2>/dev/null || true); ondump=${ondump:-0}
 CELL_ON="${WATCH_FIRES:-?} fire(s) in ${WATCH_SECS:-?}s, ${WATCH_STALLS:-?} app stall(s) seen, largest ${WATCH_MAXF:-none} frames (about ${WATCH_MAXMS:-none}ms) on pid ${WATCH_MAXPID:-none} at ${WATCH_MAXAT:-none}, $ondump dump(s) carrying this app's stack"
@@ -274,6 +276,12 @@ anr_stall_leg "$ANR_TRIGGER_OFF_FRAMES" "$ARM/ctl-off" "leg 2 (trigger out of re
 offdump=$(grep -c "carries this app's stack" "$ARM/ctl-off/dumps.log" 2>/dev/null || true); offdump=${offdump:-0}
 CELL_OFF="$offdump dump(s) with the trigger at $ANR_TRIGGER_OFF_FRAMES frames under the same ${FREEZE}ms hold, while the watcher still saw ${WATCH_STALLS:-?} app stall(s), largest ${WATCH_MAXF:-none} frames (about ${WATCH_MAXMS:-none}ms) on pid ${WATCH_MAXPID:-none}"
 CELL_DUMPS=$ondump
+# PARTS 1 AND 2: THE HOLD ITSELF. `kill -STOP` failing and a selfcheck that is not ok were both printed and walked past -
+# on 2026-12-23 every leg ran with no watcher at all and still reached a verdict. A leg that cannot say its hold landed has
+# not measured the trigger, so the cell refuses here rather than letting a dump count stand in for it.
+if [ -n "${HOLD_REFUSAL:-}" ]; then
+  give_up "a leg's hold did not land, or the frame source would not account for it, so this cell has no reading of the trigger: ${HOLD_REFUSAL}"
+fi
 
 # ---- THE REPLAY, IN THE SESSION THE CELL BUILT ------------------------------------------------------
 # THE LOAD IS REBUILT, NOT ASSUMED: legs 1 and 2 restarted the app, so the document is opened again and the monkey is
@@ -383,7 +391,7 @@ if [ "$ondump" -gt 0 ] && [ "$offdump" -eq 0 ] && [ -n "${WATCH_MAXF:-}" ]; then
   say "PASS: the trigger was proved both ways"
 else
   CELL_VERDICT=NO-SIGNAL
-  CELL_REASON="the trigger path is not proved in this cell, so a quiet replay is not evidence about the defect: ${CELL_PRE}the armed leg read $CELL_ON; the out-of-reach leg read $CELL_OFF (both legs must hold - the first says the dump happens, the second says it happens because of the trigger)${RETRY}"
+  CELL_REASON="the trigger path is not proved in this cell, so a quiet replay is not evidence about the defect: ${CELL_PRE}the armed leg read $CELL_ON; the out-of-reach leg read $CELL_OFF (both legs must hold - the first says the dump happens, the second says it happens because of the trigger)${RETRY} Two halves are in this verdict and only one of them is about the app: the trigger legs above, and the replay's silence. A freeze is a valid trigger probe in this cell - the hold is applied on purpose and the frame path reports it, 181 frames against a 3000ms hold and a dump carrying this app's stack on 2026-12-23, with the same hold under an out-of-reach trigger dumping nothing - so a leg that fired nothing is a fact about that leg and not about whether a freeze can be seen. The replay's silence is a fact about its stream, and the stream's own sleep budget (the events monkey slept for, times the throttle it was given, against monkey's own elapsed time) has to be trusted before any conclusion about the input mix; this cell runs one stream, so no comparison of two streams exists here"
   say "NO-SIGNAL: $CELL_REASON"
 fi
 # THE TAIL, BECAUSE THIS SCRIPT HAS ONE ROW AND NO OTHER ROW CAN REPORT A DEATH. Its exit was an unconditional `exit 0`, and
