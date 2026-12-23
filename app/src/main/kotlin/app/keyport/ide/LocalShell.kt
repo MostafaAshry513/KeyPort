@@ -90,9 +90,18 @@ object LocalShell {
         }
     } catch (_: Throwable) { null }
 
-    fun env(shell: String, home: String, rcPath: String, appletDir: String? = null): Array<String> {
+    fun env(shell: String, home: String, rcPath: String, appletDir: String? = null,
+            searchable: (String) -> Boolean = { java.io.File(it).canExecute() }): Array<String> {
         val termuxBin = "/data/data/com.termux/files/usr/bin"
-        val path = (if (shell == TERMUX_BASH) "$termuxBin:" else "") + (if (isBusybox(shell) && appletDir != null) "$appletDir:" else "") + "/system/bin:/system/xbin:/vendor/bin"
+        // A PATH DIRECTORY THE APP CANNOT SEARCH IS NOT A MISSING COMMAND, IT IS "PERMISSION DENIED". /system/xbin is
+        // drwxr-x--- root:shell on the emulator images, so this uid can neither be root nor in shell, cannot search it,
+        // and ash reports EACCES for every command that is not there: `python3 -V` answered "ash: python3: Permission
+        // denied" and `adb` gets the same sentence, so a user typing a command the image lacks is told to look for a
+        // permission that does not exist. Only the directories this process can search go on the line; a directory it
+        // cannot search adds nothing that is reachable, so removing it changes nothing except the sentence.
+        val sys = listOf("/system/bin", "/system/xbin", "/vendor/bin").filter(searchable)
+        val path = (if (shell == TERMUX_BASH) "$termuxBin:" else "") +
+            (if (isBusybox(shell) && appletDir != null) "$appletDir:" else "") + sys.joinToString(":")
         return arrayOf(
             "TERM=xterm-256color", "COLORTERM=truecolor", "LANG=en_US.UTF-8",
             "HOME=$home", "TMPDIR=$home/tmp", "PATH=$path", "ENV=$rcPath", "SHELL=$shell",

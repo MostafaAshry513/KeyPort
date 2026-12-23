@@ -27,17 +27,36 @@ class LocalShellTest {
         assertEquals("a flag is not a path", null, LocalShell.shimCommand("KP:$t:4:py:-c", t))
     }
 
+    // A PATH DIRECTORY THE APP CANNOT SEARCH IS NOT A MISSING COMMAND. /system/xbin is root:shell on the images, so the
+    // shell reported "Permission denied" for every command that was not there and the user was sent looking for a
+    // permission that does not exist. Both directions: an unsearchable directory is absent, a searchable one is present.
+    @Test fun aPathDirectoryTheAppCannotSearchIsNotOnTheLine() {
+        val p = LocalShell.env(LocalShell.SYSTEM_SH, "/h", "/h/rc", null, { it != "/system/xbin" })
+            .single { it.startsWith("PATH=") }
+        assertTrue("the unsearchable directory is gone", !p.contains("/system/xbin"))
+        assertTrue("and the searchable one stays", p.contains("/system/bin"))
+    }
+
+    @Test fun andOneTheAppCanSearchIsOnTheLine() {
+        val p = LocalShell.env(LocalShell.SYSTEM_SH, "/h", "/h/rc", null, { it == "/system/xbin" })
+            .single { it.startsWith("PATH=") }
+        assertEquals("PATH=/system/xbin", p)
+    }
+
     @Test fun usesTermuxBashOnlyWhenExecutable() {
         assertEquals(LocalShell.TERMUX_BASH, LocalShell.pickShell({ it == LocalShell.TERMUX_BASH }))
         assertEquals(LocalShell.SYSTEM_SH, LocalShell.pickShell({ false }))
     }
 
+    /** Every directory searchable, so a host run sees the same PATH an Android run would with the permissions to match. */
+    private val allDirs = { _: String -> true }
+
     @Test fun envHasTermHomePathAndRc() {
-        val e = LocalShell.env(LocalShell.SYSTEM_SH, "/data/app/home", "/data/app/home/shrc").toList()
+        val e = LocalShell.env(LocalShell.SYSTEM_SH, "/data/app/home", "/data/app/home/shrc", null, allDirs).toList()
         assertTrue(e.contains("TERM=xterm-256color")); assertTrue(e.contains("HOME=/data/app/home"))
         assertTrue(e.contains("ENV=/data/app/home/shrc"))
         assertTrue(e.single { it.startsWith("PATH=") }.contains("/system/bin"))
-        val tb = LocalShell.env(LocalShell.TERMUX_BASH, "/h", "/h/rc").single { it.startsWith("PATH=") }
+        val tb = LocalShell.env(LocalShell.TERMUX_BASH, "/h", "/h/rc", null, allDirs).single { it.startsWith("PATH=") }
         assertTrue(tb.startsWith("PATH=/data/data/com.termux/files/usr/bin:"))
     }
 
