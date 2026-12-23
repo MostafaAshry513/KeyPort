@@ -212,6 +212,16 @@ def read_retirements(path):
                     ceilings[key] = int(rec.get(key))
                 except (TypeError, ValueError):
                     pass
+            # THE SET BESIDE THE NUMBER, because a total cannot see a swap. On 2026-12-23 these were three integers and
+            # nothing else: any one of the 576 NO-SIGNAL-capable rows could regress while another retired, the total
+            # would not move, and the gate would read green over a feature nothing measures. A ceiling that reports on a
+            # population it does not enumerate is the same defect as a list of four ways a row can fail to see its
+            # subject. Each recorded list is the population on the day the number was set; a key with no list keeps the
+            # count rule alone, so an older file is read as it was written rather than as if it had enumerated anything.
+            for key in ('vanished_rows', 'manual_unexplained_rows', 'no_signal_rows'):
+                v = rec.get(key)
+                if isinstance(v, list):
+                    ceilings[key] = set(str(x) for x in v)
             continue
         out[str(row)] = {'retired': str(rec.get('retired') or ''), 'reason': str(rec.get('reason') or ''),
                          'owner': str(rec.get('owner') or '')}
@@ -341,6 +351,17 @@ def defects(manual, ledger, reasons, emitters=None, baseline=None, retirements=N
     if nosig is not None:
         ns = sorted(row for row in nosig if row in ever_pass)
         ns_ceiling = ceilings.get('no_signal_capable')
+        # A ROW THAT ENTERED THE POPULATION IS A DEFECT EVEN WHEN THE TOTAL DID NOT MOVE. One row regressing while
+        # another retires leaves 576 where it was, and a count-only guard cannot see it. The recorded list is the
+        # population on the day the ceiling was set, so membership is the question and the number is only the budget.
+        ns_rows = ceilings.get('no_signal_rows')
+        if ns_rows is not None:
+            for row in ns:
+                if row not in ns_rows:
+                    bad.append('%s: can report NO-SIGNAL today and is not in the population the ceiling was set over '
+                               '(%d row(s) then, %d now) - the total can stay where it is while one row regresses and '
+                               'another retires, so the set is what this check has to read'
+                               % (row, len(ns_rows), len(ns)))
         if counts is not None:
             counts['no_signal'] = len(ns)
             counts['no_signal_ceiling'] = ns_ceiling
@@ -419,10 +440,16 @@ def self_test():
     ok = True
 
     def case(name, manual, ledger, reasons, want, emitters=None, baseline=None, retirements=None, ceiling=None,
-             fails=None):
+             fails=None, rows=None, nosig=None, ns_count=None):
         nonlocal ok
-        got = len(defects(manual, ledger, reasons, emitters, baseline, retirements,
-                          None if ceiling is None else {'vanished': ceiling}, None, None, fails))
+        ceil = None if ceiling is None else {'vanished': ceiling}
+        if rows is not None:
+            ceil = ceil or {}
+            ceil['no_signal_rows'] = rows
+        if ns_count is not None:
+            ceil = ceil or {}
+            ceil['no_signal_capable'] = ns_count
+        got = len(defects(manual, ledger, reasons, emitters, baseline, retirements, ceil, None, nosig, fails))
         good = got == want
         ok = ok and good
         print('%-58s %d defect(s), expected %d  %s' % (name, got, want, 'ok' if good else 'FAIL'))
@@ -475,6 +502,13 @@ def self_test():
          {'SP10': [('2026-12-01T00:00:00Z', 'MANUAL', '1', 'artifact')]}, {}, 0)
     case('seeded PASS still counts as evidence', {'SP10': ['split_rows.sh:176']},
          {'SP10': [('2026-12-01T00:19:03Z', 'PASS', '46917344532', 'seed:PROGRESS.md')]}, {}, 1)
+    # THE SWAP: one row enters the population while another leaves, so the total does not move. This is the case a count
+    # cannot see, and the reason the recorded set exists beside it.
+    case('a row that enters while another leaves is caught, total unchanged', {},
+         {'SP10': [('2026-12-23T01:00:00Z', 'PASS', '3', 'artifact')],
+          'SP11': [('2026-12-23T01:00:00Z', 'PASS', '3', 'artifact')]}, {}, 1,
+         rows={'SP10': ['split_rows.sh:176']},
+         nosig={'SP10': ['a.sh:1'], 'SP11': ['a.sh:2']}, ns_count=2)
     # A FAIL IS COLLECTED NOW, WHATEVER WORKFLOW WROTE IT. Only qa-gate runs on push, so a red from qa-multi, qa-matrix,
     # qa-rows or qa-maestro could not block a merge and nothing else read it: the check ran, caught a defect, and the
     # record sat in the ledger with no reader. These two cases are that rule and its boundary.
@@ -554,6 +588,8 @@ def main(argv):
     ap.add_argument('--baseline', default='tools/qa/unreachable_baseline.txt')
     ap.add_argument('--retirements', default='tools/qa/row_retirements.json')
     ap.add_argument('--self-test', action='store_true')
+    ap.add_argument('--emit-ceiling', action='store_true',
+                    help='print the population lists that belong beside the ceilings in row_retirements.json')
     a = ap.parse_args(argv[1:])
     if a.self_test:
         return self_test()
@@ -594,6 +630,15 @@ def main(argv):
         return 2
     emitters = manual_ids(a.scripts, ALL)
     ledger = read_ledger(a.ledger)
+    if a.emit_ceiling:
+        # THE SET BESIDE THE NUMBER, PRINTED FOR THE FILE THAT HAS TO CARRY IT. The populations are ledger-dependent, so
+        # they can only be computed where a ledger artifact is - which is the nightly job, not a clone. This prints the
+        # block to paste into __ceiling__ rather than leaving whoever records it to write 576 ids by hand.
+        ever = {row: recs for row, recs in ledger.items() if any(v == 'PASS' for _, v, _, _ in recs)}
+        ns = sorted(row for row in nosig if row in ever)
+        unexpl = sorted(row for row in manual if row in ever and row not in (reasons or {}))
+        print(json.dumps({'no_signal_rows': ns, 'manual_unexplained_rows': unexpl}, indent=1))
+        return 0
     reasons = read_reasons(a.reasons)
     retirements, ceiling = read_retirements(a.retirements)
     return 1 if report(manual, ledger, reasons, emitters, read_baseline(a.baseline), retirements, ceiling,
