@@ -54,7 +54,7 @@ adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | 
 echo '| install | APK install | PASS | adb install -r -t returned 0; every row below ran against this APK |' >> "$OUT/results.md"
 
 CTRL=113; SHIFT=59; ALT=57
-declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
+. "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
 # A KEY TABLE THAT CANNOT BE READ IS A FIXTURE THAT CANNOT MEASURE: the table is asserted against the keys these rows
 # press before any row runs, so a move that drops an entry stops the script with a named cause instead of a ledger of
 # chords that never fired.

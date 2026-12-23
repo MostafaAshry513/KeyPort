@@ -150,6 +150,23 @@ def unquoted(line, stack):
     return ''.join(out), stack
 
 
+def case_pattern_end(line):
+    """The index of the ')' closing a case pattern at the start of this line, or None when the line starts with a command.
+
+    `ok)`, `*)` and `grave|backtick)` open an arm; `printf 'x) '` is a command whose first ')' is inside a string, and
+    quotes are already gone by the time this is asked. So the test is the shape of what is left: a run of pattern
+    characters with no whitespace, no '(' and no '$' before the ')'.
+    """
+    s = line.strip()
+    j = s.find(')')
+    if j <= 0:
+        return None
+    head = s[:j]
+    if '(' in head or '$' in head or any(c.isspace() for c in head):
+        return None
+    return line.index(head) + j
+
+
 def commands(path):
     """The names this file invokes in SHELL command position, comments, quoted strings and heredoc BODIES removed.
 
@@ -178,9 +195,16 @@ def commands(path):
         if m:
             delim = m.group(1)
         line, stack = unquoted(line, stack)
+        # A CASE PATTERN IS NOT A CALL, AND AN ARM MAY HAVE SEVERAL OF THEM. This was decided by the character after the
+        # name, which is right for `ok)` and wrong for the first alternation: `grave|backtick) printf '68' ;;` put grave in
+        # command position after the '|' of its own pattern, and lib/keycodes.inc.sh's grave arm became a dependency that
+        # 34 drivers sourcing the library were told they had not defined. The pattern is blanked up to its ')' and the
+        # arm's body is scanned as the shell it is, so a one-line arm's real call is still a call.
+        end = case_pattern_end(line)
+        if end is not None:
+            line = ' ' * (end + 1) + line[end + 1:]
         for m in CALL_RE.finditer(line):
             name = m.group(1)
-            # A CASE LABEL IS NOT A CALL: "ok) if ..." opens an arm, and the arm's body is what runs.
             if not line[:m.start(1)].strip() and line[m.end(1):m.end(1) + 1] == ')':
                 continue
             if name in hooks or name in EXTERNAL or shutil.which(name):
@@ -309,6 +333,22 @@ def self_test():
          not [g for g in got3 if g[0] == 'f.sh'])
     case('the real call beside the five shapes is still a finding on the driver that lacks it',
          [g for g in got3 if g[0] == 'g.sh'] == [('g.sh', 'z.inc.sh', 'helper_b')])
+    # AN ARM CAN CARRY SEVERAL PATTERNS AND ITS '|' IS NOT A PIPELINE. keycodes.inc.sh's `grave|backtick) printf 68 ;;`
+    # read as a call to grave() on every driver that sources that library. The body of a one-line arm is still shell, so
+    # the fixture keeps a real call there: a rule that swallowed it would turn this check off without saying so.
+    open(os.path.join(d, 'lib', 'w.inc.sh'), 'w').write(
+        'arms() {\n  case "$1" in\n    grave|backtick) printf 68 ;;\n    ok) helper_d ;;\n    *) : ;;\n  esac\n}\n')
+    open(os.path.join(d, 'h.sh'), 'w').write('. "$(dirname "$0")/lib/w.inc.sh"\nhelper_d() { :; }\n')
+    open(os.path.join(d, 'i.sh'), 'w').write('. "$(dirname "$0")/lib/w.inc.sh"\n')
+    was, ROOT = ROOT, d
+    try:
+        got4 = findings()
+    finally:
+        ROOT = was
+    case('a multi-pattern case arm is not a call to its first name',
+         not [g for g in got4 if g[2] in ('grave', 'backtick')])
+    case("a one-line arm's body is still scanned",
+         [g for g in got4 if g[0] == 'i.sh'] == [('i.sh', 'w.inc.sh', 'helper_d')])
     # A STRING THAT SPANS LINES, WITH COMMAND SUBSTITUTIONS INSIDE IT, AND AN ARITHMETIC EXPRESSION INSIDE THAT. Every
     # word below was a real false positive on lib/env_precondition.inc.sh or lib/logcount.inc.sh, and the two real calls
     # sit in the same fixture - one after the string and one inside a `$( )` that is shell - so a rule that swallowed

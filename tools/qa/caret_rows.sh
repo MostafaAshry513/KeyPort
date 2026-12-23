@@ -85,7 +85,7 @@ CTRL=113; SHIFT=59; ALT=57
 # byte-identical to the dump before the chord, and seven chord rows reddened a product that was never asked. The
 # table below is run_f01_f22.sh:35 byte for byte, the script these rows were cut from, whose palette row passes in
 # conf48569875649.
-declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
+. "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
 # A KEY TABLE THAT CANNOT BE READ IS A FIXTURE THAT CANNOT MEASURE, so the table is asserted against the keys this
 # script actually uses before any row runs. A move that drops it again stops the script with a named cause instead
 # of a ledger full of chords that never fired.
