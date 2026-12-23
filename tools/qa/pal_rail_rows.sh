@@ -23,6 +23,7 @@ adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
+. "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"   # the one quote-aware node reader: text_attrs_tap, text_attrs_nodes
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
@@ -53,12 +54,15 @@ resn() { # id feature evidence : NO-SIGNAL. The row's subject was not in this ru
 railprobe() { # dump basename -> "N winh items": how many of the rail's six labels are drawn in the rail column
   # (x0<160, which is what separates them from the menu bar's own Settings/Search/Run/Git), the app window's usable
   # bottom edge (the code editor's y2: with the IME up the window ends there), and each label's origin.
-  python3 - "$OUT/$1.xml" <<'PYX'
+  # THE NODES ARE THE LIBRARY'S; THE RAIL'S COLUMN AND THE WINDOW'S EDGE ARE THIS ROW'S. The copy here read `<node [^>]*>`,
+  # so a node whose text held a '>' - a label, a command, a path - was cut before its class and bounds and stopped counting
+  # as a rail item the app had drawn.
+  text_attrs_nodes "$OUT/$1.xml" "$OUT/$1.nodes.txt"
+  python3 - "$OUT/$1.nodes.txt" <<'PYX'
 import re,sys
 names={'Files','Search','Git','Run','Devices','Settings'}
-x=open(sys.argv[1],errors='ignore').read(); rail=[]; winh=0
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0)
+rail=[]; winh=0
+for n in open(sys.argv[1],errors='ignore'):
     t=re.search(r' text="([^"]*)"',n); c=re.search(r'class="([^"]*)"',n)
     b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     if not b: continue
@@ -80,17 +84,11 @@ ime_down() { local i; for i in 1 2 3 4 5 6; do
   done
   adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true' && return 1 || return 0; }
 ime_state() { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true' && echo up || echo down; }
-tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
+tap_text() { # "x y" of the first node whose text/content-desc matches $2 (ERE) in dump $1; 1 when there is none
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
-  python3 - "$OUT/$1.xml" "$2" <<'PYX'
-import re,sys
-x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
-        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
-sys.exit(1)
-PYX
+  # The copy here was `<node [^>]*>`, which stops at the first '>' inside an attribute. text_attrs_tap carries the
+  # quote-aware match, compares the label unescaped the way the screen shows it, and answers the same point.
+  text_attrs_tap "$OUT/$1.xml" "$2"
 }
 # v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
 fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; adb shell uiautomator dump /sdcard/fg.xml >/dev/null 2>&1; adb exec-out cat /sdcard/fg.xml 2>/dev/null | grep -o 'package="[^"]*"' | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
@@ -111,12 +109,14 @@ pal_open()  { local f=po$RANDOM; dump $f >/dev/null; grep -q 'File: Save' "$OUT/
 railset() { # [$1 = dump basename]
   local f=${1:-rs$RANDOM}
   dump $f >/dev/null
-  python3 - "$OUT/$f.xml" <<'PYX'
+  # WHOLE NODES FROM THE LIBRARY, the rail's own geometry from here. `<node [^>]*>` cut a node at the first '>' in an
+  # attribute, so a clickable whose text held one lost the bounds the tap target is derived from.
+  text_attrs_nodes "$OUT/$f.xml" "$OUT/$f.nodes.txt"
+  python3 - "$OUT/$f.nodes.txt" <<'PYX'
 import re,sys
-x=open(sys.argv[1],errors='ignore').read()
 nodes=[]
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+for n in open(sys.argv[1],errors='ignore'):
+    b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     if not b: continue
     a=list(map(int,b.groups())); t=re.search(r' text="([^"]*)"',n); c=re.search(r'clickable="(\w+)"',n)
     nodes.append((a,t.group(1) if t else '',c.group(1)=='true' if c else False))

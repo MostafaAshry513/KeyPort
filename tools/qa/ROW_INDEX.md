@@ -156,8 +156,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BIG-SCROLL | bigfile_rows.sh | 802 | asserting | - | - | R01a |
 | BIG-SCROLL | bigfile_rows.sh | 807 | asserting | - | - | R01a |
 | BOOT | preview_scale.sh | 201 | asserting | - | - | - |
-| BOOT | r12_rows.sh | 116 | asserting | - | - | - |
-| BOOT | r12_rows.sh | 144 | asserting | - | BOOT_ROWS (proximity) | - |
+| BOOT | r12_rows.sh | 113 | asserting | - | - | - |
+| BOOT | r12_rows.sh | 141 | asserting | - | BOOT_ROWS (proximity) | - |
 | BRACKET-AUTOCLOSE | bracket_rows.sh | 253 | asserting | - | - | - |
 | BRACKET-ENCLOSE | bracket_rows.sh | 286 | asserting | - | - | - |
 | BRACKET-ENTER | bracket_rows.sh | 267 | asserting | - | - | - |
@@ -614,7 +614,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | FO-OPEN | folder_open_rows.sh | 275 | asserting | - | - | F03 |
 | FO-OPEN | folder_open_rows.sh | 291 | manual | - | - | F03 |
 | FO-OPEN-CTL | folder_open_rows.sh | 305 | control | - | - | F03 |
-| FOCUSCTL | r06_focus_rows.sh | 171 | control | - | FOCUS_OFF | - |
+| FOCUSCTL | r06_focus_rows.sh | 164 | control | - | FOCUS_OFF | - |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 84 | manual | - | AFG | - |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 90 | asserting | - | AFG | - |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 91 | asserting | - | AFG | - |
@@ -1226,8 +1226,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R06-CURSOR | caret_rows.sh | 906 | asserting | - | - | R06 |
 | R06-CURSOR | caret_rows.sh | 908 | asserting | - | - | R06 |
 | R06-CURSOR-CTL | caret_rows.sh | 910 | control | - | - | R06 |
-| R06-FOCUS | r06_focus_rows.sh | 163 | manual | - | - | - |
-| R06-FOCUS | r06_focus_rows.sh | 166 | asserting | - | - | - |
+| R06-FOCUS | r06_focus_rows.sh | 156 | manual | - | - | - |
+| R06-FOCUS | r06_focus_rows.sh | 159 | asserting | - | - | - |
 | R06-RESET-CTL | caret_rows.sh | 871 | control | - | EDZ (proximity; the row reads ANRROW) | R06 |
 | R06-ROTATE | caret_rows.sh | 1013 | manual | - | - | R06 |
 | R06-ROTATE | caret_rows.sh | 1015 | manual | - | - | R06 |
@@ -1358,13 +1358,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R11A-PART-STAGE | r11a_partial_rows.sh | 238 | manual | - | - | R11 |
 | R11A-PART-START | r11a_partial_rows.sh | 187 | asserting | - | - | R11 |
 | R11A-SSH | r11a_hunk_rows.sh | 238 | asserting | - | - | R11 |
-| R12-COMP | r12_rows.sh | 391 | asserting | - | F1 (proximity) | R12 |
-| R12-DEF | r12_rows.sh | 364 | asserting | - | - | R12 |
-| R12-DIAG | r12_rows.sh | 344 | asserting | - | R_CALL (proximity) | R12 |
-| R12-FORMAT | r12_rows.sh | 378 | asserting | - | F1 | R12 |
-| R12-GO-DEF | r12_rows.sh | 414 | asserting | - | - | R12 |
-| R12-GO-DIAG | r12_rows.sh | 406 | asserting | - | - | R12 |
-| R12-HOVER | r12_rows.sh | 356 | asserting | - | R_CALL (proximity) | R12 |
+| R12-COMP | r12_rows.sh | 394 | asserting | - | F1 (proximity) | R12 |
+| R12-DEF | r12_rows.sh | 367 | asserting | - | - | R12 |
+| R12-DIAG | r12_rows.sh | 347 | asserting | - | R_CALL (proximity) | R12 |
+| R12-FORMAT | r12_rows.sh | 381 | asserting | - | F1 | R12 |
+| R12-GO-DEF | r12_rows.sh | 417 | asserting | - | - | R12 |
+| R12-GO-DIAG | r12_rows.sh | 409 | asserting | - | - | R12 |
+| R12-HOVER | r12_rows.sh | 359 | asserting | - | R_CALL (proximity) | R12 |
 | R12-KT-CTL | r12_kotlin_rows.sh | 135 | control | - | - | R12 |
 | R12-KT-CTL | r12_kotlin_rows.sh | 137 | control | - | - | R12 |
 | R12-KT-DEF | r12_kotlin_rows.sh | 228 | manual | - | - | R12 |
@@ -1387,10 +1387,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R12-KT-PRE | r12_kotlin_rows.sh | 182 | asserting | - | - | R12 |
 | R12-KT-PRE | r12_kotlin_rows.sh | 200 | manual | - | - | R12 |
 | R12-KT-PRE | r12_kotlin_rows.sh | 203 | asserting | - | - | R12 |
-| R12-OUTLINE | r12_rows.sh | 316 | asserting | - | - | R12 |
-| R12-RENAME | r12_rows.sh | 332 | asserting | - | R_CALL | R12 |
-| R12INSTALL | r12_rows.sh | 298 | asserting | - | - | R12 |
-| R12PRE | r12_rows.sh | 297 | asserting | - | - | R12 |
+| R12-OUTLINE | r12_rows.sh | 319 | asserting | - | - | R12 |
+| R12-RENAME | r12_rows.sh | 335 | asserting | - | R_CALL | R12 |
+| R12INSTALL | r12_rows.sh | 301 | asserting | - | - | R12 |
+| R12PRE | r12_rows.sh | 300 | asserting | - | - | R12 |
 | R15-FIXTURE | tablet_rows.sh | 119 | asserting | - | - | R15 |
 | R15-LAYOUT-LINE | tablet_rows.sh | 141 | asserting | - | ANY | R15 |
 | R15MENU-411-OVERFLOW | tablet_rows.sh | 212 | asserting | - | OFF | R15 |
@@ -1745,14 +1745,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | UX1-WELCOME-UNTITLED | ux1_rows.sh | 176 | asserting | - | U2 | UX1 |
 | UX1-WELCOME-UNTITLED | ux1_rows.sh | 178 | manual | - | U2 | UX1 |
 | UX1-WELCOME2 | ux1_rows.sh | 183 | manual | - | U2 (proximity) | UX1 |
-| UX2-CHROME | ux2_rows.sh | 199 | asserting | - | - | UX2 |
-| UX2-CLIPARROW | ux2_rows.sh | 251 | manual | - | - | UX2 |
-| UX2-EXITS | ux2_rows.sh | 146 | asserting | - | - | UX2 |
-| UX2-KBSHIFT | ux2_rows.sh | 186 | asserting | - | MOPEN (proximity) | UX2 |
-| UX2-MENUSCROLL | ux2_rows.sh | 162 | asserting | - | MOPEN | CONFLICT: F10 and UX2 |
-| UX2-MENUSCROLL | ux2_rows.sh | 164 | manual | - | MOPEN | CONFLICT: F10 and UX2 |
-| UX2-MENUSCROLL-PRE | ux2_rows.sh | 160 | asserting | - | MOPEN | CONFLICT: F10 and UX2 |
-| UX2-SETTINGS | ux2_rows.sh | 256 | manual | - | - | UX2 |
+| UX2-CHROME | ux2_rows.sh | 189 | asserting | - | - | UX2 |
+| UX2-CLIPARROW | ux2_rows.sh | 241 | manual | - | - | UX2 |
+| UX2-EXITS | ux2_rows.sh | 138 | asserting | - | - | UX2 |
+| UX2-KBSHIFT | ux2_rows.sh | 176 | asserting | - | MOPEN (proximity) | UX2 |
+| UX2-MENUSCROLL | ux2_rows.sh | 154 | asserting | - | MOPEN | CONFLICT: F10 and UX2 |
+| UX2-MENUSCROLL | ux2_rows.sh | 156 | manual | - | MOPEN | CONFLICT: F10 and UX2 |
+| UX2-MENUSCROLL-PRE | ux2_rows.sh | 152 | asserting | - | MOPEN | CONFLICT: F10 and UX2 |
+| UX2-SETTINGS | ux2_rows.sh | 246 | manual | - | - | UX2 |
 | W01 | gate_walk.sh | 149 | asserting | - | - | R20 |
 | W01-NODES | gate_walk.sh | 151 | asserting | - | - | R20 |
 | W02 | gate_walk.sh | 152 | asserting | - | - | R20 |
@@ -1786,8 +1786,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | W13-GAP-ROWS | gate_walk.sh | 326 | asserting | - | - | R20 |
 | W14-REGRESSION | gate_walk.sh | 312 | asserting | - | - | R20 |
 | WEL1 | qa_touch.sh | 495 | asserting | - | N1D | UX1 |
-| WELCOME-TAB | r12_rows.sh | 111 | asserting | - | - | - |
-| WELCOME-TAB | r12_rows.sh | 138 | asserting | - | BOOT_ROWS | - |
-| WELCOME-TAB | r12_rows.sh | 140 | asserting | - | BOOT_ROWS | - |
-| WELCOME-TAB | r12_rows.sh | 142 | asserting | - | BOOT_ROWS | - |
+| WELCOME-TAB | r12_rows.sh | 108 | asserting | - | - | - |
+| WELCOME-TAB | r12_rows.sh | 135 | asserting | - | BOOT_ROWS | - |
+| WELCOME-TAB | r12_rows.sh | 137 | asserting | - | BOOT_ROWS | - |
+| WELCOME-TAB | r12_rows.sh | 139 | asserting | - | BOOT_ROWS | - |
 | WELROW1 | qa_touch.sh | 1017 | asserting | - | SB1H | UX1 |

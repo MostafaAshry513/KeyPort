@@ -222,6 +222,23 @@ for m in re.finditer(NODE, x):
 PYX
 }
 
+# EVERY NODE, AS THE DUMP WROTE IT, ONE PER LINE IN A FILE THE CALLER NAMES. The questions above are the ones this library
+# names; a caller that asks a question it does not name - "which node carries this marker", "how tall is the window", "what
+# encloses this label" - still has to read nodes, and the two rows below answered with their own copy of `<node [^>]*>` and
+# so lost every node whose text or content-desc held a '>'. A node written whole is not a pattern: the boundary is the
+# library's, and the caller keeps what is its own, which attribute it reads and what it computes from it. A file and not
+# stdout because the callers' readers are heredocs, and a heredoc has already taken stdin.
+text_attrs_nodes() { # xml outfile : one complete node per line, written to outfile
+  python3 - "$1" "$2" <<'PYX'
+import re, sys
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+x = open(sys.argv[1], errors='ignore').read()
+with open(sys.argv[2], 'w') as f:
+    for m in re.finditer(NODE, x):
+        f.write(m.group(0) + '\n')
+PYX
+}
+
 text_attrs_center() { # xml python-regex : "x y" of the first node whose text or content-desc matches
   python3 - "$1" "$2" <<'PYX'
 import html, re, sys

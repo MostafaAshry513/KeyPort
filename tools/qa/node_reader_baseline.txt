@@ -55,7 +55,6 @@ lib/notice_verdict.py 2  # baseline-with-reason: one real parse (the reader IS t
 maestro/run_maestro.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
 menubar_seen.py 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
 merged_flip_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
-pal_rail_rows.sh 3  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
 picker_selftest.py 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
 popup_themes.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
 preview_scale.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
@@ -66,9 +65,7 @@ qa_guest2.sh 1  # converted on its next run touch, and no run has touched it sin
 qa_touch.sh 2  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
 r03_tab_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
 r04_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
-r06_focus_rows.sh 3  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
 r11a_hunk_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
-r12_rows.sh 3  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
 r15a_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
 r16_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23
 restore_enc_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-23

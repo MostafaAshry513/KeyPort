@@ -18,6 +18,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
+. "$(dirname "$0")/lib/text_attrs.inc.sh"   # the one quote-aware node reader: text_attrs_tap, text_attrs_nodes
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 $ADB wait-for-device
@@ -33,13 +34,16 @@ shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
+# THE NODES ARE THE LIBRARY'S, THE NEEDLE IS THIS ROW'S. Both readers here carried `<node [^>]*>`, which stops at the first
+# '>' inside an attribute: the needle was searched for in a node that could have been cut before its own text, and the
+# answer was -1 for a label that was on the screen.
 nodex() { # id needle -> x centre of the first text node containing the needle, or -1
   dump "$1" >/dev/null
-  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+  text_attrs_nodes "$OUT/$1.xml" "$OUT/$1.nodes.txt"
+  python3 - "$OUT/$1.nodes.txt" "$2" <<'PYX'
 import re,sys
-x=open(sys.argv[1],errors='ignore').read()
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0); t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+for n in open(sys.argv[1],errors='ignore'):
+    t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     if t and b and sys.argv[2] in t.group(1):
         a=list(map(int,b.groups())); print((a[0]+a[2])//2); sys.exit(0)
 print(-1)
@@ -47,11 +51,11 @@ PYX
 }
 nodexy() { # id needle -> "x y" centre of the first text node containing the needle, or "-1 -1"
   dump "$1" >/dev/null
-  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+  text_attrs_nodes "$OUT/$1.xml" "$OUT/$1.nodes.txt"
+  python3 - "$OUT/$1.nodes.txt" "$2" <<'PYX'
 import re,sys
-x=open(sys.argv[1],errors='ignore').read()
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0); t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+for n in open(sys.argv[1],errors='ignore'):
+    t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     if t and b and sys.argv[2] in t.group(1):
         a=list(map(int,b.groups())); print((a[0]+a[2])//2, (a[1]+a[3])//2); sys.exit(0)
 print(-1, -1)
@@ -63,18 +67,7 @@ resn() { # id feature evidence : PRECONDITION. The row ran and could not measure
   local r=MANUAL; if $ADB get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   [ "${PICKER_USED:-0}" = 1 ] && set -- "$1" "$2" "${3:+$3; }picker $(picker_cell)"
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
-tap_text() { dump "$1" >/dev/null
-  python3 - "$OUT/$1.xml" "$2" <<'PYX'
-import re,sys
-x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n)
-    b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
-        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
-sys.exit(1)
-PYX
-}
+tap_text() { dump "$1" >/dev/null; text_attrs_tap "$OUT/$1.xml" "$2"; }   # the library's reader: quote-aware, unescaped compare
 tapt()  { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
 alive() { $ADB shell pidof $PKG >/dev/null; }
 

@@ -34,6 +34,7 @@ adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
+. "$(dirname "$0")/lib/text_attrs.inc.sh"   # the one quote-aware node reader: text_attrs_tap, text_attrs_nodes
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 ashift(){ adb shell input keycombination $ALT $SHIFT ${K[$1]}; sleep 1; }   # Alt+Shift+F: Format Document
@@ -80,17 +81,13 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   local r=MANUAL; if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
-tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
+tap_text() { # "x y" of the first node whose text/content-desc matches $2 (ERE) in dump $1; 1 when there is none
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
-  python3 - "$OUT/$1.xml" "$2" <<'PYX'
-import re,sys
-x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
-        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
-sys.exit(1)
-PYX
+  # THE READER IS THE LIBRARY'S. The copy here was `<node [^>]*>`, which stops at the first '>' inside an attribute - and a
+  # terminal screen's content-desc holds shell redirects, so a node parsed as if it carried nothing. text_attrs_tap carries
+  # the quote-aware match, compares the label unescaped the way the screen shows it, and answers what this did: the centre
+  # of the first matching node, nothing and status 1 when no node matches.
+  text_attrs_tap "$OUT/$1.xml" "$2"
 }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 # v4: the 30x1s wait used to fall through silently, so a leg could run against an app that never booted and the
@@ -160,11 +157,14 @@ edpoint() { # echoes "x y" inside the editor text area, or nothing when the dump
   # how v5 tapped its way to focus=TERMINAL.
   welcome_marker edp >/dev/null && return 1
   local y
-  y=$(python3 - "$OUT/edp.xml" <<'PYX'
+  # THE NODE LIST IS THE LIBRARY'S; THE QUESTION IS THIS ROW'S. The copy here read `<node [^>]*>`, so a node whose text held
+  # a '>' - a status line, a menu item, anything - was cut before its bounds and the point fell back to a guess.
+  text_attrs_nodes "$OUT/edp.xml" "$OUT/edp.nodes.txt"
+  y=$(python3 - "$OUT/edp.nodes.txt" <<'PYX'
 import re,sys
-x=open(sys.argv[1],errors='ignore').read(); menub=[]; staty=None
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0); t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+menub=[]; staty=None
+for n in open(sys.argv[1],errors='ignore'):
+    t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     if not (t and b): continue
     a=list(map(int,b.groups())); tt=t.group(1)
     if tt in ("File","Settings","Edit","Search","View","Go","Code","Run") and a[3] < 400: menub.append(a[3])
@@ -224,11 +224,14 @@ GO_TAGS="R12-GO-DIAG R12-GO-DEF"
 close_tab_except() { # $1 = the tab to keep; close the bootstrap untitled.txt tab so it stops polluting tabtitle
   texts tabx >/dev/null 2>&1
   local xy
-  xy=$(python3 - "$OUT/tabx.xml" "$1" <<'PYX'
+  # A TAB'S LABEL IS ITS OWN text, so a node cut at a '>' inside it loses the bounds the close target comes from: the
+  # library hands over whole nodes and this keeps only which one it closes.
+  text_attrs_nodes "$OUT/tabx.xml" "$OUT/tabx.nodes.txt"
+  xy=$(python3 - "$OUT/tabx.nodes.txt" "$1" <<'PYX'
 import re,sys
-x=open(sys.argv[1],errors='ignore').read(); keep=sys.argv[2]
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+keep=sys.argv[2]
+for n in open(sys.argv[1],errors='ignore'):
+    d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     if d and b and d.group(1).startswith('Close tab') and keep not in d.group(1):
         a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
 sys.exit(1)
