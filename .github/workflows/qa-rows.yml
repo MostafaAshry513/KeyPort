@@ -732,6 +732,43 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      # THE ACCOUNT THIS JOB'S ROWS ASSUME, and the reason is the one f01's copy of this step records:
+      # ts_settings_popup.sh calls sshkey_authorize (lib/sshkey.inc.sh:61) at :112, which writes
+      # /home/qa/.ssh/authorized_keys as the row's account, and :115 then types qa@10.0.2.2 into the terminal and waits
+      # for the shell - so without this step TSS-PRE dies at the key write and every row behind it reads as a product
+      # failure. The body below is f01's, unchanged, including the two assertions at the end that make the fixture
+      # itself testable rather than assumed.
+      - name: Throwaway sshd for the remote rows (runner only, never the user's VPS)
+        run: |
+          sudo apt-get install -y -qq openssh-server || { sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server; }
+          sudo useradd -m -s /bin/bash qa && echo 'qa:qa-test-pass' | sudo chpasswd
+          sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+          printf 'PubkeyAcceptedAlgorithms +ssh-rsa\nHostKeyAlgorithms +ssh-rsa\nKexAlgorithms +diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha256\n' | sudo tee -a /etc/ssh/sshd_config >/dev/null
+          sudo -u qa mkdir -p /home/qa/.ssh && sudo -u qa chmod 700 /home/qa/.ssh
+          printf 'const n: number = "x";\nfunction add(a: number, b: number) { return a + b; }\nadd(n, 2);\n' | sudo tee /home/qa/a.ts >/dev/null
+          printf '{"compilerOptions":{"strict":true,"target":"es2020"}}\n' | sudo tee /home/qa/tsconfig.json >/dev/null
+          sudo chown qa:qa /home/qa/a.ts /home/qa/tsconfig.json
+          sudo mkdir -p /run/sshd && sudo /usr/sbin/sshd -E /tmp/sshd.log -o LogLevel=VERBOSE; sleep 1; sudo chmod 644 /tmp/sshd.log
+          # THE FIXTURE IS ASSERTED HERE, NOT ONLY THAT SOMETHING LISTENS ON 22. A GitHub-hosted runner runs its own
+          # sshd on 22, so a listener proves nothing about the qa account or its key - which is how ENV-SSHD read green
+          # while every remote row behind it was failing for a missing user.
+          id qa || { echo "fixture: the qa account does not exist after the setup step" >&2; exit 1; }
+          test -d /home/qa/.ssh || { echo "fixture: /home/qa/.ssh is missing after the setup step" >&2; exit 1; }
+          # THE FIXTURE IS PROVEN THE WAY THE ROWS USE IT, NOT BY A CONFIG TERM. lib/env_precondition.inc.sh removed a
+          # `sshd -T | grep passwordauthentication yes` probe for cause: Ubuntu's sshd_config includes the drop-ins near
+          # the top and the first value wins, so a drop-in saying PasswordAuthentication no beats the sed below it. Run
+          # 50773545175 read "effective passwordauthentication 0" and the whole partial lane went blind, while the same
+          # run logged "Accepted publickey for qa" and its rows passed. What the rows need is a key: a throwaway ed25519
+          # authorized for qa the way lib/sshkey.inc.sh authorizes the app's, a BatchMode login on 127.0.0.1:22, and the
+          # key removed again. That is the replacement that file wrote, used here rather than a second opinion about it.
+          kd=$(mktemp -d)
+          ssh-keygen -q -t ed25519 -N '' -f "$kd/id" >/dev/null 2>&1 || { echo "fixture: ssh-keygen could not make the throwaway key, so the key channel every remote row uses cannot be proven from here" >&2; rm -rf "$kd"; exit 1; }
+          sudo -u qa tee -a /home/qa/.ssh/authorized_keys < "$kd/id.pub" >/dev/null || { echo "fixture: the throwaway key could not be authorized for qa, so the key channel every remote row uses is broken" >&2; rm -rf "$kd"; exit 1; }
+          ssh -i "$kd/id" -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 qa@127.0.0.1 'id -un' 2>/dev/null | grep -qx qa || { echo "fixture: a throwaway key authorized for qa did not log in as qa on 127.0.0.1:22 - the channel every remote row uses" >&2; sudo -u qa sed -i "\|$(cut -d' ' -f2 "$kd/id.pub" 2>/dev/null)|d" /home/qa/.ssh/authorized_keys 2>/dev/null; rm -rf "$kd"; exit 1; }
+          sudo -u qa sed -i "\|$(cut -d' ' -f2 "$kd/id.pub" 2>/dev/null)|d" /home/qa/.ssh/authorized_keys 2>/dev/null
+          rm -rf "$kd"
+          echo "fixture: qa exists, /home/qa/.ssh exists, and a throwaway key logged in as qa on 127.0.0.1:22"
+
 
       - name: Get debug APK from the build run
         uses: actions/github-script@v7
