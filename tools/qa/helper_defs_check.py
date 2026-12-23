@@ -1,6 +1,13 @@
 #!/usr/bin/env python3
 """Every row helper a QA script calls must be defined in that script or in a file it sources.
 
+A FALSE "NOT DEFINED" COSTS SOMEONE A SHADOWING DEFINITION, WHICH IS WORSE THAN THE REDUNDANCY THE CHECK EXISTS TO
+PREVENT - SO THE SENTENCE HAS TO DISTINGUISH "NOTHING DEFINES THIS" FROM "I COULD NOT READ THE FILE THAT MIGHT".
+dev E added a local resn() to term_run_local_rows.sh because this check reported resn as undefined when the scan could
+not see lib/rows.inc.sh; fresh_def_lint then redded the shadowing definition it created, and the cost was a rejected
+patch and a blocked chain. A source target that is not inside the tree this check was pointed at is now its own
+finding (unresolved-include), named with the include, and it never reads as a statement about the code.
+
 A helper that is called but never defined does not produce a FAIL: the shell prints
 "command not found", the row is never written, and the run looks shorter instead of
 wrong. Nothing else in the tree can see a row that was never written, which is why this
@@ -240,6 +247,13 @@ def helper_universe(files):
     return uni
 
 
+# THE INCLUDES THIS SCAN COULD NOT READ, per script. A source target that is not inside the tree the checker was
+# pointed at leaves defs_of() with an empty definition set, and the old sentence then said the helpers were undefined -
+# a claim about the code when the fact was about the invocation. dev E added a local resn() to term_run_local_rows.sh
+# because this check said so, and fresh_def_lint then redded the shadowing definition it created.
+MISSING_INCLUDES = []
+
+
 def defs_of(path, seen=None):
     """Function names a script defines, plus those of every file it sources."""
     seen = seen if seen is not None else set()
@@ -253,7 +267,11 @@ def defs_of(path, seen=None):
         # The target is written relative to the script (`. "$(dirname "$0")/pred.sh"`) or to the repo root
         # (verdict_selftest.sh sets INC=tools/qa/proof.inc.sh and sources it from the root). Try both.
         cand = os.path.join(os.path.dirname(path), ref)
-        out |= defs_of(cand if os.path.isfile(cand) else ref, seen)
+        target = cand if os.path.isfile(cand) else ref
+        if not os.path.isfile(target):
+            MISSING_INCLUDES.append((path, ref))
+            continue
+        out |= defs_of(target, seen)
     return out
 
 
@@ -296,10 +314,17 @@ def scan(scripts):
                 bad.append((f, 'dead-include', []))
             continue
         text = open(f, errors='ignore').read()
+        del MISSING_INCLUDES[:]
         have = defs_of(f)
         missing = sorted({c for c in emitter_calls(text) if c not in have})
         if missing:
-            bad.append((f, 'undefined', missing))
+            # A MISSING INCLUDE OUTRANKS THE MISSING DEFINITION. When a file the script sources is not in the tree this
+            # scan was pointed at, the definitions that file carries were never read, so "no definition" is a statement
+            # about the invocation and not about the code. It says which include it could not read instead.
+            if MISSING_INCLUDES:
+                bad.append((f, 'unresolved-include', sorted({ref for _p, ref in MISSING_INCLUDES})))
+            else:
+                bad.append((f, 'undefined', missing))
         # A helper defined in a sibling script and called here without sourcing it is the same defect one step
         # quieter: bash says "command not found", and a `|| break` after it ends the block instead of failing it.
         borrowed = sorted({c for c in calls_of(text) if c in universe and c not in have and is_helper_name(c)})
@@ -344,6 +369,10 @@ def describe(path, kind, detail):
     if kind == 'dead-include':
         return ('%s is an include that no script sources, so nothing runs it; source it from the script that '
                 'needs it, or delete it' % path)
+    if kind == 'unresolved-include':
+        return ('%s sources %s, which is not in the tree this check was pointed at, so the definitions that file carries '
+                'were never read and this script cannot be judged from here; point --scripts at a tree that contains it'
+                % (path, ', '.join(detail)))
     if kind == 'borrowed':
         return ('%s calls %s, which is defined in another QA script but not in this one or anything it sources; '
                 'bash reports command not found and the block ends instead of failing' % (path, ', '.join(detail)))
@@ -377,6 +406,18 @@ def self_test():
     f = fixture('sourced', {'rows.sh': '. "$(dirname "$0")/pred.sh"\nresn B "d" 1 "e"\n',
                             'pred.sh': 'resn() { :; }\n'})
     cases.append(('helper from a sourced file passes', [], brief(f)))
+
+    # 4a. THE TWO SENTENCES, because one without the other is the ambiguity moved rather than fixed. A source target that
+    #     is not in the tree this scan was pointed at leaves the definitions unread, and that is a fact about the
+    #     invocation: it says which include it could not read. A source target that IS there and genuinely lacks the
+    #     helper is the real defect, and it keeps the old sentence.
+    f = fixture('include-outside', {'rows.sh': '. "$(dirname "$0")/lib/rows.inc.sh"\nresn B "d" 1 "e"\n'})
+    cases.append(('an include outside the scanned tree is named as a scope finding, not as an undefined helper',
+                  [('rows.sh', 'unresolved-include')], brief(f)))
+    f = fixture('include-inside', {'rows.sh': '. "$(dirname "$0")/lib/rows.inc.sh"\nresn B "d" 1 "e"\n',
+                                   'lib/rows.inc.sh': 'res() { :; }\n'})
+    cases.append(('an include inside the tree that lacks the helper is still an undefined helper',
+                  [('rows.sh', 'undefined')], brief(f)))
 
     # 4. the env-prefixed source form r12_kotlin_rows.sh uses: clean
     f = fixture('sourced-env', {'rows.sh': 'X=1 source "$(dirname "$0")/helpers.sh" "$A" "$B"\nres A "d" 1 "e"\n',
