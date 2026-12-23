@@ -487,8 +487,16 @@ def check_python(path, name_silent=False):
         return False, ('%d of %d comparison(s) flipped inside self_test were not measured: %s'
                        % (len(unmeasured), len(cands),
                           '; '.join('line %d: %s' % u for u in unmeasured[:4]))), None
-    reviewed = reviewed_cosmetics(path)
-    open_suspects = [(l, s, o) for (l, s, o) in suspects if l not in reviewed]
+    reviewed, reviewed_fp = reviewed_cosmetics(path)
+    # A FINGERPRINT-KEYED ENTRY MUST POINT AT ONE COMPARISON. Two comparisons with the same text mean the entry cannot
+    # say which one it reviewed, and matching the first would excuse a flip nobody read - the wrong direction to fail in.
+    # THE POPULATION FOR A FINGERPRINT IS THE FILE'S COMPARISONS, not only the ones whose flip was observable: a
+    # reviewed comparison is one of the file's comparisons either way, and asking the narrower set made an entry read as
+    # "the comparison is gone" whenever its flip happened to be a silent one.
+    fp_problems = fingerprint_keyed_problems(reviewed_fp, cands)
+    if fp_problems:
+        return False, ('%s: %s' % (COSMETICS, '; '.join(fp_problems))), None
+    open_suspects = [(l, s, o) for (l, s, o) in suspects if l not in reviewed and _fp(s) not in reviewed_fp]
     # THE LIST ONLY SHRINKS: an entry that is no longer a suspect is a stale exemption, and a stale exemption is how a
     # cosmetic list quietly becomes a place to put real findings.
     mism = cosmetic_mismatches(reviewed, suspects)
@@ -793,22 +801,60 @@ def stale_verdicts(stale, suspects):
     return out
 
 
+def fingerprint_keyed_problems(reviewed_fp, suspects):
+    """[sentence] for each fingerprint-keyed cosmetics entry that cannot be applied honestly.
+
+    TWO WAYS AN ENTRY KEYED BY FINGERPRINT CAN BE WRONG, and both are said out loud rather than matched optimistically:
+      ambiguous  the file holds two comparisons with the same text, so the entry cannot say which one it reviewed -
+                 matching the first would excuse a flip nobody read, which is the wrong direction to fail in;
+      gone       the file holds no comparison with that text any more, so the entry has stopped applying and should be
+                 taken out - the same sentence a line-keyed entry gets when its comparison is deleted.
+    A unique fingerprint is not a problem and is not reported.
+    """
+    out = []
+    for fp_key in sorted(reviewed_fp):
+        at = [l for l, seg, _o in suspects if _fp(seg) == fp_key]
+        if len(at) > 1:
+            out.append('an entry keys fp=%s and this file has %d comparisons with that text (lines %s): a fingerprint '
+                       'must be unique within the file, so the entry cannot say which one it reviewed - key it by line '
+                       'instead' % (fp_key, len(at), ', '.join(str(x) for x in at)))
+        elif not at:
+            out.append('an entry keys fp=%s and this file carries no comparison with that text any more: the flip has '
+                       'genuinely gone, so take the entry out' % fp_key)
+    return out
+
+
 def reviewed_cosmetics(path):
-    """Line numbers of flips already read and recorded as cosmetic, with their reason, for this file."""
+    """Two ways of naming the same reviewed flip: by line, and by fingerprint.
+
+    RETURNS (by_line, by_fp). A line-keyed entry is "file.py:123 fp=abcdef12  reason". A fingerprint-keyed entry is
+    "file.py fp=abcdef12  reason" - no line at all - and it is the form that stops the repair cycle this list was in:
+    manual_guard.py's entry was moved 248 -> 255 -> 292 in two days because it was keyed to a position in a file that
+    people edit, and a line number is a fact with a shelf life. The fingerprint is the comparison's own text, which does
+    not move when its line does.
+
+    THE LINE FORM STAYS VALID for every entry that has one, and it is still the more precise record where the file has
+    two comparisons with the same text. A fingerprint-keyed entry is only accepted when that fingerprint is unique in the
+    file, which check_python decides - a fingerprint that matches two comparisons would be an ambiguous pointer, and an
+    ambiguous pointer fails in the wrong direction: it excuses a comparison nobody read.
+    """
     root = os.path.dirname(QA)
     p = os.path.join(QA, COSMETICS)
     if not os.path.exists(p):
-        return set()
+        return {}, {}
     want = os.path.basename(path)
-    out = {}
+    by_line, by_fp = {}, {}
     for line in open(p, errors='replace'):
         line = line.split('#')[0].strip()
         m = re.match(r'^(\S+):(\d+)\b\s*(?:fp=([0-9a-f]{8}))?', line)   # "file.py:123 fp=abcdef12   the reason"
-        if not m:
+        if m:
+            if os.path.basename(m.group(1)) == want:
+                by_line[int(m.group(2))] = m.group(3)
             continue
-        if os.path.basename(m.group(1)) == want:
-            out[int(m.group(2))] = m.group(3)
-    return out
+        m = re.match(r'^(\S+)\s+fp=([0-9a-f]{8})\b', line)                # "file.py fp=abcdef12   the reason"
+        if m and os.path.basename(m.group(1)) == want:
+            by_fp[m.group(2)] = line
+    return by_line, by_fp
 
 
 def check_shell(path):
@@ -1171,6 +1217,18 @@ if __name__ == '__main__':
     _m = cosmetic_mismatches({10: _fp("'other' in b")}, _sus)
     cases.append((len(_m) == 1 and _m[0][0] == 10 and _m[0][1] != _m[0][2],
                   'an entry whose line now holds a DIFFERENT comparison is reported, not silently accepted'))
+    # A FINGERPRINT-KEYED ENTRY IS AN IDENTITY, SO IT MUST BE UNIQUE AND IT MUST STILL EXIST. Both directions are tested
+    # here because both fail quietly: an ambiguous fingerprint would excuse a comparison nobody read, and a vanished one
+    # would keep excusing a flip that is gone.
+    _two = [(10, "'a' in b", 'FAIL a'), (20, "'a' in b", 'FAIL a')]
+    _prob = fingerprint_keyed_problems({_fp("'a' in b"): 'x'}, _two)
+    cases.append((len(_prob) == 1 and 'must be unique' in _prob[0],
+                  'a fingerprint matching two comparisons is refused, and the sentence says why'))
+    cases.append((fingerprint_keyed_problems({_fp("'a' in b"): 'x'}, [(10, "'a' in b", 'FAIL a')]) == [],
+                  'a fingerprint matching exactly one comparison is applied'))
+    _gone = fingerprint_keyed_problems({'deadbeef': 'x'}, [(10, "'a' in b", 'FAIL a')])
+    cases.append((len(_gone) == 1 and 'take the entry out' in _gone[0],
+                  'a fingerprint the file no longer carries says the entry has genuinely gone'))
     cases.append((cosmetic_mismatches({10: None}, _sus) == [],
                   'an entry with no fingerprint still applies by line'))
     _v = stale_verdicts({99: _fp("'z' in q")}, [(30, "'z' in q", 'FAIL z')])
@@ -1543,8 +1601,19 @@ def main(argv):
         print('mutation harness: %d subject(s), %d flipped, %d named in %s as admitted debt, %d new, %d stale'
               % (len(subs), len(flipped_names), len(named), HELPER_BASELINE, len(new), len(stale)))
         return 1 if bad else 0
-    print('mutation harness: %d subject(s), %d flipped, %d could not be made to fail'
-          % (len(subs), len(flipped_names), len(unbroken)))
+    # THE COUNT TRAVELS WITH ITS POPULATION. This sentence said only "1 could not be made to fail" while the NO FLIP
+    # line that named it sat seventy-five lines above it, so a reader on the run page - and a supervisor reading the run
+    # page - had a number and no subject, which is unactionable by construction: the fix is to read the whole log and
+    # guess. The names and the file that explains each one belong in the sentence that reports the count (run
+    # 51252988619, 2026-12-23).
+    if unbroken:
+        print('mutation harness: %d subject(s), %d flipped, %d could not be made to fail: %s'
+              % (len(subs), len(flipped_names), len(unbroken),
+                 '; '.join('%s (%s)' % (n, (why_of.get(n) or 'no reason recorded').split(':')[0])
+                           for n in unbroken)))
+    else:
+        print('mutation harness: %d subject(s), %d flipped, %d could not be made to fail'
+              % (len(subs), len(flipped_names), len(unbroken)))
     return 1 if bad else 0
 
 
