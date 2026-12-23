@@ -2264,14 +2264,27 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             }
             if (doc != null && ed.tag !== doc) {
                 ed.tag = doc
-                loadBreakpoints(doc)   // one place a tab becomes active, so one place its breakpoints come back
-                refreshPausedMark()   // one view, many tabs: the mark follows the file, not the view
-                if (focused) snippetSession = null
-                if (doc.scope == "source.python") warmLsp() else warmRemoteLsp(doc)
-                lspStageOpen(doc)   // stage + open now, so a read-from-disk feature finds the file before it asks
+                // THE EDITOR ALWAYS ENDS UP WITH ITS DOCUMENT. Everything between here and setText is optional work -
+                // breakpoints, the paused mark, the server warm-up, the staging call - and any one of them throwing used
+                // to take the text with it, because setText is the next statement. A tab with no text is the worst thing
+                // this block can produce: it is silent, it survives every recomposition, and on a dump it looks like an
+                // editor that is simply empty. Each of those calls stays inside this guard, and setText is never inside it.
+                try {
+                    loadBreakpoints(doc)   // one place a tab becomes active, so one place its breakpoints come back
+                    refreshPausedMark()   // one view, many tabs: the mark follows the file, not the view
+                    if (focused) snippetSession = null
+                    if (doc.scope == "source.python") warmLsp() else warmRemoteLsp(doc)
+                } catch (t: Throwable) {
+                    android.util.Log.e("KeyPort", "tab: the work before setText failed for " + doc.name + ": " + t.message, t)
+                }
                 val (keepLine, keepCol) = doc.caretFor(primary)
                 val savedFolds = doc.foldsFor(primary).copyOf()
                 ed.setText(doc.content)
+                // AFTER setText, NOT BEFORE IT. This was two lines above, and anything that threw or blocked there took
+                // the text with it: setText and everything after it - folds, selection, crumbs - never ran, and the tab
+                // came up empty on every recomposition. A call that cannot affect this block's outcome should not be able
+                // to prevent it, and position is a cheaper guarantee than any amount of care inside the call.
+                lspStageOpen(doc)
                 (ed.layout as? FoldingLayout)?.let { fl -> fl.onChange = { snap -> (ed.tag as? Doc)?.setFolds(primary, snap) }; fl.restore(savedFolds) }
                 runCatching { ed.setSelection(keepLine, keepCol) }.onFailure { runCatching { ed.setSelection(0, 0) } }
                 if (focused) {
@@ -4642,11 +4655,27 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * A WRITE PER TAB SWITCH IS THE PRICE, and it is bounded: anything over 1 MB opens as a read-only preview, so the
      * largest buffer staged here is that cap. A stale file would be the quietest kind of wrong - the answer would be
      * about text the user has already changed - and it is the case this app has been burned by once already.
+     *
+     * TWO THREADS CAN REACH ensureLsp() AT ONCE and that is deliberate rather than overlooked: the warm-up three lines
+     * above this call starts the server, and so does the thread below when the server is not up yet. They serialise on
+     * lspLock, and clientFor returns the same instance to both, so the staged write always happens after the client
+     * exists - which thread started it makes no difference to what lands on disk. Written down because "which thread
+     * starts pylsp" is no longer guaranteed by the code, only by that lock.
      */
     private fun lspStageOpen(doc: Doc) {
         if (doc.remote != null || !hasLspFor(doc)) return
-        val text = doc.content.toString()
-        Thread { try { clientFor(doc, false)?.let { lspSync(it, lspUri(doc), text, lspLangId(doc)) } } catch (_: Throwable) { } }.start()
+        // NOTHING ON THE CALLER'S THREAD. This is called from the block that gives a tab its editor, and it used to read
+        // doc.content.toString() there - before ed.setText(doc.content). Two things could go wrong in that one call and
+        // both abort the block before the text is set: it can throw, and Content.toString() takes the content's read lock
+        // (sora Content.appendToStringBuilder -> lock(false)), so it can block behind a writer. Either leaves the editor
+        // without its text on every recomposition, which is a far worse failure than a missing staged file. The text is
+        // read inside the thread instead, so the caller does two field reads and starts a thread and nothing else.
+        Thread {
+            try {
+                val text = doc.content.toString()
+                clientFor(doc, false)?.let { lspSync(it, lspUri(doc), text, lspLangId(doc)) }
+            } catch (_: Throwable) { }
+        }.start()
     }
 
     private val lspLock = Any()
