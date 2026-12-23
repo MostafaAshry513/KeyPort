@@ -59,6 +59,27 @@ status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 tap_text() { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   text_attrs_center "$OUT/$1.xml" "$2"; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
+
+# tab_is TAG NAME MARK: the file this row is about to measure is the file on screen. Prints a sentence and returns 1 when
+# it is not. A tap on a tree row is not proof that its file came to the front: a restored tab keeps its own name in the
+# strip and its own text in the editor, so the caret would move inside the wrong file and every answer below would be
+# about that file. The load-bearing half is the editor's own text - a string only the fixture carries, which no other
+# file this project holds has, so the tab strip naming the file cannot satisfy it on its own. The mark is grepped out of
+# the raw dump, so it must carry no character the XML escapes: a quote arrives as &quot; and would never match.
+tab_is() {
+  local tag=$1 want=$2 mark=$3 names
+  texts "$tag" >/dev/null 2>&1
+  names=$(texts "$tag" 2>/dev/null | grep -oE '[A-Za-z0-9_.-]+\.py' | sort -u | paste -sd, -)
+  if ! grep -qF "text=\"$want\"" "$OUT/$tag.xml" 2>/dev/null; then
+    printf 'the tab for %s is not in the dump at all (the .py names it carries: %s)' "$want" "${names:-none}"
+    return 1
+  fi
+  if ! grep -qF -- "$mark" "$OUT/$tag.xml" 2>/dev/null; then
+    printf 'the editor is not showing %s: its text does not carry %s, which only that file has (the .py names the dump carries: %s)' "$want" "'$mark'" "${names:-none}"
+    return 1
+  fi
+  return 0
+}
 alive() { $ADB shell pidof $PKG >/dev/null; }
 # wait_log PATTERN SECONDS: the last matching logcat line, or non-zero after SECONDS.
 wait_log() { local pat=$1 secs=${2:-25} end
@@ -140,6 +161,14 @@ fi
 
 # ===== FIXTURE: pstep.py, caret at 1:1, file checked =====
 tapt f '^ *pstep\.py$'; sleep 6; shot pstep-open
+TABWHY=$(tab_is tabchk-pstep pstep.py 'undefined_two')
+if [ -n "$TABWHY" ]; then
+  WHY="the app never opened pstep.py: ${TABWHY} - so nothing below was measured"
+  resn PROBLEM-NEXT "Alt+F8 moves the caret to the next problem in the open file" "$WHY"
+  resn PROBLEM-NEXT-WRAP "the step wraps: after the last problem the next press goes back to the first" "$WHY"
+  resn PROBLEM-NONE "a file with no problems is left alone and the status line says so" "$WHY"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 ctrl g; sleep 1
 txt "1"; key enter; sleep 2
 $ADB shell input keyevent ${K[home]}; sleep 1
@@ -197,6 +226,12 @@ res PROBLEM-NEXT-WRAP "the step wraps: the second press lands on the second prob
 # pclean.py has no problems. The same key must leave the caret exactly where it was and say so: a build that jumps
 # to line 1 on every press, or that keeps a stale list from the previous file, fails here while the rows above pass.
 tapt g '^ *pclean\.py$'; sleep 6; shot pclean-open
+TABWHY=$(tab_is tabchk-pclean pclean.py 'y = x + 1')
+if [ -n "$TABWHY" ]; then
+  WHY="the app never opened pclean.py: ${TABWHY} - so nothing below was measured"
+  resn PROBLEM-NONE "a file with no problems is left alone and the status line says so" "$WHY"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 ctrl g; sleep 1
 txt "2"; key enter; sleep 2
 $ADB shell input keyevent ${K[home]}; sleep 1

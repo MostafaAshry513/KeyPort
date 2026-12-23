@@ -49,6 +49,27 @@ status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 tap_text() { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   text_attrs_center "$OUT/$1.xml" "$2"; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
+
+# tab_is TAG NAME MARK: the file this row is about to measure is the file on screen. Prints a sentence and returns 1 when
+# it is not. A tap on a tree row is not proof that its file came to the front: a restored tab keeps its own name in the
+# strip and its own text in the editor, so the caret would move inside the wrong file and every answer below would be
+# about that file. The load-bearing half is the editor's own text - a string only the fixture carries, which no other
+# file this project holds has, so the tab strip naming the file cannot satisfy it on its own. The mark is grepped out of
+# the raw dump, so it must carry no character the XML escapes: a quote arrives as &quot; and would never match.
+tab_is() {
+  local tag=$1 want=$2 mark=$3 names
+  texts "$tag" >/dev/null 2>&1
+  names=$(texts "$tag" 2>/dev/null | grep -oE '[A-Za-z0-9_.-]+\.py' | sort -u | paste -sd, -)
+  if ! grep -qF "text=\"$want\"" "$OUT/$tag.xml" 2>/dev/null; then
+    printf 'the tab for %s is not in the dump at all (the .py names it carries: %s)' "$want" "${names:-none}"
+    return 1
+  fi
+  if ! grep -qF -- "$mark" "$OUT/$tag.xml" 2>/dev/null; then
+    printf 'the editor is not showing %s: its text does not carry %s, which only that file has (the .py names the dump carries: %s)' "$want" "'$mark'" "${names:-none}"
+    return 1
+  fi
+  return 0
+}
 alive() { $ADB shell pidof $PKG >/dev/null; }
 # wait_log PATTERN SECONDS: the last line logcat carries matching PATTERN, or non-zero after SECONDS. A row reads the
 # answer the app names instead of sleeping a guessed amount.
@@ -101,6 +122,13 @@ fi
 # The caret goes to 'greet' on line 1 ('def greet(name):'): a selection over the word, collapsed, leaves the caret
 # inside it. The row waits for the line the app writes for THIS word and reads the count from it.
 tapt f '^ *hl\.py$'; sleep 5; shot f14-hl-open
+TABWHY=$(tab_is tabchk-hl hl.py 'only_once = 1')
+if [ -n "$TABWHY" ]; then
+  WHY="the app never opened hl.py: ${TABWHY} - so nothing below was measured"
+  resn F14-HIGHLIGHT "the identifier under the caret is highlighted where else it appears, and the count follows the word" "$WHY"
+  resn F14-HIGHLIGHT-CONTROL "a name that appears once answers one range after a name that answered three" "$WHY"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 $ADB shell input keyevent ${K[home]}; sleep 1                # Home
 for i in 1 2 3 4 5; do $ADB shell input keycombination $SHIFT ${K[right]}; sleep 0.2; done   # Shift+Right: select 'greet'
 $ADB shell input keyevent ${K[right]}; sleep 1               # Right: collapse, caret inside the word

@@ -69,6 +69,27 @@ status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 tap_text() { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   text_attrs_center "$OUT/$1.xml" "$2"; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
+
+# tab_is TAG NAME MARK: the file this row is about to measure is the file on screen. Prints a sentence and returns 1 when
+# it is not. A tap on a tree row is not proof that its file came to the front: a restored tab keeps its own name in the
+# strip and its own text in the editor, so the caret would move inside the wrong file and every answer below would be
+# about that file. The load-bearing half is the editor's own text - a string only the fixture carries, which no other
+# file this project holds has, so the tab strip naming the file cannot satisfy it on its own. The mark is grepped out of
+# the raw dump, so it must carry no character the XML escapes: a quote arrives as &quot; and would never match.
+tab_is() {
+  local tag=$1 want=$2 mark=$3 names
+  texts "$tag" >/dev/null 2>&1
+  names=$(texts "$tag" 2>/dev/null | grep -oE '[A-Za-z0-9_.-]+\.py' | sort -u | paste -sd, -)
+  if ! grep -qF "text=\"$want\"" "$OUT/$tag.xml" 2>/dev/null; then
+    printf 'the tab for %s is not in the dump at all (the .py names it carries: %s)' "$want" "${names:-none}"
+    return 1
+  fi
+  if ! grep -qF -- "$mark" "$OUT/$tag.xml" 2>/dev/null; then
+    printf 'the editor is not showing %s: its text does not carry %s, which only that file has (the .py names the dump carries: %s)' "$want" "'$mark'" "${names:-none}"
+    return 1
+  fi
+  return 0
+}
 alive() { $ADB shell pidof $PKG >/dev/null; }
 pull()  { $ADB exec-out cat "/sdcard/Documents/kpproj/$1" > "$OUT/$2" 2>/dev/null; }
 md5()   { md5sum "$OUT/$1" | cut -d' ' -f1; }
@@ -172,6 +193,15 @@ fi
 # The caret goes to the call site in app.py (line 3, 'print(greet())': Home then six Rights puts it on the 'g' of
 # greet), and F2 is textDocument/rename. The rename is answered for lib.py too, and this row reads lib.py's bytes.
 tapt f '^ *app\.py$'; sleep 5; shot f14-cross-open
+TABWHY=$(tab_is tabchk-app1 app.py 'from lib import greet')
+if [ -n "$TABWHY" ]; then
+  WHY="the app never opened app.py: ${TABWHY} - so nothing below was measured"
+  resn F14-RENAME-CROSS "renaming a call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone" "$WHY"
+  resn F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$WHY"
+  resn F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$WHY"
+  resn F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 $ADB shell input keyevent 122; sleep 1                      # Home
 goto_greet                                                  # Ctrl+G, "3", Enter, Home, six Rights, five shifted Rights
 shot f14-cross-caret
@@ -231,6 +261,14 @@ res F14-RENAME-CROSS "renaming the call in app.py renames the definition in lib.
 # A name that lives in one file only. The open file is renamed in its buffer, which is not a disk write, so NO fixture
 # may change: a build that rewrote every file in the project whenever a rename ran would fail here and pass the row above.
 tapt g '^ *other\.py$'; sleep 5; shot f14-cross-ctl-open
+TABWHY=$(tab_is tabchk-other other.py 'x = 1')
+if [ -n "$TABWHY" ]; then
+  WHY="the app never opened other.py: ${TABWHY} - so nothing below was measured"
+  resn F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$WHY"
+  resn F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$WHY"
+  resn F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 pull lib.py ctl-lib-before.py; pull other.py ctl-other-before.py; pull app.py ctl-app-before.py
 CL0=$(md5 "ctl-lib-before.py"); CO0=$(md5 "ctl-other-before.py"); CA0=$(md5 "ctl-app-before.py")
 $ADB shell input keyevent 122; sleep 1                      # Home, caret on 'x'
@@ -266,8 +304,22 @@ $ADB push "$OUT/lib-orig.py" $DIR/lib.py >/dev/null; $ADB push "$OUT/app-orig.py
 $ADB push "$OUT/other-orig.py" $DIR/other.py >/dev/null
 ctrl p; sleep 2
 tapt h '^ *lib\.py$'; sleep 5; shot f14-tab-lib-open
+TABWHY=$(tab_is tabchk-lib1 lib.py '    return')
+if [ -n "$TABWHY" ]; then
+  WHY="the app never opened lib.py: ${TABWHY} - so nothing below was measured"
+  resn F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$WHY"
+  resn F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 ctrl p; sleep 2
 tapt i '^ *app\.py$'; sleep 5; shot f14-tab-app-open
+TABWHY=$(tab_is tabchk-app2 app.py 'from lib import greet')
+if [ -n "$TABWHY" ]; then
+  WHY="the app never opened app.py: ${TABWHY} - so nothing below was measured"
+  resn F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$WHY"
+  resn F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 # THIS ROW HAD THE SIX-SHIFTED-RIGHTS WALK TOO, so the rename it reported on run 50644714532 took 'print' - and it
 # reported a rename that touches no other file, which is exactly what that rename is. goto_greet() is the one walk now,
 # and its landing is asserted before the server is asked.
@@ -287,6 +339,14 @@ T0=$(grep -c 'id=rename.tabs' "$OUT/logcat-full.txt" || true)
 LTAB=$(grep 'id=rename.tabs' "$OUT/logcat-full.txt" | tail -1)
 $ADB shell input keycombination $CTRL ${K[tab]}; sleep 3           # Ctrl+Tab: back to lib.py's tab
 shot f14-tab-switched
+TABWHY=$(tab_is tabchk-switch lib.py '    return')
+if [ -n "$TABWHY" ]; then
+  WHY="Ctrl+Tab did not bring lib.py's tab to the front: ${TABWHY} - so nothing below was measured"
+  resn F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$WHY"
+  # THE ARM BELOW IS ITS OWN ROW AND THE RUN STOPS HERE, so it is reported as unmeasured rather than left out of the table.
+  resn F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "the run stopped at the row above: ${TABWHY}, so this control's own arm was never reached and it measured nothing"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 $ADB shell input keycombination $CTRL 47; sleep 6           # Ctrl+S on that tab
 pull lib.py tab-lib-after.py
 TABOK=$(cmp -s "$OUT/lib-expect.py" "$OUT/tab-lib-after.py" && echo 1 || echo 0)
@@ -303,9 +363,21 @@ res F14-RENAME-TAB "an open tab of a file the rename wrote follows the write: th
 $ADB push "$OUT/lib-orig.py" $DIR/lib.py >/dev/null; $ADB push "$OUT/app-orig.py" $DIR/app.py >/dev/null
 ctrl p; sleep 2
 tapt j '^ *lib\.py$'; sleep 5; shot f14-tabc-lib-open
+TABWHY=$(tab_is tabchk-lib2 lib.py '    return')
+if [ -n "$TABWHY" ]; then
+  WHY="the app never opened lib.py: ${TABWHY} - so nothing below was measured"
+  resn F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 txt "x"; sleep 2                                            # an unsaved edit: this tab is dirty
 ctrl p; sleep 2
 tapt k '^ *app\.py$'; sleep 5; shot f14-tabc-app-open
+TABWHY=$(tab_is tabchk-app3 app.py 'from lib import greet')
+if [ -n "$TABWHY" ]; then
+  WHY="the app never opened app.py: ${TABWHY} - so nothing below was measured"
+  resn F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 pull lib.py tabc-lib-before.py
 C0=$(grep -c 'id=replace.skip' "$OUT/logcat-full.txt" || true)
 # THE SAME WALK AS THE OTHER THREE, ASSERTED THE SAME WAY. With six shifted Rights this row renamed 'print', lib.py was
