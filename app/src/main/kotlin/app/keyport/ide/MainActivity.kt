@@ -2919,6 +2919,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     // CTRL+SHIFT+D DUPLICATES THE LINE; IT USED TO SELECT THE NEXT OCCURRENCE. This branch ignored Shift,
                     // so the chord bound to edit.duplicateLine ran selectNext: the caret moved under the user's hands and
                     // the line they meant to copy was never copied.
+                    //
+                    // AND THIS BRANCH IS WHAT MAKES BOTH HALVES RIGHT. The vendored editor's Ctrl handler has
+                    // `case KEYCODE_D -> editor.duplicateLine()` (sora-editor .../EditorKeyEventHandler.java:481), so a
+                    // plain Ctrl+D reaching the view would duplicate the line where the table says select-next. Claiming
+                    // both chords here is what keeps the view's case unreachable - the same shape as Ctrl+Shift+Z above,
+                    // which is only redo because this file answers it before the view's shift-blind undo does. Remove
+                    // either branch and the view silently does the other thing.
                     KeyEvent.KEYCODE_D -> if (focus == Focus.EDITOR) { keyRan(if (shift) "edit.duplicateLine" else "edit.selectNext"); if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.selectNext(it) }; return true }
                     KeyEvent.KEYCODE_L -> if (focus == Focus.EDITOR) { keyRan("edit.selectLine"); editOp { EditOps.selectLine(it) }; return true }
                     KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD -> { keyRan("view.zoomIn"); zoom(2f); return true }
