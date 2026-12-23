@@ -5195,7 +5195,30 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     lspSay("typedef", "ok", l, c, uri, text, "file=" + locs[0].uri.substringAfterLast('/'))
                     openRemote(RemoteLangs.pathFromUri(locs[0].uri)!!, locs[0].range.start.line + 1)
                 }
-                locs.isNotEmpty() -> { lspSay("typedef", "elsewhere", l, c, uri, text, "file=" + locs[0].uri.substringAfterLast('/') + ":" + (locs[0].range.start.line + 1)); toast("Type defined outside this file: " + locs[0].uri.substringAfterLast('/') + ":" + (locs[0].range.start.line + 1)) }
+                // AN ANSWER THAT POINTS SOMEWHERE ELSE IS STILL AN ANSWER, AND IT IS SAID ON THE STATUS LINE. This branch
+                // used to say it in a toast, which is a system window that lives about two seconds and is not in the
+                // activity's view tree - so uiautomator could not read it and a person looking a moment later saw
+                // nothing at all. On the device that read as the command doing nothing while the log said
+                // result=elsewhere: builtins.pyi:328, a real answer nobody could see. Every other outcome here already
+                // speaks on the status line; a toast is the one channel that leaves no artifact to read.
+                locs.isNotEmpty() -> {
+                    val name = locs[0].uri.substringAfterLast('/')
+                    val lineNo = locs[0].range.start.line + 1
+                    lspSay("typedef", "elsewhere", l, c, uri, text, "file=" + name + ":" + lineNo)
+                    say("lsp.typedef", "Type defined outside this file: " + name + ":" + lineNo)
+                    // AND WHEN THE TARGET IS A FILE THIS APP CAN READ, IT OPENS - read-only, at the line, the way a
+                    // stub is opened elsewhere. builtins.pyi lives inside the app's own python tree, so a tab the user
+                    // can close beats a sentence naming a file they cannot reach; when the target is not readable the
+                    // sentence is the whole answer and that is not a shortfall.
+                    val target = RemoteLangs.pathFromUri(locs[0].uri)?.let { java.io.File(it) }
+                    if (target != null && target.isFile && target.canRead() && target.length() <= 2_000_000) {
+                        runCatching { target.readText() }.getOrNull()?.let { body ->
+                            val at = locs[0].range.start.line.coerceAtLeast(0)
+                            docs.add(Doc(null, name, body).also { d -> d.caretLine = at; d.caretCol = 0; d.setCaret(true, at, 0, true) })
+                            active = docs.size - 1
+                        }
+                    }
+                }
                 else -> { lspSay("typedef", "empty", l, c, uri, text); sayNoAnswer(cl, doc, uri, "lsp.notypedef", "No type definition found") }
             }
         }
