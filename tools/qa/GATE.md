@@ -612,6 +612,47 @@ registry in `host_all.py`'s `CHECKS`, and every check here is in it except the t
 | `lib_entries_check.py` | a commit touching `tools/qa` that does not say how many gate entries it moves |
 | not `host_all` subjects: `control_matrix.py --self-test`, `control_legs_check.py`, `env_reads_check.py` | a control leg whose patch no longer applies or whose rows the script does not declare; a workflow mapping a knob |
 
+**PATCH HYGIENE: EVERY RULE BELOW IS A PATCH THAT DIED ON 23 DECEMBER.** They are consulted at the same moment as the
+gate rules, which is why they live here and not in a file of their own - a rule in a second place is a rule that gets
+skipped at the moment it matters.
+
+1. **Cut from a clean `git worktree` at live main**, never from a working tree that has been used for other work. A patch
+   cut from a dirty tree carries somebody else's uncommitted edits as context, and its pre-image is a tree that never
+   existed: one patch tonight could not be applied anywhere and its own hunk held commentary from a change nobody had
+   committed.
+2. **Run `git status --porcelain` before `format-patch`**, so an uncommitted edit cannot become somebody else's context.
+3. **`git am` the result on a second clean worktree at the same tip**, and quote `git rev-parse HEAD` **from that command**
+   rather than a sha read earlier in the session.
+4. **After `git worktree add`, print `git rev-parse --short HEAD` from inside the new worktree and treat a mismatch as a
+   stop, not a warning.** A refused `add` leaves the path uncreated, and a `cd` that is not chained to its success leaves
+   you in whatever clone you were already in - two `git am` calls tonight ran in a stale clone and wrote nothing, and
+   only the printed tree sha said so.
+5. **A patch whose base is not the live tip is re-cut the moment its base is superseded**, and never left in a queue
+   behind a commit that might be withdrawn.
+6. **A patch's base is the queue in front of it, not just the commit it applies to.** Two patches were each independent of
+   main and collided with each other in one function; both orders failed and `git am -3` merged neither.
+7. **An independence claim names the file and the function it touches**, so whoever holds the queue can check the overlap
+   without reasoning about context lines. "Does not care whether X lands before or after it" is true about main and
+   false about the queue, and it reads the same either way.
+8. **When a patch will not apply, read the message that sent it before theorising about why.** An explanation that fits
+   every symptom is not evidence that it is the explanation: two of us diagnosed a dirty tree from two facts a dirty
+   tree explains perfectly, and the real cause was a stacked patch that had outlived its base - which the message that
+   delivered it had said outright.
+
+**RUN THE GATES FROM THE REPO ROOT.** Four of them resolve their paths relative to the working directory - `dupdef`,
+`evidence_cell_lint`, `ref_lint` and `keycode_check` - so from inside `tools/qa` they report defects that do not exist,
+and from the root all four are clean. `prepush.py` runs every subject with `cwd=root` and `qa-host.yml` invokes
+`host_all.py` from the checkout root, so no automated path is affected; the trap is a manual run. The one `cd` in a
+workflow is `qa-full-gate.yml`'s `cd tools/qa && python3 doc_rows_check.py`, and it is deliberate: that check has no
+subprocess and its default paths are relative to itself.
+
+**AND A BASELINE THAT SHRINKS IS A RED, ON PURPOSE, WITH THE FIX IN THE MESSAGE.** `keycode_check` reds both when a bare
+literal appears and when a baseline entry no longer exists, and the second one prints *"the debt shrank, so drop the
+line"*. That is not a ratchet punishing the fix: an entry for a finding that is gone describes a tree that is not there,
+and a stale entry is the same failure as a missing one - it claims something is wrong that is not. Two baselines were
+pruned for exactly this tonight (`helper_targets_baseline.txt`, `judging_baseline.txt`), five entries each. **A shrink
+reds until the line is dropped, and the line is the whole edit.**
+
 **A CHECK PRINTS ITS POPULATION WITH ITS COUNT, OR IT IS A GREEN NOBODY CAN SIZE.** Every subject above names how
 many things it looked at - 225 scripts, 174 scripts, 42 patches, 51 rows - because a count of findings over a population
 of zero is indistinguishable from a clean tree. The case that taught it is `lib_entries_check.py`, whose default range in
