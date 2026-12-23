@@ -1036,7 +1036,41 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.postInvalidate()
         saveBreakpoints(doc)
         android.util.Log.i("KeyPort", "bp line=${line + 1} ${if (set) "set" else "cleared"} file='${doc.name}'")
+        pdbBreakpoint(doc, line + 1, set)
         toast(if (set) "Breakpoint on line ${line + 1}" else "Breakpoint removed")
+    }
+
+    /**
+     * TELLS A LIVE pdb ABOUT THE BREAKPOINT, IN THE FORM THE SESSION WAS STARTED WITH.
+     *
+     * Without this, F9 during a session only edited doc.breakpoints and repainted the gutter: the command line pdb was
+     * started with was composed by Pdb.command at the start, so the running session never heard about a mark set after
+     * it, and the next stop did not happen. That is half a debugger for someone driving it from the keyboard.
+     *
+     * THE FILE IS THE ONE THE SESSION IS ON, and that is a deliberate limit rather than an oversight. Pdb.command starts
+     * pdb on an absolute path (`b <dest>:<line>`), and a copy of a local file lands under runFileName's mangled name, so
+     * the path pdb knows is not the tab's own name. Rather than guess, this sends only when the toggled document is the
+     * one the session was started from, and names the skip otherwise.
+     *
+     * AT A PROMPT IS REPORTED, NOT REQUIRED. pdb only reads a command when it is stopped at `(Pdb)`, and this reuses the
+     * six-line window DebugKeys.atPdbPrompt already decides for the mapped keys instead of inventing a second answer.
+     * When the program is running the text is queued by the PTY and read at the next prompt, which is why the log line
+     * carries `atprompt=0` rather than the command being withheld.
+     *
+     * WHAT THIS PROVES AND WHAT IT DOES NOT. It proves the command was SENT - that is the line a row can assert. It does
+     * not prove pdb accepted it; that answer arrives on the terminal, and reading it means waiting for the next prompt.
+     */
+    private fun pdbBreakpoint(doc: Doc, line1: Int, set: Boolean) {
+        val t = debugTerm ?: return
+        if (!t.isConnected || !terms.contains(t)) return
+        val f = debugFile ?: return
+        if (debugDocName != doc.name) {
+            android.util.Log.i("KeyPort", "bp.pdb skip reason=otherfile file='${doc.name}' debugging='${debugDocName ?: "none"}'")
+            return
+        }
+        val atPrompt = DebugKeys.atPdbPrompt(t.recentLines(6))
+        t.sendCommand((if (set) "b " else "clear ") + "$f:$line1")
+        android.util.Log.i("KeyPort", "bp.pdb sent=${if (set) "b" else "clear"} line=$line1 file='$f' atprompt=${if (atPrompt) 1 else 0}")
     }
 
     private fun debugCurrentFile() {
@@ -1060,6 +1094,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             toast("Save first (Ctrl+S), the server copy is older"); return
         }
         val bps = doc.breakpoints.toList()
+        debugDocName = doc.name
         if (rp != null) { debugRun(Pdb.command(rp, bps), rp.substringBeforeLast('/', "/").ifEmpty { "/" }, rp, "remote", bps.size); return }
         val text = doc.content.toString()
         toast("Copying to the server and starting pdb...")
@@ -1079,6 +1114,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var debugTerm: TerminalPane? = null
     /** The file the live debug session is on, so a later line can name it without reading the terminal. */
     private var debugFile: String? = null
+    /**
+     * The document the live session was started from, so a breakpoint toggled in ANOTHER tab is not sent to pdb.
+     * pdb resolves a bare name in its own working directory, and a copy of a local file lands under a mangled name
+     * (runFileName prefixes the hot id), so the file pdb knows and the tab the user is looking at are not the same
+     * string. The name is the only thing that can say whether they are the same document.
+     */
+    private var debugDocName: String? = null
     /** The line pdb is paused on (1-based), or null when no session is paused. Read from pdb's own frame line. */
     private var debugPausedLine by mutableStateOf<Int?>(null)
 
@@ -1160,7 +1202,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val t = debugTerm
         if (t == null || !t.isConnected || !terms.contains(t)) { showPausedLine(null); say("pdb.notdebug", "Not debugging. Ctrl+F5 starts pdb"); return }
         t.sendCommand(c)
-        if (c == "q") { debugTerm = null; debugFile = null; showPausedLine(null) }
+        if (c == "q") { debugTerm = null; debugFile = null; debugDocName = null; showPausedLine(null) }
     }
 
     private fun rerunLast() {
@@ -2811,7 +2853,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 }
                 val pc = DebugKeys.pdbCommand(event.keyCode, event.isShiftPressed)
                 if (pc != null) { keyEaten("debugPdb", event); pdbKey(pc); return true }
-            } else if (dt.isConnected && debugSawPrompt) { debugTerm = null; debugSawPrompt = false; debugFile = null; showPausedLine(null) }   // pdb has ended: F6 cycles focus again
+            } else if (dt.isConnected && debugSawPrompt) { debugTerm = null; debugSawPrompt = false; debugFile = null; debugDocName = null; showPausedLine(null) }   // pdb has ended: F6 cycles focus again
         }
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_F6) { keyRan(if (event.isShiftPressed) "view.prevPart" else "view.nextPart"); focusNextPart(if (event.isShiftPressed) -1 else 1); return true }
         // Alt+F8 steps to the next problem in this file and Alt+Shift+F8 steps back; F8 alone stays the terminal
