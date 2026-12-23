@@ -128,7 +128,14 @@ object LocalShell {
         "  case \"\$*\" in *\\|*|*\\>*|*\\<*|*\\&*) echo 'python3: pipes, redirects and background are not supported in this terminal yet - run the file on its own'; return 2;; esac\n" +
         "  case \"\$1\" in -*) echo 'python3: python3 FILE runs a file, python3 -V prints the version; other flags are not supported yet'; return 2;; esac\n" +
         "  [ \$# -eq 1 ] || { echo 'usage: python3 FILE'; return 2; }\n" +
-        "  KP_N=\$((KP_N+1)); printf '\\033]2;KP:$token:%s:py:%s\\007' \"\$KP_N\" \"\$(printf %s \"\$1\" | tr -cd 'A-Za-z0-9._/-')\" ; }\n" +
+        // A PATH THIS CHANNEL CANNOT CARRY IS REFUSED, NOT SHORTENED. The path is cleaned with tr for the title, and tr
+        // DELETES what it does not match: an Arabic file name, a space, a bracket or a tilde arrived at the parser
+        // truncated or empty, PY_PATH refused it, shimCommand returned null and the whole command vanished - no output, no
+        // error, no exit line. That is the same silence the dash check above refuses out loud, so a path the clean would
+        // change is refused here by name instead of being handed over as something the user did not type.
+        "  KP_CLEAN=\$(printf %s \"\$1\" | tr -cd 'A-Za-z0-9._/-')\n" +
+        "  [ \"\$KP_CLEAN\" = \"\$1\" ] || { echo 'python3: the path has a character this terminal cannot hand to the runner yet - letters, digits, dot, underscore, slash and dash only'; return 2; }\n" +
+        "  KP_N=\$((KP_N+1)); printf '\\033]2;KP:$token:%s:py:%s\\007' \"\$KP_N\" \"\$KP_CLEAN\" ; }\n" +
         "python() { python3 \"\$@\"; }\n"
 
     private val TARGET = Regex("[A-Za-z0-9._@:-]{1,200}")
