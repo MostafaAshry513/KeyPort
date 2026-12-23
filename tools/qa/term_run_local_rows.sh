@@ -32,6 +32,7 @@ adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 F5=135; CTRL=113; SHIFT=59
 declare -A K=([j]=38 [a]=29 [o]=43 [p]=44)
+. "$(dirname "$0")/lib/rows.inc.sh"     # resn(): the one shared NO-SIGNAL emitter text_attrs_row() calls
 key()   { adb shell input keyevent "$1"; sleep 0.6; }
 ctrl()  { adb shell input keycombination $CTRL "${K[$1]}"; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT "${K[$1]}"; sleep 1; }

@@ -24,6 +24,13 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 stamp_provenance || true
 CTRL=113; SHIFT=59; TAB=61; ENTER=66; BACK=4
+# lib_closure_check NAMED THESE MISSING ONCE IT COULD READ THE SOURCE LINES AND THE COMMAND WORDS. A lib this
+# driver sources calls a helper nothing in its closure defines, and bash answers "command not found" at run time:
+# ready.inc.sh's dismiss_welcome() then never dismisses the welcome overlay and the row reads NO-SIGNAL while
+# looking like a product answer. Where this driver defines its own copy of a helper, that copy is below and wins.
+. "$HERE/lib/anr.inc.sh"      # crashed(): row_cells.inc.sh calls it, and the note below claims this lib is in scope
+. "$HERE/lib/screen.inc.sh"   # texts/status/tapt/txt/ctrl: the helpers ready.inc.sh calls, in one home
+. "$HERE/lib/dump.inc.sh"     # dump_to(): what screen.inc.sh reads through
 key() { adb shell input keyevent "$1"; }
 alive() { true; }                       # the subject here is the system picker, not the app under test
 # NO LOCAL crashed(). It was a stub returning 1 - a local copy of a shared predicate that always said "the app did not crash" and shadowed the one reader in lib/anr.inc.sh, which is the drift anr_reader_check.py exists to find. Nothing in this probe called it; the lib is sourced above, so the shared definition is the only one in scope.

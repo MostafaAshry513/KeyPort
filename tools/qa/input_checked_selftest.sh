@@ -56,6 +56,12 @@ export KP_INPUT_WATCH_OFF
 . "$ROOT/lib/input_checked.inc.sh"
 
 PASS=0; FAILED=0
+# lib_closure_check NAMED THESE MISSING ONCE IT COULD READ THE SOURCE LINES AND THE COMMAND WORDS. A lib this
+# driver sources calls a helper nothing in its closure defines, and bash answers "command not found" at run time:
+# ready.inc.sh's dismiss_welcome() then never dismisses the welcome overlay and the row reads NO-SIGNAL while
+# looking like a product answer. Where this driver defines its own copy of a helper, that copy is below and wins.
+. "$(dirname "$0")/lib/doc_open.inc.sh"   # PKG: anr_frame_re() builds its pattern from the package name
+. "$(dirname "$0")/lib/anr.inc.sh"      # crashed()/_anr_tap_text(): what row_cells.inc.sh and screen.inc.sh call
 ok() { if [ "$2" = 1 ]; then printf '  ok   %s\n' "$1"; PASS=$((PASS+1)); else printf '  FAIL %s - %s\n' "$1" "$3"; FAILED=$((FAILED+1)); fi; }
 
 same() { # args -> 1 when the wrapper's streams and status equal the real binary's

@@ -34,6 +34,11 @@ stamp_provenance
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 
 CTRL=113; ALT=57; ENTER=66
+# lib_closure_check NAMED THESE MISSING ONCE IT COULD READ THE SOURCE LINES AND THE COMMAND WORDS. A lib this
+# driver sources calls a helper nothing in its closure defines, and bash answers "command not found" at run time:
+# ready.inc.sh's dismiss_welcome() then never dismisses the welcome overlay and the row reads NO-SIGNAL while
+# looking like a product answer. Where this driver defines its own copy of a helper, that copy is below and wins.
+. "$HERE/lib/screen.inc.sh"   # texts/status/tapt/txt/ctrl: the helpers ready.inc.sh calls, in one home
 key() { case "$1" in enter) set -- 66 ;; tab) set -- 61 ;; escape) set -- 111 ;; back) set -- 4 ;; esac; adb shell input keyevent "$1"; }
 alt() { adb shell input keycombination $ALT "$1"; }
 # `ctrl` WAS CALLED AND NEVER DEFINED. REMOTE-LIST sent `ctrl 44` to leave the terminal for the editor (MainActivity.kt:4521), the

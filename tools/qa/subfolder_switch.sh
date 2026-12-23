@@ -47,6 +47,12 @@ CTRL=113; SHIFT=59; TAB=61; ENTER=66; DOWN=20; BACK=4
 # KeyEvent.keyCodeFromString wants KEYCODE_ENTER or ENTER, so a lowercase name becomes KEYCODE_UNKNOWN and the app logs
 # code=0 - run 49076372990 typed "cat inner.py" and never submitted it, which is why the pane showed the command line and
 # no output for twelve seconds. This maps the names the helpers use and passes numeric codes straight through.
+# lib_closure_check NAMED THESE MISSING ONCE IT COULD READ THE SOURCE LINES AND THE COMMAND WORDS. A lib this
+# driver sources calls a helper nothing in its closure defines, and bash answers "command not found" at run time:
+# ready.inc.sh's dismiss_welcome() then never dismisses the welcome overlay and the row reads NO-SIGNAL while
+# looking like a product answer. Where this driver defines its own copy of a helper, that copy is below and wins.
+. "$HERE/lib/screen.inc.sh"   # texts/status/tapt/txt/ctrl: the helpers ready.inc.sh calls, in one home
+. "$HERE/lib/dump.inc.sh"     # dump_to(): what screen.inc.sh reads through
 key() {
   case "$1" in
     enter) set -- 66 ;;

@@ -64,6 +64,11 @@ NAME_A=clob_a.txt; NAME_B=clob_ctrl.txt
 PATH_A=$DIR/$NAME_A; PATH_B=$DIR/$NAME_B
 MARK_A='CLOB-A-original'; MARK_B='CLOB-B-external'
 
+# lib_closure_check NAMED THESE MISSING ONCE IT COULD READ THE SOURCE LINES AND THE COMMAND WORDS. A lib this
+# driver sources calls a helper nothing in its closure defines, and bash answers "command not found" at run time:
+# ready.inc.sh's dismiss_welcome() then never dismisses the welcome overlay and the row reads NO-SIGNAL while
+# looking like a product answer. Where this driver defines its own copy of a helper, that copy is below and wins.
+alive() { adb shell pidof "$PKG" >/dev/null; }   # row_cells.inc.sh's guard reads a dead app as dead
 dev_sha() { $ADB shell "sha256sum '$1' 2>/dev/null" | tr -d '\r' | awk '{print $1}'; }
 loc_sha() { sha256sum "$1" | awk '{print $1}'; }
 autosave_state() { # on|off|unknown, read from the app's own prefs rather than from a screen

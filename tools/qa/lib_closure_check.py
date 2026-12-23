@@ -32,18 +32,40 @@ DEF_RE = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)\(\)', re.M)
 # and is never on the checker's PATH by design). Without them a library's `bad=0` read as a call to bad(), `v=$($AD ...)`
 # as a call to v(), `ok)` as a call to ok(), and every `sleep 1` as a helper no closure could ever define - 151 of the 448
 # accepted baseline findings were sleep and 97 were adb.
-CALL_RE = re.compile(r'(?:^|[;&|({]|\b(?:then|do|else|elif|if|while|until|!))\s*\$?\(?\s*([a-z][a-z0-9_]*)\b(?!\s*[-+*/]?=)')
+# A KEYWORD IS NOT THE COMMAND AFTER IT. The alternation let `^` match before the keyword arm, so the first word of a
+# line was captured even when that word was `if`, `then` or `while`: CALL_RE.findall on
+# `    if crashed "${ROWLOG:-}"; then` returned ['if', 'then'], the name in command position was never examined, and every
+# call in an if/then/while/do/! position was invisible. commands('lib/row_cells.inc.sh') came back with 22 names and
+# crashed was not one of them, though the lib calls it at :218 and :267. So the keywords are consumed as a prefix - a
+# line can open with several of them, as `if ! helper` does - and a keyword can never be the captured name.
+# Keywords that open a command: the word after one of these is in command position. `for`, `case` and `select` are NOT
+# here - they open a NAME, not a command - and no keyword is ever the captured name itself.
+KEYWORD_OPENS = ('then|do|else|elif|if|while|until|time')
+KEYWORD_NAMES = ('then|do|else|elif|if|while|until|time|done|fi|esac|for|case|select|function|in')
+CALL_RE = re.compile(
+    r'(?:^|[;&|({])\s*(?:(?:' + KEYWORD_OPENS + r'|!)\s+)*\(?\s*'
+    r'((?!(?:' + KEYWORD_NAMES + r')\b)[a-z][a-z0-9_]*)\b(?!\s*[-+*/]?=)')
+# A WORD THAT STARTS WITH $ IS A VARIABLE, NOT A COMMAND NAME. The pattern used to allow a leading `\$?`, so
+# lib/env_precondition.inc.sh:102's `if $probe boot` - a function name passed in a variable - was read as a call to
+# probe(), and 19 drivers that source the precondition lib were told they had not defined a helper that no driver is
+# supposed to define. What a variable holds cannot be resolved here, so it is not a dependency this check can name.
 HOOK_RE = re.compile(r'\b(?:declare\s+-F|type\s+-t|command\s+-v)\s+([a-z][a-z0-9_]*)')
 EXTERNAL = {'adb'}
 STRING_RE = re.compile(r"'[^']*'|\"[^\"]*\"")
-SRC_RE = re.compile(r'^\s*\.\s+"?\$\(dirname "\$0"\)/(lib/[^"]+)"?', re.M)
-SRC_ANY = re.compile(r'^\s*\.\s+"?\$\(dirname "\$\{?BASH_SOURCE\[0\]\}?"\)/(lib/[^"]+)"?', re.M)
-# A LIB SOURCES ITS SIBLING WITHOUT THE lib/ PREFIX - ". "$(dirname "${BASH_SOURCE[0]}")/row_cell_text.inc.sh" - and neither
-# pattern above matches that shape, so sources_of() returned nothing for a lib and the "followed transitively" in the header
-# was not true of any lib-to-lib edge. That is what made the closure of a driver that sources rows.inc.sh look as if
-# mark_written() were defined nowhere, and it is why one no-op hook ended up defined in three includes: the only way to keep
-# this check green was to define it again in each lib that called it. A sibling .inc.sh source line inside lib/ IS a lib edge.
-SRC_SIBLING = re.compile(r'^\s*\.\s+"?\$\(dirname "\$\{?BASH_SOURCE\[0\]\}?"\)/([A-Za-z0-9_.-]+\.inc\.sh)"?', re.M)
+# A SOURCE LINE'S TARGET IS NOT A STRING THIS READER CAN PAIR QUOTES ON. The forms this tree uses are
+#   . "$(dirname "$0")/lib/X.inc.sh"                  . "$(cd "$(dirname "$0")" && pwd)/lib/X.inc.sh"
+#   . "$HERE/lib/X.inc.sh"                            . "$(dirname "${BASH_SOURCE[0]}")/lib/X.inc.sh"
+#   . tools/qa/lib/X.inc.sh                           . "$(dirname "${BASH_SOURCE[0]}")/row_cell_text.inc.sh"
+# and every quoted one carries a nested "$(...)" inside its own double quotes, so a pattern that paired quotes on the line
+# stopped at the inner one. SRC_RE matched the first form only: md_task_rows.sh sources seven libs as the second form and
+# one as the first, so closure_of(md_task_rows.sh) returned almost nothing and the check reasoned over a closure the driver
+# never had. The $HERE/lib form (89 lines over 21 drivers) and the plain relative form were invisible the same way, and so
+# was every lib-to-lib edge (a lib sources its sibling without the lib/ prefix), which is why one no-op hook ended up
+# defined in three includes to keep this check green. The target is read as the .inc.sh name the line names, with the
+# comment tail removed so a note about another lib is not read as a source edge.
+SRC_LINE = re.compile(r'^\s*(?:\.|source)\s')
+LIB_REF = re.compile(r'([A-Za-z0-9_.-]+\.inc\.sh)\b')
+COMMENT_TAIL = re.compile(r'\s+#.*$')
 
 
 def read(p):
@@ -213,12 +235,25 @@ def commands(path):
     return out
 
 
+def lib_files():
+    """The libs a source line can resolve to, by basename."""
+    d = os.path.join(ROOT, 'lib')
+    if not os.path.isdir(d):
+        return set()
+    return {f for f in os.listdir(d) if f.endswith('.inc.sh')}
+
+
 def sources_of(path):
-    t = read(path)
-    out = set(SRC_RE.findall(t)) | set(SRC_ANY.findall(t))
-    if os.path.dirname(os.path.abspath(path)) == os.path.join(ROOT, 'lib'):
-        out |= set(SRC_SIBLING.findall(t))
-    return {os.path.basename(p) for p in out}
+    """The lib basenames this file sources, in every shape the tree writes a source line in."""
+    libs = lib_files()
+    out = set()
+    for line in read(path).splitlines():
+        if not SRC_LINE.match(line):
+            continue
+        m = LIB_REF.search(COMMENT_TAIL.sub('', line))
+        if m and m.group(1) in libs:
+            out.add(m.group(1))
+    return out
 
 
 def lib_path(name):
@@ -375,6 +410,71 @@ def self_test():
          [g for g in got4 if g[0] == 'i.sh'] == [('i.sh', 'w.inc.sh', 'helper_c'), ('i.sh', 'w.inc.sh', 'helper_d')])
     case('a call inside a command substitution is read as shell, and the driver that defines both is quiet',
          not [g for g in got4 if g[0] == 'h.sh'])
+    # THE SOURCE FORMS THIS TREE ACTUALLY USES, AND THE TWO THAT WERE INVISIBLE. md_task_rows.sh sources seven libs as
+    # `. "$(cd "$(dirname "$0")" && pwd)/lib/X.inc.sh"` and one as `. "$(dirname "$0")/lib/X.inc.sh"`; the old
+    # SRC_RE saw only the second shape, so the check reasoned over a closure the first seven were not in. $HERE/lib/ is
+    # the form 21 drivers use and was invisible too. Each form is paired with a driver that defines the helper and one
+    # that does not, so a source rule that matched nothing could not pass by being quiet.
+    open(os.path.join(d, 'lib', 'v.inc.sh'), 'w').write('v_use() { helper_v; }\n')
+    open(os.path.join(d, 'j.sh'), 'w').write(
+        '. "$(cd "$(dirname "$0")" && pwd)/lib/v.inc.sh"\nhelper_v() { :; }\n')
+    open(os.path.join(d, 'k.sh'), 'w').write('. "$(cd "$(dirname "$0")" && pwd)/lib/v.inc.sh"\n')
+    open(os.path.join(d, 'l.sh'), 'w').write('HERE=$(dirname "$0")\n. "$HERE/lib/v.inc.sh"\nhelper_v() { :; }\n')
+    open(os.path.join(d, 'm.sh'), 'w').write('HERE=$(dirname "$0")\n. "$HERE/lib/v.inc.sh"\n')
+    was, ROOT = ROOT, d
+    try:
+        got5 = findings()
+    finally:
+        ROOT = was
+    case('the cd-and-pwd source form puts the lib in the driver\'s closure',
+         not [g for g in got5 if g[0] == 'j.sh'])
+    case('a driver that does not define the helper the cd-form lib calls is named',
+         [g for g in got5 if g[0] == 'k.sh'] == [('k.sh', 'v.inc.sh', 'helper_v')])
+    case('the $HERE/lib source form is followed too',
+         [g for g in got5 if g[0] == 'm.sh'] == [('m.sh', 'v.inc.sh', 'helper_v')])
+    # A CALL IN A KEYWORD'S POSITION IS THE COMMAND AFTER THE KEYWORD, NOT THE KEYWORD. CALL_RE.findall on
+    # `    if crashed "${ROWLOG:-}"; then` returned ['if', 'then'], so no call in an if/then/while/do/! position was ever
+    # examined: commands('lib/row_cells.inc.sh') came back without crashed(), which the lib calls at :218 and :267. The
+    # driver that defines every one of them sits beside the driver that defines none, so a rule that swallowed a real call
+    # could not pass here either.
+    open(os.path.join(d, 'lib', 'u.inc.sh'), 'w').write(
+        'u_use() {\n'
+        '  if helper_u "${ROWLOG:-}"; then :; fi\n'
+        '  while helper_w; do break; done\n'
+        '  ! helper_x && :\n'
+        '  helper_y\n'
+        '}\n')
+    open(os.path.join(d, 'n.sh'), 'w').write(
+        '. "$(dirname "$0")/lib/u.inc.sh"\n'
+        'helper_u() { :; }\nhelper_w() { :; }\nhelper_x() { :; }\nhelper_y() { :; }\n')
+    open(os.path.join(d, 'o.sh'), 'w').write('. "$(dirname "$0")/lib/u.inc.sh"\n')
+    was, ROOT = ROOT, d
+    try:
+        got6 = findings()
+    finally:
+        ROOT = was
+    case('a call in an if/while/! position is read as a call',
+         [g for g in got6 if g[0] == 'o.sh'] == [('o.sh', 'u.inc.sh', 'helper_u'), ('o.sh', 'u.inc.sh', 'helper_w'),
+                                                 ('o.sh', 'u.inc.sh', 'helper_x'), ('o.sh', 'u.inc.sh', 'helper_y')])
+    case('a driver that defines every call the lib makes in a keyword position is quiet',
+         not [g for g in got6 if g[0] == 'n.sh'])
+    case('a keyword itself is never a finding',
+         not [g for g in got6 if g[2] in ('if', 'then', 'while', 'do', 'done', 'fi')])
+    # A VARIABLE IN COMMAND POSITION IS NOT A CALL TO A FUNCTION OF THAT NAME. lib/env_precondition.inc.sh:102 passes a
+    # function name in a variable (`if $probe boot`); reading that word as probe() named a helper 19 drivers were told they
+    # had not defined. The driver that defines probe() is in the same fixture, so the universe still holds the name and a
+    # rule that read `$probe` as a call would have to red here.
+    open(os.path.join(d, 'lib', 't.inc.sh'), 'w').write(
+        't_use() { local p="$1"; if $p boot; then :; fi; $p stop; }\n')
+    open(os.path.join(d, 'q.sh'), 'w').write('. "$(dirname "$0")/lib/t.inc.sh"\nprobe() { :; }\n')
+    open(os.path.join(d, 'r.sh'), 'w').write('. "$(dirname "$0")/lib/t.inc.sh"\n')
+    was, ROOT = ROOT, d
+    try:
+        got7 = findings()
+    finally:
+        ROOT = was
+    case('a variable in command position is not a call to a function of that name',
+         not [g for g in got7 if g[2] == 'probe'])
     # THE BASELINE'S OWN GUARD: a file that declares a size it does not hold, or declares none, must red rather than pass.
     case('a baseline with no declared count reds', baseline_problem({('a', 'b', 'c')}, None) is not None)
     case('a baseline holding more than it declares reds', baseline_problem({('a', 'b', 'c')}, 0) is not None)

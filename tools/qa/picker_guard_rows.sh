@@ -25,6 +25,11 @@ stamp_provenance || true
 anr_suppress "$OUT" setup || true
 adb wait-for-device
 CTRL=113; SHIFT=59
+# lib_closure_check NAMED THESE MISSING ONCE IT COULD READ THE SOURCE LINES AND THE COMMAND WORDS. A lib this
+# driver sources calls a helper nothing in its closure defines, and bash answers "command not found" at run time:
+# ready.inc.sh's dismiss_welcome() then never dismisses the welcome overlay and the row reads NO-SIGNAL while
+# looking like a product answer. Where this driver defines its own copy of a helper, that copy is below and wins.
+alive() { adb shell pidof "$PKG" >/dev/null; }   # row_cells.inc.sh's guard reads a dead app as dead
 ctrl()   { adb shell input keycombination $CTRL 43; sleep 1; }          # Ctrl+O, the file picker
 cshift() { adb shell input keycombination $CTRL $SHIFT 43; sleep 1; }   # Ctrl+Shift+O, the folder picker
 back()   { adb shell input keyevent 4; sleep 1.5; }

@@ -23,6 +23,16 @@ export PKG FRESH_TIMEOUT
 # enough; re-sourcing it inside each world would be a second definition of the thing under test.
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"
 
+# lib_closure_check NAMED THESE MISSING ONCE IT COULD READ THE SOURCE LINES AND THE COMMAND WORDS. A lib this
+# driver sources calls a helper nothing in its closure defines, and bash answers "command not found" at run time:
+# ready.inc.sh's dismiss_welcome() then never dismisses the welcome overlay and the row reads NO-SIGNAL while
+# looking like a product answer. Where this driver defines its own copy of a helper, that copy is below and wins.
+. "$(dirname "$0")/lib/screen.inc.sh"   # texts/status/tapt/txt/ctrl: the helpers ready.inc.sh calls, in one home
+. "$(dirname "$0")/lib/dump.inc.sh"     # dump_to(): what screen.inc.sh reads through
+. "$(dirname "$0")/lib/anr.inc.sh"      # crashed()/_anr_tap_text(): what row_cells.inc.sh and screen.inc.sh call
+. "$(dirname "$0")/lib/rows.inc.sh"     # resn(): the one shared NO-SIGNAL emitter text_attrs_row() calls
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res(): the row writer text_attrs_row() calls
+alive() { return 0; }   # host-only: row_cells' app guard is never reached here, but its name has to resolve
 fake() { # $1 = ok | fail | welcome
 # PAYLOAD kind=synthetic assumption="a cold start writes its first screen to /sdcard/u.xml and a dump that times out leaves the previous file in place rather than emptying it, so the failing mode returns a stale screen and not nothing - the shape a device has when uiautomator gives up"
   cat > "$OUT/bin/adb" <<FAKE

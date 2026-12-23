@@ -15,6 +15,10 @@
 # IT SOURCES lib/text_attrs.inc.sh ITSELF, because every read here goes through it and a driver that had to remember
 # would be a driver that could forget: the read that matters is the one every caller gets.
 . "$(dirname "${BASH_SOURCE[0]}")/text_attrs.inc.sh"
+# AND keycodes.inc.sh, FOR THE TWO INPUT HELPERS BELOW. ctrl() has to turn a chord's final key into a KeyEvent code, and
+# the map that does it lives in one place for the reason its own header gives: a hand-copied map that goes empty makes a
+# row press nothing and look like it measured a chord.
+. "$(dirname "${BASH_SOURCE[0]}")/keycodes.inc.sh"
 
 # The whole dump's text attributes, one per line. Returns non-zero when the dump could not be certified, and prints
 # nothing then: a reader that gets an empty string knows the screen was never read.
@@ -36,6 +40,17 @@ texts() { screen "$1" "${2:-text}"; }
 
 # The editor's status bar: "Ln N, Col M", or empty when the screen has no editor.
 status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
+
+# ready.inc.sh's cold start TYPES A CHARACTER AND SENDS Ctrl+A, and its header names both as helpers it needs from the
+# calling script. They live here, beside the rest of that contract, so a driver sources one file instead of carrying a
+# private copy: 17 drivers had no txt() at all and 4 had no ctrl(), which lib_closure_check could not see until it read
+# the source lines and the command words this tree actually writes. A driver that has its own txt()/ctrl() - most do,
+# some with an error capture - defines it after this file is sourced and keeps it.
+txt() { local t="${1// /%s}"; t="${t//\'/}"; ${ADB:-adb} shell "input text '$t'"; sleep 0.8; }
+
+# ctrl NAME: the chord's final key is a name (a, tab, enter, ...), never a raw code, because that is what ready.inc.sh
+# passes and what the map in keycodes.inc.sh speaks. CTRL is the modifier code the drivers already set (113).
+ctrl() { local k; k=$(keycode_of "$1") || return 1; ${ADB:-adb} shell input keycombination "${CTRL:-113}" "$k"; }
 
 # A tap on the first node whose text matches, from a dump taken at this moment. Returns 1 when no node matches, which a
 # caller must read as "the thing I meant to tap is not on screen" rather than as a failed tap.

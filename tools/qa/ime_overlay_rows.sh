@@ -28,6 +28,11 @@ stamp_provenance || true
 # filesystem offered, so an artifact tree holding two app-debug.apk had one of them installed and measured with nothing in
 # the row to say which. The refusal is a row and not an exit: the run reached a real question it cannot answer, which is
 # what NO-SIGNAL is for, and the evidence names every candidate so a reader can see the choice that was not made.
+# lib_closure_check NAMED THESE MISSING ONCE IT COULD READ THE SOURCE LINES AND THE COMMAND WORDS. A lib this
+# driver sources calls a helper nothing in its closure defines, and bash answers "command not found" at run time:
+# ready.inc.sh's dismiss_welcome() then never dismisses the welcome overlay and the row reads NO-SIGNAL while
+# looking like a product answer. Where this driver defines its own copy of a helper, that copy is below and wins.
+alive() { adb shell pidof "$PKG" >/dev/null; }   # row_cells.inc.sh's guard reads a dead app as dead
 refuse_pick() { # <feature> <evidence>
   printf '| IM-OVERLAY | %s | MANUAL | NO-SIGNAL: %s |\n' "$1" "$2" >> "$OUT/results.md"
   echo "IM-OVERLAY MANUAL NO-SIGNAL: $2"

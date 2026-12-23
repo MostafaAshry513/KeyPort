@@ -81,6 +81,11 @@ ADB=${ADB:-adb}
 KM_FILE=kmfx.txt
 KM_DIR=/sdcard/Documents/kpproj
 KM_WHY=""
+# lib_closure_check NAMED THESE MISSING ONCE IT COULD READ THE SOURCE LINES AND THE COMMAND WORDS. A lib this
+# driver sources calls a helper nothing in its closure defines, and bash answers "command not found" at run time:
+# ready.inc.sh's dismiss_welcome() then never dismisses the welcome overlay and the row reads NO-SIGNAL while
+# looking like a product answer. Where this driver defines its own copy of a helper, that copy is below and wins.
+alive() { adb shell pidof "$PKG" >/dev/null; }   # row_cells.inc.sh's guard reads a dead app as dead
 km_write() { # bytes -> 0 when the fixture holds exactly those bytes
   printf '%s' "$1" > "$OUT/kmfx.src"
   $ADB push "$OUT/kmfx.src" "$KM_DIR/$KM_FILE" >/dev/null 2>&1
