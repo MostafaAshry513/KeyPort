@@ -27,7 +27,7 @@ class BracketToolsTest {
         val q = BracketTools.typeOver("\"A\"", 2, '"')!!
         assertEquals("\"A\"", q.apply("\"A\""))
         assertEquals(3, q.selStart)
-        assertEquals(3, BracketTools.typeOver("()", 1, ')')!!.selStart)
+        assertEquals(2, BracketTools.typeOver("()", 1, ')')!!.selStart)
         assertNull(BracketTools.typeOver("A", 0, '"'))
         assertNull(BracketTools.typeOver("a", 1, '('))
     }
