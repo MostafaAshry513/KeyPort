@@ -374,7 +374,8 @@ ENTRIES = [
     # NO-SIGNAL: r11a_hunk_rows.sh:248, :254, :321 and :327 write a resn row when the navigation left the panel's
     # selection on the file row, and a NO-SIGNAL there means no commit was made at all - so the guarded row reds for
     # the route's reason and the control passes on a route that never reached the commit. The script's own gate at
-    # :344-356 cannot see it, because it greps for '| FAIL |' and a resn row writes MANUAL. An unnamed row that does
+    # :344-356 cannot see it, because it greps for '| FAIL |' and a resn row writes NO-SIGNAL (it wrote MANUAL until the
+    # vocabulary was made one word). An unnamed row that does
     # not PASS reds this entry instead of being counted as a red.
     ('r11a_hunk_rows.sh', 'tools/qa/mutations/stage-whole-file.patch', 'EXPECT=stub',
      'the mutation stages every hunk instead of the one asked for, so the stage and commit rows red on the index and '

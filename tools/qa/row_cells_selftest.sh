@@ -214,9 +214,9 @@ EOS
 a1=$(grep '^| A1 ' "$adir/results.md" 2>/dev/null | head -1)
 a2=$(grep '^| A2 ' "$adir/results.md" 2>/dev/null | head -1)
 check "resn in its 3-argument form puts the reason in the evidence cell (row: ${a1:-missing})" \
-  '[ "$a1" = "| A1 | a feature | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: yes) |" ]'
+  '[ "$a1" = "| A1 | a feature | NO-SIGNAL | NO-SIGNAL: the picker did not open (app alive at row end: yes) |" ]'
 check "and the 4-argument form still reads its evidence from the fourth (row: ${a2:-missing})" \
-  '[ "$a2" = "| A2 | a feature | MANUAL | NO-SIGNAL: the dump failed (app alive at row end: yes) |" ]'
+  '[ "$a2" = "| A2 | a feature | NO-SIGNAL | NO-SIGNAL: the dump failed (app alive at row end: yes) |" ]'
 check "resn reaches the script's own mark_written (wrote: $(cat "$adir/wrote.txt" 2>/dev/null))" \
   '[ "$(cat "$adir/wrote.txt" 2>/dev/null)" = "A1 A2 A3 " ]'
 # THE OVERLOAD MUST NOT SWALLOW AN EMPTY CELL. A 4-argument call whose evidence is empty is a 4-argument call: $# decides the
@@ -224,9 +224,9 @@ check "resn reaches the script's own mark_written (wrote: $(cat "$adir/wrote.txt
 # slot filled with the ignored OK value - which is the "NO-SIGNAL with no reason" failure arriving through an overload.
 a3=$(grep '^| A3 ' "$adir/results.md" 2>/dev/null | head -1)
 check "a 4-argument call with an EMPTY evidence cell does not fall into the 3-argument branch (row: ${a3:-missing})" \
-  '[ "$a3" = "| A3 | a feature | MANUAL | NO-SIGNAL:  (app alive at row end: yes) |" ]'
-a1_out=$(grep -c "^A1 MANUAL NO-SIGNAL$" "$adir/stdout.txt" 2>/dev/null || true)
-check "and its stdout line is the one the copies write (A1 MANUAL NO-SIGNAL: ${a1_out:-0} match(es))" '[ "${a1_out:-0}" = 1 ]'
+  '[ "$a3" = "| A3 | a feature | NO-SIGNAL | NO-SIGNAL:  (app alive at row end: yes) |" ]'
+a1_out=$(grep -c "^A1 NO-SIGNAL$" "$adir/stdout.txt" 2>/dev/null || true)
+check "and its stdout line names the verdict once (A1 NO-SIGNAL: ${a1_out:-0} match(es))" '[ "${a1_out:-0}" = 1 ]'
 a4=$(grep '^| A4 ' "$adir/results.md" 2>/dev/null | head -1)
 a5=$(grep '^| A5 ' "$adir/results.md" 2>/dev/null | head -1)
 
@@ -277,14 +277,14 @@ resn V1 "a feature" "the picker did not open"
 EOS
   bash "$d/run.sh" >/dev/null 2>&1; grep '^| V1 ' "$d/results.md" | head -1; }
 p_alive=$(path_row alive 0 0 1); p_dead=$(path_row dead 1 0 1); p_gone=$(path_row gone 0 1 1); p_crash=$(path_row crash 0 0 0); p_nowin=$(path_row nowin 0 0 1 nowindow)
-check "alive: MANUAL, state in the evidence (row: ${p_alive:-missing})" \
-  '[ "$p_alive" = "| V1 | a feature | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: yes) |" ]'
-check "app dead on a visible device: still MANUAL, and the death is in the evidence (row: ${p_dead:-missing})" \
-  '[ "$p_dead" = "| V1 | a feature | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: no) |" ]'
-check "device gone: MANUAL and the row says the device was gone (row: ${p_gone:-missing})" \
-  '[ "$p_gone" = "| V1 | a feature | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: unknown (the device was gone when this row ended)) |" ]'
-check "a crash in the row's window: MANUAL, and the crash is in the evidence (row: ${p_crash:-missing})" \
-  '[ "$p_crash" = "| V1 | a feature | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: yes); a crash was in this row'"'"'s window |" ]'
+check "alive: NO-SIGNAL, state in the evidence (row: ${p_alive:-missing})" \
+  '[ "$p_alive" = "| V1 | a feature | NO-SIGNAL | NO-SIGNAL: the picker did not open (app alive at row end: yes) |" ]'
+check "app dead on a visible device: still NO-SIGNAL, and the death is in the evidence (row: ${p_dead:-missing})" \
+  '[ "$p_dead" = "| V1 | a feature | NO-SIGNAL | NO-SIGNAL: the picker did not open (app alive at row end: no) |" ]'
+check "device gone: NO-SIGNAL and the row says the device was gone (row: ${p_gone:-missing})" \
+  '[ "$p_gone" = "| V1 | a feature | NO-SIGNAL | NO-SIGNAL: the picker did not open (app alive at row end: unknown (the device was gone when this row ended)) |" ]'
+check "a crash in the row's window: NO-SIGNAL, and the crash is in the evidence (row: ${p_crash:-missing})" \
+  '[ "$p_crash" = "| V1 | a feature | NO-SIGNAL | NO-SIGNAL: the picker did not open (app alive at row end: yes); a crash was in this row'"'"'s window |" ]'
 check "a crash check with no window: MANUAL and the row says so (row: ${p_nowin:-missing})" \
   'printf "%s" "$p_nowin" | grep -q "the crash check had no log window (the reader was given no window)"'
 # NO alive READER IS NOT A DEATH. `! alive` on a script that never defined it is a command-not-found that returns true, so an
@@ -301,7 +301,7 @@ EOS
 bash "$nd/run.sh" >/dev/null 2>&1
 p_noalive=$(grep '^| V2 ' "$nd/results.md" 2>/dev/null | head -1)
 check "a script with no alive reader gets the third state, not a death (row: ${p_noalive:-missing})" \
-  '[ "$p_noalive" = "| V2 | a feature | MANUAL | NO-SIGNAL: the picker did not open (app alive at row end: unknown (no alive reader in this script)) |" ]'
+  '[ "$p_noalive" = "| V2 | a feature | NO-SIGNAL | NO-SIGNAL: the picker did not open (app alive at row end: unknown (no alive reader in this script)) |" ]'
 
 # A GLOB IS NOT A CITATION. This gate used to skip any token containing '*', so a cell naming picker-folder*.xml passed
 # whether or not a byte was written, and a cell made only of globs passed against an empty output directory - the gate

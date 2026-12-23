@@ -5,9 +5,11 @@ WHY THIS EXISTS
   The aggregate step in qa-full-gate.yml carried its own copy of the allowance rules, in shell, and the copy had three
   defects that this tree can show:
 
-  1. IT NEVER SAW A ROW. It selected NO-SIGNAL rows with `grep '| NO-SIGNAL |'`, a verdict cell. No emitter in this
-     repo writes that cell: resn() writes the verdict MANUAL and puts `NO-SIGNAL: <reason>` in the evidence cell
-     (run_f01_f22.sh:83, gap_rows.sh:46). So the per-row loop iterated over nothing on every run, and every rule
+  1. IT NEVER SAW A ROW. It selected NO-SIGNAL rows with `grep '| NO-SIGNAL |'`, a verdict cell. At the time no shared
+     emitter wrote that cell: resn() wrote the verdict MANUAL and put `NO-SIGNAL: <reason>` in the evidence cell
+     (run_f01_f22.sh:83, gap_rows.sh:46 - private copies, and they still do). resn() now writes NO-SIGNAL in the verdict
+     cell as well, and this check reads both shapes, so the loop sees the shared emitter's rows and the copies' rows. The
+     per-row loop used to iterate over nothing on every run, and every rule
      inside it - the missing declaration, the undated declaration, the expired declaration - was dead code. The NS
      column of the aggregate table is structurally zero for the same reason, so the rule that reds a NO-SIGNAL row
      with no allowance could not fire either.

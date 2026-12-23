@@ -505,10 +505,10 @@ class BuildRecordUnavailable(Exception):
 def parse_results(text):
     """What one run's results.md recorded, by status, with the ids behind every row that measured nothing.
 
-    A row is '| id | feature | status | evidence |'. Two writers produce a NO-SIGNAL row and they do not use the same
-    column: resn writes MANUAL with the evidence prefixed 'NO-SIGNAL: ', and the evidence-missing guard in
-    lib/row_cells.inc.sh:150 writes the word NO-SIGNAL in the status column with the row's own evidence after it. Both
-    are read as what they say. Classifying on the prefix alone read every row the guard downgraded as INVALID - gate
+    A row is '| id | feature | status | evidence |'. Two shapes reach here and they do not use the same column: the
+    shared resn now writes NO-SIGNAL in the status column and the same word at the front of the evidence, while the
+    private copies of it still write MANUAL with the evidence prefixed 'NO-SIGNAL: '. The evidence-missing guard in
+    lib/row_cells.inc.sh writes the word in the status column too. Both shapes are read as what they say. Classifying on the prefix alone read every row the guard downgraded as INVALID - gate
     49975540253 carried BAR-FIXTURE and R15-FIXTURE that way, and the message could not say what the status word was -
     and classifying on the status column alone would read a run that measured nothing as a run of manual rows, which is
     the shape of green this check exists to refuse. The cause token is still read only from the prefix: the guard's

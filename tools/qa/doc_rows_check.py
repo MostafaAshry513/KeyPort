@@ -361,9 +361,10 @@ def script_rows(root):
                                                'listing it as a fixture, so the skip would hide the real row'})
                         continue
                     kind = 'asserting'
-                    # resm and resn both write MANUAL; they are one verdict under two names, and this
-                    # reader used to know only the first, so every row declared through resn was
-                    # invisible here and in ROW_INDEX. Counted as manual, which is what they are.
+                    # resm writes MANUAL and resn writes NO-SIGNAL - two states, not one verdict under two names, which
+                    # is what this comment used to say. What matters here is unchanged: neither is an assertion, and this
+                    # reader used to know only res, so every row declared through resm or resn was invisible here and in
+                    # ROW_INDEX. Counted as non-asserting, which is what both are.
                     # THE KIND COMES FROM THE EMITTER'S NAME now, not from four characters of the line: the name is
                     # what decides the verdict, and slicing the line at the match would read a wrapper's name instead.
                     if name in ('resm', 'resn'):

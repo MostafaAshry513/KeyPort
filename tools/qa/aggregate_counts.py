@@ -15,10 +15,12 @@ WHAT IT COMPARES
     the same four, derived from each job's own results.md with ledger_collect.parse_rows - the parser the aggregate's
     rows come from, so there is one rule for what a row is rather than two.
 
-    NO-SIGNAL and NO-CONTROL are counted from their own markers on MANUAL rows, which is what the aggregate job does:
-    resn() writes "NO-SIGNAL: <why>" at the front of a MANUAL row's evidence and a NO-CONTROL row carries the other
-    marker. They are subsets of MANUAL and are printed beside it, never instead of it - gate 48127541267's table said
-    NO-SIGNAL 0 and NO-CONTROL 4 while the ledgers said NO-SIGNAL 1 and NO-CONTROL 3, one verdict hiding inside
+    NO-SIGNAL is a verdict of its own now - resn() writes it in the status column and the same word at the front of the
+    evidence - and NO-CONTROL is still a marker carried on a MANUAL row. Both are counted from what the row says rather
+    than from one column: a row is NO-SIGNAL when its verdict is NO-SIGNAL or its evidence begins with the marker, which
+    keeps the private copies of resn (they write MANUAL with the prefix) and ledgers from before the change counted. The
+    marker scan below is what does the second half. They are printed beside MANUAL, never instead of it - gate
+    48127541267's table said
     another, which is the same defect one level up from the token count.
 
     ALLOW alone is printed and not cross-checked: it counts the scripts' own `# no-signal allowed:` declarations, which

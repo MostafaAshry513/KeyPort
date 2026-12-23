@@ -14,9 +14,9 @@
 #   gate entries, and the consolidation of all 32 copies is its own batch.
 #
 # CONTRACT
-#   resn ID FEATURE OK EVIDENCE   writes the row with status MANUAL and the evidence prefixed "NO-SIGNAL: ". MANUAL is
-#   never a PASS and control_assert does not count it; OK is ignored so a row can swap res and resn without rewriting its
-#   argument list. A dead or crashed app is still a FAIL, because that is a measurement.
+#   resn ID FEATURE OK EVIDENCE   writes the row with status NO-SIGNAL and the evidence prefixed "NO-SIGNAL: ". NO-SIGNAL
+#   is never a PASS and control_assert does not count it; OK is ignored so a row can swap res and resn without rewriting
+#   its argument list. A dead or crashed app is still a FAIL, because that is a measurement.
 # CRASH_WHY IS THE READER'S WORD AND A CALLER MAY NOT HAVE SOURCED THE READER. This file puts it in a cell's evidence, so a
 # script that sources this emitter without lib/anr.inc.sh would expand an unset name - unassigned_reads_check.py is right
 # about that, and the answer is not to make every caller adopt the reader: it is to say here that the name is optional.
@@ -29,16 +29,19 @@ CRASH_WHY=${CRASH_WHY:-}
 # emitter instead. An unused hook is a guess about the future; if a caller ever needs more than the state, it comes
 # back with that caller.
 
-# A resn ROW IS MANUAL IN THE VERDICT COLUMN AND NO-SIGNAL IN ITS EVIDENCE, AND THAT IS NOT A CONTRADICTION - IT IS TWO
-# COLUMNS OF ONE ROW, AND IT IS WHY THE LEDGER AND THE GATE ENTRY DISAGREE ABOUT THE SAME RUN. The emitter sets the status
-# column to MANUAL (never PASS: a row that could not measure has not measured anything) and writes "NO-SIGNAL: <token>;
-# ..." at the front of the evidence cell. The ledger's record keeps the verdict column, so a NO-SIGNAL row appears there
-# as MANUAL; gate_entry.json's no_signal_ids is read from the evidence marker, so the same row appears there as a gap.
-# Both are right. A reader that compares the two files directly will see one row in two buckets and conclude one of them
-# is wrong - it is not, and the way to tell them apart is the marker, not the verdict. The row's cause token is the word
-# after the marker, which is also what ledger_collect.py now carries as `cause` and what an entry records as
-# rows.no_signal_token. gap_rows.sh:54 carries its own copy of this emitter, so the same split holds there.
-resn() { local r=MANUAL
+# THE STATUS COLUMN AND THE EVIDENCE PREFIX SAY THE SAME WORD, AND THAT IS THE WHOLE POINT OF THIS EMITTER. It used to
+# write MANUAL in the verdict column with "NO-SIGNAL: <token>; ..." at the front of the evidence, and MANUAL already meant
+# something else in this tree: a row whose verdict a person has to make from a frame (that is resm, and it is a different
+# state - somebody looked and the answer is a judgement). So one word was doing two jobs and the column a reader scans said
+# the wrong one: an abstention read as a judgement, which is how a refusal gets quietly accepted a month later. The status
+# is now NO-SIGNAL, the prefix is NO-SIGNAL, and the ledger, the aggregate and the gate entry all read the same word.
+#
+# THE MARKER STAYS, BECAUSE THE COLUMN IS NOT THE ONLY WRITER OF IT. Five scripts and every private copy of this emitter
+# still write "| MANUAL |" with the prefix, and ledgers from before this change are full of them, so every reader accepts
+# both shapes: a row is a NO-SIGNAL row when its status is NO-SIGNAL or its evidence begins with the marker. The row's
+# cause token is the word after the marker, which ledger_collect.py carries as `cause` and an entry records as
+# rows.no_signal_token.
+resn() { local r=NO-SIGNAL
   # THE 3-ARGUMENT FORM IS AN ARITY, NOT A GUESS FROM AN EMPTY CELL. Of the copies this emitter replaces, 35 are called as
   # `resn ID FEATURE REASON` - their own third argument is the reason - while this body takes ID FEATURE OK EVIDENCE and
   # ignores OK. Deleting one of those onto this emitter without this line would put the reason in the ignored slot and write
@@ -82,7 +85,9 @@ resn() { local r=MANUAL
   row_flatten "$1"; local i=$ROWCELL
   row_flatten "$2"; local f=$ROWCELL
   row_flatten "NO-SIGNAL: $4 (app alive at row end: $a)$note"; local e=$ROWCELL
-  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; mark_written "$1"; row_window_close; }
+  # THE STDOUT LINE CARRIES THE VERDICT ONCE. It used to be "<id> MANUAL NO-SIGNAL" - the verdict, then the marker
+  # saying which state that verdict meant - and now the verdict is the state, so the marker has nothing to add.
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r"; mark_written "$1"; row_window_close; }
 
 # THE WINDOW IS CLOSED BY THE EMITTER, so a script cannot write a row and leave the next one looking at the whole log.
 . "$(dirname "${BASH_SOURCE[0]}")/row_window.inc.sh"

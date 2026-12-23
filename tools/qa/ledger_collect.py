@@ -141,13 +141,13 @@ def parse_rows(text):
     evidence is the cell that follows the verdict cell, verbatim, so a caller that has to print why a row
     said what it said reads it from the reader rather than from a string the row happens to contain.
 
-    cls is '' , 'PRECONDITION' or 'NO-SIGNAL'. It is carried beside the verdict rather than derived from it
-    so the class survives the verdict. resn() writes its rows MANUAL with 'NO-SIGNAL: <why> (app alive at row
-    end: yes)' at the front of the evidence cell - f19_pair_rows.sh:52 and restore_enc_rows.sh:81 - and those
-    rows measured nothing. The written status stays MANUAL so a named expectation on it still reads what the
-    row says; the class is what says the row is a NO-SIGNAL. The inline counter this repository used before
-    counted them with grep 'NO-SIGNAL:', and without the class the NO-SIGNAL count and the red-leg refusal
-    are blind on exactly the rows they exist for.
+    cls is '' , 'PRECONDITION' or 'NO-SIGNAL'. It is carried beside the verdict rather than derived from it so
+    the class survives the verdict: the shared resn() now writes NO-SIGNAL in the status column, and the private
+    copies of it still write MANUAL with 'NO-SIGNAL: <why> (app alive at row end: yes)' at the front of the
+    evidence cell - f19_pair_rows.sh:52 and restore_enc_rows.sh:81. Both measured nothing, and the class is what
+    says so without reading the column that happens to be there. The inline counter this repository used before
+    counted them with grep 'NO-SIGNAL:', and without the class the NO-SIGNAL count and the red-leg refusal are
+    blind on exactly the rows they exist for.
     """
     out = []
     for line in text.splitlines():

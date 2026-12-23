@@ -8,13 +8,19 @@ WHY THIS EXISTS
     leaves no trace anywhere. This is the check for that, and the ledger is what makes it possible.
 
 WHAT THE COUNT MEANS
-    90 sites can emit MANUAL, 55 ids can only emit MANUAL, and the ledger is what says which branch ran on
-    a given night. The number this script prints is distinct row ids that CAN emit MANUAL - resm and resn
-    call sites, wrappers followed - so it is an upper bound on the manual surface, not a count of demoted
-    rows: 25 of those ids also carry a real res assertion elsewhere and emit MANUAL only when their own
-    setup or positive control failed. Read it as "ids that can emit MANUAL", never as "rows that are
-    manual". Four different units have all been read as "how many" in one night: call sites, distinct ids,
-    ids that can only emit MANUAL, and names in a baseline. None of them is the same question.
+    90 sites can emit a non-asserting verdict, 55 ids can only emit one, and the ledger is what says which
+    branch ran on a given night. The number this script prints is distinct row ids that CAN emit one - resm
+    and resn call sites, wrappers followed - so it is an upper bound on the surface that is not asserting,
+    not a count of demoted rows: 25 of those ids also carry a real res assertion elsewhere and emit a
+    non-asserting row only when their own setup or positive control failed. Read it as "ids that can emit a
+    non-asserting row", never as "rows that are manual". Four different units have all been read as "how
+    many" in one night: call sites, distinct ids, ids that can only emit one, and names in a baseline. None
+    of them is the same question.
+
+    THE TWO WRITERS ARE TWO STATES, AND BOTH ARE STILL THIS CHECK'S SUBJECT. resm writes MANUAL - a verdict a
+    person has to make from a frame - and resn writes NO-SIGNAL, which it used to write as MANUAL with a
+    NO-SIGNAL prefix. A row that PASSed on a device and now says either one has stopped asserting, which is
+    what this check is for, so the population is unchanged and only the name of the constant moved.
 
 INPUTS
     --scripts DIR    tools/qa, scanned for the rows that are manual today (resm and resn call sites,
@@ -54,7 +60,7 @@ USAGE
 import argparse, glob, json, os, re, sys
 
 DEF = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)\(\)')
-MANUAL = ('resm', 'resn')
+NOT_ASSERTING = ('resm', 'resn')   # the two states that are not assertions: MANUAL and NO-SIGNAL
 ALL = ('res', 'resm', 'resn')
 # A CALL IS AT A STATEMENT POSITION, AND A PARENTHESIS IS NOT ONE. The class used to hold a bare `(`, so a human
 # sentence inside a row's own text - r12_rows.sh:394 writes "needs ssh + typescript-language-server (prereq failed)" -
@@ -96,7 +102,7 @@ def manual_ids(scriptdir, writers=None):
     for path in sorted(glob.glob(os.path.join(scriptdir, '*.sh'))):
         lines = open(path, encoding='utf-8', errors='replace').read().split('\n')
         defs = _defs(lines)
-        writers = set(writers or MANUAL)
+        writers = set(writers or NOT_ASSERTING)
         changed = True
         while changed:
             changed = False

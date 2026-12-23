@@ -426,7 +426,8 @@ itself is taps in this run and the row says so.
 What the run wrote, counted from the fifteen ledgers rather than from the aggregate: 262 rows - 223 PASS, 39 MANUAL,
 0 FAIL. The aggregate's own table agrees row for row (PASS 223, MANUAL 39, every member `OK n of n`). MANUAL and NO-SIGNAL
 never roll up to PASS, and the MANUAL column counts a NO-SIGNAL row as well because `resn()` writes one as MANUAL with
-"NO-SIGNAL: " at the front of its evidence.
+"NO-SIGNAL: " at the front of its evidence. (True of the run this certificate describes. `resn()` now writes NO-SIGNAL in
+the status column with the same word in the evidence, and the aggregate counts either shape - see lib/rows.inc.sh.)
 
 **Which rows carry weight and which do not.** F03 is the only step on this tree whose Checks cell declares criterion-level
 claims that this run's rows answer: four clauses, KFLOW-OPEN, KFLOW-SAVE, KFLOW-RETURN, KFLOW-GRANT, all four PASS. KFLOW-TERM
@@ -516,7 +517,8 @@ itself is taps in this run and the row says so.
 What the run wrote, counted from the fifteen ledgers rather than from the aggregate: 262 rows - 223 PASS, 39 MANUAL, 0
 FAIL. The aggregate's own table agrees row for row (PASS 223, MANUAL 39, every member `OK n of n`). MANUAL and NO-SIGNAL
 never roll up to PASS, and the MANUAL column counts a NO-SIGNAL row as well because `resn()` writes one as MANUAL with
-"NO-SIGNAL: " at the front of its evidence.
+"NO-SIGNAL: " at the front of its evidence. (True of the run this certificate describes. `resn()` now writes NO-SIGNAL in
+the status column with the same word in the evidence, and the aggregate counts either shape - see lib/rows.inc.sh.)
 
 **Which rows carry weight and which do not.** F03 is the only step on this tree whose Checks cell declares criterion-level
 claims that this run's rows answer: four clauses, KFLOW-OPEN, KFLOW-SAVE, KFLOW-RETURN, KFLOW-GRANT, all four PASS.

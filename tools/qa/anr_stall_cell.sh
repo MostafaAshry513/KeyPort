@@ -69,7 +69,7 @@ tapt() { return 1; }
 # cell needs it because anr_stall_leg waits for the editor through it.
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 dev_size() { adb shell "wc -c < '$1'" 2>/dev/null | tr -d '\r '; }
-# alive(): lib/rows.inc.sh's resn asks whether the app is still up before it calls a row MANUAL, and alive is one of the
+# alive(): lib/rows.inc.sh's resn asks whether the app is still up before it writes its NO-SIGNAL row, and alive is one of the
 # helpers every driver defines for itself rather than one a lib owns. Without it the shell printed "alive: command not
 # found" and resn fell through to FAIL - a NO-SIGNAL row reported as a measurement, which is the one thing that status
 # must never be.

@@ -710,6 +710,19 @@ def self_test():
          4, sum(1 for _r, _s, c, _e in resn_rows if c == 'NO-SIGNAL'))
     case('the evidence cell travels out of the reader',
          4, len([1 for _r, _s, _c, e in resn_rows if e]))
+    # THE SHARED EMITTER'S OWN SHAPE, COPIED FROM A RUN OF IT RATHER THAN MADE UP: resn writes NO-SIGNAL in the status
+    # cell and the same word at the front of the evidence. The fixture above is the private copies' shape - MANUAL plus a
+    # prefix - and it has to keep reading as NO-SIGNAL, because those copies are still on the tree and every ledger
+    # written before the vocabulary moved is full of them. This one says the column and the class agree now.
+    RESN_ONE_COLUMN = (
+        '| Step | Feature | Result | Evidence |\n'
+        '| --- | --- | --- | --- |\n'
+        '| TERM-NOTICE | the terminal says why it did not connect | NO-SIGNAL | NO-SIGNAL: the notice never arrived '
+        '(app alive at row end: yes) |\n'
+    )
+    one = list(parse_rows(RESN_ONE_COLUMN))[0]
+    case('a row the shared emitter writes carries NO-SIGNAL in the status cell', 'NO-SIGNAL', one[1])
+    case('and the same word in its class, so the two columns agree', 'NO-SIGNAL', one[2])
     ok, ls = run('red:1', RESN)
     case('a red leg made only of resn rows is refused, not reported as no red', (False, True),
          (ok, 'NO-SIGNAL on a red leg' in '\n'.join(ls)))
