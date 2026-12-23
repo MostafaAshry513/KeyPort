@@ -23,3 +23,5 @@ step declarations	now claimed
 lib closure check	defined nowhere
 an entry gap and its script's allowance agree	names no cause token
 every helper can be broken (shard 2 of 4)	NEW      keycode_check.py
+plain emitter copies on a budget	the budget is behind
+evidence windows	the ratchet is behind
