@@ -30,8 +30,9 @@ import java.io.File
  * coordinates to tap. So the commit is made here, directly, on the real activity, and the assertion is a file the
  * shell would have written.
  *
- * Ctrl+Comma is NOT the way to open Settings from a terminal: MainActivity routes `TermAppChord.SETTINGS` to
- * `goFocus(Focus.EDITOR); openSettings()`, so focus leaves TERMINAL and the drop would come from the focus term. A
+ * Ctrl+Comma is NOT the way to open Settings from a terminal: it is `settings.open` in Keymap.SURFACE_SCOPED, so the
+ * terminal route runs it through the command table and the settings overlay is what the activity shows while the focus
+ * stays where it was. A
  * violating build (ownsFocus without `!showSettingsUi`) passed exactly that way, five drops and no file. The path that
  * reaches the guard is the activity bar's Settings button: tapped with the palette closed it sets showSettingsUi and
  * leaves focus on TERMINAL, so `!showSettingsUi` is the only term left to decide it.

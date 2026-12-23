@@ -2870,42 +2870,23 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             return true
         }
         if (focus == Focus.TERMINAL) {
-            // THE DEBUG KEYS THE BAND GIVES BACK, AND NOTHING ELSE. With the terminal as a band the editor is on screen
-            // beside it, so the debug keys have to reach the app even while the terminal has the focus - otherwise the
-            // band would exist and the debugger would still be unreachable, which is the defect it fixes. Measured on
-            // d9009139: with a band up, Ctrl+F5 started pdb and then two F9 presses logged `result=none` with no `bp
-            // line=` at all, because the session had moved the focus into the terminal.
+            // THE APP'S CHORDS COME FROM THE TABLE, NOT FROM A LIST OF KEYCODES IN THIS BRANCH.
             //
-            // IT IS A NAMED LIST, NOT A HOLE. F5, Ctrl+F5, F9, F11 and Shift+F11 mean nothing as terminal input - no
-            // shell reads them - and they are the whole keyboard vocabulary of a debugging session. Everything else the
-            // terminal keeps, including Ctrl+C and the app chords below, because a terminal is a text surface first. A
-            // focus change on open would cover this without a list and costs the user on every open; a list of five can
-            // be widened when a sixth is found, and a focus change cannot be taken back as cheaply.
-            if (event.action == KeyEvent.ACTION_DOWN && termBandDp > 0) when (event.keyCode) {
-                KeyEvent.KEYCODE_F5 -> {
-                    keyRan(if (event.isCtrlPressed) "debug.start" else "run.start")
-                    if (event.isCtrlPressed) debugCurrentFile() else runCurrentFile()
-                    return true
-                }
-                KeyEvent.KEYCODE_F9 -> { keyRan("debug.toggleBreakpoint"); toggleBreakpoint(); return true }
-                // F11 AND SHIFT+F11 ARE STEP AND RETURN IN A SESSION, and outside one they say so rather than doing
-                // nothing: pdbKey answers with the app's own sentence (pdb.notdebug), which is the same answer the editor
-                // gives these keys, so the two routes agree about a key that has nothing to step.
-                KeyEvent.KEYCODE_F11 -> {
-                    keyRan(if (event.isShiftPressed) "debug.return" else "debug.step")
-                    pdbKey(if (event.isShiftPressed) "r" else "s")
-                    return true
-                }
-            }
-            val ac = TermKeys.appChord(event.keyCode, event.isCtrlPressed, event.isShiftPressed, event.isAltPressed)
-            if (ac != null) {
-                if (event.action == KeyEvent.ACTION_DOWN) when (ac) {
-                    TermAppChord.COMMANDS -> openPalette(PalMode.COMMANDS)
-                    TermAppChord.GIT -> openPalette(PalMode.GIT)
-                    TermAppChord.EXPLORER -> focusTree()
-                    TermAppChord.SETTINGS -> { goFocus(Focus.EDITOR); openSettings() }
-                }
-                return true
+            // This route used to hold two hand-written lists: five debug keys when the band was up, and TermKeys.appChord's
+            // four chords, which together were the entire set of app chords a terminal would let through. Everything else a
+            // shell happened to share a key with died there, and it died silently: Ctrl+P in the terminal ran nothing, and
+            // the same silence was measured for Ctrl+Shift+P from the Git palette. A list of five can always be widened,
+            // which is exactly the problem - each widening was a new keycode case in a route that decides by keycode rather
+            // than by what the table says the chord is for.
+            //
+            // Keymap.SURFACE_SCOPED is that decision, written once beside the other scope, and ChordScope.surface reads it.
+            // The terminal keeps every chord a shell reads (Ctrl+C is SIGINT and stays with the PTY) and gives back the ones
+            // the app has reserved. runCmdId is the same runner the panel and tree routes use, so a chord that runs from a
+            // pane runs from here by the same path, and `keymap run=<id>` names it.
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                val chord = KeyBridge.input(event)?.toChord()?.toString()
+                val sid = if (chord == null) null else ChordScope.surface(true, chord, keymap.bindings)
+                if (sid != null) { keyRan(sid); runCmdId(sid); return true }
             }
         }
         if (focus == Focus.TERMINAL) {

@@ -42,15 +42,19 @@ class S7Test {
         assertNull(TermKeys.classify(KeyEvent.KEYCODE_PAGE_UP, false, false))
         assertNull(TermKeys.classify(KeyEvent.KEYCODE_PAGE_UP, true, true))
         assertNull(TermKeys.classify(KeyEvent.KEYCODE_W, true, false))
-        assertEquals(TermAppChord.COMMANDS, TermKeys.appChord(KeyEvent.KEYCODE_P, true, true, false))
-        assertEquals(TermAppChord.GIT, TermKeys.appChord(KeyEvent.KEYCODE_G, true, true, false))
-        assertEquals(TermAppChord.EXPLORER, TermKeys.appChord(KeyEvent.KEYCODE_E, true, true, false))
-        assertEquals(TermAppChord.SETTINGS, TermKeys.appChord(KeyEvent.KEYCODE_COMMA, true, false, false))
-        assertNull(TermKeys.appChord(KeyEvent.KEYCODE_P, true, false, false))
-        assertNull(TermKeys.appChord(KeyEvent.KEYCODE_P, false, true, false))
-        assertNull(TermKeys.appChord(KeyEvent.KEYCODE_P, true, true, true))
-        for (k in intArrayOf(KeyEvent.KEYCODE_F, KeyEvent.KEYCODE_M, KeyEvent.KEYCODE_V, KeyEvent.KEYCODE_C, KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_SPACE))
-            assertNull(TermKeys.appChord(k, true, true, false))
+        // THE APP CHORDS A TERMINAL GIVES BACK ARE THE TABLE'S NOW, NOT A KEYCODE LIST'S. The four that used to be answered
+        // here are still answered, and Ctrl+P is answered too - it is the chord that used to die in the terminal, and the
+        // example the state exists for. Ctrl+C and Ctrl+W are not: a shell reads them as SIGINT and kill-word.
+        assertEquals("palette.commands", ChordScope.surface(true, "ctrl+shift+p"))
+        assertEquals("git.status", ChordScope.surface(true, "ctrl+shift+g"))
+        assertEquals("view.explorerTree", ChordScope.surface(true, "ctrl+shift+e"))
+        assertEquals("settings.open", ChordScope.surface(true, "ctrl+,"))
+        assertEquals("palette.files", ChordScope.surface(true, "ctrl+p"))
+        assertEquals("debug.step", ChordScope.surface(true, "f11"))
+        assertNull(ChordScope.surface(true, "ctrl+c"))
+        assertNull(ChordScope.surface(true, "ctrl+w"))
+        assertNull(ChordScope.surface(true, "ctrl+shift+f"))
+        assertNull(ChordScope.surface(false, "ctrl+p"))
     }
 
     private fun key(code: Int, meta: Int = 0) = KeyEvent(0, 0, KeyEvent.ACTION_DOWN, code, 0, meta)

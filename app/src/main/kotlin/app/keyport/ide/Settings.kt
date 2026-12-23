@@ -335,7 +335,11 @@ data class KeySeq(val chords: List<KeyChord>) {
 
 // ------------------------------------------------------------------ keymap
 
-data class Binding(val seq: KeySeq, val command: String, val whenCtx: String? = null, val user: Boolean = false)
+// surface: this chord is answered by the app even while a text surface - the terminal - has the focus. It is a
+// SECOND AXIS, not a third value of whenCtx: F9 needs a caret (editor-scope) AND has to reach the debugger from
+// the terminal, so one field cannot say both.
+data class Binding(val seq: KeySeq, val command: String, val whenCtx: String? = null, val user: Boolean = false,
+                   val surface: Boolean = false)
 
 data class Conflict(val a: Binding, val b: Binding, val kind: Kind) {
     /** SAME = identical sequence & context; PREFIX = one sequence is a strict prefix of the other. */
@@ -364,6 +368,14 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
         fun globalCommand(chord: String, bindings: List<Binding> = DEFAULTS): String? =
             bindings.firstOrNull { it.whenCtx == null && !it.command.startsWith("-") && chordIs(it, chord) }?.command
 
+        /**
+         * THE COMMAND A CHORD RUNS FROM A TEXT SURFACE, or null when the surface keeps the chord. This is the table the
+         * terminal route reads, and it is the same one the palette and the panel read: a chord's membership is written
+         * once, in SURFACE_SCOPED.
+         */
+        fun surfaceCommand(chord: String, bindings: List<Binding> = DEFAULTS): String? =
+            bindings.firstOrNull { it.surface && !it.command.startsWith("-") && chordIs(it, chord) }?.command
+
         /** The command a single-chord [chord] is bound to, whatever its scope, or null when nothing binds it. */
         fun boundCommand(chord: String, bindings: List<Binding> = DEFAULTS): String? =
             bindings.firstOrNull { !it.command.startsWith("-") && chordIs(it, chord) }?.command
@@ -385,6 +397,25 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
          * generated table (tools/qa/keymap_defaults.txt, fourth column) and ChordScope both derive from it, and
          * gen_keymap_defaults.py parses it out of this file so there is no second copy to drift.
          */
+        /**
+         * THE CHORDS THE APP ANSWERS EVEN WHILE A TEXT SURFACE HAS THE FOCUS.
+         *
+         * A terminal is a text surface first, so it keeps what a shell reads: Ctrl+C is SIGINT, Ctrl+P is history-previous,
+         * Ctrl+W kills a word. But an app chord that a shell only happens to share a key with must still reach the app, or
+         * the palette dies the moment the terminal has the focus - which is exactly what happened: Ctrl+P and Ctrl+Shift+P
+         * did nothing in the terminal, and the same class of silence was measured for Ctrl+F5 and Ctrl+Shift+P from the Git
+         * palette. The terminal route reads THIS set instead of a hand-written list of keycodes.
+         *
+         * THE RULE FOR MEMBERSHIP, because the next person will otherwise add by symmetry: a chord belongs here when a shell
+         * or an editor has a meaning for it that the user would miss more than the app command. Ctrl+P is the example -
+         * VS Code's own shell-skip list names it for exactly this reason - and Ctrl+C is the counter-example: it stays with
+         * the shell. F5, F9 and F11 are here because no shell reads them.
+         */
+        val SURFACE_SCOPED: Set<String> = setOf(
+            "palette.files", "palette.commands", "git.status", "view.explorerTree", "settings.open",
+            "run.start", "debug.start", "debug.toggleBreakpoint", "debug.step", "debug.return",
+        )
+
         val EDITOR_SCOPED: Set<String> = setOf(
             "edit.selectNext", "edit.selectLine", "edit.toggleComment", "edit.deleteLine", "edit.duplicateLine",
             "edit.moveLineUp", "edit.moveLineDown", "edit.redo", "edit.indent", "edit.outdent", "find.replace",
@@ -435,6 +466,9 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
             // tools/qa/keymap_defaults.txt carries it as a generated fourth column - so the route and the row read one
             // table instead of two descriptions of one thing.
             .map { if (it.command in EDITOR_SCOPED) it.copy(whenCtx = "editorFocus") else it }
+            // THE SECOND AXIS, MARKED ON THE BINDING. A command in SURFACE_SCOPED is answered from the terminal too; see
+            // the set for the membership rule and for why this is not a value of whenCtx.
+            .map { if (it.command in SURFACE_SCOPED) it.copy(surface = true) else it }
 
         /**
          * User file: JSON array of {"key": "ctrl+k ctrl+x", "command": "foo.bar", "when": "editorFocus"}.
@@ -505,6 +539,17 @@ object ChordScope {
 
     fun route(focusIsPane: Boolean, chord: String, bindings: List<Binding> = Keymap.DEFAULTS): Route =
         if (focusIsPane && Keymap.globalCommand(chord, bindings) != null) Route.RUN_GLOBAL else Route.PANE_HANDLES
+
+    /**
+     * THE THIRD STATE: the command a chord runs when the focus is a TEXT SURFACE, or null when the surface keeps it.
+     *
+     * A pane with no caret and a text surface are different questions. The panel and the tree have nothing to type into, so
+     * a global chord is simply answered; the terminal types, so it keeps every chord a shell reads and gives back only the
+     * ones the app has reserved (Keymap.SURFACE_SCOPED). Ctrl+C therefore reaches the shell and Ctrl+P opens the palette,
+     * from the same table, with no list of keycodes in the route.
+     */
+    fun surface(focusIsSurface: Boolean, chord: String, bindings: List<Binding> = Keymap.DEFAULTS): String? =
+        if (focusIsSurface) Keymap.surfaceCommand(chord, bindings) else null
 }
 
 // ------------------------------------------------------------------ dispatcher

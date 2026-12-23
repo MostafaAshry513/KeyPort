@@ -163,21 +163,13 @@ object TermKeys {
         else -> null
     }
 
-    /**
-     * App chords that still work while the terminal has focus. Only chords no terminal program uses: Ctrl+Shift+F, M, Space, C, V and W
-     * stay the terminal's own (copy mode, paste, copy, close); plain Ctrl+letters are shell/readline keys and never leave the terminal.
-     */
-    fun appChord(keyCode: Int, ctrl: Boolean, shift: Boolean, alt: Boolean): TermAppChord? = when {
-        !ctrl || alt -> null
-        shift && keyCode == android.view.KeyEvent.KEYCODE_P -> TermAppChord.COMMANDS
-        shift && keyCode == android.view.KeyEvent.KEYCODE_G -> TermAppChord.GIT
-        shift && keyCode == android.view.KeyEvent.KEYCODE_E -> TermAppChord.EXPLORER
-        !shift && keyCode == android.view.KeyEvent.KEYCODE_COMMA -> TermAppChord.SETTINGS
-        else -> null
-    }
+    // APP CHORDS ARE NOT DECIDED HERE ANY MORE. This object used to carry `appChord`, a keycode list of the four chords a
+    // terminal would let through, and it was one of the two lists that made Ctrl+P and Ctrl+Shift+P die in the terminal:
+    // the route decided by keycode instead of by what the table says a chord is for. Keymap.SURFACE_SCOPED holds that
+    // decision now, ChordScope.surface reads it, and the route runs whatever command it names - so the four chords below
+    // are still answered, and so is every chord added to the set later, without a new case here.
 }
 
-enum class TermAppChord { COMMANDS, GIT, EXPLORER, SETTINGS }
 
 /**
  * Input typed before the shell is ready (it has not printed its prompt yet, so it has not set up the terminal) is held and sent in
