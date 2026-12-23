@@ -781,10 +781,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | HF4 | maestro/run_maestro.sh | 200 | asserting | - | - | F06 |
 | HF5 | qa_touch.sh | 755 | manual | - | LB | F06 |
 | HF6 | qa_touch.sh | 757 | asserting | - | LB | F08 |
-| IDENT-COMPLETE-CONTROL | md_ident_complete_rows.sh | 111 | asserting | - | - | F15 |
-| IDENT-COMPLETE-NAME | md_ident_complete_rows.sh | 100 | asserting | - | - | F15 |
-| IDENT-FIXTURE | md_ident_complete_rows.sh | 73 | asserting | - | DEV | F15 |
-| IDENT-PATH | md_ident_complete_rows.sh | 90 | asserting | - | DEV (proximity) | F15 |
+| IDENT-COMPLETE-CONTROL | md_ident_complete_rows.sh | 112 | asserting | - | - | F15 |
+| IDENT-COMPLETE-NAME | md_ident_complete_rows.sh | 101 | asserting | - | - | F15 |
+| IDENT-FIXTURE | md_ident_complete_rows.sh | 74 | asserting | - | DEV | F15 |
+| IDENT-PATH | md_ident_complete_rows.sh | 91 | asserting | - | DEV (proximity) | F15 |
 | IDENTITY | preview_scale.sh | 182 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 77 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 81 | asserting | - | - | - |
@@ -907,15 +907,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MB3-CLOSE | qa_touch.sh | 799 | asserting | - | - | F06 |
 | MB3-OPEN | qa_touch.sh | 794 | asserting | - | - | F06 |
 | MC-SCROLL | fold_mc_rows.sh | 259 | asserting | - | - | - |
-| MD-IMG-CONTROL | md_image_rows.sh | 177 | asserting | - | - | F16 |
-| MD-IMG-DRAWN | md_image_rows.sh | 181 | asserting | - | - | F16 |
-| MD-IMG-ESC | md_image_rows.sh | 203 | asserting | - | - | F16 |
-| MD-IMG-FIXTURE | md_image_rows.sh | 119 | asserting | - | MD_B | F16 |
-| MD-IMG-MISSING | md_image_rows.sh | 193 | asserting | - | - | F16 |
-| MD-LINK-CONTROL | md_link_rows.sh | 85 | asserting | - | DEV_MD (proximity) | F16 |
-| MD-LINK-FIXTURE | md_link_rows.sh | 67 | asserting | - | DEV_MD | F16 |
-| MD-LINK-OPENS | md_link_rows.sh | 93 | asserting | - | - | F16 |
-| MD-LINK-UNSUPPORTED | md_link_rows.sh | 100 | asserting | - | - | F16 |
+| MD-IMG-CONTROL | md_image_rows.sh | 178 | asserting | - | - | F16 |
+| MD-IMG-DRAWN | md_image_rows.sh | 182 | asserting | - | - | F16 |
+| MD-IMG-ESC | md_image_rows.sh | 204 | asserting | - | - | F16 |
+| MD-IMG-FIXTURE | md_image_rows.sh | 120 | asserting | - | MD_B | F16 |
+| MD-IMG-MISSING | md_image_rows.sh | 194 | asserting | - | - | F16 |
+| MD-LINK-CONTROL | md_link_rows.sh | 86 | asserting | - | DEV_MD (proximity) | F16 |
+| MD-LINK-FIXTURE | md_link_rows.sh | 68 | asserting | - | DEV_MD | F16 |
+| MD-LINK-OPENS | md_link_rows.sh | 94 | asserting | - | - | F16 |
+| MD-LINK-UNSUPPORTED | md_link_rows.sh | 101 | asserting | - | - | F16 |
 | MD-SNIPPET-CONTROL | md_snippet_rows.sh | 215 | asserting | - | - | F15 |
 | MD-SNIPPET-CONTROL | md_snippet_rows.sh | 221 | asserting | - | - | F15 |
 | MD-SNIPPET-CONTROL | md_snippet_rows.sh | 224 | manual | - | - | F15 |
@@ -941,18 +941,18 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 278 | asserting | - | PY_ITEMS | F15 |
 | MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 280 | asserting | - | PY_ITEMS (proximity) | F15 |
 | MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 284 | manual | - | PY_ITEMS (proximity) | F15 |
-| MD-TASK-BOX | md_task_rows.sh | 117 | manual | - | - | F16 |
-| MD-TASK-BOX | md_task_rows.sh | 119 | asserting | - | - | F16 |
-| MD-TASK-FIXTURE | md_task_rows.sh | 73 | asserting | - | DEV_MD | F16 |
-| MD-TASK-NEST | md_task_rows.sh | 127 | manual | - | - | F16 |
-| MD-TASK-NEST | md_task_rows.sh | 131 | asserting | - | - | F16 |
-| MD-TASK-NEST | md_task_rows.sh | 134 | asserting | - | - | F16 |
-| MD-TASK-OPEN | md_task_rows.sh | 108 | asserting | - | - | F16 |
-| MD-TASK-TICK | md_task_rows.sh | 162 | manual | - | - | F16 |
-| MD-TASK-TICK | md_task_rows.sh | 164 | manual | - | - | F16 |
-| MD-TASK-TICK | md_task_rows.sh | 166 | asserting | - | - | F16 |
-| MD-TASK-TICK-PANE | md_task_rows.sh | 154 | manual | - | - | F16 |
-| MD-TASK-TICK-PANE | md_task_rows.sh | 156 | asserting | - | - | F16 |
+| MD-TASK-BOX | md_task_rows.sh | 118 | manual | - | - | F16 |
+| MD-TASK-BOX | md_task_rows.sh | 120 | asserting | - | - | F16 |
+| MD-TASK-FIXTURE | md_task_rows.sh | 74 | asserting | - | DEV_MD | F16 |
+| MD-TASK-NEST | md_task_rows.sh | 128 | manual | - | - | F16 |
+| MD-TASK-NEST | md_task_rows.sh | 132 | asserting | - | - | F16 |
+| MD-TASK-NEST | md_task_rows.sh | 135 | asserting | - | - | F16 |
+| MD-TASK-OPEN | md_task_rows.sh | 109 | asserting | - | - | F16 |
+| MD-TASK-TICK | md_task_rows.sh | 163 | manual | - | - | F16 |
+| MD-TASK-TICK | md_task_rows.sh | 165 | manual | - | - | F16 |
+| MD-TASK-TICK | md_task_rows.sh | 167 | asserting | - | - | F16 |
+| MD-TASK-TICK-PANE | md_task_rows.sh | 155 | manual | - | - | F16 |
+| MD-TASK-TICK-PANE | md_task_rows.sh | 157 | asserting | - | - | F16 |
 | NAV1 | qa_touch.sh | 809 | asserting | - | P3 | - |
 | NAV2 | qa_touch.sh | 839 | asserting | - | - | - |
 | NAV2 | qa_touch.sh | 841 | manual | - | NAV2NODES | - |
