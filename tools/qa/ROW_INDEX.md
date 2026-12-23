@@ -640,15 +640,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | FOLD8 | fold_rows.sh | 294 | asserting | - | - | R13 |
 | FOLD9 | fold_rows.sh | 299 | asserting | - | - | R13 |
 | FR-MC | fold_mc_rows.sh | 285 | asserting | - | - | - |
-| G0 | qa_guest2.sh | 78 | asserting | - | - | - |
-| G0 | qa_guest2.sh | 79 | asserting | - | - | - |
-| G0b | qa_guest2.sh | 83 | asserting | - | - | - |
-| G1 | qa_guest2.sh | 102 | asserting | - | - | - |
-| G1b | qa_guest2.sh | 107 | asserting | - | - | - |
-| G2 | qa_guest2.sh | 113 | asserting | - | - | - |
-| G2 | qa_guest2.sh | 115 | asserting | - | - | - |
-| G3 | qa_guest2.sh | 123 | asserting | - | - | - |
-| G4 | qa_guest2.sh | 134 | asserting | - | - | - |
+| G0 | qa_guest2.sh | 83 | asserting | - | - | - |
+| G0 | qa_guest2.sh | 84 | asserting | - | - | - |
+| G0b | qa_guest2.sh | 88 | asserting | - | - | - |
+| G1 | qa_guest2.sh | 107 | asserting | - | - | - |
+| G1b | qa_guest2.sh | 112 | asserting | - | - | - |
+| G2 | qa_guest2.sh | 118 | asserting | - | - | - |
+| G2 | qa_guest2.sh | 120 | asserting | - | - | - |
+| G3 | qa_guest2.sh | 128 | asserting | - | - | - |
+| G4 | qa_guest2.sh | 172 | asserting | - | - | - |
 | GAP-APK-ABI | gap_rows.sh | 306 | asserting | - | FD2 (proximity) | - |
 | GAP-APK-ABI | gap_rows.sh | 308 | manual | - | FD2 (proximity) | - |
 | GAP-FLING | gap_rows.sh | 183 | manual | - | FL | - |

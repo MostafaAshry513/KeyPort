@@ -20,6 +20,11 @@ hdump() { dump_of $HOST "$1"; }
 gdump() { dump_of $GUEST "$1"; }
 hshot() { had exec-out screencap -p > "$OUT/$1.png"; }
 gshot() { gad exec-out screencap -p > "$OUT/$1.png"; }
+# A SCREENSHOT THAT EXISTS IS NOT A SCREENSHOT THAT SHOWS ANYTHING. The redirection above creates the file even when
+# screencap fails, and G4 used to pass on `[ -f guest-mirror-after.png ]` alone - a verdict that a file the harness wrote
+# itself satisfies, on a device where the mirror never worked. These return non-zero when the image is empty or too small
+# to be a screen, so the row can say the guest could not be read instead of saying the product worked.
+gshot_ok() { gad exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; [ -s "$OUT/$1.png" ] && [ "$(wc -c < "$OUT/$1.png")" -gt 1024 ]; }
 # tap the first node on DEV whose text or content-desc matches the regex in $2 (host or guest)
 tapt() {
   local dev=$1 name=$2 pat=$3
@@ -123,15 +128,48 @@ had shell run-as $PKG ls files/kpg3 >/dev/null 2>&1
 r G3 "guest keystrokes run in the host shell" $([ $? = 0 ] && echo PASS || echo FAIL) "host /sdcard/kp_guest_g3 after typing 'touch /data/data/app.keyport.ide/files/kpg3' on the guest"
 gshot guest-terminal
 
+# THE DECISION IS A FUNCTION SO IT CAN BE PROVED WITHOUT A DEVICE. Each branch is a fact read from a screen or from the
+# bytes screencap wrote: no Project control on the panel, no guest image, no change on the host, or no change on the guest.
+# It prints "<verdict>|<evidence>" and the row prints exactly that, so the four cases can be exercised by hand.
+g4_verdict() { # proj_missing guest_before_failed guest_after_failed t0 t1 identical bb ba dev_missing
+  local proj=$1 gb=$2 ga=$3 t0=$4 t1=$5 same=$6 bb=$7 ba=$8 dev=$9
+  local shot="guest-mirror-before.png ${bb}B, guest-mirror-after.png ${ba}B; host tabs $t0 -> $t1"
+  if [ "$proj" = 1 ]; then
+    printf 'NO-SIGNAL|the Devices panel carried no Project control to tap (host-project.xml), so the mode this row is about was never entered; %s' "$shot"; return
+  fi
+  if [ "$gb" = 1 ] || [ "$ga" = 1 ]; then
+    printf 'NO-SIGNAL|the guest'"'"'s own screen could not be captured (screencap wrote %sB before and %sB after), so the mirror was not read; %s' "$bb" "$ba" "$shot"; return
+  fi
+  if [ "$t1" -le "$t0" ]; then
+    printf 'NO-SIGNAL|Ctrl+N added no tab on the host (%s -> %s), so the host screen had nothing new to mirror; %s' "$t0" "$t1" "$shot"; return
+  fi
+  if [ "$same" = 1 ]; then
+    printf 'FAIL|the host gained a tab (%s -> %s) and the guest'"'"'s screen is byte-identical before and after, so the host screen did not reach it; %s' "$t0" "$t1" "$shot"; return
+  fi
+  printf 'PASS|the host gained a tab (%s -> %s) and the guest'"'"'s screen changed with it (images differ, %sB -> %sB); the mode itself is asserted only by the Project control having been on the panel and tapped (Devices tap missed: %s); %s' "$t0" "$t1" "$bb" "$ba" "$dev" "$shot"
+}
+
 # ---- G4: Project mode, the host screen reaches the guest and guest keys drive the host
-tapt $HOST host-devices2 '^Devices$' || true
-tapt $HOST host-project 'Project' || true
+# THE ROW MEASURES THE MIRROR UPDATING, NOT THE EXISTENCE OF A FILE. It used to pass on `[ -f guest-mirror-after.png ]`,
+# which the shell's own redirection satisfies whether or not screencap produced an image, and whether or not the Project
+# tap landed - so it would have passed on a device where the mirror never worked. Three facts now decide it, each of them
+# read from the screen rather than from a filename: the Project control was on the panel and was tapped, the host screen
+# changed, and the guest's own screen changed with it.
+DEV_TAP=0; PROJ_TAP=0
+tapt $HOST host-devices2 '^Devices$' || DEV_TAP=1
+tapt $HOST host-project 'Project' || PROJ_TAP=1
 sleep 4
-hdump host-before; gdump guest-mirror-before; gshot guest-mirror-before
+hdump host-before; gdump guest-mirror-before
+GB=0; gshot_ok guest-mirror-before || GB=1
 had shell input keycombination 113 42 >/dev/null 2>&1   # Ctrl+N on the host: a new tab appears
-sleep 3; hdump host-after; gshot guest-mirror-after
-T0=$(grep -c 'untitled' "$OUT/host-before.xml"); T1=$(grep -c 'untitled' "$OUT/host-after.xml")
-r G4 "host screen reaches the guest in Project mode" $([ -f "$OUT/guest-mirror-after.png" ] && echo PASS || echo FAIL) "guest-mirror-after.png (judge the mirrored screen); host tabs $T0 -> $T1"
+sleep 3; hdump host-after
+GA=0; gshot_ok guest-mirror-after || GA=1
+T0=$(grep -c 'untitled' "$OUT/host-before.xml" 2>/dev/null || echo 0); T1=$(grep -c 'untitled' "$OUT/host-after.xml" 2>/dev/null || echo 0)
+BB=$(wc -c < "$OUT/guest-mirror-before.png" 2>/dev/null || echo 0); BA=$(wc -c < "$OUT/guest-mirror-after.png" 2>/dev/null || echo 0)
+G4_SHOT="guest-mirror-before.png ${BB}B, guest-mirror-after.png ${BA}B; host tabs $T0 -> $T1"
+SAME=1; cmp -s "$OUT/guest-mirror-before.png" "$OUT/guest-mirror-after.png" || SAME=0
+G4_V=$(g4_verdict "$PROJ_TAP" "$GB" "$GA" "$T0" "$T1" "$SAME" "$BB" "$BA" "$DEV_TAP")
+r G4 "host screen reaches the guest in Project mode" "${G4_V%%|*}" "${G4_V#*|}"
 
 gad shell am force-stop $PKG >/dev/null 2>&1
 adb -s $GUEST emu kill >/dev/null 2>&1
