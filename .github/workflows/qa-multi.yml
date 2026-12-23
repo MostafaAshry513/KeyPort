@@ -618,6 +618,10 @@ jobs:
       # THE NAME SAYS WHAT THE STEP DOES. It reds on four events, not one: no ledger, zero rows, a FAIL row, and a
       # ledger whose every row is NO-SIGNAL. The old name promised only the third, so a reader who saw this step red
       # on an all-NO-SIGNAL ledger concluded the gate was hunting the wrong condition - while the gate was right.
+      # AND THE ANNOTATION CARRIES THE BRANCH. The name is static, so a reader who sees this step red still cannot tell
+      # WHICH of those events fired without opening the log; each branch emits its own ::error:: sentence onto the run
+      # page, naming the condition and the number it fired on. A red step whose sentence is the same for five different
+      # causes is a step that teaches its reader to guess.
       - name: The row gate - something was measured, and none of it failed
         if: always()
         run: |
@@ -636,13 +640,13 @@ jobs:
                 # THE ACTION'S OWN SCRIPT IS THE ROW SCRIPT, so a failed emulator step is one of two events and this gate
                 # cannot tell which from here: the AVD never booted, or the script started and died before it wrote
                 # results.md. Both are named rather than the likelier one asserted.
-                echo "no emulator or no ledger: the emulator step failed. Either the AVD system image did not finish and ${{ matrix.script }} never started, or it started and died before writing results.md - this gate cannot tell which from here. Both are harness-side, not a product verdict, and both are a red here." ;;
+                echo "::error::no emulator or no ledger: the emulator step failed. Either the AVD system image did not finish and ${{ matrix.script }} never started, or it started and died before writing results.md - this gate cannot tell which from here. Both are harness-side, not a product verdict, and both are a red here." ;;
               skipped|cancelled)
-                echo "no emulator: the emulator step was ${{ steps.emulator.outcome }}, so nothing ran and ${{ matrix.script }} never started - no row exists and this is a red, not an empty pass." ;;
+                echo "::error::no emulator: the emulator step was ${{ steps.emulator.outcome }}, so nothing ran and ${{ matrix.script }} never started - no row exists and this is a red, not an empty pass." ;;
               success)
-                echo "the script ran and wrote no results: ${{ matrix.script }} exited with split-out/results.md absent, which is a red, not a pass" ;;
+                echo "::error::the script ran and wrote no results: ${{ matrix.script }} exited with split-out/results.md absent, which is a red, not a pass" ;;
               *)
-                echo "no emulator: the emulator step ended '${{ steps.emulator.outcome }}', which is not a state this gate knows, so nothing here says whether a row was measured - a red, not a pass." ;;
+                echo "::error::no emulator: the emulator step ended '${{ steps.emulator.outcome }}', which is not a state this gate knows, so nothing here says whether a row was measured - a red, not a pass." ;;
             esac
             exit 1
           fi
@@ -654,12 +658,12 @@ jobs:
           fails=$(grep -c '| FAIL |' "$f" || true)
           echo "$f: $total row(s) written, $fails FAIL"
           if [ "$total" = 0 ]; then
-            echo "the arm stopped before it wrote any row: $f carries its header and nothing else, so this job measured nothing - its dumps, logcat and f12-probe-window.txt are in the multi- artifact"
+            echo "::error::the arm stopped before it wrote any row: $f carries its header and nothing else, so this job measured nothing - its dumps, logcat and f12-probe-window.txt are in the multi- artifact"
             exit 1
           fi
           if [ "$fails" != 0 ]; then
             grep '| FAIL |' "$f"
-            echo "this job is red because its rows are red: the row gate and the job colour agree"
+            echo "::error::this job is red because its rows are red: the row gate and the job colour agree"
             exit 1
           fi
           # A LEDGER WITH ROWS AND NO PASS ROW MEASURED NOTHING, AND IT IS A RED HERE. A script refused before it reached
@@ -672,7 +676,7 @@ jobs:
           echo "$f: $passes PASS row(s)"
           if [ "$passes" = 0 ]; then
             grep '^| ' "$f" | grep -v -e '^| Step |' -e '^| --- |'
-            echo "0 PASS row(s): every row in this ledger measured nothing"
+            echo "::error::0 PASS row(s): every row in this ledger measured nothing"
             exit 1
           fi
           # And the population: a job that wrote fewer rows than its script declares measured less than it claims.
