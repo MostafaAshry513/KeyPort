@@ -112,6 +112,15 @@ TARGETS = {
     # reads the predicate and nothing else - a check whose decision is a `return 1 if x else 0` at the bottom of main()
     # cannot be audited by this operator at all. The count is 0 for each because the self-test's cases reach these
     # through findings()/run()/main() rather than calling them; the harness reads only the name.
+    # THE TWO THE HARNESS CANNOT REACH, named here rather than declared, each measured rather than assumed:
+    #   first_of_many_check.py  no invertible comparison anywhere outside self_test - scan(), main() and doc_lines()
+    #                           all report "no invertible comparison inside the declared helper", so a declaration
+    #                           would only prove its fixtures, which is the one thing the fixtures already prove.
+    #   verdict_expr_check.py   main() DOES flip, and declaring it reds three shards with "declares a subject this
+    #                           walk never visits": the walk does not carry the file, so there is nowhere for the
+    #                           declaration to be exercised. A check the mutation walk never visits is the same class
+    #                           as a check the gate never runs, one level down, and it is a finding rather than a gap
+    #                           this file can close.
     'cell_form_check.py':           ('is_listed', 0),
     'baseline_write_check.py':      ('baseline_moved', 0),
     'keycode_check.py':             ('debt_moved', 0),
@@ -178,7 +187,8 @@ TARGETS = {
     'control_legs_check.py':        ('check', 6),
     'control_matrix.py':            ('check', 7),
     'doc_citations.py':             ('check_doc', 11),
-    'dump_anchor_lint.py':          ('run', 2),
+    # run() has no invertible comparison; violations_in() is what finds them, and it flips.
+    'dump_anchor_lint.py':          ('violations_in', 0),
     # The ratchet's own decision is the helper this self-test drives: every case asks verdict() whether a
     # duration sits within the factor of its baseline, so inverting that comparison has to red the fixture.
     'emit_cost_check.py':           ('verdict', 6),
@@ -201,7 +211,10 @@ TARGETS = {
     # the cell's own text, and the case that proves the run publishes what the command prints goes red.
     'evidence_product_name_lint.py': ('strip_substitutions', 8),
     'gate_entry_check.py':          ('sources_hash', 3),
-    'helper_defs_check.py':         ('scan', 3),
+    # scan() has no invertible comparison, so the declaration that stood here could never be exercised: the harness
+    # said so in its own words, "no invertible comparison inside the declared helper scan()". defs_of() is the function
+    # that finds the definitions, which is what this check's answer turns on, and it flips.
+    'helper_defs_check.py':         ('defs_of', 0),
     'host_all.py':                  ('run_checks', 1),
     'hotenc_bytes.py':              ('check_file', 4),
     # The lint that found 198 line counts over single-line dumps. Its self-test drives findings_in() four times - the
@@ -212,7 +225,8 @@ TARGETS = {
     # table, so breaking that parse has to red the fixture. Its self-test also had to learn to red at all - it returned
     # 0 when exactly one case failed, so no flip could be seen through its exit status.
     'ledger_from_artifacts.py':     ('rows_from_results', 1),
-    'manual_guard.py':              ('manual_ids', 1),
+    # manual_ids() has no invertible comparison; defects() is the function whose answer the check is, and it flips.
+    'manual_guard.py':              ('defects', 0),
     'matrix_counts.py':             ('blessed', 1),
     'mutation_harness.py':          ('run', 2),
     'palcmd_check.py':              ('load_weights', 1),
@@ -249,7 +263,9 @@ TARGETS = {
     # The guard is the predicate the fixtures judge: breaking it reports a guarded site as a finding, which the
     # 'guarded_by_s' fixture refuses. One call per reading it sees, so no fixed count is claimed.
     'verdict_reading_guard_check.py': ('_guarded', 0),
-    'unassigned_reads_check.py':    ('scan', 11),
+    # scan() has no invertible comparison; reads() is the reading the check is, and it flips.
+    'unassigned_reads_check.py':    ('reads', 0),
+    'fresh_def_lint.py':            ('scan', 0),
     # The reason test is what makes an exemption honest: inverted, a rule with no reason counts as a rule and the
     # 'rule_without_a_reason' fixture reds.
     'orphan_check_check.py':        ('rules', 0),
