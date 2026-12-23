@@ -60,6 +60,10 @@ USAGE  read by mutation_harness.py --helper
 TARGETS = {
     # ---- python: the helper its self_test calls most, and how many times the self_test calls it
     'aggregate_counts.py':          ('aggregate', 10),
+    'arm_manifest_check.py':        ('check', 3),
+    # check() is where every manifest verdict is decided - the four `bad.append` branches and the 'unused' early
+    # continue - so inverting one of its comparisons makes the self-test's own manifests disagree and the subject
+    # reds. Counted by call: self_test() enters it three times (two fixture manifests and the complete one).
     # A NEW HELPER ARRIVES WITHOUT A DECLARATION UNLESS THE SAME EDIT ADDS IT - three today, so the rule is written here
     # rather than remembered: if you add a checker, add its target in the same patch. run_commit.py's whole decision is
     # resolve(): (commit, exit code) for one run's answer, and the comparison is `sha != ""`. Inverted, an answer naming

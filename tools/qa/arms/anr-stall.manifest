@@ -1,0 +1,215 @@
+# THE ANR ARM, ELEMENT BY ELEMENT. Every definition in the monolith gets a decision here, because a manifest
+# derived from what the arm references cannot catch the case it exists for: a guard dropped together with its use
+# leaves no reference behind, so it would never appear in a list built from the arm. "need" says an arm of this
+# kind needs it; "unused" says it does not, with what it is. The checker refuses a monolith definition with no
+# line here, and refuses a "need" that is missing or unreferenced, and an "unused" that the arm does reference.
+# arm: tools/qa/anr_stall_cell.sh
+# monolith: tools/qa/run_f01_f22.sh
+need   const ADB                        lib/dump.inc.sh                    | the device binary every call in the cell goes through, defaulted once so the name is never empty
+need   const APK                        anr_stall_cell.sh                  | the build under test: the cell installs what it is given and reads nothing else
+unused const DEVROOT                    -                                  | a row-local value inside a row this cell does not run
+unused const LCPID                      -                                  | a row-local value inside a row this cell does not run
+unused const CTRL                       -                                  | the cell drives the load through monkey at a fixed seed, not through chords: the keycode constants belong to the row arms that type, and no line of this cell chords
+need   const ROWLOG                     lib/row_window.inc.sh              | the log length at the end of the previous row, which is where this row window starts
+unused const ANR_FROZEN                 -                                  | the cell's watch keeps its own verdict in CELL_VERDICT and its sentence in CELL_REASON, which is what cell.env carries; this flag belongs to the monolith's own ANR rows
+unused const OVERLAY_UP                 -                                  | the welcome overlay is dismissed inside lib/ready.inc.sh fresh(), which the cell sources and calls: the monolith copy of that sentence is its own, and a cell carrying it too would report the same precondition twice
+unused const ABI                        -                                  | a row-local reading inside a row this cell does not run
+unused const NT0                        -                                  | a row-local reading inside a row this cell does not run
+unused const FNT                        -                                  | a row-local value inside a row this cell does not run
+unused const TEPID                      -                                  | a row-local value inside a row this cell does not run
+unused const FNT                        -                                  | a row-local reading inside a row this cell does not run
+unused const RQ1                        -                                  | a row-local reading inside a row this cell does not run
+unused const RQ2                        -                                  | a row-local reading inside a row this cell does not run
+unused const RQT                        -                                  | a row-local reading inside a row this cell does not run
+unused const TQ1                        -                                  | a row-local reading inside a row this cell does not run
+unused const TQ2                        -                                  | a row-local reading inside a row this cell does not run
+unused const PUB                        -                                  | a row-local reading inside a row this cell does not run
+unused const SSHF                       -                                  | a row-local value inside a row this cell does not run
+unused const SSH_SETUP                  -                                  | a row-local value inside a row this cell does not run
+unused const T17                        -                                  | a row-local reading inside a row this cell does not run
+unused const HTN                        -                                  | a row-local reading inside a row this cell does not run
+unused const T0T                        -                                  | a row-local reading inside a row this cell does not run
+unused const WD7                        -                                  | a row-local reading inside a row this cell does not run
+unused const RDY                        -                                  | a row-local reading inside a row this cell does not run
+unused const PROBES                     -                                  | a row-local value inside a row this cell does not run
+unused const TCOSTT                     -                                  | a row-local value inside a row this cell does not run
+unused const TMIR                       -                                  | a row-local reading inside a row this cell does not run
+unused const TTV                        -                                  | a row-local reading inside a row this cell does not run
+unused const TAW                        -                                  | a row-local reading inside a row this cell does not run
+unused const SAF_REASON                 -                                  | a row-local value inside a row this cell does not run
+unused const SAF_REVEAL_WHY             -                                  | a row-local value inside a row this cell does not run
+unused const SAF_SWIPES                 -                                  | a row-local value inside a row this cell does not run
+unused const SAF_TAPPED                 -                                  | a row-local value inside a row this cell does not run
+unused const SAF_DUMPFAIL               -                                  | a row-local value inside a row this cell does not run
+unused const SAF_OPEN_FAIL              -                                  | a row-local value inside a row this cell does not run
+unused const CH_SEEN                    -                                  | a row-local value inside a row this cell does not run
+unused const CH_WHY                     -                                  | a row-local value inside a row this cell does not run
+unused const LF_SRC                     -                                  | a row-local reading inside a row this cell does not run
+unused const WMB                        -                                  | a row-local reading inside a row this cell does not run
+unused const OPEN12                     -                                  | a row-local value inside a row this cell does not run
+unused const SIG                        -                                  | a row-local reading inside a row this cell does not run
+unused const TAB                        -                                  | a row-local reading inside a row this cell does not run
+unused const BYTES                      -                                  | a row-local reading inside a row this cell does not run
+unused const BARE                       -                                  | a row-local reading inside a row this cell does not run
+unused const GTNOSIG                    -                                  | a row-local value inside a row this cell does not run
+unused const TRNOSIG                    -                                  | a row-local reading inside a row this cell does not run
+unused const PGNOSIG                    -                                  | a row-local value inside a row this cell does not run
+unused const PANEL                      -                                  | a row-local value inside a row this cell does not run
+unused const F14W                       -                                  | a row-local reading inside a row this cell does not run
+unused const EDT85                      -                                  | a row-local reading inside a row this cell does not run
+unused const EDT86                      -                                  | a row-local reading inside a row this cell does not run
+unused const OSYM                       -                                  | a row-local reading inside a row this cell does not run
+unused const OFPNOSIG                   -                                  | a row-local value inside a row this cell does not run
+unused const GLN                        -                                  | a row-local reading inside a row this cell does not run
+unused const GTR                        -                                  | a row-local reading inside a row this cell does not run
+unused const GST                        -                                  | a row-local reading inside a row this cell does not run
+unused const TRN                        -                                  | a row-local reading inside a row this cell does not run
+unused const SC_MARK                    -                                  | a row-local reading inside a row this cell does not run
+unused const SC_SEEN                    -                                  | a row-local value inside a row this cell does not run
+unused const MODE_PASS                  -                                  | a row-local value inside a row this cell does not run
+unused const ANRC0                      -                                  | a row-local reading inside a row this cell does not run
+unused const TF0                        -                                  | a row-local reading inside a row this cell does not run
+unused const TF1                        -                                  | a row-local reading inside a row this cell does not run
+unused const FBAR                       -                                  | a row-local reading inside a row this cell does not run
+unused const FBC                        -                                  | a row-local reading inside a row this cell does not run
+unused const ANRC1                      -                                  | a row-local reading inside a row this cell does not run
+unused const ANRD                       -                                  | a row-local reading inside a row this cell does not run
+unused const VFPRE                      -                                  | a row-local reading inside a row this cell does not run
+unused const VFBAR                      -                                  | a row-local reading inside a row this cell does not run
+unused const VFST                       -                                  | a row-local reading inside a row this cell does not run
+unused const VFWANT                     -                                  | a row-local reading inside a row this cell does not run
+unused const VTLST                      -                                  | a row-local reading inside a row this cell does not run
+unused const RFOPEN                     -                                  | a row-local value inside a row this cell does not run
+unused const RFCH                       -                                  | a row-local reading inside a row this cell does not run
+unused const RFB                        -                                  | a row-local reading inside a row this cell does not run
+unused const RO1                        -                                  | a row-local reading inside a row this cell does not run
+unused const RO2                        -                                  | a row-local reading inside a row this cell does not run
+unused const RFB                        -                                  | a row-local reading inside a row this cell does not run
+unused const SAF12                      -                                  | a row-local value inside a row this cell does not run
+unused const FOLDER_STOP                -                                  | a row-local value inside a row this cell does not run
+unused const REF                        -                                  | a row-local reading inside a row this cell does not run
+unused const PROJ                       -                                  | a row-local reading inside a row this cell does not run
+unused const FOLDER_OK                  -                                  | a row-local value inside a row this cell does not run
+unused const KBN                        -                                  | a row-local reading inside a row this cell does not run
+unused const TREE_ROW                   -                                  | a row-local value inside a row this cell does not run
+unused const TREE_ROW                   -                                  | a row-local value inside a row this cell does not run
+unused const P5T                        -                                  | a row-local reading inside a row this cell does not run
+unused const ANR_PRE                    -                                  | a row-local reading inside a row this cell does not run
+unused const WINDOW_WHY                 -                                  | a row-local value inside a row this cell does not run
+unused const WINDOW_OK                  -                                  | a row-local value inside a row this cell does not run
+unused const ANR_BASE                   -                                  | a row-local reading inside a row this cell does not run
+unused const ANR_POST                   -                                  | a row-local reading inside a row this cell does not run
+unused const SEED                       -                                  | a row-local reading inside a row this cell does not run
+unused const ANRW                       -                                  | a row-local value inside a row this cell does not run
+unused const INJ                        -                                  | a row-local reading inside a row this cell does not run
+unused const MCR                        -                                  | a row-local reading inside a row this cell does not run
+unused const MRM                        -                                  | a row-local value inside a row this cell does not run
+unused const WINDOW_NOTE                -                                  | a row-local value inside a row this cell does not run
+unused const PS_END                     -                                  | a row-local reading inside a row this cell does not run
+unused const PID_END                    -                                  | a row-local reading inside a row this cell does not run
+unused const PIDS                       -                                  | a row-local value inside a row this cell does not run
+unused const ANR_PRE2                   -                                  | a row-local reading inside a row this cell does not run
+unused const ANR_CC                     -                                  | a row-local reading inside a row this cell does not run
+unused const INJC                       -                                  | a row-local reading inside a row this cell does not run
+unused const SEEDC                      -                                  | a row-local reading inside a row this cell does not run
+unused const ATC                        -                                  | a row-local reading inside a row this cell does not run
+unused const TRSC                       -                                  | a row-local value inside a row this cell does not run
+unused const SAMPLES                    -                                  | a row-local value inside a row this cell does not run
+unused const SAMPLE_LOG                 -                                  | a row-local value inside a row this cell does not run
+unused const SPID                       -                                  | a row-local reading inside a row this cell does not run
+unused const MKPID                      -                                  | a row-local value inside a row this cell does not run
+unused const ANR_P2                     -                                  | a row-local reading inside a row this cell does not run
+unused const INJS                       -                                  | a row-local reading inside a row this cell does not run
+unused const SEEDS                      -                                  | a row-local reading inside a row this cell does not run
+unused const ATS                        -                                  | a row-local reading inside a row this cell does not run
+unused const TRS                        -                                  | a row-local value inside a row this cell does not run
+unused const PASSNOTE                   -                                  | a row-local value inside a row this cell does not run
+unused const ANRROW                     -                                  | a row-local value inside a row this cell does not run
+unused const ANRROW                     -                                  | a row-local value inside a row this cell does not run
+unused const ANRROW                     -                                  | a row-local value inside a row this cell does not run
+unused const ANRROW                     -                                  | a row-local value inside a row this cell does not run
+unused const ANRROW                     -                                  | a row-local value inside a row this cell does not run
+unused const ANRROW                     -                                  | a row-local value inside a row this cell does not run
+unused func  ctrl                       -                                  | unused: lib/ready.inc.sh is sourced for fresh(), and edready() - the only caller of ctrl - is never called on this arm path, so the name is not needed here; a note for that lib owner rather than a defect against the arm
+unused func  cshift                     -                                  | a row helper this cell does not call
+unused func  calt                       -                                  | a row helper this cell does not call
+unused func  alt                        -                                  | a row helper this cell does not call
+unused func  key                        -                                  | a row helper this cell does not call
+unused func  txt                        -                                  | the cell reads its dumps through texts() and tapt(), the two it defines; this helper belongs to the row arms that type into the editor
+unused func  line                       -                                  | a row helper this cell does not call
+unused func  shot                       -                                  | a row helper this cell does not call
+need   func  texts                      anr_stall_cell.sh                  | a helper the cell calls while it builds and drives the load
+unused func  term_text                  -                                  | a row helper this cell does not call
+unused func  term_out_line              -                                  | a row helper this cell does not call
+unused func  tmark                      -                                  | a row helper this cell does not call
+unused func  tlog                       -                                  | a row helper this cell does not call
+unused func  tlines                     -                                  | a row helper this cell does not call
+unused func  appfiles                   -                                  | a row helper this cell does not call
+unused func  marker_rm                  -                                  | a row helper this cell does not call
+unused func  marker_read                -                                  | a row helper this cell does not call
+unused func  status                     -                                  | unused: reached only through col(), which edready() calls, and this arm never calls edready(); the lib header says the calling script must provide status, and this one does not need to because it never takes that path
+unused func  editor_text                -                                  | a row helper this cell does not call
+unused func  alive                      -                                  | defined in this cell and never called: dead here today, recorded rather than deleted because the ANR watch and the dump reader both used to route through it
+unused func  sha                        -                                  | a row helper this cell does not call
+unused func  app_pids                   -                                  | a row helper this cell does not call
+unused func  app_fatal                  -                                  | a row helper this cell does not call
+unused func  f20tab_hotexit_ok          -                                  | a row helper this cell does not call
+unused func  res                        -                                  | a row helper this cell does not call
+unused func  resm                       -                                  | a row helper this cell does not call
+unused func  resrem                     -                                  | a row helper this cell does not call
+unused func  setting_value              -                                  | a row helper this cell does not call
+unused func  folder_why                 -                                  | a row helper this cell does not call
+unused func  folder_gate                -                                  | a row helper this cell does not call
+unused func  anr_capture_once           -                                  | unused: optional by design - the arm asks whether it exists and handles both answers
+unused func  anr_trace_row              -                                  | a row helper this cell does not call
+unused func  anr_pid                    -                                  | a row helper this cell does not call
+unused func  anr_pids                   -                                  | a row helper this cell does not call
+unused func  anr_trap_resume            -                                  | a row helper this cell does not call
+unused func  anr_resume                 -                                  | a row helper this cell does not call
+unused func  anr_unstick                -                                  | a row helper this cell does not call
+unused func  anr_key_ref                -                                  | a row helper this cell does not call
+unused func  anr_key_line_ms            -                                  | a row helper this cell does not call
+unused func  anr_fw_line                -                                  | a row helper this cell does not call
+unused func  anr_key_wait_read          -                                  | a row helper this cell does not call
+unused func  anr_ctl_ms                 -                                  | a row helper this cell does not call
+unused func  anr_stall_read             -                                  | a row helper this cell does not call
+unused func  anr_induce_row             -                                  | a row helper this cell does not call
+unused func  tap_text                   -                                  | a row helper this cell does not call
+unused func  fgsnap                     -                                  | a row helper this cell does not call
+unused func  fg_wait                    -                                  | a row helper this cell does not call
+unused func  tapt                       -                                  | defined in this cell and never called: the taps in this arm wait inside lib/anr_stall_cell.inc.sh
+unused func  welcome_probe              -                                  | a row helper this cell does not call
+unused func  edit_reached               -                                  | a row helper this cell does not call
+unused func  logwait                    -                                  | a row helper this cell does not call
+unused func  f01_docless_ok             -                                  | a row helper this cell does not call
+unused func  f01_note_ok                -                                  | a row helper this cell does not call
+unused func  f4tab_requery_ok           -                                  | a row helper this cell does not call
+unused func  markl                      -                                  | a row helper this cell does not call
+unused func  logwait_new                -                                  | a row helper this cell does not call
+unused func  saf_name_re                -                                  | a row helper this cell does not call
+unused func  saf_scroll_tap             -                                  | a row helper this cell does not call
+unused func  saf_search_tap             -                                  | a row helper this cell does not call
+unused func  saf_reach                  -                                  | a row helper this cell does not call
+unused func  chooser_answer             -                                  | a row helper this cell does not call
+unused func  saf_open                   -                                  | a row helper this cell does not call
+unused func  saf_opened                 -                                  | a row helper this cell does not call
+unused func  saf_open_row               -                                  | a row helper this cell does not call
+unused func  setup_ssh                  -                                  | a row helper this cell does not call
+unused func  window_mb                  -                                  | a row helper this cell does not call
+unused func  window_lines               -                                  | a row helper this cell does not call
+unused func  snap                       -                                  | a row helper this cell does not call
+unused func  dl                         -                                  | a row helper this cell does not call
+unused func  f14_why                    -                                  | a row helper this cell does not call
+unused func  snp                        -                                  | a row helper this cell does not call
+unused func  f10_wrap_ok                -                                  | a row helper this cell does not call
+unused func  f10_font_ok                -                                  | a row helper this cell does not call
+unused func  ck_text                    -                                  | a row helper this cell does not call
+unused func  ck_drawer                  -                                  | a row helper this cell does not call
+unused func  edge_drawer                -                                  | a row helper this cell does not call
+unused func  ck_crumb                   -                                  | a row helper this cell does not call
+unused func  walk_tap                   -                                  | a row helper this cell does not call
+unused func  folder_use                 -                                  | a row helper this cell does not call
+unused func  folder_search              -                                  | a row helper this cell does not call
+unused func  folder_walk                -                                  | a row helper this cell does not call
+unused func  slog                       -                                  | a row helper this cell does not call
+unused func  anr_stall_row              -                                  | a row helper this cell does not call

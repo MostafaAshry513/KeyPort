@@ -587,6 +587,13 @@ CHECKS = [
     ('the ledger branch README still says what the ledger generates', [
         PY, 'tools/qa/ledger_readme.py', '--verify', 'tools/qa/ledger_readme.sample.jsonl',
         '--out', 'tools/qa/ledger_readme.expected.md'], {}),
+    # THE EXTRACTION GAP. On 2026-12-13 a caret extraction silently dropped a row and a key table and nothing noticed for
+    # a night. Measured on 2026-12-23 with a three-case tree: a constant dropped with its read kept reds
+    # unassigned_reads_check, but a guard dropped together with its call reds nothing on this tree - not that check, not
+    # lib_closure (calls to definitions), not helper_defs (per script), not plain_copies (counts copies, never compares).
+    # The arm manifest is the cover: every definition in the monolith gets a decision, and a `need` that is missing or
+    # unreachable reds here.
+    ('every arm manifest decides every definition in its monolith', ['python3', 'tools/qa/arm_manifest_check.py'], {}),
 ]
 
 
