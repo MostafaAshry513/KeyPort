@@ -74,6 +74,47 @@ anr_stall_hold_pre() { # $1 kill -STOP exit, $2 the pid it went to, $3 the leg's
   esac
 }
 
+# WHAT THE STREAM ACTUALLY COST, IN THE UNIT THAT DECIDES IT: SLEEPS.
+#
+# TWO FALSE ALARMS IN ONE HOUR, BOTH FROM A NUMBER WHOSE UNIT NOBODY HAD CHECKED. The first divided injected events by elapsed
+# time and read 69ms per event against a requested 300ms, which looks like a throttle being ignored; it is not, because
+# monkey sleeps only after an event that is throttlable - MonkeyEvent.isThrottlable is true by default, MonkeyKeyEvent and
+# MonkeyMotionEvent return true only for ACTION_UP, and MonkeyEventQueue appends the sleep only after a throttlable one, so
+# "Events injected" counts queue entries and the sleepers are a fraction of them. The second compared a -v capture against a
+# -v -v one and read 299 lines against 1331, which looks like a lost stream; it is not, because the two files are the same
+# stream at two verbosities. Neither number was wrong. Both were answers to a question nobody had asked correctly.
+#
+# SO THE RULE, IN THE WORDS THAT STOP THE THIRD ONE: the stream's budget is the sleeps, times the throttle they were given,
+# against monkey's own elapsed time. Not events over elapsed. And a -v capture is not a census of the stream: if a count of
+# events is wanted, the capture goes to -v -v and the count is taken from that same file, never across two verbosities.
+#
+# THE MARGIN IS STATED, AND THE REFUSAL NAMES WHAT IT COMPARED. monkey's elapsed covers process start, the launch intent and
+# the summary after the last sleep, so it is always a little longer than the sleeps it accounts for: the three runs of
+# 2026-12-23 measured 69050, 69256 and 69483ms against 225 sleeps at 300ms (67.5s), an overhead of 1.5 to 2.0s. 5000ms is
+# that with room, and it is printed with the numbers so a reader can judge it rather than take it.
+#
+# USAGE: line=$(anr_stall_rate "$CELL_INJ" "$sleeps" "$MONKEY_THROTTLE" "$elapsed_ms" 5000)
+anr_stall_rate() { # $1 injected, $2 'Sleeping for' count, $3 throttle ms, $4 monkey's elapsed ms, $5 margin ms
+  local inj=${1:-?} sleeps=${2:-0} thr=${3:-?} el=${4:-} marg=${5:-5000} want diff
+  if [ -z "$el" ]; then
+    printf 'the stream injected %s events, and monkey wrote no elapsed time, so this cell cannot say what the stream cost; ' "$inj"
+    return 0
+  fi
+  if [ "${sleeps:-0}" -eq 0 ] 2>/dev/null; then
+    printf 'the stream injected %s events in %sms, and the capture names no "Sleeping for" line, so it was taken at -v and cannot witness the sleep budget - capture at -v -v to check it; ' \
+      "$inj" "$el"
+    return 0
+  fi
+  want=$(( sleeps * ${thr:-0} )); diff=$(( want - el )); [ "$diff" -lt 0 ] && diff=$(( -diff ))
+  if [ "$diff" -le "$marg" ]; then
+    printf 'the stream injected %s events in %sms, and its sleep budget agrees with that: %s sleeps x %sms = %sms against %sms elapsed, %sms of margin; ' \
+      "$inj" "$el" "$sleeps" "$thr" "$want" "$el" "$marg"
+  else
+    printf 'the stream injected %s events in %sms, and its sleep budget does NOT account for that: %s sleeps x %sms = %sms against %sms elapsed, a gap of %sms with a %sms margin - so either the throttle was not applied as asked or the capture is not the whole stream; ' \
+      "$inj" "$el" "$sleeps" "$thr" "$want" "$el" "$diff" "$marg"
+  fi
+}
+
 # MOVED HERE UNCHANGED from run_f01_f22.sh: the constants, anr_stall_dump, anr_stall_watch, anr_stall_end, anr_key_seen and
 # anr_stall_leg, with their comments. anr_stall_row stays in the script that owns its ledger.
 

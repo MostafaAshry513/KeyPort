@@ -360,6 +360,10 @@ if [ "$CELL_REPLAY_DUMPS" -gt 0 ]; then
 else
   CELL_REP="no stall of this app reached $ANR_TRIGGER_FRAMES frames (about 2505ms) in ${WATCH_SECS:-?}s of replay, so no dump was taken; the largest app stall the watcher saw was ${WATCH_MAXF:-none} frames (about ${WATCH_MAXMS:-none}ms) on pid ${WATCH_MAXPID:-none} at ${WATCH_MAXAT:-none}, ${WATCH_STALLS:-?} app stall(s) in the window"
 fi
+# THE STREAM'S COST, IN SLEEPS: see anr_stall_rate for the two false alarms this unit exists to prevent.
+SLEEPS=$(grep -c 'Sleeping for' "$REPLAY/monkey-stall.txt" 2>/dev/null || true); SLEEPS=${SLEEPS:-0}
+ELAPSED_MS=$(grep -o 'elapsed time=[0-9]*ms' "$REPLAY/monkey-stall.txt" 2>/dev/null | grep -o '[0-9]*' | head -1); ELAPSED_MS=${ELAPSED_MS:-}
+CELL_REP="$CELL_REP; $(anr_stall_rate "$CELL_INJ" "$SLEEPS" "$MONKEY_THROTTLE" "$ELAPSED_MS" 5000)"
 CELL_REP="$CELL_REP; the stream injected $CELL_INJ of $MONKEY_EVENTS events on seed ${ANR_SEED}; the framework's dispatch-timeout line $( [ -n "$CELL_FWLINE" ] && echo "appeared in the window: $CELL_FWLINE" || echo "did not appear in the replay window" )"
 say "replay: $CELL_REP"
 # A REPLAY THAT DID NOT RUN AGAINST THE OPEN DOCUMENT IS NOT THIS ROW'S READING. The stall numbers above were measured, but

@@ -159,5 +159,20 @@ chk "and says the silence belongs to the leg, not to the app" "$(echo "$nostop" 
 chk "a landed hold the frame source will not account for is refused too" "$(echo "$nowin" | grep -c 'cannot account for it: held 3000ms, gap 3023ms')" "1"
 chk "and a selfcheck that is empty says there was no window at all" "$(anr_stall_hold_pre 0 3228 '' | grep -c 'no window at all')" "1"
 
+# ---- THE STREAM'S BUDGET, IN SLEEPS: THE UNIT THAT DECIDES IT -------------------------------------------------------
+# The two numbers of 2026-12-23 that produced two false alarms: events over elapsed (looked like a dropped throttle) and a
+# -v file against a -v -v one (looked like a lost stream). These cases hold the unit and the sentence that prints it.
+agree=$(anr_stall_rate 1000 225 300 69050 5000)
+short=$(anr_stall_rate 1000 80 300 69050 5000)
+quiet=$(anr_stall_rate 1000 0 300 69050 5000)
+noel=$(anr_stall_rate 1000 225 300 '' 5000)
+if [ "${SABOTAGE:-0}" = 1 ]; then agree=$(anr_stall_rate 1000 80 300 69050 5000); fi
+chk "sleeps times throttle against elapsed agrees when it accounts for the run" "$(echo "$agree" | grep -c 'agrees with that')" "1"
+chk "and the agreeing sentence prints all three quantities" "$(echo "$agree" | grep -c '225 sleeps x 300ms = 67500ms against 69050ms elapsed')" "1"
+chk "a budget that does not account for the run is refused, not rounded" "$(echo "$short" | grep -c 'does NOT account for that')" "1"
+chk "and the refusal names the gap and the margin, not only that they differ" "$(echo "$short" | grep -c 'a gap of 45050ms with a 5000ms margin')" "1"
+chk "a -v capture names no sleeping line and says so instead of implying a rate" "$(echo "$quiet" | grep -c 'cannot witness the sleep budget')" "1"
+chk "a capture with no elapsed time says the cost cannot be stated" "$(echo "$noel" | grep -c 'cannot say what the stream cost')" "1"
+
 if [ "$fails" -eq 0 ]; then echo "anr_stall_cell: $cases cases, $cases PASS"; else echo "anr_stall_cell: $cases cases, $((cases-fails)) PASS, $fails FAIL"; fi
 exit $((fails > 0))
