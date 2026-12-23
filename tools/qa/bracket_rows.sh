@@ -217,11 +217,11 @@ CH=$(grep -c 'channel=ready' "$OUT/logcat-full.txt" 2>/dev/null || true)
 # THE OK FLAG GOES IN THE THIRD SLOT, NOT THE SECOND: resm and resn print the feature from $2 and the evidence from $4,
 # so (id, feature, 1, evidence) is the shape here. Patch 23 as first delivered put the 1 second, which passed the arity
 # check - it counts arguments, not positions - and printed "1" in the feature column.
-if [ "${CH:-0}" -ge 1 ]; then
-  resm BRACKET-JUMP-CHANNEL "F18 PRECONDITION (not a verdict): this build writes the structured line the four cases judge with ('channel=ready' in logcat: $CH, expect at least 1)" 1 "channel=ready count $CH in logcat-full.txt - the precondition HELD, so the four cases below are judged on this build"
-else
-  resn BRACKET-JUMP-CHANNEL "F18 PRECONDITION (not a verdict): this build writes the structured line the four cases judge with ('channel=ready' in logcat, expect at least 1). At 0 the app is not logging, so a red case below is a stale or release APK rather than a bracket-jump finding" 1 "channel=ready count ${CH:-0} in logcat-full.txt - the app is not writing the line the four cases judge with"
-fi
+# ONE ROW, ONE ok, AND THE REASON LIVES IN THE EVIDENCE. The two-branch shape printed a different feature string per branch,
+# so the aggregate counted the row as NO-CONTROL while it was already computing a number - the marker was read off the word,
+# not off the verdict. The count is the verdict now, and what 0 means is in the evidence where a reader looks for it.
+CH_OK=$([ "${CH:-0}" -ge 1 ] && echo 1 || echo 0)
+res BRACKET-JUMP-CHANNEL "F18 PRECONDITION (not a verdict): this build writes the structured line the four cases judge with ('channel=ready' in logcat: $CH, expect at least 1). At 0 the app is not logging, so the four cases below cannot measure it" "$CH_OK" "channel=ready count $CH in this run's logcat window"
 # Every case asserts the app's own op=bracket line, and case 1 must jump while 2, 3 and 4 must not: the positive
 # and the negative in one run, so the four rows cannot all pass on a build where the chord does nothing.
 # The cases locate their own lines by content, so the fixture can gain or lose a line without any of them

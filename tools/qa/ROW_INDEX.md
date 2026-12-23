@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 530 carry a guard, 270 derived, 260 proximity (49%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 73 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1761 rows below, 1438 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 529 carry a guard, 273 derived, 256 proximity (48%), and 16 of the proximity rows name the default the row does read. Of the derived rows, 77 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1760 rows below, 1437 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -162,12 +162,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BRACKET-ENCLOSE | bracket_rows.sh | 286 | asserting | - | - | - |
 | BRACKET-ENTER | bracket_rows.sh | 267 | asserting | - | - | - |
 | BRACKET-FIXTURE | bracket_rows.sh | 207 | asserting | - | - | - |
-| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 221 | manual | - | CH | F18 |
-| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 223 | manual | - | CH | F18 |
-| BRACKET-JUMP-COMMENT | bracket_rows.sh | 240 | asserting | - | CH (proximity) | F18 |
-| BRACKET-JUMP-NONE | bracket_rows.sh | 244 | asserting | - | CH (proximity) | F18 |
-| BRACKET-JUMP-SAME | bracket_rows.sh | 232 | asserting | - | CH (proximity) | F18 |
-| BRACKET-JUMP-STRING | bracket_rows.sh | 236 | asserting | - | CH (proximity) | F18 |
+| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 224 | asserting | - | CH | F18 |
+| BRACKET-JUMP-COMMENT | bracket_rows.sh | 240 | asserting | - | CH | F18 |
+| BRACKET-JUMP-NONE | bracket_rows.sh | 244 | asserting | - | CH | F18 |
+| BRACKET-JUMP-SAME | bracket_rows.sh | 232 | asserting | - | CH | F18 |
+| BRACKET-JUMP-STRING | bracket_rows.sh | 236 | asserting | - | CH | F18 |
 | BRACKET-NOSTRING | bracket_rows.sh | 295 | asserting | - | - | - |
 | BRACKET-ONECHAR | bracket_rows.sh | 302 | asserting | - | - | - |
 | BRACKET-PLAINCLOSE | bracket_rows.sh | 308 | asserting | - | - | - |
