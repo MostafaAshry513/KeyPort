@@ -4595,8 +4595,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      *
      * So a local document gets a path the server can actually open, under this app's own files directory, one directory
      * per tab so two documents never share a file. The buffer stays the source of truth: lspSync rewrites the staged
-     * copy on every sync, so what is on disk is what the user last typed, and the directory is deleted when the tab
-     * closes.
+     * copy on every sync, so what is on disk is what the user last typed, the directory is deleted when the tab closes,
+     * and the whole root is cleared once per process before the first staged write - never from the client-start path,
+     * which runs after a document has already been staged.
      */
     private fun lspStageDir(doc: Doc): java.io.File = java.io.File(java.io.File(filesDir, "lsp"), doc.hotId)
 
@@ -4605,6 +4606,26 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
 
     private fun stagedFileOf(uri: String): java.io.File? =
         try { java.io.File(java.net.URI(uri)) } catch (_: Throwable) { null }
+
+    private companion object {
+        /**
+         * Process-wide, deliberately not an instance field. A recreated activity would otherwise clear the staging root a
+         * second time while the running server is reading the files in it - the same defect one lifecycle later.
+         */
+        @Volatile private var lspStageCleared = false
+    }
+
+    /**
+     * Clears the staging root once per process, and only from the first staged write, so the delete is ordered before
+     * every write in the process by construction rather than by a caller remembering to run it early. A crash leaves
+     * copies behind that nothing reads, and this is what keeps the directory bounded without depending on every close
+     * path; the per-document delete on close (lspStageDir's parent) is unchanged.
+     */
+    private fun clearLspStageOnce() {
+        if (lspStageCleared) return
+        lspStageCleared = true
+        runCatching { java.io.File(filesDir, "lsp").listFiles()?.forEach { it.deleteRecursively() } }
+    }
 
     private val lspLock = Any()
     private val lspOpen = HashSet<String>()
@@ -4632,9 +4653,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun ensureLsp(): LspClient? = synchronized(lspLock) {
         lsp?.let { if (it.isRunning) return it }
         lspOpen.clear()
-        // A CRASH LEAVES STAGED COPIES BEHIND, and they are only ever read by the server for a document that is open.
-        // Clearing them once per process is what keeps the directory bounded without depending on every close path.
-        runCatching { java.io.File(filesDir, "lsp").listFiles()?.forEach { it.deleteRecursively() } }
+        // NOT HERE. The staging root used to be cleared at this line, on the reasoning that a crash leaves copies behind
+        // and they are only ever read by the server for an open document. But this is the FIRST-REQUEST path: a document
+        // is staged when its tab opens, the first LSP request started the client and deleted files/lsp wholesale, and
+        // pylsp was then asked to read the files that had just been removed. Measured on device: 19 FileNotFoundError
+        // lines naming files/lsp/<hotId>/hl.py, with the staging root itself absent. The clear now runs before the first
+        // staged write instead - see clearLspStageOnce() - where it provably cannot delete a file the server is about to
+        // read.
         android.util.Log.i("KeyPort", "lsp: starting pylsp")
         val c = LspClient(LspServers.localSocketServer(onError = { android.util.Log.e("KeyPort", "lsp: pylsp crashed", it) }) { port ->
             synchronized(com.chaquo.python.Python::class.java) {
@@ -4654,6 +4679,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // otherwise answer about the text the file had when the tab opened, which is the quietest kind of wrong.
         if (uri.startsWith(lspStageRoot)) runCatching {
             val f = stagedFileOf(uri) ?: return@runCatching
+            clearLspStageOnce()     // before the write, in this block, so no ordering depends on a caller
             f.parentFile?.mkdirs()
             f.writeText(text)
         }
