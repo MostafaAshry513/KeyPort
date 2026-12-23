@@ -90,6 +90,13 @@ CHECKS = [
     # because the next person to read this file will see a check that could obviously compare one more thing.
     ('entry records are complete and shaped', [PY, 'tools/qa/entry_fields_check.py', '--record-only'], {}),
     ('wf_lint', [PY, 'tools/qa/wf_lint.py'], {}),
+    # A CHECK NOTHING RUNS IS NOT A CHECK. Two lists decide whether this tree is measured - the scripts under tools/qa
+    # and the subjects registered here - and nothing compared them: lib_entries_check.py is registered only as its own
+    # --self-test, so the "moves N gate entries" rule was enforced by the precommit hook and by nothing the gate runs.
+    # REPORT-ONLY (exit 0 with hits): the 63 it finds are existing debt, and the fix is registering or describing, never
+    # deleting. subject_rules.txt carries the kinds of file that cannot run here, each with the reason it cannot.
+    ('orphan check', [PY, 'tools/qa/orphan_check_check.py'], {}),
+    ('orphan check self-test', [PY, 'tools/qa/orphan_check_check.py', '--self-test'], {}),
     # THE SCREEN READERS ARE PINNED TO REAL DUMPS. Every BIG and ENC row's verdict comes from a reader that parses what the app
     # rendered, so a wording change anywhere reds this check here instead of a device run - the shape the empty status line taught.
     ('reader lint', [PY, 'tools/qa/reader_lint.py'], {}),
