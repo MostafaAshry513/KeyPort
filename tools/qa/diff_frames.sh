@@ -221,7 +221,13 @@ key esc; sleep 2
 # The dump can hold one text node with the whole file next to the real row nodes (that inflated DPAGE's window to 73),
 # so every row measurement uses uirows(): only nodes whose text is one row ("line N..." or "page N..."), with no
 # embedded newline and a row-sized height. Modes: count | nums (top last count) | fit (exit 0 whole and filled).
-uirows() { python3 - "$1" "$2" <<'PYR'
+# THE TWO VALUES THIS HEREDOC READS ARE PASSED IN, NOT INHERITED. Both were read with os.environ.get inside the python
+# block, where unassigned_reads_check cannot see them: its subject is a shell read of a shell variable, and there is none
+# on the line. They are set and exported by this script itself (:10 KP_PKG, :122 KP_DENSITY), so the read always found
+# them - which is exactly why nothing noticed the check had no sight of them. The `:-` defaults keep the value
+# os.environ.get used to supply, and they belong here rather than in the python: an exported empty string is not an unset
+# one, and a bare $KP_DENSITY would hand the heredoc "" where it used to get 280.
+uirows() { KP_DENSITY="${KP_DENSITY:-280}" KP_PKG="${KP_PKG:-app.keyport.ide}" python3 - "$1" "$2" <<'PYR'
 import re,sys,html
 x=open(sys.argv[1],errors='ignore').read(); mode=sys.argv[2]
 nodes=[]
