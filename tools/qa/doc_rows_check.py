@@ -736,7 +736,11 @@ def inventory_ids(path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--doc', action='append', default=[])
-    ap.add_argument('--scripts', default='.')
+    # THE SCRIPTS DEFAULT RESOLVES BESIDE THIS FILE, for the same reason the doc default does: '.' is the caller's
+    # working directory, so from outside the tree the walk found zero scripts and reported every doc id as unrowed -
+    # fail-closed, but a verdict about where the command was run rather than about the tree. dev B measured it from an
+    # empty directory: "doc: 740 ids, scripts: 0 rows", 740 ids with no row, exit 1.
+    ap.add_argument('--scripts', default=os.path.dirname(os.path.abspath(__file__)))
     ap.add_argument('--inventory', default='')
     ap.add_argument('--direction', default='both', choices=['both', 'doc', 'rows'])
     ap.add_argument('--emit-index', default='')
