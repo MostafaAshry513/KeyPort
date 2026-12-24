@@ -464,6 +464,23 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
     }
 
     /**
+     * Does this publish belong to the request that is still the live one? The callback that publishes a list is posted to
+     * the editor's handler, so it can run after a newer request has replaced the one it was created for; and hide()
+     * cancels the running request by nulling {@code completionThread}, so a publish can arrive with no request behind it
+     * at all. Neither may touch the window: the list such a publish carries is not the list on screen, and when it is
+     * empty it takes the empty-list branch, which hides and therefore cancels the request that is still producing items.
+     * Run 51477668323: eleven items for prefix 'A' at 25.446, an empty publish from an earlier request at 25.460, and
+     * that request's CompletionCancelledException at CompletionPublisher:278 at 25.461.
+     *
+     * @param publishRequestTime the request this publish was started for
+     * @param liveRequestTime    the request the window is on now
+     * @param threadAlive        whether a completion thread is still behind the live request
+     */
+    public static boolean publishIsCurrent(long publishRequestTime, long liveRequestTime, boolean threadAlive) {
+        return publishRequestTime == liveRequestTime && threadAlive;
+    }
+
+    /**
      * Where the placement puts the popup on screen: the editor's own screen y plus panelY, which is already a view
      * coordinate. The scroll offset is not part of it - {@code aboveY} has subtracted it before the flip arithmetic
      * runs, so adding {@code editor.getOffsetY()} here counts it twice and reports a position under the keyboard (run
@@ -831,18 +848,11 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         cancelCompletion();
         requestTime = System.nanoTime();
         currentSelection = -1;
-        // A PUBLISH BELONGS TO THE REQUEST THAT STARTED IT. Without this guard the callback below read whatever list the
-        // `publisher` field pointed at when it ran, so a callback posted by a request that had already been replaced read
-        // the newer request's list - empty, because that request's items were still pending - and took the empty-list
-        // branch. That branch calls hide(), which cancels the completion thread, so the request that was still producing
-        // items died 15 ms after jedi returned eleven of them. Measured on eec81945: `py-complete jedi items=11 prefix='A'`
-        // at 25.446, `popup-hide-notshowing reason=empty-list` at 25.460, `fallback=exception:CompletionCancelledException
-        // ... at=CompletionPublisher:278 prefix='A' ms=57` at 25.461, and the window then showed empty at height zero
-        // while the key that arrived at 26.098 indented four spaces. A publish whose request is no longer the live one, or
-        // whose thread has been cancelled, changes nothing here.
+        // A PUBLISH BELONGS TO THE REQUEST THAT STARTED IT, and the condition is named rather than buried here so it can be
+        // tested and cited: see publishIsCurrent for the run that shows what an unguarded callback does to the live request.
         final long thisRequestTime = requestTime;
         publisher = new CompletionPublisher(editor.getHandler(), () -> {
-            if (requestTime != thisRequestTime || completionThread == null) {
+            if (!publishIsCurrent(thisRequestTime, requestTime, completionThread != null)) {
                 return;
             }
             var items = publisher.getItems();
