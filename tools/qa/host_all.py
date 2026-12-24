@@ -138,8 +138,9 @@ CHECKS = [
     ('orphan check self-test', [PY, 'tools/qa/orphan_check_check.py', '--self-test'], {}),
     # A VERDICT BUILT ON A READING THAT MAY NOT EXIST. The rows copy things off the device with `|| true` and then
     # judge the app by a count taken from the file that was never written; the silent half of that is a PASS on nothing,
-    # which is how a failed logcat pull reports "no new ANR". REPORT-ONLY (exit 0 with hits): the sites are existing debt
-    # and each one has to be proven by hand before a row changes, which the check's own docstring says to its reader.
+    # which is how a failed logcat pull reports "no new ANR". IT GATES NOW, on its baseline: report-only meant it could
+    # not red, and a check that cannot red is the family this one belongs to. The debt is the baseline's contents (141
+    # sites, each still to be proven by hand); what reds here is a site that is not in it.
     ('verdict reading guard', [PY, 'tools/qa/verdict_reading_guard_check.py'], {}),
     ('verdict reading guard self-test', [PY, 'tools/qa/verdict_reading_guard_check.py', '--self-test'], {}),
     # THE SCREEN READERS ARE PINNED TO REAL DUMPS. Every BIG and ENC row's verdict comes from a reader that parses what the app

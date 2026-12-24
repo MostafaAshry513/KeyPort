@@ -1,0 +1,166 @@
+# A VERDICT THAT RESTS ON A READ WHICH NEVER REPORTED ITS OWN SUCCESS.
+#
+# One line per site, as they stood on dc796334 on 2026-12-24. Format:
+#   <rule>|<script>|<variable>|<what>  # <script>:<line> -> use at :<line>
+# rule is `read` (rule set 1: a reading of a $OUT file by a command that tolerates the file being absent, judged by a
+# verdict with nothing testing the file) or `counter` (rule set 2: a count from $(... || true) or ${X:-0} that reaches a
+# verdict with no check between them, where the fourth field is `presence` or `absence` and the fifth is the anchor of the
+# substituted command).
+#
+# THE LIST MAY ONLY SHRINK: a site that is not here reds, and an entry that no longer reproduces reds too, so fixing a
+# site means deleting its line rather than letting the number grow. This file is what turned the check from a report
+# nobody could fail into a gate.
+#
+# THE KEY IS NOT A LINE NUMBER for the counter rule, on purpose: any edit above a site moves it, and a baseline keyed on
+# lines goes stale for a reason that has nothing to do with the site. Rule 1 keeps the file name as its key, which is what
+# it has always used.
+#
+# WHAT A LINE IS NOT: a proven defect. Neither rule can see whether the file being read was known to exist, and a || true
+# on a grep whose file exists is legitimate - grep -c exits 1 on no match and still prints a correct 0. So the population
+# below is debt to be proven by hand, one site at a time, and the number of lines is a floor on the work rather than a
+# count of bugs.
+#
+# DIRECTION, WHICH IS WHY THE SECOND RULE SET EXISTS AT ALL. presence is a value that must be non-zero for the row to pass:
+# a dead read makes the row FAIL, loudly and wrongly. absence is a value that must be zero or unchanged: a dead read makes
+# the row PASS, which is the silent direction - "the app logged no such line" is true of a log nobody read.
+counter|accept_rows.sh|FZ|absence|$(grep -c '^z$' /home/qa/foo.ts); FA=$(grep  # accept_rows.sh:278 -> use at :279
+read|bigfile_rows.sh|NODE_TEXT|$POSTDUMP.xml  # bigfile_rows.sh:1032 -> use at :1038
+read|bracket_rows.sh|CH|logcat-full.txt  # bracket_rows.sh:244 -> use at :256
+read|caret_rows.sh|CAREL0R|logcat-full.txt  # caret_rows.sh:1209 -> use at :1233
+read|caret_rows.sh|CAREL0L|logcat-full.txt  # caret_rows.sh:1213 -> use at :1243
+counter|close_tabs_rows.sh|BAD|absence|$(grep -c '| FAIL |' "$OUT/results.md" || tr  # close_tabs_rows.sh:202 -> use at :205
+read|completion_ime_rows.sh|IMEV|logcat-full.txt  # completion_ime_rows.sh:267 -> use at :296
+read|completion_ime_rows.sh|PY_PUB|accept-py-window.txt  # completion_ime_rows.sh:351 -> use at :357
+read|completion_ime_rows.sh|CK|accept-py-window.txt  # completion_ime_rows.sh:359 -> use at :367
+read|completion_ime_rows.sh|PYT_FIRST|accept-py-throttle-window.txt  # completion_ime_rows.sh:410 -> use at :423
+read|completion_ime_rows.sh|PYT_LAST|accept-py-throttle-window.txt  # completion_ime_rows.sh:411 -> use at :423
+read|completion_ime_rows.sh|TK|accept-py-throttle-window.txt  # completion_ime_rows.sh:412 -> use at :440
+read|completion_ime_rows.sh|TPUB|accept-py-throttle-window.txt  # completion_ime_rows.sh:420 -> use at :435
+read|completion_ime_rows.sh|PYT_EV|accept-py-throttle-window.txt  # completion_ime_rows.sh:421 -> use at :426
+read|debug_rows.sh|PL|logcat-full.txt  # debug_rows.sh:282 -> use at :419
+counter|debug_rows.sh|L1|presence|$(grep -c 'ssh: shell open' "$OUT/logcat-ful  # debug_rows.sh:129 -> use at :130
+read|diff_frames.sh|SYSB|rh10-rows.xml  # diff_frames.sh:344 -> use at :359
+read|diff_frames.sh|DJFULL|d10.xml  # diff_frames.sh:426 -> use at :433
+read|fold_mc_rows.sh|K1|ikeys1.xml  # fold_mc_rows.sh:183 -> use at :188
+read|fold_mc_rows.sh|K2B|ikeys2.xml  # fold_mc_rows.sh:184 -> use at :188
+counter|folder_open_rows.sh|IA|presence|$(tk_idx tk-move-focus a.py || true); IB=$(t  # folder_open_rows.sh:496 -> use at :498
+read|gap_rows.sh|FLOGS|logcat-full.txt  # gap_rows.sh:191 -> use at :202
+read|gap_rows.sh|LOGJ|logcat-full.txt  # gap_rows.sh:251 -> use at :259
+read|gap_rows.sh|SH|kp-sh.txt  # gap_rows.sh:393 -> use at :397
+read|gap_rows.sh|FSLS|fs_ls.txt  # gap_rows.sh:648 -> use at :650
+counter|gap_rows.sh|FSREVH|presence|$(printf '%s' "$FSREVC" | grep -c fsprobe-co  # gap_rows.sh:736 -> use at :771
+read|gate_walk.sh|W5T|dev-gate5.py  # gate_walk.sh:181 -> use at :182
+read|gate_walk.sh|GF|gap/results.md  # gate_walk.sh:326 -> use at :334
+counter|gate_walk.sh|rc|presence|${rc:-0}  # gate_walk.sh:30 -> use at :31
+counter|lsp_rename_cross_rows.sh|T0|presence|$(grep -c 'id=rename.tabs' "$OUT/logcat-full  # lsp_rename_cross_rows.sh:506 -> use at :522
+counter|lsp_rename_cross_rows.sh|C0|presence|$(grep -c 'id=replace.skip' "$OUT/logcat-ful  # lsp_rename_cross_rows.sh:556 -> use at :580
+counter|lsp_rename_cross_rows.sh|C1|presence|$(grep -c 'id=replace.skip' "$OUT/logcat-ful  # lsp_rename_cross_rows.sh:574 -> use at :580
+counter|lsp_rename_cross_rows.sh|SELN|presence|$(printf '%s\n' $ROWS | grep -c . || true)  # lsp_rename_cross_rows.sh:592 -> use at :593
+read|lsp_typedef_rows.sh|LANDED|tdjump.xml  # lsp_typedef_rows.sh:248 -> use at :256
+read|lsp_typedef_rows.sh|STAYED|tdctlcaret2.xml  # lsp_typedef_rows.sh:276 -> use at :282
+counter|lsp_witness_selftest.sh|SABOTAGE|absence|${SABOTAGE:-0}  # lsp_witness_selftest.sh:22 -> use at :29
+read|md_image_rows.sh|NODES_BEFORE|tree_before.xml  # md_image_rows.sh:142 -> use at :181
+read|md_image_rows.sh|NODES_AFTER|tree_after.xml  # md_image_rows.sh:146 -> use at :181
+read|md_image_rows.sh|NODES_SCREEN|mdi-before.xml  # md_image_rows.sh:170 -> use at :181
+read|md_image_rows.sh|OPEN_LOG|logcat-full.txt  # md_image_rows.sh:171 -> use at :181
+read|md_snippet_rows.sh|IN_PICK|picker.xml  # md_snippet_rows.sh:138 -> use at :148
+read|md_snippet_rows.sh|REFUSED|picker.xml  # md_snippet_rows.sh:139 -> use at :148
+read|merged_flip_rows.sh|RP_POS_BEFORE|logcat-full.txt  # merged_flip_rows.sh:234 -> use at :395
+read|merged_flip_rows.sh|RP_HIDE_BEFORE|logcat-full.txt  # merged_flip_rows.sh:235 -> use at :395
+read|merged_flip_rows.sh|RP_HIDE_COUNT|logcat-full.txt  # merged_flip_rows.sh:281 -> use at :395
+read|merged_flip_rows.sh|RP_POS_AFTER|logcat-full.txt  # merged_flip_rows.sh:282 -> use at :395
+counter|paste_rows.sh|shown|presence|$(printf '%s\n' "$dev" | grep -c "ImeTracker  # paste_rows.sh:103 -> use at :113
+counter|paste_rows.sh|hidden|presence|$(printf '%s\n' "$dev" | grep -c "ImeTracker  # paste_rows.sh:104 -> use at :113
+counter|paste_rows.sh|kp|presence|$(printf '%s\n' "$dev" | grep -c 'KeyPort' |  # paste_rows.sh:105 -> use at :128
+counter|paste_rows.sh|fd|absence|$(printf '%s\n' "$f" | grep -cE "ImeTracker:  # paste_rows.sh:111 -> use at :115
+read|pty_rows.sh|T0BSRC|PTY0b.textsrc.txt  # pty_rows.sh:245 -> use at :248
+read|pty_rows.sh|HDR|td1.xml  # pty_rows.sh:568 -> use at :572
+read|pty_rows.sh|TOYLOG|logcat-full.txt  # pty_rows.sh:699 -> use at :717
+read|pty_rows.sh|TOY2|logcat-full.txt  # pty_rows.sh:739 -> use at :740
+read|qa_touch.sh|ARMED|winch.txt  # qa_touch.sh:578 -> use at :581
+read|qa_touch.sh|SV|ime-ed.txt  # qa_touch.sh:654 -> use at :627
+read|qa_touch.sh|SV5|ime-ed-shown.txt  # qa_touch.sh:679 -> use at :681
+read|qa_touch.sh|V|kp2.txt  # qa_touch.sh:768 -> use at :769
+read|qa_touch.sh|L|ls.txt  # qa_touch.sh:804 -> use at :806
+read|qa_touch.sh|LB|ls.txt  # qa_touch.sh:805 -> use at :806
+counter|qa_touch.sh|JS|presence|$(grep -c quietlight "$OUT/set-json-after-cl  # qa_touch.sh:926 -> use at :928
+read|r03_tab_rows.sh|FO1|fo1.xml  # r03_tab_rows.sh:146 -> use at :156
+read|r03_tab_rows.sh|FO2|fo2.xml  # r03_tab_rows.sh:177 -> use at :202
+counter|r03_tab_rows.sh|reds|absence|$(grep -cE "^\| (R03-TABRENAME|R03-EXPAND|R0  # r03_tab_rows.sh:300 -> use at :306
+counter|r03_tab_rows.sh|green|absence|$(grep -cE "^\| (R03-TABRENAME|R03-EXPAND|R0  # r03_tab_rows.sh:305 -> use at :306
+counter|r11a_newfile_rows.sh|BAD|absence|$(grep -c '| FAIL |' "$OUT/results.md" || tr  # r11a_newfile_rows.sh:341 -> use at :344
+counter|r11a_partial_rows.sh|BAD|absence|$(grep -c '| FAIL |' "$OUT/results.md" || tr  # r11a_partial_rows.sh:89 -> use at :92
+counter|r11a_partial_rows.sh|EMPTY|absence|$(grep -cE '\| SKIP \||\| MANUAL \| NO-SIGNA  # r11a_partial_rows.sh:90 -> use at :93
+read|r12_kotlin_rows.sh|PROBWIN|logcat-full.txt  # r12_kotlin_rows.sh:159 -> use at :168
+read|r12_kotlin_rows.sh|PROBLSP|logcat-full.txt  # r12_kotlin_rows.sh:160 -> use at :168
+read|r12_kotlin_rows.sh|PROBETAIL|logcat-full.txt  # r12_kotlin_rows.sh:161 -> use at :168
+read|r12_kotlin_rows.sh|PROBESCR|f12-probe.xml  # r12_kotlin_rows.sh:164 -> use at :168
+read|r12_kotlin_rows.sh|AOUT|logcat-full.txt  # r12_kotlin_rows.sh:224 -> use at :269
+read|r12_rows.sh|PREL|post1.xml  # r12_rows.sh:125 -> use at :137
+counter|r12_rows.sh|R_CALL|presence|$(grep -c 'sum2(3)' /home/qa/c.ts 2>/dev/nul  # r12_rows.sh:334 -> use at :335
+counter|r12_rows.sh|WINT|presence|$(adb shell dumpsys window windows 2>/dev/nu  # r12_rows.sh:379 -> use at :381
+counter|r12_rows.sh|F1|presence|$(grep -cE '^ +return 1' /home/qa/f.ts 2>/de  # r12_rows.sh:380 -> use at :381
+read|r15a_rows.sh|S327PKG|s327.xml  # r15a_rows.sh:153 -> use at :155
+read|r16_rows.sh|QP_SETTLE|logcat-full.txt  # r16_rows.sh:210 -> use at :241
+counter|reopen_rows.sh|BAD|absence|$(grep -c '| FAIL |' "$OUT/results.md" || tr  # reopen_rows.sh:273 -> use at :276
+read|replace_bytes_rows.sh|N0|logcat-full.txt  # replace_bytes_rows.sh:165 -> use at :170
+read|replace_bytes_rows.sh|A0|logcat-full.txt  # replace_bytes_rows.sh:166 -> use at :170
+read|replace_bytes_rows.sh|N1|logcat-full.txt  # replace_bytes_rows.sh:168 -> use at :170
+read|replace_bytes_rows.sh|A1|logcat-full.txt  # replace_bytes_rows.sh:169 -> use at :170
+read|replace_bytes_rows.sh|NL|crlf-after.py  # replace_bytes_rows.sh:181 -> use at :182
+read|replace_bytes_rows.sh|K0|logcat-full.txt  # replace_bytes_rows.sh:279 -> use at :289
+read|replace_bytes_rows.sh|K1|logcat-full.txt  # replace_bytes_rows.sh:282 -> use at :289
+read|replace_bytes_rows.sh|B0|logcat-full.txt  # replace_bytes_rows.sh:307 -> use at :314
+read|replace_bytes_rows.sh|B1|logcat-full.txt  # replace_bytes_rows.sh:309 -> use at :314
+read|restore_enc_rows.sh|ENC16P2|r16bpost.xml  # restore_enc_rows.sh:555 -> use at :563
+counter|revert_rows.sh|BAD|absence|$(grep -c '| FAIL |' "$OUT/results.md" || tr  # revert_rows.sh:262 -> use at :265
+read|rotate_rows.sh|PRE_LINE_COUNT|logcat-full.txt  # rotate_rows.sh:259 -> use at :330
+read|rotate_rows.sh|TPRE_LINES|logcat-full.txt  # rotate_rows.sh:338 -> use at :385
+counter|row_cells_selftest.sh|lines|absence|$(grep -c '' "$d/results.md" 2>/dev/null ||  # row_cells_selftest.sh:111 -> use at :114
+counter|row_cells_selftest.sh|shared_lines|absence|$(grep -c '' "$d/results.md" 2>/dev/null ||  # row_cells_selftest.sh:130 -> use at :134
+counter|row_cells_selftest.sh|ctl_lines|absence|$(grep -c '' "$d/results.md" 2>/dev/null ||  # row_cells_selftest.sh:150 -> use at :152
+counter|row_cells_selftest.sh|n_lines|absence|$(grep -c '' "$ndir/results.md" 2>/dev/null  # row_cells_selftest.sh:192 -> use at :194
+counter|row_cells_selftest.sh|a1_out|absence|$(grep -c "^A1 NO-SIGNAL$" "$adir/stdout.txt  # row_cells_selftest.sh:228 -> use at :229
+counter|row_precondition_selftest.sh|caret_defines|absence|$(grep -c '^resn()' tools/qa/caret_rows.sh |  # row_precondition_selftest.sh:63 -> use at :65
+counter|row_precondition_selftest.sh|caret_sources|absence|$(grep -c '^[[:space:]]*\..*lib/rows.inc.sh'  # row_precondition_selftest.sh:64 -> use at :66
+read|run_f01_f22.sh|FNT|toast-events.txt  # run_f01_f22.sh:933 -> use at :945
+read|run_f01_f22.sh|TB|10-theme-before.png  # run_f01_f22.sh:1003 -> use at :1006
+read|run_f01_f22.sh|TA|10-theme.png  # run_f01_f22.sh:1004 -> use at :1006
+read|run_f01_f22.sh|failed|saf-open-failed.txt  # run_f01_f22.sh:1498 -> use at :1505
+read|run_f01_f22.sh|opened|saf-open-opened.txt  # run_f01_f22.sh:1499 -> use at :1505
+read|run_f01_f22.sh|T|s58.xml  # run_f01_f22.sh:1582 -> use at :993
+read|run_f01_f22.sh|Q|s58b.xml  # run_f01_f22.sh:1590 -> use at :1592
+read|run_f01_f22.sh|OSYM|s91cpre.xml  # run_f01_f22.sh:1950 -> use at :1956
+read|run_f01_f22.sh|SC_LINE|logcat-full.txt  # run_f01_f22.sh:2022 -> use at :2032
+read|run_f01_f22.sh|FBAR|s92e.xml  # run_f01_f22.sh:2060 -> use at :2072
+read|run_f01_f22.sh|RFCH|logcat-full.txt  # run_f01_f22.sh:2130 -> use at :2142
+read|run_f01_f22.sh|TRACES|anr  # run_f01_f22.sh:2499 -> use at :2532
+read|run_f01_f22.sh|MCR|monkey.txt  # run_f01_f22.sh:2509 -> use at :2534
+read|run_f01_f22.sh|ANRWC|logcat-seed-clean.txt  # run_f01_f22.sh:2568 -> use at :2712
+read|run_f01_f22.sh|TRSC|anr-clean  # run_f01_f22.sh:2571 -> use at :2712
+read|run_f01_f22.sh|ANRWS|logcat-seed.txt  # run_f01_f22.sh:2698 -> use at :2712
+read|run_f01_f22.sh|TRS|anr-seed  # run_f01_f22.sh:2701 -> use at :2712
+counter|run_f01_f22.sh|ANRC0|presence|$(adb logcat -d 2>/dev/null | grep -cE "$(an  # run_f01_f22.sh:2056 -> use at :2065
+counter|run_f01_f22.sh|ANRC1|presence|$(adb logcat -d 2>/dev/null | grep -cE "$(an  # run_f01_f22.sh:2064 -> use at :2065
+counter|run_f01_f22.sh|FBF|presence|$(printf '%s' "$FBC" | grep -cE '^[0-9]+/[0-  # run_f01_f22.sh:2076 -> use at :2077
+counter|run_f01_f22.sh|ANR_PRE2|presence|$(adb logcat -d 2>/dev/null | grep -cE "$(an  # run_f01_f22.sh:2551 -> use at :2562
+counter|save_all_rows.sh|BAD|absence|$(grep -c '| FAIL |' "$OUT/results.md" || tr  # save_all_rows.sh:212 -> use at :215
+read|subfolder_restart_dirty.sh|CHILD_CUR_TEXT|dirty-parent-rows.txt  # subfolder_restart_dirty.sh:360 -> use at :420
+read|subfolder_restart_dirty.sh|LAYOUT_N|logcat-full.txt  # subfolder_restart_dirty.sh:406 -> use at :420
+read|subfolder_restart_dirty.sh|LAYOUT_LAST|logcat-full.txt  # subfolder_restart_dirty.sh:407 -> use at :420
+read|symbol_rows.sh|POSCOMMIT|logcat-full.txt  # symbol_rows.sh:260 -> use at :303
+read|symbol_rows.sh|NONE|logcat-full.txt  # symbol_rows.sh:294 -> use at :303
+read|term_band_rows.sh|RAN|logcat-full.txt  # term_band_rows.sh:133 -> use at :146
+read|term_band_rows.sh|PDB|logcat-full.txt  # term_band_rows.sh:134 -> use at :144
+read|term_band_rows.sh|RAN9|logcat-full.txt  # term_band_rows.sh:140 -> use at :146
+read|term_band_rows.sh|RAN11|logcat-full.txt  # term_band_rows.sh:142 -> use at :146
+read|term_band_rows.sh|GF1|logcat-full.txt  # term_band_rows.sh:243 -> use at :251
+read|term_band_rows.sh|GF2|logcat-full.txt  # term_band_rows.sh:245 -> use at :251
+read|term_band_rows.sh|GF3|logcat-full.txt  # term_band_rows.sh:247 -> use at :251
+read|term_chords_rows.sh|PALP|tc-ctrlp.xml  # term_chords_rows.sh:117 -> use at :121
+read|term_probe_rows.sh|LSRC|fs-out.txt  # term_probe_rows.sh:149 -> use at :150
+read|term_run_local_rows.sh|PICKLOG|logcat-full.txt  # term_run_local_rows.sh:141 -> use at :160
+read|ts_rows.sh|ALOG|logcat-full.txt  # ts_rows.sh:155 -> use at :167
+read|ts_rows.sh|BLOG|logcat-full.txt  # ts_rows.sh:180 -> use at :202
+read|ux1_rows.sh|UX1_MB|logcat-full.txt  # ux1_rows.sh:132 -> use at :147
+counter|ux1_rows.sh|UX1_N|presence|$(printf '%s\n' "$UX1_MB" | grep -c '^menu-b  # ux1_rows.sh:133 -> use at :146
