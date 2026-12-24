@@ -27,5 +27,16 @@ chk "the unit is milliseconds, not seconds or tenths" \
     "$([ $(( c - a )) -ge 600 ] && [ $(( c - a )) -le 1500 ] && echo yes || echo no)" "yes"
 chk "it is an integer a shell can subtract" "$(case "$a" in ''|*[!0-9]*) echo no;; *) echo yes;; esac)" "yes"
 
-if [ "$fails" -eq 0 ]; then echo "ready_clock: 5 cases, 5 PASS"; else echo "ready_clock: $fails FAIL"; fi
+# THE LIB'S CONTRACT IS ENFORCED WHERE IT IS USED, AND THE ENFORCEMENT IS ITSELF TESTED. edready() calls _ready_needs
+# txt ctrl status first, so a caller that provides none of them stops with a SETUP error (exit 97) instead of three
+# "command not found" lines that a device guard would read as a dead app - the 2026-12-14 r07 shape. Both directions:
+# none provided refuses and names all three, and the names provided lets it through the guard.
+_gout=$(bash -c '. "$1"; edready' _ "$(dirname "$0")/lib/ready.inc.sh" 2>&1); _grc=$?
+chk "edready refuses a caller that provides none of its three names" "$_grc" "97"
+chk "the refusal names all three at once" "$(printf '%s' "$_gout" | grep -c 'txt ctrl status')" "1"
+chk "and calls itself a setup error, not a device reading" "$(printf '%s' "$_gout" | grep -ci 'SETUP ERROR')" "1"
+chk "a caller that provides them passes the guard" \
+    "$(bash -c 'txt() { :; }; ctrl() { :; }; status() { echo "Ln 1, Col 2"; }; . "$1"; _ready_needs txt ctrl status; echo passed' _ "$(dirname "$0")/lib/ready.inc.sh" 2>&1 | tail -1)" "passed"
+
+if [ "$fails" -eq 0 ]; then echo "ready_clock: $(( 5 + 4 )) cases, $(( 5 + 4 )) PASS"; else echo "ready_clock: $fails FAIL"; fi
 exit $((fails > 0))

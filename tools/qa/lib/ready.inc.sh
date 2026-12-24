@@ -15,6 +15,23 @@
 
 col() { status "$1" | sed -E 's/.*Col ([0-9]+).*/\1/'; }
 
+# THE CONTRACT ABOVE IS CHECKED AT THE POINT OF USE, NOT ONLY DESCRIBED WHERE IT IS WRITTEN.
+# A caller that reaches edready() without txt/ctrl/status gets three "command not found" lines INSIDE a device job, and a
+# guard reading that job sees a dead app rather than a broken script - the shape of the 2026-12-14 r07 bug. So the check
+# is here, it names every missing name at once, and it exits with a code no row verdict uses (97) so the caller's failure
+# cannot be read as a device reading. adb is not in the list on purpose: a missing adb fails loudly on its own, and a
+# host-side fixture that sources this file has no adb.
+_ready_needs() { # NAME... : the calling script's functions this file calls
+  local n missing=""
+  for n in "$@"; do
+    command -v "$n" >/dev/null 2>&1 || missing="$missing $n"
+  done
+  [ -z "$missing" ] && return 0
+  printf 'ready.inc.sh: SETUP ERROR - edready() was reached by a script that does not define:%s\n' "$missing" >&2
+  printf 'ready.inc.sh: the contract at the top of this file is txt (types text), ctrl (a named key combination) and status (the dump'"'"'s "Ln N, Col M" line). A missing one is a bug in the calling script, not a dead app: this run stops here (exit 97) instead of reporting a device failure.\n' >&2
+  exit 97
+}
+
 # THE WAIT READS A DUMP THIS FILE TOOK, NOT WHATEVER FILE IS ON DISK.
 #   The wait used to be `texts boot | grep 'Ln N, Col'`, and `texts` re-runs the dump then reads $OUT/boot.xml whether or
 #   not that dump wrote anything: uiautomator leaves the previous file in place when it fails, which is what happens in the
@@ -64,6 +81,7 @@ _fresh_dump() { # NAME : the screen as this call took it, or non-zero with _FRES
 READY_ATTEMPTS=0
 
 edready() { # cold-start race: retry until the editor really accepts a char, then reset to an empty doc
+  _ready_needs txt ctrl status
   local i; READY_ATTEMPTS=0
   for i in $(seq 1 12); do
     READY_ATTEMPTS=$i
