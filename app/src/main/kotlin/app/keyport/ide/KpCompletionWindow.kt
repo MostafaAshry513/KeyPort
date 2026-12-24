@@ -44,6 +44,19 @@ class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
         })
     }
 
+    /**
+     * THE LAST REASON THE WINDOW WENT AWAY. hide(reason) logs every dismissal, but nothing carried the reason forward to
+     * the next key, so a commit-key line could say showing=false and leave a reader to guess whether the popup was
+     * never up, was dismissed by a focus change, or was replaced by an empty later request. The commit-key line prints
+     * this beside the count so one line answers both.
+     */
+    @Volatile private var lastHideReason: String = "-"
+
+    override fun hide(reason: String) {
+        lastHideReason = reason
+        super.hide(reason)
+    }
+
     override fun onKeyEvent(event: EditorKeyEvent, unsubscribe: Unsubscribe) {
         // THE KEY DECISION, WRITTEN DOWN. Sora's commit branch (EditorAutoCompletion.onKeyEvent:245) takes a key only
         // when isShowing() and then commits only when currentSelection != -1, and neither fact survives the keystroke:
@@ -58,7 +71,7 @@ class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
                 event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN)
         ) {
             val count = runCatching { layout.getCompletionList().getAdapter()?.getCount() ?: -1 }.getOrDefault(-1)
-            android.util.Log.i("KeyPort", "commit-key k=${event.keyCode} showing=$isShowing inProgress=$isCompletionInProgress sel=$currentSelection thread=${completionThread != null} count=$count")
+            android.util.Log.i("KeyPort", "commit-key k=${event.keyCode} showing=$isShowing inProgress=$isCompletionInProgress sel=$currentSelection thread=${completionThread != null} count=$count hide=$lastHideReason")
         }
         // Sora's default Esc only clears the selection and never dismisses this window, so Esc-then-Enter
         // committed the selected item. Ide behaviour: Esc closes the popup and nothing else.
