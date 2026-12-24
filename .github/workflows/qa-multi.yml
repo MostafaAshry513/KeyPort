@@ -94,12 +94,23 @@ jobs:
             }
             // A SCHEDULED RUN HAS NO INPUTS, so it takes the newest successful Build debug APK run - the same fallback
             // qa-gate's jobs use. A dispatch that names one still wins, and a dispatch that names a bad one still throws.
+            // WHEN THERE IS NO BUILD RUN, SAY WHICH CONDITION FAILED AND WHAT WAS LOOKED AT. The sentence this replaces
+            // named neither the commit nor the runs it saw, so diagnosing it meant reading a log by hand. Three things
+            // can stop this step: no successful build run exists, the ones that exist are not builds of this commit, or
+            // a dispatch named a run the gate cannot use. Each now says which it is.
             if (!runId) {
               const recent = await github.rest.actions.listWorkflowRuns({
                 owner: context.repo.owner, repo: context.repo.repo, workflow_id: 'build.yml', status: 'success', per_page: 5 });
+              const seen = (recent.data.workflow_runs || [])
+                .map(r => `#${r.id} ${String(r.head_sha).slice(0, 8)} ${r.created_at}`).join(', ') || 'none';
               runId = recent.data.workflow_runs[0]?.id || 0;
+              if (!runId) {
+                throw new Error(`no build run found: this step looked for a successful build.yml run and the five newest `
+                  + `were ${seen}, so no rows can be prepared for ${context.sha} and the gate has nothing to judge`);
+              }
+              core.warning(`no build run was named, so the newest successful build run was taken: #${runId} `
+                + `(of ${seen}); it must build ${context.sha} or the guard will refuse it`);
             }
-            if (!runId) throw new Error('build_run_id is required (and no successful build run was found for the schedule)');
             // THE ID ITSELF, NOT ONLY WHAT IT BUILT. Every later job that has to talk about this build - the merge's
             // verdict above all - needs the run it measured, and on a schedule that run was chosen here. Handing it on as
             // an environment variable keeps it inside this job; the step below turns it into a job output.
@@ -356,12 +367,23 @@ jobs:
             if (!runId && context.eventName !== 'schedule') {
               throw new Error(`a dispatch must name the build it tests: build_run_id is empty and this is a ${context.eventName} run, so there is no build to fall back to (only the schedule takes the newest successful build)`);
             }
+            // WHEN THERE IS NO BUILD RUN, SAY WHICH CONDITION FAILED AND WHAT WAS LOOKED AT. The sentence this replaces
+            // named neither the commit nor the runs it saw, so diagnosing it meant reading a log by hand. Three things
+            // can stop this step: no successful build run exists, the ones that exist are not builds of this commit, or
+            // a dispatch named a run the gate cannot use. Each now says which it is.
             if (!runId) {
               const recent = await github.rest.actions.listWorkflowRuns({
                 owner: context.repo.owner, repo: context.repo.repo, workflow_id: 'build.yml', status: 'success', per_page: 5 });
+              const seen = (recent.data.workflow_runs || [])
+                .map(r => `#${r.id} ${String(r.head_sha).slice(0, 8)} ${r.created_at}`).join(', ') || 'none';
               runId = recent.data.workflow_runs[0]?.id || 0;
+              if (!runId) {
+                throw new Error(`no build run found: this step looked for a successful build.yml run and the five newest `
+                  + `were ${seen}, so no rows can be prepared for ${context.sha} and the gate has nothing to judge`);
+              }
+              core.warning(`no build run was named, so the newest successful build run was taken: #${runId} `
+                + `(of ${seen}); it must build ${context.sha} or the guard will refuse it`);
             }
-            if (!runId) throw new Error('build_run_id is required (and no successful build run was found for the schedule)');
             // The build may still be running (unit tests and the release compile come after the debug APK):
             // wait for the debug APK artifact, fail fast if the build run already failed.
             let a = null, build = null;
