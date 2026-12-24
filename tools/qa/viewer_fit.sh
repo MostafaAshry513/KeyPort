@@ -51,7 +51,7 @@ saf_open() { # name
   adb shell am force-stop com.google.android.documentsui; fresh; ctrl o; sleep 5
   local n=0 ok=0
   while [ $n -lt 6 ]; do tapt "saf_${1}_$n" "^$1\$" && { ok=1; break; }; adb shell input swipe 800 620 800 200 300; sleep 1; n=$((n+1)); done
-  if [ $ok = 0 ]; then tapt "saf_${1}_b" 'Show roots|Open drawer|Navigate up'; tapt "saf_${1}_c" '^Downloads$'; n=0
+  if [ $ok = 0 ]; then tapt "saf_${1}_b" 'Show roots|Open drawer|Navigate up'; tapt "saf_${1}_c" '^Download$'; n=0
     while [ $n -lt 6 ]; do tapt "saf_${1}_d$n" "^$1\$" && { ok=1; break; }; adb shell input swipe 800 620 800 200 300; sleep 1; n=$((n+1)); done; fi
   sleep 8
   return $((1-ok)); }

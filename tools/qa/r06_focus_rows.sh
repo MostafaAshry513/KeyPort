@@ -103,7 +103,7 @@ saf_open() { # name : the file is already in /sdcard/Download
   SAF_WHY=
   picker_scroll_to "$1" && return 0
   SAF_WHY="$PICKER_WHY"
-  tapt saf_b 'Show roots|Open drawer|Navigate up'; tapt saf_c '^Downloads$'; sleep 2
+  tapt saf_b 'Show roots|Open drawer|Navigate up'; tapt saf_c '^Download$'; sleep 2
   picker_scroll_to "$1" && { SAF_WHY=; return 0; }
   SAF_WHY="$SAF_WHY; after switching to Downloads: $PICKER_WHY"
   echo "  SAF-PICKER NO-SIGNAL: $SAF_WHY" >&2

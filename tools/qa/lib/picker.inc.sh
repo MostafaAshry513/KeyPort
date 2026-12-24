@@ -24,8 +24,9 @@
 # THE FOLDER THE FIXTURES LIVE IN, NAMED ONCE. Measured on the emulator, character for character: the root row is
 # `Download`, singular, and the listing title once it opens is "Files in Download", also singular. A crumb with the same
 # name exists too, but only after you are already inside, which is why a caller taps the row only when picker_in_download
-# is false - from outside there is no crumb to hit by mistake. Eight scripts in this tree tap `^Downloads$`, plural, and
-# swallow the miss, which is why the wrong label survived as long as it did.
+# is false - from outside there is no crumb to hit by mistake. Seven other scripts in this tree tapped `^Downloads$`, plural,
+# and swallowed the miss, which is why the wrong label survived as long as it did; they tap `^Download$` now, and this lib
+# is where the name lives if the platform renames it again.
 PICKER_DOWNLOAD=Download
 
 picker_in_download() { # <dump base> -> 0 when the listing on screen is the Download folder

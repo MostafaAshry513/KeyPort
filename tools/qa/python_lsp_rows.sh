@@ -432,7 +432,7 @@ openfix() { # [$1 = fmt]  (the fixture variant, passed through)
   SAF_WHY=
   if picker_scroll_to 'pylsp.py'; then ok=1; else
     SAF_WHY="$PICKER_WHY"
-    tapt saf_b 'Show roots|Open drawer|Navigate up'; tapt saf_c '^Downloads$'; sleep 2
+    tapt saf_b 'Show roots|Open drawer|Navigate up'; tapt saf_c '^Download$'; sleep 2
     if picker_scroll_to 'pylsp.py'; then ok=1; SAF_WHY=; else SAF_WHY="$SAF_WHY; after switching to Downloads: $PICKER_WHY"; fi
   fi
   [ -n "$SAF_WHY" ] && echo "  SAF-PICKER NO-SIGNAL: $SAF_WHY" >&2

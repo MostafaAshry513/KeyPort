@@ -1375,7 +1375,7 @@ saf_reach() { # $1 = file name, $2 = dump prefix -> 0 when a tap meant to open t
   # swipes at whatever screen it landed on. THE DRAWER BUTTON IS ITS OWN PATTERN: 'Show roots|Open drawer|Navigate up' in
   # one alternation let dump order pick between three different actions, so the reach could tap "up" out of the picker.
   tapt "${p}_b" 'Show roots|Open drawer' || tapt "${p}_b2" 'Navigate up' || true
-  tapt "${p}_c" '^Downloads$' || true; sleep 1
+  tapt "${p}_c" '^Download$' || true; sleep 1
   local where; where=$(saf_reveal_where "${p}_d")
   if saf_scroll_tap "$f" "${p}_d" 12; then
     SAF_REVEAL_WHY="$acc; $where: the list showed it after ${SAF_SWIPES:-0} swipe(s) and its tap was made"; SAF_TAPPED=1; return 0

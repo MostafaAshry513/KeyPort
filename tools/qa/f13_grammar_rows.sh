@@ -149,7 +149,7 @@ openfile() { # name  (fixture already in /tmp/f13in/)
   $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$1" >/dev/null 2>&1; sleep 2
   $ADB shell am force-stop com.google.android.documentsui; fresh; ctrl o; sleep 4
   picker_scroll_to "$1" && return 0
-  tapt saf_b 'Show roots|Open drawer|Navigate up'; tapt saf_c '^Downloads$'
+  tapt saf_b 'Show roots|Open drawer|Navigate up'; tapt saf_c '^Download$'
   picker_scroll_to "$1" && return 0
   return 1; }
 mkdir -p /tmp/f13in

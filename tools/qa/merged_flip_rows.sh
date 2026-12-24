@@ -210,6 +210,18 @@ RP_MARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
 RP_POS_BEFORE=$(grep -c 'popup-pos ' "$OUT/logcat-full.txt" 2>/dev/null || true)
 RP_HIDE_BEFORE=$(grep -o 'popup-hide n=[0-9]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1 | sed -n 's/.*n=\([0-9]*\).*/\1/p')
 RP_HIDE_BEFORE=${RP_HIDE_BEFORE:-0}
+# THE POPUP HAS TO BE UP WHEN THE ROTATION IS ISSUED, AND THE LOG SAYS WHETHER IT IS. In run 51444792330 the popup was
+# dismissed 100 ms after the popup-pos this row was relying on - popup-pos at 21:49:09.561, then popup-hide n=4
+# reason=unspecified at 21:49:09.662 - and the rotation's own hide three and a half seconds later logged
+# popup-hide-notshowing reason=layout-change, which the row read as "the layout change did not hide the popup".
+# THE LAST POPUP EVENT BEFORE THE ROTATION DECIDES: a pos with no hide after it means the popup is up; a hide means there
+# is nothing for the layout change to hide, and the row must say that instead of judging the product on it. The count
+# RP_POS_BEFORE above cannot see this - it counts the whole file, so it is >= 1 long after the popup has gone.
+RP_LASTPOS=$(grep -n 'popup-pos ' "$OUT/logcat-full.txt" 2>/dev/null | tail -1 | cut -d: -f1)
+RP_LASTHIDE=$(grep -n 'popup-hide n=[0-9]* reason=' "$OUT/logcat-full.txt" 2>/dev/null | tail -1 | cut -d: -f1)
+RP_UP=0
+if [ -n "${RP_LASTPOS:-}" ] && { [ -z "${RP_LASTHIDE:-}" ] || [ "${RP_LASTPOS:-0}" -gt "${RP_LASTHIDE:-0}" ]; }; then RP_UP=1; fi
+RP_LASTHIDE_LINE=$(grep 'popup-hide n=[0-9]* reason=' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
 land; sleep 3; shot rotate-popup-land
 # THE WINDOW ENDS AT THE LAYOUT-CHANGE HIDE, NOT AT THE ROTATION COMMAND. The popup-pos computed against the NEW
 # layout (editorW=2279 vs the last portrait line's editorW=959) is the relayout's own positioning pass, written in
@@ -348,8 +360,15 @@ else
   resn ACCEPT-STICKY-ROWS-TALL "$TALLFEAT" "" "no portrait, unsqueezed layout line was written after this leg's rotation (waited ${TALLWAIT} for one, and none was found before or after the sticky read either), so this row cannot prove the window it read was portrait with the IME down; the reading is not judged and this is the leg's witness, not a product fact about rows"
 fi
 
-RP_OK=$(python3 -c "b=int('${RP_POS_BEFORE:-0}'); a=int('${RP_POS_AFTER:-0}'); n=int('${RP_HIDE_N:-0}'); nb=int('${RP_HIDE_BEFORE:-0}'); r='${RP_HIDE_R:-none}'; c=int('${RP_HIDE_COUNT:-0}'); print(1 if b>=1 and c>=1 and a==0 and n>nb and r=='layout-change' else 0)")
-res ACCEPT-ROTATE-POPUP "popup open mid-file, rotate portrait -> landscape -> portrait: the popup is hidden by the layout change (popup-hide n=${RP_HIDE_N:-none} > previous ${RP_HIDE_BEFORE:-0}, reason=${RP_HIDE_R:-none}, hides in window=${RP_HIDE_COUNT:-0}, expect >= 1 with reason layout-change) and no popup-pos is written strictly after the hide (popup-pos count ${RP_POS_BEFORE:-0} before the rotation, ${RP_POS_AFTER:-0} after the hide, expect 0); the late shots must still match the first (a difference is a transient, a repeat is a layout bug) (judged)$RP_NO_HIDE_NOTE" "$RP_OK" "see rotate-popup-before.png rotate-popup-land.png rotate-popup-land-late.png rotate-popup-port.png rotate-popup-port-late.png; logcat popup-hide/popup-pos lines"
+RP_OK=$(python3 -c "b=int('${RP_POS_BEFORE:-0}'); a=int('${RP_POS_AFTER:-0}'); n=int('${RP_HIDE_N:-0}'); nb=int('${RP_HIDE_BEFORE:-0}'); r='${RP_HIDE_R:-none}'; c=int('${RP_HIDE_COUNT:-0}'); u=int('${RP_UP:-0}'); print(1 if u==1 and b>=1 and c>=1 and a==0 and n>nb and r=='layout-change' else 0)")
+if [ "${RP_UP:-0}" = 1 ]; then
+  res ACCEPT-ROTATE-POPUP "popup open mid-file, rotate portrait -> landscape -> portrait: the popup is hidden by the layout change (popup-hide n=${RP_HIDE_N:-none} > previous ${RP_HIDE_BEFORE:-0}, reason=${RP_HIDE_R:-none}, hides in window=${RP_HIDE_COUNT:-0}, expect >= 1 with reason layout-change) and no popup-pos is written strictly after the hide (popup-pos count ${RP_POS_BEFORE:-0} before the rotation, ${RP_POS_AFTER:-0} after the hide, expect 0); the late shots must still match the first (a difference is a transient, a repeat is a layout bug) (judged)$RP_NO_HIDE_NOTE" "$RP_OK" "see rotate-popup-before.png rotate-popup-land.png rotate-popup-land-late.png rotate-popup-port.png rotate-popup-port-late.png; logcat popup-hide/popup-pos lines"
+else
+  # NO SUBJECT, NOT A PRODUCT VERDICT. The popup was gone before the rotation was issued, so the layout change had
+  # nothing to hide and this row has no reading to judge; the dismissal that removed it is named with the stamp the
+  # app wrote it at, so the next reader can see which event took the subject away.
+  resn ACCEPT-ROTATE-POPUP "popup open mid-file, rotate portrait -> landscape -> portrait: the popup is hidden by the layout change and no popup-pos is written after the hide" "" "the popup was not on screen when the rotation was issued: the last popup event before it is '${RP_LASTHIDE_LINE:-none}' (last popup-pos at log line ${RP_LASTPOS:-none}, last hide at line ${RP_LASTHIDE:-none}), so the layout change had nothing to hide and this row has no reading to judge"
+fi
 
 # ACCEPT-ROTATE-POPUP-RETRIGGER (hard): the rotate dismiss proven by what lands in the FILE, not by the status bar.
 # In landscape with the IME up the dump has no status bar at all (run 47231175848: every read ''), and the popup rows
