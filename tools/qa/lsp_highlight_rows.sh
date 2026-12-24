@@ -173,11 +173,20 @@ OPENED=0
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 3; done
   tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
   tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 4
+  # THE PROJECT IS LOADED WHEN THE PALETTE CAN FIND A FILE IN IT, NOT WHEN ITS NAME IS IN THE DUMP. Measured on dc796334:
+  # the folder loads - Ctrl+P lists app.py, br.js and hl.py from it - while the accessibility tree carries no "kpproj"
+  # anywhere and the dump after the picker is byte-identical to the start screen. So a grep for the folder name could never
+  # succeed, and four cells reported NO-SIGNAL without measuring anything. Ctrl+P and a file name is a fact the app shows.
   texts openchk >/dev/null 2>&1
-  grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && { OPENED=1; break; }
+  if grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml"; then
+    ctrl p; sleep 2; txt "hl.py"; sleep 2; texts openpal >/dev/null 2>&1
+    grep -q 'hl\.py' "$OUT/openpal.xml" && OPENED=1
+    key esc; sleep 1          # closed either way: the rows below drive the tree and the editor, not the palette
+  fi
+  [ "$OPENED" = 1 ] && break
 done
 if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
-  WHY="the project folder never opened through the picker after three tries (openchk.xml), so no file could be opened"
+  WHY="the project folder never opened through the picker after three tries, and Ctrl+P could not find hl.py in it (openchk.xml openpal.xml), so no file could be opened"
   [ "$COLD" = 1 ] && WHY="the app never reached the editor, so nothing below was measured: $FRESH_FAILED"
   resn F14-HIGHLIGHT "the identifier under the caret is highlighted where else it appears, and the count follows the word" "$WHY"
   resn F14-HIGHLIGHT-CONTROL "a name that appears once answers one range after a name that answered three" "$WHY"

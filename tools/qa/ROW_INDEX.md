@@ -519,16 +519,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-FORMAT | run_f01_f22.sh | 1843 | manual | - | FM (proximity) | F14 |
 | F14-FORMAT | run_f01_f22.sh | 1845 | manual | - | FB | F14 |
 | F14-FORMAT | run_f01_f22.sh | 1847 | asserting | - | FB | F14 |
-| F14-HIGHLIGHT | lsp_highlight_rows.sh | 182 | manual | - | - | F14 |
-| F14-HIGHLIGHT | lsp_highlight_rows.sh | 195 | manual | - | TABFO (proximity) | F14 |
-| F14-HIGHLIGHT | lsp_highlight_rows.sh | 209 | manual | - | LSP_LOG_ON | F14 |
-| F14-HIGHLIGHT | lsp_highlight_rows.sh | 215 | asserting | - | LSP_LOG_ON | F14 |
-| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 183 | manual | - | - | F14 |
-| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 196 | manual | - | TABFO (proximity) | F14 |
-| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 210 | manual | - | LSP_LOG_ON | F14 |
-| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 227 | asserting | - | LSP_LOG_ON | F14 |
-| F14-HIGHLIGHT-DRAWN | lsp_highlight_rows.sh | 211 | manual | - | LSP_LOG_ON | F14 |
-| F14-HIGHLIGHT-DRAWN | lsp_highlight_rows.sh | 234 | manual | - | - | F14 |
+| F14-HIGHLIGHT | lsp_highlight_rows.sh | 191 | manual | - | - | F14 |
+| F14-HIGHLIGHT | lsp_highlight_rows.sh | 204 | manual | - | TABFO (proximity) | F14 |
+| F14-HIGHLIGHT | lsp_highlight_rows.sh | 218 | manual | - | LSP_LOG_ON | F14 |
+| F14-HIGHLIGHT | lsp_highlight_rows.sh | 224 | asserting | - | LSP_LOG_ON | F14 |
+| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 192 | manual | - | - | F14 |
+| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 205 | manual | - | TABFO (proximity) | F14 |
+| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 219 | manual | - | LSP_LOG_ON | F14 |
+| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 236 | asserting | - | LSP_LOG_ON | F14 |
+| F14-HIGHLIGHT-DRAWN | lsp_highlight_rows.sh | 220 | manual | - | LSP_LOG_ON | F14 |
+| F14-HIGHLIGHT-DRAWN | lsp_highlight_rows.sh | 243 | manual | - | - | F14 |
 | F14-HOVER | run_f01_f22.sh | 1788 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-HOVER | run_f01_f22.sh | 1790 | asserting | - | SAF_NAMED (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1802 | manual | - | SAF_NAMED (proximity) | F14 |
@@ -569,15 +569,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 552 | asserting | - | TABFO (proximity) | F14 |
 | F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 564 | asserting | - | TABFO (proximity) | F14 |
 | F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 587 | asserting | - | C0 | F14 |
-| F14-TYPEDEF | lsp_typedef_rows.sh | 216 | manual | - | - | F14 |
-| F14-TYPEDEF | lsp_typedef_rows.sh | 229 | manual | - | TABFO (proximity) | F14 |
-| F14-TYPEDEF | lsp_typedef_rows.sh | 240 | manual | - | TABFO (proximity) | F14 |
-| F14-TYPEDEF | lsp_typedef_rows.sh | 256 | asserting | - | - | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 217 | manual | - | - | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 230 | manual | - | TABFO (proximity) | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 241 | manual | - | TABFO (proximity) | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 269 | manual | - | - | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 282 | asserting | - | - | F14 |
+| F14-TYPEDEF | lsp_typedef_rows.sh | 225 | manual | - | - | F14 |
+| F14-TYPEDEF | lsp_typedef_rows.sh | 238 | manual | - | TABFO (proximity) | F14 |
+| F14-TYPEDEF | lsp_typedef_rows.sh | 249 | manual | - | TABFO (proximity) | F14 |
+| F14-TYPEDEF | lsp_typedef_rows.sh | 265 | asserting | - | - | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 226 | manual | - | - | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 239 | manual | - | TABFO (proximity) | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 250 | manual | - | TABFO (proximity) | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 278 | manual | - | - | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 291 | asserting | - | - | F14 |
 | F15-PREVIEW | run_f01_f22.sh | 1606 | asserting | - | - | F15 |
 | F15-SNIPPET | run_f01_f22.sh | 1821 | manual | - | RDLG (proximity) | F15 |
 | F15-SNIPPET | run_f01_f22.sh | 1823 | asserting | - | RDLG (proximity) | F15 |

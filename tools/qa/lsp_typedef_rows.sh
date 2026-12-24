@@ -39,7 +39,7 @@ ADB=${ADB:-adb}
 . "$(dirname "$0")/lib/expect.inc.sh"      # first_failure(): named conditions, first failure reported
 # The frames and dumps the cells below name. row_evidence_missing() reads any .xml/.png/.txt token in an evidence cell as
 # a file this run must have written, so the list is the contract: a frame named and never taken reds the row.
-ROW_OUTPUTS="results.md logcat-full.txt openchk.xml tdcaret.xml tdjump.xml tdctlcaret.xml tdctlcaret2.xml f14-td-open.png f14-td-caret.png f14-td-jumped.png f14-tdc-caret.png f14-tdc-after.png"
+ROW_OUTPUTS="results.md logcat-full.txt openchk.xml openpal.xml tdcaret.xml tdjump.xml tdctlcaret.xml tdctlcaret2.xml f14-td-open.png f14-td-caret.png f14-td-jumped.png f14-tdc-caret.png f14-tdc-after.png"
 stamp_provenance || true
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/ready.inc.sh"       # fresh(): the cold start, in the one place that owns it
@@ -207,11 +207,20 @@ OPENED=0
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 3; done
   tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
   tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 4
+  # THE PROJECT IS LOADED WHEN THE PALETTE CAN FIND A FILE IN IT, NOT WHEN ITS NAME IS IN THE DUMP. Measured on dc796334:
+  # the folder loads - Ctrl+P lists app.py, br.js and hl.py from it - while the accessibility tree carries no "kpproj"
+  # anywhere and the dump after the picker is byte-identical to the start screen. So a grep for the folder name could never
+  # succeed, and four cells reported NO-SIGNAL without measuring anything. Ctrl+P and a file name is a fact the app shows.
   texts openchk >/dev/null 2>&1
-  grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && { OPENED=1; break; }
+  if grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml"; then
+    ctrl p; sleep 2; txt "td.py"; sleep 2; texts openpal >/dev/null 2>&1
+    grep -q 'td\.py' "$OUT/openpal.xml" && OPENED=1
+    key esc; sleep 1          # closed either way: the rows below drive the tree and the editor, not the palette
+  fi
+  [ "$OPENED" = 1 ] && break
 done
 if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
-  WHY="the project folder never opened through the picker after three tries (openchk.xml), so no file could be opened (MANAGE_EXTERNAL_STORAGE read back as ${AFG:-unreadable}, 1 = granted)"
+  WHY="the project folder never opened through the picker after three tries, and Ctrl+P could not find td.py in it (openchk.xml openpal.xml), so no file could be opened (MANAGE_EXTERNAL_STORAGE read back as ${AFG:-unreadable}, 1 = granted)"
   [ "$COLD" = 1 ] && WHY="the app never reached the editor, so nothing below was measured: $FRESH_FAILED"
   resn F14-TYPEDEF "Ctrl+Shift+Y jumps to the type of the expression under the caret: an instance's class, in the same file" "$WHY"
   resn F14-TYPEDEF-CONTROL "a position the server answers nothing for jumps nowhere and leaves the caret where it was" "$WHY"
