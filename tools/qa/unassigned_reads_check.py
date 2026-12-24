@@ -48,6 +48,12 @@ LOCAL_FROM_ARG = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)=\$(\d)')
 DIRECT_ARG = re.compile(r'printf\s+-v\s+"?\$(\d)')
 READ_BRACED = re.compile(r'\$\{([A-Za-z_][A-Za-z0-9_]*)')
 READ_PLAIN = re.compile(r'(?<![$\\{\'])\$([A-Za-z_][A-Za-z0-9_]*)')
+# THE SAME READ, WRITTEN IN PYTHON. A script that reads a value inside a python heredoc has no `$NAME` for the two patterns
+# above, so the check had no subject for it at all: gap_rows.sh became that shape under 0020 and its baseline entries could
+# only be deleted, not re-cut. These two name the value the heredoc reads, so it is a read like any other and has to be
+# assigned like any other.
+READ_PY_ENVIRON = re.compile(r"os\.environ(?:\.get)?\[?[(]?\s*['\"]([A-Za-z_][A-Za-z0-9_]*)['\"]")
+READ_PY_GETENV = re.compile(r"os\.getenv\(\s*['\"]([A-Za-z_][A-Za-z0-9_]*)['\"]")
 SOURCE = re.compile(r'^\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(?:\.|source)\s+("[^"]+"|\S+)')
 SINGLE_QUOTED = re.compile(r"'[^']*'")
 
@@ -227,6 +233,12 @@ def reads(text):
             if re.search(r'\$\{' + re.escape(name) + r':?[-=+]', bare):
                 continue
             out.setdefault(name, []).append(n)
+        # A VALUE READ INSIDE A PYTHON HEREDOC IS A READ. os.environ.get('X') and os.getenv('X') name the same thing the
+        # two patterns above name in shell, and without them a script that moves its read into a heredoc leaves the
+        # check's subject entirely - which is what happened to gap_rows.sh under 0020.
+        for rx in (READ_PY_ENVIRON, READ_PY_GETENV):
+            for m in rx.finditer(line):
+                out.setdefault(m.group(1), []).append(n)
     return out
 
 
