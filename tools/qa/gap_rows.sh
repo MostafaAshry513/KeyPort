@@ -151,11 +151,16 @@ adb shell input keycombination $CTRL 73; sleep 1
 # ---- GAP-FLING: a fast fling must not rebound -----------------------------------------------------------
 U=fl$RANDOM; printf 'def f():\n    return 1\n\n' > /tmp/fl.py
 for i in $(seq 1 200); do echo "line_$i = $i" >> /tmp/fl.py; done
-adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/fl.py /sdcard/Documents/kpproj/fl.py >/dev/null
-adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/fl.py >/dev/null 2>&1
+# THE FOLDER'S NAME IS THE FIXTURE'S, NOT THE APP'S. The drawer's root row renders the name of the folder that was opened
+# - on a device with KpFlow open the row reads text="KpFlow" - so `kpproj` appears in these dumps only because this
+# fixture opens /sdcard/Documents/$PROJ. Every read below derives the marker from PROJ, so renaming the fixture folder
+# changes one line instead of turning rows NO-SIGNAL for a reason that has nothing to do with the app.
+PROJ=kpproj
+adb shell mkdir -p /sdcard/Documents/$PROJ; adb push /tmp/fl.py /sdcard/Documents/$PROJ/fl.py >/dev/null
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/$PROJ/fl.py >/dev/null 2>&1
 fresh clear
 for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
+  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b "^$PROJ$"; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
   texts o$try >/dev/null 2>&1; grep -q 'fl\.py' "$OUT/o$try.xml" && break
 done
 tapt t '^ *fl\.py$'; sleep 4
@@ -163,7 +168,7 @@ tapt t '^ *fl\.py$'; sleep 4
 texts fl0 >/dev/null; FT=$(grep -c 'text="fl.py"' "$OUT/fl0.xml"); FL=$(grep -c 'line_1 = 1\|def f' "$OUT/fl0.xml")
 adb shell input tap 1200 400; sleep 2      # focus the editor (this raises the keyboard)
 adb shell input keyevent 4; sleep 2        # keyboard down: with it up the lower half of the screen is the keyboard, not the editor
-texts fl0b >/dev/null; TR=$(grep -c 'text="kpproj"' "$OUT/fl0b.xml"); [ "$TR" -ge 1 ] && { ctrl b; sleep 1; }   # file tree closed: it narrows the editor
+texts fl0b >/dev/null; TR=$(grep -c "text=\"$PROJ\"" "$OUT/fl0b.xml"); [ "$TR" -ge 1 ] && { ctrl b; sleep 1; }   # file tree closed: it narrows the editor
 FI=$(imeup && echo up || echo down)
 raw fl-before
 adb shell input swipe 1400 800 1400 250 60
@@ -419,7 +424,7 @@ fi
 # 1 MANIFEST (static)  2 PROMPT (no grant: the app explains and opens the system All-files-access screen)
 # 3 READ (granted: ls shows and cat reads a file another uid wrote)  4 DENIED (no grant: terminal still opens, says so, no crash)
 # 5 REVOKE (grant then revoke at runtime: shell loses access again and the app does not crash)
-FSD=/sdcard/Documents/kpproj; FSF=fsprobe_$RANDOM.txt; printf 'fsprobe-content\n' > /tmp/$FSF
+FSD=/sdcard/Documents/$PROJ; FSF=fsprobe_$RANDOM.txt; printf 'fsprobe-content\n' > /tmp/$FSF
 adb push /tmp/$FSF $FSD/$FSF >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$FSD/$FSF >/dev/null 2>&1
 FSM=$(python3 - "$APK" "$OUT/apk-permissions.txt" <<'PYX'
 import subprocess,sys,shutil,glob,os
@@ -436,7 +441,7 @@ res GAP-FS-MANIFEST "the APK declares android.permission.MANAGE_EXTERNAL_STORAGE
 # terminal panel until granted: "Folders look empty: the terminal needs All files access (permission)." with a tappable
 # "Allow all files access". Palette: "Settings: Grant all-files access (terminal reads /sdcard)".
 topact() { adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumedActivity|topResumedActivity' | tr -d '\r'; }
-pickfolder() { cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 3; tapt d '^ALLOW$|^Allow$'; sleep 4; }
+pickfolder() { cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b "^$PROJ$"; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 3; tapt d '^ALLOW$|^Allow$'; sleep 4; }
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE deny >/dev/null 2>&1
 fresh clear; sleep 2; pickfolder; texts fs-p0 >/dev/null
 FST=$(grep -c 'Allow all files access?' "$OUT/fs-p0.xml"); FSMS=$(grep -ci 'read and write files across shared storage' "$OUT/fs-p0.xml"); FSDC=$(grep -ci 'keeps working in the folder you picked' "$OUT/fs-p0.xml"); FSOLD=$(grep -c 'terminal can read and run the files' "$OUT/fs-p0.xml"); FSNN=$(grep -ci 'Not now' "$OUT/fs-p0.xml"); shot gap-fs-prompt
@@ -475,7 +480,7 @@ res GAP-FS-DENIED "no grant: the terminal opens (header nodes $FSTERM, expect 1+
 adb shell wm size 1080x2400 >/dev/null 2>&1; sleep 4; texts fs-dp >/dev/null
 DRW_UP=0
 for k in 1 2 3 4; do
-  [ "$(grep -c 'text="kpproj"' "$OUT/fs-dp.xml" 2>/dev/null)" -ge 1 ] && { DRW_UP=1; break; }
+  [ "$(grep -c "text=\"$PROJ\"" "$OUT/fs-dp.xml" 2>/dev/null)" -ge 1 ] && { DRW_UP=1; break; }
   adb shell input keycombination $CTRL 30; sleep 2; texts fs-dp >/dev/null
 done
 shot gap-fs-denied-port; DPSZ=$(adb shell wm size | tr -d '\r\n'); DPB=$(grep -c 'read and write shared storage' "$OUT/fs-dp.xml"); DPL=$(grep -c 'text="Allow all files access"' "$OUT/fs-dp.xml")
@@ -500,11 +505,11 @@ HDRP='^Terminal [0-9]/[0-9]'
 read HC HL HT HR HB <<<"$(bx "$OUT/fs-dp.xml" "$HDRP")"
 read BC BL BT BR BB <<<"$(bx "$OUT/fs-dp.xml" '^Folders look empty: allow All files access to read and write shared storage\.$')"
 read LC LL LT LR LB <<<"$(bx "$OUT/fs-dp.xml" '^Allow all files access$')"
-read KC KL KT KR KB <<<"$(bx "$OUT/fs-dp.xml" '^kpproj')"
+read KC KL KT KR KB <<<"$(bx "$OUT/fs-dp.xml" "^$PROJ")"
 read SW SH <<<"$(rootw "$OUT/fs-dp.xml")"
 # THE BANNER'S GATE DOES NOT INCLUDE THE TREE. The banner sentence and the Allow link are drawn in the terminal pane as
 # well as in the drawer, so a row about the sentence's wrap has both nodes to read with the drawer shut; gating it on
-# kpproj is what made it red on a state it never needed. The rows that do need the drawer say so, and gate on DRW_UP.
+# the root row is what made it red on a state it never needed. The rows that do need the drawer say so, and gate on DRW_UP.
 PO_PRE_D=$([ "$HC" = 1 ] && [ "$BC" = 1 ] && [ "$LC" = 1 ] && echo 1 || echo 0)
 # PO_TOP, PO_VIS AND PO_LNK BELOW KEEP THE FOUR-TERM GATE, and this line is why it exists: they are GAP-FS-PORT-OVERLAP's
 # components and they compare the root row's position against the header and the banner, so they need all four nodes. They
@@ -513,6 +518,7 @@ PO_PRE_D=$([ "$HC" = 1 ] && [ "$BC" = 1 ] && [ "$LC" = 1 ] && echo 1 || echo 0)
 # in its first cut: three components read an unset variable, and OVERLAP would have gone red for a reason nothing measured.
 PO_PRE=$([ "$HC" = 1 ] && [ "$BC" = 1 ] && [ "$LC" = 1 ] && [ "$KC" = 1 ] && echo 1 || echo 0)
 DRW_NOTE="the explorer drawer was never proven open in portrait (4 Ctrl+B presses, last dump fs-dp.xml: kpproj $KC, header $HC, banner $BC, link $LC); the landscape dump from the same denied state holds the project row, so the missing state is the drawer and not the grant"
+DRW_NOTE="the explorer drawer was never proven open in portrait (4 Ctrl+B presses, last dump fs-dp.xml: root row $PROJ $KC, header $HC, banner $BC, link $LC); the landscape dump from the same denied state holds the project row, so the missing state is the drawer and not the grant"
 PO_TOP=$([ "$PO_PRE" = 1 ] && [ "$KT" -ge "$HB" ] && [ "$KT" -ge "$BB" ] && echo 1 || echo 0)
 PO_VIS=$([ "$PO_PRE" = 1 ] && [ "$BL" -ge 0 ] && [ "$BR" -le "$SW" ] && [ "$HL" -ge 0 ] && [ "$HR" -le "$SW" ] && echo 1 || echo 0)
 PO_LNK=$([ "$PO_PRE" = 1 ] && [ "$LB" -le "$KT" ] && [ "$LL" -ge 0 ] && [ "$LR" -le "$SW" ] && echo 1 || echo 0)
@@ -521,33 +527,33 @@ read LBC LBL LBT LBR LBB <<<"$(bx "$OUT/fs-d0.xml" '^Folders look empty: allow A
 PO_WRAP=$([ "$PO_PRE_D" = 1 ] && [ "$LBC" = 1 ] && [ $((BB-BT)) -ge $(( (LBB-LBT)*2 - 2 )) ] && echo 1 || echo 0)
 res GAP-FS-PORT-BANNER-WRAP "portrait ${SW}x${SH}: the banner sentence wraps to two lines (banner text node height $((BB-BT)) px, node count $BC, expect 1) against the landscape single-line banner measured in this run (height $((LBB-LBT)) px, count $LBC, expect 1): portrait >= 2 x landscape - 2 px ($PO_WRAP, expect 1). Landscape single-line bounds [$LBL,$LBT][$LBR,$LBB] must equal the ship's. The verdict on the last words 'shared storage.' being visible is the frame gap-fs-denied-port.png" $PO_WRAP "fs-dp.xml fs-d0.xml gap-fs-denied-port.png"
 # guard 1: no terminal showing, drawer open: the drawer top is not pushed down
-texts po-r >/dev/null; read KC2 x <<<"$(bx "$OUT/po-r.xml" '^kpproj')"
+texts po-r >/dev/null; read KC2 x <<<"$(bx "$OUT/po-r.xml" "^$PROJ")"
 [ "$KC2" = 1 ] && { adb shell input tap $((SW-30)) $((SH-300)); sleep 2; }
-ctrl j; sleep 3; tapt gd-f '^Files$' >/dev/null 2>&1; sleep 2; texts gd-0 >/dev/null; read GC0 GL0 GT0 GR0 GB0 <<<"$(bx "$OUT/gd-0.xml" '^kpproj')"; read GH0 x <<<"$(bx "$OUT/gd-0.xml" "$HDRP")"
+ctrl j; sleep 3; tapt gd-f '^Files$' >/dev/null 2>&1; sleep 2; texts gd-0 >/dev/null; read GC0 GL0 GT0 GR0 GB0 <<<"$(bx "$OUT/gd-0.xml" "^$PROJ")"; read GH0 x <<<"$(bx "$OUT/gd-0.xml" "$HDRP")"
 adb shell input tap $((SW-30)) $((SH-300)); sleep 2; fresh; sleep 4; texts gd-1 >/dev/null; read GH1 x <<<"$(bx "$OUT/gd-1.xml" "$HDRP")"; [ "$GH1" = 1 ] || { ctrl j; sleep 4; }
 GDOK=$([ "$GC0" = 1 ] && [ "$GH0" = 0 ] && [ "$GT0" -lt "$HB" ] && echo 1 || echo 0)
 if [ "$DRW_UP" = 1 ]; then
-res GAP-FS-PORT-NOTERM "portrait, no terminal showing (header nodes $GH0, expect 0), drawer open (kpproj nodes $GC0, expect 1): its top $GT0 is above where the terminal header ends ($HB), so the drawer is not pushed down when no terminal shows ($GDOK, expect 1). Same numbers on the ship and the fix" "$GDOK" "NO-CONTROL: green on the ship as well; gd-0.xml"
+res GAP-FS-PORT-NOTERM "portrait, no terminal showing (header nodes $GH0, expect 0), drawer open (root row $PROJ nodes $GC0, expect 1): its top $GT0 is above where the terminal header ends ($HB), so the drawer is not pushed down when no terminal shows ($GDOK, expect 1). Same numbers on the ship and the fix" "$GDOK" "NO-CONTROL: green on the ship as well; gd-0.xml"
 else
   resn GAP-FS-PORT-NOTERM "not measured: $DRW_NOTE" 0 "fs-dp.xml; the drawer is the missing state, not the product"
 fi
 # guard 2: landscape, panel and terminal side by side
 adb shell wm size 2400x1080 >/dev/null 2>&1; sleep 4
 texts gl-0 >/dev/null; read LH_C x <<<"$(bx "$OUT/gl-0.xml" "$HDRP")"; [ "$LH_C" = 1 ] || { sleep 4; texts gl-0 >/dev/null; }
-read LK_C x <<<"$(bx "$OUT/gl-0.xml" '^kpproj')"; [ "$LK_C" = 1 ] || { tapt gl-f '^Files$' >/dev/null 2>&1; sleep 3; texts gl-0 >/dev/null; }
-read LK_C LK_L LK_T LK_R LK_B <<<"$(bx "$OUT/gl-0.xml" '^kpproj')"; read LH_C LH_L LH_T LH_R LH_B <<<"$(bx "$OUT/gl-0.xml" "$HDRP")"
+read LK_C x <<<"$(bx "$OUT/gl-0.xml" "^$PROJ")"; [ "$LK_C" = 1 ] || { tapt gl-f '^Files$' >/dev/null 2>&1; sleep 3; texts gl-0 >/dev/null; }
+read LK_C LK_L LK_T LK_R LK_B <<<"$(bx "$OUT/gl-0.xml" "^$PROJ")"; read LH_C LH_L LH_T LH_R LH_B <<<"$(bx "$OUT/gl-0.xml" "$HDRP")"
 LOK=$([ "$LK_C" = 1 ] && [ "$LH_C" = 1 ] && [ "$LK_R" -le "$LH_L" ] && echo 1 || echo 0)
-res GAP-FS-LAND-PANES "landscape 2400x1080, explorer and terminal side by side (not a drawer): kpproj bounds [$LK_L,$LK_T][$LK_R,$LK_B], terminal header bounds [$LH_L,$LH_T][$LH_R,$LH_B]; kpproj right <= header left ($LOK, expect 1). QA compares these eight numbers with the ship run, they must match to 0 px" "$LOK" "NO-CONTROL: green on the ship as well; gl-0.xml"
+res GAP-FS-LAND-PANES "landscape 2400x1080, explorer and terminal side by side (not a drawer): root row $PROJ bounds [$LK_L,$LK_T][$LK_R,$LK_B], terminal header bounds [$LH_L,$LH_T][$LH_R,$LH_B]; root row $PROJ right <= header left ($LOK, expect 1). QA compares these eight numbers with the ship run, they must match to 0 px" "$LOK" "NO-CONTROL: green on the ship as well; gl-0.xml"
 # drawer behaviour, portrait again: fl.py inside the drawer opens the file and closes the drawer; Files reopens; a tap outside closes
 adb shell wm size 1080x2400 >/dev/null 2>&1; sleep 4
-texts po-r2 >/dev/null; read KC3 x <<<"$(bx "$OUT/po-r2.xml" '^kpproj')"; [ "$KC3" = 1 ] || { tapt po-f '^Files$' >/dev/null 2>&1; sleep 2; }
-tapt po-fl '^fl\.py$' >/dev/null 2>&1; sleep 3; texts po-o >/dev/null; PO_OPEN=$(grep -c 'text="fl.py"' "$OUT/po-o.xml"); read PKC x <<<"$(bx "$OUT/po-o.xml" '^kpproj')"
-tapt po-f2 '^Files$' >/dev/null 2>&1; sleep 2; texts po-d >/dev/null; read DK x <<<"$(bx "$OUT/po-d.xml" '^kpproj')"
-adb shell input tap $((SW-30)) $((SH-300)); sleep 2; texts po-c >/dev/null; read CK x <<<"$(bx "$OUT/po-c.xml" '^kpproj')"
+texts po-r2 >/dev/null; read KC3 x <<<"$(bx "$OUT/po-r2.xml" "^$PROJ")"; [ "$KC3" = 1 ] || { tapt po-f '^Files$' >/dev/null 2>&1; sleep 2; }
+tapt po-fl '^fl\.py$' >/dev/null 2>&1; sleep 3; texts po-o >/dev/null; PO_OPEN=$(grep -c 'text="fl.py"' "$OUT/po-o.xml"); read PKC x <<<"$(bx "$OUT/po-o.xml" "^$PROJ")"
+tapt po-f2 '^Files$' >/dev/null 2>&1; sleep 2; texts po-d >/dev/null; read DK x <<<"$(bx "$OUT/po-d.xml" "^$PROJ")"
+adb shell input tap $((SW-30)) $((SH-300)); sleep 2; texts po-c >/dev/null; read CK x <<<"$(bx "$OUT/po-c.xml" "^$PROJ")"
 PO_DRW=$([ "$PO_OPEN" -ge 1 ] && [ "$DK" = 1 ] && [ "$CK" = 0 ] && echo 1 || echo 0)
 PO_ALL=$([ "$PO_TOP" = 1 ] && [ "$PO_VIS" = 1 ] && [ "$PO_LNK" = 1 ] && [ "$PO_SET" = 1 ] && [ "$PO_DRW" = 1 ] && echo 1 || echo 0)
 if [ "$DRW_UP" = 1 ]; then
-res GAP-FS-PORT-OVERLAP "portrait ${SW}x${SH}, explorer drawer open, terminal header and all-files banner on screen. Nodes first (each expect 1, a missing node is a FAIL): header $HC, banner full sentence $BC, Allow link $LC, kpproj $KC. Then (all from the UI dump): drawer top node kpproj top $KT >= header bottom $HB and >= banner bottom $BB ($PO_TOP, expect 1; red on the ship); header and banner inside the screen width 0..$SW (banner $BL..$BR, header $HL..$HR; $PO_VIS, expect 1); link bottom $LB <= kpproj top $KT and inside the width ($PO_LNK, expect 1); tapping the exact link with the drawer open opens the system screen ($PO_SET, expect 1); drawer still works: tapping fl.py opens it (tab nodes $PO_OPEN, expect 1+) and closes the drawer (kpproj after $PKC), reopening via Files shows it ($DK, expect 1), a tap outside closes it (kpproj nodes $CK, expect 0): $PO_DRW" $PO_ALL "fs-dp.xml gap-fs-denied-port.png po-c.xml"
+res GAP-FS-PORT-OVERLAP "portrait ${SW}x${SH}, explorer drawer open, terminal header and all-files banner on screen. Nodes first (each expect 1, a missing node is a FAIL): header $HC, banner full sentence $BC, Allow link $LC, root row $PROJ $KC. Then (all from the UI dump): drawer top node root row $PROJ top $KT >= header bottom $HB and >= banner bottom $BB ($PO_TOP, expect 1; red on the ship); header and banner inside the screen width 0..$SW (banner $BL..$BR, header $HL..$HR; $PO_VIS, expect 1); link bottom $LB <= root row $PROJ top $KT and inside the width ($PO_LNK, expect 1); tapping the exact link with the drawer open opens the system screen ($PO_SET, expect 1); drawer still works: tapping fl.py opens it (tab nodes $PO_OPEN, expect 1+) and closes the drawer (root row $PROJ after $PKC), reopening via Files shows it ($DK, expect 1), a tap outside closes it (root row $PROJ nodes $CK, expect 0): $PO_DRW" $PO_ALL "fs-dp.xml gap-fs-denied-port.png po-c.xml"
 else
   resn GAP-FS-PORT-OVERLAP "not measured: $DRW_NOTE" 0 "fs-dp.xml; the drawer is the missing state, not the product"
 fi
@@ -558,10 +564,10 @@ tapt f3-f '^Files$' >/dev/null 2>&1; sleep 3; texts fs-f13 >/dev/null; shot gap-
 read F3H1 F3HL F3HT F3HR F3HB <<<"$(bx "$OUT/fs-f13.xml" "$HDRP")"
 read F3B1 F3BL F3BT F3BR F3BB <<<"$(bx "$OUT/fs-f13.xml" '^Folders look empty: allow All files access to read and write shared storage\.$')"
 read F3L1 F3LL F3LT F3LR F3LB <<<"$(bx "$OUT/fs-f13.xml" '^Allow all files access$')"
-read F3K1 F3KL F3KT F3KR F3KB <<<"$(bx "$OUT/fs-f13.xml" '^kpproj')"
+read F3K1 F3KL F3KT F3KR F3KB <<<"$(bx "$OUT/fs-f13.xml" "^$PROJ")"
 F3OK=$([ "$F3H1" = 1 ] && [ "$F3B1" = 1 ] && [ "$F3L1" = 1 ] && [ "$F3K1" = 1 ] && [ "$F3KT" -ge "$F3HB" ] && [ "$F3KT" -ge "$F3BB" ] && [ "$F3KT" -ge "$F3LB" ] && [ "$F3BL" -ge 0 ] && [ "$F3BR" -le "$SW" ] && [ "$F3LR" -le "$SW" ] && echo 1 || echo 0)
 if [ "$DRW_UP" = 1 ]; then
-res GAP-FS-PORT-F13 "portrait at font scale 1.3, drawer open: nodes header $F3H1, banner $F3B1, link $F3L1, kpproj $F3K1 (each expect 1); kpproj top $F3KT >= header bottom $F3HB, banner bottom $F3BB and link bottom $F3LB; banner $F3BL..$F3BR and link ..$F3LR inside 0..$SW ($F3OK, expect 1). Judge gap-fs-denied-port-f13.png for the last words 'shared storage.' and the whole link" $F3OK "fs-f13.xml gap-fs-denied-port-f13.png"
+res GAP-FS-PORT-F13 "portrait at font scale 1.3, drawer open: nodes header $F3H1, banner $F3B1, link $F3L1, root row $PROJ $F3K1 (each expect 1); root row $PROJ top $F3KT >= header bottom $F3HB, banner bottom $F3BB and link bottom $F3LB; banner $F3BL..$F3BR and link ..$F3LR inside 0..$SW ($F3OK, expect 1). Judge gap-fs-denied-port-f13.png for the last words 'shared storage.' and the whole link" $F3OK "fs-f13.xml gap-fs-denied-port-f13.png"
 else
   resn GAP-FS-PORT-F13 "not measured: $DRW_NOTE" 0 "fs-dp.xml; the drawer is the missing state, not the product"
 fi

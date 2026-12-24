@@ -13,7 +13,7 @@ HOW TO READ IT. One item per line: `- [x| ] <id> <what it is> | evidence: <a gre
 
 - [x] 1 cell_form check exists | evidence: tools/qa/cell_form_check.py
 - [x] 2 row_population_check reads a wrapper's own forwarding position | evidence: The position this argument forwards, when it is a bare positional parameter
-- [x] 3A the three GAP rows collapse to one computed ok each | evidence: res GAP-FS-PORT-NOTERM "portrait, no terminal showing (header nodes $GH0, expect 0), drawer open (kpproj nodes $GC0, expect 1): its top $GT0 is above where the terminal header ends ($HB), so the drawer is not pushed down when no terminal shows ($GDOK, expect 1)
+- [x] 3A the three GAP rows collapse to one computed ok each | evidence: res GAP-FS-PORT-NOTERM "portrait, no terminal showing (header nodes $GH0, expect 0), drawer open (root row $PROJ nodes $GC0, expect 1): its top $GT0 is above where the terminal header ends ($HB), so the drawer is not pushed down when no terminal shows ($GDOK, expect 1). Same numbers on the ship and the fix"
 - [x] 3B PERSIST-KILL-KIND reads its record back out of paths.txt | evidence: KK_RB=$(sed -n 's/^kill_kind=//p'
 - [x] 3D BRACKET-JUMP-CHANNEL computes its own verdict | evidence: CH_OK=$([ "${CH:-0}" -ge 1 ] && echo 1 || echo 0)
 - [ ] 3C COLD-TYPE-NOWAIT stays MANUAL with its reason written into the row | evidence: COLD-TYPE-NOWAIT is MANUAL because
