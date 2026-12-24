@@ -217,11 +217,17 @@ RP_HIDE_BEFORE=${RP_HIDE_BEFORE:-0}
 # THE LAST POPUP EVENT BEFORE THE ROTATION DECIDES: a pos with no hide after it means the popup is up; a hide means there
 # is nothing for the layout change to hide, and the row must say that instead of judging the product on it. The count
 # RP_POS_BEFORE above cannot see this - it counts the whole file, so it is >= 1 long after the popup has gone.
-RP_LASTPOS=$(grep -n 'popup-pos ' "$OUT/logcat-full.txt" 2>/dev/null | tail -1 | cut -d: -f1)
-RP_LASTHIDE=$(grep -n 'popup-hide n=[0-9]* reason=' "$OUT/logcat-full.txt" 2>/dev/null | tail -1 | cut -d: -f1)
+# EVERY POPUP EVENT COUNTS, NOT ONLY THE TWO THIS ROW USED TO KNOW. hide(reason) is not the only way this window goes
+# away: EditorPopupWindow.applyWindowAttributes has an early return and two dismissals that call PopupWindow.dismiss
+# directly, and eec81945 gave all of them a line - popup-place, popup-dismiss - precisely because a window that is
+# filled, positioned and then not showing reads the same as one never asked to show. A row that compared popup-pos
+# against popup-hide alone would see a pos as the last event after one of those dismissals and call the popup up when it
+# is gone, which is the same false product verdict this test exists to prevent, arriving through a different exit.
+# UP: popup-pos, popup-show, popup-update. DOWN: popup-hide n=, popup-dismiss, popup-place. The LAST event decides.
+RP_EVENTS=$(grep -nE 'popup-(pos |show |update |hide n=[0-9]+ reason=|dismiss |place )' "$OUT/logcat-full.txt" 2>/dev/null)
+RP_LASTEVENT=$(printf '%s\n' "$RP_EVENTS" | tail -1)
 RP_UP=0
-if [ -n "${RP_LASTPOS:-}" ] && { [ -z "${RP_LASTHIDE:-}" ] || [ "${RP_LASTPOS:-0}" -gt "${RP_LASTHIDE:-0}" ]; }; then RP_UP=1; fi
-RP_LASTHIDE_LINE=$(grep 'popup-hide n=[0-9]* reason=' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+printf '%s' "$RP_LASTEVENT" | grep -qE 'popup-(pos |show |update )' && RP_UP=1
 land; sleep 3; shot rotate-popup-land
 # THE WINDOW ENDS AT THE LAYOUT-CHANGE HIDE, NOT AT THE ROTATION COMMAND. The popup-pos computed against the NEW
 # layout (editorW=2279 vs the last portrait line's editorW=959) is the relayout's own positioning pass, written in
@@ -367,7 +373,7 @@ else
   # NO SUBJECT, NOT A PRODUCT VERDICT. The popup was gone before the rotation was issued, so the layout change had
   # nothing to hide and this row has no reading to judge; the dismissal that removed it is named with the stamp the
   # app wrote it at, so the next reader can see which event took the subject away.
-  resn ACCEPT-ROTATE-POPUP "popup open mid-file, rotate portrait -> landscape -> portrait: the popup is hidden by the layout change and no popup-pos is written after the hide" "" "the popup was not on screen when the rotation was issued: the last popup event before it is '${RP_LASTHIDE_LINE:-none}' (last popup-pos at log line ${RP_LASTPOS:-none}, last hide at line ${RP_LASTHIDE:-none}), so the layout change had nothing to hide and this row has no reading to judge"
+  resn ACCEPT-ROTATE-POPUP "popup open mid-file, rotate portrait -> landscape -> portrait: the popup is hidden by the layout change and no popup-pos is written after the hide" "" "the popup was not on screen when the rotation was issued: the last popup event before it is '${RP_LASTEVENT:-none}' (log line ${RP_LASTEVENT%%:*}), so the layout change had nothing to hide and this row has no reading to judge"
 fi
 
 # ACCEPT-ROTATE-POPUP-RETRIGGER (hard): the rotate dismiss proven by what lands in the FILE, not by the status bar.
