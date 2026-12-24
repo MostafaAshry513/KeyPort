@@ -70,6 +70,10 @@ jobs:
   # differ. build_guard.py is the check; its self-test runs with it.
   build-guard:
     runs-on: ubuntu-latest
+    # THE WAIT IS BOUNDED HERE AND BY THE PLATFORM. The polling below gives up after 45 minutes; this is the ceiling
+    # that stops a stuck API call from holding a runner for the default 360, and it is longer than the poll on purpose
+    # so that the poll's own sentence is what a reader sees rather than a cancellation.
+    timeout-minutes: 60
     # THE PRODUCT SHA IS THE BUILD'S, AND IT LEAVES THIS JOB. A dispatch that names no product_sha still knows which commit
     # the APK was built from - the guard reads it from the build run - so the rows job can stamp a ledger that names its
     # build instead of "product unknown". Run 49757456657 wrote four results.md files that said exactly that while this job
@@ -77,9 +81,13 @@ jobs:
     outputs:
       build_sha: ${{ steps.guard.outputs.sha }}
       build_run: ${{ steps.publish.outputs.run }}
+      # A NIGHT WITH NO BUILD TO MEASURE IS A VERDICT THIS JOB CAN HAVE, and the jobs below have to be able to read it.
+      verdict: ${{ steps.publish.outputs.verdict }}
+      nosignal: ${{ steps.publish.outputs.why }}
     steps:
       - uses: actions/checkout@v4
       - name: Read the build run's commit
+        id: read
         uses: actions/github-script@v7
         with:
           script: |
@@ -94,22 +102,83 @@ jobs:
             }
             // A SCHEDULED RUN HAS NO INPUTS, so it takes the newest successful Build debug APK run - the same fallback
             // qa-gate's jobs use. A dispatch that names one still wins, and a dispatch that names a bad one still throws.
-            // WHEN THERE IS NO BUILD RUN, SAY WHICH CONDITION FAILED AND WHAT WAS LOOKED AT. The sentence this replaces
-            // named neither the commit nor the runs it saw, so diagnosing it meant reading a log by hand. Three things
-            // can stop this step: no successful build run exists, the ones that exist are not builds of this commit, or
-            // a dispatch named a run the gate cannot use. Each now says which it is.
+            // WHEN THERE IS NO BUILD RUN, WAIT FOR ONE - BOUNDED - AND THEN SAY WHICH CONDITION STOPPED IT.
+            // A SCHEDULE FIRES WHEN IT FIRES, NOT WHEN A BUILD FINISHES. qa-multi #658 was event=schedule on 9cc90a98
+            // and went red at 07:29:22Z because the tip's own build #2077 was still running: this block asked once,
+            // the list of successes was empty, and it threw. Nothing about that night was wrong except that it did not
+            // wait, and a nightly that reds because its build has not finished yet is a false red standing in front of
+            // the real ones. So it polls, and every way out of the wait is named:
+            //   - a successful build.yml run OF THIS COMMIT ends the wait immediately: the tip's own apk is the best
+            //     evidence there is, and it needs no ancestor argument;
+            //   - a build of this commit that has finished and did not succeed ends the wait too, because no success is
+            //     coming from it - sitting out the rest of the budget would only delay the same answer;
+            //   - after the budget, the newest successful build of any commit is taken exactly as before, and the
+            //     guard's ancestor rule decides whether that is a reading of this history or a refusal;
+            //   - and when there is no successful build at all this step does NOT throw. It publishes NO-SIGNAL with
+            //     the sha it waited for and every build run it saw, the merge writes that row, and the run stays red
+            //     there - a nightly that measured nothing and reads green is the same lie in the other direction.
             if (!runId) {
-              const recent = await github.rest.actions.listWorkflowRuns({
-                owner: context.repo.owner, repo: context.repo.repo, workflow_id: 'build.yml', status: 'success', per_page: 5 });
-              const seen = (recent.data.workflow_runs || [])
-                .map(r => `#${r.id} ${String(r.head_sha).slice(0, 8)} ${r.created_at}`).join(', ') || 'none';
-              runId = recent.data.workflow_runs[0]?.id || 0;
-              if (!runId) {
-                throw new Error(`no build run found: this step looked for a successful build.yml run and the five newest `
-                  + `were ${seen}, so no rows can be prepared for ${context.sha} and the gate has nothing to judge`);
+              const BUDGET_MIN = 45, EVERY_MS = 60000;
+              const started = Date.now(), deadline = started + BUDGET_MIN * 60000;
+              let polls = 0, newest = 0, seen = 'none', gaveUp = '';
+              let mine = 'no build.yml run of this commit exists at all';
+              for (;;) {
+                polls++;
+                const onSha = await github.rest.actions.listWorkflowRuns({
+                  owner: context.repo.owner, repo: context.repo.repo, workflow_id: 'build.yml',
+                  head_sha: context.sha, per_page: 5 });
+                const runs = onSha.data.workflow_runs || [];
+                mine = runs.map(r => `#${r.id} ${r.status}${r.conclusion ? '/' + r.conclusion : ''} ${r.created_at}`)
+                  .join(', ') || 'no build.yml run of this commit exists at all';
+                const ok = runs.find(r => r.status === 'completed' && r.conclusion === 'success');
+                if (ok) {
+                  runId = ok.id;
+                  core.info(`build run #${ok.id} on ${context.sha} succeeded ${Math.round((Date.now() - started) / 1000)}s `
+                    + `into the wait (${polls} poll(s))`);
+                  break;
+                }
+                if (runs.length && runs.every(r => r.status === 'completed')) {
+                  gaveUp = `every build of ${context.sha} has finished and none of them succeeded`;
+                  break;
+                }
+                if (Date.now() + EVERY_MS > deadline) {
+                  gaveUp = runs.length
+                    ? `the budget ran out with a build of ${context.sha} still running`
+                    : `no build of ${context.sha} was ever queued in that time`;
+                  break;
+                }
+                await new Promise(r => setTimeout(r, EVERY_MS));
               }
-              core.warning(`no build run was named, so the newest successful build run was taken: #${runId} `
-                + `(of ${seen}); it must build ${context.sha} or the guard will refuse it`);
+              // ONE QUERY FOR THE FALLBACK, OUTSIDE THE LOOP: the loop can leave early on a build that finished red, and
+              // the newest successful run of any commit is a different question from the one it was asking.
+              if (!runId) {
+                const recent = await github.rest.actions.listWorkflowRuns({
+                  owner: context.repo.owner, repo: context.repo.repo, workflow_id: 'build.yml', status: 'success', per_page: 5 });
+                newest = recent.data.workflow_runs?.[0]?.id || 0;
+                seen = (recent.data.workflow_runs || [])
+                  .map(r => `#${r.id} ${String(r.head_sha).slice(0, 8)} ${r.created_at}`).join(', ') || 'none';
+              }
+              if (!runId && newest) {
+                // THE OLD FALLBACK, UNCHANGED, AND NOW THE SECOND CHOICE RATHER THAN THE ONLY ONE. The guard still
+                // decides: an ancestor passes and prints the distance, anything else refuses by name.
+                runId = newest;
+                core.warning(`no successful build of ${context.sha} after `
+                  + `${Math.round((Date.now() - started) / 1000)}s (${polls} poll(s))${gaveUp ? ', ' + gaveUp : ''}; the `
+                  + `newest successful build run of any commit was taken instead: #${runId} (of ${seen}); it must be an `
+                  + `ancestor of ${context.sha} or the guard will refuse it`);
+              }
+              if (!runId) {
+                // NO-SIGNAL, NAMED, AND NOT A THROW. The sentence names the commit it waited for, the budget, and every
+                // build run it saw - including the one that was still running, which is the fact #658 never printed.
+                const why = `no successful build to measure after ${BUDGET_MIN} minutes and ${polls} poll(s)`
+                  + `${gaveUp ? ' (' + gaveUp + ')' : ''}: the builds of ${context.sha} were ${mine}; the newest successful `
+                  + `build.yml run of any commit was ${seen}`;
+                core.setOutput('verdict', 'no-signal');
+                core.exportVariable('BUILD_VERDICT', 'no-signal');
+                core.exportVariable('BUILD_NOSIGNAL', why);
+                core.warning('NO-SIGNAL: ' + why);
+                return;
+              }
             }
             // THE ID ITSELF, NOT ONLY WHAT IT BUILT. Every later job that has to talk about this build - the merge's
             // verdict above all - needs the run it measured, and on a schedule that run was chosen here. Handing it on as
@@ -144,6 +213,9 @@ jobs:
             core.info(`build run ${runId}: ${build.name} of ${build.head_sha} (${build.head_branch})`);
       - name: The APK build is the commit this run is about
         id: guard
+        # NOTHING TO JUDGE ON A NO-SIGNAL NIGHT, AND THE GUARD MUST NOT INVENT A VERDICT ABOUT A BUILD THAT DOES NOT
+        # EXIST. It is skipped rather than handed empty arguments, which is the shape that would make it refuse.
+        if: steps.read.outputs.verdict != 'no-signal'
         run: |
           python3 tools/qa/build_guard.py --self-test
           python3 tools/qa/build_guard.py --ref-sha "${{ inputs.product_sha || github.sha }}" \
@@ -168,10 +240,21 @@ jobs:
         id: publish
         if: always()
         run: |
-          echo "run=$BUILD_RUN_ID" >> "$GITHUB_OUTPUT"
-          echo "published build run: ${BUILD_RUN_ID:-none}"
+          # THE VERDICT LEAVES THIS JOB THE SAME WAY THE RUN DOES, AND FOR THE SAME REASON: the merge writes the row, and
+          # a job that skipped the guard has to be able to say why without anybody reading a log.
+          {
+            echo "run=$BUILD_RUN_ID"
+            echo "verdict=${BUILD_VERDICT:-ok}"
+            echo "why=${BUILD_NOSIGNAL:-}"
+          } >> "$GITHUB_OUTPUT"
+          echo "published build run: ${BUILD_RUN_ID:-none} verdict ${BUILD_VERDICT:-ok}"
+          if [ -n "$BUILD_NOSIGNAL" ]; then echo "NO-SIGNAL: $BUILD_NOSIGNAL"; fi
   prep:
     needs: build-guard
+    # A NIGHT WITH NOTHING TO MEASURE PREPARES NO MATRIX FOR IT. build-guard publishes no-signal when it found no
+    # successful build after its wait; the merge writes that row and reds the run, and no emulator is spent on a
+    # measurement that cannot happen.
+    if: needs.build-guard.outputs.verdict != 'no-signal'
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.m.outputs.matrix }}
@@ -331,6 +414,9 @@ jobs:
 
   rows:
     needs: [build-guard, prep]
+    # THE SAME NIGHT, ONE LEVEL DOWN: no matrix, no emulators. This reads prep's result rather than the verdict a second
+    # time, because prep is the job that decides whether there is anything to run.
+    if: needs.prep.result == 'success'
     runs-on: ubuntu-latest
     # THE SDK ROOT IS WRITTEN OUT IN THE CACHE PATH, NOT NAMED AS A JOB ENV. Two steps have to agree about it, and a
     # job-level `env: ANDROID_SDK_ROOT:` would be the obvious way - except that unassigned_reads_check treats a name a
@@ -361,28 +447,20 @@ jobs:
           script: |
             const fs = require('fs');
             let runId = Number(context.payload.inputs?.build_run_id || 0);
-            // THE SAME CONDITION AS THE GUARD'S, because this is the guard's fallback copied verbatim. The guard throws
-            // on a dispatch that names no build, so this copy is unreachable today; it is here so that deleting the
-            // guard's copy cannot quietly restore the fallback one job later.
+            // THE APK THIS JOB DOWNLOADS IS THE ONE THE GUARD PUBLISHED. This step resolved the schedule's fallback a
+            // second time, on its own and with no wait, so a guard that had waited for the tip's build and a rows job
+            // that took the newest success could disagree about which build the run measured - and the ledger's build
+            // id would then name a run the guard never saw. One resolution, in the job that also judges it.
+            if (!runId) runId = Number('${{ needs.build-guard.outputs.build_run }}' || 0);
+            // THE SAME CONDITION AS THE GUARD'S. The guard throws on a dispatch that names no build, so this copy is
+            // unreachable today; it stays so that deleting the guard's copy cannot quietly restore the fallback one job
+            // later. The fallback itself is gone from this job: the guard is the only place that resolves one.
             if (!runId && context.eventName !== 'schedule') {
               throw new Error(`a dispatch must name the build it tests: build_run_id is empty and this is a ${context.eventName} run, so there is no build to fall back to (only the schedule takes the newest successful build)`);
             }
-            // WHEN THERE IS NO BUILD RUN, SAY WHICH CONDITION FAILED AND WHAT WAS LOOKED AT. The sentence this replaces
-            // named neither the commit nor the runs it saw, so diagnosing it meant reading a log by hand. Three things
-            // can stop this step: no successful build run exists, the ones that exist are not builds of this commit, or
-            // a dispatch named a run the gate cannot use. Each now says which it is.
             if (!runId) {
-              const recent = await github.rest.actions.listWorkflowRuns({
-                owner: context.repo.owner, repo: context.repo.repo, workflow_id: 'build.yml', status: 'success', per_page: 5 });
-              const seen = (recent.data.workflow_runs || [])
-                .map(r => `#${r.id} ${String(r.head_sha).slice(0, 8)} ${r.created_at}`).join(', ') || 'none';
-              runId = recent.data.workflow_runs[0]?.id || 0;
-              if (!runId) {
-                throw new Error(`no build run found: this step looked for a successful build.yml run and the five newest `
-                  + `were ${seen}, so no rows can be prepared for ${context.sha} and the gate has nothing to judge`);
-              }
-              core.warning(`no build run was named, so the newest successful build run was taken: #${runId} `
-                + `(of ${seen}); it must build ${context.sha} or the guard will refuse it`);
+              throw new Error(`build-guard published no build run and none was named, so there is no apk to download for `
+                + `${context.sha}; the guard's own log says which condition stopped it`);
             }
             // The build may still be running (unit tests and the release compile come after the debug APK):
             // wait for the debug APK artifact, fail fast if the build run already failed.
@@ -736,6 +814,11 @@ jobs:
           # truth was that build-guard refused and the rows job never started. A FAIL in the ledger is a statement about
           # the build, and a run that measured nothing has not earned one. Every row below still sets bad, so the merge
           # fails exactly as it did before; what changes is only what the row claims.
+          # A NIGHT THAT FOUND NO BUILD TO MEASURE SAYS SO ON THE FACE OF THE LEDGER, AND IT STAYS RED. The wait in
+          # build-guard removes the case that produced #658 (a build still running when the schedule fired), so what is
+          # left here is a run that genuinely had nothing to measure. A nightly that measured nothing and reads green is
+          # the same lie as a false red, in the other direction, so this row sets bad exactly like every other hole.
+          NOSIGN = os.environ.get('BUILD_VERDICT', '') == 'no-signal'
           UP = {'build-guard': os.environ.get('UPSTREAM_BUILD_GUARD', ''),
                 'prep': os.environ.get('UPSTREAM_PREP', ''),
                 'rows': os.environ.get('UPSTREAM_ROWS', '')}
@@ -751,7 +834,12 @@ jobs:
           # list, looped over nothing, and exited 0 with a table holding a header and the certificate line: the run was red
           # because prep failed, and the merge - the job whose whole purpose is to say what the run measured - said success.
           # Every other shape of "nothing was measured" is a red here; an empty list is the extreme case of it.
-          if not want:
+          if NOSIGN:
+              out.append('| MULTI | no build of %s to measure | NO-SIGNAL | %s; the run measured nothing and this row is the whole of it |'
+                         % (os.environ.get('BUILD_REF', 'unknown sha'),
+                            os.environ.get('BUILD_NOSIGNAL', 'build-guard found no successful build and its own log says which condition stopped it')))
+              bad+=1
+          elif not want:
               out.append('| MULTI | this run carried no scripts | NO-SIGNAL | the prep step produced no script list, so nothing was merged and this merge certifies nothing: %s. The failure is upstream and its own log says why |' % stopped)
               bad+=1
           for s in want:
@@ -829,6 +917,11 @@ jobs:
           SCRIPTS: ${{ needs.prep.outputs.scripts }}
           RUN_ID: ${{ github.run_id }}
           UPSTREAM_BUILD_GUARD: ${{ needs.build-guard.result }}
+          # WHAT THE GUARD DECIDED, IN WORDS, AND THE COMMIT IT WAS ABOUT. A skipped job says nothing on its own, and the
+          # row this merge writes for a night with no build has to name the sha that was waited for.
+          BUILD_VERDICT: ${{ needs.build-guard.outputs.verdict }}
+          BUILD_NOSIGNAL: ${{ needs.build-guard.outputs.nosignal }}
+          BUILD_REF: ${{ github.sha }}
           UPSTREAM_PREP: ${{ needs.prep.result }}
           UPSTREAM_ROWS: ${{ needs.rows.result }}
       # A NEEDLE IS JUDGED AGAINST THE ARTIFACTS THE RUN THAT ASKED IT WROTE. Offline the needle check can only judge the
@@ -909,7 +1002,9 @@ jobs:
       # per script, so a truncated ledger reds the merge whether or not the script self-reports, and a rows leg that did not
       # end success is named rather than inferred from a table.
       - name: Every script wrote the rows the index declares
-        if: always()
+        # SKIPPED ON A NO-SIGNAL NIGHT: there is no script list to read, and the merge row above is the one sentence this
+        # run gets. A second red with a different cause in it is how a reader learns to ignore both.
+        if: always() && needs.build-guard.outputs.verdict != 'no-signal'
         env:
           SCRIPTS: ${{ needs.prep.outputs.scripts }}
         run: |
@@ -923,7 +1018,7 @@ jobs:
           exit $bad
 
       - name: No rows job was cancelled or failed
-        if: always()
+        if: always() && needs.build-guard.outputs.verdict != 'no-signal'
         env:
           ROWS_RESULT: ${{ needs.rows.result }}
         run: |
@@ -947,7 +1042,7 @@ jobs:
           fi
 
       - name: Build verdict (the build may have still been running when the rows started)
-        if: always()
+        if: always() && needs.build-guard.outputs.verdict != 'no-signal'
         uses: actions/github-script@v7
         env:
           BUILD_RUN: ${{ needs.build-guard.outputs.build_run }}
