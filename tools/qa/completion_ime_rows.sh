@@ -93,7 +93,46 @@ done
 # The popup must work with the IME visible: mid-file (room below), at EOF (flips above the caret when the
 # editor cannot scroll), landscape EOF, the undefined-name negative, and Enter/Esc/Tab through the flipped
 # popup. Verdicts come from committed-text status; frames are the visual proof for QA.
-tapt t '^ *sp.py$'; sleep 4
+# THE DOCUMENT IS OPENED BY THE PROJECT'S OWN PALETTE, NOT BY A TAP AND NOT BY A CONTENT URI. The tap this replaces landed on
+# whatever was at that position while the list was still filling - the shape that put TV1d's taps in the Files toolbar.
+# A VIEW on a Download content URI was measured on dc796334 at 21:00 today and does not work either: the system chooser comes
+# up first, the app then refuses with "Cannot open file - No permission to read this file. The app that sent it did not grant
+# read access." and (SecurityException), because the shell cannot grant read access to a provider it does not own ("UID 2000
+# does not have permission") and a file:// uri does not resolve at all. The app is right in that case and the shell is the
+# side that cannot grant - and for a guard it is worse than useless, because the status line then reads "Plain text Ln 1, Col
+# 1", which a status-line guard would call the no-language case and point fifteen NO-SIGNALs at the wrong cause. The palette
+# needs no grant at all: the project is open above, Ctrl+P lists its files, and it was measured working on this device today.
+ctrl p; sleep 2; txt "sp.py"; sleep 1; key enter; sleep 4
+DOC_OK=0; DOC_BLOCK=""
+# AND IT HAS TO BE A PYTHON DOCUMENT, which the status line is the app's own answer to. Four cases, told apart by name rather
+# than guessed from one sentence - a language named in front of the position is that language, and a position with nothing in
+# front of it is the no-language shape dev E described on 2026-12-24: the Welcome document, whose scope is null, so
+# Syntax.language returns EmptyLanguage and textStyles stays null.
+DOC_STS=$(status stsopen)
+DOC_PREFIX=$(printf '%s' "$DOC_STS" | sed -E 's/ *Ln [0-9]+.*$//')
+case "$DOC_STS" in
+  *Python*Ln*) DOC_OK=1 ;;
+  '') DOC_BLOCK="no status line came back at all, so the editor is not showing a document" ;;
+  *Ln*)
+    if [ -n "$DOC_PREFIX" ]; then
+      DOC_BLOCK="the document opened as '$DOC_PREFIX', not Python (status='$DOC_STS'), so these rows would be judging another language's engine - the language comes from the file the palette resolved, not from the product"
+    else
+      DOC_BLOCK="the status line carries a position but no language (status='$DOC_STS'), which is the Welcome-document shape dev E described on 2026-12-24: the scope is null, so the styler has nothing and completion cannot be measured - not a product failure"
+    fi ;;
+  *) DOC_BLOCK="the status line carries no position at all (status='$DOC_STS'), so the editor is not showing the document" ;;
+esac
+if [ "$DOC_OK" != 1 ]; then
+  # FIFTEEN ROWS STAND ON THIS DOCUMENT. A row that judges completion in a document that is not open, or not Python, reports
+  # something that is not the product, so every one of them says the same sentence once with the reason and the script stops.
+  for id in ACCEPT-POPUP-ITEMS ACCEPT-IME-MID ACCEPT-IME-EOF ACCEPT-NEG ACCEPT-FLIP-KEYS ACCEPT-TAB-LIVE ACCEPT-FLIP-ONE \
+            ACCEPT-IME-FLUSH ACCEPT-IME-EOF-LAND ACCEPT-IME-EOF-LAND-VIS ACCEPT-IME-FILE ACCEPT-PY-PUBLISHED ACCEPT-PY-COUNT \
+            ACCEPT-PY-THROTTLE ACCEPT-PY-THROTTLE-COMMIT; do
+    resn "$id" "sp.py open as a Python document in the editor: $DOC_BLOCK" 0 "stsopen.xml"
+  done
+  printf '\n' >> "$OUT/results.md"
+  kill $LCPID 2>/dev/null
+  exit 2
+fi
 imeup() { adb shell dumpsys input_method | grep -q 'mInputShown=true'; }
 stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
 land() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; }
