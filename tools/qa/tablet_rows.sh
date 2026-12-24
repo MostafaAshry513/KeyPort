@@ -35,6 +35,7 @@ status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # 
 alive() { adb shell pidof $PKG >/dev/null; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
+. "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL rows a failed fixture writes
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
@@ -111,12 +112,38 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 15; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
 # the app must be in front before any key: no HOME here
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
-GRANT=0
+GRANT=0; GSEEN=
 for try in 1 2 3; do
   safopen; texts g$try >/dev/null 2>&1; grep -q 'lt\.py' "$OUT/g$try.xml" && { GRANT=1; break; }
+  # WHAT THE ATTEMPT ACTUALLY SHOWED, so the row at the top carries the cause and the block under it carries the reason.
+  # Without this the fixture says "not granted" and every reader has to open a dump to learn whether the picker never came
+  # up, the folder was never chosen, or the tree listed the folder without lt.py in it - three different defects.
+  GSEEN="$GSEEN; attempt $try: $(grep -o 'text="[^"]*"' "$OUT/g$try.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -E 'kpproj|No folder|lt\.py|USE THIS FOLDER' | tr '\n' '/')"
   adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
 done
-res R15-FIXTURE "the project folder is granted and lt.py is listed in the tree (SAF open retried up to 3 times)" $GRANT "tree dump g$try.xml: the last open attempt, the one this verdict came from. An attempt that was not needed wrote nothing, so the cell names the file that exists"
+# A DEFAULT IN WORDS, ASSIGNED RATHER THAN NESTED: `${GSEEN:- ...}` inside the row's own double quotes is a second parse of
+# the same line, and a bare apostrophe in the fallback text made bash look for a closing brace to the end of the file.
+[ -n "$GSEEN" ] || GSEEN="nothing matching a folder, the pickers own button or a tree row"
+res R15-FIXTURE "the project folder is granted and lt.py is listed in the tree (SAF open retried up to 3 times)" $GRANT "tree dump g$try.xml: the last open attempt, the one this verdict came from. An attempt that was not needed wrote nothing, so the cell names the file that exists. What the attempts showed: $GSEEN"
+
+# A FIXTURE THAT FAILED ENDS THE SCRIPT. On the box's twelve-script run R15-FIXTURE failed - the folder was
+# granted but lt.py was not listed in the tree - and the ten rows behind it ran anyway, each reporting the state it
+# could not see as a product FAIL: six of them reading "editor 0, tree 0, split 0". That is one cause buried under ten
+# symptoms. The fixture row stays above as its own verdict, so the block never reads as "nothing to report".
+if [ "${GRANT:-0}" != 1 ]; then
+  _WHY="not run: R15-FIXTURE failed - the project folder was never granted or lt.py was not listed in the tree, so this row's subject was not on screen"
+  precondition_row "R15-LAYOUT-LINE" "the app writes the layout line at all" "$_WHY"
+  precondition_row "R15TAB-DOCK" "tablet 1067dp: the sidebar docks beside the editor" "$_WHY"
+  precondition_row "R15TAB-SPLIT" "tablet 1067dp: Ctrl+backslash splits side by side" "$_WHY"
+  precondition_row "R15TAB-ALIVE" "tablet: app alive and the editor status bar is drawn" "$_WHY"
+  precondition_row "R15SHORT-LINE" "split-screen 411x371dp" "$_WHY"
+  precondition_row "R15SHORT-SPLIT" "split-screen 411x371dp" "$_WHY"
+  precondition_row "R15SHORT-ALIVE" "split-screen: app alive, editor status bar drawn" "$_WHY"
+  precondition_row "R15MENU-LAND-ROW" "landscape 914x411dp with the sidebar closed: one chrome row" "$_WHY"
+  precondition_row "R15TAB-RESTORE" "after wm size/density reset the app still draws the editor" "$_WHY"
+  precondition_row "R15MENU-411-OVERFLOW" "411dp portrait: the menu row reports overflow=1" "$_WHY"
+  exit 0
+fi
 
 # ---- tablet -------------------------------------------------------------------------------
 adb shell wm size 1600x2560 >/dev/null 2>&1; adb shell wm density 240 >/dev/null 2>&1; sleep 4
