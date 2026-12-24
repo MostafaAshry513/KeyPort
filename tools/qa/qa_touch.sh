@@ -701,6 +701,8 @@ done
 SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-ed.txt" 2>/dev/null)
 if [ -n "$T4WHY" ]; then
   resn TT4 "with the terminal hidden, tapping the editor attaches the IME to the editor (${SV:-none}; attached on read ${T4W:-0} of 8)" 0 "no-anchor-node: no tap was made: $T4WHY"
+elif [ ! -s "$OUT/ime-ed.txt" ] || ! grep -q 'mServedView' "$OUT/ime-ed.txt"; then
+  resn TT4 "with the terminal hidden, tapping the editor attaches the IME to the editor (${SV:-none}; attached on read ${T4W:-0} of 8)" 0 "not measured: the dumpsys input_method read holds no mServedView field at all, so an empty served view would be a failed read and not an editor without the IME (ime-ed.txt tt4point.xml)"
 else
   res TT4 "with the terminal hidden, tapping the editor attaches the IME to the editor (${SV:-none}; attached on read ${T4W:-0} of 8; tap ${EP_X:-none},${EP_Y:-none} derived from ${EP_EV:-none})" $(echo "$SV" | grep -qiE "KpEditor|CodeEditor" && echo 1 || echo 0) "ime-ed.txt tt4point.xml"
 fi
@@ -726,6 +728,8 @@ done
 SV5=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-ed-shown.txt" 2>/dev/null)
 if [ -n "$T5WHY" ]; then
   resn TT5 "soft keyboard appears on tapping the editor (needs hw.keyboard=no; mInputShown=true count $IMS after tap $T5W of 5; served ${SV5:-none})" 0 "no tap was made: $T5WHY"
+elif [ ! -s "$OUT/ime-ed-shown.txt" ] || ! grep -q 'mInputShown' "$OUT/ime-ed-shown.txt"; then
+  resn TT5 "soft keyboard appears on tapping the editor (needs hw.keyboard=no; mInputShown=true count $IMS after tap $T5W of 5; served ${SV5:-none})" 0 "not measured: the dumpsys input_method read holds no mInputShown field at all, so a count of 0 would be a failed read rather than a keyboard that stayed down (ime-ed-shown.txt tt5point.xml)"
 else
   res TT5 "soft keyboard appears on tapping the editor (needs hw.keyboard=no; mInputShown=true count $IMS after tap $T5W of 5; tap ${EP_X},${EP_Y} derived from ${EP_EV}; served ${SV5:-none})" $([ "$IMS" -ge 1 ] && echo 1 || echo 0) "ime-ed-shown.txt tt5point.xml"
 fi

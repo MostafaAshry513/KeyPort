@@ -76,8 +76,6 @@ read|pty_rows.sh|T0BSRC|PTY0b.textsrc.txt  # pty_rows.sh:245 -> use at :248
 read|pty_rows.sh|HDR|td1.xml  # pty_rows.sh:568 -> use at :572
 read|pty_rows.sh|TOYLOG|logcat-full.txt  # pty_rows.sh:699 -> use at :717
 read|pty_rows.sh|TOY2|logcat-full.txt  # pty_rows.sh:739 -> use at :740
-read|qa_touch.sh|SV|ime-ed.txt  # qa_touch.sh:654 -> use at :627
-read|qa_touch.sh|SV5|ime-ed-shown.txt  # qa_touch.sh:679 -> use at :681
 read|qa_touch.sh|V|kp2.txt  # qa_touch.sh:768 -> use at :769
 read|r03_tab_rows.sh|FO1|fo1.xml  # r03_tab_rows.sh:146 -> use at :156
 read|r03_tab_rows.sh|FO2|fo2.xml  # r03_tab_rows.sh:177 -> use at :202
