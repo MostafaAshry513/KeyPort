@@ -95,7 +95,7 @@ picker_settled f5-open || f5_nosig "the Open picker never rendered a folder list
 TITLE=$(picker_title f5-open)
 _anr_tap_text "$OUT/f5-open.xml" '^kp_run\.sh$' || {
   if ! picker_in_download f5-open; then
-    _anr_tap_text "$OUT/f5-open.xml" "^$PICKER_DOWNLOAD$" || f5_nosig "the picker was listing '$TITLE' and offers no node named $PICKER_DOWNLOAD, so the folder the fixture was pushed to could not be reached; last screen: $(picker_screen f5-open)"
+    NAVWHY=$(picker_to_download f5-open) || f5_nosig "the picker was listing '$TITLE' and $NAVWHY, so the folder the fixture was pushed to could not be reached; last screen: $(picker_screen f5-open)"
     picker_settled f5-open || f5_nosig "after tapping Download the picker rendered no folder listing within 10 polls; last screen: $(picker_screen f5-open)"
     TITLE=$(picker_title f5-open)
   fi
