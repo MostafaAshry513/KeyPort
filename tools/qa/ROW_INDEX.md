@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 600 carry a guard, 284 derived, 316 proximity (53%), and 18 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1825 rows below, 1491 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 320 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 609 carry a guard, 288 derived, 321 proximity (53%), and 18 of the proximity rows name the default the row does read. Of the derived rows, 72 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1828 rows below, 1494 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 320 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -67,25 +67,28 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-PY | accept_rows.sh | 346 | manual | - | AFG (proximity) | F05 |
 | ACCEPT-PY | accept_rows.sh | 362 | manual | - | PYL2 (proximity) | F05 |
 | ACCEPT-PY | accept_rows.sh | 364 | asserting | - | PYL2 (proximity) | F05 |
-| ACCEPT-PY-COUNT | completion_ime_rows.sh | 343 | manual | - | PY_J (proximity) | R02 |
-| ACCEPT-PY-COUNT | completion_ime_rows.sh | 345 | manual | - | PY_J (proximity) | R02 |
-| ACCEPT-PY-COUNT | completion_ime_rows.sh | 348 | asserting | - | CKC | R02 |
-| ACCEPT-PY-COUNT | completion_ime_rows.sh | 350 | manual | - | CKC (proximity) | R02 |
+| ACCEPT-PY-COUNT | completion_ime_rows.sh | 362 | manual | - | PY_J (proximity) | R02 |
+| ACCEPT-PY-COUNT | completion_ime_rows.sh | 364 | manual | - | PY_J (proximity) | R02 |
+| ACCEPT-PY-COUNT | completion_ime_rows.sh | 367 | asserting | - | CKC | R02 |
+| ACCEPT-PY-COUNT | completion_ime_rows.sh | 369 | manual | - | CKC (proximity) | R02 |
 | ACCEPT-PY-OK | accept_rows.sh | 347 | manual | - | AFG (proximity) | F05 |
 | ACCEPT-PY-OK | accept_rows.sh | 379 | manual | - | PYK2 (proximity) | F05 |
 | ACCEPT-PY-OK | accept_rows.sh | 381 | asserting | - | PYK2 (proximity) | F05 |
 | ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 157 | manual | - | POPUP_OK | R02 |
 | ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 159 | manual | - | POPUP_OK (proximity) | R02 |
 | ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 161 | asserting | - | POPUP_OK (proximity) | R02 |
-| ACCEPT-PY-PUBLISHED | completion_ime_rows.sh | 336 | manual | - | - | R02 |
-| ACCEPT-PY-PUBLISHED | completion_ime_rows.sh | 338 | asserting | - | PY_J | R02 |
-| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 379 | manual | - | - | R02 |
-| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 382 | asserting | - | - | R02 |
-| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 385 | asserting | - | - | R02 |
-| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 380 | manual | - | - | R02 |
-| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 383 | manual | - | - | R02 |
-| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 387 | manual | - | - | R02 |
-| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 389 | asserting | - | TKH | R02 |
+| ACCEPT-PY-PUBLISHED | completion_ime_rows.sh | 355 | manual | - | - | R02 |
+| ACCEPT-PY-PUBLISHED | completion_ime_rows.sh | 357 | asserting | - | PY_J | R02 |
+| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 423 | asserting | - | PYT_KP | R02 |
+| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 426 | asserting | - | PYT_KP | R02 |
+| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 429 | asserting | - | PYT_KP (proximity) | R02 |
+| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 433 | asserting | - | PYT_KP (proximity) | R02 |
+| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 435 | asserting | - | PYT_KP (proximity) | R02 |
+| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 424 | manual | - | PYT_KP | R02 |
+| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 427 | manual | - | PYT_KP | R02 |
+| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 430 | manual | - | PYT_KP (proximity) | R02 |
+| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 438 | manual | - | PYT_KP (proximity) | R02 |
+| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 440 | asserting | - | TKH | R02 |
 | ACCEPT-PY-Z | accept_rows.sh | 348 | manual | - | AFG (proximity) | F05 |
 | ACCEPT-PY-Z | accept_rows.sh | 392 | manual | - | PYK2 (proximity) | F05 |
 | ACCEPT-PY-Z | accept_rows.sh | 394 | asserting | - | PYK2 (proximity) | F05 |

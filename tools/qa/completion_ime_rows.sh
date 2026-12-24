@@ -313,6 +313,25 @@ res ACCEPT-IME-FILE "saved sp.py holds the committed member lines (A.mro=$G1 A.o
 # the editor's own identifiers could pass for a member list for weeks.
 # A ROW THAT CAN PASS ON A LINE FROM AN EARLIER ROW IS NOT A MEASUREMENT, so the window is bounded by line count
 # rather than by grepping the whole cumulative log.
+# THE PY ROWS TYPE, SO THEY OWN THE TWO FACTS THAT DECIDE WHERE THE TYPING LANDS. The keyboard is raised once in this
+# script, at :135, and never again: two ESC presses and a Ctrl+S sit between that raise and this block. On build 2115 the
+# app's own line at 07:18:30 said `keyboardUp=false`, and then not one KeyPort line appeared for nine seconds while this
+# block typed - so the rows measured an input that never reached the app and reported it as a product that never
+# answered. A keyboard that went down and an app that is not in front are the row's preconditions, not the product's
+# defects, and each says which fact was missing instead of leaving a window with nothing in it.
+PYT_SUBJ="a burst is deferred, not dropped: A and the dot sent inside cancelCompletionNs still start a request after both keys are in the text, and it puts a list up with no key in between"
+PY_FG=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'topResumedActivity|mResumedActivity' | tr -d '\r')
+PY_IME_WHY=$(ime_ensure_up tapup) || true
+PY_PRE=""
+case "$PY_FG" in *app.keyport.ide*) : ;; *) PY_PRE="the app is not the resumed activity (${PY_FG:-nothing readable from dumpsys activity activities}), so the typing below would land somewhere else" ;; esac
+if [ -z "$PY_PRE" ] && [ -n "$PY_IME_WHY" ]; then PY_PRE="the soft IME would not come up before typing: $PY_IME_WHY"; fi
+if [ -n "$PY_PRE" ]; then
+  precondition_row "ACCEPT-PY-PUBLISHED" "after typing A. in a python tab, the provider publishes its members (published jedi=N with N > 0)" "$PY_PRE"
+  precondition_row "ACCEPT-PY-COUNT" "with the member list up, Tab commits from a list the adapter is holding (commit-key ... count=C with C > 0)" "$PY_PRE"
+  precondition_row "ACCEPT-PY-THROTTLE" "$PYT_SUBJ" "$PY_PRE"
+  precondition_row "ACCEPT-PY-THROTTLE-COMMIT" "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "$PY_PRE"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 0
+fi
 PYW0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
 txt "A"; sleep 1; key period
 # WAIT FOR THE POPUP, DO NOT SLEEP THROUGH IT. Measured on the device: the popup arrived about 120 ms after the key and
@@ -353,16 +372,30 @@ fi
 
 # A COMPLETION THAT ONLY WORKS IF YOU TYPE SLOWLY IS BROKEN IN A WAY THE USER CANNOT SEE. cancelCompletionNs is 70 ms
 # (DirectAccessProps:180), and the throttle branch used to hide the list, move the clock to now and start nothing - so the
-# LAST key of a burst was dropped rather than deferred, and the popup appeared only when some later key did. Both
-# characters go through one `input text` process, so they land inside that window; when they do not, the row says
-# NO-SIGNAL rather than passing on a path this build never took.
+# LAST key of a burst was dropped rather than deferred, and the popup appeared only when some later key did.
+#
+# THE WINDOW IS CHECKED BEFORE ANYTHING IS READ FROM IT. On build 2115 this row's window held seven lines from
+# 07:18:43.526 to 07:18:53.010 and not one of them was a KeyPort line: EGL_emulation, StatusBarIconController, BpBinder,
+# ProcessState, hwservicemanager, Gralloc4, servicemanager. The row read that as "the throttle never ran" and said the
+# product had not done something nobody had asked it to do. A window with no app line in it is a reading failure, and it
+# is now its own verdict, named with the lines and the span it covers - the same rule the certified dump got in 63381b39:
+# the tool that reads is the subject, not the thing being read.
+#
+# THE BURST IS THE ROW'S OTHER PRECONDITION. Both characters go through ONE `input text` process, which is the closest this
+# harness gets to a burst: a second `adb shell` call between them is milliseconds by construction, and two `input keyevent`
+# calls are two processes on the device - and plain letters do not type through keyevents at all (isKeyBindingEvent needs
+# ctrl, alt or shift; the characters come from the IME). Three attempts, then an input failure that says so.
 PYT0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
-key enter                                   # a clean line, and a hide reason that is not the one the throttle will name
-txt "A."
-PYT_THR=""
-for i in $(seq 1 16); do
-  if tail -n +$((PYT0 + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -q 'reason=require-throttle'; then PYT_THR=1; break; fi
-  sleep 0.25
+PYT_THR=""; PYT_TRY=0
+for pyt_try in 1 2 3; do
+  PYT_TRY=$pyt_try
+  key enter                                 # a clean line, and a hide reason that is not the one the throttle will name
+  txt "A."
+  for i in $(seq 1 12); do
+    if tail -n +$((PYT0 + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -q 'reason=require-throttle'; then PYT_THR=1; break; fi
+    sleep 0.25
+  done
+  [ -n "$PYT_THR" ] && break
 done
 PYT_POP=""
 for i in $(seq 1 16); do
@@ -372,17 +405,35 @@ done
 shot accept-py-throttle
 if [ -n "$PYT_POP" ]; then adb shell input keyevent 61; sleep 2; fi
 tail -n +$((PYT0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-throttle-window.txt" 2>/dev/null || : > "$OUT/accept-py-throttle-window.txt"
+PYT_N=$(wc -l < "$OUT/accept-py-throttle-window.txt" 2>/dev/null || true); PYT_N=${PYT_N:-0}
+PYT_KP=$(grep -c 'KeyPort' "$OUT/accept-py-throttle-window.txt" 2>/dev/null || true); PYT_KP=${PYT_KP:-0}
+PYT_FIRST=$(head -1 "$OUT/accept-py-throttle-window.txt" 2>/dev/null | cut -c1-18)
+PYT_LAST=$(tail -1 "$OUT/accept-py-throttle-window.txt" 2>/dev/null | cut -c1-18)
 TK=$(grep -o 'commit-key k=61.*' "$OUT/accept-py-throttle-window.txt" 2>/dev/null | tail -1)
 TKN=$(printf '%s' "$TK" | sed -n 's/.*count=\([0-9]*\).*/\1/p')
-TKH=$(grep -c 'reason=commit' "$OUT/accept-py-throttle-window.txt" 2>/dev/null || echo 0)
-if [ -z "$PYT_THR" ]; then
-  resn ACCEPT-PY-THROTTLE "a burst is deferred, not dropped: A and the dot sent inside cancelCompletionNs still start a request and put the member list up with no key in between" "no 'reason=require-throttle' line in the bounded window ($OUT/accept-py-throttle-window.txt): the two characters landed more than cancelCompletionNs apart, so the throttle never ran and there is nothing to judge. A pass here would be a pass on a path this build did not take"
-  resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "the throttle never ran in the bounded window, so there was no deferred popup to commit from"
+TKH=$(grep -c 'reason=commit' "$OUT/accept-py-throttle-window.txt" 2>/dev/null || true); TKH=${TKH:-0}
+# THE DEFERRED REQUEST IS THE SUBJECT, AND ITS OWN LINE IS THE PROOF IT RAN. `items >= 1` alone is satisfied by the
+# snippet rows: after A. the prefix is '' (CompletionHelper.computePrefix stops at the dot, MyCharacter.java:90), the
+# snippet plan publishes the whole pack for an empty prefix, and jedi can return zero members on the same request. A row
+# that read only the item count would call twelve snippet rows "the member list". The publish line carries the prefix, so
+# `prefix=''` is the request that ran after both keys - which is what "deferred, not dropped" means.
+TPUB=$(grep -o "py-complete published jedi=[0-9]* snippets=[0-9]* prefix=''" "$OUT/accept-py-throttle-window.txt" 2>/dev/null | tail -1)
+PYT_EV=$(grep -E 'py-complete (jedi items|published)' "$OUT/accept-py-throttle-window.txt" 2>/dev/null | tail -3 | cut -c1-18 | tr '\n' ' ')
+if [ "${PYT_KP:-0}" -eq 0 ]; then
+  res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 0 "THE WINDOW IS THE FAILURE, NOT THE BURST: $OUT/accept-py-throttle-window.txt carries $PYT_N line(s) from ${PYT_FIRST:-?} to ${PYT_LAST:-?} and not one of them is a KeyPort line, so nothing in it is the app's own statement about anything. The row typed into a window the app never logged into - the app was not running or not in front, or the capture was not the app's - and no verdict about the completion can be read from it"
+  resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "the window carried no app line at all ($PYT_N line(s), ${PYT_FIRST:-?} to ${PYT_LAST:-?}), so there was no deferred popup to commit from"
+elif [ -z "$PYT_THR" ]; then
+  res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 0 "THE ROW COULD NOT MAKE A BURST, so the product path it names was never measured: $PYT_TRY attempt(s) of one 'input text A.' produced no 'reason=require-throttle' line, while the window does carry $PYT_KP KeyPort line(s) from ${PYT_FIRST:-?} to ${PYT_LAST:-?} - so the app was logging and the two characters reached it further apart than cancelCompletionNs. The last three py-complete timestamps in that window are ${PYT_EV:-none}. This is a failure of the input, not a verdict about the completion"
+  resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "the row could not make a burst in $PYT_TRY attempt(s), so there was no deferred popup to commit from"
 elif [ -z "$PYT_POP" ]; then
-  res ACCEPT-PY-THROTTLE "a burst is deferred, not dropped: A and the dot sent inside cancelCompletionNs still start a request and put the member list up with no key in between" 0 "the throttle ran and no popup-pos line with items >= 1 followed it: the keystroke was dropped, which is the defect this row exists for; accept-py-throttle.png"
+  res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 0 "the throttle ran and no popup-pos line with items >= 1 followed it: the keystroke was dropped, which is the defect this row exists for; accept-py-throttle.png"
   resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "the popup never came up after the throttled burst, so Tab was not pressed and there is no commit to judge"
 else
-  res ACCEPT-PY-THROTTLE "a burst is deferred, not dropped: A and the dot sent inside cancelCompletionNs still start a request and put the member list up with no key in between" 1 "a throttle line and a popup-pos line with items >= 1 are both in $OUT/accept-py-throttle-window.txt; accept-py-throttle.png"
+  if [ -z "$TPUB" ]; then
+    res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 0 "the throttle ran and a list came up, but no publish line in the window names prefix='' ($OUT/accept-py-throttle-window.txt): the list that appeared was not a request made after the dot, so the keystroke may have been served by the earlier one"
+  else
+    res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 1 "a throttle line, a popup-pos with items >= 1, and '$TPUB' are all in $OUT/accept-py-throttle-window.txt after $PYT_TRY attempt(s); accept-py-throttle.png"
+  fi
   if [ -z "$TK" ]; then
     resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "no commit-key line for Tab (k=61) in the bounded window, so the adapter's count cannot be read at the key"
   else
