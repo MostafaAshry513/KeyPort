@@ -622,7 +622,9 @@ sleep 2; shot TERMRESIZE1
 adb shell cat /sdcard/Download/winch.txt 2>/dev/null | tr -d '\r' > "$OUT/winch.txt" || true
 ARMED=$(grep -c '^ARMED$' "$OUT/winch.txt" || true); WL=$(grep -c '^W$' "$OUT/winch.txt" || true)
 TRV=$(termresize_ok "$ARMED" "$WL")
-if [ "$TRV" = 2 ]; then
+if [ ! -s "$OUT/winch.txt" ]; then
+  resn TERMRESIZE1 "keyboard shown/hidden 3 times sends the shell few window-size signals, counted only once the trap armed" 0 "not measured: 'adb shell cat /sdcard/Download/winch.txt' $( [ -e "$OUT/winch.txt" ] && echo "wrote no bytes into winch.txt" || echo "never created winch.txt" ), so the trap's own marker was never read and a zero count would be the file's silence rather than a shell that saw no resize (winch.txt TERMRESIZE1.png)"
+elif [ "$TRV" = 2 ]; then
   resn TERMRESIZE1 "keyboard shown/hidden 3 times sends the shell few window-size signals, counted only once the trap armed" 0 "the trap never armed in the shell (ARMED lines '${ARMED:-empty}', W lines '${WL:-empty}'), so a zero here would not mean the shell saw no resize (winch.txt TERMRESIZE1.png)"
 else
   res TERMRESIZE1 "keyboard shown/hidden 3 times sends the shell few window-size signals, counted only once the trap armed (SIGWINCH lines: $WL, expect <= 6; ARMED $ARMED)" "$TRV" "winch.txt (the trap's own file, copied off the device) TERMRESIZE1.png"
@@ -799,13 +801,22 @@ res GT3 "tapping the first tab switches to it (editor buffer after tap: $G3BUF, 
 # GT4 soft keyboard opens on editor tap and stays for terminal tap
 xy=$(tap_text g4 'untitled'); EX4=$(editor_x_from g4) || EX4=$((SW/2)); adb shell input tap ${EX4:-$((SW/2))} $((${xy#* }+120)); sleep 2
 adb shell dumpsys input_method > "$OUT/gt4-im.txt" 2>&1 || true; K1=$(grep -c "mInputShown=true" "$OUT/gt4-im.txt"); shot GT4-keyboard
+if grep -q 'mInputShown' "$OUT/gt4-im.txt"; then
 res GT4 "tapping the editor opens the soft keyboard (mInputShown count $K1)" $([ "$K1" -ge 1 ] && echo 1 || echo 0) "gt4-im.txt (dumpsys input_method as this row read it) GT4-keyboard.png"
+else
+resn GT4 "tapping the editor opens the soft keyboard (mInputShown count $K1)" 0 "not measured: the dumpsys input_method read holds no mInputShown field at all, so a count of 0 would be a failed read rather than a keyboard that stayed down (gt4-im.txt GT4-keyboard.png)"
+fi
 # GT5 terminal is a real shell (not a stub prompt): arithmetic and redirection must work
 if editor_point gt5cpre top; then adb shell input tap $EP_X $EP_Y; sleep 1; fi
 TH=($(termhdr gt5c0)); C0=${TH[0]}
 adb shell input keycombination $CTRL 68; sleep 1.5; TH=($(termhdr gt5c1)); C1=${TH[0]}; raw gt5c1; C1B=$(borderblue gt5c1 ${TH[1]} ${TH[2]} ${TH[3]}); shot GT5c-ctrl-backtick
+if [ -s "$OUT/gt5c1.xml" ]; then
 res GT5c "Ctrl+backtick opens the terminal focused (header node before $C0 expect 0, after $C1 expect 1; blue border $C1B of 40, expect >=4)" $([ "$C0" = 0 ] && [ "$C1" = 1 ] && [ "${C1B:-0}" -ge 4 ] && echo 1 || echo 0) "GT5c-ctrl-backtick.png gt5c1.xml gt5c1.raw"
 BN=$(grep -o "Folders look empty" "$OUT/gt5c1.xml" | wc -l); res GT5d "terminal opened with no project folder shows no all-files banner (nodes $BN, expect 0; the banner appears only with a shared-storage folder open and no access, GAP-FS-DENIED covers that case)" $([ "$BN" = 0 ] && [ "$C1" = 1 ] && echo 1 || echo 0) "gt5c1.xml"
+else
+resn GT5c "Ctrl+backtick opens the terminal focused (header node before $C0 expect 0, after $C1 expect 1; blue border $C1B of 40, expect >=4)" 0 "not measured: gt5c1.xml $( [ -e "$OUT/gt5c1.xml" ] && echo "holds no bytes" || echo "was never written" ), so neither the header node nor the banner could be read off this screen (GT5c-ctrl-backtick.png)"
+resn GT5d "terminal opened with no project folder shows no all-files banner (nodes $BN, expect 0)" 0 "not measured: gt5c1.xml $( [ -e "$OUT/gt5c1.xml" ] && echo "holds no bytes" || echo "was never written" ), and a zero from a dump that does not exist is the absence of a reading rather than the absence of a banner"
+fi
 adb shell rm -f /sdcard/Download/kp2.txt
 xy=$(tap_text g5 'Terminal [0-9]/[0-9]'); adb shell input tap ${xy% *} $((${xy#* }+200)); sleep 2
 txt 'echo $((20+22)) > /sdcard/Download/kp2.txt'; key enter; sleep 2
@@ -848,7 +859,11 @@ adb shell rm -f /sdcard/Download/ls.txt; txt 'ls /system > /sdcard/Download/ls.t
 adb shell cat /sdcard/Download/ls.txt 2>/dev/null > "$OUT/ls.txt" || true
 L=$(wc -c < "$OUT/ls.txt" | tr -d '\r ')
 LB=$(grep -c '^bin$' "$OUT/ls.txt" || true)
+if [ ! -s "$OUT/ls.txt" ]; then
+resn HF4 "'ls' lists a directory in the terminal: ls /system > file has bytes '${L:-0}' and the line 'bin' (${LB:-0})" 0 "not measured: 'adb shell cat /sdcard/Download/ls.txt' $( [ -e "$OUT/ls.txt" ] && echo "wrote no bytes into ls.txt" || echo "never created ls.txt" ), so neither the byte count nor the 'bin' line was read off the shell's own file"
+else
 res HF4 "'ls' lists a directory in the terminal: ls /system > file has bytes '${L:-0}' and the line 'bin' (${LB:-0}); the shared Download dir is not used because an app without storage permission sees none of its files" $([ "${L:-0}" -gt 0 ] 2>/dev/null && [ "${LB:-0}" -ge 1 ] 2>/dev/null && echo 1 || echo 0) "ls.txt (the listing the shell wrote, copied off the device)"
+fi
 txt "clear"; key enter; sleep 1.5; shot HF5-clear
 resm HF5 "'clear' empties the terminal, no 'Unknown command' (judge HF5-clear.png)" 1 "HF5-clear.png"
 adb shell input keycombination $CTRL 68; sleep 1; ctrl p; sleep 1.5; texts hf6 >/dev/null; shot HF6-palette
