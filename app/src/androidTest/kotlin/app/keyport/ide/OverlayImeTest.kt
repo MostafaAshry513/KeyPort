@@ -84,7 +84,20 @@ class OverlayImeTest {
         ""
     }
 
-    private fun settingsImeLines(): List<String> = keyPortLog().lines().filter { it.contains("settings-ime ") }
+    /**
+     * THE PANEL'S OWN OPEN LINE, NOT EVERY LINE WITH THE PREFIX.
+     *
+     * `settings-ime ` is written by seven sites, and three of them can fire while this test is running without the panel
+     * existing: the palette's bridge line `settings-ime bridge show (focus=PALETTE)` (MainActivity), the insets
+     * `dispatch imeShown=` line, and the `animation-end` lines. With the bare prefix as the filter, opening the palette
+     * satisfied the "the panel opened" check on its own - the baseline is taken before the chord is sent - so
+     * openSettingsPanel returned success with no panel, and the focus assertion read the palette's line and reported
+     * PALETTE as the panel's state. That is what run 51444792330 (IM-OVERLAY) recorded: not a product red, a subject
+     * that was never reached. Only the panel's line begins with `settings-ime keyboardUp=`.
+     */
+    private fun settingsImeLines(): List<String> = keyPortLog().lines().filter { it.contains("settings-ime keyboardUp=") }
+
+    private fun focusOf(line: String): String? = Regex("focus=([A-Za-z]+)").find(line)?.groupValues?.get(1)
 
     /** Every node whose text or description contains $needle, with what the tree says about it. */
     private fun nodesMentioning(needle: String): List<Pair<String, AccessibilityNodeInfo>> {
@@ -251,7 +264,7 @@ class OverlayImeTest {
             while (SystemClock.uptimeMillis() < openDeadline && focusInLog == null) {
                 Thread.sleep(300)
                 val lines = settingsImeLines()
-                if (lines.size > before) focusInLog = Regex("focus=([A-Za-z]+)").find(lines.last())?.groupValues?.get(1)
+                if (lines.size > before) focusInLog = focusOf(lines.last())
             }
             if (focusInLog == null) {
                 // NO SUBJECT, NOT A FAILURE. The overlay never opened, so the commits below would be dropped by
@@ -260,11 +273,26 @@ class OverlayImeTest {
                 println("KEYPORT-NO-SIGNAL: the Settings overlay did not open with focus on the terminal ($openWhy)")
                 return@use
             }
+            // THE LINE IS WRITTEN WHEN THE PANEL APPEARS, AND THE RESTORE HAS ALREADY RUN BY THEN - a row tap calls
+            // goFocus(palReturn) before the command that sets showSettingsUi, and this line is written in the panel's
+            // own effect during the recomposition after that. So the two cannot disagree on this path. Reading it
+            // twice says so instead of asking the next reader to reason it out: if they ever do disagree, the message
+            // names both readings and which way the state moved.
+            Thread.sleep(800)
+            val settledLine = settingsImeLines().lastOrNull()
+            assertNotNull("the second read found no panel line at all, so the first reading cannot be checked ($openWhy)", settledLine)
+            val settledFocus = focusOf(settledLine!!)
             assertEquals(
-                "the panel opened but focus was not on the terminal (log focus=$focusInLog, $openWhy): the commits " +
+                "the panel's open line read focus=$focusInLog and focus=$settledFocus 800ms later ($openWhy): the " +
+                    "restore and the line disagree, so the state moved after the panel appeared",
+                focusInLog,
+                settledFocus
+            )
+            assertEquals(
+                "the panel opened but focus was not on the terminal (log focus=$settledFocus, $openWhy): the commits " +
                     "would be dropped by the focus term, not by the guard",
                 "TERMINAL",
-                focusInLog
+                settledFocus
             )
             assertFalse(
                 "the guard did not decide this: ownsFocus() is true while Settings is open and focus is TERMINAL, " +
