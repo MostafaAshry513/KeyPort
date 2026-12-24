@@ -82,10 +82,19 @@ class PythonLanguage(private val base: TextMateLanguage, private val filePath: S
             log("jedi items=${items.size} prefix='$prefix' ms=${(System.nanoTime() - t0) / 1_000_000}")
             // ONE PLAN FOR BOTH HALVES: which snippets to add, and which of jedi's own words the snippets already carry.
             // Publishing jedi's list and then the merged list offered every name twice - see SnippetPublishTest.
-            val plan = SnippetEngine.publishPlan(prefix.toString(), Snippets.languageForFile(filePath ?: ""), items.map { it[0].toString() })
+            // ONE FAILING STEP MUST NOT DISCARD THE OTHERS' RESULTS. The plan runs a regex over every snippet body the
+            // prefix matches, and with an empty prefix that is the whole pack; when it threw, the catch below sent the
+            // request to the base language and 41 members that had already arrived were never published at all. The plan
+            // is now optional: without it every member is published and no snippet is.
+            val plan = runCatching {
+                SnippetEngine.publishPlan(prefix.toString(), Snippets.languageForFile(filePath ?: ""), items.map { it[0].toString() })
+            }.getOrElse {
+                log("snippets=plan-failed:${it.javaClass.simpleName} message='${it.message?.take(160)}' at=${it.stackTrace.firstOrNull()?.let { f -> f.className.substringAfterLast('.') + ":" + f.lineNumber }} prefix='$prefix'")
+                null
+            }
             for (t in items) {
                 val name = t[0].toString()
-                if (name in plan.covered) continue
+                if (plan != null && name in plan.covered) continue
                 val type = t[1].toString()
                 val desc = t[2].toString()
                 publisher.addItem(
@@ -98,10 +107,14 @@ class PythonLanguage(private val base: TextMateLanguage, private val filePath: S
             // snippet - and what is published here is snippets only, so nothing is listed twice. The row commits
             // its plain text, not its body: the popup cannot start a tab-stop session yet, and a body carrying
             // ${1:name} would land in the file verbatim. The detail marks it as a snippet.
-            publishSnippetRows(publisher, prefix.length, plan.rows)
-            log("published jedi=${items.count { it[0].toString() !in plan.covered }} snippets=${plan.rows.size} prefix='$prefix' ms=${(System.nanoTime() - t0) / 1_000_000}")
+            if (plan != null) runCatching { publishSnippetRows(publisher, prefix.length, plan.rows) }
+                .onFailure { log("snippets=publish-failed:${it.javaClass.simpleName} message='${it.message?.take(160)}' prefix='$prefix'") }
+            log("published jedi=${items.count { plan == null || it[0].toString() !in plan.covered }} snippets=${plan?.rows?.size ?: 0} prefix='$prefix' ms=${(System.nanoTime() - t0) / 1_000_000}")
         } catch (e: Exception) {
-            log("fallback=exception:${e.javaClass.simpleName} prefix='$prefix' ms=${(System.nanoTime() - t0) / 1_000_000}")
+            // A CATCH THAT TURNS A FAILURE INTO AN EMPTY LIST AND DOES NOT SAY WHY IS A SWALLOWED ACTION. The class name
+            // alone named nothing: a PatternSyntaxException here cost an evening because the pattern and the input that
+            // produced it were both thrown away. The message names them, and the first frame says which call threw.
+            log("fallback=exception:${e.javaClass.simpleName} message='${e.message?.take(160)}' at=${e.stackTrace.firstOrNull()?.let { it.className.substringAfterLast('.') + ":" + it.lineNumber }} prefix='$prefix' ms=${(System.nanoTime() - t0) / 1_000_000}")
             base.requireAutoComplete(content, position, publisher, extraArguments)
         }
     }
