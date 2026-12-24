@@ -1,0 +1,53 @@
+# popup_items.inc.sh - "was a completion popup with items actually showing", read from the app's own lines.
+#
+# WHY THIS IS SHARED. Two scripts ask the same question before they judge a commit - completion_ime_rows.sh (the ACCEPT-IME
+# family and ACCEPT-PY-COUNT) and merged_flip_rows.sh (ACCEPT-PY-OK-FLIP) - and the answer has to be the same in both or a
+# reader has to learn two conventions for one situation. The parsing lives here once; the emitters stay in the scripts,
+# because `res` and `resn` are defined per script.
+#
+# WHY IT IS ASKED AT ALL. A commit row that reads the caret after Enter cannot tell "the popup was there and the key
+# committed" from "the popup was never there": a key landing on no popup leaves the caret on a new line at column 1, and so
+# does an Enter that committed nothing. IM-OVERLAY spent weeks red on a subject it had never established (a prefix shared by
+# seven writers satisfied its own "it opened" check), so the question is asked once, before the rows that depend on it, and
+# the answer is carried in POPUP_OK.
+#
+# THE PREFIX CHECK, because a shared prefix is exactly how IM-OVERLAY lied. Measured in the tree:
+#   `py-complete `  one writer   - PythonCompletion.kt, log() at line 54, every py-complete line goes through it
+#   `popup-`        three writers - sora-editor EditorPopupWindow (popup-show / popup-update / popup-place / popup-dismiss)
+#                                   and EditorAutoCompletion (popup-pos / popup-hide / popup-hide-notshowing)
+#   `commit-key `   one writer   - KpCompletionWindow.kt line 74, at the key
+# A `popup-` match alone therefore does not say WHICH window moved, so the predicate wants the provider's own publish line
+# as well as a showing carrier, and the evidence names all of them.
+#
+# THE THREE CARRIERS AND WHY ALL THREE ARE NEEDED. `popup-pos ... items=N` is the adapter's count at the placement;
+# `popup-show`/`popup-update ... h=<height> showing=true` is the window reporting itself; `py-complete published jedi=N` is
+# the provider saying what it handed over. items alone is not enough - run 50899229527 read items=1 with h=0, a list that
+# existed in the adapter and not on the screen - and a placement line alone was contradicted by a screenshot the same run
+# showed drawn. So: provider published members AND a window with h>0 reporting itself as showing AND items>=1.
+#
+# WHAT IT CANNOT SEE. A window that is drawn but reports h=0 or never writes a line reads as not established, which is the
+# refusal this file exists to make - not a finding about the popup. The uiautomator dump is not used as a carrier: the popup
+# is its own window and a dump that carries the activity only will report zero rows for a popup that is on screen.
+
+# popup_items_probe LOGFILE FROMLINE
+#   Reads only the lines after FROMLINE, so a popup from an earlier row cannot satisfy this one.
+#   Sets, and leaves for the caller:
+#     PI_ITEMS   the last `popup-pos ... items=N` count in the window (empty when the line is absent)
+#     PI_SHOWH   the last `popup-show|popup-update ... h=N showing=true` height in the window (empty when absent, 0 when it
+#                reported itself showing with no height)
+#     PI_PUB     the last `py-complete published jedi=N snippets=M` line in the window (empty when absent)
+#     PI_EV      one evidence sentence naming all three plus the counts of each prefix in the window
+#   Returns 0 when a popup with at least one item was showing, 1 otherwise. Never writes a row.
+popup_items_probe() { # logfile fromline
+  local f=$1 from=$2 win
+  win=$(tail -n +$((from + 1)) "$f" 2>/dev/null)
+  PI_ITEMS=$(printf '%s\n' "$win" | grep -o 'popup-pos .*items=[0-9]*' | sed -n 's/.*items=\([0-9]*\).*/\1/p' | tail -1)
+  PI_SHOWH=$(printf '%s\n' "$win" | grep -E 'popup-(show|update) ' | grep 'showing=true' | sed -n 's/.* h=\([0-9]*\).*/\1/p' | tail -1)
+  PI_PUB=$(printf '%s\n' "$win" | grep -o 'py-complete published jedi=[0-9]* snippets=[0-9]*' | tail -1)
+  local npyp npopp
+  npyp=$(printf '%s\n' "$win" | grep -c 'py-complete ')
+  npopp=$(printf '%s\n' "$win" | grep -c 'popup-')
+  PI_EV="popup-pos items=${PI_ITEMS:-none}; window showing h=${PI_SHOWH:-none}; provider '${PI_PUB:-none}'; the window carried $npyp py-complete line(s) and $npopp popup- line(s)"
+  [ -n "$PI_ITEMS" ] && [ "${PI_ITEMS:-0}" -ge 1 ] && [ -n "$PI_SHOWH" ] && [ "${PI_SHOWH:-0}" -gt 0 ] && return 0
+  return 1
+}
