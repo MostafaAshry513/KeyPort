@@ -37,7 +37,10 @@ HEREDOC = re.compile(r"<<-?\s*'?([A-Za-z_][A-Za-z0-9_]*)'?")
 # Words that are not helpers even when some script happens to define a function of that name. `sleep`, `adb` and `r`
 # are all defined as wrappers somewhere in this tree, and every script that calls the external of the same name is not
 # borrowing a helper; a check that said so would be red on 72 files and read as noise.
-LEAD = re.compile(r'^(?:do|then|else|elif|!|time|sudo)\s+')
+# `if`, `while` and `until` OPEN a condition, and a call there is a call: `if ime_setting_ok; then` was invisible
+# because only `then` was stripped, so the one place a precondition helper is most likely to sit was the one place
+# this scan could not see.
+LEAD = re.compile(r'^(?:do|then|else|elif|if|while|until|!|time|sudo)\s+')
 BUILTIN = set('''if then else elif fi for while until do done case esac function select in time return local declare
     export readonly shift set unset eval exec exit source : true false read cd echo printf test break continue trap wait
     kill type command hash alias umask pwd jobs bg fg getopts let mapfile pushd popd'''.split())
@@ -330,6 +333,21 @@ def scan(scripts):
         borrowed = sorted({c for c in calls_of(text) if c in universe and c not in have and is_helper_name(c)})
         if borrowed:
             bad.append((f, 'borrowed', borrowed))
+        # A CALL TO A NAME NOTHING IN THE TREE DEFINES FELL THROUGH BOTH RULES ABOVE. Only emitter-shaped names were
+        # judged undefined, and only names some other script defines were judged borrowed - so completion_ime_rows.sh
+        # calling ime_setting_ok and ime_focus_present, defined in no file at all, was reported as 0 hits on a tree that
+        # could not run its own failure path. The test is the same one is_helper_name already applies: a word that is
+        # not a builtin, not an external and not on PATH, which nothing here defines and no file it sources defines.
+        # AND IT MUST LOOK LIKE A HELPER, OR THE RULE IS NOISE. The first cut judged every word is_helper_name accepts
+        # and found 25 hits on main, of which the great majority were prose: `app`, `was`, `No`, `content`, `PANE_CLASS`
+        # - words a split line or a case label put in command position without being a call. The helpers this tree
+        # writes are lower snake_case with at least one underscore (ime_setting_ok, xml_count, term_job_rows), so that
+        # is the shape the rule judges; a name with no underscore in it is left to the emitter and borrowed rules.
+        orphan = sorted({c for c in calls_of(text) if is_helper_name(c) and '_' in c
+                         and re.match(r'^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$', c)
+                         and c not in have and c not in universe})
+        if orphan:
+            bad.append((f, 'orphan', orphan))
     return bad
 
 
@@ -376,6 +394,9 @@ def describe(path, kind, detail):
     if kind == 'borrowed':
         return ('%s calls %s, which is defined in another QA script but not in this one or anything it sources; '
                 'bash reports command not found and the block ends instead of failing' % (path, ', '.join(detail)))
+    if kind == 'orphan':
+        return ('%s calls %s, which nothing in this tree defines: not the file, not anything it sources, and not any '
+                'other QA script. The call cannot run where it is written' % (path, ', '.join(detail)))
     return '%s calls %s with no definition in the file or in anything it sources' % (path, ', '.join(detail))
 
 
@@ -401,6 +422,23 @@ def self_test():
     # 2. called, never defined: the ux2_rows.sh shape, a row that would never be written
     f = fixture('missing', {'rows.sh': 'resm() { :; }\nresm A "d" 1 "e"\nresn B "d" 1 "e"\n'})
     cases.append(('undefined helper is named', [('rows.sh', 'undefined')], brief(f)))
+
+    # 3a. THE HOLE THIS CHECK LEFT: a call into a sourced lib/ that the lib does not define. completion_ime_rows.sh
+    # called ime_setting_ok and ime_focus_present, lib/ime.inc.sh defined neither, and the scan reported 0 hits because
+    # the name was neither emitter-shaped nor defined elsewhere. Both shapes that hid it are here - the plain call and
+    # the call in an `if` condition, which LEAD could not strip.
+    f = fixture('lib-does-not-define', {
+        'rows.sh': '. "$(dirname "$0")/lib/ime.inc.sh"\nime_setting_ok\nif ime_focus_present "$OUT/x.xml"; then :; fi\n',
+        'lib/ime.inc.sh': 'ime_other_thing() { :; }\n'})
+    cases.append(('a call the sourced lib does not define is named, plain and in an if condition',
+                  [('rows.sh', 'orphan')], brief(f)))
+
+    # 3b. THE CONTROL: the same two calls, and the library defines them. Nothing may be reported, or the rule above is
+    # a check that reds on correct code.
+    f = fixture('lib-defines', {
+        'rows.sh': '. "$(dirname "$0")/lib/ime.inc.sh"\nime_setting_ok\nif ime_focus_present "$OUT/x.xml"; then :; fi\n',
+        'lib/ime.inc.sh': 'ime_setting_ok() { :; }\nime_focus_present() { :; }\n'})
+    cases.append(('the same calls pass when the lib defines them', [], brief(f)))
 
     # 3. defined in a plain-sourced file: clean
     f = fixture('sourced', {'rows.sh': '. "$(dirname "$0")/pred.sh"\nresn B "d" 1 "e"\n',

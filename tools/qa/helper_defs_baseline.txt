@@ -13,3 +13,10 @@
 # entry - and the control still reds: run against the pty_rows.sh that carried the bug, this check names
 # `pty_rows.sh calls tapt`. If a real backlog appears, entries go here classified, and an entry that stops
 # reproducing reds the check, so the file only ever shrinks.
+
+# THE FIRST REAL ENTRY, and it is a defect rather than a reader limit. The orphan rule above found it on the tree it
+# landed on: subfolder_restart_dirty.sh:243 runs `if ! pick_sub; then` and nothing in tools/qa defines pick_sub - not
+# the file, not anything it sources, not any other script. So that branch cannot run where it is written, and the row
+# that depends on it has never taken it. Classified real: it needs a definition, or the call needs to go, and that is
+# the folder/SAF lane's decision rather than this check's. Reviewed 2026-12-24; an entry that stops reproducing reds.
+tools/qa/subfolder_restart_dirty.sh|orphan|pick_sub   # real: called at :243 and defined nowhere; the branch has never run

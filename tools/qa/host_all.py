@@ -116,7 +116,10 @@ CHECKS = [
     ('emitter shadow check', [PY, 'tools/qa/emitter_shadow_check.py'], {}),
     ('first of many check', [PY, 'tools/qa/first_of_many_check.py'], {}),
     ('fresh def lint', [PY, 'tools/qa/fresh_def_lint.py'], {}),
-    ('helper defs check', [PY, 'tools/qa/helper_defs_check.py'], {}),
+    # THE BASELINE IS PASSED HERE TOO. This subject runs the check bare, and the check's default is no baseline, so the
+    # one classified entry it carries (pick_sub, a real orphan on a row script) redded this subject while the subject
+    # below - the same check with --baseline - was green. Two subjects over one check must read the same file.
+    ('helper defs check', [PY, 'tools/qa/helper_defs_check.py', '--baseline', 'tools/qa/helper_defs_baseline.txt'], {}),
     ('lib entries check', [PY, 'tools/qa/lib_entries_check.py'], {}),
     ('manual guard', [PY, 'tools/qa/manual_guard.py'], {}),
     ('palette chord check', [PY, 'tools/qa/palette_chord_check.py'], {}),
