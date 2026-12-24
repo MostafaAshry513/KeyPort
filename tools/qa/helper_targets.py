@@ -132,6 +132,15 @@ TARGETS = {
     'entry_preserve.py':            ('findings', 6),
     'gate_entry_cache.py':          ('verify', 7),
     'aggregate_expected_check.py':  ('check', 1),
+    # SIX CALLS, one per source line the self-test's three fixtures carry - good.sh's three and bad.sh's three - because
+    # resolve() is the only thing that decides what each of them is. The comparison the walk inverts is `if rel is not
+    # None` at line 84: it decides whether a bare relative source path is resolved against the script's own directory, and
+    # inverting it changes what the fixture's good.sh and bad.sh lines resolve to, so the self-test's
+    # `len(found) == 3` no longer holds and the subject reds. The rule the check exists for is the next comparison down,
+    # `'ok' if os.path.isfile(target) else 'missing'` - a path that does not exist reported as fine is how
+    # `lib/dump.inc.sh"rds` reached a patch while bash -n and the definition count both passed it. Declaring scan()
+    # instead would hand the operator the loop rather than the decision, which is what this table refuses.
+    'source_path_check.py':         ('resolve', 6),
     # Sixteen calls, not the two this line read until 2026-12-16: the self_test drives check() over its fixtures, so the
     # count is what a wrapper around check() observes during the run. The old 2 matched neither the file's call sites
     # (seven) nor the calls (sixteen).
