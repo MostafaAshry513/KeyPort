@@ -508,11 +508,15 @@ res GAP-FS-DENIED "no grant: the terminal opens (header nodes $FSTERM, expect 1+
 # `tapt gd-f '^Files$'` below - holds no sidebar node, so that tap opened nothing. Ctrl+B is the app's own tree toggle (the
 # Welcome status line prints "Ctrl+B tree") and it is pressed only while the project row is missing, because a toggle
 # pressed on an open drawer would close it. A drawer that never appears makes the rows that need it NO-SIGNAL, not FAIL.
-adb shell wm size 1080x2400 >/dev/null 2>&1; sleep 4; texts fs-dp >/dev/null
+# THE KEYBOARD IS PUT DOWN BEFORE THE PORTRAIT DUMP, BECAUSE THE BANNER IS DRAWN IN WHAT IS LEFT ABOVE IT. Run 82c9ccfe's
+# fs-dp.xml was taken with the IME up: the content area ended at y=1517 of 2400, so the sentence the rows below measure had
+# that strip to wrap in rather than the display, and no node in the dump held its words at all. A dump that describes the
+# keyboard is not a measurement of the portrait layout.
+adb shell wm size 1080x2400 >/dev/null 2>&1; sleep 4; hideime; sleep 1; texts fs-dp >/dev/null
 DRW_UP=0
 for k in 1 2 3 4; do
   [ "$(grep -c "text=\"$PROJ\"" "$OUT/fs-dp.xml" 2>/dev/null)" -ge 1 ] && { DRW_UP=1; break; }
-  adb shell input keycombination $CTRL 30; sleep 2; texts fs-dp >/dev/null
+  adb shell input keycombination $CTRL 30; sleep 2; hideime; texts fs-dp >/dev/null
 done
 shot gap-fs-denied-port; DPSZ=$(adb shell wm size | tr -d '\r\n'); DPB=$(grep -c 'read and write shared storage' "$OUT/fs-dp.xml"); DPL=$(grep -c 'text="Allow all files access"' "$OUT/fs-dp.xml")
 DPWIN=$(grep -o 'bounds="\[0,0\]\[[0-9]*,[0-9]*\]"' "$OUT/fs-dp.xml" | head -1)
@@ -555,8 +559,22 @@ PO_VIS=$([ "$PO_PRE" = 1 ] && [ "$BL" -ge 0 ] && [ "$BR" -le "$SW" ] && [ "$HL" 
 PO_LNK=$([ "$PO_PRE" = 1 ] && [ "$LB" -le "$KT" ] && [ "$LL" -ge 0 ] && [ "$LR" -le "$SW" ] && echo 1 || echo 0)
 tapt po-l '^Allow all files access$' >/dev/null 2>&1; sleep 3; PO_SET=$(topact | grep -ci settings); adb shell input keyevent 4; sleep 3
 read LBC LBL LBT LBR LBB <<<"$(bx "$OUT/fs-d0.xml" '^Folders look empty: allow All files access to read and write shared storage\.$')"
-PO_WRAP=$([ "$PO_PRE_D" = 1 ] && [ "$LBC" = 1 ] && [ $((BB-BT)) -ge $(( (LBB-LBT)*2 - 2 )) ] && echo 1 || echo 0)
-res GAP-FS-PORT-BANNER-WRAP "portrait ${SW}x${SH}: the banner sentence wraps to two lines (banner text node height $((BB-BT)) px, node count $BC, expect 1) against the landscape single-line banner measured in this run (height $((LBB-LBT)) px, count $LBC, expect 1): portrait >= 2 x landscape - 2 px ($PO_WRAP, expect 1). Landscape single-line bounds [$LBL,$LBT][$LBR,$LBB] must equal the ship's. The verdict on the last words 'shared storage.' being visible is the frame gap-fs-denied-port.png" $PO_WRAP "fs-dp.xml fs-d0.xml gap-fs-denied-port.png"
+# THE STATE IS PROVEN BEFORE THE VERDICT, AND THE TWO OUTCOMES ARE TOLD APART. On 82c9ccfe the gate came out 0 because the
+# dump held no banner node at all, and PO_WRAP carried that 0 into the verdict column: the row wrote a FAIL whose prose
+# asserted the two-line wrap it had just failed to find. A gate folded into the verdict cannot say "I did not have the
+# state", and 0 then means both "the sentence does not wrap" and "there was no sentence", which are opposite claims about
+# the product. The gate is read on its own now: the row states the verdict only when every fact its comparison rests on is
+# in the dump, and otherwise says NO-SIGNAL with all of them in the cell.
+PO_IME=$(imeup && echo up || echo down)
+PO_STATE=$([ "$PO_PRE_D" = 1 ] && [ "$PO_IME" = down ] && [ "$BL" -ge 0 ] && [ "$BR" -le "$SW" ] && [ "$BT" -ge 0 ] && [ "$BB" -le "$SH" ] && [ $((BB-BT)) -gt 0 ] && [ $((BR-BL)) -gt 0 ] && echo 1 || echo 0)
+PO_LREF=$([ "$LBC" = 1 ] && [ $((LBB-LBT)) -gt 0 ] && echo 1 || echo 0)
+PO_WHY="portrait ${SW}x${SH} at fs-dp.xml: terminal header nodes $HC, banner sentence nodes $BC, Allow link nodes $LC (each expect 1); the banner node is the sentence itself, so its count is the words being on screen; keyboard $PO_IME (expect down - with the IME up the content area is the strip above it and the sentence is drawn in that strip); banner box [$BL,$BT][$BR,$BB] (expect inside the display, both sides non-zero); landscape single-line reference nodes $LBC, box [$LBL,$LBT][$LBR,$LBB] (expect 1 node, non-zero height)"
+if [ "$PO_STATE" = 1 ] && [ "$PO_LREF" = 1 ]; then
+PO_WRAP=$([ $((BB-BT)) -ge $(( (LBB-LBT)*2 - 2 )) ] && echo 1 || echo 0)
+res GAP-FS-PORT-BANNER-WRAP "portrait ${SW}x${SH} with the keyboard down: the banner sentence's own node is $((BB-BT)) px high (nodes $BC, box [$BL,$BT][$BR,$BB]) against the landscape single-line banner measured in this run, $((LBB-LBT)) px (nodes $LBC, box [$LBL,$LBT][$LBR,$LBB]): portrait must be at least 2 x landscape - 2 px, which is $(( (LBB-LBT)*2 - 2 )) px, and it is $((BB-BT)) px (expect 1). Landscape single-line bounds must equal the ship's. The verdict on the last words 'shared storage.' being visible is the frame gap-fs-denied-port.png" $PO_WRAP "fs-dp.xml fs-d0.xml gap-fs-denied-port.png"
+else
+resn GAP-FS-PORT-BANNER-WRAP "not measured: this row compares the portrait banner sentence's own height with a landscape single-line banner from the same run, and one of the facts that comparison rests on was not in the dump - $PO_WHY" 0 "fs-dp.xml fs-d0.xml"
+fi
 # guard 1: no terminal showing, drawer open: the drawer top is not pushed down
 texts po-r >/dev/null; read KC2 x <<<"$(bx "$OUT/po-r.xml" "^$PROJ")"
 [ "$KC2" = 1 ] && { adb shell input tap $((SW-30)) $((SH-300)); sleep 2; }
