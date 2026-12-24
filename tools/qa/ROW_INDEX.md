@@ -854,11 +854,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 328 | asserting | - | - | R08 |
 | KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 330 | asserting | - | - | R08 |
 | KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 332 | asserting | - | - | R08 |
-| KFLOW-GRANT | land_keyboard_flow.sh | 670 | asserting | - | - | F03 |
-| KFLOW-OPEN | land_keyboard_flow.sh | 602 | asserting | - | - | F03 |
-| KFLOW-RETURN | land_keyboard_flow.sh | 648 | asserting | - | - | F03 |
-| KFLOW-SAVE | land_keyboard_flow.sh | 613 | asserting | - | - | F03 |
-| KFLOW-TERM | land_keyboard_flow.sh | 633 | asserting | - | - | F06 |
+| KFLOW-GRANT | land_keyboard_flow.sh | 675 | asserting | - | - | F03 |
+| KFLOW-OPEN | land_keyboard_flow.sh | 607 | asserting | - | - | F03 |
+| KFLOW-RETURN | land_keyboard_flow.sh | 653 | asserting | - | - | F03 |
+| KFLOW-SAVE | land_keyboard_flow.sh | 618 | asserting | - | - | F03 |
+| KFLOW-TERM | land_keyboard_flow.sh | 638 | asserting | - | - | F06 |
 | KPINSET-IME | stack_restore_rows.sh | 296 | manual | - | - | F17b |
 | KPINSET-IME | stack_restore_rows.sh | 298 | manual | - | - | F17b |
 | KPINSET-IME | stack_restore_rows.sh | 300 | asserting | - | - | F17b |

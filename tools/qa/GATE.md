@@ -690,6 +690,19 @@ skipped at the moment it matters.
    sora-editor omission), so the check REDS on a missing hunk - what it cannot do is produce one. So the checkable form
    is: re-cut in the same commit, and verify `left=0` after the substitution across the whole tree, not a directory.
 
+17. **A ROW MUST NOT JUDGE A STATE THE HARNESS ITSELF CREATED.** Two instances in one night, and they are one class.
+   `ACCEPT-ROTATE-POPUP` requires the layout change to hide the completion popup, and by the time it rotated the popup had
+   already been dismissed - the log carries `popup-pos` then `popup-hide n=4 reason=unspecified` a tenth of a second later -
+   so the row reported the product failing to hide something the run had removed. And the four `GAP-FS-PORT` rows needed a
+   project row in the explorer drawer while no portrait dump in that block had the drawer open at all: `fs-dp.xml` holds the
+   terminal's banner, the Allow link and the header and no tree node, and `gd-0.xml` - dumped right after the block tapped
+   `Files` - holds no sidebar node. Both read as product failures and neither is one. So: when a row's subject depends on a
+   state the script produced - a dismissed popup, a drawer it never opened, a grant it denied on purpose - the row either
+   measures in the state that HAS the subject, or it writes NO-SIGNAL naming the state that was missing. The test is the
+   same one rule 12 uses: could this state have been there before the harness made it? If the answer is no, the row's red
+   is a fact about the script. The failure mode is not the red - it is that the row's sentence still reads like a verdict,
+   and the next reader spends a night on the product instead of on the guard.
+
 **RUN THE GATES FROM THE REPO ROOT.** Four of them resolve their paths relative to the working directory - `dupdef`,
 `evidence_cell_lint`, `ref_lint` and `keycode_check` - so from inside `tools/qa` they report defects that do not exist,
 and from the root all four are clean. `prepush.py` runs every subject with `cwd=root` and `qa-host.yml` invokes

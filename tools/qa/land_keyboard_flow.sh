@@ -578,7 +578,12 @@ run_flow() {
   fi
   # THE PICKER IS NOT THE APP'S TREE. Read the app's own focus first, so a picker left up by the grant cannot make the next
   # assertion read as "$file did not appear in the KeyPort tree" - a product-looking red for a UI state.
-  app_foreground || { blocked project "the folder picker is still the focused window after the grant, so the app's tree was never read (see project.window.txt)"; return 1; }
+  # THE SENTENCE NAMES THE WINDOW IT READ, because a picker still up and a launcher in front look identical from here and
+  # the file says which one it was. Run 51444792330's project.window.txt holds
+  # `mCurrentFocus=Window{... com.google.android.apps.nexuslauncher/NexusLauncherActivity}` - the launcher, not the
+  # picker - and anr.txt records "Pixel Launcher isn't responding" at setup, so the old sentence asserted a window the
+  # run never saw.
+  app_foreground || { blocked project "the app was not the focused window 15s after the grant: the last read in project.window.txt is '$(head -1 "$OUT/project.window.txt" 2>/dev/null | tr -d '\r')', so the app's tree was never read (a picker still up and another app in front both look like this; anr.txt says whether something was hanging)"; return 1; }
   sleep 2; probe project || { blocked project "no readable hierarchy after the folder was granted: $PROBE_WHY"; return 1; }
   xml project present "$file" || { blocked project "$file did not appear in the KeyPort tree after the folder was granted"; return 1; }
   cshift 33; sleep 2                    # Ctrl+Shift+E -> Explorer, focus in the tree
