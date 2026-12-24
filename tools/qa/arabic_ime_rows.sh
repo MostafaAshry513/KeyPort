@@ -72,6 +72,7 @@ rotstate() { echo "$(landof) dens=$(adb shell wm density | tr -d '\r' | tr '\n' 
 alive() { adb shell pidof $PKG >/dev/null; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
+. "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL rows a failed fixture writes
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
@@ -134,6 +135,21 @@ ARDEV=$(dgrep 'مرحبا')
 imehide; sleep 1
 ARST=$(status ar0); ARC=$(texts ar0 | wc -l); ARIME0=$(imeup && echo up || echo down)
 res AR-FIXTURE "NOT THE SOFT-KEYBOARD PATH: the fixture is open (editor status '$ARST', nodes $ARC, IME $ARIME0), the device copy of sp.py carries the Arabic line ($ARDEV matches, expect >=1) and the line sits at $ARLN in the pushed file; a missing status line or a device grep of 0 is a FAIL" $([ -n "$ARST" ] && [ "${ARC:-0}" -ge 1 ] && [ "${ARDEV:-0}" -ge 1 ] && [ -n "$ARLN" ] && echo 1 || echo 0) "ar0.xml (the editor status bar and the node count) and dev-sp.py (the device copy of sp.py, pulled to the host and grepped)"
+
+# A FIXTURE THAT FAILED ENDS THE SCRIPT. The fixture is the whole subject here: it proves the editor is open on the
+# Arabic line and that the device copy of sp.py carries it, and every row below reads that same line. When it fails the
+# rows behind it were still run and judged on a screen the fixture had just said was not there - the shape this tree has
+# been removing all night. The fixture row stays above as its own FAIL; the block under it says what that cost.
+ARFIX=$( [ -n "$ARST" ] && [ "${ARC:-0}" -ge 1 ] && [ "${ARDEV:-0}" -ge 1 ] && [ -n "$ARLN" ] && echo 1 || echo 0 )
+if [ "$ARFIX" != 1 ]; then
+  _WHY="not run: AR-FIXTURE failed - the editor was not open on the Arabic line, or the device copy of sp.py did not carry it, so this row's subject was not on screen"
+  precondition_row "AR-CARET-LAND" "NOT THE SOFT-KEYBOARD PATH (the Arabic comes from the fixture, not from a keyboard). Geometry read from the display and ..." "$_WHY"
+  precondition_row "AR-BACKSPACE-LAND" "NOT THE SOFT-KEYBOARD PATH. Geometry read from the display and the app's own root window before the row (; land=1 ..." "$_WHY"
+  precondition_row "AR-SAVE-ARABIC" "NOT THE SOFT-KEYBOARD PATH: after Ctrl+S the device file still holds the Arabic line exactly as the fixture wrote it ..." "$_WHY"
+  precondition_row "AR-LAND-VIS" "NOT THE SOFT-KEYBOARD PATH (frame only): ar-land.png, judged - the Arabic line renders right to left with the caret ..." "$_WHY"
+  precondition_row "AR-SOFTKEY-HAND" "THE SOFT-KEYBOARD PATH, HIS HAND TEST: Arabic typed on his own device's soft keyboard in landscape and in portrait ..." "$_WHY"
+  exit 0
+fi
 
 # ---- landscape geometry -----------------------------------------------------------------------------------
 adb shell wm size 2400x1080 >/dev/null 2>&1; adb shell wm density 420 >/dev/null 2>&1; sleep 4
