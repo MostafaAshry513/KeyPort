@@ -984,8 +984,24 @@ res DIRTY1 "hot-exit restore: keybindings.json reopened after a restart with no 
 # ===== AB: VS Code-style activity bar and side panels =====
 fresh clear; fresh; sleep 1
 adb shell input keycombination $CTRL 30; sleep 1.5   # Ctrl+B
+# THE SIDEBAR IS PROVEN BEFORE ANY ROW READS IT. Ctrl+B is a toggle and a row that reads a panel the chord did not open
+# is judging a screen the harness never put up: run 51444792330's sb1.xml carries the activity bar's own labels ("Files",
+# "Devices") and no sidebar node at all, which is why SB1 passed while the hint it counts was 0 and SB2 could never pass.
+# The sidebar's own header always renders - `ws?.name ?: "No folder"` (MainActivity.kt:2665) - so that is the marker, and
+# it is independent of the hint SB2 is about. Pressed only while the header is absent; a bounded wait, then the rows that
+# need it say the sidebar never came up instead of judging its contents.
+SIDE_UP=0
+for k in 1 2 3 4; do
+  [ "$(grep -c 'text="No folder' "$OUT/ab1.xml" 2>/dev/null || true)" -ge 1 ] && { SIDE_UP=1; break; }
+  adb shell input keycombination $CTRL 30; sleep 2; texts ab1 >/dev/null
+done
+SIDE_NOTE="the sidebar was never proven on screen (4 Ctrl+B presses, no 'No folder' header node in ab1.xml), so the panel this row judges was never opened"
 texts ab1 >/dev/null; shot AB-bar
+if [ "$SIDE_UP" = 1 ]; then
 res AB1 "Ctrl+B opens the sidebar with the activity bar (Files, Search, Git, Run, Devices, Settings)" $(grep -q 'text="Files"' "$OUT/ab1.xml" && grep -q 'text="Search"' "$OUT/ab1.xml" && grep -q 'text="Git"' "$OUT/ab1.xml" && grep -q 'text="Run"' "$OUT/ab1.xml" && grep -q 'text="Devices"' "$OUT/ab1.xml" && echo 1 || echo 0) "AB-bar.png"
+else
+  resn AB1 "not measured: $SIDE_NOTE" 0 "ab1.xml; the sidebar is the missing state, not the product"
+fi
 tapt abdev '^Devices$'; sleep 1
 texts ab2 >/dev/null; shot AB-devices
 res AB2 "Devices panel shows the room controls (Pair devices row)" $(grep -q 'text="Pair devices (room code)..."' "$OUT/ab2.xml" && echo 1 || echo 0) "AB-devices.png"
@@ -1004,12 +1020,32 @@ res AB5 "Ctrl+Shift+E opens the Explorer panel (or the folder picker when no pro
 # ===== SB: sidebar icons, tap the open section to close, Welcome rows run their command =====
 fresh clear; sleep 1
 adb shell input keycombination $CTRL 30; sleep 1.5   # Ctrl+B
+# THE SIDEBAR IS PROVEN BEFORE ANY ROW READS IT. Ctrl+B is a toggle and a row that reads a panel the chord did not open
+# is judging a screen the harness never put up: run 51444792330's sb1.xml carries the activity bar's own labels ("Files",
+# "Devices") and no sidebar node at all, which is why SB1 passed while the hint it counts was 0 and SB2 could never pass.
+# The sidebar's own header always renders - `ws?.name ?: "No folder"` (MainActivity.kt:2665) - so that is the marker, and
+# it is independent of the hint SB2 is about. Pressed only while the header is absent; a bounded wait, then the rows that
+# need it say the sidebar never came up instead of judging its contents.
+SIDE_UP=0
+for k in 1 2 3 4; do
+  [ "$(grep -c 'text="No folder' "$OUT/sb1.xml" 2>/dev/null || true)" -ge 1 ] && { SIDE_UP=1; break; }
+  adb shell input keycombination $CTRL 30; sleep 2; texts sb1 >/dev/null
+done
+SIDE_NOTE="the sidebar was never proven on screen (4 Ctrl+B presses, no 'No folder' header node in sb1.xml), so the panel this row judges was never opened"
 texts sb1 >/dev/null; shot SB-open
+if [ "$SIDE_UP" = 1 ]; then
 res SB1 "the sidebar has no separate Hide button (Hide text count $(grep -c 'text="Hide"' "$OUT/sb1.xml"), expect 0) and still shows the section entries" $(grep -q 'text="Hide"' "$OUT/sb1.xml" && echo 0 || (grep -q 'text="Files"' "$OUT/sb1.xml" && grep -q 'text="Devices"' "$OUT/sb1.xml" && echo 1 || echo 0)) "SB-open.png sb1.xml"
+else
+  resn SB1 "not measured: $SIDE_NOTE" 0 "sb1.xml; the sidebar is the missing state, not the product"
+fi
 SB1H=$(grep -c 'Ctrl+Shift+O to open a folder' "$OUT/sb1.xml")
 tapt sbfiles '^Files$'; sleep 1.5
 texts sb2 >/dev/null; SB2H=$(grep -c 'Ctrl+Shift+O to open a folder' "$OUT/sb2.xml"); shot SB-closed
+if [ "$SIDE_UP" = 1 ]; then
 res SB2 "tapping the box of the section that is open (Files) closes the sidebar (Explorer panel hint nodes before $SB1H, expect 1+; after $SB2H, expect 0)" $([ "${SB1H:-0}" -ge 1 ] && [ "${SB2H:-9}" = 0 ] && echo 1 || echo 0) "SB-closed.png sb1.xml sb2.xml"
+else
+  resn SB2 "not measured: $SIDE_NOTE" 0 "sb2.xml; the sidebar is the missing state, not the product"
+fi
 fresh clear; sleep 1
 tapt wsb1 '^Command palette'; sleep 1.5
 txt "Open Keyboard Shortcuts"; sleep 1

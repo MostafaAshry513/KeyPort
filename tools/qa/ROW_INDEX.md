@@ -15,16 +15,17 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 587 carry a guard, 282 derived, 305 proximity (52%), and 18 of the proximity rows name the default the row does read. Of the derived rows, 76 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1797 rows below, 1463 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 320 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 589 carry a guard, 280 derived, 309 proximity (52%), and 18 of the proximity rows name the default the row does read. Of the derived rows, 74 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1800 rows below, 1466 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 320 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
-| AB1 | qa_touch.sh | 988 | asserting | - | - | F03 |
-| AB2 | qa_touch.sh | 991 | asserting | - | - | F03 |
-| AB3 | qa_touch.sh | 995 | asserting | - | - | F03 |
-| AB4 | qa_touch.sh | 999 | asserting | - | AB3R | F03 |
-| AB5 | qa_touch.sh | 1002 | asserting | - | AB3R | F03 |
+| AB1 | qa_touch.sh | 1001 | asserting | - | - | F03 |
+| AB1 | qa_touch.sh | 1003 | manual | - | - | F03 |
+| AB2 | qa_touch.sh | 1007 | asserting | - | - | F03 |
+| AB3 | qa_touch.sh | 1011 | asserting | - | - | F03 |
+| AB4 | qa_touch.sh | 1015 | asserting | - | AB3R | F03 |
+| AB5 | qa_touch.sh | 1018 | asserting | - | AB3R | F03 |
 | ACCEPT-AL | accept_rows.sh | 213 | asserting | - | - | R02 |
 | ACCEPT-CLEAN | accept_rows.sh | 163 | asserting | - | - | R02 |
 | ACCEPT-ESC | accept_rows.sh | 185 | asserting | - | - | R02 |
@@ -1511,8 +1512,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SA2-OPEN | save_all_rows.sh | 143 | asserting | - | - | F19 |
 | SA2-SAVES-ALL | save_all_rows.sh | 156 | asserting | - | - | F19 |
 | SA2-SKIPS-UNTITLED | save_all_rows.sh | 170 | asserting | - | - | F19 |
-| SB1 | qa_touch.sh | 1008 | asserting | - | AB3R | F03 |
-| SB2 | qa_touch.sh | 1012 | asserting | - | SB1H | F03 |
+| SB1 | qa_touch.sh | 1037 | asserting | - | AB3R (proximity) | F03 |
+| SB1 | qa_touch.sh | 1039 | manual | - | AB3R (proximity) | F03 |
+| SB2 | qa_touch.sh | 1045 | asserting | - | SB1H | F03 |
+| SB2 | qa_touch.sh | 1047 | manual | - | SB1H (proximity) | F03 |
 | SESSION-SAME | term_cwd_identity.sh | 236 | asserting | - | - | F06 |
 | SET1 | qa_touch.sh | 863 | asserting | - | NAV2NODES (proximity) | UX1 |
 | SET2 | qa_touch.sh | 868 | asserting | - | - | UX1 |
@@ -1816,4 +1819,4 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | WELCOME-TAB | r12_rows.sh | 135 | asserting | - | BOOT_ROWS | - |
 | WELCOME-TAB | r12_rows.sh | 137 | asserting | - | BOOT_ROWS | - |
 | WELCOME-TAB | r12_rows.sh | 139 | asserting | - | BOOT_ROWS | - |
-| WELROW1 | qa_touch.sh | 1017 | asserting | - | SB1H | UX1 |
+| WELROW1 | qa_touch.sh | 1053 | asserting | - | SB1H (proximity) | UX1 |
