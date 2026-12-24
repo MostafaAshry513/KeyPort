@@ -1,0 +1,11 @@
+# count: 141
+# Source lines that build their path from a variable, so source_path_check.py cannot resolve them.
+#
+# THIS IS A RATCHET AND THE NUMBER IS DEBT, NOT A PASS. Each one is a source line nothing checks: the check prints the
+# count on every run so the limit is visible, and it reds when the count grows. Lower the number when the tree gets
+# better; never raise it to make a new dynamic path quiet - resolve the path instead, or say here why it cannot be.
+#
+# WHY 141 IS HONEST RATHER THAN GOOD. The shapes counted are things like `. "$LIB/row_cells.inc.sh"` and
+# `. "$TMP/fixture.sh"`: the first is a real include the check cannot follow without guessing at the variable, the second
+# is a fixture a self-test writes and sources on purpose. A check that guessed at them would be right most of the time
+# and wrong silently the rest, which is the failure mode this file exists to avoid.

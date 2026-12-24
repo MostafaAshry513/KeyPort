@@ -42,6 +42,12 @@ jobs:
         run: python3 tools/qa/doc_rows_check.py --doc tools/qa/QA_MATRIX.md --scripts tools/qa --direction doc
       - name: Every row a script declares is in ROW_INDEX.md, and the index is not stale
         run: python3 tools/qa/doc_rows_check.py --doc tools/qa/QA_MATRIX.md --scripts tools/qa --direction rows
+      # A SOURCE PATH THAT DOES NOT RESOLVE IS SILENT EVERYWHERE ELSE: bash -n accepts it, the definition counts accept
+      # it, and the script dies on a device with every check green. `. "$(dirname "$0")/lib/dump.inc.sh"rds` is valid
+      # syntax and reached a patch tonight. This resolves each path the way the shell will, and ratchets the number of
+      # paths built from a variable that it cannot follow.
+      - name: Every sourced path resolves to a file
+        run: python3 tools/qa/source_path_check.py --scripts tools/qa
       # A GATE ENTRY IS A CLAIM ABOUT BYTES ON A COMMIT. An entry whose run_commit or product_commit is not an ancestor
       # of main claims bytes main does not hold, and the gate then runs green over a dead entry - which looks exactly like
       # a gate that runs green. Eleven of fifteen entries cited build 49926223227 on shas the identity rewrite killed.

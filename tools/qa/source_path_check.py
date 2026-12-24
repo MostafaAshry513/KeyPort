@@ -10,6 +10,10 @@ WHAT IT DOES NOT DO. It does not run the script, does not know which branch a so
 built from a variable it cannot see: those are counted as dynamic and reported as a number, never as a pass. A dynamic
 path is not proof either, and the count is in the output so a run that skipped ten sources says so.
 
+THE DYNAMIC COUNT IS A RATCHET, in source_path_dynamic_baseline.txt beside this file. A count nobody watches drifts up one
+convenient variable at a time, and the next reader takes "141 dynamic" for a constant rather than for 141 source lines
+nothing checks. More than the baseline is a red that prints the paths which grew it; fewer is a note to lower the number.
+
 Usage: source_path_check.py [--scripts tools/qa] [--self-test]
 """
 import argparse
@@ -20,6 +24,7 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+BASELINE = os.path.join(HERE, 'source_path_dynamic_baseline.txt')
 
 # `. path` and `source path`, at a command position, with the path quoted or bare.
 SRC = re.compile(r'^\s*(?:\.|source)\s+(\S.*)$')
@@ -96,7 +101,7 @@ def repo_root_for(script_dir):
 
 
 def scan(root):
-    found, dynamic, scanned = [], 0, 0
+    found, dynamic, scanned = [], [], 0
     for base, _dirs, files in os.walk(root):
         for f in sorted(files):
             if not f.endswith('.sh'):
@@ -120,7 +125,7 @@ def scan(root):
                 if state == 'missing':
                     found.append((os.path.relpath(path, root), n, target))
                 elif state == 'dynamic':
-                    dynamic += 1
+                    dynamic.append((os.path.relpath(path, root), n, target))
     return scanned, found, dynamic
 
 
@@ -140,15 +145,27 @@ def self_test():
             '. "$(dirname "$0")/lib/nope.inc.sh"\n'
             '. "lib/nope2.inc.sh"\n')
         scanned, found, dynamic = scan(d)
-        ok = (scanned == 3 and len(found) == 3 and dynamic == 0
+        ok = (scanned == 3 and len(found) == 3 and not dynamic
               and all('nope' in f[2] or 'rds' in f[2] for f in found))
         print('self-test: scanned %d script(s), %d broken path(s), %d dynamic - %s'
-              % (scanned, len(found), dynamic, 'ok' if ok else 'FAILED'))
+              % (scanned, len(found), len(dynamic), 'ok' if ok else 'FAILED'))
         for f in found:
             print('  would flag: %s:%d %s' % f)
         return 0 if ok else 1
     finally:
         shutil.rmtree(d, ignore_errors=True)
+
+
+def baseline_count(path=BASELINE):
+    """The recorded dynamic count, or None when the file carries no count line - a baseline that cannot be read is not a
+    baseline, and the caller treats it as a failure rather than as zero."""
+    try:
+        for line in open(path, encoding='utf-8'):
+            if line.startswith('# count:'):
+                return int(line.split(':', 1)[1].strip())
+    except (OSError, ValueError):
+        return None
+    return None
 
 
 def main():
@@ -164,9 +181,23 @@ def main():
     scanned, found, dynamic = scan(a.scripts)
     for f in found:
         print('%s:%d sources a path that does not exist: %s' % f)
-    print('source paths: %d script(s) scanned, %d broken, %d dynamic (not checked)'
-          % (scanned, len(found), dynamic))
-    return 1 if found else 0
+    base = baseline_count()
+    over = 0
+    if base is None:
+        print('no dynamic baseline: %s carries no "# count:" line, so the ratchet cannot be read' % BASELINE)
+        over = 1
+    elif len(dynamic) > base:
+        over = 1
+        print('dynamic source paths grew: %d now against a baseline of %d. Each one is a source line nothing checks - '
+              'resolve it, or say in the baseline why it cannot be.' % (len(dynamic), base))
+        for f in dynamic[-10:]:
+            print('  dynamic: %s:%d %s' % f)
+    elif len(dynamic) < base:
+        print('dynamic source paths fell to %d from a baseline of %d - lower the count in %s'
+              % (len(dynamic), base, os.path.basename(BASELINE)))
+    print('source paths: %d script(s) scanned, %d broken, %d dynamic (not checked, baseline %s)'
+          % (scanned, len(found), len(dynamic), 'none' if base is None else base))
+    return 1 if (found or over) else 0
 
 
 if __name__ == '__main__':
