@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 612 carry a guard, 279 derived, 333 proximity (54%), and 18 of the proximity rows name the default the row does read. Of the derived rows, 62 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1840 rows below, 1506 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 320 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 613 carry a guard, 279 derived, 334 proximity (54%), and 18 of the proximity rows name the default the row does read. Of the derived rows, 62 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1841 rows below, 1507 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 320 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1703,13 +1703,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-OPEN-PICKER | term_run_local_rows.sh | 185 | asserting | - | - | F06 |
 | TERM-RUN-LOCAL | term_run_local_rows.sh | 219 | asserting | - | - | R10 |
 | TERM-SHELL-TOY | pty_rows.sh | 673 | manual | - | - | F06 |
-| TERM-SHELL-TOY | pty_rows.sh | 691 | manual | - | - | F06 |
-| TERM-SHELL-TOY | pty_rows.sh | 715 | manual | - | TOYMARK (proximity) | F06 |
-| TERM-SHELL-TOY | pty_rows.sh | 717 | asserting | - | TOYMARK (proximity) | F06 |
+| TERM-SHELL-TOY | pty_rows.sh | 711 | manual | - | - | F06 |
+| TERM-SHELL-TOY | pty_rows.sh | 739 | manual | - | TOYMARK (proximity) | F06 |
+| TERM-SHELL-TOY | pty_rows.sh | 741 | manual | - | TOYMARK (proximity) | F06 |
+| TERM-SHELL-TOY | pty_rows.sh | 743 | asserting | - | TOYMARK (proximity) | F06 |
 | TERM-SHELL-TOY-CTL | pty_rows.sh | 674 | manual | - | - | F06 |
-| TERM-SHELL-TOY-CTL | pty_rows.sh | 692 | manual | - | - | F06 |
-| TERM-SHELL-TOY-CTL | pty_rows.sh | 726 | manual | - | - | F06 |
-| TERM-SHELL-TOY-CTL | pty_rows.sh | 740 | control | - | CTLMARK (proximity) | F06 |
+| TERM-SHELL-TOY-CTL | pty_rows.sh | 712 | manual | - | - | F06 |
+| TERM-SHELL-TOY-CTL | pty_rows.sh | 752 | manual | - | - | F06 |
+| TERM-SHELL-TOY-CTL | pty_rows.sh | 766 | control | - | CTLMARK (proximity) | F06 |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 157 | manual | - | - | - |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 158 | asserting | - | - | - |
 | TERM-ZOOM | term_zoom_rows.sh | 73 | asserting | - | - | F06 |

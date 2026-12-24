@@ -682,9 +682,29 @@ else
 # readlink -f's answer against the app's logged cwd, which is canonical on both sides, and prints BOTH spellings so the
 # next reader sees an alias rather than having to work one out. Normalising one alias pair in the cell would hardcode a
 # spelling and break on the next device that names it another way.
-rmf pty_toy_root_raw.txt pty_toy_root.txt
-line 'pwd > /sdcard/Download/pty_toy_root_raw.txt'; sleep 1; PWD_RAW=$(rd pty_toy_root_raw.txt)
-line 'readlink -f . > /sdcard/Download/pty_toy_root.txt'; sleep 1; PWD_BEFORE=$(rd pty_toy_root.txt)
+# THE ROOT READ IS POLLED, NOT TIMED, AND IT SAYS SO ITSELF WHEN IT NEVER LANDS. `sleep 1` after typing a command that has to
+# run in the shell is a race, and on dc796334 it lost: the device file was there but held no bytes when rd copied it, the
+# cell cited dev-pty_toy_root_raw.txt, and row_evidence_missing turned the row into NO-SIGNAL for a file the run had left
+# empty. The guard was right and the row was leaning on it. Six reads over six seconds now, and a read that came back as
+# rd's own "# READ FAILED" marker is a failed read and not a path, so the row stops writing a verdict about a root it never
+# read. When the file never fills, TOY_READ_WHY carries the command, the attempts and the last exit code, and the row
+# writes that instead of a verdict.
+toy_read() { # device file name, command -> the file's content; 1 with TOY_READ_WHY set when it never held bytes
+  local name=$1 cmd=$2 i v last=""
+  TOY_READ_WHY=""
+  rmf "$name"
+  line "$cmd > /sdcard/Download/$name"
+  for i in 1 2 3 4 5 6; do
+    sleep 1; v=$(rd "$name"); last="$v"
+    case "$v" in ''|'# READ FAILED'*) continue ;; esac
+    printf '%s' "$v"; return 0
+  done
+  TOY_READ_WHY="'$cmd > /sdcard/Download/$name' left no readable bytes after 6 reads over 6 s (dev-${name%.txt}.txt.read.txt holds the last exit code and byte count; the last read returned '${last:-nothing}')"
+  return 1
+}
+PWD_RAW=""; PWD_BEFORE=""; TOY_WHY_RAW=""; TOY_WHY_ROOT=""
+PWD_RAW=$(toy_read pty_toy_root_raw.txt 'pwd') || TOY_WHY_RAW="$TOY_READ_WHY"
+PWD_BEFORE=$(toy_read pty_toy_root.txt 'readlink -f .') || TOY_WHY_ROOT="$TOY_READ_WHY"
 line 'exit'; sleep 3
 dump ty1 >/dev/null; TY1=$(pane_text ty1 || true)
 if [ -z "${TY1:-}" ] || ! printf '%s' "$(last_notice "$TY1")" | grep -qF 'exit code 0'; then
@@ -703,20 +723,26 @@ TOYCWD=$(printf '%s' "$TOYLOG" | sed -n 's/.*cwd=\([^ ]*\).*/\1/p')
 # opposite ways within ten minutes of each other - so a row that resolves one side is right on one image and wrong on
 # the next. Resolving both makes the comparison direction-independent: whichever way the alias points, the two answers
 # either land on the same canonical path or they do not.
-TOYCWD_RES=""
+# THE APP'S SIDE IS READ THE SAME WAY, AND ITS FILES ARE CITED ONLY WHEN THEY WERE WRITTEN. The cell named
+# dev-pty_toy_appcwd.txt unconditionally while this block ran only when the app logged a cwd: a build without the command
+# logs no line, so the row's verdict was a FAIL about a product gap and the guard rewrote it to NO-SIGNAL over a file that
+# could not exist. TOY_CWD_EV is the citation list, empty when nothing was read.
+TOYCWD_RES=""; TOY_CWD_EV=""; TOY_WHY_CWD=""
 if [ -n "${TOYCWD:-}" ]; then
-  rmf pty_toy_appcwd.txt
-  line "readlink -f $TOYCWD > /sdcard/Download/pty_toy_appcwd.txt"; sleep 1; TOYCWD_RES=$(rd pty_toy_appcwd.txt)
+  TOYCWD_RES=$(toy_read pty_toy_appcwd.txt "readlink -f $TOYCWD") || TOY_WHY_CWD="$TOY_READ_WHY"
+  TOY_CWD_EV="dev-pty_toy_appcwd.txt dev-pty_toy_appcwd.txt.read.txt"
 fi
 line 'echo shelltoy'
 ECHO_OK=no; pane_wait ty3 'shelltoy' 12 && ECHO_OK=yes
 dump ty3 >/dev/null; TY3=$(pane_text ty3 || true)
   if [ -z "${PWD_BEFORE:-}" ]; then
-    resn TERM-SHELL-TOY "$FEAT_TOY" "the root the pane was in before the exit could not be resolved: 'readlink -f . > /sdcard/Download/pty_toy_root.txt' came back empty (dev-pty_toy_root.txt.read.txt says why; the shell's own 'pwd' answered '$PWD_RAW', dev-pty_toy_root_raw.txt), so this screen cannot say whether the toy shell started in the SAME directory - which is the one thing this row is for"
+    resn TERM-SHELL-TOY "$FEAT_TOY" "the root the pane was in before the exit could not be resolved, so this screen cannot say whether the toy shell started in the SAME directory - which is the one thing this row is for: ${TOY_WHY_ROOT:-'readlink -f .' returned nothing}; the shell's own 'pwd' ${PWD_RAW:+answered '$PWD_RAW'}${PWD_RAW:-${TOY_WHY_RAW:-returned nothing}}"
+  elif [ -n "${TOYCWD:-}" ] && [ -z "${TOYCWD_RES:-}" ]; then
+    resn TERM-SHELL-TOY "$FEAT_TOY" "the app logged the root its toy shell came up in ('$TOYCWD') but that path could not be resolved on the shell's side, and the comparison is between the two RESOLVED paths: $TOY_WHY_CWD"
   else
   res TERM-SHELL-TOY "$FEAT_TOY: a prompt appeared after it ($PROMPT_OK) and 'echo shelltoy' afterwards answers 'shelltoy' in the root the pane was in before the exit (raw pair: pane's pwd '$PWD_RAW' vs the app's cwd '${TOYCWD:-absent}'; resolved pair: '$PWD_BEFORE' vs '${TOYCWD_RES:-absent}'; app log: '${TOYLOG:-none}'; unknown-command lines after the command: $UNK)" \
   $([ "$UNK" -eq 0 ] && [ "$PROMPT_OK" = yes ] && [ "$ECHO_OK" = yes ] && [ -n "${TOYCWD_RES:-}" ] && [ "$TOYCWD_RES" = "$PWD_BEFORE" ] && echo 1 || echo 0) \
-  "the root is read twice on the shell's side, both times while it was still alive because after the exit there is no shell to ask: 'pwd' answers the path the shell was started at ('$PWD_RAW'; dev-pty_toy_root_raw.txt dev-pty_toy_root_raw.txt.read.txt) and 'readlink -f .' answers the directory that path names ('$PWD_BEFORE'; dev-pty_toy_root.txt dev-pty_toy_root.txt.read.txt). The app's own 'term: shell toy started cwd=...' line names the root the new shell came up in ('${TOYCWD:-absent}'), and that path is resolved the same way ('${TOYCWD_RES:-absent}'; dev-pty_toy_appcwd.txt dev-pty_toy_appcwd.txt.read.txt), because which of /data/data/<pkg> and /data/user/0/<pkg> is the symlink differs across images - run 49955479515 redded on exactly that difference, one directory under two names, and a row that resolves one side is right on one image and wrong on the next. The verdict requires the two RESOLVED paths to be equal and prints the raw pair beside them so the alias stays visible; a toy shell that started somewhere else still reds, which is the property the row exists for; after the typed 'exit' the last notice read '$(last_notice "$TY1")'; 'shell' was then typed at the local prompt and a shell prompt appeared within 12s ($PROMPT_OK - the pane queues input until the new shell is ready, so this waits on the pane's text rather than on the clock); 'echo shelltoy' then answered 'shelltoy' $(printf '%s' "$TY3" | grep -cF 'shelltoy') time(s) in the pane ($ECHO_OK); the app logged '${TOYLOG:-no term: shell toy line}' (TerminalPane.startToyShell, one line per outcome); 'Unknown command' lines after the command: $UNK (1 means this build does not have the command yet, which is a product gap and not a harness gap); see ty1.xml ty2.xml ty3.xml dev-pty_toy_root.txt dev-pty_toy_root.txt.read.txt dev-pty_toy_root_raw.txt dev-pty_toy_root_raw.txt.read.txt dev-pty_toy_appcwd.txt dev-pty_toy_appcwd.txt.read.txt"
+  "the root is read twice on the shell's side, both times while it was still alive because after the exit there is no shell to ask: 'pwd' answers the path the shell was started at ('$PWD_RAW'; dev-pty_toy_root_raw.txt dev-pty_toy_root_raw.txt.read.txt) and 'readlink -f .' answers the directory that path names ('$PWD_BEFORE'; dev-pty_toy_root.txt dev-pty_toy_root.txt.read.txt). The app's own 'term: shell toy started cwd=...' line names the root the new shell came up in ('${TOYCWD:-absent}'), and that path is resolved the same way ('${TOYCWD_RES:-absent}'; ${TOY_CWD_EV:-the app logged no cwd line, so there was no path to resolve and no file to cite}), because which of /data/data/<pkg> and /data/user/0/<pkg> is the symlink differs across images - run 49955479515 redded on exactly that difference, one directory under two names, and a row that resolves one side is right on one image and wrong on the next. The verdict requires the two RESOLVED paths to be equal and prints the raw pair beside them so the alias stays visible; a toy shell that started somewhere else still reds, which is the property the row exists for; after the typed 'exit' the last notice read '$(last_notice "$TY1")'; 'shell' was then typed at the local prompt and a shell prompt appeared within 12s ($PROMPT_OK - the pane queues input until the new shell is ready, so this waits on the pane's text rather than on the clock); 'echo shelltoy' then answered 'shelltoy' $(printf '%s' "$TY3" | grep -cF 'shelltoy') time(s) in the pane ($ECHO_OK); the app logged '${TOYLOG:-no term: shell toy line}' (TerminalPane.startToyShell, one line per outcome); 'Unknown command' lines after the command: $UNK (1 means this build does not have the command yet, which is a product gap and not a harness gap); see ty1.xml ty2.xml ty3.xml dev-pty_toy_root.txt dev-pty_toy_root.txt.read.txt dev-pty_toy_root_raw.txt dev-pty_toy_root_raw.txt.read.txt $TOY_CWD_EV"
   fi
 line 'echo livebefore'; pane_wait ty4 'livebefore' 12 || true
 dump ty4 >/dev/null; TY4=$(pane_text ty4 || true)
