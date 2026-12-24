@@ -22,6 +22,7 @@ keycode_of() { # final key of a chord -> the keyevent code, or nothing
     tab) printf '61' ;;
     escape) printf '111' ;;
     space) printf '62' ;;
+    end) printf '123' ;;   # KEYCODE_MOVE_END, the key a Ctrl+End chord sends
     enter) printf '66' ;;
     # THE FIVE THE FIRST MAP COULD NOT SEND, from the real table: ctrl+/ ctrl+` ctrl++ ctrl+- ctrl+, and the two arrows.
     # A chord this map cannot send is a refusal, and the generator's chord strings are KeyChord.toString()'s - ctrl+plus
