@@ -37,6 +37,8 @@ sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 . "$(dirname "$0")/lib/provenance.inc.sh"
+. "$(dirname "$0")/lib/ime.inc.sh"   # ime_ensure_up(): raise the soft keyboard and say whether it came up
+. "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL a row writes when its subject never appeared
 
 # resn IS NOT IN lib/row_cells.inc.sh - it is defined per script, because "the subject was not in this run" is written
 # differently by each file. This one was calling it with no definition anywhere in its closure, so bash printed
@@ -126,10 +128,30 @@ else
 fi
 
 # ACCEPT-IME-MID: IME up, mid-file line with room below: popup appears below the caret, Enter commits a member.
-tapup; IME0=$(imeup && echo yes || echo no)
+# THE KEYBOARD IS RAISED HERE, NOT ASSUMED. This row's whole subject is the completion popup, which exists only while
+# the soft IME is up, and on the box's twelve-script run this script's first cell read "IME up (no, expect yes)" and
+# eight rows failed behind it. fold_mc_rows.sh already sets show_ime_with_hard_keyboard 1 before the blocks that need it;
+# that shape is lib/ime.inc.sh now, so the next script that needs the IME calls one line instead of copying three.
+IME_WHY=$(ime_ensure_up tapup) || true
+IME0=$(imeup && echo yes || echo no)
 goto 15; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 3; shot ime-mid-before; LB=$(stlnr imb)
 adb shell input keyevent 66; sleep 1.2; shot ime-mid-after; LA=$(status ima)
-if [ "${POPUP_OK:-0}" = 1 ]; then
+# TWO PRECONDITIONS ON ONE ROW, IN ORDER, AND EACH KEEPS ITS OWN LABEL. The IME branch is mine: a keyboard that will not
+# come up is the harness or the product depending on which fact is missing (lib/ime.inc.sh). The POPUP_OK branch is main's
+# (ACCEPT-POPUP-ITEMS): a popup that was never established means Enter's effect on the caret cannot be told from a key that
+# landed on nothing. Neither subsumes the other - a keyboard can be up with no popup, and a popup cannot exist without one.
+if [ -n "$IME_WHY" ]; then
+  if ime_setting_ok; then
+    texts ime-focus >/dev/null 2>&1
+    if ime_focus_present "$OUT/ime-focus.xml"; then
+      res ACCEPT-IME-MID "IME up, mid-file new line, A. -> popup below the caret -> Enter commits a member" 0 "the soft IME never came up although show_ime_with_hard_keyboard reads 1 and a view on screen holds focus (ime-focus.xml): the editor had focus and the window did not take the keyboard, so there was no popup on screen to measure"
+    else
+      precondition_row "ACCEPT-IME-MID" "IME up, mid-file new line, A. -> popup below the caret -> Enter commits a member" "no view on screen held focus when the keyboard was asked for (ime-focus.xml), so there was nothing for the IME to attach to; $IME_WHY"
+    fi
+  else
+    precondition_row "ACCEPT-IME-MID" "IME up, mid-file new line, A. -> popup below the caret -> Enter commits a member" "$IME_WHY, and show_ime_with_hard_keyboard did not read back as 1, so the harness could not set the condition"
+  fi
+elif [ "${POPUP_OK:-0}" = 1 ]; then
   res ACCEPT-IME-MID "IME up ($IME0, expect yes), mid-file new line, A. -> popup below the caret (ime-mid-before.png) -> Enter commits a member (status '$LA', expect Ln $LB, Col 6)" $([ "$IME0" = yes ] && echo "$LA" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see ime-mid-before.png ime-mid-after.png"
 else
   resn ACCEPT-IME-MID "IME up, mid-file new line, A. -> popup below the caret -> Enter commits a member" "the popup was not established before this row ran (ACCEPT-POPUP-ITEMS: $PI_EV), so Enter's effect on the caret cannot be told from a key that landed on no popup"
