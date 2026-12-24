@@ -683,8 +683,11 @@ def self_test():
                      sum(1 for _r, s, _c, _e in fix if s == 'MANUAL')))
     case('a FAIL written before a PASS on one id is still a FAIL',
          1, sum(1 for r, s, _c, _e in fix if r == 'DUP' and s == 'FAIL'))
+    # THE LIST, NOT ITS FIRST ELEMENT. This read [s for ... if r == 'PIPE'][0], and a filter whose complement still
+    # yields a PASS made the case unable to notice a wrong filter: flipping == to != left it green. Comparing the whole
+    # list proves the fixture carries exactly one PIPE row and that the reader gave it a PASS.
     case('a pipe inside a cell does not hide that row\'s verdict',
-         'PASS', [s for r, s, _c, _e in fix if r == 'PIPE'][0])
+         ['PASS'], [s for r, s, _c, _e in fix if r == 'PIPE'])
     # THE SHAPE THE SCRIPTS ACTUALLY WRITE. resn() writes its rows MANUAL with 'NO-SIGNAL: <why> (app alive at
     # row end: yes)' at the front of the EVIDENCE cell - f19_pair_rows.sh:52, restore_enc_rows.sh:81, and the same
     # in bracket, gap and gate_walk - and one row below carries NO-SIGNAL in the status cell, the shape

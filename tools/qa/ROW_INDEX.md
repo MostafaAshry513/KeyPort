@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 590 carry a guard, 280 derived, 310 proximity (53%), and 18 of the proximity rows name the default the row does read. Of the derived rows, 73 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1810 rows below, 1476 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 320 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1812 rows below, 1478 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 320 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -400,16 +400,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F01-WELCOME-CLOSE | run_f01_f22.sh | 862 | manual | - | FRESH_RC (proximity) | - |
 | F01-WELCOME-CLOSE | run_f01_f22.sh | 864 | asserting | - | FRESH_RC (proximity) | - |
 | F03 | run_f01_f22.sh | 2342 | asserting | - | - | F03 |
-| F03-TREE-KB-CTL | folder_open_rows.sh | 648 | control | - | - | F03 |
-| F03-TREE-KB-ENTER | folder_open_rows.sh | 513 | manual | - | IA (proximity) | F03 |
-| F03-TREE-KB-ENTER | folder_open_rows.sh | 516 | asserting | - | IA | F03 |
-| F03-TREE-KB-EXPAND | folder_open_rows.sh | 559 | manual | - | - | F03 |
-| F03-TREE-KB-EXPAND | folder_open_rows.sh | 562 | asserting | - | - | F03 |
-| F03-TREE-KB-FOCUS | folder_open_rows.sh | 458 | asserting | - | - | F03 |
-| F03-TREE-KB-HIDE | folder_open_rows.sh | 587 | asserting | - | - | F03 |
-| F03-TREE-KB-MOVE | folder_open_rows.sh | 486 | manual | - | - | F03 |
-| F03-TREE-KB-MOVE | folder_open_rows.sh | 489 | asserting | - | - | F03 |
-| F03-TREE-KB-SHOW | folder_open_rows.sh | 435 | asserting | - | - | F03 |
+| F03-TREE-KB-CTL | folder_open_rows.sh | 674 | control | - | - | F03 |
+| F03-TREE-KB-ENTER | folder_open_rows.sh | 539 | manual | - | IA (proximity) | F03 |
+| F03-TREE-KB-ENTER | folder_open_rows.sh | 542 | asserting | - | IA | F03 |
+| F03-TREE-KB-EXPAND | folder_open_rows.sh | 585 | manual | - | - | F03 |
+| F03-TREE-KB-EXPAND | folder_open_rows.sh | 588 | asserting | - | - | F03 |
+| F03-TREE-KB-FOCUS | folder_open_rows.sh | 484 | asserting | - | - | F03 |
+| F03-TREE-KB-HIDE | folder_open_rows.sh | 613 | asserting | - | - | F03 |
+| F03-TREE-KB-MOVE | folder_open_rows.sh | 512 | manual | - | - | F03 |
+| F03-TREE-KB-MOVE | folder_open_rows.sh | 515 | asserting | - | - | F03 |
+| F03-TREE-KB-SHOW | folder_open_rows.sh | 461 | asserting | - | - | F03 |
 | F04-FIND | run_f01_f22.sh | 1922 | asserting | - | - | F04 |
 | F04-FIND-REQUERY | run_f01_f22.sh | 968 | manual | - | RQB1 | - |
 | F04-FIND-REQUERY | run_f01_f22.sh | 970 | asserting | - | RQB2 | - |
@@ -636,12 +636,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | FIXTURE | r11a_partial_rows.sh | 159 | asserting | - | - | - |
 | FIXTURE2 | r11a_hunk_rows.sh | 454 | asserting | - | - | - |
 | FIXTURE3 | r11a_hunk_rows.sh | 402 | asserting | - | - | - |
-| FO-FILE | folder_open_rows.sh | 284 | asserting | - | - | F03 |
-| FO-FILE | folder_open_rows.sh | 287 | asserting | - | - | F03 |
-| FO-FILE | folder_open_rows.sh | 292 | manual | - | - | F03 |
-| FO-OPEN | folder_open_rows.sh | 275 | asserting | - | - | F03 |
-| FO-OPEN | folder_open_rows.sh | 291 | manual | - | - | F03 |
-| FO-OPEN-CTL | folder_open_rows.sh | 305 | control | - | - | F03 |
+| FO-FILE | folder_open_rows.sh | 294 | manual | - | - | F03 |
+| FO-FILE | folder_open_rows.sh | 309 | asserting | - | - | F03 |
+| FO-FILE | folder_open_rows.sh | 312 | asserting | - | - | F03 |
+| FO-FILE | folder_open_rows.sh | 318 | manual | - | - | F03 |
+| FO-OPEN | folder_open_rows.sh | 293 | manual | - | - | F03 |
+| FO-OPEN | folder_open_rows.sh | 300 | asserting | - | - | F03 |
+| FO-OPEN | folder_open_rows.sh | 317 | manual | - | - | F03 |
+| FO-OPEN-CTL | folder_open_rows.sh | 331 | control | - | - | F03 |
 | FOCUSCTL | r06_focus_rows.sh | 164 | control | - | FOCUS_OFF | - |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 84 | manual | - | AFG | - |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 90 | asserting | - | AFG | - |
