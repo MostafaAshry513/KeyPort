@@ -831,7 +831,20 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         cancelCompletion();
         requestTime = System.nanoTime();
         currentSelection = -1;
+        // A PUBLISH BELONGS TO THE REQUEST THAT STARTED IT. Without this guard the callback below read whatever list the
+        // `publisher` field pointed at when it ran, so a callback posted by a request that had already been replaced read
+        // the newer request's list - empty, because that request's items were still pending - and took the empty-list
+        // branch. That branch calls hide(), which cancels the completion thread, so the request that was still producing
+        // items died 15 ms after jedi returned eleven of them. Measured on eec81945: `py-complete jedi items=11 prefix='A'`
+        // at 25.446, `popup-hide-notshowing reason=empty-list` at 25.460, `fallback=exception:CompletionCancelledException
+        // ... at=CompletionPublisher:278 prefix='A' ms=57` at 25.461, and the window then showed empty at height zero
+        // while the key that arrived at 26.098 indented four spaces. A publish whose request is no longer the live one, or
+        // whose thread has been cancelled, changes nothing here.
+        final long thisRequestTime = requestTime;
         publisher = new CompletionPublisher(editor.getHandler(), () -> {
+            if (requestTime != thisRequestTime || completionThread == null) {
+                return;
+            }
             var items = publisher.getItems();
             if (highlightMatchedLabel) {
                 Comparators.highlightMatchLabel(items, editor.getColorScheme());
