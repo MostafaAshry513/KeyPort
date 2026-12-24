@@ -209,6 +209,14 @@ if [ "$LAUNDER" -gt 0 ]; then
   { echo; echo "INVALID RUN: $LAUNDER row(s) carried a verdict computed from a dump the helper could not certify; they are rewritten INVALID above. $(dump_stats)"; } | tee -a "$OUT/results.md"
   exit 2
 fi
+# A LEDGER THAT WAS NEVER WRITTEN IS NOT A LEDGER WITH NO FAILURES. grep -c prints 0 and exits 1 on a missing file, and
+# the `|| true` below keeps that 0, so `[ "$BAD" = 0 ]` passed on a run whose results.md did not exist: the guard that
+# exists to catch a failure was certifying a run that wrote nothing. The file is proven before its counts are read, and a
+# missing one is the same verdict as a ledger of rows that measured nothing - exit 2, with the sentence that says so.
+if [ ! -s "$OUT/results.md" ]; then
+  echo "NO LEDGER: $OUT/results.md was never written or is empty, so there is nothing to count; this run measured nothing and is not a run with no failures"
+  exit 2
+fi
 BAD=$(grep -c '| FAIL |' "$OUT/results.md" || true)
 EMPTY=$(grep -cE '\| SKIP \||\| MANUAL \| NO-SIGNAL:|\| INVALID \|' "$OUT/results.md" || true)
 echo "rows that must not have failed: $BAD; rows that measured nothing: $EMPTY"

@@ -166,6 +166,13 @@ def counter_findings(body):
             var = m.group(1) if m else None
         if not var:
             continue
+        # THE FILE PROOF IS A GUARD HERE TOO, AND IT IS THE ONE THE FIX ACTUALLY TAKES. A count read out of a $OUT file
+        # that the script proved non-empty earlier - [ -s "$OUT/results.md" ] - cannot be a count of a file that was never
+        # written, which is the whole defect. Rule set 1 already accepts that proof anywhere in the script; refusing it
+        # here would have left the two rows fixed by proving their ledger exists still reading as sites.
+        name = _file_in(lines[i])
+        if name and _guarded(body, name):
+            continue
         for j in range(i + 1, min(i + 80, len(lines))):
             direction = _counter_direction(lines[j], var)
             if not direction:
