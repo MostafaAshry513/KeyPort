@@ -103,6 +103,11 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
     private CharPosition previousSelection;
     private long requestShow = 0;
     private long requestHide = -1;
+    /**
+     * The completion a throttled keystroke deferred, if any. Held so that a later keystroke, a dismissal or a commit can
+     * take it back: a request that fires after the user has moved on would put a list up under text it does not match.
+     */
+    private Runnable pendingCompletion;
     private boolean flippedAbove = false;
     /** Last popup-pos line written, so the placement log fires on a placement change and not on every frame. */
     private String lastPosLog = "";
@@ -810,6 +815,10 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
      * Stop previous completion thread
      */
     public void cancelCompletion() {
+        if (pendingCompletion != null) {
+            editor.getHandler().removeCallbacks(pendingCompletion);
+            pendingCompletion = null;
+        }
         var previous = completionThread;
         if (previous != null && previous.isAlive()) {
             previous.cancel();
@@ -841,8 +850,23 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
             return;
         }
         if (System.nanoTime() - requestTime < editor.getProps().cancelCompletionNs) {
+            // A THROTTLED KEYSTROKE IS DEFERRED, NOT DROPPED. This branch used to hide the list, move `requestTime` to now
+            // and start nothing, so the last key of a burst - the one the user is waiting on - produced no request at all,
+            // and the window only came up when some later key did. Measured on the device: typing A. at normal speed left
+            // no popup until another key was pressed, while A, a two-second pause and then the dot produced it on its own.
+            // hide() still supersedes the request that was running for the earlier prefix, so exactly one request runs,
+            // and it runs when the keys stop rather than on the first key of the burst.
             hide("require-throttle");
-            requestTime = System.nanoTime();
+            final long waitMs = Math.max(1L,
+                    (editor.getProps().cancelCompletionNs - (System.nanoTime() - requestTime)) / 1_000_000L);
+            if (pendingCompletion != null) {
+                editor.getHandler().removeCallbacks(pendingCompletion);
+            }
+            pendingCompletion = () -> {
+                pendingCompletion = null;
+                requireCompletion();
+            };
+            editor.getHandler().postDelayed(pendingCompletion, waitMs);
             return;
         }
         cancelCompletion();
