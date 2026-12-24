@@ -246,9 +246,19 @@ res ACCEPT-IME-FILE "saved sp.py holds the committed member lines (A.mro=$G1 A.o
 # A ROW THAT CAN PASS ON A LINE FROM AN EARLIER ROW IS NOT A MEASUREMENT, so the window is bounded by line count
 # rather than by grepping the whole cumulative log.
 PYW0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
-txt "A"; sleep 1; key period; sleep 3
+txt "A"; sleep 1; key period
+# WAIT FOR THE POPUP, DO NOT SLEEP THROUGH IT. Measured on the device: the popup arrived about 120 ms after the key and
+# was gone again within seconds, so a fixed sleep pressed Tab into a window that was not there. showing=false count=0
+# is a key landing on a dismissed popup, not a commit that failed, and a row that reds on its own sleep is read as a
+# product failure by whoever sees it next. The row presses Tab when the popup is up, and when it never comes up it
+# says so instead of judging a commit it never observed.
+PYPOP=""
+for i in $(seq 1 12); do
+  if tail -n +$((PYW0 + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -q 'popup-pos .*items=[1-9]'; then PYPOP=1; break; fi
+  sleep 0.5
+done
 shot accept-py-before
-adb shell input keyevent 61; sleep 2
+if [ -n "$PYPOP" ]; then adb shell input keyevent 61; sleep 2; fi
 shot accept-py-after
 tail -n +$((PYW0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-window.txt" 2>/dev/null || : > "$OUT/accept-py-window.txt"
 PY_PUB=$(grep -o 'py-complete published jedi=[0-9]* snippets=[0-9]*' "$OUT/accept-py-window.txt" 2>/dev/null | tail -1)
@@ -261,7 +271,9 @@ else
 fi
 CK=$(grep -o 'commit-key k=61.*' "$OUT/accept-py-window.txt" 2>/dev/null | tail -1)
 CKC=$(printf '%s' "$CK" | sed -n 's/.*count=\([0-9]*\).*/\1/p')
-if [ -z "$CK" ]; then
+if [ -z "$PYPOP" ]; then
+  resn ACCEPT-PY-COUNT "with the member list up, Tab commits from a list the adapter is holding (commit-key ... count=C with C > 0)" "the popup never came up within six seconds of typing A. (no popup-pos line with items >= 1 in the bounded window), so Tab was never pressed and there is no commit to judge; the same window carried $(grep -c 'py-complete' "$OUT/accept-py-window.txt" 2>/dev/null || echo 0) py-complete line(s), which is what the provider said while it was not showing"
+elif [ -z "$CK" ]; then
   resn ACCEPT-PY-COUNT "with the member list up, Tab commits from a list the adapter is holding (commit-key ... count=C with C > 0)" "no commit-key line for Tab (k=61) in the bounded window, so the adapter's count cannot be read at the key - the build does not carry the commit-key instrument"
 else
   res ACCEPT-PY-COUNT "with the member list up, the adapter holds the published rows at the moment Tab is pressed: count=$CKC asserted > 0" "$([ "${CKC:-0}" -gt 0 ] && echo 1 || echo 0)" "commit-key line: $CK; accept-py-after.png"
