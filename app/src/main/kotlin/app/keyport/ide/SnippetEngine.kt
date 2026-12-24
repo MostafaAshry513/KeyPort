@@ -462,8 +462,16 @@ object SnippetEngine {
      */
     fun plainBody(body: String): String {
         var out = body
-        val choice = Regex("\\$\\{\\d+\\|([^,}|]*)[^}]*}")
-        val def = Regex("\\$\\{\\d+:([^{}]*(?:\\{[^{}]*}[^{}]*)*)}")
+        // A LONE `}` IS A SYNTAX ERROR ON ANDROID AND NOT ON THE JVM, which is why the unit tests here were green while the
+        // whole snippet path threw on the device. java.util.regex is backed by ICU on Android, and ICU's parser rejects a
+        // closing brace that closes no quantifier where OpenJDK reads it as a literal. Build 2084 logged
+        // `snippets=plan-failed:PatternSyntaxException message='Syntax error in regexp pattern near index 24` - index 24
+        // is the end of the 24-character `choice` pattern below, and the throw happened before any row was built, so no
+        // snippet reached the popup in any language and jedi's words were published undeduplicated. The braces that close
+        // a ${...} are escaped now; nothing else changed, and the bodies in SnippetEngineTest give the same output either
+        // way on the JVM.
+        val choice = Regex("\\$\\{\\d+\\|([^,}|]*)[^}]*\\}")
+        val def = Regex("\\$\\{\\d+:([^{}]*(?:\\{[^{}]*\\}[^{}]*)*)\\}")
         val bare = Regex("\\$\\{\\d+}")
         val numbered = Regex("\\$\\d+")
         var prev: String
