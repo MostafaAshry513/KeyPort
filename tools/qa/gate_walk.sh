@@ -72,11 +72,21 @@ key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; }
 shot()  { timeout 60 adb exec-out screencap -p > "$OUT/$1.png" || echo "shot: screencap did not answer within 60s" >&2; echo "$1.png" >> "$OUT/frames.txt"; }
-dump()  { timeout 60 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || echo "dump: uiautomator dump did not answer within 60s" >&2; timeout 30 adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+# THE WALK'S OWN DUMP IS GONE, AND IT WAS THE WORST ONE IN THE TREE. It ran uiautomator, then `adb exec-out cat` on
+# /sdcard/u.xml whether or not the dump had written anything - so a refused or timed-out dump handed the row the previous
+# screen, with a zero exit status and no marker. On the box's gate_walk run five steps produced two files: e1.xml, w6.xml
+# and w6b.xml were byte-identical, w7.xml and f1.xml were byte-identical, and W05, W06, W07 and W11 all counted zero nodes
+# on screens they had never reached. The certified dump removes the device file before every attempt, refuses an empty or
+# non-hierarchy result, checks the mtime against the request and reports a reason, so the same failure is a NO-SIGNAL that
+# names it instead of a stale screen counted as evidence.
+#
+# THIS IS THE FIRST OF 24, NOT A FIX FOR ONE SCRIPT: 63 scripts on main define their own dump(), 39 of them are converted by
+# 0008 and 0009, and this is the first of the remaining batch. gate_walk goes first because every other script runs under it.
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 alive() { adb shell pidof $PKG >/dev/null; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the certified read - device file removed first, empty and stale results refused
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 . "$(cd "$(dirname "$0")" && pwd)/lib/panel.inc.sh"   # ensure_panel/ensure_hidden: Ctrl+J is a toggle, so no chord is pressed before the state is read
 for _fn in ensure_panel ensure_hidden; do
@@ -85,7 +95,7 @@ done
 frame() { shot "$1"
   if [ -s "$OUT/$1.png" ]; then resm "$2" "$3 (REQUIRED frame $1.png)" 1 "$1.png"
   else res "$2" "$3 (REQUIRED frame $1.png missing)" 0 "no frame captured"; fi; }
-tap_text() { timeout 60 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || echo "tap_text: uiautomator dump did not answer within 60s" >&2; timeout 30 adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+tap_text() { dump "$1" >/dev/null || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])

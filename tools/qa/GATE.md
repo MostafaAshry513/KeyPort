@@ -761,5 +761,5 @@ row is the only place that difference can be recorded.
 - R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:491, restore_enc_rows.sh:496, restore_enc_rows.sh:502, restore_enc_rows.sh:505, restore_enc_rows.sh:524, restore_enc_rows.sh:527, restore_enc_rows.sh:530, restore_enc_rows.sh:533, restore_enc_rows.sh:557, restore_enc_rows.sh:561, restore_enc_rows.sh:563
 - R09-REPLACE: run_f01_f22.sh:2351
 - TREE: run_f01_f22.sh:2413, run_f01_f22.sh:2443
-- W14-REGRESSION: gate_walk.sh:312
+- W14-REGRESSION: gate_walk.sh:322
 <!-- END ROW COORDINATES -->
