@@ -121,6 +121,11 @@ TARGETS = {
     #                           declaration to be exercised. A check the mutation walk never visits is the same class
     #                           as a check the gate never runs, one level down, and it is a finding rather than a gap
     #                           this file can close.
+    # verdict_expr_check.py WAS the other file the walk could not reach, and it was not a missing fixture: its three
+    # self-test cases were inline in main(), and the walk's subject set is every file with a top-level def
+    # self_test(). They are a function now, so the walk visits the file (1 subject, 2 comparisons flipped) and the
+    # declaration lands on main(), which flips.
+    'verdict_expr_check.py':        ('is_bad', 0),
     'cell_form_check.py':           ('is_listed', 0),
     'baseline_write_check.py':      ('baseline_moved', 0),
     'keycode_check.py':             ('debt_moved', 0),

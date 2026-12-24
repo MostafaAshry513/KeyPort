@@ -45,14 +45,23 @@ FIXED = ('res MB3 "menu opened=$MBOK" '
          '$(term_menu_ok "$H0" "$H1" "$T1P" "$MBOK" && echo 1 || echo 0) "mb3e.xml"\n')
 
 
+def is_bad(line):
+    """Whether this line runs a command substitution as a command, which is the whole of this check's answer.
+
+    A NAMED PREDICATE RATHER THAN AN INLINE TEST, because the mutation walk needs a function to break that IS the hunt.
+    scan() has no invertible comparison in it and main() cannot be broken without leaving the subject green, so the
+    only declaration available was self_test() - which proves the fixtures can fail and nothing about whether the check
+    can see the tree. `is not None` is the comparison the walk inverts; breaking it makes every bad line look clean.
+    """
+    return not line.lstrip().startswith('#') and BAD.search(line) is not None
+
+
 def scan(path):
     """(line number, line) for every line of path that runs a substitution in command position."""
     hits = []
     with open(path, errors='ignore') as f:
         for n, line in enumerate(f, 1):
-            if line.lstrip().startswith('#'):
-                continue
-            if BAD.search(line):
+            if is_bad(line):
                 hits.append((n, line.rstrip()))
     return hits
 
@@ -77,6 +86,41 @@ def enter_tree():
         os.chdir(root)
 
 
+def self_test():
+    """Prove this check can go red, as a FUNCTION because the mutation walk visits a subject by one.
+
+    THE WALK'S SUBJECT SET IS NOT A LIST. tools/qa/mutation_harness.py's subjects() takes every file under tools/qa
+    with a top-level `def self_test(`, and the helper walk inverts a comparison inside that function. This file's
+    cases were inline in main(), so the walk never visited it and a declaration would have redded three shards with
+    'declares a subject this walk never visits' - the cases were there, in the one shape the walk cannot see.
+    """
+    d = tempfile.mkdtemp()
+    bad = os.path.join(d, 'historic.sh')
+    good = os.path.join(d, 'fixed.sh')
+    open(bad, 'w').write(HISTORIC)
+    open(good, 'w').write(FIXED)
+    cases = [
+        ('the historic MB3 line is a defect', 1, len(scan(bad))),
+        ('the fixed line is clean', 0, len(scan(good))),
+    ]
+    # A check that cannot red is not a check: sabotage the pattern and require the historic line to pass.
+    global BAD
+    keep = BAD
+    BAD = re.compile(r'^$')
+    cases.append(('sabotaged pattern lets the historic line through', 0, len(scan(bad))))
+    BAD = keep
+    p = f = 0
+    for name, want, got in cases:
+        if want == got:
+            p += 1
+            print(f'  ok   {name}')
+        else:
+            f += 1
+            print(f'  FAIL {name} (want {want}, got {got})')
+    print(f'verdict_expr_check self-test: {p + f} cases, {f} failed')
+    return 0 if f == 0 else 1
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--scripts', default='tools/qa')
@@ -84,31 +128,7 @@ def main():
     a = ap.parse_args()
 
     if a.self_test:
-        d = tempfile.mkdtemp()
-        bad = os.path.join(d, 'historic.sh')
-        good = os.path.join(d, 'fixed.sh')
-        open(bad, 'w').write(HISTORIC)
-        open(good, 'w').write(FIXED)
-        cases = [
-            ('the historic MB3 line is a defect', 1, len(scan(bad))),
-            ('the fixed line is clean', 0, len(scan(good))),
-        ]
-        # A check that cannot red is not a check: sabotage the pattern and require the historic line to pass.
-        global BAD
-        keep = BAD
-        BAD = re.compile(r'^$')
-        cases.append(('sabotaged pattern lets the historic line through', 0, len(scan(bad))))
-        BAD = keep
-        p = f = 0
-        for name, want, got in cases:
-            if want == got:
-                p += 1
-                print(f'  ok   {name}')
-            else:
-                f += 1
-                print(f'  FAIL {name} (want {want}, got {got})')
-        print(f'verdict_expr_check self-test: {p + f} cases, {f} failed')
-        return 0 if f == 0 else 1
+        return self_test()
 
     enter_tree()
     files = sorted(glob.glob(os.path.join(a.scripts, '*.sh')))
