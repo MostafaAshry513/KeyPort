@@ -849,9 +849,24 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      */
     private fun runCmdId(id: String) {
         val f = cmdIds[id]
-        if (f != null) { f(); return }
-        val c = commands.firstOrNull { it.name.equals(id, ignoreCase = true) }
-        if (c != null) c.run() else toast("Unknown command: $id")
+        if (f != null) f() else {
+            val c = commands.firstOrNull { it.name.equals(id, ignoreCase = true) }
+            if (c != null) c.run() else toast("Unknown command: $id")
+        }
+        // A COMMAND RUN FROM A CHORD MUST NOT LEAVE THE PALETTE HOLDING A KEYBOARD IT NO LONGER OWNS. While the palette
+        // is open, Android focus sits on the IME bridge (the palette draws its query as text, it has no field), and the
+        // bridge is re-attached only when `focus` changes - LaunchedEffect(focus) { syncImeFocus() }. A chord is let
+        // through the keymap while focus is PALETTE on purpose (the skip at the palette branch covers plain keys, not
+        // Ctrl/Alt chords), so a command that takes Android focus - opens a tab, jumps to a line, claims the terminal -
+        // used to leave the palette drawn, `focus` still saying PALETTE, and the bridge unfocused: the keys went nowhere
+        // and the screen still showed the palette, which reads as "focus stayed on the palette". This is the one place
+        // every chord command returns through, so the invariant is restored here rather than by guessing which surface
+        // the command meant to leave behind: if the state still says the palette owns the keyboard, re-attach the view
+        // that state already claims. Nothing moves focus.
+        //
+        // The palette's own Enter and taps do not come through here - they call goFocus(palReturn) before the command
+        // runs, so they leave focus on a surface that can take it. This covers the chord path, which had no such step.
+        if (focus == Focus.PALETTE) syncImeFocus()
     }
 
     private fun openKeybindings() {
