@@ -691,10 +691,35 @@ fresh clear
 adb shell wm size > "$OUT/wmsize.txt"; WH=$(grep -o '[0-9]*x[0-9]*' "$OUT/wmsize.txt" | tail -1); SW=${WH%x*}; SH=${WH#*x}
 for i in 1 2 3 4 5 6; do line "row $i text"; done
 xy=$(tap_text g0 'untitled'); TX=${xy% *}; TY=${xy#* }
-ET=$(grep -o 'class="io.github.rosemoe.sora.widget.CodeEditor"[^>]*bounds="\[[0-9]*,[0-9]*\]' "$OUT/g0.xml" | grep -o '\[[0-9]*,[0-9]*\]$' | tr -d '[]' | cut -d, -f2); [ -n "$ET" ] || ET=$((TY+70))
+ET=$(grep -o 'class="io.github.rosemoe.sora.widget.CodeEditor"[^>]*bounds="\[[0-9]*,[0-9]*\]' "$OUT/g0.xml" | grep -o '\[[0-9]*,[0-9]*\]$' | tr -d '[]' | cut -d, -f2)
+if [ -n "$ET" ]; then ETSRC="the editor node's own top edge ($ET)"; else ET=$((TY+70)); ETSRC=""; fi
 EX1=$(editor_x_from g0) || EX1=$((SW/2))
-adb shell input tap ${EX1:-$((SW/2))} $((ET+30)); sleep 1; S1=$(status g1); for k in 1 2 3 4 5 6; do [ -n "$S1" ] && break; sleep 1; S1=$(status g1); done; if [ -z "$S1" ] && adb shell dumpsys input_method | grep -q "mInputShown=true" && alive; then adb shell input keyevent 4; sleep 1; S1=$(status g1); fi   # the status line is hidden while the soft keyboard is up   # first text line: just below the editor top, whatever height the tab strip has
-res GT1 "tap on the first text line puts the caret on line 1 (status '$S1')" $(echo "$S1" | grep -q 'Ln 1,' && echo 1 || echo 0) "g1.xml"
+# GT1: a tap on the first text line puts the caret on line 1.
+# THREE THINGS THIS ROW COULD NOT DO, none of them a question about the build.
+# (1) IT DID NOT PROVE THE TAP LANDED. It tapped and then read the status line, so a tap that never reached the editor
+#     inherited whatever caret the screen already showed and the verdict described a screen nobody had touched. That is
+#     ACCEPT-ESC-TAP's defect (merged_flip_rows.sh:486, tapped=no -> FAIL), and it is why this row belongs to the
+#     swallowed-action family (todo-01MAJ56TSQ197B45P1GFR88KJB) rather than to a docs note.
+# (2) THE CARET IS MOVED OFF LINE 1 BEFORE THE TAP. It goes to line 3 and the status is read BEFORE the tap, so "Ln 1"
+#     afterwards is a change the tap caused rather than a state that was already on screen. A screen that will not leave
+#     line 1 is a setup this row could not establish, and it says so instead of passing.
+# (3) THE VERDICT MEASURES THE CLAIM. The claim is the LINE. The column is read as a live reading (a number, not the
+#     absence of a status line) and is NOT asserted, because where a tap puts the caret inside a line depends on the
+#     glyph it landed next to. The prose below says so, so nothing claims a position the guard cannot see.
+# AND THE TARGET IS READ, NOT GUESSED: without the editor's own top edge the tap would go to a number derived from the
+# tab strip, which is not where the first text line is.
+adb shell input keyevent $(keycode_of down) $(keycode_of down); sleep 1
+S0=$(status g1); for k in 1 2 3 4 5 6; do [ -n "$S0" ] && break; sleep 1; S0=$(status g1); done
+adb shell input tap ${EX1:-$((SW/2))} $((ET+30)); sleep 1; S1=$(status g2); for k in 1 2 3 4 5 6; do [ -n "$S1" ] && break; sleep 1; S1=$(status g2); done
+if [ -z "$ETSRC" ]; then
+  resnc GT1 "the editor's own node is not on the captured screen, so this row has no first text line to tap and the tap would land on a number derived from the tab strip" "g0.xml"
+elif ! echo "$S0" | grep -qE 'Ln [2-9]'; then
+  resnc GT1 "the caret could not be moved off line 1 before the tap (read '$S0'), so a tap that lands and a tap that never arrives would read the same" "g1.xml"
+elif [ "$S1" = "$S0" ]; then
+  resnc GT1 "the tap on the first text line did not reach its target: the caret read '$S0' before the tap and '$S1' after it, so nothing moved and this row judged no tap" "g1.xml g2.xml"
+else
+  res GT1 "tap on the first text line moves the caret to line 1 (the line is asserted, the column is read and not asserted; before the tap '$S0', after '$S1')" $(echo "$S1" | grep -qE 'Ln 1, Col [0-9]+' && echo 1 || echo 0) "g0.xml g1.xml g2.xml"
+fi
 # GT2 editor drag scroll: open a long file, swipe, the screen must change
 seq 1 300 | sed 's/^/long line number /' > /tmp/long.txt; adb push /tmp/long.txt /sdcard/Download/long.txt >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/long.txt >/dev/null 2>&1
 viewi long.txt gt2; sleep 5; H0=$(sha); adb shell input swipe $((SW/2)) $((SH/2)) $((SW/2)) $((SH/5)) 300; sleep 1; H1=$(sha); shot GT2-scrolled; texts gt2b >/dev/null; CE2=$(grep -c 'class="io.github.rosemoe.sora.widget.CodeEditor"' "$OUT/gt2b.xml")
