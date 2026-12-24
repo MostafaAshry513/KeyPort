@@ -114,7 +114,9 @@ class RemoteCompletionLanguage(
 
     private fun stripSnippet(text: String, isSnippet: Boolean): String {
         if (!isSnippet) return text
-        return text.replace(Regex("""\$\{\d+:([^}]*)}|\$\d+"""), "$1")
+        // THE CLOSING BRACE IS ESCAPED: `}` that closes no quantifier is a literal on the JVM and a syntax error on
+        // Android's ICU regex, so the unescaped form threw on the device while every host test stayed green.
+        return text.replace(Regex("""\$\{\d+:([^}]*)\}|\$\d+"""), "$1")
     }
 
     private fun kindOf(k: Int): CompletionItemKind = when (k) {
