@@ -129,8 +129,12 @@ class LspFeatures(private val rpc: LspRpc, private val timeoutMs: Long = 5_000) 
 
         /** `foo(${1:a}, $2)$0` -> `foo(a, )`. Placeholders nest, so strip until the string stops changing (innermost out). */
         fun stripSnippet(s: String): String {
-            val ph = Regex("\\$\\{\\d+:([^}]*)}")
-            val ch = Regex("\\$\\{\\d+\\|([^,}|]*)[^}]*}")
+            // THE CLOSING BRACE IS ESCAPED, AND THAT IS NOT COSMETIC. A `}` that closes no quantifier is a literal on
+            // OpenJDK and a syntax error on Android's ICU-backed java.util.regex, so these two patterns compiled, and would
+            // have tested green on the host, and threw at plan time on the device - the same defect that took the whole
+            // snippet path down in SnippetEngine. The escaped form means the same thing to both engines.
+            val ph = Regex("\\$\\{\\d+:([^}]*)\\}")
+            val ch = Regex("\\$\\{\\d+\\|([^,}|]*)[^}]*\\}")
             var t = s
             while (true) {
                 val u = t.replace(ph, "$1").replace(ch, "$1")

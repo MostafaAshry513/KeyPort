@@ -112,10 +112,7 @@ class RemoteCompletionLanguage(
         return k == p.length
     }
 
-    private fun stripSnippet(text: String, isSnippet: Boolean): String {
-        if (!isSnippet) return text
-        return text.replace(Regex("""\$\{\d+:([^}]*)}|\$\d+"""), "$1")
-    }
+    private fun stripSnippet(text: String, isSnippet: Boolean): String = stripSnippetText(text, isSnippet)
 
     private fun kindOf(k: Int): CompletionItemKind = when (k) {
         2, 3 -> CompletionItemKind.Function
@@ -144,4 +141,15 @@ private class KpTailCompletionItem(
         }
         text.replace(line, column - prefixLength, line, endCol, commit)
     }
+}
+
+/**
+ * [RemoteCompletionLanguage.stripSnippet]'s body, at file scope so an instrumentation test can run THIS code on Android
+ * rather than a copy of the pattern: a `}` that closes no quantifier is a literal on the JVM and a syntax error on
+ * Android's ICU-backed regex, so a host test proves nothing here. The private method delegates - one implementation.
+ */
+internal fun stripSnippetText(text: String, isSnippet: Boolean): String {
+    if (!isSnippet) return text
+    // THE CLOSING BRACE IS ESCAPED: see the note in LspFeatures.stripSnippet. Same defect, same fix, both engines agree.
+    return text.replace(Regex("""\$\{\d+:([^}]*)\}|\$\d+"""), "$1")
 }
