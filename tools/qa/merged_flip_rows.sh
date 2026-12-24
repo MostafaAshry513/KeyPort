@@ -33,6 +33,7 @@ want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 alive() { adb shell pidof $PKG >/dev/null; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
+. "$(cd "$(dirname "$0")" && pwd)/lib/popup_items.inc.sh"   # popup_items_probe(): the popup this script's one committing row stands on
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
@@ -124,14 +125,37 @@ res ACCEPT-TAB-FLIP "IME up, EOF, A.zz -> popup empty/stale (tabflip-before.png)
 # ACCEPT-PY-OK-FLIP: the Enter-guard positive control through the FLIPPED popup: a fresh matching flipped
 # popup must still commit on Enter. Saved-file count: this is the only row in this script that commits a
 # member (the earlier committing rows live in completion_ime_rows.sh), so sp.py must hold exactly 1.
+# ---- ACCEPT-POPUP-ITEMS-FLIP: the popup ACCEPT-PY-OK-FLIP below stands on ----
+# This script has one row that commits a member, and a key landing on no popup leaves the caret exactly where an Enter that
+# committed nothing leaves it. So the popup is established first, from the app's own lines, by the same probe the other
+# script uses (lib/popup_items.inc.sh: provider published members AND a window reporting showing=true with h>0 AND
+# items>=1), and the committing row reports NO-SIGNAL naming this one when it is not there. Its own id, not the other
+# script's: a doc id names one script's row, so one row emitted from two scripts could only ever be half named.
+# THE PROBE PRESSES NOTHING AND DISMISSES NOTHING: it reads the window the row's own keystrokes open, before the row's
+# Enter, so the popup is still up when the commit below is pressed and no key is typed twice.
+PIW0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot pyokflip-before; LB=$(stlnr pfb)
+POPUP_OK=0
+for i in $(seq 1 12); do
+  popup_items_probe "$OUT/logcat-full.txt" "$PIW0" && { POPUP_OK=1; break; }
+  sleep 0.5
+done
+PIR=$(texts pip 2>/dev/null | grep -c -E '^(mro|one|two)$')
+if [ "$POPUP_OK" = 1 ]; then
+  res ACCEPT-POPUP-ITEMS-FLIP "after A. is typed at EOF a completion popup with members is showing: items>0, a window reporting showing=true with h>0, and the provider's own publish line (the dump is reported only - the popup is its own window, so 0 rows there is not evidence of absence)" 1 "$PI_EV; dump member rows=$PIR; pyokflip-before.png"
+else
+  resn ACCEPT-POPUP-ITEMS-FLIP "after A. is typed at EOF a completion popup with members is showing: items>0, a window reporting showing=true with h>0, and the provider's own publish line" 0 "no popup with items was established in the window opened since A. was typed - $PI_EV; dump member rows=$PIR; pyokflip-before.png. ACCEPT-PY-OK-FLIP below reports NO-SIGNAL naming this row rather than judging a commit it could not see"
+fi
+
 adb shell input keyevent 66; sleep 1.2; shot pyokflip-after; LA=$(status pfa)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
 PFNOSIG=""; dev_count PF1 '^A\.mro$' /sdcard/Documents/kpproj/sp.py || PFNOSIG="$COUNT_WHY"
 dev_count PF2 '^A\.one$' /sdcard/Documents/kpproj/sp.py || PFNOSIG="${PFNOSIG:-$COUNT_WHY}"
 dev_count PF3 '^A\.two$' /sdcard/Documents/kpproj/sp.py || PFNOSIG="${PFNOSIG:-$COUNT_WHY}"
 PFN=$(( ${PF1:-0} + ${PF2:-0} + ${PF3:-0} ))
-if [ -n "$PFNOSIG" ]; then
+if [ "${POPUP_OK:-0}" != 1 ]; then
+  resn ACCEPT-PY-OK-FLIP "IME up, EOF, A. -> fresh FLIPPED popup -> Enter: still commits the selected member" 0 "the popup was not established before this row ran (ACCEPT-POPUP-ITEMS-FLIP: $PI_EV), so the commit cannot be told from an Enter that landed on no popup; the status line read '$LA' (expect Ln $LB, Col 6)"
+elif [ -n "$PFNOSIG" ]; then
   resn ACCEPT-PY-OK-FLIP "IME up, EOF, A. -> fresh FLIPPED popup -> Enter: still commits the selected member" 0 "$PFNOSIG; the status line read '$LA' (expect Ln $LB, Col 6), so this row measured the status line only; see pyokflip-before.png pyokflip-after.png"
 else
 res ACCEPT-PY-OK-FLIP "IME up, EOF, A. -> fresh FLIPPED popup (pyokflip-before.png) -> Enter: still commits the selected member (status '$LA', expect Ln $LB, Col 6; saved-file mro/one/two lines=$PFN, expect 1)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PFN" = 1 ] && echo 1 || echo 0) "see pyokflip-before.png pyokflip-after.png"
