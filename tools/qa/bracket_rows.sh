@@ -61,6 +61,7 @@ rotstate() { echo "$(landof) dens=$(adb shell wm density | tr -d '\r' | tr '\n' 
 alive() { adb shell pidof $PKG >/dev/null; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
+. "$(dirname "$0")/lib/ime.inc.sh"   # ime_ensure_up(): raise the soft keyboard and say whether it came up
 . "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL rows a failed fixture writes
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
@@ -201,10 +202,17 @@ adb shell wm size 2400x1080 >/dev/null 2>&1; adb shell wm density 420 >/dev/null
 GEO=$(adb shell wm size | tr -d '\r' | tr '\n' ' ')
 echo "geo start: $(rotstate) $GEO" >> "$OUT/geo.txt"
 W=2400; H=1080
-adb shell input tap $((W/2)) $((H/4)); sleep 2          # a tap in the editor shows the keyboard
+# THE KEYBOARD IS RAISED HERE, NOT ASSUMED (lib/ime.inc.sh). The tap below is the raise; what is new is the setting that
+# makes the soft IME appear on a device that reports a hard keyboard, and the wait that says whether it came up. On the
+# box's twelve-script run this fixture failed on ime=down and the twelve rows behind it reported "landscape, keyboard
+# down (must be up)" as if that were a fact about the editor. They are NO-SIGNAL now, and this is what stops them getting
+# there in the first place.
+ime_raise() { adb shell input tap $((W/2)) $((H/4)); sleep 2; }
+IME_WHY=$(ime_ensure_up ime_raise) || true
 ctrl s; sleep 2; devfile
 PRE=$(grep -c "^i$U(a\[b\]c)\$" "$OUT/dev-br.js")
 RS=$(rotstate)
+[ -n "$IME_WHY" ] && RS="$RS $IME_WHY"
 res BRACKET-FIXTURE "fixture open in landscape with the keyboard up ($RS; land=1 and ime=up required), the device copy of br.js holds this run's unique lines (i$U line: $PRE match, expect 1)" $(echo "$RS" | grep -q 'land=1' && echo "$RS" | grep -q 'ime=up' && [ "$PRE" = 1 ] && echo 1 || echo 0) "geo.txt (dumpsys input_method and wm size, appended by the row) and dev-br.js (the device copy of br.js, pulled to the host and grepped)"
 
 # A FIXTURE THAT FAILED ENDS THE SCRIPT. On the box's twelve-script run BRACKET-FIXTURE failed - the app was not in

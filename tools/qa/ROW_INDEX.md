@@ -198,20 +198,20 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BOOT | preview_scale.sh | 201 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 113 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 141 | asserting | - | BOOT_ROWS (proximity) | - |
-| BRACKET-AUTOCLOSE | bracket_rows.sh | 277 | asserting | - | - | - |
-| BRACKET-ENCLOSE | bracket_rows.sh | 310 | asserting | - | - | - |
-| BRACKET-ENTER | bracket_rows.sh | 291 | asserting | - | - | - |
-| BRACKET-FIXTURE | bracket_rows.sh | 208 | asserting | - | - | - |
-| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 248 | asserting | - | CH | F18 |
-| BRACKET-JUMP-COMMENT | bracket_rows.sh | 264 | asserting | - | CH | F18 |
-| BRACKET-JUMP-NONE | bracket_rows.sh | 268 | asserting | - | CH | F18 |
-| BRACKET-JUMP-SAME | bracket_rows.sh | 256 | asserting | - | CH | F18 |
-| BRACKET-JUMP-STRING | bracket_rows.sh | 260 | asserting | - | CH | F18 |
-| BRACKET-NOSTRING | bracket_rows.sh | 319 | asserting | - | - | - |
-| BRACKET-ONECHAR | bracket_rows.sh | 326 | asserting | - | - | - |
-| BRACKET-PLAINCLOSE | bracket_rows.sh | 332 | asserting | - | - | - |
-| BRACKET-SOFTKEY-HAND | bracket_rows.sh | 334 | manual | - | - | - |
-| BRACKET-SURROUND | bracket_rows.sh | 299 | asserting | - | - | - |
+| BRACKET-AUTOCLOSE | bracket_rows.sh | 285 | asserting | - | - | - |
+| BRACKET-ENCLOSE | bracket_rows.sh | 318 | asserting | - | - | - |
+| BRACKET-ENTER | bracket_rows.sh | 299 | asserting | - | - | - |
+| BRACKET-FIXTURE | bracket_rows.sh | 216 | asserting | - | - | - |
+| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 256 | asserting | - | CH | F18 |
+| BRACKET-JUMP-COMMENT | bracket_rows.sh | 272 | asserting | - | CH | F18 |
+| BRACKET-JUMP-NONE | bracket_rows.sh | 276 | asserting | - | CH | F18 |
+| BRACKET-JUMP-SAME | bracket_rows.sh | 264 | asserting | - | CH | F18 |
+| BRACKET-JUMP-STRING | bracket_rows.sh | 268 | asserting | - | CH | F18 |
+| BRACKET-NOSTRING | bracket_rows.sh | 327 | asserting | - | - | - |
+| BRACKET-ONECHAR | bracket_rows.sh | 334 | asserting | - | - | - |
+| BRACKET-PLAINCLOSE | bracket_rows.sh | 340 | asserting | - | - | - |
+| BRACKET-SOFTKEY-HAND | bracket_rows.sh | 342 | manual | - | - | - |
+| BRACKET-SURROUND | bracket_rows.sh | 307 | asserting | - | - | - |
 | CARET-READY | caret_rows.sh | 477 | asserting | - | ED00 (proximity; the row reads ANRROW) | F08 |
 | CLOBBER-CTRL | clobber_rows.sh | 114 | control | - | - | F19 |
 | CLOBBER-CTRL | clobber_rows.sh | 125 | control | - | - | F19 |
