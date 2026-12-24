@@ -26,7 +26,12 @@ key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
+# THE PRIVATE dump() IS GONE, AND THIS IS THE SECOND OF THE THREE SHADOWERS TO LOSE IT. It was defined two lines below
+# the source that provides the certified read, so every dump in this driver went through a body that never deletes the
+# device file, never checks that uiautomator wrote one, and cats whatever is there when the dump fails. Its outdir showed
+# it: on cf5bc1eb five dumps (a0, t0, t11a, td0, ty0) were byte-identical at md5 0f530a97 and two more pairs repeated, so
+# this script's 0 FAIL was a verdict read through the same uncertified body as before. lib/dump.inc.sh:139 has the
+# signature this driver calls (dump NAME [DEVICE_PATH]), so no call site changes.
 # TEXTS READS BOTH ATTRIBUTES A NODE CAN CARRY, IN THE ORDER tap_text MATCHES THEM. The reader itself is
 # lib/text_attrs.inc.sh - one copy, with its sidecar - because R06-TERMINAL in caret_rows.sh reads the same surface and a
 # second copy is how the two would drift into disagreeing about what the terminal said.
