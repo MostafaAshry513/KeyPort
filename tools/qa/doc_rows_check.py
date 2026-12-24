@@ -772,7 +772,11 @@ def main():
         print_defects(defects)
         print('fixtures skipped: %d%s' % (len(fixtures), describe_fixtures(fixtures)))
         return 1 if defects else 0
-    docs = a.doc or ['QA_MATRIX.md']
+    # THE DEFAULT DOC RESOLVES BESIDE THIS FILE, NOT BESIDE THE CALLER. With a bare 'QA_MATRIX.md' the check answered
+    # "missing doc: QA_MATRIX.md" and returned 2 whenever it was run from anywhere but the repo root, so the verdict
+    # depended on the working directory and a run that meant to check the rows reported a missing file instead. A path
+    # relative to this script is the only default that means the same thing from every directory.
+    docs = a.doc or [os.path.join(os.path.dirname(os.path.abspath(__file__)), 'QA_MATRIX.md')]
     doc, per_doc = {}, {}
     for d in docs:
         if not os.path.exists(d):
