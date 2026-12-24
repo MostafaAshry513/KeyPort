@@ -573,7 +573,7 @@ f08_verdict() { # arrived bad_injections focused -> 1 PASS, 0 FAIL (the editor d
 # missing suffix, re-reading before it re-types so a partial delivery is not doubled. What it cannot tell - and does not
 # pretend to - is which side dropped the characters, because its read-back is the same buffer; so the transport's own
 # answer is kept beside it, per attempt, and f08_verdict uses the two together.
-FBADINJ=0; FLOG=""; FINJ=0; FDROPS=0
+FBADINJ=0; FLOG=""; FINJ=0; FDROPS=0; FINATT=0
 # PACED, COUNTED INJECTION. 200 characters in one `adb shell input text` is a burst the input system may discard under
 # load, and it says so itself: on 2026-12-19 an idle emulator delivered 200 of 200 in one call with 0 "Dropped event
 # because it is stale" lines, and the same call on the same build under a running gate delivered 142 of 200 with those
@@ -585,6 +585,7 @@ F08_PACE=${F08_PACE:-0.4}
 f08_send() { local s="$1" i=0 part=""
   while [ "$i" -lt "${#s}" ]; do
     part="${s:$i:$F08_CHUNK}"
+    FINATT=$((FINATT+1))
     txt "$part"
     [ "$TXT_RC" != 0 ] && FBADINJ=1
     [ -n "$TXT_ERR" ] && FBADINJ=1
@@ -600,6 +601,13 @@ TV_MAX=3
 # device buffer is cleared and the file read is marked immediately before the typing, and only the lines after that mark
 # are counted (tmark/tlines are this script's own windowing, the same pair the ANR rows read with).
 adb logcat -c 2>/dev/null; tmark
+# THE BUFFER IS A PRECONDITION, NOT AN ASSUMPTION. This step did `key esc` and a tap and then assumed the editor was empty;
+# on 2026-12-24 run 2097 it held 'left', four characters an earlier step in this same row had left behind, and the row read
+# that as "4 of 200 delivered" - a transport signature that is really a statement about the buffer it started from. The
+# reader is the row's own (TV_READER), so this costs one dump and makes every number below attributable to this row.
+tv_read_into; FPRERC=$?
+FBEFORE="$TV_SEEN"
+if [ "$FPRERC" = 0 ] && [ -z "$FBEFORE" ]; then
 tv_type "$LW"; FTVRC=$?
 FB0="$TV_LAST"
 FFOCUS=$(ed_focused 05pre)
@@ -614,11 +622,15 @@ if [ "$FB0" != "$LW" ]; then
   # DELIVERED AGAINST INJECTED, WITH THE DROP COUNT. A short buffer on its own cannot accuse the editor: ${#FB0} delivered
   # of $FINJ injected is a statement about the transport unless the platform dropped nothing, and the drop count says
   # which. Keyed on the drops first, so a lossy injection can never be read as the product refusing input.
-  if [ "$FDROPS" -gt 0 ] && [ "${#FB0}" -lt "$FINJ" ]; then FV=2; else FV=$(f08_verdict "$([ "$FTVRC" = 0 ] && echo 1 || echo 0)" "$FBADINJ" "$FFOCUS"); fi
+  # ZERO DELIVERED IS NOT A MEASUREMENT OF THE EDITOR. A transport that put nothing at all into the buffer has told this
+  # row nothing about what the editor does with input, and the row says so instead of accusing the product: NO-SIGNAL.
+  if [ "$FDROPS" -gt 0 ] && [ "${#FB0}" -lt "$FINJ" ]; then FV=2
+  elif [ "${#FB0}" = 0 ]; then FV=2
+  else FV=$(f08_verdict "$([ "$FTVRC" = 0 ] && echo 1 || echo 0)" "$FBADINJ" "$FFOCUS"); fi
   if [ "$FV" = 2 ]; then
-    resn F08-RUN "palette runs a command" "the 200-character line never arrived: $TV_MAX pass(es) through lib/type_verified left the buffer at ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached and this row has no reading of it. Editor focused in 05pre.xml: $FFOCUS; the injection side was clean: $([ "$FBADINJ" = 0 ] && echo yes || echo no); delivered ${#FB0} of $FINJ injected, platform stale-drop lines $FDROPS.$FLOG $TV_WHY An injection that did not land is not a measurement of the palette."
+    resn F08-RUN "palette runs a command" "the 200-character line never arrived: $TV_ATTEMPT pass(es) of $TV_MAX through lib/type_verified left the buffer at ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached and this row has no reading of it. Editor focused in 05pre.xml: $FFOCUS; the injection side was clean: $([ "$FBADINJ" = 0 ] && echo yes || echo no); delivered ${#FB0} of $FINJ injected, platform stale-drop lines $FDROPS.$FLOG $TV_WHY An injection that did not land is not a measurement of the palette."
   else
-    res_guarded F08-RUN "palette runs a command" 0 "the 200-character line never arrived across $TV_MAX pass(es) while the editor held focus and every adb shell input text exited 0 with empty stderr: it holds ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached. Delivered ${#FB0} of $FINJ injected with $FDROPS platform stale-drop line(s): nothing was discarded on the way in and the editor held focus, so this is the editor committing none of what it was given, not an injection that never arrived.$FLOG $TV_WHY"
+    res_guarded F08-RUN "palette runs a command" 0 "the 200-character line never arrived across $TV_ATTEMPT pass(es) of $TV_MAX with $FINATT chunk-send(s) attempted (exit $TXT_RC${FERR:+, stderr: $FERR}) while the editor held focus: it holds ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached. Delivered ${#FB0} of $FINJ injected with $FDROPS platform stale-drop line(s). Nothing here shows the characters reaching the editor: adb reporting exit 0 with empty stderr is the transport's claim, not a delivery, so this row reports the buffer and that claim and does not name the editor as the side that lost them.$FLOG $TV_WHY"
   fi
 else
   # THE PALETTE IS RAISED FROM A CLOSED STATE. F08-PALETTE judges the chord and leaves the palette it opened up, so this
@@ -689,6 +701,11 @@ else
   fi
   fi
   fi
+fi
+else
+  # NOTHING WAS TYPED, SO NOTHING ABOUT THE PALETTE WAS MEASURED. The buffer this row starts from is a precondition and the
+  # row refuses on it rather than reading a buffer that carries another step's text as if it were this row's delivery.
+  resn F08-RUN "palette runs a command" "the editor held text before this row typed anything: ${#FBEFORE} character(s), '${FBEFORE:0:40}' (05pre.xml, reader exit $FPRERC${TV_READ_WHY:+; $TV_READ_WHY}), so a buffer read afterwards could not say what this row's typing delivered. Nothing was injected ($FINJ of ${#LW} characters sent) and the palette was never reached."
 fi
 
 res_guarded F08-RUN-CTL "the F08-RUN verdict accuses the editor only when the transport was clean and the editor had focus, and names the transport or the focus otherwise" "$([ "$(f08_verdict 1 0 1)" = 1 ] && [ "$(f08_verdict 1 1 0)" = 1 ] && [ "$(f08_verdict 0 0 1)" = 0 ] && [ "$(f08_verdict 0 1 1)" = 2 ] && [ "$(f08_verdict 0 0 0)" = 2 ] && [ "$(f08_verdict 0 1 0)" = 2 ] && echo 1 || echo 0)" "arrived with clean injections and focus -> 1; arrived with a failed injection and no focus -> 1 (arrival is arrival); never arrived with clean injections and focus -> 0 (the editor dropped it, the FAIL this row exists for); never arrived with a failed injection -> 2 (the transport, not the editor); never arrived with clean injections and no focus -> 2; never arrived with both -> 2"

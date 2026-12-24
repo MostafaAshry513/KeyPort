@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 608 carry a guard, 287 derived, 321 proximity (53%), and 18 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1831 rows below, 1497 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 320 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1832 rows below, 1498 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 320 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -225,11 +225,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | CLOBBER-SAVE | clobber_rows.sh | 156 | manual | - | - | F19 |
 | CLOBBER-SAVE | clobber_rows.sh | 167 | asserting | - | - | F19 |
 | CLOSE1 | qa_touch.sh | 530 | asserting | - | - | F01 |
-| COLD-TYPE-CTL | caret_rows.sh | 1137 | control | - | - | R06 |
-| COLD-TYPE-NOWAIT | caret_rows.sh | 1145 | manual | - | - | R06 |
-| COLD-TYPE-WAIT | caret_rows.sh | 1139 | asserting | - | - | R06 |
-| COLD-TYPE-WAIT | caret_rows.sh | 1141 | manual | - | - | R06 |
-| COLD-TYPE-WAIT | caret_rows.sh | 1143 | asserting | - | - | R06 |
+| COLD-TYPE-CTL | caret_rows.sh | 1154 | control | - | - | R06 |
+| COLD-TYPE-NOWAIT | caret_rows.sh | 1162 | manual | - | - | R06 |
+| COLD-TYPE-WAIT | caret_rows.sh | 1156 | asserting | - | - | R06 |
+| COLD-TYPE-WAIT | caret_rows.sh | 1158 | manual | - | - | R06 |
+| COLD-TYPE-WAIT | caret_rows.sh | 1160 | asserting | - | - | R06 |
 | COPYCTL | r05_copy_rows.sh | 141 | control | - | COPY_OFF (proximity) | - |
 | COPYCTL | r05_copy_rows.sh | 144 | manual | - | COPY_OFF (proximity) | - |
 | CT-ALL | close_tabs_rows.sh | 169 | asserting | - | - | F01 |
@@ -431,15 +431,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F04-FIND-REQUERY-TAB | run_f01_f22.sh | 984 | manual | - | TQB1 | F04 |
 | F04-FIND-REQUERY-TAB | run_f01_f22.sh | 986 | asserting | - | TQB1 (proximity) | F04 |
 | F04-FIND-REQUERY-TAB-CTL | run_f01_f22.sh | 988 | control | - | TQB1 (proximity) | F04 |
-| F04-GOTO | caret_rows.sh | 736 | manual | - | - | F04 |
-| F04-GOTO | caret_rows.sh | 738 | manual | - | TY | F04 |
-| F04-GOTO | caret_rows.sh | 783 | manual | - | - | F04 |
-| F04-GOTO | caret_rows.sh | 785 | asserting | - | - | F04 |
-| F04-GOTO-TAB | caret_rows.sh | 797 | manual | - | - | F04 |
-| F04-GOTO-TAB | caret_rows.sh | 810 | manual | - | TFB | F04 |
-| F04-GOTO-TAB | caret_rows.sh | 812 | manual | - | TFB (proximity) | F04 |
-| F04-GOTO-TAB | caret_rows.sh | 814 | asserting | - | TFB (proximity; the row reads ANRROW) | F04 |
-| F04-GOTO-TAB-CTL | caret_rows.sh | 817 | control | - | TFB (proximity; the row reads ANRROW) | F04 |
+| F04-GOTO | caret_rows.sh | 753 | manual | - | - | F04 |
+| F04-GOTO | caret_rows.sh | 755 | manual | - | TY | F04 |
+| F04-GOTO | caret_rows.sh | 800 | manual | - | - | F04 |
+| F04-GOTO | caret_rows.sh | 802 | asserting | - | - | F04 |
+| F04-GOTO-TAB | caret_rows.sh | 814 | manual | - | - | F04 |
+| F04-GOTO-TAB | caret_rows.sh | 827 | manual | - | TFB | F04 |
+| F04-GOTO-TAB | caret_rows.sh | 829 | manual | - | TFB (proximity) | F04 |
+| F04-GOTO-TAB | caret_rows.sh | 831 | asserting | - | TFB (proximity; the row reads ANRROW) | F04 |
+| F04-GOTO-TAB-CTL | caret_rows.sh | 834 | control | - | TFB (proximity; the row reads ANRROW) | F04 |
 | F04-REPLACE-ALL | run_f01_f22.sh | 1917 | asserting | - | - | F04 |
 | F05 | run_f01_f22.sh | 1721 | asserting | - | PG | F05 |
 | F06-FOCUS | run_f01_f22.sh | 1030 | asserting | - | - | F06 |
@@ -455,16 +455,17 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F07-SFTP-SAVE | run_f01_f22.sh | 1630 | asserting | - | - | F07 |
 | F08-PALETTE | caret_rows.sh | 515 | manual | - | WN0 (proximity; the row reads CR0) | F08 |
 | F08-PALETTE | caret_rows.sh | 517 | asserting | - | WN0 (proximity; the row reads CR0) | F08 |
-| F08-RUN | caret_rows.sh | 619 | manual | - | - | F08 |
-| F08-RUN | caret_rows.sh | 621 | asserting | - | - | F08 |
-| F08-RUN | caret_rows.sh | 652 | asserting | - | ROWS0 (proximity; the row reads ANRROW) | F08 |
-| F08-RUN | caret_rows.sh | 667 | manual | - | QF | F08 |
-| F08-RUN | caret_rows.sh | 677 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
-| F08-RUN | caret_rows.sh | 679 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
-| F08-RUN | caret_rows.sh | 684 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
-| F08-RUN | caret_rows.sh | 686 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
-| F08-RUN | caret_rows.sh | 688 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
-| F08-RUN-CTL | caret_rows.sh | 694 | control | - | - | F08 |
+| F08-RUN | caret_rows.sh | 631 | manual | - | - | F08 |
+| F08-RUN | caret_rows.sh | 633 | asserting | - | - | F08 |
+| F08-RUN | caret_rows.sh | 664 | asserting | - | ROWS0 (proximity; the row reads ANRROW) | F08 |
+| F08-RUN | caret_rows.sh | 679 | manual | - | QF | F08 |
+| F08-RUN | caret_rows.sh | 689 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
+| F08-RUN | caret_rows.sh | 691 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
+| F08-RUN | caret_rows.sh | 696 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
+| F08-RUN | caret_rows.sh | 698 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
+| F08-RUN | caret_rows.sh | 700 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
+| F08-RUN | caret_rows.sh | 708 | manual | - | - | F08 |
+| F08-RUN-CTL | caret_rows.sh | 711 | control | - | - | F08 |
 | F09-FIND-FILES | run_f01_f22.sh | 2346 | asserting | - | - | F09 |
 | F09-FROM-TREE | run_f01_f22.sh | 1691 | manual | - | GT (proximity) | - |
 | F09-FROM-TREE | run_f01_f22.sh | 1693 | asserting | - | TR | - |
@@ -1261,73 +1262,73 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R05-SEL | r05_copy_rows.sh | 122 | manual | - | - | - |
 | R05-SEL | r05_copy_rows.sh | 132 | asserting | - | - | - |
 | R05-SWITCH | run_f01_f22.sh | 1212 | asserting | - | - | R05 |
-| R06-CARET | caret_rows.sh | 1178 | manual | - | EP (proximity) | R06 |
-| R06-CARET | caret_rows.sh | 1181 | manual | - | EP (proximity) | R06 |
-| R06-CARET | caret_rows.sh | 1184 | manual | - | EP (proximity) | R06 |
-| R06-CARET | caret_rows.sh | 1211 | asserting | - | - | R06 |
-| R06-CARET-PANES | caret_rows.sh | 941 | manual | - | - | R06 |
-| R06-CARET-PANES | caret_rows.sh | 964 | manual | - | - | R06 |
-| R06-CARET-PANES | caret_rows.sh | 966 | asserting | - | - | R06 |
-| R06-CARET-PANES | caret_rows.sh | 968 | asserting | - | - | R06 |
-| R06-CARET-PANES-CTL | caret_rows.sh | 971 | control | - | - | R06 |
-| R06-CLOSE-PANE | caret_rows.sh | 995 | manual | - | - | R06 |
-| R06-CLOSE-PANE | caret_rows.sh | 997 | asserting | - | TC1 | R06 |
-| R06-CLOSE-PANE | caret_rows.sh | 999 | asserting | - | TC1 | R06 |
-| R06-CURSOR | caret_rows.sh | 910 | manual | - | - | R06 |
-| R06-CURSOR | caret_rows.sh | 917 | asserting | - | - | R06 |
-| R06-CURSOR | caret_rows.sh | 919 | asserting | - | - | R06 |
-| R06-CURSOR-CTL | caret_rows.sh | 921 | control | - | - | R06 |
+| R06-CARET | caret_rows.sh | 1195 | manual | - | EP (proximity) | R06 |
+| R06-CARET | caret_rows.sh | 1198 | manual | - | EP (proximity) | R06 |
+| R06-CARET | caret_rows.sh | 1201 | manual | - | EP (proximity) | R06 |
+| R06-CARET | caret_rows.sh | 1228 | asserting | - | - | R06 |
+| R06-CARET-PANES | caret_rows.sh | 958 | manual | - | - | R06 |
+| R06-CARET-PANES | caret_rows.sh | 981 | manual | - | - | R06 |
+| R06-CARET-PANES | caret_rows.sh | 983 | asserting | - | - | R06 |
+| R06-CARET-PANES | caret_rows.sh | 985 | asserting | - | - | R06 |
+| R06-CARET-PANES-CTL | caret_rows.sh | 988 | control | - | - | R06 |
+| R06-CLOSE-PANE | caret_rows.sh | 1012 | manual | - | - | R06 |
+| R06-CLOSE-PANE | caret_rows.sh | 1014 | asserting | - | TC1 | R06 |
+| R06-CLOSE-PANE | caret_rows.sh | 1016 | asserting | - | TC1 | R06 |
+| R06-CURSOR | caret_rows.sh | 927 | manual | - | - | R06 |
+| R06-CURSOR | caret_rows.sh | 934 | asserting | - | - | R06 |
+| R06-CURSOR | caret_rows.sh | 936 | asserting | - | - | R06 |
+| R06-CURSOR-CTL | caret_rows.sh | 938 | control | - | - | R06 |
 | R06-FOCUS | r06_focus_rows.sh | 156 | manual | - | - | - |
 | R06-FOCUS | r06_focus_rows.sh | 159 | asserting | - | - | - |
-| R06-RESET-CTL | caret_rows.sh | 882 | control | - | EDZ (proximity; the row reads ANRROW) | R06 |
-| R06-ROTATE | caret_rows.sh | 1024 | manual | - | - | R06 |
-| R06-ROTATE | caret_rows.sh | 1026 | manual | - | - | R06 |
-| R06-ROTATE | caret_rows.sh | 1028 | asserting | - | - | R06 |
-| R06-ROTATE | caret_rows.sh | 1030 | asserting | - | - | R06 |
-| R06-ROTATE | caret_rows.sh | 1032 | asserting | - | - | R06 |
-| R06-ROTATE-CTL | caret_rows.sh | 1034 | control | - | - | R06 |
-| R06-SPLIT-MIRROR | caret_rows.sh | 865 | manual | - | - | R06 |
-| R06-SPLIT-MIRROR | caret_rows.sh | 867 | manual | - | - | R06 |
-| R06-SPLIT-MIRROR | caret_rows.sh | 869 | manual | - | EDZ | R06 |
-| R06-SPLIT-MIRROR | caret_rows.sh | 871 | manual | - | EDZ (proximity) | R06 |
-| R06-SPLIT-MIRROR | caret_rows.sh | 873 | manual | - | EDZ (proximity) | R06 |
-| R06-SPLIT-MIRROR | caret_rows.sh | 875 | manual | - | EDZ (proximity) | R06 |
-| R06-SPLIT-MIRROR | caret_rows.sh | 877 | asserting | - | EDZ (proximity; the row reads ANRROW) | R06 |
-| R06-SPLIT-MIRROR | caret_rows.sh | 879 | asserting | - | EDZ (proximity; the row reads ANRROW) | R06 |
-| R06-SPLIT-MIRROR-CTL | caret_rows.sh | 881 | control | - | EDZ (proximity; the row reads ANRROW) | R06 |
+| R06-RESET-CTL | caret_rows.sh | 899 | control | - | EDZ (proximity; the row reads ANRROW) | R06 |
+| R06-ROTATE | caret_rows.sh | 1041 | manual | - | - | R06 |
+| R06-ROTATE | caret_rows.sh | 1043 | manual | - | - | R06 |
+| R06-ROTATE | caret_rows.sh | 1045 | asserting | - | - | R06 |
+| R06-ROTATE | caret_rows.sh | 1047 | asserting | - | - | R06 |
+| R06-ROTATE | caret_rows.sh | 1049 | asserting | - | - | R06 |
+| R06-ROTATE-CTL | caret_rows.sh | 1051 | control | - | - | R06 |
+| R06-SPLIT-MIRROR | caret_rows.sh | 882 | manual | - | - | R06 |
+| R06-SPLIT-MIRROR | caret_rows.sh | 884 | manual | - | - | R06 |
+| R06-SPLIT-MIRROR | caret_rows.sh | 886 | manual | - | EDZ | R06 |
+| R06-SPLIT-MIRROR | caret_rows.sh | 888 | manual | - | EDZ (proximity) | R06 |
+| R06-SPLIT-MIRROR | caret_rows.sh | 890 | manual | - | EDZ (proximity) | R06 |
+| R06-SPLIT-MIRROR | caret_rows.sh | 892 | manual | - | EDZ (proximity) | R06 |
+| R06-SPLIT-MIRROR | caret_rows.sh | 894 | asserting | - | EDZ (proximity; the row reads ANRROW) | R06 |
+| R06-SPLIT-MIRROR | caret_rows.sh | 896 | asserting | - | EDZ (proximity; the row reads ANRROW) | R06 |
+| R06-SPLIT-MIRROR-CTL | caret_rows.sh | 898 | control | - | EDZ (proximity; the row reads ANRROW) | R06 |
 | R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1196 | manual | - | - | R06 |
 | R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1198 | manual | - | - | R06 |
 | R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1200 | manual | - | - | R06 |
 | R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1202 | asserting | - | - | R06 |
 | R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1204 | asserting | - | - | R06 |
-| R06-TERMINAL | caret_rows.sh | 1064 | asserting | - | - | R06 |
-| R06-TERMINAL | caret_rows.sh | 1079 | asserting | - | - | R06 |
-| R06-TERMINAL | caret_rows.sh | 1081 | manual | - | - | R06 |
-| R06-TERMINAL | caret_rows.sh | 1083 | asserting | - | - | R06 |
-| R06-TERMINAL | caret_rows.sh | 1089 | manual | - | - | R06 |
-| R06-TOGGLE-RAPID | caret_rows.sh | 1042 | manual | - | - | R06 |
-| R06-TOGGLE-RAPID | caret_rows.sh | 1044 | asserting | - | - | R06 |
-| R06-TOGGLE-RAPID | caret_rows.sh | 1046 | asserting | - | - | R06 |
-| R06-TOGGLE-RAPID | caret_rows.sh | 1048 | asserting | - | - | R06 |
-| R06-TYPE-AFTER-CLOSE | caret_rows.sh | 1234 | asserting | - | - | R06 |
-| R06-TYPE-AFTER-TOGGLE | caret_rows.sh | 1179 | manual | - | EP (proximity) | R06 |
-| R06-TYPE-AFTER-TOGGLE | caret_rows.sh | 1182 | manual | - | EP (proximity) | R06 |
-| R06-TYPE-AFTER-TOGGLE | caret_rows.sh | 1185 | manual | - | EP (proximity) | R06 |
-| R06-TYPE-AFTER-TOGGLE | caret_rows.sh | 1206 | asserting | - | - | R06 |
-| R06-TYPE-LEFT | caret_rows.sh | 1224 | manual | - | - | R06 |
-| R06-TYPE-LEFT | caret_rows.sh | 1226 | manual | - | - | R06 |
-| R06-TYPE-LEFT | caret_rows.sh | 1228 | asserting | - | - | R06 |
-| R06-TYPE-LEFT | caret_rows.sh | 1230 | asserting | - | - | R06 |
-| R06-TYPE-PANE-CTL | caret_rows.sh | 1232 | control | - | - | R06 |
-| R06-TYPE-RIGHT | caret_rows.sh | 1214 | manual | - | - | R06 |
-| R06-TYPE-RIGHT | caret_rows.sh | 1216 | manual | - | - | R06 |
-| R06-TYPE-RIGHT | caret_rows.sh | 1218 | asserting | - | - | R06 |
-| R06-TYPE-RIGHT | caret_rows.sh | 1220 | asserting | - | - | R06 |
-| R06-TYPED-CTL | caret_rows.sh | 883 | control | - | EDZ (proximity; the row reads ANRROW) | R06 |
-| R06-UNDO | caret_rows.sh | 982 | manual | - | - | R06 |
-| R06-UNDO | caret_rows.sh | 984 | manual | - | - | R06 |
-| R06-UNDO | caret_rows.sh | 986 | asserting | - | - | R06 |
-| R06-UNDO-CTL | caret_rows.sh | 988 | control | - | - | R06 |
+| R06-TERMINAL | caret_rows.sh | 1081 | asserting | - | - | R06 |
+| R06-TERMINAL | caret_rows.sh | 1096 | asserting | - | - | R06 |
+| R06-TERMINAL | caret_rows.sh | 1098 | manual | - | - | R06 |
+| R06-TERMINAL | caret_rows.sh | 1100 | asserting | - | - | R06 |
+| R06-TERMINAL | caret_rows.sh | 1106 | manual | - | - | R06 |
+| R06-TOGGLE-RAPID | caret_rows.sh | 1059 | manual | - | - | R06 |
+| R06-TOGGLE-RAPID | caret_rows.sh | 1061 | asserting | - | - | R06 |
+| R06-TOGGLE-RAPID | caret_rows.sh | 1063 | asserting | - | - | R06 |
+| R06-TOGGLE-RAPID | caret_rows.sh | 1065 | asserting | - | - | R06 |
+| R06-TYPE-AFTER-CLOSE | caret_rows.sh | 1251 | asserting | - | - | R06 |
+| R06-TYPE-AFTER-TOGGLE | caret_rows.sh | 1196 | manual | - | EP (proximity) | R06 |
+| R06-TYPE-AFTER-TOGGLE | caret_rows.sh | 1199 | manual | - | EP (proximity) | R06 |
+| R06-TYPE-AFTER-TOGGLE | caret_rows.sh | 1202 | manual | - | EP (proximity) | R06 |
+| R06-TYPE-AFTER-TOGGLE | caret_rows.sh | 1223 | asserting | - | - | R06 |
+| R06-TYPE-LEFT | caret_rows.sh | 1241 | manual | - | - | R06 |
+| R06-TYPE-LEFT | caret_rows.sh | 1243 | manual | - | - | R06 |
+| R06-TYPE-LEFT | caret_rows.sh | 1245 | asserting | - | - | R06 |
+| R06-TYPE-LEFT | caret_rows.sh | 1247 | asserting | - | - | R06 |
+| R06-TYPE-PANE-CTL | caret_rows.sh | 1249 | control | - | - | R06 |
+| R06-TYPE-RIGHT | caret_rows.sh | 1231 | manual | - | - | R06 |
+| R06-TYPE-RIGHT | caret_rows.sh | 1233 | manual | - | - | R06 |
+| R06-TYPE-RIGHT | caret_rows.sh | 1235 | asserting | - | - | R06 |
+| R06-TYPE-RIGHT | caret_rows.sh | 1237 | asserting | - | - | R06 |
+| R06-TYPED-CTL | caret_rows.sh | 900 | control | - | EDZ (proximity; the row reads ANRROW) | R06 |
+| R06-UNDO | caret_rows.sh | 999 | manual | - | - | R06 |
+| R06-UNDO | caret_rows.sh | 1001 | manual | - | - | R06 |
+| R06-UNDO | caret_rows.sh | 1003 | asserting | - | - | R06 |
+| R06-UNDO-CTL | caret_rows.sh | 1005 | control | - | - | R06 |
 | R07-BACKSPACE | r07_rows.sh | 90 | asserting | - | - | R07 |
 | R07-CTRL-D | r07_rows.sh | 100 | control | - | - | R07 |
 | R07-CTRL-D-UNDO | r07_rows.sh | 102 | control | - | - | R07 |
