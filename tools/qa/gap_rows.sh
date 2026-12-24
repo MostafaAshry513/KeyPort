@@ -438,14 +438,35 @@ FSD=/sdcard/Documents/$PROJ; FSF=fsprobe_$RANDOM.txt; printf 'fsprobe-content\n'
 adb push /tmp/$FSF $FSD/$FSF >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$FSD/$FSF >/dev/null 2>&1
 FSM=$(python3 - "$APK" "$OUT/apk-permissions.txt" <<'PYX'
 import subprocess,sys,shutil,glob,os
-bt=sorted(glob.glob(os.path.expandvars("$ANDROID_HOME/build-tools/*"))+glob.glob(os.path.expandvars("$ANDROID_SDK_ROOT/build-tools/*")))
-a2=next((os.path.join(b,"aapt2") for b in reversed(bt) if os.path.exists(os.path.join(b,"aapt2"))),shutil.which("aapt2"))
+# WHERE THE TOOLCHAIN IS, IN FOUR PLACES RATHER THAN TWO. The box carries aapt2 at
+# /root/android-sdk/build-tools/34.0.0/aapt2 with neither ANDROID_HOME nor ANDROID_SDK_ROOT set for this script, so both
+# globs were empty and the row reported -1 for a tool that was on the machine. The third place is the SDK root beside the
+# adb the script already found - platform-tools sits next to build-tools in every SDK layout - which needs no hardcoded
+# path and follows whichever adb the harness is using.
+roots=[]
+for v in ("ANDROID_HOME","ANDROID_SDK_ROOT","ANDROID_SDK"):
+    if os.environ.get(v):
+        roots.append(os.path.join(os.environ[v],"build-tools","*"))
+_adb=shutil.which("adb") or ""
+if _adb:
+    roots.append(os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(_adb))),"build-tools","*"))
+bt=[]
+for g in roots:
+    bt += glob.glob(g)
+a2=next((os.path.join(b,"aapt2") for b in reversed(sorted(bt)) if os.path.exists(os.path.join(b,"aapt2"))),shutil.which("aapt2"))
 o=subprocess.run([a2,"dump","permissions",sys.argv[1]],capture_output=True,text=True).stdout if a2 else ""
 open(sys.argv[2],"w").write(o if a2 else "aapt2 not found\n")
 print(o.count("MANAGE_EXTERNAL_STORAGE") if a2 else -1)
 PYX
 )
-res GAP-FS-MANIFEST "the APK declares android.permission.MANAGE_EXTERNAL_STORAGE ($FSM mentions, expect 1+; -1 means aapt2 was not found, no verdict)" $([ "${FSM:--1}" -ge 1 ] && echo 1 || echo 0) "apk-permissions.txt"
+# A CELL THAT SAYS "no verdict" AND THEN SUPPLIES ONE IS THE ROW READING ITS OWN PROSE AS A NUMBER. -1 means aapt2 was
+# never found, so the manifest was never read; that is the harness, and it is a NO-SIGNAL that names the places the
+# lookup tried. FAIL is kept for aapt2 having run and the permission being absent, which is a fact about the APK.
+if [ "${FSM:--1}" -lt 0 ]; then
+  resn "GAP-FS-MANIFEST" "the APK declares android.permission.MANAGE_EXTERNAL_STORAGE" "" "aapt2 was not found, so the manifest was never read: the lookup tried the build-tools under ANDROID_HOME, ANDROID_SDK_ROOT and ANDROID_SDK, the build-tools beside $(command -v adb 2>/dev/null || echo 'the adb on PATH'), and then PATH itself; apk-permissions.txt records which of those ran"
+else
+  res GAP-FS-MANIFEST "the APK declares android.permission.MANAGE_EXTERNAL_STORAGE ($FSM mentions, expect 1+)" $([ "$FSM" -ge 1 ] && echo 1 || echo 0) "apk-permissions.txt"
+fi
 # Owner's design (kp-allfiles b56ae28): a native dialog on folder pick, once per install, only when not granted. Title
 # "Allow all files access?", buttons "Allow" (system All-files-access screen for this package) and "Not now". Banner in the
 # terminal panel until granted: "Folders look empty: the terminal needs All files access (permission)." with a tappable
