@@ -12,15 +12,15 @@ index 91619144..c92abbe2 100644
          val snap = snapshot()
          (editor.tag as? Doc)?.setFolds(paneIsPrimary(), snap)
 diff --git a/app/src/main/kotlin/app/keyport/ide/KpCompletionWindow.kt b/app/src/main/kotlin/app/keyport/ide/KpCompletionWindow.kt
-index 60ffd530..356e0ada 100644
+index c5d3a884..b29a1f37 100644
 --- a/app/src/main/kotlin/app/keyport/ide/KpCompletionWindow.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/KpCompletionWindow.kt
-@@ -58,7 +58,7 @@ class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
+@@ -71,7 +71,7 @@ class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
                  event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN)
          ) {
              val count = runCatching { layout.getCompletionList().getAdapter()?.getCount() ?: -1 }.getOrDefault(-1)
--            android.util.Log.i("KeyPort", "commit-key k=${event.keyCode} showing=$isShowing inProgress=$isCompletionInProgress sel=$currentSelection thread=${completionThread != null} count=$count")
-+            android.util.Log.i("KPort", "commit-key k=${event.keyCode} showing=$isShowing inProgress=$isCompletionInProgress sel=$currentSelection thread=${completionThread != null} count=$count")
+-            android.util.Log.i("KeyPort", "commit-key k=${event.keyCode} showing=$isShowing inProgress=$isCompletionInProgress sel=$currentSelection thread=${completionThread != null} count=$count hide=$lastHideReason")
++            android.util.Log.i("KPort", "commit-key k=${event.keyCode} showing=$isShowing inProgress=$isCompletionInProgress sel=$currentSelection thread=${completionThread != null} count=$count hide=$lastHideReason")
          }
          // Sora's default Esc only clears the selection and never dismisses this window, so Esc-then-Enter
          // committed the selected item. Ide behaviour: Esc closes the popup and nothing else.
@@ -1121,7 +1121,7 @@ index 19baf0ff..da98b788 100644
                  filePickerOpen = false
                  savePickerOpen = false
 diff --git a/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt b/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt
-index 3970ebb5..64044a19 100644
+index ccc8a627..1f54c447 100644
 --- a/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt
 @@ -30,10 +30,10 @@ object PythonRuntime {
@@ -1341,6 +1341,50 @@ index ea9d73aa..0aca4873 100644
          }
          return out.sortedWith(compareBy({ !it.isDir }, { it.name.lowercase() }))
      }
+diff --git a/sora-editor/src/main/java/io/github/rosemoe/sora/widget/base/EditorPopupWindow.java b/sora-editor/src/main/java/io/github/rosemoe/sora/widget/base/EditorPopupWindow.java
+index 9ce6e2e9..bccb2ebc 100644
+--- a/sora-editor/src/main/java/io/github/rosemoe/sora/widget/base/EditorPopupWindow.java
++++ b/sora-editor/src/main/java/io/github/rosemoe/sora/widget/base/EditorPopupWindow.java
+@@ -212,7 +212,7 @@ public class EditorPopupWindow {
+         // published, six popup-pos lines as the list grew, and then isShowing()=false with no hide line anywhere near it.
+         // Each exit now names itself with the numbers that decided it.
+         if (!show && !isShowing()) {
+-            android.util.Log.i("KeyPort", "popup-place why=neither left=" + windowX + " top=" + windowY + " w=" + width + " h=" + height + " show=" + show);
++            android.util.Log.i("KPort", "popup-place why=neither left=" + windowX + " top=" + windowY + " w=" + width + " h=" + height + " show=" + show);
+             return;
+         }
+         boolean autoScroll = isFeatureEnabled(FEATURE_SCROLL_AS_CONTENT);
+@@ -227,13 +227,13 @@ public class EditorPopupWindow {
+             top = wrapVertical(top);
+             bottom = wrapVertical(bottom);
+             if (top >= bottom || left >= right) {
+-                android.util.Log.i("KeyPort", "popup-dismiss why=collapsed left=" + left + " right=" + right + " top=" + top + " bottom=" + bottom);
++                android.util.Log.i("KPort", "popup-dismiss why=collapsed left=" + left + " right=" + right + " top=" + top + " bottom=" + bottom);
+                 dismiss();
+                 return;
+             }
+         }
+         if (isCursorObscured(left, top, right, bottom)) {
+-            android.util.Log.i("KeyPort", "popup-dismiss why=cursor-obscured left=" + left + " right=" + right + " top=" + top + " bottom=" + bottom + " showing=" + isShowing());
++            android.util.Log.i("KPort", "popup-dismiss why=cursor-obscured left=" + left + " right=" + right + " top=" + top + " bottom=" + bottom + " showing=" + isShowing());
+             dismiss();
+             return;
+         }
+@@ -245,12 +245,12 @@ public class EditorPopupWindow {
+         top += locationBuffer[1];
+         if (window.isShowing()) {
+             window.update(left, top, width, height);
+-            android.util.Log.i("KeyPort", "popup-update left=" + left + " top=" + top + " w=" + width + " h=" + height + " showing=" + window.isShowing());
++            android.util.Log.i("KPort", "popup-update left=" + left + " top=" + top + " w=" + width + " h=" + height + " showing=" + window.isShowing());
+         } else if (show) {
+             window.setHeight(height);
+             window.setWidth(width);
+             window.showAtLocation(parentView, Gravity.START | Gravity.TOP, left, top);
+-            android.util.Log.i("KeyPort", "popup-show left=" + left + " top=" + top + " w=" + width + " h=" + height + " showing=" + window.isShowing());
++            android.util.Log.i("KPort", "popup-show left=" + left + " top=" + top + " w=" + width + " h=" + height + " showing=" + window.isShowing());
+         }
+     }
+ 
 diff --git a/sora-editor/src/main/java/io/github/rosemoe/sora/widget/component/EditorAutoCompletion.java b/sora-editor/src/main/java/io/github/rosemoe/sora/widget/component/EditorAutoCompletion.java
 index 7feac818..6ffcdeae 100644
 --- a/sora-editor/src/main/java/io/github/rosemoe/sora/widget/component/EditorAutoCompletion.java
