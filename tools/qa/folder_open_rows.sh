@@ -78,6 +78,21 @@ status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 # '>', so a picker row or a tree row whose label carries one parses as if it carried nothing: the tap never happens and
 # the row reports on a screen it never touched. text_attrs_tap compares the label unescaped, the way the screen shows it.
 tapt() { local xy; xy=$(text_attrs_tap "$OUT/$1.xml" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
+# THE EXPLORER IS PROVEN ON SCREEN BEFORE A ROW READS IT. In portrait the sidebar is a drawer, and the app comes back from
+# the system picker with it closed: run 51444792330's fo-open.xml holds no sidebar node at all, so FO-OPEN's "sidebar 0,
+# tree rows 0" was a reading of a shut drawer reported as an empty project. The header is the marker in both states - it
+# renders `ws?.name ?: "No folder"` (MainActivity.kt:2665) - so it proves the drawer without deciding the question the row
+# is about. Ctrl+B is the app's own tree toggle (the Welcome status line prints "Ctrl+B tree") and it is pressed only while
+# the header is absent, because a toggle pressed on an open drawer would close it. The dumps here are lib/dump.inc.sh's,
+# so the file this reads carries its own freshness proof.
+tree_up() { # dump-name : 0 when the sidebar header is on screen
+  local i
+  for i in 1 2 3 4; do
+    grep -Eq "text=\"(No folder|$FOLDER)\"" "$OUT/$1.xml" 2>/dev/null && return 0
+    ctrl b; sleep 2; dump "$1" >/dev/null
+  done
+  return 1
+}
 
 # THE TREE READER, AND THE ONLY THING THAT DECIDES WHETHER A FILE IS IN THE TREE. It reads a node whose TEXT is exactly
 # the name: the app renders a tree row as Text(row.name) (MainActivity.kt:1621), and a name that appears inside a longer
@@ -269,7 +284,17 @@ case "$FIXLIST" in *a.py*b.py*) echo "| FO-FIXTURE | the fixture folder carries 
 # at Downloads, which is what a dropped or misdelivered picker result looks like from the screen.
 app_start
 if saf_pick_folder; then
-  sleep 3; dump fo-open >/dev/null; shot fo-open
+  sleep 3; dump fo-open >/dev/null
+  if ! tree_up fo-open; then
+    # A DRAWER THAT NEVER OPENED IS THE MISSING STATE, NOT A PRODUCT VERDICT: the folder may well have become the project
+    # behind a shut drawer and this row cannot see it. Naming it is the difference between "nothing measured" and "the
+    # product lost the folder".
+    TREE_WHY="the explorer never came on screen after the picker (4 Ctrl+B presses; fo-open.xml carries no sidebar header, so it was a shut drawer and not an empty project), so whether the chosen folder became the project was not measured"
+    resn FO-OPEN "$TREE_WHY" 0 "fo-open.xml"
+    resn FO-FILE "not run: $TREE_WHY" 0 "fo-open.xml"
+    shot fo-open
+  else
+  shot fo-open
   SIDE=$(sidebar_has fo-open)
   A=$(tree_has fo-open a.py); B=$(tree_has fo-open b.py); P=$(tree_has fo-open "$PARENT_ONLY")
   res FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project (sidebar '${FOLDER}': $SIDE; tree rows a.py: $A, b.py: $B; the parent's own $PARENT_ONLY in the tree: $P$TAP_NOTE)" \
@@ -286,6 +311,7 @@ if saf_pick_folder; then
   else
     res FO-FILE "the tree row for a.py opens it in the editor with the fixture's own bytes" 0 \
       "no tree row named a.py could be tapped after the picker finished on $FOLDER (fo-open.xml): the tree the app shows after a folder is chosen carries no row for the file that is in it, so there was nothing to open"
+  fi
   fi
 else
   resn FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project" "$PICK_WHY"
