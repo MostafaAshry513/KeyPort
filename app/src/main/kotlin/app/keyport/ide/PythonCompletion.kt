@@ -89,7 +89,7 @@ class PythonLanguage(private val base: TextMateLanguage, private val filePath: S
             val plan = runCatching {
                 SnippetEngine.publishPlan(prefix.toString(), Snippets.languageForFile(filePath ?: ""), items.map { it[0].toString() })
             }.getOrElse {
-                log("snippets=plan-failed:${it.javaClass.simpleName} message='${it.message?.take(160)}' at=${it.stackTrace.firstOrNull { f -> !f.className.startsWith("java.util.regex") && f.lineNumber > 0 }?.let { f -> f.className.substringAfterLast('.') + ":" + f.lineNumber }} prefix='$prefix'")
+                log("snippets=plan-failed:${it.javaClass.simpleName} message='${it.message?.take(160)}' at=${it.stackTrace.firstOrNull { f -> !f.className.contains("regex") && !f.className.contains("icu") && f.lineNumber > 0 }?.let { f -> f.className.substringAfterLast('.') + ":" + f.lineNumber }} prefix='$prefix'")
                 null
             }
             for (t in items) {
@@ -114,7 +114,7 @@ class PythonLanguage(private val base: TextMateLanguage, private val filePath: S
             // A CATCH THAT TURNS A FAILURE INTO AN EMPTY LIST AND DOES NOT SAY WHY IS A SWALLOWED ACTION. The class name
             // alone named nothing: a PatternSyntaxException here cost an evening because the pattern and the input that
             // produced it were both thrown away. The message names them, and the first frame says which call threw.
-            log("fallback=exception:${e.javaClass.simpleName} message='${e.message?.take(160)}' at=${e.stackTrace.firstOrNull { f -> !f.className.startsWith("java.util.regex") && f.lineNumber > 0 }?.let { f -> f.className.substringAfterLast('.') + ":" + f.lineNumber }} prefix='$prefix' ms=${(System.nanoTime() - t0) / 1_000_000}")
+            log("fallback=exception:${e.javaClass.simpleName} message='${e.message?.take(160)}' at=${e.stackTrace.firstOrNull { f -> !f.className.contains("regex") && !f.className.contains("icu") && f.lineNumber > 0 }?.let { f -> f.className.substringAfterLast('.') + ":" + f.lineNumber }} prefix='$prefix' ms=${(System.nanoTime() - t0) / 1_000_000}")
             base.requireAutoComplete(content, position, publisher, extraArguments)
         }
     }
