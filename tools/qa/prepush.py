@@ -1080,6 +1080,10 @@ EMITTERS = [
     ('matrix counts', [PY, 'tools/qa/matrix_counts.py', '--emit']),
     ('doc citations and coverage', [PY, 'tools/qa/doc_citations.py', '--emit']),
     ('row index', [PY, 'tools/qa/doc_rows_check.py', '--scripts', 'tools/qa', '--emit-index', 'tools/qa/ROW_INDEX.md']),
+    # A SOURCE PATH THAT DOES NOT RESOLVE IS SILENT EVERYWHERE ELSE: bash -n accepts it, helper_defs_check accepts
+    # it (the inline definition really was deleted), and the script dies on a device with every check green. This is
+    # the one subject that resolves the path the way bash will.
+    ('source paths', [PY, 'tools/qa/source_path_check.py', '--scripts', 'tools/qa']),
 ]
 
 
