@@ -253,7 +253,15 @@ CH=$(grep -c 'channel=ready' "$OUT/logcat-full.txt" 2>/dev/null || true)
 # so the aggregate counted the row as NO-CONTROL while it was already computing a number - the marker was read off the word,
 # not off the verdict. The count is the verdict now, and what 0 means is in the evidence where a reader looks for it.
 CH_OK=$([ "${CH:-0}" -ge 1 ] && echo 1 || echo 0)
-res BRACKET-JUMP-CHANNEL "F18 PRECONDITION (not a verdict): this build writes the structured line the four cases judge with ('channel=ready' in logcat: $CH, expect at least 1). At 0 the app is not logging, so the four cases below cannot measure it" "$CH_OK" "channel=ready count $CH in this run's logcat window"
+# A PRECONDITION ROW IS THE ONE THAT MUST NOT GUESS: this row exists to say whether the build is logging at all, and a
+# count taken from a capture that wrote nothing answers "no" for a reason that is not the app. logcap_why prints the
+# sentence for that case (lib/row_cells.inc.sh:308) and nothing when the capture has lines.
+cap_why=$(logcap_why)
+if [ -n "$cap_why" ]; then
+  resn BRACKET-JUMP-CHANNEL "$cap_why" 0 "logcat-full.txt in this run"
+else
+  res BRACKET-JUMP-CHANNEL "F18 PRECONDITION (not a verdict): this build writes the structured line the four cases judge with ('channel=ready' in logcat: $CH, expect at least 1). At 0 the app is not logging, so the four cases below cannot measure it" "$CH_OK" "channel=ready count $CH in this run's logcat window"
+fi
 # Every case asserts the app's own op=bracket line, and case 1 must jump while 2, 3 and 4 must not: the positive
 # and the negative in one run, so the four rows cannot all pass on a build where the chord does nothing.
 # The cases locate their own lines by content, so the fixture can gain or lose a line without any of them

@@ -167,7 +167,15 @@ A0=$(grep -c 'id=replace.again' "$OUT/logcat-full.txt" || true)
 palcmd "Search: Replace in Files Again (last find/replace)" again0; sleep 4; shot r09-again-none
 N1=$(grep -c 'id=replace.none' "$OUT/logcat-full.txt" || true)
 A1=$(grep -c 'id=replace.again' "$OUT/logcat-full.txt" || true)
-res R09-REPLACE-AGAIN-CONTROL "with no replace yet in the session the command says replace.none and builds no plan: the id appeared ($N1 after $N0 before) and replace.again did not ($A1, unchanged from $A0)" $([ "${N1:-0}" -gt "${N0:-0}" ] && [ "${A1:-0}" = "${A0:-0}" ] && echo 1 || echo 0) "the id=replace.none and id=replace.again counts in logcat-full.txt around the command; r09-again-none.png"
+# THE COUNTS THIS ROW JUDGES COME FROM THE LOGCAT CAPTURE, AND A DEAD CAPTURE IS NOT A QUIET APP. logcap_why prints the
+# sentence a NO-SIGNAL row carries when logcat-full.txt wrote nothing and prints nothing when it has lines
+# (lib/row_cells.inc.sh:308), so a row that would have counted zero in a log nobody was reading says so instead.
+cap_why=$(logcap_why)
+if [ -n "$cap_why" ]; then
+  resn R09-REPLACE-AGAIN-CONTROL "$cap_why" 0 "logcat-full.txt in this run; r09-again-none.png"
+else
+  res R09-REPLACE-AGAIN-CONTROL "with no replace yet in the session the command says replace.none and builds no plan: the id appeared ($N1 after $N0 before) and replace.again did not ($A1, unchanged from $A0)" $([ "${N1:-0}" -gt "${N0:-0}" ] && [ "${A1:-0}" = "${A0:-0}" ] && echo 1 || echo 0) "the id=replace.none and id=replace.again counts in logcat-full.txt around the command; r09-again-none.png"
+fi
 ctrl p; sleep 2                                               # the file palette again, for the rows that follow
 
 # ===== R09-BYTES-CRLF =====
@@ -286,8 +294,24 @@ pull skipme.py sk-after.py
 pull skipalso.py ska-after.py
 S1=$(sha256sum "$OUT/sk-after.py" | cut -d' ' -f1)
 ALSO=$(cmp -s "$OUT/skipalso-expect.py" "$OUT/ska-after.py" && echo 1 || echo 0)
-res R09-SKIP-NAMED "a file the replace left alone is named in the log with its reason: the unsaved tab produced replace.skip 'skipme.py reason=unsaved' ($LME) and the file on disk was not written (sha before $S0 after $S1, expect equal)" $([ "${K1:-0}" -gt "${K0:-0}" ] && echo "$LME" | grep -q 'skipme.py reason=unsaved' && [ -n "$S0" ] && [ "$S0" = "$S1" ] && echo 1 || echo 0) "the id=replace.skip line from logcat-full.txt, and the file's sha256 before and after the run; r09-skip-open.png r09-skip-plan.png r09-skip-applied.png"
-res R09-SKIP-NAMED-CONTROL "the clean file in the same run is written and produces no skip line: skipalso.py is byte-for-byte the expected transform ($ALSO expect 1) and no replace.skip line names it ($LAL)" $([ "$ALSO" = 1 ] && [ -z "$LAL" ] && echo 1 || echo 0) "cmp of skipalso.py against the expected transform, and the absence of a replace.skip line naming it in logcat-full.txt; r09-skip-applied.png"
+# THE COUNTS THIS ROW JUDGES COME FROM THE LOGCAT CAPTURE, AND A DEAD CAPTURE IS NOT A QUIET APP. logcap_why prints the
+# sentence a NO-SIGNAL row carries when logcat-full.txt wrote nothing and prints nothing when it has lines
+# (lib/row_cells.inc.sh:308), so a row that would have counted zero in a log nobody was reading says so instead.
+cap_why=$(logcap_why)
+if [ -n "$cap_why" ]; then
+  resn R09-SKIP-NAMED "$cap_why" 0 "logcat-full.txt in this run; r09-skip-open.png r09-skip-plan.png r09-skip-applied.png"
+else
+  res R09-SKIP-NAMED "a file the replace left alone is named in the log with its reason: the unsaved tab produced replace.skip 'skipme.py reason=unsaved' ($LME) and the file on disk was not written (sha before $S0 after $S1, expect equal)" $([ "${K1:-0}" -gt "${K0:-0}" ] && echo "$LME" | grep -q 'skipme.py reason=unsaved' && [ -n "$S0" ] && [ "$S0" = "$S1" ] && echo 1 || echo 0) "the id=replace.skip line from logcat-full.txt, and the file's sha256 before and after the run; r09-skip-open.png r09-skip-plan.png r09-skip-applied.png"
+fi
+# THE COUNTS THIS ROW JUDGES COME FROM THE LOGCAT CAPTURE, AND A DEAD CAPTURE IS NOT A QUIET APP. logcap_why prints the
+# sentence a NO-SIGNAL row carries when logcat-full.txt wrote nothing and prints nothing when it has lines
+# (lib/row_cells.inc.sh:308), so a row that would have counted zero in a log nobody was reading says so instead.
+cap_why=$(logcap_why)
+if [ -n "$cap_why" ]; then
+  resn R09-SKIP-NAMED-CONTROL "$cap_why" 0 "logcat-full.txt in this run; r09-skip-applied.png"
+else
+  res R09-SKIP-NAMED-CONTROL "the clean file in the same run is written and produces no skip line: skipalso.py is byte-for-byte the expected transform ($ALSO expect 1) and no replace.skip line names it ($LAL)" $([ "$ALSO" = 1 ] && [ -z "$LAL" ] && echo 1 || echo 0) "cmp of skipalso.py against the expected transform, and the absence of a replace.skip line naming it in logcat-full.txt; r09-skip-applied.png"
+fi
 
 # ===== R09-REPLACE-AGAIN =====
 # planFind and planRepl already hold the last pair and every entry point asked for them again, so a user who replaced,
@@ -311,7 +335,15 @@ LAG=$(grep 'id=replace.again' "$OUT/logcat-full.txt" | tail -1)
 key enter; sleep 8; shot r09-again-applied2
 pull again1.py ag-3.py
 P2=$(cmp -s "$OUT/again1-expect.py" "$OUT/ag-3.py" && echo 1 || echo 0)
-res R09-REPLACE-AGAIN "Replace in Files Again rebuilds the last plan without asking for the two strings: the first replace landed ($P1) and the undo put the file back ($U1), then the command logged replace.again for the same pair ($LAG, $B1 after $B0 before) and applying that plan wrote the file again ($P2 expect 1)" $([ "$P1" = 1 ] && [ "$U1" = 1 ] && [ "${B1:-0}" -gt "${B0:-0}" ] && echo "$LAG" | grep -q 'find=4 repl=3' && [ "$P2" = 1 ] && echo 1 || echo 0) "cmp of the pulled file at each step against the bytes it must hold, and the id=replace.again line with the two lengths; r09-again-*.png"
+# THE COUNTS THIS ROW JUDGES COME FROM THE LOGCAT CAPTURE, AND A DEAD CAPTURE IS NOT A QUIET APP. logcap_why prints the
+# sentence a NO-SIGNAL row carries when logcat-full.txt wrote nothing and prints nothing when it has lines
+# (lib/row_cells.inc.sh:308), so a row that would have counted zero in a log nobody was reading says so instead.
+cap_why=$(logcap_why)
+if [ -n "$cap_why" ]; then
+  resn R09-REPLACE-AGAIN "$cap_why" 0 "logcat-full.txt in this run; r09-again-*.png"
+else
+  res R09-REPLACE-AGAIN "Replace in Files Again rebuilds the last plan without asking for the two strings: the first replace landed ($P1) and the undo put the file back ($U1), then the command logged replace.again for the same pair ($LAG, $B1 after $B0 before) and applying that plan wrote the file again ($P2 expect 1)" $([ "$P1" = 1 ] && [ "$U1" = 1 ] && [ "${B1:-0}" -gt "${B0:-0}" ] && echo "$LAG" | grep -q 'find=4 repl=3' && [ "$P2" = 1 ] && echo 1 || echo 0) "cmp of the pulled file at each step against the bytes it must hold, and the id=replace.again line with the two lengths; r09-again-*.png"
+fi
 
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null

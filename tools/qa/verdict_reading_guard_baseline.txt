@@ -25,7 +25,6 @@
 # the row PASS, which is the silent direction - "the app logged no such line" is true of a log nobody read.
 counter|accept_rows.sh|FZ|absence|$(grep -c '^z$' /home/qa/foo.ts); FA=$(grep  # accept_rows.sh:278 -> use at :279
 read|bigfile_rows.sh|NODE_TEXT|$POSTDUMP.xml  # bigfile_rows.sh:1032 -> use at :1038
-read|bracket_rows.sh|CH|logcat-full.txt  # bracket_rows.sh:244 -> use at :256
 read|caret_rows.sh|CAREL0R|logcat-full.txt  # caret_rows.sh:1209 -> use at :1233
 read|caret_rows.sh|CAREL0L|logcat-full.txt  # caret_rows.sh:1213 -> use at :1243
 counter|close_tabs_rows.sh|BAD|absence|$(grep -c '| FAIL |' "$OUT/results.md" || tr  # close_tabs_rows.sh:202 -> use at :205
@@ -101,15 +100,7 @@ counter|r12_rows.sh|WINT|presence|$(adb shell dumpsys window windows 2>/dev/nu  
 counter|r12_rows.sh|F1|presence|$(grep -cE '^ +return 1' /home/qa/f.ts 2>/de  # r12_rows.sh:380 -> use at :381
 read|r15a_rows.sh|S327PKG|s327.xml  # r15a_rows.sh:153 -> use at :155
 read|r16_rows.sh|QP_SETTLE|logcat-full.txt  # r16_rows.sh:210 -> use at :241
-read|replace_bytes_rows.sh|N0|logcat-full.txt  # replace_bytes_rows.sh:165 -> use at :170
-read|replace_bytes_rows.sh|A0|logcat-full.txt  # replace_bytes_rows.sh:166 -> use at :170
-read|replace_bytes_rows.sh|N1|logcat-full.txt  # replace_bytes_rows.sh:168 -> use at :170
-read|replace_bytes_rows.sh|A1|logcat-full.txt  # replace_bytes_rows.sh:169 -> use at :170
-read|replace_bytes_rows.sh|NL|crlf-after.py  # replace_bytes_rows.sh:181 -> use at :182
-read|replace_bytes_rows.sh|K0|logcat-full.txt  # replace_bytes_rows.sh:279 -> use at :289
-read|replace_bytes_rows.sh|K1|logcat-full.txt  # replace_bytes_rows.sh:282 -> use at :289
-read|replace_bytes_rows.sh|B0|logcat-full.txt  # replace_bytes_rows.sh:307 -> use at :314
-read|replace_bytes_rows.sh|B1|logcat-full.txt  # replace_bytes_rows.sh:309 -> use at :314
+read|replace_bytes_rows.sh|NL|crlf-after.py  # replace_bytes_rows.sh:189 -> use at :190
 read|restore_enc_rows.sh|ENC16P2|r16bpost.xml  # restore_enc_rows.sh:555 -> use at :563
 counter|revert_rows.sh|BAD|absence|$(grep -c '| FAIL |' "$OUT/results.md" || tr  # revert_rows.sh:262 -> use at :265
 read|rotate_rows.sh|PRE_LINE_COUNT|logcat-full.txt  # rotate_rows.sh:259 -> use at :330

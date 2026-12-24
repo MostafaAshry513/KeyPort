@@ -86,6 +86,7 @@ VERDICT = re.compile(r'^\s*(?:res|resn|resm)\s')
 # read_count separates a grep exit of 1 (a real zero, still judged) from any other failure (a failed read, NO-SIGNAL at
 # the writer). Neither is a test of the file, so the -s/-f/-e guard above does not see them.
 PREDICATE = re.compile(r'\b(logcap_why|read_count)\b')
+LOGCAT = 'logcat-full.txt'
 
 # THE COUNTER RULE SET'S OWN SPELLINGS: a count taken from a command that tolerates failing, or a value defaulted to zero.
 COUNTER_ASSIGN = re.compile(r'^\s*(?:local\s+|readonly\s+|export\s+)?([A-Za-z_][A-Za-z0-9_]*)=\$\([^\n]*\|\|\s*true[^\n]*\)\s*$')
@@ -119,10 +120,10 @@ def _guarded(body, name):
     `sum(...) > 0` is the same predicate in a form that inverts, and the self-test's guarded fixture catches the
     inverted version by reporting a guarded site as a finding.
     """
-    if PREDICATE.search(body):
-        # A SCRIPT THAT ASKS THE PREDICATE IS NOT SILENT ABOUT ITS INSTRUMENT, whatever the file is called: logcap_why and
-        # read_count are the two answers this tree has to "did the read work", and a script that calls one has the fact in
-        # its own output.
+    if PREDICATE.search(body) and name == LOGCAT:
+        # THE PREDICATE COVERS THE FILE IT IS ABOUT, AND ONLY THAT ONE. logcap_why answers for $OUT/logcat-full.txt and
+        # read_count for a grep count; a script that calls one for its logcat counts has not proved anything about a file
+        # it reads from somewhere else, and treating the call as a blanket guard would wave those through.
         return True
     return sum(1 for g in GUARDS if (g % ('${OUT}/' + name)) in body or (g % ('$OUT/' + name)) in body) > 0
 

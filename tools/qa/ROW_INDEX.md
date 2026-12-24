@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 608 carry a guard, 287 derived, 321 proximity (53%), and 18 of the proximity rows name the default the row does read. Of the derived rows, 71 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1832 rows below, 1498 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 320 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 610 carry a guard, 280 derived, 330 proximity (54%), and 18 of the proximity rows name the default the row does read. Of the derived rows, 64 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1837 rows below, 1503 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 320 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -201,20 +201,21 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BOOT | preview_scale.sh | 201 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 113 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 141 | asserting | - | BOOT_ROWS (proximity) | - |
-| BRACKET-AUTOCLOSE | bracket_rows.sh | 285 | asserting | - | - | - |
-| BRACKET-ENCLOSE | bracket_rows.sh | 318 | asserting | - | - | - |
-| BRACKET-ENTER | bracket_rows.sh | 299 | asserting | - | - | - |
+| BRACKET-AUTOCLOSE | bracket_rows.sh | 293 | asserting | - | - | - |
+| BRACKET-ENCLOSE | bracket_rows.sh | 326 | asserting | - | - | - |
+| BRACKET-ENTER | bracket_rows.sh | 307 | asserting | - | - | - |
 | BRACKET-FIXTURE | bracket_rows.sh | 216 | asserting | - | - | - |
-| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 256 | asserting | - | CH | F18 |
-| BRACKET-JUMP-COMMENT | bracket_rows.sh | 272 | asserting | - | CH | F18 |
-| BRACKET-JUMP-NONE | bracket_rows.sh | 276 | asserting | - | CH | F18 |
-| BRACKET-JUMP-SAME | bracket_rows.sh | 264 | asserting | - | CH | F18 |
-| BRACKET-JUMP-STRING | bracket_rows.sh | 268 | asserting | - | CH | F18 |
-| BRACKET-NOSTRING | bracket_rows.sh | 327 | asserting | - | - | - |
-| BRACKET-ONECHAR | bracket_rows.sh | 334 | asserting | - | - | - |
-| BRACKET-PLAINCLOSE | bracket_rows.sh | 340 | asserting | - | - | - |
-| BRACKET-SOFTKEY-HAND | bracket_rows.sh | 342 | manual | - | - | - |
-| BRACKET-SURROUND | bracket_rows.sh | 307 | asserting | - | - | - |
+| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 261 | manual | - | CH (proximity) | F18 |
+| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 263 | asserting | - | CH | F18 |
+| BRACKET-JUMP-COMMENT | bracket_rows.sh | 280 | asserting | - | CH (proximity) | F18 |
+| BRACKET-JUMP-NONE | bracket_rows.sh | 284 | asserting | - | - | F18 |
+| BRACKET-JUMP-SAME | bracket_rows.sh | 272 | asserting | - | CH (proximity) | F18 |
+| BRACKET-JUMP-STRING | bracket_rows.sh | 276 | asserting | - | CH (proximity) | F18 |
+| BRACKET-NOSTRING | bracket_rows.sh | 335 | asserting | - | - | - |
+| BRACKET-ONECHAR | bracket_rows.sh | 342 | asserting | - | - | - |
+| BRACKET-PLAINCLOSE | bracket_rows.sh | 348 | asserting | - | - | - |
+| BRACKET-SOFTKEY-HAND | bracket_rows.sh | 350 | manual | - | - | - |
+| BRACKET-SURROUND | bracket_rows.sh | 315 | asserting | - | - | - |
 | CARET-READY | caret_rows.sh | 477 | asserting | - | ED00 (proximity; the row reads ANRROW) | F08 |
 | CLOBBER-CTRL | clobber_rows.sh | 114 | control | - | - | F19 |
 | CLOBBER-CTRL | clobber_rows.sh | 125 | control | - | - | F19 |
@@ -1344,33 +1345,37 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R08-RESTORED | run_f01_f22.sh | 2395 | manual | - | R8RB (proximity) | R08 |
 | R08-USER-BINDING | run_f01_f22.sh | 2371 | asserting | - | - | R08 |
 | R09-BYTES-CRLF | replace_bytes_rows.sh | 115 | manual | - | - | R09 |
-| R09-BYTES-CRLF | replace_bytes_rows.sh | 182 | asserting | - | A0 | R09 |
+| R09-BYTES-CRLF | replace_bytes_rows.sh | 190 | asserting | - | A0 (proximity) | R09 |
 | R09-CASE | replace_bytes_rows.sh | 118 | manual | - | - | R09 |
-| R09-CASE | replace_bytes_rows.sh | 223 | asserting | - | - | R09 |
+| R09-CASE | replace_bytes_rows.sh | 231 | asserting | - | - | R09 |
 | R09-MULTI | replace_bytes_rows.sh | 117 | manual | - | - | R09 |
-| R09-MULTI | replace_bytes_rows.sh | 205 | asserting | - | - | R09 |
+| R09-MULTI | replace_bytes_rows.sh | 213 | asserting | - | - | R09 |
 | R09-NOMATCH | replace_bytes_rows.sh | 116 | manual | - | - | R09 |
-| R09-NOMATCH | replace_bytes_rows.sh | 192 | asserting | - | A0 | R09 |
+| R09-NOMATCH | replace_bytes_rows.sh | 200 | asserting | - | A0 (proximity) | R09 |
 | R09-REPLACE | run_f01_f22.sh | 2351 | asserting | - | - | R09 |
 | R09-REPLACE-AGAIN | replace_bytes_rows.sh | 121 | manual | - | - | R09 |
-| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 314 | asserting | - | B0 | R09 |
+| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 343 | manual | - | - | R09 |
+| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 345 | asserting | - | B0 | R09 |
 | R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 122 | manual | - | - | R09 |
-| R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 170 | asserting | - | A0 | R09 |
+| R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 175 | manual | - | C2 (proximity) | R09 |
+| R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 177 | asserting | - | A0 | R09 |
 | R09-REPLACE-FROM-SEL | replace_bytes_rows.sh | 119 | manual | - | - | R09 |
 | R09-REPLACE-FROM-SEL | replace_bytes_rows.sh | 149 | asserting | - | C0 | R09 |
 | R09-REPLACE-FROM-SEL-CONTROL | replace_bytes_rows.sh | 120 | manual | - | - | R09 |
 | R09-REPLACE-FROM-SEL-CONTROL | replace_bytes_rows.sh | 158 | asserting | - | C2 | R09 |
 | R09-SKIP-NAMED | replace_bytes_rows.sh | 123 | manual | - | - | R09 |
-| R09-SKIP-NAMED | replace_bytes_rows.sh | 289 | asserting | - | K0 | R09 |
+| R09-SKIP-NAMED | replace_bytes_rows.sh | 302 | manual | - | - | R09 |
+| R09-SKIP-NAMED | replace_bytes_rows.sh | 304 | asserting | - | K0 | R09 |
 | R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 124 | manual | - | - | R09 |
-| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 290 | asserting | - | K0 | R09 |
+| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 311 | manual | - | K0 (proximity) | R09 |
+| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 313 | asserting | - | K0 (proximity) | R09 |
 | R09-UNDO | run_f01_f22.sh | 2353 | asserting | - | - | R09 |
 | R09-UNDO-STACK | replace_bytes_rows.sh | 125 | manual | - | - | R09 |
-| R09-UNDO-STACK | replace_bytes_rows.sh | 245 | manual | - | - | R09 |
-| R09-UNDO-STACK | replace_bytes_rows.sh | 254 | asserting | - | - | R09 |
+| R09-UNDO-STACK | replace_bytes_rows.sh | 253 | manual | - | - | R09 |
+| R09-UNDO-STACK | replace_bytes_rows.sh | 262 | asserting | - | - | R09 |
 | R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 126 | manual | - | - | R09 |
-| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 246 | manual | - | - | R09 |
-| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 263 | asserting | - | - | R09 |
+| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 254 | manual | - | - | R09 |
+| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 271 | asserting | - | - | R09 |
 | R11A-CTL-PALETTE | r11a_hunk_rows.sh | 522 | control | - | - | R11 |
 | R11A-CTL-PALETTE | r11a_hunk_rows.sh | 531 | manual | - | - | R11 |
 | R11A-CTL-PANEL | r11a_hunk_rows.sh | 339 | manual | - | - | R11 |
