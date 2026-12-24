@@ -36,8 +36,21 @@ for a in REQ:
         row("ABI5-" + a, "PASS" if py else "FAIL", "python runtime libs: %s" % sorted(py))
 for t in ("assets/chaquopy",):
     row("ABI6", "INFO", "chaquopy asset entries: %d" % len([n for n in z.namelist() if n.startswith(t)]))
-bt = sorted(glob.glob(os.path.expandvars("$ANDROID_HOME/build-tools/*")) + glob.glob(os.path.expandvars("$ANDROID_SDK_ROOT/build-tools/*")))
+# WHERE aapt2 IS, WHICH IS NOT ONE PLACE. The two variables this used to read are unset on a box whose SDK sits at
+# /root/android-sdk, and aapt2 is not on PATH there either, so this check reported "aapt2 not found: could not read the
+# debug flag" as a FAIL about the apk. The roots below are the ones the runners and the boxes actually use; the environment
+# comes first so a runner can always override, and the fixed paths are the images' own defaults.
+SDK_ROOTS = [os.environ.get(k) for k in ("ANDROID_SDK_ROOT", "ANDROID_HOME", "ANDROID_SDK")] + [
+    "/root/android-sdk", "/usr/local/lib/android/sdk", os.path.expanduser("~/Android/Sdk"),
+    os.path.expanduser("~/android-sdk"), "/opt/android-sdk"]
+SDK_ROOTS = [r for r in SDK_ROOTS if r]
+bt = sorted({p for r in SDK_ROOTS for p in glob.glob(os.path.join(r, "build-tools", "*"))})
 def tool(n): return next((os.path.join(b, n) for b in reversed(bt) if os.path.exists(os.path.join(b, n))), shutil.which(n))
+def no_tool(n):
+    """The sentence a row carries when the instrument is not installed: where it looked, so the fix is one line."""
+    looked = [os.path.join(r, "build-tools", "*") for r in SDK_ROOTS]
+    return ("no %s to read this apk with: looked in %s and on PATH, so this row has no reading of the apk rather than a "
+            "verdict about it" % (n, ", ".join(looked) if looked else "no sdk root set"))
 def badge(apk):
     a2 = tool("aapt2")
     if not a2: return {}
@@ -60,7 +73,9 @@ if nb.get("abis"): row("ABI7", "PASS" if all(a in nb["abis"] for a in REQ) else 
 # one flag decides whether a build accepts a host from the command line: a shipped build must not carry it.
 dbt = badging_text(sys.argv[1])
 if not dbt:
-    row("DBG2", "FAIL", "aapt2 not found: could not read the debug flag of the debug apk")
+    # NO-SIGNAL, NOT FAIL: a missing aapt2 is a fact about the machine this ran on, and a FAIL here is a verdict about a
+    # product nobody measured. The same rule as every other row that cannot prove its setup.
+    row("DBG2", "NO-SIGNAL", no_tool("aapt2") + "; the debug apk's debuggable flag is unread")
 else:
     has = "application-debuggable" in dbt
     row("DBG2", "PASS" if has else "FAIL", "debug apk debug flag: %s (the two-emulator guest check needs it to point the guest at a host)" % ("present" if has else "absent"))
@@ -70,7 +85,7 @@ if not REL or not os.path.exists(REL):
 else:
     rbt = badging_text(REL)
     if not rbt:
-        row("DBG1", "FAIL", "aapt2 not found: could not read the debug flag of the release apk")
+        row("DBG1", "NO-SIGNAL", no_tool("aapt2") + "; the release apk's debuggable flag is unread")
     else:
         has = "application-debuggable" in rbt
         row("DBG1", "FAIL" if has else "PASS", "release apk debug flag: %s (a debuggable release would take a host address from the command line)" % ("present" if has else "absent"))
