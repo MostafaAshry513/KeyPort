@@ -65,6 +65,15 @@ case "$*" in
     # content-desc is the attribute that answers, with text="". Both facts are rendered here because both decided that run.
     printf '%s' "<hierarchy><node class=\"app.keyport.ide.TerminalPane\" text=\"\" content-desc=\"$desc\" bounds=\"[0,0][1,1]\" /></hierarchy>" ;;
   shell\ pidof*) : ;;
+  # THE CERTIFIED DUMP'S PROTOCOL, SERVED BY THE FAKE. pty_rows.sh reads through lib/dump.inc.sh:139 now, and that
+  # reader takes a device clock before the dump (shell date +%s), deletes the device file, requires uiautomator to exit
+  # 0 with output, compares the file's mtime against that clock, and only then cats it. A fake that answered none of
+  # those made every dump fail certification, so this fixture spent its wall inside the reader's retries and stopped
+  # being flippable at all - which is how it arrived here.
+  shell\ rm\ -f*) : ;;
+  shell\ date\ +%s*) printf '%s\n' "$(date +%s)" ;;
+  shell\ uiautomator\ dump*) printf 'UI hierchary dumped to: /sdcard/u.xml\n' ;;
+  shell\ stat\ -c\ %Y*) printf '%s\n' "$(date +%s)" ;;
   *) : ;;
 esac
 exit 0
@@ -81,6 +90,13 @@ export PATH="$OUT/bin:$PATH" STATE MODE OUT PROMPT
 # sets it too, but the fixture states it here so the script carries the contract it relies on rather than borrowing it
 # from a function body twenty lines into another file.
 TV_READER=tv_term_input
+# THE FIXTURE'S WAITS ARE THE DEVICE'S, AND THERE IS NO DEVICE HERE. TV_SETTLE and TV_REREAD are the library's
+# device-paced pauses; at their defaults this file took 92s before the certified dump arrived and over 118s after,
+# because the fake adb answered none of the reader's four calls and every dump went through its retries. A subject that
+# long is a subject that runs past the mutation harness's wall on a loaded gate, and the harness then reports it as one
+# that could not be made to fail - which is exactly how it arrived. Zeroed here, where the device is a shell script.
+TV_SETTLE=0 TV_REREAD=0
+export TV_SETTLE TV_REREAD
 . "$(cd "$(dirname "$0")" && pwd)/lib/type_verified.inc.sh"
 
 # pty_rows.sh reads $1 as the APK and $2 as the output dir before the helper guard, so the source call carries both:
