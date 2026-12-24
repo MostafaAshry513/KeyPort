@@ -206,7 +206,13 @@ public class EditorPopupWindow {
     }
 
     private void applyWindowAttributes(boolean show) {
+        // FOUR WAYS OUT AND THREE OF THEM WERE SILENT. A completion window that is filled, positioned and then simply not
+        // showing is indistinguishable in a log from one that was never asked to show, and the two dismissals below do not
+        // go through hide(reason), so the one dismissal this fork logs never sees them. Measured on a device: 41 members
+        // published, six popup-pos lines as the list grew, and then isShowing()=false with no hide line anywhere near it.
+        // Each exit now names itself with the numbers that decided it.
         if (!show && !isShowing()) {
+            android.util.Log.i("KeyPort", "popup-place why=neither left=" + windowX + " top=" + windowY + " w=" + width + " h=" + height + " show=" + show);
             return;
         }
         boolean autoScroll = isFeatureEnabled(FEATURE_SCROLL_AS_CONTENT);
@@ -221,11 +227,13 @@ public class EditorPopupWindow {
             top = wrapVertical(top);
             bottom = wrapVertical(bottom);
             if (top >= bottom || left >= right) {
+                android.util.Log.i("KeyPort", "popup-dismiss why=collapsed left=" + left + " right=" + right + " top=" + top + " bottom=" + bottom);
                 dismiss();
                 return;
             }
         }
         if (isCursorObscured(left, top, right, bottom)) {
+            android.util.Log.i("KeyPort", "popup-dismiss why=cursor-obscured left=" + left + " right=" + right + " top=" + top + " bottom=" + bottom + " showing=" + isShowing());
             dismiss();
             return;
         }
@@ -237,10 +245,12 @@ public class EditorPopupWindow {
         top += locationBuffer[1];
         if (window.isShowing()) {
             window.update(left, top, width, height);
+            android.util.Log.i("KeyPort", "popup-update left=" + left + " top=" + top + " w=" + width + " h=" + height + " showing=" + window.isShowing());
         } else if (show) {
             window.setHeight(height);
             window.setWidth(width);
             window.showAtLocation(parentView, Gravity.START | Gravity.TOP, left, top);
+            android.util.Log.i("KeyPort", "popup-show left=" + left + " top=" + top + " w=" + width + " h=" + height + " showing=" + window.isShowing());
         }
     }
 
