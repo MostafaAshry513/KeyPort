@@ -502,6 +502,25 @@ texts wel1 >/dev/null
 WT=$(grep -c 'text="Welcome"' "$OUT/wel1.xml"); WN=$(grep -c 'Open file by name' "$OUT/wel1.xml")
 shot WEL1
 res WEL1 "fresh install: the first tab is the Welcome tab (tab text x$WT) and the full shortcut text 'Open file by name' is visible ($WN)" $([ "$WT" -ge 1 ] && [ "$WN" -ge 1 ] && echo 1 || echo 0) "wel1.xml WEL1.png"
+
+# WEL2: WHAT THE FIRST RUN OFFERS, NOT JUST THAT IT DREW. WEL1 passes when the Welcome tab is up and one shortcut string is
+# in it - which is exactly what was true on the run where the panel was offering the wrong thing, so the tab row cannot
+# tell a good first run from a bad one. This row reads the offer itself: the open-folder affordance and its shortcut, and
+# both paths the palette names. Each count is its own clause in the cell and the missing one is named, so a red here says
+# which thing went missing rather than that something did.
+# THE SIDEBAR HEADER IS NOT ASSERTED HERE, and the reason is a measurement rather than an omission: on the fresh-clear
+# dump this row reads (mb1.xml, 360x780) there is no "No folder" node at all, because the sidebar is closed on the Welcome
+# screen. A header assertion here would red on a correct build, which is how a check becomes decorative within a week.
+OF=$(grep -c 'text="Open folder"' "$OUT/wel1.xml"); OK=$(grep -c 'text="Ctrl+Shift+O"' "$OUT/wel1.xml")
+PN=$(grep -c 'text="Open file by name"' "$OUT/wel1.xml"); WB=$(grep -c 'text="Start typing, or:"' "$OUT/wel1.xml")
+MISS=
+[ "$OF" -ge 1 ] || MISS="$MISS open-folder-affordance"
+[ "$OK" -ge 1 ] || MISS="$MISS folder-shortcut-hint"
+[ "$PN" -ge 1 ] || MISS="$MISS palette-open-by-name"
+[ "$WB" -ge 1 ] || MISS="$MISS welcome-body"
+WEL2CELL="the first run offers: 'Open folder' node x$OF, its Ctrl+Shift+O hint x$OK, palette 'Open file by name' x$PN, the panel body 'Start typing, or:' x$WB"
+[ -n "$MISS" ] && WEL2CELL="$WEL2CELL - MISSING:$MISS"
+res WEL2 "$WEL2CELL" $([ -z "$MISS" ] && echo 1 || echo 0) "wel1.xml (the fresh-clear dump WEL1 reads)"
 ctrl n; sleep 1
 texts cl1a >/dev/null
 UT=$(grep -c 'text="untitled.txt"' "$OUT/cl1a.xml")
