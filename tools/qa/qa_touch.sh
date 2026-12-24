@@ -481,21 +481,66 @@ if [ "$VI" -lt 1 ]; then resn TV4 "the app's own view-intent line for the unread
 else resm TV4 "VIEW of an unreadable uri: the app says so on screen (\"Cannot open file\" nodes $DN, appeared after ${VW}s) and stays alive; judge TV4.png" 1 "TV4.png tv4.xml"; fi
 # TV1d/TV5d/TV3d: a REAL granting source. The system Files app (DocumentsUI) opens the file with KeyPort (user flow: Files > Download > tap file > Open with KeyPort, Just once)
 adb push /tmp/ta.txt /sdcard/Download/tadl.txt >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/tadl.txt >/dev/null 2>&1; sleep 2
-viewdoc() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null 2>&1; sleep 4; shot "$1-files"; tapt "$1f" '^tadl.txt$' || tapt "$1f2" 'tadl'; sleep 2; tapt "$1-choose" '^KeyPort$'; tapt "$1-once" '^Just once$'; sleep 5
-  { echo "--- viewdoc $1"; grep -F ' KeyPort ' "$OUT/logcat-full.txt"; } >> "$OUT/keyport-logcat.txt" 2>&1; }
+# A VIEW THE APP NEVER RECEIVED IS NOT A ROW ABOUT THE APP. The route below goes through the Files app's own UI - VIEW_DOWNLOADS,
+# a tap on the file, then KeyPort and "Just once" in the chooser - and both taps can miss without saying so: a file tap that
+# lands on the toolbar opens the New folder dialog, and a chooser that never offers KeyPort leaves the resolver on screen. The
+# rows used to count nodes in whatever was photographed and report zero tabs, which is a claim about the product in a run where
+# the product was never asked. So this function proves what it is looking at, and when it is not the app it hands the caller a
+# sentence that names the screen instead: VIEWDOC_OK=1 means a START line in this call's window shows KeyPort was launched by
+# this VIEW and KeyPort is on screen now; 0 means the caller writes NO-SIGNAL with $VIEWDOC_WHY.
+viewdoc() { local t=$1 vmark lc why=''
+  vmark=$(logmark)
+  adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null 2>&1; sleep 4; shot "$t-files"
+  tapt "$t-f" '^tadl.txt$' || tapt "$t-f2" 'tadl'
+  sleep 2
+  tapt "$t-choose" '^KeyPort$'; sleep 1; tapt "$t-once" '^Just once$'; sleep 5
+  { echo "--- viewdoc $t"; grep -F ' KeyPort ' "$OUT/logcat-full.txt"; } >> "$OUT/keyport-logcat.txt" 2>&1
+  texts "$t-chk" >/dev/null
+  VIEWDOC_FRONT=$(keyport_front "$OUT/$t-chk.xml")
+  VIEWDOC_LAUNCHED=0
+  lc=$(logcount "START u0.*act=android\.intent\.action\.VIEW.*dat=.*$PKG" "$vmark"); case $lc in ''|*[!0-9]*) lc=0;; esac
+  [ "$lc" -ge 1 ] && VIEWDOC_LAUNCHED=1
+  # WHAT WAS PHOTOGRAPHED, IN WORDS. A NO-SIGNAL that says "not the app" leaves the reader to work out why; this names the
+  # dialog, so the next run knows whether the file tap or the chooser was the one that missed.
+  if grep -q 'text="New folder"' "$OUT/$t-chk.xml" 2>/dev/null; then
+    why="the screen is the Files app's New folder dialog (New folder / Folder name / CANCEL / OK), so the tap meant for tadl.txt landed on the toolbar and KeyPort was never asked to open anything"
+  elif grep -q 'text="Folder name"' "$OUT/$t-chk.xml" 2>/dev/null; then
+    why="the screen is the Files app's folder-name dialog, so the tap meant for tadl.txt landed in the toolbar and KeyPort was never asked to open anything"
+  elif [ "$VIEWDOC_FRONT" = 1 ]; then
+    why="KeyPort is on screen, but no START line in this call's logcat window shows it was launched by this VIEW intent"
+  elif grep -q 'text="KeyPort"' "$OUT/$t-choose.xml" 2>/dev/null; then
+    why="the chooser listed KeyPort, but no VIEW launch of it is in this call's logcat window and KeyPort is not on screen now ($t-chk.xml)"
+  else
+    why="neither KeyPort nor a Files dialog is on screen ($t-chk.xml), and no VIEW launch of KeyPort is in this call's logcat window"
+  fi
+  if [ "$VIEWDOC_LAUNCHED" = 1 ] && [ "$VIEWDOC_FRONT" = 1 ]; then
+    VIEWDOC_OK=1; VIEWDOC_WHY="KeyPort was launched by the VIEW intent from the Files app and is on screen ($t-chk.xml)"
+  else VIEWDOC_OK=0; VIEWDOC_WHY="$why"; fi
+  echo "viewdoc $t: launched=$VIEWDOC_LAUNCHED front=$VIEWDOC_FRONT ok=$VIEWDOC_OK: $VIEWDOC_WHY" >> "$OUT/chooser-$t-taps.txt"
+}
 adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1; viewdoc tv1d; texts tv1d >/dev/null; shot TV1d
-N=$(grep -c 'tadl.txt' "$OUT/tv1d.xml"); D1=$(grep -c 'Cannot open file' "$OUT/tv1d.xml"); N1D=$N
-res TV1d "VIEW from the Files app (real read grant): tab tadl.txt present ($N), no 'Cannot open file' dialog ($D1, expect 0)" $([ "$N" -ge 1 ] && [ "$D1" = 0 ] && echo 1 || echo 0) "tv1d.xml TV1d.png tv1d-files.png keyport-logcat.txt"
+N=$(grep -c 'tadl.txt' "$OUT/tv1d.xml"); D1=$(grep -c 'Cannot open file' "$OUT/tv1d.xml"); N1D=$N; TV1D_OK=${VIEWDOC_OK:-0}; TV1D_WHY=$VIEWDOC_WHY
+# THE TAB COUNTS BELOW ONLY MEAN ANYTHING IF THE APP IS THE THING THAT WAS PHOTOGRAPHED. When it is not, the row says which
+# screen it actually got instead of reporting zero tabs about the product.
+if [ "$TV1D_OK" = 1 ]; then
+  res TV1d "VIEW from the Files app (real read grant): tab tadl.txt present ($N), no 'Cannot open file' dialog ($D1, expect 0)" $([ "$N" -ge 1 ] && [ "$D1" = 0 ] && echo 1 || echo 0) "tv1d.xml TV1d.png tv1d-files.png keyport-logcat.txt"
+else
+  resn TV1d "the Files-app VIEW never reached KeyPort: $TV1D_WHY. The tab counts in tv1d.xml (tadl.txt nodes $N, 'Cannot open file' nodes $D1) describe a screen the app was never on, so they are not a product claim" 0 "tv1d.xml TV1d.png tv1d-files.png keyport-logcat.txt"
+fi
 # TV5d judges the same surface as TV5 (the Ctrl+E palette, not a welcome screen that the product never restores).
 ctrl w; ctrl e
 T5W=0; for i in $(seq 1 10); do sleep 1; texts tv5d >/dev/null; grep -q 'content-desc="Close palette"' "$OUT/tv5d.xml" && { T5W=$i; break; }; done
 shot TV5d-recents
 RN=$(grep -c 'tadl.txt' "$OUT/tv5d.xml"); RB=$(grep -c '1000000[0-9]*' "$OUT/tv5d.xml"); RP5=$(grep -q 'content-desc="Close palette"' "$OUT/tv5d.xml" && echo 1 || echo 0)
-if [ "${N1D:-0}" -lt 1 ]; then resn TV5d "the Files-app viewer tab never opened (tab nodes ${N1D:-0}, expect 1+): the recent-files list cannot be judged" 0 "tv1d.xml TV5d-recents.png"
+if [ "${N1D:-0}" -lt 1 ]; then resn TV5d "the Files-app viewer tab never opened (tab nodes ${N1D:-0}, expect 1+), so the recent-files list cannot be judged; TV1d's view measured ${TV1D_WHY:-an unrecorded screen}" 0 "tv1d.xml TV5d-recents.png"
 else res TV5d "Files-app VIEW: the Ctrl+E recent-files palette lists tadl.txt by name (palette open=$RP5 after ${T5W}s, nodes $RN) not a numeric id (nodes $RB, expect 0)" $(tv_recents_ok "$N1D" "$RP5" "$RN" "$RB" && echo 1 || echo 0) "tv5d.xml TV5d-recents.png"; fi
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; viewdoc tv3d; texts tv3d >/dev/null; shot TV3d
 N=$(grep -c 'tadl.txt' "$OUT/tv3d.xml")
-res TV3d "Files-app VIEW right after launch: tab tadl.txt present ($N)" $([ "$N" -ge 1 ] && echo 1 || echo 0) "tv3d.xml TV3d.png"
+if [ "${VIEWDOC_OK:-0}" = 1 ]; then
+  res TV3d "Files-app VIEW right after launch: tab tadl.txt present ($N)" $([ "$N" -ge 1 ] && echo 1 || echo 0) "tv3d.xml TV3d.png"
+else
+  resn TV3d "the Files-app VIEW right after launch never reached KeyPort: $VIEWDOC_WHY. The tadl.txt node count ($N) describes a screen the app was never on, so it is not a product claim" 0 "tv3d.xml TV3d.png"
+fi
 # WEL/CLOSE/TABX: the Welcome tab, Ctrl+W close, and the per-tab close button
 fresh clear; sleep 1
 texts wel1 >/dev/null
