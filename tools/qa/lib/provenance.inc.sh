@@ -30,6 +30,10 @@ stamp_provenance() { # appends the Tested build line to $OUT/results.md
   elif [ -z "${QA_BUILD_RUN_ID:-}" ]; then
     gap=" (provenance gap: QA_BUILD_RUN_ID is not in this job's environment - the product sha is known but not the build run that produced the apk)"
   fi
-  printf 'Tested build: product %s, build run %s, harness %s, run %s%s\n\n' \
-    "${QA_PRODUCT_SHA:-unknown}" "${QA_BUILD_RUN_ID:-unknown}" "${GITHUB_SHA:-unknown}" "${GITHUB_RUN_ID:-unknown}" "$gap" >> "$OUT/results.md"
+  # AND WHERE IT CAME FROM, because "product 9cc90a98" does not say whether a person declared that commit or a fallback picked
+  # it. QA_PRODUCT_SHA_SOURCE is set by the workflow that passes the sha, in the same place it passes it, so the two cannot
+  # drift: a job that names a source without a sha, or a sha without a source, is what the job check reads.
+  printf 'Tested build: product %s%s, build run %s, harness %s, run %s%s\n\n' \
+    "${QA_PRODUCT_SHA:-unknown}" "${QA_PRODUCT_SHA_SOURCE:+ (from $QA_PRODUCT_SHA_SOURCE)}" \
+    "${QA_BUILD_RUN_ID:-unknown}" "${GITHUB_SHA:-unknown}" "${GITHUB_RUN_ID:-unknown}" "$gap" >> "$OUT/results.md"
 }

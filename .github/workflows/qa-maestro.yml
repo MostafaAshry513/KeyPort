@@ -99,6 +99,12 @@ jobs:
           script: echo "Generated AVD snapshot for caching."
 
       - name: Run Maestro human flows on the pinned APK
+        env:
+          # THE LEDGER SAYS WHICH BUILD IT MEASURED. The download step above already publishes the build's head_sha; this job
+          # simply never passed it, so every Maestro ledger read "product unknown" while the run knew the answer.
+          QA_PRODUCT_SHA: ${{ steps.dl.outputs.sha }}
+          QA_PRODUCT_SHA_SOURCE: the build run this job downloaded (#${{ steps.dl.outputs.run }})
+          QA_BUILD_RUN_ID: ${{ steps.dl.outputs.run }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ inputs.api_level || '34' }}

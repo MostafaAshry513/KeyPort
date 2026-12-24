@@ -274,6 +274,10 @@ TARGETS = {
     # Three calls: one per fixture the self-test builds (a row script that sources the helper, one that does not, and a
     # script that emits no rows at all), each asking gaps() what it finds in that tree.
     'provenance_gap_check.py':      ('gaps', 3),
+    # THE JOB TEST IS THE WHOLE CHECK, AND IT IS ONE COMPARISON: a device job that names QA_PRODUCT_SHA passes, and inverted
+    # every job passes, so the fixture that expects a device job without the sha to be a finding stops being one. One call
+    # per fixture case - findings() asks this once for each of the five - measured by running the self-test.
+    'provenance_job_check.py':      ('job_passes_sha', 5),
     # The guard is the predicate the fixtures judge: breaking it reports a guarded site as a finding, which the
     # 'guarded_by_s' fixture refuses. One call per reading it sees, so no fixed count is claimed.
     'verdict_reading_guard_check.py': ('_guarded', 0),

@@ -36,6 +36,7 @@ jobs:
             const z = await github.rest.actions.downloadArtifact({owner: context.repo.owner, repo: context.repo.repo, artifact_id: a.id, archive_format: 'zip'});
             fs.writeFileSync('apk.zip', Buffer.from(z.data));
             core.setOutput('run', runId);
+            core.setOutput('sha', run.data.head_sha);
       - run: unzip -o apk.zip -d apk && ls -la apk
 
       - name: Enable KVM
@@ -66,6 +67,12 @@ jobs:
           script: echo "Generated AVD snapshot for caching."
 
       - name: Capture requested feature screenshots
+        env:
+          # THE LEDGER SAYS WHICH BUILD IT MEASURED, AND WHERE THAT ANSWER CAME FROM. This job downloaded one specific build
+          # run, so the product commit is that run's head_sha - not this workflow's commit, which is the harness.
+          QA_PRODUCT_SHA: ${{ steps.dl.outputs.sha }}
+          QA_PRODUCT_SHA_SOURCE: the build run this job downloaded (#${{ steps.dl.outputs.run }})
+          QA_BUILD_RUN_ID: ${{ steps.dl.outputs.run }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ inputs.api_level || '34' }}

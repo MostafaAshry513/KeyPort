@@ -173,6 +173,13 @@ CHECKS = [
     # a red meaning "work in progress" is a red people learn to ignore; --fail is the gate, and flipping it is one word.
     ('provenance gap', [PY, 'tools/qa/provenance_gap_check.py'], {}),
     ('provenance gap self-test', [PY, 'tools/qa/provenance_gap_check.py', '--self-test'], {}),
+    # THE OTHER SIDE OF THE SAME GAP, AND THE SIDE THAT CAN GATE. provenance_gap_check reads the row scripts - does each one
+    # source the helper that stamps a ledger. This reads the jobs: a job that runs rows on a device must pass QA_PRODUCT_SHA, or
+    # its ledger says "product unknown" while the run knew the sha. It is green on the tree it lands on, with no baseline: the
+    # device jobs in qa-matrix, qa-release, qa-guest2, capture-features and qa-maestro are fixed in the same patch, which is
+    # what makes the rule enforceable rather than another list of debt.
+    ('provenance job check', [PY, 'tools/qa/provenance_job_check.py'], {}),
+    ('provenance job check self-test', [PY, 'tools/qa/provenance_job_check.py', '--self-test'], {}),
     # THE OTHER HALF OF THE PASTE DEFECT. gate_entry_block.py stops the paste; this reads the entry file on both sides of
     # the commit and reds when a field that is NOT block-owned changed or vanished without the message naming it and a
     # reason - the two losses of 17 Dec (a named gap at 12:55, its review_by at 18:08) would each have redded here. The

@@ -39,14 +39,16 @@ jobs:
               if (!a) throw new Error(artName + ' artifact missing from run ' + runId);
               const z = await github.rest.actions.downloadArtifact({ owner: context.repo.owner, repo: context.repo.repo, artifact_id: a.id, archive_format: 'zip' });
               fs.writeFileSync(out + '.zip', Buffer.from(z.data));
+              return build.data;
             }
-            await get(Number(context.payload.inputs.build_run_id), 'apk', 'KeyPort-debug-apk');
+            const newBuild = await get(Number(context.payload.inputs.build_run_id), 'apk', 'KeyPort-debug-apk');
             await get(Number(context.payload.inputs.old_build_run_id), 'apkold', 'KeyPort-debug-apk');
             // The release APK proves the debug flag is absent; a build that does not upload one fails DBG1.
             try {
               await get(Number(context.payload.inputs.build_run_id), 'apkrel', 'KeyPort-release-apk');
             } catch (e) { core.warning(String(e.message || e)); }
             core.setOutput('run', context.payload.inputs.build_run_id);
+            core.setOutput('sha', newBuild.head_sha);
       - run: unzip -o apk.zip -d apk && unzip -o apkold.zip -d apkold && (unzip -o apkrel.zip -d apkrel || echo 'no release apk artifact') && ls -la apk apkold apkrel
 
       - name: Enable KVM
@@ -94,6 +96,12 @@ jobs:
           echo "phone profile applied to $n config.ini"
 
       - name: Run the release checks
+        env:
+          # THE LEDGER SAYS WHICH BUILD IT MEASURED, AND WHERE THAT ANSWER CAME FROM. This job downloaded one specific build
+          # run, so the product commit is that run's head_sha - not this workflow's commit, which is the harness.
+          QA_PRODUCT_SHA: ${{ steps.dl.outputs.sha }}
+          QA_PRODUCT_SHA_SOURCE: the build run this job downloaded (#${{ steps.dl.outputs.run }})
+          QA_BUILD_RUN_ID: ${{ steps.dl.outputs.run }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ inputs.api_level || '34' }}
