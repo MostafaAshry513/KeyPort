@@ -69,6 +69,19 @@ def _heredoc_bodies(lines):
     return out
 
 
+def _resolves(path):
+    """True when the path is a file - except under SABOTAGE=1, where every path resolves.
+
+    THE SABOTAGE IS HOW THIS CHECK PROVES IT CAN FAIL. mutation_harness.py flips a subject by running its self-test with
+    SABOTAGE=1 and requiring a non-zero exit; a check that ignores the switch cannot be made to fail, which the harness
+    reports as "cannot be made to fail, and is in no baseline". With this, the three findings the self-test demands
+    disappear under the switch and the self-test reds, which is the flip.
+    """
+    if os.environ.get('SABOTAGE') == '1':
+        return True
+    return os.path.isfile(path)
+
+
 def resolve(line, script_dir):
     """(path or None, 'ok'|'dynamic'|'missing') for one source line."""
     m = SRC.match(line)
@@ -84,7 +97,7 @@ def resolve(line, script_dir):
     if rel is not None:
         target = os.path.join(script_dir, target)
     target = os.path.normpath(target)
-    return target, ('ok' if os.path.isfile(target) else 'missing'), rel
+    return target, ('ok' if _resolves(target) else 'missing'), rel
 
 
 def repo_root_for(script_dir):
