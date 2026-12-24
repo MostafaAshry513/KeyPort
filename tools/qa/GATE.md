@@ -681,6 +681,15 @@ skipped at the moment it matters.
    fork point, not the symptom: before opening a PR, `git merge-base --is-ancestor origin/main HEAD`, and a branch that
    fails is rebuilt from its patches.
 
+16. **A COMMIT THAT ADDS A `Log.*("KeyPort")` LINE RE-CUTS `logtag-off.patch` IN THE SAME COMMIT, ANYWHERE IN THE TREE.**
+   The mutation silences every tagged line, so its coverage is a claim about the whole tree - and its hunks are a static
+   diff, which no glob can generate. It fired three times tonight: twice on `MainActivity.kt`, where a narrow `ide/*.kt`
+   glob happened to cover it, and the third on `KpCompletionWindow.kt` and `EditorAutoCompletion.java` under
+   `sora-editor`, where it did not, leaving `2 line(s) still match` after the apply. The declaration in
+   `mutation_coverage.txt` is already whole-tree (an empty root means the whole tree; its comment records the 2026-12-23
+   sora-editor omission), so the check REDS on a missing hunk - what it cannot do is produce one. So the checkable form
+   is: re-cut in the same commit, and verify `left=0` after the substitution across the whole tree, not a directory.
+
 **RUN THE GATES FROM THE REPO ROOT.** Four of them resolve their paths relative to the working directory - `dupdef`,
 `evidence_cell_lint`, `ref_lint` and `keycode_check` - so from inside `tools/qa` they report defects that do not exist,
 and from the root all four are clean. `prepush.py` runs every subject with `cwd=root` and `qa-host.yml` invokes
@@ -737,5 +746,6 @@ row is the only place that difference can be recorded.
 - PY6C: python_lsp_rows.sh:629, python_lsp_selftest.sh:150, python_lsp_selftest.sh:154
 - R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:491, restore_enc_rows.sh:496, restore_enc_rows.sh:502, restore_enc_rows.sh:505, restore_enc_rows.sh:524, restore_enc_rows.sh:527, restore_enc_rows.sh:530, restore_enc_rows.sh:533, restore_enc_rows.sh:557, restore_enc_rows.sh:561, restore_enc_rows.sh:563
 - R09-REPLACE: run_f01_f22.sh:2351
+- TREE: run_f01_f22.sh:2413, run_f01_f22.sh:2443
 - W14-REGRESSION: gate_walk.sh:312
 <!-- END ROW COORDINATES -->
