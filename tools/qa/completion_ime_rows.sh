@@ -279,4 +279,43 @@ else
   res ACCEPT-PY-COUNT "with the member list up, the adapter holds the published rows at the moment Tab is pressed: count=$CKC asserted > 0" "$([ "${CKC:-0}" -gt 0 ] && echo 1 || echo 0)" "commit-key line: $CK; accept-py-after.png"
 fi
 
+# A COMPLETION THAT ONLY WORKS IF YOU TYPE SLOWLY IS BROKEN IN A WAY THE USER CANNOT SEE. cancelCompletionNs is 70 ms
+# (DirectAccessProps:180), and the throttle branch used to hide the list, move the clock to now and start nothing - so the
+# LAST key of a burst was dropped rather than deferred, and the popup appeared only when some later key did. Both
+# characters go through one `input text` process, so they land inside that window; when they do not, the row says
+# NO-SIGNAL rather than passing on a path this build never took.
+PYT0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
+key enter                                   # a clean line, and a hide reason that is not the one the throttle will name
+txt "A."
+PYT_THR=""
+for i in $(seq 1 16); do
+  if tail -n +$((PYT0 + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -q 'reason=require-throttle'; then PYT_THR=1; break; fi
+  sleep 0.25
+done
+PYT_POP=""
+for i in $(seq 1 16); do
+  if tail -n +$((PYT0 + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -q 'popup-pos .*items=[1-9]'; then PYT_POP=1; break; fi
+  sleep 0.25
+done
+shot accept-py-throttle
+if [ -n "$PYT_POP" ]; then adb shell input keyevent 61; sleep 2; fi
+tail -n +$((PYT0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-throttle-window.txt" 2>/dev/null || : > "$OUT/accept-py-throttle-window.txt"
+TK=$(grep -o 'commit-key k=61.*' "$OUT/accept-py-throttle-window.txt" 2>/dev/null | tail -1)
+TKN=$(printf '%s' "$TK" | sed -n 's/.*count=\([0-9]*\).*/\1/p')
+TKH=$(grep -c 'reason=commit' "$OUT/accept-py-throttle-window.txt" 2>/dev/null || echo 0)
+if [ -z "$PYT_THR" ]; then
+  resn ACCEPT-PY-THROTTLE "a burst is deferred, not dropped: A and the dot sent inside cancelCompletionNs still start a request and put the member list up with no key in between" "no 'reason=require-throttle' line in the bounded window ($OUT/accept-py-throttle-window.txt): the two characters landed more than cancelCompletionNs apart, so the throttle never ran and there is nothing to judge. A pass here would be a pass on a path this build did not take"
+  resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "the throttle never ran in the bounded window, so there was no deferred popup to commit from"
+elif [ -z "$PYT_POP" ]; then
+  res ACCEPT-PY-THROTTLE "a burst is deferred, not dropped: A and the dot sent inside cancelCompletionNs still start a request and put the member list up with no key in between" 0 "the throttle ran and no popup-pos line with items >= 1 followed it: the keystroke was dropped, which is the defect this row exists for; accept-py-throttle.png"
+  resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "the popup never came up after the throttled burst, so Tab was not pressed and there is no commit to judge"
+else
+  res ACCEPT-PY-THROTTLE "a burst is deferred, not dropped: A and the dot sent inside cancelCompletionNs still start a request and put the member list up with no key in between" 1 "a throttle line and a popup-pos line with items >= 1 are both in $OUT/accept-py-throttle-window.txt; accept-py-throttle.png"
+  if [ -z "$TK" ]; then
+    resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "no commit-key line for Tab (k=61) in the bounded window, so the adapter's count cannot be read at the key"
+  else
+    res ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member: count=$TKN asserted > 0, and $TKH hide line(s) name commit after it" "$([ "${TKN:-0}" -gt 0 ] && [ "${TKH:-0}" -gt 0 ] && echo 1 || echo 0)" "commit-key line: $TK"
+  fi
+fi
+
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"

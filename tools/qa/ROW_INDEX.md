@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 589 carry a guard, 279 derived, 310 proximity (53%), and 18 of the proximity rows name the default the row does read. Of the derived rows, 73 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1803 rows below, 1469 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 320 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 590 carry a guard, 280 derived, 310 proximity (53%), and 18 of the proximity rows name the default the row does read. Of the derived rows, 73 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1810 rows below, 1476 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 320 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -68,6 +68,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 137 | asserting | - | PF3 (proximity) | R02 |
 | ACCEPT-PY-PUBLISHED | completion_ime_rows.sh | 268 | manual | - | - | R02 |
 | ACCEPT-PY-PUBLISHED | completion_ime_rows.sh | 270 | asserting | - | PY_J | R02 |
+| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 307 | manual | - | - | R02 |
+| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 310 | asserting | - | - | R02 |
+| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 313 | asserting | - | - | R02 |
+| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 308 | manual | - | - | R02 |
+| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 311 | manual | - | - | R02 |
+| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 315 | manual | - | - | R02 |
+| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 317 | asserting | - | TKH | R02 |
 | ACCEPT-PY-Z | accept_rows.sh | 348 | manual | - | AFG (proximity) | F05 |
 | ACCEPT-PY-Z | accept_rows.sh | 392 | manual | - | PYK2 (proximity) | F05 |
 | ACCEPT-PY-Z | accept_rows.sh | 394 | asserting | - | PYK2 (proximity) | F05 |
