@@ -35,6 +35,7 @@ status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # 
 alive() { adb shell pidof $PKG >/dev/null; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/rows.inc.sh"   # resn(): a row that could not reach its subject says so, and never as a FAIL
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
@@ -56,7 +57,27 @@ fg_wait() { # $1 = package or class fragment expected in foreground; retries up 
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 skipaf() { texts af | grep -q 'Allow all files access?' && { tapt afn '^[Nn][Oo][Tt] [Nn][Oo][Ww]$'; sleep 2; }; return 0; }  # dismiss the app's all-files prompt once, never tap its Allow
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+# A SETUP FAILURE IS NOT A PRODUCT VERDICT, AND AN ID NO READER DECLARES IS NOT A ROW. This path used to write
+# `| install | ... | FAIL |` - an id the population reader cannot see, so the ledger carried a FAIL nobody declared and
+# the eleven declared rows were never written - and then exit 1, which qa-multi.yml annotates as a product failure. Run
+# 51444792330's ledger is why this exists: it read as a red row job for a script whose fixture was never installed.
+# stop_nosig writes every declared row as NO-SIGNAL with the reason and exits 2, which means "measured nothing" (the
+# same reading land_keyboard_flow.sh:93-95 records for its own five rows).
+stop_nosig() { # $1 the reason, in the ledger's own words
+  resn BAR-FIXTURE "sp.py open in the editor" "$1"
+  resn BAR-SEL-CTRL-A-TYPE "palette field: Ctrl+A then typing replaces the selection" "$1"
+  resn BAR-SEL-CTRL-A-BACKSPACE "palette field: Ctrl+A then Backspace clears the selection" "$1"
+  resn BAR-SEL-DRAWN "the palette selection is drawn: a highlight behind the query and the caret outside it" "$1"
+  resn BAR-CLIP-COPY "Ctrl+A Ctrl+C in the palette then Ctrl+V in the editor pastes the query" "$1"
+  resn BAR-CLIP-PASTE "Ctrl+A Ctrl+V in the palette replaces the selection" "$1"
+  resn BAR-FIND-SEL "find field: Ctrl+A then typing replaces the selection" "$1"
+  resn BAR-FIND-CTRL-A-BACKSPACE "find field: Ctrl+A then Backspace clears it" "$1"
+  resn BAR-GOTO-SEL "go-to field: Ctrl+A then typing replaces the line number" "$1"
+  resn BAR-EDITOR-SEL-UNTOUCHED "the palette and find bars never write to the editor's selection" "$1"
+  resn BAR-IME-LAND-SEL "landscape with the soft keyboard: the palette selection honours the tap" "$1"
+  kill ${LCPID:-} 2>/dev/null; cat "$OUT/results.md" >&2; exit 2
+}
+adb install -r -t "$APK" >/dev/null 2>"$OUT/install.err" || stop_nosig "adb install -r -t $APK failed, so nothing below this line ran: $(tail -3 "$OUT/install.err" 2>/dev/null | tr '\n' ' ')"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
 
@@ -181,12 +202,7 @@ for try in 1 2 3; do
   tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
 done
 res BAR-FIXTURE "sp.py open in the editor: the last line after Ctrl+End is '$FL' (the fixture is $WANT lines, so the last line is $WANT or $WANT+1; a blank document reads Ln 1) - every editor row below needs this" $FIX "setup: tree tap on sp.py, SAF open retried up to 3 times (fix$try.xml: the dump of the last open attempt, the one whose last line is above. An attempt that was not needed wrote nothing, so the cell names one file and it is the file this row read)"
-[ "$FIX" = 1 ] || { echo "| BAR-FIXTURE | setup aborted | FAIL | sp.py never opened; the rows below would judge a blank document |" >> "$OUT/results.md"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"
-# The job has to carry the verdict: a script that always exits 0 turns a red row into a green tick, and then
-# nobody knows whether the rows were clean without reading the markdown. Print the tally, then fail on any FAIL.
-TOT=$(grep -E '^\| [A-Z]' "$OUT/results.md" | grep -vc '^| Step |'); PS=$(grep -c '| PASS |' "$OUT/results.md"); MN=$(grep -c '| MANUAL |' "$OUT/results.md"); FL=$(grep -c '| FAIL |' "$OUT/results.md")
-echo "bar_clipboard_rows: $TOT rows, $PS PASS / $MN MANUAL / $FL FAIL"
-[ "$FL" = 0 ]; exit 1; }
+[ "$FIX" = 1 ] || stop_nosig "sp.py never opened in the editor, so every row below would have judged a blank document: $(tail -2 "$OUT/fix"*.xml 2>/dev/null | tr '\n' ' ')"
 # Park on a clean last line, then make sure the ACTIVE tab is still sp.py: an extra SAF open in the retry loop
 # can leave a blank untitled tab that the app later activates.
 park() { adb shell input keycombination $CTRL 123; sleep 0.8; key enter; sleep 0.8; }

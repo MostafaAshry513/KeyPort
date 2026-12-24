@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 587 carry a guard, 283 derived, 304 proximity (52%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 77 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1782 rows below, 1459 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 309 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1793 rows below, 1459 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 320 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -136,17 +136,28 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ASP-TAB-GUARD | stack_restore_rows.sh | 334 | asserting | - | - | F17b |
 | ASP-WARMUP | stack_restore_rows.sh | 237 | manual | - | - | F17b |
 | ASP-WARMUP | stack_restore_rows.sh | 239 | asserting | - | - | F17b |
-| BAR-CLIP-COPY | bar_clipboard_rows.sh | 244 | asserting | - | CC2 | - |
-| BAR-CLIP-PASTE | bar_clipboard_rows.sh | 253 | asserting | - | CC2 | - |
-| BAR-EDITOR-SEL-UNTOUCHED | bar_clipboard_rows.sh | 301 | asserting | - | - | - |
-| BAR-FIND-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 272 | control | - | - | - |
-| BAR-FIND-SEL | bar_clipboard_rows.sh | 261 | asserting | - | CC2 | - |
-| BAR-FIXTURE | bar_clipboard_rows.sh | 183 | asserting | - | - | - |
-| BAR-GOTO-SEL | bar_clipboard_rows.sh | 291 | asserting | - | - | - |
-| BAR-IME-LAND-SEL | bar_clipboard_rows.sh | 332 | asserting | - | - | - |
-| BAR-SEL-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 213 | control | - | - | - |
-| BAR-SEL-CTRL-A-TYPE | bar_clipboard_rows.sh | 202 | control | - | - | - |
-| BAR-SEL-DRAWN | bar_clipboard_rows.sh | 219 | manual | - | - | - |
+| BAR-CLIP-COPY | bar_clipboard_rows.sh | 71 | manual | - | - | - |
+| BAR-CLIP-COPY | bar_clipboard_rows.sh | 260 | asserting | - | CC2 | - |
+| BAR-CLIP-PASTE | bar_clipboard_rows.sh | 72 | manual | - | - | - |
+| BAR-CLIP-PASTE | bar_clipboard_rows.sh | 269 | asserting | - | CC2 | - |
+| BAR-EDITOR-SEL-UNTOUCHED | bar_clipboard_rows.sh | 76 | manual | - | - | - |
+| BAR-EDITOR-SEL-UNTOUCHED | bar_clipboard_rows.sh | 317 | asserting | - | - | - |
+| BAR-FIND-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 74 | manual | - | - | - |
+| BAR-FIND-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 288 | control | - | - | - |
+| BAR-FIND-SEL | bar_clipboard_rows.sh | 73 | manual | - | - | - |
+| BAR-FIND-SEL | bar_clipboard_rows.sh | 277 | asserting | - | CC2 | - |
+| BAR-FIXTURE | bar_clipboard_rows.sh | 67 | manual | - | - | - |
+| BAR-FIXTURE | bar_clipboard_rows.sh | 204 | asserting | - | - | - |
+| BAR-GOTO-SEL | bar_clipboard_rows.sh | 75 | manual | - | - | - |
+| BAR-GOTO-SEL | bar_clipboard_rows.sh | 307 | asserting | - | - | - |
+| BAR-IME-LAND-SEL | bar_clipboard_rows.sh | 77 | manual | - | - | - |
+| BAR-IME-LAND-SEL | bar_clipboard_rows.sh | 348 | asserting | - | - | - |
+| BAR-SEL-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 69 | manual | - | - | - |
+| BAR-SEL-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 229 | control | - | - | - |
+| BAR-SEL-CTRL-A-TYPE | bar_clipboard_rows.sh | 68 | manual | - | - | - |
+| BAR-SEL-CTRL-A-TYPE | bar_clipboard_rows.sh | 218 | control | - | - | - |
+| BAR-SEL-DRAWN | bar_clipboard_rows.sh | 70 | manual | - | - | - |
+| BAR-SEL-DRAWN | bar_clipboard_rows.sh | 235 | manual | - | - | - |
 | BC0 | breadcrumb_rows.sh | 153 | asserting | - | - | R13 |
 | BC1 | breadcrumb_rows.sh | 128 | asserting | - | - | R13 |
 | BC2 | breadcrumb_rows.sh | 133 | asserting | - | - | R13 |
