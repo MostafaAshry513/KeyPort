@@ -91,6 +91,16 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
+            // A DISPATCH THAT NAMES NO PRODUCT COMMIT IS COMPARED WITH ITSELF. `required: true` on the product_sha input
+            // constrains the form that dispatches it and nothing else; this step is where the run's own code decides, and
+            // until now it decided by falling back. The guard call below reads
+            // `--ref-sha "${{ inputs.product_sha || github.sha }}"`, so on a dispatch with no product_sha the ref sha is
+            // this workflow's own commit and the guard compares a commit with itself and passes - the exact shape the
+            // build_run_id check on the next line already refuses ("a dispatch must name the build it tests"). The
+            // fallback is right for the schedule, which has no inputs at all; this check is what keeps it there.
+            if (context.eventName !== 'schedule' && !String(context.payload.inputs?.product_sha || '').trim()) {
+              throw new Error(`a dispatch must name the product commit it is about: product_sha is empty and this is a ${context.eventName} run, so the guard would compare ${context.sha} with itself and pass`);
+            }
             let runId = Number(context.payload.inputs?.build_run_id || 0);
             // THE FALLBACK BELONGS TO THE SCHEDULE, NOT TO EVERY RUN THAT NAMED NOTHING. A dispatch says which build it
             // tests; when it says nothing it stops here, with the sentence that says what is missing, instead of taking
