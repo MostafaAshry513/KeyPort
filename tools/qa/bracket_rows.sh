@@ -61,6 +61,7 @@ rotstate() { echo "$(landof) dens=$(adb shell wm density | tr -d '\r' | tr '\n' 
 alive() { adb shell pidof $PKG >/dev/null; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
+. "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL rows a failed fixture writes
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
@@ -205,6 +206,29 @@ ctrl s; sleep 2; devfile
 PRE=$(grep -c "^i$U(a\[b\]c)\$" "$OUT/dev-br.js")
 RS=$(rotstate)
 res BRACKET-FIXTURE "fixture open in landscape with the keyboard up ($RS; land=1 and ime=up required), the device copy of br.js holds this run's unique lines (i$U line: $PRE match, expect 1)" $(echo "$RS" | grep -q 'land=1' && echo "$RS" | grep -q 'ime=up' && [ "$PRE" = 1 ] && echo 1 || echo 0) "geo.txt (dumpsys input_method and wm size, appended by the row) and dev-br.js (the device copy of br.js, pulled to the host and grepped)"
+
+# A FIXTURE THAT FAILED ENDS THE SCRIPT. On the box's twelve-script run BRACKET-FIXTURE failed - the app was not in
+# landscape with the keyboard up - and the twelve rows behind it ran anyway, ten of them reporting "landscape, keyboard
+# down (must be up)" as if that were a fact about the feature. The fixture row stays above as its own FAIL and already
+# names which half failed (land=/ime= in the rotation state, and the match count on the device copy of br.js); what it
+# must not do is hand the twelve rows behind it a screen they cannot see.
+FIXOK=$(echo "$RS" | grep -q 'land=1' && echo "$RS" | grep -q 'ime=up' && [ "$PRE" = 1 ] && echo 1 || echo 0)
+if [ "$FIXOK" != 1 ]; then
+  _WHY="not run: BRACKET-FIXTURE failed - the fixture was not open in landscape with the keyboard up, or the device copy of br.js did not carry this run's lines, so this row's subject was not on screen"
+  precondition_row "BRACKET-JUMP-CHANNEL" "F18 PRECONDITION: the build writes the structured op=bracket line the four cases judge with" "$_WHY"
+  precondition_row "BRACKET-JUMP-SAME" "F18 case 1 of 4, a pair on the same line: Ctrl+Shift+backslash jumps past the closing bracket" "$_WHY"
+  precondition_row "BRACKET-JUMP-STRING" "F18 case 2 of 4, a bracket inside a string: the chord does not jump" "$_WHY"
+  precondition_row "BRACKET-JUMP-COMMENT" "F18 case 3 of 4, a bracket inside a comment: the chord does not jump" "$_WHY"
+  precondition_row "BRACKET-JUMP-NONE" "F18 case 4 of 4, no bracket at the caret: the chord does not jump" "$_WHY"
+  precondition_row "BRACKET-AUTOCLOSE" "typing an opener then Z saves a closed pair with the caret inside it, and a typed closer goes over the closer" "$_WHY"
+  precondition_row "BRACKET-ENTER" "Enter between the braces of a typed opener gives three lines with an indented body" "$_WHY"
+  precondition_row "BRACKET-SURROUND" "a selection wrapped by an opener keeps the selection on the inner text" "$_WHY"
+  precondition_row "BRACKET-ENCLOSE" "Ctrl+Alt+] selects the innermost pair's contents and widens with each press" "$_WHY"
+  precondition_row "BRACKET-NOSTRING" "an opener typed inside a string or a comment is not auto-closed" "$_WHY"
+  precondition_row "BRACKET-ONECHAR" "one character selected and a hardware Q replaces it, with no NUL byte in the saved file" "$_WHY"
+  precondition_row "BRACKET-PLAINCLOSE" "a plain hardware close bracket types a character instead of running Select Enclosing Brackets" "$_WHY"
+  exit 0
+fi
 
 # ---- F18: Go to Matching Bracket, four cases, each labelled in its own row -------------------------------
 # PRECONDITION first: a build with no op= line at all would make all four cases fail for one reason that is not
