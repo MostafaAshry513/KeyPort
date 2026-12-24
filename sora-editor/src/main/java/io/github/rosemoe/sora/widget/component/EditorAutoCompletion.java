@@ -850,7 +850,15 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
             }
             float newHeight = adapter.getItemHeight() * adapter.getCount();
             if (newHeight == 0) {
+                // AN EMPTY LIST ENDS HERE, IT DOES NOT GO ON TO SIZE AND SHOW ITSELF. hide() dismisses synchronously, so
+                // the `if (!isShowing()) show()` at the end of this callback saw a dismissed window and put it straight
+                // back up - at the height computed above, which is zero. The result was a shown, zero-height popup
+                // holding no items: `popup-show left=65 top=283 w=274 h=0 showing=true`, then 555ms later
+                // `commit-key k=61 showing=true inProgress=true sel=-1 thread=false count=0 hide=empty-list`, and Tab
+                // fell through to the editor as four spaces of indent. A list with no rows has nothing to place, size or
+                // show, and a window that is visible while it holds nothing is what made the key decision look wrong.
                 hide("empty-list");
+                return;
             }
             updateCompletionWindowPosition();
             setSize(getWidth(), (int) Math.min(newHeight, maxHeight));
