@@ -22,3 +22,11 @@ ime_ensure_up() { # [raise-command ...] : 0 when the IME is up, 1 with the reaso
     "$(adb shell dumpsys input_method 2>/dev/null | grep -o 'mInputShown=[a-z]*' | head -1)"
   return 1
 }
+
+# THE TWO FACTS THE ROW READS TO DECIDE THE LABEL. completion_ime_rows calls both: the setting read back, and whether any
+# node on screen holds focus. They live here rather than in the row because they are what makes "the keyboard did not come
+# up" mean three different things - the harness could not set the condition, there was nothing for the IME to attach to, or
+# the app had a focused view and did not take the keyboard. The first two are NO-SIGNAL; the third is a FAIL about the
+# product, because at that point the harness has done everything available to it.
+ime_setting_ok() { [ "$(adb shell settings get secure show_ime_with_hard_keyboard 2>/dev/null | tr -d '\r')" = 1 ]; }
+ime_focus_present() { grep -q 'focused="true"' "${1:-}" 2>/dev/null; }
