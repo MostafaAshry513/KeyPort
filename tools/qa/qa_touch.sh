@@ -12,6 +12,13 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+# THE DUMP IS CERTIFIED, NOT ASSUMED. lib/dump.inc.sh deletes the device file before every attempt, empties the local one
+# first, and proves the returned file carries an mtime no older than the moment it was asked for - so a uiautomator run that
+# failed cannot hand back the previous screen under a new name. This script defined its own dump() instead, with the
+# command's output and status thrown away, and run 51444792330 shows what that costs: 87 of the dumps in that job set are
+# byte-identical (md5 0cfac822f88550a554a67b2543d94695), so every row citing one of them was reading one screen - and
+# nothing in the run could tell, because nothing checked.
+. "$(dirname "$0")/lib/dump.inc.sh"
 stamp_provenance || true
 # row_flatten(), res() and resm(): res and resm come from this include now, with row_guard_fail and row_post_write below; resn() (135) is still this file's own, because its reason sentence and its resnc sibling are qa_touch-specific
 anr_suppress "$OUT" setup || true   # the TV block runs before any fresh(): the dialog has to go first
@@ -32,14 +39,16 @@ key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
 line()  { txt "$1"; key enter; }                                  # type and submit
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
-texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+# texts() RETURNS NON-ZERO WHEN THE SCREEN COULD NOT BE READ, and prints nothing then, so a caller can say NO-SIGNAL
+# instead of counting zero on a file that was never written. The output shape is the one the rows already grep: one
+# unescaped text value per line.
+texts() { local _x; _x=$(dump "$1") || return 1; printf '%s\n' "$_x" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$' || true; return 0; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 alive() { adb shell pidof $PKG >/dev/null; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 raw()  { adb exec-out screencap > "$OUT/$1.raw"; }
 # terminal header: echoes "guard bottom left right" - guard=1 when a 'Terminal N/M' node exists, then its header-row bounds
-termhdr() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+termhdr() { dump "$1" >/dev/null || { echo '0 0 0 0'; return 0; }
   python3 - "$OUT/$1.xml" <<'PYX'
 import re,sys
 import xml.etree.ElementTree as ET
@@ -246,7 +255,7 @@ launched_here() { [ "$(winlines "START u0.*$PKG")" -ge 1 ]; }
 app_guard() { alive && return 0; launched_here && return 1; return 0; }
 . "$(dirname "$0")/qatouch_pred.sh"   # the qa_touch verdict predicates, tested in qatouch_nocontrol_selftest.sh
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump "$1" >/dev/null || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -272,7 +281,7 @@ editor_point() { # dump name [top]; sets EP_X, EP_Y, EP_EV, or EDITOR_POINT_WHY 
   # reads a second apart, then NO-SIGNAL with the last reason: a retry loop with no bound is a hang with a story.
   while [ "$tries" -gt 0 ]; do
     tries=$((tries - 1))
-    adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+    dump "$1" >/dev/null || { EDITOR_POINT_WHY="the display could not be read: $(dump_reason)"; return 1; }
     out=$(python3 - "$OUT/$1.xml" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read()
@@ -311,7 +320,7 @@ PYX
 }
 
 # v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
-fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; adb shell uiautomator dump /sdcard/fg.xml >/dev/null 2>&1; adb exec-out cat /sdcard/fg.xml 2>/dev/null | grep -o 'package="[^"]*"' | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
+fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; dump fg /sdcard/fg.xml >/dev/null || true; cat "$OUT/fg.xml" 2>/dev/null | grep -o 'package="[^"]*"' | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
 fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
   local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
@@ -996,23 +1005,35 @@ for k in 1 2 3 4; do
   adb shell input keycombination $CTRL 30; sleep 2; texts ab1 >/dev/null
 done
 SIDE_NOTE="the sidebar was never proven on screen (4 Ctrl+B presses, no 'No folder' header node in ab1.xml), so the panel this row judges was never opened"
-texts ab1 >/dev/null; shot AB-bar
+if ! texts ab1 >/dev/null; then SIDE_UP=0; SIDE_NOTE="the display could not be read at all: $(dump_reason)"; fi; shot AB-bar
 if [ "$SIDE_UP" = 1 ]; then
 res AB1 "Ctrl+B opens the sidebar with the activity bar (Files, Search, Git, Run, Devices, Settings)" $(grep -q 'text="Files"' "$OUT/ab1.xml" && grep -q 'text="Search"' "$OUT/ab1.xml" && grep -q 'text="Git"' "$OUT/ab1.xml" && grep -q 'text="Run"' "$OUT/ab1.xml" && grep -q 'text="Devices"' "$OUT/ab1.xml" && echo 1 || echo 0) "AB-bar.png"
 else
   resn AB1 "not measured: $SIDE_NOTE" 0 "ab1.xml; the sidebar is the missing state, not the product"
 fi
 tapt abdev '^Devices$'; sleep 1
-texts ab2 >/dev/null; shot AB-devices
+AB2_D=1; texts ab2 >/dev/null || AB2_D=0; shot AB-devices
+if [ "$AB2_D" = 1 ]; then
 res AB2 "Devices panel shows the room controls (Pair devices row)" $(grep -q 'text="Pair devices (room code)..."' "$OUT/ab2.xml" && echo 1 || echo 0) "AB-devices.png"
+else
+  resn AB2 "not measured: the display could not be read: $(dump_reason)" 0 "ab2.xml; no dump"
+fi
 tapt abgit '^Git$'; sleep 1; shot AB-git
 tapt abrun '^Run$'; sleep 1; shot AB-run
-texts ab3 >/dev/null
+AB3_D=1; texts ab3 >/dev/null || AB3_D=0
+if [ "$AB3_D" = 1 ]; then
 res AB3 "Run panel lists run actions (Run current file F5)" $(grep -q 'text="Run current file"' "$OUT/ab3.xml" && echo 1 || echo 0) "AB-run.png, AB-git.png"
+else
+  resn AB3 "not measured: the display could not be read: $(dump_reason)" 0 "ab3.xml; no dump"
+fi
 AB3R=$(grep -c 'text="Run current file"' "$OUT/ab3.xml")
 adb shell input keycombination $CTRL 30; sleep 1   # Ctrl+B hides
-texts ab4 >/dev/null; AB4R=$(grep -c 'text="Run current file"' "$OUT/ab4.xml")
+AB4_D=1; texts ab4 >/dev/null || AB4_D=0; AB4R=$(grep -c 'text="Run current file"' "$OUT/ab4.xml" 2>/dev/null || true)
+if [ "$AB4_D" = 1 ]; then
 res AB4 "Ctrl+B again hides the sidebar panel (Run panel's own row before $AB3R, expect 1+; after $AB4R, expect 0; the icon rail always stays)" $([ "${AB3R:-0}" -ge 1 ] && [ "${AB4R:-9}" = 0 ] && echo 1 || echo 0) "ab3.xml ab4.xml"
+else
+  resn AB4 "not measured: the display could not be read: $(dump_reason)" 0 "ab4.xml; no dump"
+fi
 adb shell input keycombination $CTRL $SHIFT 33; sleep 1.5   # Ctrl+Shift+E
 texts ab5 >/dev/null
 res AB5 "Ctrl+Shift+E opens the Explorer panel (or the folder picker when no project is set)" $(grep -q 'text="Files"' "$OUT/ab5.xml" || grep -q 'USE THIS FOLDER' "$OUT/ab5.xml" && echo 1 || echo 0) "ab5.xml"
@@ -1032,7 +1053,7 @@ for k in 1 2 3 4; do
   adb shell input keycombination $CTRL 30; sleep 2; texts sb1 >/dev/null
 done
 SIDE_NOTE="the sidebar was never proven on screen (4 Ctrl+B presses, no 'No folder' header node in sb1.xml), so the panel this row judges was never opened"
-texts sb1 >/dev/null; shot SB-open
+if ! texts sb1 >/dev/null; then SIDE_UP=0; SIDE_NOTE="the display could not be read at all: $(dump_reason)"; fi; shot SB-open
 if [ "$SIDE_UP" = 1 ]; then
 res SB1 "the sidebar has no separate Hide button (Hide text count $(grep -c 'text="Hide"' "$OUT/sb1.xml"), expect 0) and still shows the section entries" $(grep -q 'text="Hide"' "$OUT/sb1.xml" && echo 0 || (grep -q 'text="Files"' "$OUT/sb1.xml" && grep -q 'text="Devices"' "$OUT/sb1.xml" && echo 1 || echo 0)) "SB-open.png sb1.xml"
 else
@@ -1053,6 +1074,7 @@ texts wsb2 >/dev/null; shot WELROW1
 res WELROW1 "tapping the Welcome row 'Command palette' opens the command palette (typed query lists a command)" $(grep -q 'Open Keyboard Shortcuts' "$OUT/wsb2.xml" && echo 1 || echo 0) "WELROW1.png"
 adb shell input keyevent 111; sleep 1
 
+printf 'dump stats: %s\n' "$(dump_stats)" | tee "$OUT/dump-stats-summary.txt"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
 # No exit on a FAIL row: a script that fails its own job here cannot serve a mutation leg, where a FAIL row is
 # the expected outcome, and the assert (control_assert.py) is the only judge of whether a red was the right red.

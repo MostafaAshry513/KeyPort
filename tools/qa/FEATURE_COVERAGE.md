@@ -99,17 +99,17 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - FOLD7: fold_rows.sh:288
 - FOLD8: fold_rows.sh:294
 - FOLD9: fold_rows.sh:299
-- GT1: qa_touch.sh:669
-- GT3: qa_touch.sh:700
-- GT4: qa_touch.sh:704
-- GT5: pty_rows.sh:266, pty_rows.sh:267, qa_touch.sh:716, maestro/run_maestro.sh:207
-- GT6: qa_touch.sh:725, qa_touch.sh:727, qa_touch.sh:729
-- GT7: qa_touch.sh:733
-- GT8: qa_touch.sh:735, maestro/run_maestro.sh:213
-- HF0: qa_touch.sh:739
-- HF1: qa_touch.sh:741
-- HF2: qa_touch.sh:744
-- HF3: qa_touch.sh:746
+- GT1: qa_touch.sh:678
+- GT3: qa_touch.sh:709
+- GT4: qa_touch.sh:713
+- GT5: pty_rows.sh:266, pty_rows.sh:267, qa_touch.sh:725, maestro/run_maestro.sh:207
+- GT6: qa_touch.sh:734, qa_touch.sh:736, qa_touch.sh:738
+- GT7: qa_touch.sh:742
+- GT8: qa_touch.sh:744, maestro/run_maestro.sh:213
+- HF0: qa_touch.sh:748
+- HF1: qa_touch.sh:750
+- HF2: qa_touch.sh:753
+- HF3: qa_touch.sh:755
 - IM-OVERLAY: ime_overlay_rows.sh:82, ime_overlay_rows.sh:86, ime_overlay_rows.sh:87, ime_overlay_rows.sh:114, ime_overlay_rows.sh:121, ime_overlay_rows.sh:124, ime_overlay_rows.sh:131
 - L3: landscape_rows.sh:378
 - L4: landscape_rows.sh:418
@@ -147,10 +147,10 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R16a-TREE-5000: r16_rows.sh:164, r16_rows.sh:166
 - TABS-NEW-IN-VIEW: run_f01_f22.sh:2446
 - TREE: run_f01_f22.sh:2413, run_f01_f22.sh:2443
-- TT5: qa_touch.sh:653, qa_touch.sh:655
-- TV1: qa_touch.sh:423, qa_touch.sh:424, qa_touch.sh:425
-- TV2: qa_touch.sh:446, qa_touch.sh:447, qa_touch.sh:448
-- TV3: qa_touch.sh:453, qa_touch.sh:454, qa_touch.sh:455
-- TV4: qa_touch.sh:471, qa_touch.sh:472
-- TV5: qa_touch.sh:438, qa_touch.sh:439, qa_touch.sh:440
+- TT5: qa_touch.sh:662, qa_touch.sh:664
+- TV1: qa_touch.sh:432, qa_touch.sh:433, qa_touch.sh:434
+- TV2: qa_touch.sh:455, qa_touch.sh:456, qa_touch.sh:457
+- TV3: qa_touch.sh:462, qa_touch.sh:463, qa_touch.sh:464
+- TV4: qa_touch.sh:480, qa_touch.sh:481
+- TV5: qa_touch.sh:447, qa_touch.sh:448, qa_touch.sh:449
 <!-- END ROW COORDINATES -->
