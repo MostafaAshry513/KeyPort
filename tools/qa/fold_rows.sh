@@ -84,9 +84,6 @@ sys.exit(1)
 PYX
 }
 # v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
-fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; adb shell uiautomator dump /sdcard/fg.xml >/dev/null 2>&1; adb exec-out cat /sdcard/fg.xml 2>/dev/null | grep -o 'package="[^"]*"' | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
-fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
-  local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
 # v5.0: tapt retries the dump until the node exists (each dump is a ~1s adb round trip, so the loop self-paces),
 # instead of the caller sleeping a fixed guess before a single-shot tap.
 tapt() { local xy i w; for i in $(seq 1 20); do xy=$(tap_text "$1" "$2")
@@ -122,6 +119,7 @@ READY_FG="$PKG"
 READY_ANR_RETRY=1
 READY_PATTERN='Ln [0-9]+, Col'
 . "$(dirname "$0")/lib/ready.inc.sh"
+. "$(dirname "$0")/lib/fgsnap.inc.sh"   # fgsnap/fg_wait: the foreground probe, one copy, and it never reads a dump it did not just take
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0

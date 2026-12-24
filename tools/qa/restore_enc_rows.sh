@@ -150,9 +150,6 @@ for m in re.finditer(r'<node [^>]*>',x):
 sys.exit(1)
 PYX
 }
-fgsnap() { local x; { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; x=$(dump fgsnap) && printf '%s' "$x" | grep -o 'package="[^"]*"' | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
-fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
-  local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 # A cleared start shows the welcome overlay ABOVE a live editor, so the status line behind it can read true while a
 # modal covers the screen the user is looking at - the assertion is right and the observation is of a screen nobody can

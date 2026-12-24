@@ -74,9 +74,6 @@ tap_text() { # "x y" of the first node whose text/content-desc matches $2 (ERE) 
   text_attrs_tap "$OUT/$1.xml" "$2"
 }
 # v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
-fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; adb shell uiautomator dump /sdcard/fg.xml >/dev/null 2>&1; adb exec-out cat /sdcard/fg.xml 2>/dev/null | grep -o 'package="[^"]*"' | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
-fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
-  local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
 onscreen() { # dump-name exact-text -> 1 when a node with that text has bounds inside the display
   # TWO QUESTIONS ABOUT THE SAME NODES, AND BOTH ASK THE LIBRARY. The node whose text is exactly this one: text_attrs_bounds
   # takes an attribute=value pair, so `text="X"` selects what `t.group(1) == want` selected and, like that loop, passes over

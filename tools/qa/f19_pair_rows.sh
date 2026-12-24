@@ -110,9 +110,6 @@ PYX
 # (/sdcard/fg.xml), so it never read another row's screen, but it threw the exit status away like every other bare call and
 # a failed dump would report the packages of a screen that was already gone. fg_wait treats an empty list as "not seen
 # yet", so a failed dump still just retries; it no longer pretends to have measured anything.
-fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; dump fgsnap >/dev/null 2>&1; grep -o 'package="[^"]*"' "$OUT/fgsnap.xml" 2>/dev/null | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
-fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
-  local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return $?; adb shell input tap $xy; sleep 1.5; return 0; }
 # A cleared start shows the welcome overlay ABOVE a live editor, so the status line behind it can read true while a
 # modal covers the screen the user is looking at - the assertion is right and the observation is of a screen nobody can
@@ -136,6 +133,7 @@ dismiss_welcome() { # $1 = dump name; prints nothing on stdout (the exit code is
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return $?; adb shell input tap $xy; sleep 1.5; return 0; }
 ADB=${ADB:-adb}
 . "$(dirname "$0")/lib/safpick.inc.sh"   # the picker scroll: the list's own bounds and movement, not a coordinate and a count
+. "$(dirname "$0")/lib/fgsnap.inc.sh"   # fgsnap/fg_wait: the foreground probe, one copy, and it never reads a dump it did not just take
 SAF_WHY=
 saf_open() { # name  (file must already be in /sdcard/Download); v4.6: kills a stale picker, scrolls the picker to find the file
   adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$1 >/dev/null 2>&1; sleep 2
