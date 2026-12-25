@@ -73,7 +73,7 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - EF18: qa_features.sh:215
 - EF19: qa_features.sh:218
 - EF20: qa_features.sh:220
-- F03: run_f01_f22.sh:2378
+- F03: run_f01_f22.sh:2385
 - F06-FOCUS: run_f01_f22.sh:1047
 - F06-KEYGEN: run_f01_f22.sh:1059
 - F12-REMOTE-TYPE: run_f01_f22.sh:1664
@@ -117,13 +117,13 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R01-SAF-12MB: run_f01_f22.sh:1609
 - R01-SAF-12MB-TEXT: run_f01_f22.sh:1615, run_f01_f22.sh:1617
 - R01-SAF-2MB: run_f01_f22.sh:1587
-- R01B-FIND: run_f01_f22.sh:2132, run_f01_f22.sh:2134
-- R01B-GOTO: run_f01_f22.sh:2012, run_f01_f22.sh:2014, run_f01_f22.sh:2016
-- R01B-MODE: run_f01_f22.sh:2021
-- R01B-REFUSED: run_f01_f22.sh:2176, run_f01_f22.sh:2178, run_f01_f22.sh:2180
-- R01B-SCROLL: run_f01_f22.sh:2049, run_f01_f22.sh:2051, run_f01_f22.sh:2053, run_f01_f22.sh:2055
-- R01B-TAIL: run_f01_f22.sh:2144, run_f01_f22.sh:2146
-- R01B-TRUNC: run_f01_f22.sh:2026, run_f01_f22.sh:2028
+- R01B-FIND: run_f01_f22.sh:2139, run_f01_f22.sh:2141
+- R01B-GOTO: run_f01_f22.sh:2019, run_f01_f22.sh:2021, run_f01_f22.sh:2023
+- R01B-MODE: run_f01_f22.sh:2028
+- R01B-REFUSED: run_f01_f22.sh:2183, run_f01_f22.sh:2185, run_f01_f22.sh:2187
+- R01B-SCROLL: run_f01_f22.sh:2056, run_f01_f22.sh:2058, run_f01_f22.sh:2060, run_f01_f22.sh:2062
+- R01B-TAIL: run_f01_f22.sh:2151, run_f01_f22.sh:2153
+- R01B-TRUNC: run_f01_f22.sh:2033, run_f01_f22.sh:2035
 - R03: NO DECLARATION
 - R04: run_f01_f22.sh:1675
 - R05-CLOSE: run_f01_f22.sh:1233
@@ -133,9 +133,9 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R06-TERMINAL: caret_rows.sh:1108, caret_rows.sh:1123, caret_rows.sh:1125, caret_rows.sh:1127, caret_rows.sh:1133
 - R06-TYPE-LEFT: caret_rows.sh:1268, caret_rows.sh:1270, caret_rows.sh:1272, caret_rows.sh:1274
 - R06-TYPE-RIGHT: caret_rows.sh:1258, caret_rows.sh:1260, caret_rows.sh:1262, caret_rows.sh:1264
-- R08-KEYBINDINGS: run_f01_f22.sh:2400
-- R08-USER-BINDING: run_f01_f22.sh:2407
-- R09-REPLACE: run_f01_f22.sh:2387
+- R08-KEYBINDINGS: run_f01_f22.sh:2407
+- R08-USER-BINDING: run_f01_f22.sh:2414
+- R09-REPLACE: run_f01_f22.sh:2394
 - R15-LAYOUT-LINE: tablet_rows.sh:166
 - R15a-VIEW-FILE: r15a_rows.sh:119
 - R15a-VIEW-TEXT: r15a_rows.sh:117
@@ -145,8 +145,8 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R16a-THEME-CYCLE: r16_rows.sh:337, r16_rows.sh:339
 - R16a-THEME-SURVIVE: r16_rows.sh:346, r16_rows.sh:348, r16_rows.sh:350, r16_rows.sh:352
 - R16a-TREE-5000: r16_rows.sh:185, r16_rows.sh:187
-- TABS-NEW-IN-VIEW: run_f01_f22.sh:2494
-- TREE: run_f01_f22.sh:2461, run_f01_f22.sh:2491
+- TABS-NEW-IN-VIEW: run_f01_f22.sh:2501
+- TREE: run_f01_f22.sh:2468, run_f01_f22.sh:2498
 - TT5: qa_touch.sh:745, qa_touch.sh:747, qa_touch.sh:749
 - TV1: qa_touch.sh:435, qa_touch.sh:436, qa_touch.sh:437
 - TV2: qa_touch.sh:458, qa_touch.sh:459, qa_touch.sh:460
