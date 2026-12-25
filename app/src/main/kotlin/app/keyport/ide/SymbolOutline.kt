@@ -93,6 +93,8 @@ object SymbolOutline {
             "ini", "cfg", "conf", "env", "service" -> "ini"
             "json", "jsonc" -> "json"
             "css" -> "css"
+            "html", "htm" -> "html"
+            "xml" -> "xml"
             else -> null
         }
     }
@@ -108,6 +110,7 @@ object SymbolOutline {
             "ini", "env" -> ini(lines)
             "json" -> json(lines)
             "css" -> css(lines)
+            "html", "xml" -> markup(lines)
             else -> generic(lines, when (lang) {
                 "kotlin" -> kotlin; "java" -> java; "js" -> js; "go" -> go; "rust" -> rust
                 "c" -> c; "shell" -> shell; "sql" -> sql; "ruby" -> ruby; else -> docker
@@ -249,6 +252,27 @@ object SymbolOutline {
         return lines.mapIndexedNotNull { i, l ->
             sel.find(l)?.let { Symbol(it.groupValues[1].trim(), "selector", i) }
         }
+    }
+
+    /**
+     * HTML AND XML: the elements that open a line, nested by the indentation the file actually uses.
+     *
+     * These were the last two languages the app colours with no breadcrumb. A closing tag, a comment and a doctype are
+     * not elements and are skipped; an attribute is not read, because the element is what a reader navigates a document
+     * by and a page whose every <div> carries a class would otherwise list attributes as symbols.
+     */
+    private fun markup(lines: List<String>): List<Symbol> {
+        val tag = Regex("^\\s*<([A-Za-z][A-Za-z0-9:_-]*)")
+        val hits = lines.mapIndexedNotNull { i, l ->
+            val t = l.trimStart()
+            if (t.startsWith("</") || t.startsWith("<!") || t.startsWith("<?")) return@mapIndexedNotNull null
+            tag.find(l)?.let { m ->
+                val lead = l.takeWhile { c -> c == ' ' || c == '\t' }
+                Triple(m.groupValues[1], i, lead.count { c -> c == ' ' } + 2 * lead.count { c -> c == '\t' })
+            }
+        }
+        val ranks = hits.map { it.third }.distinct().sorted().withIndex().associate { (i, v) -> v to i }
+        return hits.map { Symbol(it.first, "element", it.second, (ranks[it.third] ?: 0).coerceAtMost(6)) }
     }
 
     private fun toml(lines: List<String>): List<Symbol> {
