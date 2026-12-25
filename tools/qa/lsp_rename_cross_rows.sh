@@ -503,7 +503,8 @@ REN=$(wait_new 'op=rename result=' "${R2:-0}" 25) || REN=""
 WORD=$(word_of "$REN")
 WORDOK=0; [ "$WORD" = greet ] && WORDOK=1
 wait_new 'id=rename.tabs' "${TB0:-0}" 15 >/dev/null     # the refresh is written after the write, so it is waited for too
-T0=$(grep -c 'id=rename.tabs' "$OUT/logcat-full.txt" || true)
+T0=$(grep -c 'id=rename.tabs' "$OUT/logcat-full.txt" 2>/dev/null)
+T0G=$?      # grep -c exits 1 for a real zero and 2 when the file could not be read: a failed read is not a zero
 LTAB=$(grep 'id=rename.tabs' "$OUT/logcat-full.txt" | tail -1)
 shot f14-tab-renamed
 $ADB shell input keycombination $CTRL ${K[tab]}; sleep 3           # Ctrl+Tab: back to lib.py's tab
@@ -553,7 +554,8 @@ if [ -n "$TABWHY" ]; then
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 pull lib.py tabc-lib-before.py
-C0=$(grep -c 'id=replace.skip' "$OUT/logcat-full.txt" || true)
+C0=$(grep -c 'id=replace.skip' "$OUT/logcat-full.txt" 2>/dev/null)
+C0G=$?      # 1 is a real zero, 2 is a read that failed - the difference this row's first failure sentence needs
 # THE SAME WALK AS THE OTHER THREE, ASSERTED THE SAME WAY. With six shifted Rights this row renamed 'print', lib.py was
 # correctly untouched, and the row's own first condition read "no replace.skip line at all" - a red about the wrong
 # thing. The word is checked before the skip is, so a wrong rename cannot be reported as a missing skip.
@@ -565,13 +567,15 @@ if [ -n "$SELWHY" ]; then
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 $ADB shell input keyevent 132; sleep 6                      # F2: rename (KEYCODE_F1 is 131, F2 is 132)
-R3=$(grep -c 'op=rename result=' "$OUT/logcat-full.txt" || true)
+R3=$(grep -c 'op=rename result=' "$OUT/logcat-full.txt" 2>/dev/null)
+R3G=$?      # the wait below counts NEW lines against this baseline, so a failed read must not become a zero baseline
 txt "welcome"; key enter; sleep 2
 REN=$(wait_new 'op=rename result=' "${R3:-0}" 25) || REN=""
 WORD=$(word_of "$REN")
 WORDOK=0; [ "$WORD" = greet ] && WORDOK=1
 wait_new 'id=replace.skip' "${C0:-0}" 20 >/dev/null      # the skip line is this row's subject, so it is waited for
-C1=$(grep -c 'id=replace.skip' "$OUT/logcat-full.txt" || true)
+C1=$(grep -c 'id=replace.skip' "$OUT/logcat-full.txt" 2>/dev/null)
+C1G=$?      # same rule as C0: a failed read cannot be reported as "no skip line", which is a product fact
 LSK=$(grep 'id=replace.skip' "$OUT/logcat-full.txt" | grep 'lib.py' | tail -1)
 shot f14-tabc-renamed
 pull lib.py tabc-lib-after.py
