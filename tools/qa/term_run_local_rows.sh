@@ -39,8 +39,8 @@ F5=135; CTRL=113; SHIFT=59
 . "$(dirname "$0")/lib/keycodes.inc.sh"
 . "$(dirname "$0")/lib/rows.inc.sh"     # resn(): the one shared NO-SIGNAL emitter text_attrs_row() calls
 key()   { local _k="${K[$1]:-}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - the map holds ${#K[@]} keys (${!K[*]}); a key that expands to nothing presses nothing, so this is a harness fault and not a product one" >&2; exit 2; }; adb shell input keyevent "$_k"; sleep 0.6; }
-ctrl()  { adb shell input keycombination $CTRL "${K[$1]}"; sleep 1; }
-cshift(){ adb shell input keycombination $CTRL $SHIFT "${K[$1]}"; sleep 1; }
+ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL "$k"; sleep 1; }
+cshift(){ local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
 # THE RUN COMMAND IS DRIVEN FROM THE PALETTE, NOT FROM F5, AND THAT IS THE POINT OF THIS ROW. The device box measured the
 # product on 1020445b: with a terminal opened and the keyboard back in the editor, F5 wrote nothing, logged no "said" line
 # and no "term: handoff start", and left only "dpad-key code=131 action=0 focus=EDITOR edFocus=true" - the key never

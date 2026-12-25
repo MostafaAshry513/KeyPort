@@ -1121,15 +1121,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PANEL-ROUTE | r11a_hunk_rows.sh | 295 | manual | - | - | R11 |
 | PANEL-STAGE | r11a_hunk_rows.sh | 310 | asserting | - | - | R11 |
 | PANEL-STAGE | r11a_hunk_rows.sh | 314 | manual | - | - | R11 |
-| PARSE-NOTICE | parse_notice_rows.sh | 207 | manual | - | - | F14 |
-| PARSE-NOTICE | parse_notice_rows.sh | 218 | manual | - | TABFO (proximity) | F14 |
-| PARSE-NOTICE | parse_notice_rows.sh | 230 | manual | - | TABFO (proximity) | F14 |
-| PARSE-NOTICE | parse_notice_rows.sh | 245 | asserting | - | - | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 208 | manual | - | - | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 219 | manual | - | TABFO (proximity) | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 231 | manual | - | TABFO (proximity) | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 253 | manual | - | TABFO (proximity) | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 273 | control | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE | parse_notice_rows.sh | 208 | manual | - | - | F14 |
+| PARSE-NOTICE | parse_notice_rows.sh | 219 | manual | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE | parse_notice_rows.sh | 231 | manual | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE | parse_notice_rows.sh | 246 | asserting | - | - | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 209 | manual | - | - | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 220 | manual | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 232 | manual | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 254 | manual | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 274 | control | - | TABFO (proximity) | F14 |
 | PERSIST-KILL-KIND | persist_rows.sh | 295 | manual | - | - | F20 |
 | PERSIST-KILL-KIND | persist_rows.sh | 311 | asserting | - | - | F20 |
 | PERSIST-REOPEN | persist_rows.sh | 343 | asserting | - | LSP_N | F20 |
@@ -1674,16 +1674,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SUB-BACK | subfolder_back_to_root.sh | 266 | asserting | - | - | R18 |
 | SUB-OPEN | subfolder_switch.sh | 249 | asserting | - | - | R18 |
 | SUB-SWITCH | subfolder_switch.sh | 271 | asserting | - | - | R18 |
-| SYMBOL-CTRL | symbol_rows.sh | 221 | manual | - | - | F03 |
-| SYMBOL-CTRL | symbol_rows.sh | 232 | manual | - | TABFO (proximity) | F03 |
-| SYMBOL-CTRL | symbol_rows.sh | 248 | manual | - | TABFO (proximity) | F03 |
-| SYMBOL-CTRL | symbol_rows.sh | 255 | control | - | - | F03 |
-| SYMBOL-CTRL | symbol_rows.sh | 303 | control | - | POSOF | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 220 | manual | - | - | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 231 | manual | - | TABFO (proximity) | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 247 | manual | - | TABFO (proximity) | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 254 | asserting | - | - | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 273 | asserting | - | - | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 222 | manual | - | - | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 233 | manual | - | TABFO (proximity) | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 249 | manual | - | TABFO (proximity) | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 256 | control | - | - | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 304 | control | - | POSOF | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 221 | manual | - | - | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 232 | manual | - | TABFO (proximity) | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 248 | manual | - | TABFO (proximity) | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 255 | asserting | - | - | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 274 | asserting | - | - | F03 |
 | T03-COLLIDE | tree_rows.sh | 130 | asserting | - | OPKG | R03 |
 | T03-COPY | tree_rows.sh | 157 | asserting | - | - | R03 |
 | T03-DEL | tree_rows.sh | 173 | asserting | - | - | R03 |
