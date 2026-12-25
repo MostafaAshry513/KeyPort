@@ -193,8 +193,8 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F12 git on the server: 57 ids, 80 emissions
 - F13 extra grammars: 11 ids, 11 emissions
 - F14 Python LSP: 15 ids, 73 emissions
-- F15 snippets with tab stops: 16 ids, 34 emissions
-- F16 markdown preview: 29 ids, 46 emissions
+- F15 snippets with tab stops: 17 ids, 35 emissions
+- F16 markdown preview: 42 ids, 64 emissions
 - F17 settings.json live apply: 5 ids, 9 emissions
 - F17b Settings panel and IME restore: 17 ids, 41 emissions
 - F18 bracket jump, outline: 7 ids, 11 emissions
@@ -242,7 +242,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - diff_frames.sh: 28 of 33 ids named; unlisted: D10, D11, D13, D14, KB
 - doc_intent_rows.sh: 1 of 1 ids named
 - f13_grammar_rows.sh: 11 of 13 ids named; unlisted: F13BROKEN, F13CTL
-- f16_preview_rows.sh: 13 of 13 ids named
+- f16_preview_rows.sh: 23 of 23 ids named
 - f19_pair.inc.sh: 2 of 2 ids named
 - fold_rows.sh: 20 of 20 ids named
 - folder_open_rows.sh: 10 of 10 ids named
@@ -258,10 +258,10 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - lsp_typedef_rows.sh: 2 of 2 ids named
 - maestro/run_maestro.sh: 12 of 16 ids named; unlisted: GT5b, MA04b, MA05, MA06b
 - md_ident_complete_rows.sh: 4 of 4 ids named
-- md_image_rows.sh: 6 of 6 ids named
-- md_link_rows.sh: 4 of 4 ids named
-- md_snippet_rows.sh: 9 of 9 ids named
-- md_task_rows.sh: 6 of 6 ids named
+- md_image_rows.sh: 7 of 7 ids named
+- md_link_rows.sh: 5 of 5 ids named
+- md_snippet_rows.sh: 10 of 10 ids named
+- md_task_rows.sh: 7 of 7 ids named
 - merged_flip_rows.sh: 10 of 11 ids named; unlisted: ACCEPT-TAB-FLIP
 - parse_notice_rows.sh: 2 of 2 ids named
 - paste_rows.sh: 4 of 4 ids named
@@ -319,6 +319,6 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 19 scripts emit ids no feature row touches at all (103 ids), carried by the index: arabic_ime_rows.sh, bar_clipboard_rows.sh, fold_mc_rows.sh, fold_open_probe.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, restore_enc_rows.sh, term_probe_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 51 feature rows naming 836 ids in 1593 emissions; the scripts emit 1019 ids in 1878 emissions, so 183 of the emitted ids are named by no feature row and are listed by script above.
+Counted at this tree: 51 feature rows naming 850 ids in 1612 emissions; the scripts emit 1033 ids in 1897 emissions, so 183 of the emitted ids are named by no feature row and are listed by script above.
 The count above is emitted-minus-named over the emitters this reader derives: declarations read the way doc_rows_check reads them, including the ones a sourced library makes. It is NOT the wiring census in tools/qa/manual_guard.py, which walks the top-level scripts and follows wrappers, so the two emitter sets differ in both directions - a library emits ids the census never sees, and a self-test script declares ids this reader treats as fixtures. Neither total is the other's subset: compare them by id.
 <!-- END ROW COUNTS -->
