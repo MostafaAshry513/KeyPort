@@ -29,7 +29,10 @@ class ReactLanguageTest {
         assertEquals("source.ts", Syntax.scopeFor("a.ts"))
         assertEquals("source.ts", Syntax.scopeFor("a.mts"))
         assertEquals("source.js", Syntax.scopeFor("a.js"))
-        assertEquals("source.cjs", Syntax.scopeFor("a.cjs"))
+        // CJS AND MJS ARE JAVASCRIPT, here and in vscode's own table: the JavaScript grammar's scope is source.js and
+        // it is the grammar those files open with. No grammar in the tree declares source.cjs, so a mapping to it
+        // would open the file as plain text while an assertion about the string still passed.
+        assertEquals("source.js", Syntax.scopeFor("a.cjs"))
     }
 
     @Test fun anUnknownExtensionStillResolvesToNothing() {
