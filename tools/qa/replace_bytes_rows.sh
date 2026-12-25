@@ -21,7 +21,7 @@ anr_suppress "$OUT" setup || true                          # the dialog that wou
 . "$(dirname "$0")/lib/ready.inc.sh"                       # fresh(): the cold start, in the one place that owns it
 . "$(dirname "$0")/lib/text_attrs.inc.sh"                 # text_attrs_center(): the quote-aware node reader
 . "$(dirname "$0")/lib/provenance.inc.sh"                 # stamp_provenance: the ledger names its build
-stamp_provenance || true
+provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 $ADB logcat -c
 $ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!

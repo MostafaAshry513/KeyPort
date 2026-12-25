@@ -19,7 +19,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 # already pointed at "the predicate lib/row_cells.inc.sh's res and resm already carry". So the copies go.
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # res(), resm(): the evidence is checked before the verdict is written
 . "$(dirname "$0")/lib/rows.inc.sh"   # resn(): NO-SIGNAL, capture-never-judge, and the 3-argument arity
-stamp_provenance || true
+provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device

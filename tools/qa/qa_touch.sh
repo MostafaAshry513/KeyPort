@@ -19,7 +19,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 # byte-identical (md5 0cfac822f88550a554a67b2543d94695), so every row citing one of them was reading one screen - and
 # nothing in the run could tell, because nothing checked.
 . "$(dirname "$0")/lib/dump.inc.sh"
-stamp_provenance || true
+provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 # row_flatten(), res() and resm(): res and resm come from this include now, with row_guard_fail and row_post_write below; resn() (135) is still this file's own, because its reason sentence and its resnc sibling are qa_touch-specific
 anr_suppress "$OUT" setup || true   # the TV block runs before any fresh(): the dialog has to go first
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
