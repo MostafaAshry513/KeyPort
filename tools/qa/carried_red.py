@@ -58,9 +58,27 @@ def decision(subject, findings, numbers='', path=CARRIED):
     wanted = [n for n, _t in rows if n]
     if not wanted:
         return False, ''
-    if any(n != numbers for n in wanted):
-        return False, ('%s is carried at %s and this run is at %s: a bigger overrun is a new red wearing an old name'
-                       % (subject, ' / '.join(wanted), numbers))
+    # THE CARRY IS A CEILING, NOT AN EQUALITY. It records the overrun the tree was carried at; work that converts a copy
+    # takes the count DOWN, and a carry that demanded the exact figure would red the gate for progress - the same mistake
+    # as a baseline that only ratchets upward, pointed the other way. What must not pass is a BIGGER overrun, or one
+    # measured against a different budget: those are new reds wearing an old name.
+    def _pair(text):
+        m = re.match(r'\s*(-?\d+)\s+against\s+(-?\d+)\s*$', text or '')
+        return (int(m.group(1)), int(m.group(2))) if m else None
+    now = _pair(numbers)
+    if now is None:
+        return False, ''
+    for want_text in wanted:
+        held = _pair(want_text)
+        if held is None:
+            return False, ''
+        if now[1] != held[1]:
+            return False, ('%s is carried against a budget of %d and this run measures against %d: a different budget '
+                           'is a different finding' % (subject, held[1], now[1]))
+        if now[0] > held[0]:
+            return False, ('%s is carried at %s and this run is at %s: a bigger overrun is a new red wearing an old name'
+                           % (subject, want_text, numbers))
+    return True, 'carried: %s, reason %s' % (numbers, '; '.join(tokens))
     return True, 'carried: %s, reason %s' % (numbers, '; '.join(tokens))
 
 
