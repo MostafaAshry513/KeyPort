@@ -4784,6 +4784,37 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         try { java.io.File(java.net.URI(uri)) } catch (_: Throwable) { null }
 
     /**
+     * THE STAGED COPY IS NOT THE FILE, and a reference that lands in one must not be opened as if it were.
+     *
+     * A local document is handed to the server at a real path under this app's own files directory ([lspStageDir]), and
+     * that copy is rewritten from the buffer on every sync. So the server answers a location inside that document with the
+     * staged path, and a row built from the raw uri would name `lib.py:12:5` - indistinguishable from the real file - open
+     * a second tab on the copy, and take edits the next sync throws away. That is a silent data loss, not a wrong label.
+     *
+     * This maps a staged uri back to the open document that owns the directory it sits in, and null when no open document
+     * does. Null is not "no answer": a staged path no tab owns is still a copy, so the caller says where the location is
+     * instead of opening it.
+     */
+    private fun docOwningLocation(locUri: String): Doc? {
+        if (!locUri.startsWith(lspStageRoot)) return null
+        val dir = locUri.removePrefix(lspStageRoot).substringBefore('/')
+        if (dir.isEmpty()) return null
+        return docs.firstOrNull { it.hotId == dir }
+    }
+
+    /** One reference location as the file it belongs to: [uri] is what a row opens, [serverCopy] marks a staged path no tab owns. */
+    private class RefLoc(val uri: String, val range: LspRange, val serverCopy: Boolean)
+
+    private fun resolveRef(l: LspLocation): RefLoc {
+        val owner = docOwningLocation(l.uri)
+        return when {
+            owner != null -> RefLoc(owner.uri.toString(), l.range, false)
+            l.uri.startsWith(lspStageRoot) -> RefLoc(l.uri, l.range, true)
+            else -> RefLoc(l.uri, l.range, false)
+        }
+    }
+
+    /**
      * The project folder as a path the language server can be given as its workspace root, or null.
      *
      * WHY THE SERVER NEEDS ONE. Without a root it can only see the document it was handed, so a cross-file rename answers
@@ -5395,17 +5426,32 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             // is sorted by file, line and column before it is shown: the same references in a stable order, which is also what
             // makes two runs comparable line by line instead of by set.
             val sorted = locs.sortedWith(compareBy({ it.uri }, { it.range.start.line }, { it.range.start.character }))
-            val here = sorted.filter { it.uri == uri }
-            val there = sorted.filter { it.uri != uri }
+            // WHERE EACH LOCATION ACTUALLY IS: a staged copy is resolved to the document that owns it before any row is
+            // built, so the file count counts that document once instead of counting the copy beside it.
+            val resolved = sorted.map { resolveRef(it) }
+            // THE OPEN DOCUMENT IS RESOLVED TOO. The uri this command asked with is the one the server was handed - for a
+            // local document that is the staged path - while every resolved location now carries the document's own uri, so
+            // comparing a location against the raw request uri would put the whole file in the "other files" list.
+            val selfUri = docOwningLocation(uri)?.uri?.toString() ?: uri
+            val here = resolved.filter { it.uri == selfUri }
+            val there = resolved.filter { it.uri != selfUri }
             val files = 1 + there.map { it.uri }.distinct().size
-            val rows = here.map { r ->
-                PRow("${r.range.start.line + 1}:${r.range.start.character + 1}  ${lines.getOrNull(r.range.start.line)?.trim()?.take(70) ?: ""}") { jumpTo(r.range) }
-            } + there.map { r ->
+            val copies = resolved.count { it.serverCopy }
+            val rows = here.map { loc ->
+                PRow("${loc.range.start.line + 1}:${loc.range.start.character + 1}  ${lines.getOrNull(loc.range.start.line)?.trim()?.take(70) ?: ""}") { jumpTo(loc.range) }
+            } + there.map { loc ->
                 // openAt takes a ONE-BASED line and subtracts one itself (MainActivity.kt:6771), while an LSP range is
-                // zero-based, so the line is converted here: passing r.range.start.line would land every jump one line high.
-                PRow(r.uri.substringAfterLast('/') + ":${r.range.start.line + 1}:${r.range.start.character + 1}") { openAt(Uri.parse(r.uri), r.range.start.line + 1) }
+                // zero-based, so the line is converted here: passing the raw range line would land every jump one line high.
+                PRow(loc.uri.substringAfterLast('/') + ":${loc.range.start.line + 1}:${loc.range.start.character + 1}" +
+                    (if (loc.serverCopy) " (server copy)" else "")) {
+                    // A COPY NO TAB OWNS IS NOT OPENED: an edit there is discarded by the next sync, so the row says where
+                    // the location is instead - the same rule as a location with no tab at all.
+                    if (loc.serverCopy) say("lsp.refcopy", "That reference is in a language-server copy no open tab owns; it was not opened")
+                    else openAt(Uri.parse(loc.uri), loc.range.start.line + 1)
+                }
             }
-            lspSay("refs", if (rows.isEmpty()) "empty" else "ok", l, c, uri, text, "n=" + rows.size + " files=" + files)
+            lspSay("refs", if (rows.isEmpty()) "empty" else "ok", l, c, uri, text,
+                "n=" + rows.size + " files=" + files + (if (copies > 0) " copies=" + copies else ""))
             if (rows.isEmpty()) say("lsp.norefs", "No references")
             else showList(rows, "${rows.size} references" + (if (there.isEmpty()) "" else " in $files files"))
         }
