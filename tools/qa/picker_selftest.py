@@ -35,6 +35,11 @@ import tempfile
 
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "run_f01_f22.sh")
 INC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib", "dump.inc.sh")
+# THE FUNCTIONS THIS FIXTURE EXTRACTS NOW READ NODES THROUGH THE SHARED QUOTE-AWARE READER, so the fixture has to
+# carry it: run_f01_f22.sh sources lib/text_attrs.inc.sh at the top and fns.sh holds only the functions, so without
+# this line every tap in the walk dies on "text_attrs_center: command not found" and the suite reports fifteen
+# failures that are all the fixture missing a library.
+TEXT_ATTRS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib", "text_attrs.inc.sh")
 
 FUNCS = ["txt", "key", "ctrl", "tap_text", "tapt", "saf_name_re", "saf_scroll_tap", "saf_search_tap",
          "saf_reach", "chooser_answer", "saf_open", "saf_opened", "saf_open_row", "ck_text", "ck_drawer",
@@ -286,6 +291,17 @@ SCREENS = {
 }
 
 
+def before(acts, first, second):
+    """True only when BOTH actions are in the log and `first` came first.
+
+    THE ASSERTION MUST BE ABLE TO FAIL, NOT TO CRASH. This was `acts.index(a) < acts.index(b)`, and when the swipe never
+    happened the ValueError killed the whole self-test at that line - every case after it never ran, and the report was a
+    traceback rather than a named case. A test that dies reports less than a test that fails, and it reports it in a form
+    that reads as harness trouble rather than as a finding about the picker.
+    """
+    return first in acts and second in acts and acts.index(first) < acts.index(second)
+
+
 def run_case(tmp, name, body, screens, trans, scroll, fails=0):
     d = os.path.join(tmp, name)
     os.makedirs(os.path.join(d, "dev"), exist_ok=True)
@@ -303,6 +319,7 @@ def run_case(tmp, name, body, screens, trans, scroll, fails=0):
     script = "\n".join([
         "set -u",
         ". %s" % json.dumps(INC),
+        ". %s" % json.dumps(TEXT_ATTRS),
         ". %s" % json.dumps(os.path.join(tmp, "fns.sh")),
         "sleep() { :; }",
         "fresh() { adb shell am force-stop com.google.android.documentsui; }",
@@ -453,7 +470,7 @@ def main():
         cases.append(("a file below the fold is reached by scrolling and its tap lands", [
             ("rc 0", field(out, "RC") == "0"),
             ("the open landed", "action=open-big12" in acts),
-            ("a swipe came first", acts.index("swipe from=start next=filetop") < acts.index("action=open-big12")),
+            ("a swipe came first", before(acts, "swipe from=start next=filetop", "action=open-big12")),
         ], out, acts))
 
         long_scroll = {"start": {"next": "longlist"}, "longlist": {"counter": True}}
