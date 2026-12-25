@@ -447,9 +447,16 @@ def self_test():
     case('a bracket naming an id the index has no row for is a red, not a silence',
          any('ROW_INDEX.md has no row' in p for p in criterion_pairs('c [ZZ9-UNKNOWN]')[1]),
          criterion_pairs('c [ZZ9-UNKNOWN]'))
+    # THE CASE THAT NEVER RAN. It read `... == [...] if all(x in known_ids() for x in ('A1', 'B1')) else True`, and this
+    # tree's index has neither A1 nor B1, so the else branch passed the case without asking anything - a green that came
+    # from not having run, in the case whose whole subject is a population that got eaten. The ids are real ones now, and
+    # the parenthetical form is compared against the same call without it, so a parenthetical that swallowed the
+    # population would disagree with the control rather than with a list written down here.
+    plain_ids = declared_ids('DBG0-DBG1, HF4')
     case('a parenthetical holding a call does not eat the population',
-         declared_ids('A1-B1, HF4 (emitted through prow() wrapper, which the note explains)') ==
-         ['A1', 'B1', 'HF4'] if all(x in known_ids() for x in ('A1', 'B1')) else True)
+         plain_ids != [] and
+         declared_ids('DBG0-DBG1, HF4 (emitted through prow() wrapper, which the note explains)') == plain_ids,
+         plain_ids)
     print('step_map self-test: %d case(s) wrong' % fails)
     return 0 if fails == 0 else 1
 
