@@ -71,7 +71,7 @@ LCPID=$!
 CTRL=113; SHIFT=59
 ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
-key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
+key() { local _k="${K[$1]:-}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - the map holds ${#K[@]} keys (${!K[*]}); a key that expands to nothing presses nothing, so this is a harness fault and not a product one" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # A DUMP THAT IS PROVEN TO BE THIS ATTEMPT'S. uiautomator writes /sdcard/u.xml and fails without saying so when it cannot
@@ -186,7 +186,12 @@ wait_log() { local pat=$1 secs=${2:-25} end
     sleep 1
   done
   return 1; }
-declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [right]=22 [left]=21 [home]=122 [enter]=66)
+# THE SHARED MAP, THEN THIS SCRIPT'S OWN NAMED KEYS ADDED TO IT. This file declared its own map with the letters and four
+# named keys, and `key esc` - which the picker loop drives - pressed nothing because esc was in the shared map and not in
+# this one. Run 51757134828's job died there with exit 2 and wrote no row at all. A second map beside the shared one is the
+# defect; the named keys this script needs go into it instead.
+. "$(dirname "$0")/lib/keycodes.inc.sh"
+K[right]=22; K[left]=21; K[home]=122
 
 # THE CARET ASSERTION, READ FROM A FIELD THE STATUS BAR ACTUALLY WRITES. statusText() emits 'Ln N, Col M' and, when
 # there is a selection, how many characters it holds - never the word under the caret (that is on the app's op= line,
