@@ -105,7 +105,8 @@ key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map
 # and its stderr are kept on TXT_RC/TXT_ERR for the caller that has to tell them apart. The stderr still goes to the job
 # log as it always did; the capture is in addition to it, not instead of it.
 TXT_RC=0; TXT_ERR=""
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; TXT_ERR=$(adb shell "input text '$t'" 2>&1 >/dev/null); TXT_RC=$?; [ -n "$TXT_ERR" ] && printf '%s\n' "$TXT_ERR" >&2; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
+# text adb refused never reached the app, so nothing was typed: the caller must not read the screen as if it had
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; TXT_ERR=$(adb shell "input text '$t'" 2>&1 >/dev/null) || return $?; TXT_RC=$?; [ -n "$TXT_ERR" ] && printf '%s\n' "$TXT_ERR" >&2; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
 
 line()  { txt "$1"; key enter; }                                  # type and submit
 

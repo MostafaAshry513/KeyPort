@@ -43,7 +43,8 @@ alt()   { adb shell input keycombination $ALT ${K[$1]}; sleep 1; }
 # a keyevent adb refused means the key never reached the app: the caller must not read the screen as if it had
 key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k" || return $?; sleep 0.6; }
 grave() { adb shell input keycombination $CTRL 68; sleep 1; }   # Ctrl+` toggles the terminal
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+# text adb refused never reached the app, so nothing was typed: the caller must not read the screen as if it had
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'" || return $?; sleep 0.8; }
 line()  { txt "$1"; key enter; sleep 1; }
 # The soft keyboard stays up after typing in a palette and covers half the frame; BACK closes it and nothing
 # else while it is shown, so every frame and dump goes through hidekb (off until the app is up, see KBOK).

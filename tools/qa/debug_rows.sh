@@ -55,7 +55,8 @@ cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 # a keyevent adb refused means the key never reached the app: the caller must not read the screen as if it had
 key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k" || return $?; sleep 0.6; }
 fkey()  { $ADB shell input keyevent "$1"; sleep 1; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
+# text adb refused never reached the app, so nothing was typed: the caller must not read the screen as if it had
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'" || return $?; sleep 0.8; }
 line()  { txt "$1"; key enter; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }

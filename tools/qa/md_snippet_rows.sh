@@ -37,7 +37,8 @@ declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]} || return $?; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 key()   { adb shell input keyevent "${K[$1]}"; sleep 0.5; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.7; }
+# text adb refused never reached the app, so nothing was typed: the caller must not read the screen as if it had
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'" || return $?; sleep 0.7; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 # THE GUARD'S OWN HELPER: row_cells.inc.sh's row_guard_fail() calls alive(), and a driver without it makes bash answer 127.
 alive() { adb shell pidof "$PKG" >/dev/null 2>&1 || { sleep 2; adb shell pidof "$PKG" >/dev/null 2>&1; }; }

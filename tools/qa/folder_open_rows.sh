@@ -67,7 +67,8 @@ CTRL=113; SHIFT=59
 declare -A K=([a]=29 [b]=30 [e]=33 [o]=43 [up]=19 [down]=20 [left]=21 [right]=22 [enter]=66 [home]=122 [end]=123)
 ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]:-$1}; sleep 1; }
 cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]:-$1}; sleep 1; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
+# text adb refused never reached the app, so nothing was typed: the caller must not read the screen as if it had
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'" || return $?; sleep 0.8; }
 alive() { $ADB shell pidof $PKG >/dev/null || { sleep 2; $ADB shell pidof $PKG >/dev/null; }; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # THE TEXT READER IS THE LIBRARY'S, AND IT DECODES THE WAY THE SCREEN READS. This used to grep text="..." out of the dump

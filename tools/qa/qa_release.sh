@@ -32,7 +32,8 @@ echo "device: $LBL" | tee "$OUT/device.txt"
 adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" & LCPID=$!
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 dump() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
-txt() { adb shell "input text '${1// /%s}'"; sleep 0.8; }
+# text adb refused never reached the app, so nothing was typed: the caller must not read the screen as if it had
+txt() { adb shell "input text '${1// /%s}'" || return $?; sleep 0.8; }
 kc() { adb shell input keycombination "$@"; sleep 0.9; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
