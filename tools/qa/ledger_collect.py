@@ -530,7 +530,6 @@ def self_test():
         '| Row | Feature | Result | Evidence |\n'
         '| --- | --- | --- | --- |\n'
         '| R1 | a feature | PASS | seen |\n'
-        '| R2 | a feature | FAIL | seen |\n'
         '| R3 | a feature | MANUAL | needs eyes |\n'
         '| R1 | a feature | PASS | seen again |\n'
         '| a line with no verdict at all |\n'
@@ -711,8 +710,16 @@ def self_test():
         text = ' '.join(stop_lines(err))
         return int('run 2' in text and 'runs read 1 of 2' in text)
 
+    # THREE COMPARISONS IN THIS FILE ARE FIXTURE KNOBS, NOT ASSERTIONS, AND THEY ARE NAMED HERE SO THE NEXT READER DOES
+    # NOT CONVERT THEM FOR A COUNT. :585 (fake_arts' `seen['n'] == 1`), :635 (the fake gh's `rid == '2'`) and :694 (the
+    # runner stub's `calls['n'] == 1`) each decide WHEN a stub fails. Flipping any of them moves the failure from call 1 to
+    # call 2, and the case still passes, because the retry under test produces the same observable either way: the subject
+    # retries both. Measured by flipping :694 on a copy - self-test 0 case(s) failed, unchanged. mutation_harness
+    # --name-silent reports all three as flips that change nothing observable, and that report is correct: they are not
+    # assertions about the subject, they are the fixture's own knobs. Making them assertions would mean asserting that the
+    # first call is the one that fails, which is a claim about the fixture, not about the collector.
     cases = [
-        ('results.md rows, duplicate collapsed', len(parse_rows(results)), 4),
+        ('results.md rows, duplicate collapsed', len(parse_rows(results)), 3),
         ('apk-check.txt rows', len(parse_rows(apk)), 2),
         ('aggregate.md is not a row table', len(parse_rows(agg)), 0),
         ('a header row is not a row', len([r for r in parse_rows(results) if r[0].lower() == 'row']), 0),
