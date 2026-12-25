@@ -46,7 +46,7 @@ sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 # 2026-12-20. The shape is bigfile_rows.sh's: MANUAL with NO-SIGNAL: in front of the evidence, and a crash or a dead
 # app still makes it FAIL rather than an allowance.
    # stamp_provenance: the ledger names the build it measured, in its own words
-stamp_provenance || true
+provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null

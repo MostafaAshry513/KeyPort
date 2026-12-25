@@ -49,7 +49,7 @@ HERE=$(dirname "$0")
 . "$HERE/lib/ready.inc.sh"       # fresh(): the cold start
 . "$HERE/lib/screen.inc.sh"      # texts(): the screen reader the open arm reads the editor through
 . "$HERE/lib/keycodes.inc.sh"    # K[] and keycode_of(): the one keycode map
-stamp_provenance || true
+provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 $ADB wait-for-device
