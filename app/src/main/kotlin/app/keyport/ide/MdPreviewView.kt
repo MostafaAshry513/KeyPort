@@ -83,6 +83,13 @@ object MdPreviewView {
 
         fun home() { val s = state ?: return; scope?.launch { s.scrollToItem(0) } }
 
+        /** Move the pane so item [index] is at the top, the way home() and end() land. Clamped, so a stale index
+         *  from a document that shrank since the link was drawn cannot throw. */
+        fun jumpTo(index: Int) {
+            val s = state ?: return
+            scope?.launch { s.scrollToItem(index.coerceIn(0, (count - 1).coerceAtLeast(0))) }
+        }
+
         fun end() {
             val s = state ?: return
             val last = (count - 1).coerceAtLeast(0)

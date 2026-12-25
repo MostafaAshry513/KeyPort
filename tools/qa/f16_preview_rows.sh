@@ -71,10 +71,18 @@ fresh
 # position on a document that never fills a screen.
 printf '# Heading\n- item one\n\n    code line\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n[link](https://x.io)\n' > "$OUT/f16.md"
 { printf '# Long\n\n'; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24; do printf '## section %s\n\n' "$i"; done; } > "$OUT/f16long.md"
-echo "== fixtures on the host:"; ls -l "$OUT/f16.md" "$OUT/f16long.md" 2>&1
+# THE ANCHOR FIXTURE has a table of contents at the top and its target twenty sections down, with a paragraph under each
+# heading so the two cannot both be on one screen. A jump that does nothing and a jump that works are therefore told
+# apart by what is on screen afterwards, not by whether the pane moved at all.
+{ printf '# Contents\n\n[jump to twenty](#section-20)\n\n'
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24; do
+    printf '## section %s\n\nbody of section %s, one line of prose so the heading above it is not the whole screen.\n\n' "$i" "$i"
+  done; } > "$OUT/f16anchor.md"
+echo "== fixtures on the host:"; ls -l "$OUT/f16.md" "$OUT/f16long.md" "$OUT/f16anchor.md" 2>&1
 adb shell mkdir -p /sdcard/Documents/kpproj
 adb push "$OUT/f16.md" /sdcard/Documents/kpproj/f16.md >/dev/null
 adb push "$OUT/f16long.md" /sdcard/Documents/kpproj/f16long.md >/dev/null
+adb push "$OUT/f16anchor.md" /sdcard/Documents/kpproj/f16anchor.md >/dev/null
 DEV_MD=$(adb shell "wc -c < /sdcard/Documents/kpproj/f16.md 2>/dev/null" | tr -dc '0-9'); DEV_MD=${DEV_MD:-0}
 DEV_LONG=$(adb shell "wc -c < /sdcard/Documents/kpproj/f16long.md 2>/dev/null" | tr -dc '0-9'); DEV_LONG=${DEV_LONG:-0}
 res F16-PREVIEW-FIXTURE "precondition, read from the device: f16.md is $DEV_MD bytes there and f16long.md is $DEV_LONG, so the rows below have a file to open" $([ "$DEV_MD" -gt 0 ] && [ "$DEV_LONG" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "see the ls output in this run's log"
@@ -169,6 +177,34 @@ cshift v; sleep 4; shot f16-scroll-reopen; texts f16-scroll-reopen >/dev/null
 AGAIN1=$(grep -o 'text="[^"]*section 1' "$OUT/f16-scroll-reopen.xml" | wc -l)
 AGAINLATE=$(grep -o -E 'text="[^"]*section (1[0-9]|2[0-4])' "$OUT/f16-scroll-reopen.xml" | wc -l)
 res F16-PREVIEW-SCROLL "the pane reopens where the reader left it: 'section 1' is on screen at the top ($TOP1), gone after three pages ($MID1) with a later heading in its place ($MIDLATE), and still gone after Esc and Ctrl+Shift+V ($AGAIN1) with the later heading still there ($AGAINLATE). The first three numbers are the control: a reader that cannot see a heading, or a pane that did not scroll, cannot satisfy them" $([ "$TOP1" -ge 1 ] && [ "$MID1" -eq 0 ] && [ "$MIDLATE" -ge 1 ] && [ "$AGAIN1" -eq 0 ] && [ "$AGAINLATE" -ge 1 ] && echo 1 || echo 0) "top: f16-scroll-top.png; after three pages: f16-scroll-mid.png; after reopen: f16-scroll-reopen.png"
+fi
+
+# A TABLE OF CONTENTS IS A LIST OF THESE. Before this row a tap on `[jump to twenty](#section-20)` said "This document,
+# near #section-20" and left the reader at the top: MainActivity's MdLinkTarget.Anchor branch was a toast, so every
+# README's contents links did nothing. The fixture puts the link at the top and its target twenty sections down with a
+# paragraph under each heading, so the row cannot pass on a pane that was already at the bottom or on a tap that landed
+# on prose: the control reads the top of the document AND the absence of the target, then the tap is aimed at the link's
+# own node, and the reading afterwards is the target heading on screen with the top of the document gone.
+ANCH=0; open_md 'f16anchor\.md' 'jump to twenty' && ANCH=1
+LANG_ANCH=$(editor_lang ed)
+if [ "$ANCH" != 1 ] || [ "$LANG_ANCH" != "Markdown" ]; then
+  resn F16-PREVIEW-ANCHOR "a link to a heading in the same document moves the pane to that heading" "f16anchor.md did not open as a markdown buffer (opened=$ANCH, status line '$LANG_ANCH'), so no pane was measured. Not a product finding - see F16-PREVIEW-FIXTURE and F16-PREVIEW-FILE"
+else
+cshift v; sleep 4; shot f16-anchor-top; texts f16-anchor-top >/dev/null
+A_TOP1=$(grep -o 'text="[^"]*section 1"' "$OUT/f16-anchor-top.xml" | wc -l)
+A_LATE=$(grep -o -E 'text="[^"]*section 2[0-4]"' "$OUT/f16-anchor-top.xml" | wc -l)
+A_LINK=$(grep -o 'text="[^"]*jump to twenty' "$OUT/f16-anchor-top.xml" | wc -l)
+A_XY=$(text_attrs_tap "$OUT/f16-anchor-top.xml" 'jump to twenty' || true)
+if [ -z "$A_XY" ]; then
+  resn F16-PREVIEW-ANCHOR "a link to a heading in the same document moves the pane to that heading" "the pane drew no node carrying 'jump to twenty' (link nodes $A_LINK, top-of-document heading $A_TOP1, target heading $A_LATE), so there was nothing to tap. A pane that drew the link as raw markdown would fail the preview rows above first"
+else
+adb shell input tap $A_XY; sleep 2
+shot f16-anchor-after; texts f16-anchor-after >/dev/null
+A_AFTER_LATE=$(grep -o -E 'text="[^"]*section 2[0-4]"' "$OUT/f16-anchor-after.xml" | wc -l)
+A_AFTER_TOP1=$(grep -o 'text="[^"]*section 1"' "$OUT/f16-anchor-after.xml" | wc -l)
+A_AFTER_RAW=$(grep -o 'text="[^"]*# Contents' "$OUT/f16-anchor-after.xml" | wc -l)
+res F16-PREVIEW-ANCHOR "a link to a heading in the same document moves the pane to that heading: before the tap the pane is at the top ('section 1' on screen $A_TOP1, no 'section 2x' heading $A_LATE, the link's own node $A_LINK) and after tapping it at ($A_XY) a heading from section 20-24 is on screen ($A_AFTER_LATE) and 'section 1' is gone ($A_AFTER_TOP1). The pane stayed open - the raw '# Contents' line is still absent from the dump ($A_AFTER_RAW, expect 0), so this is a jump inside the pane and not Esc back to the editor" $([ "$A_TOP1" -ge 1 ] && [ "$A_LATE" -eq 0 ] && [ "$A_LINK" -ge 1 ] && [ "$A_AFTER_LATE" -ge 1 ] && [ "$A_AFTER_TOP1" -eq 0 ] && [ "$A_AFTER_RAW" -eq 0 ] && echo 1 || echo 0) "before: f16-anchor-top.png; after the tap: f16-anchor-after.png"
+fi
 fi
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
