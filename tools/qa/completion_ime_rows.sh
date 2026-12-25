@@ -637,7 +637,8 @@ elif [ "$SIG_KP" -eq 0 ] || [ ! -s "$OUT/accept-py-sig-window.txt" ]; then
 elif [ -z "$SIG_LINE" ]; then
   resn ACCEPT-PY-SIG-ROOT "$SIG_SUBJ" "no 'sig: jedi fallback' line in the window, so the bar was answered by a language server or never asked: the last context line reads '${SIG_CTX:-none}', and a server's answer and a caret outside a call both leave the bar empty, so this is NO-SIGNAL and not a verdict"
 else
-  res ACCEPT-PY-SIG-ROOT "$SIG_SUBJ: the fallback line carries the signature of the project's own module - greet(name, punct=\"!\") - which jedi answers only when it is told the root" "$(printf '%s' "$SIG_LINE" | grep -q 'greet(name' && echo 1 || echo 0)" "fallback line: $SIG_LINE; context: ${SIG_CTX:-none}; accept-py-sig-window.txt accept-py-sig-root.png"
+  SIG_OK=$(printf '%s' "$SIG_LINE" | grep -q 'greet(name' && echo 1 || echo 0)
+  res ACCEPT-PY-SIG-ROOT "$SIG_SUBJ: the fallback line carries the signature of the project's own module - greet(name, punct=\"!\") - which jedi answers only when it is told the root" "$SIG_OK" "fallback line: $SIG_LINE; context: ${SIG_CTX:-none}; accept-py-sig-window.txt accept-py-sig-root.png"
 fi
 
 # ---- ACCEPT-PY-SIG-PATH: A MODULE BESIDE THE FILE, WHICH THE ROOT CANNOT REACH ----
