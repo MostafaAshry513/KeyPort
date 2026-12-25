@@ -179,10 +179,15 @@ def selftest():
     import subprocess
     import tempfile
     src = open(os.path.join(QA, 'lib', 'keycodes.inc.sh'), encoding='utf-8').read()
-    if '    right) printf' not in src:
-        print('selftest: the map has no right arm to remove - the selftest cannot run')
+    # SABOTAGE THE THING THAT DECIDES THE ANSWER, NOT THE THING NEAREST TO IT. This case used to remove only keycode_of's
+    # `right` arm, and that was the whole answer until the array learned the name too: with [right]=22 in K, a map missing
+    # the arm still answers right through the fallback, so the checker stayed green and this case - the only thing asserting
+    # that the checker can fail at all - reported FAILED on a correct tree. The map now carries the name in two places, so
+    # the sabotage removes both; a case that removes one of them is measuring the other one.
+    if '    right) printf' not in src or '[right]=22' not in src:
+        print('selftest: the map does not answer right in both places this case sabotages - the selftest cannot run')
         return 1
-    broken = src.replace('    right) printf', '    # right) printf')
+    broken = src.replace('    right) printf', '    # right) printf').replace('[right]=22 ', '')
     with tempfile.NamedTemporaryFile('w', suffix='.sh', delete=False) as fh:
         fh.write(broken)
         path = fh.name
@@ -191,9 +196,9 @@ def selftest():
     os.unlink(path)
     named = any(line.strip().startswith('RED  right') for line in out.stdout.splitlines())
     if out.returncode == 1 and named:
-        print('selftest: passed - with the right arm removed the checker reds and names right')
+        print('selftest: passed - with right removed from both the arm and the array the checker reds and names right')
         return 0
-    print('selftest: FAILED - the checker stayed green on a map missing right')
+    print('selftest: FAILED - the checker stayed green on a map that cannot answer right at all')
     print(out.stdout[-800:])
     return 1
 

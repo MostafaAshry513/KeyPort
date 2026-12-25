@@ -209,6 +209,23 @@ def extract_functions(path, names):
     k = re.search(r"^declare -A K=\(.*?\)$", src, re.M | re.S)
     if k:
         out.append(k.group(0))
+    else:
+        # A LEG THAT SOURCES THE SHARED MAP NO LONGER CARRIES IT, and this harness read the map out of the leg's own text:
+        # once run_f01_f22.sh began sourcing lib/keycodes.inc.sh the regex found nothing, the extracted functions ran with
+        # an EMPTY map, ${K[down]} expanded to nothing, the walk sent no key, and the case died on a missing act. The map is
+        # read from the library when the file does not carry one, and keycode_of with it, because the extracted functions
+        # call it too. The map itself is unchanged - up 19, down 20, left 21, right 22, enter 66, home 122, end 123.
+        lib = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib', 'keycodes.inc.sh')
+        lsrc = open(lib, encoding='utf-8').read()
+        lk = re.search(r"^declare -A K=\(.*?\)$", lsrc, re.M | re.S)
+        if not lk:
+            raise SystemExit('picker_selftest: neither %s nor lib/keycodes.inc.sh carries a declare -A K, so the extracted '
+                             'functions would run with an empty map and send no key at all' % path)
+        out.append(lk.group(0))
+        if 'keycode_of' in src:
+            ko = re.search(r"^keycode_of\(\)\s*\{.*?^\}", lsrc, re.M | re.S)
+            if ko:
+                out.append(ko.group(0))
     return "\n".join(out) + "\n"
 
 
@@ -284,6 +301,18 @@ SCREENS = {
                + node("Just once", 200, 1800, 700, 1860) + node("Always", 720, 1800, 1000, 1860)
                + "</node></hierarchy>",
 }
+
+
+def came_first(acts, first, second):
+    """Whether `first` was logged before `second`, and False when either is absent.
+
+    .index() ON A LIST THAT MAY NOT CONTAIN THE STRING RAISES, so a case built on it fails as a traceback rather than as a
+    named assertion - the one shape a reader cannot act on. This returns False when either act is missing, and the case's
+    own name then says which one the walk did not produce.
+    """
+    if first not in acts or second not in acts:
+        return False
+    return acts.index(first) < acts.index(second)
 
 
 def run_case(tmp, name, body, screens, trans, scroll, fails=0):
@@ -450,10 +479,12 @@ def main():
         file_scroll = {"start": {"next": "filetop"}, "filetop": {"next": "filebot"}}
         file_trans = [{"screen": "filebot", "text": "big12.txt", "next": "app12", "action": "open-big12"}]
         out, acts = run_case(tmp, "file_below_fold", file_body, SCREENS, file_trans, file_scroll)
-        cases.append(("a file below the fold is reached by scrolling and its tap lands", [
+        _miss = [a for a in ("swipe from=start next=filetop", "action=open-big12") if a not in acts]
+        cases.append(("a file below the fold is reached by scrolling and its tap lands"
+                      + ("" if not _miss else " (the walk did not produce: %s)" % ", ".join(_miss)), [
             ("rc 0", field(out, "RC") == "0"),
             ("the open landed", "action=open-big12" in acts),
-            ("a swipe came first", acts.index("swipe from=start next=filetop") < acts.index("action=open-big12")),
+            ("a swipe came first", came_first(acts, "swipe from=start next=filetop", "action=open-big12")),
         ], out, acts))
 
         long_scroll = {"start": {"next": "longlist"}, "longlist": {"counter": True}}
