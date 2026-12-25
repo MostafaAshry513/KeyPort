@@ -59,7 +59,13 @@ object SymbolOutline {
     )
 
     fun languageFor(fileName: String): String? {
-        val n = fileName.substringAfterLast('/').lowercase()
+        val raw = fileName.substringAfterLast('/')
+        val n = raw.lowercase()
+        // A DOTENV FILE'S ENVIRONMENT IS NOT ITS EXTENSION. `.env.production.local` ends in ".local" and `.env.local`
+        // in ".local" too, so the extension switch below answered nothing for the files the colouring now treats as
+        // shell: the same file was coloured and had no outline, which is the state the Ruby grammar was in before
+        // this file learned "rb". The name rule is asked here rather than copied, so the two cannot drift.
+        if (raw == ".env" || DotenvName.scope(raw) != null) return "env"
         if (n == "dockerfile" || n.startsWith("dockerfile.") || n == "containerfile") return "docker"
         return when (n.substringAfterLast('.', "")) {
             "kt", "kts" -> "kotlin"; "java" -> "java"
@@ -69,6 +75,7 @@ object SymbolOutline {
             "sh", "bash", "zsh" -> "shell"; "sql" -> "sql"
             "py", "pyi", "pyw" -> "python"; "rb" -> "ruby"
             "md", "markdown" -> "markdown"; "yaml", "yml" -> "yaml"; "toml" -> "toml"
+            "ini", "cfg", "conf", "env" -> "ini"
             else -> null
         }
     }
@@ -81,6 +88,7 @@ object SymbolOutline {
             "python" -> python(lines, maxSymbols)
             "yaml" -> topKeys(lines, "^([A-Za-z0-9_.\"'-]+)\\s*:", "key")
             "toml" -> toml(lines)
+            "ini", "env" -> ini(lines)
             else -> generic(lines, when (lang) {
                 "kotlin" -> kotlin; "java" -> java; "js" -> js; "go" -> go; "rust" -> rust
                 "c" -> c; "shell" -> shell; "sql" -> sql; "ruby" -> ruby; else -> docker
@@ -162,6 +170,25 @@ object SymbolOutline {
     private fun topKeys(lines: List<String>, re: String, kind: String): List<Symbol> {
         val r = Regex(re)
         return lines.mapIndexedNotNull { i, l -> if (l.startsWith("#")) null else r.find(l)?.let { Symbol(it.groupValues[1].trim('"', '\''), kind, i) } }
+    }
+
+    /**
+     * INI AND DOTENV: sections and the keys under them, in file order.
+     *
+     * These files are coloured as TOML (see Syntax.scopeFor) because INI is TOML's ancestor and a dotenv file is
+     * assignments with # comments - but the TOML outline lists only [tables], and a dotenv file has none, so the
+     * breadcrumb for the one file a deploy's values live in was empty. The keys are what a reader is looking for, and
+     * in an INI file the sections are too; `;` comments are INI's as well as `#`, and a commented key is not a symbol.
+     */
+    private fun ini(lines: List<String>): List<Symbol> {
+        val sec = Regex("^\\s*\\[{1,2}\\s*([^\\]]+?)\\s*\\]{1,2}\\s*$")
+        val key = Regex("^\\s*([A-Za-z_][A-Za-z0-9_.]*)\\s*=")
+        return lines.mapIndexedNotNull { i, l ->
+            val t = l.trimStart()
+            if (t.startsWith("#") || t.startsWith(";")) null
+            else sec.find(l)?.let { Symbol(it.groupValues[1], "table", i, 0) }
+                ?: key.find(l)?.let { Symbol(it.groupValues[1], "key", i, 1) }
+        }
     }
 
     private fun toml(lines: List<String>): List<Symbol> {
