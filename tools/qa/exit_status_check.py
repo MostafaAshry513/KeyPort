@@ -30,6 +30,20 @@ WHAT IT REPORTS AND DOES NOT RED ON, AND WHY THAT IS NOT A HOLE
     not a verdict - the `tapt` that started this file propagates correctly through `|| return $?`, and reading only
     its last line would have called it a defect.
 
+WHAT THIS FILE TAUGHT ITS OWN AUTHOR, WRITTEN DOWN BECAUSE IT COST A DAY
+    In this tree, a regex over row scripts is a way to FIND CANDIDATES, never a way to COUNT A POPULATION. The table
+    below was produced by one, and the number it produced was wrong four times in one afternoon: 220 helpers became 163
+    when a one-line definition stopped counting as its own caller; 37 rows that could not notice a lost text injection
+    became 9 became 5 became 1 as they were read, because `rowdump` is a screen read the pattern did not know and
+    `gitcmd_amend_ok "$SUBJ" "$MSG"` compares the typed text through a variable rather than a literal; and a bucket
+    claimed safe because "the caller distinguishes the failure" turned out to be mostly callers that ignore it or
+    swallow it with `|| true`. Every one of those numbers was shippable and every one was wrong.
+
+    So: read the sample before acting on a count, treat a swallow (`|| true`, `|| :`, `|| ok=1`) as NOT using the
+    status, do not count a comment as a call site, and know the wrappers before believing a row does not read the
+    screen. A reader that does not know the tree invents defects, and an invented defect is the same failure as a
+    check that cannot fail, pointing the other way.
+
 USAGE
     python3 tools/qa/exit_status_check.py            the two shapes (red) and the table (reported)
     python3 tools/qa/exit_status_check.py --self-test  proves both directions on files it writes
