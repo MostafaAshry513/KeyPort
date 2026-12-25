@@ -151,7 +151,8 @@ object MdPreviewView {
                 onJump: ((line: Int) -> Unit)? = null,
                 onCopyCode: ((blockId: Int) -> Unit)? = null,
                 findActive: Boolean = false, findQuery: String = "", findPos: Int = -1,
-                outlineActive: Boolean = false, outlineSel: Int = 0) {
+                outlineActive: Boolean = false, outlineSel: Int = 0,
+                linkSel: Int = -1, linkTargets: List<String> = emptyList()) {
         val state = rememberLazyListState(initialFirstVisibleItemIndex = controller.startIndex)
         val scope = rememberCoroutineScope()
         SideEffect { controller.attach(state, scope, display.items.size) }
@@ -192,6 +193,14 @@ object MdPreviewView {
             if (sticky.isNotEmpty()) {
                 Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Pal.panel).padding(horizontal = 10.dp, vertical = 3.dp)) {
                     Text(sticky, color = Pal.text2, fontSize = 12.sp, maxLines = 1)
+                }
+            }
+            // THE LINK BAR: the pane's links are clickable by touch only, and this app is keyboard first. It sits at the
+            // bottom and names the address Enter will open, so the reader is never guessing what a key will do.
+            if (linkSel >= 0 && linkTargets.isNotEmpty()) {
+                val at = linkSel.coerceIn(0, linkTargets.size - 1)
+                Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Pal.panel).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    Text("Link " + (at + 1) + "/" + linkTargets.size + "  " + linkTargets[at], color = Pal.text2, fontSize = 13.sp, maxLines = 1)
                 }
             }
             // THE OUTLINE: every heading in the document, so a section thousands of lines down is one key away. It is

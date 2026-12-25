@@ -414,6 +414,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
 
     /** the pane's outline: whether it is open, and which heading is highlighted (an index into MdOutline.headings) */
     private var previewOutline by mutableStateOf(false)
+    /** the pane's link bar: -1 when closed, else the index into the links Enter would open */
+    private var previewLinkSel by mutableStateOf(-1)
+
+    /** The links the pane draws, in document order. */
+    private fun previewLinks(): List<String> = preview?.let { MdPaneLinks.of(it.items) } ?: emptyList()
     private var previewOutlineSel by mutableStateOf(0)
 
     /** The document's headings, in order, for the outline. */
@@ -442,6 +447,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         previewQuery = ""
         previewOutline = false
         previewOutlineSel = 0
+        previewLinkSel = -1
         previewDoc?.let { previewTop[previewKey(it)] = previewCtl.top() }
         preview = null
         previewLoader.cancel()
@@ -2222,7 +2228,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                       }
                     }
 
-                    preview?.let { MdPreviewView.Preview(it, previewCtl, onClose = { closePreview() }, onOpenLink = { url -> openMarkdownLink(url) }, onToggle = { line, checked -> togglePreviewTask(line, checked) }, onJump = { line -> jumpToSource(line) }, onCopyCode = { id -> copyCodeBlock(id) }, findActive = previewFind, findQuery = previewQuery, findPos = previewFindPos, outlineActive = previewOutline, outlineSel = previewOutlineSel) }
+                    preview?.let { MdPreviewView.Preview(it, previewCtl, onClose = { closePreview() }, onOpenLink = { url -> openMarkdownLink(url) }, onToggle = { line, checked -> togglePreviewTask(line, checked) }, onJump = { line -> jumpToSource(line) }, onCopyCode = { id -> copyCodeBlock(id) }, findActive = previewFind, findQuery = previewQuery, findPos = previewFindPos, outlineActive = previewOutline, outlineSel = previewOutlineSel, linkSel = previewLinkSel, linkTargets = previewLinks()) }
                     bigViewer?.let { BigViewer.Content(it) { bigViewer = null } }
                     diffView?.let { DiffView.Content(it) { diffView = null } }
                     if (openMenu != null) MenuDropdown()
@@ -2909,6 +2915,33 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 !previewFind) {
                 previewOutline = !previewOutline
                 previewOutlineSel = 0
+                return true
+            }
+            // ALT+L WALKS THE PANE'S LINKS FROM THE KEYBOARD. A link in the pane is clickable by touch only, which leaves
+            // a keyboard-first app with no way to follow a README's links. The bar names the address Enter opens, so the
+            // key never does something the reader cannot see coming.
+            if (previewLinkSel >= 0 && event.action == KeyEvent.ACTION_DOWN) {
+                val links = previewLinks()
+                when (event.keyCode) {
+                    KeyEvent.KEYCODE_ESCAPE -> { previewLinkSel = -1; return true }
+                    KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_TAB -> {
+                        if (links.isNotEmpty()) previewLinkSel = (previewLinkSel + 1) % links.size
+                        return true
+                    }
+                    KeyEvent.KEYCODE_DPAD_UP -> {
+                        if (links.isNotEmpty()) previewLinkSel = (previewLinkSel - 1 + links.size) % links.size
+                        return true
+                    }
+                    KeyEvent.KEYCODE_ENTER -> {
+                        links.getOrNull(previewLinkSel)?.let { openMarkdownLink(it) }
+                        previewLinkSel = -1
+                        return true
+                    }
+                }
+            }
+            if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_L && event.isAltPressed &&
+                !previewFind && !previewOutline) {
+                previewLinkSel = if (previewLinkSel >= 0) -1 else 0
                 return true
             }
             if (previewFind && event.action == KeyEvent.ACTION_DOWN) {

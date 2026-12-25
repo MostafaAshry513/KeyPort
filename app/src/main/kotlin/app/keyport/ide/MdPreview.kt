@@ -285,6 +285,28 @@ object MdFind {
  * The document's headings, in order, for the pane's outline: a long README on a phone has no other way to reach a
  * section that is thousands of lines away, because a tap only jumps to a heading the reader can already see.
  */
+/**
+ * The links the pane draws, in document order, for a reader on a keyboard: a link in the pane is clickable only by
+ * touch, which leaves the app's own promise - keyboard first - unmet on the one surface where a README's links live.
+ */
+object MdPaneLinks {
+
+    /** Distinct link targets in the order they appear, so stepping through them walks the document. */
+    fun of(items: List<MdItem>): List<String> {
+        val out = LinkedHashSet<String>()
+        fun take(pieces: List<MdPiece>) { for (p in pieces) p.link?.let { if (it.isNotBlank()) out.add(it) } }
+        for (it in items) when (it) {
+            is MdItem.Heading -> take(it.pieces)
+            is MdItem.Para -> take(it.pieces)
+            is MdItem.Bullet -> take(it.pieces)
+            is MdItem.Checkbox -> take(it.pieces)
+            is MdItem.TableRow -> it.cells.forEach { c -> take(c) }
+            else -> {}
+        }
+        return out.toList()
+    }
+}
+
 object MdOutline {
 
     /** Indices into [items] of every heading, in document order. */
