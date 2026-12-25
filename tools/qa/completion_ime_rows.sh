@@ -682,7 +682,16 @@ fi
 if [ "${JEDI_PATH_OFF:-0}" = 1 ]; then
   C_PATH=$(grep -c '^| ACCEPT-PY-SIG-PATH | .*| FAIL |' "$OUT/results.md" 2>/dev/null || true)
   C_ROOT=$(grep -c '^| ACCEPT-PY-SIG-ROOT | .*| PASS |' "$OUT/results.md" 2>/dev/null || true)
-  res ACCEPT-PY-SIG-CTRL "control build (the file's real path is not passed, the root still is): the row aimed at by jedi-path-off.patch goes red and the root's row stays green, which is what makes the mutation narrow enough to mean something" "$([ "${C_PATH:-0}" -ge 1 ] && [ "${C_ROOT:-0}" -ge 1 ] && echo 1 || echo 0)" "ACCEPT-PY-SIG-PATH FAIL cells: ${C_PATH:-0} (expect >= 1); ACCEPT-PY-SIG-ROOT PASS cells: ${C_ROOT:-0} (expect >= 1); a NO-SIGNAL in either row is not counted here and is the row's own cell's business"
+  # A ROW THAT COULD NOT MEASURE IS NOT A MUTATION THAT MISSED. If the aimed row abstained - the file never opened, the
+  # window carried no KeyPort line - this cell has no reading of the mutation either, and a FAIL here would blame
+  # comment-off.patch's sibling for the harness. It abstains naming the reason instead, which is the difference between
+  # "the mutation did not red its row" and "nobody looked".
+  C_NS=$(grep -c '^| ACCEPT-PY-SIG-PATH | .*| NO-SIGNAL |' "$OUT/results.md" 2>/dev/null || true)
+  if [ "${C_NS:-0}" -ge 1 ]; then
+    resn ACCEPT-PY-SIG-CTRL "control build (the file's real path is not passed, the root still is): the row aimed at by jedi-path-off.patch goes red and the root's row stays green" "the aimed row ABSTAINED on this build (${C_NS:-0} NO-SIGNAL cell(s)), so the mutation has no reading here: see ACCEPT-PY-SIG-PATH's own cell for what could not be established"
+  else
+    res ACCEPT-PY-SIG-CTRL "control build (the file's real path is not passed, the root still is): the row aimed at by jedi-path-off.patch goes red and the root's row stays green, which is what makes the mutation narrow enough to mean something" "$([ "${C_PATH:-0}" -ge 1 ] && [ "${C_ROOT:-0}" -ge 1 ] && echo 1 || echo 0)" "ACCEPT-PY-SIG-PATH FAIL cells: ${C_PATH:-0} (expect >= 1); ACCEPT-PY-SIG-ROOT PASS cells: ${C_ROOT:-0} (expect >= 1); a NO-SIGNAL in either row is not counted here and is the row's own cell's business"
+  fi
 fi
 
 # ---- ACCEPT-DOTENV-SCOPE: A DOTENV FILE NAMED FOR ITS ENVIRONMENT IS COLOURED AS SHELL ----
@@ -766,7 +775,13 @@ if [ "${FUZZY_RANK_OFF:-0}" = 1 ]; then
   # mutation reached a mechanism it was not aimed at.
   PR_RANK=$(grep -c '^| ACCEPT-PALETTE-RANK | .*| FAIL |' "$OUT/results.md" 2>/dev/null || true)
   PR_FUZZY=$(grep -c '^| ACCEPT-PY-FUZZY | .*| PASS |' "$OUT/results.md" 2>/dev/null || true)
-  res ACCEPT-PALETTE-RANK-CTRL "control build (the scorer ranks by length): the row aimed at by fuzzy-rank-by-length.patch goes red and the jedi fuzzy row stays green" "$([ "${PR_RANK:-0}" -ge 1 ] && [ "${PR_FUZZY:-0}" -ge 1 ] && echo 1 || echo 0)" "ACCEPT-PALETTE-RANK FAIL cells: ${PR_RANK:-0} (expect >= 1); ACCEPT-PY-FUZZY PASS cells: ${PR_FUZZY:-0} (expect >= 1)"
+  # THE SAME RULE AS THE SIGNATURE CELL ABOVE: an abstaining row leaves the mutation unread.
+  PR_NS=$(grep -c '^| ACCEPT-PALETTE-RANK | .*| NO-SIGNAL |' "$OUT/results.md" 2>/dev/null || true)
+  if [ "${PR_NS:-0}" -ge 1 ]; then
+    resn ACCEPT-PALETTE-RANK-CTRL "control build (the scorer ranks by length): the row aimed at by fuzzy-rank-by-length.patch goes red and the jedi fuzzy row stays green" "the aimed row ABSTAINED on this build (${PR_NS:-0} NO-SIGNAL cell(s)) - the palette or the query never landed - so the mutation has no reading here: see ACCEPT-PALETTE-RANK's own cell"
+  else
+    res ACCEPT-PALETTE-RANK-CTRL "control build (the scorer ranks by length): the row aimed at by fuzzy-rank-by-length.patch goes red and the jedi fuzzy row stays green" "$([ "${PR_RANK:-0}" -ge 1 ] && [ "${PR_FUZZY:-0}" -ge 1 ] && echo 1 || echo 0)" "ACCEPT-PALETTE-RANK FAIL cells: ${PR_RANK:-0} (expect >= 1); ACCEPT-PY-FUZZY PASS cells: ${PR_FUZZY:-0} (expect >= 1)"
+  fi
 fi
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
