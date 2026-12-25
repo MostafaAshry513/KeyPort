@@ -86,6 +86,14 @@ abstain_the_rest() {
     grep -q "| $r |" "$OUT/results.md" 2>/dev/null && continue
     resn "$r" "the claim this cell makes about the product" "the script ended (exit $code) before this cell ran, so it has no reading: nothing was measured for it and the absence of a row here is not a pass"
   done
+  # A LEDGER WITH NO ROW IS A DEFECT, NOT A RESULT. Run 25 Dec's first device reading produced exactly that: the header,
+  # the provenance line and nothing else, exit 0 - a reader could not tell a leg that measured nothing from a leg that
+  # never ran. If no cell above wrote anything, the ledger now says so in one row instead of ending in silence.
+  local rows
+  rows=$(grep -c '^| ' "$OUT/results.md" 2>/dev/null || echo 0)
+  if [ "${rows:-0}" -le 2 ]; then
+    printf '| LEDGER | this leg wrote a row for at least one cell | NO-SIGNAL | the script ended (exit %s) with a ledger holding the header and the provenance line and no row at all, so nothing in it is a reading of the product |\n' "$code" >> "$OUT/results.md"
+  fi
 }
 trap 'exit 143' TERM
 trap 'exit 130' INT
@@ -99,9 +107,29 @@ $ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 
 CTRL=113; SHIFT=59
-ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]}; sleep 1; }
-cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
-key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
+# AN INPUT CALL THAT ERRORED IS NOT A KEYSTROKE THAT DID NOTHING. `input keyevent` with no argument prints "Argument
+# expected after keyevent" and exits non-zero, and `input keycombination` refuses a single code - but these helpers used to
+# throw away adb's status and its message, so a leg could PASS on an input that never parsed. Run 25 Dec's first device
+# reading did exactly that: F14-HIGHLIGHT PASSed while an adb input call inside the leg had errored. Every call below now
+# keeps both the status and the text, and a refusal is a harness fault that stops the leg (exit 2, which the EXIT trap
+# turns into abstention rows) instead of a verdict about a screen this run never drove.
+adb_input() { # adb_input <label> <input words...>
+  local label=$1; shift
+  local out st
+  out=$("$ADB" shell "$@" 2>&1); st=$?
+  if [ "$st" -ne 0 ]; then
+    echo "harness: the input call for '$label' did not parse - adb exited $st saying '${out:-nothing}'; an input call that errored is not a keystroke that did nothing, so this leg stops instead of judging a screen it never drove" >&2
+    exit 2
+  fi
+  case "$out" in
+    *"Argument expected"*|*"requires at least"*|*"Unknown command"*|*"Exception"*|*"Error:"*)
+      echo "harness: the input call for '$label' was refused: adb said '${out}'; that is not a keystroke that did nothing, so this leg stops instead of judging a screen it never drove" >&2
+      exit 2 ;;
+  esac
+}
+ctrl()  { local k; k=$(keycode_of "$1") || { echo "harness: ctrl() cannot resolve the chord's final key '$1' - keycode_of knows ${#K[@]} names and none is that; a chord this cannot name is a refusal, not a no-op" >&2; exit 2; }; adb_input "ctrl $1" input keycombination "$CTRL" "$k"; sleep 1; }
+cshift(){ local k; k=$(keycode_of "$1") || { echo "harness: cshift() cannot resolve the chord's final key '$1' - keycode_of knows ${#K[@]} names and none is that; a chord this cannot name is a refusal, not a no-op" >&2; exit 2; }; adb_input "cshift $1" input keycombination "$CTRL" "$SHIFT" "$k"; sleep 1; }
+key()   { local _k; _k=$(keycode_of "$1") || { echo "harness: key() cannot resolve '$1' - keycode_of knows ${#K[@]} names and none is that; a key that resolves to nothing presses nothing" >&2; exit 2; }; adb_input "key $1" input keyevent "$_k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # A DUMP THAT IS PROVEN TO BE THIS ATTEMPT'S. uiautomator writes /sdcard/u.xml and fails without saying so when it cannot
@@ -219,8 +247,8 @@ goto_greet() {
   # `input keycombination` REFUSES ONE KEYCODE ("requires at least 2 keycodes"), so a single move is a keyevent.
   # Written as keycombination this loop threw on every iteration and the caret never left column 1, which is the
   # `Ln 3, Col 1 (5 selected)` the status bar reported while the row waited for column 7.
-  for i in 1 2 3 4 5 6; do $ADB shell input keyevent ${K[right]}; sleep 0.2; done
-  for i in 1 2 3 4 5; do $ADB shell input keycombination $SHIFT ${K[right]}; sleep 0.3; done
+  for i in 1 2 3 4 5 6; do adb_input "right" input keyevent "$(keycode_of right)"; sleep 0.2; done
+  for i in 1 2 3 4 5; do adb_input "shift right" input keycombination "$SHIFT" "$(keycode_of right)"; sleep 0.3; done
 }
 
 # THE APP'S OWN ANSWER, READ BEFORE ANYTHING IS TYPED. statusText() writes the line, the column and, when there is a
@@ -440,7 +468,7 @@ fi
 pull lib.py ctl-lib-before.py; pull other.py ctl-other-before.py; pull app.py ctl-app-before.py
 CL0=$(md5 "ctl-lib-before.py"); CO0=$(md5 "ctl-other-before.py"); CA0=$(md5 "ctl-app-before.py")
 $ADB shell input keyevent 122; sleep 1                      # Home, caret on 'x'
-$ADB shell input keycombination $SHIFT ${K[right]}; sleep 1          # Shift+Right: select 'x'
+adb_input "shift right" input keycombination "$SHIFT" "$(keycode_of right)"; sleep 1          # Shift+Right: select 'x'
 # THE CONTROL NEEDS ITS OWN PRECONDITION, BECAUSE ITS PASS IS 'NOTHING HAPPENED'. A caret that never reached 'x' also
 # writes no file, so without this the row passes on a rename of nothing at all.
 CSELWHY=$(caret_is cxctlcaret "Ln 1, Col 1" "(1 selected)")
@@ -522,7 +550,7 @@ T0=$(grep -c 'id=rename.tabs' "$OUT/logcat-full.txt" 2>/dev/null)
 T0G=$?      # grep -c exits 1 for a real zero and 2 when the file could not be read: a failed read is not a zero
 LTAB=$(grep 'id=rename.tabs' "$OUT/logcat-full.txt" | tail -1)
 shot f14-tab-renamed
-$ADB shell input keycombination $CTRL ${K[tab]}; sleep 3           # Ctrl+Tab: back to lib.py's tab
+adb_input "ctrl tab" input keycombination "$CTRL" "$(keycode_of tab)"; sleep 3   # Ctrl+Tab: back to lib.py's tab
 shot f14-tab-switched
 TABWHY=$(tab_is tabchk-switch lib.py '    return' 15 0 1)
 if [ -n "$TABWHY" ]; then

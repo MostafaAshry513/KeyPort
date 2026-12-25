@@ -40,6 +40,14 @@ abstain_the_rest() {
     grep -q "| $r |" "$OUT/results.md" 2>/dev/null && continue
     resn "$r" "the claim this cell makes about the product" "the script ended (exit $code) before this cell ran, so it has no reading: nothing was measured for it and the absence of a row here is not a pass"
   done
+  # A LEDGER WITH NO ROW IS A DEFECT, NOT A RESULT. Run 25 Dec's first device reading produced exactly that: the header,
+  # the provenance line and nothing else, exit 0 - a reader could not tell a leg that measured nothing from a leg that
+  # never ran. If no cell above wrote anything, the ledger now says so in one row instead of ending in silence.
+  local rows
+  rows=$(grep -c '^| ' "$OUT/results.md" 2>/dev/null || echo 0)
+  if [ "${rows:-0}" -le 2 ]; then
+    printf '| LEDGER | this leg wrote a row for at least one cell | NO-SIGNAL | the script ended (exit %s) with a ledger holding the header and the provenance line and no row at all, so nothing in it is a reading of the product |\n' "$code" >> "$OUT/results.md"
+  fi
 }
 trap 'exit 143' TERM
 trap 'exit 130' INT
@@ -55,9 +63,29 @@ $ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 
 CTRL=113; SHIFT=59
-ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]}; sleep 1; }
-cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
-key() { local _k="${K[$1]:-}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - the map holds ${#K[@]} keys (${!K[*]}); a key that expands to nothing presses nothing, so this is a harness fault and not a product one" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
+# AN INPUT CALL THAT ERRORED IS NOT A KEYSTROKE THAT DID NOTHING. `input keyevent` with no argument prints "Argument
+# expected after keyevent" and exits non-zero, and `input keycombination` refuses a single code - but these helpers used to
+# throw away adb's status and its message, so a leg could PASS on an input that never parsed. Run 25 Dec's first device
+# reading did exactly that: F14-HIGHLIGHT PASSed while an adb input call inside the leg had errored. Every call below now
+# keeps both the status and the text, and a refusal is a harness fault that stops the leg (exit 2, which the EXIT trap
+# turns into abstention rows) instead of a verdict about a screen this run never drove.
+adb_input() { # adb_input <label> <input words...>
+  local label=$1; shift
+  local out st
+  out=$("$ADB" shell "$@" 2>&1); st=$?
+  if [ "$st" -ne 0 ]; then
+    echo "harness: the input call for '$label' did not parse - adb exited $st saying '${out:-nothing}'; an input call that errored is not a keystroke that did nothing, so this leg stops instead of judging a screen it never drove" >&2
+    exit 2
+  fi
+  case "$out" in
+    *"Argument expected"*|*"requires at least"*|*"Unknown command"*|*"Exception"*|*"Error:"*)
+      echo "harness: the input call for '$label' was refused: adb said '${out}'; that is not a keystroke that did nothing, so this leg stops instead of judging a screen it never drove" >&2
+      exit 2 ;;
+  esac
+}
+ctrl()  { local k; k=$(keycode_of "$1") || { echo "harness: ctrl() cannot resolve the chord's final key '$1' - keycode_of knows ${#K[@]} names and none is that; a chord this cannot name is a refusal, not a no-op" >&2; exit 2; }; adb_input "ctrl $1" input keycombination "$CTRL" "$k"; sleep 1; }
+cshift(){ local k; k=$(keycode_of "$1") || { echo "harness: cshift() cannot resolve the chord's final key '$1' - keycode_of knows ${#K[@]} names and none is that; a chord this cannot name is a refusal, not a no-op" >&2; exit 2; }; adb_input "cshift $1" input keycombination "$CTRL" "$SHIFT" "$k"; sleep 1; }
+key()   { local _k; _k=$(keycode_of "$1") || { echo "harness: key() cannot resolve '$1' - keycode_of knows ${#K[@]} names and none is that; a key that resolves to nothing presses nothing" >&2; exit 2; }; adb_input "key $1" input keyevent "$_k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # A DUMP THAT IS PROVEN TO BE THIS ATTEMPT'S. uiautomator writes /sdcard/u.xml and fails without saying so when it cannot
@@ -172,7 +200,8 @@ wait_log() { local pat=$1 secs=${2:-20} end
 # THE SHARED MAP, THEN THIS SCRIPT'S OWN NAMED KEYS ADDED TO IT - see lsp_typedef_rows.sh for what a second map cost: `key
 # esc` in the picker loop pressed nothing because esc was in the shared map and not in the local one.
 . "$(dirname "$0")/lib/keycodes.inc.sh"
-K[right]=22; K[left]=21; K[home]=122
+# THE CARET KEYS ARE IN THE MAP NOW. home, left and right were three assignments beside it - a second, smaller map
+# in everything but name - and a name the map cannot answer is a refusal rather than a silent no-op.
 
 DIR=/sdcard/Documents/kpproj
 # greet appears three times (the def and two calls); only_once appears once. The two answers are the row and its
@@ -225,9 +254,9 @@ if [ -n "$TABWHY" ]; then
   resn F14-HIGHLIGHT-CONTROL "a name that appears once answers one range after a name that answered three" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
-$ADB shell input keyevent ${K[home]}; sleep 1                # Home
-for i in 1 2 3 4 5; do $ADB shell input keycombination $SHIFT ${K[right]}; sleep 0.2; done   # Shift+Right: select 'greet'
-$ADB shell input keyevent ${K[right]}; sleep 1               # Right: collapse, caret inside the word
+adb_input "home" input keyevent "$(keycode_of home)"; sleep 1                # Home
+for i in 1 2 3 4 5; do adb_input "shift right" input keycombination "$SHIFT" "$(keycode_of right)"; sleep 0.2; done   # Shift+Right: select 'greet'
+adb_input "right" input keyevent "$(keycode_of right)"; sleep 1               # Right: collapse, caret inside the word
 LG=$(wait_log 'word=greet' 20); W1=$?
 # lspLogEnabled GATES EVERY id= LINE, AND IT IS FLAG_DEBUGGABLE - these rows run app-debug.apk, so it is on, but a build
 # that is not debuggable writes nothing at all and an absent highlight.ranges would then be "I did not look", not "nothing
@@ -247,10 +276,10 @@ res F14-HIGHLIGHT "the identifier under the caret is asked about and answered: w
 # A name that appears once. The server still reports the caret's own occurrence, so the answer is ONE range and not zero
 # (measured on this fixture). The differential is the pair - three for greet, then one for only_once - so a paint that
 # never clears leaves three and a constant cannot be both.
-$ADB shell input keycombination $CTRL ${K[g]}; sleep 1      # Ctrl+G (G is 35; 46 is R, and Ctrl+R is not a prompt)
+adb_input "ctrl g" input keycombination "$CTRL" "$(keycode_of g)"; sleep 1      # Ctrl+G (G is 35; 46 is R, and Ctrl+R is not a prompt)
 txt "6"; key enter; sleep 3                                 # line 6: only_once = 1
-$ADB shell input keyevent ${K[home]}; sleep 1
-$ADB shell input keyevent ${K[right]}; sleep 1
+adb_input "home" input keyevent "$(keycode_of home)"; sleep 1
+adb_input "right" input keyevent "$(keycode_of right)"; sleep 1
 L2=$(wait_log 'word=only_once' 20); W2=$?
 shot f14-hl-once
 res F14-HIGHLIGHT-CONTROL "a name that appears once answers one range after a name that answered three: the buffer held 'greet' and the server answered three ranges, then the buffer held 'only_once' and the server answered one ($L2), so a build that answers everything, answers nothing, or reuses the previous word cannot satisfy both" $([ "$W1" = 0 ] && [ "$W2" = 0 ] && echo "$LG" | grep -q 'ranges=3 word=greet' && echo "$L2" | grep -q 'ranges=1 word=only_once' && echo 1 || echo 0) "the two id=highlight.ranges lines in order, and the editor screenshot after the caret moved; f14-hl-once.png; tab identity: $(tabsig) in $(tabdumps) dump(s)"

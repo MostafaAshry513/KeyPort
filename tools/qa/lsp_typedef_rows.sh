@@ -52,6 +52,14 @@ abstain_the_rest() {
     grep -q "| $r |" "$OUT/results.md" 2>/dev/null && continue
     resn "$r" "the claim this cell makes about the product" "the script ended (exit $code) before this cell ran, so it has no reading: nothing was measured for it and the absence of a row here is not a pass"
   done
+  # A LEDGER WITH NO ROW IS A DEFECT, NOT A RESULT. Run 25 Dec's first device reading produced exactly that: the header,
+  # the provenance line and nothing else, exit 0 - a reader could not tell a leg that measured nothing from a leg that
+  # never ran. If no cell above wrote anything, the ledger now says so in one row instead of ending in silence.
+  local rows
+  rows=$(grep -c '^| ' "$OUT/results.md" 2>/dev/null || echo 0)
+  if [ "${rows:-0}" -le 2 ]; then
+    printf '| LEDGER | this leg wrote a row for at least one cell | NO-SIGNAL | the script ended (exit %s) with a ledger holding the header and the provenance line and no row at all, so nothing in it is a reading of the product |\n' "$code" >> "$OUT/results.md"
+  fi
 }
 # A SIGNAL HAS TO BECOME AN EXIT STATUS, or the trap below reports the status of whatever ran last and a kill reads as a
 # clean end. These turn TERM and INT into 143 and 130, so the sentence names what actually happened.
@@ -69,9 +77,29 @@ $ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 
 CTRL=113; SHIFT=59
-ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]}; sleep 1; }
-cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
-key() { local _k="${K[$1]:-}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - the map holds ${#K[@]} keys (${!K[*]}); a key that expands to nothing presses nothing, so this is a harness fault and not a product one" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
+# AN INPUT CALL THAT ERRORED IS NOT A KEYSTROKE THAT DID NOTHING. `input keyevent` with no argument prints "Argument
+# expected after keyevent" and exits non-zero, and `input keycombination` refuses a single code - but these helpers used to
+# throw away adb's status and its message, so a leg could PASS on an input that never parsed. Run 25 Dec's first device
+# reading did exactly that: F14-HIGHLIGHT PASSed while an adb input call inside the leg had errored. Every call below now
+# keeps both the status and the text, and a refusal is a harness fault that stops the leg (exit 2, which the EXIT trap
+# turns into abstention rows) instead of a verdict about a screen this run never drove.
+adb_input() { # adb_input <label> <input words...>
+  local label=$1; shift
+  local out st
+  out=$("$ADB" shell "$@" 2>&1); st=$?
+  if [ "$st" -ne 0 ]; then
+    echo "harness: the input call for '$label' did not parse - adb exited $st saying '${out:-nothing}'; an input call that errored is not a keystroke that did nothing, so this leg stops instead of judging a screen it never drove" >&2
+    exit 2
+  fi
+  case "$out" in
+    *"Argument expected"*|*"requires at least"*|*"Unknown command"*|*"Exception"*|*"Error:"*)
+      echo "harness: the input call for '$label' was refused: adb said '${out}'; that is not a keystroke that did nothing, so this leg stops instead of judging a screen it never drove" >&2
+      exit 2 ;;
+  esac
+}
+ctrl()  { local k; k=$(keycode_of "$1") || { echo "harness: ctrl() cannot resolve the chord's final key '$1' - keycode_of knows ${#K[@]} names and none is that; a chord this cannot name is a refusal, not a no-op" >&2; exit 2; }; adb_input "ctrl $1" input keycombination "$CTRL" "$k"; sleep 1; }
+cshift(){ local k; k=$(keycode_of "$1") || { echo "harness: cshift() cannot resolve the chord's final key '$1' - keycode_of knows ${#K[@]} names and none is that; a chord this cannot name is a refusal, not a no-op" >&2; exit 2; }; adb_input "cshift $1" input keycombination "$CTRL" "$SHIFT" "$k"; sleep 1; }
+key()   { local _k; _k=$(keycode_of "$1") || { echo "harness: key() cannot resolve '$1' - keycode_of knows ${#K[@]} names and none is that; a key that resolves to nothing presses nothing" >&2; exit 2; }; adb_input "key $1" input keyevent "$_k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # A DUMP THAT IS PROVEN TO BE THIS ATTEMPT'S. uiautomator writes /sdcard/u.xml and fails without saying so when it cannot
@@ -191,7 +219,8 @@ wait_log() { local pat=$1 secs=${2:-25} end
 # this one. Run 51757134828's job died there with exit 2 and wrote no row at all. A second map beside the shared one is the
 # defect; the named keys this script needs go into it instead.
 . "$(dirname "$0")/lib/keycodes.inc.sh"
-K[right]=22; K[left]=21; K[home]=122
+# THE CARET KEYS ARE IN THE MAP NOW. home, left and right were three assignments beside it - a second, smaller map
+# in everything but name - and a name the map cannot answer is a refusal rather than a silent no-op.
 
 # THE CARET ASSERTION, READ FROM A FIELD THE STATUS BAR ACTUALLY WRITES. statusText() emits 'Ln N, Col M' and, when
 # there is a selection, how many characters it holds - never the word under the caret (that is on the app's op= line,
@@ -280,7 +309,7 @@ if [ -n "$TABWHY" ]; then
 fi
 ctrl g; sleep 1
 txt "7"; key enter; sleep 3
-$ADB shell input keyevent ${K[home]}; sleep 1
+adb_input "home" input keyevent "$(keycode_of home)"; sleep 1
 shot f14-td-caret
 SELWHY=$(caret_is tdcaret "Ln 7, Col 1" "-")
 if [ -n "$SELWHY" ]; then
@@ -289,7 +318,7 @@ if [ -n "$SELWHY" ]; then
   resn F14-TYPEDEF-CONTROL "a position the server answers nothing for jumps nowhere and leaves the caret where it was" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
-$ADB shell input keycombination $CTRL $SHIFT ${K[y]}; sleep 1     # Ctrl+Shift+Y: type definition (Y is 53)
+adb_input "cshift y" input keycombination "$CTRL" "$SHIFT" "$(keycode_of y)"; sleep 1     # Ctrl+Shift+Y: type definition (Y is 53)
 TD=$(wait_log 'op=typedef result=ok' 25); W1=$?
 shot f14-td-jumped
 texts tdjump >/dev/null 2>&1
@@ -313,7 +342,7 @@ res F14-TYPEDEF "Ctrl+Shift+Y jumps to the type of the expression under the care
 # here while the row above still passes. That is the difference between "the jump works" and "the jump is an answer".
 ctrl g; sleep 1
 txt "5"; key enter; sleep 3
-$ADB shell input keyevent ${K[home]}; sleep 1
+adb_input "home" input keyevent "$(keycode_of home)"; sleep 1
 shot f14-tdc-caret
 CSELWHY=$(caret_is tdctlcaret "Ln 5, Col 1" "-")
 if [ -n "$CSELWHY" ]; then
@@ -321,7 +350,7 @@ if [ -n "$CSELWHY" ]; then
   resn F14-TYPEDEF-CONTROL "a position the server answers nothing for jumps nowhere and leaves the caret where it was" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
-$ADB shell input keycombination $CTRL $SHIFT ${K[y]}; sleep 1
+adb_input "cshift y" input keycombination "$CTRL" "$SHIFT" "$(keycode_of y)"; sleep 1
 TE=$(wait_log 'op=typedef result=empty' 25); W2=$?
 shot f14-tdc-after
 texts tdctlcaret2 >/dev/null 2>&1
@@ -360,14 +389,14 @@ else
   else
     ctrl g; sleep 1
     txt "4"; key enter; sleep 3
-    $ADB shell input keyevent ${K[home]}; sleep 1
-    $ADB shell input keyevent ${K[right]}; $ADB shell input keyevent ${K[right]}; $ADB shell input keyevent ${K[right]}; $ADB shell input keyevent ${K[right]}; sleep 1
+    adb_input "home" input keyevent "$(keycode_of home)"; sleep 1
+    adb_input "right" input keyevent "$(keycode_of right)"; adb_input "right" input keyevent "$(keycode_of right)"; adb_input "right" input keyevent "$(keycode_of right)"; adb_input "right" input keyevent "$(keycode_of right)"; sleep 1
     shot f14-tde-caret
     TDECARET=$(caret_is tdecaret "Ln 4, Col 5" "-")
     if [ -n "$TDECARET" ]; then
       resn F14-TYPEDEF-ELSEWHERE "$TDEWHAT" "the caret is not on the instance this row asks about: ${TDECARET} - the walk needs Ln 4, Col 5 ('y = Thing()'), so no type definition was requested and nothing below was measured"
     else
-      $ADB shell input keycombination $CTRL $SHIFT ${K[y]}; sleep 1
+      adb_input "cshift y" input keycombination "$CTRL" "$SHIFT" "$(keycode_of y)"; sleep 1
       TE=$(wait_log 'op=typedef result=elsewhere' 25); W3=$?
       TELINE=$(grep -m1 'Type defined outside this file:' "$OUT/logcat-full.txt" 2>/dev/null || true)
       LOGNAME=$(printf '%s' "${TE:-}" | sed -n 's/.*file=\([^:]*\):.*/\1/p')
