@@ -142,22 +142,26 @@ def self_test():
     dp = p.denominator_problems
     case('a denominator that sums to 100 is quiet', dp(weights, rows, ['F01', 'F02']) == [])
     bad = dp({'F01': 60.0}, rows, ['F01'])
+    # THE ASSERTION IS ON THE JOINED TEXT, NOT ON A LOOP OF `any`. `any(P in p for p in problems)` absorbs the mutation
+    # the harness applies: flip the `in` and the case still passes, so the case cannot demonstrate that it notices a
+    # change. `P in '\n'.join(problems)` reds when the phrase goes missing, which is what the case is for. The '94.3'
+    # alternative that used to sit here named a message this fixture has not produced since the wording changed.
     case('a denominator short of 100 names the total it found',
-         any('94.3' in p or '60.0, not 100.0' in p for p in bad), bad)
+         '60.0, not 100.0' in '\n'.join(bad), bad)
     case('a step with no weight is named', any('F02' in p for p in dp({'F01': 100.0}, rows, ['F01', 'F02'])))
+    short = dp(weights, rows, ['F01'])
     case('an effort table missing a row is a red',
-         any('holds 1 row(s) and the status table 2' in p for p in dp(weights, rows, ['F01'])),
-         dp(weights, rows, ['F01']))
+         'holds 1 row(s) and the status table 2' in '\n'.join(short), short)
 
     case('a cell whose two readers agree is quiet',
          reader_problems('F06', 'GT5, HF4; a real shell [GT5, HF4]') == ([], 0),
          reader_problems('F06', 'GT5, HF4; a real shell [GT5, HF4]'))
+    unnamed = reader_problems('F06', 'GT5, HF4; a real shell [GT5]')
     case('a declared id no clause names is a disagreement',
-         any('the clauses do not name' in p for p in reader_problems('F06', 'GT5, HF4; a real shell [GT5]')[0]),
-         reader_problems('F06', 'GT5, HF4; a real shell [GT5]'))
+         'the clauses do not name: HF4' in '\n'.join(unnamed[0]), unnamed)
+    outside = reader_problems('F06', 'GT5; a real shell [GT5, HF4]')
     case('a clause id outside the population is a disagreement',
-         any('the population does not hold' in p for p in reader_problems('F06', 'GT5; a real shell [GT5, HF4]')[0]),
-         reader_problems('F06', 'GT5; a real shell [GT5, HF4]'))
+         'the population does not hold: HF4' in '\n'.join(outside[0]), outside)
     case('a cell with a population and no clause is COUNTED, not failed - that is the pass in progress',
          reader_problems('F06', 'GT5, HF4') == ([], 1), reader_problems('F06', 'GT5, HF4'))
     case('a cell with clauses and no population is a red, and it names the count it found',
