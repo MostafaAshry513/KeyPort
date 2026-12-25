@@ -39,7 +39,7 @@ gate_walk.sh 1  # converted on its next run touch, and no run has touched it sin
 landscape_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-07
 layout_check.py 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-14
 lib/anr.inc.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-14
-lib/notice_verdict.py 2  # baseline-with-reason: one real parse (the reader IS this regex, and it says why a parser must not turn a malformed dump into a verdict) and one module-docstring line that QUOTES the pattern while explaining why it does not parse - Allowance until 2027-01-14
+lib/notice_verdict.py 1  # the module docstring QUOTES the pattern while describing why it does not use it; the parse itself is quote-aware now - Allowance until 2027-03-03
 
 maestro/run_maestro.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-14
 menubar_seen.py 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-14

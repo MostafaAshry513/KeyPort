@@ -5,8 +5,11 @@ WHY IT IS A FILE AND NOT A HEREDOC. The reader was inline in term_newroot_explic
 with an empty dump was to run a device. It has four verdicts plus one it was missing - a dump that parsed but held no node
 at all printed sentence-missing, a PRODUCT red on a dump that measured nothing (QA, review of run 49135269894's row).
 
-IT NEVER PARSES THE XML. It regexes `<node [^>]*>` out of the text, so a dump with a malformed prologue, a stray
-attribute or a truncated tail still yields whatever nodes are there, and a parse error cannot be mistaken for a verdict.
+IT NEVER PARSES THE XML, AND ITS REGEX IS THE QUOTE-AWARE ONE. It matches nodes out of the text with the same pattern
+lib/text_attrs.inc.sh carries - `<node(?:[^>"']|"[^"]*"|'[^']*')*>` - so a dump with a malformed prologue, a stray attribute
+or a truncated tail still yields whatever nodes are there, and a parse error cannot be mistaken for a verdict. The plain
+`<node [^>]*>` this file used stopped at the first '>', INCLUDING ONE INSIDE AN ATTRIBUTE VALUE: the notice sentence carries
+no '>', but a dump's neighbours do, and a node whose text held one came back truncated and read as carrying nothing.
 That is safe for this row in both directions: it cannot fail to read a dump that holds the notice, and a dump it cannot read
 at all falls to no-nodes and NO-SIGNAL rather than to a red.
 
@@ -52,8 +55,14 @@ def old_root(text):
     return None
 
 
+# THE SAME PATTERN THE SHELL LIBRARY CARRIES, in the one place this file matches nodes. A node attribute can hold a '>'
+# - a shell redirect in a terminal's text is ordinary - and the plain `<node [^>]*>` stops there, so that node arrives
+# truncated and its text is lost. Quote-aware matching is what keeps the attribute whole.
+NODE = r'''<node(?:[^>"']|"[^"]*"|'[^']*')*>'''
+
+
 def verdict(xml):
-    nodes = [m.group(0) for m in re.finditer(r'<node [^>]*>', xml)]
+    nodes = [m.group(0) for m in re.finditer(NODE, xml)]
     if not nodes:
         return 'no-nodes'
     texts = [t for t in [_attrs(n, 'text') for n in nodes] + [_attrs(n, 'content-desc') for n in nodes] if t]
