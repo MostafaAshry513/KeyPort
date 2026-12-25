@@ -188,7 +188,7 @@ tapt t '^ *fl\.py$'; sleep 4
 texts fl0 >/dev/null; FT=$(grep -c 'text="fl.py"' "$OUT/fl0.xml"); FL=$(grep -c 'line_1 = 1\|def f' "$OUT/fl0.xml")
 adb shell input tap 1200 400; sleep 2      # focus the editor (this raises the keyboard)
 adb shell input keyevent 4; sleep 2        # keyboard down: with it up the lower half of the screen is the keyboard, not the editor
-texts fl0b >/dev/null; TR=$(grep -c "text=\"$PROJ\"" "$OUT/fl0b.xml"); [ "$TR" -ge 1 ] && { ctrl b; sleep 1; }   # file tree closed: it narrows the editor
+texts fl0b >/dev/null; TR=$(grep -o "text=\"$PROJ\"" "$OUT/fl0b.xml" | wc -l); [ "$TR" -ge 1 ] && { ctrl b; sleep 1; }   # file tree closed: it narrows the editor
 FI=$(imeup && echo up || echo down)
 raw fl-before
 adb shell input swipe 1400 800 1400 250 60
@@ -530,10 +530,10 @@ res GAP-FS-DENIED "no grant: the terminal opens (header nodes $FSTERM, expect 1+
 adb shell wm size 1080x2400 >/dev/null 2>&1; sleep 4; hideime; sleep 1; texts fs-dp >/dev/null
 DRW_UP=0
 for k in 1 2 3 4; do
-  [ "$(grep -c "text=\"$PROJ\"" "$OUT/fs-dp.xml" 2>/dev/null)" -ge 1 ] && { DRW_UP=1; break; }
+  [ "$(grep -o "text=\"$PROJ\"" "$OUT/fs-dp.xml" 2>/dev/null | wc -l)" -ge 1 ] && { DRW_UP=1; break; }
   adb shell input keycombination $CTRL 30; sleep 2; hideime; texts fs-dp >/dev/null
 done
-shot gap-fs-denied-port; DPSZ=$(adb shell wm size | tr -d '\r\n'); DPB=$(grep -c 'read and write shared storage' "$OUT/fs-dp.xml"); DPL=$(grep -c 'text="Allow all files access"' "$OUT/fs-dp.xml")
+shot gap-fs-denied-port; DPSZ=$(adb shell wm size | tr -d '\r\n'); DPB=$(grep -o 'read and write shared storage' "$OUT/fs-dp.xml" | wc -l); DPL=$(grep -o 'text="Allow all files access"' "$OUT/fs-dp.xml" | wc -l)
 DPWIN=$(grep -o 'bounds="\[0,0\]\[[0-9]*,[0-9]*\]"' "$OUT/fs-dp.xml" | head -1)
 resm GAP-FS-DENIED-PORT "portrait view of the denied banner (display size at shot: $DPSZ, expect Override size: 1080x2400 - the display, not the content: the app is edge-to-edge and its own root node reads ${DPWIN:-none} in fs-dp.xml, with the status bar and nav bar taking their space out of the content inside it; banner nodes $DPB, link nodes $DPL, each expect 1): judge gap-fs-denied-port.png for whether the banner wraps or clips; restored to landscape afterwards" 1 "fs-dp.xml gap-fs-denied-port.png"
 # GAP-FS-PORT-OVERLAP: portrait, explorer drawer open over a terminal that shows its header and the all-files banner. All bounds come from the UI dump.

@@ -1132,7 +1132,7 @@ fi
 tapt abdev '^Devices$'; sleep 1
 AB2_D=1; texts ab2 >/dev/null || AB2_D=0; shot AB-devices
 if [ "$AB2_D" = 1 ] && [ -s "$OUT/ab2.xml" ]; then
-AB2N=$(grep -c 'text="Pair devices (room code)..."' "$OUT/ab2.xml")
+AB2N=$(grep -o 'text="Pair devices (room code)..."' "$OUT/ab2.xml" | wc -l)
 res AB2 "Devices panel shows the room controls (Pair devices row: $AB2N node(s), expect 1+; the app named $(panel_named "$OUT/logcat-full.txt") after the section was tapped, expect panel=devices)" $([ "${AB2N:-0}" -ge 1 ] && echo 1 || echo 0) "ab2.xml; AB-devices.png"
 else
   resn AB2 "not measured: the display could not be read: $(dump_reason)" 0 "ab2.xml; no dump"
@@ -1141,7 +1141,7 @@ tapt abgit '^Git$'; sleep 1; shot AB-git
 tapt abrun '^Run$'; sleep 1; shot AB-run
 AB3_D=1; texts ab3 >/dev/null || AB3_D=0
 if [ "$AB3_D" = 1 ] && [ -s "$OUT/ab3.xml" ]; then
-AB3N=$(grep -c 'text="Run current file"' "$OUT/ab3.xml")
+AB3N=$(grep -o 'text="Run current file"' "$OUT/ab3.xml" | wc -l)
 res AB3 "Run panel lists run actions (Run current file: $AB3N node(s), expect 1+; the app named $(panel_named "$OUT/logcat-full.txt") after the section was tapped, expect panel=run)" $([ "${AB3N:-0}" -ge 1 ] && echo 1 || echo 0) "ab3.xml; AB-run.png, AB-git.png"
 else
   resn AB3 "not measured: the display could not be read: $(dump_reason)" 0 "ab3.xml; no dump"
@@ -1150,7 +1150,7 @@ AB3R=$(grep -c 'text="Run current file"' "$OUT/ab3.xml")
 adb shell input keycombination $CTRL 30; sleep 1   # Ctrl+B hides
 AB4_D=1; texts ab4 >/dev/null || AB4_D=0
 if [ "$AB4_D" = 1 ] && [ -s "$OUT/ab4.xml" ]; then
-AB4R=$(grep -c 'text="Run current file"' "$OUT/ab4.xml")
+AB4R=$(grep -o 'text="Run current file"' "$OUT/ab4.xml" | wc -l)
 res AB4 "Ctrl+B again hides the sidebar panel (Run panel's own row before $AB3R, expect 1+; after $AB4R, expect 0; the icon rail always stays; the app named $(panel_named "$OUT/logcat-full.txt") after the chord, expect panel=none while the sidebar is shut)" $([ "${AB3R:-0}" -ge 1 ] && [ "${AB4R:-9}" = 0 ] && echo 1 || echo 0) "ab3.xml ab4.xml"
 else
   resn AB4 "not measured: the display could not be read: $(dump_reason)" 0 "ab4.xml; no dump"
@@ -1176,15 +1176,15 @@ done
 SIDE_NOTE="the sidebar was never proven on screen (4 Ctrl+B presses, no 'No folder' header node in sb1.xml), so the panel this row judges was never opened"
 if ! texts sb1 >/dev/null; then SIDE_UP=0; SIDE_NOTE="the display could not be read at all: $(dump_reason)"; fi; shot SB-open
 if [ "$SIDE_UP" = 1 ]; then
-res SB1 "the sidebar has no separate Hide button (Hide text count $(grep -c 'text="Hide"' "$OUT/sb1.xml"), expect 0) and still shows the section entries" $(grep -q 'text="Hide"' "$OUT/sb1.xml" && echo 0 || (grep -q 'text="Files"' "$OUT/sb1.xml" && grep -q 'text="Devices"' "$OUT/sb1.xml" && echo 1 || echo 0)) "SB-open.png sb1.xml"
+res SB1 "the sidebar has no separate Hide button (Hide text count $(grep -o 'text="Hide"' "$OUT/sb1.xml" | wc -l), expect 0) and still shows the section entries" $(grep -q 'text="Hide"' "$OUT/sb1.xml" && echo 0 || (grep -q 'text="Files"' "$OUT/sb1.xml" && grep -q 'text="Devices"' "$OUT/sb1.xml" && echo 1 || echo 0)) "SB-open.png sb1.xml"
 else
   resn SB1 "not measured: $SIDE_NOTE" 0 "sb1.xml; the sidebar is the missing state, not the product"
 fi
-SB1H=$(grep -c 'Ctrl+Shift+O to open a folder' "$OUT/sb1.xml")
+SB1H=$(grep -o 'Ctrl+Shift+O to open a folder' "$OUT/sb1.xml" | wc -l)
 tapt sbfiles '^Files$'; sleep 1.5
 texts sb2 >/dev/null; shot SB-closed
 if [ "$SIDE_UP" = 1 ] && [ -s "$OUT/sb2.xml" ]; then
-SB2H=$(grep -c 'Ctrl+Shift+O to open a folder' "$OUT/sb2.xml")
+SB2H=$(grep -o 'Ctrl+Shift+O to open a folder' "$OUT/sb2.xml" | wc -l)
 res SB2 "tapping the box of the section that is open (Files) closes the sidebar (Explorer panel hint nodes before $SB1H, expect 1+; after $SB2H, expect 0; the app named $(panel_named "$OUT/logcat-full.txt") after the tap, expect panel=none while the sidebar is shut)" $([ "${SB1H:-0}" -ge 1 ] && [ "${SB2H:-9}" = 0 ] && echo 1 || echo 0) "SB-closed.png sb1.xml sb2.xml"
 else
   resn SB2 "not measured: $SIDE_NOTE" 0 "sb2.xml; the sidebar is the missing state, not the product"
