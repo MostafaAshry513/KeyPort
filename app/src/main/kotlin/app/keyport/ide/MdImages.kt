@@ -34,6 +34,35 @@ sealed class MdImageTarget {
 
 object MdImages {
 
+    /**
+     * PERCENT-ESCAPES ARE PART OF THE LINK, NOT PART OF THE FILE NAME. `[a](my%20file.md)` and `![shot](my%20shot.png)`
+     * are how markdown writes a space, and every editor's link autocomplete emits them; the pane passed "my%20file.md"
+     * to the filesystem, so a document or a picture whose name has a space could not be opened or drawn from a link.
+     * It looked like a missing file: the pane said it could not read ".../my%20shot.png", which is not the name on disk.
+     *
+     * Decoded BEFORE the path is normalised, so the guard that refuses a target above the document's folder sees the
+     * real path: "%2e%2e%2fx" arrives as "../x" and is refused like any other.
+     *
+     * A '%' that does not begin a valid escape is left alone, so "100% done.md" is the file the author meant, and '+'
+     * is not a space here because it is not one in a path.
+     */
+    fun decodePercent(s: String): String {
+        if (s.indexOf('%') < 0) return s
+        val out = java.io.ByteArrayOutputStream(s.length)
+        var i = 0
+        while (i < s.length) {
+            if (s[i] == '%' && i + 2 < s.length) {
+                val v = s.substring(i + 1, i + 3).toIntOrNull(16)
+                if (v != null) { out.write(v); i += 3; continue }
+            }
+            val cp = s.codePointAt(i)
+            val bytes = String(Character.toChars(cp)).toByteArray(Charsets.UTF_8)
+            out.write(bytes, 0, bytes.size)
+            i += Character.charCount(cp)
+        }
+        return String(out.toByteArray(), Charsets.UTF_8)
+    }
+
     fun resolve(docPath: String?, target: String): MdImageTarget {
         val t = target.trim()
         if (t.isEmpty()) return MdImageTarget.Unsupported("the target is empty")
@@ -45,8 +74,9 @@ object MdImages {
         // any other scheme (ftp:, mailto:, file: with a host, javascript:) is not an image this pane loads
         val scheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:").find(t)?.value
         if (scheme != null) return MdImageTarget.Unsupported("the scheme $scheme is not loaded by the preview")
-        // a local target: cut a fragment or query, which a file path does not have
-        val clean = t.substringBefore('#').substringBefore('?')
+        // a local target: cut a fragment or query, which a file path does not have, then decode the escapes the
+        // author had to write - `my%20shot.png` names the file "my shot.png" on disk
+        val clean = decodePercent(t.substringBefore('#').substringBefore('?'))
         if (clean.isEmpty()) return MdImageTarget.Unsupported("the target is empty once its fragment is removed")
         if (docPath != null && docPath.startsWith("content://")) return resolveInTree(docPath, clean)
         if (clean.startsWith("/")) return MdImageTarget.Local(normalise(clean))

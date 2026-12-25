@@ -90,7 +90,11 @@ while i < len(d):
 assert len(zlib.decompress(idat)) == h * (1 + w * 3), 'pixel payload is the wrong size'
 print('fixture png: %dx%d, %d bytes' % (w, h, len(d)))
 PYX
-printf '# Images\n\n![shot](shot.png)\n\n![gone](missing.png)\n' > "$OUT/notes.md"
+# THE THIRD LINE IS A PICTURE WHOSE NAME HAS A SPACE, written the way markdown writes one. `[a](my%20file.md)` is what
+# every editor's link autocomplete emits, and the pane used to hand "shot%20two.png" to the filesystem: the picture did
+# not draw and the label named a file that is not on disk. The alt is distinct from the other two so a node count
+# cannot confuse them.
+printf '# Images\n\n![shot](shot.png)\n\n![gone](missing.png)\n\n![space shot](shot%20two.png)\n' > "$OUT/notes.md"
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
@@ -104,6 +108,8 @@ if [ ! -s "$OUT/shot.png" ] || [ ! -s "$OUT/notes.md" ]; then
   echo "MD-IMG-FIXTURE FAIL the generator wrote no fixture"; kill $LCPID 2>/dev/null; exit 1
 fi
 adb push "$OUT/shot.png" /sdcard/Documents/kpproj/shot.png
+# the same picture under a name with a space, which is the file the escaped link above names
+adb push "$OUT/shot.png" "/sdcard/Documents/kpproj/shot two.png" >/dev/null
 adb push "$OUT/notes.md" /sdcard/Documents/kpproj/notes.md >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/shot.png >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear
@@ -183,6 +189,19 @@ res MD-IMG-CONTROL "control: the pane is a PREVIEW-capable editor with notes.md 
 cshift v; sleep 5; shot mdi-preview; texts mdi-preview >/dev/null; descs mdi-preview >/dev/null
 DRAWN=$(grep -o 'content-desc="shot"' "$OUT/mdi-preview.xml" | wc -l)
 res MD-IMG-DRAWN "the pane draws the image: a node carrying the author's alt text as its description is in the dump (content-desc=shot, count $DRAWN). A build with no image code has no such node, so this cannot pass on 'no crash'" $([ "$DRAWN" -ge 1 ] && echo 1 || echo 0) "see mdi-preview.png"
+
+# A PICTURE WHOSE NAME HAS A SPACE, referenced the way markdown references one. Before the decoder the pane resolved
+# "shot%20two.png" literally, so this row fails twice on that build: no node carries the alt as a description (the
+# picture was never drawn) and the "[space shot: cannot read .../shot%20two.png]" label carries the escaped name. Both
+# halves are read from the same dump the row above uses, so nothing here needs a second open.
+if [ ! -s "$OUT/mdi-preview.xml" ]; then
+  resn MD-IMG-PERCENT "a picture whose file name has a space draws when the link escapes it" "the pane dump this row reads was not written ($OUT/mdi-preview.xml), so nothing was measured. Not a product finding - see MD-IMG-CONTROL"
+else
+SPACED=$(grep -o 'content-desc="space shot"' "$OUT/mdi-preview.xml" | wc -l)
+ESCAPED=$(grep -o 'shot%20two\.png' "$OUT/mdi-preview.xml" | wc -l)
+SPACE_DEV=$(adb shell "wc -c < '/sdcard/Documents/kpproj/shot two.png' 2>/dev/null" | tr -dc '0-9'); SPACE_DEV=${SPACE_DEV:-0}
+res MD-IMG-PERCENT "a picture whose file name has a space draws when the link escapes it: a node carries its alt as a description (content-desc='space shot', count $SPACED), no node carries the literal escaped path (shot%20two.png, count $ESCAPED, expect 0), and the file itself is on the device under its real name ($SPACE_DEV bytes at 'shot two.png'). A build that does not decode percent-escapes has neither a drawn node nor a real path to name - it shows a 'cannot read .../shot%20two.png' label, which fails both counts" $([ "$SPACED" -ge 1 ] && [ "$ESCAPED" -eq 0 ] && [ "$SPACE_DEV" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "see mdi-preview.png"
+fi
 
 MISS=$(grep -o 'cannot read' "$OUT/mdi-preview.xml" | wc -l)
 # THE PATH THE APP NAMES IS A CONTENT URI, SO ITS SEPARATORS ARE PERCENT-ENCODED. Run 50608190305 printed
