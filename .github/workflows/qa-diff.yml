@@ -1,0 +1,120 @@
+name: KeyPort diff view frames
+
+# Frames of the working-tree diff pane, on the emulator in landscape, with the throwaway sshd inside the runner
+# (qa@10.0.2.2, never the user's VPS) and a git repo at /home/qa/diffdemo that has HEAD committed and the worktree
+# edited, so every frame is a real working-tree diff. Dispatch with a successful Build debug APK run id.
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful Build debug APK workflow run ID
+        required: true
+        type: string
+      api_level:
+        description: Android API level
+        default: '34'
+        required: true
+        type: string
+
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get debug APK from the build run
+        uses: actions/github-script@v7
+        id: dl
+        with:
+          script: |
+            const fs = require('fs');
+            const runId = Number(context.payload.inputs.build_run_id);
+            if (!runId) throw new Error('build_run_id is required');
+            const run = await github.rest.actions.getWorkflowRun({owner: context.repo.owner, repo: context.repo.repo, run_id: runId});
+            if (run.data.name !== 'Build debug APK' || run.data.status !== 'completed' || run.data.conclusion !== 'success') throw new Error('build_run_id must identify a successful Build debug APK run');
+            const arts = await github.rest.actions.listWorkflowRunArtifacts({owner: context.repo.owner, repo: context.repo.repo, run_id: runId});
+            const a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk');
+            if (!a) throw new Error('KeyPort-debug-apk artifact missing from build run');
+            const z = await github.rest.actions.downloadArtifact({owner: context.repo.owner, repo: context.repo.repo, artifact_id: a.id, archive_format: 'zip'});
+            fs.writeFileSync('apk.zip', Buffer.from(z.data));
+            core.setOutput('run', runId);
+      - run: unzip -o apk.zip -d apk && ls -la apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Throwaway sshd and a demo git repo for the diff rows (runner only, never the user's VPS)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server
+          sudo useradd -m -s /bin/bash qa && echo 'qa:qa-test-pass' | sudo chpasswd
+          sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+          printf 'PubkeyAcceptedAlgorithms +ssh-rsa\nHostKeyAlgorithms +ssh-rsa\nKexAlgorithms +diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha256\n' | sudo tee -a /etc/ssh/sshd_config >/dev/null
+          sudo -u qa mkdir -p /home/qa/.ssh && sudo -u qa chmod 700 /home/qa/.ssh
+          # HEAD holds the base text; the worktree holds the edit, so `git diff HEAD` is what the pane must show.
+          sudo -u qa bash -c '
+            set -e
+            rm -rf /home/qa/diffdemo && mkdir -p /home/qa/diffdemo && cd /home/qa/diffdemo
+            git init -q . && git config user.email qa@example.com && git config user.name qa
+            printf "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\n" > mod.txt
+            printf "alpha\nbeta\ngamma\n" > nonl.txt
+            printf "a\000b\nc\000d\n" > bin.dat
+            printf "short line\n" > long.txt
+            for i in $(seq 1 60); do if [ $((i % 2)) = 0 ]; then echo "line $i changed"; else echo "line $i"; fi; done > scroll.txt
+            git add -A && git commit -qm base
+            printf "one\nTWO\nthree\nfour\nfive\nsix\nSEVEN\nextra\neight\n" > mod.txt
+            printf "alpha\nbeta\ngamma" > nonl.txt
+            printf "replaced with plain text\n" > bin.dat
+            python3 -c "print(\"x\" * 400)" > long.txt
+            for i in $(seq 1 60); do if [ $((i % 3)) = 0 ]; then echo "line $i edited"; else echo "line $i"; fi; done > scroll.txt
+          '
+          sudo -u qa bash -c 'cd /home/qa/diffdemo && git --no-pager diff --stat HEAD && git --no-pager diff --numstat HEAD'
+          sudo mkdir -p /run/sshd && sudo /usr/sbin/sshd -E /tmp/sshd.log -o LogLevel=VERBOSE; sleep 1; sudo chmod 644 /tmp/sshd.log
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v1
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      - name: Capture the diff view frames
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: bash tools/qa/diff_frames.sh apk/app-debug.apk diff-out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diff-frames
+          path: diff-out/
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## KeyPort diff view frames'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat diff-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
