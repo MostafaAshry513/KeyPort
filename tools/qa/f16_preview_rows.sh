@@ -431,6 +431,27 @@ else
   resn F16-PREVIEW-CODEWRAP "a long code line stays one line and pans instead of wrapping" "codewrap.md did not open as a markdown buffer (status line '$LANG_LONG'), so no pane was measured. Not a product finding"
 fi
 
+# TEXT IN THE PANE IS SELECTABLE. Quoting a README on a phone used to mean going back to the source; the selection is
+# scoped to prose that carries no control of its own, so a paragraph with a link keeps its taps and a task box keeps its
+# tick. The proof is the selection toolbar Android raises, which is a node in the dump and is not there before the press.
+printf -- '# Quote\n\nThe quick brown fox jumps over the lazy dog.\n' > "$OUT/select.md"
+adb push "$OUT/select.md" /sdcard/Documents/kpproj/select.md >/dev/null
+DEV_SEL=$(adb shell "wc -c < /sdcard/Documents/kpproj/select.md 2>/dev/null" | tr -dc '0-9'); DEV_SEL=${DEV_SEL:-0}
+SL=0; open_md 'select\.md' 'quick brown fox' && SL=1
+if [ "$SL" = 1 ]; then
+  cshift v; sleep 4; texts f16-select-before >/dev/null
+  TOOL_BEFORE=$(grep -c 'Copy' "$OUT/f16-select-before.xml" 2>/dev/null || true); TOOL_BEFORE=${TOOL_BEFORE:-0}
+  XY=$(text_attrs_tap "$OUT/f16-select-before.xml" 'quick brown fox' 2>/dev/null)
+  SX=$(echo "$XY" | cut -d' ' -f1); SY=$(echo "$XY" | cut -d' ' -f2)
+  adb shell input swipe ${SX:-500} ${SY:-600} ${SX:-500} ${SY:-600} 900 >/dev/null 2>&1; sleep 2
+  shot f16-select; texts f16-select >/dev/null
+  TOOL_AFTER=$(grep -c 'Copy' "$OUT/f16-select.xml" 2>/dev/null || true); TOOL_AFTER=${TOOL_AFTER:-0}
+  key esc; sleep 1; key esc; sleep 2
+  res F16-PREVIEW-SELECT "a paragraph in the pane can be selected, so a README can be quoted without going back to the source: select.md is ${DEV_SEL} bytes, no selection toolbar exists before the press (${TOOL_BEFORE} nodes naming Copy) and one does after a long press on the paragraph (${TOOL_AFTER})" $([ "$DEV_SEL" -gt 0 ] 2>/dev/null && [ "${TOOL_BEFORE:-1}" = 0 ] && [ "${TOOL_AFTER:-0}" -ge 1 ] 2>/dev/null && echo 1 || echo 0) "see f16-select.png; toolbar nodes before ${TOOL_BEFORE:-0}, after ${TOOL_AFTER:-0}; press at ${XY:-none}"
+else
+  resn F16-PREVIEW-SELECT "a paragraph in the pane can be selected" "select.md did not open as a markdown buffer (status line '$LANG_LONG'), so no pane was measured. Not a product finding"
+fi
+
 # THE PANE'S LINKS FROM THE KEYBOARD. A link in the pane is clickable by touch only, which leaves a keyboard-first app
 # with no way to follow a README's links. Alt+L names the address Enter will open, Down steps to the next one, and Enter
 # leaves the app - read from the resumed activity, because a URL is not in a dump. Last row in the script: it leaves.

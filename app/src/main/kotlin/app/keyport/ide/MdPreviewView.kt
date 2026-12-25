@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -232,6 +233,15 @@ object MdPreviewView {
         }
     }
 
+    /**
+     * TEXT IN THE PANE IS SELECTABLE, so a reader can quote a README without going back to the source - which in a
+     * keyboard-first app is exactly backwards. It is scoped to prose that carries no control of its own: a paragraph
+     * with a link keeps its link taps, a heading keeps its jump, a task box keeps its tick, a code block keeps its copy.
+     * A selection container over those would swallow the long-press they rely on, and a preview whose boxes stop ticking
+     * is a worse trade than a heading that cannot be copied.
+     */
+    private fun selectable(pieces: List<MdPiece>): Boolean = pieces.none { it.link != null }
+
     /** Indent for nesting, and the quote stripe, without needing intrinsic sizes inside a lazy item. */
     private fun Modifier.placed(it: MdItem): Modifier =
         if (it.quote) this.padding(start = 10.dp).background(Color(0xFF26282B)).padding(6.dp)
@@ -250,8 +260,15 @@ object MdPreviewView {
                 // on that line. Not on a heading the parser could not place (line -1), which would jump to line 1.
                 modifier = Modifier.placed(it).padding(top = 12.dp, bottom = 6.dp)
                     .then(if (onJump != null && it.line >= 0) Modifier.clickable { onJump(it.line) } else Modifier))
-            is MdItem.Para -> Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp,
-                modifier = Modifier.placed(it).padding(vertical = 4.dp))
+            is MdItem.Para -> {
+                // the lambda, not the call: a composable invoked outside the container emits nothing inside it, which
+                // would have shipped a selection container wrapped around an empty box
+                val body: @Composable () -> Unit = {
+                    Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp,
+                        modifier = Modifier.placed(it).padding(vertical = 4.dp))
+                }
+                if (selectable(it.pieces)) SelectionContainer { body() } else body()
+            }
             is MdItem.Code -> Text(it.code, color = Pal.text2, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
                 // A CODE LINE IS NOT PROSE: wrapping it breaks mid-token and takes the indentation with it, so the reader
                 // cannot tell where the line actually ends. The line stays one line and the block pans sideways instead,
@@ -273,9 +290,14 @@ object MdPreviewView {
                 Text(if (it.checked) "\u2611 " else "\u2610 ", color = if (it.checked) Pal.hi else fg, fontSize = 14.sp)
                 Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp)
             }
-            is MdItem.Bullet -> Row(Modifier.placed(it)) {
-                Text(it.marker, color = fg, fontSize = 14.sp)
-                Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp)
+            is MdItem.Bullet -> {
+                val line: @Composable () -> Unit = {
+                    Row(Modifier.placed(it)) {
+                        Text(it.marker, color = fg, fontSize = 14.sp)
+                        Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp)
+                    }
+                }
+                if (selectable(it.pieces)) SelectionContainer { line() } else line()
             }
             is MdItem.TableRow -> Row(Modifier.placed(it).padding(vertical = 2.dp)) {
                 it.cells.forEachIndexed { ci, c ->
