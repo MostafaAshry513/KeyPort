@@ -7,9 +7,7 @@ import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 import io.github.rosemoe.sora.lang.Language
 import io.github.rosemoe.sora.lang.completion.CompletionHelper
-import io.github.rosemoe.sora.lang.completion.CompletionItemKind
 import io.github.rosemoe.sora.lang.completion.CompletionPublisher
-import io.github.rosemoe.sora.lang.completion.SimpleCompletionItem
 import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
 import io.github.rosemoe.sora.text.CharPosition
 import io.github.rosemoe.sora.text.ContentReference
@@ -97,8 +95,11 @@ class PythonLanguage(private val base: TextMateLanguage, private val filePath: S
                 if (plan != null && name in plan.covered) continue
                 val type = t[1].toString()
                 val desc = t[2].toString()
+                // THE ROW'S BEHAVIOUR COMES FROM PythonCompletionStyle, which a JVM test can read: a callable commits
+                // its brackets with the caret inside them, a class does not.
+                val style = PythonCompletionStyle.forJedi(name, type)
                 publisher.addItem(
-                    SimpleCompletionItem(name, desc, prefix.length, name).kind(kindOf(type)),
+                    CallCompletionItem(name, desc, prefix.length, style.commit, style.caretFromEnd).kind(style.kind),
                 )
             }
             // SNIPPETS BESIDE JEDI'S WORDS. Until now the popup only ever showed what the analysis engine
@@ -119,12 +120,4 @@ class PythonLanguage(private val base: TextMateLanguage, private val filePath: S
         }
     }
 
-    private fun kindOf(type: String): CompletionItemKind = when (type) {
-        "function" -> CompletionItemKind.Function
-        "class" -> CompletionItemKind.Class
-        "module" -> CompletionItemKind.Module
-        "keyword" -> CompletionItemKind.Keyword
-        "instance", "statement", "param", "property" -> CompletionItemKind.Variable
-        else -> CompletionItemKind.Text
-    }
 }
