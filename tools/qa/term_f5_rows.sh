@@ -23,7 +23,7 @@ PRODUCT_SHA=${3:-}; BUILD_RUN=${4:-}
 [ -n "$BUILD_RUN" ] && [ -z "${QA_BUILD_RUN_ID:-}" ] && export QA_BUILD_RUN_ID="$BUILD_RUN"
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/provenance.inc.sh"
-stamp_provenance || true
+provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
 . "$(dirname "$0")/lib/picker.inc.sh"   # picker_title/items/screen/settled

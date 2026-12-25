@@ -22,7 +22,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 # itself. Sourcing it pulled in a closure that calls ctrl(), txt(), texts(), tapt() and status() - five functions each row
 # defines for itself, which this one does not - so the lib closure check found five undefined calls in a library this
 # script never used. Removing the source is smaller and truer than defining five functions to satisfy it.
-stamp_provenance || true
+provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 
