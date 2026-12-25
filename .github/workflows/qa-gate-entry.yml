@@ -57,6 +57,41 @@ jobs:
           # FULL HISTORY, because the check resolves a script's closure and the entry's run_commit with `git show`.
           fetch-depth: 0
           ref: ${{ inputs.mode == 'post' && steps.run.outputs.commit || github.ref }}
+      # THE CACHE IS BUILT HERE, NOT ASSUMED. `--mode pre` reads each entry's ledger out of a cache directory and
+      # refuses with "no cached build-guard log" for every run when that directory is empty - which is what run
+      # 50613458321 did to all fifteen entries: the check never ran, and the step failed as though the entries were
+      # wrong. qa-full-gate.yml has built this cache since that run; this workflow ran the pre check without it, so its
+      # pre branch refused all fifteen entries every time it was dispatched. The step below is the one that works,
+      # copied rather than re-invented: gate_entry_cache.py is the tool's own instruction for building the cache, and
+      # it fetches from the API with the token this step exports.
+      - name: The entry cache the pre check reads
+        if: inputs.mode != 'post'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p .entry-cache-src
+          python3 - <<'PYC' > /tmp/cited.tsv
+          import json
+          d = json.load(open('tools/qa/gate_entry.json'))
+          for e in d['entries']:
+              print('%s\t%s' % (e['script'], e.get('passing_run') or e.get('solo_run') or ''))
+          PYC
+          while IFS=$'\t' read -r script run; do
+            [ -n "$script" ] && [ -n "$run" ] || continue
+            if [ ! -f ".entry-cache-src/results-$script.md" ]; then
+              rm -rf /tmp/entry-dl; mkdir -p /tmp/entry-dl
+              gh run download "$run" -R "$GITHUB_REPOSITORY" -n "multi-$script" -D /tmp/entry-dl >/dev/null 2>&1 || true
+              [ -f /tmp/entry-dl/results.md ] && cp /tmp/entry-dl/results.md ".entry-cache-src/results-$script.md"
+            fi
+            if [ ! -f ".entry-cache-src/$run.log" ]; then
+              job=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" -q '.jobs[]|select(.name=="build-guard")|.id' 2>/dev/null | head -1)
+              if [ -n "$job" ]; then
+                gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" --allow-escape-sequences > ".entry-cache-src/$run.log" 2>/dev/null || true
+              fi
+            fi
+          done < /tmp/cited.tsv
+          python3 tools/qa/gate_entry_cache.py --from-files .entry-cache-src --out .entry-cache
       # ONE STEP, because the token is what makes the check able to read a ledger at all: env_reads_check refuses a
       # step that runs this script without GITHUB_TOKEN mapped, and the self-test runs the same script.
       - name: The entries
