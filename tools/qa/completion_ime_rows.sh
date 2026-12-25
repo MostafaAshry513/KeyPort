@@ -498,7 +498,8 @@ MDT_W0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
 key enter; sleep 1
 txt "A"; sleep 1; key period; sleep 3
 tail -n +$((MDT_W0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-dot-window.txt" 2>/dev/null || : > "$OUT/accept-py-dot-window.txt"
-MDT_KP=$(grep -c 'KeyPort' "$OUT/accept-py-dot-window.txt" 2>/dev/null || true); MDT_KP=${MDT_KP:-0}
+MDT_KP=$(grep -c -w 'KeyPort' "$OUT/accept-py-dot-window.txt" 2>/dev/null || true)
+[ -n "$MDT_KP" ] || MDT_KP=0   # a count that could not be read is zero here, and zero is this row's abstention, not a verdict
 MDT_PUB=$(grep -o "py-complete published jedi=[0-9]* snippets=[0-9]* prefix=''" "$OUT/accept-py-dot-window.txt" 2>/dev/null | tail -1)
 MDT_S=$(printf '%s' "$MDT_PUB" | sed -n 's/.*snippets=\([0-9]*\).*/\1/p')
 MDT_POP=$(grep -c 'popup-pos .*items=[1-9]' "$OUT/accept-py-dot-window.txt" 2>/dev/null || true); MDT_POP=${MDT_POP:-0}
@@ -507,7 +508,8 @@ MDT_W1=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
 key enter; sleep 1
 txt "A"; sleep 3
 tail -n +$((MDT_W1 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-member-window.txt" 2>/dev/null || : > "$OUT/accept-py-member-window.txt"
-MDT_KP1=$(grep -c 'KeyPort' "$OUT/accept-py-member-window.txt" 2>/dev/null || true); MDT_KP1=${MDT_KP1:-0}
+MDT_KP1=$(grep -c -w 'KeyPort' "$OUT/accept-py-member-window.txt" 2>/dev/null || true)
+[ -n "$MDT_KP1" ] || MDT_KP1=0   # a count that could not be read is zero here, and zero is this row's abstention, not a verdict
 MDT_PUB1=$(grep -o "py-complete published jedi=[0-9]* snippets=[0-9]* prefix='A'" "$OUT/accept-py-member-window.txt" 2>/dev/null | tail -1)
 MDT_J1=$(printf '%s' "$MDT_PUB1" | sed -n 's/.*jedi=\([0-9]*\).*/\1/p')
 MDT_POP1=$(grep -c 'popup-pos .*items=[1-9]' "$OUT/accept-py-member-window.txt" 2>/dev/null || true); MDT_POP1=${MDT_POP1:-0}
@@ -551,7 +553,8 @@ OCT_W0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
 adb shell input keycombination $CTRL $(keycode_of end); sleep 1
 txt "A"; sleep 3
 tail -n +$((OCT_W0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-over-cap-window.txt" 2>/dev/null || : > "$OUT/accept-py-over-cap-window.txt"
-OCT_KP=$(grep -c 'KeyPort' "$OUT/accept-py-over-cap-window.txt" 2>/dev/null || true); OCT_KP=${OCT_KP:-0}
+OCT_KP=$(grep -c -w 'KeyPort' "$OUT/accept-py-over-cap-window.txt" 2>/dev/null || true)
+[ -n "$OCT_KP" ] || OCT_KP=0   # a count that could not be read is zero here, and zero is this row's abstention, not a verdict
 OCT_LINE=$(grep -o 'py-complete fallback=over-cap end=[0-9]* cap=[0-9]*' "$OUT/accept-py-over-cap-window.txt" 2>/dev/null | tail -1)
 OCT_END=$(printf '%s' "$OCT_LINE" | sed -n 's/.*end=\([0-9]*\).*/\1/p')
 OCT_CAP=$(printf '%s' "$OCT_LINE" | sed -n 's/.*cap=\([0-9]*\).*/\1/p')
@@ -577,7 +580,8 @@ PFZ_W0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
 key enter; sleep 1
 txt "os.pth"; sleep 4
 tail -n +$((PFZ_W0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-fuzzy-window.txt" 2>/dev/null || : > "$OUT/accept-py-fuzzy-window.txt"
-PFZ_KP=$(grep -c 'KeyPort' "$OUT/accept-py-fuzzy-window.txt" 2>/dev/null || true); PFZ_KP=${PFZ_KP:-0}
+PFZ_KP=$(grep -c -w 'KeyPort' "$OUT/accept-py-fuzzy-window.txt" 2>/dev/null || true)
+[ -n "$PFZ_KP" ] || PFZ_KP=0   # a count that could not be read is zero here, and zero is this row's abstention, not a verdict
 PFZ_EX=$(grep -o "py-complete jedi items=[0-9]* prefix='pth'" "$OUT/accept-py-fuzzy-window.txt" 2>/dev/null | tail -1)
 PFZ_EXN=$(printf '%s' "$PFZ_EX" | sed -n 's/.*items=\([0-9]*\).*/\1/p')
 PFZ_FZ=$(grep -o "py-complete jedi fuzzy items=[0-9]* prefix='pth'" "$OUT/accept-py-fuzzy-window.txt" 2>/dev/null | tail -1)
@@ -621,7 +625,8 @@ SIG_W0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
 adb shell input keycombination $CTRL $(keycode_of end); sleep 1
 txt "1"; sleep 4
 tail -n +$((SIG_W0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-sig-window.txt" 2>/dev/null || : > "$OUT/accept-py-sig-window.txt"
-SIG_KP=$(grep -c 'KeyPort' "$OUT/accept-py-sig-window.txt" 2>/dev/null || true); SIG_KP=${SIG_KP:-0}
+SIG_KP=$(grep -c -w 'KeyPort' "$OUT/accept-py-sig-window.txt" 2>/dev/null || true)
+[ -n "$SIG_KP" ] || SIG_KP=0   # a count that could not be read is zero here, and zero is this row's abstention, not a verdict
 SIG_CTX=$(grep -o 'sig: line=[0-9]* col=[0-9]* ctx=.*' "$OUT/accept-py-sig-window.txt" 2>/dev/null | tail -1)
 SIG_LINE=$(grep -o "sig: jedi fallback sigs='[^']*'" "$OUT/accept-py-sig-window.txt" 2>/dev/null | tail -1)
 shot accept-py-sig-root
@@ -658,7 +663,8 @@ SGP_W0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
 adb shell input keycombination $CTRL $(keycode_of end); sleep 1
 txt "1"; sleep 4
 tail -n +$((SGP_W0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-sig-path-window.txt" 2>/dev/null || : > "$OUT/accept-py-sig-path-window.txt"
-SGP_KP=$(grep -c 'KeyPort' "$OUT/accept-py-sig-path-window.txt" 2>/dev/null || true); SGP_KP=${SGP_KP:-0}
+SGP_KP=$(grep -c -w 'KeyPort' "$OUT/accept-py-sig-path-window.txt" 2>/dev/null || true)
+[ -n "$SGP_KP" ] || SGP_KP=0   # a count that could not be read is zero here, and zero is this row's abstention, not a verdict
 SGP_CTX=$(grep -o 'sig: line=[0-9]* col=[0-9]* ctx=.*' "$OUT/accept-py-sig-path-window.txt" 2>/dev/null | tail -1)
 SGP_LINE=$(grep -o "sig: jedi fallback sigs='[^']*'" "$OUT/accept-py-sig-path-window.txt" 2>/dev/null | tail -1)
 shot accept-py-sig-path
@@ -687,8 +693,8 @@ if [ "${JEDI_PATH_OFF:-0}" = 1 ]; then
   # comment-off.patch's sibling for the harness. It abstains naming the reason instead, which is the difference between
   # "the mutation did not red its row" and "nobody looked".
   C_NS=$(grep -c '^| ACCEPT-PY-SIG-PATH | .*| NO-SIGNAL |' "$OUT/results.md" 2>/dev/null || true)
-  if [ ! -s "$OUT/results.md" ] || [ "${C_NS:-0}" -ge 1 ]; then
-    resn ACCEPT-PY-SIG-CTRL "control build (the file's real path is not passed, the root still is): the row aimed at by jedi-path-off.patch goes red and the root's row stays green" "the aimed row ABSTAINED on this build (${C_NS:-0} NO-SIGNAL cell(s)), so the mutation has no reading here: see ACCEPT-PY-SIG-PATH's own cell for what could not be established"
+  if [ ! -s "$OUT/results.md" ] || [ -z "$C_PATH" ] || [ -z "$C_ROOT" ] || [ -z "$C_NS" ] || [ "${C_NS:-0}" -ge 1 ]; then
+    resn ACCEPT-PY-SIG-CTRL "control build (the file's real path is not passed, the root still is): the row aimed at by jedi-path-off.patch goes red and the root's row stays green" "the aimed row ABSTAINED on this build, or a count in results.md could not be read (${C_NS:-none} NO-SIGNAL cell(s)), so the mutation has no reading here: see ACCEPT-PY-SIG-PATH's own cell for what could not be established"
   else
     res ACCEPT-PY-SIG-CTRL "control build (the file's real path is not passed, the root still is): the row aimed at by jedi-path-off.patch goes red and the root's row stays green, which is what makes the mutation narrow enough to mean something" "$([ "${C_PATH:-0}" -ge 1 ] && [ "${C_ROOT:-0}" -ge 1 ] && echo 1 || echo 0)" "ACCEPT-PY-SIG-PATH FAIL cells: ${C_PATH:-0} (expect >= 1); ACCEPT-PY-SIG-ROOT PASS cells: ${C_ROOT:-0} (expect >= 1); a NO-SIGNAL in either row is not counted here and is the row's own cell's business"
   fi
@@ -715,7 +721,8 @@ DOT_STS=$(status dotopen)
 DOT_OPEN=0
 case "$DOT_STS" in *Shell*Ln*) DOT_OPEN=1 ;; esac
 tail -n +$((DOT_W0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-dotenv-window.txt" 2>/dev/null || : > "$OUT/accept-dotenv-window.txt"
-DOT_KP=$(grep -c 'KeyPort' "$OUT/accept-dotenv-window.txt" 2>/dev/null || true); DOT_KP=${DOT_KP:-0}
+DOT_KP=$(grep -c -w 'KeyPort' "$OUT/accept-dotenv-window.txt" 2>/dev/null || true)
+[ -n "$DOT_KP" ] || DOT_KP=0   # a count that could not be read is zero here, and zero is this row's abstention, not a verdict
 DOT_TM=$(grep -o 'tm: source.shell -> [a-z ]*' "$OUT/accept-dotenv-window.txt" 2>/dev/null | tail -1)
 shot accept-dotenv-scope
 if [ "$DOT_OPEN" = 0 ]; then
@@ -749,7 +756,8 @@ PAL_W0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
 ctrl p; sleep 2; txt "ma"; sleep 4
 texts palrank >/dev/null
 tail -n +$((PAL_W0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-palette-rank-window.txt" 2>/dev/null || : > "$OUT/accept-palette-rank-window.txt"
-PAL_KP=$(grep -c 'KeyPort' "$OUT/accept-palette-rank-window.txt" 2>/dev/null || true); PAL_KP=${PAL_KP:-0}
+PAL_KP=$(grep -c -w 'KeyPort' "$OUT/accept-palette-rank-window.txt" 2>/dev/null || true)
+[ -n "$PAL_KP" ] || PAL_KP=0   # a count that could not be read is zero here, and zero is this row's abstention, not a verdict
 PAL_LINE=$(grep -o "fuzzy: prepare=[0-9]* items=[0-9]* prefix='ma'" "$OUT/accept-palette-rank-window.txt" 2>/dev/null | tail -1)
 # THE ROWS IN DUMP ORDER, filtered to the names this fixture cares about: the palette lists what it is given, and the
 # order of the text nodes is the order on screen.
@@ -777,8 +785,8 @@ if [ "${FUZZY_RANK_OFF:-0}" = 1 ]; then
   PR_FUZZY=$(grep -c '^| ACCEPT-PY-FUZZY | .*| PASS |' "$OUT/results.md" 2>/dev/null || true)
   # THE SAME RULE AS THE SIGNATURE CELL ABOVE: an abstaining row leaves the mutation unread.
   PR_NS=$(grep -c '^| ACCEPT-PALETTE-RANK | .*| NO-SIGNAL |' "$OUT/results.md" 2>/dev/null || true)
-  if [ ! -s "$OUT/results.md" ] || [ "${PR_NS:-0}" -ge 1 ]; then
-    resn ACCEPT-PALETTE-RANK-CTRL "control build (the scorer ranks by length): the row aimed at by fuzzy-rank-by-length.patch goes red and the jedi fuzzy row stays green" "the aimed row ABSTAINED on this build (${PR_NS:-0} NO-SIGNAL cell(s)) - the palette or the query never landed - so the mutation has no reading here: see ACCEPT-PALETTE-RANK's own cell"
+  if [ ! -s "$OUT/results.md" ] || [ -z "$PR_RANK" ] || [ -z "$PR_FUZZY" ] || [ -z "$PR_NS" ] || [ "${PR_NS:-0}" -ge 1 ]; then
+    resn ACCEPT-PALETTE-RANK-CTRL "control build (the scorer ranks by length): the row aimed at by fuzzy-rank-by-length.patch goes red and the jedi fuzzy row stays green" "the aimed row ABSTAINED on this build, or a count in results.md could not be read (${PR_NS:-none} NO-SIGNAL cell(s)) - the palette or the query never landed - so the mutation has no reading here: see ACCEPT-PALETTE-RANK's own cell"
   else
     res ACCEPT-PALETTE-RANK-CTRL "control build (the scorer ranks by length): the row aimed at by fuzzy-rank-by-length.patch goes red and the jedi fuzzy row stays green" "$([ "${PR_RANK:-0}" -ge 1 ] && [ "${PR_FUZZY:-0}" -ge 1 ] && echo 1 || echo 0)" "ACCEPT-PALETTE-RANK FAIL cells: ${PR_RANK:-0} (expect >= 1); ACCEPT-PY-FUZZY PASS cells: ${PR_FUZZY:-0} (expect >= 1)"
   fi
