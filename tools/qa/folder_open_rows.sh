@@ -301,7 +301,9 @@ app_start
 # THE PRECONDITION IS "THE PAGE WAS UP BEFORE THE CHORD", and it is read from the dump app_start took. Without it the row
 # cannot tell "the open took the page down" from "there was no page", and a build that never showed the page would pass
 # the assertion below by having nothing to clear.
-WELCOME_UP=$(grep -c "Don.t show this again" "$OUT/boot.xml" 2>/dev/null || true); WELCOME_UP=${WELCOME_UP:-0}
+# A DUMP IS ONE LINE: grep -c on it answers 0 or 1 however many nodes match, so the number this row printed and the
+# number it compared were a boolean wearing a count's name. Both reads are occurrence counts now.
+WELCOME_UP=$(grep -o "Don.t show this again" "$OUT/boot.xml" 2>/dev/null | wc -l); WELCOME_UP=${WELCOME_UP:-0}
 if [ "$WELCOME_UP" -eq 0 ]; then
   WELCOME_WHY="NO-SIGNAL: the app's first screen did not carry the Welcome page ('Don't show this again' nodes in boot.xml: 0), so whether the folder open takes that page down was not measured"
   resn FO-OPEN "$WELCOME_WHY" 0 "boot.xml"
@@ -311,7 +313,7 @@ elif saf_pick_folder; then
   # THE PAGE STILL BEING THERE IS A FAIL, NOT A MISSING STATE. The open was accepted - the picker finished on the folder -
   # so a screen that still shows the Welcome page is the app failing to take it down. That is the regression this row
   # exists for, and it is the only branch here that reds on a page rather than on a missing tree.
-  WELCOME_LEFT=$(grep -c "Don.t show this again" "$OUT/fo-open.xml" 2>/dev/null || true); WELCOME_LEFT=${WELCOME_LEFT:-0}
+  WELCOME_LEFT=$(grep -o "Don.t show this again" "$OUT/fo-open.xml" 2>/dev/null | wc -l); WELCOME_LEFT=${WELCOME_LEFT:-0}
   if [ "$WELCOME_LEFT" -gt 0 ]; then
     res FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project: the picker finished on ${FOLDER} and the app came back, but its own window still carries the Welcome page ('Don't show this again' nodes: $WELCOME_LEFT), so the open did not take the page down" 0 \
       "boot.xml (the page before the chord), fo-open.xml (the page after it), picker-done.xml; picker state before the chord: $PICKER_STATE"

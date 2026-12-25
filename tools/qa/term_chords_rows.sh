@@ -114,7 +114,9 @@ catfile tc4.txt
 $ADB logcat -c; sleep 1
 ctrl p; sleep 2; dump tc-ctrlp >/dev/null; shot tc-ctrlp-palette
 RANP=$(grep -o 'keymap run=[a-z.]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
-PALP=$(grep -c 'content-desc="Close palette"' "$OUT/tc-ctrlp.xml" 2>/dev/null)
+# A DUMP IS ONE LINE, SO grep -c ANSWERS 0 OR 1 FOR ANY NUMBER OF NODES. The row asks ">= 1", so the verdict was
+# right and the number beside it was not: the ledger printed a boolean as a node count. Counted now.
+PALP=$(grep -o 'content-desc="Close palette"' "$OUT/tc-ctrlp.xml" 2>/dev/null | wc -l)
 key esc; sleep 1
 txt "gamma"; key enter; sleep 1; endcat
 F=$(rd tc4.txt); SZ=$(adb shell wc -c /sdcard/Download/tc4.txt 2>/dev/null | awk '{print $1}' | tr -d '\r')
