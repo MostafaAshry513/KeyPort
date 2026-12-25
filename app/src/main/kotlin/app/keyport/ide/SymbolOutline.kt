@@ -92,15 +92,21 @@ object SymbolOutline {
             "kt", "kts" -> "kotlin"; "java" -> "java"
             "js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts" -> "js"
             "go" -> "go"; "rs" -> "rust"
-            "c", "h", "cc", "cpp", "cxx", "hpp", "hh", "hxx" -> "c"
+            // AN EXTENSION THE COLOURING KNOWS IS AN EXTENSION WITH AN OUTLINE. Every name below is one Syntax.scopeFor
+            // already answers a grammar for, and each of these was coloured with a language the status line names while
+            // languageFor answered null: a .pyx or .pxd file (Python, per the extension table), a .svg (XML) and a .ino
+            // (C++) were the four left in the state .rb was in before this file learned it - coloured, named, and with
+            // an empty breadcrumb. Measured before this line: setup.pyx, api.pxd, logo.svg and sketch.ino all answered
+            // null here while Syntax resolved source.python, source.python, text.xml and source.cpp.
+            "c", "h", "cc", "cpp", "cxx", "c++", "hpp", "hh", "hxx", "h++", "ino" -> "c"
             "sh", "bash", "zsh" -> "shell"; "sql" -> "sql"
-            "py", "pyi", "pyw" -> "python"; "rb" -> "ruby"
+            "py", "pyi", "pyw", "pxd", "pyx" -> "python"; "rb" -> "ruby"
             "md", "markdown" -> "markdown"; "yaml", "yml" -> "yaml"; "toml" -> "toml"
             "ini", "cfg", "conf", "env", "service" -> "ini"
             "json", "jsonc" -> "json"
             "css" -> "css"
             "html", "htm" -> "html"
-            "xml" -> "xml"
+            "xml", "svg" -> "xml"
             else -> null
         }
     }
