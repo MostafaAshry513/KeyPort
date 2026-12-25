@@ -264,13 +264,19 @@ resm NOTAVERDICT "m" "$ANYTHING" "e"
     # The two rules, and nothing else: $? in a verdict position, and a variable that holds an exit status
     # somewhere in the script. The four clean shapes and the three not-statically-readable ones are not defects.
     want = [12, 13, 14, 16]
+    # THE THREE CASES BELOW ASKED `any(...)` OVER THE DEFECTS, which is the shape that absorbs an inversion: the loop
+    # only has to find ONE defect that does not have this verdict, and the fixture has three that do not, so flipping
+    # the comparison changed nothing. Ask the set of verdicts the run actually produced instead, once, so `not in` has
+    # a different answer.
+    verdicts = {v for _, _, v, _ in defects}
+    lines = {n for n, _, _, _ in defects}
     cases = [
         (got == want, 'the four exit-status verdicts are named by line and nothing else is (got %r)' % (got,)),
         (all(why for _, _, _, why in defects), 'each defect says why, not just where'),
-        (any(v == '$?' for _, _, v, _ in defects), '$? in the verdict position is a defect'),
-        (any(v == '$OK' for _, _, v, _ in defects),
+        ('$?' in verdicts, '$? in the verdict position is a defect (verdicts %r)' % (sorted(verdicts),)),
+        ('$OK' in verdicts,
          'a variable assigned from an exit status elsewhere in the script is a defect here'),
-        (any(n == 16 for n, _, _, _ in defects),
+        (16 in lines,
          'a verdict on a continuation line is still read, at the line the command starts'),
         (any(v.startswith('$(okflag') for _, _, v in notes),
          'a command substitution this cannot read is a note, not a defect'),
