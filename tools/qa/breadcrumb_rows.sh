@@ -45,7 +45,21 @@ key()   { adb shell input keyevent "${K[$1]}"; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
-texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+# THE STATUS LINE IS READ THROUGH lib/text_attrs.inc.sh, NOT WITH A GREP OVER text="...". uiautomator writes the dump as
+# XML, so a crumb the screen shows as "Alpha > Beta" arrives as "Alpha &gt; Beta" - and the grep this file carried printed
+# the escaped form, so BC1/BC2/BC3/BC5 compared 'Alpha > Beta' against 'Alpha &gt; Beta' and redded on a build whose
+# breadcrumb was right. BC4, the one expected crumb with no arrow in it, passed on the same runs, which is what says the
+# difference is the escaping and not the product. Two readers in this tree had already written the finding down
+# (bar_clipboard_rows.sh:125, caret_rows.sh:320); this one read the same dump without it. The library unescapes, keeps
+# content-desc, and writes a sidecar saying which attribute each line came from.
+. "$(dirname "$0")/lib/text_attrs.inc.sh"   # text_attrs_read(): the one reader of a dump's text, unescaped
+# AND resn, BECAUSE THE LIBRARY REACHES FOR IT. lib/text_attrs.inc.sh's text_attrs_row() writes a NO-SIGNAL row through
+# resn(), and lib_closure_check read that as a call this driver cannot satisfy - one new finding the moment the source line
+# above existed. The baseline is a ratchet that may not grow ("never add a line to make a new failure quiet - fix the
+# driver"), so the driver brings the emitter its library reaches for. Nothing here calls text_attrs_row(); this is the
+# closure, not a row.
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the emitter lib/text_attrs.inc.sh's row helper calls
+texts() { dump "$1" >/dev/null; text_attrs_read "$OUT/$1.xml" "$OUT/$1.textsrc.txt" text; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, AND A ROW THAT RECORDS A DEATH SAYS SO. The app-death checks below
@@ -81,11 +95,9 @@ tapt() { local xy i w; for i in $(seq 1 20); do xy=$(tap_text "$1" "$2")
     if grep -q "isn't responding\|has stopped" "$OUT/$1.xml" 2>/dev/null; then w=$(tap_text "$1w" '^Wait$') && adb shell input tap $w; sleep 1; continue; fi
     [ -n "$xy" ] && { adb shell input tap $xy; return 0; }; sleep 0.3; done; return 1; }
 # the whole status line (language, caret, crumbs, problems, encoding, theme, hint) as one string
-stline() { dump "$1" | python3 -c '
+stline() { texts "$1" | python3 -c '
 import re,sys
-x=sys.stdin.read()
-for m in re.finditer(r"text=\"([^\"]*)\"", x):
-    t=m.group(1)
+for t in sys.stdin.read().splitlines():
     if re.search(r"Ln \d+, Col \d+", t):
         print(t); break
 '; }
