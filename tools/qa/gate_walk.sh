@@ -86,6 +86,7 @@ texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 alive() { adb shell pidof $PKG >/dev/null; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/rows.inc.sh"   # resn: the shared NO-SIGNAL emitter
 . "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the certified read - device file removed first, empty and stale results refused
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 . "$(cd "$(dirname "$0")" && pwd)/lib/panel.inc.sh"   # ensure_panel/ensure_hidden: Ctrl+J is a toggle, so no chord is pressed before the state is read
@@ -132,8 +133,6 @@ echo "geometry: $(adb shell wm size | tr -d '\r\n') | $(adb shell wm density | t
 # the only difference is that the evidence is prefixed NO-SIGNAL. It is not a stronger or weaker row.
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
-resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $4"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 px() { python3 - "$OUT/$1.raw" "$2" "$3" <<'PYX'
 import struct,sys
 d=open(sys.argv[1],'rb').read(); x=int(sys.argv[2]); y=int(sys.argv[3])
