@@ -30,8 +30,19 @@ CTRL=113; SHIFT=59; ENTER=66; DOWN=20
 . "$HERE/lib/screen.inc.sh"   # texts/status/tapt/txt/ctrl: the helpers ready.inc.sh calls, in one home
 . "$HERE/lib/dump.inc.sh"     # dump_to(): what screen.inc.sh reads through
 key() { case "$1" in enter) set -- 66 ;; tab) set -- 61 ;; del) set -- 67 ;; escape) set -- 111 ;; esac; adb shell input keyevent "$1"; }
-ctrl() { adb shell input keycombination $CTRL "$1"; }
-cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
+# THE CHORD'S FINAL KEY IS A NAME, NOT A CODE. This file used to pass its argument straight to keycombination, so
+# `ctrl p` sent Ctrl+P and `ctrl p` pressed NOTHING - the same helper speaking two contracts, one of them silent, which
+# is what lib/screen.inc.sh's ctrl speaks instead: a name, resolved through the one map in lib/keycodes.inc.sh. The 40
+# call sites in the thirteen files that did this were converted with a table showing each old code and its new name
+# resolving to the same number. A name this map cannot resolve is a refusal that says so, never a no-op.
+ctrl() {
+  local k; k=$(keycode_of "$1") || { echo "harness: ctrl() cannot resolve the chord's final key '$1' - keycode_of knows ${#K[@]} names and none of them is that; a chord this cannot name is a refusal, not a no-op"; return 1; }
+  adb shell input keycombination "$CTRL" "$k"
+}
+cshift() {
+  local k; k=$(keycode_of "$1") || { echo "harness: cshift() cannot resolve the chord's final key '$1' - keycode_of knows ${#K[@]} names and none of them is that; a chord this cannot name is a refusal, not a no-op"; return 1; }
+  adb shell input keycombination "$CTRL" "$SHIFT" "$k"
+}
 type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 alive() { adb shell pidof "$PKG" >/dev/null; }
 storage_grant() { adb shell appops set "$PKG" MANAGE_EXTERNAL_STORAGE allow; }
@@ -168,7 +179,7 @@ run_flow() {
   adb push "$OUT/outer.txt" "$dir/flow.py" >/dev/null; adb push "$OUT/inner.txt" "$sub/inner.py" >/dev/null
   fresh clear || { blocked start "${FRESH_FAILED:-cold start did not report a reason}"; return 1; }
 
-  cshift 43; sleep 3
+  cshift o; sleep 3
   # THE PICKER IS A COLD START OF ANOTHER APP, AND THREE SECONDS IS NOT ENOUGH FOR IT. Run 49723768639's logcat starts
   # DocumentsUI 100ms after the chord (ActivityTaskManager: START act=android.intent.action.OPEN_DOCUMENT_TREE
   # cmp=com.google.android.documentsui) and then says "Waiting because no window has focus" - and picker-open.xml, taken
@@ -194,7 +205,7 @@ run_flow() {
 
   # the switch, by keys
   STAGE=0
-  cshift 44; sleep 2
+  cshift p; sleep 2
   type_text 'File: Open Subfolder'; sleep 1
   # THE PALETTE'S ANSWER IS CAPTURED BEFORE THE ENTER, because it is the thing that says whether the command exists at all -
   # and the declaration above rests on it. A probe after the ENTER would show a closed palette and nothing else.
@@ -325,7 +336,7 @@ run_flow() {
   # and it was right to: there was no such row. So the child is created on the device's tree first, the way inner.py is
   # written at the top of this script, and the switch the app is asked for is /sub -> /sub/sub2.
   adb shell mkdir -p /sdcard/Documents/KpFlow/sub/sub2 >/dev/null
-  cshift 44; sleep 2
+  cshift p; sleep 2
   type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 3
   probe dirty-list || { blocked dirty "no readable hierarchy after 'File: Open Subfolder': $PROBE_WHY"; return 1; }
   # THE LIST IS THE APP'S, AND IT SAYS SO BY PACKAGE: DocumentsUI would mean the command opened a picker and the app is

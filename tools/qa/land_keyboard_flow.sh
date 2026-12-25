@@ -50,9 +50,21 @@ key() {
   esac
   adb shell input keyevent "$1"
 }
-ctrl() { adb shell input keycombination $CTRL "$1"; }
+. "$(dirname "$0")/lib/keycodes.inc.sh"   # keycode_of: the one map, so ctrl/cshift take a name
+# THE CHORD'S FINAL KEY IS A NAME, NOT A CODE. This file used to pass its argument straight to keycombination, so
+# `ctrl p` sent Ctrl+P and `ctrl p` pressed NOTHING - the same helper speaking two contracts, one of them silent, which
+# is what lib/screen.inc.sh's ctrl speaks instead: a name, resolved through the one map in lib/keycodes.inc.sh. The 40
+# call sites in the thirteen files that did this were converted with a table showing each old code and its new name
+# resolving to the same number. A name this map cannot resolve is a refusal that says so, never a no-op.
+ctrl() {
+  local k; k=$(keycode_of "$1") || { echo "harness: ctrl() cannot resolve the chord's final key '$1' - keycode_of knows ${#K[@]} names and none of them is that; a chord this cannot name is a refusal, not a no-op"; return 1; }
+  adb shell input keycombination "$CTRL" "$k"
+}
 type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
-cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
+cshift() {
+  local k; k=$(keycode_of "$1") || { echo "harness: cshift() cannot resolve the chord's final key '$1' - keycode_of knows ${#K[@]} names and none of them is that; a chord this cannot name is a refusal, not a no-op"; return 1; }
+  adb shell input keycombination "$CTRL" "$SHIFT" "$k"
+}
 dump() { _fresh_dump "$1"; }
 alive() { adb shell pidof "$PKG" >/dev/null; }
 storage_grant() { adb shell appops set "$PKG" MANAGE_EXTERNAL_STORAGE allow; }
@@ -140,7 +152,7 @@ grant_by_tap() {
 # it was given, i.e. that EXTRA_INITIAL_URI is honoured - so it stays exactly as it was, and every mode that runs keys runs
 # it.
 keys_open_to_picker() {
-  cshift 44; sleep 2                    # Ctrl+Shift+P: the command palette, commands mode
+  cshift p; sleep 2                    # Ctrl+Shift+P: the command palette, commands mode
   probe palette-open || { blocked palette "no readable hierarchy after Ctrl+Shift+P: $PROBE_WHY"; return 1; }
   type_text 'File: Open Folder at Path'; sleep 1
   probe palette-typed || { blocked palette "no readable hierarchy after typing the command name: $PROBE_WHY"; return 1; }
@@ -497,7 +509,7 @@ reopen_picker() { # BACK out, then Ctrl+Shift+O again: the next pass starts from
   key $BACK; sleep 1.5
   probe reopen-back >/dev/null 2>&1
   if xml reopen-back present 'USE THIS FOLDER'; then return 0; fi
-  cshift 43; sleep 3
+  cshift o; sleep 3
   probe reopen || return 2
   xml reopen present 'USE THIS FOLDER' || return 1
 }
@@ -526,7 +538,7 @@ enter_default() { # a dialog with a default button: Enter, then say whether the 
   xml "$stage-post" present "$label" && return 1 || return 0
 }
 edit_digit() { # $1 = the digit that replaces the last character of the single-line document
-  key $MOVE_END; sleep 0.4; key $DEL; sleep 0.4; key "$1"; sleep 0.4; ctrl 47; sleep 2
+  key $MOVE_END; sleep 0.4; key $DEL; sleep 0.4; key "$1"; sleep 0.4; ctrl s; sleep 2
 }
 run_flow() {
   adb wait-for-device && adb install -r -t "$APK" >/dev/null || stop_before_app "adb install of $APK failed, so nothing was installed"
@@ -557,7 +569,7 @@ run_flow() {
     # focus never left its own button. The app itself carries the keyboard route - Ctrl+Shift+O is "File: Open Folder" in
     # the command table (MainActivity.kt:347) and it is what opens the picker below - so what fails here is entering the
     # picker, not opening it. Only the stages after the grant are the keyboard claim in this mode.
-    cshift 43; sleep 3
+    cshift o; sleep 3
     probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY (see picker-launch.txt)"; return 1; }
     capture_launch_log
     xml picker-open present 'USE THIS FOLDER' || { blocked picker 'Ctrl+Shift+O did not reach the folder picker'; return 1; }
@@ -586,7 +598,7 @@ run_flow() {
   app_foreground || { blocked project "the app was not the focused window 15s after the grant: the last read in project.window.txt is '$(head -1 "$OUT/project.window.txt" 2>/dev/null | tr -d '\r')', so the app's tree was never read (a picker still up and another app in front both look like this; anr.txt says whether something was hanging)"; return 1; }
   sleep 2; probe project || { blocked project "no readable hierarchy after the folder was granted: $PROBE_WHY"; return 1; }
   xml project present "$file" || { blocked project "$file did not appear in the KeyPort tree after the folder was granted"; return 1; }
-  cshift 33; sleep 2                    # Ctrl+Shift+E -> Explorer, focus in the tree
+  cshift e; sleep 2                    # Ctrl+Shift+E -> Explorer, focus in the tree
   probe tree || { blocked tree "no readable hierarchy with the explorer focused: $PROBE_WHY"; return 1; }
   key $MOVE_END; sleep 0.5              # last row: the fixture folder holds exactly one file
   probe tree-sel || { blocked tree "no readable hierarchy after selecting the tree row: $PROBE_WHY"; return 1; }

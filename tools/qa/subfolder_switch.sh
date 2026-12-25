@@ -63,8 +63,19 @@ key() {
   esac
   adb shell input keyevent "$1"
 }
-ctrl() { adb shell input keycombination $CTRL "$1"; }
-cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
+# THE CHORD'S FINAL KEY IS A NAME, NOT A CODE. This file used to pass its argument straight to keycombination, so
+# `ctrl p` sent Ctrl+P and `ctrl p` pressed NOTHING - the same helper speaking two contracts, one of them silent, which
+# is what lib/screen.inc.sh's ctrl speaks instead: a name, resolved through the one map in lib/keycodes.inc.sh. The 40
+# call sites in the thirteen files that did this were converted with a table showing each old code and its new name
+# resolving to the same number. A name this map cannot resolve is a refusal that says so, never a no-op.
+ctrl() {
+  local k; k=$(keycode_of "$1") || { echo "harness: ctrl() cannot resolve the chord's final key '$1' - keycode_of knows ${#K[@]} names and none of them is that; a chord this cannot name is a refusal, not a no-op"; return 1; }
+  adb shell input keycombination "$CTRL" "$k"
+}
+cshift() {
+  local k; k=$(keycode_of "$1") || { echo "harness: cshift() cannot resolve the chord's final key '$1' - keycode_of knows ${#K[@]} names and none of them is that; a chord this cannot name is a refusal, not a no-op"; return 1; }
+  adb shell input keycombination "$CTRL" "$SHIFT" "$k"
+}
 type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 dump() { _fresh_dump "$1"; }
 alive() { adb shell pidof "$PKG" >/dev/null; }
@@ -218,7 +229,7 @@ run_flow() {
 
   # ---- setup: the folder, by taps (first authorization is not solved) -------------------------------
   STAGE=0
-  cshift 43; sleep 3
+  cshift o; sleep 3
   probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
   # THE NEEDLE NAMES WHOSE WINDOW IT MEANS: this dump is com.google.android.documentsui's, and the question is only whether
   # the picker came up, so the picker's package is the assertion (the merge job's needle witness redded the bare word).
@@ -239,7 +250,7 @@ run_flow() {
 
   # ---- the switch, by keys --------------------------------------------------------------------------
   STAGE=1
-  cshift 44; sleep 2
+  cshift p; sleep 2
   probe list-command || { blocked switch "no readable hierarchy after Ctrl+Shift+P: $PROBE_WHY"; return 1; }
   type_text 'File: Open Subfolder'; sleep 1
   probe list-typed || { blocked switch "no readable hierarchy after typing the command: $PROBE_WHY"; return 1; }

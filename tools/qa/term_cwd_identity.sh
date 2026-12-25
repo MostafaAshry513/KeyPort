@@ -45,8 +45,19 @@ CTRL=113; SHIFT=59; ENTER=66; DOWN=20
 # looking like a product answer. Where this driver defines its own copy of a helper, that copy is below and wins.
 . "$HERE/lib/screen.inc.sh"   # texts/status/tapt/txt/ctrl: the helpers ready.inc.sh calls, in one home
 key() { case "$1" in enter) set -- 66 ;; tab) set -- 61 ;; del) set -- 67 ;; escape) set -- 111 ;; esac; adb shell input keyevent "$1"; }
-ctrl() { adb shell input keycombination $CTRL "$1"; }
-cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
+# THE CHORD'S FINAL KEY IS A NAME, NOT A CODE. This file used to pass its argument straight to keycombination, so
+# `ctrl p` sent Ctrl+P and `ctrl p` pressed NOTHING - the same helper speaking two contracts, one of them silent, which
+# is what lib/screen.inc.sh's ctrl speaks instead: a name, resolved through the one map in lib/keycodes.inc.sh. The 40
+# call sites in the thirteen files that did this were converted with a table showing each old code and its new name
+# resolving to the same number. A name this map cannot resolve is a refusal that says so, never a no-op.
+ctrl() {
+  local k; k=$(keycode_of "$1") || { echo "harness: ctrl() cannot resolve the chord's final key '$1' - keycode_of knows ${#K[@]} names and none of them is that; a chord this cannot name is a refusal, not a no-op"; return 1; }
+  adb shell input keycombination "$CTRL" "$k"
+}
+cshift() {
+  local k; k=$(keycode_of "$1") || { echo "harness: cshift() cannot resolve the chord's final key '$1' - keycode_of knows ${#K[@]} names and none of them is that; a chord this cannot name is a refusal, not a no-op"; return 1; }
+  adb shell input keycombination "$CTRL" "$SHIFT" "$k"
+}
 type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 alive() { adb shell pidof "$PKG" >/dev/null; }
 tapt() { return 1; }
@@ -181,7 +192,7 @@ run_flow() {
   adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 4
 
   skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
-  cshift 43; sleep 3
+  cshift o; sleep 3
   probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
   if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land ($PROBE_WHY)"; return 1; }; sleep 1; fi
   control_tap picker-folder KpFlow || { blocked picker 'the tap on KpFlow did not land'; return 1; }; sleep 1
@@ -203,7 +214,7 @@ run_flow() {
   STAGE=0
   ensure_hidden pane-hidden 4 || { blocked switch "the terminal panel could not be hidden, and the picker cannot be driven over it (panel.txt)"; return 1; }
   skipaf || { blocked switch "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
-  cshift 44; sleep 2
+  cshift p; sleep 2
   type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 2
   probe list-root || { blocked switch "no readable hierarchy after the command: $PROBE_WHY"; return 1; }
   xml_has list-root 'sub/' || { blocked switch 'the folder list does not show "sub/" (see list-root.xml)' fail; return 1; }

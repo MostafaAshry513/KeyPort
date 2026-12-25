@@ -47,8 +47,19 @@ CTRL=113; SHIFT=59; ENTER=66; DOWN=20; BACK=4
 # looking like a product answer. Where this driver defines its own copy of a helper, that copy is below and wins.
 . "$HERE/lib/screen.inc.sh"   # texts/status/tapt/txt/ctrl: the helpers ready.inc.sh calls, in one home
 key() { case "$1" in enter) set -- 66 ;; tab) set -- 61 ;; del) set -- 67 ;; escape) set -- 111 ;; back) set -- 4 ;; esac; adb shell input keyevent "$1"; }
-ctrl() { adb shell input keycombination $CTRL "$1"; }
-cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
+# THE CHORD'S FINAL KEY IS A NAME, NOT A CODE. This file used to pass its argument straight to keycombination, so
+# `ctrl p` sent Ctrl+P and `ctrl p` pressed NOTHING - the same helper speaking two contracts, one of them silent, which
+# is what lib/screen.inc.sh's ctrl speaks instead: a name, resolved through the one map in lib/keycodes.inc.sh. The 40
+# call sites in the thirteen files that did this were converted with a table showing each old code and its new name
+# resolving to the same number. A name this map cannot resolve is a refusal that says so, never a no-op.
+ctrl() {
+  local k; k=$(keycode_of "$1") || { echo "harness: ctrl() cannot resolve the chord's final key '$1' - keycode_of knows ${#K[@]} names and none of them is that; a chord this cannot name is a refusal, not a no-op"; return 1; }
+  adb shell input keycombination "$CTRL" "$k"
+}
+cshift() {
+  local k; k=$(keycode_of "$1") || { echo "harness: cshift() cannot resolve the chord's final key '$1' - keycode_of knows ${#K[@]} names and none of them is that; a chord this cannot name is a refusal, not a no-op"; return 1; }
+  adb shell input keycombination "$CTRL" "$SHIFT" "$k"
+}
 type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 alive() { adb shell pidof "$PKG" >/dev/null; }
 frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
@@ -239,7 +250,7 @@ run_flow() {
 
   # ---- open the tagged file by keys -------------------------------------------------------------------
   STAGE=0
-  cshift 43; sleep 3
+  cshift o; sleep 3
   probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
   if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked picker 'the tap on Documents did not land'; return 1; }; sleep 1; fi
   control_tap picker-folder KpFlow || { blocked picker 'the tap on KpFlow did not land'; return 1; }; sleep 1
@@ -251,7 +262,7 @@ run_flow() {
   # palette closed and the filename went into the editor buffer instead: run 49099944682's opened.xml carries
   # text="persist-104936.txt" in the CodeEditor node while the tab strip still says "● untitled.txt", so the file was never opened
   # and the session stopped at "open" before one persist row could measure. Ctrl+P filters the workspace by name; Enter opens it.
-  ctrl 44; sleep 2
+  ctrl p; sleep 2
   probe palette || { blocked open "no readable hierarchy after Ctrl+P: $PROBE_WHY"; return 1; }
   type_text "persist-$TAG.txt"; sleep 1; key enter; sleep 3
   probe opened || { blocked open "no readable hierarchy after the file name: $PROBE_WHY"; return 1; }
@@ -338,7 +349,7 @@ run_flow() {
   alive && ! crashed "${ROWLOG:-}" || { blocked unsaved "the app is not alive at this row's own turn, or a crash/ANR is in this window, so this row has no reading of its own (paths.txt)" fail; return 1; }
   # CTRL+N IS File: New File (MainActivity.kt:352). The palette name "New File" only worked by fuzzy match, and this row must
   # not inherit the previous row's focus or its buffer: it makes its own document here.
-  ctrl 42; sleep 2
+  ctrl n; sleep 2
   probe newfile || { blocked unsaved "no readable hierarchy after Ctrl+N: $PROBE_WHY"; return 1; }
   type_text "$UNS"; sleep 1
   probe typed || { blocked unsaved "no readable hierarchy after typing: $PROBE_WHY"; return 1; }

@@ -41,11 +41,19 @@ CTRL=113; ALT=57; ENTER=66
 . "$HERE/lib/screen.inc.sh"   # texts/status/tapt/txt/ctrl: the helpers ready.inc.sh calls, in one home
 key() { case "$1" in enter) set -- 66 ;; tab) set -- 61 ;; escape) set -- 111 ;; back) set -- 4 ;; esac; adb shell input keyevent "$1"; }
 alt() { adb shell input keycombination $ALT "$1"; }
-# `ctrl` WAS CALLED AND NEVER DEFINED. REMOTE-LIST sent `ctrl 44` to leave the terminal for the editor (MainActivity.kt:4521), the
+# `ctrl` WAS CALLED AND NEVER DEFINED. REMOTE-LIST sent `ctrl p` to leave the terminal for the editor (MainActivity.kt:4521), the
 # shell printed "command not found", the block carried on, and the dump showed the terminal because nothing had been pressed - which
 # the row then reported as "the chord went to the terminal", a cause it had never established. Run 49114321897's REMOTE-LIST and
 # REMOTE-OPEN are NO-SIGNAL for this reason, not for the app's.
-ctrl() { adb shell input keycombination $CTRL "$1"; }
+# THE CHORD'S FINAL KEY IS A NAME, NOT A CODE. This file used to pass its argument straight to keycombination, so
+# `ctrl p` sent Ctrl+P and `ctrl p` pressed NOTHING - the same helper speaking two contracts, one of them silent, which
+# is what lib/screen.inc.sh's ctrl speaks instead: a name, resolved through the one map in lib/keycodes.inc.sh. The 40
+# call sites in the thirteen files that did this were converted with a table showing each old code and its new name
+# resolving to the same number. A name this map cannot resolve is a refusal that says so, never a no-op.
+ctrl() {
+  local k; k=$(keycode_of "$1") || { echo "harness: ctrl() cannot resolve the chord's final key '$1' - keycode_of knows ${#K[@]} names and none of them is that; a chord this cannot name is a refusal, not a no-op"; return 1; }
+  adb shell input keycombination "$CTRL" "$k"
+}
 type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 alive() { adb shell pidof "$PKG" >/dev/null; }
 frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
@@ -260,7 +268,7 @@ PYK
   # THE TERMINAL OWNS THE KEYBOARD, AND Alt+P IS AN EDITOR CHORD. Run 49109478633 sent Alt+P while the terminal had focus: the screen
   # stayed the terminal, the filename was typed into the shell, and the row would have passed on the echo of its own keystrokes. The
   # app's own way out is Ctrl+P, which the terminal's key handler turns into a focus move to the editor (MainActivity.kt:4521).
-  ctrl 44; sleep 2
+  ctrl p; sleep 2
   probe editor-focus || { prow REMOTE-LIST 0 "no readable hierarchy after Ctrl+P left the terminal: $PROBE_WHY"; STAGE=2; prow REMOTE-OPEN 0 "not run: the editor never took focus"; return 1; }
   alt 44; sleep 3                                          # Alt+P: Remote: Quick Open File (PalMode.RFILES)
   probe remote-pal || { prow REMOTE-LIST 0 "no readable hierarchy after Alt+P: $PROBE_WHY"; STAGE=2; prow REMOTE-OPEN 0 "not run: the remote palette did not come up"; return 1; }

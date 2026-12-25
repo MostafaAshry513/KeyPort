@@ -9,7 +9,7 @@
 #
 # THE NUMBERS ARE ANDROID'S KeyEvent codes. A chord's FINAL key is one of these; the modifiers are named separately
 # (ctrl 113, shift 59, alt 57) because `input keycombination` takes them as arguments, not as parts of the code.
-declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [0]=7 [1]=8 [2]=9 [3]=10 [4]=11 [5]=12 [6]=13 [7]=14 [8]=15 [9]=16 [up]=19 [down]=20)
 
 # keycode_of: the final key of a chord -> its keyevent code, or nothing (and a non-zero return) when this map cannot
 # name it. Letters are KEYCODE_A..Z (29..54), function keys KEYCODE_F1..F12 (131..142), and the rest are spelled out.
@@ -17,6 +17,12 @@ keycode_of() { # final key of a chord -> the keyevent code, or nothing
   local k=$1 n
   case "$k" in
     [a-z]) printf '%s' $(( 29 + $(printf '%d' "'$k") - 97 )) ;;
+    # THE DIGITS, because two populations already send Ctrl+1 and Ctrl+2 and they spell it differently: 21 calls in
+    # split_rows and 6 in caret_rows pass the map key `1`, which K below answers with 8, and the thirteen files that took
+    # a raw code passed 8 itself. Adding the digit here aligns the two spellings instead of merging them - K[1]=8 and
+    # keycode_of 1=8 are the same statement, and a call site that says `ctrl 1` means KEYCODE_1 either way. The digit
+    # calls were not converted and did not need to be.
+    [0-9]) printf '%s' $(( 7 + k )) ;;
     f[1-9]) n=${k#f}; printf '%s' $(( 131 + n - 1 )) ;;
     f1[0-2]) n=${k#f}; printf '%s' $(( 131 + n - 1 )) ;;
     tab) printf '61' ;;

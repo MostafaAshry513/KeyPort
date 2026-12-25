@@ -53,8 +53,19 @@ CTRL=113; SHIFT=59; ENTER=66; DOWN=20
 # looking like a product answer. Where this driver defines its own copy of a helper, that copy is below and wins.
 . "$HERE/lib/screen.inc.sh"   # texts/status/tapt/txt/ctrl: the helpers ready.inc.sh calls, in one home
 key() { case "$1" in enter) set -- 66 ;; tab) set -- 61 ;; del) set -- 67 ;; escape) set -- 111 ;; back) set -- 4 ;; esac; adb shell input keyevent "$1"; }
-ctrl() { adb shell input keycombination $CTRL "$1"; }
-cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
+# THE CHORD'S FINAL KEY IS A NAME, NOT A CODE. This file used to pass its argument straight to keycombination, so
+# `ctrl p` sent Ctrl+P and `ctrl p` pressed NOTHING - the same helper speaking two contracts, one of them silent, which
+# is what lib/screen.inc.sh's ctrl speaks instead: a name, resolved through the one map in lib/keycodes.inc.sh. The 40
+# call sites in the thirteen files that did this were converted with a table showing each old code and its new name
+# resolving to the same number. A name this map cannot resolve is a refusal that says so, never a no-op.
+ctrl() {
+  local k; k=$(keycode_of "$1") || { echo "harness: ctrl() cannot resolve the chord's final key '$1' - keycode_of knows ${#K[@]} names and none of them is that; a chord this cannot name is a refusal, not a no-op"; return 1; }
+  adb shell input keycombination "$CTRL" "$k"
+}
+cshift() {
+  local k; k=$(keycode_of "$1") || { echo "harness: cshift() cannot resolve the chord's final key '$1' - keycode_of knows ${#K[@]} names and none of them is that; a chord this cannot name is a refusal, not a no-op"; return 1; }
+  adb shell input keycombination "$CTRL" "$SHIFT" "$k"
+}
 type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 alive() { adb shell pidof "$PKG" >/dev/null; }
 frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
@@ -390,7 +401,7 @@ PYC
 open_by_name() { # file name, dump name : the app's own local quick open (Ctrl+P), 0 when a dump came back
   # Ctrl+P IS THE QUICK OPEN (Go: Quick Open File, PalMode.FILES - MainActivity.kt:363, :2079). The remote open is Alt+P
   # (PalMode.RFILES, :381, :2103) and is not used here.
-  ctrl 44; sleep 2
+  ctrl p; sleep 2
   probe "pal-$2" || return 1
   type_text "$1"; sleep 1.5
   key enter; sleep 4
@@ -440,7 +451,7 @@ run_flow() {
   adb shell am force-stop "$PKG" >/dev/null 2>&1; sleep 1
   adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 4
   skipaf || { blocked_all "the all-files dialog could not be dismissed: ${SKIPAF_WHY:-no reason recorded}"; return 1; }
-  cshift 43; sleep 3
+  cshift o; sleep 3
   probe picker-open || { blocked_all "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
   if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked_all 'the tap on Documents did not land'; return 1; }; sleep 1; fi
   control_tap picker-folder KpFlow || { blocked_all 'the tap on KpFlow did not land'; return 1; }; sleep 1
@@ -491,7 +502,7 @@ row_external() {
   # alone can defend - "the guard allowed the save" - rather than claiming the file moved.
   M_BEFORE=$(dev_mtime "$EXT1")
   MK3=$(mark_log)
-  ctrl 47; sleep 3                       # Ctrl+S
+  ctrl s; sleep 3                       # Ctrl+S
   OK3=$(grep_since "$MK3" 'op=save result=ok'); REF3=$(grep_since "$MK3" 'why=changed-on-disk')
   M_AFTER=$(dev_mtime "$EXT1")
   S3X=$(dev_sha "$EXT1")
@@ -508,7 +519,7 @@ row_external() {
   local L2 S2; L2=$(dev_size "$EXT1"); S2=$(dev_sha "$EXT1")
   local MK2 REF2 R2L R2D R2H R2DH A2=no
   MK2=$(mark_log)
-  ctrl 47; sleep 3
+  ctrl s; sleep 3
   REF2=$(grep_since "$MK2" 'why=changed-on-disk')
   # THE NAMES ARE THE APP'S, AND THE ROW HAD THEM WRONG. The refusal line is
   #   ... recordedSize=<n> diskSize=<n> verdict=refuse why=changed-on-disk
@@ -531,7 +542,7 @@ row_external() {
   local L1AFTER; L1AFTER=$(dev_size "$EXT2")
   local MK1 REF1 R1L R1D A1=no
   MK1=$(mark_log)
-  ctrl 47; sleep 3
+  ctrl s; sleep 3
   REF1=$(grep_since "$MK1" 'why=changed-on-disk')
   R1L=$(ev_field "$REF1" recordedSize); R1D=$(ev_field "$REF1" diskSize)
   case "${R1L:-}:${R1D:-}" in *[!0-9:]*) : ;; *) [ -n "$REF1" ] && [ "$R1D" -gt "$R1L" ] && [ "$R1L" = "$L1BEFORE" ] \
@@ -546,7 +557,7 @@ row_external() {
   S3A=$(dev_sha "$EXT3")
   type_text "z"; sleep 1
   MK4=$(mark_log)
-  ctrl 47; sleep 3
+  ctrl s; sleep 3
   OK4=$(grep_since "$MK4" 'op=save result=ok'); REF4=$(grep_since "$MK4" 'why=changed-on-disk')
   S3B=$(dev_sha "$EXT3")
   [ -n "$OK4" ] && [ -z "$REF4" ] && [ -n "$S3A" ] && [ -n "$S3B" ] && [ "$S3A" != "$S3B" ] && A4=yes
@@ -651,7 +662,7 @@ row_scroll() {
   local MKS; MKS=$(mark_log)            # this row's own mark, after its own open
   # KEYCODE_G IS 35, NOT 34 (34 is F). This row sent 34 for four runs with a comment that said Ctrl+G, and run 49104647581's dump
   # is the find bar with the number typed into it as a search term - no jump, and no status line because the bar was up.
-  ctrl 35; sleep 1                      # Ctrl+G: Go: Go to Line (MainActivity.kt:375, :2086)
+  ctrl g; sleep 1                      # Ctrl+G: Go: Go to Line (MainActivity.kt:375, :2086)
   probe gotoline || { blocked scroll "no readable hierarchy after Ctrl+G: $PROBE_WHY"; return 1; }
   # AND THE CHORD MUST HAVE OPENED THE GOTO FIELD: a find bar here means the chord was wrong, which is a harness fault, not a jump
   # that missed - NO-SIGNAL with the label quoted.
@@ -722,7 +733,7 @@ row_scroll() {
   # synthesized event through ImeBridge.onEnter -> imeKey, with no dpad-key line. Recorded beside attempt one, never instead of it.
   local AT2=unmeasured AT2_WHY="attempt one moved the caret, so there was nothing left to ask" AT2_X="" AT2_Y="" F2A="" F2B="" LN2="" P2=no IME2=""
   if [ -z "$JUMPED" ]; then
-    ctrl 35; sleep 1
+    ctrl g; sleep 1
     if probe goline2; then
       type_text "400"; sleep 1
       if probe preime; then
@@ -915,7 +926,7 @@ row_roundtrip() {
   if [ "$TM" != yes ] && [ "$BUF_T" = "${BUF_CRLF:-}" ]; then
     waiting roundtrip "waiting on the edit landing - the tab shows marker '$TM' and the editor text did not change after typing z, so the save below would compare two identical files and read as a product fault (typed-crlf.xml paths.txt)"
   else
-  ctrl 47; sleep 3                       # Ctrl+S: save
+  ctrl s; sleep 3                       # Ctrl+S: save
   probe saved-crlf || { blocked roundtrip "no readable hierarchy after Ctrl+S: $PROBE_WHY"; return 1; }
   local SA
   TM2=$(tab_modified saved-crlf "crlf-$TAG.txt"); SA=$(status_line saved-crlf)
@@ -993,7 +1004,7 @@ row_capgoto() {
     return 1
   fi
   # 400000 IS THE GENERATOR'S LAST LINE AND IS FAR PAST A 1 MiB PREFIX.
-  ctrl 35; sleep 1                        # Ctrl+G: Go: Go to Line (KEYCODE_G is 35, not 34 - BIG-SCROLL's comment)
+  ctrl g; sleep 1                        # Ctrl+G: Go: Go to Line (KEYCODE_G is 35, not 34 - BIG-SCROLL's comment)
   probe capgoto-bar || { blocked capgoto "no readable hierarchy after Ctrl+G: $PROBE_WHY"; return 1; }
   if xml_has capgoto-bar 'Find: '; then
     waiting capgoto "the Ctrl+G chord opened the find bar ('Find: ' in capgoto-bar.xml), so the number below would have been a search term and no jump could happen - the chord, not the app"
