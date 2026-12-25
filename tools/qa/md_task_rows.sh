@@ -108,19 +108,46 @@ OPENED=0; open_fixture && OPENED=1
 shot md-task-editor
 # THE CONTROL: the editor is showing the raw markdown, so the literals ARE there. Counted as occurrences, because a
 # uiautomator dump is one line and `grep -c` on it can only ever say 0 or 1.
-LIT_ED=$(grep -o 'text="[^"]*\[[ xX]\]' "$OUT/ed.xml" | wc -l)
+# AND WHERE IT IS, NOT WHERE ITS NODE IS. The editor exposes its whole buffer as one text node, so
+# `grep -o 'text="[^"]*\[[ xX]\]'` matched that node ONCE however many markers the buffer carried: this row demanded two
+# and could never see them. Run 51754119846 redded it at 1 on a screen that carried the fixture, and the four rows under
+# it went NO-SIGNAL on a build whose preview dump in the same run drew both boxes.
+LIT_ED=$(python3 - "$OUT/ed.xml" <<'PYL'
+import html, re, sys
+x = open(sys.argv[1], errors='ignore').read()
+print(sum(len(re.findall(r'\[[ xX]\]', html.unescape(m))) for m in re.findall(r' text="([^"]*)"', x)))
+PYL
+)
 res MD-TASK-OPEN "the fixture is on screen in the editor before either row below reads anything: after the tree route the editor dump carries its text ($LIT_ED literal markers, expect 2 or more). This is the precondition run 50672212786 was missing - without it BOX and NEST report on a screen the fixture was never on" $([ "$OPENED" = 1 ] && [ "$LIT_ED" -ge 2 ] 2>/dev/null && echo 1 || echo 0) "see md-task-editor.png"
 
 cshift v; sleep 5; shot md-task; texts md-task >/dev/null
 BOX=$(grep -o 'text="☐' "$OUT/md-task.xml" | wc -l)
 CHK=$(grep -o 'text="☑' "$OUT/md-task.xml" | wc -l)
-LIT_PREV=$(grep -o 'text="[^"]*\[[ xX]\]' "$OUT/md-task.xml" | wc -l)
+# THE PREVIEW DUMP CARRIES THE EDITOR UNDER THE PANE. The pane is composed over the editor in the same window, so the
+# dump holds the Sora CodeEditor node with the whole buffer in its text - in run 51754119846's md-task.xml the ONLY node
+# matching a literal marker is class=io.github.rosemoe.sora.widget.CodeEditor at [121,294][1080,2249], content-desc
+# "Code editor", while the pane's own nodes are the box glyphs "☐ " and "☑ " beside their item text. Counting literals
+# over the whole dump therefore measured the document behind the pane and could never reach 0 while the pane was up.
+# The count is now over the pane's nodes: every node except the editor's.
+LIT_PREV=$(python3 - "$OUT/md-task.xml" <<'PYL'
+import html, re, sys
+x = open(sys.argv[1], errors='ignore').read()
+n = 0
+for node in re.findall(r'<node[^>]*>', x):
+    if 'rosemoe.sora.widget.CodeEditor' in node or 'content-desc="Code editor"' in node:
+        continue                       # the document the pane is drawn over, not something the pane drew
+    t = re.search(r' text="([^"]*)"', node)
+    if t:
+        n += len(re.findall(r'\[[ xX]\]', html.unescape(t.group(1))))
+print(n)
+PYL
+)
 if [ "$LIT_ED" -lt 2 ] 2>/dev/null; then
   # AN UNMEASURED QUANTITY IS NOT A PRODUCT VERDICT. The control is empty, so the preview's zeros are not evidence that the
   # product is broken - they are evidence that nothing was on screen. NO-SIGNAL with the cause, and MD-TASK-OPEN above says why.
   resn MD-TASK-BOX "a task item previews as a box, not as punctuation" "the editor dump carried $LIT_ED literal markers, which is this row's control, so the fixture was not on screen; the preview's $BOX box(es) and $LIT_PREV literal(s) are not evidence of anything. Not a product finding - see MD-TASK-OPEN"
 else
-  res MD-TASK-BOX "a task item previews as a box, not as punctuation: two open items (☐ x$BOX), one done (☑ x$CHK), and no node carrying a literal '[ ]' or '[x]' any more ($LIT_PREV). The control is the editor dump taken first: it carried $LIT_ED of those literals, so the reader can see them where they certainly are" $([ "$BOX" = 2 ] && [ "$CHK" = 1 ] && [ "$LIT_PREV" = 0 ] && [ "$LIT_ED" -ge 2 ] 2>/dev/null && echo 1 || echo 0) "editor: md-task-editor.png ($LIT_ED literal markers); preview: md-task.png (☐ x$BOX, ☑ x$CHK, $LIT_PREV literal)"
+  res MD-TASK-BOX "a task item previews as a box, not as punctuation: two open items (☐ x$BOX), one done (☑ x$CHK), and no node in the pane carrying a literal '[ ]' or '[x]' any more ($LIT_PREV). The control is the editor dump taken first: it carried $LIT_ED of those literals, so the reader can see them where they certainly are" $([ "$BOX" = 2 ] && [ "$CHK" = 1 ] && [ "$LIT_PREV" = 0 ] && [ "$LIT_ED" -ge 2 ] 2>/dev/null && echo 1 || echo 0) "editor: md-task-editor.png ($LIT_ED literal markers); preview: md-task.png (☐ x$BOX, ☑ x$CHK, $LIT_PREV literal)"
 fi
 
 # THE NESTING, as a differential: the bullet pair proves the reader sees indentation at all, then the checkbox pair
