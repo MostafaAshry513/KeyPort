@@ -37,6 +37,8 @@ LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
 . "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing: a row cannot stand on a file this run never wrote
+OPENFILE_RECORD_TREE=1   # DOPEN: record whether the app received a tree, read from its own welcome.close line
+. "$(dirname "$0")/lib/openfile.inc.sh"   # openfile(): picker -> USE THIS FOLDER -> ALLOW -> the file in the app sidebar
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; }
 key()   { adb shell input keyevent "${K[$1]}"; }
@@ -118,28 +120,6 @@ fresh clear; fresh
 # product's language (ART107). The verified order on the device is the picker, USE THIS FOLDER, ALLOW when the dialog
 # appears, and only then the file, tapped in the app's own sidebar. USE THIS FOLDER's bar sits at y 891-1017 and overlays
 # the file rows, so any bounds tap on that screen hits it; the tap here is by node text, never a coordinate.
-openfile() { # $1 = file name pattern
-  local f="$1" i xy
-  cshift o; sleep 4
-  xy=$(tap_text "ok$RANDOM" '^kpproj$') && [ -n "$xy" ] && { adb shell input tap $xy; sleep 2; }
-  xy=$(tap_text "ou$RANDOM" 'USE THIS FOLDER|Use this folder'); [ -n "$xy" ] && { adb shell input tap $xy; sleep 3; }
-  xy=$(tap_text "oa$RANDOM" '^ALLOW$|^Allow$'); [ -n "$xy" ] && { adb shell input tap $xy; sleep 3; }
-  # THE POSITIVE HALF A DUMP CANNOT GIVE: the app logs this from the same call that takes the welcome page down, so it is
-  # the app saying it received a tree. Recorded once per run - the second call in this script reuses the tree.
-  if [ "${DOPEN_WRITTEN:-0}" != 1 ]; then
-    DOPEN_WRITTEN=1
-    if adb logcat -d -s KeyPort 2>/dev/null | grep -q 'welcome.close reason=tree'; then
-      res DOPEN "tree received" 1 "the app logged welcome.close reason=tree after USE THIS FOLDER and ALLOW"
-    else
-      echo "| DOPEN | tree received | NO-SIGNAL | no welcome.close reason=tree in the app log - the picker never returned a tree, so no file can be opened |" >> "$OUT/results.md"; row_window_close
-      echo "DOPEN NO-SIGNAL"
-    fi
-  fi
-  for i in 1 2 3 4 5 6; do
-    xy=$(tap_text "of$RANDOM" "^ *$f\$") && [ -n "$xy" ] && { adb shell input tap $xy; sleep 2; return 0; }
-    sleep 1
-  done
-  return 1; }
 openfile 'nested\.md'
 S0=$(crumb_wait 'Markdown')
 echo "fixture status: $S0" >> "$OUT/results.md"

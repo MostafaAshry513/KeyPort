@@ -83,6 +83,7 @@ adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 . "$(dirname "$0")/lib/env_precondition.inc.sh"
+. "$(dirname "$0")/lib/openfile.inc.sh"   # openfile(): picker -> USE THIS FOLDER -> ALLOW -> the file in the app sidebar
 env_precondition kvm adb || { kill $LCPID 2>/dev/null; exit 2; }
 
 CTRL=113; SHIFT=59
@@ -117,33 +118,6 @@ editor_up() { printf '%s\n' "$1" | grep -qE 'Ln [0-9]+, Col'; }
 named_tab() { printf '%s\n' "$1" | grep -qF -- "$(prefix_of "$2")"; }
 # The tab strip's entry for this file, dirty mark included.
 dirty_tab() { printf '%s\n' "$1" | grep -qF -- "● $(prefix_of "$2")" && echo 1 || echo 0; }
-openfile() { # name -> 0 when the editor is up with that file's tab; OPENDUMP names the dump that showed it
-  local name=$1 u id i T
-  u="content://com.android.externalstorage.documents/document/primary%3ADownload%2F$name"
-  adb shell am start -a android.intent.action.VIEW -d "$u" -t text/plain \
-    --grant-read-uri-permission --grant-write-uri-permission -n $PKG/.MainActivity >/dev/null 2>&1
-  for i in $(seq 1 10); do
-    sleep 1
-    if dump_to "opened-a-$name" 2>/dev/null; then
-      T=$(texts_of "opened-a-$name")
-      if editor_up "$T" && named_tab "$T" "$name"; then OPENDUMP="opened-a-$name"; return 0; fi
-    fi
-  done
-  id=$(adb shell content query --uri content://media/external/file --projection _id --where "_data LIKE '%$name'" 2>/dev/null | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -1)
-  if [ -n "$id" ]; then
-    adb shell am start -a android.intent.action.VIEW -d "content://media/external/file/$id" -t text/plain \
-      --grant-read-uri-permission -n $PKG/.MainActivity >/dev/null 2>&1
-    for i in $(seq 1 10); do
-      sleep 1
-      if dump_to "opened-b-$name" 2>/dev/null; then
-        T=$(texts_of "opened-b-$name")
-        if editor_up "$T" && named_tab "$T" "$name"; then OPENDUMP="opened-b-$name"; return 0; fi
-      fi
-    done
-  fi
-  OPENDUMP="opened-a-$name"
-  return 1
-}
 
 A=kp_revert_a.txt; BASE_A=kp_revert_base_a
 NONCE=$(date +%s)

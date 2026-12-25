@@ -86,6 +86,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/text_attrs.inc.sh"   # the one node reader: text vs content-desc, and a node whose text holds a '>' or an escape
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 . "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
+. "$(dirname "$0")/lib/openfile.inc.sh"   # openfile(): picker -> USE THIS FOLDER -> ALLOW -> the file in the app sidebar
 anr_suppress "$OUT" setup || true
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -216,11 +217,6 @@ palcmd "Terminal: Close Terminal"; sleep 2
 
 # --- open the fixture repo's file so the remote working folder is the repo the git commands read
 CDONE=0
-openfile() { # name
-  palcmd "Remote: Browse Server Files (SFTP)"; sleep 3
-  if [ "$CDONE" != 1 ]; then txt "gitcmd"; sleep 1; key enter; sleep 5; CDONE=1; fi
-  txt "$1"; sleep 2; key enter; sleep 7
-}
 openfile log.txt
 
 # ===== the log list: the newest commit as the server names it, and the order behind it =====

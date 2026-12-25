@@ -59,6 +59,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/env_precondition.inc.sh"
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+. "$(dirname "$0")/lib/openfile.inc.sh"   # openfile(): picker -> USE THIS FOLDER -> ALLOW -> the file in the app sidebar
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -168,11 +169,6 @@ palcmd "Terminal: Close Terminal"; sleep 2
 
 # Open a file from the server through the app's own browser, so the remote working folder is the fixture repo.
 CDONE=0
-openfile() { # name
-  palcmd "Remote: Browse Server Files (SFTP)"; sleep 3
-  if [ "$CDONE" != 1 ]; then txt "r11a-new"; sleep 1; key enter; sleep 5; CDONE=1; fi
-  txt "$1"; sleep 2; key enter; sleep 7
-}
 # The panel route: open the git panel, step past "Refresh" and "Commit staged..." onto the one change, Ctrl+Enter.
 # THE PANEL'S OWN ROW BEFORE THE CHORD, for the reason lib/panel.inc.sh states at wait_panel_row: the first open of a
 # run composes "Refresh" and nothing else until its status read returns, and a chord sent then invokes a null action, so

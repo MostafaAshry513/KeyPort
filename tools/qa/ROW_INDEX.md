@@ -15,7 +15,7 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 648 carry a guard, 290 derived, 358 proximity (55%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 61 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+Counts, computed from the rows below: 650 carry a guard, 289 derived, 361 proximity (56%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 60 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
 The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1896 rows below, 1558 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 324 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
@@ -186,13 +186,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BAR-SEL-CTRL-A-TYPE | bar_clipboard_rows.sh | 215 | control | - | - | - |
 | BAR-SEL-DRAWN | bar_clipboard_rows.sh | 67 | manual | - | - | - |
 | BAR-SEL-DRAWN | bar_clipboard_rows.sh | 232 | manual | - | - | - |
-| BC0 | breadcrumb_rows.sh | 179 | asserting | - | - | R13 |
-| BC1 | breadcrumb_rows.sh | 154 | asserting | - | DOPEN_WRITTEN (proximity) | R13 |
-| BC2 | breadcrumb_rows.sh | 159 | asserting | - | - | R13 |
-| BC3 | breadcrumb_rows.sh | 164 | asserting | - | - | R13 |
-| BC4 | breadcrumb_rows.sh | 169 | asserting | - | - | R13 |
-| BC5 | breadcrumb_rows.sh | 184 | asserting | - | - | R13 |
-| BCPRE | breadcrumb_rows.sh | 149 | asserting | - | DOPEN_WRITTEN | R13 |
+| BC0 | breadcrumb_rows.sh | 159 | asserting | - | - | R13 |
+| BC1 | breadcrumb_rows.sh | 134 | asserting | - | - | R13 |
+| BC2 | breadcrumb_rows.sh | 139 | asserting | - | - | R13 |
+| BC3 | breadcrumb_rows.sh | 144 | asserting | - | - | R13 |
+| BC4 | breadcrumb_rows.sh | 149 | asserting | - | - | R13 |
+| BC5 | breadcrumb_rows.sh | 164 | asserting | - | - | R13 |
+| BCPRE | breadcrumb_rows.sh | 129 | asserting | - | - | R13 |
 | BIG-CAP | bigfile_rows.sh | 626 | asserting | - | BIG_SIZE | R01a |
 | BIG-CAP-GOTO | bigfile_rows.sh | 1038 | asserting | - | KENTER (proximity; the row reads BIG_SIZE) | R01a |
 | BIG-NO-EDIT | bigfile_rows.sh | 878 | asserting | - | - | R01a |
@@ -234,27 +234,27 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | COLD-TYPE-WAIT | caret_rows.sh | 1171 | asserting | - | - | R06 |
 | COPYCTL | r05_copy_rows.sh | 150 | control | - | COPY_OFF (proximity) | - |
 | COPYCTL | r05_copy_rows.sh | 153 | manual | - | COPY_OFF (proximity) | - |
-| CT-ALL | close_tabs_rows.sh | 169 | asserting | - | - | F01 |
-| CT-ARM | close_tabs_rows.sh | 144 | asserting | - | - | F01 |
-| CT-CLOSED | close_tabs_rows.sh | 157 | asserting | - | - | F01 |
-| CT-OPEN | close_tabs_rows.sh | 128 | manual | - | - | F01 |
-| CT-OPEN | close_tabs_rows.sh | 133 | asserting | - | - | F01 |
+| CT-ALL | close_tabs_rows.sh | 143 | asserting | - | - | F01 |
+| CT-ARM | close_tabs_rows.sh | 118 | asserting | - | - | F01 |
+| CT-CLOSED | close_tabs_rows.sh | 131 | asserting | - | - | F01 |
+| CT-OPEN | close_tabs_rows.sh | 102 | manual | - | ROW_EXPECT_DEAD (proximity) | F01 |
+| CT-OPEN | close_tabs_rows.sh | 107 | asserting | - | ROW_EXPECT_DEAD (proximity) | F01 |
 | CWD-AFTER | term_cwd_identity.sh | 245 | asserting | - | - | F06 |
-| D00 | diff_frames.sh | 205 | asserting | - | - | F12 |
-| D01 | diff_frames.sh | 207 | asserting | - | - | F12 |
-| D02 | diff_frames.sh | 211 | asserting | - | - | F12 |
-| D03 | diff_frames.sh | 213 | asserting | - | - | F12 |
-| D04 | diff_frames.sh | 224 | asserting | - | - | F12 |
-| D05 | diff_frames.sh | 386 | asserting | - | - | F12 |
-| D06 | diff_frames.sh | 391 | asserting | - | - | F12 |
-| D06P | diff_frames.sh | 394 | asserting | - | - | F12 |
-| D08 | diff_frames.sh | 402 | asserting | - | - | F12 |
-| D09 | diff_frames.sh | 404 | asserting | - | - | F12 |
-| D10 | diff_frames.sh | 406 | asserting | - | - | - |
-| D11 | diff_frames.sh | 408 | asserting | - | - | - |
-| D13 | diff_frames.sh | 410 | asserting | - | - | - |
-| D14 | diff_frames.sh | 444 | asserting | - | DJFULL (proximity) | - |
-| D15 | diff_frames.sh | 446 | asserting | - | DJFULL (proximity) | F12 |
+| D00 | diff_frames.sh | 201 | asserting | - | - | F12 |
+| D01 | diff_frames.sh | 203 | asserting | - | - | F12 |
+| D02 | diff_frames.sh | 207 | asserting | - | - | F12 |
+| D03 | diff_frames.sh | 209 | asserting | - | - | F12 |
+| D04 | diff_frames.sh | 220 | asserting | - | - | F12 |
+| D05 | diff_frames.sh | 382 | asserting | - | - | F12 |
+| D06 | diff_frames.sh | 387 | asserting | - | - | F12 |
+| D06P | diff_frames.sh | 390 | asserting | - | - | F12 |
+| D08 | diff_frames.sh | 398 | asserting | - | - | F12 |
+| D09 | diff_frames.sh | 400 | asserting | - | - | F12 |
+| D10 | diff_frames.sh | 402 | asserting | - | - | - |
+| D11 | diff_frames.sh | 404 | asserting | - | - | - |
+| D13 | diff_frames.sh | 406 | asserting | - | - | - |
+| D14 | diff_frames.sh | 440 | asserting | - | DJFULL (proximity) | - |
+| D15 | diff_frames.sh | 442 | asserting | - | DJFULL (proximity) | F12 |
 | DBG-IMEUP | ime_dbg.sh | 109 | asserting | - | - | - |
 | DBG-POST-SETTINGS | ime_dbg.sh | 119 | asserting | - | - | - |
 | DBG-TOGGLE | ime_dbg.sh | 114 | asserting | - | - | - |
@@ -313,31 +313,31 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | DBG9 | debug_rows.sh | 458 | manual | - | - | R14 |
 | DBG9 | debug_rows.sh | 459 | asserting | - | - | R14 |
 | DBG9-CONTROL | debug_rows.sh | 426 | asserting | - | - | R14 |
-| DEND | diff_frames.sh | 468 | asserting | - | - | F12 |
-| DF-KEY | diff_frames.sh | 146 | asserting | - | - | F12 |
-| DF-SSH | diff_frames.sh | 151 | asserting | - | - | F12 |
-| DFIT | diff_frames.sh | 334 | asserting | - | - | F12 |
-| DFS13A | diff_frames.sh | 380 | asserting | - | - | F12 |
-| DFS13B | diff_frames.sh | 375 | asserting | - | - | F12 |
-| DIMS | diff_frames.sh | 201 | asserting | - | - | F12 |
+| DEND | diff_frames.sh | 464 | asserting | - | - | F12 |
+| DF-KEY | diff_frames.sh | 147 | asserting | - | - | F12 |
+| DF-SSH | diff_frames.sh | 152 | asserting | - | - | F12 |
+| DFIT | diff_frames.sh | 330 | asserting | - | - | F12 |
+| DFS13A | diff_frames.sh | 376 | asserting | - | - | F12 |
+| DFS13B | diff_frames.sh | 371 | asserting | - | - | F12 |
+| DIMS | diff_frames.sh | 197 | asserting | - | - | F12 |
 | DIRTY1 | qa_touch.sh | 1110 | asserting | - | - | - |
-| DISCARD-ROUTE | r11a_hunk_rows.sh | 428 | manual | - | - | R11 |
-| DISCARD-ROUTE | r11a_hunk_rows.sh | 439 | asserting | - | - | R11 |
-| DJSTEP | diff_frames.sh | 441 | asserting | - | DJFULL | F12 |
-| DLAND | diff_frames.sh | 367 | asserting | - | - | F12 |
-| DMENU | diff_frames.sh | 219 | asserting | - | - | F12 |
+| DISCARD-ROUTE | r11a_hunk_rows.sh | 424 | manual | - | - | R11 |
+| DISCARD-ROUTE | r11a_hunk_rows.sh | 435 | asserting | - | - | R11 |
+| DJSTEP | diff_frames.sh | 437 | asserting | - | DJFULL | F12 |
+| DLAND | diff_frames.sh | 363 | asserting | - | - | F12 |
+| DMENU | diff_frames.sh | 215 | asserting | - | - | F12 |
 | DOC | preview_scale.sh | 110 | asserting | - | - | - |
 | DOC-INTENT | doc_intent_rows.sh | 59 | asserting | - | - | F03 |
 | DOC-INTENT | doc_intent_rows.sh | 64 | manual | - | - | F03 |
 | DOC-INTENT | doc_intent_rows.sh | 67 | manual | - | - | F03 |
-| DOPEN | breadcrumb_rows.sh | 132 | asserting | - | DOPEN_WRITTEN (proximity) | R13 |
-| DPAGE | diff_frames.sh | 461 | asserting | - | - | F12 |
-| DSTATE1 | diff_frames.sh | 476 | asserting | - | - | F12 |
-| DSTATE2 | diff_frames.sh | 478 | asserting | - | - | F12 |
-| DSTATE3 | diff_frames.sh | 484 | asserting | - | - | F12 |
-| DSTATE4 | diff_frames.sh | 487 | asserting | - | - | F12 |
-| DTERM | diff_frames.sh | 178 | asserting | - | - | F12 |
+| DOPEN | lib/openfile.inc.sh | 22 | asserting | - | DOPEN_WRITTEN (proximity) | R13 |
+| DPAGE | diff_frames.sh | 457 | asserting | - | - | F12 |
+| DSTATE1 | diff_frames.sh | 472 | asserting | - | - | F12 |
+| DSTATE2 | diff_frames.sh | 474 | asserting | - | - | F12 |
+| DSTATE3 | diff_frames.sh | 480 | asserting | - | - | F12 |
+| DSTATE4 | diff_frames.sh | 483 | asserting | - | - | F12 |
 | DTERM | diff_frames.sh | 179 | asserting | - | - | F12 |
+| DTERM | diff_frames.sh | 180 | asserting | - | - | F12 |
 | EF01 | qa_features.sh | 65 | asserting | - | - | F10 |
 | EF02 | qa_features.sh | 67 | asserting | - | - | F10 |
 | EF03 | qa_features.sh | 69 | asserting | - | - | F10 |
@@ -501,22 +501,22 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F12-REMOTE-CRLF | run_f01_f22.sh | 1664 | asserting | - | - | F19 |
 | F12-REMOTE-END | run_f01_f22.sh | 1654 | asserting | - | - | F19 |
 | F12-REMOTE-TYPE | run_f01_f22.sh | 1660 | asserting | - | - | F19 |
-| F13-C | f13_grammar_rows.sh | 230 | asserting | - | - | F13 |
-| F13-CPP | f13_grammar_rows.sh | 231 | asserting | - | - | F13 |
-| F13-DOCKER | f13_grammar_rows.sh | 233 | asserting | - | - | F13 |
+| F13-C | f13_grammar_rows.sh | 234 | asserting | - | - | F13 |
+| F13-CPP | f13_grammar_rows.sh | 235 | asserting | - | - | F13 |
+| F13-DOCKER | f13_grammar_rows.sh | 237 | asserting | - | - | F13 |
 | F13-GIT-LIST | run_f01_f22.sh | 1669 | asserting | - | - | F12 |
-| F13-GO | f13_grammar_rows.sh | 225 | asserting | - | - | F13 |
+| F13-GO | f13_grammar_rows.sh | 229 | asserting | - | - | F13 |
 | F13-NOGRAMMAR | run_f01_f22.sh | 1786 | asserting | - | PRE | F12 |
-| F13-RS | f13_grammar_rows.sh | 232 | asserting | - | - | F13 |
-| F13-SQL | f13_grammar_rows.sh | 229 | asserting | - | - | F13 |
-| F13-TOML | f13_grammar_rows.sh | 228 | asserting | - | - | F13 |
-| F13-TS | f13_grammar_rows.sh | 226 | asserting | - | - | F13 |
-| F13-YAML | f13_grammar_rows.sh | 227 | asserting | - | - | F13 |
-| F13ABSENT-CONTROL | f13_grammar_rows.sh | 271 | asserting | grammars-absent.patch | GRAMMARS_MISSING (proximity) | F13 |
-| F13ABSENT-MISSING | f13_grammar_rows.sh | 267 | asserting | grammars-absent.patch | GRAMMARS_MISSING | F13 |
-| F13BROKEN | f13_grammar_rows.sh | 247 | asserting | - | GRAMMARS_BROKEN | - |
-| F13BROKEN | f13_grammar_rows.sh | 252 | asserting | - | GRAMMARS_BROKEN (proximity) | - |
-| F13CTL | f13_grammar_rows.sh | 277 | control | grammars-absent.patch | GRAMMAR_OFF | - |
+| F13-RS | f13_grammar_rows.sh | 236 | asserting | - | - | F13 |
+| F13-SQL | f13_grammar_rows.sh | 233 | asserting | - | - | F13 |
+| F13-TOML | f13_grammar_rows.sh | 232 | asserting | - | - | F13 |
+| F13-TS | f13_grammar_rows.sh | 230 | asserting | - | - | F13 |
+| F13-YAML | f13_grammar_rows.sh | 231 | asserting | - | - | F13 |
+| F13ABSENT-CONTROL | f13_grammar_rows.sh | 275 | asserting | grammars-absent.patch | GRAMMARS_MISSING (proximity) | F13 |
+| F13ABSENT-MISSING | f13_grammar_rows.sh | 271 | asserting | grammars-absent.patch | GRAMMARS_MISSING | F13 |
+| F13BROKEN | f13_grammar_rows.sh | 251 | asserting | - | GRAMMARS_BROKEN | - |
+| F13BROKEN | f13_grammar_rows.sh | 256 | asserting | - | GRAMMARS_BROKEN (proximity) | - |
+| F13CTL | f13_grammar_rows.sh | 281 | control | grammars-absent.patch | GRAMMAR_OFF | - |
 | F14-DEFINITION | run_f01_f22.sh | 1813 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-DEFINITION | run_f01_f22.sh | 1815 | asserting | - | SAF_NAMED (proximity) | F14 |
 | F14-FORMAT | run_f01_f22.sh | 1860 | manual | - | FM (proximity) | F14 |
@@ -675,12 +675,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F20-SETTINGS-RESTORE | run_f01_f22.sh | 1009 | asserting | - | TQB1 (proximity) | F20 |
 | F21-ABI | run_f01_f22.sh | 883 | asserting | - | FRESH_RC (proximity) | F21 |
 | F21-LOGTAG | run_f01_f22.sh | 881 | asserting | - | FRESH_RC (proximity) | F21 |
-| FIXTURE | r11a_hunk_rows.sh | 221 | asserting | - | - | - |
-| FIXTURE | r11a_hunk_rows.sh | 223 | asserting | - | - | - |
-| FIXTURE | r11a_newfile_rows.sh | 129 | asserting | - | - | - |
-| FIXTURE | r11a_partial_rows.sh | 159 | asserting | - | - | - |
-| FIXTURE2 | r11a_hunk_rows.sh | 463 | asserting | - | - | - |
-| FIXTURE3 | r11a_hunk_rows.sh | 411 | asserting | - | - | - |
+| FIXTURE | r11a_hunk_rows.sh | 222 | asserting | - | - | - |
+| FIXTURE | r11a_hunk_rows.sh | 224 | asserting | - | - | - |
+| FIXTURE | r11a_newfile_rows.sh | 130 | asserting | - | - | - |
+| FIXTURE | r11a_partial_rows.sh | 160 | asserting | - | - | - |
+| FIXTURE2 | r11a_hunk_rows.sh | 459 | asserting | - | - | - |
+| FIXTURE3 | r11a_hunk_rows.sh | 407 | asserting | - | - | - |
 | FO-FILE | folder_open_rows.sh | 308 | manual | - | WELCOME_UP | F03 |
 | FO-FILE | folder_open_rows.sh | 318 | manual | - | WELCOME_LEFT | F03 |
 | FO-FILE | folder_open_rows.sh | 327 | manual | - | WELCOME_LEFT (proximity) | F03 |
@@ -796,44 +796,44 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GIT-WRAP-PERF-ABS | split_rows.sh | 323 | manual | - | - | F12 |
 | GIT-WRAP-PERF-CTRL | split_rows.sh | 281 | control | - | - | F12 |
 | GIT-WRAP-PERF-FLOOR | split_rows.sh | 291 | asserting | - | - | F12 |
-| GITCMD-AMEND | gitcmd_rows.sh | 311 | manual | - | HEADHAS (proximity) | F12 |
-| GITCMD-AMEND | gitcmd_rows.sh | 320 | asserting | - | HEADHAS (proximity) | F12 |
-| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 332 | manual | - | - | F12 |
-| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 340 | manual | - | - | F12 |
-| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 349 | asserting | - | - | F12 |
-| GITCMD-BRANCH-DELETE | gitcmd_rows.sh | 385 | manual | - | - | F12 |
-| GITCMD-BRANCH-DELETE | gitcmd_rows.sh | 392 | asserting | - | - | F12 |
-| GITCMD-BRANCH-DELETE-FORCE | gitcmd_rows.sh | 411 | asserting | - | - | F12 |
-| GITCMD-BRANCH-DELETE-UNMERGED | gitcmd_rows.sh | 401 | asserting | - | - | F12 |
-| GITCMD-BRANCH-DELETE-UPSTREAM | gitcmd_rows.sh | 423 | asserting | - | - | F12 |
-| GITCMD-COMMIT | gitcmd_rows.sh | 288 | manual | - | - | F12 |
-| GITCMD-COMMIT | gitcmd_rows.sh | 296 | asserting | - | - | F12 |
-| GITCMD-FAILURE-DOC | gitcmd_rows.sh | 552 | manual | - | CD_OK | F12 |
-| GITCMD-FAILURE-DOC | gitcmd_rows.sh | 555 | asserting | - | CD_OK (proximity) | F12 |
-| GITCMD-FETCH | gitcmd_rows.sh | 581 | manual | - | FWORDS (proximity) | F12 |
-| GITCMD-FETCH | gitcmd_rows.sh | 591 | asserting | - | - | F12 |
-| GITCMD-FIXTURE | gitcmd_rows.sh | 191 | asserting | - | - | F12 |
-| GITCMD-FIXTURE | gitcmd_rows.sh | 194 | asserting | - | - | F12 |
+| GITCMD-AMEND | gitcmd_rows.sh | 307 | manual | - | HEADHAS (proximity) | F12 |
+| GITCMD-AMEND | gitcmd_rows.sh | 316 | asserting | - | HEADHAS (proximity) | F12 |
+| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 328 | manual | - | - | F12 |
+| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 336 | manual | - | - | F12 |
+| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 345 | asserting | - | - | F12 |
+| GITCMD-BRANCH-DELETE | gitcmd_rows.sh | 381 | manual | - | - | F12 |
+| GITCMD-BRANCH-DELETE | gitcmd_rows.sh | 388 | asserting | - | - | F12 |
+| GITCMD-BRANCH-DELETE-FORCE | gitcmd_rows.sh | 407 | asserting | - | - | F12 |
+| GITCMD-BRANCH-DELETE-UNMERGED | gitcmd_rows.sh | 397 | asserting | - | - | F12 |
+| GITCMD-BRANCH-DELETE-UPSTREAM | gitcmd_rows.sh | 419 | asserting | - | - | F12 |
+| GITCMD-COMMIT | gitcmd_rows.sh | 284 | manual | - | - | F12 |
+| GITCMD-COMMIT | gitcmd_rows.sh | 292 | asserting | - | - | F12 |
+| GITCMD-FAILURE-DOC | gitcmd_rows.sh | 548 | manual | - | CD_OK | F12 |
+| GITCMD-FAILURE-DOC | gitcmd_rows.sh | 551 | asserting | - | CD_OK (proximity) | F12 |
+| GITCMD-FETCH | gitcmd_rows.sh | 577 | manual | - | FWORDS (proximity) | F12 |
+| GITCMD-FETCH | gitcmd_rows.sh | 587 | asserting | - | - | F12 |
+| GITCMD-FIXTURE | gitcmd_rows.sh | 192 | asserting | - | - | F12 |
+| GITCMD-FIXTURE | gitcmd_rows.sh | 195 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | row_cells_selftest.sh | 380 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | row_cells_selftest.sh | 381 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | row_cells_selftest.sh | 382 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | row_cells_selftest.sh | 383 | asserting | - | - | F12 |
-| GITCMD-KEY | gitcmd_rows.sh | 210 | asserting | - | - | F12 |
-| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 242 | manual | - | - | F12 |
-| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 245 | asserting | - | - | F12 |
-| GITCMD-LOG-ORDER | gitcmd_rows.sh | 243 | manual | - | - | F12 |
-| GITCMD-LOG-ORDER | gitcmd_rows.sh | 256 | manual | - | - | F12 |
-| GITCMD-LOG-ORDER | gitcmd_rows.sh | 259 | asserting | - | - | F12 |
-| GITCMD-LOG-SHOW | gitcmd_rows.sh | 268 | manual | - | - | F12 |
-| GITCMD-LOG-SHOW | gitcmd_rows.sh | 273 | asserting | - | - | F12 |
-| GITCMD-SSH | gitcmd_rows.sh | 213 | asserting | - | - | F12 |
-| GITCMD-STASH-APPLY | gitcmd_rows.sh | 488 | manual | - | - | F12 |
-| GITCMD-STASH-APPLY | gitcmd_rows.sh | 497 | asserting | - | - | F12 |
-| GITCMD-STASH-DROP | gitcmd_rows.sh | 490 | manual | - | - | F12 |
-| GITCMD-STASH-DROP | gitcmd_rows.sh | 511 | asserting | - | MARK | F12 |
-| GITCMD-UNDO-COMMIT | gitcmd_rows.sh | 447 | asserting | - | - | F12 |
-| GITCMD-UNDO-COMMIT-PUSHED | gitcmd_rows.sh | 462 | manual | - | - | F12 |
-| GITCMD-UNDO-COMMIT-PUSHED | gitcmd_rows.sh | 475 | asserting | - | - | F12 |
+| GITCMD-KEY | gitcmd_rows.sh | 211 | asserting | - | - | F12 |
+| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 238 | manual | - | - | F12 |
+| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 241 | asserting | - | - | F12 |
+| GITCMD-LOG-ORDER | gitcmd_rows.sh | 239 | manual | - | - | F12 |
+| GITCMD-LOG-ORDER | gitcmd_rows.sh | 252 | manual | - | - | F12 |
+| GITCMD-LOG-ORDER | gitcmd_rows.sh | 255 | asserting | - | - | F12 |
+| GITCMD-LOG-SHOW | gitcmd_rows.sh | 264 | manual | - | - | F12 |
+| GITCMD-LOG-SHOW | gitcmd_rows.sh | 269 | asserting | - | - | F12 |
+| GITCMD-SSH | gitcmd_rows.sh | 214 | asserting | - | - | F12 |
+| GITCMD-STASH-APPLY | gitcmd_rows.sh | 484 | manual | - | - | F12 |
+| GITCMD-STASH-APPLY | gitcmd_rows.sh | 493 | asserting | - | - | F12 |
+| GITCMD-STASH-DROP | gitcmd_rows.sh | 486 | manual | - | - | F12 |
+| GITCMD-STASH-DROP | gitcmd_rows.sh | 507 | asserting | - | MARK | F12 |
+| GITCMD-UNDO-COMMIT | gitcmd_rows.sh | 443 | asserting | - | - | F12 |
+| GITCMD-UNDO-COMMIT-PUSHED | gitcmd_rows.sh | 458 | manual | - | - | F12 |
+| GITCMD-UNDO-COMMIT-PUSHED | gitcmd_rows.sh | 471 | asserting | - | - | F12 |
 | GT1 | qa_touch.sh | 776 | asserting | - | - | F01 |
 | GT1 | qa_touch.sh | 778 | asserting | - | - | F01 |
 | GT1 | qa_touch.sh | 780 | asserting | - | - | F01 |
@@ -904,7 +904,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | JOBS-BG | term_jobs_rows.sh | 68 | asserting | - | - | F06 |
 | JOBS-BG-RESUME | term_jobs_rows.sh | 79 | asserting | - | - | F06 |
 | JOBS-CTRL-Z | term_jobs_rows.sh | 76 | control | - | - | F06 |
-| KB | diff_frames.sh | 501 | asserting | - | - | - |
+| KB | diff_frames.sh | 497 | asserting | - | - | - |
 | KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 210 | manual | - | - | R08 |
 | KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 227 | manual | - | - | R08 |
 | KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 244 | manual | - | - | R08 |
@@ -1063,18 +1063,18 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | NAV3 | qa_touch.sh | 983 | asserting | - | NAV2NODES (proximity) | - |
 | OPEN | preview_scale.sh | 206 | asserting | - | - | - |
 | OPEN | preview_scale.sh | 208 | asserting | - | - | - |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 485 | manual | - | - | R11 |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 503 | manual | - | - | R11 |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 506 | asserting | - | - | R11 |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 509 | manual | - | - | R11 |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 513 | asserting | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 481 | manual | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 499 | manual | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 502 | asserting | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 505 | manual | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 509 | asserting | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 512 | asserting | - | - | R11 |
 | PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 516 | asserting | - | - | R11 |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 520 | asserting | - | - | R11 |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 536 | manual | - | - | R11 |
-| PALETTE-ENTRY | r11a_hunk_rows.sh | 465 | asserting | - | - | R11 |
-| PALETTE-ROUTE | r11a_hunk_rows.sh | 468 | asserting | - | - | R11 |
-| PALETTE-STAGE | r11a_hunk_rows.sh | 476 | asserting | - | - | R11 |
-| PALETTE-STAGE | r11a_hunk_rows.sh | 534 | manual | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 532 | manual | - | - | R11 |
+| PALETTE-ENTRY | r11a_hunk_rows.sh | 461 | asserting | - | - | R11 |
+| PALETTE-ROUTE | r11a_hunk_rows.sh | 464 | asserting | - | - | R11 |
+| PALETTE-STAGE | r11a_hunk_rows.sh | 472 | asserting | - | - | R11 |
+| PALETTE-STAGE | r11a_hunk_rows.sh | 530 | manual | - | - | R11 |
 | PALRAIL-CTRL | pal_rail_rows.sh | 174 | control | - | S1 | - |
 | PALRAIL-ESC | pal_rail_rows.sh | 205 | manual | - | - | - |
 | PALRAIL-ESC | pal_rail_rows.sh | 216 | asserting | - | S1 | - |
@@ -1082,24 +1082,24 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PALRAIL-IME411 | pal_rail_rows.sh | 248 | asserting | - | N0 | - |
 | PALRAIL-IME411 | pal_rail_rows.sh | 252 | asserting | - | N0 | - |
 | PALRAIL-IME411 | pal_rail_rows.sh | 255 | asserting | - | N0 | - |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 344 | manual | - | - | R11 |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 367 | manual | - | - | R11 |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 370 | asserting | - | - | R11 |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 373 | manual | - | - | R11 |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 377 | asserting | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 340 | manual | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 363 | manual | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 366 | asserting | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 369 | manual | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 373 | asserting | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 376 | asserting | - | - | R11 |
 | PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 380 | asserting | - | - | R11 |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 384 | asserting | - | - | R11 |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 399 | manual | - | - | R11 |
-| PANEL-ENTRY | r11a_hunk_rows.sh | 285 | asserting | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 395 | manual | - | - | R11 |
+| PANEL-ENTRY | r11a_hunk_rows.sh | 281 | asserting | - | - | R11 |
+| PANEL-ENTRY | r11a_hunk_rows.sh | 290 | manual | - | - | R11 |
 | PANEL-ENTRY | r11a_hunk_rows.sh | 294 | manual | - | - | R11 |
-| PANEL-ENTRY | r11a_hunk_rows.sh | 298 | manual | - | - | R11 |
+| PANEL-ROUTE | r11a_hunk_rows.sh | 283 | asserting | - | - | R11 |
+| PANEL-ROUTE | r11a_hunk_rows.sh | 285 | manual | - | - | R11 |
 | PANEL-ROUTE | r11a_hunk_rows.sh | 287 | asserting | - | - | R11 |
-| PANEL-ROUTE | r11a_hunk_rows.sh | 289 | manual | - | - | R11 |
-| PANEL-ROUTE | r11a_hunk_rows.sh | 291 | asserting | - | - | R11 |
+| PANEL-ROUTE | r11a_hunk_rows.sh | 291 | manual | - | - | R11 |
 | PANEL-ROUTE | r11a_hunk_rows.sh | 295 | manual | - | - | R11 |
-| PANEL-ROUTE | r11a_hunk_rows.sh | 299 | manual | - | - | R11 |
-| PANEL-STAGE | r11a_hunk_rows.sh | 314 | asserting | - | - | R11 |
-| PANEL-STAGE | r11a_hunk_rows.sh | 318 | manual | - | - | R11 |
+| PANEL-STAGE | r11a_hunk_rows.sh | 310 | asserting | - | - | R11 |
+| PANEL-STAGE | r11a_hunk_rows.sh | 314 | manual | - | - | R11 |
 | PARSE-NOTICE | parse_notice_rows.sh | 207 | manual | - | - | F14 |
 | PARSE-NOTICE | parse_notice_rows.sh | 218 | manual | - | TABFO (proximity) | F14 |
 | PARSE-NOTICE | parse_notice_rows.sh | 230 | manual | - | TABFO (proximity) | F14 |
@@ -1427,45 +1427,45 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 126 | manual | - | - | R09 |
 | R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 254 | manual | - | - | R09 |
 | R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 271 | asserting | - | - | R09 |
-| R11A-CTL-PALETTE | r11a_hunk_rows.sh | 531 | control | - | - | R11 |
-| R11A-CTL-PALETTE | r11a_hunk_rows.sh | 540 | manual | - | - | R11 |
-| R11A-CTL-PANEL | r11a_hunk_rows.sh | 348 | manual | - | - | R11 |
-| R11A-CTL-PANEL | r11a_hunk_rows.sh | 394 | control | - | - | R11 |
-| R11A-CTL-PANEL | r11a_hunk_rows.sh | 403 | manual | - | - | R11 |
-| R11A-DISCARD | r11a_hunk_rows.sh | 430 | manual | - | - | R11 |
-| R11A-DISCARD | r11a_hunk_rows.sh | 446 | manual | - | - | R11 |
-| R11A-DISCARD | r11a_hunk_rows.sh | 453 | asserting | - | - | R11 |
-| R11A-KEY | r11a_hunk_rows.sh | 242 | asserting | - | - | R11 |
-| R11A-NEW-CTL | r11a_newfile_rows.sh | 306 | control | - | - | R11 |
-| R11A-NEW-CTL | r11a_newfile_rows.sh | 310 | manual | - | - | R11 |
-| R11A-NEW-DISCARD | r11a_newfile_rows.sh | 285 | asserting | - | - | R11 |
-| R11A-NEW-DISCARD | r11a_newfile_rows.sh | 290 | manual | - | - | R11 |
-| R11A-NEW-KEY | r11a_newfile_rows.sh | 162 | asserting | - | - | R11 |
-| R11A-NEW-LIST | r11a_newfile_rows.sh | 273 | asserting | - | - | R11 |
-| R11A-NEW-REOPEN | r11a_newfile_rows.sh | 257 | asserting | - | - | R11 |
-| R11A-NEW-REOPEN | r11a_newfile_rows.sh | 261 | manual | - | - | R11 |
-| R11A-NEW-SSH | r11a_newfile_rows.sh | 165 | asserting | - | - | R11 |
-| R11A-NEW-STAGE | r11a_newfile_rows.sh | 242 | asserting | - | - | R11 |
-| R11A-NEW-STAGE | r11a_newfile_rows.sh | 246 | manual | - | - | R11 |
-| R11A-NEW-START | r11a_newfile_rows.sh | 157 | asserting | - | - | R11 |
-| R11A-PALETTE | r11a_hunk_rows.sh | 487 | manual | - | - | R11 |
-| R11A-PALETTE | r11a_hunk_rows.sh | 528 | asserting | - | - | R11 |
-| R11A-PALETTE | r11a_hunk_rows.sh | 538 | manual | - | - | R11 |
-| R11A-PANEL | r11a_hunk_rows.sh | 346 | manual | - | - | R11 |
-| R11A-PANEL | r11a_hunk_rows.sh | 392 | asserting | - | - | R11 |
-| R11A-PANEL | r11a_hunk_rows.sh | 401 | manual | - | - | R11 |
-| R11A-PART-CTL | r11a_partial_rows.sh | 291 | control | - | - | R11 |
-| R11A-PART-CTL | r11a_partial_rows.sh | 295 | manual | - | - | R11 |
-| R11A-PART-KEY | r11a_partial_rows.sh | 192 | asserting | - | - | R11 |
-| R11A-PART-MODE | r11a_partial_rows.sh | 255 | asserting | - | - | R11 |
-| R11A-PART-MODE | r11a_partial_rows.sh | 259 | manual | - | - | R11 |
-| R11A-PART-NEW | r11a_partial_rows.sh | 272 | asserting | - | - | R11 |
-| R11A-PART-NEW | r11a_partial_rows.sh | 276 | manual | - | - | R11 |
-| R11A-PART-SSH | r11a_partial_rows.sh | 195 | asserting | - | - | R11 |
-| R11A-PART-STAGE | r11a_partial_rows.sh | 234 | asserting | - | - | R11 |
-| R11A-PART-STAGE | r11a_partial_rows.sh | 238 | manual | - | - | R11 |
-| R11A-PART-START | r11a_partial_rows.sh | 187 | asserting | - | - | R11 |
-| R11A-SSH | r11a_hunk_rows.sh | 247 | asserting | - | - | R11 |
+| R11A-CTL-PALETTE | r11a_hunk_rows.sh | 527 | control | - | - | R11 |
+| R11A-CTL-PALETTE | r11a_hunk_rows.sh | 536 | manual | - | - | R11 |
+| R11A-CTL-PANEL | r11a_hunk_rows.sh | 344 | manual | - | - | R11 |
+| R11A-CTL-PANEL | r11a_hunk_rows.sh | 390 | control | - | - | R11 |
+| R11A-CTL-PANEL | r11a_hunk_rows.sh | 399 | manual | - | - | R11 |
+| R11A-DISCARD | r11a_hunk_rows.sh | 426 | manual | - | - | R11 |
+| R11A-DISCARD | r11a_hunk_rows.sh | 442 | manual | - | - | R11 |
+| R11A-DISCARD | r11a_hunk_rows.sh | 449 | asserting | - | - | R11 |
+| R11A-KEY | r11a_hunk_rows.sh | 243 | asserting | - | - | R11 |
+| R11A-NEW-CTL | r11a_newfile_rows.sh | 302 | control | - | - | R11 |
+| R11A-NEW-CTL | r11a_newfile_rows.sh | 306 | manual | - | - | R11 |
+| R11A-NEW-DISCARD | r11a_newfile_rows.sh | 281 | asserting | - | - | R11 |
+| R11A-NEW-DISCARD | r11a_newfile_rows.sh | 286 | manual | - | - | R11 |
+| R11A-NEW-KEY | r11a_newfile_rows.sh | 163 | asserting | - | - | R11 |
+| R11A-NEW-LIST | r11a_newfile_rows.sh | 269 | asserting | - | - | R11 |
+| R11A-NEW-REOPEN | r11a_newfile_rows.sh | 253 | asserting | - | - | R11 |
+| R11A-NEW-REOPEN | r11a_newfile_rows.sh | 257 | manual | - | - | R11 |
+| R11A-NEW-SSH | r11a_newfile_rows.sh | 166 | asserting | - | - | R11 |
+| R11A-NEW-STAGE | r11a_newfile_rows.sh | 238 | asserting | - | - | R11 |
+| R11A-NEW-STAGE | r11a_newfile_rows.sh | 242 | manual | - | - | R11 |
+| R11A-NEW-START | r11a_newfile_rows.sh | 158 | asserting | - | - | R11 |
+| R11A-PALETTE | r11a_hunk_rows.sh | 483 | manual | - | - | R11 |
+| R11A-PALETTE | r11a_hunk_rows.sh | 524 | asserting | - | - | R11 |
+| R11A-PALETTE | r11a_hunk_rows.sh | 534 | manual | - | - | R11 |
+| R11A-PANEL | r11a_hunk_rows.sh | 342 | manual | - | - | R11 |
+| R11A-PANEL | r11a_hunk_rows.sh | 388 | asserting | - | - | R11 |
+| R11A-PANEL | r11a_hunk_rows.sh | 397 | manual | - | - | R11 |
+| R11A-PART-CTL | r11a_partial_rows.sh | 287 | control | - | - | R11 |
+| R11A-PART-CTL | r11a_partial_rows.sh | 291 | manual | - | - | R11 |
+| R11A-PART-KEY | r11a_partial_rows.sh | 193 | asserting | - | - | R11 |
+| R11A-PART-MODE | r11a_partial_rows.sh | 251 | asserting | - | - | R11 |
+| R11A-PART-MODE | r11a_partial_rows.sh | 255 | manual | - | - | R11 |
+| R11A-PART-NEW | r11a_partial_rows.sh | 268 | asserting | - | - | R11 |
+| R11A-PART-NEW | r11a_partial_rows.sh | 272 | manual | - | - | R11 |
+| R11A-PART-SSH | r11a_partial_rows.sh | 196 | asserting | - | - | R11 |
+| R11A-PART-STAGE | r11a_partial_rows.sh | 230 | asserting | - | - | R11 |
+| R11A-PART-STAGE | r11a_partial_rows.sh | 234 | manual | - | - | R11 |
+| R11A-PART-START | r11a_partial_rows.sh | 188 | asserting | - | - | R11 |
+| R11A-SSH | r11a_hunk_rows.sh | 248 | asserting | - | - | R11 |
 | R12-COMP | r12_rows.sh | 418 | asserting | - | F1 (proximity) | R12 |
 | R12-DEF | r12_rows.sh | 384 | asserting | - | - | R12 |
 | R12-DIAG | r12_rows.sh | 364 | asserting | - | R_CALL (proximity) | R12 |
@@ -1580,23 +1580,23 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | RESULT | preview_scale.sh | 69 | asserting | - | - | - |
 | RESULT | preview_scale.sh | 224 | asserting | - | - | - |
 | RESULT | preview_scale.sh | 229 | asserting | - | - | - |
-| REVERT-ARM | revert_rows.sh | 206 | asserting | - | - | F01 |
-| REVERT-DONE | revert_rows.sh | 187 | asserting | - | - | F01 |
-| REVERT-OPEN | revert_rows.sh | 158 | manual | - | - | F01 |
-| REVERT-OPEN | revert_rows.sh | 169 | asserting | - | - | F01 |
-| REVERT-REFUSE | revert_rows.sh | 221 | manual | - | - | F01 |
-| REVERT-REFUSE | revert_rows.sh | 227 | asserting | - | - | F01 |
-| ROWHEIGHT | diff_frames.sh | 333 | asserting | - | - | F12 |
+| REVERT-ARM | revert_rows.sh | 180 | asserting | - | - | F01 |
+| REVERT-DONE | revert_rows.sh | 161 | asserting | - | - | F01 |
+| REVERT-OPEN | revert_rows.sh | 132 | manual | - | ROW_EXPECT_DEAD (proximity) | F01 |
+| REVERT-OPEN | revert_rows.sh | 143 | asserting | - | - | F01 |
+| REVERT-REFUSE | revert_rows.sh | 195 | manual | - | - | F01 |
+| REVERT-REFUSE | revert_rows.sh | 201 | asserting | - | - | F01 |
+| ROWHEIGHT | diff_frames.sh | 329 | asserting | - | - | F12 |
 | RT-MC | split_rows.sh | 218 | asserting | - | - | R07 |
 | RT-MC-LTR | split_rows.sh | 228 | asserting | - | - | R07 |
 | RT5 | qa_features.sh | 151 | asserting | - | - | - |
 | RT6 | qa_features.sh | 154 | asserting | - | - | - |
-| SA2-NOOP | save_all_rows.sh | 180 | asserting | - | NAMED (proximity) | F19 |
-| SA2-OPEN | save_all_rows.sh | 132 | manual | - | - | F19 |
-| SA2-OPEN | save_all_rows.sh | 137 | manual | - | - | F19 |
-| SA2-OPEN | save_all_rows.sh | 143 | asserting | - | - | F19 |
-| SA2-SAVES-ALL | save_all_rows.sh | 156 | asserting | - | - | F19 |
-| SA2-SKIPS-UNTITLED | save_all_rows.sh | 170 | asserting | - | - | F19 |
+| SA2-NOOP | save_all_rows.sh | 154 | asserting | - | NAMED (proximity) | F19 |
+| SA2-OPEN | save_all_rows.sh | 106 | manual | - | ROW_EXPECT_DEAD (proximity) | F19 |
+| SA2-OPEN | save_all_rows.sh | 111 | manual | - | - | F19 |
+| SA2-OPEN | save_all_rows.sh | 117 | asserting | - | - | F19 |
+| SA2-SAVES-ALL | save_all_rows.sh | 130 | asserting | - | - | F19 |
+| SA2-SKIPS-UNTITLED | save_all_rows.sh | 144 | asserting | - | - | F19 |
 | SB1 | qa_touch.sh | 1179 | asserting | - | AB3R (proximity) | F03 |
 | SB1 | qa_touch.sh | 1181 | manual | - | - | F03 |
 | SB2 | qa_touch.sh | 1188 | asserting | - | SB1H | F03 |

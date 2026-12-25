@@ -153,7 +153,11 @@ catfile() { $ADB exec-out cat "/sdcard/Download/$1" 2>/dev/null; }
 # present, with a bounded number of swipes. When the target never appears the failure names it (PICKER_WHY) instead
 # of returning 1 silently. The old code swiped a hard-coded 400,1300 -> 400,500 five times, which on a 1080x2340
 # picker left the list at f13.go..f13.sql and never reached f13.rs / Dockerfile.
-openfile() { # name  (fixture already in /tmp/f13in/)
+# NOT lib/openfile.inc.sh's function and deliberately not renamed to it: this leg opens a file that was pushed to
+# /sdcard/Download and scrolled to inside the picker, which is a different route from the tree picker the shared
+# openfile() takes. It carries the name openfile_download() so it cannot shadow the lib's function in a script that
+# sources both.
+openfile_download() { # name  (fixture already in /tmp/f13in/)
   $ADB push "/tmp/f13in/$1" "/sdcard/Download/$1" >/dev/null
   $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$1" >/dev/null 2>&1; sleep 2
   $ADB shell am force-stop com.google.android.documentsui; fresh; ctrl o; sleep 4
@@ -202,7 +206,7 @@ $ADB shell am start -n $PKG/.MainActivity >/dev/null; sleep 15
 # ===== one row per language: the app resolved that scope's grammar for that file =====
 grammar_row() { # id  file  scope  label
   markl
-  openfile "$2"; local opened=$?
+  openfile_download "$2"; local opened=$?
   # the grammar for this file may still be loading: wait on the app's ready line, never on a fixed sleep
   grammar_ready || { row "$1" "$4: the app never said its grammars were ready inside ${GRAMMAR_READY_WAIT}s, so nothing about $3 was measured" 0 "$1.xml; logcat has no 'syntax: grammars ready' line"; return 0; }
   sleep 2
@@ -242,7 +246,7 @@ COUNTN=$(printf '%s' "$COUNT" | grep -o '[0-9]*' | head -1)
 if [ "${GRAMMARS_BROKEN:-0}" = 1 ]; then
   # the app came up with a file it could not parse: it must say which file, and must still work otherwise
   ALIVE=0; alive && ALIVE=1
-  markl; openfile f13.py; sleep 2
+  markl; openfile_download f13.py; sleep 2
   PYRES=$(logtail | grep -c 'tm: source.python -> resolved')
   res F13BROKEN "broken languages-extra.json: the app names the file it could not parse instead of losing fourteen grammars quietly (unreadable lines: $UNREAD, app running: $ALIVE, python still resolved: $PYRES)" \
     "$(f13broken_ok "$UNREAD" "$ALIVE" "$PYRES")" "logcat-full.txt; count line: '${COUNT:-none}'"

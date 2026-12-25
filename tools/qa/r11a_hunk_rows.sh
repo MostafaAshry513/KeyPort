@@ -42,6 +42,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/panel.inc.sh"   # ensure_panel/ensure_hidden: the panel is a toggle, so read it
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 . "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing: a row cannot stand on a file this run never wrote
+. "$(dirname "$0")/lib/openfile.inc.sh"   # openfile(): picker -> USE THIS FOLDER -> ALLOW -> the file in the app sidebar
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 
 # THE HELPERS THIS SCRIPT'S SSHKEY ROUTES NEED. lib/sshkey.inc.sh reads the terminal panel state through ensure_panel /
@@ -251,11 +252,6 @@ tapt foc '^Welcome$' || adb shell input tap 400 500; sleep 2
 
 # --- open the fixture repo's file so the remote working folder is the repo the git panel reads
 CDONE=0
-openfile() { # name
-  palcmd "Remote: Browse Server Files (SFTP)"; sleep 3
-  if [ "$CDONE" != 1 ]; then txt "r11a"; sleep 1; key enter; sleep 5; CDONE=1; fi
-  txt "$1"; sleep 2; key enter; sleep 7
-}
 openfile two.txt
 
 # ===== route 1: the git panel, Ctrl+Enter on the changed file, Enter stages the hunk under the view =====

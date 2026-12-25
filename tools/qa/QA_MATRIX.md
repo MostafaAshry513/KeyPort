@@ -233,7 +233,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - anr_stall_cell.sh: 1 of 1 ids named
 - bigfile_rows.sh: 6 of 6 ids named
 - bracket_rows.sh: 5 of 14 ids named; unlisted: BRACKET-AUTOCLOSE, BRACKET-ENCLOSE, BRACKET-ENTER, BRACKET-FIXTURE, BRACKET-NOSTRING, BRACKET-ONECHAR, BRACKET-PLAINCLOSE, BRACKET-SOFTKEY-HAND, BRACKET-SURROUND
-- breadcrumb_rows.sh: 8 of 8 ids named
+- breadcrumb_rows.sh: 7 of 7 ids named
 - caret_rows.sh: 31 of 31 ids named
 - clobber_rows.sh: 5 of 5 ids named
 - close_tabs_rows.sh: 4 of 4 ids named
@@ -253,6 +253,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - keymap_defaults_rows.sh: 2 of 2 ids named
 - land_keyboard_flow.sh: 5 of 5 ids named
 - landscape_rows.sh: 11 of 13 ids named; unlisted: L3b, L8CTL
+- lib/openfile.inc.sh: 1 of 1 ids named
 - lsp_highlight_rows.sh: 3 of 3 ids named
 - lsp_rename_cross_rows.sh: 4 of 4 ids named
 - lsp_typedef_rows.sh: 2 of 2 ids named

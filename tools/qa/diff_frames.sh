@@ -22,6 +22,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
 . "$(dirname "$0")/lib/panel.inc.sh"   # ensure_panel/ensure_hidden: the panel is a toggle, so read it
 . "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing: a row cannot stand on a file this run never wrote
+. "$(dirname "$0")/lib/openfile.inc.sh"   # openfile(): picker -> USE THIS FOLDER -> ALLOW -> the file in the app sidebar
 
 # THE HELPERS THIS SCRIPT'S SSHKEY ROUTES NEED. lib/sshkey.inc.sh reads the terminal panel state through ensure_panel /
 # ensure_hidden instead of pressing Ctrl+J and Ctrl+` blind, so the lib and the assertion have to be here, at top level,
@@ -185,11 +186,6 @@ tapt foc '^Welcome$' || adb shell input tap 400 500; sleep 2
 
 # Open a file of the demo repo through the Remote palette (Ctrl+Shift+R): type the name, Enter opens it.
 CDONE=0
-openfile() { # name
-  palcmd "Remote: Browse Server Files (SFTP)"; sleep 3
-  if [ "$CDONE" != 1 ]; then txt "diffdemo"; sleep 1; key enter; sleep 5; CDONE=1; fi
-  txt "$1"; sleep 2; key enter; sleep 7
-}
 diffopen() { # frame -> opens the pane with Alt+D (Alt+G is already Remote: Search in Files (grep))
   alt d; sleep 6; dump "$1"; shot "$1"
 }
