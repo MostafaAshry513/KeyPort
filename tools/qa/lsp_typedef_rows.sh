@@ -53,6 +53,10 @@ abstain_the_rest() {
     resn "$r" "the claim this cell makes about the product" "the script ended (exit $code) before this cell ran, so it has no reading: nothing was measured for it and the absence of a row here is not a pass"
   done
 }
+# A SIGNAL HAS TO BECOME AN EXIT STATUS, or the trap below reports the status of whatever ran last and a kill reads as a
+# clean end. These turn TERM and INT into 143 and 130, so the sentence names what actually happened.
+trap 'exit 143' TERM
+trap 'exit 130' INT
 trap 'abstain_the_rest $?' EXIT
 # ORDER MATTERS: the trap is installed BEFORE anything that can exit, because a precondition that exits first would
 # leave the header-only ledger this trap exists to prevent. Every check that can exit belongs below this line.
