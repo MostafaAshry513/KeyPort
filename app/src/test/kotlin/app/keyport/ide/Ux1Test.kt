@@ -20,5 +20,12 @@ class Ux1Test {
         assertFalse(back.showWelcome)
         assertTrue(SettingsCodec.parse("{}", Settings()).settings.showWelcome)
         assertTrue(SettingsCodec.parse("{\"showWelcome\": \"no\"}", Settings()).warnings.any { it.startsWith("showWelcome") })
+        // THE PREVIEW FLAG IS A SETTING LIKE ANY OTHER, and this is the only place that question is asked: it defaults to off,
+        // a settings.json that never mentions it leaves it off, and a true survives the round trip. The round trip is what
+        // caught the missing comma in toJson - the blob did not parse, so showWelcome came back as its default.
+        assertFalse(Settings().renamePreview)
+        assertFalse(SettingsCodec.parse("{}", Settings()).settings.renamePreview)
+        assertTrue(SettingsCodec.parse(Settings(renamePreview = true).toJson(), Settings()).settings.renamePreview)
+        assertTrue(SettingsCodec.parse("{\"renamePreview\": \"yes\"}", Settings()).warnings.any { it.startsWith("renamePreview") })
     }
 }

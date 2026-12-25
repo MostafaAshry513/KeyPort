@@ -190,7 +190,11 @@ data class Settings(
         append("  \"autosave\": ").append(MiniJson.quote(autosave.id)).append(",\n")
         append("  \"autosaveDelayMs\": $autosaveDelayMs,\n")
         append("  \"linkAccess\": ").append(MiniJson.quote(linkAccess)).append(",\n")
-        append("  \"showWelcome\": $showWelcome\n")
+        // THE COMMA ON showWelcome IS THE SAME TRAP AS THE CONSTRUCTOR'S: it was the last line of this object and carried no
+        // comma, so appending a field after it emitted `"showWelcome": true` followed by `"renamePreview": false` with nothing
+        // between them - invalid JSON, which SettingsCodec.parse rejects, which the round-trip test then reports as a settings
+        // value that did not survive. A field appended to an object has to bring its predecessor's comma with it.
+        append("  \"showWelcome\": $showWelcome,\n")
         append("  \"renamePreview\": $renamePreview\n")
         append("}\n")
     }
