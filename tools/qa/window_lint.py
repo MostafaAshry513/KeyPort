@@ -75,6 +75,13 @@ SEG_SPLIT = re.compile(r"&&|\|\||;")
 CAPTURE = re.compile(r"logcat-full\.txt")
 CRASH = re.compile(r"FATAL EXCEPTION|\bANR in\b|am_anr|isn't responding|has stopped|Force finishing"
                    r"|Cmdline:|Fatal signal", re.I)
+# WHAT THIS RULE DOES NOT CATCH, measured 2026-12-25 rather than assumed. A whole-capture read that LEAVES THE LINE -
+# `x=$(cat "$OUT/logcat-full.txt")`, grepped a few lines later where no window can be seen - is invisible here, because
+# the crash word is on the other line. Widening the rule to any command substitution over the capture was tried and
+# rejected on its own numbers: it flagged 120 lines in 30 scripts, and the ones inspected were app-event greps
+# ('file.open name=', 'caret pane=', 'keymap run='), not crash questions. A lint that reds on 120 benign lines is
+# wallpaper, and the honest place for this hole is here, named, rather than in a rule that cries wolf.
+#
 WINDOW = re.compile(r"tail\s+-[nc]\s*\+|tail\s+-n\s*\+|sed\s+-n\b|head\s+-n\s*-|awk\b.*(\bMARK\b|\bNR\s*>)"
                     r"|\blogcount\b|\bsince_mark\b|\brow_window\b|\$\{?(MARK|TMARK|from|FROM|CURSOR|CURS|START_LINE)\b")
 
