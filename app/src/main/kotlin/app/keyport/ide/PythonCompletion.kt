@@ -75,9 +75,27 @@ class PythonLanguage(private val base: TextMateLanguage, private val filePath: S
             if (end > MAX_SOURCE) { base.requireAutoComplete(content, position, publisher, extraArguments); return }
             // jedi re-parses the whole file on every keystroke: cap what we send.
             val source = if (full.length > MAX_SOURCE) full.substring(0, MAX_SOURCE) else full
-            val result = m.callAttr("complete", source, position.line + 1, full.codePointCount(ls, end), filePath)
-            val items = result.asList().map { it.asList() }
+            val col = full.codePointCount(ls, end)
+            val result = m.callAttr("complete", source, position.line + 1, col, filePath)
+            var items = result.asList().map { it.asList() }
             log("jedi items=${items.size} prefix='$prefix' ms=${(System.nanoTime() - t0) / 1_000_000}")
+            // A SKIPPED LETTER IS NOT A MISSING NAME. jedi matches a prefix, so "os.pth" answers nothing for a "path"
+            // that is two rows down on the same screen; the second question asks it as a subsequence, and only when the
+            // first came back empty and the prefix is long enough that the answer is not half the module. Measured on
+            // the pinned jedi 0.19.2: "os.pth" exact 0, fuzzy 13 with path in it; "os.p" exact 50, fuzzy 146 - which is
+            // why the floor is two characters and not one.
+            if (items.isEmpty() && prefix.length >= 2) {
+                val fuzzy = runCatching {
+                    m.callAttr("complete", source, position.line + 1, col, filePath, true).asList().map { it.asList() }
+                }.getOrElse {
+                    log("jedi fuzzy-failed:${it.javaClass.simpleName} message='${it.message?.take(160)}' prefix='$prefix'")
+                    emptyList()
+                }
+                if (fuzzy.isNotEmpty()) {
+                    log("jedi fuzzy items=${fuzzy.size} prefix='$prefix'")
+                    items = fuzzy
+                }
+            }
             // ONE PLAN FOR BOTH HALVES: which snippets to add, and which of jedi's own words the snippets already carry.
             // Publishing jedi's list and then the merged list offered every name twice - see SnippetPublishTest.
             // ONE FAILING STEP MUST NOT DISCARD THE OTHERS' RESULTS. The plan runs a regex over every snippet body the

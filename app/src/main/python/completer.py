@@ -48,12 +48,17 @@ def _clamp(source, line, column):
     return ln, col
 
 
-def complete(source, line, column, path):
-    """line is 1-based, column is 0-based. Returns a list of (name, type, description)."""
+def complete(source, line, column, path, fuzzy=False):
+    """line is 1-based, column is 0-based. Returns a list of (name, type, description).
+
+    fuzzy=True asks jedi to match a subsequence rather than a prefix. It is a SECOND question, asked by the caller only
+    after the exact one came back empty: jedi's fuzzy answer for a two-letter prefix is hundreds of names ("os.p" answers
+    146), so asking it first would bury the exact matches the popup exists to show.
+    """
     line, column = _clamp(source, line, column)
     script = jedi.Script(source, path=path or None)
     out = []
-    for c in script.complete(line, column)[:80]:
+    for c in script.complete(line, column, fuzzy=fuzzy)[:80]:
         out.append((c.name, c.type, _description(c)))
     return out
 
