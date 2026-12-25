@@ -53,6 +53,9 @@ CHECKS = [
     # commands, and Ctrl+Shift+W closed the active tab while the palette advertised Terminal: Close Terminal.
     ('chord check', [PY, 'tools/qa/chord_check.py'], {}),
     ('chord check self-test', [PY, 'tools/qa/chord_check.py', '--self-test'], {}),
+    # A PREDICATE THAT REFUSES A CORRECT PICKER CANNOT BE CAUGHT BY A ROW RUNNING ON ONE, because the row reports the
+    # refusal as a fact about the product - five groups did exactly that on 2026-12-25.
+    ('picker settle self-test', bash('PICKER_SELFTEST=1 bash tools/qa/lib/picker.inc.sh'), {}),
     ('duplicate definitions self-test', [PY, 'tools/qa/dupdef_selftest.py'], {}),
     # THE SAME QUESTION ONE LANGUAGE OVER. dupdef_check reads bash includes and cannot see inside a .py file, so a
     # Python reader that defines a top-level name twice was outside every check on the tree until this one: ast.Module.body

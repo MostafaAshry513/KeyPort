@@ -91,7 +91,7 @@ f5_nosig() { # <why>
   kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2
 }
 ctrl o; sleep 2
-picker_settled f5-open || f5_nosig "the Open picker never rendered a folder listing within 10 polls of Ctrl+O (no container_save node and no 'Files in <folder>' title), so the file was never looked for; last screen: $(picker_screen f5-open)"
+picker_settled f5-open || f5_nosig "the Open picker rendered no listing within 10 polls of Ctrl+O: no container_save node, no title in either form the picker uses ('Files in <folder>' inside a folder, 'Files on <device>' at the device root, which is where a fresh picker starts) and none of the root's own rows, so the file was never looked for; the screen it read was: $(picker_screen f5-open)"
 TITLE=$(picker_title f5-open)
 _anr_tap_text "$OUT/f5-open.xml" '^kp_run\.sh$' || {
   if ! picker_in_download f5-open; then

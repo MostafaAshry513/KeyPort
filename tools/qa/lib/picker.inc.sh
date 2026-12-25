@@ -36,8 +36,20 @@ picker_in_download() { # <dump base> -> 0 when the listing on screen is the Down
   [ "$(picker_title "$1")" = "Files in $PICKER_DOWNLOAD" ]
 }
 
-picker_title() { # <dump base> -> "Files in Download" and friends, or nothing when no folder has rendered
-  grep -o 'text="Files in [^"]*"' "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's/text="//;s/"$//'
+picker_title() { # <dump base> -> "Files in Download", "Files on <device>" and friends, or nothing when nothing has rendered
+  # A TITLE IS NOT ALWAYS "Files in <folder>". At the device root - which is where a fresh picker starts - the title reads
+  # "Files on sdk_gphone64_x86_64", and a reader that only knew the subfolder form returned nothing while that exact
+  # string sat in the dump it had just taken. Every caller that quotes picker_title as the reason it refused was therefore
+  # quoting an absence that was not there. Both forms are the picker's own title, so both are read.
+  grep -o 'text="Files \(in\|on\) [^"]*"' "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's/text="//;s/"$//'
+}
+
+picker_root_rows() { # <dump base> -> 0 when the dump carries the device root's own listing rows
+  # THE ROOT IS A LISTING, NOT AN ERROR STATE. These are the rows the device root draws (the storage entry plus the standard
+  # media folders); run_f01_f22.sh's own checker uses the same names, and the point here is that a picker sitting at the
+  # root has drawn something a row can navigate from.
+  grep -o 'text="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sed 's/text="//;s/"$//' \
+    | grep -qE '^(Images|Audio|Videos|Internal storage|Alarms|Android|Audiobooks|DCIM|Documents|Download|Movies|Music|Notifications|Pictures|Podcasts|Recordings|Ringtones|sdk_gphone64_x86_64)$'
 }
 
 picker_items() { # <dump base> -> how many item size cells the listing carries
@@ -50,11 +62,21 @@ picker_screen() { # <dump base> -> the first twelve text nodes, so a refusal can
   grep -o 'text="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' | head -12 | tr '\n' '|'
 }
 
-picker_settled() { # <dump base> -> 0 when the picker is up AND a folder listing has rendered; 1 when it never got there
+picker_settled() { # <dump base> -> 0 when the picker is up AND has drawn a list; 1 when it never got there
   local i
   for i in 1 2 3 4 5 6 7 8 9 10; do
     dump "$1" >/dev/null 2>&1
-    grep -q 'container_save' "$OUT/$1.xml" 2>/dev/null && [ -n "$(picker_title "$1")" ] && return 0
+    if grep -q 'container_save' "$OUT/$1.xml" 2>/dev/null; then
+      # A SUBFOLDER TITLE IS NOT THE ONLY PROOF THAT A LIST DREW. This used to require one, and on a picker sitting at the
+      # device root - the normal start state - it returned empty at poll 1 and at poll 100 while a full tappable listing was
+      # in the dump it had just taken. The row then reported that the picker never rendered a listing, and the refusal came
+      # BEFORE picker_to_download, which is the one piece of code that knows how to get from the root to the fixture's
+      # folder: the harness's own navigation was unreachable exactly in the state that needed it. So the picker being up
+      # plus any listing it drew is the settle, in either title form, by the root's own rows, or by item cells.
+      [ -n "$(picker_title "$1")" ] && return 0
+      picker_root_rows "$1" && return 0
+      [ "$(picker_items "$1")" -gt 0 ] 2>/dev/null && return 0
+    fi
     sleep 1
   done
   return 1
@@ -134,3 +156,38 @@ picker_to_download() { # <dump base> -> 0 when the listing is the fixture's fold
   printf 'tapped Show roots and the screen did not change in 10s, so the drawer open is not proven'
   return 1
 }
+
+
+# THE READERS ARE PROVABLE WITHOUT A DEVICE. A predicate that refuses a correct picker cannot be caught by a row that runs
+# on one, because the row reports the refusal as a fact about the product - which is what happened for five groups at once.
+# These cases drive the readers on synthetic dumps: the device root (title "Files on <device>", the root's own rows), a
+# subfolder, and a dump with the picker's package but no listing at all, which must still be refused.
+picker_selftest() {
+  local bad=0 n=0 tmp oldout
+  oldout=${OUT:-}
+  tmp=$(mktemp -d); OUT=$tmp
+  _c() { n=$((n+1)); if ! eval "$2"; then bad=$((bad+1)); echo "FAIL $1"; fi; }
+  cat > "$tmp/root.xml" <<'XML'
+<node text="Files on sdk_gphone64_x86_64" resource-id="android:id/title" />
+<node text="Alarms" /><node text="Android" /><node text="DCIM" /><node text="Documents" /><node text="Download" />
+<node resource-id="com.google.android.documentsui:id/container_save" />
+XML
+  cat > "$tmp/sub.xml" <<'XML'
+<node text="Files in kpproj" /><node text="sp.py" />
+<node resource-id="com.google.android.documentsui:id/container_save" />
+XML
+  cat > "$tmp/bare.xml" <<'XML'
+<node resource-id="com.google.android.documentsui:id/container_save" />
+XML
+  _c 'the device root title is read'          '[ "$(picker_title root)" = "Files on sdk_gphone64_x86_64" ]'
+  _c 'a subfolder title is still read'        '[ "$(picker_title sub)" = "Files in kpproj" ]'
+  _c 'the root rows are a listing'            'picker_root_rows root'
+  _c 'a subfolder is not the root'            '! picker_root_rows sub'
+  _c 'a picker with no listing has no title'  '[ -z "$(picker_title bare)" ]'
+  _c 'and it carries no root rows'            '! picker_root_rows bare'
+  OUT=$oldout
+  rm -rf "$tmp"
+  echo "picker selftest: $((n-bad)) passed, $bad failed"
+  [ "$bad" = 0 ]
+}
+if [ "${PICKER_SELFTEST:-}" = 1 ]; then picker_selftest; exit $?; fi
