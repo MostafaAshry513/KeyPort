@@ -17,6 +17,16 @@ on:
       - 'tools/qa/QA_MATRIX.md'
       - 'tools/qa/doc_rows_check.py'
       - 'tools/qa/ROW_INDEX.md'
+  # A WORKFLOW NOTHING TRIGGERS IS A ROW NOTHING RUNS, ONE LEVEL UP. This gate has existed with two triggers: a push to
+  # the branch kp-qa touching one of eight named paths, and a dispatch that requires a build_run_id. Neither has ever
+  # fired - the ledger holds 65,703 records and not one of them names this workflow - so every row in it, term_f5_rows.sh
+  # among them, has been a row that cannot pass and cannot fail. The download step below already resolves the newest
+  # successful Build debug APK run when no id is given, so the missing piece was only the trigger.
+  #
+  # THE TIME IS OFF THE HOUR AND AFTER THE LEDGER'S OWN 02:23, so the collection that reads these cells runs after the
+  # night that produced them rather than beside it.
+  schedule:
+    - cron: '41 3 * * *'
   workflow_dispatch:
     inputs:
       build_run_id:
