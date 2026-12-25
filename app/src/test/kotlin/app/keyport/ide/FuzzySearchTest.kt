@@ -105,10 +105,20 @@ class FuzzySearchTest {
     }
 
     @Test fun anEmptyQueryReturnsEveryCandidateInItsOriginalOrder() {
-        val candidates = listOf("z.kt", "a.kt", "m.kt")
+        // THE CANDIDATES MUST DIFFER IN LENGTH OR THIS TEST CANNOT FAIL. It used z.kt, a.kt and m.kt - four characters
+        // each - so the sort by text length preserved the input order whatever the matcher did, and the claim held
+        // while the remote file palette was listing the shortest paths in the folder. A long path first is the case
+        // that tells the two behaviours apart.
+        val candidates = listOf("src/very/long/path/to/component.kt", "b.kt", "src/a.kt", "main.kt")
         val out = FuzzySearch.filter("", candidates, 10)
         assertEquals("every candidate is returned", candidates, out.map { it.text })
         assertEquals("in the order it was given", candidates.indices.toList(), out.map { it.index })
+        assertEquals("a blank query scores everything the same", List(candidates.size) { 0 }, out.map { it.score })
+    }
+
+    @Test fun aBlankQueryIsNotASearch() {
+        val candidates = listOf("deeply/nested/module/file.kt", "a.kt", "b.kt")
+        assertEquals(listOf("deeply/nested/module/file.kt"), FuzzySearch.filter("   ", candidates, 1).map { it.text })
     }
 
     @Test fun theSameInputGivesTheSameOrder() {

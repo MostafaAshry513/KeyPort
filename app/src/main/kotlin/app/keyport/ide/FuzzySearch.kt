@@ -183,6 +183,20 @@ object FuzzySearch {
         if (limit <= 0) return emptyList()
         val preparedBefore = prepareCount
         val p = prepare(query)
+        // A BLANK QUERY IS NOT A SEARCH, AND IT IS NOT A LENGTH CONTEST EITHER. Every candidate scored 0, so the sort
+        // below decided the list by text length and the shortest path came first: on the remote file palette, which
+        // passes its query straight here, Ctrl+P listed the ten shortest paths in the folder and Enter opened one of
+        // them - the same "arbitrary slice that reads as a suggestion" the local palette was fixed for, left standing
+        // in the one place nobody looked. An empty query now answers the candidates in the order the caller published
+        // them, which is the scan order for a remote folder and the recent-first order wherever a caller has one.
+        if (p.blank) {
+            // THE LIST BUILD IS LOGGED ON BOTH PATHS: 0084's line says how many times the query was prepared for one
+            // build, and a blank query builds a list too. Returning before the log would leave the one query a user
+            // types most often - none - as the only one with no line.
+            val asGiven = candidates.withIndex().take(limit).map { Match(it.index, it.value, 0, emptyList()) }
+            log("fuzzy: prepare=${prepareCount - preparedBefore} items=${candidates.size} prefix='${query.take(24)}'")
+            return asGiven
+        }
         val out = ArrayList<Match>()
         for ((i, c) in candidates.withIndex()) {
             val r = matchPrepared(p, c) ?: continue
