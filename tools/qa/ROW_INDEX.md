@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 683 carry a guard, 304 derived, 379 proximity (55%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 59 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1987 rows below, 1643 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 330 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 686 carry a guard, 305 derived, 381 proximity (56%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 59 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1990 rows below, 1644 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 332 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -180,14 +180,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | APPLET-CORE | term_applets_rows.sh | 78 | asserting | - | - | F06 |
 | APPLET-HASH | term_applets_rows.sh | 87 | asserting | - | - | F06 |
 | APPLET-TEXT | term_applets_rows.sh | 82 | asserting | - | - | F06 |
-| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 231 | asserting | - | BD3 | - |
-| AR-CARET-LAND | arabic_ime_rows.sh | 207 | manual | - | - | - |
-| AR-CARET-LAND | arabic_ime_rows.sh | 212 | manual | - | - | - |
-| AR-CARET-LAND | arabic_ime_rows.sh | 216 | asserting | - | ARX | - |
-| AR-FIXTURE | arabic_ime_rows.sh | 151 | asserting | - | ARDEV | - |
-| AR-LAND-VIS | arabic_ime_rows.sh | 240 | manual | - | ARS | - |
-| AR-SAVE-ARABIC | arabic_ime_rows.sh | 237 | asserting | - | ARS | - |
-| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 241 | manual | - | ARS | - |
+| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 303 | manual | - | - | - |
+| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 305 | asserting | - | BD3 | - |
+| AR-CARET-LAND | arabic_ime_rows.sh | 246 | manual | - | - | - |
+| AR-CARET-LAND | arabic_ime_rows.sh | 251 | manual | - | - | - |
+| AR-CARET-LAND | arabic_ime_rows.sh | 270 | manual | - | - | - |
+| AR-CARET-LAND | arabic_ime_rows.sh | 272 | asserting | - | ARX | - |
+| AR-FIXTURE | arabic_ime_rows.sh | 182 | asserting | - | ARDEV | - |
+| AR-LAND-VIS | arabic_ime_rows.sh | 315 | manual | - | ARS | - |
+| AR-SAVE-ARABIC | arabic_ime_rows.sh | 312 | asserting | - | ARS | - |
+| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 316 | manual | - | ARS | - |
 | ASP-ESC-GUARD | stack_restore_rows.sh | 327 | manual | - | - | F17b |
 | ASP-ESC-GUARD | stack_restore_rows.sh | 329 | asserting | - | - | F17b |
 | ASP-FILE | stack_restore_rows.sh | 347 | manual | - | PYN2 (proximity) | F17b |
@@ -864,19 +866,19 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 468 | manual | - | PALLEFT | - |
 | GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 471 | manual | - | PALLEFT (proximity) | - |
 | GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 473 | asserting | - | WC1 | - |
-| GIT-SCROLL | split_rows.sh | 272 | manual | - | - | F12 |
-| GIT-WRAP | split_rows.sh | 277 | manual | - | - | F12 |
-| GIT-WRAP-CLIP | split_rows.sh | 349 | manual | - | - | F12 |
-| GIT-WRAP-PERF | split_rows.sh | 316 | asserting | - | - | F12 |
-| GIT-WRAP-PERF | split_rows.sh | 318 | manual | - | - | F12 |
-| GIT-WRAP-PERF-1000 | split_rows.sh | 333 | asserting | - | - | F12 |
-| GIT-WRAP-PERF-1000 | split_rows.sh | 335 | manual | - | - | F12 |
-| GIT-WRAP-PERF-ABS | split_rows.sh | 343 | asserting | - | - | F12 |
-| GIT-WRAP-PERF-ABS | split_rows.sh | 345 | manual | - | - | F12 |
-| GIT-WRAP-PERF-CTRL | split_rows.sh | 294 | control | - | - | F12 |
-| GIT-WRAP-PERF-FLOOR | split_rows.sh | 308 | manual | - | - | F12 |
-| GIT-WRAP-PERF-FLOOR | split_rows.sh | 310 | manual | - | - | F12 |
-| GIT-WRAP-PERF-FLOOR | split_rows.sh | 312 | asserting | - | - | F12 |
+| GIT-SCROLL | split_rows.sh | 311 | manual | - | - | F12 |
+| GIT-WRAP | split_rows.sh | 316 | manual | - | - | F12 |
+| GIT-WRAP-CLIP | split_rows.sh | 388 | manual | - | - | F12 |
+| GIT-WRAP-PERF | split_rows.sh | 355 | asserting | - | - | F12 |
+| GIT-WRAP-PERF | split_rows.sh | 357 | manual | - | - | F12 |
+| GIT-WRAP-PERF-1000 | split_rows.sh | 372 | asserting | - | - | F12 |
+| GIT-WRAP-PERF-1000 | split_rows.sh | 374 | manual | - | - | F12 |
+| GIT-WRAP-PERF-ABS | split_rows.sh | 382 | asserting | - | - | F12 |
+| GIT-WRAP-PERF-ABS | split_rows.sh | 384 | manual | - | - | F12 |
+| GIT-WRAP-PERF-CTRL | split_rows.sh | 333 | control | - | - | F12 |
+| GIT-WRAP-PERF-FLOOR | split_rows.sh | 347 | manual | - | - | F12 |
+| GIT-WRAP-PERF-FLOOR | split_rows.sh | 349 | manual | - | - | F12 |
+| GIT-WRAP-PERF-FLOOR | split_rows.sh | 351 | asserting | - | - | F12 |
 | GITCMD-AMEND | gitcmd_rows.sh | 308 | manual | - | HEADHAS (proximity) | F12 |
 | GITCMD-AMEND | gitcmd_rows.sh | 317 | asserting | - | HEADHAS (proximity) | F12 |
 | GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 329 | manual | - | - | F12 |
@@ -1671,10 +1673,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | REVERT-REFUSE | revert_rows.sh | 196 | manual | - | - | F01 |
 | REVERT-REFUSE | revert_rows.sh | 202 | asserting | - | - | F01 |
 | ROWHEIGHT | diff_frames.sh | 334 | asserting | - | - | F12 |
-| RT-MC | split_rows.sh | 224 | manual | - | - | R07 |
-| RT-MC | split_rows.sh | 226 | asserting | - | - | R07 |
-| RT-MC-LTR | split_rows.sh | 238 | manual | - | - | R07 |
-| RT-MC-LTR | split_rows.sh | 240 | asserting | - | - | R07 |
+| RT-MC | split_rows.sh | 256 | manual | - | POK4 (proximity) | R07 |
+| RT-MC | split_rows.sh | 263 | manual | - | POK4 (proximity) | R07 |
+| RT-MC | split_rows.sh | 265 | asserting | - | POK4 | R07 |
+| RT-MC-LTR | split_rows.sh | 277 | manual | - | - | R07 |
+| RT-MC-LTR | split_rows.sh | 279 | asserting | - | - | R07 |
 | RT5 | qa_features.sh | 155 | asserting | - | - | - |
 | RT6 | qa_features.sh | 158 | asserting | - | - | - |
 | SA2-NOOP | save_all_rows.sh | 155 | asserting | - | NAMED (proximity) | F19 |
@@ -1713,17 +1716,17 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SETTINGS-IME-TERM-VIS | stack_restore_rows.sh | 425 | manual | - | TSET (proximity) | F17b |
 | SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 744 | manual | - | PR (proximity) | F17b |
 | SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 746 | asserting | - | PR (proximity) | F17b |
-| SH-1-key | split_rows.sh | 373 | manual | - | - | F06 |
-| SH-1-ssh | split_rows.sh | 370 | asserting | - | - | F06 |
-| SH-2 | split_rows.sh | 367 | asserting | - | - | F06 |
-| SHIM | split_rows.sh | 360 | asserting | - | - | F06 |
+| SH-1-key | split_rows.sh | 412 | manual | - | - | F06 |
+| SH-1-ssh | split_rows.sh | 409 | asserting | - | - | F06 |
+| SH-2 | split_rows.sh | 406 | asserting | - | - | F06 |
+| SHIM | split_rows.sh | 399 | asserting | - | - | F06 |
 | SP1 | split_rows.sh | 144 | asserting | - | - | R06 |
-| SP10 | split_rows.sh | 267 | manual | - | - | R06 |
+| SP10 | split_rows.sh | 306 | manual | - | - | R06 |
 | SP11 | split_rows.sh | 180 | asserting | - | - | R06 |
-| SP12 | split_rows.sh | 261 | asserting | - | - | R06 |
-| SP12pre | split_rows.sh | 254 | asserting | - | - | R06 |
+| SP12 | split_rows.sh | 300 | asserting | - | - | R06 |
+| SP12pre | split_rows.sh | 293 | asserting | - | - | R06 |
 | SP13 | split_rows.sh | 176 | asserting | - | - | R06 |
-| SP16 | split_rows.sh | 353 | manual | - | - | R06 |
+| SP16 | split_rows.sh | 392 | manual | - | - | R06 |
 | SP2 | split_rows.sh | 148 | asserting | - | - | R06 |
 | SP3 | split_rows.sh | 152 | manual | - | - | R06 |
 | SP4 | split_rows.sh | 154 | manual | - | - | R06 |
