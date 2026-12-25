@@ -27,6 +27,39 @@ A SWITCH IS NOT A CASE
   mode, where printing failures and exiting 0 is the required behaviour, and this harness read that as a dead case. Those
   comparisons are skipped by name.
 
+THE FOUR WAYS A FLIP CAN CHANGE NOTHING
+  A flip that leaves the subject green is not automatically a dead case. Before changing anything, decide which of these
+  four it is, because the repair is different for each and one of them is "leave it alone".
+
+  1. THE SHAPE ABSORBS THE INVERSION. `any(P in p for p in problems)` inverts to `any(P not in p for p in problems)`,
+     which is true as soon as ONE problem lacks P, so the flip is invisible. The same shape in another spelling: two ways
+     of asking one question joined by `and`, where either half alone answers for the pair.
+     TELL: the flipped comparison still reads a collection, or the same fact is asked twice on the same line.
+     REPAIR: fix the shape - assert over the joined text, or ask the printed set once. Then prove it reds on a changed
+     producer.
+
+  2. THE FIXTURE IS SYMMETRIC OR EMPTY. `not ('FAIL' in a and 'FAIL' in b)` over two rows that are both FAIL inverts to
+     something still true; a comparison over a list with one element, or none, has nothing to distinguish.
+     TELL: the case passes for every arrangement of its fixture, or its fixture has one row where the case talks about
+     two. REPAIR: make the fixture asymmetric or non-empty so the negation has a different answer, and assert the
+     population rather than filtering it (a list that silently shrinks to zero is the same defect one level up).
+
+  3. THE SUBJECT READS AMBIENT STATE. The case compares against os.environ, a git identity, a hostname, a clock: the flip
+     is visible only on a machine where that state is set to the other value. This one is reported as MACHINE-DEPENDENT
+     rather than SILENT, because the case is not dead - it is green here and red there.
+     TELL: the compared expression mentions one of AMBIENT_APIS below, in the same case or function.
+     REPAIR: seed the ambient value in the test (and raise if it does not survive the seeding). Never delete the check.
+
+  4. THE GUARD ONLY ADDS AN ASSERTION. Both of build_guard.py's extra passes sit behind a condition on the fixture; flip
+     the condition and the pass does not run, the test checks less, and it still passes. A guard that can only add an
+     assertion cannot fail by not running.
+     TELL: the flipped comparison is the condition that decides WHETHER a check runs, not what it asserts.
+     REPAIR: count the fixtures that reach the guard and assert the count against the fixture list's own number. Never
+     hand-write the expected number: measure it, because a number in your head and a number in the fixture list are two
+     different numbers and the second one is the truth.
+
+  If it is none of these four, it is a genuine silent flip and belongs in the defects batch, not in the shape work.
+
 WHAT IT IS NOT
   Not a coverage tool and not a proof that the cases are the right ones. It answers one question: would this file tell
   you if the thing it tests broke.
@@ -34,7 +67,8 @@ WHAT IT IS NOT
 USAGE
   python3 tools/qa/mutation_harness.py                 # every subject
   python3 tools/qa/mutation_harness.py --only NAME     # one file (with or without its extension)
-  python3 tools/qa/mutation_harness.py --only NAME --name-silent   # and name each flip that changed nothing
+  python3 tools/qa/mutation_harness.py --only NAME --name-silent   # and name each flip that changed nothing, for
+                                                                   # classification - see THE FOUR WAYS below
   python3 tools/qa/mutation_harness.py --self-test
 """
 import json
@@ -499,7 +533,8 @@ def check_python(path, name_silent=False):
                     # assertion at all - and it cannot be worked from a number. Named only when asked, because the walk's
                     # normal output is read by a prepush pass and by a gate and stays as it was.
                     if name_silent:
-                        print('  SILENT line %d: %s' % (line, seg.strip()[:110]))
+                        print('  SILENT line %d: %s  (classify it first: see THE FOUR WAYS A FLIP CAN CHANGE NOTHING '
+                              'in this file)' % (line, seg.strip()[:110]))
     # A SUBJECT COUNT IS A NUMBER ABOUT THE OPERATOR AS MUCH AS ABOUT THE SUBJECTS. When thirty-two comparisons in
     # control_assert went from unreachable to reachable without a case being added - every one of them an
     # any(PHRASE in l for l in lines) rewritten to PHRASE in '\n'.join(lines) - its reachable count went from 27 to 60
@@ -980,6 +1015,14 @@ if __name__ == '__main__':
             f.write(cands[0][2])
         rc2, _ = run([PY, os.path.join(tmp, 'mut.py')])
         cases.append((rc2 != 0, 'the flipped copy exits non-zero (rc %d)' % rc2))
+
+    # THE FOUR CLASSES ARE WRITTEN WHERE A PERSON WHO HITS A SILENT WILL LOOK, and the header is that place. A taxonomy
+    # that lives in a commit message is a taxonomy nobody reads at the moment it is needed, so the four names, the tell
+    # for each and its repair are asserted to be in the docstring - deleting one is a finding, not a tidy-up.
+    doc = __doc__ or ''
+    missing = [w for w in ('THE SHAPE ABSORBS', 'FIXTURE IS SYMMETRIC', 'READS AMBIENT STATE', 'GUARD ONLY ADDS',
+                           'TELL:', 'REPAIR:') if w not in doc]
+    cases.append((not missing, 'the header names all four classes with a tell and a repair (%r missing)' % (missing,)))
 
     # The debt list is a ratchet. Three facts, and each one can go red on its own: a named subject is carried, a
     # baseline line that no longer matches is stale, and an unnamed subject that cannot be broken is a new finding.
