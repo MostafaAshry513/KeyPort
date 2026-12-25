@@ -169,6 +169,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+. "$(dirname "$0")/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 adb wait-for-device
 adb logcat -c
@@ -210,6 +211,7 @@ ctrl s; sleep 2; devfile
 PRE=$(grep -c "^i$U(a\[b\]c)\$" "$OUT/dev-br.js")
 RS=$(rotstate)
 [ -n "$IME_WHY" ] && RS="$RS $IME_WHY"
+device_guard_rows "bracket_rows rows" BRACKET-FIXTURE BRACKET-JUMP-CHANNEL BRACKET-JUMP-SAME BRACKET-JUMP-STRING BRACKET-JUMP-COMMENT BRACKET-JUMP-NONE BRACKET-AUTOCLOSE BRACKET-ENTER BRACKET-SURROUND BRACKET-ENCLOSE BRACKET-NOSTRING BRACKET-ONECHAR BRACKET-PLAINCLOSE BRACKET-SOFTKEY-HAND && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
 res BRACKET-FIXTURE "fixture open in landscape with the keyboard up ($RS; land=1 and ime=up required), the device copy of br.js holds this run's unique lines (i$U line: $PRE match, expect 1)" $(echo "$RS" | grep -q 'land=1' && echo "$RS" | grep -q 'ime=up' && [ "$PRE" = 1 ] && echo 1 || echo 0) "geo.txt (dumpsys input_method and wm size, appended by the row) and dev-br.js (the device copy of br.js, pulled to the host and grepped)"
 
 # A FIXTURE THAT FAILED ENDS THE SCRIPT. On the box's twelve-script run BRACKET-FIXTURE failed - the app was not in
