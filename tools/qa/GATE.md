@@ -754,7 +754,7 @@ row is the only place that difference can be recorded.
 - F12-REMOTE-END: run_f01_f22.sh:1635
 - F12-REMOTE-TYPE: run_f01_f22.sh:1641
 - F19-WIN1252: run_f01_f22.sh:1969
-- GIT-WRAP-PERF: split_rows.sh:294, split_rows.sh:296
+- GIT-WRAP-PERF: split_rows.sh:268, split_rows.sh:270
 - PY4: python_lsp_rows.sh:575
 - PY6: python_lsp_rows.sh:612
 - PY6C: python_lsp_rows.sh:629, python_lsp_selftest.sh:150, python_lsp_selftest.sh:154

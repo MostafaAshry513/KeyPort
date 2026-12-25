@@ -14,7 +14,6 @@
 # write one that reds on the budget and on the date, the way window_lint.py reads the node-parse ratchet. Until then this
 # is the number on the wall, not a check.
 #
-accept_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 bigfile_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 bracket_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 breadcrumb_rows.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
@@ -46,15 +45,12 @@ qa_features.sh 3  # plain copies of res, resm, resn - the batch has not reached 
 qa_touch.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 r04_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 r06_focus_rows.sh 2  # plain copies of res, resn - the batch has not reached it yet - Allowance until 2026-12-30
-r11a_hunk_rows.sh 2  # plain copies of res, resn - the batch has not reached it yet - Allowance until 2026-12-30
 r12_kotlin_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 r12_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 r16_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 remote_open_probe.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 restore_enc_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 row_window_selftest.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
-run_f01_f22.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
-split_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 stack_restore_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 subfolder_back_to_root.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 subfolder_restart_dirty.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
@@ -73,3 +69,4 @@ ts_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it y
 ux1_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 ux2_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 viewer_fit.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
+run_f01_f22.sh 2  # NOT a copy: its res() calls precondition_unmet() before deciding anything, and the library has no such call - converting it would drop that precondition path from 19 of the bar's counted ids - Allowance until 2027-01-31
