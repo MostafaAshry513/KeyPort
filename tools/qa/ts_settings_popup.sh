@@ -26,6 +26,13 @@ adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the NO-SIGNAL writer this script calls at TSS-ESC-TAB and never defined
+# A CALL TO A FUNCTION NOTHING DEFINES IS NOT AN ABSTENTION. This script has written its own res() and resm() since it was
+# cut, and it calls resn() once - the branch that abstains when the three dumps or the log window are missing - but resn
+# lives in lib/rows.inc.sh, which nothing here sourced. Bash answered "resn: command not found" (status 127) on exactly
+# the path that exists to say the row measured nothing, so a run whose dumps were missing wrote no TSS-ESC-TAB row at all
+# instead of writing the NO-SIGNAL row that says why. Sourced here, before this script's own res/resm, so its own writers
+# still win and only the missing one is borrowed.
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
