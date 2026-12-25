@@ -29,7 +29,7 @@ shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 # uiautomator call, so a screen that was never captured counted as zero nodes (lib/dump.inc.sh, run 47727565939).
 . "$(dirname "$0")/lib/dump.inc.sh"
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
-stamp_provenance || true
+provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
 # v5: on phone widths a file opened from the tree closes the floating tree by itself, so Ctrl+B is a plain

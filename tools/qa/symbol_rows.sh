@@ -44,7 +44,7 @@ ADB=${ADB:-adb}
 . "$(dirname "$0")/lib/provenance.inc.sh"  # stamp_provenance: the ledger names its build
 . "$(dirname "$0")/lib/expect.inc.sh"      # first_failure(): named conditions, first failure reported
 ROW_OUTPUTS="results.md logcat-full.txt openchk.xml sym-open.png sym-palette.png sym-jumped.png symctl-palette.png symctl-after.png"
-stamp_provenance || true
+provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/ready.inc.sh"       # fresh(): the cold start, in the one place that owns it
 $ADB wait-for-device
