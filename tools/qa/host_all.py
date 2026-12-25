@@ -126,6 +126,15 @@ CHECKS = [
     # file: with the check bare here and --baseline there, a classified entry redded this subject while the other was
     # green. The baseline is empty today and the rule outlives the entry that exposed it.
     ('helper defs check', [PY, 'tools/qa/helper_defs_check.py', '--baseline', 'tools/qa/helper_defs_baseline.txt'], {}),
+    # THE OTHER HALF OF THE SAME QUESTION, AND THE REASON IT BELONGS BESIDE IT RATHER THAN ONLY IN A WORKFLOW. helper defs
+    # says whether a call has any definition in scope; this says whether the body it runs is still the body the
+    # fingerprint recorded. A consolidation that hands a call site a different helper is invisible to the first and is
+    # exactly what a libs split risks, so the host set carries it and a local pass cannot disagree with the workflow about
+    # which question is being asked. About twenty seconds over the whole tree; the body read is what to memoise if that
+    # ever matters.
+    ('helper body drift', [PY, 'tools/qa/helper_body_drift.py', '--fingerprint',
+                           'tools/qa/helper_body_baseline.jsonl', '--allow',
+                           'tools/qa/helper_body_drift_allow.txt'], {}),
     # THE GATE IS HOST-ONLY AND NEVER COMPILES KOTLIN, which is how a tree that does not build passed every subject
     # on 25 Dec. This is the host-side reading that fails first: a call qualified by a class name for a member that
     # class does not declare while the member exists as a top-level function of the same package.

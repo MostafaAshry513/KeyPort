@@ -281,6 +281,16 @@ jobs:
         run: |
           python3 tools/qa/helper_defs_check.py --self-test
           python3 tools/qa/helper_defs_check.py --scripts tools/qa --baseline tools/qa/helper_defs_baseline.txt
+      # THE OTHER HALF OF THE SAME QUESTION. helper_defs_check says whether a call has ANY definition in scope; this says
+      # whether the body that call runs is still the body the fingerprint recorded, resolved the same way - script first,
+      # then each sourced file in source order. A consolidation that silently hands a call site a different helper is
+      # exactly the change that a definition check cannot see, and it is what makes a libs split provable rather than
+      # asserted. The allow file is empty on the first run on purpose: an entry there is a call site whose body is allowed
+      # to change, and it has to say why in a sentence a reader can argue with.
+      - name: Every row helper a call site runs is the body the fingerprint recorded
+        run: |
+          python3 tools/qa/helper_body_drift.py --self-test
+          python3 tools/qa/helper_body_drift.py --fingerprint tools/qa/helper_body_baseline.jsonl --allow tools/qa/helper_body_drift_allow.txt
       - id: m
         run: |
           python3 - <<'PYM' >> "$GITHUB_OUTPUT"

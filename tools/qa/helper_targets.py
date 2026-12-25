@@ -242,6 +242,10 @@ TARGETS = {
     # said so in its own words, "no invertible comparison inside the declared helper scan()". defs_of() is the function
     # that finds the definitions, which is what this check's answer turns on, and it flips.
     'helper_defs_check.py':         ('defs_of', 0),
+    # resolve_tree is the function this subject's self_test leans on hardest: seven calls, because every case builds a
+    # tree, resolves it and compares two resolutions. Breaking it is what the body-drift check exists to catch, so a
+    # fixture that stayed green with resolve_tree broken would be a fixture that agrees with the check.
+    'helper_body_drift.py':         ('resolve_tree', 7),
     'host_all.py':                  ('run_checks', 1),
     'hotenc_bytes.py':              ('check_file', 4),
     # The lint that found 198 line counts over single-line dumps. Its self-test drives findings_in() four times - the

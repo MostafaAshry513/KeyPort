@@ -1,0 +1,6 @@
+# Call sites whose resolved helper body may change without reding: "file|name|ordinal  # reason".
+#
+# EMPTY ON THE FIRST RUN, AND THAT IS THE DECLARATION. The check lands with nothing excused, so every call site in the
+# tree resolves to the body the fingerprint recorded, and the first entry anybody adds here has to say why in a sentence
+# a reader can argue with. An allow file that starts with entries is a check that starts by agreeing with whatever was
+# there on the day it was written.
