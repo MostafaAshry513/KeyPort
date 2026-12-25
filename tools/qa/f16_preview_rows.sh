@@ -98,7 +98,7 @@ printf '# Comments\n\n<!-- a note to the author\nspanning two lines -->\n\nReal 
 # THE ANCHOR FIXTURE has a table of contents at the top and its target twenty sections down, with a paragraph under each
 # heading so the two cannot both be on one screen. A jump that does nothing and a jump that works are therefore told
 # apart by what is on screen afterwards, not by whether the pane moved at all.
-{ printf '# Contents\n\n[jump to twenty](#section-20)\n\n'
+{ printf '# Contents\n\n[jump to twenty](#section-20)\n\n[jump nowhere](#no-such-heading)\n\n'
   for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24; do
     printf '## section %s\n\nbody of section %s, one line of prose so the heading above it is not the whole screen.\n\n' "$i" "$i"
   done; } > "$OUT/f16anchor.md"
@@ -271,6 +271,33 @@ CM=$(grep -o -e '&lt;!--' -e '<!--' "$OUT/f16-comment.xml" | wc -l)
 CWORDS=$(grep -o 'Real words after the note' "$OUT/f16-comment.xml" | wc -l)
 CBOX=$(grep -o '\u2610' "$OUT/f16-comment.xml" | wc -l)
 res F16-PREVIEW-COMMENT "an HTML comment is not drawn as a paragraph: the pane carries no node with the marker in it ($CM, expect 0, both the raw and the &lt;-escaped spelling), the sentence after the comment is on screen ($CWORDS) and the task item below it still draws its box ($CBOX). The two positive counts are the control - a pane that drew nothing would pass the marker count alone" $([ "$CM" -eq 0 ] && [ "$CWORDS" -ge 1 ] && [ "$CBOX" -ge 1 ] && echo 1 || echo 0) "see f16-comment.png; marker nodes $CM, sentence $CWORDS, box glyph $CBOX"
+fi
+
+# THE REFUSAL HALF. F16-PREVIEW-ANCHOR above asserts that a contents link MOVES the pane; nothing asserted what a link
+# to a heading that does not exist does. The behaviour is a toast and no movement, and a toast nobody asserts is the thing
+# that rots. The fixture carries a second link, [jump nowhere](#no-such-heading); this row taps it and reads the two facts
+# a user would notice - the pane is still at the top of the document, and the app is alive. The toast's own text is
+# counted as evidence and is NOT the criterion: a Toast lives in its own window and some builds never expose it to the
+# dump, so a cell that required it would red on a working app.
+# THE PAIR IS THE CONTROL: this row alone would pass on a build where anchors do nothing at all, and the row above alone
+# would pass on a build where a bad anchor also jumps. Together they say a good anchor moves and a bad one does not.
+if [ ! -s "$OUT/f16-anchor-top.xml" ]; then
+  resn F16-PREVIEW-ANCHOR-MISS "a link to a heading that does not exist moves nothing and says so" "the pane dump this row reads was not written ($OUT/f16-anchor-top.xml), so nothing was measured. Not a product finding - see F16-PREVIEW-ANCHOR, which needs the same fixture"
+else
+MISS_TOP=$(grep -o 'text="[^"]*section 1"' "$OUT/f16-anchor-top.xml" | wc -l)
+MISS_LATE=$(grep -o -E 'text="[^"]*section 2[0-4]"' "$OUT/f16-anchor-top.xml" | wc -l)
+MISS_XY=$(text_attrs_tap "$OUT/f16-anchor-top.xml" 'jump nowhere' || true)
+if [ -z "$MISS_XY" ]; then
+  resn F16-PREVIEW-ANCHOR-MISS "a link to a heading that does not exist moves nothing and says so" "the pane drew no node carrying 'jump nowhere', so there was nothing to tap. Not a product finding - the fixture and the pane are checked by F16-PREVIEW-ANCHOR"
+else
+adb shell input tap $MISS_XY; sleep 2
+shot f16-anchor-miss; texts f16-anchor-miss >/dev/null
+MM_TOP=$(grep -o 'text="[^"]*section 1"' "$OUT/f16-anchor-miss.xml" | wc -l)
+MM_LATE=$(grep -o -E 'text="[^"]*section 2[0-4]"' "$OUT/f16-anchor-miss.xml" | wc -l)
+MM_TOAST=$(grep -o 'No heading in this document matches' "$OUT/f16-anchor-miss.xml" | wc -l)
+MM_ALIVE=0; alive && MM_ALIVE=1
+res F16-PREVIEW-ANCHOR-MISS "a link to a heading that does not exist moves nothing and says so: after tapping it the pane is still at the top ('section 1' on screen $MM_TOP, no section-2x heading $MM_LATE - both were true before the tap too: $MISS_TOP / $MISS_LATE) and the app is alive ($MM_ALIVE). The toast 'No heading in this document matches #no-such-heading' is counted as evidence ($MM_TOAST) and is not the criterion, because a Toast lives in its own window and some builds never expose it to the dump. Read together with F16-PREVIEW-ANCHOR this pair says a good anchor moves and a bad one does not; this row alone would pass on a build where anchors do nothing" $([ "$MM_TOP" -ge 1 ] && [ "$MM_LATE" -eq 0 ] && [ "$MM_ALIVE" = 1 ] && echo 1 || echo 0) "see f16-anchor-miss.png; top $MM_TOP, late $MM_LATE, toast nodes $MM_TOAST"
+fi
 fi
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
