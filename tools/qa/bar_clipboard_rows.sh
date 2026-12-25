@@ -136,7 +136,10 @@ fldy() { # $1 = a string the field holds; prints the top y of the topmost text n
   python3 - "$OUT/$f.xml" "$1" <<'PYF'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); want=sys.argv[2]; best=None
-for m in re.finditer(r'<node [^>]*>',x):
+# QUOTE-AWARE, as lib/text_attrs.inc.sh matches: a field's text can hold a '>' - a shell redirect is ordinary text
+# in this app - and the plain pattern stopped there, so the node lost its text and its bounds and this reader reported
+# the field missing on a screen that had it.
+for m in re.finditer(r'''<node(?:[^>"']|"[^"]*"|'[^']*')*>''',x):
     n=m.group(0)
     t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     if not (t and b): continue
@@ -159,7 +162,10 @@ x=open(sys.argv[1],errors='ignore').read(); want=sys.argv[3]
 try: wy=int(sys.argv[2])
 except Exception: print('NONODE'); sys.exit(0)
 best=None
-for m in re.finditer(r'<node [^>]*>',x):
+# QUOTE-AWARE, as lib/text_attrs.inc.sh matches: a field's text can hold a '>' - a shell redirect is ordinary text
+# in this app - and the plain pattern stopped there, so the node lost its text and its bounds and this reader reported
+# the field missing on a screen that had it.
+for m in re.finditer(r'''<node(?:[^>"']|"[^"]*"|'[^']*')*>''',x):
     n=m.group(0)
     t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     if not (t and b): continue
