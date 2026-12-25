@@ -18,9 +18,24 @@ object DotenvName {
         "local", "development", "dev", "production", "prod", "test", "testing", "staging", "preview", "ci",
     )
 
-    /** The scope a named dotenv file takes, or null when the name is not one. */
+    /**
+     * The scope a named dotenv file takes, or null when the name is not one.
+     *
+     * AN ENVIRONMENT CAN BE FOLLOWED BY `.local`, AND THAT IS THE FILE THAT WINS. Next.js reads `.env`, then
+     * `.env.<environment>`, then `.env.local`, then `.env.<environment>.local`, and the last one it finds wins - so
+     * `.env.production.local` is where the deploy-time values actually live. The suffix after the environment was read
+     * as the environment itself, so of the four names only that one opened grey: a real project's most important
+     * dotenv file, and the status line said "no grammar for .local" about it. `.env.local` still answers through the
+     * environment list, because "local" is one of the environments and the `.local` strip below only fires on the
+     * dotted form.
+     *
+     * A TEMPLATE STAYS GREY even when an environment is in the name: `.env.local.example` is what a project commits,
+     * nobody's runtime reads it, and the strip above does not reach it because the name does not end in `.local`.
+     */
     fun scope(fileName: String): String? {
         if (!fileName.startsWith(".env.")) return null
-        return if (fileName.removePrefix(".env.").lowercase() in ENVIRONMENTS) "source.shell" else null
+        var rest = fileName.removePrefix(".env.").lowercase()
+        if (rest.endsWith(".local")) rest = rest.removeSuffix(".local")
+        return if (rest in ENVIRONMENTS) "source.shell" else null
     }
 }
