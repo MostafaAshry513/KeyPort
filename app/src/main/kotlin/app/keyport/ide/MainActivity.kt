@@ -5581,7 +5581,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             if (lspLogEnabled) resolved.forEachIndexed { i, loc ->
                 android.util.Log.i(LspOutcome.TAG, "refs-site " + (i + 1) + "/" + resolved.size +
                     " uri=" + loc.uri + " line=" + (loc.range.start.line + 1) + " col=" + (loc.range.start.character + 1) +
-                    (if (loc.serverCopy) " copy=1" else "") + (if (loc.uri == selfUri) " self=1" else ""))
+                    (if (loc.serverCopy) " copy=1" else "") + (if (fileKey(loc.uri) == selfKey) " self=1" else ""))
             }
             lspSay("refs", if (rows.isEmpty()) "empty" else "ok", l, c, uri, text,
                 "n=" + rows.size + " files=" + files + (if (copies > 0) " copies=" + copies else ""))
