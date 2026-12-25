@@ -72,11 +72,36 @@ row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma 
     # THE LEADING SLASH IS READ BEFORE IT IS STRIPPED, because stripping it is what turned a device path into a relative
     # one: the sed below removes the leading non-name character, so /sdcard/u.xml became sdcard/u.xml and was then looked
     # for under $OUT. The absolute form is the tell, and it is read here, off the token as the cell wrote it.
+    # A PATH UNDER $OUT IS A HOST OUTPUT EVEN WHEN IT IS ABSOLUTE, and it usually is: a cell written "$OUT/foo.txt" inside
+    # double quotes is expanded before this function sees it, so the token arrives as /tmp/run-123/foo.txt. Treating every
+    # absolute path as a device path would have waved exactly the files this check exists for through the gate, so the
+    # run's own directory is recognised first and its prefix dropped.
+    case "$tok" in
+      "${OUT:-/nonexistent-out}/"*) tok=${tok#"${OUT}/"} ;;
+    esac
     case "$tok" in
       /*) ROW_EVIDENCE_DEVICE="${ROW_EVIDENCE_DEVICE}${ROW_EVIDENCE_DEVICE:+, }$tok"; continue ;;
     esac
+    # A HOST OUTPUT CITED WITH ITS OWN PREFIX IS THE SAME CITATION. A row that writes "$OUT/foo.txt" into its cell is naming
+    # the file a bare foo.txt names; without this the token arrived as OUT/foo.txt and was looked for under $OUT/OUT/. The
+    # prefix is dropped and nothing else changes - the file still has to exist, which is the check three cells in
+    # completion_ime_rows were bypassing when the slash skip waved them through.
+    case "$tok" in
+      '$OUT/'*) tok=${tok#'$OUT/'} ;;
+      '${OUT}/'*) tok=${tok#'${OUT}/'} ;;
+    esac
     t=$(printf '%s' "$tok" | sed 's/^[^A-Za-z0-9_.-]*//; s/[^A-Za-z0-9_.-]*$//')
     [ -n "$t" ] || continue
+    # A DECLARED DEVICE PATH IS NOT CHECKED HERE, AND THE DECLARATION IS THE ROW'S OWN. files/settings.json cannot be told
+    # from gap/results.md by looking at the string - assuming otherwise is how the slash skip got written - so the row that
+    # read a name off the phone says so: ROW_DEVICE_FILES="files/settings.json" before its call. There is no shared list to
+    # append to and no default: a row that declares nothing has every name checked, and the declared names are printed in
+    # the failure message under ROW_EVIDENCE_DEVICE so a reader sees what the cell stood on that no host check can open.
+    if [ -n "${ROW_DEVICE_FILES:-}" ]; then
+      case " $ROW_DEVICE_FILES " in
+        *" $t "*) ROW_EVIDENCE_DEVICE="${ROW_EVIDENCE_DEVICE}${ROW_EVIDENCE_DEVICE:+, }$t (declared a device path by ROW_DEVICE_FILES)"; continue ;;
+      esac
+    fi
     case "$t" in
       # A PATH IS NOT ONE THING. This line was `*/*) continue`, so any name with a slash in it was skipped - the same free
       # pass the glob line used to be, one case up. Two different names were being treated as one: a DEVICE path, which is

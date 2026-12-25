@@ -322,6 +322,16 @@ check "a relative path under OUT is checked like any other citation, not skipped
   'mkdir -p "$gd/sub" && printf "<hierarchy/>\n" > "$gd/sub/n.xml"; OUT="$gd"; . "$INC_ABS"; row_evidence_missing "sub/n.xml"'
 check "and the same relative path when the run did not write it reds" \
   'OUT="$gd"; . "$INC_ABS"; ! row_evidence_missing "sub/absent.xml"'
+check "a host output cited with its \$OUT prefix is checked like a bare name - and passes when it exists" \
+  'printf "x\\n" > "$gd/prefixed.txt"; OUT="$gd"; . "$INC_ABS"; row_evidence_missing "the window is in $OUT/prefixed.txt"'
+check "the control: the same prefixed name when the run did not write it reds" \
+  'OUT="$gd"; . "$INC_ABS"; ! row_evidence_missing "the window is in $OUT/absent-window.txt"'
+check "a name the row declares a device path is recorded and not looked for under OUT" \
+  'OUT="$gd"; . "$INC_ABS"; ROW_DEVICE_FILES="files/settings.json"; row_evidence_missing "the pref read with run-as: files/settings.json" && case "$ROW_EVIDENCE_DEVICE" in *"files/settings.json (declared"*) true;; *) false;; esac'
+check "the control: the same name with no declaration is a host citation and reds" \
+  'OUT="$gd"; . "$INC_ABS"; unset ROW_DEVICE_FILES; ! row_evidence_missing "the pref read with run-as: files/settings.json"'
+check "a declaration for one name does not wave a second undeclared name through" \
+  'OUT="$gd"; . "$INC_ABS"; ROW_DEVICE_FILES="files/settings.json"; ! row_evidence_missing "files/settings.json and gap/results.md"; unset ROW_DEVICE_FILES'
 check "an evidence cell whose only token is a glob matching NOTHING fails, and says why" \
   'OUT="$gd"; . "$INC_ABS"; ! row_evidence_missing "nothing*.xml" && case "$ROW_EVIDENCE_MISSING" in *"a glob is not a citation"*) true;; *) false;; esac'
 check "a glob that matches a real file is still refused - the rule is name the file, not expand the glob" \

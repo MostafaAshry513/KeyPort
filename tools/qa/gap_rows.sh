@@ -423,10 +423,15 @@ relaunch; WC1=$(wnodes wr-c1); shot gap-welcome-relaunch-c
 # persist it (that is the bug this row exists for, and it is RED). The dump taken right after Enter separates them: a
 # query still in the field means the palette did not close on it.
 PALLEFT=$(grep -c 'Settings: Show Welcome on launch' "$OUT/wr-c0.xml")
+# THE ONE NAME IN THIS SCRIPT THAT WAS READ OFF THE DEVICE RATHER THAN WRITTEN BY THE RUN, and it says so instead of
+# relying on a skip: the pref was read with `run-as $PKG cat files/settings.json`, so no file under $OUT carries it and a
+# host existence check on it would be a false red. Declared for these two rows only, then cleared.
+ROW_DEVICE_FILES="files/settings.json"
 if [ "${PALLEFT:-0}" -ge 1 ]; then
   resn GAP-WELCOME-RELAUNCH-REENABLE "setup failed: the palette was still showing the typed query 'Settings: Show Welcome on launch (toggle)' in wr-c0 (nodes $PALLEFT), so Enter did not run a command and this relaunch says nothing about Welcome (Welcome nodes $WC1, files/settings.json showWelcome=$WSET)" 0 "wr-c0.xml wr-c1.xml gap-welcome-relaunch-c.png; run-as files/settings.json showWelcome=$WSET"
 else
   res GAP-WELCOME-RELAUNCH-REENABLE "case 3: after case 2, the palette closed on the full command name 'Settings: Show Welcome on launch (toggle)' (no trace of the query in wr-c0; toast nodes $WTOAST, informational: a toast is gone before the dump), files/settings.json then says showWelcome=$WSET of 1, and the verdict reads that number as well as the tab - a command that ran and left the pref false reds here, which is the bug this row exists for - then one relaunch: Welcome nodes $WC1, expect 1+ - a launch with showWelcome true shows the Welcome tab (Settings.kt:157 default true, MainActivity.kt:1193 reads it, 4630-4634 makes it the first tab of a start with nothing to restore, 5055 drops a restored Welcome only when it is false)" $([ "${WSET:-0}" -ge 1 ] && [ "${WC1:-0}" -ge 1 ] && echo 1 || echo 0) "wr-c0.xml wr-c1.xml gap-welcome-relaunch-c.png; run-as files/settings.json showWelcome=$WSET"
+unset ROW_DEVICE_FILES
 fi
 
 # ---- GAP-FS-*: all-files access for the terminal (Mostafa chose it 16:08: the shell must read /sdcard project files) ---------
