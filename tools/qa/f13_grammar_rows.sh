@@ -12,8 +12,11 @@
 # text silently, and the row reads that line from logcat for the file it just opened.
 #
 # GRAMMAR_OFF=1 runs the same steps against a build with the extra grammars removed from the assets
-# (tools/qa/mutations/grammars-off.patch). Every row must FAIL there and F13CTL passes only when all nine do:
-# a grammar that quietly fails to load would look exactly like a grammar that works.
+# (tools/qa/mutations/grammars-off.patch). Every row must FAIL there and F13CTL passes only when all of them do:
+# a grammar that quietly fails to load would look exactly like a grammar that works. The count is not written here or
+# anywhere else: row() counts the rows it is given and F13CTL reads that count, so a row added below is covered by the
+# control build without a second list to keep in step - this sentence used to say "all nine" and went stale the first
+# time a row was added.
 #
 # GRAMMARS_ABSENT=1 and GRAMMARS_MISSING=1 run against builds where the index, or one grammar file the index points
 # at, is not there at all (tools/qa/mutations/grammars-absent.patch, grammars-missing-grammar.patch). That is a
@@ -285,7 +288,13 @@ if openfile_download f13.rb; then
   else
     ctrl slash; sleep 1; ctrl s; sleep 3
     RB_C=$(catfile f13.rb | sed -n '1p')
-    res F13-RB-CMT "Ctrl+/ in a .rb file inserts the line prefix the scope table holds for source.ruby, a scope with no grammar of its own: the saved line reads '# x = 17'" \
+    # THE SCOPE NOW HAS A GRAMMAR, AND THE ROW DOES NOT PRETEND OTHERWISE. It read "a scope with no grammar of its own"
+    # because when it was written the app had no Ruby grammar and the point was that the comment table is keyed by scope,
+    # not by grammar. The Ruby grammar ships now, so that sentence would be a claim about the tree that the tree
+    # contradicts, and a reader of a device result could not tell whether the row had tested the old world or this one.
+    # What the row proves is unchanged and does not depend on a grammar either way: the chord reads the prefix the table
+    # holds for the scope the app names, which is why it still passes on the control build with the grammars removed.
+    res F13-RB-CMT "Ctrl+/ in a .rb file inserts the line prefix the scope table holds for source.ruby, read back from the saved file: the saved line reads '# x = 17'" \
       "$([ "$RB_C" = "# x = 17" ] && echo 1 || echo 0)" "line 1 after Ctrl+/ and Ctrl+S: '${RB_C}'"
     ctrl slash; sleep 1; ctrl s; sleep 3
     RB_T=$(catfile f13.rb | sed -n '1p')
