@@ -42,8 +42,8 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - ACCEPT-ZZ: accept_rows.sh:246
 - AF-FIRSTOPEN: r03_tab_rows.sh:171
 - AF-FIRSTOPEN-EXPLAIN: r03_tab_rows.sh:217
-- AR-BACKSPACE-LAND: arabic_ime_rows.sh:191
-- AR-SOFTKEY-HAND: arabic_ime_rows.sh:201
+- AR-BACKSPACE-LAND: arabic_ime_rows.sh:227
+- AR-SOFTKEY-HAND: arabic_ime_rows.sh:237
 - DISCARD-ROUTE: r11a_hunk_rows.sh:424, r11a_hunk_rows.sh:435
 - E1: NO DECLARATION
 - E2: NO DECLARATION

@@ -115,7 +115,18 @@ for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
-tapt t '^ *sp.py$'; sleep 4
+# A TAP THAT MISSED IS NOT A DOCUMENT THAT OPENED. tapt returns 1 when no node matches, and its own comment says a caller
+# MUST read that as "the thing I meant to tap is not on screen"; called bare, a miss is a no-op - nothing opens, every row
+# below measures an empty editor, and AR-FIXTURE still passes because it reads the pushed device file and the status node
+# rather than the editor's document. So the tap gets a post-condition, before the bind check and before anything is judged.
+if ! tapt t '^ *sp.py$'; then
+  _WHY="not run: the tap on sp.py matched no node in the file picker, so no document was opened and this row's subject was not on screen (tapt returned 1, and lib/screen.inc.sh requires a caller to read that)"
+  for _r in AR-FIXTURE AR-CARET-LAND AR-BACKSPACE-LAND AR-SAVE-ARABIC AR-LAND-VIS AR-SOFTKEY-HAND; do
+    precondition_row "$_r" "the claim this cell makes about the product" "$_WHY"
+  done
+  exit 0
+fi
+sleep 4
 
 # ---- Arabic, NOT THE SOFT-KEYBOARD PATH -------------------------------------------------------------------
 # Two runner facts shape these rows:

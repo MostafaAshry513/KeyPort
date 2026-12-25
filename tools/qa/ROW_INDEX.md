@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 661 carry a guard, 293 derived, 368 proximity (56%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 60 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1936 rows below, 1597 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 325 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1937 rows below, 1597 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 326 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -149,13 +149,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | APPLET-CORE | term_applets_rows.sh | 77 | asserting | - | - | F06 |
 | APPLET-HASH | term_applets_rows.sh | 86 | asserting | - | - | F06 |
 | APPLET-TEXT | term_applets_rows.sh | 81 | asserting | - | - | F06 |
-| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 191 | asserting | - | BD3 | - |
-| AR-CARET-LAND | arabic_ime_rows.sh | 172 | manual | - | - | - |
-| AR-CARET-LAND | arabic_ime_rows.sh | 176 | asserting | - | ARX | - |
-| AR-FIXTURE | arabic_ime_rows.sh | 136 | asserting | - | ARDEV | - |
-| AR-LAND-VIS | arabic_ime_rows.sh | 200 | manual | - | ARS | - |
-| AR-SAVE-ARABIC | arabic_ime_rows.sh | 197 | asserting | - | ARS | - |
-| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 201 | manual | - | ARS | - |
+| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 227 | asserting | - | BD3 | - |
+| AR-CARET-LAND | arabic_ime_rows.sh | 203 | manual | - | - | - |
+| AR-CARET-LAND | arabic_ime_rows.sh | 208 | manual | - | - | - |
+| AR-CARET-LAND | arabic_ime_rows.sh | 212 | asserting | - | ARX | - |
+| AR-FIXTURE | arabic_ime_rows.sh | 147 | asserting | - | ARDEV | - |
+| AR-LAND-VIS | arabic_ime_rows.sh | 236 | manual | - | ARS | - |
+| AR-SAVE-ARABIC | arabic_ime_rows.sh | 233 | asserting | - | ARS | - |
+| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 237 | manual | - | ARS | - |
 | ASP-ESC-GUARD | stack_restore_rows.sh | 321 | manual | - | - | F17b |
 | ASP-ESC-GUARD | stack_restore_rows.sh | 323 | asserting | - | - | F17b |
 | ASP-FILE | stack_restore_rows.sh | 341 | manual | - | PYN2 (proximity) | F17b |
