@@ -312,20 +312,11 @@ tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE)
   # rc 2 means the dump could not be certified, and that is a PRECONDITION rather than a tap that missed: reporting
   # "the command did not take" when the screen was never read sends the next reader to the palette for nothing.
   dump_to "$1" || return 2
-  python3 - "$OUT/$1.xml" "$2" <<'PYX'
-import html,re,sys
-x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-    # The dump is XML, so a label the screen shows as "Edit: Line Endings -> CRLF" arrives as "-&gt;". Match against
-    # the UNESCAPED text: a pattern written the way the screen shows it is the only kind a reader can check by looking,
-    # and a pattern written against the escaping fails silently - the tap does not happen and the row reports NO-SIGNAL.
-    tt = html.unescape(t.group(1)) if t else None
-    dd = html.unescape(d.group(1)) if d else None
-    if b and ((tt and pat.search(tt)) or (dd and pat.search(dd))):
-        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
-sys.exit(1)
-PYX
+  # THE NODE IS READ BY THE ONE QUOTE-AWARE READER. This block already unescaped entities - it was the one copy that did -
+  # but `<node [^>]*>` still stops at the first '>', including one inside an attribute value, so a control whose label holds
+  # a shell redirect parsed as if it had neither text nor bounds. text_attrs_center() does both: the quote-aware match and
+  # the unescape.
+  text_attrs_center "$OUT/$1.xml" "$2"
 }
 
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return $?; adb shell input tap $xy; sleep 1.5; return 0; }
