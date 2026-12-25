@@ -887,7 +887,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
                 "forget                forget pinned host key of last target\r\n" +
                 "shell                 start a local shell in this folder\r\n" +
                 "Ctrl+Shift+V paste, Ctrl+Shift+C copy screen, Shift+PgUp/PgDn scroll\r\n" +
-                "Ctrl+Shift+Space select/copy mode, Ctrl+Shift+F search scrollback\r\n" +
+                "Ctrl+Shift+Space or Ctrl+Shift+M select/copy mode, Ctrl+Shift+F search scrollback\r\n" +
                 "Ctrl+Shift+` new terminal, Ctrl+PgUp/PgDn switch, Ctrl+Shift+W close\r\n" +
                 "Ctrl+` returns to the editor\r\n"); prompt() }
             "key" -> showKey()

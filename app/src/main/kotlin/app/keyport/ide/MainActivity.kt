@@ -245,6 +245,11 @@ class MainActivity : ComponentActivity() {
             "F9 / Ctrl+F5" -> runCmdId("Debug: Toggle Breakpoint")
             "Ctrl+B" -> runCmdId("View: Toggle Sidebar")
             "Ctrl+E" -> runCmdId("Go: Recent Files")
+            // THE WELCOME ROW THAT DID NOTHING. Welcome lists "Ctrl+Shift+T Reopen a closed tab" (Chrome.kt) and this
+            // when had no case for it, so a tap fell to the empty else and ran nothing at all - the one row in the list
+            // that was clickable and dead, on the page whose shortcuts he asked to be clickable and to trigger the action.
+            // The chord itself works (the branch at dispatchKeyEvent is shift-aware), so only this map was missing it.
+            "Ctrl+Shift+T" -> runCmdId("File: Reopen Closed File")
             "Remote menu" -> runCmdId("Remote: Join as Guest")
             else -> { }
         }
@@ -571,7 +576,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             android.util.Log.i("KeyPort", "term.band full=$termFull")
             say("term.band", if (termFull) "Terminal takes the whole column" else "Terminal shares the column again")
         },
-        Cmd("Terminal: Copy mode", "Ctrl+Shift+M") { term?.let { it.startCopyMode(); termOpen = true; goFocus(Focus.TERMINAL) } },
+        // NO CHORD IN THE LABEL, BECAUSE THE CHORD IS NOT THIS COMMAND'S OUTSIDE THE TERMINAL. Ctrl+Shift+M is "View:
+        // Problems" app-wide (the row below) and copy mode only while the terminal has the focus (TerminalPane.onKey), so
+        // a label here would tell a reader in the editor that Ctrl+Shift+M marks text when it opens the Problems list.
+        // The terminal names the chord itself in its own `help` text, which is the one place it is true.
+        Cmd("Terminal: Copy mode", "") { term?.let { it.startCopyMode(); termOpen = true; goFocus(Focus.TERMINAL) } },
         Cmd("Terminal: Show SSH Public Key", "") { if (term == null) newTerminal(); term?.let { it.showSshKey(); termOpen = true; goFocus(Focus.TERMINAL) } },
         Cmd("Terminal: SSH connect", "") { promptInput("ssh user@host[:port]") { t -> if (term == null) newTerminal(); term?.let { it.sshConnect(t.trim().removePrefix("ssh ").trim()); termOpen = true; goFocus(Focus.TERMINAL) } } },
         Cmd("Terminal: Local shell (new tab)", "") { newTerminal() },
@@ -2266,7 +2275,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // which hands anything with Ctrl to super, so the chord pasted instead of previewing. It is answered here exactly
         // as the hardware path answers it, witness line and all, so a reader can tell arrival from refusal.
         ed.imeChord = { ev ->
-            if (ev.keyCode == KeyEvent.KEYCODE_V && ev.isCtrlPressed && ev.isShiftPressed) {
+            if (focus == Focus.EDITOR && ev.keyCode == KeyEvent.KEYCODE_V && ev.isCtrlPressed && ev.isShiftPressed) {
                 keyRan("markdown.preview"); showPreview(); true
             } else false
         }
@@ -3071,7 +3080,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     KeyEvent.KEYCODE_E -> if (shift) { keyRan("view.explorerTree"); focusTree(); return true } else if (focus != Focus.PALETTE) { keyRan("palette.recent"); showRecentFiles(); return true }
                     KeyEvent.KEYCODE_N -> { keyRan("file.new"); newDoc(); return true }
                     KeyEvent.KEYCODE_S -> { keyRan(if (shift) "file.saveAs" else "file.save"); save(shift); return true }
-                    KeyEvent.KEYCODE_W -> { keyRan("tab.close"); closeActive(); return true }
+                    // CTRL+SHIFT+W IS terminal.close AND IT RAN tab.close. This branch ignored Shift, so the chord the
+                    // palette advertises as "Terminal: Close Terminal" closed the file tab instead - the same shape as
+                    // Ctrl+Shift+D and Ctrl+Shift+Z above, which were shift-blind for the same reason. The terminal has
+                    // answered this chord itself all along (TermKeys.classify, LocalShell.kt), so only the editor route
+                    // was wrong. Both halves call the command their own Cmd calls, and the witness id is that command, so
+                    // the chord and the palette row are one path.
+                    KeyEvent.KEYCODE_W -> { keyRan(if (shift) "terminal.close" else "tab.close"); if (shift) closeTerminal() else closeActive(); return true }
                     KeyEvent.KEYCODE_T -> if (shift) { reopenClosed(); return true }
                     KeyEvent.KEYCODE_TAB -> { keyRan(if (shift) "tab.prev" else "tab.next"); switchBy(if (shift) -1 else 1); return true }
                     // CTRL+SHIFT+Z IS edit.redo AND IT RAN undo. The vendored editor's Ctrl handler has

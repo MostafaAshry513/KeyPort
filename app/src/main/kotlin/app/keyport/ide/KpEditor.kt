@@ -664,8 +664,23 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                 if (redirectKey?.invoke(event) == true) return true
                 // A CTRL CHORD FROM THE SOFT KEYBOARD IS THE HOST'S, not the view's: see imeChord. Down only, so the chord
                 // is answered once and its release is not typed as a letter.
-                if (active && event.action == android.view.KeyEvent.ACTION_DOWN && event.isCtrlPressed) {
-                    imeChord?.let { if (it(event)) return true }
+                //
+                // NOT GATED ON `active`. Every other branch below is, because they edit text at every caret and there is
+                // nothing to edit with one caret - but a chord is a command, not an edit, and the one case it was written
+                // for is the ordinary single-caret editor. Gated on `active` it was offered only while several carets were
+                // on screen, which is the shape this file already carries a note about at MainActivity's multiKey: a branch
+                // under a gate that is false in exactly the case it was written for. It is offered here for every ctrl
+                // press on ACTION_DOWN, and the host answers false for everything that is not its chord, so every other
+                // ctrl chord behaves exactly as before.
+                if (event.action == android.view.KeyEvent.ACTION_DOWN && event.isCtrlPressed) {
+                    val claimed = imeChord?.invoke(event) == true
+                    // THE FIRST WITNESS ON THIS ROUTE, and it is written whether or not the chord was claimed. The hardware
+                    // path always logs a keymap key= line, so a missing line there is NO-SIGNAL; on this route the wrapper is
+                    // the only place a soft chord can be seen at all, and a line written only on success makes "the host
+                    // refused it" and "the IME never sent an event" the same reading - with the user as the person pressing.
+                    val chord = KeyBridge.input(event)?.toChord() ?: "code:${event.keyCode}"
+                    android.util.Log.i("KeyPort", "keymap ime key=$chord claimed=$claimed")
+                    if (claimed) return true
                 }
                 if (active && event.action == android.view.KeyEvent.ACTION_DOWN) {
                     when (event.keyCode) {
