@@ -61,6 +61,44 @@ row_device_lost() { # row-id
     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" > "$OUT/device-lost.txt" 2>/dev/null || true
 }
 
+# A SCREENSHOT OR A SCREENCAP BUFFER THAT WAS CUT OFF MID-WRITE IS NOT A READING, AND -s CANNOT TELL. Both formats carry
+# their own completeness proof, so the writer asks for it: a raw screencap is a 12-byte width/height/format header and four
+# bytes per pixel, so its length is exact; a PNG has a signature, an IHDR whose dimensions are stated, and an IEND that must
+# be the last chunk. Measured in the gate: 192 .png and 32 .raw citations, none of which -s could check beyond "has bytes".
+row_cell_raw_ok() { # file -> 0 when the screencap buffer is complete
+  python3 - "$1" <<'PYRAW'
+import struct, sys
+try:
+    d = open(sys.argv[1], "rb").read()
+except OSError:
+    sys.exit(1)
+if len(d) < 16:
+    sys.exit(1)
+w, h, _fmt = struct.unpack("<III", d[:12])
+if not (0 < w <= 20000 and 0 < h <= 20000):
+    sys.exit(1)
+sys.exit(0 if len(d) == 12 + w * h * 4 else 1)
+PYRAW
+}
+
+row_cell_png_ok() { # file -> 0 when the PNG is complete to its IEND
+  python3 - "$1" <<'PYPNG'
+import struct, sys
+try:
+    d = open(sys.argv[1], "rb").read()
+except OSError:
+    sys.exit(1)
+if not d.startswith(b"\x89PNG\r\n\x1a\n") or len(d) < 33:
+    sys.exit(1)
+if d[12:16] != b"IHDR":
+    sys.exit(1)
+w, h = struct.unpack(">II", d[16:24])
+if not (0 < w <= 20000 and 0 < h <= 20000):
+    sys.exit(1)
+sys.exit(0 if d[-8:-4] == b"IEND" else 1)
+PYPNG
+}
+
 row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma list, returns 0 when nothing is missing
   local tok t
   ROW_EVIDENCE_MISSING=""
@@ -147,6 +185,8 @@ row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma 
     else
       case "$t" in
         *.xml) row_cell_parses_xml "${OUT:-}/$t" || ROW_EVIDENCE_MISSING="${ROW_EVIDENCE_MISSING}${ROW_EVIDENCE_MISSING:+, }$t (written, but does not parse as XML - a dump cut off mid-write)" ;;
+        *.raw) row_cell_raw_ok "${OUT:-}/$t" || ROW_EVIDENCE_MISSING="${ROW_EVIDENCE_MISSING}${ROW_EVIDENCE_MISSING:+, }$t (written, but its length is not 12 + width*height*4 - a screencap cut off mid-write)" ;;
+        *.png) row_cell_png_ok "${OUT:-}/$t" || ROW_EVIDENCE_MISSING="${ROW_EVIDENCE_MISSING}${ROW_EVIDENCE_MISSING:+, }$t (written, but not a complete PNG - signature, IHDR or the trailing IEND is wrong)" ;;
       esac
     fi
   done
