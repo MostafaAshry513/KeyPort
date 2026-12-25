@@ -25,7 +25,7 @@ f13_grammar_rows.sh 1  # plain copies of res - the batch has not reached it yet 
 f19_pair_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 fling_probe.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 fold_mc_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
-fold_open_probe.sh 2  # plain copies of res, resn - the batch has not reached it yet - Allowance until 2026-12-30
+fold_open_probe.sh 1  # plain copy of res - the resn half was migrated to lib/rows.inc.sh on 25 December and this one is next - Allowance until 2026-12-30
 fold_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 gap_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 gate_walk.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
@@ -35,7 +35,6 @@ land_keyboard_flow.sh 1  # plain copies of resn - the batch has not reached it y
 landscape_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 maestro/run_maestro.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 merged_flip_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-pal_rail_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 paste_rows.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
 persist_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 popup_themes.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
@@ -47,7 +46,7 @@ qa_touch.sh 1  # plain copies of resn - the batch has not reached it yet - Allow
 r03_tab_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 r04_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 r05_copy_rows.sh 2  # plain copies of res, resn - the batch has not reached it yet - Allowance until 2026-12-30
-r06_focus_rows.sh 2  # plain copies of res, resn - the batch has not reached it yet - Allowance until 2026-12-30
+r06_focus_rows.sh 1  # plain copy of res - the resn half was migrated to lib/rows.inc.sh on 25 December and this one is next - Allowance until 2026-12-30
 r11a_hunk_rows.sh 2  # plain copies of res, resn - the batch has not reached it yet - Allowance until 2026-12-30
 r12_kotlin_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 r12_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
@@ -61,17 +60,13 @@ split_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached i
 stack_restore_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 subfolder_back_to_root.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 subfolder_restart_dirty.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-subfolder_switch.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 table_selftest.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
 term_chords_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 term_cwd_identity.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 term_newroot_explicit.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 term_notice_ungranted.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-term_pane_facts.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 term_probe_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 term_text_rows.sh 2  # plain copies of res, resn - the batch has not reached it yet - Allowance until 2026-12-30
-terminal_exec_probe.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-terminal_switch_control.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 tree_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 ts_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 ts_settings_popup.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
