@@ -132,6 +132,11 @@ CHECKS = [
     # exactly what a libs split risks, so the host set carries it and a local pass cannot disagree with the workflow about
     # which question is being asked. About twenty seconds over the whole tree; the body read is what to memoise if that
     # ever matters.
+    # A ROW A WORKFLOW DISPATCHES AND THE GATE DOES NOT READ IS A RED NOBODY SEES. Measured on 2026-12-25: 39 scripts are
+    # named by a workflow and 15 have a gate entry, so the difference between "runs" and "is read" was 29 row scripts and
+    # nothing said so. The baseline names each one; this subject reds when a new one appears unnamed or a named one stops
+    # being dispatched, so the list can only shrink.
+    ('dispatched rows check', [PY, 'tools/qa/dispatched_rows_check.py'], {}),
     ('helper body drift', [PY, 'tools/qa/helper_body_drift.py', '--fingerprint',
                            'tools/qa/helper_body_baseline.jsonl', '--allow',
                            'tools/qa/helper_body_drift_allow.txt'], {}),

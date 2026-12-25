@@ -246,6 +246,9 @@ TARGETS = {
     # tree, resolves it and compares two resolutions. Breaking it is what the body-drift check exists to catch, so a
     # fixture that stayed green with resolve_tree broken would be a fixture that agrees with the check.
     'helper_body_drift.py':         ('resolve_tree', 7),
+    # problems() is the whole judgement in this check - it decides what is gated, what is named debt and what is a
+    # silent hole - and the self-test enters it once per case, five times.
+    'dispatched_rows_check.py':     ('problems', 5),
     'host_all.py':                  ('run_checks', 1),
     'hotenc_bytes.py':              ('check_file', 4),
     # The lint that found 198 line counts over single-line dumps. Its self-test drives findings_in() four times - the

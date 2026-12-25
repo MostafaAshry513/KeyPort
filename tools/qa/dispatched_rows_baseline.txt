@@ -1,0 +1,41 @@
+# THE ROW SCRIPTS A WORKFLOW DISPATCHES AND THE GATE DOES NOT READ: one line each, with the jobs that run them.
+#
+# A gate entry has to name a run that certified it (rule 25), so a row that no run has certified cannot have one by
+# writing a line here. What this file does is stop the difference between "dispatched" and "read" from being silent:
+# the list is a debt with names, it may only shrink, and the check reds on a dispatched row script that is in neither
+# the entry file nor this one.
+#
+# Written 2026-12-25, measured on that tree: 15 entries, 39 dispatched scripts, and every row script among them named
+# here or certified by a run.
+breadcrumb_rows.sh             # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+close_tabs_rows.sh             # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+closure_redcheck.sh            # dispatched by qa-full-gate.yml; dispatched by qa-full-gate.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+diff_frames.sh                 # dispatched by qa-diff.yml; dispatched by qa-diff.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+f16_preview_rows.sh            # dispatched by qa-gate.yml, qa-rows.yml; dispatched by qa-gate.yml, qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+fold_open_probe.sh             # dispatched by qa-split.yml; dispatched by qa-split.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+fold_rows.sh                   # dispatched by qa-fold.yml, qa-gate.yml, qa-split.yml; certified in CERTIFICATE.md, not in gate_entry.json, and GATE.md rule 25 says why
+folder_open_rows.sh            # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+indent_sel_rows.sh             # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+landscape_rows.sh              # dispatched by qa-gate.yml, qa-landscape.yml; certified in CERTIFICATE.md, not in gate_entry.json, and GATE.md rule 25 says why
+md_ident_complete_rows.sh      # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+md_image_rows.sh               # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+md_link_rows.sh                # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+md_snippet_rows.sh             # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+md_task_rows.sh                # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+pty_rows.sh                    # dispatched by qa-gate.yml; dispatched by qa-gate.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+python_lsp_rows.sh             # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+qa_features.sh                 # dispatched by qa-gate.yml; dispatched by qa-gate.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+qa_release.sh                  # dispatched by qa-release.yml; dispatched by qa-release.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+qa_touch.sh                    # dispatched by qa-gate.yml, qa-touch.yml; dispatched by qa-gate.yml, qa-touch.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+r06_focus_rows.sh              # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+r12_rows.sh                    # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+r15a_rows.sh                   # dispatched by qa-r15a.yml; dispatched by qa-r15a.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+r16_rows.sh                    # dispatched by qa-r16a.yml; dispatched by qa-r16a.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+rotate_rows.sh                 # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+run_f01_f22.sh                 # dispatched by qa-emulator.yml, qa-rows.yml; dispatched by qa-emulator.yml, qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+save_all_rows.sh               # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+term_band_rows.sh              # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+term_probe_rows.sh             # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+term_zoom_rows.sh              # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+ts_settings_popup.sh           # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+ux2_rows.sh                    # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
