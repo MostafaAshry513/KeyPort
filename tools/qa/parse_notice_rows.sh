@@ -44,7 +44,7 @@ ADB=${ADB:-adb}
 . "$(dirname "$0")/lib/provenance.inc.sh"
 . "$(dirname "$0")/lib/expect.inc.sh"
 ROW_OUTPUTS="results.md logcat-full.txt openchk.xml pn-open.png pn-before.png pn-after.png pnctl-open.png pnctl-before.png pnctl-after.png"
-stamp_provenance || true
+provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/ready.inc.sh"
 $ADB wait-for-device

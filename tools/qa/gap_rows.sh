@@ -52,7 +52,7 @@ alive() { adb shell pidof $PKG >/dev/null; }
 # local one first, and refuses a file older than the request, an empty or non-hierarchy file, or a device that cannot
 # report its clock.
 . "$(dirname "$0")/lib/dump.inc.sh"
-stamp_provenance || true
+provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 for _fn in ensure_panel ensure_hidden; do
   declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so lib/panel.inc.sh was not sourced" >&2; exit 3; }
 done

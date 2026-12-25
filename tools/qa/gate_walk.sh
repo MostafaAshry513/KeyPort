@@ -41,7 +41,7 @@ adb() {
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
-stamp_provenance || true
+provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 # BOUNDED, AND IT SAYS SO. adb wait-for-device prints nothing while it waits, so an emulator that never answers makes
 # this script block forever with no output at all - which is exactly what three runs did tonight (50579941679 at 48m,
 # 50584317662 at 15m35s, 50585868478 at 30m09s, none of them ever publishing a log blob, all past the 22m42s this job

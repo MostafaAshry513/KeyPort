@@ -16,7 +16,7 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> 
 # and the qa-multi merge refuses it - "does not say which build it measured" - so no entry can be written from it. The
 # row counts are the run's own; the stamp is what ties them to a build. Same call the other row scripts make.
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
-stamp_provenance || true
+provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 adb wait-for-device
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &

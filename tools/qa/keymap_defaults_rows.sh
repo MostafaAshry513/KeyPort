@@ -172,7 +172,7 @@ km_effect() { # label chord-name... ; sets KM_GOT/KM_WANT/KM_OK
   km_write "${KM_BASE:-abc
 }"
 
-stamp_provenance || true
+provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 $ADB wait-for-device
 $ADB logcat -c
 $ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
