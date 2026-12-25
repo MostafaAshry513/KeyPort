@@ -5314,7 +5314,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     lspSay("def", "ok", l, c, uri, text, "file=" + locs[0].uri.substringAfterLast('/'))
                     openRemote(RemoteLangs.pathFromUri(locs[0].uri)!!, locs[0].range.start.line + 1)
                 }
-                locs.isNotEmpty() -> { lspSay("def", "elsewhere", l, c, uri, text, "file=" + locs[0].uri.substringAfterLast('/') + ":" + (locs[0].range.start.line + 1)); toast("Defined outside this file: " + locs[0].uri.substringAfterLast('/') + ":" + (locs[0].range.start.line + 1)) }
+                locs.isNotEmpty() -> { val name = LspFeatures.refLabel(locs[0].uri, locs.map { it.uri }); lspSay("def", "elsewhere", l, c, uri, text, "file=" + name + ":" + (locs[0].range.start.line + 1)); toast("Defined outside this file: " + name + ":" + (locs[0].range.start.line + 1)) }
                 else -> { lspSay("def", "empty", l, c, uri, text); sayNoAnswer(cl, doc, uri, "lsp.nodef", "No definition found") }
             }
         }
@@ -5344,7 +5344,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // result=elsewhere: builtins.pyi:328, a real answer nobody could see. Every other outcome here already
                 // speaks on the status line; a toast is the one channel that leaves no artifact to read.
                 locs.isNotEmpty() -> {
-                    val name = locs[0].uri.substringAfterLast('/')
+                    // NAMED SO THE SENTENCE IS NOT AMBIGUOUS: the shortest unique tail of the target's path, which is
+                    // the bare file name for every ordinary project and two segments when two files share a name.
+                    val name = LspFeatures.refLabel(locs[0].uri, locs.map { it.uri })
                     val lineNo = locs[0].range.start.line + 1
                     lspSay("typedef", "elsewhere", l, c, uri, text, "file=" + name + ":" + lineNo)
                     say("lsp.typedef", "Type defined outside this file: " + name + ":" + lineNo)

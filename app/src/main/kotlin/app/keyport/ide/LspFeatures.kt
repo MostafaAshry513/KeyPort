@@ -251,3 +251,31 @@ private val symbolNames = listOf("", "File", "Module", "Namespace", "Package", "
 
 /** LSP SymbolKind number -> name. */
 fun symbolKindName(kind: Int): String = symbolNames.getOrElse(kind) { "Unknown" }
+
+/**
+ * HOW A FILE AN ANSWER POINTS AT IS NAMED: the shortest trailing part of its path that no other uri in the same answer
+ * shares.
+ *
+ * THE BASENAME IS NOT A NAME. A project with two app.py files - or two util.py, or a dozen __init__.py, which is the
+ * ordinary shape of a Python package tree - had both the log line and the sentence on screen say "app.py", and the two
+ * answers were indistinguishable. The full path is the other extreme: "/sdcard/Documents/kpproj/pkg/app.py" in a status
+ * line is mostly the part the reader already knows.
+ *
+ * The answer's own locations are the population, so the rule cannot depend on a project index or on the open document:
+ * a name is unique within the thing being described, which is what makes the two rows comparable. When nothing shorter
+ * is unique - the same uri twice, which a server does send - the whole path is returned rather than a lie about which
+ * one it is.
+ */
+fun refLabel(uri: String, uris: Collection<String>): String {
+    // THE SCHEME IS NOT PART OF THE PATH. "file:" is a segment once the uri is split, and a name built from it reads
+    // "file:/sdcard/..." - so a segment ending in a colon is dropped with the empty ones.
+    val own = uri.split('/').filter { it.isNotEmpty() && !it.endsWith(":") }
+    val all = uris.map { u -> u.split('/').filter { s -> s.isNotEmpty() && !s.endsWith(":") } }
+    var n = 1
+    while (n < own.size) {
+        val tail = own.takeLast(n)
+        if (all.count { it.takeLast(n) == tail } == 1) break
+        n++
+    }
+    return own.takeLast(n).joinToString("/")
+}
