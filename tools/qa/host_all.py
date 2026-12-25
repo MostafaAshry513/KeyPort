@@ -124,6 +124,12 @@ CHECKS = [
     ('manual guard', [PY, 'tools/qa/manual_guard.py'], {}),
     ('palette chord check', [PY, 'tools/qa/palette_chord_check.py'], {}),
     ('plain copies check', [PY, 'tools/qa/plain_copies_check.py'], {}),
+    # AN EXIT STATUS IS THE VERDICT; A PIPELINE'S LAST COMMAND'S STATUS IS NOT. A check was reported as passing on a
+    # tree where it exits 1, because the status came from `... | tail -2; echo rc=$?` - tail's status. The same shape
+    # one line up is a workflow step that pipes a check and then decides on the step. This reds on the two shapes that
+    # are always defects and reports the helper population it cannot judge without knowing what each helper guards.
+    ('exit status', [PY, 'tools/qa/exit_status_check.py', '--quiet-table'], {}),
+    ('exit status self-test', [PY, 'tools/qa/exit_status_check.py', '--self-test'], {}),
     ('row cells check', [PY, 'tools/qa/row_cells_check.py'], {}),
     ('unassigned reads check', [PY, 'tools/qa/unassigned_reads_check.py'], {}),
     ('verdict arg check', [PY, 'tools/qa/verdict_arg_check.py'], {}),
