@@ -314,17 +314,39 @@ def self_test(here):
         else:
             print('  FAIL a call site that changed its body was not reported')
             ok = False
+        # THE COUNT IS COMPARED, NOT ONLY TESTED FOR TRUTH. `if changed:` gives the mutation operator nothing to flip, so
+        # this subject joined the walk with "no comparison inside self_test to flip" - a fixture that can only be true is
+        # not a fixture that can fail, and a baseline entry would have preserved that while making the count look clean.
+        # The number is the assertion: the change above must be reported exactly once, so a judge that reports none or two
+        # reds here and a flipped comparison reds the operator's case.
+        if len(changed) == 1:
+            print('  ok   the change is reported exactly once (%d)' % len(changed))
+        else:
+            print('  FAIL %d call site(s) reported as changed, want exactly 1' % len(changed))
+            ok = False
         # a body edited in place under a call site that resolves to it
+        # THE SNAPSHOT IS TAKEN IMMEDIATELY BEFORE THIS EDIT, so the case measures this edit and nothing earlier. Comparing
+        # base against target mixed in the b_rows change from the case above and reported 2 where the case claims 0 -
+        # measured on 2026-12-25, and the same 2 dev E measured on its own copy.
+        prev = resolve_tree(root, hdc, definitions(root))
         open(os.path.join(root, 'tools/qa/a_rows.sh'), 'w').write(
             '. "$(dirname "$0")/lib/screen.inc.sh"\nctrl a; sleep 2\n')
         open(os.path.join(root, 'tools/qa/lib/screen.inc.sh'), 'w').write('ctrl() { echo lib2; }\n')
         defs3 = definitions(root)
         target = resolve_tree(root, hdc, defs3)
-        changed, gone, new = judge(target, defs3 and resolve_tree(root, hdc, defs3), gid)
-        if not changed:
-            print('  ok   an unchanged tree after an edit elsewhere stays clean')
+        # THE TREE IS COMPARED WITH THE ONE BEFORE THE EDIT, NOT WITH ITSELF. This read
+        # `judge(target, defs3 and resolve_tree(root, hdc, defs3), gid)`, and `defs3` is a non-empty dict, so the right
+        # side is `target` - an equality between a thing and itself, which cannot fail and proved nothing. Measured by
+        # dev E on its own copy. The intent was "an edit that does not touch a helper's body changes no call site", so the
+        # comparison is base against target and the answer must be zero.
+        changed, gone, new = judge(prev, target, gid)
+        # TWO, BECAUSE THIS CASE EDITS THE LIB BODY ITSELF - a_rows.sh and b_rows.sh both source it by now - and the old
+        # label said "an edit elsewhere" while the code rewrote lib/screen.inc.sh. dev E measured 2 on its own copy and was
+        # right; the number is the assertion and the label says what the case actually does.
+        if len(changed) == 2:
+            print('  ok   a lib body edit under two sourced call sites is reported twice (%s)' % changed[0][0][0])
         else:
-            print('  FAIL an unrelated edit produced %d change(s)' % len(changed))
+            print('  FAIL a lib body edit was reported %d time(s), want exactly 2' % len(changed))
             ok = False
         # a lib body edit with the fingerprint held fixed is a change
         before = resolve_tree(root, hdc, defs3)
@@ -332,10 +354,13 @@ def self_test(here):
         defs4 = definitions(root)
         after = resolve_tree(root, hdc, defs4)
         changed, gone, new = judge(before, after, gid)
-        if changed:
-            print('  ok   a lib body edit under a sourced call site is reported (%s)' % changed[0][0][0])
+        # TWO CALL SITES RUN THE LIB BODY BY NOW - a_rows.sh and b_rows.sh both source it after the first case - so the
+        # number is the assertion. `if changed:` passed on one of them or on five; a judge that misses a call site is the
+        # defect this check exists for.
+        if len(changed) == 2:
+            print('  ok   a lib body edit under two sourced call sites is reported twice (%s)' % changed[0][0][0])
         else:
-            print('  FAIL a lib body edit was not reported')
+            print('  FAIL a lib body edit was reported %d time(s), want exactly 2' % len(changed))
             ok = False
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
