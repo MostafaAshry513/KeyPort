@@ -48,7 +48,8 @@ object MdLinks {
         if (lower.startsWith("content://")) return MdLinkTarget.Document(t)
         val scheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:").find(t)?.value
         if (scheme != null) return MdLinkTarget.Unsupported("the scheme $scheme is not opened by the preview")
-        val clean = t.substringBefore('#').substringBefore('?')
+        // the same decode the picture half uses, so a link and a picture to the same name agree
+        val clean = MdImages.decodePercent(t.substringBefore('#').substringBefore('?'))
         if (clean.isEmpty()) return MdLinkTarget.Unsupported("the link names no target once its fragment is removed")
         if (docPath != null && docPath.startsWith("content://")) {
             return when (val r = MdImages.resolveInTree(docPath, clean)) {
