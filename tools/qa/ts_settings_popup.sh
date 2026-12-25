@@ -181,7 +181,18 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   T0=$(grep -c 'text="alpha"' "$OUT/tssttab-before.xml")
   T0L=$(tail -n +$((TL0 + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'popup-pos .*items=[1-9]')
   adb shell input keyevent 61; sleep 1.2; TA=$(status tssttab-after)
+  # THE ABSENCE COUNTS ARE READINGS TOO, AND AN EMPTY DUMP IS AN ABSENCE THAT WAS NEVER SEEN. This row's verdict is mostly
+  # zeros - no 'alpha' after Esc, no popup-pos line before it - and every one of those zeros is what a dump that was never
+  # written also says. The three dumps and the log window are checked as reads first; if any is missing the row abstains
+  # instead of passing on the silence.
+  ESCMISS=""
+  for _x in tsstesc-before tsstesc-closed tssttab-before; do [ -s "$OUT/$_x.xml" ] || ESCMISS="${ESCMISS}${ESCMISS:+, }$_x.xml"; done
+  [ -s "$OUT/logcat-full.txt" ] || ESCMISS="${ESCMISS}${ESCMISS:+, }logcat-full.txt"
+  if [ -n "$ESCMISS" ]; then
+    resn TSS-ESC-TAB "Esc: selection cleared ('$SB' -> '$SA', no 'selected' after); with the popup up Esc closes it, with the caret inside a member" 0 "not measured: ${ESCMISS} $(printf 'was' ) not written by this run, so the zeros this row would report (no 'alpha' after Esc, no popup-pos before it) would be the reader's silence and not the app's; tsstesc-before.png tsstesc-closed.png tssttab-before.png"
+  else
   res TSS-ESC-TAB "Esc: selection cleared ('$SB' -> '$SA', no 'selected' after); with the popup up (popup-pos items>=1 lines $E0L before Esc) Esc closes it (popup-hide lines after it $E1L) with the caret unmoved ('$SM' -> '$SN') and the Enter after it a plain newline ('$EE', expect Ln $((EB+1)), Col 1); Tab: with no member up at that position (popup-pos items>=1 lines $T0L) it indents instead of accepting ('$TA', expect Ln $TB, Col 8-14); nothing committed - TSS-FILE proves the file. The alpha-node counts ($E0 before Esc, $E1 after, $T0 before Tab) are a DUMP read and are printed as evidence only: the popup is a non-focusable PopupWindow and uiautomator dump reads the active window only" $( [ "$E0L" -ge 1 ] && [ "$E1L" -ge 1 ] && [ "$SM" = "$SN" ] && echo "$EE" | grep -q "Ln $((EB+1)), Col 1" && echo "$SB" | grep -q 'selected' && ! echo "$SA" | grep -q 'selected' && [ "$T0L" -eq 0 ] && echo "$TA" | grep -qE "Ln $TB, Col ([8-9]|1[0-4])" && echo 1 || echo 0 ) "see tesb.xml tesa.xml tsstesc-before.png tsstesc-closed.png tssttab-before.png"
+  fi
 
   adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
   FA=$(grep -c '^foo\.alpha$' /home/qa/foo.ts)
