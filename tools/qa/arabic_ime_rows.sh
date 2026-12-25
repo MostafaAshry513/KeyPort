@@ -49,6 +49,38 @@ tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl
 want_open()  { tree_open || { ctrl b; sleep 1; }; return 0; }
 want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
+# THE EDITOR'S OWN TEXT, NOT THE SAVED FILE. A row that only greps the file after Ctrl+S is judging the save path and the
+# buffer at once, and a buffer that lost a letter while the file kept it (or the reverse) reads as one answer. The editor
+# node publishes its visible text in the dump; bigfile_rows.sh reads it the same way.
+edtext(){ python3 - "$OUT/$1.xml" <<'PYE'
+import sys, re, html
+x = open(sys.argv[1], errors='ignore').read()
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    if 'CodeEditor' not in n:
+        continue
+    t = re.search(' text="([^"]*)"', n)
+    print(html.unescape(t.group(1)) if t else ''); raise SystemExit(0)
+PYE
+}
+# THE CARET IS DRAWN, AND A FRAME IS THE ONLY THING THAT SAYS SO. The status line is app state: it moves when the buffer's
+# caret moves even if nothing repaints. The editor node's own bounds are the rectangle the frame comparison is taken in,
+# so the status line (which sits outside it and whose text changes on every arrow) cannot stand in for the drawing.
+edrect(){ python3 - "$OUT/$1.xml" <<'PYR'
+import sys, re
+x = open(sys.argv[1], errors='ignore').read()
+for m in re.finditer(r'<node(?:[^>"\']|"[^"]*"|\'[^\']*\')*>', x):
+    n = m.group(0)
+    if 'CodeEditor' not in n:
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if not b: break
+    x0, y0, x1, y1 = map(int, b.groups()); print(x0, y0, x1 - x0, y1 - y0); raise SystemExit(0)
+PYR
+}
+# frame_diff.py over that rectangle, as JSON; empty when the dump carried no editor node (nothing to compare inside).
+fbox(){ [ -n "$EDRECT" ] || { echo '{"diff":0,"bbox":null,"why":"no editor node in the dump"}'; return; }; python3 "$(dirname "$0")/frame_diff.py" "$OUT/$1.png" "$OUT/$2.png" $EDRECT --json 2>/dev/null || echo '{"diff":0,"bbox":null,"why":"frame_diff failed"}'; }
 # land is derived from real state, never assumed: the display size (wm size, which reports the Override line when
 # one is set) and the root window bounds from the uiautomator dump. land=1 needs the display to be wider than tall
 # and the root window to agree; the tokens are printed into the row evidence so a portrait run cannot pass.
@@ -169,9 +201,16 @@ fi
 adb shell wm size 2400x1080 >/dev/null 2>&1; adb shell wm density 420 >/dev/null 2>&1; sleep 4
 goto $ARLN; sleep 1; imehide; sleep 1
 shot ar-caret-before; C0=$(status arc0); RS1=$(rotstate)
+# THE GOTO HAS TO HAVE LANDED BEFORE ANYTHING BELOW IS READ. 'Ln 1, Col 1' is cursorText's initial value and is also a
+# real position, so a goto that never moved the caret is indistinguishable from a caret parked on line 1 - and the row
+# used to accept Col 1 at the start without ever asking which line it was on. The line number the status bar reports
+# after the goto has to be the line the goto asked for.
+LN0=$(printf '%s' "$C0" | sed -n 's/^Ln \([0-9]*\),.*/\1/p')
+EDRECT=$(edrect arc0)
 adb shell input keyevent 22; sleep 0.8; C1=$(status arc1)      # Right, at the visual right edge of an RTL line
-adb shell input keyevent 21; sleep 0.8; C2=$(status arc2)      # Left = the next logical offset
-adb shell input keyevent 21; sleep 0.8; C3=$(status arc3)      # Left again
+adb shell input keyevent 21; sleep 0.8; C2=$(status arc2); shot arc2   # Left = the next logical offset
+adb shell input keyevent 21; sleep 0.8; C3=$(status arc3); shot arc3   # Left again
+shot arc3b                                                     # the control: no input between these two frames
 adb shell input keyevent 22; sleep 0.8; C4=$(status arc4)      # Right = back one offset
 # DID THE FOUR PRESSES REACH THE EDITOR AT ALL? Read before the typed x, so the answer is about the arrows this row judges
 # and not about the character it types afterwards. focus_gate names the cause from the app's own dispatch line: the palette,
@@ -196,6 +235,7 @@ fi
 GLINES=$(printf '%s' "$FOCUS_GATE_LINES" | tr '\n' '|')
 adb shell input text "x" >/dev/null 2>&1; sleep 1; ctrl s; sleep 2
 ARX=$(dgrep 'مxرحبا')
+texts arx >/dev/null 2>&1; ETX=$(edtext arx)   # the editor's own text after the x, before the file is believed
 if [ -z "$BIND" ]; then
   # NO BIND, NO CARET VERDICT. Without the line there is no evidence the tab reached the editor, and the status line's own
   # default is indistinguishable from a reading.
@@ -211,24 +251,68 @@ elif [ "$GATE" = 0 ]; then
   # the app's own line, quoted, and the lines it did carry are printed so a reader can see what was there.
   resn AR-CARET-LAND "the four arrow presses reach the editor before this row judges where the caret went" "" "the keys this row sent did not arrive at a focused editor, so there is nothing to judge: ${FOCUS_GATE_CAUSE}. The dispatch lines read were: ${GLINES:-none}. Status reads taken anyway: '$C0' / '$C1' / '$C2' / '$C3' / '$C4'"
 else
+  # THE DRAWING, FROM THE FRAME AND NOT FROM THE STATUS LINE. A caret that moves in the buffer and does not move on the
+  # screen reads identically in every state read this row takes, so the two frames either side of one Left press are
+  # compared inside the editor node's own rectangle, with a no-input control pair beside them. See the box shape: a caret
+  # is tall and narrow, a reflowed line is wide.
+  CARETF=$(fbox arc2 arc3); CTRLF=$(fbox arc3 arc3b)
+  IFS='|' read -r DRAW DRAWW <<<"$(python3 - "$CARETF" "$CTRLF" <<'PYD'
+import sys, json
+c = json.loads(sys.argv[1]); k = json.loads(sys.argv[2])
+cb = c.get('bbox') or [0, 0, 0, 0]; kb = k.get('bbox') or [0, 0, 0, 0]
+if c['diff'] == 0:
+    print("0|the editor rectangle was identical in the two frames either side of a Left press, so the caret was not redrawn even though the status line moved")
+elif k['diff'] == 0:
+    ok = cb[3] >= 15 and cb[2] <= 80
+    print("%d|the frames differ in a %dx%d box at %d,%d %s" % (1 if ok else 0, cb[2], cb[3], cb[0], cb[1],
+          "(a bar: tall and narrow)" if ok else "(not a caret: too wide or too short to be a bar)"))
+else:
+    ok = cb[2] > kb[2] and kb[0] >= cb[0] and kb[0] + kb[2] <= cb[0] + cb[2]
+    print("%d|the frame is not static - a no-input control pair differs by %d px in a %dx%d box - and the pair across the press differs by %d px in a %dx%d box, %s" % (
+        1 if ok else 0, k['diff'], kb[2], kb[3], c['diff'], cb[2], cb[3],
+        "which holds two caret positions" if ok else "which is not two caret positions"))
+PYD
+)"
   # READING FIRST, EXPECTATION SECOND. The cell opens with what the device said and only then says what was wanted: the
   # earlier wording led with the expected string, and a reader quoted the hope as the observation.
-  res AR-CARET-LAND "the device read '$C1' after Right, then '$C2' and '$C3' after two Lefts, then '$C4' after Right, and the saved file held ${ARX:-0} match(es) of 'مxرحبا' - expected Col 1, Col 2, Col 3, Col 2 and one match, with the caret moving visually in right-to-left text (at Col 1 it sits at the visual right end, so Right cannot move it and Left advances the logical offset one letter per press), and the typed Latin x landing at the caret rather than at the end of the line. Geometry was read before the row ($RS1; land=1 required, so a portrait run cannot pass as landscape) and the Col reads are taken with the IME dismissed, because the status line is not drawn while the keyboard squeezes the layout. The four presses' own dispatch lines: ${GLINES:-none}" $(echo "$RS1" | grep -q 'land=1' && echo "$C0" | grep -q 'Col 1$' && echo "$C1" | grep -q 'Col 1$' && echo "$C2" | grep -q 'Col 2$' && echo "$C3" | grep -q 'Col 3$' && echo "$C4" | grep -q 'Col 2$' && [ "${ARX:-0}" -ge 1 ] && echo 1 || echo 0) "arc0.xml, arc1.xml, arc2.xml, arc3.xml and arc4.xml (the editor status bar after each arrow key, IME dismissed), dev-sp.py (the saved file, pulled off the device and grepped), and the app's own dpad-key lines for codes 22 and 21 (focus=EDITOR edFocus=true required for each)"
+  res AR-CARET-LAND "the goto landed on the line it asked for ('$C0', expected Ln $ARLN - the status field's own initial value is 'Ln 1, Col 1', so a goto that never moved the caret cannot pass as a caret parked there); the device then read '$C1' after Right, '$C2' and '$C3' after two Lefts, then '$C4' after Right, expected Ln $ARLN at Col 1, Col 1, Col 2, Col 3 and Col 2, with the number differing at every press that must move it (at Col 1 the caret sits at the visual right end of right-to-left text, so Right cannot move it and Left advances the logical offset one letter per press); the editor's own text after the typed Latin x was '${ETX:-<the editor node published no text>}' (expected to hold 'مxرحبا', the x at the caret rather than at the end of the line), and the saved file held ${ARX:-0} match(es) of the same; and the caret moved ON THE FRAME: $DRAWW. Geometry was read before the row ($RS1; land=1 required, so a portrait run cannot pass as landscape) and the Col reads are taken with the IME dismissed, because the status line is not drawn while the keyboard squeezes the layout. The four presses' own dispatch lines: ${GLINES:-none}" $(echo "$RS1" | grep -q 'land=1' && [ "$LN0" = "$ARLN" ] && echo "$C0" | grep -q "^Ln $ARLN, Col 1$" && [ "$C1" = "$C0" ] && echo "$C2" | grep -q "^Ln $ARLN, Col 2$" && [ "$C2" != "$C1" ] && echo "$C3" | grep -q "^Ln $ARLN, Col 3$" && [ "$C3" != "$C2" ] && echo "$C4" | grep -q "^Ln $ARLN, Col 2$" && [ "$C4" != "$C3" ] && printf '%s' "$ETX" | grep -q 'مxرحبا' && [ "${ARX:-0}" -ge 1 ] && [ "$DRAW" = 1 ] && echo 1 || echo 0) "arc0.xml, arc1.xml, arc2.xml, arc3.xml and arc4.xml (the editor status bar after each arrow key, IME dismissed), arc2.png/arc3.png/arc3b.png (the editor rectangle either side of a Left press, and a no-input control pair), arx.xml (the editor node's text after the typed x), dev-sp.py (the saved file, pulled off the device and grepped), and the app's own dpad-key lines for codes 22 and 21 (focus=EDITOR edFocus=true required for each)"
 fi
 adb shell input keycombination $CTRL 54; sleep 1                            # undo the typed x
 ctrl s; sleep 2
 
 # ---- one Backspace removes exactly one Arabic letter ------------------------------------------------------
 goto $ARLN; sleep 1; imehide; sleep 1
+# THE GOTO HAS TO HAVE LANDED HERE TOO, and for the same reason: without the line check a caret still sitting on line 1
+# could read a plausible Col and the row would judge a backspace somewhere else in the file.
 for i in 1 2 3 4 5; do adb shell input keyevent 21; sleep 0.4; done        # Left five times: visual left walks the five letters, so the caret ends after the last one
-B0=$(status arb0); RS2=$(rotstate)
+B0=$(status arb0); RS2=$(rotstate); LN2=$(printf '%s' "$B0" | sed -n 's/^Ln \([0-9]*\),.*/\1/p')
+[ -n "$EDRECT" ] || EDRECT=$(edrect arb0)
+shot arb0
 adb shell input keyevent 67; sleep 1; ctrl s; sleep 2
-B1=$(status arb1); BD1=$(dgrep '^مرحب بكم')
+B1=$(status arb1); BD1=$(dgrep '^مرحب بكم'); ETB1=$(edtext arb1); shot arb1; shot arb1b
 adb shell input keyevent 67; sleep 1; ctrl s; sleep 2
-B2=$(status arb2); BD2=$(dgrep '^مرح ')
+B2=$(status arb2); BD2=$(dgrep '^مرح '); ETB2=$(edtext arb2)
 adb shell input keycombination $CTRL 54; sleep 1; adb shell input keycombination $CTRL 54; sleep 1; ctrl s; sleep 2
 BD3=$(dgrep '^مرحبا بكم')
-res AR-BACKSPACE-LAND "NOT THE SOFT-KEYBOARD PATH. Geometry read from the display and the app's own root window before the row ($RS2; land=1 required), Col reads taken with the IME dismissed (the status line is not drawn while the keyboard squeezes the layout): landscape, caret after the last letter ('$B0') -> one Backspace drops Col by exactly one and the saved line starts 'مرحب' ($BD1 expect >=1) -> a second leaves 'مرح' ($BD2 expect >=1) -> two undos restore 'مرحبا بكم' ($BD3 expect >=1). A jump of two columns, or a half-deleted letter, fails the row" $(echo "$RS2" | grep -q 'land=1' && echo "$B0" | grep -q 'Col 6$' && echo "$B1" | grep -q 'Col 5$' && echo "$B2" | grep -q 'Col 4$' && [ "${BD1:-0}" -ge 1 ] && [ "${BD2:-0}" -ge 1 ] && [ "${BD3:-0}" -ge 1 ] && echo 1 || echo 0) "arb0.xml, arb1.xml and arb2.xml (the editor status bar, IME dismissed) and dev-sp.py (the saved file, pulled off the device and grepped)"
+# THE LINE WAS REDRAWN, AND THAT IS A FRAME QUESTION. The state reads say the column moved and the file says the letter
+# went; neither says the editor repainted. A deleted glyph is a WIDE change inside the editor's rectangle - unlike a caret,
+# which is a bar - so the box shape is the check, with a no-input control pair beside it.
+BADF=$(fbox arb0 arb1); BACF=$(fbox arb1 arb1b)
+IFS='|' read -r BDRAW BDRW <<<"$(python3 - "$BADF" "$BACF" <<'PYD'
+import sys, json
+c = json.loads(sys.argv[1]); k = json.loads(sys.argv[2])
+cb = c.get('bbox') or [0, 0, 0, 0]; kb = k.get('bbox') or [0, 0, 0, 0]
+if c['diff'] == 0:
+    print("0|the editor rectangle did not change across the Backspace, so the deleted letter was never repainted")
+elif cb[2] > max(80, kb[2]):
+    print("1|the editor rectangle changed across the Backspace in a %dx%d box at %d,%d (wider than a caret bar and wider than the no-input control's %dx%d)" % (
+        cb[2], cb[3], cb[0], cb[1], kb[2], kb[3]))
+else:
+    print("0|the editor rectangle changed only in a %dx%d box at %d,%d, which is caret-sized and not a repainted letter (control %dx%d)" % (
+        cb[2], cb[3], cb[0], cb[1], kb[2], kb[3]))
+PYD
+)"
+res AR-BACKSPACE-LAND "NOT THE SOFT-KEYBOARD PATH. Geometry read from the display and the app's own root window before the row ($RS2; land=1 required), Col reads taken with the IME dismissed (the status line is not drawn while the keyboard squeezes the layout): landscape, the goto landed on Ln $ARLN ('$B0'), caret after the last letter -> one Backspace drops Col by exactly one ('$B1') and the editor's own text then read '${ETB1:-<no editor text>}' with the saved line starting 'مرحب' ($BD1 expect >=1) -> a second leaves the editor text '${ETB2:-<no editor text>}' and the saved line 'مرح' ($BD2 expect >=1) -> two undos restore 'مرحبا بكم' ($BD3 expect >=1). The editor also has to have repainted: $BDRW. The document itself is the one the bind line named before this row ('${BIND:-none}'), so a doc-less editor emptied by the app cannot be read as a caret position. A jump of two columns, or a half-deleted letter, fails the row" $(echo "$RS2" | grep -q 'land=1' && [ "$LN2" = "$ARLN" ] && echo "$B0" | grep -q "^Ln $ARLN, Col 6$" && echo "$B1" | grep -q "^Ln $ARLN, Col 5$" && [ "$B1" != "$B0" ] && echo "$B2" | grep -q "^Ln $ARLN, Col 4$" && [ "$B2" != "$B1" ] && printf '%s' "$ETB1" | grep -q '^مرحب بكم' && printf '%s' "$ETB2" | grep -q '^مرح ' && [ "${BD1:-0}" -ge 1 ] && [ "${BD2:-0}" -ge 1 ] && [ "${BD3:-0}" -ge 1 ] && [ -n "$BIND" ] && [ "$BDRAW" = 1 ] && echo 1 || echo 0) "arb0.xml, arb1.xml and arb2.xml (the editor status bar and the editor node's own text, IME dismissed), arb0.png/arb1.png/arb1b.png (the editor rectangle across the Backspace and a no-input control pair), dev-sp.py (the saved file, pulled off the device and grepped), and the app's log bind line for sp.py"
 
 # ---- the Arabic line survives a save byte for byte --------------------------------------------------------
 ctrl s; sleep 3

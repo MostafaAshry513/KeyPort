@@ -762,6 +762,7 @@ CHECKS = [
     # check about nothing: it refuses cleanly when the ref is absent rather than passing.
     ('gate entries cite commits main holds', [PY, 'tools/qa/gate_entry_lineage_check.py', '--base', 'origin/main'], {}),
     ('f16 preview self-test', bash('bash tools/qa/f16_preview_rows.sh --self-test'), {}),
+    ('frame diff self-test', bash('python3 tools/qa/frame_diff.py --self-test'), {}),
 ]
 
 
