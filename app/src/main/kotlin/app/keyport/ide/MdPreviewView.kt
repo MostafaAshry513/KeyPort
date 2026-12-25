@@ -112,7 +112,21 @@ object MdPreviewView {
      * the tap calls back and the activity says why, which is the difference between a dead link that explains
      * itself and a dead link that looks like a broken image.
      */
-    private fun styled(pieces: List<MdPiece>, onOpenLink: (String) -> Unit): AnnotatedString = buildAnnotatedString {
+    private fun styled(pieces: List<MdPiece>, onOpenLink: (String) -> Unit, marks: List<IntRange> = emptyList()): AnnotatedString {
+        val built = styledBase(pieces, onOpenLink)
+        if (marks.isEmpty()) return built
+        // THE MATCHES ARE DRAWN, not only counted: a strip that says "6 matches" while the pane shows none of them makes
+        // the reader hunt for each one. The runs are offsets into the text this item draws, which is the same text the
+        // count is taken over, so the two cannot disagree.
+        val b = AnnotatedString.Builder(built)
+        for (r in marks) {
+            if (r.first < 0 || r.last + 1 > built.length) continue
+            b.addStyle(SpanStyle(background = Pal.line), r.first, r.last + 1)
+        }
+        return b.toAnnotatedString()
+    }
+
+    private fun styledBase(pieces: List<MdPiece>, onOpenLink: (String) -> Unit): AnnotatedString = buildAnnotatedString {
         for (p in pieces) {
             val url = p.link
             if (url != null) {
@@ -158,11 +172,21 @@ object MdPreviewView {
                 outlineActive: Boolean = false, outlineSel: Int = 0,
                 linkSel: Int = -1, linkTargets: List<String> = emptyList()) {
         val state = rememberLazyListState(initialFirstVisibleItemIndex = controller.startIndex)
+        // where the matches are, computed once per query: the count, the drawn runs and the line the row reads all come
+        // from this one map, so they cannot disagree with each other.
+        val marks = remember(display, findQuery) { MdFind.markAll(display.items, findQuery) }
+        SideEffect {
+            if (findQuery.isNotBlank()) {
+                android.util.Log.i("KeyPort", "md-find query=\"" + findQuery + "\" hits=" + marks.size + " runs=" + marks.values.sumOf { it.size })
+            }
+        }
         val scope = rememberCoroutineScope()
         SideEffect { controller.attach(state, scope, display.items.size) }
         Box(Modifier.fillMaxSize().background(Pal.bg)) {
             LazyColumn(state = state, modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                items(display.items.size, key = { it }) { i -> Item(display.items[i], onOpenLink, onToggle, onJump, onCopyCode) }
+                items(display.items.size, key = { it }) { i ->
+                    Item(display.items[i], onOpenLink, onToggle, onJump, onCopyCode, marks = marks[i].orEmpty())
+                }
                 if (display.placeholder) {
                     // Deliberate, not a blank pane: the top of the document is already readable and the
                     // line below says the rest is on its way.
@@ -254,10 +278,11 @@ object MdPreviewView {
     private fun Item(it: MdItem, onOpenLink: (String) -> Unit, onToggle: ((line: Int, checked: Boolean) -> Unit)? = null,
                      onJump: ((line: Int) -> Unit)? = null,
                 onCopyCode: ((blockId: Int) -> Unit)? = null,
-                findActive: Boolean = false, findQuery: String = "", findPos: Int = -1) {
+                findActive: Boolean = false, findQuery: String = "", findPos: Int = -1,
+                marks: List<IntRange> = emptyList()) {
         val fg = Pal.text
         when (it) {
-            is MdItem.Heading -> Text(styled(it.pieces, onOpenLink), color = Pal.hi,
+            is MdItem.Heading -> Text(styled(it.pieces, onOpenLink, marks), color = Pal.hi,
                 fontSize = (28 - it.level * 3).coerceAtLeast(14).sp, fontWeight = FontWeight.Bold,
                 // a heading is where a reader decides they want the source: the tap closes the pane and puts the caret
                 // on that line. Not on a heading the parser could not place (line -1), which would jump to line 1.
@@ -267,7 +292,7 @@ object MdPreviewView {
                 // the lambda, not the call: a composable invoked outside the container emits nothing inside it, which
                 // would have shipped a selection container wrapped around an empty box
                 val body: @Composable () -> Unit = {
-                    Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp,
+                    Text(styled(it.pieces, onOpenLink, marks), color = fg, fontSize = 14.sp,
                         modifier = Modifier.placed(it).padding(vertical = 4.dp))
                 }
                 if (selectable(it.pieces)) SelectionContainer { body() } else body()
@@ -291,13 +316,13 @@ object MdPreviewView {
                 // a glyph rather than a drawn Box, so the state is in the accessibility tree as text and a row
                 // can read it: \u2611 checked, \u2610 unchecked
                 Text(if (it.checked) "\u2611 " else "\u2610 ", color = if (it.checked) Pal.hi else fg, fontSize = 14.sp)
-                Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp)
+                Text(styled(it.pieces, onOpenLink, marks), color = fg, fontSize = 14.sp)
             }
             is MdItem.Bullet -> {
                 val line: @Composable () -> Unit = {
                     Row(Modifier.placed(it)) {
                         Text(it.marker, color = fg, fontSize = 14.sp)
-                        Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp)
+                        Text(styled(it.pieces, onOpenLink, marks), color = fg, fontSize = 14.sp)
                     }
                 }
                 if (selectable(it.pieces)) SelectionContainer { line() } else line()
@@ -306,7 +331,7 @@ object MdPreviewView {
                 it.cells.forEachIndexed { ci, c ->
                     // the author's column alignment, applied inside the same fixed-width cell: a right-aligned column
                     // is right-aligned on screen, which is what a numeric table means
-                    Text(styled(c, onOpenLink),
+                    Text(styled(c, onOpenLink, marks),
                         color = if (it.header) Pal.hi else fg,
                         fontWeight = if (it.header) FontWeight.Bold else null,
                         fontSize = 13.sp,

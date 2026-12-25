@@ -260,6 +260,38 @@ object MdFind {
         return items.indices.filter { plain(items[it]).contains(q, ignoreCase = true) }
     }
 
+    /**
+     * Where [query] sits inside [text], for drawing the matches rather than only counting them: a strip that says "6
+     * matches" while the pane shows none of them makes the reader hunt for each one.
+     *
+     * Case-insensitive like [matches], non-overlapping, and in order, so the same query marks the same runs every time.
+     */
+    fun mark(text: String, query: String): List<IntRange> {
+        val q = query.trim()
+        if (q.isEmpty() || text.isEmpty()) return emptyList()
+        val out = ArrayList<IntRange>()
+        var at = 0
+        while (true) {
+            val i = text.indexOf(q, at, ignoreCase = true)
+            if (i < 0) break
+            out.add(i until i + q.length)
+            at = i + q.length
+        }
+        return out
+    }
+
+    /** The runs to mark per item index, for the items that carry the query. Empty when there is nothing to mark. */
+    fun markAll(items: List<MdItem>, query: String): Map<Int, List<IntRange>> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyMap()
+        val out = LinkedHashMap<Int, List<IntRange>>()
+        for (i in items.indices) {
+            val runs = mark(plain(items[i]), q)
+            if (runs.isNotEmpty()) out[i] = runs
+        }
+        return out
+    }
+
     /** The text an item draws, so the search reads what the reader sees rather than the markdown source. */
     fun plain(it: MdItem): String = when (it) {
         is MdItem.Heading -> pieces(it.pieces)

@@ -431,6 +431,22 @@ else
   resn F16-PREVIEW-CODEWRAP "a long code line stays one line and pans instead of wrapping" "codewrap.md did not open as a markdown buffer (status line '$LANG_LONG'), so no pane was measured. Not a product finding"
 fi
 
+# THE MATCHES ARE DRAWN, NOT ONLY COUNTED. A strip that says "6 matches" while the pane shows none of them makes the
+# reader hunt for each one. The app's own md-find line is the reading - the same shape F16-PREVIEW-COPY uses for the
+# copy - because a background span is not a node in a dump. It reports the runs it painted and the items they sit in,
+# and both come from the same map the count is taken from, so the numbers cannot disagree with the strip.
+MK=0; open_md 'f16\.md' 'Heading' && MK=1
+if [ "$MK" = 1 ]; then
+  cshift v; sleep 4
+  MARK0=$(log_mark)
+  ctrl f; sleep 1; txt "c"; sleep 3
+  MARKLINE=$(tail -n +$MARK0 "$OUT/logcat-full.txt" 2>/dev/null | grep -o 'md-find query="c" hits=[0-9]* runs=[0-9]*' | tail -1)
+  key esc; sleep 1; key esc; sleep 2
+  res F16-PREVIEW-MARK "the pane marks the matches it counts: typing 'c' in f16.md makes the app report '${MARKLINE:-none}', which is two items carrying six runs - the count and the drawn runs come from one map, so a strip that counted without marking, or marked a different set, cannot produce both numbers" $(echo "$MARKLINE" | grep -q 'hits=2 runs=6' && echo 1 || echo 0) "see the md-find line in this run's logcat; read '${MARKLINE:-none}'"
+else
+  resn F16-PREVIEW-MARK "the pane marks the matches it counts" "f16.md did not open as a markdown buffer (status line '$LANG_LONG'), so no pane was measured. Not a product finding"
+fi
+
 # TEXT IN THE PANE IS SELECTABLE. Quoting a README on a phone used to mean going back to the source; the selection is
 # scoped to prose that carries no control of its own, so a paragraph with a link keeps its taps and a task box keeps its
 # tick. The proof is the selection toolbar Android raises, which is a node in the dump and is not there before the press.
