@@ -611,7 +611,7 @@ res GAP-FS-LAND-PANES "landscape 2400x1080, explorer and terminal side by side (
 # drawer behaviour, portrait again: fl.py inside the drawer opens the file and closes the drawer; Files reopens; a tap outside closes
 adb shell wm size 1080x2400 >/dev/null 2>&1; sleep 4
 texts po-r2 >/dev/null; read KC3 x <<<"$(bx "$OUT/po-r2.xml" "^$PROJ")"; [ "$KC3" = 1 ] || { tapt po-f '^Files$' >/dev/null 2>&1; sleep 2; }
-tapt po-fl '^fl\.py$' >/dev/null 2>&1; sleep 3; texts po-o >/dev/null; PO_OPEN=$(grep -c 'text="fl.py"' "$OUT/po-o.xml"); read PKC x <<<"$(bx "$OUT/po-o.xml" "^$PROJ")"
+tapt po-fl '^fl\.py$' >/dev/null 2>&1; sleep 3; texts po-o >/dev/null; PO_OPEN=$(grep -o 'text="fl.py"' "$OUT/po-o.xml" | wc -l); read PKC x <<<"$(bx "$OUT/po-o.xml" "^$PROJ")"
 tapt po-f2 '^Files$' >/dev/null 2>&1; sleep 2; texts po-d >/dev/null; read DK x <<<"$(bx "$OUT/po-d.xml" "^$PROJ")"
 adb shell input tap $((SW-30)) $((SH-300)); sleep 2; texts po-c >/dev/null; read CK x <<<"$(bx "$OUT/po-c.xml" "^$PROJ")"
 PO_DRW=$([ "$PO_OPEN" -ge 1 ] && [ "$DK" = 1 ] && [ "$CK" = 0 ] && echo 1 || echo 0)
