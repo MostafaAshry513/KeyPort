@@ -83,6 +83,9 @@ TARGETS = {
     # comparison it is, and the walk flips it and the fixture reds. A declaration is not enough when the helper has
     # nothing an operator can turn.
     'row_gate_refusal.py':          ('data_rows', 1),
+    # FIVE CALLS, one per self-test case: scan() is the whole judgement - the sources it finds, the definitions it reads
+    # out of each lib, and the top-level call lines it compares against them. Inverted, every case inverts.
+    'sourced_before_call.py':       ('scan', 5),
     'run_commit.py':                ('resolve', 5),
     # THE HEARTBEAT'S PROPERTY IS "A START WITH NO END IS A NIGHT THAT DIED", and ended() is that property in one
     # comparison. Inverted, every start counts as ended, a collection that died reads as a normal night, and the
