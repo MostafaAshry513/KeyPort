@@ -8,6 +8,10 @@ ALL
 AR-BACKSPACE-LAND
 AR-CARET-LAND
 AR-FIXTURE
+# AR-ARROW-OFFSET is one of six Arabic rows and none of the six is claimed in QA_MATRIX: the whole Arabic feature set
+# is unclaimed there, which is a gap in the matrix rather than in the row. Baselined on purpose, with its siblings,
+# until a feature row describes the behaviour.
+AR-ARROW-OFFSET
 AR-LAND-VIS
 AR-SAVE-ARABIC
 AR-SOFTKEY-HAND
