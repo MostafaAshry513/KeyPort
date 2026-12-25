@@ -40,7 +40,7 @@ ADB=${ADB:-adb}
 # The frames and dumps the cells below name. row_evidence_missing() reads any .xml/.png/.txt token in an evidence cell as
 # a file this run must have written, so the list is the contract: a frame named and never taken reds the row.
 ROW_OUTPUTS="results.md logcat-full.txt openchk.xml openpal.xml tdcaret.xml tdjump.xml tdctlcaret.xml tdctlcaret2.xml f14-td-open.png f14-td-caret.png f14-td-jumped.png f14-tdc-caret.png f14-tdc-after.png"
-stamp_provenance || true
+provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/ready.inc.sh"       # fresh(): the cold start, in the one place that owns it
 $ADB wait-for-device
