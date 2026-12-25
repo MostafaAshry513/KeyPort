@@ -5490,7 +5490,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             val sorted = locs.sortedWith(compareBy({ it.uri }, { it.range.start.line }, { it.range.start.character }))
             // WHERE EACH LOCATION ACTUALLY IS: a staged copy is resolved to the document that owns it before any row is
             // built, so the file count counts that document once instead of counting the copy beside it.
+            // ONE SITE, ONE ROW. A staged document is also a real file the server can see through rootUri, so the
+            // same call site comes back twice: once under the staged path and once under the real one. Both resolve
+            // to the document that owns them, which leaves two identical locations, and counting them twice reported
+            // a name used three times as seven locations in three files. The duplicate is not a second site; it is
+            // the same site spelled two ways, so it is dropped after resolution, on the uri and the position.
             val resolved = sorted.map { resolveRef(it) }
+                .distinctBy { it.uri + "|" + it.range.start.line + "|" + it.range.start.character }
             // THE OPEN DOCUMENT IS RESOLVED TOO. The uri this command asked with is the one the server was handed - for a
             // local document that is the staged path - while every resolved location now carries the document's own uri, so
             // comparing a location against the raw request uri would put the whole file in the "other files" list.
@@ -5511,6 +5517,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     if (loc.serverCopy) say("lsp.refcopy", "That reference is in a language-server copy no open tab owns; it was not opened")
                     else openAt(Uri.parse(loc.uri), loc.range.start.line + 1)
                 }
+            }
+            // EVERY RESOLVED SITE, SAID OUT LOUD. The answer line carries three numbers and no names, so a count that
+            // looks wrong can only be guessed at from outside. This carries the uri and position behind each number,
+            // under the same gate, on the same tag - so the next measurement can name the files instead of inferring them.
+            if (lspLogEnabled) resolved.forEachIndexed { i, loc ->
+                android.util.Log.i(LspOutcome.TAG, "refs-site " + (i + 1) + "/" + resolved.size +
+                    " uri=" + loc.uri + " line=" + (loc.range.start.line + 1) + " col=" + (loc.range.start.character + 1) +
+                    (if (loc.serverCopy) " copy=1" else "") + (if (loc.uri == selfUri) " self=1" else ""))
             }
             lspSay("refs", if (rows.isEmpty()) "empty" else "ok", l, c, uri, text,
                 "n=" + rows.size + " files=" + files + (if (copies > 0) " copies=" + copies else ""))
