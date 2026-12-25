@@ -400,9 +400,14 @@ def self_test():
            'script_sha256': '0' * 64, 'sources': [{'path': 'tools/qa/x.sh', 'blob': '1' * 40}],
            'sources_sha256': '2' * 64, 'row_ids_sha256': '3' * 64, 'same_rows_as': None, 'date': '2026-12-20'}
     case('a complete record is quiet in record mode', record_problems(rec) == [], record_problems(rec))
-    case('a record missing a field the emitter writes is a red',
-         any('missing field' in p for p in record_problems({k: v for k, v in rec.items() if k != 'date'})),
-         record_problems({k: v for k, v in rec.items() if k != 'date'}))
+    # ONE EXPRESSION, AND IT NAMES THE FIELD. The filtered record was written out twice - inside the assertion and again
+    # as the detail printed on failure - so flipping the filter in one copy changed only the diagnostics. And the
+    # assertion only asked whether SOME field was missing, which is true of any filtered record; it now asks for the
+    # field this case removed, which is the thing the case is about.
+    without_date = {k: v for k, v in rec.items() if k != 'date'}
+    case('a record missing a field the emitter writes is a red, and the red names that field',
+         any('missing field' in p and 'date' in p for p in record_problems(without_date)),
+         record_problems(without_date))
     case('a hash that is not a sha256 is a red',
          any('not a sha256' in p for p in record_problems(dict(rec, script_sha256='abc'))))
     case('a run that is not a run id is a red',
