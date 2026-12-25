@@ -75,7 +75,13 @@ adb push "$OUT/tasks.md" /sdcard/Documents/kpproj/tasks.md >/dev/null
 adb shell am force-stop com.google.android.documentsui; fresh clear
 
 DEV_MD=$(adb shell "wc -c < /sdcard/Documents/kpproj/tasks.md 2>/dev/null" | tr -dc '0-9'); DEV_MD=${DEV_MD:-0}
-res MD-TASK-FIXTURE "precondition, read from the device: tasks.md is $DEV_MD bytes there. Every row below is conditional on it" $([ "$DEV_MD" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "see the ls output in this run's log"
+# THE FIXTURE IS CHECKED AS A DOCUMENT, NOT AS "MORE THAN ZERO BYTES". A generator that stops early leaves a file that
+# "> 0" calls a fixture, and then every row below reports on a document that is not the one it describes - the md_image
+# leg spent a day on exactly that, where a printf ate "%20" and the fixture lost its third image. So the host byte count
+# is read, the line the rows below depend on is looked for, and the device copy has to match the host's size.
+MD_HOST=$(wc -c < "$OUT/tasks.md" 2>/dev/null | tr -dc '0-9'); MD_HOST=${MD_HOST:-0}
+BOX_LINE=$(grep -c '^- \[x\] done item$' "$OUT/tasks.md" 2>/dev/null); BOX_LINE=${BOX_LINE:-0}
+res MD-TASK-FIXTURE "precondition, read from the device: tasks.md is $DEV_MD bytes there against $MD_HOST written on the host, and it carries the checked item the box rows read ($BOX_LINE). Every row below is conditional on it" $([ "$DEV_MD" = "$MD_HOST" ] && [ "$BOX_LINE" -ge 1 ] 2>/dev/null && echo 1 || echo 0) "see the ls output in this run's log"
 
 for try in 1 2 3; do
   cshift o; sleep 12

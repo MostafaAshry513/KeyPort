@@ -142,7 +142,13 @@ adb push "$OUT/probe.py" /sdcard/Documents/kpproj/probe.py >/dev/null
 adb shell am force-stop com.google.android.documentsui; fresh clear
 
 DEV=$(adb shell "wc -c < /sdcard/Documents/kpproj/probe.kt 2>/dev/null" | tr -dc '0-9'); DEV=${DEV:-0}
-res MD-SNIPPET-FIXTURE "precondition, read from the device: probe.kt is $DEV bytes there and ctrl.zzz was pushed beside it" $([ "$DEV" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "see the ls output in this run's log"
+# THE FIXTURE IS CHECKED AS A DOCUMENT, NOT AS "MORE THAN ZERO BYTES". The tail line is not decoration: MD-SNIPPET-EDITOR-TEXT
+# reads the editor node's last line and compares it to this file's last line, so a fixture that lost its tail would make
+# the guard compare against the wrong line and pass or fail for a reason that is not the product. The host byte count is
+# read, the tail line is looked for, and the device copy has to match the host's size.
+PK_HOST=$(wc -c < "$OUT/probe.kt" 2>/dev/null | tr -dc '0-9'); PK_HOST=${PK_HOST:-0}
+TAIL_LINE=$(grep -c '^fun tail(): Int = 0$' "$OUT/probe.kt" 2>/dev/null); TAIL_LINE=${TAIL_LINE:-0}
+res MD-SNIPPET-FIXTURE "precondition, read from the device: probe.kt is $DEV bytes there against $PK_HOST written on the host, it carries the tail line the end guard compares against ($TAIL_LINE), and ctrl.zzz was pushed beside it" $([ "$DEV" = "$PK_HOST" ] && [ "$TAIL_LINE" -ge 1 ] 2>/dev/null && echo 1 || echo 0) "see the ls output in this run's log"
 
 # THE PICKER IS CHECKED BEFORE THE FOLDER IS GRANTED, not inferred afterwards from the arms. Run 51053153126 pressed
 # "USE THIS FOLDER" while the picker was still at the root of storage, where Android refuses the grant ("Can't use this
