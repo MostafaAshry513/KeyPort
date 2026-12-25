@@ -1,0 +1,47 @@
+package app.keyport.ide
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/**
+ * Config files a Python developer opens every day - .ini, .cfg, .conf, .gitconfig, .editorconfig, .env, .service - all
+ * opened grey, because no grammar ships for INI or dotenv and the extension table answered nothing for them. INI is
+ * TOML's ancestor and a dotenv file is shell assignment syntax, so they take those grammars the way .tsx takes the
+ * TypeScript one.
+ *
+ * The negative cases are half the claim, and they are the ones a careless version of this would fail: a .env.example is
+ * not a .env, and a Makefile or a .npmrc is a config file the app cannot colour honestly - painting a Makefile with the
+ * shell grammar would mark targets as commands and be worse than grey.
+ */
+class SyntaxConfigNameTest {
+    @Test fun iniFamilyTakesTheTomlGrammar() {
+        for (name in listOf("setup.ini", "app.cfg", "nginx.conf", "unit.service", ".gitconfig", ".gitmodules", ".editorconfig")) {
+            assertEquals("$name is INI-shaped", "source.toml", Syntax.scopeFor(name))
+        }
+    }
+
+    @Test fun dotenvTakesTheShellGrammar() {
+        assertEquals("source.shell", Syntax.scopeFor(".env"))
+        assertEquals("source.shell", Syntax.scopeFor("production.env"))
+    }
+
+    @Test fun aSuffixedDotenvIsNotADotenv() {
+        // .env.example is the template everyone commits; the name is not .env and the extension is not env
+        assertNull(Syntax.scopeFor(".env.example"))
+    }
+
+    @Test fun aConfigFileTheAppCannotColourStaysGrey() {
+        assertNull("a Makefile has no grammar in this app and the shell grammar would mislead", Syntax.scopeFor("Makefile"))
+        assertNull(Syntax.scopeFor(".npmrc"))
+        assertNull(Syntax.scopeFor(".babelrc"))
+    }
+
+    @Test fun theLanguagesThatWereAlreadyMappedStillAre() {
+        assertEquals("source.python", Syntax.scopeFor("a.py"))
+        assertEquals("source.shell", Syntax.scopeFor("deploy.sh"))
+        assertEquals("source.toml", Syntax.scopeFor("Cargo.toml"))
+        assertEquals("source.dockerfile", Syntax.scopeFor("Dockerfile"))
+        assertNull(Syntax.scopeFor("notes.zzz"))
+    }
+}
