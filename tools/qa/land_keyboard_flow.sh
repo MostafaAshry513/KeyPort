@@ -53,7 +53,9 @@ key() {
 ctrl() { adb shell input keycombination $CTRL "$1"; }
 type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
-dump() { _fresh_dump "$1"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the certified dump, and the only one now - the shared libs (panel,
+# picker, term_verified) call dump, and a private definition here was what they got instead. This file's own probe
+# rows still call _fresh_dump directly and read _FRESH_DUMP_WHY; they are untouched.
 alive() { adb shell pidof "$PKG" >/dev/null; }
 storage_grant() { adb shell appops set "$PKG" MANAGE_EXTERNAL_STORAGE allow; }
 # NO TOUCH FALLBACK. A tap would measure a different workflow than the one this row claims, so the helper that would tap

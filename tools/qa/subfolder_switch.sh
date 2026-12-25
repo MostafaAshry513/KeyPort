@@ -66,7 +66,9 @@ key() {
 ctrl() { adb shell input keycombination $CTRL "$1"; }
 cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
 type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
-dump() { _fresh_dump "$1"; }
+# dump() comes from lib/dump.inc.sh, sourced above: panel, picker, term_verified and screen call it, and the private
+# definition that used to stand here shadowed the include. This file's own probe rows still call _fresh_dump directly
+# and read _FRESH_DUMP_WHY; they are untouched.
 alive() { adb shell pidof "$PKG" >/dev/null; }
 storage_grant() { adb shell appops set "$PKG" MANAGE_EXTERNAL_STORAGE allow; }
 tapt() { return 1; }
