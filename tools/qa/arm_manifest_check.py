@@ -41,8 +41,15 @@ references cannot contain the guard that was dropped together with its use, beca
 So the checker also reads the monolith and refuses any definition in it that this file does not decide - and refuses a
 "need" that is missing or unreferenced, and an "unused" that the arm does reference, because then the decision is wrong.
 
+OUTPUT VOLUME IS NOT A MEASUREMENT
+  One finding per assignment line is a bug in a checker, not a detail of its report. run_f01_f22.sh assigns ANRROW on six
+  lines, so a single missing decision printed six times and the four real findings beside it read as noise: a checker
+  whose output scales with the source's repetition rather than with its defects will hide the defects behind its own
+  volume. Every finding here names one name once, and a manifest that decides it once satisfies it.
+
 WHAT IT REFUSES
-  1. An element with no definition in the arm's closure. The closure follows both source forms this tree uses,
+  1. An element with no definition in the arm's closure. The closure follows all three source forms this tree uses
+     (`$(dirname "$0")`, `$(dirname "${BASH_SOURCE[0]}")`, and `$(cd "$(dirname "$0")" && pwd)`),
      `$(dirname "$0")/lib/x` and `$(dirname "${BASH_SOURCE[0]}")/lib/x`, because reading only one of them reports
      elements missing that are there - and a check that reds on correct code gets deleted.
   2. An element the arm never references. A definition carried along and never used is not the same as an element the arm
