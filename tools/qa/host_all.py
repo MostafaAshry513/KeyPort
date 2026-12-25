@@ -465,6 +465,12 @@ CHECKS = [
     # hand because it has a verdict: the four scripts beside it in tools/qa/audit are heuristics that red on correct
     # code, and this one fails only on a row that names a chord the app implements nowhere.
     ('keymap doc rows the app does not implement', [PY, 'tools/qa/audit/docreverse.py'], {}),
+    # THE MIRROR OVER THE POPULATION THAT IS THE APP. docrev and docreverse both read the binding table and the Cmd
+    # rows, and a chord that exists only as an arm of dispatchKeyEvent is in neither - which is how the row written for
+    # Ctrl+Space was called EXCESS while the app answered the key. This reads the table plus the arms, in both
+    # directions, and prints the five exemptions with their reasons on every run: a green line here says what it is
+    # asserting and what it is not.
+    ('the keymap doc mirrors the app in both directions', [PY, 'tools/qa/audit/docmirror.py'], {}),
     # THE WITNESS INVARIANT, BOTH DIRECTIONS. A router chord with no `keymap run=` line is a chord a QA row cannot
     # tell from a dead one, which is how F9, F11, Shift+F11 and Ctrl+Shift+Y survived; an EDITOR_CHORDS chord WITH one
     # means the router has started stealing the editor's own paste, copy, undo or indent. It also fails when either

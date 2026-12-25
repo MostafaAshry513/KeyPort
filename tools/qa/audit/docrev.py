@@ -42,8 +42,20 @@ def canon(n):
     return 'ctrl+=' if n == 'ctrl++' else n
 
 
+PANE_SECTIONS = ('File tree', 'Palette', 'Diff view', 'Terminal', 'Find and replace')
+
+
 def keys_cells():
+    """(section, Keys cell, Action cell) for every binding row in the doc.
+
+    The section is carried because two of the three checks need it: a row under a pane heading is that pane's own key,
+    not an app chord, and holding it to the app's chord set is how a correct doc row gets called wrong.
+    """
+    section = '(top)'
     for line in md.split('\n'):
+        if line.startswith('## '):
+            section = line[3:].strip()
+            continue
         if not line.strip().startswith('|'):
             continue
         cells = [c.strip() for c in line.strip().strip('|').split('|')]
@@ -52,24 +64,32 @@ def keys_cells():
         cell = cells[0]
         if cell.lower() == 'keys' or set(cell) <= set('- '):
             continue
-        yield cell
+        yield section, cell, (cells[1] if len(cells) > 1 else '')
 
 
-doc_rows, doc_any = set(), set()
-for m in re.finditer(CH, md):
-    doc_any.add(canon(norm(m.group(0))))
-for cell in keys_cells():
-    for m in re.finditer(CH, cell):
-        doc_rows.add(canon(norm(m.group(0))))
+def cell_chords(cell):
+    """The chords a Keys cell names, canon'd - modifiers, a bare key, or a bare F-key. One place, three readers."""
+    out = [canon(norm(m.group(0))) for m in re.finditer(CH, cell)]
     for tok in re.split(r'\s*/\s*|\s+or\s+|\s+', cell):
         tok = tok.strip(' ,')
         if not tok or '+' in tok:
             continue
         low = tok.lower()
         if low in BAREK:
-            doc_rows.add('bare:' + BAREK[low]); doc_any.add('bare:' + BAREK[low])
+            out.append('bare:' + BAREK[low])
         elif re.fullmatch(r'f\d{1,2}', low):
-            doc_rows.add('bare:' + low); doc_any.add('bare:' + low)
+            out.append('bare:' + low)
+    return out
+
+
+doc_rows, doc_any = set(), set()
+for m in re.finditer(CH, md):
+    doc_any.add(canon(norm(m.group(0))))
+for _section, cell, _action in keys_cells():
+    for chord in cell_chords(cell):
+        doc_rows.add(chord)
+        if chord.startswith('bare:'):
+            doc_any.add(chord)
 
 dm = re.search(r'val DEFAULTS: List<Binding> = listOf\((.*?)\n\s*\)\.map', st, re.S)
 impl = {}

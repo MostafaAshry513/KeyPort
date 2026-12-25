@@ -67,7 +67,7 @@ for _chord in armchords.walk(ROOT)[0]:
         from_arms += 1
 
 # The pane tables, by the heading the file gives them. A row in one of these is the pane's own key, not an app chord.
-PANE = ('File tree', 'Palette', 'Diff view', 'Terminal', 'Find and replace')
+PANE = docrev.PANE_SECTIONS
 
 # Chords the app answers and no table carries. Each names the arm that answers it, so the exemption is a fact a
 # reader can check rather than a way to make the check quiet.
@@ -82,19 +82,9 @@ EXEMPT = {
 }
 
 
-def cells():
-    section = '(top)'
-    for line in open(os.path.join(ROOT, 'docs/KEYMAP.md'), encoding='utf-8').read().split('\n'):
-        if line.startswith('## '):
-            section = line[3:].strip()
-            continue
-        if not line.strip().startswith('|'):
-            continue
-        parts = [c.strip() for c in line.strip().strip('|').split('|')]
-        if not parts or parts[0].lower() == 'keys' or set(parts[0]) <= set('- '):
-            continue
-        yield section, parts[0], (parts[1] if len(parts) > 1 else '')
-
+# THE ROW WALK IS docrev's, not a second one here: the section, the Keys cell and the Action cell come from
+# keys_cells(), so a change to how the doc is read cannot make the two checks disagree about what a row is.
+cells = docrev.keys_cells
 
 pane_local, ranges, unreadable, excess, exempt_seen, ok = {}, [], [], [], [], 0
 for section, cell, action in cells():

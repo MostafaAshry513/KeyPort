@@ -1,7 +1,7 @@
 # Keymap audit scripts
 
-Nine read-only checks over a KeyPort tree. None of them writes anything. Seven are run by hand and are not gate rows -
-see the rule at the bottom for why that is deliberate. Two, docreverse.py and witness.py, run in host_all's registry
+Ten read-only checks over a KeyPort tree. None of them writes anything. Seven are run by hand and are not gate rows -
+see the rule at the bottom for why that is deliberate. Three, docmirror.py, docreverse.py and witness.py, run in host_all's registry
 and therefore in prepush, because they have verdicts rather than heuristics.
 
     python3 tools/qa/audit/chords.py       # every advertised chord has a route
@@ -11,6 +11,7 @@ and therefore in prepush, because they have verdicts rather than heuristics.
     python3 tools/qa/audit/args.py         # a branch runs its own command's action, with the same argument
     python3 tools/qa/audit/docrev.py       # docs/KEYMAP.md in both directions
     python3 tools/qa/audit/sim_test.py     # a JVM-free port of KeymapDispatchTest's two checks
+    python3 tools/qa/audit/docmirror.py    # the doc and the app mirror each other, over the table plus the arms  (gate row)
     python3 tools/qa/audit/docreverse.py   # every doc row names a chord the app implements  (gate row)
     python3 tools/qa/audit/witness.py      # router chords are witnessed, editor chords are not (gate row)
 
@@ -50,6 +51,16 @@ through an enclosing block, 29 return on the branch that acts, 1 hands the key t
 acts without consuming. Its own limit is the reason the original defect was invisible for so long: it can say the app
 stops the key once it arrives, and it cannot say the key arrives - Ctrl+Shift+V never reached this function at all,
 because the IME took it first, and no read of this function can see that.
+
+**docmirror.py** is the row the audit was building toward: the doc against the app in both directions, over the
+population that is the app rather than the binding table. docrev and docreverse both read the table and the Cmd rows,
+and a chord implemented only as an arm of dispatchKeyEvent is in neither, so a correct row for such a chord read as
+EXCESS. The population here is the table plus armchords' chords - 110 chords, 92 from the table and 18 from the arms -
+and the five chords that are implemented and deliberately have no row are data in the file with the reason each one is
+not a row, printed on every run. Its first run corrected one of the six exceptions it was written with: Alt+F opens the
+menu bar from the same arm as F10 and the doc named only F10, so the row now says F10 / Alt+F and Alt+F is not exempt.
+What it cannot do is read sentences: a row whose ACTION is wrong passes here, which is why the F10/F6 corrections were
+found by a human reading two columns side by side.
 
 **args.py** compares the first call and its argument in a keyRan() branch against the same in that command id's
 cmdIds lambda. KeymapDispatchTest compares action NAMES only, so a branch calling `openPalette(FILES)` where its

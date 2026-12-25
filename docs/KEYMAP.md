@@ -51,7 +51,7 @@ Each pane answers its own keys, and this file lists the ones a pane cannot be us
 | Ctrl+F5 | Run current Python file under pdb in the server terminal (breakpoints applied, then continue) |
 | F5 | Run the current file in the server terminal |
 | Shift+F5 | Rerun the last run |
-| F10 | Open the menu bar. In a live pdb session sitting at its prompt: pdb next instead |
+| F10 / Alt+F | Open the menu bar (Alt+Shift+F is Format document, not this). In a live pdb session sitting at its prompt: pdb next instead |
 | F11 / Shift+F11 | pdb step into / return (outside a session they say how to start one) |
 | F6 / Shift+F6 | Focus the next / previous part: file tree, panel, editor, terminal. In a live pdb session sitting at its prompt: pdb continue / quit instead |
 | Alt+O | Symbol outline |
