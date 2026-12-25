@@ -762,20 +762,10 @@ tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE)
   # rc 2 means the dump could not be certified, and that is a PRECONDITION rather than a tap that missed: reporting
   # "the command did not take" when the screen was never read sends the next reader to the palette for nothing.
   dump_to "$1" || return 2
-  python3 - "$OUT/$1.xml" "$2" <<'PYX'
-import html,re,sys
-x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-    # The dump is XML, so a label the screen shows as "Edit: Line Endings -> CRLF" arrives as "-&gt;". Match against
-    # the UNESCAPED text: a pattern written the way the screen shows it is the only kind a reader can check by looking,
-    # and a pattern written against the escaping fails silently - the tap does not happen and the row reports NO-SIGNAL.
-    tt = html.unescape(t.group(1)) if t else None
-    dd = html.unescape(d.group(1)) if d else None
-    if b and ((tt and pat.search(tt)) or (dd and pat.search(dd))):
-        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
-sys.exit(1)
-PYX
+  # THE NODE IS READ BY THE ONE QUOTE-AWARE READER. This block already unescaped entities - it was one of the two copies
+  # that did - but `<node [^>]*>` still stopped at the first '>', including one inside an attribute value, so a control
+  # whose label held a shell redirect parsed as if it had neither text nor bounds. text_attrs_center() does both halves.
+  text_attrs_center "$OUT/$1.xml" "$2"
 }
 # v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
 # The package list comes from the shared dump helper, not from a bare uiautomator call: this one used its own device path
@@ -2161,16 +2151,10 @@ FOLDER_STOP=""
 ck_text() { # $1 = dump; 0 when any node's text or content-desc matches CK_PAT. Anchors are per value, not per line:
   # a grep over the XML matches inside one long line, so ^Documents$ never holds there and the checkpoint would fail on
   # a screen that shows exactly Documents.
-  python3 - "$1" "$CK_PAT" <<'PYX'
-import html,re,sys
-x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0)
-    for a in ('text','content-desc'):
-        v=re.search(r' %s="([^"]*)"'%a,n)
-        if v and pat.search(html.unescape(v.group(1))): sys.exit(0)
-sys.exit(1)
-PYX
+  # THE NODE IS READ BY THE ONE QUOTE-AWARE READER, and its exit status is the answer: text_attrs_center returns 0 when a
+  # node's text or content-desc matches the ERE and 1 when none does, which is exactly the question this checkpoint asks.
+  # The coordinates it prints are discarded; the checkpoint only wants the verdict.
+  text_attrs_center "$1" "$CK_PAT" >/dev/null
 }
 ck_drawer() { # $1 = dump: the roots drawer is open when its own root list is on screen. The picker's file list never
   # carries these, which is what makes this a check on the drawer rather than on whatever screen the tap landed on.
@@ -2190,10 +2174,15 @@ edge_drawer() { # $1 = dump prefix, $2 = the step, $3 = its checker : the third 
   return 1
 }
 ck_crumb() { # $1 = dump: the picker's toolbar (top 300px) carries CK_PAT, so that folder is the one actually open
+  # THE PATTERN IS THE QUOTE-AWARE ONE this tree carries in lib/text_attrs.inc.sh, written here because the rule is not
+  # "is the crumb on screen" but "is it in the toolbar", which the library's readers do not ask. `<node [^>]*>` stops at
+  # the first '>' including one inside an attribute value, so a crumb whose label holds a shell redirect parsed as if it
+  # had neither text nor bounds and this checkpoint reported the wrong folder open.
   python3 - "$1" "$CK_PAT" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
+NODE=re.compile(r'''<node(?:[^>"\']|"[^"]*"|'[^']*')*>''')
+for m in NODE.finditer(x):
     n=m.group(0); t=re.search(r' (?:text|content-desc)="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]',n)
     if t and b and int(b.group(2)) < 300 and pat.search(t.group(1)): sys.exit(0)
 sys.exit(1)

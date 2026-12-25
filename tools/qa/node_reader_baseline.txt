@@ -44,7 +44,6 @@ picker_selftest.py 1  # converted on its next run touch, and no run has touched 
 python_lsp_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-21
 qa_guest2.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-21
 qa_touch.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-21
-run_f01_f22.sh 3  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-28
 stack_restore_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-28
 term_probe_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-28
 term_text_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-28
