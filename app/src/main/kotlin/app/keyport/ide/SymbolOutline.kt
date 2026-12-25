@@ -1,6 +1,12 @@
 package app.keyport.ide
 
-data class Symbol(val name: String, val kind: String, val line: Int, val level: Int = 0, val detail: String = "")
+/**
+ * One outline entry. There is no `detail` field: one existed, nothing ever set it and nothing ever read it - fifteen
+ * constructions in the tree and not one passed it - so it was a slot that looked like it carried something to the
+ * breadcrumb and carried nothing. A field a caller believes reaches the UI and does not is the same defect as a limit
+ * that is only honoured on one path, which is the one this file was fixed for.
+ */
+data class Symbol(val name: String, val kind: String, val line: Int, val level: Int = 0)
 
 /** Regex-based outline for languages other than Python (line is 0-based). Heuristic, fast, no parsing. */
 object SymbolOutline {
