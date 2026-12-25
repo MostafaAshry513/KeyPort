@@ -95,11 +95,15 @@ printf '# Table\n\n| alpha | bravo | charlie | delta |\n| --- | --- | --- | --- 
 # THE COMMENT FIXTURE carries an authoring note, the shape a template README opens with, and a task item AFTER it - so
 # the row can also show that blanking the note did not move the line the checkbox ticks.
 printf '# Comments\n\n<!-- a note to the author\nspanning two lines -->\n\nReal words after the note.\n\n- [ ] boxed item\n' > "$OUT/f16comment.md"
+# THE FILLER BETWEEN THE SECTIONS IS LOAD-BEARING. The second assertion reads that the emoji section is NOT on screen
+# after a jump to the plain heading, and with four short paragraphs between them the emoji body marker sat five items
+# below the top of the pane - on a phone that is the same screen, so a CORRECT build would have reded the row. Sixteen
+# paragraphs put it well past a screenful.
 # THE EMOJI FIXTURE PUTS THE PLAIN HEADING FIRST ON PURPOSE. GitHub slugs a heading whose title starts with an emoji as
 # "-utilities" (the emoji is dropped and the space after it becomes a hyphen, nothing trims it), and a build that trimmed
 # that hyphen would resolve "#-utilities" to the FIRST heading whose trimmed slug matches - the plain "## Utilities"
 # above it. So the wrong build lands on the plain section and the row reads the body marker it must not.
-printf '# Anchors\n\n[jump to the emoji heading](#-utilities)\n\n## Utilities\n\nplain body marker\n\nbody line two\n\nbody line three\n\nbody line four\n\n## \xf0\x9f\x94\xa8 Utilities\n\nemoji body marker\n\n[plain spelling](#utilities)\n' > "$OUT/f16emoji.md"
+printf '# Anchors\n\n[jump to the emoji heading](#-utilities)\n\n## Utilities\n\nplain body marker\n\nfiller line 1\n\nfiller line 2\n\nfiller line 3\n\nfiller line 4\n\nfiller line 5\n\nfiller line 6\n\nfiller line 7\n\nfiller line 8\n\nfiller line 9\n\nfiller line 10\n\nfiller line 11\n\nfiller line 12\n\nfiller line 13\n\nfiller line 14\n\nfiller line 15\n\nfiller line 16\n\n## \xf0\x9f\x94\xa8 Utilities\n\nemoji body marker\n\n[plain spelling](#utilities)\n' > "$OUT/f16emoji.md"
 # THE ANCHOR FIXTURE has a table of contents at the top and its target twenty sections down, with a paragraph under each
 # heading so the two cannot both be on one screen. A jump that does nothing and a jump that works are therefore told
 # apart by what is on screen afterwards, not by whether the pane moved at all.
