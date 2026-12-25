@@ -309,9 +309,19 @@ check "a script with no alive reader gets the third state, not a death (row: ${p
 # the control that matters: a glob that DOES match a real file is still refused, because the rule is "name the file",
 # not "expand the glob".
 gd=$(mktemp -d)
-printf 'x\n' > "$gd/real.xml"
+printf '<hierarchy rotation="0"><node text="x" bounds="[0,0][1,1]"/></hierarchy>\n' > "$gd/real.xml"
 check "an evidence cell naming a file the run wrote passes" \
   'OUT="$gd"; . "$INC_ABS"; row_evidence_missing "real.xml"'
+check "an evidence cell naming an xml dump that was cut off mid-write fails, and says so" \
+  'printf "<hierarchy rotation=\"0\"><node text=\"x\"" > "$gd/trunc.xml"; OUT="$gd"; . "$INC_ABS"; ! row_evidence_missing "trunc.xml" && case "$ROW_EVIDENCE_MISSING" in *"does not parse as XML"*) true;; *) false;; esac'
+check "a cell naming a device path is not a host citation - it is recorded, not looked for under OUT" \
+  'OUT="$gd"; . "$INC_ABS"; row_evidence_missing "good read: /sdcard/u.xml" && case "$ROW_EVIDENCE_DEVICE" in */sdcard/u.xml*) true;; *) false;; esac'
+check "the control for the same cell: the identical name without its leading slash IS a host citation and reds" \
+  'OUT="$gd"; . "$INC_ABS"; ! row_evidence_missing "good read: sdcard/u.xml"'
+check "a relative path under OUT is checked like any other citation, not skipped for having a slash" \
+  'mkdir -p "$gd/sub" && printf "<hierarchy/>\n" > "$gd/sub/n.xml"; OUT="$gd"; . "$INC_ABS"; row_evidence_missing "sub/n.xml"'
+check "and the same relative path when the run did not write it reds" \
+  'OUT="$gd"; . "$INC_ABS"; ! row_evidence_missing "sub/absent.xml"'
 check "an evidence cell whose only token is a glob matching NOTHING fails, and says why" \
   'OUT="$gd"; . "$INC_ABS"; ! row_evidence_missing "nothing*.xml" && case "$ROW_EVIDENCE_MISSING" in *"a glob is not a citation"*) true;; *) false;; esac'
 check "a glob that matches a real file is still refused - the rule is name the file, not expand the glob" \

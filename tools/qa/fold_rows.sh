@@ -44,32 +44,6 @@ want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 alive() { adb shell pidof $PKG >/dev/null; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
-# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, AND A ROW THAT RECORDS A DEATH SAYS SO. The app-death checks below
-# run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
-# lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL
-# for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
-res() { # id feature ok evidence
-  local r=PASS; [ "$3" = 1 ] || r=FAIL
-  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
-}
-# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
-# see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
-resn() { # id feature evidence : NO-SIGNAL. The row's subject was not in this run, so it measured nothing:
-  # never a PASS, never a verdict on the feature. Its status is the word NO-SIGNAL so control_assert cannot count
-  # it, and its text says what was not measured. This script needs its own copy: it sources no helper file, and the
-  # fixture fallback below calls resn - commit 0481dfe shipped that fallback calling an undefined command, so the
-  # fallback wrote no row at all (rc 127 per row, no set -e, twenty shell errors and an empty ledger).
-  local r=NO-SIGNAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  echo "| $1 | $2 | $r | $3 |" >> "$OUT/results.md"; echo "$1 $r"; row_window_close
-}
-resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
-  local r=MANUAL; if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
-}
 logwait() { local n=$(( ${2:-40} * 3 )); for i in $(seq 1 $n); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 0.3; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
@@ -120,6 +94,16 @@ READY_ANR_RETRY=1
 READY_PATTERN='Ln [0-9]+, Col'
 . "$(dirname "$0")/lib/ready.inc.sh"
 . "$(dirname "$0")/lib/fgsnap.inc.sh"   # fgsnap/fg_wait: the foreground probe, one copy, and it never reads a dump it did not just take
+# THE SHARED WRITERS, NOT A COPY OF THEM. These three scripts carried their own res/resm/resn. The bodies were copied from
+# lib/row_cells.inc.sh and drifted, and the copies write the verdict straight to results.md without the guards the shared
+# ones carry: an `adb shell input` the device refused (INPUT_REFUSED_WHY), a cold start that never arrived (FRESH_FAILED),
+# a cell naming a file this run never wrote (row_evidence_missing), a crash check with no log window (CRASH_KIND=nowindow),
+# row_guard_fail's harness-vs-product split, and mark_written's record that the row was written at all. No decision kept
+# them out: the only reason written down anywhere is fold_rows.sh's "this script needs its own copy: it sources no helper
+# file", which was true when it was written and is not true now - it sources seven - and the comment above each copy
+# already pointed at "the predicate lib/row_cells.inc.sh's res and resm already carry". So the copies go.
+. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # the row_cells helpers and the evidence rule; res() and resm() below are this file's own copies
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn(): NO-SIGNAL, capture-never-judge, and the 3-argument arity
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0

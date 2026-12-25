@@ -44,10 +44,18 @@ ROW_OUTPUTS=${ROW_OUTPUTS:-}
 # about that, and the answer is not to make every caller adopt the reader: it is to say here that the name is optional.
 CRASH_WHY=${CRASH_WHY:-}
 
+# A CITATION THAT PARSES IS THE LEAST THE CELL CAN CLAIM. Kept beside the tokeniser because it is the tokeniser's question:
+# is this name a reading, or a file something stopped writing halfway. python3 is already how every row reads a dump.
+row_cell_parses_xml() { # file -> 0 when the file is well-formed XML
+  python3 -c 'import sys, xml.etree.ElementTree as E; E.parse(sys.argv[1])' "$1" >/dev/null 2>&1
+}
+
 row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma list, returns 0 when nothing is missing
   local tok t
   ROW_EVIDENCE_MISSING=""
   ROW_EVIDENCE_GLOBS=""
+  ROW_EVIDENCE_DEVICE=""
+
   # A NAME INSIDE QUOTES IS SOMETHING THE ROW READ, NOT A FILE THE ROW STANDS ON. Run 50792902840's R11A-PART-STAGE
   # measured PASS - "index blob equals the expected four lines byte for byte=1; git status reads 'MM notes.txt'" - and
   # this function tokenised the cell, found notes.txt, looked for it in $OUT, did not find it, and rewrote the row to
@@ -61,10 +69,22 @@ row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma 
   local scan
   scan=$(printf '%s' "$1" | sed "s/'[^']*'/ /g; s/\"[^\"]*\"/ /g")
   for tok in $scan; do
+    # THE LEADING SLASH IS READ BEFORE IT IS STRIPPED, because stripping it is what turned a device path into a relative
+    # one: the sed below removes the leading non-name character, so /sdcard/u.xml became sdcard/u.xml and was then looked
+    # for under $OUT. The absolute form is the tell, and it is read here, off the token as the cell wrote it.
+    case "$tok" in
+      /*) ROW_EVIDENCE_DEVICE="${ROW_EVIDENCE_DEVICE}${ROW_EVIDENCE_DEVICE:+, }$tok"; continue ;;
+    esac
     t=$(printf '%s' "$tok" | sed 's/^[^A-Za-z0-9_.-]*//; s/[^A-Za-z0-9_.-]*$//')
     [ -n "$t" ] || continue
     case "$t" in
-      */*) continue ;;
+      # A PATH IS NOT ONE THING. This line was `*/*) continue`, so any name with a slash in it was skipped - the same free
+      # pass the glob line used to be, one case up. Two different names were being treated as one: a DEVICE path, which is
+      # where the row wrote on the phone and never a host output this run has to contain ("/sdcard/u.xml", "/data/local/tmp/x"),
+      # and a RELATIVE path, which is an output this run wrote in a subdirectory of $OUT ("sub/x.xml") and is exactly as
+      # checkable as a bare name. An absolute path is recorded as what it is - a device path - so a reader can see the row
+      # stands on something no host check can open; a relative one is checked below like every other citation.
+      */*) ;;
       # A GLOB IS NOT A CITATION, AND IT USED TO BE A FREE PASS. This line was `*'*'*) continue`, so a cell naming
       # picker-folder*.xml was skipped whether or not one byte was written, and a cell made only of globs would have
       # passed against an empty output directory - the same defect as a check satisfied by the thing it exists to rule
@@ -82,8 +102,23 @@ row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma 
     if [ -n "${ROW_OUTPUTS:-}" ]; then
       case " $ROW_OUTPUTS " in *" $t "*) ;; *) continue ;; esac
     fi
-    [ -s "${OUT:-}/$t" ] || ROW_EVIDENCE_MISSING="${ROW_EVIDENCE_MISSING}${ROW_EVIDENCE_MISSING:+, }$t"
+    # A FILE THAT EXISTS IS NOT A READING. -s asks whether bytes were written, and a uiautomator dump killed mid-write
+    # leaves a file with a few hundred bytes and no closing tag - a dump this row cites as what it saw, which no reader can
+    # parse. The check is now what the cell claims: an .xml citation has to parse as XML. The other extensions keep the
+    # -s test, because a PNG or a log has no such structure to appeal to.
+    if [ ! -s "${OUT:-}/$t" ]; then
+      ROW_EVIDENCE_MISSING="${ROW_EVIDENCE_MISSING}${ROW_EVIDENCE_MISSING:+, }$t"
+    else
+      case "$t" in
+        *.xml) row_cell_parses_xml "${OUT:-}/$t" || ROW_EVIDENCE_MISSING="${ROW_EVIDENCE_MISSING}${ROW_EVIDENCE_MISSING:+, }$t (written, but does not parse as XML - a dump cut off mid-write)" ;;
+      esac
+    fi
   done
+  # THE DEVICE PATHS TRAVEL WITH THE REASON, so a cell that fails says both what was missing and what it was standing on
+  # that this run could not check at all.
+  if [ -n "${ROW_EVIDENCE_DEVICE:-}" ] && [ -n "$ROW_EVIDENCE_MISSING" ]; then
+    ROW_EVIDENCE_MISSING="${ROW_EVIDENCE_MISSING} [also cited, device paths this run cannot open: ${ROW_EVIDENCE_DEVICE}]"
+  fi
   # THE GLOB TOKENS ARE ADDED TO THE MISSING LIST SO THE ROW FAILS AND THE CELL NAMES THEM, and the count travels so a
   # reader can see how many tokens were refused rather than only which files were absent.
   [ -z "$ROW_EVIDENCE_GLOBS" ] || ROW_EVIDENCE_MISSING="${ROW_EVIDENCE_MISSING}${ROW_EVIDENCE_MISSING:+, }${ROW_EVIDENCE_GLOBS} (a glob is not a citation: name the file this run wrote)"

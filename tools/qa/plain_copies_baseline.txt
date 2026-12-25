@@ -42,7 +42,6 @@ popup_themes.sh 2  # plain copies of res, resm - the batch has not reached it ye
 pty_resize_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 pty_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 python_lsp_rows.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
-qa_features.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 qa_touch.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 r03_tab_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 r04_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
