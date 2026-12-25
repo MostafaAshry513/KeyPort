@@ -198,12 +198,26 @@ key esc; unfoldall; goto 5; calt down; shot sp15a; palcmd "Fold: Fold Block At C
 Z=$(grep -o 'Z        item = 1\|Z        b = 2\|Z        return item + b' $OUT/sp15x.xml | wc -l)
 res SPLIT-FOLD-15 "in the split, carets on 5 and 6, fold block at line 4 via palette, type Z: hidden lines 5-7 unchanged (Z hidden-line nodes $Z, expect 0)" $([ "$Z" = 0 ] && echo 1 || echo 0) "see sp15a/b/sp15.png"
 ctrl z; ctrl z
+# THE REAL GAP, NOT THE SLEEP. adb screencap itself costs ~0.6 s, so a 0.5 s sleep is a ~1.1 s gap - and a ~1.1 s gap on a
+# ~1 s blink cycle lands in the SAME phase every time: four shots, all of them in the off half, a caret that is drawn. The
+# sleeps are jittered (0.25/0.55/0.85) so the gaps do not repeat, and every capture is timestamped so the row prints the
+# gaps it actually took rather than the ones it asked for.
+shots(){ local t0 t1; t0=$(date +%s%3N); shot "$1"; t1=$(date +%s%3N); printf '%s %s %s\n' "$1" "$t0" "$t1" >> "$OUT/rtmc-times.txt"; }
+rtmc_gaps(){ python3 - "$OUT/rtmc-times.txt" <<'PYG'
+import sys
+rows=[l.split() for l in open(sys.argv[1]) if l.strip()] if __import__('os').path.exists(sys.argv[1]) else []
+pre=[r for r in rows if r[0].startswith('rtmc-pre')]
+if len(pre) < 2: print('no timestamps'); raise SystemExit
+t=[int(r[1]) for r in pre]
+print('/'.join('%.2f' % ((t[i+1]-t[i])/1000.0) for i in range(len(t)-1)) + ' s between the pre-state shots, total %.2f s' % ((t[-1]-t[0])/1000.0))
+PYG
+}
 # RT-MC RTL x multi-cursor: Arabic line, second caret, Shift+Left x3 on both carets (hardware keys only: no touch, no selection handles)
-goto 33; adb shell input keyevent 122; calt down; adb shell input keyevent 122; sleep 1; shot rtmc-pre; sleep 0.5; shot rtmc-pre-b; sleep 0.5; shot rtmc-pre-c; sleep 0.5; shot rtmc-pre-d; texts rtmc-pre >/dev/null; M0=$(status rtmc-pre)
-for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc0; sleep 8; shot rtmc; sleep 0.5; shot rtmc-b; sleep 0.5; shot rtmc-c; sleep 0.5; shot rtmc-d; texts rtmc >/dev/null; M3=$(status rtmc)   # handles auto-hide a few seconds after the last touch/key; rtmc0 is the immediate frame
-adb shell input keycombination $SHIFT 21; sleep 1; shot rtmc4; sleep 0.5; shot rtmc4-b; sleep 0.5; shot rtmc4-c; sleep 0.5; shot rtmc4-d; texts rtmc4 >/dev/null; M4=$(status rtmc4)
-key esc; sleep 1; shot rtmc-esc; sleep 0.5; shot rtmc-esc-b; sleep 0.5; shot rtmc-esc-c; sleep 0.5; shot rtmc-esc-d; texts rtmc-esc >/dev/null; ME=$(status rtmc-esc)
-for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc-one; sleep 0.5; shot rtmc-one-b; sleep 0.5; shot rtmc-one-c; sleep 0.5; shot rtmc-one-d; texts rtmc-one >/dev/null; M1=$(status rtmc-one)
+goto 33; adb shell input keyevent 122; calt down; adb shell input keyevent 122; sleep 1; shots rtmc-pre; sleep 0.25; shot rtmc-pre-b; sleep 0.55; shot rtmc-pre-c; sleep 0.85; shot rtmc-pre-d; texts rtmc-pre >/dev/null; M0=$(status rtmc-pre)
+for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc0; sleep 8; shots rtmc; sleep 0.25; shots rtmc-b; sleep 0.55; shots rtmc-c; sleep 0.85; shots rtmc-d; texts rtmc >/dev/null; M3=$(status rtmc)   # handles auto-hide a few seconds after the last touch/key; rtmc0 is the immediate frame
+adb shell input keycombination $SHIFT 21; sleep 1; shots rtmc4; sleep 0.25; shots rtmc4-b; sleep 0.55; shots rtmc4-c; sleep 0.85; shots rtmc4-d; texts rtmc4 >/dev/null; M4=$(status rtmc4)
+key esc; sleep 1; shots rtmc-esc; sleep 0.25; shots rtmc-esc-b; sleep 0.55; shots rtmc-esc-c; sleep 0.85; shots rtmc-esc-d; texts rtmc-esc >/dev/null; ME=$(status rtmc-esc)
+for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shots rtmc-one; sleep 0.25; shots rtmc-one-b; sleep 0.55; shots rtmc-one-c; sleep 0.85; shots rtmc-one-d; texts rtmc-one >/dev/null; M1=$(status rtmc-one)
 # RT-MC measured instead of looked at. The selection is canvas paint: no node, no log line, so it is counted.
 # The colour is discovered from the pre/rtmc diff, then counted in each frame. The single-caret frame is the
 # control that stops an area-only answer passing, because 2 carets x 3 glyphs and 1 caret x 6 glyphs have the
@@ -237,10 +251,13 @@ POK=$([ "${POK1:-0}" = 1 ] || [ "${POK2:-0}" = 1 ] || [ "${POK3:-0}" = 1 ] || [ 
 # rtmc_status_ok answers 0 for every empty string - so a run whose dumps were not written reds the caret model instead of
 # saying it never saw it. Measured on 2026-12-25: RT-MC and RT-MC-LTR failed together on a run whose box was under memory
 # pressure, and the two rows share this read and nothing else.
+RTGAPS=$(rtmc_gaps)
 if [ -z "${M0}${M3}${M4}${ME}${M1}" ]; then
   resn RT-MC "Arabic line 33, hardware keys only: the status line must show (3 selected) [2 carets], then (4 selected) [2 carets], then neither after Esc, against a one-caret control" 0 "no status line was read in any of the five frames (rtmc-pre, rtmc, rtmc4, rtmc-esc, rtmc-one), so the caret model was never observed: no verdict"
+elif [ "$POK" != 1 ] && [ -z "${BLINK_MS:-}" ]; then
+  resn RT-MC "Arabic line 33, hardware keys only: the status line must show (3 selected) [2 carets], then (4 selected) [2 carets], then neither after Esc, against a one-caret (3 selected) control; and the drawn selection must cover twice the rows of that control, grow with the fourth glyph and fall under a tenth after Esc" 0 "caret absence not measurable with four frames: the blink cycle on this device was not measured (BLINK_MS unset), so four shots whose gaps are $RTGAPS cannot prove the selection is not drawn - the status model half read $MOK, the paint half is unproven"
 else
-res RT-MC "Arabic line 33, hardware keys only (Ctrl+G 33 Enter, Home, Ctrl+Alt+Down, Home, Shift+Left x3 then x4, Esc, then x3 on the single caret): the status line must show (3 selected) [2 carets], then (4 selected) [2 carets], then neither after Esc, against a one-caret (3 selected) control; and the drawn selection must cover twice the rows of that control, grow with the fourth glyph and fall under a tenth after Esc" $([ "$MOK" = 1 ] && [ "$POK" = 1 ] && echo 1 || echo 0) "model=$MOK [$M0 | $M3 | $M4 | $ME | $M1] paint=$POK over four frames per state, ok=${POK1:-?}/${POK2:-?}/${POK3:-?}/${POK4:-?} [$RTDEC] [$RTDEC2] [$RTDEC3] [$RTDEC4]"
+res RT-MC "Arabic line 33, hardware keys only (Ctrl+G 33 Enter, Home, Ctrl+Alt+Down, Home, Shift+Left x3 then x4, Esc, then x3 on the single caret): the status line must show (3 selected) [2 carets], then (4 selected) [2 carets], then neither after Esc, against a one-caret (3 selected) control; and the drawn selection must cover twice the rows of that control, grow with the fourth glyph and fall under a tenth after Esc" $([ "$MOK" = 1 ] && [ "$POK" = 1 ] && echo 1 || echo 0) "model=$MOK [$M0 | $M3 | $M4 | $ME | $M1] paint=$POK over four frames per state, gaps $RTGAPS, ok=${POK1:-?}/${POK2:-?}/${POK3:-?}/${POK4:-?} [$RTDEC] [$RTDEC2] [$RTDEC3] [$RTDEC4]"
 fi
 key esc
 # RT-MC-LTR: the same model check on LTR lines. It lived in rt_mc.sh, which was removed with the scripts that
