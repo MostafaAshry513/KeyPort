@@ -41,7 +41,7 @@ status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # 
 imeup()  { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
 curgeom() { adb shell wm size | tr -d '\r' | grep -o '[0-9]\+x[0-9]\+' | tail -1; }
 # the dump is one long line, so -m1 would stop only after the whole line: take the first match explicitly.
-rootb()  { adb shell uiautomator dump /sdcard/rb.xml >/dev/null 2>&1; adb exec-out cat /sdcard/rb.xml 2>/dev/null | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1; }
+rootb()  { dump_to rb || return 0; grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$OUT/rb.xml" 2>/dev/null | head -1; }
 landof() {
   local g w h rb rw rh wmland=0 rootland=none land=0
   g=$(curgeom); w=${g%x*}; h=${g#*x}
