@@ -64,16 +64,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-POPUP-ITEMS | completion_ime_rows.sh | 163 | manual | - | - | R02 |
 | ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 160 | asserting | - | - | R02 |
 | ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 162 | manual | - | - | R02 |
-| ACCEPT-PY | accept_rows.sh | 360 | manual | - | AFG (proximity) | F05 |
-| ACCEPT-PY | accept_rows.sh | 376 | manual | - | PYL2 (proximity) | F05 |
-| ACCEPT-PY | accept_rows.sh | 378 | asserting | - | PYL2 (proximity) | F05 |
+| ACCEPT-PY | accept_rows.sh | 364 | manual | - | AFG (proximity) | F05 |
+| ACCEPT-PY | accept_rows.sh | 380 | manual | - | PYL2 (proximity) | F05 |
+| ACCEPT-PY | accept_rows.sh | 382 | asserting | - | PYL2 (proximity) | F05 |
 | ACCEPT-PY-COUNT | completion_ime_rows.sh | 398 | manual | - | PY_J (proximity) | R02 |
 | ACCEPT-PY-COUNT | completion_ime_rows.sh | 400 | manual | - | PY_J (proximity) | R02 |
 | ACCEPT-PY-COUNT | completion_ime_rows.sh | 403 | asserting | - | CKC | R02 |
 | ACCEPT-PY-COUNT | completion_ime_rows.sh | 405 | manual | - | CKC (proximity) | R02 |
-| ACCEPT-PY-OK | accept_rows.sh | 361 | manual | - | AFG (proximity) | F05 |
-| ACCEPT-PY-OK | accept_rows.sh | 393 | manual | - | PYK2 (proximity) | F05 |
-| ACCEPT-PY-OK | accept_rows.sh | 395 | asserting | - | PYK2 (proximity) | F05 |
+| ACCEPT-PY-OK | accept_rows.sh | 365 | manual | - | AFG (proximity) | F05 |
+| ACCEPT-PY-OK | accept_rows.sh | 397 | manual | - | PYK2 (proximity) | F05 |
+| ACCEPT-PY-OK | accept_rows.sh | 399 | asserting | - | PYK2 (proximity) | F05 |
 | ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 172 | manual | - | POPUP_OK | R02 |
 | ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 174 | manual | - | POPUP_OK (proximity) | R02 |
 | ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 176 | asserting | - | POPUP_OK (proximity) | R02 |
@@ -89,9 +89,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 471 | manual | - | PYT_KP (proximity) | R02 |
 | ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 479 | manual | - | TPUB_J (proximity) | R02 |
 | ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 481 | asserting | - | TKH | R02 |
-| ACCEPT-PY-Z | accept_rows.sh | 362 | manual | - | AFG (proximity) | F05 |
-| ACCEPT-PY-Z | accept_rows.sh | 406 | manual | - | PYK2 (proximity) | F05 |
-| ACCEPT-PY-Z | accept_rows.sh | 408 | asserting | - | PYK2 (proximity) | F05 |
+| ACCEPT-PY-Z | accept_rows.sh | 366 | manual | - | AFG (proximity) | F05 |
+| ACCEPT-PY-Z | accept_rows.sh | 410 | manual | - | PYK2 (proximity) | F05 |
+| ACCEPT-PY-Z | accept_rows.sh | 412 | asserting | - | PYK2 (proximity) | F05 |
 | ACCEPT-RESTART | accept_rows.sh | 190 | asserting | - | - | R02 |
 | ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 410 | asserting | - | RP_POS_AFTER | R02 |
 | ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 415 | manual | - | RP_POS_AFTER (proximity) | R02 |

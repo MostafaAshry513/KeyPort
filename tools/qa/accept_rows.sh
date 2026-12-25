@@ -354,7 +354,11 @@ texts pyopen >/dev/null 2>&1
 PYFG=$(grep -o 'package="[^"]*"' "$OUT/pyopen.xml" 2>/dev/null | sort -u | tr '\n' ' ')
 PYST=$(status pyopen)
 PYREADY=0
-if [ "${AFG:-0}" -ge 1 ] && [ -n "$PYST" ]; then case "$PYFG" in *app.keyport.ide*) PYREADY=1;; esac; fi
+# A STATUS LINE IS NOT PROOF OF THE FILE, AND THIS IS THE HOLE THE FOLD ROWS ALREADY PAID FOR. A Welcome tab in front
+# answers "Plain text ... Ln 1, Col 1" - run 47915500875's 200-fixture.png was exactly that - so a non-empty status line
+# made this guard pass with nothing opened, and the three python rows then red on a screen that was never sp.py. sp.py is
+# Python, so the language node is the proof: a Welcome tab cannot produce it and neither can a tree row.
+if [ "${AFG:-0}" -ge 1 ] && [ -n "$PYST" ] && grep -q 'text="Python' "$OUT/pyopen.xml" 2>/dev/null; then case "$PYFG" in *app.keyport.ide*) PYREADY=1;; esac; fi
 PYWHY="not measured: the editor never had sp.py open, so no key could reach it and no status bar existed to read (foreground packages: ${PYFG:-no dump}; editor status bar: '${PYST:-empty}'; all-files grant reads ${AFG:-0}, expect 1). This row says nothing about Python completion in either direction"
 if [ "$PYREADY" != 1 ]; then
   want PY && resn ACCEPT-PY "python control, keys Ctrl+End Enter A period -> wait 2s -> Enter: commits the selected member, line reads A.mro or A.one" "$PYWHY"
