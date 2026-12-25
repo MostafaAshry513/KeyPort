@@ -77,6 +77,14 @@ TARGETS = {
     # Breaking it makes every refusal case in the self-test disagree with its expectation, which is the walk reaching the
     # decision rather than the thing nearest to it. Five calls from self_test().
     'apk_guard_check.py':           ('refused', 5),
+    # judge() IS THE DECISION ITSELF. The harness enumerates SIX comparisons inside it that can be flipped: in caret-bar
+    # the two early
+    # exits (`c['diff'] == 0` and the control's `k['diff'] == 0`), the bar's shape (`cb[3] >= 15`, `cb[2] <= 80`), and
+    # the two-bars case (`cb[2] > kb[2]`, with the control's box inside it); in repaint-text the early exit again and the
+    # width rule (`cb[2] > max(80, kb[2])`). Flipping any of them makes the
+    # self-test's two judging cases disagree with their expectations, which is the walk reaching the thing that decides
+    # the answer rather than the print beside it. Two calls from self_test(): one caret-bar, one repaint-text.
+    'frame_diff.py':                ('judge', 2),
     'aggregate_counts.py':          ('aggregate', 10),
     'arm_manifest_check.py':        ('check', 3),
     # check() is where every manifest verdict is decided - the four `bad.append` branches and the 'unused' early
