@@ -14,9 +14,18 @@ WHY THIS EXISTS
 
 WHAT IT CHECKS, per entry
   sources_sha256   equals the hash of the entry's own sources list ("path blob" per file, in list order)
-  script_sha256    equals the sha256 of tools/qa/<script> in the working tree
+  script_sha256    equals the sha256 of tools/qa/<script> in the working tree, OR the history that moved those bytes
+                   announced the move ("moves N gate entries"), in which case the entry is printed STALE and named
   product_tree     equals the git tree of app/ at run_commit
   run_commit       resolves in this repository
+
+ONE STATE, ONE VERDICT. entry_drift_check judges the same bytes from the other side: it prints the entries whose
+  script_sha256 the tree no longer has as DRIFT and does not fail, because a landing that changes a member script is
+  supposed to make its record stale and reding that would forbid the landing that necessitates the re-record. This check
+  reaches the same conclusion by a different route - the move is announced in the commit that made it - and the two must
+  never disagree about one tree. They did: on origin/main 5fe207cc this check redded fifteen entries as "names bytes the
+  tree does not have" while entry_drift_check printed the same fifteen as drift, because the announcement walk was gated
+  on a push range being present. A red that another check explains away is how a real red gets ignored.
 
 WHAT SHAPE THIS IS, AND WHICH OF TODAY'S FOUR FAILURES IT ACTUALLY COVERS
   Four things went out of agreement on 2026-12-14 and the question is whether they are one class. They are two classes and a
@@ -227,7 +236,9 @@ def announced_stale(rng, repo=None, entries=None):
     (run_commit) to HEAD: that is where a commit has to have said, in its own message, how many entries it moves.
 
     ONE IMPLEMENTATION, NOT TWO: the count and the announcement are lib_entries_check's, the same reader the push runs, so
-    the number in the commit message and the set this check tolerates cannot disagree.
+    the number in the commit message and the set this check tolerates cannot disagree. What is per entry here is only WHICH
+    history is walked - the commits that touched that entry's script - because an announcement is a property of the commit
+    that made the move, and a range is a property of a push.
     """
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import lib_entries_check
@@ -237,45 +248,46 @@ def announced_stale(rng, repo=None, entries=None):
         rc = str(e.get('run_commit') or '')
         if not script or not rc:
             continue
-        # AN ENTRY REFRESHED ON ANOTHER BRANCH HAS NO BRANCH-LOCAL HISTORY TO WALK. Entries cite the run_commit of the
-        # run that measured them, and a fix-branch commit is not an ancestor of this branch - git then answers
-        # 'rc..HEAD' with everything reachable from HEAD that the fix branch does not have, which is the branch's whole
-        # history. That is how a push was refused with "0 problem(s)" and a refusal list made entirely of commits that
-        # predate the rule and are not in the push: the walk was reading a range it never meant. When the commit an entry
-        # names is not in this branch's history, the push's own range is the only history the announcement can be about.
-        walk = '%s..HEAD' % rc
-        if rng and subprocess.run(['git', '-C', repo or '.', 'merge-base', '--is-ancestor', rc, 'HEAD'],
-                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
-            # THE COMMIT AN ENTRY NAMES CAN BE ON ANOTHER BRANCH, AND THEN ITS RANGE IS NOT THIS BRANCH'S HISTORY. git
-            # answers `rc..HEAD` with everything reachable from HEAD that the other branch lacks, which is this branch's
-            # whole history - 773 findings, none of them in the push. But narrowing to the push's own range instead was
-            # wrong in the other direction: a script announced by an EARLIER push went back to blocking the next one, so
-            # five entries that 17dc6f8f announced redded a push that did not touch them. The announcement is a property
-            # of the history, so what matters is the commits that touched THIS script, wherever they are: if one of them
-            # said how many entries it moves and this script is among them, the move is announced.
-            moved, found = set(), []
-            revs = subprocess.run(['git', '-C', repo or '.', 'log', '--format=%H', 'HEAD', '--',
-                                   'tools/qa/%s' % script], stdout=subprocess.PIPE, text=True).stdout.split()
-            for rev in revs:
-                parent = lib_entries_check.entries_at(rev + '^', root=repo) or lib_entries_check.entries_at(rev, root=repo)
-                # THE COUNT IS PER COMMIT, NOT PER FILE: a commit that moves seven entries states 7, and judging it by the
-                # one script being asked about would read 7 against 2 and call an honest message a lie.
-                files = lib_entries_check.git('show', '--name-only', '--format=', rev, root=repo).split()
-                mv = lib_entries_check.moved_for_commit(rev, files, parent, root=repo)
-                if script not in mv:
-                    continue
-                m = lib_entries_check.MSG_RE.search(lib_entries_check.git('log', '-1', '--format=%B', rev, root=repo))
-                if m and int(m.group(1)) == len(mv):
-                    moved = {script}
-                    break
-        else:
-            moved, found = lib_entries_check.announced_scripts(walk, root=repo)
-        refusal += found
-        if script in moved:
+        if moved_and_announced(script, repo, lib_entries_check):
             out.add(script)
-    if out:
-        return out, refusal
-    return lib_entries_check.announced_scripts(rng, root=repo)
+    # A PUSH RANGE IS AN ADDITION, NOT A PRECONDITION. Its commits are judged by lib_entries_check, which the push runs on
+    # the range it is adding; here the range adds those findings to the report and never erases what the history already
+    # announced for other scripts. It used to erase it: announced_scripts answers "nothing" for a range that holds one
+    # unannounced commit, so two unrelated commits in main's history turned fifteen announced moves into fifteen "names
+    # bytes the tree does not have" problems - one unannounced lib edit, fifteen wrong verdicts.
+    if rng:
+        extra, found = lib_entries_check.announced_scripts(rng, root=repo)
+        out |= extra
+        refusal += found
+    return out, refusal
+
+
+def moved_and_announced(script, repo, lib):
+    """Did a commit that moved tools/qa/<script> say, in its own message, how many entries it moves?
+
+    THE COMMITS THAT TOUCH THIS SCRIPT, WHEREVER THEY ARE. An entry cites the run_commit of the run that measured it, and
+    on a fix branch that commit is often not an ancestor of HEAD, so `run_commit..HEAD` answers with the branch's whole
+    history - 773 findings, none of them in the push. Narrowing to the push's own range instead was wrong in the other
+    direction: a script announced by an EARLIER push went back to blocking the next one, so five entries that 17dc6f8f
+    announced redded a push that did not touch them. The announcement is a property of the history, so what matters is the
+    commits that touched THIS script: if one of them said how many entries it moves and this script is among them, the
+    move is announced. The count is per commit, not per file - a commit that moves seven entries states 7, and judging it
+    by the one script being asked about would read 7 against 2 and call an honest message a lie.
+
+    A SCRIPT ANNOUNCED ONCE STAYS ANNOUNCED. That is why this asks whether ANY commit that moved it announced, rather than
+    only the newest: a later unannounced edit is a lib_entries_check finding against the commit that made it, not a reason
+    to call the bytes the entry already lost a mystery.
+    """
+    for rev in lib.git('log', '--format=%H', 'HEAD', '--', 'tools/qa/%s' % script, root=repo).split():
+        parent = lib.entries_at(rev + '^', root=repo) or lib.entries_at(rev, root=repo)
+        files = lib.git('show', '--name-only', '--format=', rev, root=repo).split()
+        mv = lib.moved_for_commit(rev, files, parent, root=repo)
+        if script not in mv:
+            continue
+        m = lib.MSG_RE.search(lib.git('log', '-1', '--format=%B', rev, root=repo))
+        if m and int(m.group(1)) == len(mv):
+            return True
+    return False
 
 
 SHA256 = re.compile(r'^[0-9a-f]{64}$')
@@ -413,6 +425,58 @@ def self_test():
     # this mode must not, because at push time that is what a landing looks like.
     case('a record naming bytes the tree does not have is quiet in record mode',
          record_problems(dict(rec, script_sha256='f' * 64)) == [])
+    # THE WALK IS NOT GATED ON A PUSH RANGE, AND IT IS THE SAME VERDICT AS entry_drift_check. These three cases build a
+    # real repository: an entry recorded at one commit, then the script's bytes moved. What decides the verdict is what
+    # the moving commit SAID, and the first case is the one that was wrong on origin/main 5fe207cc - fifteen entries
+    # called "bytes the tree does not have" by this check and "drift" by the sibling, because no push range was in hand.
+    import tempfile, contextlib, io
+
+    def repo_with(script_msg, extra=None):
+        d = tempfile.mkdtemp()
+
+        def g(*a):
+            subprocess.run(['git', '-C', d, '-c', 'user.name=t', '-c', 'user.email=t@t'] + list(a), check=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        g('init', '-q')
+        os.makedirs(os.path.join(d, 'tools/qa/lib'))
+        body = b'body\n'
+        open(os.path.join(d, 'tools/qa/x.sh'), 'wb').write(body)
+        path = os.path.join(d, 'tools/qa/gate_entry.json')
+        open(path, 'w').write(json.dumps({'entries': [{'script': 'x.sh',
+                                                       'script_sha256': hashlib.sha256(body).hexdigest()}]}))
+        g('add', '-A'); g('commit', '-q', '-m', 'one')
+        rc = subprocess.run(['git', '-C', d, 'rev-parse', 'HEAD'], stdout=subprocess.PIPE, text=True).stdout.strip()
+        open(path, 'w').write(json.dumps({'entries': [{'script': 'x.sh', 'run_commit': rc,
+                                                       'script_sha256': hashlib.sha256(body).hexdigest()}]}))
+        g('add', '-A'); g('commit', '-q', '-m', 'two: the entry records the run')
+        if extra:
+            open(os.path.join(d, 'tools/qa/lib/z.inc.sh'), 'w').write('z\n')
+            g('add', '-A'); g('commit', '-q', '-m', extra)
+        open(os.path.join(d, 'tools/qa/x.sh'), 'ab').write(b'echo more\n')
+        g('add', '-A'); g('commit', '-q', '-m', script_msg)
+        return d, path
+
+    def judged(d, path, *extra):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = main(['--repo', d, '--entries', path] + list(extra))
+        return rc, buf.getvalue()
+
+    d1, p1 = repo_with('qa: the row reads the new window\n\nmoves 1 gate entry (x.sh)')
+    rc1, out1 = judged(d1, p1)
+    case('an announced move is STALE, not a problem, with no push range in hand',
+         rc1 == 0 and '1 entry(ies) stale' in out1 and 'names bytes the tree' not in out1, (rc1, out1))
+    d2, p2 = repo_with('qa: the row reads the new window')
+    rc2, out2 = judged(d2, p2)
+    case('an unannounced move is still a red with no push range in hand',
+         rc2 == 1 and 'names bytes the tree' in out2, (rc2, out2))
+    d3, p3 = repo_with('qa: the row reads the new window\n\nmoves 1 gate entry (x.sh)',
+                       extra='qa: an unrelated lib edit that says nothing')
+    rc3, out3 = judged(d3, p3, '--pushed-range', 'HEAD~2..HEAD')
+    case('an unannounced commit in the range does not erase another script\'s announcement',
+         'names bytes the tree' not in out3 and '1 entry(ies) stale' in out3 and 'does not say how many' in out3,
+         (rc3, out3))
+    case('that range is still refused for the commit that said nothing', rc3 == 1, rc3)
     print('entry_fields_check self-test: %d case(s) wrong' % fails)
     return 0 if fails == 0 else 1
 
@@ -438,10 +502,12 @@ def main(argv):
         print('entry record check: %d problem(s) across %d entry(ies); the tree is not compared here, by design'
               % (len(probs), len(entries)))
         return 0 if not probs else 1
-    stale_ok, refusal = (set(), [])
-    if a.pushed_range:
-        doc = json.load(open(a.entries, encoding='utf-8'))
-        stale_ok, refusal = announced_stale(a.pushed_range, a.repo, doc.get('entries', []))
+    # THE WALK IS NOT GATED ON A PUSH RANGE. An announcement lives in the commit that moved the bytes, and that commit is
+    # in this tree's history whether or not a push is in progress. Run outside a push - on main, before a gate run, from a
+    # reader - this check used to count every announced move as "names bytes the tree does not have", while
+    # entry_drift_check printed the same entries as drift: one state, two verdicts, and the red one was the wrong one.
+    doc = json.load(open(a.entries, encoding='utf-8'))
+    stale_ok, refusal = announced_stale(a.pushed_range or '', a.repo, doc.get('entries', []))
     for r in refusal:
         print('ENTRY: ' + r)
     probs = [p for p in run(a.entries, a.repo, stale_ok) if not p.startswith('STALE ')]
