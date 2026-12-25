@@ -102,14 +102,18 @@ for t in sys.stdin.read().splitlines():
         print(t); break
 '; }
 has() { case "$1" in *"$2"*) return 0;; *) return 1;; esac; }
-goto() { local n="$1" i; for i in 1 2 3; do ctrl g; txt "$n"; key enter
-    local v; for j in 1 2 3 4 5 6 7 8 9 10; do v=$(stline "g$RANDOM"); has "$v" "Ln $n," && return 0; sleep 0.4; done
+# THE DUMP A ROW READ IS THE ROW'S EVIDENCE, SO ITS NAME IS THE ROW'S NAME. These three readers took "$RANDOM" as their
+# dump name, which left every row unable to cite the file it actually read - and the evidence cell then carried the status
+# line instead, which is how ".txt" (from "Plain text, no grammar for .txt" on an app that had opened nothing) reached an
+# evidence cell and was read as a file the run never wrote. The caller now passes the name; the row cites it.
+goto() { local d="$1" n="$2" i; for i in 1 2 3; do ctrl g; txt "$n"; key enter
+    local v; for j in 1 2 3 4 5 6 7 8 9 10; do v=$(stline "$d"); has "$v" "Ln $n," && return 0; sleep 0.4; done
     key esc; done; return 1; }
-crumb_wait() { # $1 substring: echo the status line once it carries it (timeout echoes the last read)
-  local i t; for i in $(seq 1 16); do t=$(stline "cw$RANDOM"); has "$t" "$1" && { echo "$t"; return 0; }; sleep 0.6; done; echo "$t"; return 1; }
-crumb_absent() { # $1 substring: echo the status line once it is stable and does NOT carry it
-  local i t prev=""; for i in $(seq 1 16); do t=$(stline "ca$RANDOM")
-    if [ -n "$t" ] && [ "$t" = "$prev" ]; then if has "$t" "$1"; then echo "$t"; return 1; else echo "$t"; return 0; fi; fi
+crumb_wait() { # $1 dump name, $2 substring: echo the status line once it carries it (timeout echoes the last read)
+  local i t; for i in $(seq 1 16); do t=$(stline "$1"); has "$t" "$2" && { echo "$t"; return 0; }; sleep 0.6; done; echo "$t"; return 1; }
+crumb_absent() { # $1 dump name, $2 substring: echo the status line once it is stable and does NOT carry it
+  local i t prev=""; for i in $(seq 1 16); do t=$(stline "$1")
+    if [ -n "$t" ] && [ "$t" = "$prev" ]; then if has "$t" "$2"; then echo "$t"; return 1; else echo "$t"; return 0; fi; fi
     prev="$t"; sleep 0.6; done; echo "$t"; return 1; }
 want() { [ -z "${SHARD_ROWS:-}" ] && return 0; case " $SHARD_ROWS " in *" $1 "*) return 0;; *) return 1;; esac; }
 
@@ -132,48 +136,79 @@ fresh clear; fresh
 # product's language (ART107). The verified order on the device is the picker, USE THIS FOLDER, ALLOW when the dialog
 # appears, and only then the file, tapped in the app's own sidebar. USE THIS FOLDER's bar sits at y 891-1017 and overlays
 # the file rows, so any bounds tap on that screen hits it; the tap here is by node text, never a coordinate.
-openfile 'nested\.md'
-S0=$(crumb_wait 'Markdown')
+# THE OPEN IS THE FIXTURE, SO ITS FAILURE IS EVERY ROW'S PRECONDITION. This line used to drop openfile's answer on the
+# floor: on 4854dd38 the picker returned the tree (DOPEN PASS), the file tap did not land, and every row below then read
+# the untitled document the cleared app had started on - "Plain text, no grammar for .txt" - and reported it against the
+# product. openfile says which step failed in OPENFILE_WHY, and that sentence is what the rows below now carry.
+OPEN_WHY=""
+openfile 'nested\.md' || OPEN_WHY=${OPENFILE_WHY:-"the open of nested.md returned non-zero and gave no reason"}
+S0=$(crumb_wait bcpre 'Markdown')
 echo "fixture status: $S0" >> "$OUT/results.md"
 shot 300-fixture
+# THE CLAIM AND THE EVIDENCE ARE TWO DIFFERENT CELLS. The reading belongs in the claim, where a status line carrying
+# "no grammar for .txt" is a sentence; in the evidence cell it was read as a file this run never wrote, which turned a
+# measured FAIL into a NO-SIGNAL with the harness's bracket around it. The evidence cell names the dump the row read.
+C_BCPRE="fixture opened and the status line is readable from the accessibility tree (the signal every row below uses)"
+C_BC1="breadcrumb names the heading the caret is under (line 7 under ## Beta expects 'Alpha > Beta')"
+C_BC2="nested heading path is outermost-first (line 11 under ### Gamma expects 'Alpha > Beta > Gamma')"
+C_BC3="the breadcrumb follows the caret, not the file (line 15 under ## Delta expects 'Alpha > Delta')"
+C_BC4="a caret under only the first heading shows one crumb and not the later one (line 3 expects 'Alpha' without 'Beta')"
+C_BC0="CONTROL: with an empty outline (notes.txt, no headings) the breadcrumb assertion must fail; PASS means it did"
+C_BC5="after switching tabs away and back the crumb is rebuilt for this file, not left empty or stale (line 7 expects 'Alpha > Beta')"
+# ONE PLACE WHERE A ROW IS WRITTEN, AND ONE PLACE WHERE THE OPEN'S FAILURE IS ANSWERED FOR. With no fixture open there is
+# no crumb to judge, so the row is a NO-SIGNAL naming the step openfile reached, not a red against a document nobody asked
+# for.
+bc_row() { # id claim dump verdict
+  if [ -n "$OPEN_WHY" ]; then
+    resn "$1" "$2" "nested.md was never opened, so this row had no subject: $OPEN_WHY; the status line at the end of the attempt read '${S0:-nothing}'" "$3"
+  else
+    res "$1" "$2" "$4" "$3"
+  fi; }
 
 if want BCPRE; then
-res BCPRE "fixture opened and the status line is readable from the accessibility tree (the signal every row below uses)" $(has "$S0" 'Markdown' && has "$S0" 'Ln ' && echo 1 || echo 0) "status line: $S0"
+bc_row BCPRE "$C_BCPRE [read: $S0]" bcpre.xml $(has "$S0" 'Markdown' && has "$S0" 'Ln ' && echo 1 || echo 0)
 fi
 
 if want BC1; then
-goto 7; T=$(crumb_wait 'Alpha > Beta'); shot 301-bc1
-res BC1 "breadcrumb names the heading the caret is under (line 7 under ## Beta expects 'Alpha > Beta')" $(has "$T" 'Alpha > Beta' && echo 1 || echo 0) "status line: $T"
+goto bc1 7; T=$(crumb_wait bc1 'Alpha > Beta'); shot 301-bc1
+bc_row BC1 "$C_BC1 [read: $T]" bc1.xml $(has "$T" 'Alpha > Beta' && echo 1 || echo 0)
 fi
 
 if want BC2; then
-goto 11; T=$(crumb_wait 'Alpha > Beta > Gamma'); shot 302-bc2
-res BC2 "nested heading path is outermost-first (line 11 under ### Gamma expects 'Alpha > Beta > Gamma')" $(has "$T" 'Alpha > Beta > Gamma' && echo 1 || echo 0) "status line: $T"
+goto bc2 11; T=$(crumb_wait bc2 'Alpha > Beta > Gamma'); shot 302-bc2
+bc_row BC2 "$C_BC2 [read: $T]" bc2.xml $(has "$T" 'Alpha > Beta > Gamma' && echo 1 || echo 0)
 fi
 
 if want BC3; then
-goto 15; T=$(crumb_wait 'Alpha > Delta'); shot 303-bc3
-res BC3 "the breadcrumb follows the caret, not the file (line 15 under ## Delta expects 'Alpha > Delta')" $(has "$T" 'Alpha > Delta' && echo 1 || echo 0) "status line: $T"
+goto bc3 15; T=$(crumb_wait bc3 'Alpha > Delta'); shot 303-bc3
+bc_row BC3 "$C_BC3 [read: $T]" bc3.xml $(has "$T" 'Alpha > Delta' && echo 1 || echo 0)
 fi
 
 if want BC4; then
-goto 3; T=$(crumb_wait 'Alpha'); shot 304-bc4
-res BC4 "a caret under only the first heading shows one crumb and not the later one (line 3 expects 'Alpha' without 'Beta')" $(has "$T" 'Alpha' && ! has "$T" 'Beta' && echo 1 || echo 0) "status line: $T"
+goto bc4 3; T=$(crumb_wait bc4 'Alpha'); shot 304-bc4
+bc_row BC4 "$C_BC4 [read: $T]" bc4.xml $(has "$T" 'Alpha' && ! has "$T" 'Beta' && echo 1 || echo 0)
 fi
 
 if want BC0; then
-# THE CONTROL: no outline at all. The same assertion must fail here, or BC1 proves nothing.
-openfile 'notes\.txt'
-crumb_wait 'Plain text' >/dev/null; goto 2
-T=$(crumb_absent 'Alpha'); shot 305-bc0-control
-SIG=$(has "$T" 'Plain text' && echo 1 || echo 0)          # the control file is the one on screen
-ABS=$(! has "$T" 'Alpha' && echo 1 || echo 0)             # and the crumb assertion really did fail there
-res BC0 "CONTROL: with an empty outline (notes.txt, no headings) the breadcrumb assertion must fail; PASS means it did" $([ "$SIG" = 1 ] && [ "$ABS" = 1 ] && echo 1 || echo 0) "on-screen=$SIG crumb-absent=$ABS; status line: $T; if crumb-absent=0 the positive rows are not falsifiable, if on-screen=0 the signal is wrong"
+# THE CONTROL: no outline at all. The same assertion must fail here, or BC1 proves nothing. It opens its own file, so its
+# open has its own failure sentence rather than the fixture's.
+CTL_WHY=""
+openfile 'notes\.txt' || CTL_WHY=${OPENFILE_WHY:-"the open of notes.txt returned non-zero and gave no reason"}
+if [ -n "$CTL_WHY" ]; then
+  crumb_wait bc0 'Plain text' >/dev/null
+  resn BC0 "$C_BC0" "notes.txt was never opened, so the control had no subject: $CTL_WHY" bc0.xml
+else
+  crumb_wait bc0 'Plain text' >/dev/null; goto bc0 2
+  T=$(crumb_absent bc0 'Alpha'); shot 305-bc0-control
+  SIG=$(has "$T" 'Plain text' && echo 1 || echo 0)          # the control file is the one on screen
+  ABS=$(! has "$T" 'Alpha' && echo 1 || echo 0)             # and the crumb assertion really did fail there
+  res BC0 "$C_BC0 [on-screen=$SIG crumb-absent=$ABS; read: $T; if crumb-absent=0 the positive rows are not falsifiable, if on-screen=0 the signal is wrong]" bc0.xml $([ "$SIG" = 1 ] && [ "$ABS" = 1 ] && echo 1 || echo 0)
+fi
 fi
 
 if want BC5; then
-ctrl tab; goto 7; T=$(crumb_wait 'Alpha > Beta'); shot 306-bc5
-res BC5 "after switching tabs away and back the crumb is rebuilt for this file, not left empty or stale (line 7 expects 'Alpha > Beta')" $(has "$T" 'Alpha > Beta' && echo 1 || echo 0) "status line: $T"
+ctrl tab; goto bc5 7; T=$(crumb_wait bc5 'Alpha > Beta'); shot 306-bc5
+bc_row BC5 "$C_BC5 [read: $T]" bc5.xml $(has "$T" 'Alpha > Beta' && echo 1 || echo 0)
 fi
 
 shot 307-final
