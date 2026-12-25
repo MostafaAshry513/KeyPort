@@ -13,7 +13,10 @@
 # FO-OPEN-CTL still passes, because the control judges the reader and not the product.
 #   FO-OPEN  the app's own command opens the system tree picker, and the folder chosen there becomes the project: the
 #            sidebar names it and the tree lists the folder's two files and NOT the file that sits beside it in the
-#            parent, which is what separates "the root is the folder I picked" from "the root is Downloads".
+#            parent, which is what separates "the root is the folder I picked" from "the root is Downloads". The row
+#            starts on the cold-start Welcome page and requires that page to be GONE after the open, so it measures the
+#            open taking the page down rather than a screen the harness cleared first; a page still up afterwards is a
+#            FAIL, and a first screen that never carried the page is NO-SIGNAL.
 #   FO-FILE  the tree row for a.py opens that file in the editor with its own bytes, so the granted tree is readable and
 #            not merely listed.
 #   FO-OPEN-CTL  the tree reader reads a row's own text: the folder's dump says yes, the parent's dump says no, and a
@@ -127,7 +130,10 @@ app_start() { # a cold app with no remembered root: pm clear takes the grant and
   $ADB shell pm clear $PKG >/dev/null 2>&1; sleep 2
   storage_grant >/dev/null 2>&1 || true
   $ADB shell am start -n $PKG/.MainActivity >/dev/null; sleep 8
-  dump boot >/dev/null; dismiss_welcome boot >/dev/null 2>&1 || true
+  # THE PAGE IS NOT CLEARED HERE ANY MORE, AND THAT IS THE POINT OF THE ROW. The open used to be measured on a screen
+  # this harness had already cleared, so a build where the folder open does NOT take the Welcome page down read exactly
+  # like one where it does. boot.xml is kept as the evidence that the page was up before the chord was pressed.
+  dump boot >/dev/null
   sleep 1
 }
 
@@ -284,9 +290,26 @@ case "$FIXLIST" in *a.py*b.py*) echo "| FO-FIXTURE | the fixture folder carries 
 # THE PARENT MARKER IS THE POINT of FO-OPEN. Downloads holds the file beside the folder; a tree that lists it is rooted
 # at Downloads, which is what a dropped or misdelivered picker result looks like from the screen.
 app_start
-if saf_pick_folder; then
+# THE PRECONDITION IS "THE PAGE WAS UP BEFORE THE CHORD", and it is read from the dump app_start took. Without it the row
+# cannot tell "the open took the page down" from "there was no page", and a build that never showed the page would pass
+# the assertion below by having nothing to clear.
+WELCOME_UP=$(grep -c "Don.t show this again" "$OUT/boot.xml" 2>/dev/null || true); WELCOME_UP=${WELCOME_UP:-0}
+if [ "$WELCOME_UP" -eq 0 ]; then
+  WELCOME_WHY="NO-SIGNAL: the app's first screen did not carry the Welcome page ('Don't show this again' nodes in boot.xml: 0), so whether the folder open takes that page down was not measured"
+  resn FO-OPEN "$WELCOME_WHY" 0 "boot.xml"
+  resn FO-FILE "not run: $WELCOME_WHY" 0 "boot.xml"
+elif saf_pick_folder; then
   sleep 3; dump fo-open >/dev/null
-  if ! tree_up fo-open; then
+  # THE PAGE STILL BEING THERE IS A FAIL, NOT A MISSING STATE. The open was accepted - the picker finished on the folder -
+  # so a screen that still shows the Welcome page is the app failing to take it down. That is the regression this row
+  # exists for, and it is the only branch here that reds on a page rather than on a missing tree.
+  WELCOME_LEFT=$(grep -c "Don.t show this again" "$OUT/fo-open.xml" 2>/dev/null || true); WELCOME_LEFT=${WELCOME_LEFT:-0}
+  if [ "$WELCOME_LEFT" -gt 0 ]; then
+    res FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project: the picker finished on ${FOLDER} and the app came back, but its own window still carries the Welcome page ('Don't show this again' nodes: $WELCOME_LEFT), so the open did not take the page down" 0 \
+      "boot.xml (the page before the chord), fo-open.xml (the page after it), picker-done.xml"
+    resn FO-FILE "not run: the Welcome page was still on screen after the folder open, so no tree was there to open a.py from" 0 "fo-open.xml"
+    shot fo-open
+  elif ! tree_up fo-open; then
     # A DRAWER THAT NEVER OPENED IS THE MISSING STATE, NOT A PRODUCT VERDICT: the folder may well have become the project
     # behind a shut drawer and this row cannot see it. Naming it is the difference between "nothing measured" and "the
     # product lost the folder".
@@ -298,7 +321,7 @@ if saf_pick_folder; then
   shot fo-open
   SIDE=$(sidebar_has fo-open)
   A=$(tree_has fo-open a.py); B=$(tree_has fo-open b.py); P=$(tree_has fo-open "$PARENT_ONLY")
-  res FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project (sidebar '${FOLDER}': $SIDE; tree rows a.py: $A, b.py: $B; the parent's own $PARENT_ONLY in the tree: $P$TAP_NOTE)" \
+  res FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project, and the open takes the Welcome page down with it (sidebar '${FOLDER}': $SIDE; tree rows a.py: $A, b.py: $B; the parent's own $PARENT_ONLY in the tree: $P; the page was up in boot.xml and is gone from fo-open.xml: 'Don't show this again' nodes $WELCOME_UP -> $WELCOME_LEFT$TAP_NOTE)" \
     $([ "$SIDE" = 1 ] && [ "$A" = 1 ] && [ "$B" = 1 ] && [ "$P" = 0 ] && echo 1 || echo 0) \
     "picker-open.xml picker-downloads.xml picker-downloads-$TAP_TRY.xml picker-inside.xml picker-done.xml fo-open.xml fo-open.png"
   # FO-FILE IS A VERDICT ONCE THE PICKER HAS FINISHED. The folder was chosen and the app came back to its own screen, so
