@@ -67,10 +67,6 @@ CONTROL = ("__self_check_control__", "fun scopeFor(", r"__this_pattern_matches_n
 #   a declaration naming no entry in ENTRIES    -> FAIL, a declaration cannot excuse nothing
 # So the check blocks now, and it tightens by itself as the gaps close, with no hand edit to a workflow.
 GAPS = {
-    "Syntax.scopeFor": ("file name -> extToScope plus three hardcoded names (Dockerfile, Cargo.lock, Pipfile), and it is "
-                        "what Doc.scope hands to the status line, the comment command and the outline. It is live and "
-                        "nothing is replacing it today: the language-table lane has not started, so a test written now "
-                        "would pin the mapping that lane exists to decide", "2026-12-22"),
     "EditOps.commentPrefix": ("one of two comment-token tables that disagree. This one is keyed by scope and knows no "
                               "ruby and no lua; SnippetEngine.lineComment is keyed by extension and answers # for .rb "
                               "and -- for .lua, while scopeFor returns null for both so Ctrl+/ does nothing on either. "
@@ -78,12 +74,14 @@ GAPS = {
                               "of the language and the editor already resolves a file to one; SnippetEngine delegates "
                               "through scopeFor and scopeFor grows the keys it is missing. Its row asserts both halves "
                               "- Ctrl+/ on .rb and on .lua inserts the token a snippet variable reports for the same "
-                              "file, and the two agree - because a row on the delegation alone certifies a delegation",
-                              "2026-12-22"),
+                              "file, and the two agree - because a row on the delegation alone certifies a delegation. "
+                              "Re-argued 2026-12-25: the Ctrl+/ row that closes it has not landed on any tree yet, so "
+                              "the gap is owed rather than stale, and the date is the second look if it still has not",
+                              "2027-01-08"),
     "SnippetEngine.lineComment": ("the other half of that pair, and private: reachable only through ${LINE_COMMENT}. "
                                   "It stops deciding and delegates through scopeFor once EditOps.commentPrefix owns "
                                   "the token, and its test is the agreement half of that row rather than a table of "
-                                  "its own", "2026-12-22"),
+                                  "its own. Re-argued 2026-12-25 with its partner above: the same row closes it", "2027-01-08"),
 }
 
 
