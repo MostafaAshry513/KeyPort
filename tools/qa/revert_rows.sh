@@ -87,11 +87,11 @@ LCPID=$!
 env_precondition kvm adb || { kill $LCPID 2>/dev/null; exit 2; }
 
 CTRL=113; SHIFT=59
-declare -A K=([p]=44 [s]=47 [n]=42 [w]=51 [enter]=66)
+. "$(dirname "$0")/lib/keycodes.inc.sh"   # keycode_checked(): the one map, instead of a private copy that drifts
 kc()    { adb shell input keycombination "$@"; sleep 1; }
-ctrl()  { kc $CTRL ${K[$1]}; }
-cshift(){ kc $CTRL $SHIFT ${K[$1]}; }
-key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
+ctrl(){ local k; k=$(keycode_checked "$1") || exit 2; kc $CTRL "$k"; }
+cshift(){ local k; k=$(keycode_checked "$1") || exit 2; kc $CTRL $SHIFT "$k"; }
+key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyevent "$k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 alive() { adb shell pidof $PKG >/dev/null; }
 # The command has no default chord (VS Code has none either), so it is reached the way a user reaches it.
