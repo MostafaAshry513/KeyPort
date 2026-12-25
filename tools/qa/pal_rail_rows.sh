@@ -85,7 +85,7 @@ ime_down() { local i; for i in 1 2 3 4 5 6; do
   adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true' && return 1 || return 0; }
 ime_state() { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true' && echo up || echo down; }
 tap_text() { # "x y" of the first node whose text/content-desc matches $2 (ERE) in dump $1; 1 when there is none
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump_to "$1"   # the certified dump: retried, freshness-proved, and it cannot hand back the previous screen
   # The copy here was `<node [^>]*>`, which stops at the first '>' inside an attribute. text_attrs_tap carries the
   # quote-aware match, compares the label unescaped the way the screen shows it, and answers the same point.
   text_attrs_tap "$OUT/$1.xml" "$2"
