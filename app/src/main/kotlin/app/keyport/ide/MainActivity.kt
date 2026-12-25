@@ -668,7 +668,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Search: Replace in Files Again (last find/replace)", "") { repeatReplace() },
         Cmd("Remote: Replace in Files (server folder)", "") { startReplace(true) },
         Cmd("Search: Undo Last Replace in Files", "") { undoReplace() },
-        Cmd("Edit: Toggle Line Comment", "Ctrl+/") { editOp { EditOps.toggleComment(it, docs.getOrNull(active)?.scope) } },
+        Cmd("Edit: Toggle Line Comment", "Ctrl+/") { toggleCommentHere() },
         Cmd("Edit: Duplicate Line", "Shift+Alt+Down") { editOp { EditOps.duplicate(it) } },
         Cmd("Edit: Delete Line", "Ctrl+Shift+K") { editOp { EditOps.deleteLines(it) } },
         Cmd("Edit: Move Line Up", "Alt+Up") { editOp { EditOps.moveLines(it, -1) } },
@@ -721,7 +721,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.addCursorAbove" to { (editor as? KpEditor)?.addCaretLine(false) },
         "edit.clearCursors" to { (editor as? KpEditor)?.clearExtras() },
         "edit.selectLine" to { editOp { EditOps.selectLine(it) } },
-        "edit.toggleComment" to { editOp { EditOps.toggleComment(it, docs.getOrNull(active)?.scope) } },
+        "edit.toggleComment" to { toggleCommentHere() },
         "edit.deleteLine" to { editOp { EditOps.deleteLines(it) } },
         "edit.duplicateLine" to { editOp { EditOps.duplicate(it) } },
         "edit.moveLineUp" to { editOp { EditOps.moveLines(it, -1) } },
@@ -3112,7 +3112,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     KeyEvent.KEYCODE_BACKSLASH -> if (shift && focus == Focus.EDITOR) { jumpBracket(); return true } else if (!shift) { toggleSplit(); return true }
                     KeyEvent.KEYCODE_1 -> if (!alt) { focusPane(false); return true }
                     KeyEvent.KEYCODE_2 -> if (!alt) { focusPane(true); return true }
-                    KeyEvent.KEYCODE_SLASH -> if (focus == Focus.EDITOR) { keyRan("edit.toggleComment"); editOp { EditOps.toggleComment(it, docs.getOrNull(active)?.scope) }; return true }
+                    KeyEvent.KEYCODE_SLASH -> if (focus == Focus.EDITOR) { keyRan("edit.toggleComment"); toggleCommentHere(); return true }
                     KeyEvent.KEYCODE_ENTER -> if (focus == Focus.EDITOR) { editOp { EditOps.insertLine(it, !shift) }; return true }
                     KeyEvent.KEYCODE_K -> if (shift && focus == Focus.EDITOR) { keyRan("edit.deleteLine"); editOp { EditOps.deleteLines(it) }; return true }
                     KeyEvent.KEYCODE_RIGHT_BRACKET -> if (focus == Focus.EDITOR) { if (shift) unfoldHere() else editOp { IndentCaret.apply(it, false); syncCaretStatus(it) }; return true }
@@ -4453,6 +4453,17 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         cursorText = "Ln ${l + 1}, Col ${c + 1}"
         docs.getOrNull(active)?.takeIf { ed.tag === it }?.let { it.setCaret((ed as? KpEditor)?.primaryPane ?: true, l, c, true) }
         (ed as? KpEditor)?.let { caretRead(it) }
+    }
+
+    /**
+     * Ctrl+/ from all three ways it arrives - the palette command, the key binding and the raw key - so the answer is
+     * the same from each. [EditOps.toggleComment] returns false for a language with no comment at all, and every caller
+     * used to drop that value: the chord did nothing and said nothing, which is indistinguishable from a key that never
+     * reached the editor. [CommentSyntax.noComment] is the sentence instead, on the status line and under one log id.
+     */
+    private fun toggleCommentHere() {
+        val doc = docs.getOrNull(active)
+        editOp { if (!EditOps.toggleComment(it, doc?.scope)) say("edit.comment", CommentSyntax.noComment(doc?.scope)) }
     }
 
     private fun editOp(f: (CodeEditor) -> Unit) {

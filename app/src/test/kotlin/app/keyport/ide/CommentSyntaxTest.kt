@@ -40,4 +40,12 @@ class CommentSyntaxTest {
         assertNull(CommentSyntax.linePrefix("source.json"))
         assertNull(CommentSyntax.block("source.json"))
     }
+
+    @Test fun aLanguageWithNoCommentSaysSoInsteadOfDoingNothing() {
+        // the chord returning false in silence is indistinguishable from a key that never reached the editor
+        assertEquals("JSON has no comments", CommentSyntax.noComment("source.json"))
+        assertEquals("This file has no language, so there is no comment to add", CommentSyntax.noComment(null))
+        assertEquals("No comment syntax is known for this language", CommentSyntax.noComment("source.zzz"))
+        assertFalse("every language with a comment is handled by the table, not by the sentence", CommentSyntax.canComment("source.json"))
+    }
 }

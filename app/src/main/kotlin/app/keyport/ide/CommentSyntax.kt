@@ -25,4 +25,18 @@ object CommentSyntax {
 
     /** True when the chord can do something in this language, by either route. */
     fun canComment(scope: String?): Boolean = linePrefix(scope) != null || block(scope) != null
+
+    /**
+     * WHAT TO SAY WHEN THE CHORD CANNOT DO ANYTHING, because silence is the one answer a user cannot act on.
+     *
+     * Ctrl+/ in a .json file, or in a file with no language at all, returned false and nothing was said: the key did
+     * nothing, and the user could not tell a language without comments from a chord that never reached the editor.
+     * That is the same complaint this object was written for - HTML and CSS answered false before the block fallback
+     * existed - and JSON is the language left in it: it has no comment, and saying so is the honest answer.
+     */
+    fun noComment(scope: String?): String = when {
+        scope == null -> "This file has no language, so there is no comment to add"
+        scope == "source.json" -> "JSON has no comments"
+        else -> "No comment syntax is known for this language"
+    }
 }
