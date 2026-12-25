@@ -1,10 +1,12 @@
 # KeyPort keymap
 
-KeyPort is built for a hardware keyboard (Bluetooth or USB). Shortcuts are handled at the activity level, before any view sees the key, so they work the same wherever focus is. Everything below also appears in the command palette (`Ctrl+Shift+P`) where it has a command.
+KeyPort is built for a hardware keyboard (Bluetooth or USB). Shortcuts are handled at the activity level, before any view sees the key, so they work the same wherever focus is. The app-level rows below have a command in the command palette (`Ctrl+Shift+P`) where one exists; the pane tables are keys their own pane answers, named by that pane's hint or by its shape, and most of them have no palette command.
 
 On Android, "Ctrl" is the Control key. There is no Command/Meta mapping.
 
 This file describes the keymap of the current `main` branch. Check the in-app command palette if a release differs.
+
+Each pane answers its own keys, and this file lists the ones a pane cannot be used without: the file tree, the palette, the find bar, the diff view and the terminal each have a table below. For the rest, the panes that print their own hint are the ones to trust - the palette's hint line, the find bar's, the terminal's `help` and its copy-mode line, the diff view's footer and the big-file viewer's - and the two that print none take the keys their shape implies: arrows and Enter in the file tree, arrows, Space and PageUp/PageDown to scroll and Esc to leave in the Markdown preview. What follows is the app-level keymap: the chords that work wherever the focus is, plus the commands they run.
 
 ## Files and tabs
 
@@ -16,9 +18,12 @@ This file describes the keymap of the current `main` branch. Check the in-app co
 | Ctrl+S | Save |
 | Ctrl+Shift+S | Save as |
 | Ctrl+W | Close tab (press twice to discard unsaved changes) |
+| Ctrl+Shift+T | Reopen the last closed tab |
 | Ctrl+Tab | Next tab |
 | Ctrl+Shift+Tab | Previous tab |
 | Alt+1 .. Alt+9 | Jump to tab 1 to 9 |
+| Ctrl+Alt+S | Save every open tab |
+| Ctrl+Alt+W | Close the other tabs |
 
 ## Navigation
 
@@ -26,41 +31,56 @@ This file describes the keymap of the current `main` branch. Check the in-app co
 | --- | --- |
 | Ctrl+P | Quick open: fuzzy file search in the project |
 | Ctrl+Shift+P | Command palette |
+| Ctrl+E | Recent files |
 | Ctrl+G | Go to line |
 | Ctrl+B | Show / hide the file tree |
 | Ctrl+Shift+E | Focus the file tree |
 | Ctrl+Shift+R | Browse server files over SFTP |
 | Ctrl+Shift+F | Find in files |
+| Ctrl+Shift+H | Replace in files, in the project folder |
 | Alt+P | Quick-open remote file (after SSH connect) |
 | Alt+G | Search remote files with grep (after SSH connect) |
 | Alt+D | Diff view: the open server file's working tree against HEAD (read-only) |
+| Alt+E | Show the server folder in the sidebar, and back (after SSH connect) |
 | Ctrl+Shift+G | Git status / changes in remote repository |
 | Ctrl+Shift+M | Problems |
 | F12 / Shift+F12 | Python definition / references |
+| Ctrl+Shift+Y | Python type definition |
 | F2 | Rename Python symbol |
 | F9 | Toggle breakpoint on the caret line (Python, red dot in the gutter) |
 | Ctrl+F5 | Run current Python file under pdb in the server terminal (breakpoints applied, then continue) |
-| F10 / F11 / Shift+F11 | pdb next / step into / return |
-| F6 / Shift+F6 | pdb continue / quit |
+| F5 | Run the current file in the server terminal |
+| Shift+F5 | Rerun the last run |
+| F10 | Open the menu bar. In a live pdb session sitting at its prompt: pdb next instead |
+| F11 / Shift+F11 | pdb step into / return (outside a session they say how to start one) |
+| F6 / Shift+F6 | Focus the next / previous part: file tree, panel, editor, terminal. In a live pdb session sitting at its prompt: pdb continue / quit instead |
 | Alt+O | Symbol outline |
 | Alt+Shift+F | Format Python document |
 | Ctrl+, | Open settings.json |
+| Ctrl+K Ctrl+S | Open keybindings.json |
 | Ctrl+Shift+\\ | Jump to matching bracket |
-| Command palette | Edit line endings to LF/CRLF; reopen with UTF-8 or Windows-1252 |
+
+Line endings and encoding are in the command palette, not on a chord.
 
 ## Editing
 
 | Keys | Action |
 | --- | --- |
 | Ctrl+Z / Ctrl+Y | Undo / redo |
+| Ctrl+Shift+Z | Redo, the same as Ctrl+Y |
 | Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+V | Select all, copy, cut, paste |
 | Ctrl+/ | Toggle line comment (Python, shell, Kotlin, Java, JavaScript, C/C++, Go, Rust, TypeScript, YAML, TOML, SQL, Dockerfile) |
 | Ctrl+D | Select next occurrence |
 | Ctrl+L | Select line |
 | Ctrl+Shift+K | Delete line |
+| Ctrl+Shift+D | Duplicate the line(s) |
 | Alt+Up / Alt+Down | Move line(s) up / down |
 | Shift+Alt+Up / Shift+Alt+Down | Duplicate line(s) |
+| Ctrl+Enter / Ctrl+Shift+Enter | Insert a line below / above the caret (in the find bar, Ctrl+Enter is replace all) |
 | Ctrl+] / Ctrl+[ | Indent / outdent |
+| Shift+Tab | Outdent the selection or the line |
+| Ctrl+Alt+Up / Ctrl+Alt+Down | Add a cursor above / below (Esc clears the extra cursors) |
+| Ctrl+Alt+] | Select the enclosing brackets, and again to grow the selection |
 | Ctrl+Shift+[ | Fold the innermost block around the caret (needs word wrap off) |
 | Ctrl+Shift+] | Unfold the fold on the caret line |
 
@@ -75,10 +95,13 @@ Each line command is a single undo step.
 | Ctrl+Alt+T | Cycle color theme (darcula, ayu-dark, solarized_dark, quietlight) |
 | Ctrl+` | Focus terminal / return to editor |
 | Ctrl+J | Show / hide terminal panel |
+| Ctrl+\\ | Split the editor, or close the split |
+| Ctrl+1 / Ctrl+2 | Focus the left / right pane of a split |
 | Ctrl+Shift+V | Markdown preview (Esc closes) |
 | Alt+H | Python hover documentation |
 | Alt+F8 | Next problem in this file (squiggle from the checker or the language server) |
 | Alt+Shift+F8 | Previous problem in this file |
+| F8 | The error list from the terminal, with Enter jumping to the line it names (editor focus) |
 | Ctrl+T | Go to a symbol (class, function, heading) anywhere in the project |
 
 ## Find and replace
@@ -87,9 +110,10 @@ Open with `Ctrl+F` (find) or `Ctrl+H` (find and replace).
 
 | Keys | Action |
 | --- | --- |
+| Ctrl+F / Ctrl+H | Open the find bar / the find-and-replace bar |
 | Enter / Shift+Enter | Next / previous match |
 | Tab | Switch between the find and replace fields |
-| Ctrl+Enter | Replace all |
+| Ctrl+Enter | Replace all (in the editor, Ctrl+Enter inserts a line below the caret) |
 | Alt+C | Toggle case sensitivity |
 | Alt+R | Toggle regular expressions |
 | Esc | Close the bar |
@@ -139,6 +163,11 @@ The pane also refreshes itself after the file is saved.
 | Ctrl+Shift+V | Paste |
 | Ctrl+Shift+C | Copy the screen contents |
 | Shift+PageUp / Shift+PageDown | Scroll |
+| Ctrl+Shift+` | New terminal, as its own tab |
+| Ctrl+Shift+W | Close the terminal |
+| Ctrl+PgUp / Ctrl+PgDn | Previous / next terminal |
+| Ctrl+Shift+M, or Ctrl+Shift+Space | Copy mode: arrows move, Space or V starts the selection, Enter or Y copies it, / searches the scrollback, N and Shift+N step through the matches, G and Shift+G jump to the bottom and top, Esc leaves |
+| Ctrl+Shift+F | Copy mode with the scrollback search already open |
 
 Terminal commands: `ssh user@host[:port]`, `ssh` (reconnect to the last target), `key` (show and copy the public key), `forget` (forget the pinned host key), `help`.
 
