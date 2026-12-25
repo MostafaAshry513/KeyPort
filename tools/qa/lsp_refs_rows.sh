@@ -25,7 +25,7 @@
 
 set -u
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
-APK=$(apk_arg "$@") || exit 2; OUT=${2:-lsp-refs-out}
+OUT=${2:-lsp-refs-out}
 PKG=app.keyport.ide
 ADB=${ADB:-adb}
 ROWS="F14-REFS-CROSS F14-REFS-NONE F14-REFS-ORDER F14-REFS-STAGED F14-REFS-SAME"
@@ -74,11 +74,16 @@ refs_field() { # $1 = the op=refs line, $2 = result|line|col|word|n|files|copies
     copies) printf '%s\n' "$l" | grep -o 'detail=[^"]*' | grep -o 'copies=[0-9]*' | head -1 | cut -d= -f2 ;;
   esac
 }
-judge_cross() { # $1 = op=refs line -> 0 when the answer names more than one file
+judge_cross() { # $1 = op=refs line -> 0 when the answer names the four places greet() occurs, in two files
+  # THE COUNT IS THE SERVER'S DEFINITION OF A REFERENCE, NOT A NUMBER CHOSEN HERE. The request goes out with
+  # includeDeclaration=true, so the answer carries the definition in lib.py, the import in app.py (app.py:1:17, which is a
+  # location where the name occurs and therefore a reference in the protocol's sense), and the two calls - four locations
+  # in two files. The row expected three until 2026-12-25, which made it red on a correct server answer: the fixture is
+  # greet() defined once and called twice, and the import line is the fourth place the name is written.
   local l=$1
   [ -n "$l" ] || return 1
   [ "$(refs_field "$l" result)" = ok ] || return 1
-  [ "$(refs_field "$l" n)" = 3 ] || return 1
+  [ "$(refs_field "$l" n)" = 4 ] || return 1
   [ "$(refs_field "$l" files)" = 2 ] || return 1
 }
 judge_none() { # $1 = op=refs line -> 0 when the answer is empty for a name used once
@@ -108,15 +113,18 @@ selftest() {
   local bad=0 n=0
   _case() { n=$((n+1)); if ! eval "$2"; then bad=$((bad+1)); echo "FAIL $1"; fi; }
   # THE FIXTURES ARE THE APP'S OWN SHAPE: tag KeyPortLsp, caret0=L:C, and the counts nested in detail= (PureLogic.kt:181).
-  local L_OK='I/KeyPortLsp( 4242): op=refs result=ok caret0=6:5 word=greet uri=file:///x/app.py detail=n=3 files=2'
+  local L_OK='I/KeyPortLsp( 4242): op=refs result=ok caret0=6:5 word=greet uri=file:///x/app.py detail=n=4 files=2'
+  # THE IMPORT IS THE FOURTH PLACE, and an answer that drops it is a real failure this case keeps able to red.
+  local L_NOIMPORT='I/KeyPortLsp( 4242): op=refs result=ok caret0=6:5 word=greet uri=file:///x/app.py detail=n=3 files=2'
   local L_EMPTY='I/KeyPortLsp( 4242): op=refs result=empty caret0=3:1 word=- uri=file:///x/app.py detail=n=0 files=1'
   local L_SAME='I/KeyPortLsp( 4242): op=refs result=ok caret0=12:5 word=helper uri=file:///x/app.py detail=n=3 files=1'
-  local L_COPY='I/KeyPortLsp( 4242): op=refs result=ok caret0=6:5 word=greet uri=file:///x/app.py detail=n=3 files=2 copies=1'
+  local L_COPY='I/KeyPortLsp( 4242): op=refs result=ok caret0=6:5 word=greet uri=file:///x/app.py detail=n=4 files=2 copies=1'
   local L_ERR='I/KeyPortLsp( 4242): op=refs result=error caret0=6:5 word=greet uri=file:///x/app.py detail=timeout after 15000 ms'
   local L_STAGE='I/KeyPort ( 4242): lsp.stage wrote path=/data/x/files/lsp/a/app.py bytes=88 dir=true'
   _case 'a cross-file answer passes CROSS'      'judge_cross "$L_OK"'
   _case 'an empty answer fails CROSS'           '! judge_cross "$L_EMPTY"'
   _case 'an answer naming one file fails CROSS' '! judge_cross "$L_SAME"'
+  _case 'an answer that drops the import fails CROSS' '! judge_cross "$L_NOIMPORT"'
   _case 'no line at all fails CROSS'            '! judge_cross ""'
   _case 'an empty answer passes NONE'           'judge_none "$L_EMPTY"'
   _case 'a non-empty answer fails NONE'         '! judge_none "$L_OK"'
@@ -130,7 +138,7 @@ selftest() {
   _case 'the caret line is read as line, not l'   '[ "$(refs_field "op=refs result=ok caret0=12:5 word=helper n=3 files=1" line)" = 12 ]'
   _case 'and the field that never existed is empty' '[ -z "$(refs_field "op=refs result=ok caret0=12:5" l)" ]'
   _case 'the caret is read from caret0'         '[ "$(refs_field "$L_SAME" line)" = 12 ] && [ "$(refs_field "$L_SAME" col)" = 5 ]'
-  _case 'the counts are read from inside detail=' '[ "$(refs_field "$L_OK" n)" = 3 ] && [ "$(refs_field "$L_OK" files)" = 2 ]'
+  _case 'the counts are read from inside detail=' '[ "$(refs_field "$L_OK" n)" = 4 ] && [ "$(refs_field "$L_OK" files)" = 2 ]'
   local T; T=$(mktemp -d)
   printf '%s\n' "$L_OK"    > "$T/ok.txt"
   printf '%s\n' "$L_STAGE" > "$T/stage.txt"
@@ -165,6 +173,11 @@ if [ "${1:-}" = --selftest ]; then
   . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
   selftest; exit $?
 fi
+# THE GUARD GOES AFTER THE SELF-TEST, NOT BEFORE IT. apk_arg refuses a leading `-` because a flag where an APK belongs is
+# the mistake it exists to catch - but --selftest is this leg's own mode, and with the guard first the branch below was
+# unreachable and `lsp_refs_rows.sh --selftest` was refused as a bad APK. A leg that has a self-test must be able to run it;
+# every other flag still meets the guard, and the reader's own cases are the only thing this path runs.
+APK=$(apk_arg "$@") || exit 2
 [ -n "$APK" ] || { echo "usage: lsp_refs_rows.sh app-debug.apk outdir | --selftest" >&2; exit 2; }
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -244,7 +257,10 @@ key()   { local k; k=$(keycode_of "$1") || { echo "harness: key() cannot resolve
 
 
 DIR=/sdcard/Documents/kpproj
-# THE FIXTURE. greet() is defined once in lib.py and called twice in app.py, so a correct answer is 3 locations in 2
+# THE FIXTURE. greet() is defined once in lib.py, imported once and called twice in app.py, so a correct answer is 4
+# locations in 2 files: the definition, the import line (app.py:1:17, a place the name is written) and the two calls. The
+# old note said 3, which is what made CROSS red on a correct server answer.
+# OLD NOTE, KEPT FOR THE RECORD. greet() is defined once in lib.py and called twice in app.py, so a correct answer is 3 locations in 2
 # files; once_only() is defined and never used, so a correct answer for it is empty. Both files carry the same line shape
 # the other LSP fixtures use, so the palette's file list and the tree's rows look the same as theirs.
 mkdir -p "$OUT/kp-refs"
@@ -296,9 +312,9 @@ OK1=0; judge_cross "$LINE" && OK1=1
 WHY1=$(first_failure \
   "$(case "$STATE1" in nocapture) echo "the capture file was never written, so nothing about this request was observed - the logcat stream this row starts did not produce a file, and no cell can judge a request it never saw";; nosend) echo "the request was never sent: the app logged no stage line and no op=refs line, so the command stopped before the send (read its own result: $(printf '%s\n' "$LOG" | grep -o 'op=refs result=[a-z]*' | tail -1 || echo none))";; noanswer) echo "the request was sent and no answer was logged: the app staged the file and logged no op=refs line within the window, which is not the same evidence as a request that was never sent";; *) echo "the app logged no references answer at all (no 'op=refs' line)";; esac)" "$([ -n "$LINE" ] && echo 1 || echo 0)" \
   "the answer was not ok (op=refs: '${LINE:-nothing}')" "$([ "$(refs_field "$LINE" result)" = ok ] && echo 1 || echo 0)" \
-  "the count was not 3 for a name used three times (op=refs: '${LINE:-nothing}')" "$([ "$(refs_field "$LINE" n)" = 3 ] && echo 1 || echo 0)" \
+  "the count was not 4 for a name written four times - the definition, the import and the two calls (op=refs: '${LINE:-nothing}')" "$([ "$(refs_field "$LINE" n)" = 4 ] && echo 1 || echo 0)" \
   "the answer named one file, so the other file was dropped (op=refs: '${LINE:-nothing}')" "$([ "$(refs_field "$LINE" files)" = 2 ] && echo 1 || echo 0)")
-res F14-REFS-CROSS "Find References lists every place the name is used, including the other file: on the call to greet() in app.py the app answered with 3 locations in 2 files (op=refs: '${LINE:-nothing}')" "$OK1" "the app's own op=refs line with its count and file count; the request state read from the capture was '${STATE1}' (nosend = the command never staged, noanswer = staged and nothing came back, error = the server failed, answer = a line to judge)${WHY1:+; FIRST FAILURE: $WHY1}; f14-refs-call.png"
+res F14-REFS-CROSS "Find References lists every place the name is used, including the other file: on the call to greet() in app.py the app answered with 4 locations in 2 files (the definition in lib.py, the import at app.py:1:17 and the two calls - the request asks with includeDeclaration=true, and the import is a place the name occurs) (op=refs: '${LINE:-nothing}')" "$OK1" "the app's own op=refs line with its count and file count; the request state read from the capture was '${STATE1}' (nosend = the command never staged, noanswer = staged and nothing came back, error = the server failed, answer = a line to judge)${WHY1:+; FIRST FAILURE: $WHY1}; f14-refs-call.png"
 
 # THE LIST'S ORDER, READ FROM THE DRAWING. The first row the list shows must be the definition in lib.py and the last the
 # call in app.py; a build that sorts by nothing, or by the server's own order, fails this and can still pass CROSS.
