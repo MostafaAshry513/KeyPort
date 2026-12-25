@@ -857,6 +857,26 @@ def summary(names=None, runner=None, path=None, wall=None):
         # bug that was not there. The record's identity is said once, here; each SKIP says only what it measured.
         print('prepush: the record holds %d green subject(s) for this exact tree (%s) and this exact pass (%s); they are '
               'skipped below and the rest run now' % (len(done), tree, pid[:12]), flush=True)
+    elif runner is None and os.path.exists(path or RECORD):
+        # A RECORD THAT DOES NOT APPLY IS SAID OUT LOUD. load_record refuses a record whose tree or pass is not this one,
+        # and until 2026-12-25 it refused in silence: a pass that had recorded 149 subjects reported "0 of 182", which
+        # reads like a pass that had done nothing, when the truth was that the tree under it had changed - a killed
+        # subject left a mutation in a library, and a mutated library changes a tree id. The reason is one line and it is
+        # the difference between a resume that lost its work and a resume that was told why it could not carry it.
+        import json as _json
+        try:
+            _rec = _json.load(open(path or RECORD, encoding='utf-8'))
+        except Exception:
+            _rec = {}
+        _why = []
+        if _rec.get('tree') != tree:
+            _why.append('it was written for tree %s and this tree is %s' % (str(_rec.get('tree'))[:20], tree[:20]))
+        if _rec.get('pass') != pid:
+            _why.append("the runner's own bytes changed since it was written (%s here, %s then)"
+                        % (pid[:12], str(_rec.get('pass'))[:12]))
+        print('prepush: the record at %s does NOT apply to this pass, so it starts from the first subject: %s. The %d '
+              'green subject(s) it holds are not being carried.'
+              % (path or RECORD, '; '.join(_why) or 'it holds no green subject', len(_rec.get('green') or {})), flush=True)
     pass_start = time.time()
     wall_skipped = []
     recorded_cost = {}
