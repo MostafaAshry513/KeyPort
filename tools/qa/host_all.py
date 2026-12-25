@@ -749,6 +749,19 @@ CHECKS = [
     # A DEVICE THAT DROPS BETWEEN TWO CALLS MAKES THE NEXT READ EMPTY, and a row that reads that as the product has
     # reported a failure about a screen it never saw.
     ('device guard self-test', bash('DEVICE_GUARD_SELFTEST=1 bash tools/qa/lib/device_guard.inc.sh'), {}),
+    # SIX CHECKS THAT ONLY qa-gate.yml RAN. prepush and qa-host derive their whole subject set from this table, so a check
+    # that is not here runs in one workflow and nowhere else - and source_path_check is the one whose failure every other
+    # check passes: a source line that does not resolve dies on the device with 'No such file or directory' while the
+    # patch reads clean.
+    ('source paths resolve', [PY, 'tools/qa/source_path_check.py', '--scripts', 'tools/qa'], {}),
+    ('a count names its subtree', [PY, 'tools/qa/pane_scope_check.py'], {}),
+    ('a line count is not a node count', [PY, 'tools/qa/single_line_count_check.py'], {}),
+    ('the matrix and the scripts agree', [PY, 'tools/qa/doc_rows_check.py', '--doc', 'tools/qa/QA_MATRIX.md', '--scripts',
+                                         'tools/qa', '--direction', 'doc'], {}),
+    # THE BASE IS NAMED HERE BECAUSE THIS TABLE IS ALSO PREPUSH'S SUBJECT LIST, and a lineage check without a base is a
+    # check about nothing: it refuses cleanly when the ref is absent rather than passing.
+    ('gate entries cite commits main holds', [PY, 'tools/qa/gate_entry_lineage_check.py', '--base', 'origin/main'], {}),
+    ('f16 preview self-test', bash('bash tools/qa/f16_preview_rows.sh --self-test'), {}),
 ]
 
 

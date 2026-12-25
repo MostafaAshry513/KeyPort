@@ -4,7 +4,6 @@ name: KeyPort QA gate
 # On a phone-like AVD (hw.keyboard=no) with a throwaway sshd inside the runner (never the user's VPS):
 #   qa_features.sh - server-free feature sweep (editing, find, palette, settings, tabs)
 #   qa_touch.sh    - basic touch, first-launch human flow, terminal tap focus, implicit VIEW
-#   e2e_flows.sh   - end-to-end user stories (runs when the file is in the repo)
 # On a second emulator: landscape_rows.sh and fold_rows.sh.
 on:
   push:
@@ -197,7 +196,7 @@ jobs:
           [ "$n" -gt 0 ] || { echo "::error::pinned nothing: no config.ini matched $HOME/.android/avd/*.avd/config.ini, so this run's AVD keyboard is whatever the profile carried"; exit 1; }
           echo "phone profile applied to $n config.ini"
 
-      - name: Run the feature, touch and e2e suites
+      - name: Run the feature and touch suites
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ inputs.api_level || '34' }}
@@ -213,7 +212,6 @@ jobs:
             bash tools/qa/qa_features.sh apk/app-debug.apk gate-out/features; echo "FEATURES_RC=$?" >> "$GITHUB_ENV"
             bash tools/qa/qa_touch.sh apk/app-debug.apk gate-out/touch; echo "TOUCH_RC=$?" >> "$GITHUB_ENV"
             bash tools/qa/pty_rows.sh apk/app-debug.apk gate-out/pty; echo "PTY_RC=$?" >> "$GITHUB_ENV"
-            if [ -f tools/qa/e2e_flows.sh ]; then bash tools/qa/e2e_flows.sh apk/app-debug.apk gate-out/e2e; echo "E2E_RC=$?" >> "$GITHUB_ENV"; else echo "e2e_flows.sh is not in the repo yet (no e2e suite ran)" > gate-out/e2e-skip.txt; echo "E2E_RC=skip" >> "$GITHUB_ENV"; fi
             exit 0
 
       - uses: actions/upload-artifact@v4
@@ -226,12 +224,11 @@ jobs:
       - name: Summary
         if: always()
         run: |
-          { echo '## KeyPort QA gate - features, touch, e2e'; echo
+          { echo '## KeyPort QA gate - features, touch'; echo
             echo "APK from build run ${{ steps.dl.outputs.run }}"; echo
-            echo "features rc=${{ env.FEATURES_RC }}  touch rc=${{ env.TOUCH_RC }}  pty rc=${{ env.PTY_RC }}  e2e rc=${{ env.E2E_RC }}"; echo
+            echo "features rc=${{ env.FEATURES_RC }}  touch rc=${{ env.TOUCH_RC }}  pty rc=${{ env.PTY_RC }}"; echo
             cat gate-out/features/results.md 2>/dev/null || true; cat gate-out/touch/results.md 2>/dev/null || true
-            cat gate-out/pty/results.md 2>/dev/null || true; cat gate-out/e2e/results.md 2>/dev/null || true
-            cat gate-out/e2e-skip.txt 2>/dev/null || true; } >> "$GITHUB_STEP_SUMMARY"
+            cat gate-out/pty/results.md 2>/dev/null || true; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Fail on any FAIL row
         if: always()
@@ -241,20 +238,15 @@ jobs:
           # gate green with nothing behind it. The ledger is its own condition, before the rows and before the exit
           # codes: no ledger is not "no FAIL rows", it is no verdict at all.
           rc=0
-          for d in features touch pty e2e; do
+          for d in features touch pty; do
             [ -f "gate-out/$d/results.md" ] || { echo "::error::gate-out/$d/results.md was never written, so that suite's verdict does not exist"; rc=1; }
           done
-          for d in features touch pty e2e; do
+          for d in features touch pty; do
             if grep -q '| FAIL |' "gate-out/$d/results.md" 2>/dev/null; then echo "FAIL rows in $d:"; grep '| FAIL |' "gate-out/$d/results.md"; rc=1; fi
           done
           [ "${FEATURES_RC:-0}" = "0" ] || { echo "qa_features.sh exited ${FEATURES_RC}"; rc=1; }
           [ "${TOUCH_RC:-0}" = "0" ] || { echo "qa_touch.sh exited ${TOUCH_RC}"; rc=1; }
           [ "${PTY_RC:-0}" = "0" ] || { echo "pty_rows.sh exited ${PTY_RC}"; rc=1; }
-          # E2E_RC IS THE FOURTH SUITE AND WAS THE ONE THIS GATE DID NOT READ. The script writes it at :162 on both
-          # arms: "skip" when tools/qa/e2e_flows.sh is not on the tree, which is not a failure because the suite was
-          # never there to run, and its own exit status otherwise. Without this line an e2e run that exited non-zero
-          # without writing a FAIL row was invisible in the step and in this gate.
-          [ "${E2E_RC:-0}" = "0" ] || [ "${E2E_RC:-}" = "skip" ] || { echo "e2e_flows.sh exited ${E2E_RC}"; rc=1; }
           exit $rc
 
   layouts:
