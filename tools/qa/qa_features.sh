@@ -195,12 +195,20 @@ fresh clear; cshift m; sleep 1.5; texts e14 >/dev/null
 res EF14 "Problems (Ctrl+Shift+M) on a clean doc says 'No problems'" $(grep -q 'No problems' "$OUT/e14.xml" && echo 1 || echo 0) "e14.xml"; key esc
 fresh clear; ctrl e; sleep 1.5; texts e15 >/dev/null; shot EF15-recent
 resm EF15 "Recent files (Ctrl+E): palette list or 'No recent files' toast" 1 "EF15-recent.png"; key esc
+# THE DOCUMENT, NOT THE NAME. A tab label, a tree row, a recent-files entry and a palette item all carry a file's name, so
+# a row that greps for the name cannot tell an open document from a list entry that names it - the same false green the
+# merged-flip rows were cut for. The status line LEADS with the grammar the app resolved for the open document
+# (PureLogic.kt:130 compact and :146 text, both fed Syntax.languageName at MainActivity.kt:2153), so 'JSON' followed by the
+# cursor is a document in front of the user with its grammar resolved, and no list can produce it. A tab with no name, or
+# one whose name resolves to no grammar, reads "Plain text" there instead - which is the blank-buffer case these three rows
+# have to be able to red on, and the reason the name alone is no longer enough.
+lang_on() { grep -qE "text=\"$2[[:space:]]+Ln [0-9]+, Col [0-9]+" "$OUT/$1.xml" 2>/dev/null; }
 fresh clear; adb shell "input keycombination $CTRL 39"; sleep 0.3; adb shell input keycombination $CTRL 47; sleep 2; texts e16 >/dev/null
-res EF16 "Ctrl+K Ctrl+S opens keybindings.json tab" $(grep -q 'keybindings' "$OUT/e16.xml" && echo 1 || echo 0) "e16.xml"
+res EF16 "Ctrl+K Ctrl+S opens keybindings.json tab" $(grep -q 'keybindings' "$OUT/e16.xml" && lang_on e16 JSON && echo 1 || echo 0) "e16.xml: the tab carries the file's name AND the status line leads with JSON and the cursor, so the tab is in front with its grammar resolved and not a list entry naming it"
 fresh clear; ctrl comma; sleep 2; texts e17 >/dev/null
-res EF17 "Ctrl+, opens settings.json with the documented keys" $(grep -q 'fontSize' "$OUT/e17.xml" || grep -q 'settings.json' "$OUT/e17.xml" && echo 1 || echo 0) "e17.xml"
+res EF17 "Ctrl+, opens settings.json with the documented keys" $(lang_on e17 JSON && grep -q 'fontSize' "$OUT/e17.xml" && echo 1 || echo 0) "e17.xml: the status line leads with JSON and the editor body carries the documented fontSize key (Settings.kt:185). The file name alone is no longer enough: a tab label carries it, and so does a tab whose body never loaded"
 fresh clear; pal "toggle auto save"; ctrl comma; sleep 2; texts e18 >/dev/null
-res EF18 "palette 'Toggle Auto Save' changes settings (settings.json shows autosave)" $(grep -qi 'autosave' "$OUT/e18.xml" && echo 1 || echo 0) "e18.xml"
+res EF18 "palette 'Toggle Auto Save' changes settings (settings.json shows autosave on)" $(lang_on e18 JSON && grep -q 'onFocusChange' "$OUT/e18.xml" && echo 1 || echo 0) "e18.xml: the status line leads with JSON and the body carries the value the toggle writes, autosave onFocusChange (MainActivity.kt:561 sets the flag, :5074 maps it into the json). The autosave KEY is in every settings file the app writes (Settings.kt:190), so grepping for it passed on a file that still said off"
 # --- files ---
 fresh clear; txt "x"; ctrl n; ctrl n; sleep 1; texts e19 >/dev/null; N=$(grep -o 'untitled' "$OUT/e19.xml" | wc -l)
 res EF19 "Ctrl+N twice gives 3 tabs (untitled nodes $N)" $([ "$N" -ge 3 ] && echo 1 || echo 0) "e19.xml"

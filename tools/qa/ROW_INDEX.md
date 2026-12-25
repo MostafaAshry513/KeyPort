@@ -362,11 +362,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | EF13 | qa_features.sh | 193 | asserting | - | - | F08 |
 | EF14 | qa_features.sh | 195 | asserting | - | - | F11 |
 | EF15 | qa_features.sh | 197 | manual | - | - | - |
-| EF16 | qa_features.sh | 199 | asserting | - | - | - |
-| EF17 | qa_features.sh | 201 | asserting | - | - | - |
-| EF18 | qa_features.sh | 203 | asserting | - | - | - |
-| EF19 | qa_features.sh | 206 | asserting | - | - | F01 |
-| EF20 | qa_features.sh | 208 | asserting | - | - | F01 |
+| EF16 | qa_features.sh | 207 | asserting | - | - | - |
+| EF17 | qa_features.sh | 209 | asserting | - | - | - |
+| EF18 | qa_features.sh | 211 | asserting | - | - | - |
+| EF19 | qa_features.sh | 214 | asserting | - | - | F01 |
+| EF20 | qa_features.sh | 216 | asserting | - | - | F01 |
 | EF24 | qa_features.sh | 97 | asserting | - | - | - |
 | EF24-CTL | qa_features.sh | 107 | control | - | - | F20 |
 | EF24-hot | qa_features.sh | 109 | asserting | - | - | - |
