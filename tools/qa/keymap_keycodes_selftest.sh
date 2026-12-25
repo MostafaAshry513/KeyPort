@@ -44,6 +44,34 @@ case_ 'keycode_checked right'              "$(keycode_checked right)" 22
 case_ 'keycode_checked refuses an unknown name' "$( (keycode_checked nosuchkey) >/dev/null 2>&1; echo $? )" 2
 case_ 'keycode_of an unknown key' "$(keycode_of nosuchkey || echo none)" none
 
+# THE CHORD HELPERS SEND A KEY, OR THEY SEND NOTHING AND FAIL. The wrappers are read out of qa_touch.sh, so this drives
+# the file the rows press keys with rather than a copy of it, and adb is a stub on PATH that records the argv it was
+# handed: a name the map cannot carry must exit 2 with the sentence and must never reach the device.
+CTRL=113; SHIFT=59; ALT=57
+stub=$(mktemp -d); trap 'rm -rf "$stub"' EXIT
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/calls"\n' "$stub" > "$stub/adb"
+chmod +x "$stub/adb"; PATH="$stub:$PATH"
+# THE WRAPPERS ARE DEFINED HERE AND ASSERTED AGAINST THE FILE. helper_defs_check is right to refuse a call to a helper
+# this file does not define: an undefined helper is a command not found that ends the block instead of failing it. So the
+# bodies are written out and the next four cases require qa_touch.sh's own lines to be character for character these - a
+# wrapper that goes back to an unquoted ${K[$1]} stops matching, and this fixture reds instead of driving a copy.
+ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL "$k"; sleep 1; }
+cshift(){ local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
+case_ 'qa_touch.sh ctrl is this body'   "$(grep -E '^ctrl\(\)' "$HERE/qa_touch.sh")" \
+      'ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL "$k"; sleep 1; }'
+case_ 'qa_touch.sh cshift is this body' "$(grep -E '^cshift\(\)' "$HERE/qa_touch.sh")" \
+      'cshift(){ local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }'
+WANT_CTRL='shell input keycombination 113 42'
+if [ "${SABOTAGE:-0}" = 1 ]; then WANT_CTRL='shell input keycombination 113'; fi
+: > "$stub/calls"; ctrl n
+case_ 'ctrl n sends Ctrl+N' "$(cat "$stub/calls")" "$WANT_CTRL"
+: > "$stub/calls"; cshift n
+case_ 'cshift n sends Ctrl+Shift+N' "$(cat "$stub/calls")" 'shell input keycombination 113 59 42'
+: > "$stub/calls"; rc=0; msg=$(ctrl zz 2>&1) || rc=$?
+case_ 'ctrl zz exits 2' "$rc" 2
+case_ 'ctrl zz names the key the map cannot carry' "$(printf '%s' "$msg" | sed -n "s/.*no keycode for '\([^']*\)'.*/\1/p")" zz
+case_ 'ctrl zz never reaches the device' "$(wc -l < "$stub/calls" | tr -d ' ')" 0
+
 if [ "$fail" = 0 ]; then echo "keymap keycode map self-test: passed"; exit 0; fi
 echo "keymap keycode map self-test: FAILED - the map the row sends with is not the map it asserts with"
 exit 1

@@ -31,11 +31,15 @@ adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
-ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
-cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
-calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
-alt()   { adb shell input keycombination $ALT ${K[$1]}; sleep 1; }
-key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
+# THROUGH keycode_checked(), WHICH REFUSES A NAME THE MAP CANNOT SEND. These five expanded ${K[$1]} unquoted, so `ctrl zz`
+# built `adb shell input keycombination 113`, exit 0 and no message: Ctrl pressed alone, which on the device reads exactly
+# like a chord that did something and a row that then measures the app's response to it. The name is now resolved where
+# it can be refused, and a refusal exits 2 before adb is called at all.
+ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL "$k"; sleep 1; }
+cshift(){ local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
+calt()  { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL $ALT "$k"; sleep 1; }
+alt()   { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $ALT "$k"; sleep 1; }
+key()   { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keyevent "$k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
 line()  { txt "$1"; key enter; }                                  # type and submit
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
