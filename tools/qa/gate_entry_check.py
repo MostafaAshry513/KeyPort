@@ -2094,10 +2094,28 @@ def self_test_counted():
     out = buf.getvalue()
     print(out, end='')
     printed = sum(1 for line in out.splitlines() if ASSERTION_LINE.search(line))
+    # THE FAILURES ARE DERIVED FROM THE LINES TOO, NOT TAKEN FROM THE COUNTER. The counter is incremented by the case and by
+    # anything the case calls, so a case whose own text contains FAIL can be counted as a failure by the branch it is
+    # testing - measured 2026-12-25, when a new case that prints the word FAIL and hands in no verdict made the suite report
+    # "1 of 114 wrong" with every line reading ok. Reading the verdicts off the printed lines is a second opinion that
+    # cannot be fed by the code under test, and the two must agree.
+    # THE VERDICT IS THE TOKEN IN THE VERDICT COLUMN, NOT THE WORD ANYWHERE ON THE LINE. Several case names contain the
+    # word FAIL - "whose ledger carries a FAIL row" - so a search for the word counts a passing case as a failure and the
+    # check reds a green run. What inline_ok prints is two spaces and the verdict, so that is what is counted.
+    printed_fail = sum(1 for line in out.splitlines() if re.match(r'\s{2}(FAIL|WRONG)\b', line))
     m = re.search(r'self-test: (\d+) of (\d+) cases as expected', out)
     if m and int(m.group(2)) != printed:
         print('gate_entry_check self-test: the footer claims %s of %s and %d assertion line(s) printed - an assertion ran '
               'uncounted, which is the defect this wrapper exists to catch' % (m.group(1), m.group(2), printed))
+        return 1
+    if m and printed_fail:
+        print('gate_entry_check self-test: the footer claims every case as expected and %d printed line(s) read FAIL - '
+              'the count is not what the run said' % printed_fail)
+        return 1
+    w = re.search(r'self-test: (\d+) of (\d+) case\(s\) wrong', out)
+    if w and int(w.group(1)) < printed_fail:
+        print('gate_entry_check self-test: the footer claims %s wrong and %d printed line(s) read FAIL - the count is not '
+              'what the run said' % (w.group(1), printed_fail))
         return 1
     return rc
 
