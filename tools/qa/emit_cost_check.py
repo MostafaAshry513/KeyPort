@@ -38,6 +38,47 @@ def emitters(tmpdir):
                                 '--emit-index', os.path.join(tmpdir, 'ROW_INDEX.md')])]
 
 
+# THE CONTROL: A FIXED WORKLOAD MEASURED ON THE SAME BOX AT THE SAME MOMENT. Without it this check cannot tell slow
+# code from a slow machine, and on 2026-12-25 it could not: it redded at 3.75s against an accepted 1.25s on this box and
+# at 3.79s on a clean worktree of a commit nobody had touched. A red that fires on every box that is not the box which
+# accepted the number is a red people route around, and then the check is decoration. The control is arithmetic and
+# string work with no I/O and no subprocess, so it measures the interpreter and the CPU the emitter will also be paying
+# for; the emitter's cost is then read relative to the machine rather than as an absolute claim about it.
+CONTROL_WORK = 400000
+
+
+def control_once():
+    t0 = time.monotonic()
+    s = ''.join('| row %d | %d |\n' % (i, (i * 7919) % 100003) for i in range(CONTROL_WORK))
+    n = len(re.findall(r'\| (\d+) \|', s))
+    return time.monotonic() - t0, n
+
+
+def measure_control(runs=None):
+    """The minimum of RUNS control passes - the same rule as the emitter, so the two are comparable."""
+    runs = RUNS if runs is None else runs
+    best = None
+    for _ in range(runs):
+        dt, _n = control_once()
+        best = dt if best is None else min(best, dt)
+    return best
+
+
+def scaled_budget(base, control_now, control_base):
+    """The accepted duration, widened by how much slower this box is than the box that accepted it.
+
+    NEVER TIGHTENED. A faster box does not make the budget smaller than what was accepted, because the accepted number is
+    a promise about the code made on a known machine: tightening it on a quicker box reds code nobody changed, which is
+    the same noise in the other direction. What this fixes is the case that actually happens - a loaded or slower box -
+    and it says in the line which factor it applied, so a reader can tell a regression from the weather.
+    """
+    if base is None:
+        return None
+    if not control_base or control_base <= 0 or not control_now:
+        return base
+    return base * max(1.0, control_now / control_base)
+
+
 def verdict(measured, base, factor=FACTOR):
     """'ok' when [measured] is within [factor] of the accepted [base], 'red' when it exceeds it, 'no-baseline' when
     nothing has been accepted for this emitter - which is a red too, because an emitter with no accepted duration is
@@ -120,22 +161,34 @@ def main():
             load1 = load5 = load15 = float('nan')
         print('# box load at this measurement: %.2f %.2f %.2f (1/5/15 min); each duration is the minimum of %d runs'
               % (load1, load5, load15, RUNS))
+        ctrl = measure_control()
+        ctrl_base = base.get('control')
+        scale = (max(1.0, ctrl / ctrl_base) if (ctrl_base and ctrl_base > 0 and ctrl) else 1.0)
+        print('control: %.3fs  accepted %s  factor x%.2f%s'
+              % (ctrl, ('%.3fs' % ctrl_base) if ctrl_base else 'none', scale,
+                 '' if ctrl_base else ' - NO CONTROL ACCEPTED, so every duration below is unscaled and cannot tell slow '
+                                      'code from a slow box'))
+        if not ctrl_base:
+            bad = 1
         for name, argv in emitters(td):
             dt, rows, rc, runs = measure(argv)
-            v = verdict(dt, base.get(name))
             was = base.get(name)
-            print('%-16s %6.2fs  %4d rows  accepted %s  %s'
-                  % (name, dt, rows, ('%.2fs' % was) if was is not None else 'none', v.upper()))
+            budget = scaled_budget(was, ctrl, ctrl_base)
+            v = verdict(dt, budget)
+            print('%-16s %6.2fs  %4d rows  accepted %s  budget %s  %s'
+                  % (name, dt, rows, ('%.2fs' % was) if was is not None else 'none',
+                     ('%.2fs' % budget) if budget is not None else 'none', v.upper()))
             print('  samples: %s (minimum %.2fs)' % (', '.join('%.2fs' % r for r in runs), dt))
             if v != 'ok':
                 bad = 1
                 if v == 'no-baseline':
                     print('  no accepted duration for %r: run --accept and say in the commit why' % name)
                 else:
-                    print('  %.2fs is more than %.0fx the accepted %.2fs - a regression, or a slower box that has to be'
-                          ' re-accepted deliberately' % (dt, FACTOR, was))
+                    print('  %.2fs is more than %.0fx the accepted %.2fs scaled to this box (%.2fs at control x%.2f) - a'
+                          ' regression, not a slower box: the control is what says which' % (dt, FACTOR, was, budget, scale))
             lines.append('%s\t%.2f\t%d' % (name, dt, rows))
     if a.accept:
+        lines.append('control\t%.3f\t0' % ctrl)
         open(a.base, 'w').write('\n'.join(lines) + '\n')
         print('accepted: %s' % a.base)
         return 0
@@ -160,6 +213,15 @@ def self_test():
     ck('the 13x that started this', 'red', v(19.84, 0.74))
     ck('an emitter nobody accepted', 'no-baseline', v(1.0, None))
     ck('the sabotage itself is caught', 'red', v(3.1, 1.0))
+    # THE SCALING, ON WORLDS WHOSE ANSWER IS KNOWN. A control that makes the box twice as slow doubles the budget; a
+    # FASTER box does not tighten it, because a faster box reding unchanged code is the same noise in the other
+    # direction. This is the sixth instance of rule 26's family: without it the red cannot be told apart from the weather.
+    ck('a box twice as slow gets twice the budget', 2.50, round(scaled_budget(1.25, 0.80, 0.40), 2))
+    ck('a faster box keeps the accepted budget', 1.25, scaled_budget(1.25, 0.20, 0.40))
+    ck('no accepted control leaves the budget unscaled', 1.25, scaled_budget(1.25, 0.40, None))
+    ck('no accepted duration has no budget', None, scaled_budget(None, 0.40, 0.40))
+    ck('the scaled budget turns a 3x reading green on a 3x box', 'ok', verdict(3.0, scaled_budget(1.25, 1.20, 0.40)))
+    ck('and a reading over the factor red on the box that accepted it', 'red', verdict(3.9, scaled_budget(1.25, 0.40, 0.40)))
     bad = [n for ok, n in cases if not ok]
     for ok, n in cases:
         print('  %s %s' % ('ok  ' if ok else 'FAIL', n))

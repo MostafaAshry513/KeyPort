@@ -552,7 +552,7 @@ defect back in the tree and reading the red - not by writing a fixture that agre
 the same person from the same reading of the same shape agrees with the check by construction: it proves the check runs,
 not that it sees. The two are different questions and only the second one is worth a check.
 
-FIVE IN ONE DAY, 2026-12-25, each green while blind in its own way:
+SIX IN ONE DAY, 2026-12-25, each green while blind in its own way:
 
 - a census that reported 45 sites and had lost one of the two it was built to find, because the pattern required the
   status argument to start with the value and the value sat inside a command substitution;
@@ -561,7 +561,10 @@ FIVE IN ONE DAY, 2026-12-25, each green while blind in its own way:
 - a mutation walk killed at the wall that printed no summary, so 35 subjects measured and 139 measured were both silence;
 - an arity check green on a call that passed a sentence in a slot its emitter never reads, so the row abstained and could
   not say why - and whose first three cuts of the new rule were each green on a tree they had not looked at;
-- a body-drift run whose "new" count nobody could read.
+- a body-drift run whose "new" count nobody could read;
+- an emit-cost ratchet red at 3.75s against an accepted 1.25s on a box that could not say whether the code or the machine
+  was slow - the reading now carries a control measured on the same box at the same moment and the budget is scaled by
+  it, so the same number is a regression on the box that accepted it and the weather on a box three times slower.
 
 A CHECK THAT HAS ONLY EVER BEEN SEEN GREEN IS THE FAMILY. The test is mechanical: introduce the defect the check exists
 for, run the check, and require a red that names the line; then remove it and require the green back. A check whose
