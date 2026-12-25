@@ -124,6 +124,13 @@ CHECKS = [
     ('manual guard', [PY, 'tools/qa/manual_guard.py'], {}),
     ('palette chord check', [PY, 'tools/qa/palette_chord_check.py'], {}),
     ('plain copies check', [PY, 'tools/qa/plain_copies_check.py'], {}),
+    # A DELETED EMITTER COPY MUST BE COMPARED AGAINST WHAT THE LIBRARY CAN REACH, NOT AGAINST ITS BODY TEXT. Two
+    # conversions had to be reverted after they shipped because the copy called something - picker_cell, cell, nosig,
+    # precondition_row - that the shared emitter does not. The check was written to stop the next one and then nothing
+    # named it in a push-triggered job, which wf_lint called out in its own words: a checker nothing runs is the defect
+    # it exists to catch. It judges the range a push would add, and says which range it read.
+    ('copy deletion', [PY, 'tools/qa/copy_deletion_check.py'], {}),
+    ('copy deletion self-test', [PY, 'tools/qa/copy_deletion_check.py', '--self-test'], {}),
     ('row cells check', [PY, 'tools/qa/row_cells_check.py'], {}),
     ('unassigned reads check', [PY, 'tools/qa/unassigned_reads_check.py'], {}),
     ('verdict arg check', [PY, 'tools/qa/verdict_arg_check.py'], {}),

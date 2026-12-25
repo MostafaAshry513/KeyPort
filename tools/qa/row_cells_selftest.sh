@@ -287,6 +287,30 @@ check "a crash in the row's window: NO-SIGNAL, and the crash is in the evidence 
   '[ "$p_crash" = "| V1 | a feature | NO-SIGNAL | NO-SIGNAL: the picker did not open (app alive at row end: yes); a crash was in this row'"'"'s window |" ]'
 check "a crash check with no window: MANUAL and the row says so (row: ${p_nowin:-missing})" \
   'printf "%s" "$p_nowin" | grep -q "the crash check had no log window (the reader was given no window)"'
+# THE DUMP GUARD: A ROW WRITTEN AFTER A CAPTURE THAT FAILED IS NO-SIGNAL, WHATEVER ITS PREDICATE SAID. The pair is the
+# control: the same row with the recorder reporting a good dump keeps the verdict its measurement gave, so the check is
+# shown to be able to fail rather than assumed to.
+gd="$tmp/dumpguard"; mkdir -p "$gd"
+for ok in 0 1; do
+  d="$gd/$ok"; mkdir -p "$d"; : > "$d/results.md"; : > "$d/logcat-full.txt"; : > "$d/last-dump.txt"
+  [ "$ok" = 1 ] || printf 'FAIL\ttv1\tno file written and adb exited 1\n' > "$d/last-dump.txt"
+  cat > "$d/run.sh" <<EOS
+set -u
+OUT="$d"
+. tools/qa/lib/row_cells.inc.sh
+. tools/qa/lib/dump.inc.sh
+adb() { return 0; }; alive() { return 0; }; crashed() { return 1; }; row_window_close() { :; }
+res D1 "a feature" 1 "the pane shows the prompt"
+EOS
+  bash "$d/run.sh" >/dev/null 2>&1
+done
+g_bad=$(grep '^| D1 ' "$gd/0/results.md" | head -1)
+g_ok=$(grep '^| D1 ' "$gd/1/results.md" | head -1)
+check "a row written after a failed capture is NO-SIGNAL and names the dump (row: ${g_bad:-missing})" \
+  'printf "%s" "$g_bad" | grep -q "NO-SIGNAL" && printf "%s" "$g_bad" | grep -q "was never captured (tv1: no file written and adb exited 1)"'
+check "the control: the same row on a good capture keeps its verdict (row: ${g_ok:-missing})" \
+  '[ "$g_ok" = "| D1 | a feature | PASS | the pane shows the prompt |" ]'
+
 # NO alive READER IS NOT A DEATH. `! alive` on a script that never defined it is a command-not-found that returns true, so an
 # unguarded call writes a false death certificate into the cell.
 nd="$pdir/noalive"; mkdir -p "$nd"; : > "$nd/results.md"; : > "$nd/logcat-full.txt"
