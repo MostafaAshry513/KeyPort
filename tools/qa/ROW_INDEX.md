@@ -547,8 +547,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-REFS-ORDER | lsp_refs_rows.sh | 177 | manual | - | - | F14 |
 | F14-REFS-ORDER | lsp_refs_rows.sh | 203 | asserting | - | - | F14 |
 | F14-REFS-STAGED | lsp_refs_rows.sh | 178 | manual | - | - | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 227 | asserting | - | COPIES | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 229 | manual | - | COPIES (proximity) | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 233 | asserting | - | COPIES | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 235 | manual | - | COPIES (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1819 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1823 | manual | - | RDLG | F14 |
 | F14-RENAME | run_f01_f22.sh | 1826 | asserting | - | RDLG | F14 |
