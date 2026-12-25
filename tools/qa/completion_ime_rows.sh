@@ -635,4 +635,41 @@ else
   res ACCEPT-PY-SIG-ROOT "$SIG_SUBJ: the fallback line carries the signature of the project's own module - greet(name, punct=\"!\") - which jedi answers only when it is told the root" "$(printf '%s' "$SIG_LINE" | grep -q 'greet(name' && echo 1 || echo 0)" "fallback line: $SIG_LINE; context: ${SIG_CTX:-none}; accept-py-sig-window.txt accept-py-sig-root.png"
 fi
 
+# ---- ACCEPT-PY-SIG-PATH: A MODULE BESIDE THE FILE, WHICH THE ROOT CANNOT REACH ----
+# ACCEPT-PY-SIG-ROOT above and this row differ in one thing only: where the imported module lives. There it is at the
+# workspace root, and the project root is enough - measured on jedi 0.19.2, path=<tab name> + root answers
+# rootfn(x, y). Here it is beside the file in a SUBFOLDER, and the root is not enough: the same call answers '' with the
+# root and 'helper(a, b=2)' only when jedi is told the file's real path, because the path sets the file's directory and
+# the project adds a sys.path root - two mechanisms, neither one a substitute for the other. So this row fails on a
+# build that passes only the root and on a build that passes only the path it passes today (a tab name), which is why it
+# is a second id and not a second sentence in the first one.
+SGP_SUBJ="a call into a module beside the file, in a subfolder of the project, shows its signature: the case the project root cannot cover and the file's real path can"
+printf 'def helper(a, b=2):\n    return a + b\n' > "$OUT/helper.py"
+printf 'import helper\nhelper.helper(' > "$OUT/pathcase.py"
+adb shell mkdir -p /sdcard/Documents/kpproj/sub >/dev/null 2>&1
+adb push "$OUT/helper.py" /sdcard/Documents/kpproj/sub/helper.py >/dev/null 2>&1
+adb push "$OUT/pathcase.py" /sdcard/Documents/kpproj/sub/pathcase.py >/dev/null 2>&1
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sub >/dev/null 2>&1
+ctrl p; sleep 2; txt "pathcase.py"; sleep 1; key enter; sleep 6
+SGP_STS=$(status sgpopen)
+SGP_OPEN=0
+case "$SGP_STS" in *Python*Ln*) SGP_OPEN=1 ;; esac
+SGP_W0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
+adb shell input keycombination $CTRL $(keycode_of end); sleep 1
+txt "1"; sleep 4
+tail -n +$((SGP_W0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-sig-path-window.txt" 2>/dev/null || : > "$OUT/accept-py-sig-path-window.txt"
+SGP_KP=$(grep -c 'KeyPort' "$OUT/accept-py-sig-path-window.txt" 2>/dev/null || true); SGP_KP=${SGP_KP:-0}
+SGP_CTX=$(grep -o 'sig: line=[0-9]* col=[0-9]* ctx=.*' "$OUT/accept-py-sig-path-window.txt" 2>/dev/null | tail -1)
+SGP_LINE=$(grep -o "sig: jedi fallback sigs='[^']*'" "$OUT/accept-py-sig-path-window.txt" 2>/dev/null | tail -1)
+shot accept-py-sig-path
+if [ "$SGP_OPEN" = 0 ]; then
+  resn ACCEPT-PY-SIG-PATH "$SGP_SUBJ" "sub/pathcase.py did not open as a Python document: status line '${SGP_STS:-none}', so nothing about the bar was measured (the file is at /sdcard/Documents/kpproj/sub/pathcase.py, opened through Ctrl+P by name)"
+elif [ "$SGP_KP" -eq 0 ]; then
+  resn ACCEPT-PY-SIG-PATH "$SGP_SUBJ" "THE WINDOW IS THE FAILURE, NOT THE BAR: accept-py-sig-path-window.txt carries no KeyPort line, so the keystroke did not reach the app or the capture was not the app's"
+elif [ -z "$SGP_LINE" ]; then
+  resn ACCEPT-PY-SIG-PATH "$SGP_SUBJ" "no 'sig: jedi fallback' line in the window, so the bar was answered by a language server or never asked: the last context line reads '${SGP_CTX:-none}', and a server's answer and a caret outside a call both leave the bar empty"
+else
+  res ACCEPT-PY-SIG-PATH "$SGP_SUBJ: the fallback line carries helper(a, b=2), which jedi answers here only when it is told the file's real path - the project root alone answers nothing in this shape" "$(printf '%s' "$SGP_LINE" | grep -q 'helper(a, b=2)' && echo 1 || echo 0)" "fallback line: $SGP_LINE; context: ${SGP_CTX:-none}; accept-py-sig-path-window.txt accept-py-sig-path.png"
+fi
+
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
