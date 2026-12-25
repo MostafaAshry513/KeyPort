@@ -576,20 +576,20 @@ except OSError:
     WALK_LEDGER_DIR = os.path.join(tempfile.gettempdir(), 'qa-walk-ledger')
 
 
-def _ledger_key(path, src):
+def _ledger_key(path, src, tag=''):
     sha = subprocess.run(['git', '-C', QA, 'rev-parse', 'HEAD'],
                          capture_output=True, text=True).stdout.strip()
     import hashlib
     h = hashlib.sha256()
-    h.update((sha + '\0' + os.path.basename(path) + '\0').encode())
+    h.update((sha + '\0' + tag + '\0' + os.path.basename(path) + '\0').encode())
     h.update(src.encode('utf-8', 'replace'))
     return h.hexdigest()[:24]
 
 
-def ledger_load(path, src, total):
+def ledger_load(path, src, total, tag=''):
     """{candidate index: record} for this exact tree and subject, or {} when there is nothing to resume."""
     try:
-        with open(os.path.join(WALK_LEDGER_DIR, _ledger_key(path, src) + '.json')) as f:
+        with open(os.path.join(WALK_LEDGER_DIR, _ledger_key(path, src, tag) + '.json')) as f:
             led = json.load(f)
     except (OSError, ValueError):
         return {}
@@ -599,22 +599,22 @@ def ledger_load(path, src, total):
     return {int(k): v for k, v in done.items() if isinstance(v, dict)}
 
 
-def ledger_put(path, src, total, done):
+def ledger_put(path, src, total, done, tag=''):
     """Record what has been decided so far. Written whole each time, so a kill leaves a readable ledger, not half a line."""
     try:
         os.makedirs(WALK_LEDGER_DIR, exist_ok=True)
-        tmp = os.path.join(WALK_LEDGER_DIR, _ledger_key(path, src) + '.json.tmp')
+        tmp = os.path.join(WALK_LEDGER_DIR, _ledger_key(path, src, tag) + '.json.tmp')
         with open(tmp, 'w') as f:
             json.dump({'total': total, 'done': done}, f)
-        os.replace(tmp, os.path.join(WALK_LEDGER_DIR, _ledger_key(path, src) + '.json'))
+        os.replace(tmp, os.path.join(WALK_LEDGER_DIR, _ledger_key(path, src, tag) + '.json'))
     except OSError:
         pass
 
 
-def ledger_done(path, src):
+def ledger_done(path, src, tag=''):
     """Drop the ledger once every candidate is decided: it exists to be resumed, not to be kept."""
     try:
-        os.remove(os.path.join(WALK_LEDGER_DIR, _ledger_key(path, src) + '.json'))
+        os.remove(os.path.join(WALK_LEDGER_DIR, _ledger_key(path, src, tag) + '.json'))
     except OSError:
         pass
 
@@ -1681,8 +1681,26 @@ def check_helper(kind, path):
             return False, 'no invertible comparison inside the declared helper %s()' % target, None
         stem = os.path.basename(path)[:-3]
         mut = operator_copy(stem, '_hmut_')
+        # A HELPER WALK THAT CANNOT FIT ONE WINDOW RESUMES LIKE THE CASE WALK DOES. A target with twenty-four comparisons
+        # and a five-second fixture is two minutes before the first red, and the red is what proves the fixture reads the
+        # thing it declares - so the candidates already tried green are recorded and the next window starts at the first
+        # one with no record. Keyed by the commit, the subject's bytes and the target's name, so a record can never be
+        # carried into a target or a tree that has moved on.
+        _tag = 'helper:' + target
+        _done = ledger_load(path, src, len(cands), _tag)
+        if _done:
+            print('  resumed  %-33s %d of %d helper candidate(s) from the ledger'
+                  % (os.path.basename(path), len(_done), len(cands)))
         try:
-            for line, seg, mutated in cands:
+            for _ci, (line, seg, mutated) in enumerate(cands, 1):
+                if _ci in _done:
+                    continue
+                # THE BUDGET IS THE SUBJECT'S, NOT THE WALL'S, HERE TOO. A helper walk cut by the wall leaves no reason
+                # behind; cut by its own budget it says how far it got, and the ledger it has already written is what the
+                # next window resumes from.
+                if SUBJECT_DEADLINE and time.time() > SUBJECT_DEADLINE:
+                    return False, ('ran out of its %ds budget after %d of %d helper candidate(s): this subject was not '
+                                   'finished' % (int(SUBJECT_BUDGET_SECONDS), _ci - 1, len(cands))), None
                 with open(mut, 'w') as f:
                     f.write(mutated)
                 landed = open(mut, errors='replace').read()
@@ -1692,7 +1710,11 @@ def check_helper(kind, path):
                 if rc2 != 0:
                     before = src.splitlines()[line - 1].strip()
                     after = landed.splitlines()[line - 1].strip()
+                    ledger_done(path, src, _tag)
                     return True, '', '%s(): line %d %s -> %s' % (target, line, before[:60], after[:60])
+                _done[_ci] = {'kind': 'green'}
+                ledger_put(path, src, len(cands), _done, _tag)
+            ledger_done(path, src, _tag)
             return False, ('breaking %s() at any of %d site(s) left the subject green: the fixture is not reading what it '
                            'claims' % (target, len(cands))), None
         finally:
@@ -1716,7 +1738,21 @@ def check_helper(kind, path):
         # so a helper written in the ordinary form could not be broken by this harness at all and its subject was reported
         # as "not reading what it claims" when the truth was that the operator was invisible. Space-delimited so an
         # assignment (X=$Y) and a pattern (case ... in a=b) are not mistaken for a comparison.
-        for m in re.finditer(r'(==|!=| = | != | -eq | -ne | -lt | -gt | -le | -ge )', original):
+        # THE SAME LEDGER FOR THE SHELL SIDE. Its candidates are the comparisons in the declared target, and a fixture
+        # whose red lands late pays for every one before it at the fixture's own cost - the case that made QA's helper
+        # shard unreachable. What has been tried green is recorded, so the next window starts where this one stopped.
+        _cands = list(re.finditer(r'(==|!=| = | != | -eq | -ne | -lt | -gt | -le | -ge )', original))
+        _tag = 'helper:' + target
+        _done = ledger_load(path, original, len(_cands), _tag)
+        if _done:
+            print('  resumed  %-33s %d of %d helper candidate(s) from the ledger'
+                  % (os.path.basename(path), len(_done), len(_cands)))
+        for _ci, m in enumerate(_cands, 1):
+            if _ci in _done:
+                continue
+            if SUBJECT_DEADLINE and time.time() > SUBJECT_DEADLINE:
+                return False, ('ran out of its %ds budget after %d of %d helper candidate(s): this subject was not '
+                               'finished' % (int(SUBJECT_BUDGET_SECONDS), _ci - 1, len(_cands))), None
             new = {'==': '!=', '!=': '==', ' = ': ' != ', ' != ': ' = ', ' -eq ': ' -ne ', ' -ne ': ' -eq ',
                    ' -lt ': ' -ge ', ' -gt ': ' -le ', ' -le ': ' -gt ', ' -ge ': ' -lt '}[m.group(1)]
             mutated = original[:m.start()] + new + original[m.end():]
@@ -1727,7 +1763,10 @@ def check_helper(kind, path):
             rc2, _ = run(['bash', subject_path], cwd=wt or None)
             if rc2 != 0:
                 line = original[:m.start()].count('\n') + 1
+                ledger_done(path, original, _tag)
                 return True, '', '%s: line %d %s -> %s' % (target, line, m.group(1).strip(), new.strip())
+            _done[_ci] = {'kind': 'green'}
+            ledger_put(path, original, len(_cands), _done, _tag)
         # WHAT THIS MESSAGE MAY AND MAY NOT SAY. It reports what the operator did: it found nothing to flip in the declared
         # target, so it never ran the subject against a semantic break. "The fixture is not reading what it claims" is a
         # conclusion it cannot reach - on 2026-12-14 a subject reported this way turned out to read its target correctly
