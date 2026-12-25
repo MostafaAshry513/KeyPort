@@ -18,6 +18,8 @@ USAGE
     exit 0 when the file has a measured row (nothing written), 1 when it did not (row written), 2 when there is no file
 """
 import argparse
+import os
+import re
 import sys
 
 MARK = 'GATE-REFUSAL'
@@ -36,6 +38,46 @@ def data_rows(text):
             continue
         out.append(s)
     return out
+
+
+def judge_wiring(root='.'):
+    """The verdict a push can reach about this checker: the gate still calls it, and its row still cannot be counted.
+
+    WHY THIS IS A MODE AND NOT A SELF-TEST. wf_lint refuses to call a checker judged when its only push route is
+    --self-test, for a reason it writes down: a self-test proves the fixtures red, and a checker whose only route is its
+    own self-test can be red for months and stop nothing. This checker's real input is a CI ledger, which a push does
+    not have - so what a push CAN judge is the two things that made its refusal invisible in the first place: that the
+    gate step still calls it, and that the row it writes is still not mistakable for a measured one. If either moves,
+    the refusal goes back to living only in the log and nobody finds out.
+    """
+    bad = []
+    wf = os.path.join(root, '.github', 'workflows', 'qa-multi.yml')
+    if not os.path.isfile(wf):
+        bad.append('%s is not in the tree, so nothing calls this checker on a run' % wf)
+    elif 'row_gate_refusal.py' not in open(wf, errors='ignore').read():
+        bad.append('%s no longer calls row_gate_refusal.py, so a ledger with no row is refused in the log only' % wf)
+    ac = os.path.join(root, 'tools', 'qa', 'aggregate_counts.py')
+    if not os.path.isfile(ac):
+        bad.append('%s is not in the tree, so nothing here can say whether REFUSED is countable' % ac)
+    else:
+        m = re.search(r'ROW_DERIVED\s*=\s*\[([^\]]*)\]', open(ac, errors='ignore').read())
+        if not m:
+            bad.append('aggregate_counts.py no longer declares ROW_DERIVED, so the set of counted verdicts cannot be read')
+        elif VERDICT in m.group(1):
+            bad.append('%s is now in aggregate_counts ROW_DERIVED, so a refusal row would be counted as a measured verdict'
+                       % VERDICT)
+    for dirpath, _dirs, names in os.walk(os.path.join(root, 'tools', 'qa')):
+        for n in names:
+            if not n.endswith('.sh'):
+                continue
+            p = os.path.join(dirpath, n)
+            if MARK in open(p, errors='ignore').read():
+                bad.append('%s declares %s, the id this checker writes for a ledger that measured nothing'
+                           % (os.path.relpath(p, root), MARK))
+    for b in bad:
+        print('::error file=tools/qa/row_gate_refusal.py::%s' % b)
+    print('row gate refusal wiring: %s' % ('clean' if not bad else '%d problem(s)' % len(bad)))
+    return 0 if not bad else 1
 
 
 def main(argv):
@@ -111,4 +153,8 @@ def self_test():
 
 
 if __name__ == '__main__':
-    sys.exit(self_test() if '--self-test' in sys.argv else main(sys.argv))
+    if '--self-test' in sys.argv:
+        sys.exit(self_test())
+    if '--judge-wiring' in sys.argv:
+        sys.exit(judge_wiring())
+    sys.exit(main(sys.argv))
