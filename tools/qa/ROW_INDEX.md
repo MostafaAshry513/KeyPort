@@ -180,16 +180,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | APPLET-CORE | term_applets_rows.sh | 78 | asserting | - | - | F06 |
 | APPLET-HASH | term_applets_rows.sh | 87 | asserting | - | - | F06 |
 | APPLET-TEXT | term_applets_rows.sh | 82 | asserting | - | - | F06 |
-| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 303 | manual | - | - | - |
-| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 305 | asserting | - | BD3 | - |
+| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 304 | manual | - | - | - |
+| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 306 | asserting | - | BD3 | - |
 | AR-CARET-LAND | arabic_ime_rows.sh | 246 | manual | - | - | - |
 | AR-CARET-LAND | arabic_ime_rows.sh | 251 | manual | - | - | - |
-| AR-CARET-LAND | arabic_ime_rows.sh | 270 | manual | - | - | - |
-| AR-CARET-LAND | arabic_ime_rows.sh | 272 | asserting | - | ARX | - |
+| AR-CARET-LAND | arabic_ime_rows.sh | 271 | manual | - | - | - |
+| AR-CARET-LAND | arabic_ime_rows.sh | 273 | asserting | - | ARX | - |
 | AR-FIXTURE | arabic_ime_rows.sh | 182 | asserting | - | ARDEV | - |
-| AR-LAND-VIS | arabic_ime_rows.sh | 315 | manual | - | ARS | - |
-| AR-SAVE-ARABIC | arabic_ime_rows.sh | 312 | asserting | - | ARS | - |
-| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 316 | manual | - | ARS | - |
+| AR-LAND-VIS | arabic_ime_rows.sh | 316 | manual | - | ARS | - |
+| AR-SAVE-ARABIC | arabic_ime_rows.sh | 313 | asserting | - | ARS | - |
+| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 317 | manual | - | ARS | - |
 | ASP-ESC-GUARD | stack_restore_rows.sh | 327 | manual | - | - | F17b |
 | ASP-ESC-GUARD | stack_restore_rows.sh | 329 | asserting | - | - | F17b |
 | ASP-FILE | stack_restore_rows.sh | 347 | manual | - | PYN2 (proximity) | F17b |
