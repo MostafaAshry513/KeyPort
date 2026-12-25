@@ -61,6 +61,23 @@ status_node() { texts "$1" | grep -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 editor_lang() { status_node "$1" | sed -E 's/[[:space:]]*Ln [0-9]+, Col.*$//'; }
 tap_text() { local xy; xy=$(text_attrs_tap "$OUT/$1.xml" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 tapt() { dump "$1" >/dev/null 2>&1; tap_text "$1" "$2"; }
+# THE RIGHT EDGE OF A NODE, by its exact text. A presence grep cannot see a column that is drawn past the right edge of
+# the screen, and that is exactly the failure this reader exists for: prints the right edge in pixels, or "none".
+right_edge() { # xml word
+  python3 - "$1" "$2" <<'PYX'
+import html, re, sys
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+x = open(sys.argv[1], errors='ignore').read()
+want = sys.argv[2]
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    t = re.search(r' text="([^"]*)"', n)
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if t and b and html.unescape(t.group(1)) == want:
+        print(b.group(3)); sys.exit(0)
+print("none")
+PYX
+}
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
@@ -71,6 +88,10 @@ fresh
 # position on a document that never fills a screen.
 printf '# Heading\n- item one\n\n    code line\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n[link](https://x.io)\n' > "$OUT/f16.md"
 { printf '# Long\n\n'; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24; do printf '## section %s\n\n' "$i"; done; } > "$OUT/f16long.md"
+# THE TABLE FIXTURE has four columns with a distinct word in each. Every cell used to be a fixed 110dp wide, so on a
+# phone the fourth column lay past the pane's right edge and nothing could scroll to it: the author's fourth column was
+# unreadable. Four words, four columns, one row, so the row below can name which one left the screen.
+printf '# Table\n\n| alpha | bravo | charlie | delta |\n| --- | --- | --- | --- |\n| one | two | three | four |\n' > "$OUT/f16table.md"
 # THE ANCHOR FIXTURE has a table of contents at the top and its target twenty sections down, with a paragraph under each
 # heading so the two cannot both be on one screen. A jump that does nothing and a jump that works are therefore told
 # apart by what is on screen afterwards, not by whether the pane moved at all.
@@ -78,11 +99,12 @@ printf '# Heading\n- item one\n\n    code line\n\n| a | b |\n| --- | --- |\n| 1 
   for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24; do
     printf '## section %s\n\nbody of section %s, one line of prose so the heading above it is not the whole screen.\n\n' "$i" "$i"
   done; } > "$OUT/f16anchor.md"
-echo "== fixtures on the host:"; ls -l "$OUT/f16.md" "$OUT/f16long.md" "$OUT/f16anchor.md" 2>&1
+echo "== fixtures on the host:"; ls -l "$OUT/f16.md" "$OUT/f16long.md" "$OUT/f16anchor.md" "$OUT/f16table.md" 2>&1
 adb shell mkdir -p /sdcard/Documents/kpproj
 adb push "$OUT/f16.md" /sdcard/Documents/kpproj/f16.md >/dev/null
 adb push "$OUT/f16long.md" /sdcard/Documents/kpproj/f16long.md >/dev/null
 adb push "$OUT/f16anchor.md" /sdcard/Documents/kpproj/f16anchor.md >/dev/null
+adb push "$OUT/f16table.md" /sdcard/Documents/kpproj/f16table.md >/dev/null
 DEV_MD=$(adb shell "wc -c < /sdcard/Documents/kpproj/f16.md 2>/dev/null" | tr -dc '0-9'); DEV_MD=${DEV_MD:-0}
 DEV_LONG=$(adb shell "wc -c < /sdcard/Documents/kpproj/f16long.md 2>/dev/null" | tr -dc '0-9'); DEV_LONG=${DEV_LONG:-0}
 res F16-PREVIEW-FIXTURE "precondition, read from the device: f16.md is $DEV_MD bytes there and f16long.md is $DEV_LONG, so the rows below have a file to open" $([ "$DEV_MD" -gt 0 ] && [ "$DEV_LONG" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "see the ls output in this run's log"
@@ -205,6 +227,30 @@ A_AFTER_TOP1=$(grep -o 'text="[^"]*section 1"' "$OUT/f16-anchor-after.xml" | wc 
 A_AFTER_RAW=$(grep -o 'text="[^"]*# Contents' "$OUT/f16-anchor-after.xml" | wc -l)
 res F16-PREVIEW-ANCHOR "a link to a heading in the same document moves the pane to that heading: before the tap the pane is at the top ('section 1' on screen $A_TOP1, no 'section 2x' heading $A_LATE, the link's own node $A_LINK) and after tapping it at ($A_XY) a heading from section 20-24 is on screen ($A_AFTER_LATE) and 'section 1' is gone ($A_AFTER_TOP1). The pane stayed open - the raw '# Contents' line is still absent from the dump ($A_AFTER_RAW, expect 0), so this is a jump inside the pane and not Esc back to the editor" $([ "$A_TOP1" -ge 1 ] && [ "$A_LATE" -eq 0 ] && [ "$A_LINK" -ge 1 ] && [ "$A_AFTER_LATE" -ge 1 ] && [ "$A_AFTER_TOP1" -eq 0 ] && [ "$A_AFTER_RAW" -eq 0 ] && echo 1 || echo 0) "before: f16-anchor-top.png; after the tap: f16-anchor-after.png"
 fi
+fi
+
+# A TABLE WIDER THAN THE PANE. Every cell was a fixed 110dp wide (MdPreviewView.kt's TableRow), so a four-column table
+# was 440dp inside a pane 32dp narrower than the screen: the fourth column lay past the right edge with nothing to
+# scroll to it, and the author's fourth column could not be read at all. The fixture's four columns carry four distinct
+# words, and the cell reads each word's right edge against the screen width, in order, so a build that clips the last
+# column fails on either half - the word missing from the dump, or present with an edge past the screen. The ordering is
+# a control: four numbers that came from one node cannot be strictly increasing.
+TABW=0; open_md 'f16table\.md' 'charlie' && TABW=1
+LANG_TAB=$(editor_lang ed)
+if [ "$TABW" != 1 ] || [ "$LANG_TAB" != "Markdown" ]; then
+  resn F16-PREVIEW-TABLE-WIDTH "a four-column table is readable inside the pane" "f16table.md did not open as a markdown buffer (opened=$TABW, status line '$LANG_TAB'), so no pane was measured. Not a product finding - see F16-PREVIEW-FIXTURE and F16-PREVIEW-FILE"
+else
+cshift v; sleep 4; shot f16-table; texts f16-table >/dev/null
+SW=$(adb shell wm size | grep -o -E '[0-9]+x[0-9]+' | head -1 | cut -dx -f1); SW=${SW:-0}
+RA=$(right_edge "$OUT/f16-table.xml" alpha); RB=$(right_edge "$OUT/f16-table.xml" bravo)
+RC=$(right_edge "$OUT/f16-table.xml" charlie); RD=$(right_edge "$OUT/f16-table.xml" delta)
+BODY=$(grep -o -E 'text="(one|two|three|four)"' "$OUT/f16-table.xml" | wc -l)
+NUM=1; for v in "$RA" "$RB" "$RC" "$RD" "$SW"; do case "$v" in ''|*[!0-9]*) NUM=0;; esac; done
+ORDER=0
+if [ "$NUM" = 1 ] && [ "$RA" -lt "$RB" ] && [ "$RB" -lt "$RC" ] && [ "$RC" -lt "$RD" ]; then ORDER=1; fi
+FIT=0
+if [ "$NUM" = 1 ] && [ "$RD" -le "$SW" ]; then FIT=1; fi
+res F16-PREVIEW-TABLE-WIDTH "a four-column table is readable inside the pane: the header's four words are on screen and strictly left to right (alpha $RA, bravo $RB, charlie $RC, delta $RD) and every one ends at or before the screen edge ($SW wide, fit=$FIT), with the four body cells drawn too ($BODY of one/two/three/four). A build that gives each cell a fixed 110dp width puts 'delta' past the edge or drops it from the dump; the ordering control fails if the four numbers came from one node, and the body count fails if the table drew only its header" $([ "$ORDER" = 1 ] && [ "$FIT" = 1 ] && [ "$BODY" -ge 4 ] && echo 1 || echo 0) "see f16-table.png; right edges: alpha=$RA bravo=$RB charlie=$RC delta=$RD screen=$SW"
 fi
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
