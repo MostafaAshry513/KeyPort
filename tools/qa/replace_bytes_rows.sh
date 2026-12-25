@@ -186,8 +186,16 @@ cshift h; sleep 2; shot r09-crlf-find; txt "hello"; key enter; sleep 2; txt "HOL
 key enter; sleep 5; shot r09-crlf-applied
 pull crlf.py crlf-after.py
 EX=$(cmp -s "$OUT/crlf-expect.py" "$OUT/crlf-after.py" && echo 1 || echo 0)
-NL=$(wc -l < "$OUT/crlf-after.py" | tr -d ' '); CR=$(grep -c $'\r$' "$OUT/crlf-after.py" 2>/dev/null || echo 0)
+NL=$(wc -l < "$OUT/crlf-after.py" 2>/dev/null | tr -d ' '); CR=$(grep -c $'\r$' "$OUT/crlf-after.py" 2>/dev/null || true)
+# THE LINE COUNT AND THE CRLF COUNT DECIDE THIS ROW, AND A FAILED PULL MAKES THEM EQUAL: `wc -l` on a file that is not
+# there writes nothing and `grep -c ... || echo 0` writes 0, so `[ "$NL" = "$CR" ]` compared two failures and the row
+# passed on them. Measured on this tree 2026-12-25.
+R09READ=1; [ -f "$OUT/crlf-after.py" ] && [ -n "$NL" ] && [ -n "$CR" ] || R09READ=0
+if [ "$R09READ" = 0 ]; then
+  resn R09-BYTES-CRLF "a replace on a CRLF file changes the token and nothing else: the file on disk is byte-for-byte the original with hello->HOLA applied" "the pulled crlf-after.py is not on disk or gave no line count (lines='$NL', CRLF='$CR'), so there is no file to compare bytes with: no verdict"
+else
 res R09-BYTES-CRLF "a replace on a CRLF file changes the token and nothing else: the file on disk is byte-for-byte the original with hello->HOLA applied (opened as the fixture: $B expect 1; bytes match the expected file: $EX expect 1; lines $NL, of them CRLF $CR expect equal, so no line ending was rewritten)" $([ "$B" = 1 ] && [ "$EX" = 1 ] && [ "$NL" = "$CR" ] && echo 1 || echo 0) "cmp of the pulled file against the original and against the expected transform; r09-crlf-open.png r09-crlf-find.png r09-crlf-plan.png r09-crlf-applied.png"
+fi
 
 # ===== R09-NOMATCH =====
 tapt g '^ *nomatch\.py$'; sleep 4; shot r09-nm-open

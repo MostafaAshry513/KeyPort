@@ -19,10 +19,30 @@
 # SPACE_DEV are the same shape - `wc -c` over adb with 2>/dev/null, then ${X:-0}, then a verdict that reads the
 # number. Both are markdown-lane rows written after this baseline was first recorded, so they are recorded here with
 # their date and their reason rather than fixed inside this patch, which owns neither row.
+# RECORDED, NOT FIXED - markdown lane. f16_preview_rows.sh:244 reads the device file's byte count over adb with
+# 2>/dev/null and defaults it with ${DEV_IB:-0}, and :254 reads that number in the verdict. The row is theirs to fix.
+# RECORDED, NOT FIXED - markdown lane. md_image_rows.sh:202 is the same shape for 'shot two.png' and :203 reads it.
+# RECORDED, NOT FIXED - the markdown lane's fixture rows, five sites, all the same shape and all with the same reason:
+# the file they read is written by the same row into its own $OUT and a precondition above them has already gone
+# NO-SIGNAL when it is missing or empty (md_image_rows.sh:122, md_snippet_rows.sh:132, md_task_rows.sh:67). So the
+# dropped status cannot become a product fact - what it would turn into is "the fixture lost this line" when the truth
+# was "the read failed", and for a file the row itself wrote and already proved non-empty that case cannot arise.
+# Recorded rather than rewritten because the fix belongs to the rows' own precondition block, which is theirs.
+# md_image_rows.sh:147 - ESC_NAME, `grep -c` for the escaped name, read at :151 into the fixture's FIX_WHY.
+# md_snippet_rows.sh:150 - PK_HOST, the host byte count, read at :156 against the device copy.
+# md_snippet_rows.sh:151 - TAIL_LINE, the tail line the end guard compares against, read at :156.
+# md_task_rows.sh:83 - MD_HOST, the host byte count, read at :89 against the device copy.
+# md_task_rows.sh:84 - BOX_LINE, the checked item the box rows read, read at :89.
+#
+# 2026-12-25, RE-DERIVED ON THE TIP IT HAS TO LIVE ON. The list is 55 keys here, not the 58 the change was argued with: the
+# check's rules are the same, the tree is not. Five lines left because the same pass showed them to be an evidence
+# sentence, a value only named in one, or a read whose own status is kept; twenty-three are new because the old test looked
+# for the bare `$X` and could not match `${X:-0}`, the form the docstring has always named, and because a status argument
+# that opens with a command substitution was never examined at all. The number is the check's output on this tree, not a
+# target - a baseline adjusted to reach an agreed figure is the thing this file exists to prevent.
+#
 anr_stall_cell.sh|CELL_REPLAY_DUMPS|a numeric comparison
 anr_stall_cell.sh|ondump|a numeric comparison
-completion_ime_rows.sh|NM|a verdict call
-completion_ime_rows.sh|PYT_N|a verdict call
 dump_selftest.sh|n|a numeric comparison
 f16_preview_rows.sh|DEV_LONG|a verdict call
 f16_preview_rows.sh|DEV_MD|a verdict call
@@ -43,31 +63,34 @@ parse_notice_rows.sh|fcount|a numeric comparison
 paste_rows.sh|n|a numeric comparison
 problems_rows.sh|fcount|a numeric comparison
 pty_rows.sh|TOY2|a verdict call
-qa_touch.sh|V|a verdict call
-r12_rows.sh|R_CALL|a verdict call
 rotate_rows.sh|after|a numeric comparison
 rotate_rows.sh|before|a numeric comparison
 run_f01_f22.sh|RFCH|a verdict call
-run_f01_f22.sh|ns|a verdict call
 symbol_rows.sh|fcount|a numeric comparison
 tablet_rows.sh|ANY|a verdict call
-term_chords_rows.sh|DELTA|a verdict call
 ux1_rows.sh|UX1_N|a verdict call
-# RECORDED, NOT FIXED - markdown lane. f16_preview_rows.sh:244 reads the device file's byte count over adb with
-# 2>/dev/null and defaults it with ${DEV_IB:-0}, and :254 reads that number in the verdict. The row is theirs to fix.
 f16_preview_rows.sh|DEV_IB|a verdict call
-# RECORDED, NOT FIXED - markdown lane. md_image_rows.sh:202 is the same shape for 'shot two.png' and :203 reads it.
 md_image_rows.sh|SPACE_DEV|a verdict call
-
-# RECORDED, NOT FIXED - the markdown lane's fixture rows, five sites, all the same shape and all with the same reason:
-# the file they read is written by the same row into its own $OUT and a precondition above them has already gone
-# NO-SIGNAL when it is missing or empty (md_image_rows.sh:122, md_snippet_rows.sh:132, md_task_rows.sh:67). So the
-# dropped status cannot become a product fact - what it would turn into is "the fixture lost this line" when the truth
-# was "the read failed", and for a file the row itself wrote and already proved non-empty that case cannot arise.
-# Recorded rather than rewritten because the fix belongs to the rows' own precondition block, which is theirs.
-# md_image_rows.sh:147 - ESC_NAME, `grep -c` for the escaped name, read at :151 into the fixture's FIX_WHY.
-# md_snippet_rows.sh:150 - PK_HOST, the host byte count, read at :156 against the device copy.
-# md_snippet_rows.sh:151 - TAIL_LINE, the tail line the end guard compares against, read at :156.
-# md_task_rows.sh:83 - MD_HOST, the host byte count, read at :89 against the device copy.
-# md_task_rows.sh:84 - BOX_LINE, the checked item the box rows read, read at :89.
 md_image_rows.sh|ESC_NAME|a numeric comparison
+#
+# Added by the widened rules on the re-derived tree, with what a failed read turns each one into.
+bracket_rows.sh|CH|a numeric comparison| the channel=ready count from the logcat decides CH_OK; a logcat that was not written reads as 0 and the row says the channel never became ready
+caret_rows.sh|WN0|a numeric comparison| the palette's "Don't show this again" node count gates the row; a dump that was not written reads as 0
+completion_ime_rows.sh|PYT_KP|a numeric comparison| the line count of the throttle window decides whether the burst was throttled; a window file that was not written reads as 0
+debug_rows.sh|A|a numeric comparison| the paused-at-line count from dbg9a decides the row; a dump that was not written reads as 0
+debug_rows.sh|C|a numeric comparison| the paused-at-line count from dbg9c decides the row; a dump that was not written reads as 0
+debug_rows.sh|L0|a numeric comparison| the SSH-open count from the logcat is the baseline the loop compares against; a logcat that was not written reads as 0
+debug_rows.sh|L1|a numeric comparison| the SSH-open count from the logcat decides whether the shell opened; a logcat that was not written reads as 0
+debug_rows.sh|N0|a numeric comparison| the pdb.notdebug count before the keystroke; a logcat that was not written reads as 0, which the row then compares against
+debug_rows.sh|N1|a numeric comparison| the pdb.notdebug count after the keystroke decides ok; a logcat that was not written reads as 0 and the row says the debugger never attached
+lsp_highlight_rows.sh|rows|a numeric comparison| the row count of results.md decides the NO-SIGNAL precondition; a results.md that was not written reads as 0 rows
+lsp_refs_rows.sh|rows|a numeric comparison| the row count of results.md decides the NO-SIGNAL precondition; a results.md that was not written reads as 0 rows
+lsp_rename_cross_rows.sh|SELN|a numeric comparison| the selection count built from $ROWS decides the precondition; an empty $ROWS reads as 0
+lsp_rename_cross_rows.sh|rows|a numeric comparison| the row count of results.md decides the NO-SIGNAL precondition; a results.md that was not written reads as 0 rows
+lsp_typedef_rows.sh|rows|a numeric comparison| the row count of results.md decides the NO-SIGNAL precondition; a results.md that was not written reads as 0 rows
+paste_rows.sh|NEB|a numeric comparison| the untitled-tab count decides the F01-LASTTAB verdict; a dump that was not written reads as 0, which is the clean case
+qa_touch.sh|B2P|a numeric comparison| GREY: the terminal border-pixel count decides the TT2 precondition; a failed read becomes 9, which writes NO-SIGNAL rather than a product verdict, so it cannot red the app - it can only lose a pass
+qa_touch.sh|P3|a numeric comparison| GREY: the third press's border count decides NAV1; a failed read becomes 0 and the row reds as if focus never cycled back
+r12_rows.sh|F1|a numeric comparison| the indented-line count on the server file decides R12-FORMAT; a file that was not pulled reads as 0
+run_f01_f22.sh|FBF|a numeric comparison| the floor-form count from the find bar decides R01B-FIND-FLOOR; a cell that was not read reads as 0
+run_f01_f22.sh|SSHREC|a numeric comparison| the sshd auth count decides F06-SSH; an sshd log that was not written reads as 0 and the row says the session was never authorised

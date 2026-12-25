@@ -349,7 +349,15 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
     else TWICE=no; D2=$D1; SM2=$SM; fi
     R_OLD=$(grep -c 'twice' /home/qa/c.ts 2>/dev/null || true); R_NEW=$(grep -c 'function sum2' /home/qa/c.ts 2>/dev/null || true)
     R_CALL=$(grep -c 'sum2(3)' /home/qa/c.ts 2>/dev/null || true)
+    # THE THREE COUNTS DECIDE THIS ROW, SO THE FILE HAS TO HAVE BEEN READ. `grep -c` on a server file that is not there
+    # writes nothing, and every test below defaults an empty count to the number that fails the row: a save that never
+    # landed and a file this run never saw would print the same red. Measured on this tree 2026-12-25 (R_OLD, R_NEW).
+    R12SRV=1; [ -f /home/qa/c.ts ] && [ -n "$R_OLD" ] && [ -n "$R_NEW" ] && [ -n "$R_CALL" ] || R12SRV=0
+    if [ "$R12SRV" = 0 ]; then
+      resn R12-RENAME "F2 on twice(3) in c.ts, rename to sum2: the server file holds the renamed function" 0 "the server file /home/qa/c.ts is not there to read, or the greps came back empty (old='$R_OLD' new='$R_NEW' call='$R_CALL'): the counts this row judges with are counts of nothing, so no verdict"
+    else
     res R12-RENAME "F2 on twice(3) in c.ts, rename to sum2: the tab goes dirty (dirty tabs=$DR, expect >=1) -> Ctrl+S (second press=$TWICE, dirty after=$D2, expect 0): the file on the server holds function sum2 ($R_NEW) and sum2(3) ($R_CALL), no 'twice' left (count ${R_OLD:-?}). Toasts, evidence only: rename='$RM' (seen=$RN) save='$SM2'" $([ "${DR:-0}" -ge 1 ] && [ "${D2:-1}" = 0 ] && [ "${R_NEW:-0}" -ge 1 ] && [ "${R_CALL:-0}" -ge 1 ] && [ "${R_OLD:-1}" = 0 ] && echo 1 || echo 0) "see r12-rename.png; server tail: $(tail -3 /home/qa/c.ts | tr '\n' '|')"
+    fi
   fi
 
   # ===== R12-DIAG and R12-HOVER: moved here from lsp_rows.sh, which is gone with its baseline line =====
