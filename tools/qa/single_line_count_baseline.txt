@@ -1,32 +1,32 @@
 # A count that can never be anything else is not a measurement.
 # findings: grep -c (a LINE count) against an .xml dump (a single line). Correct: grep -o PAT | wc -l
 # total 175 across 29 file(s); rewrite only downwards, or when a row lands.
-accept_rows.sh 1
-caret_rows.sh 12
-debug_rows.sh 6
-diff_frames.sh 1
-fling_probe.sh 2
-gap_rows.sh 16
-lib/count.inc.sh 1
-lib/dump.inc.sh 1
-pal_rail_rows.sh 4
-pty_rows.sh 2
-qa_features.sh 6
-qa_guest2.sh 1
-qa_touch.sh 26
-r04_rows.sh 1
-r07_rows.sh 5
-r12_rows.sh 3
-r15a_rows.sh 6
-restore_enc_rows.sh 12
-rotate_rows.sh 2
-run_f01_f22.sh 34
-split_rows.sh 2
-stack_restore_rows.sh 16
-term_probe_rows.sh 1
-tree_rows.sh 3
-ts_rows.sh 1
-ts_settings_popup.sh 3
-ux1_rows.sh 4
-ux2_rows.sh 2
-viewer_fit.sh 1
+accept_rows.sh 1 db736b959121
+caret_rows.sh 12 41f7f36fee2c
+debug_rows.sh 6 6454b21af5b2
+diff_frames.sh 1 f5bca65dcfb2
+fling_probe.sh 2 b3857990a694
+gap_rows.sh 16 eeef133bc21b
+lib/count.inc.sh 1 312acd14f3af
+lib/dump.inc.sh 1 7c7de85bc3c7
+pal_rail_rows.sh 4 7bcabde3205d
+pty_rows.sh 2 601092f6df99
+qa_features.sh 6 927a1d10959e
+qa_guest2.sh 1 d2c15d83048d
+qa_touch.sh 26 7dd19f39de87
+r04_rows.sh 1 130ecce6aa73
+r07_rows.sh 5 1f6d75b7b85e
+r12_rows.sh 3 4e09a9258960
+r15a_rows.sh 6 7b815d70e23f
+restore_enc_rows.sh 12 3de5b61cf023
+rotate_rows.sh 2 37b686fc2ece
+run_f01_f22.sh 34 230616b46ba8
+split_rows.sh 2 8164c84db30a
+stack_restore_rows.sh 16 772fa5c46612
+term_probe_rows.sh 1 6ff5d6567267
+tree_rows.sh 3 5f366b057be1
+ts_rows.sh 1 db736b959121
+ts_settings_popup.sh 3 893dfb85f247
+ux1_rows.sh 4 e4c6f28e459d
+ux2_rows.sh 2 11b6959fefe4
+viewer_fit.sh 1 b6ece4ff7a92
