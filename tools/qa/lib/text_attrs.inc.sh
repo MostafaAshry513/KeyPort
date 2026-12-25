@@ -17,6 +17,8 @@
 # THE SIDECAR IS THE CELL'S EVIDENCE. <dump>.textsrc.txt records the mode, how many lines came from each attribute, how many
 # nodes carried both, and every disagreement, so a cell can say which attribute its text came from instead of implying it.
 
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/text_attrs_reader.inc.sh"   # text_attrs_nodes/center: the node reader, with no writers in it
+
 text_attrs_read() { # xml sidecar [text|both]
   python3 - "$1" "$2" "${3:-both}" <<'PYX'
 # A NODE'S ATTRIBUTES CAN CONTAIN '>' AND USUALLY DO: a terminal screen holds shell redirects, so `<node [^>]*>` stops
@@ -228,39 +230,7 @@ PYX
 # so lost every node whose text or content-desc held a '>'. A node written whole is not a pattern: the boundary is the
 # library's, and the caller keeps what is its own, which attribute it reads and what it computes from it. A file and not
 # stdout because the callers' readers are heredocs, and a heredoc has already taken stdin.
-text_attrs_nodes() { # xml outfile : one complete node per line, written to outfile
-  python3 - "$1" "$2" <<'PYX'
-import re, sys
-NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
-x = open(sys.argv[1], errors='ignore').read()
-with open(sys.argv[2], 'w') as f:
-    for m in re.finditer(NODE, x):
-        f.write(m.group(0) + '\n')
-PYX
-}
 
-text_attrs_center() { # xml python-regex : "x y" of the first node whose text or content-desc matches
-  python3 - "$1" "$2" <<'PYX'
-import html, re, sys
-NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
-x = open(sys.argv[1], errors='ignore').read()
-pat = re.compile(sys.argv[2])
-for m in re.finditer(NODE, x):
-    n = m.group(0)
-    tm = re.search(r' text="([^"]*)"', n); dm = re.search(r'content-desc="([^"]*)"', n)
-    t = html.unescape(tm.group(1)) if tm else ''
-    d = html.unescape(dm.group(1)) if dm else ''
-    if not (pat.search(t) or pat.search(d)):
-        continue
-    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
-    if not b:
-        continue
-    a = [int(g) for g in b.groups()]
-    print('%d %d' % ((a[0] + a[2]) // 2, (a[1] + a[3]) // 2))
-    sys.exit(0)
-sys.exit(1)
-PYX
-}
 
 # A ROW THAT READS THE PANE SAYS SO WHEN THE PANE PUBLISHED NOTHING. The pane is a canvas-backed view whose text arrives
 # through its accessibility node, so an empty read is a fact about the node and not a verdict about the app: written as a
