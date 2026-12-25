@@ -410,7 +410,22 @@ jobs:
               # share a fixture directory with a row that rewrites files underneath it.
               'clobber': ['clobber_rows.sh'],
           }
+          # THE NIGHTLY TAKES ITS TURN BY DATE, NOT AT RANDOM AND NOT ALWAYS THE SAME GROUP. The scheduled run has no group
+          # input, and it used to be pinned to 'sftp': a group that carries the rows no gate runs, which is why it was chosen,
+          # but a nightly that only ever runs one group measures one group forever. A random pick is not the fix either -
+          # two groups can come up twice before a third comes up once, and a failure cannot be re-run to see the same thing.
+          # The date is the one input a scheduled run has that everybody can reproduce: the day of the year, modulo the
+          # number of groups, walking the table in its own order. A night is therefore a function of its date, and the
+          # groups take turns. The count and the order come from GROUPS itself, so adding a group cannot leave a stale list
+          # here, and the rotation names its pick on stderr so the run says which turn it took.
           g=os.environ.get('GROUP','none')
+          if os.environ.get('SCHEDULED','').strip().lower() == 'true' and g in ('', 'none'):
+              import datetime
+              _keys = list(GROUPS)
+              _day = datetime.date.today().timetuple().tm_yday
+              g = _keys[(_day - 1) % len(_keys)]
+              sys.stderr.write('nightly rotation: %s is day %d of the year, so this run is turn %d of %d and runs group %r\n'
+                               % (datetime.date.today().isoformat(), _day, (_day - 1) % len(_keys) + 1, len(_keys), g))
           if g != 'none':
               if g not in GROUPS:
                   sys.exit('unknown group %r, known: %s' % (g, ' '.join(sorted(GROUPS))))
@@ -432,8 +447,10 @@ jobs:
           PYM
         env:
           SCRIPTS: ${{ inputs.scripts }}
-          # A SCHEDULED RUN HAS NO GROUP INPUT, and the group it wants is the one that carries the rows no gate runs.
-          GROUP: ${{ github.event_name == 'schedule' && 'sftp' || inputs.group }}
+          # A SCHEDULED RUN HAS NO GROUP INPUT. It names its turn from the date, in the step's own python, where the group
+          # table lives - so the rotation cannot drift from the table it rotates over, and a dispatch keeps naming a group.
+          GROUP: ${{ inputs.group }}
+          SCHEDULED: ${{ github.event_name == 'schedule' }}
 
   rows:
     needs: [build-guard, prep]
