@@ -45,6 +45,14 @@ keycode_of() { # final key of a chord -> the keyevent code, or nothing
     left) printf '21' ;;
     right) printf '22' ;;
     home) printf '122' ;;
+    # THREE NAMES THE PRIVATE COPIES IN ROW SCRIPTS ALREADY USE AND THE LIBRARY NEVER LEARNED, so a file that
+    # sources this library instead of carrying its own map would send nothing for them. The numbers are the copies'
+    # own, and each carries its Android constant because a bare digit is a claim nobody can check.
+    fdel) printf '112' ;;      # KEYCODE_FORWARD_DEL
+    pagedown) printf '93' ;;   # KEYCODE_PAGE_DOWN
+    rb) printf '72' ;;         # KEYCODE_RIGHT_BRACKET
+    lbracket) printf '71' ;;   # KEYCODE_LEFT_BRACKET
+    rbracket) printf '72' ;;   # KEYCODE_RIGHT_BRACKET, the same key as rb under the name run_f01_f22.sh uses
     slash) printf '76' ;;
     grave|backtick) printf '68' ;;
     minus) printf '69' ;;

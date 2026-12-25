@@ -309,6 +309,15 @@ CHECKS = [
     # table by name, refuses a new bare literal, and reads a `*)` arm that is not the last arm of its case block - the
     # shape that made a caret assertion I wrote unable to fire.
     ('keycode check', [PY, 'tools/qa/keycode_check.py'], {}),
+    # THE MAP AND THE CALL SITES HAVE TO AGREE, IN BOTH DIRECTIONS. 979baa7b gave keycode_of home, left and right;
+    # a0bd6f6a rewrote the same function to add shift and ctrl and dropped those three arms, and every check stayed
+    # green until a row pressed Right, adb received an empty word, exited 255 and the leg refused before any cell ran.
+    # A map that loses a name reds nothing on its own. This compares the names call sites pass against the names the
+    # map answers - by asking keycode_of itself rather than re-implementing its arms - prints the reverse direction,
+    # and reds any file that declares a private declare -A K unless keymap_set_exemptions.txt names it with a reason.
+    # RED AT THIS COMMIT BY DESIGN: 38 private maps remain, and their conversions are their own patches.
+    ('keymap set check', [PY, 'tools/qa/keymap_set_check.py'], {}),
+    ('keymap set check self-test', [PY, 'tools/qa/keymap_set_check.py', '--selftest'], {}),
     # A PATCH CUT ON AN UNLANDED BASE IS NOT A PATCH, IT IS A DEPENDENCY NOBODY WROTE DOWN. Four patches tonight were cut
     # on a tree carrying a commit main did not have; each applied cleanly where it was cut and failed at someone else's
     # desk, and the failure was invisible until it reached another person. The base is not remembered, it is read from

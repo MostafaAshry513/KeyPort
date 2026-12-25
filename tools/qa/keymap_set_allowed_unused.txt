@@ -1,0 +1,15 @@
+# Names the map answers that no call site passes, one per line, with the reason. This is the mirror of a missing
+# name: a map that has grown an arm nobody presses is the a0bd6f6a failure with the sign flipped, so it has to be
+# declared rather than assumed harmless.
+0            # the digits 0 and 3-9 exist because the map is a table; rows press Ctrl+1 and Ctrl+2 only
+3
+4
+5
+6
+7
+8
+9
+backtick     # the same key as grave, which call sites pass; the alias is kept for a chord written either way
+plus         # call sites pass the literal '+' and keycode_of answers it as its own arm; the word form is unused
+q            # not pressed by any row today
+u            # not pressed by any row today
