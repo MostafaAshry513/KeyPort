@@ -44,6 +44,19 @@ logcap() { # -> the capture's text, or nothing; logcap_why() is the sentence a r
 refs_line() { # $1 = log text -> the last "op=refs" line, or nothing
   printf '%s\n' "$1" | grep -o 'op=refs[^"]*' | tail -1
 }
+# A READER THAT CANNOT TELL "NO ANSWER TO MY REQUEST" FROM "THE PREVIOUS REQUEST'S ANSWER" JUDGES THE WRONG LINE, and
+# F14-REFS-NONE did exactly that on 2026-12-25: the second chord produced no op=refs line, the reader took the last one in
+# the capture - CROSS's line, from the first chord - and the cell failed while quoting an answer to a different question.
+# The capture is one growing stream, so "the last line" is only this request's answer when this request wrote one. The
+# count is taken BEFORE each chord and the answer is the first line AFTER it; when there is none the cell says so and
+# quotes the last line only to name which request it belonged to.
+refs_count() { # $1 = log text -> how many op=refs lines it holds
+  printf '%s\n' "$1" | grep -c -o 'op=refs[^"]*' || true
+}
+refs_after() { # $1 = log text, $2 = the count seen before this chord -> the first op=refs line after it, or nothing
+  local n=${2:-0}
+  printf '%s\n' "$1" | grep -o 'op=refs[^"]*' | sed -n "$((n + 1))p"
+}
 refs_field() { # $1 = the op=refs line, $2 = result|line|col|word|n|files|copies -> value or nothing
   local l=$1 f=$2
   [ -n "$l" ] || return 0
@@ -108,6 +121,13 @@ selftest() {
   _case 'a non-empty answer fails NONE'         '! judge_none "$L_OK"'
   _case 'no line at all fails NONE'             '! judge_none ""'
   _case 'a copy is counted'                     '[ "$(refs_field "$L_COPY" copies)" = 1 ]'
+  _case 'a stale answer is not this one'      '[ -z "$(refs_after "$L_OK" 1)" ]'
+  # THE READER RETURNS THE op=refs FRAGMENT, NOT THE WHOLE LOG LINE - the same shape refs_line has always had - so the
+  # case asserts the fragment's own content rather than the line it was cut from.
+  _case 'a new answer is read after the chord'    '[ "$(refs_after "$(printf "%s\n%s" "$L_OK" "$L_EMPTY")" 1 | grep -c "result=empty")" = 1 ]'
+  _case 'the count before a chord is its history' '[ "$(refs_count "$(printf "%s\n%s" "$L_OK" "$L_EMPTY")")" = 2 ]'
+  _case 'the caret line is read as line, not l'   '[ "$(refs_field "op=refs result=ok caret0=12:5 word=helper n=3 files=1" line)" = 12 ]'
+  _case 'and the field that never existed is empty' '[ -z "$(refs_field "op=refs result=ok caret0=12:5" l)" ]'
   _case 'the caret is read from caret0'         '[ "$(refs_field "$L_SAME" line)" = 12 ] && [ "$(refs_field "$L_SAME" col)" = 5 ]'
   _case 'the counts are read from inside detail=' '[ "$(refs_field "$L_OK" n)" = 3 ] && [ "$(refs_field "$L_OK" files)" = 2 ]'
   local T; T=$(mktemp -d)
@@ -264,11 +284,12 @@ fi
 # THE CARET GOES TO THE FIRST CALL, line 6, column 5 ('greet' in 'x = greet("a")').
 for i in 1 2 3 4 5 6; do key down; done
 for i in 1 2 3 4; do key right; done
+REFS_BEFORE1=$(refs_count "$(logcap)")   # how many answers the capture held before this chord
 adb_input "shift f12" input keycombination "$(keycode_checked shift)" "$(keycode_checked f12)"   # the app's own Find References chord
 sleep 4
 
 LOG=$(logcap)
-LINE=$(refs_line "$LOG")
+LINE=$(refs_after "$LOG" "$REFS_BEFORE1")
 STATE1=$(op_state refs "$OUT/logcat-full.txt")
 OK1=0; judge_cross "$LINE" && OK1=1
 WHY1=$(first_failure \
@@ -292,13 +313,16 @@ adb_input "ctrl o" input keycombination "$(keycode_checked ctrl)" "$(keycode_che
 sleep 2
 openfile lib.py || true
 key down; key right; key right; key right; key right; key right
+REFS_BEFORE2=$(refs_count "$(logcap)")   # how many answers the capture held before this chord
 adb_input "shift f12" input keycombination "$(keycode_checked shift)" "$(keycode_checked f12)"
 sleep 4
-LINE2=$(refs_line "$(logcap | tail -200)")
+LOG2=$(logcap)
+LINE2=$(refs_after "$LOG2" "$REFS_BEFORE2")
+STALE2=$(refs_line "$LOG2")   # quoted only as the reason a missing line is missing, never judged
 STATE2=$(op_state refs "$OUT/logcat-full.txt")
 OK2=0; judge_none "$LINE2" && OK2=1
 WHY2=$(first_failure \
-  "the app logged no references answer for the unused name (no 'op=refs' line after the second chord)" "$([ -n "$LINE2" ] && echo 1 || echo 0)" \
+  "the app logged no references answer for the unused name: no 'op=refs' line was written after this chord (the capture held ${REFS_BEFORE2:-?} before it, and the last one in it is '${STALE2:-none}' - an answer to an earlier request, which this cell does not judge)" "$([ -n "$LINE2" ] && echo 1 || echo 0)" \
   "the answer was not empty for a name nothing calls (op=refs: '${LINE2:-nothing}')" "$([ "$(refs_field "$LINE2" result)" = empty ] && echo 1 || echo 0)" \
   "the answer carried locations for a name nothing calls (op=refs: '${LINE2:-nothing}')" "$([ "$(refs_field "$LINE2" n)" = 0 ] && echo 1 || echo 0)")
 res F14-REFS-NONE "a name nothing calls answers no references: on greet()'s own definition the app answered empty with 0 locations, where a search that returns everything answers with something" "$OK2" "the app's own op=refs line for the unused name; the request state read from the capture was '${STATE2}'${WHY2:+; FIRST FAILURE: $WHY2}"
@@ -311,14 +335,17 @@ sleep 2
 openfile app.py || true
 for i in 1 2 3 4 5 6 7 8 9 10 11; do key down; done
 for i in 1 2 3 4; do key right; done
+REFS_BEFORE3=$(refs_count "$(logcap)")   # how many answers the capture held before this chord
 adb_input "shift f12" input keycombination "$(keycode_checked shift)" "$(keycode_checked f12)"
 sleep 4
-LINE4=$(refs_line "$(logcap | tail -200)")
+LOG4=$(logcap)
+LINE4=$(refs_after "$LOG4" "$REFS_BEFORE3")
+STALE4=$(refs_line "$LOG4")   # quoted only as the reason a missing line is missing, never judged
 STATE4=$(op_state refs "$OUT/logcat-full.txt")
 OK4=0; judge_same "$LINE4" 12 && OK4=1
 WHY4=$(first_failure \
-  "the app logged no references answer for the same-file name (no 'op=refs' line after the chord)" "$([ -n "$LINE4" ] && echo 1 || echo 0)" \
-  "the request did not come from line 12, so the caret was not on the second call and the answer is about something else (op=refs: '${LINE4:-nothing}')" "$([ "$(refs_field "$LINE4" l)" = 12 ] && echo 1 || echo 0)" \
+  "the app logged no references answer for the same-file name: no 'op=refs' line was written after this chord (the capture held ${REFS_BEFORE3:-?} before it, and the last one in it is '${STALE4:-none}' - an earlier request's answer)" "$([ -n "$LINE4" ] && echo 1 || echo 0)" \
+  "the request did not come from line 12, so the caret was not on the second call and the answer is about something else (op=refs: '${LINE4:-nothing}')" "$([ "$(refs_field "$LINE4" line)" = 12 ] && echo 1 || echo 0)" \
   "the answer was not ok (op=refs: '${LINE4:-nothing}')" "$([ "$(refs_field "$LINE4" result)" = ok ] && echo 1 || echo 0)" \
   "the count was not 3 for a name defined once and called twice in the same file (op=refs: '${LINE4:-nothing}')" "$([ "$(refs_field "$LINE4" n)" = 3 ] && echo 1 || echo 0)" \
   "the answer named more than one file, so it listed something the name is not used in (op=refs: '${LINE4:-nothing}')" "$([ "$(refs_field "$LINE4" files)" = 1 ] && echo 1 || echo 0)")
