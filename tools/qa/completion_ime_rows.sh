@@ -205,7 +205,7 @@ fi
 # ACCEPT-NEG: undefined name with IME up at EOF: no popup, Enter is a plain newline, the a. line is untouched.
 adb shell input keycombination $CTRL 123; sleep 1; key enter; key a; adb shell input keyevent 56; sleep 2; shot ime-neg-before; LB=$(stlnr inb)
 adb shell input keyevent 66; sleep 1.2; shot ime-neg-after; LA=$(status ina)
-res ACCEPT-NEG "IME up, EOF, a. (undefined, expect NO popup in ime-neg-before.png) -> Enter: plain newline (status '$LA', expect Ln $((LB+1)), Col 1), a. line intact" $(echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && echo 1 || echo 0) "see ime-neg-before.png ime-neg-after.png"
+res ACCEPT-NEG "IME up, EOF, a. (undefined: nothing to complete) -> Enter is a plain newline (status '$LA', expect Ln $((LB+1)), Col 1) and the a. line is intact. WHETHER A POPUP WAS ON SCREEN IS NOT ASSERTED HERE: the completion list is in NO accessibility window at all (CompletionA11yProbeTest walks UiAutomation.getWindows() and finds its label in none of them, 25 Dec), so no dump can read it; ime-neg-before.png is the frame a person reads and the row does not claim the absence" $(echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && echo 1 || echo 0) "see ime-neg-before.png ime-neg-after.png"
 
 # ACCEPT-FLIP-KEYS: Enter/Esc/Tab once each through the flipped popup at EOF with the IME up.
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; key down; sleep 0.6; shot ime-flip-down; LB=$(stlnr ifd)

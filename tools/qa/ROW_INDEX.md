@@ -1734,24 +1734,24 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERMSCROLL-UP | term_scroll_rows.sh | 95 | asserting | - | - | F06 |
 | TREE | run_f01_f22.sh | 2411 | manual | - | TREE_ROW | F03 |
 | TREE | run_f01_f22.sh | 2441 | asserting | - | P5 | F03 |
-| TS-COMPLETE | ts_rows.sh | 197 | manual | - | - | - |
-| TS-COMPLETE | ts_rows.sh | 199 | asserting | - | RHIT | - |
-| TS-COMPLETE | ts_rows.sh | 201 | asserting | - | RHIT (proximity) | - |
-| TS-COMPLETE-FAST | ts_rows.sh | 164 | asserting | - | - | - |
-| TS-DIAG | ts_rows.sh | 135 | asserting | - | - | - |
-| TS-HOVER | ts_rows.sh | 142 | asserting | - | - | - |
+| TS-COMPLETE | ts_rows.sh | 208 | manual | - | - | - |
+| TS-COMPLETE | ts_rows.sh | 210 | asserting | - | RHIT | - |
+| TS-COMPLETE | ts_rows.sh | 212 | asserting | - | RHIT (proximity) | - |
+| TS-COMPLETE-FAST | ts_rows.sh | 175 | asserting | - | - | - |
+| TS-DIAG | ts_rows.sh | 146 | asserting | - | - | - |
+| TS-HOVER | ts_rows.sh | 153 | asserting | - | - | - |
 | TS-INSTALL | accept_rows.sh | 140 | asserting | - | - | R02 |
-| TS-INSTALL | ts_rows.sh | 126 | asserting | - | - | R02 |
-| TS-RESTART | ts_rows.sh | 212 | asserting | - | RHIT (proximity) | - |
-| TS-RESTART-COMPLETE | ts_rows.sh | 217 | asserting | - | RHIT (proximity) | - |
+| TS-INSTALL | ts_rows.sh | 137 | asserting | - | - | R02 |
+| TS-RESTART | ts_rows.sh | 223 | asserting | - | RHIT (proximity) | - |
+| TS-RESTART-COMPLETE | ts_rows.sh | 228 | asserting | - | RHIT (proximity) | - |
 | TSPRE | accept_rows.sh | 132 | asserting | - | - | R02 |
-| TSPRE | ts_rows.sh | 118 | asserting | - | - | R02 |
-| TSS-ESC-TAB | ts_settings_popup.sh | 160 | asserting | - | - | - |
-| TSS-FILE | ts_settings_popup.sh | 166 | asserting | - | - | - |
+| TSPRE | ts_rows.sh | 129 | asserting | - | - | R02 |
+| TSS-ESC-TAB | ts_settings_popup.sh | 184 | asserting | - | - | - |
+| TSS-FILE | ts_settings_popup.sh | 190 | asserting | - | - | - |
 | TSS-INSTALL | ts_settings_popup.sh | 122 | asserting | - | - | - |
 | TSS-PRE | ts_settings_popup.sh | 114 | asserting | - | - | - |
 | TSS-WARMUP | ts_settings_popup.sh | 129 | asserting | - | - | - |
-| TSS-WARMUP | ts_settings_popup.sh | 168 | asserting | - | - | - |
+| TSS-WARMUP | ts_settings_popup.sh | 192 | asserting | - | - | - |
 | TSW-AFTER | terminal_switch_control.sh | 170 | asserting | - | - | F06 |
 | TSW-BEFORE | terminal_switch_control.sh | 141 | asserting | - | - | F06 |
 | TSW-SWITCH | terminal_switch_control.sh | 157 | asserting | - | - | F06 |

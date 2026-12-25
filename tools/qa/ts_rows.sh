@@ -45,8 +45,19 @@ tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl
 want_open()  { tree_open || { ctrl b; sleep 1; }; return 0; }
 want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
-# 1 when the completion popup lists a member of foo's object literal. The buffer is ONE node holding the whole file, so
-# its own "alpha: 1" cannot match this: only a popup row is a short node that starts with the member name.
+# 1 when a DUMP carries a row of the completion popup listing a member of foo's object literal. The buffer is ONE node
+# holding the whole file, so its own "alpha: 1" cannot match this: only a popup row is a short node that starts with the
+# member name.
+# A 0 FROM THIS IS NOT "THE PRODUCT SHOWED NOTHING", and nothing may print it as if it were. The completion popup is a
+# NON-FOCUSABLE PopupWindow (EditorPopupWindow:91, shown with showAtLocation and never setFocusable - that is what lets
+# you keep typing while the list is up), and `uiautomator dump` reads the ACTIVE window only, so an application-panel
+# window that is never active is not in the file whatever it contains. Measured on dc796334 on 25 Dec: a dump taken 2 s
+# after the dot carried no popup node while the app logged popup-show showing=true for the same moment.
+# THAT IS A PROPERTY OF THE TOOL, NOT OF THE PRODUCT: the popup's rows are real TextViews in an application-panel window
+# and TalkBack traverses those, which is how it reads a Spinner's dropdown. So this function answers "did the active-window
+# dump carry the popup", and a row that needs to know whether the popup was up reads the app's own lines
+# (lib/popup_items.inc.sh) - or, once a probe settles it, the windows list rather than the active-window dump. Nothing may
+# conclude from a 0 here that the popup is unannounceable or that the product is at fault.
 popup_up(){ texts "$1" >/dev/null 2>&1; grep -qE 'text="alpha[^"]{0,20}"' "$OUT/$1.xml"; }
 alive() { adb shell pidof $PKG >/dev/null; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
@@ -159,7 +170,7 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
     adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; sleep 2
     PU2=0; popup_up tcf2pop && PU2=1
     adb shell input keyevent 66; sleep 1.2; LAD=$(status tcf2)
-    FASTD="; retry with 2 s: popup $([ "$PU2" = 1 ] && echo 'listed alpha' || echo absent), Enter then read '${LAD:-none}'"
+    FASTD="; retry with 2 s: the dump $([ "$PU2" = 1 ] && echo 'carried the popup list' || echo 'did not carry the popup, which is not a statement about the product - the completion list is in no accessibility window at all, so no dump can read it'), Enter then read '${LAD:-none}'"
   fi
   res TS-COMPLETE-FAST "foo. typed, Enter 0.3 s after the dot (before the 800 ms diagnostics tick, no Ctrl+Space retrigger): the popup was up and committed alpha (status '$LA', expect Col 10; a plain newline would read Col 1)$FASTD; app log: ${ALOG:-no completion line in logcat}" $(echo "$LA" | grep -q 'Col 10' && echo 1 || echo 0) "see ts-completion-fast.png (the line after the commit)"
   # TS-COMPLETE: same position after the lint tick, explicit Ctrl+Space
@@ -192,7 +203,7 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   adb shell input keyevent 111; sleep 1
   RRAW=$(printf '%s' "$BLOG" | grep -o 'raw=[0-9]*' | cut -d= -f2)
   RHIT=$(printf '%s' "$BLOG" | grep -o 'prefixHits=[0-9]*' | cut -d= -f2)
-  POPR="popup dump $([ "$PU" = 1 ] && echo 'saw the list' || echo 'missed it, so ts-completion.png is the frame at that moment')"
+  POPR="popup: the dump $([ "$PU" = 1 ] && echo 'carried the list' || echo 'does not carry it - the completion list is in NO accessibility window at all (CompletionA11yProbeTest walks UiAutomation.getWindows() and its own label is in none of them, 25 Dec), so no dump and no window walk can read it, and this is not evidence about the product'), and ts-completion.png is the frame at that moment"
   if [ -z "$BLOG" ]; then
     resn TS-COMPLETE "fresh line, foo., past the lint tick, Ctrl+Space offers the members -> Enter commits alpha (expect Col 10; a plain newline would read Col 1)" "the app logged no completion line for this position (KeyPortLsp, RemoteCompletion.kt:61), so this row cannot say what Ctrl+Space offered; status after Enter '${LB:-none}'; $POPR; a symbol typed in this session answers hover: $([ "$SY" = 1 ] && echo yes || echo no)"
   elif [ "${RRAW:-0}" -eq 0 ] || [ "${RHIT:-0}" -eq 0 ]; then

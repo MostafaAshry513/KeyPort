@@ -149,15 +149,39 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   adb shell input keycombination $SHIFT 22; sleep 0.4; adb shell input keycombination $SHIFT 22; sleep 0.4; adb shell input keycombination $SHIFT 22; sleep 0.4
   SB=$(texts tesb | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+( \([0-9]+ selected\))?')
   adb shell input keyevent 111; sleep 1; SA=$(texts tesa | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+( \([0-9]+ selected\))?')
+  # THE POPUP HALF IS READ FROM THE APP'S OWN LINES, NOT FROM A DUMP, and the reason is measured rather than assumed. The
+  # popup is a non-focusable PopupWindow (EditorPopupWindow:91, showAtLocation, never setFocusable), and the further
+  # question was whether a window WALK could read it where the active-window dump cannot. It cannot: CompletionA11yProbeTest
+  # walks UiAutomation.getWindows() on dc796334 and the list's own label is in none of them, so the list is in no
+  # accessibility window at all and a screen reader has nothing to announce. That is a product gap, not an instrument
+  # limit, and the fix is a semantics mirror in the app's window with a live region naming the count and the selection -
+  # until it lands, no dump and no window walk can read the list, and a row that needs to read it says NO-SIGNAL naming
+  # that limit rather than reading the popup directly.
+  # So a dump can only ever answer "the active-window dump did not carry the popup", and the
+  # old gate (`E0 -ge 1` on an alpha node) could never pass on a build where the popup works - a red that was the
+  # instrument's blindness. The gate is now the same carrier ACCEPT-POPUP-ITEMS uses: `popup-pos ... items=N` with N >= 1
+  # before Esc, and a `popup-hide` line after it. The alpha-node counts stay as printed evidence, named as a dump read.
+  # THE WINDOWS BELOW ARE LINE RANGES IN ONE FILE, so that file has to be there before any of them is read: with no
+  # log, EL0 is 0 and every "since line 0" count reads the whole history as if it had just happened, which is a
+  # verdict about the product drawn from an absent artifact. A row that cannot read its own window is NO-SIGNAL.
+  [ -s "$OUT/logcat-full.txt" ] || { echo "NO-SIGNAL TSS-ESC-TAB: $OUT/logcat-full.txt is absent or empty, so no popup-pos/popup-hide window can be read"; return 1; }
+  EL0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
   type_foo; sleep 8; shot tsstesc-before; texts tsstesc-before >/dev/null
   EB=$(stln tsstesc-before); SM=$(status tsstesc-before); E0=$(grep -c 'text="alpha"' "$OUT/tsstesc-before.xml")
+  E0L=$(tail -n +$((EL0 + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'popup-pos .*items=[1-9]')
+  EL1=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
   adb shell input keyevent 111; sleep 1; texts tsstesc-closed >/dev/null
   E1=$(grep -c 'text="alpha"' "$OUT/tsstesc-closed.xml"); SN=$(status tsstesc-closed)
+  E1L=$(tail -n +$((EL1 + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'popup-hide')
   adb shell input keyevent 66; sleep 1.2; EE=$(status tsstesc-enter)
+  # THE TAB CONTROL IS A LOG LINE TOO, for the same reason: a dump-based "no member up" is true of every screen, so it could
+  # never fail. This one can - a member list at this position would print a popup-pos line with items >= 1.
+  TL0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
   TB=$(stln tsstesc-enter); key f; key o; key o; key period; key z; key z; sleep 4; shot tssttab-before; texts tssttab-before >/dev/null
   T0=$(grep -c 'text="alpha"' "$OUT/tssttab-before.xml")
+  T0L=$(tail -n +$((TL0 + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'popup-pos .*items=[1-9]')
   adb shell input keyevent 61; sleep 1.2; TA=$(status tssttab-after)
-  res TSS-ESC-TAB "Esc: selection cleared ('$SB' -> '$SA', no 'selected' after); with the popup up (alpha nodes $E0) Esc closes it ($E1) with the caret unmoved ('$SM' -> '$SN') and the Enter after it a plain newline ('$EE', expect Ln $((EB+1)), Col 1); Tab: with no member up (alpha nodes $T0) it indents instead of accepting ('$TA', expect Ln $TB, Col 8-14); nothing committed - TSS-FILE proves the file" $( [ "$E0" -ge 1 ] && [ "$E1" -eq 0 ] && [ "$SM" = "$SN" ] && echo "$EE" | grep -q "Ln $((EB+1)), Col 1" && echo "$SB" | grep -q 'selected' && ! echo "$SA" | grep -q 'selected' && [ "$T0" -eq 0 ] && echo "$TA" | grep -qE "Ln $TB, Col ([8-9]|1[0-4])" && echo 1 || echo 0 ) "see tesb.xml tesa.xml tsstesc-before.png tsstesc-closed.png tssttab-before.png"
+  res TSS-ESC-TAB "Esc: selection cleared ('$SB' -> '$SA', no 'selected' after); with the popup up (popup-pos items>=1 lines $E0L before Esc) Esc closes it (popup-hide lines after it $E1L) with the caret unmoved ('$SM' -> '$SN') and the Enter after it a plain newline ('$EE', expect Ln $((EB+1)), Col 1); Tab: with no member up at that position (popup-pos items>=1 lines $T0L) it indents instead of accepting ('$TA', expect Ln $TB, Col 8-14); nothing committed - TSS-FILE proves the file. The alpha-node counts ($E0 before Esc, $E1 after, $T0 before Tab) are a DUMP read and are printed as evidence only: the popup is a non-focusable PopupWindow and uiautomator dump reads the active window only" $( [ "$E0L" -ge 1 ] && [ "$E1L" -ge 1 ] && [ "$SM" = "$SN" ] && echo "$EE" | grep -q "Ln $((EB+1)), Col 1" && echo "$SB" | grep -q 'selected' && ! echo "$SA" | grep -q 'selected' && [ "$T0L" -eq 0 ] && echo "$TA" | grep -qE "Ln $TB, Col ([8-9]|1[0-4])" && echo 1 || echo 0 ) "see tesb.xml tesa.xml tsstesc-before.png tsstesc-closed.png tssttab-before.png"
 
   adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
   FA=$(grep -c '^foo\.alpha$' /home/qa/foo.ts)
