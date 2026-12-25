@@ -18,5 +18,5 @@
 # An entry is added when a mutation's own meaning is "this construct is gone", not for every patch: a mutation that changes
 # behaviour on three lines is not claiming those three lines were the only ones of their kind.
 
-logtag-off.patch | Log\.[a-z]\("KeyPort" |
+rule:logtag | (Log\.[a-z]\(")KeyPort(") |
 pdb-route-off.patch | KEYCODE_F10 -> "n" | app/src/main/kotlin

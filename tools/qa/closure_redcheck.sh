@@ -63,7 +63,7 @@ S0="Ln 2, Col 5"; S1="Ln 2, Col 6"; S2="Ln 2, Col 7"
 ok=0; [ -n "$S0" ] && [ "$S1" != "$S0" ] && [ "$S2" = "$S0" ] && ok=1; row "F18 mutated build (wrong target)" FAIL $ok
 ok=0; [ -n "$S0" ] && [ "$S1" != "$S0" ] && ok=1;                    row "  pre-fix row, same observation" PASS $ok
 
-echo "F21 KeyPort tag - mutation: logtag-off.patch retags Log.*(\"KeyPort\") to KPort in 9 files"
+echo "F21 KeyPort tag - mutation: the logtag rule retags Log.*(\"KeyPort\") to KPort across the tree"
 drift 'logwait "KeyPort : python: runtime ready" 60'
 L=$(mktemp); printf 'I/KeyPort : python: runtime ready\n' > "$L"
 ok=0; grep -q "KeyPort : python: runtime ready" "$L" && ok=1; row "F21 correct build" PASS $ok

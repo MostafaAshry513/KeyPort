@@ -13,8 +13,8 @@
 # the same comparison had moved to :394 on one tree and :434 on the next, because manual_guard.py grew between them.
 # So any commit that shifts lines in manual_guard.py moves this entry in the SAME commit; the harness prints the new
 # line when it notices, and its wording is the instruction - move the entry, do not take it out. Same shape as
-# tools/qa/mutations/logtag-off.patch, which needs a re-cut for the same reason: a line-keyed artefact goes stale
-# under an edit that never mentions it.
+# the logtag mutation, which used to need a re-cut for the same reason - a line-keyed artefact goes stale under an edit
+# that never mentions it - and is a rewrite rule now for exactly that reason (tools/qa/mutation_rules.txt).
 manual_guard.py:461 fp=b173fb82   (line-keyed, not fingerprint-keyed: this file carries 'SP10' in found twice - at the
                                         print below and in the `ok = ok and` line after it - so a fingerprint names both)
                                     The flip lands inside a print's label - 'ok' if 'SP10' in found else 'FAIL' - and the verdict is the

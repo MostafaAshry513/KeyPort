@@ -282,6 +282,10 @@ TARGETS = {
     # The guard is the predicate the fixtures judge: breaking it reports a guarded site as a finding, which the
     # 'guarded_by_s' fixture refuses. One call per reading it sees, so no fixed count is claimed.
     'verdict_reading_guard_check.py': ('_guarded', 0),
+    # rule_mutation's subject is the two refusals: "a rule that matched nothing" and "a restore with no state" are both
+    # inverted comparisons, and either one flipped makes the self-test report a clean run over a mutation that changed
+    # nothing. apply_rule is the function that carries them.
+    'rule_mutation.py':             ('apply_rule', 0),
     # The past-date test is the whole check: inverted, a future date reads as passed and the fixture reds.
     'review_date_check.py':         ('passed', 0),
     # scan() has no invertible comparison; reads() is the reading the check is, and it flips.

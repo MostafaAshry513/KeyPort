@@ -34,6 +34,10 @@ ROWS = re.compile(r'^rows:(.*)$')
 BASELINE = os.path.join(HERE, 'mutation_patch_baseline.txt')
 
 
+sys.path.insert(0, HERE)
+import rule_mutation as rm  # one parser for the rule declarations, not a second copy
+
+
 def named_ids(spec):
     """The row ids a named-form expect states, in order. Raises ValueError on a form it cannot read."""
     m = ROWS.match(spec)
@@ -50,7 +54,7 @@ def named_ids(spec):
     return out
 
 
-def check(entries, exists, declared, applies=None):
+def check(entries, exists, declared, applies=None, rules=None):
     """Defects as sentences. exists(path)->bool, declared(script)->set of ids that script declares,
     applies(path)->None when the patch still applies to this tree, or the reason it does not."""
     bad = []
@@ -59,7 +63,13 @@ def check(entries, exists, declared, applies=None):
         if not exists(s):
             bad.append('%s names a script that is not in the tree' % leg)
             continue
-        if p and not exists(p):
+        # A MUTATION FIELD IS A SPEC: rule:<name> or patch:<path>, and a bare path is a patch, so the 48 entries written
+        # before rules existed mean what they always meant. A rule is not a file, so the two checks below - is it in the
+        # tree, does it still apply - are the patch's, and the rule's own two are in rule_defects().
+        if p.startswith('rule:'):
+            if p[5:] not in (rules or {}):
+                bad.append('%s names mutation rule %r, which mutation_rules.txt does not declare' % (leg, p[5:]))
+        elif p and not exists(p):
             bad.append('%s names a mutation patch that is not in the tree' % leg)
         elif p and applies is not None:
             # A PATCH IN THE TREE IS NOT A PATCH THAT APPLIES. bracket-off-target.patch sat in tools/qa/mutations
@@ -82,6 +92,36 @@ def check(entries, exists, declared, applies=None):
                 continue
             if rid not in have:
                 bad.append('%s names %s, which %s does not declare' % (leg, rid, s))
+    return bad
+
+
+def rule_defects(rules, entries):
+    """The two requirements a declared rule must satisfy, both mandatory and neither exemptible.
+
+    1. its pattern still matches at least one line under its root - a rule about a construct that has left the tree is a
+       stale claim, and a stale claim that passes is the silence this whole file exists to end;
+    2. at least one leg applies it - a rule no leg applies is a mutation nobody runs, which is the same defect one level
+       up from a patch no leg applies.
+    There is deliberately no "waiting" state: a declaration with no consumer is a red, not a note, because a note is how
+    a check stays green forever while saying it is waiting for something.
+    """
+    bad = []
+    applied = set()
+    for _s, p, _g, _w, _r, _x in entries:
+        if p.startswith('rule:'):
+            applied.add(p[5:])
+    for name, (pattern, _replacement, root) in sorted(rules.items()):
+        hits = 0
+        for path in rm.walk(os.path.join(rm.ROOT, root)):
+            try:
+                hits += len(pattern.findall(open(path, encoding='utf-8').read()))
+            except (UnicodeDecodeError, OSError):
+                continue
+        if not hits:
+            bad.append('rule %r matches nothing under %r, so the declaration describes a tree that is not here'
+                       % (name, root or 'the whole tree'))
+        if name not in applied:
+            bad.append('rule %r is declared and no leg applies it, so nothing runs that mutation' % name)
     return bad
 
 
@@ -128,6 +168,20 @@ def self_test():
        len(baseline_defects(disk, [], {'tools/qa/mutations/y.patch': 'moved'})))
     ck('a known-stale line naming a patch that is not on disk is a defect', 1,
        len(baseline_defects(disk, [], {'tools/qa/mutations/gone.patch': 'moved'})))
+    # THE RULE WALK IS PROVEN ON A SYNTHETIC RULE, not on logtag. logtag is the reason the walk exists, but a self-test
+    # that needs logtag to be present stops proving anything the day logtag is retired, and then the two requirements
+    # would be exercised by nothing at all.
+    real = re.compile(r'\bdef \b')
+    empty = re.compile(r'\bzzzz_nothing_here_zzzz\b')
+    entry = ('a.sh', 'rule:synth', '', '', '', 'red:1')
+    ck('a rule with a match and a leg has no defect', [],
+       rule_defects({'synth': (real, 'x', 'tools/qa')}, [entry]))
+    ck('a rule whose pattern matches nothing is a red', 1,
+       len(rule_defects({'synth': (empty, 'x', 'tools/qa')}, [entry])))
+    ck('a rule no leg applies is a red', 1,
+       len(rule_defects({'synth': (real, 'x', 'tools/qa')}, [('a.sh', 'patch:x.patch', '', '', '', 'red:1')])))
+    ck('both requirements fire on one rule', 2,
+       len(rule_defects({'synth': (empty, 'x', 'tools/qa')}, [])))
     print('self-test: %d passed, %d failed' % (ok, fail))
     return 0 if fail == 0 else 1
 
@@ -157,7 +211,7 @@ def main():
         out = [l for l in r.stdout.decode('utf-8', 'replace').splitlines() if l.strip()]
         return out[0] if out else 'git apply --check failed with no output'
 
-    bad = check(cm.entries(), exists, declared, applies)
+    bad = check(cm.entries(), exists, declared, applies, rules=rm.load_rules())
     for b in bad:
         print('  ' + b)
     if bad:
@@ -165,6 +219,15 @@ def main():
         return 1
     print('control legs: %d entries, every subject present, every named row declared by it, and every named patch still '
           'applies' % len(cm.entries()))
+    # AND EVERY DECLARED RULE HAS A POPULATION AND A CONSUMER. A rule is cheaper to declare than a patch, so the thing
+    # that keeps it honest is not its own file but these two sentences.
+    rbad = rule_defects(rm.load_rules(), cm.entries())
+    for b in rbad:
+        print('  ' + b)
+    if rbad:
+        print('control legs: %d defect(s) in the mutation rules' % len(rbad))
+        return 1
+    print('control legs: %d declared rule(s), each matching the tree and applied by a leg' % len(rm.load_rules()))
     # AND THE PATCHES NO LEG NAMES, BECAUSE ROT DOES NOT NEED A LEG TO HAPPEN. The rule above only reaches the patches an
     # entry names, and on 2026-12-16 that was 10 of 29: measuring the other 19 by hand found SEVEN that no longer apply
     # (esc-keeps-cursors, f9-off, logtag-off, split-focus-off, view-log-off against lines that moved, and go-scope-wrong

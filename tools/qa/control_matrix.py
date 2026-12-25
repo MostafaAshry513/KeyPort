@@ -74,6 +74,22 @@ ENTRIES = [
     # ENTER and EXPAND write NO-SIGNAL naming the missing focus marker, because the mutation removed their subject and
     # not their behaviour. FO-OPEN-CTL keeps passing on the three literal screens, which is the "at least one still
     # passed" half of red:1.
+    # THE FIRST RULE-KEYED LEG. logtag was the biggest lever in the matrix and the only one with no leg at all: it was a
+    # patch, so it had to be re-cut three times in one night, and the re-cuts were the only thing that ever ran it. As a
+    # rule it is applied by name, and this leg gives it a consumer that reads the tag as PROOF rather than as a
+    # precondition: ACCEPT-ROTATE-POPUP asserts a popup-hide line with reason=layout-change after the rotation, and every
+    # popup-hide line is logged under "KeyPort". Retagged, the line never appears, and the row cannot pass on absence -
+    # it names the hide it did not see. A row that only read the tag as a NO-SIGNAL precondition would be turned into
+    # NO-SIGNAL by the mutation, which proves nothing about whether the row can red.
+    ('merged_flip_rows.sh', 'rule:logtag', '',
+     'no guard: the mutation retags every Log.<x>("KeyPort") call in the tree to ("KPort"), which needs no environment '
+     'flag and no build variant. MEANT TO RED: ACCEPT-ROTATE-POPUP, whose evidence is a popup-hide line carrying '
+     'reason=layout-change - with the tag retagged that line is never written, so the row reports the hide it did not '
+     'see instead of passing on a line it could not find. COLLATERAL: any row in this script that waits for a popup-hide '
+     'witness reads the same absence; the rows that judge a screenshot or a status line are unaffected. This leg proves '
+     'the rule has a consumer, not that every tagged line has a reader.',
+     'the rule is the mutation: a line-keyed patch for this construct had to be re-cut three times in one night, and '
+     'each re-cut existed only because the code around it moved. The rule does not move.', 'red:1'),
     ('folder_open_rows.sh', 'tools/qa/mutations/folder-open-noop.patch', '',
      "no row is inverted, so no guard exists: the mutation makes openFolder() return before the workspace is built, "
      "which is the app's own no-op and needs no environment flag. MEANT TO RED: FO-OPEN and FO-FILE. COLLATERAL: every "

@@ -1,0 +1,23 @@
+# Mutations that are a REWRITE RULE rather than a patch.
+#
+# WHY. logtag-off is one sentence - every Log.<x>("KeyPort") becomes ("KPort") - stored as a patch, so it is keyed to line
+# numbers and every product change in those files invalidates it. It was re-cut three times in one night, and the third
+# re-cut existed only because the second one was generated on the wrong tree. The rule does not move; the patch does.
+#
+# FORMAT, one rule per line:
+#   <name> | <python regex with one capture group around the part the replacement keeps> | <replacement> | <root, empty = whole tree>
+#
+# The pattern is the same claim mutation_coverage.txt already states for this mutation, so a rule and its coverage entry
+# cannot drift into describing two different constructs.
+#
+# WHO APPLIES THESE. control_matrix's mutation field takes rule:<name> next to a patch path, control_legs_check applies
+# the two requirements below to every rule declared here, and mutation_coverage_check replays the rewrite in memory and
+# requires nothing under the root to survive it. A rule with no leg is a RED, not a note: a declaration nothing runs is
+# the same defect one level up from a patch nothing applies.
+#
+# WHAT A RULE MUST SATISFY, for the check that will read this file:
+#   - its pattern matches at least one line under its root, or the declaration is stale and that is a red;
+#   - applying it leaves nothing under the root matching the pattern;
+#   - at least one leg applies it, so the mutation has a consumer rather than an echo.
+
+logtag | (Log\.[a-z]\(")KeyPort(") | \1KPort\2 |

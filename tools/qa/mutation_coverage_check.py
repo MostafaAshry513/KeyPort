@@ -144,8 +144,69 @@ def walk(root, suffixes):
                 yield os.path.join(base, n)
 
 
+def load_rule(name, decl):
+    """(pattern, replacement, root) for a rule:<name> declaration, refusing a declaration that disagrees with the rule."""
+    path = os.path.join(HERE, 'mutation_rules.txt')
+    try:
+        text = open(path, encoding='utf-8').read()
+    except OSError as e:
+        return ['rule %s: %s cannot be read (%s)' % (name, path, e)]
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith('#'):
+            continue
+        parts = [q.strip() for q in line.split('|')]
+        if len(parts) != 4 or parts[0] != name:
+            continue
+        _n, pattern, replacement, root = parts
+        # THE TWO FILES MUST DESCRIBE THE SAME CONSTRUCT. mutation_rules.txt carries the rewrite; this file carries the
+        # claim. If their patterns differ, the coverage check would be proving a claim about one construct while the leg
+        # applies another, and both would read clean.
+        if pattern != decl:
+            return ['rule %s: mutation_rules.txt declares %r and mutation_coverage.txt declares %r - two files describing '
+                    'two different constructs' % (name, pattern, decl)]
+        return pattern, replacement, root
+    return ['rule %s: no such rule in mutation_rules.txt' % name]
+
+
+def check_rule(name, pattern, replacement, subroot, quiet=False):
+    """(problems, survivors, tree_matches) for a rule declaration: apply in memory, nothing under the root may survive."""
+    rx = re.compile(pattern)
+    root = os.path.join(ROOT, subroot)
+    tree_matches, survivors = 0, []
+    for full in walk(root, ('.kt', '.java', '.xml')):
+        rel = os.path.relpath(full, ROOT)
+        lines = read_tree(full) or []
+        text = ''.join(lines)
+        tree_matches += sum(1 for l in lines if rx.search(l))
+        after = rx.sub(replacement, text)
+        for n, l in enumerate(after.splitlines(), 1):
+            if rx.search(l):
+                survivors.append('%s:%d %s' % (rel, n, l.strip()[:120]))
+    problems = []
+    if tree_matches == 0:
+        problems.append('%s: nothing on this tree matches %r, so the coverage claim is stale and this check read nothing'
+                        % (name, pattern))
+    if survivors:
+        problems.append('%s: %d line(s) still match %r after the rule is applied, so the mutation leaves part of its own '
+                        'claim alive' % (name, len(survivors), pattern))
+    if not quiet:
+        print('  %-24s %d line(s) match before the apply, %d survive it' % (name, tree_matches, len(survivors)))
+    return problems, survivors, tree_matches
+
+
 def check_one(name, pattern, subroot, quiet=False):
-    """(problems, survivors, tree_matches) for one declaration."""
+    """(problems, survivors, tree_matches) for one declaration, patch-keyed or rule-keyed."""
+    if name.startswith('rule:'):
+        got = load_rule(name[5:], pattern)
+        if isinstance(got, list):
+            return got, [], 0
+        rx_pattern, replacement, declared_root = got
+        # THE DECLARATION'S ROOT WINS ONLY IF IT AGREES: the rule owns the root it rewrites, and a coverage entry that
+        # claims less than the rewrite touches would pass while part of the claim went unmeasured.
+        if (subroot or '') != (declared_root or ''):
+            return ['%s: the coverage entry says root %r and the rule says %r' % (name, subroot, declared_root)], [], 0
+        return check_rule(name, rx_pattern, replacement, subroot, quiet)
     rx = re.compile(pattern)
     patch_path = os.path.join(ROOT, 'tools', 'qa', 'mutations', name)
     problems, survivors = [], []

@@ -309,6 +309,11 @@ CHECKS = [
     ('progress self-test', [PY, 'tools/progress.py', '--self-test'], {}),
     # A NEW ROW MUST DECLARE A STEP. The rows no step evidences are a baseline, not a licence: this reds and names an id
     # that arrived unclaimed, so the count cannot grow one row at a time under totals that look unchanged.
+    # A MUTATION RUNNER NOBODY TESTS IS A TOOL THAT WILL ROT. The rule form exists because a line-keyed patch had to be
+    # re-cut three times in one night; its self-test drives apply, the root, the no-match refusal and restore in a
+    # throwaway git tree, so the runner cannot start lying about what it changed.
+    ('rule mutation rules', [PY, 'tools/qa/rule_mutation.py', '--check'], {}),
+    ('rule mutation self-test', [PY, 'tools/qa/rule_mutation.py', '--self-test'], {}),
     ('step declarations', [PY, 'tools/qa/step_map.py', '--check'], {}),
     # THE READER THAT DECIDES TERM-EXPLICIT WAS INLINE IN A ROW SCRIPT, so its only test was a device run - and it read an
     # empty dump as a product red. It is a file with a self-test now, and this is what runs that test.
