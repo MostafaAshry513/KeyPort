@@ -40,6 +40,10 @@ check() {
     echo "derived_tables: tools/qa/keymap_defaults.txt is stale - regenerate with: tools/qa/derived_tables.sh --stage"
     tail -6 /tmp/dt-keys.log | sed 's/^/derived_tables:   /'
     bad=1; }
+  python3 tools/qa/pane_scope_check.py >/tmp/dt-pane.log 2>&1 || {
+    echo "derived_tables: a count over a preview dump can read the editor under the pane - see the finding below"
+    tail -4 /tmp/dt-pane.log | sed 's/^/derived_tables:   /'
+    bad=1; }
   python3 tools/qa/row_cells_check.py >/tmp/dt-cells.log 2>&1 || {
     echo "derived_tables: a table row does not carry six cells - a reader takes the last cell, so it is reading a cell that row did not mean"
     grep 'ROW CELLS' /tmp/dt-cells.log | head -6 | sed 's/^/derived_tables:   /'

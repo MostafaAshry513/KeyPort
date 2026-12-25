@@ -1,0 +1,14 @@
+# pane_scope_check.py - findings accepted as they stand, one per line, as script<TAB>pattern<TAB>occurrence.
+# An entry is a decision: the pattern is a whole-dump count that today cannot read the document behind the pane,
+# because the string it looks for cannot appear in markdown source. A new finding reds the check; an entry that no
+# longer matches reds it too, so this list cannot rot silently.
+#
+# md_image_rows.sh	<node	1                    a node count, deliberately over the whole dump
+# md_image_rows.sh	cannot read	1/2            the pane's own label for a picture it could not read
+# md_image_rows.sh	kpproj(/|%2F)missing\.png   the pane's own path label; markdown source carries 'missing.png' only
+# md_image_rows.sh	cannot read[^]]*shot\.png   the same label, narrowed to the picture that IS on the device
+md_image_rows.sh	<node	1
+md_image_rows.sh	cannot read	1
+md_image_rows.sh	kpproj(/|%2F)missing\.png	1
+md_image_rows.sh	cannot read[^]]*shot\.png	1
+md_image_rows.sh	cannot read	2

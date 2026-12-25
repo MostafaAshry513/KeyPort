@@ -16,6 +16,8 @@ on:
       - 'tools/qa/pty_rows.sh'
       - 'tools/qa/QA_MATRIX.md'
       - 'tools/qa/doc_rows_check.py'
+      - 'tools/qa/pane_scope_check.py'
+      - 'tools/qa/f16_preview_rows.sh'
       - 'tools/qa/ROW_INDEX.md'
   # A WORKFLOW NOTHING TRIGGERS IS A ROW NOTHING RUNS, ONE LEVEL UP. This gate has existed with two triggers: a push to
   # the branch kp-qa touching one of eight named paths, and a dispatch that requires a build_run_id. Neither has ever
@@ -72,6 +74,14 @@ jobs:
       # refuses a NEW line count over a dump and prints the population so it can be watched down.
       - name: No row counts lines of a dump and calls them nodes
         run: python3 tools/qa/single_line_count_check.py
+      # A CHECKER NOBODY RUNS IS NOT A CHECK. pane_scope_check.py refuses a count over a dump that can reach the editor
+      # beneath the pane, and f16_preview_rows.sh carries the anchor rows plus a --self-test that shows their verdicts
+      # going red on the shapes they exist for. Neither was named by any push-triggered job and neither was in
+      # judging_baseline.txt, which is the same defect as a row that exists and is judged by nothing.
+      - name: Pane-scope lint, and the F16 anchor rows' own self-test
+        run: |
+          python3 tools/qa/pane_scope_check.py
+          bash tools/qa/f16_preview_rows.sh --self-test
 
   features:
     runs-on: ubuntu-latest
