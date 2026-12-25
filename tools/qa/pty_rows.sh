@@ -22,6 +22,7 @@ CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/dump.inc.sh"     # dump_to(): what the screen helpers read through
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
 key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; }
@@ -222,6 +223,26 @@ FL=""; [ -n "$HN" ] && FL=$(tail -n +$((HN+1)) "$OUT/pty0f-tail.txt" | grep -E '
 FT=$(printf '%s' "$FL" | sed -n 's/.*t=\([0-9][0-9]*\).*/\1/p')
 FD=""; [ -n "$HSTART" ] && [ -n "$FT" ] && [ "$FT" -ge "$HSTART" ] && FD=$((FT-HSTART))
 res PTY0f "the terminal takes real Android focus after Ctrl+J, inside 3000 ms measured from the handoff marker ('${FL:-no focus line}' - handoff t=${HSTART:-none} -> ${FD:-no delay} ms)" $([ -n "$FD" ] && [ "$FD" -le 3000 ] && echo 1 || echo 0) "logcat-full.txt after line $MARK; handoff marker ${HSTART:-none}, focus ok ${FT:-none}"
+
+# PTY0g: CTRL+J WITH THE SETTINGS OVERLAY OPEN, AND THE KEYSTROKE THAT HAS TO LAND. The defect: the chord set termOpen and
+# goFocus(TERMINAL) under an overlay that still covered the window, so ownsFocus() was false and the guard dropped every
+# keystroke while the screen said nothing. A row that asserts the overlay closed would PASS on that build, because the
+# overlay closing is not the claim - the claim is that the TERMINAL received the next character. So the row types a marker
+# at the shell, requires the shell to have run it (the file it writes is read back), and then requires the app's own three
+# clocked lines in order: the restore that hands the keyboard back, the handoff that claims the terminal after it, and the
+# pane answering that it took focus. All three carry clocks, so the order is assertable rather than assumed.
+palcmd "Settings: Open Settings"; sleep 3; texts g0 >/dev/null
+CS=$(grep -c 'Close settings' "$OUT/g0.xml")
+ctrl j; sleep 3
+rmf pty0g.txt
+vline "echo pty0g > /sdcard/Download/pty0g.txt" && T0GOK=1 || T0GOK=0
+sleep 1; key enter; sleep 3
+R0G=$(adb shell cat /sdcard/Download/pty0g.txt 2>/dev/null | tr -d '\r')
+tail -n +$((MARK+1)) "$OUT/logcat-full.txt" > "$OUT/pty0g-tail.txt"
+SR=$(grep -nE 'settings-return prevFocus=.*restored=.*imeWasUp=.*keyboardUp=' "$OUT/pty0g-tail.txt" | tail -1 | cut -d: -f1)
+HS=$(grep -nE 'term: handoff start t=[0-9]+' "$OUT/pty0g-tail.txt" | tail -1 | cut -d: -f1)
+FO=$(grep -nE 'term: focus ok after=[0-9]+ t=[0-9]+' "$OUT/pty0g-tail.txt" | tail -1 | cut -d: -f1)
+res PTY0g "Ctrl+J with Settings open gives the TERMINAL the next keystroke: the shell ran the marker the row typed ('${R0G:-nothing}'), and the app's own lines run in order - settings-return at ${SR:-none}, term: handoff start at ${HS:-none}, term: focus ok at ${FO:-none}" $([ "${CS:-0}" -ge 1 ] && [ "${T0GOK:-0}" = 1 ] && [ "${R0G:-}" = pty0g ] && [ -n "${SR:-}" ] && [ -n "${HS:-}" ] && [ -n "${FO:-}" ] && [ "$SR" -lt "$HS" ] && [ "$HS" -lt "$FO" ] && echo 1 || echo 0) "g0.xml pty0g-tail.txt pty0g.txt"
 
 # PTY0a: type "echo hi" + Enter at once after opening; one clean line expected (judge PTY0a.png)
 fresh clear; ctrl j; sleep 3; txt "echo hi"; key enter; sleep 2; shot PTY0a
