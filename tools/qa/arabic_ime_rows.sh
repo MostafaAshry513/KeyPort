@@ -162,10 +162,35 @@ adb shell input keyevent 22; sleep 0.8; C4=$(status arc4)      # Right = back on
 # and not about the character it types afterwards. focus_gate names the cause from the app's own dispatch line: the palette,
 # the go-to bar, an unfocused editor, or a key that never reached the dispatcher.
 GATE=1; focus_gate "$(cat "$OUT/logcat-full.txt" 2>/dev/null)" 22 21 21 22 || GATE=0
+# AND THE TAB ITSELF HAS TO HAVE REACHED THE EDITOR. The focus gate says the key arrived at a focused editor; it cannot say
+# the editor has a document. On 2026-12-25 the tab never bound (doc == null), so the app cleared the buffer, set the editor
+# non-editable and left cursorText at its initial "Ln 1, Col 1" - and a row reading only the status line would have judged
+# that default as a caret position. The app names every bind at MainActivity.kt:4646:
+#   lang name=<file> scope=... remote=<bool> light=<bool> ro=<bool> -> <LangClass>
+# so the precondition is that line, for the file this row opened, before the presses.
+# THE READ IS GUARDED, SO ITS ABSENCE CANNOT LOOK LIKE AN EMPTY ANSWER. A tolerant read of a capture that was never written
+# returns nothing, and this row would then report "no bind line" when the truth is "no log to read": the same confusion the
+# suite has removed from the op= legs. logcap_why is the tree's own predicate for it and answers for this exact file.
+CAPWHY=$(logcap_why)
+if [ -z "$CAPWHY" ]; then
+  BIND=$(sed -n 's/.*\(lang name=sp\.py .*\)$/\1/p' "$OUT/logcat-full.txt" | tail -1)
+  BINDANY=$(sed -n 's/.*\(lang name=[^ ]* .*\)$/\1/p' "$OUT/logcat-full.txt" | tail -1)
+else
+  BIND=''; BINDANY=''
+fi
 GLINES=$(printf '%s' "$FOCUS_GATE_LINES" | tr '\n' '|')
 adb shell input text "x" >/dev/null 2>&1; sleep 1; ctrl s; sleep 2
 ARX=$(dgrep 'مxرحبا')
-if [ "$GATE" = 0 ]; then
+if [ -z "$BIND" ]; then
+  # NO BIND, NO CARET VERDICT. Without the line there is no evidence the tab reached the editor, and the status line's own
+  # default is indistinguishable from a reading.
+  if [ -n "$CAPWHY" ]; then
+    _BINDWHY="$CAPWHY"
+  else
+    _BINDWHY="the app logged no bind line for sp.py before these presses, so nothing says the tab reached the editor and the status line cannot be read as a caret position (its initial value is 'Ln 1, Col 1', which is what a never-updated field shows). The last bind line in this window named: ${BINDANY:-none}"
+  fi
+  resn AR-CARET-LAND "the tab this row opened is bound into the editor before its caret is judged" "" "${_BINDWHY}. The keys' own dispatch lines were: ${GLINES:-none}"
+elif [ "$GATE" = 0 ]; then
   # A ROW THAT CANNOT PROVE ITS KEYS ARRIVED HAS NO READING, and tonight it wrote a FAIL instead: the presses produced no
   # caret movement, and the cell reported a product verdict while the keys may never have reached the editor. The cause is
   # the app's own line, quoted, and the lines it did carry are printed so a reader can see what was there.
