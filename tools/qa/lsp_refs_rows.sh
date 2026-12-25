@@ -330,6 +330,13 @@ sleep 4
 
 LOG=$(logcap)
 LINE=$(refs_since "$LOG" "$REFS_BEFORE1")
+# THE PICTURE THE EVIDENCE NAMES, TAKEN WHERE IT SAYS. Both cells cite a frame - the chord having been sent, and the list
+# drawn - and neither was ever written: the ledger reader refuses a row standing on a file the run did not produce, so five
+# cells went NO-SIGNAL while one of them measured PASS. The frames are the part of the evidence a person can look at, so the
+# row takes them rather than dropping the citation.
+# THE FRAME WRITER. There was none in this script, which is why the two cells that cite a frame had never written one.
+shot() { "$ADB" exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; }
+shot f14-refs-call
 STATE1=$(op_state refs "$OUT/logcat-full.txt")
 OK1=0; judge_cross "$LINE" && OK1=1
 WHY1=$(first_failure \
@@ -341,10 +348,24 @@ res F14-REFS-CROSS "Find References lists every place the name is used, includin
 
 # THE LIST'S ORDER, READ FROM THE DRAWING. The first row the list shows must be the definition in lib.py and the last the
 # call in app.py; a build that sorts by nothing, or by the server's own order, fails this and can still pass CROSS.
-dump f14-refs-list >/dev/null 2>&1
-LIST=$(texts f14-refs-list)
-OK3=0; judge_order "$LIST" && OK3=1
-res F14-REFS-ORDER "the references list is in document order: the definition in lib.py is the first row and the call in app.py is the last" "$OK3" "the list's own rows as the dump shows them: $(printf '%s' "$LIST" | grep -o '[a-z]*\.py:[0-9]*:[0-9]*' | head -5 | paste -sd, -)${LIST:+}; f14-refs-list.png"
+# A DUMP THAT WAS NOT READ IS NOT A LIST WITH NO ROWS. The dump's status used to be thrown away, so a screen that could not be
+# read produced an empty LIST and the row reported the order of a list it never saw. The two are different facts and the row
+# says which: the dump failed (NO-SIGNAL, naming why), the dump was read and drew no rows (NO-SIGNAL, naming that), or there
+# are rows to judge.
+if ! dump f14-refs-list >/dev/null 2>&1; then
+  resn F14-REFS-ORDER "the references list is in document order: the definition in lib.py is the first row and the call in app.py is the last" "" "the screen after the chord could not be read ($(dump_reason)), so this row has no list to judge - an unread dump is not an empty list"
+  LIST=''; OK3=0; SKIP_ORDER=1
+else
+  shot f14-refs-list
+  LIST=$(texts f14-refs-list)
+  SKIP_ORDER=0
+  if [ -z "$LIST" ]; then
+    resn F14-REFS-ORDER "the references list is in document order: the definition in lib.py is the first row and the call in app.py is the last" "" "the dump was read and carried no rows at all, so there is no list on screen to judge - the answer line above says what the server sent, and this row is about what was drawn"
+    SKIP_ORDER=1
+  fi
+fi
+OK3=0; [ "${SKIP_ORDER:-0}" = 1 ] || { judge_order "$LIST" && OK3=1; }
+[ "${SKIP_ORDER:-0}" = 1 ] || res F14-REFS-ORDER "the references list is in document order: the definition in lib.py is the first row and the call in app.py is the last" "$OK3" "the list's own rows as the dump shows them: $(printf '%s' "$LIST" | grep -o '[a-z]*\.py:[0-9]*:[0-9]*' | head -5 | paste -sd, -)${LIST:+}; f14-refs-list.png"
 
 # THE NEGATIVE CONTROL. Back to the definition of a function nothing calls: the correct answer is no references at all,
 # and a build whose search returns everything answers with something.
@@ -389,8 +410,11 @@ OK4=0; judge_same "$LINE4" 12 && OK4=1
 # caret out of the answer it got and abstains when it is not the caret it meant - naming where the caret actually was.
 C4LINE=$(refs_field "$LINE4" line)
 if [ -n "$LINE4" ] && [ -n "$C4LINE" ] && [ "$C4LINE" != 12 ]; then
+  # NOT exit 0. This used to leave the script, and the cell behind it - F14-REFS-STAGED - then never ran at all: the trap
+  # wrote it as "the script ended before this cell ran", which reads as a harness accident rather than as the one cell that
+  # was skipped. The row records its own no-signal and the script carries on.
   resn F14-REFS-SAME "the caret is on the second call to helper() before this row judges its references" "" "the request went out from line ${C4LINE}, column $(refs_field "$LINE4" col), not line 12 - the navigation did not reach the second call, so the answer is about a different position and nothing here is a reading of the same-file case (op=refs: '${LINE4}')"
-  exit 0
+  SKIP_SAME=1
 fi
 WHY4=$(first_failure \
   "the app logged no references answer for the same-file name: no 'op=refs' line was written after this chord (the capture held ${REFS_BEFORE3:-?} before it, and the last one in it is '${STALE4:-none}' - an earlier request's answer)" "$([ -n "$LINE4" ] && echo 1 || echo 0)" \
@@ -398,7 +422,7 @@ WHY4=$(first_failure \
   "the answer was not ok (op=refs: '${LINE4:-nothing}')" "$([ "$(refs_field "$LINE4" result)" = ok ] && echo 1 || echo 0)" \
   "the count was not 3 for a name defined once and called twice in the same file (op=refs: '${LINE4:-nothing}')" "$([ "$(refs_field "$LINE4" n)" = 3 ] && echo 1 || echo 0)" \
   "the answer named more than one file, so it listed something the name is not used in (op=refs: '${LINE4:-nothing}')" "$([ "$(refs_field "$LINE4" files)" = 1 ] && echo 1 || echo 0)")
-res F14-REFS-SAME "a name used twice inside its own file answers those uses and no other file: on the call to helper() in app.py the app answered 3 locations in 1 file (op=refs: '${LINE4:-nothing}')" "$OK4" "the app's own op=refs line for a same-file name, with the line the request came from; the request state read from the capture was '${STATE4}'${WHY4:+; FIRST FAILURE: $WHY4}"
+[ "${SKIP_SAME:-0}" = 1 ] || res F14-REFS-SAME "a name used twice inside its own file answers those uses and no other file: on the call to helper() in app.py the app answered 3 locations in 1 file (op=refs: '${LINE4:-nothing}')" "$OK4" "the app's own op=refs line for a same-file name, with the line the request came from; the request state read from the capture was '${STATE4}'${WHY4:+; FIRST FAILURE: $WHY4}"
 
 # THE STAGED COPY, AND WHY THIS ROW USUALLY ABSTAINS. The app stages a document under filesDir/lsp/<dir>/ before the
 # server reads it (MainActivity.kt:4781), and a location whose uri is under that root is a copy no tab owns: the list names
