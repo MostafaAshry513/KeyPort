@@ -12,8 +12,6 @@
 # A LINE MAY ONLY LEAVE THIS FILE WHEN THE GREP IS FIXED. A stale line - one whose site no longer matches - is a red,
 # not a note: a baseline nobody prunes stops describing the tree and starts excusing it.
 #
-completion_ime_rows.sh|Col 1|Col 10
-completion_ime_rows.sh|KeyPort|KeyPortLsp
 diff_frames.sh|xxxx|xxxxxxxxxxxxxxxxxxxx
 gap_rows.sh|settings|settings-ime keyboardUp=
 lib/popup_items.inc.sh|popup-|popup-hide

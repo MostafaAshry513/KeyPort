@@ -205,15 +205,15 @@ fi
 # ACCEPT-NEG: undefined name with IME up at EOF: no popup, Enter is a plain newline, the a. line is untouched.
 adb shell input keycombination $CTRL 123; sleep 1; key enter; key a; adb shell input keyevent 56; sleep 2; shot ime-neg-before; LB=$(stlnr inb)
 adb shell input keyevent 66; sleep 1.2; shot ime-neg-after; LA=$(status ina)
-res ACCEPT-NEG "IME up, EOF, a. (undefined: nothing to complete) -> Enter is a plain newline (status '$LA', expect Ln $((LB+1)), Col 1) and the a. line is intact. WHETHER A POPUP WAS ON SCREEN IS NOT ASSERTED HERE: the completion list is in NO accessibility window at all (CompletionA11yProbeTest walks UiAutomation.getWindows() and finds its label in none of them, 25 Dec), so no dump can read it; ime-neg-before.png is the frame a person reads and the row does not claim the absence" $(echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && echo 1 || echo 0) "see ime-neg-before.png ime-neg-after.png"
+res ACCEPT-NEG "IME up, EOF, a. (undefined: nothing to complete) -> Enter is a plain newline (status '$LA', expect Ln $((LB+1)), Col 1) and the a. line is intact. WHETHER A POPUP WAS ON SCREEN IS NOT ASSERTED HERE: the completion list is in NO accessibility window at all (CompletionA11yProbeTest walks UiAutomation.getWindows() and finds its label in none of them, 25 Dec), so no dump can read it; ime-neg-before.png is the frame a person reads and the row does not claim the absence" $(echo "$LA" | grep -qE "Ln $((LB+1)), Col 1([^0-9]|\$)" && echo 1 || echo 0) "see ime-neg-before.png ime-neg-after.png"
 
 # ACCEPT-FLIP-KEYS: Enter/Esc/Tab once each through the flipped popup at EOF with the IME up.
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; key down; sleep 0.6; shot ime-flip-down; LB=$(stlnr ifd)
 adb shell input keyevent 66; sleep 1.2; LD=$(status ifda)
-R1=$(echo "$LD" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0)
+R1=$(echo "$LD" | grep -qE "Ln $LB, Col 6([^0-9]|\$)" && echo 1 || echo 0)
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-flip-esc-before
 adb shell input keyevent 111; sleep 1; SM=$(status ifem); adb shell input keyevent 66; sleep 1.2; LE=$(status ifea)
-R2=$(echo "$SM" | grep -q 'Col 3' && ! echo "$SM" | grep -q 'selected' && echo "$LE" | grep -q 'Col 1' && echo 1 || echo 0)
+R2=$(echo "$SM" | grep -qE 'Col 3([^0-9]|$)' && ! echo "$SM" | grep -q 'selected' && echo "$LE" | grep -qE 'Col 1([^0-9]|$)' && echo 1 || echo 0)
 if [ "${POPUP_OK:-0}" = 1 ]; then
   res ACCEPT-FLIP-KEYS "flipped popup at EOF, IME up: Down+Enter commits the second member ($R1; status '$LD', expect Col 6) - Esc closes the popup, A. line untouched ($R2; mid '$SM' expect Col 3, after '$LE' expect Col 1)" $([ "$R1" = 1 ] && [ "$R2" = 1 ] && echo 1 || echo 0) "see ime-flip-down.png ime-flip-esc-before.png"
 else
@@ -442,7 +442,7 @@ shot accept-py-throttle
 if [ -n "$PYT_POP" ]; then adb shell input keyevent 61; sleep 2; fi
 tail -n +$((PYT0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-throttle-window.txt" 2>/dev/null || : > "$OUT/accept-py-throttle-window.txt"
 PYT_N=$(wc -l < "$OUT/accept-py-throttle-window.txt" 2>/dev/null || true); PYT_N=${PYT_N:-0}
-PYT_KP=$(grep -c 'KeyPort' "$OUT/accept-py-throttle-window.txt" 2>/dev/null || true); PYT_KP=${PYT_KP:-0}
+PYT_KP=$(grep -c 'KeyPort *:' "$OUT/accept-py-throttle-window.txt" 2>/dev/null || true); PYT_KP=${PYT_KP:-0}
 PYT_FIRST=$(head -1 "$OUT/accept-py-throttle-window.txt" 2>/dev/null | cut -c1-18)
 PYT_LAST=$(tail -1 "$OUT/accept-py-throttle-window.txt" 2>/dev/null | cut -c1-18)
 TK=$(grep -o 'commit-key k=61.*' "$OUT/accept-py-throttle-window.txt" 2>/dev/null | tail -1)
