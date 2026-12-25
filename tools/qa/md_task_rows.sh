@@ -29,12 +29,12 @@ adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59
-declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [tab]=61 [enter]=66 [esc]=111 [space]=62)
+. "$(dirname "$0")/lib/keycodes.inc.sh"   # keycode_checked(): the one map, instead of a private copy that drifts
 # lib_closure_check NAMED THIS MISSING ONCE IT COULD READ THE SOURCE LINES AND THE COMMAND WORDS: the lib this
 # driver sources calls a helper nothing in its closure defines, and bash answers "command not found" at run time.
 . "$(dirname "$0")/lib/screen.inc.sh"   # status/txt: ready.inc.sh's cold start calls both
-ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
-cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL "$k"; sleep 1; }
+cshift(){ local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 # THE GUARD'S OWN HELPER. row_cells.inc.sh's row_guard_fail() calls alive() to tell a dead app from a missing helper, and
 # a driver that does not define it makes bash answer 127, which the guard correctly reports as a harness fault - all four

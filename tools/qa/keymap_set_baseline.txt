@@ -14,11 +14,6 @@ tools/qa/gitcmd_rows.sh:97  declare -A K
 tools/qa/ime_dbg.sh:23  declare -A K
 tools/qa/indent_sel_rows.sh:26  declare -A K
 tools/qa/maestro/run_maestro.sh:31  declare -A K
-tools/qa/md_ident_complete_rows.sh:29  declare -A K
-tools/qa/md_image_rows.sh:33  declare -A K
-tools/qa/md_link_rows.sh:24  declare -A K
-tools/qa/md_snippet_rows.sh:36  declare -A K
-tools/qa/md_task_rows.sh:32  declare -A K
 tools/qa/parse_notice_rows.sh:171  declare -A K
 tools/qa/paste_rows.sh:56  declare -A K
 tools/qa/problems_rows.sh:167  declare -A K
