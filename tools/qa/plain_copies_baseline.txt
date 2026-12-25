@@ -26,13 +26,11 @@ f19_pair_rows.sh 3  # plain copies of res, resm, resn - the batch has not reache
 fling_probe.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 fold_mc_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 fold_open_probe.sh 2  # plain copies of res, resn - the batch has not reached it yet - Allowance until 2026-12-30
-fold_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 gap_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 gate_walk.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 host_gate_selftest.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
 ime_dbg.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 land_keyboard_flow.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-landscape_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 maestro/run_maestro.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 merged_flip_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 pal_rail_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
