@@ -60,27 +60,6 @@ refs_field() { # $1 = the op=refs line, $2 = result|line|col|word|n|files|copies
     copies) printf '%s\n' "$l" | grep -o 'detail=[^"]*' | grep -o 'copies=[0-9]*' | head -1 | cut -d= -f2 ;;
   esac
 }
-refs_state() { # $1 = the capture FILE -> nocapture | nosend | noanswer | error | answer
-  # FOUR STATES, FOUR ANSWERS. "the command never sent a request" and "the request was sent and nothing came back" used to
-  # be the same evidence - no line - and every cell abstained identically. The app already names the first: lspPython logs
-  # result=nodoc|noeditor|unsupported|nostart before it stages anything.
-  local file=$1 log line staged
-  # A CAPTURE THAT WAS NEVER WRITTEN IS NOT A REQUEST THAT WAS NEVER SENT. Reading an absent file with a tolerant command
-  # gives empty text, and empty text used to mean nosend - which is a verdict about the product built from a fact about the
-  # harness. The file is tested before anything is read out of it.
-  if [ ! -s "$file" ]; then printf 'nocapture'; return 0; fi
-  log=$(cat "$file")
-  line=$(refs_line "$log")
-  staged=$(grep -c 'lsp.stage wrote' "$file")
-  if [ -z "$line" ]; then
-    if [ "${staged:-0}" -eq 0 ]; then printf 'nosend'; else printf 'noanswer'; fi
-    return 0
-  fi
-  case "$(refs_field "$line" result)" in
-    error) printf 'error' ;;
-    *)     printf 'answer' ;;
-  esac
-}
 judge_cross() { # $1 = op=refs line -> 0 when the answer names more than one file
   local l=$1
   [ -n "$l" ] || return 1
@@ -136,11 +115,11 @@ selftest() {
   printf '%s\n' "$L_STAGE" > "$T/stage.txt"
   printf '%s\n' "$L_ERR"   > "$T/err.txt"
   printf '%s\n' "$L_STAGE" "$L_OK" > "$T/answer.txt"
-  _case 'an absent capture is nocapture, not nosend' '[ "$(refs_state "$T/missing.txt")" = nocapture ]'
-  _case 'an empty capture is nocapture'         ': > "$T/empty.txt"; [ "$(refs_state "$T/empty.txt")" = nocapture ]'
-  _case 'a staged capture with no op=refs line is noanswer' '[ "$(refs_state "$T/stage.txt")" = noanswer ]'
-  _case 'an error line is error'                '[ "$(refs_state "$T/err.txt")" = error ]'
-  _case 'an ok line is answer'                  '[ "$(refs_state "$T/answer.txt")" = answer ]'
+  _case 'an absent capture is nocapture, not nosend' '[ "$(op_state refs "$T/missing.txt")" = nocapture ]'
+  _case 'an empty capture is nocapture'         ': > "$T/empty.txt"; [ "$(op_state refs "$T/empty.txt")" = nocapture ]'
+  _case 'a staged capture with no op=refs line is noanswer' '[ "$(op_state refs "$T/stage.txt")" = noanswer ]'
+  _case 'an error line is error'                '[ "$(op_state refs "$T/err.txt")" = error ]'
+  _case 'an ok line is answer'                  '[ "$(op_state refs "$T/answer.txt")" = answer ]'
   rm -rf "$T"
   _case 'a list in document order passes ORDER' 'judge_order "lib.py:1:7
 app.py:6:5
@@ -159,7 +138,12 @@ lib.py:1:7"'
   [ "$bad" = 0 ]
 }
 
-if [ "${1:-}" = --selftest ]; then selftest; exit $?; fi
+if [ "${1:-}" = --selftest ]; then
+  # THE CASES BELOW DRIVE THE SHARED READER, so the library is sourced here: the row's own sources come later, after the
+  # device guards, and a selftest that ran before them found op_state missing and reported five failures about itself.
+  . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
+  selftest; exit $?
+fi
 [ -n "$APK" ] || { echo "usage: lsp_refs_rows.sh app-debug.apk outdir | --selftest" >&2; exit 2; }
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -285,7 +269,7 @@ sleep 4
 
 LOG=$(logcap)
 LINE=$(refs_line "$LOG")
-STATE1=$(refs_state "$OUT/logcat-full.txt")
+STATE1=$(op_state refs "$OUT/logcat-full.txt")
 OK1=0; judge_cross "$LINE" && OK1=1
 WHY1=$(first_failure \
   "$(case "$STATE1" in nocapture) echo "the capture file was never written, so nothing about this request was observed - the logcat stream this row starts did not produce a file, and no cell can judge a request it never saw";; nosend) echo "the request was never sent: the app logged no stage line and no op=refs line, so the command stopped before the send (read its own result: $(printf '%s\n' "$LOG" | grep -o 'op=refs result=[a-z]*' | tail -1 || echo none))";; noanswer) echo "the request was sent and no answer was logged: the app staged the file and logged no op=refs line within the window, which is not the same evidence as a request that was never sent";; *) echo "the app logged no references answer at all (no 'op=refs' line)";; esac)" "$([ -n "$LINE" ] && echo 1 || echo 0)" \
@@ -311,7 +295,7 @@ key down; key right; key right; key right; key right; key right
 adb_input "shift f12" input keycombination "$(keycode_checked shift)" "$(keycode_checked f12)"
 sleep 4
 LINE2=$(refs_line "$(logcap | tail -200)")
-STATE2=$(refs_state "$OUT/logcat-full.txt")
+STATE2=$(op_state refs "$OUT/logcat-full.txt")
 OK2=0; judge_none "$LINE2" && OK2=1
 WHY2=$(first_failure \
   "the app logged no references answer for the unused name (no 'op=refs' line after the second chord)" "$([ -n "$LINE2" ] && echo 1 || echo 0)" \
@@ -330,7 +314,7 @@ for i in 1 2 3 4; do key right; done
 adb_input "shift f12" input keycombination "$(keycode_checked shift)" "$(keycode_checked f12)"
 sleep 4
 LINE4=$(refs_line "$(logcap | tail -200)")
-STATE4=$(refs_state "$OUT/logcat-full.txt")
+STATE4=$(op_state refs "$OUT/logcat-full.txt")
 OK4=0; judge_same "$LINE4" 12 && OK4=1
 WHY4=$(first_failure \
   "the app logged no references answer for the same-file name (no 'op=refs' line after the chord)" "$([ -n "$LINE4" ] && echo 1 || echo 0)" \
