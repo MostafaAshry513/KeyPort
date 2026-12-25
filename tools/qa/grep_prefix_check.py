@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""A grep on a string that is a PREFIX of another string the tree greps for.
+
+WHY. ts_settings_popup.sh counted its Esc evidence with `grep -c 'popup-hide'`, and `popup-hide-notshowing` is a line the
+app writes for a different fact - a hide while nothing was on screen, which several guards call on every keystroke. The
+row's evidence that Esc closed the popup was therefore satisfied by a line that says the popup was never open. The
+pattern was not wrong about the substring; it was wrong about what the substring selects.
+
+WHAT IT COMPARES. Every fixed-string grep pattern in the rows, against every other one in the tree. A pattern that is a
+PROPER PREFIX of another pattern, and carries no delimiter of its own (no trailing space, '=' or ':'), is reported: the
+longer string is a line the tree already distinguishes, so the shorter one cannot mean only what it says.
+
+WHAT CLEARS A SITE: a word-boundary flag (-w), or anchors that make the prefix exact ('^X$'), or the pattern ending in a
+delimiter. A regex pattern (one with metacharacters) is not compared, because a prefix relation between two regexes is
+not a prefix relation between two strings.
+
+USAGE  grep_prefix_check.py [--scripts DIR] [--check] [--self-test]
+"""
+import argparse
+import os
+import re
+import sys
+
+# grep [-flags] 'PATTERN'  or  grep [-flags] "PATTERN"  - flags captured so -w and -c can be read
+GREP = re.compile(r'''\bgrep\b\s+(?P<flags>-[A-Za-z]+)?\s*(?P<q>['"])(?P<pat>(?:(?!(?P=q)).)*)(?P=q)''')
+META = re.compile(r'[\\^$.\[\](){}*+?|]')
+
+
+def patterns_in(path):
+    """(line, pattern, flags) for every fixed-string grep in the file."""
+    try:
+        text = open(path, encoding='utf-8', errors='replace').read()
+    except OSError:
+        return []
+    out = []
+    for n, line in enumerate(text.split('\n'), 1):
+        for m in GREP.finditer(line):
+            pat = m.group('pat')
+            flags = m.group('flags') or ''
+            if not pat or META.search(pat):
+                continue
+            out.append((n, pat, flags))
+    return out
+
+
+def is_prefix(p, q):
+    """True when p is a proper prefix of q, p carries no delimiter of its own, and q CONTINUES THE TOKEN.
+
+    The continuation is what makes it a hazard: `popup-hide` against `popup-hide-notshowing` and `Ln 2` against `Ln 20`
+    select a different line than the one the row means, while `text="&gt;` against `text="&gt; ` selects the same lines -
+    the longer string only adds a delimiter. Measured on this tree: 51 findings without this rule, and the first three
+    sampled were the delimiter case.
+    """
+    if len(p) < 4 or not q.startswith(p) or len(q) <= len(p):
+        return False
+    if p[-1] in ' =:.,':
+        return False
+    nxt = q[len(p)]
+    return nxt.isalnum() or nxt in '-_'
+
+
+def findings(root):
+    per_file = {}
+    universe = {}
+    for base, _d, fs in os.walk(root):
+        for f in sorted(fs):
+            if not f.endswith(('.sh', '.py')) or f == os.path.basename(__file__):
+                continue
+            p = os.path.join(base, f)
+            got = patterns_in(p)
+            if got:
+                per_file[p] = got
+                for _n, pat, flags in got:
+                    universe.setdefault(pat, set()).add(p)
+    out = []
+    for p, got in sorted(per_file.items()):
+        for n, pat, flags in got:
+            if 'w' in flags:
+                continue
+            for other in universe:
+                if other != pat and is_prefix(pat, other):
+                    out.append((os.path.relpath(p, root), n, pat, other))
+                    break
+    return out
+
+
+def self_test():
+    ok = fail = 0
+
+    def ck(name, want, got):
+        nonlocal ok, fail
+        if want == got:
+            print('  ok   %s (%s)' % (name, got))
+            ok += 1
+        else:
+            print('  FAIL %s (want %s, got %s)' % (name, want, got))
+            fail += 1
+
+    import tempfile
+
+    def run(files):
+        d = tempfile.mkdtemp(prefix='prefix-')
+        for name, body in files.items():
+            open(os.path.join(d, name), 'w').write(body)
+        return len(findings(d))
+
+    ck('a pattern that prefixes another pattern in the tree is a finding', 1,
+       run({'a.sh': "grep -c 'popup-hide' log\n", 'b.sh': "grep -o 'popup-hide-notshowing' log\n"}))
+    ck('a word-boundary grep is not a finding', 0,
+       run({'a.sh': "grep -wc 'popup-hide' log\n", 'b.sh': "grep -o 'popup-hide n=[0-9]*' log\n"}))
+    ck('a pattern ending in a delimiter is not a finding', 0,
+       run({'a.sh': "grep -c 'popup-hide ' log\n", 'b.sh': "grep -o 'popup-hide n=1' log\n"}))
+    ck('a longer string that only adds a delimiter is not a finding', 0,
+       run({'a.sh': "grep -c 'text=\"&gt;' log\n", 'b.sh': "grep -c 'text=\"&gt; ' log\n"}))
+    ck('a longer string that continues the token is a finding', 1,
+       run({'a.sh': "grep -c 'Ln 2' log\n", 'b.sh': "grep -c 'Ln 20' log\n"}))
+    ck('a regex pattern is not compared', 0,
+       run({'a.sh': "grep -c 'popup-hide.*n=' log\n", 'b.sh': "grep -o 'popup-hide n=1' log\n"}))
+    ck('two unrelated patterns are not a finding', 0,
+       run({'a.sh': "grep -c 'popup-pos' log\n", 'b.sh': "grep -o 'popup-hide n=1' log\n"}))
+    print('grep_prefix_check self-test: %d ok, %d wrong' % (ok, fail))
+    return 0 if not fail else 2
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--scripts', default=os.path.join(os.path.dirname(os.path.abspath(__file__))))
+    ap.add_argument('--check', action='store_true')
+    ap.add_argument('--self-test', action='store_true')
+    a = ap.parse_args(argv)
+    if a.self_test:
+        return self_test()
+    got = findings(a.scripts)
+    for f, n, pat, other in got:
+        print('%s:%d  grep %r is a prefix of %r, which the tree greps for separately' % (f, n, pat, other))
+    print('grep prefix: %d finding(s) in %d file(s)' % (len(got), len({f for f, _n, _p, _o in got})))
+    if a.check and got:
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
