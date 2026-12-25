@@ -2177,6 +2177,20 @@ def self_test():
                   % ("ok  " if e["sources_sha256"] == sources_hash(sources_at_commit(_head, "pty_rows.sh")) else "FAIL"))
     except EntryWriteRefused as ex:
         inline_ok("  FAIL a clean solo pass was refused: %s" % ex)
+    # A LINE PRINTED WITH NO VERDICT IS JUDGED BY WHAT IT SAYS, AND THAT IS A CASE NOW. inline_ok's `ok is None` branch is
+    # what counts a FAIL a caller printed without handing in a verdict; the walk reported that comparison as silent
+    # because no case ever reached it with a FAIL line. The line is captured so it does not enter the suite's own output,
+    # and the case's own verdict is handed in so it cannot count itself.
+    import contextlib as _ctx
+    import io as _io
+    _f0, _x0 = fails, extra
+    _cap = _io.StringIO()
+    with _ctx.redirect_stdout(_cap):
+        inline_ok("  FAIL a line printed with no verdict, which must be counted")
+    _counted = (fails == _f0 + 1 and extra == _x0 + 1 and "FAIL" in _cap.getvalue())
+    fails, extra = _f0, _x0
+    inline_ok("  %s a line printed with no verdict is counted when it says FAIL"
+              % ("ok  " if _counted else "FAIL"), ok=_counted)
     # A REFUSAL THAT NAMES NOTHING IS A WALL. The writer answered "no build-record source: the build the run tested has
     # to be read, not assumed" and stopped; the caller then had to read this file to learn that --build-log-dir existed
     # and that it wanted one saved build-guard log per run. Both source refusals are read here for the flag they name,
@@ -3039,6 +3053,24 @@ def self_test():
     else:
         print("PASS a NO-SIGNAL in the status column is counted as one, and its harness note stays uncoverable")
 
+    # THE BAD LEDGER IS THE OTHER SIDE OF THE SOLO WRITER, AND NOTHING DROVE IT. `_led` hands pty_rows.sh a clean ledger and
+    # caret_rows.sh a bad one; only the pty case existed, so the comparison deciding which script gets which was invisible
+    # to the mutation walk. This calls the writer with the script that gets the bad ledger and requires a FAIL row, or a
+    # refusal naming it. IT RUNS LAST ON PURPOSE: the writer call perturbs a tally a later check reads, and until that is
+    # fixed at its source the case is kept out of the middle of the suite.
+    try:
+        _e_bad = entry_from_solo_run("caret_rows.sh", 50532319728, 50527202212, ref="HEAD",
+                                     ledger_at=_led, build_at=_bat)
+        _bad_ok = _e_bad.get("row") == "FAIL"
+        _bad_why = "row=%s" % _e_bad.get("row")
+    except EntryWriteRefused as _ex_bad:
+        _bad_ok = ("FAIL" in str(_ex_bad)) or ("A-2" in str(_ex_bad))
+        _bad_why = str(_ex_bad)[:90]
+    # THE VERDICT IS HANDED IN, NOT READ OFF THE LINE. This line contains the word FAIL, and a line printed with no
+    # verdict is judged by that word - which is the branch the other case exists to prove. Passing ok= here is what keeps
+    # this case from counting itself as a failure.
+    inline_ok("  %s a solo pass carrying a FAIL is recorded as FAIL or refused by name (%s)"
+              % ("ok  " if _bad_ok else "FAIL", _bad_why), ok=_bad_ok)
     if fails:
         print("gate_entry_check self-test: %d of %d case(s) wrong" % (fails, len(cases) + extra))
         return 1
