@@ -1,0 +1,23 @@
+# THE KNOWN PREFIX GREPS, RECORDED RATHER THAN FIXED, WITH THE DATE AND THE REASON.
+#
+# Written 2026-12-25, the day the checker was built: 13 sites in 10 files, which collapse to 11 keys because two
+# rows in paste_rows.sh grep the same pattern. The number is not an acceptance: each line is a grep whose string is
+# a proper prefix of a longer one the tree greps for, so the row can read a line that means something else. They are
+# recorded so that a NEW one reds on the push that adds it, and they are worked down one at a time -
+# restore_enc_rows.sh first, because `restore branch=hot-only` against `restore branch=hot-only-remote` cannot tell
+# the two restore kinds apart and that is the path a red hides in.
+#
+# A LINE MAY ONLY LEAVE THIS FILE WHEN THE GREP IS FIXED. A stale line - one whose site no longer matches - is a red,
+# not a note: a baseline nobody prunes stops describing the tree and starts excusing it.
+#
+completion_ime_rows.sh|Col 1|Col 10
+completion_ime_rows.sh|KeyPort|KeyPortLsp
+diff_frames.sh|xxxx|xxxxxxxxxxxxxxxxxxxx
+gap_rows.sh|settings|settings-ime keyboardUp=
+lib/popup_items.inc.sh|popup-|popup-hide
+md_ident_complete_rows.sh|resolved|resolved_by_content_desc=2
+md_snippet_rows.sh|Col 1|Col 10
+paste_rows.sh|KeyPort|KeyPortLsp
+qa_matrix.sh|Terminal|TerminalPane
+qa_touch.sh|link|link-violation ok
+restore_enc_rows.sh|restore branch=hot-only|restore branch=hot-only-remote

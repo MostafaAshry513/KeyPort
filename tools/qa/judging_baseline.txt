@@ -21,7 +21,6 @@ gate_walk_selftest.sh            no push-triggered job names it
 generator_selfread_check.py      the host job runs it only as --self-test or --list
 gitcmd_selftest.sh               no push-triggered job names it
 gitwrap_perf_selftest.sh         no push-triggered job names it
-grep_prefix_check.py               not wired on purpose: 13 findings on the tree it was written for, and it joins a push job together with swallowed_read_check once both have baselines, so a NEW site reds while the known ones are recorded
 helper_targets.py                no push-triggered job names it
 hotenc_bytes.py                  no push-triggered job names it
 layout_check.py                  no push-triggered job names it

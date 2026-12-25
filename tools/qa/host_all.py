@@ -313,6 +313,11 @@ CHECKS = [
     # re-cut three times in one night; its self-test drives apply, the root, the no-match refusal and restore in a
     # throwaway git tree, so the runner cannot start lying about what it changed.
     ('rule mutation rules', [PY, 'tools/qa/rule_mutation.py', '--check'], {}),
+    # A GREP WHOSE STRING IS A PREFIX OF A LONGER ONE THE TREE DISTINGUISHES. ts_settings_popup.sh counted its Esc
+    # evidence with `grep -c 'popup-hide'`, and popup-hide-notshowing is a line saying the popup was never open - so the
+    # row could pass without the popup ever closing. The known sites are recorded in grep_prefix_baseline.txt with the
+    # date and the reason; a NEW one reds here, named rather than counted, and the baseline may only shrink.
+    ('a grep whose string prefixes a longer one', [PY, 'tools/qa/grep_prefix_check.py', '--check'], {}),
     ('rule mutation self-test', [PY, 'tools/qa/rule_mutation.py', '--self-test'], {}),
     ('step declarations', [PY, 'tools/qa/step_map.py', '--check'], {}),
     # THE READER THAT DECIDES TERM-EXPLICIT WAS INLINE IN A ROW SCRIPT, so its only test was a device run - and it read an

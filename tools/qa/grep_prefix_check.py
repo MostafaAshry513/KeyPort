@@ -77,10 +77,12 @@ def findings(root):
         for n, pat, flags in got:
             if 'w' in flags:
                 continue
-            for other in universe:
-                if other != pat and is_prefix(pat, other):
-                    out.append((os.path.relpath(p, root), n, pat, other))
-                    break
+            # THE PARTNER IS CHOSEN DETERMINISTICALLY. Iterating a set made the reported partner flip between runs when a
+            # pattern prefixed several - `popup-` against `popup-hide` and `popup-pos ` - which turns one finding into a new
+            # one plus a stale one on every pass. The shortest partner wins, ties broken lexicographically.
+            partners = sorted((len(o), o) for o in universe if o != pat and is_prefix(pat, o))
+            if partners:
+                out.append((os.path.relpath(p, root), n, pat, partners[0][1]))
     return out
 
 
@@ -126,17 +128,44 @@ def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--scripts', default=os.path.join(os.path.dirname(os.path.abspath(__file__))))
     ap.add_argument('--check', action='store_true')
+    ap.add_argument('--baseline', default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                       'grep_prefix_baseline.txt'))
     ap.add_argument('--self-test', action='store_true')
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
     got = findings(a.scripts)
+    keys = {}
     for f, n, pat, other in got:
-        print('%s:%d  grep %r is a prefix of %r, which the tree greps for separately' % (f, n, pat, other))
-    print('grep prefix: %d finding(s) in %d file(s)' % (len(got), len({f for f, _n, _p, _o in got})))
-    if a.check and got:
-        return 1
-    return 0
+        key = '%s|%s|%s' % (f, pat, other)
+        keys[key] = (f, n, pat, other)
+    if not a.check:
+        for f, n, pat, other in got:
+            print('%s:%d  grep %r is a prefix of %r, which the tree greps for separately' % (f, n, pat, other))
+        print('grep prefix: %d finding(s) in %d file(s)' % (len(got), len({f for f, _n, _p, _o in got})))
+        return 0
+    base = {}
+    if os.path.exists(a.baseline):
+        for line in open(a.baseline, encoding='utf-8'):
+            # rstrip THE NEWLINE ONLY: a pattern can end in a space, and stripping it would make every such line stale on
+            # the next run - measured: `popup-pos ` came back as `popup-pos` and the checker reported one new and one stale.
+            line = line.rstrip('\n')
+            if not line.strip() or line.lstrip().startswith('#'):
+                continue
+            base[line] = True
+    new = sorted(k for k in keys if k not in base)
+    stale = sorted(k for k in base if k not in keys)
+    # A NEW ONE IS NAMED, NOT COUNTED. The number alone is what makes an instrument's signal unreadable: the reader sees
+    # 14 where the baseline says 13 and has to go and find which. Every new site is printed with its file, pattern and
+    # the longer string, and the exit is still 1 so a push stops.
+    for k in new:
+        f, n, pat, other = keys[k]
+        print('NEW  %s:%d  grep %r is a prefix of %r' % (f, n, pat, other))
+    for k in stale:
+        print('STALE  %s  is in the baseline and is no longer found: remove the line, the list may only shrink' % k)
+    print('grep prefix: %d finding(s), baseline %d, %d new, %d stale'
+          % (len(keys), len(base), len(new), len(stale)))
+    return 1 if (new or stale) else 0
 
 
 if __name__ == '__main__':
