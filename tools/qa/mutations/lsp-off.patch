@@ -1,0 +1,19 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+index e864542..86bb874 100644
+--- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
++++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+@@ -4837,7 +4837,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+     private var lspRootUri: String? = null
+ 
+     /** One shared pylsp client; created once, restarted if it died, restarted again if the project folder changed. */
+-    private fun ensureLsp(): LspClient? = synchronized(lspLock) {
++    // MUTATION (tools/qa/mutations/lsp-off.patch): no language server, ever. The body below is kept so this still
++    // compiles and so the patch is a rename rather than a deletion; every caller gets null, which is the state a
++    // failed start already produces. The app must stay up: every caller checks for null, and the signature bar has
++    // an in-process answer for exactly this case.
++    private fun ensureLsp(): LspClient? = null
++
++    private fun ensureLspReal(): LspClient? = synchronized(lspLock) {
+         val root = lspRootPath()?.let { "file://" + it }
+         lsp?.let { if (it.isRunning && root == lspRootUri) return it }
+         // A STALE ROOT IS A SILENT WRONG ANSWER. After opening a different folder, every cross-file rename would resolve
