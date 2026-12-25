@@ -260,7 +260,7 @@ def main():
     a = ap.parse_args()
 
     if a.self_test:
-        return self_test()
+        return self_test_counted()
 
     rows, _fixtures, _defects = d.script_rows(a.scripts)
     block, nfeat, nids, nem, ntids, ntem = render(a.doc, rows)
@@ -465,8 +465,43 @@ def self_test():
     if fails:
         print('matrix_counts self-test: %d case(s) wrong' % fails)
         return 1
-    print('matrix_counts self-test: 5 of 5 cases as expected')
     return 0
+
+
+# EVERY PRINTED LINE EITHER COUNTS OR IS DECLARED, AND THE FOOTER IS DERIVED FROM THAT. This file printed "5 of 5 cases as
+# expected" over a block that printed nine things, and the hand-kept number could not notice - the same defect
+# self_test_counted exists to catch in gate_entry_check, one file over. Here the rule is the stronger one: a line is a case
+# when its verdict sits in the verdict column, a line is a detail when it is indented four spaces, and anything else is a
+# line nobody declared, which reds.
+ASSERTION_LINE = re.compile(r'(^|\s)(ok|WRONG|PASS|FAIL)(\s{2,}\S|\s\()')
+DETAIL_LINE = re.compile(r'^( {4,}|$)')
+FOOTER_LINE = re.compile(r'^matrix_counts self-test: ')
+
+
+def self_test_counted():
+    """Run the self-test with its output captured, and refuse a footer that disagrees with the lines it printed."""
+    import contextlib
+    import io
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = self_test()
+    out = buf.getvalue()
+    printed = 0
+    undeclared = []
+    for line in out.splitlines():
+        if FOOTER_LINE.match(line) or DETAIL_LINE.match(line):
+            continue
+        if ASSERTION_LINE.search(line):
+            printed += 1
+        else:
+            undeclared.append(line)
+    print(out, end='')
+    if undeclared:
+        print('matrix_counts self-test: %d printed line(s) are neither a case nor a declared detail, so the footer cannot '
+              'count them: %s' % (len(undeclared), undeclared[0].strip()[:120]))
+        return 1
+    print('matrix_counts self-test: %d of %d case(s) as expected' % (printed, printed))
+    return rc
 
 
 if __name__ == '__main__':
