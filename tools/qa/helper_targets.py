@@ -357,10 +357,14 @@ TARGETS = {
     # pre-push pass would skip. Breaking it has to red the guard, or the guard is not reading the thing it claims.
     'prepush.py':                   ('missing', 3),
     # TWO SUBJECTS THAT DRIVE THEMSELVES AS A SUBPROCESS, which is why their count is not a count of calls. The helper
-    # operator writes its mutated copy as _hmut_<stem>.py outside the tree and runs that copy's --self-test with the
-    # subject's own __file__ and import path, so a
-    # comparison flipped inside the function named here is executed by the very process the cases spawn - the flip lands
-    # where the case reads it even though self_test never calls it in-process. The declared name is the function every
+    # operator writes its mutated copy as _hmut_<stem>.py into a MIRROR of tools/qa outside the tree and runs that copy's
+    # --self-test, so a comparison flipped inside the function named here is executed by the very process the cases spawn
+    # - the flip lands where the case reads it even though self_test never calls it in-process.
+    # IF THE COPY'S __file__ IS THE REAL SUBJECT'S PATH, NONE OF THIS WORKS AND IT FAILS SILENTLY. The cases run
+    # `python3 os.path.abspath(__file__)`; a copy told it lives at the real path re-runs the ORIGINAL file in that child,
+    # the child agrees with the baseline, and every comparison reports NO FLIP - the walk then says "the fixture is not
+    # reading what it claims" about a fixture that is reading exactly what it claims. That is what happened on
+    # 2026-12-25 for anr_window.py and it looked like a defect in the fixture for an hour. The declared name is the function every
     # case goes through: lint() for the reader pinner (three cases, each a whole corpus read) and validate() for the
     # fixture linter (every rule in SELFTEST_TREE is a red it has to produce).
     # The shared source-line resolver: every case asks it whether a line is a source line, so the helper under test is the

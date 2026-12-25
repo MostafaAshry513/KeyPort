@@ -95,19 +95,55 @@ _OPERATOR_WRAPPER = None
 WRAPPER_SOURCE = """\
 import os, sys
 copy, real = sys.argv[1], sys.argv[2]
-sys.argv = [real] + sys.argv[3:]
-sys.path.insert(0, os.path.dirname(os.path.abspath(real)))
+sys.argv = [copy] + sys.argv[3:]
+sys.path.insert(0, os.path.dirname(os.path.abspath(copy)))
 src = open(copy, encoding='utf-8', errors='replace').read()
-g = {'__file__': real, '__name__': '__main__', '__doc__': None, '__package__': None, '__builtins__': __builtins__}
-exec(compile(src, real, 'exec'), g)
+g = {'__file__': copy, '__name__': '__main__', '__doc__': None, '__package__': None, '__builtins__': __builtins__}
+exec(compile(src, copy, 'exec'), g)
 """
 
 
 def operator_copy_dir():
-    """The temporary directory the operator writes its copies into: outside the tree, so nothing can stage one."""
+    """A temporary MIRROR of the tree the operator writes its copies into: outside the repository, nothing to stage.
+
+    TWO THINGS __file__ HAS TO MEAN AT ONCE, AND A TEMP DIRECTORY CANNOT DO BOTH. A copy has to keep the subject's import
+    path and the paths the subject derives from its own location - proven 2026-12-18 - so the first version of this set
+    __file__ to the subject's real path. That broke every subject that drives ITSELF as a subprocess: anr_window.py's
+    cases run `python3 os.path.abspath(__file__)` and read the key=value line the child prints, so the child re-ran the
+    unmutated original and agreed with the baseline at all twenty of its comparisons. The walk then reported "cannot be
+    made to fail" about a subject it had stopped being able to see - the defect this harness exists to catch, produced by
+    the harness.
+
+    So the copy lives in a MIRROR of the repository instead: every entry at the repository root, in tools, and in
+    tools/qa is a symlink to the real one, and the copy is a real file inside the mirrored tools/qa. A self-re-exec then
+    runs the mutated copy, dirname(__file__) resolves every sibling, and dirname(dirname(__file__)) is a directory that
+    holds the repository's own entries - which is what a subject computing a repo root from its own path expects.
+    """
     global _OPERATOR_TMP, _OPERATOR_WRAPPER
     if _OPERATOR_TMP is None or not os.path.isdir(_OPERATOR_TMP):
+        root = os.path.dirname(os.path.dirname(QA))
         _OPERATOR_TMP = tempfile.mkdtemp(prefix='qa-operator-')
+        qa_mirror = os.path.join(_OPERATOR_TMP, 'tools', 'qa')
+        os.makedirs(qa_mirror)
+        for name in os.listdir(root):
+            if name in ('tools', '.git'):
+                continue
+            try:
+                os.symlink(os.path.join(root, name), os.path.join(_OPERATOR_TMP, name))
+            except OSError:
+                pass
+        for name in os.listdir(os.path.dirname(QA)):
+            if name == 'qa':
+                continue
+            try:
+                os.symlink(os.path.join(os.path.dirname(QA), name), os.path.join(_OPERATOR_TMP, 'tools', name))
+            except OSError:
+                pass
+        for name in os.listdir(QA):
+            try:
+                os.symlink(os.path.join(QA, name), os.path.join(qa_mirror, name))
+            except OSError:
+                pass
         _OPERATOR_WRAPPER = os.path.join(_OPERATOR_TMP, '_run_copy.py')
         with open(_OPERATOR_WRAPPER, 'w') as f:
             f.write(WRAPPER_SOURCE)
@@ -115,8 +151,8 @@ def operator_copy_dir():
 
 
 def operator_copy(stem, prefix):
-    """A path outside the tree for the mutated copy of <stem>.py."""
-    return os.path.join(operator_copy_dir(), '%s%s.py' % (prefix, stem))
+    """A path in the mirror of tools/qa for the mutated copy of <stem>.py."""
+    return os.path.join(operator_copy_dir(), 'tools', 'qa', '%s%s.py' % (prefix, stem))
 
 
 def drop_operator_dir():
@@ -1308,6 +1344,34 @@ if __name__ == '__main__':
     cases.append((is_operator_copy('_hmut_rows.py') and is_operator_copy('_mut_rows.py')
                   and not is_operator_copy('rows.py') and not is_operator_copy('rows_hmut_.py'),
                   'a helper copy is an operator copy, and a subject whose name merely contains the prefix is not'))
+
+    # A SUBJECT THAT DRIVES ITSELF AS A SUBPROCESS MUST RUN THE MUTATED COPY. anr_window.py's cases re-execute
+    # os.path.abspath(__file__) and read the key=value line the child prints, so a wrapper that hands the child the real
+    # file makes every flip invisible: the child re-runs the original, agrees with the baseline, and the walk reports
+    # "cannot be made to fail" about a fixture that is reading exactly what it claims. That happened for real on
+    # 2026-12-25, and the symptom was twenty confident NO FLIPs rather than an error. This case is the guard.
+    with tempfile.TemporaryDirectory() as _td:
+        _child = os.path.join(_td, 'selfdriving.py')
+        open(_child, 'w').write(
+            'import os, subprocess, sys\n'
+            'if len(sys.argv) > 1:\n'
+            '    print("VALUE=1")\n'
+            'else:\n'
+            '    print(subprocess.run([sys.executable, os.path.abspath(__file__), "child"],\n'
+            '                         capture_output=True, text=True).stdout.strip())\n')
+        _mut = os.path.join(_td, '_mut_selfdriving.py')
+        open(_mut, 'w').write(open(_child).read().replace('VALUE=1', 'VALUE=2'))
+        _wr = os.path.join(_td, '_run_copy.py')
+        open(_wr, 'w').write(WRAPPER_SOURCE)
+        _rc, _out = run([PY, _wr, _mut, _child])
+        cases.append((_rc == 0 and 'VALUE=2' in _out,
+                      'a copy of a subject that drives itself as a subprocess runs the MUTATED copy, so its flips land '
+                      'instead of reporting NO FLIP'))
+    cases.append((operator_copy('x', '_mut_').startswith(operator_copy_dir())
+                  and os.path.isdir(os.path.join(operator_copy_dir(), 'tools', 'qa'))
+                  and os.path.isdir(os.path.join(operator_copy_dir(), 'tools')),
+                  'the operator writes its copies into a mirror of the tree, so dirname(__file__) resolves the siblings '
+                  'and the directory above it holds the repository entries'))
 
     # A TARGET THAT IS DATA IS PROVABLE TOO, AND THAT IS THE POINT OF THE DATA MODE. A keycode map has no comparison for
     # the flip to break, and before this the operator answered "not established", which reads as the fixture's fault. Four
