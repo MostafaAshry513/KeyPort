@@ -321,12 +321,26 @@ def interpreter_paths(text):
     return out
 
 
-def resolve_interp_path(raw, script_path):
-    """The repo path an interpreter argument names, or (None, why) when it cannot be resolved."""
+def resolve_interp_path(raw, script_path, top=None):
+    """The repo path an interpreter argument names, or (None, why) when it cannot be resolved.
+
+    `$(dirname "$0")` IS THE CALLER; `${BASH_SOURCE[0]}` IS THE FILE. Both prefixes used to be stripped and then resolved
+    against the directory of the file holding the line, which is right for BASH_SOURCE and wrong for $0. A line in
+    lib/anr_stall_cell.inc.sh reads `python3 "$(dirname "$0")/anr_window.py"`; bash resolves $0 to the script that was
+    invoked, so at run time that is tools/qa/anr_window.py, while this reader looked for lib/anr_window.py, found
+    nothing, and would have refused every entry for any script that sources that lib. `top` is the script whose closure
+    is being built, and the $0 forms resolve against its directory.
+    """
     q = raw.strip()
-    for pre in ("$(dirname \"$0\")/", "$(cd \"$(dirname \"$0\")\" && pwd)/", "$(dirname \"${BASH_SOURCE[0]}\")/"):
+    base = os.path.dirname(script_path)
+    for pre in ("$(dirname \"$0\")/", "$(cd \"$(dirname \"$0\")\" && pwd)/"):
         if q.startswith(pre):
             q = q[len(pre):]
+            base = os.path.dirname(top or script_path)
+    pre = "$(dirname \"${BASH_SOURCE[0]}\")/"
+    if q.startswith(pre):
+        q = q[len(pre):]
+        base = os.path.dirname(script_path)
     for v in HERE_VARS:
         if q.startswith(v + "/"):
             q = q[len(v) + 1:]
@@ -341,7 +355,7 @@ def resolve_interp_path(raw, script_path):
         return None, "a path built from a variable this check cannot resolve"
     if q.startswith("tools/qa/"):
         return q, None
-    return os.path.normpath(os.path.join(os.path.dirname(script_path), q)), None
+    return os.path.normpath(os.path.join(base, q)), None
 
 
 PUSH = re.compile(r"\badb\s+push\s+(\"[^\"]+\"|\S+)\s+(\"[^\"]+\"|\S+)")
@@ -459,7 +473,9 @@ def sources_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
         # unresolvable one is refused by the caller rather than silently dropped.
         text = body(path) or ""
         for _line, _interp, raw in interpreter_paths(text):
-            q, _why = resolve_interp_path(raw, path)
+            # THE CALLER, NOT THE LIB: `path` is the file holding the line, `script` is the one whose closure this is,
+            # and a $0 in a lib means the second of those.
+            q, _why = resolve_interp_path(raw, path, script)
             if q is None:
                 continue
             # A JOINT RUN'S NESTED SCRIPTS ARE NAMED, NOT HASHED. gate_walk.sh runs every other row script as its own
@@ -2777,6 +2793,39 @@ def self_test():
     else:
         print("PASS an interpreter argument resolves to a repo path, $HERE resolves, a variable that cannot be "
               "resolved is None, and a commented call is not a call")
+    # $0 IS THE CALLER AND BASH_SOURCE IS THE FILE, and the reader used to treat them the same. A lib line reading
+    # python3 "$(dirname "$0")/anr_window.py" resolved against lib/ and found nothing, so any script sourcing that lib
+    # could never be certified - the closure came back None and the entry was refused with a red naming the wrong
+    # thing. Bash is the authority on what $0 means, so this case runs bash: a lib that prints its own $(dirname "$0")
+    # sourced from two different directories prints two different directories, and the reader has to agree with both.
+    probe = tempfile.mkdtemp()
+    for sub in ("lib", "one", "two"):
+        os.makedirs(os.path.join(probe, sub))
+    with open(os.path.join(probe, "lib", "p.inc.sh"), "w") as fh:
+        fh.write('echo "$(dirname "$0")/helper.py"\n')
+    said = []
+    for sub in ("one", "two"):
+        caller = os.path.join(probe, sub, "caller.sh")
+        with open(caller, "w") as fh:
+            fh.write('. "$(dirname "$0")/../lib/p.inc.sh"\n')
+        said.append(subprocess.run(["bash", caller], stdout=subprocess.PIPE, text=True).stdout.strip())
+    reader = [resolve_interp_path('$(dirname "$0")/helper.py', "tools/qa/lib/anr_stall_cell.inc.sh",
+                                  "tools/qa/%s/caller.sh" % sub)[0] for sub in ("one", "two")]
+    extra += 1
+    if (said == [os.path.join(probe, "one", "helper.py"), os.path.join(probe, "two", "helper.py")]
+            and reader == ["tools/qa/one/helper.py", "tools/qa/two/helper.py"]):
+        print("PASS a $0 in a sourced lib is the caller's directory - bash and this reader agree, from two directories")
+    else:
+        print("FAIL $0 in a sourced lib: bash said %s, the reader said %s" % (said, reader))
+        fails += 1
+    # AND BASH_SOURCE STILL MEANS THE FILE THE LINE IS IN. The fix must move one prefix, not both.
+    bs = resolve_interp_path('$(dirname "${BASH_SOURCE[0]}")/x.py', "tools/qa/lib/a.inc.sh", "tools/qa/run.sh")[0]
+    extra += 1
+    if bs == "tools/qa/lib/x.py":
+        print("PASS a BASH_SOURCE in a lib still resolves beside the lib, not beside the caller")
+    else:
+        print("FAIL BASH_SOURCE moved to the caller: %r" % (bs,))
+        fails += 1
     # THE LEDGER THE READER PICKS. A gate artifact holds one results.md; a qa-multi gate_walk artifact holds ten, and
     # namelist()[0] read the nested gap ledger and judged the walk against gap_rows' counts. Both directions matter:
     # the root has to win over the nested ones, and an archive with no root ledger has to be refused rather than
