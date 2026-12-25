@@ -1,11 +1,11 @@
 diff --git a/app/src/main/kotlin/app/keyport/ide/Syntax.kt b/app/src/main/kotlin/app/keyport/ide/Syntax.kt
-index 17bbfb7d..6fef6f90 100644
+index f6c062a..e7e0769 100644
 --- a/app/src/main/kotlin/app/keyport/ide/Syntax.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/Syntax.kt
-@@ -141,7 +141,7 @@ object Syntax {
-         "source.toml" -> "TOML"
-         "source.sql" -> "SQL"
-         "source.dockerfile" -> "Dockerfile"
+@@ -222,7 +222,7 @@ object Syntax {
+         // with the Ruby grammar loaded and the file coloured read "Plain text, no grammar for .rb" in the status
+         // line - a statement about the file that the same tree contradicts.
+         "source.ruby" -> "Ruby"
 -        else -> extOf(fileName).let { if (it.isEmpty()) "Plain text" else "Plain text, no grammar for .$it" }
 +        else -> "Plain text" // QA mutation statusline-off: a grammarless file says nothing about why
      }

@@ -1,8 +1,8 @@
 diff --git a/app/src/main/assets/textmate/languages-extra.json b/app/src/main/assets/textmate/languages-extra.json
-index c52e216..a347fcf 100644
+index 6201930..a347fcf 100644
 --- a/app/src/main/assets/textmate/languages-extra.json
 +++ b/app/src/main/assets/textmate/languages-extra.json
-@@ -13,62 +13,4 @@
+@@ -13,77 +13,4 @@
    {
     "grammar": "textmate/languages-extra/go/go.tmLanguage.json",
     "name": "go",
@@ -62,9 +62,23 @@ index c52e216..a347fcf 100644
 -   "grammar": "textmate/languages-extra/dockerfile/docker.tmLanguage.json",
 -   "name": "dockerfile",
 -   "scopeName": "source.dockerfile"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/ruby/ruby.tmLanguage.json",
+-   "name": "ruby",
+-   "scopeName": "source.ruby"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/typescriptreact/TypeScriptReact.tmLanguage.json",
+-   "name": "typescriptreact",
+-   "scopeName": "source.tsx"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/javascriptreact/JavaScriptReact.tmLanguage.json",
+-   "name": "javascriptreact",
+-   "scopeName": "source.js.jsx"
 -  }
 - ]
 -}
-\ No newline at end of file
 +   "scopeNa
 \ No newline at end of file
