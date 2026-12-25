@@ -198,7 +198,24 @@ if [ ! -s "$OUT/mdi-preview.xml" ]; then
   resn MD-IMG-PERCENT "a picture whose file name has a space draws when the link escapes it" "the pane dump this row reads was not written ($OUT/mdi-preview.xml), so nothing was measured. Not a product finding - see MD-IMG-CONTROL"
 else
 SPACED=$(grep -o 'content-desc="space shot"' "$OUT/mdi-preview.xml" | wc -l)
-ESCAPED=$(grep -o 'shot%20two\.png' "$OUT/mdi-preview.xml" | wc -l)
+# THE PREVIEW DUMP CAN CARRY THE EDITOR UNDER THE PANE, AND THIS FIXTURE'S SOURCE CONTAINS THE ESCAPED NAME. The pane is
+# composed over the editor in the same window; run 51754119846's md-task.xml holds both surfaces, with the Sora
+# CodeEditor node carrying the whole buffer. Here the buffer is notes.md, whose own text carries "shot%20two.png", so a
+# whole-dump count would read 1 on a build that decoded the name correctly and this row could never pass. The count is
+# over the pane's nodes: every node except the editor's, which changes nothing in a dump that has no editor node in it.
+ESCAPED=$(python3 - "$OUT/mdi-preview.xml" <<'PYL'
+import html, re, sys
+x = open(sys.argv[1], errors='ignore').read()
+n = 0
+for node in re.findall(r'<node[^>]*>', x):
+    if 'rosemoe.sora.widget.CodeEditor' in node or 'content-desc="Code editor"' in node:
+        continue                       # the document the pane is drawn over, not something the pane drew
+    t = re.search(r' text="([^"]*)"', node)
+    if t:
+        n += html.unescape(t.group(1)).count('shot%20two.png')
+print(n)
+PYL
+)
 SPACE_DEV=$(adb shell "wc -c < '/sdcard/Documents/kpproj/shot two.png' 2>/dev/null" | tr -dc '0-9'); SPACE_DEV=${SPACE_DEV:-0}
 res MD-IMG-PERCENT "a picture whose file name has a space draws when the link escapes it: a node carries its alt as a description (content-desc='space shot', count $SPACED), no node carries the literal escaped path (shot%20two.png, count $ESCAPED, expect 0), and the file itself is on the device under its real name ($SPACE_DEV bytes at 'shot two.png'). A build that does not decode percent-escapes has neither a drawn node nor a real path to name - it shows a 'cannot read .../shot%20two.png' label, which fails both counts" $([ "$SPACED" -ge 1 ] && [ "$ESCAPED" -eq 0 ] && [ "$SPACE_DEV" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "see mdi-preview.png"
 fi
