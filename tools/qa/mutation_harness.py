@@ -263,24 +263,36 @@ def journal_recover(qa=None):
         data = json.load(open(JOURNAL, encoding='utf-8'))
     except (OSError, ValueError):
         data = {}
-    restored = []
+    restored, unrestored = [], []
     for rel, rec in sorted(data.items()):
         path = os.path.join(qa, rel)
+        # A JOURNAL THAT NAMES A PATH OUTSIDE THE QA DIRECTORY RESTORES NOTHING, and is not a finding about the tree: it
+        # is a record this harness did not write, or one written by a tree at a different path. Refusing over it would
+        # stop a run for something it cannot have caused.
+        if os.path.commonpath([os.path.abspath(path), os.path.abspath(qa)]) != os.path.abspath(qa):
+            continue
         try:
             now = open(path, errors='replace').read()
         except OSError:
+            unrestored.append('%s (%s): the file is gone, so what the journal holds cannot be put back'
+                              % (rel, rec.get('subject', '?')))
             continue
         if now != rec.get('original', ''):
             try:
                 with open(path, 'w', encoding='utf-8') as f:
                     f.write(rec.get('original', ''))
-                restored.append('%s (%s, pid %s)' % (rel, rec.get('subject', '?'), rec.get('pid', '?')))
-            except OSError:
-                pass
+                if open(path, errors='replace').read() != rec.get('original', ''):
+                    unrestored.append('%s (%s): the restore did not land' % (rel, rec.get('subject', '?')))
+                else:
+                    restored.append('%s (%s, pid %s)' % (rel, rec.get('subject', '?'), rec.get('pid', '?')))
+            except OSError as e:
+                unrestored.append('%s (%s): %s' % (rel, rec.get('subject', '?'), e))
     try:
         os.remove(JOURNAL)
     except OSError:
         pass
+    if unrestored:
+        return restored + ['UNRESTORED ' + u for u in unrestored]
     return restored
 
 def restore_inflight(*_a):
@@ -1427,6 +1439,17 @@ if __name__ == '__main__':
         with open(JOURNAL, 'w') as f:
             json.dump({os.path.join('..', 'elsewhere.inc.sh'): {'original': 'x\n', 'subject': 'z', 'pid': 1}}, f)
         cases.append((journal_recover(qa=jqa) == [], 'a journal naming a path outside the QA directory restores nothing'))
+        # A JOURNAL ENTRY WHOSE FILE IS NOT WHAT IT HOLDS IS NAMED, so the pass that follows refuses instead of measuring
+        # a tree a killed run was editing. The case above proves the restore happens; this one proves the run is told,
+        # and told which subject was holding the pen.
+        open(os.path.join(jqa, 'lib_x.inc.sh'), 'w').write('a -ge b\n')
+        with open(JOURNAL, 'w') as f:
+            json.dump({'lib_x.inc.sh': {'original': 'a -lt b\n', 'subject': 'x_selftest.sh', 'pid': 1}}, f)
+        named = journal_recover(qa=jqa)
+        cases.append((len(named) == 1 and 'lib_x.inc.sh' in named[0] and 'x_selftest.sh' in named[0]
+                      and open(os.path.join(jqa, 'lib_x.inc.sh')).read() == 'a -lt b\n',
+                      'a journal entry whose file is not what it holds is named with its subject and put back, so the '
+                      'next pass refuses rather than measuring a tree a killed run was editing'))
     finally:
         globals()['JOURNAL'] = saved_journal
 
@@ -1676,10 +1699,25 @@ def main(argv):
     except (AttributeError, ValueError):
         pass
     install_traps()
+    # AN INTENT WITH NO COMPLETION IS NOT A NOTICE, IT IS A REFUSAL. The journal already put the file back, but a pass
+    # that starts on a tree a killed run was in the middle of editing cannot vouch for what it measures: the file may
+    # have been mutated in ways the journal's one saved copy does not describe, and the run that follows would report a
+    # green or a red about a tree nobody chose. So it stops here, names every file and the subject that was editing it,
+    # and the next invocation measures the restored tree. Found the hard way on 2026-12-25: a killed walk left
+    # tools/qa/bigfile_rows.sh with one operator flipped, prepush refused the pass, and the only thing that had noticed
+    # was a check whose own message said it had found it by luck. A mechanism whose silence proves nothing is the shape
+    # this harness exists to remove, so the silence is gone: this refuses out loud.
     recovered = journal_recover()
     if recovered:
-        print('mutation harness: restored %d file(s) a killed run left mutated: %s'
+        bad = [r for r in recovered if r.startswith('UNRESTORED ')]
+        print('mutation harness: REFUSED - a killed run left %d file(s) it was editing in the tree: %s'
               % (len(recovered), ', '.join(recovered)))
+        if bad:
+            print('mutation harness: %d of them could NOT be put back from the journal and need a hand: %s'
+                  % (len(bad), ', '.join(b[11:] for b in bad)))
+        print('mutation harness: the tree has been put back as far as the journal can; run again to measure it. '
+              'This pass measured nothing.')
+        return 2
     left = clean_leftovers()
     if left:
         # SAID OUT LOUD, because a run that silently deletes files is the shape that hides a mistake. It is only ever the
