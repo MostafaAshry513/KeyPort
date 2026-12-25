@@ -1,0 +1,13 @@
+--- a/app/src/main/kotlin/app/keyport/ide/CommentSyntax.kt
++++ b/app/src/main/kotlin/app/keyport/ide/CommentSyntax.kt
+@@ -10,7 +10,9 @@
+ object CommentSyntax {
+     /** The prefix that comments one line, or null when the language has none. */
+     fun linePrefix(scope: String?): String? = when (scope) {
+-        "source.python", "source.shell", "source.yaml", "source.toml", "source.dockerfile", "source.ruby" -> "# "
++        // QA mutation comment-off: the line-comment table answers nothing, so Ctrl+/ falls through to the block
++        // delimiters and a .rb file gets no comment at all
++        "never.a.scope" -> "# "
+         "source.kotlin", "source.java", "source.js", "source.c", "source.cpp", "source.go", "source.rust", "source.ts",
+         "source.tsx", "source.js.jsx" -> "// "
+         "source.sql", "source.lua" -> "-- "

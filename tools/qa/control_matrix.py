@@ -54,6 +54,18 @@ HOLDS = {
 }
 
 ENTRIES = [
+    # THE COMMENT TABLE LEG. The comment chord had rows and no mutation, so F13-RB-CMT could be shown to fail only
+    # against old code - the same defect the signature bar had. comment-off.patch makes CommentSyntax.linePrefix answer
+    # nothing, which is the state every Ruby file was in before the table learned source.ruby: nothing throws and the
+    # file still opens, so the control build is a regression rather than a sabotage.
+    # MEANT TO RED: F13-RB-CMT, the row that types Ctrl+/ in a .rb file and reads the prefix back out of the saved bytes,
+    # with F13-RB-TOGGLE following it because it presses the same chord twice.
+    # MUST STAY GREEN: F13-RUBY, which asserts the grammar resolved and never touches the comment table. If that reds
+    # too the mutation reached a mechanism it was not aimed at, and the leg would stop saying anything about either row.
+    ('f13_grammar_rows.sh', 'tools/qa/mutations/comment-off.patch', 'COMMENT_OFF=1', '',
+     '',
+     'red:1'),
+
     # THE JEDI PATH LEG, and the first control leg for the in-process Python completer: until this, no mutation touched
     # completer.py or PythonCompletion.kt, so the two signature rows the lane landed could be shown to fail only against
     # old code and never against a build the gate produced. The mutation is the build that SHIPPED between the root patch

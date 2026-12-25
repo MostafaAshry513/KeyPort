@@ -307,6 +307,20 @@ else
   echo "| F13-RB-TOGGLE | a second Ctrl+/ takes the prefix back off | NO-SIGNAL: the .rb file never opened | results.md |" >> "$OUT/results.md"
 fi
 
+# ===== the control build for the comment table: one row red, one row green =====
+# mutations/comment-off.patch makes CommentSyntax.linePrefix answer nothing, so Ctrl+/ in a .rb file falls through to the
+# block delimiters - there are none for ruby - and the chord does nothing. That is the state the comment table was in for
+# every Ruby file before 0068, and it is a regression rather than a sabotage: nothing throws, the file still opens and
+# still looks right. The leg exists because F13-RB-CMT could otherwise be shown to fail only against old code.
+# MEANT TO RED: F13-RB-CMT (and F13-RB-TOGGLE, which reads the same chord twice). MUST STAY GREEN: F13-RUBY, which
+# asserts the grammar resolved and never reads the comment table - if that one reds too, the mutation reached a mechanism
+# it was not aimed at and this leg stops meaning anything. This cell states the pair; the two rows keep their verdicts.
+if [ "${COMMENT_OFF:-0}" = 1 ]; then
+  CC_CMT=$(grep -c '^| F13-RB-CMT | .*| FAIL |' "$OUT/results.md" 2>/dev/null || true)
+  CC_RUBY=$(grep -c '^| F13-RUBY | .*| PASS |' "$OUT/results.md" 2>/dev/null || true)
+  res F13-RB-CTRL "control build (the comment table answers nothing): the row aimed at by comment-off.patch goes red and the grammar row stays green, which is what makes the mutation narrow enough to mean something" "$([ "${CC_CMT:-0}" -ge 1 ] && [ "${CC_RUBY:-0}" -ge 1 ] && echo 1 || echo 0)" "F13-RB-CMT FAIL cells: ${CC_CMT:-0} (expect >= 1); F13-RUBY PASS cells: ${CC_RUBY:-0} (expect >= 1)"
+fi
+
 # ===== the definition file itself: a broken one must be reported, not swallowed =====
 printf 'def main():\n    print("hi")\n' > /tmp/f13in/f13.py
 markl
