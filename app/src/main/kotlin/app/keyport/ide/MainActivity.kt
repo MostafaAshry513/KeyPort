@@ -4681,7 +4681,23 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             Thread {
                 try {
                     val c = ensureLsp()
-                    if (c == null) { android.util.Log.w("KeyPort", "sig: no lsp"); return@Thread }
+                    if (c == null) {
+                        // NO SERVER IS NOT NO SIGNATURE. jedi is in-process and answers the same question from the same
+                        // stubs, so a plain folder, a server still starting, or a folder with no Python project at all
+                        // used to log "sig: no lsp" and leave the bar empty - the reader had no way to know a signature
+                        // was ever available. Same bar, same timer, same seq guard; only where the text comes from
+                        // changes. dev C owns the language-server path in this function: if a hunk of this and a hunk
+                        // of its ever meet, its side goes first and this one is rebased onto it.
+                        val jsig = runCatching {
+                            PythonRuntime.module?.callAttr("signature", text, line + 1, col, doc.name)?.toString()
+                        }.getOrNull().orEmpty()
+                        android.util.Log.i("KeyPort", "sig: jedi fallback sigs='${jsig.take(120)}'")
+                        runOnUiThread {
+                            if (seq != sigSeq) return@runOnUiThread
+                            sigText = if (jsig.isBlank()) "" else SignatureText.withActive(jsig, commas)
+                        }
+                        return@Thread
+                    }
                     lspSync(c, uri, text)
                     var h: SignatureHelp? = null
                     for (attempt in 0..1) {
