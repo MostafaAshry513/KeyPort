@@ -27,6 +27,7 @@ APK=$1; OUT=${2:-r03-out}; PKG=app.keyport.ide
 C="$(cd "$(dirname "$0")" && pwd)/r03_tab_assert.py"
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res/resm: the shared row writers
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail
 . "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing: a row cannot stand on a file this run never wrote
@@ -47,44 +48,11 @@ dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
-# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
-# see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
-resm() { local r=MANUAL; if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  # A ROW CANNOT STAND ON A FILE THIS RUN NEVER WROTE. Same rule as res() above: a MANUAL row citing a file this run never
-  # wrote is a promise about an artifact nothing opened, so it abstains instead and keeps its own measurement in the cell.
-  if ! row_evidence_missing "$4"; then
-    local measured=MANUAL
-    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
-  fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
-}
-# res wants the string 1 for PASS. A verdict helper's exit status is 0 for ok, so handing $? to res marks every
-# passing row FAIL and every failing row PASS: on 2026-12-07 all three R03 rows read inverted, R03-TABRENAME and
-# R03-EXPAND showing every printed fact satisfied with FAIL beside them. One conversion, named, used by all three.
 okflag() { [ "$1" = 0 ] && echo 1 || echo 0; }
 # The positive control for that conversion, run before any row: if okflag ever inverts, this script dies here
 # instead of writing three rows that read as honest failures. Nothing below can run past a wrong conversion.
 [ "$(okflag 0)" = 1 ] && [ "$(okflag 1)" = 0 ] || {
   echo "R03 verdict conversion is inverted: okflag 0 -> '$(okflag 0)', okflag 1 -> '$(okflag 1)'"; exit 3; }
-# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, AND A ROW THAT RECORDS A DEATH SAYS SO. The app-death checks below
-# run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
-# lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL
-# for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
-res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
-  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  fi
-  # A ROW CANNOT STAND ON A FILE THIS RUN NEVER WROTE. The evidence cell is a literal this script writes, so without this
-  # the verdict below is a promise about a file nothing opened: measured on this tree, a local writer of this shape wrote
-  # PASS for a row citing gone.xml, gone.raw and gone.txt with none of the three on disk. The shared writer has applied
-  # this rule since 2026-12-13; this copy did not, which is the whole of the defect.
-  if ! row_evidence_missing "$4"; then
-    local measured=$r; [ "$r" = PASS ] && measured="PASS (a row cannot stand on a file that does not exist)"
-    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
-  fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
-}
 tap_text() {
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   python3 - "$OUT/$1.xml" "$2" <<'PYX'

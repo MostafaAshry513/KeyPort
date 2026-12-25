@@ -20,6 +20,7 @@ mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
 . "$HERE/lib/anr.inc.sh"
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn: the shared NO-SIGNAL emitter
 . "$HERE/lib/ready.inc.sh"
 . "$HERE/lib/dump.inc.sh"
 . "$HERE/lib/panel.inc.sh"
@@ -51,15 +52,6 @@ type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; 
 alive() { adb shell pidof "$PKG" >/dev/null; }
 tapt() { return 1; }
 frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
-# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
-# see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
-resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
-  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
-# SESSION-SAME COMES FIRST. Run 49083752483 answered the cwd question (pwd said the granted root both times) and then stopped
-# before the session row could be emitted, although its own before.txt and after.txt both carry pid 6645 - the answer was in
-# the evidence and the ledger did not show it. The row that identifies the process now goes first, so a directory that did not
-# move is always accompanied by the fact that it was the same shell.
 ROWS=(SESSION-SAME CWD-AFTER)
 FEAT=(
  'the shell that answers after the terminal is hidden and shown again is the same process, so a directory that did not move is this session not moving and not a new shell starting somewhere else'

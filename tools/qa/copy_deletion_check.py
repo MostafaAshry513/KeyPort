@@ -75,8 +75,28 @@ def calls_in(body):
     out = set()
     for line in body.split('\n'):
         line = re.sub(r'(?<!\S)#.*$', '', line)
+        # A COMMAND INSIDE QUOTES IS STILL A CALL: "$(dump_last_name)" in an evidence string is a call to
+        # dump_last_name, and stripping the quotes first threw it away - which is why the library's own guard looked as
+        # if it never called the recorder.
+        subs = []
+        def keep(m):
+            subs.append(m.group(1))
+            return ' SUB%d ' % (len(subs) - 1)
+        line = re.sub(r'\$\(([^()]*)\)', keep, line)
         line = re.sub(r'"[^"]*"', ' ', line)
         line = re.sub(r"'[^']*'", ' ', line)
+        # THE SUBSTITUTIONS ARE PUT BACK AFTER THE QUOTES GO, not in place: a "$(cmd)" sits inside the quoted string, so
+        # a token left in place was removed with the string it lived in. Appending the contents is enough - what matters
+        # is that the command is seen at all.
+        line = line + ' ' + ' '.join(subs)
+        # A DECLARATION IS NOT A CALL: `local dn why` and `dn=$(...)` name variables, and the first cut read them as
+        # commands - which is how term_text_rows' res came back flagged for 'dn' and 'why' before this line existed.
+        # The DECLARED NAMES go, the rest of the line stays: `declare -F dump_last_consume >/dev/null && dump_last_consume`
+        # is a call to dump_last_consume, and skipping the whole line for its first word hid that call - which is how
+        # term_text_rows' res came back flagged for a name the library does call.
+        line = re.sub(r'^\s*(?:local|declare|readonly|typeset)\s+'
+                      r'([A-Za-z_][A-Za-z0-9_]*(?:\s+[A-Za-z_][A-Za-z0-9_]*)*)', ' ', line)
+        line = re.sub(r'\b[A-Za-z_][A-Za-z0-9_]*=', ' ', line)
         for m in CALL.finditer(line):
             name = m.group(1)
             if name in NOT_A_CALL:
@@ -86,12 +106,18 @@ def calls_in(body):
 
 
 def library_reach():
-    """Every command the library files can reach, so an indirect call is not mistaken for a difference."""
+    """Every command the library files can reach, and every function they define.
+
+    A DEFINITION IS REACHABLE: the library provides resn() as well as res(), so a copy that calls resn is calling
+    something the replacement offers. Only a name the library neither defines nor calls is a difference.
+    """
     names = set()
     for f in REACHABLE:
         p = os.path.join(LIB_DIR, f)
         if os.path.exists(p):
-            names |= calls_in(open(p, encoding='utf-8', errors='replace').read())
+            text = open(p, encoding='utf-8', errors='replace').read()
+            names |= calls_in(text)
+            names |= set(re.findall(r'(?m)^([a-z_][a-z0-9_]*)\s*\(\)', text))
     return names
 
 
