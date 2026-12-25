@@ -86,6 +86,11 @@ TARGETS = {
     # FIVE CALLS, one per self-test case: scan() is the whole judgement - the sources it finds, the definitions it reads
     # out of each lib, and the top-level call lines it compares against them. Inverted, every case inverts.
     'sourced_before_call.py':       ('scan', 5),
+    # scan() IS THE WHOLE JUDGEMENT AND IT CANNOT BE BROKEN, WHICH THE WALK SAID IN THOSE WORDS: "no invertible comparison
+    # inside the declared helper scan()". The helper that holds the comparison the verdict turns on is top_level - which
+    # lines this reader is allowed to judge - and inverting it reds the fixture. Same lesson as row_gate_refusal's: a
+    # declaration is not enough when the helper has nothing an operator can turn.
+    'device_guard_ids_check.py':    ('top_level', 1),
     'run_commit.py':                ('resolve', 5),
     # THE HEARTBEAT'S PROPERTY IS "A START WITH NO END IS A NIGHT THAT DIED", and ended() is that property in one
     # comparison. Inverted, every start counts as ended, a collection that died reads as a normal night, and the
