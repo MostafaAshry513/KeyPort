@@ -59,6 +59,13 @@ row_device_lost() { # row-id
   [ -e "$OUT/device-lost.txt" ] && return 0
   printf '# written by lib/row_cells.inc.sh\n%s row=%s the device was not reachable when this row wrote its verdict\n' \
     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" > "$OUT/device-lost.txt" 2>/dev/null || true
+  # AND THE LEDGER ITSELF SAYS IT, AS A COMMENT SO NO COUNTER READS IT. A results.md whose last rows are all NO-SIGNAL still
+  # looks like a run that finished; this line states, in the artifact, that the rows below it were not measured - which is
+  # the difference between a run that failed and a run that stopped being able to look. It is an HTML comment because every
+  # reader here parses table rows, so it cannot be mistaken for a verdict or counted as one.
+  printf '<!-- device lost at %s at row %s: the rows after this one in this script were not measured -->\n' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$OUT/results.md" 2>/dev/null || true
+  echo "DEVICE LOST at row $1: the rest of this script was not measured" >&2
 }
 
 # A SCREENSHOT OR A SCREENCAP BUFFER THAT WAS CUT OFF MID-WRITE IS NOT A READING, AND -s CANNOT TELL. Both formats carry

@@ -108,7 +108,9 @@ for m in $MEMBERS; do
   } > "$d/run.sh"
   ( cd "$d" && PIPE="$PIPE" NL="$NL" bash run.sh "$d" >/dev/null 2>&1 )
   bad=$(awk -F'|' '/^\| T1 /{ if (NF != 6) print NR": "NF }' "$d/results.md" | tr '\n' ' ')
-  lines=$(grep -c '' "$d/results.md" 2>/dev/null || true)
+  # ROWS, NOT LINES: the ledger may also carry a comment line (the device-lost statement is one), and this case is about a
+  # newline inside a cell adding a ROW. Counting every line would make it fail on a comment that no reader counts.
+  lines=$(grep -c '^| ' "$d/results.md" 2>/dev/null || true)
   check "$m: $(echo $w | wc -w) writer(s) keep a piped cell at six fields" '[ -z "$bad" ]'
   [ -z "$bad" ] || echo "     split rows (line: fields): $bad"
   check "$m: a newline in a cell adds no line ($lines line(s) for $calls call(s))" '[ "${lines:-0}" = "$calls" ]'
@@ -127,7 +129,7 @@ d="$tmp/d_shared"; mkdir -p "$d"; : > "$d/results.md"
 } > "$d/run.sh"
 ( cd "$d" && PIPE="$PIPE" NL="$NL" bash run.sh "$d" >/dev/null 2>&1 )
 shared_bad=$(awk -F'|' '/^\| T[12] /{ if (NF != 6) print NR": "NF }' "$d/results.md" | tr '\n' ' ')
-shared_lines=$(grep -c '' "$d/results.md" 2>/dev/null || true)
+shared_lines=$(grep -c '^| ' "$d/results.md" 2>/dev/null || true)
 # SABOTAGE=1 makes this case's condition false, so mutation_harness.py can prove the file is able to fail.
 SAB=0; if [ "${SABOTAGE:-0}" = 1 ]; then SAB=1; fi
 check "the shared writers keep a piped cell at six fields" '[ "$SAB" = 0 ] && [ -z "$shared_bad" ]'
