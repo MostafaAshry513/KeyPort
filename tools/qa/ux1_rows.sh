@@ -163,7 +163,18 @@ texts uw3 >/dev/null; T3=$(grep -ci 'welcome' "$OUT/uw3.xml")
 # What the build does with the editor when the Welcome tab closes is not a contract either: wire2 leaves an empty
 # editor, kp-f20-fix opens an untitled tab, so the untitled count is recorded and only a returning Welcome tab is
 # asserted. Every count also requires the dump to have been read, or a failed capture reads as "nothing respawned".
+# THE FLOOR AND THE ABSENCES WERE READING DIFFERENT DUMPS. This row's own comment already says "every count also requires
+# the dump to have been read", and the implementation tested uw1.xml only - while W0 comes from uw0.xml, T2 from uw2.xml
+# and T3 from uw3.xml. So a written uw1 certified three dumps that may never have been taken, and the absence half would
+# pass on their silence. That is the GAP-WELCOME-CLOSE shape: not a read that tolerates failing, but two reads of different
+# objects treated as one. All four are tested here, and a missing one is NO-SIGNAL naming it.
+UWMISS=""
+for _u in uw0 uw1 uw2 uw3; do [ -s "$OUT/$_u.xml" ] || UWMISS="${UWMISS}${UWMISS:+, }$_u.xml"; done
+if [ -n "$UWMISS" ]; then
+  resn UX1-WELCOME "first launch shows a Welcome tab; closing it (Ctrl+W) creates no Welcome tab that respawns, right after and 4 s later; the second launch shows it again" "not measured: ${UWMISS} was not written by this run, so the counts this row asserts (W0 $W0, T1 $T1, T2 $T2, T3 $T3) would be the silence of a dump that was never taken rather than the app's behaviour; the screenshots are named in the cell"
+else
 res UX1-WELCOME "first launch shows a Welcome tab ($W0 node, expect >=1); closing it (Ctrl+W) creates no Welcome tab that respawns: none right after ($T1, expect 0) and none 4 s later ($T2, expect 0); a restart with 'Don't show this again' still untapped shows Welcome again (MainActivity.kt:4483-4486; $T3 node, expect >=1). Untitled tabs after the close are recorded, not asserted: none on this build ($U1, $U2)" $([ "${W0:-0}" -ge 1 ] && [ "${T1:-1}" = 0 ] && [ "${T2:-1}" = 0 ] && [ "${T3:-0}" -ge 1 ] && [ -s "$OUT/uw1.xml" ] && [ -s "$OUT/uw2.xml" ] && echo 1 || echo 0) "uiautomator dumps uw0..uw3.xml; ux1-welcome-*.png"
+fi
 # UX1-WELCOME-UNTITLED: the product branch opens an untitled tab when the Welcome tab closes, so a user is never left in
 # a tab-less editor (the rule for kp-f20-fix). wire2 and the builds before it leave an empty editor, so there this row is
 # NO-SIGNAL rather than a red for a contract the branch does not carry: the behaviour is judged where it exists, and the

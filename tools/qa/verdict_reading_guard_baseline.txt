@@ -90,7 +90,6 @@ read|r12_kotlin_rows.sh|PROBESCR|f12-probe.xml  # r12_kotlin_rows.sh:164 -> use 
 read|r12_kotlin_rows.sh|AOUT|logcat-full.txt  # r12_kotlin_rows.sh:224 -> use at :269
 read|r12_rows.sh|PREL|post1.xml  # r12_rows.sh:125 -> use at :137
 counter|r12_rows.sh|R_CALL|presence|$(grep -c 'sum2(3)' /home/qa/c.ts 2>/dev/nul  # r12_rows.sh:334 -> use at :335
-counter|r12_rows.sh|WINT|presence|$(adb shell dumpsys window windows 2>/dev/nu  # r12_rows.sh:379 -> use at :381
 counter|r12_rows.sh|F1|presence|$(grep -cE '^ +return 1' /home/qa/f.ts 2>/de  # r12_rows.sh:380 -> use at :381
 read|r15a_rows.sh|S327PKG|s327.xml  # r15a_rows.sh:153 -> use at :155
 read|r16_rows.sh|QP_SETTLE|logcat-full.txt  # r16_rows.sh:210 -> use at :241
