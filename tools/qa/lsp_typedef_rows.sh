@@ -327,6 +327,9 @@ if [ -n "$SELWHY" ]; then
 fi
 adb_input "cshift y" input keycombination "$CTRL" "$SHIFT" "$(keycode_checked y)"; sleep 1     # Ctrl+Shift+Y: type definition (Y is 53)
 TD=$(wait_log 'op=typedef result=ok' 25); W1=$?
+# WHICH OF THE FOUR STATES THIS IS. A wait that times out cannot tell a request that was never sent from one that was sent
+# and never answered, and the sentence below used to say both at once.
+STATE1=$(op_state typedef "$OUT/logcat-full.txt")
 shot f14-td-jumped
 texts tdjump >/dev/null 2>&1
 # THE DUMP IS TESTED BEFORE IT IS READ. dump() removes the device file and the copy first, so a failed capture leaves no
@@ -337,7 +340,7 @@ if [ -s "$OUT/tdjump.xml" ]; then LANDED=$(grep -o 'Ln [0-9]*, Col [0-9]*' "$OUT
 OK1=0
 [ "$W1" = 0 ] && printf '%s' "$TD" | grep -q 'word=g ' && printf '%s' "$TD" | grep -q 'at=1:7' && [ "$LANDED" = "Ln 1, Col 7" ] && OK1=1
 WHY=$(first_failure \
-  "the app logged no type definition at all (no 'op=typedef result=ok' line in logcat-full.txt within 25 s), so the key reached no command or the server never answered - nothing below was measured" "$([ "$W1" = 0 ] && echo 1 || echo 0)" \
+  "$(op_state_sentence "$STATE1" typedef) (state: $STATE1; op=typedef line: '${TD:-none}') - nothing below was measured" "$([ "$W1" = 0 ] && echo 1 || echo 0)" \
   "the app asked about something other than 'g' (op=typedef: '${TD:-nothing}'), so the jump below is about another expression" "$(printf '%s' "$TD" | grep -q 'word=g ' && echo 1 || echo 0)" \
   "the answer was not the class at 1:7 (op=typedef detail: '${TD:-nothing}') - the server measured the class Greeter's own range for this position" "$(printf '%s' "$TD" | grep -q 'at=1:7' && echo 1 || echo 0)" \
   "the caret did not land on the class (status bar after the jump: '${LANDED:-nothing}', expected 'Ln 1, Col 7'), so the answer was logged and not applied" "$([ "$LANDED" = "Ln 1, Col 7" ] && echo 1 || echo 0)")

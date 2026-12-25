@@ -260,3 +260,33 @@ logcap_why() { # -> nothing when the capture has lines; else the sentence a NO-S
   [ -s "${OUT:?OUT is not set}/logcat-full.txt" ] && return 0
   printf '%s' "the logcat capture wrote nothing to logcat-full.txt, so this row had no log to read and a zero here would mean the instrument did not run, not that the app logged nothing"
 }
+
+# ---- the four request states, for every leg that reads an op= line ------------------------------------------------
+# A LEG THAT SEES NO op= LINE HAS LEARNED ONE OF TWO THINGS, and it used to report them as one: the command never sent a
+# request, or the request went out and nothing came back. The first hardware reading of the references surface was void
+# because a leg could not tell those apart. The app already distinguishes them itself: lspPython logs
+# result=nodoc|noeditor|unsupported|nostart before it stages anything, then stages, then sends, then logs the outcome.
+op_state() { # $1 = op name, $2 = the capture file -> nocapture | nosend | noanswer | error | answer
+  local op=$1 file=$2 line staged
+  [ -s "$file" ] || { printf 'nocapture'; return 0; }
+  line=$(grep -o "op=$op [^\"]*" "$file" 2>/dev/null | tail -1)
+  staged=$(grep -c 'lsp.stage wrote' "$file" 2>/dev/null); staged=${staged:-0}
+  if [ -z "$line" ]; then
+    if [ "${staged:-0}" -eq 0 ]; then printf 'nosend'; else printf 'noanswer'; fi
+    return 0
+  fi
+  case "$(printf '%s' "$line" | grep -o ' result=[^ ]*' | tail -1 | cut -d= -f2)" in
+    error) printf 'error' ;;
+    *)     printf 'answer' ;;
+  esac
+}
+
+op_state_sentence() { # $1 = a state from op_state, $2 = the op name -> the sentence a cell carries for it
+  case "$1" in
+    nocapture) printf 'the logcat capture wrote nothing to logcat-full.txt, so this row had no log to read and this is not a reading of the product' ;;
+    nosend)    printf 'the request was never sent: the app logged no op=%s line and no stage line, so the command stopped before the send' "$2" ;;
+    noanswer)  printf 'the request was sent and no answer was logged: the app staged the document and logged no op=%s line in the window, which is not the same evidence as a request that was never sent' "$2" ;;
+    error)     printf 'the server failed and said so: op=%s result=error, with its message in the detail field' "$2" ;;
+    *)         printf 'the app logged an answer for op=%s' "$2" ;;
+  esac
+}
