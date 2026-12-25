@@ -33,8 +33,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-CLEAN | accept_rows.sh | 177 | asserting | - | - | R02 |
 | ACCEPT-ESC | accept_rows.sh | 199 | asserting | - | - | R02 |
 | ACCEPT-ESC-CLOSED | accept_rows.sh | 208 | asserting | - | - | R02 |
-| ACCEPT-ESC-FLIP | merged_flip_rows.sh | 114 | asserting | - | - | R02 |
-| ACCEPT-ESC-TAP | merged_flip_rows.sh | 486 | asserting | - | FM1 | R02 |
+| ACCEPT-ESC-FLIP | merged_flip_rows.sh | 127 | asserting | - | - | R02 |
+| ACCEPT-ESC-TAP | merged_flip_rows.sh | 504 | asserting | - | FM1 | R02 |
 | ACCEPT-FILE | accept_rows.sh | 293 | asserting | - | - | R02 |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 299 | asserting | - | - | R02 |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 301 | manual | - | - | R02 |
@@ -62,8 +62,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-NEG | completion_ime_rows.sh | 208 | asserting | - | POPUP_OK (proximity) | F05 |
 | ACCEPT-POPUP-ITEMS | completion_ime_rows.sh | 161 | asserting | - | - | R02 |
 | ACCEPT-POPUP-ITEMS | completion_ime_rows.sh | 163 | manual | - | - | R02 |
-| ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 142 | asserting | - | - | R02 |
-| ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 144 | manual | - | - | R02 |
+| ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 160 | asserting | - | - | R02 |
+| ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 162 | manual | - | - | R02 |
 | ACCEPT-PY | accept_rows.sh | 360 | manual | - | AFG (proximity) | F05 |
 | ACCEPT-PY | accept_rows.sh | 376 | manual | - | PYL2 (proximity) | F05 |
 | ACCEPT-PY | accept_rows.sh | 378 | asserting | - | PYL2 (proximity) | F05 |
@@ -74,9 +74,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-PY-OK | accept_rows.sh | 361 | manual | - | AFG (proximity) | F05 |
 | ACCEPT-PY-OK | accept_rows.sh | 393 | manual | - | PYK2 (proximity) | F05 |
 | ACCEPT-PY-OK | accept_rows.sh | 395 | asserting | - | PYK2 (proximity) | F05 |
-| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 154 | manual | - | POPUP_OK | R02 |
-| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 156 | manual | - | POPUP_OK (proximity) | R02 |
-| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 158 | asserting | - | POPUP_OK (proximity) | R02 |
+| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 172 | manual | - | POPUP_OK | R02 |
+| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 174 | manual | - | POPUP_OK (proximity) | R02 |
+| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 176 | asserting | - | POPUP_OK (proximity) | R02 |
 | ACCEPT-PY-PUBLISHED | completion_ime_rows.sh | 391 | manual | - | - | R02 |
 | ACCEPT-PY-PUBLISHED | completion_ime_rows.sh | 393 | asserting | - | PY_J | R02 |
 | ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 464 | asserting | - | PYT_KP | R02 |
@@ -93,9 +93,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-PY-Z | accept_rows.sh | 406 | manual | - | PYK2 (proximity) | F05 |
 | ACCEPT-PY-Z | accept_rows.sh | 408 | asserting | - | PYK2 (proximity) | F05 |
 | ACCEPT-RESTART | accept_rows.sh | 190 | asserting | - | - | R02 |
-| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 392 | asserting | - | RP_POS_AFTER | R02 |
-| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 397 | manual | - | RP_POS_AFTER (proximity) | R02 |
-| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 478 | asserting | - | FM1 | R02 |
+| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 410 | asserting | - | RP_POS_AFTER | R02 |
+| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 415 | manual | - | RP_POS_AFTER (proximity) | R02 |
+| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 496 | asserting | - | FM1 | R02 |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 273 | manual | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 275 | asserting | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 248 | manual | - | - | F17b |
@@ -103,13 +103,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 261 | manual | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 263 | asserting | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-TS | ts_settings_popup.sh | 168 | asserting | - | - | - |
-| ACCEPT-SIDE-BELOW | merged_flip_rows.sh | 184 | asserting | - | - | R02 |
-| ACCEPT-SIDE-RIGHT | merged_flip_rows.sh | 204 | asserting | - | - | R02 |
-| ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 321 | asserting | - | FLOORPX | R02 |
-| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 385 | asserting | - | TALLIDX (proximity) | R02 |
-| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 387 | manual | - | TALLIDX (proximity) | R02 |
+| ACCEPT-SIDE-BELOW | merged_flip_rows.sh | 202 | asserting | - | - | R02 |
+| ACCEPT-SIDE-RIGHT | merged_flip_rows.sh | 222 | asserting | - | - | R02 |
+| ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 339 | asserting | - | FLOORPX | R02 |
+| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 403 | asserting | - | TALLIDX (proximity) | R02 |
+| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 405 | manual | - | TALLIDX (proximity) | R02 |
 | ACCEPT-TAB | accept_rows.sh | 254 | asserting | - | - | R02 |
-| ACCEPT-TAB-FLIP | merged_flip_rows.sh | 120 | asserting | - | - | - |
+| ACCEPT-TAB-FLIP | merged_flip_rows.sh | 137 | asserting | - | - | - |
 | ACCEPT-TAB-LIVE | completion_ime_rows.sh | 229 | asserting | - | POPUP_OK | R02 |
 | ACCEPT-TAB-LIVE | completion_ime_rows.sh | 231 | manual | - | POPUP_OK (proximity) | R02 |
 | ACCEPT-Z | accept_rows.sh | 218 | asserting | - | - | R02 |

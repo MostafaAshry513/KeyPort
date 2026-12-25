@@ -5,6 +5,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL rows a failed fixture writes
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 . "$(dirname "$0")/lib/count.inc.sh"   # a read that failed is not a 0: dev_count/xml_count leave the variable empty and name the file
 anr_suppress "$OUT" setup || true
@@ -106,18 +107,35 @@ adot()  { adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input k
 # focus and caret are set (the first keystroke after opening a file can be dropped) and the IME is up: every
 # row below is a FLIPPED-popup row and only flips with the soft keyboard showing.
 tapup; sleep 1
+# THE FIXTURE IS PROVED BEFORE THE TWO ROWS THAT ASSUME IT. ACCEPT-ESC-FLIP and ACCEPT-TAB-FLIP take the editor for
+# granted and read a popup out of it; with no project open or the wrong tab in front they red on a screen that was never
+# sp.py. sp.py is Python, so the status line naming Python is the proof, and a tree row cannot produce it.
+# THE BOUNDARY IS DELIBERATE: this abstains for the rows that run BEFORE the first navigation, and no others. From
+# ACCEPT-PY-OK-FLIP on, each row navigates the popup itself and already carries its own NO-SIGNAL for a device count it
+# could not read, so a blanket abstain here would hide a real popup defect behind a harness fact.
+texts mf-open >/dev/null 2>&1
+MFWHY=""
+grep -q 'text="Python' "$OUT/mf-open.xml" 2>/dev/null || MFWHY="sp.py is not the open document: the status line names no Python grammar (mf-open.xml), so the two rows below would have read a popup out of a blank or previous document. This is a harness fact, not a product finding"
 # ACCEPT-ESC-FLIP: the Esc accept-guard through the FLIPPED popup (EOF, IME up): Esc closes the popup,
 # the A. line is untouched, caret unchanged (Col 3); Enter after is a plain newline.
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot escflip-before; LB=$(stlnr efb)
 adb shell input keyevent 111; sleep 1; shot escflip-mid; SM=$(status efm)
 adb shell input keyevent 66; sleep 1.2; shot escflip-after; LA=$(status efa)
+if [ -n "$MFWHY" ]; then
+  precondition_row "ACCEPT-ESC-FLIP" "ACCEPT-ESC-FLIP: the popup behaviour this row names" "$MFWHY"
+else
 res ACCEPT-ESC-FLIP "IME up, EOF, A. -> FLIPPED popup (escflip-before.png) -> Esc: popup closed, A. line untouched, caret unchanged (status '$SM', expect Ln $LB, Col 3) -> Enter: plain newline (status '$LA', expect Ln $((LB+1)), Col 1)" $(echo "$SM" | grep -q "Ln $LB, Col 3" && echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && echo 1 || echo 0) "see escflip-before.png escflip-mid.png escflip-after.png"
+fi
 
 # ACCEPT-TAB-FLIP: the Tab accept-guard through the FLIPPED popup: A.zz (no member matches) -> Tab must NOT
 # commit a stale/mismatched item; it inserts indent. A.zz = 4 chars, caret Col 5 before Tab.
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; key z; key z; sleep 3; shot tabflip-before; LB=$(stlnr tfb)
 adb shell input keyevent 61; sleep 1.2; shot tabflip-after; LA=$(status tfa)
+if [ -n "$MFWHY" ]; then
+  precondition_row "ACCEPT-TAB-FLIP" "ACCEPT-TAB-FLIP: the popup behaviour this row names" "$MFWHY"
+else
 res ACCEPT-TAB-FLIP "IME up, EOF, A.zz -> popup empty/stale (tabflip-before.png) -> Tab: inserts indent, commits nothing (status '$LA', expect Ln $LB, Col 6-12), the A.zz line keeps its zz" $(echo "$LA" | grep -qE "Ln $LB, Col ([6-9]|1[0-2])" && echo 1 || echo 0) "see tabflip-before.png tabflip-after.png"
+fi
 
 # ACCEPT-PY-OK-FLIP: the Enter-guard positive control through the FLIPPED popup: a fresh matching flipped
 # popup must still commit on Enter. Saved-file count: this is the only row in this script that commits a
