@@ -3,7 +3,3 @@
 # THIS IS A LEDGER OF A GAP, NOT A LICENCE. The guard is four lines and one call site; a leg belongs here only while the
 # person who owns it takes it, and the check reds if a listed file starts calling the guard (the line is stale) or if a
 # new leg appears without one.
-tools/qa/python_lsp_rows.sh    # QA's leg: it rejects --selftest by name today and takes the shared guard from its owner
-tools/qa/folder_open_rows.sh   # another owner's leg: named in my standing do-not-edit list
-tools/qa/run_f01_f22.sh        # another owner's leg: named in my standing do-not-edit list
-tools/qa/qa_touch.sh           # another owner's leg: named in my standing do-not-edit list

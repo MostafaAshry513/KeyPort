@@ -31,7 +31,8 @@
 #
 # NO ROW HERE JUDGES A FAIL. The verdict of the run is the ledger's and control_assert.py's; lib/exit_tail.inc.sh ends
 # the run on what it measured, so a mutation leg can ask these rows to go red without the script killing its own job.
-APK=$1; OUT=${2:-folder-open-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK this leg was invoked with, refusing a flag there
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-folder-open-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 FOLDER=kp_saf_split           # the folder the picker is sent to, and the name the sidebar has to carry
 PARENT_ONLY=kp_saf_parent.py  # a file in Downloads beside the folder, never inside it
 mkdir -p "$OUT"; : > "$OUT/results.md"
