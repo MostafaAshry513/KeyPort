@@ -807,6 +807,9 @@ def self_test():
                   'a touched library is walked through the self-tests that name it'))
     subs, unc = targeted_walk_subjects(['tools/qa/lib/keycodes.inc.sh', 'tools/qa/keycode_check.py'])
     cases.append((len(subs) == len(set(subs)), 'a subject named by two touched files is walked once, not twice'))
+    cases.append((subs[0] == 'keycode_check.py',
+                  'a touched self-test is walked before the subjects a library pulls in, so a short wall keeps the '
+                  'first-hand ones'))
     # THE PROBE NAMES ARE ASSEMBLED, NOT WRITTEN OUT, AND THAT IS THE TEST BEING HONEST ABOUT ITS OWN MECHANISM. The
     # relation is "a subject's text names this path", and this file is itself a subject - so a probe written as one
     # literal would be found in this file and pull prepush.py into its own walk. Built from pieces, the joined path
@@ -847,6 +850,11 @@ def self_test():
         os.environ.pop(WALK_BASE_ENV, None)
     cases.append((base == '' and 'not a commit' in note,
                   'a base that cannot be read is refused and named, not read as a range of zero commits'))
+    # THE WALK'S OWN WALL: a subject that outlives it is not waited out. Held by giving a walk with no wall at all to a
+    # subject that cannot finish in it, and reading the lines it printed rather than its exit.
+    rc, out = _quiet(lambda: targeted_walk(files=['tools/qa/lib/keycodes.inc.sh'], budget=0))
+    cases.append((rc == 0 and 'ran 0 of' in out and 'NOT REACHED' in out,
+                  'a walk with no wall left measures nothing, says so, and does not run a subject anyway'))
     many = ['tools/qa/zz%02d.sh' % i for i in range(UNCOVERED_PRINTED + 7)]
     rc, out = _quiet(lambda: (_print_uncovered(many), 0)[1])
     cases.append((out.count('prepush: no self-test covers') == UNCOVERED_PRINTED and 'and 7 more' in out,
@@ -892,7 +900,12 @@ def chunk(reg, start=None):
 #
 # IT RUNS THE TOOL, NOT A COPY OF ITS LOGIC. mutation_harness.py owns how a subject is flipped and what a flip means; this
 # is a policy about which subjects this pass runs, so it is written here and calls the tool with --only.
-TARGETED_WALK_BUDGET_SECONDS = 90
+# THE WALK GETS ITS OWN WALL, AND IT IS SHORTER THAN THE PASS'S. Measured on a 43-commit landing touching 56 files: the
+# walk started the self-tests for all of them before any suite subject ran and the pass finished at "0 of 194 subject(s)
+# recorded" - the feature that exists to stop a silent skip produced a different silent skip, at the end, with nothing
+# measured at all. A walk that measures 4 of 56 and says which 52 it did not reach is worth more than a walk that
+# measures 56 and leaves the suite no time to run.
+TARGETED_WALK_BUDGET_SECONDS = 30
 # A RANGE THAT IS TOO BIG TO BE ONE PASS IS NOT A RANGE, IT IS A STALE BASE. Measured in another box on 2026-12-25: its
 # origin/main was a mirror 258 commits behind, so the merge base was ancient and every file in the repo counted as
 # touched. The walk then printed one "no self-test covers" line per file, spent the whole wall printing, and recorded 0
@@ -992,19 +1005,22 @@ def targeted_walk_subjects(files=None, root=None):
     import mutation_harness
     files = touched_files(root) if files is None else files
     by_base = {os.path.basename(p): p for _k, p in mutation_harness.subjects()}
-    want, uncovered = [], []
+    direct, via, uncovered = [], [], []
     for f in files:
         base = os.path.basename(f)
         if base in by_base:
-            want.append(base)
+            direct.append(base)
             continue
         hits = sorted(b for b, p in by_base.items() if _mentions(p, base))
         if hits:
-            want.extend(hits)
+            via.extend(hits)
         elif f.startswith('tools/qa/'):
             uncovered.append(f)
+    # THE SUBJECTS THE CHANGE IS MOST LIKELY TO HAVE BROKEN GO FIRST. A subject whose own file this pass touched is
+    # first-hand evidence; one pulled in because a library it sources changed is a wider net. When the wall cuts the walk
+    # short, the part that ran is the part that matters most.
     ordered, seen = [], set()
-    for b in want:
+    for b in direct + via:
         if b not in seen:
             seen.add(b)
             ordered.append(b)
@@ -1042,11 +1058,25 @@ def targeted_walk(files=None, budget=TARGETED_WALK_BUDGET_SECONDS, root=None):
     harness = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mutation_harness.py')
     ran, skipped, red = [], [], []
     start = _time.time()
-    for name in want:
-        if _time.time() - start > budget:
+    for i, name in enumerate(want):
+        left = budget - (_time.time() - start)
+        if left <= 0:
+            skipped.extend(want[i:])
+            break
+        # A SUBJECT THAT OUTLIVES THE WALL IS KILLED, NOT WAITED OUT. One slow subject is enough to spend a pass, and a
+        # budget checked only BETWEEN subjects is a budget a single 90-second subject ignores.
+        try:
+            p = subprocess.run([PY, harness, '--only', name], capture_output=True, text=True, timeout=left)
+        except subprocess.TimeoutExpired:
             skipped.append(name)
-            continue
-        p = subprocess.run([PY, harness, '--only', name], capture_output=True, text=True)
+            skipped.extend(want[i + 1:])
+            # A KILLED HARNESS CAN LEAVE A MUTATED COPY BEHIND - it restores on a trap and a kill sends none. The pass
+            # already clears that debris at entry, and this clears it now so the rest of THIS pass does not run over it.
+            try:
+                clear_harness_debris()
+            except Exception:
+                pass
+            break
         ran.append(name)
         if p.returncode != 0:
             red.append(name)
@@ -1054,11 +1084,11 @@ def targeted_walk(files=None, budget=TARGETED_WALK_BUDGET_SECONDS, root=None):
             print('prepush: RED self-test walk %s - it cannot be shown to fail:' % name)
             for l in tail:
                 print('    %s' % l)
-    print('prepush: self-test walk ran %d subject(s) in %ds for the files this pass touches: %s'
-          % (len(ran), int(_time.time() - start), ', '.join(ran) if ran else 'none'), flush=True)
+    print('prepush: self-test walk ran %d of %d subject(s) in %ds of a %ds wall: %s'
+          % (len(ran), len(want), int(_time.time() - start), budget, ', '.join(ran) if ran else 'none'), flush=True)
     if skipped:
-        print('prepush: self-test walk SKIPPED FOR TIME (%ds budget), %d subject(s) NOT walked here: %s'
-              % (budget, len(skipped), ', '.join(skipped)), flush=True)
+        print('prepush: self-test walk NOT REACHED (%ds wall, %d of %d subject(s)), the suite runs next: %s'
+              % (budget, len(skipped), len(want), ', '.join(skipped)), flush=True)
     if red:
         print('prepush: RED - %d self-test(s) whose files this pass touches cannot be shown to fail: %s'
               % (len(red), ', '.join(red)))
