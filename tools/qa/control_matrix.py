@@ -81,6 +81,18 @@ ENTRIES = [
     # popup-hide line is logged under "KeyPort". Retagged, the line never appears, and the row cannot pass on absence -
     # it names the hide it did not see. A row that only read the tag as a NO-SIGNAL precondition would be turned into
     # NO-SIGNAL by the mutation, which proves nothing about whether the row can red.
+    # THE FIRST UNIT-TEST LEG. Its subject is a named JUnit class rather than a row script, because that is what notices
+    # this mutation: DiagnosticsDispatchTest.aRealJsonFileGetsAJsonDiagnostic asserts that a real TextMate scope still
+    # reaches a checker, and the rule makes Syntax.check resolve no scope at all. unit_test_rule_leg.py runs the class on
+    # the clean tree and under the rule in one run and requires PASS then FAIL, so a class that was already red cannot be
+    # read as this mutation's red, and an abstention (no JVM harness, a build failure) is exit 3 rather than a pass.
+    # The echo in closure_redcheck.sh named DiagnosticsCoverageTest, which is not in the tree at all; the class that
+    # actually fails is the one named here.
+    ('unit:app.keyport.ide.DiagnosticsDispatchTest', 'rule:diagnostics-dispatch', '',
+     'no guard: the rule makes Syntax.check resolve no scope, which needs no environment flag and no build variant. MEANT '
+     'TO FAIL: DiagnosticsDispatchTest.aRealJsonFileGetsAJsonDiagnostic, whose subject is Diagnostics.check over a real '
+     '"source.json" scope. This leg has no rows and no PASS half - it asserts both directions itself, on the same class, '
+     'in one run.', '', 'red:1'),
     ('merged_flip_rows.sh', 'rule:logtag', '',
      'no guard: the mutation retags every Log.<x>("KeyPort") call in the tree to ("KPort"), which needs no environment '
      'flag and no build variant. MEANT TO RED: ACCEPT-ROTATE-POPUP, whose evidence is a popup-hide line carrying '

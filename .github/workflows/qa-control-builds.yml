@@ -88,8 +88,43 @@ jobs:
       - name: git-command row predicate self-test
         run: bash tools/qa/gitcmd_selftest.sh
 
+  # THE UNIT-TEST LEG. Some mutations are caught by nothing but a JUnit class, and until this job existed such a mutation
+  # could not be a rule at all: control_legs_check refuses a declared rule that no leg applies, and a row script cannot run a
+  # JUnit test. unit_test_rule_leg.py runs the ONE class the entry names on the clean tree and under the rule, requires PASS
+  # then FAIL, and abstains with exit 3 when it cannot run - so a leg that measured nothing is never a green.
+  unit-leg:
+    needs: prepare
+    if: ${{ startsWith(matrix.script, 'unit:') }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the requested tree
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - name: The named test, without the mutation and then under it
+        env:
+          RULE: ${{ matrix.patches }}
+          SCRIPT: ${{ matrix.script }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          # Robolectric fetches android-all over HttpURLConnection; the same timeouts build.yml uses for the suite.
+          JAVA_TOOL_OPTIONS: -Dsun.net.client.defaultConnectTimeout=60000 -Dsun.net.client.defaultReadTimeout=120000
+        run: |
+          set -eu
+          rule="${RULE#rule:}"
+          cls="${SCRIPT#unit:}"
+          python3 tools/qa/unit_test_rule_leg.py --rule "$rule" --test "$cls"
+
   control:
     needs: prepare
+    # A UNIT-TEST LEG HAS A CLASS FOR A SUBJECT AND NO ROW SCRIPT, so the preflight below ("test -f tools/qa/$SCRIPT") would
+    # refuse it before it ran. unit-leg takes those, and this job takes everything else.
+    if: ${{ !startsWith(matrix.script, 'unit:') }}
     # HELD, and named here so nobody reads their absence as "no rows exist":
     #   r06_focus_rows.sh    held until QA's fix lands. Its certification row was inverted twice (row() inverts
     #                        on a control build, and FOCUSCTL tested for a PASS on the control row), so it passed

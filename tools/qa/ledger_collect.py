@@ -563,11 +563,14 @@ def self_test():
     # collector exited 1 with nothing written and nothing said about how far it had got. Both directions
     # are cases: a call that fails once must be retried through to a complete ledger, and a call that never
     # succeeds must leave the records read before it and name the run it stopped at.
-    def drive(fail_first_only):
-        """collect() over two runs where the second run's artifact listing fails.
+    def drive():
+        """collect() over two runs where the second run's artifact listing always fails.
 
-        fail_first_only=True: it fails once and succeeds on the retry, the transient the retries exist for.
-        False: it never succeeds, the case that must leave a partial ledger and say where it stopped.
+        This is the STOP path: the case that must leave the partial ledger and say where it stopped. The retry path is
+        not reachable from here - the retries live inside _gh, below the list_artifacts this fixture replaces - so it is
+        driven over the real path in transient_through_gh and in retry_then_rows. A fail_first_only knob used to sit
+        here claiming the retry direction; no case drove it, and with list_artifacts replaced a first-call failure stops
+        the collection just the same, so its `seen['n'] == 1` could be flipped with no effect on anything.
         """
         wd = tempfile.mkdtemp(prefix='ledger-drive-')
         seen = {'n': 0}
@@ -583,9 +586,8 @@ def self_test():
         def fake_arts(repo, run_id):
             if int(run_id) == 2:
                 seen['n'] += 1
-                if not fail_first_only or seen['n'] == 1:
-                    raise ApiError('gh api repos/O/N/actions/runs/2/artifacts failed after 3 attempts: '
-                                   'unexpected end of JSON input', 3)
+                raise ApiError('gh api repos/O/N/actions/runs/2/artifacts failed after 3 attempts: '
+                               'unexpected end of JSON input', 3)
             return [{'name': 'results-%s' % run_id, 'expired': False}]
 
         def fake_dl(repo, run_id, name, dest):
@@ -612,7 +614,10 @@ def self_test():
              globals()['download'], globals()['head_sha']) = saved
         lines = open(ledger).read().splitlines() if os.path.exists(ledger) else []
         shutil.rmtree(wd, ignore_errors=True)
-        return err, lines
+        # THE ATTEMPT COUNT COMES OUT WITH THE RECORDS. A transient that is retried and a call that never failed both
+        # end in the same complete ledger, so returning only the records let `seen['n'] == 1` be flipped without effect;
+        # and drive(True), the direction the docstring is about, had no case at all until the retry case below.
+        return err, lines, seen['n']
 
     def transient_through_gh():
         """The whole path over a gh whose second run's artifacts call fails once.
@@ -622,6 +627,11 @@ def self_test():
         """
         wd = tempfile.mkdtemp(prefix='ledger-gh-')
         art2 = {'n': 0}
+        # WHICH RUN FAILED, NOT HOW MANY CALLS THERE WERE. The case used to assert art2['n'] == 2, and a retry re-enters
+        # this runner, so the count reaches 2 whichever run failed first: flipping rid == '2' to != moved the transient
+        # from run 2 to run 1 and left the whole case green. The docstring, and the night of 2026-12-16, are about the
+        # SECOND run's artifacts call, so the fixture records the run id it failed on and the case reads that.
+        failed = []
         saved = globals()['_run_gh']
 
         def run_row(i):
@@ -636,6 +646,7 @@ def self_test():
                 if rid == '2':
                     art2['n'] += 1
                     if art2['n'] == 1:
+                        failed.append(rid)
                         return subprocess.CompletedProcess(args, 1, '',
                                                           'unexpected end of JSON input')
                 return subprocess.CompletedProcess(
@@ -668,7 +679,7 @@ def self_test():
             globals()['SLEEP'] = saved_sleep
         lines = open(ledger).read().splitlines() if os.path.exists(ledger) else []
         shutil.rmtree(wd, ignore_errors=True)
-        return int(err is None and len(lines) == 2 and art2['n'] == 2)
+        return int(err is None and len(lines) == 2 and art2['n'] == 2 and failed == ['2'])
 
     def retry_attempts():
         """How many times a call that never succeeds is tried before it is given up on."""
@@ -686,7 +697,11 @@ def self_test():
             globals()['_run_gh'] = saved
 
     def retry_then_rows():
-        """Rows read through a call that failed once: the retry is used, not merely offered."""
+        """Rows read through a call that failed once: the retry is used, not merely offered.
+
+        Returns the row count and the number of calls, because two rows alone cannot tell a retry from a first call
+        that never failed: flipping calls['n'] == 1 makes the first call succeed and still yields two rows.
+        """
         calls = {'n': 0}
         saved = globals()['_run_gh']
 
@@ -699,13 +714,13 @@ def self_test():
 
         globals()['_run_gh'] = runner
         try:
-            return len(_gh_json(['api', 'repos/O/N/actions/runs/1/artifacts']))
+            return len(_gh_json(['api', 'repos/O/N/actions/runs/1/artifacts'])), calls['n']
         finally:
             globals()['_run_gh'] = saved
 
     def stop_names_the_run():
         """The stop message says which run it stopped at and how far it got."""
-        err, lines = drive(False)
+        err, lines, _n = drive()
         if err is None or len(lines) != 1:
             return 0
         text = ' '.join(stop_lines(err))
@@ -717,7 +732,11 @@ def self_test():
         ('aggregate.md is not a row table', len(parse_rows(agg)), 0),
         ('a header row is not a row', len([r for r in parse_rows(results) if r[0].lower() == 'row']), 0),
         ('the MANUAL verdict is kept, not folded into FAIL', len([r for r in parse_rows(results) if r[1] == 'MANUAL']), 1),
-        ('an id written twice is two rows, not one', len([r for r in parse_rows(results) if r[0] == 'R1']), 2),
+        # THE IDS IN ORDER, NOT A COUNT. results carries four rows, two of them R1, so 2 == count(r[0] == 'R1') is also
+        # 2 == count(r[0] != 'R1'): the case could not tell the duplicate rows from the other two. The list says which
+        # ids came back and where the duplicate sits, which is what "two rows, not one" means.
+        ('an id written twice is two rows, not one',
+         [r[0] for r in parse_rows(results)], ['R1', 'R2', 'R3', 'R1']),
         ('a pipe inside a cell still yields that row\'s verdict', len([r for r in parse_rows(pipe) if r[1] == 'PASS']), 1),
         ('a PRECONDITION row is classed, not left as a bare verdict', len([r for r in parse_rows(pre) if r[2] == 'PRECONDITION']), 1),
         ('a resn row is classed NO-SIGNAL although its status cell says MANUAL',
@@ -735,12 +754,12 @@ def self_test():
         ('a token outside the cause set is not a cause',
          no_signal_cause('NO-SIGNAL: looked-fine-to-me; ...'), ''),
         ('a call that never succeeds is tried exactly ATTEMPTS times', retry_attempts(), ATTEMPTS),
-        ('a call that fails once is retried, and its rows are read', retry_then_rows(), 2),
+        ('a call that fails once is retried, and its rows are read', retry_then_rows(), (2, 2)),
         ('a call that fails once still finishes the collection, whole path', transient_through_gh(), 1),
-        ('a ledger that stops keeps the record read before the stop', len(drive(False)[1]), 1),
+        ('a ledger that stops keeps the record read before the stop', len(drive()[1]), 1),
         ('a stop names the run it stopped at and how far it got', stop_names_the_run(), 1),
         ('a collection that stops raises instead of returning a short ledger',
-         int(drive(False)[0] is not None), 1),
+         int(drive()[0] is not None), 1),
     ]
     sabotage = os.environ.get('SABOTAGE') == '1'
     failed = 0

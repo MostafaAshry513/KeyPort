@@ -103,16 +103,21 @@ SELFTEST_WF = """jobs:
 def self_test():
     import tempfile
     d = tempfile.mkdtemp(prefix="aggregate-expected-selftest-")
+    # THE REASON, NOT ONLY THE EXIT CODE. "no EXPECTED line" and "EXPECTED=\"\"" both exit 1, so the exit code alone
+    # could not tell a missing list from an empty one - and flipping `expected is None` turned the missing-line fixture
+    # into an empty EXPECTED and left the case green, which is the opposite of what this file's own docstring says
+    # ("A missing EXPECTED line is a defect, not an empty expectation"). The third column is the phrase the reason has
+    # to carry, None where the exit code is the whole claim.
     cases = [
-        ("complete", "a_rows.sh b_rows.sh apk-static", 0),
-        ("matrix member missing", "a_rows.sh apk-static", 1),
-        ("non-matrix job missing", "a_rows.sh b_rows.sh", 1),
-        ("name the gate does not run", "a_rows.sh b_rows.sh apk-static gone_rows.sh", 1),
-        ("duplicate name", "a_rows.sh b_rows.sh apk-static a_rows.sh", 1),
-        ("no EXPECTED line", None, 1),
+        ("complete", "a_rows.sh b_rows.sh apk-static", 0, None),
+        ("matrix member missing", "a_rows.sh apk-static", 1, "b_rows.sh runs in the gate"),
+        ("non-matrix job missing", "a_rows.sh b_rows.sh", 1, "apk-static runs in the gate"),
+        ("name the gate does not run", "a_rows.sh b_rows.sh apk-static gone_rows.sh", 1, "gone_rows.sh is in the"),
+        ("duplicate name", "a_rows.sh b_rows.sh apk-static a_rows.sh", 1, "more than once"),
+        ("no EXPECTED line", None, 1, "has no EXPECTED="),
     ]
     fails = 0
-    for name, expected, want in cases:
+    for name, expected, want, reason in cases:
         p = os.path.join(d, re.sub(r"\W+", "_", name) + ".yml")
         body = SELFTEST_WF % ("" if expected is None else expected)
         if expected is None:
@@ -121,11 +126,12 @@ def self_test():
             f.write(body)
         buf = io.StringIO()
         got = check(p, out=buf)
-        ok = got == want
+        ok = got == want and (reason is None or reason in buf.getvalue())
         print("%-26s %s (exit %d, want %d)" % (name, "ok" if ok else "WRONG", got, want))
         if not ok:
             fails += 1
             print(buf.getvalue())
+            print("%-26s WRONG (wanted exit %d and a reason saying %r)" % (name, want, reason))
     if fails:
         print("aggregate_expected_check self-test: %d of %d case(s) wrong" % (fails, len(cases)))
         return 1

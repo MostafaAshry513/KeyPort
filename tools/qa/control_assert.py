@@ -681,8 +681,13 @@ def self_test():
     case('the fixture counts 6 PASS, 1 FAIL, 1 MANUAL',
          (6, 1, 1), (sum(1 for _r, s, _c, _e in fix if s == 'PASS'), sum(1 for _r, s, _c, _e in fix if s == 'FAIL'),
                      sum(1 for _r, s, _c, _e in fix if s == 'MANUAL')))
-    case('a FAIL written before a PASS on one id is still a FAIL',
-         1, sum(1 for r, s, _c, _e in fix if r == 'DUP' and s == 'FAIL'))
+    # THE ROWS, NOT A COUNT OF THEM. This read 1 == count(r == 'DUP' and s == 'FAIL'), and the fixture's DUP pair is
+    # one FAIL and one PASS, so the count is 1 for the filter and 1 for its complement: flipping == to != on the status
+    # left the case green, and a reader that kept only the PASS would have been caught by neither. The list pins which
+    # statuses came back, in the order the reader returned them, which is the property the last-writer-wins reader this
+    # case exists for got wrong.
+    case('a FAIL written before a PASS on one id is still a FAIL, and the PASS is the second row',
+         ['FAIL', 'PASS'], [s for r, s, _c, _e in fix if r == 'DUP'])
     # THE LIST, NOT ITS FIRST ELEMENT. This read [s for ... if r == 'PIPE'][0], and a filter whose complement still
     # yields a PASS made the case unable to notice a wrong filter: flipping == to != left it green. Comparing the whole
     # list proves the fixture carries exactly one PIPE row and that the reader gave it a PASS.

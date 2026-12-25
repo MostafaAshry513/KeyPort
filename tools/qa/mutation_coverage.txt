@@ -20,3 +20,4 @@
 
 rule:logtag | (Log\.[a-z]\(")KeyPort(") |
 pdb-route-off.patch | KEYCODE_F10 -> "n" | app/src/main/kotlin
+rule:diagnostics-dispatch | (\s*)return extToScope\.entries\.firstOrNull \{ it\.value == s \}\?\.key \?: s\.substringAfterLast\('\.'\) | app/src/main/kotlin/app/keyport/ide

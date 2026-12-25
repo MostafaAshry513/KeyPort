@@ -286,6 +286,9 @@ TARGETS = {
     # inverted comparisons, and either one flipped makes the self-test report a clean run over a mutation that changed
     # nothing. apply_rule is the function that carries them.
     'rule_mutation.py':             ('apply_rule', 0),
+    # unit_test_rule_leg's subject is the leg itself: leg() is what runs the named class twice and turns the four outcomes
+    # (pass/pass, pass/fail, already-red, abstain) into exit codes. Its self-test calls leg() six times, once per outcome.
+    'unit_test_rule_leg.py':        ('leg', 6),
     # The past-date test is the whole check: inverted, a future date reads as passed and the fixture reds.
     'review_date_check.py':         ('passed', 0),
     # scan() has no invertible comparison; reads() is the reading the check is, and it flips.

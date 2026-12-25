@@ -154,8 +154,11 @@ TR=""; ok=0; [ -n "$TR" ] && ok=1; row "R01b truncation mutated build" FAIL $ok
 echo "R01b scroll - no control written: the assertion reads the highest visible line number, and no"
 echo "  mutation in this tree makes the editor re-render the same window on a swipe. Declared, not verified."
 
-echo "F11 diagnostics - mutation: diagnostics-dispatch-off.patch makes check() match a bare language id again, the"
-echo "  state the app shipped in, so every real file falls through to emptyList() and no local diagnostic runs"
+echo "F11 diagnostics - mutation: the rule diagnostics-dispatch makes check() match a bare language id again, the"
+echo "  state the app shipped in, so every real file falls through to emptyList() and no local diagnostic runs."
+echo "  Its leg is unit:app.keyport.ide.DiagnosticsDispatchTest (unit_test_rule_leg.py), which runs that class on the"
+echo "  clean tree and under the rule and requires PASS then FAIL - this echo used to name DiagnosticsCoverageTest,"
+echo "  a class that is not in the tree at all."
 drift '[ "$PJ" -gt 0 ]'
 drift '[ "$PB" -gt 0 ]'
 PJ=1; PB=1; ok=0; [ "$PJ" -gt 0 ] && [ "$PB" -gt 0 ] && ok=1; row "F11 diagnostics correct build" PASS $ok
