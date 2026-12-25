@@ -56,6 +56,9 @@ CHECKS = [
     # A PREDICATE THAT REFUSES A CORRECT PICKER CANNOT BE CAUGHT BY A ROW RUNNING ON ONE, because the row reports the
     # refusal as a fact about the product - five groups did exactly that on 2026-12-25.
     ('picker settle self-test', bash('PICKER_SELFTEST=1 bash tools/qa/lib/picker.inc.sh'), {}),
+    # A FRAME READER THAT CANNOT BE SATISFIED ON A DEVICE abstains every run: four GAP rows did, on a length equation one
+    # device's screencap header never matches.
+    ('row evidence frame self-test', bash('ROW_EVIDENCE_SELFTEST=1 bash tools/qa/lib/row_evidence.inc.sh'), {}),
     ('duplicate definitions self-test', [PY, 'tools/qa/dupdef_selftest.py'], {}),
     # THE SAME QUESTION ONE LANGUAGE OVER. dupdef_check reads bash includes and cannot see inside a .py file, so a
     # Python reader that defines a top-level name twice was outside every check on the tree until this one: ast.Module.body

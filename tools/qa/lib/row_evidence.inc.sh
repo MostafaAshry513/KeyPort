@@ -55,19 +55,44 @@ row_device_lost() { # row-id
 # their own completeness proof, so the writer asks for it: a raw screencap is a 12-byte width/height/format header and four
 # bytes per pixel, so its length is exact; a PNG has a signature, an IHDR whose dimensions are stated, and an IEND that must
 # be the last chunk. Measured in the gate: 192 .png and 32 .raw citations, none of which -s could check beyond "has bytes".
-row_cell_raw_ok() { # file -> 0 when the screencap buffer is complete
+row_cell_raw_ok() { # file -> 0 when the buffer is a whole frame; when it is not, prints the reason for the cell
+  # AN EXACT LENGTH IS NOT A TEST OF A FRAME. This used to require len == 12 + w*h*4, which is one device's header size and
+  # one pixel format: on a device whose screencap writes a 16-byte header or a format other than RGBA_8888 the equation can
+  # never hold, so four GAP rows abstained on every run while their fixtures and their driver were working - the row
+  # measured nothing and said "its length is not 12 + width*height*4", which names an arithmetic nobody can act on. What
+  # the cell actually claims is that a frame was written, so the check is the frame's own structure: a header that parses
+  # to a real display, a pixel format this reader knows, pixels that are all there, and no tail no header explains. When it
+  # fails it says which of those, in bytes and in words.
   python3 - "$1" <<'PYRAW'
 import struct, sys
 try:
     d = open(sys.argv[1], "rb").read()
-except OSError:
+except OSError as e:
+    print("it could not be read (%s)" % e)
     sys.exit(1)
 if len(d) < 16:
+    print("it holds %d bytes, too few for a screencap header (12) and any pixel row" % len(d))
     sys.exit(1)
-w, h, _fmt = struct.unpack("<III", d[:12])
+w, h, fmt = struct.unpack("<III", d[:12])
 if not (0 < w <= 20000 and 0 < h <= 20000):
+    print("its header reads %dx%d, which is not a display" % (w, h))
     sys.exit(1)
-sys.exit(0 if len(d) == 12 + w * h * 4 else 1)
+# AndroidPixelFormat: 1 RGBA_8888, 2 RGBX_8888, 3 RGB_888, 4 RGB_565, 5 BGRA_8888.
+bpp = {1: 4, 2: 4, 3: 3, 4: 2, 5: 4}.get(fmt)
+if bpp is None:
+    print("its header names pixel format %d, which this reader does not know" % fmt)
+    sys.exit(1)
+need = w * h * bpp
+have = len(d) - 12
+if have < need:
+    print("its header says %dx%d format %d, so the pixels are %d bytes and the file holds %d - short by %d, a frame cut "
+          "off mid-write" % (w, h, fmt, need, have, need - have))
+    sys.exit(1)
+if have - need > 16:
+    print("its header says %dx%d format %d (%d pixel bytes) and the file holds %d, %d bytes more than any header explains"
+          % (w, h, fmt, need, len(d), have - need))
+    sys.exit(1)
+sys.exit(0)
 PYRAW
 }
 
@@ -175,7 +200,11 @@ row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma 
     else
       case "$t" in
         *.xml) row_cell_parses_xml "${OUT:-}/$t" || ROW_EVIDENCE_MISSING="${ROW_EVIDENCE_MISSING}${ROW_EVIDENCE_MISSING:+, }$t (written, but does not parse as XML - a dump cut off mid-write)" ;;
-        *.raw) row_cell_raw_ok "${OUT:-}/$t" || ROW_EVIDENCE_MISSING="${ROW_EVIDENCE_MISSING}${ROW_EVIDENCE_MISSING:+, }$t (written, but its length is not 12 + width*height*4 - a screencap cut off mid-write)" ;;
+        *.raw)
+          # THE REASON TRAVELS FROM THE READER, so a cell names what is wrong with the frame instead of quoting an equation.
+          if ! _rawwhy=$(row_cell_raw_ok "${OUT:-}/$t" 2>&1); then
+            ROW_EVIDENCE_MISSING="${ROW_EVIDENCE_MISSING}${ROW_EVIDENCE_MISSING:+, }$t (written, but not a whole frame: ${_rawwhy:-the reader gave no reason})"
+          fi ;;
         *.png) row_cell_png_ok "${OUT:-}/$t" || ROW_EVIDENCE_MISSING="${ROW_EVIDENCE_MISSING}${ROW_EVIDENCE_MISSING:+, }$t (written, but not a complete PNG - signature, IHDR or the trailing IEND is wrong)" ;;
       esac
     fi
@@ -190,3 +219,38 @@ row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma 
   [ -z "$ROW_EVIDENCE_GLOBS" ] || ROW_EVIDENCE_MISSING="${ROW_EVIDENCE_MISSING}${ROW_EVIDENCE_MISSING:+, }${ROW_EVIDENCE_GLOBS} (a glob is not a citation: name the file this run wrote)"
   [ -z "$ROW_EVIDENCE_MISSING" ]
 }
+
+# THE FRAME READER IS PROVABLE WITHOUT A DEVICE, because the predicate it replaces could not be satisfied on one: four GAP
+# rows abstained for a whole run on a length equation that one device's header never matches. These cases write frames of
+# the shapes a device produces and require the reader to accept the whole ones and name the fault in the others.
+row_evidence_selftest() {
+  local bad=0 n=0 t
+  t=$(mktemp -d)
+  python3 - "$t" <<'PYSEED'
+import os, struct, sys
+d = sys.argv[1]
+w, h = 4, 3
+open(os.path.join(d, 'good.raw'), 'wb').write(struct.pack('<III', w, h, 1) + b'\0' * (w * h * 4))
+open(os.path.join(d, 'hdr16.raw'), 'wb').write(struct.pack('<IIII', w, h, 1, 0) + b'\0' * (w * h * 4))
+open(os.path.join(d, 'rgb565.raw'), 'wb').write(struct.pack('<III', w, h, 4) + b'\0' * (w * h * 2))
+open(os.path.join(d, 'short.raw'), 'wb').write(struct.pack('<III', w, h, 1) + b'\0' * (w * h * 4 - 5))
+open(os.path.join(d, 'empty.raw'), 'wb').write(b'')
+open(os.path.join(d, 'nodisplay.raw'), 'wb').write(struct.pack('<III', 0, 0, 1) + b'\0' * 64)
+open(os.path.join(d, 'unknownfmt.raw'), 'wb').write(struct.pack('<III', w, h, 99) + b'\0' * (w * h * 4))
+PYSEED
+  _c() { n=$((n+1)); if ! eval "$2"; then bad=$((bad+1)); echo "FAIL $1"; fi; }
+  _c 'a whole frame passes'                       'row_cell_raw_ok "$t/good.raw"'
+  _c 'a 16-byte header frame passes'              'row_cell_raw_ok "$t/hdr16.raw"'
+  _c 'an RGB_565 frame passes'                    'row_cell_raw_ok "$t/rgb565.raw"'
+  _c 'a frame short of its pixels is refused'     '! row_cell_raw_ok "$t/short.raw" 2>/dev/null'
+  _c 'and it says how short'                      'row_cell_raw_ok "$t/short.raw" 2>&1 | grep -q "short by 5"'
+  _c 'an empty file is refused'                   '! row_cell_raw_ok "$t/empty.raw" 2>/dev/null'
+  _c 'a 0x0 header is refused'                    '! row_cell_raw_ok "$t/nodisplay.raw" 2>/dev/null'
+  _c 'an unknown pixel format is refused'         '! row_cell_raw_ok "$t/unknownfmt.raw" 2>/dev/null'
+  _c 'and it names the format'                    'row_cell_raw_ok "$t/unknownfmt.raw" 2>&1 | grep -q "format 99"'
+  rm -rf "$t"
+  echo "row evidence selftest: $((n-bad)) passed, $bad failed"
+  [ "$bad" = 0 ]
+}
+
+if [ "${ROW_EVIDENCE_SELFTEST:-}" = 1 ]; then row_evidence_selftest; exit $?; fi
