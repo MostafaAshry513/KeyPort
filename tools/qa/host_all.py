@@ -128,6 +128,17 @@ CHECKS = [
     # NO-SIGNAL for a dead app would swallow every crash the suite hunts - silently, in every script that sourced it.
     # This proves the guard asks adb for the TRANSPORT and never alive() for the process, on a fake adb, not a device.
     ('device guard self-test', ['bash', 'tools/qa/device_guard_selftest.sh'], {}),
+    # A REFUSAL THAT LIVES ONLY IN THE LOG IS INVISIBLE IN THE ARTIFACT. row_gate_refusal writes the refusal row into the
+    # ledger, and it is called from a workflow that fires on a nightly schedule and a dispatch - never on a push - so
+    # nothing a push does could judge it. Its self-test can be judged on every push, which is the part that decides
+    # whether the sentence it writes is right; the gate step is where it runs for real.
+    ('row gate refusal self-test', [PY, 'tools/qa/row_gate_refusal.py', '--self-test'], {}),
+    # AND THE WIRING, BECAUSE A SELF-TEST IS NOT A JUDGEMENT. wf_lint refuses to count a checker whose only push route is
+    # its own self-test, for a reason it writes down: a self-test proves the fixtures red, and a checker nobody runs for
+    # real can be red for months and stop nothing. The real input here is a CI ledger, which a push does not have, so the
+    # tree verdict is the two things that made the refusal invisible: the gate step still calls it, and REFUSED is still
+    # not a verdict anything counts.
+    ('row gate refusal wiring', [PY, 'tools/qa/row_gate_refusal.py', '--judge-wiring'], {}),
     # AN EXIT STATUS IS THE VERDICT; A PIPELINE'S LAST COMMAND'S STATUS IS NOT. A check was reported as passing on a
     # tree where it exits 1, because the status came from `... | tail -2; echo rc=$?` - tail's status. The same shape
     # one line up is a workflow step that pipes a check and then decides on the step. This reds on the two shapes that
