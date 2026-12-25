@@ -204,7 +204,11 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   EL1=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
   adb shell input keyevent 111; sleep 1; texts tsstesc-closed >/dev/null
   E1=$(grep -c 'text="alpha"' "$OUT/tsstesc-closed.xml"); SN=$(status tsstesc-closed)
-  E1L=$(tail -n +$((EL1 + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'popup-hide')
+  # THE COUNTER FORM, NOT THE BARE NAME. `popup-hide` is a prefix of `popup-hide-notshowing`, which sora writes when
+  # the window was NOT showing (EditorAutoCompletion:696, its own line since the dedupe came out of hide()), and that
+  # line fires on keystrokes that never had a popup up at all. Esc's evidence that it closed the popup would then be
+  # satisfied by any keystroke before it, so the count reads the line that carries the hide counter.
+  E1L=$(tail -n +$((EL1 + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'popup-hide n=')
   adb shell input keyevent 66; sleep 1.2; EE=$(status tsstesc-enter)
   # THE TAB CONTROL IS A LOG LINE TOO, for the same reason: a dump-based "no member up" is true of every screen, so it could
   # never fail. This one can - a member list at this position would print a popup-pos line with items >= 1.

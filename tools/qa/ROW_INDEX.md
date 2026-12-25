@@ -1790,13 +1790,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TS-RESTART-COMPLETE | ts_rows.sh | 253 | asserting | - | RHIT (proximity) | - |
 | TSPRE | accept_rows.sh | 149 | asserting | - | - | R02 |
 | TSPRE | ts_rows.sh | 153 | asserting | - | - | R02 |
-| TSS-ESC-TAB | ts_settings_popup.sh | 224 | manual | - | - | - |
-| TSS-ESC-TAB | ts_settings_popup.sh | 226 | asserting | - | - | - |
-| TSS-FILE | ts_settings_popup.sh | 233 | asserting | - | - | - |
+| TSS-ESC-TAB | ts_settings_popup.sh | 228 | manual | - | - | - |
+| TSS-ESC-TAB | ts_settings_popup.sh | 230 | asserting | - | - | - |
+| TSS-FILE | ts_settings_popup.sh | 237 | asserting | - | - | - |
 | TSS-INSTALL | ts_settings_popup.sh | 154 | asserting | - | - | - |
 | TSS-PRE | ts_settings_popup.sh | 145 | asserting | - | - | - |
 | TSS-WARMUP | ts_settings_popup.sh | 161 | asserting | - | - | - |
-| TSS-WARMUP | ts_settings_popup.sh | 235 | asserting | - | - | - |
+| TSS-WARMUP | ts_settings_popup.sh | 239 | asserting | - | - | - |
 | TSW-AFTER | terminal_switch_control.sh | 175 | asserting | - | - | F06 |
 | TSW-BEFORE | terminal_switch_control.sh | 146 | asserting | - | - | F06 |
 | TSW-SWITCH | terminal_switch_control.sh | 162 | asserting | - | - | F06 |
