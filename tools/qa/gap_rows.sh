@@ -31,6 +31,15 @@ key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+# A COUNT ON A DUMP THAT WAS NOT WRITTEN IS NOT A ZERO. `grep -o ... | wc -l` answers 0 for a missing file exactly as it
+# does for a screen with no matching node, and the rows below compare the number - so "the panel has no Close settings" and
+# "the dump never arrived" would reach a verdict as the same 0. This counter says nothing when the file is absent, and each
+# row that compares its answer abstains by name in that case instead of judging a screen it never read.
+dcnt() { # file pattern [extra flags] -> occurrence count, or nothing when the file was not written
+  local f="$1" pat="$2" fl="${3:-o}"
+  [ -s "$f" ] || return 1
+  grep -"$fl" -- "$pat" "$f" | wc -l
+}
 # texts() RETURNS NON-ZERO WHEN THE DISPLAY COULD NOT BE READ, and prints nothing then, so a caller can tell "no such node"
 # from "nothing was ever read". The output shape is the one the rows already grep: one unescaped value per line.
 texts() { local _x; _x=$(dump "$1") || return 1; printf '%s\n' "$_x" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$' || true; return 0; }
@@ -117,11 +126,11 @@ geo start
 # docs empty, and called startDoc(). closeActive() now records that a tab was closed and that callback consults it, so
 # the row asserts both halves - the launch's own Welcome appears, and the closed one does not come back.
 fresh clear
-texts w1 >/dev/null; WT=$(grep -c 'text="Welcome"' "$OUT/w1.xml")
+texts w1 >/dev/null; WT=$(dcnt "$OUT/w1.xml" 'text="Welcome"')
 ctrl w; sleep 2; shot gap-welcome-close; texts w2 >/dev/null
-W2=$(grep -c 'text="Welcome"' "$OUT/w2.xml"); U2=$(grep -ci 'text="untitled' "$OUT/w2.xml"); S2=$(status w2)
+W2=$(dcnt "$OUT/w2.xml" 'text="Welcome"'); U2=$(dcnt "$OUT/w2.xml" 'text="untitled' i); S2=$(status w2)
 sleep 4; texts w3 >/dev/null
-W3=$(grep -c 'text="Welcome"' "$OUT/w3.xml"); U3=$(grep -ci 'text="untitled' "$OUT/w3.xml"); S3=$(status w3)
+W3=$(dcnt "$OUT/w3.xml" 'text="Welcome"'); U3=$(dcnt "$OUT/w3.xml" 'text="untitled' i); S3=$(status w3)
 # THE ABSENCE HALF NEEDS ITS OWN READ, AND THE PRESENCE HALF CANNOT COVER IT. This verdict asserts Welcome x0 in two later
 # dumps (w2.xml, w3.xml) while its presence floor is read from the FIRST one (w1.xml): if w1 was written and w2 or w3 was
 # not, WT=1 and every absence count is 0, so the row passes on two dumps that were never taken. Each of the three is
@@ -142,31 +151,48 @@ fi
 fresh clear; sleep 2; ctrl w; sleep 1
 raw th-ed0; EB0=$(px th-ed0 300 300); SB0=$(px th-ed0 200 1000)
 palcmd "Settings: Open Settings"; sleep 3; shot gap-settings; texts s1 >/dev/null
-CS=$(grep -c 'Close settings' "$OUT/s1.xml"); raw s1px
+CS=$(dcnt "$OUT/s1.xml" 'Close settings'); raw s1px
 # 16 samples in the left strip (x 200..500) and 16 in the right strip (x 1800..2200), at four heights chosen between the setting
 # rows (label rows sit at about y 405, 507, 622, 744, 870; theme chips at 250-327), away from the status bar; a full-screen page paints the same colour in both strips.
 SAMP_Y="450 560 690 820"; SAMP_L="200 300 400 500"; SAMP_R="1800 1900 2000 2200"
 RC=""; LC=""; for y in $SAMP_Y; do for x in $SAMP_R; do RC="$RC $(px s1px $x $y)"; done; for x in $SAMP_L; do LC="$LC $(px s1px $x $y)"; done; done
 PAN=$(printf '%s\n' $RC | sort | uniq -c | sort -rn | head -1 | awk '{print $2}')
 SAME=$(printf '%s\n' $LC | grep -c "^$PAN$")
+# A FAILED READ IS NOT A PANEL WITHOUT CLOSE SETTINGS. s1.xml is written by the dump that follows the palette command; when
+# that dump does not land, the count above is empty rather than zero, and this row says so instead of judging the page.
+if [ -z "$CS" ]; then
+  resn GAP-SETTINGS-FULLSCREEN "the palette's Settings page opens and covers the window" 0 "not measured: s1.xml was not written by the dump after the palette command, so there is no Close-settings count and the page was never read"
+else
 res GAP-SETTINGS-FULLSCREEN "palette 'Settings: Open Settings' opens the Settings screen (Close settings nodes $CS, expect 1+, else setup failed); the page must cover the window: $SAME of 16 samples in the left strip (x 200-500) have the panel colour $PAN (expect >= 14; the 55% panel leaves the editor on the left, so about 0)" $([ "${CS:-0}" -ge 1 ] && [ "${SAME:-0}" -ge 14 ] && echo 1 || echo 0) "s1.xml s1px.raw gap-settings.png"
+fi
 
 # ---- GAP-THEME-APPWIDE: a theme change must repaint the settings page too --------------------------------
 # Settings colours are hard-coded (0xFF252629 / 0xFF393B40 / 0xFFDFE1E5 in SettingsScreen), so the panel pixel stays put.
 # The panel pixel is sampled at (2200,300), inside the panel in both layouts; the editor pixel is sampled with the
 # page closed (a full-screen page covers the editor), before the first open (EB0) and after the theme change (EA).
-[ "${CS:-0}" -ge 1 ] || { palcmd "Settings: Open Settings"; sleep 3; texts s2 >/dev/null; CS=$(grep -c 'Close settings' "$OUT/s2.xml"); }
+[ "${CS:-0}" -ge 1 ] || { palcmd "Settings: Open Settings"; sleep 3; texts s2 >/dev/null; CS=$(dcnt "$OUT/s2.xml" 'Close settings'); }
 raw th-before; PB=$(px th-before 2200 300)
 calt t; sleep 2; shot gap-theme-after; raw th-after; PA=$(px th-after 2200 300)
 key esc; sleep 2; raw th-ed1; EA=$(px th-ed1 300 300); SB1=$(px th-ed1 200 1000)
+# THE SECOND READ CAN FAIL TOO, AND IT DECIDES THIS ROW. CS is re-read after the palette opens Settings; if that dump did not
+# land the count is empty, and "the panel has no Close settings" must not be the answer the row gives for a screen it never read.
+if [ -z "$CS" ]; then
+  resn GAP-THEME-APPWIDE "Ctrl+Alt+T repaints the settings page as well as the editor" 0 "not measured: s2.xml was not written by the dump after the palette command, so there is no Close-settings count and the settings panel was never read"
+else
 res GAP-THEME-APPWIDE "with the Settings screen open (Close settings nodes $CS, expect 1+), Ctrl+Alt+T must repaint both surfaces: settings pixel $PB -> $PA (must change), and after closing the page the editor body pixel (300,300) $EB0 -> $EA (must change) and the status-bar pixel (200,1000) $SB0 -> $SB1 (must change; the status bar is shared chrome, the 'theme editor-only' report keeps it grey). A page that keeps its colour is the 'theme editor-only' report" $([ "${CS:-0}" -ge 1 ] && [ "$PB" != "$PA" ] && [ "$EB0" != "$EA" ] && [ "$SB0" != "$SB1" ] && echo 1 || echo 0) "th-before.raw th-after.raw th-ed0.raw th-ed1.raw gap-theme-after.png"
+fi
 key esc; sleep 1
 
 # ---- GAP-SPLIT-NONTEXT: split must not leave empty panes on a non-text tab -------------------------------
 fresh clear; texts sp0 >/dev/null
 adb shell input keycombination $CTRL 73; sleep 2; shot gap-split-welcome; texts sp1 >/dev/null
-ST=$(grep -o 'Start typing\|Open file by name' "$OUT/sp1.xml" | wc -l); SL=$(grep -c 'text="Welcome"' "$OUT/sp1.xml")
+ST=$(dcnt "$OUT/sp1.xml" 'Start typing\|Open file by name'); SL=$(dcnt "$OUT/sp1.xml" 'text="Welcome"')
+# A FAILED READ IS NOT A MEASUREMENT: the counts this row compares are empty, not zero, when their dump did not land.
+if [ -z "ST" ]; then
+  resn GAP-SPLIT-NONTEXT "Ctrl+backslash splits the Welcome tab without empty panes" 0 "not measured: sp1.xml was not written by the dump after the split, so the Welcome content and tab counts are empty and the panes were never read"
+else
 res GAP-SPLIT-NONTEXT "fresh install on the Welcome tab, Ctrl+backslash must split without empty panes: the Welcome content is drawn ($ST nodes of 'Start typing'/'Open file by name', expect 2+, one per pane; Welcome tab nodes $SL) - today the panes come up empty on a non-text tab" $([ "$ST" -ge 2 ] && echo 1 || echo 0) "sp0.xml sp1.xml gap-split-welcome.png"
+fi
 adb shell input keycombination $CTRL 73; sleep 1
 
 # ---- GAP-FLING: a fast fling must not rebound -----------------------------------------------------------
@@ -186,7 +212,7 @@ for try in 1 2 3; do
 done
 tapt t '^ *fl\.py$'; sleep 4
 # setup guard: fl.py must be the active tab, shown in the tab strip, with its first lines on screen
-texts fl0 >/dev/null; FT=$(grep -c 'text="fl.py"' "$OUT/fl0.xml"); FL=$(grep -c 'line_1 = 1\|def f' "$OUT/fl0.xml")
+texts fl0 >/dev/null; FT=$(dcnt "$OUT/fl0.xml" 'text="fl.py"'); FL=$(dcnt "$OUT/fl0.xml" 'line_1 = 1\|def f')
 adb shell input tap 1200 400; sleep 2      # focus the editor (this raises the keyboard)
 adb shell input keyevent 4; sleep 2        # keyboard down: with it up the lower half of the screen is the keyboard, not the editor
 texts fl0b >/dev/null; TR=$(grep -o "text=\"$PROJ\"" "$OUT/fl0b.xml" | wc -l); [ "$TR" -ge 1 ] && { ctrl b; sleep 1; }   # file tree closed: it narrows the editor
@@ -224,7 +250,7 @@ fi
 # view at rest with the view before the flings (a snap-back makes them alike), TAPD is the tap on a resting view.
 # PEAK is the largest difference seen during the glide, which proves the swipe moved the view at all; without it the row
 # says nothing (NO-SIGNAL), it never reports PASS.
-texts ft-tab >/dev/null; FT2=$(grep -c 'text="fl.py"' "$OUT/ft-tab.xml")
+texts ft-tab >/dev/null; FT2=$(dcnt "$OUT/ft-tab.xml" 'text="fl.py"')
 # A tap focuses the editor and raises the keyboard, which changes most of the screen: hide it again after every tap so
 # both frames of a pair are in the same keyboard state.
 hideime() { imeup && { adb shell input keyevent 4; sleep 1.2; }; }
@@ -412,7 +438,7 @@ fi
 # ---- GAP-WELCOME-RELAUNCH-*: Mostafa's rule (15:57): Welcome shows again after a restart unless "Don't show this again" was saved;
 # once saved it never shows on relaunch until he re-enables it in Settings. Three cases on one install, each its own row.
 relaunch() { adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; }
-wnodes() { texts $1 >/dev/null; grep -c 'text="Welcome"' "$OUT/$1.xml"; }
+wnodes() { texts $1 >/dev/null; dcnt "$OUT/$1.xml" 'text="Welcome"'; }
 fresh clear; sleep 2; WA0=$(wnodes wr-a0); ctrl w; sleep 2; relaunch; WA1=$(wnodes wr-a1); shot gap-welcome-relaunch-a
 if [ "${WA0:-0}" -lt 1 ]; then resn GAP-WELCOME-RELAUNCH-CLOSED "fresh install showed no Welcome tab (nodes $WA0, expect 1+): setup failed" 0 "wr-a0.xml"
 else res GAP-WELCOME-RELAUNCH-CLOSED "case 1: Welcome shown on first launch (nodes $WA0), closed with Ctrl+W WITHOUT 'Don't show this again', app force-stopped and relaunched with data kept: Welcome nodes $WA1, expect 1+ (nothing in this case persists anything: only 'Don't show this again' writes showWelcome=false, MainActivity.kt:1446, and while showWelcome is true the Welcome tab is the first tab of a start with nothing to restore, 4630-4634)" $([ "${WA1:-0}" -ge 1 ] && echo 1 || echo 0) "wr-a0.xml wr-a1.xml gap-welcome-relaunch-a.png"; fi
@@ -426,14 +452,14 @@ res GAP-WELCOME-RELAUNCH-NEVER "case 2: 'Don't show this again' tapped on a fres
 # carries the tab that wrong command opened. A row that presses Enter on a top row it never names cannot tell a broken
 # product from a broken setup, so this one names its command and asserts the pref it needs before it reads the relaunch.
 # tools/qa/palcmd_check.py guards the query itself against the next ranking change.
-palcmd "Settings: Show Welcome on launch (toggle)"; sleep 2; texts wr-c0 >/dev/null; WTOAST=$(grep -c 'Welcome on' "$OUT/wr-c0.xml")
+palcmd "Settings: Show Welcome on launch (toggle)"; sleep 2; texts wr-c0 >/dev/null; WTOAST=$(dcnt "$OUT/wr-c0.xml" 'Welcome on')
 WSET=$(adb shell "run-as $PKG cat files/settings.json" 2>/dev/null | grep -c '"showWelcome": *true')
 relaunch; WC1=$(wnodes wr-c1); shot gap-welcome-relaunch-c
 # WHICH FAILURE IS THIS? A pref that is still false has two causes and they are not the same verdict: the palette never
 # took the query (nothing ran, so the row says setup failed and NO-SIGNAL), or the command ran and the product did not
 # persist it (that is the bug this row exists for, and it is RED). The dump taken right after Enter separates them: a
 # query still in the field means the palette did not close on it.
-PALLEFT=$(grep -c 'Settings: Show Welcome on launch' "$OUT/wr-c0.xml")
+PALLEFT=$(dcnt "$OUT/wr-c0.xml" 'Settings: Show Welcome on launch')
 # THE ONE NAME IN THIS SCRIPT THAT WAS READ OFF THE DEVICE RATHER THAN WRITTEN BY THE RUN, and it says so instead of
 # relying on a skip: the pref was read with `run-as $PKG cat files/settings.json`, so no file under $OUT carries it and a
 # host existence check on it would be a false red. Declared for these two rows only, then cleared.
@@ -441,7 +467,11 @@ ROW_DEVICE_FILES="files/settings.json"
 if [ "${PALLEFT:-0}" -ge 1 ]; then
   resn GAP-WELCOME-RELAUNCH-REENABLE "setup failed: the palette was still showing the typed query 'Settings: Show Welcome on launch (toggle)' in wr-c0 (nodes $PALLEFT), so Enter did not run a command and this relaunch says nothing about Welcome (Welcome nodes $WC1, files/settings.json showWelcome=$WSET)" 0 "wr-c0.xml wr-c1.xml gap-welcome-relaunch-c.png; run-as files/settings.json showWelcome=$WSET"
 else
+  if [ -z "$WTOAST" ]; then
+    resn GAP-WELCOME-RELAUNCH-REENABLE "case 3: the palette closes on the full command name and the pref persists across a relaunch" 0 "not measured: wr-c0.xml was not written by the dump after the palette command, so the toast count is empty and the palette's own state was never read"
+  else
   res GAP-WELCOME-RELAUNCH-REENABLE "case 3: after case 2, the palette closed on the full command name 'Settings: Show Welcome on launch (toggle)' (no trace of the query in wr-c0; toast nodes $WTOAST, informational: a toast is gone before the dump), files/settings.json then says showWelcome=$WSET of 1, and the verdict reads that number as well as the tab - a command that ran and left the pref false reds here, which is the bug this row exists for - then one relaunch: Welcome nodes $WC1, expect 1+ - a launch with showWelcome true shows the Welcome tab (Settings.kt:157 default true, MainActivity.kt:1193 reads it, 4630-4634 makes it the first tab of a start with nothing to restore, 5055 drops a restored Welcome only when it is false)" $([ "${WSET:-0}" -ge 1 ] && [ "${WC1:-0}" -ge 1 ] && echo 1 || echo 0) "wr-c0.xml wr-c1.xml gap-welcome-relaunch-c.png; run-as files/settings.json showWelcome=$WSET"
+  fi
 unset ROW_DEVICE_FILES
 fi
 
@@ -491,8 +521,8 @@ topact() { adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mRes
 pickfolder() { cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b "^$PROJ$"; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 3; tapt d '^ALLOW$|^Allow$'; sleep 4; }
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE deny >/dev/null 2>&1
 fresh clear; sleep 2; pickfolder; texts fs-p0 >/dev/null
-FST=$(grep -c 'Allow all files access?' "$OUT/fs-p0.xml"); FSMS=$(grep -ci 'read and write files across shared storage' "$OUT/fs-p0.xml"); FSDC=$(grep -ci 'keeps working in the folder you picked' "$OUT/fs-p0.xml"); FSOLD=$(grep -c 'terminal can read and run the files' "$OUT/fs-p0.xml"); FSNN=$(grep -ci 'Not now' "$OUT/fs-p0.xml"); shot gap-fs-prompt
-adb shell wm size 1080x2400 >/dev/null 2>&1; sleep 4; texts fs-pp >/dev/null; shot gap-fs-prompt-port; PPM=$(grep -ci 'read and write files across shared storage' "$OUT/fs-pp.xml"); PPN=$(grep -ci 'Not now' "$OUT/fs-pp.xml"); PPA=$(grep -c 'text="Allow"\|text="ALLOW"' "$OUT/fs-pp.xml"); PPSZ=$(adb shell wm size | tr -d '\r\n'); PPWIN=$(grep -o 'bounds="\[0,0\]\[[0-9]*,[0-9]*\]"' "$OUT/fs-pp.xml" | head -1); adb shell wm size 2400x1080 >/dev/null 2>&1; sleep 3
+FST=$(dcnt "$OUT/fs-p0.xml" 'Allow all files access?'); FSMS=$(dcnt "$OUT/fs-p0.xml" 'read and write files across shared storage' i); FSDC=$(dcnt "$OUT/fs-p0.xml" 'keeps working in the folder you picked' i); FSOLD=$(dcnt "$OUT/fs-p0.xml" 'terminal can read and run the files'); FSNN=$(dcnt "$OUT/fs-p0.xml" 'Not now' i); shot gap-fs-prompt
+adb shell wm size 1080x2400 >/dev/null 2>&1; sleep 4; texts fs-pp >/dev/null; shot gap-fs-prompt-port; PPM=$(dcnt "$OUT/fs-pp.xml" 'read and write files across shared storage' i); PPN=$(dcnt "$OUT/fs-pp.xml" 'Not now' i); PPA=$(dcnt "$OUT/fs-pp.xml" 'text="Allow"\|text="ALLOW"'); PPSZ=$(adb shell wm size | tr -d '\r\n'); PPWIN=$(grep -o 'bounds="\[0,0\]\[[0-9]*,[0-9]*\]"' "$OUT/fs-pp.xml" | head -1); adb shell wm size 2400x1080 >/dev/null 2>&1; sleep 3
 # wm size IS THE DISPLAY, NOT THE WINDOW THE SHOT WAS TAKEN IN. The window is the display minus the status bar, the nav
 # bar and the keyboard's inset, so calling this "the window while shot" told a reader the screenshot was smaller than it
 # is. Both numbers are named now: the display override this row set, and the app's own root node as the dump reports it.
@@ -501,7 +531,7 @@ tapt fs-p1 '^[Aa][Ll][Ll][Oo][Ww]$' >/dev/null 2>&1; sleep 3; FSTOP=$(topact); F
 res GAP-FS-PROMPT "no grant, folder picked: the dialog 'Allow all files access?' shows (title nodes $FST, expect 1; message says it covers 'read and write files across shared storage': $FSMS, expect 1; decline sentence 'keeps working in the folder you picked': $FSDC, expect 1; old text 'terminal can read and run the files': $FSOLD, expect 0; 'Not now' button: $FSNN, expect 1); tapping Allow opens the system screen (resumed activity matches settings: $FSSET, expect 1; was: $FSTOP); Back returns to KeyPort ($FSBACK, expect 1). Judge gap-fs-prompt.png for layout in landscape" $([ "$FST" = 1 ] && [ "$FSMS" = 1 ] && [ "$FSDC" = 1 ] && [ "$FSOLD" = 0 ] && [ "$FSNN" = 1 ] && [ "$FSSET" = 1 ] && [ "$FSBACK" = 1 ] && echo 1 || echo 0) "fs-p0.xml gap-fs-prompt.png"
 # PROMPT-ONCE: dismiss with Not now, pick the same folder again: no second dialog (pref allfiles_asked).
 fresh clear; sleep 2; pickfolder; tapt fs-o0 '^[Nn][Oo][Tt] [Nn][Oo][Ww]$' >/dev/null 2>&1; sleep 2; FSO0=$(texts fs-o0b | grep -c 'Allow all files access?')
-pickfolder; texts fs-o1 >/dev/null; FSO1=$(grep -c 'Allow all files access?' "$OUT/fs-o1.xml")
+pickfolder; texts fs-o1 >/dev/null; FSO1=$(dcnt "$OUT/fs-o1.xml" 'Allow all files access?')
 res GAP-FS-PROMPT-ONCE "first pick showed no leftover dialog after Not now ($FSO0, expect 0); picking the folder again shows no second dialog (title nodes $FSO1, expect 0, the app asks once)" $([ "$FSO0" = 0 ] && [ "$FSO1" = 0 ] && echo 1 || echo 0) "fs-o0.xml fs-o1.xml"
 # 4 DENIED: Not now was chosen above, so there is no grant. The terminal opens and the banner explains the empty folder.
 # THE PRESS READS THE PANEL FIRST. Ctrl+J is a pure toggle (MainActivity.togglePanel, :2678): a press made while the panel is
@@ -515,9 +545,14 @@ ensure_panel gap-fs-denied 4 || {
   exit 4
 }
 texts fs-d0 >/dev/null
-FSALIVE=$(alive && echo 1 || echo 0); FSTERM=$(grep -c 'Terminal [0-9]/[0-9]' "$OUT/fs-d0.xml"); FSBAN=$(grep -c 'read and write shared storage' "$OUT/fs-d0.xml"); FSBOLD=$(grep -c 'the terminal needs All files access (permission)' "$OUT/fs-d0.xml"); FSLNK=$(grep -c 'text="Allow all files access"' "$OUT/fs-d0.xml"); shot gap-fs-denied
+FSALIVE=$(alive && echo 1 || echo 0); FSTERM=$(dcnt "$OUT/fs-d0.xml" 'Terminal [0-9]/[0-9]'); FSBAN=$(dcnt "$OUT/fs-d0.xml" 'read and write shared storage'); FSBOLD=$(dcnt "$OUT/fs-d0.xml" 'the terminal needs All files access (permission)'); FSLNK=$(dcnt "$OUT/fs-d0.xml" 'text="Allow all files access"'); shot gap-fs-denied
 tapt fs-d1 '^Allow all files access$' >/dev/null 2>&1; sleep 3; FSDS=$(topact | grep -ci settings); adb shell input keyevent 4; sleep 2
+# A FAILED READ IS NOT A MEASUREMENT: the counts this row compares are empty, not zero, when their dump did not land.
+if [ -z "FSTERM" ]; then
+  resn GAP-FS-DENIED "without the all-files grant the terminal opens, the banner shows and the app stays alive" 0 "not measured: fs-d0.xml was not written by the dump this row reads, so the header, banner and link counts are empty and the screen was never read"
+else
 res GAP-FS-DENIED "no grant: the terminal opens (header nodes $FSTERM, expect 1+), the app is alive ($FSALIVE, expect 1), the banner says 'read and write shared storage' ($FSBAN, expect 1), the old 'the terminal needs All files access (permission)' is gone ($FSBOLD, expect 0), and the link matched anchored case-sensitive as exactly 'Allow all files access' ($FSLNK, expect 1) is tappable and opens the system screen ($FSDS, expect 1)" $([ "${FSTERM:-0}" -ge 1 ] && [ "$FSALIVE" = 1 ] && [ "$FSBAN" = 1 ] && [ "$FSBOLD" = 0 ] && [ "$FSLNK" = 1 ] && [ "$FSDS" = 1 ] && echo 1 || echo 0) "fs-d0.xml gap-fs-denied.png"
+fi
 # THE DRAWER IS PROVEN, NOT ASSUMED. In portrait the explorer is a drawer; in landscape it is docked, which is why
 # GAP-FS-LAND-PANES finds the project row from the same denied state and this block did not. Run 51444792330's fs-dp.xml
 # holds the terminal's banner, the Allow link and the header and no tree node at all, and gd-0.xml - dumped right after
@@ -579,7 +614,7 @@ if [ "$DRW_UP" != 1 ]; then
     SIDE_WHY="$SIDE_WHY; $RAIL_WHY"
   fi
 fi
-shot gap-fs-denied-port; DPSZ=$(adb shell wm size | tr -d '\r\n'); DPB=$(grep -c 'read and write shared storage' "$OUT/fs-dp.xml"); DPL=$(grep -c 'text="Allow all files access"' "$OUT/fs-dp.xml")
+shot gap-fs-denied-port; DPSZ=$(adb shell wm size | tr -d '\r\n'); DPB=$(dcnt "$OUT/fs-dp.xml" 'read and write shared storage'); DPL=$(dcnt "$OUT/fs-dp.xml" 'text="Allow all files access"')
 DPWIN=$(grep -o 'bounds="\[0,0\]\[[0-9]*,[0-9]*\]"' "$OUT/fs-dp.xml" | head -1)
 resm GAP-FS-DENIED-PORT "portrait view of the denied banner (display size at shot: $DPSZ, expect Override size: 1080x2400 - the display, not the content: the app is edge-to-edge and its own root node reads ${DPWIN:-none} in fs-dp.xml, with the status bar and nav bar taking their space out of the content inside it; banner nodes $DPB, link nodes $DPL, each expect 1): judge gap-fs-denied-port.png for whether the banner wraps or clips; restored to landscape afterwards" 1 "fs-dp.xml gap-fs-denied-port.png"
 # GAP-FS-PORT-OVERLAP: portrait, explorer drawer open over a terminal that shows its header and the all-files banner. All bounds come from the UI dump.
@@ -668,10 +703,10 @@ res GAP-FS-LAND-PANES "landscape 2400x1080, explorer and terminal side by side (
 # drawer behaviour, portrait again: fl.py inside the drawer opens the file and closes the drawer; Files reopens; a tap outside closes
 adb shell wm size 1080x2400 >/dev/null 2>&1; sleep 4
 texts po-r2 >/dev/null; read KC3 x <<<"$(bx "$OUT/po-r2.xml" "^$PROJ")"; [ "$KC3" = 1 ] || { tapt po-f '^Files$' >/dev/null 2>&1; sleep 2; }
-tapt po-fl '^fl\.py$' >/dev/null 2>&1; sleep 3; texts po-o >/dev/null; PO_OPEN=$(grep -c 'text="fl.py"' "$OUT/po-o.xml"); read PKC x <<<"$(bx "$OUT/po-o.xml" "^$PROJ")"
+tapt po-fl '^fl\.py$' >/dev/null 2>&1; sleep 3; texts po-o >/dev/null; PO_OPEN=$(dcnt "$OUT/po-o.xml" 'text="fl.py"'); read PKC x <<<"$(bx "$OUT/po-o.xml" "^$PROJ")"
 tapt po-f2 '^Files$' >/dev/null 2>&1; sleep 2; texts po-d >/dev/null; read DK x <<<"$(bx "$OUT/po-d.xml" "^$PROJ")"
 adb shell input tap $((SW-30)) $((SH-300)); sleep 2; texts po-c >/dev/null; read CK x <<<"$(bx "$OUT/po-c.xml" "^$PROJ")"
-PO_DRW=$([ "$PO_OPEN" -ge 1 ] && [ "$DK" = 1 ] && [ "$CK" = 0 ] && echo 1 || echo 0)
+PO_DRW=$([ -n "$PO_OPEN" ] && [ "$PO_OPEN" -ge 1 ] && [ "$DK" = 1 ] && [ "$CK" = 0 ] && echo 1 || echo 0)
 PO_ALL=$([ "$PO_TOP" = 1 ] && [ "$PO_VIS" = 1 ] && [ "$PO_LNK" = 1 ] && [ "$PO_SET" = 1 ] && [ "$PO_DRW" = 1 ] && echo 1 || echo 0)
 if [ "$DRW_UP" = 1 ]; then
 res GAP-FS-PORT-OVERLAP "portrait ${SW}x${SH}, explorer drawer open, terminal header and all-files banner on screen. Nodes first (each expect 1, a missing node is a FAIL): header $HC, banner full sentence $BC, Allow link $LC, root row $PROJ $KC. Then (all from the UI dump): drawer top node root row $PROJ top $KT >= header bottom $HB and >= banner bottom $BB ($PO_TOP, expect 1; red on the ship); header and banner inside the screen width 0..$SW (banner $BL..$BR, header $HL..$HR; $PO_VIS, expect 1); link bottom $LB <= root row $PROJ top $KT and inside the width ($PO_LNK, expect 1); tapping the exact link with the drawer open opens the system screen ($PO_SET, expect 1); drawer still works: tapping fl.py opens it (tab nodes $PO_OPEN, expect 1+) and closes the drawer (root row $PROJ after $PKC), reopening via Files shows it ($DK, expect 1), a tap outside closes it (root row $PROJ nodes $CK, expect 0): $PO_DRW" $PO_ALL "fs-dp.xml gap-fs-denied-port.png po-c.xml"
@@ -696,7 +731,7 @@ adb shell settings put system font_scale 1.0; sleep 1
 adb shell wm size 2400x1080 >/dev/null 2>&1; sleep 3
 fresh; sleep 3
 # PALETTE: the touch-reachable path. With no grant the palette command opens the same system screen.
-cshift p; sleep 1; txt "Grant all-files access"; sleep 1; texts fs-pal >/dev/null; FSPN=$(grep -c 'read and write /sdcard' "$OUT/fs-pal.xml"); FSPO=$(grep -c '(terminal reads /sdcard)' "$OUT/fs-pal.xml"); key enter; sleep 3; FSPS=$(topact | tee "$OUT/fs-pal-top.txt" | grep -ci settings); adb shell input keyevent 4; sleep 2
+cshift p; sleep 1; txt "Grant all-files access"; sleep 1; texts fs-pal >/dev/null; FSPN=$(dcnt "$OUT/fs-pal.xml" 'read and write /sdcard'); FSPO=$(dcnt "$OUT/fs-pal.xml" '(terminal reads /sdcard)'); key enter; sleep 3; FSPS=$(topact | tee "$OUT/fs-pal-top.txt" | grep -ci settings); adb shell input keyevent 4; sleep 2
 res GAP-FS-PALETTE "palette command 'Settings: Grant all-files access (read and write /sdcard, terminal and files)' lists the new wording ('read and write /sdcard' nodes $FSPN, expect 1), the old '(terminal reads /sdcard)' is gone ($FSPO, expect 0), Enter opens the system All-files-access screen (resumed activity matches settings: $FSPS, expect 1), Back returns, app alive ($(alive && echo 1 || echo 0), expect 1)" $([ "$FSPN" = 1 ] && [ "$FSPO" = 0 ] && [ "$FSPS" = 1 ] && alive && echo 1 || echo 0) "fs-pal.xml fs-pal-top.txt"
 # 3 READ: grant, then the shell must see and read the file the harness pushed (owned by another uid).
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow; sleep 1
@@ -745,8 +780,8 @@ else
   resn GAP-FS-READ "terminal input did not match on $VR_COUNT attempt(s); storage was not measured" 0 "$(vr_token_for_cell); $FS_INPUT_NOTE; fs-read-input.txt; fs-read-ls.xml fs-read-cat.xml when captured"
 fi
 # 3b BANNER-GRANTED: access granted and the folder open (READ above proves the folder is readable): the terminal shows no banner and no Allow link. Waits for the terminal header first so a missing node cannot pass by timing.
-FSBH=0; for k in 1 2 3 4 5 6; do texts fsb >/dev/null; FSBH=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/fsb.xml" | wc -l); [ "$FSBH" -ge 1 ] && break; sleep 1; done
-FSBN=$(grep -o 'Folders look empty\|read and write shared storage\|the terminal needs All files access (permission)\|Allow all files access' "$OUT/fsb.xml" | wc -l)
+FSBH=0; for k in 1 2 3 4 5 6; do texts fsb >/dev/null; FSBH=$(dcnt "$OUT/fsb.xml" 'Terminal [0-9]/[0-9]'); [ "$FSBH" -ge 1 ] && break; sleep 1; done
+FSBN=$(dcnt "$OUT/fsb.xml" 'Folders look empty\|read and write shared storage\|the terminal needs All files access (permission)\|Allow all files access')
 FSBOK=$([ "$FSBH" -ge 1 ] && [ "$FSBN" = 0 ] && [ "$FSCAT" = 1 ] && echo 1 || echo 0)
 FSBD="access granted, project folder open and readable (cat $FSCAT, expect 1): the terminal header is up ($FSBH, expect 1+) and no all-files banner or Allow link shows (nodes $FSBN, expect 0)"
 # NO-CONTROL: green on the old APK 47361405797 too (it only showed the banner while access was missing), so it cannot tell old from new. Tallied MANUAL, never PASS; a failure is still FAIL.
