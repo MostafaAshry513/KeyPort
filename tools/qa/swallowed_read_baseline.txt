@@ -57,5 +57,8 @@ symbol_rows.sh|fcount|a numeric comparison
 tablet_rows.sh|ANY|a verdict call
 term_chords_rows.sh|DELTA|a verdict call
 ux1_rows.sh|UX1_N|a verdict call
+# RECORDED, NOT FIXED - markdown lane. f16_preview_rows.sh:244 reads the device file's byte count over adb with
+# 2>/dev/null and defaults it with ${DEV_IB:-0}, and :254 reads that number in the verdict. The row is theirs to fix.
 f16_preview_rows.sh|DEV_IB|a verdict call
+# RECORDED, NOT FIXED - markdown lane. md_image_rows.sh:202 is the same shape for 'shot two.png' and :203 reads it.
 md_image_rows.sh|SPACE_DEV|a verdict call
