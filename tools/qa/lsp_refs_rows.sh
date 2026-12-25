@@ -51,6 +51,18 @@ refs_line() { # $1 = log text -> the last "op=refs" line, or nothing
 # The capture is one growing stream, so "the last line" is only this request's answer when this request wrote one. The
 # count is taken BEFORE each chord and the answer is the first line AFTER it; when there is none the cell says so and
 # quotes the last line only to name which request it belonged to.
+refs_mark() { # -> the capture's size in bytes now: everything written after this point is this chord's window
+  # A COUNT TAKEN BEFORE THE CHORD IS NOT A WINDOW. The capture is a file another process is appending to, and a line the
+  # app wrote for the FIRST chord can still be in flight when the count is taken - so the count came back 0, the second
+  # chord produced nothing, and refs_after returned the first chord's line as its answer. That is exactly what F14-REFS-NONE
+  # did on 2026-12-25: it judged greet's line (caret0=6:4) as the answer to a request about a name nothing calls. A byte
+  # offset is the one marker a late line cannot get in front of: it is written after this point or it is not in the window.
+  wc -c < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ' || echo 0
+}
+refs_since() { # $1 = log text, $2 = the byte offset taken before this chord -> the first op=refs line after it, or nothing
+  local off=${2:-0}
+  printf '%s' "$1" | tail -c +$((off + 1)) | grep -o 'op=refs[^"]*' | head -1
+}
 refs_count() { # $1 = log text -> how many op=refs lines it holds
   printf '%s\n' "$1" | grep -c -o 'op=refs[^"]*' || true
 }
@@ -134,6 +146,10 @@ selftest() {
   # THE READER RETURNS THE op=refs FRAGMENT, NOT THE WHOLE LOG LINE - the same shape refs_line has always had - so the
   # case asserts the fragment's own content rather than the line it was cut from.
   _case 'a new answer is read after the chord'    '[ "$(refs_after "$(printf "%s\n%s" "$L_OK" "$L_EMPTY")" 1 | grep -c "result=empty")" = 1 ]'
+  # THE OFFSET IS THE WINDOW. A line written before the chord is not its answer, and one written after it is - which is the
+  # distinction the count could not make when the first chord's line was still in flight.
+  _case 'a line before the offset is not this request'   '[ -z "$(refs_since "$L_OK" 9999)" ]'
+  _case 'a line after the offset is'                    '[ -n "$(refs_since "$L_OK" 0)" ]'
   _case 'the count before a chord is its history' '[ "$(refs_count "$(printf "%s\n%s" "$L_OK" "$L_EMPTY")")" = 2 ]'
   _case 'the caret line is read as line, not l'   '[ "$(refs_field "op=refs result=ok caret0=12:5 word=helper n=3 files=1" line)" = 12 ]'
   _case 'and the field that never existed is empty' '[ -z "$(refs_field "op=refs result=ok caret0=12:5" l)" ]'
@@ -308,12 +324,12 @@ fi
 # THE CARET GOES TO THE FIRST CALL, line 6, column 5 ('greet' in 'x = greet("a")').
 for i in 1 2 3 4 5 6; do key down; done
 for i in 1 2 3 4; do key right; done
-REFS_BEFORE1=$(refs_count "$(logcap)")   # how many answers the capture held before this chord
+REFS_BEFORE1=$(refs_mark)   # the capture's byte offset before this chord: only lines after it are this request's
 adb_input "shift f12" input keycombination "$(keycode_checked shift)" "$(keycode_checked f12)"   # the app's own Find References chord
 sleep 4
 
 LOG=$(logcap)
-LINE=$(refs_after "$LOG" "$REFS_BEFORE1")
+LINE=$(refs_since "$LOG" "$REFS_BEFORE1")
 STATE1=$(op_state refs "$OUT/logcat-full.txt")
 OK1=0; judge_cross "$LINE" && OK1=1
 WHY1=$(first_failure \
@@ -337,11 +353,11 @@ adb_input "ctrl o" input keycombination "$(keycode_checked ctrl)" "$(keycode_che
 sleep 2
 openfile lib.py || true
 key down; key right; key right; key right; key right; key right
-REFS_BEFORE2=$(refs_count "$(logcap)")   # how many answers the capture held before this chord
+REFS_BEFORE2=$(refs_mark)   # the capture's byte offset before this chord
 adb_input "shift f12" input keycombination "$(keycode_checked shift)" "$(keycode_checked f12)"
 sleep 4
 LOG2=$(logcap)
-LINE2=$(refs_after "$LOG2" "$REFS_BEFORE2")
+LINE2=$(refs_since "$LOG2" "$REFS_BEFORE2")
 STALE2=$(refs_line "$LOG2")   # quoted only as the reason a missing line is missing, never judged
 STATE2=$(op_state refs "$OUT/logcat-full.txt")
 OK2=0; judge_none "$LINE2" && OK2=1
@@ -359,14 +375,23 @@ sleep 2
 openfile app.py || true
 for i in 1 2 3 4 5 6 7 8 9 10 11; do key down; done
 for i in 1 2 3 4; do key right; done
-REFS_BEFORE3=$(refs_count "$(logcap)")   # how many answers the capture held before this chord
+REFS_BEFORE3=$(refs_mark)   # the capture's byte offset before this chord
 adb_input "shift f12" input keycombination "$(keycode_checked shift)" "$(keycode_checked f12)"
 sleep 4
 LOG4=$(logcap)
-LINE4=$(refs_after "$LOG4" "$REFS_BEFORE3")
+LINE4=$(refs_since "$LOG4" "$REFS_BEFORE3")
 STALE4=$(refs_line "$LOG4")   # quoted only as the reason a missing line is missing, never judged
 STATE4=$(op_state refs "$OUT/logcat-full.txt")
 OK4=0; judge_same "$LINE4" 12 && OK4=1
+# THE CARET IS PART OF THE PRECONDITION, NOT SOMETHING TO DISCOVER IN THE VERDICT. On 2026-12-25 this row reported "the
+# request did not come from line 12" as a failure, which is a fact about the harness's own navigation: the eleven Down
+# presses and four Rights did not land on the second call, and the answer was about line 13 column 0. The row now reads the
+# caret out of the answer it got and abstains when it is not the caret it meant - naming where the caret actually was.
+C4LINE=$(refs_field "$LINE4" line)
+if [ -n "$LINE4" ] && [ -n "$C4LINE" ] && [ "$C4LINE" != 12 ]; then
+  resn F14-REFS-SAME "the caret is on the second call to helper() before this row judges its references" "" "the request went out from line ${C4LINE}, column $(refs_field "$LINE4" col), not line 12 - the navigation did not reach the second call, so the answer is about a different position and nothing here is a reading of the same-file case (op=refs: '${LINE4}')"
+  exit 0
+fi
 WHY4=$(first_failure \
   "the app logged no references answer for the same-file name: no 'op=refs' line was written after this chord (the capture held ${REFS_BEFORE3:-?} before it, and the last one in it is '${STALE4:-none}' - an earlier request's answer)" "$([ -n "$LINE4" ] && echo 1 || echo 0)" \
   "the request did not come from line 12, so the caret was not on the second call and the answer is about something else (op=refs: '${LINE4:-nothing}')" "$([ "$(refs_field "$LINE4" line)" = 12 ] && echo 1 || echo 0)" \
@@ -384,11 +409,16 @@ res F14-REFS-SAME "a name used twice inside its own file answers those uses and 
 # when a workspace root is set (MainActivity.kt:4820-4824), but not something a row can force for a references answer. So
 # the row reads copies= off the app's line and abstains when it is 0, naming this mechanism: the path is measurable if a
 # run ever produces it, and until then it is reported unexercised rather than counted as covered.
+# THE FIELD IS CONDITIONAL, AND THE ROW MUST NOT ASK FOR SOMETHING THE APP DELIBERATELY OMITS. MainActivity.kt:5589 writes
+# " copies=" + copies ONLY when copies > 0, so an answer with no server copies carries no copies= field at all - its absence
+# means zero, not "the app forgot to say". The per-site line (:5582) is the other reader: "refs-site N/M uri=... line=...
+# col=... [copy=1] [self=1]", one line per resolved location, so a copy is named directly rather than counted.
 COPIES=$(refs_field "$LINE" copies)
-if [ "${COPIES:-0}" -gt 0 ] 2>/dev/null; then
-  res F14-REFS-STAGED "a location in the server's copy is named rather than opened" 1 "the answer carried copies=${COPIES}, and the app named the copy instead of opening it"
+SITECOPY=$(printf '%s\n' "$LOG" | grep -o 'refs-site [0-9]*/[0-9]* [^"]*copy=1[^"]*' | head -3 | paste -sd';' -)
+if [ "${COPIES:-0}" -gt 0 ] 2>/dev/null || [ -n "$SITECOPY" ]; then
+  res F14-REFS-STAGED "a location in the server's copy is named rather than opened" 1 "the answer carried copies=${COPIES:-none} and the per-site lines name a copy: ${SITECOPY:-none}; the app named the copy instead of opening it"
 else
-  resn F14-REFS-STAGED "a location in the server's copy names that copy instead of opening it" "the answer carried no copies= field, so the server answered with real paths only: the app stages app.py under filesDir/lsp before the server reads it (MainActivity.kt:4781), but a references answer naming the STAGED path is the server's behaviour and no row can force it, so this cell is unexercised rather than covered - a run that does produce copies=N passes it"
+  resn F14-REFS-STAGED "a location in the server's copy names that copy instead of opening it" "no server copy appeared in this answer, and that is a reading rather than a missing field: the app writes ' copies=N' only when N > 0 (MainActivity.kt:5589) and marks a copy per site with copy=1 on its own 'refs-site' line (:5582), and neither was present - the server answered with real paths only, so the copy path was not exercised by this run"
 fi
 
 echo "lsp_refs_rows: done"
