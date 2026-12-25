@@ -25,6 +25,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib/dump.inc.sh"
 . "$HERE/lib/text_attrs.inc.sh"
 . "$HERE/lib/row_cells.inc.sh"
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn: the shared NO-SIGNAL emitter, with the crash path it fails on
 . "$HERE/lib/storage.inc.sh"
 . "$HERE/lib/provenance.inc.sh"
 for _fn in dump row_flatten res stamp_provenance; do
@@ -160,11 +161,6 @@ PYT
 prow() { # id, ok(1/0), evidence
   if [ "$2" = 1 ]; then res "$1" "${FEAT[$1]}" 1 "$3"; else resn "$1" "${FEAT[$1]}" "$3"; fi
 }
-resn() { local r=MANUAL
-  if adb get-state >/dev/null 2>&1; then alive || r=FAIL; fi
-  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
-  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
-
 run_flow() {
   adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
   adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3

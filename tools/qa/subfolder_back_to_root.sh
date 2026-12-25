@@ -17,6 +17,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib/anr.inc.sh"
 . "$HERE/lib/ready.inc.sh"
 . "$HERE/lib/row_cells.inc.sh"
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn: the shared NO-SIGNAL emitter, with the crash path it fails on
 . "$HERE/lib/storage.inc.sh"
 . "$HERE/lib/provenance.inc.sh"  # stamp_provenance: the ledger names the build it measured
 # PROVE THE CALL, NOT JUST THE INCLUDE (run 49084523868's lesson): a helper that does not exist returns 127 and the stamp would be
@@ -41,15 +42,6 @@ type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; 
 alive() { adb shell pidof "$PKG" >/dev/null; }
 tapt() { return 1; }
 frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
-resn() { local r=MANUAL
-  # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED. Run 49091197253 wrote TERM-NOTICE-UNGRANTED as FAIL while its own evidence
-  # was prefixed NO-SIGNAL, because `alive` failed when adb had lost emulator-5554 mid-run: the ledger contradicted itself and a
-  # lost emulator wore a product verdict. The device is checked first, so a missing device leaves the row as NO-SIGNAL and only a
-  # reachable device can red it. (The same body is carried by about fifty scripts; the sweep is a separate change, and these five
-  # plus lib/row_cells.inc.sh are the ones this run's rows and the run that produced the contradiction go through.)
-  if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
-  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 ROWS=(SUB-BACK)
 # KEYED BY ROW ID, NOT BY POSITION: a caption that is addressed by index is a caption that can describe
 # another row's feature after a reordering, which is exactly how run 49090027599's TERM-NEWROOT green came to print
