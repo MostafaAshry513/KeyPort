@@ -48,12 +48,10 @@ shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # screen for every poll of a wait loop. That is how the highlight guard failed on 01937d56 while later dumps in the same run
 # carried the text it was looking for. The device file is removed first, the copy is kept only when it is a real hierarchy,
 # and a failed dump therefore yields nothing rather than the last screen that worked.
-dump()  { local tag=$1; $ADB shell rm -f /sdcard/u.xml >/dev/null 2>&1
-  $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
-  rm -f "$OUT/$tag.xml" 2>/dev/null
-  $ADB exec-out cat /sdcard/u.xml > "$OUT/$tag.xml" 2>/dev/null
-  grep -q '<hierarchy' "$OUT/$tag.xml" 2>/dev/null || { rm -f "$OUT/$tag.xml" 2>/dev/null; return 1; }
-  cat "$OUT/$tag.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the certified dump. This file's own body deleted both copies of the
+# capture and refused anything without <hierarchy; the library does the same two deletions and then proves the
+# device file is NEWER than the request, which a pre-delete cannot: a dump that silently rewrites yesterday's screen
+# passes a pre-delete and fails the mtime proof.
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 tap_text() { dump "$1" >/dev/null 2>&1 || return 1
