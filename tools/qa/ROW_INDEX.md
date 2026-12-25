@@ -20,171 +20,171 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
-| AB1 | qa_touch.sh | 1128 | asserting | - | - | F03 |
-| AB1 | qa_touch.sh | 1130 | manual | - | - | F03 |
-| AB2 | qa_touch.sh | 1136 | asserting | - | AB2N | F03 |
-| AB2 | qa_touch.sh | 1138 | manual | - | AB2N (proximity) | F03 |
-| AB3 | qa_touch.sh | 1145 | asserting | - | AB3N | F03 |
-| AB3 | qa_touch.sh | 1147 | manual | - | AB3N (proximity) | F03 |
-| AB4 | qa_touch.sh | 1154 | asserting | - | AB3R | F03 |
-| AB4 | qa_touch.sh | 1156 | manual | - | AB3R (proximity) | F03 |
-| AB5 | qa_touch.sh | 1160 | asserting | - | AB3R (proximity) | F03 |
-| ACCEPT-AL | accept_rows.sh | 211 | asserting | - | - | R02 |
-| ACCEPT-CLEAN | accept_rows.sh | 161 | asserting | - | - | R02 |
-| ACCEPT-ESC | accept_rows.sh | 183 | asserting | - | - | R02 |
-| ACCEPT-ESC-CLOSED | accept_rows.sh | 192 | asserting | - | - | R02 |
-| ACCEPT-ESC-FLIP | merged_flip_rows.sh | 116 | asserting | - | - | R02 |
-| ACCEPT-ESC-TAP | merged_flip_rows.sh | 488 | asserting | - | FM1 | R02 |
-| ACCEPT-FILE | accept_rows.sh | 277 | asserting | - | - | R02 |
-| ACCEPT-FILE-FOO-DOT | accept_rows.sh | 283 | asserting | - | - | R02 |
-| ACCEPT-FILE-FOO-DOT | accept_rows.sh | 285 | manual | - | - | R02 |
-| ACCEPT-FILE-NO-SUBJECT | accept_rows.sh | 303 | manual | - | - | R02 |
-| ACCEPT-FLIP-KEYS | completion_ime_rows.sh | 219 | asserting | - | POPUP_OK | R02 |
-| ACCEPT-FLIP-KEYS | completion_ime_rows.sh | 221 | manual | - | POPUP_OK (proximity) | R02 |
-| ACCEPT-FLIP-ONE | completion_ime_rows.sh | 243 | asserting | - | POPUP_OK | R02 |
-| ACCEPT-FLIP-ONE | completion_ime_rows.sh | 245 | manual | - | POPUP_OK (proximity) | R02 |
-| ACCEPT-FUZZY | accept_rows.sh | 221 | asserting | - | - | R02 |
-| ACCEPT-IME-EOF | completion_ime_rows.sh | 201 | asserting | - | POPUP_OK | R02 |
-| ACCEPT-IME-EOF | completion_ime_rows.sh | 203 | manual | - | POPUP_OK (proximity) | R02 |
-| ACCEPT-IME-EOF-LAND | completion_ime_rows.sh | 299 | asserting | - | - | R02 |
-| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 333 | manual | - | IMEV_WINTOP (proximity) | R02 |
-| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 335 | manual | - | IMEV_WINTOP (proximity) | R02 |
-| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 337 | asserting | - | IMEV_WINTOP | R02 |
-| ACCEPT-IME-FILE | completion_ime_rows.sh | 345 | asserting | - | G3 | R02 |
-| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 287 | manual | - | - | R02 |
-| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 289 | manual | - | - | R02 |
-| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 291 | asserting | - | - | R02 |
-| ACCEPT-IME-MID | completion_ime_rows.sh | 184 | asserting | - | - | R02 |
-| ACCEPT-IME-MID | completion_ime_rows.sh | 192 | asserting | - | POPUP_OK | R02 |
-| ACCEPT-IME-MID | completion_ime_rows.sh | 194 | manual | - | POPUP_OK (proximity) | R02 |
-| ACCEPT-MID | accept_rows.sh | 250 | asserting | - | - | R02 |
-| ACCEPT-MID-OTHER | accept_rows.sh | 266 | asserting | - | - | R02 |
-| ACCEPT-NEG | completion_ime_rows.sh | 209 | asserting | - | POPUP_OK (proximity) | F05 |
-| ACCEPT-POPUP-ITEMS | completion_ime_rows.sh | 162 | asserting | - | - | R02 |
-| ACCEPT-POPUP-ITEMS | completion_ime_rows.sh | 164 | manual | - | - | R02 |
-| ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 144 | asserting | - | - | R02 |
-| ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 146 | manual | - | - | R02 |
-| ACCEPT-PY | accept_rows.sh | 344 | manual | - | AFG (proximity) | F05 |
-| ACCEPT-PY | accept_rows.sh | 360 | manual | - | PYL2 (proximity) | F05 |
-| ACCEPT-PY | accept_rows.sh | 362 | asserting | - | PYL2 (proximity) | F05 |
-| ACCEPT-PY-COUNT | completion_ime_rows.sh | 399 | manual | - | PY_J (proximity) | R02 |
-| ACCEPT-PY-COUNT | completion_ime_rows.sh | 401 | manual | - | PY_J (proximity) | R02 |
-| ACCEPT-PY-COUNT | completion_ime_rows.sh | 404 | asserting | - | CKC | R02 |
-| ACCEPT-PY-COUNT | completion_ime_rows.sh | 406 | manual | - | CKC (proximity) | R02 |
-| ACCEPT-PY-OK | accept_rows.sh | 345 | manual | - | AFG (proximity) | F05 |
-| ACCEPT-PY-OK | accept_rows.sh | 377 | manual | - | PYK2 (proximity) | F05 |
-| ACCEPT-PY-OK | accept_rows.sh | 379 | asserting | - | PYK2 (proximity) | F05 |
-| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 156 | manual | - | POPUP_OK | R02 |
-| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 158 | manual | - | POPUP_OK (proximity) | R02 |
-| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 160 | asserting | - | POPUP_OK (proximity) | R02 |
-| ACCEPT-PY-PUBLISHED | completion_ime_rows.sh | 392 | manual | - | - | R02 |
-| ACCEPT-PY-PUBLISHED | completion_ime_rows.sh | 394 | asserting | - | PY_J | R02 |
-| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 465 | asserting | - | PYT_KP | R02 |
-| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 468 | asserting | - | PYT_KP | R02 |
-| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 471 | asserting | - | PYT_KP (proximity) | R02 |
-| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 475 | asserting | - | PYT_KP (proximity) | R02 |
-| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 477 | asserting | - | TPUB_J | R02 |
-| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 466 | manual | - | PYT_KP | R02 |
-| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 469 | manual | - | PYT_KP | R02 |
-| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 472 | manual | - | PYT_KP (proximity) | R02 |
-| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 480 | manual | - | TPUB_J (proximity) | R02 |
-| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 482 | asserting | - | TKH | R02 |
-| ACCEPT-PY-Z | accept_rows.sh | 346 | manual | - | AFG (proximity) | F05 |
-| ACCEPT-PY-Z | accept_rows.sh | 390 | manual | - | PYK2 (proximity) | F05 |
-| ACCEPT-PY-Z | accept_rows.sh | 392 | asserting | - | PYK2 (proximity) | F05 |
-| ACCEPT-RESTART | accept_rows.sh | 174 | asserting | - | - | R02 |
-| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 394 | asserting | - | RP_POS_AFTER | R02 |
-| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 399 | manual | - | RP_POS_AFTER (proximity) | R02 |
-| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 480 | asserting | - | FM1 | R02 |
-| ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 274 | manual | - | - | F17b |
-| ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 276 | asserting | - | - | F17b |
-| ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 249 | manual | - | - | F17b |
-| ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 251 | asserting | - | - | F17b |
-| ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 262 | manual | - | - | F17b |
-| ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 264 | asserting | - | - | F17b |
-| ACCEPT-SETTINGS-POPUP-TS | ts_settings_popup.sh | 137 | asserting | - | - | - |
-| ACCEPT-SIDE-BELOW | merged_flip_rows.sh | 186 | asserting | - | - | R02 |
-| ACCEPT-SIDE-RIGHT | merged_flip_rows.sh | 206 | asserting | - | - | R02 |
-| ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 323 | asserting | - | FLOORPX | R02 |
-| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 387 | asserting | - | TALLIDX (proximity) | R02 |
-| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 389 | manual | - | TALLIDX (proximity) | R02 |
-| ACCEPT-TAB | accept_rows.sh | 238 | asserting | - | - | R02 |
-| ACCEPT-TAB-FLIP | merged_flip_rows.sh | 122 | asserting | - | - | - |
-| ACCEPT-TAB-LIVE | completion_ime_rows.sh | 230 | asserting | - | POPUP_OK | R02 |
-| ACCEPT-TAB-LIVE | completion_ime_rows.sh | 232 | manual | - | POPUP_OK (proximity) | R02 |
-| ACCEPT-Z | accept_rows.sh | 202 | asserting | - | - | R02 |
-| ACCEPT-ZZ | accept_rows.sh | 230 | asserting | - | - | R02 |
-| AF-FIRSTOPEN | r03_tab_rows.sh | 156 | asserting | - | - | - |
-| AF-FIRSTOPEN-EXPLAIN | r03_tab_rows.sh | 202 | asserting | - | - | - |
-| ALL | run_f01_f22.sh | 2530 | manual | - | ANRN (proximity) | - |
-| ALL | run_f01_f22.sh | 2532 | asserting | - | ANRN | - |
-| ALL | run_f01_f22.sh | 2534 | asserting | - | ANRN (proximity) | - |
+| AB1 | qa_touch.sh | 1129 | asserting | - | - | F03 |
+| AB1 | qa_touch.sh | 1131 | manual | - | - | F03 |
+| AB2 | qa_touch.sh | 1137 | asserting | - | AB2N | F03 |
+| AB2 | qa_touch.sh | 1139 | manual | - | AB2N (proximity) | F03 |
+| AB3 | qa_touch.sh | 1146 | asserting | - | AB3N | F03 |
+| AB3 | qa_touch.sh | 1148 | manual | - | AB3N (proximity) | F03 |
+| AB4 | qa_touch.sh | 1155 | asserting | - | AB3R | F03 |
+| AB4 | qa_touch.sh | 1157 | manual | - | AB3R (proximity) | F03 |
+| AB5 | qa_touch.sh | 1161 | asserting | - | AB3R (proximity) | F03 |
+| ACCEPT-AL | accept_rows.sh | 212 | asserting | - | - | R02 |
+| ACCEPT-CLEAN | accept_rows.sh | 162 | asserting | - | - | R02 |
+| ACCEPT-ESC | accept_rows.sh | 184 | asserting | - | - | R02 |
+| ACCEPT-ESC-CLOSED | accept_rows.sh | 193 | asserting | - | - | R02 |
+| ACCEPT-ESC-FLIP | merged_flip_rows.sh | 117 | asserting | - | - | R02 |
+| ACCEPT-ESC-TAP | merged_flip_rows.sh | 489 | asserting | - | FM1 | R02 |
+| ACCEPT-FILE | accept_rows.sh | 278 | asserting | - | - | R02 |
+| ACCEPT-FILE-FOO-DOT | accept_rows.sh | 284 | asserting | - | - | R02 |
+| ACCEPT-FILE-FOO-DOT | accept_rows.sh | 286 | manual | - | - | R02 |
+| ACCEPT-FILE-NO-SUBJECT | accept_rows.sh | 304 | manual | - | - | R02 |
+| ACCEPT-FLIP-KEYS | completion_ime_rows.sh | 220 | asserting | - | POPUP_OK | R02 |
+| ACCEPT-FLIP-KEYS | completion_ime_rows.sh | 222 | manual | - | POPUP_OK (proximity) | R02 |
+| ACCEPT-FLIP-ONE | completion_ime_rows.sh | 244 | asserting | - | POPUP_OK | R02 |
+| ACCEPT-FLIP-ONE | completion_ime_rows.sh | 246 | manual | - | POPUP_OK (proximity) | R02 |
+| ACCEPT-FUZZY | accept_rows.sh | 222 | asserting | - | - | R02 |
+| ACCEPT-IME-EOF | completion_ime_rows.sh | 202 | asserting | - | POPUP_OK | R02 |
+| ACCEPT-IME-EOF | completion_ime_rows.sh | 204 | manual | - | POPUP_OK (proximity) | R02 |
+| ACCEPT-IME-EOF-LAND | completion_ime_rows.sh | 300 | asserting | - | - | R02 |
+| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 334 | manual | - | IMEV_WINTOP (proximity) | R02 |
+| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 336 | manual | - | IMEV_WINTOP (proximity) | R02 |
+| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 338 | asserting | - | IMEV_WINTOP | R02 |
+| ACCEPT-IME-FILE | completion_ime_rows.sh | 346 | asserting | - | G3 | R02 |
+| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 288 | manual | - | - | R02 |
+| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 290 | manual | - | - | R02 |
+| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 292 | asserting | - | - | R02 |
+| ACCEPT-IME-MID | completion_ime_rows.sh | 185 | asserting | - | - | R02 |
+| ACCEPT-IME-MID | completion_ime_rows.sh | 193 | asserting | - | POPUP_OK | R02 |
+| ACCEPT-IME-MID | completion_ime_rows.sh | 195 | manual | - | POPUP_OK (proximity) | R02 |
+| ACCEPT-MID | accept_rows.sh | 251 | asserting | - | - | R02 |
+| ACCEPT-MID-OTHER | accept_rows.sh | 267 | asserting | - | - | R02 |
+| ACCEPT-NEG | completion_ime_rows.sh | 210 | asserting | - | POPUP_OK (proximity) | F05 |
+| ACCEPT-POPUP-ITEMS | completion_ime_rows.sh | 163 | asserting | - | - | R02 |
+| ACCEPT-POPUP-ITEMS | completion_ime_rows.sh | 165 | manual | - | - | R02 |
+| ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 145 | asserting | - | - | R02 |
+| ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 147 | manual | - | - | R02 |
+| ACCEPT-PY | accept_rows.sh | 345 | manual | - | AFG (proximity) | F05 |
+| ACCEPT-PY | accept_rows.sh | 361 | manual | - | PYL2 (proximity) | F05 |
+| ACCEPT-PY | accept_rows.sh | 363 | asserting | - | PYL2 (proximity) | F05 |
+| ACCEPT-PY-COUNT | completion_ime_rows.sh | 400 | manual | - | PY_J (proximity) | R02 |
+| ACCEPT-PY-COUNT | completion_ime_rows.sh | 402 | manual | - | PY_J (proximity) | R02 |
+| ACCEPT-PY-COUNT | completion_ime_rows.sh | 405 | asserting | - | CKC | R02 |
+| ACCEPT-PY-COUNT | completion_ime_rows.sh | 407 | manual | - | CKC (proximity) | R02 |
+| ACCEPT-PY-OK | accept_rows.sh | 346 | manual | - | AFG (proximity) | F05 |
+| ACCEPT-PY-OK | accept_rows.sh | 378 | manual | - | PYK2 (proximity) | F05 |
+| ACCEPT-PY-OK | accept_rows.sh | 380 | asserting | - | PYK2 (proximity) | F05 |
+| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 157 | manual | - | POPUP_OK | R02 |
+| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 159 | manual | - | POPUP_OK (proximity) | R02 |
+| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 161 | asserting | - | POPUP_OK (proximity) | R02 |
+| ACCEPT-PY-PUBLISHED | completion_ime_rows.sh | 393 | manual | - | - | R02 |
+| ACCEPT-PY-PUBLISHED | completion_ime_rows.sh | 395 | asserting | - | PY_J | R02 |
+| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 466 | asserting | - | PYT_KP | R02 |
+| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 469 | asserting | - | PYT_KP | R02 |
+| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 472 | asserting | - | PYT_KP (proximity) | R02 |
+| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 476 | asserting | - | PYT_KP (proximity) | R02 |
+| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 478 | asserting | - | TPUB_J | R02 |
+| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 467 | manual | - | PYT_KP | R02 |
+| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 470 | manual | - | PYT_KP | R02 |
+| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 473 | manual | - | PYT_KP (proximity) | R02 |
+| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 481 | manual | - | TPUB_J (proximity) | R02 |
+| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 483 | asserting | - | TKH | R02 |
+| ACCEPT-PY-Z | accept_rows.sh | 347 | manual | - | AFG (proximity) | F05 |
+| ACCEPT-PY-Z | accept_rows.sh | 391 | manual | - | PYK2 (proximity) | F05 |
+| ACCEPT-PY-Z | accept_rows.sh | 393 | asserting | - | PYK2 (proximity) | F05 |
+| ACCEPT-RESTART | accept_rows.sh | 175 | asserting | - | - | R02 |
+| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 395 | asserting | - | RP_POS_AFTER | R02 |
+| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 400 | manual | - | RP_POS_AFTER (proximity) | R02 |
+| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 481 | asserting | - | FM1 | R02 |
+| ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 275 | manual | - | - | F17b |
+| ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 277 | asserting | - | - | F17b |
+| ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 250 | manual | - | - | F17b |
+| ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 252 | asserting | - | - | F17b |
+| ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 263 | manual | - | - | F17b |
+| ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 265 | asserting | - | - | F17b |
+| ACCEPT-SETTINGS-POPUP-TS | ts_settings_popup.sh | 138 | asserting | - | - | - |
+| ACCEPT-SIDE-BELOW | merged_flip_rows.sh | 187 | asserting | - | - | R02 |
+| ACCEPT-SIDE-RIGHT | merged_flip_rows.sh | 207 | asserting | - | - | R02 |
+| ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 324 | asserting | - | FLOORPX | R02 |
+| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 388 | asserting | - | TALLIDX (proximity) | R02 |
+| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 390 | manual | - | TALLIDX (proximity) | R02 |
+| ACCEPT-TAB | accept_rows.sh | 239 | asserting | - | - | R02 |
+| ACCEPT-TAB-FLIP | merged_flip_rows.sh | 123 | asserting | - | - | - |
+| ACCEPT-TAB-LIVE | completion_ime_rows.sh | 231 | asserting | - | POPUP_OK | R02 |
+| ACCEPT-TAB-LIVE | completion_ime_rows.sh | 233 | manual | - | POPUP_OK (proximity) | R02 |
+| ACCEPT-Z | accept_rows.sh | 203 | asserting | - | - | R02 |
+| ACCEPT-ZZ | accept_rows.sh | 231 | asserting | - | - | R02 |
+| AF-FIRSTOPEN | r03_tab_rows.sh | 157 | asserting | - | - | - |
+| AF-FIRSTOPEN-EXPLAIN | r03_tab_rows.sh | 203 | asserting | - | - | - |
+| ALL | run_f01_f22.sh | 2532 | manual | - | ANRN (proximity) | - |
+| ALL | run_f01_f22.sh | 2534 | asserting | - | ANRN | - |
 | ALL | run_f01_f22.sh | 2536 | asserting | - | ANRN (proximity) | - |
 | ALL | run_f01_f22.sh | 2538 | asserting | - | ANRN (proximity) | - |
 | ALL | run_f01_f22.sh | 2540 | asserting | - | ANRN (proximity) | - |
-| ANR-INDUCE | run_f01_f22.sh | 595 | manual | - | - | R16 |
+| ALL | run_f01_f22.sh | 2542 | asserting | - | ANRN (proximity) | - |
 | ANR-INDUCE | run_f01_f22.sh | 597 | manual | - | - | R16 |
-| ANR-INDUCE | run_f01_f22.sh | 613 | manual | - | - | R16 |
-| ANR-INDUCE | run_f01_f22.sh | 620 | manual | - | - | R16 |
-| ANR-INDUCE | run_f01_f22.sh | 624 | manual | - | - | R16 |
-| ANR-INDUCE | run_f01_f22.sh | 743 | asserting | - | - | R16 |
-| ANR-INDUCE | run_f01_f22.sh | 745 | manual | - | - | R16 |
+| ANR-INDUCE | run_f01_f22.sh | 599 | manual | - | - | R16 |
+| ANR-INDUCE | run_f01_f22.sh | 615 | manual | - | - | R16 |
+| ANR-INDUCE | run_f01_f22.sh | 622 | manual | - | - | R16 |
+| ANR-INDUCE | run_f01_f22.sh | 626 | manual | - | - | R16 |
+| ANR-INDUCE | run_f01_f22.sh | 745 | asserting | - | - | R16 |
 | ANR-INDUCE | run_f01_f22.sh | 747 | manual | - | - | R16 |
-| ANR-INDUCE | run_f01_f22.sh | 756 | manual | - | - | R16 |
-| ANR-REPLAY | run_f01_f22.sh | 2712 | asserting | - | ANR_C | R16 |
-| ANR-REPLAY | run_f01_f22.sh | 2714 | asserting | - | INJS | R16 |
-| ANR-REPLAY | run_f01_f22.sh | 2716 | manual | - | INJS | R16 |
-| ANR-SAMPLE | run_f01_f22.sh | 2726 | manual | - | INJS | R16 |
-| ANR-SAMPLE | run_f01_f22.sh | 2728 | asserting | - | ANR_C | R16 |
+| ANR-INDUCE | run_f01_f22.sh | 749 | manual | - | - | R16 |
+| ANR-INDUCE | run_f01_f22.sh | 758 | manual | - | - | R16 |
+| ANR-REPLAY | run_f01_f22.sh | 2714 | asserting | - | ANR_C | R16 |
+| ANR-REPLAY | run_f01_f22.sh | 2716 | asserting | - | INJS | R16 |
+| ANR-REPLAY | run_f01_f22.sh | 2718 | manual | - | INJS | R16 |
+| ANR-SAMPLE | run_f01_f22.sh | 2728 | manual | - | INJS | R16 |
+| ANR-SAMPLE | run_f01_f22.sh | 2730 | asserting | - | ANR_C | R16 |
 | ANR-STALL | anr_stall_cell.sh | 67 | manual | - | - | R16 |
-| ANR-STALL | run_f01_f22.sh | 2755 | manual | - | - | R16 |
-| ANR-STALL | run_f01_f22.sh | 2759 | manual | - | - | R16 |
-| ANR-STALL | run_f01_f22.sh | 2769 | asserting | - | - | R16 |
-| ANR-STALL | run_f01_f22.sh | 2771 | manual | - | - | R16 |
-| ANR-TRACE | run_f01_f22.sh | 345 | manual | - | - | R16 |
-| ANR-TRACE | run_f01_f22.sh | 366 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
-| ANR-TRACE | run_f01_f22.sh | 367 | manual | - | ANR_TRACE_OLDER (proximity) | R16 |
+| ANR-STALL | run_f01_f22.sh | 2757 | manual | - | - | R16 |
+| ANR-STALL | run_f01_f22.sh | 2761 | manual | - | - | R16 |
+| ANR-STALL | run_f01_f22.sh | 2771 | asserting | - | - | R16 |
+| ANR-STALL | run_f01_f22.sh | 2773 | manual | - | - | R16 |
+| ANR-TRACE | run_f01_f22.sh | 347 | manual | - | - | R16 |
 | ANR-TRACE | run_f01_f22.sh | 368 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
-| APPLET-CORE | term_applets_rows.sh | 77 | asserting | - | - | F06 |
-| APPLET-HASH | term_applets_rows.sh | 86 | asserting | - | - | F06 |
-| APPLET-TEXT | term_applets_rows.sh | 81 | asserting | - | - | F06 |
-| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 175 | asserting | - | BD3 | - |
-| AR-CARET-LAND | arabic_ime_rows.sh | 161 | asserting | - | ARX | - |
-| AR-FIXTURE | arabic_ime_rows.sh | 134 | asserting | - | ARDEV | - |
-| AR-LAND-VIS | arabic_ime_rows.sh | 184 | manual | - | ARS | - |
-| AR-SAVE-ARABIC | arabic_ime_rows.sh | 181 | asserting | - | ARS | - |
-| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 185 | manual | - | ARS | - |
-| ASP-ESC-GUARD | stack_restore_rows.sh | 322 | manual | - | - | F17b |
-| ASP-ESC-GUARD | stack_restore_rows.sh | 324 | asserting | - | - | F17b |
-| ASP-FILE | stack_restore_rows.sh | 342 | manual | - | PYN2 (proximity) | F17b |
-| ASP-FILE | stack_restore_rows.sh | 344 | manual | - | PYN2 (proximity) | F17b |
-| ASP-FILE | stack_restore_rows.sh | 346 | asserting | - | PYN2 (proximity) | F17b |
-| ASP-TAB-GUARD | stack_restore_rows.sh | 331 | manual | - | - | F17b |
-| ASP-TAB-GUARD | stack_restore_rows.sh | 333 | asserting | - | - | F17b |
-| ASP-WARMUP | stack_restore_rows.sh | 236 | manual | - | - | F17b |
-| ASP-WARMUP | stack_restore_rows.sh | 238 | asserting | - | - | F17b |
-| BAR-CLIP-COPY | bar_clipboard_rows.sh | 68 | manual | - | - | - |
-| BAR-CLIP-COPY | bar_clipboard_rows.sh | 257 | asserting | - | CC2 | - |
-| BAR-CLIP-PASTE | bar_clipboard_rows.sh | 69 | manual | - | - | - |
-| BAR-CLIP-PASTE | bar_clipboard_rows.sh | 266 | asserting | - | CC2 | - |
-| BAR-EDITOR-SEL-UNTOUCHED | bar_clipboard_rows.sh | 73 | manual | - | - | - |
-| BAR-EDITOR-SEL-UNTOUCHED | bar_clipboard_rows.sh | 314 | asserting | - | - | - |
-| BAR-FIND-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 71 | manual | - | - | - |
-| BAR-FIND-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 285 | control | - | - | - |
-| BAR-FIND-SEL | bar_clipboard_rows.sh | 70 | manual | - | - | - |
-| BAR-FIND-SEL | bar_clipboard_rows.sh | 274 | asserting | - | CC2 | - |
-| BAR-FIXTURE | bar_clipboard_rows.sh | 64 | manual | - | - | - |
-| BAR-FIXTURE | bar_clipboard_rows.sh | 201 | asserting | - | - | - |
-| BAR-GOTO-SEL | bar_clipboard_rows.sh | 72 | manual | - | - | - |
-| BAR-GOTO-SEL | bar_clipboard_rows.sh | 304 | asserting | - | - | - |
-| BAR-IME-LAND-SEL | bar_clipboard_rows.sh | 74 | manual | - | - | - |
-| BAR-IME-LAND-SEL | bar_clipboard_rows.sh | 345 | asserting | - | - | - |
-| BAR-SEL-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 66 | manual | - | - | - |
-| BAR-SEL-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 226 | control | - | - | - |
-| BAR-SEL-CTRL-A-TYPE | bar_clipboard_rows.sh | 65 | manual | - | - | - |
-| BAR-SEL-CTRL-A-TYPE | bar_clipboard_rows.sh | 215 | control | - | - | - |
-| BAR-SEL-DRAWN | bar_clipboard_rows.sh | 67 | manual | - | - | - |
-| BAR-SEL-DRAWN | bar_clipboard_rows.sh | 232 | manual | - | - | - |
+| ANR-TRACE | run_f01_f22.sh | 369 | manual | - | ANR_TRACE_OLDER (proximity) | R16 |
+| ANR-TRACE | run_f01_f22.sh | 370 | asserting | - | ANR_TRACE_OLDER (proximity) | R16 |
+| APPLET-CORE | term_applets_rows.sh | 78 | asserting | - | - | F06 |
+| APPLET-HASH | term_applets_rows.sh | 87 | asserting | - | - | F06 |
+| APPLET-TEXT | term_applets_rows.sh | 82 | asserting | - | - | F06 |
+| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 176 | asserting | - | BD3 | - |
+| AR-CARET-LAND | arabic_ime_rows.sh | 162 | asserting | - | ARX | - |
+| AR-FIXTURE | arabic_ime_rows.sh | 135 | asserting | - | ARDEV | - |
+| AR-LAND-VIS | arabic_ime_rows.sh | 185 | manual | - | ARS | - |
+| AR-SAVE-ARABIC | arabic_ime_rows.sh | 182 | asserting | - | ARS | - |
+| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 186 | manual | - | ARS | - |
+| ASP-ESC-GUARD | stack_restore_rows.sh | 323 | manual | - | - | F17b |
+| ASP-ESC-GUARD | stack_restore_rows.sh | 325 | asserting | - | - | F17b |
+| ASP-FILE | stack_restore_rows.sh | 343 | manual | - | PYN2 (proximity) | F17b |
+| ASP-FILE | stack_restore_rows.sh | 345 | manual | - | PYN2 (proximity) | F17b |
+| ASP-FILE | stack_restore_rows.sh | 347 | asserting | - | PYN2 (proximity) | F17b |
+| ASP-TAB-GUARD | stack_restore_rows.sh | 332 | manual | - | - | F17b |
+| ASP-TAB-GUARD | stack_restore_rows.sh | 334 | asserting | - | - | F17b |
+| ASP-WARMUP | stack_restore_rows.sh | 237 | manual | - | - | F17b |
+| ASP-WARMUP | stack_restore_rows.sh | 239 | asserting | - | - | F17b |
+| BAR-CLIP-COPY | bar_clipboard_rows.sh | 69 | manual | - | - | - |
+| BAR-CLIP-COPY | bar_clipboard_rows.sh | 259 | asserting | - | CC2 | - |
+| BAR-CLIP-PASTE | bar_clipboard_rows.sh | 70 | manual | - | - | - |
+| BAR-CLIP-PASTE | bar_clipboard_rows.sh | 268 | asserting | - | CC2 | - |
+| BAR-EDITOR-SEL-UNTOUCHED | bar_clipboard_rows.sh | 74 | manual | - | - | - |
+| BAR-EDITOR-SEL-UNTOUCHED | bar_clipboard_rows.sh | 316 | asserting | - | - | - |
+| BAR-FIND-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 72 | manual | - | - | - |
+| BAR-FIND-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 287 | control | - | - | - |
+| BAR-FIND-SEL | bar_clipboard_rows.sh | 71 | manual | - | - | - |
+| BAR-FIND-SEL | bar_clipboard_rows.sh | 276 | asserting | - | CC2 | - |
+| BAR-FIXTURE | bar_clipboard_rows.sh | 65 | manual | - | - | - |
+| BAR-FIXTURE | bar_clipboard_rows.sh | 203 | asserting | - | - | - |
+| BAR-GOTO-SEL | bar_clipboard_rows.sh | 73 | manual | - | - | - |
+| BAR-GOTO-SEL | bar_clipboard_rows.sh | 306 | asserting | - | - | - |
+| BAR-IME-LAND-SEL | bar_clipboard_rows.sh | 75 | manual | - | - | - |
+| BAR-IME-LAND-SEL | bar_clipboard_rows.sh | 347 | asserting | - | - | - |
+| BAR-SEL-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 67 | manual | - | - | - |
+| BAR-SEL-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 228 | control | - | - | - |
+| BAR-SEL-CTRL-A-TYPE | bar_clipboard_rows.sh | 66 | manual | - | - | - |
+| BAR-SEL-CTRL-A-TYPE | bar_clipboard_rows.sh | 217 | control | - | - | - |
+| BAR-SEL-DRAWN | bar_clipboard_rows.sh | 68 | manual | - | - | - |
+| BAR-SEL-DRAWN | bar_clipboard_rows.sh | 234 | manual | - | - | - |
 | BC0 | breadcrumb_rows.sh | 153 | asserting | - | - | R13 |
 | BC1 | breadcrumb_rows.sh | 128 | asserting | - | - | R13 |
 | BC2 | breadcrumb_rows.sh | 133 | asserting | - | - | R13 |
@@ -199,24 +199,24 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BIG-SCROLL | bigfile_rows.sh | 802 | asserting | - | - | R01a |
 | BIG-SCROLL | bigfile_rows.sh | 807 | asserting | - | - | R01a |
 | BOOT | preview_scale.sh | 201 | asserting | - | - | - |
-| BOOT | r12_rows.sh | 114 | asserting | - | - | - |
-| BOOT | r12_rows.sh | 142 | asserting | - | BOOT_ROWS (proximity) | - |
-| BRACKET-AUTOCLOSE | bracket_rows.sh | 292 | asserting | - | - | - |
-| BRACKET-ENCLOSE | bracket_rows.sh | 325 | asserting | - | - | - |
-| BRACKET-ENTER | bracket_rows.sh | 306 | asserting | - | - | - |
-| BRACKET-FIXTURE | bracket_rows.sh | 215 | asserting | - | - | - |
-| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 260 | manual | - | CH (proximity) | F18 |
-| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 262 | asserting | - | CH | F18 |
-| BRACKET-JUMP-COMMENT | bracket_rows.sh | 279 | asserting | - | CH (proximity) | F18 |
-| BRACKET-JUMP-NONE | bracket_rows.sh | 283 | asserting | - | - | F18 |
-| BRACKET-JUMP-SAME | bracket_rows.sh | 271 | asserting | - | CH (proximity) | F18 |
-| BRACKET-JUMP-STRING | bracket_rows.sh | 275 | asserting | - | CH (proximity) | F18 |
-| BRACKET-NOSTRING | bracket_rows.sh | 334 | asserting | - | - | - |
-| BRACKET-ONECHAR | bracket_rows.sh | 341 | asserting | - | - | - |
-| BRACKET-PLAINCLOSE | bracket_rows.sh | 347 | asserting | - | - | - |
-| BRACKET-SOFTKEY-HAND | bracket_rows.sh | 349 | manual | - | - | - |
-| BRACKET-SURROUND | bracket_rows.sh | 314 | asserting | - | - | - |
-| CARET-READY | caret_rows.sh | 477 | asserting | - | ED00 (proximity; the row reads ANRROW) | F08 |
+| BOOT | r12_rows.sh | 115 | asserting | - | - | - |
+| BOOT | r12_rows.sh | 143 | asserting | - | BOOT_ROWS (proximity) | - |
+| BRACKET-AUTOCLOSE | bracket_rows.sh | 293 | asserting | - | - | - |
+| BRACKET-ENCLOSE | bracket_rows.sh | 326 | asserting | - | - | - |
+| BRACKET-ENTER | bracket_rows.sh | 307 | asserting | - | - | - |
+| BRACKET-FIXTURE | bracket_rows.sh | 216 | asserting | - | - | - |
+| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 261 | manual | - | CH (proximity) | F18 |
+| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 263 | asserting | - | CH | F18 |
+| BRACKET-JUMP-COMMENT | bracket_rows.sh | 280 | asserting | - | CH (proximity) | F18 |
+| BRACKET-JUMP-NONE | bracket_rows.sh | 284 | asserting | - | - | F18 |
+| BRACKET-JUMP-SAME | bracket_rows.sh | 272 | asserting | - | CH (proximity) | F18 |
+| BRACKET-JUMP-STRING | bracket_rows.sh | 276 | asserting | - | CH (proximity) | F18 |
+| BRACKET-NOSTRING | bracket_rows.sh | 335 | asserting | - | - | - |
+| BRACKET-ONECHAR | bracket_rows.sh | 342 | asserting | - | - | - |
+| BRACKET-PLAINCLOSE | bracket_rows.sh | 348 | asserting | - | - | - |
+| BRACKET-SOFTKEY-HAND | bracket_rows.sh | 350 | manual | - | - | - |
+| BRACKET-SURROUND | bracket_rows.sh | 315 | asserting | - | - | - |
+| CARET-READY | caret_rows.sh | 478 | asserting | - | ED00 (proximity; the row reads ANRROW) | F08 |
 | CLOBBER-CTRL | clobber_rows.sh | 114 | control | - | - | F19 |
 | CLOBBER-CTRL | clobber_rows.sh | 125 | control | - | - | F19 |
 | CLOBBER-CTRL | clobber_rows.sh | 173 | control | - | - | F19 |
@@ -225,153 +225,153 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | CLOBBER-PUSH | clobber_rows.sh | 111 | asserting | - | - | F19 |
 | CLOBBER-SAVE | clobber_rows.sh | 156 | manual | - | - | F19 |
 | CLOBBER-SAVE | clobber_rows.sh | 167 | asserting | - | - | F19 |
-| CLOSE1 | qa_touch.sh | 573 | asserting | - | - | F01 |
-| COLD-TYPE-CTL | caret_rows.sh | 1154 | control | - | - | R06 |
-| COLD-TYPE-NOWAIT | caret_rows.sh | 1162 | manual | - | - | R06 |
-| COLD-TYPE-WAIT | caret_rows.sh | 1156 | asserting | - | - | R06 |
-| COLD-TYPE-WAIT | caret_rows.sh | 1158 | manual | - | - | R06 |
-| COLD-TYPE-WAIT | caret_rows.sh | 1160 | asserting | - | - | R06 |
-| COPYCTL | r05_copy_rows.sh | 141 | control | - | COPY_OFF (proximity) | - |
-| COPYCTL | r05_copy_rows.sh | 144 | manual | - | COPY_OFF (proximity) | - |
+| CLOSE1 | qa_touch.sh | 574 | asserting | - | - | F01 |
+| COLD-TYPE-CTL | caret_rows.sh | 1155 | control | - | - | R06 |
+| COLD-TYPE-NOWAIT | caret_rows.sh | 1163 | manual | - | - | R06 |
+| COLD-TYPE-WAIT | caret_rows.sh | 1157 | asserting | - | - | R06 |
+| COLD-TYPE-WAIT | caret_rows.sh | 1159 | manual | - | - | R06 |
+| COLD-TYPE-WAIT | caret_rows.sh | 1161 | asserting | - | - | R06 |
+| COPYCTL | r05_copy_rows.sh | 142 | control | - | COPY_OFF (proximity) | - |
+| COPYCTL | r05_copy_rows.sh | 145 | manual | - | COPY_OFF (proximity) | - |
 | CT-ALL | close_tabs_rows.sh | 169 | asserting | - | - | F01 |
 | CT-ARM | close_tabs_rows.sh | 144 | asserting | - | - | F01 |
 | CT-CLOSED | close_tabs_rows.sh | 157 | asserting | - | - | F01 |
 | CT-OPEN | close_tabs_rows.sh | 128 | manual | - | - | F01 |
 | CT-OPEN | close_tabs_rows.sh | 133 | asserting | - | - | F01 |
 | CWD-AFTER | term_cwd_identity.sh | 245 | asserting | - | - | F06 |
-| D00 | diff_frames.sh | 198 | asserting | - | - | F12 |
-| D01 | diff_frames.sh | 200 | asserting | - | - | F12 |
-| D02 | diff_frames.sh | 204 | asserting | - | - | F12 |
-| D03 | diff_frames.sh | 206 | asserting | - | - | F12 |
-| D04 | diff_frames.sh | 217 | asserting | - | - | F12 |
-| D05 | diff_frames.sh | 379 | asserting | - | - | F12 |
-| D06 | diff_frames.sh | 384 | asserting | - | - | F12 |
-| D06P | diff_frames.sh | 387 | asserting | - | - | F12 |
-| D08 | diff_frames.sh | 395 | asserting | - | - | F12 |
-| D09 | diff_frames.sh | 397 | asserting | - | - | F12 |
-| D10 | diff_frames.sh | 399 | asserting | - | - | - |
-| D11 | diff_frames.sh | 401 | asserting | - | - | - |
-| D13 | diff_frames.sh | 403 | asserting | - | - | - |
-| D14 | diff_frames.sh | 437 | asserting | - | DJFULL (proximity) | - |
-| D15 | diff_frames.sh | 439 | asserting | - | DJFULL (proximity) | F12 |
-| DBG-IMEUP | ime_dbg.sh | 109 | asserting | - | - | - |
-| DBG-POST-SETTINGS | ime_dbg.sh | 119 | asserting | - | - | - |
-| DBG-TOGGLE | ime_dbg.sh | 114 | asserting | - | - | - |
-| DBG0 | debug_rows.sh | 146 | manual | - | L1 (proximity) | R14 |
-| DBG0 | debug_rows.sh | 200 | asserting | - | - | R14 |
-| DBG1 | debug_rows.sh | 147 | manual | - | L1 (proximity) | R14 |
-| DBG1 | debug_rows.sh | 378 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG1 | debug_rows.sh | 381 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG1 | debug_rows.sh | 426 | manual | - | - | R14 |
-| DBG1 | debug_rows.sh | 427 | asserting | - | - | R14 |
-| DBG1-CONTROL | debug_rows.sh | 148 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG1-CONTROL | debug_rows.sh | 379 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG1-CONTROL | debug_rows.sh | 382 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG2 | debug_rows.sh | 149 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG2 | debug_rows.sh | 429 | manual | - | - | R14 |
-| DBG2 | debug_rows.sh | 430 | asserting | - | - | R14 |
-| DBG3 | debug_rows.sh | 150 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG3 | debug_rows.sh | 384 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG3 | debug_rows.sh | 386 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG3 | debug_rows.sh | 432 | manual | - | - | R14 |
-| DBG3 | debug_rows.sh | 433 | asserting | - | - | R14 |
-| DBG3-CONTROL | debug_rows.sh | 387 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG4 | debug_rows.sh | 151 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG4 | debug_rows.sh | 391 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG4 | debug_rows.sh | 394 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG4 | debug_rows.sh | 436 | manual | - | - | R14 |
-| DBG4 | debug_rows.sh | 439 | asserting | - | - | R14 |
-| DBG4-CONTROL | debug_rows.sh | 395 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG5 | debug_rows.sh | 152 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG5 | debug_rows.sh | 392 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG5 | debug_rows.sh | 420 | asserting | - | - | R14 |
-| DBG5 | debug_rows.sh | 437 | manual | - | - | R14 |
-| DBG5 | debug_rows.sh | 452 | asserting | - | - | R14 |
-| DBG5-CONTROL | debug_rows.sh | 421 | asserting | - | - | R14 |
-| DBG6 | debug_rows.sh | 153 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG6 | debug_rows.sh | 397 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG6 | debug_rows.sh | 399 | asserting | - | DBG_EXPECT_RED (proximity; the row reads N1) | R14 |
-| DBG6 | debug_rows.sh | 441 | manual | - | - | R14 |
-| DBG6 | debug_rows.sh | 442 | asserting | - | - | R14 |
-| DBG6-CONTROL | debug_rows.sh | 400 | asserting | - | - | R14 |
-| DBG7 | debug_rows.sh | 154 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG7 | debug_rows.sh | 403 | manual | - | - | R14 |
-| DBG7 | debug_rows.sh | 405 | asserting | - | - | R14 |
-| DBG7 | debug_rows.sh | 444 | manual | - | - | R14 |
-| DBG7 | debug_rows.sh | 445 | asserting | - | - | R14 |
-| DBG7-CONTROL | debug_rows.sh | 406 | asserting | - | - | R14 |
-| DBG8 | debug_rows.sh | 155 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG8 | debug_rows.sh | 409 | manual | - | - | R14 |
-| DBG8 | debug_rows.sh | 411 | asserting | - | - | R14 |
-| DBG8 | debug_rows.sh | 447 | manual | - | - | R14 |
-| DBG8 | debug_rows.sh | 448 | asserting | - | - | R14 |
-| DBG8-CONTROL | debug_rows.sh | 412 | asserting | - | - | R14 |
-| DBG9 | debug_rows.sh | 156 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG9 | debug_rows.sh | 415 | manual | - | - | R14 |
-| DBG9 | debug_rows.sh | 417 | asserting | - | - | R14 |
-| DBG9 | debug_rows.sh | 450 | manual | - | - | R14 |
-| DBG9 | debug_rows.sh | 451 | asserting | - | - | R14 |
-| DBG9-CONTROL | debug_rows.sh | 418 | asserting | - | - | R14 |
-| DEND | diff_frames.sh | 461 | asserting | - | - | F12 |
-| DF-KEY | diff_frames.sh | 139 | asserting | - | - | F12 |
-| DF-SSH | diff_frames.sh | 144 | asserting | - | - | F12 |
-| DFIT | diff_frames.sh | 327 | asserting | - | - | F12 |
-| DFS13A | diff_frames.sh | 373 | asserting | - | - | F12 |
-| DFS13B | diff_frames.sh | 368 | asserting | - | - | F12 |
-| DIMS | diff_frames.sh | 194 | asserting | - | - | F12 |
-| DIRTY1 | qa_touch.sh | 1110 | asserting | - | - | - |
-| DISCARD-ROUTE | r11a_hunk_rows.sh | 420 | manual | - | - | R11 |
-| DISCARD-ROUTE | r11a_hunk_rows.sh | 431 | asserting | - | - | R11 |
-| DJSTEP | diff_frames.sh | 434 | asserting | - | DJFULL | F12 |
-| DLAND | diff_frames.sh | 360 | asserting | - | - | F12 |
-| DMENU | diff_frames.sh | 212 | asserting | - | - | F12 |
+| D00 | diff_frames.sh | 199 | asserting | - | - | F12 |
+| D01 | diff_frames.sh | 201 | asserting | - | - | F12 |
+| D02 | diff_frames.sh | 205 | asserting | - | - | F12 |
+| D03 | diff_frames.sh | 207 | asserting | - | - | F12 |
+| D04 | diff_frames.sh | 218 | asserting | - | - | F12 |
+| D05 | diff_frames.sh | 380 | asserting | - | - | F12 |
+| D06 | diff_frames.sh | 385 | asserting | - | - | F12 |
+| D06P | diff_frames.sh | 388 | asserting | - | - | F12 |
+| D08 | diff_frames.sh | 396 | asserting | - | - | F12 |
+| D09 | diff_frames.sh | 398 | asserting | - | - | F12 |
+| D10 | diff_frames.sh | 400 | asserting | - | - | - |
+| D11 | diff_frames.sh | 402 | asserting | - | - | - |
+| D13 | diff_frames.sh | 404 | asserting | - | - | - |
+| D14 | diff_frames.sh | 438 | asserting | - | DJFULL (proximity) | - |
+| D15 | diff_frames.sh | 440 | asserting | - | DJFULL (proximity) | F12 |
+| DBG-IMEUP | ime_dbg.sh | 110 | asserting | - | - | - |
+| DBG-POST-SETTINGS | ime_dbg.sh | 120 | asserting | - | - | - |
+| DBG-TOGGLE | ime_dbg.sh | 115 | asserting | - | - | - |
+| DBG0 | debug_rows.sh | 147 | manual | - | L1 (proximity) | R14 |
+| DBG0 | debug_rows.sh | 201 | asserting | - | - | R14 |
+| DBG1 | debug_rows.sh | 148 | manual | - | L1 (proximity) | R14 |
+| DBG1 | debug_rows.sh | 379 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG1 | debug_rows.sh | 382 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG1 | debug_rows.sh | 427 | manual | - | - | R14 |
+| DBG1 | debug_rows.sh | 428 | asserting | - | - | R14 |
+| DBG1-CONTROL | debug_rows.sh | 149 | manual | - | DBG_EXPECT_RED | R14 |
+| DBG1-CONTROL | debug_rows.sh | 380 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG1-CONTROL | debug_rows.sh | 383 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG2 | debug_rows.sh | 150 | manual | - | DBG_EXPECT_RED | R14 |
+| DBG2 | debug_rows.sh | 430 | manual | - | - | R14 |
+| DBG2 | debug_rows.sh | 431 | asserting | - | - | R14 |
+| DBG3 | debug_rows.sh | 151 | manual | - | DBG_EXPECT_RED | R14 |
+| DBG3 | debug_rows.sh | 385 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG3 | debug_rows.sh | 387 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG3 | debug_rows.sh | 433 | manual | - | - | R14 |
+| DBG3 | debug_rows.sh | 434 | asserting | - | - | R14 |
+| DBG3-CONTROL | debug_rows.sh | 388 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG4 | debug_rows.sh | 152 | manual | - | DBG_EXPECT_RED | R14 |
+| DBG4 | debug_rows.sh | 392 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG4 | debug_rows.sh | 395 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG4 | debug_rows.sh | 437 | manual | - | - | R14 |
+| DBG4 | debug_rows.sh | 440 | asserting | - | - | R14 |
+| DBG4-CONTROL | debug_rows.sh | 396 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG5 | debug_rows.sh | 153 | manual | - | DBG_EXPECT_RED | R14 |
+| DBG5 | debug_rows.sh | 393 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG5 | debug_rows.sh | 421 | asserting | - | - | R14 |
+| DBG5 | debug_rows.sh | 438 | manual | - | - | R14 |
+| DBG5 | debug_rows.sh | 453 | asserting | - | - | R14 |
+| DBG5-CONTROL | debug_rows.sh | 422 | asserting | - | - | R14 |
+| DBG6 | debug_rows.sh | 154 | manual | - | DBG_EXPECT_RED | R14 |
+| DBG6 | debug_rows.sh | 398 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG6 | debug_rows.sh | 400 | asserting | - | DBG_EXPECT_RED (proximity; the row reads N1) | R14 |
+| DBG6 | debug_rows.sh | 442 | manual | - | - | R14 |
+| DBG6 | debug_rows.sh | 443 | asserting | - | - | R14 |
+| DBG6-CONTROL | debug_rows.sh | 401 | asserting | - | - | R14 |
+| DBG7 | debug_rows.sh | 155 | manual | - | DBG_EXPECT_RED | R14 |
+| DBG7 | debug_rows.sh | 404 | manual | - | - | R14 |
+| DBG7 | debug_rows.sh | 406 | asserting | - | - | R14 |
+| DBG7 | debug_rows.sh | 445 | manual | - | - | R14 |
+| DBG7 | debug_rows.sh | 446 | asserting | - | - | R14 |
+| DBG7-CONTROL | debug_rows.sh | 407 | asserting | - | - | R14 |
+| DBG8 | debug_rows.sh | 156 | manual | - | DBG_EXPECT_RED | R14 |
+| DBG8 | debug_rows.sh | 410 | manual | - | - | R14 |
+| DBG8 | debug_rows.sh | 412 | asserting | - | - | R14 |
+| DBG8 | debug_rows.sh | 448 | manual | - | - | R14 |
+| DBG8 | debug_rows.sh | 449 | asserting | - | - | R14 |
+| DBG8-CONTROL | debug_rows.sh | 413 | asserting | - | - | R14 |
+| DBG9 | debug_rows.sh | 157 | manual | - | DBG_EXPECT_RED | R14 |
+| DBG9 | debug_rows.sh | 416 | manual | - | - | R14 |
+| DBG9 | debug_rows.sh | 418 | asserting | - | - | R14 |
+| DBG9 | debug_rows.sh | 451 | manual | - | - | R14 |
+| DBG9 | debug_rows.sh | 452 | asserting | - | - | R14 |
+| DBG9-CONTROL | debug_rows.sh | 419 | asserting | - | - | R14 |
+| DEND | diff_frames.sh | 462 | asserting | - | - | F12 |
+| DF-KEY | diff_frames.sh | 140 | asserting | - | - | F12 |
+| DF-SSH | diff_frames.sh | 145 | asserting | - | - | F12 |
+| DFIT | diff_frames.sh | 328 | asserting | - | - | F12 |
+| DFS13A | diff_frames.sh | 374 | asserting | - | - | F12 |
+| DFS13B | diff_frames.sh | 369 | asserting | - | - | F12 |
+| DIMS | diff_frames.sh | 195 | asserting | - | - | F12 |
+| DIRTY1 | qa_touch.sh | 1111 | asserting | - | - | - |
+| DISCARD-ROUTE | r11a_hunk_rows.sh | 421 | manual | - | - | R11 |
+| DISCARD-ROUTE | r11a_hunk_rows.sh | 432 | asserting | - | - | R11 |
+| DJSTEP | diff_frames.sh | 435 | asserting | - | DJFULL | F12 |
+| DLAND | diff_frames.sh | 361 | asserting | - | - | F12 |
+| DMENU | diff_frames.sh | 213 | asserting | - | - | F12 |
 | DOC | preview_scale.sh | 110 | asserting | - | - | - |
 | DOC-INTENT | doc_intent_rows.sh | 59 | asserting | - | - | F03 |
 | DOC-INTENT | doc_intent_rows.sh | 64 | manual | - | - | F03 |
 | DOC-INTENT | doc_intent_rows.sh | 67 | manual | - | - | F03 |
-| DPAGE | diff_frames.sh | 454 | asserting | - | - | F12 |
-| DSTATE1 | diff_frames.sh | 469 | asserting | - | - | F12 |
-| DSTATE2 | diff_frames.sh | 471 | asserting | - | - | F12 |
-| DSTATE3 | diff_frames.sh | 477 | asserting | - | - | F12 |
-| DSTATE4 | diff_frames.sh | 480 | asserting | - | - | F12 |
-| DTERM | diff_frames.sh | 171 | asserting | - | - | F12 |
+| DPAGE | diff_frames.sh | 455 | asserting | - | - | F12 |
+| DSTATE1 | diff_frames.sh | 470 | asserting | - | - | F12 |
+| DSTATE2 | diff_frames.sh | 472 | asserting | - | - | F12 |
+| DSTATE3 | diff_frames.sh | 478 | asserting | - | - | F12 |
+| DSTATE4 | diff_frames.sh | 481 | asserting | - | - | F12 |
 | DTERM | diff_frames.sh | 172 | asserting | - | - | F12 |
-| EF01 | qa_features.sh | 77 | asserting | - | ROW_EXPECT_DEAD | F10 |
-| EF02 | qa_features.sh | 79 | asserting | - | ROW_EXPECT_DEAD | F10 |
-| EF03 | qa_features.sh | 81 | asserting | - | ROW_EXPECT_DEAD | F10 |
-| EF03b | qa_features.sh | 83 | asserting | - | ROW_EXPECT_DEAD | - |
-| EF04 | qa_features.sh | 85 | asserting | - | ROW_EXPECT_DEAD | - |
-| EF05 | qa_features.sh | 87 | asserting | - | ROW_EXPECT_DEAD | F04 |
-| EF06 | qa_features.sh | 89 | asserting | - | ROW_EXPECT_DEAD | F10 |
-| EF07 | qa_features.sh | 91 | asserting | - | - | F10 |
-| EF08 | qa_features.sh | 93 | manual | - | - | - |
-| EF08c | qa_features.sh | 97 | asserting | - | - | - |
-| EF08e | qa_features.sh | 101 | asserting | - | - | - |
-| EF08s | qa_features.sh | 103 | asserting | - | - | - |
-| EF08t | qa_features.sh | 105 | asserting | - | - | - |
-| EF08u | qa_features.sh | 95 | asserting | - | - | - |
-| EF08x | qa_features.sh | 99 | asserting | - | - | - |
-| EF09 | qa_features.sh | 189 | manual | - | - | F10 |
-| EF09 | qa_features.sh | 191 | asserting | - | - | F10 |
-| EF09 | qa_features.sh | 193 | asserting | - | - | F10 |
-| EF09-CTL | qa_features.sh | 195 | control | - | - | F10 |
-| EF10 | qa_features.sh | 198 | manual | - | - | F10 |
-| EF11 | qa_features.sh | 200 | asserting | - | - | - |
-| EF12 | qa_features.sh | 203 | asserting | - | - | F08 |
-| EF13 | qa_features.sh | 205 | asserting | - | - | F08 |
-| EF14 | qa_features.sh | 207 | asserting | - | - | F11 |
-| EF15 | qa_features.sh | 209 | manual | - | - | - |
-| EF16 | qa_features.sh | 211 | asserting | - | - | - |
-| EF17 | qa_features.sh | 213 | asserting | - | - | - |
-| EF18 | qa_features.sh | 215 | asserting | - | - | - |
-| EF19 | qa_features.sh | 218 | asserting | - | - | F01 |
-| EF20 | qa_features.sh | 220 | asserting | - | - | F01 |
-| EF24 | qa_features.sh | 109 | asserting | - | - | - |
-| EF24-CTL | qa_features.sh | 119 | control | - | - | F20 |
-| EF24-hot | qa_features.sh | 121 | asserting | - | - | - |
-| EF24-pre | qa_features.sh | 116 | asserting | - | - | - |
-| EF25 | qa_features.sh | 128 | asserting | - | - | - |
-| EF26 | qa_features.sh | 130 | asserting | - | - | - |
+| DTERM | diff_frames.sh | 173 | asserting | - | - | F12 |
+| EF01 | qa_features.sh | 78 | asserting | - | ROW_EXPECT_DEAD | F10 |
+| EF02 | qa_features.sh | 80 | asserting | - | ROW_EXPECT_DEAD | F10 |
+| EF03 | qa_features.sh | 82 | asserting | - | ROW_EXPECT_DEAD | F10 |
+| EF03b | qa_features.sh | 84 | asserting | - | ROW_EXPECT_DEAD | - |
+| EF04 | qa_features.sh | 86 | asserting | - | ROW_EXPECT_DEAD | - |
+| EF05 | qa_features.sh | 88 | asserting | - | ROW_EXPECT_DEAD | F04 |
+| EF06 | qa_features.sh | 90 | asserting | - | ROW_EXPECT_DEAD | F10 |
+| EF07 | qa_features.sh | 92 | asserting | - | - | F10 |
+| EF08 | qa_features.sh | 94 | manual | - | - | - |
+| EF08c | qa_features.sh | 98 | asserting | - | - | - |
+| EF08e | qa_features.sh | 102 | asserting | - | - | - |
+| EF08s | qa_features.sh | 104 | asserting | - | - | - |
+| EF08t | qa_features.sh | 106 | asserting | - | - | - |
+| EF08u | qa_features.sh | 96 | asserting | - | - | - |
+| EF08x | qa_features.sh | 100 | asserting | - | - | - |
+| EF09 | qa_features.sh | 190 | manual | - | - | F10 |
+| EF09 | qa_features.sh | 192 | asserting | - | - | F10 |
+| EF09 | qa_features.sh | 194 | asserting | - | - | F10 |
+| EF09-CTL | qa_features.sh | 196 | control | - | - | F10 |
+| EF10 | qa_features.sh | 199 | manual | - | - | F10 |
+| EF11 | qa_features.sh | 201 | asserting | - | - | - |
+| EF12 | qa_features.sh | 204 | asserting | - | - | F08 |
+| EF13 | qa_features.sh | 206 | asserting | - | - | F08 |
+| EF14 | qa_features.sh | 208 | asserting | - | - | F11 |
+| EF15 | qa_features.sh | 210 | manual | - | - | - |
+| EF16 | qa_features.sh | 212 | asserting | - | - | - |
+| EF17 | qa_features.sh | 214 | asserting | - | - | - |
+| EF18 | qa_features.sh | 216 | asserting | - | - | - |
+| EF19 | qa_features.sh | 219 | asserting | - | - | F01 |
+| EF20 | qa_features.sh | 221 | asserting | - | - | F01 |
+| EF24 | qa_features.sh | 110 | asserting | - | - | - |
+| EF24-CTL | qa_features.sh | 120 | control | - | - | F20 |
+| EF24-hot | qa_features.sh | 122 | asserting | - | - | - |
+| EF24-pre | qa_features.sh | 117 | asserting | - | - | - |
+| EF25 | qa_features.sh | 129 | asserting | - | - | - |
+| EF26 | qa_features.sh | 131 | asserting | - | - | - |
 | ENC-ROUNDTRIP | bigfile_rows.sh | 959 | asserting | - | - | F19 |
 | ENV-ADB | lib/env_precondition.inc.sh | 90 | asserting | - | - | - |
 | ENV-APP | lib/env_precondition.inc.sh | 108 | asserting | - | - | - |
@@ -379,131 +379,131 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ENV-SSHD | lib/env_precondition.inc.sh | 178 | asserting | - | - | - |
 | ERR-SHOWN | term_pane_facts.sh | 244 | asserting | - | - | F06 |
 | EXTERNAL-CHANGE | bigfile_rows.sh | 563 | asserting | - | - | R01a |
-| F01-CLEAN-START | run_f01_f22.sh | 851 | manual | - | FRESH_RC | F01 |
-| F01-CLEAN-START | run_f01_f22.sh | 853 | asserting | - | FRESH_RC (proximity) | F01 |
-| F01-CLOSETAB | run_f01_f22.sh | 888 | asserting | - | - | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 261 | manual | - | - | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 263 | manual | - | - | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 269 | manual | - | NE | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 273 | manual | - | NE (proximity) | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 281 | manual | - | NE (proximity) | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 283 | manual | - | NE (proximity) | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 293 | manual | - | NEC | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 295 | asserting | - | NEC | F01 |
-| F01-LASTTAB-EMPTY-CTL | paste_rows.sh | 301 | control | - | NEC (proximity) | F01 |
-| F01-LASTTAB-NOTE | run_f01_f22.sh | 943 | manual | - | NT1 | F01 |
-| F01-LASTTAB-NOTE | run_f01_f22.sh | 945 | asserting | - | NT1 (proximity) | F01 |
-| F01-LASTTAB-NOTE | run_f01_f22.sh | 947 | manual | - | NT1 (proximity) | F01 |
-| F01-LASTTAB-NOTE-CTL | run_f01_f22.sh | 949 | control | - | NT1 (proximity) | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 192 | manual | - | - | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 200 | manual | - | NT9 | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 206 | manual | - | NT9 (proximity) | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 208 | manual | - | NT9 (proximity) | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 210 | manual | - | NT9 (proximity) | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 214 | manual | - | NTP | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 226 | manual | - | NTF | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 231 | asserting | - | NTF (proximity) | F01 |
-| F01-LASTTAB-PASTE-CTL | paste_rows.sh | 237 | control | - | NTF (proximity) | F01 |
-| F01-LASTTAB-REFUSE | run_f01_f22.sh | 905 | manual | - | FRESH_RC | F01 |
-| F01-LASTTAB-REFUSE | run_f01_f22.sh | 907 | manual | - | FRESH_RC (proximity) | F01 |
-| F01-LASTTAB-REFUSE | run_f01_f22.sh | 909 | manual | - | NT1 | F01 |
-| F01-LASTTAB-REFUSE | run_f01_f22.sh | 911 | asserting | - | NT1 | F01 |
-| F01-LASTTAB-REFUSE-CTL | run_f01_f22.sh | 913 | control | - | NT1 (proximity) | F01 |
-| F01-NEWTAB | run_f01_f22.sh | 886 | asserting | - | - | F01 |
-| F01-NEWTAB-STATUS | run_f01_f22.sh | 2372 | asserting | - | - | F01 |
-| F01-TYPING | run_f01_f22.sh | 879 | manual | - | - | F01 |
-| F01-TYPING | run_f01_f22.sh | 881 | asserting | - | - | F01 |
-| F01-WELCOME-CLOSE | run_f01_f22.sh | 862 | manual | - | FRESH_RC (proximity) | - |
-| F01-WELCOME-CLOSE | run_f01_f22.sh | 864 | asserting | - | FRESH_RC (proximity) | - |
-| F03 | run_f01_f22.sh | 2342 | asserting | - | - | F03 |
-| F03-TREE-KB-CTL | folder_open_rows.sh | 710 | control | - | - | F03 |
-| F03-TREE-KB-ENTER | folder_open_rows.sh | 575 | manual | - | IA (proximity) | F03 |
-| F03-TREE-KB-ENTER | folder_open_rows.sh | 578 | asserting | - | IA | F03 |
-| F03-TREE-KB-EXPAND | folder_open_rows.sh | 621 | manual | - | - | F03 |
-| F03-TREE-KB-EXPAND | folder_open_rows.sh | 624 | asserting | - | - | F03 |
-| F03-TREE-KB-FOCUS | folder_open_rows.sh | 520 | asserting | - | - | F03 |
-| F03-TREE-KB-HIDE | folder_open_rows.sh | 649 | asserting | - | - | F03 |
-| F03-TREE-KB-MOVE | folder_open_rows.sh | 548 | manual | - | - | F03 |
-| F03-TREE-KB-MOVE | folder_open_rows.sh | 551 | asserting | - | - | F03 |
-| F03-TREE-KB-SHOW | folder_open_rows.sh | 497 | asserting | - | - | F03 |
-| F04-FIND | run_f01_f22.sh | 1922 | asserting | - | - | F04 |
-| F04-FIND-REQUERY | run_f01_f22.sh | 968 | manual | - | RQB1 | - |
-| F04-FIND-REQUERY | run_f01_f22.sh | 970 | asserting | - | RQB2 | - |
-| F04-FIND-REQUERY-TAB | run_f01_f22.sh | 984 | manual | - | TQB1 | F04 |
-| F04-FIND-REQUERY-TAB | run_f01_f22.sh | 986 | asserting | - | TQB1 (proximity) | F04 |
-| F04-FIND-REQUERY-TAB-CTL | run_f01_f22.sh | 988 | control | - | TQB1 (proximity) | F04 |
-| F04-GOTO | caret_rows.sh | 753 | manual | - | - | F04 |
-| F04-GOTO | caret_rows.sh | 755 | manual | - | TY | F04 |
-| F04-GOTO | caret_rows.sh | 800 | manual | - | - | F04 |
-| F04-GOTO | caret_rows.sh | 802 | asserting | - | - | F04 |
-| F04-GOTO-TAB | caret_rows.sh | 814 | manual | - | - | F04 |
-| F04-GOTO-TAB | caret_rows.sh | 827 | manual | - | TFB | F04 |
-| F04-GOTO-TAB | caret_rows.sh | 829 | manual | - | TFB (proximity) | F04 |
-| F04-GOTO-TAB | caret_rows.sh | 831 | asserting | - | TFB (proximity; the row reads ANRROW) | F04 |
-| F04-GOTO-TAB-CTL | caret_rows.sh | 834 | control | - | TFB (proximity; the row reads ANRROW) | F04 |
-| F04-REPLACE-ALL | run_f01_f22.sh | 1917 | asserting | - | - | F04 |
-| F05 | run_f01_f22.sh | 1721 | asserting | - | PG | F05 |
-| F06-FOCUS | run_f01_f22.sh | 1030 | asserting | - | - | F06 |
-| F06-KEYGEN | run_f01_f22.sh | 1042 | asserting | - | - | F06 |
-| F06-SSH | run_f01_f22.sh | 1061 | manual | - | - | F06 |
-| F06-SSH | run_f01_f22.sh | 1064 | manual | - | - | F06 |
-| F06-SSH | run_f01_f22.sh | 1097 | asserting | - | SSHREC | F06 |
+| F01-CLEAN-START | run_f01_f22.sh | 853 | manual | - | FRESH_RC | F01 |
+| F01-CLEAN-START | run_f01_f22.sh | 855 | asserting | - | FRESH_RC (proximity) | F01 |
+| F01-CLOSETAB | run_f01_f22.sh | 890 | asserting | - | - | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 262 | manual | - | - | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 264 | manual | - | - | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 270 | manual | - | NE | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 274 | manual | - | NE (proximity) | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 282 | manual | - | NE (proximity) | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 284 | manual | - | NE (proximity) | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 294 | manual | - | NEC | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 296 | asserting | - | NEC | F01 |
+| F01-LASTTAB-EMPTY-CTL | paste_rows.sh | 302 | control | - | NEC (proximity) | F01 |
+| F01-LASTTAB-NOTE | run_f01_f22.sh | 945 | manual | - | NT1 | F01 |
+| F01-LASTTAB-NOTE | run_f01_f22.sh | 947 | asserting | - | NT1 (proximity) | F01 |
+| F01-LASTTAB-NOTE | run_f01_f22.sh | 949 | manual | - | NT1 (proximity) | F01 |
+| F01-LASTTAB-NOTE-CTL | run_f01_f22.sh | 951 | control | - | NT1 (proximity) | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 193 | manual | - | - | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 201 | manual | - | NT9 | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 207 | manual | - | NT9 (proximity) | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 209 | manual | - | NT9 (proximity) | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 211 | manual | - | NT9 (proximity) | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 215 | manual | - | NTP | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 227 | manual | - | NTF | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 232 | asserting | - | NTF (proximity) | F01 |
+| F01-LASTTAB-PASTE-CTL | paste_rows.sh | 238 | control | - | NTF (proximity) | F01 |
+| F01-LASTTAB-REFUSE | run_f01_f22.sh | 907 | manual | - | FRESH_RC | F01 |
+| F01-LASTTAB-REFUSE | run_f01_f22.sh | 909 | manual | - | FRESH_RC (proximity) | F01 |
+| F01-LASTTAB-REFUSE | run_f01_f22.sh | 911 | manual | - | NT1 | F01 |
+| F01-LASTTAB-REFUSE | run_f01_f22.sh | 913 | asserting | - | NT1 | F01 |
+| F01-LASTTAB-REFUSE-CTL | run_f01_f22.sh | 915 | control | - | NT1 (proximity) | F01 |
+| F01-NEWTAB | run_f01_f22.sh | 888 | asserting | - | - | F01 |
+| F01-NEWTAB-STATUS | run_f01_f22.sh | 2374 | asserting | - | - | F01 |
+| F01-TYPING | run_f01_f22.sh | 881 | manual | - | - | F01 |
+| F01-TYPING | run_f01_f22.sh | 883 | asserting | - | - | F01 |
+| F01-WELCOME-CLOSE | run_f01_f22.sh | 864 | manual | - | FRESH_RC (proximity) | - |
+| F01-WELCOME-CLOSE | run_f01_f22.sh | 866 | asserting | - | FRESH_RC (proximity) | - |
+| F03 | run_f01_f22.sh | 2344 | asserting | - | - | F03 |
+| F03-TREE-KB-CTL | folder_open_rows.sh | 711 | control | - | - | F03 |
+| F03-TREE-KB-ENTER | folder_open_rows.sh | 576 | manual | - | IA (proximity) | F03 |
+| F03-TREE-KB-ENTER | folder_open_rows.sh | 579 | asserting | - | IA | F03 |
+| F03-TREE-KB-EXPAND | folder_open_rows.sh | 622 | manual | - | - | F03 |
+| F03-TREE-KB-EXPAND | folder_open_rows.sh | 625 | asserting | - | - | F03 |
+| F03-TREE-KB-FOCUS | folder_open_rows.sh | 521 | asserting | - | - | F03 |
+| F03-TREE-KB-HIDE | folder_open_rows.sh | 650 | asserting | - | - | F03 |
+| F03-TREE-KB-MOVE | folder_open_rows.sh | 549 | manual | - | - | F03 |
+| F03-TREE-KB-MOVE | folder_open_rows.sh | 552 | asserting | - | - | F03 |
+| F03-TREE-KB-SHOW | folder_open_rows.sh | 498 | asserting | - | - | F03 |
+| F04-FIND | run_f01_f22.sh | 1924 | asserting | - | - | F04 |
+| F04-FIND-REQUERY | run_f01_f22.sh | 970 | manual | - | RQB1 | - |
+| F04-FIND-REQUERY | run_f01_f22.sh | 972 | asserting | - | RQB2 | - |
+| F04-FIND-REQUERY-TAB | run_f01_f22.sh | 986 | manual | - | TQB1 | F04 |
+| F04-FIND-REQUERY-TAB | run_f01_f22.sh | 988 | asserting | - | TQB1 (proximity) | F04 |
+| F04-FIND-REQUERY-TAB-CTL | run_f01_f22.sh | 990 | control | - | TQB1 (proximity) | F04 |
+| F04-GOTO | caret_rows.sh | 754 | manual | - | - | F04 |
+| F04-GOTO | caret_rows.sh | 756 | manual | - | TY | F04 |
+| F04-GOTO | caret_rows.sh | 801 | manual | - | - | F04 |
+| F04-GOTO | caret_rows.sh | 803 | asserting | - | - | F04 |
+| F04-GOTO-TAB | caret_rows.sh | 815 | manual | - | - | F04 |
+| F04-GOTO-TAB | caret_rows.sh | 828 | manual | - | TFB | F04 |
+| F04-GOTO-TAB | caret_rows.sh | 830 | manual | - | TFB (proximity) | F04 |
+| F04-GOTO-TAB | caret_rows.sh | 832 | asserting | - | TFB (proximity; the row reads ANRROW) | F04 |
+| F04-GOTO-TAB-CTL | caret_rows.sh | 835 | control | - | TFB (proximity; the row reads ANRROW) | F04 |
+| F04-REPLACE-ALL | run_f01_f22.sh | 1919 | asserting | - | - | F04 |
+| F05 | run_f01_f22.sh | 1723 | asserting | - | PG | F05 |
+| F06-FOCUS | run_f01_f22.sh | 1032 | asserting | - | - | F06 |
+| F06-KEYGEN | run_f01_f22.sh | 1044 | asserting | - | - | F06 |
+| F06-SSH | run_f01_f22.sh | 1063 | manual | - | - | F06 |
+| F06-SSH | run_f01_f22.sh | 1066 | manual | - | - | F06 |
 | F06-SSH | run_f01_f22.sh | 1099 | asserting | - | SSHREC | F06 |
-| F06-SSH | run_f01_f22.sh | 1101 | manual | - | SSHREC | F06 |
-| F06-SSH | run_f01_f22.sh | 1103 | manual | - | SSHREC (proximity) | F06 |
-| F06-SSH | run_f01_f22.sh | 1105 | asserting | - | SSHREC (proximity) | F06 |
-| F07-SFTP-LIST | run_f01_f22.sh | 1618 | asserting | - | - | F07 |
-| F07-SFTP-SAVE | run_f01_f22.sh | 1630 | asserting | - | - | F07 |
-| F08-PALETTE | caret_rows.sh | 515 | manual | - | WN0 (proximity; the row reads CR0) | F08 |
-| F08-PALETTE | caret_rows.sh | 517 | asserting | - | WN0 (proximity; the row reads CR0) | F08 |
-| F08-RUN | caret_rows.sh | 631 | manual | - | - | F08 |
-| F08-RUN | caret_rows.sh | 633 | asserting | - | - | F08 |
-| F08-RUN | caret_rows.sh | 664 | asserting | - | ROWS0 (proximity; the row reads ANRROW) | F08 |
-| F08-RUN | caret_rows.sh | 679 | manual | - | QF | F08 |
-| F08-RUN | caret_rows.sh | 689 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
-| F08-RUN | caret_rows.sh | 691 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
-| F08-RUN | caret_rows.sh | 696 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
-| F08-RUN | caret_rows.sh | 698 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
-| F08-RUN | caret_rows.sh | 700 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
-| F08-RUN | caret_rows.sh | 708 | manual | - | - | F08 |
-| F08-RUN-CTL | caret_rows.sh | 711 | control | - | - | F08 |
-| F09-FIND-FILES | run_f01_f22.sh | 2346 | asserting | - | - | F09 |
-| F09-FROM-TREE | run_f01_f22.sh | 1691 | manual | - | GT (proximity) | - |
-| F09-FROM-TREE | run_f01_f22.sh | 1693 | asserting | - | TR | - |
-| F09-GREP-ROW | run_f01_f22.sh | 1675 | manual | - | - | F09 |
-| F09-GREP-ROW | run_f01_f22.sh | 1677 | asserting | - | GT | F09 |
-| F09-SERVER-GREP | run_f01_f22.sh | 1666 | asserting | - | - | F09 |
-| F09-TREE-RESTORE | run_f01_f22.sh | 1699 | asserting | - | PG | - |
-| F10-DELETE-LINE | run_f01_f22.sh | 1855 | asserting | - | FB (proximity) | F10 |
-| F10-DUPLICATE | run_f01_f22.sh | 1854 | asserting | - | FB (proximity) | F10 |
-| F10-FONT | run_f01_f22.sh | 1903 | manual | - | - | F10 |
-| F10-FONT | run_f01_f22.sh | 1905 | asserting | - | - | F10 |
+| F06-SSH | run_f01_f22.sh | 1101 | asserting | - | SSHREC | F06 |
+| F06-SSH | run_f01_f22.sh | 1103 | manual | - | SSHREC | F06 |
+| F06-SSH | run_f01_f22.sh | 1105 | manual | - | SSHREC (proximity) | F06 |
+| F06-SSH | run_f01_f22.sh | 1107 | asserting | - | SSHREC (proximity) | F06 |
+| F07-SFTP-LIST | run_f01_f22.sh | 1620 | asserting | - | - | F07 |
+| F07-SFTP-SAVE | run_f01_f22.sh | 1632 | asserting | - | - | F07 |
+| F08-PALETTE | caret_rows.sh | 516 | manual | - | WN0 (proximity; the row reads CR0) | F08 |
+| F08-PALETTE | caret_rows.sh | 518 | asserting | - | WN0 (proximity; the row reads CR0) | F08 |
+| F08-RUN | caret_rows.sh | 632 | manual | - | - | F08 |
+| F08-RUN | caret_rows.sh | 634 | asserting | - | - | F08 |
+| F08-RUN | caret_rows.sh | 665 | asserting | - | ROWS0 (proximity; the row reads ANRROW) | F08 |
+| F08-RUN | caret_rows.sh | 680 | manual | - | QF | F08 |
+| F08-RUN | caret_rows.sh | 690 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
+| F08-RUN | caret_rows.sh | 692 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
+| F08-RUN | caret_rows.sh | 697 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
+| F08-RUN | caret_rows.sh | 699 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
+| F08-RUN | caret_rows.sh | 701 | asserting | - | QF (proximity; the row reads ANRROW) | F08 |
+| F08-RUN | caret_rows.sh | 709 | manual | - | - | F08 |
+| F08-RUN-CTL | caret_rows.sh | 712 | control | - | - | F08 |
+| F09-FIND-FILES | run_f01_f22.sh | 2348 | asserting | - | - | F09 |
+| F09-FROM-TREE | run_f01_f22.sh | 1693 | manual | - | GT (proximity) | - |
+| F09-FROM-TREE | run_f01_f22.sh | 1695 | asserting | - | TR | - |
+| F09-GREP-ROW | run_f01_f22.sh | 1677 | manual | - | - | F09 |
+| F09-GREP-ROW | run_f01_f22.sh | 1679 | asserting | - | GT | F09 |
+| F09-SERVER-GREP | run_f01_f22.sh | 1668 | asserting | - | - | F09 |
+| F09-TREE-RESTORE | run_f01_f22.sh | 1701 | asserting | - | PG | - |
+| F10-DELETE-LINE | run_f01_f22.sh | 1857 | asserting | - | FB (proximity) | F10 |
+| F10-DUPLICATE | run_f01_f22.sh | 1856 | asserting | - | FB (proximity) | F10 |
+| F10-FONT | run_f01_f22.sh | 1905 | manual | - | - | F10 |
 | F10-FONT | run_f01_f22.sh | 1907 | asserting | - | - | F10 |
-| F10-FONT-CTL | run_f01_f22.sh | 1909 | control | - | - | F10 |
-| F10-INDENT | run_f01_f22.sh | 1912 | asserting | - | - | F10 |
-| F10-MOVE-DOWN | run_f01_f22.sh | 1852 | asserting | - | FB (proximity) | F10 |
-| F10-MOVE-UNDO | run_f01_f22.sh | 1853 | asserting | - | FB (proximity) | F10 |
-| F10-OUTDENT | run_f01_f22.sh | 1914 | asserting | - | - | F10 |
-| F10-SAF-PICKER | run_f01_f22.sh | 1712 | asserting | - | PG | F10 |
-| F10-WRAP | run_f01_f22.sh | 1879 | manual | - | - | F10 |
-| F10-WRAP | run_f01_f22.sh | 1881 | asserting | - | - | F10 |
+| F10-FONT | run_f01_f22.sh | 1909 | asserting | - | - | F10 |
+| F10-FONT-CTL | run_f01_f22.sh | 1911 | control | - | - | F10 |
+| F10-INDENT | run_f01_f22.sh | 1914 | asserting | - | - | F10 |
+| F10-MOVE-DOWN | run_f01_f22.sh | 1854 | asserting | - | FB (proximity) | F10 |
+| F10-MOVE-UNDO | run_f01_f22.sh | 1855 | asserting | - | FB (proximity) | F10 |
+| F10-OUTDENT | run_f01_f22.sh | 1916 | asserting | - | - | F10 |
+| F10-SAF-PICKER | run_f01_f22.sh | 1714 | asserting | - | PG | F10 |
+| F10-WRAP | run_f01_f22.sh | 1881 | manual | - | - | F10 |
 | F10-WRAP | run_f01_f22.sh | 1883 | asserting | - | - | F10 |
-| F10-WRAP-CTL | run_f01_f22.sh | 1885 | control | - | - | F10 |
-| F11-BRACKET | run_f01_f22.sh | 1761 | asserting | - | PRE | F11 |
-| F11-JSON | run_f01_f22.sh | 1757 | asserting | - | PRE | F11 |
-| F11-UNDEFINED | run_f01_f22.sh | 1743 | manual | - | PANEL | F11 |
-| F11-UNDEFINED | run_f01_f22.sh | 1745 | manual | - | PRE | F11 |
-| F11-UNDEFINED | run_f01_f22.sh | 1747 | asserting | - | PRE (proximity) | F11 |
+| F10-WRAP | run_f01_f22.sh | 1885 | asserting | - | - | F10 |
+| F10-WRAP-CTL | run_f01_f22.sh | 1887 | control | - | - | F10 |
+| F11-BRACKET | run_f01_f22.sh | 1763 | asserting | - | PRE | F11 |
+| F11-JSON | run_f01_f22.sh | 1759 | asserting | - | PRE | F11 |
+| F11-UNDEFINED | run_f01_f22.sh | 1745 | manual | - | PANEL | F11 |
+| F11-UNDEFINED | run_f01_f22.sh | 1747 | manual | - | PRE | F11 |
 | F11-UNDEFINED | run_f01_f22.sh | 1749 | asserting | - | PRE (proximity) | F11 |
-| F12-REMOTE-CRLF | run_f01_f22.sh | 1647 | asserting | - | - | F19 |
-| F12-REMOTE-END | run_f01_f22.sh | 1637 | asserting | - | - | F19 |
-| F12-REMOTE-TYPE | run_f01_f22.sh | 1643 | asserting | - | - | F19 |
+| F11-UNDEFINED | run_f01_f22.sh | 1751 | asserting | - | PRE (proximity) | F11 |
+| F12-REMOTE-CRLF | run_f01_f22.sh | 1649 | asserting | - | - | F19 |
+| F12-REMOTE-END | run_f01_f22.sh | 1639 | asserting | - | - | F19 |
+| F12-REMOTE-TYPE | run_f01_f22.sh | 1645 | asserting | - | - | F19 |
 | F13-C | f13_grammar_rows.sh | 221 | asserting | - | - | F13 |
 | F13-CPP | f13_grammar_rows.sh | 222 | asserting | - | - | F13 |
 | F13-DOCKER | f13_grammar_rows.sh | 224 | asserting | - | - | F13 |
-| F13-GIT-LIST | run_f01_f22.sh | 1652 | asserting | - | - | F12 |
+| F13-GIT-LIST | run_f01_f22.sh | 1654 | asserting | - | - | F12 |
 | F13-GO | f13_grammar_rows.sh | 216 | asserting | - | - | F13 |
-| F13-NOGRAMMAR | run_f01_f22.sh | 1769 | asserting | - | PRE | F12 |
+| F13-NOGRAMMAR | run_f01_f22.sh | 1771 | asserting | - | PRE | F12 |
 | F13-RS | f13_grammar_rows.sh | 223 | asserting | - | - | F13 |
 | F13-SQL | f13_grammar_rows.sh | 220 | asserting | - | - | F13 |
 | F13-TOML | f13_grammar_rows.sh | 219 | asserting | - | - | F13 |
@@ -514,111 +514,111 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F13BROKEN | f13_grammar_rows.sh | 238 | asserting | - | GRAMMARS_BROKEN | - |
 | F13BROKEN | f13_grammar_rows.sh | 243 | asserting | - | GRAMMARS_BROKEN (proximity) | - |
 | F13CTL | f13_grammar_rows.sh | 268 | control | grammars-absent.patch | GRAMMAR_OFF | - |
-| F14-DEFINITION | run_f01_f22.sh | 1796 | manual | - | SAF_NAMED (proximity) | F14 |
-| F14-DEFINITION | run_f01_f22.sh | 1798 | asserting | - | SAF_NAMED (proximity) | F14 |
-| F14-FORMAT | run_f01_f22.sh | 1843 | manual | - | FM (proximity) | F14 |
-| F14-FORMAT | run_f01_f22.sh | 1845 | manual | - | FB | F14 |
-| F14-FORMAT | run_f01_f22.sh | 1847 | asserting | - | FB | F14 |
-| F14-HIGHLIGHT | lsp_highlight_rows.sh | 191 | manual | - | - | F14 |
-| F14-HIGHLIGHT | lsp_highlight_rows.sh | 204 | manual | - | TABFO (proximity) | F14 |
-| F14-HIGHLIGHT | lsp_highlight_rows.sh | 218 | manual | - | LSP_LOG_ON | F14 |
-| F14-HIGHLIGHT | lsp_highlight_rows.sh | 224 | asserting | - | LSP_LOG_ON | F14 |
-| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 192 | manual | - | - | F14 |
-| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 205 | manual | - | TABFO (proximity) | F14 |
-| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 219 | manual | - | LSP_LOG_ON | F14 |
-| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 236 | asserting | - | LSP_LOG_ON | F14 |
-| F14-HIGHLIGHT-DRAWN | lsp_highlight_rows.sh | 220 | manual | - | LSP_LOG_ON | F14 |
-| F14-HIGHLIGHT-DRAWN | lsp_highlight_rows.sh | 243 | manual | - | - | F14 |
-| F14-HOVER | run_f01_f22.sh | 1788 | manual | - | SAF_NAMED (proximity) | F14 |
-| F14-HOVER | run_f01_f22.sh | 1790 | asserting | - | SAF_NAMED (proximity) | F14 |
-| F14-RENAME | run_f01_f22.sh | 1802 | manual | - | SAF_NAMED (proximity) | F14 |
-| F14-RENAME | run_f01_f22.sh | 1806 | manual | - | RDLG | F14 |
-| F14-RENAME | run_f01_f22.sh | 1809 | asserting | - | RDLG | F14 |
-| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 328 | asserting | - | - | F14 |
-| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 345 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 366 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 380 | asserting | - | - | F14 |
-| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 407 | asserting | - | R0 | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 329 | asserting | - | - | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 346 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 367 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 381 | asserting | - | - | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 420 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 434 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 454 | asserting | - | R1 | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 330 | asserting | - | - | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 347 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 368 | asserting | - | - | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 382 | asserting | - | - | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 421 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 473 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 483 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 494 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 514 | asserting | - | TB0 (proximity) | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 527 | asserting | - | T0 | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 331 | asserting | - | - | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 348 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 369 | asserting | - | - | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 383 | asserting | - | - | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 422 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 474 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 484 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 495 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 516 | asserting | - | TB0 (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 542 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 552 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 564 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 587 | asserting | - | C0 | F14 |
-| F14-TYPEDEF | lsp_typedef_rows.sh | 226 | manual | - | - | F14 |
-| F14-TYPEDEF | lsp_typedef_rows.sh | 239 | manual | - | TABFO (proximity) | F14 |
-| F14-TYPEDEF | lsp_typedef_rows.sh | 250 | manual | - | TABFO (proximity) | F14 |
-| F14-TYPEDEF | lsp_typedef_rows.sh | 266 | asserting | - | - | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 227 | manual | - | - | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 240 | manual | - | TABFO (proximity) | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 251 | manual | - | TABFO (proximity) | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 279 | manual | - | - | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 292 | asserting | - | - | F14 |
-| F15-PREVIEW | run_f01_f22.sh | 1606 | asserting | - | - | F15 |
-| F15-SNIPPET | run_f01_f22.sh | 1821 | manual | - | RDLG (proximity) | F15 |
-| F15-SNIPPET | run_f01_f22.sh | 1823 | asserting | - | RDLG (proximity) | F15 |
-| F15-SNIPPET-B | run_f01_f22.sh | 1829 | manual | - | - | F15 |
-| F15-SNIPPET-B | run_f01_f22.sh | 1831 | asserting | - | - | F15 |
-| F16 | run_f01_f22.sh | 1611 | asserting | - | - | R02 |
-| F16-PREVIEW-ANCHOR | f16_preview_rows.sh | 271 | manual | - | IBAD (proximity) | F16 |
-| F16-PREVIEW-ANCHOR | f16_preview_rows.sh | 279 | manual | - | IBAD (proximity) | F16 |
-| F16-PREVIEW-ANCHOR | f16_preview_rows.sh | 286 | asserting | - | - | F16 |
-| F16-PREVIEW-ANCHOR-EMOJI | f16_preview_rows.sh | 366 | manual | - | - | F16 |
-| F16-PREVIEW-ANCHOR-EMOJI | f16_preview_rows.sh | 371 | manual | - | - | F16 |
-| F16-PREVIEW-ANCHOR-EMOJI | f16_preview_rows.sh | 385 | asserting | - | - | F16 |
-| F16-PREVIEW-ANCHOR-MISS | f16_preview_rows.sh | 339 | manual | - | - | F16 |
-| F16-PREVIEW-ANCHOR-MISS | f16_preview_rows.sh | 345 | manual | - | - | F16 |
-| F16-PREVIEW-ANCHOR-MISS | f16_preview_rows.sh | 353 | asserting | - | - | F16 |
-| F16-PREVIEW-BLOCKS | f16_preview_rows.sh | 189 | asserting | - | - | F16 |
-| F16-PREVIEW-COMMENT | f16_preview_rows.sh | 321 | manual | - | SW (proximity) | F16 |
-| F16-PREVIEW-COMMENT | f16_preview_rows.sh | 327 | asserting | - | SW (proximity) | F16 |
-| F16-PREVIEW-CONTROL | f16_preview_rows.sh | 177 | asserting | - | - | F16 |
-| F16-PREVIEW-ESC | f16_preview_rows.sh | 194 | asserting | - | - | F16 |
-| F16-PREVIEW-FILE | f16_preview_rows.sh | 156 | asserting | - | - | F16 |
-| F16-PREVIEW-FIXTURE | f16_preview_rows.sh | 125 | asserting | - | DEV_LONG | F16 |
-| F16-PREVIEW-HEADING | f16_preview_rows.sh | 183 | asserting | - | - | F16 |
-| F16-PREVIEW-IMG-BLOCK | f16_preview_rows.sh | 255 | asserting | - | IBAD | F16 |
-| F16-PREVIEW-IMG-BLOCK | f16_preview_rows.sh | 257 | manual | - | IBAD (proximity) | F16 |
-| F16-PREVIEW-SCROLL | f16_preview_rows.sh | 204 | manual | - | - | F16 |
-| F16-PREVIEW-SCROLL | f16_preview_rows.sh | 216 | asserting | - | - | F16 |
-| F16-PREVIEW-TABLE-WIDTH | f16_preview_rows.sh | 299 | manual | - | - | F16 |
-| F16-PREVIEW-TABLE-WIDTH | f16_preview_rows.sh | 311 | asserting | - | SW | F16 |
-| F17-SETTINGS | run_f01_f22.sh | 993 | asserting | - | TQB1 (proximity) | ambiguous (F02, F17) |
-| F17-THEME | run_f01_f22.sh | 1006 | manual | - | TQB1 (proximity) | ambiguous (F02, F17) |
-| F17-THEME | run_f01_f22.sh | 1008 | asserting | - | TQB1 (proximity) | ambiguous (F02, F17) |
-| F17-WRAP-ZOOM | run_f01_f22.sh | 1016 | manual | - | - | ambiguous (F02, F17) |
-| F17-WRAP-ZOOM | run_f01_f22.sh | 1018 | asserting | - | - | ambiguous (F02, F17) |
+| F14-DEFINITION | run_f01_f22.sh | 1798 | manual | - | SAF_NAMED (proximity) | F14 |
+| F14-DEFINITION | run_f01_f22.sh | 1800 | asserting | - | SAF_NAMED (proximity) | F14 |
+| F14-FORMAT | run_f01_f22.sh | 1845 | manual | - | FM (proximity) | F14 |
+| F14-FORMAT | run_f01_f22.sh | 1847 | manual | - | FB | F14 |
+| F14-FORMAT | run_f01_f22.sh | 1849 | asserting | - | FB | F14 |
+| F14-HIGHLIGHT | lsp_highlight_rows.sh | 192 | manual | - | - | F14 |
+| F14-HIGHLIGHT | lsp_highlight_rows.sh | 205 | manual | - | TABFO (proximity) | F14 |
+| F14-HIGHLIGHT | lsp_highlight_rows.sh | 219 | manual | - | LSP_LOG_ON | F14 |
+| F14-HIGHLIGHT | lsp_highlight_rows.sh | 225 | asserting | - | LSP_LOG_ON | F14 |
+| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 193 | manual | - | - | F14 |
+| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 206 | manual | - | TABFO (proximity) | F14 |
+| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 220 | manual | - | LSP_LOG_ON | F14 |
+| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 237 | asserting | - | LSP_LOG_ON | F14 |
+| F14-HIGHLIGHT-DRAWN | lsp_highlight_rows.sh | 221 | manual | - | LSP_LOG_ON | F14 |
+| F14-HIGHLIGHT-DRAWN | lsp_highlight_rows.sh | 244 | manual | - | - | F14 |
+| F14-HOVER | run_f01_f22.sh | 1790 | manual | - | SAF_NAMED (proximity) | F14 |
+| F14-HOVER | run_f01_f22.sh | 1792 | asserting | - | SAF_NAMED (proximity) | F14 |
+| F14-RENAME | run_f01_f22.sh | 1804 | manual | - | SAF_NAMED (proximity) | F14 |
+| F14-RENAME | run_f01_f22.sh | 1808 | manual | - | RDLG | F14 |
+| F14-RENAME | run_f01_f22.sh | 1811 | asserting | - | RDLG | F14 |
+| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 329 | asserting | - | - | F14 |
+| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 346 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 367 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 381 | asserting | - | - | F14 |
+| F14-RENAME-CROSS | lsp_rename_cross_rows.sh | 408 | asserting | - | R0 | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 330 | asserting | - | - | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 347 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 368 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 382 | asserting | - | - | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 421 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 435 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 455 | asserting | - | R1 | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 331 | asserting | - | - | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 348 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 369 | asserting | - | - | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 383 | asserting | - | - | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 422 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 474 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 484 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 495 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 515 | asserting | - | TB0 (proximity) | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 528 | asserting | - | T0 | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 332 | asserting | - | - | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 349 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 370 | asserting | - | - | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 384 | asserting | - | - | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 423 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 475 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 485 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 496 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 517 | asserting | - | TB0 (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 543 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 553 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 565 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 588 | asserting | - | C0 | F14 |
+| F14-TYPEDEF | lsp_typedef_rows.sh | 227 | manual | - | - | F14 |
+| F14-TYPEDEF | lsp_typedef_rows.sh | 240 | manual | - | TABFO (proximity) | F14 |
+| F14-TYPEDEF | lsp_typedef_rows.sh | 251 | manual | - | TABFO (proximity) | F14 |
+| F14-TYPEDEF | lsp_typedef_rows.sh | 267 | asserting | - | - | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 228 | manual | - | - | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 241 | manual | - | TABFO (proximity) | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 252 | manual | - | TABFO (proximity) | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 280 | manual | - | - | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 293 | asserting | - | - | F14 |
+| F15-PREVIEW | run_f01_f22.sh | 1608 | asserting | - | - | F15 |
+| F15-SNIPPET | run_f01_f22.sh | 1823 | manual | - | RDLG (proximity) | F15 |
+| F15-SNIPPET | run_f01_f22.sh | 1825 | asserting | - | RDLG (proximity) | F15 |
+| F15-SNIPPET-B | run_f01_f22.sh | 1831 | manual | - | - | F15 |
+| F15-SNIPPET-B | run_f01_f22.sh | 1833 | asserting | - | - | F15 |
+| F16 | run_f01_f22.sh | 1613 | asserting | - | - | R02 |
+| F16-PREVIEW-ANCHOR | f16_preview_rows.sh | 272 | manual | - | IBAD (proximity) | F16 |
+| F16-PREVIEW-ANCHOR | f16_preview_rows.sh | 280 | manual | - | IBAD (proximity) | F16 |
+| F16-PREVIEW-ANCHOR | f16_preview_rows.sh | 287 | asserting | - | - | F16 |
+| F16-PREVIEW-ANCHOR-EMOJI | f16_preview_rows.sh | 367 | manual | - | - | F16 |
+| F16-PREVIEW-ANCHOR-EMOJI | f16_preview_rows.sh | 372 | manual | - | - | F16 |
+| F16-PREVIEW-ANCHOR-EMOJI | f16_preview_rows.sh | 386 | asserting | - | - | F16 |
+| F16-PREVIEW-ANCHOR-MISS | f16_preview_rows.sh | 340 | manual | - | - | F16 |
+| F16-PREVIEW-ANCHOR-MISS | f16_preview_rows.sh | 346 | manual | - | - | F16 |
+| F16-PREVIEW-ANCHOR-MISS | f16_preview_rows.sh | 354 | asserting | - | - | F16 |
+| F16-PREVIEW-BLOCKS | f16_preview_rows.sh | 190 | asserting | - | - | F16 |
+| F16-PREVIEW-COMMENT | f16_preview_rows.sh | 322 | manual | - | SW (proximity) | F16 |
+| F16-PREVIEW-COMMENT | f16_preview_rows.sh | 328 | asserting | - | SW (proximity) | F16 |
+| F16-PREVIEW-CONTROL | f16_preview_rows.sh | 178 | asserting | - | - | F16 |
+| F16-PREVIEW-ESC | f16_preview_rows.sh | 195 | asserting | - | - | F16 |
+| F16-PREVIEW-FILE | f16_preview_rows.sh | 157 | asserting | - | - | F16 |
+| F16-PREVIEW-FIXTURE | f16_preview_rows.sh | 126 | asserting | - | DEV_LONG | F16 |
+| F16-PREVIEW-HEADING | f16_preview_rows.sh | 184 | asserting | - | - | F16 |
+| F16-PREVIEW-IMG-BLOCK | f16_preview_rows.sh | 256 | asserting | - | IBAD | F16 |
+| F16-PREVIEW-IMG-BLOCK | f16_preview_rows.sh | 258 | manual | - | IBAD (proximity) | F16 |
+| F16-PREVIEW-SCROLL | f16_preview_rows.sh | 205 | manual | - | - | F16 |
+| F16-PREVIEW-SCROLL | f16_preview_rows.sh | 217 | asserting | - | - | F16 |
+| F16-PREVIEW-TABLE-WIDTH | f16_preview_rows.sh | 300 | manual | - | - | F16 |
+| F16-PREVIEW-TABLE-WIDTH | f16_preview_rows.sh | 312 | asserting | - | SW | F16 |
+| F17-SETTINGS | run_f01_f22.sh | 995 | asserting | - | TQB1 (proximity) | ambiguous (F02, F17) |
+| F17-THEME | run_f01_f22.sh | 1008 | manual | - | TQB1 (proximity) | ambiguous (F02, F17) |
+| F17-THEME | run_f01_f22.sh | 1010 | asserting | - | TQB1 (proximity) | ambiguous (F02, F17) |
+| F17-WRAP-ZOOM | run_f01_f22.sh | 1018 | manual | - | - | ambiguous (F02, F17) |
 | F17-WRAP-ZOOM | run_f01_f22.sh | 1020 | asserting | - | - | ambiguous (F02, F17) |
 | F17-WRAP-ZOOM | run_f01_f22.sh | 1022 | asserting | - | - | ambiguous (F02, F17) |
-| F18-BRACKET | run_f01_f22.sh | 1935 | manual | - | BJ | F18 |
-| F18-BRACKET | run_f01_f22.sh | 1937 | asserting | - | BJ (proximity) | F18 |
-| F18-OUTLINE | run_f01_f22.sh | 1954 | manual | - | BJ (proximity) | F18 |
-| F18-OUTLINE | run_f01_f22.sh | 1956 | manual | - | OFP | F18 |
-| F18-OUTLINE | run_f01_f22.sh | 1960 | asserting | - | OFP | F18 |
+| F17-WRAP-ZOOM | run_f01_f22.sh | 1024 | asserting | - | - | ambiguous (F02, F17) |
+| F18-BRACKET | run_f01_f22.sh | 1937 | manual | - | BJ | F18 |
+| F18-BRACKET | run_f01_f22.sh | 1939 | asserting | - | BJ (proximity) | F18 |
+| F18-OUTLINE | run_f01_f22.sh | 1956 | manual | - | BJ (proximity) | F18 |
+| F18-OUTLINE | run_f01_f22.sh | 1958 | manual | - | OFP | F18 |
+| F18-OUTLINE | run_f01_f22.sh | 1962 | asserting | - | OFP | F18 |
 | F19-CRLF | f19_pair.inc.sh | 161 | manual | - | - | F19 |
 | F19-CRLF | f19_pair.inc.sh | 163 | manual | - | - | F19 |
 | F19-CRLF | f19_pair.inc.sh | 165 | manual | - | - | F19 |
@@ -633,58 +633,58 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F19-LF | f19_pair.inc.sh | 144 | manual | - | - | F19 |
 | F19-LF | f19_pair.inc.sh | 146 | manual | - | - | F19 |
 | F19-LF | f19_pair.inc.sh | 148 | asserting | - | - | F19 |
-| F19-LOCAL-CRLF | run_f01_f22.sh | 1965 | asserting | - | OFP (proximity) | - |
-| F19-WIN1252 | run_f01_f22.sh | 1971 | asserting | - | OFP (proximity) | - |
-| F20-HOTEXIT | run_f01_f22.sh | 1122 | manual | - | FRESH_RC | F20 |
-| F20-HOTEXIT | run_f01_f22.sh | 1124 | manual | - | HT | F20 |
-| F20-HOTEXIT | run_f01_f22.sh | 1126 | asserting | - | HT (proximity) | F20 |
-| F20-HOTEXIT-TAB | run_f01_f22.sh | 1143 | manual | - | FRESH_RC | F20 |
-| F20-HOTEXIT-TAB | run_f01_f22.sh | 1145 | manual | - | FRESH_RC (proximity) | F20 |
-| F20-HOTEXIT-TAB | run_f01_f22.sh | 1147 | asserting | - | FRESH_RC (proximity) | F20 |
-| F20-HOTEXIT-TAB-CTL | run_f01_f22.sh | 1149 | control | - | FRESH_RC (proximity) | F20 |
-| F20-ROTATE-RESUME | rotate_rows.sh | 302 | asserting | - | FRESH_RC | F20 |
-| F20-ROTATE-RESUME | rotate_rows.sh | 304 | asserting | - | KP | F20 |
-| F20-ROTATE-RESUME | rotate_rows.sh | 306 | asserting | - | KP (proximity) | F20 |
-| F20-ROTATE-RESUME | rotate_rows.sh | 308 | asserting | - | KP (proximity) | F20 |
-| F20-ROTATE-RESUME | rotate_rows.sh | 310 | asserting | - | KP (proximity) | F20 |
-| F20-ROTATE-RESUME | rotate_rows.sh | 318 | asserting | - | KP (proximity) | F20 |
-| F20-ROTATE-RESUME | rotate_rows.sh | 324 | asserting | - | KP (proximity) | F20 |
-| F20-ROTATE-RESUME | rotate_rows.sh | 330 | asserting | - | - | F20 |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 368 | asserting | - | FRESH_RC | F20 |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 370 | asserting | - | FRESH_RC (proximity) | F20 |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 372 | asserting | - | FRESH_RC (proximity) | F20 |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 374 | asserting | - | FRESH_RC (proximity) | F20 |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 376 | asserting | - | FRESH_RC (proximity) | F20 |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 379 | asserting | - | FRESH_RC (proximity) | F20 |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 383 | asserting | - | FRESH_RC (proximity) | F20 |
-| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 385 | asserting | - | FRESH_RC (proximity) | F20 |
-| F20-ROTATE-RESUME-TAB-CTL | rotate_rows.sh | 387 | control | - | FRESH_RC (proximity) | F20 |
-| F20-SETTINGS-RESTORE | run_f01_f22.sh | 996 | asserting | - | TQB1 (proximity) | F20 |
-| F21-ABI | run_f01_f22.sh | 870 | asserting | - | FRESH_RC (proximity) | F21 |
-| F21-LOGTAG | run_f01_f22.sh | 868 | asserting | - | FRESH_RC (proximity) | F21 |
-| FIXTURE | r11a_hunk_rows.sh | 213 | asserting | - | - | - |
-| FIXTURE | r11a_hunk_rows.sh | 215 | asserting | - | - | - |
-| FIXTURE | r11a_newfile_rows.sh | 130 | asserting | - | - | - |
-| FIXTURE | r11a_partial_rows.sh | 160 | asserting | - | - | - |
-| FIXTURE2 | r11a_hunk_rows.sh | 455 | asserting | - | - | - |
-| FIXTURE3 | r11a_hunk_rows.sh | 403 | asserting | - | - | - |
-| FO-FILE | folder_open_rows.sh | 308 | manual | - | WELCOME_UP | F03 |
-| FO-FILE | folder_open_rows.sh | 318 | manual | - | WELCOME_LEFT | F03 |
-| FO-FILE | folder_open_rows.sh | 327 | manual | - | WELCOME_LEFT (proximity) | F03 |
-| FO-FILE | folder_open_rows.sh | 342 | asserting | - | - | F03 |
-| FO-FILE | folder_open_rows.sh | 345 | asserting | - | - | F03 |
-| FO-FILE | folder_open_rows.sh | 354 | manual | - | - | F03 |
-| FO-OPEN | folder_open_rows.sh | 307 | manual | - | WELCOME_UP | F03 |
-| FO-OPEN | folder_open_rows.sh | 316 | asserting | - | WELCOME_LEFT | F03 |
-| FO-OPEN | folder_open_rows.sh | 326 | manual | - | WELCOME_LEFT (proximity) | F03 |
-| FO-OPEN | folder_open_rows.sh | 333 | asserting | - | WELCOME_LEFT | F03 |
-| FO-OPEN | folder_open_rows.sh | 353 | manual | - | - | F03 |
-| FO-OPEN-CTL | folder_open_rows.sh | 367 | control | - | - | F03 |
-| FOCUSCTL | r06_focus_rows.sh | 164 | control | - | FOCUS_OFF | - |
+| F19-LOCAL-CRLF | run_f01_f22.sh | 1967 | asserting | - | OFP (proximity) | - |
+| F19-WIN1252 | run_f01_f22.sh | 1973 | asserting | - | OFP (proximity) | - |
+| F20-HOTEXIT | run_f01_f22.sh | 1124 | manual | - | FRESH_RC | F20 |
+| F20-HOTEXIT | run_f01_f22.sh | 1126 | manual | - | HT | F20 |
+| F20-HOTEXIT | run_f01_f22.sh | 1128 | asserting | - | HT (proximity) | F20 |
+| F20-HOTEXIT-TAB | run_f01_f22.sh | 1145 | manual | - | FRESH_RC | F20 |
+| F20-HOTEXIT-TAB | run_f01_f22.sh | 1147 | manual | - | FRESH_RC (proximity) | F20 |
+| F20-HOTEXIT-TAB | run_f01_f22.sh | 1149 | asserting | - | FRESH_RC (proximity) | F20 |
+| F20-HOTEXIT-TAB-CTL | run_f01_f22.sh | 1151 | control | - | FRESH_RC (proximity) | F20 |
+| F20-ROTATE-RESUME | rotate_rows.sh | 303 | asserting | - | FRESH_RC | F20 |
+| F20-ROTATE-RESUME | rotate_rows.sh | 305 | asserting | - | KP | F20 |
+| F20-ROTATE-RESUME | rotate_rows.sh | 307 | asserting | - | KP (proximity) | F20 |
+| F20-ROTATE-RESUME | rotate_rows.sh | 309 | asserting | - | KP (proximity) | F20 |
+| F20-ROTATE-RESUME | rotate_rows.sh | 311 | asserting | - | KP (proximity) | F20 |
+| F20-ROTATE-RESUME | rotate_rows.sh | 319 | asserting | - | KP (proximity) | F20 |
+| F20-ROTATE-RESUME | rotate_rows.sh | 325 | asserting | - | KP (proximity) | F20 |
+| F20-ROTATE-RESUME | rotate_rows.sh | 331 | asserting | - | - | F20 |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 369 | asserting | - | FRESH_RC | F20 |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 371 | asserting | - | FRESH_RC (proximity) | F20 |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 373 | asserting | - | FRESH_RC (proximity) | F20 |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 375 | asserting | - | FRESH_RC (proximity) | F20 |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 377 | asserting | - | FRESH_RC (proximity) | F20 |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 380 | asserting | - | FRESH_RC (proximity) | F20 |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 384 | asserting | - | FRESH_RC (proximity) | F20 |
+| F20-ROTATE-RESUME-TAB | rotate_rows.sh | 386 | asserting | - | FRESH_RC (proximity) | F20 |
+| F20-ROTATE-RESUME-TAB-CTL | rotate_rows.sh | 388 | control | - | FRESH_RC (proximity) | F20 |
+| F20-SETTINGS-RESTORE | run_f01_f22.sh | 998 | asserting | - | TQB1 (proximity) | F20 |
+| F21-ABI | run_f01_f22.sh | 872 | asserting | - | FRESH_RC (proximity) | F21 |
+| F21-LOGTAG | run_f01_f22.sh | 870 | asserting | - | FRESH_RC (proximity) | F21 |
+| FIXTURE | r11a_hunk_rows.sh | 214 | asserting | - | - | - |
+| FIXTURE | r11a_hunk_rows.sh | 216 | asserting | - | - | - |
+| FIXTURE | r11a_newfile_rows.sh | 131 | asserting | - | - | - |
+| FIXTURE | r11a_partial_rows.sh | 161 | asserting | - | - | - |
+| FIXTURE2 | r11a_hunk_rows.sh | 456 | asserting | - | - | - |
+| FIXTURE3 | r11a_hunk_rows.sh | 404 | asserting | - | - | - |
+| FO-FILE | folder_open_rows.sh | 309 | manual | - | WELCOME_UP | F03 |
+| FO-FILE | folder_open_rows.sh | 319 | manual | - | WELCOME_LEFT | F03 |
+| FO-FILE | folder_open_rows.sh | 328 | manual | - | WELCOME_LEFT (proximity) | F03 |
+| FO-FILE | folder_open_rows.sh | 343 | asserting | - | - | F03 |
+| FO-FILE | folder_open_rows.sh | 346 | asserting | - | - | F03 |
+| FO-FILE | folder_open_rows.sh | 355 | manual | - | - | F03 |
+| FO-OPEN | folder_open_rows.sh | 308 | manual | - | WELCOME_UP | F03 |
+| FO-OPEN | folder_open_rows.sh | 317 | asserting | - | WELCOME_LEFT | F03 |
+| FO-OPEN | folder_open_rows.sh | 327 | manual | - | WELCOME_LEFT (proximity) | F03 |
+| FO-OPEN | folder_open_rows.sh | 334 | asserting | - | WELCOME_LEFT | F03 |
+| FO-OPEN | folder_open_rows.sh | 354 | manual | - | - | F03 |
+| FO-OPEN-CTL | folder_open_rows.sh | 368 | control | - | - | F03 |
+| FOCUSCTL | r06_focus_rows.sh | 165 | control | - | FOCUS_OFF | - |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 84 | manual | - | AFG | - |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 90 | asserting | - | AFG | - |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 91 | asserting | - | AFG | - |
-| FOLD-SCROLL | fold_mc_rows.sh | 263 | manual | - | - | - |
+| FOLD-SCROLL | fold_mc_rows.sh | 264 | manual | - | - | - |
 | FOLD0 | fold_rows.sh | 246 | asserting | - | AFG (proximity) | R13 |
 | FOLD1 | fold_rows.sh | 253 | asserting | - | AFG (proximity) | R13 |
 | FOLD10 | fold_rows.sh | 307 | asserting | - | - | R13 |
@@ -705,7 +705,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | FOLD7 | fold_rows.sh | 287 | asserting | - | - | R13 |
 | FOLD8 | fold_rows.sh | 293 | asserting | - | - | R13 |
 | FOLD9 | fold_rows.sh | 298 | asserting | - | - | R13 |
-| FR-MC | fold_mc_rows.sh | 282 | asserting | - | - | - |
+| FR-MC | fold_mc_rows.sh | 283 | asserting | - | - | - |
 | G0 | qa_guest2.sh | 83 | asserting | - | - | - |
 | G0 | qa_guest2.sh | 84 | asserting | - | - | - |
 | G0b | qa_guest2.sh | 88 | asserting | - | - | - |
@@ -715,149 +715,149 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | G2 | qa_guest2.sh | 120 | asserting | - | - | - |
 | G3 | qa_guest2.sh | 128 | asserting | - | - | - |
 | G4 | qa_guest2.sh | 172 | asserting | - | - | - |
-| GAP-APK-ABI | gap_rows.sh | 321 | asserting | - | FD2 (proximity) | - |
-| GAP-APK-ABI | gap_rows.sh | 323 | manual | - | FD2 (proximity) | - |
-| GAP-FLING | gap_rows.sh | 198 | manual | - | FL | - |
-| GAP-FLING | gap_rows.sh | 200 | manual | - | MOVED | - |
-| GAP-FLING | gap_rows.sh | 202 | asserting | - | MOVED | - |
-| GAP-FLING-DRAG | gap_rows.sh | 307 | manual | - | FT2 | - |
-| GAP-FLING-DRAG | gap_rows.sh | 309 | manual | - | FT2 (proximity) | - |
-| GAP-FLING-DRAG | gap_rows.sh | 311 | asserting | - | FD2 | - |
-| GAP-FLING-MIDGLIDE | gap_rows.sh | 278 | manual | - | FT2 | - |
-| GAP-FLING-MIDGLIDE | gap_rows.sh | 286 | asserting | - | MGOK | - |
-| GAP-FLING-TWICE | gap_rows.sh | 253 | manual | - | FT2 | - |
-| GAP-FLING-TWICE | gap_rows.sh | 255 | manual | - | FT2 (proximity) | - |
-| GAP-FLING-TWICE | gap_rows.sh | 257 | manual | - | FT2 (proximity) | - |
-| GAP-FLING-TWICE | gap_rows.sh | 259 | asserting | - | LNT | - |
-| GAP-FS-BANNER-GRANTED | gap_rows.sh | 683 | manual | - | FSCAT (proximity) | F23 |
-| GAP-FS-BANNER-GRANTED | gap_rows.sh | 685 | asserting | - | FSCAT (proximity) | F23 |
-| GAP-FS-DENIED | gap_rows.sh | 498 | manual | - | - | F23 |
-| GAP-FS-DENIED | gap_rows.sh | 505 | asserting | - | FSTERM | F23 |
-| GAP-FS-DENIED-PORT | gap_rows.sh | 524 | manual | - | FSTERM (proximity) | F23 |
-| GAP-FS-LAND-PANES | gap_rows.sh | 596 | asserting | - | - | F23 |
-| GAP-FS-MANIFEST | gap_rows.sh | 469 | asserting | - | - | F23 |
-| GAP-FS-PALETTE | gap_rows.sh | 629 | asserting | - | - | F23 |
-| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 575 | asserting | - | - | F23 |
-| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 577 | manual | - | - | F23 |
-| GAP-FS-PORT-F13 | gap_rows.sh | 620 | asserting | - | - | F23 |
-| GAP-FS-PORT-F13 | gap_rows.sh | 622 | manual | - | - | F23 |
-| GAP-FS-PORT-NOTERM | gap_rows.sh | 586 | asserting | - | - | F23 |
-| GAP-FS-PORT-NOTERM | gap_rows.sh | 588 | manual | - | - | F23 |
-| GAP-FS-PORT-OVERLAP | gap_rows.sh | 606 | asserting | - | - | F23 |
-| GAP-FS-PORT-OVERLAP | gap_rows.sh | 608 | manual | - | - | F23 |
-| GAP-FS-PROMPT | gap_rows.sh | 486 | asserting | - | - | F23 |
-| GAP-FS-PROMPT-ONCE | gap_rows.sh | 490 | asserting | - | - | F23 |
-| GAP-FS-PROMPT-PORT | gap_rows.sh | 484 | manual | - | - | F23 |
-| GAP-FS-READ | gap_rows.sh | 669 | asserting | - | FSCAT | F23 |
-| GAP-FS-READ | gap_rows.sh | 674 | manual | - | FSCAT (proximity) | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 730 | manual | - | - | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 787 | asserting | - | - | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 789 | manual | - | - | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 791 | asserting | - | FSREVH | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 793 | asserting | - | FSREVZ | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 797 | manual | - | FSREVZ (proximity) | F23 |
-| GAP-LINE-JOIN | gap_rows.sh | 334 | asserting | - | CL1 | - |
-| GAP-PTY-IME | gap_rows.sh | 355 | manual | - | CL1 (proximity) | - |
-| GAP-PTY-IME | gap_rows.sh | 359 | asserting | - | CL1 (proximity) | - |
-| GAP-SETTINGS-FULLSCREEN | gap_rows.sh | 141 | asserting | - | SAME | - |
-| GAP-SPLIT-NONTEXT | gap_rows.sh | 158 | asserting | - | CS | - |
-| GAP-TERM-BASIC | gap_rows.sh | 378 | manual | - | - | - |
-| GAP-TERM-BASIC | gap_rows.sh | 385 | manual | - | - | - |
-| GAP-TERM-BASIC | gap_rows.sh | 397 | asserting | - | TB_SKIP | - |
-| GAP-THEME-APPWIDE | gap_rows.sh | 151 | asserting | - | CS | - |
-| GAP-WELCOME-CLOSE | gap_rows.sh | 124 | asserting | - | - | - |
-| GAP-WELCOME-RELAUNCH-CLOSED | gap_rows.sh | 407 | manual | - | WA0 | - |
-| GAP-WELCOME-RELAUNCH-CLOSED | gap_rows.sh | 408 | asserting | - | WA1 | - |
-| GAP-WELCOME-RELAUNCH-NEVER | gap_rows.sh | 411 | asserting | - | WA1 | - |
-| GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 428 | manual | - | PALLEFT | - |
-| GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 430 | asserting | - | WC1 | - |
-| GIT-SCROLL | split_rows.sh | 260 | manual | - | - | F12 |
-| GIT-WRAP | split_rows.sh | 265 | manual | - | - | F12 |
-| GIT-WRAP-CLIP | split_rows.sh | 328 | manual | - | - | F12 |
-| GIT-WRAP-PERF | split_rows.sh | 295 | asserting | - | - | F12 |
-| GIT-WRAP-PERF | split_rows.sh | 297 | manual | - | - | F12 |
-| GIT-WRAP-PERF-1000 | split_rows.sh | 312 | asserting | - | - | F12 |
-| GIT-WRAP-PERF-1000 | split_rows.sh | 314 | manual | - | - | F12 |
-| GIT-WRAP-PERF-ABS | split_rows.sh | 322 | asserting | - | - | F12 |
-| GIT-WRAP-PERF-ABS | split_rows.sh | 324 | manual | - | - | F12 |
-| GIT-WRAP-PERF-CTRL | split_rows.sh | 282 | control | - | - | F12 |
-| GIT-WRAP-PERF-FLOOR | split_rows.sh | 292 | asserting | - | - | F12 |
-| GITCMD-AMEND | gitcmd_rows.sh | 312 | manual | - | HEADHAS (proximity) | F12 |
-| GITCMD-AMEND | gitcmd_rows.sh | 321 | asserting | - | HEADHAS (proximity) | F12 |
-| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 333 | manual | - | - | F12 |
-| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 341 | manual | - | - | F12 |
-| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 350 | asserting | - | - | F12 |
-| GITCMD-BRANCH-DELETE | gitcmd_rows.sh | 386 | manual | - | - | F12 |
-| GITCMD-BRANCH-DELETE | gitcmd_rows.sh | 393 | asserting | - | - | F12 |
-| GITCMD-BRANCH-DELETE-FORCE | gitcmd_rows.sh | 412 | asserting | - | - | F12 |
-| GITCMD-BRANCH-DELETE-UNMERGED | gitcmd_rows.sh | 402 | asserting | - | - | F12 |
-| GITCMD-BRANCH-DELETE-UPSTREAM | gitcmd_rows.sh | 424 | asserting | - | - | F12 |
-| GITCMD-COMMIT | gitcmd_rows.sh | 289 | manual | - | - | F12 |
-| GITCMD-COMMIT | gitcmd_rows.sh | 297 | asserting | - | - | F12 |
-| GITCMD-FAILURE-DOC | gitcmd_rows.sh | 553 | manual | - | CD_OK | F12 |
-| GITCMD-FAILURE-DOC | gitcmd_rows.sh | 556 | asserting | - | CD_OK (proximity) | F12 |
-| GITCMD-FETCH | gitcmd_rows.sh | 582 | manual | - | FWORDS (proximity) | F12 |
-| GITCMD-FETCH | gitcmd_rows.sh | 592 | asserting | - | - | F12 |
-| GITCMD-FIXTURE | gitcmd_rows.sh | 192 | asserting | - | - | F12 |
-| GITCMD-FIXTURE | gitcmd_rows.sh | 195 | asserting | - | - | F12 |
+| GAP-APK-ABI | gap_rows.sh | 322 | asserting | - | FD2 (proximity) | - |
+| GAP-APK-ABI | gap_rows.sh | 324 | manual | - | FD2 (proximity) | - |
+| GAP-FLING | gap_rows.sh | 199 | manual | - | FL | - |
+| GAP-FLING | gap_rows.sh | 201 | manual | - | MOVED | - |
+| GAP-FLING | gap_rows.sh | 203 | asserting | - | MOVED | - |
+| GAP-FLING-DRAG | gap_rows.sh | 308 | manual | - | FT2 | - |
+| GAP-FLING-DRAG | gap_rows.sh | 310 | manual | - | FT2 (proximity) | - |
+| GAP-FLING-DRAG | gap_rows.sh | 312 | asserting | - | FD2 | - |
+| GAP-FLING-MIDGLIDE | gap_rows.sh | 279 | manual | - | FT2 | - |
+| GAP-FLING-MIDGLIDE | gap_rows.sh | 287 | asserting | - | MGOK | - |
+| GAP-FLING-TWICE | gap_rows.sh | 254 | manual | - | FT2 | - |
+| GAP-FLING-TWICE | gap_rows.sh | 256 | manual | - | FT2 (proximity) | - |
+| GAP-FLING-TWICE | gap_rows.sh | 258 | manual | - | FT2 (proximity) | - |
+| GAP-FLING-TWICE | gap_rows.sh | 260 | asserting | - | LNT | - |
+| GAP-FS-BANNER-GRANTED | gap_rows.sh | 684 | manual | - | FSCAT (proximity) | F23 |
+| GAP-FS-BANNER-GRANTED | gap_rows.sh | 686 | asserting | - | FSCAT (proximity) | F23 |
+| GAP-FS-DENIED | gap_rows.sh | 499 | manual | - | - | F23 |
+| GAP-FS-DENIED | gap_rows.sh | 506 | asserting | - | FSTERM | F23 |
+| GAP-FS-DENIED-PORT | gap_rows.sh | 525 | manual | - | FSTERM (proximity) | F23 |
+| GAP-FS-LAND-PANES | gap_rows.sh | 597 | asserting | - | - | F23 |
+| GAP-FS-MANIFEST | gap_rows.sh | 470 | asserting | - | - | F23 |
+| GAP-FS-PALETTE | gap_rows.sh | 630 | asserting | - | - | F23 |
+| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 576 | asserting | - | - | F23 |
+| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 578 | manual | - | - | F23 |
+| GAP-FS-PORT-F13 | gap_rows.sh | 621 | asserting | - | - | F23 |
+| GAP-FS-PORT-F13 | gap_rows.sh | 623 | manual | - | - | F23 |
+| GAP-FS-PORT-NOTERM | gap_rows.sh | 587 | asserting | - | - | F23 |
+| GAP-FS-PORT-NOTERM | gap_rows.sh | 589 | manual | - | - | F23 |
+| GAP-FS-PORT-OVERLAP | gap_rows.sh | 607 | asserting | - | - | F23 |
+| GAP-FS-PORT-OVERLAP | gap_rows.sh | 609 | manual | - | - | F23 |
+| GAP-FS-PROMPT | gap_rows.sh | 487 | asserting | - | - | F23 |
+| GAP-FS-PROMPT-ONCE | gap_rows.sh | 491 | asserting | - | - | F23 |
+| GAP-FS-PROMPT-PORT | gap_rows.sh | 485 | manual | - | - | F23 |
+| GAP-FS-READ | gap_rows.sh | 670 | asserting | - | FSCAT | F23 |
+| GAP-FS-READ | gap_rows.sh | 675 | manual | - | FSCAT (proximity) | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 731 | manual | - | - | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 788 | asserting | - | - | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 790 | manual | - | - | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 792 | asserting | - | FSREVH | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 794 | asserting | - | FSREVZ | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 798 | manual | - | FSREVZ (proximity) | F23 |
+| GAP-LINE-JOIN | gap_rows.sh | 335 | asserting | - | CL1 | - |
+| GAP-PTY-IME | gap_rows.sh | 356 | manual | - | CL1 (proximity) | - |
+| GAP-PTY-IME | gap_rows.sh | 360 | asserting | - | CL1 (proximity) | - |
+| GAP-SETTINGS-FULLSCREEN | gap_rows.sh | 142 | asserting | - | SAME | - |
+| GAP-SPLIT-NONTEXT | gap_rows.sh | 159 | asserting | - | CS | - |
+| GAP-TERM-BASIC | gap_rows.sh | 379 | manual | - | - | - |
+| GAP-TERM-BASIC | gap_rows.sh | 386 | manual | - | - | - |
+| GAP-TERM-BASIC | gap_rows.sh | 398 | asserting | - | TB_SKIP | - |
+| GAP-THEME-APPWIDE | gap_rows.sh | 152 | asserting | - | CS | - |
+| GAP-WELCOME-CLOSE | gap_rows.sh | 125 | asserting | - | - | - |
+| GAP-WELCOME-RELAUNCH-CLOSED | gap_rows.sh | 408 | manual | - | WA0 | - |
+| GAP-WELCOME-RELAUNCH-CLOSED | gap_rows.sh | 409 | asserting | - | WA1 | - |
+| GAP-WELCOME-RELAUNCH-NEVER | gap_rows.sh | 412 | asserting | - | WA1 | - |
+| GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 429 | manual | - | PALLEFT | - |
+| GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 431 | asserting | - | WC1 | - |
+| GIT-SCROLL | split_rows.sh | 261 | manual | - | - | F12 |
+| GIT-WRAP | split_rows.sh | 266 | manual | - | - | F12 |
+| GIT-WRAP-CLIP | split_rows.sh | 329 | manual | - | - | F12 |
+| GIT-WRAP-PERF | split_rows.sh | 296 | asserting | - | - | F12 |
+| GIT-WRAP-PERF | split_rows.sh | 298 | manual | - | - | F12 |
+| GIT-WRAP-PERF-1000 | split_rows.sh | 313 | asserting | - | - | F12 |
+| GIT-WRAP-PERF-1000 | split_rows.sh | 315 | manual | - | - | F12 |
+| GIT-WRAP-PERF-ABS | split_rows.sh | 323 | asserting | - | - | F12 |
+| GIT-WRAP-PERF-ABS | split_rows.sh | 325 | manual | - | - | F12 |
+| GIT-WRAP-PERF-CTRL | split_rows.sh | 283 | control | - | - | F12 |
+| GIT-WRAP-PERF-FLOOR | split_rows.sh | 293 | asserting | - | - | F12 |
+| GITCMD-AMEND | gitcmd_rows.sh | 313 | manual | - | HEADHAS (proximity) | F12 |
+| GITCMD-AMEND | gitcmd_rows.sh | 322 | asserting | - | HEADHAS (proximity) | F12 |
+| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 334 | manual | - | - | F12 |
+| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 342 | manual | - | - | F12 |
+| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 351 | asserting | - | - | F12 |
+| GITCMD-BRANCH-DELETE | gitcmd_rows.sh | 387 | manual | - | - | F12 |
+| GITCMD-BRANCH-DELETE | gitcmd_rows.sh | 394 | asserting | - | - | F12 |
+| GITCMD-BRANCH-DELETE-FORCE | gitcmd_rows.sh | 413 | asserting | - | - | F12 |
+| GITCMD-BRANCH-DELETE-UNMERGED | gitcmd_rows.sh | 403 | asserting | - | - | F12 |
+| GITCMD-BRANCH-DELETE-UPSTREAM | gitcmd_rows.sh | 425 | asserting | - | - | F12 |
+| GITCMD-COMMIT | gitcmd_rows.sh | 290 | manual | - | - | F12 |
+| GITCMD-COMMIT | gitcmd_rows.sh | 298 | asserting | - | - | F12 |
+| GITCMD-FAILURE-DOC | gitcmd_rows.sh | 554 | manual | - | CD_OK | F12 |
+| GITCMD-FAILURE-DOC | gitcmd_rows.sh | 557 | asserting | - | CD_OK (proximity) | F12 |
+| GITCMD-FETCH | gitcmd_rows.sh | 583 | manual | - | FWORDS (proximity) | F12 |
+| GITCMD-FETCH | gitcmd_rows.sh | 593 | asserting | - | - | F12 |
+| GITCMD-FIXTURE | gitcmd_rows.sh | 193 | asserting | - | - | F12 |
+| GITCMD-FIXTURE | gitcmd_rows.sh | 196 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | row_cells_selftest.sh | 365 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | row_cells_selftest.sh | 366 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | row_cells_selftest.sh | 367 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | row_cells_selftest.sh | 368 | asserting | - | - | F12 |
-| GITCMD-KEY | gitcmd_rows.sh | 211 | asserting | - | - | F12 |
-| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 243 | manual | - | - | F12 |
-| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 246 | asserting | - | - | F12 |
-| GITCMD-LOG-ORDER | gitcmd_rows.sh | 244 | manual | - | - | F12 |
-| GITCMD-LOG-ORDER | gitcmd_rows.sh | 257 | manual | - | - | F12 |
-| GITCMD-LOG-ORDER | gitcmd_rows.sh | 260 | asserting | - | - | F12 |
-| GITCMD-LOG-SHOW | gitcmd_rows.sh | 269 | manual | - | - | F12 |
-| GITCMD-LOG-SHOW | gitcmd_rows.sh | 274 | asserting | - | - | F12 |
-| GITCMD-SSH | gitcmd_rows.sh | 214 | asserting | - | - | F12 |
-| GITCMD-STASH-APPLY | gitcmd_rows.sh | 489 | manual | - | - | F12 |
-| GITCMD-STASH-APPLY | gitcmd_rows.sh | 498 | asserting | - | - | F12 |
-| GITCMD-STASH-DROP | gitcmd_rows.sh | 491 | manual | - | - | F12 |
-| GITCMD-STASH-DROP | gitcmd_rows.sh | 512 | asserting | - | MARK | F12 |
-| GITCMD-UNDO-COMMIT | gitcmd_rows.sh | 448 | asserting | - | - | F12 |
-| GITCMD-UNDO-COMMIT-PUSHED | gitcmd_rows.sh | 463 | manual | - | - | F12 |
-| GITCMD-UNDO-COMMIT-PUSHED | gitcmd_rows.sh | 476 | asserting | - | - | F12 |
-| GT1 | qa_touch.sh | 776 | asserting | - | - | F01 |
-| GT1 | qa_touch.sh | 778 | asserting | - | - | F01 |
-| GT1 | qa_touch.sh | 780 | asserting | - | - | F01 |
-| GT1 | qa_touch.sh | 782 | asserting | - | - | F01 |
-| GT2 | qa_touch.sh | 792 | manual | - | CE2 | F01 |
-| GT2 | qa_touch.sh | 794 | manual | - | CE2 (proximity) | F01 |
-| GT2 | qa_touch.sh | 796 | asserting | - | CE2 | F01 |
-| GT3 | qa_touch.sh | 814 | asserting | - | CE2 (proximity) | F01 |
-| GT4 | qa_touch.sh | 819 | asserting | - | - | - |
-| GT4 | qa_touch.sh | 821 | manual | - | - | - |
-| GT5 | pty_rows.sh | 271 | asserting | - | - | F06 |
-| GT5 | pty_rows.sh | 272 | manual | - | - | F06 |
-| GT5 | qa_touch.sh | 839 | asserting | - | C1B (proximity) | F06 |
+| GITCMD-KEY | gitcmd_rows.sh | 212 | asserting | - | - | F12 |
+| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 244 | manual | - | - | F12 |
+| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 247 | asserting | - | - | F12 |
+| GITCMD-LOG-ORDER | gitcmd_rows.sh | 245 | manual | - | - | F12 |
+| GITCMD-LOG-ORDER | gitcmd_rows.sh | 258 | manual | - | - | F12 |
+| GITCMD-LOG-ORDER | gitcmd_rows.sh | 261 | asserting | - | - | F12 |
+| GITCMD-LOG-SHOW | gitcmd_rows.sh | 270 | manual | - | - | F12 |
+| GITCMD-LOG-SHOW | gitcmd_rows.sh | 275 | asserting | - | - | F12 |
+| GITCMD-SSH | gitcmd_rows.sh | 215 | asserting | - | - | F12 |
+| GITCMD-STASH-APPLY | gitcmd_rows.sh | 490 | manual | - | - | F12 |
+| GITCMD-STASH-APPLY | gitcmd_rows.sh | 499 | asserting | - | - | F12 |
+| GITCMD-STASH-DROP | gitcmd_rows.sh | 492 | manual | - | - | F12 |
+| GITCMD-STASH-DROP | gitcmd_rows.sh | 513 | asserting | - | MARK | F12 |
+| GITCMD-UNDO-COMMIT | gitcmd_rows.sh | 449 | asserting | - | - | F12 |
+| GITCMD-UNDO-COMMIT-PUSHED | gitcmd_rows.sh | 464 | manual | - | - | F12 |
+| GITCMD-UNDO-COMMIT-PUSHED | gitcmd_rows.sh | 477 | asserting | - | - | F12 |
+| GT1 | qa_touch.sh | 777 | asserting | - | - | F01 |
+| GT1 | qa_touch.sh | 779 | asserting | - | - | F01 |
+| GT1 | qa_touch.sh | 781 | asserting | - | - | F01 |
+| GT1 | qa_touch.sh | 783 | asserting | - | - | F01 |
+| GT2 | qa_touch.sh | 793 | manual | - | CE2 | F01 |
+| GT2 | qa_touch.sh | 795 | manual | - | CE2 (proximity) | F01 |
+| GT2 | qa_touch.sh | 797 | asserting | - | CE2 | F01 |
+| GT3 | qa_touch.sh | 815 | asserting | - | CE2 (proximity) | F01 |
+| GT4 | qa_touch.sh | 820 | asserting | - | - | - |
+| GT4 | qa_touch.sh | 822 | manual | - | - | - |
+| GT5 | pty_rows.sh | 272 | asserting | - | - | F06 |
+| GT5 | pty_rows.sh | 273 | manual | - | - | F06 |
+| GT5 | qa_touch.sh | 840 | asserting | - | C1B (proximity) | F06 |
 | GT5 | maestro/run_maestro.sh | 207 | asserting | - | - | F06 |
 | GT5b | maestro/run_maestro.sh | 209 | asserting | - | - | - |
-| GT5c | qa_touch.sh | 828 | asserting | - | C1B | F06 |
-| GT5c | qa_touch.sh | 831 | manual | - | C1B | F06 |
-| GT5d | qa_touch.sh | 829 | asserting | - | C1B | F06 |
-| GT5d | qa_touch.sh | 832 | manual | - | C1B | F06 |
-| GT6 | qa_touch.sh | 848 | manual | - | TP6 | F06 |
-| GT6 | qa_touch.sh | 850 | manual | - | TP6 (proximity) | F06 |
-| GT6 | qa_touch.sh | 852 | asserting | - | TP6 | F06 |
-| GT7 | qa_touch.sh | 856 | asserting | - | B7 | F06 |
-| GT8 | qa_touch.sh | 858 | manual | - | B7 | F06b |
+| GT5c | qa_touch.sh | 829 | asserting | - | C1B | F06 |
+| GT5c | qa_touch.sh | 832 | manual | - | C1B | F06 |
+| GT5d | qa_touch.sh | 830 | asserting | - | C1B | F06 |
+| GT5d | qa_touch.sh | 833 | manual | - | C1B | F06 |
+| GT6 | qa_touch.sh | 849 | manual | - | TP6 | F06 |
+| GT6 | qa_touch.sh | 851 | manual | - | TP6 (proximity) | F06 |
+| GT6 | qa_touch.sh | 853 | asserting | - | TP6 | F06 |
+| GT7 | qa_touch.sh | 857 | asserting | - | B7 | F06 |
+| GT8 | qa_touch.sh | 859 | manual | - | B7 | F06b |
 | GT8 | maestro/run_maestro.sh | 213 | manual | - | - | F06b |
-| GUEST0 | qa_touch.sh | 583 | asserting | - | - | F24 |
-| GUEST1 | qa_touch.sh | 591 | asserting | - | - | F24 |
-| HF0 | qa_touch.sh | 862 | asserting | - | B7 | F01 |
-| HF1 | qa_touch.sh | 864 | asserting | - | B7 | F01 |
-| HF2 | qa_touch.sh | 867 | asserting | - | B7 | R15 |
-| HF3 | qa_touch.sh | 869 | asserting | - | B7 | R15 |
-| HF4 | pty_rows.sh | 278 | asserting | - | - | F06 |
-| HF4 | pty_rows.sh | 279 | manual | - | - | F06 |
-| HF4 | qa_touch.sh | 877 | manual | - | LB | F06 |
-| HF4 | qa_touch.sh | 879 | asserting | - | LB | F06 |
+| GUEST0 | qa_touch.sh | 584 | asserting | - | - | F24 |
+| GUEST1 | qa_touch.sh | 592 | asserting | - | - | F24 |
+| HF0 | qa_touch.sh | 863 | asserting | - | B7 | F01 |
+| HF1 | qa_touch.sh | 865 | asserting | - | B7 | F01 |
+| HF2 | qa_touch.sh | 868 | asserting | - | B7 | R15 |
+| HF3 | qa_touch.sh | 870 | asserting | - | B7 | R15 |
+| HF4 | pty_rows.sh | 279 | asserting | - | - | F06 |
+| HF4 | pty_rows.sh | 280 | manual | - | - | F06 |
+| HF4 | qa_touch.sh | 878 | manual | - | LB | F06 |
+| HF4 | qa_touch.sh | 880 | asserting | - | LB | F06 |
 | HF4 | maestro/run_maestro.sh | 208 | asserting | - | - | F06 |
-| HF5 | qa_touch.sh | 882 | manual | - | LB (proximity) | F06 |
-| HF6 | qa_touch.sh | 884 | asserting | - | LB (proximity) | F08 |
+| HF5 | qa_touch.sh | 883 | manual | - | LB (proximity) | F06 |
+| HF6 | qa_touch.sh | 885 | asserting | - | LB (proximity) | F08 |
 | IDENT-COMPLETE-CONTROL | md_ident_complete_rows.sh | 116 | asserting | - | - | F15 |
 | IDENT-COMPLETE-NAME | md_ident_complete_rows.sh | 105 | asserting | - | - | F15 |
 | IDENT-FIXTURE | md_ident_complete_rows.sh | 78 | asserting | - | DEV | F15 |
@@ -870,18 +870,18 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | IM-OVERLAY | ime_overlay_rows.sh | 121 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 124 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 131 | asserting | - | - | - |
-| IME-KEYS | fold_mc_rows.sh | 183 | manual | - | - | - |
-| IME-KEYS | fold_mc_rows.sh | 185 | asserting | - | - | - |
-| IME-MC | fold_mc_rows.sh | 162 | asserting | - | - | - |
-| IME-MC | fold_mc_rows.sh | 165 | asserting | - | - | - |
-| IME-MC2 | fold_mc_rows.sh | 202 | asserting | - | - | - |
-| IME-MC2 | fold_mc_rows.sh | 204 | manual | - | - | - |
-| IME-MC2 | fold_mc_rows.sh | 207 | manual | - | - | - |
-| IME-STALE-COMPOSE | fold_mc_rows.sh | 248 | asserting | - | - | - |
-| IME-STALE-HIDE | fold_mc_rows.sh | 241 | asserting | - | - | - |
-| IME-STALE-KBKEYS | fold_mc_rows.sh | 244 | asserting | - | - | - |
-| IME-STALE-TYPE | fold_mc_rows.sh | 227 | asserting | - | - | - |
-| IME-TAB | fold_mc_rows.sh | 190 | manual | - | - | - |
+| IME-KEYS | fold_mc_rows.sh | 184 | manual | - | - | - |
+| IME-KEYS | fold_mc_rows.sh | 186 | asserting | - | - | - |
+| IME-MC | fold_mc_rows.sh | 163 | asserting | - | - | - |
+| IME-MC | fold_mc_rows.sh | 166 | asserting | - | - | - |
+| IME-MC2 | fold_mc_rows.sh | 203 | asserting | - | - | - |
+| IME-MC2 | fold_mc_rows.sh | 205 | manual | - | - | - |
+| IME-MC2 | fold_mc_rows.sh | 208 | manual | - | - | - |
+| IME-STALE-COMPOSE | fold_mc_rows.sh | 249 | asserting | - | - | - |
+| IME-STALE-HIDE | fold_mc_rows.sh | 242 | asserting | - | - | - |
+| IME-STALE-KBKEYS | fold_mc_rows.sh | 245 | asserting | - | - | - |
+| IME-STALE-TYPE | fold_mc_rows.sh | 228 | asserting | - | - | - |
+| IME-TAB | fold_mc_rows.sh | 191 | manual | - | - | - |
 | INDENT-SEL-CONTROL | indent_sel_rows.sh | 58 | asserting | - | - | F10 |
 | INDENT-SEL-NOSEL | indent_sel_rows.sh | 73 | asserting | - | - | F10 |
 | INDENT-SEL-SHIFTTAB | indent_sel_rows.sh | 67 | asserting | - | - | F10 |
@@ -890,7 +890,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | JOBS-BG | term_jobs_rows.sh | 68 | asserting | - | - | F06 |
 | JOBS-BG-RESUME | term_jobs_rows.sh | 79 | asserting | - | - | F06 |
 | JOBS-CTRL-Z | term_jobs_rows.sh | 76 | control | - | - | F06 |
-| KB | diff_frames.sh | 494 | asserting | - | - | - |
+| KB | diff_frames.sh | 495 | asserting | - | - | - |
 | KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 210 | manual | - | - | R08 |
 | KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 227 | manual | - | - | R08 |
 | KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 244 | manual | - | - | R08 |
@@ -919,53 +919,53 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | KFLOW-RETURN | land_keyboard_flow.sh | 653 | asserting | - | - | F03 |
 | KFLOW-SAVE | land_keyboard_flow.sh | 618 | asserting | - | - | F03 |
 | KFLOW-TERM | land_keyboard_flow.sh | 638 | asserting | - | - | F06 |
-| KPINSET-IME | stack_restore_rows.sh | 295 | manual | - | - | F17b |
-| KPINSET-IME | stack_restore_rows.sh | 297 | manual | - | - | F17b |
-| KPINSET-IME | stack_restore_rows.sh | 299 | asserting | - | - | F17b |
-| KPINSET-IME-VIS | stack_restore_rows.sh | 304 | manual | - | - | F17b |
-| KPINSET-IME-VIS | stack_restore_rows.sh | 306 | manual | - | - | F17b |
-| L1 | landscape_rows.sh | 358 | manual | - | - | R15 |
-| L1 | landscape_rows.sh | 360 | asserting | - | - | R15 |
-| L2 | landscape_rows.sh | 368 | manual | - | - | R15 |
-| L2 | landscape_rows.sh | 370 | asserting | - | - | R15 |
-| L3 | landscape_rows.sh | 376 | asserting | - | - | R15 |
-| L3-BAND | landscape_rows.sh | 391 | manual | - | - | R15 |
-| L3-BAND | landscape_rows.sh | 393 | asserting | - | - | R15 |
-| L3-BAND | landscape_rows.sh | 396 | manual | - | - | R15 |
-| L3b | landscape_rows.sh | 407 | manual | - | - | - |
-| L3b | landscape_rows.sh | 409 | manual | - | - | - |
-| L3b | landscape_rows.sh | 411 | asserting | - | - | - |
-| L4 | landscape_rows.sh | 416 | manual | - | - | R15 |
-| L5 | landscape_rows.sh | 423 | manual | - | - | R13 |
-| L5 | landscape_rows.sh | 425 | asserting | - | - | R13 |
-| L6 | landscape_rows.sh | 260 | manual | - | LAND_H (proximity) | R15 |
-| L6 | landscape_rows.sh | 265 | manual | - | LAND_H (proximity) | R15 |
-| L6 | landscape_rows.sh | 270 | manual | - | LAND_H (proximity) | R15 |
-| L6 | landscape_rows.sh | 288 | asserting | - | - | R15 |
-| L6C | landscape_rows.sh | 535 | manual | - | - | R15 |
-| L6C | landscape_rows.sh | 537 | manual | - | - | R15 |
-| L7 | landscape_rows.sh | 431 | asserting | - | - | R15 |
-| L8 | landscape_rows.sh | 486 | manual | - | WINLEFT (proximity) | R15 |
-| L8 | landscape_rows.sh | 488 | manual | - | TR_EDGE | R15 |
-| L8 | landscape_rows.sh | 490 | manual | - | TR_EDGE (proximity) | R15 |
-| L8 | landscape_rows.sh | 494 | asserting | - | LANDLOG | R15 |
-| L8CTL | landscape_rows.sh | 551 | control | - | - | - |
-| L9 | landscape_rows.sh | 509 | manual | - | LANDLOG (proximity) | R15 |
-| L9 | landscape_rows.sh | 511 | manual | - | LANDLOG (proximity) | R15 |
-| L9 | landscape_rows.sh | 513 | asserting | - | LANDLOG (proximity) | R15 |
-| LINK0 | qa_touch.sh | 1017 | asserting | - | - | F24 |
-| LINK0b | qa_touch.sh | 1021 | asserting | - | - | F24 |
-| LINK0c | qa_touch.sh | 1025 | asserting | - | - | F24 |
-| LINK1 | qa_touch.sh | 1085 | asserting | - | - | F24 |
-| LINK10 | qa_touch.sh | 1092 | asserting | - | - | F24 |
-| LINK2 | qa_touch.sh | 1086 | asserting | - | - | - |
-| LINK3 | qa_touch.sh | 1087 | asserting | - | - | F24 |
-| LINK4 | qa_touch.sh | 1088 | asserting | - | - | - |
-| LINK5 | qa_touch.sh | 1089 | asserting | - | - | F24 |
-| LINK6 | qa_touch.sh | 1090 | asserting | - | - | - |
-| LINK7 | qa_touch.sh | 1093 | asserting | - | - | F24 |
-| LINK8 | qa_touch.sh | 1026 | asserting | - | - | F24 |
-| LINK9 | qa_touch.sh | 1032 | asserting | - | - | F24 |
+| KPINSET-IME | stack_restore_rows.sh | 296 | manual | - | - | F17b |
+| KPINSET-IME | stack_restore_rows.sh | 298 | manual | - | - | F17b |
+| KPINSET-IME | stack_restore_rows.sh | 300 | asserting | - | - | F17b |
+| KPINSET-IME-VIS | stack_restore_rows.sh | 305 | manual | - | - | F17b |
+| KPINSET-IME-VIS | stack_restore_rows.sh | 307 | manual | - | - | F17b |
+| L1 | landscape_rows.sh | 359 | manual | - | - | R15 |
+| L1 | landscape_rows.sh | 361 | asserting | - | - | R15 |
+| L2 | landscape_rows.sh | 369 | manual | - | - | R15 |
+| L2 | landscape_rows.sh | 371 | asserting | - | - | R15 |
+| L3 | landscape_rows.sh | 377 | asserting | - | - | R15 |
+| L3-BAND | landscape_rows.sh | 392 | manual | - | - | R15 |
+| L3-BAND | landscape_rows.sh | 394 | asserting | - | - | R15 |
+| L3-BAND | landscape_rows.sh | 397 | manual | - | - | R15 |
+| L3b | landscape_rows.sh | 408 | manual | - | - | - |
+| L3b | landscape_rows.sh | 410 | manual | - | - | - |
+| L3b | landscape_rows.sh | 412 | asserting | - | - | - |
+| L4 | landscape_rows.sh | 417 | manual | - | - | R15 |
+| L5 | landscape_rows.sh | 424 | manual | - | - | R13 |
+| L5 | landscape_rows.sh | 426 | asserting | - | - | R13 |
+| L6 | landscape_rows.sh | 261 | manual | - | LAND_H (proximity) | R15 |
+| L6 | landscape_rows.sh | 266 | manual | - | LAND_H (proximity) | R15 |
+| L6 | landscape_rows.sh | 271 | manual | - | LAND_H (proximity) | R15 |
+| L6 | landscape_rows.sh | 289 | asserting | - | - | R15 |
+| L6C | landscape_rows.sh | 536 | manual | - | - | R15 |
+| L6C | landscape_rows.sh | 538 | manual | - | - | R15 |
+| L7 | landscape_rows.sh | 432 | asserting | - | - | R15 |
+| L8 | landscape_rows.sh | 487 | manual | - | WINLEFT (proximity) | R15 |
+| L8 | landscape_rows.sh | 489 | manual | - | TR_EDGE | R15 |
+| L8 | landscape_rows.sh | 491 | manual | - | TR_EDGE (proximity) | R15 |
+| L8 | landscape_rows.sh | 495 | asserting | - | LANDLOG | R15 |
+| L8CTL | landscape_rows.sh | 552 | control | - | - | - |
+| L9 | landscape_rows.sh | 510 | manual | - | LANDLOG (proximity) | R15 |
+| L9 | landscape_rows.sh | 512 | manual | - | LANDLOG (proximity) | R15 |
+| L9 | landscape_rows.sh | 514 | asserting | - | LANDLOG (proximity) | R15 |
+| LINK0 | qa_touch.sh | 1018 | asserting | - | - | F24 |
+| LINK0b | qa_touch.sh | 1022 | asserting | - | - | F24 |
+| LINK0c | qa_touch.sh | 1026 | asserting | - | - | F24 |
+| LINK1 | qa_touch.sh | 1086 | asserting | - | - | F24 |
+| LINK10 | qa_touch.sh | 1093 | asserting | - | - | F24 |
+| LINK2 | qa_touch.sh | 1087 | asserting | - | - | - |
+| LINK3 | qa_touch.sh | 1088 | asserting | - | - | F24 |
+| LINK4 | qa_touch.sh | 1089 | asserting | - | - | - |
+| LINK5 | qa_touch.sh | 1090 | asserting | - | - | F24 |
+| LINK6 | qa_touch.sh | 1091 | asserting | - | - | - |
+| LINK7 | qa_touch.sh | 1094 | asserting | - | - | F24 |
+| LINK8 | qa_touch.sh | 1027 | asserting | - | - | F24 |
+| LINK9 | qa_touch.sh | 1033 | asserting | - | - | F24 |
 | LS-SHOWN | term_pane_facts.sh | 232 | asserting | - | - | F06 |
 | MA01 | maestro/run_maestro.sh | 115 | asserting | - | - | F01 |
 | MA02 | maestro/run_maestro.sh | 123 | asserting | - | - | F06 |
@@ -979,47 +979,47 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MA08 | maestro/run_maestro.sh | 185 | asserting | - | - | F03 |
 | MA09 | maestro/run_maestro.sh | 191 | asserting | - | - | R15 |
 | MA10 | maestro/run_maestro.sh | 197 | asserting | - | - | R15 |
-| MB1 | qa_touch.sh | 904 | asserting | - | LB (proximity) | UX1 |
-| MB2 | qa_touch.sh | 912 | asserting | - | - | UX1 |
-| MB3-CLOSE | qa_touch.sh | 926 | asserting | - | - | F06 |
-| MB3-OPEN | qa_touch.sh | 921 | asserting | - | - | F06 |
-| MC-SCROLL | fold_mc_rows.sh | 256 | asserting | - | - | - |
-| MD-IMG-CONTROL | md_image_rows.sh | 187 | asserting | - | - | F16 |
-| MD-IMG-DRAWN | md_image_rows.sh | 191 | asserting | - | - | F16 |
-| MD-IMG-ESC | md_image_rows.sh | 226 | asserting | - | SPACE_DEV (proximity) | F16 |
-| MD-IMG-FIXTURE | md_image_rows.sh | 129 | asserting | - | MD_B | F16 |
-| MD-IMG-MISSING | md_image_rows.sh | 216 | asserting | - | SPACE_DEV (proximity) | F16 |
-| MD-IMG-PERCENT | md_image_rows.sh | 198 | manual | - | - | F16 |
-| MD-IMG-PERCENT | md_image_rows.sh | 203 | asserting | - | SPACE_DEV | F16 |
+| MB1 | qa_touch.sh | 905 | asserting | - | LB (proximity) | UX1 |
+| MB2 | qa_touch.sh | 913 | asserting | - | - | UX1 |
+| MB3-CLOSE | qa_touch.sh | 927 | asserting | - | - | F06 |
+| MB3-OPEN | qa_touch.sh | 922 | asserting | - | - | F06 |
+| MC-SCROLL | fold_mc_rows.sh | 257 | asserting | - | - | - |
+| MD-IMG-CONTROL | md_image_rows.sh | 188 | asserting | - | - | F16 |
+| MD-IMG-DRAWN | md_image_rows.sh | 192 | asserting | - | - | F16 |
+| MD-IMG-ESC | md_image_rows.sh | 227 | asserting | - | SPACE_DEV (proximity) | F16 |
+| MD-IMG-FIXTURE | md_image_rows.sh | 130 | asserting | - | MD_B | F16 |
+| MD-IMG-MISSING | md_image_rows.sh | 217 | asserting | - | SPACE_DEV (proximity) | F16 |
+| MD-IMG-PERCENT | md_image_rows.sh | 199 | manual | - | - | F16 |
+| MD-IMG-PERCENT | md_image_rows.sh | 204 | asserting | - | SPACE_DEV | F16 |
 | MD-LINK-CONTROL | md_link_rows.sh | 89 | asserting | - | DEV_MD (proximity) | F16 |
 | MD-LINK-FIXTURE | md_link_rows.sh | 71 | asserting | - | DEV_MD | F16 |
 | MD-LINK-OPENS | md_link_rows.sh | 97 | asserting | - | - | F16 |
 | MD-LINK-UNSUPPORTED | md_link_rows.sh | 104 | asserting | - | - | F16 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 216 | asserting | - | - | F15 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 222 | asserting | - | - | F15 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 225 | manual | - | - | F15 |
-| MD-SNIPPET-FIXTURE | md_snippet_rows.sh | 125 | asserting | - | DEV | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 193 | asserting | - | - | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 201 | asserting | - | - | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 204 | manual | - | - | F15 |
-| MD-SNIPPET-OPEN | md_snippet_rows.sh | 177 | asserting | - | - | F15 |
-| MD-SNIPPET-PICKER | md_snippet_rows.sh | 149 | asserting | - | REFUSED | F15 |
-| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 238 | asserting | - | - | F15 |
-| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 245 | asserting | - | - | F15 |
-| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 248 | manual | - | - | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 294 | manual | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 299 | asserting | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 310 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 312 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 321 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 326 | control | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 337 | control | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 339 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 266 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 277 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 279 | asserting | - | PY_ITEMS | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 281 | asserting | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 285 | manual | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 217 | asserting | - | - | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 223 | asserting | - | - | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 226 | manual | - | - | F15 |
+| MD-SNIPPET-FIXTURE | md_snippet_rows.sh | 126 | asserting | - | DEV | F15 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 194 | asserting | - | - | F15 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 202 | asserting | - | - | F15 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 205 | manual | - | - | F15 |
+| MD-SNIPPET-OPEN | md_snippet_rows.sh | 178 | asserting | - | - | F15 |
+| MD-SNIPPET-PICKER | md_snippet_rows.sh | 150 | asserting | - | REFUSED | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 239 | asserting | - | - | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 246 | asserting | - | - | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 249 | manual | - | - | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 295 | manual | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 300 | asserting | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 311 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 313 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 322 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 327 | control | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 338 | control | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 340 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 267 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 278 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 280 | asserting | - | PY_ITEMS | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 282 | asserting | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 286 | manual | - | PY_ITEMS (proximity) | F15 |
 | MD-TASK-BOX | md_task_rows.sh | 121 | manual | - | - | F16 |
 | MD-TASK-BOX | md_task_rows.sh | 123 | asserting | - | - | F16 |
 | MD-TASK-FIXTURE | md_task_rows.sh | 77 | asserting | - | DEV_MD | F16 |
@@ -1032,60 +1032,60 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-TASK-TICK | md_task_rows.sh | 170 | asserting | - | - | F16 |
 | MD-TASK-TICK-PANE | md_task_rows.sh | 158 | manual | - | - | F16 |
 | MD-TASK-TICK-PANE | md_task_rows.sh | 160 | asserting | - | - | F16 |
-| NAV1 | qa_touch.sh | 936 | asserting | - | P3 | - |
-| NAV2 | qa_touch.sh | 966 | asserting | - | - | - |
-| NAV2 | qa_touch.sh | 968 | manual | - | NAV2NODES | - |
-| NAV2 | qa_touch.sh | 970 | asserting | - | NAV2NODES (proximity) | - |
-| NAV2 | qa_touch.sh | 973 | manual | - | NAV2NODES (proximity) | - |
-| NAV3 | qa_touch.sh | 983 | asserting | - | NAV2NODES (proximity) | - |
+| NAV1 | qa_touch.sh | 937 | asserting | - | P3 | - |
+| NAV2 | qa_touch.sh | 967 | asserting | - | - | - |
+| NAV2 | qa_touch.sh | 969 | manual | - | NAV2NODES | - |
+| NAV2 | qa_touch.sh | 971 | asserting | - | NAV2NODES (proximity) | - |
+| NAV2 | qa_touch.sh | 974 | manual | - | NAV2NODES (proximity) | - |
+| NAV3 | qa_touch.sh | 984 | asserting | - | NAV2NODES (proximity) | - |
 | OPEN | preview_scale.sh | 206 | asserting | - | - | - |
 | OPEN | preview_scale.sh | 208 | asserting | - | - | - |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 477 | manual | - | - | R11 |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 495 | manual | - | - | R11 |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 498 | asserting | - | - | R11 |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 501 | manual | - | - | R11 |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 505 | asserting | - | - | R11 |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 508 | asserting | - | - | R11 |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 512 | asserting | - | - | R11 |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 528 | manual | - | - | R11 |
-| PALETTE-ENTRY | r11a_hunk_rows.sh | 457 | asserting | - | - | R11 |
-| PALETTE-ROUTE | r11a_hunk_rows.sh | 460 | asserting | - | - | R11 |
-| PALETTE-STAGE | r11a_hunk_rows.sh | 468 | asserting | - | - | R11 |
-| PALETTE-STAGE | r11a_hunk_rows.sh | 526 | manual | - | - | R11 |
-| PALRAIL-CTRL | pal_rail_rows.sh | 164 | control | - | S1 | - |
-| PALRAIL-ESC | pal_rail_rows.sh | 194 | manual | - | - | - |
-| PALRAIL-ESC | pal_rail_rows.sh | 205 | asserting | - | S1 | - |
-| PALRAIL-IME411 | pal_rail_rows.sh | 235 | manual | - | W0 | - |
-| PALRAIL-IME411 | pal_rail_rows.sh | 237 | asserting | - | N0 | - |
-| PALRAIL-IME411 | pal_rail_rows.sh | 241 | asserting | - | N0 | - |
-| PALRAIL-IME411 | pal_rail_rows.sh | 244 | asserting | - | N0 | - |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 336 | manual | - | - | R11 |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 359 | manual | - | - | R11 |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 362 | asserting | - | - | R11 |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 365 | manual | - | - | R11 |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 369 | asserting | - | - | R11 |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 372 | asserting | - | - | R11 |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 376 | asserting | - | - | R11 |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 391 | manual | - | - | R11 |
-| PANEL-ENTRY | r11a_hunk_rows.sh | 277 | asserting | - | - | R11 |
-| PANEL-ENTRY | r11a_hunk_rows.sh | 286 | manual | - | - | R11 |
-| PANEL-ENTRY | r11a_hunk_rows.sh | 290 | manual | - | - | R11 |
-| PANEL-ROUTE | r11a_hunk_rows.sh | 279 | asserting | - | - | R11 |
-| PANEL-ROUTE | r11a_hunk_rows.sh | 281 | manual | - | - | R11 |
-| PANEL-ROUTE | r11a_hunk_rows.sh | 283 | asserting | - | - | R11 |
-| PANEL-ROUTE | r11a_hunk_rows.sh | 287 | manual | - | - | R11 |
-| PANEL-ROUTE | r11a_hunk_rows.sh | 291 | manual | - | - | R11 |
-| PANEL-STAGE | r11a_hunk_rows.sh | 306 | asserting | - | - | R11 |
-| PANEL-STAGE | r11a_hunk_rows.sh | 310 | manual | - | - | R11 |
-| PARSE-NOTICE | parse_notice_rows.sh | 208 | manual | - | - | F14 |
-| PARSE-NOTICE | parse_notice_rows.sh | 219 | manual | - | TABFO (proximity) | F14 |
-| PARSE-NOTICE | parse_notice_rows.sh | 231 | manual | - | TABFO (proximity) | F14 |
-| PARSE-NOTICE | parse_notice_rows.sh | 246 | asserting | - | - | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 209 | manual | - | - | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 220 | manual | - | TABFO (proximity) | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 232 | manual | - | TABFO (proximity) | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 254 | manual | - | TABFO (proximity) | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 274 | control | - | TABFO (proximity) | F14 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 478 | manual | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 496 | manual | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 499 | asserting | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 502 | manual | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 506 | asserting | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 509 | asserting | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 513 | asserting | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 529 | manual | - | - | R11 |
+| PALETTE-ENTRY | r11a_hunk_rows.sh | 458 | asserting | - | - | R11 |
+| PALETTE-ROUTE | r11a_hunk_rows.sh | 461 | asserting | - | - | R11 |
+| PALETTE-STAGE | r11a_hunk_rows.sh | 469 | asserting | - | - | R11 |
+| PALETTE-STAGE | r11a_hunk_rows.sh | 527 | manual | - | - | R11 |
+| PALRAIL-CTRL | pal_rail_rows.sh | 165 | control | - | S1 | - |
+| PALRAIL-ESC | pal_rail_rows.sh | 195 | manual | - | - | - |
+| PALRAIL-ESC | pal_rail_rows.sh | 206 | asserting | - | S1 | - |
+| PALRAIL-IME411 | pal_rail_rows.sh | 236 | manual | - | W0 | - |
+| PALRAIL-IME411 | pal_rail_rows.sh | 238 | asserting | - | N0 | - |
+| PALRAIL-IME411 | pal_rail_rows.sh | 242 | asserting | - | N0 | - |
+| PALRAIL-IME411 | pal_rail_rows.sh | 245 | asserting | - | N0 | - |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 337 | manual | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 360 | manual | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 363 | asserting | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 366 | manual | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 370 | asserting | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 373 | asserting | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 377 | asserting | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 392 | manual | - | - | R11 |
+| PANEL-ENTRY | r11a_hunk_rows.sh | 278 | asserting | - | - | R11 |
+| PANEL-ENTRY | r11a_hunk_rows.sh | 287 | manual | - | - | R11 |
+| PANEL-ENTRY | r11a_hunk_rows.sh | 291 | manual | - | - | R11 |
+| PANEL-ROUTE | r11a_hunk_rows.sh | 280 | asserting | - | - | R11 |
+| PANEL-ROUTE | r11a_hunk_rows.sh | 282 | manual | - | - | R11 |
+| PANEL-ROUTE | r11a_hunk_rows.sh | 284 | asserting | - | - | R11 |
+| PANEL-ROUTE | r11a_hunk_rows.sh | 288 | manual | - | - | R11 |
+| PANEL-ROUTE | r11a_hunk_rows.sh | 292 | manual | - | - | R11 |
+| PANEL-STAGE | r11a_hunk_rows.sh | 307 | asserting | - | - | R11 |
+| PANEL-STAGE | r11a_hunk_rows.sh | 311 | manual | - | - | R11 |
+| PARSE-NOTICE | parse_notice_rows.sh | 209 | manual | - | - | F14 |
+| PARSE-NOTICE | parse_notice_rows.sh | 220 | manual | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE | parse_notice_rows.sh | 232 | manual | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE | parse_notice_rows.sh | 247 | asserting | - | - | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 210 | manual | - | - | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 221 | manual | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 233 | manual | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 255 | manual | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 275 | control | - | TABFO (proximity) | F14 |
 | PERSIST-KILL-KIND | persist_rows.sh | 284 | manual | - | - | F20 |
 | PERSIST-KILL-KIND | persist_rows.sh | 300 | asserting | - | - | F20 |
 | PERSIST-REOPEN | persist_rows.sh | 332 | asserting | - | LSP_N | F20 |
@@ -1109,345 +1109,345 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PICKER-URI-USE | picker_initial_uri_probe.sh | 130 | manual | - | - | F03 |
 | PREFLIGHT | preview_scale.sh | 63 | asserting | - | - | - |
 | PREFLIGHT | preview_scale.sh | 65 | asserting | - | - | - |
-| PREREQ-SSH | run_f01_f22.sh | 1616 | asserting | - | - | - |
-| PROBLEM-NEXT | problems_rows.sh | 223 | manual | - | - | F11 |
-| PROBLEM-NEXT | problems_rows.sh | 235 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NEXT | problems_rows.sh | 247 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NEXT | problems_rows.sh | 269 | asserting | - | - | F11 |
-| PROBLEM-NEXT-WRAP | problems_rows.sh | 224 | manual | - | - | F11 |
-| PROBLEM-NEXT-WRAP | problems_rows.sh | 236 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NEXT-WRAP | problems_rows.sh | 248 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NEXT-WRAP | problems_rows.sh | 291 | asserting | - | - | F11 |
-| PROBLEM-NONE | problems_rows.sh | 225 | manual | - | - | F11 |
-| PROBLEM-NONE | problems_rows.sh | 237 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 249 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 301 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 310 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 323 | asserting | - | TABFO (proximity) | F11 |
-| PTY0 | pty_rows.sh | 207 | asserting | - | - | F06 |
-| PTY0a | pty_rows.sh | 228 | manual | - | HN | F06 |
-| PTY0a-hw | pty_rows.sh | 231 | manual | - | HN | F06 |
-| PTY0b | pty_rows.sh | 248 | asserting | - | - | F06 |
-| PTY0b | pty_rows.sh | 250 | manual | - | - | F06 |
-| PTY0f | pty_rows.sh | 224 | asserting | - | HN | F06 |
-| PTY1 | pty_rows.sh | 256 | asserting | - | - | F06 |
-| PTY1 | pty_rows.sh | 257 | manual | - | - | F06 |
-| PTY10 | pty_rows.sh | 342 | manual | - | - | F06 |
-| PTY11-CLOSE | pty_rows.sh | 349 | asserting | - | - | F06 |
-| PTY11-REOPEN | pty_rows.sh | 352 | asserting | - | - | F06 |
-| PTY12-EXPLORER | pty_rows.sh | 449 | manual | - | - | F06 |
-| PTY12-GIT | pty_rows.sh | 401 | asserting | - | - | F06 |
-| PTY12-GIT | pty_rows.sh | 403 | manual | - | - | F06 |
-| PTY12-GIT | pty_rows.sh | 405 | manual | - | - | F06 |
-| PTY12-GIT | pty_rows.sh | 407 | asserting | - | - | F06 |
-| PTY12-GIT | pty_rows.sh | 432 | manual | - | - | F06 |
-| PTY12-KEEP | pty_rows.sh | 453 | manual | - | - | F06 |
-| PTY12-PALETTE | pty_rows.sh | 385 | asserting | - | - | F06 |
-| PTY12-PALETTE | pty_rows.sh | 387 | manual | - | - | F06 |
-| PTY12-PALETTE | pty_rows.sh | 389 | manual | - | - | F06 |
-| PTY12-PALETTE | pty_rows.sh | 391 | asserting | - | - | F06 |
-| PTY12-PALETTE | pty_rows.sh | 431 | manual | - | - | F06 |
-| PTY12-SETTINGS | pty_rows.sh | 419 | asserting | - | - | F06 |
-| PTY12-SETTINGS | pty_rows.sh | 421 | manual | - | - | F06 |
-| PTY12-SETTINGS | pty_rows.sh | 423 | manual | - | - | F06 |
-| PTY12-SETTINGS | pty_rows.sh | 425 | asserting | - | - | F06 |
-| PTY12-SETTINGS | pty_rows.sh | 433 | manual | - | - | F06 |
-| PTY2 | pty_rows.sh | 264 | asserting | - | - | F06 |
-| PTY2 | pty_rows.sh | 265 | manual | - | - | F06 |
-| PTY5 | pty_rows.sh | 285 | asserting | - | - | F06 |
-| PTY5 | pty_rows.sh | 286 | manual | - | - | F06 |
-| PTY6 | pty_rows.sh | 298 | manual | - | - | F06 |
-| PTY6 | pty_rows.sh | 301 | asserting | - | - | F06 |
-| PTY6 | pty_rows.sh | 302 | manual | - | - | F06 |
-| PTY6 | pty_rows.sh | 304 | manual | - | - | F06 |
-| PTY6 | pty_rows.sh | 306 | manual | - | - | F06 |
-| PTY8 | pty_rows.sh | 329 | manual | - | - | F06 |
-| PTY8 | pty_rows.sh | 331 | asserting | - | - | F06 |
-| PTY8 | pty_rows.sh | 333 | manual | - | - | F06 |
-| PTY8 | pty_rows.sh | 335 | manual | - | - | F06 |
-| PTY9 | pty_rows.sh | 341 | asserting | - | - | F06 |
-| PY0 | python_lsp_rows.sh | 461 | asserting | - | - | - |
-| PY1 | python_lsp_rows.sh | 470 | asserting | - | - | - |
-| PY2 | python_lsp_rows.sh | 487 | asserting | - | - | - |
-| PY2 | python_lsp_rows.sh | 490 | asserting | - | - | - |
-| PY2 | python_lsp_rows.sh | 493 | asserting | - | - | - |
-| PY2N | python_lsp_rows.sh | 531 | asserting | - | - | - |
-| PY2N | python_lsp_rows.sh | 534 | asserting | - | - | - |
-| PY2N | python_lsp_rows.sh | 538 | asserting | - | - | - |
-| PY3 | python_lsp_rows.sh | 558 | asserting | - | - | - |
-| PY3 | python_lsp_rows.sh | 561 | asserting | - | - | - |
-| PY3 | python_lsp_rows.sh | 564 | asserting | - | - | - |
-| PY4 | python_lsp_rows.sh | 575 | asserting | - | - | - |
-| PY4C | python_lsp_rows.sh | 586 | asserting | - | - | - |
-| PY5 | python_lsp_rows.sh | 598 | asserting | - | - | - |
-| PY5 | python_lsp_rows.sh | 601 | asserting | - | - | - |
-| PY6 | python_lsp_rows.sh | 612 | asserting | - | - | - |
-| PY6C | python_lsp_rows.sh | 629 | asserting | - | - | - |
+| PREREQ-SSH | run_f01_f22.sh | 1618 | asserting | - | - | - |
+| PROBLEM-NEXT | problems_rows.sh | 224 | manual | - | - | F11 |
+| PROBLEM-NEXT | problems_rows.sh | 236 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NEXT | problems_rows.sh | 248 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NEXT | problems_rows.sh | 270 | asserting | - | - | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 225 | manual | - | - | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 237 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 249 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 292 | asserting | - | - | F11 |
+| PROBLEM-NONE | problems_rows.sh | 226 | manual | - | - | F11 |
+| PROBLEM-NONE | problems_rows.sh | 238 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 250 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 302 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 311 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 324 | asserting | - | TABFO (proximity) | F11 |
+| PTY0 | pty_rows.sh | 208 | asserting | - | - | F06 |
+| PTY0a | pty_rows.sh | 229 | manual | - | HN | F06 |
+| PTY0a-hw | pty_rows.sh | 232 | manual | - | HN | F06 |
+| PTY0b | pty_rows.sh | 249 | asserting | - | - | F06 |
+| PTY0b | pty_rows.sh | 251 | manual | - | - | F06 |
+| PTY0f | pty_rows.sh | 225 | asserting | - | HN | F06 |
+| PTY1 | pty_rows.sh | 257 | asserting | - | - | F06 |
+| PTY1 | pty_rows.sh | 258 | manual | - | - | F06 |
+| PTY10 | pty_rows.sh | 343 | manual | - | - | F06 |
+| PTY11-CLOSE | pty_rows.sh | 350 | asserting | - | - | F06 |
+| PTY11-REOPEN | pty_rows.sh | 353 | asserting | - | - | F06 |
+| PTY12-EXPLORER | pty_rows.sh | 450 | manual | - | - | F06 |
+| PTY12-GIT | pty_rows.sh | 402 | asserting | - | - | F06 |
+| PTY12-GIT | pty_rows.sh | 404 | manual | - | - | F06 |
+| PTY12-GIT | pty_rows.sh | 406 | manual | - | - | F06 |
+| PTY12-GIT | pty_rows.sh | 408 | asserting | - | - | F06 |
+| PTY12-GIT | pty_rows.sh | 433 | manual | - | - | F06 |
+| PTY12-KEEP | pty_rows.sh | 454 | manual | - | - | F06 |
+| PTY12-PALETTE | pty_rows.sh | 386 | asserting | - | - | F06 |
+| PTY12-PALETTE | pty_rows.sh | 388 | manual | - | - | F06 |
+| PTY12-PALETTE | pty_rows.sh | 390 | manual | - | - | F06 |
+| PTY12-PALETTE | pty_rows.sh | 392 | asserting | - | - | F06 |
+| PTY12-PALETTE | pty_rows.sh | 432 | manual | - | - | F06 |
+| PTY12-SETTINGS | pty_rows.sh | 420 | asserting | - | - | F06 |
+| PTY12-SETTINGS | pty_rows.sh | 422 | manual | - | - | F06 |
+| PTY12-SETTINGS | pty_rows.sh | 424 | manual | - | - | F06 |
+| PTY12-SETTINGS | pty_rows.sh | 426 | asserting | - | - | F06 |
+| PTY12-SETTINGS | pty_rows.sh | 434 | manual | - | - | F06 |
+| PTY2 | pty_rows.sh | 265 | asserting | - | - | F06 |
+| PTY2 | pty_rows.sh | 266 | manual | - | - | F06 |
+| PTY5 | pty_rows.sh | 286 | asserting | - | - | F06 |
+| PTY5 | pty_rows.sh | 287 | manual | - | - | F06 |
+| PTY6 | pty_rows.sh | 299 | manual | - | - | F06 |
+| PTY6 | pty_rows.sh | 302 | asserting | - | - | F06 |
+| PTY6 | pty_rows.sh | 303 | manual | - | - | F06 |
+| PTY6 | pty_rows.sh | 305 | manual | - | - | F06 |
+| PTY6 | pty_rows.sh | 307 | manual | - | - | F06 |
+| PTY8 | pty_rows.sh | 330 | manual | - | - | F06 |
+| PTY8 | pty_rows.sh | 332 | asserting | - | - | F06 |
+| PTY8 | pty_rows.sh | 334 | manual | - | - | F06 |
+| PTY8 | pty_rows.sh | 336 | manual | - | - | F06 |
+| PTY9 | pty_rows.sh | 342 | asserting | - | - | F06 |
+| PY0 | python_lsp_rows.sh | 462 | asserting | - | - | - |
+| PY1 | python_lsp_rows.sh | 471 | asserting | - | - | - |
+| PY2 | python_lsp_rows.sh | 488 | asserting | - | - | - |
+| PY2 | python_lsp_rows.sh | 491 | asserting | - | - | - |
+| PY2 | python_lsp_rows.sh | 494 | asserting | - | - | - |
+| PY2N | python_lsp_rows.sh | 532 | asserting | - | - | - |
+| PY2N | python_lsp_rows.sh | 535 | asserting | - | - | - |
+| PY2N | python_lsp_rows.sh | 539 | asserting | - | - | - |
+| PY3 | python_lsp_rows.sh | 559 | asserting | - | - | - |
+| PY3 | python_lsp_rows.sh | 562 | asserting | - | - | - |
+| PY3 | python_lsp_rows.sh | 565 | asserting | - | - | - |
+| PY4 | python_lsp_rows.sh | 576 | asserting | - | - | - |
+| PY4C | python_lsp_rows.sh | 587 | asserting | - | - | - |
+| PY5 | python_lsp_rows.sh | 599 | asserting | - | - | - |
+| PY5 | python_lsp_rows.sh | 602 | asserting | - | - | - |
+| PY6 | python_lsp_rows.sh | 613 | asserting | - | - | - |
+| PY6C | python_lsp_rows.sh | 630 | asserting | - | - | - |
 | PY6C | python_lsp_selftest.sh | 150 | asserting | - | - | - |
 | PY6C | python_lsp_selftest.sh | 154 | asserting | - | - | - |
-| PY7 | python_lsp_rows.sh | 638 | asserting | - | - | - |
-| PYCTL | python_lsp_rows.sh | 648 | control | - | LSP_OFF | - |
-| QP1 | qa_touch.sh | 1101 | asserting | - | - | F03 |
-| R-ARM | qa_release.sh | 95 | asserting | - | - | - |
-| R-ARM1 | qa_release.sh | 88 | asserting | - | - | - |
-| R-ARM1b | qa_release.sh | 89 | asserting | - | - | - |
-| R-ARM2 | qa_release.sh | 91 | asserting | - | - | - |
-| R-ENC | restore_enc_rows.sh | 289 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 291 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 293 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 314 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 316 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 318 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 320 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 328 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 330 | asserting | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 488 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 493 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 499 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 502 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 521 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 524 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 527 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 530 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 554 | manual | - | CSMARK (proximity) | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 558 | manual | - | CSMARK (proximity) | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 560 | asserting | - | CSMARK (proximity) | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 420 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 423 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 426 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 429 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 432 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 435 | asserting | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 438 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 441 | asserting | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 445 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 374 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 383 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 386 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 389 | asserting | - | - | - |
-| R-ENC-16LE-STATUS | restore_enc_rows.sh | 457 | manual | - | - | - |
-| R-ENC-16LE-STATUS | restore_enc_rows.sh | 464 | asserting | - | - | - |
-| R-ENC-16LE-STATUS | restore_enc_rows.sh | 467 | manual | - | - | - |
-| R-ENC-STATUS | restore_enc_rows.sh | 345 | manual | - | RS | - |
-| R-ENC-STATUS | restore_enc_rows.sh | 347 | manual | - | RS (proximity) | - |
-| R-ENC-STATUS | restore_enc_rows.sh | 349 | asserting | - | RS (proximity) | - |
-| R-FRESH | qa_release.sh | 45 | asserting | - | FRESH_OK | - |
-| R-FRESH | qa_release.sh | 50 | asserting | - | FRESH_OK (proximity) | - |
-| R-REL1 | qa_release.sh | 79 | asserting | - | - | - |
-| R-REL1 | qa_release.sh | 83 | asserting | - | - | - |
-| R-REL2 | qa_release.sh | 80 | asserting | - | - | - |
-| R-REL3 | qa_release.sh | 81 | asserting | - | - | - |
-| R-UPG1 | qa_release.sh | 68 | asserting | - | FRESH_OK (proximity) | - |
-| R-UPG1 | qa_release.sh | 72 | asserting | - | - | - |
-| R-UPG1 | qa_release.sh | 74 | asserting | - | - | - |
-| R-UPG2 | qa_release.sh | 69 | asserting | - | FRESH_OK (proximity) | - |
-| R-UPG3 | qa_release.sh | 70 | asserting | - | - | - |
-| R01-SAF-12MB | run_f01_f22.sh | 1592 | asserting | - | - | R01a |
-| R01-SAF-12MB-TEXT | run_f01_f22.sh | 1598 | manual | - | - | R01a |
+| PY7 | python_lsp_rows.sh | 639 | asserting | - | - | - |
+| PYCTL | python_lsp_rows.sh | 649 | control | - | LSP_OFF | - |
+| QP1 | qa_touch.sh | 1102 | asserting | - | - | F03 |
+| R-ARM | qa_release.sh | 96 | asserting | - | - | - |
+| R-ARM1 | qa_release.sh | 89 | asserting | - | - | - |
+| R-ARM1b | qa_release.sh | 90 | asserting | - | - | - |
+| R-ARM2 | qa_release.sh | 92 | asserting | - | - | - |
+| R-ENC | restore_enc_rows.sh | 290 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 292 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 294 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 315 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 317 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 319 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 321 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 329 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 331 | asserting | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 489 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 494 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 500 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 503 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 522 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 525 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 528 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 531 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 555 | manual | - | CSMARK (proximity) | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 559 | manual | - | CSMARK (proximity) | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 561 | asserting | - | CSMARK (proximity) | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 421 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 424 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 427 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 430 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 433 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 436 | asserting | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 439 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 442 | asserting | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 446 | manual | - | - | - |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 375 | manual | - | - | - |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 384 | manual | - | - | - |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 387 | manual | - | - | - |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 390 | asserting | - | - | - |
+| R-ENC-16LE-STATUS | restore_enc_rows.sh | 458 | manual | - | - | - |
+| R-ENC-16LE-STATUS | restore_enc_rows.sh | 465 | asserting | - | - | - |
+| R-ENC-16LE-STATUS | restore_enc_rows.sh | 468 | manual | - | - | - |
+| R-ENC-STATUS | restore_enc_rows.sh | 346 | manual | - | RS | - |
+| R-ENC-STATUS | restore_enc_rows.sh | 348 | manual | - | RS (proximity) | - |
+| R-ENC-STATUS | restore_enc_rows.sh | 350 | asserting | - | RS (proximity) | - |
+| R-FRESH | qa_release.sh | 46 | asserting | - | FRESH_OK | - |
+| R-FRESH | qa_release.sh | 51 | asserting | - | FRESH_OK (proximity) | - |
+| R-REL1 | qa_release.sh | 80 | asserting | - | - | - |
+| R-REL1 | qa_release.sh | 84 | asserting | - | - | - |
+| R-REL2 | qa_release.sh | 81 | asserting | - | - | - |
+| R-REL3 | qa_release.sh | 82 | asserting | - | - | - |
+| R-UPG1 | qa_release.sh | 69 | asserting | - | FRESH_OK (proximity) | - |
+| R-UPG1 | qa_release.sh | 73 | asserting | - | - | - |
+| R-UPG1 | qa_release.sh | 75 | asserting | - | - | - |
+| R-UPG2 | qa_release.sh | 70 | asserting | - | FRESH_OK (proximity) | - |
+| R-UPG3 | qa_release.sh | 71 | asserting | - | - | - |
+| R01-SAF-12MB | run_f01_f22.sh | 1594 | asserting | - | - | R01a |
 | R01-SAF-12MB-TEXT | run_f01_f22.sh | 1600 | manual | - | - | R01a |
-| R01-SAF-2MB | run_f01_f22.sh | 1570 | asserting | - | - | R01a |
-| R01-SAF-OPEN | run_f01_f22.sh | 1505 | asserting | - | - | R01a |
+| R01-SAF-12MB-TEXT | run_f01_f22.sh | 1602 | manual | - | - | R01a |
+| R01-SAF-2MB | run_f01_f22.sh | 1572 | asserting | - | - | R01a |
 | R01-SAF-OPEN | run_f01_f22.sh | 1507 | asserting | - | - | R01a |
-| R01-SAF-OPEN | run_f01_f22.sh | 1509 | manual | - | - | R01a |
-| R01B-FIND | run_f01_f22.sh | 2096 | manual | - | FBF (proximity) | R01b |
-| R01B-FIND | run_f01_f22.sh | 2098 | asserting | - | VFLN | R01b |
-| R01B-FIND-ANSWER | run_f01_f22.sh | 2052 | manual | - | - | - |
-| R01B-FIND-ANSWER | run_f01_f22.sh | 2067 | manual | - | ANRC0 | - |
-| R01B-FIND-ANSWER | run_f01_f22.sh | 2072 | asserting | - | ANRC0 | - |
-| R01B-FIND-FLOOR | run_f01_f22.sh | 2053 | manual | - | - | - |
-| R01B-FIND-FLOOR | run_f01_f22.sh | 2070 | manual | - | ANRC0 | - |
-| R01B-FIND-FLOOR | run_f01_f22.sh | 2077 | asserting | - | FBF | - |
-| R01B-GOTO | run_f01_f22.sh | 1991 | manual | - | - | R01b |
-| R01B-GOTO | run_f01_f22.sh | 1993 | asserting | - | - | R01b |
-| R01B-GOTO | run_f01_f22.sh | 1995 | manual | - | - | R01b |
-| R01B-MODE | run_f01_f22.sh | 2000 | asserting | - | - | R01b |
-| R01B-REFUSED | run_f01_f22.sh | 2140 | manual | - | - | R01b |
-| R01B-REFUSED | run_f01_f22.sh | 2142 | manual | - | RO1 | R01b |
-| R01B-REFUSED | run_f01_f22.sh | 2144 | asserting | - | RFCH | R01b |
-| R01B-SCROLL | run_f01_f22.sh | 2028 | manual | - | SC_MARK (proximity) | R01b |
+| R01-SAF-OPEN | run_f01_f22.sh | 1509 | asserting | - | - | R01a |
+| R01-SAF-OPEN | run_f01_f22.sh | 1511 | manual | - | - | R01a |
+| R01B-FIND | run_f01_f22.sh | 2098 | manual | - | FBF (proximity) | R01b |
+| R01B-FIND | run_f01_f22.sh | 2100 | asserting | - | VFLN | R01b |
+| R01B-FIND-ANSWER | run_f01_f22.sh | 2054 | manual | - | - | - |
+| R01B-FIND-ANSWER | run_f01_f22.sh | 2069 | manual | - | ANRC0 | - |
+| R01B-FIND-ANSWER | run_f01_f22.sh | 2074 | asserting | - | ANRC0 | - |
+| R01B-FIND-FLOOR | run_f01_f22.sh | 2055 | manual | - | - | - |
+| R01B-FIND-FLOOR | run_f01_f22.sh | 2072 | manual | - | ANRC0 | - |
+| R01B-FIND-FLOOR | run_f01_f22.sh | 2079 | asserting | - | FBF | - |
+| R01B-GOTO | run_f01_f22.sh | 1993 | manual | - | - | R01b |
+| R01B-GOTO | run_f01_f22.sh | 1995 | asserting | - | - | R01b |
+| R01B-GOTO | run_f01_f22.sh | 1997 | manual | - | - | R01b |
+| R01B-MODE | run_f01_f22.sh | 2002 | asserting | - | - | R01b |
+| R01B-REFUSED | run_f01_f22.sh | 2142 | manual | - | - | R01b |
+| R01B-REFUSED | run_f01_f22.sh | 2144 | manual | - | RO1 | R01b |
+| R01B-REFUSED | run_f01_f22.sh | 2146 | asserting | - | RFCH | R01b |
 | R01B-SCROLL | run_f01_f22.sh | 2030 | manual | - | SC_MARK (proximity) | R01b |
-| R01B-SCROLL | run_f01_f22.sh | 2032 | asserting | - | SC_MARK (proximity) | R01b |
+| R01B-SCROLL | run_f01_f22.sh | 2032 | manual | - | SC_MARK (proximity) | R01b |
 | R01B-SCROLL | run_f01_f22.sh | 2034 | asserting | - | SC_MARK (proximity) | R01b |
-| R01B-TAIL | run_f01_f22.sh | 2108 | manual | - | VFLN (proximity) | R01b |
-| R01B-TAIL | run_f01_f22.sh | 2110 | asserting | - | VFLN (proximity) | R01b |
-| R01B-TRUNC | run_f01_f22.sh | 2005 | manual | - | - | R01b |
-| R01B-TRUNC | run_f01_f22.sh | 2007 | asserting | - | - | R01b |
-| R01a | run_f01_f22.sh | 1629 | asserting | - | - | - |
-| R03-DELOPEN | r03_tab_rows.sh | 275 | asserting | - | - | - |
-| R03-DELOPEN-SAY | r03_tab_rows.sh | 283 | asserting | - | - | - |
-| R03-EXPAND | r03_tab_rows.sh | 240 | asserting | - | - | - |
-| R03-TABRENAME | r03_tab_rows.sh | 229 | asserting | - | - | - |
-| R04 | run_f01_f22.sh | 1654 | asserting | - | - | - |
-| R05-CLOSE | run_f01_f22.sh | 1216 | asserting | - | - | R05 |
-| R05-COPYMODE | run_f01_f22.sh | 1214 | asserting | - | - | R05 |
-| R05-CTRLC | run_f01_f22.sh | 1234 | control | - | - | R05 |
-| R05-CTRLC | run_f01_f22.sh | 1236 | manual | - | - | R05 |
-| R05-CTRLC | run_f01_f22.sh | 1256 | control | - | - | R05 |
-| R05-CTRLC | run_f01_f22.sh | 1258 | manual | - | - | R05 |
-| R05-CTRLC | run_f01_f22.sh | 1260 | control | - | - | R05 |
-| R05-SECOND | run_f01_f22.sh | 1210 | asserting | - | - | R05 |
-| R05-SEL | r05_copy_rows.sh | 122 | manual | - | - | - |
-| R05-SEL | r05_copy_rows.sh | 132 | asserting | - | - | - |
-| R05-SWITCH | run_f01_f22.sh | 1212 | asserting | - | - | R05 |
-| R06-CARET | caret_rows.sh | 1195 | manual | - | EP (proximity) | R06 |
-| R06-CARET | caret_rows.sh | 1198 | manual | - | EP (proximity) | R06 |
-| R06-CARET | caret_rows.sh | 1201 | manual | - | EP (proximity) | R06 |
-| R06-CARET | caret_rows.sh | 1228 | asserting | - | - | R06 |
-| R06-CARET-PANES | caret_rows.sh | 958 | manual | - | - | R06 |
-| R06-CARET-PANES | caret_rows.sh | 981 | manual | - | - | R06 |
-| R06-CARET-PANES | caret_rows.sh | 983 | asserting | - | - | R06 |
-| R06-CARET-PANES | caret_rows.sh | 985 | asserting | - | - | R06 |
-| R06-CARET-PANES-CTL | caret_rows.sh | 988 | control | - | - | R06 |
-| R06-CLOSE-PANE | caret_rows.sh | 1012 | manual | - | - | R06 |
-| R06-CLOSE-PANE | caret_rows.sh | 1014 | asserting | - | TC1 | R06 |
-| R06-CLOSE-PANE | caret_rows.sh | 1016 | asserting | - | TC1 | R06 |
-| R06-CURSOR | caret_rows.sh | 927 | manual | - | - | R06 |
-| R06-CURSOR | caret_rows.sh | 934 | asserting | - | - | R06 |
-| R06-CURSOR | caret_rows.sh | 936 | asserting | - | - | R06 |
-| R06-CURSOR-CTL | caret_rows.sh | 938 | control | - | - | R06 |
-| R06-FOCUS | r06_focus_rows.sh | 156 | manual | - | - | - |
-| R06-FOCUS | r06_focus_rows.sh | 159 | asserting | - | - | - |
-| R06-RESET-CTL | caret_rows.sh | 899 | control | - | EDZ (proximity; the row reads ANRROW) | R06 |
-| R06-ROTATE | caret_rows.sh | 1041 | manual | - | - | R06 |
-| R06-ROTATE | caret_rows.sh | 1043 | manual | - | - | R06 |
-| R06-ROTATE | caret_rows.sh | 1045 | asserting | - | - | R06 |
-| R06-ROTATE | caret_rows.sh | 1047 | asserting | - | - | R06 |
-| R06-ROTATE | caret_rows.sh | 1049 | asserting | - | - | R06 |
-| R06-ROTATE-CTL | caret_rows.sh | 1051 | control | - | - | R06 |
-| R06-SPLIT-MIRROR | caret_rows.sh | 882 | manual | - | - | R06 |
-| R06-SPLIT-MIRROR | caret_rows.sh | 884 | manual | - | - | R06 |
-| R06-SPLIT-MIRROR | caret_rows.sh | 886 | manual | - | EDZ | R06 |
-| R06-SPLIT-MIRROR | caret_rows.sh | 888 | manual | - | EDZ (proximity) | R06 |
-| R06-SPLIT-MIRROR | caret_rows.sh | 890 | manual | - | EDZ (proximity) | R06 |
-| R06-SPLIT-MIRROR | caret_rows.sh | 892 | manual | - | EDZ (proximity) | R06 |
-| R06-SPLIT-MIRROR | caret_rows.sh | 894 | asserting | - | EDZ (proximity; the row reads ANRROW) | R06 |
-| R06-SPLIT-MIRROR | caret_rows.sh | 896 | asserting | - | EDZ (proximity; the row reads ANRROW) | R06 |
-| R06-SPLIT-MIRROR-CTL | caret_rows.sh | 898 | control | - | EDZ (proximity; the row reads ANRROW) | R06 |
-| R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1196 | manual | - | - | R06 |
+| R01B-SCROLL | run_f01_f22.sh | 2036 | asserting | - | SC_MARK (proximity) | R01b |
+| R01B-TAIL | run_f01_f22.sh | 2110 | manual | - | VFLN (proximity) | R01b |
+| R01B-TAIL | run_f01_f22.sh | 2112 | asserting | - | VFLN (proximity) | R01b |
+| R01B-TRUNC | run_f01_f22.sh | 2007 | manual | - | - | R01b |
+| R01B-TRUNC | run_f01_f22.sh | 2009 | asserting | - | - | R01b |
+| R01a | run_f01_f22.sh | 1631 | asserting | - | - | - |
+| R03-DELOPEN | r03_tab_rows.sh | 276 | asserting | - | - | - |
+| R03-DELOPEN-SAY | r03_tab_rows.sh | 284 | asserting | - | - | - |
+| R03-EXPAND | r03_tab_rows.sh | 241 | asserting | - | - | - |
+| R03-TABRENAME | r03_tab_rows.sh | 230 | asserting | - | - | - |
+| R04 | run_f01_f22.sh | 1656 | asserting | - | - | - |
+| R05-CLOSE | run_f01_f22.sh | 1218 | asserting | - | - | R05 |
+| R05-COPYMODE | run_f01_f22.sh | 1216 | asserting | - | - | R05 |
+| R05-CTRLC | run_f01_f22.sh | 1236 | control | - | - | R05 |
+| R05-CTRLC | run_f01_f22.sh | 1238 | manual | - | - | R05 |
+| R05-CTRLC | run_f01_f22.sh | 1258 | control | - | - | R05 |
+| R05-CTRLC | run_f01_f22.sh | 1260 | manual | - | - | R05 |
+| R05-CTRLC | run_f01_f22.sh | 1262 | control | - | - | R05 |
+| R05-SECOND | run_f01_f22.sh | 1212 | asserting | - | - | R05 |
+| R05-SEL | r05_copy_rows.sh | 123 | manual | - | - | - |
+| R05-SEL | r05_copy_rows.sh | 133 | asserting | - | - | - |
+| R05-SWITCH | run_f01_f22.sh | 1214 | asserting | - | - | R05 |
+| R06-CARET | caret_rows.sh | 1196 | manual | - | EP (proximity) | R06 |
+| R06-CARET | caret_rows.sh | 1199 | manual | - | EP (proximity) | R06 |
+| R06-CARET | caret_rows.sh | 1202 | manual | - | EP (proximity) | R06 |
+| R06-CARET | caret_rows.sh | 1229 | asserting | - | - | R06 |
+| R06-CARET-PANES | caret_rows.sh | 959 | manual | - | - | R06 |
+| R06-CARET-PANES | caret_rows.sh | 982 | manual | - | - | R06 |
+| R06-CARET-PANES | caret_rows.sh | 984 | asserting | - | - | R06 |
+| R06-CARET-PANES | caret_rows.sh | 986 | asserting | - | - | R06 |
+| R06-CARET-PANES-CTL | caret_rows.sh | 989 | control | - | - | R06 |
+| R06-CLOSE-PANE | caret_rows.sh | 1013 | manual | - | - | R06 |
+| R06-CLOSE-PANE | caret_rows.sh | 1015 | asserting | - | TC1 | R06 |
+| R06-CLOSE-PANE | caret_rows.sh | 1017 | asserting | - | TC1 | R06 |
+| R06-CURSOR | caret_rows.sh | 928 | manual | - | - | R06 |
+| R06-CURSOR | caret_rows.sh | 935 | asserting | - | - | R06 |
+| R06-CURSOR | caret_rows.sh | 937 | asserting | - | - | R06 |
+| R06-CURSOR-CTL | caret_rows.sh | 939 | control | - | - | R06 |
+| R06-FOCUS | r06_focus_rows.sh | 157 | manual | - | - | - |
+| R06-FOCUS | r06_focus_rows.sh | 160 | asserting | - | - | - |
+| R06-RESET-CTL | caret_rows.sh | 900 | control | - | EDZ (proximity; the row reads ANRROW) | R06 |
+| R06-ROTATE | caret_rows.sh | 1042 | manual | - | - | R06 |
+| R06-ROTATE | caret_rows.sh | 1044 | manual | - | - | R06 |
+| R06-ROTATE | caret_rows.sh | 1046 | asserting | - | - | R06 |
+| R06-ROTATE | caret_rows.sh | 1048 | asserting | - | - | R06 |
+| R06-ROTATE | caret_rows.sh | 1050 | asserting | - | - | R06 |
+| R06-ROTATE-CTL | caret_rows.sh | 1052 | control | - | - | R06 |
+| R06-SPLIT-MIRROR | caret_rows.sh | 883 | manual | - | - | R06 |
+| R06-SPLIT-MIRROR | caret_rows.sh | 885 | manual | - | - | R06 |
+| R06-SPLIT-MIRROR | caret_rows.sh | 887 | manual | - | EDZ | R06 |
+| R06-SPLIT-MIRROR | caret_rows.sh | 889 | manual | - | EDZ (proximity) | R06 |
+| R06-SPLIT-MIRROR | caret_rows.sh | 891 | manual | - | EDZ (proximity) | R06 |
+| R06-SPLIT-MIRROR | caret_rows.sh | 893 | manual | - | EDZ (proximity) | R06 |
+| R06-SPLIT-MIRROR | caret_rows.sh | 895 | asserting | - | EDZ (proximity; the row reads ANRROW) | R06 |
+| R06-SPLIT-MIRROR | caret_rows.sh | 897 | asserting | - | EDZ (proximity; the row reads ANRROW) | R06 |
+| R06-SPLIT-MIRROR-CTL | caret_rows.sh | 899 | control | - | EDZ (proximity; the row reads ANRROW) | R06 |
 | R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1198 | manual | - | - | R06 |
 | R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1200 | manual | - | - | R06 |
-| R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1202 | asserting | - | - | R06 |
+| R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1202 | manual | - | - | R06 |
 | R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1204 | asserting | - | - | R06 |
-| R06-TERMINAL | caret_rows.sh | 1081 | asserting | - | - | R06 |
-| R06-TERMINAL | caret_rows.sh | 1096 | asserting | - | - | R06 |
-| R06-TERMINAL | caret_rows.sh | 1098 | manual | - | - | R06 |
-| R06-TERMINAL | caret_rows.sh | 1100 | asserting | - | - | R06 |
-| R06-TERMINAL | caret_rows.sh | 1106 | manual | - | - | R06 |
-| R06-TOGGLE-RAPID | caret_rows.sh | 1059 | manual | - | - | R06 |
-| R06-TOGGLE-RAPID | caret_rows.sh | 1061 | asserting | - | - | R06 |
-| R06-TOGGLE-RAPID | caret_rows.sh | 1063 | asserting | - | - | R06 |
-| R06-TOGGLE-RAPID | caret_rows.sh | 1065 | asserting | - | - | R06 |
-| R06-TYPE-AFTER-CLOSE | caret_rows.sh | 1251 | asserting | - | - | R06 |
-| R06-TYPE-AFTER-TOGGLE | caret_rows.sh | 1196 | manual | - | EP (proximity) | R06 |
-| R06-TYPE-AFTER-TOGGLE | caret_rows.sh | 1199 | manual | - | EP (proximity) | R06 |
-| R06-TYPE-AFTER-TOGGLE | caret_rows.sh | 1202 | manual | - | EP (proximity) | R06 |
-| R06-TYPE-AFTER-TOGGLE | caret_rows.sh | 1223 | asserting | - | - | R06 |
-| R06-TYPE-LEFT | caret_rows.sh | 1241 | manual | - | - | R06 |
-| R06-TYPE-LEFT | caret_rows.sh | 1243 | manual | - | - | R06 |
-| R06-TYPE-LEFT | caret_rows.sh | 1245 | asserting | - | - | R06 |
-| R06-TYPE-LEFT | caret_rows.sh | 1247 | asserting | - | - | R06 |
-| R06-TYPE-PANE-CTL | caret_rows.sh | 1249 | control | - | - | R06 |
-| R06-TYPE-RIGHT | caret_rows.sh | 1231 | manual | - | - | R06 |
-| R06-TYPE-RIGHT | caret_rows.sh | 1233 | manual | - | - | R06 |
-| R06-TYPE-RIGHT | caret_rows.sh | 1235 | asserting | - | - | R06 |
-| R06-TYPE-RIGHT | caret_rows.sh | 1237 | asserting | - | - | R06 |
-| R06-TYPED-CTL | caret_rows.sh | 900 | control | - | EDZ (proximity; the row reads ANRROW) | R06 |
-| R06-UNDO | caret_rows.sh | 999 | manual | - | - | R06 |
-| R06-UNDO | caret_rows.sh | 1001 | manual | - | - | R06 |
-| R06-UNDO | caret_rows.sh | 1003 | asserting | - | - | R06 |
-| R06-UNDO-CTL | caret_rows.sh | 1005 | control | - | - | R06 |
+| R06-SPLIT-MIRROR-TAB | run_f01_f22.sh | 1206 | asserting | - | - | R06 |
+| R06-TERMINAL | caret_rows.sh | 1082 | asserting | - | - | R06 |
+| R06-TERMINAL | caret_rows.sh | 1097 | asserting | - | - | R06 |
+| R06-TERMINAL | caret_rows.sh | 1099 | manual | - | - | R06 |
+| R06-TERMINAL | caret_rows.sh | 1101 | asserting | - | - | R06 |
+| R06-TERMINAL | caret_rows.sh | 1107 | manual | - | - | R06 |
+| R06-TOGGLE-RAPID | caret_rows.sh | 1060 | manual | - | - | R06 |
+| R06-TOGGLE-RAPID | caret_rows.sh | 1062 | asserting | - | - | R06 |
+| R06-TOGGLE-RAPID | caret_rows.sh | 1064 | asserting | - | - | R06 |
+| R06-TOGGLE-RAPID | caret_rows.sh | 1066 | asserting | - | - | R06 |
+| R06-TYPE-AFTER-CLOSE | caret_rows.sh | 1252 | asserting | - | - | R06 |
+| R06-TYPE-AFTER-TOGGLE | caret_rows.sh | 1197 | manual | - | EP (proximity) | R06 |
+| R06-TYPE-AFTER-TOGGLE | caret_rows.sh | 1200 | manual | - | EP (proximity) | R06 |
+| R06-TYPE-AFTER-TOGGLE | caret_rows.sh | 1203 | manual | - | EP (proximity) | R06 |
+| R06-TYPE-AFTER-TOGGLE | caret_rows.sh | 1224 | asserting | - | - | R06 |
+| R06-TYPE-LEFT | caret_rows.sh | 1242 | manual | - | - | R06 |
+| R06-TYPE-LEFT | caret_rows.sh | 1244 | manual | - | - | R06 |
+| R06-TYPE-LEFT | caret_rows.sh | 1246 | asserting | - | - | R06 |
+| R06-TYPE-LEFT | caret_rows.sh | 1248 | asserting | - | - | R06 |
+| R06-TYPE-PANE-CTL | caret_rows.sh | 1250 | control | - | - | R06 |
+| R06-TYPE-RIGHT | caret_rows.sh | 1232 | manual | - | - | R06 |
+| R06-TYPE-RIGHT | caret_rows.sh | 1234 | manual | - | - | R06 |
+| R06-TYPE-RIGHT | caret_rows.sh | 1236 | asserting | - | - | R06 |
+| R06-TYPE-RIGHT | caret_rows.sh | 1238 | asserting | - | - | R06 |
+| R06-TYPED-CTL | caret_rows.sh | 901 | control | - | EDZ (proximity; the row reads ANRROW) | R06 |
+| R06-UNDO | caret_rows.sh | 1000 | manual | - | - | R06 |
+| R06-UNDO | caret_rows.sh | 1002 | manual | - | - | R06 |
+| R06-UNDO | caret_rows.sh | 1004 | asserting | - | - | R06 |
+| R06-UNDO-CTL | caret_rows.sh | 1006 | control | - | - | R06 |
 | R07-BACKSPACE | r07_rows.sh | 90 | asserting | - | - | R07 |
 | R07-CTRL-D | r07_rows.sh | 100 | control | - | - | R07 |
 | R07-CTRL-D-UNDO | r07_rows.sh | 102 | control | - | - | R07 |
 | R07-ESC | r07_rows.sh | 97 | asserting | - | - | R07 |
 | R07-MULTI-TYPE | r07_rows.sh | 85 | asserting | - | - | R07 |
 | R07-MULTI-UNDO | r07_rows.sh | 87 | asserting | - | - | R07 |
-| R08-CTRLK-SHELL | run_f01_f22.sh | 2360 | control | - | - | R08 |
-| R08-KEYBINDINGS | run_f01_f22.sh | 2364 | asserting | - | - | R08 |
-| R08-KEYBINDINGS-PRE | run_f01_f22.sh | 2369 | asserting | - | - | R08 |
-| R08-REMOVE-DEFAULT | run_f01_f22.sh | 2382 | asserting | - | R8NB | R08 |
-| R08-REMOVE-DEFAULT | run_f01_f22.sh | 2384 | manual | - | R8NB (proximity) | R08 |
-| R08-RESTORED | run_f01_f22.sh | 2393 | asserting | - | R8RB | R08 |
-| R08-RESTORED | run_f01_f22.sh | 2395 | manual | - | R8RB (proximity) | R08 |
-| R08-USER-BINDING | run_f01_f22.sh | 2371 | asserting | - | - | R08 |
-| R09-BYTES-CRLF | replace_bytes_rows.sh | 115 | manual | - | - | R09 |
-| R09-BYTES-CRLF | replace_bytes_rows.sh | 190 | asserting | - | A0 (proximity) | R09 |
-| R09-CASE | replace_bytes_rows.sh | 118 | manual | - | - | R09 |
-| R09-CASE | replace_bytes_rows.sh | 231 | asserting | - | - | R09 |
-| R09-MULTI | replace_bytes_rows.sh | 117 | manual | - | - | R09 |
-| R09-MULTI | replace_bytes_rows.sh | 213 | asserting | - | - | R09 |
-| R09-NOMATCH | replace_bytes_rows.sh | 116 | manual | - | - | R09 |
-| R09-NOMATCH | replace_bytes_rows.sh | 200 | asserting | - | A0 (proximity) | R09 |
-| R09-REPLACE | run_f01_f22.sh | 2351 | asserting | - | - | R09 |
-| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 121 | manual | - | - | R09 |
-| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 343 | manual | - | - | R09 |
-| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 345 | asserting | - | B0 | R09 |
-| R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 122 | manual | - | - | R09 |
-| R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 175 | manual | - | C2 (proximity) | R09 |
-| R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 177 | asserting | - | A0 | R09 |
-| R09-REPLACE-FROM-SEL | replace_bytes_rows.sh | 119 | manual | - | - | R09 |
-| R09-REPLACE-FROM-SEL | replace_bytes_rows.sh | 149 | asserting | - | C0 | R09 |
-| R09-REPLACE-FROM-SEL-CONTROL | replace_bytes_rows.sh | 120 | manual | - | - | R09 |
-| R09-REPLACE-FROM-SEL-CONTROL | replace_bytes_rows.sh | 158 | asserting | - | C2 | R09 |
-| R09-SKIP-NAMED | replace_bytes_rows.sh | 123 | manual | - | - | R09 |
-| R09-SKIP-NAMED | replace_bytes_rows.sh | 302 | manual | - | - | R09 |
-| R09-SKIP-NAMED | replace_bytes_rows.sh | 304 | asserting | - | K0 | R09 |
-| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 124 | manual | - | - | R09 |
-| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 311 | manual | - | K0 (proximity) | R09 |
-| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 313 | asserting | - | K0 (proximity) | R09 |
-| R09-UNDO | run_f01_f22.sh | 2353 | asserting | - | - | R09 |
-| R09-UNDO-STACK | replace_bytes_rows.sh | 125 | manual | - | - | R09 |
-| R09-UNDO-STACK | replace_bytes_rows.sh | 253 | manual | - | - | R09 |
-| R09-UNDO-STACK | replace_bytes_rows.sh | 262 | asserting | - | - | R09 |
-| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 126 | manual | - | - | R09 |
-| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 254 | manual | - | - | R09 |
-| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 271 | asserting | - | - | R09 |
-| R11A-CTL-PALETTE | r11a_hunk_rows.sh | 523 | control | - | - | R11 |
-| R11A-CTL-PALETTE | r11a_hunk_rows.sh | 532 | manual | - | - | R11 |
-| R11A-CTL-PANEL | r11a_hunk_rows.sh | 340 | manual | - | - | R11 |
-| R11A-CTL-PANEL | r11a_hunk_rows.sh | 386 | control | - | - | R11 |
-| R11A-CTL-PANEL | r11a_hunk_rows.sh | 395 | manual | - | - | R11 |
-| R11A-DISCARD | r11a_hunk_rows.sh | 422 | manual | - | - | R11 |
-| R11A-DISCARD | r11a_hunk_rows.sh | 438 | manual | - | - | R11 |
-| R11A-DISCARD | r11a_hunk_rows.sh | 445 | asserting | - | - | R11 |
-| R11A-KEY | r11a_hunk_rows.sh | 234 | asserting | - | - | R11 |
-| R11A-NEW-CTL | r11a_newfile_rows.sh | 307 | control | - | - | R11 |
-| R11A-NEW-CTL | r11a_newfile_rows.sh | 311 | manual | - | - | R11 |
-| R11A-NEW-DISCARD | r11a_newfile_rows.sh | 286 | asserting | - | - | R11 |
-| R11A-NEW-DISCARD | r11a_newfile_rows.sh | 291 | manual | - | - | R11 |
-| R11A-NEW-KEY | r11a_newfile_rows.sh | 163 | asserting | - | - | R11 |
-| R11A-NEW-LIST | r11a_newfile_rows.sh | 274 | asserting | - | - | R11 |
-| R11A-NEW-REOPEN | r11a_newfile_rows.sh | 258 | asserting | - | - | R11 |
-| R11A-NEW-REOPEN | r11a_newfile_rows.sh | 262 | manual | - | - | R11 |
-| R11A-NEW-SSH | r11a_newfile_rows.sh | 166 | asserting | - | - | R11 |
-| R11A-NEW-STAGE | r11a_newfile_rows.sh | 243 | asserting | - | - | R11 |
-| R11A-NEW-STAGE | r11a_newfile_rows.sh | 247 | manual | - | - | R11 |
-| R11A-NEW-START | r11a_newfile_rows.sh | 158 | asserting | - | - | R11 |
-| R11A-PALETTE | r11a_hunk_rows.sh | 479 | manual | - | - | R11 |
-| R11A-PALETTE | r11a_hunk_rows.sh | 520 | asserting | - | - | R11 |
-| R11A-PALETTE | r11a_hunk_rows.sh | 530 | manual | - | - | R11 |
-| R11A-PANEL | r11a_hunk_rows.sh | 338 | manual | - | - | R11 |
-| R11A-PANEL | r11a_hunk_rows.sh | 384 | asserting | - | - | R11 |
-| R11A-PANEL | r11a_hunk_rows.sh | 393 | manual | - | - | R11 |
-| R11A-PART-CTL | r11a_partial_rows.sh | 292 | control | - | - | R11 |
-| R11A-PART-CTL | r11a_partial_rows.sh | 296 | manual | - | - | R11 |
-| R11A-PART-KEY | r11a_partial_rows.sh | 193 | asserting | - | - | R11 |
-| R11A-PART-MODE | r11a_partial_rows.sh | 256 | asserting | - | - | R11 |
-| R11A-PART-MODE | r11a_partial_rows.sh | 260 | manual | - | - | R11 |
-| R11A-PART-NEW | r11a_partial_rows.sh | 273 | asserting | - | - | R11 |
-| R11A-PART-NEW | r11a_partial_rows.sh | 277 | manual | - | - | R11 |
-| R11A-PART-SSH | r11a_partial_rows.sh | 196 | asserting | - | - | R11 |
-| R11A-PART-STAGE | r11a_partial_rows.sh | 235 | asserting | - | - | R11 |
-| R11A-PART-STAGE | r11a_partial_rows.sh | 239 | manual | - | - | R11 |
-| R11A-PART-START | r11a_partial_rows.sh | 188 | asserting | - | - | R11 |
-| R11A-SSH | r11a_hunk_rows.sh | 239 | asserting | - | - | R11 |
-| R12-COMP | r12_rows.sh | 395 | asserting | - | F1 (proximity) | R12 |
-| R12-DEF | r12_rows.sh | 368 | asserting | - | - | R12 |
-| R12-DIAG | r12_rows.sh | 348 | asserting | - | R_CALL (proximity) | R12 |
-| R12-FORMAT | r12_rows.sh | 382 | asserting | - | F1 | R12 |
-| R12-GO-DEF | r12_rows.sh | 418 | asserting | - | - | R12 |
-| R12-GO-DIAG | r12_rows.sh | 410 | asserting | - | - | R12 |
-| R12-HOVER | r12_rows.sh | 360 | asserting | - | R_CALL (proximity) | R12 |
+| R08-CTRLK-SHELL | run_f01_f22.sh | 2362 | control | - | - | R08 |
+| R08-KEYBINDINGS | run_f01_f22.sh | 2366 | asserting | - | - | R08 |
+| R08-KEYBINDINGS-PRE | run_f01_f22.sh | 2371 | asserting | - | - | R08 |
+| R08-REMOVE-DEFAULT | run_f01_f22.sh | 2384 | asserting | - | R8NB | R08 |
+| R08-REMOVE-DEFAULT | run_f01_f22.sh | 2386 | manual | - | R8NB (proximity) | R08 |
+| R08-RESTORED | run_f01_f22.sh | 2395 | asserting | - | R8RB | R08 |
+| R08-RESTORED | run_f01_f22.sh | 2397 | manual | - | R8RB (proximity) | R08 |
+| R08-USER-BINDING | run_f01_f22.sh | 2373 | asserting | - | - | R08 |
+| R09-BYTES-CRLF | replace_bytes_rows.sh | 116 | manual | - | - | R09 |
+| R09-BYTES-CRLF | replace_bytes_rows.sh | 191 | asserting | - | A0 (proximity) | R09 |
+| R09-CASE | replace_bytes_rows.sh | 119 | manual | - | - | R09 |
+| R09-CASE | replace_bytes_rows.sh | 232 | asserting | - | - | R09 |
+| R09-MULTI | replace_bytes_rows.sh | 118 | manual | - | - | R09 |
+| R09-MULTI | replace_bytes_rows.sh | 214 | asserting | - | - | R09 |
+| R09-NOMATCH | replace_bytes_rows.sh | 117 | manual | - | - | R09 |
+| R09-NOMATCH | replace_bytes_rows.sh | 201 | asserting | - | A0 (proximity) | R09 |
+| R09-REPLACE | run_f01_f22.sh | 2353 | asserting | - | - | R09 |
+| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 122 | manual | - | - | R09 |
+| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 344 | manual | - | - | R09 |
+| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 346 | asserting | - | B0 | R09 |
+| R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 123 | manual | - | - | R09 |
+| R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 176 | manual | - | C2 (proximity) | R09 |
+| R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 178 | asserting | - | A0 | R09 |
+| R09-REPLACE-FROM-SEL | replace_bytes_rows.sh | 120 | manual | - | - | R09 |
+| R09-REPLACE-FROM-SEL | replace_bytes_rows.sh | 150 | asserting | - | C0 | R09 |
+| R09-REPLACE-FROM-SEL-CONTROL | replace_bytes_rows.sh | 121 | manual | - | - | R09 |
+| R09-REPLACE-FROM-SEL-CONTROL | replace_bytes_rows.sh | 159 | asserting | - | C2 | R09 |
+| R09-SKIP-NAMED | replace_bytes_rows.sh | 124 | manual | - | - | R09 |
+| R09-SKIP-NAMED | replace_bytes_rows.sh | 303 | manual | - | - | R09 |
+| R09-SKIP-NAMED | replace_bytes_rows.sh | 305 | asserting | - | K0 | R09 |
+| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 125 | manual | - | - | R09 |
+| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 312 | manual | - | K0 (proximity) | R09 |
+| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 314 | asserting | - | K0 (proximity) | R09 |
+| R09-UNDO | run_f01_f22.sh | 2355 | asserting | - | - | R09 |
+| R09-UNDO-STACK | replace_bytes_rows.sh | 126 | manual | - | - | R09 |
+| R09-UNDO-STACK | replace_bytes_rows.sh | 254 | manual | - | - | R09 |
+| R09-UNDO-STACK | replace_bytes_rows.sh | 263 | asserting | - | - | R09 |
+| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 127 | manual | - | - | R09 |
+| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 255 | manual | - | - | R09 |
+| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 272 | asserting | - | - | R09 |
+| R11A-CTL-PALETTE | r11a_hunk_rows.sh | 524 | control | - | - | R11 |
+| R11A-CTL-PALETTE | r11a_hunk_rows.sh | 533 | manual | - | - | R11 |
+| R11A-CTL-PANEL | r11a_hunk_rows.sh | 341 | manual | - | - | R11 |
+| R11A-CTL-PANEL | r11a_hunk_rows.sh | 387 | control | - | - | R11 |
+| R11A-CTL-PANEL | r11a_hunk_rows.sh | 396 | manual | - | - | R11 |
+| R11A-DISCARD | r11a_hunk_rows.sh | 423 | manual | - | - | R11 |
+| R11A-DISCARD | r11a_hunk_rows.sh | 439 | manual | - | - | R11 |
+| R11A-DISCARD | r11a_hunk_rows.sh | 446 | asserting | - | - | R11 |
+| R11A-KEY | r11a_hunk_rows.sh | 235 | asserting | - | - | R11 |
+| R11A-NEW-CTL | r11a_newfile_rows.sh | 308 | control | - | - | R11 |
+| R11A-NEW-CTL | r11a_newfile_rows.sh | 312 | manual | - | - | R11 |
+| R11A-NEW-DISCARD | r11a_newfile_rows.sh | 287 | asserting | - | - | R11 |
+| R11A-NEW-DISCARD | r11a_newfile_rows.sh | 292 | manual | - | - | R11 |
+| R11A-NEW-KEY | r11a_newfile_rows.sh | 164 | asserting | - | - | R11 |
+| R11A-NEW-LIST | r11a_newfile_rows.sh | 275 | asserting | - | - | R11 |
+| R11A-NEW-REOPEN | r11a_newfile_rows.sh | 259 | asserting | - | - | R11 |
+| R11A-NEW-REOPEN | r11a_newfile_rows.sh | 263 | manual | - | - | R11 |
+| R11A-NEW-SSH | r11a_newfile_rows.sh | 167 | asserting | - | - | R11 |
+| R11A-NEW-STAGE | r11a_newfile_rows.sh | 244 | asserting | - | - | R11 |
+| R11A-NEW-STAGE | r11a_newfile_rows.sh | 248 | manual | - | - | R11 |
+| R11A-NEW-START | r11a_newfile_rows.sh | 159 | asserting | - | - | R11 |
+| R11A-PALETTE | r11a_hunk_rows.sh | 480 | manual | - | - | R11 |
+| R11A-PALETTE | r11a_hunk_rows.sh | 521 | asserting | - | - | R11 |
+| R11A-PALETTE | r11a_hunk_rows.sh | 531 | manual | - | - | R11 |
+| R11A-PANEL | r11a_hunk_rows.sh | 339 | manual | - | - | R11 |
+| R11A-PANEL | r11a_hunk_rows.sh | 385 | asserting | - | - | R11 |
+| R11A-PANEL | r11a_hunk_rows.sh | 394 | manual | - | - | R11 |
+| R11A-PART-CTL | r11a_partial_rows.sh | 293 | control | - | - | R11 |
+| R11A-PART-CTL | r11a_partial_rows.sh | 297 | manual | - | - | R11 |
+| R11A-PART-KEY | r11a_partial_rows.sh | 194 | asserting | - | - | R11 |
+| R11A-PART-MODE | r11a_partial_rows.sh | 257 | asserting | - | - | R11 |
+| R11A-PART-MODE | r11a_partial_rows.sh | 261 | manual | - | - | R11 |
+| R11A-PART-NEW | r11a_partial_rows.sh | 274 | asserting | - | - | R11 |
+| R11A-PART-NEW | r11a_partial_rows.sh | 278 | manual | - | - | R11 |
+| R11A-PART-SSH | r11a_partial_rows.sh | 197 | asserting | - | - | R11 |
+| R11A-PART-STAGE | r11a_partial_rows.sh | 236 | asserting | - | - | R11 |
+| R11A-PART-STAGE | r11a_partial_rows.sh | 240 | manual | - | - | R11 |
+| R11A-PART-START | r11a_partial_rows.sh | 189 | asserting | - | - | R11 |
+| R11A-SSH | r11a_hunk_rows.sh | 240 | asserting | - | - | R11 |
+| R12-COMP | r12_rows.sh | 396 | asserting | - | F1 (proximity) | R12 |
+| R12-DEF | r12_rows.sh | 369 | asserting | - | - | R12 |
+| R12-DIAG | r12_rows.sh | 349 | asserting | - | R_CALL (proximity) | R12 |
+| R12-FORMAT | r12_rows.sh | 383 | asserting | - | F1 | R12 |
+| R12-GO-DEF | r12_rows.sh | 419 | asserting | - | - | R12 |
+| R12-GO-DIAG | r12_rows.sh | 411 | asserting | - | - | R12 |
+| R12-HOVER | r12_rows.sh | 361 | asserting | - | R_CALL (proximity) | R12 |
 | R12-KT-CTL | r12_kotlin_rows.sh | 135 | control | - | - | R12 |
 | R12-KT-CTL | r12_kotlin_rows.sh | 137 | control | - | - | R12 |
 | R12-KT-DEF | r12_kotlin_rows.sh | 228 | manual | - | - | R12 |
@@ -1470,67 +1470,67 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R12-KT-PRE | r12_kotlin_rows.sh | 182 | asserting | - | - | R12 |
 | R12-KT-PRE | r12_kotlin_rows.sh | 200 | manual | - | - | R12 |
 | R12-KT-PRE | r12_kotlin_rows.sh | 203 | asserting | - | - | R12 |
-| R12-OUTLINE | r12_rows.sh | 320 | asserting | - | - | R12 |
-| R12-RENAME | r12_rows.sh | 336 | asserting | - | R_CALL | R12 |
-| R12INSTALL | r12_rows.sh | 302 | asserting | - | - | R12 |
-| R12PRE | r12_rows.sh | 301 | asserting | - | - | R12 |
-| R15-FIXTURE | tablet_rows.sh | 124 | asserting | - | - | R15 |
-| R15-LAYOUT-LINE | tablet_rows.sh | 165 | asserting | - | ANY | R15 |
-| R15MENU-411-OVERFLOW | tablet_rows.sh | 236 | asserting | - | OFF | R15 |
-| R15MENU-411-VIS | tablet_rows.sh | 237 | manual | - | OFF | R15 |
-| R15MENU-LAND-ROW | tablet_rows.sh | 219 | asserting | - | CW | R15 |
-| R15MENU-LAND-VIS | tablet_rows.sh | 220 | manual | - | CW | R15 |
-| R15SHORT-ALIVE | tablet_rows.sh | 191 | asserting | - | - | R15 |
-| R15SHORT-LAYOUT | tablet_rows.sh | 192 | manual | - | - | R15 |
-| R15SHORT-LINE | tablet_rows.sh | 189 | asserting | - | ANY | R15 |
-| R15SHORT-SPLIT | tablet_rows.sh | 190 | asserting | - | - | R15 |
-| R15TAB-ALIVE | tablet_rows.sh | 168 | asserting | - | ANY | R15 |
-| R15TAB-DOCK | tablet_rows.sh | 166 | asserting | - | ANY | R15 |
-| R15TAB-LAYOUT | tablet_rows.sh | 169 | manual | - | ANY | R15 |
-| R15TAB-RESTORE | tablet_rows.sh | 227 | asserting | - | CW | R15 |
-| R15TAB-SPLIT | tablet_rows.sh | 167 | asserting | - | ANY | R15 |
-| R15a-ARABIC-CARET | r15a_rows.sh | 132 | asserting | - | - | R15 |
-| R15a-ARABIC-WRAP | r15a_rows.sh | 129 | asserting | - | - | R15 |
-| R15a-BACK | r15a_rows.sh | 122 | manual | - | - | R15 |
-| R15a-COLD | r15a_rows.sh | 107 | asserting | - | - | R15 |
-| R15a-PYSTATUS | r15a_rows.sh | 119 | asserting | - | - | R15 |
-| R15a-REOPEN | r15a_rows.sh | 115 | asserting | - | - | R15 |
-| R15a-SPLIT | r15a_rows.sh | 152 | asserting | - | - | R15 |
-| R15a-VIEW-FILE | r15a_rows.sh | 101 | asserting | - | - | R15 |
-| R15a-VIEW-TEXT | r15a_rows.sh | 99 | asserting | - | - | R15 |
-| R15a-WARM | r15a_rows.sh | 111 | asserting | - | - | R15 |
-| R15a-WIDTH | r15a_rows.sh | 140 | asserting | - | - | R15 |
-| R16a-COLD-MEDIAN | r16_rows.sh | 123 | asserting | - | - | R16 |
-| R16a-COLD-STATUSBAR | r16_rows.sh | 127 | asserting | - | - | R16 |
-| R16a-QUICKOPEN | r16_rows.sh | 195 | asserting | - | HIT | CONFLICT: F03 and R16 |
-| R16a-QUICKOPEN-100 | r16_rows.sh | 252 | manual | - | - | R16 |
-| R16a-QUICKOPEN-1S | r16_rows.sh | 241 | manual | - | - | CONFLICT: F03 and R16 |
-| R16a-QUICKOPEN-1S | r16_rows.sh | 244 | asserting | - | - | CONFLICT: F03 and R16 |
-| R16a-QUICKOPEN-1S-CTL | r16_rows.sh | 248 | control | - | - | CONFLICT: F03 and R16 |
-| R16a-QUICKOPEN-CTL | r16_rows.sh | 196 | control | - | HIT | R16 |
-| R16a-SOAK | r16_rows.sh | 348 | asserting | - | P0 | R16 |
-| R16a-THEME-CYCLE | r16_rows.sh | 319 | manual | - | - | R16 |
-| R16a-THEME-CYCLE | r16_rows.sh | 321 | asserting | - | - | R16 |
-| R16a-THEME-SURVIVE | r16_rows.sh | 328 | manual | - | - | R16 |
-| R16a-THEME-SURVIVE | r16_rows.sh | 330 | asserting | - | - | R16 |
-| R16a-THEME-SURVIVE | r16_rows.sh | 332 | asserting | - | - | R16 |
-| R16a-THEME-SURVIVE | r16_rows.sh | 334 | asserting | - | - | R16 |
-| R16a-TREE-5000 | r16_rows.sh | 167 | manual | - | - | R16 |
-| R16a-TREE-5000 | r16_rows.sh | 169 | asserting | - | - | R16 |
-| R16a-TREE-5000-CTL | r16_rows.sh | 171 | control | - | - | R16 |
-| R16a-TREE-SCROLL | r16_rows.sh | 298 | manual | - | - | R16 |
-| R16a-TREE-SCROLL | r16_rows.sh | 300 | asserting | - | - | R16 |
-| R16a-TREE-SCROLL | r16_rows.sh | 303 | asserting | - | - | R16 |
-| R16a-TREE-SCROLL-CTL | r16_rows.sh | 305 | control | - | - | R16 |
-| RCLOSE-ARM | reopen_rows.sh | 146 | manual | - | - | F01 |
-| RCLOSE-ARM | reopen_rows.sh | 166 | asserting | - | - | F01 |
-| RCLOSE-CLEAN | reopen_rows.sh | 209 | manual | - | - | F01 |
-| RCLOSE-CLEAN | reopen_rows.sh | 219 | asserting | - | - | F01 |
-| RCLOSE-DIRTY | reopen_rows.sh | 181 | manual | - | - | F01 |
-| RCLOSE-DIRTY | reopen_rows.sh | 184 | manual | - | - | F01 |
-| RCLOSE-DIRTY | reopen_rows.sh | 199 | asserting | - | - | F01 |
-| RCLOSE-EMPTY | reopen_rows.sh | 230 | manual | - | - | F01 |
-| RCLOSE-EMPTY | reopen_rows.sh | 238 | asserting | - | - | F01 |
+| R12-OUTLINE | r12_rows.sh | 321 | asserting | - | - | R12 |
+| R12-RENAME | r12_rows.sh | 337 | asserting | - | R_CALL | R12 |
+| R12INSTALL | r12_rows.sh | 303 | asserting | - | - | R12 |
+| R12PRE | r12_rows.sh | 302 | asserting | - | - | R12 |
+| R15-FIXTURE | tablet_rows.sh | 125 | asserting | - | - | R15 |
+| R15-LAYOUT-LINE | tablet_rows.sh | 166 | asserting | - | ANY | R15 |
+| R15MENU-411-OVERFLOW | tablet_rows.sh | 237 | asserting | - | OFF | R15 |
+| R15MENU-411-VIS | tablet_rows.sh | 238 | manual | - | OFF | R15 |
+| R15MENU-LAND-ROW | tablet_rows.sh | 220 | asserting | - | CW | R15 |
+| R15MENU-LAND-VIS | tablet_rows.sh | 221 | manual | - | CW | R15 |
+| R15SHORT-ALIVE | tablet_rows.sh | 192 | asserting | - | - | R15 |
+| R15SHORT-LAYOUT | tablet_rows.sh | 193 | manual | - | - | R15 |
+| R15SHORT-LINE | tablet_rows.sh | 190 | asserting | - | ANY | R15 |
+| R15SHORT-SPLIT | tablet_rows.sh | 191 | asserting | - | - | R15 |
+| R15TAB-ALIVE | tablet_rows.sh | 169 | asserting | - | ANY | R15 |
+| R15TAB-DOCK | tablet_rows.sh | 167 | asserting | - | ANY | R15 |
+| R15TAB-LAYOUT | tablet_rows.sh | 170 | manual | - | ANY | R15 |
+| R15TAB-RESTORE | tablet_rows.sh | 228 | asserting | - | CW | R15 |
+| R15TAB-SPLIT | tablet_rows.sh | 168 | asserting | - | ANY | R15 |
+| R15a-ARABIC-CARET | r15a_rows.sh | 133 | asserting | - | - | R15 |
+| R15a-ARABIC-WRAP | r15a_rows.sh | 130 | asserting | - | - | R15 |
+| R15a-BACK | r15a_rows.sh | 123 | manual | - | - | R15 |
+| R15a-COLD | r15a_rows.sh | 108 | asserting | - | - | R15 |
+| R15a-PYSTATUS | r15a_rows.sh | 120 | asserting | - | - | R15 |
+| R15a-REOPEN | r15a_rows.sh | 116 | asserting | - | - | R15 |
+| R15a-SPLIT | r15a_rows.sh | 153 | asserting | - | - | R15 |
+| R15a-VIEW-FILE | r15a_rows.sh | 102 | asserting | - | - | R15 |
+| R15a-VIEW-TEXT | r15a_rows.sh | 100 | asserting | - | - | R15 |
+| R15a-WARM | r15a_rows.sh | 112 | asserting | - | - | R15 |
+| R15a-WIDTH | r15a_rows.sh | 141 | asserting | - | - | R15 |
+| R16a-COLD-MEDIAN | r16_rows.sh | 124 | asserting | - | - | R16 |
+| R16a-COLD-STATUSBAR | r16_rows.sh | 128 | asserting | - | - | R16 |
+| R16a-QUICKOPEN | r16_rows.sh | 196 | asserting | - | HIT | CONFLICT: F03 and R16 |
+| R16a-QUICKOPEN-100 | r16_rows.sh | 253 | manual | - | - | R16 |
+| R16a-QUICKOPEN-1S | r16_rows.sh | 242 | manual | - | - | CONFLICT: F03 and R16 |
+| R16a-QUICKOPEN-1S | r16_rows.sh | 245 | asserting | - | - | CONFLICT: F03 and R16 |
+| R16a-QUICKOPEN-1S-CTL | r16_rows.sh | 249 | control | - | - | CONFLICT: F03 and R16 |
+| R16a-QUICKOPEN-CTL | r16_rows.sh | 197 | control | - | HIT | R16 |
+| R16a-SOAK | r16_rows.sh | 349 | asserting | - | P0 | R16 |
+| R16a-THEME-CYCLE | r16_rows.sh | 320 | manual | - | - | R16 |
+| R16a-THEME-CYCLE | r16_rows.sh | 322 | asserting | - | - | R16 |
+| R16a-THEME-SURVIVE | r16_rows.sh | 329 | manual | - | - | R16 |
+| R16a-THEME-SURVIVE | r16_rows.sh | 331 | asserting | - | - | R16 |
+| R16a-THEME-SURVIVE | r16_rows.sh | 333 | asserting | - | - | R16 |
+| R16a-THEME-SURVIVE | r16_rows.sh | 335 | asserting | - | - | R16 |
+| R16a-TREE-5000 | r16_rows.sh | 168 | manual | - | - | R16 |
+| R16a-TREE-5000 | r16_rows.sh | 170 | asserting | - | - | R16 |
+| R16a-TREE-5000-CTL | r16_rows.sh | 172 | control | - | - | R16 |
+| R16a-TREE-SCROLL | r16_rows.sh | 299 | manual | - | - | R16 |
+| R16a-TREE-SCROLL | r16_rows.sh | 301 | asserting | - | - | R16 |
+| R16a-TREE-SCROLL | r16_rows.sh | 304 | asserting | - | - | R16 |
+| R16a-TREE-SCROLL-CTL | r16_rows.sh | 306 | control | - | - | R16 |
+| RCLOSE-ARM | reopen_rows.sh | 147 | manual | - | - | F01 |
+| RCLOSE-ARM | reopen_rows.sh | 167 | asserting | - | - | F01 |
+| RCLOSE-CLEAN | reopen_rows.sh | 210 | manual | - | - | F01 |
+| RCLOSE-CLEAN | reopen_rows.sh | 220 | asserting | - | - | F01 |
+| RCLOSE-DIRTY | reopen_rows.sh | 182 | manual | - | - | F01 |
+| RCLOSE-DIRTY | reopen_rows.sh | 185 | manual | - | - | F01 |
+| RCLOSE-DIRTY | reopen_rows.sh | 200 | asserting | - | - | F01 |
+| RCLOSE-EMPTY | reopen_rows.sh | 231 | manual | - | - | F01 |
+| RCLOSE-EMPTY | reopen_rows.sh | 239 | asserting | - | - | F01 |
 | RD-DIRTY | subfolder_restart_dirty.sh | 245 | manual | - | - | R18 |
 | RD-DIRTY | subfolder_restart_dirty.sh | 420 | asserting | - | LAYOUT_N | R18 |
 | RD-RESTART | subfolder_restart_dirty.sh | 244 | manual | - | - | R18 |
@@ -1563,115 +1563,115 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | REVERT-OPEN | revert_rows.sh | 169 | asserting | - | - | F01 |
 | REVERT-REFUSE | revert_rows.sh | 221 | manual | - | - | F01 |
 | REVERT-REFUSE | revert_rows.sh | 227 | asserting | - | - | F01 |
-| ROWHEIGHT | diff_frames.sh | 326 | asserting | - | - | F12 |
-| RT-MC | split_rows.sh | 219 | asserting | - | - | R07 |
-| RT-MC-LTR | split_rows.sh | 229 | asserting | - | - | R07 |
-| RT5 | qa_features.sh | 163 | asserting | - | - | - |
-| RT6 | qa_features.sh | 166 | asserting | - | - | - |
+| ROWHEIGHT | diff_frames.sh | 327 | asserting | - | - | F12 |
+| RT-MC | split_rows.sh | 220 | asserting | - | - | R07 |
+| RT-MC-LTR | split_rows.sh | 230 | asserting | - | - | R07 |
+| RT5 | qa_features.sh | 164 | asserting | - | - | - |
+| RT6 | qa_features.sh | 167 | asserting | - | - | - |
 | SA2-NOOP | save_all_rows.sh | 180 | asserting | - | NAMED (proximity) | F19 |
 | SA2-OPEN | save_all_rows.sh | 132 | manual | - | - | F19 |
 | SA2-OPEN | save_all_rows.sh | 137 | manual | - | - | F19 |
 | SA2-OPEN | save_all_rows.sh | 143 | asserting | - | - | F19 |
 | SA2-SAVES-ALL | save_all_rows.sh | 156 | asserting | - | - | F19 |
 | SA2-SKIPS-UNTITLED | save_all_rows.sh | 170 | asserting | - | - | F19 |
-| SB1 | qa_touch.sh | 1179 | asserting | - | AB3R (proximity) | F03 |
-| SB1 | qa_touch.sh | 1181 | manual | - | - | F03 |
-| SB2 | qa_touch.sh | 1188 | asserting | - | SB1H | F03 |
-| SB2 | qa_touch.sh | 1190 | manual | - | SB1H (proximity) | F03 |
+| SB1 | qa_touch.sh | 1180 | asserting | - | AB3R (proximity) | F03 |
+| SB1 | qa_touch.sh | 1182 | manual | - | - | F03 |
+| SB2 | qa_touch.sh | 1189 | asserting | - | SB1H | F03 |
+| SB2 | qa_touch.sh | 1191 | manual | - | SB1H (proximity) | F03 |
 | SESSION-SAME | term_cwd_identity.sh | 236 | asserting | - | - | F06 |
-| SET1 | qa_touch.sh | 990 | asserting | - | NAV2NODES (proximity) | UX1 |
-| SET2 | qa_touch.sh | 995 | asserting | - | - | UX1 |
-| SET3 | qa_touch.sh | 1002 | asserting | - | - | - |
-| SET3 | qa_touch.sh | 1004 | manual | - | - | - |
-| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 680 | manual | - | NZQ (proximity) | F17b |
-| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 682 | asserting | - | NZQ (proximity) | F17b |
-| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 684 | asserting | - | NZQ (proximity) | F17b |
-| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 686 | asserting | - | NZQ (proximity) | F17b |
-| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 688 | manual | - | NZQ (proximity) | F17b |
-| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 690 | manual | - | NZQ (proximity) | F17b |
-| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 692 | asserting | - | NZQ (proximity) | F17b |
-| SETTINGS-FOCUS-NOKB-CTL | stack_restore_rows.sh | 698 | control | - | NZQ (proximity) | F17b |
-| SETTINGS-FOCUS-PANEL | stack_restore_rows.sh | 546 | manual | - | PZQ (proximity) | F17b |
-| SETTINGS-FOCUS-PANEL | stack_restore_rows.sh | 548 | asserting | - | PZQ (proximity) | F17b |
-| SETTINGS-FOCUS-RESTORE-CTL | stack_restore_rows.sh | 553 | control | - | PZQ (proximity) | F17b |
-| SETTINGS-FOCUS-TREE | stack_restore_rows.sh | 498 | manual | - | ZQT (proximity) | F17b |
-| SETTINGS-FOCUS-TREE | stack_restore_rows.sh | 500 | asserting | - | ZQT (proximity) | F17b |
-| SETTINGS-IME-TERM | stack_restore_rows.sh | 408 | manual | - | DROP (proximity) | F17b |
-| SETTINGS-IME-TERM | stack_restore_rows.sh | 410 | manual | - | DROP (proximity) | F17b |
-| SETTINGS-IME-TERM | stack_restore_rows.sh | 412 | manual | - | TSET | F17b |
-| SETTINGS-IME-TERM | stack_restore_rows.sh | 414 | asserting | - | TSET (proximity) | F17b |
-| SETTINGS-IME-TERM-VIS | stack_restore_rows.sh | 418 | manual | - | TSET (proximity) | F17b |
-| SETTINGS-IME-TERM-VIS | stack_restore_rows.sh | 420 | manual | - | TSET (proximity) | F17b |
-| SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 739 | manual | - | PR (proximity) | F17b |
-| SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 741 | asserting | - | PR (proximity) | F17b |
-| SH-1-key | split_rows.sh | 352 | manual | - | - | F06 |
-| SH-1-ssh | split_rows.sh | 349 | asserting | - | - | F06 |
-| SH-2 | split_rows.sh | 346 | asserting | - | - | F06 |
-| SHIM | split_rows.sh | 339 | asserting | - | - | F06 |
-| SP1 | split_rows.sh | 144 | asserting | - | - | R06 |
-| SP10 | split_rows.sh | 255 | manual | - | - | R06 |
-| SP11 | split_rows.sh | 180 | asserting | - | - | R06 |
-| SP12 | split_rows.sh | 249 | asserting | - | - | R06 |
-| SP12pre | split_rows.sh | 242 | asserting | - | - | R06 |
-| SP13 | split_rows.sh | 176 | asserting | - | - | R06 |
-| SP16 | split_rows.sh | 332 | manual | - | - | R06 |
-| SP2 | split_rows.sh | 148 | asserting | - | - | R06 |
-| SP3 | split_rows.sh | 152 | manual | - | - | R06 |
-| SP4 | split_rows.sh | 154 | manual | - | - | R06 |
-| SP4b | split_rows.sh | 168 | manual | - | - | R06 |
-| SP5 | split_rows.sh | 157 | asserting | - | - | R06 |
-| SP6 | split_rows.sh | 161 | asserting | - | - | R06 |
-| SP8 | split_rows.sh | 172 | asserting | - | - | R06 |
-| SP9 | split_rows.sh | 184 | manual | - | - | R06 |
-| SPISO | split_rows.sh | 165 | asserting | - | - | R06 |
-| SPLIT-FOLD-14 | split_rows.sh | 195 | asserting | - | - | R13 |
-| SPLIT-FOLD-15 | split_rows.sh | 199 | asserting | - | - | R13 |
+| SET1 | qa_touch.sh | 991 | asserting | - | NAV2NODES (proximity) | UX1 |
+| SET2 | qa_touch.sh | 996 | asserting | - | - | UX1 |
+| SET3 | qa_touch.sh | 1003 | asserting | - | - | - |
+| SET3 | qa_touch.sh | 1005 | manual | - | - | - |
+| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 681 | manual | - | NZQ (proximity) | F17b |
+| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 683 | asserting | - | NZQ (proximity) | F17b |
+| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 685 | asserting | - | NZQ (proximity) | F17b |
+| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 687 | asserting | - | NZQ (proximity) | F17b |
+| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 689 | manual | - | NZQ (proximity) | F17b |
+| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 691 | manual | - | NZQ (proximity) | F17b |
+| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 693 | asserting | - | NZQ (proximity) | F17b |
+| SETTINGS-FOCUS-NOKB-CTL | stack_restore_rows.sh | 699 | control | - | NZQ (proximity) | F17b |
+| SETTINGS-FOCUS-PANEL | stack_restore_rows.sh | 547 | manual | - | PZQ (proximity) | F17b |
+| SETTINGS-FOCUS-PANEL | stack_restore_rows.sh | 549 | asserting | - | PZQ (proximity) | F17b |
+| SETTINGS-FOCUS-RESTORE-CTL | stack_restore_rows.sh | 554 | control | - | PZQ (proximity) | F17b |
+| SETTINGS-FOCUS-TREE | stack_restore_rows.sh | 499 | manual | - | ZQT (proximity) | F17b |
+| SETTINGS-FOCUS-TREE | stack_restore_rows.sh | 501 | asserting | - | ZQT (proximity) | F17b |
+| SETTINGS-IME-TERM | stack_restore_rows.sh | 409 | manual | - | DROP (proximity) | F17b |
+| SETTINGS-IME-TERM | stack_restore_rows.sh | 411 | manual | - | DROP (proximity) | F17b |
+| SETTINGS-IME-TERM | stack_restore_rows.sh | 413 | manual | - | TSET | F17b |
+| SETTINGS-IME-TERM | stack_restore_rows.sh | 415 | asserting | - | TSET (proximity) | F17b |
+| SETTINGS-IME-TERM-VIS | stack_restore_rows.sh | 419 | manual | - | TSET (proximity) | F17b |
+| SETTINGS-IME-TERM-VIS | stack_restore_rows.sh | 421 | manual | - | TSET (proximity) | F17b |
+| SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 740 | manual | - | PR (proximity) | F17b |
+| SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 742 | asserting | - | PR (proximity) | F17b |
+| SH-1-key | split_rows.sh | 353 | manual | - | - | F06 |
+| SH-1-ssh | split_rows.sh | 350 | asserting | - | - | F06 |
+| SH-2 | split_rows.sh | 347 | asserting | - | - | F06 |
+| SHIM | split_rows.sh | 340 | asserting | - | - | F06 |
+| SP1 | split_rows.sh | 145 | asserting | - | - | R06 |
+| SP10 | split_rows.sh | 256 | manual | - | - | R06 |
+| SP11 | split_rows.sh | 181 | asserting | - | - | R06 |
+| SP12 | split_rows.sh | 250 | asserting | - | - | R06 |
+| SP12pre | split_rows.sh | 243 | asserting | - | - | R06 |
+| SP13 | split_rows.sh | 177 | asserting | - | - | R06 |
+| SP16 | split_rows.sh | 333 | manual | - | - | R06 |
+| SP2 | split_rows.sh | 149 | asserting | - | - | R06 |
+| SP3 | split_rows.sh | 153 | manual | - | - | R06 |
+| SP4 | split_rows.sh | 155 | manual | - | - | R06 |
+| SP4b | split_rows.sh | 169 | manual | - | - | R06 |
+| SP5 | split_rows.sh | 158 | asserting | - | - | R06 |
+| SP6 | split_rows.sh | 162 | asserting | - | - | R06 |
+| SP8 | split_rows.sh | 173 | asserting | - | - | R06 |
+| SP9 | split_rows.sh | 185 | manual | - | - | R06 |
+| SPISO | split_rows.sh | 166 | asserting | - | - | R06 |
+| SPLIT-FOLD-14 | split_rows.sh | 196 | asserting | - | - | R13 |
+| SPLIT-FOLD-15 | split_rows.sh | 200 | asserting | - | - | R13 |
 | SUB-BACK | subfolder_back_to_root.sh | 255 | asserting | - | - | R18 |
 | SUB-OPEN | subfolder_switch.sh | 238 | asserting | - | - | R18 |
 | SUB-SWITCH | subfolder_switch.sh | 260 | asserting | - | - | R18 |
-| SYMBOL-CTRL | symbol_rows.sh | 221 | manual | - | - | F03 |
-| SYMBOL-CTRL | symbol_rows.sh | 232 | manual | - | TABFO (proximity) | F03 |
-| SYMBOL-CTRL | symbol_rows.sh | 248 | manual | - | TABFO (proximity) | F03 |
-| SYMBOL-CTRL | symbol_rows.sh | 255 | control | - | - | F03 |
-| SYMBOL-CTRL | symbol_rows.sh | 303 | control | - | POSOF | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 220 | manual | - | - | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 231 | manual | - | TABFO (proximity) | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 247 | manual | - | TABFO (proximity) | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 254 | asserting | - | - | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 273 | asserting | - | - | F03 |
-| T03-COLLIDE | tree_rows.sh | 130 | asserting | - | OPKG | R03 |
-| T03-COPY | tree_rows.sh | 157 | asserting | - | - | R03 |
-| T03-DEL | tree_rows.sh | 173 | asserting | - | - | R03 |
-| T03-DELCANCEL | tree_rows.sh | 189 | asserting | - | - | R03 |
-| T03-DELDIR | tree_rows.sh | 181 | asserting | - | - | R03 |
-| T03-NEW | tree_rows.sh | 121 | asserting | - | OPKG | R03 |
-| T03-NEWFOLDER | tree_rows.sh | 138 | asserting | - | - | R03 |
-| T03-OPEN | tree_rows.sh | 103 | manual | - | - | R03 |
-| T03-OPEN | tree_rows.sh | 108 | asserting | - | OPKG | R03 |
-| T03-RECENT | tree_rows.sh | 198 | asserting | - | - | R03 |
-| T03-REFRESH | tree_rows.sh | 164 | asserting | - | - | R03 |
-| T03-RENAME | tree_rows.sh | 147 | asserting | - | - | R03 |
-| T03-VISUAL | tree_rows.sh | 199 | manual | - | - | R03 |
-| T04-COLLIDE | r04_rows.sh | 156 | asserting | - | - | R04 |
-| T04-DEL | r04_rows.sh | 191 | asserting | - | - | R04 |
-| T04-DELCANCEL | r04_rows.sh | 215 | asserting | - | - | R04 |
-| T04-DELDIR | r04_rows.sh | 199 | asserting | - | - | R04 |
-| T04-EXPAND | r04_rows.sh | 170 | asserting | - | - | R04 |
-| T04-NEW | r04_rows.sh | 146 | asserting | - | - | R04 |
-| T04-NEWFOLDER | r04_rows.sh | 164 | asserting | - | - | R04 |
-| T04-OPEN | r04_rows.sh | 131 | manual | - | - | R04 |
-| T04-OPEN | r04_rows.sh | 134 | asserting | - | - | R04 |
-| T04-REFRESH | r04_rows.sh | 207 | asserting | - | - | R04 |
-| T04-RENAME | r04_rows.sh | 179 | asserting | - | - | R04 |
-| T04-TREEFOCUS | r04_rows.sh | 189 | asserting | - | - | R04 |
-| T04-VISUAL | r04_rows.sh | 218 | manual | - | - | R04 |
-| TA1 | qa_touch.sh | 600 | asserting | - | - | F06 |
-| TA2 | qa_touch.sh | 604 | asserting | - | - | F06 |
-| TABS-NEW-IN-VIEW | run_f01_f22.sh | 2446 | asserting | - | P5 (proximity) | F01 |
-| TABS-NINTH | run_f01_f22.sh | 2412 | manual | - | TREE_ROW | F01 |
-| TABS-NINTH | run_f01_f22.sh | 2442 | manual | - | P5 | F01 |
-| TABS-NINTH | run_f01_f22.sh | 2442 | asserting | - | P5 | F01 |
-| TABX1 | qa_touch.sh | 579 | asserting | - | - | F06 |
+| SYMBOL-CTRL | symbol_rows.sh | 222 | manual | - | - | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 233 | manual | - | TABFO (proximity) | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 249 | manual | - | TABFO (proximity) | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 256 | control | - | - | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 304 | control | - | POSOF | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 221 | manual | - | - | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 232 | manual | - | TABFO (proximity) | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 248 | manual | - | TABFO (proximity) | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 255 | asserting | - | - | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 274 | asserting | - | - | F03 |
+| T03-COLLIDE | tree_rows.sh | 131 | asserting | - | OPKG | R03 |
+| T03-COPY | tree_rows.sh | 158 | asserting | - | - | R03 |
+| T03-DEL | tree_rows.sh | 174 | asserting | - | - | R03 |
+| T03-DELCANCEL | tree_rows.sh | 190 | asserting | - | - | R03 |
+| T03-DELDIR | tree_rows.sh | 182 | asserting | - | - | R03 |
+| T03-NEW | tree_rows.sh | 122 | asserting | - | OPKG | R03 |
+| T03-NEWFOLDER | tree_rows.sh | 139 | asserting | - | - | R03 |
+| T03-OPEN | tree_rows.sh | 104 | manual | - | - | R03 |
+| T03-OPEN | tree_rows.sh | 109 | asserting | - | OPKG | R03 |
+| T03-RECENT | tree_rows.sh | 199 | asserting | - | - | R03 |
+| T03-REFRESH | tree_rows.sh | 165 | asserting | - | - | R03 |
+| T03-RENAME | tree_rows.sh | 148 | asserting | - | - | R03 |
+| T03-VISUAL | tree_rows.sh | 200 | manual | - | - | R03 |
+| T04-COLLIDE | r04_rows.sh | 157 | asserting | - | - | R04 |
+| T04-DEL | r04_rows.sh | 192 | asserting | - | - | R04 |
+| T04-DELCANCEL | r04_rows.sh | 216 | asserting | - | - | R04 |
+| T04-DELDIR | r04_rows.sh | 200 | asserting | - | - | R04 |
+| T04-EXPAND | r04_rows.sh | 171 | asserting | - | - | R04 |
+| T04-NEW | r04_rows.sh | 147 | asserting | - | - | R04 |
+| T04-NEWFOLDER | r04_rows.sh | 165 | asserting | - | - | R04 |
+| T04-OPEN | r04_rows.sh | 132 | manual | - | - | R04 |
+| T04-OPEN | r04_rows.sh | 135 | asserting | - | - | R04 |
+| T04-REFRESH | r04_rows.sh | 208 | asserting | - | - | R04 |
+| T04-RENAME | r04_rows.sh | 180 | asserting | - | - | R04 |
+| T04-TREEFOCUS | r04_rows.sh | 190 | asserting | - | - | R04 |
+| T04-VISUAL | r04_rows.sh | 219 | manual | - | - | R04 |
+| TA1 | qa_touch.sh | 601 | asserting | - | - | F06 |
+| TA2 | qa_touch.sh | 605 | asserting | - | - | F06 |
+| TABS-NEW-IN-VIEW | run_f01_f22.sh | 2448 | asserting | - | P5 (proximity) | F01 |
+| TABS-NINTH | run_f01_f22.sh | 2414 | manual | - | TREE_ROW | F01 |
+| TABS-NINTH | run_f01_f22.sh | 2444 | manual | - | P5 | F01 |
+| TABS-NINTH | run_f01_f22.sh | 2444 | asserting | - | P5 | F01 |
+| TABX1 | qa_touch.sh | 580 | asserting | - | - | F06 |
 | TEP-ACCESS | terminal_exec_probe.sh | 241 | asserting | - | - | F06 |
 | TEP-CWD-ROOT | terminal_exec_probe.sh | 254 | asserting | - | - | F06 |
 | TEP-CWD-SUB | terminal_exec_probe.sh | 300 | asserting | - | - | F06 |
@@ -1700,118 +1700,118 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-BAND-STATUS | term_band_rows.sh | 121 | asserting | - | BAND | F06c |
 | TERM-CONTINUES | term_newroot_explicit.sh | 444 | asserting | - | SUB_T (proximity) | R18 |
 | TERM-CONTINUES | term_newroot_explicit.sh | 445 | asserting | - | SUB_T (proximity) | R18 |
-| TERM-CTRLF-BYTES | term_probe_rows.sh | 166 | manual | - | - | - |
-| TERM-CTRLF-BYTES | term_probe_rows.sh | 168 | control | - | - | - |
-| TERM-DEATH-CTL | pty_rows.sh | 655 | control | - | - | F06 |
-| TERM-DEATH-DELIBERATE | pty_rows.sh | 626 | manual | - | - | F06 |
-| TERM-DEATH-DELIBERATE | pty_rows.sh | 629 | asserting | - | - | F06 |
-| TERM-DEATH-HEADER | pty_rows.sh | 570 | manual | - | - | F06 |
-| TERM-DEATH-HEADER | pty_rows.sh | 572 | asserting | - | - | F06 |
-| TERM-DEATH-HEADER | pty_rows.sh | 583 | manual | - | - | F06 |
-| TERM-DEATH-NOTICE | pty_rows.sh | 562 | manual | - | - | F06 |
-| TERM-DEATH-NOTICE | pty_rows.sh | 564 | asserting | - | - | F06 |
-| TERM-DEATH-RESTART | pty_rows.sh | 588 | manual | - | - | F06 |
-| TERM-DEATH-RESTART | pty_rows.sh | 595 | manual | - | - | F06 |
-| TERM-DEATH-RESTART | pty_rows.sh | 598 | asserting | - | DMARK | F06 |
-| TERM-DEATH-SPENT | pty_rows.sh | 607 | manual | - | DMARK (proximity) | F06 |
-| TERM-DEATH-SPENT | pty_rows.sh | 616 | manual | - | DMARK (proximity) | F06 |
-| TERM-DEATH-SPENT | pty_rows.sh | 618 | asserting | - | DMARK (proximity) | F06 |
+| TERM-CTRLF-BYTES | term_probe_rows.sh | 167 | manual | - | - | - |
+| TERM-CTRLF-BYTES | term_probe_rows.sh | 169 | control | - | - | - |
+| TERM-DEATH-CTL | pty_rows.sh | 656 | control | - | - | F06 |
+| TERM-DEATH-DELIBERATE | pty_rows.sh | 627 | manual | - | - | F06 |
+| TERM-DEATH-DELIBERATE | pty_rows.sh | 630 | asserting | - | - | F06 |
+| TERM-DEATH-HEADER | pty_rows.sh | 571 | manual | - | - | F06 |
+| TERM-DEATH-HEADER | pty_rows.sh | 573 | asserting | - | - | F06 |
+| TERM-DEATH-HEADER | pty_rows.sh | 584 | manual | - | - | F06 |
+| TERM-DEATH-NOTICE | pty_rows.sh | 563 | manual | - | - | F06 |
+| TERM-DEATH-NOTICE | pty_rows.sh | 565 | asserting | - | - | F06 |
+| TERM-DEATH-RESTART | pty_rows.sh | 589 | manual | - | - | F06 |
+| TERM-DEATH-RESTART | pty_rows.sh | 596 | manual | - | - | F06 |
+| TERM-DEATH-RESTART | pty_rows.sh | 599 | asserting | - | DMARK | F06 |
+| TERM-DEATH-SPENT | pty_rows.sh | 608 | manual | - | DMARK (proximity) | F06 |
+| TERM-DEATH-SPENT | pty_rows.sh | 617 | manual | - | DMARK (proximity) | F06 |
+| TERM-DEATH-SPENT | pty_rows.sh | 619 | asserting | - | DMARK (proximity) | F06 |
 | TERM-EXPLICIT | term_newroot_explicit.sh | 412 | asserting | - | KEY_MARK (proximity) | R18 |
 | TERM-F5-LOCAL | term_f5_rows.sh | 124 | asserting | - | - | R10 |
-| TERM-FS-READ | term_probe_rows.sh | 150 | asserting | - | - | - |
+| TERM-FS-READ | term_probe_rows.sh | 151 | asserting | - | - | - |
 | TERM-NEWROOT | term_newroot_explicit.sh | 495 | asserting | - | - | R18 |
 | TERM-NOTICE-UNGRANTED | term_notice_ungranted.sh | 192 | asserting | - | LSP_N (proximity) | F06 |
-| TERM-OPEN-PICKER | term_run_local_rows.sh | 160 | manual | - | - | F06 |
-| TERM-OPEN-PICKER | term_run_local_rows.sh | 171 | manual | - | - | F06 |
-| TERM-OPEN-PICKER | term_run_local_rows.sh | 175 | manual | - | - | F06 |
-| TERM-OPEN-PICKER | term_run_local_rows.sh | 181 | asserting | - | - | F06 |
-| TERM-OPEN-PICKER | term_run_local_rows.sh | 185 | asserting | - | - | F06 |
-| TERM-RUN-LOCAL | term_run_local_rows.sh | 219 | asserting | - | - | R10 |
-| TERM-SHELL-TOY | pty_rows.sh | 673 | manual | - | - | F06 |
-| TERM-SHELL-TOY | pty_rows.sh | 711 | manual | - | - | F06 |
-| TERM-SHELL-TOY | pty_rows.sh | 739 | manual | - | TOYMARK (proximity) | F06 |
-| TERM-SHELL-TOY | pty_rows.sh | 741 | manual | - | TOYMARK (proximity) | F06 |
-| TERM-SHELL-TOY | pty_rows.sh | 743 | asserting | - | TOYMARK (proximity) | F06 |
-| TERM-SHELL-TOY-CTL | pty_rows.sh | 674 | manual | - | - | F06 |
-| TERM-SHELL-TOY-CTL | pty_rows.sh | 712 | manual | - | - | F06 |
-| TERM-SHELL-TOY-CTL | pty_rows.sh | 752 | manual | - | - | F06 |
-| TERM-SHELL-TOY-CTL | pty_rows.sh | 766 | control | - | CTLMARK (proximity) | F06 |
-| TERM-TYPE-INTEGRITY | term_probe_rows.sh | 157 | manual | - | - | - |
-| TERM-TYPE-INTEGRITY | term_probe_rows.sh | 158 | asserting | - | - | - |
+| TERM-OPEN-PICKER | term_run_local_rows.sh | 161 | manual | - | - | F06 |
+| TERM-OPEN-PICKER | term_run_local_rows.sh | 172 | manual | - | - | F06 |
+| TERM-OPEN-PICKER | term_run_local_rows.sh | 176 | manual | - | - | F06 |
+| TERM-OPEN-PICKER | term_run_local_rows.sh | 182 | asserting | - | - | F06 |
+| TERM-OPEN-PICKER | term_run_local_rows.sh | 186 | asserting | - | - | F06 |
+| TERM-RUN-LOCAL | term_run_local_rows.sh | 220 | asserting | - | - | R10 |
+| TERM-SHELL-TOY | pty_rows.sh | 674 | manual | - | - | F06 |
+| TERM-SHELL-TOY | pty_rows.sh | 712 | manual | - | - | F06 |
+| TERM-SHELL-TOY | pty_rows.sh | 740 | manual | - | TOYMARK (proximity) | F06 |
+| TERM-SHELL-TOY | pty_rows.sh | 742 | manual | - | TOYMARK (proximity) | F06 |
+| TERM-SHELL-TOY | pty_rows.sh | 744 | asserting | - | TOYMARK (proximity) | F06 |
+| TERM-SHELL-TOY-CTL | pty_rows.sh | 675 | manual | - | - | F06 |
+| TERM-SHELL-TOY-CTL | pty_rows.sh | 713 | manual | - | - | F06 |
+| TERM-SHELL-TOY-CTL | pty_rows.sh | 753 | manual | - | - | F06 |
+| TERM-SHELL-TOY-CTL | pty_rows.sh | 767 | control | - | CTLMARK (proximity) | F06 |
+| TERM-TYPE-INTEGRITY | term_probe_rows.sh | 158 | manual | - | - | - |
+| TERM-TYPE-INTEGRITY | term_probe_rows.sh | 159 | asserting | - | - | - |
 | TERM-ZOOM | term_zoom_rows.sh | 73 | asserting | - | - | F06 |
-| TERMCHORD-CTRL | term_chords_rows.sh | 77 | control | - | - | F06 |
-| TERMCHORD-CTRLC | term_chords_rows.sh | 145 | manual | - | BASE (proximity) | F06 |
-| TERMCHORD-CTRLC | term_chords_rows.sh | 147 | control | - | COPYC | F06 |
-| TERMCHORD-CTRLP | term_chords_rows.sh | 122 | control | - | SZ | F06 |
-| TERMCHORD-E | term_chords_rows.sh | 153 | manual | - | COPYC (proximity) | F06 |
-| TERMCHORD-G | term_chords_rows.sh | 94 | asserting | - | SZ | F06 |
-| TERMCHORD-P | term_chords_rows.sh | 86 | asserting | - | SZ | F06 |
-| TERMCHORD-SETTINGS | term_chords_rows.sh | 100 | asserting | - | SZ | F06 |
-| TERMRESIZE1 | qa_touch.sh | 624 | manual | - | - | F06 |
-| TERMRESIZE1 | qa_touch.sh | 626 | manual | - | - | F06 |
-| TERMRESIZE1 | qa_touch.sh | 628 | asserting | - | - | F06 |
-| TERMRESIZE1-CTL | qa_touch.sh | 630 | control | - | - | F06 |
+| TERMCHORD-CTRL | term_chords_rows.sh | 78 | control | - | - | F06 |
+| TERMCHORD-CTRLC | term_chords_rows.sh | 146 | manual | - | BASE (proximity) | F06 |
+| TERMCHORD-CTRLC | term_chords_rows.sh | 148 | control | - | COPYC | F06 |
+| TERMCHORD-CTRLP | term_chords_rows.sh | 123 | control | - | SZ | F06 |
+| TERMCHORD-E | term_chords_rows.sh | 154 | manual | - | COPYC (proximity) | F06 |
+| TERMCHORD-G | term_chords_rows.sh | 95 | asserting | - | SZ | F06 |
+| TERMCHORD-P | term_chords_rows.sh | 87 | asserting | - | SZ | F06 |
+| TERMCHORD-SETTINGS | term_chords_rows.sh | 101 | asserting | - | SZ | F06 |
+| TERMRESIZE1 | qa_touch.sh | 625 | manual | - | - | F06 |
+| TERMRESIZE1 | qa_touch.sh | 627 | manual | - | - | F06 |
+| TERMRESIZE1 | qa_touch.sh | 629 | asserting | - | - | F06 |
+| TERMRESIZE1-CTL | qa_touch.sh | 631 | control | - | - | F06 |
 | TERMSCROLL-DOWN | term_scroll_rows.sh | 90 | asserting | - | - | F06 |
 | TERMSCROLL-UP | term_scroll_rows.sh | 95 | asserting | - | - | F06 |
-| TREE | run_f01_f22.sh | 2413 | manual | - | TREE_ROW | F03 |
-| TREE | run_f01_f22.sh | 2443 | asserting | - | P5 | F03 |
-| TS-COMPLETE | ts_rows.sh | 209 | manual | - | - | - |
-| TS-COMPLETE | ts_rows.sh | 211 | asserting | - | RHIT | - |
-| TS-COMPLETE | ts_rows.sh | 213 | asserting | - | RHIT (proximity) | - |
-| TS-COMPLETE-FAST | ts_rows.sh | 176 | asserting | - | - | - |
-| TS-DIAG | ts_rows.sh | 147 | asserting | - | - | - |
-| TS-HOVER | ts_rows.sh | 154 | asserting | - | - | - |
-| TS-INSTALL | accept_rows.sh | 141 | asserting | - | - | R02 |
-| TS-INSTALL | ts_rows.sh | 138 | asserting | - | - | R02 |
-| TS-RESTART | ts_rows.sh | 224 | asserting | - | RHIT (proximity) | - |
-| TS-RESTART-COMPLETE | ts_rows.sh | 229 | asserting | - | RHIT (proximity) | - |
-| TSPRE | accept_rows.sh | 133 | asserting | - | - | R02 |
-| TSPRE | ts_rows.sh | 130 | asserting | - | - | R02 |
-| TSS-ESC-TAB | ts_settings_popup.sh | 185 | asserting | - | - | - |
-| TSS-FILE | ts_settings_popup.sh | 191 | asserting | - | - | - |
-| TSS-INSTALL | ts_settings_popup.sh | 123 | asserting | - | - | - |
-| TSS-PRE | ts_settings_popup.sh | 115 | asserting | - | - | - |
-| TSS-WARMUP | ts_settings_popup.sh | 130 | asserting | - | - | - |
-| TSS-WARMUP | ts_settings_popup.sh | 193 | asserting | - | - | - |
+| TREE | run_f01_f22.sh | 2415 | manual | - | TREE_ROW | F03 |
+| TREE | run_f01_f22.sh | 2445 | asserting | - | P5 | F03 |
+| TS-COMPLETE | ts_rows.sh | 210 | manual | - | - | - |
+| TS-COMPLETE | ts_rows.sh | 212 | asserting | - | RHIT | - |
+| TS-COMPLETE | ts_rows.sh | 214 | asserting | - | RHIT (proximity) | - |
+| TS-COMPLETE-FAST | ts_rows.sh | 177 | asserting | - | - | - |
+| TS-DIAG | ts_rows.sh | 148 | asserting | - | - | - |
+| TS-HOVER | ts_rows.sh | 155 | asserting | - | - | - |
+| TS-INSTALL | accept_rows.sh | 142 | asserting | - | - | R02 |
+| TS-INSTALL | ts_rows.sh | 139 | asserting | - | - | R02 |
+| TS-RESTART | ts_rows.sh | 225 | asserting | - | RHIT (proximity) | - |
+| TS-RESTART-COMPLETE | ts_rows.sh | 230 | asserting | - | RHIT (proximity) | - |
+| TSPRE | accept_rows.sh | 134 | asserting | - | - | R02 |
+| TSPRE | ts_rows.sh | 131 | asserting | - | - | R02 |
+| TSS-ESC-TAB | ts_settings_popup.sh | 186 | asserting | - | - | - |
+| TSS-FILE | ts_settings_popup.sh | 192 | asserting | - | - | - |
+| TSS-INSTALL | ts_settings_popup.sh | 124 | asserting | - | - | - |
+| TSS-PRE | ts_settings_popup.sh | 116 | asserting | - | - | - |
+| TSS-WARMUP | ts_settings_popup.sh | 131 | asserting | - | - | - |
+| TSS-WARMUP | ts_settings_popup.sh | 194 | asserting | - | - | - |
 | TSW-AFTER | terminal_switch_control.sh | 170 | asserting | - | - | F06 |
 | TSW-BEFORE | terminal_switch_control.sh | 141 | asserting | - | - | F06 |
 | TSW-SWITCH | terminal_switch_control.sh | 157 | asserting | - | - | F06 |
-| TT0 | qa_touch.sh | 635 | asserting | - | - | F06 |
-| TT1 | qa_touch.sh | 638 | asserting | - | B1 | F06 |
-| TT1b | qa_touch.sh | 650 | manual | - | B1 (proximity) | F06 |
-| TT1b | qa_touch.sh | 652 | asserting | - | B1 (proximity) | F06 |
-| TT2 | qa_touch.sh | 668 | manual | - | B2P | F06 |
-| TT2 | qa_touch.sh | 669 | asserting | - | B2 | F06 |
-| TT3 | qa_touch.sh | 672 | asserting | - | B2 | F06 |
-| TT4 | qa_touch.sh | 701 | manual | - | T4W | F06 |
-| TT4 | qa_touch.sh | 703 | manual | - | T4W | F06 |
-| TT4 | qa_touch.sh | 714 | asserting | - | T4W | F06 |
-| TT4 | qa_touch.sh | 716 | asserting | - | T4W | F06 |
-| TT5 | qa_touch.sh | 740 | manual | - | T4W (proximity) | F06 |
-| TT5 | qa_touch.sh | 742 | manual | - | - | F06 |
-| TT5 | qa_touch.sh | 744 | asserting | - | - | F06 |
-| TT6 | qa_touch.sh | 749 | asserting | - | B6 | F06 |
-| TV0 | qa_touch.sh | 425 | asserting | - | - | F06 |
-| TV1 | qa_touch.sh | 430 | asserting | - | LAUNCHED | F01 |
+| TT0 | qa_touch.sh | 636 | asserting | - | - | F06 |
+| TT1 | qa_touch.sh | 639 | asserting | - | B1 | F06 |
+| TT1b | qa_touch.sh | 651 | manual | - | B1 (proximity) | F06 |
+| TT1b | qa_touch.sh | 653 | asserting | - | B1 (proximity) | F06 |
+| TT2 | qa_touch.sh | 669 | manual | - | B2P | F06 |
+| TT2 | qa_touch.sh | 670 | asserting | - | B2 | F06 |
+| TT3 | qa_touch.sh | 673 | asserting | - | B2 | F06 |
+| TT4 | qa_touch.sh | 702 | manual | - | T4W | F06 |
+| TT4 | qa_touch.sh | 704 | manual | - | T4W | F06 |
+| TT4 | qa_touch.sh | 715 | asserting | - | T4W | F06 |
+| TT4 | qa_touch.sh | 717 | asserting | - | T4W | F06 |
+| TT5 | qa_touch.sh | 741 | manual | - | T4W (proximity) | F06 |
+| TT5 | qa_touch.sh | 743 | manual | - | - | F06 |
+| TT5 | qa_touch.sh | 745 | asserting | - | - | F06 |
+| TT6 | qa_touch.sh | 750 | asserting | - | B6 | F06 |
+| TV0 | qa_touch.sh | 426 | asserting | - | - | F06 |
 | TV1 | qa_touch.sh | 431 | asserting | - | LAUNCHED | F01 |
-| TV1 | qa_touch.sh | 432 | asserting | - | TAP_SENT | F01 |
-| TV1d | qa_touch.sh | 524 | asserting | - | VIEWDOC_OK (proximity) | F06 |
-| TV1d | qa_touch.sh | 526 | manual | - | VIEWDOC_OK (proximity) | F06 |
-| TV2 | qa_touch.sh | 453 | asserting | - | CHOOSER_STUCK | F01 |
-| TV2 | qa_touch.sh | 454 | asserting | - | LAUNCHED | F01 |
-| TV2 | qa_touch.sh | 455 | asserting | - | TAP_SENT | F01 |
-| TV3 | qa_touch.sh | 460 | asserting | - | TAP_SENT | F01 |
-| TV3 | qa_touch.sh | 461 | asserting | - | LAUNCHED | F01 |
-| TV3 | qa_touch.sh | 462 | asserting | - | TAP_SENT | F01 |
-| TV3d | qa_touch.sh | 538 | asserting | - | VIEWDOC_OK | F06 |
-| TV3d | qa_touch.sh | 540 | manual | - | VIEWDOC_OK (proximity) | F06 |
-| TV4 | qa_touch.sh | 478 | manual | - | TAP_SENT (proximity) | F06 |
+| TV1 | qa_touch.sh | 432 | asserting | - | LAUNCHED | F01 |
+| TV1 | qa_touch.sh | 433 | asserting | - | TAP_SENT | F01 |
+| TV1d | qa_touch.sh | 525 | asserting | - | VIEWDOC_OK (proximity) | F06 |
+| TV1d | qa_touch.sh | 527 | manual | - | VIEWDOC_OK (proximity) | F06 |
+| TV2 | qa_touch.sh | 454 | asserting | - | CHOOSER_STUCK | F01 |
+| TV2 | qa_touch.sh | 455 | asserting | - | LAUNCHED | F01 |
+| TV2 | qa_touch.sh | 456 | asserting | - | TAP_SENT | F01 |
+| TV3 | qa_touch.sh | 461 | asserting | - | TAP_SENT | F01 |
+| TV3 | qa_touch.sh | 462 | asserting | - | LAUNCHED | F01 |
+| TV3 | qa_touch.sh | 463 | asserting | - | TAP_SENT | F01 |
+| TV3d | qa_touch.sh | 539 | asserting | - | VIEWDOC_OK | F06 |
+| TV3d | qa_touch.sh | 541 | manual | - | VIEWDOC_OK (proximity) | F06 |
 | TV4 | qa_touch.sh | 479 | manual | - | TAP_SENT (proximity) | F06 |
-| TV5 | qa_touch.sh | 445 | asserting | - | LAUNCHED | F06 |
-| TV5 | qa_touch.sh | 446 | asserting | - | CHOOSER_STUCK | F06 |
+| TV4 | qa_touch.sh | 480 | manual | - | TAP_SENT (proximity) | F06 |
+| TV5 | qa_touch.sh | 446 | asserting | - | LAUNCHED | F06 |
 | TV5 | qa_touch.sh | 447 | asserting | - | CHOOSER_STUCK | F06 |
-| TV5d | qa_touch.sh | 533 | manual | - | N1D | F06 |
-| TV5d | qa_touch.sh | 534 | asserting | - | N1D | F06 |
+| TV5 | qa_touch.sh | 448 | asserting | - | CHOOSER_STUCK | F06 |
+| TV5d | qa_touch.sh | 534 | manual | - | N1D | F06 |
+| TV5d | qa_touch.sh | 535 | asserting | - | N1D | F06 |
 | TXT-OPEN | term_text_rows.sh | 241 | asserting | - | - | F06 |
 | TXT-OPEN | term_text_rows.sh | 242 | asserting | - | - | F06 |
 | TXT-OPEN | term_text_selftest.sh | 95 | asserting | - | - | F06 |
@@ -1833,24 +1833,24 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TXT4 | term_text_selftest.sh | 121 | asserting | - | - | F06 |
 | TXT5 | term_text_rows.sh | 314 | manual | - | - | F06 |
 | TXT5 | term_text_rows.sh | 315 | asserting | - | - | F06 |
-| UX1-BINARY | ux1_rows.sh | 187 | manual | - | U2 (proximity) | UX1 |
-| UX1-LINK | ux1_rows.sh | 190 | manual | - | U2 (proximity) | UX1 |
-| UX1-MENU | ux1_rows.sh | 144 | asserting | - | UX1_N | UX1 |
-| UX1-MENU | ux1_rows.sh | 146 | manual | - | UX1_N (proximity) | UX1 |
-| UX1-MENU-BAR | ux1_rows.sh | 117 | asserting | - | MG | UX1 |
-| UX1-SETTINGS | ux1_rows.sh | 151 | manual | - | UX1_N (proximity) | UX1 |
-| UX1-WELCOME | ux1_rows.sh | 166 | asserting | - | T3 | UX1 |
-| UX1-WELCOME-UNTITLED | ux1_rows.sh | 173 | asserting | - | U2 | UX1 |
-| UX1-WELCOME-UNTITLED | ux1_rows.sh | 175 | manual | - | U2 | UX1 |
-| UX1-WELCOME2 | ux1_rows.sh | 180 | manual | - | U2 (proximity) | UX1 |
-| UX2-CHROME | ux2_rows.sh | 186 | asserting | - | - | UX2 |
-| UX2-CLIPARROW | ux2_rows.sh | 238 | manual | - | - | UX2 |
-| UX2-EXITS | ux2_rows.sh | 135 | asserting | - | - | UX2 |
-| UX2-KBSHIFT | ux2_rows.sh | 173 | asserting | - | MOPEN (proximity) | UX2 |
-| UX2-MENUSCROLL | ux2_rows.sh | 151 | asserting | - | MOPEN | CONFLICT: F10 and UX2 |
-| UX2-MENUSCROLL | ux2_rows.sh | 153 | manual | - | MOPEN | CONFLICT: F10 and UX2 |
-| UX2-MENUSCROLL-PRE | ux2_rows.sh | 149 | asserting | - | MOPEN | CONFLICT: F10 and UX2 |
-| UX2-SETTINGS | ux2_rows.sh | 243 | manual | - | - | UX2 |
+| UX1-BINARY | ux1_rows.sh | 188 | manual | - | U2 (proximity) | UX1 |
+| UX1-LINK | ux1_rows.sh | 191 | manual | - | U2 (proximity) | UX1 |
+| UX1-MENU | ux1_rows.sh | 145 | asserting | - | UX1_N | UX1 |
+| UX1-MENU | ux1_rows.sh | 147 | manual | - | UX1_N (proximity) | UX1 |
+| UX1-MENU-BAR | ux1_rows.sh | 118 | asserting | - | MG | UX1 |
+| UX1-SETTINGS | ux1_rows.sh | 152 | manual | - | UX1_N (proximity) | UX1 |
+| UX1-WELCOME | ux1_rows.sh | 167 | asserting | - | T3 | UX1 |
+| UX1-WELCOME-UNTITLED | ux1_rows.sh | 174 | asserting | - | U2 | UX1 |
+| UX1-WELCOME-UNTITLED | ux1_rows.sh | 176 | manual | - | U2 | UX1 |
+| UX1-WELCOME2 | ux1_rows.sh | 181 | manual | - | U2 (proximity) | UX1 |
+| UX2-CHROME | ux2_rows.sh | 187 | asserting | - | - | UX2 |
+| UX2-CLIPARROW | ux2_rows.sh | 239 | manual | - | - | UX2 |
+| UX2-EXITS | ux2_rows.sh | 136 | asserting | - | - | UX2 |
+| UX2-KBSHIFT | ux2_rows.sh | 174 | asserting | - | MOPEN (proximity) | UX2 |
+| UX2-MENUSCROLL | ux2_rows.sh | 152 | asserting | - | MOPEN | CONFLICT: F10 and UX2 |
+| UX2-MENUSCROLL | ux2_rows.sh | 154 | manual | - | MOPEN | CONFLICT: F10 and UX2 |
+| UX2-MENUSCROLL-PRE | ux2_rows.sh | 150 | asserting | - | MOPEN | CONFLICT: F10 and UX2 |
+| UX2-SETTINGS | ux2_rows.sh | 244 | manual | - | - | UX2 |
 | W01 | gate_walk.sh | 160 | asserting | - | - | R20 |
 | W01-NODES | gate_walk.sh | 162 | asserting | - | - | R20 |
 | W02 | gate_walk.sh | 163 | asserting | - | - | R20 |
@@ -1883,10 +1883,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | W13-GAP-ROWS | gate_walk.sh | 335 | asserting | - | - | R20 |
 | W13-GAP-ROWS | gate_walk.sh | 337 | asserting | - | - | R20 |
 | W14-REGRESSION | gate_walk.sh | 323 | asserting | - | - | R20 |
-| WEL1 | qa_touch.sh | 547 | asserting | - | VIEWDOC_OK (proximity) | UX1 |
-| WEL2 | qa_touch.sh | 566 | asserting | - | - | UX1 |
-| WELCOME-TAB | r12_rows.sh | 109 | asserting | - | - | - |
-| WELCOME-TAB | r12_rows.sh | 136 | asserting | - | BOOT_ROWS | - |
-| WELCOME-TAB | r12_rows.sh | 138 | asserting | - | BOOT_ROWS | - |
-| WELCOME-TAB | r12_rows.sh | 140 | asserting | - | BOOT_ROWS | - |
-| WELROW1 | qa_touch.sh | 1196 | asserting | - | SB1H (proximity) | UX1 |
+| WEL1 | qa_touch.sh | 548 | asserting | - | VIEWDOC_OK (proximity) | UX1 |
+| WEL2 | qa_touch.sh | 567 | asserting | - | - | UX1 |
+| WELCOME-TAB | r12_rows.sh | 110 | asserting | - | - | - |
+| WELCOME-TAB | r12_rows.sh | 137 | asserting | - | BOOT_ROWS | - |
+| WELCOME-TAB | r12_rows.sh | 139 | asserting | - | BOOT_ROWS | - |
+| WELCOME-TAB | r12_rows.sh | 141 | asserting | - | BOOT_ROWS | - |
+| WELROW1 | qa_touch.sh | 1197 | asserting | - | SB1H (proximity) | UX1 |
