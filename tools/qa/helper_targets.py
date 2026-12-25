@@ -59,6 +59,13 @@ USAGE  read by mutation_harness.py --helper
 
 TARGETS = {
     # ---- python: the helper its self_test calls most, and how many times the self_test calls it
+    # body_span() IS WHERE A CLASS'S BODY ENDS, and every fixture in this subject's self-test turns on it: the span it
+    # returns is the population the member set is read from, so inverting its `depth == 0` makes a class's body end in
+    # the wrong place and the self-test's cases disagree with their expectations. scan() was the first declaration and
+    # the harness refused it - no invertible comparison inside it, only membership tests - which is the harness doing
+    # its job rather than a reason to pick a different reading. Three calls, counted by wrapping the helper and running
+    # the subject's self_test, which is the method this file's header prescribes.
+    'kotlin_qualified_call_check.py': ('body_span', 3),
     'aggregate_counts.py':          ('aggregate', 10),
     'arm_manifest_check.py':        ('check', 3),
     # check() is where every manifest verdict is decided - the four `bad.append` branches and the 'unused' early

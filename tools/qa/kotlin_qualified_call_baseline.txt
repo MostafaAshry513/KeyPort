@@ -1,0 +1,13 @@
+# Qualified Kotlin calls whose qualifier does not declare the member, as they stood when the rule was added.
+#
+# Format: <path>|<kind>|<qualifier>.<member>   # classification
+#   inherited:    the member is declared in a supertype. This reader does not follow supertypes, so it cannot see the
+#                 declaration; the call is correct and the entry stays until the reader learns to follow them.
+#   convention:   the file deliberately qualifies a call this reader cannot resolve, for a reason the note states.
+#
+# The file is empty on purpose. The rule was written after main stopped compiling on 25 Dec: four call sites read
+# `LspFeatures.refLabel(...)` for a function that is top-level in that package, and eleven more sat in the unit test
+# beside them, so the tree that every lane builds did not build at all. With the fix on main the tree has no hit, and the
+# control still reds: run against 18599eda this check names all fifteen, and run against a scratch file that qualifies a
+# top-level function on the fixed tree it names that one. If a real backlog appears, entries go here classified, and an
+# entry that stops reproducing reds the check, so the file only ever shrinks.

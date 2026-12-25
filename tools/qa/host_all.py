@@ -120,6 +120,11 @@ CHECKS = [
     # file: with the check bare here and --baseline there, a classified entry redded this subject while the other was
     # green. The baseline is empty today and the rule outlives the entry that exposed it.
     ('helper defs check', [PY, 'tools/qa/helper_defs_check.py', '--baseline', 'tools/qa/helper_defs_baseline.txt'], {}),
+    # THE GATE IS HOST-ONLY AND NEVER COMPILES KOTLIN, which is how a tree that does not build passed every subject
+    # on 25 Dec. This is the host-side reading that fails first: a call qualified by a class name for a member that
+    # class does not declare while the member exists as a top-level function of the same package.
+    ('kotlin qualified call check', [PY, 'tools/qa/kotlin_qualified_call_check.py', '--baseline',
+                                      'tools/qa/kotlin_qualified_call_baseline.txt'], {}),
     ('lib entries check', [PY, 'tools/qa/lib_entries_check.py'], {}),
     ('manual guard', [PY, 'tools/qa/manual_guard.py'], {}),
     ('palette chord check', [PY, 'tools/qa/palette_chord_check.py'], {}),
