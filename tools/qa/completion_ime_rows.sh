@@ -595,4 +595,44 @@ else
   res ACCEPT-PY-FUZZY "$PFZ_SUBJ: the exact request returned items=0 and the fuzzy request that followed returned items=$PFZ_FZN (asserted > 0)" "$([ "${PFZ_FZN:-0}" -gt 0 ] && echo 1 || echo 0)" "exact line: $PFZ_EX; fuzzy line: $PFZ_FZ; accept-py-fuzzy-window.txt accept-py-fuzzy.png"
 fi
 
+# ---- ACCEPT-PY-SIG-ROOT: THE BAR IS ASKED IN THE PROJECT THE FILE LIVES IN ----
+# The bar's jedi fallback was called with the tab's NAME and no project root, while the popup's completion call was
+# given the root: `import sib` with sib.py at the project root answered nothing there and five members here, in the same
+# document - so a call into a module of the project showed no signature at all, and an empty bar reads as "the caret is
+# not inside a call", which is why nothing caught it. Measured on jedi 0.19.2 in the shape the app uses -
+# Script(path="caller.py"), the tab's name, from a working directory that holds no such file - get_signatures answers ''
+# without the root and 'greet(name, punct="!")' with it. The row therefore fails on a build that does not pass the root
+# and passes on one that does, and it reads the app's own line rather than the bar's pixels because the two failures a
+# reader would confuse - a server that answered and a caret outside a call - both leave the bar empty.
+SIG_SUBJ="a call into a module at the project root shows its signature in the bar, the one jedi question that used to be asked without the project"
+printf 'def greet(name, punct="!"):\n    return "hi " + name\n' > "$OUT/sib.py"
+printf 'import sib\nsib.greet(' > "$OUT/caller.py"
+adb push "$OUT/sib.py" /sdcard/Documents/kpproj/sib.py >/dev/null 2>&1
+adb push "$OUT/caller.py" /sdcard/Documents/kpproj/caller.py >/dev/null 2>&1
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sib.py >/dev/null 2>&1
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/caller.py >/dev/null 2>&1
+ctrl p; sleep 2; txt "caller.py"; sleep 1; key enter; sleep 6
+SIG_STS=$(status sigopen)
+SIG_OPEN=0
+case "$SIG_STS" in *Python*Ln*) SIG_OPEN=1 ;; esac
+SIG_W0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
+# THE CARET HAS TO END INSIDE THE CALL AND A KEYSTROKE HAS TO PUT IT THERE: scheduleSignature runs off the change, so the
+# digit typed inside the parens is what asks the question, and the call is still open when the bar is asked.
+adb shell input keycombination $CTRL $(keycode_of end); sleep 1
+txt "1"; sleep 4
+tail -n +$((SIG_W0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-sig-window.txt" 2>/dev/null || : > "$OUT/accept-py-sig-window.txt"
+SIG_KP=$(grep -c 'KeyPort' "$OUT/accept-py-sig-window.txt" 2>/dev/null || true); SIG_KP=${SIG_KP:-0}
+SIG_CTX=$(grep -o 'sig: line=[0-9]* col=[0-9]* ctx=.*' "$OUT/accept-py-sig-window.txt" 2>/dev/null | tail -1)
+SIG_LINE=$(grep -o "sig: jedi fallback sigs='[^']*'" "$OUT/accept-py-sig-window.txt" 2>/dev/null | tail -1)
+shot accept-py-sig-root
+if [ "$SIG_OPEN" = 0 ]; then
+  resn ACCEPT-PY-SIG-ROOT "$SIG_SUBJ" "caller.py did not open as a Python document: status line '${SIG_STS:-none}', so nothing about the bar was measured (the file is at /sdcard/Documents/kpproj/caller.py, opened through Ctrl+P)"
+elif [ "$SIG_KP" -eq 0 ]; then
+  resn ACCEPT-PY-SIG-ROOT "$SIG_SUBJ" "THE WINDOW IS THE FAILURE, NOT THE BAR: accept-py-sig-window.txt carries no KeyPort line, so the keystroke did not reach the app or the capture was not the app's, and nothing about the bar can be read from here"
+elif [ -z "$SIG_LINE" ]; then
+  resn ACCEPT-PY-SIG-ROOT "$SIG_SUBJ" "no 'sig: jedi fallback' line in the window, so the bar was answered by a language server or never asked: the last context line reads '${SIG_CTX:-none}', and a server's answer and a caret outside a call both leave the bar empty, so this is NO-SIGNAL and not a verdict"
+else
+  res ACCEPT-PY-SIG-ROOT "$SIG_SUBJ: the fallback line carries the signature of the project's own module - greet(name, punct=\"!\") - which jedi answers only when it is told the root" "$(printf '%s' "$SIG_LINE" | grep -q 'greet(name' && echo 1 || echo 0)" "fallback line: $SIG_LINE; context: ${SIG_CTX:-none}; accept-py-sig-window.txt accept-py-sig-root.png"
+fi
+
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
