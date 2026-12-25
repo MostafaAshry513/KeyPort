@@ -538,15 +538,29 @@ CHECKS = [
     # measured costs and the walk those costs came from, in the harness's SLOW_SUBJECTS - that dict is the only place those
     # numbers live, so this comment cannot drift from them; they are walked as their own subject, which the pass declares
     # NOT MEASURED HERE and the gate's host job runs.
-    ('every helper can be broken (shard 1 of 4)', bash(
+    # EIGHT SLICES, NOT FOUR, AND THE NUMBER IS A MEASUREMENT. A quarter of the helper walk is about 22 subjects, and
+    # measured on 2026-12-25 one quarter cost 105 seconds inside a full pass - against the 118-second command wall that
+    # runs the pass, so that shard's own summary was unreachable there and QA was blocked on the line. An eighth is
+    # about 11 subjects and measured 10 seconds; even the slowest eighth has room inside the wall with the subject that
+    # ran before it. A slice whose summary cannot be reached is a slice that measures nothing, which is why the count is
+    # here with the numbers rather than in a comment somewhere else.
+    ('every helper can be broken (shard 1 of 8)', bash(
         'python3 tools/qa/mutation_harness.py --self-test\n'
-        'python3 tools/qa/mutation_harness.py --helper --shard 0/4'), {}),
-    ('every helper can be broken (shard 2 of 4)', bash(
-        'python3 tools/qa/mutation_harness.py --helper --shard 1/4'), {}),
-    ('every helper can be broken (shard 3 of 4)', bash(
-        'python3 tools/qa/mutation_harness.py --helper --shard 2/4'), {}),
-    ('every helper can be broken (shard 4 of 4)', bash(
-        'python3 tools/qa/mutation_harness.py --helper --shard 3/4'), {}),
+        'python3 tools/qa/mutation_harness.py --helper --shard 0/8'), {}),
+    ('every helper can be broken (shard 2 of 8)', bash(
+        'python3 tools/qa/mutation_harness.py --helper --shard 1/8'), {}),
+    ('every helper can be broken (shard 3 of 8)', bash(
+        'python3 tools/qa/mutation_harness.py --helper --shard 2/8'), {}),
+    ('every helper can be broken (shard 4 of 8)', bash(
+        'python3 tools/qa/mutation_harness.py --helper --shard 3/8'), {}),
+    ('every helper can be broken (shard 5 of 8)', bash(
+        'python3 tools/qa/mutation_harness.py --helper --shard 4/8'), {}),
+    ('every helper can be broken (shard 6 of 8)', bash(
+        'python3 tools/qa/mutation_harness.py --helper --shard 5/8'), {}),
+    ('every helper can be broken (shard 7 of 8)', bash(
+        'python3 tools/qa/mutation_harness.py --helper --shard 6/8'), {}),
+    ('every helper can be broken (shard 8 of 8)', bash(
+        'python3 tools/qa/mutation_harness.py --helper --shard 7/8'), {}),
     ('the slow helpers can be broken', bash(
         'python3 tools/qa/mutation_harness.py --helper --shard slow'), {}),
     # A READER THAT TAKES "THE FIRST" OF SOMETHING MUST REFUSE WHEN THERE IS MORE THAN ONE. gate_entry_check read a run
