@@ -358,7 +358,14 @@ rm -rf "$base_tree"
 if [ -n "$new_reads" ]; then
   # The refusal is read by whoever wrote the patch, so it carries what they need to act: the file, the name, the lines
   # that read it, and the two ways out. A refusal that only says "refused" sends them to read this script.
-  detail=$(python3 tools/qa/unassigned_reads_check.py --scripts tools/qa 2>/dev/null | grep ' reads ' || true)
+  # THE READER'S OWN WORDS ARE KEPT, BOTH STREAMS. This ran with 2>/dev/null, so a "could not look" line - the one
+  # that says the reader did not establish anything - was thrown away inside the comparison and the refusal printed no
+  # reason at all. A message thrown away is a reading nobody sees; it is carried out with the per-name detail now.
+  detail_out=$(mktemp); detail_err=$(mktemp)
+  python3 tools/qa/unassigned_reads_check.py --scripts tools/qa >"$detail_out" 2>"$detail_err" || true
+  detail=$(grep ' reads ' "$detail_out" || true)
+  detail_why=$(grep -v '^[[:space:]]*$' "$detail_err" || true)
+  rm -f "$detail_out" "$detail_err"
   rollback
   echo "apply_patch: REFUSED - this patch adds a read of a name that neither the script nor anything it sources assigns; rolled back to $base" >&2
   while IFS= read -r line; do
@@ -366,6 +373,9 @@ if [ -n "$new_reads" ]; then
     key=$(printf '%s\n' "$line" | sed 's|^tools/qa/||; s| reads \$\([A-Za-z_][A-Za-z0-9_]*\).*|\|\1|')
     printf '%s\n' "$new_reads" | grep -qxF "$key" && echo "apply_patch:   $line" >&2
   done <<< "$detail"
+  if [ -n "$detail_why" ]; then
+    echo "apply_patch: the unassigned-read reader also said: $detail_why" >&2
+  fi
   echo "apply_patch: a name that expands to nothing makes a row measure an empty string, not a feature." >&2
   echo "apply_patch: declare it in the script or in a lib it sources, or - if it is supplied some other way - add it to" >&2
   echo "apply_patch: tools/qa/unassigned_reads_baseline.txt with a classification and the reason it is not a defect." >&2
