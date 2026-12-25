@@ -108,6 +108,11 @@ DECLARED_OPTIONAL = {
     ("lib_entries_check.py", "SABOTAGE"): (
         "a switch that stops a member's own bytes from moving its entry, so its redcheck can prove that rule can go "
         "red; a workflow that set it would turn a real check into a deliberate pass"),
+    ("source_path_check.py", "SABOTAGE"): (
+        "a switch that makes every path resolve, so its redcheck can prove the resolution rule can go red; a workflow "
+        "that set it would turn a real resolution pass into a deliberate pass, which is why qa-gate.yml's docs step "
+        "runs it without one. Found by this check on the tree that added the step: the step runs the check, the check "
+        "reads the switch, and nothing declared the read"),
     ("emitter_guard_check.py", "SABOTAGE"): (
         "a switch that judges an unguarded emitter body as if the sweep had not happened, so its redcheck can prove "
         "the check can go red; a workflow that set it would turn a real emitter-guard run into a deliberate pass. "
@@ -305,12 +310,45 @@ def runner_targets(script, root="."):
     return out
 
 
-def resolve_script(token, root="."):
+def resolve_script(token, root=".", cwd="."):
+    """The script a token names, resolved the way the shell will: from the directory the step is standing in.
+
+    THE CD IS PART OF THE PATH. qa-ledger.yml's collect job does `cd ledger` and then calls `python3 ../tools/qa/
+    ledger_readme.py`, which is the tree's own script reached by a relative path - and this check, resolving every
+    token from the repository root, read it as a script that does not exist. A file that is there cannot be a
+    defect, and a check that says it is teaches the next reader to disbelieve the check.
+    """
+    base = os.path.normpath(os.path.join(root, cwd))
     if "/" in token:
-        p = os.path.join(root, token)
+        p = os.path.normpath(os.path.join(base, token))
         return p if os.path.exists(p) else None
-    p = os.path.join(root, "tools", "qa", token)
-    return p if os.path.exists(p) else None
+    # A BARE NAME IS EITHER BESIDE THE STEP OR IN tools/qa. `cd tools/qa && python3 doc_rows_check.py` names the file
+    # it is standing in, and every other step names a check in tools/qa from the root; both are the shell's own
+    # resolution, and reading only the second called the first a missing file.
+    for p in (os.path.join(base, token), os.path.join(base, "tools", "qa", token),
+              os.path.join(root, "tools", "qa", token)):
+        if os.path.exists(p):
+            return p
+    return None
+
+
+def invoked_python_with_cwd(run, start="."):
+    """[(token, cwd)] for each python3 invocation, with the directory the block has cd'd into at that line.
+
+    The walk starts in the step's working-directory, because that is where the shell starts: qa-ledger.yml's append
+    step runs in ledger/ and opens with `cd ..`. A literal cd is tracked; one built from a variable or a substitution
+    is not followed, because its value is not in the text and guessing it is how a check starts resolving paths
+    nobody wrote.
+    """
+    out, cwd = [], start
+    for line in (run or "").splitlines():
+        stripped = line.strip()
+        m = re.match(r"cd\s+([\w./-]+)\s*(?:&&|;|$)", stripped)
+        if m and not m.group(1).startswith(("$", "-")):
+            cwd = os.path.normpath(os.path.join(cwd, m.group(1)))
+        for token in invoked_python(line):
+            out.append((token, cwd))
+    return out
 
 
 def check_workflow(path, root=".", out=sys.stdout):
@@ -337,9 +375,9 @@ def check_workflow(path, root=".", out=sys.stdout):
             run = step.get("run") or ""
             step_name = step.get("name") or "(unnamed step)"
             reachable = base | job_env | set((step.get("env") or {}).keys()) | written
-            tokens = list(invoked_python(run))
-            for token in list(tokens):
-                sc = resolve_script(token, root)
+            tokens = invoked_python_with_cwd(run, step.get("working-directory") or ".")
+            for token, tok_cwd in list(tokens):
+                sc = resolve_script(token, root, tok_cwd)
                 targets = runner_targets(sc, root) if sc else []
                 if not targets:
                     continue
@@ -348,9 +386,9 @@ def check_workflow(path, root=".", out=sys.stdout):
                 # requirement is the list of checks a step runs, so the closure follows an invocation that is not a
                 # self-test - the same distinction the docstring above draws.
                 if any("--self-test" not in ln for ln in run.splitlines() if os.path.basename(sc) in ln):
-                    tokens.extend(targets)
-            for token in tokens:
-                script = resolve_script(token, root)
+                    tokens.extend((t, ".") for t in targets)
+            for token, tok_cwd in tokens:
+                script = resolve_script(token, root, tok_cwd)
                 if script is None:
                     problems.append("%s: job %s, step %r invokes %s, which is not in tools/qa"
                                     % (path, job_name, step_name, token))
@@ -487,6 +525,14 @@ _case("a declared optional read that IS mapped is a defect",
 _case("a declared optional read", _wf([("check", "python3 tools/qa/ledger_collect.py", None)]),
       'import os\nS = os.environ.get("SABOTAGE")\n', 0, [], want_notes=1, script_name="ledger_collect.py")
 _case("a script that is not there", _wf([("check", "python3 tools/qa/missing.py", None)]), _READS_TOKEN, 1,
+      ["is not in tools/qa"])
+# THE STEP'S OWN CD IS PART OF THE PATH. qa-ledger.yml's collect job stands in the ledger branch and calls the tree's
+# script as ../tools/qa/ledger_readme.py; resolved from the repository root that reads as a missing file, and the
+# check reported the tree's own script as absent.
+_case("a step that cd's and calls the tree by a relative path",
+      _wf([("ledger", "cd ledger\npython3 ../tools/qa/probe.py", None)]), "x = 1\n", 0, [])
+_case("a missing file behind a cd is still missing",
+      _wf([("ledger", "cd ledger\npython3 ../tools/qa/missing.py", None)]), "x = 1\n", 1,
       ["is not in tools/qa"])
 # THE CHECK A RUNNER RUNS IS THE STEP'S CHECK. host_all.py runs every check in its CHECKS list; the workflow names the
 # runner, so a read one of those checks needs is a read the step needs, and looking only at the workflow's own tokens
