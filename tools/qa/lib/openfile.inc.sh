@@ -15,11 +15,57 @@ openfile() { # $1 = file name pattern
   local f="$1" i xy xy2 name before after
   OPENFILE_WHY=""   # the caller prints this when the function returns 1: which assertion failed, in the row's own words
   . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/keycodes.inc.sh"   # K[]: the key is named, never its number
+  # THE PICKER HAS TO BE PROVEN ON SCREEN BEFORE ANY OF ITS STEPS MEAN ANYTHING. The app takes one folder picker at a time
+  # and refuses a second with its own line (MainActivity.kt:1736-1739, "folder.picker ignored, one is already open"), so a
+  # chord sent while a previous picker is still up is a no-op. Every tap below then finds nothing, its own guard skips it,
+  # and the function walks on to the sidebar and taps a file in a screen that is not the project: an open that never
+  # started, reported downstream as the product refusing a file. That is the second-open shape - the first open of a
+  # session works and a later one does not, with no error anywhere.
   # CTRL_LEFT 113 and SHIFT_LEFT 59 are the modifiers; the final key is Ctrl+Shift+O, the folder picker.
-  adb shell input keycombination 113 59 "${K[o]}"; sleep 4
+  local returns0
+  returns0=$(adb logcat -d -s KeyPort 2>/dev/null | grep -c 'folder.picker return result=path:')
+  adb shell input keycombination 113 59 "${K[o]}"
+  local up=0 t
+  for t in $(seq 1 10); do
+    sleep 1
+    adb shell uiautomator dump /sdcard/openfile.xml >/dev/null 2>&1
+    adb exec-out cat /sdcard/openfile.xml > "$OUT/openfile-picker.xml" 2>/dev/null
+    grep -q 'package="com.google.android.documentsui"' "$OUT/openfile-picker.xml" 2>/dev/null && { up=1; break; }
+  done
+  if [ "$up" != 1 ]; then
+    if adb logcat -d -s KeyPort 2>/dev/null | grep -q 'folder.picker ignored, one is already open'; then
+      OPENFILE_WHY="the app refused a second folder picker ('folder.picker ignored, one is already open', MainActivity.kt:1737), so a previous picker was never dismissed and this open never started"
+    elif adb logcat -d -s KeyPort 2>/dev/null | grep -q 'folder.picker launched'; then
+      OPENFILE_WHY="the app launched the folder picker ('folder.picker launched') but no picker window was on screen after 10s (openfile-picker.xml)"
+    else
+      OPENFILE_WHY="the Ctrl+Shift+O chord reached no picker and the app logged no 'folder.picker launched' (openfile-picker.xml, logcat -s KeyPort)"
+    fi
+    return 1
+  fi
   xy=$(tap_text "oopen1$RANDOM" '^kpproj$') && [ -n "$xy" ] && { adb shell input tap $xy; sleep 2; }
-  xy=$(tap_text "oopen2$RANDOM" 'USE THIS FOLDER|Use this folder'); [ -n "$xy" ] && { adb shell input tap $xy; sleep 3; }
-  xy=$(tap_text "oopen3$RANDOM" '^ALLOW$|^Allow$'); [ -n "$xy" ] && { adb shell input tap $xy; sleep 3; }
+  xy=$(tap_text "oopen2$RANDOM" 'USE THIS FOLDER|Use this folder') || xy=""
+  if [ -z "$xy" ]; then
+    OPENFILE_WHY="the picker is on screen but offers no USE THIS FOLDER (oopen2 dump), so no folder could be chosen"
+    return 1
+  fi
+  adb shell input tap $xy; sleep 3
+  xy=$(tap_text "oopen3$RANDOM" '^ALLOW$|^Allow$') && [ -n "$xy" ] && { adb shell input tap $xy; sleep 3; }
+  # THE APP'S OWN LINE THAT SAYS THE PICKER CAME BACK WITH A TREE, read as an increase over the count taken before the chord
+  # so a previous open in the same run cannot answer for this one. result=cancel is a different fact from a picker that
+  # never opened, and both are the harness's.
+  local back=0
+  for t in $(seq 1 10); do
+    [ "$(adb logcat -d -s KeyPort 2>/dev/null | grep -c 'folder.picker return result=path:')" -gt "${returns0:-0}" ] && { back=1; break; }
+    sleep 1
+  done
+  if [ "$back" != 1 ]; then
+    if adb logcat -d -s KeyPort 2>/dev/null | grep -q 'folder.picker return result=cancel'; then
+      OPENFILE_WHY="the picker returned no tree ('folder.picker return result=cancel'): USE THIS FOLDER was not the control that finished it, so no folder was granted and no file could be opened"
+    else
+      OPENFILE_WHY="the picker was on screen and USE THIS FOLDER was tapped, but the app logged no 'folder.picker return result=path:' within 10s, so the result never reached it"
+    fi
+    return 1
+  fi
   if [ "${OPENFILE_RECORD_TREE:-0}" = 1 ] && [ "${DOPEN_WRITTEN:-0}" != 1 ]; then
     DOPEN_WRITTEN=1
     if adb logcat -d -s KeyPort 2>/dev/null | grep -q 'welcome.close reason=tree'; then
