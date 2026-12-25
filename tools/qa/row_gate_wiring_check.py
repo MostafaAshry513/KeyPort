@@ -149,6 +149,16 @@ def _load(path):
     return doc, None
 
 
+def pick_subject(jobs, with_gates):
+    """The job the cases mutate: the rows job this tree ships, or the first job with a gate when there is no f16.
+
+    A FUNCTION SO BOTH BRANCHES CAN BE ASKED. Written inline as a conditional expression, the fallback was never taken on
+    this tree - f16 is a job - so flipping the membership test changed nothing observable. Asked directly, each branch has
+    an answer, and the branch that no longer gets used still has to be right.
+    """
+    return 'f16' if 'f16' in jobs else with_gates[0]
+
+
 def self_test(path=os.path.join(WFDIR, 'qa-rows.yml')):
     """Four ways a gate goes missing, each built from the real file so the cases cannot drift from it.
 
@@ -164,8 +174,12 @@ def self_test(path=os.path.join(WFDIR, 'qa-rows.yml')):
     if not with_gates:
         print('row_gate_wiring_check self-test: %s has no %s step to mutate, so no case can be built' % (path, GATE))
         return 3
-    subject = 'f16' if 'f16' in jobs else with_gates[0]
+    subject = pick_subject(jobs, with_gates)
     tmp = tempfile.mkdtemp()
+
+    def case(name, ok):
+        print('%s %s' % ('ok  ' if ok else 'FAIL', name))
+        return 0 if ok else 1
 
     def run(name, mutate, want):
         d = copy.deepcopy(doc)
@@ -180,6 +194,11 @@ def self_test(path=os.path.join(WFDIR, 'qa-rows.yml')):
 
     bad = 0
     bad += run('the tree as it is', lambda j: None, False)
+    # The two branches of the subject choice, asked directly: the rows job when the tree has one, the first gated job when
+    # it does not. Without this the fallback was decoration - nothing on this tree ever took it.
+    bad += case('the mutated job is the rows job when the tree has one', pick_subject({'f16': {}}, ['f16']) == 'f16')
+    bad += case('and the first gated job when it does not',
+                pick_subject({'other': {}}, ['other']) == 'other')
 
     def drop(j):
         j[subject]['steps'] = [s for s in j[subject]['steps'] if GATE not in (s.get('run') or '')]
@@ -207,7 +226,7 @@ def self_test(path=os.path.join(WFDIR, 'qa-rows.yml')):
     if bad:
         print('row_gate_wiring_check self-test: %d case(s) did not behave' % bad)
         return 3
-    print('row_gate_wiring_check self-test: 5 cases, and the four ways a gate goes missing each went red')
+    print('row_gate_wiring_check self-test: 7 cases, and the four ways a gate goes missing each went red')
     return 0
 
 
