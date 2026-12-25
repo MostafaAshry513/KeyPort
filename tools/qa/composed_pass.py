@@ -49,6 +49,9 @@ RUN = [
 CHECKER = re.compile(r'(_check\.py|_lint\.py|_check\.sh|_selftest\.sh)$')
 DEVICE = re.compile(r'\b(adb|APK)\b')
 MUTATION = re.compile(r'mutation_harness|helper_targets\.py')
+# THE HOST RUNNER IS A RUN SURFACE TOO. tools/qa/host_all.py drives the host-side set, so a checker it names is run on a
+# tree by that runner even though this pass does not run it itself. Measured against host_all.py's own text, not a list.
+HOST_ALL = 'host_all.py' 
 
 
 def checkers_on_disk():
@@ -70,6 +73,24 @@ def mutation_lane(path):
         return False
 
 
+def host_all_named(name):
+    try:
+        return name in open(os.path.join(HERE, HOST_ALL), encoding='utf-8', errors='ignore').read()
+    except OSError:
+        return False
+
+
+def named_by_a_subject_list(name):
+    """A checker named in another checker's targets or judging list is a subject of that checker, not a loose file."""
+    for f in ('helper_targets.py', 'helper_targets_baseline.txt', 'judging_baseline.txt'):
+        try:
+            if name in open(os.path.join(HERE, f), encoding='utf-8', errors='ignore').read():
+                return True
+        except OSError:
+            pass
+    return False
+
+
 def workflow_named(name):
     for wf in glob.glob(os.path.join(ROOT, '.github', 'workflows', '*.yml')):
         try:
@@ -84,15 +105,20 @@ def accounting():
     running = {os.path.basename(argv[argv.index('--scripts') - 1]) if False else argv[-1] for _, argv in RUN}
     running = {os.path.basename(a) for _, argv in RUN for a in argv if a.endswith('.py') or a.endswith('.sh')}
     findings = []
-    by_rule = {'run': [], 'device': [], 'mutation': [], 'workflow': [], 'unaccounted': []}
+    by_rule = {'run': [], 'host_all': [], 'device': [], 'mutation': [], 'subject_list': [], 'workflow': [],
+               'unaccounted': []}
     for name in checkers_on_disk():
         if name in running:
             by_rule['run'].append(name); continue
         p = os.path.join(HERE, name)
-        if device_bound(p):
+        if host_all_named(name):
+            by_rule['host_all'].append(name)
+        elif device_bound(p):
             by_rule['device'].append(name)
         elif mutation_lane(p):
             by_rule['mutation'].append(name)
+        elif named_by_a_subject_list(name):
+            by_rule['subject_list'].append(name)
         elif workflow_named(name):
             by_rule['workflow'].append(name)
         else:
@@ -112,7 +138,7 @@ def main():
     args = sys.argv[1:]
     by_rule, findings = accounting()
     if '--list' in args:
-        for rule in ('run', 'device', 'mutation', 'workflow', 'unaccounted'):
+        for rule in ('run', 'host_all', 'device', 'mutation', 'subject_list', 'workflow', 'unaccounted'):
             print('%-12s %d: %s' % (rule, len(by_rule[rule]), ' '.join(by_rule[rule])))
         return 1 if findings else 0
     reds = []
@@ -126,9 +152,11 @@ def main():
                     reds.append(name)
             except (OSError, subprocess.TimeoutExpired) as e:
                 print('%-26s RED %s' % (name, e)); reds.append(name)
-    print('composed pass: %d reader(s) run, %d red; accounting %d run / %d device / %d mutation / %d workflow / %d unaccounted'
-          % (len(RUN), len(reds), len(by_rule['run']), len(by_rule['device']), len(by_rule['mutation']),
-             len(by_rule['workflow']), len(by_rule['unaccounted'])))
+    print('composed pass: %d reader(s) run, %d red; accounting %d run / %d host_all / %d device / %d mutation / '
+          '%d subject-list / %d workflow / %d unaccounted'
+          % (len(RUN), len(reds), len(by_rule['run']), len(by_rule['host_all']), len(by_rule['device']),
+             len(by_rule['mutation']), len(by_rule['subject_list']), len(by_rule['workflow']),
+             len(by_rule['unaccounted'])))
     for f in findings:
         print('composed pass: ' + f)
     return 1 if (reds or findings) else 0
