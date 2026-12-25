@@ -123,7 +123,6 @@ read|run_f01_f22.sh|TRSC|anr-clean  # run_f01_f22.sh:2571 -> use at :2712
 read|run_f01_f22.sh|ANRWS|logcat-seed.txt  # run_f01_f22.sh:2698 -> use at :2712
 read|run_f01_f22.sh|TRS|anr-seed  # run_f01_f22.sh:2701 -> use at :2712
 counter|run_f01_f22.sh|FBF|presence|$(printf '%s' "$FBC" | grep -cE '^[0-9]+/[0-  # run_f01_f22.sh:2076 -> use at :2077
-counter|run_f01_f22.sh|ANR_PRE2|presence|$(adb logcat -d 2>/dev/null | grep -cE "$(an  # run_f01_f22.sh:2551 -> use at :2562
 read|subfolder_restart_dirty.sh|CHILD_CUR_TEXT|dirty-parent-rows.txt  # subfolder_restart_dirty.sh:360 -> use at :420
 read|subfolder_restart_dirty.sh|LAYOUT_N|logcat-full.txt  # subfolder_restart_dirty.sh:406 -> use at :420
 read|subfolder_restart_dirty.sh|LAYOUT_LAST|logcat-full.txt  # subfolder_restart_dirty.sh:407 -> use at :420

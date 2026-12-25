@@ -2561,7 +2561,13 @@ fi; shot 18-after-monkey
 # not survive before. A replay that stops short for any other reason is NO-SIGNAL: the stream never reached the point
 # under test. Non-recurrence on its own is not a fix and this row does not treat it as one - it says the seed did not
 # reach the block, which is a fact about this run, not about the code path.
-ANR_PRE2=$(adb logcat -d 2>/dev/null | grep -cE "$(anr_frame_re)" || true)
+# THE BASELINE IS A FILE, SO THE READ CAN BE CHECKED BEFORE THE SUBTRACTION IS BELIEVED. `adb logcat -d | grep -c || true`
+# left this empty when the dump failed, ANR_C came out 0 - 0, and the replay row reported "no ANR of this app in either
+# pass" from two logs nobody read. Zero is the healthy answer here, so the guard is on the dumps and not on the difference.
+ANR_SEEN=1; ANR_EMPTY=""
+adb logcat -d > "$OUT/anr-pre2.txt" 2>/dev/null || true
+ANR_PRE2=$(grep -cE "$(anr_frame_re)" "$OUT/anr-pre2.txt" 2>/dev/null || true)
+[ -s "$OUT/anr-pre2.txt" ] || { ANR_SEEN=0; ANR_EMPTY="anr-pre2.txt ($(wc -c < "$OUT/anr-pre2.txt" 2>/dev/null || echo 0) bytes)"; }
 # PASS 1, UNPERTURBED, THEN PASS 2 UNDER THE SAMPLER. The defect reproduces in roughly one run in three, and a SIGQUIT
 # dump stops the world, so a sampler on the only pass could hide the very ANR it exists to explain. The clean pass runs
 # first with nothing attached to the app: if the ANR fires here its /data/anr trace is the genuine one, which is the only
@@ -2703,6 +2709,11 @@ fi
 adb logcat -d -v threadtime > "$OUT/logcat-seed.txt" 2>/dev/null || true
 
 ANR_P2=$(grep -cE "$(anr_frame_re)" "$OUT/logcat-seed.txt" 2>/dev/null || true); ANRS=$(( ${ANR_P2:-0} - ${ANR_CC:-0} ))
+# AND THE THREE DUMPS THIS ROW'S ANR HALF STANDS ON ARE CHECKED AS READS. Any one of them empty means the count it produced
+# is the dump's silence, not the app's behaviour - so the row abstains below instead of passing on a zero it did not read.
+for _d in logcat-seed-clean.txt logcat-seed.txt; do
+  [ -s "$OUT/$_d" ] || { ANR_SEEN=0; ANR_EMPTY="${ANR_EMPTY}${ANR_EMPTY:+, }$_d ($(wc -c < "$OUT/$_d" 2>/dev/null || echo 0) bytes)"; }
+done
 INJS=$(grep -o 'Events injected: [0-9]*' "$OUT/monkey-seed.txt" | grep -o '[0-9]*$' | head -1)
 SEEDS=$(grep -o 'using seed [0-9]*' "$OUT/monkey-seed.txt" | grep -o '[0-9]*$' | head -1)
 ATS=$(grep -o 'crashed "${ROWLOG:-}" at event [0-9]*' "$OUT/monkey-seed.txt" | grep -o '[0-9]*$' | head -1)
@@ -2723,6 +2734,10 @@ PASSNOTE="no ANR of this app in either pass"
 [ "${ANR_C:-0}" -eq 0 ] && [ "$ANRS" -gt 0 ] && PASSNOTE="no ANR in the unperturbed pass, but ANR x$ANRS in the sampled pass: it fired only under the sampler, whose dumps stop the world"
 if [ "${ANR_C:-0}" -gt 0 ] || [ "$ANRS" -gt 0 ]; then
   res ANR-REPLAY "monkey -s $ANR_SEED replays the stream the defect was seen on (green here does not close the ANR: the same app source ANRed and then ran clean, so the defect is intermittent)" 0 "$PASSNOTE; unperturbed pass: ANR x${ANR_C:-0} after ${INJC:-?} of $MONKEY_EVENTS events${ATC:+ at event $ATC}${ANRWC:+ ($ANRWC)}${TRSC:+; trace files: $TRSC}${TRSC:-; trace: not pulled}; sampled pass: ANR x$ANRS after ${INJS:-?} of $MONKEY_EVENTS events${ATS:+ at event $ATS}${ANRWS:+ ($ANRWS)}${TRS:+; trace files: $TRS}${TRS:-; trace: not pulled}; seed ${SEEDS:-$ANR_SEED}"
+elif [ "$ANR_SEEN" = 0 ]; then
+  # THE ANR HALF WAS NOT READ, so the row cannot say the app survived the stream. The streams themselves may have run - the
+  # cell names what is missing so the next reader can tell an unread log from a replay that stopped short.
+  resn ANR-REPLAY "monkey -s $ANR_SEED replays the stream the defect was seen on (green here does not close the ANR: the same app source ANRed and then ran clean, so the defect is intermittent)" 0 "the logcat dump this row's ANR count stands on came back empty: ${ANR_EMPTY}; events injected clean pass ${INJC:-none}, sampled pass ${INJS:-none} of $MONKEY_EVENTS, so neither an ANR nor its absence was read from either pass"
 elif [ "${INJS:-0}" -ge "$MONKEY_EVENTS" ] && [ "${INJC:-0}" -ge "$MONKEY_EVENTS" ]; then
   res ANR-REPLAY "monkey -s $ANR_SEED replays the stream the defect was seen on (green here does not close the ANR: the same app source ANRed and then ran clean, so the defect is intermittent)" 1 "no ANR of this app in either pass: unperturbed ${INJC:-0} of $MONKEY_EVENTS events on seed ${SEEDC:-$ANR_SEED}, then sampled ${INJS:-0} of $MONKEY_EVENTS on seed ${SEEDS:-$ANR_SEED} with $SAMPLES main-thread dumps; the clean pass is the one that would have to fire for this to be called reproducible, and it ran clean"
 else
