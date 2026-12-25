@@ -4829,6 +4829,38 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         return docs.firstOrNull { it.hotId == dir }
     }
 
+    /**
+     * ONE NAME PER FILE, WHICHEVER WAY IT IS SPELLED.
+     *
+     * The server is handed a rootUri on the shared volume ([lspRootPath]), so every location it reports inside a real
+     * file comes back as file:///storage/emulated/0/... . The same file opened from the tree carries a SAF uri,
+     * content://com.android.externalstorage.documents/document/primary%3ADocuments%2Fkpproj%2Fapp.py . Two strings, one
+     * file - and a references answer that names the open document both ways counted it twice and called the second
+     * spelling a second file. Measured on the device: a name used three times read n=7 files=3 with the open document
+     * counted as two of the three files, because the uri comparison could not see that the two names are one file.
+     *
+     * A SAF document id and a shared-volume path name the same thing in the same form - primary:Documents/kpproj/app.py -
+     * so both spellings reduce to that. Anything else (a remote uri, a provider that does not answer to this rule) is
+     * returned unchanged: a wrong merge would hide a real second file, which is worse than a duplicate row.
+     */
+    private fun fileKey(u: String): String {
+        if (u.startsWith("file://")) {
+            val p = Uri.decode(u.removePrefix("file://"))
+            val rel = when {
+                p.startsWith("/storage/emulated/0/") -> p.removePrefix("/storage/emulated/0/")
+                p.startsWith("/storage/self/primary/") -> p.removePrefix("/storage/self/primary/")
+                p.startsWith("/sdcard/") -> p.removePrefix("/sdcard/")
+                else -> return u
+            }
+            return "primary:" + rel
+        }
+        if (u.startsWith("content://")) {
+            val id = runCatching { android.provider.DocumentsContract.getDocumentId(Uri.parse(u)) }.getOrNull()
+            return if (id != null && id.startsWith("primary:")) id else u
+        }
+        return u
+    }
+
     /** One reference location as the file it belongs to: [uri] is what a row opens, [serverCopy] marks a staged path no tab owns. */
     private class RefLoc(val uri: String, val range: LspRange, val serverCopy: Boolean)
 
@@ -5495,15 +5527,19 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             // to the document that owns them, which leaves two identical locations, and counting them twice reported
             // a name used three times as seven locations in three files. The duplicate is not a second site; it is
             // the same site spelled two ways, so it is dropped after resolution, on the uri and the position.
+            // THE SAME SITE UNDER TWO SPELLINGS IS ONE SITE. Resolving a staged copy to its owner is not enough on its
+            // own: the owner carries a SAF uri and the server answers that same file as a file:// uri, so the duplicate
+            // arrives as two different strings and a comparison on the string keeps both. fileKey() reduces both to one
+            // name for the file, and the dedupe, the split and the file count all use it.
             val resolved = sorted.map { resolveRef(it) }
-                .distinctBy { it.uri + "|" + it.range.start.line + "|" + it.range.start.character }
+                .distinctBy { fileKey(it.uri) + "|" + it.range.start.line + "|" + it.range.start.character }
             // THE OPEN DOCUMENT IS RESOLVED TOO. The uri this command asked with is the one the server was handed - for a
             // local document that is the staged path - while every resolved location now carries the document's own uri, so
             // comparing a location against the raw request uri would put the whole file in the "other files" list.
-            val selfUri = docOwningLocation(uri)?.uri?.toString() ?: uri
-            val here = resolved.filter { it.uri == selfUri }
-            val there = resolved.filter { it.uri != selfUri }
-            val files = 1 + there.map { it.uri }.distinct().size
+            val selfKey = fileKey(docOwningLocation(uri)?.uri?.toString() ?: uri)
+            val here = resolved.filter { fileKey(it.uri) == selfKey }
+            val there = resolved.filter { fileKey(it.uri) != selfKey }
+            val files = 1 + there.map { fileKey(it.uri) }.distinct().size
             val copies = resolved.count { it.serverCopy }
             val rows = here.map { loc ->
                 PRow("${loc.range.start.line + 1}:${loc.range.start.character + 1}  ${lines.getOrNull(loc.range.start.line)?.trim()?.take(70) ?: ""}") { jumpTo(loc.range) }
