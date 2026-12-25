@@ -235,6 +235,11 @@ run_flow() {
   # 492395a5) and MainActivity.kt:351 carries
   # Cmd("File: Open Subfolder", "") { subfolderPicker() }, so the leg measures the switch instead of declaring it absent.
   # The flag stays because it is the one place a person flips if the capability ever leaves again.
+  # WHAT HAPPENS WHEN IT IS FLIPPED TO "no": RD-SWITCH is written NO-SIGNAL with the cause above, and RD-RESTART and
+  # RD-DIRTY are written NO-SIGNAL naming the same cause - this script has no second route to a child root. Flipping it
+  # is not a way to keep the two rows running; it is the way to declare that the capability is gone, and both rows say
+  # that in their own words rather than reporting an empty reason. Making them measure again needs a fallback route, which
+  # does not exist here.
   SWITCH_COMMAND_PRESENT=yes
   if [ "$SWITCH_COMMAND_PRESENT" = yes ]; then
     key $DOWN; sleep 0.5; key $ENTER; sleep 1.5
