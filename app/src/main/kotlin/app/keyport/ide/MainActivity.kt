@@ -4662,7 +4662,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val filePath = doc.name
         val lang: io.github.rosemoe.sora.lang.Language
         if (doc.remote == null || RemoteLangs.forScope(doc.scope) == null) {
-            lang = Syntax.language(doc.scope, filePath)
+            // THE PROJECT ROOT GOES WITH THE FILE. jedi resolves `import mym` from the document's directory or the
+            // environment's sys.path, and a tab NAME has neither: the open workspace's root when there is one, else the
+            // file's own folder, else nothing - and nothing is what it had before, so an unknown root changes no
+            // behaviour.
+            val pythonRoot = projectFsPath() ?: SharedStorage.folderOf(doc.uri?.toString())
+            lang = Syntax.language(doc.scope, filePath, pythonRoot = pythonRoot)
         } else {
             val uri = lspUri(doc)
             // Passive clientFor everywhere on the completion path: no error toasts and no retry-storm per keystroke.

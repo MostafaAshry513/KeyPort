@@ -1,0 +1,43 @@
+package app.keyport.ide
+
+/**
+ * THE REAL PATH BEHIND A SAF DOCUMENT, so the Python completer can be told what project it is in.
+ *
+ * jedi answers `import mym` from the file's own directory and from the environment's sys.path. The app hands it the tab's
+ * NAME - "sp.py" - which has no directory, so on a device the only path jedi sees is the process's working directory and a
+ * module next to the file is invisible: measured against jedi 0.19.2, `import mym` with a path whose directory does not
+ * exist answers nothing, and the same call with `project=<the folder>` answers `mymodule`.
+ *
+ * Shared storage names its volume in the document id - `primary:Download/sp.py` - and the tree the app opens is always
+ * that volume, which is the mapping MainActivity already uses in the other direction (treeUriForPath). A document from
+ * any other provider answers null: a wrong root is worse than none, because jedi would then resolve imports against a
+ * project that is not the one on screen.
+ */
+object SharedStorage {
+    /** The volume prefix a document id can start with, and the directory it names. */
+    private val VOLUMES = mapOf("primary" to "/storage/emulated/0", "home" to "/storage/emulated/0/Documents")
+
+    /** The real path of a document URI, or null when the URI does not name a shared-storage document. */
+    fun pathOf(uri: String?): String? {
+        val u = uri ?: return null
+        if (!u.startsWith("content://com.android.externalstorage.documents/")) return null
+        val marker = if (u.contains("/tree/")) "/tree/" else if (u.contains("/document/")) "/document/" else return null
+        val raw = u.substringAfter(marker).substringBefore('/').substringBefore('?')
+        val id = decode(raw) ?: return null
+        val colon = id.indexOf(':')
+        if (colon < 0) return null
+        val base = VOLUMES[id.substring(0, colon)] ?: return null
+        val rel = id.substring(colon + 1).trim('/')
+        if (rel.isEmpty()) return base
+        if (rel.split('/').any { it == ".." || it.isEmpty() }) return null
+        return "$base/$rel"
+    }
+
+    /** The folder a document lives in, which is what jedi needs as its project root. */
+    fun folderOf(uri: String?): String? = pathOf(uri)?.let { if (it.contains('/')) it.substringBeforeLast('/') else it }
+
+    /** %3A and %2F are how a document id travels inside a URI; every other escape is left as it arrives. */
+    private fun decode(s: String): String? = runCatching {
+        s.replace("%3A", ":", ignoreCase = true).replace("%2F", "/", ignoreCase = true)
+    }.getOrNull()
+}

@@ -48,15 +48,33 @@ def _clamp(source, line, column):
     return ln, col
 
 
-def complete(source, line, column, path, fuzzy=False):
+def complete(source, line, column, path, fuzzy=False, root=None):
     """line is 1-based, column is 0-based. Returns a list of (name, type, description).
 
     fuzzy=True asks jedi to match a subsequence rather than a prefix. It is a SECOND question, asked by the caller only
     after the exact one came back empty: jedi's fuzzy answer for a two-letter prefix is hundreds of names ("os.p" answers
     146), so asking it first would bury the exact matches the popup exists to show.
+
+    root is the folder the file lives in, when the app can name it. jedi answers `import mym` from the document's own
+    directory or from the environment's sys.path, and the app handed it the tab's NAME - "sp.py" - which has no directory
+    at all: measured on jedi 0.19.2, `import mym` with a path whose folder does not exist answers nothing, and the same
+    call with project=<the folder> answers "mymodule". A module in a subfolder importing one at the project root needs the
+    root rather than its own directory, which is why this is a project and not a path.
     """
     line, column = _clamp(source, line, column)
-    script = jedi.Script(source, path=path or None)
+    project = None
+    if root:
+        try:
+            project = jedi.Project(root)
+        except Exception:
+            project = None
+    # project=None IS NOT THE SAME AS OMITTING IT: passing it disables the inference jedi does from the path and the
+    # working directory, and the popup emptied - measured, `os.pa` answered 32 items without the keyword and 0 with
+    # project=None. The keyword is passed only when there is a root to pass.
+    if project is None:
+        script = jedi.Script(source, path=path or None)
+    else:
+        script = jedi.Script(source, path=path or None, project=project)
     out = []
     for c in script.complete(line, column, fuzzy=fuzzy)[:80]:
         out.append((c.name, c.type, _description(c)))
