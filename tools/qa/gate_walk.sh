@@ -89,6 +89,7 @@ alive() { adb shell pidof $PKG >/dev/null; }
 . "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the certified read - device file removed first, empty and stale results refused
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 . "$(cd "$(dirname "$0")" && pwd)/lib/panel.inc.sh"   # ensure_panel/ensure_hidden: Ctrl+J is a toggle, so no chord is pressed before the state is read
+. . "$(cd "$(dirname "$0")" && pwd)/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 for _fn in ensure_panel ensure_hidden; do
   declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so lib/panel.inc.sh was not sourced" >&2; exit 3; }
 done
@@ -158,6 +159,7 @@ CLOSEB='content-desc="Close tab '
 fresh clear; texts w1 >/dev/null
 frame W01-first-launch W01 "fresh install opens on the Welcome tab with the editor visible, nothing overlapping, no dialog"
 W1A=$(nodes w1 'text="Open file by name"'); W1B=$(nodes w1 "${CLOSEB}Welcome\""); W1C=$(nodes w1 'Ln 1, Col 1'); W1D=$(nodes w1 "isn't responding\|has stopped\|text=\"Wait\"\|text=\"Close app\"")
+device_guard_rows "gate_walk rows" W01-NODES W02-NODES W03-NODES W04-NODES W05-NODES W06-NODES W07-NODES W08-SETTINGS-CLOSED W08-THEME-PIXELS W10-BANNER-IME W10-PTY-NONEWLINE W11-NODES W11-TERMINAL-CLOSED W12-ARABIC-SAVED W12-EDITOR-FOCUS W13-GAP-ROWS W14-REGRESSION && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
 res W01-NODES "Welcome content drawn (Open file by name nodes $W1A, expect 1+), Welcome tab has a close button ($W1B, expect 1), status line 'Ln 1, Col 1' ($W1C, expect 1+), no ANR or crash dialog nodes ($W1D, expect 0)" $([ "$W1A" -ge 1 ] && [ "$W1B" = 1 ] && [ "$W1C" -ge 1 ] && [ "$W1D" = 0 ] && echo 1 || echo 0) "w1.xml W01-first-launch.png"
 frame W02-welcome W02 "the Welcome panel lists the real shortcuts (open file by name, open folder, palette) and is fully readable"
 W2=0; for t in 'Ctrl+P' 'Ctrl+Shift+P' 'Ctrl+G' 'Open file by name' 'Command palette (every command)' 'Go to line'; do [ "$(nodes w1 "text=\"$t\"")" -ge 1 ] && W2=$((W2+1)); done; W2O=$(offscreen w1)

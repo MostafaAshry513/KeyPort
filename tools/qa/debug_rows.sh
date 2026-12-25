@@ -50,6 +50,7 @@ LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
 . "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing: a row cannot stand on a file this run never wrote
+. . "$(dirname "$0")/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 F9=139; F10=140; F11=141; F6=136; F5=135
 ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
@@ -151,6 +152,7 @@ $ADB shell settings put global animator_duration_scale 0
 # is written as NO-SIGNAL with the setup reason and the run stops, instead of spending ten minutes on markers that
 # no pdb can write. Row ids stay literals here: the index and the population check read them from this file.
 stop_nosig() { # $1 setup reason
+device_guard_rows "debug_rows rows" DBG0 DBG1 DBG1-CONTROL DBG2 DBG3 DBG3-CONTROL DBG4 DBG4-CONTROL DBG5 DBG5-CONTROL DBG6 DBG6-CONTROL DBG7 DBG7-CONTROL DBG8 DBG8-CONTROL DBG9 DBG9-CONTROL && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
   resn DBG0 "runner python3 ($PYV), fixture /home/qa/dbg.py, ssh shell opens (control: $SSHOK, expect 1), remote dbg.py open with the caret on line 2" "$1"
   resn DBG1 "F9 sets a breakpoint on the caret line, F10 steps one line, F6 continues" "setup: $1"
   if [ "${DBG_EXPECT_RED:-0}" = 1 ]; then resn DBG1-CONTROL "control: the same row against a build with the key route disabled must FAIL" "setup: $1"; fi

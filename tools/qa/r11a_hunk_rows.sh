@@ -42,6 +42,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/panel.inc.sh"   # ensure_panel/ensure_hidden: the panel is a toggle, so read it
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 . "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing: a row cannot stand on a file this run never wrote
+. . "$(dirname "$0")/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 
 # THE HELPERS THIS SCRIPT'S SSHKEY ROUTES NEED. lib/sshkey.inc.sh reads the terminal panel state through ensure_panel /
@@ -239,6 +240,7 @@ for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime
 
 # --- the app's ssh key, authorized on the throwaway sshd, then the shell the remote git commands ride on
 fresh clear; sshkey_authorize; PUB="$SSHKEY_PUB"   # key generated, authorized and read back by lib/sshkey.inc.sh
+device_guard_rows "r11a_hunk_rows rows" DISCARD-ROUTE PALETTE-COMMIT-ROW PALETTE-ENTRY PALETTE-ROUTE PALETTE-STAGE PANEL-COMMIT-ROW PANEL-ENTRY PANEL-ROUTE PANEL-STAGE R11A-CTL-PALETTE R11A-CTL-PANEL R11A-DISCARD R11A-KEY R11A-PALETTE R11A-PANEL R11A-SSH && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
 res R11A-KEY "the app generated an ssh key for the test server" $([ -n "$PUB" ] && echo 1 || echo 0) "pub key present: $([ -n "$PUB" ] && echo yes || echo no)"
 KBOK=1
 : # authorized_keys written and read back by sshkey_authorize
