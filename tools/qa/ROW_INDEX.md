@@ -1441,12 +1441,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R11A-PART-STAGE | r11a_partial_rows.sh | 238 | manual | - | - | R11 |
 | R11A-PART-START | r11a_partial_rows.sh | 187 | asserting | - | - | R11 |
 | R11A-SSH | r11a_hunk_rows.sh | 238 | asserting | - | - | R11 |
-| R12-COMP | r12_rows.sh | 394 | asserting | - | F1 (proximity) | R12 |
+| R12-COMP | r12_rows.sh | 401 | asserting | - | F1 (proximity) | R12 |
 | R12-DEF | r12_rows.sh | 367 | asserting | - | - | R12 |
 | R12-DIAG | r12_rows.sh | 347 | asserting | - | R_CALL (proximity) | R12 |
-| R12-FORMAT | r12_rows.sh | 381 | asserting | - | F1 | R12 |
-| R12-GO-DEF | r12_rows.sh | 417 | asserting | - | - | R12 |
-| R12-GO-DIAG | r12_rows.sh | 409 | asserting | - | - | R12 |
+| R12-FORMAT | r12_rows.sh | 388 | asserting | - | F1 | R12 |
+| R12-GO-DEF | r12_rows.sh | 424 | asserting | - | - | R12 |
+| R12-GO-DIAG | r12_rows.sh | 416 | asserting | - | - | R12 |
 | R12-HOVER | r12_rows.sh | 359 | asserting | - | R_CALL (proximity) | R12 |
 | R12-KT-CTL | r12_kotlin_rows.sh | 135 | control | - | - | R12 |
 | R12-KT-CTL | r12_kotlin_rows.sh | 137 | control | - | - | R12 |

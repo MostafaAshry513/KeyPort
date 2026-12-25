@@ -376,9 +376,16 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
     ctrl s; sleep 2; D1=$(tabdirty r12-fmts f.ts); SM=$(msgof r12-fmts 'Uploaded|Upload failed|again to overwrite')
     if [ "$D1" -ge 1 ]; then TWICE=yes; ctrl s; sleep 3; D2=$(tabdirty r12-fmts2 f.ts); SM2=$(msgof r12-fmts2 'Uploaded|Upload failed|again to overwrite')
     else TWICE=no; D2=$D1; SM2=$SM; fi
-    WINT=$(adb shell dumpsys window windows 2>/dev/null | grep -ci toast || true)
+    # ZERO TOASTS IS THE PASSING ANSWER, SO THE READ HAS TO BE PROVEN. This row asserts the formatter reported through the
+    # buffer and raised no toast; a dumpsys that failed prints nothing, and "no toast" is exactly what nothing looks like -
+    # the same shape as GAP-WELCOME-CLOSE, where the floor and the absence were read from different objects: F1 comes from
+    # the server file and WINT from the device, so a written f.ts certified a dumpsys that never ran. The dump is kept as a
+    # file and checked before its zero is believed.
+    adb shell dumpsys window windows > "$OUT/r12-fmt-window.txt" 2>/dev/null || true
+    WINT=$(grep -ci toast "$OUT/r12-fmt-window.txt" 2>/dev/null || true)
+    WINTSEEN=1; [ -s "$OUT/r12-fmt-window.txt" ] || WINTSEEN=0
     F1=$(grep -cE '^ +return 1' /home/qa/f.ts 2>/dev/null || true)
-    res R12-FORMAT "unformatted f.ts (body at column 1, dirty tabs before=$D0) -> Alt+Shift+F: the buffer takes the edits (dirty tabs=$DR, expect >=1) -> Ctrl+S (second press=$TWICE, dirty after=$D2, expect 0): the server file indents the body (${F1:-0} indented line). Toasts, evidence only: format='$FM' (seen=$FT) save='$SM2'; toast windows in dumpsys=$WINT" $([ "${DR:-0}" -ge 1 ] && [ "${D2:-1}" = 0 ] && [ "${F1:-0}" -ge 1 ] && echo 1 || echo 0) "see r12-fmt-before.png r12-fmt.png; server: $(tr '\n' '|' < /home/qa/f.ts)"
+    res R12-FORMAT "unformatted f.ts (body at column 1, dirty tabs before=$D0) -> Alt+Shift+F: the buffer takes the edits (dirty tabs=$DR, expect >=1) -> Ctrl+S (second press=$TWICE, dirty after=$D2, expect 0): the server file indents the body (${F1:-0} indented line). Toasts, evidence only: format='$FM' (seen=$FT) save='$SM2'; toast windows in dumpsys=$WINT$([ "$WINTSEEN" = 0 ] && echo ' (the dumpsys was not read, so this is not a zero)')" $([ "${DR:-0}" -ge 1 ] && [ "${D2:-1}" = 0 ] && [ "${F1:-0}" -ge 1 ] && echo 1 || echo 0) "see r12-fmt-before.png r12-fmt.png; server: $(tr '\n' '|' < /home/qa/f.ts)"
   fi
 
   # ===== R12-COMP: member completion for a typed object comes from the server (the same probe accept_rows uses:
