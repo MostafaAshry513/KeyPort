@@ -92,6 +92,7 @@ object SymbolOutline {
             "md", "markdown" -> "markdown"; "yaml", "yml" -> "yaml"; "toml" -> "toml"
             "ini", "cfg", "conf", "env", "service" -> "ini"
             "json", "jsonc" -> "json"
+            "css" -> "css"
             else -> null
         }
     }
@@ -106,6 +107,7 @@ object SymbolOutline {
             "toml" -> toml(lines)
             "ini", "env" -> ini(lines)
             "json" -> json(lines)
+            "css" -> css(lines)
             else -> generic(lines, when (lang) {
                 "kotlin" -> kotlin; "java" -> java; "js" -> js; "go" -> go; "rust" -> rust
                 "c" -> c; "shell" -> shell; "sql" -> sql; "ruby" -> ruby; else -> docker
@@ -232,6 +234,21 @@ object SymbolOutline {
         // uses gives the same nesting whatever the width, and makes the shallowest key level 0.
         val ranks = hits.map { it.third }.distinct().sorted().withIndex().associate { (i, v) -> v to i }
         return hits.map { Symbol(it.first, "key", it.second, (ranks[it.third] ?: 0).coerceAtMost(6)) }
+    }
+
+    /**
+     * CSS: the selectors, which is the only thing a stylesheet is navigated by.
+     *
+     * A .css file was coloured and had no outline, and it is one of the three languages left in that state (the other
+     * two are HTML and XML, which are markup rather than selectors and are not this rule's business). A selector is a
+     * line that ends in `{`; an at-rule (`@media`, `@font-face`) is a container rather than a selector and is skipped,
+     * and so is a declaration, which ends in `;`.
+     */
+    private fun css(lines: List<String>): List<Symbol> {
+        val sel = Regex("^\\s*([^{};@][^{}]*?)\\s*\\{\\s*$")
+        return lines.mapIndexedNotNull { i, l ->
+            sel.find(l)?.let { Symbol(it.groupValues[1].trim(), "selector", i) }
+        }
     }
 
     private fun toml(lines: List<String>): List<Symbol> {
