@@ -720,6 +720,10 @@ def check_python(path, name_silent=False):
         done[ci] = {'kind': kind, 'detail': detail}
         ledger_put(path, src, len(cands), done)
 
+    # WHAT THIS PASS ACTUALLY DID, so the bound's line can state a rate instead of only a stop.
+    t_pass = time.time()
+    flipped_pass = 0
+
     try:
         for ci, (line, seg, mutated) in enumerate(cands, 1):
             rec = done.get(ci)
@@ -740,8 +744,17 @@ def check_python(path, name_silent=False):
             # on disk and no record of how far the walk got; this leaves both the count of candidates actually flipped and
             # the reason, so the next reader knows whether the subject is unproven or merely unfinished.
             if SUBJECT_DEADLINE and time.time() > SUBJECT_DEADLINE:
-                return False, ('ran out of its %ds budget after %d of %d candidate(s): this subject was not finished, so '
-                               'it is not proven either way' % (int(SUBJECT_BUDGET_SECONDS), ci - 1, len(cands))), None
+                # THE LINE CARRIES THE RATE, NOT ONLY THE STOP. "stopped after 37 of 110" says nothing about whether the
+                # debt is being paid or merely deferred: 37 at 0.1s each is a subject nearly done, 37 at 40s each is a
+                # four-hour job wearing a polite sentence. The rate is measured on THIS pass, so the two can be told apart
+                # without a stopwatch - measured on 2026-12-25 at 0.096s per flip against a 1.2s baseline self-test, which
+                # is why the bound here is a formality for this subject and the wall was the shard's own size.
+                _elapsed = time.time() - t_pass
+                _rate = (_elapsed / flipped_pass) if flipped_pass else 0.0
+                return False, ('ran out of its %ds budget after %d of %d candidate(s), %d flipped this pass at %.2fs each '
+                               '(%.1fs of work): this subject was not finished, so it is not proven either way'
+                               % (int(SUBJECT_BUDGET_SECONDS), ci - 1, len(cands), flipped_pass, _rate, _elapsed)), None
+            flipped_pass += 1
             with open(mut, 'w') as f:
                 f.write(mutated)
             # THE OPERATOR PROVES ITS OWN WORK. A flip that did not land on disk is a finding against this harness, not a
