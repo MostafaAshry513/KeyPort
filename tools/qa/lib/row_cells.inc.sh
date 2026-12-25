@@ -98,6 +98,22 @@ row_post_write() {
 }
 
 res() { # id feature ok evidence
+  # A ROW WHOSE SCREEN WAS NEVER CAPTURED HAS NO READING OF THE FEATURE, AND THE CELL'S WORDING CANNOT BE THE GUARD.
+  # row_evidence_missing below catches an uncaptured dump only when the evidence names it as the row's own word - and
+  # measured on 2026-12-25, of 458 res call sites across the 69 scripts that source this file, 317 name no .xml on the
+  # line at all. For those, nothing stood between a failed capture and a product verdict: uiautomator leaves the
+  # previous file in place when it fails (see lib/dump.inc.sh), so the row could read a stale screen and print PASS or
+  # FAIL about it. lib/dump.inc.sh records the last dump's outcome; a row written after a failed one is NO-SIGNAL
+  # whatever its predicate said, and the reason names the dump and why it failed. A script that does not source that
+  # helper has no recorder to ask and keeps the old path - the guard is added, never assumed.
+  if declare -F dump_last_ok >/dev/null && ! dump_last_ok; then
+    row_flatten "$1"; local di0=$ROWCELL
+    row_flatten "$2"; local df0=$ROWCELL
+    row_flatten "NO-SIGNAL: the screen this row judges with was never captured ($(dump_last_name): $(dump_last_reason)); the row's own measurement said $([ "$3" = 1 ] && echo PASS || echo FAIL), and a row cannot stand on a screen nobody read"; local de0=$ROWCELL
+    echo "| $di0 | $df0 | NO-SIGNAL | $de0 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL"; mark_written "$1"
+    declare -F dump_last_consume >/dev/null && dump_last_consume
+    row_post_write; return
+  fi
   # A ROW WHOSE OWN KEYSTROKES THE DEVICE REFUSED HAS NOT MEASURED ANYTHING. lib/input_checked.inc.sh sets this when an
   # `adb shell input` came back 255 with the device's parse exception: no event was sent, so whatever the row read
   # afterwards is a screen nobody keyed. It outranks every other branch here because the command, the rc and the device's
