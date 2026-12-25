@@ -506,6 +506,71 @@ def first_changed_line(before_seg, after_seg):
 SUBJECT_DEADLINE = None   # set per subject in main(); None means no budget
 
 
+# A WALK THAT CANNOT FIT ONE WINDOW SHOULD NOT HAVE TO. gate_entry_check.py carries 113 comparisons at about four seconds
+# a run, which is seven and a half minutes - longer than any single window this harness is given - and it prints nothing
+# until it finishes, so a run cut at the wall learns nothing at all and the next one starts from the first comparison
+# again. So each candidate's outcome is written to a ledger as it is decided, OUTSIDE the tree, and a later run picks up
+# at the first candidate with no record. The same shape as the mutation journal and the row ledgers: write as you go, so a
+# cut run leaves a partial table instead of nothing.
+#
+# THE LEDGER IS KEYED BY THE TREE AND THE SUBJECT, NEVER BY THE SUBJECT ALONE. A comparison's verdict is a fact about one
+# version of one file, so the key is the commit under test plus a hash of the subject's own bytes: change either and the
+# ledger is discarded rather than resumed into a subject that no longer matches it. A resumed verdict that outlived its
+# tree would be a green number measuring the file that used to be there.
+# WHERE THE LEDGER LIVES. Outside the repository, so nothing can stage it, and beside it rather than in the system temp
+# directory, because the point of the ledger is to outlive the window that wrote it and a scratch /tmp does not outlive an
+# environment. If the parent directory is not writable the system temp directory is the fallback: a ledger that only lasts
+# one session is still better than none, it just cannot carry a walk across two.
+WALK_LEDGER_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(QA))), '.qa-walk-ledger')
+try:
+    os.makedirs(WALK_LEDGER_DIR, exist_ok=True)
+except OSError:
+    WALK_LEDGER_DIR = os.path.join(tempfile.gettempdir(), 'qa-walk-ledger')
+
+
+def _ledger_key(path, src):
+    sha = subprocess.run(['git', '-C', QA, 'rev-parse', 'HEAD'],
+                         capture_output=True, text=True).stdout.strip()
+    import hashlib
+    h = hashlib.sha256()
+    h.update((sha + '\0' + os.path.basename(path) + '\0').encode())
+    h.update(src.encode('utf-8', 'replace'))
+    return h.hexdigest()[:24]
+
+
+def ledger_load(path, src, total):
+    """{candidate index: record} for this exact tree and subject, or {} when there is nothing to resume."""
+    try:
+        with open(os.path.join(WALK_LEDGER_DIR, _ledger_key(path, src) + '.json')) as f:
+            led = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(led, dict) or led.get('total') != total:
+        return {}
+    done = led.get('done') or {}
+    return {int(k): v for k, v in done.items() if isinstance(v, dict)}
+
+
+def ledger_put(path, src, total, done):
+    """Record what has been decided so far. Written whole each time, so a kill leaves a readable ledger, not half a line."""
+    try:
+        os.makedirs(WALK_LEDGER_DIR, exist_ok=True)
+        tmp = os.path.join(WALK_LEDGER_DIR, _ledger_key(path, src) + '.json.tmp')
+        with open(tmp, 'w') as f:
+            json.dump({'total': total, 'done': done}, f)
+        os.replace(tmp, os.path.join(WALK_LEDGER_DIR, _ledger_key(path, src) + '.json'))
+    except OSError:
+        pass
+
+
+def ledger_done(path, src):
+    """Drop the ledger once every candidate is decided: it exists to be resumed, not to be kept."""
+    try:
+        os.remove(os.path.join(WALK_LEDGER_DIR, _ledger_key(path, src) + '.json'))
+    except OSError:
+        pass
+
+
 def check_python(path, name_silent=False):
     """Every case the subject declares must be able to fail ON ITS OWN, and a flip that changes nothing is not a case.
 
@@ -536,8 +601,34 @@ def check_python(path, name_silent=False):
     stem = os.path.basename(path)[:-3]
     mut = operator_copy(stem, '_mut_')
     suspects, silent, insensitive, red, unmeasured = [], 0, 0, [], []
+    # WHAT HAS ALREADY BEEN DECIDED FOR THIS EXACT TREE AND SUBJECT, so a walk cut by the wall is resumed rather than
+    # restarted. The replay below feeds a recorded outcome back into the same accumulator the live branch feeds, so a
+    # resumed walk ends with the verdict the uninterrupted one would have reached.
+    done = ledger_load(path, src, len(cands))
+    if done:
+        print('  resumed  %-33s %d of %d candidate(s) from the ledger'
+              % (os.path.basename(path), len(done), len(cands)))
+
+    def record(ci, kind, detail=''):
+        done[ci] = {'kind': kind, 'detail': detail}
+        ledger_put(path, src, len(cands), done)
+
     try:
         for ci, (line, seg, mutated) in enumerate(cands, 1):
+            rec = done.get(ci)
+            if rec is not None:
+                k = rec.get('kind')
+                if k == 'red':
+                    red.append(rec.get('detail', ''))
+                elif k == 'suspect':
+                    suspects.append((line, seg, rec.get('detail', '')))
+                elif k == 'silent':
+                    silent += 1
+                elif k == 'insensitive':
+                    insensitive += 1
+                elif k == 'unmeasured':
+                    unmeasured.append((line, rec.get('detail', '')))
+                continue
             # THE BUDGET IS CHECKED BEFORE EACH CANDIDATE, NOT AROUND THE SUBJECT. A wall-clock kill leaves the mutated copy
             # on disk and no record of how far the walk got; this leaves both the count of candidates actually flipped and
             # the reason, so the next reader knows whether the subject is unproven or merely unfinished.
@@ -566,22 +657,27 @@ def check_python(path, name_silent=False):
             bsegs, asegs = compare_segments(src), compare_segments(landed)
             changed = [i for i, (a, b) in enumerate(zip(bsegs, asegs)) if a != b]
             if len(bsegs) != len(asegs) or not changed:
-                unmeasured.append((line, 'the mutated copy differs in %d comparison(s) of %d, so the flip cannot be '
-                                         'attributed to the node it names' % (len(changed), len(bsegs))))
+                _why = ('the mutated copy differs in %d comparison(s) of %d, so the flip cannot be '
+                        'attributed to the node it names' % (len(changed), len(bsegs)))
+                unmeasured.append((line, _why))
+                record(ci, 'unmeasured', _why)
                 continue
             before, after = first_changed_line(bsegs[changed[0]], asegs[changed[0]])
             if before == after:
-                unmeasured.append((line, 'the comparison at this node is unchanged in the mutated copy, so the flip is a '
-                                         'no-op'))
+                _why = 'the comparison at this node is unchanged in the mutated copy, so the flip is a no-op'
+                unmeasured.append((line, _why))
+                record(ci, 'unmeasured', _why)
                 continue
             rc2, out2 = run(py_command(mut, real=path))
             if rc2 != 0:
                 red.append('line %d: %s -> %s' % (line, before[:60], after[:60]))
+                record(ci, 'red', 'line %d: %s -> %s' % (line, before[:60], after[:60]))
                 continue
             new_lines = [l for l in out2.splitlines() if l not in base_lines
                          and re.search(r'\bFAIL\b|\bWRONG\b|MISMATCH|\bnot ok\b', l)]
             if new_lines:
                 suspects.append((line, seg, new_lines[0].strip()[:70]))
+                record(ci, 'suspect', new_lines[0].strip()[:70])
             else:
                 # TWO REASONS A FLIP CANNOT MOVE A VERDICT, AND THEY ARE NOT THE SAME FINDING.
                 #   insensitive by form  the assertion is real, but its form absorbs the inversion. The shape is
@@ -595,10 +691,12 @@ def check_python(path, name_silent=False):
                 _line_text = src.split('\n')[line - 1] if 0 < line <= len(src.split('\n')) else ''
                 if 'any(' in _line_text and re.search(r'\bin\b.*\bfor\b.*\bin\b', _line_text):
                     insensitive += 1
+                    record(ci, 'insensitive')
                     if name_silent:
                         print('  INSENSITIVE-BY-FORM line %d: %s' % (line, seg.strip()[:110]))
                 else:
                     silent += 1
+                    record(ci, 'silent')
                     # A COUNT YOU CANNOT NAME IS HOW A LIST OF FORTY-FOUR BECOMES COSMETIC BY DEFAULT. The todo that sends
                     # a reader here asks, for each silent flip, whether the case asserts something observable or is not an
                     # assertion at all - and it cannot be worked from a number. Named only when asked, because the walk's
@@ -613,6 +711,8 @@ def check_python(path, name_silent=False):
     finally:
         if os.path.exists(mut):
             os.remove(mut)
+    if len(done) >= len(cands):
+        ledger_done(path, src)
     # A CASE THAT COULD NOT BE ATTRIBUTED IS REPORTED, AND IT DOES NOT VOID THE OTHERS. The subject is unmeasured if any
     # case was, because a partial walk is not a proof - but the cases that did run are reported above, so a reader can see
     # what was and was not proved instead of a single line that says nothing ran.
