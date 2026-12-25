@@ -95,7 +95,21 @@ PYX
 # every editor's link autocomplete emits, and the pane used to hand "shot%20two.png" to the filesystem: the picture did
 # not draw and the label named a file that is not on disk. The alt is distinct from the other two so a node count
 # cannot confuse them.
-printf '# Images\n\n![shot](shot.png)\n\n![gone](missing.png)\n\n![space shot](shot%20two.png)\n' > "$OUT/notes.md"
+# A QUOTED HEREDOC, NOT printf, BECAUSE printf EATS THE PERCENT. bash's printf reads "%2" in "shot%20two.png" as a
+# format directive, rejects it and stops - and the redirect has already created the file, so what reached the device was
+# the 69 bytes before the percent. Every number this leg has produced was then taken on a document that did not contain
+# the thing MD-IMG-PERCENT asserts: the editor node's 93 escaped characters were those 69 raw characters, whole, and the
+# pane drew three blocks because the file had three. A quoted heredoc has no format to interpret, and MD-IMG-FIXTURE
+# below now reads the file it wrote, so a fixture that lost a line can never again pass as a fixture.
+cat > "$OUT/notes.md" <<'MDIMG'
+# Images
+
+![shot](shot.png)
+
+![gone](missing.png)
+
+![space shot](shot%20two.png)
+MDIMG
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
@@ -124,10 +138,18 @@ DEV_MD=$(adb shell ls -l /sdcard/Documents/kpproj/notes.md 2>/dev/null | tr -d '
 IMG_B=$(adb shell "wc -c < /sdcard/Documents/kpproj/shot.png 2>/dev/null" | tr -dc '0-9')
 MD_B=$(adb shell "wc -c < /sdcard/Documents/kpproj/notes.md 2>/dev/null" | tr -dc '0-9')
 IMG_B=${IMG_B:-0}; MD_B=${MD_B:-0}
+# THE FIXTURE IS CHECKED AS A DOCUMENT, NOT AS "MORE THAN ZERO BYTES". A generator that stops at the first percent
+# produced a 69-byte file, and "> 0" called it a fixture while the row it exists for asked a document that never had the
+# escaped name in it to not show the escaped name. So the host copy is read for the byte count it must have and for the
+# name itself, and the device copy has to match the host byte for byte in size.
+MD_HOST=$(wc -c < "$OUT/notes.md" 2>/dev/null | tr -dc '0-9'); MD_HOST=${MD_HOST:-0}
+ESC_NAME=$(grep -c 'shot%20two\.png' "$OUT/notes.md" 2>/dev/null); ESC_NAME=${ESC_NAME:-0}
 FIX_WHY=""
 { [ "$IMG_B" -gt 0 ] 2>/dev/null; } || FIX_WHY="$FIX_WHY shot.png is absent or empty ($IMG_B bytes);"
 { [ "$MD_B" -gt 0 ] 2>/dev/null; } || FIX_WHY="$FIX_WHY notes.md is absent or empty ($MD_B bytes);"
-res MD-IMG-FIXTURE "precondition, read from the device: shot.png is $IMG_B bytes and notes.md is $MD_B bytes (ls: '$DEV_IMG' / '$DEV_MD'). Every row below is conditional on this one - MD-IMG-MISSING in particular would otherwise pass on a device where nothing was pushed, which is what happened in run 50598571587${FIX_WHY:+ | WHY: $FIX_WHY}" $([ -z "$FIX_WHY" ] && echo 1 || echo 0) "see the ls output in this run's log"
+{ [ "$ESC_NAME" -ge 1 ] 2>/dev/null; } || FIX_WHY="$FIX_WHY the generated notes.md does not contain the escaped name shot%20two.png, which is the target this leg exists for;"
+{ [ "$MD_B" = "$MD_HOST" ] 2>/dev/null; } || FIX_WHY="$FIX_WHY the device holds $MD_B bytes where the generator wrote $MD_HOST - the push or the write cut the document;"
+res MD-IMG-FIXTURE "precondition, read from the device: shot.png is $IMG_B bytes and notes.md is $MD_B bytes against $MD_HOST written on the host, carrying the escaped name $ESC_NAME time(s) (ls: '$DEV_IMG' / '$DEV_MD'). Every row below is conditional on this one - MD-IMG-MISSING in particular would otherwise pass on a device where nothing was pushed, which is what happened in run 50598571587${FIX_WHY:+ | WHY: $FIX_WHY}" $([ -z "$FIX_WHY" ] && echo 1 || echo 0) "see the ls output in this run's log"
 
 # Open the folder, then the markdown file from the tree. Same picker path the other rows use, because a .md
 # has to be a real file for the preview to be allowed at all.
