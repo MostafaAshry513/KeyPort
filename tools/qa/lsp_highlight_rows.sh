@@ -264,20 +264,32 @@ fi
 adb_input "home" input keyevent "$(keycode_checked home)"; sleep 1                # Home
 for i in 1 2 3 4 5; do adb_input "shift right" input keycombination "$SHIFT" "$(keycode_checked right)"; sleep 0.2; done   # Shift+Right: select 'greet'
 adb_input "right" input keyevent "$(keycode_checked right)"; sleep 1               # Right: collapse, caret inside the word
+# A CAPTURE THAT WROTE NOTHING IS NOT AN APP THAT ANSWERED NOTHING. logcap_why() is the suite's own sentence for it, and the
+# asserting cells say it instead of judging a screen this run never saw.
+CAPWHY=$(logcap_why)
+if [ -n "$CAPWHY" ]; then
+  resn F14-HIGHLIGHT "the identifier under the caret is asked about and answered" "$CAPWHY"
+  resn F14-HIGHLIGHT-CONTROL "a name that appears once answers one range after a name that answered three" "$CAPWHY"
+  resm F14-HIGHLIGHT-DRAWN "the ranges are drawn as a wash behind the text" 1 "not judged: the capture wrote nothing, so no answer was asserted and there was nothing to judge a frame against"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 LG=$(wait_log 'word=greet' 20); W1=$?
+# WHICH OF THE FOUR REQUEST STATES THIS IS. A wait that times out cannot tell a request that was never sent from one that
+# was sent and never answered; the cells below carry the state they saw, and the sentence for each is the library's.
+STATE1=$(op_state highlight "$OUT/logcat-full.txt")
 # lspLogEnabled GATES EVERY id= LINE, AND IT IS FLAG_DEBUGGABLE - these rows run app-debug.apk, so it is on, but a build
 # that is not debuggable writes nothing at all and an absent highlight.ranges would then be "I did not look", not "nothing
 # happened". Any id= line in the window proves the log was live; without one, this row cannot be red about the app.
 LSP_LOG_ON=$(grep -c 'id=' "$OUT/logcat-full.txt" 2>/dev/null || true); LSP_LOG_ON=${LSP_LOG_ON:-0}
 if [ "$W1" != 0 ] && [ "$LSP_LOG_ON" -eq 0 ]; then
-  WHY="the app wrote no id= line at all in this window, so lspLogEnabled was off (it is FLAG_DEBUGGABLE and these rows run app-debug.apk) and the absence of highlight.ranges is the instrument not looking, not the app not answering"
+  WHY="the app wrote no id= line at all in this window (request state: $STATE1), so lspLogEnabled was off (it is FLAG_DEBUGGABLE and these rows run app-debug.apk) and the absence of highlight.ranges is the instrument not looking, not the app not answering"
   resn F14-HIGHLIGHT "the identifier under the caret is highlighted where else it appears, and the count follows the word" "$WHY"
   resn F14-HIGHLIGHT-CONTROL "a name that appears once answers one range after a name that answered three" "$WHY"
   resm F14-HIGHLIGHT-DRAWN "the ranges are drawn as a wash behind the text" 1 "not judged: the answer was never asserted, so there was nothing to judge a frame against"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 shot f14-hl-greet
-res F14-HIGHLIGHT "the identifier under the caret is asked about and answered: with the caret on 'greet' (three occurrences in this file) the app's own buffer held 'greet' at that position and the server answered three ranges for it - one id=highlight.ranges line carrying both, so the word comes from the buffer and the count from the server ($LG). The painting is a separate MANUAL cell: no dump in this tree can show a wash" $([ "$W1" = 0 ] && echo "$LG" | grep -q 'ranges=3 word=greet' && echo 1 || echo 0) "the id=highlight.ranges line with the word from the buffer and the server's count, written only when lspLogEnabled is on (FLAG_DEBUGGABLE, $LSP_LOG_ON id= line(s) in this window); f14-hl-greet.png; tab identity: $(tabsig) in $(tabdumps) dump(s)"
+res F14-HIGHLIGHT "the identifier under the caret is asked about and answered: with the caret on 'greet' (three occurrences in this file) the app's own buffer held 'greet' at that position and the server answered three ranges for it - one id=highlight.ranges line carrying both, so the word comes from the buffer and the count from the server ($LG). The painting is a separate MANUAL cell: no dump in this tree can show a wash" $([ "$W1" = 0 ] && echo "$LG" | grep -q 'ranges=3 word=greet' && echo 1 || echo 0) "the id=highlight.ranges line with the word from the buffer and the server's count, written only when lspLogEnabled is on (FLAG_DEBUGGABLE, $LSP_LOG_ON id= line(s) in this window); f14-hl-greet.png; tab identity: $(tabsig) in $(tabdumps) dump(s); the request state read from the capture was ${STATE1}"
 
 # ===== F14-HIGHLIGHT-CONTROL =====
 # A name that appears once. The server still reports the caret's own occurrence, so the answer is ONE range and not zero
@@ -288,8 +300,9 @@ txt "6"; key enter; sleep 3                                 # line 6: only_once 
 adb_input "home" input keyevent "$(keycode_checked home)"; sleep 1
 adb_input "right" input keyevent "$(keycode_checked right)"; sleep 1
 L2=$(wait_log 'word=only_once' 20); W2=$?
+STATE2=$(op_state highlight "$OUT/logcat-full.txt")
 shot f14-hl-once
-res F14-HIGHLIGHT-CONTROL "a name that appears once answers one range after a name that answered three: the buffer held 'greet' and the server answered three ranges, then the buffer held 'only_once' and the server answered one ($L2), so a build that answers everything, answers nothing, or reuses the previous word cannot satisfy both" $([ "$W1" = 0 ] && [ "$W2" = 0 ] && echo "$LG" | grep -q 'ranges=3 word=greet' && echo "$L2" | grep -q 'ranges=1 word=only_once' && echo 1 || echo 0) "the two id=highlight.ranges lines in order, and the editor screenshot after the caret moved; f14-hl-once.png; tab identity: $(tabsig) in $(tabdumps) dump(s)"
+res F14-HIGHLIGHT-CONTROL "a name that appears once answers one range after a name that answered three: the buffer held 'greet' and the server answered three ranges, then the buffer held 'only_once' and the server answered one ($L2), so a build that answers everything, answers nothing, or reuses the previous word cannot satisfy both" $([ "$W1" = 0 ] && [ "$W2" = 0 ] && echo "$LG" | grep -q 'ranges=3 word=greet' && echo "$L2" | grep -q 'ranges=1 word=only_once' && echo 1 || echo 0) "the two id=highlight.ranges lines in order, and the editor screenshot after the caret moved; f14-hl-once.png; tab identity: $(tabsig) in $(tabdumps) dump(s); the request state read from the capture was ${STATE2}"
 
 # ===== F14-HIGHLIGHT-DRAWN =====
 # THE ANSWER IS PROVABLE TODAY; THE PAINTING IS NOT. The row above asserts, from the app's own line, that the buffer held the
