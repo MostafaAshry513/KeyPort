@@ -30,6 +30,8 @@ restorewm() {
 trap 'restorewm' EXIT
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
+. "$(dirname "$0")/lib/focus_gate.inc.sh"   # focus_gate(): did each key this row sent reach the editor, and which of three ways it did not
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the shared no-signal writer, for the case where the keys never arrived
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
@@ -156,9 +158,23 @@ adb shell input keyevent 22; sleep 0.8; C1=$(status arc1)      # Right, at the v
 adb shell input keyevent 21; sleep 0.8; C2=$(status arc2)      # Left = the next logical offset
 adb shell input keyevent 21; sleep 0.8; C3=$(status arc3)      # Left again
 adb shell input keyevent 22; sleep 0.8; C4=$(status arc4)      # Right = back one offset
+# DID THE FOUR PRESSES REACH THE EDITOR AT ALL? Read before the typed x, so the answer is about the arrows this row judges
+# and not about the character it types afterwards. focus_gate names the cause from the app's own dispatch line: the palette,
+# the go-to bar, an unfocused editor, or a key that never reached the dispatcher.
+GATE=1; focus_gate "$(cat "$OUT/logcat-full.txt" 2>/dev/null)" 22 21 21 22 || GATE=0
+GLINES=$(printf '%s' "$FOCUS_GATE_LINES" | tr '\n' '|')
 adb shell input text "x" >/dev/null 2>&1; sleep 1; ctrl s; sleep 2
 ARX=$(dgrep 'مxرحبا')
-res AR-CARET-LAND "NOT THE SOFT-KEYBOARD PATH (the Arabic comes from the fixture, not from a keyboard). Geometry read from the display and the app's own root window before the row ($RS1; land=1 required, so a portrait run cannot pass as landscape), and the Col reads are taken with the IME dismissed because the status line is not drawn while the keyboard squeezes the layout. The app moves the caret VISUALLY in right-to-left text, which is what this row asserts: at Col 1 the caret sits at the visual right end of the line, so Right cannot move it ('$C1', expect Col 1 - a logical move would have given Col 2), Left then advances the logical offset one letter per press ('$C2', '$C3', expect Col 2 then Col 3) and Right returns it ('$C4', expect Col 2) - so the two behaviours are told apart by the first press. A typed Latin x lands AT the caret, so the saved line reads 'مxرحبا' (device matches $ARX, expect 1; an end-of-line insert leaves the line unchanged)" $(echo "$RS1" | grep -q 'land=1' && echo "$C0" | grep -q 'Col 1$' && echo "$C1" | grep -q 'Col 1$' && echo "$C2" | grep -q 'Col 2$' && echo "$C3" | grep -q 'Col 3$' && echo "$C4" | grep -q 'Col 2$' && [ "${ARX:-0}" -ge 1 ] && echo 1 || echo 0) "arc0.xml, arc1.xml, arc2.xml, arc3.xml and arc4.xml (the editor status bar after each arrow key, IME dismissed) and dev-sp.py (the saved file, pulled off the device and grepped)"
+if [ "$GATE" = 0 ]; then
+  # A ROW THAT CANNOT PROVE ITS KEYS ARRIVED HAS NO READING, and tonight it wrote a FAIL instead: the presses produced no
+  # caret movement, and the cell reported a product verdict while the keys may never have reached the editor. The cause is
+  # the app's own line, quoted, and the lines it did carry are printed so a reader can see what was there.
+  resn AR-CARET-LAND "the four arrow presses reach the editor before this row judges where the caret went" "" "the keys this row sent did not arrive at a focused editor, so there is nothing to judge: ${FOCUS_GATE_CAUSE}. The dispatch lines read were: ${GLINES:-none}. Status reads taken anyway: '$C0' / '$C1' / '$C2' / '$C3' / '$C4'"
+else
+  # READING FIRST, EXPECTATION SECOND. The cell opens with what the device said and only then says what was wanted: the
+  # earlier wording led with the expected string, and a reader quoted the hope as the observation.
+  res AR-CARET-LAND "the device read '$C1' after Right, then '$C2' and '$C3' after two Lefts, then '$C4' after Right, and the saved file held ${ARX:-0} match(es) of 'مxرحبا' - expected Col 1, Col 2, Col 3, Col 2 and one match, with the caret moving visually in right-to-left text (at Col 1 it sits at the visual right end, so Right cannot move it and Left advances the logical offset one letter per press), and the typed Latin x landing at the caret rather than at the end of the line. Geometry was read before the row ($RS1; land=1 required, so a portrait run cannot pass as landscape) and the Col reads are taken with the IME dismissed, because the status line is not drawn while the keyboard squeezes the layout. The four presses' own dispatch lines: ${GLINES:-none}" $(echo "$RS1" | grep -q 'land=1' && echo "$C0" | grep -q 'Col 1$' && echo "$C1" | grep -q 'Col 1$' && echo "$C2" | grep -q 'Col 2$' && echo "$C3" | grep -q 'Col 3$' && echo "$C4" | grep -q 'Col 2$' && [ "${ARX:-0}" -ge 1 ] && echo 1 || echo 0) "arc0.xml, arc1.xml, arc2.xml, arc3.xml and arc4.xml (the editor status bar after each arrow key, IME dismissed), dev-sp.py (the saved file, pulled off the device and grepped), and the app's own dpad-key lines for codes 22 and 21 (focus=EDITOR edFocus=true required for each)"
+fi
 adb shell input keycombination $CTRL 54; sleep 1                            # undo the typed x
 ctrl s; sleep 2
 

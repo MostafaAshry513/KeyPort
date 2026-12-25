@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 661 carry a guard, 293 derived, 368 proximity (56%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 60 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1935 rows below, 1597 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 324 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1936 rows below, 1597 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 325 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -33,8 +33,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-CLEAN | accept_rows.sh | 177 | asserting | - | - | R02 |
 | ACCEPT-ESC | accept_rows.sh | 199 | asserting | - | - | R02 |
 | ACCEPT-ESC-CLOSED | accept_rows.sh | 208 | asserting | - | - | R02 |
-| ACCEPT-ESC-FLIP | merged_flip_rows.sh | 127 | asserting | - | - | R02 |
-| ACCEPT-ESC-TAP | merged_flip_rows.sh | 504 | asserting | - | FM1 | R02 |
+| ACCEPT-ESC-FLIP | merged_flip_rows.sh | 141 | asserting | - | - | R02 |
+| ACCEPT-ESC-TAP | merged_flip_rows.sh | 518 | asserting | - | FM1 | R02 |
 | ACCEPT-FILE | accept_rows.sh | 293 | asserting | - | - | R02 |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 299 | asserting | - | - | R02 |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 301 | manual | - | - | R02 |
@@ -62,8 +62,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-NEG | completion_ime_rows.sh | 208 | asserting | - | POPUP_OK (proximity) | F05 |
 | ACCEPT-POPUP-ITEMS | completion_ime_rows.sh | 161 | asserting | - | - | R02 |
 | ACCEPT-POPUP-ITEMS | completion_ime_rows.sh | 163 | manual | - | - | R02 |
-| ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 160 | asserting | - | - | R02 |
-| ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 162 | manual | - | - | R02 |
+| ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 174 | asserting | - | - | R02 |
+| ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 176 | manual | - | - | R02 |
 | ACCEPT-PY | accept_rows.sh | 364 | manual | - | AFG (proximity) | F05 |
 | ACCEPT-PY | accept_rows.sh | 380 | manual | - | PYL2 (proximity) | F05 |
 | ACCEPT-PY | accept_rows.sh | 382 | asserting | - | PYL2 (proximity) | F05 |
@@ -74,9 +74,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-PY-OK | accept_rows.sh | 365 | manual | - | AFG (proximity) | F05 |
 | ACCEPT-PY-OK | accept_rows.sh | 397 | manual | - | PYK2 (proximity) | F05 |
 | ACCEPT-PY-OK | accept_rows.sh | 399 | asserting | - | PYK2 (proximity) | F05 |
-| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 172 | manual | - | POPUP_OK | R02 |
-| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 174 | manual | - | POPUP_OK (proximity) | R02 |
-| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 176 | asserting | - | POPUP_OK (proximity) | R02 |
+| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 186 | manual | - | POPUP_OK | R02 |
+| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 188 | manual | - | POPUP_OK (proximity) | R02 |
+| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 190 | asserting | - | POPUP_OK (proximity) | R02 |
 | ACCEPT-PY-PUBLISHED | completion_ime_rows.sh | 391 | manual | - | - | R02 |
 | ACCEPT-PY-PUBLISHED | completion_ime_rows.sh | 393 | asserting | - | PY_J | R02 |
 | ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 464 | asserting | - | PYT_KP | R02 |
@@ -93,9 +93,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-PY-Z | accept_rows.sh | 410 | manual | - | PYK2 (proximity) | F05 |
 | ACCEPT-PY-Z | accept_rows.sh | 412 | asserting | - | PYK2 (proximity) | F05 |
 | ACCEPT-RESTART | accept_rows.sh | 190 | asserting | - | - | R02 |
-| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 410 | asserting | - | RP_POS_AFTER | R02 |
-| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 415 | manual | - | RP_POS_AFTER (proximity) | R02 |
-| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 496 | asserting | - | FM1 | R02 |
+| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 424 | asserting | - | RP_POS_AFTER | R02 |
+| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 429 | manual | - | RP_POS_AFTER (proximity) | R02 |
+| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 510 | asserting | - | FM1 | R02 |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 273 | manual | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 275 | asserting | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 248 | manual | - | - | F17b |
@@ -103,13 +103,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 261 | manual | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 263 | asserting | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-TS | ts_settings_popup.sh | 168 | asserting | - | - | - |
-| ACCEPT-SIDE-BELOW | merged_flip_rows.sh | 202 | asserting | - | - | R02 |
-| ACCEPT-SIDE-RIGHT | merged_flip_rows.sh | 222 | asserting | - | - | R02 |
-| ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 339 | asserting | - | FLOORPX | R02 |
-| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 403 | asserting | - | TALLIDX (proximity) | R02 |
-| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 405 | manual | - | TALLIDX (proximity) | R02 |
+| ACCEPT-SIDE-BELOW | merged_flip_rows.sh | 216 | asserting | - | - | R02 |
+| ACCEPT-SIDE-RIGHT | merged_flip_rows.sh | 236 | asserting | - | - | R02 |
+| ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 353 | asserting | - | FLOORPX | R02 |
+| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 417 | asserting | - | TALLIDX (proximity) | R02 |
+| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 419 | manual | - | TALLIDX (proximity) | R02 |
 | ACCEPT-TAB | accept_rows.sh | 254 | asserting | - | - | R02 |
-| ACCEPT-TAB-FLIP | merged_flip_rows.sh | 137 | asserting | - | - | - |
+| ACCEPT-TAB-FLIP | merged_flip_rows.sh | 151 | asserting | - | - | - |
 | ACCEPT-TAB-LIVE | completion_ime_rows.sh | 229 | asserting | - | POPUP_OK | R02 |
 | ACCEPT-TAB-LIVE | completion_ime_rows.sh | 231 | manual | - | POPUP_OK (proximity) | R02 |
 | ACCEPT-Z | accept_rows.sh | 218 | asserting | - | - | R02 |
@@ -149,12 +149,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | APPLET-CORE | term_applets_rows.sh | 77 | asserting | - | - | F06 |
 | APPLET-HASH | term_applets_rows.sh | 86 | asserting | - | - | F06 |
 | APPLET-TEXT | term_applets_rows.sh | 81 | asserting | - | - | F06 |
-| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 175 | asserting | - | BD3 | - |
-| AR-CARET-LAND | arabic_ime_rows.sh | 161 | asserting | - | ARX | - |
-| AR-FIXTURE | arabic_ime_rows.sh | 134 | asserting | - | ARDEV | - |
-| AR-LAND-VIS | arabic_ime_rows.sh | 184 | manual | - | ARS | - |
-| AR-SAVE-ARABIC | arabic_ime_rows.sh | 181 | asserting | - | ARS | - |
-| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 185 | manual | - | ARS | - |
+| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 191 | asserting | - | BD3 | - |
+| AR-CARET-LAND | arabic_ime_rows.sh | 172 | manual | - | - | - |
+| AR-CARET-LAND | arabic_ime_rows.sh | 176 | asserting | - | ARX | - |
+| AR-FIXTURE | arabic_ime_rows.sh | 136 | asserting | - | ARDEV | - |
+| AR-LAND-VIS | arabic_ime_rows.sh | 200 | manual | - | ARS | - |
+| AR-SAVE-ARABIC | arabic_ime_rows.sh | 197 | asserting | - | ARS | - |
+| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 201 | manual | - | ARS | - |
 | ASP-ESC-GUARD | stack_restore_rows.sh | 321 | manual | - | - | F17b |
 | ASP-ESC-GUARD | stack_restore_rows.sh | 323 | asserting | - | - | F17b |
 | ASP-FILE | stack_restore_rows.sh | 341 | manual | - | PYN2 (proximity) | F17b |
@@ -544,17 +545,17 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-HIGHLIGHT-DRAWN | lsp_highlight_rows.sh | 343 | manual | - | - | F14 |
 | F14-HOVER | run_f01_f22.sh | 1805 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-HOVER | run_f01_f22.sh | 1807 | asserting | - | SAF_NAMED (proximity) | F14 |
-| F14-REFS-CROSS | lsp_refs_rows.sh | 248 | manual | - | - | F14 |
-| F14-REFS-CROSS | lsp_refs_rows.sh | 279 | asserting | - | - | F14 |
-| F14-REFS-NONE | lsp_refs_rows.sh | 249 | manual | - | - | F14 |
-| F14-REFS-NONE | lsp_refs_rows.sh | 304 | asserting | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 250 | manual | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 286 | asserting | - | - | F14 |
-| F14-REFS-SAME | lsp_refs_rows.sh | 251 | manual | - | - | F14 |
-| F14-REFS-SAME | lsp_refs_rows.sh | 325 | asserting | - | - | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 252 | manual | - | - | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 338 | asserting | - | COPIES | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 340 | manual | - | COPIES (proximity) | F14 |
+| F14-REFS-CROSS | lsp_refs_rows.sh | 268 | manual | - | - | F14 |
+| F14-REFS-CROSS | lsp_refs_rows.sh | 300 | asserting | - | - | F14 |
+| F14-REFS-NONE | lsp_refs_rows.sh | 269 | manual | - | - | F14 |
+| F14-REFS-NONE | lsp_refs_rows.sh | 328 | asserting | - | - | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 270 | manual | - | - | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 307 | asserting | - | - | F14 |
+| F14-REFS-SAME | lsp_refs_rows.sh | 271 | manual | - | - | F14 |
+| F14-REFS-SAME | lsp_refs_rows.sh | 352 | asserting | - | - | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 272 | manual | - | - | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 365 | asserting | - | COPIES | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 367 | manual | - | COPIES (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1819 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1823 | manual | - | RDLG | F14 |
 | F14-RENAME | run_f01_f22.sh | 1826 | asserting | - | RDLG | F14 |
