@@ -1,0 +1,19 @@
+--- a/app/src/main/kotlin/app/keyport/ide/FuzzySearch.kt
++++ b/app/src/main/kotlin/app/keyport/ide/FuzzySearch.kt
+@@ -198,11 +198,13 @@
+             return asGiven
+         }
+         val out = ArrayList<Match>()
++        // QA mutation fuzzy-rank-by-length: the query does not filter and does not score - every candidate is offered,
++        // ordered by length. This is the palette before fuzzy matching existed, so the build still works and the list
++        // still opens; it just ranks a file that matches nothing above the one the user typed.
+         for ((i, c) in candidates.withIndex()) {
+-            val r = matchPrepared(p, c) ?: continue
+-            out.add(Match(i, c, r.first, r.second))
++            out.add(Match(i, c, 0, emptyList()))
+         }
+-        out.sortWith(compareByDescending<Match> { it.score }.thenBy { it.text.length }.thenBy { it.index })
++        out.sortWith(compareBy<Match> { it.text.length }.thenBy { it.index })
+         log("fuzzy: prepare=${prepareCount - preparedBefore} items=${candidates.size} prefix='${query.take(24)}'")
+         return if (out.size > limit) out.subList(0, limit).toList() else out
+     }

@@ -54,6 +54,20 @@ HOLDS = {
 }
 
 ENTRIES = [
+    # THE QUICK-OPEN RANKING LEG. FuzzySearch decides the order of the Ctrl+P list and nothing in the suite asserted it:
+    # the only fuzzy-named row types into a Python buffer and measures jedi's subsequence matching, and no script read
+    # the scorer's own line, so a scorer that offered everything and sorted by length passed every row in the tree.
+    # fuzzy-rank-by-length.patch is that scorer: the query neither filters nor scores and the list is ordered by length.
+    # Nothing throws and the palette still opens, so the control build is the palette as it was before fuzzy matching.
+    # MEANT TO RED: ACCEPT-PALETTE-RANK, whose fixture makes the two behaviours disagree - "ma" is a subsequence of
+    # MainActivity.kt only, while alpha.txt is the shortest name in the folder and matches nothing, so a length sort puts
+    # the decoy first and the ranking scorer puts the expected file first and offers the decoy not at all.
+    # MUST STAY GREEN: ACCEPT-PY-FUZZY, which measures jedi's subsequence matching inside a Python buffer and never
+    # touches this scorer. If that reds too, the mutation reached a mechanism it was not aimed at.
+    ('completion_ime_rows.sh', 'tools/qa/mutations/fuzzy-rank-by-length.patch', 'FUZZY_RANK_OFF=1', '',
+     '',
+     'red:1'),
+
     # THE COMMENT TABLE LEG. The comment chord had rows and no mutation, so F13-RB-CMT could be shown to fail only
     # against old code - the same defect the signature bar had. comment-off.patch makes CommentSyntax.linePrefix answer
     # nothing, which is the state every Ruby file was in before the table learned source.ruby: nothing throws and the

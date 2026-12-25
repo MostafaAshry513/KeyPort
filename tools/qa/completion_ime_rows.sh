@@ -717,4 +717,56 @@ else
   res ACCEPT-DOTENV-SCOPE "$DOT_SUBJ: the status line names Shell and the app logged the grammar it resolved for that scope" "$([ -n "$DOT_TM" ] && echo 1 || echo 0)" "status line: '${DOT_STS:-none}'; grammar line: '${DOT_TM:-none}'; accept-dotenv-window.txt accept-dotenv-scope.png"
 fi
 
+# ---- ACCEPT-PALETTE-RANK: THE QUICK-OPEN LIST IS RANKED, NOT FILTERED AND SORTED ----
+# FuzzySearch.score decides the order of the Ctrl+P list and until this row NOTHING in the suite asserted it: the only
+# fuzzy-named row (ACCEPT-FUZZY) types into a Python buffer and measures jedi's subsequence matching, not this scorer,
+# and no script read the scorer's own line. A scorer that ranked by length would have passed every row in the tree.
+# THE FIXTURE IS THE PAIR THAT SEPARATES THEM. "ma" is a subsequence of MainActivity.kt only - no other file in the
+# project contains an m followed by an a - while alpha.txt is the shortest name in the folder and matches nothing. So a
+# ranking scorer puts MainActivity.kt first, and a scorer that returns everything and sorts by length puts alpha.txt
+# first. The row asserts BOTH: the expected file is the first row, and the decoy is not in the list at all. Asserting
+# only the first would pass on a list that also offered a dozen files that match nothing.
+# WHAT A LOST KEYSTROKE LOOKS LIKE: the scorer logs one line per list build (`fuzzy: prepare=.. items=.. prefix='..'`),
+# and this row requires that line with prefix='ma' in its own window. No line means the typing never reached the app and
+# the row says so instead of judging the order of a list it cannot prove was filtered.
+PAL_SUBJ="the quick-open list is ranked by the scorer: the query 'ma' puts MainActivity.kt first and does not offer alpha.txt, which is the shortest name in the folder and matches nothing"
+printf 'fun main() {}\n' > "$OUT/MainActivity.kt"
+printf 'notes\n' > "$OUT/alpha.txt"
+adb push "$OUT/MainActivity.kt" /sdcard/Documents/kpproj/MainActivity.kt >/dev/null 2>&1
+adb push "$OUT/alpha.txt" /sdcard/Documents/kpproj/alpha.txt >/dev/null 2>&1
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/MainActivity.kt >/dev/null 2>&1
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/alpha.txt >/dev/null 2>&1
+PAL_W0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
+ctrl p; sleep 2; txt "ma"; sleep 4
+texts palrank >/dev/null
+tail -n +$((PAL_W0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-palette-rank-window.txt" 2>/dev/null || : > "$OUT/accept-palette-rank-window.txt"
+PAL_KP=$(grep -c 'KeyPort' "$OUT/accept-palette-rank-window.txt" 2>/dev/null || true); PAL_KP=${PAL_KP:-0}
+PAL_LINE=$(grep -o "fuzzy: prepare=[0-9]* items=[0-9]* prefix='ma'" "$OUT/accept-palette-rank-window.txt" 2>/dev/null | tail -1)
+# THE ROWS IN DUMP ORDER, filtered to the names this fixture cares about: the palette lists what it is given, and the
+# order of the text nodes is the order on screen.
+PAL_ORDER=$(grep -o 'text="[^"]*"' "$OUT/palrank.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -nE '^(MainActivity\.kt|alpha\.txt)$' | sed 's/:.*text=//' | head -4)
+PAL_FIRST=$(printf '%s\n' "$PAL_ORDER" | head -1)
+PAL_DECOY=$(printf '%s\n' "$PAL_ORDER" | grep -c '^alpha\.txt$' || true)
+shot accept-palette-rank
+if [ "$PAL_KP" -eq 0 ]; then
+  resn ACCEPT-PALETTE-RANK "$PAL_SUBJ" "THE WINDOW IS THE FAILURE, NOT THE RANKING: accept-palette-rank-window.txt carries no KeyPort line, so the keystroke did not reach the app or the capture was not the app's"
+elif [ -z "$PAL_LINE" ]; then
+  resn ACCEPT-PALETTE-RANK "$PAL_SUBJ" "no scorer line for prefix='ma' in the window, so the typed query never reached the list build: a lost keystroke and a palette that never opened read the same from here, and neither can judge an order (rows found in the dump: '${PAL_FIRST:-none}')"
+elif [ -z "$PAL_FIRST" ]; then
+  resn ACCEPT-PALETTE-RANK "$PAL_SUBJ" "the scorer built a list for prefix='ma' but the dump carries neither fixture name, so the list was not read: palrank.xml"
+else
+  PAL_OK=0
+  [ "$PAL_FIRST" = "MainActivity.kt" ] && [ "${PAL_DECOY:-0}" -eq 0 ] && PAL_OK=1
+  res ACCEPT-PALETTE-RANK "$PAL_SUBJ: the first row is the file the subsequence matches and the decoy is absent, which a length sort cannot produce" "$PAL_OK" "first row: '${PAL_FIRST:-none}' (expect MainActivity.kt); alpha.txt rows: ${PAL_DECOY:-0} (expect 0); scorer line: $PAL_LINE; accept-palette-rank-window.txt accept-palette-rank.png"
+fi
+if [ "${FUZZY_RANK_OFF:-0}" = 1 ]; then
+  # THE CONTROL BUILD. mutations/fuzzy-rank-by-length.patch replaces the score sort with a length sort, which leaves the
+  # palette working and ranks the wrong file first. MEANT TO RED: ACCEPT-PALETTE-RANK. MUST STAY GREEN: ACCEPT-PY-FUZZY,
+  # which measures jedi's own subsequence matching in a buffer and never touches this scorer - if that one reds too, the
+  # mutation reached a mechanism it was not aimed at.
+  PR_RANK=$(grep -c '^| ACCEPT-PALETTE-RANK | .*| FAIL |' "$OUT/results.md" 2>/dev/null || true)
+  PR_FUZZY=$(grep -c '^| ACCEPT-PY-FUZZY | .*| PASS |' "$OUT/results.md" 2>/dev/null || true)
+  res ACCEPT-PALETTE-RANK-CTRL "control build (the scorer ranks by length): the row aimed at by fuzzy-rank-by-length.patch goes red and the jedi fuzzy row stays green" "$([ "${PR_RANK:-0}" -ge 1 ] && [ "${PR_FUZZY:-0}" -ge 1 ] && echo 1 || echo 0)" "ACCEPT-PALETTE-RANK FAIL cells: ${PR_RANK:-0} (expect >= 1); ACCEPT-PY-FUZZY PASS cells: ${PR_FUZZY:-0} (expect >= 1)"
+fi
+
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
