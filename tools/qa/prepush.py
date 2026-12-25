@@ -796,6 +796,61 @@ def self_test():
                   'a record made before an untracked fixture existed is not read after it appears'))
     cases.append((load_record(rec, tree=t_clean, pid='PASS_A') == {reg[0]: 'then'},
                   'the same record still reads when the tree is back to what it was measured at'))
+    # THE TARGETED WALK'S POLICY, WITHOUT RUNNING ANYTHING: which touched files pull a subject in, and which are named as
+    # covered by nothing. The walk itself is a subprocess per subject; the policy is what decides whether this pass can be
+    # quiet about a file it changed, so the policy is what is held here.
+    subs, unc = targeted_walk_subjects(['tools/qa/keycode_check.py'])
+    cases.append((subs == ['keycode_check.py'] and unc == [],
+                  'a touched self-test is walked, by its own name'))
+    subs, unc = targeted_walk_subjects(['tools/qa/lib/keycodes.inc.sh'])
+    cases.append(('keymap_keycodes_selftest.sh' in subs and unc == [],
+                  'a touched library is walked through the self-tests that name it'))
+    subs, unc = targeted_walk_subjects(['tools/qa/lib/keycodes.inc.sh', 'tools/qa/keycode_check.py'])
+    cases.append((len(subs) == len(set(subs)), 'a subject named by two touched files is walked once, not twice'))
+    # THE PROBE NAMES ARE ASSEMBLED, NOT WRITTEN OUT, AND THAT IS THE TEST BEING HONEST ABOUT ITS OWN MECHANISM. The
+    # relation is "a subject's text names this path", and this file is itself a subject - so a probe written as one
+    # literal would be found in this file and pull prepush.py into its own walk. Built from pieces, the joined path
+    # exists nowhere in the tree, which is what makes "nothing names it" true rather than a claim about the probe.
+    probe = 'tools/qa/lib/' + 'zz_uncovered_probe' + '.inc.sh'
+    subs, unc = targeted_walk_subjects([probe])
+    cases.append((subs == [] and unc == [probe],
+                  'a touched file under tools/qa that no self-test names is reported, not passed over'))
+    outside = 'app/src/main/kotlin/app/keyport/ide/' + 'Zz' + 'Nothing.kt'
+    subs, unc = targeted_walk_subjects([outside])
+    cases.append((subs == [] and unc == [],
+                  'a touched file outside tools/qa is not reported as uncovered - no self-test is expected to name it'))
+    # THE TWO GUARDS THAT CAME OUT OF ANOTHER BOX'S STALE ORIGIN. A range of 258 commits with every file touched is not a
+    # big pass, it is a pass that cannot tell what it changed; and the uncovered report is a count with a sample, because
+    # one line per file spent the wall printing and the walk recorded nothing.
+    cases.append((not walk_range_plausible(258, ['f%d' % i for i in range(400)]),
+                  'a range of 258 commits with every file touched is not treated as one pass'))
+    cases.append((walk_range_plausible(3, ['a', 'b', 'c']), 'a normal range is walked'))
+    cases.append((not walk_range_plausible(WALK_RANGE_MAX_COMMITS + 1, []),
+                  'the commit bound alone can refuse a range'))
+    cases.append((not walk_range_plausible(0, ['f'] * (WALK_RANGE_MAX_FILES + 1)),
+                  'the file bound alone can refuse a range'))
+    # THE BASE OVERRIDE, BOTH DIRECTIONS, ON THE REPOSITORY THIS SELF-TEST ALREADY BUILT. A box whose origin is a stale
+    # mirror cannot move it, so the sha it actually left has to be nameable - and a base nobody could read has to say so
+    # rather than read as a range of zero commits.
+    head_sha = _git(repo, 'rev-parse', 'HEAD')
+    os.environ[WALK_BASE_ENV] = head_sha
+    try:
+        base, commits, _files, note = range_facts(repo)
+    finally:
+        os.environ.pop(WALK_BASE_ENV, None)
+    cases.append((base == head_sha and WALK_BASE_ENV in note,
+                  'a base named by hand is used, and the run says it was named'))
+    os.environ[WALK_BASE_ENV] = 'not-a-commit'
+    try:
+        base, commits, _files, note = range_facts(repo)
+    finally:
+        os.environ.pop(WALK_BASE_ENV, None)
+    cases.append((base == '' and 'not a commit' in note,
+                  'a base that cannot be read is refused and named, not read as a range of zero commits'))
+    many = ['tools/qa/zz%02d.sh' % i for i in range(UNCOVERED_PRINTED + 7)]
+    rc, out = _quiet(lambda: (_print_uncovered(many), 0)[1])
+    cases.append((out.count('prepush: no self-test covers') == UNCOVERED_PRINTED and 'and 7 more' in out,
+                  'the uncovered report names a sample and counts the rest, never one line per file'))
     failed = 0
     for ok, label in cases:
         print(('  ok   ' if ok else '  FAIL ') + label)
@@ -817,6 +872,198 @@ def chunk(reg, start=None):
         return None, 0
     i = reg.index(start)
     return reg[i:], i
+
+
+# ------------------------------------------------------------------ the self-test walk, for the files a pass touches
+#
+# PREPUSH COULD NOT SEE THE SELF-TESTS AT ALL, AND SAID SO IN A LINE NOBODY READ. "every self-test can fail" is excluded
+# from this pass by name, because the full walk takes about five minutes and the pass has a wall. That is a fair
+# exclusion; the defect is what came with it. A self-test case that had gone stale - keycode_check named `back` as a key
+# the library does not carry, and `back` had since joined the map - reded every host run while every prepush here was
+# green, and the green was true: prepush had not measured it and said so in one line among many. The gap is not that the
+# pass is short. The gap is that the pass was quiet about being short.
+#
+# So the subjects whose own files a pass touches are walked here, one at a time. A subject no file of this pass touches is
+# not walked, because nothing about it changed, and the full walk stays where it is and stays excluded.
+#
+# WHAT IT COSTS, MEASURED: 0.3s for a python subject, and seconds for a shell one - a pass touching MainActivity.kt,
+# keycode_check.py and this file walked 7 subjects in 32s. The budget is 90s, and the line it prints says what it ran,
+# what it skipped for time, and how long it took, so a shortened walk is never a silent one.
+#
+# IT RUNS THE TOOL, NOT A COPY OF ITS LOGIC. mutation_harness.py owns how a subject is flipped and what a flip means; this
+# is a policy about which subjects this pass runs, so it is written here and calls the tool with --only.
+TARGETED_WALK_BUDGET_SECONDS = 90
+# A RANGE THAT IS TOO BIG TO BE ONE PASS IS NOT A RANGE, IT IS A STALE BASE. Measured in another box on 2026-12-25: its
+# origin/main was a mirror 258 commits behind, so the merge base was ancient and every file in the repo counted as
+# touched. The walk then printed one "no self-test covers" line per file, spent the whole wall printing, and recorded 0
+# of 194 subjects - a pass that measured nothing because it could not work out what it had changed. These two bounds are
+# the difference between "this pass touched a lot" and "this pass cannot tell", and the second is said out loud rather
+# than worked out from a flood.
+WALK_RANGE_MAX_COMMITS = 50
+WALK_RANGE_MAX_FILES = 200
+# A BOX THAT CANNOT MOVE ITS MIRROR IS NOT PERMANENTLY BLIND. The refusal above is honest but it used to be a dead end:
+# the base comes from origin/<BASE_REF>, and a box whose origin is a stale mirror cannot fetch a better one (measured:
+# `git remote set-url` refused as managed by setup, and a hand-written refs/remotes/origin/main overwritten by the next
+# fetch). So the base can be named outright - the sha the branch actually left - and a run that did is distinguishable
+# from one that did not, because the range line says which base it used and why.
+WALK_BASE_ENV = 'KP_PREPUSH_WALK_BASE'
+# ONE LINE PER UNTOUCHED FILE IS NOT A REPORT. The count is the finding; the names are the sample.
+UNCOVERED_PRINTED = 5
+
+
+def touched_files(root=None, base=None):
+    """Every path this pass is about: its own commits since the merge base, the worktree, and untracked files.
+
+    THE RANGE IS THE MERGE BASE, NOT THE BASE ITSELF. `git diff origin/main` also lists every file MAIN has changed since
+    this branch left it, so a pass measured files nobody here touched and walked subjects for them - which is both slow
+    and a claim about work this pass did not do. The merge base is where this branch actually left, and the worktree is
+    read against HEAD so uncommitted work is still counted.
+    """
+    root = root or ROOT
+    base = base or _git(root, 'merge-base', 'origin/%s' % BASE_REF, 'HEAD') or 'origin/%s' % BASE_REF
+    out = set()
+    for rng in ((base, 'HEAD'), ('HEAD',)):
+        for line in _git(root, 'diff', '--name-only', *rng).splitlines():
+            if line.strip():
+                out.add(line.strip())
+    for line in _git(root, 'status', '--porcelain', '-uall').splitlines():
+        parts = line.split(maxsplit=1)
+        if len(parts) == 2 and parts[1].strip():
+            out.add(parts[1].strip())
+    return sorted(out)
+
+
+def range_facts(root=None):
+    """(base, commits, files, note): where this branch left the base, the commits since, the paths touched, and why.
+
+    The numbers are returned rather than printed so the walk can say them whatever else it decides, and so a range that
+    is too big to be one pass is recognised before anything is walked. `note` is empty on an ordinary run and says so
+    when the base was named by hand or could not be read - a run that overrode its base must not look like one that did
+    not, and a base nobody could read must not look like a base of zero commits.
+    """
+    root = root or ROOT
+    note = ''
+    override = (os.environ.get(WALK_BASE_ENV) or '').strip()
+    if override:
+        sha = _git(root, 'rev-parse', '--verify', '--quiet', override + '^{commit}')
+        if sha:
+            base = sha.strip()
+            note = 'base named by %s' % WALK_BASE_ENV
+        else:
+            return '', 0, [], '%s names %r, which is not a commit in this tree' % (WALK_BASE_ENV, override)
+    else:
+        base = _git(root, 'merge-base', 'origin/%s' % BASE_REF, 'HEAD') or 'origin/%s' % BASE_REF
+    count = _git(root, 'rev-list', '--count', '%s..HEAD' % base)
+    try:
+        commits = int(count.strip() or 0)
+    except ValueError:
+        commits = 0
+    return base, commits, touched_files(root, base), note
+
+
+def walk_range_plausible(commits, files):
+    """Whether this range can be one pass's work. Two bounds, and the answer is a decision, so it is testable on its own."""
+    return commits <= WALK_RANGE_MAX_COMMITS and len(files) <= WALK_RANGE_MAX_FILES
+
+
+def _print_uncovered(uncovered):
+    """The files under tools/qa that nothing names, as a count with a sample - never one line per file."""
+    for f in uncovered[:UNCOVERED_PRINTED]:
+        print('prepush: no self-test covers %s, which this pass touches' % f, flush=True)
+    if len(uncovered) > UNCOVERED_PRINTED:
+        print('prepush: and %d more file(s) under tools/qa that no self-test covers'
+              % (len(uncovered) - UNCOVERED_PRINTED), flush=True)
+
+
+def _mentions(path, needle):
+    try:
+        return needle in open(path, encoding='utf-8', errors='ignore').read()
+    except OSError:
+        return False
+
+
+def targeted_walk_subjects(files=None, root=None):
+    """(subjects, uncovered): the self-tests this pass must walk, and the touched files no self-test covers.
+
+    A file that IS a subject is walked. A file a subject names - a library a self-test sources, a script it drives - is
+    walked through that subject. Anything else under tools/qa/ is reported as uncovered rather than passed over in
+    silence, because "nothing tested this" is the finding, not the absence of one.
+    """
+    import mutation_harness
+    files = touched_files(root) if files is None else files
+    by_base = {os.path.basename(p): p for _k, p in mutation_harness.subjects()}
+    want, uncovered = [], []
+    for f in files:
+        base = os.path.basename(f)
+        if base in by_base:
+            want.append(base)
+            continue
+        hits = sorted(b for b, p in by_base.items() if _mentions(p, base))
+        if hits:
+            want.extend(hits)
+        elif f.startswith('tools/qa/'):
+            uncovered.append(f)
+    ordered, seen = [], set()
+    for b in want:
+        if b not in seen:
+            seen.add(b)
+            ordered.append(b)
+    return ordered, uncovered
+
+
+def targeted_walk(files=None, budget=TARGETED_WALK_BUDGET_SECONDS, root=None):
+    """Walk the self-tests whose own files this pass touches; say what ran, what was skipped for time, what nothing covers."""
+    import time as _time
+    if files is None:
+        base, commits, touched, note = range_facts(root)
+        print('prepush: self-test walk range: %s..HEAD, %d commit(s), %d file(s) touched%s'
+              % (base[:8] if base else '(unread)', commits, len(touched), (' - ' + note) if note else ''), flush=True)
+        if not base:
+            print('prepush: self-test walk SKIPPED - the base could not be read (%s), so this pass cannot say what it '
+                  'changed. Set %s to the sha this branch actually left.' % (note, WALK_BASE_ENV), flush=True)
+            return 0
+    else:
+        # A CALLER THAT NAMED THE FILES IS NOT A RANGE, so there is no base to report and none is invented.
+        commits, touched = 0, list(files)
+    if not walk_range_plausible(commits, touched):
+        print('prepush: self-test walk SKIPPED - that range cannot be one pass (%d commit(s), %d file(s); the bounds are '
+              '%d and %d), which is what a stale origin/main looks like: every file reads as touched. This pass walks '
+              'nothing rather than walking every subject, and it says so here rather than leaving it to be inferred '
+              'from a flood of uncovered lines. If this box cannot move its mirror, set %s to the sha this branch '
+              'actually left and the walk runs on the real range.'
+              % (commits, len(touched), WALK_RANGE_MAX_COMMITS, WALK_RANGE_MAX_FILES, WALK_BASE_ENV), flush=True)
+        return 0
+    want, uncovered = targeted_walk_subjects(touched, root)
+    _print_uncovered(uncovered)
+    if not want:
+        print('prepush: self-test walk: no file this pass touches is a self-test or named by one, so none is walked here',
+              flush=True)
+        return 0
+    harness = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mutation_harness.py')
+    ran, skipped, red = [], [], []
+    start = _time.time()
+    for name in want:
+        if _time.time() - start > budget:
+            skipped.append(name)
+            continue
+        p = subprocess.run([PY, harness, '--only', name], capture_output=True, text=True)
+        ran.append(name)
+        if p.returncode != 0:
+            red.append(name)
+            tail = [l for l in ((p.stdout or '') + (p.stderr or '')).splitlines() if l.strip()][-6:]
+            print('prepush: RED self-test walk %s - it cannot be shown to fail:' % name)
+            for l in tail:
+                print('    %s' % l)
+    print('prepush: self-test walk ran %d subject(s) in %ds for the files this pass touches: %s'
+          % (len(ran), int(_time.time() - start), ', '.join(ran) if ran else 'none'), flush=True)
+    if skipped:
+        print('prepush: self-test walk SKIPPED FOR TIME (%ds budget), %d subject(s) NOT walked here: %s'
+              % (budget, len(skipped), ', '.join(skipped)), flush=True)
+    if red:
+        print('prepush: RED - %d self-test(s) whose files this pass touches cannot be shown to fail: %s'
+              % (len(red), ', '.join(red)))
+        return 1
+    return 0
 
 
 def summary(names=None, runner=None, path=None, wall=None):
@@ -877,6 +1124,11 @@ def summary(names=None, runner=None, path=None, wall=None):
             return 1
         for label, why in sorted(UNMEASURABLE_HERE.items()):
             print('prepush: NOT MEASURED HERE - %s: %s' % (label, why), flush=True)
+        # THE SUBJECTS THIS PASS'S OWN FILES TOUCH ARE WALKED, because the full walk cannot fit here and a self-test that
+        # has stopped being able to fail is exactly what this pass could not see.
+        walk_rc = targeted_walk()
+        if walk_rc != 0:
+            return walk_rc
     done = load_record(path, tree, pid) if runner is None else {}
     elapsed = load_elapsed(path, tree, pid) if runner is None else {}
     green = dict(done)
