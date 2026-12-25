@@ -2391,8 +2391,20 @@ res F01-NEWTAB-STATUS "new tab status line resets to Ln 1, Col 1 (was stale Col 
 dl w1.txt 'alpha beta\n'; if saf_open w1.txt 4; then
   adb shell input tap 400 700; sleep 1
   R8N="zp$U"; txt "$R8N"; sleep 1; adb shell input keycombination $CTRL ${K[s]}; sleep 3; shot 99-removed-save; FOC=$(fg_wait "$PKG"); FOCRC=$?
-  R8NB=$(adb shell cat /sdcard/Download/w1.txt 2>/dev/null | grep -c "$R8N")
-  res R08-REMOVE-DEFAULT "'-file.save' removes the default: Ctrl+S does nothing - the typed text never reaches the file on disk (device copy of w1.txt holds it ${R8NB:-0} time(s), expect 0) and no save picker takes focus" $([ "${R8NB:-0}" = 0 ] && [ "$FOCRC" = 0 ] && ! echo "$FOC" | grep -q documentsui && echo 1 || echo 0) "device file /sdcard/Download/w1.txt: typed token '$R8N' present ${R8NB:-0} time(s), expect 0; foreground after Ctrl+S: ${FOC:-none}"
+  # THE PASSING ANSWER HERE IS "THE TEXT IS NOT ON THE DEVICE", SO THE DEVICE COPY HAS TO HAVE BEEN READ. This row asserts
+# that Ctrl+S did nothing - that the typed token never reaches w1.txt - and a failed `adb shell cat` prints nothing, which
+# grep counts as zero matches, which is exactly what a file that was never written also looks like. The copy is kept as a
+# file and checked before its zero is believed; an empty one is NO-SIGNAL naming it rather than a PASS about a save.
+adb shell cat /sdcard/Download/w1.txt > "$OUT/r08-w1-device.txt" 2>/dev/null || true
+R8NB=$(grep -c "$R8N" "$OUT/r08-w1-device.txt" 2>/dev/null || true)
+R8SEEN=1; [ -s "$OUT/r08-w1-device.txt" ] || R8SEEN=0
+    if [ "$R8SEEN" = 0 ]; then
+      # NOT A SAVE VERDICT: the device copy came back empty, so "the text never reached the file" would be the silence
+      # of a read that failed. The row abstains and names the file.
+      resn R08-REMOVE-DEFAULT "'-file.save' removes the default: Ctrl+S does nothing - the typed text never reaches the file on disk" 0 "not measured: the device copy of w1.txt came back empty (r08-w1-device.txt), so a zero match for '$R8N' would be a file that was not read rather than a save that did not happen"
+    else
+    res R08-REMOVE-DEFAULT "'-file.save' removes the default: Ctrl+S does nothing - the typed text never reaches the file on disk (device copy of w1.txt holds it ${R8NB:-0} time(s), expect 0) and no save picker takes focus" $([ "${R8NB:-0}" = 0 ] && [ "$FOCRC" = 0 ] && ! echo "$FOC" | grep -q documentsui && echo 1 || echo 0) "device file /sdcard/Download/w1.txt: typed token '$R8N' present ${R8NB:-0} time(s), expect 0; foreground after Ctrl+S: ${FOC:-none}"
+    fi
 else
   resn R08-REMOVE-DEFAULT "'-file.save' removes the default: Ctrl+S does nothing" "the picker never opened w1.txt, so no save could be judged - a token typed into whatever tab was in front would prove nothing either way"
 fi

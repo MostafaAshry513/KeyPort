@@ -145,8 +145,8 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R16a-THEME-CYCLE: r16_rows.sh:319, r16_rows.sh:321
 - R16a-THEME-SURVIVE: r16_rows.sh:328, r16_rows.sh:330, r16_rows.sh:332, r16_rows.sh:334
 - R16a-TREE-5000: r16_rows.sh:167, r16_rows.sh:169
-- TABS-NEW-IN-VIEW: run_f01_f22.sh:2459
-- TREE: run_f01_f22.sh:2426, run_f01_f22.sh:2456
+- TABS-NEW-IN-VIEW: run_f01_f22.sh:2471
+- TREE: run_f01_f22.sh:2438, run_f01_f22.sh:2468
 - TT5: qa_touch.sh:740, qa_touch.sh:742, qa_touch.sh:744
 - TV1: qa_touch.sh:430, qa_touch.sh:431, qa_touch.sh:432
 - TV2: qa_touch.sh:453, qa_touch.sh:454, qa_touch.sh:455
