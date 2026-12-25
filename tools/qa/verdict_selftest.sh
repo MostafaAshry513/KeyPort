@@ -241,6 +241,52 @@ check 'an INVALID row beside a PASS row exits 2, and the run names it' \
 case_dir invalidonly; row invalidonly t_invalid; gate invalidonly
 check 'a run of nothing but an INVALID row exits 2' '[ "$rc" = 2 ] && grep -q "QA INVALID rows" "$tmp/invalidonly/out.txt"' invalidonly
 
+# THE CALL SITE, NOT ONLY THE TAIL. Everything above proves the tail reaches the right verdict. None of it proves a
+# SCRIPT carries that verdict out: gap_rows.sh sources the tail in a subshell - `( . ... ) || exit $?` - because the tail
+# ends in `exit 0`, and a script that dropped the `|| exit $?` would exit 0 over a NO-SIGNAL run while every case above
+# stayed green. That is the shape this suite exists to refuse: a green that stands for a check nobody ran. So the call
+# site is extracted from the script itself, exactly as the tail is, and run against two ledgers.
+CALLSITE=tools/qa/gap_rows.sh
+call_line=$(grep -n 'lib/exit_tail.inc.sh' "$CALLSITE" | grep -v '^[0-9]*:#' | tail -1)
+if [ -z "$call_line" ]; then
+  echo "verdict_selftest: $CALLSITE no longer sources lib/exit_tail.inc.sh; the call-site case has nothing to read"
+  exit 2
+fi
+call_no=${call_line%%:*}
+# The line as written, with the include's path replaced by the extracted tail this test already holds. Nothing else is
+# rewritten: the subshell, the `|| exit $?`, and whatever follows are the script's own text.
+call_text=$(printf '%s\n' "${call_line#*:}" | sed "s|\$(cd \"\$(dirname \"\$0\")\" && pwd)/lib/exit_tail.inc.sh|$tmp/gate.sh|; s|\$(dirname \"\$0\")/lib/exit_tail.inc.sh|$tmp/gate.sh|")
+{ printf '%s\n' "$call_text"; tail -n +"$((call_no + 1))" "$CALLSITE" | grep -v '^[[:space:]]*#'; } > "$tmp/callsite.sh"
+case_dir callnosig; row callnosig t_pass; row callnosig t_nosignal
+OUT="$tmp/callnosig" bash "$tmp/callsite.sh" > "$tmp/callnosig/out.txt" 2>&1
+call_rc=$?
+check 'the script'"'"'s own call site carries a NO-SIGNAL verdict out: exit 2, not 0' '[ "$call_rc" = 2 ]' callnosig
+case_dir callclean; row callclean t_pass
+OUT="$tmp/callclean" bash "$tmp/callsite.sh" > "$tmp/callclean/out.txt" 2>&1
+call_rc=$?
+check 'and the same call site leaves a run that measured something at 0' '[ "$call_rc" = 0 ]' callclean
+
+# EVERY SCRIPT THAT SOURCES THE TAIL MUST KEEP ITS VERDICT. Two ways to lose it, both silent: source it in a subshell
+# without carrying the status, or source it anywhere but last and let a later line decide the exit. Checked over the
+# tree rather than by eye, because the next script to source the tail is the one this rule is for.
+viol=''
+for f in tools/qa/*.sh; do
+  # ONLY A SOURCE STATEMENT COUNTS. A comment, or this test's own pattern text, mentions the file without sourcing it.
+  ln=$(grep -nE '^[[:space:]]*\(?[[:space:]]*\. .*lib/exit_tail\.inc\.sh' "$f" | tail -1)
+  [ -n "$ln" ] || continue
+  text=${ln#*:}
+  case "$text" in
+    *'|| exit $?'*) continue ;;
+  esac
+  # Not carried, so it must be the last executable line of the file.
+  last=$(grep -nv '^[[:space:]]*\(#\|$\)' "$f" | tail -1 | cut -d: -f2-)
+  case "$last" in
+    *lib/exit_tail.inc.sh*) continue ;;
+  esac
+  viol="$viol $f"
+done
+check 'every script that sources the verdict tail keeps its exit: carried, or sourced last' '[ -z "$viol" ]' pass
+
 echo "selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ] || exit 1
 exit 0
