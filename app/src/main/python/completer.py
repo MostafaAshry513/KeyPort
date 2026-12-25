@@ -63,6 +63,26 @@ def complete(source, line, column, path, fuzzy=False):
     return out
 
 
+
+def signature(source, line, column, path):
+    """The signature of the call the caret is inside, or "" when it is not inside one.
+
+    line is 1-based and column is 0-based, the same convention as complete(). This is the in-process answer for the case
+    where the language server is not there: a plain folder, a server still starting, or a folder with no Python project
+    at all. jedi answers the same question the server does, from the same stubs, without a process to wait for.
+    """
+    try:
+        sigs = jedi.Script(source, path=path or None).get_signatures(line, column)
+    except Exception:
+        return ""
+    if not sigs:
+        return ""
+    try:
+        return sigs[0].to_string()
+    except Exception:
+        return ""
+
+
 def warmup():
     jedi.Script("import os\nos.pa", path=None).complete(2, 5)
     return True
