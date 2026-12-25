@@ -224,6 +224,11 @@ run_flow() {
   # 492395a5) and MainActivity.kt:351 carries
   # Cmd("File: Open Subfolder", "") { subfolderPicker() }, so the leg measures the switch instead of declaring it absent.
   # The flag stays because it is the one place a person flips if the capability ever leaves again.
+  # WHAT HAPPENS WHEN IT IS FLIPPED TO "no": RD-SWITCH is written NO-SIGNAL with the cause above, and RD-RESTART and
+  # RD-DIRTY are written NO-SIGNAL naming the same cause - this script has no second route to a child root. Flipping it
+  # is not a way to keep the two rows running; it is the way to declare that the capability is gone, and both rows say
+  # that in their own words rather than reporting an empty reason. Making them measure again needs a fallback route, which
+  # does not exist here.
   SWITCH_COMMAND_PRESENT=yes
   if [ "$SWITCH_COMMAND_PRESENT" = yes ]; then
     key $DOWN; sleep 0.5; key $ENTER; sleep 1.5
@@ -240,12 +245,16 @@ run_flow() {
     resn RD-SWITCH "${FEAT['RD-SWITCH']}" "command-absent; cause: the palette lists no entry for 'File: Open Subfolder' on this build, so the ENTER after this dump closed the palette and returned focus to the editor - the keys that follow it are logged focus=EDITOR edFocus=true and reached the open document, not the tree; the app's only root-setting path is 'File: Open Folder' (the system picker) and 'Go: Recent Folders'; list-typed.xml list-root.xml"
     # A PICKER THAT CANNOT SET THE ROOT IS NOT THE TWO ROWS' FAILURE. blocked() would write ROWS[STAGE] - still RD-SWITCH,
     # already written above - as a red and the rest "not run"; each row is written once, with the reason it has none.
-    if ! pick_sub; then
-      resn RD-RESTART "${FEAT['RD-RESTART']}" "not run: the picker could not set the child root ($PROBE_WHY)"
-      resn RD-DIRTY "${FEAT['RD-DIRTY']}" "not run: the picker could not set the child root ($PROBE_WHY)"
-      return 1
-    fi
-    frame picker-sub-root
+    # THERE IS NO FALLBACK ROUTE IN THIS SCRIPT, AND IT NOW SAYS SO INSTEAD OF CALLING A NAME NOTHING DEFINES. This branch
+    # called pick_sub, which no file in the tree defines: bash answers 127, `if ! pick_sub` takes the branch, and both
+    # rows were written "not run: the picker could not set the child root ()" - an empty reason, reading as a NO-SIGNAL
+    # from a device that was never asked anything. The system-picker drive that could set a child root is
+    # folder_open_rows.sh's saf_pick_folder, and nothing has ever called it from here; writing a second copy of it blind,
+    # with no device to prove it, is how a fallback comes to report a route it never walked. So the two rows name the
+    # real state: the app's own command is the only switch path this script drives.
+    resn RD-RESTART "${FEAT['RD-RESTART']}" "not run: SWITCH_COMMAND_PRESENT is not yes on this build and this script carries no fallback route to a child root - the app's own 'File: Open Subfolder' is the only switch path it drives, so the chosen root was never set and the restart was never asked to restore it"
+    resn RD-DIRTY "${FEAT['RD-DIRTY']}" "not run: same cause as RD-RESTART - no fallback route to a child root in this script, so there was no chosen root to switch away from and no dirty tab could refuse it"
+    return 1
   fi
 
   # ---- the chosen root survives a kill --------------------------------------------------------------
