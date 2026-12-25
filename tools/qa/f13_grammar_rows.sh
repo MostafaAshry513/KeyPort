@@ -283,8 +283,8 @@ if openfile_download f13.rb; then
   $ADB shell input text '7'; sleep 1; ctrl s; sleep 3
   RB_W=$(catfile f13.rb | sed -n '1p')
   if [ "$RB_W" != "x = 17" ]; then
-    echo "| F13-RB-CMT | Ctrl+/ in a .rb file inserts the table's line prefix, read back from the saved file | NO-SIGNAL: the typed digit did not reach the saved file (line 1 reads '${RB_W:-<no file>}' after typing 7 and Ctrl+S), so the save path is unproven and the chord was not judged | results.md; f13.rb on the device |" >> "$OUT/results.md"
-    echo "| F13-RB-TOGGLE | a second Ctrl+/ takes the prefix back off rather than adding a second one | NO-SIGNAL: same unproven save path as F13-RB-CMT | results.md |" >> "$OUT/results.md"
+    echo "| F13-RB-CMT | Ctrl+/ in a .rb file inserts the table's line prefix, read back from the saved file | NO-SIGNAL: the typed digit did not reach the saved file (line 1 reads '${RB_W:-<no file>}' after typing 7 and Ctrl+S), so the save path is unproven and the chord was not judged | results.md; f13.rb on the device |" >> "$OUT/results.md" ; row_window_close
+    echo "| F13-RB-TOGGLE | a second Ctrl+/ takes the prefix back off rather than adding a second one | NO-SIGNAL: same unproven save path as F13-RB-CMT | results.md |" >> "$OUT/results.md" ; row_window_close
   else
     ctrl slash; sleep 1; ctrl s; sleep 3
     RB_C=$(catfile f13.rb | sed -n '1p')
@@ -302,9 +302,9 @@ if openfile_download f13.rb; then
       "$([ "$RB_T" = "x = 17" ] && echo 1 || echo 0)" "line 1 after the second Ctrl+/ and Ctrl+S: '${RB_T}'"
   fi
 else
-  echo "| F13-RB-SCOPE | a .rb file opens and the app names its scope source.ruby | NO-SIGNAL: the .rb file never opened, so nothing about its scope was measured | results.md; PICKER_WHY |" >> "$OUT/results.md"
-  echo "| F13-RB-CMT | Ctrl+/ in a .rb file inserts the table's line prefix | NO-SIGNAL: the .rb file never opened, so the chord was pressed in whatever document was in front | results.md |" >> "$OUT/results.md"
-  echo "| F13-RB-TOGGLE | a second Ctrl+/ takes the prefix back off | NO-SIGNAL: the .rb file never opened | results.md |" >> "$OUT/results.md"
+  echo "| F13-RB-SCOPE | a .rb file opens and the app names its scope source.ruby | NO-SIGNAL: the .rb file never opened, so nothing about its scope was measured | results.md; PICKER_WHY |" >> "$OUT/results.md" ; row_window_close
+  echo "| F13-RB-CMT | Ctrl+/ in a .rb file inserts the table's line prefix | NO-SIGNAL: the .rb file never opened, so the chord was pressed in whatever document was in front | results.md |" >> "$OUT/results.md" ; row_window_close
+  echo "| F13-RB-TOGGLE | a second Ctrl+/ takes the prefix back off | NO-SIGNAL: the .rb file never opened | results.md |" >> "$OUT/results.md" ; row_window_close
 fi
 
 # ===== the control build for the comment table: one row red, one row green =====
@@ -404,7 +404,7 @@ if openfile_download f13.py; then
   RE_S=$(printf '%s' "$REAPP" | sed -n 's/.*, \([0-9]*\) skipped/\1/p')
   PY_AFTER=$(logtail | grep -c 'tm: source.python -> resolved')
   if [ "$RESTORED" != 1 ]; then
-    echo "| F13-REAPPLY | a document restored before the grammars were ready is re-languaged, and the re-apply says how many editors it took | NO-SIGNAL: the tab did not come back after the restart (no 'f13.py' in the tab strip across eight dumps), so there was no document bound before the grammars were ready and nothing to re-apply | reappeared.xml; logcat-full.txt |" >> "$OUT/results.md"
+    echo "| F13-REAPPLY | a document restored before the grammars were ready is re-languaged, and the re-apply says how many editors it took | NO-SIGNAL: the tab did not come back after the restart (no 'f13.py' in the tab strip across eight dumps), so there was no document bound before the grammars were ready and nothing to re-apply | reappeared.xml; logcat-full.txt |" >> "$OUT/results.md" ; row_window_close
   elif [ -z "$REAPP" ]; then
     res F13-REAPPLY "a document restored before the grammars were ready is re-languaged, and the re-apply says how many editors it took" 0 \
       "the tab came back but logcat carries no 'language re-applied to N editor(s)' line, so the re-apply either did not run or did not say what it did; python resolved after the restart: $PY_AFTER"
@@ -414,7 +414,7 @@ if openfile_download f13.py; then
       "line: '${REAPP}' (re-applied ${RE_N:-none}, skipped ${RE_S:-none}); 'tm: source.python -> resolved' after the restart: $PY_AFTER; reappeared.xml"
   fi
 else
-  echo "| F13-REAPPLY | a document restored before the grammars were ready is re-languaged, and the re-apply says how many editors it took and how many it skipped | NO-SIGNAL: the python file never opened, so there was no document to restore | results.md; PICKER_WHY |" >> "$OUT/results.md"
+  echo "| F13-REAPPLY | a document restored before the grammars were ready is re-languaged, and the re-apply says how many editors it took and how many it skipped | NO-SIGNAL: the python file never opened, so there was no document to restore | results.md; PICKER_WHY |" >> "$OUT/results.md" ; row_window_close
 fi
 
 
