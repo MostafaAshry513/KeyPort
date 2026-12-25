@@ -22,15 +22,16 @@ APK=$1; OUT=${2:-term-switch-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
-. "$HERE/lib/anr.inc.sh"
-. "$HERE/lib/ready.inc.sh"
-. "$HERE/lib/row_cells.inc.sh"
-. "$HERE/lib/text_attrs.inc.sh"
-. "$HERE/lib/type_verified.inc.sh"
-. "$HERE/lib/term_verified.inc.sh"
-. "$HERE/lib/panel.inc.sh"
-# RESOLVED, NOT $HERE: source_path_check.py cannot follow a variable, and a tenth $HERE line here would grow the
-# dynamic ratchet by one for a path that has a form the check can read.
+# EVERY INCLUDE HERE IS WRITTEN AS $(cd "$(dirname "$0")" && pwd)/lib/..., NOT $HERE/lib/..., ON PURPOSE. source_path_check.py
+# resolves the first form and cannot follow a variable, so nine $HERE lines in this file were nine dynamic paths - the whole
+# of its 150-against-141 ratchet. The form is longer and the check is the reason; do not tidy it back.
+. "$(cd "$(dirname "$0")" && pwd)/lib/anr.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/type_verified.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/term_verified.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/panel.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/tsw.inc.sh"   # wait_shell_ready(): the new shell after a root switch, anchored and named
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
@@ -47,8 +48,8 @@ CTRL=113; SHIFT=59; ENTER=66; DOWN=20
 # driver sources calls a helper nothing in its closure defines, and bash answers "command not found" at run time:
 # ready.inc.sh's dismiss_welcome() then never dismisses the welcome overlay and the row reads NO-SIGNAL while
 # looking like a product answer. Where this driver defines its own copy of a helper, that copy is below and wins.
-. "$HERE/lib/screen.inc.sh"   # texts/status/tapt/txt/ctrl: the helpers ready.inc.sh calls, in one home
-. "$HERE/lib/dump.inc.sh"     # dump_to(): what screen.inc.sh reads through
+. "$(cd "$(dirname "$0")" && pwd)/lib/screen.inc.sh"   # texts/status/tapt/txt/ctrl: the helpers ready.inc.sh calls, in one home
+. "$(cd "$(dirname "$0")" && pwd)/lib/dump.inc.sh"     # dump_to(): what screen.inc.sh reads through
 key() { case "$1" in enter) set -- 66 ;; tab) set -- 61 ;; del) set -- 67 ;; escape) set -- 111 ;; esac; adb shell input keyevent "$1"; }
 # THE CHORD'S FINAL KEY IS A NAME, NOT A CODE. This file used to pass its argument straight to keycombination, so
 # `ctrl p` sent Ctrl+P and `ctrl p` pressed NOTHING - the same helper speaking two contracts, one of them silent, which
