@@ -39,6 +39,41 @@ object SignatureText {
      * An unterminated quote swallows the rest, which is the safe direction: a label cut off mid-string marks the
      * parameter it is in rather than inventing parameters after it.
      */
+    /**
+     * THE BAR IS ONE LINE ON A PHONE, AND THE SIGNATURE HAS NO LIMIT.
+     *
+     * The popup's own description of a function is capped at SIG_MAX in completer.py, and the bar was not capped at all:
+     * a call into a generated function with twelve parameters wrote the whole signature across the screen and pushed the
+     * active-parameter marker - the only thing the bar exists to say - off the right edge.
+     *
+     * THE ORDER MATTERS AND IS THE WHOLE FIX. [withActive] parses the parameter list out of the FULL label, so the cap
+     * has to be applied to what is DISPLAYED, after the parameter was picked - truncating the label first would cut the
+     * list the marker is parsed from and leave a bar with no marker at all, which is worse than a long one.
+     */
+    fun bar(label: String, commas: Int, max: Int = BAR_MAX): String =
+        cap(withActive(label, commas), max, label.length)
+
+    /** The bar's width budget, in characters. A phone's status line holds about forty at the default font. */
+    const val BAR_MAX = 120
+
+    /**
+     * [text] shortened to [max] characters, keeping the marker that starts at [markerAt] when there is one.
+     *
+     * Public so the language-server path, which builds its own string, is capped by the same rule rather than by a
+     * second one: a limit honoured on one of two paths is the defect this file was just fixed for.
+     */
+    fun cap(text: String, max: Int = BAR_MAX, markerAt: Int = -1): String {
+        if (max <= 0 || text.length <= max) return text
+        val marker = if (markerAt in 0 until text.length) text.substring(markerAt) else ""
+        // THE MARKER IS KEPT AND THE LABEL GIVES WAY: "   > punct=','" tells the reader where they are even when the
+        // signature it belongs to is longer than the screen.
+        if (marker.isNotEmpty() && marker.length + 2 < max) {
+            val room = max - marker.length - 1
+            return text.take(room).trimEnd() + "\u2026" + marker
+        }
+        return text.take(max - 1) + "\u2026"
+    }
+
     fun splitTopLevel(inside: String): List<String> {
         val out = ArrayList<String>()
         var depth = 0

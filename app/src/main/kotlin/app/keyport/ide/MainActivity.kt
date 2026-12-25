@@ -4834,7 +4834,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                         android.util.Log.i("KeyPort", "sig: jedi fallback sigs='${jsig.take(120)}'")
                         runOnUiThread {
                             if (seq != sigSeq) return@runOnUiThread
-                            sigText = if (jsig.isBlank()) "" else SignatureText.withActive(jsig, commas)
+                            // THE BAR IS CAPPED, and the cap is applied after the marker was picked: see
+                            // SignatureText.bar. A twelve-parameter stub wrote 214 characters into a line that holds
+                            // about forty, and the marker - the only thing the bar exists to say - was off the screen.
+                            sigText = if (jsig.isBlank()) "" else SignatureText.bar(jsig, commas)
                         }
                         return@Thread
                     }
@@ -4851,7 +4854,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                         sigText = if (sig == null) "" else {
                             val ap = if (h.activeParameter >= 0) h.activeParameter else commas
                             val p = sig.params.getOrNull(ap)?.label
-                            sig.label + if (p != null) "   > $p" else ""
+                            // THE SAME CAP ON THE SERVER PATH: a limit honoured on one of two paths is the defect this
+                            // pair was fixed for, so the label is capped by the same rule rather than by a second one.
+                            SignatureText.cap(sig.label + if (p != null) "   > $p" else "", markerAt = sig.label.length)
                         }
                     }
                 } catch (t: Throwable) { android.util.Log.e("KeyPort", "sig: failed", t) }
