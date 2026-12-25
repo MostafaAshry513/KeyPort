@@ -431,6 +431,31 @@ else
   resn F16-PREVIEW-CODEWRAP "a long code line stays one line and pans instead of wrapping" "codewrap.md did not open as a markdown buffer (status line '$LANG_LONG'), so no pane was measured. Not a product finding"
 fi
 
+# THE PANE'S LINKS FROM THE KEYBOARD. A link in the pane is clickable by touch only, which leaves a keyboard-first app
+# with no way to follow a README's links. Alt+L names the address Enter will open, Down steps to the next one, and Enter
+# leaves the app - read from the resumed activity, because a URL is not in a dump. Last row in the script: it leaves.
+printf -- '# Links\n\n[first](https://example.com) and [second](https://example.org)\n' > "$OUT/links.md"
+adb push "$OUT/links.md" /sdcard/Documents/kpproj/links.md >/dev/null
+DEV_LK=$(adb shell "wc -c < /sdcard/Documents/kpproj/links.md 2>/dev/null" | tr -dc '0-9'); DEV_LK=${DEV_LK:-0}
+LK=0; open_md 'links\.md' 'first' && LK=1
+if [ "$LK" = 1 ]; then
+  cshift v; sleep 4; texts f16-links-before >/dev/null
+  BAR_BEFORE=$(grep -c 'text="Link 1/' "$OUT/f16-links-before.xml" 2>/dev/null || true); BAR_BEFORE=${BAR_BEFORE:-0}
+  alt l; sleep 2; shot f16-links-bar; texts f16-links-bar >/dev/null
+  BAR1=$(grep -c 'text="Link 1/2' "$OUT/f16-links-bar.xml" 2>/dev/null || true); BAR1=${BAR1:-0}
+  URL1=$(grep -c 'https://example.com' "$OUT/f16-links-bar.xml" 2>/dev/null || true); URL1=${URL1:-0}
+  key down; sleep 1; shot f16-links-bar2; texts f16-links-bar2 >/dev/null
+  BAR2=$(grep -c 'text="Link 2/2' "$OUT/f16-links-bar2.xml" 2>/dev/null || true); BAR2=${BAR2:-0}
+  URL2=$(grep -c 'https://example.org' "$OUT/f16-links-bar2.xml" 2>/dev/null || true); URL2=${URL2:-0}
+  BEFORE_ACT=$(adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity' | tr -d '\r')
+  key enter; sleep 6
+  AFTER_ACT=$(adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity' | tr -d '\r')
+  LEFT=$(echo "$AFTER_ACT" | grep -q 'app.keyport.ide' && echo 0 || echo 1)
+  res F16-PREVIEW-LINKS "the pane's links are reachable from the keyboard: links.md is ${DEV_LK} bytes, no link bar exists before the key (${BAR_BEFORE}), Alt+L names the address Enter would open ('Link 1/2' ${BAR1} with 'https://example.com' ${URL1}), Down steps to the second ('Link 2/2' ${BAR2} with 'https://example.org' ${URL2}), and Enter opens it - resumed before '$BEFORE_ACT' after '$AFTER_ACT'" $([ "$DEV_LK" -gt 0 ] 2>/dev/null && [ "${BAR_BEFORE:-1}" = 0 ] && [ "${BAR1:-0}" -ge 1 ] 2>/dev/null && [ "${URL1:-0}" -ge 1 ] 2>/dev/null && [ "${BAR2:-0}" -ge 1 ] 2>/dev/null && [ "${URL2:-0}" -ge 1 ] 2>/dev/null && [ "$LEFT" = 1 ] && echo 1 || echo 0) "see f16-links-bar.png, f16-links-bar2.png; bar before ${BAR_BEFORE:-0}; Link 1/2 ${BAR1:-0}, url ${URL1:-0}; Link 2/2 ${BAR2:-0}, url ${URL2:-0}; resumed after Enter: '$AFTER_ACT'"
+else
+  resn F16-PREVIEW-LINKS "the pane's links are reachable from the keyboard" "links.md did not open as a markdown buffer (status line '$LANG_LONG'), so no pane was measured. Not a product finding"
+fi
+
 fi
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
