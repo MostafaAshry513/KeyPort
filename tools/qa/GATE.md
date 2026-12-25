@@ -755,9 +755,9 @@ row is the only place that difference can be recorded.
 - F12-REMOTE-TYPE: run_f01_f22.sh:1660
 - F19-WIN1252: run_f01_f22.sh:1988
 - GIT-WRAP-PERF: split_rows.sh:294, split_rows.sh:296
-- PY4: python_lsp_rows.sh:583
-- PY6: python_lsp_rows.sh:620
-- PY6C: python_lsp_rows.sh:637, python_lsp_selftest.sh:150, python_lsp_selftest.sh:154
+- PY4: python_lsp_rows.sh:587
+- PY6: python_lsp_rows.sh:624
+- PY6C: python_lsp_rows.sh:641, python_lsp_selftest.sh:150, python_lsp_selftest.sh:154
 - R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:505, restore_enc_rows.sh:510, restore_enc_rows.sh:516, restore_enc_rows.sh:519, restore_enc_rows.sh:538, restore_enc_rows.sh:541, restore_enc_rows.sh:544, restore_enc_rows.sh:547, restore_enc_rows.sh:571, restore_enc_rows.sh:575, restore_enc_rows.sh:577
 - R09-REPLACE: run_f01_f22.sh:2383
 - TREE: run_f01_f22.sh:2457, run_f01_f22.sh:2487

@@ -20,15 +20,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
-| AB1 | qa_touch.sh | 1128 | asserting | - | - | F03 |
-| AB1 | qa_touch.sh | 1130 | manual | - | - | F03 |
-| AB2 | qa_touch.sh | 1136 | asserting | - | AB2N | F03 |
-| AB2 | qa_touch.sh | 1138 | manual | - | AB2N (proximity) | F03 |
-| AB3 | qa_touch.sh | 1145 | asserting | - | AB3N | F03 |
-| AB3 | qa_touch.sh | 1147 | manual | - | AB3N (proximity) | F03 |
-| AB4 | qa_touch.sh | 1154 | asserting | - | AB3R | F03 |
-| AB4 | qa_touch.sh | 1156 | manual | - | AB3R (proximity) | F03 |
-| AB5 | qa_touch.sh | 1160 | asserting | - | AB3R (proximity) | F03 |
+| AB1 | qa_touch.sh | 1132 | asserting | - | - | F03 |
+| AB1 | qa_touch.sh | 1134 | manual | - | - | F03 |
+| AB2 | qa_touch.sh | 1140 | asserting | - | AB2N | F03 |
+| AB2 | qa_touch.sh | 1142 | manual | - | AB2N (proximity) | F03 |
+| AB3 | qa_touch.sh | 1149 | asserting | - | AB3N | F03 |
+| AB3 | qa_touch.sh | 1151 | manual | - | AB3N (proximity) | F03 |
+| AB4 | qa_touch.sh | 1158 | asserting | - | AB3R | F03 |
+| AB4 | qa_touch.sh | 1160 | manual | - | AB3R (proximity) | F03 |
+| AB5 | qa_touch.sh | 1164 | asserting | - | AB3R (proximity) | F03 |
 | ACCEPT-AL | accept_rows.sh | 227 | asserting | - | - | R02 |
 | ACCEPT-CLEAN | accept_rows.sh | 177 | asserting | - | - | R02 |
 | ACCEPT-ESC | accept_rows.sh | 199 | asserting | - | - | R02 |
@@ -227,7 +227,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | CLOBBER-PUSH | clobber_rows.sh | 111 | asserting | - | - | F19 |
 | CLOBBER-SAVE | clobber_rows.sh | 156 | manual | - | - | F19 |
 | CLOBBER-SAVE | clobber_rows.sh | 167 | asserting | - | - | F19 |
-| CLOSE1 | qa_touch.sh | 573 | asserting | - | - | F01 |
+| CLOSE1 | qa_touch.sh | 577 | asserting | - | - | F01 |
 | COLD-TYPE-CTL | caret_rows.sh | 1165 | control | - | - | R06 |
 | COLD-TYPE-NOWAIT | caret_rows.sh | 1173 | manual | - | - | R06 |
 | COLD-TYPE-WAIT | caret_rows.sh | 1167 | asserting | - | - | R06 |
@@ -321,7 +321,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | DFS13A | diff_frames.sh | 376 | asserting | - | - | F12 |
 | DFS13B | diff_frames.sh | 371 | asserting | - | - | F12 |
 | DIMS | diff_frames.sh | 197 | asserting | - | - | F12 |
-| DIRTY1 | qa_touch.sh | 1110 | asserting | - | - | - |
+| DIRTY1 | qa_touch.sh | 1114 | asserting | - | - | - |
 | DISCARD-ROUTE | r11a_hunk_rows.sh | 424 | manual | - | - | R11 |
 | DISCARD-ROUTE | r11a_hunk_rows.sh | 435 | asserting | - | - | R11 |
 | DJSTEP | diff_frames.sh | 437 | asserting | - | DJFULL | F12 |
@@ -855,44 +855,44 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GITCMD-UNDO-COMMIT | gitcmd_rows.sh | 443 | asserting | - | - | F12 |
 | GITCMD-UNDO-COMMIT-PUSHED | gitcmd_rows.sh | 458 | manual | - | - | F12 |
 | GITCMD-UNDO-COMMIT-PUSHED | gitcmd_rows.sh | 471 | asserting | - | - | F12 |
-| GT1 | qa_touch.sh | 776 | asserting | - | - | F01 |
-| GT1 | qa_touch.sh | 778 | asserting | - | - | F01 |
 | GT1 | qa_touch.sh | 780 | asserting | - | - | F01 |
 | GT1 | qa_touch.sh | 782 | asserting | - | - | F01 |
-| GT2 | qa_touch.sh | 792 | manual | - | CE2 | F01 |
-| GT2 | qa_touch.sh | 794 | manual | - | CE2 (proximity) | F01 |
-| GT2 | qa_touch.sh | 796 | asserting | - | CE2 | F01 |
-| GT3 | qa_touch.sh | 814 | asserting | - | CE2 (proximity) | F01 |
-| GT4 | qa_touch.sh | 819 | asserting | - | - | - |
-| GT4 | qa_touch.sh | 821 | manual | - | - | - |
+| GT1 | qa_touch.sh | 784 | asserting | - | - | F01 |
+| GT1 | qa_touch.sh | 786 | asserting | - | - | F01 |
+| GT2 | qa_touch.sh | 796 | manual | - | CE2 | F01 |
+| GT2 | qa_touch.sh | 798 | manual | - | CE2 (proximity) | F01 |
+| GT2 | qa_touch.sh | 800 | asserting | - | CE2 | F01 |
+| GT3 | qa_touch.sh | 818 | asserting | - | CE2 (proximity) | F01 |
+| GT4 | qa_touch.sh | 823 | asserting | - | - | - |
+| GT4 | qa_touch.sh | 825 | manual | - | - | - |
 | GT5 | pty_rows.sh | 292 | asserting | - | - | F06 |
 | GT5 | pty_rows.sh | 293 | manual | - | - | F06 |
-| GT5 | qa_touch.sh | 839 | asserting | - | C1B (proximity) | F06 |
+| GT5 | qa_touch.sh | 843 | asserting | - | C1B (proximity) | F06 |
 | GT5 | maestro/run_maestro.sh | 215 | asserting | - | TREE (proximity) | F06 |
 | GT5b | maestro/run_maestro.sh | 217 | asserting | - | - | - |
-| GT5c | qa_touch.sh | 828 | asserting | - | C1B | F06 |
-| GT5c | qa_touch.sh | 831 | manual | - | C1B | F06 |
-| GT5d | qa_touch.sh | 829 | asserting | - | C1B | F06 |
-| GT5d | qa_touch.sh | 832 | manual | - | C1B | F06 |
-| GT6 | qa_touch.sh | 848 | manual | - | TP6 | F06 |
-| GT6 | qa_touch.sh | 850 | manual | - | TP6 (proximity) | F06 |
-| GT6 | qa_touch.sh | 852 | asserting | - | TP6 | F06 |
-| GT7 | qa_touch.sh | 856 | asserting | - | B7 | F06 |
-| GT8 | qa_touch.sh | 858 | manual | - | B7 | F06b |
+| GT5c | qa_touch.sh | 832 | asserting | - | C1B | F06 |
+| GT5c | qa_touch.sh | 835 | manual | - | C1B | F06 |
+| GT5d | qa_touch.sh | 833 | asserting | - | C1B | F06 |
+| GT5d | qa_touch.sh | 836 | manual | - | C1B | F06 |
+| GT6 | qa_touch.sh | 852 | manual | - | TP6 | F06 |
+| GT6 | qa_touch.sh | 854 | manual | - | TP6 (proximity) | F06 |
+| GT6 | qa_touch.sh | 856 | asserting | - | TP6 | F06 |
+| GT7 | qa_touch.sh | 860 | asserting | - | B7 | F06 |
+| GT8 | qa_touch.sh | 862 | manual | - | B7 | F06b |
 | GT8 | maestro/run_maestro.sh | 221 | manual | - | - | F06b |
-| GUEST0 | qa_touch.sh | 583 | asserting | - | - | F24 |
-| GUEST1 | qa_touch.sh | 591 | asserting | - | - | F24 |
-| HF0 | qa_touch.sh | 862 | asserting | - | B7 | F01 |
-| HF1 | qa_touch.sh | 864 | asserting | - | B7 | F01 |
-| HF2 | qa_touch.sh | 867 | asserting | - | B7 | R15 |
-| HF3 | qa_touch.sh | 869 | asserting | - | B7 | R15 |
+| GUEST0 | qa_touch.sh | 587 | asserting | - | - | F24 |
+| GUEST1 | qa_touch.sh | 595 | asserting | - | - | F24 |
+| HF0 | qa_touch.sh | 866 | asserting | - | B7 | F01 |
+| HF1 | qa_touch.sh | 868 | asserting | - | B7 | F01 |
+| HF2 | qa_touch.sh | 871 | asserting | - | B7 | R15 |
+| HF3 | qa_touch.sh | 873 | asserting | - | B7 | R15 |
 | HF4 | pty_rows.sh | 299 | asserting | - | - | F06 |
 | HF4 | pty_rows.sh | 300 | manual | - | - | F06 |
-| HF4 | qa_touch.sh | 877 | manual | - | LB | F06 |
-| HF4 | qa_touch.sh | 879 | asserting | - | LB | F06 |
+| HF4 | qa_touch.sh | 881 | manual | - | LB | F06 |
+| HF4 | qa_touch.sh | 883 | asserting | - | LB | F06 |
 | HF4 | maestro/run_maestro.sh | 216 | asserting | - | - | F06 |
-| HF5 | qa_touch.sh | 882 | manual | - | LB (proximity) | F06 |
-| HF6 | qa_touch.sh | 884 | asserting | - | LB (proximity) | F08 |
+| HF5 | qa_touch.sh | 886 | manual | - | LB (proximity) | F06 |
+| HF6 | qa_touch.sh | 888 | asserting | - | LB (proximity) | F08 |
 | IDENT-COMPLETE-CONTROL | md_ident_complete_rows.sh | 115 | asserting | - | - | F15 |
 | IDENT-COMPLETE-NAME | md_ident_complete_rows.sh | 104 | asserting | - | - | F15 |
 | IDENT-FIXTURE | md_ident_complete_rows.sh | 77 | asserting | - | DEV | F15 |
@@ -988,19 +988,19 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | L9 | landscape_rows.sh | 494 | manual | - | LANDLOG (proximity) | R15 |
 | L9 | landscape_rows.sh | 496 | manual | - | LANDLOG (proximity) | R15 |
 | L9 | landscape_rows.sh | 498 | asserting | - | LANDLOG (proximity) | R15 |
-| LINK0 | qa_touch.sh | 1017 | asserting | - | - | F24 |
-| LINK0b | qa_touch.sh | 1021 | asserting | - | - | F24 |
-| LINK0c | qa_touch.sh | 1025 | asserting | - | - | F24 |
-| LINK1 | qa_touch.sh | 1085 | asserting | - | - | F24 |
-| LINK10 | qa_touch.sh | 1092 | asserting | - | - | F24 |
-| LINK2 | qa_touch.sh | 1086 | asserting | - | - | - |
-| LINK3 | qa_touch.sh | 1087 | asserting | - | - | F24 |
-| LINK4 | qa_touch.sh | 1088 | asserting | - | - | - |
-| LINK5 | qa_touch.sh | 1089 | asserting | - | - | F24 |
-| LINK6 | qa_touch.sh | 1090 | asserting | - | - | - |
-| LINK7 | qa_touch.sh | 1093 | asserting | - | - | F24 |
-| LINK8 | qa_touch.sh | 1026 | asserting | - | - | F24 |
-| LINK9 | qa_touch.sh | 1032 | asserting | - | - | F24 |
+| LINK0 | qa_touch.sh | 1021 | asserting | - | - | F24 |
+| LINK0b | qa_touch.sh | 1025 | asserting | - | - | F24 |
+| LINK0c | qa_touch.sh | 1029 | asserting | - | - | F24 |
+| LINK1 | qa_touch.sh | 1089 | asserting | - | - | F24 |
+| LINK10 | qa_touch.sh | 1096 | asserting | - | - | F24 |
+| LINK2 | qa_touch.sh | 1090 | asserting | - | - | - |
+| LINK3 | qa_touch.sh | 1091 | asserting | - | - | F24 |
+| LINK4 | qa_touch.sh | 1092 | asserting | - | - | - |
+| LINK5 | qa_touch.sh | 1093 | asserting | - | - | F24 |
+| LINK6 | qa_touch.sh | 1094 | asserting | - | - | - |
+| LINK7 | qa_touch.sh | 1097 | asserting | - | - | F24 |
+| LINK8 | qa_touch.sh | 1030 | asserting | - | - | F24 |
+| LINK9 | qa_touch.sh | 1036 | asserting | - | - | F24 |
 | LS-SHOWN | term_pane_facts.sh | 243 | asserting | - | - | F06 |
 | MA01 | maestro/run_maestro.sh | 116 | asserting | - | - | F01 |
 | MA02 | maestro/run_maestro.sh | 124 | asserting | - | - | F06 |
@@ -1014,10 +1014,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MA08 | maestro/run_maestro.sh | 192 | asserting | - | TREE | F03 |
 | MA09 | maestro/run_maestro.sh | 199 | asserting | - | TREE (proximity) | R15 |
 | MA10 | maestro/run_maestro.sh | 205 | asserting | - | TREE (proximity) | R15 |
-| MB1 | qa_touch.sh | 904 | asserting | - | LB (proximity) | UX1 |
-| MB2 | qa_touch.sh | 912 | asserting | - | - | UX1 |
-| MB3-CLOSE | qa_touch.sh | 926 | asserting | - | - | F06 |
-| MB3-OPEN | qa_touch.sh | 921 | asserting | - | - | F06 |
+| MB1 | qa_touch.sh | 908 | asserting | - | LB (proximity) | UX1 |
+| MB2 | qa_touch.sh | 916 | asserting | - | - | UX1 |
+| MB3-CLOSE | qa_touch.sh | 930 | asserting | - | - | F06 |
+| MB3-OPEN | qa_touch.sh | 925 | asserting | - | - | F06 |
 | MC-SCROLL | fold_mc_rows.sh | 271 | asserting | - | - | - |
 | MD-IMG-CONTROL | md_image_rows.sh | 218 | asserting | - | - | F16 |
 | MD-IMG-DRAWN | md_image_rows.sh | 222 | asserting | - | - | F16 |
@@ -1076,12 +1076,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-TASK-TICK | md_task_rows.sh | 223 | asserting | - | - | F16 |
 | MD-TASK-TICK-PANE | md_task_rows.sh | 211 | manual | - | - | F16 |
 | MD-TASK-TICK-PANE | md_task_rows.sh | 213 | asserting | - | - | F16 |
-| NAV1 | qa_touch.sh | 936 | asserting | - | P3 | - |
-| NAV2 | qa_touch.sh | 966 | asserting | - | - | - |
-| NAV2 | qa_touch.sh | 968 | manual | - | NAV2NODES | - |
-| NAV2 | qa_touch.sh | 970 | asserting | - | NAV2NODES (proximity) | - |
-| NAV2 | qa_touch.sh | 973 | manual | - | NAV2NODES (proximity) | - |
-| NAV3 | qa_touch.sh | 983 | asserting | - | NAV2NODES (proximity) | - |
+| NAV1 | qa_touch.sh | 940 | asserting | - | P3 | - |
+| NAV2 | qa_touch.sh | 970 | asserting | - | - | - |
+| NAV2 | qa_touch.sh | 972 | manual | - | NAV2NODES | - |
+| NAV2 | qa_touch.sh | 974 | asserting | - | NAV2NODES (proximity) | - |
+| NAV2 | qa_touch.sh | 977 | manual | - | NAV2NODES (proximity) | - |
+| NAV3 | qa_touch.sh | 987 | asserting | - | NAV2NODES (proximity) | - |
 | OPEN | preview_scale.sh | 206 | asserting | - | - | - |
 | OPEN | preview_scale.sh | 208 | asserting | - | - | - |
 | PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 481 | manual | - | - | R11 |
@@ -1211,28 +1211,28 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PTY8 | pty_rows.sh | 354 | manual | - | - | F06 |
 | PTY8 | pty_rows.sh | 356 | manual | - | - | F06 |
 | PTY9 | pty_rows.sh | 362 | asserting | - | - | F06 |
-| PY0 | python_lsp_rows.sh | 469 | asserting | - | - | - |
-| PY1 | python_lsp_rows.sh | 478 | asserting | - | - | - |
-| PY2 | python_lsp_rows.sh | 495 | asserting | - | - | - |
-| PY2 | python_lsp_rows.sh | 498 | asserting | - | - | - |
-| PY2 | python_lsp_rows.sh | 501 | asserting | - | - | - |
-| PY2N | python_lsp_rows.sh | 539 | asserting | - | - | - |
-| PY2N | python_lsp_rows.sh | 542 | asserting | - | - | - |
+| PY0 | python_lsp_rows.sh | 473 | asserting | - | - | - |
+| PY1 | python_lsp_rows.sh | 482 | asserting | - | - | - |
+| PY2 | python_lsp_rows.sh | 499 | asserting | - | - | - |
+| PY2 | python_lsp_rows.sh | 502 | asserting | - | - | - |
+| PY2 | python_lsp_rows.sh | 505 | asserting | - | - | - |
+| PY2N | python_lsp_rows.sh | 543 | asserting | - | - | - |
 | PY2N | python_lsp_rows.sh | 546 | asserting | - | - | - |
-| PY3 | python_lsp_rows.sh | 566 | asserting | - | - | - |
-| PY3 | python_lsp_rows.sh | 569 | asserting | - | - | - |
-| PY3 | python_lsp_rows.sh | 572 | asserting | - | - | - |
-| PY4 | python_lsp_rows.sh | 583 | asserting | - | - | - |
-| PY4C | python_lsp_rows.sh | 594 | asserting | - | - | - |
-| PY5 | python_lsp_rows.sh | 606 | asserting | - | - | - |
-| PY5 | python_lsp_rows.sh | 609 | asserting | - | - | - |
-| PY6 | python_lsp_rows.sh | 620 | asserting | - | - | - |
-| PY6C | python_lsp_rows.sh | 637 | asserting | - | - | - |
+| PY2N | python_lsp_rows.sh | 550 | asserting | - | - | - |
+| PY3 | python_lsp_rows.sh | 570 | asserting | - | - | - |
+| PY3 | python_lsp_rows.sh | 573 | asserting | - | - | - |
+| PY3 | python_lsp_rows.sh | 576 | asserting | - | - | - |
+| PY4 | python_lsp_rows.sh | 587 | asserting | - | - | - |
+| PY4C | python_lsp_rows.sh | 598 | asserting | - | - | - |
+| PY5 | python_lsp_rows.sh | 610 | asserting | - | - | - |
+| PY5 | python_lsp_rows.sh | 613 | asserting | - | - | - |
+| PY6 | python_lsp_rows.sh | 624 | asserting | - | - | - |
+| PY6C | python_lsp_rows.sh | 641 | asserting | - | - | - |
 | PY6C | python_lsp_selftest.sh | 150 | asserting | - | - | - |
 | PY6C | python_lsp_selftest.sh | 154 | asserting | - | - | - |
-| PY7 | python_lsp_rows.sh | 646 | asserting | - | - | - |
-| PYCTL | python_lsp_rows.sh | 656 | control | - | LSP_OFF | - |
-| QP1 | qa_touch.sh | 1101 | asserting | - | - | F03 |
+| PY7 | python_lsp_rows.sh | 650 | asserting | - | - | - |
+| PYCTL | python_lsp_rows.sh | 660 | control | - | LSP_OFF | - |
+| QP1 | qa_touch.sh | 1105 | asserting | - | - | F03 |
 | R-ARM | qa_release.sh | 95 | asserting | - | - | - |
 | R-ARM1 | qa_release.sh | 88 | asserting | - | - | - |
 | R-ARM1b | qa_release.sh | 89 | asserting | - | - | - |
@@ -1619,15 +1619,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SA2-OPEN | save_all_rows.sh | 117 | asserting | - | - | F19 |
 | SA2-SAVES-ALL | save_all_rows.sh | 130 | asserting | - | - | F19 |
 | SA2-SKIPS-UNTITLED | save_all_rows.sh | 144 | asserting | - | - | F19 |
-| SB1 | qa_touch.sh | 1179 | asserting | - | AB3R (proximity) | F03 |
-| SB1 | qa_touch.sh | 1181 | manual | - | - | F03 |
-| SB2 | qa_touch.sh | 1188 | asserting | - | SB1H | F03 |
-| SB2 | qa_touch.sh | 1190 | manual | - | SB1H (proximity) | F03 |
+| SB1 | qa_touch.sh | 1183 | asserting | - | AB3R (proximity) | F03 |
+| SB1 | qa_touch.sh | 1185 | manual | - | - | F03 |
+| SB2 | qa_touch.sh | 1192 | asserting | - | SB1H | F03 |
+| SB2 | qa_touch.sh | 1194 | manual | - | SB1H (proximity) | F03 |
 | SESSION-SAME | term_cwd_identity.sh | 247 | asserting | - | - | F06 |
-| SET1 | qa_touch.sh | 990 | asserting | - | NAV2NODES (proximity) | UX1 |
-| SET2 | qa_touch.sh | 995 | asserting | - | - | UX1 |
-| SET3 | qa_touch.sh | 1002 | asserting | - | - | - |
-| SET3 | qa_touch.sh | 1004 | manual | - | - | - |
+| SET1 | qa_touch.sh | 994 | asserting | - | NAV2NODES (proximity) | UX1 |
+| SET2 | qa_touch.sh | 999 | asserting | - | - | UX1 |
+| SET3 | qa_touch.sh | 1006 | asserting | - | - | - |
+| SET3 | qa_touch.sh | 1008 | manual | - | - | - |
 | SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 679 | manual | - | NZQ (proximity) | F17b |
 | SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 681 | asserting | - | NZQ (proximity) | F17b |
 | SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 683 | asserting | - | NZQ (proximity) | F17b |
@@ -1710,13 +1710,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | T04-RENAME | r04_rows.sh | 194 | asserting | - | - | R04 |
 | T04-TREEFOCUS | r04_rows.sh | 204 | asserting | - | - | R04 |
 | T04-VISUAL | r04_rows.sh | 233 | manual | - | - | R04 |
-| TA1 | qa_touch.sh | 600 | asserting | - | - | F06 |
-| TA2 | qa_touch.sh | 604 | asserting | - | - | F06 |
+| TA1 | qa_touch.sh | 604 | asserting | - | - | F06 |
+| TA2 | qa_touch.sh | 608 | asserting | - | - | F06 |
 | TABS-NEW-IN-VIEW | run_f01_f22.sh | 2490 | asserting | - | P5 (proximity) | F01 |
 | TABS-NINTH | run_f01_f22.sh | 2456 | manual | - | TREE_ROW | F01 |
 | TABS-NINTH | run_f01_f22.sh | 2486 | manual | - | P5 | F01 |
 | TABS-NINTH | run_f01_f22.sh | 2486 | asserting | - | P5 | F01 |
-| TABX1 | qa_touch.sh | 579 | asserting | - | - | F06 |
+| TABX1 | qa_touch.sh | 583 | asserting | - | - | F06 |
 | TEP-ACCESS | terminal_exec_probe.sh | 252 | asserting | - | - | F06 |
 | TEP-CWD-ROOT | terminal_exec_probe.sh | 265 | asserting | - | - | F06 |
 | TEP-CWD-SUB | terminal_exec_probe.sh | 311 | asserting | - | - | F06 |
@@ -1792,10 +1792,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERMCHORD-G | term_chords_rows.sh | 93 | asserting | - | SZ | F06 |
 | TERMCHORD-P | term_chords_rows.sh | 85 | asserting | - | SZ | F06 |
 | TERMCHORD-SETTINGS | term_chords_rows.sh | 99 | asserting | - | SZ | F06 |
-| TERMRESIZE1 | qa_touch.sh | 624 | manual | - | - | F06 |
-| TERMRESIZE1 | qa_touch.sh | 626 | manual | - | - | F06 |
-| TERMRESIZE1 | qa_touch.sh | 628 | asserting | - | - | F06 |
-| TERMRESIZE1-CTL | qa_touch.sh | 630 | control | - | - | F06 |
+| TERMRESIZE1 | qa_touch.sh | 628 | manual | - | - | F06 |
+| TERMRESIZE1 | qa_touch.sh | 630 | manual | - | - | F06 |
+| TERMRESIZE1 | qa_touch.sh | 632 | asserting | - | - | F06 |
+| TERMRESIZE1-CTL | qa_touch.sh | 634 | control | - | - | F06 |
 | TERMSCROLL-DOWN | term_scroll_rows.sh | 90 | asserting | - | - | F06 |
 | TERMSCROLL-UP | term_scroll_rows.sh | 95 | asserting | - | - | F06 |
 | TREE | run_f01_f22.sh | 2457 | manual | - | TREE_ROW | F03 |
@@ -1826,42 +1826,42 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TSW-ERRDRAW | terminal_switch_control.sh | 218 | manual | - | - | F06 |
 | TSW-ERRDRAW | terminal_switch_control.sh | 219 | asserting | - | - | F06 |
 | TSW-SWITCH | terminal_switch_control.sh | 236 | asserting | - | - | F06 |
-| TT0 | qa_touch.sh | 635 | asserting | - | - | F06 |
-| TT1 | qa_touch.sh | 638 | asserting | - | B1 | F06 |
-| TT1b | qa_touch.sh | 650 | manual | - | B1 (proximity) | F06 |
-| TT1b | qa_touch.sh | 652 | asserting | - | B1 (proximity) | F06 |
-| TT2 | qa_touch.sh | 668 | manual | - | B2P | F06 |
-| TT2 | qa_touch.sh | 669 | asserting | - | B2 | F06 |
-| TT3 | qa_touch.sh | 672 | asserting | - | B2 | F06 |
-| TT4 | qa_touch.sh | 701 | manual | - | T4W | F06 |
-| TT4 | qa_touch.sh | 703 | manual | - | T4W | F06 |
-| TT4 | qa_touch.sh | 714 | asserting | - | T4W | F06 |
-| TT4 | qa_touch.sh | 716 | asserting | - | T4W | F06 |
-| TT5 | qa_touch.sh | 740 | manual | - | T4W (proximity) | F06 |
-| TT5 | qa_touch.sh | 742 | manual | - | - | F06 |
-| TT5 | qa_touch.sh | 744 | asserting | - | - | F06 |
-| TT6 | qa_touch.sh | 749 | asserting | - | B6 | F06 |
-| TV0 | qa_touch.sh | 425 | asserting | - | - | F06 |
-| TV1 | qa_touch.sh | 430 | asserting | - | LAUNCHED | F01 |
-| TV1 | qa_touch.sh | 431 | asserting | - | LAUNCHED | F01 |
-| TV1 | qa_touch.sh | 432 | asserting | - | TAP_SENT | F01 |
-| TV1d | qa_touch.sh | 524 | asserting | - | VIEWDOC_OK (proximity) | F06 |
-| TV1d | qa_touch.sh | 526 | manual | - | VIEWDOC_OK (proximity) | F06 |
-| TV2 | qa_touch.sh | 453 | asserting | - | CHOOSER_STUCK | F01 |
-| TV2 | qa_touch.sh | 454 | asserting | - | LAUNCHED | F01 |
-| TV2 | qa_touch.sh | 455 | asserting | - | TAP_SENT | F01 |
-| TV3 | qa_touch.sh | 460 | asserting | - | TAP_SENT | F01 |
-| TV3 | qa_touch.sh | 461 | asserting | - | LAUNCHED | F01 |
-| TV3 | qa_touch.sh | 462 | asserting | - | TAP_SENT | F01 |
-| TV3d | qa_touch.sh | 538 | asserting | - | VIEWDOC_OK | F06 |
-| TV3d | qa_touch.sh | 540 | manual | - | VIEWDOC_OK (proximity) | F06 |
-| TV4 | qa_touch.sh | 478 | manual | - | TAP_SENT (proximity) | F06 |
-| TV4 | qa_touch.sh | 479 | manual | - | TAP_SENT (proximity) | F06 |
-| TV5 | qa_touch.sh | 445 | asserting | - | LAUNCHED | F06 |
-| TV5 | qa_touch.sh | 446 | asserting | - | CHOOSER_STUCK | F06 |
-| TV5 | qa_touch.sh | 447 | asserting | - | CHOOSER_STUCK | F06 |
-| TV5d | qa_touch.sh | 533 | manual | - | N1D | F06 |
-| TV5d | qa_touch.sh | 534 | asserting | - | N1D | F06 |
+| TT0 | qa_touch.sh | 639 | asserting | - | - | F06 |
+| TT1 | qa_touch.sh | 642 | asserting | - | B1 | F06 |
+| TT1b | qa_touch.sh | 654 | manual | - | B1 (proximity) | F06 |
+| TT1b | qa_touch.sh | 656 | asserting | - | B1 (proximity) | F06 |
+| TT2 | qa_touch.sh | 672 | manual | - | B2P | F06 |
+| TT2 | qa_touch.sh | 673 | asserting | - | B2 | F06 |
+| TT3 | qa_touch.sh | 676 | asserting | - | B2 | F06 |
+| TT4 | qa_touch.sh | 705 | manual | - | T4W | F06 |
+| TT4 | qa_touch.sh | 707 | manual | - | T4W | F06 |
+| TT4 | qa_touch.sh | 718 | asserting | - | T4W | F06 |
+| TT4 | qa_touch.sh | 720 | asserting | - | T4W | F06 |
+| TT5 | qa_touch.sh | 744 | manual | - | T4W (proximity) | F06 |
+| TT5 | qa_touch.sh | 746 | manual | - | - | F06 |
+| TT5 | qa_touch.sh | 748 | asserting | - | - | F06 |
+| TT6 | qa_touch.sh | 753 | asserting | - | B6 | F06 |
+| TV0 | qa_touch.sh | 429 | asserting | - | - | F06 |
+| TV1 | qa_touch.sh | 434 | asserting | - | LAUNCHED | F01 |
+| TV1 | qa_touch.sh | 435 | asserting | - | LAUNCHED | F01 |
+| TV1 | qa_touch.sh | 436 | asserting | - | TAP_SENT | F01 |
+| TV1d | qa_touch.sh | 528 | asserting | - | VIEWDOC_OK (proximity) | F06 |
+| TV1d | qa_touch.sh | 530 | manual | - | VIEWDOC_OK (proximity) | F06 |
+| TV2 | qa_touch.sh | 457 | asserting | - | CHOOSER_STUCK | F01 |
+| TV2 | qa_touch.sh | 458 | asserting | - | LAUNCHED | F01 |
+| TV2 | qa_touch.sh | 459 | asserting | - | TAP_SENT | F01 |
+| TV3 | qa_touch.sh | 464 | asserting | - | TAP_SENT | F01 |
+| TV3 | qa_touch.sh | 465 | asserting | - | LAUNCHED | F01 |
+| TV3 | qa_touch.sh | 466 | asserting | - | TAP_SENT | F01 |
+| TV3d | qa_touch.sh | 542 | asserting | - | VIEWDOC_OK | F06 |
+| TV3d | qa_touch.sh | 544 | manual | - | VIEWDOC_OK (proximity) | F06 |
+| TV4 | qa_touch.sh | 482 | manual | - | TAP_SENT (proximity) | F06 |
+| TV4 | qa_touch.sh | 483 | manual | - | TAP_SENT (proximity) | F06 |
+| TV5 | qa_touch.sh | 449 | asserting | - | LAUNCHED | F06 |
+| TV5 | qa_touch.sh | 450 | asserting | - | CHOOSER_STUCK | F06 |
+| TV5 | qa_touch.sh | 451 | asserting | - | CHOOSER_STUCK | F06 |
+| TV5d | qa_touch.sh | 537 | manual | - | N1D | F06 |
+| TV5d | qa_touch.sh | 538 | asserting | - | N1D | F06 |
 | TXT-OPEN | term_text_rows.sh | 241 | asserting | - | - | F06 |
 | TXT-OPEN | term_text_rows.sh | 242 | asserting | - | - | F06 |
 | TXT-OPEN | term_text_selftest.sh | 95 | asserting | - | - | F06 |
@@ -1935,10 +1935,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | W13-GAP-ROWS | gate_walk.sh | 341 | asserting | - | - | R20 |
 | W13-GAP-ROWS | gate_walk.sh | 344 | asserting | - | - | R20 |
 | W14-REGRESSION | gate_walk.sh | 322 | asserting | - | - | R20 |
-| WEL1 | qa_touch.sh | 547 | asserting | - | VIEWDOC_OK (proximity) | UX1 |
-| WEL2 | qa_touch.sh | 566 | asserting | - | - | UX1 |
+| WEL1 | qa_touch.sh | 551 | asserting | - | VIEWDOC_OK (proximity) | UX1 |
+| WEL2 | qa_touch.sh | 570 | asserting | - | - | UX1 |
 | WELCOME-TAB | r12_rows.sh | 125 | asserting | - | - | - |
 | WELCOME-TAB | r12_rows.sh | 152 | asserting | - | BOOT_ROWS | - |
 | WELCOME-TAB | r12_rows.sh | 154 | asserting | - | BOOT_ROWS | - |
 | WELCOME-TAB | r12_rows.sh | 156 | asserting | - | BOOT_ROWS | - |
-| WELROW1 | qa_touch.sh | 1196 | asserting | - | SB1H (proximity) | UX1 |
+| WELROW1 | qa_touch.sh | 1200 | asserting | - | SB1H (proximity) | UX1 |

@@ -343,12 +343,16 @@ LCPID=$!
 . "$(cd "$(dirname "$0")" && pwd)/lib/env_precondition.inc.sh"
 env_precondition kvm adb || { kill $LCPID 2>/dev/null; exit 2; }
 CTRL=113; SHIFT=59; ALT=57
-declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [1]=8 [2]=9 [up]=19 [down]=20)
+. "$(cd "$(dirname "$0")" && pwd)/lib/keycodes.inc.sh"   # keycode_checked(): the one keycode map, not a private copy of it
 F2=132; F12=142
-ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]}; sleep 1; }
-altk()  { $ADB shell input keycombination $ALT ${K[$1]}; sleep 1; }
-ashift(){ $ADB shell input keycombination $ALT $SHIFT ${K[$1]}; sleep 1; }
-key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
+# THROUGH keycode_checked(), AND THE PRIVATE MAP IS GONE. This file carried its own 40-entry copy of the keycode map at
+# line 346. A copy cannot be compared against any other file's call sites, so it drifts in silence - term_band_rows.sh's
+# copy answers F9 with 138 where the library computes 139, and that file presses F8 - and an unquoted ${K[$1]} on a name
+# the copy lacked pressed Ctrl alone and exited 0. The library answers every name these four use.
+ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombination $CTRL "$k"; sleep 1; }
+altk()  { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombination $ALT "$k"; sleep 1; }
+ashift(){ local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombination $ALT $SHIFT "$k"; sleep 1; }
+key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyevent "$k"; sleep 0.6; }
 right() { $ADB shell input keyevent 22; sleep 0.4; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
