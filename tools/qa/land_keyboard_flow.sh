@@ -80,6 +80,7 @@ ROWS=(KFLOW-OPEN KFLOW-SAVE KFLOW-TERM KFLOW-RETURN KFLOW-GRANT)
 # asserts without moving any entry's closure or script hash. LAND_OPEN still overrides it for a probe dispatch.
 . "$(dirname "$0")/lib/land_open_mode.inc.sh"
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+. . "$(dirname "$0")/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 OPENMODE=${LAND_OPEN:-${LAND_OPEN_MODE:-}}   # required: see the refusal after stop_before_app, below
 FEAT=(
@@ -604,6 +605,7 @@ run_flow() {
   # promise. A glob here papered over not knowing which frame a mode produces, and the gate now refuses a glob outright.
   local openframes="picker-open.xml picker-use.xml picker-confirm.xml"
   [ "$OPENMODE" = tap ] && openframes="picker-doc.xml picker-folder.xml $openframes"
+device_guard_rows "land_keyboard_flow rows" KFLOW-OPEN KFLOW-SAVE KFLOW-TERM KFLOW-RETURN KFLOW-GRANT && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
   res KFLOW-OPEN "${FEAT[0]}" 1 "${GRANT_HOW:+grant: $GRANT_HOW; }picker-launch.txt $openframes project.xml opened.xml opened.png opened.focus.txt (the accessibility tree reports no selected row - the frame taken after End comes back byte-identical to project.xml - so the End leg is not cited as a selection frame: it is evidenced by opened.xml, where Enter opened the document the selection was on; $(case "$OPENMODE" in tap) echo 'opened by taps as setup; keys from the tree on: Ctrl+Shift+E, End, Enter';; hybrid) echo 'keys to the hinge: Ctrl+Shift+P, the command, the path prompt, Enter; taps for the grant; keys after it: Ctrl+Shift+E, End, Enter';; *) echo 'keys only: Ctrl+Shift+O, Ctrl+Shift+E, Enter';; esac))"
 
   # ---- 2. a known edit, saved, proved by bytes ----------------------------------------------------

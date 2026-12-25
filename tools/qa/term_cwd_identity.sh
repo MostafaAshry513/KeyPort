@@ -20,6 +20,7 @@ mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
 . "$HERE/lib/anr.inc.sh"
+. "$HERE/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 . "$HERE/lib/ready.inc.sh"
 . "$HERE/lib/dump.inc.sh"
 . "$HERE/lib/panel.inc.sh"
@@ -233,6 +234,7 @@ run_flow() {
     blocked session "the shell did not write its process id after the switch, so this run cannot tell a new shell from the same one (after.txt)"; return 1
   fi
   if [ "$ib" = "$ia" ]; then
+device_guard_rows "term_cwd_identity rows" SESSION-SAME CWD-AFTER && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
     res SESSION-SAME "${FEAT[0]}" 1 "before.txt after.txt (same pid $ib before and after the switch)"
   else
     blocked session "the shell answering after the switch is a different process (pid $ib before, $ia after), so its directory is a new session starting directory, not one that moved (before.txt after.txt)" fail; return 1

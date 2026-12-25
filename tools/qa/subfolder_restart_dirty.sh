@@ -11,6 +11,7 @@ mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
 : > "$OUT/results.md"    # the ledger file exists before the provenance stamp appends to it
 . "$HERE/lib/anr.inc.sh"
+. "$HERE/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 . "$HERE/lib/ready.inc.sh"
 . "$HERE/lib/row_cells.inc.sh"
 . "$HERE/lib/provenance.inc.sh"  # stamp_provenance: the ledger names the build it measured
@@ -238,6 +239,7 @@ run_flow() {
     xml_has switched 'inner.py' || { blocked switch 'the tree does not show inner.py after the switch (see switched.xml)' fail; return 1; }
     if xml_has switched 'flow.py'; then blocked switch 'the tree still shows the parent file flow.py (switched.xml)' fail; return 1; fi
     frame switched
+device_guard_rows "subfolder_restart_dirty rows" RD-SWITCH RD-RESTART RD-DIRTY && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
     res RD-SWITCH "${FEAT['RD-SWITCH']}" 1 "list-root.xml list-in.xml switched.xml switched.png"
   else
     # THIS ROW MEASURES NOTHING AND THE TWO BELOW IT ARE NOT LEFT TO INHERIT THAT. blocked() would write them "not run" and

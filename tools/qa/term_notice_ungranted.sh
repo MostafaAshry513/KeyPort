@@ -19,6 +19,7 @@ mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
 . "$HERE/lib/anr.inc.sh"
+. "$HERE/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 . "$HERE/lib/ready.inc.sh"
 . "$HERE/lib/dump.inc.sh"
 . "$HERE/lib/panel.inc.sh"
@@ -189,6 +190,7 @@ run_flow() {
     return 1
   fi
   printf '%s' "$EV" | grep -q 'opens a new one' || { blocked notice "the term.cwd event does not offer a new terminal at all: $(printf '%s' "$EV" | cut -c1-200) (term-cwd-event.txt)" fail; return 1; }
+device_guard_rows "term_notice_ungranted rows" TERM-NOTICE-UNGRANTED && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
   res TERM-NOTICE-UNGRANTED "${FEAT[0]}" 1 "setup.txt events.txt term-cwd-event.txt switched.xml (the appop read back as deny at the switch, and the notice offers a new terminal without naming a folder)"
   return 0
 }

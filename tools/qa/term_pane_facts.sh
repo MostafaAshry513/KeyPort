@@ -27,6 +27,7 @@ mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
 . "$HERE/lib/anr.inc.sh"
+. "$HERE/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 . "$HERE/lib/ready.inc.sh"
 . "$HERE/lib/dump.inc.sh"
 . "$HERE/lib/panel.inc.sh"
@@ -229,6 +230,7 @@ run_flow() {
     blocked ls "ls drew neither flow.py nor inner.py in the pane: the pane holds '$(tr '\n' '|' < "$OUT/ls.pane.txt" | cut -c1-200)' (ls.pane.txt)" fail
     return 1
   fi
+device_guard_rows "term_pane_facts rows" LS-SHOWN ERR-SHOWN && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
   res LS-SHOWN "${FEAT[0]}" 1 "ls.pane.txt ls.png (the pane listed the folder contents)"
 
   # ---- 2. a failing command's message ------------------------------------------------------------------

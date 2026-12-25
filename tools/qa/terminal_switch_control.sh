@@ -13,6 +13,7 @@ mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
 . "$HERE/lib/anr.inc.sh"
+. "$HERE/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 . "$HERE/lib/ready.inc.sh"
 . "$HERE/lib/row_cells.inc.sh"
 . "$HERE/lib/text_attrs.inc.sh"
@@ -138,6 +139,7 @@ run_flow() {
     return 1
   fi
   frame before
+device_guard_rows "terminal_switch_control rows" TSW-BEFORE TSW-SWITCH TSW-AFTER && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
   res TSW-BEFORE "${FEAT[0]}" 1 "tsw-before.txt tsw-before.png (cat flow.py printed 'outer = 1' on the granted root)"
 
   # the switch, by keys

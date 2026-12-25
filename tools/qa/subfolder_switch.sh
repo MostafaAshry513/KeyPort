@@ -24,6 +24,7 @@ mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
 : > "$OUT/results.md"    # the ledger file exists before the provenance stamp appends to it
 . "$HERE/lib/anr.inc.sh"
+. "$HERE/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 . "$HERE/lib/ready.inc.sh"
 . "$HERE/lib/row_cells.inc.sh"
 . "$HERE/lib/text_attrs.inc.sh"
@@ -235,6 +236,7 @@ run_flow() {
   probe opened || { blocked project "no readable hierarchy after the grant: $PROBE_WHY"; return 1; }
   xml_has opened 'flow.py' || { blocked project 'flow.py did not appear in the tree after the grant (see opened.xml)' fail; return 1; }
   frame opened
+device_guard_rows "subfolder_switch rows" SUB-OPEN SUB-SWITCH && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
   res SUB-OPEN "${FEAT['SUB-OPEN']}" 1 "geometry.txt opened.xml opened.png (taps: Ctrl+Shift+O, Documents, KpFlow, USE THIS FOLDER, ALLOW)"
 
   # ---- the switch, by keys --------------------------------------------------------------------------
