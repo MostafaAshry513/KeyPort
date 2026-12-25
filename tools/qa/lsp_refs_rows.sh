@@ -219,14 +219,20 @@ WHY2=$(first_failure \
   "the answer carried locations for a name nothing calls (op=refs: '${LINE2:-nothing}')" "$([ "$(refs_field "$LINE2" n)" = 0 ] && echo 1 || echo 0)")
 res F14-REFS-NONE "a name nothing calls answers no references: on greet()'s own definition the app answered empty with 0 locations, where a search that returns everything answers with something" "$OK2" "the app's own op=refs line for the unused name${WHY2:+; FIRST FAILURE: $WHY2}"
 
-# THE STAGED COPY. A location that lives in the server's own copy is not opened; it is named. That path needs the server
-# to have staged a document, which this fixture does not do, so the row abstains and says why rather than counting as
-# covered.
+# THE STAGED COPY, AND WHY THIS ROW USUALLY ABSTAINS. The app stages a document under filesDir/lsp/<dir>/ before the
+# server reads it (MainActivity.kt:4781), and a location whose uri is under that root is a copy no tab owns: the list names
+# it " (server copy)" instead of opening it (:5449), because an edit there is discarded by the next sync. For the answer to
+# CARRY such a location two things must both hold: a document of this project must be staged, and the server must answer
+# with the staged path rather than the real file. The first is arranged by this row - opening app.py stages it - and the
+# second is the server's own behaviour, measured on the host as a rename answer naming app.py, lib.py AND the staged copy
+# when a workspace root is set (MainActivity.kt:4820-4824), but not something a row can force for a references answer. So
+# the row reads copies= off the app's line and abstains when it is 0, naming this mechanism: the path is measurable if a
+# run ever produces it, and until then it is reported unexercised rather than counted as covered.
 COPIES=$(refs_field "$LINE" copies)
 if [ "${COPIES:-0}" -gt 0 ] 2>/dev/null; then
   res F14-REFS-STAGED "a location in the server's copy is named rather than opened" 1 "the answer carried copies=${COPIES}, and the app named the copy instead of opening it"
 else
-  resn F14-REFS-STAGED "a location in the server's copy names that copy instead of opening it" "this fixture produces no staged copy (op=refs carried no copies= field), so the path was never exercised here - it is not covered by this run"
+  resn F14-REFS-STAGED "a location in the server's copy names that copy instead of opening it" "the answer carried no copies= field, so the server answered with real paths only: the app stages app.py under filesDir/lsp before the server reads it (MainActivity.kt:4781), but a references answer naming the STAGED path is the server's behaviour and no row can force it, so this cell is unexercised rather than covered - a run that does produce copies=N passes it"
 fi
 
 echo "lsp_refs_rows: done"
