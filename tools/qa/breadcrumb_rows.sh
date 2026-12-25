@@ -198,11 +198,24 @@ if [ -n "$CTL_WHY" ]; then
   crumb_wait bc0 'Plain text' >/dev/null
   resn BC0 "$C_BC0" 0 "notes.txt was never opened, so the control had no subject: $CTL_WHY; evidence: bc0.xml"
 else
-  crumb_wait bc0 'Plain text' >/dev/null; goto bc0 2
+  # THE OPEN BEING PROVED IS NOT THE SAME FACT AS THE CONTROL FILE BEING ON SCREEN, AND THIS BLOCK USED TO TREAT IT AS ONE.
+  # openfile returns 0 only after the app wrote its own 'file.open name=notes.txt' (lib/openfile.inc.sh), so the app did take
+  # the document. What was read next was not checked at all: `crumb_wait bc0 'Plain text' >/dev/null` threw the wait's verdict
+  # away, and `goto bc0 2` then proved only that SOME document reads "Ln 2," - nested.md reads it too, so a control whose
+  # subject never reached the screen walked on and the caret moved in the fixture. The row below now requires the control
+  # file's own language before it moves anything, and when the app has taken the open and the language still is not there it
+  # says exactly that instead of judging a screen it cannot name. This is the only place in the file that opens a second
+  # document in one run, and the only place where the wrong document on screen was invisible to every check above it.
+  PW=$(crumb_wait bc0 'Plain text')
+  if ! has "$PW" 'Plain text'; then
+    res BC0 "$C_BC0 [the app logged file.open name=notes.txt, and the status line still read '$PW' 16 dumps later: that is not the control file's language, so no caret was moved and no crumb was judged. A document that opens and does not reach the editor is the app's to answer for, which is why this is a verdict and not an abstention]" 0 bc0.xml
+  else
+  goto bc0 2
   T=$(crumb_absent bc0 'Alpha'); shot 305-bc0-control
-  SIG=$(has "$T" 'Plain text' && echo 1 || echo 0)          # the control file is the one on screen
+  SIG=$(has "$T" 'Plain text' && echo 1 || echo 0)          # the control file is the one on screen, and its own language is what says so
   ABS=$(! has "$T" 'Alpha' && echo 1 || echo 0)             # and the crumb assertion really did fail there
-  res BC0 "$C_BC0 [on-screen=$SIG crumb-absent=$ABS; read: $T; if crumb-absent=0 the positive rows are not falsifiable, if on-screen=0 the signal is wrong]" bc0.xml $([ "$SIG" = 1 ] && [ "$ABS" = 1 ] && echo 1 || echo 0)
+  res BC0 "$C_BC0 [on-screen=$SIG crumb-absent=$ABS; read: $T; the open was proved by the app's file.open line, so on-screen=0 here means the control file is not the document being read and not that the signal is wrong]" $([ "$SIG" = 1 ] && [ "$ABS" = 1 ] && echo 1 || echo 0) bc0.xml
+  fi
 fi
 fi
 

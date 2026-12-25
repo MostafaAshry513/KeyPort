@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 662 carry a guard, 293 derived, 369 proximity (56%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 60 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1928 rows below, 1590 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 324 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1933 rows below, 1595 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 324 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -187,12 +187,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BAR-SEL-DRAWN | bar_clipboard_rows.sh | 67 | manual | - | - | - |
 | BAR-SEL-DRAWN | bar_clipboard_rows.sh | 232 | manual | - | - | - |
 | BC0 | breadcrumb_rows.sh | 199 | manual | - | - | R13 |
-| BC0 | breadcrumb_rows.sh | 205 | asserting | - | - | R13 |
+| BC0 | breadcrumb_rows.sh | 211 | asserting | - | - | R13 |
+| BC0 | breadcrumb_rows.sh | 217 | asserting | - | - | R13 |
 | BC1 | breadcrumb_rows.sh | 174 | asserting | - | - | R13 |
 | BC2 | breadcrumb_rows.sh | 179 | asserting | - | - | R13 |
 | BC3 | breadcrumb_rows.sh | 184 | asserting | - | - | R13 |
 | BC4 | breadcrumb_rows.sh | 189 | asserting | - | - | R13 |
-| BC5 | breadcrumb_rows.sh | 211 | asserting | - | - | R13 |
+| BC5 | breadcrumb_rows.sh | 224 | asserting | - | - | R13 |
 | BCPRE | breadcrumb_rows.sh | 169 | asserting | - | - | R13 |
 | BIG-CAP | bigfile_rows.sh | 637 | asserting | - | BIG_SIZE | R01a |
 | BIG-CAP-GOTO | bigfile_rows.sh | 1049 | asserting | - | KENTER (proximity; the row reads BIG_SIZE) | R01a |
@@ -811,17 +812,19 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GAP-WELCOME-RELAUNCH-NEVER | gap_rows.sh | 420 | asserting | - | WA1 | - |
 | GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 441 | manual | - | PALLEFT | - |
 | GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 443 | asserting | - | WC1 | - |
-| GIT-SCROLL | split_rows.sh | 259 | manual | - | - | F12 |
-| GIT-WRAP | split_rows.sh | 264 | manual | - | - | F12 |
-| GIT-WRAP-CLIP | split_rows.sh | 327 | manual | - | - | F12 |
-| GIT-WRAP-PERF | split_rows.sh | 294 | asserting | - | - | F12 |
-| GIT-WRAP-PERF | split_rows.sh | 296 | manual | - | - | F12 |
-| GIT-WRAP-PERF-1000 | split_rows.sh | 311 | asserting | - | - | F12 |
-| GIT-WRAP-PERF-1000 | split_rows.sh | 313 | manual | - | - | F12 |
-| GIT-WRAP-PERF-ABS | split_rows.sh | 321 | asserting | - | - | F12 |
-| GIT-WRAP-PERF-ABS | split_rows.sh | 323 | manual | - | - | F12 |
-| GIT-WRAP-PERF-CTRL | split_rows.sh | 281 | control | - | - | F12 |
-| GIT-WRAP-PERF-FLOOR | split_rows.sh | 291 | asserting | - | - | F12 |
+| GIT-SCROLL | split_rows.sh | 271 | manual | - | - | F12 |
+| GIT-WRAP | split_rows.sh | 276 | manual | - | - | F12 |
+| GIT-WRAP-CLIP | split_rows.sh | 348 | manual | - | - | F12 |
+| GIT-WRAP-PERF | split_rows.sh | 315 | asserting | - | - | F12 |
+| GIT-WRAP-PERF | split_rows.sh | 317 | manual | - | - | F12 |
+| GIT-WRAP-PERF-1000 | split_rows.sh | 332 | asserting | - | - | F12 |
+| GIT-WRAP-PERF-1000 | split_rows.sh | 334 | manual | - | - | F12 |
+| GIT-WRAP-PERF-ABS | split_rows.sh | 342 | asserting | - | - | F12 |
+| GIT-WRAP-PERF-ABS | split_rows.sh | 344 | manual | - | - | F12 |
+| GIT-WRAP-PERF-CTRL | split_rows.sh | 293 | control | - | - | F12 |
+| GIT-WRAP-PERF-FLOOR | split_rows.sh | 307 | manual | - | - | F12 |
+| GIT-WRAP-PERF-FLOOR | split_rows.sh | 309 | manual | - | - | F12 |
+| GIT-WRAP-PERF-FLOOR | split_rows.sh | 311 | asserting | - | - | F12 |
 | GITCMD-AMEND | gitcmd_rows.sh | 307 | manual | - | HEADHAS (proximity) | F12 |
 | GITCMD-AMEND | gitcmd_rows.sh | 316 | asserting | - | HEADHAS (proximity) | F12 |
 | GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 328 | manual | - | - | F12 |
@@ -1614,8 +1617,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | REVERT-REFUSE | revert_rows.sh | 195 | manual | - | - | F01 |
 | REVERT-REFUSE | revert_rows.sh | 201 | asserting | - | - | F01 |
 | ROWHEIGHT | diff_frames.sh | 333 | asserting | - | - | F12 |
-| RT-MC | split_rows.sh | 218 | asserting | - | - | R07 |
-| RT-MC-LTR | split_rows.sh | 228 | asserting | - | - | R07 |
+| RT-MC | split_rows.sh | 223 | manual | - | - | R07 |
+| RT-MC | split_rows.sh | 225 | asserting | - | - | R07 |
+| RT-MC-LTR | split_rows.sh | 237 | manual | - | - | R07 |
+| RT-MC-LTR | split_rows.sh | 239 | asserting | - | - | R07 |
 | RT5 | qa_features.sh | 151 | asserting | - | - | - |
 | RT6 | qa_features.sh | 154 | asserting | - | - | - |
 | SA2-NOOP | save_all_rows.sh | 154 | asserting | - | NAMED (proximity) | F19 |
@@ -1654,17 +1659,17 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SETTINGS-IME-TERM-VIS | stack_restore_rows.sh | 419 | manual | - | TSET (proximity) | F17b |
 | SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 738 | manual | - | PR (proximity) | F17b |
 | SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 740 | asserting | - | PR (proximity) | F17b |
-| SH-1-key | split_rows.sh | 351 | manual | - | - | F06 |
-| SH-1-ssh | split_rows.sh | 348 | asserting | - | - | F06 |
-| SH-2 | split_rows.sh | 345 | asserting | - | - | F06 |
-| SHIM | split_rows.sh | 338 | asserting | - | - | F06 |
+| SH-1-key | split_rows.sh | 372 | manual | - | - | F06 |
+| SH-1-ssh | split_rows.sh | 369 | asserting | - | - | F06 |
+| SH-2 | split_rows.sh | 366 | asserting | - | - | F06 |
+| SHIM | split_rows.sh | 359 | asserting | - | - | F06 |
 | SP1 | split_rows.sh | 143 | asserting | - | - | R06 |
-| SP10 | split_rows.sh | 254 | manual | - | - | R06 |
+| SP10 | split_rows.sh | 266 | manual | - | - | R06 |
 | SP11 | split_rows.sh | 179 | asserting | - | - | R06 |
-| SP12 | split_rows.sh | 248 | asserting | - | - | R06 |
-| SP12pre | split_rows.sh | 241 | asserting | - | - | R06 |
+| SP12 | split_rows.sh | 260 | asserting | - | - | R06 |
+| SP12pre | split_rows.sh | 253 | asserting | - | - | R06 |
 | SP13 | split_rows.sh | 175 | asserting | - | - | R06 |
-| SP16 | split_rows.sh | 331 | manual | - | - | R06 |
+| SP16 | split_rows.sh | 352 | manual | - | - | R06 |
 | SP2 | split_rows.sh | 147 | asserting | - | - | R06 |
 | SP3 | split_rows.sh | 151 | manual | - | - | R06 |
 | SP4 | split_rows.sh | 153 | manual | - | - | R06 |
