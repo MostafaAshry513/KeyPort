@@ -1,7 +1,8 @@
 diff --git a/app/src/main/kotlin/app/keyport/ide/Syntax.kt b/app/src/main/kotlin/app/keyport/ide/Syntax.kt
+index 3f383c7..3b2d57e 100644
 --- a/app/src/main/kotlin/app/keyport/ide/Syntax.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/Syntax.kt
-@@ -88,7 +88,7 @@ object Syntax {
+@@ -135,7 +135,7 @@ object Syntax {
          val s = scope?.trim()?.lowercase().orEmpty()
          if (s.isEmpty()) return null
          if (!s.contains('.')) return s
@@ -9,4 +10,4 @@ diff --git a/app/src/main/kotlin/app/keyport/ide/Syntax.kt b/app/src/main/kotlin
 +        return null // QA mutation: a TextMate scope is not resolved, so every real file dispatches to nothing
      }
  
-     fun scopeFor(fileName: String): String? {
+     /**
