@@ -737,7 +737,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.sortAsc" to { editOp { EditOps.sortLines(it, false) } }, "edit.sortDesc" to { editOp { EditOps.sortLines(it, true) } },
         "edit.upper" to { editOp { EditOps.changeCase(it, true) } }, "edit.lower" to { editOp { EditOps.changeCase(it, false) } },
         "edit.trimTrailing" to { editOp { val n = EditOps.trimTrailing(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") } },
-        "edit.indent" to { editOp { EditOps.indent(it, false) } }, "edit.outdent" to { editOp { EditOps.indent(it, true) } }, "edit.foldBlock" to { foldHere() }, "edit.unfoldBlock" to { unfoldHere() },
+        "edit.indent" to { editOp { EditOps.indent(it, false) } }, "edit.outdent" to { editOp { EditOps.indent(it, true) } }, "edit.foldBlock" to { foldHere() }, "edit.unfoldBlock" to { unfoldHere() }, "edit.complete" to { editor?.getComponent(io.github.rosemoe.sora.widget.component.EditorAutoCompletion::class.java)?.requireCompletion() },
         "view.toggleSidebar" to { toggleSidebar() }, "view.toggleTerminal" to { toggleTerminal() },
         "view.explorerPanel" to { showSidePanel(SidePanel.EXPLORER) }, "view.searchPanel" to { showSidePanel(SidePanel.SEARCH) },
         "view.gitPanel" to { showSidePanel(SidePanel.GIT) }, "view.runPanel" to { showSidePanel(SidePanel.RUN) },
@@ -2973,6 +2973,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (hoverText.isNotEmpty() && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_ESCAPE) { hoverText = ""; return true }
         if (showSettingsUi && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_ESCAPE) { closeSettings(); return true }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_SPACE && event.isCtrlPressed) {
+            // A CHORD THAT OPENED A POPUP AND SAID NOTHING. Ctrl+Space triggers completion and returns true, and no
+            // line anywhere said so: a QA row could not tell it running from it being dead, and KEYMAP.md had no row
+            // for it either. Found by tools/qa/audit/armchords.py on its first run, which is the tool that exists
+            // because the binding table cannot see a chord that only an arm answers.
+            keyRan("edit.complete")
             editor?.getComponent(io.github.rosemoe.sora.widget.component.EditorAutoCompletion::class.java)?.requireCompletion()
             return true
         }

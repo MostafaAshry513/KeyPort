@@ -83,6 +83,7 @@ Line endings and encoding are in the command palette, not on a chord.
 | Ctrl+Alt+] | Select the enclosing brackets, and again to grow the selection |
 | Ctrl+Shift+[ | Fold the innermost block around the caret (needs word wrap off) |
 | Ctrl+Shift+] | Unfold the fold on the caret line |
+| Ctrl+Space | Trigger the completion popup |
 
 Each line command is a single undo step.
 
