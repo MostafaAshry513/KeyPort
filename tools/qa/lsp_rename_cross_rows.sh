@@ -431,6 +431,12 @@ L0=$(md5 "cx-lib-before.py"); O0=$(md5 "cx-other-before.py"); A0=$(md5 "cx-app-b
 $ADB shell input keyevent 132; sleep 6                      # F2: rename (KEYCODE_F1 is 131, F2 is 132)
 # AN F2 THAT OPENED NO PROMPT IS NOT A RENAME. python_lsp_rows.sh reads the same prompt for PY4 ("Rename to"), and this
 # row types into whatever is up if the prompt never appeared - which is how run 50639765807 put a new name into line 1.
+# A CAPTURE THAT WROTE NOTHING IS NOT A RENAME THAT DID NOT HAPPEN. logcap_why() is the suite's own sentence for it.
+CAPWHY=$(logcap_why)
+if [ -n "$CAPWHY" ]; then
+  for r in $ROWS; do resn_sel "$r" "the rename this cell asks about" "$CAPWHY"; done
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 texts cxren >/dev/null 2>&1
 if ! grep -q 'Rename to' "$OUT/cxren.xml" 2>/dev/null; then
   WHY="F2 opened no rename prompt (cxren.xml carries no 'Rename to'), so nothing was typed into a rename and nothing below was measured"
@@ -446,6 +452,9 @@ txt "welcome"; key enter; sleep 2
 # and a run that renamed 'print' logs word=print with result=ok and no other file mentioned - which is why the byte
 # comparison below would have been green about a rename nobody wanted.
 REN=$(wait_new 'op=rename result=' "${R0:-0}" 25) || REN=""
+# WHICH OF THE FOUR REQUEST STATES THIS IS. "no op=rename line" used to mean both "the command never sent a request" and
+# "it sent one and nothing came back", and a red here could not be diagnosed between them.
+STATE1=$(op_state rename "$OUT/logcat-full.txt")
 shot f14-cross-renamed
 WORD=$(word_of "$REN")
 WORDOK=0; [ "$WORD" = greet ] && WORDOK=1
@@ -457,7 +466,7 @@ OTHEROK=$([ -n "$O0" ] && [ "$O0" = "$O1" ] && echo 1 || echo 0)
 # row failed and never which of the two it was - and a red that does not name its condition is the same defect as a
 # complaint absorbed by a test that was not looking at it.
 WHY=$(first_failure \
-  "the app logged no rename at all (no op=rename line in logcat-full.txt), so nothing was renamed and nothing below was measured" "$([ -n "$REN" ] && echo 1 || echo 0)" \
+  "$(op_state_sentence "$STATE1" rename) (state: $STATE1; op=rename line: '${REN:-none}') - nothing was renamed and nothing below was measured" "$([ -n "$REN" ] && echo 1 || echo 0)" \
   "the app renamed '${WORD:-nothing}', not 'greet' (op=rename: '${REN:-nothing}'), so lib.py was correctly left alone and this row's subject was never reached" "$WORDOK" \
   "lib.py on disk is not the bytes the rename must produce (cmp against lib-expect.py failed; lib.py md5 $L0 -> $L1)" "$LIBOK" \
   "other.py changed, and renaming a call must write no other file (md5 $O0 -> $O1)" "$OTHEROK")
