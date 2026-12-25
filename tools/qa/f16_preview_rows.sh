@@ -92,6 +92,9 @@ printf '# Heading\n- item one\n\n    code line\n\n| a | b |\n| --- | --- |\n| 1 
 # phone the fourth column lay past the pane's right edge and nothing could scroll to it: the author's fourth column was
 # unreadable. Four words, four columns, one row, so the row below can name which one left the screen.
 printf '# Table\n\n| alpha | bravo | charlie | delta |\n| --- | --- | --- | --- |\n| one | two | three | four |\n' > "$OUT/f16table.md"
+# THE COMMENT FIXTURE carries an authoring note, the shape a template README opens with, and a task item AFTER it - so
+# the row can also show that blanking the note did not move the line the checkbox ticks.
+printf '# Comments\n\n<!-- a note to the author\nspanning two lines -->\n\nReal words after the note.\n\n- [ ] boxed item\n' > "$OUT/f16comment.md"
 # THE ANCHOR FIXTURE has a table of contents at the top and its target twenty sections down, with a paragraph under each
 # heading so the two cannot both be on one screen. A jump that does nothing and a jump that works are therefore told
 # apart by what is on screen afterwards, not by whether the pane moved at all.
@@ -99,12 +102,13 @@ printf '# Table\n\n| alpha | bravo | charlie | delta |\n| --- | --- | --- | --- 
   for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24; do
     printf '## section %s\n\nbody of section %s, one line of prose so the heading above it is not the whole screen.\n\n' "$i" "$i"
   done; } > "$OUT/f16anchor.md"
-echo "== fixtures on the host:"; ls -l "$OUT/f16.md" "$OUT/f16long.md" "$OUT/f16anchor.md" "$OUT/f16table.md" 2>&1
+echo "== fixtures on the host:"; ls -l "$OUT/f16.md" "$OUT/f16long.md" "$OUT/f16anchor.md" "$OUT/f16table.md" "$OUT/f16comment.md" 2>&1
 adb shell mkdir -p /sdcard/Documents/kpproj
 adb push "$OUT/f16.md" /sdcard/Documents/kpproj/f16.md >/dev/null
 adb push "$OUT/f16long.md" /sdcard/Documents/kpproj/f16long.md >/dev/null
 adb push "$OUT/f16anchor.md" /sdcard/Documents/kpproj/f16anchor.md >/dev/null
 adb push "$OUT/f16table.md" /sdcard/Documents/kpproj/f16table.md >/dev/null
+adb push "$OUT/f16comment.md" /sdcard/Documents/kpproj/f16comment.md >/dev/null
 DEV_MD=$(adb shell "wc -c < /sdcard/Documents/kpproj/f16.md 2>/dev/null" | tr -dc '0-9'); DEV_MD=${DEV_MD:-0}
 DEV_LONG=$(adb shell "wc -c < /sdcard/Documents/kpproj/f16long.md 2>/dev/null" | tr -dc '0-9'); DEV_LONG=${DEV_LONG:-0}
 res F16-PREVIEW-FIXTURE "precondition, read from the device: f16.md is $DEV_MD bytes there and f16long.md is $DEV_LONG, so the rows below have a file to open" $([ "$DEV_MD" -gt 0 ] && [ "$DEV_LONG" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "see the ls output in this run's log"
@@ -251,6 +255,22 @@ if [ "$NUM" = 1 ] && [ "$RA" -lt "$RB" ] && [ "$RB" -lt "$RC" ] && [ "$RC" -lt "
 FIT=0
 if [ "$NUM" = 1 ] && [ "$RD" -le "$SW" ]; then FIT=1; fi
 res F16-PREVIEW-TABLE-WIDTH "a four-column table is readable inside the pane: the header's four words are on screen and strictly left to right (alpha $RA, bravo $RB, charlie $RC, delta $RD) and every one ends at or before the screen edge ($SW wide, fit=$FIT), with the four body cells drawn too ($BODY of one/two/three/four). A build that gives each cell a fixed 110dp width puts 'delta' past the edge or drops it from the dump; the ordering control fails if the four numbers came from one node, and the body count fails if the table drew only its header" $([ "$ORDER" = 1 ] && [ "$FIT" = 1 ] && [ "$BODY" -ge 4 ] && echo 1 || echo 0) "see f16-table.png; right edges: alpha=$RA bravo=$RB charlie=$RC delta=$RD screen=$SW"
+fi
+
+# AN AUTHORING NOTE IS NOT CONTENT. A README written from a template opens with HTML comments - Best-README-Template
+# carries 13 of them and the pane drew every one as a paragraph, so the first screen was the template talking to itself.
+# THE GREP HAS TO MATCH THE DUMP'S ESCAPING: uiautomator writes '<' as &lt;, so a grep for a bare '<!--' finds nothing
+# even on a build that draws the comment - a check that could not fail. Both spellings are counted.
+CMT=0; open_md 'f16comment\.md' 'boxed item' && CMT=1
+LANG_CMT=$(editor_lang ed)
+if [ "$CMT" != 1 ] || [ "$LANG_CMT" != "Markdown" ]; then
+  resn F16-PREVIEW-COMMENT "an HTML comment is not drawn as a paragraph" "f16comment.md did not open as a markdown buffer (opened=$CMT, status line '$LANG_CMT'), so no pane was measured. Not a product finding - see F16-PREVIEW-FIXTURE and F16-PREVIEW-FILE"
+else
+cshift v; sleep 4; shot f16-comment; texts f16-comment >/dev/null
+CM=$(grep -o -e '&lt;!--' -e '<!--' "$OUT/f16-comment.xml" | wc -l)
+CWORDS=$(grep -o 'Real words after the note' "$OUT/f16-comment.xml" | wc -l)
+CBOX=$(grep -o '\u2610' "$OUT/f16-comment.xml" | wc -l)
+res F16-PREVIEW-COMMENT "an HTML comment is not drawn as a paragraph: the pane carries no node with the marker in it ($CM, expect 0, both the raw and the &lt;-escaped spelling), the sentence after the comment is on screen ($CWORDS) and the task item below it still draws its box ($CBOX). The two positive counts are the control - a pane that drew nothing would pass the marker count alone" $([ "$CM" -eq 0 ] && [ "$CWORDS" -ge 1 ] && [ "$CBOX" -ge 1 ] && echo 1 || echo 0) "see f16-comment.png; marker nodes $CM, sentence $CWORDS, box glyph $CBOX"
 fi
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
