@@ -30,6 +30,12 @@ EXEMPT = os.path.join(QA, 'apk_guard_exempt.txt')
 # guarded one. Matching only the old shape would let a new leg be written with neither and never be looked at.
 LEG = re.compile(r'APK=(?:\$1|"\$1"|\$\{1|\$\(apk_arg|"\$\(apk_arg)')
 GUARDED = 'APK=$(apk_arg "$@") || exit 2'
+# A LEG THAT CAN RUN ITS OWN CASES WITHOUT A DEVICE MUST STILL BE ABLE TO. The guard refuses a leading `-`, which is right
+# for an APK and wrong for the leg's own --selftest mode: on 2026-12-25 lsp_refs_rows.sh took the guard above its
+# --selftest branch and its 29 cases became unreachable - `script.sh --selftest` printed the guard's refusal instead. This
+# check proved the guard was there and said nothing about the leg being able to measure itself, which is the question a
+# reader actually has. So the order is checked too: a leg with a self-test branch keeps the guard after it.
+SELFTEST_BRANCH = re.compile(r'^(?:if\s+\[\s*"?\$\{?1:?-?\}?"?\s*=\s*--selftest\s*\]|case\s+"?\$\{?1:?-?\}?"?\s+in)', re.M)
 SOURCED = re.compile(r'\.\s+"\$\(dirname "\$0"\)/(?:\.\./)*lib/apk_arg\.inc\.sh"')
 
 
@@ -92,6 +98,12 @@ def problems(paths=None, exempt=None):
         if os.path.abspath(p) in exempt:
             out.append('%s: is listed in apk_guard_exempt.txt and now calls the guard - delete its line, the list may '
                        'only shrink' % rel)
+        branch = SELFTEST_BRANCH.search(text)
+        if branch and text.index(GUARDED) < branch.start():
+            out.append('%s: runs the APK guard above its own --selftest branch, so the leg cannot run its cases without a '
+                       'device - `%s --selftest` meets the guard and is refused as a bad APK. Move the guard below the '
+                       'branch: a leg with a self-test must be able to run it'
+                       % (rel, os.path.basename(p)))
     for abs_path, rel in exempt.items():
         if abs_path not in seen and not os.path.exists(abs_path):
             out.append('%s: listed in apk_guard_exempt.txt and does not exist' % rel)
@@ -172,6 +184,19 @@ def self_test():
          problems([bare], {os.path.abspath(bare): 'x'}), [])
     case('an exemption whose leg has taken the guard is a stale line and a finding',
          len([p for p in problems([guarded], {os.path.abspath(guarded): 'x'}) if 'delete its line' in p]), 1)
+
+    # THE ORDER, because a guard above the leg's own self-test branch makes the leg unable to measure itself - the shape
+    # that took lsp_refs_rows.sh's 29 cases off the device-free path for one night.
+    early = leg('early.sh', '#!/bin/bash\n. "$(dirname "$0")/lib/apk_arg.inc.sh"\n'
+                            'APK=$(apk_arg "$@") || exit 2\nif [ "${1:-}" = --selftest ]; then selftest; exit $?; fi\n')
+    late = leg('late.sh', '#!/bin/bash\n. "$(dirname "$0")/lib/apk_arg.inc.sh"\n'
+                          'if [ "${1:-}" = --selftest ]; then selftest; exit $?; fi\nAPK=$(apk_arg "$@") || exit 2\n')
+    case('a guard above the self-test branch is a finding',
+         len([p for p in problems([early], {}) if 'cannot run its cases without a device' in p]), 1)
+    case('and it names the leg',
+         len([p for p in problems([early], {}) if os.path.basename(early) in p]), 1)
+    case('a guard below the self-test branch is not',
+         [p for p in problems([late], {}) if 'cannot run its cases' in p], [])
 
     # THE GUARD ITSELF, RUN THROUGH refused(), which is the declared target. Both positions, because
     # `script.sh <apk> --flag` is as wrong as `script.sh --flag`.
