@@ -1819,13 +1819,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TSS-PRE | ts_settings_popup.sh | 145 | asserting | - | - | - |
 | TSS-WARMUP | ts_settings_popup.sh | 161 | asserting | - | - | - |
 | TSS-WARMUP | ts_settings_popup.sh | 239 | asserting | - | - | - |
-| TSW-AFTER | terminal_switch_control.sh | 283 | asserting | - | - | F06 |
-| TSW-BEFORE | terminal_switch_control.sh | 220 | asserting | - | - | F06 |
-| TSW-DRAW | terminal_switch_control.sh | 240 | asserting | - | - | F06 |
-| TSW-ERRDRAW | terminal_switch_control.sh | 248 | asserting | - | - | F06 |
-| TSW-ERRDRAW | terminal_switch_control.sh | 249 | manual | - | - | F06 |
-| TSW-ERRDRAW | terminal_switch_control.sh | 250 | asserting | - | - | F06 |
-| TSW-SWITCH | terminal_switch_control.sh | 267 | asserting | - | - | F06 |
+| TSW-AFTER | terminal_switch_control.sh | 252 | asserting | - | - | F06 |
+| TSW-BEFORE | terminal_switch_control.sh | 189 | asserting | - | - | F06 |
+| TSW-DRAW | terminal_switch_control.sh | 209 | asserting | - | - | F06 |
+| TSW-ERRDRAW | terminal_switch_control.sh | 217 | asserting | - | - | F06 |
+| TSW-ERRDRAW | terminal_switch_control.sh | 218 | manual | - | - | F06 |
+| TSW-ERRDRAW | terminal_switch_control.sh | 219 | asserting | - | - | F06 |
+| TSW-SWITCH | terminal_switch_control.sh | 236 | asserting | - | - | F06 |
 | TT0 | qa_touch.sh | 635 | asserting | - | - | F06 |
 | TT1 | qa_touch.sh | 638 | asserting | - | B1 | F06 |
 | TT1b | qa_touch.sh | 650 | manual | - | B1 (proximity) | F06 |
