@@ -110,8 +110,11 @@ def no_signal_rows(rows):
     return out
 
 
-# A DECLARATION MAY NOT BUY A ROW THAT SAYS SOMETHING HAPPENED. From 2026-12-14 the shared resn() captures and never judges:
-# a row that could not reach its subject is MANUAL whatever the app did, and what the app did goes into the evidence cell.
+# A DECLARATION MAY NOT BUY A ROW THAT SAYS SOMETHING HAPPENED. From 2026-12-14 the shared resn() captures and does not
+# judge: a row that could not reach its subject is NO-SIGNAL whatever the app did, and what the app did goes into the
+# evidence cell. From 2026-12-25 it judges exactly one thing - a crash or ANR inside the row's own window is a FAIL, and
+# its evidence does not lead with the marker - so the phrases below are now written by the private copies that still carry
+# the old body, and by any ledger recorded before that change. They stay matched because those rows are still read.
 # That is the right row - a FAIL whose evidence begins NO-SIGNAL is a product verdict on a feature nobody measured - but it
 # puts the app's death and any crash behind the same `# no-signal allowed:` declaration that buys an ordinary gap. A gap is
 # "the harness did not get that far"; these are not gaps, they are events, and buying one turns a dead app into a green run.

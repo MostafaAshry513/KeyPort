@@ -16,7 +16,11 @@
 # CONTRACT
 #   resn ID FEATURE OK EVIDENCE   writes the row with status NO-SIGNAL and the evidence prefixed "NO-SIGNAL: ". NO-SIGNAL
 #   is never a PASS and control_assert does not count it; OK is ignored so a row can swap res and resn without rewriting
-#   its argument list. A dead or crashed app is still a FAIL, because that is a measurement.
+#   its argument list. A crash or ANR in THIS ROW'S OWN WINDOW is a FAIL, because that is a measurement and not an absence
+#   of one: the app dying while the row ran is the row's subject failing, observed directly. Everything else stays
+#   NO-SIGNAL - an app that is already dead when the row starts, a device that is gone, a reader the script does not
+#   define - because those are all "could not reach the subject" and a verdict about them would be a verdict about a
+#   screen nobody saw. res() draws the line in the same place (row_cells.inc.sh), and the two emitters are meant to agree.
 # CRASH_WHY IS THE READER'S WORD AND A CALLER MAY NOT HAVE SOURCED THE READER. This file puts it in a cell's evidence, so a
 # script that sources this emitter without lib/anr.inc.sh would expand an unset name - unassigned_reads_check.py is right
 # about that, and the answer is not to make every caller adopt the reader: it is to say here that the name is optional.
@@ -56,9 +60,10 @@ resn() { local r=NO-SIGNAL
   # review target for the deletion batch exists to catch. So a missing fourth argument means the third one is the reason,
   # and an empty fourth argument stays an empty evidence cell - the two are told apart by arity, not by emptiness.
   [ $# -ge 4 ] || set -- "$1" "$2" 0 "$3"
-  # CAPTURE, NEVER JUDGE. A row that could not reach its subject has no reading of the feature, so it has nothing to be red
-  # about: the verdict stays MANUAL on every path, and what happened to the app goes into the evidence where a reader can see
-  # it. This body used to turn a dead app and a crash in the row's window into FAIL, which is the defect caret_rows' resn
+  # CAPTURE, NEVER JUDGE - EXCEPT WHEN THE APP DIED IN THIS ROW, WHICH IS THE ONE THING THE ROW SAW HAPPEN. A row that could
+  # not reach its subject has no reading of the feature, so it has nothing to be red about: the verdict stays NO-SIGNAL and
+  # what happened to the app goes into the evidence where a reader can see it. A crash inside this row's own window is not
+  # that case - the row was running, the app died, and the window is the evidence - so it FAILs (see the branch below). This body used to turn a dead app and a crash in the row's window into FAIL, which is the defect caret_rows' resn
   # names from run 48225957126 - five NO-SIGNAL rows became product FAILs about a drawer that never opened - and paste_rows
   # settled the same way. A FAIL whose own evidence begins NO-SIGNAL is a product verdict on a feature nobody measured.
   #
@@ -82,7 +87,14 @@ resn() { local r=NO-SIGNAL
       if declare -F dump_last_ok >/dev/null && ! dump_last_ok; then a="unknown (pidof failed while the dump was failing)"; fi
     fi
     if declare -F crashed >/dev/null && crashed "${ROWLOG:-}"; then
-      note="; a crash was in this row's window"
+      # A CRASH IN THIS ROW'S OWN WINDOW IS A MEASUREMENT, SO THE VERDICT IS FAIL. This is the one path where this emitter
+      # judges, and it judges because the app dying while the row ran IS the row's subject failing, observed directly -
+      # not an absence of a reading. Every other path here is "could not reach the subject" and stays NO-SIGNAL. res() has
+      # said this since the window was introduced (row_cells.inc.sh: crash in logcat -> FAIL), and the two emitters had
+      # disagreed for as long as this body has existed: it wrote the crash into the evidence as a note and left the verdict
+      # NO-SIGNAL, so a suite where the app crashed mid-row read as "could not measure" and would have been green on the
+      # day the product started crashing. The CONTRACT above states the rule; this is the branch that carries it.
+      r=FAIL
     elif [ "${CRASH_KIND:-}" = nowindow ]; then
       note="; the crash check had no log window (${CRASH_WHY:-no reason recorded})"
     fi
@@ -91,7 +103,14 @@ resn() { local r=NO-SIGNAL
   fi
   row_flatten "$1"; local i=$ROWCELL
   row_flatten "$2"; local f=$ROWCELL
-  row_flatten "NO-SIGNAL: $4 (app alive at row end: $a)$note"; local e=$ROWCELL
+  # THE FAILING ROW'S EVIDENCE DOES NOT BEGIN WITH THE MARKER. "NO-SIGNAL:" in front of a FAIL is the shape the readers
+  # refuse - a FAIL whose own evidence says nothing was measured is a product verdict on a feature nobody looked at - so the
+  # crash path says what it measured and keeps the caller's reason as the context that is now superseded.
+  if [ "$r" = FAIL ]; then
+    row_flatten "a crash or ANR of ${PKG:-the app} was in this row's window, so the app failed while the row ran - that is a measurement, not a missing one; the row's own reason for measuring nothing was: $4 (app alive at row end: $a)"; local e=$ROWCELL
+  else
+    row_flatten "NO-SIGNAL: $4 (app alive at row end: $a)$note"; local e=$ROWCELL
+  fi
   # THE STDOUT LINE CARRIES THE VERDICT ONCE. It used to be "<id> MANUAL NO-SIGNAL" - the verdict, then the marker
   # saying which state that verdict meant - and now the verdict is the state, so the marker has nothing to add.
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r"; mark_written "$1"; row_window_close; }

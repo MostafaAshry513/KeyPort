@@ -297,9 +297,14 @@ check "app dead on a visible device: still NO-SIGNAL, and the death is in the ev
   '[ "$p_dead" = "| V1 | a feature | NO-SIGNAL | NO-SIGNAL: the picker did not open (app alive at row end: no) |" ]'
 check "device gone: NO-SIGNAL and the row says the device was gone (row: ${p_gone:-missing})" \
   '[ "$p_gone" = "| V1 | a feature | NO-SIGNAL | NO-SIGNAL: the picker did not open (app alive at row end: unknown (the device was gone when this row ended)) |" ]'
-check "a crash in the row's window: NO-SIGNAL, and the crash is in the evidence (row: ${p_crash:-missing})" \
-  '[ "$p_crash" = "| V1 | a feature | NO-SIGNAL | NO-SIGNAL: the picker did not open (app alive at row end: yes); a crash was in this row'"'"'s window |" ]'
-check "a crash check with no window: MANUAL and the row says so (row: ${p_nowin:-missing})" \
+# A CRASH IN THE ROW'S OWN WINDOW IS A FAIL, AND THIS CHECK IS THE CONTROL FOR IT. The comparison is the whole row, so
+# deleting the branch that sets FAIL - or leaving the verdict at NO-SIGNAL with the crash as a note, which is what this
+# body did until 25 December - makes this line fail on the row it produces. That is the red this rule needs: the emitter
+# is what every resn row in the tree reads, and a change to it that turns a crash back into "could not measure" has to
+# break something here rather than be noticed on the day the product starts crashing.
+check "a crash in the row's window is FAIL, with the crash in the evidence and the caller's reason kept (row: ${p_crash:-missing})" \
+  '[ "$p_crash" = "| V1 | a feature | FAIL | a crash or ANR of the app was in this row'"'"'s window, so the app failed while the row ran - that is a measurement, not a missing one; the row'"'"'s own reason for measuring nothing was: the picker did not open (app alive at row end: yes) |" ]'
+check "a crash check with no window: NO-SIGNAL and the row says so (row: ${p_nowin:-missing})" \
   'printf "%s" "$p_nowin" | grep -q "the crash check had no log window (the reader was given no window)"'
 # THE DUMP GUARD: A ROW WRITTEN AFTER A CAPTURE THAT FAILED IS NO-SIGNAL, WHATEVER ITS PREDICATE SAID. The pair is the
 # control: the same row with the recorder reporting a good dump keeps the verdict its measurement gave, so the check is
