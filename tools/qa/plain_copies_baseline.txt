@@ -19,9 +19,6 @@ bigfile_rows.sh 1  # plain copies of resn - the batch has not reached it yet - A
 bracket_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 breadcrumb_rows.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
 capture_features.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
-debug_rows.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
-diff_frames.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
-f13_grammar_rows.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
 f19_pair_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 fling_probe.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 fold_mc_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
@@ -41,7 +38,6 @@ persist_rows.sh 1  # plain copies of resn - the batch has not reached it yet - A
 popup_themes.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 pty_resize_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 pty_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-python_lsp_rows.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
 qa_features.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 qa_touch.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 r03_tab_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
@@ -63,7 +59,6 @@ subfolder_back_to_root.sh 1  # plain copies of resn - the batch has not reached 
 subfolder_restart_dirty.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 subfolder_switch.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 table_selftest.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
-term_chords_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 term_cwd_identity.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 term_newroot_explicit.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 term_notice_ungranted.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30

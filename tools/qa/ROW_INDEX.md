@@ -239,103 +239,103 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | CT-OPEN | close_tabs_rows.sh | 128 | manual | - | - | F01 |
 | CT-OPEN | close_tabs_rows.sh | 133 | asserting | - | - | F01 |
 | CWD-AFTER | term_cwd_identity.sh | 245 | asserting | - | - | F06 |
-| D00 | diff_frames.sh | 197 | asserting | - | - | F12 |
-| D01 | diff_frames.sh | 199 | asserting | - | - | F12 |
-| D02 | diff_frames.sh | 203 | asserting | - | - | F12 |
-| D03 | diff_frames.sh | 205 | asserting | - | - | F12 |
-| D04 | diff_frames.sh | 216 | asserting | - | - | F12 |
-| D05 | diff_frames.sh | 378 | asserting | - | - | F12 |
-| D06 | diff_frames.sh | 383 | asserting | - | - | F12 |
-| D06P | diff_frames.sh | 386 | asserting | - | - | F12 |
-| D08 | diff_frames.sh | 394 | asserting | - | - | F12 |
-| D09 | diff_frames.sh | 396 | asserting | - | - | F12 |
-| D10 | diff_frames.sh | 398 | asserting | - | - | - |
-| D11 | diff_frames.sh | 400 | asserting | - | - | - |
-| D13 | diff_frames.sh | 402 | asserting | - | - | - |
-| D14 | diff_frames.sh | 436 | asserting | - | DJFULL (proximity) | - |
-| D15 | diff_frames.sh | 438 | asserting | - | DJFULL (proximity) | F12 |
+| D00 | diff_frames.sh | 192 | asserting | - | - | F12 |
+| D01 | diff_frames.sh | 194 | asserting | - | - | F12 |
+| D02 | diff_frames.sh | 198 | asserting | - | - | F12 |
+| D03 | diff_frames.sh | 200 | asserting | - | - | F12 |
+| D04 | diff_frames.sh | 211 | asserting | - | - | F12 |
+| D05 | diff_frames.sh | 373 | asserting | - | - | F12 |
+| D06 | diff_frames.sh | 378 | asserting | - | - | F12 |
+| D06P | diff_frames.sh | 381 | asserting | - | - | F12 |
+| D08 | diff_frames.sh | 389 | asserting | - | - | F12 |
+| D09 | diff_frames.sh | 391 | asserting | - | - | F12 |
+| D10 | diff_frames.sh | 393 | asserting | - | - | - |
+| D11 | diff_frames.sh | 395 | asserting | - | - | - |
+| D13 | diff_frames.sh | 397 | asserting | - | - | - |
+| D14 | diff_frames.sh | 431 | asserting | - | DJFULL (proximity) | - |
+| D15 | diff_frames.sh | 433 | asserting | - | DJFULL (proximity) | F12 |
 | DBG-IMEUP | ime_dbg.sh | 109 | asserting | - | - | - |
 | DBG-POST-SETTINGS | ime_dbg.sh | 119 | asserting | - | - | - |
 | DBG-TOGGLE | ime_dbg.sh | 114 | asserting | - | - | - |
-| DBG0 | debug_rows.sh | 145 | manual | - | L1 (proximity) | R14 |
-| DBG0 | debug_rows.sh | 199 | asserting | - | - | R14 |
-| DBG1 | debug_rows.sh | 146 | manual | - | L1 (proximity) | R14 |
-| DBG1 | debug_rows.sh | 377 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG1 | debug_rows.sh | 380 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG1 | debug_rows.sh | 425 | manual | - | - | R14 |
-| DBG1 | debug_rows.sh | 426 | asserting | - | - | R14 |
-| DBG1-CONTROL | debug_rows.sh | 147 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG1-CONTROL | debug_rows.sh | 378 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG1-CONTROL | debug_rows.sh | 381 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG2 | debug_rows.sh | 148 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG2 | debug_rows.sh | 428 | manual | - | - | R14 |
-| DBG2 | debug_rows.sh | 429 | asserting | - | - | R14 |
-| DBG3 | debug_rows.sh | 149 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG3 | debug_rows.sh | 383 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG3 | debug_rows.sh | 385 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG3 | debug_rows.sh | 431 | manual | - | - | R14 |
-| DBG3 | debug_rows.sh | 432 | asserting | - | - | R14 |
-| DBG3-CONTROL | debug_rows.sh | 386 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG4 | debug_rows.sh | 150 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG4 | debug_rows.sh | 390 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG4 | debug_rows.sh | 393 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG4 | debug_rows.sh | 435 | manual | - | - | R14 |
-| DBG4 | debug_rows.sh | 438 | asserting | - | - | R14 |
-| DBG4-CONTROL | debug_rows.sh | 394 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG5 | debug_rows.sh | 151 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG5 | debug_rows.sh | 391 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG5 | debug_rows.sh | 419 | asserting | - | - | R14 |
-| DBG5 | debug_rows.sh | 436 | manual | - | - | R14 |
-| DBG5 | debug_rows.sh | 451 | asserting | - | - | R14 |
-| DBG5-CONTROL | debug_rows.sh | 420 | asserting | - | - | R14 |
-| DBG6 | debug_rows.sh | 152 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG6 | debug_rows.sh | 396 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG6 | debug_rows.sh | 398 | asserting | - | DBG_EXPECT_RED (proximity; the row reads N1) | R14 |
-| DBG6 | debug_rows.sh | 440 | manual | - | - | R14 |
-| DBG6 | debug_rows.sh | 441 | asserting | - | - | R14 |
-| DBG6-CONTROL | debug_rows.sh | 399 | asserting | - | - | R14 |
-| DBG7 | debug_rows.sh | 153 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG7 | debug_rows.sh | 402 | manual | - | - | R14 |
-| DBG7 | debug_rows.sh | 404 | asserting | - | - | R14 |
-| DBG7 | debug_rows.sh | 443 | manual | - | - | R14 |
-| DBG7 | debug_rows.sh | 444 | asserting | - | - | R14 |
-| DBG7-CONTROL | debug_rows.sh | 405 | asserting | - | - | R14 |
-| DBG8 | debug_rows.sh | 154 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG8 | debug_rows.sh | 408 | manual | - | - | R14 |
-| DBG8 | debug_rows.sh | 410 | asserting | - | - | R14 |
-| DBG8 | debug_rows.sh | 446 | manual | - | - | R14 |
-| DBG8 | debug_rows.sh | 447 | asserting | - | - | R14 |
-| DBG8-CONTROL | debug_rows.sh | 411 | asserting | - | - | R14 |
-| DBG9 | debug_rows.sh | 155 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG9 | debug_rows.sh | 414 | manual | - | - | R14 |
-| DBG9 | debug_rows.sh | 416 | asserting | - | - | R14 |
-| DBG9 | debug_rows.sh | 449 | manual | - | - | R14 |
-| DBG9 | debug_rows.sh | 450 | asserting | - | - | R14 |
-| DBG9-CONTROL | debug_rows.sh | 417 | asserting | - | - | R14 |
-| DEND | diff_frames.sh | 460 | asserting | - | - | F12 |
-| DF-KEY | diff_frames.sh | 138 | asserting | - | - | F12 |
-| DF-SSH | diff_frames.sh | 143 | asserting | - | - | F12 |
-| DFIT | diff_frames.sh | 326 | asserting | - | - | F12 |
-| DFS13A | diff_frames.sh | 372 | asserting | - | - | F12 |
-| DFS13B | diff_frames.sh | 367 | asserting | - | - | F12 |
-| DIMS | diff_frames.sh | 193 | asserting | - | - | F12 |
+| DBG0 | debug_rows.sh | 138 | manual | - | L1 (proximity) | R14 |
+| DBG0 | debug_rows.sh | 192 | asserting | - | - | R14 |
+| DBG1 | debug_rows.sh | 139 | manual | - | L1 (proximity) | R14 |
+| DBG1 | debug_rows.sh | 370 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG1 | debug_rows.sh | 373 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG1 | debug_rows.sh | 418 | manual | - | - | R14 |
+| DBG1 | debug_rows.sh | 419 | asserting | - | - | R14 |
+| DBG1-CONTROL | debug_rows.sh | 140 | manual | - | DBG_EXPECT_RED | R14 |
+| DBG1-CONTROL | debug_rows.sh | 371 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG1-CONTROL | debug_rows.sh | 374 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG2 | debug_rows.sh | 141 | manual | - | DBG_EXPECT_RED | R14 |
+| DBG2 | debug_rows.sh | 421 | manual | - | - | R14 |
+| DBG2 | debug_rows.sh | 422 | asserting | - | - | R14 |
+| DBG3 | debug_rows.sh | 142 | manual | - | DBG_EXPECT_RED | R14 |
+| DBG3 | debug_rows.sh | 376 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG3 | debug_rows.sh | 378 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG3 | debug_rows.sh | 424 | manual | - | - | R14 |
+| DBG3 | debug_rows.sh | 425 | asserting | - | - | R14 |
+| DBG3-CONTROL | debug_rows.sh | 379 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG4 | debug_rows.sh | 143 | manual | - | DBG_EXPECT_RED | R14 |
+| DBG4 | debug_rows.sh | 383 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG4 | debug_rows.sh | 386 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG4 | debug_rows.sh | 428 | manual | - | - | R14 |
+| DBG4 | debug_rows.sh | 431 | asserting | - | - | R14 |
+| DBG4-CONTROL | debug_rows.sh | 387 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG5 | debug_rows.sh | 144 | manual | - | DBG_EXPECT_RED | R14 |
+| DBG5 | debug_rows.sh | 384 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG5 | debug_rows.sh | 412 | asserting | - | - | R14 |
+| DBG5 | debug_rows.sh | 429 | manual | - | - | R14 |
+| DBG5 | debug_rows.sh | 444 | asserting | - | - | R14 |
+| DBG5-CONTROL | debug_rows.sh | 413 | asserting | - | - | R14 |
+| DBG6 | debug_rows.sh | 145 | manual | - | DBG_EXPECT_RED | R14 |
+| DBG6 | debug_rows.sh | 389 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG6 | debug_rows.sh | 391 | asserting | - | DBG_EXPECT_RED (proximity; the row reads N1) | R14 |
+| DBG6 | debug_rows.sh | 433 | manual | - | - | R14 |
+| DBG6 | debug_rows.sh | 434 | asserting | - | - | R14 |
+| DBG6-CONTROL | debug_rows.sh | 392 | asserting | - | - | R14 |
+| DBG7 | debug_rows.sh | 146 | manual | - | DBG_EXPECT_RED | R14 |
+| DBG7 | debug_rows.sh | 395 | manual | - | - | R14 |
+| DBG7 | debug_rows.sh | 397 | asserting | - | - | R14 |
+| DBG7 | debug_rows.sh | 436 | manual | - | - | R14 |
+| DBG7 | debug_rows.sh | 437 | asserting | - | - | R14 |
+| DBG7-CONTROL | debug_rows.sh | 398 | asserting | - | - | R14 |
+| DBG8 | debug_rows.sh | 147 | manual | - | DBG_EXPECT_RED | R14 |
+| DBG8 | debug_rows.sh | 401 | manual | - | - | R14 |
+| DBG8 | debug_rows.sh | 403 | asserting | - | - | R14 |
+| DBG8 | debug_rows.sh | 439 | manual | - | - | R14 |
+| DBG8 | debug_rows.sh | 440 | asserting | - | - | R14 |
+| DBG8-CONTROL | debug_rows.sh | 404 | asserting | - | - | R14 |
+| DBG9 | debug_rows.sh | 148 | manual | - | DBG_EXPECT_RED | R14 |
+| DBG9 | debug_rows.sh | 407 | manual | - | - | R14 |
+| DBG9 | debug_rows.sh | 409 | asserting | - | - | R14 |
+| DBG9 | debug_rows.sh | 442 | manual | - | - | R14 |
+| DBG9 | debug_rows.sh | 443 | asserting | - | - | R14 |
+| DBG9-CONTROL | debug_rows.sh | 410 | asserting | - | - | R14 |
+| DEND | diff_frames.sh | 455 | asserting | - | - | F12 |
+| DF-KEY | diff_frames.sh | 133 | asserting | - | - | F12 |
+| DF-SSH | diff_frames.sh | 138 | asserting | - | - | F12 |
+| DFIT | diff_frames.sh | 321 | asserting | - | - | F12 |
+| DFS13A | diff_frames.sh | 367 | asserting | - | - | F12 |
+| DFS13B | diff_frames.sh | 362 | asserting | - | - | F12 |
+| DIMS | diff_frames.sh | 188 | asserting | - | - | F12 |
 | DIRTY1 | qa_touch.sh | 1110 | asserting | - | - | - |
 | DISCARD-ROUTE | r11a_hunk_rows.sh | 419 | manual | - | - | R11 |
 | DISCARD-ROUTE | r11a_hunk_rows.sh | 430 | asserting | - | - | R11 |
-| DJSTEP | diff_frames.sh | 433 | asserting | - | DJFULL | F12 |
-| DLAND | diff_frames.sh | 359 | asserting | - | - | F12 |
-| DMENU | diff_frames.sh | 211 | asserting | - | - | F12 |
+| DJSTEP | diff_frames.sh | 428 | asserting | - | DJFULL | F12 |
+| DLAND | diff_frames.sh | 354 | asserting | - | - | F12 |
+| DMENU | diff_frames.sh | 206 | asserting | - | - | F12 |
 | DOC | preview_scale.sh | 110 | asserting | - | - | - |
 | DOC-INTENT | doc_intent_rows.sh | 59 | asserting | - | - | F03 |
 | DOC-INTENT | doc_intent_rows.sh | 64 | manual | - | - | F03 |
 | DOC-INTENT | doc_intent_rows.sh | 67 | manual | - | - | F03 |
-| DPAGE | diff_frames.sh | 453 | asserting | - | - | F12 |
-| DSTATE1 | diff_frames.sh | 468 | asserting | - | - | F12 |
-| DSTATE2 | diff_frames.sh | 470 | asserting | - | - | F12 |
-| DSTATE3 | diff_frames.sh | 476 | asserting | - | - | F12 |
-| DSTATE4 | diff_frames.sh | 479 | asserting | - | - | F12 |
-| DTERM | diff_frames.sh | 170 | asserting | - | - | F12 |
-| DTERM | diff_frames.sh | 171 | asserting | - | - | F12 |
+| DPAGE | diff_frames.sh | 448 | asserting | - | - | F12 |
+| DSTATE1 | diff_frames.sh | 463 | asserting | - | - | F12 |
+| DSTATE2 | diff_frames.sh | 465 | asserting | - | - | F12 |
+| DSTATE3 | diff_frames.sh | 471 | asserting | - | - | F12 |
+| DSTATE4 | diff_frames.sh | 474 | asserting | - | - | F12 |
+| DTERM | diff_frames.sh | 165 | asserting | - | - | F12 |
+| DTERM | diff_frames.sh | 166 | asserting | - | - | F12 |
 | EF01 | qa_features.sh | 77 | asserting | - | ROW_EXPECT_DEAD | F10 |
 | EF02 | qa_features.sh | 79 | asserting | - | ROW_EXPECT_DEAD | F10 |
 | EF03 | qa_features.sh | 81 | asserting | - | ROW_EXPECT_DEAD | F10 |
@@ -498,22 +498,22 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F12-REMOTE-CRLF | run_f01_f22.sh | 1645 | asserting | - | - | F19 |
 | F12-REMOTE-END | run_f01_f22.sh | 1635 | asserting | - | - | F19 |
 | F12-REMOTE-TYPE | run_f01_f22.sh | 1641 | asserting | - | - | F19 |
-| F13-C | f13_grammar_rows.sh | 221 | asserting | - | - | F13 |
-| F13-CPP | f13_grammar_rows.sh | 222 | asserting | - | - | F13 |
-| F13-DOCKER | f13_grammar_rows.sh | 224 | asserting | - | - | F13 |
+| F13-C | f13_grammar_rows.sh | 216 | asserting | - | - | F13 |
+| F13-CPP | f13_grammar_rows.sh | 217 | asserting | - | - | F13 |
+| F13-DOCKER | f13_grammar_rows.sh | 219 | asserting | - | - | F13 |
 | F13-GIT-LIST | run_f01_f22.sh | 1650 | asserting | - | - | F12 |
-| F13-GO | f13_grammar_rows.sh | 216 | asserting | - | - | F13 |
+| F13-GO | f13_grammar_rows.sh | 211 | asserting | - | - | F13 |
 | F13-NOGRAMMAR | run_f01_f22.sh | 1767 | asserting | - | PRE | F12 |
-| F13-RS | f13_grammar_rows.sh | 223 | asserting | - | - | F13 |
-| F13-SQL | f13_grammar_rows.sh | 220 | asserting | - | - | F13 |
-| F13-TOML | f13_grammar_rows.sh | 219 | asserting | - | - | F13 |
-| F13-TS | f13_grammar_rows.sh | 217 | asserting | - | - | F13 |
-| F13-YAML | f13_grammar_rows.sh | 218 | asserting | - | - | F13 |
-| F13ABSENT-CONTROL | f13_grammar_rows.sh | 262 | asserting | grammars-absent.patch | GRAMMARS_MISSING (proximity) | F13 |
-| F13ABSENT-MISSING | f13_grammar_rows.sh | 258 | asserting | grammars-absent.patch | GRAMMARS_MISSING | F13 |
-| F13BROKEN | f13_grammar_rows.sh | 238 | asserting | - | GRAMMARS_BROKEN | - |
-| F13BROKEN | f13_grammar_rows.sh | 243 | asserting | - | GRAMMARS_BROKEN (proximity) | - |
-| F13CTL | f13_grammar_rows.sh | 268 | control | grammars-absent.patch | GRAMMAR_OFF | - |
+| F13-RS | f13_grammar_rows.sh | 218 | asserting | - | - | F13 |
+| F13-SQL | f13_grammar_rows.sh | 215 | asserting | - | - | F13 |
+| F13-TOML | f13_grammar_rows.sh | 214 | asserting | - | - | F13 |
+| F13-TS | f13_grammar_rows.sh | 212 | asserting | - | - | F13 |
+| F13-YAML | f13_grammar_rows.sh | 213 | asserting | - | - | F13 |
+| F13ABSENT-CONTROL | f13_grammar_rows.sh | 257 | asserting | grammars-absent.patch | GRAMMARS_MISSING (proximity) | F13 |
+| F13ABSENT-MISSING | f13_grammar_rows.sh | 253 | asserting | grammars-absent.patch | GRAMMARS_MISSING | F13 |
+| F13BROKEN | f13_grammar_rows.sh | 233 | asserting | - | GRAMMARS_BROKEN | - |
+| F13BROKEN | f13_grammar_rows.sh | 238 | asserting | - | GRAMMARS_BROKEN (proximity) | - |
+| F13CTL | f13_grammar_rows.sh | 263 | control | grammars-absent.patch | GRAMMAR_OFF | - |
 | F14-DEFINITION | run_f01_f22.sh | 1794 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-DEFINITION | run_f01_f22.sh | 1796 | asserting | - | SAF_NAMED (proximity) | F14 |
 | F14-FORMAT | run_f01_f22.sh | 1841 | manual | - | FM (proximity) | F14 |
@@ -890,7 +890,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | JOBS-BG | term_jobs_rows.sh | 68 | asserting | - | - | F06 |
 | JOBS-BG-RESUME | term_jobs_rows.sh | 79 | asserting | - | - | F06 |
 | JOBS-CTRL-Z | term_jobs_rows.sh | 76 | control | - | - | F06 |
-| KB | diff_frames.sh | 493 | asserting | - | - | - |
+| KB | diff_frames.sh | 488 | asserting | - | - | - |
 | KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 210 | manual | - | - | R08 |
 | KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 227 | manual | - | - | R08 |
 | KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 244 | manual | - | - | R08 |
@@ -1166,27 +1166,27 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PTY8 | pty_rows.sh | 333 | manual | - | - | F06 |
 | PTY8 | pty_rows.sh | 335 | manual | - | - | F06 |
 | PTY9 | pty_rows.sh | 341 | asserting | - | - | F06 |
-| PY0 | python_lsp_rows.sh | 461 | asserting | - | - | - |
-| PY1 | python_lsp_rows.sh | 470 | asserting | - | - | - |
-| PY2 | python_lsp_rows.sh | 487 | asserting | - | - | - |
-| PY2 | python_lsp_rows.sh | 490 | asserting | - | - | - |
-| PY2 | python_lsp_rows.sh | 493 | asserting | - | - | - |
-| PY2N | python_lsp_rows.sh | 531 | asserting | - | - | - |
-| PY2N | python_lsp_rows.sh | 534 | asserting | - | - | - |
-| PY2N | python_lsp_rows.sh | 538 | asserting | - | - | - |
-| PY3 | python_lsp_rows.sh | 558 | asserting | - | - | - |
-| PY3 | python_lsp_rows.sh | 561 | asserting | - | - | - |
-| PY3 | python_lsp_rows.sh | 564 | asserting | - | - | - |
-| PY4 | python_lsp_rows.sh | 575 | asserting | - | - | - |
-| PY4C | python_lsp_rows.sh | 586 | asserting | - | - | - |
-| PY5 | python_lsp_rows.sh | 598 | asserting | - | - | - |
-| PY5 | python_lsp_rows.sh | 601 | asserting | - | - | - |
-| PY6 | python_lsp_rows.sh | 612 | asserting | - | - | - |
-| PY6C | python_lsp_rows.sh | 629 | asserting | - | - | - |
+| PY0 | python_lsp_rows.sh | 452 | asserting | - | - | - |
+| PY1 | python_lsp_rows.sh | 461 | asserting | - | - | - |
+| PY2 | python_lsp_rows.sh | 478 | asserting | - | - | - |
+| PY2 | python_lsp_rows.sh | 481 | asserting | - | - | - |
+| PY2 | python_lsp_rows.sh | 484 | asserting | - | - | - |
+| PY2N | python_lsp_rows.sh | 522 | asserting | - | - | - |
+| PY2N | python_lsp_rows.sh | 525 | asserting | - | - | - |
+| PY2N | python_lsp_rows.sh | 529 | asserting | - | - | - |
+| PY3 | python_lsp_rows.sh | 549 | asserting | - | - | - |
+| PY3 | python_lsp_rows.sh | 552 | asserting | - | - | - |
+| PY3 | python_lsp_rows.sh | 555 | asserting | - | - | - |
+| PY4 | python_lsp_rows.sh | 566 | asserting | - | - | - |
+| PY4C | python_lsp_rows.sh | 577 | asserting | - | - | - |
+| PY5 | python_lsp_rows.sh | 589 | asserting | - | - | - |
+| PY5 | python_lsp_rows.sh | 592 | asserting | - | - | - |
+| PY6 | python_lsp_rows.sh | 603 | asserting | - | - | - |
+| PY6C | python_lsp_rows.sh | 620 | asserting | - | - | - |
 | PY6C | python_lsp_selftest.sh | 150 | asserting | - | - | - |
 | PY6C | python_lsp_selftest.sh | 154 | asserting | - | - | - |
-| PY7 | python_lsp_rows.sh | 638 | asserting | - | - | - |
-| PYCTL | python_lsp_rows.sh | 648 | control | - | LSP_OFF | - |
+| PY7 | python_lsp_rows.sh | 629 | asserting | - | - | - |
+| PYCTL | python_lsp_rows.sh | 639 | control | - | LSP_OFF | - |
 | QP1 | qa_touch.sh | 1101 | asserting | - | - | F03 |
 | R-ARM | qa_release.sh | 95 | asserting | - | - | - |
 | R-ARM1 | qa_release.sh | 88 | asserting | - | - | - |
@@ -1563,7 +1563,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | REVERT-OPEN | revert_rows.sh | 169 | asserting | - | - | F01 |
 | REVERT-REFUSE | revert_rows.sh | 221 | manual | - | - | F01 |
 | REVERT-REFUSE | revert_rows.sh | 227 | asserting | - | - | F01 |
-| ROWHEIGHT | diff_frames.sh | 325 | asserting | - | - | F12 |
+| ROWHEIGHT | diff_frames.sh | 320 | asserting | - | - | F12 |
 | RT-MC | split_rows.sh | 218 | asserting | - | - | R07 |
 | RT-MC-LTR | split_rows.sh | 228 | asserting | - | - | R07 |
 | RT5 | qa_features.sh | 163 | asserting | - | - | - |
@@ -1739,14 +1739,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 157 | manual | - | - | - |
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 158 | asserting | - | - | - |
 | TERM-ZOOM | term_zoom_rows.sh | 73 | asserting | - | - | F06 |
-| TERMCHORD-CTRL | term_chords_rows.sh | 76 | control | - | - | F06 |
-| TERMCHORD-CTRLC | term_chords_rows.sh | 144 | manual | - | BASE (proximity) | F06 |
-| TERMCHORD-CTRLC | term_chords_rows.sh | 146 | control | - | COPYC | F06 |
-| TERMCHORD-CTRLP | term_chords_rows.sh | 121 | control | - | SZ | F06 |
-| TERMCHORD-E | term_chords_rows.sh | 152 | manual | - | COPYC (proximity) | F06 |
-| TERMCHORD-G | term_chords_rows.sh | 93 | asserting | - | SZ | F06 |
-| TERMCHORD-P | term_chords_rows.sh | 85 | asserting | - | SZ | F06 |
-| TERMCHORD-SETTINGS | term_chords_rows.sh | 99 | asserting | - | SZ | F06 |
+| TERMCHORD-CTRL | term_chords_rows.sh | 69 | control | - | - | F06 |
+| TERMCHORD-CTRLC | term_chords_rows.sh | 137 | manual | - | BASE (proximity) | F06 |
+| TERMCHORD-CTRLC | term_chords_rows.sh | 139 | control | - | COPYC | F06 |
+| TERMCHORD-CTRLP | term_chords_rows.sh | 114 | control | - | SZ | F06 |
+| TERMCHORD-E | term_chords_rows.sh | 145 | manual | - | COPYC (proximity) | F06 |
+| TERMCHORD-G | term_chords_rows.sh | 86 | asserting | - | SZ | F06 |
+| TERMCHORD-P | term_chords_rows.sh | 78 | asserting | - | SZ | F06 |
+| TERMCHORD-SETTINGS | term_chords_rows.sh | 92 | asserting | - | SZ | F06 |
 | TERMRESIZE1 | qa_touch.sh | 624 | manual | - | - | F06 |
 | TERMRESIZE1 | qa_touch.sh | 626 | manual | - | - | F06 |
 | TERMRESIZE1 | qa_touch.sh | 628 | asserting | - | - | F06 |
