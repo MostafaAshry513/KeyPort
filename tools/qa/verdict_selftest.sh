@@ -117,6 +117,11 @@ dump_last_name()   { echo sFIXTURE; }
 dump_last_reason() { echo 'the dump command failed: ERROR: could not get idle state.'; }
 . "$ROWS"
 . "$INC"
+# THE WRITERS CALL HELPERS THAT LIVE IN AN INCLUDE, AND THE FIXTURE SOURCES WHAT THEY CALL. run_f01_f22's res() calls
+# row_evidence_missing, which lib/row_evidence.inc.sh defines and lib/row_cells.inc.sh sources; without it the call returns
+# 127 and the guard reads "the evidence names , which this run did not write" for a cell that names no file at all.
+. tools/qa/lib/row_evidence.inc.sh
+. tools/qa/lib/row_cell_text.inc.sh 2>/dev/null || true
 . "$(dirname "$INC")/lib/row_window.inc.sh"   # row_window_close: the writers call it after every row
 t_pass()     { res F01 'a feature' 1 'marker abc present in the saved bytes'; }
 t_fail()     { res F01 'a feature' 0 'expected abc, found xyz'; }
