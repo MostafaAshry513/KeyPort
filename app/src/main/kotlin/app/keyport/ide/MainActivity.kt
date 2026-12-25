@@ -5391,8 +5391,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             // IDE is asked for most often. Other files are now listed with their own name and open at the line on Enter; the
             // same-file rows keep the line text they always had, because that is what a reader scans first. The count in the
             // app's own line names the files as well as the locations, so a row can read both without a screenshot.
-            val here = locs.filter { it.uri == uri }
-            val there = locs.filter { it.uri != uri }
+            // DOCUMENT ORDER. The server answers in its own order, which for jedi is not the order a reader scans, so the list
+            // is sorted by file, line and column before it is shown: the same references in a stable order, which is also what
+            // makes two runs comparable line by line instead of by set.
+            val sorted = locs.sortedWith(compareBy({ it.uri }, { it.range.start.line }, { it.range.start.character }))
+            val here = sorted.filter { it.uri == uri }
+            val there = sorted.filter { it.uri != uri }
             val files = 1 + there.map { it.uri }.distinct().size
             val rows = here.map { r ->
                 PRow("${r.range.start.line + 1}:${r.range.start.character + 1}  ${lines.getOrNull(r.range.start.line)?.trim()?.take(70) ?: ""}") { jumpTo(r.range) }
