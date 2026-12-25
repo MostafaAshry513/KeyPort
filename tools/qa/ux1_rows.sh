@@ -140,7 +140,14 @@ for line in sys.stdin:
     else: bad += 1
 print(1 if ok > 0 and bad == 0 else 0)
 ")
-if [ "${UX1_N:-0}" -ge 1 ]; then
+# A WIDTH OF ZERO IS A READ THAT FAILED, NOT A SCREEN WITH NO WIDTH. UX1_W comes from the first node in ux1-menu-0.xml, and
+# the python above prints 0 when that file is missing or its first node carries no bounds - which is what a dump that was
+# never written looks like. Every group then fails `x + w <= 0`, UX1_OK goes 0, and the row reds the dropdown position for a
+# file the run never wrote. Measured on 2026-12-25: UX1-MENU red on run 51811831685 and the row's own cell is the way to tell
+# which it was - it prints W=<the number it used>, so W=0 is this defect and any real width is a product red.
+if [ "${UX1_N:-0}" -ge 1 ] && [ "${UX1_W:-0}" -le 0 ]; then
+  resn UX1-MENU "every menu group in landscape/portrait fits above the nav bar" "the menu-box lines were read ($UX1_N of them) but the screen width came back 0 from ux1-menu-0.xml, so every group would fail x+w<=W for a dump this run may not have written: no verdict on the dropdown position"
+elif [ "${UX1_N:-0}" -ge 1 ]; then
   res UX1-MENU "every menu group in landscape/portrait fits above the nav bar (menu-box lines $UX1_N, groups ${UX1_OK} good; x>=0, x+w<=W=$UX1_W, y>=topPx, y+h<=contentBottom, h>0, h<=cap)" "$UX1_OK" "logcat menu-box lines: $UX1_MB"
 else
   resn UX1-MENU "every menu group in landscape/portrait fits above the nav bar" "no menu-box line in this window - the build does not carry the dropdown bounds line, so this row cannot judge the dropdown position (bar half is UX1-MENU-BAR)"
