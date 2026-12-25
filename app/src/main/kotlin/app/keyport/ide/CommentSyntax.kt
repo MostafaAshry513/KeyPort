@@ -24,8 +24,11 @@ object CommentSyntax {
         else -> null
     }
 
-    /** True when the chord can do something in this language, by either route. */
-    fun canComment(scope: String?): Boolean = linePrefix(scope) != null || block(scope) != null
+    // THERE IS NO canComment() HERE ANY MORE. It answered "can the chord do something in this language" by asking
+    // linePrefix and then block - which is the decision EditOps.toggleComment already makes, in that order, on the way
+    // to doing it. Nothing in the product called it: four assertions in CommentSyntaxTest were its only callers, so the
+    // function that read like the gate on the chord was not the gate. Making the caller ask it instead would have put
+    // the same decision in two places to keep in step, which is the shape this file exists to avoid.
 
     /**
      * WHAT TO SAY WHEN THE CHORD CANNOT DO ANYTHING, because silence is the one answer a user cannot act on.

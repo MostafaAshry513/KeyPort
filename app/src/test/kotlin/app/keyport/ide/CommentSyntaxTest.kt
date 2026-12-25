@@ -29,13 +29,6 @@ class CommentSyntaxTest {
         assertNull(CommentSyntax.linePrefix("text.html.basic"))
     }
 
-    @Test fun aLanguageWithEitherCommentIsCommentableAndOneWithNeitherIsNot() {
-        assertTrue(CommentSyntax.canComment("text.html.basic"))
-        assertTrue(CommentSyntax.canComment("source.python"))
-        assertFalse(CommentSyntax.canComment("source.json"))
-        assertFalse(CommentSyntax.canComment(null))
-    }
-
     @Test fun jsonHasNoCommentByEitherRoute() {
         assertNull(CommentSyntax.linePrefix("source.json"))
         assertNull(CommentSyntax.block("source.json"))
@@ -46,6 +39,5 @@ class CommentSyntaxTest {
         assertEquals("JSON has no comments", CommentSyntax.noComment("source.json"))
         assertEquals("This file has no language, so there is no comment to add", CommentSyntax.noComment(null))
         assertEquals("No comment syntax is known for this language", CommentSyntax.noComment("source.zzz"))
-        assertFalse("every language with a comment is handled by the table, not by the sentence", CommentSyntax.canComment("source.json"))
     }
 }
