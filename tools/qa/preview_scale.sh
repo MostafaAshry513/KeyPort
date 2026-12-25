@@ -31,6 +31,7 @@ APK_A=$1; APK_B=$2; OUT=${3:-scale-out}; PKG=app.keyport.ide
 SIDES=${SIDES:-after}; SPECS=${SPECS:-small:1}; POLLS=${POLLS:-240}   # probe defaults: one sample, one size, ~4x the poll budget
 . "$(dirname "$0")/lib_cell.sh"
 mkdir -p "$OUT"; : > "$OUT/results.md"; : > "$OUT/samples.tsv"
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the certified dump, retried and recorded, not a local one-liner
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 anr_suppress "$OUT" setup || true
 printf '| Step | What it shows | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -39,7 +40,6 @@ declare -A K=([v]=50 [esc]=111 [end]=123)
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; }
 key()   { adb shell input keyevent "${K[$1]}"; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 pane()  { texts "$1" | grep -qx "$2"; }
 alive() { adb shell pidof $PKG >/dev/null; }

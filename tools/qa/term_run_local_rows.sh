@@ -23,6 +23,7 @@ PRODUCT_SHA=${3:-}; BUILD_RUN=${4:-}
 [ -n "$PRODUCT_SHA" ] && [ -z "${QA_PRODUCT_SHA:-}" ] && export QA_PRODUCT_SHA="$PRODUCT_SHA"
 [ -n "$BUILD_RUN" ] && [ -z "${QA_BUILD_RUN_ID:-}" ] && export QA_BUILD_RUN_ID="$BUILD_RUN"
 mkdir -p "$OUT"; : > "$OUT/results.md"
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the certified dump, retried and recorded, not a local one-liner
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 stamp_provenance || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -79,7 +80,6 @@ palrun() { # dumpname : open the palette, type the command, and press Enter only
   key enter; sleep 2
 }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 . "$(dirname "$0")/lib/anr.inc.sh"
 
 anr_suppress "$OUT" setup || true   # SOURCING THE LIB IS NOT SETUP: without this the ANR dialog can sit over the app and every row reads NO-SIGNAL.

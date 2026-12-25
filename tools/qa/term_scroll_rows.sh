@@ -32,7 +32,7 @@ declare -A K=([enter]=66 [j]=38)
 key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the certified dump, retried and recorded, not a local one-liner
 . "$(dirname "$0")/lib/term_scroll.inc.sh"
 # THE WRITER IS NOT COPIED HERE. plain_copies_check counts a local res() against a budget, and this script had one for
 # no reason: lib/row_cells.inc.sh carries the same writer the gate's members share, with the pipe sanitiser and the
