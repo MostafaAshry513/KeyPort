@@ -15,7 +15,7 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 641 carry a guard, 288 derived, 353 proximity (55%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 60 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+Counts, computed from the rows below: 645 carry a guard, 289 derived, 356 proximity (55%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 60 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
 The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1895 rows below, 1557 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 324 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
@@ -846,8 +846,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GT5 | pty_rows.sh | 271 | asserting | - | - | F06 |
 | GT5 | pty_rows.sh | 272 | manual | - | - | F06 |
 | GT5 | qa_touch.sh | 839 | asserting | - | C1B (proximity) | F06 |
-| GT5 | maestro/run_maestro.sh | 207 | asserting | - | - | F06 |
-| GT5b | maestro/run_maestro.sh | 209 | asserting | - | - | - |
+| GT5 | maestro/run_maestro.sh | 215 | asserting | - | TREE (proximity) | F06 |
+| GT5b | maestro/run_maestro.sh | 217 | asserting | - | - | - |
 | GT5c | qa_touch.sh | 828 | asserting | - | C1B | F06 |
 | GT5c | qa_touch.sh | 831 | manual | - | C1B | F06 |
 | GT5d | qa_touch.sh | 829 | asserting | - | C1B | F06 |
@@ -857,7 +857,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GT6 | qa_touch.sh | 852 | asserting | - | TP6 | F06 |
 | GT7 | qa_touch.sh | 856 | asserting | - | B7 | F06 |
 | GT8 | qa_touch.sh | 858 | manual | - | B7 | F06b |
-| GT8 | maestro/run_maestro.sh | 213 | manual | - | - | F06b |
+| GT8 | maestro/run_maestro.sh | 221 | manual | - | - | F06b |
 | GUEST0 | qa_touch.sh | 583 | asserting | - | - | F24 |
 | GUEST1 | qa_touch.sh | 591 | asserting | - | - | F24 |
 | HF0 | qa_touch.sh | 862 | asserting | - | B7 | F01 |
@@ -868,7 +868,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | HF4 | pty_rows.sh | 279 | manual | - | - | F06 |
 | HF4 | qa_touch.sh | 877 | manual | - | LB | F06 |
 | HF4 | qa_touch.sh | 879 | asserting | - | LB | F06 |
-| HF4 | maestro/run_maestro.sh | 208 | asserting | - | - | F06 |
+| HF4 | maestro/run_maestro.sh | 216 | asserting | - | - | F06 |
 | HF5 | qa_touch.sh | 882 | manual | - | LB (proximity) | F06 |
 | HF6 | qa_touch.sh | 884 | asserting | - | LB (proximity) | F08 |
 | IDENT-COMPLETE-CONTROL | md_ident_complete_rows.sh | 115 | asserting | - | - | F15 |
@@ -980,18 +980,18 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | LINK8 | qa_touch.sh | 1026 | asserting | - | - | F24 |
 | LINK9 | qa_touch.sh | 1032 | asserting | - | - | F24 |
 | LS-SHOWN | term_pane_facts.sh | 232 | asserting | - | - | F06 |
-| MA01 | maestro/run_maestro.sh | 115 | asserting | - | - | F01 |
-| MA02 | maestro/run_maestro.sh | 123 | asserting | - | - | F06 |
-| MA03 | maestro/run_maestro.sh | 130 | asserting | - | - | F06 |
-| MA04 | maestro/run_maestro.sh | 138 | asserting | - | - | F06 |
-| MA04b | maestro/run_maestro.sh | 139 | asserting | - | - | - |
-| MA05 | maestro/run_maestro.sh | 156 | asserting | - | - | - |
-| MA06 | maestro/run_maestro.sh | 163 | asserting | - | - | F01 |
-| MA06b | maestro/run_maestro.sh | 164 | manual | - | - | - |
-| MA07 | maestro/run_maestro.sh | 171 | asserting | - | - | F08 |
-| MA08 | maestro/run_maestro.sh | 185 | asserting | - | - | F03 |
-| MA09 | maestro/run_maestro.sh | 191 | asserting | - | - | R15 |
-| MA10 | maestro/run_maestro.sh | 197 | asserting | - | - | R15 |
+| MA01 | maestro/run_maestro.sh | 116 | asserting | - | - | F01 |
+| MA02 | maestro/run_maestro.sh | 124 | asserting | - | - | F06 |
+| MA03 | maestro/run_maestro.sh | 131 | asserting | - | - | F06 |
+| MA04 | maestro/run_maestro.sh | 139 | asserting | - | - | F06 |
+| MA04b | maestro/run_maestro.sh | 140 | asserting | - | - | - |
+| MA05 | maestro/run_maestro.sh | 157 | asserting | - | - | - |
+| MA06 | maestro/run_maestro.sh | 164 | asserting | - | - | F01 |
+| MA06b | maestro/run_maestro.sh | 165 | manual | - | - | - |
+| MA07 | maestro/run_maestro.sh | 172 | asserting | - | - | F08 |
+| MA08 | maestro/run_maestro.sh | 192 | asserting | - | TREE | F03 |
+| MA09 | maestro/run_maestro.sh | 199 | asserting | - | TREE (proximity) | R15 |
+| MA10 | maestro/run_maestro.sh | 205 | asserting | - | TREE (proximity) | R15 |
 | MB1 | qa_touch.sh | 904 | asserting | - | LB (proximity) | UX1 |
 | MB2 | qa_touch.sh | 912 | asserting | - | - | UX1 |
 | MB3-CLOSE | qa_touch.sh | 926 | asserting | - | - | F06 |

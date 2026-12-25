@@ -82,6 +82,7 @@ tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy
 ADB=${ADB:-adb}
 . "$(cd "$(dirname "$0")" && pwd)/../lib/safpick.inc.sh"   # the picker scroll: the list's own bounds and movement, not a coordinate and a count
 . "$(cd "$(dirname "$0")" && pwd)/../lib/editor_point.inc.sh"   # the editor tap point, read from the dump instead of 400 600
+. "$(cd "$(dirname "$0")" && pwd)/../lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL rows a failed fixture writes
 
 # THE TERMINAL PANE'S POINT COMES FROM THE TERMINAL'S OWN HEADER, not from 540 1900 - a point in a 1080x2400 screen. The
 # header the app draws ('Terminal 1/1') is in the dump and the pane is below it, which is the derivation qa_touch.sh
@@ -182,7 +183,14 @@ tapt fo_a '^Documents$'; tapt fo_b '^kpproj$'; tapt fo_c 'USE THIS FOLDER|Use th
 shot 08-folder; texts e8 >/dev/null; TREE=$(grep -c 'p5.py' "$OUT/e8.xml")
 rc=$(flow 08 08_tree_touch.yaml); sleep 2
 dump f08 >/dev/null; PY=$(grep -c 'Python' "$OUT/f08.xml"); P5=$(grep -c 'p5.py' "$OUT/f08.xml")
+# THE TREE COUNT IS THE GRANT'S FACT, NOT THE FLOW'S. If the picker never yielded the folder, e08.xml carries no p5.py and
+# MA08's own claim - that tapping the row opens it - was never measured; the row then red on a harness state. NO-SIGNAL
+# there, FAIL otherwise, including a tree that listed p5.py and a tap that did not open it.
+if [ "${TREE:-0}" -lt 1 ]; then
+  precondition_row "MA08" "tapping the p5.py tree row opens it" "the folder was never granted: e08.xml carries no p5.py tree row (tree nodes ${TREE:-0}), so the flow below tapped nothing. This is a harness fact, not a product finding"
+else
 res MA08 "tapping the p5.py tree row opens it (tree nodes $TREE, Python status $PY, p5.py nodes $P5)" $([ "$rc" = 0 ] && [ "$PY" -ge 1 ] && echo 1 || echo 0) "maestro rc=$rc; see shots/08"
+fi
 
 # ---------------------------------------------------------------- flow 09: rotate with content
 fresh clear; tap_editor m08; sleep 1; txt "rotate"; S0=$(status r0)
