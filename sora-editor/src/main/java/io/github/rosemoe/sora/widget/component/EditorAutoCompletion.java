@@ -91,6 +91,8 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
     private final CodeEditor editor;
     protected boolean cancelShowUp = false;
     protected long requestTime;
+    /** How many times each reason has dismissed a window that was NOT showing: the count that replaces the old dedupe. */
+    private final java.util.HashMap<String, Integer> hideCountHidden = new java.util.HashMap<>();
     protected int maxHeight;
     protected CompletionThread completionThread;
     protected CompletionPublisher publisher;
@@ -113,8 +115,6 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
     private String lastPosLog = "";
     /** How many dismissals have been logged, so a row can tell a second identical hide from no second hide. */
     private int hideCount = 0;
-    /** The last reason logged while nothing was showing, so a guarded hide on every keystroke does not flood logcat. */
-    private String lastHideWhenHidden = "";
     /**
      * The app's own vertical facts, written beside the placement line. The editor knows where its caret row is; only
      * the app knows where the keyboard starts. Null until the app sets it, and the line then says nothing about them.
@@ -679,12 +679,21 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         super.dismiss();
         cancelCompletion();
         requestHide = System.currentTimeMillis();
+        // EVERY CALL LOGS, AND THE COUNT IS WHAT SAYS HOW MANY. A dismissal while something was showing always logged,
+        // but a hide while nothing was showing logged once per reason (lastHideWhenHidden), so "no reason=require-throttle
+        // line in this window" meant either "the branch did not run" or "it ran and was logged once earlier" - two
+        // different facts with one reading. That is the class this tree keeps closing: an absent line is not evidence.
+        // The dedupe existed because several guards call hide() on every keystroke; the cost it avoided does not exist for
+        // a row that windows by line count, and it rewarded reading the whole cumulative log instead.
+        // The counter replaces the guard: the nth hide of a reason is visible without counting lines, and the prefix
+        // "popup-hide" is unchanged so every existing reader still matches. popup-hide-notshowing keeps its own name
+        // because it means something different - nothing was on screen to dismiss.
         if (wasShowing) {
             hideCount++;
             android.util.Log.i("KeyPort", "popup-hide n=" + hideCount + " reason=" + reason + " selection=" + currentSelection);
-        } else if (!reason.equals(lastHideWhenHidden)) {
-            lastHideWhenHidden = reason;
-            android.util.Log.i("KeyPort", "popup-hide-notshowing reason=" + reason);
+        } else {
+            int n = hideCountHidden.merge(reason, 1, Integer::sum);
+            android.util.Log.i("KeyPort", "popup-hide-notshowing n=" + n + " reason=" + reason);
         }
     }
 
