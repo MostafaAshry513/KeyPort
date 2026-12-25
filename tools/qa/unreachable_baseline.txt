@@ -7,6 +7,7 @@
 arabic_ime_probe.sh
 fling_probe.sh
 ime_dbg.sh
+patch_discrimination.sh
 preview_scale.sh
 r11a_hunk_control_rows.sh
 viewer_fit.sh
