@@ -28,10 +28,14 @@ adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
-declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20 [home]=122 [end]=123)
-ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
-cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
-key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
+. "$(cd "$(dirname "$0")" && pwd)/../lib/keycodes.inc.sh"   # keycode_checked(): the one keycode map, not a private copy of it
+# THROUGH keycode_checked(), AND THE PRIVATE MAP IS GONE. This runner carried its own 43-entry copy at line 31. A copy
+# cannot be compared against the library or against any other file's call sites, so it drifts in silence - the tree has one
+# already, a row script whose F9 answers 138 against the library's 139. An unquoted ${K[$1]} on a name the copy lacked
+# pressed the modifier alone and exited 0, which on the device reads exactly like a chord that worked.
+ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL "$k"; sleep 1; }
+cshift(){ local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
+key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyevent "$k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
