@@ -681,8 +681,12 @@ def self_test():
     case('the fixture counts 6 PASS, 1 FAIL, 1 MANUAL',
          (6, 1, 1), (sum(1 for _r, s, _c, _e in fix if s == 'PASS'), sum(1 for _r, s, _c, _e in fix if s == 'FAIL'),
                      sum(1 for _r, s, _c, _e in fix if s == 'MANUAL')))
+    # THE LIST, NOT A COUNT OF ONE STATUS. This counted the DUP rows whose status is FAIL and expected 1, and the
+    # fixture holds exactly one DUP FAIL and one DUP PASS - so counting the rows whose status is NOT FAIL also gives 1,
+    # and the inversion changed nothing. The list says both things the case is about: the id appears twice, FAIL first,
+    # and the reader kept it a FAIL instead of the last writer.
     case('a FAIL written before a PASS on one id is still a FAIL',
-         1, sum(1 for r, s, _c, _e in fix if r == 'DUP' and s == 'FAIL'))
+         ['FAIL', 'PASS'], [s for r, s, _c, _e in fix if r == 'DUP'])
     # THE LIST, NOT ITS FIRST ELEMENT. This read [s for ... if r == 'PIPE'][0], and a filter whose complement still
     # yields a PASS made the case unable to notice a wrong filter: flipping == to != left it green. Comparing the whole
     # list proves the fixture carries exactly one PIPE row and that the reader gave it a PASS.
