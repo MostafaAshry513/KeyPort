@@ -11,9 +11,12 @@
 # WHAT IT MEASURES, AND WHAT TURNS IT RED. tools/qa/mutations/folder-open-noop.patch makes openFolder() return before
 # it builds the workspace, so the picker finishes and nothing becomes the project: FO-OPEN and FO-FILE go red on it and
 # FO-OPEN-CTL still passes, because the control judges the reader and not the product.
-#   FO-OPEN  the app's own command opens the system tree picker, and the folder chosen there becomes the project: the
-#            sidebar names it and the tree lists the folder's two files and NOT the file that sits beside it in the
-#            parent, which is what separates "the root is the folder I picked" from "the root is Downloads". The row
+#   FO-OPEN  the app's own command opens the system tree picker, and the folder chosen there becomes the project: the app
+#            writes its own "welcome.close reason=tree" line, the sidebar names it and the tree lists the folder's two
+#            files and NOT the file that sits beside it in the parent, which is what separates "the root is the folder I
+#            picked" from "the root is Downloads". The log line is the positive half and the dumps are the rest: a
+#            screen can carry a sidebar and rows for the wrong reason, and only the app's own line says it received the
+#            tree the picker returned. The row
 #            starts on the cold-start Welcome page and requires that page to be GONE after the open, so it measures the
 #            open taking the page down rather than a screen the harness cleared first; a page still up afterwards is a
 #            FAIL, and a first screen that never carried the page is NO-SIGNAL.
@@ -297,6 +300,12 @@ case "$FIXLIST" in *a.py*b.py*) echo "| FO-FIXTURE | the fixture folder carries 
 # that does not come up, and the second row reads the screen the first one left: the tree it just opened. =====
 # THE PARENT MARKER IS THE POINT of FO-OPEN. Downloads holds the file beside the folder; a tree that lists it is rooted
 # at Downloads, which is what a dropped or misdelivered picker result looks like from the screen.
+# THE APP'S OWN LINE IS THE WITNESS THE DUMP CANNOT GIVE. A dump can carry a sidebar and tree rows and still not say
+# whether the app received the tree the picker returned - and the whole folder-open family of harness bugs reads exactly
+# that way, a screen that looks right for the wrong reason. The app says it in one line when it does: openFolder's
+# clearWelcomeForTree writes "welcome.close reason=tree" (MainActivity.kt:3965), the same call that takes the page down.
+# The mark is taken before the open, so the row reads a line THIS open wrote and not one an earlier step left in the log.
+FO_LOG0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null); FO_LOG0=${FO_LOG0:-0}
 app_start
 # THE PRECONDITION IS "THE PAGE WAS UP BEFORE THE CHORD", and it is read from the dump app_start took. Without it the row
 # cannot tell "the open took the page down" from "there was no page", and a build that never showed the page would pass
@@ -330,17 +339,24 @@ elif saf_pick_folder; then
   shot fo-open
   SIDE=$(sidebar_has fo-open)
   A=$(tree_has fo-open a.py); B=$(tree_has fo-open b.py); P=$(tree_has fo-open "$PARENT_ONLY")
-  res FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project, and the open takes the Welcome page down with it (sidebar '${FOLDER}': $SIDE; tree rows a.py: $A, b.py: $B; the parent's own $PARENT_ONLY in the tree: $P; the page was up in boot.xml and is gone from fo-open.xml: 'Don't show this again' nodes $WELCOME_UP -> $WELCOME_LEFT$TAP_NOTE)" \
-    $([ "$SIDE" = 1 ] && [ "$A" = 1 ] && [ "$B" = 1 ] && [ "$P" = 0 ] && echo 1 || echo 0) \
-    "picker-open.xml picker-downloads.xml picker-downloads-$TAP_TRY.xml picker-inside.xml picker-done.xml fo-open.xml fo-open.png; picker state before the chord: $PICKER_STATE"
+  # THE LINE THE APP WRITES WHEN IT RECEIVES THE TREE, read from the mark taken before the open. It is the positive half:
+  # the dump below can show a sidebar and rows without saying the app got the result, and the harness has spent whole runs
+  # reading its own mistake in the product's language. A row that asserts only the dump has no witness for the grant.
+  TREE_LOG=$(tail -n +$((FO_LOG0+1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'welcome.close reason=tree'); TREE_LOG=${TREE_LOG:-0}
+  res FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project, and the open takes the Welcome page down with it: the app's own line says it received the tree ('welcome.close reason=tree' $TREE_LOG time(s) after line $FO_LOG0 of this run's log, MainActivity.kt:3965), the sidebar names '${FOLDER}' ($SIDE), the tree lists a.py ($A) and b.py ($B) and not the parent's own $PARENT_ONLY ($P), and the page was up in boot.xml and is gone from fo-open.xml: 'Don't show this again' nodes $WELCOME_UP -> $WELCOME_LEFT$TAP_NOTE" \
+    $([ "$SIDE" = 1 ] && [ "$A" = 1 ] && [ "$B" = 1 ] && [ "$P" = 0 ] && [ "${TREE_LOG:-0}" -ge 1 ] && echo 1 || echo 0) \
+    "picker-open.xml picker-downloads.xml picker-downloads-$TAP_TRY.xml picker-inside.xml picker-done.xml fo-open.xml fo-open.png logcat-full.txt; picker state before the chord: $PICKER_STATE"
   # FO-FILE IS A VERDICT ONCE THE PICKER HAS FINISHED. The folder was chosen and the app came back to its own screen, so
   # a tree with no a.py row in it is the product not listing the folder it was given - not a harness gap. That is the
   # difference between this branch and the NO-SIGNAL below it, where the picker never reached a folder at all.
   if tapt fo-open '^a.py$'; then
     sleep 3; dump fo-file >/dev/null; shot fo-file
     C=$(texts fo-file | grep -c '^value = 1$'); ST=$(status fo-file)
-    res FO-FILE "the tree row for a.py opens it in the editor with the fixture's own bytes ('value = 1' node: $C; status '${ST:-none}')" \
-      $([ "$C" -ge 1 ] && echo 1 || echo 0) "fo-file.xml fo-file.png"
+    # THE TEXT AND THE CURSOR, BOTH. The fixture's line proves the bytes reached the screen; the editor's own 'Ln n, Col m'
+    # proves an editor is in front of the person with a caret in it, which is the half a dump carrying the text alone
+    # cannot give - a preview or a diff view would answer the first and not the second.
+    res FO-FILE "the tree row for a.py opens it in the editor with the fixture's own bytes ('value = 1' node: $C) and the editor's own cursor line in front of it (status '${ST:-none}')" \
+      $([ "$C" -ge 1 ] && [ -n "$ST" ] && echo 1 || echo 0) "fo-file.xml fo-file.png"
   else
     res FO-FILE "the tree row for a.py opens it in the editor with the fixture's own bytes" 0 \
       "no tree row named a.py could be tapped after the picker finished on $FOLDER (fo-open.xml): the tree the app shows after a folder is chosen carries no row for the file that is in it, so there was nothing to open"
