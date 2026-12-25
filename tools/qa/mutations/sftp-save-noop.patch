@@ -1,0 +1,30 @@
+# sftp-save-noop: the build that turns the SFTP save rows red on purpose.
+#
+# One hunk, one failure: RemoteFs.writeBytes returns before it uploads, so Ctrl+S on a file opened over SFTP reports
+# success and the server's copy never changes. That is the failure R01a and F07-SFTP-SAVE exist to catch - R01a checks
+# the saved bytes carry the edit and keep CRLF, F07-SFTP-SAVE checks the server's file holds the marker the row typed -
+# and it is invisible to every row that lists or opens a remote file, because nothing there writes.
+#
+# WHY THIS SCRIPT AND NOT A SMALLER ONE: run_f01_f22.sh carries 19 of the bar's counted ids and had no leg at all, so
+# nothing in the tree could tell a row that measures the save path from a row that always says yes. The mutation is
+# deliberately narrow - one function, one return - so a leg that reds R01a and F07-SFTP-SAVE and keeps F07-SFTP-LIST
+# green is evidence the two are different readings rather than the same one twice.
+#
+# Apply with: git apply tools/qa/mutations/sftp-save-noop.patch
+#
+# The idiom is folder-open-noop.patch's (`if (x || !x) return`), so the always-true condition is a compiler warning in
+# this project rather than an error. Not compiled here: applicability is proven with `git apply --check` against the
+# tree it ships with, and a compile problem would surface at the runner as a build error, which is loud rather than
+# silent.
+diff --git a/app/src/main/kotlin/app/keyport/ide/RemoteFs.kt b/app/src/main/kotlin/app/keyport/ide/RemoteFs.kt
+index afb52205..4574fb92 100644
+--- a/app/src/main/kotlin/app/keyport/ide/RemoteFs.kt
++++ b/app/src/main/kotlin/app/keyport/ide/RemoteFs.kt
+@@ -123,6 +123,7 @@ class RemoteFs(private val vault: SshVault) {
+ 
+     @Synchronized
+     fun writeBytes(path0: String, bytes: ByteArray) {
++        if (path0.isNotEmpty() || path0.isEmpty()) return // QA mutation sftp-save-noop: the save reports success and writes nothing
+         val c = ensure()
+         // A symlink would be replaced by a regular file if we renamed over it: write to what it points at.
+         val path = runCatching { c.realpath(path0) }.getOrDefault(path0)

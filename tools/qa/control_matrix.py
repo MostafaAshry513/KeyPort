@@ -455,6 +455,28 @@ ENTRIES = [
      'one is a keybinding missing from Settings.kt, the other is the pdb route returning null, and a leg that named one '
      'mechanism for both would leave the other unproven', '', 'rows:DBG1=FAIL,DBG1-CONTROL=PASS'),
     ('debug_rows.sh', '', '', '', '', 'rows:DBG1=PASS'),
+    # THE SFTP SAVE LEG. run_f01_f22.sh emits 19 of the bar's counted ids and appeared in NO leg: control_legs_check was
+    # green because it checks that the legs which exist are valid, and nothing asked whether every row script had one. So
+    # nothing in the tree could tell a row that measures the save path from a row that always says yes, and F07-SFTP-SAVE
+    # and R01a have never been seen to fail. sftp-save-noop.patch makes RemoteFs.writeBytes return before it uploads, so
+    # the save reports success and the server's copy never changes. MEANT TO RED: R01a (it reads the saved bytes for the
+    # edit AND for CRLF) and F07-SFTP-SAVE (it greps the server's file for the marker the row typed). MEANT TO STAY GREEN:
+    # F07-SFTP-LIST, which opens the file through the palette and writes nothing - without it a leg that redded every row
+    # would look like the same evidence. NOT MEASURED YET: the claim is read off the two rows' own predicates, and the
+    # first dispatch of this leg is what confirms or withdraws it.
+    ('run_f01_f22.sh', 'tools/qa/mutations/sftp-save-noop.patch', '',
+     'the mutation does not invert anything: writeBytes returns before the upload, so the save path is dead and the two '
+     'rows that read the saved bytes red directly. Nothing else in the script reads a remote file back after a save, so '
+     'the leg is two reds and one control rather than a run-wide red', '',
+     'rows:R01a=FAIL,F07-SFTP-SAVE=FAIL,F07-SFTP-LIST=PASS'),
+    # THE LINK ROOM LEG. qa_touch.sh emits 12 of the counted ids and had no leg either. link-room-no-code.patch leaves
+    # the room opening, its access mode named and its device list drawn, and takes the six-digit code off the screen -
+    # the one string LINK0b reads and the one a second device needs to join. MEANT TO RED: LINK0b. MEANT TO STAY GREEN:
+    # LINK0, which reads the access-mode choice on the screen BEFORE the room exists. NOT MEASURED YET, same as above.
+    ('qa_touch.sh', 'tools/qa/mutations/link-room-no-code.patch', '',
+     'the mutation removes the code text rather than inverting a comparison: the room still runs, so every row that reads '
+     'the screens around it keeps passing and only the row that greps for the code reds', '',
+     'rows:LINK0b=FAIL,LINK0=PASS'),
 ]
 
 

@@ -20,6 +20,7 @@ Usage:
   control_legs_check.py            check the real matrix, exit 1 on any defect
   control_legs_check.py --self-test   fixtures with known answers
 """
+import datetime
 import os
 import re
 import subprocess
@@ -32,6 +33,7 @@ import doc_rows_check as d  # noqa: E402  one reader of a declaration, not two
 
 ROWS = re.compile(r'^rows:(.*)$')
 BASELINE = os.path.join(HERE, 'mutation_patch_baseline.txt')
+COVERAGE = os.path.join(HERE, 'control_coverage_baseline.txt')
 
 
 sys.path.insert(0, HERE)
@@ -138,6 +140,76 @@ def rule_defects(rules, entries):
     return bad
 
 
+def load_coverage(path=COVERAGE):
+    """{script: (declared ids, allowance date)} from control_coverage_baseline.txt, and its ratchet start.
+
+    The file answers the one question this check never asked: does every script that declares row ids have a leg that
+    tries to break it? It is a list of the ones that do not, with a date on each, because the alternative measured on
+    2026-12-25 was 88 of 110 scripts - a red on 88 subjects is wallpaper, and a green with no list is the silence the
+    list exists to end.
+    """
+    out, start = {}, None
+    if not os.path.exists(path):
+        return out, start
+    for line in open(path, encoding='utf-8'):
+        line = line.rstrip('\n')
+        if line.startswith('#'):
+            m = re.search(r'ratchet:\s*start\s+(\S+)\s+scripts\s+(\d+)', line)
+            if m:
+                start = (m.group(1), int(m.group(2)))
+            continue
+        body = line.split('#')[0].strip()
+        if not body:
+            continue
+        parts = body.split()
+        if len(parts) < 2 or not parts[1].isdigit():
+            continue
+        m = re.search(r'Allowance until (\d{4}-\d{2}-\d{2})', line)
+        out[parts[0]] = (int(parts[1]), m.group(1) if m else '')
+    return out, start
+
+
+def coverage_defects(declared_by_script, entries, baseline, start=None, today=None):
+    """The row scripts no leg runs, and the entries that stopped being true.
+
+    A leg is an entry naming a row script; unit:<class> legs are not row legs and are skipped. The rules are the list's
+    own: an unlisted script with ids is a defect, a listed script with a leg is stale, a count that disagrees is a
+    defect, an expired allowance is a defect, and the list may never grow past its recorded start.
+    """
+    bad = []
+    leged = set()
+    for e in entries:
+        if not e[0].startswith('unit:'):
+            leged.add(e[0])
+    today = today or datetime.date.today().isoformat()
+    for script, ids in sorted(declared_by_script.items()):
+        if not ids or script in leged:
+            continue
+        if script not in baseline:
+            bad.append('%s declares %d row id(s) and no leg runs it, and it is not in control_coverage_baseline.txt - '
+                       'a row script outside the mutation mechanism is a green with no way to be red'
+                       % (script, len(ids)))
+    for script, (count, until) in sorted(baseline.items()):
+        if script in leged:
+            bad.append('%s has a leg now and is still listed in control_coverage_baseline.txt - the list may only '
+                       'shrink, so delete the line' % script)
+            continue
+        if script not in declared_by_script:
+            bad.append('%s is listed in control_coverage_baseline.txt and declares no row ids - the entry describes a '
+                       'script that is not here any more' % script)
+            continue
+        have = len(declared_by_script[script])
+        if have != count:
+            bad.append('%s is listed as %d row id(s) and declares %d - the entry describes a different script'
+                       % (script, count, have))
+        if until and until < today:
+            bad.append('%s: the allowance ran out on %s and the script still has no leg' % (script, until))
+    if start and len(baseline) > start[1]:
+        bad.append('control_coverage_baseline.txt holds %d entries against a recorded start of %d on %s - the list '
+                   'may only shrink' % (len(baseline), start[1], start[0]))
+    return bad
+
+
 def self_test():
     ok = fail = 0
 
@@ -195,6 +267,22 @@ def self_test():
        len(rule_defects({'synth': (real, 'x', 'tools/qa')}, [('a.sh', 'patch:x.patch', '', '', '', 'red:1')])))
     ck('both requirements fire on one rule', 2,
        len(rule_defects({'synth': (empty, 'x', 'tools/qa')}, [])))
+    # THE COVERAGE RULE. Each case is one way the list can lie: a script outside it, an entry whose script has a leg, a
+    # count that moved, a date that passed, and a list that grew past its start.
+    pop = {'a.sh': {'A1', 'A2'}, 'b.sh': {'B1'}}
+    one = [('a.sh', '', '', '', '', 'rows:A1=PASS')]
+    ck('a script with ids, no leg and no entry is a defect', 1,
+       len(coverage_defects(pop, one, {}, today='2026-12-25')))
+    ck('a script with ids, no leg and a dated entry is clean', 0,
+       len(coverage_defects(pop, one, {'b.sh': (1, '2027-01-31')}, today='2026-12-25')))
+    ck('an entry whose script has a leg now is stale', 1,
+       len(coverage_defects(pop, one, {'a.sh': (2, '2027-01-31'), 'b.sh': (1, '2027-01-31')}, today='2026-12-25')))
+    ck('an entry whose count moved is a defect', 1,
+       len(coverage_defects(pop, one, {'b.sh': (9, '2027-01-31')}, today='2026-12-25')))
+    ck('an entry whose date passed is a defect', 1,
+       len(coverage_defects(pop, one, {'b.sh': (1, '2026-12-01')}, today='2026-12-25')))
+    ck('a list that grew past its recorded start is a defect', 1,
+       len(coverage_defects(pop, one, {'b.sh': (1, '2027-01-31')}, start=('2026-12-25', 0), today='2026-12-25')))
     print('self-test: %d passed, %d failed' % (ok, fail))
     return 0 if fail == 0 else 1
 
@@ -225,6 +313,9 @@ def main():
         return out[0] if out else 'git apply --check failed with no output'
 
     bad = check(cm.entries(), exists, declared, applies, rules=rm.load_rules())
+    cov, cov_start = load_coverage()
+    cov_bad = coverage_defects(by_script, cm.entries(), cov, cov_start)
+    bad.extend(cov_bad)
     for b in bad:
         print('  ' + b)
     if bad:
@@ -241,6 +332,10 @@ def main():
         print('control legs: %d defect(s) in the mutation rules' % len(rbad))
         return 1
     print('control legs: %d declared rule(s), each matching the tree and applied by a leg' % len(rm.load_rules()))
+    # THE COVERAGE LINE. A count of legs says nothing about which scripts have none, and that gap is how run_f01_f22.sh
+    # carried 19 of the bar's ids outside the mechanism while this check stayed green.
+    print('control legs: %d script(s) declare row ids; %d have a leg, %d are carried with a dated entry in %s'
+          % (len(by_script), len(by_script) - len(cov), len(cov), os.path.basename(COVERAGE)))
     # AND THE PATCHES NO LEG NAMES, BECAUSE ROT DOES NOT NEED A LEG TO HAPPEN. The rule above only reaches the patches an
     # entry names, and on 2026-12-16 that was 10 of 29: measuring the other 19 by hand found SEVEN that no longer apply
     # (esc-keeps-cursors, f9-off, logtag-off, split-focus-off, view-log-off against lines that moved, and go-scope-wrong

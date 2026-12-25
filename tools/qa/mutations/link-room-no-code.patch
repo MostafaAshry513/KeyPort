@@ -1,0 +1,25 @@
+# link-room-no-code: the build that turns the LINK room's code row red on purpose.
+#
+# One hunk, one failure: the room still opens, still names its access mode and still lists devices, and the six-digit
+# code a second device joins with is not on screen. LINK0b is the row that greps the room's dump for "Room code: NNNNNN",
+# and it is the only row in the tree that reads that number - LINK0 reads the mode choice on the access screen, LINK0c
+# and LINK8 read the client's pairing screen, LINK9 reads the USB wait - so a leg here separates the row that measures
+# joining from the four that measure the screens around it.
+#
+# WHY THIS SCRIPT: qa_touch.sh emits 12 of the bar's counted ids and had no leg at all. The LINK room is the part of it
+# with a row that reads one exact string, which makes a mutation that reds exactly one row possible.
+#
+# Apply with: git apply tools/qa/mutations/link-room-no-code.patch
+diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+index e41f34fe..eeeda819 100644
+--- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
++++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+@@ -2665,7 +2665,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+             val tick = linkTick
+             PanelRow(panelCount++, if (linkHost.running) "Close the room" else "Pair devices (room code)...", "") { toggleLinkPairing(); linkTick++ }
+             if (linkHost.running) {
+-                Text("Room code: ${linkHost.code}", color = Pal.hi, fontSize = 14.sp, modifier = Modifier.padding(10.dp))
++                Text("Room code: --", color = Pal.hi, fontSize = 14.sp, modifier = Modifier.padding(10.dp)) // QA mutation link-room-no-code: the room opens and shows no code to join with
+                 Text("New devices: " + if (linkHost.roomAccess == LinkProtocol.ACCESS_FULL) "Project (same screen as host)" else "Terminal",
+                     color = Pal.dim, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp))
+                 val devs = linkHost.devices()
