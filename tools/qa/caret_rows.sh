@@ -496,7 +496,14 @@ fresh; dismiss_welcome 04w || true; B=$(sha); cshift p; sleep 1; shot 04-palette
 # no newline in it, and these two lines printed 1 and 1 for a dump holding one prompt node and ten colon-bearing rows -
 # a number in the cell that the run did not measure. Both counts are occurrences now, and the cell says so. The verdict
 # was and is a presence test on the prompt, so it never moved with this.
-PN0=$(grep -o 'text="&gt;' "$OUT/04pal.xml" 2>/dev/null | wc -l | tr -d ' '); PN0=${PN0:-0}
+# THE DUMP IS READ OR THE CELL SAYS IT WAS NOT. `2>/dev/null` plus `${PN0:-0}` made an unreadable dump print the same
+# number as a dump with no prompt node in it, which is the one thing this cell must not do: 0 prompt nodes is a reading,
+# and a file that could not be read is not a reading. The count is a dump read either way - the verdict is pal_up().
+if [ -r "$OUT/04pal.xml" ]; then
+  PN0=$(grep -o 'text="&gt;' "$OUT/04pal.xml" | wc -l | tr -d ' ')
+else
+  PN0="unread (04pal.xml is absent or unreadable)"
+fi
 CR0=$(grep -o 'text="[^"]*: [^"]*"' "$OUT/04pal.xml" 2>/dev/null | wc -l | tr -d ' '); CR0=${CR0:-0}
 # A PALETTE THAT DID NOT OPEN IS ONLY A READING OF THE CHORD IF THE EDITOR HAD FOCUS WHEN THE CHORD WAS TYPED.
 # CARET-READY carries that state; when it did not hold, this row says so instead of reddening the palette.
@@ -744,7 +751,11 @@ F4TABSET="no tab after 0 Ctrl+N attempt(s)"
 for _tn in 1 2 3; do
   adb shell input tap 400 600; sleep 1
   dump s06tab >/dev/null
-  _strip=$(grep -c 'untitled\|Untitled' "$OUT/s06tab.xml" 2>/dev/null); _strip=${_strip:-0}
+  # THE SAME RULE AS THE PALETTE DUMP: a tab strip that could not be read is not a strip with no tab in it. The read
+  # keeps its status instead of defaulting to 0, and the attempt records which of the two it saw.
+  _strip=$(grep -c 'untitled\|Untitled' "$OUT/s06tab.xml" 2>/dev/null); _strip_rc=$?
+  if [ "$_strip_rc" -gt 1 ] || [ ! -r "$OUT/s06tab.xml" ]; then _strip="unread"; fi
+  if [ "$_strip" = unread ]; then F4TABSET="s06tab.xml could not be read on Ctrl+N attempt $_tn, so the strip was not counted"; break; fi
   if [ "$_strip" -ge 1 ]; then F4TABSET="tab present after Ctrl+N attempt $_tn"; break; fi
   F4TABSET="no tab after $_tn Ctrl+N attempt(s)"
   ctrl n; sleep 1
