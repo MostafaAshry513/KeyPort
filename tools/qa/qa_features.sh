@@ -19,6 +19,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 # already pointed at "the predicate lib/row_cells.inc.sh's res and resm already carry". So the copies go.
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # res(), resm(): the evidence is checked before the verdict is written
 . "$(dirname "$0")/lib/rows.inc.sh"   # resn(): NO-SIGNAL, capture-never-judge, and the 3-argument arity
+. . "$(dirname "$0")/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -62,6 +63,7 @@ ln()  { status "$1" | sed -E 's/Ln ([0-9]+).*/\1/'; }
 three() { fresh clear; line "aaa"; line "bbb"; txt "ccc"; }   # 3 lines, caret at Ln 3 Col 4
 # --- editing ---
 three; adb shell input keycombination $SHIFT $ALT 20; sleep 1; ctrl end; sleep 1
+device_guard_rows "qa_features rows" EF01 EF02 EF03 EF03b EF04 EF05 EF06 EF07 EF08 EF08c EF08e EF08s EF08t EF08u EF08x EF09 EF09-CTL EF10 EF11 EF12 EF13 EF14 EF15 EF16 EF17 EF18 EF19 EF20 EF24 EF24-CTL EF24-hot EF24-pre EF25 EF26 RT1- RT2- RT3- RT4- RT5 RT6 && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
 res EF01 "Duplicate line (Shift+Alt+Down): 3 lines -> 4 (Ctrl+End Ln $(ln e1))" $([ "$(ln e1)" = 4 ] && echo 1 || echo 0) "e1.xml"
 three; cshift k; ctrl end; sleep 1
 res EF02 "Delete line (Ctrl+Shift+K): 3 lines -> 2" $([ "$(ln e2)" = 2 ] && echo 1 || echo 0) "e2.xml"

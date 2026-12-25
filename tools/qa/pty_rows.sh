@@ -131,6 +131,7 @@ resn() { # id feature why : the row could not reach its subject; never a PASS, n
 . "$(cd "$(dirname "$0")" && pwd)/lib/term_verified.inc.sh"   # vline(), one reader for terminal input
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+. . "$(dirname "$0")/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echoes "x y" if found
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
@@ -204,6 +205,7 @@ fgapp() {
 PRE0=$(fgapp)
 ctrl j; sleep 3
 dump t0 >/dev/null; H=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/t0.xml" | head -1)
+device_guard_rows "pty_rows rows" GT5 HF4 PTY0 PTY0a PTY0a-hw PTY0b PTY0f PTY1 PTY10 PTY11-CLOSE PTY11-REOPEN PTY12-EXPLORER PTY12-GIT PTY12-KEEP PTY12-PALETTE PTY12-SETTINGS PTY2 PTY5 PTY6 PTY8 PTY9 TERM-DEATH-CTL TERM-DEATH-DELIBERATE TERM-DEATH-HEADER TERM-DEATH-NOTICE TERM-DEATH-RESTART TERM-DEATH-SPENT TERM-SHELL-TOY TERM-SHELL-TOY-CTL && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
 res PTY0 "Ctrl+J opens the terminal panel (header '${H:-none}')" $([ -n "$H" ] && echo 1 || echo 0) "t0.xml; foreground before the chord: ${PRE0:-no dump}"
 
 # PTY0f: the handoff itself, not the command that follows it. Ctrl+J sets the app's focus state to TERMINAL; this asserts the

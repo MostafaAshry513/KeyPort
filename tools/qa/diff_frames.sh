@@ -22,6 +22,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
 . "$(dirname "$0")/lib/panel.inc.sh"   # ensure_panel/ensure_hidden: the panel is a toggle, so read it
 . "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing: a row cannot stand on a file this run never wrote
+. . "$(dirname "$0")/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 
 # THE HELPERS THIS SCRIPT'S SSHKEY ROUTES NEED. lib/sshkey.inc.sh reads the terminal panel state through ensure_panel /
 # ensure_hidden instead of pressing Ctrl+J and Ctrl+` blind, so the lib and the assertion have to be here, at top level,
@@ -143,6 +144,7 @@ PINOK=no; case "$PIN" in *immersive.status*|*immersive.full*) PINOK=yes;; esac
 
 # --- the app's ssh key, authorized on the throwaway sshd (same path as the r04 rows) ---
 fresh clear; sshkey_authorize; PUB="$SSHKEY_PUB"   # key generated, authorized and read back by lib/sshkey.inc.sh
+device_guard_rows "diff_frames rows" D00 D01 D02 D03 D04 D05 D06 D06P D08 D09 D10 D11 D13 D14 D15 DEND DF-KEY DF-SSH DFIT DFS13A DFS13B DIMS DJSTEP DLAND DMENU DPAGE DSTATE1 DSTATE2 DSTATE3 DSTATE4 DTERM KB ROWHEIGHT && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
 res DF-KEY "the app generated an ssh key for the demo server" $([ -n "$PUB" ] && echo 1 || echo 0) "pub key present: $([ -n "$PUB" ] && echo yes || echo no)"
 KBOK=1   # from here on the app is up, so a shown keyboard is safe to dismiss
 : # authorized_keys written and read back by sshkey_authorize
