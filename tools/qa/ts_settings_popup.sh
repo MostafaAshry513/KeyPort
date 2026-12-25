@@ -26,6 +26,7 @@ adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
+. "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL rows a failed fixture writes
 . "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the NO-SIGNAL writer this script calls at TSS-ESC-TAB and never defined
 # A CALL TO A FUNCTION NOTHING DEFINES IS NOT AN ABSTENTION. This script has written its own res() and resm() since it was
 # cut, and it calls resn() once - the branch that abstains when the three dumps or the log window are missing - but resn
@@ -135,7 +136,14 @@ if [ -n "$PUB" ]; then
   : # authorized_keys written and read back by sshkey_authorize
   palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3; logwait "KeyPort : ssh: shell open" 30; SSHOK=$?; line "exit"; sleep 2
 else SSHOK=1; fi
+# TWO DIFFERENT SUBJECTS IN ONE ROW. If no public key was written into the app's key file, the authorization step never
+# ran and the shell below was never attempted: that is this box's setup, not the product, so the row is NO-SIGNAL. If the
+# key IS there and the shell does not open, the app failed at something the row names - that stays a FAIL.
+if [ -z "$PUB" ]; then
+  precondition_row "TSS-PRE" "ssh key authorized and shell opens" "no public key was written into the app's key file (pub key found: no), so the authorization step never ran and the SSH connect was never attempted. This is a harness fact, not a product finding"
+else
 res TSS-PRE "ssh key authorized and shell opens" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "pub key found: $([ -n "$PUB" ] && echo yes || echo no)"
+fi
 sudo -u qa bash -lc 'npm config set prefix ~/.npm-global >/dev/null 2>&1; npm install -g typescript typescript-language-server' >$OUT/npm.log 2>&1 || sudo npm install -g typescript typescript-language-server >>$OUT/npm.log 2>&1
 TSBIN=$(sudo -u qa bash -lc 'export PATH="$PATH:$HOME/.npm-global/bin:/usr/local/bin"; command -v typescript-language-server' 2>/dev/null)
 sudo -u qa bash -c 'printf "const foo = { alpha: 1, beta: \"two\" };
