@@ -109,14 +109,67 @@ class KeymapDispatchTest {
      * follow it, because a branch may wrap. A neighbouring branch inside that window is a possible false pass, which is
      * the price of not writing a Kotlin parser here; the device row is the other witness.
      */
+    /**
+     * The lines of the BRANCH that owns a keycode, not a fixed window after the line that names it.
+     *
+     * THIS READ FIVE LINES AND THE FIX IT WAS MEASURING MOVED THE CALL OUT OF SIGHT. The branch for
+     * Ctrl+backtick explains itself in five comment lines between its guard and its call, so the call sat seven
+     * lines past a five-line window and this test rejected the very branch the fix had repaired. A window counted
+     * in lines is the same defect as a check that cannot fail, one level down: it reads the shape of the text rather
+     * than the thing the text does. So the window is the branch's own brace-delimited block now - and when the branch
+     * is a single line, that line.
+     */
     private fun routerWindows(code: String): List<String> {
         val lines = src.lines()
         val out = ArrayList<String>()
         for ((i, l) in lines.withIndex()) {
             if (!Regex("\\b$code\\b").containsMatchIn(l)) continue
-            out.add(lines.subList(i, minOf(lines.size, i + 5)).joinToString("\n"))
+            out.add(blockOwning(lines, i))
         }
         return out
+    }
+
+    /** The line at [i] and, when it opens a block, every line through the one that closes it. */
+    private fun blockOwning(lines: List<String>, i: Int): String {
+        val first = lines[i]
+        val out = ArrayList<String>()
+        out.add(first)
+        var depth = first.count { it == '{' } - first.count { it == '}' }
+        if (depth <= 0) {
+            // THE KEYCODE CAN BE ONE LINE OF A GUARD THAT OPENS ITS BLOCK FURTHER DOWN. The F10 menu-bar guard is
+            // four lines of condition before its brace, so a reader that stopped at the first line would report the
+            // branch as absent - a false red, which is the failure a widened window buys if it is widened carelessly.
+            // So the scan runs to the brace that opens the statement, then to the one that closes it.
+            val indent = first.takeWhile { it == ' ' }.length
+            var j = i + 1
+            while (j < lines.size && j <= i + 40) {
+                val l = lines[j]
+                out.add(l)
+                depth += l.count { it == '{' } - l.count { it == '}' }
+                if (depth > 0) {
+                    j++
+                    while (j < lines.size && depth > 0) {
+                        out.add(lines[j])
+                        depth += lines[j].count { it == '{' } - lines[j].count { it == '}' }
+                        j++
+                    }
+                    break
+                }
+                val blank = l.isBlank()
+                val shallower = l.takeWhile { it == ' ' }.length <= indent
+                val continues = l.trimEnd().endsWith("||") || l.trimEnd().endsWith("&&") || l.trimEnd().endsWith("(")
+                if (!blank && shallower && !continues) break
+                j++
+            }
+        } else {
+            var j = i + 1
+            while (j < lines.size && depth > 0) {
+                out.add(lines[j])
+                depth += lines[j].count { it == '{' } - lines[j].count { it == '}' }
+                j++
+            }
+        }
+        return out.joinToString("\n")
     }
 
     /** Null when the chord is fine, otherwise the reason it is not. */
@@ -133,7 +186,12 @@ class KeymapDispatchTest {
         // A lambda that is assignments only (goto.line sets a field and a focus) has no action name to look for, so
         // only the branch's presence is asserted for it. Everything else must name its own action.
         val action = actionOf(cmd) ?: return null
-        if (windows.none { it.contains(action) }) return "the branch for ${codes.first()} never calls '$action' (the action of $cmd)"
+        // THE WITNESS LINE NAMES THE COMMAND, SO IT CANNOT BE THE PROOF THAT THE COMMAND RAN. `keyRan("view.toggleTerminal")`
+        // contains the action name this compares against, so a branch that logged the chord and then did nothing
+        // satisfied the check: a scratch copy with the call deleted and the witness kept passed before this line
+        // existed. The witness strings come out of the window first, and what is left has to name the action.
+        val cleaned = windows.map { Regex("keyRan\\(\"[^\"]*\"\\)").replace(it, "") }
+        if (cleaned.none { it.contains(action) }) return "the branch for ${codes.first()} never calls '$action' (the action of $cmd)"
         return null
     }
 
