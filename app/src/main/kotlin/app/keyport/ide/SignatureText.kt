@@ -26,18 +26,43 @@ object SignatureText {
         return label + "   > " + p.trim()
     }
 
-    /** The parameter list split on its own commas: a comma inside (), [] or {} belongs to the parameter, not the list. */
+    /**
+     * The parameter list split on its own commas: a comma inside (), [], {} or <> belongs to the parameter, not the list,
+     * and so does a comma inside a STRING.
+     *
+     * A DEFAULT VALUE IS THE COMMON CASE, NOT A CORNER: `greet(name, punct=",", sep=" ")` is what jedi prints for a
+     * function whose defaults are punctuation, and splitting on the comma inside ",", gave four parameters - `name`,
+     * ` punct="`, `"`, ` sep=" "` - so after one comma typed the bar marked `punct="` instead of `punct=","`. The same
+     * line reads a bracket inside a string as a bracket: `f(a="(", b=1)` left the depth at one, so the real comma
+     * between the parameters was swallowed and `b=1` was never its own parameter.
+     *
+     * An unterminated quote swallows the rest, which is the safe direction: a label cut off mid-string marks the
+     * parameter it is in rather than inventing parameters after it.
+     */
     fun splitTopLevel(inside: String): List<String> {
         val out = ArrayList<String>()
         var depth = 0
+        var quote = 0.toChar()
         val sb = StringBuilder()
-        for (c in inside) {
+        var i = 0
+        while (i < inside.length) {
+            val c = inside[i]
+            if (quote != 0.toChar()) {
+                sb.append(c)
+                // A BACKSLASH ESCAPES THE NEXT CHARACTER, so "a\",b" is one parameter and not two
+                if (c == '\\' && i + 1 < inside.length) { sb.append(inside[i + 1]); i += 2; continue }
+                if (c == quote) quote = 0.toChar()
+                i++
+                continue
+            }
             when (c) {
+                '"', '\'' -> { quote = c; sb.append(c) }
                 '(', '[', '{', '<' -> { depth++; sb.append(c) }
                 ')', ']', '}', '>' -> { depth--; sb.append(c) }
                 ',' -> if (depth <= 0) { out.add(sb.toString()); sb.setLength(0) } else sb.append(c)
                 else -> sb.append(c)
             }
+            i++
         }
         out.add(sb.toString())
         return out
