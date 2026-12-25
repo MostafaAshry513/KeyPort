@@ -336,6 +336,30 @@ def _process_alive(pid):
     return state not in ('Z', 'X')
 
 
+def _age_of(started):
+    """How long ago the record's start stamp was, in words, or None when the stamp cannot be read.
+
+    WHY THE AGE AND NOT JUST THE STAMP. A refusal that says "pid 146297 started 12:02" makes the reader subtract two
+    timestamps to decide whether to wait or to go kill something; "47 minutes" answers that in the sentence. It is a
+    description of the state, not a decision: nothing here clears or refuses on age, because two passes in one clone is
+    worse than a stall and the human reading the number can tell the difference.
+    """
+    try:
+        when = time.mktime(time.strptime(started, '%Y-%m-%dT%H:%M:%S%z'))
+    except (ValueError, OverflowError, TypeError):
+        return None
+    secs = time.time() - when
+    if secs < 0:
+        return None
+    mins = int(secs // 60)
+    if mins < 1:
+        return 'less than a minute'
+    if mins < 90:
+        return '%d minute%s' % (mins, '' if mins == 1 else 's')
+    hours = mins // 60
+    return '%d hour%s %d minute%s' % (hours, '' if hours == 1 else 's', mins % 60, '' if mins % 60 == 1 else 's')
+
+
 def acquire_pass_lock():
     """Take the pass lock, or refuse naming the live pass. Returns the path held, or None when it could not be taken."""
     path = _lock_path()
@@ -352,14 +376,23 @@ def acquire_pass_lock():
         alive = False
         if pid.isdigit():
             alive = _process_alive(int(pid))
+        age = _age_of(started)
         if alive:
-            print('prepush: REFUSED - another offline pass is live in this clone: pid %s started %s on %s.'
-                  % (pid, started or 'unknown', host or 'unknown'), file=sys.stderr)
+            print('prepush: REFUSED - another offline pass is live in this clone: pid %s started %s%s on %s.'
+                  % (pid, started or 'unknown', ' (%s ago)' % age if age else '', host or 'unknown'),
+                  file=sys.stderr)
+            if host and host != socket.gethostname():
+                # SAID, NOT ACTED ON. A record from another machine is one nobody on this box can account for, and that
+                # is worth saying; refusing or clearing on it would be a decision with a failure mode this host cannot
+                # test, so the message carries the fact and the behaviour does not change.
+                print('prepush: that record names host %s, which is not this machine (%s), so nobody here can account '
+                      'for it.' % (host, socket.gethostname()), file=sys.stderr)
             print('prepush: a second pass would measure this box under load and red subjects that are green in isolation, '
                   'so it does not start. Wait for pid %s, or stop it if it is yours (kill %s), then run again. Nothing was '
                   'measured and nothing failed.' % (pid, pid), file=sys.stderr)
             return None
-        print('prepush: clearing a stale pass record left by pid %s (that process is not running)' % (pid or '?'),
+        print('prepush: clearing a stale pass record left by pid %s (that process is not running; it started %s%s)'
+              % (pid or '?', started or 'at an unknown time', ', %s ago' % age if age else ''),
               file=sys.stderr)
     with open(path, 'w') as fh:
         fh.write('%d %s %s\n' % (os.getpid(), time.strftime('%Y-%m-%dT%H:%M:%S%z'), socket.gethostname()))
