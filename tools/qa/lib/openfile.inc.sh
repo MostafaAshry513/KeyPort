@@ -11,8 +11,8 @@
 # This lived as an inline copy in ten scripts, which is how a defect in one place stayed in ten. The caller supplies
 # tap_text(), cshift() and the row emitter; OPENFILE_RECORD_TREE=1 additionally records DOPEN (the app's own
 # "welcome.close reason=tree" line), which is a row only a script that registered that id may write.
-openfile() { # $1 = file name pattern
-  local f="$1" i xy xy2 name before after
+openfile() { # $1 = file name pattern, $2 = the folder the project must be (default kpproj)
+  local f="$1" folder="${2:-kpproj}" i xy xy2 name before after hit tries ret
   OPENFILE_WHY=""   # the caller prints this when the function returns 1: which assertion failed, in the row's own words
   . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/keycodes.inc.sh"   # K[]: the key is named, never its number
   # THE PICKER HAS TO BE PROVEN ON SCREEN BEFORE ANY OF ITS STEPS MEAN ANYTHING. The app takes one folder picker at a time
@@ -24,6 +24,13 @@ openfile() { # $1 = file name pattern
   # CTRL_LEFT 113 and SHIFT_LEFT 59 are the modifiers; the final key is Ctrl+Shift+O, the folder picker.
   local returns0
   returns0=$(adb logcat -d -s KeyPort 2>/dev/null | grep -c 'folder.picker return result=path:')
+  # THE PICKER'S REMEMBERED FOLDER IS NOT THIS ROW'S, IN EITHER DIRECTION. A picker that reopens where the last script
+  # left it grants THAT folder when USE THIS FOLDER is tapped, and a picker with nothing remembered opens at Recent where
+  # the fixture folder is not on screen at all. Both were measured on the device: 4854dd38 returned Documents/KpFlow (the
+  # terminal leg's folder) and the same leg after `pm clear com.google.android.documentsui` returned nothing, because the
+  # kpproj row was never there to tap and USE THIS FOLDER granted a disabled selection. So the state is cleared here, and
+  # the folder is navigated to and proved below rather than inherited and hoped for.
+  adb shell pm clear com.google.android.documentsui >/dev/null 2>&1 || true
   adb shell input keycombination 113 59 "${K[o]}"
   local up=0 t
   for t in $(seq 1 10); do
@@ -42,7 +49,21 @@ openfile() { # $1 = file name pattern
     fi
     return 1
   fi
-  xy=$(tap_text "oopen1$RANDOM" '^kpproj$') && [ -n "$xy" ] && { adb shell input tap $xy; sleep 2; }
+  # NAVIGATE FROM A KNOWN ROOT, THEN REQUIRE THE FOLDER. The tap this replaces was `&& [ -n "$xy" ] && { tap; }`, which
+  # skipped silently when the row was not on screen: the picker then had nothing selected, USE THIS FOLDER was disabled,
+  # and the open returned nothing with no line anywhere saying the folder was never reached.
+  xy=$(tap_text "oopen1a$RANDOM" '^Documents$') && [ -n "$xy" ] && { adb shell input tap $xy; sleep 2; }
+  hit=0
+  for tries in 1 2 3; do
+    xy=$(tap_text "oopen1b$RANDOM" "^ *$folder\$") || xy=""
+    [ -n "$xy" ] && { hit=1; break; }
+    sleep 1
+  done
+  if [ "$hit" != 1 ]; then
+    OPENFILE_WHY="the picker is on screen but carries no '$folder' row after tapping Documents (oopen1b dump), so the folder this open needs was never reached and USE THIS FOLDER would have granted whatever was already selected"
+    return 1
+  fi
+  adb shell input tap $xy; sleep 2
   xy=$(tap_text "oopen2$RANDOM" 'USE THIS FOLDER|Use this folder') || xy=""
   if [ -z "$xy" ]; then
     OPENFILE_WHY="the picker is on screen but offers no USE THIS FOLDER (oopen2 dump), so no folder could be chosen"
@@ -54,8 +75,11 @@ openfile() { # $1 = file name pattern
   # so a previous open in the same run cannot answer for this one. result=cancel is a different fact from a picker that
   # never opened, and both are the harness's.
   local back=0
+  ret=""
   for t in $(seq 1 10); do
-    [ "$(adb logcat -d -s KeyPort 2>/dev/null | grep -c 'folder.picker return result=path:')" -gt "${returns0:-0}" ] && { back=1; break; }
+    if [ "$(adb logcat -d -s KeyPort 2>/dev/null | grep -c 'folder.picker return result=path:')" -gt "${returns0:-0}" ]; then
+      back=1; ret=$(adb logcat -d -s KeyPort 2>/dev/null | grep 'folder.picker return result=path:' | tail -1); break
+    fi
     sleep 1
   done
   if [ "$back" != 1 ]; then
@@ -66,6 +90,13 @@ openfile() { # $1 = file name pattern
     fi
     return 1
   fi
+  # THE APP NAMES THE PATH IT GRANTED, SO THE ROW CAN PROVE IT IS THE FOLDER IT WANTED. Without this, a picker that
+  # returned some other remembered folder read exactly like one that returned the fixture's.
+  case "$ret" in
+    *"/$folder") : ;;
+    *) OPENFILE_WHY="the picker returned a tree, but not the one this open needs: the app logged '$ret' and the row needs a path ending in /$folder"
+       return 1 ;;
+  esac
   if [ "${OPENFILE_RECORD_TREE:-0}" = 1 ] && [ "${DOPEN_WRITTEN:-0}" != 1 ]; then
     DOPEN_WRITTEN=1
     if adb logcat -d -s KeyPort 2>/dev/null | grep -q 'welcome.close reason=tree'; then
