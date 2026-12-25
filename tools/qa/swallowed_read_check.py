@@ -179,6 +179,8 @@ def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--scripts', default=os.path.join(os.path.dirname(os.path.abspath(__file__))))
     ap.add_argument('--check', action='store_true')
+    ap.add_argument('--baseline', default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                       'swallowed_read_baseline.txt'))
     ap.add_argument('--explain', action='store_true',
                     help='every candidate site and why it was excluded, per site')
     ap.add_argument('--self-test', action='store_true')
@@ -200,24 +202,39 @@ def main(argv):
                         dropped += 1
         print('swallowed read explain: %d finding(s), %d excluded site(s)' % (kept, dropped))
         return 0
-    total = 0
-    files = 0
+    keys = {}
     for root, _d, fs in os.walk(a.scripts):
         for f in sorted(fs):
             if not f.endswith('.sh'):
                 continue
             p = os.path.join(root, f)
-            hits = findings_in(p)
-            if hits:
-                files += 1
-                for line, var, use, kind in hits:
-                    print('%s:%d  %s is read with its status dropped and reaches %s at :%d'
-                          % (os.path.relpath(p, a.scripts), line, var, kind, use))
-                total += len(hits)
-    print('swallowed read: %d finding(s) in %d file(s)' % (total, files))
-    if a.check and total:
-        return 1
-    return 0
+            for line, var, use, kind in findings_in(p):
+                keys['%s|%s|%s' % (os.path.relpath(p, a.scripts), var, kind)] = (p, line, var, use, kind)
+    if not a.check:
+        for rel, (p, line, var, use, kind) in sorted(keys.items()):
+            print('%s:%d  %s is read with its status dropped and reaches %s at :%d'
+                  % (os.path.relpath(p, a.scripts), line, var, kind, use))
+        print('swallowed read: %d finding(s) in %d file(s)'
+              % (len(keys), len({k.split('|')[0] for k in keys})))
+        return 0
+    base = set()
+    if os.path.exists(a.baseline):
+        for line in open(a.baseline, encoding='utf-8'):
+            line = line.rstrip('\n')
+            if line.strip() and not line.lstrip().startswith('#'):
+                base.add(line)
+    new = sorted(k for k in keys if k not in base)
+    stale = sorted(k for k in base if k not in keys)
+    # NAMED, NOT COUNTED: a new site prints its file, variable and where the value goes, so the reader does not have to
+    # find which one moved the number.
+    for k in new:
+        p, line, var, use, kind = keys[k]
+        print('NEW  %s:%d  %s reaches %s at :%d' % (os.path.relpath(p, a.scripts), line, var, kind, use))
+    for k in stale:
+        print('STALE  %s  is in the baseline and is no longer found: remove the line, the list may only shrink' % k)
+    print('swallowed read: %d finding(s), baseline %d, %d new, %d stale'
+          % (len(keys), len(base), len(new), len(stale)))
+    return 1 if (new or stale) else 0
 
 
 if __name__ == '__main__':

@@ -1,0 +1,61 @@
+# THE KNOWN SWALLOWED READS, RECORDED RATHER THAN FIXED, WITH THE DATE AND THE REASON.
+#
+# Written 2026-12-25, the day the checker was built: 48 sites in 29 files, which collapse to 41 keys because the key
+# is file|variable|use rather than a line number - a line number moves whenever anything above it is edited, and a
+# baseline that churns on every unrelated edit is one people stop reading.
+#
+# The number is not an acceptance. Each key is a value taken from a command substitution whose status was dropped -
+# `|| true`, `2>/dev/null`, or `${X:-0}` on top of one - and then used to decide a row. A failed read becomes
+# "nothing found", which is a product fact the row never observed; `${X:-0}` is the worse half, because a default on a
+# failed read is not a fallback, it asserts the answer is zero.
+#
+# A LINE MAY ONLY LEAVE THIS FILE WHEN THE READ IS FIXED. A stale line is a red, not a note.
+#
+# 2026-12-25, re-cut onto main after the prefix checker landed: two lines left because the reads were fixed on main,
+# not because the baseline was pruned to fit - caret_rows.sh FDROPS now records whether its log window was read at all
+# (af1e63b6) and r12_rows.sh WINT is evidence only, with WINTSEEN saying when the dumpsys was not read (031e8754).
+# Two lines joined for the same reason a new line always joins: f16_preview_rows.sh DEV_IB and md_image_rows.sh
+# SPACE_DEV are the same shape - `wc -c` over adb with 2>/dev/null, then ${X:-0}, then a verdict that reads the
+# number. Both are markdown-lane rows written after this baseline was first recorded, so they are recorded here with
+# their date and their reason rather than fixed inside this patch, which owns neither row.
+anr_stall_cell.sh|CELL_REPLAY_DUMPS|a numeric comparison
+anr_stall_cell.sh|ondump|a numeric comparison
+caret_rows.sh|CR0|a verdict call
+caret_rows.sh|PN0|a verdict call
+caret_rows.sh|_strip|a numeric comparison
+completion_ime_rows.sh|NM|a verdict call
+completion_ime_rows.sh|PYT_N|a verdict call
+dump_selftest.sh|n|a numeric comparison
+f16_preview_rows.sh|DEV_LONG|a verdict call
+f16_preview_rows.sh|DEV_MD|a verdict call
+folder_open_rows.sh|WELCOME_LEFT|a numeric comparison
+folder_open_rows.sh|WELCOME_UP|a numeric comparison
+gap_rows.sh|MGOK|a verdict call
+landscape_rows.sh|OK|a verdict call
+lib/anr_stall_cell.inc.sh|total|a numeric comparison
+lsp_highlight_rows.sh|LSP_LOG_ON|a numeric comparison
+lsp_highlight_rows.sh|fcount|a numeric comparison
+lsp_rename_cross_rows.sh|fcount|a numeric comparison
+lsp_rename_cross_rows.sh|now|a numeric comparison
+lsp_typedef_rows.sh|fcount|a numeric comparison
+md_ident_complete_rows.sh|DEV|a verdict call
+md_link_rows.sh|DEV_MD|a verdict call
+md_snippet_rows.sh|DEV|a verdict call
+md_task_rows.sh|DEV_MD|a verdict call
+merged_flip_rows.sh|RP_OK|a verdict call
+parse_notice_rows.sh|fcount|a numeric comparison
+paste_rows.sh|n|a numeric comparison
+problems_rows.sh|fcount|a numeric comparison
+pty_rows.sh|TOY2|a verdict call
+qa_touch.sh|V|a verdict call
+r12_rows.sh|R_CALL|a verdict call
+rotate_rows.sh|after|a numeric comparison
+rotate_rows.sh|before|a numeric comparison
+run_f01_f22.sh|RFCH|a verdict call
+run_f01_f22.sh|ns|a verdict call
+symbol_rows.sh|fcount|a numeric comparison
+tablet_rows.sh|ANY|a verdict call
+term_chords_rows.sh|DELTA|a verdict call
+ux1_rows.sh|UX1_N|a verdict call
+f16_preview_rows.sh|DEV_IB|a verdict call
+md_image_rows.sh|SPACE_DEV|a verdict call

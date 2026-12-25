@@ -318,6 +318,11 @@ CHECKS = [
     # row could pass without the popup ever closing. The known sites are recorded in grep_prefix_baseline.txt with the
     # date and the reason; a NEW one reds here, named rather than counted, and the baseline may only shrink.
     ('a grep whose string prefixes a longer one', [PY, 'tools/qa/grep_prefix_check.py', '--check'], {}),
+    # A READ WHOSE STATUS WAS DROPPED AND WHICH REACHES A VERDICT. A failed read becomes "nothing found", which is a
+    # product fact the row never observed; `${X:-0}` on top of one asserts the answer is zero. The known sites are
+    # recorded in swallowed_read_baseline.txt with the date and the reason, a NEW one reds here named rather than
+    # counted, and the baseline may only shrink.
+    ('a dropped read reaching a verdict', [PY, 'tools/qa/swallowed_read_check.py', '--check'], {}),
     ('rule mutation self-test', [PY, 'tools/qa/rule_mutation.py', '--self-test'], {}),
     ('step declarations', [PY, 'tools/qa/step_map.py', '--check'], {}),
     # THE READER THAT DECIDES TERM-EXPLICIT WAS INLINE IN A ROW SCRIPT, so its only test was a device run - and it read an
