@@ -322,7 +322,7 @@ if [ "${COMMENT_OFF:-0}" = 1 ]; then
   # row abstains when the .rb file never opened or the saved bytes never came back, and this cell then has no reading of
   # the mutation, so it abstains too rather than blaming comment-off.patch for the harness.
   CC_NS=$(grep -c '^| F13-RB-CMT | .*| NO-SIGNAL |' "$OUT/results.md" 2>/dev/null || true)
-  if [ "${CC_NS:-0}" -ge 1 ]; then
+  if [ ! -s "$OUT/results.md" ] || [ "${CC_NS:-0}" -ge 1 ]; then
     echo "| F13-RB-CTRL | control build (the comment table answers nothing): the row aimed at by comment-off.patch goes red and the grammar row stays green | NO-SIGNAL: the aimed row ABSTAINED on this build (${CC_NS:-0} NO-SIGNAL cell(s)), so the mutation has no reading here - see F13-RB-CMT's own cell | results.md |" >> "$OUT/results.md"; row_window_close
   else
     res F13-RB-CTRL "control build (the comment table answers nothing): the row aimed at by comment-off.patch goes red and the grammar row stays green, which is what makes the mutation narrow enough to mean something" "$([ "${CC_CMT:-0}" -ge 1 ] && [ "${CC_RUBY:-0}" -ge 1 ] && echo 1 || echo 0)" "F13-RB-CMT FAIL cells: ${CC_CMT:-0} (expect >= 1); F13-RUBY PASS cells: ${CC_RUBY:-0} (expect >= 1)"

@@ -512,7 +512,7 @@ MDT_PUB1=$(grep -o "py-complete published jedi=[0-9]* snippets=[0-9]* prefix='A'
 MDT_J1=$(printf '%s' "$MDT_PUB1" | sed -n 's/.*jedi=\([0-9]*\).*/\1/p')
 MDT_POP1=$(grep -c 'popup-pos .*items=[1-9]' "$OUT/accept-py-member-window.txt" 2>/dev/null || true); MDT_POP1=${MDT_POP1:-0}
 shot accept-py-member-dot
-if [ "$MDT_KP" -eq 0 ] || [ "$MDT_KP1" -eq 0 ]; then
+if [ "$MDT_KP" -eq 0 ] || [ ! -s "$OUT/accept-py-dot-window.txt" ] || [ "$MDT_KP1" -eq 0 ] || [ ! -s "$OUT/accept-py-member-window.txt" ]; then
   resn ACCEPT-PY-MEMBER-DOT "$MDT_SUBJ" "THE WINDOW IS THE FAILURE, NOT THE DOT: accept-py-dot-window.txt carries $MDT_KP KeyPort line(s) and accept-py-member-window.txt carries $MDT_KP1, so one of the two windows holds no statement by the app at all - the typing did not reach it, or the capture was not the app's, and nothing about the dot can be read from here (dot window: $(wc -l < "$OUT/accept-py-dot-window.txt" 2>/dev/null || echo 0) line(s); member window: $(wc -l < "$OUT/accept-py-member-window.txt" 2>/dev/null || echo 0) line(s))"
 elif [ -z "$MDT_PUB" ] || [ -z "$MDT_PUB1" ]; then
   resn ACCEPT-PY-MEMBER-DOT "$MDT_SUBJ" "no publish line for one of the two requests: the dot window's prefix='' line is '${MDT_PUB:-none}' and the member window's prefix='A' line is '${MDT_PUB1:-none}'. A build without the publish line and a request that never ran read the same here, so this is NO-SIGNAL and not a verdict about what a dot offers (accept-py-dot-window.txt, accept-py-member-window.txt)"
@@ -558,7 +558,7 @@ OCT_CAP=$(printf '%s' "$OCT_LINE" | sed -n 's/.*cap=\([0-9]*\).*/\1/p')
 shot accept-py-over-cap
 if [ "$OCT_OPEN" != 1 ]; then
   resn ACCEPT-PY-OVER-CAP "$OCT_SUBJ" "the generated ${OCT_BYTES:-?}-byte fixture did not open as a Python document: status line '${OCT_STS:-none}', so nothing about the cap was measured (the file is at /sdcard/Documents/kpproj/over_cap.py, opened through Ctrl+P)"
-elif [ "$OCT_KP" -eq 0 ]; then
+elif [ "$OCT_KP" -eq 0 ] || [ ! -s "$OUT/accept-py-over-cap-window.txt" ] || [ ! -s "$OUT/over-cap.py" ]; then
   resn ACCEPT-PY-OVER-CAP "$OCT_SUBJ" "THE WINDOW IS THE FAILURE, NOT THE CAP: accept-py-over-cap-window.txt carries no KeyPort line, so the keystroke did not reach the app or the capture was not the app's - nothing about the fallback can be read from here"
 elif [ -z "$OCT_LINE" ]; then
   resn ACCEPT-PY-OVER-CAP "$OCT_SUBJ" "no 'fallback=over-cap' line in the window after the caret was moved past the cap: the window carries $(grep -c 'py-complete' "$OUT/accept-py-over-cap-window.txt" 2>/dev/null || echo 0) py-complete line(s). A build without the line and a caret that never went past the cap read the same here, so this is NO-SIGNAL and not a verdict (status '${OCT_STS:-none}', file ${OCT_BYTES:-?} bytes)"
@@ -583,7 +583,7 @@ PFZ_EXN=$(printf '%s' "$PFZ_EX" | sed -n 's/.*items=\([0-9]*\).*/\1/p')
 PFZ_FZ=$(grep -o "py-complete jedi fuzzy items=[0-9]* prefix='pth'" "$OUT/accept-py-fuzzy-window.txt" 2>/dev/null | tail -1)
 PFZ_FZN=$(printf '%s' "$PFZ_FZ" | sed -n 's/.*items=\([0-9]*\).*/\1/p')
 shot accept-py-fuzzy
-if [ "$PFZ_KP" -eq 0 ]; then
+if [ "$PFZ_KP" -eq 0 ] || [ ! -s "$OUT/accept-py-fuzzy-window.txt" ]; then
   resn ACCEPT-PY-FUZZY "$PFZ_SUBJ" "THE WINDOW IS THE FAILURE, NOT THE FUZZY RETRY: accept-py-fuzzy-window.txt carries no KeyPort line, so the typing did not reach the app or the capture was not the app's, and nothing about the retry can be read from here"
 elif [ -z "$PFZ_EX" ]; then
   resn ACCEPT-PY-FUZZY "$PFZ_SUBJ" "no exact request for prefix='pth' in the window (the window carries $(grep -c 'py-complete' "$OUT/accept-py-fuzzy-window.txt" 2>/dev/null || echo 0) py-complete line(s)), so the row cannot tell a retry that did not run from a request that never happened - NO-SIGNAL rather than a verdict"
@@ -627,7 +627,7 @@ SIG_LINE=$(grep -o "sig: jedi fallback sigs='[^']*'" "$OUT/accept-py-sig-window.
 shot accept-py-sig-root
 if [ "$SIG_OPEN" = 0 ]; then
   resn ACCEPT-PY-SIG-ROOT "$SIG_SUBJ" "caller.py did not open as a Python document: status line '${SIG_STS:-none}', so nothing about the bar was measured (the file is at /sdcard/Documents/kpproj/caller.py, opened through Ctrl+P)"
-elif [ "$SIG_KP" -eq 0 ]; then
+elif [ "$SIG_KP" -eq 0 ] || [ ! -s "$OUT/accept-py-sig-window.txt" ]; then
   resn ACCEPT-PY-SIG-ROOT "$SIG_SUBJ" "THE WINDOW IS THE FAILURE, NOT THE BAR: accept-py-sig-window.txt carries no KeyPort line, so the keystroke did not reach the app or the capture was not the app's, and nothing about the bar can be read from here"
 elif [ -z "$SIG_LINE" ]; then
   resn ACCEPT-PY-SIG-ROOT "$SIG_SUBJ" "no 'sig: jedi fallback' line in the window, so the bar was answered by a language server or never asked: the last context line reads '${SIG_CTX:-none}', and a server's answer and a caret outside a call both leave the bar empty, so this is NO-SIGNAL and not a verdict"
@@ -664,7 +664,7 @@ SGP_LINE=$(grep -o "sig: jedi fallback sigs='[^']*'" "$OUT/accept-py-sig-path-wi
 shot accept-py-sig-path
 if [ "$SGP_OPEN" = 0 ]; then
   resn ACCEPT-PY-SIG-PATH "$SGP_SUBJ" "sub/pathcase.py did not open as a Python document: status line '${SGP_STS:-none}', so nothing about the bar was measured (the file is at /sdcard/Documents/kpproj/sub/pathcase.py, opened through Ctrl+P by name)"
-elif [ "$SGP_KP" -eq 0 ]; then
+elif [ "$SGP_KP" -eq 0 ] || [ ! -s "$OUT/accept-py-sig-path-window.txt" ]; then
   resn ACCEPT-PY-SIG-PATH "$SGP_SUBJ" "THE WINDOW IS THE FAILURE, NOT THE BAR: accept-py-sig-path-window.txt carries no KeyPort line, so the keystroke did not reach the app or the capture was not the app's"
 elif [ -z "$SGP_LINE" ]; then
   resn ACCEPT-PY-SIG-PATH "$SGP_SUBJ" "no 'sig: jedi fallback' line in the window, so the bar was answered by a language server or never asked: the last context line reads '${SGP_CTX:-none}', and a server's answer and a caret outside a call both leave the bar empty"
@@ -687,7 +687,7 @@ if [ "${JEDI_PATH_OFF:-0}" = 1 ]; then
   # comment-off.patch's sibling for the harness. It abstains naming the reason instead, which is the difference between
   # "the mutation did not red its row" and "nobody looked".
   C_NS=$(grep -c '^| ACCEPT-PY-SIG-PATH | .*| NO-SIGNAL |' "$OUT/results.md" 2>/dev/null || true)
-  if [ "${C_NS:-0}" -ge 1 ]; then
+  if [ ! -s "$OUT/results.md" ] || [ "${C_NS:-0}" -ge 1 ]; then
     resn ACCEPT-PY-SIG-CTRL "control build (the file's real path is not passed, the root still is): the row aimed at by jedi-path-off.patch goes red and the root's row stays green" "the aimed row ABSTAINED on this build (${C_NS:-0} NO-SIGNAL cell(s)), so the mutation has no reading here: see ACCEPT-PY-SIG-PATH's own cell for what could not be established"
   else
     res ACCEPT-PY-SIG-CTRL "control build (the file's real path is not passed, the root still is): the row aimed at by jedi-path-off.patch goes red and the root's row stays green, which is what makes the mutation narrow enough to mean something" "$([ "${C_PATH:-0}" -ge 1 ] && [ "${C_ROOT:-0}" -ge 1 ] && echo 1 || echo 0)" "ACCEPT-PY-SIG-PATH FAIL cells: ${C_PATH:-0} (expect >= 1); ACCEPT-PY-SIG-ROOT PASS cells: ${C_ROOT:-0} (expect >= 1); a NO-SIGNAL in either row is not counted here and is the row's own cell's business"
@@ -720,7 +720,7 @@ DOT_TM=$(grep -o 'tm: source.shell -> [a-z ]*' "$OUT/accept-dotenv-window.txt" 2
 shot accept-dotenv-scope
 if [ "$DOT_OPEN" = 0 ]; then
   resn ACCEPT-DOTENV-SCOPE "$DOT_SUBJ" "the file did not open as a Shell document: status line '${DOT_STS:-none}'. Either the palette did not find a dotfile in the granted workspace, or the scope is still null - the two are told apart by the tm: line, which reads '${DOT_TM:-none}' (a null scope logs no grammar line at all, and this row does not judge which of the two it is)"
-elif [ "$DOT_KP" -eq 0 ]; then
+elif [ "$DOT_KP" -eq 0 ] || [ ! -s "$OUT/accept-dotenv-window.txt" ]; then
   resn ACCEPT-DOTENV-SCOPE "$DOT_SUBJ" "THE WINDOW IS THE FAILURE, NOT THE COLOURING: accept-dotenv-window.txt carries no KeyPort line, so the palette keystroke did not reach the app or the capture was not the app's"
 else
   res ACCEPT-DOTENV-SCOPE "$DOT_SUBJ: the status line names Shell and the app logged the grammar it resolved for that scope" "$([ -n "$DOT_TM" ] && echo 1 || echo 0)" "status line: '${DOT_STS:-none}'; grammar line: '${DOT_TM:-none}'; accept-dotenv-window.txt accept-dotenv-scope.png"
@@ -755,9 +755,9 @@ PAL_LINE=$(grep -o "fuzzy: prepare=[0-9]* items=[0-9]* prefix='ma'" "$OUT/accept
 # order of the text nodes is the order on screen.
 PAL_ORDER=$(grep -o 'text="[^"]*"' "$OUT/palrank.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -nE '^(MainActivity\.kt|alpha\.txt)$' | sed 's/:.*text=//' | head -4)
 PAL_FIRST=$(printf '%s\n' "$PAL_ORDER" | head -1)
-PAL_DECOY=$(printf '%s\n' "$PAL_ORDER" | grep -c '^alpha\.txt$' || true)
+PAL_DECOY=$(printf '%s\n' "$PAL_ORDER" | grep -c '^alpha\.txt$')
 shot accept-palette-rank
-if [ "$PAL_KP" -eq 0 ]; then
+if [ "$PAL_KP" -eq 0 ] || [ ! -s "$OUT/accept-palette-rank-window.txt" ]; then
   resn ACCEPT-PALETTE-RANK "$PAL_SUBJ" "THE WINDOW IS THE FAILURE, NOT THE RANKING: accept-palette-rank-window.txt carries no KeyPort line, so the keystroke did not reach the app or the capture was not the app's"
 elif [ -z "$PAL_LINE" ]; then
   resn ACCEPT-PALETTE-RANK "$PAL_SUBJ" "no scorer line for prefix='ma' in the window, so the typed query never reached the list build: a lost keystroke and a palette that never opened read the same from here, and neither can judge an order (rows found in the dump: '${PAL_FIRST:-none}')"
@@ -777,7 +777,7 @@ if [ "${FUZZY_RANK_OFF:-0}" = 1 ]; then
   PR_FUZZY=$(grep -c '^| ACCEPT-PY-FUZZY | .*| PASS |' "$OUT/results.md" 2>/dev/null || true)
   # THE SAME RULE AS THE SIGNATURE CELL ABOVE: an abstaining row leaves the mutation unread.
   PR_NS=$(grep -c '^| ACCEPT-PALETTE-RANK | .*| NO-SIGNAL |' "$OUT/results.md" 2>/dev/null || true)
-  if [ "${PR_NS:-0}" -ge 1 ]; then
+  if [ ! -s "$OUT/results.md" ] || [ "${PR_NS:-0}" -ge 1 ]; then
     resn ACCEPT-PALETTE-RANK-CTRL "control build (the scorer ranks by length): the row aimed at by fuzzy-rank-by-length.patch goes red and the jedi fuzzy row stays green" "the aimed row ABSTAINED on this build (${PR_NS:-0} NO-SIGNAL cell(s)) - the palette or the query never landed - so the mutation has no reading here: see ACCEPT-PALETTE-RANK's own cell"
   else
     res ACCEPT-PALETTE-RANK-CTRL "control build (the scorer ranks by length): the row aimed at by fuzzy-rank-by-length.patch goes red and the jedi fuzzy row stays green" "$([ "${PR_RANK:-0}" -ge 1 ] && [ "${PR_FUZZY:-0}" -ge 1 ] && echo 1 || echo 0)" "ACCEPT-PALETTE-RANK FAIL cells: ${PR_RANK:-0} (expect >= 1); ACCEPT-PY-FUZZY PASS cells: ${PR_FUZZY:-0} (expect >= 1)"
