@@ -145,6 +145,12 @@ def self_test():
               event="schedule", build_rel="identical", build_ahead=0), 1),
     ]
     fails = 0
+    # A GUARD THAT ONLY ADDS AN ASSERTION CANNOT FAIL BY NOT RUNNING, and that is what both guards below were: flipping
+    # either condition removed the extra check, and a test that checks less still passes - which is why the mutation
+    # harness reported them as flips that changed nothing observable. Counting the fixtures that reach each guard makes
+    # skipping it a failure. The numbers are the fixture list's own: two ancestor passes and six refusal passes.
+    ahead_checked = 0
+    refusal_checked = 0
     for name, kw, want in cases:
         buf = io.StringIO()
         got = guard(out=buf, **kw)
@@ -156,16 +162,22 @@ def self_test():
         # THE ANCESTOR PASS HAS TO SAY WHERE IT IS, not only that it is allowed: both commits and the distance, or a
         # ledger cannot tell the tip from three commits behind it.
         if want == 0 and kw.get("build_rel") == "ahead" and kw.get("build_ahead"):
+            ahead_checked += 1
             text = buf.getvalue()
             if kw["build_sha"] not in text or kw["ref_sha"] not in text or str(kw["build_ahead"]) not in text:
                 print("%-26s WRONG (the schedule pass does not name both commits and the distance)" % name)
                 fails += 1
         # A refusal has to name both commits, or the reader cannot tell which tree the APK was.
         if want == 1 and kw.get("ref_sha") and kw.get("build_sha") and kw["ref_sha"] != kw["build_sha"]:
+            refusal_checked += 1
             text = buf.getvalue()
             if kw["build_sha"] not in text or kw["ref_sha"] not in text:
                 print("%-26s WRONG (the refusal does not name both commits)" % name)
                 fails += 1
+    for label, got_n, want_n in (('the ancestor pass', ahead_checked, 2), ('the refusal pass', refusal_checked, 6)):
+        if got_n != want_n:
+            print("%-26s WRONG (%s ran on %d fixture(s), the list has %d)" % (label, label, got_n, want_n))
+            fails += 1
     if fails:
         print("build_guard self-test: %d of %d case(s) wrong" % (fails, len(cases)))
         return 1
