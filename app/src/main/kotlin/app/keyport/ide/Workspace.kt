@@ -23,6 +23,13 @@ class TreeRow(val entry: Entry, val depth: Int) {
  * so a caller can tell the two apart (the picker can only ever grant the latter).
  */
 class Workspace(private val context: Context, val treeUri: Uri, rootOverride: String? = null) {
+    companion object {
+        /** [rootState] when the root was read and holds nothing. */
+        const val EMPTY = "empty"
+        /** [rootState] prefix when the root could not be read at all; the rest is the reason. */
+        const val UNREADABLE = "unreadable: "
+    }
+
     val rootDocId: String = rootOverride ?: DocumentsContract.getTreeDocumentId(treeUri)
     val grantedRootDocId: String = DocumentsContract.getTreeDocumentId(treeUri)
     /** True when this workspace's root is the folder the user granted, not a subfolder of it. */
@@ -37,6 +44,17 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
     var scanning by mutableStateOf(true)
     /** Why the quick-open list may be incomplete: the 20000 file cap, or folders the provider refused to list. Empty when complete. */
     var scanNote by mutableStateOf("")
+    /**
+     * WHAT THE ROOT LISTING SAID, because an empty tree is not one state. "" until the listing answers, [EMPTY] when the
+     * folder was read and holds nothing, [UNREADABLE] plus the reason when the provider refused or threw.
+     *
+     * Before this, both came out as an empty row list and the sidebar drew the same nothing for each, so a folder whose
+     * grant was not live looked exactly like a folder with no files in it. That is the shape the box measured on 25 Dec:
+     * USE THIS FOLDER, ALLOW, and a blank tree with no sentence saying why.
+     */
+    var rootState by mutableStateOf("")
+    /** Called on the main thread when a root listing answers that it could not read the folder. Wired by the activity. */
+    var onRootUnreadable: (() -> Unit)? = null
     @Volatile private var scanGen = 0
     @Volatile private var listErrors = 0
     var selected by mutableStateOf(0)
@@ -44,10 +62,24 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
     private val skipDirs = setOf(".git", "node_modules", "build", "__pycache__", ".gradle", ".idea", ".venv", "venv")
 
     fun list(parentDocId: String, parentPath: String): List<Entry> {
-        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
         val out = ArrayList<Entry>()
+        listInto(parentDocId, parentPath, out)
+        return out.sortedWith(compareBy({ !it.isDir }, { it.name.lowercase() }))
+    }
+
+    /**
+     * Lists [parentDocId] into [out] and RETURNS WHY IT COULD NOT, "" when it could. The reason is returned rather than
+     * kept in a field because [list] runs on several threads at once (expand, refresh, the scan), and a shared field would
+     * let one call's failure be read as another's answer.
+     *
+     * A null cursor is a refusal, not an empty folder: the provider answered nothing at all, and it used to fall out of the
+     * `?.use` and be counted as zero entries.
+     */
+    private fun listInto(parentDocId: String, parentPath: String, out: MutableList<Entry>): String {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+        var why = ""
         try {
-            context.contentResolver.query(
+            val cursor = context.contentResolver.query(
                 childrenUri,
                 arrayOf(
                     DocumentsContract.Document.COLUMN_DOCUMENT_ID,
@@ -55,7 +87,9 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
                     DocumentsContract.Document.COLUMN_MIME_TYPE,
                 ),
                 null, null, null,
-            )?.use { c ->
+            )
+            if (cursor == null) why = "the provider returned no listing"
+            cursor?.use { c ->
                 while (c.moveToNext()) {
                     val id = c.getString(0)
                     val n = c.getString(1) ?: continue
@@ -70,9 +104,10 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
             }
         } catch (e: Exception) {
             listErrors++
+            why = (e.javaClass.simpleName + ": " + (e.message ?: "no message")).trim()
             android.util.Log.w("KeyPort", "list $parentDocId failed", e)
         }
-        return out.sortedWith(compareBy({ !it.isDir }, { it.name.lowercase() }))
+        return why
     }
 
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
@@ -80,10 +115,28 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
     fun loadRoot() {
         rows.clear()
         selected = 0
+        rootState = ""
         val gen = ++scanGen   // a newer scan makes older ones stop publishing
         Thread {
-            val top = list(rootDocId, "")
-            main.post { if (gen == scanGen) top.forEach { rows.add(TreeRow(it, 0)) } }
+            val top = ArrayList<Entry>()
+            val why = listInto(rootDocId, "", top)
+            top.sortWith(compareBy({ !it.isDir }, { it.name.lowercase() }))
+            main.post {
+                if (gen == scanGen) {
+                    rootState = when {
+                        why.isNotEmpty() -> UNREADABLE + why
+                        top.isEmpty() -> EMPTY
+                        else -> ""
+                    }
+                    // One line, so a row can tell "the folder really is empty" from "the app never read it" without
+                    // inferring either from a screenshot.
+                    android.util.Log.i("KeyPort", "folder.read root=$rootDocId entries=${top.size} state=" + rootState.ifEmpty { "ok" })
+                    top.forEach { rows.add(TreeRow(it, 0)) }
+                    // The all-files question is asked from here, not at pick time: at pick time the listing has not
+                    // answered yet, so the state that prompt exists for is not known.
+                    if (rootState.startsWith(UNREADABLE)) onRootUnreadable?.invoke()
+                }
+            }
             scan(gen)
         }.start()
     }
@@ -177,8 +230,14 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
         val gen = ++scanGen
         Thread {
             val out = ArrayList<TreeRow>()
+            var rootWhy = ""
             fun walk(docId: String, path: String, depth: Int) {
-                for (e in list(docId, path)) {
+                val kids = ArrayList<Entry>()
+                val why = listInto(docId, path, kids)
+                kids.sortWith(compareBy({ !it.isDir }, { it.name.lowercase() }))
+                // The root's own answer decides the sentence above the tree; a subfolder that failed is the scanNote's job.
+                if (depth == 0 && docId == rootDocId) rootWhy = why
+                for (e in kids) {
                     val r = TreeRow(e, depth)
                     out.add(r)
                     if (e.isDir && e.docId in open) { r.expanded = true; walk(e.docId, e.path, depth + 1) }
@@ -187,6 +246,11 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
             walk(rootDocId, "", 0)
             main.post {
                 rows.clear(); rows.addAll(out)
+                rootState = when {
+                    rootWhy.isNotEmpty() -> UNREADABLE + rootWhy
+                    out.isEmpty() -> EMPTY
+                    else -> ""
+                }
                 selected = out.indexOfFirst { it.entry.docId == sel }.let { if (it >= 0) it else selected.coerceIn(0, maxOf(0, out.size - 1)) }
             }
             scan(gen)

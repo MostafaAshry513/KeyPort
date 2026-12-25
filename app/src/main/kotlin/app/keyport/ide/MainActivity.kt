@@ -1366,6 +1366,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var termBandDp = 0
     private var allFilesOk by mutableStateOf(true)
     private fun allFilesGranted(): Boolean = android.os.Build.VERSION.SDK_INT < 30 || runCatching { android.os.Environment.isExternalStorageManager() }.getOrDefault(true)
+    /** A folder is open and its own root listing said it could not be read - the state the all-files prompt exists for. */
+    private fun rootUnreadable(): Boolean = workspace?.rootState?.startsWith(Workspace.UNREADABLE) == true
     private fun refreshAllFiles() { allFilesOk = allFilesGranted() }
     private var openMenu by mutableStateOf<String?>(null)
     private var menuSel by mutableIntStateOf(0)
@@ -2061,7 +2063,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                                     modifier = Modifier.fillMaxWidth().background(Pal.panel)
                                         .padding(horizontal = 8.dp, vertical = 2.dp),
                                 )
-                                if (AllFilesAccess.bannerVisible(android.os.Build.VERSION.SDK_INT, allFilesOk, projectFsPath(), imeShown)) {
+                                if (AllFilesAccess.bannerVisible(android.os.Build.VERSION.SDK_INT, allFilesOk, projectFsPath(), imeShown) ||
+                                    (AllFilesAccess.needsBannerUnreadable(android.os.Build.VERSION.SDK_INT, allFilesOk, workspace != null, rootUnreadable()) && !imeShown)) {
                                     AllFilesBanner(cfg.screenWidthDp, { maybeAskAllFiles(true) })
                                 }
                                 // THE BODY IS INSIDE THE BAND, NOT BESIDE IT. This AndroidView used to sit after the Column
@@ -2687,6 +2690,22 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 Text("Ctrl+Shift+O to open a folder", color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(8.dp))
                 return
             }
+            // AN EMPTY TREE IS NOT ONE STATE, and until this line the sidebar drew the same nothing for both: a folder
+            // whose grant was not live looked exactly like a folder with no files in it. The sentence names which it is,
+            // and the scanNote (subfolders the provider refused, the 20000 cap) sits here too instead of only in the
+            // quick-open palette.
+            val read = ws.rootState
+            val readNote = when {
+                read == Workspace.EMPTY -> "This folder is empty"
+                read.isNotEmpty() -> "Could not read this folder: " + read.removePrefix(Workspace.UNREADABLE)
+                else -> ws.scanNote
+            }
+            if (readNote.isNotEmpty()) Text(
+                text = readNote,
+                color = if (read.isEmpty()) Pal.dim else Pal.text,
+                fontSize = 11.sp, maxLines = 3,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            )
             val state = rememberLazyListState()
             LaunchedEffect(ws.selected) { if (ws.rows.isNotEmpty()) state.animateScrollToItem((ws.selected - 3).coerceAtLeast(0)) }
             LazyColumn(state = state) {
@@ -3668,7 +3687,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun maybeAskAllFiles(force: Boolean) {
         val granted = allFilesGranted()
         if (force) { if (granted) toast("All-files access is on") else openAllFilesSettings(); return }
-        if (!AllFilesAccess.shouldAsk(android.os.Build.VERSION.SDK_INT, granted, projectFsPath(), prefs.getBoolean("allfiles_asked", false))) return
+        // TWO WAYS IN, because the path test alone cannot see the state it is for: projectFsPath() needs
+        // File.isDirectory(), which is false while the appop is denied, so a picked folder the app cannot read produced
+        // neither the prompt nor the banner. The second test reads the tree's own answer instead of the disk's.
+        val asked = prefs.getBoolean("allfiles_asked", false)
+        val sdk = android.os.Build.VERSION.SDK_INT
+        if (!AllFilesAccess.shouldAsk(sdk, granted, projectFsPath(), asked) &&
+            !AllFilesAccess.shouldAskUnreadable(sdk, granted, workspace != null, rootUnreadable(), asked)) return
         prefs.edit().putBoolean("allfiles_asked", true).apply()
         // A DIALOG OWNS THE WINDOW WHILE IT IS UP, so keys go to it and not to dispatchKeyEvent - which is invisible
         // unless it says so. Two lines bracket the interval a row can subtract, and a dialog that shows and never
@@ -3913,12 +3938,20 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             contentResolver.takePersistableUriPermission(
                 uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
             )
-        } catch (_: SecurityException) {
+            android.util.Log.i("KeyPort", "folder.grant persisted=true")
+        } catch (e: SecurityException) {
+            // A GRANT THAT COULD NOT BE PERSISTED IS THE FIRST THING TO CHECK when a folder that opened yesterday comes
+            // back empty today: the grant then lives only in this process. This used to be swallowed with no line at all,
+            // which made that state indistinguishable from a folder with nothing in it.
+            android.util.Log.i("KeyPort", "folder.grant persisted=false " + e.javaClass.simpleName + ": " + (e.message ?: ""))
         }
         recordRecent("recent_folders", uri)
         // A notice about the folder the project left is about a folder the project is no longer in.
         termNotice = ""
         val ws = Workspace(this, uri)
+        // The listing answers on another thread, so the prompt for a folder that cannot be read is wired to that answer
+        // rather than to this call: at pick time nothing has been read yet.
+        ws.onRootUnreadable = { maybeAskAllFiles(false) }
         ws.loadRoot()
         workspace = ws
         sidebar = true
