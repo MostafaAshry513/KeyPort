@@ -126,9 +126,18 @@ object FindIndex {
 
 /** Status line text. Pure so the layout of the line can be unit tested. */
 object StatusLine {
-    /** Short windows: only what fits and matters, never blank. */
-    fun compact(language: String, cursor: String, problems: Int, remote: Boolean, readOnly: Boolean, encoding: String?, message: String = "", trunc: String? = null): String = buildString {
+    /**
+     * Short windows: only what fits and matters, never blank.
+     *
+     * [crumbs] is the outline position, and it is the one field this renderer could not carry: a phone with the keyboard
+     * up is either short or landscape, so the squeezed line is the line a reader actually sees while typing, and it said
+     * nothing about where in the document the caret was. The crumb arrives ALREADY ELIDED by Breadcrumb.label's own cap -
+     * this function has no fit budget of its own and does not get one here, so the caller passes a label it has already
+     * shortened. Everything else on the line keeps its order and its place.
+     */
+    fun compact(language: String, cursor: String, problems: Int, remote: Boolean, readOnly: Boolean, encoding: String?, message: String = "", trunc: String? = null, crumbs: String = ""): String = buildString {
         append(language.ifEmpty { "Plain text" }).append("  ").append(cursor.ifEmpty { "Ln 1, Col 1" })
+        if (crumbs.isNotEmpty()) append("  ").append(crumbs)
         if (problems > 0) append("  ").append(problems).append(" problems")
         if (remote) append("  remote")
         if (trunc != null) append("  ").append(trunc) else if (readOnly) append("  read-only")

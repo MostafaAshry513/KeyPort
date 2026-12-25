@@ -132,6 +132,37 @@ class PureLogicTest {
         assertTrue(t.endsWith(StatusLine.HINT))
     }
 
+    /**
+     * THE SQUEEZED LINE CARRIES THE OUTLINE POSITION, AND NOTHING ELSE MOVES. Both halves are asserted because either
+     * alone would let the defect back in: a crumb that appears while the cursor or the message drops is a trade, not a
+     * fix, and a line that keeps everything but the crumb is the state this was written for.
+     */
+    @Test fun compactStatusLineCarriesTheCrumbWithoutLosingItsOtherFields() {
+        val t = StatusLine.compact("Markdown", "Ln 7, Col 1", 2, true, false, "UTF-8", "saved", crumbs = "Alpha > Beta")
+        assertTrue("the squeezed line lost the crumb: <$t>", t.contains("Alpha > Beta"))
+        assertTrue("the cursor vanished: <$t>", t.contains("Ln 7, Col 1"))
+        assertTrue("the encoding vanished: <$t>", t.contains("UTF-8"))
+        assertTrue("the message vanished: <$t>", t.contains("saved"))
+        assertTrue("the problems count vanished: <$t>", t.contains("2 problems"))
+        assertTrue("the remote flag vanished: <$t>", t.contains("remote"))
+        assertTrue("the crumb is drawn before the cursor: <$t>", t.indexOf("Alpha > Beta") > t.indexOf("Ln 7, Col 1"))
+    }
+
+    @Test fun compactStatusLineWithoutACrumbIsUnchanged() {
+        assertEquals(
+            StatusLine.compact("Python", "Ln 1, Col 1", 0, false, false, null, "m"),
+            StatusLine.compact("Python", "Ln 1, Col 1", 0, false, false, null, "m", crumbs = ""),
+        )
+    }
+
+    /** The crumb the squeezed line gets is shortened by the label's own rule, not by a budget invented for the status line. */
+    @Test fun aLongCrumbIsElidedByTheLabelsOwnCap() {
+        val syms = (1..8).map { Symbol("Section number $it", "heading", it, it) }
+        val label = Breadcrumb.label(syms, 8, max = 28)
+        assertTrue("the label is longer than its cap: <$label> (${label.length})", label.length <= 28)
+        assertTrue("the label is not elided from the front: <$label>", label.startsWith("..."))
+    }
+
     @Test fun compactStatusLineShowsTheMessage() {
         val msg = "Deleted. 1 open tab(s) keep their unsaved text; save as to keep them."
         val t = StatusLine.compact("Python", "Ln 1, Col 1", 0, false, false, null, msg)
