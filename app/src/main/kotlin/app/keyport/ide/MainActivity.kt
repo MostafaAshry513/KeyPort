@@ -2824,7 +2824,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         when (k) {
             KeyEvent.KEYCODE_DEL -> { ed.backspace(); return true }
             KeyEvent.KEYCODE_FORWARD_DEL -> { ed.deleteForward(); return true }
-            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> { ed.newline(); return true }
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                // A PYTHON BLOCK OPENER INDENTS ON ENTER, from a hardware keyboard too: the soft keyboard's newline goes
+                // through commitText and bracketCommit, which asks the same helper, but this key bypassed both and a
+                // physical keyboard got the body in the header's column.
+                if (!ed.pythonBlockIndent()) ed.newline(); return true
+            }
             KeyEvent.KEYCODE_TAB -> {
                 // Typing the indent would REPLACE every selection: with a selection (or Shift+Tab) let the normal indent/outdent run.
                 if (shift || ed.anySelection()) return false

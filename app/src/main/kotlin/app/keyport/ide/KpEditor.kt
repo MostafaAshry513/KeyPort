@@ -87,7 +87,8 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         val a = a0 - w.base; val b = b0 - w.base
         if (ch == '\n') {
             if (cur.isSelected()) return false
-            val e = BracketTools.enterBetween(w.s, a, IndentStyle.unit) ?: return false
+            val e = BracketTools.enterBetween(w.s, a, IndentStyle.unit)
+            if (e == null) return pythonBlockIndent()
             if (inNonCode(w, a)) return false
             applyBracketEdit(e, w.base); return true
         }
@@ -112,6 +113,29 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         if (autoBrackets && !active && !inBracketOp && text.isNotEmpty() && bracketCommit(text)) return
         // Sora's own symbol pairing is off: the bracket helpers above are the only auto-close.
         super.commitText(text, applyAutoIndent, false)
+    }
+
+    /**
+     * THE ENTER THAT OPENS A PYTHON BLOCK. Sora's newline copies the indentation of the line above, so `def f():` + Enter
+     * put the body in the header's column and the user typed the unit by hand - four taps on a phone keyboard. The
+     * decision is PythonIndent's, a pure function a JVM test can read; this finds the line the caret is on and applies it.
+     *
+     * Called from both ways Enter arrives: the soft keyboard's commitText, which reaches bracketCommit, and the hardware
+     * key, which MainActivity sends to newline(). Returns true when it inserted the newline, so the caller leaves sora's
+     * own newline alone.
+     */
+    fun pythonBlockIndent(): Boolean {
+        if (bracketScope() != "source.python") return false
+        val cur = cursor
+        if (cur.isSelected()) return false
+        val a0 = cur.left
+        val w = bracketWin(a0, a0) ?: return false
+        val a = a0 - w.base
+        if (inNonCode(w, a)) return false
+        val ls = w.s.lastIndexOf('\n', a - 1) + 1
+        val ins = PythonIndent.afterEnter(w.s.substring(ls, a), IndentStyle.unit) ?: return false
+        applyBracketEdit(TextEdit(a, a, ins, a + ins.length), w.base)
+        return true
     }
 
     override fun deleteText() {
