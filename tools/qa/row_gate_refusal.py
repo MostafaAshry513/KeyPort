@@ -32,7 +32,7 @@ def data_rows(text):
     out = []
     for line in text.splitlines():
         s = line.strip()
-        if not s.startswith('|'):
+        if s[:1] != '|':   # the one comparison the verdict turns on: a row is a line that starts with a pipe
             continue
         if any(s.startswith(p) for p in HEADER_PREFIXES):
             continue
