@@ -275,7 +275,7 @@ if [ "$SC" = 1 ]; then
     key enter; sleep 1; shot md-snippet-ctrl; texts md-snippet-ctrl >/dev/null
     CBODY=$(buffer_line "$OUT/md-snippet-ctrl.xml" 'fun name\(args\)' | wc -l)
     CST=$(status md-snippet-ctrl)
-    res MD-SNIPPET-CONTROL "control: the same keystrokes in ctrl.zzz (status line '$LANG_S'), where the language has no grammar and no pack, commit nothing - the editor carries no expanded body ($CBODY, expect 0) and the caret is on a fresh line ('$CST', expect Col 1). A build that expanded the snippet here too would be inserting text it was never asked for" $([ "$CBODY" = 0 ] && echo "$CST" | grep -q 'Col 1' && echo 1 || echo 0) "see md-snippet-ctrl.png; file: $LANG_S"
+    res MD-SNIPPET-CONTROL "control: the same keystrokes in ctrl.zzz (status line '$LANG_S'), where the language has no grammar and no pack, commit nothing - the editor carries no expanded body ($CBODY, expect 0) and the caret is on a fresh line ('$CST', expect Col 1). A build that expanded the snippet here too would be inserting text it was never asked for" $([ "$CBODY" = 0 ] && echo "$CST" | grep -qE 'Col 1([^0-9]|$)' && echo 1 || echo 0) "see md-snippet-ctrl.png; file: $LANG_S"
   fi
 else
   resn MD-SNIPPET-CONTROL "the same keystrokes where the language has no pack commit nothing" "ctrl.zzz could not be opened (the tree route did not reach it), so the control was not run. Not a product finding"

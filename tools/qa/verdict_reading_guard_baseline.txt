@@ -64,7 +64,7 @@ read|merged_flip_rows.sh|RP_HIDE_COUNT|logcat-full.txt  # merged_flip_rows.sh:28
 read|merged_flip_rows.sh|RP_POS_AFTER|logcat-full.txt  # merged_flip_rows.sh:282 -> use at :395
 counter|paste_rows.sh|shown|presence|$(printf '%s\n' "$dev" | grep -c "ImeTracker  # paste_rows.sh:103 -> use at :113
 counter|paste_rows.sh|hidden|presence|$(printf '%s\n' "$dev" | grep -c "ImeTracker  # paste_rows.sh:104 -> use at :113
-counter|paste_rows.sh|kp|presence|$(printf '%s\n' "$dev" | grep -c 'KeyPort' |  # paste_rows.sh:105 -> use at :128
+counter|paste_rows.sh|kp|presence|$(printf '%s\n' "$dev" | grep -c 'KeyPort *:  # paste_rows.sh:105 -> use at :128
 counter|paste_rows.sh|fd|absence|$(printf '%s\n' "$f" | grep -cE "ImeTracker:  # paste_rows.sh:111 -> use at :115
 read|pty_rows.sh|T0BSRC|PTY0b.textsrc.txt  # pty_rows.sh:245 -> use at :248
 read|pty_rows.sh|HDR|td1.xml  # pty_rows.sh:568 -> use at :572

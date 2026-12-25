@@ -102,8 +102,8 @@ ime_phrase() { # $1 = the device timestamp the window starts at, taken before th
   # the window is somebody else's keyboard; counting it would credit the app with a show it never asked for.
   shown=$(printf '%s\n' "$dev" | grep -c "ImeTracker: $PKG.*onShown" || true)
   hidden=$(printf '%s\n' "$dev" | grep -c "ImeTracker: $PKG.*onHide" || true)
-  kp=$(printf '%s\n' "$dev" | grep -c 'KeyPort' || true)
-  kplast=$(printf '%s\n' "$dev" | grep 'KeyPort' | tail -1 | tr -s ' ' | cut -c1-110)
+  kp=$(printf '%s\n' "$dev" | grep -c 'KeyPort *:' || true)
+  kplast=$(printf '%s\n' "$dev" | grep 'KeyPort *:' | tail -1 | tr -s ' ' | cut -c1-110)
   # THE LAST IME LINE, NOT THE LAST LINE MENTIONING THE APP: the witness is what the keyboard did, so a later ordinary
   # KeyPort line (a paste note, a lint tick) must not stand in for it.
   last=$(printf '%s\n' "$dev" | grep -E "settings-ime|ImeTracker: $PKG" | tail -1 | tr -s ' ' | cut -c1-150)

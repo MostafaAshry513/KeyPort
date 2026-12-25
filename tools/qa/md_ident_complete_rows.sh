@@ -91,7 +91,7 @@ tapt tree '^probe\.kt$' || tapt tree 'probe'; sleep 3
 # language, which is the one that owns the completer this row is measuring. "not found" or a missing line would mean
 # the editor was on EmptyLanguage or plain text, and then nothing below it is about TextMate at all.
 PATHL=$(grep -o 'tm: source\.kotlin -> [a-z ]*' "$OUT/logcat-full.txt" | tail -1)
-res IDENT-PATH "the file is on the TextMate path this row is about: the log carries '$PATHL' (expect 'tm: source.kotlin -> resolved')" $(echo "$PATHL" | grep -q 'resolved' && echo 1 || echo 0) "see logcat-full.txt"
+res IDENT-PATH "the file is on the TextMate path this row is about: the log carries '$PATHL' (expect 'tm: source.kotlin -> resolved')" $([ "$PATHL" = 'tm: source.kotlin -> resolved' ] && echo 1 || echo 0) "see logcat-full.txt"
 
 # THE POSITIVE: a name defined above, its prefix typed below, Ctrl+Space, Enter.
 key enter; txt "kpq_unique_name"; key enter; txt "kpq_un"; sleep 1

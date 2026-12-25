@@ -46,7 +46,7 @@ popup_items_probe() { # logfile fromline
   PI_PUB=$(printf '%s\n' "$win" | grep -o 'py-complete published jedi=[0-9]* snippets=[0-9]*' | tail -1)
   local npyp npopp
   npyp=$(printf '%s\n' "$win" | grep -c 'py-complete ')
-  npopp=$(printf '%s\n' "$win" | grep -c 'popup-')
+  npopp=$(printf '%s\n' "$win" | grep -cE 'popup-(pos|show|update|hide)')
   PI_EV="popup-pos items=${PI_ITEMS:-none}; window showing h=${PI_SHOWH:-none}; provider '${PI_PUB:-none}'; the window carried $npyp py-complete line(s) and $npopp popup- line(s)"
   [ -n "$PI_ITEMS" ] && [ "${PI_ITEMS:-0}" -ge 1 ] && [ -n "$PI_SHOWH" ] && [ "${PI_SHOWH:-0}" -gt 0 ] && return 0
   return 1
