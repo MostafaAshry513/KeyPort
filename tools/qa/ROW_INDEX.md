@@ -254,9 +254,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | D13 | diff_frames.sh | 402 | asserting | - | - | - |
 | D14 | diff_frames.sh | 436 | asserting | - | DJFULL (proximity) | - |
 | D15 | diff_frames.sh | 438 | asserting | - | DJFULL (proximity) | F12 |
-| DBG-IMEUP | ime_dbg.sh | 109 | asserting | - | - | - |
-| DBG-POST-SETTINGS | ime_dbg.sh | 119 | asserting | - | - | - |
-| DBG-TOGGLE | ime_dbg.sh | 114 | asserting | - | - | - |
+| DBG-IMEUP | ime_dbg.sh | 92 | asserting | - | - | - |
+| DBG-POST-SETTINGS | ime_dbg.sh | 102 | asserting | - | - | - |
+| DBG-TOGGLE | ime_dbg.sh | 97 | asserting | - | - | - |
 | DBG0 | debug_rows.sh | 145 | manual | - | L1 (proximity) | R14 |
 | DBG0 | debug_rows.sh | 199 | asserting | - | - | R14 |
 | DBG1 | debug_rows.sh | 146 | manual | - | L1 (proximity) | R14 |
@@ -1639,32 +1639,32 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SYMBOL-OPEN | symbol_rows.sh | 247 | manual | - | TABFO (proximity) | F03 |
 | SYMBOL-OPEN | symbol_rows.sh | 254 | asserting | - | - | F03 |
 | SYMBOL-OPEN | symbol_rows.sh | 273 | asserting | - | - | F03 |
-| T03-COLLIDE | tree_rows.sh | 130 | asserting | - | OPKG | R03 |
-| T03-COPY | tree_rows.sh | 157 | asserting | - | - | R03 |
-| T03-DEL | tree_rows.sh | 173 | asserting | - | - | R03 |
-| T03-DELCANCEL | tree_rows.sh | 189 | asserting | - | - | R03 |
-| T03-DELDIR | tree_rows.sh | 181 | asserting | - | - | R03 |
-| T03-NEW | tree_rows.sh | 121 | asserting | - | OPKG | R03 |
-| T03-NEWFOLDER | tree_rows.sh | 138 | asserting | - | - | R03 |
-| T03-OPEN | tree_rows.sh | 103 | manual | - | - | R03 |
-| T03-OPEN | tree_rows.sh | 108 | asserting | - | OPKG | R03 |
-| T03-RECENT | tree_rows.sh | 198 | asserting | - | - | R03 |
-| T03-REFRESH | tree_rows.sh | 164 | asserting | - | - | R03 |
-| T03-RENAME | tree_rows.sh | 147 | asserting | - | - | R03 |
-| T03-VISUAL | tree_rows.sh | 199 | manual | - | - | R03 |
-| T04-COLLIDE | r04_rows.sh | 156 | asserting | - | - | R04 |
-| T04-DEL | r04_rows.sh | 191 | asserting | - | - | R04 |
-| T04-DELCANCEL | r04_rows.sh | 215 | asserting | - | - | R04 |
-| T04-DELDIR | r04_rows.sh | 199 | asserting | - | - | R04 |
-| T04-EXPAND | r04_rows.sh | 170 | asserting | - | - | R04 |
-| T04-NEW | r04_rows.sh | 146 | asserting | - | - | R04 |
-| T04-NEWFOLDER | r04_rows.sh | 164 | asserting | - | - | R04 |
-| T04-OPEN | r04_rows.sh | 131 | manual | - | - | R04 |
-| T04-OPEN | r04_rows.sh | 134 | asserting | - | - | R04 |
-| T04-REFRESH | r04_rows.sh | 207 | asserting | - | - | R04 |
-| T04-RENAME | r04_rows.sh | 179 | asserting | - | - | R04 |
-| T04-TREEFOCUS | r04_rows.sh | 189 | asserting | - | - | R04 |
-| T04-VISUAL | r04_rows.sh | 218 | manual | - | - | R04 |
+| T03-COLLIDE | tree_rows.sh | 115 | asserting | - | OPKG | R03 |
+| T03-COPY | tree_rows.sh | 142 | asserting | - | - | R03 |
+| T03-DEL | tree_rows.sh | 158 | asserting | - | - | R03 |
+| T03-DELCANCEL | tree_rows.sh | 174 | asserting | - | - | R03 |
+| T03-DELDIR | tree_rows.sh | 166 | asserting | - | - | R03 |
+| T03-NEW | tree_rows.sh | 106 | asserting | - | OPKG | R03 |
+| T03-NEWFOLDER | tree_rows.sh | 123 | asserting | - | - | R03 |
+| T03-OPEN | tree_rows.sh | 88 | manual | - | - | R03 |
+| T03-OPEN | tree_rows.sh | 93 | asserting | - | OPKG | R03 |
+| T03-RECENT | tree_rows.sh | 183 | asserting | - | - | R03 |
+| T03-REFRESH | tree_rows.sh | 149 | asserting | - | - | R03 |
+| T03-RENAME | tree_rows.sh | 132 | asserting | - | - | R03 |
+| T03-VISUAL | tree_rows.sh | 184 | manual | - | - | R03 |
+| T04-COLLIDE | r04_rows.sh | 141 | asserting | - | - | R04 |
+| T04-DEL | r04_rows.sh | 176 | asserting | - | - | R04 |
+| T04-DELCANCEL | r04_rows.sh | 200 | asserting | - | - | R04 |
+| T04-DELDIR | r04_rows.sh | 184 | asserting | - | - | R04 |
+| T04-EXPAND | r04_rows.sh | 155 | asserting | - | - | R04 |
+| T04-NEW | r04_rows.sh | 131 | asserting | - | - | R04 |
+| T04-NEWFOLDER | r04_rows.sh | 149 | asserting | - | - | R04 |
+| T04-OPEN | r04_rows.sh | 116 | manual | - | - | R04 |
+| T04-OPEN | r04_rows.sh | 119 | asserting | - | - | R04 |
+| T04-REFRESH | r04_rows.sh | 192 | asserting | - | - | R04 |
+| T04-RENAME | r04_rows.sh | 164 | asserting | - | - | R04 |
+| T04-TREEFOCUS | r04_rows.sh | 174 | asserting | - | - | R04 |
+| T04-VISUAL | r04_rows.sh | 203 | manual | - | - | R04 |
 | TA1 | qa_touch.sh | 600 | asserting | - | - | F06 |
 | TA2 | qa_touch.sh | 604 | asserting | - | - | F06 |
 | TABS-NEW-IN-VIEW | run_f01_f22.sh | 2444 | asserting | - | P5 (proximity) | F01 |

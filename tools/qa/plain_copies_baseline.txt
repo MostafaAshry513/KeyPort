@@ -18,19 +18,15 @@ accept_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached 
 bigfile_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 bracket_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 breadcrumb_rows.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
-capture_features.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 debug_rows.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
 diff_frames.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
 f13_grammar_rows.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
 f19_pair_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
-fling_probe.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
-fold_mc_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 fold_open_probe.sh 2  # plain copies of res, resn - the batch has not reached it yet - Allowance until 2026-12-30
 fold_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 gap_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 gate_walk.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-host_gate_selftest.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
-ime_dbg.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
+host_gate_selftest.sh 1  # NOT convertible: its res() is a FIXTURE the test defines to exercise the emitter - deleting it would delete the test's subject, so this line is permanent rather than debt - Allowance until 2027-06-30
 land_keyboard_flow.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 landscape_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 maestro/run_maestro.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
@@ -38,14 +34,12 @@ merged_flip_rows.sh 1  # plain copies of resn - the batch has not reached it yet
 pal_rail_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 paste_rows.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
 persist_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-popup_themes.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 pty_resize_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 pty_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 python_lsp_rows.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
 qa_features.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 qa_touch.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 r03_tab_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
-r04_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 r05_copy_rows.sh 2  # plain copies of res, resn - the batch has not reached it yet - Allowance until 2026-12-30
 r06_focus_rows.sh 2  # plain copies of res, resn - the batch has not reached it yet - Allowance until 2026-12-30
 r11a_hunk_rows.sh 2  # plain copies of res, resn - the batch has not reached it yet - Allowance until 2026-12-30
@@ -55,14 +49,14 @@ r15a_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet -
 r16_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 remote_open_probe.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 restore_enc_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
-row_window_selftest.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
+row_window_selftest.sh 1  # NOT convertible: its res() is a FIXTURE the test defines to exercise the emitter - deleting it would delete the test's subject, so this line is permanent rather than debt - Allowance until 2027-06-30
 run_f01_f22.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 split_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 stack_restore_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 subfolder_back_to_root.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 subfolder_restart_dirty.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 subfolder_switch.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-table_selftest.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
+table_selftest.sh 1  # NOT convertible: its res() is a FIXTURE the test defines to exercise the emitter - deleting it would delete the test's subject, so this line is permanent rather than debt - Allowance until 2027-06-30
 term_chords_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 term_cwd_identity.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 term_newroot_explicit.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
@@ -72,9 +66,9 @@ term_probe_rows.sh 3  # plain copies of res, resm, resn - the batch has not reac
 term_text_rows.sh 2  # plain copies of res, resn - the batch has not reached it yet - Allowance until 2026-12-30
 terminal_exec_probe.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 terminal_switch_control.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-tree_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 ts_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 ts_settings_popup.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 ux1_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 ux2_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 viewer_fit.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
+fold_mc_rows.sh 2  # NOT a copy of the emitter: its res() hands the row to this script's own precondition_row(), which writes and marks it - converting it changes how every row of this script is written, not just its verdict - Allowance until 2027-01-31
