@@ -401,6 +401,36 @@ else
   resn F16-PREVIEW-OUTLINE "Alt+O in the pane lists the document's headings and Enter puts the chosen one at the top" "f16long.md did not open as a markdown buffer (status line '$LANG_LONG'), so no pane was measured. Not a product finding"
 fi
 
+# A CODE LINE IS NOT PROSE. Wrapped, a long line breaks mid-token and takes the indentation with it, so the reader cannot
+# tell where the line ends. With wrap off the block is ONE LINE TALL and pans sideways - and both halves are read from
+# the same node's bounds: a wrapped line is several line-heights tall in the same width, and a block that does not pan
+# keeps its x where it was after the drag.
+LONGLINE='fun main() { val message = "a long line of code that must not wrap on a phone because the indentation and the token boundaries are what a reader needs" }'
+printf -- '# Code\n\n```kotlin\n%s\n```\n' "$LONGLINE" > "$OUT/codewrap.md"
+adb push "$OUT/codewrap.md" /sdcard/Documents/kpproj/codewrap.md >/dev/null
+DEV_CW=$(adb shell "wc -c < /sdcard/Documents/kpproj/codewrap.md 2>/dev/null" | tr -dc '0-9'); DEV_CW=${DEV_CW:-0}
+SW=0; open_md 'codewrap\.md' 'fun main' && SW=1
+if [ "$SW" = 1 ]; then
+  cshift v; sleep 4; shot f16-codewrap; texts f16-codewrap >/dev/null
+  CB=$(text_attrs_bounds "$OUT/f16-codewrap.xml" 'fun main()' 2>/dev/null | head -1)
+  CX1=$(echo "$CB" | cut -d' ' -f1); CY1=$(echo "$CB" | cut -d' ' -f2)
+  CX2=$(echo "$CB" | cut -d' ' -f3); CY2=$(echo "$CB" | cut -d' ' -f4)
+  CH=$([ -n "$CY2" ] && [ -n "$CY1" ] && echo $((CY2 - CY1)) || echo 0)
+  CW=$([ -n "$CX2" ] && [ -n "$CX1" ] && echo $((CX2 - CX1)) || echo 0)
+  SCREEN_W=$(adb shell wm size | tr -dc '0-9x' | cut -dx -f1); SCREEN_W=${SCREEN_W:-0}
+  # the drag: from inside the block towards the left edge, which is how a reader pans a long line
+  MY=$([ -n "$CY1" ] && echo $((CY1 + 10)) || echo 400)
+  adb shell input swipe 900 $MY 200 $MY 400 >/dev/null 2>&1; sleep 2
+  shot f16-codewrap-panned; texts f16-codewrap-panned >/dev/null
+  CB2=$(text_attrs_bounds "$OUT/f16-codewrap-panned.xml" 'fun main()' 2>/dev/null | head -1)
+  PX1=$(echo "$CB2" | cut -d' ' -f1)
+  PANNED=$([ -n "$PX1" ] && [ -n "$CX1" ] && [ "${PX1:-0}" -lt "${CX1:-0}" ] 2>/dev/null && echo 1 || echo 0)
+  key esc; sleep 2
+  res F16-PREVIEW-CODEWRAP "a long code line stays one line and pans instead of wrapping: codewrap.md is ${DEV_CW} bytes and its single code line draws ${CH}px tall in a ${CW}px node on a ${SCREEN_W}px screen - a wrapped line is several line-heights tall in that same width - and dragging it left moves the text (x ${CX1:-none} to ${PX1:-none}), so the rest of the line is reachable rather than cut off" $([ "$DEV_CW" -gt 0 ] 2>/dev/null && [ "${CH:-9999}" -gt 0 ] 2>/dev/null && [ "${CH:-9999}" -lt 120 ] 2>/dev/null && [ "$PANNED" = 1 ] && echo 1 || echo 0) "see f16-codewrap.png, f16-codewrap-panned.png; node bounds ${CB:-none} then ${CB2:-none}; height ${CH:-none}px; width ${CW:-none}px; screen ${SCREEN_W:-none}px"
+else
+  resn F16-PREVIEW-CODEWRAP "a long code line stays one line and pans instead of wrapping" "codewrap.md did not open as a markdown buffer (status line '$LANG_LONG'), so no pane was measured. Not a product finding"
+fi
+
 fi
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
