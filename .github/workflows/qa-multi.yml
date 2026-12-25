@@ -740,6 +740,13 @@ jobs:
         if: always()
         run: |
           f=split-out/results.md
+          # A REFUSAL THAT EXISTS ONLY IN THIS LOG IS INVISIBLE IN THE ARTIFACT. Run 51757134828's typedef arm wrote a
+          # header and no row; the gate below redded it correctly, and the file on disk still looked like a results file
+          # to anyone who checked whether it was there. This writes the refusal INTO the ledger - one row with the id
+          # GATE-REFUSAL and the verdict REFUSED, which is not one of the verdicts anything counts and not an id any
+          # script declares, so it cannot be read later as a row the script wrote. Exit 2 (no file) writes nothing:
+          # there is nothing to write into, and the branches below name that case.
+          python3 tools/qa/row_gate_refusal.py --results "$f" || true
           # TWO DIFFERENT EVENTS, TWO DIFFERENT SENTENCES, AND NEITHER ONE PASSES. "The script wrote no results" used to
           # be the only thing said, and it was said about a job whose emulator never booted either - run 49416639886
           # wrote no row because the system image download died, and a reader could not tell that from a script that
