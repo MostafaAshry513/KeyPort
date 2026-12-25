@@ -1,0 +1,40 @@
+package app.keyport.ide
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/**
+ * scopeFor() is the one place a file name becomes a language, and a missing extension there is invisible: the file
+ * opens, the status line says it has no grammar, and nothing else in the app is wrong. That is how .pyi, .pxd and .pyx
+ * opened as plain text - Python projects are full of stub files, and the table had a single extension for the language.
+ *
+ * These pin the whole table, not only the three that were added: the mapping is one line per language and a rewrite
+ * that drops a case would otherwise only show up as a grey file on a device.
+ */
+class SyntaxScopeForTest {
+    @Test fun pythonStubsAndCythonTakeThePythonGrammar() {
+        assertEquals("source.python", Syntax.scopeFor("types.pyi"))
+        assertEquals("source.python", Syntax.scopeFor("module.pxd"))
+        assertEquals("source.python", Syntax.scopeFor("module.pyx"))
+    }
+
+    @Test fun theExtensionIsMatchedRegardlessOfCase() {
+        assertEquals("source.python", Syntax.scopeFor("TYPES.PYI"))
+    }
+
+    @Test fun theLanguagesThatWereAlreadyMappedStillAre() {
+        assertEquals("source.python", Syntax.scopeFor("a.py"))
+        assertEquals("source.kotlin", Syntax.scopeFor("a.kt"))
+        assertEquals("source.java", Syntax.scopeFor("A.java"))
+        assertEquals("source.cpp", Syntax.scopeFor("a.hpp"))
+        assertEquals("source.yaml", Syntax.scopeFor("a.yml"))
+        assertEquals("source.dockerfile", Syntax.scopeFor("Dockerfile"))
+        assertEquals("source.toml", Syntax.scopeFor("Cargo.lock"))
+    }
+
+    @Test fun aFileWithNoLanguageStaysWithoutOne() {
+        assertNull("a file the table does not name must not be given a language", Syntax.scopeFor("notes.zzz"))
+        assertNull("a dotfile is a name, not an extension", Syntax.scopeFor(".gitignore"))
+    }
+}
