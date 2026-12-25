@@ -2255,6 +2255,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.terminalOwnsFocus = { focus == Focus.TERMINAL && term != null }
         ed.redirectText = { t -> if (focus == Focus.TERMINAL) term?.let { it.typeText(t); true } ?: false else false }
         ed.redirectKey = { ev -> if (focus == Focus.TERMINAL && ev.action == KeyEvent.ACTION_DOWN) term?.let { it.onKey(ev); true } ?: false else false }
+        // THE MARKDOWN PREVIEW CHORD FROM A SOFT KEYBOARD. Ctrl+Shift+V reaches dispatchKeyEvent from a hardware keyboard -
+        // measured on the box, "key eaten block=preview" - but a soft keyboard delivers it through the InputConnection,
+        // which hands anything with Ctrl to super, so the chord pasted instead of previewing. It is answered here exactly
+        // as the hardware path answers it, witness line and all, so a reader can tell arrival from refusal.
+        ed.imeChord = { ev ->
+            if (ev.keyCode == KeyEvent.KEYCODE_V && ev.isCtrlPressed && ev.isShiftPressed) {
+                keyRan("markdown.preview"); showPreview(); true
+            } else false
+        }
         FoldingLayout.install(ed)
             ed.foldableProvider = { paneRanges(ed) }
             ed.pausedLineProvider = { pausedLineHere() }
@@ -3037,7 +3046,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     KeyEvent.KEYCODE_L -> if (focus == Focus.EDITOR) { keyRan("edit.selectLine"); editOp { EditOps.selectLine(it) }; return true }
                     KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD -> { keyRan("view.zoomIn"); zoom(2f); return true }
                     KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> { keyRan("view.zoomOut"); zoom(-2f); return true }
-                    KeyEvent.KEYCODE_V -> if (shift && focus == Focus.EDITOR) { showPreview(); return true }
+                    KeyEvent.KEYCODE_V -> if (shift && focus == Focus.EDITOR) { keyRan("markdown.preview"); showPreview(); return true }
                     KeyEvent.KEYCODE_M -> if (shift) { openPalette(PalMode.PROBLEMS); return true }
                     KeyEvent.KEYCODE_G -> if (shift) { keyRan("git.status"); openPalette(PalMode.GIT); return true } else { keyRan("goto.line"); gotoText = ""; focus = Focus.GOTO; return true }
                     KeyEvent.KEYCODE_R -> if (shift && focus == Focus.EDITOR) { openPalette(PalMode.REMOTE); return true }

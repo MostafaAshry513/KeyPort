@@ -567,6 +567,17 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     var mcComposeReset: (() -> Unit)? = null
     var redirectKey: ((android.view.KeyEvent) -> Boolean)? = null
 
+    /**
+     * A ctrl chord a SOFT KEYBOARD delivered, offered to the host before it falls through.
+     *
+     * The InputConnection below handles DEL, ENTER, TAB and plain text, and hands anything carrying Ctrl to super - so a
+     * chord typed on an on-screen keyboard never reaches dispatchKeyEvent, and if it lands in the editor at all, Sora's
+     * own handler pastes because it ignores Shift. Ctrl+Shift+V is advertised as Markdown: Preview in the palette and the
+     * keymap, so the host gets the chance to answer it here. Returning true means the chord was ours and is consumed;
+     * false leaves every other ctrl chord exactly as it was.
+     */
+    var imeChord: ((android.view.KeyEvent) -> Boolean)? = null
+
     override fun onCreateInputConnection(attrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection? {
         val base = super.onCreateInputConnection(attrs) ?: return null
         return object : android.view.inputmethod.InputConnectionWrapper(base, true) {
@@ -651,6 +662,11 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                 (e.deviceId == android.view.KeyCharacterMap.VIRTUAL_KEYBOARD || (!e.isAltPressed && !e.isMetaPressed))
             override fun sendKeyEvent(event: android.view.KeyEvent): Boolean {
                 if (redirectKey?.invoke(event) == true) return true
+                // A CTRL CHORD FROM THE SOFT KEYBOARD IS THE HOST'S, not the view's: see imeChord. Down only, so the chord
+                // is answered once and its release is not typed as a letter.
+                if (active && event.action == android.view.KeyEvent.ACTION_DOWN && event.isCtrlPressed) {
+                    imeChord?.let { if (it(event)) return true }
+                }
                 if (active && event.action == android.view.KeyEvent.ACTION_DOWN) {
                     when (event.keyCode) {
                         android.view.KeyEvent.KEYCODE_DEL -> { mcPrev = ""; backspace(); return true }

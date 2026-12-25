@@ -433,6 +433,9 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
             "ctrl+o" to "file.open", "ctrl+w" to "tab.close", "ctrl+tab" to "tab.next",
             "ctrl+shift+tab" to "tab.prev", "ctrl+p" to "palette.files",
             "ctrl+shift+p" to "palette.commands", "ctrl+f" to "find.open", "ctrl+h" to "find.replace",
+            // advertised in the palette as Markdown: Preview and answered in dispatchKeyEvent and in the InputConnection:
+            // without this row the binding table and showKeyList disagreed about a chord the app implements
+            "ctrl+shift+v" to "markdown.preview",
             "ctrl+shift+f" to "search.project", "ctrl+g" to "goto.line", "ctrl+z" to "edit.undo", "ctrl+shift+z" to "edit.redo",
             "ctrl+y" to "edit.redo", "ctrl+x" to "edit.cut", "ctrl+c" to "edit.copy", "ctrl+v" to "edit.paste",
             "ctrl+a" to "edit.selectAll", "ctrl+d" to "edit.selectNext", "ctrl+l" to "edit.selectLine",
