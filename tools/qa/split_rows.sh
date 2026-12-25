@@ -8,6 +8,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn: the shared NO-SIGNAL emitter
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res/resm: the shared row writers
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
@@ -50,34 +52,6 @@ sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 # NO DOCUMENT, NO READING. FIXTURE-OPEN sets DOCW when the project never opened; the guard lives in the emitter so no row
 # below writes PASS or FAIL about a screen that never held a document (run 48455612919 SP15 PASSed on "0 Z nodes" with
 # nothing open). Same shape as precondition.inc.sh in the row scripts: one place, every caller.
-# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, AND A ROW THAT RECORDS A DEATH SAYS SO. The app-death checks below
-# run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
-# lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL
-# for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
-res() { # id feature ok evidence
-  if [ -n "${DOCW:-}" ]; then
-    echo "| $1 | $2 | MANUAL | NO-SIGNAL: no document was open in the fixture ($DOCW), so this row measured nothing; $4 |" >> "$OUT/results.md"; echo "$1 MANUAL NO-SIGNAL"; row_window_close; return
-  fi
-  local r=PASS; [ "$3" = 1 ] || r=FAIL
-  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
-}
-# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
-# see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
-resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
-  if [ -n "${DOCW:-}" ]; then
-    echo "| $1 | $2 | MANUAL | NO-SIGNAL: no document was open in the fixture ($DOCW), so this row measured nothing; $4 |" >> "$OUT/results.md"; echo "$1 MANUAL NO-SIGNAL"; row_window_close; return
-  fi
-  local r=MANUAL; if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
-}
-# resn is resm under a second name: same verdict column (MANUAL unless the app died or crashed);
-# the only difference is that the evidence is prefixed NO-SIGNAL. It is not a stronger or weaker row.
-resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 . "$(dirname "$0")/gitwrap_perf_pred.sh"   # the wrap/git perf verdicts, tested in gitwrap_perf_selftest.sh
 yn() { if "$@"; then echo 1; else echo 0; fi; }
 . "$(dirname "$0")/rt_mc_status_pred.sh"   # the RT-MC status-line verdict, tested in rt_mc_status_selftest.sh

@@ -19,6 +19,7 @@ APK=$1; OUT=${2:-dbg-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 MARK=/home/qa/dbgm; FIX=/home/qa/dbg.py
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res/resm: the shared row writers
 . "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the NO-SIGNAL emitter, capture-never-judge
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
@@ -65,30 +66,6 @@ stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
 stlnr() { local v=""; for i in 1 2 3; do v=$(stln "$1"); [ -n "$v" ] && break; sleep 1; done; echo "$v"; }
 alive() { $ADB shell pidof $PKG >/dev/null; }
 
-# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, AND A ROW THAT RECORDS A DEATH SAYS SO. The app-death checks below
-# run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
-# lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL
-# for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
-res() { # id feature ok evidence
-  local r=PASS; [ "$3" = 1 ] || r=FAIL
-  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif ADB get-state >/dev/null 2>&1; then
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  fi
-  # A ROW CANNOT STAND ON A FILE THIS RUN NEVER WROTE. The evidence cell is a literal this script writes, so without this
-  # the verdict below is a promise about a file nothing opened: measured on this tree, a local writer of this shape wrote
-  # PASS for a row citing gone.xml, gone.raw and gone.txt with none of the three on disk. The shared writer has applied
-  # this rule since 2026-12-13; this copy did not, which is the whole of the defect.
-  if ! row_evidence_missing "$4"; then
-    local measured=$r; [ "$r" = PASS ] && measured="PASS (a row cannot stand on a file that does not exist)"
-    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
-  fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
-}
-# resn IS NOT DEFINED HERE. lib/rows.inc.sh provides it, and it does what this body did and one thing more: it
-# writes the app's state at the row's end and any crash in the row's window into the evidence, which is the reading
-# this body left to the reader to infer. The verdict is unchanged - this file's rows were MANUAL on every path and
-# stay MANUAL - and the only difference on the four paths is that clause.
    # PRECONDITION: the row could not reach its subject; never a PASS, never a FAIL on the feature; row_window_close
 # THE FILE IS PROVEN OPEN BEFORE F9 IS JUDGED. Run 48313065421's dbg1-start picture shows only the Welcome tab: no dbg.py, so no F9 had
 # a line to land on and pdb never started, and DBG1/DBG2 reported FAIL for a window with no document in it. The tab strip is read
