@@ -154,12 +154,11 @@ data class Settings(
     val autosave: AutosaveMode = AutosaveMode.OFF,
     val linkAccess: String = "terminal",
     val autosaveDelayMs: Int = 1000,
-    val showWelcome: Boolean = true
-    /**
-     * F2 shows the rename plan and waits for a second Enter before writing anything. OFF BY DEFAULT: the flag-off path is
-     * the path that exists today, byte for byte, so this cannot change a build that does not ask for it. See lspRename for
-     * what the preview shows and what it does not prove.
-     */
+    val showWelcome: Boolean = true,
+    // F2 shows the rename plan and waits for a second Enter before writing anything. OFF BY DEFAULT: the flag-off path is the
+    // path that exists today, byte for byte, so this cannot change a build that does not ask for it. See lspRename for what
+    // the preview shows and what it does not prove. The comma above is load-bearing: showWelcome is the last parameter of
+    // this list, so inserting a parameter after it without one is a syntax error, which is how this line was found.
     val renamePreview: Boolean = false
 ) {
     companion object {
