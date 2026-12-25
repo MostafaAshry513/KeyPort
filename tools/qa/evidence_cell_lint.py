@@ -25,6 +25,19 @@ BASELINE
   listed and on a listed entry that no longer exists, so the list can only shrink. Keying on the row id rather than the
   line keeps an entry meaningful when the file moves around it.
 
+SHAPES CONSIDERED AND REFUSED, WITH THEIR POPULATIONS
+  Three widenings of this file were proposed and all three were refused on measurement before any of them shipped. They
+  are written down so nobody derives them again from first principles and arrives at the same place a week later:
+  - "the feature cell must carry a measurement" (a $ or a digit): 581 of 1440 row sites, 40%, across 67 files. Most are
+    legitimate - presence rows, rows whose number is in the status argument, rows whose subject is a frame.
+  - "the evidence cell must name a non-image artifact": 271 of 1466 sites, 18%, and the population is mostly the suite's
+    frame-judged rows (accept_rows.sh, diff_frames.sh) where the frame IS the subject.
+  - the conjunction of the two (no value in the feature text AND images-only evidence): 57 of 1466, 4%. Reading those 57
+    showed the same frame idiom, so the narrow number was not a narrow defect.
+  The hole all three aimed at is real - a FAIL whose ledger line a reader cannot check, which is how AB2 read on the
+  2026-12-23 run before that row was rewritten - but none of these shapes is the hole, and a lint that reds on the
+  suite's own idiom teaches people to ignore the lint. A future proposal should bring a population count with it.
+
 USAGE
   evidence_cell_lint.py [--root .] [--list] [--self-test]
 """
