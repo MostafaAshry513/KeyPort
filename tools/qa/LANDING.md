@@ -170,3 +170,37 @@ and fails later with nothing wrong with the tree: on 2026-12-23 `window_lint`'s 
 copies for "-8 or below" and three of its own cases failed, and `plain_copies_check`'s green cases had the same shape one
 layer down. The check to write into a new self-test: it states the day it judges from, and its fixture's start is relative
 to the day the test runs.
+
+## A do-not-touch list that no longer matches a decision is worse than no list
+
+The lanes keep their restricted files in the briefing each one is given, and a briefing is not a record anyone else can
+read: the restriction outlives the reason, and the next lane refuses a file on grounds that stopped being true. On
+2026-12-25 `lsp_rename_cross_rows.sh` was on QA's do-not-touch list while main was asking QA to convert it - the file had
+carried its own copy of the folder-picker sequence and no lane record named an owner, and the box measured the leg
+abstaining for exactly that reason.
+
+The decision, recorded here so the next reader has it: `lsp_rename_cross_rows.sh` moved to QA on 2026-12-25, decided by
+main, on the evidence that the leg carried its own picker sequence and no lane record named an owner. The restriction it
+lifted is not recorded anywhere this lane can read, and that is said rather than invented - if the reason was real, it is
+lost, which is the argument for writing the next one down here instead of in a briefing.
+
+The rule: when a file moves between lanes, the commit that does the work says who decided and why, and this section gets a
+line the same day. A list that only lives in somebody's instructions cannot be corrected by the person who finds it wrong.
+
+And the general form, because it is the part that outlives this one file: a restriction should name who decided it, when,
+and what would lift it. A restriction with no lifting condition is a rule that outlives its reason, and the next person to
+meet it cannot tell whether it still applies. These three legs were almost certainly restricted for a moment rather than
+as a policy - another lane was editing them at the time - and a lifting condition of "when that edit lands" would have
+released them the same week instead of holding a lane off a file for a month.
+
+## A row that runs but is in no gate entry is a red nobody is watching
+
+Measured on 2026-12-25: `f19_pair_rows.sh` and `run_f01_f22.sh` are dispatched by five workflows - qa-multi, qa-rows,
+qa-split, qa-emulator and the full gate - and neither is in `gate_entry.json`. A red in one of them is not an entry the
+fleet reads and not a row nobody runs: it is a job that fails where nothing is looking, which is worse than either,
+because the dispatch makes it look like coverage. The same question asked of a check that lives only in a workflow gives
+the same answer, and both are worth asking whenever a row's red would be news: who reads this when it fails?
+
+The rule: a row that can go red should be reachable by something that watches it - an entry, or a job whose failure is
+reported as one - and a row that is neither should say so where it is dispatched, rather than borrowing the look of a
+gate.
