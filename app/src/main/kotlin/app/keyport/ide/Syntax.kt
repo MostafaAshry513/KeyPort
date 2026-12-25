@@ -138,9 +138,19 @@ object Syntax {
         return extToScope.entries.firstOrNull { it.value == s }?.key ?: s.substringAfterLast('.')
     }
 
+    /** Shell scripts that are names rather than extensions. Lower case only: scopeFor compares the name as it arrives. */
+    private val SHELL_DOTFILES = setOf(
+        ".bashrc", ".bash_profile", ".bash_login", ".bash_logout", ".bash_aliases",
+        ".profile", ".zshrc", ".zshenv", ".zprofile", ".zlogin", ".kshrc",
+    )
+
     fun scopeFor(fileName: String): String? {
         if (fileName == "Dockerfile" || fileName == "Containerfile" || fileName.startsWith("Dockerfile.")) return "source.dockerfile"
         if (fileName == "Cargo.lock" || fileName == "Pipfile") return "source.toml"
+        // A SHELL SCRIPT IS OFTEN NAMELESS. A dotfile has no extension - extOf() says so in its own words - so .bashrc,
+        // .profile and .zshrc, which a reader edits far more often than runs, opened with no language while a .sh file
+        // next to them was coloured. These take the shell grammar by name, the same way Dockerfile and Cargo.lock do.
+        if (fileName in SHELL_DOTFILES) return "source.shell"
         val ext = fileName.substringAfterLast('.', "").lowercase()
         return extToScope[ext]
     }
