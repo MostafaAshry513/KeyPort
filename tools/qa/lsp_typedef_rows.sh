@@ -27,6 +27,37 @@
 
 ROWS="F14-TYPEDEF F14-TYPEDEF-CONTROL F14-TYPEDEF-ELSEWHERE"
 
+selftest() {
+  # A SELFTEST THAT NEEDS A DEVICE IS A SELFTEST NOBODY READS, and this leg had none at all: running it with --selftest
+  # used to run the row against a device that was not there. These cases drive the leg's own readers on a capture this
+  # test writes, in the app's real line shape - tag KeyPortLsp, caret0=L:C, counts inside detail= - so a reader that stops
+  # matching the app reds here in a second instead of on the next device run.
+  local bad=0 n=0
+  _case() { n=$((n+1)); if ! eval "$2"; then bad=$((bad+1)); echo "FAIL $1"; fi; }
+  local L='I/KeyPortLsp( 4242): op=typedef result=ok caret0=4:0 word=g uri=file:///x/td.py detail=at=1:7 n=3 files=2'
+  local T; T=$(mktemp -d)
+  printf '%s\n' "$L" > "$T/answer.txt"
+  printf '%s\n' 'I/KeyPort ( 4242): lsp.stage wrote path=/x bytes=1 dir=true' > "$T/stage.txt"
+  printf '%s\n' 'I/KeyPortLsp( 4242): op=typedef result=error caret0=4:0 word=g uri=file:///x/td.py detail=timeout after 15000 ms' > "$T/err.txt"
+  printf '%s\n' 'I/KeyPort ( 4242): keymap run=lsp.typedef' > "$T/none.txt"
+  : > "$T/empty.txt"
+  _case 'an answer line reads answer'      '[ "$(op_state typedef "$T/answer.txt")" = answer ]'
+  _case 'a staged capture with no answer line reads noanswer' '[ "$(op_state typedef "$T/stage.txt")" = noanswer ]'
+  _case 'an error line reads error'        '[ "$(op_state typedef "$T/err.txt")" = error ]'
+  _case 'a capture with neither reads nosend' '[ "$(op_state typedef "$T/none.txt")" = nosend ]'
+  _case 'an absent capture reads nocapture' '[ "$(op_state typedef "$T/missing.txt")" = nocapture ]'
+  _case 'an empty capture reads nocapture' '[ "$(op_state typedef "$T/empty.txt")" = nocapture ]'
+  _case 'the sentences tell the states apart' '[ "$(op_state_sentence nosend typedef)" != "$(op_state_sentence noanswer typedef)" ]'
+  _case 'the word= and at= patterns match the real line' 'printf "%s" "$L" | grep -q "word=g " && printf "%s" "$L" | grep -q "at=1:7"'
+  rm -rf "$T"
+  echo "lsp_typedef_rows.sh selftest: $((n-bad)) passed, $bad failed"
+  [ "$bad" = 0 ]
+}
+
+if [ "${1:-}" = --selftest ]; then
+  . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
+  selftest; exit $?
+fi
 APK=$1; OUT=${2:-lsp-typedef-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"

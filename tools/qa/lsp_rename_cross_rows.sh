@@ -50,6 +50,41 @@ want() {   # $1 id: 0 when this run measures it
 res_sel()  { want "$1" && res "$@"; }
 resn_sel() { want "$1" && resn "$@"; }
 
+selftest() {
+  # A SELFTEST THAT NEEDS A DEVICE IS A SELFTEST NOBODY READS, and this leg had none at all: running it with --selftest
+  # used to run the row against a device that was not there. These cases drive the leg's own readers on a capture this
+  # test writes, in the app's real line shape - tag KeyPortLsp, caret0=L:C, counts inside detail= - so a reader that stops
+  # matching the app reds here in a second instead of on the next device run.
+  local bad=0 n=0
+  _case() { n=$((n+1)); if ! eval "$2"; then bad=$((bad+1)); echo "FAIL $1"; fi; }
+  local L='I/KeyPortLsp( 4242): op=rename result=ok caret0=4:0 word=g uri=file:///x/td.py detail=at=1:7 n=3 files=2'
+  local T; T=$(mktemp -d)
+  printf '%s\n' "$L" > "$T/answer.txt"
+  printf '%s\n' 'I/KeyPort ( 4242): lsp.stage wrote path=/x bytes=1 dir=true' > "$T/stage.txt"
+  printf '%s\n' 'I/KeyPortLsp( 4242): op=rename result=error caret0=4:0 word=g uri=file:///x/td.py detail=timeout after 15000 ms' > "$T/err.txt"
+  printf '%s\n' 'I/KeyPort ( 4242): keymap run=lsp.rename' > "$T/none.txt"
+  : > "$T/empty.txt"
+  _case 'an answer line reads answer'      '[ "$(op_state rename "$T/answer.txt")" = answer ]'
+  _case 'a staged capture with no answer line reads noanswer' '[ "$(op_state rename "$T/stage.txt")" = noanswer ]'
+  _case 'an error line reads error'        '[ "$(op_state rename "$T/err.txt")" = error ]'
+  _case 'a capture with neither reads nosend' '[ "$(op_state rename "$T/none.txt")" = nosend ]'
+  _case 'an absent capture reads nocapture' '[ "$(op_state rename "$T/missing.txt")" = nocapture ]'
+  _case 'an empty capture reads nocapture' '[ "$(op_state rename "$T/empty.txt")" = nocapture ]'
+  _case 'the sentences tell the states apart' '[ "$(op_state_sentence nosend rename)" != "$(op_state_sentence noanswer rename)" ]'
+  _case 'op=rename and word_of read the real line' 'printf "%s" "$L" | grep -q "op=rename result=" && [ "$(word_of "$L")" = g ]'
+  rm -rf "$T"
+  echo "lsp_rename_cross_rows.sh selftest: $((n-bad)) passed, $bad failed"
+  [ "$bad" = 0 ]
+}
+# word_of IS A PURE READER and it is defined here, above the selftest that drives it and above every device step, so
+# the selftest can call it without a device and without a second definition of it.
+word_of() { printf '%s' "$1" | sed -n 's/.* word=\([^ ]*\).*/\1/p'; }   # tolerates anything after the word
+
+if [ "${1:-}" = --selftest ]; then
+  . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
+  selftest; exit $?
+fi
+
 APK=$1; OUT=${2:-lsp-rename-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -318,7 +353,9 @@ clear_hot() {   # $1 cell id, then the document names this cell opens
 # app had written: a rename that lands at 13 s under load was reported as "the app logged no rename at all", a red about
 # the instrument. A bare wait for 'op=rename result=' would be worse still, because every arm below renames something, so
 # the arm above satisfies it instantly and this row reads the previous rename's word as its own answer.
-word_of() { printf '%s' "$1" | sed -n 's/.* word=\([^ ]*\).*/\1/p'; }   # tolerates anything after the word
+
+# THE SELFTEST RUNS AFTER THE READERS IT DRIVES, not before: word_of() is defined here, and a dispatch above it made the
+# case that drives word_of fail with "command not found" - a selftest red about its own ordering rather than about a reader.
 # wait_new PATTERN WAS SECONDS: the last line matching PATTERN once the capture holds MORE than WAS of them, or non-zero
 # after SECONDS. The count is the whole point: it is what separates this arm's answer from the arm above it. The deadline is
 # computed on its own line, not inside `local`, because `local a=$1 b=$(( $(date +%s) + b ))` expands before `local` assigns
