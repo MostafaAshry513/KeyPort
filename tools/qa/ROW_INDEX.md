@@ -377,7 +377,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ENV-APP | lib/env_precondition.inc.sh | 108 | asserting | - | - | - |
 | ENV-KVM | lib/env_precondition.inc.sh | 73 | asserting | - | - | - |
 | ENV-SSHD | lib/env_precondition.inc.sh | 178 | asserting | - | - | - |
-| ERR-SHOWN | term_pane_facts.sh | 244 | asserting | - | - | F06 |
+| ERR-SHOWN | term_pane_facts.sh | 242 | asserting | - | - | F06 |
 | EXTERNAL-CHANGE | bigfile_rows.sh | 563 | asserting | - | - | R01a |
 | F01-CLEAN-START | run_f01_f22.sh | 849 | manual | - | FRESH_RC | F01 |
 | F01-CLEAN-START | run_f01_f22.sh | 851 | asserting | - | FRESH_RC (proximity) | F01 |
@@ -680,10 +680,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | FO-OPEN | folder_open_rows.sh | 333 | asserting | - | WELCOME_LEFT | F03 |
 | FO-OPEN | folder_open_rows.sh | 353 | manual | - | - | F03 |
 | FO-OPEN-CTL | folder_open_rows.sh | 367 | control | - | - | F03 |
-| FOCUSCTL | r06_focus_rows.sh | 164 | control | - | FOCUS_OFF | - |
-| FOLD-OPEN-PROBE | fold_open_probe.sh | 84 | manual | - | AFG | - |
-| FOLD-OPEN-PROBE | fold_open_probe.sh | 90 | asserting | - | AFG | - |
-| FOLD-OPEN-PROBE | fold_open_probe.sh | 91 | asserting | - | AFG | - |
+| FOCUSCTL | r06_focus_rows.sh | 161 | control | - | FOCUS_OFF | - |
+| FOLD-OPEN-PROBE | fold_open_probe.sh | 81 | manual | - | AFG | - |
+| FOLD-OPEN-PROBE | fold_open_probe.sh | 87 | asserting | - | AFG | - |
+| FOLD-OPEN-PROBE | fold_open_probe.sh | 88 | asserting | - | AFG | - |
 | FOLD-SCROLL | fold_mc_rows.sh | 263 | manual | - | - | - |
 | FOLD0 | fold_rows.sh | 245 | asserting | - | AFG (proximity) | R13 |
 | FOLD1 | fold_rows.sh | 252 | asserting | - | AFG (proximity) | R13 |
@@ -966,7 +966,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | LINK7 | qa_touch.sh | 1093 | asserting | - | - | F24 |
 | LINK8 | qa_touch.sh | 1026 | asserting | - | - | F24 |
 | LINK9 | qa_touch.sh | 1032 | asserting | - | - | F24 |
-| LS-SHOWN | term_pane_facts.sh | 232 | asserting | - | - | F06 |
+| LS-SHOWN | term_pane_facts.sh | 230 | asserting | - | - | F06 |
 | MA01 | maestro/run_maestro.sh | 115 | asserting | - | - | F01 |
 | MA02 | maestro/run_maestro.sh | 123 | asserting | - | - | F06 |
 | MA03 | maestro/run_maestro.sh | 130 | asserting | - | - | F06 |
@@ -1052,13 +1052,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PALETTE-ROUTE | r11a_hunk_rows.sh | 459 | asserting | - | - | R11 |
 | PALETTE-STAGE | r11a_hunk_rows.sh | 467 | asserting | - | - | R11 |
 | PALETTE-STAGE | r11a_hunk_rows.sh | 525 | manual | - | - | R11 |
-| PALRAIL-CTRL | pal_rail_rows.sh | 164 | control | - | S1 | - |
-| PALRAIL-ESC | pal_rail_rows.sh | 194 | manual | - | - | - |
-| PALRAIL-ESC | pal_rail_rows.sh | 205 | asserting | - | S1 | - |
-| PALRAIL-IME411 | pal_rail_rows.sh | 235 | manual | - | W0 | - |
+| PALRAIL-CTRL | pal_rail_rows.sh | 160 | control | - | S1 | - |
+| PALRAIL-ESC | pal_rail_rows.sh | 190 | manual | - | - | - |
+| PALRAIL-ESC | pal_rail_rows.sh | 201 | asserting | - | S1 | - |
+| PALRAIL-IME411 | pal_rail_rows.sh | 231 | manual | - | W0 | - |
+| PALRAIL-IME411 | pal_rail_rows.sh | 233 | asserting | - | N0 | - |
 | PALRAIL-IME411 | pal_rail_rows.sh | 237 | asserting | - | N0 | - |
-| PALRAIL-IME411 | pal_rail_rows.sh | 241 | asserting | - | N0 | - |
-| PALRAIL-IME411 | pal_rail_rows.sh | 244 | asserting | - | N0 | - |
+| PALRAIL-IME411 | pal_rail_rows.sh | 240 | asserting | - | N0 | - |
 | PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 335 | manual | - | - | R11 |
 | PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 358 | manual | - | - | R11 |
 | PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 361 | asserting | - | - | R11 |
@@ -1305,8 +1305,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R06-CURSOR | caret_rows.sh | 934 | asserting | - | - | R06 |
 | R06-CURSOR | caret_rows.sh | 936 | asserting | - | - | R06 |
 | R06-CURSOR-CTL | caret_rows.sh | 938 | control | - | - | R06 |
-| R06-FOCUS | r06_focus_rows.sh | 156 | manual | - | - | - |
-| R06-FOCUS | r06_focus_rows.sh | 159 | asserting | - | - | - |
+| R06-FOCUS | r06_focus_rows.sh | 153 | manual | - | - | - |
+| R06-FOCUS | r06_focus_rows.sh | 156 | asserting | - | - | - |
 | R06-RESET-CTL | caret_rows.sh | 899 | control | - | EDZ (proximity; the row reads ANRROW) | R06 |
 | R06-ROTATE | caret_rows.sh | 1041 | manual | - | - | R06 |
 | R06-ROTATE | caret_rows.sh | 1043 | manual | - | - | R06 |
@@ -1627,8 +1627,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SPLIT-FOLD-14 | split_rows.sh | 194 | asserting | - | - | R13 |
 | SPLIT-FOLD-15 | split_rows.sh | 198 | asserting | - | - | R13 |
 | SUB-BACK | subfolder_back_to_root.sh | 255 | asserting | - | - | R18 |
-| SUB-OPEN | subfolder_switch.sh | 238 | asserting | - | - | R18 |
-| SUB-SWITCH | subfolder_switch.sh | 260 | asserting | - | - | R18 |
+| SUB-OPEN | subfolder_switch.sh | 230 | asserting | - | - | R18 |
+| SUB-SWITCH | subfolder_switch.sh | 252 | asserting | - | - | R18 |
 | SYMBOL-CTRL | symbol_rows.sh | 221 | manual | - | - | F03 |
 | SYMBOL-CTRL | symbol_rows.sh | 232 | manual | - | TABFO (proximity) | F03 |
 | SYMBOL-CTRL | symbol_rows.sh | 248 | manual | - | TABFO (proximity) | F03 |
@@ -1672,10 +1672,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TABS-NINTH | run_f01_f22.sh | 2440 | manual | - | P5 | F01 |
 | TABS-NINTH | run_f01_f22.sh | 2440 | asserting | - | P5 | F01 |
 | TABX1 | qa_touch.sh | 579 | asserting | - | - | F06 |
-| TEP-ACCESS | terminal_exec_probe.sh | 241 | asserting | - | - | F06 |
-| TEP-CWD-ROOT | terminal_exec_probe.sh | 254 | asserting | - | - | F06 |
-| TEP-CWD-SUB | terminal_exec_probe.sh | 300 | asserting | - | - | F06 |
-| TEP-WITNESS | terminal_exec_probe.sh | 230 | asserting | - | - | F06 |
+| TEP-ACCESS | terminal_exec_probe.sh | 239 | asserting | - | - | F06 |
+| TEP-CWD-ROOT | terminal_exec_probe.sh | 252 | asserting | - | - | F06 |
+| TEP-CWD-SUB | terminal_exec_probe.sh | 298 | asserting | - | - | F06 |
+| TEP-WITNESS | terminal_exec_probe.sh | 228 | asserting | - | - | F06 |
 | TERM-BAND-DEBUGKEY | term_band_rows.sh | 144 | asserting | - | - | F06c |
 | TERM-BAND-DEBUGKEY | term_band_rows.sh | 146 | asserting | - | - | F06c |
 | TERM-BAND-DEBUGKEY-FULL | term_band_rows.sh | 238 | manual | - | FULLF | F06c |
@@ -1773,9 +1773,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TSS-PRE | ts_settings_popup.sh | 114 | asserting | - | - | - |
 | TSS-WARMUP | ts_settings_popup.sh | 129 | asserting | - | - | - |
 | TSS-WARMUP | ts_settings_popup.sh | 192 | asserting | - | - | - |
-| TSW-AFTER | terminal_switch_control.sh | 170 | asserting | - | - | F06 |
-| TSW-BEFORE | terminal_switch_control.sh | 141 | asserting | - | - | F06 |
-| TSW-SWITCH | terminal_switch_control.sh | 157 | asserting | - | - | F06 |
+| TSW-AFTER | terminal_switch_control.sh | 168 | asserting | - | - | F06 |
+| TSW-BEFORE | terminal_switch_control.sh | 139 | asserting | - | - | F06 |
+| TSW-SWITCH | terminal_switch_control.sh | 155 | asserting | - | - | F06 |
 | TT0 | qa_touch.sh | 635 | asserting | - | - | F06 |
 | TT1 | qa_touch.sh | 638 | asserting | - | B1 | F06 |
 | TT1b | qa_touch.sh | 650 | manual | - | B1 (proximity) | F06 |
