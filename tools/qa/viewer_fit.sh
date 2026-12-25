@@ -36,7 +36,11 @@ tap_text() {
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
+# A NODE'S TEXT CAN HOLD A '>'. `<node [^>]*>` stops at the first one, which is how a pane whose description carries a
+# shell redirect parsed as if it carried nothing - the shape lib/text_attrs.inc.sh exists to read. The quoted-attribute
+# form below steps over a quoted value instead of stopping inside it.
+NODE = re.compile(r'<node (?:[^>"\']|"[^"]*"|\'[^\']*\')*>')
+for m in NODE.finditer(x):
     n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
         a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
