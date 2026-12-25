@@ -28,7 +28,7 @@ on:
         # EVERY GROUP IN THE PREP TABLE IS LISTED HERE. A choice input rejects a value it does not list, so a group the
         # table knows and this list does not is a group no dispatch can name - the same unreachable-script shape wf_lint
         # exists to catch, one layer out. The two lists are one edit.
-        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'r07', 'replace', 'rename', 'highlight', 'typedef', 'problems', 'symbols', 'parsenotice', 'files', 'cert', 'cert2', 'term', 'termb', 'probe', 'picker', 'persist', 'bigfile', 'remote', 'rotate', 'anrcell', 'docintent', 'f5', 'keymap', 'clobber']
+        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'r07', 'replace', 'rename', 'refs', 'highlight', 'typedef', 'problems', 'symbols', 'parsenotice', 'files', 'cert', 'cert2', 'term', 'termb', 'probe', 'picker', 'persist', 'bigfile', 'remote', 'rotate', 'anrcell', 'docintent', 'f5', 'keymap', 'clobber']
       scripts:
         description: Space-separated QA scripts under tools/qa, each runs in its own parallel job (max 4); ignored when group is not none
         required: true
@@ -325,6 +325,9 @@ jobs:
               # F14's cross-file rename rows. python_lsp_rows.sh's PY4 owns the open file's own rename, but it cannot
               # see the files the server answered for as well - the half the app used to throw away - and it has no
               # row filter, so these two read lib.py, app.py and other.py off the device in their own job.
+              # F14's find-references rows: the same fixture shape the rename group uses (app.py calling into lib.py),
+              # and the same reason for a group of its own - the answer names two files, which no single-file row can read.
+              'refs': ['lsp_refs_rows.sh'],
               'rename': ['lsp_rename_cross_rows.sh'],
               # PROBLEM-NEXT / PROBLEM-NEXT-WRAP / PROBLEM-NONE ride with the rename group: they need an open .py and a
               # live language server, which is exactly what this group's fixture already brings up, and the rename rows
