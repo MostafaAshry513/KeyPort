@@ -48,6 +48,7 @@ alive() { adb shell pidof "$PKG" >/dev/null 2>&1 || { sleep 2; adb shell pidof "
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/storage.inc.sh"   # the all-files grant the picker needs
 . "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"   # text_attrs_tap()/text_attrs_bounds(): the node readers
+. "$(cd "$(dirname "$0")" && pwd)/lib/ed_end.inc.sh"   # ed_end_read/ed_end_ok: did the editor node carry the end of the document
 . "$(cd "$(dirname "$0")" && pwd)/lib/rows.inc.sh"   # resn(): NO-SIGNAL with its cause named, for a row that measured nothing
 
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
@@ -106,6 +107,17 @@ open_fixture() {
 want_open
 OPENED=0; open_fixture && OPENED=1
 shot md-task-editor
+
+# A ZERO FROM THE EDITOR NODE IS A READING ONLY WHEN THE EDITOR RENDERED THE END OF THE DOCUMENT: lib/ed_end.inc.sh
+# reads the node and decides, and its self-test shows it refusing a prefix cut, so this is an instrument and not a
+# promise. This fixture is nine lines, the longest of the four markdown scripts, which makes it the one where a short
+# render would silently shorten the marker count below.
+ED_LAST=$(tail -1 "$OUT/tasks.md" 2>/dev/null)
+ED_READ=$(ed_end_read "$OUT/ed.xml")
+ED_LEN=0; ED_TAIL=''
+IFS=$'\t' read -r ED_LEN ED_TAIL <<< "$ED_READ"
+ED_OK=0; ed_end_ok "$OUT/ed.xml" "$ED_LAST" && ED_OK=1
+res MD-TASK-EDITOR-TEXT "the editor node in this dump carries the end of the fixture, so a marker count taken from it is a reading: its text ends with the fixture's last line ('$ED_LAST'), and it carried $ED_LEN characters whose last line is '$ED_TAIL'. A dump whose editor node stops short cannot tell a marker that is absent from a line that was never rendered, and the count below would be short for a reason that is not the product" $ED_OK "editor node: $ED_LEN chars, last line '$ED_TAIL'; fixture last line: '$ED_LAST'; see md-task-editor.png"
 # THE CONTROL: the editor is showing the raw markdown, so the literals ARE there. Counted as occurrences, because a
 # uiautomator dump is one line and `grep -c` on it can only ever say 0 or 1.
 # AND WHERE IT IS, NOT WHERE ITS NODE IS. The editor exposes its whole buffer as one text node, so
@@ -118,7 +130,7 @@ x = open(sys.argv[1], errors='ignore').read()
 print(sum(len(re.findall(r'\[[ xX]\]', html.unescape(m))) for m in re.findall(r' text="([^"]*)"', x)))
 PYL
 )
-res MD-TASK-OPEN "the fixture is on screen in the editor before either row below reads anything: after the tree route the editor dump carries its text ($LIT_ED literal markers, expect 2 or more). This is the precondition run 50672212786 was missing - without it BOX and NEST report on a screen the fixture was never on" $([ "$OPENED" = 1 ] && [ "$LIT_ED" -ge 2 ] 2>/dev/null && echo 1 || echo 0) "see md-task-editor.png"
+res MD-TASK-OPEN "the fixture is on screen in the editor before either row below reads anything: after the tree route the editor dump carries its text ($LIT_ED literal markers, expect 2 or more; the editor node read $ED_LEN characters and ended '$ED_TAIL', see MD-TASK-EDITOR-TEXT). This is the precondition run 50672212786 was missing - without it BOX and NEST report on a screen the fixture was never on" $([ "$OPENED" = 1 ] && [ "$LIT_ED" -ge 2 ] 2>/dev/null && echo 1 || echo 0) "see md-task-editor.png"
 
 cshift v; sleep 5; shot md-task; texts md-task >/dev/null
 BOX=$(grep -o 'text="☐' "$OUT/md-task.xml" | wc -l)
