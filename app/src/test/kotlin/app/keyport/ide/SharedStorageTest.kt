@@ -45,6 +45,13 @@ class SharedStorageTest {
         assertNull(SharedStorage.rootFor(null, null))
     }
 
+    @Test fun theJediPathIsTheRealOneOrTheNameItWasGiven() {
+        val doc = "content://com.android.externalstorage.documents/document/primary%3ADownload%2Fproj%2Fsub%2Fsp.py"
+        assertEquals("/storage/emulated/0/Download/proj/sub/sp.py", SharedStorage.pathFor(doc, "sp.py"))
+        assertEquals("sp.py", SharedStorage.pathFor("content://com.google.android.apps.docs.storage/document/abc", "sp.py"))
+        assertEquals("sp.py", SharedStorage.pathFor(null, "sp.py"))
+    }
+
     @Test fun aPathThatClimbsOutOfTheVolumeIsRefused() {
         assertNull(SharedStorage.pathOf("content://com.android.externalstorage.documents/document/primary%3A..%2F..%2Fdata%2Fsecret"))
     }

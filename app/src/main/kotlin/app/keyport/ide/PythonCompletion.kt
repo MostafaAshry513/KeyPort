@@ -43,7 +43,15 @@ class PythonLanguage(
     private val filePath: String?,
     /** The folder the file lives in, so jedi can resolve a sibling module: see completer.complete. */
     private val projectRoot: String? = null,
+    /**
+     * The real path of the file, so jedi resolves imports from the folder the file is actually in. The root above covers
+     * a module at the project root; this covers a module beside the file in a subfolder, which the root does not.
+     */
+    private val jediPath: String? = null,
 ) : Language by base {
+
+    /** What jedi is told the file is: its real path when the app can name one, else the tab's name, as before. */
+    private val pathForJedi: String? get() = jediPath ?: filePath
 
     private companion object {
         const val MAX_SOURCE = 500_000
@@ -81,7 +89,7 @@ class PythonLanguage(
             // jedi re-parses the whole file on every keystroke: cap what we send.
             val source = if (full.length > MAX_SOURCE) full.substring(0, MAX_SOURCE) else full
             val col = full.codePointCount(ls, end)
-            val result = m.callAttr("complete", source, position.line + 1, col, filePath, false, projectRoot)
+            val result = m.callAttr("complete", source, position.line + 1, col, pathForJedi, false, projectRoot)
             var items = result.asList().map { it.asList() }
             log("jedi items=${items.size} prefix='$prefix' ms=${(System.nanoTime() - t0) / 1_000_000}")
             // A SKIPPED LETTER IS NOT A MISSING NAME. jedi matches a prefix, so "os.pth" answers nothing for a "path"
@@ -91,7 +99,7 @@ class PythonLanguage(
             // why the floor is two characters and not one.
             if (items.isEmpty() && prefix.length >= 2) {
                 val fuzzy = runCatching {
-                    m.callAttr("complete", source, position.line + 1, col, filePath, true, projectRoot).asList().map { it.asList() }
+                    m.callAttr("complete", source, position.line + 1, col, pathForJedi, true, projectRoot).asList().map { it.asList() }
                 }.getOrElse {
                     log("jedi fuzzy-failed:${it.javaClass.simpleName} message='${it.message?.take(160)}' prefix='$prefix'")
                     emptyList()

@@ -4660,6 +4660,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      */
     private fun jediRootFor(doc: Doc): String? = SharedStorage.rootFor(projectFsPath(), doc.uri?.toString())
 
+    /** The real path jedi is told the file is, for the same two questions. The tab's name when nothing else is known. */
+    private fun jediPathFor(doc: Doc): String? = SharedStorage.pathFor(doc.uri?.toString(), doc.name)
+
     private fun editorLanguage(doc: Doc): io.github.rosemoe.sora.lang.Language {
         // THE DOCUMENT'S NAME GOES WITH THE SCOPE. A language is chosen from the scope, but the snippet pack is chosen
         // from the file's extension, and this call passed only the scope - so Syntax.language's wrapper test was
@@ -4674,7 +4677,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             // environment's sys.path, and a tab NAME has neither: the open workspace's root when there is one, else the
             // file's own folder, else nothing - and nothing is what it had before, so an unknown root changes no
             // behaviour.
-            lang = Syntax.language(doc.scope, filePath, pythonRoot = jediRootFor(doc))
+            // THE REAL PATH GOES WITH THE FILE, and it is not the same thing as the root above: the root resolves a
+            // module at the project root, the path resolves a module beside the file in a subfolder, and each answers ''
+            // where the other works (measured on jedi 0.19.2 - see SharedStorage.pathFor).
+            lang = Syntax.language(doc.scope, filePath, pythonRoot = jediRootFor(doc), jediPath = jediPathFor(doc))
         } else {
             val uri = lspUri(doc)
             // Passive clientFor everywhere on the completion path: no error toasts and no retry-storm per keystroke.
@@ -4823,7 +4829,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                         // "" and the bar looked like "not inside a call". Measured on jedi 0.19.2: the same buffer at the
                         // same position answers 0 signatures without the root and greet(name, punct="!") with it.
                         val jsig = runCatching {
-                            PythonRuntime.module?.callAttr("signature", text, line + 1, col, doc.name, jediRootFor(doc))?.toString()
+                            PythonRuntime.module?.callAttr("signature", text, line + 1, col, jediPathFor(doc), jediRootFor(doc))?.toString()
                         }.getOrNull().orEmpty()
                         android.util.Log.i("KeyPort", "sig: jedi fallback sigs='${jsig.take(120)}'")
                         runOnUiThread {

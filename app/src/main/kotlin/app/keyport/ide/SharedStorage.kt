@@ -49,6 +49,21 @@ object SharedStorage {
     fun rootFor(workspaceRoot: String?, uri: String?): String? =
         workspaceRoot ?: folderOf(uri)
 
+    /**
+     * The path to hand jedi for a document: the real path when the document has one, else the name it was given.
+     *
+     * THE ROOT IS NOT THIS. jedi resolves `import x` from the file's own directory AND from the project it is told
+     * about, and the two cover different cases: with the workspace root alone, a module in the file's own folder (a
+     * subfolder of the project) answers nothing - measured on jedi 0.19.2, `import helper` from ws/sub/caller.py with
+     * root=ws answers '' while the same call with path=ws/sub/caller.py answers helper(a, b=2); and with the real path
+     * alone, a module at the workspace root answers '' while root=ws answers it. Both are needed, so this is the other
+     * half rather than a replacement for rootFor.
+     *
+     * An untitled tab, or a document from a provider whose ids this cannot map, falls back to the name it was given -
+     * which is what jedi was told before this existed, so an unknown document behaves exactly as it did.
+     */
+    fun pathFor(uri: String?, name: String?): String? = pathOf(uri) ?: name
+
     /** %3A and %2F are how a document id travels inside a URI; every other escape is left as it arrives. */
     private fun decode(s: String): String? = runCatching {
         s.replace("%3A", ":", ignoreCase = true).replace("%2F", "/", ignoreCase = true)

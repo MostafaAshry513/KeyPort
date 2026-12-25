@@ -225,7 +225,7 @@ object Syntax {
         else -> extOf(fileName).let { if (it.isEmpty()) "Plain text" else "Plain text, no grammar for .$it" }
     }
 
-    fun language(scope: String?, filePath: String? = null, remoteClient: (() -> LspClient?)? = null, remoteUri: String? = null, remoteSync: ((String) -> Unit)? = null, pythonRoot: String? = null): Language {
+    fun language(scope: String?, filePath: String? = null, remoteClient: (() -> LspClient?)? = null, remoteUri: String? = null, remoteSync: ((String) -> Unit)? = null, pythonRoot: String? = null, jediPath: String? = null): Language {
         if (scope == null) return EmptyLanguage()
         // NOT READY IS NOT "NO GRAMMAR": the indexes are still loading on their thread. Plain text until they are in;
         // onReady re-applies the language to every open editor, and only then can "not found" be a true statement.
@@ -240,7 +240,7 @@ object Syntax {
             throw t
         }
         log("tm: $scope -> resolved")
-        if (scope == "source.python") return PythonLanguage(base, filePath, pythonRoot)
+        if (scope == "source.python") return PythonLanguage(base, filePath, pythonRoot, jediPath)
         if (remoteClient != null && remoteUri != null && remoteSync != null && RemoteLangs.forScope(scope) != null) return RemoteCompletionLanguage(base, remoteClient, remoteUri, remoteSync)
         // THE SNIPPET PACKS REACH THIS PATH NOW. Only the jedi and tsserver paths published them, so a kotlin, go, rust,
         // java, c, shell, sql, dockerfile or javascript file had a popup that offered identifiers and never a snippet.
