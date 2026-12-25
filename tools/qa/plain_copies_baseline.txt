@@ -13,21 +13,15 @@
 # would drop a behaviour rather than a duplicate: picker_cell, cell, nosig, precondition_unmet and precondition_row were
 # all found that way by copy_deletion_check.py, two of them after they had already been converted and pushed once.
 #
-bracket_rows.sh                 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 diff_frames.sh                  1  # NOT a copy: its res() calls cell(), which nothing in the library reaches - Allowance until 2027-06-30
 f19_pair_rows.sh                3  # NOT a copy: its res() calls picker_cell(), which nothing in the library reaches - Allowance until 2027-06-30
 fold_mc_rows.sh                 2  # NOT a copy of the emitter: its res() hands the row to this script's own precondition_row() - Allowance until 2027-06-30
-gap_rows.sh                     1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-gate_walk.sh                    1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 host_gate_selftest.sh           1  # NOT convertible: its res() is a FIXTURE the test defines to exercise the emitter - Allowance until 2027-06-30
-land_keyboard_flow.sh           1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 maestro/run_maestro.sh          2  # NOT a copy: res() and resm() append the picker cell when PICKER_USED is set, and the library has no picker_cell - Allowance until 2027-06-30
-merged_flip_rows.sh             1  # deliberately untouched: moving resn out would move the hashes its gate entry certifies - Allowance until 2027-06-30
-pal_rail_rows.sh                1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 persist_rows.sh                 1  # NOT a copy of the emitter: its resn() hands the row to this script's own precondition_row() - Allowance until 2027-06-30
 pty_rows.sh                     1  # NOT convertible yet: it carries a gate entry whose script_sha256 is checked against this file - Allowance until 2027-06-30
 python_lsp_rows.sh              1  # NOT a copy: its res() calls nosig() and picker_cell(), which nothing in the library reaches - Allowance until 2027-06-30
-qa_touch.sh                     1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
+qa_touch.sh                     1  # NOT a copy: its resn hands the row to its own precondition_row() and gates on app_guard() rather than alive(), and the library's resn reaches neither - converting it would delete a precondition path, not a duplicate - Allowance until 2027-06-30
 r06_focus_rows.sh               2  # NOT a copy: its res() and resn() call picker_cell(), which nothing in the library reaches - Allowance until 2027-06-30
 restore_enc_rows.sh             3  # NOT a copy: its res(), resm() and resn() call picker_cell(), which nothing in the library reaches - Allowance until 2027-06-30
 row_window_selftest.sh          1  # NOT convertible: its res() is a FIXTURE the test defines to exercise the emitter - Allowance until 2027-06-30

@@ -29,6 +29,7 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 . "$(dirname "$0")/lib/anr.inc.sh"
 . "$(dirname "$0")/lib/ready.inc.sh"          # fresh(): the cold start, and it can fail
 . "$(dirname "$0")/lib/row_cells.inc.sh"      # res/resm, flattened cells, and the row window
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn: the shared NO-SIGNAL emitter
 . "$(dirname "$0")/lib/text_attrs.inc.sh"     # the one reader of text vs content-desc
 . "$(dirname "$0")/lib/type_verified.inc.sh"  # tv_type: the typed line is read back before Enter
 . "$(dirname "$0")/lib/term_verified.inc.sh"  # vline/pane_state: the terminal's own input line and pane
@@ -62,12 +63,6 @@ tapt() { return 1; }
 frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
-resn() { # id feature why : NO-SIGNAL, the same emitter gate_walk carries (MANUAL unless the app died or crashed "${ROWLOG:-}")
-  local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL
-  row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
-  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close
-}
 
 # EVERY ROW THIS SCRIPT DECLARES. A session that stops at stage 2 must still write a row for stages 3 and 4, saying it did
 # not measure them: a ledger that shrinks reads as "nothing to report" and hides the stop. ROWS is the declaration the

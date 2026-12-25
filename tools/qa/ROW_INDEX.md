@@ -33,8 +33,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-CLEAN | accept_rows.sh | 138 | asserting | - | - | R02 |
 | ACCEPT-ESC | accept_rows.sh | 160 | asserting | - | - | R02 |
 | ACCEPT-ESC-CLOSED | accept_rows.sh | 169 | asserting | - | - | R02 |
-| ACCEPT-ESC-FLIP | merged_flip_rows.sh | 114 | asserting | - | - | R02 |
-| ACCEPT-ESC-TAP | merged_flip_rows.sh | 486 | asserting | - | FM1 | R02 |
+| ACCEPT-ESC-FLIP | merged_flip_rows.sh | 113 | asserting | - | - | R02 |
+| ACCEPT-ESC-TAP | merged_flip_rows.sh | 485 | asserting | - | FM1 | R02 |
 | ACCEPT-FILE | accept_rows.sh | 254 | asserting | - | - | R02 |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 260 | asserting | - | - | R02 |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 262 | manual | - | - | R02 |
@@ -62,8 +62,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-NEG | completion_ime_rows.sh | 208 | asserting | - | POPUP_OK (proximity) | F05 |
 | ACCEPT-POPUP-ITEMS | completion_ime_rows.sh | 161 | asserting | - | - | R02 |
 | ACCEPT-POPUP-ITEMS | completion_ime_rows.sh | 163 | manual | - | - | R02 |
-| ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 142 | asserting | - | - | R02 |
-| ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 144 | manual | - | - | R02 |
+| ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 141 | asserting | - | - | R02 |
+| ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 143 | manual | - | - | R02 |
 | ACCEPT-PY | accept_rows.sh | 321 | manual | - | AFG (proximity) | F05 |
 | ACCEPT-PY | accept_rows.sh | 337 | manual | - | PYL2 (proximity) | F05 |
 | ACCEPT-PY | accept_rows.sh | 339 | asserting | - | PYL2 (proximity) | F05 |
@@ -74,9 +74,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-PY-OK | accept_rows.sh | 322 | manual | - | AFG (proximity) | F05 |
 | ACCEPT-PY-OK | accept_rows.sh | 354 | manual | - | PYK2 (proximity) | F05 |
 | ACCEPT-PY-OK | accept_rows.sh | 356 | asserting | - | PYK2 (proximity) | F05 |
-| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 154 | manual | - | POPUP_OK | R02 |
-| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 156 | manual | - | POPUP_OK (proximity) | R02 |
-| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 158 | asserting | - | POPUP_OK (proximity) | R02 |
+| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 153 | manual | - | POPUP_OK | R02 |
+| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 155 | manual | - | POPUP_OK (proximity) | R02 |
+| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 157 | asserting | - | POPUP_OK (proximity) | R02 |
 | ACCEPT-PY-PUBLISHED | completion_ime_rows.sh | 391 | manual | - | - | R02 |
 | ACCEPT-PY-PUBLISHED | completion_ime_rows.sh | 393 | asserting | - | PY_J | R02 |
 | ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 464 | asserting | - | PYT_KP | R02 |
@@ -93,9 +93,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-PY-Z | accept_rows.sh | 367 | manual | - | PYK2 (proximity) | F05 |
 | ACCEPT-PY-Z | accept_rows.sh | 369 | asserting | - | PYK2 (proximity) | F05 |
 | ACCEPT-RESTART | accept_rows.sh | 151 | asserting | - | - | R02 |
-| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 392 | asserting | - | RP_POS_AFTER | R02 |
-| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 397 | manual | - | RP_POS_AFTER (proximity) | R02 |
-| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 478 | asserting | - | FM1 | R02 |
+| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 391 | asserting | - | RP_POS_AFTER | R02 |
+| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 396 | manual | - | RP_POS_AFTER (proximity) | R02 |
+| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 477 | asserting | - | FM1 | R02 |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 273 | manual | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 275 | asserting | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 248 | manual | - | - | F17b |
@@ -103,13 +103,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 261 | manual | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 263 | asserting | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-TS | ts_settings_popup.sh | 119 | asserting | - | - | - |
-| ACCEPT-SIDE-BELOW | merged_flip_rows.sh | 184 | asserting | - | - | R02 |
-| ACCEPT-SIDE-RIGHT | merged_flip_rows.sh | 204 | asserting | - | - | R02 |
-| ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 321 | asserting | - | FLOORPX | R02 |
-| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 385 | asserting | - | TALLIDX (proximity) | R02 |
-| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 387 | manual | - | TALLIDX (proximity) | R02 |
+| ACCEPT-SIDE-BELOW | merged_flip_rows.sh | 183 | asserting | - | - | R02 |
+| ACCEPT-SIDE-RIGHT | merged_flip_rows.sh | 203 | asserting | - | - | R02 |
+| ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 320 | asserting | - | FLOORPX | R02 |
+| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 384 | asserting | - | TALLIDX (proximity) | R02 |
+| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 386 | manual | - | TALLIDX (proximity) | R02 |
 | ACCEPT-TAB | accept_rows.sh | 215 | asserting | - | - | R02 |
-| ACCEPT-TAB-FLIP | merged_flip_rows.sh | 120 | asserting | - | - | - |
+| ACCEPT-TAB-FLIP | merged_flip_rows.sh | 119 | asserting | - | - | - |
 | ACCEPT-TAB-LIVE | completion_ime_rows.sh | 229 | asserting | - | POPUP_OK | R02 |
 | ACCEPT-TAB-LIVE | completion_ime_rows.sh | 231 | manual | - | POPUP_OK (proximity) | R02 |
 | ACCEPT-Z | accept_rows.sh | 179 | asserting | - | - | R02 |
@@ -201,21 +201,21 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BOOT | preview_scale.sh | 201 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 86 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 114 | asserting | - | BOOT_ROWS (proximity) | - |
-| BRACKET-AUTOCLOSE | bracket_rows.sh | 290 | asserting | - | - | - |
-| BRACKET-ENCLOSE | bracket_rows.sh | 323 | asserting | - | - | - |
-| BRACKET-ENTER | bracket_rows.sh | 304 | asserting | - | - | - |
-| BRACKET-FIXTURE | bracket_rows.sh | 213 | asserting | - | - | - |
-| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 258 | manual | - | CH (proximity) | F18 |
-| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 260 | asserting | - | CH | F18 |
-| BRACKET-JUMP-COMMENT | bracket_rows.sh | 277 | asserting | - | CH (proximity) | F18 |
-| BRACKET-JUMP-NONE | bracket_rows.sh | 281 | asserting | - | - | F18 |
-| BRACKET-JUMP-SAME | bracket_rows.sh | 269 | asserting | - | CH (proximity) | F18 |
-| BRACKET-JUMP-STRING | bracket_rows.sh | 273 | asserting | - | CH (proximity) | F18 |
-| BRACKET-NOSTRING | bracket_rows.sh | 332 | asserting | - | - | - |
-| BRACKET-ONECHAR | bracket_rows.sh | 339 | asserting | - | - | - |
-| BRACKET-PLAINCLOSE | bracket_rows.sh | 345 | asserting | - | - | - |
-| BRACKET-SOFTKEY-HAND | bracket_rows.sh | 347 | manual | - | - | - |
-| BRACKET-SURROUND | bracket_rows.sh | 312 | asserting | - | - | - |
+| BRACKET-AUTOCLOSE | bracket_rows.sh | 289 | asserting | - | - | - |
+| BRACKET-ENCLOSE | bracket_rows.sh | 322 | asserting | - | - | - |
+| BRACKET-ENTER | bracket_rows.sh | 303 | asserting | - | - | - |
+| BRACKET-FIXTURE | bracket_rows.sh | 212 | asserting | - | - | - |
+| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 257 | manual | - | CH (proximity) | F18 |
+| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 259 | asserting | - | CH | F18 |
+| BRACKET-JUMP-COMMENT | bracket_rows.sh | 276 | asserting | - | CH (proximity) | F18 |
+| BRACKET-JUMP-NONE | bracket_rows.sh | 280 | asserting | - | - | F18 |
+| BRACKET-JUMP-SAME | bracket_rows.sh | 268 | asserting | - | CH (proximity) | F18 |
+| BRACKET-JUMP-STRING | bracket_rows.sh | 272 | asserting | - | CH (proximity) | F18 |
+| BRACKET-NOSTRING | bracket_rows.sh | 331 | asserting | - | - | - |
+| BRACKET-ONECHAR | bracket_rows.sh | 338 | asserting | - | - | - |
+| BRACKET-PLAINCLOSE | bracket_rows.sh | 344 | asserting | - | - | - |
+| BRACKET-SOFTKEY-HAND | bracket_rows.sh | 346 | manual | - | - | - |
+| BRACKET-SURROUND | bracket_rows.sh | 311 | asserting | - | - | - |
 | CARET-READY | caret_rows.sh | 477 | asserting | - | ED00 (proximity; the row reads ANRROW) | F08 |
 | CLOBBER-CTRL | clobber_rows.sh | 114 | control | - | - | F19 |
 | CLOBBER-CTRL | clobber_rows.sh | 125 | control | - | - | F19 |
@@ -715,62 +715,62 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | G2 | qa_guest2.sh | 120 | asserting | - | - | - |
 | G3 | qa_guest2.sh | 128 | asserting | - | - | - |
 | G4 | qa_guest2.sh | 172 | asserting | - | - | - |
-| GAP-APK-ABI | gap_rows.sh | 321 | asserting | - | FD2 (proximity) | - |
-| GAP-APK-ABI | gap_rows.sh | 323 | manual | - | FD2 (proximity) | - |
-| GAP-FLING | gap_rows.sh | 198 | manual | - | FL | - |
-| GAP-FLING | gap_rows.sh | 200 | manual | - | MOVED | - |
-| GAP-FLING | gap_rows.sh | 202 | asserting | - | MOVED | - |
-| GAP-FLING-DRAG | gap_rows.sh | 307 | manual | - | FT2 | - |
-| GAP-FLING-DRAG | gap_rows.sh | 309 | manual | - | FT2 (proximity) | - |
-| GAP-FLING-DRAG | gap_rows.sh | 311 | asserting | - | FD2 | - |
-| GAP-FLING-MIDGLIDE | gap_rows.sh | 278 | manual | - | FT2 | - |
-| GAP-FLING-MIDGLIDE | gap_rows.sh | 286 | asserting | - | MGOK | - |
-| GAP-FLING-TWICE | gap_rows.sh | 253 | manual | - | FT2 | - |
-| GAP-FLING-TWICE | gap_rows.sh | 255 | manual | - | FT2 (proximity) | - |
-| GAP-FLING-TWICE | gap_rows.sh | 257 | manual | - | FT2 (proximity) | - |
-| GAP-FLING-TWICE | gap_rows.sh | 259 | asserting | - | LNT | - |
-| GAP-FS-BANNER-GRANTED | gap_rows.sh | 682 | manual | - | FSCAT (proximity) | F23 |
-| GAP-FS-BANNER-GRANTED | gap_rows.sh | 684 | asserting | - | FSCAT (proximity) | F23 |
-| GAP-FS-DENIED | gap_rows.sh | 497 | manual | - | - | F23 |
-| GAP-FS-DENIED | gap_rows.sh | 504 | asserting | - | FSTERM | F23 |
-| GAP-FS-DENIED-PORT | gap_rows.sh | 523 | manual | - | FSTERM (proximity) | F23 |
-| GAP-FS-LAND-PANES | gap_rows.sh | 595 | asserting | - | - | F23 |
-| GAP-FS-MANIFEST | gap_rows.sh | 468 | asserting | - | - | F23 |
-| GAP-FS-PALETTE | gap_rows.sh | 628 | asserting | - | - | F23 |
-| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 574 | asserting | - | - | F23 |
-| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 576 | manual | - | - | F23 |
-| GAP-FS-PORT-F13 | gap_rows.sh | 619 | asserting | - | - | F23 |
-| GAP-FS-PORT-F13 | gap_rows.sh | 621 | manual | - | - | F23 |
-| GAP-FS-PORT-NOTERM | gap_rows.sh | 585 | asserting | - | - | F23 |
-| GAP-FS-PORT-NOTERM | gap_rows.sh | 587 | manual | - | - | F23 |
-| GAP-FS-PORT-OVERLAP | gap_rows.sh | 605 | asserting | - | - | F23 |
-| GAP-FS-PORT-OVERLAP | gap_rows.sh | 607 | manual | - | - | F23 |
-| GAP-FS-PROMPT | gap_rows.sh | 485 | asserting | - | - | F23 |
-| GAP-FS-PROMPT-ONCE | gap_rows.sh | 489 | asserting | - | - | F23 |
-| GAP-FS-PROMPT-PORT | gap_rows.sh | 483 | manual | - | - | F23 |
-| GAP-FS-READ | gap_rows.sh | 668 | asserting | - | FSCAT | F23 |
-| GAP-FS-READ | gap_rows.sh | 673 | manual | - | FSCAT (proximity) | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 729 | manual | - | - | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 786 | asserting | - | - | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 788 | manual | - | - | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 790 | asserting | - | FSREVH | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 792 | asserting | - | FSREVZ | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 796 | manual | - | FSREVZ (proximity) | F23 |
-| GAP-LINE-JOIN | gap_rows.sh | 334 | asserting | - | CL1 | - |
-| GAP-PTY-IME | gap_rows.sh | 355 | manual | - | CL1 (proximity) | - |
-| GAP-PTY-IME | gap_rows.sh | 359 | asserting | - | CL1 (proximity) | - |
-| GAP-SETTINGS-FULLSCREEN | gap_rows.sh | 141 | asserting | - | SAME | - |
-| GAP-SPLIT-NONTEXT | gap_rows.sh | 158 | asserting | - | CS | - |
-| GAP-TERM-BASIC | gap_rows.sh | 378 | manual | - | - | - |
-| GAP-TERM-BASIC | gap_rows.sh | 385 | manual | - | - | - |
-| GAP-TERM-BASIC | gap_rows.sh | 397 | asserting | - | TB_SKIP | - |
-| GAP-THEME-APPWIDE | gap_rows.sh | 151 | asserting | - | CS | - |
-| GAP-WELCOME-CLOSE | gap_rows.sh | 124 | asserting | - | - | - |
-| GAP-WELCOME-RELAUNCH-CLOSED | gap_rows.sh | 406 | manual | - | WA0 | - |
-| GAP-WELCOME-RELAUNCH-CLOSED | gap_rows.sh | 407 | asserting | - | WA1 | - |
-| GAP-WELCOME-RELAUNCH-NEVER | gap_rows.sh | 410 | asserting | - | WA1 | - |
-| GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 427 | manual | - | PALLEFT | - |
-| GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 429 | asserting | - | WC1 | - |
+| GAP-APK-ABI | gap_rows.sh | 320 | asserting | - | FD2 (proximity) | - |
+| GAP-APK-ABI | gap_rows.sh | 322 | manual | - | FD2 (proximity) | - |
+| GAP-FLING | gap_rows.sh | 197 | manual | - | FL | - |
+| GAP-FLING | gap_rows.sh | 199 | manual | - | MOVED | - |
+| GAP-FLING | gap_rows.sh | 201 | asserting | - | MOVED | - |
+| GAP-FLING-DRAG | gap_rows.sh | 306 | manual | - | FT2 | - |
+| GAP-FLING-DRAG | gap_rows.sh | 308 | manual | - | FT2 (proximity) | - |
+| GAP-FLING-DRAG | gap_rows.sh | 310 | asserting | - | FD2 | - |
+| GAP-FLING-MIDGLIDE | gap_rows.sh | 277 | manual | - | FT2 | - |
+| GAP-FLING-MIDGLIDE | gap_rows.sh | 285 | asserting | - | MGOK | - |
+| GAP-FLING-TWICE | gap_rows.sh | 252 | manual | - | FT2 | - |
+| GAP-FLING-TWICE | gap_rows.sh | 254 | manual | - | FT2 (proximity) | - |
+| GAP-FLING-TWICE | gap_rows.sh | 256 | manual | - | FT2 (proximity) | - |
+| GAP-FLING-TWICE | gap_rows.sh | 258 | asserting | - | LNT | - |
+| GAP-FS-BANNER-GRANTED | gap_rows.sh | 681 | manual | - | FSCAT (proximity) | F23 |
+| GAP-FS-BANNER-GRANTED | gap_rows.sh | 683 | asserting | - | FSCAT (proximity) | F23 |
+| GAP-FS-DENIED | gap_rows.sh | 496 | manual | - | - | F23 |
+| GAP-FS-DENIED | gap_rows.sh | 503 | asserting | - | FSTERM | F23 |
+| GAP-FS-DENIED-PORT | gap_rows.sh | 522 | manual | - | FSTERM (proximity) | F23 |
+| GAP-FS-LAND-PANES | gap_rows.sh | 594 | asserting | - | - | F23 |
+| GAP-FS-MANIFEST | gap_rows.sh | 467 | asserting | - | - | F23 |
+| GAP-FS-PALETTE | gap_rows.sh | 627 | asserting | - | - | F23 |
+| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 573 | asserting | - | - | F23 |
+| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 575 | manual | - | - | F23 |
+| GAP-FS-PORT-F13 | gap_rows.sh | 618 | asserting | - | - | F23 |
+| GAP-FS-PORT-F13 | gap_rows.sh | 620 | manual | - | - | F23 |
+| GAP-FS-PORT-NOTERM | gap_rows.sh | 584 | asserting | - | - | F23 |
+| GAP-FS-PORT-NOTERM | gap_rows.sh | 586 | manual | - | - | F23 |
+| GAP-FS-PORT-OVERLAP | gap_rows.sh | 604 | asserting | - | - | F23 |
+| GAP-FS-PORT-OVERLAP | gap_rows.sh | 606 | manual | - | - | F23 |
+| GAP-FS-PROMPT | gap_rows.sh | 484 | asserting | - | - | F23 |
+| GAP-FS-PROMPT-ONCE | gap_rows.sh | 488 | asserting | - | - | F23 |
+| GAP-FS-PROMPT-PORT | gap_rows.sh | 482 | manual | - | - | F23 |
+| GAP-FS-READ | gap_rows.sh | 667 | asserting | - | FSCAT | F23 |
+| GAP-FS-READ | gap_rows.sh | 672 | manual | - | FSCAT (proximity) | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 728 | manual | - | - | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 785 | asserting | - | - | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 787 | manual | - | - | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 789 | asserting | - | FSREVH | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 791 | asserting | - | FSREVZ | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 795 | manual | - | FSREVZ (proximity) | F23 |
+| GAP-LINE-JOIN | gap_rows.sh | 333 | asserting | - | CL1 | - |
+| GAP-PTY-IME | gap_rows.sh | 354 | manual | - | CL1 (proximity) | - |
+| GAP-PTY-IME | gap_rows.sh | 358 | asserting | - | CL1 (proximity) | - |
+| GAP-SETTINGS-FULLSCREEN | gap_rows.sh | 140 | asserting | - | SAME | - |
+| GAP-SPLIT-NONTEXT | gap_rows.sh | 157 | asserting | - | CS | - |
+| GAP-TERM-BASIC | gap_rows.sh | 377 | manual | - | - | - |
+| GAP-TERM-BASIC | gap_rows.sh | 384 | manual | - | - | - |
+| GAP-TERM-BASIC | gap_rows.sh | 396 | asserting | - | TB_SKIP | - |
+| GAP-THEME-APPWIDE | gap_rows.sh | 150 | asserting | - | CS | - |
+| GAP-WELCOME-CLOSE | gap_rows.sh | 123 | asserting | - | - | - |
+| GAP-WELCOME-RELAUNCH-CLOSED | gap_rows.sh | 405 | manual | - | WA0 | - |
+| GAP-WELCOME-RELAUNCH-CLOSED | gap_rows.sh | 406 | asserting | - | WA1 | - |
+| GAP-WELCOME-RELAUNCH-NEVER | gap_rows.sh | 409 | asserting | - | WA1 | - |
+| GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 426 | manual | - | PALLEFT | - |
+| GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 428 | asserting | - | WC1 | - |
 | GIT-SCROLL | split_rows.sh | 233 | manual | - | - | F12 |
 | GIT-WRAP | split_rows.sh | 238 | manual | - | - | F12 |
 | GIT-WRAP-CLIP | split_rows.sh | 301 | manual | - | - | F12 |
@@ -800,10 +800,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GITCMD-FETCH | gitcmd_rows.sh | 591 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | gitcmd_rows.sh | 191 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | gitcmd_rows.sh | 194 | asserting | - | - | F12 |
-| GITCMD-FIXTURE | row_cells_selftest.sh | 365 | asserting | - | - | F12 |
-| GITCMD-FIXTURE | row_cells_selftest.sh | 366 | asserting | - | - | F12 |
-| GITCMD-FIXTURE | row_cells_selftest.sh | 367 | asserting | - | - | F12 |
-| GITCMD-FIXTURE | row_cells_selftest.sh | 368 | asserting | - | - | F12 |
+| GITCMD-FIXTURE | row_cells_selftest.sh | 370 | asserting | - | - | F12 |
+| GITCMD-FIXTURE | row_cells_selftest.sh | 371 | asserting | - | - | F12 |
+| GITCMD-FIXTURE | row_cells_selftest.sh | 372 | asserting | - | - | F12 |
+| GITCMD-FIXTURE | row_cells_selftest.sh | 373 | asserting | - | - | F12 |
 | GITCMD-KEY | gitcmd_rows.sh | 210 | asserting | - | - | F12 |
 | GITCMD-LOG-NEWEST | gitcmd_rows.sh | 242 | manual | - | - | F12 |
 | GITCMD-LOG-NEWEST | gitcmd_rows.sh | 245 | asserting | - | - | F12 |
@@ -914,11 +914,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 328 | asserting | - | - | R08 |
 | KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 330 | asserting | - | - | R08 |
 | KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 332 | asserting | - | - | R08 |
-| KFLOW-GRANT | land_keyboard_flow.sh | 675 | asserting | - | - | F03 |
-| KFLOW-OPEN | land_keyboard_flow.sh | 607 | asserting | - | - | F03 |
-| KFLOW-RETURN | land_keyboard_flow.sh | 653 | asserting | - | - | F03 |
-| KFLOW-SAVE | land_keyboard_flow.sh | 618 | asserting | - | - | F03 |
-| KFLOW-TERM | land_keyboard_flow.sh | 638 | asserting | - | - | F06 |
+| KFLOW-GRANT | land_keyboard_flow.sh | 670 | asserting | - | - | F03 |
+| KFLOW-OPEN | land_keyboard_flow.sh | 602 | asserting | - | - | F03 |
+| KFLOW-RETURN | land_keyboard_flow.sh | 648 | asserting | - | - | F03 |
+| KFLOW-SAVE | land_keyboard_flow.sh | 613 | asserting | - | - | F03 |
+| KFLOW-TERM | land_keyboard_flow.sh | 633 | asserting | - | - | F06 |
 | KPINSET-IME | stack_restore_rows.sh | 294 | manual | - | - | F17b |
 | KPINSET-IME | stack_restore_rows.sh | 296 | manual | - | - | F17b |
 | KPINSET-IME | stack_restore_rows.sh | 298 | asserting | - | - | F17b |
@@ -1052,13 +1052,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PALETTE-ROUTE | r11a_hunk_rows.sh | 447 | asserting | - | - | R11 |
 | PALETTE-STAGE | r11a_hunk_rows.sh | 455 | asserting | - | - | R11 |
 | PALETTE-STAGE | r11a_hunk_rows.sh | 513 | manual | - | - | R11 |
-| PALRAIL-CTRL | pal_rail_rows.sh | 164 | control | - | S1 | - |
-| PALRAIL-ESC | pal_rail_rows.sh | 194 | manual | - | - | - |
-| PALRAIL-ESC | pal_rail_rows.sh | 205 | asserting | - | S1 | - |
-| PALRAIL-IME411 | pal_rail_rows.sh | 235 | manual | - | W0 | - |
+| PALRAIL-CTRL | pal_rail_rows.sh | 160 | control | - | S1 | - |
+| PALRAIL-ESC | pal_rail_rows.sh | 190 | manual | - | - | - |
+| PALRAIL-ESC | pal_rail_rows.sh | 201 | asserting | - | S1 | - |
+| PALRAIL-IME411 | pal_rail_rows.sh | 231 | manual | - | W0 | - |
+| PALRAIL-IME411 | pal_rail_rows.sh | 233 | asserting | - | N0 | - |
 | PALRAIL-IME411 | pal_rail_rows.sh | 237 | asserting | - | N0 | - |
-| PALRAIL-IME411 | pal_rail_rows.sh | 241 | asserting | - | N0 | - |
-| PALRAIL-IME411 | pal_rail_rows.sh | 244 | asserting | - | N0 | - |
+| PALRAIL-IME411 | pal_rail_rows.sh | 240 | asserting | - | N0 | - |
 | PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 323 | manual | - | - | R11 |
 | PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 346 | manual | - | - | R11 |
 | PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 349 | asserting | - | - | R11 |
@@ -1851,38 +1851,38 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | UX2-MENUSCROLL | ux2_rows.sh | 133 | manual | - | MOPEN | CONFLICT: F10 and UX2 |
 | UX2-MENUSCROLL-PRE | ux2_rows.sh | 129 | asserting | - | MOPEN | CONFLICT: F10 and UX2 |
 | UX2-SETTINGS | ux2_rows.sh | 223 | manual | - | - | UX2 |
-| W01 | gate_walk.sh | 159 | asserting | - | - | R20 |
-| W01-NODES | gate_walk.sh | 161 | asserting | - | - | R20 |
-| W02 | gate_walk.sh | 162 | asserting | - | - | R20 |
-| W02-NODES | gate_walk.sh | 164 | asserting | - | - | R20 |
-| W03 | gate_walk.sh | 165 | asserting | - | - | R20 |
-| W03-NODES | gate_walk.sh | 167 | asserting | - | - | R20 |
-| W04 | gate_walk.sh | 168 | asserting | - | - | R20 |
-| W04-NODES | gate_walk.sh | 170 | asserting | - | - | R20 |
-| W05 | gate_walk.sh | 180 | asserting | - | - | R20 |
-| W05-NODES | gate_walk.sh | 182 | asserting | - | - | R20 |
-| W06 | gate_walk.sh | 183 | asserting | - | - | R20 |
-| W06-NODES | gate_walk.sh | 186 | asserting | - | - | R20 |
-| W07 | gate_walk.sh | 187 | asserting | - | - | R20 |
-| W07-NODES | gate_walk.sh | 189 | asserting | - | - | R20 |
-| W08 | gate_walk.sh | 191 | asserting | - | - | R20 |
-| W08-SETTINGS-CLOSED | gate_walk.sh | 195 | asserting | - | - | R20 |
-| W08-THEME-PIXELS | gate_walk.sh | 193 | asserting | - | - | R20 |
-| W10 | gate_walk.sh | 204 | asserting | - | - | R20 |
-| W10-BANNER-IME | gate_walk.sh | 206 | asserting | - | - | R20 |
-| W10-BANNER-IME | gate_walk.sh | 224 | manual | - | - | R20 |
-| W10-PTY-NONEWLINE | gate_walk.sh | 214 | manual | - | - | R20 |
-| W10-PTY-NONEWLINE | gate_walk.sh | 217 | asserting | - | - | R20 |
-| W10-PTY-NONEWLINE | gate_walk.sh | 225 | manual | - | - | R20 |
-| W11 | gate_walk.sh | 230 | asserting | - | - | R20 |
-| W11-NODES | gate_walk.sh | 232 | asserting | - | - | R20 |
-| W11-TERMINAL-CLOSED | gate_walk.sh | 228 | asserting | - | - | R20 |
-| W12 | gate_walk.sh | 239 | asserting | - | - | R20 |
-| W12-ARABIC-SAVED | gate_walk.sh | 248 | asserting | - | ARN | R20 |
-| W12-EDITOR-FOCUS | gate_walk.sh | 235 | asserting | - | - | R20 |
-| W13-GAP-ROWS | gate_walk.sh | 334 | asserting | - | - | R20 |
-| W13-GAP-ROWS | gate_walk.sh | 336 | asserting | - | - | R20 |
-| W14-REGRESSION | gate_walk.sh | 322 | asserting | - | - | R20 |
+| W01 | gate_walk.sh | 158 | asserting | - | - | R20 |
+| W01-NODES | gate_walk.sh | 160 | asserting | - | - | R20 |
+| W02 | gate_walk.sh | 161 | asserting | - | - | R20 |
+| W02-NODES | gate_walk.sh | 163 | asserting | - | - | R20 |
+| W03 | gate_walk.sh | 164 | asserting | - | - | R20 |
+| W03-NODES | gate_walk.sh | 166 | asserting | - | - | R20 |
+| W04 | gate_walk.sh | 167 | asserting | - | - | R20 |
+| W04-NODES | gate_walk.sh | 169 | asserting | - | - | R20 |
+| W05 | gate_walk.sh | 179 | asserting | - | - | R20 |
+| W05-NODES | gate_walk.sh | 181 | asserting | - | - | R20 |
+| W06 | gate_walk.sh | 182 | asserting | - | - | R20 |
+| W06-NODES | gate_walk.sh | 185 | asserting | - | - | R20 |
+| W07 | gate_walk.sh | 186 | asserting | - | - | R20 |
+| W07-NODES | gate_walk.sh | 188 | asserting | - | - | R20 |
+| W08 | gate_walk.sh | 190 | asserting | - | - | R20 |
+| W08-SETTINGS-CLOSED | gate_walk.sh | 194 | asserting | - | - | R20 |
+| W08-THEME-PIXELS | gate_walk.sh | 192 | asserting | - | - | R20 |
+| W10 | gate_walk.sh | 203 | asserting | - | - | R20 |
+| W10-BANNER-IME | gate_walk.sh | 205 | asserting | - | - | R20 |
+| W10-BANNER-IME | gate_walk.sh | 223 | manual | - | - | R20 |
+| W10-PTY-NONEWLINE | gate_walk.sh | 213 | manual | - | - | R20 |
+| W10-PTY-NONEWLINE | gate_walk.sh | 216 | asserting | - | - | R20 |
+| W10-PTY-NONEWLINE | gate_walk.sh | 224 | manual | - | - | R20 |
+| W11 | gate_walk.sh | 229 | asserting | - | - | R20 |
+| W11-NODES | gate_walk.sh | 231 | asserting | - | - | R20 |
+| W11-TERMINAL-CLOSED | gate_walk.sh | 227 | asserting | - | - | R20 |
+| W12 | gate_walk.sh | 238 | asserting | - | - | R20 |
+| W12-ARABIC-SAVED | gate_walk.sh | 247 | asserting | - | ARN | R20 |
+| W12-EDITOR-FOCUS | gate_walk.sh | 234 | asserting | - | - | R20 |
+| W13-GAP-ROWS | gate_walk.sh | 333 | asserting | - | - | R20 |
+| W13-GAP-ROWS | gate_walk.sh | 335 | asserting | - | - | R20 |
+| W14-REGRESSION | gate_walk.sh | 321 | asserting | - | - | R20 |
 | WEL1 | qa_touch.sh | 547 | asserting | - | VIEWDOC_OK (proximity) | UX1 |
 | WEL2 | qa_touch.sh | 566 | asserting | - | - | UX1 |
 | WELCOME-TAB | r12_rows.sh | 81 | asserting | - | - | - |
