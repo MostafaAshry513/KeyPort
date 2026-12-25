@@ -384,6 +384,12 @@ CHECKS = [
     ('terminal-job-control verdict self-test', bash('bash tools/qa/term_jobs_selftest.sh'), {}),
     ('terminal-applet verdict self-test', bash('bash tools/qa/term_applets_selftest.sh'), {}),
     ('terminal-text verdict self-test', bash('bash tools/qa/term_text_selftest.sh'), {}),
+    # THE ROOT SWITCH'S WAIT, AND THE ANCHOR IT NAMES. TSW-AFTER typed as soon as a prompt was on screen; after a root
+    # switch that prompt is the old shell's, so the row read an echo with no output and reported a product failure on a
+    # build where the product was right. The anchor was proven once by a harness outside the tree - the hole this closes.
+    ('root switch waits for the new shell', bash(
+        'bash tools/qa/tsw_selftest.sh\n'
+        'SABOTAGE=1 bash tools/qa/tsw_selftest.sh >/dev/null 2>&1 && exit 1 || true'), {}),
     ('table cell sanitiser', bash('. tools/qa/lib_cell.sh; [ "$(cell "a|b|c")" = "a/b/c" ] && [ "$(cell "no pipe")" = "no pipe" ]'), {}),
     ('dump probe plan', bash('bash tools/qa/dump_probe.sh --plan'), {}),
     ('precommit and push helpers refuse what they should', bash(

@@ -29,6 +29,9 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 . "$HERE/lib/type_verified.inc.sh"
 . "$HERE/lib/term_verified.inc.sh"
 . "$HERE/lib/panel.inc.sh"
+# RESOLVED, NOT $HERE: source_path_check.py cannot follow a variable, and a tenth $HERE line here would grow the
+# dynamic ratchet by one for a path that has a form the check can read.
+. "$(cd "$(dirname "$0")" && pwd)/lib/tsw.inc.sh"   # wait_shell_ready(): the new shell after a root switch, anchored and named
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 
@@ -140,41 +143,6 @@ wait_err() { # secs prefix -> 0 the error line is drawn, 3 the toy prompt answer
     sleep 1
   done
   return 1; }
-# A PROMPT IS NOT A NEW SHELL, AND THAT IS THE WHOLE OF THIS WAIT. The root switch restarts the terminal in the new folder,
-# and the new prompt is a window of up to about 2500 ms; a keystroke that arrives before the prompt is recognised is HELD by
-# the pane and delivered when it is, so a row that types as soon as it sees A prompt sends its command to the shell that is
-# about to be replaced - and reads an echo with no output, which is what TSW-AFTER reported all day for a reason that was
-# not the product. idle_wait cannot tell the old prompt from the new one. Two anchors can, and the row names the one it used:
-# the pane's own "project folder moved" line with a prompt after it, or the app's "Terminal restarted in" log line with a
-# prompt on screen. term.notice is NOT an anchor - it logs at switch time, before the shell is up.
-wait_shell_ready() { # secs prefix -> 0 ready (READY_ANCHOR names the anchor), 1 neither arrived
-  local secs=${1:-12} prefix=$2 i moved
-  READY_ANCHOR=""
-  sleep 1
-  for i in $(seq 1 "$secs"); do
-    if probe "$prefix-$i"; then
-      pane_state "$prefix-$i"; printf '%s\n' "$PANE_TEXT" > "$OUT/$prefix.txt"
-      # THE COUNT IS ONLY A COUNT IF THE READ WORKED. grep -c exits 1 when it matches nothing and 2 when it could not
-      # read its input at all, and the `|| true` that silenced the first silenced the second as well: a pane that was
-      # never written and a pane carrying no 'project folder moved' line both came back as 0, and the judgement below
-      # could not tell them apart. So the status is read here, and a failed read skips this dump instead of counting it.
-      moved=$(printf '%s\n' "$PANE_TEXT" | grep -c 'project folder moved'); moved_rc=$?
-      if [ "$moved_rc" -gt 1 ]; then continue; fi
-      # THE LAST LINE IS WHERE THE CURSOR IS. A prompt there says the shell behind the pane is taking input again, which is
-      # the only thing that makes the next keystroke the new shell's.
-      if printf '%s\n' "$PANE_TEXT" | grep -v '^[[:space:]]*$' | tail -n 1 | grep -qE '[$#][[:space:]]*$'; then
-        if [ "${moved:-0}" -ge 1 ]; then
-          READY_ANCHOR="the pane's own 'project folder moved' line with a prompt after it ($prefix-$i.xml)"; return 0
-        fi
-        if grep -q 'Terminal restarted in' "$OUT/logcat-full.txt" 2>/dev/null; then
-          READY_ANCHOR="the app's 'Terminal restarted in' log line with a prompt on screen ($prefix-$i.xml)"; return 0
-        fi
-      fi
-    fi
-    sleep 1
-  done
-  return 1; }
-
 run_flow() {
   adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
   adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
