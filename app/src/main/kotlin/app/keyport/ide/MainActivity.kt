@@ -442,12 +442,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     /**
      * THE ONE MESSAGE THAT MUST OUTLIVE A KEYSTROKE. statusMsg is cleared by the next ACTION_DOWN in dispatchKeyEvent,
      * because a status message belongs to the last thing that happened and the next key is the user moving on. That rule
-     * is wrong for exactly one message: the root switch says "Terminals keep the folder they started in; ...", which is
-     * about the terminal the user is already in, so their next key is a key IN that terminal - and the notice names a
-     * chord they are about to press. Cleared by a keystroke, it could only be read by someone who stopped typing.
+     * is wrong for exactly one message: the root switch says "Terminal restarted in /X", which is about the terminal the
+     * user is already in, so their next key is a key IN that terminal. Cleared by a keystroke, it could only be read by
+     * someone who stopped typing.
      *
-     * So it is not a status message: it is cleared when it stops being true, which is a new terminal in the new root
-     * (the advice taken), the last terminal closing, the project folder changing again, or another switch replacing it.
+     * So it is not a status message: it is cleared when it stops being true, which is the last terminal closing, the
+     * project folder changing again, or another switch replacing it.
      */
     private var termNotice by mutableStateOf("")
 
@@ -2053,8 +2053,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                                     KpIconButton(KpIcons.CLOSE, 16.dp, "Close terminal", Modifier) { closeTerminal() }
                                 }
                                 // THE STATUS MESSAGE HAS NO RENDERER WHILE THE TERMINAL IS OPEN, and the one notice that is about
-                                // the terminal is said exactly then: "Terminals keep the folder they started in" is spoken by the root
-                                // switch when a terminal is already open, and the status line below is drawn only if
+                                // the terminal is said exactly then: "Terminal restarted in /X" is spoken by the root switch when a
+                                // terminal is already open, and the status line below is drawn only if
                                 // (!showTerm && !squeezed) - so the sentence never reached the screen (TERM-EXPLICIT, run 49135269894,
                                 // where the dump did not carry it and only the app's own log line did). It is drawn here instead, in
                                 // the pane the user is looking at. This notice is the one message that is not a status message:
@@ -3882,7 +3882,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (dirty.isNotEmpty()) {
             // A ROOT SWITCH DOES NOT TOUCH OPEN TABS, but their save targets move under them: an unsaved edit made in the
             // old folder would be written into the new one. Refusing while anything is unsaved keeps every byte where the
-            // user put it. The terminal is not part of this reason - a running shell keeps its own directory, see below.
+            // user put it. The terminal is not part of this reason - a running shell is restarted in the new root, see below.
             say("folder.dirty", "Save or close unsaved files first: " + dirty.joinToString(", ")); goFocus(Focus.EDITOR); return
         }
         if (linkHostLazy.isInitialized() && linkHost.running) {
@@ -3897,26 +3897,19 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         prefs.edit().putString("tree_root", docId).apply()
         goFocus(Focus.TREE)
         toast("Project folder: /" + (if (path.isEmpty()) next.name else path))
-        // A RUNNING SHELL KEEPS ITS OWN DIRECTORY, and it is not moved here: moving it would mean typing a cd into whatever
-        // the user has half-written, and killing the session to restart it would throw their work away. It is not labelled
-        // with a path either - the shell may have changed directory itself and the app can only see where it STARTED, so
-        // naming a path would be a claim it cannot check. What the switch can say is true and useful: the folder the
-        // project moved to, and the chord that starts a shell there.
-        if (terms.any { it.linkCwd().isNotEmpty() }) {
-            // THE FOLDER IS ONLY PROMISED WHEN A NEW SHELL CAN ACTUALLY START THERE, and the test is the pane's own:
-            // startShell takes projectPathProvider() only when it is a directory, and projectFsPath() answers null for a
-            // tree on a volume that is not primary or home as well as for a path that is not a directory. So all-files
-            // access alone does not make the promise true - a project on an SD card keeps it false - and the notice asks
-            // the same question the shell will ask instead of a nearby one.
-            val where = if (path.isEmpty()) next.name else path
-            val said =
-                if (projectFsPath() != null) "Terminals keep the folder they started in; Ctrl+Shift+` opens a new one in /$where"
-                else "Terminals keep the folder they started in; Ctrl+Shift+` opens a new one"
-            // Three, and each has a job. The status line keeps it for the dump taken with no terminal on screen. The log
-            // carries two ids: term.cwd, which the switch has always spoken under, and term.notice, which is the one a
-            // row should assert - the id is stable and the sentence is not, so a better sentence does not red a row that
-            // quotes the old one. termNotice is what survives the keys the user types next. say() runs first because it
-            // clears the notice - any newer message takes its place - and logSaid() is the id that must not clear it.
+        // THE SHELL MOVES WITH THE ROOT. A shell started at the project root kept that directory, so after a switch the
+        // tree listed the child folder and the terminal was still in the parent - `cat inner.py` produced nothing and
+        // the pane looked broken. The device proved it from /proc/<pid>/cwd, not from a screenshot.
+        //
+        // Restart, not cd, and the reasoning is in TerminalPane.rootMoved: a cd is a command the user did not type and it
+        // lands wherever the shell happens to be, including inside vim or a REPL. VS Code makes the same call for a
+        // workspace change. The cost is named to the user in the pane, in one line, rather than left to be discovered.
+        val where = if (path.isEmpty()) next.name else path
+        val moved = terms.count { it.rootMoved(where) }
+        if (moved > 0) {
+            // The status line keeps it for a dump taken with the terminal hidden, and the log carries the id a row can
+            // assert: term.notice is stable where the sentence is not, so a better sentence does not red a row.
+            val said = "Terminal restarted in /$where - the project folder moved"
             say("term.cwd", said)
             logSaid("term.notice", said)
             termNotice = said

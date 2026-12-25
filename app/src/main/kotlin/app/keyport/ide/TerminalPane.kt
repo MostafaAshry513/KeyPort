@@ -341,6 +341,37 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
         prompt()
     }
 
+    /**
+     * THE PROJECT ROOT MOVED, SO THE SHELL MOVES WITH IT - by starting a new one there, not by typing a cd.
+     *
+     * A shell started at the project root kept that directory for the life of the session, so after a switch to a child
+     * folder the tree and the terminal disagreed: the tree listed the child, and `cat inner.py` in the pane ran in the
+     * parent and produced nothing. Proven on a device by reading the shell's own /proc/<pid>/cwd, not inferred from a
+     * screenshot.
+     *
+     * WHY A RESTART AND NOT A cd: a cd is a command the user did not type, and it lands wherever the shell is - a half
+     * written line, vim, a REPL, a build. Nothing in a PTY tells an idle prompt from a busy one reliably enough to gate
+     * that on, so the choice is between a command that can corrupt their line and a session that starts clean in the
+     * right place. VS Code makes the same call for a workspace change. The cost is stated in the pane itself: the
+     * scrollback and any foreground process in this pane end, the tab keeps its size, and one line says why.
+     *
+     * Returns true when a shell was restarted, so the caller can say what happened rather than assume it.
+     */
+    fun rootMoved(where: String?): Boolean {
+        val s = shell ?: return false          // no local shell: nothing to move, the next one starts in the new root
+        val c = emu?.mColumns ?: lastCols
+        val r = emu?.mRows ?: lastRows
+        android.util.Log.i("KeyPort", "term: rootMoved from=$startedCwd to=${where ?: "unavailable"} cols=$c rows=$r")
+        leaveShell("rootMoved")                // ends the session and clears the buffer, by name, in the log
+        print("project folder moved to /" + (where ?: "?") + " - this shell starts there\r\n")
+        if (!startShell(c, r)) {
+            android.util.Log.i("KeyPort", "term: rootMoved shell failed")
+            print("Could not start a shell here.\r\n"); prompt(); return false
+        }
+        android.util.Log.i("KeyPort", "term: rootMoved shell started cwd=$startedCwd")
+        return true
+    }
+
     /** One fresh shell in the same root, on the user's key. The offer is spent the moment it is used. */
     private fun restartShell() {
         restartAvailable = false
