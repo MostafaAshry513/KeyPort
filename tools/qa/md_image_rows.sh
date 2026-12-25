@@ -216,6 +216,9 @@ RAW=$(grep -o 'text="!\[shot\](shot.png)"' "$OUT/mdi-before.xml" | wc -l)
 TABN=$(grep -o 'text="notes\.md"' "$OUT/mdi-before.xml" | wc -l)
 HEADN=$(grep -o 'text="# Images"' "$OUT/mdi-before.xml" | wc -l)
 ST=$(status mdi-before)
+# NON-EMPTINESS IS THIS ROW'S SIGNAL, NOT A LAZY TEST. The app clears cursorText to "" on a doc-less
+# editor (MainActivity.kt:2363), so a non-empty status line is what proves that the editor holds a document here. If that
+# behaviour changes, revisit this row; do not "tighten" it into a value comparison on its own.
 res MD-IMG-CONTROL "control: the pane is a PREVIEW-capable editor with notes.md open (tree listed it: before=$TREE_LISTED after=$TREE_LISTED2, tap returned $TAP_OK, tree held '$TREE_SAMPLE'); the tab node 'notes.md' is in the dump ($TABN) and either the document's first line '# Images' ($HEADN) or the editor's status line is in it - run 50607087464 read tab=1, '# Images'=0, status='Ln 1, Col 1', so the criterion is the tab AND one of those two, not the first line alone; the styled source line '![shot](shot.png)' counts $RAW and the editor status line reads '$ST' - both are informative, not the criterion, because this dump tokenises the styled line and run 50602791739's screenshot shows that line on screen while this count was 0. Tap arithmetic: notes.md node [$BOUNDS_TAP]; node counts tree before=$NODES_BEFORE after the folder tap=$NODES_AFTER, screen after the file tap=$NODES_SCREEN${OPEN_LOG:+; app log after the tap: '$OPEN_LOG'}" $([ "$TABN" -ge 1 ] && { [ "$HEADN" -ge 1 ] || [ -n "$ST" ]; } && echo 1 || echo 0) "see mdi-before.png"
 
 cshift v; sleep 5; shot mdi-preview; texts mdi-preview >/dev/null; descs mdi-preview >/dev/null

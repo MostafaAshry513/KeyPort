@@ -145,6 +145,9 @@ ARDEV=$(dgrep 'مرحبا')
 # the status line is not drawn while the IME squeezes the layout, so read it with the keyboard dismissed here too.
 imehide; sleep 1
 ARST=$(status ar0); ARC=$(texts ar0 | wc -l); ARIME0=$(imeup && echo up || echo down)
+# NON-EMPTINESS IS THIS ROW'S SIGNAL, NOT A LAZY TEST. The app clears cursorText to "" on a doc-less
+# editor (MainActivity.kt:2363), so a non-empty status line is what proves that the document is open here. If that
+# behaviour changes, revisit this row; do not "tighten" it into a value comparison on its own.
 res AR-FIXTURE "NOT THE SOFT-KEYBOARD PATH: the fixture is open (editor status '$ARST', nodes $ARC, IME $ARIME0), the device copy of sp.py carries the Arabic line ($ARDEV matches, expect >=1) and the line sits at $ARLN in the pushed file; a missing status line or a device grep of 0 is a FAIL" $([ -n "$ARST" ] && [ "${ARC:-0}" -ge 1 ] && [ "${ARDEV:-0}" -ge 1 ] && [ -n "$ARLN" ] && echo 1 || echo 0) "ar0.xml (the editor status bar and the node count) and dev-sp.py (the device copy of sp.py, pulled to the host and grepped)"
 
 # A FIXTURE THAT FAILED ENDS THE SCRIPT. The fixture is the whole subject here: it proves the editor is open on the

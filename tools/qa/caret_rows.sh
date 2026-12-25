@@ -469,6 +469,9 @@ CAREREADY=0; CAREWHY="no attempt was made"
 for _cw in 1 2 3; do
   fresh; dismiss_welcome 00w || { CAREWHY="the Welcome panel would not close within three taps (00w.xml)"; continue; }
   ctrl n; sleep 2; texts 00ed >/dev/null
+# NON-EMPTINESS IS THIS ROW'S SIGNAL, NOT A LAZY TEST. The app clears cursorText to "" on a doc-less
+# editor (MainActivity.kt:2363), so a non-empty status line is what proves that a document is open behind the popup here. If that
+# behaviour changes, revisit this row; do not "tighten" it into a value comparison on its own.
   S00=$(status 00ed); PN00=$(grep -c "Don.t show this again" "$OUT/00ed.xml" 2>/dev/null); ED00=$(grep -c "CodeEditor" "$OUT/00ed.xml" 2>/dev/null)
   if [ "${PN00:-0}" = 0 ] && [ -n "$S00" ] && [ "${ED00:-0}" -ge 1 ]; then
     CAREREADY=1; CAREWHY="the Welcome panel closed, Ctrl+N opened a document, 00ed.xml carries ${ED00} editor node(s) and the status line '${S00}' (attempt $_cw)"; break

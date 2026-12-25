@@ -167,6 +167,9 @@ adb shell input keyevent 3; sleep 1; adb shell settings put system accelerometer
 texts s327 >/dev/null
 S327PKG=$(grep -o 'package="app.keyport.ide"' "$OUT/s327.xml" 2>/dev/null | wc -l)
 S327ST=$(status s327)
+# NON-EMPTINESS IS THIS ROW'S SIGNAL, NOT A LAZY TEST. The app clears cursorText to "" on a doc-less
+# editor (MainActivity.kt:2363), so a non-empty status line is what proves that the app is still holding a document after the layout attempts here. If that
+# behaviour changes, revisit this row; do not "tighten" it into a value comparison on its own.
 res R15a-SPLIT "split-screen / landscape attempts leave the app alive (dump after the landscape attempt: app package nodes $S327PKG, status '${S327ST:-none}')" $([ "$S327PKG" -ge 1 ] && [ -n "$S327ST" ] && echo 1 || echo 0) "s327.xml 325..327 png"
 
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"

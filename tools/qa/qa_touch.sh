@@ -775,6 +775,9 @@ EX1=$(editor_x_from g0) || EX1=$((SW/2))
 # AND THE TARGET IS READ, NOT GUESSED: without the editor's own top edge the tap would go to a number derived from the
 # tab strip, which is not where the first text line is.
 adb shell input keyevent $(keycode_of down) $(keycode_of down); sleep 1
+# NON-EMPTINESS IS THIS ROW'S SIGNAL, NOT A LAZY TEST. The app clears cursorText to "" on a doc-less
+# editor (MainActivity.kt:2363), so a non-empty status line is what proves that the editor has a document here. If that
+# behaviour changes, revisit this row; do not "tighten" it into a value comparison on its own.
 S0=$(status g1); for k in 1 2 3 4 5 6; do [ -n "$S0" ] && break; sleep 1; S0=$(status g1); done
 adb shell input tap ${EX1:-$((SW/2))} $((ET+30)); sleep 1; S1=$(status g2); for k in 1 2 3 4 5 6; do [ -n "$S1" ] && break; sleep 1; S1=$(status g2); done
 if [ -z "$ETSRC" ]; then
