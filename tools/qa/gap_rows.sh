@@ -68,7 +68,9 @@ tap_text() { dump "$1" >/dev/null || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
+# A NODE'S TEXT CAN HOLD A '>'. `<node [^>]*>` stops at the first one, so a node whose text or description carries a
+# shell redirect parses as if it carried nothing. The quoted-attribute form steps over a quoted value instead.
+for m in re.finditer(r'<node (?:[^>"\']|"[^"]*"|\'[^\']*\')*>',x):
     n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
         a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
@@ -525,7 +527,9 @@ resm GAP-FS-DENIED-PORT "portrait view of the denied banner (display size at sho
 bx() { python3 - "$1" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2]); hits=[]
-for m in re.finditer(r'<node [^>]*>',x):
+# A NODE'S TEXT CAN HOLD A '>'. `<node [^>]*>` stops at the first one, so a node whose text or description carries a
+# shell redirect parses as if it carried nothing. The quoted-attribute form steps over a quoted value instead.
+for m in re.finditer(r'<node (?:[^>"\']|"[^"]*"|\'[^\']*\')*>',x):
     n=m.group(0); t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     if t and b and pat.search(t.group(1)): hits.append(b.groups())
 print(len(hits), *(hits[0] if hits else (0,0,0,0)))

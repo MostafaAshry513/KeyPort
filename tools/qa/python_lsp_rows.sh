@@ -355,7 +355,9 @@ tap_text() { # id  text-regex  -> echoes "x y" of the first node whose text or c
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
+# A NODE'S TEXT CAN HOLD A '>'. `<node [^>]*>` stops at the first one, so a node whose text or description carries a
+# shell redirect parses as if it carried nothing. The quoted-attribute form steps over a quoted value instead.
+for m in re.finditer(r'<node (?:[^>"\']|"[^"]*"|\'[^\']*\')*>',x):
     n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n)
     b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):

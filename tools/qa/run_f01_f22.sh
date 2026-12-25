@@ -765,7 +765,9 @@ tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE)
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import html,re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
+# A NODE'S TEXT CAN HOLD A '>'. `<node [^>]*>` stops at the first one, so a node whose text or description carries a
+# shell redirect parses as if it carried nothing. The quoted-attribute form steps over a quoted value instead.
+for m in re.finditer(r'<node (?:[^>"\']|"[^"]*"|\'[^\']*\')*>',x):
     n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     # The dump is XML, so a label the screen shows as "Edit: Line Endings -> CRLF" arrives as "-&gt;". Match against
     # the UNESCAPED text: a pattern written the way the screen shows it is the only kind a reader can check by looking,
@@ -2164,7 +2166,9 @@ ck_text() { # $1 = dump; 0 when any node's text or content-desc matches CK_PAT. 
   python3 - "$1" "$CK_PAT" <<'PYX'
 import html,re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
+# A NODE'S TEXT CAN HOLD A '>'. `<node [^>]*>` stops at the first one, so a node whose text or description carries a
+# shell redirect parses as if it carried nothing. The quoted-attribute form steps over a quoted value instead.
+for m in re.finditer(r'<node (?:[^>"\']|"[^"]*"|\'[^\']*\')*>',x):
     n=m.group(0)
     for a in ('text','content-desc'):
         v=re.search(r' %s="([^"]*)"'%a,n)
@@ -2193,7 +2197,9 @@ ck_crumb() { # $1 = dump: the picker's toolbar (top 300px) carries CK_PAT, so th
   python3 - "$1" "$CK_PAT" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
+# A NODE'S TEXT CAN HOLD A '>'. `<node [^>]*>` stops at the first one, so a node whose text or description carries a
+# shell redirect parses as if it carried nothing. The quoted-attribute form steps over a quoted value instead.
+for m in re.finditer(r'<node (?:[^>"\']|"[^"]*"|\'[^\']*\')*>',x):
     n=m.group(0); t=re.search(r' (?:text|content-desc)="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]',n)
     if t and b and int(b.group(2)) < 300 and pat.search(t.group(1)): sys.exit(0)
 sys.exit(1)

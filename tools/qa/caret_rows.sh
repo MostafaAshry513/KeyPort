@@ -315,7 +315,9 @@ tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE)
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import html,re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
+# A NODE'S TEXT CAN HOLD A '>'. `<node [^>]*>` stops at the first one, so a node whose text or description carries a
+# shell redirect parses as if it carried nothing. The quoted-attribute form steps over a quoted value instead.
+for m in re.finditer(r'<node (?:[^>"\']|"[^"]*"|\'[^\']*\')*>',x):
     n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     # The dump is XML, so a label the screen shows as "Edit: Line Endings -> CRLF" arrives as "-&gt;". Match against
     # the UNESCAPED text: a pattern written the way the screen shows it is the only kind a reader can check by looking,
