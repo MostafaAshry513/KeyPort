@@ -5537,7 +5537,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 .onFailure { toast("Nothing on this device opens ${r.url}") }
             is MdLinkTarget.Document -> openUri(Uri.parse(r.uri))
             is MdLinkTarget.File -> openUri(Uri.fromFile(java.io.File(r.path)))
-            is MdLinkTarget.Anchor -> toast("This document, near #${r.fragment}")
+            is MdLinkTarget.Anchor -> {
+                // A TABLE OF CONTENTS IS A LIST OF THESE. Tapping one moves the pane to the heading it names; if nothing
+                // in the document matches, the reader is told that instead of being left to hunt for it.
+                val at = preview?.let { MdAnchors.find(it.items, r.fragment) } ?: -1
+                if (at >= 0) previewCtl.jumpTo(at)
+                else toast("No heading in this document matches #${r.fragment}")
+            }
             is MdLinkTarget.Unsupported -> toast("Cannot open this link: ${r.why}")
         }
     }

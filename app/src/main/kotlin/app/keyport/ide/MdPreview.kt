@@ -213,6 +213,55 @@ interface MdPreviewLoader {
     fun cancel()
 }
 
+/**
+ * Anchors inside one document: a README's table of contents is a list of `[Section](#section)` links, and tapping one
+ * used to say "this document, near #section" and leave the reader where they were.
+ *
+ * The slug is GitHub's rule as far as a reader notices it: lowercase, spaces become hyphens, and everything that is not
+ * a letter, a digit, a hyphen or an underscore is dropped.
+ */
+object MdAnchors {
+
+    fun slug(text: String): String {
+        val sb = StringBuilder()
+        for (ch in text.trim().lowercase()) {
+            when {
+                ch.isLetterOrDigit() -> sb.append(ch)
+                // an underscore and a hyphen are part of the word (GitHub keeps both)
+                ch == '_' || ch == '-' -> sb.append(ch)
+                // ONE HYPHEN PER SPACE, and punctuation between two spaces therefore leaves TWO: GitHub slugs
+                // "Authentication & Authorization" as "authentication--authorization", and the public-apis README's
+                // own contents list links to exactly that. Collapsing them, which this did first, resolved 0 of those.
+                ch == ' ' || ch == '\t' -> sb.append('-')
+            }
+        }
+        return sb.toString().trim('-')
+    }
+
+    /**
+     * The item index of the heading [fragment] names, or -1. Case and punctuation are the reader's, not the author's.
+     *
+     * A REPEATED HEADING GETS A NUMBER, the way GitHub numbers it: the second `## Notes` is `#notes-1` and the third is
+     * `#notes-2`. Authors copy those anchors out of a rendered README, so a table of contents in the wild contains them,
+     * and matching only the plain slug would send the reader to the first Notes or to nothing.
+     */
+    fun find(items: List<MdItem>, fragment: String): Int {
+        val want = slug(fragment.removePrefix("#"))
+        if (want.isEmpty()) return -1
+        val seen = HashMap<String, Int>()
+        for (i in items.indices) {
+            val h = items[i] as? MdItem.Heading ?: continue
+            // the heading's own text, not MdFind.plain: this file must not depend on the find work to compile
+            val base = slug(h.pieces.joinToString("") { it.text })
+            val n = seen[base] ?: 0
+            seen[base] = n + 1
+            val name = if (n == 0) base else "$base-$n"
+            if (name == want) return i
+        }
+        return -1
+    }
+}
+
 object MdPreview {
     /**
      * Off-thread preview renderer.
