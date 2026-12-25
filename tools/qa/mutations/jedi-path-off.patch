@@ -1,0 +1,11 @@
+--- a/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt
++++ b/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt
+@@ -51,7 +51,7 @@
+ ) : Language by base {
+ 
+     /** What jedi is told the file is: its real path when the app can name one, else the tab's name, as before. */
+-    private val pathForJedi: String? get() = jediPath ?: filePath
++    private val pathForJedi: String? get() = filePath // QA mutation jedi-path-off: the real path is not passed
+ 
+     private companion object {
+         const val MAX_SOURCE = 500_000

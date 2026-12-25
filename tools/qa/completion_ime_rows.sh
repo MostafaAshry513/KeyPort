@@ -672,4 +672,17 @@ else
   res ACCEPT-PY-SIG-PATH "$SGP_SUBJ: the fallback line carries helper(a, b=2), which jedi answers here only when it is told the file's real path - the project root alone answers nothing in this shape" "$(printf '%s' "$SGP_LINE" | grep -q 'helper(a, b=2)' && echo 1 || echo 0)" "fallback line: $SGP_LINE; context: ${SGP_CTX:-none}; accept-py-sig-path-window.txt accept-py-sig-path.png"
 fi
 
+# ---- ACCEPT-PY-SIG-CTRL: THE CONTROL BUILD NAMES WHAT THE MUTATION WAS AIMED AT ----
+# jedi-path-off.patch puts pathForJedi back to the tab's name and leaves the project root alone, so it is the build that
+# shipped between the root patch and the real-path patch - a regression, not a sabotage. On that build exactly one of the
+# two signature rows must go red and the other must stay green, and that pair is what says the mutation is narrow: if
+# both red the mutation reached the root's row too and proves nothing about either, and if neither reds it missed.
+# The two rows keep their own verdicts above; this cell only states the pair, so a control run reads as one sentence
+# about the mutation instead of leaving the reader to compare two cells from different parts of the file.
+if [ "${JEDI_PATH_OFF:-0}" = 1 ]; then
+  C_PATH=$(grep -c '^| ACCEPT-PY-SIG-PATH | .*| FAIL |' "$OUT/results.md" 2>/dev/null || true)
+  C_ROOT=$(grep -c '^| ACCEPT-PY-SIG-ROOT | .*| PASS |' "$OUT/results.md" 2>/dev/null || true)
+  res ACCEPT-PY-SIG-CTRL "control build (the file's real path is not passed, the root still is): the row aimed at by jedi-path-off.patch goes red and the root's row stays green, which is what makes the mutation narrow enough to mean something" "$([ "${C_PATH:-0}" -ge 1 ] && [ "${C_ROOT:-0}" -ge 1 ] && echo 1 || echo 0)" "ACCEPT-PY-SIG-PATH FAIL cells: ${C_PATH:-0} (expect >= 1); ACCEPT-PY-SIG-ROOT PASS cells: ${C_ROOT:-0} (expect >= 1); a NO-SIGNAL in either row is not counted here and is the row's own cell's business"
+fi
+
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"

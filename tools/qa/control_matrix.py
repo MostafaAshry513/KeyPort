@@ -54,6 +54,19 @@ HOLDS = {
 }
 
 ENTRIES = [
+    # THE JEDI PATH LEG, and the first control leg for the in-process Python completer: until this, no mutation touched
+    # completer.py or PythonCompletion.kt, so the two signature rows the lane landed could be shown to fail only against
+    # old code and never against a build the gate produced. The mutation is the build that SHIPPED between the root patch
+    # and the real-path patch - pathForJedi back to the tab's name, the project root untouched - so the control build is a
+    # regression rather than a sabotage, and the pair it must produce is the point: MEANT TO RED: ACCEPT-PY-SIG-PATH, the
+    # row whose module lives beside the file in a subfolder and which only the real path can reach. MUST STAY GREEN:
+    # ACCEPT-PY-SIG-ROOT, whose module is at the project root and which the root alone answers - if that one reds too, the
+    # mutation reached a mechanism it was not aimed at and this leg stops saying anything about either row. The script
+    # writes ACCEPT-PY-SIG-CTRL on this build to state that pair as one sentence; the two rows keep their own verdicts.
+    ('completion_ime_rows.sh', 'tools/qa/mutations/jedi-path-off.patch', 'JEDI_PATH_OFF=1', '',
+     '',
+     'red:1'),
+
     # THE FOLDER-OPEN LEG. "File: Open Folder" is the app's only way to be given a project and nothing measured it:
     # the subfolder scripts reach the picker as setup and measure the switch that follows. folder-open-noop.patch makes
     # openFolder() return before the workspace exists, so the picker still opens and nothing becomes the project -
