@@ -32,7 +32,9 @@ trap 'restorewm' EXIT
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
 . "$(dirname "$0")/lib/focus_gate.inc.sh"   # focus_gate(): did each key this row sent reach the editor, and which of three ways it did not
-. "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the shared no-signal writer, for the case where the keys never arrived
+. "$(dirname "$0")/lib/rows.inc.sh"
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): scroll a list by its own bounds
+. "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen   # resn(): the shared no-signal writer, for the case where the keys never arrived
 . "$(dirname "$0")/lib/device_select.inc.sh"   # device_select_require(): one device, or this leg measures nothing
 device_select_require
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
@@ -153,14 +155,20 @@ done
 # MUST read that as "the thing I meant to tap is not on screen"; called bare, a miss is a no-op - nothing opens, every row
 # below measures an empty editor, and AR-FIXTURE still passes because it reads the pushed device file and the status node
 # rather than the editor's document. So the tap gets a post-condition, before the bind check and before anything is judged.
-if ! tapt t '^ *sp.py$'; then
-  _WHY="not run: the tap on sp.py matched no node in the file picker, so no document was opened and this row's subject was not on screen (tapt returned 1, and lib/screen.inc.sh requires a caller to read that)"
-  for _r in AR-FIXTURE AR-CARET-LAND AR-BACKSPACE-LAND AR-SAVE-ARABIC AR-LAND-VIS AR-SOFTKEY-HAND; do
+# THE FILE IS FOUND BY SCROLLING, NOT BY HOPING IT IS ABOVE THE FOLD. tree_pick() (lib/tree_pick.inc.sh) dumps, looks for
+# the node, and swipes the tree's own list between attempts, up to eight; it reports the swipe count when it finds it and a
+# named reason when it does not. A bare tapt here measured whether sp.py happened to be above the fold: on 2026-12-25 the
+# dump stopped at nopct.md, sp.py sorts after it, and six rows abstained while the file was on the device the whole time.
+SPTAP=0
+if tree_pick sp.py 8; then SPTAP=1; SPWHY=""; else SPWHY="$TREE_WHY"; fi
+if [ "$SPTAP" != 1 ]; then
+  _WHY="not run: $SPWHY - no document was opened, so this row's subject was not on screen"
+  for _r in AR-FIXTURE AR-CARET-LAND AR-BACKSPACE-LAND AR-SAVE-ARABIC AR-LAND-VIS AR-SOFTKEY-HAND AR-ARROW-OFFSET; do
     precondition_row "$_r" "the claim this cell makes about the product" "$_WHY"
   done
   exit 0
 fi
-sleep 4
+sleep 2
 
 # ---- Arabic, NOT THE SOFT-KEYBOARD PATH -------------------------------------------------------------------
 # Two runner facts shape these rows:
