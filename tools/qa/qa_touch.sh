@@ -702,7 +702,19 @@ if [ -n "$T4WHY" ]; then
 elif [ ! -s "$OUT/ime-ed.txt" ] || ! grep -q 'mServedView' "$OUT/ime-ed.txt"; then
   resn TT4 "with the terminal hidden, tapping the editor attaches the IME to the editor (${SV:-none}; attached on read ${T4W:-0} of 8)" 0 "not measured: the dumpsys input_method read holds no mServedView field at all, so an empty served view would be a failed read and not an editor without the IME (ime-ed.txt tt4point.xml)"
 else
-  res TT4 "with the terminal hidden, tapping the editor attaches the IME to the editor (${SV:-none}; attached on read ${T4W:-0} of 8; tap ${EP_X:-none},${EP_Y:-none} derived from ${EP_EV:-none})" $(echo "$SV" | grep -qiE "KpEditor|CodeEditor" && echo 1 || echo 0) "ime-ed.txt tt4point.xml"
+  # THE EVIDENCE NAMES THE FILES THIS PATH ACTUALLY WROTE. The loop breaks the moment the served view is the editor, so a
+  # keyboard that was already attached on read 1 never calls editor_point and never writes tt4point.xml - and this row
+  # cited it anyway, which the certified-dump guard reads as a PASS standing on a file that is not there (run
+  # 51444792330: TT4 measured PASS and cited a dump its no-tap branch never wrote). The tap is named when one was made
+  # and the dump is cited when it exists; when neither happened the row says the IME was already attached, which is what
+  # it measured.
+  T4E="ime-ed.txt"
+  [ -s "$OUT/tt4point.xml" ] && T4E="$T4E tt4point.xml"
+  if [ -n "${EP_X:-}" ]; then
+    res TT4 "with the terminal hidden, tapping the editor attaches the IME to the editor (${SV:-none}; attached on read ${T4W:-0} of 8; tap ${EP_X},${EP_Y} derived from ${EP_EV:-none})" $(echo "$SV" | grep -qiE "KpEditor|CodeEditor" && echo 1 || echo 0) "$T4E"
+  else
+    res TT4 "with the terminal hidden, the IME is attached to the editor (${SV:-none}; attached on read ${T4W:-0} of 8, no tap was made because the served view was the editor on that read, so no anchor dump exists and none is cited)" $(echo "$SV" | grep -qiE "KpEditor|CodeEditor" && echo 1 || echo 0) "$T4E"
+  fi
 fi
 # TT5 MEASURES A TAP, SO IT MAKES ITS OWN TAP AND READS AFTER IT. TT4's loop writes ime-ed.txt BEFORE its tap
 # (`sleep; dumpsys; if served==editor then break; tap`), and closing the terminal hands the editor the IME without
