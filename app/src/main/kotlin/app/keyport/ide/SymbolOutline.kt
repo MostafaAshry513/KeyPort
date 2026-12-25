@@ -102,9 +102,13 @@ object SymbolOutline {
     fun extract(text: String, fileName: String, maxSymbols: Int = 5000): List<Symbol> {
         val lang = languageFor(fileName) ?: return emptyList()
         val lines = text.split('\n')
-        return when (lang) {
+        // THE CAP APPLIES TO EVERY LANGUAGE, NOT ONLY PYTHON. Every branch but python() built the whole list and returned
+        // it, so a generated JSON file or a 500 KB stylesheet produced tens of thousands of symbols on a phone while the
+        // parameter that exists to stop exactly that was ignored - and a caller reading the signature had no way to know
+        // the limit was a Python-only promise. The cap is applied once, here, so a new branch cannot forget it.
+        val all = when (lang) {
             "markdown" -> markdown(lines)
-            "python" -> python(lines, maxSymbols)
+            "python" -> return python(lines, maxSymbols)
             "yaml" -> topKeys(lines, "^([A-Za-z0-9_.\"'-]+)\\s*:", "key")
             "toml" -> toml(lines)
             "ini", "env" -> ini(lines)
@@ -116,6 +120,7 @@ object SymbolOutline {
                 "c" -> c; "shell" -> shell; "sql" -> sql; "ruby" -> ruby; else -> docker
             }, lang, maxSymbols)
         }
+        return if (all.size > maxSymbols) all.subList(0, maxSymbols).toList() else all
     }
 
     private fun generic(lines: List<String>, rules: List<Rule>, lang: String, max: Int): List<Symbol> {
