@@ -49,7 +49,6 @@ read|gap_rows.sh|SH|kp-sh.txt  # gap_rows.sh:393 -> use at :397
 read|gap_rows.sh|FSLS|fs_ls.txt  # gap_rows.sh:648 -> use at :650
 counter|gap_rows.sh|FSREVH|presence|$(printf '%s' "$FSREVC" | grep -c fsprobe-co  # gap_rows.sh:736 -> use at :771
 read|gate_walk.sh|W5T|dev-gate5.py  # gate_walk.sh:181 -> use at :182
-read|gate_walk.sh|GF|gap/results.md  # gate_walk.sh:326 -> use at :334
 counter|gate_walk.sh|rc|presence|${rc:-0}  # gate_walk.sh:30 -> use at :31
 counter|lsp_rename_cross_rows.sh|T0|presence|$(grep -c 'id=rename.tabs' "$OUT/logcat-full  # lsp_rename_cross_rows.sh:506 -> use at :522
 counter|lsp_rename_cross_rows.sh|C0|presence|$(grep -c 'id=replace.skip' "$OUT/logcat-ful  # lsp_rename_cross_rows.sh:556 -> use at :580

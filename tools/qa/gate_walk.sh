@@ -331,7 +331,15 @@ if [ -f "$(dirname "$0")/gap_rows.sh" ]; then
   adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1
   for i in 1 2 3 4 5 6 7 8 9 10; do alive && break; sleep 1; done
   AL=$([ "$(adb shell pidof $PKG 2>/dev/null | tr -d '\r\n ')" != "" ] && echo yes || echo no)
+  # A LEDGER THAT WAS NEVER WRITTEN HAS ZERO FAILs. This row's verdict is "${GF:-1}" = 0, so a gap_rows that died before
+  # writing its ledger read as a clean nested run - and this is the gate's own verdict about a whole script, which is
+  # trusted further than any single product row. The nested ledger is checked as a read first; a missing or empty one is
+  # NO-SIGNAL naming it and the nested script's exit code, with gap.log's tail for the next reader.
+  if [ ! -s "$OUT/gap/results.md" ]; then
+    resn W13-GAP-ROWS "the five real-device findings (Welcome close, settings full screen, theme app-wide, fling rebound, terminal IME newline, split on a non-text tab) all pass: gap_rows exit $GRC" 0 "not measured: gap_rows wrote no ledger at gap/results.md (nested exit $GRC), so the FAIL count this row judges would be a file that was never written; gap.log tail: $(tail -3 "$OUT/gap.log" 2>/dev/null | tr '\n' '|')"
+  else
   res W13-GAP-ROWS "the five real-device findings (Welcome close, settings full screen, theme app-wide, fling rebound, terminal IME newline, split on a non-text tab) all pass: gap_rows exit $GRC, $GP PASS / $GM MANUAL / $GF FAIL; the grant its last row revoked is restored and the app relaunched before this row was judged (alive=$AL)" $([ "${GF:-1}" = 0 ] && echo 1 || echo 0) "gap/results.md gap.log"
+  fi
 else
   res W13-GAP-ROWS "gap_rows.sh must sit beside gate_walk.sh; it was not found" 0 "missing gap_rows.sh"
 fi
