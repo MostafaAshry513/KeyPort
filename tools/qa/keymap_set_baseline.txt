@@ -4,8 +4,6 @@
 # When the last line goes, delete this file and the check becomes absolute.
 # Built at the tip after QA's qa_touch.sh and python_lsp_rows.sh conversions: python_lsp_rows.sh is already gone
 # from this list because it stops declaring a map there. Format: <path>:<line>  <what it carries>
-tools/qa/diff_frames.sh:41  declare -A K
 tools/qa/folder_open_rows.sh:70  declare -A K
-tools/qa/maestro/run_maestro.sh:31  declare -A K
 tools/qa/qa_features.sh:31  declare -A K
 tools/qa/run_f01_f22.sh:58  declare -A K
