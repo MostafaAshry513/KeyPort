@@ -89,10 +89,16 @@ object MultiOps {
         else sels.map { Rep(it.start, it.end, clip) }
     }
 
-    fun move(text: String, sels: List<Sel>, key: Char, extend: Boolean): List<Sel> = normalize(sels.map { s ->
+    /**
+     * Move every caret. [step] replaces the logical code-point step for LEFT/RIGHT when the caller can answer better than
+     * the plain string can - the editor passes one that steps VISUALLY on a line carrying right-to-left text, because a
+     * person pressing an arrow expects the caret to move one position in the direction they pressed. Without it this
+     * stays pure logical movement, which is what the JVM tests and every other caller get.
+     */
+    fun move(text: String, sels: List<Sel>, key: Char, extend: Boolean, step: ((Int) -> Int)? = null): List<Sel> = normalize(sels.map { s ->
         val nh = when (key) {
-            'L' -> if (!extend && !s.empty) s.start else prevCp(text, s.head)
-            'R' -> if (!extend && !s.empty) s.end else nextCp(text, s.head)
+            'L' -> if (!extend && !s.empty) s.start else (step?.invoke(s.head) ?: prevCp(text, s.head))
+            'R' -> if (!extend && !s.empty) s.end else (step?.invoke(s.head) ?: nextCp(text, s.head))
             'H' -> lineStart(text, s.head)
             else -> lineEnd(text, s.head)
         }

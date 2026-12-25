@@ -8,6 +8,7 @@ import android.graphics.RectF
 import android.view.MotionEvent
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
+import io.github.rosemoe.sora.util.IntPair
 import io.github.rosemoe.sora.widget.CodeEditor
 
 /**
@@ -221,9 +222,15 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
 
     fun move(key: Char, extend: Boolean) {
         val str = text.toString()
-        val sels = MultiOps.move(str, all(), key, extend)
+        // ARROWS MOVE VISUALLY ON A LINE THAT CARRIES RIGHT-TO-LEFT TEXT, and logically everywhere else. Sora's cursor
+        // already knows how to do the visual step (Cursor.getLeftOf/getRightOf go through android.text.Selection over a
+        // bidi Layout), but this path is the one that runs while several carets are active - the single-caret path goes
+        // through Sora's own handler - so it has to ask for the same thing or the two modes disagree about what Left
+        // means on the same line.
+        val step: ((Int) -> Int)? = if (key == 'L' || key == 'R') { off -> arrowStep(off, key, str) } else null
+        val sels = MultiOps.move(str, all(), key, extend, step)
         val prim = primary()
-        val moved = MultiOps.move(str, listOf(prim), key, extend).first()
+        val moved = MultiOps.move(str, listOf(prim), key, extend, step).first()
         guarded {
             setPrimary(moved)
             lastPrim = moved
@@ -231,6 +238,21 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             ensureSelectionVisible()
         }
         postInvalidate()
+    }
+
+    /**
+     * One arrow step for [off]: visually when the caret's line carries right-to-left text, logically otherwise.
+     *
+     * The visual step is the editor's own - Cursor.getLeftOf/getRightOf, which lay the line out bidi and move inside it -
+     * so this only decides WHICH of the two to ask. mayNeedBidi() is the line's own answer (ContentLine counts the
+     * characters that affect direction), so a Latin line pays one boolean and never touches a Layout.
+     */
+    private fun arrowStep(off: Int, key: Char, str: String): Int {
+        val at = text.indexer.getCharPosition(off)
+        if (!text.getLine(at.line).mayNeedBidi()) return if (key == 'L') MultiOps.prevCp(str, off) else MultiOps.nextCp(str, off)
+        val packed = IntPair.pack(at.line, at.column)
+        val next = if (key == 'L') cursor.getLeftOf(packed) else cursor.getRightOf(packed)
+        return text.indexer.getCharIndex(IntPair.getFirst(next), IntPair.getSecond(next))
     }
 
     /** Extra carets must never sit in a hidden (folded) line: drop the ones a fold just swallowed. */
