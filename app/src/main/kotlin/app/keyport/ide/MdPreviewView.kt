@@ -5,6 +5,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +21,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -182,7 +185,7 @@ object MdPreviewView {
                 // the position, once Enter has been pressed: "2/7" says where in the document the reader is
                 val where = if (findPos >= 0 && hits.isNotEmpty()) "  " + (findPos + 1) + "/" + hits.size else ""
                 Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Pal.panel).padding(horizontal = 10.dp, vertical = 6.dp)) {
-                    Text("Find: " + (if (findQuery.isEmpty()) "\u2588" else findQuery), color = fg, fontSize = 13.sp)
+                    Text("Find: " + (if (findQuery.isEmpty()) "\u2588" else findQuery), color = Pal.text, fontSize = 13.sp)
                     Text("   " + count + where, color = Pal.text2, fontSize = 13.sp)
                 }
             }
