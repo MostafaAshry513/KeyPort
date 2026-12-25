@@ -12,11 +12,14 @@ script_sha256 no longer matches the script this commit writes. The commit messag
 "entry") with N equal to that count. N = 0 is a legitimate thing to write and is required to be written. An editing commit
 that says nothing, or says the wrong number, is refused with the count it should have stated.
 
-WHY THE SCRIPT'S OWN BYTES ARE IN THE SAME COUNT. entry_fields_check reds a tree whose member script no longer hashes to its
-entry's script_sha256, and that check is a pre-push subject, so a script edit could not be pushed at all: the entry can only
-be refreshed from a run that measured the new bytes, and the run needs the bytes on the remote. One count, one statement,
-one enforcement point - gate-entry-post still refuses to certify a stale entry - is the way out that does not make any
-check advisory. The statement makes the cost visible before the push; it never makes the entry fresh.
+WHY THE SCRIPT'S OWN BYTES ARE IN THE SAME COUNT. An entry's script_sha256 is "the bytes that ran", so a landing that edits
+a member script makes its entry stale, and the only thing that re-baselines it is a gate run on the new bytes - which needs
+those bytes on the remote. entry_fields_check reads the same state and asks the one question that separates a stale entry
+from a broken one: did the commit that moved the bytes say so? An announced move is printed STALE and named; an unannounced
+one is a problem. So the statement is what turns a landing from a red into a named stale entry, and it is required for the
+same reason it is required for the lib closure: the pusher knows the count and nobody after them does. One count, one
+statement, one enforcement point - gate-entry-post still refuses to certify a stale entry - and the statement makes the
+cost visible before the push; it never makes the entry fresh.
 
 WHAT IT DOES NOT DO. It does not check that the entries are refreshed in the same commit: a refresh needs a gate run that
 measured the new bytes, so it cannot be in the same commit as the edit. It makes the cost visible before the push.
