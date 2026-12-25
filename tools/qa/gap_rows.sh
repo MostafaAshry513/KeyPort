@@ -65,15 +65,10 @@ resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL;
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $4"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 
 tap_text() { dump "$1" >/dev/null || return 1
-  python3 - "$OUT/$1.xml" "$2" <<'PYX'
-import re,sys
-x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
-        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
-sys.exit(1)
-PYX
+  # THE NODE IS READ BY THE ONE QUOTE-AWARE READER. This was a local `<node [^>]*>` parse, which stops at the first '>'
+  # including one inside an attribute value: a control whose label holds a shell redirect parsed as if it had neither text
+  # nor bounds, and the row then reported it missing on a screen that had it. text_attrs_center also unescapes entities.
+  text_attrs_center "$OUT/$1.xml" "$2"
 }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 skipaf() { texts af | grep -q 'Allow all files access?' && { tapt afn '^[Nn][Oo][Tt] [Nn][Oo][Ww]$'; sleep 2; }; return 0; }  # non-FS setups: dismiss the app's all-files prompt once, never tap its Allow

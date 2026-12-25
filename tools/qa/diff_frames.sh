@@ -10,6 +10,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 APK=$1; OUT=${2:-diff-out}; PKG=app.keyport.ide; export KP_PKG=$PKG
 . "$(dirname "$0")/lib_cell.sh"   # cell(): one definition of the table-cell sanitiser, shared with preview_rows.sh
 mkdir -p "$OUT"; : > "$OUT/results.md"
+. "$(dirname "$0")/lib/text_attrs.inc.sh"   # text_attrs_center(): the quote-aware node reader
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
@@ -66,15 +67,10 @@ res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   echo "| $1 | $2 | $r | $(cell "$4") |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 tap_text() {
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
-  python3 - "$OUT/$1.xml" "$2" <<'PYX'
-import re,sys
-x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
-        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
-sys.exit(1)
-PYX
+  # THE NODE IS READ BY THE ONE QUOTE-AWARE READER. This was a local `<node [^>]*>` parse, which stops at the first '>'
+  # including one inside an attribute value: a control whose label holds a shell redirect parsed as if it had neither text
+  # nor bounds, and the row then reported it missing on a screen that had it. text_attrs_center also unescapes entities.
+  text_attrs_center "$OUT/$1.xml" "$2"
 }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
