@@ -25,7 +25,7 @@
 # VERDICTS. PASS, FAIL, MANUAL - the shapes tools/qa/lib writes. A row whose precondition was never reached is MANUAL
 # with 'NO-SIGNAL:' in front of its evidence, never a PASS.
 
-ROWS="F14-TYPEDEF F14-TYPEDEF-CONTROL"
+ROWS="F14-TYPEDEF F14-TYPEDEF-CONTROL F14-TYPEDEF-ELSEWHERE"
 
 APK=$1; OUT=${2:-lsp-typedef-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -39,7 +39,7 @@ ADB=${ADB:-adb}
 . "$(dirname "$0")/lib/expect.inc.sh"      # first_failure(): named conditions, first failure reported
 # The frames and dumps the cells below name. row_evidence_missing() reads any .xml/.png/.txt token in an evidence cell as
 # a file this run must have written, so the list is the contract: a frame named and never taken reds the row.
-ROW_OUTPUTS="results.md logcat-full.txt openchk.xml openpal.xml tdcaret.xml tdjump.xml tdctlcaret.xml tdctlcaret2.xml f14-td-open.png f14-td-caret.png f14-td-jumped.png f14-tdc-caret.png f14-tdc-after.png"
+ROW_OUTPUTS="results.md logcat-full.txt openchk.xml openpal.xml tdcaret.xml tdjump.xml tdctlcaret.xml tdctlcaret2.xml f14-td-open.png f14-td-caret.png f14-td-jumped.png f14-tdc-caret.png f14-tdc-after.png f14-tde-open.png f14-tde-caret.png tabchk-tde.xml tdecaret.xml"
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/ready.inc.sh"       # fresh(): the cold start, in the one place that owns it
@@ -187,6 +187,19 @@ DIR=/sdcard/Documents/kpproj
 # server answers nothing at either of those two, which is what makes the control a real 'no answer' and not a guess.
 printf 'class Greeter:\n    def welcome(self):\n        return 1\n\n\n# a comment line\ng = Greeter()\n' > "$OUT/td-orig.py"
 $ADB shell mkdir -p $DIR
+# THE ELSEWHERE FIXTURE: the type lives in another file, and the name it is reached by is one a reader cannot guess.
+# pkg1 and pkg2 both hold a util.py, which is the shape a package tree has and the shape a bare file name cannot tell
+# apart. The file opened is tdel.py, whose instance is on its own line so the caret assertion is a column, not a hunt.
+mkdir -p "$OUT/kp-fixture/pkg1" "$OUT/kp-fixture/pkg2"
+printf 'class Thing:\n    pass\n' > "$OUT/kp-fixture/pkg1/util.py"
+printf 'class Thing:\n    pass\n' > "$OUT/kp-fixture/pkg2/util.py"
+printf 'from pkg2.util import Thing\n# tdel marker\n\ny = Thing()\n' > "$OUT/kp-fixture/tdel.py"
+$ADB shell mkdir -p $DIR/pkg1 $DIR/pkg2
+$ADB push "$OUT/kp-fixture/pkg1/util.py" $DIR/pkg1/util.py >/dev/null
+$ADB push "$OUT/kp-fixture/pkg2/util.py" $DIR/pkg2/util.py >/dev/null
+$ADB push "$OUT/kp-fixture/tdel.py" $DIR/tdel.py >/dev/null
+$ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/pkg2/util.py >/dev/null 2>&1
+$ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/tdel.py >/dev/null 2>&1
 $ADB push "$OUT/td-orig.py" $DIR/td.py >/dev/null
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/td.py >/dev/null 2>&1
 
@@ -224,6 +237,7 @@ if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
   [ "$COLD" = 1 ] && WHY="the app never reached the editor, so nothing below was measured: $FRESH_FAILED"
   resn F14-TYPEDEF "Ctrl+Shift+Y jumps to the type of the expression under the caret: an instance's class, in the same file" "$WHY"
   resn F14-TYPEDEF-CONTROL "a position the server answers nothing for jumps nowhere and leaves the caret where it was" "$WHY"
+  resn F14-TYPEDEF-ELSEWHERE "a type defined in another file is named the same way in the log and in the sentence the user reads" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 
@@ -289,6 +303,55 @@ WHY=$(first_failure \
   "the app logged no empty type definition at all (no 'op=typedef result=empty' line within 25 s), so this control cannot say what an unanswered request does - UNMEASURED, not passing" "$([ "$W2" = 0 ] && echo 1 || echo 0)" \
   "the caret moved on an answer that carries no location (status bar: '${STAYED:-nothing}', expected 'Ln 5, Col 1'), so a jump is not tied to an answer" "$([ "$STAYED" = "Ln 5, Col 1" ] && echo 1 || echo 0)")
 res F14-TYPEDEF-CONTROL "a position the server answers nothing for jumps nowhere: on the blank line 5 the app logged the empty answer ($TE) and the status bar still reads '${STAYED:-nothing}' (expected Ln 5, Col 1), so the jump in the row above is an answer and not a keypress that always moves the caret" "$OK2" "the op=typedef result=empty line and the status bar after it${WHY:+; FIRST FAILURE: $WHY}; f14-tdc-caret.png, f14-tdc-after.png; tab identity: $(tabsig) in $(tabdumps) dump(s)"
+
+# ===== F14-TYPEDEF-ELSEWHERE =====
+# THE `file=` BRANCH HAD NO ROW IN ANY SCRIPT. F14-TYPEDEF asserts the at= path (a jump inside the file) and
+# F14-TYPEDEF-CONTROL asserts the empty answer, so the branch where the type lives in ANOTHER file was never measured -
+# and that is the branch whose wording changed when the target started being named by the shortest unique tail of its
+# path instead of by its basename.
+#
+# WHAT IT GUARDS, AND WHAT IT DOES NOT. It requires the name in the log field and the name in the sentence the user
+# reads to be the SAME STRING, both read from the capture, so it reds if the two channels ever disagree again - which is
+# the defect the naming change was about. It does NOT red on the commit that made them agree: a definition answer names
+# one file, so that file's basename is unique within the answer's own population and the label is the bare name on both
+# the old and the new code. Said plainly because a guard that passes on the bug it was written for is not proof of it.
+# Neither name is written into this row: both are read back from what the app said, so a fixture that moves does not
+# red a row about naming.
+TDEWHAT="a type defined in another file is named the same way in the log and in the sentence the user reads"
+CAPWHY=$(logcap_why)
+if [ -n "$CAPWHY" ]; then
+  resn F14-TYPEDEF-ELSEWHERE "$TDEWHAT" "$CAPWHY"
+else
+  TDEFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true); TDEFO=${TDEFO:-0}
+  tapt tde '^ *tdel\.py$'; sleep 5; shot f14-tde-open
+  TDETAB=$(tab_is tabchk-tde tdel.py 'tdel marker' 15 "$TDEFO")
+  if [ -n "$TDETAB" ]; then
+    resn F14-TYPEDEF-ELSEWHERE "$TDEWHAT" "the app never opened tdel.py, so no type definition was asked for and nothing below was measured: ${TDETAB}"
+  else
+    ctrl g; sleep 1
+    txt "4"; key enter; sleep 3
+    $ADB shell input keyevent ${K[home]}; sleep 1
+    $ADB shell input keyevent ${K[right]}; $ADB shell input keyevent ${K[right]}; $ADB shell input keyevent ${K[right]}; $ADB shell input keyevent ${K[right]}; sleep 1
+    shot f14-tde-caret
+    TDECARET=$(caret_is tdecaret "Ln 4, Col 5" "-")
+    if [ -n "$TDECARET" ]; then
+      resn F14-TYPEDEF-ELSEWHERE "$TDEWHAT" "the caret is not on the instance this row asks about: ${TDECARET} - the walk needs Ln 4, Col 5 ('y = Thing()'), so no type definition was requested and nothing below was measured"
+    else
+      $ADB shell input keycombination $CTRL $SHIFT ${K[y]}; sleep 1
+      TE=$(wait_log 'op=typedef result=elsewhere' 25); W3=$?
+      TELINE=$(grep -m1 'Type defined outside this file:' "$OUT/logcat-full.txt" 2>/dev/null || true)
+      LOGNAME=$(printf '%s' "${TE:-}" | sed -n 's/.*file=\([^:]*\):.*/\1/p')
+      SCREENNAME=$(printf '%s' "$TELINE" | sed -n 's/.*Type defined outside this file: \(.*\):[0-9][0-9]*.*$/\1/p')
+      TDEWHY=$(first_failure \
+        "the app logged no elsewhere answer (no 'op=typedef result=elsewhere' line within 25 s), so either the caret was not on a name the server could resolve or the key reached no command - the branch this row is about was never entered" "$([ "$W3" = 0 ] && echo 1 || echo 0)" \
+        "the app logged the answer but wrote no sentence for it (no 'Type defined outside this file' line in the capture), so the two channels cannot be compared" "$([ -n "$TELINE" ] && echo 1 || echo 0)" \
+        "the log field and the sentence name the target differently (log: '${LOGNAME:-nothing}', sentence: '${SCREENNAME:-nothing}') - this is the defect the row exists for: one answer, two names" "$([ -n "$LOGNAME" ] && [ -n "$SCREENNAME" ] && [ "$LOGNAME" = "$SCREENNAME" ] && echo 1 || echo 0)")
+      OK3=0
+      [ "$W3" = 0 ] && [ -n "$LOGNAME" ] && [ -n "$SCREENNAME" ] && [ "$LOGNAME" = "$SCREENNAME" ] && OK3=1
+      res F14-TYPEDEF-ELSEWHERE "$TDEWHAT: the answer that points into another file says the same name in the log field and in the sentence, both read from the capture and compared to each other rather than to a literal - log '${TE:-nothing}', sentence '${TELINE:-nothing}'" "$OK3" "the op=typedef result=elsewhere line and the 'Type defined outside this file' line beside it${TDEWHY:+; FIRST FAILURE: $TDEWHY}; f14-tde-open.png, f14-tde-caret.png; tab identity: $(tabsig) in $(tabdumps) dump(s)"
+    fi
+  fi
+fi
 
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null
