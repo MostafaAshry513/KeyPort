@@ -13,6 +13,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
+. "$(dirname "$0")/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -175,6 +176,7 @@ CE() { adb shell input keycombination $CTRL 123; sleep 1; }   # Ctrl+End
 # The F19 pair is NOT repeated here: it is sourced from f19_pair.inc.sh, the same file run_f01_f22.sh sources,
 # so a control build runs the shipped row and not a copy of it.
 . "$(dirname "$0")/f19_pair.inc.sh"
+device_guard_rows "f19_pair_rows rows" F19-LF F19-CRLF && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
 f19_pair
 
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
