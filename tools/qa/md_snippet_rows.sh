@@ -90,6 +90,7 @@ popup_was_showing_since() { tail -n +"$(( $1 + 1 ))" "$OUT/logcat-full.txt" 2>/d
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/storage.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/ed_end.inc.sh"   # ed_end_read/ed_end_ok: did the editor node carry the end of the document
 . "$(cd "$(dirname "$0")" && pwd)/lib/rows.inc.sh"   # resn(): NO-SIGNAL with its cause named
 
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
@@ -99,9 +100,29 @@ want_open() { tree_open || { ctrl b; sleep 1; }; return 0; }
 tap_text() { local xy; xy=$(text_attrs_tap "$OUT/$1.xml" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 tapt() { dump "$1" >/dev/null 2>&1; tap_text "$1" "$2"; }
 
+# THE BODY IS A LINE OF THE BUFFER, NOT THE START OF A NODE. The editor exposes its whole buffer as one text node, and these
+# rows press Enter before typing, so that node begins with `&#10;`: a pattern anchored at `text="` can never see a body on
+# the second line. Run 51754119846 read BODY='' that way while the body was in the buffer. A line match also cannot be
+# satisfied by the typed prefix - "funfun name(args)..." is not a line that starts `fun name(args)`.
+buffer_line() { # $1 = dump, $2 = ERE the line must match -> the first buffer line that matches, or nothing
+  python3 - "$1" "$2" <<'PYB'
+import html, re, sys
+x = open(sys.argv[1], errors='ignore').read()
+pat = re.compile(sys.argv[2])
+for m in re.findall(r' text="([^"]*)"', x):
+    for line in html.unescape(m).split('\n'):
+        if pat.match(line):
+            print(line); raise SystemExit
+PYB
+}
+
 # Two fixtures, identical in shape: one the app has a grammar and a pack for, one it has neither for. The only
 # difference between the rows is that.
-printf 'class Probe\n' > "$OUT/probe.kt"
+# THREE LINES, NOT ONE, BECAUSE THE LAST LINE IS THE PROOF THE EDITOR RENDERED THE END. A one-line fixture makes an
+# end-of-document guard vacuous - there is nothing after the only line for a short render to cut. The two rows below type
+# at the top of this file, so the body they look for is the first thing any render carries; the guard is what says the
+# render also reached the bottom, and with a tail in the file it can say that.
+printf 'class Probe\n\nfun tail(): Int = 0\n' > "$OUT/probe.kt"
 printf 'class Ctrl\n' > "$OUT/ctrl.zzz"
 # A language whose popup is known to open: the jedi path has called completionRows since before this work, so a
 # python file is the positive control for the READER - if no popup-pos line appears there either, the row is blind.
@@ -175,6 +196,17 @@ shot md-snippet-editor
 LANG_OPEN=$(editor_lang md-snippet-editor)
 res MD-SNIPPET-OPEN "the fixture is on screen in the editor before any row below reads anything: the editor dump carries 'class Probe' and the status line reads '$LANG_OPEN' (expect '$KOTLIN_EXPECT', so the .kt file is the one that came up). Run 50672212786 reported on a screen the fixture never reached, and run 50904563399 measured probe.py while its cell said probe.kt" $([ "$OPENED" = 1 ] && [ "$LANG_OPEN" = "$KOTLIN_EXPECT" ] && echo 1 || echo 0) "see md-snippet-editor.png; file: ${LANG_OPEN:-none}"
 
+# A ZERO FROM THE EDITOR NODE IS A READING ONLY WHEN THE EDITOR RENDERED THE END OF THE DOCUMENT: lib/ed_end.inc.sh
+# reads the node and decides, and its self-test shows it refusing a prefix cut. These rows type at the top of the file,
+# so the body they look for is the first thing a render carries - and the guard is the other end: the node's text has
+# to END with the fixture's last line before a missing body line means anything.
+ED_LAST=$(tail -1 "$OUT/probe.kt" 2>/dev/null)
+ED_READ=$(ed_end_read "$OUT/ed.xml")
+ED_LEN=0; ED_TAIL=''
+IFS=$'\t' read -r ED_LEN ED_TAIL <<< "$ED_READ"
+ED_OK=0; ed_end_ok "$OUT/ed.xml" "$ED_LAST" && ED_OK=1
+res MD-SNIPPET-EDITOR-TEXT "the editor node in this dump carries the end of the fixture, so a body line that is missing from it is missing rather than unrendered: its text ends with the fixture's last line ('$ED_LAST'), and it carried $ED_LEN characters whose last line is '$ED_TAIL'. A dump whose editor node stops short cannot tell the two apart, and the snippet rows below would read a missing body for a reason that is not the product" $ED_OK "editor node: $ED_LEN chars, last line '$ED_TAIL'; fixture last line: '$ED_LAST'; see md-snippet-editor.png"
+
 # THE FILE THE ROW IS IN IS PART OF THE MEASUREMENT. Run 50904563399 measured probe.py while its cell said probe.kt: the
 # python arm had opened probe.py and WORD typed into whatever was on screen, so its popup was python's builtins and the
 # cell named the wrong subject. Every reading below opens its own fixture, reads the status line's LANGUAGE out of the same
@@ -194,7 +226,7 @@ if [ "$K1" = 1 ]; then
     MK=$(log_mark); ctrl space; sleep 2; shot md-snippet-popup
     ITEMS_FUN=$(popup_items_since "$MK"); LINE_FUN=$(popup_line_since "$MK")
     key enter; sleep 1; shot md-snippet-after; texts md-snippet-after >/dev/null
-    BODY=$(grep -o 'text="fun name(args)[^"]*"' "$OUT/md-snippet-after.xml" | head -1)
+    BODY=$(buffer_line "$OUT/md-snippet-after.xml" 'fun name\(args\)')
     # THE CELL NAMES THE MECHANISM, NOT JUST THE SYMPTOM, AND THE FILE IT NAMED. Run 50840493511's cell read "the expanded
     # body did not arrive", which sends the next reader to look at insertion while the app had already said items=0.
     res MD-SNIPPET-KT "the popup offers the language's snippets: in probe.kt (status line '$LANG_KT', prefix '$TYPED_FUN' in the dump) the prefix 'fun' plus Ctrl+Space plus Enter commits the EXPANDED BODY, not the word - the editor carries '$BODY' (expect fun name(args): Unit {). The app's own log at that keystroke says items=${ITEMS_FUN:-none} ('${LINE_FUN:-no popup-pos line}')" $([ -n "$BODY" ] && echo 1 || echo 0) "see md-snippet-before.png md-snippet-popup.png md-snippet-after.png; file: $LANG_KT; items at 'fun': ${ITEMS_FUN:-none}"
@@ -216,7 +248,7 @@ if [ "$SC" = 1 ]; then
   else
     ctrl space; sleep 2
     key enter; sleep 1; shot md-snippet-ctrl; texts md-snippet-ctrl >/dev/null
-    CBODY=$(grep -o 'text="fun name(args)[^"]*"' "$OUT/md-snippet-ctrl.xml" | wc -l)
+    CBODY=$(buffer_line "$OUT/md-snippet-ctrl.xml" 'fun name\(args\)' | wc -l)
     CST=$(status md-snippet-ctrl)
     res MD-SNIPPET-CONTROL "control: the same keystrokes in ctrl.zzz (status line '$LANG_S'), where the language has no grammar and no pack, commit nothing - the editor carries no expanded body ($CBODY, expect 0) and the caret is on a fresh line ('$CST', expect Col 1). A build that expanded the snippet here too would be inserting text it was never asked for" $([ "$CBODY" = 0 ] && echo "$CST" | grep -q 'Col 1' && echo 1 || echo 0) "see md-snippet-ctrl.png; file: $LANG_S"
   fi
