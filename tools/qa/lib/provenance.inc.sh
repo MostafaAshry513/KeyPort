@@ -11,6 +11,9 @@
 #     QA_BUILD_RUN_ID  the build run that produced the APK under test
 #     GITHUB_SHA       the harness commit the row job checked out
 #     GITHUB_RUN_ID    the dispatch itself
+#   and one value it reads for itself: the blob sha of lib/rows.inc.sh, hashed at stamp time from the bytes this run is
+#   executing. That is the emitter - the file that turns a measurement into PASS, FAIL or NO-SIGNAL - and it is on the
+#   line because a verdict can move because the rule moved, which the harness sha alone cannot say.
 #   A missing value is printed as "unknown", never as a blank: a ledger that cannot name its build says so.
 stamp_provenance() { # appends the Tested build line to $OUT/results.md
   [ -n "${OUT:-}" ] || { echo "stamp_provenance: OUT is not set" >&2; return 1; }
@@ -33,7 +36,20 @@ stamp_provenance() { # appends the Tested build line to $OUT/results.md
   # AND WHERE IT CAME FROM, because "product 9cc90a98" does not say whether a person declared that commit or a fallback picked
   # it. QA_PRODUCT_SHA_SOURCE is set by the workflow that passes the sha, in the same place it passes it, so the two cannot
   # drift: a job that names a source without a sha, or a sha without a source, is what the job check reads.
-  printf 'Tested build: product %s%s, build run %s, harness %s, run %s%s\n\n' \
+  # THE EMITTER THE ROW ACTUALLY RAN UNDER, BY CONTENT AND READ NOW. A row's verdict can change because the product
+  # changed or because the RULE that wrote the verdict changed, and until this field existed the ledger could not tell
+  # those apart: it recorded which tree the job checked out and nothing about the emitter that turned a measurement into
+  # a status. The blob sha of lib/rows.inc.sh - the file that decides NO-SIGNAL, FAIL and the crash path - is read here,
+  # at the same moment as the harness, from the bytes this run is executing rather than resolved later from a tree: a
+  # tree can be re-read after a rebase and a blob cannot be guessed from it, and a reader comparing two records needs the
+  # content that wrote each one. hash-object hashes the file on disk, so a modified working tree is named as what it is.
+  local emitter emitter_gap=""
+  emitter=$(git hash-object -- "$(dirname "${BASH_SOURCE[0]}")/rows.inc.sh" 2>/dev/null)
+  if [ -z "$emitter" ]; then
+    emitter=unknown
+    emitter_gap=" (provenance gap: git hash-object could not read lib/rows.inc.sh, so this run cannot say which emitter wrote its rows)"
+  fi
+  printf 'Tested build: product %s%s, build run %s, harness %s, emitter %s, run %s%s\n\n' \
     "${QA_PRODUCT_SHA:-unknown}" "${QA_PRODUCT_SHA_SOURCE:+ (from $QA_PRODUCT_SHA_SOURCE)}" \
-    "${QA_BUILD_RUN_ID:-unknown}" "${GITHUB_SHA:-unknown}" "${GITHUB_RUN_ID:-unknown}" "$gap" >> "$OUT/results.md"
+    "${QA_BUILD_RUN_ID:-unknown}" "${GITHUB_SHA:-unknown}" "$emitter" "${GITHUB_RUN_ID:-unknown}" "$gap$emitter_gap" >> "$OUT/results.md"
 }

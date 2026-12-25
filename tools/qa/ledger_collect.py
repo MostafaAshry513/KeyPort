@@ -103,6 +103,12 @@ SLEEP = time.sleep
 TESTED_BUILD = re.compile(r'Tested build:.*?\bbuild run (\d+)')
 TESTED_BUILD_OLD = re.compile(r'Tested build: run (\d+)')
 TESTED_HARNESS = re.compile(r'Tested build:.*?\bharness ([0-9a-f]{7,40})')
+# THE EMITTER, WHICH IS WHAT DECIDED THE VERDICT. The harness sha names the tree a row job checked out; the emitter names
+# the blob of lib/rows.inc.sh inside it, the file that turns a measurement into PASS, FAIL or NO-SIGNAL. Without it a row
+# whose verdict moved because the RULE moved is indistinguishable from a row whose verdict moved because the PRODUCT
+# moved, which is the difference a re-read has to know before it treats an old green as current. Read from the header's
+# own "emitter <blob sha>" word, written by lib/provenance.inc.sh at stamp time from the bytes the run was executing.
+TESTED_EMITTER = re.compile(r'Tested build:.*?\bemitter ([0-9a-f]{7,40})')
 
 # The workflows whose artifacts carry row tables. Extend it when a new rows workflow lands; the count of
 # skipped runs per workflow is printed at the end so an omission is visible instead of silent.
@@ -359,6 +365,23 @@ def tested_build(text):
     return (m.group(1) if m else '', h.group(1) if h else '')
 
 
+def tested_emitter(text):
+    """(emitter blob sha, gap) as the header names them.
+
+    A HEADER THAT NAMES A HARNESS AND NO EMITTER IS A GAP, NOT AN EMPTY FIELD. The emitter arrived on 2026-12-25, so
+    every record before it has none - that is history and it stays empty. What must not pass is a header written by the
+    current stamp that names a harness and no emitter: a reader would take its absence to mean "the emitter did not
+    change", when it means nobody filled it in. The gap is returned as a sentence so the collector can count it and say
+    which run wrote it, and the self-test fails on it.
+    """
+    e = TESTED_EMITTER.search(text)
+    if e:
+        return (e.group(1), '')
+    if TESTED_HARNESS.search(text):
+        return ('', 'the header names a harness and no emitter, so this row cannot say which rule wrote its verdict')
+    return ('', '')
+
+
 def corrections(path=None):
     """The records a person wrote to say what a row measured before the instrument overwrote it.
 
@@ -476,6 +499,16 @@ def collect(repo, ledger, days, workdir, dry_run, log, workflows=ROW_WORKFLOWS, 
                                 # two, so this is recorded when the artifact says it rather than inferred from a ref.
                                 if harness:
                                     rec['harness'] = harness
+                                emitter, emitter_gap = tested_emitter(text)
+                                if emitter:
+                                    rec['emitter'] = emitter
+                                elif emitter_gap:
+                                    # COUNTED AND NAMED, once per artifact, so a stamp that stopped writing the field is
+                                    # visible in the collection log rather than only as an absence in the ledger.
+                                    progress['emitter_gap'] = progress.get('emitter_gap', 0) + 1
+                                    if progress['emitter_gap'] <= 5:
+                                        log('emitter gap: run %s job %s - %s'
+                                            % (run['id'], art['name'], emitter_gap))
                                 if build_run:
                                     rec['build_run'] = build_run
                                     rec['head_sha'] = run['head_sha']
@@ -747,6 +780,19 @@ def self_test():
         ('the new header yields the commit the job checked out', tested_build('Tested build: product ae2c2203e918202b3bec9e413c9ec1cb58697238, build run 49926223227, harness 37200589d13a3928b0514bbddc899273573fd5f2, run 50458056024')[1], '37200589d13a3928b0514bbddc899273573fd5f2'),
         ('the older header still yields its build run', tested_build('Tested build: run 12345')[0], '12345'),
         ('a header with no harness names none', tested_build('Tested build: run 12345')[1], ''),
+        # THE EMITTER FIELD. The first case reads a stamped header; the second is the one that matters, because it is
+        # the shape a half-filled stamp writes and it has to come back as a GAP rather than as an empty field.
+        ('the header yields the emitter the row ran under',
+         tested_emitter('Tested build: product ae2c2203, build run 49926223227, harness 37200589, emitter 2edd8298, run 50458056024')[0], '2edd8298'),
+        ('a header that names a harness and no emitter is a gap, not an empty field',
+         int(bool(tested_emitter('Tested build: product ae2c2203, build run 49926223227, harness 37200589, run 50458056024')[1])), 1),
+        ('an older header that names neither harness nor emitter is not a gap',
+         int(bool(tested_emitter('Tested build: run 12345')[1])), 0),
+        # AND THE STAMP ITSELF, because the parser above can only read what lib/provenance.inc.sh writes. If the field is
+        # dropped from the printf, every new record silently loses its emitter and no reader can tell.
+        ('lib/provenance.inc.sh still writes the emitter into the header',
+         int('emitter %s' in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib', 'provenance.inc.sh'),
+                                  encoding='utf-8').read()), 1),
         ('the cause a row names travels with its record',
          no_signal_cause('NO-SIGNAL: control-token-missing; fs-cat2 is empty'), 'control-token-missing'),
         ('a row that names no cause carries none',
