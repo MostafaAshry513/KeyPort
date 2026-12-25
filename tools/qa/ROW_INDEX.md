@@ -1121,15 +1121,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PANEL-ROUTE | r11a_hunk_rows.sh | 295 | manual | - | - | R11 |
 | PANEL-STAGE | r11a_hunk_rows.sh | 310 | asserting | - | - | R11 |
 | PANEL-STAGE | r11a_hunk_rows.sh | 314 | manual | - | - | R11 |
-| PARSE-NOTICE | parse_notice_rows.sh | 208 | manual | - | - | F14 |
-| PARSE-NOTICE | parse_notice_rows.sh | 219 | manual | - | TABFO (proximity) | F14 |
-| PARSE-NOTICE | parse_notice_rows.sh | 231 | manual | - | TABFO (proximity) | F14 |
-| PARSE-NOTICE | parse_notice_rows.sh | 246 | asserting | - | - | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 209 | manual | - | - | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 220 | manual | - | TABFO (proximity) | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 232 | manual | - | TABFO (proximity) | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 254 | manual | - | TABFO (proximity) | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 274 | control | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE | parse_notice_rows.sh | 212 | manual | - | - | F14 |
+| PARSE-NOTICE | parse_notice_rows.sh | 223 | manual | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE | parse_notice_rows.sh | 235 | manual | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE | parse_notice_rows.sh | 250 | asserting | - | - | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 213 | manual | - | - | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 224 | manual | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 236 | manual | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 258 | manual | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 278 | control | - | TABFO (proximity) | F14 |
 | PERSIST-KILL-KIND | persist_rows.sh | 295 | manual | - | - | F20 |
 | PERSIST-KILL-KIND | persist_rows.sh | 311 | asserting | - | - | F20 |
 | PERSIST-REOPEN | persist_rows.sh | 343 | asserting | - | LSP_N | F20 |
@@ -1154,20 +1154,20 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PREFLIGHT | preview_scale.sh | 63 | asserting | - | - | - |
 | PREFLIGHT | preview_scale.sh | 65 | asserting | - | - | - |
 | PREREQ-SSH | run_f01_f22.sh | 1633 | asserting | - | - | - |
-| PROBLEM-NEXT | problems_rows.sh | 222 | manual | - | - | F11 |
-| PROBLEM-NEXT | problems_rows.sh | 234 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NEXT | problems_rows.sh | 246 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NEXT | problems_rows.sh | 268 | asserting | - | - | F11 |
-| PROBLEM-NEXT-WRAP | problems_rows.sh | 223 | manual | - | - | F11 |
-| PROBLEM-NEXT-WRAP | problems_rows.sh | 235 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NEXT-WRAP | problems_rows.sh | 247 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NEXT-WRAP | problems_rows.sh | 290 | asserting | - | - | F11 |
-| PROBLEM-NONE | problems_rows.sh | 224 | manual | - | - | F11 |
-| PROBLEM-NONE | problems_rows.sh | 236 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 248 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 300 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 309 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 322 | asserting | - | TABFO (proximity) | F11 |
+| PROBLEM-NEXT | problems_rows.sh | 226 | manual | - | - | F11 |
+| PROBLEM-NEXT | problems_rows.sh | 238 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NEXT | problems_rows.sh | 250 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NEXT | problems_rows.sh | 272 | asserting | - | - | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 227 | manual | - | - | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 239 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 251 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 294 | asserting | - | - | F11 |
+| PROBLEM-NONE | problems_rows.sh | 228 | manual | - | - | F11 |
+| PROBLEM-NONE | problems_rows.sh | 240 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 252 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 304 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 313 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 326 | asserting | - | TABFO (proximity) | F11 |
 | PTY0 | pty_rows.sh | 208 | asserting | - | - | F06 |
 | PTY0a | pty_rows.sh | 249 | manual | - | T0GOK | F06 |
 | PTY0a-hw | pty_rows.sh | 252 | manual | - | T0GOK | F06 |
@@ -1674,42 +1674,42 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SUB-BACK | subfolder_back_to_root.sh | 266 | asserting | - | - | R18 |
 | SUB-OPEN | subfolder_switch.sh | 249 | asserting | - | - | R18 |
 | SUB-SWITCH | subfolder_switch.sh | 271 | asserting | - | - | R18 |
-| SYMBOL-CTRL | symbol_rows.sh | 222 | manual | - | - | F03 |
-| SYMBOL-CTRL | symbol_rows.sh | 233 | manual | - | TABFO (proximity) | F03 |
-| SYMBOL-CTRL | symbol_rows.sh | 249 | manual | - | TABFO (proximity) | F03 |
-| SYMBOL-CTRL | symbol_rows.sh | 256 | control | - | - | F03 |
-| SYMBOL-CTRL | symbol_rows.sh | 304 | control | - | POSOF | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 221 | manual | - | - | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 232 | manual | - | TABFO (proximity) | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 248 | manual | - | TABFO (proximity) | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 255 | asserting | - | - | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 274 | asserting | - | - | F03 |
-| T03-COLLIDE | tree_rows.sh | 130 | asserting | - | OPKG | R03 |
-| T03-COPY | tree_rows.sh | 157 | asserting | - | - | R03 |
-| T03-DEL | tree_rows.sh | 173 | asserting | - | - | R03 |
-| T03-DELCANCEL | tree_rows.sh | 189 | asserting | - | - | R03 |
-| T03-DELDIR | tree_rows.sh | 181 | asserting | - | - | R03 |
-| T03-NEW | tree_rows.sh | 121 | asserting | - | OPKG | R03 |
-| T03-NEWFOLDER | tree_rows.sh | 138 | asserting | - | - | R03 |
-| T03-OPEN | tree_rows.sh | 103 | manual | - | - | R03 |
-| T03-OPEN | tree_rows.sh | 108 | asserting | - | OPKG | R03 |
-| T03-RECENT | tree_rows.sh | 198 | asserting | - | - | R03 |
-| T03-REFRESH | tree_rows.sh | 164 | asserting | - | - | R03 |
-| T03-RENAME | tree_rows.sh | 147 | asserting | - | - | R03 |
-| T03-VISUAL | tree_rows.sh | 199 | manual | - | - | R03 |
-| T04-COLLIDE | r04_rows.sh | 171 | asserting | - | - | R04 |
-| T04-DEL | r04_rows.sh | 206 | asserting | - | - | R04 |
-| T04-DELCANCEL | r04_rows.sh | 230 | asserting | - | - | R04 |
-| T04-DELDIR | r04_rows.sh | 214 | asserting | - | - | R04 |
-| T04-EXPAND | r04_rows.sh | 185 | asserting | - | - | R04 |
-| T04-NEW | r04_rows.sh | 161 | asserting | - | - | R04 |
-| T04-NEWFOLDER | r04_rows.sh | 179 | asserting | - | - | R04 |
-| T04-OPEN | r04_rows.sh | 146 | manual | - | - | R04 |
-| T04-OPEN | r04_rows.sh | 149 | asserting | - | - | R04 |
-| T04-REFRESH | r04_rows.sh | 222 | asserting | - | - | R04 |
-| T04-RENAME | r04_rows.sh | 194 | asserting | - | - | R04 |
-| T04-TREEFOCUS | r04_rows.sh | 204 | asserting | - | - | R04 |
-| T04-VISUAL | r04_rows.sh | 233 | manual | - | - | R04 |
+| SYMBOL-CTRL | symbol_rows.sh | 226 | manual | - | - | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 237 | manual | - | TABFO (proximity) | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 253 | manual | - | TABFO (proximity) | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 260 | control | - | - | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 308 | control | - | POSOF | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 225 | manual | - | - | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 236 | manual | - | TABFO (proximity) | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 252 | manual | - | TABFO (proximity) | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 259 | asserting | - | - | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 278 | asserting | - | - | F03 |
+| T03-COLLIDE | tree_rows.sh | 135 | asserting | - | OPKG | R03 |
+| T03-COPY | tree_rows.sh | 162 | asserting | - | - | R03 |
+| T03-DEL | tree_rows.sh | 178 | asserting | - | - | R03 |
+| T03-DELCANCEL | tree_rows.sh | 194 | asserting | - | - | R03 |
+| T03-DELDIR | tree_rows.sh | 186 | asserting | - | - | R03 |
+| T03-NEW | tree_rows.sh | 126 | asserting | - | OPKG | R03 |
+| T03-NEWFOLDER | tree_rows.sh | 143 | asserting | - | - | R03 |
+| T03-OPEN | tree_rows.sh | 108 | manual | - | - | R03 |
+| T03-OPEN | tree_rows.sh | 113 | asserting | - | OPKG | R03 |
+| T03-RECENT | tree_rows.sh | 203 | asserting | - | - | R03 |
+| T03-REFRESH | tree_rows.sh | 169 | asserting | - | - | R03 |
+| T03-RENAME | tree_rows.sh | 152 | asserting | - | - | R03 |
+| T03-VISUAL | tree_rows.sh | 204 | manual | - | - | R03 |
+| T04-COLLIDE | r04_rows.sh | 172 | asserting | - | - | R04 |
+| T04-DEL | r04_rows.sh | 207 | asserting | - | - | R04 |
+| T04-DELCANCEL | r04_rows.sh | 231 | asserting | - | - | R04 |
+| T04-DELDIR | r04_rows.sh | 215 | asserting | - | - | R04 |
+| T04-EXPAND | r04_rows.sh | 186 | asserting | - | - | R04 |
+| T04-NEW | r04_rows.sh | 162 | asserting | - | - | R04 |
+| T04-NEWFOLDER | r04_rows.sh | 180 | asserting | - | - | R04 |
+| T04-OPEN | r04_rows.sh | 147 | manual | - | - | R04 |
+| T04-OPEN | r04_rows.sh | 150 | asserting | - | - | R04 |
+| T04-REFRESH | r04_rows.sh | 223 | asserting | - | - | R04 |
+| T04-RENAME | r04_rows.sh | 195 | asserting | - | - | R04 |
+| T04-TREEFOCUS | r04_rows.sh | 205 | asserting | - | - | R04 |
+| T04-VISUAL | r04_rows.sh | 234 | manual | - | - | R04 |
 | TA1 | qa_touch.sh | 604 | asserting | - | - | F06 |
 | TA2 | qa_touch.sh | 608 | asserting | - | - | F06 |
 | TABS-NEW-IN-VIEW | run_f01_f22.sh | 2490 | asserting | - | P5 (proximity) | F01 |
@@ -1721,28 +1721,28 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TEP-CWD-ROOT | terminal_exec_probe.sh | 265 | asserting | - | - | F06 |
 | TEP-CWD-SUB | terminal_exec_probe.sh | 311 | asserting | - | - | F06 |
 | TEP-WITNESS | terminal_exec_probe.sh | 241 | asserting | - | - | F06 |
-| TERM-BAND-DEBUGKEY | term_band_rows.sh | 144 | asserting | - | - | F06c |
-| TERM-BAND-DEBUGKEY | term_band_rows.sh | 146 | asserting | - | - | F06c |
-| TERM-BAND-DEBUGKEY-FULL | term_band_rows.sh | 238 | manual | - | FULLF | F06c |
-| TERM-BAND-DEBUGKEY-FULL | term_band_rows.sh | 249 | asserting | - | BANDF | F06c |
-| TERM-BAND-DEBUGKEY-FULL | term_band_rows.sh | 251 | asserting | - | BANDF | F06c |
-| TERM-BAND-DRAWER | term_band_rows.sh | 200 | manual | - | - | F06c |
-| TERM-BAND-DRAWER | term_band_rows.sh | 203 | manual | - | - | F06c |
-| TERM-BAND-DRAWER | term_band_rows.sh | 213 | manual | - | - | F06c |
-| TERM-BAND-DRAWER | term_band_rows.sh | 216 | asserting | - | - | F06c |
-| TERM-BAND-DRAWER | term_band_rows.sh | 218 | asserting | - | - | F06c |
-| TERM-BAND-EDITOR | term_band_rows.sh | 112 | asserting | - | BAND | F06c |
-| TERM-BAND-EDITOR | term_band_rows.sh | 114 | asserting | - | BAND | F06c |
-| TERM-BAND-FULL | term_band_rows.sh | 165 | manual | - | - | F06c |
-| TERM-BAND-FULL | term_band_rows.sh | 168 | asserting | - | FULL2 | F06c |
-| TERM-BAND-FULL | term_band_rows.sh | 170 | asserting | - | FULL2 | F06c |
-| TERM-BAND-GEOMETRY | term_band_rows.sh | 104 | asserting | - | BAND | F06c |
-| TERM-BAND-GEOMETRY | term_band_rows.sh | 106 | asserting | - | BAND (proximity) | F06c |
-| TERM-BAND-IME | term_band_rows.sh | 185 | manual | - | FULL2 (proximity) | F06c |
-| TERM-BAND-IME | term_band_rows.sh | 188 | asserting | - | FULL2 (proximity) | F06c |
-| TERM-BAND-IME | term_band_rows.sh | 190 | asserting | - | FULL2 (proximity) | F06c |
-| TERM-BAND-STATUS | term_band_rows.sh | 119 | asserting | - | BAND (proximity) | F06c |
-| TERM-BAND-STATUS | term_band_rows.sh | 121 | asserting | - | BAND | F06c |
+| TERM-BAND-DEBUGKEY | term_band_rows.sh | 150 | asserting | - | - | F06c |
+| TERM-BAND-DEBUGKEY | term_band_rows.sh | 152 | asserting | - | - | F06c |
+| TERM-BAND-DEBUGKEY-FULL | term_band_rows.sh | 244 | manual | - | FULLF | F06c |
+| TERM-BAND-DEBUGKEY-FULL | term_band_rows.sh | 255 | asserting | - | BANDF | F06c |
+| TERM-BAND-DEBUGKEY-FULL | term_band_rows.sh | 257 | asserting | - | BANDF | F06c |
+| TERM-BAND-DRAWER | term_band_rows.sh | 206 | manual | - | - | F06c |
+| TERM-BAND-DRAWER | term_band_rows.sh | 209 | manual | - | - | F06c |
+| TERM-BAND-DRAWER | term_band_rows.sh | 219 | manual | - | - | F06c |
+| TERM-BAND-DRAWER | term_band_rows.sh | 222 | asserting | - | - | F06c |
+| TERM-BAND-DRAWER | term_band_rows.sh | 224 | asserting | - | - | F06c |
+| TERM-BAND-EDITOR | term_band_rows.sh | 118 | asserting | - | BAND | F06c |
+| TERM-BAND-EDITOR | term_band_rows.sh | 120 | asserting | - | BAND | F06c |
+| TERM-BAND-FULL | term_band_rows.sh | 171 | manual | - | - | F06c |
+| TERM-BAND-FULL | term_band_rows.sh | 174 | asserting | - | FULL2 | F06c |
+| TERM-BAND-FULL | term_band_rows.sh | 176 | asserting | - | FULL2 | F06c |
+| TERM-BAND-GEOMETRY | term_band_rows.sh | 110 | asserting | - | BAND | F06c |
+| TERM-BAND-GEOMETRY | term_band_rows.sh | 112 | asserting | - | BAND (proximity) | F06c |
+| TERM-BAND-IME | term_band_rows.sh | 191 | manual | - | FULL2 (proximity) | F06c |
+| TERM-BAND-IME | term_band_rows.sh | 194 | asserting | - | FULL2 (proximity) | F06c |
+| TERM-BAND-IME | term_band_rows.sh | 196 | asserting | - | FULL2 (proximity) | F06c |
+| TERM-BAND-STATUS | term_band_rows.sh | 125 | asserting | - | BAND (proximity) | F06c |
+| TERM-BAND-STATUS | term_band_rows.sh | 127 | asserting | - | BAND | F06c |
 | TERM-CONTINUES | term_newroot_explicit.sh | 455 | asserting | - | SUB_T (proximity) | R18 |
 | TERM-CONTINUES | term_newroot_explicit.sh | 456 | asserting | - | SUB_T (proximity) | R18 |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 180 | manual | - | - | - |

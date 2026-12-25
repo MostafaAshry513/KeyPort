@@ -6,7 +6,6 @@
 # from this list because it stops declaring a map there. Format: <path>:<line>  <what it carries>
 tools/qa/diff_frames.sh:41  declare -A K
 tools/qa/folder_open_rows.sh:70  declare -A K
-tools/qa/ime_dbg.sh:23  declare -A K
 tools/qa/maestro/run_maestro.sh:31  declare -A K
 tools/qa/qa_features.sh:31  declare -A K
 tools/qa/run_f01_f22.sh:58  declare -A K
