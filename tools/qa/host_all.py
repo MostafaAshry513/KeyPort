@@ -298,6 +298,11 @@ CHECKS = [
     # table by name, refuses a new bare literal, and reads a `*)` arm that is not the last arm of its case block - the
     # shape that made a caret assertion I wrote unable to fire.
     ('keycode check', [PY, 'tools/qa/keycode_check.py'], {}),
+    # A PATCH CUT ON AN UNLANDED BASE IS NOT A PATCH, IT IS A DEPENDENCY NOBODY WROTE DOWN. Four patches tonight were cut
+    # on a tree carrying a commit main did not have; each applied cleanly where it was cut and failed at someone else's
+    # desk, and the failure was invisible until it reached another person. The base is not remembered, it is read from
+    # format-patch's own From line, and an unlanded base is refused unless the message declares it.
+    ('patch base check self-test', [PY, 'tools/qa/patch_base_check.py', '--self-test'], {}),
     # THE BAR'S READER IS CHECKED HERE BECAUSE NOTHING ELSE RUNS IT: progress.py computes the number the user reads, and
     # its self-test is the only thing that proves it can refuse a clause, a control, an unmeasured row and a weightless
     # step rather than printing a total that looks right.

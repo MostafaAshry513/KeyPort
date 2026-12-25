@@ -70,6 +70,7 @@ TARGETS = {
     # no commit resolves to ("", 0) - the caller is told to carry on and prints an empty string that reads like a
     # commit - and the self-test's four "names no commit" cases go red. That is a real break, not a cosmetic one: it is
     # the difference between exiting 4 and writing a label for a tree nobody named. Five calls from the self-test.
+    'patch_base_check.py':          ('judge_text', 9),
     'run_commit.py':                ('resolve', 5),
     # THE HEARTBEAT'S PROPERTY IS "A START WITH NO END IS A NIGHT THAT DIED", and ended() is that property in one
     # comparison. Inverted, every start counts as ended, a collection that died reads as a normal night, and the
