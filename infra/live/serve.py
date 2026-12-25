@@ -95,48 +95,56 @@ def read_json(path):
         return json.load(handle)
 
 
+def lane_entry(key, lane):
+    """One lane as the page shows it: what the feed says, nothing remembered."""
+    stated = lane.get("p")
+    done = total = None
+    if isinstance(stated, str) and stated.strip():
+        pm = re.match(r"^\s*(\d{1,6})\s+of\s+(\d{1,6})\s*$", stated.strip())
+        if pm and int(pm.group(2)) > 0 and int(pm.group(1)) <= int(pm.group(2)):
+            done, total = int(pm.group(1)), int(pm.group(2))
+    return {
+        "name": lane.get("n") or key,
+        "at": lane.get("at"),
+        "seen": lane.get("seen"),
+        "period": lane.get("period"),
+        "maxgap": lane.get("maxgap"),
+        "lines": clean_line(lane.get("text")),
+        "done": done,
+        "total": total,
+    }
+
+
 def build_local():
+    """The feed is the only source of lanes and boxes. No list lives in this file.
+
+    A lane without a box goes to "unassigned" rather than being dropped, and an empty
+    feed renders an empty page rather than a remembered set of names.
+    """
     events = read_json(EVENTS)
-    status = read_json(STATUS)
     teams = []
-    for lane in status.get("lanes", []):
-        agents = []
-        for agent in lane.get("agents", []):
-            event = events.get(KEYS.get(agent.get("name", ""), "")) or {}
-            lines = clean_line(event.get("text"))
-            if not lines:
-                lines = clean_line(agent.get("line")) or clean_line(agent.get("lastEvent", {}).get("text"))
-            bar = agent.get("bar") or {}
-            done, total = bar.get("done"), bar.get("total")
-            m = None
-            for m in FRAC.finditer(event.get("full") or ""):
-                pass
-            if m:
-                d, t = int(m.group(1)), int(m.group(2))
-                if 0 < t <= 100000 and d <= t:
-                    done, total = d, t
-            stated = event.get("p")
-            if isinstance(stated, str) and stated.strip():
-                pm = re.match(r"^\s*(\d{1,6})\s+of\s+(\d{1,6})\s*$", stated.strip())
-                if pm and int(pm.group(2)) > 0 and int(pm.group(1)) <= int(pm.group(2)):
-                    done, total = int(pm.group(1)), int(pm.group(2))
-                elif stated.strip().lower() in ("unknown", ""):
-                    done, total = None, None
-            agents.append({
-                "name": agent.get("name", ""),
-                "at": event.get("at"),
-                "seen": event.get("seen") or agent.get("lastSeen") or agent.get("lastEvent", {}).get("at"),
-                "lines": lines,
-                "done": done,
-                "total": total,
-            })
-        teams.append({"name": lane.get("name", ""), "agents": agents})
+    boxes = {}
+    order = []
+    for key, lane in events.items():
+        if key == "expiresAt" or not isinstance(lane, dict):
+            continue
+        box = (lane.get("box") or "").strip() or "unassigned"
+        if box not in boxes:
+            boxes[box] = []
+            order.append(box)
+        boxes[box].append((key, lane))
+    for box in order:
+        agents = [lane_entry(k, l) for k, l in boxes[box]]
+        teams.append({"name": box, "agents": agents})
     try:
-        expires_at = float(read_json(EVENTS).get("expiresAt") or 0) or None
+        expires_at = float(events.get("expiresAt") or 0) or None
     except Exception:
         expires_at = None
-    return {"readAt": status.get("readAt"), "teams": teams,
-            "writtenAt": os.path.getmtime(EVENTS), "expiresAt": expires_at}
+    try:
+        written = os.path.getmtime(EVENTS)
+    except Exception:
+        written = None
+    return {"readAt": None, "teams": teams, "writtenAt": written, "expiresAt": expires_at}
 
 
 def poller():
@@ -189,7 +197,7 @@ body.stalled h1{color:#b3261e}
 body.stalled #stallbar{display:block}
 </style></head><body>
 <h1>What the KeyPort agents are on now</h1>
-<p class="legend">A hatched bar with "unknown" means the agent has not said how much of its work is done, so the page shows no number rather than a guess. A red age means that agent has not been active for over two minutes.</p>
+<p class="legend">A hatched bar marked "unknown" means that agent has not stated a count, so the page shows no number rather than a guess. A red age means no transcript turn from that lane for longer than its own recent rhythm. Both are facts about the feed, not verdicts on the agent: a lane that reported and is holding, and a lane stuck inside one long command, both look quiet, and the line under each age is what that lane last said.</p>
 <p class="sub" id="sub">connecting…</p>
 <p id="stale" style="display:none;margin:0 0 14px;padding:8px 10px;border-radius:8px;background:#fdecea;color:#b3261e;font-size:13px;font-weight:600"></p>
 <div id="stallbar">THE FEED HAS STALLED - no new writing has arrived for <span id="stallage">0s</span>. What you see below is old. Do not read the ages as current.</div>
@@ -208,21 +216,25 @@ function render(){
   var teams=last.teams.map(function(t){
     var rows=t.agents.map(function(a){
       var seen=a.seen?new Date(a.seen).getTime():now;
-      var age=now-seen, old=age>120000;
+      var age=now-seen;
+      var lastTurn=a.at?new Date(a.at).getTime():null;
+      var quietFor=lastTurn?now-lastTurn:age;
+      var rhythm=Math.max(3*(a.period||20), 1.2*(a.maxgap||60), 600)*1000;
+      var old=quietFor>rhythm;
       var real=(typeof a.done==='number'&&typeof a.total==='number'&&a.total>0);
       var pct=real?Math.round(100*a.done/a.total):0;
       var lines=(a.lines&&a.lines.length)?a.lines.join('\\n'):'nothing showable in its last line';
       var wroteAt=a.at?new Date(a.at).getTime():null;
-      var quiet=(!stalled&&wroteAt&&(now-wroteAt)>300000);
-      var note=quiet?'<div class="quiet">this agent has not written anything for '+ago(now-wroteAt)+', so the line below is its last one and may be out of date</div>':'';
-      return '<div class="agent"><p class="name">'+a.name+'<span class="age'+(old?' old':'')+'">'+ago(age)+' ago</span></p>'
+      var quiet=(!stalled&&old&&wroteAt);
+      var note=quiet?'<div class="quiet">no transcript turn from this lane for '+ago(quietFor)+'; it usually turns every '+ago((a.period||20)*1000)+' to '+ago((a.maxgap||60)*1000)+', so the line below is its last one</div>':'';
+      return '<div class="agent"><p class="name">'+a.name+'<span class="age'+(old?' old':'')+'">no turn for '+ago(quietFor)+'</span></p>'
         +'<div class="bar"><div class="track"><div class="fill'+(real?'':' unknown')+'" style="width:'+(real?pct:100)+'%"></div></div>'
         +'<span class="pct">'+(real?a.done+' of '+a.total:'unknown')+'</span></div>'
         +note+'<pre class="live">'+lines.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</pre></div>';
     }).join('');
     return '<section class="team"><h2>'+t.name+'</h2>'+rows+'</section>';
   }).join('');
-  document.getElementById('teams').innerHTML=teams;
+  document.getElementById('teams').innerHTML=teams||'<p class="legend">The feed carries no lanes right now. Nothing is being shown rather than a remembered list of names.</p>';
   var staleBox=document.getElementById('stale');
   var since=last.writtenAt?(Date.now()-last.writtenAt*1000):0;
   var due=last.expiresAt?last.expiresAt*1000:(last.writtenAt?last.writtenAt*1000+90000:0);
@@ -237,22 +249,6 @@ function render(){
 }
 setInterval(render,1000);
 </script></body></html>"""
-
-
-def _drop_files():
-    """Temporary hand-out route: an unguessable segment maps to one file's bytes.
-
-    Used only to move serve.py and the token onto another machine; empty means no route.
-    """
-    try:
-        with open(os.path.join(BASE, "kp-drop.json"), "r", encoding="utf-8") as f:
-            raw = json.load(f)
-        return {k: v for k, v in raw.items() if isinstance(v, str)}
-    except Exception:
-        return {}
-
-
-DROP = _drop_files()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -303,21 +299,6 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
-        seg = [x for x in self.path.split("?")[0].split("/") if x]
-        if len(seg) == 2 and seg[0] == "f" and seg[1] in DROP:
-            try:
-                with open(DROP[seg[1]], "rb") as f:
-                    body = f.read()
-            except Exception:
-                self.send_error(404)
-                return
-            self.send_response(200)
-            self.send_header("Content-Type", "application/octet-stream")
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Content-Disposition", "attachment")
-            self.end_headers()
-            self.wfile.write(body)
-            return
         if self.path == "/":
             body = PAGE.encode("utf-8")
             self.send_response(200)
