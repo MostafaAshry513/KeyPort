@@ -33,7 +33,6 @@
 accept_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-31
 arabic_ime_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-31
 bar_clipboard_rows.sh 3  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-31
-bracket_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-31
 breadcrumb_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-31
 capture_features.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-31
 caret_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-31
