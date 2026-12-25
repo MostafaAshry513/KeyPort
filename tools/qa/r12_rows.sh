@@ -35,6 +35,7 @@ LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
 . "$(dirname "$0")/lib/text_attrs.inc.sh"   # the one quote-aware node reader: text_attrs_tap, text_attrs_nodes
+. "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing: a row cannot stand on a file this run never wrote
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 ashift(){ adb shell input keycombination $ALT $SHIFT ${K[$1]}; sleep 1; }   # Alt+Shift+F: Format Document
@@ -68,6 +69,14 @@ res() { # id feature ok evidence
     crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
     fi
   fi
+  # A ROW CANNOT STAND ON A FILE THIS RUN NEVER WROTE. The evidence cell is a literal this script writes, so without this
+  # the verdict below is a promise about a file nothing opened: measured on this tree, a local writer of this shape wrote
+  # PASS for a row citing gone.xml, gone.raw and gone.txt with none of the three on disk. The shared writer has applied
+  # this rule since 2026-12-13; this copy did not, which is the whole of the defect.
+  if ! row_evidence_missing "$4"; then
+    local measured=$r; [ "$r" = PASS ] && measured="PASS (a row cannot stand on a file that does not exist)"
+    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
+  fi
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 # resn: a row whose subject was not in this run. MANUAL unless the app died, evidence prefixed NO-SIGNAL, so it is
@@ -79,6 +88,14 @@ resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL;
   echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; never counts as Verified.
   local r=MANUAL; if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
+  # A ROW CANNOT STAND ON A FILE THIS RUN NEVER WROTE. The evidence cell is a literal this script writes, so without this
+  # the verdict below is a promise about a file nothing opened: measured on this tree, a local writer of this shape wrote
+  # PASS for a row citing gone.xml, gone.raw and gone.txt with none of the three on disk. The shared writer has applied
+  # this rule since 2026-12-13; this copy did not, which is the whole of the defect.
+  if ! row_evidence_missing "$4"; then
+    local measured=$r; [ "$r" = PASS ] && measured=MANUAL
+    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
+  fi
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 tap_text() { # "x y" of the first node whose text/content-desc matches $2 (ERE) in dump $1; 1 when there is none
