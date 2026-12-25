@@ -37,3 +37,20 @@ stamp_provenance() { # appends the Tested build line to $OUT/results.md
     "${QA_PRODUCT_SHA:-unknown}" "${QA_PRODUCT_SHA_SOURCE:+ (from $QA_PRODUCT_SHA_SOURCE)}" \
     "${QA_BUILD_RUN_ID:-unknown}" "${GITHUB_SHA:-unknown}" "${GITHUB_RUN_ID:-unknown}" "$gap" >> "$OUT/results.md"
 }
+
+# THE LEG THAT CANNOT NAME ITS BUILD DOES NOT GET TO PRINT VERDICTS. stamp_provenance returns 1 when it cannot write the
+# line at all - OUT unset, or no results.md to append to - and 57 scripts call it as `stamp_provenance || true`, which
+# turns that into a run that looks complete and cannot say what it measured. Run 50801800230 is the measured case: three
+# jobs, and the two legs whose call could not write produced result files that begin with the table header and carry no
+# Tested build line anywhere, while the third job in the same run wrote its line normally.
+#
+# This wrapper is the shape a leg should call instead: name the build, or stop. It writes a NO-SIGNAL row naming the gap
+# (so the artifact says why there is no table) and returns 1, which the caller turns into exit 2 - the abstention code the
+# suite already uses - rather than into a table a reader would take as a run.
+provenance_or_abstain() {
+  stamp_provenance && return 0
+  local why="stamp_provenance could not append the 'Tested build' line (OUT='${OUT:-unset}'${OUT:+, results.md $([ -f "$OUT/results.md" ] && echo exists || echo missing)})"
+  [ -n "${OUT:-}" ] && printf '| PROVENANCE | the ledger names the build it measured | NO-SIGNAL | %s, so every verdict in this leg would be unattributable; the leg stops here instead of printing a table it cannot date |\n' "$why" >> "$OUT/results.md" 2>/dev/null
+  printf 'PROVENANCE: %s - stopping rather than reporting verdicts that cannot name their build\n' "$why" >&2
+  return 1
+}
