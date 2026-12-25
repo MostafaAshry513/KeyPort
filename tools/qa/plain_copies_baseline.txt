@@ -75,3 +75,4 @@ ts_settings_popup.sh 2  # plain copies of res, resm - the batch has not reached 
 ux1_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 ux2_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 viewer_fit.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
+device_guard_selftest.sh 1  # a test double for resn: the fixture stubs it to observe the ids and the count device_guard_rows passes - Allowance until 2026-12-30
