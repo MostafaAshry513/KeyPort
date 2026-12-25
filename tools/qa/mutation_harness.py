@@ -60,6 +60,12 @@ THE FOUR WAYS A FLIP CAN CHANGE NOTHING
 
   If it is none of these four, it is a genuine silent flip and belongs in the defects batch, not in the shape work.
 
+  WHERE THIS LIST CAME FROM. It was written while closing an item about flips that change nothing, after nine subjects had
+  been fixed one at a time: six were the shape, but two were branches nobody would have guessed from the word "silent" - an
+  untaken fallback, and a case that had never been evaluated on the tree at all. That second one is the failure mode the
+  item was opened for, hiding inside the item's own measurement. One word would have filed all four under one heading, and
+  the fourth would have gone on being invisible.
+
 WHAT IT IS NOT
   Not a coverage tool and not a proof that the cases are the right ones. It answers one question: would this file tell
   you if the thing it tests broke.
