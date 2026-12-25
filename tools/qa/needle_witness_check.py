@@ -560,7 +560,7 @@ def self_test():
         finally:
             globals()['NEEDLE_RE'] = real
         case('a sabotaged matcher makes the witnessed needle red, so the case above can fail',
-             1, len([x for x in reds3 if 'text="sub"' in x]))
+             True, 'text="sub"' in '\n'.join(reds3))
 
         # A NEEDLE THAT NAMES ANOTHER APP HAS TO NAME IT. The bare word appears only in DocumentsUI's dialog, and this
         # script names a DIFFERENT dump's package, so nothing here proves picker-confirm.xml is the picker's window and
@@ -580,7 +580,9 @@ def self_test():
              ["b_rows.sh:2  needle 'ALLOW' names com.google.android.documentsui, not this app, and carries no package= "
               "or resource-id= (judged against %s)" % os.path.join(ext_art, 'picker-confirm.xml')],
              [x for x in ext_reds if "'ALLOW'" in x])
-        case('a qualified needle and one that is our own UI are not reds', [], ext_reds[1:] if len(ext_reds) > 1 else [])
+        # THE POPULATION, NOT A CONDITIONAL SLICE. `ext_reds[1:] if len(ext_reds) > 1 else []` answered [] on every fixture
+        # this case has, so both settings of the comparison were indistinguishable; the list itself is the assertion.
+        case('a qualified needle and one that is our own UI are not reds', [], ext_reds[1:])
 
         # AND THE OTHER HALF: THE SAME SCRIPT NAMING THAT DUMP'S OWN WINDOW ACCEPTS THE BARE WORD, as a printed note.
         # Run 49780024602 redded three bare picker words that predated it, only because one job finally carried all four
@@ -606,7 +608,7 @@ def self_test():
             'package="com.google.android.documentsui" class="android.widget.Button" /></node>')
         ext_reds4, _j4, ext_notes4 = check_external(s, [os.path.join(d, 'art4')])
         case('a bare word inside a dump whose own root is the picker is accepted, not red',
-             [], [x for x in ext_reds4 if 'USE THIS FOLDER' in x])
+             [], ext_reds4)
         case('and that acceptance names the dump\'s own root as what proved it',
              1, len([x for x in ext_notes4 if 'USE THIS FOLDER' in x and 'own root window' in x]))
 
