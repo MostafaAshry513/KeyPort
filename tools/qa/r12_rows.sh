@@ -15,6 +15,8 @@ APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/r12_hover_pred.sh"   # the R12-HOVER verdict, tested in r12_hover_selftest.sh
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn: the shared NO-SIGNAL emitter
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res/resm: the shared row writers
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
 . "$(dirname "$0")/lib/panel.inc.sh"   # ensure_panel/ensure_hidden: the panel is a toggle, so read it
@@ -52,35 +54,6 @@ stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
 stlnr() { local v=""; for i in 1 2 3; do v=$(stln "$1"); [ -n "$v" ] && break; sleep 1; done; echo "$v"; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
-# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, AND A ROW THAT RECORDS A DEATH SAYS SO. The app-death checks below
-# run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
-# lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL
-# for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
-res() { # id feature ok evidence
-  local r=PASS; [ "$3" = 1 ] || r=FAIL
-  # A row whose subject does not need the app says so with APP_DOWN_OK=1. R12-KT-CTL runs the wrapper by hand in the arm
-  # that has just force-stopped and cleared the app, so the app being down is that control's own setup. The liveness
-  # guard turned the one run that proved the counter moves into "app not running" FAIL (48372199307), and the verdict
-  # reading that row then called the counter unproven and downgraded the whole live arm.
-  if [ "${APP_DOWN_OK:-0}" != 1 ]; then
-    if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
-    alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-    crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-    fi
-  fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
-}
-# resn: a row whose subject was not in this run. MANUAL unless the app died, evidence prefixed NO-SIGNAL, so it is
-# never a PASS and never a verdict on the feature. Four arguments like the r12 driver's own copy, since the caller
-# passes the ok slot the way res does.
-# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
-# see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
-resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
-resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; never counts as Verified.
-  local r=MANUAL; if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
-}
 tap_text() { # "x y" of the first node whose text/content-desc matches $2 (ERE) in dump $1; 1 when there is none
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   # THE READER IS THE LIBRARY'S. The copy here was `<node [^>]*>`, which stops at the first '>' inside an attribute - and a
