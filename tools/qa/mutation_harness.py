@@ -550,11 +550,13 @@ def flip_candidates(src):
             break
     if fn is None:
         return []
+    lines = source_lines(src)
+    starts = line_starts(lines)
     out = []
     for node in ast.walk(fn):
         if not isinstance(node, ast.Compare) or len(node.ops) != 1:
             continue
-        seg0 = ast.get_source_segment(src, node) or ''
+        seg0 = source_segment(lines, node) or ''
         if 'SABOTAGE' in seg0 or 'VIOLATION' in seg0:
             # A SWITCH IS NOT A CASE. Flipping `os.environ.get('SABOTAGE') == '1'` puts the subject into its own sabotage
             # mode, where it is SUPPOSED to print failures and exit 0 - ledger_collect did exactly that, and the harness
@@ -563,7 +565,7 @@ def flip_candidates(src):
         want = INVERT.get(type(node.ops[0]).__name__)
         if not want:
             continue
-        seg = ast.get_source_segment(src, node)
+        seg = source_segment(lines, node)
         if not seg:
             continue
         # the operator as it is written in the segment
@@ -575,14 +577,70 @@ def flip_candidates(src):
         if not m:
             continue
         mutated_seg = seg[:m.start()] + want + seg[m.end():]
-        lines = src.splitlines(keepends=True)
-        start = sum(len(l) for l in lines[:node.lineno - 1]) + node.col_offset
+        start = starts[node.lineno - 1] + node.col_offset
         end = start + len(seg)
         out.append((node.lineno, seg.strip()[:70], src[:start] + mutated_seg + src[end:]))
     return out
 
 
-def compare_segments(src):
+def source_lines(src):
+    """The lines of src, split the way the parser splits them, ONCE.
+
+    ast.get_source_segment re-splits the whole file on every call, and its splitter is a character loop in Python: on this
+    tree's largest subject (gate_entry_check.py, 3,275 lines) one call costs 20ms, so the 110-candidate walk paid it 110
+    times to build the candidate list and twice more per candidate to attribute the flip - 4.5s of a pass whose actual work
+    is 0.08s, and the reason a 6s budget recorded one candidate and a full walk took eight minutes. The split is a function
+    of the source alone, so it is computed once here and handed to every reader. The algorithm is CPython's
+    ast._splitlines_no_ff, copied rather than imported because it is private.
+    """
+    idx = 0
+    lines = []
+    next_line = ''
+    n = len(src)
+    while idx < n:
+        c = src[idx]
+        next_line += c
+        idx += 1
+        if c == '\r' and idx < n and src[idx] == '\n':
+            next_line += '\n'
+            idx += 1
+        if c in '\r\n':
+            lines.append(next_line)
+            next_line = ''
+    if next_line:
+        lines.append(next_line)
+    return lines
+
+
+def line_starts(lines):
+    """The character offset at which each line begins, so a node's position is a lookup and not a sum over the file."""
+    out = []
+    pos = 0
+    for l in lines:
+        out.append(pos)
+        pos += len(l)
+    return out
+
+
+def source_segment(lines, node):
+    """What ast.get_source_segment returns, from lines already split. Same slicing, same byte offsets."""
+    try:
+        if node.end_lineno is None or node.end_col_offset is None:
+            return None
+        lineno = node.lineno - 1
+        end_lineno = node.end_lineno - 1
+        col_offset = node.col_offset
+        end_col_offset = node.end_col_offset
+    except AttributeError:
+        return None
+    if end_lineno == lineno:
+        return lines[lineno].encode()[col_offset:end_col_offset].decode()
+    first = lines[lineno].encode()[col_offset:].decode()
+    last = lines[end_lineno].encode()[:end_col_offset].decode()
+    return ''.join([first] + lines[lineno + 1:end_lineno] + [last])
+
+
+def compare_segments(src, lines=None):
     """The source segment of every Compare node inside self_test, in ast.walk order.
 
     THE INDEX IS THE FLIP'S IDENTITY. A flip is confirmed by re-parsing the mutated file and comparing the segment at the
@@ -597,7 +655,8 @@ def compare_segments(src):
     fn = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'self_test'), None)
     if fn is None:
         return []
-    return [ast.get_source_segment(src, n) or '' for n in ast.walk(fn) if isinstance(n, ast.Compare)]
+    lines = source_lines(src) if lines is None else lines
+    return [source_segment(lines, n) or '' for n in ast.walk(fn) if isinstance(n, ast.Compare)]
 
 
 def first_changed_line(before_seg, after_seg):
@@ -705,6 +764,10 @@ def check_python(path, name_silent=False):
     if not cands:
         return False, 'no comparison inside self_test to flip: this self-test cannot be made to fail', None
     base_lines = set(out.splitlines())
+    # THE BASE SEGMENTS ARE A FUNCTION OF THE SUBJECT, SO THEY ARE COMPUTED ONCE. They used to be recomputed inside the loop
+    # beside the mutated ones, which meant a per-candidate cost that did not depend on the candidate at all - the shape the
+    # subject bound's rate line exposed.
+    bsegs = compare_segments(src)
     stem = os.path.basename(path)[:-3]
     mut = operator_copy(stem, '_mut_')
     suspects, silent, insensitive, red, unmeasured = [], 0, 0, [], []
@@ -747,8 +810,9 @@ def check_python(path, name_silent=False):
                 # THE LINE CARRIES THE RATE, NOT ONLY THE STOP. "stopped after 37 of 110" says nothing about whether the
                 # debt is being paid or merely deferred: 37 at 0.1s each is a subject nearly done, 37 at 40s each is a
                 # four-hour job wearing a polite sentence. The rate is measured on THIS pass, so the two can be told apart
-                # without a stopwatch - measured on 2026-12-25 at 0.096s per flip against a 1.2s baseline self-test, which
-                # is why the bound here is a formality for this subject and the wall was the shard's own size.
+                # without a stopwatch - and it was this line that found the defect it now guards against: on 2026-12-25 it
+                # reported 4.56s a candidate for a subject whose flip costs 0.08s, and the difference was the attribution
+                # below re-splitting the whole file twice per candidate. A rate that is mostly harness is a harness finding.
                 _elapsed = time.time() - t_pass
                 _rate = (_elapsed / flipped_pass) if flipped_pass else 0.0
                 return False, ('ran out of its %ds budget after %d of %d candidate(s), %d flipped this pass at %.2fs each '
@@ -774,7 +838,7 @@ def check_python(path, name_silent=False):
             # requirement is that the comparison COUNT is unchanged and that at least one segment changed - not that
             # exactly one did. The attribution itself is not in doubt: the mutated text is built at the node's own absolute
             # offset, and `landed != mutated` above already proves the file on disk is that text and not a stale copy.
-            bsegs, asegs = compare_segments(src), compare_segments(landed)
+            asegs = compare_segments(landed)
             changed = [i for i, (a, b) in enumerate(zip(bsegs, asegs)) if a != b]
             if len(bsegs) != len(asegs) or not changed:
                 _why = ('the mutated copy differs in %d comparison(s) of %d, so the flip cannot be '
